@@ -26,7 +26,7 @@ export const words = (root: ReactTestInstance) =>
   root
     .findAll(({ type }) => typeof type === "string")
     .flatMap(({ children }) =>
-      children.filter((child) => typeof child === "string"),
+      children.filter((child) => typeof child === "string" && child.trim()),
     );
 
 const kebab = (part: string) =>

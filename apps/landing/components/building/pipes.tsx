@@ -18,6 +18,23 @@ export function stepped(
   return `M${fromX} ${fromY}H${before}Q${turn} ${fromY} ${turn} ${fromY + down * bend}V${toY - down * bend}Q${turn} ${toY} ${after} ${toY}H${toX}`;
 }
 
+const CORNER = 14;
+
+/** From point to point in straight runs, with the corners rounded. */
+export function rounded(points: readonly Point[]): string {
+  return points
+    .map(([x, y], i) => {
+      const before = points[i - 1];
+      const after = points[i + 1];
+      if (!before) return `M${x} ${y}`;
+      if (!after) return `L${x} ${y}`;
+      const towards = ([toX, toY]: Point) =>
+        `${x + Math.sign(toX - x) * CORNER} ${y + Math.sign(toY - y) * CORNER}`;
+      return `L${towards(before)}Q${x} ${y} ${towards(after)}`;
+    })
+    .join("");
+}
+
 /** Gold pipes over a room, each drawing itself once the room is lit. */
 export function PipeDrawing({
   pipes,

@@ -15,7 +15,6 @@ import {
   useSetSidebarSectionCollapsed,
   useSidebarPreferences,
   type DrawnNeedsYou,
-  type NeedsYouBox,
   type NeedsYouRow,
 } from "@repo/hooks";
 import { settingsPageById, settingsPagePath } from "@repo/hooks/settings-pages";
@@ -25,22 +24,19 @@ import {
   channelsHomeReads,
   councilVisitWebHref,
 } from "@repo/validation";
-import { Note } from "@repo/ui/web/note";
 import { chatDeepLink } from "@/lib/chat/chat-links";
 import { usePaidWriteHold } from "../chat/chapter-modules";
 import { RemindDialog } from "../chat/remind-dialog";
 import { remindEntry } from "../chat/remind-entry";
 import { CouncilAnswerDialog } from "../council/council-answer-dialog";
 import { taskPagePath } from "../tasks/task-paths";
-import { cn } from "../ui/cn";
-import { EmojiText } from "../ui/emoji";
-import { FOCUS_CLASS } from "../ui/focus";
-import { ContextMenu, type MenuEntry } from "../ui/menu";
+import type { MenuEntry } from "../ui/menu";
+import { PressedNote } from "../ui/notes";
 import { pressAttributes } from "../ui/press-name";
 import { S, type SymbolIcon } from "../ui/symbol";
 import { errorToast, tellNoticeAs } from "../ui/toast";
 import { HomePlace } from "./home-place";
-import { PAPER_CLASS, QuietLine } from "./home-row";
+import { QuietLine } from "./home-row";
 import { ListHeading } from "./list-heading";
 import { useGoToConversation } from "./open-channel";
 import { bidVoteAddress } from "./pages";
@@ -216,10 +212,15 @@ export function NeedsYou() {
 
   const draw = (drawn: DrawnNeedsYou, due: boolean) => {
     const { row } = drawn;
+    const address = addressOf(row);
     return (
       <PressedNote
         key={row.key}
-        row={row}
+        track={KIND[row.kind].track}
+        icon={KIND[row.kind].icon}
+        title={row.title}
+        line={row.detail}
+        late={row.kind === "task" && row.late && !drawn.done}
         box={needsYouBox(drawn, {
           due,
           held,
@@ -227,7 +228,7 @@ export function NeedsYou() {
           clear: writes.clear,
         })}
         menu={menuOf(row, due)}
-        address={addressOf(row)}
+        warm={address ? warmsAddress(address) : undefined}
         onOpen={
           row.kind === "reminder" && !row.opens ? undefined : () => open(row)
         }
@@ -289,69 +290,5 @@ export function NeedsYou() {
       </HomePlace>
       {dialog}
     </>
-  );
-}
-
-/**
- * A note under the pointer. Its box is a button of its own over the drawing,
- * beside the note's and not inside it, so a keyboard finds both.
- */
-function PressedNote({
-  row,
-  box,
-  menu,
-  address,
-  onOpen,
-}: {
-  row: NeedsYouRow;
-  box: NeedsYouBox | null;
-  menu: readonly MenuEntry[];
-  /** Where `onOpen` goes, when it goes somewhere. */
-  address: string | null;
-  onOpen?: () => void;
-}) {
-  const Icon = KIND[row.kind].icon;
-  const note = (
-    <div className="fr:relative">
-      <button
-        type="button"
-        {...pressAttributes(KIND[row.kind].track)}
-        aria-label={`${row.title}, ${row.detail}`}
-        aria-disabled={onOpen ? undefined : true}
-        {...(onOpen && address ? warmsAddress(address) : {})}
-        onClick={onOpen}
-        className={cn(PAPER_CLASS, FOCUS_CLASS)}
-      >
-        <Note
-          title={<EmojiText text={row.title} />}
-          line={row.detail}
-          late={row.kind === "task" && row.late && !box?.done}
-          box={box ? (box.done ? "done" : "open") : undefined}
-          lead={<Icon aria-hidden="true" className="fr:size-icon-small" />}
-          size="small"
-        />
-      </button>
-      {box ? (
-        <button
-          type="button"
-          role="checkbox"
-          aria-checked={box.done}
-          aria-label={box.label}
-          {...pressAttributes(box.track)}
-          onClick={box.onPress}
-          className={cn(
-            "fr:absolute fr:inset-y-0 fr:left-0 fr:w-control fr:cursor-pointer fr:rounded-control fr:border-0 fr:bg-transparent",
-            FOCUS_CLASS,
-          )}
-        />
-      ) : null}
-    </div>
-  );
-  return menu.length > 0 ? (
-    <ContextMenu entries={menu} label={row.title}>
-      {note}
-    </ContextMenu>
-  ) : (
-    note
   );
 }

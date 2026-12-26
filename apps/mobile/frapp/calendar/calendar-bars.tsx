@@ -13,8 +13,8 @@ import {
 /** Tickets on each day, today first. */
 const DAYS = [2, 1, 2] as const;
 
-/** Schedule while it loads: each day's name over its tickets. */
-export function ScheduleBars() {
+/** Calendar's days while they load: each one's name over its tickets. */
+export function DayBars() {
   return (
     <Skeleton label={CALENDAR_WORDS.loading}>
       <View style={styles.days}>
@@ -48,6 +48,6 @@ export function TasksBars() {
 }
 
 const styles = StyleSheet.create({
-  days: { gap: space[4] },
+  days: { gap: space[6] },
   day: { gap: space[2.5] },
 });

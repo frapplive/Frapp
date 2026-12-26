@@ -9,7 +9,7 @@ import {
   minutesOpeningRoute,
 } from "../resources/open-file";
 import {
-  CALENDAR_TASKS_PATH,
+  SHELL_PATHS,
   PLACE_PATHS,
   TABS,
   channelPath,
@@ -28,7 +28,7 @@ const PAGES: Record<AskSourcePage, string | null> = {
   points: profilePath("points"),
   standings: PLACE_PATHS.directory,
   dues: null,
-  tasks: CALENDAR_TASKS_PATH,
+  tasks: SHELL_PATHS.tasks,
 };
 
 /**

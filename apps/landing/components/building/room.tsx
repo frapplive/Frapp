@@ -1,6 +1,6 @@
 "use client";
 
-import { useSeen } from "../scenes/motion";
+import { useSeen } from "./motion";
 import styles from "./room.module.css";
 
 /** The rooms you walk through on Home, top to bottom. */

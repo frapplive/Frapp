@@ -128,7 +128,7 @@ describe.each([
   it("can still be pressed through with reduced motion", async () => {
     still = true;
     await show();
-    await wait(0);
+    for (let pressed = 0; pressed < byItself; pressed++) await wait(0);
     expect(next()).toBe(all[byItself]);
     for (const name of [...all.slice(byItself), ...all]) {
       expect(next()).toBe(name);

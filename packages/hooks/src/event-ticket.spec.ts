@@ -1,18 +1,12 @@
 import { describe, expect, it } from "vitest";
 import {
   DEFAULT_CALENDAR_PICKS,
-  calendarDay,
   calendarSchedule,
   readCalendarEvents,
   type CalendarScheduleInput,
   type ScheduleDay,
 } from "./calendar-view";
-import {
-  dayRuns,
-  eventTicket,
-  eventTicketLabel,
-  type EventRow,
-} from "./event-ticket";
+import { eventTicket, eventTicketLabel, type EventRow } from "./event-ticket";
 
 const NOW = new Date(2026, 11, 3, 12, 0); // Thursday, December 3, noon
 const at = (offset: number, hour: number, minute = 0) =>
@@ -53,7 +47,7 @@ const eventsOf = (days: ScheduleDay[]) =>
     day.rows.flatMap((row) => (row.kind === "event" ? [row] : [])),
   );
 
-/** The Schedule's events, under All, each required if `required`. */
+/** The Calendar's events, everyone's, each required if `required`. */
 const rows = (...args: Parameters<typeof input>): EventRow[] =>
   eventsOf(calendarSchedule(input(...args)).days);
 const tickets = (...args: Parameters<typeof rows>) =>
@@ -140,13 +134,14 @@ describe("the ticket coming up", () => {
     ]);
   });
 
-  it("is drawn on Schedule alone: a day opened from Month has none", () => {
-    const day = calendarDay(
-      input([event("On", 0, 15)], today(15, 30)),
-      "2026-12-03",
-    );
-    expect(eventsOf([day]).map(({ next, on }) => [next, on])).toEqual([
-      [false, true],
+  it("is on the day it falls, and none is on a day gone by", () => {
+    const { days } = calendarSchedule({
+      ...input([event("Then", -2, 15), event("On", 0, 15)], today(15, 30)),
+      from: "2026-12-01",
+    });
+    expect(eventsOf(days).map(({ next, on }) => [next, on])).toEqual([
+      [false, false],
+      [true, true],
     ]);
   });
 });
@@ -172,15 +167,11 @@ describe("what a ticket says", () => {
     expect(small!.place).toMatch(/9:00.*10:00/);
   });
 
-  it("says a small ticket is on now, beside the big one and in Month", () => {
+  it("says a small ticket is on now, beside the big one", () => {
     const now = new Date(2026, 11, 3, 15, 30);
     const place = "Now, until 4:00 PM · Library · 5\u00a0points";
     const [, too] = tickets([event("On", 0, 15), event("Too", 0, 15)], now);
     expect(too).toMatchObject({ next: false, place });
-    const [row] = eventsOf([
-      calendarDay(input([event("On", 0, 15)], now), "2026-12-03"),
-    ]);
-    expect(eventTicket(row!)).toMatchObject({ next: false, place });
   });
 
   it("keeps an event past midnight to one evening", () => {
@@ -199,9 +190,12 @@ describe("what a ticket says", () => {
       ["Until Sunday, December 6 · Library · 5\u00a0points", undefined],
     ]);
     // Long over, it still ends on a day.
-    const [past] = eventsOf([
-      calendarDay(input([retreat], new Date(2026, 11, 20)), "2026-12-04"),
-    ]);
+    const [past] = eventsOf(
+      calendarSchedule({
+        ...input([retreat], new Date(2026, 11, 20)),
+        from: "2026-12-04",
+      }).days,
+    );
     expect(eventTicket(past!).place).toMatch(/^Until Sunday, December 6/);
     // On its last day, the hour says enough.
     expect(place(new Date(2026, 11, 6, 9))[0]![0]).toMatch(/until 2:00 PM/);
@@ -224,7 +218,7 @@ describe("what a ticket says", () => {
     });
   });
 
-  it("is plain with no type, and stamped when it is required", () => {
+  it("is plain with no type, and labeled when it is required", () => {
     const [ticket] = tickets(
       [event("Formal", 1, 20, { event_type_id: null })],
       NOW,
@@ -232,11 +226,11 @@ describe("what a ticket says", () => {
     );
     expect(ticket).toMatchObject({
       color: "plain",
-      stamp: { word: "Required", ink: "bad" },
+      label: { word: "Required", ink: "bad" },
     });
   });
 
-  it("stamps how a required event went, in the ink that means it", () => {
+  it("says how a required event went, in the ink that means it", () => {
     const required = [
       ["PRESENT", "Attended", "good"],
       ["LATE", "Late", "plain"],
@@ -251,7 +245,7 @@ describe("what a ticket says", () => {
           { event: event("Meeting", -1, 19), status, excuse_pending: false },
         ] as never,
       });
-      expect(eventsOf(earlier).map((row) => eventTicket(row).stamp)).toEqual([
+      expect(eventsOf(earlier).map((row) => eventTicket(row).label)).toEqual([
         { word, ink },
       ]);
     }
@@ -262,29 +256,9 @@ describe("what a ticket says", () => {
     expect(eventTicketLabel(row!)).toMatch(/^Dinner, on now, /);
   });
 
-  it("is read out whole: its name, its hours and its stamp", () => {
+  it("is read out whole: its name, its hours and its label", () => {
     const [row] = rows([event("Study hall", 1, 20)], NOW, true);
     const label = eventTicketLabel(row!);
     expect(label).toMatch(/^Study hall, .*8:00.*9:00.*Library.*, Required$/);
-  });
-});
-
-describe("dayRuns", () => {
-  it("keeps the day's order, tickets apart from what sits in a list", () => {
-    const row = (kind: string, key: string) => ({ kind, key });
-    const runs = dayRuns([
-      row("event", "a"),
-      row("task", "b"),
-      row("task", "c"),
-      row("event", "d"),
-      row("event", "e"),
-    ]);
-    expect(
-      runs.map((run) => [run.tickets, run.rows.map((r) => r.key)]),
-    ).toEqual([
-      [true, ["a"]],
-      [false, ["b", "c"]],
-      [true, ["d", "e"]],
-    ]);
   });
 });

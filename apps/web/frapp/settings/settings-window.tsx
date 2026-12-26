@@ -18,7 +18,6 @@ import {
   SETTINGS_CLUSTER_NAMES,
   SETTINGS_WINDOW_WORDS,
   chapterSettingsPages,
-  isSettingsPath,
   searchSettingsPages,
   settingsPageById,
   useSettingsSearchReport,
@@ -43,8 +42,12 @@ import {
   type SettingsPagesContext,
 } from "@repo/hooks";
 import { timing } from "@repo/theme/tokens";
-import { ONE_SHOT_ADDRESS_PARAMS, SHELL_WORDS } from "@repo/validation";
-import { goWithinPage } from "@/lib/address/address";
+import {
+  backLabel,
+  CONTROL_WORDS,
+  ONE_SHOT_ADDRESS_PARAMS,
+  SHELL_WORDS,
+} from "@repo/validation";
 import { AnalyticsContext } from "@/lib/providers/analytics-provider";
 import { lit } from "../chat/search-pane";
 import { CHAT_PATH, shellPageFor } from "../shell/pages";
@@ -82,6 +85,7 @@ import { MembersPage } from "./members-page";
 import { NotificationsPage } from "./notifications-page";
 import { RolesPage } from "./roles-page";
 import { SemesterPage } from "./semester-page";
+import { useOneColumn } from "./use-one-column";
 import { VersionLine } from "./version-line";
 
 /**
@@ -97,6 +101,10 @@ import { VersionLine } from "./version-line";
  * own (#7573), and draws its matches where the page would be, under the two
  * groups' names, each with where it lives. The page column takes the
  * window's width up to `settings-page`, so a wide window isn't half empty.
+ *
+ * A phone's window has room for one of the two (#8859): the list first, the
+ * matches of a search in its place, then the page that was picked, with an
+ * arrow back to the list, as the phone app's Settings moves.
  *
  * Every page is built in the new look (3F2 to 3F10); #7573 took out the
  * list a page drew of its settings before then.
@@ -318,10 +326,6 @@ export function SettingsWindow(props: {
   // fetched ahead, so the press doesn't wait on the web server (#7605).
   const prefetch = usePrefetchPages();
   useEffect(() => prefetch([over ?? CHAT_PATH]), [prefetch, over]);
-  /** Opens an address: in place within the window, else through the router. */
-  const open = (href: string) => {
-    if (!goWithinPage(href, "push", isSettingsPath)) router.push(href);
-  };
   const found = useMemo(
     () => (typed ? searchSettingsPages(typed, context) : null),
     [typed, context],
@@ -332,9 +336,56 @@ export function SettingsWindow(props: {
     surface: "window",
     send: useContext(AnalyticsContext),
   });
+  // A phone's window shows the list or the page, a wider one both.
+  const {
+    oneColumn,
+    showsPage,
+    showsList,
+    lastPage,
+    list,
+    arrow,
+    keepListPlace,
+    openInPlace,
+    backToList,
+  } = useOneColumn({
+    area,
+    picked: slug !== undefined,
+    searching: found !== null,
+    page,
+    ready,
+  });
+  /** Opens an address: in place within the window, else through the router. */
+  const open = (href: string) => {
+    if (!openInPlace(href)) router.push(href);
+  };
   const title = found
     ? SETTINGS_WINDOW_WORDS.results(settingsMatchCount(found))
     : (page ?? (notYours ? settingsPageBySlug(area, slug) : undefined))?.title;
+
+  const closeButton = (
+    <IconButton label={SETTINGS_WINDOW_WORDS.close} onClick={close}>
+      <S.close aria-hidden="true" />
+    </IconButton>
+  );
+  const results = found ? (
+    <SearchResults
+      found={found}
+      words={matchWords(typed)}
+      onOpen={(href, opened) => {
+        reportSearch(opened);
+        // A match on the page already open would otherwise leave its
+        // results up: the address doesn't change.
+        setTyped("");
+        open(href);
+      }}
+    />
+  ) : null;
+  // The grants read gave up: say so with Try again, not a skeleton that
+  // never ends (#7838), or a list alone with the chapter's pages missing.
+  const failure =
+    failed !== undefined && (loading || !showsPage) ? (
+      <ErrorCard error={failed} onRetry={retry} retrying={retrying} />
+    ) : null;
 
   return (
     <RadixDialog.Root open onOpenChange={(open) => !open && close()}>
@@ -342,7 +393,14 @@ export function SettingsWindow(props: {
         <RadixDialog.Overlay className={SCRIM_CLASS} />
         <RadixDialog.Content
           aria-describedby={undefined}
-          className="fr:fixed fr:inset-10 fr:z-dialog fr:flex fr:overflow-hidden fr:rounded-pane fr:border fr:border-line-strong fr:bg-pane fr:font-sans fr:text-body fr:text-text fr:shadow-dialog fr:outline-none"
+          // Arriving at a page alone, the window takes the focus: on the arrow
+          // it would open with its ring and its word showing.
+          onOpenAutoFocus={(event) => {
+            if (showsList) return;
+            event.preventDefault();
+            (event.currentTarget as HTMLElement).focus();
+          }}
+          className="fr:fixed fr:inset-10 fr:max-rail:inset-window-inset fr:z-dialog fr:flex fr:overflow-hidden fr:rounded-pane fr:border fr:border-line-strong fr:bg-pane fr:font-sans fr:text-body fr:text-text fr:shadow-dialog fr:outline-none"
         >
           {/* The window's own host: a popover or a picker on a page floats
               inside the window, above it, not under it at the shell's
@@ -351,98 +409,112 @@ export function SettingsWindow(props: {
             <RadixDialog.Title className="fr:sr-only">
               {SHELL_WORDS.settings}
             </RadixDialog.Title>
-            <nav
-              aria-label={SHELL_WORDS.settings}
-              className="fr:flex fr:w-settings-list fr:shrink-0 fr:flex-col fr:border-r fr:border-line"
-            >
-              {/* Search stays put while the list scrolls under it (#7573). */}
-              <div className="fr:shrink-0 fr:p-3 fr:pb-2">
-                <SearchField
-                  value={typed}
-                  onChange={setTyped}
-                  placeholder={SETTINGS_WINDOW_WORDS.search}
-                  size="base"
-                />
-              </div>
-              <div
-                data-settings-list-scroll=""
-                className="fr:flex fr:min-h-0 fr:flex-1 fr:flex-col fr:gap-4 fr:overflow-y-auto fr:px-3 fr:pb-3"
-              >
-                <PageList
-                  pages={pages}
-                  current={typed ? undefined : page}
-                  userName={userName}
-                  chapterName={chapterName}
-                  onIntent={warmFor}
-                  onOpen={(next) => {
-                    setTyped("");
-                    setOpening((count) => count + 1);
-                    open(settingsPagePath(next));
-                  }}
-                />
-              </div>
-              <VersionLine />
-            </nav>
-            <section
-              ref={column}
-              onScroll={(event) => {
-                const place = places.current.at(-1);
-                // Search results scroll in the page's place.
-                if (place && !found) place.top = event.currentTarget.scrollTop;
-              }}
-              data-scroll-gutter
-              className="fr:min-w-0 fr:flex-1 fr:overflow-y-auto fr:px-pane-pad fr:pt-6 fr:pb-pane-pad"
-            >
-              <div className="fr:flex fr:items-start fr:gap-3">
-                <h1 className="fr:m-0 fr:min-w-0 fr:flex-1 fr:truncate fr:text-display fr:font-light">
-                  {title}
-                </h1>
-                <IconButton label={SETTINGS_WINDOW_WORDS.close} onClick={close}>
-                  <S.close aria-hidden="true" />
-                </IconButton>
-              </div>
-              <div className="fr:@container fr:mt-4 fr:max-w-settings-page">
-                {found ? (
-                  <SearchResults
-                    found={found}
-                    words={matchWords(typed)}
-                    onOpen={(href, opened) => {
-                      reportSearch(opened);
-                      // A match on the page already open would otherwise
-                      // leave its results up: the address doesn't change.
-                      setTyped("");
-                      open(href);
-                    }}
-                  />
-                ) : loading && failed !== undefined ? (
-                  // The grants read gave up: say so with Try again, not a
-                  // skeleton that never ends (#7838).
-                  <ErrorCard
-                    error={failed}
-                    onRetry={retry}
-                    retrying={retrying}
-                  />
-                ) : loading ? (
-                  <Skeleton label={SETTINGS_WINDOW_WORDS.loading}>
-                    <Group>
-                      <SkeletonRow lead="none" />
-                      <SkeletonRow lead="none" />
-                      <SkeletonRow lead="none" />
-                    </Group>
-                  </Skeleton>
-                ) : page ? (
-                  <OpenPage
-                    key={opening}
-                    page={page}
-                    context={context}
-                    view={view}
-                    item={item}
-                  />
-                ) : (
-                  <EmptyLine>{SETTINGS_WINDOW_WORDS.notYours}</EmptyLine>
+            {showsList ? (
+              <nav
+                aria-label={SHELL_WORDS.settings}
+                className={cn(
+                  "fr:flex fr:flex-col",
+                  oneColumn
+                    ? "fr:min-w-0 fr:flex-1"
+                    : "fr:w-settings-list fr:shrink-0 fr:border-r fr:border-line",
                 )}
-              </div>
-            </section>
+              >
+                {/* Search stays put while the list scrolls under it (#7573). */}
+                <div className="fr:flex fr:shrink-0 fr:items-center fr:gap-2 fr:p-3 fr:pb-2">
+                  <SearchField
+                    value={typed}
+                    onChange={setTyped}
+                    placeholder={SETTINGS_WINDOW_WORDS.search}
+                    size="base"
+                    className="fr:min-w-0 fr:flex-1"
+                  />
+                  {oneColumn ? closeButton : null}
+                </div>
+                <div
+                  ref={list}
+                  onScroll={keepListPlace}
+                  data-settings-list-scroll=""
+                  className="fr:flex fr:min-h-0 fr:flex-1 fr:flex-col fr:gap-4 fr:overflow-y-auto fr:px-3 fr:pb-3"
+                >
+                  {oneColumn && results ? (
+                    <>
+                      <h1 className="fr:m-0 fr:px-3 fr:text-body fr:font-semibold">
+                        {title}
+                      </h1>
+                      {results}
+                    </>
+                  ) : (
+                    <PageList
+                      pages={pages}
+                      current={typed ? undefined : oneColumn ? lastPage : page}
+                      userName={userName}
+                      chapterName={chapterName}
+                      onIntent={warmFor}
+                      onOpen={(next) => {
+                        setTyped("");
+                        setOpening((count) => count + 1);
+                        open(settingsPagePath(next));
+                      }}
+                    />
+                  )}
+                  {oneColumn && !results ? failure : null}
+                </div>
+                <VersionLine />
+              </nav>
+            ) : null}
+            {showsPage ? (
+              <section
+                ref={column}
+                onScroll={(event) => {
+                  const place = places.current.at(-1);
+                  // Search results scroll in the page's place.
+                  if (place && !found)
+                    place.top = event.currentTarget.scrollTop;
+                }}
+                data-scroll-gutter
+                className="fr:min-w-0 fr:flex-1 fr:overflow-y-auto fr:px-pane-pad fr:pt-6 fr:pb-pane-pad fr:max-rail:px-4 fr:max-rail:pt-3"
+              >
+                <div className="fr:flex fr:items-start fr:gap-3 fr:max-rail:-mx-1.5 fr:max-rail:gap-1.5">
+                  {oneColumn ? (
+                    <IconButton
+                      ref={arrow}
+                      label={backLabel(SHELL_WORDS.settings)}
+                      word={CONTROL_WORDS.back}
+                      onClick={backToList}
+                    >
+                      <S.back aria-hidden="true" />
+                    </IconButton>
+                  ) : null}
+                  <h1 className="fr:m-0 fr:min-w-0 fr:flex-1 fr:truncate fr:text-display fr:font-light fr:max-rail:whitespace-normal">
+                    {title}
+                  </h1>
+                  {closeButton}
+                </div>
+                <div className="fr:@container fr:mt-4 fr:max-w-settings-page">
+                  {results ??
+                    failure ??
+                    (loading ? (
+                      <Skeleton label={SETTINGS_WINDOW_WORDS.loading}>
+                        <Group>
+                          <SkeletonRow lead="none" />
+                          <SkeletonRow lead="none" />
+                          <SkeletonRow lead="none" />
+                        </Group>
+                      </Skeleton>
+                    ) : page ? (
+                      <OpenPage
+                        key={opening}
+                        page={page}
+                        context={context}
+                        view={view}
+                        item={item}
+                      />
+                    ) : (
+                      <EmptyLine>{SETTINGS_WINDOW_WORDS.notYours}</EmptyLine>
+                    ))}
+                </div>
+              </section>
+            ) : null}
           </LayerHost>
         </RadixDialog.Content>
       </RadixDialog.Portal>

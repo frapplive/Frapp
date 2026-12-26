@@ -37,7 +37,6 @@ function List() {
     <div onClickCapture={openFromList}>
       <a href="/events?view=tasks&task=t1">Task</a>
       <a href="/events?event=e1">Event</a>
-      <a href="/events?day=2026-12-08">Day</a>
       <a href="/events?new=1">New event</a>
       <a href="/chat?channel=c1">Channel</a>
     </div>
@@ -56,7 +55,6 @@ describe("opening and closing in Calendar", () => {
   it.each([
     ["Task", "/events?view=tasks&task=t1"],
     ["Event", "/events?event=e1"],
-    ["Day", "/events?day=2026-12-08"],
   ])(
     "%s: closing goes Back to the list, Forward opens it again, and Back again leaves Calendar",
     async (name, address) => {
@@ -94,7 +92,7 @@ describe("opening and closing in Calendar", () => {
       window.history.replaceState({}, "", list);
       moves().open(panel);
       moves().open("/events?event=e1&full=1");
-      expect(await landing(() => moves().close("/events"))).toBe(list);
+      expect(await landing(() => moves().close(list))).toBe(list);
       expect(await landing(() => window.history.back())).toBe("/home");
     },
   );
@@ -105,23 +103,54 @@ describe("opening and closing in Calendar", () => {
     expect(await landing(() => moves().close("/events"))).toBe("/events");
   });
 
-  it("closes an event to its day, then the day to the list", async () => {
+  it("keeps the day picked under what is opened, and closes to it", async () => {
     const day = "/events?day=2026-12-08";
-    moves().open(day);
-    moves().open(`${day}&event=e1`);
+    window.history.replaceState({}, "", day);
+    // A menu's or a page's own link names only the record.
+    moves().open("/events?event=e1");
+    expect(here()).toBe("/events?event=e1&day=2026-12-08");
     expect(await landing(() => moves().close(day))).toBe(day);
-    expect(await landing(() => moves().close("/events"))).toBe("/events");
+    expect(await landing(() => window.history.back())).toBe("/home");
+  });
+
+  it("keeps Tasks under what is opened from it, and goes back to the days from there", async () => {
+    const tasks = "/events?view=tasks";
+    moves().open(tasks);
+    moves().open("/events?task=t1");
+    expect(here()).toBe("/events?task=t1&view=tasks");
+    expect(await landing(() => moves().close(tasks))).toBe(tasks);
+    expect(await landing(() => moves().leaveTasks())).toBe("/events");
+    expect(await landing(() => window.history.back())).toBe("/home");
+  });
+
+  it("closes an event, a form or a task's own page opened from Tasks to Tasks", async () => {
+    const tasks = "/events?view=tasks";
+    moves().open(tasks);
+    for (const [opened, back] of [
+      ["/events?event=e1&full=1", "/events"],
+      ["/events?new=1", "/events"],
+      ["/events?task=t1&full=1", tasks],
+    ] as const) {
+      moves().open(opened);
+      expect(await landing(() => moves().close(back))).toBe(tasks);
+    }
+  });
+
+  it("closes a task's own page to the days when it was opened from them", async () => {
+    moves().open("/events?task=t1&full=1");
+    expect(await landing(() => moves().close("/events?view=tasks"))).toBe(
+      "/events",
+    );
   });
 
   it("closes a form to the day it was opened over, and what it made to the day too", async () => {
     const day = "/events?day=2026-12-08";
-    moves().open(day);
+    window.history.replaceState({}, "", day);
     moves().open("/events?new=1&day=2026-12-08");
     expect(await landing(() => moves().close(day))).toBe(day);
     moves().open("/events?new=1&day=2026-12-08");
     moves().step(`${day}&event=made`);
     expect(await landing(() => moves().close(day))).toBe(day);
-    expect(await landing(() => moves().close("/events"))).toBe("/events");
     expect(await landing(() => window.history.back())).toBe("/home");
   });
 
@@ -149,6 +178,13 @@ describe("opening and closing in Calendar", () => {
 });
 
 describe("a pressed link in the list", () => {
+  it("keeps Tasks beside a record whose link names only the record", () => {
+    window.history.replaceState({}, "", "/events?view=tasks");
+    render(<List />);
+    fireEvent.click(screen.getByText("Event"));
+    expect(here()).toBe("/events?event=e1&view=tasks");
+  });
+
   it.each(["New event", "Channel"])(
     "leaves %s, which opens no row, to the link",
     (name) => {

@@ -1,10 +1,9 @@
 /**
- * Which channel Chat opens on when nothing named one: the member's last
+ * Which channel web's Chat opens on when nothing named one: the member's last
  * channel, else the chapter's default channel (`is_default`, set by an
  * officer), else `#general`, else the first channel the member can post in,
- * else the first row (owner, 2026-11-05: "Mobile
- * opens up to the last channel you were in. like discord"; 2026-11-06: the
- * chapter picks a default, members do not).
+ * else the first row (owner, 2026-11-06: the chapter picks a default, members
+ * do not).
  *
  * One rule for every reader, so they cannot disagree:
  *
@@ -13,14 +12,12 @@
  * - web's first-chunk cache, which pins this channel's tail against
  *   eviction, because it is the one a cold load paints first (it reads the
  *   last channel through the scope's cached `users.id`);
- * - mobile's chat home, which opens this channel on launch when the member
- *   was last in one (`lastChannelLandingId`, no fallback there: with no last
- *   channel the phone stays on the list), and opens it in full for a member
- *   who has just signed in or joined (#5627).
+ * - the phone, whose swipe left on Chat home brings back the last channel
+ *   (`lastChannelLandingId` alone: with none, there is nothing to bring back).
+ *   It never opens one by itself (`spec/ui/mobile/navigation.md` § Launch).
  *
  * The last channel is remembered on the device, per member and chapter
- * (`lastChannelStorageKey`), not on the server: it is where this device was,
- * and a phone and a laptop open where each one left off.
+ * (`lastChannelStorageKey`), not on the server: it is where this device was.
  *
  * Never a DM the member hid (#2303): it is still in `GET /v1/channels`,
  * flagged `hidden`, but landing on it would put back on screen the

@@ -189,6 +189,7 @@ function SignInMethods() {
             size="compact"
             lead={MARKS[method.key]}
             title={method.label}
+            trailingFolds
             trailing={
               <>
                 {method.identity ? <RowValue>{method.detail}</RowValue> : null}

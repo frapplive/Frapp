@@ -14,6 +14,7 @@ import { color, composerAnatomy } from "@repo/theme/phone";
 import { BarInPlace } from "../ui/bar-in-place";
 import { FrappUi } from "../ui/provider";
 import { NoteComposer, recorderBar } from "./recorder-bar";
+import { flatStyle } from "@/test/flat-style";
 
 /**
  * The recorder as the bar at the foot of a meeting's page, and the note box
@@ -87,12 +88,6 @@ const press = (label: string) =>
       )[0]!
       .props.onPress({ nativeEvent: {} }),
   );
-const flat = (style: unknown): Record<string, unknown> =>
-  Array.isArray(style)
-    ? Object.assign({}, ...style.map(flat))
-    : style && typeof style === "object"
-      ? (style as Record<string, unknown>)
-      : {};
 /** The problem mark in the warning color: something is wrong. */
 const warned = () =>
   drawnSymbols(tree!.root).some(
@@ -279,7 +274,9 @@ describe("the note box over the keyboard", () => {
     // The whole notes' limit, not an agenda item's 200 characters.
     expect(box().props.maxLength).toBe(MEETING_NOTES_MAX_LENGTH);
     // It grows with its words up to a message box's tallest, then scrolls.
-    expect(flat(box().props.style).maxHeight).toBe(composerAnatomy.fieldMax);
+    expect(flatStyle(box().props.style).maxHeight).toBe(
+      composerAnatomy.fieldMax,
+    );
   });
 
   it("saves with the arrow, which is grey and still while the box is empty, and stays open for the next note", () => {

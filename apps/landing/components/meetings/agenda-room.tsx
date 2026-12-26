@@ -1,12 +1,12 @@
 import { Person } from "../building/bust";
 import { Room } from "../building/room";
 import rooms from "../building/room.module.css";
+import { Someone } from "../building/standing";
 import { ScreenPicture } from "../building/screen-picture";
-import { SHIRTS } from "../building/shirts";
+import { SHIRTS } from "../building/clothes";
 import words from "../building/words.module.css";
 import { ADDED_IT, AGENDA_NARROW } from "./agenda";
 import styles from "./agenda-room.module.css";
-import { OnTheirFeet } from "./on-their-feet";
 import agendaNarrow from "./pictures/agenda-narrow.webp";
 import agendaWide from "./pictures/agenda-wide.webp";
 import tabledNarrow from "./pictures/tabled-narrow.webp";
@@ -31,7 +31,13 @@ export function AgendaRoom() {
             aria-hidden="true"
           >
             {ADDED_IT.map((who, i) => (
-              <OnTheirFeet key={who} who={who} x={66 + i * 110} />
+              <g
+                key={who}
+                transform={`translate(${66 + i * 110} 256) scale(1.04)`}
+                data-pipe={who}
+              >
+                <Someone who={who} />
+              </g>
             ))}
           </svg>
           {/* On a phone they look over the top of the agenda. */}

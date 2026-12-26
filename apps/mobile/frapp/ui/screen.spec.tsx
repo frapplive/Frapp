@@ -17,13 +17,14 @@ vi.mock("react-native-safe-area-context", () => ({
   useSafeAreaInsets: () => INSETS,
 }));
 
-import { StyleSheet, type ViewStyle } from "react-native";
+import { type ViewStyle } from "react-native";
 import { dropAllKeptDrafts } from "@repo/hooks/kept-drafts";
 import type { ScreenScroll } from "@/lib/screen-scroll";
 import { color, size, space } from "@repo/theme/phone";
 import { BarPlaceContext } from "./bar-host";
 import { Header } from "./header";
 import { Screen, useScrollToView } from "./screen";
+import { flatStyle } from "@/test/flat-style";
 
 const VIEWPORT = 600;
 
@@ -272,9 +273,7 @@ describe("Screen's foot", () => {
         </BarPlaceContext>,
       );
     });
-    return StyleSheet.flatten(
-      list().contentContainerStyle as ViewStyle[],
-    ) as ViewStyle;
+    return flatStyle(list().contentContainerStyle as ViewStyle[]) as ViewStyle;
   };
 
   it("is as tall as its content, over the room the bar takes", () => {
@@ -303,7 +302,7 @@ describe("Screen's foot", () => {
         </BarPlaceContext>,
       );
     });
-    const { paddingBottom } = StyleSheet.flatten(
+    const { paddingBottom } = flatStyle(
       list().contentContainerStyle as ViewStyle[],
     ) as ViewStyle;
     expect(paddingBottom).toBe(under(size.barRow));
@@ -321,7 +320,7 @@ describe("a screen with no header", () => {
       tree = create(<Screen>{null}</Screen>);
     });
     expect(
-      StyleSheet.flatten(list().contentContainerStyle as ViewStyle[]),
+      flatStyle(list().contentContainerStyle as ViewStyle[]),
     ).toMatchObject({ paddingTop: INSETS.top });
   });
 });
@@ -329,7 +328,9 @@ describe("a screen with no header", () => {
 describe("a page's name (#9141)", () => {
   it("is the first thing in the page, so it scrolls away with it", () => {
     act(() => {
-      tree = create(<Screen header={<Header title="Calendar" />}>{null}</Screen>);
+      tree = create(
+        <Screen header={<Header title="Calendar" />}>{null}</Screen>,
+      );
     });
     const scrolled = tree!.root.findByType("ScrollView" as never);
     expect(scrolled.findAllByType(Header)).toHaveLength(1);
@@ -338,7 +339,9 @@ describe("a page's name (#9141)", () => {
   it("goes away under the clock: the ground is behind it once the page is read, and not before", () => {
     INSETS.top = 59;
     act(() => {
-      tree = create(<Screen header={<Header title="Calendar" />}>{null}</Screen>);
+      tree = create(
+        <Screen header={<Header title="Calendar" />}>{null}</Screen>,
+      );
     });
     const shade = () => tree!.root.findByProps({ testID: "top-shade" });
     const shown = () => (shade().props.style as ViewStyle[]).at(-1)!.opacity;
@@ -347,7 +350,7 @@ describe("a page's name (#9141)", () => {
     expect(shown()).toBe(1);
     // As tall as the clock's own room, over the page and not in it.
     const [ground] = shade().findAllByType("View" as never);
-    expect(StyleSheet.flatten(ground!.props.style)).toMatchObject({
+    expect(flatStyle(ground!.props.style)).toMatchObject({
       height: INSETS.top,
       backgroundColor: color.ground,
     });

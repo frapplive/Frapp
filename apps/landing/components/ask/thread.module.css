@@ -1,0 +1,84 @@
+/* Every size here is one of the phone's own points (`phone-frame.module.css`). */
+
+.top,
+.foot {
+  position: absolute;
+  left: 0;
+  z-index: 1;
+  width: 100%;
+}
+.top {
+  top: calc(54 * var(--pt));
+}
+.foot {
+  bottom: 0;
+}
+/* What scrolls up under the bar fades out. */
+.thread {
+  --fade: linear-gradient(transparent, #000 calc(14 * var(--pt)));
+  position: absolute;
+  top: calc(110 * var(--pt));
+  right: 0;
+  bottom: calc(94 * var(--pt));
+  left: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  overflow: hidden;
+  -webkit-mask-image: var(--fade);
+  mask-image: var(--fade);
+}
+.exchange {
+  flex: none;
+  padding-top: calc(10 * var(--pt));
+}
+.exchange img {
+  width: 100%;
+}
+
+/* A new question comes up from under the others and takes them with it, then gets its answer. */
+@media (prefers-reduced-motion: no-preference) {
+  .exchange[data-new] {
+    animation: come-up 0.5s cubic-bezier(0.3, 0, 0.2, 1);
+  }
+  .exchange[data-new] :first-child {
+    animation: ask 0.4s cubic-bezier(0.3, 0, 0.2, 1) both;
+  }
+  .exchange[data-new] :last-child {
+    animation: answer 0.45s 0.75s both;
+  }
+}
+@keyframes come-up {
+  from {
+    margin-bottom: calc(var(--tall) * -1 * var(--pt));
+  }
+}
+@keyframes ask {
+  from {
+    transform: translateY(30px);
+    opacity: 0;
+  }
+}
+@keyframes answer {
+  from {
+    opacity: 0;
+  }
+}
+
+/* On a phone the foot of the section covers most of this one, so what you asked is the only thing on it. */
+@media (max-width: 899px) {
+  .thread {
+    justify-content: flex-start;
+  }
+  .exchange:not(:last-child) {
+    display: none;
+  }
+  .exchange[data-new] {
+    animation-name: come-up-alone;
+  }
+}
+@keyframes come-up-alone {
+  from {
+    margin-top: calc(var(--tall) * var(--pt));
+  }
+}

@@ -3,10 +3,10 @@ import { localIsoDate } from "@repo/formatting";
 import type { EventAttendanceFields } from "@repo/validation";
 import type { CalendarTask } from "./calendar-tasks";
 import {
-  CALENDAR_WORDS,
   DEFAULT_CALENDAR_PICKS,
-  calendarDay,
   calendarFilterCount,
+  calendarKinds,
+  calendarShown,
   calendarMonth,
   calendarSchedule,
   clearCalendarFilters,
@@ -200,6 +200,21 @@ describe("calendarSchedule", () => {
     expect(schedule.days[0]!.rows).toEqual([]);
   });
 
+  it("opens Mine for one's own late tasks, else All", () => {
+    const late = (kinds: ("mine" | "assigned")[]) =>
+      calendarSchedule(
+        input({
+          picks: { scope: "chapter" },
+          tasks: kinds.map((kind, at) => ({
+            ...task(`late${at}`, -2, { state: "overdue" }),
+            kind,
+          })) as CalendarScheduleInput["tasks"],
+        }),
+      ).overdue?.whose;
+    expect(late(["mine", "mine"])).toBe("mine");
+    expect(late(["mine", "assigned"])).toBe("chapter");
+  });
+
   // Paul, 2026-12-15: today's tasks were folded into "N overdue tasks", so
   // finishing them meant opening Tasks.
   it("keeps today's tasks as rows under Today, even once one is late", () => {
@@ -225,19 +240,21 @@ describe("calendarSchedule", () => {
         ],
       }),
     );
-    expect(schedule.overdue?.count).toBe(1);
+    // One late task is itself; two or more are a note between them.
+    expect(schedule.overdue).toBeNull();
     const today = schedule.days[0]!;
     expect(today.day).toBe(day(0));
     expect(
-      today.rows.map((row) => (row.kind === "task" ? [row.key, row.due] : [])),
+      today.rows.map((row) => (row.kind === "task" ? [row.key, row.late] : [])),
     ).toEqual([
-      ["passed", "late"],
-      ["later", "today"],
-      ["tonight", "today"],
+      ["late", true],
+      ["passed", true],
+      ["later", false],
+      ["tonight", false],
     ]);
     expect(schedule.days[1]!.rows[0]).toMatchObject({
       key: "tomorrow",
-      due: "ahead",
+      late: false,
     });
   });
 
@@ -406,7 +423,7 @@ describe("calendarMonth", () => {
     expect(month.weeks.flat().find((d) => d.today)?.day).toBe(day(0));
   });
 
-  it("shows on Month only what the picks show: Mine, Required, the types", () => {
+  it("shows on the wall only what the picks show: Mine, Required, the types", () => {
     const list = events([
       eventRow("mine", 2, 9),
       eventRow("other", 2, 10),
@@ -433,11 +450,17 @@ describe("calendarMonth", () => {
   });
 });
 
-describe("calendarDay", () => {
-  it("lists a past day's open task on its day, as Month counts it there", () => {
+describe("a day picked", () => {
+  const opened = (change: Parameters<typeof input>[0], from: string) =>
+    calendarSchedule({ ...input(change), from });
+
+  it("lists a past day's open task on its day, as the wall counts it there", () => {
     const late = task("late", -2, { state: "overdue" });
-    const one = calendarDay(input({ tasks: [late] }), day(-2));
-    expect(one.rows.map((row) => row.key)).toEqual(["late"]);
+    const { days, overdue } = opened({ tasks: [late] }, day(-2));
+    expect(days[0]!.rows.map((row) => row.key)).toEqual(["late"]);
+    // On its own day, so not under Today a second time.
+    expect(overdue).toBeNull();
+    expect(days.at(-1)).toMatchObject({ day: day(0), rows: [] });
     const month = calendarMonth({ ...input({ tasks: [late] }), month: day(0) });
     expect(
       month.weeks.flat().find((d) => d.day === day(-2))!.tasks,
@@ -446,8 +469,8 @@ describe("calendarDay", () => {
 
   it("follows Required as the dots do", () => {
     const list = events([eventRow("mine", 1, 9), eventRow("req", 1, 10)]);
-    const one = calendarDay(
-      input({
+    const { days } = opened(
+      {
         events: list,
         tasks: [task("t", 1)],
         birthdays: [
@@ -460,19 +483,29 @@ describe("calendarDay", () => {
           },
         ],
         picks: { required: true },
-      }),
+      },
       day(1),
     );
-    expect(one.rows.map((row) => row.key)).toEqual([`event:req:${day(1)}`]);
+    expect(days[0]!.rows.map((row) => row.key)).toEqual([
+      `event:req:${day(1)}`,
+    ]);
   });
 
-  it("lists a day far past the Schedule's weeks", () => {
+  it("is where the list starts, whatever is on it, and it runs on", () => {
+    const list = events([eventRow("mine", 1, 9), eventRow("req", 5, 10)]);
+    expect(opened({ events: list }, day(3)).days.map((d) => d.day)).toEqual([
+      day(3),
+      day(5),
+    ]);
+  });
+
+  it("can be far past the weeks listed from today", () => {
     const far = 200;
-    const one = calendarDay(
-      input({ events: events([eventRow("mine", far, 9)]) }),
+    const { days } = opened(
+      { events: events([eventRow("mine", far, 9)]) },
       day(far),
     );
-    expect(one.rows).toHaveLength(1);
+    expect(days[0]!.rows).toHaveLength(1);
   });
 });
 
@@ -494,8 +527,21 @@ describe("filters", () => {
       status: "excused",
       word: "Excused",
     });
-    expect(CALENDAR_WORDS.typesShown(8, 8)).toBe("8 event types shown");
-    expect(CALENDAR_WORDS.typesShown(5, 8)).toBe("5 of 8 event types shown");
+  });
+
+  it("says whose it shows, or Required, and lights for anything left out", () => {
+    const shown = (change: Partial<typeof DEFAULT_CALENDAR_PICKS>) =>
+      calendarShown({ ...DEFAULT_CALENDAR_PICKS, ...change });
+    expect(shown({})).toEqual({ word: "Mine", lit: false });
+    expect(shown({ scope: "chapter" })).toEqual({
+      word: "All",
+      lit: false,
+    });
+    expect(shown({ showTasks: false })).toEqual({ word: "Mine", lit: true });
+    expect(shown({ scope: "chapter", required: true })).toEqual({
+      word: "Required",
+      lit: true,
+    });
   });
 });
 
@@ -531,11 +577,11 @@ describe("posted minutes on Schedule (3B12, #7290; R7Phones)", () => {
       "Minutes posted · 2 tasks for you",
       expect.not.stringContaining("Minutes"),
     ]);
-    const month = calendarDay(
-      input({ events: events([eventRow("mine", -4, 18)]), minutesLines }),
-      day(-4),
-    );
-    expect(month.rows[0]).toMatchObject({
+    const { days } = calendarSchedule({
+      ...input({ events: events([eventRow("mine", -4, 18)]), minutesLines }),
+      from: day(-4),
+    });
+    expect(days[0]!.rows[0]).toMatchObject({
       meta: "Minutes posted · 2 tasks for you",
     });
   });
@@ -548,7 +594,7 @@ describe("a council's event (#8909)", () => {
         ...events([eventRow("visit", 0, 18)])[0]!,
         council: { name: "Interfraternity Council", mine: true, needed },
       };
-      const [row] = calendarDay(input({ events: [event] }), day(0)).rows;
+      const [row] = calendarSchedule(input({ events: [event] })).days[0]!.rows;
       return row?.kind === "event" ? row.meta : null;
     };
     expect(meta(8)).toContain("Interfraternity Council");
@@ -567,5 +613,40 @@ describe("clearCalendarFilters", () => {
       setPicks,
     })!();
     expect(setPicks).toHaveBeenCalledWith(picks);
+  });
+});
+
+describe("calendarKinds", () => {
+  it("lists every type, then Tasks and Birthdays, each with its picture and dot", () => {
+    const setPicks = vi.fn();
+    const picks = {
+      ...DEFAULT_CALENDAR_PICKS,
+      hiddenTypes: new Set(["social"]),
+      showTasks: false,
+    };
+    const kinds = calendarKinds({
+      types: [
+        { id: "chapter", name: "Chapter meeting", color: "amber" },
+        { id: "social", name: "Social", color: null },
+      ],
+      picks,
+      setPicks,
+    });
+    expect(
+      kinds.map(({ name, picture, dot, on }) => [name, picture, dot, on]),
+    ).toEqual([
+      ["Chapter meeting", "gavel", "amber", true],
+      ["Social", "mugs", "plain", false],
+      ["Tasks", "checkedNote", "plain", false],
+      ["Birthdays", "cake", "plain", true],
+    ]);
+    kinds[0]!.show(false);
+    expect(setPicks).toHaveBeenLastCalledWith({
+      hiddenTypes: new Set(["social", "chapter"]),
+    });
+    kinds[1]!.show(true);
+    expect(setPicks).toHaveBeenLastCalledWith({ hiddenTypes: new Set() });
+    kinds[2]!.show(true);
+    expect(setPicks).toHaveBeenLastCalledWith({ showTasks: true });
   });
 });

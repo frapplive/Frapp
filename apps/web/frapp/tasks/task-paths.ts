@@ -1,27 +1,33 @@
+import type { TaskViewScope } from "@repo/hooks/calendar-task-view";
 import { ONE_SHOT_ADDRESS_PARAMS, WEB_ADDRESS_PARAMS } from "@repo/validation";
 import { PLACE_PATHS } from "../shell/pages";
 
 const P = WEB_ADDRESS_PARAMS.events;
 
-/** The view `?view=` names in Calendar: only Tasks has an address. */
+/** What `?view=` names: Calendar's Tasks page. */
 export const CALENDAR_TASKS_VIEW = "tasks";
 
-/** `/events?view=tasks`: Calendar's Tasks view (3A5, #7004). */
+/** `/events?view=tasks`: Calendar's Tasks page (3A5, #7004). */
 export const CALENDAR_TASKS_PATH = `${PLACE_PATHS.calendar}?${P.view}=${CALENDAR_TASKS_VIEW}`;
 
+/** `/events?view=tasks&whose=<scope>`: the Tasks page on that scope. */
+export function calendarTasksPath(whose: TaskViewScope): string {
+  return `${CALENDAR_TASKS_PATH}&${P.whose}=${whose}`;
+}
+
 /**
- * The posting Calendar's Tasks view highlights in Up for grabs
- * (`?posting=<id>`, #7713): today's `/activity?posting=` in the new look.
+ * The posting the Tasks page highlights in Up for grabs
+ * (`?posting=<id>`, #7713).
  */
 export const CALENDAR_POSTING_PARAM = "posting";
 
 /**
- * `/events?view=tasks&whose=chapter&posting=<id>`: Calendar's Tasks view on
+ * `/events?view=tasks&whose=chapter&posting=<id>`: the Tasks page on
  * All, where every posting up for grabs is listed, with that one
  * scrolled to and held (#7713).
  */
 export function calendarPostingPath(postingId: string): string {
-  return `${CALENDAR_TASKS_PATH}&${P.whose}=chapter&${CALENDAR_POSTING_PARAM}=${encodeURIComponent(postingId)}`;
+  return `${calendarTasksPath("chapter")}&${CALENDAR_POSTING_PARAM}=${encodeURIComponent(postingId)}`;
 }
 
 /**
@@ -67,11 +73,6 @@ export function taskReassignPath(taskId: string): string {
 /** `/events?new=1&day=<day>`: New event on that day (3A9, #7008). */
 export function newEventOnPath(day: string): string {
   return `${PLACE_PATHS.calendar}?${ONE_SHOT_ADDRESS_PARAMS.new}=1&${P.day}=${day}`;
-}
-
-/** `/events?new=task&day=<day>`: New task due on that day (#8480). */
-export function newTaskOnPath(day: string): string {
-  return `${PLACE_PATHS.calendar}?${ONE_SHOT_ADDRESS_PARAMS.new}=${NEW_TASK_INTENT}&${P.day}=${day}`;
 }
 
 /**

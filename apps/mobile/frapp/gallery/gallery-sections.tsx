@@ -9,9 +9,13 @@ import {
 } from "@repo/validation";
 import { color, radius, size, space, text } from "@repo/theme/phone";
 import { Note as PaperNote } from "@repo/ui/phone/note";
+import { Pad, PadHeading, PadLine } from "@repo/ui/phone/pad";
 import { Ticket } from "@repo/ui/phone/ticket";
+import { Wall, WallDay, WallWeek } from "@repo/ui/phone/wall";
 import { noteStates } from "@repo/ui/states/note";
+import { padLineStates } from "@repo/ui/states/pad";
 import { ticketStates } from "@repo/ui/states/ticket";
+import { wallDayStates } from "@repo/ui/states/wall";
 import { AnswerPills } from "../ui/answer-pills";
 import { BulletBox } from "../ui/bullet-box";
 import { Button, IconButton } from "../ui/button";
@@ -496,6 +500,32 @@ export function Lists({ say }: { say: Say }) {
               </View>
             ),
           )}
+        </Stack>
+      </Section>
+      <Section title="Pad">
+        <Stack>
+          <Pad>
+            <PadHeading count={String(Object.keys(padLineStates).length)}>
+              This week
+            </PadHeading>
+            {Object.entries(padLineStates).map(([state, { props }]) => (
+              <PadLine key={state} {...props} />
+            ))}
+          </Pad>
+        </Stack>
+      </Section>
+      <Section title="Wall">
+        <Stack>
+          {Object.entries(wallDayStates).map(([state, { props }]) => (
+            <View key={state} style={styles.ticket}>
+              <Wall month="December" letters={["S"]}>
+                <WallWeek>
+                  <WallDay {...props} />
+                </WallWeek>
+              </Wall>
+              <Note>{state}</Note>
+            </View>
+          ))}
         </Stack>
       </Section>
       <Section title="Section header">
@@ -1160,7 +1190,7 @@ export function Forms({ say }: { say: Say }) {
         <Line>
           <FilterButton count={filters}>
             <Choice
-              label="Shown on Calendar"
+              label="Whose files"
               value={shown}
               onChange={setShown}
               options={[

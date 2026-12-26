@@ -3,6 +3,7 @@ import {
   type SettingsPageView,
 } from "@repo/hooks/settings-search";
 import type { OldSettingsLink } from "@repo/hooks/settings-old-links";
+import type { TaskViewScope } from "@repo/hooks/calendar-task-view";
 import { PLUS_MENU_CREATE_ROWS } from "@repo/chat-core/plus-menu";
 import type { CreateKind } from "@repo/hooks/create-drafts";
 import type { ProfileDoor } from "@repo/hooks/profile-records";
@@ -145,7 +146,9 @@ export const SHELL_PATHS = {
   eventNew: "/event-new",
   /** An event's Edit, pushed over its screen (#7008): `eventEditPath`. */
   eventEdit: "/event-edit",
-  /** New task, pushed over Calendar's Tasks (#7008). */
+  /** Tasks, over Calendar (#9143): `tasksPostingPath` holds one of them. */
+  tasks: "/tasks",
+  /** New task, pushed over Tasks (#7008). */
   taskNew: "/task-new",
   /** Upload over Resources (3C6, #7298): `resourceUploadPath`. */
   resourceUpload: "/resource-upload",
@@ -155,7 +158,7 @@ export const SHELL_PATHS = {
   resourceFile: "/resource-file",
   /** A task's Edit, pushed over its screen (#7008): `taskEditPath`. */
   taskEdit: "/task-edit",
-  /** A posting up for grabs, pushed over Calendar's Tasks (#7840): `postingPath`. */
+  /** A posting up for grabs, pushed over Tasks (#7840): `postingPath`. */
   posting: "/posting",
   /** A plus form (a new poll), pushed over its conversation (#7037). */
   channelCreate: "/channel-create",
@@ -229,7 +232,7 @@ export const SHELL_PATHS = {
 export function channelPath(
   channelId: string,
   messageId?: string,
-  options?: { landing?: boolean; resume?: boolean },
+  options?: { still?: boolean; resume?: boolean },
 ): string {
   const path = `${SHELL_PATHS.channel}?${CHAT_LINK_CHANNEL_PARAM}=${encodeURIComponent(channelId)}`;
   // A message to go to as it opens (#6993): a link's, or a search hit's in
@@ -237,18 +240,19 @@ export function channelPath(
   const withMessage = messageId
     ? `${path}&${CHAT_LINK_MESSAGE_PARAM}=${encodeURIComponent(messageId)}`
     : path;
-  // The launch jump to the last channel lands with no slide (#7153), as
-  // chat home's does (`spec/ui/mobile/navigation.md` § Launch).
-  const landed = options?.landing
-    ? `${withMessage}&${LANDING_PARAM}=1`
+  const withStill = options?.still
+    ? `${withMessage}&${STILL_PARAM}=1`
     : withMessage;
   // The swipe left on Chat brings it back at the member's place (#7155,
   // `frapp/chat/swipe-to-last.tsx`).
-  return options?.resume ? `${landed}&${RESUME_PARAM}=1` : landed;
+  return options?.resume ? `${withStill}&${RESUME_PARAM}=1` : withStill;
 }
 
-/** The route param that opens a channel with no slide (`channelPath`). */
-export const LANDING_PARAM = "landing";
+/**
+ * The route param that opens a channel with no slide (`channelPath`): the
+ * swipe left on the Chat list with reduced motion on.
+ */
+export const STILL_PARAM = "still";
 
 /**
  * The route param that opens a channel at the place the member left it
@@ -603,37 +607,12 @@ export function minutesPath(meetingId: string): string {
   return `${SHELL_PATHS.minutes}?${MINUTES_ID_PARAM}=${encodeURIComponent(meetingId)}`;
 }
 
-/** The address's name for the view Calendar opens on (`view=tasks`). */
-export const CALENDAR_VIEW_PARAM = "view";
-
 /** The address's name for the day Calendar opens on (`day=YYYY-MM-DD`). */
 export const CALENDAR_DAY_PARAM = "day";
 
-/**
- * Calendar on one day, `/calendar?day=<YYYY-MM-DD>` (3A10, #7009): Month
- * with that day picked, where an old day's link (today's `calendar-day`,
- * web's `/events?day=`) lands.
- */
+/** Calendar from one day on, `/calendar?day=<YYYY-MM-DD>` (#7009). */
 export function calendarDayPath(day: string): string {
   return `${TABS.calendar.path}?${CALENDAR_DAY_PARAM}=${encodeURIComponent(day)}`;
-}
-
-/** Calendar's Tasks view (#7004): a task screen's way back with nothing under it. */
-export const CALENDAR_TASKS_PATH = `${TABS.calendar.path}?${CALENDAR_VIEW_PARAM}=tasks`;
-
-/**
- * The address's name for the posting up for grabs Calendar's Tasks view
- * holds (`posting=<id>`, #7713), as web's `?posting=`.
- */
-export const CALENDAR_POSTING_PARAM = "posting";
-
-/**
- * Calendar on the chapter's tasks, with one posting up for grabs
- * scrolled to and held, `/calendar?view=tasks&posting=<id>` (#7713):
- * where today's Activity posting link (`/activity?posting=`) lands.
- */
-export function calendarPostingPath(postingId: string): string {
-  return `${CALENDAR_TASKS_PATH}&${CALENDAR_POSTING_PARAM}=${encodeURIComponent(postingId)}`;
 }
 
 /** The address's name for the thread Ask shows: its key on this phone. */
@@ -760,6 +739,19 @@ export function taskEditPath(taskId: string): string {
 /** The address's name for the posting a posting's screen or its Edit shows. */
 export const POSTING_ID_PARAM = "posting";
 
+/** Tasks on one of its scopes, `/tasks?whose=<scope>`, as web's. */
+export function tasksPath(whose: TaskViewScope): string {
+  return `${SHELL_PATHS.tasks}?${WEB_ADDRESS_PARAMS.events.whose}=${whose}`;
+}
+
+/**
+ * Tasks with one up for grabs scrolled to and held, `/tasks?posting=<id>`
+ * (#7713), as web's.
+ */
+export function tasksPostingPath(postingId: string): string {
+  return `${SHELL_PATHS.tasks}?${POSTING_ID_PARAM}=${encodeURIComponent(postingId)}`;
+}
+
 /** A posting up for grabs on its own screen, `/posting?posting=<id>` (#7840). */
 export function postingPath(postingId: string): string {
   return `${SHELL_PATHS.posting}?${POSTING_ID_PARAM}=${encodeURIComponent(postingId)}`;
@@ -819,7 +811,7 @@ export function isOwnPath(path: unknown): path is string {
 
 /**
  * A tab's path is opened by going down to the tabs, never pushed over them,
- * with or without the view it opens on (`CALENDAR_TASKS_PATH`).
+ * with or without the day it opens on (`calendarDayPath`).
  */
 export function isTabPath(path: string): boolean {
   const [page = ""] = path.split("?");
@@ -833,6 +825,7 @@ export function isTabPath(path: string): boolean {
  */
 export const CHAPTER_ONLY_PATHS: readonly string[] = [
   PLACE_PATHS.calendar,
+  SHELL_PATHS.tasks,
   PLACE_PATHS.resources,
   SHELL_PATHS.resourceUpload,
   SHELL_PATHS.resourceAccess,
@@ -967,7 +960,7 @@ export const ONE_SHOT_PARAMS: readonly string[] = [
   CHAT_LINK_MESSAGE_PARAM,
   ONE_SHOT_ADDRESS_PARAMS.new,
   ALBUM_ADD_PARAM,
-  LANDING_PARAM,
+  STILL_PARAM,
   RESUME_PARAM,
   LANDING_THEN_PARAM,
 ];

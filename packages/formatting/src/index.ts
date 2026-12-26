@@ -42,6 +42,7 @@ export {
   formatTimestampFull,
   formatWeekdayDay,
   isDueOverdue,
+  weekdayColumns,
 } from "./display";
 export {
   eventRunsIntoToday,

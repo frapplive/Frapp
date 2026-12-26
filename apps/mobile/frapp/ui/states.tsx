@@ -5,6 +5,7 @@ import { useErrorCardRecord } from "@repo/hooks/error-card-record";
 import { canTryAgain, errorCopy } from "@repo/hooks/error-copy";
 import { ERROR_CARD_WORDS } from "@repo/validation";
 import { color, radius, size, space, text } from "@repo/theme/phone";
+import { type NoteSize } from "@repo/ui/phone/note";
 import { Button } from "./button";
 import { useOwnInset } from "./edge";
 import { Symbol } from "./symbol";
@@ -226,12 +227,13 @@ export function SkeletonTicket({
   );
 }
 
-/** Two notes that are loading, on the Chapter tab. */
-export function SkeletonNotes() {
+/** Two notes that are loading: side by side, or strips one under another. */
+export function SkeletonNotes({ size: step = "square" }: { size?: NoteSize }) {
+  const strip = step === "strip";
   return (
-    <View style={styles.notes}>
-      <View style={styles.note} />
-      <View style={styles.note} />
+    <View style={[styles.notes, strip && styles.strips]}>
+      <View style={[styles.note, strip && styles.strip]} />
+      <View style={[styles.note, strip && styles.strip]} />
     </View>
   );
 }
@@ -384,9 +386,11 @@ const styles = StyleSheet.create({
   note: {
     flex: 1,
     height: size.noteSquare,
-    borderRadius: radius.pane,
+    borderRadius: radius.group,
     backgroundColor: color.raised,
   },
+  strips: { flexDirection: "column", gap: space[4] },
+  strip: { flex: 0, height: size.note },
   ticketNext: { height: size.ticketNext },
   ticketSmall: { height: size.ticketSmall },
   leadCircle: {
@@ -404,7 +408,7 @@ const styles = StyleSheet.create({
   },
   controlChip: { width: size.timeColumn, height: size.chip },
   /** A small picker with its usual words in it. */
-  controlPicker: { width: size.dayColumn, height: size.controlSmall },
+  controlPicker: { width: size.answerColumn, height: size.controlSmall },
   /** A picker or button standing alone, with its usual words in it. */
   heading: { height: text("label").lineHeight, justifyContent: "center" },
   headingSection: { height: size.controlSmall },

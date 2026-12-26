@@ -11,10 +11,9 @@ import { createElement, type ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { localIsoDate } from "@repo/formatting";
 import {
-  calendarDay,
   eventsInScope,
   useCalendarData,
-  useCalendarDay,
+  useCalendarSchedule,
 } from "./calendar-view";
 import { KeptShellContextProvider, keptShellFrom } from "./kept-shell";
 
@@ -121,18 +120,20 @@ function task(meetingId: string | null, overrides: Record<string, unknown>) {
   };
 }
 
-/** The meeting's row on its day, read through `useCalendarDay`. */
+/** The meeting's row on its day, with the list opened on it. */
 function render() {
   const { result } = renderHook(() => {
     const data = useCalendarData(NOW);
-    return { data, day: useCalendarDay(data, NOW, MEETING_DAY) };
+    return {
+      data,
+      day: useCalendarSchedule(data, NOW, MEETING_DAY).days[0]!,
+    };
   });
   const row = result.current.day.rows.find(
     (entry) => entry.kind === "event" && entry.event.id === "ev-1",
   );
   return {
     data: result.current.data,
-    day: result.current.day,
     lines: result.current.data.minutesLines,
     meta: row?.kind === "event" ? row.meta : undefined,
   };
@@ -227,27 +228,6 @@ describe("posted minutes on Schedule, through the hooks (3B12, #7290)", () => {
     expect(lines.size).toBe(0);
     expect(meta).toBeDefined();
     expect(meta).not.toContain("Minutes");
-  });
-
-  it("useCalendarDay matches calendarDay", () => {
-    const { data, day } = render();
-    expect(day).toEqual(
-      calendarDay(
-        {
-          events: data.events,
-          tasks: data.tasks,
-          birthdays: data.birthdays,
-          types: data.types,
-          picks: data.picks,
-          invited: data.attendance.invited,
-          required: data.attendance.required,
-          minutesLines: data.minutesLines,
-          words: data.words,
-          now: NOW,
-        },
-        MEETING_DAY,
-      ),
-    );
   });
 });
 

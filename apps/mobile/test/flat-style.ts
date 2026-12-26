@@ -4,11 +4,11 @@
  * with `pressed` first, then arrays are merged left to right, nested ones
  * included, and `null`/`false` entries drop out.
  *
- * The shared copy: a new spec reads styles through this. Older specs still
- * carry private copies, which are moving here (#3441). A flattener that skips
- * the function step hands back the function itself, cast as a style, so a
- * check like `expect(flatStyle(row.props.style).opacity).toBeUndefined()`
- * passes whatever the row draws.
+ * Phone specs read a drawn style through this one copy rather than a merge of
+ * their own (#3441). A flattener that skips the function step hands back the
+ * function itself, cast as a style, so a check like
+ * `expect(flatStyle(row.props.style).opacity).toBeUndefined()` passes whatever
+ * the row draws.
  */
 export function flatStyle(
   style: unknown,

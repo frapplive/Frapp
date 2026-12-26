@@ -1,6 +1,6 @@
 import { Bust } from "../building/bust";
 import { YOU } from "../building/people";
-import { SHIRTS } from "../building/shirts";
+import { SHIRTS } from "../building/clothes";
 
 function Wheel({ x, y, r }: { x: number; y: number; r: number }) {
   return (

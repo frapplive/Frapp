@@ -173,6 +173,7 @@ Opt-out and account deletion are in [`data-retention.md`](data-retention.md#anal
 
 #### Auth-failure spikes
 - The spike counter is in memory, one per API instance, and can be evaded by changing origins. It is a hint for a person, never an audit record.
+- A request with no sign-in from none of our apps never counts, because a bot trying addresses is refused before anything is read and there is nothing to do about it. The same refusal from the phone app or the dashboard counts, because it means our app forgot to send the sign-in. A sign-in that was sent and refused counts from anyone.
 
 ## Which app members use
 - `member_app_seen` is written once per member, app and day, so a new version shows the next day. It is a label the client sent, and it holds no IP address, user agent or content.

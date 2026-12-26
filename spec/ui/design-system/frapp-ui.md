@@ -330,10 +330,10 @@ A row shows the first one or two of a set, such as a member's roles, and then a 
 
 ### DayList
 
-`DaySection`, Calendar's Schedule first (R2Schedule, R2Phones, #7002): things filed by day.
+`DaySection`, Calendar first: things filed by day.
 
-- On web a day's name and date sit in a column before its rows (`dayColumn`), today's name in the chapter's colour. On the phone, and on web in a list narrower than `dayBeside` (Schedule beside an open event on a small laptop), they share one line over the rows.
-- An event is a [`Ticket`](#ticket), each on its own. Tasks between two of them are rows of one `Group`, each led by its circle (`TaskCircle`; as a press, `CircleButton`, which also draws Mark joined on Recruitment's board). `dayRuns` in `@repo/hooks` splits a day into the two, in the day's own order.
+- A day's name is a heading over its things, with its date beside it: "Today", "Friday, January 1". A day with nothing on it isn't there, except today.
+- An event is a [`Ticket`](#ticket), each on its own. Tasks between two of them are [`Note`](#note)s laid out by `PaperGrid`, and `dayRuns` in `@repo/hooks` splits a day into the two, in the day's own order. One overdue task is drawn as itself; more are one note that counts them.
 - What each day lists, and in what order, is `@repo/hooks/calendar-view`, read by both apps.
 
 ### Ticket
@@ -341,27 +341,37 @@ A row shows the first one or two of a set, such as a member's roles, and then a 
 An event as paper: `Ticket` in [`packages/ui/src/ticket`](../../../packages/ui/src/ticket), drawn from one look on web and the phone. It replaced the event row, and with it the outlines around what is on now and what starts soon.
 
 - The hour stands on a stub in the event type's colour, black on it. The rest is the same colour with the lights down, or grey for an event with no type (`ticket` in `@repo/theme/paper`).
-- One ticket on Schedule, never two, is white and bigger: the first event on now (`eventOnAt`, the rule every Now surface reads), or else the first timed one still to start. It says "Now, until 4:00 PM" or "Until 4:00 PM". An all-day event is never it, and Month's day list draws none bigger.
-- The other tickets leave out when they end, except one that is on now ("Now, until 4:00 PM" leads its line, on Schedule and in Month's day list). One that lasts for days says it on any ticket, by its day: "Until Sunday, December 6".
+- One ticket on Calendar, never two, is white and bigger: the first event on now (`eventOnAt`, the rule every Now surface reads), or else the first timed one still to start. It says "Now, until 4:00 PM" or "Until 4:00 PM". An all-day event is never it.
+- The other tickets leave out when they end, except one that is on now ("Now, until 4:00 PM" leads its line). One that lasts for days says it on any ticket, by its day: "Until Sunday, December 6".
 - One that is over is dark all through, its picture faded.
-- What a row said with a symbol is stamped on it in a word: Required, or how a required event went (Attended, Missed, Excused). A stamp's ink is never the only thing that says it.
-- The picture is picked from the words in the event's name, then from its type's name (`eventPicture`; a memorial or a vigil gets the plain star), and is decoration: a screen reader hears one line, the name, whether it is on now, the hours, the place, the points and the stamp (`eventTicketLabel`).
+- What a row said with a symbol is a small label on it: Required, or how a required event went (Attended, Missed, Excused). A label's color is never the only thing that says it.
+- The picture is picked from the words in the event's name, then from its type's name (`eventPicture`; a memorial or a vigil gets the plain star), and is decoration: a screen reader hears one line, the name, whether it is on now, the hours, the place, the points and the label (`eventTicketLabel`).
 - `small` is one in web's sidebar and over Messages on the phone, with no picture: what is on or next. A council's says whose it is by the letters on its mark ("IFC").
 - The ticket holds no press. Each screen puts its link, menu and focus ring around it, and the open event keeps a ring on web.
 
 ### Note
 
-What waits on someone, as a slip of paper: `Note` in [`packages/ui/src/note`](../../../packages/ui/src/note), drawn from one look on web and the phone ([#9142](https://github.com/frapplive/Frapp/issues/9142)).
+What waits on someone, or is up for grabs, as a slip of paper: `Note` in [`packages/ui/src/note`](../../../packages/ui/src/note), drawn from one look on web and the phone ([#9142](https://github.com/frapplive/Frapp/issues/9142)). It lies straight, with nothing clipped, taped or folded on it: the look keeps the paper and leaves out the craft supplies (Paul, 2026-12-25: "Keep it feeling like Frapp, but also not so so scrapbookey").
 
-- What is yours to do is yellow, with a box to tick; a reminder still to come has one too, which takes it back. What somebody else asks of you is a white slip with a paper clip, what kind of thing it is drawn on it, and no box: it opens. One past its day is peach, its line in rust.
-- `strip` stands alone, `square` beside another, and `small` in web's sidebar, with no clip. Two or more lean a little, each its own way.
+- What is yours to do is yellow, with a box to tick; a reminder still to come has one too, which takes it back. What somebody else asks of you is a white slip, what kind of thing it is drawn on it, and no box: it opens. One past its day is peach, its line in rust.
+- `strip` stands alone, and one under another on the phone's Needs you; `square` beside another, and `small` in web's sidebar.
+- A task anyone may take is a white slip with a Claim button along its foot (`take`). Someone who may see it but not claim it gets the slip with no button, and one that can't be claimed right now has it greyed (`held`). The caller's press lies over the button and no further, so the rest of the paper still opens the task.
 - The note holds no press. Each screen puts its box's press, its link, its menu and its focus ring around it, and a tick can be undone where it was made.
 
-### MonthGrid
+### Wall
 
-A month in seven columns (R2Month, #7003): each day its number, a chip per event with its type's colour on its edge, and quiet controls under them (`+N` and `N tasks due`, from `monthCellSummary`) that unfold the hidden events and tasks in place inside the cell.
-A click anywhere on a day opens that day beside the month (`/events?day=YYYY-MM-DD`) and holds the day grey (`aria-selected`), while event and task chips open beside the month and event chips keep their right-click menu.
-Today's number sits on the chapter's colour. The phone draws `MonthDots` instead (R2Phones): a dot per event in its type's colour and one plain dot for the day's tasks and birthdays, three at most (`monthDot`), and the chosen day's rows under the grid (`calendarDay`, the rule the dots are drawn from).
+The calendar on the wall: `Wall` in [`packages/ui/src/wall`](../../../packages/ui/src/wall), a month on paper under a band with its name ([#9143](https://github.com/frapplive/Frapp/issues/9143)). It is on top of Calendar, and there is no Month view beside it. What a page of it holds is `useWallCalendar`, for both apps.
+
+- It shows a week, and the month once its foot is pulled or pressed. On web, where the days have room beside it, it is always the month (`small`).
+- A day has a dot for each event in its type's color, and one plain dot for its tasks and birthdays, three at most (`WallDay`). A screen reader hears what is on it.
+- Today's number is in rust, and the day picked has a ring drawn by hand. The list starts from the day picked. Turning a page picks nothing, so the list stays put.
+- The days are one Tab stop on web, which the arrows move about in.
+
+### Pad
+
+One's own tasks, on a yellow pad: `Pad`, `PadHeading` and `PadLine` in [`packages/ui/src/pad`](../../../packages/ui/src/pad). A line is one task, with a box to tick and when it is wanted. One that is late is in rust, and one just ticked is struck through and stays a moment, with Undo. What waits on an officer is a [`Note`](#note), and other people's tasks are rows.
+
+`Box` ([`packages/ui/src/box`](../../../packages/ui/src/box)) is the box a note and a pad have, and `PaperBox` in `@repo/hooks` is what its press says and does.
 
 ### MessageCard
 
@@ -377,18 +387,18 @@ Web and the phone draw the same frame from one look, and the same lines and word
 
 ### ViewSwitch
 
-A page's views (Schedule, Month, Tasks) on web, in the page's header and nowhere else. The phone has none: its views are a `ViewWord`.
+A page's views (Members, Alumni) on web, in the page's header and nowhere else. The phone has none, and nor do web's Calendar and Tasks: their views are a `ViewWord`.
 The current view sits a step lighter (`fill-thumb`), never the chapter's colour, in a track on the grey fill ([§ Three looks](#three-looks)).
 A page with one view draws none, and nothing sits over a list to change what it lists (Paul, 2026-12-01, [#6445](https://github.com/frapplive/Frapp/issues/6445#issuecomment-7301924377)).
 The suggestions board's header has a second line, which holds its views and its search, as its drawing does (Paul, 2026-12-23, [#8869](https://github.com/frapplive/Frapp/issues/8869)).
 
 ### ViewWord
 
-The view someone is in, on the phone, as a word with a chevron: the second line of the page's name, or the first line of a list or a page's sections further down ([#9141](https://github.com/frapplive/Frapp/issues/9141); Things and Notion open a page's views from its name). It is the only way a phone page changes view: nothing there is a row of tabs or a switch.
+The view someone is in, as a word with a chevron: on the phone the second line of the page's name, or the first line of a list or a page's sections further down ([#9141](https://github.com/frapplive/Frapp/issues/9141); Things and Notion open a page's views from its name). It is the only way a phone page changes view: nothing there is a row of tabs or a switch. On web it stands beside the page's name, on Calendar and Tasks ([#9143](https://github.com/frapplive/Frapp/issues/9143)).
 
 - A press opens the views beside it, with a check on this one, each one's count, and a line where a name alone doesn't say what it holds.
-- The page's filters are the last row of the same list. With any on, the word says so in the chapter's color: "Schedule · 2 filters".
-- A page puts everything that decides what is listed in the one word: Calendar's holds Schedule, Month, Your tasks, Tasks given by you and Everyone's tasks.
+- The page's filters are the last row of the same list. With any on, the word says so in the chapter's color: "Members · 2 filters".
+- A page puts everything that decides what is listed in the one word: Calendar's holds whose it shows, only what is required, and each kind of thing by its picture.
 - While another view has something waiting on someone, a dot in the warning color stands after the word.
 - A page's sections (an event's Minutes, Tasks and People) are `ViewSections`: the word, and the one section it names. A list shown one part at a time has the word at its own head, in its heading's place: Rush's stages, a council's officer roles, the emoji in who reacted.
 - Chips narrow what a search found (Find) or what a list holds (Photos); they never stand in for its views.
@@ -538,7 +548,7 @@ An emailed code typed one box a digit (`apps/web/frapp/ui/code-boxes.tsx`, `apps
 - Its words are its label, and a link among them still opens.
 - Empty is a ring in `control-mark`; ticked is the main button's white with a dark tick, never the chapter's colour.
 - It is the browser's own checkbox drawn by hand, so a keyboard and a screen reader get it for free.
-- On the phone it is the same look on a pressable row, words and all, first needed by Calendar's "Shown on Calendar" sheet (R2Phones, #7002).
+- On the phone it is the same look on a pressable row, words and all.
 
 ### Switch
 

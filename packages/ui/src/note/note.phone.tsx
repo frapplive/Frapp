@@ -1,71 +1,47 @@
 import { Text, View } from "react-native";
-import Svg, { Path } from "react-native-svg";
+import { TickBox } from "../box/box.phone";
 import { phoneLook } from "../look/phone";
 import { noteLook } from "./note.look";
-import { DRAWN, notePicks, type NoteProps } from "./note.model";
+import { notePicks, type NoteProps } from "./note.model";
 
 const ui = phoneLook(noteLook);
 
+export { noteSize, type NoteSize } from "./note.model";
+
 /** What waits on somebody, as a note. What a press does is the caller's. */
 export function Note(props: NoteProps) {
-  const { title, line, box, lead } = props;
-  const { clipped, ticked, state, line: late, ...paper } = notePicks(props);
-  const { size } = paper;
+  const { title, line, box, lead, take } = props;
+  const {
+    size,
+    paper,
+    state,
+    line: late,
+    foot,
+    titleLines,
+    lines,
+  } = notePicks(props);
   return (
-    <View {...ui("frame", paper)}>
-      <View {...ui("fold", { size })}>
-        <Svg viewBox={DRAWN.fold.view} width="100%" height="100%">
-          <Path d={DRAWN.fold.face} {...ui("foldFace", paper)} />
-        </Svg>
-      </View>
+    <View {...ui("frame", { size, paper, foot })}>
       {box ? (
-        <View {...ui("box", { size })}>
-          <Svg viewBox={DRAWN.box.view} width="100%" height="100%">
-            <Path
-              d={DRAWN.box.line}
-              fill="none"
-              strokeWidth={DRAWN.box.lineWidth}
-              {...ui("boxLine")}
-            />
-            {ticked ? (
-              <Path
-                d={DRAWN.box.tick}
-                fill="none"
-                strokeWidth={DRAWN.box.tickWidth}
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                {...ui("tick")}
-              />
-            ) : null}
-          </Svg>
-        </View>
+        <TickBox state={box} size={size === "small" ? size : undefined} />
       ) : lead ? (
         <View {...ui("lead", { size })}>{lead}</View>
       ) : null}
-      <View {...ui("words", { size, state })}>
-        <Text
-          {...ui("title", { size })}
-          numberOfLines={size === "square" ? 3 : 2}
-        >
+      <View {...ui("words", { size, state, foot })}>
+        <Text {...ui("title", { size })} numberOfLines={titleLines}>
           {title}
         </Text>
         {line ? (
-          <Text {...ui("line", { size, line: late })} numberOfLines={2}>
+          <Text {...ui("line", { size, line: late })} numberOfLines={lines}>
             {line}
           </Text>
         ) : null}
       </View>
-      {clipped ? (
-        <View {...ui("clip")}>
-          <Svg viewBox={DRAWN.clip.view} width="100%" height="100%">
-            <Path
-              d={DRAWN.clip.wire}
-              fill="none"
-              strokeWidth={DRAWN.clip.width}
-              strokeLinecap="round"
-              {...ui("clipWire")}
-            />
-          </Svg>
+      {take ? (
+        <View {...ui("take", { foot })}>
+          <Text {...ui("takeWord")} numberOfLines={1} adjustsFontSizeToFit>
+            {take}
+          </Text>
         </View>
       ) : null}
     </View>

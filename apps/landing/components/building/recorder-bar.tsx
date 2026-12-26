@@ -2,7 +2,7 @@
 
 import { Pause, Pencil } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { prefersStill } from "../scenes/motion";
+import { prefersStill } from "./motion";
 import styles from "./recorder-bar.module.css";
 
 /** 24:06, how far in the recording is when you first see it. */

@@ -1,7 +1,7 @@
 "use client";
 
-import { SteppedScreen, useSteps, type Spot } from "../building/stepped-screen";
-import { useSeen } from "../scenes/motion";
+import type { Spot } from "../building/hot-spot";
+import { SteppedScreen, useSteps } from "../building/stepped-screen";
 import eventNarrow from "./pictures/event-narrow.webp";
 import eventWide from "./pictures/event-wide.webp";
 import madeNarrow from "./pictures/made-narrow.webp";
@@ -46,11 +46,8 @@ const STEPS: readonly {
  * is as far as it gets by itself. The screen is another shape on a phone.
  */
 export function MovieScreen() {
-  const [onWide, wideSeen] = useSeen<HTMLButtonElement>();
-  const [onNarrow, narrowSeen] = useSeen<HTMLButtonElement>();
-  const steps = useSteps(STEPS.length, {
-    seen: wideSeen || narrowSeen,
-    plays: [2_600],
+  const { ref, ...steps } = useSteps(STEPS.length, {
+    waits: [2_100],
     cta: "make-event",
   });
   const { shows, press, wide, narrow } = STEPS[steps.step]!;
@@ -63,7 +60,7 @@ export function MovieScreen() {
         pictures={WIDE}
         on={[568, 402]}
         spot={wide}
-        button={onWide}
+        button={ref}
       />
       <SteppedScreen
         {...screen}
@@ -71,7 +68,7 @@ export function MovieScreen() {
         pictures={NARROW}
         on={[402, 436]}
         spot={narrow}
-        button={onNarrow}
+        button={ref}
       />
     </>
   );

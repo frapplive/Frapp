@@ -1,0 +1,22 @@
+.stacked {
+  display: grid;
+  align-items: start;
+}
+.stacked img {
+  grid-area: 1 / 1;
+  width: 100%;
+  visibility: hidden;
+  opacity: 0;
+}
+.stacked [data-shown] {
+  visibility: visible;
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .stacked img {
+    transition:
+      opacity var(--fade, 0.3s) var(--fade-wait, 0s),
+      visibility var(--fade, 0.3s) var(--fade-wait, 0s);
+  }
+}

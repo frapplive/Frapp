@@ -7,13 +7,10 @@ function paramsOf(path: string): Record<string, string> {
   return Object.fromEntries(new URLSearchParams(path.split("?")[1]));
 }
 
-/**
- * The launch jump to the last channel lands with no slide; every other open
- * of a channel slides in (#7153; `spec/ui/mobile/navigation.md` § Launch).
- */
+/** Every open of a channel slides in, except the swipe's with reduced motion. */
 describe("how a channel comes in", () => {
-  it("lands with no slide when the launch jump opens it", () => {
-    const path = channelPath("ch1", undefined, { landing: true });
+  it("has no slide when the swipe opens it with reduced motion on (#7155)", () => {
+    const path = channelPath("ch1", undefined, { still: true, resume: true });
     expect(channelScreenOptions({ route: { params: paramsOf(path) } })).toEqual(
       { animation: "none" },
     );

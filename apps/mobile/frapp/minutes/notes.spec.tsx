@@ -10,6 +10,7 @@ import { screenText } from "@/test/screen-text";
 import { color } from "@repo/theme/phone";
 import { FrappUi } from "../ui/provider";
 import { RecordingNotes } from "./notes";
+import { flatStyle } from "@/test/flat-style";
 
 type Screen = ReturnType<typeof useRecordingScreen>;
 
@@ -64,12 +65,6 @@ function draw(notes: NoteRow[] = [], canNote = true) {
   });
 }
 
-const flat = (style: unknown): Record<string, unknown> =>
-  Array.isArray(style)
-    ? Object.assign({}, ...style.map(flat))
-    : style && typeof style === "object"
-      ? (style as Record<string, unknown>)
-      : {};
 const addButton = () =>
   tree!.root.findAll(
     (node) =>
@@ -111,7 +106,7 @@ describe("a recording's notes on the phone", () => {
       (node) =>
         typeof node.type === "string" && node.props.children === "7:02 PM",
     )[0]!;
-    expect(flat(time.props.style).color).toBe(color.textMuted);
+    expect(flatStyle(time.props.style).color).toBe(color.textMuted);
     expect(screenText(tree!)).not.toContain("Not saved");
     expect(
       tree!.root.findAll(

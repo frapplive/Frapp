@@ -13,9 +13,9 @@ import {
 import { Ticket } from "@repo/ui/web/ticket";
 import { cn } from "../ui/cn";
 import { FOCUS_CLASS } from "../ui/focus";
+import { PAPER_CLASS } from "../ui/paper";
 import { pressAttributes } from "../ui/press-name";
 import { HomePlace } from "./home-place";
-import { PAPER_CLASS } from "./home-row";
 import { warmsAddress } from "./warms-address";
 
 /** A ticket for each event that is on, or for what is ahead (#8304). */
@@ -45,7 +45,7 @@ export function NowOrNext() {
                 {...warmsAddress(href)}
                 aria-label={homeEventLabel(row)}
                 onClick={() => router.push(href)}
-                className={cn(PAPER_CLASS, FOCUS_CLASS)}
+                className={cn(PAPER_CLASS, "fr:rounded-control", FOCUS_CLASS)}
               >
                 <Ticket {...homeEventTicket(row)} small />
               </button>

@@ -11,8 +11,8 @@ import { useClientScopeIfAny } from "./use-frapp-client";
 
 /**
  * The background each channel last resolved to, kept on this device so a
- * conversation opened before the channel list has arrived (a cold start into
- * the last channel, #7153; a push tap; a reload into `?channel=`) draws it
+ * conversation opened before the channel list has arrived (web's cold start
+ * into the last channel; a push tap; a reload into `?channel=`) draws it
  * from its first frame (#8037). Without the list's row the screen can't tell
  * a direct conversation, which is always plain, from a channel that follows
  * the chapter's default, so it can't guess the way

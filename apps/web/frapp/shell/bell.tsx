@@ -345,7 +345,7 @@ export function Bell({ onNavigate }: { onNavigate: (path: string) => void }) {
 
   const group = (label: string, items: NotificationItem[]) =>
     items.length === 0 ? null : (
-      <section aria-label={label} className="fr:grid fr:gap-0.5">
+      <section aria-label={label} className="fr:grid fr:grid-cols-1 fr:gap-0.5">
         <h3 className="fr:m-0 fr:px-2 fr:pt-2 fr:pb-1 fr:text-meta fr:font-semibold fr:text-text-muted">
           {label}
         </h3>
@@ -450,7 +450,7 @@ export function Bell({ onNavigate }: { onNavigate: (path: string) => void }) {
       padded={false}
       width="content"
       label={NOTIFICATIONS_WORDS.title}
-      className="fr:flex fr:max-h-dvh fr:w-notifications fr:max-w-full fr:flex-col fr:overflow-hidden"
+      className="fr:flex fr:max-h-dvh fr:w-notifications fr:max-w-float-room-across fr:flex-col fr:overflow-hidden"
       trigger={
         <IconButton
           track="bell: bell name"
@@ -467,7 +467,7 @@ export function Bell({ onNavigate }: { onNavigate: (path: string) => void }) {
       }
     >
       <div className="fr:flex fr:max-h-notifications-tall fr:min-h-0 fr:flex-col fr:p-2">
-        <header className="fr:flex fr:shrink-0 fr:items-baseline fr:gap-4 fr:px-2 fr:pt-2 fr:pb-1">
+        <header className="fr:flex fr:shrink-0 fr:flex-wrap fr:items-baseline fr:gap-x-4 fr:gap-y-1 fr:px-2 fr:pt-2 fr:pb-1">
           <h2 className="fr:m-0 fr:text-title fr:font-semibold">
             {NOTIFICATIONS_WORDS.title}
           </h2>
