@@ -1,19 +1,26 @@
 "use client";
 
 import { useCallback, useMemo, useRef, useState } from "react";
-import { formatEventWhenOr } from "@repo/formatting";
+import {
+  formatDayStub,
+  formatEventStubWhen,
+  type EventWhenFields,
+} from "@repo/formatting";
+import type { TicketColour } from "@repo/theme/paper";
 import {
   MEETING_ENTRY_COPY,
+  MINUTES_NOT_YET_COPY,
   MINUTES_START_COPY,
   likelyMeeting,
+  eventIsDated,
   looksLikeHearing,
   meetingIsOn,
-  meetingWhenLabel,
   type MeetingEventLike,
 } from "@repo/validation";
 import { errorCopy } from "./error-copy";
 import { minutesOpening, type MinutesOpening } from "./resources-minutes";
 import { MinutesStartError, useStartMinutes } from "./start-minutes";
+import { useEventTypeColours, type EventTypeColours } from "./use-event-types";
 import { useEvents } from "./use-events";
 import { useMeetings, type MeetingSummary } from "./use-meetings";
 
@@ -41,7 +48,9 @@ export const NO_MEETING = "none";
 export const NEW_MINUTES_WORDS = {
   ...MINUTES_START_COPY,
   write: MEETING_ENTRY_COPY.write,
-  open: MEETING_ENTRY_COPY.open,
+  /** The quiet button on a ticket whose minutes this member can open. */
+  open: MINUTES_NOT_YET_COPY.open,
+  openLabel: (name: string) => `${MEETING_ENTRY_COPY.open} for ${name}`,
   showOlder: "Show older",
   loading: "Loading meetings",
   cantLoad: "Meetings didn't load",
@@ -53,17 +62,24 @@ export const NEW_MINUTES_WORDS = {
 export type NewMinutesRow = {
   eventId: string;
   name: string;
-  /** "Tuesday, November 10 at 11:21 PM", or a dated event's day. */
+  /** What its ticket's stub says. */
+  day: { month: string; date: string };
+  /** "Today at 7:00 PM", "Wednesday at 7:00 PM", or a dated event's day. */
   when: string;
+  color: TicketColour;
   /** Minutes this member can already open on it: pressing opens them. */
   opening: MinutesOpening | null;
-  /** The quiet word at the row's edge: Open minutes, Has minutes, On now. */
+  /** The quiet word after its time: Has minutes, On now. */
   mark: string | null;
   /** Someone else's minutes the server said exist: shown, never picked. */
   taken: boolean;
 };
 
-type EventLike = MeetingEventLike & { calendar_only?: boolean | null };
+type EventLike = MeetingEventLike &
+  EventWhenFields & {
+    calendar_only?: boolean | null;
+    event_type_id?: string | null;
+  };
 
 /**
  * The list and its first pick, from `GET /v1/events` and `GET /v1/meetings`:
@@ -77,11 +93,13 @@ export function newMinutesChoices({
   meetings,
   taken,
   now,
+  colourOf,
 }: {
   events: readonly unknown[];
   meetings: readonly Pick<MeetingSummary, "id" | "event_id" | "status">[];
   taken: ReadonlySet<string>;
   now: number;
+  colourOf: EventTypeColours;
 }): { rows: NewMinutesRow[]; likely: string } {
   const from = now - NEW_MINUTES_RECENT_DAYS * 86_400_000;
   const to = now + NEW_MINUTES_AHEAD_HOURS * 3_600_000;
@@ -108,17 +126,17 @@ export function newMinutesChoices({
     return {
       eventId: event.id,
       name: event.name,
-      when: formatEventWhenOr(event, (start) =>
-        meetingWhenLabel(start, new Date(now)),
+      day: formatDayStub(
+        eventIsDated(event) ? event.start_date : event.start_time,
       ),
+      when: formatEventStubWhen(event, new Date(now)) ?? "",
+      color: colourOf(event.event_type_id),
       opening: meeting ? minutesOpening(meeting.id, meeting) : null,
-      mark: meeting
-        ? NEW_MINUTES_WORDS.open
-        : isTaken
-          ? NEW_MINUTES_WORDS.hasMinutes
-          : onNow === event.id
-            ? NEW_MINUTES_WORDS.onNow
-            : null,
+      mark: isTaken
+        ? NEW_MINUTES_WORDS.hasMinutes
+        : onNow === event.id
+          ? NEW_MINUTES_WORDS.onNow
+          : null,
       taken: isTaken,
     };
   });
@@ -150,6 +168,7 @@ export function shownNewMinutesRows(
 export function useNewMinutes(enabled = true) {
   const events = useEvents({ enabled });
   const meetings = useMeetings({ enabled });
+  const { colourOf } = useEventTypeColours({ enabled });
   const [now] = useState(() => Date.now());
   const [taken, setTaken] = useState<ReadonlySet<string>>(new Set());
   const [chosen, setChosen] = useState<string | null>(null);
@@ -161,9 +180,10 @@ export function useNewMinutes(enabled = true) {
             meetings: meetings.data,
             taken,
             now,
+            colourOf,
           })
         : null,
-    [events.data, meetings.data, taken, now],
+    [events.data, meetings.data, taken, now, colourOf],
   );
   const failed = !choices && (events.isError || meetings.isError);
   return {
@@ -271,7 +291,7 @@ export function useNewMinutesActions(
   };
 }
 
-/** A meeting's line under its name: "Sunday, December 13 at 6:48 PM · Open minutes". */
+/** A meeting's line under its name: "Sunday at 6:48 PM · On now". */
 export function newMinutesRowMeta(row: NewMinutesRow): string {
   return row.mark ? `${row.when} · ${row.mark}` : row.when;
 }

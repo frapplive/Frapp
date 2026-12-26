@@ -252,6 +252,7 @@ export * from "./minutes-edit";
 export * from "./minutes-event-patch";
 // Minutes drafted first: start, drafting and review, in both apps' words.
 // A meeting with no posted minutes, and the one-page editor, in the new app (#7281, #7288).
+export * from "./minutes-layout";
 export * from "./minutes-not-yet";
 // A posted meeting's tabs and parts on its event page, and the transcript's find (#7280).
 export * from "./minutes-parts";
@@ -261,7 +262,6 @@ export * from "./minutes-request-copy";
 // The Schedule row's line for a meeting with posted minutes (#7290).
 export * from "./minutes-schedule-line";
 // Which tab of a posted meeting's page each part of its minutes sits in (#6452).
-export * from "./minutes-tabs";
 export * from "./minutes-tell";
 // Which meetings on the calendar need minutes, and the next one coming.
 export * from "./minutes-to-write";

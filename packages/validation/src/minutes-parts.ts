@@ -1,47 +1,32 @@
-import {
-  MEETING_TEXT_SECTIONS,
-  type MeetingSectionKey,
-  type MeetingVote,
-} from "./meetings";
-import { MINUTES_TAB_COPY, type MinutesTab } from "./minutes-tabs";
+import { MEETING_TEXT_SECTIONS, type MeetingVote } from "./meetings";
+import { MINUTES_HEADINGS } from "./minutes-layout";
 import type { TranscriptTurn } from "./meeting-recording";
 import { MINUTES_READ_COPY } from "./minutes-read";
 import { escapeRegExp } from "./regexp";
 import type { StatusSymbolName } from "./component-words";
 
 /**
- * Posted minutes on the meeting's own event page, past the tabs: the words
- * both apps draw them in, the parts of the record that open on a page of
- * their own (Announcements, Discussion, the transcript), and the
- * transcript's find (cutover 3B2 and 3B4, #7280 and #7287; boards R7Meeting,
- * R7Notes, R7Phones, R15Meetings). Which section sits in which tab is
- * `minutes-tabs.ts`; this is what each tab and part says once it is open,
- * so web (`apps/web/frapp/events/`) and the phone (`apps/mobile/frapp/events/`)
- * can't word or match it differently.
+ * Posted minutes on their meeting's page: the words both apps draw them in,
+ * the parts that open on a page of their own (Tasks, Announcements,
+ * Discussion, the transcript, the agenda, who came), and the transcript's
+ * find. Which part stands where is `minutes-layout.ts`; this is what each
+ * says, so web (`apps/web/frapp/events/`) and the phone
+ * (`apps/mobile/frapp/events/`) can't word or match it differently.
  */
 
-/** The words of a posted meeting's tabs and parts, the same on both apps. */
+/** The words of a meeting's minutes and their parts, the same on both apps. */
 export const MINUTES_PAGE_COPY = {
-  /** The head's quiet line, before "43 of 50 came" (R7Meeting). */
-  postedBy: (name: string | null, when: string) =>
-    name ? `Minutes posted by ${name} ${when}` : `Minutes posted ${when}`,
-  /** `when` for minutes posted on the meeting's own day, and on another. */
-  postedAt: (time: string) => `at ${time}`,
-  postedOn: (day: string) => `on ${day}`,
-  /** What the tabs are of, for a screen reader. */
-  tabsLabel: (eventName: string) => `Minutes of ${eventName}`,
-  decisions: "Decisions",
-  tabled: "Tabled",
-  comingUp: "Coming up",
-  /** A Coming up date that has its event in the calendar (R7Meeting). */
-  onTheCalendar: "On the calendar",
-  /** A Coming up date with no event yet, for who may make one (#7008). */
-  addToCalendar: "Add to Calendar",
+  /** The line the minutes end with, before who can read them. */
+  writtenBy: (name: string) => `Written by ${name}.`,
+  /** The same under a draft that is only read. */
+  draftBy: (name: string) => `Draft, written by ${name}.`,
+  /** What Discussion's row counts. */
+  topics: (count: number) => (count === 1 ? "1 topic" : `${count} topics`),
+  /** On a Coming up ticket with no event yet, for who may make one. */
+  add: "Add",
+  addLabel: (what: string) => `Add ${what} to the calendar`,
   due: MINUTES_READ_COPY.due,
   overdue: MINUTES_READ_COPY.overdue,
-  /** The status words on a Yours row's symbol. */
-  done: "Done",
-  notDone: "Open",
   showAll: MINUTES_READ_COPY.showAll,
   showFewer: MINUTES_READ_COPY.showFewer,
   /** The page's ⋯, for whoever may edit the minutes (R15: never a button once posted). */
@@ -54,7 +39,7 @@ export const MINUTES_PAGE_COPY = {
   back: "Calendar",
   /** A part's address that names nothing these minutes hold. */
   partGone: "This part of the minutes isn't here.",
-  /** The Tasks tab (3B3, #7286; R3EventPast, R7Phones 4). */
+  /** The Tasks part. */
   tasks: {
     open: "Open",
     overdue: (count: number) => `${count} overdue`,
@@ -77,7 +62,7 @@ export const MINUTES_PAGE_COPY = {
     makeTask: "Make a task",
     makeTaskOf: (title: string) => `Make a task of ${title}`,
     /**
-     * Whose tasks the tab lists, under the section's Filter button (Paul,
+     * Whose tasks the page lists, under the section's Filter button (Paul,
      * 2026-11-24 and 12-01: no switcher over a list; the board's
      * "Mine | All" predates the ruling).
      */
@@ -91,7 +76,7 @@ export const MINUTES_PAGE_COPY = {
     loading: "Loading the tasks",
     cantLoad: "Couldn't load these tasks",
   },
-  /** The People tab (3B3, #7286; R7Phones 4): who came, and who didn't. */
+  /** The People part: who came, and who didn't. */
   people: {
     didntCome: "Didn't come",
     came: "Came",
@@ -104,7 +89,7 @@ export const MINUTES_PAGE_COPY = {
     nobody: "Nobody was marked at this meeting.",
   },
   transcript: {
-    title: MINUTES_TAB_COPY.transcript,
+    title: MINUTES_HEADINGS.transcript,
     find: "Search the transcript",
     voices: (count: number) => (count === 1 ? "1 voice" : `${count} voices`),
     noMatch: (query: string) => `No lines say “${query.trim()}”`,
@@ -112,22 +97,7 @@ export const MINUTES_PAGE_COPY = {
   },
 } as const;
 
-/**
- * A Yours row's symbol and its word, by where its task stands: the green
- * check once done, the yellow clock until then, and the clock worded Overdue
- * once it is past its due (status is a symbol, its word on
- * tap or hover).
- */
-export const MINUTES_YOURS_STATUS = {
-  done: { status: "done", word: MINUTES_PAGE_COPY.done },
-  todo: { status: "waiting", word: MINUTES_PAGE_COPY.notDone },
-  overdue: { status: "late", word: MINUTES_PAGE_COPY.overdue },
-} as const satisfies Record<
-  "done" | "todo" | "overdue",
-  { status: StatusSymbolName; word: string }
->;
-
-/** How many rows of a Tasks section show before "Show all" (R3EventPast: three). */
+/** How many cards of a Tasks section show before "Show all". */
 export const MINUTES_TASKS_SHOWN = 3;
 
 /** How many rows of a People section show before "Show all" (R7Phones 4: eight). */
@@ -144,7 +114,7 @@ export const MINUTES_PERSON_STATUS = {
   { status: StatusSymbolName; word: string }
 >;
 
-/** How many decisions show before "Show all" (R7Notes: three, the first open). */
+/** How many decisions show before "Show all". */
 export const MINUTES_DECISIONS_SHOWN = 3;
 
 /**
@@ -167,36 +137,45 @@ export function minutesVoteOutcome(
 }
 
 /**
- * What the address carries for a tab: nothing for the first, which is
- * where the page opens anyway, so a shared link stays short.
+ * A decision's vote as its bar: what it came to, its words, and how much of
+ * the vote was for it. Null when the minutes recorded no count.
  */
-export function minutesTabAddressValue(
-  tab: MinutesTab,
-  tabs: readonly MinutesTab[],
-): string | null {
-  return tab === tabs[0] ? null : tab;
+export function minutesVoteRead(vote: MeetingVote | null | undefined): {
+  outcome: "passed" | "failed";
+  words: string;
+  share: number | null;
+} | null {
+  const words = minutesVoteOutcome(vote);
+  if (!vote || !words) return null;
+  const cast = vote.for + vote.against;
+  return {
+    outcome: vote.for > vote.against ? "passed" : "failed",
+    words,
+    share: cast > 0 ? vote.for / cast : null,
+  };
 }
 
-/** A part of the record with a page of its own: a long text section, or the transcript. */
+/** A long text section of the record. */
+export type MinutesTextPart = Exclude<
+  (typeof MEETING_TEXT_SECTIONS)[number],
+  "tldr" | "summary"
+>;
+
+/** A part of a meeting with a page of its own, off a row under its minutes. */
 export type MinutesPart =
-  | Exclude<(typeof MEETING_TEXT_SECTIONS)[number], "tldr" | "summary">
-  | "transcript";
+  MinutesTextPart | "transcript" | "tasks" | "agenda" | "people";
 
 const PARTS: readonly string[] = [
   ...MEETING_TEXT_SECTIONS.filter((key) => key !== "tldr" && key !== "summary"),
   "transcript",
+  "tasks",
+  "agenda",
+  "people",
 ];
 
 /** Whether an address's `part` names a part that can open on its own page. */
 export function isMinutesPart(value: unknown): value is MinutesPart {
   return typeof value === "string" && PARTS.includes(value);
-}
-
-/** Whether a Notes row opens a part (every row the layout draws does). */
-export function minutesPartOf(
-  key: MeetingSectionKey | "transcript",
-): MinutesPart | null {
-  return isMinutesPart(key) ? key : null;
 }
 
 /** One stretch of a turn's words, marked when it is what was searched for. */

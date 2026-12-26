@@ -2,28 +2,28 @@
 
 import { useMemo, useState } from "react";
 import { statusOf } from "@repo/api-sdk";
-import { formatClockShort } from "@repo/formatting";
 import {
-  MINUTES_NOT_YET_COPY,
+  formatDayStub,
+  formatEventStubWhen,
+  formatStubDay,
+} from "@repo/formatting";
+import type { TicketColour } from "@repo/theme/paper";
+import {
+  MINUTES_HEADINGS,
   MINUTES_PAGE_COPY,
-  MINUTES_TAB_COPY,
+  isMinutesPart,
   isNumberedSpeaker,
   meetingDayLabel,
   meetingDueLabel,
-  meetingLocalDay,
   meetingTabledFromLabel,
-  minutesNotesLayout,
-  minutesPartOf,
-  minutesSummarySections,
-  minutesTabSectionLabel,
-  minutesTabs,
+  minutesLayout,
   minutesTasksCount,
   minutesTopics,
   minutesActionMeta,
   minutesActionOwner,
   minutesActionMakeable,
   minutesActionRows,
-  minutesVoteOutcome,
+  minutesVoteRead,
   minutesYours,
   isMeetingContentEmpty,
   normalizeMeetingSections,
@@ -33,28 +33,24 @@ import {
   transcriptVoiceCount,
   type MeetingActionItem,
   type MeetingContent,
+  type MeetingTabledItem,
   type MinutesNoteLine,
   type MinutesPart,
-  type MinutesTab,
+  type MinutesTextPart,
   type MinutesTopic,
   type TranscriptTurn,
   memberLabel,
-  minutesDraftTasksOf,
   TASK_AUDIENCE_COPY,
-  type MinutesDraftTasks,
   SUGGESTION_KIND_COPY,
 } from "@repo/validation";
 import { useChatOnly, useMeetingsOn } from "./chapter-gates";
 import { useCurrentChapter } from "./use-chapters";
 import type { EventPage } from "./event-page";
-import { useComingUpTracking } from "./coming-up-tracking";
+import { useComingUpTracking, type ComingUpEvent } from "./coming-up-tracking";
 import { onFirstTry } from "./first-try";
-import {
-  minutesSaveLine,
-  useMinutesEditorOver,
-  type MinutesEditor,
-} from "./minutes-editor";
+import { useMinutesEditorOver, type MinutesEditor } from "./minutes-editor";
 import { rollCallComparator, type RollCallPerson } from "./fraternal-order";
+import { useEventTypeColours, type EventTypeColours } from "./use-event-types";
 import { useMemberDisplayNames, useMembers } from "./use-members";
 import { usePledgeClasses } from "./use-pledge-classes";
 import {
@@ -70,64 +66,67 @@ import { useNow } from "./use-now";
 import { useViewerUserId } from "./use-user";
 
 /**
- * A meeting's posted minutes on its own event page (cutover 3B2 and 3B4,
- * #7280 and #7287; boards R7Meeting, R7Notes, R7Phones, R15Meetings): the
- * tabs, what Summary and Notes hold, and the parts of the record that open
- * on a page of their own. Web (`apps/web/frapp/events/event-minutes.tsx`)
- * and the phone (`apps/mobile/frapp/events/event-minutes.tsx`) both draw
- * what this answers, in its order and its words, so they can't drift.
+ * A meeting's minutes on its own event page: what stands on the page itself
+ * (In short, the reader's own tasks, what is coming up and what was decided)
+ * and the rows that open the rest of the record on pages of their own. Web
+ * (`apps/web/frapp/events/`) and the phone (`apps/mobile/frapp/events/`)
+ * both draw what this answers, in its order and its words, so they can't
+ * drift.
  *
- * Posted minutes are answered here, and so is the reader's own draft once
- * it has words in it (3B7, #7289; R7Draft, R7Phones 8): its author reviews
- * it under the same tabs, sets a name and a date on each action item, and
- * posts it from the page. A meeting with no minutes, or a draft still being
- * drafted, empty, or someone else's, is `none`: it keeps the event page's
- * body with no tabs (R15), and what it says about minutes not posted yet is
- * 3B5's (#7281).
+ * Posted minutes are answered here, and so is the reader's own draft once it
+ * has words in it, which its author writes and posts from the same page
+ * (`minutes-writing.ts`). A meeting with no minutes, or a draft still being
+ * drafted, empty, or someone else's, is `none`: what the page says about
+ * those is `minutes-not-yet.ts`.
  */
 
-/** One of the reader's own action items, first on Summary. */
+/** One of the reader's own action items, as a task's card. */
 export interface MinutesYoursRow {
   index: number;
   title: string;
   /** "Due Thursday, December 3", "Overdue", or nothing. */
-  meta: string | null;
+  line: string | null;
   status: "done" | "todo" | "overdue";
   /** The task it became, when the reader may open it. */
   taskId: string | null;
 }
 
-/** A date the meeting named, on Summary's Coming up. */
+/** A date the meeting named, as a day's ticket. */
 export interface MinutesComingUpRow {
   date: string;
-  /** "Friday, December 4". */
-  day: string;
-  text: string;
-  /** The event already on the calendar that day for it, which the row opens. */
+  title: string;
+  day: { month: string; date: string };
+  /** "Saturday at 9:00 AM" for its event, else the weekday. */
+  line: string | null;
+  color: TicketColour;
+  /** The event already on the calendar that day for it, which it opens. */
   eventId: string | null;
 }
 
-/** A decision on Notes: its headline, the vote under it, the full text opened. */
+/** Something the meeting decided, in full. */
 export interface MinutesDecisionRow {
   title: string;
-  /** "Passed 31 to 5"; empty with no count. */
-  vote: string;
   /** The full text, when the headline is not all of it. */
   text: string | null;
+  outcome: "passed" | "failed";
+  /** "Passed 31 to 5" over its bar; null with no count. */
+  vote: { words: string; share: number | null } | null;
 }
 
-/** A Notes row that opens a part of the record. */
+/** A row under the minutes that opens a part of the record. */
 export interface MinutesPartRow {
   part: MinutesPart;
   label: string;
-  /** "12", "20 topics", "58 minutes", or nothing. */
+  /** "12", "20 topics", or nothing. */
   count: string | null;
 }
 
+/** In short, or the summary for minutes with no TL;DR. */
+type MinutesGist = { heading: string; lines: string[] };
+
 /**
- * One action item on the Tasks tab (3B3, #7286; R3EventPast): where its task
- * stands as its symbol, who has it and when on one line, and the faces of
- * the people it went to.
+ * One action item in Tasks, as a task's card: where its task stands, who
+ * has it and when on one line, and the people it went to.
  */
 export interface MinutesTaskRow {
   index: number;
@@ -136,7 +135,7 @@ export interface MinutesTaskRow {
   meta: string;
   /** Where its task stands; `null` for an item that never became a task. */
   status: "done" | "todo" | "overdue" | null;
-  /** The members it went to, for the faces at the row's end. */
+  /** The members it went to, for the face on its card. */
   faces: string[];
   /** The reader's own: what Mine keeps. */
   mine: boolean;
@@ -161,7 +160,7 @@ export interface MinutesTaskRow {
   makeable: boolean;
 }
 
-/** The Tasks tab's sections, in their order. */
+/** What Tasks holds, in its order. */
 export interface MinutesTasks {
   /** Tasks not done yet, the overdue ones first. */
   open: MinutesTaskRow[];
@@ -179,26 +178,26 @@ export type MinutesTasksFilter = "all" | "mine";
 
 export interface PostedMinutes {
   meeting: MeetingMinutes;
-  tabs: readonly MinutesTab[];
-  /** "Minutes posted by Elias Brandt at 10:05 PM", the head's quiet line. */
-  postedLine: string;
-  /** Edit minutes in the page's ⋯ (R15: never a button once posted). */
-  canEdit: boolean;
-  summary: {
-    yours: MinutesYoursRow[];
-    /** In short (or the summary, with no TL;DR): its heading and its lines. */
-    inShort: { heading: string; lines: string[] } | null;
-    comingUp: MinutesComingUpRow[];
-  };
-  notes: {
-    decisions: MinutesDecisionRow[];
-    tabled: { text: string; from: string }[];
-    parts: MinutesPartRow[];
-  };
   /**
-   * Every action item and where its task stands (3B3). `loading` until the
-   * marks are read: before then any item may already be a task, so none is
-   * called "Not a task" (`minutesActionMakeable`'s rule).
+   * "Written by Elias Brandt.", what the minutes end with before who can
+   * read them; null when nobody is named.
+   */
+  writtenBy: string | null;
+  /** Edit minutes in the page's ⋯ (never a button once posted). */
+  canEdit: boolean;
+  inShort: MinutesGist | null;
+  yours: MinutesYoursRow[];
+  comingUp: MinutesComingUpRow[];
+  /** Whether the reader may put one with no event on the calendar. */
+  canAdd: boolean;
+  decisions: MinutesDecisionRow[];
+  tabled: { text: string; from: string }[];
+  /** Tasks, then each long part of the record that holds anything. */
+  parts: MinutesPartRow[];
+  /**
+   * Every action item and where its task stands. `loading` until the marks
+   * are read: before then any item may already be a task, so none is called
+   * "Not a task" (`minutesActionMakeable`'s rule).
    */
   tasks:
     | { status: "loading" }
@@ -207,28 +206,15 @@ export interface PostedMinutes {
 }
 
 /**
- * The reader's own draft under the tabs (3B7, #7289; R7Draft, R7Phones 8):
- * Summary and Notes as they will read once posted, and Tasks as the action
- * items stand, each with its name and its date to set before Post minutes.
- * Every change goes through `editor`, the one-page editor's own save
- * (`useMinutesEditorOver`), so the tabs and Edit never write two versions.
+ * The reader's own draft, written on the page itself (`minutes-writing.ts`)
+ * through `editor`, the one save every writer uses (`useMinutesEditorOver`).
  */
 export interface DraftMinutes {
-  /** The draft as stored. What the tabs show is `editor.draft`. */
+  /** The draft as stored. What the page shows is `editor.draft`. */
   meeting: MeetingMinutes;
-  tabs: readonly MinutesTab[];
   editor: MinutesEditor;
-  /** "Saved at 9:41 PM", "Saving…", "Not saved", or nothing yet. */
-  savedLine: string | null;
-  summary: {
-    /** A draft makes no tasks yet, so nothing is the reader's. */
-    yours: MinutesYoursRow[];
-    inShort: { heading: string; lines: string[] } | null;
-    /** Read only: a draft adds nothing to the calendar before it posts. */
-    comingUp: MinutesComingUpRow[];
-  };
-  notes: PostedMinutes["notes"];
-  tasks: MinutesDraftTasks;
+  /** The parts of the record that are read, not written, on the page. */
+  parts: MinutesPartRow[];
 }
 
 export type EventMinutes =
@@ -244,9 +230,6 @@ export type EventMinutes =
   | ({ status: "posted" } & PostedMinutes)
   | ({ status: "draft" } & DraftMinutes);
 
-/** Minutes the event page draws under the tabs: posted, or the reader's draft. */
-export type TabbedMinutes = PostedMinutes | DraftMinutes;
-
 /** A text section's lines as one list: a head kept before its words. */
 function sectionLines(text: string): string[] {
   return parseMinutesNotes(text, { outline: false }).map((line) =>
@@ -257,8 +240,8 @@ function sectionLines(text: string): string[] {
 }
 
 /**
- * What a Notes row counts: Announcements a line each, Discussion its topics.
- * Notes with no topic headings count none, never "1 topic". The transcript
+ * What a row counts: Announcements a line each, Discussion its topics. A
+ * discussion with no topic headings counts none, never "1 topic". The transcript
  * has no length to show: the recording that knew it is deleted when the
  * minutes post, and `MeetingDto` has no duration (#6449).
  */
@@ -271,78 +254,92 @@ function partCount(
     const topics = minutesTopics(content.discussion_log).filter(
       (topic) => topic.title,
     ).length;
-    return topics > 0 ? MINUTES_TAB_COPY.topics(topics) : null;
+    return topics > 0 ? MINUTES_PAGE_COPY.topics(topics) : null;
   }
   return key === "transcript" || count === null ? null : String(count);
 }
 
-/** "at 10:05 PM" on the meeting's own day; "on Monday, November 30" after it. */
-function postedWhen(postedAt: string, eventStart: string, now: Date): string {
-  return meetingLocalDay(postedAt) === meetingLocalDay(eventStart)
-    ? MINUTES_PAGE_COPY.postedAt(formatClockShort(postedAt))
-    : MINUTES_PAGE_COPY.postedOn(meetingDayLabel(postedAt, now));
-}
-
-/**
- * What Summary's In short and Notes hold, from the minutes' content: shared
- * by posted minutes and a draft, so the two read alike.
- */
-function minutesReadOf(
-  meeting: Pick<MeetingMinutes, "sections" | "transcript">,
-  content: MeetingContent,
-  now: Date,
-): {
-  inShort: { heading: string; lines: string[] } | null;
-  notes: PostedMinutes["notes"];
-} {
-  const template = normalizeMeetingSections(meeting.sections);
-  const summaryKey = minutesSummarySections(template, content).find(
-    (key) => key === "tldr" || key === "summary",
-  );
-  const inShort = summaryKey
-    ? {
-        heading: minutesTabSectionLabel(summaryKey),
-        lines: sectionLines(content[summaryKey]),
-      }
-    : null;
-  const layout = minutesNotesLayout(
-    template,
-    content,
-    !!meeting.transcript?.trim(),
-  );
-  const parts = layout.rows.flatMap((row): MinutesPartRow[] => {
-    const part = minutesPartOf(row.key);
-    return part
-      ? [{ part, label: row.label, count: partCount(part, row.count, content) }]
-      : [];
-  });
+/** A decision as it reads: its headline over its words, and how it came out. */
+export function minutesDecisionOf(
+  decision: MeetingContent["decisions"][number],
+): MinutesDecisionRow {
+  const headline = decision.headline?.trim() || null;
+  const vote = minutesVoteRead(decision.vote);
   return {
-    inShort,
-    notes: {
-      decisions: layout.open.includes("decisions")
-        ? content.decisions.map((decision) => {
-            const headline = decision.headline?.trim() || null;
-            return {
-              title: headline ?? decision.text,
-              vote: minutesVoteOutcome(decision.vote),
-              text:
-                headline && headline !== decision.text ? decision.text : null,
-            };
-          })
-        : [],
-      tabled: layout.open.includes("tabled")
-        ? content.tabled.map((item) => ({
-            text: item.text,
-            from: meetingTabledFromLabel(item, now),
-          }))
-        : [],
-      parts,
-    },
+    title: headline ?? decision.text,
+    text: headline && headline !== decision.text ? decision.text : null,
+    outcome: vote?.outcome ?? "passed",
+    vote: vote && { words: vote.words, share: vote.share },
   };
 }
 
+/** Something put off, and when it first came up when it has before. */
+export const minutesTabledOf = (item: MeetingTabledItem, now: Date) => ({
+  text: item.text,
+  from: meetingTabledFromLabel(item, now),
+});
+
 /**
- * The Tasks tab from the minutes' action items and their marks: Open (the
+ * The dates a meeting named, as tickets: one with its event on the calendar
+ * says the event's own time in its type's color; any other is plain and says
+ * its weekday.
+ */
+export function minutesComingUpOf(
+  dates: MeetingContent["dates"],
+  {
+    events,
+    colourOf,
+    now,
+  }: {
+    /** Each date's event, by its place; none for a draft's. */
+    events: readonly (ComingUpEvent | null | undefined)[];
+    colourOf: EventTypeColours;
+    now: Date;
+  },
+): MinutesComingUpRow[] {
+  return dates.flatMap((date, index) => {
+    if (!date.date || !date.text.trim()) return [];
+    const event = events[index] ?? null;
+    return [
+      {
+        date: date.date,
+        title: date.text,
+        day: formatDayStub(date.date),
+        line: event
+          ? formatEventStubWhen(event.when, now)
+          : formatStubDay(date.date, now),
+        color: event ? colourOf(event.event_type_id) : "plain",
+        eventId: event?.id ?? null,
+      },
+    ];
+  });
+}
+
+/** What of the record stands on the page, and the rows for the rest. */
+function minutesRecordOf(
+  meeting: Pick<MeetingMinutes, "sections" | "transcript">,
+  content: MeetingContent,
+) {
+  const layout = minutesLayout(
+    normalizeMeetingSections(meeting.sections),
+    content,
+    !!meeting.transcript?.trim(),
+  );
+  return {
+    ...layout,
+    parts: layout.rows.flatMap(({ key, label, count }): MinutesPartRow[] =>
+      isMinutesPart(key)
+        ? [{ part: key, label, count: partCount(key, count, content) }]
+        : [],
+    ),
+  };
+}
+
+/** A draft's Announcements and Discussion are written on the page. */
+const WRITTEN: readonly MinutesPart[] = ["announcements", "discussion_log"];
+
+/**
+ * Tasks from the minutes' action items and their marks: Open (the
  * overdue first), Done, then the items that never became tasks. Each row is
  * worded the way the minutes' checklist words it (`minutesActionOwner`,
  * `minutesActionMeta`), so the two never say a task's who differently.
@@ -472,7 +469,7 @@ export function minutesTasksOf(parts: {
   };
 }
 
-/** The Tasks tab under its Filter: everyone's, or only the reader's own. */
+/** Tasks under its Filter: everyone's, or only the reader's own. */
 export function filterMinutesTasks(
   tasks: MinutesTasks,
   filter: MinutesTasksFilter,
@@ -489,7 +486,7 @@ export function filterMinutesTasks(
   };
 }
 
-/** One member on the People tab, marked as attendance marked them. */
+/** One member in People, marked as attendance marked them. */
 export interface MinutesPerson {
   userId: string;
   name: string;
@@ -497,7 +494,7 @@ export interface MinutesPerson {
   status: "here" | "late" | "excused" | "absent";
 }
 
-/** The People tab (3B3, #7286; R7Phones 4). */
+/** Who came, and who was excused. */
 export interface MinutesPeople {
   status: "ready";
   /** Excused. */
@@ -509,12 +506,11 @@ export interface MinutesPeople {
 /**
  * Who came to the meeting: the minutes' own check-ins (`MeetingDto.attendees`, the
  * event's check-ins as the server reads them), which name who came and who
- * was excused but not who stayed away. `null` when there is no People tab:
- * a chapter whose minutes template leaves Attendees out gets `attendees:
- * null`, having chosen not to show readers who came, and the page keeps its
- * own Who's coming. Whoever takes attendance marks it in People instead
- * (`AttendanceMarking` on both apps; Paul, 2026-12-14), so their tab never
- * draws this.
+ * was excused but not who stayed away. `null` for a chapter whose minutes
+ * template leaves Attendees out (`attendees: null`), having chosen not to
+ * show readers who came: the page keeps its own Who's coming. Whoever takes
+ * attendance marks it in People instead (`AttendanceMarking` on both apps;
+ * Paul, 2026-12-14), so theirs never draws this.
  */
 export function minutesPeopleOf(parts: {
   attendees: MeetingMinutes["attendees"];
@@ -556,9 +552,9 @@ export function minutesPeopleOf(parts: {
 }
 
 /**
- * The People tab for an event page and its posted minutes; `null` with no
- * posted minutes, before the page is read, or when the chapter shows readers
- * no attendance (the tab is left out and the page keeps its own People).
+ * Who came, for an event page and its posted minutes; `null` with no posted
+ * minutes, before the page is read, or when the chapter shows readers no
+ * attendance.
  */
 export function useMinutesPeople(
   page: EventPage,
@@ -586,27 +582,26 @@ export function useMinutesPeople(
 const NO_DATES: MeetingContent["dates"] = [];
 
 /**
- * Posted minutes as the tabs read them: Summary's yours, In short and
- * Coming up, the Notes rows and Tasks. One reading for the event page
+ * Posted minutes as their page reads them. One reading for the event page
  * (`useEventMinutes`) and for minutes with no event (`useMeetingMinutes`,
  * #7809), so the two never drift.
  */
 function usePostedMinutesAnswer(
   posted: MeetingMinutes | null,
   {
-    withSummary,
+    withPage,
     nowMs,
     viewerId,
     nameFor,
   }: {
-    withSummary: boolean;
+    withPage: boolean;
     nowMs: number;
     viewerId: ReturnType<typeof useViewerUserId>;
     nameFor: ReturnType<typeof useMemberDisplayNames>["nameFor"];
   },
 ): PostedMinutes | null {
   const marks = useMeetingActionItemTasks(posted?.id ?? null, {
-    enabled: withSummary && !!posted && posted.content.action_items.length > 0,
+    enabled: withPage && !!posted && posted.content.action_items.length > 0,
   });
   const {
     isError: marksFailed,
@@ -614,9 +609,10 @@ function usePostedMinutesAnswer(
     isFetching: marksFetching,
     refetch: refetchMarks,
   } = marks;
-  const dates = withSummary && posted ? posted.content.dates : NO_DATES;
+  const dates = withPage && posted ? posted.content.dates : NO_DATES;
   const canMake = useCanManageTasks();
-  const { tracking } = useComingUpTracking(dates);
+  const { tracking, canCreateEvents, ready } = useComingUpTracking(dates);
+  const { colourOf } = useEventTypeColours({ enabled: dates.length > 0 });
 
   const answer = useMemo((): PostedMinutes | null => {
     if (!posted) return null;
@@ -633,7 +629,7 @@ function usePostedMinutesAnswer(
         return {
           index: row.index,
           title: row.item.text,
-          meta:
+          line:
             status === "overdue"
               ? MINUTES_PAGE_COPY.overdue
               : due
@@ -644,28 +640,44 @@ function usePostedMinutesAnswer(
         };
       },
     );
-    const { inShort, notes } = minutesReadOf(posted, content, now);
-    const comingUp = content.dates.map((date, index): MinutesComingUpRow => ({
-      date: date.date,
-      day: meetingDueLabel(date.date, now),
-      text: date.text,
-      eventId: tracking[index]?.event?.id ?? null,
-    }));
-    const postedBy = posted.posted_by ? nameFor(posted.posted_by) : null;
+    const record = minutesRecordOf(posted, content);
+    const tasksCount = minutesTasksCount(content);
+    const writer = posted.created_by ?? posted.posted_by;
+    const wrote =
+      posted.status === "draft"
+        ? MINUTES_PAGE_COPY.draftBy
+        : MINUTES_PAGE_COPY.writtenBy;
     return {
       meeting: posted,
-      tabs: minutesTabs(posted),
-      postedLine: posted.posted_at
-        ? MINUTES_PAGE_COPY.postedBy(
-            postedBy,
-            postedWhen(posted.posted_at, posted.event_start_time, now),
-          )
-        : posted.status === "draft"
-          ? MINUTES_NOT_YET_COPY.draftRow
-          : MINUTES_PAGE_COPY.postedBy(postedBy, "").trim(),
+      writtenBy: writer ? wrote(memberLabel(nameFor(writer), writer)) : null,
       canEdit: !!posted.can_edit,
-      summary: { yours, inShort, comingUp },
-      notes,
+      inShort: record.gist && {
+        heading: record.gist.heading,
+        lines: sectionLines(content[record.gist.key]),
+      },
+      yours,
+      comingUp: minutesComingUpOf(dates, {
+        events: tracking.map(({ event }) => event),
+        colourOf,
+        now,
+      }),
+      canAdd: canCreateEvents && ready && posted.status === "posted",
+      decisions: record.decided ? content.decisions.map(minutesDecisionOf) : [],
+      tabled: record.tabled
+        ? content.tabled.map((item) => minutesTabledOf(item, now))
+        : [],
+      parts: [
+        ...(tasksCount > 0
+          ? [
+              {
+                part: "tasks" as const,
+                label: MINUTES_HEADINGS.tasks,
+                count: String(tasksCount),
+              },
+            ]
+          : []),
+        ...record.parts,
+      ],
       tasks:
         marks.data || content.action_items.length === 0
           ? {
@@ -696,7 +708,11 @@ function usePostedMinutesAnswer(
     marksFetching,
     refetchMarks,
     viewerId,
+    dates,
     tracking,
+    canCreateEvents,
+    ready,
+    colourOf,
     nameFor,
     nowMs,
     canMake,
@@ -729,11 +745,11 @@ export function useEventMinutes(
   eventId: string,
   options?: {
     /**
-     * Read what only the tabs draw: the action items' tasks (Summary's
-     * yours, and Tasks) and the events on the calendar for Coming up. A
-     * part's own page leaves it off.
+     * Read what only the page itself, and Tasks, draw: the action items'
+     * tasks and the events on the calendar for Coming up. Any other part's
+     * own page leaves it off.
      */
-    summary?: boolean;
+    page?: boolean;
     /**
      * Start from the whole Minutes list's rows for the event while its own
      * are read (`useMeetings`): the event's page. Off where a row missing
@@ -742,7 +758,7 @@ export function useEventMinutes(
     fromList?: boolean;
   },
 ): EventMinutes {
-  const withSummary = options?.summary ?? true;
+  const withPage = options?.page ?? true;
   const nowMs = useNow();
   const viewerId = useViewerUserId();
   const { nameFor } = useMemberDisplayNames();
@@ -776,57 +792,39 @@ export function useEventMinutes(
     enabled: !!draftRow,
   });
   // Known first: until the draft's state is read, it may be one Frapp is
-  // drafting again over words already there. A failed read shows the tabs.
+  // drafting again over words already there. A failed read shows the words.
   const draftingKnown = drafting.isSuccess || drafting.isError;
+  // Once its words have been up they stay to be written, whatever is cleared:
+  // the start card never takes the page from under whoever is typing.
+  const [writing, setWriting] = useState<string | null>(null);
   const draftMeeting =
     meeting?.status === "draft" &&
     meeting.can_edit &&
     draftingKnown &&
     drafting.data?.status !== "drafting" &&
-    !isMeetingContentEmpty(readMeetingContent(meeting.content))
+    (writing === meeting.id ||
+      !isMeetingContentEmpty(readMeetingContent(meeting.content)))
       ? meeting
       : null;
-  // A part's own page holds one too, untouched, so it reads a draft's part
-  // as the tabs do.
+  if (draftMeeting && writing !== draftMeeting.id) setWriting(draftMeeting.id);
   const editor = useMinutesEditorOver(draftMeeting, () => read.refetch());
   const answer = usePostedMinutesAnswer(posted, {
-    withSummary,
+    withPage,
     nowMs,
     viewerId,
     nameFor,
   });
 
-  // The draft as it stands on screen: what the tabs change shows at once.
-  const draftContent = editor?.draft.content ?? draftMeeting?.content ?? null;
-  const draftAnswer = useMemo(() => {
-    if (!draftMeeting || !draftContent) return null;
-    const now = new Date(nowMs);
-    const { inShort, notes } = minutesReadOf(draftMeeting, draftContent, now);
-    return {
-      meeting: draftMeeting,
-      tabs: minutesTabs(draftMeeting),
-      summary: {
-        yours: [],
-        inShort,
-        comingUp: draftContent.dates
-          .filter((date) => date.date && date.text.trim())
-          .map((date): MinutesComingUpRow => ({
-            date: date.date,
-            day: meetingDueLabel(date.date, now),
-            text: date.text,
-            eventId: null,
-          })),
-      },
-      notes,
-      tasks: minutesDraftTasksOf(
-        draftContent.action_items,
-        (userId) => memberLabel(nameFor(userId), userId),
-        // The viewer is who posts: To tell lists what their Post sends.
-        viewerId,
-        now,
-      ),
-    };
-  }, [draftMeeting, draftContent, nameFor, nowMs, viewerId]);
+  const draftParts = useMemo(
+    () =>
+      draftMeeting
+        ? minutesRecordOf(
+            draftMeeting,
+            readMeetingContent(draftMeeting.content),
+          ).parts.filter(({ part }) => !WRITTEN.includes(part))
+        : [],
+    [draftMeeting],
+  );
 
   // Off, or the chapter not read yet: the page goes on with no minutes.
   if (!on) return { status: "none" };
@@ -841,12 +839,12 @@ export function useEventMinutes(
   if (!list.data) return { status: "loading", coming: onFirstTry(list) };
   // Posted from this page: the minutes read posted before the list does.
   if (answer) return { status: "posted", ...answer };
-  if (draftAnswer && editor) {
+  if (draftMeeting && editor) {
     return {
       status: "draft",
-      ...draftAnswer,
+      meeting: draftMeeting,
       editor,
-      savedLine: minutesSaveLine(editor),
+      parts: draftParts,
     };
   }
   if (!postedRow) return { status: "none" };
@@ -868,10 +866,9 @@ export function useEventMinutes(
 
 /**
  * Whether an event that is over still waits to hear about its minutes, so
- * its page holds the places they may take: the line naming who posted them,
- * and the tabs, which posted minutes change. Only on the first try, and only
- * until the tabs have been drawn: minutes posted while someone marks
- * attendance never take the tabs from under them.
+ * its page holds the place they may take, which posted minutes fill. Only on
+ * the first try, and only until the page has been drawn: minutes posted
+ * while someone marks attendance never take it from under them.
  */
 export function useEventMinutesComing(
   eventId: string,
@@ -887,8 +884,7 @@ export function useEventMinutesComing(
 
 /**
  * Minutes read by their own id, for posted minutes with no event (#7809):
- * the same reading as the event page's tabs (`usePostedMinutesAnswer`),
- * under a head of the minutes' own title and day. Minutes that have an
+ * the same reading as the event page's (`usePostedMinutesAnswer`). Minutes that have an
  * event, or are a draft, answer `elsewhere` with what was read, and the
  * page sends them on where `minutesOpening` says. Minutes that are gone, or
  * not this reader's, answer `none`.
@@ -903,13 +899,13 @@ export type MeetingMinutesView =
       retry: () => void;
     }
   | { status: "elsewhere"; meeting: MeetingMinutes }
-  | ({ status: "posted"; title: string } & PostedMinutes);
+  | ({ status: "posted" } & PostedMinutes);
 
 export function useMeetingMinutes(
   meetingId: string,
-  options?: { summary?: boolean },
+  options?: { page?: boolean },
 ): MeetingMinutesView {
-  const withSummary = options?.summary ?? true;
+  const withPage = options?.page ?? true;
   const nowMs = useNow();
   const viewerId = useViewerUserId();
   const { nameFor } = useMemberDisplayNames();
@@ -928,7 +924,7 @@ export function useMeetingMinutes(
       ? meeting
       : null;
   const answer = usePostedMinutesAnswer(posted, {
-    withSummary,
+    withPage,
     nowMs,
     viewerId,
     nameFor,
@@ -944,17 +940,7 @@ export function useMeetingMinutes(
       : { status: "loading" };
   }
   if (!on) return { status: "none" };
-  if (answer && posted) {
-    return {
-      status: "posted",
-      title: minutesPageTitle(
-        posted.event_name,
-        posted.event_start_time,
-        nowMs,
-      ),
-      ...answer,
-    };
-  }
+  if (answer) return { status: "posted", ...answer };
   if (meeting) return { status: "elsewhere", meeting };
   if (statusOf(read.error) === 404) return { status: "none" };
   if (read.isError) {
@@ -968,19 +954,13 @@ export function useMeetingMinutes(
   return { status: "loading" };
 }
 
-/** "Retreat planning · Sunday, November 29": the page's head. */
-function minutesPageTitle(name: string, startTime: string, nowMs: number) {
-  const day = meetingDayLabel(startTime, new Date(nowMs));
-  return [name, day].filter(Boolean).join(" · ");
-}
-
 /** A member a transcript names, drawn with their face. */
 export interface TranscriptSpeaker {
   userId: string;
   avatarUrl: string | null;
 }
 
-/** What a part's own page draws (3B4). */
+/** What a part of the minutes draws on its own page. */
 export type MinutesPartPage =
   | { status: "loading" }
   | { status: "gone" }
@@ -997,7 +977,9 @@ export type MinutesPartPage =
       subtitle: string;
       /** The event's name: where the back arrow goes. */
       eventName: string;
+      meetingId: string;
       body:
+        | { kind: "tasks"; tasks: PostedMinutes["tasks"] }
         | { kind: "lines"; lines: MinutesNoteLine[] }
         | { kind: "topics"; topics: MinutesTopic[] }
         | {
@@ -1008,17 +990,26 @@ export type MinutesPartPage =
           };
     };
 
+/** The parts that are the minutes' own; the agenda and People are the event's. */
+export type MinutesOwnPart = MinutesTextPart | "transcript" | "tasks";
+
+/** Whether a part is read from the minutes, not from their event. */
+export const isMinutesOwnPart = (part: MinutesPart): part is MinutesOwnPart =>
+  part !== "agenda" && part !== "people";
+
 /**
- * One part of an event's posted minutes, on its own page: Announcements,
+ * One part of an event's minutes, on its own page: Tasks, Announcements,
  * Discussion by topic, a chapter's officer reports or business, or the
- * transcript (R15Meetings, "The transcript"). `gone` when these minutes
- * hold no such part.
+ * transcript. `gone` when these minutes hold no such part.
  */
 export function useMinutesPart(
   eventId: string,
-  part: MinutesPart,
+  part: MinutesOwnPart,
 ): MinutesPartPage {
-  return useMinutesPartOf(useEventMinutes(eventId, { summary: false }), part);
+  return useMinutesPartOf(
+    useEventMinutes(eventId, { page: part === "tasks" }),
+    part,
+  );
 }
 
 /**
@@ -1027,7 +1018,7 @@ export function useMinutesPart(
  */
 export function useMeetingMinutesPart(
   meetingId: string,
-  part: MinutesPart,
+  part: MinutesOwnPart,
 ): {
   page: MinutesPartPage;
   /**
@@ -1036,7 +1027,9 @@ export function useMeetingMinutesPart(
    */
   elsewhere: MeetingMinutes | null;
 } {
-  const minutes = useMeetingMinutes(meetingId, { summary: false });
+  const minutes = useMeetingMinutes(meetingId, {
+    page: part === "tasks",
+  });
   const page = useMinutesPartOf(
     minutes.status === "elsewhere" ? { status: "loading" } : minutes,
     part,
@@ -1050,7 +1043,7 @@ export function useMeetingMinutesPart(
 /** A part's page from the minutes as read, by their event or their id. */
 function useMinutesPartOf(
   minutes: EventMinutes | Exclude<MeetingMinutesView, { status: "elsewhere" }>,
-  part: MinutesPart,
+  part: MinutesOwnPart,
 ): MinutesPartPage {
   const { byId, avatarFor } = useMemberDisplayNames();
   const now = new Date(useNow());
@@ -1083,7 +1076,7 @@ function useMinutesPartOf(
   if (minutes.status === "error") return minutes;
   if (minutes.status === "none") return { status: "gone" };
   // A draft's part reads as it is stored; posted minutes', as posted.
-  const row = minutes.notes.parts.find((entry) => entry.part === part);
+  const row = minutes.parts.find((entry) => entry.part === part);
   if (!row) return { status: "gone" };
   const meeting = minutes.meeting;
   const head = [
@@ -1092,11 +1085,21 @@ function useMinutesPartOf(
   ]
     .filter(Boolean)
     .join(" · ");
+  const said = {
+    status: "ready",
+    title: row.label,
+    subtitle: head,
+    eventName: meeting.event_name,
+    meetingId: meeting.id,
+  } as const;
+  if (part === "tasks") {
+    if (minutes.status !== "posted") return { status: "gone" };
+    return { ...said, body: { kind: "tasks", tasks: minutes.tasks } };
+  }
   if (part === "transcript") {
     const voices = transcriptVoiceCount(turns);
     return {
-      status: "ready",
-      title: row.label,
+      ...said,
       subtitle: [
         head,
         row.count,
@@ -1104,16 +1107,12 @@ function useMinutesPartOf(
       ]
         .filter(Boolean)
         .join(" · "),
-      eventName: meeting.event_name,
       body: { kind: "transcript", turns, speakers },
     };
   }
   const text = meeting.content[part];
   return {
-    status: "ready",
-    title: row.label,
-    subtitle: head,
-    eventName: meeting.event_name,
+    ...said,
     body:
       part === "discussion_log"
         ? { kind: "topics", topics: minutesTopics(text) }

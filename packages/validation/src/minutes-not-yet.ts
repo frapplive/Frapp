@@ -1,3 +1,5 @@
+import { MINUTES_HEADINGS } from "./minutes-layout";
+
 /**
  * A meeting with no minutes yet, on its event page in the new tree (cutover
  * 3B5, #7281; R15Meetings "A meeting with no minutes yet", R7Phones 7), and
@@ -97,13 +99,14 @@ export const MINUTES_PAGE_EDITOR_COPY = {
   /** Who posted them, when it was the reader: "Minutes posted by you at 10:05 PM". */
   you: "you",
   editedAt: (time: string) => `Edited at ${time}`,
-  inShort: "In short",
+  inShort: MINUTES_HEADINGS.inShort,
+  addLine: "Add a line",
   inShortPlaceholder: "A line every member reads first",
-  decisions: "Decisions",
+  decided: MINUTES_HEADINGS.decided,
   addDecision: "Add a decision",
   decisionPlaceholder: "What was decided",
   removeDecision: (n: number) => `Remove decision ${n}`,
-  tasks: "Tasks",
+  tasks: MINUTES_HEADINGS.tasks,
   addTask: "Add a task",
   taskPlaceholder: "What needs doing",
   removeTask: (n: number) => `Remove task ${n}`,
@@ -115,9 +118,9 @@ export const MINUTES_PAGE_EDITOR_COPY = {
   vote: "Vote count",
   /** A decision with no count, in its vote picker (others read `minutesVoteOutcome`). */
   noCount: "No count",
-  tabled: "Tabled",
-  announcements: "Announcements",
-  discussion: "Discussion",
+  tabled: MINUTES_HEADINGS.tabled,
+  announcements: MINUTES_HEADINGS.announcements,
+  discussion: MINUTES_HEADINGS.discussion,
   add: "Add",
   /** An empty section's Add, for a screen reader: "Add to Tabled". */
   addTo: (section: string) => `Add to ${section}`,
@@ -177,6 +180,12 @@ export const MINUTES_READERS_COPY = {
   everyone: "Everyone in the chapter",
   /** A list naming only tiers the rank rule keeps, which name nobody else. */
   onlyOfficers: "Officers only",
+  /** The line posted minutes end with, once it is known who can read them. */
+  everyoneReads: "Everyone in the chapter can read it.",
+  onlyOfficersRead: "Only officers can read it.",
+  theyRead: (names: string) => `${names} can read it.`,
+  moreRoles: (first: string, more: number) =>
+    `${first} and ${more} other roles`,
   removedGroup: "A removed role",
   folderLine: "On the folder's list",
   alwaysLine: "Always can read",

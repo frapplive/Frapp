@@ -194,7 +194,10 @@ export const EVENT_PAGE_WORDS = {
   },
 } as const;
 
-/** What the event is, in a word each on its ticket, in the order printed. */
+/**
+ * What the event is, in a word each on its ticket, in the order printed. Once
+ * it is over only what it was worth is left to say: its type is its color.
+ */
 export function eventPageLabels(
   parts: {
     type?: string | null;
@@ -203,16 +206,20 @@ export function eventPageLabels(
     points?: number | null;
     tentative?: boolean | null;
     calendarOnly?: boolean | null;
+    over?: boolean;
   },
   words: PointWords = DEFAULT_POINT_WORDS,
 ): PaperLabel[] {
   const said = EVENT_PAGE_WORDS.labels;
+  const worth =
+    parts.points && parts.points > 0 && formatPoints(parts.points, words);
+  if (parts.over) return plainLabels([worth]);
   return [
     ...plainLabels([parts.type]),
     ...(parts.required ? [{ word: said.required, ink: "bad" } as const] : []),
     ...plainLabels([
       parts.cadence && said.repeats(parts.cadence),
-      parts.points && parts.points > 0 && formatPoints(parts.points, words),
+      worth,
       parts.tentative && said.tentative,
       parts.calendarOnly && said.calendarOnly,
     ]),
@@ -373,7 +380,10 @@ export type EventPage =
       /** The event requires the viewer: its ticket's Required. */
       required: boolean;
       when: EventPageWhen | null;
-      /** Its type, Required, repeats, points, tentative, in a word each. */
+      /**
+       * Its type, Required, repeats, points, tentative, in a word each; only
+       * its points once it is over.
+       */
       labels: PaperLabel[];
       /** What the event's details say, or `null` for none (#7897). */
       description: string | null;
@@ -891,6 +901,7 @@ export function useEventPage(
         points: event.point_value,
         tentative: event.is_tentative,
         calendarOnly: event.calendar_only,
+        over: phase === "past",
       },
       words,
     ),

@@ -349,6 +349,21 @@ export function formatDayStub(value: unknown): { month: string; date: string } {
   };
 }
 
+/**
+ * What a ticket says beside a stub that already has the day's month and date:
+ * `"Today"`, `"Monday"`, or the whole day in another year, which the stub
+ * doesn't say.
+ */
+export function formatStubDay(
+  value: unknown,
+  now: Date = new Date(),
+): string | null {
+  const at = toDate(value);
+  if (!at) return null;
+  if (dayDelta(now, at) === 0) return "Today";
+  return sameYear(at, now) ? weekdayName(at) : weekdayMonthDay(at, now);
+}
+
 /** The month a list's rows stand under: `"December"`, `"December 2025"`. */
 export function formatMonthHeading(
   value: unknown,

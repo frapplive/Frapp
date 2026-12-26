@@ -56,7 +56,7 @@ import {
   actionItemFormSeed,
   actionItemTaskRefusal,
   useMinutesItemTask,
-} from "./minutes-tabs-view";
+} from "./minutes-page";
 import { POSTING_PAGE_WORDS } from "./posting-page";
 import {
   suggestedTaskRefusal,

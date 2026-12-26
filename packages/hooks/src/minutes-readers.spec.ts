@@ -30,6 +30,16 @@ describe("minutesReadersView", () => {
     expect(view.folderLine).toBe("Minutes / Chapter Meeting: Actives, President");
   });
 
+  it("says who can read them, for the end of posted minutes", () => {
+    const sentence = (over: Partial<MinutesReadersDto> = {}) =>
+      minutesReadersView(dto(over)).sentence;
+    expect(sentence({ folder_open_to_everyone: true })).toBe(
+      "Everyone in the chapter can read it.",
+    );
+    expect(sentence()).toBe("Actives can read it.");
+    expect(sentence({ readers_added: ["role:new"] })).toMatch(/can read it\.$/);
+  });
+
   it("orders rows folder, always, added, invited-off, not invited", () => {
     const view = minutesReadersView(dto());
     expect(view.rows.map((row) => [row.entry, row.kind, row.ticked, row.tickable])).toEqual([

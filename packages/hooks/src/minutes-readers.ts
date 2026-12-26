@@ -67,6 +67,8 @@ export type MinutesReadersView = {
   pill: string;
   /** The pill's words without the count, for the posted lock chip. */
   name: string;
+  /** "Everyone in the chapter can read it.", for the end of posted minutes. */
+  sentence: string;
   /** The folder is open to the whole chapter: the open marker, not the lock. */
   open: boolean;
   total: number;
@@ -101,6 +103,19 @@ const KIND_OF: Record<MinutesReaderGroup["state"], MinutesReaderRowKind> = {
 function namesInShort(names: readonly string[]): string {
   if (names.length <= 2) return names.join(" and ");
   return `${names[0]} +${names.length - 1}`;
+}
+
+/** Who can read them, as a sentence. */
+function readersSentence(open: boolean, names: readonly string[]): string {
+  const C = MINUTES_READERS_COPY;
+  if (open) return C.everyoneReads;
+  const [first] = names;
+  if (!first) return C.onlyOfficersRead;
+  return C.theyRead(
+    names.length > 2
+      ? C.moreRoles(first, names.length - 1)
+      : names.join(" and "),
+  );
 }
 
 /**
@@ -148,7 +163,8 @@ export function minutesReadersView(dto: MinutesReadersDto): MinutesReadersView {
 
   // The folder's own names lead; a list of kept tiers alone names those.
   const lead = open ? [C.everyone] : onFolder.length ? onFolder : always;
-  const name = namesInShort([...lead, ...added]) || C.onlyOfficers;
+  const names = [...lead, ...added];
+  const name = namesInShort(names) || C.onlyOfficers;
   const listed = open ? [C.everyone] : [...onFolder, ...always];
   const line = C.canRead(
     dto.total,
@@ -158,6 +174,7 @@ export function minutesReadersView(dto: MinutesReadersDto): MinutesReadersView {
   return {
     pill: `${name} · ${dto.total.toLocaleString("en-US")}`,
     name,
+    sentence: readersSentence(open, names),
     open,
     total: dto.total,
     line,

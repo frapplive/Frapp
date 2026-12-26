@@ -59,6 +59,16 @@ describe("cleanMeetingContent", () => {
     expect(cleaned.tabled).toEqual([]);
   });
 
+  it("keeps a decision's headline as its words once its text is cleared", () => {
+    const { decisions } = cleanMeetingContent(
+      draft({
+        decisions: [{ text: " ", vote: null, headline: " Raise dues " }],
+      }).content,
+    );
+    expect(decisions).toHaveLength(1);
+    expect(decisions[0]?.text).toBe("Raise dues");
+  });
+
   it("leaves text sections as typed", () => {
     expect(
       cleanMeetingContent(draft({ summary: " Hi " }).content).summary,

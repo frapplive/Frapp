@@ -17,6 +17,7 @@ import {
   formatDayTimeRange,
   formatEventWindow,
   formatRelativeDayTime,
+  formatStubDay,
   formatTimeRange,
   formatWeekdayDay,
 } from "./display";
@@ -116,6 +117,27 @@ export function formatEventDay(
   return eventDaySpan(event) > 1
     ? `${opens} – ${formatWeekdayDay(last, now)}`
     : opens;
+}
+
+/**
+ * What a ticket says beside a stub that already has the month and date:
+ * "Today at 7:00 PM", "Saturday at 7:00 PM", the weekday alone for a dated event, or a span's
+ * first and last day.
+ */
+export function formatEventStubWhen(
+  event: EventWhenFields,
+  now: Date = new Date(),
+): string | null {
+  if (eventTiming(event) === "timed") {
+    const at = parseInstant(event.start_time);
+    return at ? `${formatStubDay(at, now)} at ${formatTimeOfDay(at)}` : null;
+  }
+  const days = datedDays(event);
+  if (!days) return null;
+  const [first, last] = days;
+  return eventDaySpan(event) > 1
+    ? daySpan(first, last, now)
+    : formatStubDay(first, now);
 }
 
 /**

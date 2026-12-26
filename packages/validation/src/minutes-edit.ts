@@ -54,7 +54,8 @@ export function cleanMeetingContent(content: MeetingContent): MeetingContent {
     decisions: content.decisions
       .map((decision) => ({
         ...decision,
-        text: decision.text.trim(),
+        // Its headline is all that is left of one whose words were cleared.
+        text: decision.text.trim() || decision.headline?.trim() || "",
         headline: decision.headline?.trim() || null,
       }))
       .filter((decision) => decision.text.length > 0),

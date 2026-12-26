@@ -9,6 +9,7 @@ import {
   formatEventStartsAt,
   formatEventRowTime,
   formatEventStart,
+  formatEventStubWhen,
   formatEventWhen,
 } from "./event-when";
 
@@ -92,6 +93,29 @@ describe("formatEventDay", () => {
       "Tuesday, December 1 – Thursday, December 3",
     );
     expect(formatEventDay({ timing: "all_day" }, now)).toBeNull();
+  });
+});
+
+describe("formatEventStubWhen", () => {
+  it("is the weekday and hour, for a stub that has the date", () => {
+    expect(
+      formatEventStubWhen({ start_time: "2026-11-21T19:00:00-08:00" }, now),
+    ).toBe("Saturday at 7:00 PM");
+    expect(
+      formatEventStubWhen({ start_time: "2026-11-25T19:00:00-08:00" }, now),
+    ).toBe("Today at 7:00 PM");
+    // The stub has no year to say.
+    expect(
+      formatEventStubWhen({ start_time: "2027-01-02T19:00:00-08:00" }, now),
+    ).toBe("Saturday, January 2, 2027 at 7:00 PM");
+  });
+
+  it("is the weekday alone for a dated event, and a span's first and last day", () => {
+    expect(formatEventStubWhen(allDay("2026-12-05"), now)).toBe("Saturday");
+    expect(formatEventStubWhen(allDay("2026-12-01", "2026-12-03"), now)).toBe(
+      "December 1 – December 3",
+    );
+    expect(formatEventStubWhen({ timing: "all_day" }, now)).toBeNull();
   });
 });
 

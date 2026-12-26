@@ -1,4 +1,3 @@
-import { meetingDueLabel } from "./meeting-copy";
 import {
   MEETING_ACTION_ITEM_PEOPLE_MAX,
   MEETING_TELL_MESSAGE_MAX_LENGTH,
@@ -6,26 +5,19 @@ import {
   meetingTellIsReady,
   type MeetingActionItem,
 } from "./meetings";
-import {
-  MINUTES_NOT_YET_COPY,
-  MINUTES_PAGE_EDITOR_COPY,
-} from "./minutes-not-yet";
 import { TASK_AUDIENCE_COPY } from "./task-audience";
 
 /**
- * A draft's action items in the new look (cutover 3B7, #7289; R7Draft,
- * R7Phones 8, `spec/behavior/meetings.md` § Tasks made at posting): who each
- * is for and its day, set on the draft's Tasks tab and in the one-page
- * editor before Post minutes, so "Lines with a name become tasks when it
- * posts". Web and the phone draw what this answers, in its order and its
- * words.
+ * A draft's action items (`spec/behavior/meetings.md` § Tasks made at
+ * posting): who each is for and its day, set where the minutes are written,
+ * before Post minutes makes a task of every one with a name. Web and the
+ * phone draw what this answers, in its order and its words.
  *
- * The Tasks tab has three groups, in this order: To tell, the messages Post
- * sends from the viewer (#7531, as `MinutesMessagesService` sends them: never
- * to the viewer, at most `MINUTES_MESSAGES_PER_POST_MAX`, and one with nobody
- * picked yet becomes a task instead); Assigned, what becomes a task when
- * it posts; and Suggested tasks, which have nobody yet and stay in the
- * minutes.
+ * They are written in two lists: To tell, the messages Post sends from the
+ * viewer (#7531, as `MinutesMessagesService` sends them: never to the viewer,
+ * at most `MINUTES_MESSAGES_PER_POST_MAX`, and one with nobody picked yet
+ * becomes a task instead); and Tasks, each of which becomes a task when
+ * somebody is named and otherwise stays in the minutes.
  *
  * An action item is for one of: one member (`owner_user_id`), several named
  * members (`assignee_ids`, two to 25), everyone the meeting invites
@@ -42,20 +34,12 @@ export type ActionItemWho =
 /** The finder's own line for everyone the meeting invites. */
 export const ACTION_ITEM_INVITED_ID = "invited";
 
-/** The draft's words, the same on web and the phone. */
+/** The words of a draft's action items, the same on web and the phone. */
 export const MINUTES_DRAFT_COPY = {
-  /** The head's chip (R7Draft), the same words as the event page's row. */
-  badge: MINUTES_NOT_YET_COPY.draftRow,
-  /** The phone's bar. */
-  barTitle: MINUTES_PAGE_EDITOR_COPY.draftShort,
-  edit: "Edit",
-  post: MINUTES_PAGE_EDITOR_COPY.post,
-  posting: MINUTES_PAGE_EDITOR_COPY.posting,
-  postedToast: "Minutes posted",
-  /** The Tasks tab's sections (R7Draft). */
   toTell: "To tell",
-  hasSomeone: "Assigned",
-  nobodyNamed: "Suggested tasks",
+  /** Beside Tasks while any has nobody, who would never hear of it. */
+  needSomeone: (count: number) =>
+    count === 1 ? "1 needs someone" : `${count} need someone`,
   addSomeone: "Add someone",
   addDate: "Add a date",
   everyoneInvited: "Everyone invited",
@@ -64,6 +48,7 @@ export const MINUTES_DRAFT_COPY = {
   due: (title: string) => `When ${title} is due`,
   more: (title: string) => `More for ${title}`,
   remove: "Remove",
+  removeDate: "Remove date",
   /** A To tell row's recipient chip, while the draft left it open. */
   pickWhoToTell: "Pick who to tell",
   /** A conversation the reader's chat list doesn't have, or hasn't read yet. */
@@ -79,8 +64,6 @@ export const MINUTES_DRAFT_COPY = {
   cancelEdit: "Cancel",
   /** Save's reason to wait while the message is blank. */
   messageNeeded: "Write the message first",
-  /** A draft with no action items yet. */
-  none: "These minutes have no action items yet. Add them with Edit.",
 } as const;
 
 /** Each id once, blanks dropped, in the order given. */
@@ -161,17 +144,17 @@ export function actionItemWhoLabel(
   return TASK_AUDIENCE_COPY.peopleNames(who.userIds.map(nameOf));
 }
 
-/** One action item on a draft's Tasks tab. */
+/** One action item as it is written. */
 export interface MinutesDraftTaskRow {
   /** Its place in the draft's list, which edits change it by. */
   index: number;
+  /** Its words as typed; empty for a card just added. */
   title: string;
   who: ActionItemWho;
   /** The chip's words, or null for Add someone. */
   whoLabel: string | null;
   /** `YYYY-MM-DD`, or null for Add a date. */
   due: string | null;
-  dueLabel: string | null;
 }
 
 /**
@@ -183,7 +166,7 @@ export type MinutesTellTo =
   | { kind: "channel"; channelId: string }
   | { kind: "open" };
 
-/** One action item that only tells someone, on a draft's Tasks tab. */
+/** One action item that only tells someone, as it is written. */
 export interface MinutesDraftTellRow {
   /** Its place in the draft's list, which edits change it by. */
   index: number;
@@ -197,10 +180,7 @@ export interface MinutesDraftTellRow {
   toLabel: string | null;
 }
 
-/**
- * A draft's Tasks tab: what Post sends as messages, what becomes a task at
- * Post, then what doesn't.
- */
+/** A draft's action items: what Post sends as messages, then its tasks. */
 export interface MinutesDraftTasks {
   /**
    * To tell: sent from the viewer as messages when it posts, before any task
@@ -209,37 +189,31 @@ export interface MinutesDraftTasks {
    * tell to the viewer, or past the post's cap, is listed as a task.
    */
   tell: MinutesDraftTellRow[];
-  /** Assigned: one member, several, or everyone invited. */
-  named: MinutesDraftTaskRow[];
-  /** Suggested tasks: nobody yet, so they stay in the minutes. */
-  nobody: MinutesDraftTaskRow[];
-  /** Every action item with words, for the tab's count. */
-  total: number;
+  /** Every other one, blank cards included, in the minutes' order. */
+  tasks: MinutesDraftTaskRow[];
+  /** How many with words have nobody yet, tells included. */
+  waiting: number;
 }
 
 /**
- * A draft's action items as the Tasks tab lays them out (R7Draft), each
- * group in the minutes' order: To tell, then those with someone named, then
- * those with nobody. To tell mirrors what the viewer's Post would send
+ * A draft's action items as they are written, each list in the minutes'
+ * order. To tell mirrors what the viewer's Post would send
  * (`MinutesMessagesService.sendPosted`): a tell to `viewerId` (the poster is
  * never sent their own news), one with a blank message, or one past
- * {@link MINUTES_MESSAGES_PER_POST_MAX} is grouped as a task like any item.
- * One with nobody picked yet stays under To tell, saying it becomes a task
- * at Post unless someone is picked. A row still being typed in the editor
- * (no words yet) is left out.
+ * {@link MINUTES_MESSAGES_PER_POST_MAX} is a task like any item. One with
+ * nobody picked yet stays under To tell, saying it becomes a task at Post
+ * unless someone is picked.
  */
 export function minutesDraftTasksOf(
   items: readonly MeetingActionItem[],
   nameOf: (userId: string) => string,
   viewerId: string | null,
-  now: Date = new Date(),
 ): MinutesDraftTasks {
   const tell: MinutesDraftTellRow[] = [];
   let sending = 0;
-  const rows = items.flatMap((item, index): MinutesDraftTaskRow[] => {
-    const title = item.text.trim();
-    if (!title) return [];
-    const to = item.tell ? minutesTellToOf(item.tell) : null;
+  const tasks = items.flatMap((item, index): MinutesDraftTaskRow[] => {
+    const to =
+      item.tell && item.text.trim() ? minutesTellToOf(item.tell) : null;
     const open = to?.kind === "open" && !!item.tell?.message.trim();
     const sends =
       meetingTellIsReady(item.tell) &&
@@ -259,19 +233,20 @@ export function minutesDraftTasksOf(
     return [
       {
         index,
-        title,
+        title: item.text,
         who,
         whoLabel: actionItemWhoLabel(who, nameOf),
         due: item.due_date ?? null,
-        dueLabel: item.due_date ? meetingDueLabel(item.due_date, now) : null,
       },
     ];
   });
   return {
     tell,
-    named: rows.filter((row) => row.who.kind !== "nobody"),
-    nobody: rows.filter((row) => row.who.kind === "nobody"),
-    total: tell.length + rows.length,
+    tasks,
+    waiting:
+      tell.filter(({ to }) => to.kind === "open").length +
+      tasks.filter(({ title, who }) => title.trim() && who.kind === "nobody")
+        .length,
   };
 }
 
