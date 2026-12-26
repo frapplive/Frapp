@@ -293,7 +293,7 @@ function ready(
       id: "m1",
       event_id: "e1",
       event_name: "Chapter",
-      event_start_time: "2026-11-29T23:48:00Z",
+      event_start_time: new Date(2026, 10, 29, 18, 48).toISOString(),
       status: "draft",
       created_by: "me",
       updated_at: "2026-11-30T02:00:00Z",

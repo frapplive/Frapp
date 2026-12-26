@@ -1826,7 +1826,7 @@ describe("posted minutes with no event, on their own page (#7809)", () => {
         ...answer.meeting,
         event_id: null,
         event_name: "Retreat planning",
-        event_start_time: "2026-11-29T19:00:00Z",
+        event_start_time: new Date(2026, 10, 29, 18, 48).toISOString(),
       },
     };
   };
