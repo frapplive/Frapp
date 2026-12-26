@@ -31,6 +31,7 @@ import { ticketStates } from "@repo/ui/states/ticket";
 import { wallDayStates } from "@repo/ui/states/wall";
 import { AnswerPills } from "../ui/answer-pills";
 import { BulletBox } from "../ui/bullet-box";
+import { AtInset } from "../ui/edge";
 import { Button, IconButton } from "../ui/button";
 import { Chip, EventDot } from "../ui/chip";
 import { DateField, TimeField } from "../ui/date-field";
@@ -574,15 +575,11 @@ export function Lists({ say }: { say: Say }) {
             ([
               state,
               {
-                props: { menu, readers, children, ...props },
+                props: { menu, children, ...props },
               },
             ]) => (
               <View key={state} style={styles.ticket}>
-                <EventTicket
-                  {...props}
-                  menu={menu && corner}
-                  readers={readers && <PaperChip word="Everyone" on="ticket" />}
-                >
+                <EventTicket {...props} menu={menu && corner}>
                   {children && <PaperChip {...TYPE_CHIP} />}
                 </EventTicket>
                 <Note>{state}</Note>
@@ -1054,12 +1051,14 @@ export function Forms({ say }: { say: Say }) {
       </Section>
 
       <Section title="Bullet box">
-        <BulletBox
-          value={bullets}
-          onChange={setBullets}
-          label="In short"
-          placeholder="A line every member reads first"
-        />
+        <AtInset>
+          <BulletBox
+            value={bullets}
+            onChange={setBullets}
+            label="In short"
+            placeholder="A line every member reads first"
+          />
+        </AtInset>
         <Note>
           Return starts a bullet; Backspace at the start of a line joins it up
         </Note>

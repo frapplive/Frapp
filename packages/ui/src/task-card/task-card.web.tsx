@@ -109,7 +109,7 @@ export function OpenedTask(props: OpenedTaskProps<string>) {
 
 /** A task still to be made, being written where it stands. */
 export function WrittenTask(props: WrittenTaskProps<string>) {
-  const { lead, title, menu, children } = props;
+  const { lead, title, line, menu, children } = props;
   const titleClass = uiClass("title", {}, WORDS_CLASS);
   return (
     <div className={uiClass("frame")}>
@@ -121,6 +121,9 @@ export function WrittenTask(props: WrittenTaskProps<string>) {
           ) : (
             title(titleClass)
           )}
+          {line ? (
+            <p className={uiClass("line", {}, WORDS_CLASS)}>{line}</p>
+          ) : null}
         </div>
         {children ? <div className={uiClass("pills")}>{children}</div> : null}
       </div>

@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { type ReactNode, useRef, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useRouter } from "expo-router";
 import {
@@ -7,7 +7,6 @@ import {
   useMinutesReadersView,
   type MinutesReaderRow,
   type MinutesReadersPicker,
-  type MinutesReadersView,
 } from "@repo/hooks/minutes-readers";
 import type { MeetingMinutes } from "@repo/hooks/use-meetings";
 import { MINUTES_READERS_COPY } from "@repo/validation";
@@ -17,8 +16,7 @@ import { paper } from "@repo/theme/paper";
 import { color, opacity, radius, size, space, text } from "@repo/theme/phone";
 import { PaperChip } from "@repo/ui/phone/paper-chip";
 import { Beside, type Box, openBeside } from "../ui/beside";
-import { Chip } from "../ui/chip";
-import { PickerPill } from "../ui/picker";
+import { AtInset } from "../ui/edge";
 import { pressTag } from "../ui/press-name";
 import { LinkButton } from "../ui/section-header";
 import { ErrorCard, Skeleton, SkeletonLine } from "../ui/states";
@@ -34,13 +32,12 @@ const C = MINUTES_READERS_COPY;
 type Meeting = Pick<MeetingMinutes, "id" | "status">;
 
 /**
- * Who can read a set of minutes, and where they are filed, under the
- * editor's date line (#7891, step B of #7889): web's `MinutesReadersRows`.
- * Readers is a pill with the lock (the open marker when the folder is open
- * to the whole chapter) and "Actives · 38"; it opens its list beside
+ * On the ticket of minutes being written (#7891): who can read them, and
+ * where posted ones are filed, a pill each. Readers opens its list beside
  * itself (Paul, 2026-12-11: a short pick opens beside, not in a sheet).
- * Filed in names the folder: read only on a draft, which is filed as it
- * posts; once posted it opens Move for whoever may move them.
+ * Filed in is there only for whoever may move them, since a draft is filed
+ * as it posts. Web's `MinutesProperties`
+ * (`apps/web/frapp/minutes/minutes-readers.tsx`).
  *
  * What it says and what a tick does is `useMinutesReadersPicker`
  * (`@repo/hooks/minutes-readers`), which web reads too. `saveReaders` is
@@ -55,26 +52,48 @@ export function MinutesProperties({
   saveReaders?: (list: string[] | null) => Promise<boolean>;
 }) {
   const picker = useMinutesReadersPicker(meeting, saveReaders);
-  const draft = meeting.status !== "posted";
-  // Two columns, so both pills start at one line whatever their names.
   return (
     <View style={styles.properties}>
-      <View style={styles.columns}>
-        <View style={styles.names}>
-          <View style={styles.nameCell}>
-            <Text style={styles.propertyName}>{C.readers}</Text>
-          </View>
-          <View style={styles.nameCell}>
-            <Text style={styles.propertyName}>{C.filedIn}</Text>
-          </View>
-        </View>
-        <View style={styles.values}>
-          <ReadersPill picker={picker} />
-          <FiledIn picker={picker} draft={draft} />
-        </View>
-      </View>
-      {draft ? <Text style={styles.filedLine}>{C.filedInDraft}</Text> : null}
+      <ReadersPill picker={picker} />
+      <FiledIn picker={picker} />
     </View>
+  );
+}
+
+/** A pill on the ticket that opens a pick. */
+function TicketPill({
+  track,
+  label,
+  word,
+  lead,
+  held,
+  onPress,
+}: {
+  track: string;
+  label: string;
+  word: string;
+  lead?: ReactNode;
+  held: boolean;
+  onPress: () => void;
+}) {
+  return (
+    <Pressable
+      {...pressTag(track)}
+      accessibilityRole="button"
+      accessibilityLabel={`${label}, ${word}`}
+      accessibilityState={{ expanded: held }}
+      hitSlop={PILL_REACH}
+      onPress={onPress}
+      style={({ pressed }) => (pressed || held) && styles.pillHeld}
+    >
+      <PaperChip
+        size="small"
+        on="ticket"
+        word={word}
+        lead={lead}
+        end={<Symbol name="expand" size="small" tint={paper.inkLight} />}
+      />
+    </Pressable>
   );
 }
 
@@ -82,24 +101,20 @@ export function MinutesProperties({
 function ReadersPill({ picker }: { picker: MinutesReadersPicker }) {
   const pill = useRef<View>(null);
   const [at, setAt] = useState<Box | null>(null);
-  const view = picker.view;
-  const shown =
-    picker.status === "ready" && view
-      ? view.pill
-      : picker.status === "error"
-        ? C.cantLoad
-        : null;
+  const { view, status } = picker;
   return (
     <>
       <View ref={pill} collapsable={false} style={styles.anchor}>
-        <PickerPill
-          size="small"
+        <TicketPill
+          track="minutes-readers: readers"
           label={C.readers}
-          shown={shown}
-          placeholder={C.loading}
-          warn={picker.status === "error"}
+          word={view?.name ?? (status === "error" ? C.cantLoad : C.loading)}
+          lead={
+            view ? (
+              <AudienceMark open={view.open} tint={paper.inkLight} />
+            ) : undefined
+          }
           held={at !== null}
-          lead={view ? <AudienceMark open={view.open} /> : null}
           onPress={() => openBeside(pill.current, setAt)}
         />
       </View>
@@ -251,49 +266,24 @@ function ReaderRow({
   );
 }
 
-/**
- * Filed in: the folder's name. A draft's is read only, with why under it;
- * posted minutes open Move for whoever may move them.
- */
-function FiledIn({
-  picker,
-  draft,
-}: {
-  picker: MinutesReadersPicker;
-  draft: boolean;
-}) {
+/** Where posted minutes are filed, for whoever may move them. */
+function FiledIn({ picker }: { picker: MinutesReadersPicker }) {
   const [moving, setMoving] = useState(false);
-  const view = picker.view;
-  if (!view) {
-    return (
-      <PickerPill
-        size="small"
-        label={C.filedIn}
-        shown={null}
-        placeholder={C.loading}
-        disabled
-        onPress={() => undefined}
-      />
-    );
-  }
-  const name = minutesFiledIn(view);
-  const lead = <Symbol name="folder" size="small" tint={color.textMuted} />;
-  if (draft || !picker.canMove || !picker.row || !picker.resources) {
-    return <Chip label={name} lead={lead} />;
-  }
+  const { view, canMove, row, resources } = picker;
+  if (!view || !canMove || !row || !resources) return null;
   return (
     <>
-      <PickerPill
-        size="small"
+      <TicketPill
+        track="minutes-readers: filed in"
         label={C.filedIn}
-        shown={name}
-        lead={lead}
+        word={minutesFiledIn(view)}
+        lead={<Symbol name="folder" size="small" tint={paper.inkLight} />}
         held={moving}
         onPress={() => setMoving(true)}
       />
       <MoveResourceSheet
-        files={moving ? [picker.row] : []}
-        data={picker.resources}
+        files={moving ? [row] : []}
+        data={resources}
         onClose={() => setMoving(false)}
       />
     </>
@@ -301,76 +291,50 @@ function FiledIn({
 }
 
 /**
- * The minutes' lock chip (#7891): who can read them, by name ("Actives and
- * Exec board"), on posted minutes and beside a draft's Draft chip, so a
- * secretary sees who will read a draft before posting it. A press says it
- * in full beside the chip: "38 can read: Actives, President, + New
- * members". It changes nothing, so it reads the readers alone, never the
- * library.
+ * The line posted minutes end with (#7891): who wrote them, and who can read
+ * them. A press says who in full beside it: "38 can read: Actives,
+ * President, + New members". It changes nothing, so it reads the readers
+ * alone, never the library.
  */
-export function MinutesReadersChip({
+export function MinutesFoot({
   meeting,
+  writtenBy,
 }: {
   meeting: Pick<MeetingMinutes, "id">;
+  writtenBy: string | null;
 }) {
-  const view = useMinutesReadersView(meeting.id);
-  if (!view || view === "coming") return null;
-  return <ReadersChip view={view} />;
-}
-
-/** The same on the event's ticket, which holds its place until it is read. */
-export function MinutesReadersOnTicket({ view }: { view: MinutesReadersView }) {
-  return <ReadersChip view={view} onTicket />;
-}
-
-function ReadersChip({
-  view,
-  onTicket = false,
-}: {
-  view: MinutesReadersView;
-  onTicket?: boolean;
-}) {
-  const anchor = useRef<View>(null);
+  const read = useMinutesReadersView(meeting.id);
+  const view = read === "coming" ? null : read;
+  const line = useRef<View>(null);
   const [at, setAt] = useState<Box | null>(null);
-  const open = () => openBeside(anchor.current, setAt);
+  const words = [writtenBy, view?.sentence].filter(Boolean).join(" ");
+  if (!words) return null;
   return (
-    <>
-      <View ref={anchor} collapsable={false} style={styles.anchor}>
-        {onTicket ? (
-          <Pressable
-            {...pressTag("minutes-readers: on ticket")}
-            accessibilityRole="button"
-            accessibilityLabel={view.name}
-            accessibilityState={{ expanded: at !== null }}
-            hitSlop={PILL_REACH}
-            onPress={open}
-            style={({ pressed }) => pressed && styles.pillHeld}
-          >
-            <PaperChip
-              size="small"
-              on="ticket"
-              word={view.name}
-              lead={<AudienceMark open={view.open} tint={paper.inkLight} />}
-            />
-          </Pressable>
-        ) : (
-          <Chip
-            label={view.name}
-            lead={<AudienceMark open={view.open} />}
-            onPress={open}
-            pressed={at !== null}
-          />
-        )}
-      </View>
+    <AtInset>
+      <Pressable
+        ref={line}
+        {...pressTag("minutes-readers: foot")}
+        accessibilityRole={view ? "button" : undefined}
+        accessibilityLabel={words}
+        accessibilityState={view ? { expanded: at !== null } : undefined}
+        disabled={!view}
+        onPress={() => openBeside(line.current, setAt)}
+        style={({ pressed }) => [
+          styles.foot,
+          (pressed || at !== null) && styles.pillHeld,
+        ]}
+      >
+        <Text style={styles.footWords}>{words}</Text>
+      </Pressable>
       <Beside
         at={at}
         label={C.readers}
         onClose={() => setAt(null)}
         style={styles.bubble}
       >
-        <Text style={styles.line}>{view.line}</Text>
+        <Text style={styles.line}>{view?.line}</Text>
       </Beside>
-    </>
+    </AtInset>
   );
 }
 
@@ -379,14 +343,10 @@ const PILL_REACH = touchReach(size.controlSmall);
 
 const styles = StyleSheet.create({
   pillHeld: { opacity: opacity.pressed },
-  properties: { gap: space[1.5], paddingTop: space[2] },
-  columns: { flexDirection: "row", gap: space[3] },
-  names: { gap: space[2] },
-  values: { flex: 1, gap: space[2] },
-  // Each name stands as tall as the pill beside it.
-  nameCell: { height: size.controlSmall, justifyContent: "center" },
-  propertyName: { ...text("meta"), color: color.textMuted },
-  anchor: { alignSelf: "flex-start" },
+  properties: { flexDirection: "row", flexWrap: "wrap", gap: space[2] },
+  foot: { minHeight: size.touch, justifyContent: "center" },
+  footWords: { ...text("label"), color: color.textMuted },
+  anchor: { alignSelf: "flex-start", maxWidth: "100%" },
   bubble: { minWidth: size.menu },
   loading: { gap: space[2], padding: space[2] },
   head: {
@@ -441,7 +401,6 @@ const styles = StyleSheet.create({
     borderTopColor: color.line,
   },
   folderLine: { flexShrink: 1, ...text("meta"), color: color.textMuted },
-  filedLine: { ...text("meta"), color: color.textFaint },
   line: {
     ...text("label"),
     color: color.text,

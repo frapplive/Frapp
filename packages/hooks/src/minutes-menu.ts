@@ -68,7 +68,8 @@ export interface MinutesMenuMeeting {
  * the same as the event's own attendance list) once the meeting is over.
  *
  * - In the editor the page is the editor, so Edit minutes is left out, and
- *   the Transcript waits until editing ends, as today's.
+ *   the Transcript waits until editing ends. A draft is written on its
+ *   event's page, so Edit minutes is left out there too.
  * - On the event page the event is on screen and its own Take attendance
  *   stands under it, so Open event and Mark who was there are left out.
  * - Nothing changes while the minutes post.
@@ -87,7 +88,9 @@ export function minutesMenuKeys(
   const keys: MinutesMenuKey[] = [];
   const canEdit = !!meeting.can_edit && !posting;
   if (canEdit) keys.push("details");
-  if (canEdit && view === "event") keys.push("edit");
+  if (canEdit && view === "event" && meeting.status === "posted") {
+    keys.push("edit");
+  }
   if (
     view === "editor" &&
     !!meeting.event_id &&

@@ -1,8 +1,8 @@
-import { type ReactNode, useRef, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
+import { type ScrollView, StyleSheet, View } from "react-native";
 import { useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useEventRecordingNow } from "@repo/hooks";
-import { ScrollView, StyleSheet, Text, View } from "react-native";
 import {
   useEventMinutes,
   useEventMinutesComing,
@@ -10,25 +10,27 @@ import {
   type EventMinutes as EventMinutesData,
   type MinutesPeople,
 } from "@repo/hooks/event-minutes";
+import { eventOver } from "@repo/hooks/event-over";
 import {
   EVENT_PAGE_WORDS,
   useEventPage,
   type EventPage as EventPageData,
 } from "@repo/hooks/event-page";
 import type { EventPageTab } from "@repo/hooks/event-page-tabs";
-import {
-  MINUTES_BAR_WORDS,
-  RECORDING_SCREEN_WORDS,
-} from "@repo/hooks/meeting-capture";
-import { useMinutesReadersView } from "@repo/hooks/minutes-readers";
-import type { MeetingMinutes } from "@repo/hooks/use-meetings";
-import { EventTicket } from "@repo/ui/phone/event-ticket";
-import {
-  MINUTES_DRAFT_COPY,
-  moreLabel,
-  type MinutesPart,
-} from "@repo/validation";
+import { MINUTES_BAR_WORDS } from "@repo/hooks/meeting-capture";
+import { minutesSaveLine } from "@repo/hooks/minutes-editor";
+import { minutesPageRows } from "@repo/hooks/minutes-page";
+import { useNow } from "@repo/hooks/use-now";
+import { MINUTES_PAGE_EDITOR_COPY, type MinutesPart } from "@repo/validation";
+import { space } from "@repo/theme/phone";
+import { useAskAboutRow } from "../ask/ask-from";
 import { usePaidWriteHold } from "../chat/chapter-modules";
+import { MinutesBars } from "../minutes/minutes-bars";
+import { useMinutesFailureToast } from "../minutes/minutes-editor";
+import { useMinutesMenu } from "../minutes/minutes-menu";
+import { MinutesRead, MinutesRows } from "../minutes/minutes-read";
+import { MinutesFoot, MinutesProperties } from "../minutes/minutes-readers";
+import { MinutesWriting } from "../minutes/minutes-writing";
 import {
   changeSuggestionPath,
   eventEditPath,
@@ -36,39 +38,30 @@ import {
   minutesPath,
 } from "../shell/places";
 import { ReadOnlyRow } from "../shell/read-only-row";
-import { color, radius, size, space, text } from "@repo/theme/phone";
 import type { BarAsks } from "../ui/bar-asks";
-import { RecordBars } from "../ui/record-bars";
-import { HeaderMenu } from "../ui/header-menu";
+import { actionFailure, useFailureToast } from "../ui/failure-toast";
 import type { MenuEntry } from "../ui/menu";
 import { useOpenedAgain } from "../ui/opened-again";
+import { RecordBars } from "../ui/record-bars";
 import { Screen } from "../ui/screen";
+import { EmptyLine, ErrorCard } from "../ui/states";
 import { toast } from "../ui/toast";
 import { useUnsavedGuard } from "../ui/unsaved-guard";
 import { BACK_LINE, TICKET_NAME_AWAY, useTopName } from "../ui/way-back";
-import { useMinutesFailureToast } from "../minutes/minutes-editor";
-import {
-  MinutesReadersChip,
-  MinutesReadersOnTicket,
-} from "../minutes/minutes-readers";
-import { EmptyLine, ErrorCard } from "../ui/states";
-import { actionFailure, useFailureToast } from "../ui/failure-toast";
 import { useEventAgendaHere } from "./event-agenda";
 import { EventAttachments } from "./event-attachments";
 import { AskExcuseSheet, EventExcuses, MyExcuse } from "./event-excuses";
-import { EventMinutes } from "./event-minutes";
-import { MinutesBars } from "./minutes-bars";
-import { EventTabs } from "./event-tabs";
-import { AttendanceMarking } from "./take-attendance";
-import { EventPeople } from "./event-people";
-import { useAskAboutRow } from "../ask/ask-from";
 import { useEventMenu } from "./event-menu";
-import { useMinutesMenu } from "../minutes/minutes-menu";
+import { EventMinutes } from "./event-minutes";
+import { EventPeople } from "./event-people";
 import { useEventRecorder } from "./event-recorder";
+import { EventTabs } from "./event-tabs";
 import { useMinutesStart } from "./minutes-bar";
+import { OpenedEvent } from "./opened-event";
 import { useStartNowButton } from "./start-now";
 import type { SuggestionChange } from "./suggested-task-card";
 import { handSuggestionChange } from "./suggestion-change";
+import { AttendanceMarking } from "./take-attendance";
 
 type Ready = Extract<EventPageData, { status: "ready" }>;
 
@@ -138,22 +131,17 @@ type RecorderParts = {
  * `minutes/recorder-bar.tsx`, #8045); the header keeps the event's name.
  * While any phone records the meeting, the head says Recording beside who
  * is here, to everyone invited, and nobody else is offered Start minutes.
- * Posted minutes add their tabs under the head
- * (`event-minutes.tsx`, #7280), whose People tab then holds who came in
- * place of the screen's own People (3B3, #7286), then the agenda (`event-agenda.tsx`,
- * #7283), and "Edit minutes" to the ⋯ for whoever may edit them, as web's,
- * which opens the one-page editor (`minutesPath`, #7288). Minutes not posted
- * yet take the same slot (`minutes-not-yet.tsx`, #7281); notes typed in its
- * start card and not yet stored make the way back ask first. Edit, for
- * whoever may change the event, is the bar's button until the event is on and
- * the ⋯'s first row from then; it pushes the form (`eventEditPath`, 3A9,
- * #7008), greyed while the chapter's plan holds writes, as web's.
- *
- * The author's own draft is reviewed under the same tabs (3B7, #7289;
- * R7Phones 8): the head says Draft and when it last saved, the bar says
- * "Draft · Not posted yet" with Post minutes, which makes the named
- * action items tasks as it posts and lands on Tasks, and Edit minutes in
- * the ⋯ opens the one-page editor. A posted meeting's suggested-task card's
+ * Once it is over it opens as its day's ticket (`opened-event.tsx`). Its
+ * minutes read on the page itself (`minutes/minutes-read.tsx`), and Tasks,
+ * the agenda and the rest each open off a row; the author's own draft is
+ * written in the same place (`minutes/minutes-writing.tsx`), with Draft, when
+ * it last saved and Post minutes in the bar. Posting makes its tasks and
+ * stays here. Minutes not posted yet have their place above
+ * (`minutes-not-yet.tsx`, #7281); notes typed in its start card and not yet
+ * stored make the way back ask first. Edit, for whoever may change the event,
+ * is the bar's button until the event is on and the ⋯'s first row from then;
+ * it pushes the form (`eventEditPath`, #7008), greyed while the chapter's
+ * plan holds writes, as web's. A posted meeting's suggested-task card's
  * Change before creating opens the task form over this screen.
  *
  * Posted minutes add Send in chat to the ⋯ for anyone who reads them
@@ -188,16 +176,27 @@ export function EventScreen({
       : null,
   );
   const draft = minutes.status === "draft" ? minutes : null;
+  /** The page is its minutes', and the agenda and People open off its rows. */
+  const minuted = draft !== null || minutes.status === "posted";
   const [tab, setTab] = useState<EventPageTab | null>(
     openOnPeople ? "people" : null,
   );
   const { scrollRef, onBodyAt, onTabsAt, toTabs } = useTabsScroll();
-  const openTab = (next: EventPageTab) => {
-    setTab(next);
+  const openPart = (part: MinutesPart) =>
+    router.push(minutesPartPath(eventId, part));
+  // Take attendance: People, where it is marked.
+  const openPeople = () => {
+    if (minuted) return openPart("people");
+    setTab("people");
     toTabs();
   };
-  // Take attendance: People, where it is marked.
-  const openPeople = () => openTab("people");
+  // A link to People goes on to its page once there are minutes here.
+  const peopleAsked = useRef(openOnPeople);
+  useEffect(() => {
+    if (!minuted || !peopleAsked.current) return;
+    peopleAsked.current = false;
+    router.push(minutesPartPath(eventId, "people"));
+  }, [minuted, router, eventId]);
   useOpenedAgain(() => {
     setTab(null);
     scrollRef.current?.scrollTo({ y: 0, animated: true });
@@ -224,19 +223,13 @@ export function EventScreen({
 
   // The minutes' rows fold into the event's ⋯ (#7897), as web's: Send to a
   // channel on posted minutes, for anyone who reads them, then the minutes'
-  // own (`minutesMenuKeys`: Edit details, Edit minutes, Copy minutes link,
-  // Transcript), and Delete minutes last, after the event's Delete. A
-  // draft's Edit minutes saves a change from its tabs first, so the editor
-  // opens on it rather than on a version its own next save would be
-  // refused against.
+  // own (`minutesMenuKeys`), and Delete minutes last, after the event's
+  // Delete.
   const minutesMenu = useMinutesMenu({
     view: "event",
     saveType: draft?.editor.saveType,
     beforeDelete: draft?.editor.revert,
-    onEdit: (meetingId) =>
-      void (draft ? draft.editor.save() : Promise.resolve()).then(() =>
-        router.push(minutesPath(meetingId)),
-      ),
+    onEdit: (meetingId) => router.push(minutesPath(meetingId)),
   });
   const minutesParts =
     minutes.status === "posted" || minutes.status === "draft"
@@ -247,15 +240,18 @@ export function EventScreen({
   const minutesMore: MenuEntry[] = minutesParts.rows;
 
   // Recording lives on the page (Paul, 2026-12-15): the recorder is its
-  // bar, its notes the Notes tab (#8045).
+  // bar, and its notes are a tab, or over its minutes (#8045).
   const shownTab = useRef<EventPageTab | null>(null);
   const recorder = useEventRecorder({
     eventId,
     eventName: page.status === "ready" ? page.event.name : "",
     draftId: draft ? draft.meeting.id : null,
-    draftingShown: minutes.status !== "draft" && minutes.status !== "posted",
-    notesShown: () => shownTab.current === "notes",
-    onViewNotes: () => openTab("notes"),
+    draftingShown: !minuted,
+    notesShown: () => minuted || shownTab.current === "notes",
+    onViewNotes: () => {
+      setTab("notes");
+      toTabs();
+    },
   });
   // Whether a phone is recording it, read while it is on, by the rule web
   // reads it by. Not this phone, it is another one, even the same
@@ -375,20 +371,21 @@ export function EventScreen({
     if (startNow) return { main: { ...startNow, symbol: "start" } };
     if (draft)
       return {
-        fact: { title: MINUTES_DRAFT_COPY.barTitle },
+        fact: {
+          title: MINUTES_PAGE_EDITOR_COPY.draftShort,
+          meta: minutesSaveLine(draft.editor) ?? undefined,
+        },
         // Still on (Start minutes is not this reader's): Take attendance has
         // no other way in, so it stays beside Post.
         options: beside,
         main: {
           label: draft.editor.posting
-            ? MINUTES_DRAFT_COPY.posting
-            : MINUTES_DRAFT_COPY.post,
+            ? MINUTES_PAGE_EDITOR_COPY.posting
+            : MINUTES_PAGE_EDITOR_COPY.post,
           pending: draft.editor.posting,
           onPress: () =>
-            void draft.editor.post({ sendMessages: true }).then((posted) => {
-              if (!posted) return;
-              toast({ line: MINUTES_DRAFT_COPY.postedToast });
-              setTab("tasks");
+            void draft.editor.post().then((posted) => {
+              if (posted) toast({ line: MINUTES_PAGE_EDITOR_COPY.postedToast });
             }),
         },
       };
@@ -427,7 +424,7 @@ export function EventScreen({
           minutes={minutes}
           minutesPeople={minutesPeople}
           onAsk={() => setAsking(true)}
-          onOpenPart={(part) => router.push(minutesPartPath(eventId, part))}
+          onOpenPart={openPart}
           onUnsavedNotes={setNotesUnsaved}
           tab={tab}
           onTab={setTab}
@@ -479,7 +476,7 @@ type BodyProps = {
   /** Told which tab is on screen. */
   onShownTab: (tab: EventPageTab | null) => void;
   recorder: RecorderParts;
-  /** Where the tabs sit in the body, for Take attendance to scroll to. */
+  /** Where its tabs, or its minutes, sit in the body, to scroll to. */
   onTabsAt: (y: number) => void;
   onChangeSuggestion: (change: SuggestionChange) => void;
 };
@@ -511,14 +508,12 @@ function EventScreenBody({
       return (
         <>
           {rest.recorder.status}
-          <View style={styles.inset}>
-            <ErrorCard
-              title={EVENT_PAGE_WORDS.cantLoad}
-              error={page.error}
-              retrying={page.retrying}
-              onRetry={page.retry}
-            />
-          </View>
+          <ErrorCard
+            title={EVENT_PAGE_WORDS.cantLoad}
+            error={page.error}
+            retrying={page.retrying}
+            onRetry={page.retry}
+          />
         </>
       );
     default:
@@ -551,19 +546,30 @@ function ReadyBody({
     page.phase,
     minutes,
   );
+  const over = eventOver(page, minutesPeople, new Date(useNow()));
+  const minuted =
+    minutes.status === "posted" || minutes.status === "draft" ? minutes : null;
+  // How many came opens who did, where People is a page of its own.
+  const countOpens =
+    minuted !== null && !!over?.count && over.count !== "coming";
+  const attachments = <EventAttachments page={page} agenda={agenda} />;
   return (
     <>
-      <OpenedTicket
+      <OpenedEvent
         page={page}
+        over={over}
         more={more}
-        posted={minutes.status === "posted" ? minutes : null}
-        postedComing={minutesComing}
         recording={recorder.recording}
-      />
-      {minutes.status === "draft" ? (
-        <NotPostedFlag saved={minutes.savedLine} meeting={minutes.meeting} />
-      ) : null}
-      <EventAttachments page={page} agenda={agenda} />
+        onPeople={countOpens ? () => onOpenPart("people") : undefined}
+      >
+        {minutes.status === "draft" ? (
+          <MinutesProperties
+            meeting={minutes.meeting}
+            saveReaders={minutes.editor.saveReaders}
+          />
+        ) : null}
+      </OpenedEvent>
+      {minuted ? null : attachments}
       {minutesComing ? null : (
         <EventMinutes
           minutes={minutes}
@@ -584,136 +590,55 @@ function ReadyBody({
       ) : null}
       <MyExcuse eventId={page.event.id} mine={page.myExcuse} onAsk={onAsk} />
       {recorder.status}
-      {/* Posted minutes, and the author's draft, hold who came in their
-          People tab (3B3, 3B7); before that, and in a chapter that shows
-          readers no attendance, People holds the event's own people. */}
       <View
         onLayout={(event) => onTabsAt(event.nativeEvent.layout.y)}
         style={styles.tabs}
       >
         {minutesComing ? (
           <MinutesBars />
+        ) : minuted ? (
+          <>
+            {recorder.notes}
+            {minuted.status === "draft" ? (
+              <MinutesWriting editor={minuted.editor} />
+            ) : (
+              <MinutesRead minutes={minuted} />
+            )}
+            <MinutesRows
+              rows={minutesPageRows(minuted.parts, {
+                agenda: agenda.visible,
+                people: !countOpens,
+              })}
+              onOpen={onOpenPart}
+            />
+          </>
         ) : (
           <EventTabs
             eventName={page.event.name}
             agenda={agenda}
-            minutes={minutes}
-            minutesPeople={minutesPeople}
-            people={<EventPeople page={page} />}
-            marking={
+            people={
               page.attendanceAction ? (
                 <AttendanceMarking eventId={page.event.id} />
-              ) : undefined
+              ) : (
+                <EventPeople page={page} />
+              )
             }
             recordingNotes={recorder.notes}
             tab={tab}
             onTab={onTab}
             onShown={onShownTab}
-            onOpenPart={onOpenPart}
           />
         )}
       </View>
+      {minuted ? attachments : null}
+      {minutes.status === "posted" ? (
+        <MinutesFoot meeting={minutes.meeting} writtenBy={minutes.writtenBy} />
+      ) : null}
     </>
-  );
-}
-
-/**
- * The event as its ticket, opened: when, where, who is here or how many
- * came, what it is, what it is about, and who posted its minutes with the
- * pill naming who can read them (#7891). While a phone records the meeting
- * it says Recording, to everyone who can open it (#8045).
- */
-function OpenedTicket({
-  page,
-  more,
-  posted,
-  postedComing,
-  recording,
-}: {
-  page: Ready;
-  more: readonly MenuEntry[];
-  posted: Extract<EventMinutesData, { status: "posted" }> | null;
-  /** Who posted the minutes is on its way: its line is held. */
-  postedComing: boolean;
-  /** A phone is recording the meeting now. */
-  recording: boolean;
-}) {
-  const { event, ticket, when } = page;
-  const readers = useMinutesReadersView(posted?.meeting.id);
-  return (
-    <View style={styles.inset}>
-      <EventTicket
-        {...ticket}
-        name={event.name}
-        menu={
-          more.length > 0 ? (
-            <HeaderMenu
-              surface="paper"
-              label={moreLabel(event.name)}
-              entries={more}
-            />
-          ) : null
-        }
-        day={when?.day}
-        time={when?.time}
-        place={event.location?.trim() || null}
-        count={page.countComing ?? page.count}
-        mark={recording ? RECORDING_SCREEN_WORDS.recording : null}
-        labels={page.labels}
-        about={page.description}
-        foot={postedComing ? "coming" : posted?.postedLine}
-        readers={
-          postedComing || readers === "coming" ? (
-            "coming"
-          ) : readers ? (
-            <MinutesReadersOnTicket view={readers} />
-          ) : null
-        }
-      />
-    </View>
-  );
-}
-
-/**
- * The author's own draft, flagged in the warning colour until it posts
- * (Paul, 2026-12-14), with when it last saved and who will read it (#7891).
- * Post stays on the bar. Web's `NotPostedFlag`.
- */
-function NotPostedFlag({
-  saved,
-  meeting,
-}: {
-  saved: string | null;
-  meeting: Pick<MeetingMinutes, "id">;
-}) {
-  return (
-    <View accessibilityLabel={EVENT_PAGE_WORDS.notPosted} style={styles.flag}>
-      <Text style={styles.flagWord}>{EVENT_PAGE_WORDS.notPosted}</Text>
-      <Text numberOfLines={1} style={[styles.meta, styles.grow]}>
-        {saved ?? ""}
-      </Text>
-      <MinutesReadersChip meeting={meeting} />
-    </View>
   );
 }
 
 const styles = StyleSheet.create({
   body: { gap: space[5] },
   tabs: { gap: space[5] },
-  inset: { paddingHorizontal: size.screenInset },
-  meta: { ...text("meta"), color: color.textMuted },
-  flag: {
-    marginHorizontal: size.screenInset,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: space[3],
-    borderRadius: radius.pane,
-    borderWidth: 1,
-    borderColor: color.warnEdge,
-    backgroundColor: color.warnWash,
-    paddingHorizontal: space[3],
-    paddingVertical: space[2.5],
-  },
-  flagWord: { ...text("body", "semibold"), color: color.warn },
-  grow: { flex: 1 },
 });

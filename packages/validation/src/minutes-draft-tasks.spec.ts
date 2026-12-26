@@ -147,8 +147,10 @@ describe("a draft's tasks", () => {
     expect(tasks[1]?.due).toBe("2026-11-30");
     expect(tasks[0]?.due).toBeNull();
     // The blank card isn't a task yet, so nobody is missing from it.
-    expect(waiting).toBe(1);
-    expect(MINUTES_DRAFT_COPY.needSomeone(waiting)).toBe("1 needs someone");
+    expect(waiting).toEqual({ tell: 0, tasks: 1 });
+    expect(MINUTES_DRAFT_COPY.needSomeone(waiting.tasks)).toBe(
+      "1 needs someone",
+    );
   });
 });
 
@@ -176,7 +178,7 @@ describe("a draft's To tell (#7531)", () => {
       nameOf,
       SAM,
     );
-    expect(tasks.waiting).toBe(1);
+    expect(tasks.waiting).toEqual({ tell: 1, tasks: 0 });
     expect(tasks.tasks.map((row) => row.index)).toEqual([0]);
     expect(tasks.tell).toEqual([
       {

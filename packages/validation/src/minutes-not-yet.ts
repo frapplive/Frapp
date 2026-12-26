@@ -96,7 +96,7 @@ export const MINUTES_PAGE_EDITOR_COPY = {
   cancel: "Cancel",
   writtenByYou: "Written by you",
   writtenBy: (name: string) => `Written by ${name}`,
-  /** Who posted them, when it was the reader: "Minutes posted by you at 10:05 PM". */
+  /** Who wrote them, when it is the reader: "Written by you". */
   you: "you",
   editedAt: (time: string) => `Edited at ${time}`,
   inShort: MINUTES_HEADINGS.inShort,

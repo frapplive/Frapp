@@ -44,7 +44,7 @@ export type OpenedDayProps<At> = {
   name: Slot<At>;
   /** "Saturday at 7:00 PM". */
   when?: string | null;
-  place?: string | null;
+  place?: Slot<At> | null;
   /** The faces of who came, before how many. */
   faces?: ReactNode;
   /** "18 of 23 came", or `"coming"` with the room of what lands. */
@@ -54,7 +54,7 @@ export type OpenedDayProps<At> = {
   /** What it was worth, in a word each. */
   labels?: readonly LabelWord[];
   /** What it was about. */
-  about?: string | null;
+  about?: Slot<At> | null;
   /** What can be done with it, at its top corner. */
   menu?: ReactNode;
   /** What is set on it while its minutes are written: who can read them. */

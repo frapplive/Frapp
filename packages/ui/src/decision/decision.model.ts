@@ -10,7 +10,7 @@ export type DecisionProps<At> = {
   outcome: Outcome;
   title: Slot<At>;
   /** The whole of it, under its headline. */
-  text?: string | null;
+  text?: Slot<At> | null;
   /** Its count: "Passed 17 to 1", and what share of the votes were for it. */
   vote?: { words: string; share: number | null } | null;
   /** The press that takes it out, around its cross. */

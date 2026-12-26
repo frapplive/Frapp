@@ -35,9 +35,6 @@ const state = vi.hoisted(() => ({
   chatOnly: false,
 }));
 
-/** Stored minutes are read through their schema, which takes ids as UUIDs. */
-const TESS_ID = "11111111-1111-4111-8111-111111111111";
-
 const query = (data: unknown, error: unknown = null) => ({
   data,
   error,

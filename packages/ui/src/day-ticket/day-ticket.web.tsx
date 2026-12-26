@@ -67,6 +67,12 @@ export function OpenedDay(props: OpenedDayProps<string>) {
   const { menu, children, around = {} } = props;
   const { color, corner } = openedDayPicks(props);
   const nameClass = uiClass("name", {}, WORDS_CLASS);
+  const placeClass = uiClass("place", {}, WORDS_CLASS);
+  const aboutClass = uiClass(
+    "about",
+    {},
+    `${WORDS_CLASS} fr:whitespace-pre-wrap`,
+  );
   return (
     <div className={uiClass("sheet")}>
       <div className={uiClass("side", { color }, "fr:-mr-px")}>
@@ -92,8 +98,10 @@ export function OpenedDay(props: OpenedDayProps<string>) {
                 <span className={uiClass("when", {}, "fr:block")}>{when}</span>,
               )
             : null}
-          {place ? (
-            <p className={uiClass("place", {}, WORDS_CLASS)}>{place}</p>
+          {typeof place === "function" ? (
+            place(placeClass)
+          ) : place ? (
+            <p className={placeClass}>{place}</p>
           ) : null}
         </div>
         {count || now ? (
@@ -114,16 +122,10 @@ export function OpenedDay(props: OpenedDayProps<string>) {
         {labels && labels.length > 0 ? (
           <Labels labels={labels} on="ticket" />
         ) : null}
-        {about ? (
-          <p
-            className={uiClass(
-              "about",
-              {},
-              `${WORDS_CLASS} fr:whitespace-pre-wrap`,
-            )}
-          >
-            {about}
-          </p>
+        {typeof about === "function" ? (
+          about(aboutClass)
+        ) : about ? (
+          <p className={aboutClass}>{about}</p>
         ) : null}
         {children}
       </div>

@@ -26,12 +26,11 @@ import { useMeetings, type MeetingSummary } from "./use-meetings";
 
 /**
  * New minutes in the new look (cutover #7713): one list of the calendar's
- * recent meetings and No meeting, as today's New minutes panel lists them
- * (`spec/behavior/meetings.md` § Writing minutes by hand; Paul, 2026-11-20:
- * "No meeting · Link one later"). The likely meeting comes picked (the one
- * on now, else the newest without minutes), so a calendar meeting is one
- * press of Write minutes; with none likely, No meeting is. Each row says
- * where it stands and nothing more. Worked out here once so web's
+ * recent meetings, and No meeting yet under them
+ * (`spec/behavior/meetings.md` § Writing minutes by hand). The likely meeting
+ * comes picked (the one on now, else the newest without minutes), so a
+ * calendar meeting is one press of Write minutes. Each says where it stands
+ * and nothing more. Worked out here once so web's
  * Resources pane and a phone twin read one list.
  */
 
@@ -42,7 +41,7 @@ const NEW_MINUTES_AHEAD_HOURS = 24;
 /** Rows shown before Show older. */
 export const NEW_MINUTES_FIRST_ROWS = 5;
 
-/** The No meeting row's value, beside the events' ids. */
+/** No meeting, beside the events' ids. */
 export const NO_MEETING = "none";
 
 export const NEW_MINUTES_WORDS = {
@@ -213,14 +212,16 @@ export function useNewMinutes(enabled = true) {
  * screen, `frapp/minutes/new-minutes-screen.tsx`, #8191): each passes where
  * its app opens a thing, and draws the rest.
  *
- * - **Write minutes** starts them on the picked meeting, or with No meeting
- *   (`useStartMinutes`), and hands the new minutes' id to `onStarted`. One
- *   start at a time. When the meetings didn't load, No meeting can still be
- *   written: it needs nothing from that read. Someone who started them
+ * - **Write minutes** starts them on the picked meeting, and No meeting yet
+ *   with none (`write(NO_MEETING)`, `useStartMinutes`), and each hands the
+ *   new minutes' id to `onStarted`. One start at a time. When the meetings
+ *   didn't load, No meeting yet still starts some: it needs nothing from that
+ *   read. Someone who started them
  *   meanwhile marks the row Has minutes. A refusal's line goes to `onFailed`.
- * - **A row** whose minutes this member can already read opens them
+ * - **A meeting** whose minutes this member can already read opens them
  *   (`onOpen`); one someone else has is not picked; any other is.
- * - **`unmet`**: Write minutes' reason to wait, while the meetings load.
+ * - **`unmet`**: Write minutes' reason to wait: the meetings are loading, or
+ *   none is picked.
  */
 export function useNewMinutesActions(
   choices: ReturnType<typeof useNewMinutes>,
@@ -240,34 +241,36 @@ export function useNewMinutesActions(
   const busy = useRef(false);
   const ready = choices.rows !== null || choices.failed;
 
-  const write = useCallback(async () => {
-    if (busy.current || !ready) return;
-    const picked = choices.picked;
-    const row =
-      picked === NO_MEETING
-        ? null
-        : choices.rows?.find((one) => one.eventId === picked);
-    if (picked !== NO_MEETING && !row) return;
-    busy.current = true;
-    setStarting(true);
-    try {
-      const started = await minutes.start(
-        row
-          ? { kind: "event", event: { id: row.eventId, name: row.name } }
-          : { kind: "none" },
-      );
-      onStarted(started.id);
-    } catch (error) {
-      if (error instanceof MinutesStartError && error.alreadyStarted && row) {
-        choices.markTaken(row.eventId);
+  const write = useCallback(
+    async (picked: string = choices.picked) => {
+      if (busy.current || !ready) return;
+      const row =
+        picked === NO_MEETING
+          ? null
+          : choices.rows?.find((one) => one.eventId === picked);
+      if (picked !== NO_MEETING && !row) return;
+      busy.current = true;
+      setStarting(true);
+      try {
+        const started = await minutes.start(
+          row
+            ? { kind: "event", event: { id: row.eventId, name: row.name } }
+            : { kind: "none" },
+        );
+        onStarted(started.id);
+      } catch (error) {
+        if (error instanceof MinutesStartError && error.alreadyStarted && row) {
+          choices.markTaken(row.eventId);
+        }
+        onFailed(
+          error instanceof MinutesStartError ? error.message : errorCopy(error),
+        );
+        busy.current = false;
+        setStarting(false);
       }
-      onFailed(
-        error instanceof MinutesStartError ? error.message : errorCopy(error),
-      );
-      busy.current = false;
-      setStarting(false);
-    }
-  }, [ready, choices, minutes, onStarted, onFailed]);
+    },
+    [ready, choices, minutes, onStarted, onFailed],
+  );
 
   const pick = useCallback(
     (value: string) => {
@@ -287,7 +290,11 @@ export function useNewMinutesActions(
     write,
     pick,
     starting,
-    unmet: ready ? null : NEW_MINUTES_WORDS.loading,
+    unmet: !ready
+      ? NEW_MINUTES_WORDS.loading
+      : choices.picked === NO_MEETING
+        ? NEW_MINUTES_WORDS.pickFirst
+        : null,
   };
 }
 

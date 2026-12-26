@@ -75,7 +75,7 @@ describe("useMinutesWriting", () => {
       ],
     });
     expect(result.current.items.tell.map((row) => row.index)).toEqual([0]);
-    expect(result.current.items.waiting).toBe(1);
+    expect(result.current.items.waiting).toEqual({ tell: 0, tasks: 1 });
     act(() =>
       result.current.item.setWho(1, { kind: "people", userIds: ["tess"] }),
     );
@@ -85,7 +85,7 @@ describe("useMinutesWriting", () => {
       whoLabel: "Tess Vaughn",
       due: "2026-12-30",
     });
-    expect(result.current.items.waiting).toBe(0);
+    expect(result.current.items.waiting).toEqual({ tell: 0, tasks: 0 });
     act(() => result.current.item.makeTask(0));
     expect(result.current.items.tell).toEqual([]);
     act(() => result.current.item.remove(1));

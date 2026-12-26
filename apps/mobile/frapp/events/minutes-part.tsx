@@ -2,15 +2,22 @@ import { Fragment, useEffect, useState } from "react";
 import { useRouter } from "expo-router";
 import { StyleSheet, Text, View } from "react-native";
 import { minutesOpening, useMemberDisplayNames } from "@repo/hooks";
-import { asRoute } from "@/lib/href";
-import { minutesOpeningRoute } from "../resources/open-file";
-import { minutesPartPath } from "../shell/places";
 import {
+  isMinutesOwnPart,
+  useEventMinutes,
   useMeetingMinutesPart,
   useMinutesPart,
+  useMinutesPeople,
+  type MinutesOwnPart,
   type MinutesPartPage as MinutesPartData,
   type TranscriptSpeaker,
 } from "@repo/hooks/event-minutes";
+import {
+  EVENT_PAGE_WORDS,
+  useEventPage,
+  type EventPage,
+} from "@repo/hooks/event-page";
+import { EVENT_PAGE_TAB_WORDS } from "@repo/hooks/event-page-tabs";
 import {
   MINUTES_PAGE_COPY,
   transcriptFind,
@@ -19,29 +26,33 @@ import {
   type MinutesTopic,
   type TranscriptTurn,
 } from "@repo/validation";
-import { color, radius, size, space, text } from "@repo/theme/phone";
+import { color, radius, space, text } from "@repo/theme/phone";
+import { Point } from "@repo/ui/phone/points";
+import { asRoute } from "@/lib/href";
+import { MinutesTasks } from "../minutes/minutes-tasks";
+import { minutesOpeningRoute } from "../resources/open-file";
+import { GoneScreen } from "../shell/gone-screen";
+import { minutesPartPath } from "../shell/places";
 import { Chip } from "../ui/chip";
+import { AtInset } from "../ui/edge";
 import { Face } from "../ui/face";
 import { Header } from "../ui/header";
 import { useAccent } from "../ui/provider";
 import { Screen } from "../ui/screen";
 import { SectionHeader } from "../ui/section-header";
-import {
-  EmptyLine,
-  ErrorCard,
-  Skeleton,
-  SkeletonLine,
-  SkeletonRow,
-} from "../ui/states";
+import { EmptyLine, ErrorCard, Skeleton, SkeletonTasks } from "../ui/states";
+import { AgendaTabPanel, useEventAgendaHere } from "./event-agenda";
+import { EventPeople } from "./event-people";
+import { MinutesPeople } from "./minutes-people";
+import { AttendanceMarking } from "./take-attendance";
 
 /**
- * A part of a meeting's posted minutes on its own screen (cutover 3B4,
- * #7287; R15Meetings, "The transcript on the phone"), web's
- * `MinutesPartPage` (`apps/web/frapp/events/minutes-part.tsx`):
- * Announcements, Discussion by topic, a chapter's officer reports or
- * business, or the transcript with its find. Pushed at
- * `/minutes-part?id=<event>&part=<part>` (`minutesPartPath`) from its
- * Notes row, so back goes to the meeting.
+ * One part of a meeting on its own screen (#7287), web's `MinutesPartPage`
+ * (`apps/web/frapp/events/minutes-part.tsx`): its Tasks, Announcements,
+ * Discussion by topic, a chapter's officer reports or business, the
+ * transcript with its find, and its event's agenda and People. Pushed at
+ * `/minutes-part?id=<event>&part=<part>` (`minutesPartPath`) from its row,
+ * so back goes to the meeting.
  */
 export function MinutesPartScreen(
   props: { part: MinutesPart } & (
@@ -57,7 +68,79 @@ export function MinutesPartScreen(
 }
 
 function EventPart({ eventId, part }: { eventId: string; part: MinutesPart }) {
+  return isMinutesOwnPart(part) ? (
+    <OwnPart eventId={eventId} part={part} />
+  ) : (
+    <MeetingSide eventId={eventId} part={part} />
+  );
+}
+
+function OwnPart({ eventId, part }: { eventId: string; part: MinutesOwnPart }) {
   return <PartScreen page={useMinutesPart(eventId, part)} />;
+}
+
+/** The agenda, or who came: the event's own, not its minutes'. */
+function MeetingSide({
+  eventId,
+  part,
+}: {
+  eventId: string;
+  part: Exclude<MinutesPart, MinutesOwnPart>;
+}) {
+  const page = useEventPage(eventId, { fromList: true });
+  const event = page.status === "ready" ? page.event : null;
+  return (
+    <Screen
+      refreshable
+      bar={{ backTo: event?.name }}
+      header={<Header title={EVENT_PAGE_TAB_WORDS[part]} line={event?.name} />}
+    >
+      <View style={styles.body}>
+        {page.status === "ready" ? (
+          part === "agenda" ? (
+            <AgendaPart page={page} />
+          ) : page.attendanceAction ? (
+            <AttendanceMarking eventId={eventId} />
+          ) : (
+            <PeoplePart page={page} />
+          )
+        ) : page.status === "loading" ? (
+          <PartBars />
+        ) : page.status === "gone" ? (
+          <EmptyLine line={EVENT_PAGE_WORDS.gone} />
+        ) : (
+          <ErrorCard
+            title={EVENT_PAGE_WORDS.cantLoad}
+            error={page.error}
+            retrying={page.retrying}
+            onRetry={page.retry}
+          />
+        )}
+      </View>
+    </Screen>
+  );
+}
+
+type ReadyEvent = Extract<EventPage, { status: "ready" }>;
+
+function AgendaPart({ page }: { page: ReadyEvent }) {
+  return <AgendaTabPanel agenda={useEventAgendaHere(page)} />;
+}
+
+/** Who came as the minutes have it, else the event's own people. */
+function PeoplePart({ page }: { page: ReadyEvent }) {
+  const minutes = useEventMinutes(page.event.id, { fromList: true });
+  const people = useMinutesPeople(
+    page,
+    minutes.status === "posted" || minutes.status === "draft"
+      ? minutes.meeting
+      : null,
+  );
+  return people ? (
+    <MinutesPeople people={people} />
+  ) : (
+    <EventPeople page={page} />
+  );
 }
 
 /**
@@ -71,6 +154,21 @@ function MeetingPart({
 }: {
   meetingId: string;
   part: MinutesPart;
+}) {
+  // With no event there is no agenda and nobody marked.
+  return isMinutesOwnPart(part) ? (
+    <LoosePart meetingId={meetingId} part={part} />
+  ) : (
+    <GoneScreen line={MINUTES_PAGE_COPY.partGone} />
+  );
+}
+
+function LoosePart({
+  meetingId,
+  part,
+}: {
+  meetingId: string;
+  part: MinutesOwnPart;
 }) {
   const router = useRouter();
   const { page, elsewhere } = useMeetingMinutesPart(meetingId, part);
@@ -104,8 +202,7 @@ function PartScreen({ page }: { page: MinutesPartData }) {
               }
             : null,
       }}
-
-      header={<Header title={ready?.title} />}
+      header={<Header title={ready?.title} line={ready?.subtitle} />}
     >
       <View style={styles.body}>
         <MinutesPartBody page={page} find={find} />
@@ -124,57 +221,60 @@ function MinutesPartBody({
 }) {
   switch (page.status) {
     case "loading":
-      return (
-        <Skeleton label={MINUTES_PAGE_COPY.loading}>
-          <SkeletonLine />
-          <SkeletonLine />
-          <SkeletonRow />
-          <SkeletonRow />
-        </Skeleton>
-      );
+      return <PartBars />;
     case "gone":
       return <EmptyLine line={MINUTES_PAGE_COPY.partGone} />;
     case "error":
       return (
-        <View style={styles.inset}>
-          <ErrorCard
-            title={MINUTES_PAGE_COPY.cantLoad}
-            error={page.error}
-            retrying={page.retrying}
-            onRetry={page.retry}
-          />
-        </View>
+        <ErrorCard
+          title={MINUTES_PAGE_COPY.cantLoad}
+          error={page.error}
+          retrying={page.retrying}
+          onRetry={page.retry}
+        />
       );
     default:
+      return <PartRead page={page} find={find} />;
+  }
+}
+
+function PartBars() {
+  return (
+    <Skeleton label={MINUTES_PAGE_COPY.loading}>
+      <SkeletonTasks />
+    </Skeleton>
+  );
+}
+
+function PartRead({
+  page: { body, meetingId },
+  find,
+}: {
+  page: Extract<MinutesPartData, { status: "ready" }>;
+  find: string;
+}) {
+  switch (body.kind) {
+    case "tasks":
+      return <MinutesTasks meetingId={meetingId} tasks={body.tasks} />;
+    case "transcript":
       return (
-        <>
-          <View style={[styles.inset, styles.head]}>
-            <Text style={styles.subtitle}>{page.subtitle}</Text>
-          </View>
-          {page.body.kind === "transcript" ? (
-            <Transcript
-              turns={page.body.turns}
-              speakers={page.body.speakers}
-              query={find}
-            />
-          ) : page.body.kind === "topics" ? (
-            <Topics topics={page.body.topics} />
-          ) : (
-            <Lines lines={page.body.lines} />
-          )}
-        </>
+        <Transcript turns={body.turns} speakers={body.speakers} query={find} />
       );
+    case "topics":
+      return <Topics topics={body.topics} />;
+    default:
+      return <Lines lines={body.lines} />;
   }
 }
 
 /** A text part's lines: points as a list, a line with its head leading. */
 function Lines({ lines }: { lines: readonly MinutesNoteLine[] }) {
   return (
-    <View style={[styles.inset, styles.lines]}>
+    <AtInset style={styles.lines}>
       {lines.map((line, index) => (
         <NoteLine key={index} line={line} />
       ))}
-    </View>
+    </AtInset>
   );
 }
 
@@ -184,11 +284,8 @@ function NoteLine({ line }: { line: MinutesNoteLine }) {
   }
   if (line.kind === "point") {
     return (
-      <View style={[styles.point, line.depth === 1 && styles.pointDeep]}>
-        <Text style={styles.dot} accessibilityElementsHidden>
-          •
-        </Text>
-        <Text style={styles.lineText}>{line.text}</Text>
+      <View style={line.depth === 1 && styles.pointDeep}>
+        <Point words={line.text} />
       </View>
     );
   }
@@ -207,7 +304,7 @@ function Topics({ topics }: { topics: readonly MinutesTopic[] }) {
   return (
     <>
       {topics.map((topic, index) => (
-        <View key={index}>
+        <View key={index} style={styles.topic}>
           {topic.title ? <SectionHeader title={topic.title} /> : null}
           <Lines lines={topic.lines} />
         </View>
@@ -240,7 +337,7 @@ function Transcript({
       {found.length === 0 ? (
         <EmptyLine line={MINUTES_PAGE_COPY.transcript.noMatch(query)} />
       ) : (
-        <View style={[styles.inset, styles.turns]}>
+        <AtInset style={styles.turns}>
           {found.map((turn) => (
             <View key={turn.index} style={styles.turn}>
               {turn.speaker ? (
@@ -249,7 +346,7 @@ function Transcript({
                   member={speakers.get(turn.speaker) ?? null}
                 />
               ) : null}
-              <Text style={styles.lineText}>
+              <Text style={styles.line}>
                 {turn.pieces.map((piece, index) =>
                   piece.found ? (
                     <Text key={index} style={[styles.mark, mark]}>
@@ -262,7 +359,7 @@ function Transcript({
               </Text>
             </View>
           ))}
-        </View>
+        </AtInset>
       )}
     </>
   );
@@ -298,17 +395,12 @@ function Speaker({
 
 const styles = StyleSheet.create({
   body: { gap: space[5] },
-  inset: { paddingHorizontal: size.screenInset },
-  head: { gap: space[1] },
-  subtitle: { ...text("label"), color: color.textMuted },
   lines: { gap: space[2] },
-  topicLine: { ...text("body", "semibold"), color: color.text },
-  point: { flexDirection: "row", gap: space[2] },
+  topic: { gap: space[2] },
+  topicLine: { ...text("answer", "semibold"), color: color.text },
   pointDeep: { paddingLeft: space[6] },
-  dot: { ...text("body"), color: color.textFaint },
-  lineText: { ...text("body"), color: color.text, flexShrink: 1 },
-  line: { ...text("body"), color: color.text },
-  lineHead: { ...text("body", "semibold") },
+  line: { ...text("answer"), color: color.text },
+  lineHead: { ...text("answer", "semibold") },
   turns: { gap: space[4] },
   turn: { gap: space[1] },
   chip: { alignSelf: "flex-start" },

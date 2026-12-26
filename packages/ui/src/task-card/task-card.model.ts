@@ -90,6 +90,8 @@ export type WrittenTaskProps<At> = {
   /** Whose it will be. */
   lead?: ReactNode;
   title: Slot<At>;
+  /** What is known of it already. */
+  line?: string | null;
   /** What can be done with it, at the card's top corner. */
   menu?: ReactNode;
   /** What is set on it, a pill each. */

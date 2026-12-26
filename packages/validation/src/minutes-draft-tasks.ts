@@ -191,8 +191,8 @@ export interface MinutesDraftTasks {
   tell: MinutesDraftTellRow[];
   /** Every other one, blank cards included, in the minutes' order. */
   tasks: MinutesDraftTaskRow[];
-  /** How many with words have nobody yet, tells included. */
-  waiting: number;
+  /** How many with words have nobody yet, of each. */
+  waiting: { tell: number; tasks: number };
 }
 
 /**
@@ -243,10 +243,12 @@ export function minutesDraftTasksOf(
   return {
     tell,
     tasks,
-    waiting:
-      tell.filter(({ to }) => to.kind === "open").length +
-      tasks.filter(({ title, who }) => title.trim() && who.kind === "nobody")
-        .length,
+    waiting: {
+      tell: tell.filter(({ to }) => to.kind === "open").length,
+      tasks: tasks.filter(
+        ({ title, who }) => title.trim() && who.kind === "nobody",
+      ).length,
+    },
   };
 }
 

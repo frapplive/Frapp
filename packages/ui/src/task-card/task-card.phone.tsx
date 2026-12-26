@@ -96,7 +96,7 @@ export function OpenedTask(props: OpenedTaskProps<At>) {
 
 /** A task still to be made, being written where it stands. */
 export function WrittenTask(props: WrittenTaskProps<At>) {
-  const { lead, title, menu, children } = props;
+  const { lead, title, line, menu, children } = props;
   return (
     <View {...ui("frame")}>
       <View {...ui("stub")}>{lead}</View>
@@ -107,6 +107,7 @@ export function WrittenTask(props: WrittenTaskProps<At>) {
           ) : (
             title(ui("title"))
           )}
+          {line ? <Text {...ui("line")}>{line}</Text> : null}
         </View>
         {children ? <View {...ui("pills")}>{children}</View> : null}
       </View>

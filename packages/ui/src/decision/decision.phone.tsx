@@ -23,7 +23,11 @@ export function Decision(props: DecisionProps<ReturnType<typeof ui>>) {
         ) : (
           title(ui("title"))
         )}
-        {text ? <Text {...ui("text")}>{text}</Text> : null}
+        {typeof text === "function" ? (
+          text(ui("text"))
+        ) : text ? (
+          <Text {...ui("text")}>{text}</Text>
+        ) : null}
         {vote ? (
           <View {...ui("vote")}>
             {vote.share !== null ? (

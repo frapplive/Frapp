@@ -159,6 +159,18 @@ export const writtenTaskStates: Record<
       ...(["pills", "writtenMenu"] as const),
     ],
   },
+  "one nobody has been given": {
+    props: {
+      lead: "□",
+      title: "Send the budget",
+      line: "Tess Vaughn · Suggested",
+      children: "Assign",
+    },
+    draws: [
+      ...(["frame", "stub", "written", "room", "title"] as const),
+      ...(["line", "pills"] as const),
+    ],
+  },
   "one just added": {
     props: { title: "What needs doing" },
     draws: ["frame", "stub", "written", "room", "title"],

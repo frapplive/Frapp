@@ -211,8 +211,8 @@ export function liveRecordingLine(
 /**
  * New minutes, the same on web and phone (Paul, 2026-11-20: the sheet "says
  * meeting like 13 times, and it's narrating instead of indicating"): one
- * list of meetings, each row saying where it stands, and No meeting to
- * write or record now and link one later.
+ * list of meetings, each saying where it stands, and No meeting yet, for
+ * notes to link to one later.
  */
 export const MINUTES_START_COPY = {
   heading: "New minutes",
@@ -220,8 +220,9 @@ export const MINUTES_START_COPY = {
   onNow: "On now",
   /** A meeting someone else already has minutes for, shown but not picked. */
   hasMinutes: "Has minutes",
-  noMeeting: "No meeting",
-  noMeetingDetail: "Link one later",
+  noMeeting: "No meeting yet",
+  /** Why Write minutes waits while none is picked. */
+  pickFirst: "Pick a meeting first",
 } as const;
 
 /** The longest the event card's gist runs before it is cut. */

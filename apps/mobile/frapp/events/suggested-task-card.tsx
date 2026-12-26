@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 import { useRouter } from "expo-router";
 import { useMyPermissions } from "@repo/hooks";
 import { existingTaskLine } from "@repo/hooks/similar-tasks";
@@ -19,19 +19,25 @@ import {
   can,
   meetingDayLabel,
 } from "@repo/validation";
-import { color, radius, size, space, text } from "@repo/theme/phone";
+import { paper } from "@repo/theme/paper";
+import { color, space, text } from "@repo/theme/phone";
+import { TickBox } from "@repo/ui/phone/box";
+import { WrittenTask } from "@repo/ui/phone/task-card";
+import { Offer } from "@repo/ui/phone/turn";
+import { asRoute } from "@/lib/href";
+import { ReportAnswerSheet } from "../ask/report-answer-sheet";
+import { eventPath, suggestionEventPath, taskPath } from "../shell/places";
 import { Button, IconButton } from "../ui/button";
 import { Chip } from "../ui/chip";
-import { MoreMenu } from "../ui/menu";
 import { DateField, TimeField } from "../ui/date-field";
+import { AtInset } from "../ui/edge";
 import { HoverWord } from "../ui/hover-word";
+import { MoreMenu } from "../ui/menu";
 import { SectionHeader } from "../ui/section-header";
 import { Choice } from "../ui/segments";
 import { Symbol } from "../ui/symbol";
+import { PressedTask, TaskFace } from "../ui/task-card";
 import { errorToast, toast, toastLine } from "../ui/toast";
-import { asRoute } from "@/lib/href";
-import { eventPath, suggestionEventPath, taskPath } from "../shell/places";
-import { ReportAnswerSheet } from "../ask/report-answer-sheet";
 import { ActionItemWhoChip } from "./action-item-who";
 import {
   handSuggestionEvent,
@@ -67,23 +73,23 @@ function say(
 }
 
 /**
- * A suggested task at the top of posted minutes on the phone (cutover 3B7,
- * #7289; `spec/behavior/meetings.md` § Suggested tasks; R7Phones), web's
- * `suggested-task-card.tsx` with its words in its order: one at a time,
- * "1 of 3" with previous and next, the title and the item's context with a
- * Task / Event switch beside them (#8159), which starts on Event for a line
- * the minutes wrote as an event.
+ * What Frapp would make of posted minutes, over them (#7289;
+ * `spec/behavior/meetings.md` § Suggested tasks), web's
+ * `suggested-task-card.tsx`: one at a time, as the task card it would be, in
+ * Frapp's gold, as Frapp Intelligence offers one (`../ask/ask-card.tsx`).
+ * Its buttons are under it, with a Task / Event switch (#8159), which starts
+ * on Event for a line the minutes wrote as an event.
  *
  * - **Task:** who and when, Create task, and ⋯ with Change before creating,
  *   Add to next meeting's agenda and Dismiss. Who and when are
  *   `useSuggestedTaskCard`'s (`@repo/hooks/suggested-task-card`): several
  *   members by name, "Everyone invited", and Frapp's guess dashed only where
- *   the minutes named nobody. Each chip opens its own picker under itself
+ *   the minutes named nobody. Each pill opens its own picker under itself
  *   (#7976); ⋯ Change before creating opens the task form (`onChange`).
- * - **Event:** a calendar glyph before the event's name, Day, Time and
- *   Who's coming, and Create event, which pushes New event filled in
- *   (`handSuggestionEvent`); once it is made the suggestion is that event.
- * - **A look-alike** is one quiet row: the open task, or that day's event,
+ * - **Event:** Day, Time and Who's coming, and Create event, which pushes New
+ *   event filled in (`handSuggestionEvent`); once it is made the suggestion
+ *   is that event.
+ * - **A look-alike** is a card under it: the open task, or that day's event,
  *   with Same task or Same event.
  *
  * Report this opens `../ask/report-answer-sheet.tsx` for a member who may use
@@ -142,7 +148,7 @@ function CardView({ card, onChange }: { card: Card; onChange: () => void }) {
   };
   const event = card.kind === "event";
   return (
-    <View>
+    <View style={styles.section}>
       <SectionHeader
         title={AI_SUGGESTION_COPY.heading}
         count={card.count}
@@ -168,126 +174,130 @@ function CardView({ card, onChange }: { card: Card; onChange: () => void }) {
           ) : undefined
         }
       />
-      <View style={styles.card}>
-        <View style={styles.header}>
-          <View style={styles.words}>
-            <View style={styles.titleLine}>
-              {event ? (
-                <Symbol name="calendar" size="small" tint={color.textMuted} />
-              ) : null}
-              <Text style={styles.title}>
-                {event ? card.eventName : card.title}
-              </Text>
-            </View>
-            {card.context ? (
-              <Text numberOfLines={3} style={styles.context}>
-                {card.context}
-              </Text>
-            ) : null}
-          </View>
+      <AtInset style={styles.card}>
+        <Offer>
+          <WrittenTask
+            lead={
+              event ? (
+                <Symbol name="calendar" size="large" tint={paper.ink} />
+              ) : (
+                <SuggestedWho card={card} />
+              )
+            }
+            title={event ? card.eventName : card.title}
+            line={card.context}
+          >
+            {event ? <EventPills card={card} /> : <TaskPills card={card} />}
+          </WrittenTask>
+        </Offer>
+        {card.flagged && !event ? (
+          <Text accessibilityRole="alert" style={styles.warn}>
+            {AI_SUGGESTION_COPY.missingWho}
+          </Text>
+        ) : null}
+        {card.match ? <Match card={card} open={open} /> : null}
+        <View style={styles.actions}>
+          {event ? (
+            <Button
+              variant="accent"
+              label={KIND.createEvent}
+              pending={card.busy}
+              onPress={createEvent}
+            />
+          ) : (
+            <Button
+              variant="accent"
+              label={
+                card.creating
+                  ? AI_SUGGESTION_COPY.accepting
+                  : AI_SUGGESTION_COPY.accept
+              }
+              pending={card.busy}
+              onPress={() => void card.create().then((o) => say(o))}
+            />
+          )}
+          <View style={styles.fill} />
           <KindSwitch card={card} />
+          <CardMenu card={card} onChange={onChange} />
         </View>
-        {card.match ? <MatchRow card={card} open={open} /> : null}
-        {event ? (
-          <>
-            <View style={styles.chips}>
-              <DateField
-                size="small"
-                label={card.eventDayGuessed ? KIND.suggestedDay : KIND.day}
-                placeholder={KIND.day}
-                value={card.eventDay}
-                dashed={card.eventDayGuessed}
-                onChange={card.pickEventDay}
-              />
-              {/* Each picks in place, as the Task side's chips do (#7976). */}
-              <TimeField
-                size="small"
-                label={KIND.time}
-                placeholder={KIND.time}
-                value={card.eventTime}
-                onChange={card.pickEventTime}
-              />
-              {/* Who's coming is the form's own to set: its default, said here. */}
-              <HoverWord
-                word={KIND.whoComing}
-                name={`${KIND.whoComing}: ${KIND.everyone}`}
-              >
-                <Chip
-                  label={KIND.everyone}
-                  lead={<Symbol name="people" size="small" />}
-                />
-              </HoverWord>
-            </View>
-            <View style={styles.actions}>
-              <Button
-                variant="main"
-                label={KIND.createEvent}
-                pending={card.busy}
-                onPress={createEvent}
-              />
-              <View style={styles.fill} />
-              <CardMenu card={card} onChange={onChange} />
-            </View>
-          </>
-        ) : (
-          <>
-            {/*
-              Each chip edits only itself, right where it is (#7976; Paul,
-              2026-12-14: "if somebody goes to click on Who, they want to
-              edit Who, not edit the whole task"), as web's card does. Only
-              ⋯ Change before creating opens the whole form.
-            */}
-            <View style={styles.chips}>
-              <ActionItemWhoChip
-                label={
-                  card.whoGuessed
-                    ? `${AI_SUGGESTION_COPY.who} ${AI_SUGGESTION_COPY.suggestedWho}`
-                    : MINUTES_DRAFT_COPY.who(card.title)
-                }
-                placeholder={AI_SUGGESTION_COPY.who}
-                who={card.who ?? { kind: "nobody" }}
-                offerInvited={!!card.item.task.meeting_invited}
-                offerSets
-                dashed={card.whoGuessed}
-                warn={card.flagged}
-                onChange={card.pickWho}
-              />
-              <DateField
-                size="small"
-                label={
-                  card.dueGuessed
-                    ? `${AI_SUGGESTION_COPY.when} ${AI_SUGGESTION_COPY.suggestedDue}`
-                    : MINUTES_DRAFT_COPY.due(card.title)
-                }
-                placeholder={AI_SUGGESTION_COPY.when}
-                value={card.due}
-                dashed={card.dueGuessed}
-                onChange={card.pickDue}
-              />
-            </View>
-            {card.flagged ? (
-              <Text accessibilityRole="alert" style={styles.warn}>
-                {AI_SUGGESTION_COPY.missingWho}
-              </Text>
-            ) : null}
-            <View style={styles.actions}>
-              <Button
-                variant="main"
-                label={
-                  card.creating
-                    ? AI_SUGGESTION_COPY.accepting
-                    : AI_SUGGESTION_COPY.accept
-                }
-                pending={card.busy}
-                onPress={() => void card.create().then((o) => say(o))}
-              />
-              <View style={styles.fill} />
-              <CardMenu card={card} onChange={onChange} />
-            </View>
-          </>
-        )}
-      </View>
+      </AtInset>
     </View>
+  );
+}
+
+/** Whose it would be: a face for one named member, else a box of nobody's. */
+function SuggestedWho({ card: { who } }: { card: Card }) {
+  const first = who?.kind === "people" ? who.userIds[0] : undefined;
+  return first ? <TaskFace userId={first} /> : <TickBox state="free" />;
+}
+
+/**
+ * Each pill edits only itself, right where it is (#7976; Paul, 2026-12-14:
+ * "if somebody goes to click on Who, they want to edit Who, not edit the
+ * whole task"). Only ⋯ Change before creating opens the whole form.
+ */
+function TaskPills({ card }: { card: Card }) {
+  return (
+    <>
+      <ActionItemWhoChip
+        label={
+          card.whoGuessed
+            ? `${AI_SUGGESTION_COPY.who} ${AI_SUGGESTION_COPY.suggestedWho}`
+            : MINUTES_DRAFT_COPY.who(card.title)
+        }
+        placeholder={AI_SUGGESTION_COPY.who}
+        who={card.who ?? { kind: "nobody" }}
+        offerInvited={!!card.item.task.meeting_invited}
+        offerSets
+        dashed={card.whoGuessed}
+        warn={card.flagged}
+        onChange={card.pickWho}
+      />
+      <DateField
+        size="small"
+        label={
+          card.dueGuessed
+            ? `${AI_SUGGESTION_COPY.when} ${AI_SUGGESTION_COPY.suggestedDue}`
+            : MINUTES_DRAFT_COPY.due(card.title)
+        }
+        placeholder={AI_SUGGESTION_COPY.when}
+        value={card.due}
+        dashed={card.dueGuessed}
+        onChange={card.pickDue}
+      />
+    </>
+  );
+}
+
+function EventPills({ card }: { card: Card }) {
+  return (
+    <>
+      <DateField
+        size="small"
+        label={card.eventDayGuessed ? KIND.suggestedDay : KIND.day}
+        placeholder={KIND.day}
+        value={card.eventDay}
+        dashed={card.eventDayGuessed}
+        onChange={card.pickEventDay}
+      />
+      <TimeField
+        size="small"
+        label={KIND.time}
+        placeholder={KIND.time}
+        value={card.eventTime}
+        onChange={card.pickEventTime}
+      />
+      {/* Who's coming is the form's own to set: its default, said here. */}
+      <HoverWord
+        word={KIND.whoComing}
+        name={`${KIND.whoComing}: ${KIND.everyone}`}
+      >
+        <Chip
+          label={KIND.everyone}
+          lead={<Symbol name="people" size="small" />}
+        />
+      </HoverWord>
+    </>
   );
 }
 
@@ -318,11 +328,10 @@ function KindSwitch({ card }: { card: Card }) {
 }
 
 /**
- * The look-alike (#5562, #8159) as one recessed row: a duplicate glyph, the
- * task's or event's title, which opens it, where it stands, and Same task
- * or Same event.
+ * The look-alike (#5562, #8159) as a card of its own: the task or the event,
+ * which opens it, where it stands, and Same task or Same event.
  */
-function MatchRow({
+function Match({
   card,
   open,
 }: {
@@ -330,45 +339,43 @@ function MatchRow({
   open: (target: OpenTarget) => void;
 }) {
   const match = card.match!;
-  const target: OpenTarget =
+  const [target, title, line, same]: [
+    OpenTarget,
+    string,
+    string | null,
+    string,
+  ] =
     match.kind === "task"
-      ? { kind: "task", id: match.task.id }
-      : { kind: "event", id: match.event.id };
-  const title = match.kind === "task" ? match.task.title : match.event.name;
-  const meta =
-    match.kind === "task"
-      ? existingTaskLine(match.task)
-      : meetingDayLabel(match.event.start_time);
+      ? [
+          { kind: "task", id: match.task.id },
+          match.task.title,
+          existingTaskLine(match.task),
+          SIMILAR_TASK_COPY.sameTask,
+        ]
+      : [
+          { kind: "event", id: match.event.id },
+          match.event.name,
+          meetingDayLabel(match.event.start_time),
+          SIMILAR_TASK_COPY.sameEvent,
+        ];
   return (
     <View style={styles.match}>
-      <HoverWord word={SIMILAR_TASK_COPY.possibleMatch}>
-        <Symbol name="duplicate" size="small" tint={color.textMuted} />
-      </HoverWord>
-      <Pressable
-        accessibilityRole="link"
-        accessibilityLabel={title}
-        onPress={() => open(target)}
-        style={styles.matchWords}
-      >
-        <Text numberOfLines={1} style={styles.matchTitle}>
-          {title}
-        </Text>
-        {meta ? (
-          <Text numberOfLines={1} style={styles.context}>
-            {meta}
-          </Text>
-        ) : null}
-      </Pressable>
-      <Button
-        size="small"
-        label={
-          match.kind === "task"
-            ? SIMILAR_TASK_COPY.sameTask
-            : SIMILAR_TASK_COPY.sameEvent
-        }
-        pending={card.busy}
-        onPress={() => void card.sameAsMatch().then((o) => say(o, open))}
+      <Text style={styles.position}>{SIMILAR_TASK_COPY.possibleMatch}</Text>
+      <PressedTask
+        track="suggested-task-card: look-alike"
+        title={title}
+        line={line ?? undefined}
+        symbol={match.kind === "task" ? "task" : "calendar"}
+        onOpen={() => open(target)}
       />
+      <View style={styles.actions}>
+        <Button
+          size="small"
+          label={same}
+          pending={card.busy}
+          onPress={() => void card.sameAsMatch().then((o) => say(o, open))}
+        />
+      </View>
     </View>
   );
 }
@@ -453,41 +460,16 @@ function CardMenu({ card, onChange }: { card: Card; onChange: () => void }) {
 }
 
 const styles = StyleSheet.create({
+  section: { gap: space[2] },
   pager: { flexDirection: "row", alignItems: "center", gap: space[1] },
   position: {
     ...text("meta"),
     color: color.textMuted,
     fontVariant: ["tabular-nums"],
   },
-  card: {
-    marginHorizontal: size.screenInset,
-    borderRadius: radius.pane,
-    borderWidth: 1,
-    borderColor: color.line,
-    backgroundColor: color.pane,
-    padding: space[3],
-    gap: space[2],
-  },
-  header: { flexDirection: "row", alignItems: "flex-start", gap: space[2] },
-  words: { flex: 1, minWidth: 0, gap: space[0.5] },
-  titleLine: { flexDirection: "row", alignItems: "center", gap: space[1.5] },
-  title: { ...text("body", "semibold"), color: color.text, flexShrink: 1 },
-  context: { ...text("meta"), color: color.textMuted },
-  chips: { flexDirection: "row", flexWrap: "wrap", gap: space[2] },
-  warn: { ...text("meta"), color: color.warn },
+  card: { gap: space[2.5] },
+  warn: { ...text("label"), color: color.warn },
   actions: { flexDirection: "row", alignItems: "center", gap: space[2] },
   fill: { flex: 1 },
-  match: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: space[2],
-    borderRadius: radius.control,
-    borderWidth: 1,
-    borderColor: color.line,
-    backgroundColor: color.held,
-    paddingHorizontal: space[2.5],
-    paddingVertical: space[2],
-  },
-  matchWords: { flex: 1, minWidth: 0 },
-  matchTitle: { ...text("label"), color: color.text },
+  match: { gap: space[2] },
 });

@@ -5,13 +5,14 @@ import type { DecisionLook } from "./decision.look";
 import { decisionRead, type DecisionProps } from "./decision.model";
 
 const uiClass = webLook<DecisionLook>("decision");
-const WORDS_CLASS = "fr:max-w-full fr:break-words";
+const WORDS_CLASS = "fr:max-w-full fr:break-words fr:whitespace-pre-line";
 
 /** Something a meeting decided. What a press on a part does is the caller's. */
 export function Decision(props: DecisionProps<string>) {
   const { title, text, vote, remove, children } = props;
   const { picks, mark } = decisionRead(props);
   const titleClass = uiClass("title", {}, WORDS_CLASS);
+  const textClass = uiClass("text", {}, WORDS_CLASS);
   return (
     <div className={uiClass("frame")}>
       <span aria-hidden="true" className={uiClass("disc", picks)}>
@@ -23,16 +24,10 @@ export function Decision(props: DecisionProps<string>) {
         ) : (
           title(titleClass)
         )}
-        {text ? (
-          <p
-            className={uiClass(
-              "text",
-              {},
-              `${WORDS_CLASS} fr:whitespace-pre-line`,
-            )}
-          >
-            {text}
-          </p>
+        {typeof text === "function" ? (
+          text(textClass)
+        ) : text ? (
+          <p className={textClass}>{text}</p>
         ) : null}
         {vote ? (
           <div className={uiClass("vote")}>

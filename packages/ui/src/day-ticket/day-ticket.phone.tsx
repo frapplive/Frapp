@@ -84,7 +84,11 @@ export function OpenedDay(props: OpenedDayProps<ReturnType<typeof ui>>) {
           {when
             ? (around.when ?? asDrawn)(<Text {...ui("when")}>{when}</Text>)
             : null}
-          {place ? <Text {...ui("place")}>{place}</Text> : null}
+          {typeof place === "function" ? (
+            place(ui("place"))
+          ) : place ? (
+            <Text {...ui("place")}>{place}</Text>
+          ) : null}
         </View>
         {count || now ? (
           <View {...ui("count")}>
@@ -104,7 +108,11 @@ export function OpenedDay(props: OpenedDayProps<ReturnType<typeof ui>>) {
         {labels && labels.length > 0 ? (
           <Labels labels={labels} on="ticket" />
         ) : null}
-        {about ? <Text {...ui("about")}>{about}</Text> : null}
+        {typeof about === "function" ? (
+          about(ui("about"))
+        ) : about ? (
+          <Text {...ui("about")}>{about}</Text>
+        ) : null}
         {children}
       </View>
       {menu ? <View {...ui("menu")}>{menu}</View> : null}

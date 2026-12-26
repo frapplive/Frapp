@@ -67,6 +67,10 @@ export function minutesPageRows(
   ];
 }
 
+/** What a box needs of the task it is on, on the page or in Tasks. */
+type MinutesBoxRow = Pick<MinutesYoursRow, "taskId" | "title"> &
+  Pick<MinutesTaskRow, "status">;
+
 /**
  * The box on each of the reader's own tasks: ticked in place where one press
  * is all it takes, saved at once with Undo as everywhere else
@@ -74,9 +78,9 @@ export function minutesPageRows(
  * task has a box too: it is theirs, open.
  */
 export function useYoursBoxes(
-  rows: readonly MinutesYoursRow[],
+  rows: readonly MinutesBoxRow[],
   notify: (notice: Notice) => void,
-): (row: MinutesYoursRow) => PaperBox | "open" | "done" {
+): (row: MinutesBoxRow) => PaperBox | "open" | "done" {
   const { held, tick, untickRow } = useHeldTicks<null>(notify);
   const tasks = useTasks({ enabled: rows.some(({ taskId }) => !!taskId) });
   const byId = useMemo(
@@ -107,7 +111,8 @@ export function useYoursBoxes(
 
 /**
  * A list that shows its first `shown`, then Show all (the minutes' preview
- * rule, `minutesPreviewCuts`): decisions, and Tasks' and People's sections. `moreLabel` is the Show all or Show fewer under it.
+ * rule, `minutesPreviewCuts`): decisions, and Tasks' and People's sections.
+ * `moreLabel` is the Show all or Show fewer under it.
  */
 export function useMinutesShownRows<T>(
   rows: readonly T[],
