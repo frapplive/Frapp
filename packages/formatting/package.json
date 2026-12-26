@@ -3,7 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "sideEffects": false,
-  "description": "Shared date, time, duration and phone-number helpers \u2014 display formatting plus calendar-day arithmetic \u2014 and the spreadsheet-cell rule every CSV export uses. DOM-free so every runtime shares one implementation.",
+  "description": "Shared date, time, duration and phone-number helpers \u2014 display formatting plus calendar-day arithmetic \u2014 the spreadsheet-cell rule every CSV export uses, and how a QR code is drawn (`./qr`). DOM-free so every runtime shares one implementation.",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
   "exports": {
@@ -12,6 +12,12 @@
       "require": "./dist/index.js",
       "import": "./src/index.ts",
       "default": "./dist/index.js"
+    },
+    "./qr": {
+      "types": "./dist/qr.d.ts",
+      "require": "./dist/qr.js",
+      "import": "./src/qr.ts",
+      "default": "./dist/qr.js"
     }
   },
   "scripts": {
@@ -24,11 +30,14 @@
   "devDependencies": {
     "@repo/eslint-config": "*",
     "@repo/typescript-config": "*",
+    "@types/qrcode": "^1.5.6",
+    "jsqr": "^1.4.0",
     "typescript": "npm:@typescript/typescript6@6.0.2",
     "vitest": "^4.1.10"
   },
   "dependencies": {
     "@repo/validation": "*",
-    "libphonenumber-js": "1.13.19"
+    "libphonenumber-js": "1.13.19",
+    "qrcode": "^1.5.4"
   }
 }

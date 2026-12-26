@@ -219,6 +219,25 @@ export function normalizeInterestFormLabel(raw: string): string {
     .slice(0, INTEREST_FORM_LABEL_MAX_LENGTH);
 }
 
+/** A stored label as words, on a list or a printed page: "Tabling quad". */
+export function interestFormLabelName(label: string): string {
+  const words = label.replace(/[-_]+/g, " ").trim();
+  return words.charAt(0).toUpperCase() + words.slice(1);
+}
+
+/** What stands beside a form's QR code, in the chapter's own word for it. */
+export function interestFormScanLine(recruitment: string): string {
+  return `Scan to sign up for ${recruitment.toLowerCase()}`;
+}
+
+/**
+ * A form's link as a person reads it or types it: no scheme, and not the code
+ * it carries, which only a scan or a copied link needs.
+ */
+export function interestFormShownLink(url: string): string {
+  return url.replace(/^https?:\/\//, "").replace(/\?.*$/, "");
+}
+
 /** The public page's path for a form, with its label when given. */
 export function interestFormPath(slug: string, label?: string | null): string {
   return label ? `/f/${slug}?src=${encodeURIComponent(label)}` : `/f/${slug}`;

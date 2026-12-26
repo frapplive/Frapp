@@ -12,7 +12,7 @@ import type {
   ReportPdfColumn,
   ReportPdfDocument,
 } from '#domain/adapters/pdf.interface';
-import { logThrowable } from '../observability/log-throwable';
+import { embedLogo } from './embed-logo';
 
 /** Landscape US Letter — 5-column reports (attendance, service) need the width. */
 const PAGE_WIDTH = 792;
@@ -241,7 +241,7 @@ export class ReportPdfRenderer implements IReportPdfRenderer {
 
     const regular = await pdf.embedFont(StandardFonts.Helvetica);
     const bold = await pdf.embedFont(StandardFonts.HelveticaBold);
-    const logo = await this.embedLogo(pdf, document);
+    const logo = await embedLogo(pdf, document.branding.logo, this.logger);
 
     const usableWidth = PAGE_WIDTH - MARGIN * 2;
     const widths = columnWidths(document.columns, usableWidth);
@@ -274,47 +274,6 @@ export class ReportPdfRenderer implements IReportPdfRenderer {
     }
 
     return pdf.save();
-  }
-
-  /**
-   * Embed the chapter logo, tolerating anything that is not a usable PNG/JPEG.
-   * Sniffing magic bytes beats trusting the stored content type: the logo is
-   * uploaded through a signed URL where the client picks its own header.
-   */
-  private async embedLogo(
-    pdf: PDFDocument,
-    document: ReportPdfDocument,
-  ): Promise<PDFImage | null> {
-    const logo = document.branding.logo;
-    if (!logo || logo.bytes.length === 0) return null;
-    const bytes = logo.bytes;
-    const isPng =
-      bytes.length > 8 &&
-      bytes[0] === 0x89 &&
-      bytes[1] === 0x50 &&
-      bytes[2] === 0x4e &&
-      bytes[3] === 0x47;
-    const isJpg =
-      bytes.length > 3 &&
-      bytes[0] === 0xff &&
-      bytes[1] === 0xd8 &&
-      bytes[2] === 0xff;
-    try {
-      if (isPng) return await pdf.embedPng(bytes);
-      if (isJpg) return await pdf.embedJpg(bytes);
-      this.logger.warn(
-        'Chapter logo is neither PNG nor JPEG; rendering report without it.',
-      );
-      return null;
-    } catch (error) {
-      logThrowable(
-        this.logger,
-        'warn',
-        `Chapter logo could not be embedded, rendering report without it`,
-        error,
-      );
-      return null;
-    }
   }
 
   private drawHeader(

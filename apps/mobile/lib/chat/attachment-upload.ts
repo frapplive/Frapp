@@ -331,13 +331,13 @@ function pickedAsAllowlisted(asset: {
  * 24-112px avatar and crest downloads.
  *
  * - An image already within the bound and small, of an allowlisted type other
- *   than GIF or JPEG, goes up as picked: re-encoding it would only cost it
+ *   than GIF or JPEG (or, for a logo, WebP), goes up as picked: re-encoding it would only cost it
  *   quality. A JPEG is always re-encoded, because the re-encode is what drops
  *   the EXIF location a phone photo carries (#6470).
  * - Anything else is re-encoded, so a GIF keeps one frame and HEIC becomes an
  *   allowlisted type. It is scaled down only, never up. A photo is JPEG. A logo
  *   is PNG when its source may be transparent and JPEG otherwise; PNG and JPEG
- *   are also the two types the PDF report can embed a logo as.
+ *   are also the two types the pages the API prints can embed a logo as.
  * - The original is kept when the re-encode is no smaller and the original was
  *   already an allowlisted, single-frame image within the bound, never a JPEG.
  */
@@ -353,11 +353,13 @@ async function encodeAvatar(
   avatar: "photo" | "logo",
 ): Promise<{ uri: string; filename: string; contentType: string }> {
   const original = pickedAsAllowlisted(asset);
-  // GIF keeps one frame; JPEG loses its EXIF location (#6470).
+  // GIF keeps one frame; JPEG loses its EXIF location (#6470); the pages the
+  // API prints take no WebP logo.
   const keepable =
     original !== null &&
     original.contentType !== "image/gif" &&
-    original.contentType !== "image/jpeg";
+    original.contentType !== "image/jpeg" &&
+    !(avatar === "logo" && original.contentType === "image/webp");
 
   // The picker can report 0 for either side; the rendered image knows its own.
   let width = asset.width ?? 0;
