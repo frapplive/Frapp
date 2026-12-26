@@ -98,33 +98,19 @@ export function PostingPage({
         title={ready ? ready.posting.title : POSTING_PAGE_WORDS.title}
         back={docked ? undefined : panelBack}
         action={
-          ready && (ready.canClaim || ready.canManage) ? (
-            <>
-              {ready.canClaim ? (
-                <Button
-                  variant={ready.canManage ? undefined : "main"}
-                  unmet={hold.hold}
-                  pending={moves.claiming}
-                  onClick={() => moves.claim(ready.posting)}
-                >
-                  {POSTING_PAGE_WORDS.claim}
-                </Button>
-              ) : null}
-              {ready.canManage ? (
-                <Button
-                  unmet={hold.hold}
-                  onClick={() =>
-                    go.open(
-                      postingPanelAddress(params, ready.posting.id, {
-                        edit: true,
-                      }),
-                    )
-                  }
-                >
-                  {POSTING_PAGE_WORDS.edit}
-                </Button>
-              ) : null}
-            </>
+          ready?.canManage ? (
+            <Button
+              unmet={hold.hold}
+              onClick={() =>
+                go.open(
+                  postingPanelAddress(params, ready.posting.id, {
+                    edit: true,
+                  }),
+                )
+              }
+            >
+              {POSTING_PAGE_WORDS.edit}
+            </Button>
           ) : undefined
         }
         more={more}
@@ -136,6 +122,8 @@ export function PostingPage({
           onBack={() => go.close(panelAddress(params, null))}
           busy={moves.busy}
           hold={hold.hold}
+          claiming={moves.claiming}
+          onClaim={moves.claim}
           onWho={moves.changeWho}
           onAssign={moves.assign}
         />
@@ -160,6 +148,8 @@ function PostingPageBody({
   onBack,
   busy,
   hold,
+  claiming,
+  onClaim,
   onWho,
   onAssign,
 }: {
@@ -167,6 +157,8 @@ function PostingPageBody({
   onBack: () => void;
   busy: boolean;
   hold: string | null;
+  claiming: boolean;
+  onClaim: (posting: Ready["posting"]) => void;
   onWho: (posting: Ready["posting"], who: TaskWho | null) => void;
   onAssign: (posting: Ready["posting"], userId: string) => void;
 }) {
@@ -195,6 +187,17 @@ function PostingPageBody({
       return (
         <>
           <OpenedPosting page={page} />
+          {page.canClaim ? (
+            <Button
+              variant="main"
+              unmet={hold}
+              pending={claiming}
+              onClick={() => onClaim(page.posting)}
+              className="fr:self-start"
+            >
+              {POSTING_PAGE_WORDS.claim}
+            </Button>
+          ) : null}
           {page.canManage ? (
             <WhoCanClaim
               page={page}
@@ -219,8 +222,8 @@ function OpenedPosting({
 }) {
   return (
     <TaskNote
-      name={(at) => (
-        <p aria-hidden="true" className={at}>
+      name={(atClass) => (
+        <p aria-hidden="true" className={atClass}>
           {posting.title}
         </p>
       )}

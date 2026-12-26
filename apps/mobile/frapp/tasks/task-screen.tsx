@@ -17,6 +17,7 @@ import {
   useTaskPhotoUrl,
   type LiveTaskPhoto,
 } from "@repo/hooks";
+import { useNoteSteps } from "@repo/hooks/note-steps";
 import { failureLine } from "@repo/hooks/error-copy";
 import { beforeTheLine } from "@repo/hooks/task-row-menu";
 import {
@@ -36,7 +37,6 @@ import {
   useTakeOffTask,
   useTaskNudge,
   useTaskPeopleAnswers,
-  useTaskStepMoves,
   type TaskPageOpen,
   type TaskProofDraft,
 } from "@repo/hooks/use-task-page-moves";
@@ -439,36 +439,9 @@ function TaskSteps({
   taskId: string;
   steps: TaskPageSteps;
 }) {
-  const [typed, setTyped] = useState("");
-  const moves = useTaskStepMoves(taskId, steps, {
-    hold: usePaidWriteHold().hold,
-    failed: (error) =>
-      errorToast({ line: failureLine(error, TASK_PAGE_WORDS.stepFailed) }),
-    notify: toast,
-  });
+  const { hold } = usePaidWriteHold();
   return (
-    <NoteSteps
-      steps={steps.rows.map((step) => ({ ...step, key: step.id }))}
-      held={!moves.canTick}
-      onTick={(step) => moves.tick(step.key, !step.done)}
-      onRemove={
-        moves.canEdit
-          ? ({ key, title, done }) => moves.remove({ id: key, title, done })
-          : undefined
-      }
-      add={
-        moves.canAdd
-          ? {
-              typed,
-              placeholder: moves.placeholder,
-              onType: setTyped,
-              onAdd: () => {
-                if (moves.add(typed)) setTyped("");
-              },
-            }
-          : undefined
-      }
-    />
+    <NoteSteps {...useNoteSteps(taskId, steps, { hold, notify: toast })} />
   );
 }
 

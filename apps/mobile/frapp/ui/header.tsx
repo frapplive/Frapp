@@ -153,16 +153,21 @@ export function Header({
 
 /**
  * A form's name, for a screen reader alone: what is drawn first is the paper
- * the form fills in, and its main button says the rest.
+ * the form fills in, and its main button says the rest. The app's marks have
+ * a line of their own over that paper, only while there is one to show.
  */
 export function SpokenTitle({ title }: { title: string }) {
+  const marks = useHeaderMarks();
   return (
-    <View
-      accessible
-      accessibilityRole="header"
-      accessibilityLabel={title}
-      style={styles.spoken}
-    />
+    <>
+      <View
+        accessible
+        accessibilityRole="header"
+        accessibilityLabel={title}
+        style={styles.spoken}
+      />
+      {marks ? <View style={styles.marks}>{marks}</View> : null}
+    </>
   );
 }
 
@@ -280,6 +285,11 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     height: space[1],
+  },
+  marks: {
+    flexDirection: "row",
+    justifyContent: "flex-end",
+    paddingHorizontal: size.screenInset,
   },
   line: { ...text("label"), color: color.textMuted, marginTop: space[0.5] },
   // A bare symbol's own edge is the screen's, not its touch area's.

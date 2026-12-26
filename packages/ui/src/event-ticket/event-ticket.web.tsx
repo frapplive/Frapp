@@ -4,6 +4,7 @@ import { asDrawn } from "../look/slot";
 import { webLook } from "../look/web";
 import type { EventTicketLook } from "./event-ticket.look";
 import {
+  countRead,
   eventTicketPicks,
   TEAR_ACROSS,
   wide,
@@ -11,6 +12,9 @@ import {
 } from "./event-ticket.model";
 
 const uiClass = webLook<EventTicketLook>("event-ticket");
+/** With no room for the picture, the name has its place. */
+const NARROW_CLASS = "fr:@max-ticket-narrow/opened:pr-4";
+const NARROW_MENU_CLASS = "fr:@max-ticket-narrow/opened:pr-12";
 const WORDS_CLASS = "fr:max-w-full fr:break-words";
 
 /** An event's ticket, opened. What a press on a part does is the caller's. */
@@ -18,18 +22,24 @@ export function EventTicket(props: EventTicketProps<string>) {
   const { name, picture, menu, day, time, place, count, mark, labels } = props;
   const { about, foot, readers, children, around = {} } = props;
   const { color, corner, field } = eventTicketPicks(props);
-  const said = count === "coming" ? null : count;
+  const { coming, said, share } = countRead(count);
   const nameClass = uiClass("name", {}, WORDS_CLASS);
   const placeClass = uiClass("place", {}, WORDS_CLASS);
   const aboutClass = uiClass(
     "about",
     {},
-    `${WORDS_CLASS} fr:whitespace-pre-line`,
+    `${WORDS_CLASS} fr:whitespace-pre-wrap`,
   );
   return (
-    <div className={uiClass("frame")}>
+    <div className={uiClass("frame", {}, "fr:@container/opened")}>
       <div className={uiClass("top")}>
-        <div className={uiClass("end", { color, corner })}>
+        <div
+          className={uiClass(
+            "end",
+            { color, corner },
+            menu ? NARROW_MENU_CLASS : NARROW_CLASS,
+          )}
+        >
           <div className={uiClass("nameBox", { field })}>
             {typeof name === "string" ? (
               <p className={nameClass}>{name}</p>
@@ -67,7 +77,13 @@ export function EventTicket(props: EventTicketProps<string>) {
           <Bite side="right" color={color} />
         </div>
         {picture ? (
-          <div className={uiClass("picture", { corner })}>
+          <div
+            className={uiClass(
+              "picture",
+              { corner },
+              "fr:@max-ticket-narrow/opened:hidden",
+            )}
+          >
             <Picture name={picture} className={uiClass("art")} />
           </div>
         ) : null}
@@ -101,25 +117,23 @@ export function EventTicket(props: EventTicketProps<string>) {
         ) : null}
         {count || mark ? (
           <div className={uiClass("count")}>
-            {count === "coming" ? <Hold /> : null}
-            {said || mark ? (
-              <div className={uiClass("countLine")}>
-                {said ? (
-                  <p className={uiClass("countWords")}>{said.words}</p>
-                ) : null}
-                {mark ? (
-                  <p className={uiClass("mark")}>
-                    <span aria-hidden="true" className={uiClass("markDot")} />
-                    <span className={uiClass("markWord")}>{mark}</span>
-                  </p>
-                ) : null}
-              </div>
-            ) : null}
-            {said && typeof said.share === "number" ? (
+            <div className={uiClass("countLine")}>
+              {coming ? (
+                <div aria-hidden="true" className={uiClass("holdBar")} />
+              ) : null}
+              {said ? <p className={uiClass("countWords")}>{said}</p> : null}
+              {mark ? (
+                <p className={uiClass("mark")}>
+                  <span aria-hidden="true" className={uiClass("markDot")} />
+                  <span className={uiClass("markWord")}>{mark}</span>
+                </p>
+              ) : null}
+            </div>
+            {share !== null ? (
               <div aria-hidden="true" className={uiClass("track")}>
                 <div
                   className={uiClass("fill")}
-                  style={{ width: wide(said.share) }}
+                  style={{ width: wide(share) }}
                 />
               </div>
             ) : null}
@@ -135,7 +149,9 @@ export function EventTicket(props: EventTicketProps<string>) {
         {foot || readers ? (
           <div className={uiClass("foot")}>
             {foot === "coming" ? (
-              <Hold lines="two" />
+              <div aria-hidden="true" className={uiClass("hold")}>
+                <div className={uiClass("holdBar")} />
+              </div>
             ) : foot ? (
               <p className={uiClass("footWords")}>{foot}</p>
             ) : null}
@@ -162,13 +178,5 @@ function Bite({
       />
       <path d={TEAR_ACROSS[side].sheet} className={uiClass("tearSheet")} />
     </svg>
-  );
-}
-
-function Hold({ lines }: { lines?: "two" }) {
-  return (
-    <div aria-hidden="true" className={uiClass("hold", { lines })}>
-      <div className={uiClass("holdBar")} />
-    </div>
   );
 }

@@ -1,13 +1,7 @@
 "use client";
 
 import { useRouter, useSearchParams } from "next/navigation";
-import {
-  useEffect,
-  useRef,
-  useState,
-  type ComponentProps,
-  type ReactNode,
-} from "react";
+import { useEffect, useRef, useState, type ComponentProps } from "react";
 import type { EventFormDraft } from "@repo/chat-core/event-form";
 import {
   useEventMinutes,
@@ -631,13 +625,6 @@ function ReadyBody({
     page.phase,
     minutes,
   );
-  // Posted minutes hold who came in their People tab, Edit attendance
-  // with it, so the page doesn't say it twice (3B3). A chapter that shows
-  // readers no attendance keeps the event's own people in that tab.
-  const peopleInTab =
-    (minutes.status === "posted" || minutes.status === "draft") &&
-    minutesPeople !== null;
-  const editInTab = peopleInTab && minutesPeople?.status === "ready";
   // Everyone invited has a mark: Take attendance steps aside, and People
   // still marks one that needs changing (Paul, 2026-12-15).
   const attendAction =
@@ -646,6 +633,15 @@ function ReadyBody({
       : page.attendanceAction;
   const starts = start.offered && !!start.node;
   const live = page.phase === "live";
+  const comingMoves =
+    live && (page.countComing || (start.offered && start.reading))
+      ? [
+          ...(start.offered ? [MINUTES_BAR_WORDS.start] : []),
+          ...(page.canUpdateEvents || page.canTakeAttendance
+            ? [EVENT_PAGE_WORDS.takeAttendance]
+            : []),
+        ]
+      : [];
   return (
     <>
       <OpenedTicket
@@ -656,13 +652,8 @@ function ReadyBody({
         posted={minutes.status === "posted" ? minutes : null}
         postedComing={minutesComing}
       />
-      {live && (page.countReading || (start.offered && start.reading)) ? (
-        <MovesHeld
-          words={[
-            ...(start.offered ? [MINUTES_BAR_WORDS.start] : []),
-            ...(page.canUpdateEvents ? [EVENT_PAGE_WORDS.takeAttendance] : []),
-          ]}
-        />
+      {comingMoves.length > 0 ? (
+        <MovesHeld words={comingMoves} />
       ) : (live && attendAction) || starts || page.startNow ? (
         <div className={MOVES_CLASS}>
           {live && attendAction ? (
@@ -771,22 +762,26 @@ function OpenedTicket({
   ) => {
     if (editing) {
       const { problem } = editing;
-      return (at: string) => (
-        <InPlaceText
-          {...asked}
-          at={at}
-          problem={problem?.field === field ? problem.text : null}
-          onOpen={editing.clearProblem}
-          onCommit={(typed) =>
-            editing.save(field, (draft) => ({ ...draft, ...change(typed) }))
-          }
-        />
-      );
+      return function Changed(at: string) {
+        return (
+          <InPlaceText
+            {...asked}
+            at={at}
+            problem={problem?.field === field ? problem.text : null}
+            onOpen={editing.clearProblem}
+            onCommit={(typed) =>
+              editing.save(field, (draft) => ({ ...draft, ...change(typed) }))
+            }
+          />
+        );
+      };
     }
     if (editingSoon) {
-      return (at: string) => (
-        <InPlaceSoon at={at}>{asked.value || asked.placeholder}</InPlaceSoon>
-      );
+      return function ChangedSoon(at: string) {
+        return (
+          <InPlaceSoon at={at}>{asked.value || asked.placeholder}</InPlaceSoon>
+        );
+      };
     }
     return null;
   };
@@ -803,8 +798,8 @@ function OpenedTicket({
           },
           (name) => ({ name }),
         ) ??
-        ((at) => (
-          <p aria-hidden="true" className={at}>
+        ((atClass) => (
+          <p aria-hidden="true" className={atClass}>
             {event.name}
           </p>
         ))
@@ -838,7 +833,7 @@ function OpenedTicket({
           (location) => ({ location }),
         ) ?? where
       }
-      count={page.countReading ? "coming" : page.count}
+      count={page.countComing ?? page.count}
       mark={recording ? RECORDING_SCREEN_WORDS.recording : null}
       labels={page.labels}
       about={

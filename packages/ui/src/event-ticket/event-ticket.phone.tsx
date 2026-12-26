@@ -1,11 +1,14 @@
-import { Text, View } from "react-native";
+import { Text, useWindowDimensions, View } from "react-native";
 import Svg, { Line, Path, Rect } from "react-native-svg";
+import { size } from "@repo/theme/phone";
+import { container } from "@repo/theme/tokens";
 import { Picture } from "../drawing/drawing.phone";
 import { Labels } from "../label/label.phone";
 import { phoneLook } from "../look/phone";
 import { asDrawn } from "../look/slot";
 import { eventTicketLook } from "./event-ticket.look";
 import {
+  countRead,
   eventTicketPicks,
   TEAR_ACROSS,
   wide,
@@ -17,10 +20,14 @@ type At = ReturnType<typeof ui>;
 
 /** An event's ticket, opened. What a press on a part does is the caller's. */
 export function EventTicket(props: EventTicketProps<At>) {
-  const { name, picture, menu, day, time, place, count, mark, labels } = props;
+  const { name, menu, day, time, place, count, mark, labels } = props;
   const { about, foot, readers, children, around = {} } = props;
-  const { color, corner, field } = eventTicketPicks(props);
-  const said = count === "coming" ? null : count;
+  const { width, fontScale } = useWindowDimensions();
+  // The screen less its gutters. Words set larger want as much more of it.
+  const across = (width - 2 * size.screenInset) / fontScale;
+  const picture = across < container.ticketNarrow ? null : props.picture;
+  const { color, corner, field } = eventTicketPicks({ ...props, picture });
+  const { coming, said, share } = countRead(count);
   const fill = ui("fill");
   return (
     <View {...ui("frame")}>
@@ -81,24 +88,19 @@ export function EventTicket(props: EventTicketProps<At>) {
         ) : null}
         {count || mark ? (
           <View {...ui("count")}>
-            {count === "coming" ? <Hold /> : null}
-            {said || mark ? (
-              <View {...ui("countLine")}>
-                {said ? <Text {...ui("countWords")}>{said.words}</Text> : null}
-                {mark ? (
-                  <View {...ui("mark")} accessible accessibilityLabel={mark}>
-                    <View {...ui("markDot")} />
-                    <Text {...ui("markWord")}>{mark}</Text>
-                  </View>
-                ) : null}
-              </View>
-            ) : null}
-            {said && typeof said.share === "number" ? (
+            <View {...ui("countLine")}>
+              {coming ? <View {...ui("holdBar")} /> : null}
+              {said ? <Text {...ui("countWords")}>{said}</Text> : null}
+              {mark ? (
+                <View {...ui("mark")} accessible accessibilityLabel={mark}>
+                  <View {...ui("markDot")} />
+                  <Text {...ui("markWord")}>{mark}</Text>
+                </View>
+              ) : null}
+            </View>
+            {share !== null ? (
               <View {...ui("track")}>
-                <View
-                  {...fill}
-                  style={[fill.style, { width: wide(said.share) }]}
-                />
+                <View {...fill} style={[fill.style, { width: wide(share) }]} />
               </View>
             ) : null}
           </View>
@@ -113,7 +115,9 @@ export function EventTicket(props: EventTicketProps<At>) {
         {foot || readers ? (
           <View {...ui("foot")}>
             {foot === "coming" ? (
-              <Hold lines="two" />
+              <View {...ui("hold")}>
+                <View {...ui("holdBar")} />
+              </View>
             ) : foot ? (
               <Text {...ui("footWords")}>{foot}</Text>
             ) : null}
@@ -137,13 +141,5 @@ function Bite({
       <Path d={TEAR_ACROSS[side].end} {...ui("tearEnd", { color })} />
       <Path d={TEAR_ACROSS[side].sheet} {...ui("tearSheet")} />
     </Svg>
-  );
-}
-
-function Hold({ lines }: { lines?: "two" }) {
-  return (
-    <View {...ui("hold", { lines })}>
-      <View {...ui("holdBar")} />
-    </View>
   );
 }

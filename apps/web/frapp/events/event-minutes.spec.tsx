@@ -363,7 +363,7 @@ const page: Ready = {
   attendanceAction: null,
   attendanceComplete: false,
   count: { words: "43 of 50 came", share: null },
-  countReading: false,
+  countComing: null,
   startNow: null,
   excuses: null,
   myExcuse: { kind: "none" },

@@ -2,7 +2,8 @@ import { createElement, type ReactNode } from "react";
 import { AA_NORMAL, contrastRatio, parseHex } from "@repo/color";
 import { paper, ticket } from "@repo/theme/paper";
 import { size } from "@repo/theme/phone";
-import { describe, expect, it } from "vitest";
+import { Dimensions } from "react-native";
+import { beforeEach, describe, expect, it } from "vitest";
 import {
   draw,
   partsOnPhone,
@@ -15,6 +16,11 @@ import { wide } from "./event-ticket.model";
 import { EventTicket as PhoneTicket } from "./event-ticket.phone";
 import { eventTicketStates } from "./event-ticket.states";
 import { EventTicket as WebTicket } from "./event-ticket.web";
+
+/** A phone's window that wide, which a test runner has none of. */
+const windowOf = (width: number, fontScale = 1) =>
+  Dimensions.set({ window: { width, height: 852, scale: 3, fontScale } });
+beforeEach(() => windowOf(393));
 
 const sorted = (all: unknown[]) => [...all].sort();
 
@@ -85,7 +91,12 @@ describe("what an opened ticket looks like", () => {
   it("keeps its name clear of the picture, and of the menu beside it", () => {
     const room = (props: Partial<typeof COMING>) =>
       seen(props, "end").paddingRight as number;
-    expect(room({})).toBe(size.ticketEndPictureRoom);
+    const picture = seen({}, "picture");
+    expect(room({})).toBeGreaterThan(
+      (picture.right as number) + (picture.width as number),
+    );
+    expect(room({ menu: undefined })).toBe(size.ticketEndPictureRoom);
+    expect(room({ menu: undefined })).toBeLessThan(room({}));
     expect(room({ picture: null })).toBeLessThan(room({}));
     expect(room({ picture: null, menu: undefined })).toBeLessThan(
       room({ picture: null }),
@@ -93,6 +104,27 @@ describe("what an opened ticket looks like", () => {
     expect(seen({}, "picture").right).toBeGreaterThan(
       seen({ menu: undefined }, "picture").right as number,
     );
+  });
+
+  it("leaves the picture out where a word of the name wouldn't fit beside it", () => {
+    const parts = () =>
+      partsOnPhone(eventTicketLook, draw(PhoneTicket, COMING));
+    expect(parts()).toContain("picture");
+    for (const [width, fontScale] of [
+      [320, 1],
+      [393, 1.5],
+    ] as const) {
+      windowOf(width, fontScale);
+      expect(parts()).not.toContain("picture");
+      expect(seen({ menu: undefined }, "end").paddingRight).toBe(16);
+    }
+  });
+
+  it("gives a name still to write ink that reads on every type's color", () => {
+    for (const { stub } of Object.values(ticket))
+      expect(
+        contrastRatio(parseHex(paper.inkMuted)!, parseHex(stub)!),
+      ).toBeGreaterThanOrEqual(AA_NORMAL);
   });
 
   it("puts a caller's press around when it is, and nothing else", () => {

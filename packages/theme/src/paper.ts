@@ -38,7 +38,7 @@ export const paper = {
   rule: "rgba(28, 27, 33, 0.16)",
   /** Words on a sheet or on a bright color, and the quieter ones on a sheet. */
   ink: INK,
-  inkMuted: "#4a4853",
+  inkMuted: "#454350",
   /** Words on dark paper. */
   inkLight: INK_LIGHT,
   /** Words that say it went well or badly: on a sheet, and on dark paper. */

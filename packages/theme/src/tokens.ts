@@ -755,11 +755,12 @@ export const size = {
   /**
    * An opened ticket (`packages/ui/src/event-ticket`): its colored end down to
    * the line it tears along, the thing drawn there, and what its name leaves
-   * clear for it.
+   * clear for it, alone or beside a menu.
    */
   ticketEnd: 84,
   ticketEndPicture: 92,
   ticketEndPictureRoom: 112,
+  ticketEndPictureMenuRoom: 128,
   /**
    * A note (`packages/ui/src/note`): how tall a strip is at least, and one of
    * two that stand side by side.

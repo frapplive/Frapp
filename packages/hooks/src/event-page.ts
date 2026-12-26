@@ -10,8 +10,8 @@ import {
   formatEventDayTime,
   formatPoints,
   formatSentLabel,
-  formatWeekdayDay,
   parseBareDateLocalNoon,
+  parseInstant,
 } from "@repo/formatting";
 import {
   ATTENDANCE_READ_PERMISSIONS,
@@ -35,6 +35,7 @@ import {
   midSentence,
   madeEvent,
 } from "@repo/validation";
+import { eventUntil } from "./calendar-view";
 import { useChatOnly } from "./chapter-gates";
 import { onFirstTry } from "./first-try";
 import { eventTicketEnd } from "./event-ticket";
@@ -104,8 +105,6 @@ export const EVENT_PAGE_WORDS = {
   loading: "Loading the event",
   cantLoad: "Couldn't load this event",
   gone: "This event isn't available. It may have been deleted, or it isn't for you.",
-  /** In the day's place while it is on. */
-  nowUntil: (end: string) => `Now, until ${end}`,
   /** The author's own draft, flagged in the warning colour until it posts. */
   notPosted: "Not posted",
   /** The one white button for whoever takes attendance (R3Phones, R7Phones). */
@@ -259,29 +258,19 @@ export function eventPageWhen(
   const full = formatEventDayTime(event, now);
   if (!full) return null;
   const timed = eventTiming(event) === "timed";
-  const instant = (at: unknown) => {
-    const date = typeof at === "string" ? new Date(at) : null;
-    return date && !Number.isNaN(date.getTime()) ? date : null;
-  };
   // A dated event (all day, time to be decided) is its days, never the
   // saver's midnight its `start_time` holds.
   const start = timed
-    ? instant(event.start_time)
+    ? parseInstant(event.start_time)
     : event.start_date
       ? parseBareDateLocalNoon(event.start_date)
       : null;
-  const end = timed ? instant(event.end_time) : null;
-  if (start && end && start <= now && now < end) {
-    return {
-      day: EVENT_PAGE_WORDS.nowUntil(
-        spelled(
-          dayDelta(now, end) === 0 ? null : formatWeekdayDay(end, now),
-          formatClockShort(end),
-        ),
-      ),
-      time: null,
-    };
-  }
+  const end = timed ? parseInstant(event.end_time) : null;
+  const until =
+    start && end && start <= now && now < end
+      ? eventUntil(event, true, now)
+      : undefined;
+  if (until) return { day: until, time: null };
   const [day, ...time] = full.split(" · ");
   const days = start ? dayDelta(now, start) : null;
   const near = days === 0 ? "Today, " : days === 1 ? "Tomorrow, " : "";
@@ -428,8 +417,11 @@ export type EventPage =
        * nothing to say.
        */
       count: EventPageCount | null;
-      /** `count` is on its way: the page holds its place. */
-      countReading: boolean;
+      /**
+       * `count` is on its way: the page holds its place, with the track's when
+       * it will say how many of how many (`"comingShare"`). Else `null`.
+       */
+      countComing: "coming" | "comingShare" | null;
       /**
        * Start now's question, for whoever may edit an event that takes
        * attendance, in the two hours before check-in opens; else `null`.
@@ -911,7 +903,11 @@ export function useEventPage(
     attendanceComplete:
       showsRoster && attendanceComplete(roster.data?.rows ?? null),
     count,
-    countReading,
+    countComing: !countReading
+      ? null
+      : phase === "live" && (takes || (!answered && canUpdateEvents))
+        ? "comingShare"
+        : "coming",
     // Its save counts back from the start time, so it waits for the server's.
     startNow: answered ? eventStartNow(event, phase, canEdit, now) : null,
     excuses: excuseRows

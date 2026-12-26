@@ -292,17 +292,17 @@ describe("useEventPage", () => {
     state.now = DURING;
     state.event = event({ can_take_attendance: true });
     state.roster = { data: undefined, isError: false, isLoading: true };
-    expect(ready()).toMatchObject({ count: null, countReading: true });
+    expect(ready()).toMatchObject({ count: null, countComing: "comingShare" });
     state.roster = {
       data: { rows: [rosterRow("a", "PRESENT")] },
       isError: false,
       isLoading: false,
     };
-    expect(ready().countReading).toBe(false);
+    expect(ready().countComing).toBeNull();
     expect(ready().count).not.toBeNull();
     // A list that failed holds nothing: People says so, with a retry.
     state.roster = { data: undefined, isError: true, isLoading: false };
-    expect(ready().countReading).toBe(false);
+    expect(ready().countComing).toBeNull();
   });
 
   it("holds the place of how many came until the roll is read, and not when it failed", () => {
@@ -316,15 +316,15 @@ describe("useEventPage", () => {
       ...over,
     });
     state.roster = roll({});
-    expect(ready()).toMatchObject({ count: null, countReading: true });
+    expect(ready()).toMatchObject({ count: null, countComing: "coming" });
     state.roster = roll({
       data: { rows: [rosterRow("a", "PRESENT")] },
       fetchStatus: "idle",
     });
-    expect(ready().countReading).toBe(false);
+    expect(ready().countComing).toBeNull();
     expect(ready().count).not.toBeNull();
     state.roster = roll({ isError: true, failureCount: 1 });
-    expect(ready().countReading).toBe(false);
+    expect(ready().countComing).toBeNull();
   });
 
   it("never tells a member they aren't marked when their mark couldn't be read", () => {

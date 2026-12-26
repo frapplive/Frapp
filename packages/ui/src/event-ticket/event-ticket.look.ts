@@ -23,7 +23,6 @@ export const eventTicketLook = look({
     color: COLOURS,
     corner: ["picture", "menu", "both"],
     field: ["name"],
-    lines: ["two"],
   },
   parts: {
     frame: { base: { width: "full", borderRadius: "pane", shadow: "paper" } },
@@ -57,7 +56,7 @@ export const eventTicketLook = look({
         corner: {
           picture: { paddingRight: "ticketEndPictureRoom" },
           menu: { paddingRight: 12 },
-          both: { paddingRight: "ticketEndPictureRoom" },
+          both: { paddingRight: "ticketEndPictureMenuRoom" },
         },
       },
     },
@@ -65,7 +64,11 @@ export const eventTicketLook = look({
       base: { width: "full" },
       when: {
         field: {
-          name: { borderBottomWidth: "pen", borderColor: "paper.inkMuted" },
+          name: {
+            paddingBottom: 1,
+            borderBottomWidth: "pen",
+            borderColor: "paper.inkMuted",
+          },
         },
       },
     },
@@ -145,6 +148,8 @@ export const eventTicketLook = look({
         flexWrap: "wrap",
         alignItems: "center",
         gap: 3,
+        // As tall read as it is on its way, so nothing under it moves.
+        minHeight: 6,
       },
     },
     countWords: {
@@ -190,11 +195,8 @@ export const eventTicketLook = look({
       },
     },
     footWords: { base: { text: "label", color: "paper.inkMuted" } },
-    // A line still on its way holds its place.
-    hold: {
-      base: { width: "full", height: 6, justifyContent: "center" },
-      when: { lines: { two: { height: 12 } } },
-    },
+    // The foot still on its way holds the two lines it will have.
+    hold: { base: { width: "full", height: 12, justifyContent: "center" } },
     holdBar: {
       base: {
         width: "answerColumn",

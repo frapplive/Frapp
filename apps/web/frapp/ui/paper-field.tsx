@@ -14,7 +14,7 @@ const PAPER_FIELD_CLASS =
  * phone's `ui/paper-field.tsx` on web.
  */
 export function PaperField({
-  at,
+  at: atClass,
   breaks = false,
   value,
   onChange,
@@ -60,7 +60,7 @@ export function PaperField({
           event.preventDefault();
         }
       }}
-      className={cn(at, PAPER_FIELD_CLASS)}
+      className={cn(atClass, PAPER_FIELD_CLASS)}
     />
   );
 }

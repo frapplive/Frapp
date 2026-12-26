@@ -51,6 +51,8 @@ export type NoteStepProps<At> = {
    * plus before one still to write.
    */
   step: BoxState | "bullet" | "add";
+  /** Theirs to see, not to tick: its box is faint. */
+  held?: boolean;
   words: Slot<At>;
   /** The press over the step, which is the caller's. */
   over?: ReactNode;

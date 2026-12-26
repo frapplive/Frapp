@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState, type ReactNode } from "react";
 import { taskProofRefusal, useMemberDisplayNames, useNow } from "@repo/hooks";
+import { useNoteSteps } from "@repo/hooks/note-steps";
 import { failureLine } from "@repo/hooks/error-copy";
 import { loneMenuRow } from "@repo/hooks/event-menu";
 import {
@@ -26,7 +27,6 @@ import {
   useTakeOffTask,
   useTaskNudge,
   useTaskPeopleAnswers,
-  useTaskStepMoves,
   type TaskPageOpen,
   type TaskProofDraft,
 } from "@repo/hooks/use-task-page-moves";
@@ -402,8 +402,8 @@ function OpenedNote({ page, tick }: { page: Ready; tick: PaperBox | null }) {
       over={
         tick ? <BoxPress box={tick} className="fr:top-1 fr:size-touch" /> : null
       }
-      name={(at) => (
-        <p aria-hidden="true" className={at}>
+      name={(atClass) => (
+        <p aria-hidden="true" className={atClass}>
           {task.title}
         </p>
       )}
@@ -425,8 +425,7 @@ function OpenedNote({ page, tick }: { page: Ready; tick: PaperBox | null }) {
 
 /**
  * Its steps (#7914): the assignee or an officer ticks one, and an officer
- * (`tasks:manage`) adds and removes them. A paid write on hold leaves the
- * boxes read only.
+ * (`tasks:manage`) adds and removes them.
  */
 function TaskSteps({
   taskId,
@@ -435,36 +434,9 @@ function TaskSteps({
   taskId: string;
   steps: TaskPageSteps;
 }) {
-  const [typed, setTyped] = useState("");
-  const moves = useTaskStepMoves(taskId, steps, {
-    hold: usePaidWriteHold().hold,
-    failed: (error) =>
-      errorToast({ line: failureLine(error, TASK_PAGE_WORDS.stepFailed) }),
-    notify: toast,
-  });
+  const { hold } = usePaidWriteHold();
   return (
-    <NoteSteps
-      steps={steps.rows.map((step) => ({ ...step, key: step.id }))}
-      held={!moves.canTick}
-      onTick={(step) => moves.tick(step.key, !step.done)}
-      onRemove={
-        moves.canEdit
-          ? ({ key, title, done }) => moves.remove({ id: key, title, done })
-          : undefined
-      }
-      add={
-        moves.canAdd
-          ? {
-              typed,
-              placeholder: moves.placeholder,
-              onType: setTyped,
-              onAdd: () => {
-                if (moves.add(typed)) setTyped("");
-              },
-            }
-          : undefined
-      }
-    />
+    <NoteSteps {...useNoteSteps(taskId, steps, { hold, notify: toast })} />
   );
 }
 

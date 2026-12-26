@@ -22,9 +22,11 @@ export type EventTicketProps<At> = {
   place?: Slot<At> | null;
   /**
    * Who is here, or came: "14 of 23 here", and how far along that is, from 0
-   * to 1. `"coming"` while it is still being read.
+   * to 1. `"coming"` while it is still being read, or `"comingShare"` when it
+   * will have a share: either has the room of what lands.
    */
-  count?: { words: string; share?: number | null } | "coming" | null;
+  count?:
+    { words: string; share?: number | null } | "coming" | "comingShare" | null;
   /** What is happening to it right now: "Recording". */
   mark?: string | null;
   /** What it is, in a word each. */
@@ -59,6 +61,21 @@ export function eventTicketPicks({
             : undefined,
     field: writing ? "name" : undefined,
   } as const;
+}
+
+/** Who is here as either drawing has it: its words, and how far along. */
+export function countRead(count: EventTicketProps<unknown>["count"]) {
+  if (typeof count === "string")
+    return {
+      coming: true,
+      said: null,
+      share: count === "comingShare" ? 0 : null,
+    };
+  return {
+    coming: false,
+    said: count?.words ?? null,
+    share: count?.share ?? null,
+  };
 }
 
 /** A share as a width, never past either end. */

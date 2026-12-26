@@ -12,6 +12,7 @@ export const taskNoteLook = look({
     field: ["name"],
     line: ["bad"],
     step: ["open", "done", "bullet", "add"],
+    tick: ["held"],
   },
   parts: {
     frame: {
@@ -38,7 +39,11 @@ export const taskNoteLook = look({
       base: { width: "full" },
       when: {
         field: {
-          name: { borderBottomWidth: "pen", borderColor: "paper.inkMuted" },
+          name: {
+            paddingBottom: 1,
+            borderBottomWidth: "pen",
+            borderColor: "paper.inkMuted",
+          },
         },
       },
     },
@@ -74,14 +79,18 @@ export const taskNoteLook = look({
         width: "full",
         flexDirection: "row",
         alignItems: "center",
-        gap: 2.5,
+        gap: 3,
         minHeight: 10,
       },
       when: { step: { bullet: { minHeight: 7, gap: 2 } } },
     },
+    // As wide as the box by the name, so a step starts where the name does.
     lead: {
-      base: { width: 5, alignItems: "center", justifyContent: "center" },
-      when: { step: { bullet: { width: 2 } } },
+      base: { width: 7, alignItems: "center", justifyContent: "center" },
+      when: {
+        step: { bullet: { width: 2 } },
+        tick: { held: { opacity: "disabled" } },
+      },
     },
     bullet: {
       base: {

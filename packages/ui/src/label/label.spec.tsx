@@ -1,4 +1,5 @@
-import { paper } from "@repo/theme/paper";
+import { AA_NORMAL, flattenPaints, contrastRatio, parseHex } from "@repo/color";
+import { paper, ticket } from "@repo/theme/paper";
 import { describe, expect, it } from "vitest";
 import {
   draw,
@@ -36,4 +37,29 @@ it("is printed by the paper it is on: dark ink on a sheet, light on a color", ()
   expect(seen(false, "frame").backgroundColor).toBe(paper.label);
   expect(seen(true, "word").color).toBe(paper.inkRustLight);
   expect(seen(true, "frame").backgroundColor).toBe(paper.labelNight);
+});
+
+it("reads on every paper it is printed on", () => {
+  const sheets = [
+    ...[paper.sheet, paper.sheetEnd],
+    ...[paper.peach, paper.peachEnd],
+  ];
+  const cuts = Object.values(ticket).flatMap(({ near, far }) => [near, far]);
+  for (const [night, papers] of [
+    [false, sheets],
+    [true, cuts],
+  ] as const)
+    for (const ink of ["good", "bad", "plain"] as const) {
+      const worn = draw(Label, { word: "Required", ink, night });
+      const color = styleOnPhone(labelLook, worn, "word").color as string;
+      const tint = styleOnPhone(labelLook, worn, "frame").backgroundColor;
+      for (const under of papers)
+        expect(
+          contrastRatio(
+            parseHex(color)!,
+            flattenPaints([under, tint as string]),
+          ),
+          `${ink} on ${under}`,
+        ).toBeGreaterThanOrEqual(AA_NORMAL);
+    }
 });

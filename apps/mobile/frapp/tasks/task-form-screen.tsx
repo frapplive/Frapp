@@ -1,4 +1,4 @@
-import { type ReactNode, useState } from "react";
+import type { ReactNode } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import * as Sentry from "@sentry/react-native";
 import {
@@ -18,6 +18,7 @@ import {
   fromPickerOptions,
   FROM_JUST_YOU,
 } from "@repo/hooks/task-follower-choices";
+import { useStepsToWrite } from "@repo/hooks/note-steps";
 import type { TaskRowModel } from "@repo/hooks/task-page";
 import {
   TASK_WHO_FINDER_WORDS,
@@ -34,7 +35,6 @@ import {
   useNewTaskForm,
   useSuggestionTaskForm,
   useTaskFormFields,
-  withTypedStep,
   type TaskFormChat as SharedTaskFormChat,
   type TaskFormDuplicate,
   type TaskFormKit,
@@ -42,11 +42,7 @@ import {
   useTaskDuplicate,
 } from "@repo/hooks/use-task-form";
 import { TASK_PAGE_WORDS, useTaskPage } from "@repo/hooks/use-task-page";
-import {
-  TASK_SUBTASKS_MAX,
-  TASK_TITLE_MAX_LENGTH,
-  type TaskProofKind,
-} from "@repo/validation";
+import { TASK_TITLE_MAX_LENGTH, type TaskProofKind } from "@repo/validation";
 import { TaskNote } from "@repo/ui/phone/task-note";
 import {
   ChoiceRow,
@@ -325,24 +321,11 @@ function TaskFormFrame({
       : names.length > 0
         ? names.join(", ")
         : null;
-  // A step being typed is the form's own: pressing the header's action
-  // without Return keeps it rather than dropping it (#7976 review).
-  const [stepTyped, setStepTyped] = useState("");
-  const act = () => {
-    const steps = rows.steps ? withTypedStep(draft.steps, stepTyped) : null;
-    if (!steps) {
-      form.onAction();
-      return;
-    }
-    const sent = { ...draft, steps };
-    update(sent);
-    setStepTyped("");
-    form.onAction(sent);
-  };
+  const written = useStepsToWrite(form, rows.steps);
   useFailureToast(form.failure, {
     track: "task-form-screen: failed",
     retry: () => {
-      if (!unmet && !pending) act();
+      if (!unmet && !pending) written.act();
     },
   });
 
@@ -355,7 +338,7 @@ function TaskFormFrame({
           label: form.actionLabel,
           unmet,
           pending,
-          onPress: act,
+          onPress: written.act,
         },
       }}
       header={<SpokenTitle title={form.heading} />}
@@ -394,14 +377,7 @@ function TaskFormFrame({
                 : null
             }
           >
-            {rows.steps ? (
-              <StepsToWrite
-                steps={draft.steps}
-                typed={stepTyped}
-                onType={setStepTyped}
-                onChange={(steps) => update({ ...draft, steps })}
-              />
-            ) : null}
+            {written.steps ? <NoteSteps {...written.steps} /> : null}
           </TaskNote>
         </View>
         <ProblemLine problem={problemOf("title", "steps")} />
@@ -599,56 +575,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: size.screenInset,
   },
 });
-
-/**
- * A new task's steps (#4003), written on its note: Return adds one, and so
- * does leaving the line, so none that was typed is lost.
- */
-function StepsToWrite({
-  steps,
-  typed,
-  onType,
-  onChange,
-}: {
-  steps: string[];
-  /** The step being typed, held by the form so its action keeps it. */
-  typed: string;
-  onType: (typed: string) => void;
-  onChange: (next: string[]) => void;
-}) {
-  const add = () => {
-    const next = withTypedStep(steps, typed);
-    if (!next) return;
-    onChange(next);
-    onType("");
-  };
-  return (
-    <NoteSteps
-      steps={steps.map((title, index) => ({
-        key: `${index}-${title}`,
-        title,
-        done: false,
-      }))}
-      onRemove={({ key }) =>
-        onChange(steps.filter((title, index) => `${index}-${title}` !== key))
-      }
-      add={
-        steps.length < TASK_SUBTASKS_MAX
-          ? {
-              typed,
-              placeholder:
-                steps.length > 0
-                  ? TASK_FORM_LABELS.stepPlaceholder
-                  : TASK_FORM_LABELS.addStep,
-              onType,
-              onAdd: add,
-              onBlur: add,
-            }
-          : undefined
-      }
-    />
-  );
-}
 
 /**
  * A task's Duplicate (#7897), `/task-new?duplicate=<id>`, web's

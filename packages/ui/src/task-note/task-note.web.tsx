@@ -22,7 +22,7 @@ export function TaskNote(props: TaskNoteProps<string>) {
   const aboutClass = uiClass(
     "about",
     {},
-    `${WORDS_CLASS} fr:whitespace-pre-line`,
+    `${WORDS_CLASS} fr:whitespace-pre-wrap`,
   );
   return (
     <div className={uiClass("frame", { paper })}>
@@ -64,11 +64,14 @@ export function TaskNote(props: TaskNoteProps<string>) {
 }
 
 /** One step of a note. What a press does is the caller's. */
-export function NoteStep({ step, words, over, remove }: NoteStepProps<string>) {
+export function NoteStep(props: NoteStepProps<string>) {
+  const { step, held, words, over, remove } = props;
   const stepClass = uiClass("stepWords", { step }, WORDS_CLASS);
   return (
     <div className={uiClass("step", { step })}>
-      <span className={uiClass("lead", { step })}>
+      <span
+        className={uiClass("lead", { step, tick: held ? "held" : undefined })}
+      >
         {step === "add" ? (
           <Glyph line={GLYPHS.plus} />
         ) : step === "bullet" ? (

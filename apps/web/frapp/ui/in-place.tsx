@@ -44,6 +44,9 @@ const EDIT_CLASS = cn(BOX_CLASS, "fr:cursor-text fr:bg-paper-label");
 const PENCIL_CLASS =
   "fr:flex fr:shrink-0 fr:items-center fr:text-paper-ink-muted fr:opacity-hidden fr:transition-opacity fr:duration-micro fr:group-hover:opacity-shown fr:group-focus-visible:opacity-shown fr:pointer-coarse:opacity-shown";
 
+/** Words give way to the pencil: the paper's own never shrink. */
+const WORDS_CLASS = "fr:min-w-0 fr:shrink";
+
 /** The box hangs out past its words, so they stay in line with the sheet's. */
 function Hung({ children }: { children: ReactNode }) {
   return <div className="fr:-mx-2 fr:-my-1">{children}</div>;
@@ -79,7 +82,7 @@ function Problem({ children }: { children: ReactNode }) {
  * pencil's room is held, so the words break where they will then.
  */
 export function InPlaceSoon({
-  at,
+  at: atClass,
   children,
 }: {
   at?: string;
@@ -88,7 +91,7 @@ export function InPlaceSoon({
   return (
     <Hung>
       <div className={cn(READ_CLASS, "fr:pointer-events-none")}>
-        <div className={cn("fr:min-w-0", at)}>{children}</div>
+        <div className={cn(atClass, WORDS_CLASS)}>{children}</div>
         <span aria-hidden="true" className="fr:size-icon-small fr:shrink-0" />
       </div>
     </Hung>
@@ -107,7 +110,7 @@ export function InPlaceSoon({
  */
 export function InPlaceReader({
   word,
-  at,
+  at: atClass,
   problem,
   children,
   ref,
@@ -150,7 +153,7 @@ export function InPlaceReader({
           }}
           className={READ_CLASS}
         >
-          <span className={cn("fr:min-w-0", at)}>{children}</span>
+          <span className={cn(atClass, WORDS_CLASS)}>{children}</span>
           <Pencil />
         </button>
       </HoverWord>

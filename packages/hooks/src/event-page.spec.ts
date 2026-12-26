@@ -68,10 +68,14 @@ describe("eventPageWhen", () => {
     expect(day(at(6, 19, 48))).toBe("Today, Sunday, December 6");
   });
 
-  it("names the day it ends on when that isn't today", () => {
+  it("says the hour it ends past midnight, and the day of one that lasts days, as Calendar does", () => {
     const late = timed(at(6, 22), at(7, 1));
     expect(eventPageWhen(late, at(6, 23))?.day).toMatch(
-      /^Now, until Monday, December 7 · 1(:00)?\sAM$/,
+      /^Now, until 1(:00)?\sAM$/,
+    );
+    const retreat = timed(at(4, 17), at(6, 12));
+    expect(eventPageWhen(retreat, at(4, 18))?.day).toBe(
+      "Now, until Sunday, December 6",
     );
   });
 

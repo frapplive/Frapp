@@ -415,7 +415,7 @@ function ready(overrides: Partial<Ready>): Ready {
     studySession: false,
     startNow: null,
     count: null,
-    countReading: false,
+    countComing: null,
     excuses: null,
     myExcuse: { kind: "none" },
     people: { kind: "invitees", rows: [], count: "0 people" },
@@ -1440,7 +1440,7 @@ describe("an event's screen on the phone", () => {
       canTakeAttendance: true,
       attendanceAction: EVENT_PAGE_WORDS.takeAttendance,
     } as const;
-    state.page = ready({ ...live, countReading: true });
+    state.page = ready({ ...live, countComing: "comingShare" });
     await draw();
     expect(bar().main ?? null).toBeNull();
     state.page = ready(live);

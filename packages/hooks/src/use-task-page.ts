@@ -5,6 +5,7 @@ import { statusOf } from "@repo/api-sdk";
 import { TASK_FORM_LABELS } from "@repo/chat-core/task-form";
 import {
   formatActedLabel,
+  formatDueLabel,
   formatDueOn,
   formatPoints,
   formatRelativeDayTime,
@@ -648,6 +649,7 @@ export function useTaskPage(
       : null;
 
   const late = !task.isDone && rowIsOverdue(task, now);
+  const overdue = late ? formatDueLabel(task.dueAt ?? task.dueDay, now) : null;
   const ready: Ready = {
     status: "ready",
     unread,
@@ -665,16 +667,20 @@ export function useTaskPage(
       group: canManage ? null : rowGroupLabel(task),
       reminded: task.reminderCount,
     }),
-    labels: taskPageLabels(
-      {
-        series: task.series,
-        due: task.dueDay,
-        proofKind: task.proofKind,
-        points: task.pointReward,
-        fixedDeadline: task.fixedDeadline,
-      },
-      words,
-    ),
+    labels: [
+      // Said in a word, so the peach and the rust never say it alone.
+      ...(overdue ? [{ word: overdue, ink: "bad" as const }] : []),
+      ...taskPageLabels(
+        {
+          series: task.series,
+          due: task.dueDay,
+          proofKind: task.proofKind,
+          points: task.pointReward,
+          fixedDeadline: task.fixedDeadline,
+        },
+        words,
+      ),
+    ],
     statusLabel: taskStatusLabel(status),
     statusTone: taskStatusTone(status),
     sentBack: sentBack

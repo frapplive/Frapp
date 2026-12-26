@@ -73,7 +73,7 @@
     padding-right: var(--fr-spacing-12);
   }
   .ui-event-ticket-end:where(.ui-event-ticket-end--corner-both) {
-    padding-right: var(--fr-spacing-ticket-end-picture-room);
+    padding-right: var(--fr-spacing-ticket-end-picture-menu-room);
   }
   .ui-event-ticket-name-box {
     position: relative;
@@ -86,6 +86,7 @@
     width: 100%;
   }
   .ui-event-ticket-name-box:where(.ui-event-ticket-name-box--field-name) {
+    padding-bottom: var(--fr-spacing-1);
     border-bottom-width: 2px;
     border-color: var(--fr-color-paper-ink-muted);
   }
@@ -319,6 +320,7 @@
     flex-wrap: wrap;
     align-items: center;
     gap: var(--fr-spacing-3);
+    min-height: var(--fr-spacing-6);
   }
   .ui-event-ticket-count-words {
     position: relative;
@@ -448,11 +450,8 @@
   }
   .ui-event-ticket-hold {
     width: 100%;
-    height: var(--fr-spacing-6);
-    justify-content: center;
-  }
-  .ui-event-ticket-hold:where(.ui-event-ticket-hold--lines-two) {
     height: var(--fr-spacing-12);
+    justify-content: center;
   }
   .ui-event-ticket-hold-bar {
     position: relative;

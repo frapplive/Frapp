@@ -296,7 +296,7 @@ function ready(overrides: Partial<Ready> = {}): Ready {
     attendanceAction: null,
     attendanceComplete: false,
     count: null,
-    countReading: false,
+    countComing: null,
     startNow: null,
     excuses: null,
     myExcuse: { kind: "offer" },
@@ -390,7 +390,7 @@ describe("the event page", () => {
       canTakeAttendance: true,
       attendanceAction: "Take attendance",
     } as const;
-    state.page = ready({ ...live, countReading: true });
+    state.page = ready({ ...live, countComing: "comingShare" });
     const { rerender } = render(<EventPage eventId="e1" />);
     const waits = () =>
       screen.queryByRole("status", { name: "Loading the event" });
@@ -422,6 +422,14 @@ describe("the event page", () => {
     expect(
       screen.getByRole("button", { name: "Take attendance" }),
     ).toBeTruthy();
+  });
+
+  it("holds no buttons for a member who gets none, so nothing moves when it is read", () => {
+    state.page = ready({ phase: "live", countComing: "coming" });
+    render(<EventPage eventId="e1" />);
+    expect(
+      screen.queryByRole("status", { name: "Loading the event" }),
+    ).toBeNull();
   });
 
   it("holds Add where and Add details for an officer until they can be changed", () => {

@@ -2,14 +2,13 @@ import { act, renderHook } from "@testing-library/react";
 import { useCallback, useState } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { toTaskRow } from "./task-page";
-import type { TaskPage, TaskPagePerson, TaskPageSteps } from "./use-task-page";
+import type { TaskPage, TaskPagePerson } from "./use-task-page";
 import {
   EMPTY_TASK_PROOF,
   taskPersonMenuEntries,
   useMarkDoneWithProof,
   useTakeOffTask,
   useTaskPeopleAnswers,
-  useTaskStepMoves,
   type TaskPageOpen,
   type TaskProofDraft,
 } from "./use-task-page-moves";
@@ -17,16 +16,12 @@ import {
 const api = vi.hoisted(() => ({
   confirm: vi.fn(),
   takeOff: vi.fn(),
-  addStep: vi.fn(),
   status: vi.fn(),
 }));
 vi.mock("./use-tasks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./use-tasks")>()),
   useConfirmTask: () => ({ mutate: api.confirm }),
   useRemoveFromTaskGroup: () => ({ mutate: api.takeOff, isPending: false }),
-  useAddSubtask: () => ({ mutate: api.addStep }),
-  useSetSubtaskDone: () => ({ mutate: vi.fn() }),
-  useRemoveStepWithUndo: () => ({ remove: vi.fn(), pending: false }),
   // Pending is each caller's own, as a real mutation's is.
   useUpdateTaskStatus: () => {
     const [isPending, setPending] = useState(false);
@@ -152,47 +147,6 @@ it("leaves the page only when the part taken off is the one on it", () => {
   expect(onOff).toHaveBeenLastCalledWith(false);
   off("t-1");
   expect(onOff).toHaveBeenLastCalledWith(true);
-});
-
-describe("a task's steps", () => {
-  const steps = (extra: Partial<TaskPageSteps> = {}): TaskPageSteps => ({
-    rows: [],
-    canTick: true,
-    canEdit: true,
-    full: false,
-    ...extra,
-  });
-  const open = (given: TaskPageSteps, hold: string | null = null) =>
-    renderHook(() =>
-      useTaskStepMoves("t-1", given, {
-        hold,
-        failed: vi.fn(),
-        notify: vi.fn(),
-      }),
-    ).result.current;
-
-  it("adds a trimmed step and ignores a blank one", () => {
-    const moves = open(steps());
-    expect(moves.add("  ")).toBe(false);
-    expect(moves.add(" Buy soap ")).toBe(true);
-    expect(api.addStep).toHaveBeenCalledOnce();
-    expect(api.addStep.mock.calls[0]![0]).toEqual({
-      taskId: "t-1",
-      title: "Buy soap",
-    });
-  });
-
-  it("offers no add row once full, and nothing while a write is held", () => {
-    expect(open(steps({ full: true }))).toMatchObject({
-      canAdd: false,
-      canEdit: true,
-    });
-    expect(open(steps(), "Paused")).toMatchObject({
-      canTick: false,
-      canEdit: false,
-      canAdd: false,
-    });
-  });
 });
 
 describe("Mark done with its proof", () => {

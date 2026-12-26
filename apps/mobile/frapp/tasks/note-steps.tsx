@@ -1,5 +1,6 @@
 import { Pressable, StyleSheet } from "react-native";
 import { TASK_FORM_LABELS } from "@repo/chat-core/task-form";
+import type { NoteStepsView } from "@repo/hooks/note-steps";
 import { TASK_SUBTASK_TITLE_MAX_LENGTH } from "@repo/validation";
 import { opacity, size, space } from "@repo/theme/phone";
 import { NoteStep } from "@repo/ui/phone/task-note";
@@ -8,8 +9,6 @@ import { BoxPress } from "../ui/paper";
 import { PaperField } from "../ui/paper-field";
 import { pressTag } from "../ui/press-name";
 import { touchReach } from "../ui/touch";
-
-export type Step = { key: string; title: string; done: boolean };
 
 /**
  * The steps on a task's note, web's `NoteSteps`: a press ticks one, its ×
@@ -22,27 +21,14 @@ export function NoteSteps({
   held = false,
   onRemove,
   add,
-}: {
-  steps: readonly Step[];
-  /** Nothing is ticked on a task still being written. */
-  onTick?: (step: Step) => void;
-  /** Theirs to see, not to tick. */
-  held?: boolean;
-  onRemove?: (step: Step) => void;
-  add?: {
-    typed: string;
-    placeholder: string;
-    onType: (typed: string) => void;
-    onAdd: () => void;
-    onBlur?: () => void;
-  };
-}) {
+}: NoteStepsView) {
   return (
     <>
       {steps.map((step) => (
         <NoteStep
           key={step.key}
           step={step.done ? "done" : "open"}
+          held={held}
           words={step.title}
           over={
             onTick ? (

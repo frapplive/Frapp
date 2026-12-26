@@ -314,6 +314,16 @@ describe("a task's screen on the phone", () => {
     expect(state.markDone).toHaveBeenCalled();
   });
 
+  it("is peach once it is late", async () => {
+    state.page = ready({}, { late: true });
+    await draw();
+    expect(tree!.root.findByType(TaskNote).props.late).toBe(true);
+    act(() => tree!.unmount());
+    state.page = ready({});
+    await draw();
+    expect(tree!.root.findByType(TaskNote).props.late).toBe(false);
+  });
+
   it("has no box on a task somebody else has to do", async () => {
     state.page = ready({ assignee_id: "sam" });
     await draw();

@@ -56,10 +56,11 @@ export function TaskNote(props: TaskNoteProps<At>) {
 }
 
 /** One step of a note. What a press does is the caller's. */
-export function NoteStep({ step, words, over, remove }: NoteStepProps<At>) {
+export function NoteStep(props: NoteStepProps<At>) {
+  const { step, held, words, over, remove } = props;
   return (
     <View {...ui("step", { step })}>
-      <View {...ui("lead", { step })}>
+      <View {...ui("lead", { step, tick: held ? "held" : undefined })}>
         {step === "add" ? (
           <Glyph line={GLYPHS.plus} />
         ) : step === "bullet" ? (

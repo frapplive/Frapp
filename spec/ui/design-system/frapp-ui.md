@@ -366,16 +366,17 @@ An event opened: `EventTicket` in [`packages/ui/src/event-ticket`](../../../pack
 - Its end is the type's colour, with the picture and the name. Under the tear, on the sheet: the day, the hours, the place, then what it is in printed words ([`Label`](#label)), and what it is about.
 - One that is on says "Now, until 8:30 PM", who is here so far as a line that fills, and Recording while a phone records it. One that is over says who came, or how it went for you ("Here · 1 hour"), and under a line, who posted its minutes and who can read them.
 - Its "..." is in its corner on the phone. On web the pane's own row has it.
+- A ticket too narrow for the picture beside the name, or a phone with its words set large, leaves the picture out, as Calendar's does.
 - On web, someone who may edit the event changes its name, when, where and details on the ticket, where they are read.
-- A line on its way is held at its own size (`"coming"`), so nothing under it moves.
+- A line on its way is held at its own size (`"coming"`, or `"comingShare"` with the track it will have), so nothing under it moves.
 
 ### TaskNote
 
 A task opened: `TaskNote` in [`packages/ui/src/task-note`](../../../packages/ui/src/task-note), and `NoteStep` for each of its steps. It is the top of a task's page and of one up for grabs, and what New task and Edit task fill in.
 
 - Its box is there when it is yours to do, and ticks it as Mark done does; what it waits for (a photo, a link) is under the note. One somebody else has is a note with no box.
-- Then the name, when it is due, who gave it, what it is about, and its printed words. One that is late is peach, its due line in rust.
-- Its steps are under a line across the note, each with a box, or a bullet on a note nobody has taken. A step that is done is struck through. Someone who may change the task adds one on the last line, and takes one off with the cross at its end.
+- Then the name, when it is due, who gave it, what it is about, and its printed words. One that is late is peach, its due line in rust, and says how late it is in a word.
+- Its steps are under a line across the note, each with a box, or a bullet on a note nobody has taken. A step that is done is struck through. Someone who may change the task adds one on the last line, and takes one off with the cross at its end. The boxes are faint for someone who may read the steps but not tick them.
 
 ### Label
 

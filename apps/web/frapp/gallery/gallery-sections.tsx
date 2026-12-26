@@ -343,9 +343,12 @@ function EventTickets() {
   return (
     <div className="fr:@container">
       <div className="fr:grid fr:grid-cols-1 fr:gap-5 fr:@two-up:grid-cols-2">
-        {Object.entries(eventTicketStates).map(([state, { props }]) => (
+        {Object.entries(eventTicketStates).map(([state, drawn]) => (
           <Sample key={state} stack label={state}>
-            <EventTicket {...props} menu={props.menu && <CornerButton />} />
+            <EventTicket
+              {...drawn.props}
+              menu={drawn.props.menu && <CornerButton />}
+            />
           </Sample>
         ))}
       </div>
@@ -358,10 +361,13 @@ function TaskNotes() {
   return (
     <div className="fr:@container">
       <div className="fr:grid fr:grid-cols-1 fr:gap-5 fr:@two-up:grid-cols-2">
-        {Object.entries(taskNoteStates).map(([state, { props }]) => (
+        {Object.entries(taskNoteStates).map(([state, drawn]) => (
           <Sample key={state} stack label={state}>
-            <TaskNote {...props} menu={props.menu && <CornerButton />}>
-              {props.children &&
+            <TaskNote
+              {...drawn.props}
+              menu={drawn.props.menu && <CornerButton />}
+            >
+              {drawn.props.children &&
                 Object.entries(noteStepStates).map(([step, { props }]) => (
                   <NoteStep key={step} {...props} />
                 ))}
@@ -380,8 +386,8 @@ function PaperChips() {
       <Sample stack label="a type or a role, on paper">
         <TaskNote
           name="Task name"
-          about={(at) => (
-            <div className={cn(at, "fr:flex fr:flex-wrap fr:gap-2")}>
+          about={(atClass) => (
+            <div className={cn(atClass, "fr:flex fr:flex-wrap fr:gap-2")}>
               {Object.entries(paperChipStates).map(([state, { props }]) => (
                 <PaperChip key={state} {...props} />
               ))}

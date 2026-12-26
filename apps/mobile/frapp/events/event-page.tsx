@@ -285,7 +285,7 @@ export function EventScreen({
   const barReading =
     page.status === "ready" &&
     page.phase === "live" &&
-    (page.countReading || !!minutesStart?.reading);
+    (!!page.countComing || !!minutesStart?.reading);
 
   // Before it starts, in the two hours ahead: Start now, for whoever may
   // edit it.
@@ -652,7 +652,7 @@ function OpenedTicket({
         day={when?.day}
         time={when?.time}
         place={event.location?.trim() || null}
-        count={page.countReading ? "coming" : page.count}
+        count={page.countComing ?? page.count}
         mark={recording ? RECORDING_SCREEN_WORDS.recording : null}
         labels={page.labels}
         about={page.description}

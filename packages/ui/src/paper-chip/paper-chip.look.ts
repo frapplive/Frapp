@@ -1,5 +1,8 @@
 import { look } from "../look/look";
 
+/** The line round a type's dot, so a pale one still shows on paper. */
+const EDGE = { borderWidth: "hair", borderColor: "paper.inkMuted" } as const;
+
 /**
  * A pill on a sheet of paper: a role somebody holds, a type an event can be,
  * who may read something. One that is picked is filled with its own color.
@@ -59,7 +62,8 @@ export const paperChipLook = look({
         },
       },
     },
-    // A role's color is the chapter's own, so the drawing paints it.
+    // A type's is its ticket's color. A role's is the chapter's own, so the
+    // drawing paints it.
     dot: {
       base: {
         width: "dot",
@@ -69,15 +73,15 @@ export const paperChipLook = look({
       },
       when: {
         color: {
-          plain: { backgroundColor: "dot.plain" },
-          amber: { backgroundColor: "dot.amber" },
-          coral: { backgroundColor: "dot.coral" },
-          sky: { backgroundColor: "dot.sky" },
-          pink: { backgroundColor: "dot.pink" },
-          sand: { backgroundColor: "dot.sand" },
-          lime: { backgroundColor: "dot.lime" },
-          teal: { backgroundColor: "dot.teal" },
-          green: { backgroundColor: "dot.green" },
+          plain: { backgroundColor: "ticketStub.plain", ...EDGE },
+          amber: { backgroundColor: "ticketStub.amber", ...EDGE },
+          coral: { backgroundColor: "ticketStub.coral", ...EDGE },
+          sky: { backgroundColor: "ticketStub.sky", ...EDGE },
+          pink: { backgroundColor: "ticketStub.pink", ...EDGE },
+          sand: { backgroundColor: "ticketStub.sand", ...EDGE },
+          lime: { backgroundColor: "ticketStub.lime", ...EDGE },
+          teal: { backgroundColor: "ticketStub.teal", ...EDGE },
+          green: { backgroundColor: "ticketStub.green", ...EDGE },
         },
       },
     },

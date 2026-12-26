@@ -59,6 +59,7 @@
     width: 100%;
   }
   .ui-task-note-name-box:where(.ui-task-note-name-box--field-name) {
+    padding-bottom: var(--fr-spacing-1);
     border-bottom-width: 2px;
     border-color: var(--fr-color-paper-ink-muted);
   }
@@ -172,7 +173,7 @@
     width: 100%;
     flex-direction: row;
     align-items: center;
-    gap: var(--fr-spacing-2_5);
+    gap: var(--fr-spacing-3);
     min-height: var(--fr-spacing-10);
   }
   .ui-task-note-step:where(.ui-task-note-step--step-bullet) {
@@ -187,12 +188,15 @@
     min-width: 0;
   }
   .ui-task-note-lead {
-    width: var(--fr-spacing-5);
+    width: var(--fr-spacing-7);
     align-items: center;
     justify-content: center;
   }
   .ui-task-note-lead:where(.ui-task-note-lead--step-bullet) {
     width: var(--fr-spacing-2);
+  }
+  .ui-task-note-lead:where(.ui-task-note-lead--tick-held) {
+    opacity: var(--fr-opacity-disabled);
   }
   .ui-task-note-bullet {
     position: relative;

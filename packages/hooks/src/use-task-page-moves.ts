@@ -24,15 +24,8 @@ import {
   useTaskStatusMoves,
   type TaskPage,
   type TaskPagePerson,
-  type TaskPageSteps,
 } from "./use-task-page";
-import {
-  useAddSubtask,
-  useConfirmTask,
-  useRemoveFromTaskGroup,
-  useRemoveStepWithUndo,
-  useSetSubtaskDone,
-} from "./use-tasks";
+import { useConfirmTask, useRemoveFromTaskGroup } from "./use-tasks";
 
 /**
  * What a task's page does, for web's `tasks/task-page.tsx` and the phone's
@@ -83,57 +76,6 @@ export function useTaskNudge(notify: (notice: Notice) => void): {
                   line: failureLine(error, TASK_NUDGE_WORDS.failed),
                 },
           ),
-      }),
-  };
-}
-
-/**
- * The task's steps (#7914): ticking, adding and removing one, each refused
- * while a paid write is on `hold`.
- */
-export function useTaskStepMoves(
-  taskId: string,
-  steps: TaskPageSteps,
-  {
-    hold,
-    failed,
-    notify,
-  }: {
-    hold: string | null;
-    failed: Failed;
-    notify: (notice: Notice) => void;
-  },
-) {
-  const tick = useSetSubtaskDone();
-  const add = useAddSubtask();
-  const remove = useRemoveStepWithUndo();
-  const canEdit = steps.canEdit && hold === null;
-  return {
-    canTick: steps.canTick && hold === null,
-    canEdit,
-    /** The last row, which adds one: not once the steps are full. */
-    canAdd: canEdit && !steps.full,
-    placeholder:
-      steps.rows.length > 0
-        ? TASK_PAGE_WORDS.stepPlaceholder
-        : TASK_PAGE_WORDS.addStep,
-    tick: (subtaskId: string, done: boolean) =>
-      tick.mutate({ taskId, subtaskId, done }, { onError: failed }),
-    /** Whether the typed words made a step, so the field clears. */
-    add: (typed: string): boolean => {
-      const title = typed.trim();
-      if (!title) return false;
-      add.mutate({ taskId, title }, { onError: failed });
-      return true;
-    },
-    remove: (step: TaskPageSteps["rows"][number]) =>
-      remove.remove(taskId, step, {
-        failed,
-        removed: (undo) =>
-          notify({
-            line: TASK_PAGE_WORDS.stepRemoved,
-            action: { label: TASK_PAGE_WORDS.undo, onAction: undo },
-          }),
       }),
   };
 }

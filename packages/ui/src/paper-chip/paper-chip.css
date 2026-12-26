@@ -63,31 +63,49 @@
     background-color: var(--fr-color-paper-under-far);
   }
   .ui-paper-chip-dot:where(.ui-paper-chip-dot--color-plain) {
-    background-color: var(--fr-color-dot-plain);
+    background-color: var(--fr-color-ticket-stub-plain);
+    border-width: 1px;
+    border-color: var(--fr-color-paper-ink-muted);
   }
   .ui-paper-chip-dot:where(.ui-paper-chip-dot--color-amber) {
-    background-color: var(--fr-color-dot-amber);
+    background-color: var(--fr-color-ticket-stub-amber);
+    border-width: 1px;
+    border-color: var(--fr-color-paper-ink-muted);
   }
   .ui-paper-chip-dot:where(.ui-paper-chip-dot--color-coral) {
-    background-color: var(--fr-color-dot-coral);
+    background-color: var(--fr-color-ticket-stub-coral);
+    border-width: 1px;
+    border-color: var(--fr-color-paper-ink-muted);
   }
   .ui-paper-chip-dot:where(.ui-paper-chip-dot--color-sky) {
-    background-color: var(--fr-color-dot-sky);
+    background-color: var(--fr-color-ticket-stub-sky);
+    border-width: 1px;
+    border-color: var(--fr-color-paper-ink-muted);
   }
   .ui-paper-chip-dot:where(.ui-paper-chip-dot--color-pink) {
-    background-color: var(--fr-color-dot-pink);
+    background-color: var(--fr-color-ticket-stub-pink);
+    border-width: 1px;
+    border-color: var(--fr-color-paper-ink-muted);
   }
   .ui-paper-chip-dot:where(.ui-paper-chip-dot--color-sand) {
-    background-color: var(--fr-color-dot-sand);
+    background-color: var(--fr-color-ticket-stub-sand);
+    border-width: 1px;
+    border-color: var(--fr-color-paper-ink-muted);
   }
   .ui-paper-chip-dot:where(.ui-paper-chip-dot--color-lime) {
-    background-color: var(--fr-color-dot-lime);
+    background-color: var(--fr-color-ticket-stub-lime);
+    border-width: 1px;
+    border-color: var(--fr-color-paper-ink-muted);
   }
   .ui-paper-chip-dot:where(.ui-paper-chip-dot--color-teal) {
-    background-color: var(--fr-color-dot-teal);
+    background-color: var(--fr-color-ticket-stub-teal);
+    border-width: 1px;
+    border-color: var(--fr-color-paper-ink-muted);
   }
   .ui-paper-chip-dot:where(.ui-paper-chip-dot--color-green) {
-    background-color: var(--fr-color-dot-green);
+    background-color: var(--fr-color-ticket-stub-green);
+    border-width: 1px;
+    border-color: var(--fr-color-paper-ink-muted);
   }
   .ui-paper-chip-check {
     position: relative;

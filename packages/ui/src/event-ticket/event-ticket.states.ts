@@ -66,7 +66,22 @@ export const eventTicketStates: Record<
     draws: [
       ...TOP,
       ...PICTURE,
-      ...(["sheet", "at", "day", "count", "hold", "holdBar"] as const),
+      ...(["sheet", "at", "day", "count", "countLine", "holdBar"] as const),
+    ],
+  },
+  "one that is on, before how many are here is known": {
+    props: {
+      color: "sky",
+      picture: "keys",
+      name: "Exec Board Sync",
+      day: "Now, until 9 PM",
+      count: "comingShare",
+    },
+    draws: [
+      ...TOP,
+      ...PICTURE,
+      ...(["sheet", "at", "day", "count", "countLine", "holdBar"] as const),
+      ...(["track", "fill"] as const),
     ],
   },
   "one that is over, its minutes posted": {

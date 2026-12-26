@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { openedFrom } from "@/tests/opened-from";
 import { localIsoDate } from "@repo/formatting";
 import { TASK_PAGE_WORDS } from "@repo/hooks/use-task-page";
+import { TASK_VIEW_WORDS } from "@repo/hooks/calendar-task-view";
 import { ASK_COPY } from "@repo/validation";
 import { TaskPage } from "./task-page";
 
@@ -239,6 +240,54 @@ afterEach(cleanup);
 function draw() {
   return render(<TaskPage taskId="t-1" />);
 }
+
+describe("the note it is written on", () => {
+  const box = () =>
+    screen.queryByRole("checkbox", {
+      name: TASK_VIEW_WORDS.tick("Submit your spring housing form"),
+    });
+  const late = (container: HTMLElement) =>
+    container.innerHTML.includes("ui-task-note-frame--paper-peach");
+
+  it("is marked done by the box on it, which says why it can't be yet", async () => {
+    state.task = taskRead({ proof_kind: "link" });
+    draw();
+    await userEvent.click(box()!);
+    expect(state.update).not.toHaveBeenCalled();
+    expect(said.toast).toHaveBeenCalledWith(
+      expect.objectContaining({ line: "Link needed" }),
+    );
+    cleanup();
+    state.task = taskRead();
+    draw();
+    await userEvent.click(box()!);
+    expect(state.update).toHaveBeenCalled();
+  });
+
+  it("has no box when somebody else has to do it", () => {
+    state.permissions = ["tasks:manage"];
+    state.task = taskRead({ assignee_id: "jordan" });
+    draw();
+    expect(box()).toBeNull();
+  });
+
+  it("is peach and says so in words once it is late, and not before or after", () => {
+    state.task = taskRead({ due_date: day(-1) });
+    expect(late(draw().container)).toBe(true);
+    expect(screen.getByText("Overdue by 1 day")).toBeTruthy();
+    cleanup();
+    state.task = taskRead();
+    expect(late(draw().container)).toBe(false);
+    cleanup();
+    state.task = taskRead({
+      due_date: day(-1),
+      status: "COMPLETED",
+      stored_status: "COMPLETED",
+    });
+    expect(late(draw().container)).toBe(false);
+    expect(screen.queryByText(/Overdue/)).toBeNull();
+  });
+});
 
 describe("closing it (#8669)", () => {
   it("goes back to the page that opened it: its X, and a back arrow that names it", async () => {
@@ -491,6 +540,19 @@ describe("a task's steps (#7914)", () => {
     { id: "s-1", title: "Rinse the bins", done_at: at(0, 9) },
     { id: "s-2", title: "Sweep the porch", done_at: null },
   ];
+
+  it("says why a step can't be ticked while the chapter's writes are held", async () => {
+    state.hold = "Billing needs attention";
+    state.task = taskRead({ subtasks: steps });
+    draw();
+    await userEvent.click(
+      screen.getByRole("checkbox", { name: "Sweep the porch" }),
+    );
+    expect(state.tick).not.toHaveBeenCalled();
+    expect(said.toast).toHaveBeenCalledWith({
+      line: "Billing needs attention",
+    });
+  });
 
   it("lets the member it went to tick a step, with no add or remove", async () => {
     state.task = taskRead({ subtasks: steps });

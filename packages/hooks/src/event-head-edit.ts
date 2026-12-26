@@ -105,7 +105,7 @@ type Pending = {
 };
 
 /**
- * Saving the event page's head in place (web's `EventHead`). `save` takes
+ * Saving the event page's head in place (web's `OpenedTicket`). `save` takes
  * one part's change and sends it as Edit's form would; a change to a
  * repeating meeting first asks "Change which events?" (`asking`, answered
  * with `answer` or `cancel`), and `save` waits on that answer, so the part
@@ -150,8 +150,7 @@ export function useEventHeadEdit(
   } | null>(null);
   const target = edit.ready ? edit.target : null;
   const draft = useMemo(
-    () =>
-      target ? eventFormDraftOf(target.event, target.seriesRule) : null,
+    () => (target ? eventFormDraftOf(target.event, target.seriesRule) : null),
     [target],
   );
 

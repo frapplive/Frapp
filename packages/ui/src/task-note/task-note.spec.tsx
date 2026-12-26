@@ -1,6 +1,7 @@
 import { createElement, type ReactNode } from "react";
 import { AA_NORMAL, contrastRatio, parseHex } from "@repo/color";
 import { paper } from "@repo/theme/paper";
+import { opacity } from "@repo/theme/phone";
 import { describe, expect, it } from "vitest";
 import {
   draw,
@@ -62,6 +63,17 @@ it("strikes a step that is done, and only that", () => {
     ).textDecorationLine;
   expect(line("done")).toBe("line-through");
   expect(line("open")).toBeUndefined();
+});
+
+it("has a faint box on a step that isn't theirs to tick", () => {
+  const box = (held: boolean) =>
+    styleOnPhone(
+      taskNoteLook,
+      draw(PhoneStep, { step: "open", held, words: "Load the van" }),
+      "lead",
+    ).opacity;
+  expect(box(true)).toBe(opacity.disabled);
+  expect(box(false)).toBeUndefined();
 });
 
 it("puts the press that takes a step off around its cross alone", () => {

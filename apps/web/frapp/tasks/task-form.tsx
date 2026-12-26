@@ -1,6 +1,5 @@
 "use client";
 
-import { useState } from "react";
 import * as Sentry from "@sentry/nextjs";
 import {
   TASK_FORM_LABELS,
@@ -24,6 +23,7 @@ import {
   fromPickerOptions,
   FROM_JUST_YOU,
 } from "@repo/hooks/task-follower-choices";
+import { useStepsToWrite } from "@repo/hooks/note-steps";
 import type { TaskRowModel } from "@repo/hooks/task-page";
 import {
   TASK_WHO_FINDER_WORDS,
@@ -38,7 +38,6 @@ import {
   useNewTaskForm,
   useSuggestionTaskForm,
   useTaskFormFields,
-  withTypedStep,
   type TaskFormChat,
   type TaskFormDuplicate,
   type TaskFormKit,
@@ -46,7 +45,6 @@ import {
 } from "@repo/hooks/use-task-form";
 import {
   POINTS_ADJUSTMENT_MAX,
-  TASK_SUBTASKS_MAX,
   TASK_TITLE_MAX_LENGTH,
   type TaskProofKind,
 } from "@repo/validation";
@@ -238,6 +236,7 @@ function TaskFormFrame({
     startsInName,
   } = useTaskFormFields(form);
   const guard = useUnsavedGuard({ changed: form.changed });
+  const written = useStepsToWrite(form, rows.steps);
   const titleRef = useFocusFirst<HTMLTextAreaElement>(startsInName);
   const { avatarFor, avatarTintFor } = useMemberDisplayNames();
 
@@ -248,7 +247,7 @@ function TaskFormFrame({
       actionLabel={form.actionLabel}
       unmet={unmet}
       pending={form.pending}
-      onAction={() => form.onAction()}
+      onAction={written.act}
       onClose={form.onClose}
       back={back}
       width={width}
@@ -288,12 +287,7 @@ function TaskFormFrame({
                 : null
             }
           >
-            {rows.steps ? (
-              <StepsToWrite
-                steps={draft.steps}
-                onChange={(steps) => update({ ...draft, steps })}
-              />
-            ) : null}
+            {written.steps ? <NoteSteps {...written.steps} /> : null}
           </TaskNote>
           {(problemOf("title") ?? problemOf("steps")) ? (
             <p role="alert" className="fr:m-0 fr:text-meta fr:text-bad">
@@ -544,51 +538,5 @@ function TaskFormFrame({
         </PropertyRow>
       ) : null}
     </FormPane>
-  );
-}
-
-/**
- * A new task's steps (#4003), written on its note: Enter adds one, and so
- * does leaving the line, so none that was typed is lost.
- */
-function StepsToWrite({
-  steps,
-  onChange,
-}: {
-  steps: string[];
-  onChange: (next: string[]) => void;
-}) {
-  const [typed, setTyped] = useState("");
-  const add = () => {
-    const next = withTypedStep(steps, typed);
-    if (!next) return;
-    onChange(next);
-    setTyped("");
-  };
-  return (
-    <NoteSteps
-      steps={steps.map((title, index) => ({
-        key: `${index}-${title}`,
-        title,
-        done: false,
-      }))}
-      onRemove={({ key }) =>
-        onChange(steps.filter((title, index) => `${index}-${title}` !== key))
-      }
-      add={
-        steps.length < TASK_SUBTASKS_MAX
-          ? {
-              typed,
-              placeholder:
-                steps.length > 0
-                  ? TASK_FORM_LABELS.stepPlaceholder
-                  : TASK_FORM_LABELS.addStep,
-              onType: setTyped,
-              onAdd: add,
-              onBlur: add,
-            }
-          : undefined
-      }
-    />
   );
 }

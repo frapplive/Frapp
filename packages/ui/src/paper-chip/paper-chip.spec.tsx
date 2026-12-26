@@ -1,5 +1,5 @@
 import { AA_NORMAL, contrastRatio, parseHex } from "@repo/color";
-import { dot, paper, ticket } from "@repo/theme/paper";
+import { paper, ticket } from "@repo/theme/paper";
 import { describe, expect, it } from "vitest";
 import {
   draw,
@@ -31,7 +31,7 @@ const seen = (state: string, part: string) =>
   );
 
 it("has its type's color as a dot, and all through once it is picked", () => {
-  expect(seen("a type to pick", "dot").backgroundColor).toBe(dot.pink);
+  expect(seen("a type to pick", "dot").backgroundColor).toBe(ticket.pink.stub);
   expect(seen("a type to pick", "frame").backgroundColor).toBe(paper.label);
   expect(seen("the type picked", "frame").backgroundColor).toBe(
     ticket.pink.stub,
