@@ -11,7 +11,7 @@ import {
 } from "./calendar-task-view";
 import { toTaskRow } from "./task-page";
 import {
-  taskBlocks,
+  taskColumns,
   taskRowLead,
   tasksEmptyPlace,
   useNudgeAll,
@@ -54,38 +54,28 @@ it("never says the chapter's board is clear to someone who can't see it (#9088)"
   expect(tasksEmptyPlace("mine", { canManage: true })).toBe("myTasks");
 });
 
-describe("how the page is drawn", () => {
-  const sections = (...keys: string[]): TaskViewSection[] =>
-    keys.map((key) => ({ key, title: key, count: null, rows: [] }));
+describe("the page's two columns", () => {
   const drawn = (...keys: string[]) => {
-    const { main, aside } = taskBlocks(sections(...keys));
-    const say = (blocks: typeof main) =>
-      blocks.map(
-        ({ look, sections: on }) =>
-          `${look}: ${on.map(({ section, at }) => `${section.key} ${at}`).join(", ")}`,
-      );
+    const { main, aside } = taskColumns(
+      keys.map((key) => ({ key, title: key, count: null, rows: [] })),
+    );
+    const say = (column: typeof main) =>
+      column.map(({ section, at }) => `${section.key} ${at}`);
     return { main: say(main), aside: say(aside) };
   };
 
-  it("puts one's own on one pad, each knowing its place in the view", () => {
+  it("puts what nobody has to do yet aside, each knowing its place in the view", () => {
     expect(
-      drawn("waiting", "mine:overdue", "mine:later", "done", "up-for-grabs"),
+      drawn("waiting", "mine:overdue", "up-for-grabs", "suggested", "done"),
     ).toEqual({
-      main: ["notes: waiting 0", "pad: mine:overdue 1, mine:later 2, done 3"],
-      aside: ["offers: up-for-grabs 4"],
-    });
-  });
-
-  it("keeps other people's as rows, a heading each", () => {
-    expect(drawn("chapter:overdue", "chapter:today", "suggested")).toEqual({
-      main: ["rows: chapter:overdue 0", "rows: chapter:today 1"],
-      aside: ["rows: suggested 2"],
+      main: ["waiting 0", "mine:overdue 1", "done 4"],
+      aside: ["up-for-grabs 2", "suggested 3"],
     });
   });
 
   it("leaves nothing aside when there is nothing for it to stand beside", () => {
     expect(drawn("up-for-grabs", "last-year")).toEqual({
-      main: ["offers: up-for-grabs 0", "rows: last-year 1"],
+      main: ["up-for-grabs 0", "last-year 1"],
       aside: [],
     });
   });
@@ -176,15 +166,13 @@ describe("what leads a task's row", () => {
     ...over,
   });
 
-  it("is the circle that takes a done one back, then a done circle", () => {
+  it("is the box that takes a done one back, then a done box", () => {
     expect(
       taskRowLead(row({ done: true, untick: task, tick: task }), true),
     ).toEqual({ kind: "tick", task, done: true });
-    // A done circle is never drawn overdue.
     expect(taskRowLead(row({ done: true, tick: task }), true)).toEqual({
-      kind: "circle",
+      kind: "box",
       done: true,
-      overdue: false,
     });
   });
 
@@ -200,18 +188,12 @@ describe("what leads a task's row", () => {
     });
   });
 
-  it("is whose it is, else a circle in its own tone", () => {
+  it("is whose it is, else a box", () => {
     expect(taskRowLead(row({ face: "u1" }), true)).toEqual({
       kind: "face",
       userId: "u1",
     });
-    for (const overdue of [true, false]) {
-      expect(taskRowLead(row({ overdue }), true)).toEqual({
-        kind: "circle",
-        done: false,
-        overdue,
-      });
-    }
+    expect(taskRowLead(row({}), true)).toEqual({ kind: "box", done: false });
   });
 });
 

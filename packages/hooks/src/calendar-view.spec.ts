@@ -637,7 +637,7 @@ describe("calendarKinds", () => {
     ).toEqual([
       ["Chapter meeting", "gavel", "amber", true],
       ["Social", "mugs", "plain", false],
-      ["Tasks", "checkedNote", "plain", false],
+      ["Tasks", "taskCards", "plain", false],
       ["Birthdays", "cake", "plain", true],
     ]);
     kinds[0]!.show(false);

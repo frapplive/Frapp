@@ -1,0 +1,443 @@
+/* GENERATED from task-card.look.ts. Don't edit: npm run looks:write -w packages/ui */
+@layer components {
+  .ui-task-card-frame {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-task-card-frame {
+    width: 100%;
+    flex-direction: row;
+    min-height: var(--fr-spacing-task-card);
+    border-radius: var(--fr-radius-group);
+    box-shadow: var(--fr-shadow-paper);
+  }
+  .ui-task-card-frame:where(.ui-task-card-frame--size-small) {
+    min-height: var(--fr-spacing-task-card-small);
+    border-radius: var(--fr-radius-control);
+  }
+  .ui-task-card-stub {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-task-card-stub {
+    width: var(--fr-spacing-task-stub);
+    align-items: center;
+    justify-content: center;
+    color: var(--fr-color-paper-ink);
+    background-color: var(--fr-color-ticket-stub-task);
+    border-top-left-radius: var(--fr-radius-group);
+    border-bottom-left-radius: var(--fr-radius-group);
+  }
+  .ui-task-card-stub:where(.ui-task-card-stub--size-small) {
+    width: var(--fr-spacing-task-stub-small);
+    border-top-left-radius: var(--fr-radius-control);
+    border-bottom-left-radius: var(--fr-radius-control);
+  }
+  .ui-task-card-body {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-task-card-body {
+    flex: 1 1 0%;
+    flex-direction: row;
+    align-items: center;
+    gap: var(--fr-spacing-3);
+    padding-block: var(--fr-spacing-3);
+    padding-left: var(--fr-spacing-3_5);
+    padding-right: var(--fr-spacing-3_5);
+    background-image: var(--fr-background-image-paper-ticket-task);
+    border-top-right-radius: var(--fr-radius-group);
+    border-bottom-right-radius: var(--fr-radius-group);
+  }
+  .ui-task-card-body:where(.ui-task-card-body--size-small) {
+    padding-block: var(--fr-spacing-2);
+    padding-left: var(--fr-spacing-2_5);
+    padding-right: var(--fr-spacing-2_5);
+    border-top-right-radius: var(--fr-radius-control);
+    border-bottom-right-radius: var(--fr-radius-control);
+  }
+  .ui-task-card-body:where(.ui-task-card-body--corner-menu) {
+    padding-right: var(--fr-spacing-12);
+  }
+  .ui-task-card-words {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-task-card-words {
+    flex: 1 1 0%;
+  }
+  .ui-task-card-title {
+    position: relative;
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-task-card-title {
+    font-size: var(--fr-text-title);
+    line-height: var(--fr-text-title--line-height);
+    letter-spacing: var(--fr-text-title--letter-spacing);
+    font-weight: var(--fr-text-title--font-weight);
+    font-weight: var(--fr-font-weight-bold);
+    color: var(--fr-color-paper-ink-light);
+  }
+  .ui-task-card-title:where(.ui-task-card-title--size-small) {
+    font-size: var(--fr-text-label);
+    line-height: var(--fr-text-label--line-height);
+    letter-spacing: var(--fr-text-label--letter-spacing);
+    font-weight: var(--fr-text-label--font-weight);
+    font-weight: var(--fr-font-weight-bold);
+  }
+  .ui-task-card-title:where(.ui-task-card-title--state-done) {
+    text-decoration-line: line-through;
+    opacity: var(--fr-opacity-over);
+  }
+  .ui-task-card-line {
+    position: relative;
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-task-card-line {
+    font-size: var(--fr-text-label);
+    line-height: var(--fr-text-label--line-height);
+    letter-spacing: var(--fr-text-label--letter-spacing);
+    font-weight: var(--fr-text-label--font-weight);
+    color: var(--fr-color-paper-ink-light-muted);
+    margin-top: var(--fr-spacing-0_5);
+  }
+  .ui-task-card-line:where(.ui-task-card-line--size-small) {
+    font-size: var(--fr-text-meta);
+    line-height: var(--fr-text-meta--line-height);
+    letter-spacing: var(--fr-text-meta--letter-spacing);
+    font-weight: var(--fr-text-meta--font-weight);
+    margin-top: var(--fr-spacing-0);
+  }
+  .ui-task-card-line:where(.ui-task-card-line--line-late) {
+    color: var(--fr-color-paper-ink-late);
+    font-weight: var(--fr-font-weight-bold);
+  }
+  .ui-task-card-end {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-task-card-end {
+    align-items: center;
+    justify-content: center;
+  }
+  .ui-task-card-take {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-task-card-take {
+    width: var(--fr-spacing-task-take);
+    height: var(--fr-spacing-control);
+    align-items: center;
+    justify-content: center;
+    padding-left: var(--fr-spacing-2);
+    padding-right: var(--fr-spacing-2);
+    border-radius: var(--fr-radius-full);
+    background-color: var(--fr-color-event-amber);
+  }
+  .ui-task-card-take:where(.ui-task-card-take--button-held) {
+    opacity: var(--fr-opacity-disabled);
+  }
+  .ui-task-card-take-word {
+    position: relative;
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-task-card-take-word {
+    font-size: var(--fr-text-label);
+    line-height: var(--fr-text-label--line-height);
+    letter-spacing: var(--fr-text-label--letter-spacing);
+    font-weight: var(--fr-text-label--font-weight);
+    font-weight: var(--fr-font-weight-bold);
+    color: var(--fr-color-paper-ink);
+  }
+  .ui-task-card-sheet {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-task-card-sheet {
+    width: 100%;
+    flex-direction: row;
+    border-radius: var(--fr-radius-pane);
+    box-shadow: var(--fr-shadow-paper);
+  }
+  .ui-task-card-side {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-task-card-side {
+    width: var(--fr-spacing-task-stub);
+    align-items: center;
+    padding-top: var(--fr-spacing-4);
+    color: var(--fr-color-paper-ink);
+    background-color: var(--fr-color-ticket-stub-task);
+    border-top-left-radius: var(--fr-radius-pane);
+    border-bottom-left-radius: var(--fr-radius-pane);
+  }
+  .ui-task-card-main {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-task-card-main {
+    flex: 1 1 0%;
+    gap: var(--fr-spacing-3);
+    padding-top: var(--fr-spacing-4);
+    padding-bottom: var(--fr-spacing-4);
+    padding-left: var(--fr-spacing-4);
+    padding-right: var(--fr-spacing-4);
+    background-image: var(--fr-background-image-paper-ticket-task);
+    border-top-right-radius: var(--fr-radius-pane);
+    border-bottom-right-radius: var(--fr-radius-pane);
+  }
+  .ui-task-card-head {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-task-card-head {
+    width: 100%;
+  }
+  .ui-task-card-head:where(.ui-task-card-head--corner-menu) {
+    padding-right: var(--fr-spacing-8);
+  }
+  .ui-task-card-name-box {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-task-card-name-box {
+    width: 100%;
+  }
+  .ui-task-card-name-box:where(.ui-task-card-name-box--field-name) {
+    padding-bottom: var(--fr-spacing-1);
+    border-bottom-width: 2px;
+    border-color: var(--fr-color-paper-ink-light-muted);
+  }
+  .ui-task-card-name {
+    position: relative;
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-task-card-name {
+    font-size: var(--fr-text-display-small);
+    line-height: var(--fr-text-display-small--line-height);
+    letter-spacing: var(--fr-text-display-small--letter-spacing);
+    font-weight: var(--fr-text-display-small--font-weight);
+    font-weight: var(--fr-font-weight-bold);
+    color: var(--fr-color-paper-ink-light);
+  }
+  .ui-task-card-due {
+    position: relative;
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-task-card-due {
+    font-size: var(--fr-text-body);
+    line-height: var(--fr-text-body--line-height);
+    letter-spacing: var(--fr-text-body--letter-spacing);
+    font-weight: var(--fr-text-body--font-weight);
+    font-weight: var(--fr-font-weight-bold);
+    color: var(--fr-color-paper-ink-light);
+    margin-top: var(--fr-spacing-1);
+  }
+  .ui-task-card-due:where(.ui-task-card-due--line-late) {
+    color: var(--fr-color-paper-ink-late);
+  }
+  .ui-task-card-by {
+    position: relative;
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-task-card-by {
+    font-size: var(--fr-text-label);
+    line-height: var(--fr-text-label--line-height);
+    letter-spacing: var(--fr-text-label--letter-spacing);
+    font-weight: var(--fr-text-label--font-weight);
+    color: var(--fr-color-paper-ink-light-muted);
+  }
+  .ui-task-card-menu {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-task-card-menu {
+    position: absolute;
+    top: var(--fr-spacing-1);
+    right: var(--fr-spacing-1);
+  }
+  .ui-task-card-about {
+    position: relative;
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-task-card-about {
+    font-size: var(--fr-text-body);
+    line-height: var(--fr-text-body--line-height);
+    letter-spacing: var(--fr-text-body--letter-spacing);
+    font-weight: var(--fr-text-body--font-weight);
+    color: var(--fr-color-paper-ink-light);
+  }
+  .ui-task-card-asked {
+    position: relative;
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-task-card-asked {
+    font-size: var(--fr-text-label);
+    line-height: var(--fr-text-label--line-height);
+    letter-spacing: var(--fr-text-label--letter-spacing);
+    font-weight: var(--fr-text-label--font-weight);
+    color: var(--fr-color-paper-ink-light-muted);
+  }
+  .ui-task-card-asked:where(.ui-task-card-asked--line-late) {
+    color: var(--fr-color-paper-ink-late);
+  }
+  .ui-task-card-steps {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-task-card-steps {
+    width: 100%;
+    padding-top: var(--fr-spacing-2);
+    border-top-width: 1px;
+    border-color: var(--fr-color-paper-rule-night);
+  }
+  .ui-task-card-step {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-task-card-step {
+    width: 100%;
+    flex-direction: row;
+    align-items: center;
+    gap: var(--fr-spacing-3);
+    min-height: var(--fr-spacing-10);
+  }
+  .ui-task-card-step:where(.ui-task-card-step--step-bullet) {
+    min-height: var(--fr-spacing-7);
+    gap: var(--fr-spacing-2);
+  }
+  .ui-task-card-mark {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-task-card-mark {
+    width: var(--fr-spacing-5);
+    align-items: center;
+    justify-content: center;
+  }
+  .ui-task-card-mark:where(.ui-task-card-mark--step-bullet) {
+    width: var(--fr-spacing-2);
+  }
+  .ui-task-card-mark:where(.ui-task-card-mark--tick-held) {
+    opacity: var(--fr-opacity-disabled);
+  }
+  .ui-task-card-bullet {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-task-card-bullet {
+    width: var(--fr-spacing-1);
+    height: var(--fr-spacing-1);
+    border-radius: var(--fr-radius-full);
+    background-color: var(--fr-color-paper-ink-light-muted);
+  }
+  .ui-task-card-glyph {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-task-card-glyph {
+    width: var(--fr-spacing-5);
+    height: var(--fr-spacing-5);
+  }
+  .ui-task-card-pen {
+    stroke: var(--fr-color-paper-ink-light-muted);
+  }
+  .ui-task-card-step-box {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-task-card-step-box {
+    flex: 1 1 0%;
+  }
+  .ui-task-card-step-words {
+    position: relative;
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-task-card-step-words {
+    font-size: var(--fr-text-body);
+    line-height: var(--fr-text-body--line-height);
+    letter-spacing: var(--fr-text-body--letter-spacing);
+    font-weight: var(--fr-text-body--font-weight);
+    color: var(--fr-color-paper-ink-light);
+  }
+  .ui-task-card-step-words:where(.ui-task-card-step-words--step-done) {
+    color: var(--fr-color-paper-ink-light-muted);
+    text-decoration-line: line-through;
+  }
+  .ui-task-card-step-words:where(.ui-task-card-step-words--step-add) {
+    color: var(--fr-color-paper-ink-light-muted);
+  }
+}

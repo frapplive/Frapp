@@ -57,7 +57,7 @@ import { useViewerUserId } from "./use-user";
  * event with a role left to fill, the running vote on bids while names in it
  * wait on them (#7674), what the chapter's plan needs from an officer
  * (#8877), and their reminders. Worked out here once; each app draws them as
- * notes (`@repo/ui`'s `Note`).
+ * cards (`@repo/ui`'s `TaskCard`).
  */
 
 export type NeedsYouRead = components["schemas"]["NeedsYouDto"];

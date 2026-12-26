@@ -350,7 +350,7 @@ describe("New task and Edit on the phone", () => {
       expect(when().props.time).toBeNull();
     });
 
-    it("types Details on the note, which grows a line at a time", async () => {
+    it("types Details on the card, which grows a line at a time", async () => {
       await draw(<NewTaskScreen onClose={onClose} />);
       await type(TASK_FORM_LABELS.details, "Bins go out by 8\nBoth of them");
       expect(sheets()).toHaveLength(0);

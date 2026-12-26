@@ -2,7 +2,7 @@ import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { TASK_VIEW_WORDS } from "@repo/hooks/calendar-task-view";
 import type { TaskPage } from "@repo/hooks/use-task-page";
-import { TaskNote } from "@repo/ui/phone/task-note";
+import { OpenedTask } from "@repo/ui/phone/task-card";
 
 /**
  * A task's screen on the phone (#7007), web's `TaskPage`
@@ -159,7 +159,11 @@ vi.mock("@repo/hooks/use-chapters", async (importOriginal) => ({
 }));
 vi.mock("@repo/hooks/use-members", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/use-members")>()),
-  useMemberDisplayNames: () => ({ avatarTintFor: () => null }),
+  useMemberDisplayNames: () => ({
+    nameFor: () => null,
+    avatarFor: () => null,
+    avatarTintFor: () => null,
+  }),
 }));
 vi.mock("@repo/hooks/use-task-extensions", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/use-task-extensions")>()),
@@ -298,7 +302,7 @@ describe("a task's screen on the phone", () => {
     expect(text).toContain("Given by Tess Vaughn");
   });
 
-  it("ticks the box on its note as Mark done does, and says why it can't yet", async () => {
+  it("ticks its box as Mark done does, and says why it can't yet", async () => {
     const title = "Submit your spring housing form";
     state.page = ready({ proof_kind: "link" });
     await draw();
@@ -314,20 +318,20 @@ describe("a task's screen on the phone", () => {
     expect(state.markDone).toHaveBeenCalled();
   });
 
-  it("is peach once it is late", async () => {
-    state.page = ready({}, { late: true });
+  it("says it is late", async () => {
+    state.page = ready({}, { dueUrgent: true });
     await draw();
-    expect(tree!.root.findByType(TaskNote).props.late).toBe(true);
+    expect(tree!.root.findByType(OpenedTask).props.late).toBe(true);
     act(() => tree!.unmount());
     state.page = ready({});
     await draw();
-    expect(tree!.root.findByType(TaskNote).props.late).toBe(false);
+    expect(tree!.root.findByType(OpenedTask).props.late).toBe(false);
   });
 
   it("has no box on a task somebody else has to do", async () => {
     state.page = ready({ assignee_id: "sam" });
     await draw();
-    expect(tree!.root.findByType(TaskNote).props.box).toBeNull();
+    expect(tree!.root.findByType(OpenedTask).props.box).toBeNull();
     expect(
       labelled(TASK_VIEW_WORDS.tick("Submit your spring housing form")),
     ).toEqual([]);

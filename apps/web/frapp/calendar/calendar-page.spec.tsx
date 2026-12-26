@@ -1121,7 +1121,7 @@ describe("Tasks (#7004)", () => {
     expect(screen.queryByRole("link", { name: "Mine" })).toBeNull();
   });
 
-  it("puts what waits on an officer first, and folds a task given to many into one row", async () => {
+  it("puts what waits on an officer first, and folds a task given to many into one card", async () => {
     state.permissions = ["members:view", "tasks:manage"];
     state.tasks = [
       taskRead("t-done", "Wash the rags", {
@@ -1157,9 +1157,9 @@ describe("Tasks (#7004)", () => {
     await userEvent.pointer({ keys: "[MouseRight]", target: waiting });
     expect(await screen.findByRole("menuitem", { name: "Edit" })).toBeTruthy();
     await userEvent.keyboard("{Escape}");
-    expect(screen.getAllByRole("link", { name: "Housing form" })).toHaveLength(
-      1,
-    );
+    expect(
+      screen.getAllByRole("link", { name: /^Housing form, / }),
+    ).toHaveLength(1);
     expect(screen.getByText(/3 people/)).toBeTruthy();
   });
 
@@ -1200,13 +1200,12 @@ describe("Tasks (#7004)", () => {
     await openTasks();
     expect(headings()).toEqual(["This week", "Suggested"]);
     expect(
-      screen.getByRole("link", { name: "Chapter meeting" }),
+      screen.getByRole("link", { name: /^Chapter meeting, / }),
     ).toHaveAttribute("href", "/events?event=e-1");
     // Minutes with no event open on their own page (#7809).
-    expect(screen.getByRole("link", { name: "Exec meeting" })).toHaveAttribute(
-      "href",
-      "/events?meeting=m-2",
-    );
+    expect(
+      screen.getByRole("link", { name: /^Exec meeting, / }),
+    ).toHaveAttribute("href", "/events?meeting=m-2");
     expect(screen.getByText("December 1 · 1 suggested task")).toBeTruthy();
   });
 
@@ -1242,12 +1241,11 @@ describe("Tasks (#7004)", () => {
     state.meetings = [];
     await openTasks();
     expect(headings()).toContain("This time last year");
-    expect(screen.getByRole("link", { name: "Winter Formal" })).toHaveAttribute(
-      "href",
-      "/events?new=1&suggestion=ly-event",
-    );
     expect(
-      screen.getByRole("link", { name: "Book the formal venue" }),
+      screen.getByRole("link", { name: /^Winter Formal, / }),
+    ).toHaveAttribute("href", "/events?new=1&suggestion=ly-event");
+    expect(
+      screen.getByRole("link", { name: /^Book the formal venue, / }),
     ).toHaveAttribute("href", "/events?new=task&suggestion=ly-task");
     expect(
       screen.getByText(

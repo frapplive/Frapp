@@ -18,7 +18,7 @@ import {
   fromPickerOptions,
   FROM_JUST_YOU,
 } from "@repo/hooks/task-follower-choices";
-import { useStepsToWrite } from "@repo/hooks/note-steps";
+import { useStepsToWrite } from "@repo/hooks/task-steps";
 import type { TaskRowModel } from "@repo/hooks/task-page";
 import {
   TASK_WHO_FINDER_WORDS,
@@ -43,7 +43,7 @@ import {
 } from "@repo/hooks/use-task-form";
 import { TASK_PAGE_WORDS, useTaskPage } from "@repo/hooks/use-task-page";
 import { TASK_TITLE_MAX_LENGTH, type TaskProofKind } from "@repo/validation";
-import { TaskNote } from "@repo/ui/phone/task-note";
+import { OpenedTask } from "@repo/ui/phone/task-card";
 import {
   ChoiceRow,
   PickRow,
@@ -66,7 +66,7 @@ import { Screen } from "../ui/screen";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { toast } from "../ui/toast";
 import { DraftRestored, useUnsavedGuard } from "../ui/unsaved-guard";
-import { NoteSteps } from "./note-steps";
+import { TaskSteps } from "./task-steps";
 
 /** What the shared form (`@repo/hooks/use-task-form`) borrows from the phone. */
 function useTaskFormKit(): TaskFormKit {
@@ -89,7 +89,7 @@ export type TaskFormChat = SharedTaskFormChat & {
  * New task on the phone (R15Calendar, "New task on the phone: a row opens
  * its own picker"; cutover 3A9, #7008), web's `NewTaskPane`
  * (`apps/web/frapp/tasks/task-form.tsx`) as a pushed screen: the task's own
- * note to fill in, its name, details and steps, then People, Due, Repeats,
+ * card to fill in, its name, details and steps, then People, Due, Repeats,
  * Proof and Points, with Cancel and Give in the bar. Give stays grey until there is a name and someone
  * it's for. From Calendar's Tasks (`/task-new`) or chat's plus (`chat`).
  * What it does is `useNewTaskForm`, which web draws from too.
@@ -346,10 +346,12 @@ function TaskFormFrame({
       <View style={styles.form}>
         <View style={styles.inset}>
           {form.restored ? <DraftRestored onDiscard={form.onDiscard} /> : null}
-          <TaskNote
+          <OpenedTask
+            box="free"
             writing
             name={(at) => (
               <PaperField
+                on="task"
                 at={at}
                 role="displaySmall"
                 autoFocus={startsInName}
@@ -363,6 +365,7 @@ function TaskFormFrame({
               rows.details
                 ? (at) => (
                     <PaperField
+                      on="task"
                       breaks
                       at={at}
                       role="body"
@@ -377,8 +380,8 @@ function TaskFormFrame({
                 : null
             }
           >
-            {written.steps ? <NoteSteps {...written.steps} /> : null}
-          </TaskNote>
+            {written.steps ? <TaskSteps {...written.steps} /> : null}
+          </OpenedTask>
         </View>
         <ProblemLine problem={problemOf("title", "steps")} />
         <Group>

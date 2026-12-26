@@ -31,9 +31,9 @@ import { remindEntry } from "../chat/remind-entry";
 import { CouncilAnswerDialog } from "../council/council-answer-dialog";
 import { taskPagePath } from "../tasks/task-paths";
 import type { MenuEntry } from "../ui/menu";
-import { PressedNote } from "../ui/notes";
 import { pressAttributes } from "../ui/press-name";
 import { S, type SymbolIcon } from "../ui/symbol";
+import { PressedTask } from "../ui/task-card";
 import { errorToast, tellNoticeAs } from "../ui/toast";
 import { HomePlace } from "./home-place";
 import { QuietLine } from "./home-row";
@@ -70,20 +70,20 @@ const SAVE_FAILED = {
     }),
 };
 
-/** What a note's own actions say, or why one failed. */
+/** What a card's own actions say, or why one failed. */
 const sayWrite = tellNoticeAs("needs-you: line");
 const sayTicked = tellNoticeAs("needs-you: ticked");
 
 const NONE: readonly never[] = [];
 
-const NOTES_CLASS = "fr:flex fr:flex-col fr:gap-1.5 fr:py-1";
+const CARDS_CLASS = "fr:flex fr:flex-col fr:gap-1.5 fr:py-1";
 
 /**
  * The member's tasks that are due, the cards in chat they haven't answered,
  * a council's invite or a chapter's request to answer, the vote on bids
  * waiting on them, what the chapter's plan needs from an officer and their
- * reminders, soonest first (`useNeedsYou`), three until Show more, each a
- * note. A task and a reminder have a box to tick, and a right click hides a
+ * reminders, soonest first (`useNeedsYou`), three until Show more, each the
+ * card a task has. A task and a reminder have a box to tick, and a right click hides a
  * card or moves a reminder.
  */
 export function NeedsYou() {
@@ -214,19 +214,24 @@ export function NeedsYou() {
     const { row } = drawn;
     const address = addressOf(row);
     return (
-      <PressedNote
+      <PressedTask
+        small
         key={row.key}
         track={KIND[row.kind].track}
         icon={KIND[row.kind].icon}
         title={row.title}
         line={row.detail}
         late={row.kind === "task" && row.late && !drawn.done}
-        box={needsYouBox(drawn, {
-          due,
-          held,
-          tick: ticks.tick,
-          clear: writes.clear,
-        })}
+        box={
+          needsYouBox(drawn, {
+            due,
+            held,
+            tick: ticks.tick,
+            clear: writes.clear,
+          }) ??
+          // One's own task that takes more than a press.
+          (row.kind === "task" ? "open" : null)
+        }
         menu={menuOf(row, due)}
         warm={address ? warmsAddress(address) : undefined}
         onOpen={
@@ -252,7 +257,7 @@ export function NeedsYou() {
           />
           {folded ? null : (
             <>
-              <div className={NOTES_CLASS}>
+              <div className={CARDS_CLASS}>
                 {rows.map((drawn) => draw(drawn, true))}
               </div>
               {more > 0 ? (
@@ -280,7 +285,7 @@ export function NeedsYou() {
                 </QuietLine>
               ) : null}
               {ahead ? (
-                <div className={NOTES_CLASS}>
+                <div className={CARDS_CLASS}>
                   {reminders.map((row) => draw({ row, done: false }, false))}
                 </div>
               ) : null}

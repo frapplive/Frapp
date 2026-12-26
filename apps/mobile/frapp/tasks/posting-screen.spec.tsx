@@ -151,7 +151,7 @@ function ready(over: Partial<Extract<PostingPage, { status: "ready" }>> = {}) {
     posting,
     due: "Due Friday, December 18",
     dueUrgent: false,
-    meta: `Anyone in the chapter · ${POSTING_PAGE_WORDS.canClaim(12)}`,
+    meta: "Anyone in the chapter",
     who: "Anyone in the chapter",
     labels: [],
     canManage: false,
@@ -244,7 +244,7 @@ describe("a posting's screen on the phone", () => {
     const text = screenText(tree!);
     expect(text).toContain("Stock the pantry");
     expect(text).toContain("Due Friday, December 18");
-    expect(text).toContain(POSTING_PAGE_WORDS.canClaim(12));
+    expect(text).toContain("Anyone in the chapter");
     expect(text).toContain("Top shelf first");
     expect(text).toContain("Buy the cans");
   });

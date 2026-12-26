@@ -762,11 +762,15 @@ export const size = {
   ticketEndPictureRoom: 112,
   ticketEndPictureMenuRoom: 128,
   /**
-   * A note (`packages/ui/src/note`): how tall a strip is at least, and one of
-   * two that stand side by side.
+   * A task's card (`packages/ui/src/task-card`): how tall one is at least, the
+   * end that says whose it is, and the button on its other end. `Small` is one
+   * in a sidebar.
    */
-  note: 68,
-  noteSquare: 142,
+  taskCard: 68,
+  taskCardSmall: 48,
+  taskStub: 56,
+  taskStubSmall: 36,
+  taskTake: 76,
   /** One of the four statuses you pick from (the phone's Status). */
   statusChoice: 92,
   /**

@@ -1,7 +1,7 @@
 import { Text, View } from "react-native";
 import { phoneLook } from "../look/phone";
 import { labelLook } from "./label.look";
-import { labelPicks, type LabelProps, type LabelWord } from "./label.model";
+import { labelPicks, type LabelProps, type LabelsProps } from "./label.model";
 
 const ui = phoneLook(labelLook);
 
@@ -15,12 +15,12 @@ export function Label(props: LabelProps) {
   );
 }
 
-/** What something is, in a word each, on a sheet. */
-export function Labels({ labels }: { labels: readonly LabelWord[] }) {
+/** What something is, in a word each. */
+export function Labels({ labels, on }: LabelsProps) {
   return (
     <View {...ui("row")}>
       {labels.map((label) => (
-        <Label key={label.word} {...label} />
+        <Label key={label.word} {...label} on={on} />
       ))}
     </View>
   );

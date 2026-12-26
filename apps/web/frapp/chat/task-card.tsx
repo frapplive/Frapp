@@ -3,21 +3,19 @@
 import type { TaskPayload } from "@repo/chat-core/cards";
 import { TASK_ACTION_LABELS } from "@repo/hooks";
 import { useChatTaskCard } from "@repo/hooks/use-chat-task-card";
-import { CHAT_CARD_WORDS } from "@repo/validation";
-import { ChatCard } from "@repo/ui/web/chat-card";
 import { taskPagePath } from "../tasks/task-paths";
-import { Button } from "../ui/button";
-import { cn } from "../ui/cn";
-import { EmojiText } from "../ui/emoji";
-import { errorToast } from "../ui/toast";
+import { PressedTask, TaskFace } from "../ui/task-card";
+import { tellNoticeAs } from "../ui/toast";
 import { usePaidWriteHold } from "./chapter-modules";
-import { CardLine, CardLink, CardTitle, CardType } from "../ui/message-card";
 import type { RowKit } from "./row-kit";
 
+const notify = tellNoticeAs("task-card: line");
+
 /**
- * A task posted in a conversation (R6Cards), and the one step the viewer can
- * take from here (`useChatTaskCard`, the rules web and the phone share). What
- * takes more than a press opens the task's page.
+ * A task posted in a conversation: the card a task has everywhere, and the one
+ * step the viewer can take from here (`useChatTaskCard`, the rules web and the
+ * phone share). What takes more than a press is on the task's page, which the
+ * card opens.
  */
 export function TaskCard({
   payload,
@@ -29,68 +27,42 @@ export function TaskCard({
   confirmed: boolean;
   kit: RowKit;
 }) {
-  const card = useChatTaskCard({
+  const { lead, line, late, label, opens, confirm } = useChatTaskCard({
     payload,
     confirmed,
     viewerId: kit.viewerId,
     nameOf: kit.nameOf,
     hold: usePaidWriteHold(),
-    onFailed: (line) => errorToast({ line }),
+    notify,
   });
-
   return (
-    <ChatCard>
-      <CardType>{card.type}</CardType>
-      <CardTitle text={payload.title} />
-      <div className="fr:mt-1 fr:flex fr:items-center fr:gap-3">
-        <CardLine className="fr:min-w-0 fr:flex-1">
-          <EmojiText text={card.assignedTo} />
-          {card.due ? (
-            <>
-              {" · "}
-              <span className={cn(card.due.overdue && "fr:text-bad")}>
-                {card.due.text}
-              </span>
-            </>
-          ) : null}
-          {card.facts ? ` · ${card.facts}` : null}
-        </CardLine>
-        {card.start ? (
-          <Button
-            size="small"
-            unmet={card.unmet}
-            pending={card.pending}
-            onClick={card.start}
-          >
-            {TASK_ACTION_LABELS.start}
-          </Button>
-        ) : null}
-        {card.complete ? (
-          <Button
-            size="small"
-            unmet={card.unmet}
-            pending={card.pending}
-            onClick={card.complete}
-          >
-            {TASK_ACTION_LABELS.complete}
-          </Button>
-        ) : null}
-        {card.confirm ? (
-          <Button
-            size="small"
-            unmet={card.unmet}
-            pending={card.pending}
-            onClick={card.confirm}
-          >
-            {TASK_ACTION_LABELS.confirm}
-          </Button>
-        ) : null}
-        {card.onPage ? (
-          <CardLink href={taskPagePath(payload.task_id)}>
-            {CHAT_CARD_WORDS.openTask}
-          </CardLink>
-        ) : null}
-      </div>
-    </ChatCard>
+    <div className="fr:mt-1.5 fr:max-w-dialog">
+      <PressedTask
+        track="Chat task"
+        title={payload.title}
+        line={line}
+        label={label}
+        late={late}
+        box={
+          lead.kind === "box"
+            ? (lead.box ?? (lead.done ? "done" : "open"))
+            : null
+        }
+        lead={
+          lead.kind === "face" ? (
+            <TaskFace userId={lead.userId} name={lead.name} />
+          ) : undefined
+        }
+        take={
+          confirm && {
+            ...confirm,
+            word: TASK_ACTION_LABELS.confirm,
+            label: `${TASK_ACTION_LABELS.confirm} ${payload.title}`,
+            track: "Confirm",
+          }
+        }
+        href={opens ? taskPagePath(payload.task_id) : undefined}
+      />
+    </div>
   );
 }

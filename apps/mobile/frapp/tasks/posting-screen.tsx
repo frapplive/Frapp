@@ -11,7 +11,7 @@ import {
   usePostingWhoDraft,
   type PostingPage as PostingPageData,
 } from "@repo/hooks/posting-page";
-import { NoteStep, TaskNote } from "@repo/ui/phone/task-note";
+import { OpenedTask, TaskStep } from "@repo/ui/phone/task-card";
 import { moreLabel, type TaskWho } from "@repo/validation";
 import { asRoute } from "@/lib/href";
 import { PickRow } from "../calendar/form-rows";
@@ -28,7 +28,7 @@ import { Screen } from "../ui/screen";
 import { LinkButton, SectionHeader } from "../ui/section-header";
 import { EmptyLine, ErrorCard } from "../ui/states";
 import { tellAs, toast } from "../ui/toast";
-import { NOTE_NAME_AWAY, useTopName } from "../ui/way-back";
+import { TASK_NAME_AWAY, useTopName } from "../ui/way-back";
 import { ConfirmStep } from "./task-sheets";
 
 type Ready = Extract<PostingPageData, { status: "ready" }>;
@@ -37,7 +37,7 @@ type Ready = Extract<PostingPageData, { status: "ready" }>;
  * A task up for grabs on its own screen (#7840), `/posting?posting=<id>`,
  * pushed from Calendar's Tasks' Up for grabs row: web's
  * `tasks/posting-page.tsx` with its words in its order. It is a task's
- * note; Claim for whoever may take it; for a manager (`tasks:manage`), Who
+ * card; Claim for whoever may take it; for a manager (`tasks:manage`), Who
  * can claim (saved once its bubble is put away), Assign (one pick hands it
  * over), Edit (the task form's `posting` mode) and Take it down under the
  * ⋯, asked first. What it says is `usePostingPage`.
@@ -146,7 +146,7 @@ function PostingScreenBody({
   busy,
 }: {
   page: PostingPageData;
-  /** The posting's ⋯, on its note. */
+  /** The posting's ⋯, on its card. */
   more: readonly MenuEntry[];
   onBack: () => void;
   onWho: (posting: Ready["posting"], who: TaskWho | null) => void;
@@ -191,7 +191,7 @@ function PostingScreenBody({
   }
 }
 
-/** The posting as a task's note with no box yet, its steps a list to read. */
+/** The posting as a task nobody has yet, its steps a list to read. */
 function OpenedPosting({
   page: { posting, labels, due, dueUrgent, meta },
   more,
@@ -199,21 +199,18 @@ function OpenedPosting({
   page: Ready;
   more: readonly MenuEntry[];
 }) {
-  useTopName(posting.title, NOTE_NAME_AWAY);
+  useTopName(posting.title, TASK_NAME_AWAY);
   return (
     <View style={styles.inset}>
-      <TaskNote
+      <OpenedTask
+        box="free"
         name={posting.title}
         due={due}
-        urgent={dueUrgent}
+        late={dueUrgent}
         by={meta}
         menu={
           more.length > 0 ? (
-            <HeaderMenu
-              surface="paper"
-              label={moreLabel(posting.title)}
-              entries={more}
-            />
+            <HeaderMenu label={moreLabel(posting.title)} entries={more} />
           ) : null
         }
         about={posting.description}
@@ -221,10 +218,10 @@ function OpenedPosting({
       >
         {posting.subtask_titles.length > 0
           ? posting.subtask_titles.map((step, index) => (
-              <NoteStep key={`${index}-${step}`} step="bullet" words={step} />
+              <TaskStep key={`${index}-${step}`} step="bullet" words={step} />
             ))
           : null}
-      </TaskNote>
+      </OpenedTask>
     </View>
   );
 }

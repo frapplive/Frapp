@@ -12,7 +12,6 @@ import {
 } from "@repo/hooks";
 import { useWarmRecord } from "@repo/hooks/place-reads";
 import { CHANNELS_HOME_WORDS } from "@repo/validation";
-import { type NoteSize } from "@repo/ui/phone/note";
 import { CouncilAnswerSheet } from "../council/council-answer-sheet";
 import { usePaidWriteHold } from "../chat/chapter-modules";
 import { REMIND_TIMES } from "../chat/when-times";
@@ -26,15 +25,14 @@ import {
 } from "../shell/places";
 import { useHomeReads } from "../shell/use-home-reads";
 import { type Box, openBeside } from "../ui/beside";
-import { PressedNote } from "../ui/notes";
-import type { PaperAction } from "../ui/paper";
 import type { SymbolName } from "../ui/symbol";
+import { type CardAction, PressedTask } from "../ui/task-card";
 import { tellNoticeAs } from "../ui/toast";
 import { WhenMenu, type WhenStep } from "../ui/when-menu";
 
 type Kind = NeedsYouRow["kind"];
 
-/** Each kind of note's symbol, and the name its press is recorded under. */
+/** Each kind of card's symbol, and the name its press is recorded under. */
 const KIND: Record<Kind, { symbol: SymbolName; track: string }> = {
   task: { symbol: "task", track: "Needs you task" },
   "bid-vote": { symbol: "vote", track: "Needs you bid vote" },
@@ -50,12 +48,12 @@ const KIND: Record<Kind, { symbol: SymbolName; track: string }> = {
   reminder: { symbol: "remind", track: "Needs you reminder" },
 };
 
-/** What a note's own actions say, or why one failed. */
+/** What a card's own actions say, or why one failed. */
 const sayWrite = tellNoticeAs("needs-you: line");
 const sayTicked = tellNoticeAs("needs-you: ticked");
 
 /**
- * Where a note goes; `null` for a reminder in a channel they have left, and
+ * Where a card goes; `null` for a reminder in a channel they have left, and
  * for a council's invite or a chapter's request, which are answered here.
  */
 function pathOf(row: NeedsYouRow): string | null {
@@ -85,13 +83,13 @@ function pathOf(row: NeedsYouRow): string | null {
 }
 
 /**
- * What needs the member (`useNeedsYou`, one rule with web), as notes: a task
- * and a reminder have a box to tick, and what somebody else asks is a
- * white slip. A note opens its thing, a hold hides a card or
- * moves a reminder, and what a note opens in place is in `sheets`, drawn once
- * beside them.
+ * What needs the member (`useNeedsYou`, one rule with web), each as the card a
+ * task has: a task and a reminder have a box to tick, and what somebody else
+ * asks says what it is. A card opens its thing, a hold hides one or moves a
+ * reminder, and what a card opens in place is in `sheets`, drawn once beside
+ * them.
  */
-export function useNotes(onOpenPath: (path: string) => void) {
+export function useNeedsCards(onOpenPath: (path: string) => void) {
   const { tasks, events, known } = useHomeReads();
   const list = useNeedsYou({ tasks, events });
   const reads = useNeedsYouState({ tasks });
@@ -101,17 +99,14 @@ export function useNotes(onOpenPath: (path: string) => void) {
   const council = useCouncilAnswer(sayWrite);
   const held = usePaidWriteHold().hold !== null;
   const warm = useWarmRecord();
-  // Remind me later: the reminder it is for, and the note its times open by.
+  // Remind me later: the reminder it is for, and the card its times open by.
   const [moving, setMoving] = useState<{
     messageId: string;
     beside: Box;
     step: Exclude<WhenStep, null>;
   } | null>(null);
 
-  const menuOf = (
-    row: NeedsYouRow,
-    due: boolean,
-  ): PaperAction[] | undefined => {
+  const menuOf = (row: NeedsYouRow, due: boolean): CardAction[] | undefined => {
     if (!("messageId" in row)) return undefined;
     const path = pathOf(row);
     const open = () => {
@@ -140,8 +135,8 @@ export function useNotes(onOpenPath: (path: string) => void) {
       {
         label: CHANNELS_HOME_WORDS.remindLater,
         icon: "remind",
-        onSelect: (note) =>
-          openBeside(note, (beside) =>
+        onSelect: (card) =>
+          openBeside(card, (beside) =>
             setMoving({ messageId: row.messageId, beside, step: "times" }),
           ),
       },
@@ -158,24 +153,27 @@ export function useNotes(onOpenPath: (path: string) => void) {
     ];
   };
 
-  const draw = (drawn: DrawnNeedsYou, size: NoteSize, due: boolean) => {
+  const draw = (drawn: DrawnNeedsYou, due: boolean) => {
     const { row } = drawn;
     const path = pathOf(row);
     return (
-      <PressedNote
+      <PressedTask
         key={row.key}
         track={KIND[row.kind].track}
         title={row.title}
         line={row.detail}
         late={row.kind === "task" && row.late && !drawn.done}
         symbol={KIND[row.kind].symbol}
-        box={needsYouBox(drawn, {
-          due,
-          held,
-          tick: ticks.tick,
-          clear: writes.clear,
-        })}
-        size={size}
+        box={
+          needsYouBox(drawn, {
+            due,
+            held,
+            tick: ticks.tick,
+            clear: writes.clear,
+          }) ??
+          // One's own task that takes more than a press.
+          (row.kind === "task" ? "open" : null)
+        }
         menu={menuOf(row, due)}
         onPressIn={
           row.kind === "task"
@@ -194,7 +192,7 @@ export function useNotes(onOpenPath: (path: string) => void) {
   };
 
   return {
-    /** Whether the reads behind the notes are in. */
+    /** Whether the reads behind the cards are in. */
     state: known ? reads : ("coming" as const),
     /** What to read again, where `state` is `missing`. */
     missing,
@@ -202,9 +200,8 @@ export function useNotes(onOpenPath: (path: string) => void) {
     due: ticks.rows,
     /** Reminders still to come. */
     ahead: list?.reminders ?? NONE,
-    drawDue: (drawn: DrawnNeedsYou, size: NoteSize) => draw(drawn, size, true),
-    drawAhead: (row: NeedsYouRow, size: NoteSize) =>
-      draw({ row, done: false }, size, false),
+    drawDue: (drawn: DrawnNeedsYou) => draw(drawn, true),
+    drawAhead: (row: NeedsYouRow) => draw({ row, done: false }, false),
     sheets: (
       <>
         <WhenMenu

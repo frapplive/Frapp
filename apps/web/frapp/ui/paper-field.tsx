@@ -4,17 +4,24 @@ import { useLayoutEffect, useRef, type ComponentPropsWithRef } from "react";
 import { cn } from "./cn";
 import { growField } from "./grow-field";
 
-/** The field draws nothing of its own: the paper it is on is its box. */
+/** The field draws nothing of its own: what it is on is its box. */
 const PAPER_FIELD_CLASS =
-  "fr:m-0 fr:block fr:max-h-field-area-tall fr:w-full fr:resize-none fr:border-0 fr:bg-transparent fr:p-0 fr:font-sans fr:caret-paper-ink fr:outline-none fr:placeholder:text-paper-ink-muted";
+  "fr:m-0 fr:block fr:max-h-field-area-tall fr:w-full fr:resize-none fr:border-0 fr:bg-transparent fr:p-0 fr:font-sans fr:outline-none";
+
+/** The ink on each, and the quieter one of what isn't typed yet. */
+const PEN_CLASSES = {
+  sheet: "fr:caret-paper-ink fr:placeholder:text-paper-ink-muted",
+  task: "fr:caret-paper-ink-light fr:placeholder:text-paper-ink-light-muted",
+} as const;
 
 /**
- * Typing on a sheet of paper, in the words' own place and dress (`at`): a new
- * event's name on its ticket, a step on its note. Long words wrap. The
+ * Typing on a card, in the words' own place and dress (`at`): a new event's
+ * name on its ticket, a step on its task. Long words wrap. The
  * phone's `ui/paper-field.tsx` on web.
  */
 export function PaperField({
   at: atClass,
+  on = "sheet",
   breaks = false,
   value,
   onChange,
@@ -27,6 +34,8 @@ export function PaperField({
   "value" | "onChange" | "rows" | "className" | "aria-label"
 > & {
   at: string;
+  /** A white sheet, or a task's dark card. */
+  on?: keyof typeof PEN_CLASSES;
   /** Enter starts a new line. */
   breaks?: boolean;
   value: string;
@@ -60,7 +69,7 @@ export function PaperField({
           event.preventDefault();
         }
       }}
-      className={cn(atClass, PAPER_FIELD_CLASS)}
+      className={cn(atClass, PAPER_FIELD_CLASS, PEN_CLASSES[on])}
     />
   );
 }

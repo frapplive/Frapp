@@ -5,7 +5,6 @@ import { useErrorCardRecord } from "@repo/hooks/error-card-record";
 import { canTryAgain, errorCopy } from "@repo/hooks/error-copy";
 import { ERROR_CARD_WORDS } from "@repo/validation";
 import { color, radius, size, space, text } from "@repo/theme/phone";
-import { type NoteSize } from "@repo/ui/phone/note";
 import { Button } from "./button";
 import { useOwnInset } from "./edge";
 import { Symbol } from "./symbol";
@@ -228,13 +227,13 @@ export function SkeletonTicket({
   );
 }
 
-/** Two notes that are loading: side by side, or strips one under another. */
-export function SkeletonNotes({ size: step = "square" }: { size?: NoteSize }) {
-  const strip = step === "strip";
+/** Tasks' cards that are loading, one under another. */
+export function SkeletonTasks({ count = 2 }: { count?: number }) {
   return (
-    <View style={[styles.notes, strip && styles.strips]}>
-      <View style={[styles.note, strip && styles.strip]} />
-      <View style={[styles.note, strip && styles.strip]} />
+    <View style={styles.tasks}>
+      {Array.from({ length: count }, (_, card) => (
+        <View key={card} style={styles.task} />
+      ))}
     </View>
   );
 }
@@ -377,20 +376,12 @@ const styles = StyleSheet.create({
     backgroundColor: color.fillHover,
   },
   faceStrip: { width: size.faceStrip, height: size.faceStrip },
-  notes: {
-    flexDirection: "row",
-    gap: space[3.5],
-    paddingTop: space[3],
-    paddingHorizontal: size.screenInset,
-  },
-  note: {
-    flex: 1,
-    height: size.noteSquare,
+  tasks: { gap: space[2.5], paddingHorizontal: size.screenInset },
+  task: {
+    height: size.taskCard,
     borderRadius: radius.group,
-    backgroundColor: color.raised,
+    backgroundColor: color.fillHover,
   },
-  strips: { flexDirection: "column", gap: space[4] },
-  strip: { flex: 0, height: size.note },
   ticketNext: { height: size.ticketNext },
   ticketSmall: { height: size.ticketSmall },
   leadCircle: {

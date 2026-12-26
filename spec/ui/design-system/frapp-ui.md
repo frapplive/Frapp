@@ -335,7 +335,7 @@ A row shows the first one or two of a set, such as a member's roles, and then a 
 `DaySection`, Calendar first: things filed by day.
 
 - A day's name is a heading over its things, with its date beside it: "Today", "Friday, January 1". A day with nothing on it isn't there, except today.
-- An event is a [`Ticket`](#ticket), each on its own. Tasks between two of them are [`Note`](#note)s laid out by `PaperGrid`, and `dayRuns` in `@repo/hooks` splits a day into the two, in the day's own order. One overdue task is drawn as itself; more are one note that counts them.
+- An event is a [`Ticket`](#ticket) and a task a [`TaskCard`](#taskcard), one under another in the day's own order. One overdue task is drawn as itself; more are one card that counts them.
 - What each day lists, and in what order, is `@repo/hooks/calendar-view`, read by both apps.
 
 ### Ticket
@@ -351,14 +351,15 @@ An event as paper: `Ticket` in [`packages/ui/src/ticket`](../../../packages/ui/s
 - `small` is one in web's sidebar and over Messages on the phone, with no picture: what is on or next. A council's says whose it is by the letters on its mark ("IFC").
 - The ticket holds no press. Each screen puts its link, menu and focus ring around it, and the open event keeps a ring on web.
 
-### Note
+### TaskCard
 
-What waits on someone, or is up for grabs, as a slip of paper: `Note` in [`packages/ui/src/note`](../../../packages/ui/src/note), drawn from one look on web and the phone ([#9142](https://github.com/frapplive/Frapp/issues/9142)). It lies straight, with nothing clipped, taped or folded on it: the look keeps the paper and leaves out the craft supplies (Paul, 2026-12-25: "Keep it feeling like Frapp, but also not so so scrapbookey").
+A task, the ticket's sibling: `TaskCard` in [`packages/ui/src/task-card`](../../../packages/ui/src/task-card), drawn from one look on web and the phone ([#9143](https://github.com/frapplive/Frapp/issues/9143)). It is the one shape a task has: on the Tasks page, on Calendar, in what needs you, in a conversation, and opened. (Paul, 2026-12-26: "Events have had a consistent look across the board which is good, but tasks, not really.") There is no note, pad or white sheet for one.
 
-- What is yours to do is yellow, with a box to tick; a reminder still to come has one too, which takes it back. What somebody else asks of you is a white slip, what kind of thing it is drawn on it, and no box: it opens. One past its day is peach, its line in rust.
-- `strip` stands alone, and one under another on the phone's Needs you; `square` beside another, and `small` in web's sidebar.
-- A task anyone may take is a white slip with a Claim button along its foot (`take`). Someone who may see it but not claim it gets the slip with no button, and one that can't be claimed right now has it greyed (`held`). The caller's press lies over the button and no further, so the rest of the paper still opens the task.
-- The note holds no press. Each screen puts its box's press, its link, its menu and its focus ring around it, and a tick can be undone where it was made.
+- Its end is cream and says whose it is: a box to tick when it is yours, a dashed one when it is anyone's, and a face when it is somebody else's, or several faces at the far end when it was given to many. What isn't a task but waits on you the same way (a poll, a bid vote, a council's invite) is the same card with what kind of thing it is on the cream.
+- The rest is charcoal: its name, and one line saying when it is wanted or who is asking. One past its day says so in a warm red. One that is done is struck through.
+- One anyone may take has a gold Claim (`take`), and one an officer can sign off from a conversation has Confirm. One that can't be pressed right now is greyed (`held`), and a press says why. Someone who may only see it gets the card with no button.
+- Cards stand one under another, never two across. `small` is one in web's sidebar.
+- The card holds no press. Each app's `ui/task-card.tsx` puts its link, its box, its button, its menu and its focus ring over it (`PressedTask`), and a tick can be undone where it was made.
 
 ### EventTicket
 
@@ -371,17 +372,17 @@ An event opened: `EventTicket` in [`packages/ui/src/event-ticket`](../../../pack
 - On web, someone who may edit the event changes its name, when, where and details on the ticket, where they are read.
 - A line on its way is held at its own size (`"coming"`, or `"comingShare"` with the track it will have), so nothing under it moves.
 
-### TaskNote
+### OpenedTask
 
-A task opened: `TaskNote` in [`packages/ui/src/task-note`](../../../packages/ui/src/task-note), and `NoteStep` for each of its steps. It is the top of a task's page and of one up for grabs, and what New task and Edit task fill in.
+A task opened: `OpenedTask`, in the same folder, and `TaskStep` for each of its steps. It is the same card, taller: the top of a task's page and of one up for grabs, and what New task and Edit task fill in.
 
-- Its box is there when it is yours to do, and ticks it as Mark done does; what it waits for (a photo, a link) is under the note. One somebody else has is a note with no box.
-- Then the name, when it is due, who gave it, what it is about, and its printed words. One that is late is peach, its due line in rust, and says how late it is in a word.
-- Its steps are under a line across the note, each with a box, or a bullet on a note nobody has taken. A step that is done is struck through. Someone who may change the task adds one on the last line, and takes one off with the cross at its end. The boxes are faint for someone who may read the steps but not tick them.
+- Its box is there when it is yours to do, and ticks it as Mark done does; what it waits for (a photo, a link) is under the card. One somebody else has shows their face.
+- Then the name, when it is due, who gave it ("Given by you to Ryan Castellano" on one somebody else has), what it is about, and its printed words. One that is late says how late in a word, and its due line is the warm red.
+- Its steps are under a line across the card, each with a box, or a bullet on a task nobody has taken. A step that is done is struck through. Someone who may change the task adds one on the last line, and takes one off with the cross at its end. The boxes are faint for someone who may read the steps but not tick them.
 
 ### Label
 
-A word printed on a sheet: `Label` and `Labels` in [`packages/ui/src/label`](../../../packages/ui/src/label). An event's and a task's facts are words, not symbols (Required, 10 points, Photo needed), and one that went badly is in rust, one that went well in green.
+A word printed on a ticket or a task's card: `Label` and `Labels` in [`packages/ui/src/label`](../../../packages/ui/src/label). An event's and a task's facts are words, not symbols (Required, 10 points, Photo needed), and one that went badly is in rust, one that went well in green.
 
 ### PaperChip
 
@@ -396,11 +397,9 @@ The calendar on the wall: `Wall` in [`packages/ui/src/wall`](../../../packages/u
 - Today's number is in rust, and the day picked has a ring drawn by hand. The list starts from the day picked. Turning a page picks nothing, so the list stays put.
 - The days are one Tab stop on web, which the arrows move about in.
 
-### Pad
+### Box
 
-One's own tasks, on a yellow pad: `Pad`, `PadHeading` and `PadLine` in [`packages/ui/src/pad`](../../../packages/ui/src/pad). A line is one task, with a box to tick and when it is wanted. One that is late is in rust, and one just ticked is struck through and stays a moment, with Undo. What waits on an officer is a [`Note`](#note), and other people's tasks are rows.
-
-`Box` ([`packages/ui/src/box`](../../../packages/ui/src/box)) is the box a note and a pad have, and `PaperBox` in `@repo/hooks` is what its press says and does.
+`Box` ([`packages/ui/src/box`](../../../packages/ui/src/box)) is the box a task's card and its steps have, and `PaperBox` in `@repo/hooks` is what its press says and does.
 
 ### NameCard
 
@@ -417,10 +416,10 @@ Under the card: on your Profile, `Figures` ([`packages/ui/src/figures`](../../..
 
 ### MessageCard
 
-A card posted in a conversation (an event, a poll, a task, posted minutes, and since #7590 a sign-up, Find a time, a form, points, hours, a role picker, a rush candidate and an announcement, and since #5985 the day's sign-ups; a posted Ask answer is drawn without the frame, as text to read), drawn inside its message under the sender's line (R6Cards, #6450; minutes R15Meetings, #7285).
+A card posted in a conversation (an event, a poll, a task, posted minutes, and since #7590 a sign-up, Find a time, a form, points, hours, a role picker, a rush candidate and an announcement, and since #5985 the day's sign-ups; a posted Ask answer is drawn without the frame, as text to read, and a task is its own [`TaskCard`](#taskcard)), drawn inside its message under the sender's line (R6Cards, #6450; minutes R15Meetings, #7285).
 `ChatCard` (`packages/ui/src/chat-card/`) is the frame: the raised surface with a hairline edge and group corners, no wider than a dialog (`max-w-dialog`, 420), with an event type's colour as a stripe down the left (`plain` for a type with none).
 `flush` takes its padding away for a card that is a list (the day's sign-ups): the rows are `Row`s running edge to edge, under a title that keeps the card's own inset.
-Inside it, in order: `CardType` (the type line, "Event · Brotherhood"), `CardTitle` (the member's own words), `CardLine` (facts or a state, quiet), and `CardLink` (where the card goes for what it doesn't do itself: Open event, Open task, Open on minutes).
+Inside it, in order: `CardType` (the type line, "Event · Brotherhood"), `CardTitle` (the member's own words), `CardLine` (facts or a state, quiet), and `CardLink` (where the card goes for what it doesn't do itself: Open event, Open on minutes).
 It is the one place a box goes around content in a list: a card is a thing someone posted, not a row, so "A row is never wrapped in a card" (§ Row) doesn't reach it.
 A poll's options each lead with a `ChoiceMark` (#8070): round on a poll that takes one pick, square on one that takes any (`choice_mode: "multi"`), empty as a ring and ticked as the main button's white with a dark tick once the viewer picked it, as a `Checkbox`'s box is drawn; a closed, sending or Polls-off card keeps the marks, dimmed. The card's words, the type line's "Poll · Pick any" among them, are in [`spec/behavior/chat/README.md`](../../behavior/chat/README.md). To a screen reader the options are a radio group or a group of checkboxes named by the question, each its own Tab stop with no arrow keys between them, because a press is a vote.
 A Find a time's times (#9181) each have three `AnswerMark`s ([`packages/ui/src/answer-mark`](../../../packages/ui/src/answer-mark)), Yes, If needed and No, under one set of headings: a small round button that fills in its answer's colour when it holds the viewer's. Its touch target is 44 though it is drawn at 32. The time beside them opens who gave which answer, so names never crowd the card.
@@ -547,7 +546,7 @@ On the phone every photo viewer is `PhotoPages` (`ui/photo-pages.tsx`, #8280; iO
 
 A name with no box, then one row for each property, each opening its choices where it is. The same rows in the same order on both apps.
 The commit names the thing ("Create event") and sits in the header on web. On the phone it is in the bar, after a worded Cancel (§ Bar); a sheet's form has it at the sheet's foot.
-An event's and a task's form is the paper it makes: the name is written on the [ticket](#eventticket) or the [note](#tasknote), with a new event's type or a new task's details and steps, and the rows are under it. The ticket takes the type's colour and picture as they are picked. The form's name is only for a screen reader.
+An event's and a task's form is the thing it makes: the name is written on the [ticket](#eventticket) or the [task's card](#openedtask), with a new event's type or a new task's details and steps, and the rows are under it. The ticket takes the type's colour and picture as they are picked. The form's name is only for a screen reader.
 On web an event's name, when, where and details change on its page, where they are read. Its whole form, behind the "...", has one Save.
 
 ### Field
@@ -730,7 +729,7 @@ The top of a phone screen ([#9141](https://github.com/frapplive/Frapp/issues/914
 
 - It is the first thing in the page, so it goes away under the clock as the page is read, and the clock keeps the ground behind it (`TopShade`), so nothing is read through the island. On an opened page the name comes back small in the middle of that line as its own goes, level with Back, so a page that scrolls only a little is never left without it.
 - Nothing in it is on glass or a fill. At the end of the name's row are the "...", a status mark while there is something to say, and at most one symbol about the whole page (Resources' Google Drive).
-- An event and a task have their paper for their top (§ EventTicket, § TaskNote) and no other title. Their "..." is in the paper's corner, and the name comes back small beside Back once the paper's own is past.
+- An event has its ticket for its top and a task its card (§ EventTicket, § OpenedTask), and no other title. Their "..." is in its corner, and the name comes back small beside Back once its own is past.
 - Any other record's own name is its page's, a meeting's say. What it is and when come under it. The name takes as many lines as it needs, and the buttons stay by the first.
 - A place has its own picture at the end of its name (`picture`, one of `PICTURES`): a mailbox for Messages, a camera for Photos. A record, a form and the Calendar's own views, whose tickets carry theirs, have none. The narrowest phones and very large words leave it out, so the name keeps the line. A name with a word under it is at the picture's top, and stays there when the word goes (a search looks everywhere); one without sits level with the picture.
 - A menu of one row is that row's own button, never a "..." of one; a greyed or a red row keeps its menu.

@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState, type ReactNode } from "react";
 import { taskProofRefusal, useMemberDisplayNames, useNow } from "@repo/hooks";
-import { useNoteSteps } from "@repo/hooks/note-steps";
+import { useTaskSteps } from "@repo/hooks/task-steps";
 import { failureLine } from "@repo/hooks/error-copy";
 import { loneMenuRow } from "@repo/hooks/event-menu";
 import {
@@ -21,7 +21,7 @@ import {
 } from "@repo/hooks/use-task-page";
 import {
   EMPTY_TASK_PROOF,
-  taskNoteBox,
+  openedTaskBox,
   taskPersonMenuEntries,
   useMarkDoneWithProof,
   useTakeOffTask,
@@ -38,7 +38,7 @@ import {
 } from "@repo/hooks/task-page";
 import type { PaperBox } from "@repo/hooks/paper-box";
 import { taskNudgeWaits } from "@repo/hooks/use-task-nudges";
-import { TaskNote } from "@repo/ui/web/task-note";
+import { OpenedTask } from "@repo/ui/web/task-card";
 import { moreLabel, TASK_NUDGE_WORDS } from "@repo/validation";
 import { useAskAboutRow } from "../ask/ask-from";
 import { useCalendarMoves } from "../calendar/calendar-moves";
@@ -52,12 +52,12 @@ import { MoreMenu, type MenuEntry } from "../ui/menu";
 import { RecordBars } from "../ui/record-bars";
 import { PaneHeader } from "../ui/pane-header";
 import { Pane, PaneBody, usePaneWidth } from "../ui/pane";
-import { BoxPress } from "../ui/paper";
 import { Group, Row } from "../ui/row";
 import { LinkButton, SectionHeader } from "../ui/section-header";
 import { EmptyLine, ErrorCard } from "../ui/states";
 import { StatusSymbol } from "../ui/status-symbol";
 import { S } from "../ui/symbol";
+import { BoxPress, TaskFace } from "../ui/task-card";
 import { actionFailure, useFailureToast } from "../ui/failure-toast";
 import { errorToast, toast } from "../ui/toast";
 import {
@@ -66,8 +66,8 @@ import {
   DeclineDialog,
   SendBackDialog,
 } from "./task-dialogs";
-import { NoteSteps } from "./note-steps";
 import { useTaskMenu } from "./task-menu";
+import { TaskSteps } from "./task-steps";
 import { HandedIn, OpenableTaskPhoto, ProofFields } from "./task-proof";
 import {
   CALENDAR_TASKS_PATH,
@@ -330,7 +330,7 @@ function ReadyBody({
   });
   return (
     <>
-      <OpenedNote page={page} tick={proof.tick} />
+      <TaskOnTop page={page} tick={proof.tick} />
       {page.sentBack ? (
         <section
           aria-label={TASK_PAGE_WORDS.sentBackToYou}
@@ -390,36 +390,40 @@ function ReadyBody({
 }
 
 /**
- * The task as its note, opened: the box that is theirs to tick, its name,
- * when it is due, who gave it, its details, and its steps. The name is the
- * header's `h1` too, read aloud there, so here it is drawn only.
+ * The task as its card, opened: the box that is theirs to tick, or who has
+ * it, its name, when it is due, who gave it, its details, and its steps. The
+ * name is the header's `h1` too, read aloud there, so here it is drawn only.
  */
-function OpenedNote({ page, tick }: { page: Ready; tick: PaperBox | null }) {
+function TaskOnTop({ page, tick }: { page: Ready; tick: PaperBox | null }) {
   const { task } = page;
   return (
-    <TaskNote
-      box={taskNoteBox(page)}
-      over={
-        tick ? <BoxPress box={tick} className="fr:top-1 fr:size-touch" /> : null
+    <OpenedTask
+      box={openedTaskBox(page)}
+      lead={
+        task.groupId || !task.assigneeId ? (
+          <S.people aria-hidden="true" className="fr:size-icon" />
+        ) : (
+          <TaskFace userId={task.assigneeId} />
+        )
       }
+      over={tick ? <BoxPress over="corner" box={tick} /> : null}
       name={(atClass) => (
         <p aria-hidden="true" className={atClass}>
           {task.title}
         </p>
       )}
       due={page.due}
-      urgent={page.dueUrgent}
-      late={page.late}
+      late={page.dueUrgent}
       by={page.meta}
       about={task.description}
       labels={page.labels}
-      lines={page.moreTimeLines.map(({ text, tone }) => ({
+      asked={page.moreTimeLines.map(({ text, tone }) => ({
         text,
         bad: tone === "danger",
       }))}
     >
-      {page.steps ? <TaskSteps taskId={task.id} steps={page.steps} /> : null}
-    </TaskNote>
+      {page.steps ? <LiveSteps taskId={task.id} steps={page.steps} /> : null}
+    </OpenedTask>
   );
 }
 
@@ -427,7 +431,7 @@ function OpenedNote({ page, tick }: { page: Ready; tick: PaperBox | null }) {
  * Its steps (#7914): the assignee or an officer ticks one, and an officer
  * (`tasks:manage`) adds and removes them.
  */
-function TaskSteps({
+function LiveSteps({
   taskId,
   steps,
 }: {
@@ -436,7 +440,7 @@ function TaskSteps({
 }) {
   const { hold } = usePaidWriteHold();
   return (
-    <NoteSteps {...useNoteSteps(taskId, steps, { hold, notify: toast })} />
+    <TaskSteps {...useTaskSteps(taskId, steps, { hold, notify: toast })} />
   );
 }
 

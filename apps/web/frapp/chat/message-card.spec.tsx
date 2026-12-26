@@ -4,6 +4,8 @@ import type { ReactNode } from "react";
 import { VirtuosoMockContext } from "react-virtuoso";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ChatMessage } from "@repo/chat-core/types";
+import { TASK_ACTION_LABELS } from "@repo/hooks/task-card";
+import { TASK_VIEW_WORDS } from "@repo/hooks/calendar-task-view";
 import { CHAT_CARD_WORDS, recordMentionToken } from "@repo/validation";
 import { resetEmojiChoicesForTests } from "./emoji-choices";
 import { MessageRow, type RowKit } from "./message-row";
@@ -99,7 +101,10 @@ vi.mock("@repo/hooks/use-tasks", async (importOriginal) => ({
     data.taskIds.push(id);
     return { data: id ? data.task : undefined };
   },
-  useUpdateTaskStatus: () => ({ mutate: data.updateStatus, isPending: false }),
+  useUpdateTaskStatus: () => ({
+    mutateAsync: data.updateStatus,
+    isPending: false,
+  }),
   useConfirmTask: () => ({ mutate: data.confirmTask, isPending: false }),
 }));
 vi.mock("@repo/hooks", async (importOriginal) => ({
@@ -165,7 +170,7 @@ beforeEach(() => {
   data.offline = false;
   data.attendanceIds = [];
   data.taskIds = [];
-  data.updateStatus.mockReset();
+  data.updateStatus.mockReset().mockResolvedValue(undefined);
   data.confirmTask.mockReset();
   data.documentRead = undefined;
 });
@@ -602,6 +607,7 @@ const TASK_PAYLOAD = {
 function liveTask(overrides: Record<string, unknown> = {}) {
   return {
     id: "t1",
+    title: "Wash the kitchen rags",
     status: "TODO",
     stored_status: "TODO",
     points_awarded: false,
@@ -613,18 +619,27 @@ function liveTask(overrides: Record<string, unknown> = {}) {
   };
 }
 
+const TITLE = TASK_PAYLOAD.title;
+const THEIRS = { ...TASK_PAYLOAD, assignee_user_id: "someone" };
+const CONFIRM = `${TASK_ACTION_LABELS.confirm} ${TITLE}`;
+/** The card, as the link that opens it, or the button of one that opens nothing. */
+const taskCard = (role: "link" | "button" = "link") =>
+  screen.getByRole(role, { name: new RegExp(`^${TITLE}, `) });
+const tick = () =>
+  screen.getByRole("checkbox", { name: TASK_VIEW_WORDS.tick(TITLE) });
+
 describe("the task card", () => {
-  it("draws its title, whose it is, what done needs and its points", () => {
+  it("draws its title, what done needs and its points, and says whose it is", () => {
     data.task = liveTask();
     draw(message({ kind: "task", payload: TASK_PAYLOAD }));
-    expect(screen.getByText("Task · To do")).toBeTruthy();
-    expect(screen.getByText("Wash the kitchen rags")).toBeTruthy();
-    expect(
-      screen.getByText("For you · A photo when done · 5 points"),
-    ).toBeTruthy();
+    expect(screen.getByText(TITLE)).toBeTruthy();
+    expect(screen.getByText("A photo when done · 5 points")).toBeTruthy();
+    expect(taskCard().getAttribute("aria-label")).toBe(
+      `${TITLE}, For you, A photo when done · 5 points`,
+    );
   });
 
-  it("says how far through its subtasks, and drops what done needs once done", () => {
+  it("says how far through its subtasks, and that it is done once it is", () => {
     data.task = liveTask({
       subtasks: [
         { id: "s1", title: "a", done_at: "2026-11-29T17:00:00Z" },
@@ -633,9 +648,7 @@ describe("the task card", () => {
     });
     draw(message({ kind: "task", payload: TASK_PAYLOAD }));
     expect(
-      screen.getByText(
-        "For you · 1 of 2 subtasks · A photo when done · 5 points",
-      ),
+      screen.getByText("1 of 2 subtasks · A photo when done · 5 points"),
     ).toBeTruthy();
     cleanup();
 
@@ -643,197 +656,85 @@ describe("the task card", () => {
       status: "COMPLETED",
       stored_status: "COMPLETED",
       completed_at: "2026-11-29T18:00:00Z",
+      points_awarded: true,
     });
     draw(message({ kind: "task", payload: TASK_PAYLOAD }));
-    expect(screen.getByText("For you · 5 points")).toBeTruthy();
+    expect(screen.getByText("Confirmed · 5 points")).toBeTruthy();
   });
 
-  it("says the task's points in the chapter's word (#7551)", () => {
+  it("names whom it is for now, and its points now, in the chapter's word (#7551)", () => {
     pointWords.current = { point: "merit", points: "merits" };
     try {
       data.task = liveTask({ assignee_id: "b", point_reward: 1 });
       data.permissions = ["tasks:manage"];
       draw(message({ kind: "task", payload: TASK_PAYLOAD }));
-      expect(
-        screen.getByText("For Person b · A photo when done · 1 merit"),
-      ).toBeTruthy();
+      expect(taskCard().getAttribute("aria-label")).toBe(
+        `${TITLE}, For Person b, A photo when done · 1 merit`,
+      );
     } finally {
       pointWords.current = { point: "point", points: "points" };
     }
   });
 
-  it("names whom it is for now, and its points now, after an officer's edit", () => {
-    data.permissions = ["tasks:manage"];
-    data.task = liveTask({ assignee_id: "b", point_reward: 10 });
-    draw(message({ kind: "task", payload: TASK_PAYLOAD }));
-    expect(
-      screen.getByText("For Person b · A photo when done · 10 points"),
-    ).toBeTruthy();
-  });
-
-  it("sends your task that needs a photo to its page to mark it done", () => {
-    data.task = liveTask({
-      status: "IN_PROGRESS",
-      stored_status: "IN_PROGRESS",
-    });
-    draw(message({ kind: "task", payload: TASK_PAYLOAD }));
-    expect(screen.queryByRole("button", { name: "Mark done" })).toBeNull();
-    expect(
-      screen.getByRole("link", { name: CHAT_CARD_WORDS.openTask }),
-    ).toHaveProperty("href", expect.stringContaining("task=t1"));
-  });
-
-  it("sends a task that was sent back to its page, where the reason is", () => {
-    data.task = liveTask({
-      status: "IN_PROGRESS",
-      stored_status: "IN_PROGRESS",
-      proof_kind: "none",
-      sent_back_at: "2026-11-30T12:00:00Z",
-      sent_back_reason: "the rags are still dirty",
-    });
-    draw(message({ kind: "task", payload: TASK_PAYLOAD }));
-    expect(screen.queryByRole("button", { name: "Mark done" })).toBeNull();
-    expect(
-      screen.getByRole("link", { name: CHAT_CARD_WORDS.openTask }),
-    ).toBeTruthy();
-  });
-
-  it("lets an officer reach someone else's task until its points are paid", () => {
-    data.permissions = ["tasks:manage"];
-    data.task = liveTask({ assignee_id: "someone" });
-    draw(
-      message({
-        kind: "task",
-        payload: { ...TASK_PAYLOAD, assignee_user_id: "someone" },
-      }),
-    );
-    for (const name of ["Start", "Mark done", "Confirm"]) {
-      expect(screen.queryByRole("button", { name })).toBeNull();
-    }
-    expect(
-      screen.getByRole("link", { name: CHAT_CARD_WORDS.openTask }),
-    ).toBeTruthy();
-    cleanup();
-
-    data.task = liveTask({ assignee_id: "someone", points_awarded: true });
-    draw(
-      message({
-        kind: "task",
-        payload: { ...TASK_PAYLOAD, assignee_user_id: "someone" },
-      }),
-    );
-    expect(
-      screen.queryByRole("link", { name: CHAT_CARD_WORDS.openTask }),
-    ).toBeNull();
-  });
-
-  it("starts your task with a press", async () => {
+  it("opens your task on its page, where one that needs a photo is marked done", () => {
     data.task = liveTask();
     draw(message({ kind: "task", payload: TASK_PAYLOAD }));
-    await userEvent.click(screen.getByRole("button", { name: "Start" }));
-    expect(data.updateStatus).toHaveBeenCalledWith(
-      { id: "t1", body: { status: "IN_PROGRESS" } },
-      expect.anything(),
-    );
+    expect(screen.queryByRole("checkbox")).toBeNull();
+    expect(taskCard().getAttribute("href")).toBe("/events?task=t1");
   });
 
-  it("offers nothing on someone else's task, and doesn't read it", () => {
+  it("opens nothing on someone else's task, and doesn't read it", () => {
     data.task = liveTask({ assignee_id: "someone" });
-    draw(
-      message({
-        kind: "task",
-        payload: { ...TASK_PAYLOAD, assignee_user_id: "someone" },
-      }),
+    draw(message({ kind: "task", payload: THEIRS }));
+    expect(taskCard("button").getAttribute("aria-label")).toBe(
+      `${TITLE}, For Devin Okafor, 5 points`,
     );
-    expect(screen.getByText("Task")).toBeTruthy();
-    expect(screen.getByText(/^For Devin Okafor · 5 points$/)).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Start" })).toBeNull();
+    expect(taskCard("button").getAttribute("aria-disabled")).toBe("true");
     expect(data.taskIds.every((id) => id === "")).toBe(true);
   });
 
-  it("offers nothing on a task already done", () => {
-    data.task = liveTask({
-      status: "COMPLETED",
-      stored_status: "COMPLETED",
-      points_awarded: true,
+  it("is ticked with a press when it needs no proof", async () => {
+    data.task = liveTask({ proof_kind: "none" });
+    draw(message({ kind: "task", payload: TASK_PAYLOAD }));
+    await userEvent.click(tick());
+    expect(data.updateStatus).toHaveBeenLastCalledWith({
+      id: "t1",
+      body: { status: "COMPLETED" },
     });
-    draw(message({ kind: "task", payload: TASK_PAYLOAD }));
-    expect(screen.getByText("Task · Confirmed")).toBeTruthy();
-    for (const name of ["Start", "Mark done", "Confirm"]) {
-      expect(screen.queryByRole("button", { name })).toBeNull();
-    }
+    expect(data.toast).toHaveBeenCalledWith(
+      expect.objectContaining({ line: TASK_VIEW_WORDS.markedDone }),
+    );
+    expect(
+      screen.getByRole("checkbox", { name: TASK_VIEW_WORDS.untick(TITLE) }),
+    ).toBeChecked();
   });
 
-  it("offers nothing until the task is read, or while Tasks is off", () => {
-    draw(message({ kind: "task", payload: TASK_PAYLOAD }));
-    expect(screen.queryByRole("button", { name: "Start" })).toBeNull();
-    cleanup();
-
-    data.task = liveTask();
-    data.chapter = { enabled_modules: { tasks: false } };
-    draw(message({ kind: "task", payload: TASK_PAYLOAD }));
-    expect(screen.queryByRole("button", { name: "Start" })).toBeNull();
-  });
-
-  it("holds Start back while offline", async () => {
-    data.task = liveTask();
+  it("says why it can't be ticked while offline", async () => {
+    data.task = liveTask({ proof_kind: "none" });
     data.offline = true;
     draw(message({ kind: "task", payload: TASK_PAYLOAD }));
-    const start = screen.getByRole("button", { name: "Start" });
-    expect(start.getAttribute("aria-disabled")).toBe("true");
-    await userEvent.click(start);
+    await userEvent.click(tick());
     expect(data.updateStatus).not.toHaveBeenCalled();
-  });
-
-  it("marks a task that needs no proof done with a press", async () => {
-    data.task = liveTask({
-      status: "IN_PROGRESS",
-      stored_status: "IN_PROGRESS",
-      proof_kind: "none",
-    });
-    draw(message({ kind: "task", payload: TASK_PAYLOAD }));
-    await userEvent.click(screen.getByRole("button", { name: "Mark done" }));
-    expect(data.updateStatus).toHaveBeenCalledWith(
-      { id: "t1", body: { status: "COMPLETED" } },
-      expect.anything(),
+    expect(data.toast).toHaveBeenCalledWith(
+      expect.objectContaining({ line: CHAT_CARD_WORDS.offline }),
     );
   });
 
-  it("says why a refused press failed, in the card's words when the server says nothing better", async () => {
-    data.task = liveTask();
+  it("can't be ticked in a chat only chapter", async () => {
+    data.task = liveTask({ proof_kind: "none" });
+    data.chapter = { enabled_modules: {}, chat_only: true };
     draw(message({ kind: "task", payload: TASK_PAYLOAD }));
-    await userEvent.click(screen.getByRole("button", { name: "Start" }));
-    const [, options] = data.updateStatus.mock.calls[0] as [
-      unknown,
-      { onError: (error: unknown) => void },
-    ];
-    options.onError(new Error("boom"));
-    expect(data.toast).toHaveBeenCalledWith({
-      line: CHAT_CARD_WORDS.startFailed,
-      tone: "error",
-    });
+    await userEvent.click(tick());
+    expect(data.updateStatus).not.toHaveBeenCalled();
   });
 
-  it("holds the buttons while the chapter loads", async () => {
-    data.task = liveTask();
+  it("holds its box while the chapter loads", () => {
+    data.task = liveTask({ proof_kind: "none" });
     data.chapter = undefined;
     data.chapterPending = true;
     data.chapterFetch = "fetching";
     draw(message({ kind: "task", payload: TASK_PAYLOAD }));
-    const start = screen.getByRole("button", { name: "Start" });
-    expect(start.getAttribute("aria-busy")).toBe("true");
-    await userEvent.click(start);
-    expect(data.updateStatus).not.toHaveBeenCalled();
-  });
-
-  it("holds Start back in a chat only chapter", async () => {
-    data.task = liveTask();
-    data.chapter = { enabled_modules: {}, chat_only: true };
-    draw(message({ kind: "task", payload: TASK_PAYLOAD }));
-    const start = screen.getByRole("button", { name: "Start" });
-    expect(start.getAttribute("aria-disabled")).toBe("true");
-    await userEvent.click(start);
-    expect(data.updateStatus).not.toHaveBeenCalled();
+    expect(tick()).toBeDisabled();
   });
 
   it("confirms someone else's task that needed no proof with a press", async () => {
@@ -844,23 +745,17 @@ describe("the task card", () => {
       stored_status: "COMPLETED",
       proof_kind: "none",
     });
-    draw(
-      message({
-        kind: "task",
-        payload: { ...TASK_PAYLOAD, assignee_user_id: "someone" },
-      }),
-    );
-    await userEvent.click(screen.getByRole("button", { name: "Confirm" }));
+    draw(message({ kind: "task", payload: THEIRS }));
+    await userEvent.click(screen.getByRole("button", { name: CONFIRM }));
     expect(data.confirmTask).toHaveBeenCalledWith("t1", expect.anything());
     const [, options] = data.confirmTask.mock.calls[0] as [
       unknown,
       { onError: (error: unknown) => void },
     ];
     options.onError(new Error("boom"));
-    expect(data.toast).toHaveBeenCalledWith({
-      line: CHAT_CARD_WORDS.confirmFailed,
-      tone: "error",
-    });
+    expect(data.toast).toHaveBeenCalledWith(
+      expect.objectContaining({ line: CHAT_CARD_WORDS.confirmFailed }),
+    );
   });
 
   it("sends an officer to the task's page to look at a photo before confirming", () => {
@@ -870,18 +765,9 @@ describe("the task card", () => {
       status: "COMPLETED",
       stored_status: "COMPLETED",
     });
-    draw(
-      message({
-        kind: "task",
-        payload: { ...TASK_PAYLOAD, assignee_user_id: "someone" },
-      }),
-    );
-    expect(screen.queryByRole("button", { name: "Confirm" })).toBeNull();
-    expect(
-      screen
-        .getByRole("link", { name: CHAT_CARD_WORDS.openTask })
-        .getAttribute("href"),
-    ).toBe("/events?task=t1");
+    draw(message({ kind: "task", payload: THEIRS }));
+    expect(screen.queryByRole("button", { name: CONFIRM })).toBeNull();
+    expect(taskCard().getAttribute("href")).toBe("/events?task=t1");
   });
 });
 
@@ -1050,23 +936,6 @@ describe("every other card", () => {
 });
 
 describe("emoji in people's names (#6796)", () => {
-  it("draws a task's assignee in Noto, keeping the characters", () => {
-    data.task = liveTask({ assignee_id: "sam" });
-    draw(
-      message({
-        kind: "task",
-        payload: {
-          ...TASK_PAYLOAD,
-          assignee_user_id: "sam",
-          assignee_name: "Sam 🏈",
-        },
-      }),
-    );
-    const line = screen.getByText(/Sam/);
-    expect(line).toHaveTextContent("Sam 🏈");
-    expect(emojiSources(line)).toEqual([notoPath("🏈")]);
-  });
-
   it("draws an audit line's actor in Noto, keeping the characters", () => {
     draw(
       message({

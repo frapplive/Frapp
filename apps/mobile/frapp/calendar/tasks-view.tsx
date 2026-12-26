@@ -1,6 +1,6 @@
 import { router } from "expo-router";
 import type { ReactNode } from "react";
-import { Pressable, StyleSheet, View } from "react-native";
+import { StyleSheet, View } from "react-native";
 import { useMemberDisplayNames } from "@repo/hooks";
 import {
   TASK_VIEW_WORDS,
@@ -15,42 +15,32 @@ import { useWarmRecord } from "@repo/hooks/place-reads";
 import type { TaskRowModel } from "@repo/hooks/task-page";
 import { lingerInView, useTaskTicks } from "@repo/hooks/task-ticks";
 import {
-  taskBlocks,
+  taskColumns,
   taskBox,
   taskRowLead,
   tasksEmptyPlace,
   useNudgeAll,
   useTaskRowClaim,
   useTasksViewSection,
-  type TaskBlock,
+  type PlacedSection,
 } from "@repo/hooks/use-tasks-view";
-import type { PaperBox } from "@repo/hooks/paper-box";
-import { Note, noteSize, type NoteSize } from "@repo/ui/phone/note";
-import { Pad, PadHeading, PadLine, PadMore } from "@repo/ui/phone/pad";
 import { asRoute } from "@/lib/href";
 import { usePaidWriteHold } from "../chat/chapter-modules";
 import { minutesOpeningRoute } from "../resources/open-file";
-import { LastYearRowView } from "./last-year";
-import { WaitingNote } from "./waiting-note";
+import { LastYearCard } from "./last-year";
+import { WaitingCard } from "./waiting-card";
 import { postingPath, taskPath } from "../shell/places";
 import { useTaskRowMenu } from "../tasks/task-menu";
 import { ConfirmStep } from "../tasks/task-sheets";
 import { size, space } from "@repo/theme/phone";
 import { TasksBars } from "./calendar-bars";
-import { CircleButton, TaskCircle } from "../ui/day-list";
-import { emojiText } from "../ui/emoji";
 import { EmptyPlace } from "../ui/empty-place";
 import { Face, FaceStack } from "../ui/face";
-import { useHoverWord } from "../ui/hover-word";
 import { useInFront } from "../ui/in-front";
-import { BoxPress, PaperGrid, PressedPaper } from "../ui/paper";
-import { pressState, pressTag } from "../ui/press-name";
-import { Group, Row } from "../ui/row";
 import { LinkButton, SectionHeader } from "../ui/section-header";
-import { useAccent } from "../ui/provider";
 import { ScrolledTo } from "../ui/scrolled-to";
 import { ErrorCard } from "../ui/states";
-import { Symbol } from "../ui/symbol";
+import { PressedTask, TaskFace, TaskStack } from "../ui/task-card";
 import { dismissToast, errorToast, tellNoticeAs, toast } from "../ui/toast";
 
 const TOASTS = { toast, errorToast, dismissToast };
@@ -62,21 +52,19 @@ function openTask(taskId: string) {
 
 /**
  * What the Tasks page lists on the phone (#7004, #9143), web's
- * `calendar/tasks-view.tsx` in one column: for an officer, Waiting on you as
- * notes, then one's own on a pad with a box to tick, or other people's
- * as rows, then what anyone may take, as offers. What each scope lists is
- * `calendarTaskView` (`@repo/hooks/calendar-task-view`) and what a section is
- * drawn as is `taskBlocks`. Everything opens its own screen and keeps at most
- * one other press: the tick on one's own task, or Claim. A Suggested row opens
- * its minutes' event, where the suggestion card decides each one; a This time
- * last year row opens the form filled in from it, its "..." dismissing it
- * (`last-year.tsx`).
+ * `calendar/tasks-view.tsx` in one column: every task a card, under what it
+ * waits for. What each scope lists is `calendarTaskView`
+ * (`@repo/hooks/calendar-task-view`). Everything opens its own screen and
+ * keeps at most one other press: the tick on one's own task, or Claim. A
+ * Suggested one opens its minutes' event, where the suggestion card decides
+ * each; a This time last year one opens the form filled in from it, its "..."
+ * dismissing it (`last-year.tsx`).
  *
  * `posting` (`?posting=<id>`, #7713) is one up for grabs to hold, as web's:
- * its note has a ring round it and is selected, its section opens whole, and
+ * its card has a ring round it and is selected, its section opens whole, and
  * the screen scrolls to it once.
  *
- * The tick saves at once with Undo, and the line stays, ticked, for a moment
+ * The tick saves at once with Undo, and the card stays, ticked, for a moment
  * before it leaves (`useTaskTicks`, Paul 2026-12-15); a done one's box takes
  * it back.
  */
@@ -122,13 +110,13 @@ export function TasksView({
       />
     );
   }
-  const { main, aside } = taskBlocks(sections);
+  const { main, aside } = taskColumns(sections);
   return (
-    <View style={styles.blocks}>
-      {[...main, ...aside].map((block) => (
-        <Block
-          key={block.key}
-          block={block}
+    <View style={styles.sections}>
+      {[...main, ...aside].map((placed) => (
+        <Tasks
+          key={placed.section.key}
+          {...placed}
           scope={scope}
           ticks={ticks}
           claims={claims}
@@ -145,26 +133,6 @@ type Shared = {
   claims: ReturnType<typeof useTaskRowClaim>;
   posting?: string;
 };
-type InBlock = Shared & TaskBlock["sections"][number];
-
-function Block({ block, ...shared }: Shared & { block: TaskBlock }) {
-  if (block.look === "pad") {
-    return (
-      <View style={styles.inset}>
-        <Pad>
-          {block.sections.map((on) => (
-            <PadSection key={on.section.key} {...shared} {...on} />
-          ))}
-        </Pad>
-      </View>
-    );
-  }
-  const on = block.sections[0]!;
-  if (block.look === "notes") return <Waiting {...shared} {...on} />;
-  if (block.look === "offers") return <Offers {...shared} {...on} />;
-  return <Rows {...shared} {...on} />;
-}
-
 /** Nudge all on the Overdue heading under All (`useNudgeAll`). */
 function NudgeAll({ nudge }: { nudge: TaskNudgeAll }) {
   const hold = usePaidWriteHold();
@@ -219,266 +187,128 @@ function Section({
   );
 }
 
-/** What waits on an officer, whose it is on each. */
-function Waiting({ section, scope }: InBlock) {
-  const { rows, more } = useTasksViewSection(section, scope, undefined);
-  return (
-    <Section section={section} more={more}>
-      <PaperGrid>
-        {rows.flatMap((row) =>
-          row.kind === "task" ? (
-            <WaitingNote
-              key={row.key}
-              waiting={{
-                taskId: row.taskId,
-                title: row.title,
-                line: row.meta,
-                from: row.face,
-              }}
-              size={noteSize(rows.length)}
-            />
-          ) : (
-            []
-          ),
-        )}
-      </PaperGrid>
-    </Section>
-  );
-}
-
-/** A heading on the pad, and the lines under it. */
-function PadSection({ section, at, scope, ticks }: InBlock) {
-  const { rows, more } = useTasksViewSection(section, scope, undefined);
-  return (
-    <View>
-      <PadHeading count={section.count} late={section.key === "mine:overdue"}>
-        {section.title}
-      </PadHeading>
-      {rows.map((row, index) =>
-        row.kind === "task" ? (
-          <TaskLine
-            key={row.key}
-            row={row}
-            onTick={(task) =>
-              void ticks.tick(task, { row, section, sectionAt: at, index })
-            }
-            onUntick={(task) => ticks.untickRow(row.key, task)}
-          />
-        ) : null,
-      )}
-      {more ? (
-        <PressedPaper
-          track="tasks-view: show fewer"
-          title={more.label}
-          onOpen={more.toggle}
-        >
-          <PadMore>{more.label}</PadMore>
-        </PressedPaper>
-      ) : null}
-    </View>
-  );
-}
-
-type TaskRow = Extract<TaskViewRow, { kind: "task" }>;
-
-/**
- * One's own task on the pad: a hold is its menu (#8003), and its box marks it
- * done, or a done one not done. One that asks for proof has a box with no
- * press of its own: the line opens it.
- */
-function TaskLine({
-  row,
-  onTick,
-  onUntick,
-}: {
-  row: TaskRow;
-  onTick: (task: TaskRowModel) => void;
-  onUntick: (task: TaskRowModel) => void;
-}) {
-  const warm = useWarmRecord();
-  const held = usePaidWriteHold().hold !== null;
-  const menu = useTaskRowMenu(row.taskId, false, row.tick ? onTick : undefined);
-  const lead = taskRowLead(row, true);
-  return (
-    <PressedPaper
-      track="Tasks own task"
-      title={row.title}
-      label={[row.title, row.meta].filter(Boolean).join(", ")}
-      menu={menu}
-      onPressIn={() => warm({ kind: "task", id: row.taskId })}
-      onOpen={() => openTask(row.taskId)}
-      over={
-        lead.kind === "tick" && !held ? (
-          <BoxPress box={taskBox(lead, lead.done ? onUntick : onTick)} />
-        ) : null
-      }
-    >
-      <PadLine
-        title={emojiText(row.title, "body")}
-        when={row.meta || undefined}
-        late={row.overdue}
-        box={row.done ? "done" : "open"}
-      />
-    </PressedPaper>
-  );
-}
-
-/** What anyone may take, as offers. */
-function Offers({ section, scope, claims, posting }: InBlock) {
+/** A section's cards. */
+function Tasks({
+  section,
+  at,
+  scope,
+  ticks,
+  claims,
+  posting,
+}: Shared & PlacedSection) {
   const { rows, more } = useTasksViewSection(section, scope, posting);
   return (
     <Section section={section} more={more}>
-      <PaperGrid>
-        {rows.flatMap((row) => {
-          if (row.kind !== "open") return [];
-          const held = isHeldPosting(row, posting);
-          return (
-            <ScrolledTo key={row.key} when={held} style={styles.one}>
-              <Offer
-                row={row}
-                claims={claims}
-                held={held}
-                size={noteSize(rows.length)}
-              />
-            </ScrolledTo>
-          );
+      <TaskStack>
+        {rows.map((row, index) => {
+          switch (row.kind) {
+            case "open": {
+              const held = isHeldPosting(row, posting);
+              return (
+                <ScrolledTo key={row.key} when={held}>
+                  <OpenCard row={row} claims={claims} held={held} />
+                </ScrolledTo>
+              );
+            }
+            case "suggested":
+              return <SuggestedCard key={row.key} row={row} />;
+            case "last-year":
+              return <LastYearCard key={row.key} row={row} />;
+            case "group":
+              return <GroupCard key={row.key} row={row} />;
+            case "task":
+              return section.key === "waiting" ? (
+                <WaitingCard
+                  key={row.key}
+                  waiting={{
+                    taskId: row.taskId,
+                    title: row.title,
+                    line: row.meta,
+                    from: row.face,
+                  }}
+                />
+              ) : (
+                <PersonCard
+                  key={row.key}
+                  row={row}
+                  onTick={(task) =>
+                    void ticks.tick(task, {
+                      row,
+                      section,
+                      sectionAt: at,
+                      index,
+                    })
+                  }
+                  onUntick={(task) => ticks.untickRow(row.key, task)}
+                />
+              );
+          }
         })}
-      </PaperGrid>
+      </TaskStack>
     </Section>
   );
 }
 
-type OpenTaskRow = Extract<TaskViewRow, { kind: "open" }>;
+type RowOf<Kind extends TaskViewRow["kind"]> = Extract<
+  TaskViewRow,
+  { kind: Kind }
+>;
 
 /**
  * One up for grabs. It opens its own screen (#7840), where a manager hands it
  * to someone, changes who may claim it, edits it or takes it down; its
  * button claims it, for whoever may.
  */
-function Offer({
+function OpenCard({
   row,
   claims,
   held,
-  size,
 }: {
-  row: OpenTaskRow;
+  row: RowOf<"open">;
   claims: Shared["claims"];
   /** The one a link named. */
   held: boolean;
-  size: NoteSize;
 }) {
   const { hold } = usePaidWriteHold();
-  const pending = claims.claimingId === row.openTaskId;
   return (
-    <PressedPaper
+    <PressedTask
       track="Tasks up for grabs"
       title={row.title}
-      label={[row.title, row.meta].filter(Boolean).join(", ")}
+      line={row.meta}
+      box="free"
       current={held}
       onOpen={() => router.push(asRoute(postingPath(row.openTaskId)))}
-      style={styles.one}
-      over={
-        row.canClaim ? (
-          <ClaimPress
-            title={row.title}
-            unmet={hold}
-            pending={pending}
-            onClaim={() => claims.claim(row.openTaskId)}
-          />
-        ) : null
+      take={
+        row.canClaim
+          ? {
+              word: TASK_VIEW_WORDS.claim,
+              label: TASK_VIEW_WORDS.claimIt(row.title),
+              track: "Claim",
+              unmet: hold,
+              pending: claims.claimingId === row.openTaskId,
+              onPress: () => claims.claim(row.openTaskId),
+            }
+          : null
       }
-    >
-      <Note
-        title={emojiText(row.title, "title")}
-        line={row.meta}
-        take={row.canClaim ? TASK_VIEW_WORDS.claim : undefined}
-        held={hold !== null || pending}
-        size={size}
-      />
-    </PressedPaper>
-  );
-}
-
-/** Claim, over an offer's button. */
-function ClaimPress({
-  title,
-  unmet,
-  pending,
-  onClaim,
-}: {
-  title: string;
-  /** Why it can't be claimed now: greyed, and a press says it. */
-  unmet: string | null;
-  pending: boolean;
-  onClaim: () => void;
-}) {
-  const { anchor, show: say, node: reason } = useHoverWord();
-  return (
-    <View ref={anchor} collapsable={false} style={styles.claim}>
-      <Pressable
-        {...pressTag("Claim", pressState(unmet !== null, pending))}
-        accessibilityRole="button"
-        accessibilityLabel={TASK_VIEW_WORDS.claimIt(title)}
-        accessibilityHint={unmet ?? undefined}
-        accessibilityState={{
-          disabled: unmet !== null || pending,
-          busy: pending,
-        }}
-        onPress={() => {
-          if (unmet !== null) say(unmet);
-          else if (!pending) onClaim();
-        }}
-        hitSlop={space[1]}
-        style={StyleSheet.absoluteFill}
-      />
-      {reason}
-    </View>
-  );
-}
-
-/** Other people's tasks, and what nobody has asked for yet, as rows. */
-function Rows({ section, at, scope, ticks }: InBlock) {
-  const { rows, more } = useTasksViewSection(section, scope, undefined);
-  return (
-    <Section section={section} more={more}>
-      <Group>
-        {rows.map((row, index) => {
-          if (row.kind === "suggested")
-            return <SuggestedRow key={row.key} row={row} />;
-          if (row.kind === "last-year")
-            return <LastYearRowView key={row.key} row={row} />;
-          if (row.kind === "group") return <GroupRow key={row.key} row={row} />;
-          if (row.kind === "open") return null;
-          return (
-            <PersonRow
-              key={row.key}
-              row={row}
-              onTick={(task) =>
-                void ticks.tick(task, { row, section, sectionAt: at, index })
-              }
-              onUntick={(task) => ticks.untickRow(row.key, task)}
-            />
-          );
-        })}
-      </Group>
-    </Section>
+    />
   );
 }
 
 /** A task given to many people: a hold acts on every copy (#8003). */
-function GroupRow({ row }: { row: Extract<TaskViewRow, { kind: "group" }> }) {
+function GroupCard({ row }: { row: RowOf<"group"> }) {
   const { avatarFor, avatarTintFor, nameFor } = useMemberDisplayNames();
   const warm = useWarmRecord();
   return (
-    <Row
+    <PressedTask
+      track="Tasks group task"
       menu={useTaskRowMenu(row.taskId, true)}
-      size="base"
-      lead={<TaskCircle overdue={row.overdue} />}
+      symbol="people"
       title={row.title}
-      meta={row.meta}
+      line={row.meta}
+      late={row.overdue}
       onOpen={() => openTask(row.taskId)}
       onPressIn={() => warm({ kind: "task", id: row.taskId })}
-      trailing={
+      end={
         <FaceStack>
           {row.faces.map((userId) => (
             <Face
@@ -495,43 +325,44 @@ function GroupRow({ row }: { row: Extract<TaskViewRow, { kind: "group" }> }) {
   );
 }
 
-/** Somebody's task, or one's own among everyone's, with its circle to tick. */
-function PersonRow({
+/**
+ * One's own task, or somebody's: a hold is its menu (#8003), and the box on
+ * one's own marks it done, or a done one not done. One that asks for proof
+ * has a box with no press of its own: the card opens it.
+ */
+function PersonCard({
   row,
   onTick,
   onUntick,
 }: {
-  row: TaskRow;
+  row: RowOf<"task">;
   onTick: (task: TaskRowModel) => void;
   onUntick: (task: TaskRowModel) => void;
 }) {
-  const { avatarFor, avatarTintFor, nameFor } = useMemberDisplayNames();
   const warm = useWarmRecord();
+  // No press while a change can't be saved (offline, or the chapter's plan
+  // holds it), so a card never moves for a write that fails.
+  const held = usePaidWriteHold().hold !== null;
   const lead = taskRowLead(row, true);
   return (
-    <Row
+    <PressedTask
+      track={lead.kind === "face" ? "Tasks person task" : "Tasks own task"}
       menu={useTaskRowMenu(row.taskId, false, row.tick ? onTick : undefined)}
-      size="base"
+      box={
+        lead.kind === "face"
+          ? null
+          : lead.kind === "tick" && !held
+            ? taskBox(lead, lead.done ? onUntick : onTick)
+            : lead.done
+              ? "done"
+              : "open"
+      }
       lead={
-        lead.kind === "tick" ? (
-          <Tick
-            box={taskBox(lead, lead.done ? onUntick : onTick)}
-            overdue={row.overdue}
-          />
-        ) : lead.kind === "face" ? (
-          <Face
-            name={nameFor(lead.userId) ?? null}
-            src={avatarFor(lead.userId)}
-            tint={avatarTintFor(lead.userId)}
-          />
-        ) : (
-          <View style={styles.circle}>
-            <TaskCircle done={lead.done} overdue={lead.overdue} />
-          </View>
-        )
+        lead.kind === "face" ? <TaskFace userId={lead.userId} /> : undefined
       }
       title={row.title}
-      meta={row.meta}
+      line={row.meta}
+      late={row.overdue}
       onOpen={() => openTask(row.taskId)}
       onPressIn={() => warm({ kind: "task", id: row.taskId })}
     />
@@ -543,50 +374,20 @@ function PersonRow({
  * whose minutes carry the suggestion card; minutes with no event open on
  * their own screen, which carries the same card (#7809).
  */
-function SuggestedRow({
-  row,
-}: {
-  row: Extract<TaskViewRow, { kind: "suggested" }>;
-}) {
-  const accent = useAccent();
+function SuggestedCard({ row }: { row: RowOf<"suggested"> }) {
   return (
-    <Row
-      size="base"
-      lead={<Symbol name="suggested" tint={accent.text} />}
+    <PressedTask
+      track="Tasks suggested"
+      symbol="suggested"
       title={row.title}
-      meta={row.meta}
+      line={row.meta}
       onOpen={() => router.push(asRoute(minutesOpeningRoute(row.opening)))}
     />
   );
 }
 
-/**
- * The circle on one's own task among everyone's as a press: Mark done on an
- * open one, Mark not done on a done one that can still be taken back.
- */
-function Tick({ box, overdue }: { box: PaperBox; overdue: boolean }) {
-  // As on web: no press while a change can't be saved (offline, or the
-  // chapter's plan holds it), so a row never moves for a write that fails.
-  const hold = usePaidWriteHold();
-  return (
-    <View style={styles.circle}>
-      <CircleButton {...box} overdue={overdue} disabled={hold.hold !== null} />
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
-  blocks: { gap: space[5] },
-  one: { flex: 1 },
-  // As wide as a face, so the titles under each other start together.
-  circle: { width: size.face, alignItems: "center" },
+  sections: { gap: space[5] },
   inset: { paddingHorizontal: size.screenInset },
   headerActions: { flexDirection: "row", alignItems: "center", gap: space[4] },
-  claim: {
-    position: "absolute",
-    left: space[3.5],
-    right: space[3.5],
-    bottom: space[3.5],
-    height: space[10],
-  },
 });

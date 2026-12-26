@@ -19,23 +19,23 @@ import {
 import { NewEventPane } from "../events/event-form";
 import { SuggestionTaskPane } from "../tasks/task-form";
 import { lastYearFormPath } from "../tasks/task-paths";
-import { MoreMenu, type MenuEntry } from "../ui/menu";
+import type { MenuEntry } from "../ui/menu";
 import { Pane, PaneBody } from "../ui/pane";
-import { Row } from "../ui/row";
 import { Skeleton, SkeletonLine, SkeletonRow } from "../ui/states";
 import { S } from "../ui/symbol";
+import { PressedTask } from "../ui/task-card";
 import { errorToast, toast } from "../ui/toast";
 
 /**
- * A row of This time last year (#7811) on the Tasks page: last
- * year's event or task, with the line saying when it was. The row opens
+ * A card of This time last year (#7811) on the Tasks page: last
+ * year's event or task, with the line saying when it was. The card opens
  * the form filled in from it (Add to calendar, Create task); its ⋯ has
  * Already planned and Not this year, each saved at once with a toast. An
- * event's row offers Add to calendar only to who may create events (an
+ * event's offers Add to calendar only to who may create events (an
  * officer may edit events without it); the rest still decide it from the
  * ⋯. The phone's `apps/mobile/frapp/calendar/last-year.tsx` draws the same.
  */
-export function LastYearRowView({
+export function LastYearCard({
   row,
 }: {
   row: Extract<TaskViewRow, { kind: "last-year" }>;
@@ -77,25 +77,15 @@ export function LastYearRowView({
     },
   ];
   return (
-    <Row
-      lead={
-        <S.history
-          aria-hidden="true"
-          className="fr:size-icon fr:shrink-0 fr:text-accent-text"
-        />
-      }
+    <PressedTask
+      track="Tasks last year"
+      icon={S.history}
       title={row.title}
-      meta={row.meta}
+      line={row.meta}
       href={form ?? undefined}
       menu={entries}
       menuLabel={LAST_YEAR_COPY.more(row.title)}
-      trailing={
-        <MoreMenu
-          size="small"
-          label={LAST_YEAR_COPY.more(row.title)}
-          entries={entries}
-        />
-      }
+      more
     />
   );
 }

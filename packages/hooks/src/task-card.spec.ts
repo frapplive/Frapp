@@ -7,7 +7,7 @@ import {
   nextTapSequence,
   taskProofRefusal,
   taskStatusTone,
-  canEditCardTask,
+  canConfirmOnCard,
   canReadCardTask,
   cardTaskDue,
   isTaskStatus,
@@ -15,7 +15,6 @@ import {
   readLiveTask,
   readLiveTaskPhotos,
   taskDueLine,
-  taskCardControls,
   taskSendBackOpen,
   taskStatusLabel,
   canReopenOwnTask,
@@ -262,119 +261,43 @@ describe("canReadCardTask", () => {
   });
 });
 
-describe("taskCardControls (#4635)", () => {
-  it("offers only Send back on a completion that needed no sign-off", () => {
-    const at = "2026-11-13T10:00:00.000Z";
-    expect(
-      taskCardControls({
-        live: live({
-          status: "COMPLETED",
-          stored_status: "COMPLETED",
-          point_reward: null,
-          points_awarded: true,
-          completed_at: at,
-          confirmed_at: at,
-        }),
-        isAssignee: false,
-        canManage: true,
-      }),
-    ).toEqual(["reject"]);
-  });
-
-  it("keeps Confirmed on a no-points task an officer confirmed", () => {
-    expect(
-      taskCardControls({
-        live: live({
-          status: "COMPLETED",
-          stored_status: "COMPLETED",
-          point_reward: null,
-          points_awarded: true,
-          completed_at: "2026-11-01T10:00:00.000Z",
-          confirmed_at: "2026-11-02T10:00:00.000Z",
-        }),
-        isAssignee: false,
-        canManage: true,
-      }),
-    ).toEqual(["confirmed"]);
-  });
-});
-
-describe("taskCardControls", () => {
-  const assignee = { isAssignee: true, canManage: false };
+describe("canConfirmOnCard", () => {
+  const completed = live({ status: "COMPLETED", stored_status: "COMPLETED" });
   const admin = { isAssignee: false, canManage: true };
-  const assigneeAdmin = { isAssignee: true, canManage: true };
-  const bystander = { isAssignee: false, canManage: false };
 
-  it("offers nothing until the live task is read, whatever the snapshot says (#2065)", () => {
-    expect(taskCardControls({ live: null, ...assignee })).toEqual([]);
-    expect(taskCardControls({ live: null, ...assigneeAdmin })).toEqual([]);
+  it("is an officer's, on somebody else's completion", () => {
+    expect(canConfirmOnCard({ live: completed, ...admin })).toBe(true);
+    // The server refuses a self-confirm (#1056).
+    expect(
+      canConfirmOnCard({ live: completed, isAssignee: true, canManage: true }),
+    ).toBe(false);
+    expect(
+      canConfirmOnCard({
+        live: completed,
+        isAssignee: false,
+        canManage: false,
+      }),
+    ).toBe(false);
   });
 
-  it("walks the assignee through Start and Mark done off the stored status", () => {
-    expect(taskCardControls({ live: live(), ...assignee })).toEqual(["start"]);
-    expect(
-      taskCardControls({
-        live: live({ status: "IN_PROGRESS", stored_status: "IN_PROGRESS" }),
-        ...assignee,
-      }),
-    ).toEqual(["complete"]);
-    // Overdue renders the same for both; the stored status decides (#1051).
-    expect(
-      taskCardControls({
-        live: live({ status: "OVERDUE", stored_status: "IN_PROGRESS" }),
-        ...assignee,
-      }),
-    ).toEqual(["complete"]);
-    expect(
-      taskCardControls({
-        live: live({ status: "OVERDUE", stored_status: undefined }),
-        ...assignee,
-      }),
-    ).toEqual([]);
+  it("is nothing before the task is read (#2065), or before it is done", () => {
+    expect(canConfirmOnCard({ live: null, ...admin })).toBe(false);
+    expect(canConfirmOnCard({ live: live(), ...admin })).toBe(false);
   });
 
-  it("offers a tasks:manage holder Confirm and Reject on a completion", () => {
-    const completed = live({ status: "COMPLETED", stored_status: "COMPLETED" });
-    expect(taskCardControls({ live: completed, ...admin })).toEqual([
-      "confirm",
-      "reject",
-    ]);
-    expect(taskCardControls({ live: completed, ...assignee })).toEqual([]);
-    expect(taskCardControls({ live: completed, ...bystander })).toEqual([]);
-  });
-
-  it("never offers Confirm or Send back on the admin's own task, which the server refuses (#1056, #5917)", () => {
+  it("is over once it is signed off, and is on the page where proof is", () => {
     expect(
-      taskCardControls({
-        live: live({ status: "COMPLETED", stored_status: "COMPLETED" }),
-        ...assigneeAdmin,
-      }),
-    ).toEqual([]);
-    // Someone else's completion is unchanged.
-    expect(
-      taskCardControls({
-        live: live({ status: "COMPLETED", stored_status: "COMPLETED" }),
+      canConfirmOnCard({
+        live: { ...completed, points_awarded: true },
         ...admin,
       }),
-    ).toEqual(["confirm", "reject"]);
-  });
-
-  it("leaves only the Confirmed indicator once points are awarded", () => {
-    const confirmed = live({
-      status: "COMPLETED",
-      stored_status: "COMPLETED",
-      points_awarded: true,
-    });
-    expect(taskCardControls({ live: confirmed, ...admin })).toEqual([
-      "confirmed",
-    ]);
-    expect(taskCardControls({ live: confirmed, ...assigneeAdmin })).toEqual([
-      "confirmed",
-    ]);
-  });
-
-  it("gives an admin who isn't the assignee nothing before completion", () => {
-    expect(taskCardControls({ live: live(), ...admin })).toEqual([]);
+    ).toBe(false);
+    expect(
+      canConfirmOnCard({
+        live: { ...completed, proof_kind: "photo" },
+        ...admin,
+      }),
+    ).toBe(false);
   });
 });
 
@@ -502,29 +425,6 @@ describe("taskDueLine (#4133, #4135)", () => {
     });
     expect(taskDueLine(null, "TODO", NOW)).toBeNull();
     expect(taskDueLine("banana", "TODO", NOW)).toBeNull();
-  });
-});
-
-describe("canEditCardTask (#4512)", () => {
-  it("offers Edit to a tasks:manage holder until the task is confirmed", () => {
-    expect(canEditCardTask({ live: live(), canManage: true })).toBe(true);
-    expect(
-      canEditCardTask({
-        live: live({ status: "COMPLETED", stored_status: "COMPLETED" }),
-        canManage: true,
-      }),
-    ).toBe(true);
-    expect(
-      canEditCardTask({
-        live: live({ points_awarded: true }),
-        canManage: true,
-      }),
-    ).toBe(false);
-  });
-
-  it("offers nothing to anyone else, or before the task is read", () => {
-    expect(canEditCardTask({ live: live(), canManage: false })).toBe(false);
-    expect(canEditCardTask({ live: null, canManage: true })).toBe(false);
   });
 });
 

@@ -12,7 +12,7 @@ import {
   usePostingWhoDraft,
   type PostingPage as PostingPageData,
 } from "@repo/hooks/posting-page";
-import { NoteStep, TaskNote } from "@repo/ui/web/task-note";
+import { OpenedTask, TaskStep } from "@repo/ui/web/task-card";
 import type { TaskWho } from "@repo/validation";
 import { WhoFinder } from "../calendar/who-finder";
 import { usePaidWriteHold } from "../chat/chapter-modules";
@@ -40,8 +40,8 @@ type Ready = Extract<PostingPageData, { status: "ready" }>;
 /**
  * A task up for grabs opened from Calendar's Tasks (#7840), beside the list
  * (`/events?view=tasks&posting=<id>`) as a task opens there (#8003); in a
- * narrow window it takes the list's place. It is a task's note. Whoever may claim it gets Claim; a manager
- * (`tasks:manage`) also gets today's panel's jobs: Who can claim, Assign
+ * narrow window it takes the list's place. It is a task's card, opened.
+ * Whoever may claim it gets Claim; a manager (`tasks:manage`) also gets today's panel's jobs: Who can claim, Assign
  * beside it, Edit (the one task form, `posting` mode), and Take it down
  * under the ⋯, asked first. What it says is `usePostingPage` and what it
  * does `usePostingMoves` (`@repo/hooks`), which the phone's screen reads too.
@@ -212,7 +212,7 @@ function PostingPageBody({
 }
 
 /**
- * The posting as a task's note with no box yet, its steps a list to read. The
+ * The posting as a task's card, its box anyone's, its steps a list to read. The
  * name is the header's `h1` too, read aloud there, so here it is drawn only.
  */
 function OpenedPosting({
@@ -221,24 +221,25 @@ function OpenedPosting({
   page: Ready;
 }) {
   return (
-    <TaskNote
+    <OpenedTask
+      box="free"
       name={(atClass) => (
         <p aria-hidden="true" className={atClass}>
           {posting.title}
         </p>
       )}
       due={due}
-      urgent={dueUrgent}
+      late={dueUrgent}
       by={meta}
       about={posting.description}
       labels={labels}
     >
       {posting.subtask_titles.length > 0
         ? posting.subtask_titles.map((step, index) => (
-            <NoteStep key={`${index}-${step}`} step="bullet" words={step} />
+            <TaskStep key={`${index}-${step}`} step="bullet" words={step} />
           ))
         : null}
-    </TaskNote>
+    </OpenedTask>
   );
 }
 

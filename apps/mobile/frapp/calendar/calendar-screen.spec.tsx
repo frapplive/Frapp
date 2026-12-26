@@ -29,7 +29,6 @@ const state = vi.hoisted(() => ({
   meetings: [] as Record<string, unknown>[],
   claim: vi.fn(),
   /** The chapter's own colour, `null` for one that picked none. */
-  accent: null as unknown,
   markDone: vi.fn(() => Promise.resolve()),
   reopen: vi.fn(() => Promise.resolve()),
   updateTask: vi.fn(),
@@ -188,7 +187,7 @@ vi.mock("@repo/hooks/use-ai-suggestions", async (importOriginal) => ({
 }));
 vi.mock("@repo/hooks/use-chapter-accent", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/use-chapter-accent")>()),
-  useChapterAccent: () => state.accent,
+  useChapterAccent: () => null,
 }));
 vi.mock("@repo/hooks/use-now", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/use-now")>()),
@@ -223,9 +222,7 @@ import {
 import { CalendarScreen } from "@/frapp/calendar/calendar-screen";
 import { TasksScreen } from "@/frapp/calendar/tasks-screen";
 import { FrappUi } from "@/frapp/ui/provider";
-import { accent } from "@repo/theme/phone";
 import { screenText } from "@/test/screen-text";
-import { drawnSymbols } from "@/test/symbols";
 import { expectSettles } from "@/test/settles";
 import { viewWord } from "@/test/view-word";
 import { TASK_VIEW_WORDS } from "@repo/hooks/calendar-task-view";
@@ -334,7 +331,6 @@ describe("the phone's Calendar", () => {
     state.suggestions = [];
     state.meetings = [];
     state.claim.mockReset();
-    state.accent = null;
     state.markDone.mockClear();
     state.permissions = [];
     state.permissionsOut = false;
@@ -918,12 +914,7 @@ describe("the phone's Calendar", () => {
       },
     ];
     state.tasks = [taskRead("t-mine", "Book the bus")];
-    state.accent = { ...accent, text: "#3366aa" };
     await openTasks();
-    // Its symbol is in the chapter's own colour (#8648).
-    expect(drawnSymbols(tree!.root).map((drawn) => drawn.color)).toContain(
-      "#3366aa",
-    );
     const text = screenText(tree!);
     expect(text.indexOf("Suggested")).toBeGreaterThan(
       text.indexOf("Book the bus"),

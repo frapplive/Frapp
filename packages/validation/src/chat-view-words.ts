@@ -283,13 +283,9 @@ export const CHAT_CARD_WORDS = {
   /** Whose task it is: "For Devin Okafor", or "For you" (`null`). */
   assignedTo: (name: string | null) =>
     name === null ? "For you" : `For ${name}`,
-  /** The task's page, for what the card doesn't do itself. */
-  openTask: "Open task",
   /** A card's button while there is no connection: its hover word. */
   offline: OFFLINE_WORD,
-  /** A task's press the server refused, when it says nothing better. */
-  startFailed: "Couldn't start the task.",
-  doneFailed: "Couldn't mark the task done.",
+  /** A Confirm the server refused, when it says nothing better. */
   confirmFailed: "Couldn't confirm the task.",
   /** Reads the Polls check again after it failed. */
   retry: "Try again",

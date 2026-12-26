@@ -23,7 +23,7 @@ import {
   fromPickerOptions,
   FROM_JUST_YOU,
 } from "@repo/hooks/task-follower-choices";
-import { useStepsToWrite } from "@repo/hooks/note-steps";
+import { useStepsToWrite } from "@repo/hooks/task-steps";
 import type { TaskRowModel } from "@repo/hooks/task-page";
 import {
   TASK_WHO_FINDER_WORDS,
@@ -48,7 +48,7 @@ import {
   TASK_TITLE_MAX_LENGTH,
   type TaskProofKind,
 } from "@repo/validation";
-import { TaskNote } from "@repo/ui/web/task-note";
+import { OpenedTask } from "@repo/ui/web/task-card";
 import { RepeatPicker } from "../calendar/repeat-picker";
 import { SeriesQuestion } from "../calendar/series-question";
 import { WhoFinder } from "../calendar/who-finder";
@@ -68,7 +68,7 @@ import { TimeField } from "../ui/time-field";
 import { toast } from "../ui/toast";
 import { useUnsavedGuard } from "../ui/unsaved-guard";
 import { S } from "../ui/symbol";
-import { NoteSteps } from "./note-steps";
+import { TaskSteps } from "./task-steps";
 
 /** What the shared form (`@repo/hooks/use-task-form`) borrows from web. */
 function useTaskFormKit(): TaskFormKit {
@@ -257,10 +257,12 @@ function TaskFormFrame({
       guard={guard}
       title={
         <>
-          <TaskNote
+          <OpenedTask
+            box="free"
             writing
             name={(at) => (
               <PaperField
+                on="task"
                 ref={titleRef}
                 at={at}
                 value={draft.title}
@@ -274,6 +276,7 @@ function TaskFormFrame({
               rows.details
                 ? (at) => (
                     <PaperField
+                      on="task"
                       breaks
                       at={at}
                       value={draft.description}
@@ -287,8 +290,8 @@ function TaskFormFrame({
                 : null
             }
           >
-            {written.steps ? <NoteSteps {...written.steps} /> : null}
-          </TaskNote>
+            {written.steps ? <TaskSteps {...written.steps} /> : null}
+          </OpenedTask>
           {(problemOf("title") ?? problemOf("steps")) ? (
             <p role="alert" className="fr:m-0 fr:text-meta fr:text-bad">
               {problemOf("title") ?? problemOf("steps")}

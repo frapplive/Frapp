@@ -7,7 +7,7 @@ import { DRAWN, type BoxProps } from "./box.model";
 const ui = phoneLook(boxLook);
 
 /** A box to tick. What a tick does is the caller's, whose press lies over it. */
-export function TickBox({ state, size }: BoxProps) {
+export function TickBox({ state, size, on }: BoxProps) {
   return (
     <View {...ui("frame", { size })}>
       <Svg viewBox={DRAWN.view} width="100%" height="100%">
@@ -15,7 +15,8 @@ export function TickBox({ state, size }: BoxProps) {
           d={DRAWN.line}
           fill="none"
           strokeWidth={DRAWN.lineWidth}
-          {...ui("line")}
+          strokeDasharray={state === "free" ? DRAWN.dashes : undefined}
+          {...ui("line", { on })}
         />
         {state === "done" ? (
           <Path
@@ -24,7 +25,7 @@ export function TickBox({ state, size }: BoxProps) {
             strokeWidth={DRAWN.tickWidth}
             strokeLinecap="round"
             strokeLinejoin="round"
-            {...ui("tick")}
+            {...ui("tick", { on })}
           />
         ) : null}
       </Svg>
