@@ -24,7 +24,7 @@ import { useCopying } from "../ui/copy";
 import { CopyWordsButton } from "../ui/copy-button";
 import { errorToast, toast } from "../ui/toast";
 import { ToField } from "../ui/to-field";
-import { RoleTicks, roleTicksFind } from "./role-ticks";
+import { RoleTicks } from "./role-ticks";
 
 /**
  * Inviting, on the phone (#8315; web's `frapp/directory/invite-dialog.tsx`
@@ -110,10 +110,8 @@ export function InviteSheet({
       open={open}
       onClose={close}
       changed={draft.changed}
-      // Picking the roles is a step inside the invite: the arrow in the head
-      // and Done lead back to it, and a Cancel there would read as leaving
-      // the step while closing the whole invite.
-      cancel={!pickingRoles}
+      // Picking the roles is a step inside the invite: Back and Done lead
+      // back to it.
       onStepBack={pickingRoles ? () => setPickingRoles(false) : undefined}
       options={
         pickingRoles ? undefined : (
@@ -154,13 +152,6 @@ export function InviteSheet({
             }
       }
       title={pickingRoles ? WORDS.joinsAs : title}
-      // Past eight roles the list has a find line, and a sheet that shrank
-      // to each search's rows would jump under the finger.
-      height={
-        pickingRoles && roleTicksFind(draft.roles.extras.length)
-          ? "tall"
-          : "fit"
-      }
     >
       {pickingRoles ? (
         <View style={styles.body}>

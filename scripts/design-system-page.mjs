@@ -389,7 +389,7 @@ const LAYOUT_SIZES = new Set([
   "dialog",
   "dialogWide",
   "dialogSplit",
-  "dialogPhone",
+  "aloneWidth",
   "toast",
   "listPane",
   "boardColumn",

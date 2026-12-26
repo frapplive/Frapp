@@ -6,10 +6,15 @@ import {
   Text,
   View,
 } from "react-native";
-import { CONTROL_WORDS, filterButtonLabel, filtersOn } from "@repo/validation";
+import { filtersOn } from "@repo/hooks/filter-rows";
+import {
+  CONTROL_WORDS,
+  filterButtonLabel,
+  filtersOn as filtersOnWords,
+} from "@repo/validation";
 import { color, opacity, radius, size, space, text } from "@repo/theme/phone";
 import { Beside, type Box, openBeside } from "./beside";
-import { FilterSheet, type PageFilter } from "./filter-button";
+import { FilterSheet, type PageFilter } from "./filter-sheet";
 import { PickerList, type PickerOption } from "./picker";
 import { emojiText } from "./emoji";
 import { pressTag } from "./press-name";
@@ -38,11 +43,8 @@ type ViewWordProps<T extends string> = {
   label: string;
   /** Its recorded name when the label is built at runtime (`press-name.ts`). */
   track?: string;
-  /**
-   * The page's filters, the last row of the same list: their rows for the
-   * plain sheet, or `onOpen` for a page with a sheet of its own.
-   */
-  filter?: PageFilter | { count: number; onOpen: () => void };
+  /** The page's filters, the last row of the same list. */
+  filter?: PageFilter;
 };
 
 /**
@@ -141,17 +143,16 @@ export function ViewWord<T extends string>({
   const picks = views.length > 1;
   if (!picks && !filter) return null;
   const shown = picks ? views.find((view) => view.value === value) : undefined;
-  const on = filter?.count ?? 0;
+  const on = filter ? filtersOn(filter.rows).length : 0;
   const waits = views.find(
     (view) => view.countTone === "warn" && view.value !== value,
   );
   const words = [
     shown?.label,
-    on > 0 ? filtersOn(on) : shown ? null : CONTROL_WORDS.filter,
+    on > 0 ? filtersOnWords(on) : shown ? null : CONTROL_WORDS.filter,
   ].filter(Boolean);
   const close = () => setAt(null);
-  const openFilter = () =>
-    filter && "onOpen" in filter ? filter.onOpen() : setFiltering(true);
+  const openFilter = () => setFiltering(true);
   return (
     <>
       <ShownWord
@@ -204,7 +205,7 @@ export function ViewWord<T extends string>({
           </Pressable>
         ) : null}
       </Beside>
-      {filter && "rows" in filter ? (
+      {filter ? (
         <FilterSheet
           filter={filter}
           open={filtering}

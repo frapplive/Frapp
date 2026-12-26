@@ -154,10 +154,11 @@ describe("Add photos on the phone", () => {
     await press(PHOTOS_COPY.upload);
     expect(h.pick).toHaveBeenCalledWith(ALBUM_ADD_MAX);
     await press(PHOTOS_COPY.takePhoto);
-    expect(tree!.root.findByType(Sheet).props.cancel).toBe(true);
     await press(new RegExp(`^${PHOTOS_COPY.fromChannel}`));
     // Choosing the channel is a step with its own Back, so no Cancel.
-    expect(tree!.root.findByType(Sheet).props.cancel).toBe(false);
+    expect(tree!.root.findByType(Sheet).props.onStepBack).toBeTypeOf(
+      "function",
+    );
     // The channels, in name order.
     expect(text().indexOf("#general")).toBeLessThan(text().indexOf("#rush"));
     await press("#general");

@@ -36,11 +36,12 @@ export function useMove(to: number, fromNothing = true): SharedValue<number> {
 
 /**
  * How much of something shows, 0 to 1. It fades along with what moves beside
- * it, and on its own, shorter, for someone who asked for less motion.
+ * it, and on its own, shorter, for someone who asked for less motion. `from`:
+ * what it comes up at, when that isn't where it is going.
  */
-export function useFade(to: 0 | 1): SharedValue<number> {
+export function useFade(to: 0 | 1, from = to): SharedValue<number> {
   const { reduceMotion } = useUi();
-  const at = useSharedValue<number>(to);
+  const at = useSharedValue<number>(from);
   useEffect(() => {
     at.set(
       withTiming(to, {

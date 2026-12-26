@@ -27,7 +27,6 @@
   --color-reply-fill: rgba(255, 255, 255, 0.05);
   --color-field-edge: rgba(255, 255, 255, 0.36);
   --color-control-edge: rgba(255, 255, 255, 0.36);
-  --color-sheet-grabber: rgba(255, 255, 255, 0.26);
   --color-control-mark: rgba(255, 255, 255, 0.46);
   --color-on-house-field: rgba(20, 19, 23, 0.78);
   --color-on-house-button: rgba(11, 10, 13, 0.28);
@@ -251,11 +250,9 @@
   --spacing-bar-places: 62px;
   --spacing-bar-control: 46px;
   --spacing-page-picture: 104px;
-  --spacing-grab-width: 40px;
-  --spacing-grab-height: 4px;
   --spacing-step-dash-height: 4px;
   --spacing-mark-large: 56px;
-  --spacing-dialog-phone: 320px;
+  --spacing-alone-width: 320px;
   --spacing-nav-row: 2.5rem;
   --spacing-nav-row-dense: 2rem;
   --spacing-row: 3.25rem;
@@ -334,6 +331,7 @@
   --spacing-ticket-picture-next: 98px;
   --spacing-note: 68px;
   --spacing-note-square: 142px;
+  --spacing-status-choice: 92px;
   --spacing-tile: 156px;
   --spacing-tile-wide: 128px;
   --spacing-tile-short: 74px;
@@ -381,7 +379,6 @@
   --radius-mark: 6px;
   --radius-bar: 3px;
   --radius-hover-word: 4px;
-  --radius-sheet: 30px;
   --radius-drop: 34px;
   --radius-bubble: 18px;
   --radius-bubble-tucked: 6px;
@@ -478,7 +475,6 @@
   --shadow-bar: 0 8px 24px rgba(0, 0, 0, 0.45);
   --shadow-float: 0 18px 50px rgba(0, 0, 0, 0.55);
   --shadow-dialog: 0 30px 90px rgba(0, 0, 0, 0.6);
-  --shadow-sheet: 0 -16px 44px rgba(0, 0, 0, 0.5);
   --shadow-card-waiting: 0 14px 34px rgba(0, 0, 0, 0.55);
   --shadow-room-glow: 0 0px 16px rgba(255, 196, 120, 0.16);
   --shadow-lift-on-dim: inset 0 1px 0 rgba(255, 255, 255, 0.09), 0 30px 90px rgba(0, 0, 0, 0.6);

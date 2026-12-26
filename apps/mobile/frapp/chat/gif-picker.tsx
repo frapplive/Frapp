@@ -29,8 +29,7 @@ import {
   space,
 } from "@repo/theme/phone";
 import { Button } from "../ui/button";
-import { SearchField } from "../ui/field";
-import { Sheet } from "../ui/sheet";
+import { Sheet, SHEET_SIDES, SheetSearch } from "../ui/sheet";
 import { EmptyLine, ErrorCard } from "../ui/states";
 import { Symbol } from "../ui/symbol";
 import { ViewWord } from "../ui/view-word";
@@ -68,7 +67,7 @@ export function GifPicker({
       scrolls={false}
       open={open}
       onClose={onClose}
-      label={GIF_PICKER_WORDS.label}
+      title={GIF_PICKER_WORDS.label}
       height="tall"
     >
       {open ? (
@@ -102,9 +101,8 @@ function GifPanel({
   const favorites = useGifFavorites();
   const toggle = useToggleGifFavorite();
   const frame = useWindowDimensions();
-  // Two columns across the sheet, inside the sheet body's inset, with a gap
-  // between.
-  const tileWidth = (frame.width - size.screenInset * 2 - space[2]) / 2;
+  // Two columns across the sheet, with a gap between.
+  const tileWidth = (frame.width - SHEET_SIDES - space[2]) / 2;
 
   const star = (gif: GifResult) => {
     const starred = !favorites.isStarred(gif.id);
@@ -146,10 +144,9 @@ function GifPanel({
           label={GIF_PICKER_WORDS.label}
         />
         {tab === "search" ? (
-          <SearchField
+          <SheetSearch
             value={query}
             onChange={setQuery}
-            label={GIF_PICKER_WORDS.field(provider)}
             placeholder={GIF_PICKER_WORDS.field(provider)}
           />
         ) : null}

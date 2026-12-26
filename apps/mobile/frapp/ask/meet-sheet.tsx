@@ -6,7 +6,6 @@ import { useAiConsentPrompt } from "@repo/hooks/ai-consent-prompt";
 import { FRAPP_AI_COPY, joinNames } from "@repo/validation";
 import { PRIVACY_LINK } from "@/lib/more/legal";
 import { color, font, space, text } from "@repo/theme/phone";
-import { Button } from "../ui/button";
 import {
   actionFailure,
   useFailureToast,
@@ -76,20 +75,17 @@ function MeetSheet({
         if (pending === null) onDismiss();
       }}
       title={FRAPP_AI_COPY.title}
-      // Not now is this sheet's way out, and it saves the answer.
-      cancel={false}
       commit={{
         label: FRAPP_AI_COPY.continue,
         pending: pending === "on",
         onPress: () => void submit(true),
       }}
-      options={
-        <Button
-          label={FRAPP_AI_COPY.notNow}
-          pending={pending === "off"}
-          onPress={() => void submit(false)}
-        />
-      }
+      // It saves the answer.
+      aside={{
+        label: FRAPP_AI_COPY.notNow,
+        pending: pending === "off",
+        onPress: () => void submit(false),
+      }}
     >
       <View style={styles.body}>
         <View style={styles.points}>

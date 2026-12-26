@@ -260,6 +260,18 @@ type RowProps = {
   setting?: string;
 };
 
+/** What a row is set to, at its end, before the arrow that opens its choices. */
+export function RowValue({ children }: { children: string }) {
+  return (
+    <>
+      <Text style={styles.value} numberOfLines={1}>
+        {children}
+      </Text>
+      <Symbol name="open" size="small" tint={color.textFaint} />
+    </>
+  );
+}
+
 /** A screen-reader action on a row (`spokenActions`). */
 export type SpokenAction = { label: string; onSelect: () => void };
 
@@ -735,6 +747,12 @@ const styles = StyleSheet.create({
     flexShrink: 0,
     justifyContent: "center",
     paddingRight: size.controlInset,
+  },
+  // The row's name gives way last, so a long value is cut first.
+  value: {
+    ...text("body"),
+    maxWidth: size.rowPicker,
+    color: color.textMuted,
   },
   trailingLine: { flexDirection: "row", alignItems: "center", gap: space[2] },
 });

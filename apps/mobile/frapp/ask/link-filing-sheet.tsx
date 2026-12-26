@@ -11,10 +11,9 @@ import { selectionHaptic } from "@/lib/haptics";
 import { color, scrollbar, size, space, text } from "@repo/theme/phone";
 import { Button } from "../ui/button";
 import { Checkbox } from "../ui/checkbox";
-import { SearchField } from "../ui/field";
 import { Group, RadioGroup, RadioRow, Row } from "../ui/row";
 import { SectionHeader } from "../ui/section-header";
-import { Sheet } from "../ui/sheet";
+import { Sheet, SheetSearch } from "../ui/sheet";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { Symbol } from "../ui/symbol";
 
@@ -98,7 +97,7 @@ function Folders({ picker, onWho }: { picker: Picker; onWho: () => void }) {
   };
   return (
     <View style={styles.fill}>
-      <SearchField
+      <SheetSearch
         value={picker.query}
         onChange={picker.setQuery}
         placeholder={RESOURCES_WORDS.searchFolders}

@@ -17,7 +17,7 @@ import * as router from "expo-router";
 import type { BlockState } from "@repo/chat-core/blocks";
 import type { ChatMessage } from "@repo/chat-core/types";
 import { viewWord } from "@/test/view-word";
-import { REACTORS_WORDS } from "@repo/validation";
+import { CONTROL_WORDS, REACTORS_WORDS } from "@repo/validation";
 import { useReactorsSheet } from "@/frapp/chat/reactors-sheet";
 import type { PersonFace } from "@/frapp/chat/row-people";
 import { FrappUi } from "@/frapp/ui/provider";
@@ -224,13 +224,19 @@ describe("who reacted", () => {
     expect(word.shown()).toEqual(shows("🎉"));
   });
 
-  it("closes from its round glass X, since it only shows who reacted", async () => {
+  it("closes by its X, since it only shows who reacted", async () => {
     await draw({ messages: [reacted] });
     await open("m1", "reaction:👍");
-    const x = tree!.root.find(
-      (node) => node.props.symbol === "close" && node.props.surface === "glass",
-    );
-    await act(async () => x.props.onPress());
+    await act(async () => {
+      const foot = tree!.root.findByProps({ testID: "sheet-foot" });
+      foot
+        .findAll(
+          (node) =>
+            node.props.accessibilityLabel === CONTROL_WORDS.close &&
+            typeof node.props.onPress === "function",
+        )[0]!
+        .props.onPress();
+    });
     expect(isOpen()).toBe(false);
   });
 });

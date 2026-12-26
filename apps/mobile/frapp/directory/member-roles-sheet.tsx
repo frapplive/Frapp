@@ -3,7 +3,7 @@ import { errorCopy } from "@repo/hooks/error-copy";
 import { MEMBER_ROLES_WORDS, useMemberRoles } from "@repo/hooks/member-roles";
 import { Sheet } from "../ui/sheet";
 import { tellAs, toastLine } from "../ui/toast";
-import { RoleTicks, roleTicksFind } from "./role-ticks";
+import { RoleTicks } from "./role-ticks";
 
 /**
  * A member's roles as one list that gives and takes (#7898 row 1), web's
@@ -58,7 +58,6 @@ export function MemberRolesSheet({
       onClose={onClose}
       title={MEMBER_ROLES_WORDS.title}
       meta={name || undefined}
-      height={roleTicksFind(list.rows.length) ? "tall" : "fit"}
     >
       <RoleTicks
         rows={list.rows.map((row) => ({

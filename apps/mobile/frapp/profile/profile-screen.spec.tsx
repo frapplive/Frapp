@@ -537,6 +537,7 @@ describe("a status with an end on the phone (R15Profile)", () => {
     await draw(<ProfileScreen />);
     await press("Status, Do Not Disturb");
     expect(text()).toContain("How long");
+    await press("How long, Until I turn it off");
     expect(text()).toContain("Until tomorrow");
     const before = Date.now();
     await press("For 8 hours");
@@ -562,9 +563,9 @@ describe("a status with an end on the phone (R15Profile)", () => {
     await press(
       `Status, Do Not Disturb · At practice · ${untilLabel(lineEnds.getTime(), now)}`,
     );
-    expect(text()).toContain(
-      `How long · ${untilLabel(dndEnds.getTime(), now)}`,
-    );
+    expect(
+      pressables().map((node) => node.props.accessibilityLabel as string),
+    ).toContain(`How long, ${untilLabel(dndEnds.getTime(), now)}`);
   });
 
   it("the status under your name says when it ends", async () => {

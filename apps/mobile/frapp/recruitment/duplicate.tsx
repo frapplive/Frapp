@@ -128,15 +128,18 @@ function CompareSheet(props: RushCompareProps) {
               pending: compare.merge.pending,
             }
       }
+      // Nothing to answer until there is something to compare.
       options={
-        <>
-          <Text style={styles.line}>{WORDS.mergeLine}</Text>
-          <Button
-            label={WORDS.differentPeople}
-            pending={compare.different.pending}
-            onPress={compare.different.run}
-          />
-        </>
+        compare.rows === null ? undefined : (
+          <>
+            <Text style={styles.line}>{WORDS.mergeLine}</Text>
+            <Button
+              label={WORDS.differentPeople}
+              pending={compare.different.pending}
+              onPress={compare.different.run}
+            />
+          </>
+        )
       }
     >
       {body}

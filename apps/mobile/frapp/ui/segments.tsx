@@ -69,6 +69,7 @@ export function Choice<T extends string>({
    */
   clearable?: boolean;
 }) {
+  const pad = [styles.pad, step === "small" && styles.padSmall];
   return (
     <View
       accessibilityRole="radiogroup"
@@ -104,17 +105,18 @@ export function Choice<T extends string>({
             }}
             style={({ pressed }) => [
               styles.segment,
-              step === "small" && styles.segmentSmall,
               held && styles.held,
               held && tone === "ok" && styles.heldOk,
               held && tone === "warn" && styles.heldWarn,
               pressed && !held && styles.pressed,
             ]}
           >
+            <View style={pad} />
             <Text
               numberOfLines={1}
               style={[
                 step === "small" ? styles.labelSmall : styles.label,
+                styles.words,
                 { color: ink },
               ]}
             >
@@ -131,6 +133,7 @@ export function Choice<T extends string>({
                 {option.count}
               </Text>
             )}
+            <View style={pad} />
           </Pressable>
         );
       })}
@@ -147,6 +150,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "stretch",
     alignSelf: "flex-start",
+    maxWidth: "100%",
     height: size.controlLarge,
     padding: TRACK_PAD,
     borderRadius: radius.button,
@@ -157,16 +161,19 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    gap: space[1.5],
-    paddingHorizontal: space[3.5],
+    flexShrink: 1,
     borderRadius: radius.button,
   },
-  segmentSmall: { paddingHorizontal: space[3] },
+  // The room beside the words, which gives way before they do where four
+  // answers meet a small phone.
+  pad: { width: space[3.5], minWidth: space[1.5], flexShrink: 1 },
+  padSmall: { width: space[3] },
+  words: { flexShrink: 0 },
   held: { backgroundColor: color.fillThumb },
   heldOk: { backgroundColor: color.okWash },
   heldWarn: { backgroundColor: color.warnWash },
   pressed: { backgroundColor: color.fillHover },
   label: { ...text("label", "semibold") },
   labelSmall: { ...text("meta", "semibold") },
-  count: { fontVariant: ["tabular-nums"] },
+  count: { marginLeft: space[1.5], fontVariant: ["tabular-nums"] },
 });

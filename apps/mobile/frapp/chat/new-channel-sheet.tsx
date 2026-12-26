@@ -136,7 +136,7 @@ function NewChannelForm({
         </Group>
         {access ? (
           <Group>
-            <Fact label={SIDE_PANE_WORDS.whoCanSee}>
+            <Fact stacked label={SIDE_PANE_WORDS.whoCanSee}>
               <RolePills
                 question="see"
                 everyone={access.see === null}
@@ -157,7 +157,7 @@ function NewChannelForm({
                 onChange={access.setSee}
               />
             </Fact>
-            <Fact label={SIDE_PANE_WORDS.whoCanPost}>
+            <Fact stacked label={SIDE_PANE_WORDS.whoCanPost}>
               <RolePills
                 question="post"
                 everyone={access.post === null}

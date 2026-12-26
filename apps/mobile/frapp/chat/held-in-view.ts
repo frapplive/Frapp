@@ -1,7 +1,8 @@
 import { type RefObject, useEffect, useRef, useState } from "react";
 import { Keyboard, useWindowDimensions, type View } from "react-native";
 import { space, timing } from "@repo/theme/phone";
-import { SHORT_SHEET_SHARE } from "../ui/sheet";
+import { useFloatingBarBottom } from "../ui/bar-foot";
+import { SHORT_SHARE } from "../ui/bar-grown";
 
 /**
  * Keeping a held message in view above its press-and-hold sheet (#6990),
@@ -171,7 +172,7 @@ export function useHeldInView(
   const wrap = useRef<View>(null);
   const heldRow = useRef<View>(null);
   const { height: windowHeight } = useWindowDimensions();
-  const sheetTop = windowHeight * (1 - SHORT_SHEET_SHARE);
+  const sheetTop = windowHeight * (1 - SHORT_SHARE) - useFloatingBarBottom();
   const [room, setRoom] = useState(0);
   if (!heldId && room !== 0) setRoom(0);
   const revealRef = useRef(reveal);

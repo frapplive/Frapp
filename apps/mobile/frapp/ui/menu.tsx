@@ -412,7 +412,7 @@ type MenuSheetProps = {
   head?: ReactNode;
   /**
    * In the head's place, where the rows are one row's own choices: what is
-   * being chosen, with the glass X beside it ("Remind me", where web opens a
+   * being chosen, with the X beside it ("Remind me", where web opens a
    * submenu).
    */
   title?: string;
@@ -449,8 +449,8 @@ export function MenuSheet({
       label={label}
       track={track}
       height={height}
+      head={title ? undefined : head}
     >
-      {title ? null : <View style={styles.sheetHead}>{head}</View>}
       <ScrollView
         accessibilityRole="menu"
         indicatorStyle={scrollbar.indicatorOnPhone}
@@ -734,11 +734,6 @@ const styles = StyleSheet.create({
     marginVertical: space[1.5],
     marginHorizontal: space[1],
     backgroundColor: color.line,
-  },
-  sheetHead: {
-    paddingTop: space[1],
-    paddingHorizontal: size.screenInset,
-    paddingBottom: space[2],
   },
   held: { backgroundColor: color.fillHover },
 });

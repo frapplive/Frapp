@@ -204,17 +204,15 @@ export function elevation(name: ShadowToken): { boxShadow: string } {
 /**
  * How a floating layer stands off what is under it: its fill, its edge's
  * colour, and its shadow with the light along its top edge (`liftShine`).
- * `cast` swaps the level's shadow for another (a sheet's falls upward).
  * Only the overlay kit (`ui/sheet`, `ui/menu`, `ui/beside`, `ui/dialog`,
  * `ui/toast`) reads this; the layer sets its own edge widths and radius.
  */
 export function lifted(
   level: LiftLevel,
-  cast: ShadowToken = lift[level].shadow,
 ): Pick<ViewStyle, "backgroundColor" | "borderColor" | "boxShadow"> {
   return {
     backgroundColor: lift[level].fill,
     borderColor: lift[level].edge,
-    boxShadow: `inset 0px 1px 0px ${liftShine}, ${elevation(cast).boxShadow}`,
+    boxShadow: `inset 0px 1px 0px ${liftShine}, ${elevation(lift[level].shadow).boxShadow}`,
   };
 }

@@ -8,11 +8,12 @@ import {
   type ForwardPerson,
 } from "@repo/hooks/forward-destinations";
 import { useForwardDestinations } from "@repo/hooks/use-forward-destinations";
+import { useMemberDisplayNames } from "@repo/hooks/use-members";
 import { selectionHaptic } from "@/lib/haptics";
 import { color, scrollbar, size, space, text } from "@repo/theme/phone";
 import { emojiText } from "../ui/emoji";
-import { SearchField } from "../ui/field";
-import { Sheet } from "../ui/sheet";
+import { Face } from "../ui/face";
+import { Sheet, SheetSearch } from "../ui/sheet";
 import { EmptyLine, ErrorCard } from "../ui/states";
 import { Symbol } from "../ui/symbol";
 
@@ -102,6 +103,7 @@ function Destinations({
   onPick: (destination: ForwardDestination) => void;
 }) {
   const [query, setQuery] = useState("");
+  const { avatarFor, avatarTintFor } = useMemberDisplayNames();
   // The rows, and whether they are pending, failed or empty, are the
   // shared hook's, web's too (#7062); this only draws them.
   const { shown, failed, empty } = useForwardDestinations({
@@ -113,7 +115,7 @@ function Destinations({
   return (
     <>
       <View style={styles.search}>
-        <SearchField
+        <SheetSearch
           value={query}
           onChange={setQuery}
           placeholder={FORWARD_SEARCH_PLACEHOLDER}
@@ -159,11 +161,22 @@ function Destinations({
                     pressed && styles.rowHeld,
                   ]}
                 >
-                  <Symbol
-                    name={item.direct ? "person" : "channel"}
-                    size="small"
-                    tint={color.textMuted}
-                  />
+                  {item.direct ? (
+                    <Face
+                      name={item.label}
+                      src={item.faceId ? avatarFor(item.faceId) : null}
+                      tint={item.faceId ? avatarTintFor(item.faceId) : null}
+                    />
+                  ) : (
+                    // As wide as a face, so every name starts on one line.
+                    <View style={styles.channel}>
+                      <Symbol
+                        name="channel"
+                        size="small"
+                        tint={color.textMuted}
+                      />
+                    </View>
+                  )}
                   <Text numberOfLines={1} style={styles.name}>
                     {emojiText(name, "bodyLarge")}
                   </Text>
@@ -197,6 +210,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: size.screenInset,
     paddingVertical: space[1.5],
   },
+  channel: { width: size.face, alignItems: "center" },
   rowHeld: { backgroundColor: color.fillHover },
   name: { flex: 1, ...text("bodyLarge", "medium"), color: color.text },
 });

@@ -85,11 +85,6 @@ export const color = {
    */
   controlEdge: "rgba(255, 255, 255, 0.36)",
   /**
-   * The grabber at the top of a phone sheet: a fill, not a control's edge,
-   * so it keeps the boards' quiet white at .26.
-   */
-  sheetGrabber: "rgba(255, 255, 255, 0.26)",
-  /**
    * The ring of an empty check or radio, and a composer's edge while a file
    * is held over it or Ask's is typed in.
    */
@@ -551,15 +546,12 @@ export const size = {
   barControl: 46,
   /** The picture beside a phone page's name. */
   pagePicture: 104,
-  /** The grab handle at the top of a phone sheet. */
-  grabWidth: 40,
-  grabHeight: 4,
   /** Progress drawn in parts: how thick each part is. */
   stepDashHeight: 4,
   /** The chapter's mark at the top of its page on the phone. */
   markLarge: 56,
-  /** The widest a dialog gets on a phone. */
-  dialogPhone: 320,
+  /** The widest a few words standing alone get (the desktop's offline page). */
+  aloneWidth: 320,
 
   /** A sidebar row, and a row in the channel list (the dense one). */
   navRow: 40,
@@ -760,6 +752,8 @@ export const size = {
    */
   note: 68,
   noteSquare: 142,
+  /** One of the four statuses you pick from (the phone's Status). */
+  statusChoice: 92,
   /**
    * A tile on the phone's Chapter tab: a square one with its picture, a wide
    * one, a wide one with only words, and a square one with nothing in it yet,
@@ -815,8 +809,6 @@ export const radius = {
    * corner in every set (Paul, 2026-12-14). Not in `shapeSets`.
    */
   hoverWord: 4,
-  /** The top of a phone sheet. */
-  sheet: 30,
   /** The phone's bar, at two rows and grown open; one row is round. */
   drop: 34,
   /**
@@ -1295,11 +1287,6 @@ export const shadow = {
   float: { y: 18, blur: 50, color: "rgba(0, 0, 0, 0.55)" },
   /** A dialog. */
   dialog: { y: 30, blur: 90, color: "rgba(0, 0, 0, 0.6)" },
-  /**
-   * A phone sheet: it rises from the bottom, so its shadow falls upward,
-   * over the dim.
-   */
-  sheet: { y: -16, blur: 44, color: "rgba(0, 0, 0, 0.5)" },
   /** A card waiting in the composer's box, lifted off it (#8187). */
   cardWaiting: { y: 14, blur: 34, color: "rgba(0, 0, 0, 0.55)" },
   /**
@@ -1319,8 +1306,7 @@ export type ShadowToken = keyof typeof shadow;
  * - `onPage`: a menu, a popover, a bubble beside its control, a toast, over
  *   the live page.
  *
- * Each is a fill, an edge and the shadow it casts (a phone sheet casts its
- * own, `sheet`, upward). A lifted layer also catches light along its top
+ * Each is a fill, an edge and the shadow it casts. A lifted layer also catches light along its top
  * edge: `liftShine`, a 1px line inside it (Paul, 2026-12-17: the Send in
  * chat sheet's "surface color and pop"). Every floating layer reads these
  * (the overlay kit, and web's Find and a file's toolbar, which float on

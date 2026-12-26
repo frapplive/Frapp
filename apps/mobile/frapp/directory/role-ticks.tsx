@@ -5,9 +5,9 @@ import { nothingMatchesLine } from "@repo/validation";
 import { color, size, space, text } from "@repo/theme/phone";
 import { AboutMark } from "../ui/about-mark";
 import { Checkbox } from "../ui/checkbox";
-import { SearchField } from "../ui/field";
 import { matchingOptions, PICKER_SEARCH_PAST } from "../ui/picker";
 import { EmptyLine } from "../ui/states";
+import { SheetSearch } from "../ui/sheet";
 
 /** One role in the list: ticked when held, each tick saved at once. */
 export type RoleTick = {
@@ -19,11 +19,6 @@ export type RoleTick = {
   /** A write is out for it, or it can't be ticked yet. */
   disabled: boolean;
 };
-
-/** Past eight roles the list gets a find line, and its sheet stands tall. */
-export function roleTicksFind(count: number): boolean {
-  return count > PICKER_SEARCH_PAST;
-}
 
 /**
  * Roles as one list of ticks (#8284): a member's roles from the Directory
@@ -41,7 +36,7 @@ export function RoleTicks({
   onToggle: (row: RoleTick, next: boolean) => void;
 }) {
   const [query, setQuery] = useState("");
-  const finds = roleTicksFind(rows.length);
+  const finds = rows.length > PICKER_SEARCH_PAST;
   const shownIds = useMemo(
     () =>
       new Set(
@@ -56,7 +51,7 @@ export function RoleTicks({
   return (
     <View style={styles.body}>
       {finds ? (
-        <SearchField
+        <SheetSearch
           value={query}
           onChange={setQuery}
           placeholder={MEMBER_ROLES_WORDS.find}

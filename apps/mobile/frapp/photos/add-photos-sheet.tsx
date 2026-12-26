@@ -11,7 +11,6 @@ import { failureLine } from "@repo/hooks/error-copy";
 import {
   addPickedPhotosLabel,
   ALBUM_ADD_MAX,
-  CONTROL_WORDS,
   PHOTOS_COPY,
   PHOTOS_WRITE_FAILED,
 } from "@repo/validation";
@@ -33,7 +32,6 @@ import {
 } from "../ui/failure-toast";
 import { PickerList, type PickerOption } from "../ui/picker";
 import { Group, Row } from "../ui/row";
-import { LinkButton } from "../ui/section-header";
 import { Sheet } from "../ui/sheet";
 import { EmptyLine, ErrorCard } from "../ui/states";
 import { Symbol } from "../ui/symbol";
@@ -285,8 +283,8 @@ export function AddPhotosSheet({
       // The picks stay in the sheet while it is closed, so closing loses
       // nothing and asks nothing.
       changed={false}
-      // Choosing the channel is a step inside the sheet, with its own Back.
-      cancel={!choosing}
+      // Choosing the channel is a step inside the sheet.
+      onStepBack={choosing ? () => setChoosing(false) : undefined}
       commit={
         choosing
           ? undefined
@@ -303,14 +301,6 @@ export function AddPhotosSheet({
             }
       }
     >
-      {choosing ? (
-        <View style={styles.top}>
-          <LinkButton
-            label={CONTROL_WORDS.back}
-            onPress={() => setChoosing(false)}
-          />
-        </View>
-      ) : null}
       {choosing ? (
         // Channel's pick, in the sheet's place: the list, with its
         // search line past eight, as every pick does.

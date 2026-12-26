@@ -88,3 +88,15 @@ export function usePagePlace(): "front" | "covered" | "gone" {
     return holds(state, page) ? "covered" : "gone";
   });
 }
+
+/**
+ * Where something drawn over a page stands (`layer.tsx`, `bar-grown.tsx`):
+ * `page` is where the page it came up over is now, and `away` is true while
+ * another covers that page, when it is neither drawn nor pressed. One that
+ * `stays` is over every page.
+ */
+export function useOverPage(stays = false) {
+  const place = usePagePlace();
+  const page = stays ? "front" : place;
+  return { page, away: !useInFront() || page !== "front" };
+}

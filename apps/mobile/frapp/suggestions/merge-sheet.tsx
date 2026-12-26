@@ -8,9 +8,8 @@ import {
   type SuggestionCard,
 } from "@repo/validation";
 import { space } from "@repo/theme/phone";
-import { SearchField } from "../ui/field";
 import { Group, Row } from "../ui/row";
-import { Sheet } from "../ui/sheet";
+import { Sheet, SheetSearch } from "../ui/sheet";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 
 /** Which suggestion this one is folded into: Frapp's team only. */
@@ -36,7 +35,7 @@ export function MergeSheet({
       height="tall"
     >
       <View style={styles.body}>
-        <SearchField
+        <SheetSearch
           value={typed}
           onChange={setTyped}
           placeholder={WORDS.search(board.total)}
