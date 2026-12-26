@@ -8,7 +8,7 @@ import { EmojiPicker } from "./emoji-picker";
  * The tall emoji picker for reacting to a message (#6967), and the one copy
  * of the pick rule: a pick goes in the spelling the message's chips already
  * use (`reactionPick`), and only an add counts toward the member's frequent
- * emoji. The press-and-hold sheet's quick row and its "Add a reaction", and
+ * emoji. The press-and-hold menu's quick row and its "Add a reaction", and
  * the + at the end of the chips, all react through it.
  */
 export function useReactionPicker({

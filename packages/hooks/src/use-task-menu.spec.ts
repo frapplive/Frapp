@@ -56,7 +56,6 @@ function open(hold: string | null = null) {
     edit: vi.fn(),
     reassign: vi.fn(),
     duplicate: vi.fn(),
-    due: vi.fn(),
   };
   const onGone = vi.fn();
   const hook = renderHook(() =>

@@ -10,7 +10,7 @@ import {
 import { getRecorder } from "@repo/observability/identified-posthog";
 import { useScreenTaken } from "../ui/layer";
 import { useUi } from "../ui/provider";
-import type { Frame } from "./held-in-view";
+import type { Frame } from "./list-frame";
 
 /** What the list says of itself when it is asked (`Timeline`). */
 type ListReads = Pick<ChatReads, "rows" | "scrolling"> & {

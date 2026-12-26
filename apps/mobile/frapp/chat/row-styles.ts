@@ -12,7 +12,6 @@ export const rowStyles = StyleSheet.create({
   },
   // Web's lit row (`fr:bg-fill-active`).
   lit: { backgroundColor: color.fillActive },
-  held: { backgroundColor: color.held },
   /** The face's gutter. */
   lead: { width: size.face },
   /** A time, Edited or Pinned: small and quiet. */

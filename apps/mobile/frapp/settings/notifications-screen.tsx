@@ -20,6 +20,7 @@ import {
   CHAT_CHAPTER_LEVEL_OPTIONS,
   chapterAlertsFootnote,
   chatChapterLevelLabel,
+  type ChatChapterLevel,
   timeZoneCity,
   type NotificationCategoryKey,
 } from "@repo/validation";
@@ -50,7 +51,7 @@ import { useShellNav } from "../shell/use-shell-nav";
 import { color, space, timing } from "@repo/theme/phone";
 import { TimeField } from "../ui/date-field";
 import { Header } from "../ui/header";
-import { MenuSheet, type MenuEntry } from "../ui/menu";
+import { PickerRow } from "../ui/picker-row";
 import { Group, Row, GroupNote } from "../ui/row";
 import { Screen } from "../ui/screen";
 import { SectionHeader } from "../ui/section-header";
@@ -87,7 +88,6 @@ export function NotificationsScreen() {
   const chapterName = useCurrentChapter().data?.name ?? "";
   const level = useChapterChatLevel();
   const setLevel = useSetChapterChatLevel();
-  const [levelSheet, setLevelSheet] = useState(false);
   const conversations = useChangedConversations();
 
   const rows = notificationCategoryRows(permissions, {
@@ -117,30 +117,20 @@ export function NotificationsScreen() {
   });
   // While a pick is in flight it shows as picked; a failure drops back.
   const shownLevel = setLevel.isPending ? setLevel.variables : level.data;
-  const levelEntries: MenuEntry[] = CHAT_CHAPTER_LEVEL_OPTIONS.map(
-    (option) => ({
-      label: option.label,
-      track: "notifications-screen: option label",
-      detail: option.description,
-      icon: "notifications" as const,
-      checked: option.level === shownLevel,
-      disabled: setLevel.isPending,
-      onSelect: () => {
-        if (option.level === shownLevel || setLevel.isPending) return;
-        const save = () => {
-          clearFailure(LEVEL_FAILED);
-          setLevel.mutateAsync(option.level).catch((error: unknown) => {
-            errorToast({
-              line: failureLine(error, NOTIFICATION_PAGE_WORDS.chatLevelFailed),
-              track: LEVEL_FAILED,
-              retry: canTryAgain(error) ? save : undefined,
-            });
-          });
-        };
-        save();
-      },
-    }),
-  );
+  const pickLevel = (next: ChatChapterLevel) => {
+    if (setLevel.isPending) return;
+    const save = () => {
+      clearFailure(LEVEL_FAILED);
+      setLevel.mutateAsync(next).catch((error: unknown) => {
+        errorToast({
+          line: failureLine(error, NOTIFICATION_PAGE_WORDS.chatLevelFailed),
+          track: LEVEL_FAILED,
+          retry: canTryAgain(error) ? save : undefined,
+        });
+      });
+    };
+    save();
+  };
   // Until the saved preferences are read, the switches would show the
   // defaults as the member's own, and a tap could write a default over a
   // stored window: so they wait, and the line says why.
@@ -223,26 +213,38 @@ export function NotificationsScreen() {
             <EmptyLine line={NOTIFICATION_PAGE_WORDS.pickChapter} />
           ) : (
             <Group>
-              <Row
-                size="compact"
-                setting="chat-notifications"
-                title={NOTIFICATION_PAGE_WORDS.chatMessages}
-                meta={
-                  shownLevel
-                    ? chatChapterLevelLabel(shownLevel)
-                    : level.isError
+              {level.data ? (
+                <PickerRow
+                  size="compact"
+                  setting="chat-notifications"
+                  title={NOTIFICATION_PAGE_WORDS.chatMessages}
+                  meta={shownLevel && chatChapterLevelLabel(shownLevel)}
+                  track="Chat level"
+                  disabled={setLevel.isPending}
+                  value={shownLevel ?? null}
+                  options={CHAT_CHAPTER_LEVEL_OPTIONS.map((option) => ({
+                    value: option.level,
+                    label: option.label,
+                    detail: option.description,
+                  }))}
+                  onChange={pickLevel}
+                />
+              ) : (
+                <Row
+                  size="compact"
+                  setting="chat-notifications"
+                  title={NOTIFICATION_PAGE_WORDS.chatMessages}
+                  meta={
+                    level.isError
                       ? NOTIFICATION_PAGE_WORDS.chatLevelLoadFailed
                       : undefined
-                }
-                trailing={opens}
-                onOpen={
-                  level.data
-                    ? () => setLevelSheet(true)
-                    : level.isError
-                      ? () => void level.refetch()
-                      : undefined
-                }
-              />
+                  }
+                  trailing={opens}
+                  onOpen={
+                    level.isError ? () => void level.refetch() : undefined
+                  }
+                />
+              )}
               <Row
                 setting="conversations-you-changed"
                 size="compact"
@@ -286,13 +288,6 @@ export function NotificationsScreen() {
           ) : null}
         </View>
       </View>
-      <MenuSheet
-        open={levelSheet}
-        onClose={() => setLevelSheet(false)}
-        title={NOTIFICATION_PAGE_WORDS.chatMessages}
-        label={NOTIFICATION_PAGE_WORDS.chatMessages}
-        entries={levelEntries}
-      />
     </Screen>
   );
 }
@@ -514,7 +509,6 @@ export function ConversationsYouChangedScreen() {
 }
 
 function ConversationLevelRow({ row }: { row: ChangedConversation }) {
-  const [open, setOpen] = useState(false);
   const notify = useNotificationLevel(row.channelId, (error) =>
     errorToast({
       line: failureLine(error, NOTIFICATION_PAGE_WORDS.conversationFailed),
@@ -522,33 +516,21 @@ function ConversationLevelRow({ row }: { row: ChangedConversation }) {
     }),
   );
   return (
-    <>
-      <Row
-        size="compact"
-        title={row.title}
-        // A mute for a while says when it ends (#7833); a pick ends it.
-        meta={notify.shownLabel ?? undefined}
-        trailing={opens}
-        onOpen={notify.known ? () => setOpen(true) : undefined}
-      />
-      <MenuSheet
-        track="notifications-screen: row title"
-        open={open}
-        onClose={() => setOpen(false)}
-        title={row.title}
-        label={row.title}
-        entries={notify.levels.map((option) => ({
-          label: option.label,
-          track: "notifications-screen: option label",
-          detail: option.detail,
-          icon: "notifications" as const,
-          checked: option.value === notify.picked,
-          onSelect: () => {
-            if (option.value !== notify.picked) notify.pick(option.value);
-          },
-        }))}
-      />
-    </>
+    <PickerRow
+      size="compact"
+      title={row.title}
+      // A mute for a while says when it ends (#7833); a pick ends it.
+      meta={notify.shownLabel ?? undefined}
+      track="Conversation level"
+      disabled={!notify.known}
+      value={notify.picked}
+      options={notify.levels.map((option) => ({
+        value: option.value,
+        label: option.label,
+        detail: option.detail,
+      }))}
+      onChange={notify.pick}
+    />
   );
 }
 

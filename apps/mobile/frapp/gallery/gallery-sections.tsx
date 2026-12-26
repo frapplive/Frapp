@@ -1360,14 +1360,12 @@ export function Layers({ say }: { say: Say }) {
           <LongPress
             label="How to Order Letters"
             entries={messageMenu}
-            head={file}
             onPress={() => say("Opened the file")}
             style={styles.row}
           >
             {file}
           </LongPress>
         </View>
-        <Note>{"A file's menu opens as a sheet headed by the file"}</Note>
       </Section>
 
       <Section title="Sheet, dialog and toast">

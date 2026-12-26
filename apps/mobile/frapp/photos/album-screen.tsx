@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { type ScrollView, StyleSheet, Text, View } from "react-native";
+import { type ScrollView, StyleSheet, View } from "react-native";
 import { useRouter } from "expo-router";
 import { statusOf } from "@repo/api-sdk";
 import {
@@ -30,7 +30,7 @@ import {
 import { useHoldSwipeBack } from "@/lib/back-target";
 import { useConnection } from "@/lib/connection/use-connection";
 import { CAMERA_ROLL_NAME } from "@/lib/save-photos";
-import { color, opacity, radius, size, space, text } from "@repo/theme/phone";
+import { color, opacity, radius, size, space } from "@repo/theme/phone";
 import { useAndroidBack } from "../ui/android-back";
 import type { BarAsks } from "../ui/bar-asks";
 import { copyImage, useCopyImageAction } from "../ui/copy-image";
@@ -407,7 +407,6 @@ function AlbumPage({
                   <LongPress
                     entries={photoEntries(photo)}
                     label={name}
-                    head={<Text style={styles.head}>{name}</Text>}
                     onPress={() =>
                       step ? cover.place(photo) : setViewing(photo.id)
                     }
@@ -535,7 +534,6 @@ const styles = StyleSheet.create({
   // Seen past the cover being dragged, not read.
   behind: { opacity: opacity.framedRest },
   busy: { opacity: opacity.inFlight },
-  head: { ...text("body", "semibold"), color: color.text },
   cover: { ...StyleSheet.absoluteFill, backgroundColor: color.fillActive },
   name: {
     position: "absolute",

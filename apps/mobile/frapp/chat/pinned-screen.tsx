@@ -53,7 +53,7 @@ import { useScreenChannel } from "./screen-channel";
  * conversation and to the message (`jump-request.ts`). Who can pin also has
  * the pin's own More, with Go to message and Unpin (#7899: a More of Go to
  * message alone would only repeat the press, so nobody else has one), by
- * the shared rule the press-and-hold sheet and the server use
+ * the shared rule the press-and-hold menu and the server use
  * (`canChangeMessagePin`: `channels:manage`, and in the audit log a pin
  * from before it was read-only can still come off).
  *
@@ -157,7 +157,7 @@ export function PinnedScreen({ channelId }: { channelId: string }) {
 }
 
 /**
- * Unpins one message: the same write the press-and-hold sheet's Unpin
+ * Unpins one message: the same write the press-and-hold menu's Unpin
  * makes, then the list is read again. A refusal says the server's reason
  * where chat-core has one (`withFailureMessage`), else web's pinned list's
  * words.

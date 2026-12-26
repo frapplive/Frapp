@@ -103,6 +103,7 @@ vi.mock("@/frapp/ui/toast", async (importOriginal) => ({
 
 import { View } from "react-native";
 import { color } from "@repo/theme/phone";
+import { CONTROL_WORDS } from "@repo/validation";
 import { SCHEDULE_COPY } from "@repo/hooks/scheduled-message-times";
 import { Scheduled } from "@/frapp/chat/scheduled";
 import { DateField, TimeField } from "@/frapp/ui/date-field";
@@ -165,9 +166,15 @@ const press = async (label: string) => {
 const line = () =>
   tree!.root.findAll((node) => node.props.testID === "scheduled-line")[0];
 const rows = () => tree!.root.findAllByType(Row);
+const pressRow = (index: number) =>
+  act(async () =>
+    rows()
+      [index]!.find((node) => (node.type as unknown) === "Pressable")
+      .props.onPress({ nativeEvent: { pageX: 100, pageY: 300 } }),
+  );
 const openRow = async (index: number) => {
   await act(async () => line()!.props.onPress());
-  await act(async () => rows()[index]!.props.onOpen());
+  await pressRow(index);
 };
 const menuRows = () =>
   tree!.root
@@ -263,7 +270,8 @@ describe("the scheduled line and its list on the phone", () => {
       SCHEDULE_COPY.sendNow,
       SCHEDULE_COPY.delete,
     ]);
-    await openRow(1);
+    await press(CONTROL_WORDS.close);
+    await pressRow(1);
     expect(menuRows()).toEqual([SCHEDULE_COPY.edit, SCHEDULE_COPY.delete]);
   });
 
@@ -282,7 +290,7 @@ describe("the scheduled line and its list on the phone", () => {
       (_id: string, options: { onError: (error: Error) => void }) =>
         options.onError(new Error("refused")),
     );
-    await act(async () => rows()[0]!.props.onOpen());
+    await pressRow(0);
     await press(SCHEDULE_COPY.sendNow);
     expect(toast).toHaveBeenCalledWith(
       expect.objectContaining({

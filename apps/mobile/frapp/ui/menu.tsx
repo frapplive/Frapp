@@ -2,8 +2,6 @@ import {
   type ReactNode,
   type RefObject,
   useCallback,
-  useEffect,
-  useEffectEvent,
   useMemo,
   useRef,
   useState,
@@ -11,13 +9,10 @@ import {
 import {
   type AccessibilityActionEvent,
   type GestureResponderEvent,
-  Keyboard,
   type LayoutChangeEvent,
   Pressable,
-  ScrollView,
   type StyleProp,
   StyleSheet,
-  Text,
   useWindowDimensions,
   View,
   type ViewStyle,
@@ -26,68 +21,36 @@ import Animated, { FadeOut } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { CONTROL_WORDS, menuOrder } from "@repo/validation";
 import { pressHaptic } from "@/lib/haptics";
+import { color, motion, size, space } from "@repo/theme/phone";
+import { Around } from "./around";
 import {
-  color,
-  composerAnatomy,
-  lifted,
-  motion,
-  radius,
-  scrollbar,
-  size,
-  space,
-  text,
-} from "@repo/theme/phone";
-import { besideTop, type Box } from "./beside";
+  BESIDE_GAP,
+  besideTop,
+  type Box,
+  openBeside,
+  opensOver,
+} from "./beside";
 import { IconButton } from "./button";
 import type { ControlSize } from "./control-size";
 import { useGrow } from "./grow";
 import { Layer } from "./layer";
+import {
+  type MenuAction,
+  type MenuEntry,
+  menuParts,
+  MenuRows,
+} from "./menu-rows";
 import { pressTag } from "./press-name";
-import { Sheet } from "./sheet";
-import { Symbol, type SymbolName } from "./symbol";
-import { touchReach } from "./touch";
+import type { SymbolName } from "./symbol";
 
-/**
- * One row of a menu, or the line between two groups: the same shape as
- * web's, so a thing's menu is written the same way on both apps.
- *
- * How to write one: the actions done most come first; every row has a
- * symbol; rare rows come last, after a line; the destructive row is red and
- * last of all. Only what the person may do is listed: nothing is greyed for
- * lack of permission. `disabled` is for a row that can't be done right now.
- */
-export type MenuEntry =
-  | "separator"
-  | {
-      /** What it does. Sentence case, no ellipsis. */
-      label: string;
-      /**
-       * The name its presses are recorded under (#8313), when the label is
-       * built at runtime. Fixed wording needs none (`press-name.ts`).
-       */
-      track?: string;
-      /** Its symbol. Required: a symbol on every row. */
-      icon: SymbolName;
-      onSelect: () => void;
-      /** A second, quieter line under the label. */
-      detail?: string;
-      /** It opens somewhere else: an arrow at the trailing edge. */
-      opens?: boolean;
-      /** Destroys something: red, and last. */
-      danger?: boolean;
-      /** Can't be done right now. */
-      disabled?: boolean;
-      /** A row that is a choice, and is the one chosen. */
-      checked?: boolean;
-    };
-
-export type MenuAction = Exclude<MenuEntry, "separator">;
+export type { MenuAction, MenuEntry };
 
 /**
  * Where a menu opens: the point of the press, in window coordinates, and the
- * thing held there when it could be measured.
+ * thing pressed when it could be measured. `held` when it was held down
+ * rather than tapped: what is around it goes dark.
  */
-export type MenuPoint = { x: number; y: number; thing?: Box };
+export type MenuPoint = { x: number; y: number; thing?: Box; held?: boolean };
 
 /** Whether the menu hangs from its point or stands on it. */
 export type MenuSide = "below" | "above";
@@ -127,86 +90,6 @@ export function menuPosition(
   return { left, top };
 }
 
-/** A menu's rows, the same in the floating menu and in a sheet. */
-function Rows({
-  entries,
-  onClose,
-  roomy = false,
-}: {
-  entries: readonly MenuEntry[];
-  onClose: () => void;
-  /** In a sheet the rows are a step taller and wider apart (R6Phones). */
-  roomy?: boolean;
-}) {
-  const rows = useMemo(() => menuOrder(entries), [entries]);
-  return (
-    <>
-      {rows.map((entry, index) => {
-        if (entry === "separator") {
-          return <View key={`line-${index}`} style={styles.line} />;
-        }
-        const ink = entry.disabled
-          ? color.textOff
-          : entry.danger
-            ? color.bad
-            : color.text;
-        return (
-          <Pressable
-            key={`${index}-${entry.label}`}
-            {...pressTag(
-              entry.track ?? entry.label,
-              entry.disabled ? "greyed" : undefined,
-            )}
-            accessibilityRole="menuitem"
-            accessibilityLabel={
-              entry.detail ? `${entry.label}. ${entry.detail}` : entry.label
-            }
-            accessibilityState={{
-              disabled: entry.disabled,
-              checked: entry.checked,
-            }}
-            onPress={() => {
-              if (entry.disabled) return;
-              onClose();
-              entry.onSelect();
-            }}
-            style={({ pressed }) => [
-              styles.row,
-              roomy && styles.rowRoomy,
-              pressed && !entry.disabled && styles.rowHeld,
-            ]}
-          >
-            {/* Muted unless the row is red or off, in a menu or a sheet,
-                as on web (R4Menus; #6681). */}
-            <Symbol
-              name={entry.icon}
-              tint={entry.disabled || entry.danger ? ink : color.textMuted}
-            />
-            <View style={styles.words}>
-              <Text style={[styles.label, { color: ink }]} numberOfLines={1}>
-                {entry.label}
-              </Text>
-              {entry.detail ? (
-                <Text style={styles.detail} numberOfLines={1}>
-                  {entry.detail}
-                </Text>
-              ) : null}
-            </View>
-            {entry.checked ? (
-              // The chosen row's check is small, in the row's own ink (the
-              // text's colour on a plain row), as on web (R15Directory's
-              // role menu; #6681).
-              <Symbol name="check" size="small" tint={ink} />
-            ) : entry.opens ? (
-              <Symbol name="opens" size="small" tint={color.textMuted} />
-            ) : null}
-          </Pressable>
-        );
-      })}
-    </>
-  );
-}
-
 type MenuProps = {
   /** Open at this point, or closed when `null`. */
   at: MenuPoint | null;
@@ -227,148 +110,99 @@ type MenuProps = {
  * rows; the phone never shows the system's action sheet. It
  * is web's right-click menu, solid as drawn (Paul, 2026-12-01).
  */
-/**
- * Where a field's plus opens its menu: upward from the plus's top left
- * corner, so the menu stands over it and the field, never under the
- * keyboard. With the keyboard up the menu waits for it to go and measures
- * the plus where it then sits: the menu takes the screen, the keyboard drops
- * and the field falls to the foot, and a menu placed first was left floating
- * over a gap (Paul, 2026-12-14, Dev Log). iMessage and Slack put the
- * keyboard away for their plus too. The chat composer's plus and Ask's use
- * it.
- */
-export function useMenuOverKeyboard() {
-  const button = useRef<View>(null);
-  const [at, setAt] = useState<MenuPoint | null>(null);
-  const waits = useRef(false);
-  const measure = (fallback?: MenuPoint) => {
-    const view = button.current;
-    if (view && typeof view.measureInWindow === "function") {
-      view.measureInWindow((x, y) => setAt({ x, y }));
-    } else if (fallback) {
-      setAt(fallback);
-    }
-  };
-  const open = (event: GestureResponderEvent) => {
-    if (Keyboard.isVisible()) {
-      waits.current = true;
-      Keyboard.dismiss();
-      return;
-    }
-    measure({ x: event.nativeEvent.pageX, y: event.nativeEvent.pageY });
-  };
-  // The keyboard is down: open a menu that waited for it, or move an open
-  // one to where the plus now sits, a frame on so the field has settled.
-  const keyboardDown = useEffectEvent(() => {
-    if (!waits.current && at === null) return;
-    waits.current = false;
-    requestAnimationFrame(() => measure());
-  });
-  useEffect(() => {
-    const subscription = Keyboard.addListener("keyboardDidHide", () =>
-      keyboardDown(),
-    );
-    return () => subscription.remove();
-  }, []);
-  return {
-    /** The plus's own view, measured for where the menu opens. */
-    button,
-    at,
-    open,
-    close: () => {
-      waits.current = false;
-      setAt(null);
-    },
-  };
+export function Menu({ at, ...menu }: MenuProps) {
+  return at ? <OpenMenu at={at} {...menu} /> : null;
 }
 
-/**
- * A field's round plus, the chat composer's and Ask's: a press opens what
- * it holds (a menu over it, or the GIF picker). `button` is where a menu
- * measures it from (`useMenuOverKeyboard`).
- */
-export function FieldPlus({
-  button,
-  label,
-  open,
-  onPress,
-  testID,
-}: {
-  button?: RefObject<View | null>;
-  label: string;
-  /** What it opened is showing: it stays held. */
-  open: boolean;
-  onPress: (event: GestureResponderEvent) => void;
-  testID: string;
-}) {
-  return (
-    <View ref={button} collapsable={false} testID={testID}>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={label}
-        accessibilityState={{ expanded: open }}
-        hitSlop={PLUS_REACH}
-        onPress={onPress}
-        style={({ pressed }) => [
-          styles.plus,
-          (pressed || open) && styles.plusHeld,
-        ]}
-      >
-        <Symbol name={composerAnatomy.glyph.plus} tint={color.textMuted} />
-      </Pressable>
-    </View>
+/** How tall the longest list a row of it opens stands, about. */
+const longestStep = (entries: readonly MenuEntry[]): number =>
+  Math.max(
+    0,
+    ...entries.map((entry) =>
+      entry === "separator" || !entry.submenu
+        ? 0
+        : (entry.submenu.length + 1) * size.controlLarge,
+    ),
   );
+
+/** How few rows a thing's menu may show before it covers the thing. */
+const FEWEST_ROWS = 5;
+
+/**
+ * How tall a menu stands beside its thing: no taller than there is room for
+ * on its better side, so the thing's name stays in view and the last rows
+ * scroll. A thing that leaves room for hardly any is covered.
+ */
+export function heightBeside(
+  thing: Pick<Box, "y" | "height">,
+  height: number,
+  ceiling: number,
+  floor: number,
+): number {
+  const room = Math.max(
+    thing.y - BESIDE_GAP - ceiling,
+    floor - (thing.y + thing.height + BESIDE_GAP),
+  );
+  return room < FEWEST_ROWS * size.controlLarge
+    ? height
+    : Math.min(height, room);
 }
 
-const PLUS_REACH = touchReach(composerAnatomy.control, {
-  width: composerAnatomy.control,
-});
-
-export function Menu({
+function OpenMenu({
   at,
   entries,
   onClose,
   side = "below",
   centered = false,
   label,
-}: MenuProps) {
+}: Omit<MenuProps, "at"> & { at: MenuPoint }) {
   const frame = useWindowDimensions();
-  const insets = useSafeAreaInsets();
-  const grow = useGrow(at !== null);
-  const [box, setBox] = useState<{ width: number; height: number }>({
-    width: size.menu,
-    height: 0,
-  });
-  if (!at) return null;
+  const inset = useMenuInset();
+  const grow = useGrow(true);
+  const [width, setWidth] = useState<number>(size.menu);
+  // As tall as it opened: a row's own choices grow or shrink it from the
+  // edge it opened on, and never move it to another side.
+  const [height, setHeight] = useState(0);
   const middle =
     centered && at.thing ? at.thing.x + at.thing.width / 2 : undefined;
   const from = middle ?? at.x;
-  const place = menuPosition(
-    middle === undefined ? at : { ...at, x: middle - box.width / 2 },
-    box,
+  const floor = frame.height - inset.bottom;
+  const standing = (natural: number) =>
+    at.thing ? heightBeside(at.thing, natural, inset.top, floor) : natural;
+  const tall = standing(height);
+  const over =
+    side === "above" ||
+    (at.thing !== undefined &&
+      opensOver(
+        at.thing,
+        standing(Math.max(height, longestStep(entries))),
+        inset.top,
+        floor,
+      ));
+  const { left, top } = menuPosition(
+    middle === undefined ? at : { ...at, x: middle - width / 2 },
+    { width, height: tall },
     frame,
-    {
-      top: insets.top + space[2],
-      bottom: insets.bottom + space[2],
-      side: size.screenInset,
-    },
-    side,
+    inset,
+    over ? "above" : "below",
   );
-  // As wide as its longest row needs, from the boards' width up to the
-  // screen's, so a real label ("Pin for the chapter") is never cut short.
-  const widest = frame.width - size.screenInset - size.screenInset;
+  const foot = top + tall;
+  const place = over
+    ? { bottom: frame.height - foot, maxHeight: foot - inset.top }
+    : { top, maxHeight: floor - top };
   // It grows from the corner nearest the point it opened at.
   const origin = {
     transformOrigin: [
-      Math.min(Math.max(from - place.left, 0), box.width),
+      Math.min(Math.max(from - left, 0), width),
       // Where it landed, not where it was asked to: a menu pushed up off
       // the screen's foot grows from its bottom edge, at the finger.
-      place.top < at.y ? box.height : 0,
+      top < at.y ? tall : 0,
       0,
     ],
   };
   return (
     <Layer onBack={onClose}>
+      {at.held && at.thing ? <Around thing={at.thing} /> : null}
       <Pressable
         {...pressTag("Close menu")}
         style={StyleSheet.absoluteFill}
@@ -379,10 +213,15 @@ export function Menu({
       <Animated.View
         exiting={FadeOut.duration(motion.micro.duration)}
         style={[
-          styles.surface,
+          menuParts.surface,
+          !at.held && menuParts.shadow,
           styles.menu,
-          { maxWidth: widest },
-          place,
+          // As wide as its longest row needs, from the boards' width up to
+          // the screen's, so a real label ("Pin for the chapter") is never
+          // cut short.
+          { maxWidth: frame.width - inset.side - inset.side, left },
+          // Laid out at its own height before its place is known.
+          height === 0 ? { top } : place,
           origin,
           grow,
         ]}
@@ -391,94 +230,52 @@ export function Menu({
         accessibilityViewIsModal
         onAccessibilityEscape={onClose}
         onLayout={(event: LayoutChangeEvent) => {
-          const { width, height } = event.nativeEvent.layout;
-          setBox({ width, height });
+          const { layout } = event.nativeEvent;
+          setWidth(layout.width);
+          setHeight((before) => before || layout.height);
         }}
       >
-        <Rows entries={entries} onClose={onClose} />
+        <MenuRows entries={entries} onClose={onClose} />
       </Animated.View>
     </Layer>
   );
 }
 
-type MenuSheetProps = {
-  open: boolean;
-  entries: readonly MenuEntry[];
-  onClose: () => void;
-  /**
-   * The thing the menu is for, at the head of the sheet: a file's row, a
-   * message's reactions (R4Phones2, R6Phones).
-   */
-  head?: ReactNode;
-  /**
-   * In the head's place, where the rows are one row's own choices: what is
-   * being chosen, with the X beside it ("Remind me", where web opens a
-   * submenu).
-   */
-  title?: string;
-  /** What the sheet is, for a screen reader: the thing's name. */
-  label: string;
-  /** Its recorded name (#8313), when its title or label is built at runtime. */
-  track?: string;
-  /** How tall the sheet stands (`Sheet`'s `height`). */
-  height?: "fit" | "short";
-};
-
-/**
- * The same menu as a short sheet headed by its thing: what a long press
- * opens on something that should stay in view while its actions are read (a
- * file, a message). A long list scrolls, with the rare rows a scroll away.
- */
-export function MenuSheet({
-  open,
-  entries,
-  onClose,
-  head,
-  title,
-  label,
-  track,
-  height = "fit",
-}: MenuSheetProps) {
-  return (
-    <Sheet
-      scrolls={false}
-      edge="flush"
-      open={open}
-      onClose={onClose}
-      title={title}
-      label={label}
-      track={track}
-      height={height}
-      head={title ? undefined : head}
-    >
-      <ScrollView
-        accessibilityRole="menu"
-        indicatorStyle={scrollbar.indicatorOnPhone}
-      >
-        <Rows entries={entries} onClose={onClose} roomy />
-      </ScrollView>
-    </Sheet>
-  );
+/** How near the screen's edges a menu comes. */
+export function useMenuInset() {
+  const insets = useSafeAreaInsets();
+  return {
+    top: insets.top + space[2],
+    bottom: insets.bottom + space[2],
+    side: size.screenInset,
+  };
 }
 
 /**
- * A menu's state for one thing: `openAt` from a long press (with the thing
- * held, or the button, which the menu then stays clear of), and the props to hand `Menu`.
+ * A menu's state for one thing: `openAt` from a press (with the thing, or its
+ * button, which the menu then stays clear of) or, with `held`, from a long
+ * press, and the props to hand `Menu`. The keyboard goes first
+ * (`openBeside`), so no row opens behind it.
  */
 export function useMenu(): {
   at: MenuPoint | null;
-  openAt: (event: GestureResponderEvent, thing?: View | null) => void;
+  openAt: (
+    event: GestureResponderEvent,
+    thing?: View | null,
+    held?: boolean,
+  ) => void;
   close: () => void;
 } {
   const [at, setAt] = useState<MenuPoint | null>(null);
   const openAt = useCallback(
-    (event: GestureResponderEvent, thing?: View | null) => {
-      const press = { x: event.nativeEvent.pageX, y: event.nativeEvent.pageY };
-      if (typeof thing?.measureInWindow !== "function") return setAt(press);
-      thing.measureInWindow((x, y, width, height) =>
-        setAt(
-          height > 0 ? { ...press, thing: { x, y, width, height } } : press,
-        ),
+    (event: GestureResponderEvent, thing?: View | null, held = false) => {
+      const press = {
+        x: event.nativeEvent.pageX,
+        y: event.nativeEvent.pageY,
+        held,
+      };
+      openBeside(thing ?? null, (box) =>
+        setAt(box.height > 0 ? { ...press, thing: box } : press),
       );
     },
     [],
@@ -542,24 +339,29 @@ export function MoreMenu({
   );
 }
 
+/** A row, or each choice it opens, named for both. */
+const stepsOf = (row: MenuAction): MenuAction[] =>
+  row.submenu
+    ? row.submenu.flatMap((entry) =>
+        entry === "separator" || entry.disabled
+          ? []
+          : [{ ...entry, label: `${row.label}: ${entry.label}` }],
+      )
+    : [row];
+
 /**
  * A thing's menu, wired once for everything that has one (`LongPress`, a
  * `Row`): the long press that opens it with a tap you can feel, the same
  * entries as a screen reader's actions, and the menu itself to draw.
- *
- * With `head` the menu opens as a sheet headed by the thing, which stays in
- * view; without it, as the short menu beside the thing's `box`, or at the
- * finger where it hands none.
+ * It opens beside the thing's `box`, or at the finger where it hands none.
  */
 export function useThingMenu(
   entries: readonly MenuEntry[] | undefined,
   {
     label,
-    head,
     box,
   }: {
     label: string;
-    head?: ReactNode;
     /** The thing's own view, so its menu opens beside it and not over it. */
     box?: RefObject<View | null>;
   },
@@ -567,9 +369,9 @@ export function useThingMenu(
   /** Whether there is anything to open. */
   has: boolean;
   onLongPress: ((event: GestureResponderEvent) => void) | undefined;
-  /** Opens the menu where a visible More button was pressed (a row's `more`). */
+  /** Opens it on a tap: a row's `more` button, or a row that is its menu (`tapsMenu`). */
   open: (event: GestureResponderEvent) => void;
-  /** The menu is open. */
+  /** The menu is open from a tap. One held has the dark around it instead. */
   isOpen: boolean;
   /** Spread on the thing's pressable. */
   actions: {
@@ -583,9 +385,8 @@ export function useThingMenu(
   const usable = useMemo(
     () =>
       entries
-        ? menuOrder(entries).filter(
-            (entry): entry is MenuAction =>
-              entry !== "separator" && !entry.disabled,
+        ? menuOrder(entries).flatMap((entry) =>
+            entry === "separator" || entry.disabled ? [] : stepsOf(entry),
           )
         : [],
     [entries],
@@ -598,11 +399,11 @@ export function useThingMenu(
     onLongPress: has
       ? (event) => {
           pressHaptic();
-          openAt(event, box?.current);
+          openAt(event, box?.current, true);
         }
       : undefined,
-    open: (event) => openAt(event),
-    isOpen: at !== null,
+    open: (event) => openAt(event, box?.current),
+    isOpen: at !== null && !at.held,
     actions: {
       // Named by place, not by words: two rows may read the same.
       accessibilityActions: usable.map((entry, index) => ({
@@ -613,18 +414,9 @@ export function useThingMenu(
         usable[Number(event.nativeEvent.actionName)]?.onSelect(),
     },
     node:
-      !entries || !has ? null : head ? (
-        <MenuSheet
-          track="menu: label"
-          open={at !== null}
-          entries={entries}
-          onClose={close}
-          head={head}
-          label={label}
-        />
-      ) : (
-        <Menu at={at} entries={entries} onClose={close} />
-      ),
+      entries && has ? (
+        <Menu at={at} entries={entries} onClose={close} label={label} />
+      ) : null,
   };
 }
 
@@ -639,12 +431,6 @@ type LongPressProps = {
   label: string;
   /** Its recorded name (#8313): its label is the thing's own words, so never that. */
   track?: string;
-  /**
-   * The thing itself, to head a sheet. With it the long press opens the
-   * menu as a sheet and the thing stays in view; without it, as the short
-   * menu beside the thing.
-   */
-  head?: ReactNode;
   style?: StyleProp<ViewStyle>;
   children: ReactNode;
 };
@@ -660,12 +446,11 @@ export function LongPress({
   onPressIn,
   label,
   track,
-  head,
   style,
   children,
 }: LongPressProps) {
   const box = useRef<View>(null);
-  const menu = useThingMenu(entries, { label, head, box });
+  const menu = useThingMenu(entries, { label, box });
   return (
     <>
       <Pressable
@@ -677,10 +462,7 @@ export function LongPress({
         onPress={onPress}
         onPressIn={onPressIn}
         onLongPress={menu.onLongPress}
-        style={({ pressed }) => [
-          style,
-          (pressed || menu.isOpen) && styles.held,
-        ]}
+        style={({ pressed }) => [style, pressed && styles.held]}
       >
         {children}
       </Pressable>
@@ -690,62 +472,6 @@ export function LongPress({
 }
 
 const styles = StyleSheet.create({
-  plus: {
-    width: composerAnatomy.control,
-    height: composerAnatomy.control,
-    borderRadius: radius.full,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  plusHeld: { backgroundColor: color.fillActive },
-  surface: {
-    padding: space[1.5],
-    borderRadius: radius.pane,
-    borderWidth: 1,
-    ...lifted("onPage"),
-  },
-  menu: {
-    position: "absolute",
-    minWidth: size.menu,
-  },
-  row: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: space[3.5],
-    minHeight: size.controlLarge,
-    paddingHorizontal: space[3.5],
-    paddingVertical: space[1.5],
-    borderRadius: radius.group,
-  },
-  rowRoomy: {
-    gap: space[4],
-    minHeight: size.row,
-    // A sheet's rows start at the sheet's one edge, under its head (#6706).
-    paddingHorizontal: size.screenInset,
-    borderRadius: 0,
-  },
-  rowHeld: { backgroundColor: color.fillActive },
-  // Grows and shrinks from its own width, so the menu can size to its rows.
-  words: { flexGrow: 1, flexShrink: 1 },
-  label: { ...text("bodyLarge", "medium") },
-  detail: { ...text("meta"), color: color.textMuted },
-  line: {
-    height: StyleSheet.hairlineWidth,
-    marginVertical: space[1.5],
-    marginHorizontal: space[1],
-    backgroundColor: color.line,
-  },
+  menu: { position: "absolute", minWidth: size.menu },
   held: { backgroundColor: color.fillHover },
 });
-
-/**
- * The menu's own surface, row and line, for a list that floats like a menu
- * but isn't one: the composer's `@` and `+` list (#6996), the twin of web's,
- * whose rows are web's menu rows.
- */
-export const menuParts = {
-  surface: styles.surface,
-  row: styles.row,
-  rowHeld: styles.rowHeld,
-  line: styles.line,
-};

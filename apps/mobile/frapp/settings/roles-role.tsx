@@ -58,7 +58,6 @@ import { Field, TextField } from "../ui/field";
 import { IconButton } from "../ui/button";
 import { Header } from "../ui/header";
 import { LockMark, LockedValue, ViewOnly } from "../ui/locked";
-import { MenuSheet } from "../ui/menu";
 import { Picker, PickerPill } from "../ui/picker";
 import { useAccent } from "../ui/provider";
 import { Group, Row, GroupNote } from "../ui/row";
@@ -806,17 +805,12 @@ function OverrideList({
   disabled: boolean;
 }) {
   const accent = useAccent();
-  const [asking, setAsking] = useState<{
-    permission: string;
-    label: string;
-  } | null>(null);
   const { groups, rowOf, pending, pick } = useRoleOverrides(role, tier, {
     reachHolds,
     isHidden: useIsPermissionHidden(),
     lockedReason,
     failed,
   });
-  const askingRow = asking ? rowOf(asking.permission) : null;
   return (
     <>
       {groups.map((group) => (
@@ -838,10 +832,9 @@ function OverrideList({
                     lockedReason ? (
                       <LockedValue why={lockedReason}>{row.shown}</LockedValue>
                     ) : (
-                      <PickerPill
+                      <Picker
                         size="small"
                         label={`${entry.label} for ${role.name}`}
-                        shown={row.shown}
                         lead={
                           row.setApart ? (
                             <View
@@ -852,14 +845,11 @@ function OverrideList({
                             />
                           ) : undefined
                         }
-                        held={asking?.permission === entry.permission}
+                        says={() => row.shown}
                         disabled={disabled || pending === entry.permission}
-                        onPress={() =>
-                          setAsking({
-                            permission: entry.permission,
-                            label: entry.label,
-                          })
-                        }
+                        value={row.choice}
+                        options={row.options}
+                        onChange={(choice) => pick(entry.permission, choice)}
                       />
                     )
                   }
@@ -869,26 +859,6 @@ function OverrideList({
           </Group>
         </View>
       ))}
-      <MenuSheet
-        track="roles-role: asking label"
-        open={asking !== null}
-        onClose={() => setAsking(null)}
-        title={asking?.label}
-        label={asking?.label ?? ROLES_PAGE_WORDS.permissions}
-        entries={(askingRow?.options ?? []).map((option) => ({
-          label: option.label,
-          track: "roles-role: option label",
-          detail: "detail" in option ? option.detail : undefined,
-          icon:
-            option.value === "tier" ? ("people" as const) : ("check" as const),
-          checked: askingRow?.choice === option.value,
-          onSelect: () => {
-            if (asking && askingRow?.choice !== option.value) {
-              pick(asking.permission, option.value);
-            }
-          },
-        }))}
-      />
     </>
   );
 }

@@ -13,12 +13,8 @@ import { composerAnatomy as anatomy } from "@repo/theme/phone";
 import { type Box, openBeside } from "../ui/beside";
 import { Round } from "../ui/bar-middle";
 import { DictationMic } from "../ui/dictation";
-import {
-  FieldPlus,
-  Menu,
-  type MenuEntry,
-  useMenuOverKeyboard,
-} from "../ui/menu";
+import { FieldPlus, useMenuOverKeyboard } from "../ui/field-plus";
+import { Menu, type MenuEntry } from "../ui/menu";
 import { SendButton } from "../ui/send-button";
 import type { SymbolName } from "../ui/symbol";
 import { DICTATION_COPY } from "@/lib/dictation/dictation-words";
