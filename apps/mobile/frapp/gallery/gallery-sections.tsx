@@ -9,16 +9,28 @@ import {
 } from "@repo/validation";
 import { paper } from "@repo/theme/paper";
 import { color, radius, size, space, text } from "@repo/theme/phone";
+import { Adding } from "@repo/ui/phone/adding";
+import { TickBox } from "@repo/ui/phone/box";
 import { ClassCard } from "@repo/ui/phone/class-card";
-import { DayTicket } from "@repo/ui/phone/day-ticket";
+import { DayTicket, OpenedDay } from "@repo/ui/phone/day-ticket";
+import { Decision } from "@repo/ui/phone/decision";
 import { EventTicket } from "@repo/ui/phone/event-ticket";
 import { FileTile } from "@repo/ui/phone/file-tile";
 import { PaperChip } from "@repo/ui/phone/paper-chip";
-import { OpenedTask, TaskCard, TaskStep } from "@repo/ui/phone/task-card";
+import { Point, Points } from "@repo/ui/phone/points";
+import {
+  OpenedTask,
+  TaskCard,
+  TaskStep,
+  WrittenTask,
+} from "@repo/ui/phone/task-card";
 import { Ticket } from "@repo/ui/phone/ticket";
 import { Wall, WallDay, WallWeek } from "@repo/ui/phone/wall";
 import { classCardStates } from "@repo/ui/states/class-card";
-import { dayTicketStates } from "@repo/ui/states/day-ticket";
+import { decisionStates } from "@repo/ui/states/decision";
+import { pointStates } from "@repo/ui/states/points";
+import { addingStates } from "@repo/ui/states/adding";
+import { dayTicketStates, openedDayStates } from "@repo/ui/states/day-ticket";
 import { eventTicketStates } from "@repo/ui/states/event-ticket";
 import { fileTileStates } from "@repo/ui/states/file-tile";
 import { paperChipStates } from "@repo/ui/states/paper-chip";
@@ -26,6 +38,7 @@ import {
   openedTaskStates,
   taskCardStates,
   taskStepStates,
+  writtenTaskStates,
 } from "@repo/ui/states/task-card";
 import { ticketStates } from "@repo/ui/states/ticket";
 import { wallDayStates } from "@repo/ui/states/wall";
@@ -582,6 +595,76 @@ export function Lists({ say }: { say: Say }) {
                 <EventTicket {...props} menu={menu && corner}>
                   {children && <PaperChip {...TYPE_CHIP} />}
                 </EventTicket>
+                <Note>{state}</Note>
+              </View>
+            ),
+          )}
+        </Stack>
+      </Section>
+      <Section title="Minutes">
+        <Stack>
+          {Object.entries(openedDayStates).map(
+            ([
+              state,
+              {
+                props: { day, faces, menu, children, ...props },
+              },
+            ]) => (
+              <View key={state} style={styles.ticket}>
+                <OpenedDay
+                  {...props}
+                  day={
+                    "mark" in day
+                      ? { mark: <Symbol name="calendar" tint={paper.ink} /> }
+                      : day
+                  }
+                  faces={faces && <Face name="Aaron Whitfield" size="small" />}
+                  menu={menu && corner}
+                >
+                  {children && <PaperChip {...TYPE_CHIP} />}
+                </OpenedDay>
+                <Note>{state}</Note>
+              </View>
+            ),
+          )}
+          <Points>
+            {Object.entries(pointStates).map(([state, { props }]) => (
+              <Point key={state} {...props} />
+            ))}
+          </Points>
+          {Object.entries(addingStates).map(([state, { props }]) => (
+            <Adding key={state} {...props} />
+          ))}
+          {Object.entries(decisionStates).map(
+            ([
+              state,
+              {
+                props: { children, ...props },
+              },
+            ]) => (
+              <View key={state} style={styles.ticket}>
+                <Decision {...props}>
+                  {children && <PaperChip {...TYPE_CHIP} />}
+                </Decision>
+                <Note>{state}</Note>
+              </View>
+            ),
+          )}
+          {Object.entries(writtenTaskStates).map(
+            ([
+              state,
+              {
+                props: { menu, children, ...props },
+              },
+            ]) => (
+              <View key={state} style={styles.ticket}>
+                <WrittenTask
+                  {...props}
+                  lead={<TickBox state="free" />}
+                  menu={menu && corner}
+                >
+                  {children && <PaperChip {...TYPE_CHIP} />}
+                </WrittenTask>
                 <Note>{state}</Note>
               </View>
             ),

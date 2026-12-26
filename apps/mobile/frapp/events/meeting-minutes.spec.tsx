@@ -5,7 +5,7 @@ import type { MeetingMinutesView } from "@repo/hooks/event-minutes";
 /**
  * Posted minutes with no event on their own phone screen (#7809), web's
  * `MeetingMinutesPage`. What the minutes say is `useMeetingMinutes`'s, and
- * the tabs and the card are the event screen's own parts, each specified
+ * its parts and the card are the event screen's own parts, each specified
  * where it lives; these pin what this screen puts together and where it
  * sends minutes that belong elsewhere.
  */
@@ -13,7 +13,6 @@ const state = vi.hoisted(() => ({
   view: { status: "loading" } as unknown,
   replace: vi.fn(),
   push: vi.fn(),
-  panels: vi.fn(),
 }));
 
 vi.mock("react-native", async () => {
@@ -36,8 +35,23 @@ vi.mock("expo-router", async () => {
     }),
   };
 });
-vi.mock("@repo/hooks/event-minutes", () => ({
+vi.mock("@repo/hooks/event-minutes", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/event-minutes")>()),
   useMeetingMinutes: () => state.view,
+}));
+// The color its meeting's ticket takes: `minutes-ticket.spec.tsx`'s.
+vi.mock("@repo/hooks/minutes-ticket", async (importOriginal) => {
+  const real =
+    await importOriginal<typeof import("@repo/hooks/minutes-ticket")>();
+  return {
+    ...real,
+    useMinutesTicket: (meeting: Parameters<typeof real.minutesTicketOf>[0]) =>
+      real.minutesTicketOf(meeting, "sky", new Date(2026, 10, 30)),
+  };
+});
+vi.mock("@repo/hooks/minutes-page", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/minutes-page")>()),
+  useYoursBoxes: () => () => "open",
 }));
 vi.mock("@repo/hooks", async () => {
   const names = await vi.importActual<
@@ -70,44 +84,29 @@ vi.mock("@/frapp/minutes/link-meeting", async () => {
     ),
   };
 });
-vi.mock("@/frapp/minutes/minutes-readers", () => ({
-  MinutesReadersChip: () => null,
-}));
+vi.mock("@/frapp/minutes/minutes-readers", async () => {
+  const { Text } = await import("react-native");
+  return {
+    MinutesFoot: ({ writtenBy }: { writtenBy: string | null }) => (
+      <Text>{writtenBy}</Text>
+    ),
+  };
+});
 vi.mock("@/frapp/events/suggested-task-card", async () => {
   const { Text } = await import("react-native");
   return { SuggestedTaskCard: () => <Text>Suggested tasks</Text> };
 });
-vi.mock("@/frapp/events/minutes-tabs", async () => {
-  const { Text } = await import("react-native");
-  return {
-    minutesTabPanels: (options: unknown) => {
-      state.panels(options);
-      return {
-        tabs: ["summary", "notes", "tasks"],
-        entries: [
-          {
-            value: "summary",
-            label: "Summary",
-            content: <Text>In short</Text>,
-          },
-          { value: "notes", label: "Notes", content: <Text>Notes body</Text> },
-          { value: "tasks", label: "Tasks", content: <Text>Tasks body</Text> },
-        ],
-      };
-    },
-  };
-});
 
 import { MeetingMinutesScreen } from "@/frapp/events/meeting-minutes";
-import { tellOpenedAgain } from "@/frapp/ui/opened-again";
 import { FrappUi } from "@/frapp/ui/provider";
 import { screenText } from "@/test/screen-text";
-import { viewWord } from "@/test/view-word";
+import { drawnSymbols } from "@/test/symbols";
 
-function posted(canEdit = false): MeetingMinutesView {
+type Posted = Extract<MeetingMinutesView, { status: "posted" }>;
+
+function posted(canEdit = false): Posted {
   return {
     status: "posted",
-    title: "Retreat planning · Sunday, November 29",
     meeting: {
       id: "m1",
       event_id: null,
@@ -115,11 +114,18 @@ function posted(canEdit = false): MeetingMinutesView {
       event_start_time: "2026-11-29T12:00:00Z",
       status: "posted",
       can_edit: canEdit,
-    } as never,
-    tabs: ["summary", "notes", "tasks"],
-    postedLine: "Minutes posted by Elias Brandt at 10:05 PM",
-    canEdit: false,
-  } as unknown as MeetingMinutesView;
+    } as Posted["meeting"],
+    writtenBy: "Written by Elias Brandt.",
+    canEdit,
+    inShort: { heading: "In short", lines: ["The retreat is in March."] },
+    yours: [],
+    comingUp: [],
+    canAdd: false,
+    decisions: [],
+    tabled: [],
+    parts: [{ part: "announcements", label: "Announcements", count: "2" }],
+    tasks: { status: "loading" },
+  };
 }
 
 describe("posted minutes with no event on the phone (#7809)", () => {
@@ -128,7 +134,6 @@ describe("posted minutes with no event on the phone (#7809)", () => {
     state.view = { status: "loading" };
     state.replace.mockReset();
     state.push.mockReset();
-    state.panels.mockReset();
   });
   afterEach(() => {
     act(() => tree?.unmount());
@@ -146,30 +151,27 @@ describe("posted minutes with no event on the phone (#7809)", () => {
     return tree!;
   };
 
-  it("draws their title, who posted them, the card and the tabs, with no People", async () => {
+  it("draws their ticket, the card, what happened, a row for the rest and who wrote them", async () => {
     state.view = posted();
     await draw();
-    const text = screenText(tree!);
-    expect(text).toContain("No meeting");
-    expect(text).toContain("Retreat planning");
-    expect(text).toContain("Sunday, November 29");
-    expect(text).not.toContain("Link pill");
-    expect(text).toContain("Minutes posted by Elias Brandt at 10:05 PM");
-    expect(text).toContain("Suggested tasks");
-    expect(text).toContain("Summary");
-    expect(text).toContain("In short");
-    expect(state.panels).toHaveBeenCalledWith(
-      expect.objectContaining({ people: null }),
+    const lines = screenText(tree!).split("\n");
+    const order = [
+      "Retreat planning",
+      "Sunday, November 29",
+      "Suggested tasks",
+      "In short",
+      "The retreat is in March.",
+      "Announcements",
+      "Written by Elias Brandt.",
+    ].map((line) => lines.lastIndexOf(line));
+    expect(order).not.toContain(-1);
+    expect(order.slice(1)).toEqual([...order.slice(1)].sort((a, b) => a - b));
+    // With no event there is nobody to have come, and no day on the stub.
+    expect(lines).not.toContain("People");
+    expect(drawnSymbols(tree!.root).map(({ name }) => name)).toContain(
+      "calendar",
     );
-  });
-
-  it("goes back to Summary when a notice opens them where they are", async () => {
-    state.view = posted();
-    await draw();
-    await viewWord(() => tree!).pick("Notes");
-    expect(screenText(tree!)).toContain("Notes body");
-    act(() => tellOpenedAgain());
-    expect(screenText(tree!)).toContain("In short");
+    expect(lines).not.toContain("Link pill");
   });
 
   it("offers Link a meeting to who can edit them, and its Undo comes back here", async () => {
@@ -184,13 +186,15 @@ describe("posted minutes with no event on the phone (#7809)", () => {
     expect(state.replace).toHaveBeenCalledWith("/meeting?id=m1");
   });
 
-  it("pushes a Notes row's part by the minutes' id", async () => {
+  it("pushes a row's part by the minutes' id", async () => {
     state.view = posted();
     await draw();
-    const options = state.panels.mock.calls[0]![0] as {
-      onOpenPart: (part: string) => void;
-    };
-    options.onOpenPart("announcements");
+    const row = tree!.root.find(
+      (node) =>
+        typeof node.props.onPress === "function" &&
+        node.props.accessibilityLabel === "Announcements",
+    );
+    act(() => row.props.onPress());
     expect(state.push).toHaveBeenCalledWith(
       "/minutes-part?meeting=m1&part=announcements",
     );

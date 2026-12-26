@@ -102,6 +102,7 @@ const styles = StyleSheet.create({
   pressed: { opacity: opacity.pressed },
   picked: {
     borderRadius: radius.group,
+    outlineStyle: "solid",
     outlineWidth: 2,
     outlineOffset: 2,
     outlineColor: eventTypeColor.amber,

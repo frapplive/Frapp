@@ -371,6 +371,7 @@ function Match({
       <View style={styles.actions}>
         <Button
           size="small"
+          track="suggested-task-card: same"
           label={same}
           pending={card.busy}
           onPress={() => void card.sameAsMatch().then((o) => say(o, open))}

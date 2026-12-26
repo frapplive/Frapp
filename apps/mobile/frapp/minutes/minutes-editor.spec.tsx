@@ -39,8 +39,10 @@ const state = vi.hoisted(() => ({
 }));
 
 vi.mock("react-native", async () => {
-  const { reactNativeStub } = await import("@/test/react-native-stub");
-  return reactNativeStub;
+  const { reactNativeStub, RenderingFlatList } =
+    await import("@/test/react-native-stub");
+  // Who to tell lists its people and conversations.
+  return { ...reactNativeStub, FlatList: RenderingFlatList };
 });
 vi.mock("@/frapp/face-paint", () => ({
   FacePaint: ({ children }: { children: React.ReactNode }) => children,
@@ -152,6 +154,48 @@ vi.mock("@repo/hooks", () => ({
   useMemberDisplayNames: () => ({
     nameFor: (id: string) =>
       id === "u2" ? "Tess Vaughn" : id === "u3" ? "Sam Whitlock" : null,
+    avatarFor: () => null,
+    avatarTintFor: () => null,
+  }),
+}));
+// The color its meeting's ticket takes: `minutes-ticket.spec.tsx`'s.
+vi.mock("@repo/hooks/minutes-ticket", async (importOriginal) => {
+  const real =
+    await importOriginal<typeof import("@repo/hooks/minutes-ticket")>();
+  return {
+    ...real,
+    useMinutesTicket: (meeting: Parameters<typeof real.minutesTicketOf>[0]) =>
+      real.minutesTicketOf(meeting, "sky", new Date(2026, 10, 30)),
+  };
+});
+// The same names, as the shared writing model reads them.
+vi.mock("@repo/hooks/use-members", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-members")>()),
+  useMemberDisplayNames: () => ({
+    nameFor: (id: string) =>
+      id === "u2" ? "Tess Vaughn" : id === "u3" ? "Sam Whitlock" : null,
+    avatarFor: () => null,
+    avatarTintFor: () => null,
+  }),
+}));
+vi.mock("@repo/hooks/use-user", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-user")>()),
+  useViewerUserId: () => "me",
+}));
+// A message's words for a conversation read the chat (#7531).
+vi.mock("@repo/hooks/minutes-tell", () => ({
+  useMinutesTellLabel: (row: {
+    to: { kind: string };
+    toLabel: string | null;
+  }) => (row.to.kind === "channel" ? "#general" : row.toLabel),
+}));
+vi.mock("@repo/hooks/use-chat", () => ({
+  useChannels: () => ({
+    data: [{ id: "ch1", name: "general", type: "TEXT", can_post: true }],
+    isPending: false,
+    isError: false,
+    isFetching: false,
+    refetch: vi.fn(),
   }),
 }));
 // The task finder's chapter (2026-12-17): its people, read as the app reads them.
@@ -203,8 +247,10 @@ import {
   MINUTES_PAGE_EDITOR_COPY,
   MINUTES_READERS_COPY,
   UNSAVED_CHANGES_WORDS,
+  type MeetingActionItem,
   type MeetingContent,
 } from "@repo/validation";
+import { color } from "@repo/theme/phone";
 import { MinutesEditorScreen } from "@/frapp/minutes/minutes-editor";
 import { resourceAccessPath } from "@/frapp/shell/places";
 import { FrappUi } from "@/frapp/ui/provider";
@@ -327,6 +373,16 @@ describe("the minutes editor on the phone", () => {
         node.props.accessibilityLabel === label,
     );
 
+  const readersPill = () =>
+    tree!.root.findAll(
+      (node) =>
+        typeof node.props.onPress === "function" &&
+        typeof node.props.accessibilityLabel === "string" &&
+        node.props.accessibilityLabel.startsWith(
+          `${MINUTES_READERS_COPY.readers}, `,
+        ),
+    );
+
   it("draws a draft top to bottom in the order members read it", async () => {
     const savedAt = new Date(2026, 10, 29, 21, 41);
     state.read = ready({ savedAt });
@@ -334,18 +390,15 @@ describe("the minutes editor on the phone", () => {
     const lines = screenText(tree!).split("\n");
     const at = (line: string) => lines.indexOf(line);
     expect(at(MINUTES_PAGE_EDITOR_COPY.draftShort)).toBeGreaterThan(-1);
+    // Its meeting's day, on the ticket it opens under.
+    expect(at("29")).toBeGreaterThan(-1);
     expect(at("Chapter")).toBeGreaterThan(-1);
-    expect(at(MINUTES_PAGE_EDITOR_COPY.writtenByYou)).toBeGreaterThan(
-      at("Chapter"),
-    );
-    expect(at(MINUTES_PAGE_EDITOR_COPY.inShort)).toBeGreaterThan(
-      at(MINUTES_PAGE_EDITOR_COPY.writtenByYou),
-    );
-    expect(at(MINUTES_PAGE_EDITOR_COPY.decisions)).toBeGreaterThan(
+    expect(at(MINUTES_PAGE_EDITOR_COPY.inShort)).toBeGreaterThan(at("29"));
+    expect(at(MINUTES_PAGE_EDITOR_COPY.decided)).toBeGreaterThan(
       at(MINUTES_PAGE_EDITOR_COPY.inShort),
     );
     expect(at("Passed 31 to 5")).toBeGreaterThan(
-      at(MINUTES_PAGE_EDITOR_COPY.decisions),
+      at(MINUTES_PAGE_EDITOR_COPY.decided),
     );
     expect(at(MINUTES_PAGE_EDITOR_COPY.tasks)).toBeGreaterThan(
       at("Passed 31 to 5"),
@@ -373,7 +426,6 @@ describe("the minutes editor on the phone", () => {
     state.read = read;
     await draw();
     await press(MINUTES_PAGE_EDITOR_COPY.post);
-    // The one-page editor never shows To tell, so it sends none (#7531).
     expect(read.post).toHaveBeenCalledWith();
     expect(state.toast).toHaveBeenCalledWith({
       line: MINUTES_PAGE_EDITOR_COPY.postedToast,
@@ -463,11 +515,9 @@ describe("the minutes editor on the phone", () => {
     state.read = read;
     await draw();
     const text = screenText(tree!);
-    expect(text).toContain(MINUTES_PAGE_EDITOR_COPY.noMeeting);
-    // The pill is where the date goes; readers and folder wait for a meeting.
+    // Link a meeting stands on the ticket; who reads them waits for one.
     expect(text).toContain("Link pill");
-    expect(text).not.toContain("November 29");
-    expect(text).not.toContain(MINUTES_READERS_COPY.filedIn);
+    expect(readersPill()).toEqual([]);
     await press(MINUTES_PAGE_EDITOR_COPY.post);
     expect(read.post).not.toHaveBeenCalled();
   });
@@ -568,7 +618,8 @@ describe("the minutes editor on the phone", () => {
     state.read = read;
     await draw();
     expect(
-      labelled(`${MINUTES_PAGE_EDITOR_COPY.who}, Tess Vaughn`).length,
+      labelled(`${MINUTES_DRAFT_COPY.who("Order twelve chairs")}, Tess Vaughn`)
+        .length,
     ).toBeGreaterThan(0);
     await press(MINUTES_PAGE_EDITOR_COPY.addTask);
     expect(read.addRow).toHaveBeenCalledWith("action_items");
@@ -594,7 +645,9 @@ describe("the minutes editor on the phone", () => {
     });
     state.read = read;
     await draw();
-    await press(`${MINUTES_PAGE_EDITOR_COPY.who}, Tess Vaughn`);
+    await press(
+      `${MINUTES_DRAFT_COPY.who("Order twelve chairs")}, Tess Vaughn`,
+    );
     const sam = tree!.root.find(
       (node) =>
         node.props.accessibilityRole === "checkbox" &&
@@ -617,7 +670,9 @@ describe("the minutes editor on the phone", () => {
     const read = ready();
     state.read = read;
     await draw();
-    await press(`${MINUTES_PAGE_EDITOR_COPY.who}, Tess Vaughn`);
+    await press(
+      `${MINUTES_DRAFT_COPY.who("Order twelve chairs")}, Tess Vaughn`,
+    );
     const everyone = tree!.root.find(
       (node) =>
         node.props.accessibilityRole === "checkbox" &&
@@ -636,26 +691,118 @@ describe("the minutes editor on the phone", () => {
     });
   });
 
+  it("says in the warning color how many tasks have nobody, and takes a date (Paul, 2026-12-14)", async () => {
+    const read = ready({
+      draft: {
+        meeting_type: "chapter",
+        other_label: "",
+        content: {
+          ...CONTENT,
+          action_items: [
+            ...CONTENT.action_items,
+            {
+              text: "Ask about a second washer",
+              owner_user_id: null,
+              due_date: null,
+            },
+          ],
+        },
+      },
+    });
+    state.read = read;
+    await draw();
+    const warned = tree!.root.findAll(
+      (node) =>
+        node.props.children === MINUTES_DRAFT_COPY.needSomeone(1) &&
+        JSON.stringify(node.props.style ?? "").includes(color.warn),
+    );
+    expect(warned).not.toHaveLength(0);
+    const date = tree!.root.find(
+      (node) =>
+        node.props.label ===
+          MINUTES_DRAFT_COPY.due("Ask about a second washer") &&
+        typeof node.props.onChange === "function",
+    );
+    await act(async () => date.props.onChange("2026-12-09"));
+    expect(read.edit).toHaveBeenLastCalledWith({
+      action_items: [
+        CONTENT.action_items[0],
+        expect.objectContaining({ due_date: "2026-12-09" }),
+      ],
+    });
+  });
+
+  it("lists To tell before Tasks, types its words in place, and sends each to whoever is picked (#7531)", async () => {
+    const told: MeetingActionItem = {
+      text: "Tell Sam the retreat moved",
+      owner_user_id: null,
+      due_date: null,
+      tell: {
+        message: "The retreat moved to Saturday.",
+        to_user_id: null,
+        to_channel_id: null,
+      },
+    };
+    const [chairs] = CONTENT.action_items;
+    const read = ready({
+      draft: {
+        meeting_type: "chapter",
+        other_label: "",
+        content: { ...CONTENT, action_items: [chairs!, told] },
+      },
+    });
+    state.read = read;
+    await draw();
+    const lines = screenText(tree!).split("\n");
+    expect(lines.indexOf(MINUTES_DRAFT_COPY.toTell)).toBeGreaterThan(-1);
+    expect(lines.indexOf(MINUTES_DRAFT_COPY.toTell)).toBeLessThan(
+      lines.indexOf(MINUTES_PAGE_EDITOR_COPY.tasks),
+    );
+    const saved = (item: MeetingActionItem | null) =>
+      expect(read.edit).toHaveBeenLastCalledWith({
+        action_items: item ? [chairs, item] : [chairs],
+      });
+    const pill = `${MINUTES_DRAFT_COPY.tellTo(told.tell!.message)}, ${MINUTES_DRAFT_COPY.pickWhoToTell}`;
+    await press(pill);
+    await press("Sam Whitlock");
+    saved({ ...told, tell: { ...told.tell!, to_user_id: "u3" } });
+    await press(pill);
+    await press("#general");
+    saved({ ...told, tell: { ...told.tell!, to_channel_id: "ch1" } });
+
+    // Typed where it stands. The draft keeps a message trimmed, so what is
+    // typed stays in the field, its last space too, until it is left.
+    const message = () => input(MINUTES_DRAFT_COPY.message);
+    await act(async () => message().props.onChangeText("Retreat is now "));
+    saved({ ...told, tell: { ...told.tell!, message: "Retreat is now" } });
+    expect(message().props.value).toBe("Retreat is now ");
+    await act(async () => message().props.onBlur());
+    expect(message().props.value).toBe(told.tell!.message);
+
+    const entry = (label: string) =>
+      (
+        tree!.root.find(
+          (node) =>
+            Array.isArray(node.props.entries) &&
+            node.props.label === MINUTES_DRAFT_COPY.more(told.tell!.message),
+        ).props.entries as { label: string; onSelect: () => void }[]
+      ).find((one) => one.label === label)!;
+    await act(async () => entry(MINUTES_DRAFT_COPY.makeTask).onSelect());
+    saved({ ...told, tell: null });
+    await act(async () => entry(MINUTES_DRAFT_COPY.remove).onSelect());
+    saved(null);
+  });
+
   it("opens Announcements on Add, and Tabled with a row to fill in", async () => {
     const read = ready();
     state.read = read;
     await draw();
-    const [announcements, tabled] = [
-      MINUTES_PAGE_EDITOR_COPY.announcements,
-      MINUTES_PAGE_EDITOR_COPY.tabled,
-    ].map(
-      (title) =>
-        tree!.root.findAll(
-          (node) =>
-            node.props.accessibilityLabel === title &&
-            typeof node.props.onPress === "function",
-        )[0]!,
-    );
-    await act(async () => announcements.props.onPress());
+    const { addTo, announcements, tabled } = MINUTES_PAGE_EDITOR_COPY;
+    await press(addTo(announcements));
     expect(
       input(MINUTES_PAGE_EDITOR_COPY.announcements).props.placeholder,
     ).toBe(MINUTES_PAGE_EDITOR_COPY.announcementsPlaceholder);
-    await act(async () => tabled.props.onPress());
+    await press(addTo(tabled));
     expect(read.addRow).toHaveBeenCalledWith("tabled");
   });
 
@@ -717,13 +864,6 @@ describe("the minutes editor on the phone", () => {
       total: 38,
       ...over,
     });
-    const readersPill = () =>
-      tree!.root.findAll(
-        (node) =>
-          typeof node.props.onPress === "function" &&
-          typeof node.props.accessibilityLabel === "string" &&
-          node.props.accessibilityLabel.startsWith(`${C.readers}, `),
-      );
     const glyphs = () => drawnSymbols(tree!.root).map((symbol) => symbol.name);
     const openReaders = async () => {
       const [pill] = readersPill();
@@ -738,17 +878,15 @@ describe("the minutes editor on the phone", () => {
           node.props.accessibilityLabel.startsWith(`${label}, `),
       );
 
-    it("puts Readers, with its lock and count, and Filed in under the head", async () => {
+    it("puts Readers on the ticket with its lock, and leaves where a draft goes to its posting", async () => {
       state.readers = readers();
       state.read = ready();
       await draw();
       const [pill] = readersPill();
-      expect(pill!.props.accessibilityLabel).toBe(`${C.readers}, Actives · 38`);
+      expect(pill!.props.accessibilityLabel).toBe(`${C.readers}, Actives`);
       expect(glyphs()).toContain("lock");
       expect(glyphs()).not.toContain("everyone");
-      const text = screenText(tree!);
-      expect(text).toContain(C.filedIn);
-      expect(text).toContain("Minutes / Chapter Meeting");
+      expect(screenText(tree!)).not.toContain("Minutes / Chapter Meeting");
     });
 
     it("hands the draft's own save to the picker, and none once posted", async () => {
@@ -768,7 +906,7 @@ describe("the minutes editor on the phone", () => {
       state.read = ready();
       await draw();
       expect(readersPill()[0]!.props.accessibilityLabel).toBe(
-        `${C.readers}, ${C.everyone} · 38`,
+        `${C.readers}, ${C.everyone}`,
       );
       expect(glyphs()).toContain("everyone");
     });
@@ -858,21 +996,6 @@ describe("the minutes editor on the phone", () => {
       expect(state.push).toHaveBeenCalledWith(resourceAccessPath("f1"));
     });
 
-    it("keeps a draft's Filed in read only, and says where it will go", async () => {
-      state.readers = readers();
-      state.read = ready();
-      await draw();
-      expect(screenText(tree!)).toContain(C.filedInDraft);
-      expect(
-        tree!.root.findAll(
-          (node) =>
-            typeof node.props.onPress === "function" &&
-            typeof node.props.accessibilityLabel === "string" &&
-            node.props.accessibilityLabel.startsWith(C.filedIn),
-        ),
-      ).toHaveLength(0);
-    });
-
     it("opens Move from posted minutes' Filed in, for whoever may move them", async () => {
       state.readers = readers();
       const doc = { id: "d1", title: "Chapter" };
@@ -883,7 +1006,6 @@ describe("the minutes editor on the phone", () => {
       };
       state.read = ready({ isDraft: false }, { status: "posted" });
       await draw();
-      expect(screenText(tree!)).not.toContain(C.filedInDraft);
       await press(`${C.filedIn}, Minutes / Chapter Meeting`);
       expect(state.moving).toEqual([doc]);
     });

@@ -15,16 +15,14 @@ import {
   MINUTES_TASKS_SHOWN,
   type ActionItemWho,
 } from "@repo/validation";
-import { AtInset } from "../ui/edge";
 import { WrittenTask } from "@repo/ui/phone/task-card";
-import { paper } from "@repo/theme/paper";
+import { TickBox } from "@repo/ui/phone/box";
 import { asRoute } from "@/lib/href";
 import { ActionItemWhoChip } from "../events/action-item-who";
 import { handActionItemTask } from "../events/suggestion-change";
 import { eventPath, makeTaskOfItemPath, taskPath } from "../shell/places";
 import { IconButton } from "../ui/button";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
-import { Symbol } from "../ui/symbol";
 import { PressedTask, TaskFace, TaskStack } from "../ui/task-card";
 import { errorToast, tellNoticeAs, toast, toastLine } from "../ui/toast";
 import { ViewWord } from "../ui/view-word";
@@ -57,14 +55,12 @@ export function MinutesTasks({
   }
   if (tasks.status === "error") {
     return (
-      <AtInset>
-        <ErrorCard
-          title={copy.cantLoad}
-          error={tasks.error}
-          retrying={tasks.retrying}
-          onRetry={tasks.retry}
-        />
-      </AtInset>
+      <ErrorCard
+        title={copy.cantLoad}
+        error={tasks.error}
+        retrying={tasks.retrying}
+        onRetry={tasks.retry}
+      />
     );
   }
   return <Tasks meetingId={meetingId} tasks={tasks} />;
@@ -197,7 +193,7 @@ function MakeableTask({
   };
   return (
     <WrittenTask
-      lead={<Symbol name="task" size="large" tint={paper.ink} />}
+      lead={<TickBox state="free" />}
       title={row.title}
       line={row.meta}
       menu={

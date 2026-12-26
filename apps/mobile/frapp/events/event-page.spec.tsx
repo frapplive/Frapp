@@ -1,10 +1,4 @@
 import {
-  handSuggestionEvent,
-  handedActionItemTask,
-  handedSuggestionChange,
-  handedSuggestionEvent,
-} from "./suggestion-change";
-import {
   act,
   create,
   type ReactTestInstance,
@@ -15,13 +9,12 @@ import type { EventMinutes, MinutesPeople } from "@repo/hooks/event-minutes";
 import type { EventPage } from "@repo/hooks/event-page";
 import type { MinutesEditor } from "@repo/hooks/minutes-editor";
 import type { MinutesReadersDto } from "@repo/hooks/minutes-readers";
-import type { SuggestedTaskCard } from "@repo/hooks/suggested-task-card";
 import type { ReactNode } from "react";
 import { Text } from "react-native";
-import { color, space } from "@repo/theme/phone";
+import { space } from "@repo/theme/phone";
 import type { BarAsks } from "../ui/bar-asks";
-import { tellOpenedAgain } from "../ui/opened-again";
 import { EventTabs } from "./event-tabs";
+import { handedSuggestionChange } from "./suggestion-change";
 
 /**
  * An event's screen on the phone (#7005), web's `EventPage`
@@ -75,25 +68,21 @@ const state = vi.hoisted(() => ({
   people: null as MinutesPeople | null,
   /** The slot for minutes not posted yet (`useMinutesNotYet`). */
   notYet: { status: "hidden" } as { status: "hidden" | "loading" },
+  /** What the suggested task was given for Change before creating. */
+  changeFirst: null as null | ((change: unknown) => void),
   push: vi.fn(),
   send: vi.fn(),
   edit: vi.fn(),
   withdraw: vi.fn(),
   decide: vi.fn(),
-  canAddEvents: false,
   hold: null as string | null,
-  card: null as SuggestedTaskCard | null,
   /** Who can read the minutes (#7891), or null while it loads. */
   readers: null as MinutesReadersDto | "coming" | null,
-  /** Which meetings the head's lock chip read the readers of. */
-  readersFor: [] as (string | null)[],
   /** Send in chat's picker (#7285, #8187): the conversations it offers. */
   channels: [
     { id: "ch1", name: "general", type: "TEXT", can_post: true },
     { id: "ch2", name: "brothers", type: "TEXT", can_post: true },
   ] as Record<string, unknown>[],
-  /** A Not tasks row's Assign and Make a task (#6062). */
-  make: vi.fn(),
 }));
 
 // Attachments are `event-attachments.spec.tsx`'s.
@@ -130,9 +119,15 @@ vi.mock("./take-attendance", async () => {
 vi.mock("../chat/chapter-modules", () => ({
   usePaidWriteHold: () => ({ hold: state.hold, loading: false }),
 }));
-// Who may add a Coming up date to the calendar (#7008).
-vi.mock("@repo/hooks/coming-up-tracking", () => ({
-  useComingUpTracking: () => ({ canCreateEvents: state.canAddEvents }),
+// The minutes being written read who is writing them.
+vi.mock("@repo/hooks/use-user", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-user")>()),
+  useViewerUserId: () => "u1",
+}));
+// Ticking one's own task is `minutes-read.spec.tsx`'s.
+vi.mock("@repo/hooks/minutes-page", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/minutes-page")>()),
+  useYoursBoxes: () => () => "open",
 }));
 vi.mock("./event-recorder", () => ({
   useEventRecorder: (asked: NonNullable<typeof state.recorderAsked>) => {
@@ -144,10 +139,6 @@ vi.mock("./event-recorder", () => ({
 vi.mock("@repo/hooks/meeting-capture", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/meeting-capture")>()),
   useMinutesBar: () => state.minutesBar,
-}));
-vi.mock("@repo/hooks/use-meetings", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@repo/hooks/use-meetings")>()),
-  useMakeActionItemTask: () => ({ mutateAsync: state.make, isPending: false }),
 }));
 vi.mock("../ui/toast", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../ui/toast")>()),
@@ -204,71 +195,28 @@ vi.mock("@repo/hooks/minutes-readers", async (importOriginal) => {
   return {
     ...real,
     useMinutesReadersView: (meetingId: string | null | undefined) => {
-      state.readersFor.push(meetingId ?? null);
       if (!meetingId || !state.readers) return null;
       return state.readers === "coming"
         ? "coming"
         : real.minutesReadersView(state.readers);
     },
+    // The pick itself is `minutes-editor.spec.tsx`'s.
+    useMinutesReadersPicker: () => ({ status: "loading", view: null }),
   };
 });
-// The suggested-task card's rules are `suggested-task-card.spec.ts`'s.
-vi.mock("@repo/hooks/suggested-task-card", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@repo/hooks/suggested-task-card")>()),
-  useSuggestedTaskCard: () => state.card,
-}));
-// A draft's who finder lists these two.
-// The task finder's chapter (2026-12-17): its people, read as the app reads them.
-vi.mock("@repo/hooks/task-who-finder", async (importOriginal) => {
-  const real =
-    await importOriginal<typeof import("@repo/hooks/task-who-finder")>();
-  const { buildWhoDirectory } = await import("@repo/hooks/task-who-picker");
-  const directory = buildWhoDirectory({
-    viewerUserId: null,
-    members: [
-      { user_id: "u2", display_name: "Tess Vaughn", role_ids: [] },
-      { user_id: "u3", display_name: "Sam Whitlock", role_ids: [] },
-    ],
-  });
-  return {
-    ...real,
-    useTaskWhoChoices: (options: { sets?: boolean; chapter?: boolean } = {}) =>
-      real.taskWhoChoicesIn(directory, options),
-  };
-});
-vi.mock("@repo/hooks/event-who-choices", async (importOriginal) => {
-  const real =
-    await importOriginal<typeof import("@repo/hooks/event-who-choices")>();
-  return {
-    ...real,
-    useWhoChoices: () => ({
-      ...real.whoChoicesFrom(
-        [],
-        [],
-        [
-          { user_id: "u2", display_name: "Tess Vaughn" },
-          { user_id: "u3", display_name: "Sam Whitlock" },
-        ],
-        { people: true, roles: false, rolesLoaded: true, tiersLoaded: true },
-      ),
-      loading: false,
-      failed: false,
-    }),
-  };
-});
-// A To tell row's words for a conversation read the chat (#7531).
-vi.mock("@repo/hooks/minutes-tell", () => ({
-  useMinutesTellLabel: (row: {
-    to: { kind: string };
-    toLabel: string | null;
-  }) => (row.to.kind === "channel" ? "#general" : row.toLabel),
+// The suggested task has its own spec.
+vi.mock("./suggested-task-card", () => ({
+  SuggestedTaskCard: ({ onChangeFirst }: { onChangeFirst: () => void }) => {
+    state.changeFirst = onChangeFirst;
+    return null;
+  },
 }));
 // The slot for minutes not posted yet is `minutes-not-yet.spec.tsx`'s.
 vi.mock("@repo/hooks/minutes-not-yet", () => ({
   useMinutesNotYet: () => state.notYet,
   useMinutesStartCard: () => null,
 }));
-// Send in chat's and To tell's picker read their list in the shared
+// Send in chat's picker reads its list in the shared
 // hook (`@repo/hooks/use-forward-destinations`, #7062), by its own paths.
 vi.mock("@repo/hooks/use-chat", () => ({
   useChannels: () => ({
@@ -282,6 +230,7 @@ vi.mock("@repo/hooks/use-chat", () => ({
 vi.mock("@repo/hooks/use-members", () => ({
   useMemberDisplayNames: () => ({
     byId: {},
+    nameFor: () => null,
     avatarFor: () => null,
     avatarTintFor: () => null,
   }),
@@ -348,29 +297,22 @@ vi.mock("@repo/hooks", async () => {
   };
 });
 
-import { handedEventFormName } from "@repo/chat-core/event-form";
 import { takeStagedCard } from "@repo/chat-core/staged-card";
 import { EVENT_MENU_WORDS } from "@repo/hooks/event-menu";
 import { EVENT_PAGE_WORDS } from "@repo/hooks/event-page";
-import { WHO_FINDER_WORDS } from "@repo/hooks/event-who-choices";
 import {
   MINUTES_BAR_WORDS,
   RECORDING_SCREEN_WORDS,
 } from "@repo/hooks/meeting-capture";
 import { MINUTES_MENU_WORDS } from "@repo/hooks/minutes-menu";
 import {
-  AI_REPORT_COPY,
-  AI_SUGGESTION_COPY,
   EMPTY_MEETING_CONTENT,
   MEETING_TRANSCRIPT_COPY,
   COMPOSER_CARD_WORDS,
-  MINUTES_DRAFT_COPY,
+  MEETING_COPY,
+  MINUTES_PAGE_EDITOR_COPY,
   MINUTES_NOT_YET_COPY,
   MINUTES_PAGE_COPY,
-  SIMILAR_TASK_COPY,
-  SUGGESTION_KIND_COPY,
-  minutesDraftTasksOf,
-  type MeetingActionItem,
 } from "@repo/validation";
 import { ASK_COPY as ASK_ROW_COPY } from "@repo/validation";
 import { askThreadPath } from "@/frapp/shell/places";
@@ -381,7 +323,6 @@ import { FrappUi } from "@/frapp/ui/provider";
 import { Screen } from "@/frapp/ui/screen";
 import { BACK_LINE } from "@/frapp/ui/way-back";
 import { drawnText, screenText } from "@/test/screen-text";
-import { drawnSymbols } from "@/test/symbols";
 import { viewWord } from "@/test/view-word";
 
 type Ready = Extract<EventPage, { status: "ready" }>;
@@ -430,113 +371,42 @@ function ready(overrides: Partial<Ready>): Ready {
 type Posted = Extract<EventMinutes, { status: "posted" }>;
 
 /** Posted minutes as `useEventMinutes` answers them. Made-up words only. */
-function posted(overrides: Partial<Posted>): Posted {
-  const answer = postedAnswer(overrides);
-  // The minutes' ⋯ reads the meeting's own `can_edit`, as the API sends it.
-  return {
-    ...answer,
-    meeting: { ...answer.meeting, can_edit: answer.canEdit },
-  };
-}
-
-function postedAnswer(overrides: Partial<Posted>): Posted {
+function posted(overrides: Partial<Posted> = {}): Posted {
+  const canEdit = overrides.canEdit ?? false;
   return {
     status: "posted",
+    writtenBy: "Written by Elias Brandt.",
+    canEdit,
+    inShort: {
+      heading: "In short",
+      lines: ["Formal moves to Saturday, February 20."],
+    },
+    yours: [],
+    comingUp: [],
+    canAdd: false,
+    decisions: [],
+    tabled: [],
+    parts: [
+      { part: "tasks", label: "Tasks", count: "7" },
+      { part: "transcript", label: "Transcript", count: null },
+    ],
+    tasks: { status: "loading" },
+    ...overrides,
+    // The minutes' ⋯ reads the meeting's own `can_edit`, as the API sends it.
     meeting: {
       id: "m1",
       event_name: "Chapter",
       status: "posted",
+      ...overrides.meeting,
+      can_edit: canEdit,
     } as Posted["meeting"],
-    tabs: ["summary", "notes", "tasks", "people"],
-    postedLine: "Minutes posted by Elias Brandt at 10:05 PM",
-    canEdit: false,
-    summary: {
-      yours: [
-        {
-          index: 0,
-          title: "Submit your spring housing form",
-          meta: "Due Thursday, December 3",
-          status: "todo",
-          taskId: null,
-        },
-        {
-          index: 1,
-          title: "Bring two folding tables",
-          meta: "Overdue",
-          status: "overdue",
-          taskId: "t1",
-        },
-      ],
-      inShort: {
-        heading: "In short",
-        lines: ["Formal moves to Saturday, February 20."],
-      },
-      comingUp: [
-        {
-          date: "2026-12-12",
-          day: "Saturday, December 12",
-          text: "Gift Exchange",
-          eventId: "e9",
-        },
-      ],
-    },
-    notes: {
-      decisions: [
-        {
-          title: "Three people on each kitchen crew",
-          vote: "Passed 31 to 5",
-          text: "Every member takes three or four nights.",
-        },
-        {
-          title: "Formal moves",
-          vote: "Passed, nobody against",
-          text: "The full text of the second.",
-        },
-        { title: "Third decision", vote: "", text: null },
-        { title: "Fourth decision", vote: "", text: null },
-        { title: "Fifth decision", vote: "", text: null },
-      ],
-      tabled: [
-        { text: "A second washer", from: "Tabled from Sunday, November 22" },
-      ],
-      parts: [
-        { part: "announcements", label: "Announcements", count: "12" },
-        { part: "transcript", label: "Transcript", count: null },
-      ],
-    },
-    tasks: {
-      status: "ready",
-      total: 7,
-      open: [
-        task(3, "Send the budget", "overdue", "Cy · Overdue", true, "t3"),
-        task(4, "Book the hall", "todo", "Ben · Due Friday, December 11"),
-        task(5, "Order shirts", "todo", "Dee"),
-        task(6, "Call the caterer", "todo", "Eve"),
-        task(7, "Print programs", "todo", "Flo"),
-      ],
-      overdue: 1,
-      done: [task(8, "Book the DJ", "done", "Ada", true)],
-      notTasks: [task(9, "Think about spring", null, "Unassigned · Suggested")],
-      mine: 2,
-    },
-    ...overrides,
   };
 }
 
 type Draft = Extract<EventMinutes, { status: "draft" }>;
 
-const DRAFT_ITEMS: MeetingActionItem[] = [
-  {
-    text: "Send the housing form",
-    owner_user_id: "u2",
-    due_date: "2026-11-30",
-  },
-  { text: "Ask about a second washer", owner_user_id: null, due_date: null },
-];
-
 /** The author's own draft as `useEventMinutes` answers it (3B7). */
 function draftMinutes(editor: Partial<MinutesEditor> = {}): Draft {
-  const posted_ = posted({});
   return {
     status: "draft",
     meeting: {
@@ -545,41 +415,17 @@ function draftMinutes(editor: Partial<MinutesEditor> = {}): Draft {
       status: "draft",
       can_edit: true,
     } as Draft["meeting"],
-    tabs: ["summary", "notes", "tasks", "people"],
-    savedLine: "Saved at 9:41 PM",
-    summary: { ...posted_.summary, yours: [] },
-    notes: posted_.notes,
-    tasks: {
-      tell: [],
-      named: [
-        {
-          index: 0,
-          title: "Send the housing form",
-          who: { kind: "people", userIds: ["u2"] },
-          whoLabel: "Tess Vaughn",
-          due: "2026-11-30",
-          dueLabel: "Monday, November 30",
-        },
-      ],
-      nobody: [
-        {
-          index: 1,
-          title: "Ask about a second washer",
-          who: { kind: "nobody" },
-          whoLabel: null,
-          due: null,
-          dueLabel: null,
-        },
-      ],
-      total: 2,
-    },
+    parts: [{ part: "transcript", label: "Transcript", count: null }],
     editor: {
       meeting: {} as MinutesEditor["meeting"],
       isDraft: true,
       draft: {
         meeting_type: "chapter",
         other_label: "",
-        content: { ...EMPTY_MEETING_CONTENT, action_items: DRAFT_ITEMS },
+        content: {
+          ...EMPTY_MEETING_CONTENT,
+          tldr: "Formal moves to February.",
+        },
       },
       dirty: false,
       stale: false,
@@ -603,97 +449,6 @@ function draftMinutes(editor: Partial<MinutesEditor> = {}): Draft {
   };
 }
 
-/** A suggested task's card as `useSuggestedTaskCard` answers it. */
-function card(overrides: Partial<SuggestedTaskCard> = {}): SuggestedTaskCard {
-  return {
-    at: 0,
-    count: 2,
-    item: {
-      task: { title: "Book the bus", description: null },
-    } as SuggestedTaskCard["item"],
-    title: "Book the bus",
-    context: "For the retreat on Saturday",
-    who: { kind: "people", userIds: ["u2", "u3"] },
-    whoLabel: "Tess Vaughn and Sam Whitlock",
-    whoGuessed: false,
-    due: null,
-    dueGuessed: false,
-    flagged: false,
-    busy: false,
-    creating: false,
-    kind: "task",
-    setKind: vi.fn(),
-    canEvent: true,
-    eventName: "Bus",
-    eventDay: null,
-    eventDayGuessed: false,
-    pickEventDay: vi.fn(),
-    eventTime: null,
-    pickEventTime: vi.fn(),
-    eventSeed: vi.fn(() => ({
-      key: "suggestion-event:s1",
-      draft: {} as ReturnType<SuggestedTaskCard["eventSeed"]>["draft"],
-    })),
-    match: null,
-    canAgenda: true,
-    previous: null,
-    next: vi.fn(),
-    pickWho: vi.fn(),
-    pickDue: vi.fn(),
-    guessed: undefined,
-    create: vi.fn(async () => ({
-      ok: true as const,
-      line: AI_SUGGESTION_COPY.created,
-    })),
-    createWith: vi.fn(async () => undefined),
-    dismiss: vi.fn(async () => null),
-    toAgenda: vi.fn(),
-    sameAsMatch: vi.fn(async () => ({
-      ok: true as const,
-      line: SIMILAR_TASK_COPY.linked,
-    })),
-    madeEvent: vi.fn(async () => ({ ok: true as const, line: "Created" })),
-    ...overrides,
-  };
-}
-
-/** Posted minutes read by an officer who may give tasks (#6062). */
-function makeable(): EventMinutes {
-  const answer = posted({});
-  if (answer.tasks.status !== "ready") return answer;
-  return {
-    ...answer,
-    tasks: {
-      ...answer.tasks,
-      notTasks: answer.tasks.notTasks.map((row) => ({
-        ...row,
-        makeable: true,
-      })),
-    },
-  };
-}
-
-function task(
-  index: number,
-  title: string,
-  status: "done" | "todo" | "overdue" | null,
-  meta: string,
-  mine = false,
-  taskId: string | null = null,
-) {
-  return {
-    index,
-    title,
-    meta,
-    status,
-    faces: [],
-    mine,
-    taskId,
-    item: { text: title, owner_user_id: null, due_date: null },
-    makeable: false,
-  };
-}
-
 function person(id: string, came = false, excused = false) {
   return {
     userId: id,
@@ -704,6 +459,18 @@ function person(id: string, came = false, excused = false) {
     excused,
   };
 }
+
+/** Who can read the minutes, as the API answers it (#7891). */
+const READERS: MinutesReadersDto = {
+  folder: { id: "f1", name: "Minutes / Chapter Meeting" },
+  folder_open_to_everyone: false,
+  readers_added: ["role:new"],
+  groups: [
+    { entry: "role:actives", label: "Actives", count: 37, state: "on_folder" },
+    { entry: "role:new", label: "New members", count: 9, state: "added" },
+  ],
+  total: 46,
+};
 
 describe("an event's screen on the phone", () => {
   let tree: ReactTestRenderer | undefined;
@@ -730,15 +497,12 @@ describe("an event's screen on the phone", () => {
     state.readOnly = null;
     state.minutes = { status: "none" };
     state.people = { status: "ready", missed: [], came: [] };
-    state.canAddEvents = false;
     state.liveRecordings = [];
     state.liveRecordingsRead = [];
     state.minutesBar = null;
     state.notYet = { status: "hidden" };
     state.hold = null;
-    state.card = null;
     state.readers = null;
-    state.readersFor = [];
   });
   afterEach(() => {
     act(() => tree?.unmount());
@@ -747,11 +511,13 @@ describe("an event's screen on the phone", () => {
 
   /** What the page's own scroll view was told. */
   const scrollTo = vi.fn();
-  const draw = async (askOnOpen = false) => {
+  const draw = async (
+    asked: { askOnOpen?: boolean; openOnPeople?: boolean } = {},
+  ) => {
     await act(async () => {
       tree = create(
         <FrappUi>
-          <EventScreen eventId="e1" askOnOpen={askOnOpen} />
+          <EventScreen eventId="e1" {...asked} />
         </FrappUi>,
         {
           createNodeMock: (element) =>
@@ -835,7 +601,7 @@ describe("an event's screen on the phone", () => {
 
   it("opens the ask once from a link's excuse mark, when one can be asked", async () => {
     state.page = ready({ myExcuse: { kind: "offer" } });
-    await draw(true);
+    await draw({ askOnOpen: true });
     expect(field()).toBeDefined();
   });
 
@@ -942,102 +708,123 @@ describe("an event's screen on the phone", () => {
     ).toBeGreaterThan(0);
   });
 
-  it("holds the place of who can read posted minutes until it is known", async () => {
-    state.page = ready({ phase: "past" });
-    state.minutes = posted({});
-    const ticket = () => tree!.root.findByType(EventTicket).props;
-    state.readers = "coming";
+  it("opens a past meeting on what happened, then a row for each part and who wrote it", async () => {
+    state.page = ready({ phase: "past", attended: true } as Partial<Ready>);
+    state.minutes = posted();
+    state.readers = READERS;
     await draw();
-    expect(ticket().readers).toBe("coming");
-    expect(ticket().foot).toContain("Minutes posted by");
-    state.minutes = { status: "loading", coming: true };
-    await draw();
-    expect(ticket()).toMatchObject({ foot: "coming", readers: "coming" });
-  });
-
-  it("names who can read posted minutes, and says it in full on a press (#7891)", async () => {
-    state.page = ready({ phase: "past" });
-    state.minutes = posted({});
-    state.readers = {
-      folder: { id: "f1", name: "Minutes / Chapter Meeting" },
-      folder_open_to_everyone: false,
-      readers_added: ["role:new"],
-      groups: [
-        {
-          entry: "role:actives",
-          label: "Actives",
-          count: 37,
-          state: "on_folder",
-        },
-        { entry: "role:new", label: "New members", count: 9, state: "added" },
-      ],
-      total: 46,
-    };
-    await draw();
-    const glyphs = drawnSymbols(tree!.root).map((symbol) => symbol.name);
-    expect(glyphs).toContain("lock");
+    const lines = screenText(tree!).split("\n");
+    const at = (line: string) => lines.lastIndexOf(line);
+    expect(at("In short")).toBeGreaterThan(at("Sunday, December 6"));
+    expect(at("Tasks")).toBeGreaterThan(at("In short"));
+    const foot =
+      "Written by Elias Brandt. Actives and New members can read it.";
+    expect(at(foot)).toBeGreaterThan(at("Transcript"));
+    // No tabs: the page is its minutes'.
+    expect(sections.shown()).toEqual([]);
+    await press("Transcript");
+    expect(state.push).toHaveBeenCalledWith(
+      "/minutes-part?id=e1&part=transcript",
+    );
+    // Who can read them, in full, beside the line (#7891).
     expect(screenText(tree!)).not.toContain("46 can read");
-    await press("Actives and New members");
+    await press(foot);
     expect(screenText(tree!)).toContain("46 can read: Actives, + New members");
   });
 
-  it("puts a posted meeting's Summary under the head, led by who posted", async () => {
-    state.page = ready({
-      phase: "past",
-      count: { words: "43 of 50 came", share: null },
-    });
-    state.minutes = posted({});
+  it("opens Change before creating as its own screen over the meeting (#7976)", async () => {
+    state.page = ready({ phase: "past" });
+    state.minutes = posted();
     await draw();
-    const text = screenText(tree!);
-    // How many came is said once, on its own line.
-    expect(text.match(/43 of 50 came/g)).toHaveLength(1);
-    expect(text).toContain("Minutes posted by Elias Brandt at 10:05 PM");
-    const lines = text.split("\n");
-    const at = (line: string) => lines.indexOf(line);
-    expect(at("Yours from this meeting")).toBeGreaterThan(-1);
-    expect(at("Submit your spring housing form")).toBeGreaterThan(
-      at("Yours from this meeting"),
-    );
-    expect(at("In short")).toBeGreaterThan(
-      at("Submit your spring housing form"),
-    );
-    expect(text).toContain("Formal moves to Saturday, February 20.");
-    expect(at("Coming up")).toBeGreaterThan(at("In short"));
-    expect(text).toContain("Gift Exchange · On the calendar");
-    // A tracked date opens its event; Notes isn't drawn until picked.
-    await press("Saturday, December 12, Gift Exchange · On the calendar");
-    expect(state.push).toHaveBeenCalledWith("/event?id=e9");
-    expect(text).not.toContain("Decisions");
-    // A Yours row opens the task it became, and one with no task doesn't.
-    await press("Bring two folding tables, Overdue");
-    expect(state.push).toHaveBeenCalledWith("/task?id=t1");
-    expect(
-      labelled("Submit your spring housing form, Due Thursday, December 3"),
-    ).toEqual([]);
+    const change = { seed: { title: "Book the bus" } };
+    act(() => state.changeFirst!(change));
+    expect(state.push).toHaveBeenCalledWith("/task-new?suggestion=1");
+    expect(handedSuggestionChange()).toBe(change);
   });
 
-  it("offers Add to Calendar on a date with no event, only to who may make one (#7008)", async () => {
-    state.page = ready({ phase: "past" });
-    const untracked = {
-      date: "2026-12-19",
-      day: "Saturday, December 19",
-      text: "Winter formal",
-      eventId: null,
-    };
-    const base = posted({});
-    state.minutes = posted({
-      summary: { ...base.summary, comingUp: [untracked] },
+  it("opens who came from the ticket's count, or from a row where nobody was counted", async () => {
+    state.page = ready({
+      phase: "past",
+      count: { words: "2 of 3 came", share: null },
     });
+    state.minutes = posted();
+    state.people = {
+      status: "ready",
+      missed: [
+        { userId: "c", name: "Name c", avatarUrl: null, status: "absent" },
+      ],
+      came: [
+        { userId: "a", name: "Name a", avatarUrl: null, status: "here" },
+        { userId: "b", name: "Name b", avatarUrl: null, status: "late" },
+      ],
+    };
     await draw();
-    expect(labelled(MINUTES_PAGE_COPY.addToCalendar)).toEqual([]);
-    act(() => tree?.unmount());
-    state.canAddEvents = true;
+    expect(screenText(tree!).match(/2 of 3 came/g)).toHaveLength(1);
+    expect(labelled("People")).toEqual([]);
+    await press("2 of 3 came");
+    expect(state.push).toHaveBeenCalledWith("/minutes-part?id=e1&part=people");
+    act(() => tree!.unmount());
+    state.push.mockClear();
+    state.page = ready({ phase: "past" });
+    state.people = null;
     await draw();
-    await press(MINUTES_PAGE_COPY.addToCalendar);
-    expect(state.push).toHaveBeenCalledWith("/event-new?day=2026-12-19");
-    // New event opens on that day, named for the date's words.
-    expect(handedEventFormName("2026-12-19")).toBe("Winter formal");
-    expect(handedEventFormName("2026-12-20")).toBeUndefined();
+    await press("People");
+    expect(state.push).toHaveBeenCalledWith("/minutes-part?id=e1&part=people");
+  });
+
+  it("sends a link to People on to its page once the meeting has minutes", async () => {
+    state.page = ready({ phase: "past" });
+    state.minutes = posted();
+    await draw({ openOnPeople: true });
+    expect(state.push).toHaveBeenCalledTimes(1);
+    expect(state.push).toHaveBeenCalledWith("/minutes-part?id=e1&part=people");
+  });
+
+  it("writes the author's draft on its page, its state in the bar and no Edit minutes (3B7)", async () => {
+    state.page = ready({ phase: "past" });
+    const minutes = draftMinutes({ savedAt: new Date(2026, 10, 29, 21, 41) });
+    state.minutes = minutes;
+    state.readers = READERS;
+    await draw();
+    expect(bar().fact).toEqual({
+      title: MINUTES_PAGE_EDITOR_COPY.draftShort,
+      meta: "Saved at 9:41 PM",
+    });
+    const line = tree!.root.find(
+      (node) =>
+        (node.type as unknown) === "TextInput" &&
+        node.props.value === "Formal moves to February.",
+    );
+    await act(async () => line.props.onChangeText("Formal moves to March."));
+    expect(minutes.editor.edit).toHaveBeenCalledWith({
+      tldr: "Formal moves to March.",
+    });
+    await openMore();
+    expect(labelled(MINUTES_PAGE_COPY.editMinutes)).toHaveLength(0);
+    expect(labelled(MINUTES_MENU_WORDS.sendMinutesInChat)).toHaveLength(0);
+  });
+
+  it("posts the draft from its bar, says so and stays (3B7)", async () => {
+    state.page = ready({ phase: "past" });
+    const minutes = draftMinutes();
+    state.minutes = minutes;
+    await draw();
+    await press(MINUTES_PAGE_EDITOR_COPY.post);
+    expect(minutes.editor.post).toHaveBeenCalledWith();
+    expect(state.toast).toHaveBeenCalledWith({
+      line: MINUTES_PAGE_EDITOR_COPY.postedToast,
+    });
+    expect(state.push).not.toHaveBeenCalled();
+  });
+
+  it("says over a draft that someone else saved it since, and loads theirs", async () => {
+    state.page = ready({ phase: "past" });
+    const minutes = draftMinutes({ stale: true });
+    state.minutes = minutes;
+    await draw();
+    expect(screenText(tree!)).toContain(MEETING_COPY.stale);
+    await press(MEETING_COPY.loadTheirs);
+    expect(minutes.editor.loadTheirs).toHaveBeenCalled();
   });
 
   it("gives whoever may change the event Edit, which pushes its form (#7008)", async () => {
@@ -1138,32 +925,6 @@ describe("an event's screen on the phone", () => {
     state.page = ready({ canEdit: true });
     await draw();
     expect(labelled(EVENT_PAGE_WORDS.startNow)).toEqual([]);
-  });
-
-  it("opens Notes: the first decision open, three shown, then Show all", async () => {
-    state.page = ready({ phase: "past" });
-    state.minutes = posted({});
-    await draw();
-    await sections.pick("Notes");
-    let text = screenText(tree!);
-    expect(text).toContain("Decisions");
-    expect(text).toContain("Every member takes three or four nights.");
-    expect(text).toContain("Passed 31 to 5");
-    expect(text).not.toContain("Fifth decision");
-    expect(text).toContain("Tabled");
-    expect(text).toContain("Tabled from Sunday, November 22");
-    await press(MINUTES_PAGE_COPY.showAll(5));
-    text = screenText(tree!);
-    expect(text).toContain("Fifth decision");
-    // A decision opens in place.
-    expect(text).not.toContain("The full text of the second.");
-    await press("Formal moves, Passed, nobody against");
-    expect(screenText(tree!)).toContain("The full text of the second.");
-    // A part row pushes its own screen.
-    await press("Transcript");
-    expect(state.push).toHaveBeenCalledWith(
-      "/minutes-part?id=e1&part=transcript",
-    );
   });
 
   it("offers Edit minutes in the ⋯ only to whoever may edit them", async () => {
@@ -1330,15 +1091,6 @@ describe("an event's screen on the phone", () => {
     expect(labelled(MINUTES_PAGE_COPY.editMinutes)).toHaveLength(1);
   });
 
-  it("offers no Send minutes in chat on a draft (#7285)", async () => {
-    state.page = ready({ phase: "past" });
-    state.minutes = draftMinutes();
-    await draw();
-    await openMore();
-    expect(labelled(MINUTES_PAGE_COPY.editMinutes)).toHaveLength(1);
-    expect(labelled(MINUTES_MENU_WORDS.sendMinutesInChat)).toHaveLength(0);
-  });
-
   it("says the minutes couldn't load, in place of the tabs", async () => {
     state.page = ready({ phase: "past" });
     state.minutes = {
@@ -1503,193 +1255,6 @@ describe("an event's screen on the phone", () => {
     expect(screenText(tree!)).toContain(EVENT_PAGE_WORDS.gone);
   });
 
-  it("opens Tasks: open with overdue, done, not tasks, three at a time (3B3)", async () => {
-    state.page = ready({ phase: "past" });
-    state.minutes = posted({});
-    await draw();
-    await sections.pick("Tasks");
-    let text = screenText(tree!);
-    expect(text).toContain("5 · 1 overdue");
-    expect(text).toContain("Send the budget");
-    expect(text).not.toContain("Print programs");
-    expect(text).toContain("Unassigned · Suggested");
-    await press(MINUTES_PAGE_COPY.showAll(5));
-    text = screenText(tree!);
-    expect(text).toContain("Print programs");
-    // A row the marks give its task opens it; one without doesn't.
-    await press("Send the budget, Cy · Overdue");
-    expect(state.push).toHaveBeenCalledWith("/task?id=t3");
-    expect(labelled("Book the DJ, Ada")).toEqual([]);
-  });
-
-  it("reads Not tasks rows only, for a member who can't give tasks (#6062)", async () => {
-    state.page = ready({ phase: "past" });
-    state.minutes = posted({});
-    await draw();
-    await sections.pick("Tasks");
-    expect(screenText(tree!)).toContain("Think about spring");
-    expect(
-      tree!.root.findAll(
-        (node) =>
-          node.props.label ===
-          MINUTES_PAGE_COPY.tasks.assignLabel("Think about spring"),
-      ),
-    ).toEqual([]);
-  });
-
-  it("assigns a Not tasks row to the people ticked once the finder closes (#6062)", async () => {
-    state.page = ready({ phase: "past" });
-    state.minutes = makeable();
-    state.make.mockResolvedValue({
-      index: 9,
-      task: { id: "t9", who: { assignee_ids: ["u3"] } },
-    });
-    await draw();
-    await sections.pick("Tasks");
-    const label = MINUTES_PAGE_COPY.tasks.assignLabel("Think about spring");
-    await press(`${label}, ${MINUTES_PAGE_COPY.tasks.assign}`);
-    const sam = tree!.root.findAll(
-      (node) =>
-        node.props.accessibilityRole === "checkbox" &&
-        typeof node.props.onPress === "function" &&
-        node.props.accessibilityLabel === "Sam Whitlock",
-    );
-    await act(async () => sam[0]!.props.onPress());
-    // A tick alone sends nothing: several can be picked first.
-    expect(state.make).not.toHaveBeenCalled();
-    const done = tree!.root.find(
-      (node) =>
-        node.props.label === WHO_FINDER_WORDS.done &&
-        node.props.variant === "main",
-    );
-    await act(async () => done.props.onPress());
-    expect(state.make).toHaveBeenCalledWith({
-      meetingId: "m1",
-      index: 9,
-      body: { text: "Think about spring", assignee_ids: ["u3"] },
-    });
-    expect(state.toast).toHaveBeenCalledWith(
-      expect.objectContaining({
-        line: AI_SUGGESTION_COPY.created,
-      }),
-    );
-  });
-
-  it("makes nothing when Assign is left without Done, and offers it only on Not tasks (#6062)", async () => {
-    state.page = ready({ phase: "past" });
-    state.minutes = makeable();
-    await draw();
-    await sections.pick("Tasks");
-    // Rows already a task offer neither.
-    expect(
-      labelled(MINUTES_PAGE_COPY.tasks.makeTaskOf("Send the budget")),
-    ).toEqual([]);
-    const label = MINUTES_PAGE_COPY.tasks.assignLabel("Think about spring");
-    await press(`${label}, ${MINUTES_PAGE_COPY.tasks.assign}`);
-    const sam = tree!.root.findAll(
-      (node) =>
-        node.props.accessibilityRole === "checkbox" &&
-        typeof node.props.onPress === "function" &&
-        node.props.accessibilityLabel === "Sam Whitlock",
-    );
-    await act(async () => sam[0]!.props.onPress());
-    const bubble = tree!.root.find(
-      (node) =>
-        node.props.label === label &&
-        "at" in node.props &&
-        typeof node.props.onClose === "function",
-    );
-    await act(async () => bubble.props.onClose());
-    expect(state.make).not.toHaveBeenCalled();
-  });
-
-  it("opens Make a task from the row's button as New task's own screen (#6062)", async () => {
-    state.page = ready({ phase: "past" });
-    state.minutes = makeable();
-    await draw();
-    await sections.pick("Tasks");
-    await press(MINUTES_PAGE_COPY.tasks.makeTaskOf("Think about spring"));
-    expect(state.push).toHaveBeenCalledWith("/task-new?item=1");
-    expect(handedActionItemTask()).toMatchObject({
-      meetingId: "m1",
-      row: { index: 9, item: { text: "Think about spring" } },
-    });
-  });
-
-  it("shows Mine from the word beside Open, and everyone's again (3B3)", async () => {
-    state.page = ready({ phase: "past" });
-    state.minutes = posted({});
-    await draw();
-    await sections.pick("Tasks");
-    const whose = MINUTES_PAGE_COPY.tasks.whose;
-    const pick = async (now: string, next: string) => {
-      await press(`${whose}, ${now}`);
-      const row = tree!.root.find(
-        (node) =>
-          node.props.accessibilityRole === "radio" &&
-          String(node.props.accessibilityLabel ?? "").startsWith(next) &&
-          typeof node.props.onPress === "function",
-      );
-      await act(async () => row.props.onPress());
-    };
-    await pick("All", "Mine");
-    expect(screenText(tree!)).toContain("Book the DJ");
-    expect(screenText(tree!)).not.toContain("Book the hall");
-    await pick("Mine", "All");
-    expect(screenText(tree!)).toContain("Book the hall");
-  });
-
-  it("opens People in place of the screen's own list (3B3)", async () => {
-    state.page = ready({
-      phase: "past",
-      people: {
-        kind: "roster",
-        rows: [person("a", true)],
-        count: "1 required",
-      },
-    });
-    state.minutes = posted({});
-    state.people = {
-      status: "ready",
-      missed: [
-        { userId: "c", name: "Name c", avatarUrl: null, status: "excused" },
-      ],
-      came: [
-        { userId: "a", name: "Name a", avatarUrl: null, status: "here" },
-        { userId: "b", name: "Name b", avatarUrl: null, status: "late" },
-      ],
-    };
-    await draw();
-    // The screen's own People ("1 required") moved into the tab.
-    expect(screenText(tree!)).not.toContain("1 required");
-    await sections.pick("People");
-    const lines = screenText(tree!).split("\n");
-    expect(lines.indexOf(MINUTES_PAGE_COPY.people.didntCome)).toBeLessThan(
-      lines.indexOf(MINUTES_PAGE_COPY.people.came),
-    );
-    expect(lines).toContain("Name b");
-  });
-
-  it("goes back to its first tab when a notice opens it where it is", async () => {
-    state.page = ready({ phase: "past" });
-    state.minutes = posted({});
-    await draw();
-    await sections.pick("Tasks");
-    expect(screenText(tree!)).toContain("Book the hall");
-    act(() => tellOpenedAgain());
-    const text = screenText(tree!);
-    expect(text).not.toContain("Book the hall");
-    expect(text).toContain("Formal moves to Saturday, February 20.");
-  });
-
-  it("shows nothing about tasks until their marks are read (3B3)", async () => {
-    state.page = ready({ phase: "past" });
-    state.minutes = posted({ tasks: { status: "loading" } });
-    await draw();
-    await sections.pick("Tasks");
-    expect(screenText(tree!)).not.toContain("· Suggested");
-  });
-
   it("opens a meeting with no minutes on Agenda, New business inside it, People beside it", async () => {
     state.page = ready({ phase: "live" });
     state.agenda = {
@@ -1720,220 +1285,6 @@ describe("an event's screen on the phone", () => {
       state.agenda = { visible: false };
     }
   });
-  it("keeps the screen's own list in People where attendance is hidden (3B3)", async () => {
-    state.page = ready({
-      phase: "past",
-      people: { kind: "invitees", rows: [person("a")], count: "1 people" },
-    });
-    state.minutes = posted({});
-    state.people = null;
-    await draw();
-    expect(screenText(tree!)).not.toContain("1 people");
-    await sections.pick("People");
-    expect(screenText(tree!)).toContain("1 people");
-  });
-  it("lays the author's draft out under its four sections, with Draft and when it saved (3B7)", async () => {
-    state.page = ready({ phase: "past" });
-    state.minutes = draftMinutes();
-    await draw();
-    expect(await sections.views()).toEqual([
-      expect.stringMatching(/^Summary/),
-      expect.stringMatching(/^Notes/),
-      expect.stringMatching(/^Tasks/),
-      expect.stringMatching(/^People/),
-    ]);
-    const text = screenText(tree!);
-    expect(text).toContain(MINUTES_DRAFT_COPY.barTitle);
-    expect(text).toContain("Saved at 9:41 PM");
-    expect(text).not.toContain("Not posted yet");
-    // Read only: a draft offers nothing for the calendar yet.
-    expect(text).not.toContain(MINUTES_PAGE_COPY.addToCalendar);
-  });
-
-  it("flags the author's draft Not posted, naming who will read it, before Post (#7891)", async () => {
-    state.page = ready({ phase: "past" });
-    state.minutes = draftMinutes();
-    state.readers = {
-      folder: { id: "f1", name: "Minutes / Chapter Meeting" },
-      folder_open_to_everyone: false,
-      readers_added: [],
-      groups: [
-        {
-          entry: "role:actives",
-          label: "Actives",
-          count: 37,
-          state: "on_folder",
-        },
-        {
-          entry: "role:new",
-          label: "New members",
-          count: 9,
-          state: "invited_off",
-        },
-      ],
-      total: 37,
-    };
-    await draw();
-    expect(state.readersFor).toContain("m1");
-    const lines = screenText(tree!).split("\n");
-    const flagAt = lines.indexOf(EVENT_PAGE_WORDS.notPosted);
-    expect(flagAt).toBeGreaterThan(-1);
-    expect(lines.slice(flagAt + 1, flagAt + 3)).toContain("Actives");
-    const flag = tree!.root.find(
-      (node) => node.props.accessibilityLabel === EVENT_PAGE_WORDS.notPosted,
-    );
-    expect(JSON.stringify(flag.props.style)).toContain(color.warnWash);
-    const glyphs = drawnSymbols(tree!.root).map((symbol) => symbol.name);
-    expect(glyphs).toContain("lock");
-    await press("Actives");
-    expect(screenText(tree!)).toContain("37 can read: Actives");
-  });
-
-  it("sets a name and a date on a draft's action items through its editor (3B7)", async () => {
-    state.page = ready({ phase: "past" });
-    const minutes = draftMinutes();
-    state.minutes = minutes;
-    await draw();
-    await sections.pick("Tasks");
-    const text = screenText(tree!);
-    expect(text).toContain(MINUTES_DRAFT_COPY.hasSomeone);
-    expect(text).toContain(MINUTES_DRAFT_COPY.nobodyNamed);
-    // Suggested tasks' count, and its row's in the list, in the warning
-    // colour until each has someone (Paul, 2026-12-14).
-    expect(await sections.views()).toContain("Tasks. 1");
-    act(() => tree!.unmount());
-    await draw();
-    // From Summary, the word says Tasks has one waiting.
-    expect(sections.shown()).toEqual([expect.stringContaining("Tasks 1")]);
-    await sections.pick("Tasks");
-    const warned = tree!.root.findAll(
-      (node) =>
-        typeof node.type === "string" &&
-        node.props.children === 1 &&
-        JSON.stringify(node.props.style ?? "").includes(color.warn),
-    );
-    expect(warned.length).toBeGreaterThanOrEqual(1);
-    await press(
-      `${MINUTES_DRAFT_COPY.who("Ask about a second washer")}, ${MINUTES_DRAFT_COPY.addSomeone}`,
-    );
-    const sam = tree!.root.findAll(
-      (node) =>
-        node.props.accessibilityRole === "checkbox" &&
-        typeof node.props.onPress === "function" &&
-        node.props.accessibilityLabel === "Sam Whitlock",
-    );
-    await act(async () => sam[0]!.props.onPress());
-    expect(minutes.editor.edit).toHaveBeenLastCalledWith({
-      action_items: [
-        DRAFT_ITEMS[0],
-        expect.objectContaining({
-          owner_user_id: "u3",
-          assignee_ids: null,
-          audience: null,
-        }),
-      ],
-    });
-    const date = tree!.root.find(
-      (node) =>
-        node.props.label ===
-          MINUTES_DRAFT_COPY.due("Ask about a second washer") &&
-        typeof node.props.onChange === "function",
-    );
-    await act(async () => date.props.onChange("2026-12-09"));
-    expect(minutes.editor.edit).toHaveBeenLastCalledWith({
-      action_items: [
-        DRAFT_ITEMS[0],
-        expect.objectContaining({ due_date: "2026-12-09" }),
-      ],
-    });
-  });
-
-  it("lists To tell before Assigned, and sends each to whoever is picked (#7531)", async () => {
-    state.page = ready({ phase: "past" });
-    const told: MeetingActionItem = {
-      text: "Tell Sam the retreat moved",
-      owner_user_id: null,
-      due_date: null,
-      tell: {
-        message: "The retreat moved to Saturday.",
-        to_user_id: null,
-        to_channel_id: null,
-      },
-    };
-    const items = [DRAFT_ITEMS[0]!, told];
-    const minutes = draftMinutes();
-    minutes.tasks = minutesDraftTasksOf(items, (id) => id, null);
-    minutes.editor.draft.content.action_items = items;
-    state.minutes = minutes;
-    await draw();
-    await sections.pick("Tasks");
-    const lines = screenText(tree!).split("\n");
-    expect(lines.indexOf(MINUTES_DRAFT_COPY.toTell)).toBeGreaterThanOrEqual(0);
-    expect(lines.indexOf(MINUTES_DRAFT_COPY.toTell)).toBeLessThan(
-      lines.indexOf(MINUTES_DRAFT_COPY.hasSomeone),
-    );
-    expect(lines).toContain("The retreat moved to Saturday.");
-    const chip = `${MINUTES_DRAFT_COPY.tellTo(told.tell!.message)}, ${MINUTES_DRAFT_COPY.pickWhoToTell}`;
-    await press(chip);
-    await press("Sam Whitlock");
-    expect(minutes.editor.edit).toHaveBeenLastCalledWith({
-      action_items: [
-        DRAFT_ITEMS[0],
-        {
-          ...told,
-          tell: { ...told.tell, to_user_id: "u3", to_channel_id: null },
-        },
-      ],
-    });
-    await press(chip);
-    await press("#general");
-    expect(minutes.editor.edit).toHaveBeenLastCalledWith({
-      action_items: [
-        DRAFT_ITEMS[0],
-        {
-          ...told,
-          tell: { ...told.tell, to_user_id: null, to_channel_id: "ch1" },
-        },
-      ],
-    });
-    const entry = (label: string) =>
-      (
-        tree!.root.find(
-          (node) =>
-            Array.isArray(node.props.entries) &&
-            node.props.label === MINUTES_DRAFT_COPY.more(told.tell!.message),
-        ).props.entries as { label: string; onSelect: () => void }[]
-      ).find((one) => one.label === label)!;
-    // Edit message opens a sheet; Save keeps the new words.
-    await act(async () => entry(MINUTES_DRAFT_COPY.editMessage).onSelect());
-    const message = tree!.root.find(
-      (node) =>
-        (node.type as unknown) === "TextInput" &&
-        node.props.accessibilityLabel === MINUTES_DRAFT_COPY.message,
-    );
-    await act(async () =>
-      message.props.onChangeText("Retreat is Saturday now."),
-    );
-    await press(MINUTES_DRAFT_COPY.saveMessage);
-    expect(minutes.editor.edit).toHaveBeenLastCalledWith({
-      action_items: [
-        DRAFT_ITEMS[0],
-        {
-          ...told,
-          tell: { ...told.tell, message: "Retreat is Saturday now." },
-        },
-      ],
-    });
-    await act(async () => entry(MINUTES_DRAFT_COPY.makeTask).onSelect());
-    expect(minutes.editor.edit).toHaveBeenLastCalledWith({
-      action_items: [DRAFT_ITEMS[0], { ...told, tell: null }],
-    });
-    await act(async () => entry(MINUTES_DRAFT_COPY.remove).onSelect());
-    expect(minutes.editor.edit).toHaveBeenLastCalledWith({
-      action_items: [DRAFT_ITEMS[0]],
-    });
-  });
-
   // Paul, 2026-12-16 (#7990): with the minutes already under way the bar
   // still offered Minutes, whose menu asked Record again. "Get rid of the
   // options if there's not something to do."
@@ -1948,7 +1299,7 @@ describe("an event's screen on the phone", () => {
     expect(text).not.toContain(MINUTES_BAR_WORDS.open);
     expect(text).not.toContain(MINUTES_BAR_WORDS.start);
     expect(text).not.toContain(MINUTES_BAR_WORDS.record);
-    expect(text).not.toContain(MINUTES_DRAFT_COPY.post);
+    expect(text).not.toContain(MINUTES_PAGE_EDITOR_COPY.post);
     state.minutesBar = null;
   });
 
@@ -1975,7 +1326,7 @@ describe("an event's screen on the phone", () => {
     state.minutes = draftMinutes();
     state.recorder = { ...state.recorder, underWay: true };
     await draw();
-    expect(bar().main?.label).toBe(MINUTES_DRAFT_COPY.post);
+    expect(bar().main?.label).toBe(MINUTES_PAGE_EDITOR_COPY.post);
     state.recorder = { ...state.recorder, underWay: false };
   });
 
@@ -2231,7 +1582,7 @@ describe("an event's screen on the phone", () => {
     state.liveRecordings = [{ event_id: "e1", user_id: "u2" }];
     await draw();
     expect(bar().main?.label).toBe("Take attendance");
-    expect(screenText(tree!)).not.toContain(MINUTES_DRAFT_COPY.post);
+    expect(screenText(tree!)).not.toContain(MINUTES_PAGE_EDITOR_COPY.post);
   });
 
   it("doesn't take another meeting's recording for this one, and does take the same officer's other phone", async () => {
@@ -2297,232 +1648,7 @@ describe("an event's screen on the phone", () => {
     });
     state.minutes = draftMinutes();
     await draw();
-    expect(bar().main?.label).toBe(MINUTES_DRAFT_COPY.post);
+    expect(bar().main?.label).toBe(MINUTES_PAGE_EDITOR_COPY.post);
     expect(bar().options ?? []).toHaveLength(0);
-  });
-
-  it("saves the tabs' change before Edit minutes opens the editor (3B7)", async () => {
-    state.page = ready({ phase: "past" });
-    const minutes = draftMinutes();
-    state.minutes = minutes;
-    await draw();
-    const more = tree!.root.findAll(
-      (node) =>
-        typeof node.props.onPress === "function" &&
-        String(node.props.accessibilityLabel ?? "").startsWith("More"),
-    );
-    await act(async () =>
-      more[0]!.props.onPress({ nativeEvent: { pageX: 0, pageY: 0 } }),
-    );
-    await press(MINUTES_PAGE_COPY.editMinutes);
-    expect(minutes.editor.save).toHaveBeenCalled();
-    expect(state.push).toHaveBeenCalledWith("/minutes?id=m1");
-  });
-
-  it("posts the draft from its bar and lands on Tasks (3B7)", async () => {
-    state.page = ready({ phase: "past" });
-    const minutes = draftMinutes();
-    state.minutes = minutes;
-    await draw();
-    await press(MINUTES_DRAFT_COPY.post);
-    // The tabs show To tell, so their Post sends those messages (#7531).
-    expect(minutes.editor.post).toHaveBeenCalledWith({ sendMessages: true });
-    expect(sections.shown()).toEqual([expect.stringContaining(", Tasks")]);
-  });
-
-  it("leads posted minutes with the suggested task, naming everyone the minutes named (3B7)", async () => {
-    state.page = ready({ phase: "past" });
-    state.minutes = posted({});
-    const shown = card();
-    state.card = shown;
-    await draw();
-    let text = screenText(tree!);
-    expect(text).toContain(AI_SUGGESTION_COPY.heading);
-    expect(text).toContain("1 of 2");
-    expect(text).toContain("Tess Vaughn and Sam Whitlock");
-    await press(AI_SUGGESTION_COPY.accept);
-    expect(shown.create).toHaveBeenCalled();
-    act(() => tree!.unmount());
-    state.card = card({
-      who: { kind: "invited" },
-      whoLabel: MINUTES_DRAFT_COPY.everyoneInvited,
-    });
-    await draw();
-    text = screenText(tree!);
-    expect(text).toContain(MINUTES_DRAFT_COPY.everyoneInvited);
-  });
-
-  it("edits only Who when Who is tapped on the card, right under the chip (#7976)", async () => {
-    state.page = ready({ phase: "past" });
-    state.minutes = posted({});
-    const shown = card();
-    state.card = shown;
-    await draw();
-    const chip = tree!.root.find(
-      (node) =>
-        typeof node.props.onPress === "function" &&
-        String(node.props.accessibilityLabel ?? "").startsWith(
-          `${MINUTES_DRAFT_COPY.who("Book the bus")}, `,
-        ),
-    );
-    await act(async () => chip.props.onPress());
-    // No form opened: the finder is under the chip, and a tick is the card's.
-    expect(state.push).not.toHaveBeenCalled();
-    await press("Tess Vaughn");
-    expect(shown.pickWho).toHaveBeenCalledWith({
-      kind: "people",
-      userIds: ["u3"],
-    });
-  });
-
-  it("dismisses a suggestion from the card's menu", async () => {
-    state.page = ready({ phase: "past" });
-    state.minutes = posted({});
-    const shown = card();
-    state.card = shown;
-    await draw();
-    const menu = tree!.root.find(
-      (node) =>
-        Array.isArray(node.props.entries) &&
-        String(node.props.label ?? "").includes("Book the bus"),
-    );
-    const dismiss = (
-      menu.props.entries as { label?: string; onSelect?: () => void }[]
-    ).find((entry) => entry.label === AI_SUGGESTION_COPY.dismiss);
-    await act(async () => dismiss!.onSelect!());
-    expect(shown.dismiss).toHaveBeenCalled();
-  });
-
-  it("opens Change before creating as its own screen, keeping Everyone invited (#7533, #7976)", async () => {
-    state.page = ready({ phase: "past" });
-    state.minutes = posted({});
-    state.card = card({
-      who: { kind: "invited" },
-      whoLabel: "Everyone invited",
-    } as Partial<SuggestedTaskCard>);
-    await draw();
-    const menu = tree!.root.find(
-      (node) =>
-        Array.isArray(node.props.entries) &&
-        String(node.props.label ?? "").includes("Book the bus"),
-    );
-    const change = (
-      menu.props.entries as { label?: string; onSelect?: () => void }[]
-    ).find((entry) => entry.label === AI_SUGGESTION_COPY.change);
-    await act(async () => change!.onSelect!());
-    // The form is its own screen over the meeting (#7976), so Back comes
-    // back here, opened on the suggestion as the card stands.
-    expect(state.push).toHaveBeenCalledWith("/task-new?suggestion=1");
-    expect(handedSuggestionChange()?.seed.audience).toBe("invited");
-  });
-
-  it("sends a suggestion to the next meeting's agenda, with Undo", async () => {
-    state.page = ready({ phase: "past" });
-    state.minutes = posted({});
-    const undo = vi.fn(async () => ({
-      ok: true as const,
-      line: AI_SUGGESTION_COPY.undone,
-    }));
-    state.card = card({
-      toAgenda: vi.fn(async () => ({
-        ok: true as const,
-        line: "Added to Chapter, Sunday, December 13",
-        detail: null,
-        meetingId: "e9",
-        undo,
-      })),
-    });
-    await draw();
-    const menu = tree!.root.find(
-      (node) =>
-        Array.isArray(node.props.entries) &&
-        String(node.props.label ?? "").includes("Book the bus"),
-    );
-    const agenda = (
-      menu.props.entries as { label?: string; onSelect?: () => void }[]
-    ).find((entry) => entry.label === AI_SUGGESTION_COPY.toAgenda);
-    state.toast.mockClear();
-    await act(async () => agenda!.onSelect!());
-    const said = state.toast.mock.calls.at(-1)![0] as {
-      line: string;
-      action: { label: string; onAction: () => void };
-    };
-    expect(said.line).toBe("Added to Chapter, Sunday, December 13");
-    expect(said.action.label).toBe(AI_SUGGESTION_COPY.undo);
-    await act(async () => said.action.onAction());
-    expect(undo).toHaveBeenCalled();
-  });
-
-  it("offers Report this on a suggestion only to a member who may use AI", async () => {
-    state.page = ready({ phase: "past" });
-    state.minutes = posted({});
-    state.card = card();
-    const labels = () =>
-      (
-        tree!.root.find(
-          (node) =>
-            Array.isArray(node.props.entries) &&
-            String(node.props.label ?? "").includes("Book the bus"),
-        ).props.entries as { label?: string }[]
-      ).map((entry) => entry.label);
-    state.permissions = [];
-    await draw();
-    expect(labels()).not.toContain(AI_REPORT_COPY.action);
-    state.permissions = ["ai:use"];
-    await draw();
-    expect(labels()).toContain(AI_REPORT_COPY.action);
-    state.permissions = [];
-  });
-
-  it("shows a look-alike task as one quiet row with Same task, and keeps Create task (#8159)", async () => {
-    state.page = ready({ phase: "past" });
-    state.minutes = posted({});
-    const shown = card({
-      match: {
-        kind: "task",
-        task: {
-          id: "t9",
-          title: "Book the bus for the retreat",
-          status: "TODO",
-          due: null,
-          points_awarded: false,
-          sent_back_at: null,
-        },
-      },
-    });
-    state.card = shown;
-    await draw();
-    const text = screenText(tree!);
-    expect(text).not.toContain(SIMILAR_TASK_COPY.heading);
-    expect(text).not.toContain(SIMILAR_TASK_COPY.different);
-    expect(text).toContain("Book the bus for the retreat");
-    expect(text).toContain(AI_SUGGESTION_COPY.accept);
-    await press(SIMILAR_TASK_COPY.sameTask);
-    expect(shown.sameAsMatch).toHaveBeenCalled();
-  });
-
-  it("switches to Event, and Create event pushes New event on the card's seed (#8159)", async () => {
-    state.page = ready({ phase: "past" });
-    state.minutes = posted({});
-    const shown = card({
-      kind: "event",
-      eventName: "Bus day",
-      eventDay: "2026-12-12",
-      eventDayGuessed: true,
-    });
-    state.card = shown;
-    await draw();
-    const text = screenText(tree!);
-    expect(text).toContain("Bus day");
-    expect(text).not.toContain(AI_SUGGESTION_COPY.accept);
-    await press(SUGGESTION_KIND_COPY.task);
-    expect(shown.setKind).toHaveBeenCalledWith("task");
-    await press(SUGGESTION_KIND_COPY.createEvent);
-    expect(shown.eventSeed).toHaveBeenCalledWith(null);
-    expect(state.push).toHaveBeenCalledWith("/event-new?made-from=suggestion");
-    // What New event calls once it made the event names it on the suggestion.
-    handedSuggestionEvent()!.onCreated("e9", "Bus day");
-    expect(shown.madeEvent).toHaveBeenCalledWith("e9", "Bus day");
-    handSuggestionEvent(null);
   });
 });
