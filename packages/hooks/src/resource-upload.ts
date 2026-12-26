@@ -25,7 +25,7 @@ export const UPLOAD_ROW_STATUS: Record<UploadRowState, StatusSymbolName> = {
   refused: "absent",
 };
 
-/** The top of Documents as a folder picker's value: no folder is named it. */
+/** The top of Resources as a folder picker's value: no folder is named it. */
 export const TOP_FOLDER_VALUE = "\u0000top";
 
 export type UploadRow<F> = {

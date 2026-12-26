@@ -170,18 +170,21 @@ export function AskAttachPlus({
     ...(photosFull ? { detail: ASK_ATTACH_COPY.photosFull } : {}),
     onSelect: onPhoto,
   };
-  const entries: MenuEntry[] = [photo, ...kinds.map((kind) => {
-    const Symbol = ATTACH_SYMBOL[kind];
-    return {
-      label: ASK_ATTACH_COPY.kind[kind],
-      icon: <Symbol />,
-      disabled: full,
-      ...(full ? { detail: ASK_ATTACH_COPY.full } : {}),
-      // The list opens over the field and takes the focus.
-      movesFocus: true,
-      onSelect: () => onChoose(kind),
-    };
-  })];
+  const entries: MenuEntry[] = [
+    photo,
+    ...kinds.map((kind) => {
+      const Symbol = ATTACH_SYMBOL[kind];
+      return {
+        label: ASK_ATTACH_COPY.kind[kind],
+        icon: <Symbol />,
+        disabled: full,
+        ...(full ? { detail: ASK_ATTACH_COPY.full } : {}),
+        // The list opens over the field and takes the focus.
+        movesFocus: true,
+        onSelect: () => onChoose(kind),
+      };
+    }),
+  ];
   return (
     <Menu
       side="top"

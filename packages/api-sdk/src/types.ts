@@ -14337,6 +14337,15 @@ export interface components {
             recorded: boolean;
             /** @description The TL;DR's first line, its bullet taken off and cut at 140 characters: what happened, for the list row. Null without a TL;DR. */
             gist: string | null;
+            /** @description The TL;DR's first lines, four at most, each with its bullet taken off and cut at 140 characters */
+            in_short: string[];
+            /** @description What the meeting decided, twelve at most: each decision’s headline, else its words, cut at 140 characters */
+            decided: string[];
+            /**
+             * Format: uuid
+             * @description The type of the meeting's event. Null with no type, with no event, or for an event the caller can't see.
+             */
+            event_type_id: string | null;
             /** @description Anything is in the minutes yet: a written section, someone’s notes, or a recording. Always true once posted. */
             started: boolean;
             /**
@@ -18656,6 +18665,10 @@ export interface components {
             recorded: boolean;
             /** @description The TL;DR's first line */
             gist: string | null;
+            /** @description The TL;DR's first lines, four at most, each with its bullet taken off and cut at 140 characters */
+            in_short: string[];
+            /** @description What the meeting decided, twelve at most: each decision’s headline, else its words, cut at 140 characters */
+            decided: string[];
         };
         ChapterDocumentDto: {
             id: string;

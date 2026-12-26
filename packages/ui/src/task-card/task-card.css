@@ -139,40 +139,6 @@
     align-items: center;
     justify-content: center;
   }
-  .ui-task-card-take {
-    position: relative;
-    display: flex;
-    flex-direction: column;
-    flex-shrink: 0;
-    min-width: 0;
-  }
-  .ui-task-card-take {
-    width: var(--fr-spacing-task-take);
-    height: var(--fr-spacing-control);
-    align-items: center;
-    justify-content: center;
-    padding-left: var(--fr-spacing-2);
-    padding-right: var(--fr-spacing-2);
-    border-radius: var(--fr-radius-full);
-    background-color: var(--fr-color-event-amber);
-  }
-  .ui-task-card-take:where(.ui-task-card-take--button-held) {
-    opacity: var(--fr-opacity-disabled);
-  }
-  .ui-task-card-take-word {
-    position: relative;
-    margin: 0;
-    flex-shrink: 0;
-    min-width: 0;
-  }
-  .ui-task-card-take-word {
-    font-size: var(--fr-text-label);
-    line-height: var(--fr-text-label--line-height);
-    letter-spacing: var(--fr-text-label--letter-spacing);
-    font-weight: var(--fr-text-label--font-weight);
-    font-weight: var(--fr-font-weight-bold);
-    color: var(--fr-color-paper-ink);
-  }
   .ui-task-card-sheet {
     position: relative;
     display: flex;

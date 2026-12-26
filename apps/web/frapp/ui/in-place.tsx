@@ -9,7 +9,7 @@ import {
   type ReactNode,
 } from "react";
 import { cn } from "./cn";
-import { FOCUS_ON_PAPER_CLASS, REACH_CLASS } from "./focus";
+import { FOCUS_INSIDE_CLASS, FOCUS_ON_PAPER_CLASS, REACH_CLASS } from "./focus";
 import { HoverWord } from "./hover-word";
 import { PaperField } from "./paper-field";
 import { S } from "./symbol";
@@ -33,29 +33,62 @@ const BOX_CLASS =
  */
 const READ_CLASS = cn(
   BOX_CLASS,
-  "fr:group fr:w-fit fr:max-w-full fr:cursor-text fr:border-0 fr:bg-transparent fr:ring-transparent fr:text-inherit fr:transition-colors fr:hover:bg-paper-label fr:data-[state=open]:ring-paper-ink-muted fr:data-[state=open]:bg-paper-label",
-  FOCUS_ON_PAPER_CLASS,
+  "fr:group fr:w-fit fr:max-w-full fr:cursor-text fr:border-0 fr:bg-transparent fr:ring-transparent fr:text-inherit fr:transition-colors",
   REACH_CLASS,
 );
 
-/** While it is typed in: the fill, and a line round it in the paper's ink. */
-const EDIT_CLASS = cn(BOX_CLASS, "fr:cursor-text fr:bg-paper-label");
+/** While it is typed in: the fill, and a line round it in the ticket's ink. */
+const EDIT_CLASS = cn(BOX_CLASS, "fr:cursor-text");
+
+/** The two parts of a ticket: its bright end, and the rest in the dark. */
+type InPlaceOn = "end" | "ticket";
+
+const READ_ON_CLASSES = {
+  end: cn(
+    "fr:hover:bg-paper-label fr:data-[state=open]:ring-paper-ink-muted fr:data-[state=open]:bg-paper-label",
+    FOCUS_ON_PAPER_CLASS,
+  ),
+  ticket: cn(
+    "fr:hover:bg-paper-label-night fr:data-[state=open]:ring-paper-ink-light fr:data-[state=open]:bg-paper-label-night",
+    FOCUS_INSIDE_CLASS,
+  ),
+} as const satisfies Record<InPlaceOn, string>;
+const EDIT_ON_CLASSES = {
+  end: "fr:bg-paper-label",
+  ticket: "fr:bg-paper-label-night",
+} as const satisfies Record<InPlaceOn, string>;
+const RING_CLASSES = {
+  end: "fr:ring-paper-ink-muted",
+  ticket: "fr:ring-paper-ink-light",
+} as const satisfies Record<InPlaceOn, string>;
+const WRONG_RING_CLASSES = {
+  end: "fr:ring-paper-ink-rust",
+  ticket: "fr:ring-paper-ink-late",
+} as const satisfies Record<InPlaceOn, string>;
+const QUIET_CLASSES = {
+  end: "fr:text-paper-ink-muted",
+  ticket: "fr:text-paper-ink-light",
+} as const satisfies Record<InPlaceOn, string>;
+const INK_CLASSES = {
+  end: "fr:text-paper-ink",
+  ticket: "fr:text-paper-ink-light",
+} as const satisfies Record<InPlaceOn, string>;
 
 const PENCIL_CLASS =
-  "fr:flex fr:shrink-0 fr:items-center fr:text-paper-ink-muted fr:opacity-hidden fr:transition-opacity fr:duration-micro fr:group-hover:opacity-shown fr:group-focus-visible:opacity-shown fr:pointer-coarse:opacity-shown";
+  "fr:flex fr:shrink-0 fr:items-center fr:opacity-hidden fr:transition-opacity fr:duration-micro fr:group-hover:opacity-shown fr:group-focus-visible:opacity-shown fr:pointer-coarse:opacity-shown";
 
 /** Words give way to the pencil: the paper's own never shrink. */
 const WORDS_CLASS = "fr:min-w-0 fr:shrink";
 
-/** The box hangs out past its words, so they stay in line with the sheet's. */
+/** The box hangs out past its words, so they stay in line with the ticket's. */
 function Hung({ children }: { children: ReactNode }) {
   return <div className="fr:-mx-2 fr:-my-1">{children}</div>;
 }
 
 /** The pencil at a line's end, on the first of its words by a zero-width space. */
-function Pencil() {
+function Pencil({ on }: { on: InPlaceOn }) {
   return (
-    <span aria-hidden="true" className={PENCIL_CLASS}>
+    <span aria-hidden="true" className={cn(PENCIL_CLASS, QUIET_CLASSES[on])}>
       {"\u200b"}
       <S.edit className="fr:size-icon-small" />
     </span>
@@ -63,14 +96,17 @@ function Pencil() {
 }
 
 /**
- * What is wrong with it, under its red edge. The words are the paper's own
- * ink: its red is too faint to read on some of the colors a ticket has.
+ * What is wrong with it, under its red edge. The words are the ticket's own
+ * ink: a red is too faint to read on some of the colors it has.
  */
-function Problem({ children }: { children: ReactNode }) {
+function Problem({ on, children }: { on: InPlaceOn; children: ReactNode }) {
   return (
     <p
       role="alert"
-      className="fr:m-0 fr:px-2 fr:pt-1 fr:text-meta fr:font-semibold fr:text-paper-ink"
+      className={cn(
+        "fr:m-0 fr:px-2 fr:pt-1 fr:text-meta fr:font-semibold",
+        INK_CLASSES[on],
+      )}
     >
       {children}
     </p>
@@ -83,14 +119,22 @@ function Problem({ children }: { children: ReactNode }) {
  */
 export function InPlaceSoon({
   at: atClass,
+  on = "ticket",
   children,
 }: {
   at?: string;
+  on?: InPlaceOn;
   children: ReactNode;
 }) {
   return (
     <Hung>
-      <div className={cn(READ_CLASS, "fr:pointer-events-none")}>
+      <div
+        className={cn(
+          READ_CLASS,
+          READ_ON_CLASSES[on],
+          "fr:pointer-events-none",
+        )}
+      >
         <div className={cn(atClass, WORDS_CLASS)}>{children}</div>
         <span aria-hidden="true" className="fr:size-icon-small fr:shrink-0" />
       </div>
@@ -111,6 +155,7 @@ export function InPlaceSoon({
 export function InPlaceReader({
   word,
   at: atClass,
+  on = "ticket",
   problem,
   children,
   ref,
@@ -120,6 +165,7 @@ export function InPlaceReader({
   word: string | null;
   /** What the words wear. */
   at?: string;
+  on?: InPlaceOn;
   problem?: string | null;
 }) {
   const own = useRef<HTMLButtonElement | null>(null);
@@ -151,13 +197,13 @@ export function InPlaceReader({
             if (typeof ref === "function") ref(node);
             else if (ref) ref.current = node;
           }}
-          className={READ_CLASS}
+          className={cn(READ_CLASS, READ_ON_CLASSES[on])}
         >
           <span className={cn(atClass, WORDS_CLASS)}>{children}</span>
-          <Pencil />
+          <Pencil on={on} />
         </button>
       </HoverWord>
-      {problem ? <Problem>{problem}</Problem> : null}
+      {problem ? <Problem on={on}>{problem}</Problem> : null}
     </Hung>
   );
 }
@@ -174,6 +220,7 @@ export function InPlaceReader({
  */
 export function InPlaceText({
   at,
+  on = "ticket",
   value,
   label,
   placeholder,
@@ -185,6 +232,7 @@ export function InPlaceText({
 }: {
   /** What the words wear, kept while they are typed in. */
   at: string;
+  on?: InPlaceOn;
   /** What is stored. */
   value: string;
   /** What pressing it does, for its hover word and a screen reader: "Rename". */
@@ -271,7 +319,8 @@ export function InPlaceText({
         <div
           className={cn(
             EDIT_CLASS,
-            problem ? "fr:ring-paper-ink-rust" : "fr:ring-paper-ink-muted",
+            EDIT_ON_CLASSES[on],
+            problem ? WRONG_RING_CLASSES[on] : RING_CLASSES[on],
           )}
           onPointerDown={(event) => {
             // A press on the tint, past the words, still types in them.
@@ -284,6 +333,7 @@ export function InPlaceText({
           <PaperField
             ref={field}
             at={at}
+            on={on}
             breaks={multiline}
             value={typing}
             onChange={setTyping}
@@ -297,7 +347,7 @@ export function InPlaceText({
             onBlur={() => void commit(false)}
           />
         </div>
-        {problem ? <Problem>{problem}</Problem> : null}
+        {problem ? <Problem on={on}>{problem}</Problem> : null}
       </Hung>
     );
   }
@@ -309,6 +359,7 @@ export function InPlaceText({
       // An empty one already says what a press does ("Add where").
       word={empty ? null : label}
       at={at}
+      on={on}
       problem={problem}
       // The words are its name, so a screen reader hears what it is and
       // what pressing it does.
@@ -319,11 +370,7 @@ export function InPlaceText({
         setTyping(value);
       }}
     >
-      {empty ? (
-        <span className="fr:text-paper-ink-muted">{placeholder}</span>
-      ) : (
-        value
-      )}
+      {empty ? <span className={QUIET_CLASSES[on]}>{placeholder}</span> : value}
     </InPlaceReader>
   );
 }

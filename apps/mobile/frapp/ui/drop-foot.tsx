@@ -1,7 +1,14 @@
 import { createContext, type ReactNode, useState } from "react";
 import { StyleSheet, View } from "react-native";
 import { ScreenBottomEdge } from "@/lib/keyboard";
-import { color, composerAnatomy, radius, size, space } from "@repo/theme/phone";
+import {
+  color,
+  composerAnatomy,
+  elevation,
+  radius,
+  size,
+  space,
+} from "@repo/theme/phone";
 import { BAR_EDGE } from "./bar-move";
 import { Glass } from "./glass";
 
@@ -48,7 +55,10 @@ export function DropFoot({
   tail?: ReactNode;
   /** After the well: Send. */
   after?: ReactNode;
-  /** Frapp's own voice: the well's edge is its gold. */
+  /**
+   * Where Frapp is spoken to, or speaks: a solid box in its gold light, in
+   * place of the glass and its well.
+   */
   asFrapp?: boolean;
   /** What is in the well. */
   children: ReactNode;
@@ -65,7 +75,11 @@ export function DropFoot({
       testID={testID}
     >
       <View style={styles.drop} testID="drop">
-        <Glass style={styles.glass} />
+        {asFrapp ? (
+          <View style={[styles.glass, styles.frapp]} testID="drop-frapp" />
+        ) : (
+          <Glass style={styles.glass} />
+        )}
         <View style={styles.over}>{over}</View>
         <View style={styles.row} testID="drop-row">
           {/* Over the well, which runs under it once the words are tall. */}
@@ -174,7 +188,13 @@ const styles = StyleSheet.create({
   leadBesideStart: { left: BESIDE },
   tailUnder: { position: "absolute", right: WELL_PAD, bottom: WELL_PAD },
   tailBesideEnd: { right: BESIDE },
-  wellFrapp: { borderWidth: 1, borderColor: color.houseGoldLine },
+  frapp: {
+    ...elevation("askGlow"),
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: color.lineStrong,
+    backgroundColor: color.float,
+  },
+  wellFrapp: { backgroundColor: color.clear },
 });
 
 /**

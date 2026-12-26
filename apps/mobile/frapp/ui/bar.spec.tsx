@@ -1,5 +1,10 @@
 import { useState } from "react";
-import { act, create, type ReactTestRenderer } from "react-test-renderer";
+import {
+  act,
+  create,
+  type ReactTestInstance,
+  type ReactTestRenderer,
+} from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   AccessibilityInfo,
@@ -36,7 +41,7 @@ import {
   useBarScroll,
 } from "@/frapp/ui/bar-host";
 import type { BarAsks } from "@/frapp/ui/bar-asks";
-import type { BarMain } from "@/frapp/ui/bar-main";
+import { MainButton, type BarMain } from "@/frapp/ui/bar-main";
 import type { BarSearch } from "@/frapp/ui/bar-middle";
 import { BarPanel } from "@/frapp/ui/bar-panel";
 import { Layer } from "@/frapp/ui/layer";
@@ -843,6 +848,13 @@ describe("the bar on an opened page", () => {
       // One with no symbol to fold to waits until they are gone.
       await page({ search: search("ban"), main: SAVE });
       expect(pressables("Save")).toEqual([]);
+    });
+
+    it("keeps no room beside its words on a screen with no button", async () => {
+      await page({ search: search("ban") });
+      const { children } = tree!.root.findByType(MainButton);
+      const [frame] = children as ReactTestInstance[];
+      expect(flatStyle(frame!.props.style).width).toBe(0);
     });
 
     it("is emptied by Android's back first, which then leaves the page", async () => {

@@ -9,7 +9,7 @@ import {
   type PickerFolder,
 } from "./resource-folder-picker";
 
-const TOP = "Top of Documents";
+const TOP = "Top of Resources";
 
 const folders: PickerFolder[] = [
   { id: "f1", name: "Rush", my_can_add: true, who_can_see: null },

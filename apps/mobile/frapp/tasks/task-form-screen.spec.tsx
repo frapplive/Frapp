@@ -197,6 +197,7 @@ import {
 } from "@repo/chat-core/repeat-panel";
 import { CONTROL_WORDS, TASK_AUDIENCE_COPY } from "@repo/validation";
 import { EVERYONE_IN_CHAPTER } from "@repo/hooks/task-who-picker";
+import { PickRow } from "@/frapp/calendar/form-rows";
 import { WhenRow } from "@/frapp/calendar/when-row";
 import { Beside } from "@/frapp/ui/beside";
 import { Sheet } from "@/frapp/ui/sheet";
@@ -725,6 +726,26 @@ describe("New task and Edit on the phone", () => {
       for (const key of ["assignee_id", "assignee_ids", "audience"]) {
         expect(sent).not.toHaveProperty(key);
       }
+    });
+
+    it("opens on whom it is for where the card asked that (#9151)", async () => {
+      const people = async (openWho?: boolean) => {
+        await draw(
+          <SuggestionTaskScreen
+            seed={{ ...seed, audience: undefined }}
+            mode="ask"
+            openWho={openWho}
+            onClose={onClose}
+            onCreate={vi.fn()}
+          />,
+        );
+        return tree!.root
+          .findAllByType(PickRow)
+          .find(({ props }) => props.title === TASK_FORM_LABELS.people)!.props
+          .startOpen;
+      };
+      expect(await people(true)).toBe(true);
+      expect(await people()).toBe(false);
     });
 
     it("gives it to the person picked in place of everyone invited", async () => {

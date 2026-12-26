@@ -2,19 +2,23 @@ import { WEB_ADDRESS_PARAMS } from "@repo/validation";
 import { PLACE_PATHS } from "../../shell/pages";
 
 /**
- * Backwork's addresses in the new look (3C12 and 3C13, #7304 and #7305).
- * The view is Resources' second, at `/documents?view=backwork`, so Back and
- * a link both land on it; the old `/backwork` is sent there
+ * Backwork's addresses, inside Resources': `/documents?view=backwork`, and
+ * `&class=MATH 2010` for one class. The old `/backwork` is sent there
  * (`flip-map.js`). Bulk upload keeps its address.
  */
 export const BACKWORK_VIEW = "backwork";
 
 export const BACKWORK_VIEW_PATH = `${PLACE_PATHS.resources}?${WEB_ADDRESS_PARAMS.documents.view}=${BACKWORK_VIEW}`;
 
+/** One class, by its key (`backworkClassKey`). */
+export function backworkClassPath(key: string): string {
+  return `${BACKWORK_VIEW_PATH}&${WEB_ADDRESS_PARAMS.documents.class}=${encodeURIComponent(key)}`;
+}
+
 export const BACKWORK_UPLOAD_PATH = "/backwork/upload";
 
 /**
- * An admin's clean-up list over the Backwork view (#7713): every department
+ * An admin's clean-up list over Backwork (#7713): every department
  * and professor, with rename, merge and Delete for one no file uses
  * (`backwork-cleanup.tsx`). `panel` is Resources' own key; with
  * `view=backwork` it is never Upload's (`panel=upload`), which opens over

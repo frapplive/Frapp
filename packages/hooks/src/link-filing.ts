@@ -108,7 +108,7 @@ export function linkFilingNote({
   );
 }
 
-/** One folder the file may go in, or the top of Documents. */
+/** One folder the file may go in, or the top of Resources. */
 export type LinkFilingPlace = FolderChoice & {
   key: string;
   /** Its path, and who can see it: "Rush · Actives". */
@@ -314,7 +314,7 @@ export function useLinkFilingPicker({
             onAdded(
               { id, title },
               LINK_FILING_WORDS.addedTo(
-                chosen.name === null ? RESOURCES_WORDS.documents : chosen.label,
+                chosen.name === null ? RESOURCES_WORDS.resources : chosen.label,
               ),
             ),
           (error: unknown) =>

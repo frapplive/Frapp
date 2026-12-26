@@ -48,8 +48,10 @@ export const WEB_ADDRESS_PARAMS = {
     access: "access",
     type: DOCUMENTS_TYPE_PARAM,
     panel: "panel",
-    /** Resources' Backwork view in the new look (3C12, #7304): `view=backwork`. */
+    /** Resources' Backwork pages (#7304): `view=backwork`, */
     view: "view",
+    /** and one class's: `view=backwork&class=MATH 2010`. */
+    class: "class",
   },
   backwork: { panel: "panel" },
   events: {
@@ -469,7 +471,12 @@ export const WEB_ADDRESSES: readonly WebAddressRow[] = [
         pathname: "/resources",
         params: { [P.documents.folder]: "folder" },
       },
-      // Its other view, Backwork (3C12, #7304).
+      // Backwork (#7304), and one class in it.
+      {
+        when: [P.documents.view, P.documents.class],
+        pathname: "/resources",
+        params: { [P.documents.view]: "view", [P.documents.class]: "class" },
+      },
       {
         when: [P.documents.view],
         pathname: "/resources",

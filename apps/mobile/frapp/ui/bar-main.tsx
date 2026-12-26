@@ -60,8 +60,10 @@ export function MainButton({
   const natural = measured
     ? Math.min(lead + words.width + tail, most > 0 ? most : Infinity)
     : null;
+  // With no button there is nothing to fold to a symbol, and no room to keep.
   const folded =
-    folds || Boolean(main?.symbol && natural !== null && natural > room);
+    main !== null &&
+    (folds || Boolean(main.symbol && natural !== null && natural > room));
   const fold = useMove(folded ? 1 : 0);
   const wordsShow = useFade(folded ? 0 : 1);
   // Until its words are measured it is as wide as the last one was, and the

@@ -2,25 +2,28 @@ import { createContext, useContext, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import {
   ASK_COPY,
-  ASK_SOURCE_NUMBERS_SHOWN,
   askSourceBackworkId,
+  type AskAnswer,
   askSourceChip,
+  askSourceSaid,
   canOpenAskSource,
   type AskSource,
   ASK_SOURCE_OPEN_FAILED,
 } from "@repo/validation";
 import { askSourceOpening } from "@/lib/ask/source-route";
-import { color, font, radius, size, space, text } from "@repo/theme/phone";
+import { color, opacity, radius, size, space, text } from "@repo/theme/phone";
+import { Source } from "@repo/ui/phone/turn";
 import { Symbol } from "../ui/symbol";
 import { touchReach } from "../ui/touch";
+import { askSourceSymbol } from "@repo/hooks/ask-symbols";
 import { usePointWords } from "@repo/hooks/use-point-words";
 import { errorToast } from "../ui/toast";
 
 /**
- * An answer's sources (R11Answer): the numbered marker at the end of each
- * cited item and the sources folded into a count under the words (Paul,
- * 2026-12-15), each opening its source the one way (`useSourceOpener`). Shared by an answer on the Ask page
- * (`./ask-answer`) and an answer posted to a channel
+ * An answer's sources: the numbered marker at the end of each cited item, and
+ * the sources folded into a count under the words (Paul, 2026-12-15), each
+ * opening its source the one way (`useSourceOpener`). Shared by an answer on
+ * the Ask page (`./ask-answer`) and an answer posted to a channel
  * (`../chat/ask-answer-card`), as web's `ask-sources.tsx` is.
  */
 
@@ -66,7 +69,7 @@ export function useAskOpeners(): AskOpeners | null {
 }
 
 /**
- * How one source opens, the one rule its marker and its chip both follow:
+ * How one source opens, the one rule its marker and its row both follow:
  * whether it opens at all (`canOpenAskSource`), whether its file's link is
  * being fetched, and the press, which counts `source_opened`. A file pressed
  * while another file's link is still out isn't counted: one browser opens
@@ -128,61 +131,41 @@ export function CitationMarker({
 }
 
 /**
- * One source as a chip (R11Answer): the number its markers carry, its name
- * and when it is from. What kind of source it is goes in its accessible
- * name, so a long thread stays short. A file is dimmed in place while its
- * link is fetched: no spinner.
+ * One source in the list: what kind it is by its sign, its name and the part
+ * of it, and its day. The number its markers carry is in its accessible name.
+ * A file is dimmed in place while its link is fetched: no spinner.
  */
-function SourceChip({
+function SourceRow({
   number,
   source,
-  row = false,
+  said,
 }: {
   number: number;
   source: AskSource;
-  /**
-   * Drawn as a row of the folded list (`AskSourceList`): no edge, and the
-   * name keeps its words, its date moving under it when the line is short.
-   */
-  row?: boolean;
+  said: string | null;
 }) {
   const { opens, pending, open } = useSourceOpener(source);
-  const pointWords = usePointWords();
-  const { name: words, when, meta } = askSourceChip(source, pointWords);
+  const { name, part, when, meta } = askSourceChip(source, usePointWords());
   const backwork = askSourceBackworkId(source) !== null;
-  const label = [`Source ${number}: ${words}`, meta].filter(Boolean).join(", ");
+  const label = [`Source ${number}: ${name}`, said, meta]
+    .filter(Boolean)
+    .join(", ");
   const face = (
-    <>
-      <Text style={styles.chipNumber}>{number}</Text>
-      {row ? (
-        <View style={styles.rowWords}>
-          <Text style={styles.chipName}>{words}</Text>
-          {when ? <Text style={styles.chipWhen}>{when}</Text> : null}
-        </View>
-      ) : (
-        <>
-          <Text style={styles.chipName} numberOfLines={1}>
-            {words}
-          </Text>
-          {when ? <Text style={styles.chipWhen}>{when}</Text> : null}
-        </>
-      )}
-      {backwork ? (
+    <Source
+      icon={
         <Symbol
-          name="download"
-          size="small"
-          tint={pending ? color.textOff : color.textMuted}
+          name={backwork ? "download" : askSourceSymbol(source)}
+          tint={color.textMuted}
         />
-      ) : null}
-    </>
+      }
+      name={name}
+      kind={part ?? said}
+      day={when}
+    />
   );
   if (!opens) {
     return (
-      <View
-        accessible
-        accessibilityLabel={label}
-        style={row ? styles.row : styles.chip}
-      >
+      <View accessible accessibilityLabel={label}>
         {face}
       </View>
     );
@@ -192,12 +175,8 @@ function SourceChip({
       accessibilityRole={backwork ? "button" : "link"}
       accessibilityLabel={backwork ? `${label}. Download` : label}
       accessibilityState={{ busy: pending }}
-      hitSlop={touchReach(size.chip)}
       onPress={open}
-      style={({ pressed }) => [
-        row ? styles.row : styles.chip,
-        pressed && styles.chipPressed,
-      ]}
+      style={({ pressed }) => (pressed || pending ? styles.pressed : null)}
     >
       {face}
     </Pressable>
@@ -205,10 +184,10 @@ function SourceChip({
 }
 
 /**
- * The button an answer's sources fold into (Paul, 2026-12-15), at the end
- * of the row under the answer, as ChatGPT's "Sources" and Perplexity's
- * "10 sources" sit: the first few numbers, then the count. It opens the
- * list in place (`AskSourceList`). Web's `AskSourcesButton` mirrored.
+ * The button an answer's sources fold into (Paul, 2026-12-15), at the end of
+ * the row under the answer, as ChatGPT's "Sources" and Perplexity's "10
+ * sources" sit. It opens the list in place (`AskSourceList`). Web's
+ * `AskSourcesButton` mirrored.
  */
 export function AskSourcesButton({
   sources,
@@ -225,26 +204,25 @@ export function AskSourcesButton({
       accessibilityRole="button"
       accessibilityLabel={count}
       accessibilityState={{ expanded: open }}
+      hitSlop={PILL_REACH}
       onPress={onToggle}
       style={({ pressed }) => [
         styles.pill,
         (open || pressed) && styles.pillPressed,
       ]}
     >
-      <View style={styles.numbers}>
-        {sources.slice(0, ASK_SOURCE_NUMBERS_SHOWN).map((source, index) => (
-          <Text key={source.id} style={styles.chipNumber}>
-            {index + 1}
-          </Text>
-        ))}
-      </View>
       <Text style={styles.count}>{count}</Text>
     </Pressable>
   );
 }
 
-/** The folded sources, open: one chip each, its number, name and date. */
-export function AskSourceList({ sources }: { sources: readonly AskSource[] }) {
+/** The folded sources, open. */
+export function AskSourceList({
+  sources,
+  citations = [],
+}: Partial<Pick<AskAnswer, "citations">> & {
+  sources: readonly AskSource[];
+}) {
   return (
     <View
       accessibilityRole="list"
@@ -252,7 +230,12 @@ export function AskSourceList({ sources }: { sources: readonly AskSource[] }) {
       style={styles.list}
     >
       {sources.map((source, index) => (
-        <SourceChip key={source.id} number={index + 1} source={source} row />
+        <SourceRow
+          key={source.id}
+          number={index + 1}
+          source={source}
+          said={askSourceSaid(source, index, citations)}
+        />
       ))}
     </View>
   );
@@ -277,73 +260,26 @@ export function AskSourcesFold({ sources }: { sources: readonly AskSource[] }) {
   );
 }
 
+const PILL_REACH = touchReach(size.controlSmall);
+
 const styles = StyleSheet.create({
   marker: {
     ...text("small", "semibold"),
-    color: color.textMuted,
-    backgroundColor: color.fillActive,
+    color: color.houseGold,
+    backgroundColor: color.houseGoldWash,
   },
-  list: { alignItems: "stretch", gap: space[1] },
-  row: {
-    flexDirection: "row",
-    alignItems: "flex-start",
-    gap: space[2],
-    paddingVertical: space[1],
-    paddingRight: space[1.5],
-    borderRadius: radius.mark,
-  },
-  rowWords: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    flexShrink: 1,
-    columnGap: space[1.5],
-  },
+  list: { alignItems: "stretch", gap: space[2] },
   fold: { alignItems: "flex-start", gap: space[2] },
-  /**
-   * The folded sources button is a button (#8315): a quiet button's height,
-   * fill and roundness, so it sits level with the answer's other actions.
-   */
+  pressed: { opacity: opacity.pressed },
   pill: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: space[1.5],
-    height: size.controlLarge,
-    paddingHorizontal: space[3.5],
+    height: size.controlSmall,
+    justifyContent: "center",
+    paddingHorizontal: space[3],
     borderRadius: radius.button,
     backgroundColor: color.fillControl,
   },
   pillPressed: { backgroundColor: color.fillControlPressed },
-  numbers: { flexDirection: "row", gap: space[0.5] },
-  count: { ...text("meta"), color: color.text },
-  chip: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: space[1.5],
-    maxWidth: "100%",
-    height: size.chip,
-    paddingLeft: space[1.5],
-    paddingRight: space[2.5],
-    borderRadius: radius.chip,
-    borderWidth: 1,
-    borderColor: color.lineStrong,
-  },
-  chipPressed: { backgroundColor: color.fillActive },
-  chipNumber: {
-    ...text("small", "semibold"),
-    color: color.textMuted,
-    backgroundColor: color.fillActive,
-    borderRadius: radius.bar,
-    paddingHorizontal: space[1],
-    fontVariant: ["tabular-nums"],
-    overflow: "hidden",
-  },
-  chipName: {
-    flexShrink: 1,
-    ...text("meta"),
-    fontFamily: font.semibold,
-    color: color.text,
-  },
-  chipWhen: { ...text("meta"), color: color.textMuted },
+  count: { ...text("body", "medium"), color: color.text },
 });
 
 /** Says that a source didn't open (`useAskSourceOpener`'s `failed`). */

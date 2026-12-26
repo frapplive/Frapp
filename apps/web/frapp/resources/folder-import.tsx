@@ -90,7 +90,7 @@ const FOLDER_IMPORT_WORDS = {
   copies: "Possible copies",
   copiesLine: "Left out unless you tick them.",
   sameInImport: "The same file is already in this import",
-  looksLike: (title: string) => `Looks like “${title}” in Documents`,
+  looksLike: (title: string) => `Looks like “${title}” in Resources`,
   noTypeSuggested: "No type suggested",
   newFolder: "New folder",
   moveTo: (folder: string) => `Move ${folder} to`,
@@ -306,7 +306,7 @@ export function FolderImportPane({
     >
       <PaneHeader
         title={W.title}
-        back={{ to: RESOURCES_WORDS.documents, onBack: leave }}
+        back={{ to: RESOURCES_WORDS.resources, onBack: leave }}
         compact
         action={action}
       />

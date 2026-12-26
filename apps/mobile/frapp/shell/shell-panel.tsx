@@ -25,7 +25,7 @@ import {
   text,
   timing,
 } from "@repo/theme/phone";
-import { AskSuggestions } from "../ask/ask-start";
+import { ASK_SUGGESTION, AskSuggestions } from "../ask/ask-start";
 import { FrappIntelligenceMark, WithMark } from "../ask/wordmark";
 import { BarPanel } from "../ui/bar-panel";
 import { pressTag } from "../ui/press-name";
@@ -155,9 +155,7 @@ export function ShellPanel({
                   onPress={() => go(askThreadsPath(startThread()))}
                 />
               </View>
-              <View
-                style={[styles.asks, { minHeight: room * size.rowCompact }]}
-              >
+              <View style={[styles.asks, { minHeight: room * ASK_SUGGESTION }]}>
                 {coming > 0 ? (
                   <Skeleton label={BAR_WORDS.loadingAsks}>
                     {Array.from({ length: coming }, (_, at) => (

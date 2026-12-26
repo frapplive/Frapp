@@ -1,4 +1,4 @@
-import { Pressable, StyleSheet } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
 import { useSettledPress } from "@/lib/use-settled-press";
 import { color, composerAnatomy, radius, size } from "@repo/theme/phone";
 import { pressTag } from "./press-name";
@@ -9,7 +9,8 @@ import { Symbol } from "./symbol";
  * Send, one shape wherever the phone draws it: the bar's own button, round
  * and in the chapter's colour, grey while it can't send (#9140). Its glyphs
  * are the composer's anatomy (`composerAnatomy` in `@repo/theme/tokens`),
- * web's too: an up arrow, and a check while it saves an edit.
+ * web's too: an up arrow, a check while it saves an edit, and a square while
+ * what was sent can be stopped.
  *
  * A grey Send still takes a press, so its owner can say why;
  * `inert` is for one with nothing to say, because the reason is
@@ -36,7 +37,8 @@ export function SendButton({
   ready: boolean;
   /** Why it is grey, read with it; null when it isn't. */
   why: string | null;
-  glyph: "send" | "save";
+  /** `stop` ends what the last one started, in Send's place. */
+  glyph: "send" | "save" | "stop";
   /** Grey with nothing to say: a press does nothing. */
   inert?: boolean;
   onPress: () => void;
@@ -84,10 +86,14 @@ export function SendButton({
           : styles.grey,
       ]}
     >
-      <Symbol
-        name={composerAnatomy.glyph[glyph]}
-        tint={ready ? accent.onPrimary : color.textFaint}
-      />
+      {glyph === "stop" ? (
+        <View style={[styles.stop, { backgroundColor: accent.onPrimary }]} />
+      ) : (
+        <Symbol
+          name={composerAnatomy.glyph[glyph]}
+          tint={ready ? accent.onPrimary : color.textFaint}
+        />
+      )}
     </Pressable>
   );
 }
@@ -99,6 +105,11 @@ const styles = StyleSheet.create({
     borderRadius: radius.full,
     alignItems: "center",
     justifyContent: "center",
+  },
+  stop: {
+    width: composerAnatomy.stopMark,
+    height: composerAnatomy.stopMark,
+    borderRadius: radius.bar,
   },
   grey: { backgroundColor: color.fillControl },
 });

@@ -27,6 +27,7 @@ import {
   putDocumentFile,
   titleFromFilename,
 } from "@repo/hooks/document-file-upload";
+import { fileKind } from "@repo/hooks/document-library";
 import { errorCopy } from "@repo/hooks/error-copy";
 import { useFieldFailure } from "@repo/hooks/use-failure-line";
 import { localIsoDate } from "@repo/formatting";
@@ -151,7 +152,7 @@ export function ResourceUploadPane({
     <Pane aria-label={UPLOAD_WORDS.title}>
       <PaneHeader
         title={UPLOAD_WORDS.title}
-        back={{ to: RESOURCES_WORDS.documents, onBack }}
+        back={{ to: RESOURCES_WORDS.resources, onBack }}
         compact
         action={
           <Button
@@ -265,9 +266,7 @@ function UploadFileRow({
   return (
     <div className="fr:border-t fr:border-line fr:first:border-t-0">
       <Row
-        lead={
-          <FileLead doc={{ title: row.name, content_type: row.file.type }} />
-        }
+        lead={<FileLead kind={fileKind({ content_type: row.file.type })} />}
         title={row.name}
         meta={row.reason ?? UPLOAD_WORDS.states[row.state]}
         trailing={

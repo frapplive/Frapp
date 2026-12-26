@@ -935,6 +935,7 @@ import {
   resetThreadPlacesForTests,
   threadPlaceFor,
 } from "@/lib/chat/swipe-to-last";
+import { AskCardForms } from "../ask/ask-card-forms";
 import { keyboardDismissFor, Timeline } from "./timeline";
 import { flatStyle } from "@/test/flat-style";
 
@@ -1216,7 +1217,9 @@ describe("a channel on the phone", () => {
     channelAskSend.current = asked;
     try {
       await draw();
-      const timeline = () => tree!.root.findByType(Timeline);
+      // What it makes opens its form over all of it.
+      const forms = tree!.root.findByType(AskCardForms);
+      const timeline = () => forms.findByType(Timeline);
       const before = timeline().props.follow;
       const composer = tree!.root.findAll(
         (node) =>

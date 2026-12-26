@@ -112,6 +112,7 @@ import { useFailureToast } from "../ui/failure-toast";
 import { Symbol } from "../ui/symbol";
 import { TopName } from "../ui/top-name";
 import type { MenuEntry } from "../ui/menu";
+import { AskCardForms } from "../ask/ask-card-forms";
 import { useAskAboutRow } from "../ask/ask-from";
 import { useChapterModules } from "./chapter-modules";
 import { ErrorCard } from "../ui/states";
@@ -282,42 +283,44 @@ export function ChannelScreen({
   const clock = useNowDate();
   const meetingLine = meeting ? channelMeetingTitleLine(meeting, clock) : null;
   return (
-    <ConversationFrame
-      backTo={backTo}
-      elsewhere={elsewhere}
-      header={
-        <TopName
-          name={name}
-          lead={titleIcon}
-          entries={more}
-          line={
-            meeting && meetingLine
-              ? {
-                  words: meetingLine,
-                  label: CHANNEL_MEETING_WORDS.opens(meeting.name),
-                  track: "Channel: its meeting",
-                  onPress: () => router.push(eventPath(meeting.id)),
-                }
-              : null
-          }
-        />
-      }
-    >
-      {menu.node}
-      {channel ? (
-        <Conversation
-          key={channel.id}
-          channel={channel}
-          title={name}
-          direct={direct}
-          messageId={messageId}
-          onMessageSettled={onMessageSettled}
-          resume={resume}
-        />
-      ) : (
-        <ChannelMissing channels={channels} channelId={channelId} />
-      )}
-    </ConversationFrame>
+    <AskCardForms>
+      <ConversationFrame
+        backTo={backTo}
+        elsewhere={elsewhere}
+        header={
+          <TopName
+            name={name}
+            lead={titleIcon}
+            entries={more}
+            line={
+              meeting && meetingLine
+                ? {
+                    words: meetingLine,
+                    label: CHANNEL_MEETING_WORDS.opens(meeting.name),
+                    track: "Channel: its meeting",
+                    onPress: () => router.push(eventPath(meeting.id)),
+                  }
+                : null
+            }
+          />
+        }
+      >
+        {menu.node}
+        {channel ? (
+          <Conversation
+            key={channel.id}
+            channel={channel}
+            title={name}
+            direct={direct}
+            messageId={messageId}
+            onMessageSettled={onMessageSettled}
+            resume={resume}
+          />
+        ) : (
+          <ChannelMissing channels={channels} channelId={channelId} />
+        )}
+      </ConversationFrame>
+    </AskCardForms>
   );
 }
 

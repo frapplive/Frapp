@@ -12,16 +12,20 @@ export const paperChipStates: Record<
   { props: PaperChipProps; draws: Part[] }
 > = {
   "a type to pick": {
-    props: { word: "Social", color: "pink" },
+    props: { word: "Social", color: "pink", on: "ticket" },
     draws: ["frame", "dot", "word"],
   },
   "the type picked": {
-    props: { word: "Social", color: "pink", picked: true },
+    props: { word: "Social", color: "pink", picked: true, on: "ticket" },
     draws: ["frame", "check", "tick", "word"],
   },
   "a type with no color, picked": {
-    props: { word: "Other", color: "plain", picked: true },
+    props: { word: "Other", color: "plain", picked: true, on: "ticket" },
     draws: ["frame", "check", "tick", "word"],
+  },
+  "who may read something": {
+    props: { word: "Everyone in the chapter", size: "small", on: "ticket" },
+    draws: ["frame", "word"],
   },
   "a role": {
     props: { word: "Philanthropy", roleColor: "#7ac29a", size: "small" },

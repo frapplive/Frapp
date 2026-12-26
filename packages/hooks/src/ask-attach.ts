@@ -322,6 +322,16 @@ export function useAskOpenedRecord(
   return null;
 }
 
+/**
+ * A question's chips where it is drawn: the channel a turn was asked in says
+ * nothing on a card in that channel (`here`).
+ */
+export const askChipsShown = (
+  { attached = [] }: { attached?: readonly AskAttachedShown[] | undefined },
+  here?: string,
+): readonly AskAttachedShown[] =>
+  attached.filter(({ kind, id }) => kind !== "channel" || id !== here);
+
 /** One record's key among the chips. */
 function attachedKey(record: AskAttached): string {
   return `${record.kind}:${record.id}`;

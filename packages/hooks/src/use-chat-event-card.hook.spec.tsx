@@ -52,13 +52,6 @@ vi.mock("./use-event-excuses", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./use-event-excuses")>()),
   useRequiredOfViewer: () => () => false,
 }));
-vi.mock("./use-members", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("./use-members")>()),
-  useMemberDisplayNames: () => ({
-    avatarFor: (id: string) => `/${id}.png`,
-    avatarTintFor: () => null,
-  }),
-}));
 vi.mock("./use-user", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./use-user")>()),
   useMyPermissions: () => ({ data: { permissions: api.permissions } }),
@@ -88,9 +81,7 @@ const now = {
   event_type_id: "k1",
 };
 const refused = (statusCode: number) => ({ statusCode, message: "no" });
-const card = () =>
-  renderHook(() => useChatEventCard(payload, (id) => `name of ${id}`)).result
-    .current;
+const card = () => renderHook(() => useChatEventCard(payload)).result.current;
 
 beforeEach(() => {
   api.event = { data: now, error: null };
@@ -100,20 +91,23 @@ beforeEach(() => {
 });
 
 describe("the event as it is now", () => {
-  it("has its own name, facts, type and colour", () => {
-    const shown = card();
-    expect(shown.name).toBe("5K setup crew");
-    expect(shown.facts).toContain("The green");
-    expect(shown.type).toContain("Service");
-    expect(shown.stripe).toBe("teal");
+  it("is its ticket: its name, day, place, points and its type's color", () => {
+    expect(card().ticket).toMatchObject({
+      title: "5K setup crew",
+      day: expect.stringMatching(/^Saturday, January 9/),
+      place: expect.stringMatching(/^Until .+ · The green · 5 points$/),
+      color: "teal",
+      label: undefined,
+    });
   });
 
   it("is the posted card, plain, until it is read, and asks for no types", () => {
     api.event = { data: undefined, error: null };
-    const shown = card();
-    expect(shown.name).toBe("5K setup");
-    expect(shown.facts).toContain("Old hall");
-    expect(shown.stripe).toBe("plain");
+    expect(card().ticket).toMatchObject({
+      title: "5K setup",
+      place: expect.stringMatching(/^Until .+ · Old hall$/),
+      color: "plain",
+    });
     expect(new Set(api.typesAsked)).toEqual(new Set([false]));
   });
 });
@@ -123,37 +117,35 @@ describe("an event that can't be read", () => {
     api.event = { data: undefined, error: refused(500) };
     expect(card().gone).toBe(false);
     api.event = { data: undefined, error: refused(404) };
-    expect(card().gone).toBe(true);
+    expect(card()).toMatchObject({
+      gone: true,
+      details: [
+        { symbol: "unavailable", words: CHAT_CARD_WORDS.eventUnavailable },
+      ],
+    });
+    expect(card().label).toContain(CHAT_CARD_WORDS.eventUnavailable);
   });
 
   it("goes back to the posted card and reads no roster", () => {
     api.event = { data: now, error: refused(404) };
     const shown = card();
-    expect(shown.name).toBe("5K setup");
+    expect(shown.ticket.title).toBe("5K setup");
     expect(new Set(api.rosterAsked)).toEqual(new Set([""]));
-    expect(shown.checkedIn).toBeNull();
+    expect(shown.details).toHaveLength(1);
   });
 });
 
 describe("who checked in", () => {
-  it("is three faces and the count, for whoever may read the roster", () => {
-    const shown = card();
-    expect(shown.faces).toEqual(
-      ["u1", "u2", "u3"].map((userId) => ({
-        userId,
-        name: `name of ${userId}`,
-        src: `/${userId}.png`,
-        tint: null,
-      })),
-    );
-    expect(shown.checkedIn).toBe(CHAT_CARD_WORDS.checkedIn(4));
+  it("is a count, for whoever may read the roster", () => {
+    const words = CHAT_CARD_WORDS.checkedIn(4);
+    expect(card().details).toEqual([{ symbol: "attendance", words }]);
+    expect(card().label).toMatch(new RegExp(`^5K setup crew, .+, ${words}$`));
   });
 
   it("is never asked for, or counted, for a member", () => {
     api.permissions = [];
     const shown = card();
     expect(new Set(api.rosterAsked)).toEqual(new Set([""]));
-    expect(shown.checkedIn).toBeNull();
-    expect(shown.faces).toEqual([]);
+    expect(shown.details).toEqual([]);
   });
 });

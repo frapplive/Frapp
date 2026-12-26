@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import type { BoxState } from "../box/box.model";
+import type { Detail } from "../detail/detail.model";
 import type { LabelWord } from "../label/label.model";
 import type { Around, Slot } from "../look/slot";
 
@@ -19,6 +20,8 @@ export type TaskCardProps = Stub & {
   line?: string;
   /** Past its day. */
   late?: boolean;
+  /** What else there is to say of it, on one still being offered. */
+  details?: readonly Detail[];
   /** The word on its button: "Claim". The caller's press lies over it. */
   take?: string;
   /** It can't be taken right now. */
@@ -35,7 +38,6 @@ export type TaskCardProps = Stub & {
 export const taskCardPicks = ({
   box,
   late = false,
-  held = false,
   corner,
   small = false,
 }: TaskCardProps) =>
@@ -44,7 +46,6 @@ export const taskCardPicks = ({
     // One ticked a moment ago is no longer late, whatever its line still says.
     line: late && box !== "done" ? "late" : undefined,
     state: box === "done" ? "done" : undefined,
-    button: held ? "held" : undefined,
     corner,
   }) as const;
 

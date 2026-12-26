@@ -116,7 +116,8 @@ A No isn't a promise that nothing about the member reaches a model, and the priv
 - Frapp Intelligence's row in the chat list, New thread, Search, the phone's plus and the ⋯ on an event, a task or a channel each start a new thread, with what the member came from. Nobody lands in whatever thread was open last (#8548).
 - A thread started from Search asks across the chapter, because the search did. The record open beside it isn't attached.
 - A new thread with words not sent yet is kept, and starting one gives it back, the newest first, so nothing typed is lost.
-- Starting or opening a thread never stops a question still being answered in another, so two can be answered at once. Only deleting the thread, closing the app, or changing chapter or account stops one.
+- Starting or opening a thread never stops a question still being answered in another, so two can be answered at once. Only Stop in its own thread, deleting the thread, closing the app, or changing chapter or account stops one.
+- A stopped question stays in its thread with the words written so far, unchecked, and can be asked again. Stopping Think harder puts back the answer it was asked of.
 - Threads are in the order they were last asked in. Opening or renaming one doesn't move it, though opening it restarts its 90 days.
 - A thread is named by its member's own question, so the name never goes to analytics, an address or a toast.
 - Earlier turns are context, never a source.
@@ -199,16 +200,16 @@ A member back after hours away finds **While you were away** at the top of Chann
 
 ## Asking Frapp to do something
 
-- A request makes a card, and nothing changes until the member presses Confirm. That holds for a card resting on something Frapp read, too (Paul, 2026-11-13).
+- A request makes a card, and nothing changes until the member presses the button that names it ("Create event"), called Confirm below. That holds for a card resting on something Frapp read, too (Paul, 2026-11-13).
 - It needs `ai:use`, `ai:act`, the Ask switch and the member's own yes. No starting role holds `ai:act`.
 - `ai:act` adds no authority. A member is offered only the changes they could already make by hand.
 - Confirm checks the permission again at that moment, then goes through the ordinary service as that member.
 - Only the member who asked can open a waiting card, and it is gone after a day.
 - An officer can't change their own points.
 - A points change over the officer's hourly limit is refused whole, before anything is written.
-- An event's points are never guessed. They are what the member said, copied from the chapter's own record, or left empty until a number is typed (Paul, 2026-11-16).
+- An event's points are never guessed. They are what the member said, copied from the chapter's own record, or asked for on the card, which can't be made until one is picked (Paul, 2026-11-16).
 - A task gets points only when the member said them. Points written in minutes or a document are not an instruction.
-- A time is what the member or the source said, never one Frapp made up (Paul, 2026-11-25).
+- A time is what the member or the source said, never one Frapp made up (Paul, 2026-11-25). Without one, or with nobody named for a task, the card asks and can't be made until it is answered.
 - Two members, or two roles, with the same name are never guessed between.
 - A card from the tool loop places names by the roster lookup alone, with no model matching, because that model may have read what another member wrote (#6625).
 - People named for an event are invited one by one, never through a role, because a role brings in everyone who holds it (#6359).

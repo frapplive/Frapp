@@ -1,0 +1,154 @@
+/* GENERATED from tear.look.ts. Don't edit: npm run looks:write -w packages/ui */
+@layer components {
+  .ui-tear-frame {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-tear-frame {
+    width: var(--fr-spacing-ticket-tear);
+  }
+  .ui-tear-frame:where(.ui-tear-frame--size-next) {
+    width: var(--fr-spacing-ticket-tear-next);
+  }
+  .ui-tear-frame:where(.ui-tear-frame--size-small) {
+    width: var(--fr-spacing-ticket-tear-small);
+  }
+  .ui-tear-bite {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-tear-bite {
+    width: 100%;
+    height: var(--fr-spacing-2);
+  }
+  .ui-tear-bite:where(.ui-tear-bite--size-next) {
+    height: var(--fr-spacing-2_5);
+  }
+  .ui-tear-bite:where(.ui-tear-bite--size-small) {
+    height: var(--fr-spacing-1_5);
+  }
+  .ui-tear-seam {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-tear-seam {
+    flex: 1 1 0%;
+  }
+  .ui-tear-line {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-tear-line {
+    position: absolute;
+    top: var(--fr-spacing-0);
+    left: var(--fr-spacing-0);
+    width: 100%;
+    height: 100%;
+  }
+  .ui-tear-stub {
+    fill: var(--fr-color-ticket-stub-plain);
+  }
+  .ui-tear-stub:where(.ui-tear-stub--color-plain) {
+    fill: var(--fr-color-ticket-stub-plain);
+  }
+  .ui-tear-stub:where(.ui-tear-stub--color-amber) {
+    fill: var(--fr-color-ticket-stub-amber);
+  }
+  .ui-tear-stub:where(.ui-tear-stub--color-coral) {
+    fill: var(--fr-color-ticket-stub-coral);
+  }
+  .ui-tear-stub:where(.ui-tear-stub--color-sky) {
+    fill: var(--fr-color-ticket-stub-sky);
+  }
+  .ui-tear-stub:where(.ui-tear-stub--color-pink) {
+    fill: var(--fr-color-ticket-stub-pink);
+  }
+  .ui-tear-stub:where(.ui-tear-stub--color-sand) {
+    fill: var(--fr-color-ticket-stub-sand);
+  }
+  .ui-tear-stub:where(.ui-tear-stub--color-lime) {
+    fill: var(--fr-color-ticket-stub-lime);
+  }
+  .ui-tear-stub:where(.ui-tear-stub--color-teal) {
+    fill: var(--fr-color-ticket-stub-teal);
+  }
+  .ui-tear-stub:where(.ui-tear-stub--color-green) {
+    fill: var(--fr-color-ticket-stub-green);
+  }
+  .ui-tear-stub:where(.ui-tear-stub--worn-plain) {
+    fill: var(--fr-color-ticket-plain);
+  }
+  .ui-tear-stub:where(.ui-tear-stub--worn-amber) {
+    fill: var(--fr-color-ticket-amber);
+  }
+  .ui-tear-stub:where(.ui-tear-stub--worn-coral) {
+    fill: var(--fr-color-ticket-coral);
+  }
+  .ui-tear-stub:where(.ui-tear-stub--worn-sky) {
+    fill: var(--fr-color-ticket-sky);
+  }
+  .ui-tear-stub:where(.ui-tear-stub--worn-pink) {
+    fill: var(--fr-color-ticket-pink);
+  }
+  .ui-tear-stub:where(.ui-tear-stub--worn-sand) {
+    fill: var(--fr-color-ticket-sand);
+  }
+  .ui-tear-stub:where(.ui-tear-stub--worn-lime) {
+    fill: var(--fr-color-ticket-lime);
+  }
+  .ui-tear-stub:where(.ui-tear-stub--worn-teal) {
+    fill: var(--fr-color-ticket-teal);
+  }
+  .ui-tear-stub:where(.ui-tear-stub--worn-green) {
+    fill: var(--fr-color-ticket-green);
+  }
+  .ui-tear-body {
+    fill: var(--fr-color-ticket-plain);
+  }
+  .ui-tear-body:where(.ui-tear-body--cut-plain) {
+    fill: var(--fr-color-ticket-plain);
+  }
+  .ui-tear-body:where(.ui-tear-body--cut-amber) {
+    fill: var(--fr-color-ticket-amber);
+  }
+  .ui-tear-body:where(.ui-tear-body--cut-coral) {
+    fill: var(--fr-color-ticket-coral);
+  }
+  .ui-tear-body:where(.ui-tear-body--cut-sky) {
+    fill: var(--fr-color-ticket-sky);
+  }
+  .ui-tear-body:where(.ui-tear-body--cut-pink) {
+    fill: var(--fr-color-ticket-pink);
+  }
+  .ui-tear-body:where(.ui-tear-body--cut-sand) {
+    fill: var(--fr-color-ticket-sand);
+  }
+  .ui-tear-body:where(.ui-tear-body--cut-lime) {
+    fill: var(--fr-color-ticket-lime);
+  }
+  .ui-tear-body:where(.ui-tear-body--cut-teal) {
+    fill: var(--fr-color-ticket-teal);
+  }
+  .ui-tear-body:where(.ui-tear-body--cut-green) {
+    fill: var(--fr-color-ticket-green);
+  }
+  .ui-tear-body:where(.ui-tear-body--cut-sheet) {
+    fill: var(--fr-color-paper-sheet);
+  }
+  .ui-tear-holes {
+    stroke: var(--fr-color-paper-ink-muted);
+    opacity: var(--fr-opacity-disabled);
+  }
+}

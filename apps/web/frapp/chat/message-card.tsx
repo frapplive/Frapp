@@ -44,7 +44,7 @@ export function MessageCard({
 }) {
   switch (card.kind) {
     case "event":
-      return <EventCard payload={card.payload} kit={kit} />;
+      return <EventCard payload={card.payload} />;
     case "poll":
       return <PollCard message={message} payload={card.payload} kit={kit} />;
     case "task":
@@ -84,6 +84,6 @@ export function MessageCard({
     case "document":
       return <DocumentCard payload={card.payload} />;
     case "shared_event":
-      return <SharedEventCard payload={card.payload} kit={kit} />;
+      return <SharedEventCard payload={card.payload} />;
   }
 }

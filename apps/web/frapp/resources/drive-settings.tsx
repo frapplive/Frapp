@@ -181,7 +181,7 @@ export function DrivePane({ onBack }: { onBack: () => void }) {
     <Pane aria-label={WORDS.title}>
       <PaneHeader
         title={WORDS.title}
-        back={{ to: RESOURCES_WORDS.documents, onBack }}
+        back={{ to: RESOURCES_WORDS.resources, onBack }}
         compact
       />
       <PaneBody className="fr:gap-4">

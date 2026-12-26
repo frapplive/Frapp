@@ -64,12 +64,14 @@ const drawnIds = () =>
     .findAll(
       (node) =>
         typeof node.type === "string" &&
-        ["ask-mic", "send-button"].includes(String(node.props.testID)),
+        ["ask-mic", "send-button", "ask-stop"].includes(
+          String(node.props.testID),
+        ),
     )
     .map((node) => node.props.testID as string);
 
 describe("Ask's field on the phone", () => {
-  const draw = (value: string) =>
+  const draw = (value: string, onStop: (() => void) | null = null) =>
     act(() => {
       tree = create(
         <FrappUi>
@@ -78,6 +80,7 @@ describe("Ask's field on the phone", () => {
             value={value}
             onChange={() => undefined}
             onSend={() => undefined}
+            onStop={onStop}
             unmet={null}
             attach={NO_ATTACHMENTS}
             attachKinds={[]}
@@ -102,12 +105,25 @@ describe("Ask's field on the phone", () => {
     ).toHaveLength(0);
   });
 
-  it("offers the mic while nothing is written, and Send once something is", () => {
+  it("offers the mic while nothing is written, and always Send", () => {
     draw("");
-    expect(drawnIds()).toEqual(["ask-mic"]);
+    expect(drawnIds()).toEqual(["ask-mic", "send-button"]);
     act(() => tree!.unmount());
     draw("When is formal?");
     expect(drawnIds()).toEqual(["send-button"]);
+  });
+
+  it("offers Stop in Send's place while a question is answered, with the mic still there", () => {
+    const stop = vi.fn();
+    draw("", stop);
+    expect(drawnIds()).toEqual(["ask-mic", "ask-stop"]);
+    const [button] = tree!.root.findAll(
+      (node) =>
+        typeof node.type === "string" &&
+        node.props.accessibilityLabel === ASK_COPY.stop,
+    );
+    act(() => button!.props.onPress());
+    expect(stop).toHaveBeenCalledOnce();
   });
 });
 
@@ -122,6 +138,7 @@ describe("Ask's field with photos on the phone", () => {
             value="What is this flyer?"
             onChange={() => undefined}
             onSend={() => undefined}
+            onStop={null}
             unmet={null}
             attach={{
               ...NO_ATTACHMENTS,
@@ -162,6 +179,7 @@ describe("Ask's field with photos on the phone", () => {
           value=""
           onChange={() => undefined}
           onSend={() => undefined}
+          onStop={null}
           unmet={null}
           attach={NO_ATTACHMENTS}
           attachKinds={[]}

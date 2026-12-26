@@ -2,7 +2,9 @@ import { describe, expect, it } from "vitest";
 import {
   minutesRowTags,
   guessMeetingType,
+  minutesDecided,
   minutesGist,
+  minutesInShort,
   notesSaveStatusLine,
 } from "./meeting-copy";
 
@@ -98,6 +100,27 @@ describe("minutesRowTags", () => {
       "Dues are due Friday.",
     );
     expect(minutesGist("  ")).toBeNull();
+  });
+});
+
+describe("minutesInShort", () => {
+  it("takes the first four lines, bullets off", () => {
+    expect(
+      minutesInShort("- One\n\n* Two\n\u2022 Three\nFour\n- Five"),
+    ).toEqual(["One", "Two", "Three", "Four"]);
+    expect(minutesInShort(null)).toEqual([]);
+  });
+});
+
+describe("minutesDecided", () => {
+  it("says each decision by its headline, or by its words", () => {
+    expect(
+      minutesDecided([
+        { text: "It meets on Wednesdays.", headline: "New member education" },
+        { text: "Social budget of $2,400" },
+        { text: " ", headline: null },
+      ]),
+    ).toEqual(["New member education", "Social budget of $2,400"]);
   });
 });
 

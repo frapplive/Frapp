@@ -2,18 +2,18 @@
 
 import { useMemo, useState } from "react";
 import { eventFormDraftOfProposal } from "@repo/chat-core/event-form";
+import type { TaskFormSeed } from "@repo/chat-core/task-form";
 import {
   ACT_COPY,
   actActionLabel,
-  actInvitedCountLine,
+  actEventPointsInput,
   actMissingLine,
   actPointsAction,
   actPointsCopy,
-  actPointsHeadline,
-  actPointsTotalLine,
-  actRepeatParts,
-  actWhenParts,
   can,
+  firstNameOf,
+  TASK_AUDIENCE_SOMEONE,
+  taskWhoOf,
   type AskAnswer,
 } from "@repo/validation";
 import type { ActResponse } from "./use-act";
@@ -26,8 +26,7 @@ import {
   askCardResolutionLine,
   askCardResultLink,
   askEditedEventDay,
-  askEventInvitedLine,
-  askEventInvitees,
+  askCardShownAfter,
   askEventPointsEdit,
   askPointsCardEdits,
   askPointsShownAmount,
@@ -39,28 +38,19 @@ import {
   type AskCardFieldProblem,
   type AskCardRoutes,
 } from "./use-ask-proposal-card";
-import { useEventTypes } from "./use-event-types";
-import {
-  useChapterRoster,
-  useMemberDisplayNames,
-  useMembers,
-} from "./use-members";
+import { useChapterRoster, useMemberDisplayNames } from "./use-members";
 import { usePointWords } from "./use-point-words";
-import { useRoles } from "./use-roles";
 import { useMyPermissions, useViewerUserId } from "./use-user";
-import { useWhoDirectory } from "./use-who-directory";
 
 /**
- * What an Ask card shows and holds, for web's and the phone's
- * `frapp/ask/ask-card.tsx`, which only draw it. What a Confirm sends is
- * `use-ask-proposal-card.ts`'s. The task card is each app's own: web edits
- * it in place and the phone opens New task.
+ * What an Ask card holds and does, for web's and the phone's
+ * `frapp/ask/ask-card.tsx`, which only draw it. What it looks like is
+ * `ask-card-face.ts`'s, and what a Confirm sends is
+ * `use-ask-proposal-card.ts`'s.
  */
 
 /** A card under an answer with nothing to say beside it. */
 const NO_NOTES: ActResponse["notes"] = [];
-/** Before the members are read. */
-const NO_MEMBERS: never[] = [];
 
 /** A card still waiting, and what each way it can end records. */
 export interface AskWaitingCard {
@@ -214,30 +204,83 @@ export function useAskAnswerCards({
   return { cards, retry: read.retry };
 }
 
+/** Who hears of what a card made, as it says under itself. */
+function toldOf(
+  shown: AiSuggestion,
+  viewerId: string | null,
+  nameOf: (userId: string) => string | null,
+): string | null {
+  const { task, new_event: event } = shown;
+  if (event) {
+    return event.calendar_only || event.attendance?.calendarOnly
+      ? null
+      : ACT_COPY.told_invited;
+  }
+  // One up for grabs is nobody's yet.
+  if (!task || task.audience === TASK_AUDIENCE_SOMEONE) return null;
+  const who = taskWhoOf(task);
+  if (who?.kind !== "person") return who && ACT_COPY.told_them;
+  const name = who.userId === viewerId ? null : firstNameOf(nameOf(who.userId));
+  return name && ACT_COPY.told(name);
+}
+
+/** What a card that ended is drawn as. */
+export type AskEndedCard = {
+  link: { href: string; label: string } | null;
+} & (
+  | {
+      /** Made: the card stays, with what was done said under it. */
+      kind: "made";
+      shown: AiSuggestion;
+      line: string;
+    }
+  /** An event its form made, read as it is on the calendar. */
+  | { kind: "event"; eventId: string; name: string | null; line: string }
+  /** It came to nothing, or this device no longer has it: one line. */
+  | {
+      kind: "line";
+      ended: AskProposalResolution["kind"];
+      line: string;
+      name: string | null;
+    }
+);
+
 /**
- * A card that ended, folded to one line (R11Card): what was done, the
- * thing's name, and where to open it. One that stopped waiting still says
+ * A card that ended. One that was carried out keeps its card and says what
+ * was done, and who heard; any other is one line: what became of it, and
  * what it was about.
  */
-export function useAskCardFold(
+export function useAskEndedCard(
   { headline, resolution }: AskCardEnd,
   routes: AskCardRoutes,
-): {
-  kind: AskProposalResolution["kind"];
-  line: string;
-  name: string | null;
-  link: { href: string; label: string } | null;
-} {
+): AskEndedCard {
   const permissions = useMyPermissions().data?.permissions;
+  const viewerId = useViewerUserId();
+  const { nameFor } = useMemberDisplayNames();
+  const link = askCardResultLink(
+    resolution,
+    !!permissions && can("points:view_all", permissions),
+    routes,
+  );
+  const line = askCardResolutionLine(resolution);
+  const { shown } = resolution;
+  if (resolution.kind === "done") {
+    if (shown) {
+      const told = toldOf(shown, viewerId, nameFor);
+      const said = told ? `${line} ${told}` : line;
+      return { kind: "made", shown, line: said, link };
+    }
+    if (resolution.page === "events" && resolution.id) {
+      const { id: eventId } = resolution;
+      return { kind: "event", eventId, name: headline, line, link };
+    }
+  }
   return {
-    kind: resolution.kind,
-    line: askCardResolutionLine(resolution),
-    name: resolution.shown ? askCardHeadline(resolution.shown) : headline,
-    link: askCardResultLink(
-      resolution,
-      !!permissions && can("points:view_all", permissions),
-      routes,
-    ),
+    kind: "line",
+    ended: resolution.kind,
+    line,
+    name: shown ? askCardHeadline(shown) : headline,
+    link,
   };
 }
 
@@ -314,11 +357,12 @@ export function useAskPointsCard({ suggestion, card }: CardInput) {
   const problemOf = (field: "amount" | "reason") =>
     problem?.field === field ? problem.error : null;
   return {
-    points,
-    title:
-      shown < 0 ? copy.card_points_title_take : copy.card_points_title_give,
-    headline: actPointsHeadline(shown, targets.length, words),
-    total: actPointsTotalLine(shown, targets.length, words),
+    /** The card as it stands, with what was typed on it. */
+    shown: askCardShownAfter(
+      suggestion,
+      { points: { amount: shown, ...(editing ? { reason } : {}) } },
+      targets,
+    ),
     action: actPointsAction(shown, words),
     targets,
     addable: (roster ?? [])
@@ -370,63 +414,113 @@ export function useAskPointsCard({ suggestion, card }: CardInput) {
   };
 }
 
+/** Give someone a task (`suggestion.task`). */
+export function useAskTaskCard({ suggestion, card }: CardInput) {
+  const task = suggestion.task!;
+  const who = taskWhoOf(task);
+  const people =
+    who?.kind === "person"
+      ? [who.userId]
+      : who?.target.kind === "people"
+        ? who.target.userIds
+        : [];
+  const set =
+    who && who.kind !== "person" && who.target.kind !== "people"
+      ? who.target
+      : null;
+  return {
+    shown: suggestion,
+    /** Nobody said who it is for: the card asks, and waits. */
+    needsWho: !who,
+    unmet: who ? null : ACT_COPY.who_first,
+    /** What Edit's form opens on: the card as it stands. */
+    formSeed: (): TaskFormSeed => ({
+      keptAs: `ask:${suggestion.id}`,
+      title: task.title,
+      description: task.description ?? null,
+      assigneeIds: people,
+      audience: set,
+      upForGrabs: who?.kind === "someone",
+      due: task.due_date ?? null,
+      dueAt: task.due_at ?? null,
+      recurrenceRule: task.recurrence_rule ?? null,
+      pointReward: task.point_reward ?? null,
+      proofKind: task.proof_kind ?? null,
+      followedBy: task.followed_by ?? null,
+    }),
+    confirm: async () => {
+      if (who) await card.confirm({});
+    },
+  };
+}
+
+/** What coming is worth, to press: the usual few, or a number typed. */
+const POINT_CHOICES = ["0", "5", "10", "25"] as const;
+const OTHER_POINTS = "other";
+
 /** Make an event (`suggestion.new_event`). */
 export function useAskEventCard({ suggestion, card }: CardInput) {
   const words = usePointWords();
   const event = suggestion.new_event!;
-  const types = useEventTypes().data ?? [];
-  const type = types.find((one) => one.id === event.event_type_id) ?? null;
-  const listed = !!event.attendance;
-  const members = useMembers({ enabled: listed }).data ?? NO_MEMBERS;
-  const roles = useRoles({ enabled: listed });
-  // The roles' names, from the same reads New task's Who picker makes.
-  const sets = useWhoDirectory({ enabled: listed }).directory.sets;
-  const invitees = askEventInvitees(
-    event,
-    members.flatMap((member) =>
-      member.user_id ? [{ ...member, user_id: member.user_id }] : [],
-    ),
-    (roleId) => sets.get(roleId)?.name ?? null,
-    roles.data,
-  );
-  // Points typed into the card's empty field (#5148), carried into Edit.
+  // Points picked or typed over the card (#5148), carried into Edit.
   const [points, setPoints] = useAskCardKept(suggestion.id, "eventPoints", "");
+  const [typing, setTyping] = useAskCardKept(
+    suggestion.id,
+    "eventPointsTyped",
+    false,
+  );
   const [problem, setProblem] = useState<string | null>(null);
-  const when = actWhenParts(event.start_time, event.end_time, undefined, event);
-  const noTime = event.timing === "time_tbd";
+  const copy = actPointsCopy(words);
+  const needsTime = event.timing === "time_tbd";
+  const needsPoints = event.point_value === null;
+  const typed = actEventPointsInput(points, words);
+  const set = (next: string) => {
+    setPoints(next);
+    setProblem(null);
+  };
   return {
-    event,
-    kind: type?.name ?? ACT_COPY.card_event_title,
-    colour: type?.color_key ?? null,
-    when: when ? (noTime ? when.date : `${when.date} · ${when.times}`) : null,
-    noTime,
+    /** The card as it stands, with the points picked for it. */
+    shown: askCardShownAfter(
+      suggestion,
+      needsPoints && typed.ok ? { newEventPoints: typed.value } : {},
+    ),
+    /** Nobody gave it an hour: the card asks, and waits. */
+    needsTime,
     /** Why it can't be made yet, on its greyed action. */
-    unmet: noTime ? ACT_COPY.time_first : null,
-    repeat: actRepeatParts(event.recurrence_rule, event.start_time),
-    /** Who is invited by name; `null` says `invitedLine` instead. */
-    invitees,
-    invitedLine: invitees
-      ? invitees.people.length > 0
-        ? actInvitedCountLine(invitees.people.length, invitees.allRequired)
-        : event.attendance_line
-      : askEventInvitedLine(event),
-    /** The card's points field, where the request named none. */
-    points: {
-      needed: event.point_value === null,
-      value: points,
-      problem,
-      type: (next: string) => {
-        setPoints(next);
-        setProblem(null);
-      },
-    },
-    /** What the event form opens on, with the points typed so far. */
+    unmet: needsTime
+      ? ACT_COPY.time_first
+      : needsPoints && !points
+        ? copy.points_first
+        : null,
+    /** What coming is worth, where nobody said: asked over the card. */
+    points: needsPoints
+      ? {
+          asks: copy.ask_points,
+          choices: [
+            ...POINT_CHOICES.map((value) => ({
+              value,
+              label: value === "0" ? ACT_COPY.no_points : value,
+            })),
+            { value: OTHER_POINTS, label: ACT_COPY.other_points },
+          ],
+          picked: typing ? OTHER_POINTS : points || null,
+          pick: (value: string) => {
+            setTyping(value === OTHER_POINTS);
+            set(value === OTHER_POINTS ? "" : value);
+          },
+          /** The number to type, once Other is pressed. */
+          field: typing
+            ? { label: copy.points_label, value: points, problem, type: set }
+            : null,
+        }
+      : null,
+    /** What the event form opens on, with the points given so far. */
     formSeed: () => ({
       key: `ask:${suggestion.id}`,
       draft: eventFormDraftOfProposal(event, points),
     }),
     confirm: async () => {
-      if (noTime) return;
+      if (needsTime) return;
       const read = askEventPointsEdit(event, points, words);
       if (!read.ok) {
         if ("error" in read) setProblem(read.error);
@@ -450,12 +544,12 @@ export function useAskAgendaCard({ suggestion, card }: CardInput) {
   const picked =
     agenda.events.find((event) => event.id === eventId) ?? agenda.events[0];
   return {
-    items: agenda.items,
-    itemsLabel:
-      agenda.items.length === 1 ? ACT_COPY.field_item : ACT_COPY.field_items,
-    picked: picked
-      ? { id: picked.id, line: `${picked.name} · ${askEditedEventDay(picked)}` }
-      : null,
+    /** The card as it stands, on the event picked. */
+    shown: {
+      ...suggestion,
+      agenda_items: { ...agenda, event_id: picked?.id ?? agenda.event_id },
+    },
+    pickedId: picked?.id ?? null,
     pick: setEventId,
     /** The events it could go on; none when there is only one. */
     choices:
@@ -484,10 +578,10 @@ export function useAskEventChangeCard({ suggestion, card }: CardInput) {
     change.scope,
   );
   return {
-    change,
-    eventLine: `${change.event.name} · ${askEditedEventDay(change.event)}`,
-    /** This event or every one, on an event that repeats. */
-    scope,
+    shown: suggestion,
+    eventId: change.event.id,
+    /** This event or every one, where it repeats and the change can. */
+    scope: change.repeats ? scope : null,
     setScope,
     confirm: () =>
       card.confirm(change.repeats ? { eventChangeScope: scope } : {}),

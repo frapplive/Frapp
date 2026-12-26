@@ -21,6 +21,8 @@ import { useGreyedReason } from "./use-greyed-reason";
  * A button, sized to its words: never stretched across a pane.
  *
  * - `main`: the one white filled action on a surface.
+ * - `accent`: the same in the chapter's colour: what Frapp Intelligence offers
+ *   to make.
  * - `quiet`: everything else that is worded: Cancel, Edit, Send back.
  *   `aria-pressed` holds it in grey while what it opens is open.
  * - `danger`: the confirming press of something that destroys ("Delete",
@@ -57,6 +59,8 @@ const BUTTON_BASE_CLASS =
  */
 const BUTTON_VARIANT_CLASSES = {
   main: "fr:cursor-pointer fr:border-transparent fr:bg-main-button fr:text-on-main-button fr:enabled:hover:bg-main-button-hover fr:enabled:active:bg-main-button-pressed",
+  accent:
+    "fr:cursor-pointer fr:border-transparent fr:bg-accent-primary fr:text-accent-on-primary fr:enabled:hover:bg-accent-hover",
   quiet:
     "fr:cursor-pointer fr:border-transparent fr:bg-fill-control fr:text-text fr:enabled:hover:bg-fill-control-hover fr:enabled:active:bg-fill-control-pressed fr:data-[state=open]:bg-fill-control-pressed fr:aria-pressed:bg-fill-control-pressed",
   danger:
@@ -84,6 +88,7 @@ const BUTTON_QUIET_HELD_CLASS =
 const BUTTON_HELD_CLASSES = {
   main: BUTTON_FILLED_HELD_CLASS,
   danger: BUTTON_FILLED_HELD_CLASS,
+  accent: BUTTON_QUIET_HELD_CLASS,
   quiet: BUTTON_QUIET_HELD_CLASS,
   quietOn: BUTTON_QUIET_HELD_CLASS,
   quietOk: BUTTON_QUIET_HELD_CLASS,

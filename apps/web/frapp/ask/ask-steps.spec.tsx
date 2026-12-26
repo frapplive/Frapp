@@ -54,7 +54,7 @@ describe("AskSteps", () => {
     expect(screen.queryByRole("listitem")).toBeNull();
     await userEvent.click(caret);
     expect(caret).toHaveAttribute("aria-expanded", "true");
-    expect(screen.getByRole("listitem")).toHaveAccessibleName(/^Minutes/);
+    expect(screen.getByRole("listitem")).toHaveTextContent(/minutes$/);
     await userEvent.click(caret);
     expect(screen.queryByRole("listitem")).toBeNull();
   });

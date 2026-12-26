@@ -7,7 +7,6 @@ import {
   type KeyboardEvent,
   type ReactNode,
 } from "react";
-import { fileKind } from "@repo/hooks/document-library";
 import { EVENT_ATTACHMENT_WORDS } from "@repo/hooks/event-attachment-words";
 import {
   useAttachPicker,
@@ -87,17 +86,7 @@ export function AttachPanel({
     picker.kind === "list"
       ? picker.options.map(({ record, detail }): Line => ({
           key: frappLinkKey(record.target),
-          lead: (
-            <AttachmentLead
-              kind={record.kind}
-              file={
-                record.kind === "document"
-                  ? fileKind({ content_type: record.contentType ?? null })
-                  : null
-              }
-              size="small"
-            />
-          ),
+          lead: <AttachmentLead kind={record.kind} file={null} size="small" />,
           title: record.kind === "message" ? `#${record.name}` : record.name,
           detail,
           track: `Attach: ${record.kind}`,

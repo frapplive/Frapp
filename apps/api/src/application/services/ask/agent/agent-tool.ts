@@ -209,7 +209,7 @@ export interface AgentReadTool<Args = unknown> extends AgentToolSpec {
    * sensible default. The loop turns it into the JSON schema the model sees.
    */
   readonly input: z.ZodType<Args>;
-  /** The read's words on the wire while it runs ("Searching messages"); clients since #6287 show "Thinking" instead. */
+  /** The read's words on the wire while it runs ("Searching messages"), which Ask shows until its answer begins. */
   readonly reading: string;
   run(args: Args, context: AgentToolContext): Promise<AgentToolResult>;
 }
