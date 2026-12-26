@@ -1237,11 +1237,12 @@ describe("the bar's panel", () => {
         <Text>Go to</Text>
       </BarPanel>,
     );
-  const settle = (content: number) =>
+  /** The phone lays out what is in it, `tall` in all, its row included. */
+  const settle = (tall: number) =>
     act(() =>
       tree!.root
-        .findByType("ScrollView" as never)
-        .props.onContentSizeChange(374, content),
+        .findByProps({ testID: "bar-panel-inside" })
+        .props.onLayout({ nativeEvent: { layout: { height: tall } } }),
     );
   beforeEach(() => vi.clearAllMocks());
 
@@ -1249,9 +1250,9 @@ describe("the bar's panel", () => {
     await panel("");
     expect(box("bar-panel").height).toBe(BAR_TALL);
     settle(400);
-    expect(box("bar-panel").height).toBe(400 + size.barRow);
-    settle(4000);
-    expect(box("bar-panel").height).toBeLessThan(874);
+    expect(box("bar-panel").height).toBe(400);
+    // No taller than the room over the bar's foot, under the clock.
+    expect(box("bar-panel").maxHeight).toBeLessThan(874);
   });
 
   it("opens ready to type, and closes by its X", async () => {
@@ -1295,7 +1296,7 @@ describe("the bar's panel", () => {
     expect(pressables(CONTROL_WORDS.close)).toHaveLength(2);
   });
 
-  it("is simply there for someone who asked for less motion", async () => {
+  it("moves nothing once it is up for someone who asked for less motion", async () => {
     await panel("");
     settle(400);
     vi.mocked(withTiming).mockClear();
@@ -1308,7 +1309,8 @@ describe("the bar's panel", () => {
       settle(400);
       box("bar-panel");
     });
-    expect(changes).toEqual([]);
+    // It is as tall as what is in it at once: nothing grows.
+    expect(new Set(changes)).toEqual(new Set([0]));
   });
 
   it("sends what is typed, from the arrow the X becomes or the keyboard", async () => {

@@ -34,14 +34,13 @@ import { color, size, space, text } from "@repo/theme/phone";
 import { Button } from "../ui/button";
 import { Chip } from "../ui/chip";
 import { useFailureToast } from "../ui/failure-toast";
-import { SearchField } from "../ui/field";
 import { Header } from "../ui/header";
 import { NumberField } from "../ui/number-field";
 import { MultiPicker, type PickerOption } from "../ui/picker";
 import { Group, Row } from "../ui/row";
 import { Screen } from "../ui/screen";
 import { Choice } from "../ui/segments";
-import { Sheet } from "../ui/sheet";
+import { Sheet, SheetSearch } from "../ui/sheet";
 import { toast } from "../ui/toast";
 import { DraftRestored, useUnsavedGuard } from "../ui/unsaved-guard";
 import { MemberMark } from "./recruitment-rows";
@@ -258,7 +257,7 @@ function Roles({
       ) : null}
       <Sheet open={open} onClose={close} title={WORDS.roles} height="tall">
         <View style={styles.finder}>
-          <SearchField
+          <SheetSearch
             value={query}
             onChange={(next) => setQuery(next.slice(0, COUNCIL_EVENT_ROLE_MAX))}
             placeholder={WORDS.findRole}

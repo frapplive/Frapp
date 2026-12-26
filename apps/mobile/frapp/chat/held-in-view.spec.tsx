@@ -2,6 +2,7 @@ import { createElement } from "react";
 import { Keyboard } from "react-native";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { size } from "@repo/theme/phone";
 
 vi.mock("@/frapp/face-paint", () => ({
   FacePaint: ({ children }: { children: React.ReactNode }) => children,
@@ -19,8 +20,11 @@ import {
   useHeldInView,
 } from "./held-in-view";
 
-/** The stub's window: an iPhone 17's 874 points. The sheet's top, at 37%. */
-const SHEET_TOP = 874 * (1 - 0.37);
+/**
+ * The stub's window: an iPhone 17's 874 points. The sheet takes 37% of it,
+ * standing over the bar's own foot.
+ */
+const SHEET_TOP = 874 * (1 - 0.37) - size.floatingBarFoot;
 const LIST = { top: 100, height: 650 };
 
 describe("placing a row where it shows, under floating chrome (#7834)", () => {

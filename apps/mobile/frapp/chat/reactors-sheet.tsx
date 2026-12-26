@@ -63,7 +63,6 @@ function ReactorsSheet({
       open={open && tab !== null}
       onClose={onClose}
       title={REACTORS_WORDS.title}
-      height="tall"
       edge="flush"
     >
       <View style={styles.word}>
@@ -78,7 +77,10 @@ function ReactorsSheet({
           onChange={onSelectTab}
         />
       </View>
-      <ScrollView indicatorStyle={scrollbar.indicatorOnPhone}>
+      <ScrollView
+        style={styles.list}
+        indicatorStyle={scrollbar.indicatorOnPhone}
+      >
         {tab ? (
           <Reactors
             tab={tab}
@@ -222,6 +224,8 @@ export function useReactorsSheet({
 }
 
 const styles = StyleSheet.create({
+  // No taller than who is in it.
+  list: { flexGrow: 0 },
   word: { paddingHorizontal: size.screenInset },
   emojis: { ...text("bodyLarge"), color: color.text },
 });

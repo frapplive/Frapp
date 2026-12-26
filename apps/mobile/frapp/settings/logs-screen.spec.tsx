@@ -13,6 +13,11 @@ const state = vi.hoisted(() => ({
   filters: [] as unknown[],
 }));
 
+vi.mock("react-native", async () => {
+  const { reactNativeStub, RenderingFlatList } =
+    await import("@/test/react-native-stub");
+  return { ...reactNativeStub, FlatList: RenderingFlatList };
+});
 vi.mock("@/frapp/face-paint", () => ({
   FacePaint: ({ children }: { children: React.ReactNode }) => children,
 }));
@@ -108,12 +113,8 @@ describe("the phone's Chapter › Logs", () => {
   it("filters by a person and shows it as a chip", async () => {
     await draw();
     await act(async () => pressable("Filter")!.props.onPress());
-    const pickers = tree!.root.findAll(
-      (node) =>
-        node.props.label === "Person" &&
-        typeof node.props.onChange === "function",
-    );
-    await act(async () => pickers[0]!.props.onChange("u2"));
+    await act(async () => pressable("Person")!.props.onPress());
+    await act(async () => pressable("Sam Rivera")!.props.onPress());
     expect(state.filters.at(-1)).toMatchObject({ person: "u2" });
     expect(screenText(tree!)).toContain("Person: Sam Rivera");
   });

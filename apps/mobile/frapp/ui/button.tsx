@@ -10,6 +10,9 @@ import { commitHaptic } from "@/lib/haptics";
 import { useGuardedBySwipe } from "@/lib/swipe-claim";
 import { paper } from "@repo/theme/paper";
 import { color, radius, size, space, text } from "@repo/theme/phone";
+import { BAR_EDGE } from "./bar-move";
+import { useInBarRow } from "./bar-row";
+import { BAR_WORD_MAX_SCALE } from "./bar-words";
 import { BrandMark } from "./brand-marks";
 import type { ControlSize } from "./control-size";
 import { Glass } from "./glass";
@@ -103,7 +106,8 @@ const FILLED: Record<ButtonVariant, boolean> = {
 /**
  * A button, sized to its words, never stretched. A press on
  * the main action, or on the danger button that confirms, is a commit, and
- * is felt.
+ * is felt. In the bar's own row (`BarRow`) it is one of the bar's: as tall as
+ * they are, and the main one in the chapter's colour.
  *
  * Held back (greyed until its requirement is met, or dimmed while its work
  * is in flight) it changes colour, as web's does, never its size or place.
@@ -126,6 +130,7 @@ export function Button({
 }: ButtonProps) {
   const accent = useAccent();
   const onHouse = useOnHouse();
+  const bar = useInBarRow();
   // Taken apart here: lint reads the whole object as a ref once one part of
   // it is handed to `ref`.
   const { anchor, show: say, node: reason } = useHoverWord();
@@ -134,7 +139,7 @@ export function Button({
   const held = greyed || pending;
   const filled = FILLED[variant];
   const ink = held
-    ? filled
+    ? filled && !bar
       ? color.onMainButton
       : // Faint, not off: a held quiet button is still read, so its label
         // clears 4.5:1 (#6924) on the fill it keeps.
@@ -151,7 +156,9 @@ export function Button({
               ? color.ok
               : variant === "danger"
                 ? color.onBad
-                : color.onMainButton;
+                : bar
+                  ? accent.onPrimary
+                  : color.onMainButton;
 
   const press = (event: GestureResponderEvent) => {
     if (pending) return;
@@ -174,7 +181,11 @@ export function Button({
     <View
       ref={anchor}
       collapsable={false}
-      style={[styles.wrap, wide && styles.wide]}
+      style={[
+        styles.wrap,
+        wide && styles.wide,
+        bar === "share" && styles.shared,
+      ]}
     >
       <Pressable
         {...pressTag(track ?? label, pressState(greyed, pending))}
@@ -191,16 +202,28 @@ export function Button({
         style={({ pressed }) => [
           styles.button,
           step === "small" && styles.buttonSmall,
+          bar && styles.inBar,
           !filled && styles.quiet,
           variant === "plain" && styles.plain,
+          variant === "plain" && bar === "own" && styles.plainInBar,
           variant === "quiet" && onHouse && styles.onHouse,
           held
             ? filled
-              ? styles.filledHeld
+              ? bar
+                ? styles.quiet
+                : styles.filledHeld
               : null
             : [
                 variant === "main" &&
-                  (pressed ? styles.mainPressed : styles.main),
+                  (bar
+                    ? {
+                        backgroundColor: pressed
+                          ? accent.hover
+                          : accent.primary,
+                      }
+                    : pressed
+                      ? styles.mainPressed
+                      : styles.main),
                 variant === "danger" &&
                   (pressed ? styles.dangerPressed : styles.danger),
                 variant === "quietOn" && { backgroundColor: accent.subtleBg },
@@ -218,6 +241,8 @@ export function Button({
             { color: ink },
           ]}
           numberOfLines={1}
+          // The bar's row is one height.
+          maxFontSizeMultiplier={bar ? BAR_WORD_MAX_SCALE : undefined}
         >
           {label}
         </Text>
@@ -250,8 +275,9 @@ type IconButtonProps = {
   /** Takes the press, so a More button can open its menu where it was pressed. */
   onPress: (event: GestureResponderEvent) => void;
   /**
-   * `glass` floats over content: a sheet's X. `filled` stands on its own on a pane or a sheet, in the one
-   * control fill (a link's Copy and Share, #8315). `plain` sits inside a row
+   * `glass` floats over a drawn sky: the start pages' Back. `filled` stands
+   * on its own on a pane or a sheet, in the one control fill (a link's Copy
+   * and Share, #8315). `plain` sits inside a row
    * or a bar, with no fill until pressed. The one thing a row does in
    * place (a due reminder's tick, #8301) is `filled`: a control never wears
    * an outline (#8315). `paper` is `plain` in ink, on a name card.
@@ -345,6 +371,11 @@ const styles = StyleSheet.create({
     paddingHorizontal: space[5],
     borderRadius: radius.button,
   },
+  inBar: { height: size.barControl, borderRadius: radius.full },
+  shared: { flexGrow: 1 },
+  // With no fill of its own its word is what is seen: a form's Cancel starts
+  // under the form's title.
+  plainInBar: { paddingHorizontal: space[5] - BAR_EDGE },
   buttonSmall: { height: size.controlSmall, paddingHorizontal: space[3] },
   main: { backgroundColor: color.mainButton },
   mainPressed: { backgroundColor: color.mainButtonPressed },

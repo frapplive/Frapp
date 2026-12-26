@@ -45,7 +45,7 @@ export function offlinePageHtml(appUrl: string, appName: string): string {
     background: ${WINDOW_BACKGROUND}; color: ${color.text};
     font: ${sized(type.label)} system-ui, -apple-system, "Segoe UI", sans-serif;
   }
-  main { max-width: ${size.dialogPhone}px; text-align: center; padding: ${space[6]}px; }
+  main { max-width: ${size.aloneWidth}px; text-align: center; padding: ${space[6]}px; }
   h1 { font: 600 ${sized(type.title)} system-ui, -apple-system, "Segoe UI", sans-serif; margin: 0 0 ${space[1]}px; }
   p { margin: 0 0 ${space[4]}px; color: ${color.textMuted}; }
   button {

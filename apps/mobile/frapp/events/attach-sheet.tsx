@@ -15,9 +15,9 @@ import { webAppOrigin } from "@/lib/onboarding/chapter-wizard/invite-link";
 import { canPickFiles } from "@/lib/more/document-upload";
 import { color, space, text } from "@repo/theme/phone";
 import { Button } from "../ui/button";
-import { Field, SearchField, TextField } from "../ui/field";
+import { Field, TextField } from "../ui/field";
 import { Group, Row } from "../ui/row";
-import { Sheet } from "../ui/sheet";
+import { Sheet, SheetSearch } from "../ui/sheet";
 import { EmptyLine } from "../ui/states";
 import { Symbol } from "../ui/symbol";
 import { AttachmentLead } from "./attachment-lead";
@@ -56,7 +56,12 @@ export function AttachSheet({
   );
 }
 
-function AttachBody({ attachments, eventId, onPick, onClose }: AttachSheetProps) {
+function AttachBody({
+  attachments,
+  eventId,
+  onPick,
+  onClose,
+}: AttachSheetProps) {
   const [typed, setTyped] = useState("");
   const picker = useAttachPicker(typed, {
     open: true,
@@ -71,7 +76,7 @@ function AttachBody({ attachments, eventId, onPick, onClose }: AttachSheetProps)
 
   return (
     <View style={styles.body}>
-      <SearchField
+      <SheetSearch
         value={typed}
         onChange={setTyped}
         placeholder={FRAPP_LINK_COPY.pickerPlaceholder}

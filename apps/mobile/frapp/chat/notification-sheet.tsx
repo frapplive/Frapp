@@ -1,3 +1,4 @@
+import { StyleSheet, View } from "react-native";
 import type { channelNotificationState } from "@repo/hooks";
 import { CHANNEL_NOTIFICATIONS_LABEL } from "@repo/hooks";
 import {
@@ -10,7 +11,7 @@ import { Group, Row } from "../ui/row";
 import { SectionHeader } from "../ui/section-header";
 import { Sheet } from "../ui/sheet";
 import { Symbol } from "../ui/symbol";
-import { color } from "@repo/theme/phone";
+import { color, space } from "@repo/theme/phone";
 
 /**
  * A conversation's notification levels, then how long to mute it for, or
@@ -49,16 +50,11 @@ export function NotificationSheet({
     act();
   };
   return (
-    <Sheet
-      scrolls={false}
-      edge="flush"
-      open={open}
-      onClose={onClose}
-      title={CHANNEL_NOTIFICATIONS_LABEL}
-    >
+    <Sheet open={open} onClose={onClose} title={CHANNEL_NOTIFICATIONS_LABEL}>
       {state ? (
         <>
           <PickerList<ChannelNotificationPick>
+            inline
             value={state.picked}
             options={levels}
             onPick={(level) => {
@@ -83,7 +79,7 @@ export function NotificationSheet({
               />
             </Group>
           ) : state.muteLengths.length > 0 ? (
-            <>
+            <View style={styles.mute}>
               <SectionHeader title={MUTE_FOR_A_WHILE_LABEL} />
               <Group>
                 {state.muteLengths.map((length) => (
@@ -102,10 +98,14 @@ export function NotificationSheet({
                   />
                 ))}
               </Group>
-            </>
+            </View>
           ) : null}
         </>
       ) : null}
     </Sheet>
   );
 }
+
+const styles = StyleSheet.create({
+  mute: { marginTop: space[4], gap: space[1] },
+});

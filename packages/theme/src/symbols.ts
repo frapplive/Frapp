@@ -75,6 +75,7 @@ export const SYMBOLS = {
   edit: "pencil",
   appearance: "palette",
   status: "face-slightly-smiling",
+  idle: "moon",
   roles: "tags",
   leave: "log-out",
   undo: "undo-2",

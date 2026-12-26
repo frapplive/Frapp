@@ -86,6 +86,11 @@ vi.mock("@repo/hooks/use-backwork", async (importOriginal) => ({
   useDeleteBackworkResource: () => ({ mutate: vi.fn(), isPending: false }),
 }));
 
+vi.mock("react-native", async () => {
+  const { reactNativeStub, RenderingFlatList } =
+    await import("@/test/react-native-stub");
+  return { ...reactNativeStub, FlatList: RenderingFlatList };
+});
 vi.mock("@/frapp/face-paint", () => ({
   FacePaint: ({ children }: { children: React.ReactNode }) => children,
 }));
@@ -852,16 +857,13 @@ describe("the phone's Resources", () => {
     it("filters by meeting type from the header's Filter", async () => {
       await draw("folder-1");
       await openFilter();
-      // The sheet's Meetings picker, offering each type with its count.
-      const picker = tree!.root.find(
-        (node) => node.props.label === "Meetings" && !!node.props.options,
-      );
+      // Its one filter opens on its choices, each type with its count.
       expect(
-        (picker.props.options as { label: string }[]).map(
-          (option) => option.label,
-        ),
+        pressables()
+          .filter((node) => node.props.accessibilityRole === "radio")
+          .map((node) => node.props.accessibilityLabel),
       ).toEqual(["All 4", "Chapter 1", "Exec 2", "Committees 1"]);
-      await act(async () => picker.props.onChange("exec"));
+      await press("Exec 2");
       const text = screenText(tree!);
       expect(text).not.toContain("Chapter, Sunday, November 29");
       expect(text).toContain("Cabinet Meeting, Monday, November 23");

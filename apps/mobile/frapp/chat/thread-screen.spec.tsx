@@ -358,6 +358,7 @@ import {
   CHAT_CARD_WORDS,
   CHAT_PICKER_WORDS,
   COMPOSER_WORDS,
+  CONTROL_WORDS,
   GIF_PICKER_WORDS,
   MESSAGE_MENU_WORDS,
   MESSAGE_WORDS,
@@ -1338,15 +1339,17 @@ describe("a thread on the phone", () => {
     expect(
       drawnText(tree!.root.findByProps({ testID: "reactor-row-u1" })),
     ).toContain("Jordan Ellis");
-    // Who reacted only shows: its head closes by a round glass X.
-    await act(async () =>
-      tree!.root
-        .find(
+    // Who reacted only shows, so it closes by an X.
+    await act(async () => {
+      const foot = tree!.root.findByProps({ testID: "sheet-foot" });
+      foot
+        .findAll(
           (node) =>
-            node.props.symbol === "close" && node.props.surface === "glass",
-        )
-        .props.onPress(),
-    );
+            node.props.accessibilityLabel === CONTROL_WORDS.close &&
+            typeof node.props.onPress === "function",
+        )[0]!
+        .props.onPress();
+    });
     expect(screenText(tree!)).not.toContain(REACTORS_WORDS.title);
     await act(async () =>
       chip(MESSAGE_WORDS.reactedWith(2, "🎉"))!.props.onLongPress(),

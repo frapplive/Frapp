@@ -1,4 +1,8 @@
-import { MEETING_TEXT_SECTIONS, type MeetingSectionKey, type MeetingVote } from "./meetings";
+import {
+  MEETING_TEXT_SECTIONS,
+  type MeetingSectionKey,
+  type MeetingVote,
+} from "./meetings";
 import { MINUTES_TAB_COPY, type MinutesTab } from "./minutes-tabs";
 import type { TranscriptTurn } from "./meeting-recording";
 import { MINUTES_READ_COPY } from "./minutes-read";
@@ -78,7 +82,7 @@ export const MINUTES_PAGE_COPY = {
      * "Mine | All" predates the ruling).
      */
     whose: "Whose tasks",
-    everyones: "Everyone's",
+    all: "All",
     mine: "Mine",
     /** The line over the list while Mine is on, before its Show all. */
     mineOnly: "Only yours",
@@ -149,7 +153,9 @@ export const MINUTES_DECISIONS_SHOWN = 3;
  * abstentions after when there were any. Passed is a majority of the votes
  * cast; a tie doesn't pass. Empty when the minutes recorded no count.
  */
-export function minutesVoteOutcome(vote: MeetingVote | null | undefined): string {
+export function minutesVoteOutcome(
+  vote: MeetingVote | null | undefined,
+): string {
   if (!vote || vote.for + vote.against + vote.abstain === 0) return "";
   const abstaining = vote.abstain > 0 ? `, ${vote.abstain} abstaining` : "";
   if (vote.for > vote.against) {

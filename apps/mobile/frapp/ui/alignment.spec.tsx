@@ -26,7 +26,7 @@ import { FrappUi } from "@/frapp/ui/provider";
 import { Group, Row } from "@/frapp/ui/row";
 import { SectionHeader } from "@/frapp/ui/section-header";
 import { Choice } from "@/frapp/ui/segments";
-import { Sheet } from "@/frapp/ui/sheet";
+import { Sheet, SHEET_FLUSH } from "@/frapp/ui/sheet";
 import { EmptyLine, ErrorCard, SkeletonRow } from "@/frapp/ui/states";
 
 /**
@@ -62,6 +62,14 @@ const drawnValues = (key: string) =>
   [...hosts("View"), ...hosts("Pressable")]
     .map((node) => drawn(node)[key])
     .filter((value) => value !== undefined);
+
+/** How far in a sheet's head starts what is in it. */
+const headInset = () =>
+  tree!.root
+    .findByProps({ testID: "sheet-head" })
+    .findAll((node) => (node.type as unknown) === "View")
+    .map((node) => drawn(node as unknown as Node).paddingHorizontal)
+    .find((inset) => inset !== undefined);
 
 const ANSWERS = [
   { value: "here", label: "Here" },
@@ -103,34 +111,17 @@ describe("a sheet's one edge", () => {
     label: `Role ${index}`,
   }));
 
-  it("its title, its search line and its rows all start at the sheet's edge", async () => {
+  it("its title and its rows' words start under each other", async () => {
     await draw(
       <Picker label="Role" value="r0" onChange={() => {}} options={ROLES} />,
     );
     act(() => (pressable("Role, Role 0").props.onPress as () => void)());
-    // The title's row: the title, over its words' column.
-    const title = tree!.root
-      .findAllByType(Text)
-      .find((node) => [node.props.children].flat().join("") === "Role")!;
-    expect(
-      drawn(title.parent!.parent as unknown as Node).paddingHorizontal,
-    ).toBe(size.screenInset);
-    // An option, and the line the search box sits in.
-    expect(drawn(pressable("Role 1")).paddingHorizontal).toBe(size.screenInset);
-    const search = hosts("TextInput")[0]!;
-    const insets = hosts("View")
-      .filter(
-        (node) =>
-          tree!.root
-            .findAll((inner) => inner.props === node.props)[0]!
-            .findAll((inner) => inner.props === search.props).length > 0,
-      )
-      .map((node) => drawn(node).paddingHorizontal)
-      .filter((value) => value !== undefined);
-    expect(insets.at(-1)).toBe(size.screenInset);
-    // Nothing in the sheet starts at an inset of its own: the search box's
-    // symbol, and the pill under the sheet, which starts as a button does.
-    expect(drawnValues("paddingLeft")).toEqual([size.controlInset, space[5]]);
+    const edge = headInset();
+    expect(edge).toBe(space[5]);
+    // An option's row stops short of the side by as much as it insets its
+    // own words.
+    const option = drawn(pressable("Role 1")).paddingHorizontal as number;
+    expect(SHEET_FLUSH + option).toBe(edge);
   });
 });
 
@@ -151,7 +142,7 @@ describe("a sheet's body", () => {
     )!;
     // The body holds the one edge, under the head's title.
     expect(flatStyle(body.props.contentContainerStyle).paddingHorizontal).toBe(
-      size.screenInset,
+      space[5],
     );
     // And nothing in it adds a second.
     expect(drawnValues("marginHorizontal")).toEqual([0, 0]);
@@ -183,14 +174,7 @@ describe("a menu that opens as a sheet", () => {
     expect(drawn(pressable("Copy link")).paddingHorizontal).toBe(
       size.screenInset,
     );
-    const head = tree!.root
-      .findAllByType(Text)
-      .find(
-        (node) => [node.props.children].flat().join("") === "Bylaws, the file",
-      )!;
-    expect(drawn(head.parent as unknown as Node).paddingHorizontal).toBe(
-      size.screenInset,
-    );
+    expect(headInset()).toBe(space[5]);
   });
 });
 

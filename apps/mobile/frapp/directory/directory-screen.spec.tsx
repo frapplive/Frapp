@@ -313,7 +313,7 @@ describe("the Directory on the phone", () => {
     expect(labels()).not.toContain("Copy emails");
   });
 
-  it("picks a range of years from two pills in the Filter sheet, shown as one chip (#8922)", async () => {
+  it("picks a range of years from its two rows in the Filter sheet, shown as one chip (#8922)", async () => {
     const picked = vi.fn();
     state.dir = directory({
       list: "alumni",
@@ -336,7 +336,7 @@ describe("the Directory on the phone", () => {
     await draw();
     expect(text()).toContain("Class of 2018 and later");
     await openFilter();
-    await press("Class year, To, Any year");
+    await press("Class year, to, Any year");
     expect(text()).toContain("Class year, to");
     await press("2022");
     expect(picked).toHaveBeenCalledWith({ to: "2022" });

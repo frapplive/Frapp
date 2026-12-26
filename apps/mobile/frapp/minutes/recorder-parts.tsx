@@ -13,7 +13,6 @@ import {
   space,
   text,
 } from "@repo/theme/phone";
-import { Button } from "../ui/button";
 import { useUi } from "../ui/provider";
 import { Sheet } from "../ui/sheet";
 import { Symbol } from "../ui/symbol";
@@ -54,8 +53,6 @@ export function RecordAsk({
       open={open}
       onClose={onClose}
       title={RECORDING_SCREEN_WORDS.askTitle}
-      // Not now is this sheet's way out.
-      cancel={false}
       commit={{
         label: RECORDING_SCREEN_WORDS.record,
         symbol: "mic",
@@ -66,9 +63,7 @@ export function RecordAsk({
           start();
         },
       }}
-      options={
-        <Button label={RECORDING_SCREEN_WORDS.notNow} onPress={onClose} />
-      }
+      aside={{ label: RECORDING_SCREEN_WORDS.notNow, onPress: onClose }}
     >
       <View style={styles.notice}>
         <Text style={styles.noticeText}>{RECORDING_SCREEN_WORDS.askLine}</Text>

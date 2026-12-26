@@ -27,7 +27,6 @@ import {
 } from "@repo/hooks/filter-rows";
 import { useKeptView } from "@repo/hooks/kept-view";
 import {
-  CONTROL_WORDS,
   FILTER_CHIP_WORDS,
   ONE_SHOT_ADDRESS_PARAMS,
   addPledgeClassLabel,
@@ -41,16 +40,11 @@ import { Button } from "../ui/button";
 import { CopyButton } from "../ui/copy-button";
 import { Chip } from "../ui/chip";
 import { EmptyPlace, NothingFound } from "../ui/empty-place";
-import { Field } from "../ui/field";
-import { Header } from "../ui/header";
 import type { MenuAction, MenuEntry } from "../ui/menu";
-import { PickerList, PickerPill } from "../ui/picker";
-import { Row } from "../ui/row";
+import { Header } from "../ui/header";
 import { Screen } from "../ui/screen";
 import { LinkButton, SectionHeader } from "../ui/section-header";
-import { Sheet } from "../ui/sheet";
 import { ErrorCard } from "../ui/states";
-import { Symbol } from "../ui/symbol";
 import { ViewWord, ViewWordComing } from "../ui/view-word";
 import {
   useGiveRoleBar,
@@ -226,11 +220,27 @@ export function DirectoryScreen({
   const resting = !mode.on && !ordering;
   const pickSort = (next: string) =>
     setSort(next === DIRECTORY_DEFAULT_LIST_SORT ? null : next);
-  const [filtering, setFiltering] = useState(false);
-  // Sort is the sheet's first row (#8315).
-  const hasSheet =
-    list !== "invited" &&
-    (dir.sortOptions.length > 1 || dir.filters.length > 0);
+  // Sort leads, over the filters, as on web (#8315).
+  const rows: FilterRow[] = [
+    ...(dir.sortOptions.length > 1
+      ? [
+          {
+            key: "sort",
+            label: WORDS.sortBy,
+            options: dir.sortOptions,
+            value: dir.sort,
+            anyValue: dir.sort,
+            onChange: pickSort,
+            isSort: true,
+          },
+        ]
+      : []),
+    ...dir.filters,
+  ];
+  const filter =
+    list !== "invited" && rows.length > 0
+      ? { rows, fact: WORDS.shownOf(dir.shown, dir.total) }
+      : undefined;
 
   return (
     <Screen
@@ -269,14 +279,7 @@ export function DirectoryScreen({
                 views={mode.on ? undefined : views}
                 value={list}
                 onChange={setList}
-                filter={
-                  hasSheet
-                    ? {
-                        count: dir.filterCount,
-                        onOpen: () => setFiltering(true),
-                      }
-                    : undefined
-                }
+                filter={filter}
               />
             )
           }
@@ -339,14 +342,6 @@ export function DirectoryScreen({
           <SchoolSection />
         ) : null}
       </View>
-      {hasSheet ? (
-        <DirectoryFilterSheet
-          dir={dir}
-          onSort={pickSort}
-          open={filtering}
-          onClose={() => setFiltering(false)}
-        />
-      ) : null}
       {rowActions.node}
       {giving.node}
       {dir.can.invite ? (
@@ -535,159 +530,6 @@ function ListBody({
     <>
       {chips}
       {body}
-    </>
-  );
-}
-
-/**
- * The Directory's filters (R15Directory's "The filter on the phone"): Sorted
- * by above the filters, the same rows in the same order as web's panel, each
- * with what it is set to; pressed, a row's choices take the sheet's place and
- * a pick comes back. Each takes effect as it is set, so there is no Apply;
- * the foot says how many the list now holds, with Clear once a filter is on.
- */
-function DirectoryFilterSheet({
-  dir,
-  onSort,
-  open,
-  onClose,
-}: {
-  dir: Directory;
-  onSort: (sort: string) => void;
-  open: boolean;
-  onClose: () => void;
-}) {
-  const [picking, setPicking] = useState<string | null>(null);
-  // A range's From and To are each picked from their own list.
-  const picked = dir.filters
-    .flatMap((row) => [
-      { row, title: row.label },
-      ...(row.ends ?? []).map((end) => ({
-        row: end,
-        title: `${row.label}, ${end.label.toLowerCase()}`,
-      })),
-    ])
-    .find(({ row }) => row.key === picking);
-  const filter = picked?.row ?? null;
-  const sortSays =
-    dir.sortOptions.find((option) => option.value === dir.sort)?.label ?? "";
-  const close = () => {
-    onClose();
-    setPicking(null);
-  };
-  return (
-    <Sheet
-      track="directory-screen: sort by"
-      // A picker's list scrolls by itself; the rows here can outgrow a small phone.
-      scrolls={picking === null}
-      edge="flush"
-      open={open}
-      onClose={close}
-      title={
-        picking === "sort"
-          ? WORDS.sortBy
-          : (picked?.title ?? CONTROL_WORDS.filter)
-      }
-    >
-      {picking === "sort" ? (
-        <PickerList
-          value={dir.sort}
-          options={dir.sortOptions.map((option) => ({
-            value: option.value,
-            label: option.label,
-          }))}
-          onPick={(next) => {
-            setPicking(null);
-            if (next !== dir.sort) onSort(next);
-          }}
-        />
-      ) : filter ? (
-        <PickerList
-          value={filter.value}
-          options={filter.options.map((option) => ({
-            value: option.value,
-            label: option.label,
-          }))}
-          onPick={(next) => {
-            setPicking(null);
-            filter.onChange(next);
-          }}
-        />
-      ) : (
-        <View>
-          {dir.sortOptions.length > 1 ? (
-            <Row
-              size="base"
-              title={WORDS.sortBy}
-              trailing={<Value words={sortSays} />}
-              onOpen={() => setPicking("sort")}
-            />
-          ) : null}
-          {dir.filters.map((row) =>
-            row.ends ? (
-              <RangeRow key={row.key} row={row} onPick={setPicking} />
-            ) : (
-              <Row
-                key={row.key}
-                size="base"
-                title={row.label}
-                trailing={<Value words={filterValueLabel(row)} />}
-                onOpen={() => setPicking(row.key)}
-              />
-            ),
-          )}
-          <View style={styles.sheetFoot}>
-            <Text style={styles.count}>
-              {WORDS.shownOf(dir.shown, dir.total)}
-            </Text>
-            {dir.filterCount > 0 ? (
-              <LinkButton
-                size="meta"
-                label={WORDS.clear}
-                onPress={dir.clearFilters}
-              />
-            ) : null}
-          </View>
-        </View>
-      )}
-    </Sheet>
-  );
-}
-
-/** A range's From and To, side by side under its name; each opens its list. */
-function RangeRow({
-  row,
-  onPick,
-}: {
-  row: FilterRow;
-  onPick: (key: string) => void;
-}) {
-  return (
-    <View style={styles.range}>
-      <Text style={styles.rangeLabel}>{row.label}</Text>
-      <View style={styles.rangeEnds}>
-        {row.ends?.map((end) => (
-          <Field key={end.key} label={end.label}>
-            <PickerPill
-              shown={filterValueLabel(end)}
-              label={`${row.label}, ${end.label}`}
-              onPress={() => onPick(end.key)}
-            />
-          </Field>
-        ))}
-      </View>
-    </View>
-  );
-}
-
-/** What a filter row is set to, then the arrow that opens its choices. */
-function Value({ words }: { words: string }) {
-  return (
-    <>
-      <Text style={styles.value} numberOfLines={1}>
-        {words}
-      </Text>
-      <Symbol name="open" size="small" tint={color.textFaint} />
     </>
   );
 }

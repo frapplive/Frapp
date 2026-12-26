@@ -112,6 +112,7 @@ import Mic from "lucide-react-native/icons/mic";
 import Minimize2 from "lucide-react-native/icons/minimize-2";
 import Minus from "lucide-react-native/icons/minus";
 import Monitor from "lucide-react-native/icons/monitor";
+import Moon from "lucide-react-native/icons/moon";
 import MoveHorizontal from "lucide-react-native/icons/move-horizontal";
 import MoveVertical from "lucide-react-native/icons/move-vertical";
 import NotebookText from "lucide-react-native/icons/notebook-text";
@@ -245,6 +246,7 @@ const ICON: Record<IconName, LucideIcon> = {
   edit: Pencil,
   appearance: Palette,
   status: FaceSlightlySmiling,
+  idle: Moon,
   roles: Tags,
   leave: LogOut,
   undo: Undo2,

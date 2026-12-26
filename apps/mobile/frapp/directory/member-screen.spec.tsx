@@ -306,14 +306,17 @@ const checkbox = (label: string) =>
       typeof node.props.onPress === "function",
   );
 const press = async (label: string | RegExp) => {
-  const node = tree!.root.find(
-    (each) =>
-      typeof each.props.onPress === "function" &&
-      typeof each.props.accessibilityLabel === "string" &&
-      (typeof label === "string"
-        ? each.props.accessibilityLabel === label
-        : label.test(each.props.accessibilityLabel)),
-  );
+  // The one on top: a sheet's own Close or Back, over what it covers.
+  const node = tree!.root
+    .findAll(
+      (each) =>
+        typeof each.props.onPress === "function" &&
+        typeof each.props.accessibilityLabel === "string" &&
+        (typeof label === "string"
+          ? each.props.accessibilityLabel === label
+          : label.test(each.props.accessibilityLabel)),
+    )
+    .at(-1)!;
   await act(async () =>
     node.props.onPress({ nativeEvent: { pageX: 0, pageY: 0 } }),
   );

@@ -824,7 +824,7 @@ import {
   DELETE_MESSAGE_CONFIRM_TITLE,
 } from "@repo/chat-core/message-actions";
 import {
-  REPORT_FORM_TITLE,
+  REPORT_FORM_PROMPT,
   REPORT_REASON_OPTIONS,
   REPORT_SEND_LABEL,
   REPORT_SENT_TITLE,
@@ -2974,7 +2974,7 @@ describe("a channel on the phone", () => {
       await draw();
       await holdOn("Who's driving Friday?");
       await press(MESSAGE_MENU_WORDS.report);
-      expect(screenText(tree!)).toContain(REPORT_FORM_TITLE);
+      expect(screenText(tree!)).toContain(REPORT_FORM_PROMPT);
       const reason = REPORT_REASON_OPTIONS[0]!;
       await press(reason.label);
       await press(REPORT_SEND_LABEL);
@@ -2985,7 +2985,7 @@ describe("a channel on the phone", () => {
       expect(
         state.toasts.some((line) => line.startsWith(REPORT_SENT_TITLE)),
       ).toBe(true);
-      expect(screenText(tree!)).not.toContain(REPORT_FORM_TITLE);
+      expect(screenText(tree!)).not.toContain(REPORT_FORM_PROMPT);
     });
 
     it("closes the keyboard on a tap on a message, as the list did", async () => {
@@ -3617,7 +3617,7 @@ describe("a channel on the phone", () => {
       await draw();
       await holdOn("Who's driving Friday?");
       await press(MESSAGE_MENU_WORDS.forward);
-      // The sheet's glass X.
+      // The sheet's X.
       await press(CONTROL_WORDS.close);
       expect(screenText(tree!)).not.toContain(FORWARD_SHEET_TITLE);
       expect(strip()).toHaveLength(0);
