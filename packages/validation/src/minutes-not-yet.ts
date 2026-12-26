@@ -3,8 +3,8 @@ import { MINUTES_HEADINGS } from "./minutes-layout";
 /**
  * A meeting with no minutes yet, on its event page in the new tree (cutover
  * 3B5, #7281; R15Meetings "A meeting with no minutes yet", R7Phones 7), and
- * the one-page editor it opens (3B6, #7288; R15Meetings "Writing minutes by
- * hand", "Editing a posted set"). Web and phone say the same words.
+ * writing them where they are read (#7288, #9147). Web and phone say the
+ * same words.
  *
  * The legacy screens keep `MINUTES_REQUEST_COPY`'s Request minutes and
  * Requested: legacy is frozen, and the boards' words are the new tree's.
@@ -16,7 +16,6 @@ const ONLY_YOU = "Only you";
  * where it stands rather than "Only you can see it", which wasn't true (#7532).
  */
 const NOT_POSTED_YET = "Draft";
-const DRAFT_NOT_POSTED = NOT_POSTED_YET;
 
 export const MINUTES_NOT_YET_COPY = {
   heading: "Minutes",
@@ -60,7 +59,7 @@ export const MINUTES_NOT_YET_COPY = {
   addNoteTakerFailed: "Couldn't add them.",
   startFailed: "Couldn't start the minutes",
   /** The note-taker's own draft, written or drafted, not posted. */
-  draftRow: DRAFT_NOT_POSTED,
+  draftRow: NOT_POSTED_YET,
   /** Whose minutes, when their name isn't known yet: "Someone is drafting". */
   someone: "Someone",
   /** The start failed because someone else started these minutes first. */
@@ -73,7 +72,7 @@ export const MINUTES_NOT_YET_COPY = {
   loading: "Loading the minutes",
 } as const;
 
-/** The one-page editor's words (3B6). */
+/** The words of minutes being written, where they are read (#9147). */
 export const MINUTES_PAGE_EDITOR_COPY = {
   /** Minutes this member may read but not change, opened by their address. */
   cantEdit: "You can't edit these minutes",

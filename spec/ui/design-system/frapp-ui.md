@@ -208,7 +208,7 @@ The one Filter control for a list.
 It shows how many filters are on and opens its filters in a `Popover`.
 On the phone a page's filters are the last row of its `ViewWord`'s list instead, and the word says how many are on (§ ViewWord, [#9141](https://github.com/frapplive/Frapp/issues/9141)); a page with no views has the word Filter alone. The worded button is left for a list that isn't a page's own.
 The channel list is the one exception (#6670, 2026-12-05): its filters are two toggles and Fold all, one `Menu` for both apps (`channelListFilterMenu` in `@repo/hooks`). On web it opens from a filter symbol at the right end of the line over the list, and from a right click on the list; the symbol wears the chapter's colour while a filter is on and says so in its name ("Filter channels, filters on"). On the phone it opens from the word beside Messages ([#9142](https://github.com/frapplive/Frapp/issues/9142)): Everything, Unread or Not muted, in the chapter's colour while a filter is on, with New channel last for someone who may make one.
-A list's filter rows (`FilterRow`, `@repo/hooks/filter-rows`) are built once and drawn by both apps, so they match in wording and order. The filters that are on show as chips under the header, each with an X, and Clear all once there are two (`ActiveFilterChips`). Calendar and the minutes tabs don't do this yet.
+A list's filter rows (`FilterRow`, `@repo/hooks/filter-rows`) are built once and drawn by both apps, so they match in wording and order. The filters that are on show as chips under the header, each with an X, and Clear all once there are two (`ActiveFilterChips`). Calendar doesn't do this yet.
 A list people switch between all day is a view, not a filter.
 
 ### HoverWord
@@ -368,7 +368,7 @@ A task, the ticket's sibling: `TaskCard` in [`packages/ui/src/task-card`](../../
 An event opened: `EventTicket` in [`packages/ui/src/event-ticket`](../../../packages/ui/src/event-ticket), the same ticket Calendar has, at full size ([#9139](https://github.com/frapplive/Frapp/issues/9139)). It is the top of the event's page on both apps, and what New event and Edit event fill in. Nothing else on the page is paper.
 
 - Its end is the type's colour, with the picture and the name. The rest is the same colour with the lights down, never a white sheet (Paul, 2026-12-26: a white one on a dark page "clashes like nothing else"). Under the tear: the day, the hours, the place, then what it is in printed words ([`Label`](#label)), and what it is about.
-- One that is on says "Now, until 8:30 PM", who is here so far as a line that fills, and Recording while a phone records it. One that is over says who came, or how it went for you ("Here · 1 hour"), and under a line, who posted its minutes and who can read them.
+- One that is on says "Now, until 8:30 PM", who is here so far as a line that fills, and Recording while a phone records it. One that is over is an [`OpenedDay`](#openedday) instead.
 - Its "..." is in its corner on the phone. On web the pane's own row has it.
 - A ticket too narrow for the picture beside the name, or a phone with its words set large, leaves the picture out, as Calendar's does.
 - On web, someone who may edit the event changes its name, when, where and details on the ticket, where they are read.
@@ -382,14 +382,42 @@ A task opened: `OpenedTask`, in the same folder, and `TaskStep` for each of its 
 - Then the name, when it is due, who gave it ("Given by you to Ryan Castellano" on one somebody else has), what it is about, and its printed words. One that is late says how late in a word, and its due line is the warm red.
 - Its steps are under a line across the card, each with a box, or a bullet on a task nobody has taken. A step that is done is struck through. Someone who may change the task adds one on the last line, and takes one off with the cross at its end. The boxes are faint for someone who may read the steps but not tick them.
 
+### WrittenTask
+
+A task as minutes write it: `WrittenTask`, in the same folder, the card's shape for one that isn't a task yet. Its cream end has the face of whoever it is for, or the dashed one. Who and When are pills under its name, picked in place, and "..." takes it out ([#9147](https://github.com/frapplive/Frapp/issues/9147)). A suggested one, on the meeting's page, has its button there instead.
+
 ### DayTicket
 
-A meeting by the day it was held: `DayTicket` in [`packages/ui/src/day-ticket`](../../../packages/ui/src/day-ticket), drawn from one look on web and the phone ([#9147](https://github.com/frapplive/Frapp/issues/9147)). Resources lists meetings as these.
+A meeting by the day it was held: `DayTicket` in [`packages/ui/src/day-ticket`](../../../packages/ui/src/day-ticket), drawn from one look on web and the phone ([#9147](https://github.com/frapplive/Frapp/issues/9147)). Resources lists meetings as these, New minutes and Link a meeting pick from them, and a meeting's Coming up is them.
 
 - Its stub is the event type's colour with the date on it, or grey for minutes with no meeting. The body is the same colour with the lights down: the name, then what the minutes say in short, a few lines at most.
 - Minutes somebody is still writing say whose they are, and have Finish for their writer. A meeting with none has Write, for whoever may start them.
 - It never turns from grey to a colour as the page loads: a shape stands in until the type is known.
+- Its button is gold where it is what the page is for, and `quiet` where it may be left alone (Add, Open).
+- Picked out of a few (`picked`), it has a gold ring and a gold check at its end.
 - Each app's `ui/day-ticket.tsx` puts its press, its button and its "..." over it (`PressedMeeting`).
+
+### OpenedDay
+
+The same ticket opened: `OpenedDay`, in the same folder, the top of the page of anything on the calendar that is over, and of minutes being written. It says the name, the day and hours, the place, and who came as faces and a count that opens People. Minutes with no meeting yet have a calendar mark where the day goes, and Link a meeting on the ticket.
+
+Under it, a meeting's page is one page of minutes, with no tabs ([#9147](https://github.com/frapplive/Frapp/issues/9147), Paul, 2026-12-26):
+
+- In short, then what is yours as task cards, then what is coming up, then what was decided. Everything else is a row that opens its own page. On web, In short and Decided stand beside Yours and Coming up while there is room.
+- A part with nothing in it isn't there. The last line says who wrote them and who can read them.
+- Writing them is the same page with its words typed where they are read, and the bar holds Draft and Post minutes. Posted minutes edit the same way, with Save.
+
+### Points
+
+Lines to read, a dot before each and no box round them: `Points` and `Point` in [`packages/ui/src/points`](../../../packages/ui/src/points). [`BulletBox`](#bulletbox) is the same lines being typed.
+
+### Decision
+
+Something a meeting settled: `Decision` in [`packages/ui/src/decision`](../../../packages/ui/src/decision). A green check is agreed, a cross is voted down and a dash is put off. Its count is a bar and words ("Passed 17 to 1"), and is left out when nobody counted.
+
+### Adding
+
+The last line of a list being written, a plus and what it adds ("Add a decision"): `Adding` in [`packages/ui/src/adding`](../../../packages/ui/src/adding). Each app's `ui/add-more.tsx` gives it its press.
 
 ### ClassCard
 
@@ -405,7 +433,7 @@ A word printed on a ticket or a task's card: `Label` and `Labels` in [`packages/
 
 ### PaperChip
 
-A pick made on paper or on a ticket (`on="ticket"`): `PaperChip` in [`packages/ui/src/paper-chip`](../../../packages/ui/src/paper-chip). A new event's types are a row of them on its ticket, each with its colour, and the one picked has a tick and colours the ticket. Who may read an event's minutes is one on it too. A [`NameCard`](#namecard)'s roles are the `small` one.
+A pick made on paper or on a ticket (`on="ticket"`): `PaperChip` in [`packages/ui/src/paper-chip`](../../../packages/ui/src/paper-chip). A new event's types are a row of them on its ticket, each with its colour, and the one picked has a tick and colours the ticket. Who may read minutes being written is one on their ticket too. A [`NameCard`](#namecard)'s roles are the `small` one.
 
 ### Wall
 
@@ -474,7 +502,7 @@ The view someone is in, as a word with a chevron: on the phone the second line o
 - The page's filters are the last row of the same list. With any on, the word says so in the chapter's color: "Members · 2 filters".
 - A page puts everything that decides what is listed in the one word: Calendar's holds whose it shows, only what is required, and each kind of thing by its picture.
 - While another view has something waiting on someone, a dot in the warning color stands after the word.
-- A page's sections (an event's Minutes, Tasks and People) are `ViewSections`: the word, and the one section it names. A list shown one part at a time has the word at its own head, in its heading's place: Rush's stages, a council's officer roles, the emoji in who reacted.
+- A page's sections (an event's Agenda, Notes and People, before it has minutes) are `ViewSections`: the word, and the one section it names. A list shown one part at a time has the word at its own head, in its heading's place: Rush's stages, a council's officer roles, the emoji in who reacted.
 - Chips narrow what a search found (Find) or what a list holds (Photos); they never stand in for its views.
 - With one view and no filter there is nothing to pick, so there is no word. With only a filter the word is Filter, and a press opens it.
 
@@ -611,12 +639,12 @@ An emailed code typed one box a digit (`apps/web/frapp/ui/code-boxes.tsx`, `apps
 
 ### BulletBox
 
-`BulletBox`, a box of bullets with one line a bullet, first needed by the minutes' In short and Announcements (R15Meetings, "Writing minutes by hand", [#7288](https://github.com/frapplive/Frapp/issues/7288)).
+`BulletBox`, bullets typed where they are read, one line a bullet: the minutes' In short and Announcements ([#7288](https://github.com/frapplive/Frapp/issues/7288)). It has no box round it ([#9147](https://github.com/frapplive/Frapp/issues/9147)): it is [`Points`](#points), and Add a line under them.
 
 - Enter splits the line at the caret into a new bullet under it; Backspace at the start of a line joins it to the one above. A pasted block of lines becomes a bullet each, its markers taken off.
 - Its value is the section's text, one bullet a line, blank ones dropped; the line rules are `@repo/validation`'s (`bulletSplit`, `bulletJoinUp`, `bulletLinesOf`, `bulletTextOf`), so both apps split and join the same way.
 - A long bullet wraps and its line grows; there is always one line to type in.
-- On the phone it is the same box and the same rules (`apps/mobile/frapp/ui/bullet-box.tsx`).
+- On the phone it is the same lines and the same rules (`apps/mobile/frapp/ui/bullet-box.tsx`).
 
 ### Checkbox
 

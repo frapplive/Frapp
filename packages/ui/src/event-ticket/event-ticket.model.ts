@@ -21,7 +21,7 @@ export type EventTicketProps<At> = {
   time?: string | null;
   place?: Slot<At> | null;
   /**
-   * Who is here, or came: "14 of 23 here", and how far along that is, from 0
+   * Who is here: "14 of 23 here", and how far along that is, from 0
    * to 1. `"coming"` while it is still being read, or `"comingShare"` when it
    * will have a share: either has the room of what lands.
    */
