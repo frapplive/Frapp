@@ -230,14 +230,14 @@ export function joinNamesCapped(names: readonly string[], max: number): string {
 /**
  * A stored timestamp as the day it fell on where the reader is, written out
  * (`November 12, 2026`), per the product's date rule: no "Nov 12", no
- * "Yesterday".
+ * "Yesterday". Given `now`, a day of this year leaves the year off.
  */
-export function formatAiAnswerDate(iso: string): string {
+export function formatAiAnswerDate(iso: string, now?: Date): string {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return "";
   return date.toLocaleDateString("en-US", {
     month: "long",
     day: "numeric",
-    year: "numeric",
+    year: date.getFullYear() === now?.getFullYear() ? undefined : "numeric",
   });
 }

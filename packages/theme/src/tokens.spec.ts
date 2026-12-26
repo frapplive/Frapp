@@ -99,6 +99,9 @@ describe("web text-size scaling (rem units)", () => {
     "ticketStub",
     "ticketStubSmall",
     "ticketStubNext",
+    "ticketDayStub",
+    "fileTile",
+    "fileTileTall",
     "faceStage",
     "faceStrip",
     "stageFoot",
@@ -111,9 +114,9 @@ describe("web text-size scaling (rem units)", () => {
     "fieldMessage",
   ] as const;
 
-  it("emits all 16 type roles (font size and line height) in rem matching tokens.ts at 16px", () => {
+  it("emits all 18 type roles (font size and line height) in rem matching tokens.ts at 16px", () => {
     const roles = Object.entries(type);
-    expect(roles).toHaveLength(16);
+    expect(roles).toHaveLength(18);
     for (const [key, role] of roles) {
       const sizeVar = `--text-${tokenName(key)}`;
       const lineVar = `${sizeVar}--line-height`;
@@ -127,7 +130,7 @@ describe("web text-size scaling (rem units)", () => {
   });
 
   it("emits all 30 text-bearing size/height tokens and composer fieldMax in rem matching tokens.ts at 16px", () => {
-    expect(REM_SIZE_KEYS).toHaveLength(30);
+    expect(REM_SIZE_KEYS).toHaveLength(33);
     for (const key of REM_SIZE_KEYS) {
       const name = `--spacing-${tokenName(key)}`;
       const value = vars.get(name);

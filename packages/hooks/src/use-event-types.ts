@@ -20,6 +20,7 @@ import {
   type EventTypeHue,
 } from "@repo/validation";
 import type { components } from "@repo/api-sdk";
+import type { TicketColour } from "@repo/theme/paper";
 import { useServesChapterFeatures } from "./tenant-kind";
 import {
   useActiveChapterId,
@@ -168,6 +169,37 @@ export function EventHueProvider({ children }: { children: ReactNode }) {
     [hues],
   );
   return createElement(EventHueContext.Provider, { value: hueOf }, children);
+}
+
+/** The colour each of the chapter's event types gives its tickets. */
+export type EventTypeColours = (
+  eventTypeId: string | null | undefined,
+) => TicketColour;
+
+/**
+ * Every type's colour by its id, for a list of tickets that carry only the
+ * id. `settled` once there is nothing to wait for (read, failed, or not
+ * asked for), so a list can hold its tickets rather than draw them plain and
+ * then change them.
+ */
+export function useEventTypeColours(options?: { enabled?: boolean }): {
+  colourOf: EventTypeColours;
+  settled: boolean;
+} {
+  const enabled = options?.enabled ?? true;
+  const { data, isError, fetchStatus } = useEventTypes({ enabled });
+  const colourOf = useMemo<EventTypeColours>(() => {
+    const colours = new Map(
+      (data ?? []).map((type) => [
+        type.id,
+        eventTypeColorKeyOrNull(type.color_key),
+      ]),
+    );
+    return (id) => (id ? colours.get(id) : null) ?? "plain";
+  }, [data]);
+  // A read paused with no connection has nothing more to say for now.
+  const settled = !enabled || !!data || isError || fetchStatus === "paused";
+  return { colourOf, settled };
 }
 
 /**

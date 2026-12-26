@@ -45,7 +45,7 @@ When two lines below pull against each other, that sentence decides.
 | **The main button is grey until it can be pressed.** | It shows that something is still needed. | |
 | **Never lose work.** Leaving a form keeps a draft or asks "Discard your changes?" | People get interrupted. | Nothing was changed. |
 | **Use Frapp's own pickers and dialogs,** not the browser's. **check** | The browser's look different on every machine. | The phone's own date picker, which people know. |
-| **Waiting is quiet and nothing moves.** Grey text until sent. Loading draws the shape of what is coming. | A jump makes people press the wrong thing. | |
+| **Waiting is quiet and nothing moves.** Grey text until sent. Loading draws the shape of what is coming. | A jump makes people press the wrong thing. | Frapp Intelligence is thinking: its gold light breathes, and nothing beside it moves. |
 | **A failed action is an error toast,** never a line added to the page. | A line pushes the page around and stays after it stops being true. | A field's own error, which sits on the field. |
 | **An empty place is a picture, a joke and the first action** (`EmptyPlace`), never a line of narration.  | Paul: "It shouldn't just be a line of text. Let's go above and beyond." | Something is wrong, gone or not theirs, or it is one quiet section among others: one plain line (`EmptyLine`). |
 | **Status is a symbol, with its word on hover or tap.** | Rows of text pills are noise. | Two states would share a symbol and the difference matters. |
@@ -61,7 +61,7 @@ When two lines below pull against each other, that sentence decides.
 | **Nothing internal shows:** no ids, permission keys, raw links or error codes. | It is the chapter's app, not ours. | |
 | **A hover word names the thing in two to four words.** **check** | A hover that explains a rule is narration again. | |
 | **No emoji in anything Frapp writes.** **check** | Members' emoji are theirs. | |
-| **The chapter's colour marks what is selected, on or a link.** The main button is white, except in the phone's bar, where it takes the chapter's colour and the place you are in is white (#9140). Gold is Frapp speaking. | Colour that means one thing can be read at a glance. | |
+| **The chapter's colour marks what is selected, on or a link.** The main button is white, except in the phone's bar, where it takes the chapter's colour and the place you are in is white (#9140), and on what Frapp Intelligence offers to make (#9151). Gold is Frapp speaking. | Colour that means one thing can be read at a glance. | |
 | **Glass for the frame, solid for what you read,** with space between floating panes. | It is the look Paul picked. | |
 | **Buttons are as wide as their words.** | Full-width buttons shout. | Sign-in and setup, which have one column. |
 | **Plain most of the time, special when it matters.** Joining and the first day get real art and motion. | Paul: "special, not boilerplate everywhere". | |

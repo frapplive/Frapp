@@ -1,9 +1,12 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useState, type ComponentProps, type ReactNode } from "react";
 import { anyFilterRow, filtersOn } from "@repo/hooks/filter-rows";
 import { moreLabel, STATUS_SYMBOLS } from "@repo/validation";
+import { classCardStates } from "@repo/ui/states/class-card";
+import { dayTicketStates } from "@repo/ui/states/day-ticket";
 import { eventTicketStates } from "@repo/ui/states/event-ticket";
+import { fileTileStates } from "@repo/ui/states/file-tile";
 import { figuresStates } from "@repo/ui/states/figures";
 import { nameCardStates } from "@repo/ui/states/name-card";
 import { paperChipStates } from "@repo/ui/states/paper-chip";
@@ -16,7 +19,10 @@ import {
 import { ticketStates } from "@repo/ui/states/ticket";
 import { wallDayStates } from "@repo/ui/states/wall";
 import { ChatCard } from "@repo/ui/web/chat-card";
+import { ClassCard } from "@repo/ui/web/class-card";
+import { DayTicket } from "@repo/ui/web/day-ticket";
 import { EventTicket } from "@repo/ui/web/event-ticket";
+import { FileTile } from "@repo/ui/web/file-tile";
 import { Figures } from "@repo/ui/web/figures";
 import { NameCard } from "@repo/ui/web/name-card";
 import { PaperChip } from "@repo/ui/web/paper-chip";
@@ -77,6 +83,13 @@ const noop = () => {};
 const NO_ANSWER = Object.assign(new Error("Server error"), { status: 503 });
 const REFUSED = Object.assign(new Error("Forbidden"), { status: 403 });
 
+/** What a sample file's tile says: its letters, or the app's own mark. */
+function tileSays({ says }: ComponentProps<typeof FileTile>) {
+  return typeof says === "string"
+    ? says
+    : { mark: <S.document className="fr:size-icon" /> };
+}
+
 function Buttons() {
   const [pending, setPending] = useState(false);
   return (
@@ -85,6 +98,12 @@ function Buttons() {
         <Button variant="main">Create event</Button>
         <Button variant="main" size="small">
           Confirm
+        </Button>
+      </Sample>
+      <Sample label="accent, what Frapp Intelligence offers to make">
+        <Button variant="accent">Create task</Button>
+        <Button variant="accent" unmet="Name needed">
+          Create task
         </Button>
       </Sample>
       <Sample label="quiet">
@@ -311,6 +330,10 @@ function Tickets() {
   );
 }
 
+/** The chips that go on a ticket: the rest are a name card's. */
+const TICKET_CHIPS = Object.entries(paperChipStates).filter(
+  ([, drawn]) => drawn.props.on === "ticket",
+);
 const NEW_EVENT = eventTicketStates["a new one, with no type yet"]!.props;
 
 /** What waits on somebody, in every state. */
@@ -332,6 +355,31 @@ function TaskCards() {
               }
               end={card.end && <Face name="Sam Abernathy" size="small" />}
             />
+          </Sample>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** A meeting by its day, a class, and a file, as Resources draws them. */
+function ResourceCards() {
+  return (
+    <div className="fr:@container">
+      <div className="fr:grid fr:grid-cols-1 fr:gap-5 fr:@two-up:grid-cols-2">
+        {Object.entries(dayTicketStates).map(([state, { props }]) => (
+          <Sample key={state} stack label={state}>
+            <DayTicket {...props} />
+          </Sample>
+        ))}
+        {Object.entries(classCardStates).map(([state, { props }]) => (
+          <Sample key={state} stack label={state}>
+            <ClassCard {...props} />
+          </Sample>
+        ))}
+        {Object.entries(fileTileStates).map(([state, { props }]) => (
+          <Sample key={state} label={state}>
+            <FileTile {...props} says={tileSays(props)} />
           </Sample>
         ))}
       </div>
@@ -398,14 +446,14 @@ function OpenedTasks() {
   );
 }
 
-/** What a form picks from, on the paper it fills in. */
+/** What a form picks from, on the ticket it fills in. */
 function PaperChips() {
   return (
     <Samples>
-      <Sample stack label="a type or a role, on paper">
+      <Sample stack label="a type, or who may read it, on a ticket">
         <EventTicket {...NEW_EVENT}>
           <div className="fr:flex fr:flex-wrap fr:gap-2">
-            {Object.entries(paperChipStates).map(([state, { props }]) => (
+            {TICKET_CHIPS.map(([state, { props }]) => (
               <PaperChip key={state} {...props} />
             ))}
           </div>
@@ -1877,6 +1925,7 @@ export const GALLERY_SECTIONS: readonly GallerySection[] = [
   { name: "Message card", body: <MessageCards /> },
   { name: "Ticket", body: <Tickets /> },
   { name: "Task card", body: <TaskCards /> },
+  { name: "Meeting, class and file", body: <ResourceCards /> },
   { name: "Event ticket", body: <EventTickets /> },
   { name: "Opened task", body: <OpenedTasks /> },
   { name: "Chip on paper", body: <PaperChips /> },

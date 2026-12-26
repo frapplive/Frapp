@@ -2,14 +2,18 @@
 
 import { useMemo } from "react";
 import type { components } from "@repo/api-sdk";
-import { formatChangedDay } from "@repo/formatting";
-import { CONTROL_WORDS, can } from "@repo/validation";
-import type { FileKind } from "./document-library";
+import {
+  CONTROL_WORDS,
+  DOCUMENT_FOLDER_PATH_SEPARATOR,
+  MINUTES_ROOT_SERIES_KEY,
+  can,
+} from "@repo/validation";
 import { useChatOnly } from "./chapter-gates";
 import { fileMenu, type ResourceViewer } from "./resource-menu";
 import {
   buildResourceIndex,
-  FILE_KIND_WORD,
+  changedTime,
+  documentChangedAt,
   prepareResourceSearch,
   RESOURCE_AUDIENCE_LIMITED,
   resourceAudienceLabel,
@@ -18,7 +22,6 @@ import {
   type ResourceIndex,
   type ResourcePlace,
 } from "./resources-browse";
-import { changedLately, type ChangedLatelyRow } from "./resources-changed";
 import {
   useDocumentAccessOptions,
   useDocumentFolders,
@@ -28,11 +31,11 @@ import {
 import { useMyPermissions, useViewerUserId } from "./use-user";
 
 /**
- * Resources as both apps draw it (cutover 3C2 to 3C5, #6453; boards R4Docs,
- * R4Folder, R4Inside, R4Search, R4Menus, R4Empty, R4Phones to R4Phones3):
- * the library read once, its places, and what each part of the screen
- * lists, worked out here so web's page and the phone's screen draw one
- * thing in the same words and order.
+ * Resources as both apps draw it: one page of the last meeting, the classes
+ * and the files by folder (Paul, 2026-12-26), with a page inside each. The
+ * library is read once, and its places and what each part lists are worked
+ * out here, so web's page and the phone's screen draw one thing in the same
+ * words and order.
  *
  * The library is read whole (`useDocuments({ minutes: true })` and the
  * folder list) and kept as places by `buildResourceIndex`; 3C1 timed that
@@ -53,38 +56,29 @@ export type ResourcesPlace = ResourcePlace<
   ResourceFolderRow,
   ResourceDocumentRow
 >;
-export type ResourcesChangedRow = ChangedLatelyRow<ResourceDocumentRow>;
 
 /** Every word Resources says, on web and on the phone. */
 export const RESOURCES_WORDS = {
-  documents: "Documents",
+  /** What the page is called, and the way back to it from inside. */
+  resources: "Resources",
   backwork: "Backwork",
-  views: "Resources views",
-  /** Board R4Docs: the field says how much it searches. */
-  searchAll: (count: number) =>
-    `Search ${count.toLocaleString("en-US")} ${count === 1 ? "document" : "documents"}`,
-  /** Board R4Folder. */
+  allClasses: "All classes",
+  search: "Search",
   searchIn: (place: string) => `Search in ${place}`,
-  pinned: "Pinned",
-  /** Your own stars, under Pinned: what the menu's Star keeps for you. */
+  searchClass: (code: string) => `Search ${code}`,
+  /** Your own stars: what the menu's Star keeps for you. */
   starred: "Starred",
-  changedLately: "Changed lately",
-  folders: "Folders",
   files: "Files",
   showAll: (count: number) => `Show all ${count.toLocaleString("en-US")}`,
-  showFewer: "Show fewer",
-  /** Board R4Search: "18 documents · Newest first". */
-  resultCount: (count: number) =>
-    `${count.toLocaleString("en-US")} ${count === 1 ? "document" : "documents"}`,
-  newestFirst: "Newest first",
-  /** A burst row's when: the board's "This month". */
-  thisMonth: "This month",
+  showAllFolders: (count: number) =>
+    `Show all ${count.toLocaleString("en-US")} folders`,
+  /** The mark on what is pinned for the chapter, for a screen reader. */
+  pinnedMark: "Pinned",
   loading: "Loading Resources",
   cantLoad: "Resources didn't load",
   /** A folder named in the address that this member doesn't have. */
   noSuchFolder: "This folder isn't here, or you can't see it",
-  backToDocuments: "Back to Documents",
-  drive: "Google Drive",
+  backToResources: "Back to Resources",
   upload: "Upload",
   newFolder: "New folder",
   /** The menu's answers. */
@@ -110,7 +104,7 @@ export const RESOURCES_WORDS = {
     "It's gone for everyone who could see it. This can't be undone.",
   deleteFolder: (name: string) => `Delete the folder ${name}?`,
   deleteFolderLine:
-    "Its files move to the top of Documents. This can't be undone.",
+    "Its files move to the top of Resources. This can't be undone.",
   deleted: "Deleted",
   cantDelete: "Couldn't delete it",
   details: "Details",
@@ -123,7 +117,7 @@ export const RESOURCES_WORDS = {
   detailsWho: "Who can see",
   detailsFrom: "From",
   fromDrive: "Google Drive",
-  top: "Top of Documents",
+  top: "Top of Resources",
   close: "Close",
   /** Under an open file's name on the phone: "PDF in Bylaws". */
   fileIn: (kind: string, place: string, fromDrive = false) =>
@@ -179,40 +173,48 @@ export const RESOURCES_WORDS = {
   backTo: (place: string) => place,
 } as const;
 
-/** How many Changed lately rows show before Show all (R4Docs draws three). */
-export const CHANGED_LATELY_SHOWN = 3;
+/** How many of a folder's files Resources shows before you open it. */
+const GROUP_FILES_SHOWN = 3;
 
-/** How many search results show before Show all (R4Search draws seven). */
+/** How many rows show over the folders, and how many folders, before Show all. */
+export const FIRST_FILES_SHOWN = 8;
+export const GROUPS_SHOWN = 12;
+
+/** How many search results show before Show all. */
 export const SEARCH_SHOWN = 7;
 
-/** A file's meta line: its kind, then where it lives ("Sheet · Committees"). */
-export function resourceFileMeta(kind: FileKind, where: string | null): string {
-  return where ? `${FILE_KIND_WORD[kind]} · ${where}` : FILE_KIND_WORD[kind];
-}
+/** A file or a folder on its own row, away from the folder it is in. */
+export type ResourcesTopRow =
+  | { type: "folder"; place: ResourcesPlace; pinned: boolean }
+  | {
+      type: "file";
+      doc: ResourceDocumentRow;
+      where: string | null;
+      pinned: boolean;
+    };
 
-/** A Changed lately row's when: a burst is "This month", a file its day. */
-export function changedRowWhen(row: ResourcesChangedRow, now: Date): string {
-  if (row.type === "burst") return RESOURCES_WORDS.thisMonth;
-  return formatChangedDay(row.changedAt, now) ?? "";
-}
-
-/** One pinned thing at the top (R4Docs' Pinned): a folder or a file. */
-type ResourcesPinnedRow =
-  | { type: "folder"; place: ResourcesPlace }
-  | { type: "file"; doc: ResourceDocumentRow; where: string | null };
+/** A folder at the first level, with the last files that changed in it. */
+type ResourcesGroup = {
+  place: ResourcesPlace;
+  pinned: boolean;
+  /** `where` is the folder inside this one a file is in, if any. */
+  files: { doc: ResourceDocumentRow; where: string | null }[];
+  /** It holds more than these: how many in all, for the row that opens it. */
+  all: number | null;
+};
 
 /**
- * What the top of Documents lists (R4Docs): what is pinned, folders first
- * then files, each oldest pin first; what you starred, folders first, that
- * isn't pinned already; what changed lately; the first level's folders; and
- * the files that sit at the top.
+ * The files on Resources' own page. First what is pinned (folders, then
+ * files, each oldest pin first) and the files in no folder; then what you
+ * starred; then each folder with the last files that changed anywhere in
+ * it, a pinned folder before the rest.
  */
 export type ResourcesTop = {
-  pinned: ResourcesPinnedRow[];
-  starred: ResourcesPinnedRow[];
-  changed: ResourcesChangedRow[];
-  folders: ResourcesPlace[];
-  files: ResourceDocumentRow[];
+  /** Every file, less the Minutes folder's while that isn't among these. */
+  count: number;
+  first: ResourcesTopRow[];
+  starred: ResourcesTopRow[];
+  groups: ResourcesGroup[];
 };
 
 function pinTime(iso: string | null | undefined): number {
@@ -220,48 +222,111 @@ function pinTime(iso: string | null | undefined): number {
   return Number.isNaN(time) ? Number.POSITIVE_INFINITY : time;
 }
 
+const newestFirst = (a: ResourceDocumentRow, b: ResourceDocumentRow) =>
+  (changedTime(documentChangedAt(b)) ?? 0) -
+  (changedTime(documentChangedAt(a)) ?? 0);
+
+function filesUnder(place: ResourcesPlace): ResourceDocumentRow[] {
+  return [...place.files, ...place.folders.flatMap(filesUnder)];
+}
+
+/** Where a file is inside `place`: "2025 / Flyers", or null right in it. */
+function whereIn(
+  index: ResourcesIndex,
+  place: ResourcesPlace,
+  doc: ResourceDocumentRow,
+): string | null {
+  const where = resourceWhere(index, doc);
+  const above = place.where + DOCUMENT_FOLDER_PATH_SEPARATOR;
+  return where?.startsWith(above) ? where.slice(above.length) : null;
+}
+
+/**
+ * `meetingsApart` while the page's last meeting is there to open the Minutes
+ * folder with. Without one the folder is a folder like any other, so what is
+ * in it can still be reached.
+ */
 export function resourcesTop(
   index: ResourcesIndex,
-  now: Date,
-  stars?: DocumentStarIds | null,
+  stars: DocumentStarIds | null | undefined,
+  { meetingsApart }: { meetingsApart: boolean },
 ): ResourcesTop {
-  const pinnedFolders = [...index.byKey.values()]
-    .filter((place) => !!place.folder?.pinned_at)
-    .sort((a, b) => pinTime(a.folder?.pinned_at) - pinTime(b.folder?.pinned_at))
-    .map((place): ResourcesPinnedRow => ({ type: "folder", place }));
-  const pinnedFiles = index.documents
-    .filter((doc) => !!doc.pinned_at)
-    .sort((a, b) => pinTime(a.pinned_at) - pinTime(b.pinned_at))
-    .map((doc): ResourcesPinnedRow => ({
-      type: "file",
-      doc,
-      where: resourceWhere(index, doc),
-    }));
+  const apart = (place: ResourcesPlace) =>
+    meetingsApart &&
+    place.folder?.minutes_series_key === MINUTES_ROOT_SERIES_KEY;
+  const minutes = index.folders.find(apart);
+  const file = (doc: ResourceDocumentRow): ResourcesTopRow => ({
+    type: "file",
+    doc,
+    where: resourceWhere(index, doc),
+    pinned: !!doc.pinned_at,
+  });
+  const places = [...index.byKey.values()].filter((place) => place.folder);
+  const byPin = (a?: string | null, b?: string | null) =>
+    pinTime(a) - pinTime(b);
+
   const starredFolders = new Set(stars?.folder_ids ?? []);
   const starredFiles = new Set(stars?.document_ids ?? []);
-  const starred = [
-    ...[...index.byKey.values()]
-      .filter(
-        (place) =>
-          !!place.folder &&
-          !place.folder.pinned_at &&
-          starredFolders.has(place.folder.id),
-      )
-      .map((place): ResourcesPinnedRow => ({ type: "folder", place })),
-    ...index.documents
-      .filter((doc) => !doc.pinned_at && starredFiles.has(doc.id))
-      .map((doc): ResourcesPinnedRow => ({
-        type: "file",
-        doc,
-        where: resourceWhere(index, doc),
-      })),
-  ];
   return {
-    pinned: [...pinnedFolders, ...pinnedFiles],
-    starred,
-    changed: changedLately(index, { now }),
-    folders: index.folders,
-    files: index.files,
+    count: index.documents.length - (minutes?.facts.files ?? 0),
+    first: [
+      // A pinned folder at the first level is the first of the folders
+      // instead, with its files under it.
+      ...places
+        .filter(
+          (place) => (place.parent || apart(place)) && place.folder?.pinned_at,
+        )
+        .sort((a, b) => byPin(a.folder?.pinned_at, b.folder?.pinned_at))
+        .map((place): ResourcesTopRow => ({
+          type: "folder",
+          place,
+          pinned: true,
+        })),
+      ...index.documents
+        .filter((doc) => doc.pinned_at)
+        .sort((a, b) => byPin(a.pinned_at, b.pinned_at))
+        .map(file),
+      ...index.files
+        .filter((doc) => !doc.pinned_at)
+        .sort(newestFirst)
+        .map(file),
+    ],
+    starred: [
+      ...places
+        .filter(
+          (place) => !place.folder?.pinned_at && starredFolders.has(place.key),
+        )
+        .map((place): ResourcesTopRow => ({
+          type: "folder",
+          place,
+          pinned: false,
+        })),
+      ...index.documents
+        .filter((doc) => !doc.pinned_at && starredFiles.has(doc.id))
+        .map(file),
+    ],
+    groups: index.folders
+      .filter((place) => !apart(place))
+      .map((place): ResourcesGroup => {
+        const rest = filesUnder(place)
+          .filter((doc) => !doc.pinned_at)
+          .sort(newestFirst);
+        return {
+          place,
+          pinned: !!place.folder?.pinned_at,
+          files: rest
+            .slice(0, GROUP_FILES_SHOWN)
+            .map((doc) => ({ doc, where: whereIn(index, place, doc) })),
+          all: rest.length > GROUP_FILES_SHOWN ? place.facts.files : null,
+        };
+      })
+      .sort(
+        (a, b) =>
+          Number(b.pinned) - Number(a.pinned) ||
+          (a.pinned
+            ? byPin(a.place.folder?.pinned_at, b.place.folder?.pinned_at)
+            : 0),
+      ),
   };
 }
 
@@ -387,16 +452,6 @@ export function useResourcesData(options?: {
  */
 export function useResourceSearchLibrary(index: ResourcesIndex | null) {
   return useMemo(() => (index ? prepareResourceSearch(index) : null), [index]);
-}
-
-/** A file's row in a folder or at the top: its kind and when it changed. */
-export function resourceFileRowMeta(
-  kind: FileKind,
-  changedAt: string,
-  now: Date,
-): string {
-  const day = formatChangedDay(changedAt, now);
-  return day ? `${FILE_KIND_WORD[kind]} · ${day}` : FILE_KIND_WORD[kind];
 }
 
 /**

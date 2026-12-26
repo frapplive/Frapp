@@ -77,11 +77,8 @@ function classesAround(): string[] {
   return classes;
 }
 
-// #7560: Ask's one-row box grows with its words as the composer does, so it
-// keeps one line's pill but stops its corner there instead of stretching into
-// a capsule.
 describe("Ask's field", () => {
-  const draw = (tall: boolean) =>
+  const draw = (onStop: (() => void) | null = null) =>
     render(
       <AskField
         field={createRef()}
@@ -89,63 +86,37 @@ describe("Ask's field", () => {
         onChange={() => undefined}
         onSend={() => undefined}
         unmet={null}
-        tall={tall}
+        onStop={onStop}
         attach={NO_ATTACHMENTS}
         attachKinds={[]}
       />,
     );
 
-  it("takes the composer's corner in its one-row box", () => {
-    draw(false);
-    const classes = classesAround();
-    expect(classes.some((name) => name.includes("fr:rounded-composer"))).toBe(
-      true,
-    );
-    expect(classes.some((name) => name.includes("fr:rounded-field"))).toBe(
-      false,
-    );
-  });
-
-  it("keeps a group's corner in the start view's tall box", () => {
-    draw(true);
+  // #7560: it grows with its words as the composer does, so it keeps one
+  // line's pill but stops its corner there instead of stretching into a
+  // capsule.
+  it("takes the composer's corner, and its Send's", () => {
+    draw();
     expect(
-      classesAround().some((name) => name.includes("fr:rounded-group")),
+      classesAround().some((name) => name.includes("fr:rounded-composer")),
     ).toBe(true);
+    // #7599: Send is concentric with the box.
+    expect(screen.getByRole("button", { name: ASK_COPY.send })).toHaveClass(
+      "fr:rounded-send",
+    );
   });
 
-  // #7599: Send is concentric with the box, in both layouts, so it is one
-  // shape wherever it is drawn.
-  it.each([false, true])(
-    "draws Send with the composer's Send corner (tall: %s)",
-    (tall) => {
-      draw(tall);
-      const send = screen.getByRole("button", { name: ASK_COPY.send });
-      expect(send.className).toContain("fr:rounded-send");
-      expect(send.className).not.toContain("fr:rounded-button");
-    },
-  );
-
-  // #7739: one muted line under the box says answers can be wrong, in both
-  // layouts, centred and after the box, not inside it.
-  it.each([false, true])(
-    "says under the box that it can make mistakes (tall: %s)",
-    (tall) => {
-      draw(tall);
-      const line = screen.getByText(ASK_COPY.disclaimer);
-      expect(line.className).toContain("fr:text-text-muted");
-      expect(line.className).toContain("fr:text-center");
-      expect(line.className).toContain("fr:text-meta");
-      const box = screen
-        .getByPlaceholderText(ASK_COPY.placeholder)
-        .closest("div.fr\\:border");
-      expect(box?.contains(line)).toBe(false);
-      expect(box?.nextElementSibling).toBe(line);
-    },
-  );
+  it("swaps Send for Stop while a question is being answered", async () => {
+    const onStop = vi.fn();
+    draw(onStop);
+    expect(screen.queryByRole("button", { name: ASK_COPY.send })).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: ASK_COPY.stop }));
+    expect(onStop).toHaveBeenCalledTimes(1);
+  });
 
   // #8457: clicking the empty part of the box focuses the words, without
   // getting in the way of the plus or Send.
-  it("focuses the textarea on mousedown in the tall box's foot, not on plus or Send", async () => {
+  it("focuses the textarea on mousedown beside them, not on plus or Send", async () => {
     const onSend = vi.fn();
     render(
       <AskField
@@ -154,7 +125,7 @@ describe("Ask's field", () => {
         onChange={() => undefined}
         onSend={onSend}
         unmet={null}
-        tall
+        onStop={null}
         attach={NO_ATTACHMENTS}
         attachKinds={["channel"]}
       />,
@@ -197,7 +168,7 @@ describe("Ask's field with photos", () => {
         onChange={() => undefined}
         onSend={() => undefined}
         unmet={null}
-        tall
+        onStop={null}
         attach={{ ...NO_ATTACHMENTS, photos }}
         attachKinds={[]}
       />

@@ -4,6 +4,7 @@ import {
   WEB_ADDRESS_PARAMS,
   documentsFolderWebHref,
 } from "@repo/validation";
+import type { ResourcesPlace } from "@repo/hooks";
 import { newIntentPath, PLACE_PATHS } from "../shell/pages";
 
 /**
@@ -14,6 +15,14 @@ import { newIntentPath, PLACE_PATHS } from "../shell/pages";
  * opens (`placeFromParam`).
  */
 export const folderPath = documentsFolderWebHref;
+
+/**
+ * A place's own address: by the folder's full name, as an older link has it,
+ * and the "…" row, which no name opens, by its key.
+ */
+export function placePath(place: ResourcesPlace): string {
+  return folderPath(place.folder?.name ?? place.key);
+}
 
 /** Resources standing in `folder` (a full name, a key, or null), plus `extra`. */
 function folderWith(

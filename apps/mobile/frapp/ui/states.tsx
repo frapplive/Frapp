@@ -238,6 +238,29 @@ export function SkeletonTasks({ count = 2 }: { count?: number }) {
   );
 }
 
+/** Classes' cards that are loading, in a line off the edge or two by two. */
+export function SkeletonClassCards({
+  over = "strip",
+}: {
+  over?: "strip" | "page";
+}) {
+  const lines = over === "page" ? 2 : 1;
+  return (
+    <View style={styles.classes}>
+      {Array.from({ length: lines }, (_, line) => (
+        <View key={line} style={styles.classLine}>
+          {Array.from({ length: over === "page" ? 2 : 3 }, (_, card) => (
+            <View
+              key={card}
+              style={[styles.class, over === "page" && styles.classWide]}
+            />
+          ))}
+        </View>
+      ))}
+    </View>
+  );
+}
+
 /** A heading that is loading: a day's own line, or a `SectionHeader`. */
 export function SkeletonHeading({
   over = "day",
@@ -382,6 +405,19 @@ const styles = StyleSheet.create({
     borderRadius: radius.group,
     backgroundColor: color.fillHover,
   },
+  classes: {
+    gap: space[3],
+    paddingHorizontal: size.screenInset,
+    overflow: "hidden",
+  },
+  classLine: { flexDirection: "row", gap: space[2.5] },
+  class: {
+    width: size.classCardWide,
+    height: size.classCard,
+    borderRadius: radius.group,
+    backgroundColor: color.fillHover,
+  },
+  classWide: { width: undefined, flex: 1 },
   ticketNext: { height: size.ticketNext },
   ticketSmall: { height: size.ticketSmall },
   leadCircle: {

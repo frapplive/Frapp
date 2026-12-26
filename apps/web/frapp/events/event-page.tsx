@@ -76,7 +76,7 @@ import { StartNow } from "./start-now";
 import { useMinutesMenu } from "../minutes/minutes-menu";
 import {
   MinutesReadersChip,
-  MinutesReadersOnPaper,
+  MinutesReadersOnTicket,
 } from "../minutes/minutes-readers";
 import type { MeetingMinutes } from "@repo/hooks/use-meetings";
 import { scrollWithin } from "../ui/scroll-within";
@@ -765,6 +765,7 @@ function OpenedTicket({
     >,
     change: (typed: string) => Partial<EventFormDraft>,
   ) => {
+    const on = field === "name" ? "end" : "ticket";
     if (editing) {
       const { problem } = editing;
       return function Changed(at: string) {
@@ -772,6 +773,7 @@ function OpenedTicket({
           <InPlaceText
             {...asked}
             at={at}
+            on={on}
             problem={problem?.field === field ? problem.text : null}
             onOpen={editing.clearProblem}
             onCommit={(typed) =>
@@ -784,7 +786,9 @@ function OpenedTicket({
     if (editingSoon) {
       return function ChangedSoon(at: string) {
         return (
-          <InPlaceSoon at={at}>{asked.value || asked.placeholder}</InPlaceSoon>
+          <InPlaceSoon at={at} on={on}>
+            {asked.value || asked.placeholder}
+          </InPlaceSoon>
         );
       };
     }
@@ -859,7 +863,7 @@ function OpenedTicket({
         postedComing || readers === "coming" ? (
           "coming"
         ) : readers ? (
-          <MinutesReadersOnPaper view={readers} />
+          <MinutesReadersOnTicket view={readers} />
         ) : null
       }
     />

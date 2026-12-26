@@ -1,0 +1,87 @@
+/* GENERATED from detail.look.ts. Don't edit: npm run looks:write -w packages/ui */
+@layer components {
+  .ui-detail-row {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-detail-row {
+    width: 100%;
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: var(--fr-spacing-1_5);
+    margin-top: var(--fr-spacing-1_5);
+  }
+  .ui-detail-item {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-detail-item {
+    max-width: 100%;
+    flex-direction: row;
+    align-items: center;
+    gap: var(--fr-spacing-1_5);
+    padding-right: var(--fr-spacing-2);
+    color: var(--fr-color-paper-ink-light-muted);
+  }
+  .ui-detail-item:where(.ui-detail-item--read-long) {
+    width: 100%;
+    align-items: flex-start;
+  }
+  .ui-detail-words {
+    position: relative;
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-detail-words {
+    font-size: var(--fr-text-label);
+    line-height: var(--fr-text-label--line-height);
+    letter-spacing: var(--fr-text-label--letter-spacing);
+    font-weight: var(--fr-text-label--font-weight);
+    flex-shrink: 1;
+    font-weight: var(--fr-font-weight-medium);
+    color: var(--fr-color-paper-ink-light-muted);
+  }
+  .ui-detail-words:where(.ui-detail-words--on-ticket) {
+    color: var(--fr-color-paper-ink-light);
+  }
+  .ui-detail-was {
+    position: relative;
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-detail-was {
+    font-size: var(--fr-text-label);
+    line-height: var(--fr-text-label--line-height);
+    letter-spacing: var(--fr-text-label--letter-spacing);
+    font-weight: var(--fr-text-label--font-weight);
+    flex-shrink: 1;
+    color: var(--fr-color-paper-ink-light-muted);
+    text-decoration-line: line-through;
+  }
+  .ui-detail-was:where(.ui-detail-was--on-ticket) {
+    color: var(--fr-color-paper-ink-light);
+  }
+  .ui-detail-now {
+    position: relative;
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-detail-now {
+    font-size: var(--fr-text-label);
+    line-height: var(--fr-text-label--line-height);
+    letter-spacing: var(--fr-text-label--letter-spacing);
+    font-weight: var(--fr-text-label--font-weight);
+    flex-shrink: 1;
+    font-weight: var(--fr-font-weight-bold);
+    color: var(--fr-color-paper-ink-green-light);
+  }
+}

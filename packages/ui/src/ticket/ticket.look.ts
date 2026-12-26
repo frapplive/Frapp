@@ -1,16 +1,5 @@
+import { cutInEachColour, inEachColour, TICKET_COLOURS } from "../look/colours";
 import { look } from "../look/look";
-
-const COLOURS = [
-  "plain",
-  "amber",
-  "coral",
-  "sky",
-  "pink",
-  "sand",
-  "lime",
-  "teal",
-  "green",
-] as const;
 
 /**
  * An event as a ticket: its hour on a stub in its type's color, a line to tear
@@ -20,9 +9,9 @@ const COLOURS = [
 export const ticketLook = look({
   name: "ticket",
   variants: {
-    color: COLOURS,
-    worn: COLOURS,
-    cut: [...COLOURS, "sheet"],
+    color: TICKET_COLOURS,
+    worn: TICKET_COLOURS,
+    cut: [...TICKET_COLOURS, "sheet"],
     size: ["next", "small"],
     fit: ["narrow"],
     state: ["over"],
@@ -48,28 +37,8 @@ export const ticketLook = look({
         borderBottomLeftRadius: "group",
       },
       when: {
-        color: {
-          plain: { backgroundColor: "ticketStub.plain" },
-          amber: { backgroundColor: "ticketStub.amber" },
-          coral: { backgroundColor: "ticketStub.coral" },
-          sky: { backgroundColor: "ticketStub.sky" },
-          pink: { backgroundColor: "ticketStub.pink" },
-          sand: { backgroundColor: "ticketStub.sand" },
-          lime: { backgroundColor: "ticketStub.lime" },
-          teal: { backgroundColor: "ticketStub.teal" },
-          green: { backgroundColor: "ticketStub.green" },
-        },
-        worn: {
-          plain: { backgroundColor: "ticket.plain" },
-          amber: { backgroundColor: "ticket.amber" },
-          coral: { backgroundColor: "ticket.coral" },
-          sky: { backgroundColor: "ticket.sky" },
-          pink: { backgroundColor: "ticket.pink" },
-          sand: { backgroundColor: "ticket.sand" },
-          lime: { backgroundColor: "ticket.lime" },
-          teal: { backgroundColor: "ticket.teal" },
-          green: { backgroundColor: "ticket.green" },
-        },
+        color: inEachColour("backgroundColor", "ticketStub"),
+        worn: inEachColour("backgroundColor", "ticket"),
         size: {
           next: { width: "ticketStubNext" },
           small: {
@@ -100,76 +69,6 @@ export const ticketLook = look({
         state: { over: { color: "paper.inkLight" } },
       },
     },
-    tear: {
-      base: { width: "ticketTear" },
-      when: {
-        size: {
-          next: { width: "ticketTearNext" },
-          small: { width: "ticketTearSmall" },
-        },
-      },
-    },
-    bite: {
-      base: { width: "full", height: 2 },
-      when: { size: { next: { height: 2.5 }, small: { height: 1.5 } } },
-    },
-    // The line is laid over its box: a browser gives a drawing a height of its
-    // own, which would stretch the ticket.
-    seam: { base: { flex: 1 } },
-    line: {
-      base: {
-        position: "absolute",
-        top: 0,
-        left: 0,
-        width: "full",
-        height: "full",
-      },
-    },
-    tearStub: {
-      base: { fill: "ticketStub.plain" },
-      when: {
-        color: {
-          plain: { fill: "ticketStub.plain" },
-          amber: { fill: "ticketStub.amber" },
-          coral: { fill: "ticketStub.coral" },
-          sky: { fill: "ticketStub.sky" },
-          pink: { fill: "ticketStub.pink" },
-          sand: { fill: "ticketStub.sand" },
-          lime: { fill: "ticketStub.lime" },
-          teal: { fill: "ticketStub.teal" },
-          green: { fill: "ticketStub.green" },
-        },
-        worn: {
-          plain: { fill: "ticket.plain" },
-          amber: { fill: "ticket.amber" },
-          coral: { fill: "ticket.coral" },
-          sky: { fill: "ticket.sky" },
-          pink: { fill: "ticket.pink" },
-          sand: { fill: "ticket.sand" },
-          lime: { fill: "ticket.lime" },
-          teal: { fill: "ticket.teal" },
-          green: { fill: "ticket.green" },
-        },
-      },
-    },
-    tearBody: {
-      base: { fill: "ticket.plain" },
-      when: {
-        cut: {
-          plain: { fill: "ticket.plain" },
-          amber: { fill: "ticket.amber" },
-          coral: { fill: "ticket.coral" },
-          sky: { fill: "ticket.sky" },
-          pink: { fill: "ticket.pink" },
-          sand: { fill: "ticket.sand" },
-          lime: { fill: "ticket.lime" },
-          teal: { fill: "ticket.teal" },
-          green: { fill: "ticket.green" },
-          sheet: { fill: "paper.sheet" },
-        },
-      },
-    },
-    holes: { base: { stroke: "paper.inkMuted", opacity: "disabled" } },
     body: {
       base: {
         flex: 1,
@@ -183,15 +82,7 @@ export const ticketLook = look({
       },
       when: {
         cut: {
-          plain: { paper: "ticket.plain" },
-          amber: { paper: "ticket.amber" },
-          coral: { paper: "ticket.coral" },
-          sky: { paper: "ticket.sky" },
-          pink: { paper: "ticket.pink" },
-          sand: { paper: "ticket.sand" },
-          lime: { paper: "ticket.lime" },
-          teal: { paper: "ticket.teal" },
-          green: { paper: "ticket.green" },
+          ...cutInEachColour,
           // Flat, as the strip it tears along is drawn.
           sheet: { backgroundColor: "paper.sheet" },
         },

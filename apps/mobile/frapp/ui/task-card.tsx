@@ -180,7 +180,7 @@ export function BoxPress({
 }
 
 /** The press over a card's gold button, and the reason a greyed one gives. */
-function TakePress({
+export function TakePress({
   take: { track, label, unmet, pending, onPress },
   onHold,
 }: {

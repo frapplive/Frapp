@@ -47,6 +47,7 @@ const TYPE_ROLES = new Set([
   "hour",
   "hour-large",
   "title",
+  "answer",
   "body-large",
   "body",
   "label",

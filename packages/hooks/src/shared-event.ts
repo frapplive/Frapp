@@ -29,13 +29,11 @@ export interface SharedEventShown extends SharedRecordShown {
 export function useSharedEvent(eventId: string): SharedEventShown {
   const read = useRecordMention({ kind: "event", id: eventId });
   const shown = sharedRecordShown("event", read.data);
-  const live = useEvent(shown.state === "ok" ? eventId : "");
+  const live = useEventAsPosted(shown.state === "ok" ? eventId : "");
   if (shown.state !== "ok") return { ...shown, event: null };
-  const event = live.data
-    ? eventPayloadOf({ ...live.data, event_id: eventId })
-    : null;
+  const { event, gone } = live;
   if (event) return { ...shown, event };
-  if (statusOf(live.error) === 404) {
+  if (gone) {
     return {
       state: "removed",
       title: RECORD_MENTION_REMOVED_LABELS.event,
@@ -44,4 +42,19 @@ export function useSharedEvent(eventId: string): SharedEventShown {
     };
   }
   return { ...shown, state: "loading", event: null };
+}
+
+/**
+ * An event known only by its id, as a posted one is: what its card is drawn
+ * from, once it is read. `gone` when there is none, or none for this reader.
+ */
+export function useEventAsPosted(eventId: string): {
+  event: EventPayload | null;
+  gone: boolean;
+} {
+  const { data, error } = useEvent(eventId);
+  return {
+    event: data ? eventPayloadOf({ ...data, event_id: eventId }) : null,
+    gone: statusOf(error) === 404,
+  };
 }

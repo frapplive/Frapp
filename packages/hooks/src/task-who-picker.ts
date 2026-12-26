@@ -1,53 +1,26 @@
 /**
- * The Who picker's rules, for web's popover (`apps/web/components/tasks/
- * who-picker.tsx`) and the phone's Assign to sheet (`apps/mobile/components/
- * tasks/who-picker-sheet.tsx`) alike (Paul, 2026-11-18; `spec/behavior/
- * tasks.md` § The Who picker). One copy, because the two apps drifting apart on what a
- * tick means is how the same pick would make different tasks.
+ * Who a task can be given to, for every picker that asks (`useTaskWho`,
+ * `task-who-finder.ts`) and every line that says it (`spec/behavior/
+ * tasks.md` § The Who picker).
  *
  * The chapter reads as a tree: everyone in it at the top, then its roles
  * (under their tiers, in the chapter's order, then roles outside every tier)
- * and its groups, down to the people in each. People are a tick each; a role
- * or group is ticked whole. Once more than one person is in, the pick says
- * whether each of them does it (a copy each) or one of them claims it (Up for
- * grabs).
+ * and its groups, down to the people in each.
  *
  * Every member is listed. Whom "everyone" means is the roles' Tasks switches'
  * to say (`@repo/validation`'s `role-inclusion`, #8816), the rule
  * `TaskAudienceReader` holds in the API: the chapter leaves out whoever holds
  * a role with Tasks off or no base role, a class and a tier leave out the
- * first of those, and a role or a person ticked is reached whatever the
+ * first of those, and a role or a person picked is reached whatever the
  * switches say.
  *
- * Pure, with no React and no request: each app reads the chapter with its own
- * hooks and hands the rows to {@link buildWhoDirectory}. The value is a
- * `TaskWho` (`@repo/validation`), which also turns it into the create
- * (`taskWhoRequest`). Every word for a pick comes from `TASK_AUDIENCE_COPY`.
- *
- * ## What a tick does
- *
- * Whatever the value is (the chapter, a role, a group, a list), the ticks
- * read it as the members it reaches.
- *
- * - Ticking a person adds them; unticking one takes them out, so unticking a
- *   member of a ticked role, group or the chapter narrows to a list of the
- *   rest. Everyone the chapter means, ticked one by one, is the chapter.
- * - Ticking a role or group while the pick is the chapter switches to it: the
- *   tree narrows from the chapter down. Ticked from nothing, or from some of
- *   its own members, it becomes that role or group, kept as itself so a
- *   committee's task follows who's in it when someone claims it. Ticked
- *   beside other people, it adds its members to the list.
- * - Unticking a role or group that is the pick clears it; unticking one whose
- *   members are all in a wider pick takes them out of it.
- * - A role or group that reaches nobody can't be ticked.
- * - The mode (each or someone) belongs to the picker, not to one value: one
- *   person has none, so the picker holds the last mode
- *   ({@link pickerMode}) and every toggle takes it, and going down to one
- *   person and back up keeps it.
+ * Pure, with no React and no request: `useWhoDirectory` reads the chapter and
+ * hands the rows to {@link buildWhoDirectory}. A pick is a `TaskWho`
+ * (`@repo/validation`), which also turns it into the create
+ * (`taskWhoRequest`). Every word for one comes from `TASK_AUDIENCE_COPY`.
  */
 
 import { memberLabel } from "./display-names";
-import { matchesWordStarts } from "./fuzzy-match";
 import {
   byDisplayOrder,
   normalizeTieredRoles,
@@ -61,7 +34,6 @@ import {
   isEveryoneRole,
   leftOutEntries,
   leftOutOf,
-  normalizeTaskWho,
   parseTaskFollower,
   roleColorOrNull,
   taskWhoAdded,
@@ -70,7 +42,7 @@ import {
   type TaskWhoTarget,
 } from "@repo/validation";
 
-/** One member the picker can tick. */
+/** One member a task can be given to. */
 interface WhoPerson {
   userId: string;
   /** Their name, or the shared fallback ("Member 2f4a1c") when they set none. */
@@ -179,24 +151,6 @@ export const ROLES_HEADING = "Roles";
 export const CLASSES_HEADING = "Classes and majors";
 /** The row at the top of the tree. */
 export const EVERYONE_IN_CHAPTER = TASK_AUDIENCE_COPY.everyoneIn("the chapter");
-
-/** The words on the picker's controls, beside `TASK_AUDIENCE_COPY`'s. */
-export const WHO_PICKER_COPY = {
-  title: "Assign to",
-  search: "Search people, roles and classes",
-  searchPeople: "Search people",
-  people: "People",
-  rolesAndClasses: "Roles and classes",
-  each: "Each does it",
-  someone: "One claims it",
-  you: "you",
-  loading: "Loading your chapter…",
-  noMatch: "Nothing matches that search.",
-  setsFailed: "Couldn't load your chapter's roles and classes.",
-  peopleFailed: "Couldn't load your chapter's members.",
-  noSets: "Your chapter has no roles or classes to pick yet.",
-  noPeople: "No one else is in your chapter yet.",
-} as const;
 
 /**
  * The directory from the chapter's reads. `members` (`GET /v1/members`) says
@@ -408,7 +362,7 @@ function targetMemberIds(
   }
 }
 
-/** The people a value ticks, in order. */
+/** The people a value reaches, in order. */
 export function tickedIds(
   who: TaskWho | null,
   directory: WhoDirectory,
@@ -421,165 +375,6 @@ export function tickedIds(
 /** How many people a value reaches. */
 function whoCount(who: TaskWho | null, directory: WhoDirectory): number {
   return tickedIds(who, directory).length;
-}
-
-/** Each does it (a copy each), or one of them claims it (Up for grabs). */
-export type WhoMode = "each" | "someone";
-
-/** A value's own mode; one person (or nobody) reads as "each". */
-function whoMode(who: TaskWho | null): WhoMode {
-  return who?.kind === "someone" ? "someone" : "each";
-}
-
-/** Whether a value is more than one person, so the mode means something. */
-function isGroupWho(who: TaskWho | null): boolean {
-  return !!who && who.kind !== "person";
-}
-
-/**
- * The mode the picker shows and toggles with: the value's own once it is
- * more than one person, otherwise the one the picker held from before, so
- * going down to one person and back up keeps the answer.
- */
-export function pickerMode(who: TaskWho | null, held: WhoMode): WhoMode {
-  return isGroupWho(who) ? whoMode(who) : held;
-}
-
-/** A value with its mode set; one person has none. */
-export function withMode(who: TaskWho | null, mode: WhoMode): TaskWho | null {
-  if (!who || who.kind === "person") return who;
-  return { kind: mode, target: who.target };
-}
-
-function isPickedSet(
-  who: TaskWho | null,
-  kind: "role" | "group" | "tier" | "chapter",
-  id?: string,
-): boolean {
-  if (!who || who.kind === "person") return false;
-  const { target } = who;
-  if (target.kind !== kind) return false;
-  return kind === "chapter" || ("id" in target && target.id === id);
-}
-
-/**
- * A set of people as a value: nobody is null, one is that person, exactly
- * whom a task for everyone reaches (more than one) is the chapter, otherwise
- * those people.
- */
-export function whoFromIds(
-  ids: readonly string[],
-  mode: WhoMode,
-  directory: WhoDirectory,
-): TaskWho | null {
-  const unique = [...new Set(ids)];
-  if (
-    unique.length > 1 &&
-    unique.length === directory.everyoneIds.length &&
-    directory.everyoneIds.every((id) => unique.includes(id))
-  ) {
-    return { kind: mode, target: { kind: "chapter" } };
-  }
-  return normalizeTaskWho({
-    kind: mode,
-    target: { kind: "people", userIds: unique },
-  });
-}
-
-/** A tick's three states: on, partly on (some of a set), off. */
-export type Tick = "all" | "some" | "none";
-
-function tickOf(members: readonly string[], ticked: ReadonlySet<string>): Tick {
-  if (members.length === 0) return "none";
-  const on = members.filter((id) => ticked.has(id)).length;
-  return on === 0 ? "none" : on === members.length ? "all" : "some";
-}
-
-/** "Everyone in the chapter": on, partly on, or off. */
-export function chapterTick(
-  who: TaskWho | null,
-  directory: WhoDirectory,
-): Tick {
-  if (isPickedSet(who, "chapter")) return "all";
-  return tickOf(directory.everyoneIds, new Set(tickedIds(who, directory)));
-}
-
-/** A role's or group's tick: all of its members in, some, or none. */
-export function setTick(
-  who: TaskWho | null,
-  set: WhoSet,
-  directory: WhoDirectory,
-): Tick {
-  return tickOf(set.memberIds, new Set(tickedIds(who, directory)));
-}
-
-/** Whether one person is ticked. */
-export function personTicked(
-  who: TaskWho | null,
-  userId: string,
-  directory: WhoDirectory,
-): boolean {
-  return tickedIds(who, directory).includes(userId);
-}
-
-/** Tick or untick one person. */
-export function togglePerson(
-  who: TaskWho | null,
-  userId: string,
-  mode: WhoMode,
-  directory: WhoDirectory,
-): TaskWho | null {
-  const ids = tickedIds(who, directory);
-  return whoFromIds(
-    ids.includes(userId) ? ids.filter((id) => id !== userId) : [...ids, userId],
-    mode,
-    directory,
-  );
-}
-
-/** Tick everyone in the chapter, or untick it when it is all ticked. */
-export function toggleChapter(
-  who: TaskWho | null,
-  mode: WhoMode,
-  directory: WhoDirectory,
-): TaskWho | null {
-  return chapterTick(who, directory) === "all"
-    ? null
-    : { kind: mode, target: { kind: "chapter" } };
-}
-
-/**
- * Tick or untick a role or group as a whole (the rules in this file's
- * header): nobody in it does nothing; the pick itself clears; from the
- * chapter it switches to it; from nothing or some of its own members it
- * becomes it; all of it inside a wider pick takes its members out; beside
- * other people it adds its members.
- */
-export function toggleSet(
-  who: TaskWho | null,
-  set: WhoSet,
-  mode: WhoMode,
-  directory: WhoDirectory,
-): TaskWho | null {
-  if (set.memberIds.length === 0) return who;
-  if (isPickedSet(who, set.kind, set.id)) return null;
-  const asSet: TaskWho = { kind: mode, target: { kind: set.kind, id: set.id } };
-  if (isPickedSet(who, "chapter")) return asSet;
-  const ids = tickedIds(who, directory);
-  const members = new Set(set.memberIds);
-  if (setTick(who, set, directory) === "all") {
-    return whoFromIds(
-      ids.filter((id) => !members.has(id)),
-      mode,
-      directory,
-    );
-  }
-  if (ids.every((id) => members.has(id))) return asSet;
-  return whoFromIds(
-    [...ids, ...set.memberIds.filter((id) => !ids.includes(id))],
-    mode,
-    directory,
-  );
 }
 
 /** A person's name, or the shared fallback for one not on the roster. */
@@ -667,12 +462,4 @@ export function whoHint(
   return who.kind === "someone"
     ? TASK_AUDIENCE_COPY.someoneHint(count)
     : TASK_AUDIENCE_COPY.eachHint(count);
-}
-
-/**
- * Whether a person's, role's or group's name matches a search: every word
- * typed starts a word of it, as the other role and member pickers match.
- */
-export function whoMatches(name: string, query: string): boolean {
-  return matchesWordStarts(name, query);
 }

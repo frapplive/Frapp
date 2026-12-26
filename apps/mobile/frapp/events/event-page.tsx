@@ -49,7 +49,7 @@ import { BACK_LINE, TICKET_NAME_AWAY, useTopName } from "../ui/way-back";
 import { useMinutesFailureToast } from "../minutes/minutes-editor";
 import {
   MinutesReadersChip,
-  MinutesReadersOnPaper,
+  MinutesReadersOnTicket,
 } from "../minutes/minutes-readers";
 import { EmptyLine, ErrorCard } from "../ui/states";
 import { actionFailure, useFailureToast } from "../ui/failure-toast";
@@ -666,7 +666,7 @@ function OpenedTicket({
           postedComing || readers === "coming" ? (
             "coming"
           ) : readers ? (
-            <MinutesReadersOnPaper view={readers} />
+            <MinutesReadersOnTicket view={readers} />
           ) : null
         }
       />

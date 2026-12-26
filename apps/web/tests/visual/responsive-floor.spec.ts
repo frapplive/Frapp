@@ -51,7 +51,10 @@ import { SIGNED_IN, openScreen, useDemoSession } from "./signed-in";
 const FLOOR = 375;
 
 test.describe("dashboard routes hold the 375px floor", () => {
-  test.skip(!SIGNED_IN, "needs a signed-in chapter: APP_WALK=1 or FLOOR_SIGN_IN=1");
+  test.skip(
+    !SIGNED_IN,
+    "needs a signed-in chapter: APP_WALK=1 or FLOOR_SIGN_IN=1",
+  );
   useDemoSession(test);
 
   test.beforeEach(async ({ page }) => {
@@ -59,7 +62,9 @@ test.describe("dashboard routes hold the 375px floor", () => {
   });
 
   for (const route of DASHBOARD_ROUTES) {
-    test(`${route} does not scroll horizontally at ${FLOOR}px`, async ({ page }) => {
+    test(`${route} does not scroll horizontally at ${FLOOR}px`, async ({
+      page,
+    }) => {
       // Signed in, the route under test must be the one that drew, with the
       // shell's <main> on screen: a gate that sent the page elsewhere would
       // measure another page (`openScreen`).
@@ -85,9 +90,17 @@ test.describe("dashboard routes hold the 375px floor", () => {
         // would name an innocent element and advise "scroll it in its own
         // container" at something already doing exactly that.
         const clipped = (el: Element): boolean => {
-          for (let node: Element | null = el; node && node !== main; node = node.parentElement) {
+          for (
+            let node: Element | null = el;
+            node && node !== main;
+            node = node.parentElement
+          ) {
             const overflowX = getComputedStyle(node).overflowX;
-            if (overflowX === "auto" || overflowX === "scroll" || overflowX === "hidden") {
+            if (
+              overflowX === "auto" ||
+              overflowX === "scroll" ||
+              overflowX === "hidden"
+            ) {
               return true;
             }
           }
@@ -115,15 +128,15 @@ test.describe("dashboard routes hold the 375px floor", () => {
         measured.scrollWidth,
         measured.widest
           ? `${route} overflows by ${measured.scrollWidth - FLOOR}px. The widest ` +
-            `element inside <main> is <${measured.widest.tag}> at ` +
-            `${measured.widest.width}px against a ${measured.budget}px budget: ` +
-            `class="${measured.widest.className}". Give it a way to shrink — wrap it, ` +
-            "stack it below `sm`, add `min-w-0`, or scroll it in its own container."
+              `element inside <main> is <${measured.widest.tag}> at ` +
+              `${measured.widest.width}px against a ${measured.budget}px budget: ` +
+              `class="${measured.widest.className}". Give it a way to shrink — wrap it, ` +
+              "stack it below `sm`, add `min-w-0`, or scroll it in its own container."
           : `${route} overflows by ${measured.scrollWidth - FLOOR}px, but every element ` +
-            `inside <main> fits the ${measured.budget}px budget — so the cause is the ` +
-            "shell, not the page. Check the header row, and that the content column " +
-            "still carries `min-w-0`: a flex item without it cannot shrink below its " +
-            "min-content width, which was six of the seven routes in #1142.",
+              `inside <main> fits the ${measured.budget}px budget — so the cause is the ` +
+              "shell, not the page. Check the header row, and that the content column " +
+              "still carries `min-w-0`: a flex item without it cannot shrink below its " +
+              "min-content width, which was six of the seven routes in #1142.",
       ).toBeLessThanOrEqual(FLOOR);
     });
   }
@@ -184,7 +197,10 @@ const WIDE_HEADERS: ReadonlyArray<{
     },
   },
   { name: "Recruitment", open: (page) => page.goto("/rush").then(() => {}) },
-  { name: "the Directory", open: (page) => page.goto("/members").then(() => {}) },
+  {
+    name: "the Directory",
+    open: (page) => page.goto("/members").then(() => {}),
+  },
 ];
 
 test.describe("a page header keeps its title at a phone's width", () => {
@@ -247,7 +263,9 @@ test.describe("a page header keeps its title at a phone's width", () => {
                 Math.min(a.rect.bottom, b.rect.bottom) -
                 Math.max(a.rect.top, b.rect.top);
               if (across > 0.5 && down > 0.5) {
-                overlaps.push(`<${a.tag}> "${a.label}" and <${b.tag}> "${b.label}"`);
+                overlaps.push(
+                  `<${a.tag}> "${a.label}" and <${b.tag}> "${b.label}"`,
+                );
               }
             }
           });
@@ -348,7 +366,10 @@ test.describe("the Directory's search, sort and Filter fit at a phone's width", 
 const NAME_LEAST = 90;
 
 test.describe("rows keep their names at a phone's width", () => {
-  test.skip(!SIGNED_IN, "needs a signed-in chapter: APP_WALK=1 or FLOOR_SIGN_IN=1");
+  test.skip(
+    !SIGNED_IN,
+    "needs a signed-in chapter: APP_WALK=1 or FLOOR_SIGN_IN=1",
+  );
   useDemoSession(test);
 
   test.beforeEach(async ({ page }) => {
@@ -378,17 +399,24 @@ test.describe("rows keep their names at a phone's width", () => {
     });
   }
 
-  test(`a file still says when it changed at ${FLOOR}px`, async ({ page }) => {
+  test(`a file still says which term it is from at ${FLOOR}px`, async ({
+    page,
+  }) => {
     await openScreen(page, "/documents?view=backwork");
-    const terms = page.locator("main").getByText(/^(Spring|Fall) \d{4}/);
+    const terms = page.locator("main").getByText(/(Spring|Fall) \d{4}/);
     await expect(terms.filter({ visible: true }).first()).toBeVisible({
       timeout: 15_000,
     });
   });
 
-  test(`the bell's panel stays in the window at ${FLOOR}px`, async ({ page }) => {
+  test(`the bell's panel stays in the window at ${FLOOR}px`, async ({
+    page,
+  }) => {
     await openScreen(page, "/events");
-    await page.getByRole("button", { name: /^Notifications/ }).first().click();
+    await page
+      .getByRole("button", { name: /^Notifications/ })
+      .first()
+      .click();
     const readAll = page.getByRole("button", { name: "Mark all read" });
     await expect(readAll).toBeVisible();
     const box = await readAll.boundingBox();
@@ -412,7 +440,10 @@ test.describe("rows keep their names at a phone's width", () => {
  * the list opens, fits the window and is left again by its arrow.
  */
 test.describe("Settings opens every page at a phone's width", () => {
-  test.skip(!SIGNED_IN, "needs a signed-in chapter: APP_WALK=1 or FLOOR_SIGN_IN=1");
+  test.skip(
+    !SIGNED_IN,
+    "needs a signed-in chapter: APP_WALK=1 or FLOOR_SIGN_IN=1",
+  );
   useDemoSession(test);
 
   test(`each page opens and is left again at ${FLOOR}px`, async ({ page }) => {
@@ -432,7 +463,9 @@ test.describe("Settings opens every page at a phone's width", () => {
       await expect(title).toHaveText(name);
       await expect(list).toBeHidden();
       // Its own content, once it is in.
-      await expect(window.getByRole("status", { name: /^Loading/ })).toHaveCount(0, {
+      await expect(
+        window.getByRole("status", { name: /^Loading/ }),
+      ).toHaveCount(0, {
         timeout: 15_000,
       });
       const wide = await window.evaluate((node) =>

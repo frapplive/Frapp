@@ -1,25 +1,24 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Fragment, useState } from "react";
+import { Fragment, useState, type ReactNode } from "react";
 import {
   FILE_KIND_WORD,
   RESOURCES_WORDS,
-  documentChangedAt,
+  minutesPlaceName,
   movableFiles,
-  resourceFolderLine,
   placeAudience,
   resourceAudienceOpen,
   mayUploadHere,
   resourcePath,
-  useNowDate,
   type ResourceDocumentRow,
   type ResourcesData,
   type ResourcesPlace,
 } from "@repo/hooks";
 import { fileKind } from "@repo/hooks/document-library";
-import { formatChangedDay } from "@repo/formatting";
 import { moreLabel } from "@repo/validation";
+import { PLACE_PATHS } from "../shell/pages";
 import { cn } from "../ui/cn";
 import { EmptyPlace } from "../ui/empty-place";
 import { FOCUS_CLASS } from "../ui/focus";
@@ -30,119 +29,73 @@ import { Group, Row } from "../ui/row";
 import { LinkButton } from "../ui/section-header";
 import { S } from "../ui/symbol";
 import type { useResourceMenu } from "./resource-menu";
-import { uploadPath } from "./resource-paths";
+import { placePath, uploadPath } from "./resource-paths";
 import {
   AudienceMark,
-  FileLead,
-  FolderLead,
-  DriveMark,
-  ResourceRow,
+  ResourceFileRow,
+  ResourceFolderRow,
 } from "./resource-rows";
 
 /**
- * A folder's row (R4Docs, R4Folder): its name, what it holds, and when
- * something in it last changed. At the first level the line also says who
- * sees it, led by the lock, or the globe on a folder open to the whole
- * chapter (#7891); inside a folder the header says that once, for every row.
+ * Where a page inside Resources is: "Resources / Finance / Receipts", each
+ * step a link back to it and the place itself last. What is said or done
+ * about the whole of it is at the end of the line.
  */
-export function ResourceFolderRow({
-  place,
-  audience,
-  showAudience = true,
-  menu,
-  onOpenPlace,
-  now,
+export function ResourcesPath({
+  steps = [],
+  here,
+  children,
 }: {
-  place: ResourcesPlace;
-  audience: ResourcesData["audience"];
-  showAudience?: boolean;
-  menu: ReturnType<typeof useResourceMenu>;
-  onOpenPlace: (key: string) => void;
-  now: Date;
+  /** What is between Resources and here, outermost first. */
+  steps?: readonly { label: string; href: string }[];
+  here: string;
+  children?: ReactNode;
 }) {
-  const line = resourceFolderLine(
-    place.facts,
-    showAudience ? placeAudience(place, audience) : null,
-  );
+  const above = [
+    { label: RESOURCES_WORDS.resources, href: PLACE_PATHS.resources },
+    ...steps,
+  ];
   return (
-    <ResourceRow
-      entries={menu.folderEntries(place)}
-      lead={<FolderLead name={place.label} />}
-      title={place.label}
-      meta={
-        showAudience && place.folder ? (
-          <>
-            <AudienceMark
-              open={resourceAudienceOpen(place.folder.who_can_see)}
-              className="fr:mr-1 fr:inline fr:align-text-bottom"
-            />
-            {line}
-          </>
-        ) : (
-          line
-        )
-      }
-      when={formatChangedDay(place.facts.changedAt, now)}
-      arrow
-      onOpen={() => onOpenPlace(place.key)}
-    />
-  );
-}
-
-/**
- * The path across the top (R4Folder): "Documents / Committees", each step
- * a link back to it and the place itself last, in plain words.
- */
-function PlacePath({
-  place,
-  onOpenPlace,
-}: {
-  place: ResourcesPlace;
-  onOpenPlace: (key: string | null) => void;
-}) {
-  const steps = resourcePath(place);
-  const link = (label: string, key: string | null) => (
-    <button
-      type="button"
-      onClick={() => onOpenPlace(key)}
-      className={cn(
-        "fr:shrink-0 fr:cursor-pointer fr:rounded-chip fr:border-0 fr:bg-transparent fr:p-0 fr:text-label fr:font-semibold fr:text-accent-text fr:hover:underline",
-        FOCUS_CLASS,
-      )}
-    >
-      {label}
-    </button>
-  );
-  return (
-    <nav
-      aria-label={RESOURCES_WORDS.documents}
-      className="fr:min-w-0 fr:flex-1"
-    >
-      <ol className="fr:m-0 fr:flex fr:min-w-0 fr:list-none fr:items-center fr:gap-2 fr:overflow-hidden fr:p-0 fr:text-label">
-        <li className="fr:flex fr:shrink-0">
-          {link(RESOURCES_WORDS.documents, null)}
-        </li>
-        {steps.map((step, at) => (
-          <Fragment key={step.key}>
-            <li aria-hidden="true" className="fr:text-text-faint">
-              /
-            </li>
-            <li className="fr:flex fr:min-w-0">
-              {at === steps.length - 1 ? (
-                <span
-                  aria-current="page"
-                  className="fr:truncate fr:font-semibold fr:text-text"
+    <div className="fr:flex fr:min-h-control fr:shrink-0 fr:flex-wrap fr:items-center fr:gap-x-3 fr:gap-y-1">
+      <nav
+        aria-label={RESOURCES_WORDS.resources}
+        className="fr:max-w-full fr:min-w-0 fr:grow"
+      >
+        <ol className="fr:m-0 fr:flex fr:min-w-0 fr:list-none fr:items-center fr:gap-2 fr:overflow-hidden fr:p-0 fr:text-label">
+          {above.map(({ label, href }) => (
+            <Fragment key={href}>
+              <li className="fr:flex fr:shrink-0">
+                <Link
+                  href={href}
+                  className={cn(
+                    "fr:rounded-chip fr:font-semibold fr:text-accent-text fr:no-underline fr:hover:underline",
+                    FOCUS_CLASS,
+                  )}
                 >
-                  {step.label}
-                </span>
-              ) : (
-                link(step.label, step.key)
-              )}
-            </li>
-          </Fragment>
-        ))}
-      </ol>
-    </nav>
+                  {label}
+                </Link>
+              </li>
+              <li aria-hidden="true" className="fr:text-text-faint">
+                /
+              </li>
+            </Fragment>
+          ))}
+          <li className="fr:flex fr:min-w-0">
+            <span
+              aria-current="page"
+              className="fr:truncate fr:font-semibold fr:text-text"
+            >
+              {here}
+            </span>
+          </li>
+        </ol>
+      </nav>
+      {children ? (
+        <div className="fr:flex fr:min-w-0 fr:items-center fr:gap-3">
+          {children}
+        </div>
+      ) : null}
+    </div>
   );
 }
 
@@ -158,13 +111,11 @@ export function ResourcesPlaceHead({
   place,
   data,
   menu,
-  onOpenPlace,
   onSelect,
 }: {
   place: ResourcesPlace;
   data: ResourcesData;
   menu: ReturnType<typeof useResourceMenu>;
-  onOpenPlace: (key: string | null) => void;
   /** Turns select mode on in this place. */
   onSelect?: () => void;
 }) {
@@ -178,45 +129,47 @@ export function ResourcesPlaceHead({
     });
   }
   return (
-    <div className="fr:flex fr:min-h-control fr:shrink-0 fr:items-center fr:gap-3">
-      <PlacePath place={place} onOpenPlace={onOpenPlace} />
+    <ResourcesPath
+      steps={resourcePath(place)
+        .slice(0, -1)
+        .map((at) => ({ label: minutesPlaceName(at), href: placePath(at) }))}
+      here={minutesPlaceName(place)}
+    >
       {audience ? (
-        <span className="fr:flex fr:shrink-0 fr:items-center fr:gap-1 fr:text-meta fr:text-text-muted">
+        <span className="fr:flex fr:min-w-0 fr:items-center fr:gap-1 fr:text-meta fr:text-text-muted">
           {place.folder ? (
             <AudienceMark
               open={resourceAudienceOpen(place.folder.who_can_see)}
             />
           ) : null}
-          {audience}
+          <span className="fr:truncate">{audience}</span>
         </span>
       ) : null}
-      <MoreMenu size="small" label={moreLabel(place.label)} entries={entries} />
-    </div>
+      <MoreMenu
+        size="small"
+        label={moreLabel(minutesPlaceName(place))}
+        entries={entries}
+      />
+    </ResourcesPath>
   );
 }
 
-/**
- * What a folder holds (R4Folder, R4Inside's list): its folders, then its
- * files, each file saying its kind and when it changed.
- */
+/** What a folder holds: its folders, then its files. */
 export function ResourcesPlaceList({
   place,
   data,
   menu,
-  onOpenPlace,
   selecting = false,
   onDoneSelecting,
 }: {
   place: ResourcesPlace;
   data: ResourcesData;
   menu: ReturnType<typeof useResourceMenu>;
-  onOpenPlace: (key: string | null) => void;
   /** Select mode: each movable file takes a tick, and Move moves them. */
   selecting?: boolean;
   onDoneSelecting?: () => void;
 }) {
   const router = useRouter();
-  const now = useNowDate();
   const index = data.index!;
   if (selecting) {
     return (
@@ -247,20 +200,15 @@ export function ResourcesPlaceList({
           place={inside}
           audience={data.audience}
           showAudience={false}
-          menu={menu}
-          onOpenPlace={onOpenPlace}
-          now={now}
+          entries={menu.folderEntries(inside)}
         />
       ))}
       {place.files.map((doc) => (
-        <ResourceRow
+        <ResourceFileRow
           key={doc.id}
+          doc={doc}
+          showDrive
           entries={menu.fileEntries(index, doc)}
-          lead={<FileLead doc={doc} />}
-          title={doc.title}
-          titleMark={doc.drive_file_id ? <DriveMark /> : undefined}
-          meta={FILE_KIND_WORD[fileKind(doc)]}
-          when={formatChangedDay(documentChangedAt(doc), now)}
           onOpen={() => menu.openFile(doc)}
         />
       ))}

@@ -87,6 +87,7 @@ const RESOLVE: {
   flexWrap: asIs,
   flex: asIs,
   flexGrow: asIs,
+  flexShrink: asIs,
   alignItems: asIs,
   alignSelf: asIs,
   justifyContent: asIs,

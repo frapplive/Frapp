@@ -4,8 +4,11 @@ import { color, radius, size, space, text } from "@repo/theme/phone";
 import { pressTag } from "./press-name";
 import { touchReach } from "./touch";
 
-/** `row` is 32 tall, under a name in a list; `stage` is 44, what a screen is for. */
-type AnswerPillsSize = "row" | "stage";
+/**
+ * `row` is 32 tall, under a name in a list; `stage` is 44, what a screen is
+ * for; `reply` is 44 too, to a question Frapp asks in a conversation.
+ */
+type AnswerPillsSize = "row" | "stage" | "reply";
 
 const ROW_REACH = touchReach(size.controlSmall);
 
@@ -36,11 +39,16 @@ export function AnswerPills<T extends string>({
   size?: AnswerPillsSize;
 }) {
   const stage = step === "stage";
+  const small = step === "row";
   return (
     <View
       accessibilityRole="radiogroup"
       accessibilityLabel={label}
-      style={[styles.pills, stage && styles.pillsStage]}
+      style={[
+        styles.pills,
+        !small && styles.pillsLarge,
+        stage && styles.pillsStage,
+      ]}
     >
       {options.map(({ answer, label: words, picked }) => (
         <Pressable
@@ -49,7 +57,7 @@ export function AnswerPills<T extends string>({
           accessibilityRole="radio"
           accessibilityLabel={words}
           accessibilityState={{ checked: picked }}
-          hitSlop={stage ? undefined : ROW_REACH}
+          hitSlop={small ? ROW_REACH : undefined}
           onPress={() => {
             if (picked) return;
             selectionHaptic();
@@ -57,6 +65,7 @@ export function AnswerPills<T extends string>({
           }}
           style={({ pressed }) => [
             styles.pill,
+            !small && styles.pillLarge,
             stage && styles.pillStage,
             pressed && !picked && styles.pressed,
             picked && styles.picked,
@@ -65,7 +74,7 @@ export function AnswerPills<T extends string>({
           <Text
             numberOfLines={1}
             style={[
-              stage ? styles.labelStage : styles.label,
+              small ? styles.label : styles.labelLarge,
               picked && styles.labelPicked,
             ]}
           >
@@ -79,7 +88,8 @@ export function AnswerPills<T extends string>({
 
 const styles = StyleSheet.create({
   pills: { flexDirection: "row", flexWrap: "wrap", gap: space[1.5] },
-  pillsStage: { justifyContent: "center", gap: space[2.5] },
+  pillsLarge: { gap: space[2.5] },
+  pillsStage: { justifyContent: "center" },
   // At least its height, never fixed: the words grow with the text size.
   pill: {
     minHeight: size.controlSmall,
@@ -89,10 +99,11 @@ const styles = StyleSheet.create({
     borderRadius: radius.button,
     backgroundColor: color.fillControl,
   },
-  pillStage: { minHeight: size.controlLarge, minWidth: STAGE_WIDTH },
+  pillLarge: { minHeight: size.controlLarge, paddingHorizontal: space[4] },
+  pillStage: { minWidth: STAGE_WIDTH },
   pressed: { backgroundColor: color.fillControlPressed },
   picked: { backgroundColor: color.mainButton },
   label: { ...text("label", "bold"), color: color.text },
-  labelStage: { ...text("body", "bold"), color: color.text },
+  labelLarge: { ...text("body", "bold"), color: color.text },
   labelPicked: { color: color.onMainButton },
 });

@@ -319,16 +319,16 @@ export function MinutesReadersChip({
 }
 
 /** The same on the event's ticket, which holds its place until it is read. */
-export function MinutesReadersOnPaper({ view }: { view: MinutesReadersView }) {
-  return <ReadersChip view={view} onPaper />;
+export function MinutesReadersOnTicket({ view }: { view: MinutesReadersView }) {
+  return <ReadersChip view={view} onTicket />;
 }
 
 function ReadersChip({
   view,
-  onPaper = false,
+  onTicket = false,
 }: {
   view: MinutesReadersView;
-  onPaper?: boolean;
+  onTicket?: boolean;
 }) {
   const anchor = useRef<View>(null);
   const [at, setAt] = useState<Box | null>(null);
@@ -336,9 +336,9 @@ function ReadersChip({
   return (
     <>
       <View ref={anchor} collapsable={false} style={styles.anchor}>
-        {onPaper ? (
+        {onTicket ? (
           <Pressable
-            {...pressTag("minutes-readers: on paper")}
+            {...pressTag("minutes-readers: on ticket")}
             accessibilityRole="button"
             accessibilityLabel={view.name}
             accessibilityState={{ expanded: at !== null }}
@@ -348,8 +348,9 @@ function ReadersChip({
           >
             <PaperChip
               size="small"
+              on="ticket"
               word={view.name}
-              lead={<AudienceMark open={view.open} tint={paper.inkMuted} />}
+              lead={<AudienceMark open={view.open} tint={paper.inkLight} />}
             />
           </Pressable>
         ) : (

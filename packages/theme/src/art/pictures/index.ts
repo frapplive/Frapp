@@ -7,7 +7,6 @@ import { camera } from "./camera";
 import { columns } from "./columns";
 import { compass } from "./compass";
 import { door } from "./door";
-import { drawer } from "./drawer";
 import { frame } from "./frame";
 import { gavel } from "./gavel";
 import { house } from "./house";
@@ -15,6 +14,7 @@ import { keyRack } from "./key-rack";
 import { keys } from "./keys";
 import { lamp } from "./lamp";
 import { lanyard } from "./lanyard";
+import { library } from "./library";
 import { mailbox } from "./mailbox";
 import { mugs } from "./mugs";
 import { nameTag } from "./name-tag";
@@ -41,7 +41,6 @@ export const PICTURES = {
   columns,
   compass,
   door,
-  drawer,
   frame,
   gavel,
   house,
@@ -49,6 +48,7 @@ export const PICTURES = {
   keys,
   lamp,
   lanyard,
+  library,
   mailbox,
   mugs,
   nameTag,

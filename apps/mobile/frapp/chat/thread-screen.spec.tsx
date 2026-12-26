@@ -376,6 +376,7 @@ import { setRecorder } from "@repo/observability/identified-posthog";
 import { recordRows } from "@repo/observability/testing/recorded-rows";
 import { startTapTiming } from "@/lib/notifications/tap-timing";
 import { ThreadScreen } from "@/frapp/chat/thread-screen";
+import { AskCardForms } from "@/frapp/ask/ask-card-forms";
 import { JumpLine } from "@/frapp/chat/timeline";
 import { channelPath } from "@/frapp/shell/places";
 import { TopPlace } from "@/frapp/ui/top-name";
@@ -686,7 +687,9 @@ describe("a thread on the phone", () => {
     await draw();
     const text = screenText(tree!);
     // Its title is the first message's first line (#7602).
-    expect(tree!.root.findByType(TopPlace).props.title).toBe(
+    // A suggestion under a reply opens its form over all of it.
+    const forms = tree!.root.findByType(AskCardForms);
+    expect(forms.findByType(TopPlace).props.title).toBe(
       "Who's driving Friday?",
     );
     expect(labelled("Back to # general").length).toBeGreaterThan(0);

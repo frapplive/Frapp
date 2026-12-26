@@ -143,7 +143,8 @@ describe("what a member sees", () => {
       "href",
       "/documents?document=d1",
     );
-    expect(list.getByText("PDF")).toBeTruthy();
+    // On its tile and in words.
+    expect(list.getAllByText("PDF")).toHaveLength(2);
     expect(list.getByText("Minutes · December 13")).toBeTruthy();
     expect(list.getByRole("button", { name: "Venue options" })).toBeTruthy();
     expect(list.getByText("You don't have access")).toBeTruthy();

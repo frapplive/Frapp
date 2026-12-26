@@ -99,6 +99,26 @@ export function formatEventWhen(
 }
 
 /**
+ * An event's day with no hours beside it, for a ticket whose stub has them:
+ * "Saturday, January 2", or a span's first and last day.
+ */
+export function formatEventDay(
+  event: EventWhenFields,
+  now: Date = new Date(),
+): string | null {
+  if (eventTiming(event) === "timed") {
+    return formatWeekdayDay(event.start_time, now);
+  }
+  const days = datedDays(event);
+  if (!days) return null;
+  const [first, last] = days;
+  const opens = formatWeekdayDay(first, now);
+  return eventDaySpan(event) > 1
+    ? `${opens} – ${formatWeekdayDay(last, now)}`
+    : opens;
+}
+
+/**
  * The full date, no relative words (a record's details, a search result):
  * {@link formatDayTimeRange} for a timed event; `"Friday, November 6 · All
  * day"`, or `"Thursday, January 22 – Thursday, February 12"` for a span.
@@ -110,13 +130,9 @@ export function formatEventDayTime(
   if (eventTiming(event) === "timed") {
     return formatDayTimeRange(event.start_time, event.end_time, now);
   }
-  const days = datedDays(event);
-  if (!days) return null;
-  const [first, last] = days;
-  if (eventDaySpan(event) > 1) {
-    return `${formatWeekdayDay(first, now)} – ${formatWeekdayDay(last, now)}`;
-  }
-  return `${formatWeekdayDay(first, now)} · ${eventDatedWord(event)}`;
+  const day = formatEventDay(event, now);
+  if (!day || eventDaySpan(event) > 1) return day;
+  return `${day} · ${eventDatedWord(event)}`;
 }
 
 /**
