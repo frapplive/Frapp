@@ -163,6 +163,14 @@ export const color = {
   warnWash: "rgba(242, 192, 99, 0.1)",
   warnEdge: "rgba(242, 192, 99, 0.34)",
   badWash: "rgba(255, 156, 156, 0.1)",
+  /**
+   * A small round button that holds an answer: yes, if needed, no (#9181).
+   * Stronger than the washes, which fill something wider: at 32 across a wash
+   * reads as the button at rest.
+   */
+  okHeld: "rgba(75, 194, 98, 0.24)",
+  warnHeld: "rgba(242, 192, 99, 0.2)",
+  plainHeld: "rgba(255, 255, 255, 0.2)",
   badEdge: "rgba(255, 156, 156, 0.34)",
 
   /** The one main action on a screen, and the unread count. */
@@ -900,6 +908,12 @@ export const container = {
    * each one four letters.
    */
   propertyFold: 300,
+  /**
+   * A Find a time card puts a time's three answers under it below this: a
+   * conversation squeezed between the list and an open pane, where beside
+   * them the day was cut to a word a line.
+   */
+  answersFold: 240,
   /** A ticket: a long name fits on one line from here. */
   ticketWide: 560,
   /** A ticket too narrow for its picture beside its words. */

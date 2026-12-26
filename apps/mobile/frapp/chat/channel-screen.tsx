@@ -40,6 +40,7 @@ import { useRosterLookups } from "@repo/hooks/use-roster-lookups";
 import {
   conversationTitle,
   useAskPostStage,
+  useConversationReaders,
   useConversationOpenMark,
   useConversationReadCursor,
   otherMemberId,
@@ -123,6 +124,7 @@ import { useComposerMentions } from "./composer-mentions";
 import { Scheduled } from "./scheduled";
 import { useConversationChecks } from "./conversation-checks";
 import { useConversationMenu } from "./conversation-menu";
+import { useOpenFindTimeSchedule } from "./find-time-schedule";
 import { useForward } from "./use-forward";
 import { minutesArrivalRoute } from "../resources/open-file";
 import { ChannelAskStage, useChannelAsk } from "../ask/ask-in-channel";
@@ -131,7 +133,6 @@ import { useMessageActions } from "./message-actions";
 import { TypingRow } from "./typing-row";
 import { useMessageJump } from "@repo/hooks/message-jump";
 import type { RowKit } from "./message-row";
-import { useReaderCount } from "./reader-count";
 import { OverBackgroundContext } from "./over-background";
 import { useReactorsSheet } from "./reactors-sheet";
 import { useRowPeople } from "./row-people";
@@ -376,8 +377,8 @@ function Conversation({
     actionError,
     clearActionError,
   } = chat;
-  // Who can read the conversation, for a poll's "24 of 47 voted".
-  const memberCount = useReaderCount(channel);
+  const readerIds = useConversationReaders(channel);
+  const scheduleFindTime = useOpenFindTimeSchedule(channel, readerIds);
   // Who moved in lately, as room tiles in the chapter's default channel
   // (Cutover 4.2, #6560): drawn from the house's `joined_at`, never stored.
   const movedIn = useMovedIn(
@@ -713,7 +714,8 @@ function Conversation({
           ? null
           : (message, actionType, payload) =>
               void answer(message.id, actionType, payload),
-      memberCount,
+      readerIds,
+      scheduleFindTime,
       openActions,
       heldId,
     }),
@@ -735,7 +737,8 @@ function Conversation({
       capability.isAuditLog,
       takesAnswers,
       answer,
-      memberCount,
+      readerIds,
+      scheduleFindTime,
       openActions,
       heldId,
     ],

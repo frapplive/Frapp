@@ -280,7 +280,7 @@ describe("New event", () => {
     );
   });
 
-  it("opens filled in from a Find a time's Schedule, and posts the event's card in its conversation (#7590)", async () => {
+  it("opens filled in from a Find a time's Make the event, and posts the event's card in its conversation (#7590)", async () => {
     const user = userEvent.setup();
     const onCreated = vi.fn();
     const track = {

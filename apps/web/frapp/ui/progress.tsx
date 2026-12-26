@@ -90,6 +90,9 @@ const BAR_SIZE_CLASSES = { thin: "fr:h-1", thick: "fr:h-2" } as const;
  * How far along something is, as one bar. Drawing only: the figure
  * beside it, or the row it sits in, says it in words.
  *
+ * `then` is a second share after the first, in its own colour, with a thin
+ * gap between the two (a time's yes, then its if needed).
+ *
  * `mark` is a point it has to reach (a vote's quorum): a tick across the bar
  * with its words over it. The words stop short of the bar's ends, so a mark
  * near either is still read whole.
@@ -98,6 +101,7 @@ export function ProgressBar({
   share,
   size = "thin",
   fillClass = "fr:bg-text",
+  then,
   mark,
   className,
 }: {
@@ -105,6 +109,7 @@ export function ProgressBar({
   share: number;
   size?: keyof typeof BAR_SIZE_CLASSES;
   fillClass?: string;
+  then?: { share: number; fillClass: string };
   mark?: { share: number; label: string };
   className?: string;
 }) {
@@ -113,15 +118,25 @@ export function ProgressBar({
       aria-hidden="true"
       data-part="progress-bar"
       className={cn(
-        "fr:block fr:overflow-hidden fr:rounded-bar fr:bg-fill-active",
+        "fr:flex fr:overflow-hidden fr:rounded-bar fr:bg-fill-active",
         BAR_SIZE_CLASSES[size],
         mark ? undefined : className,
       )}
     >
       <span
-        className={cn("fr:block fr:h-full fr:rounded-bar", fillClass)}
+        className={cn("fr:h-full fr:rounded-bar", fillClass)}
         style={{ width: along(share) }}
       />
+      {then && then.share > 0 ? (
+        <span
+          className={cn(
+            "fr:h-full fr:rounded-bar",
+            share > 0 && "fr:ml-px",
+            then.fillClass,
+          )}
+          style={{ width: along(then.share) }}
+        />
+      ) : null}
     </span>
   );
   if (!mark) return bar;

@@ -161,7 +161,9 @@ export function PollCard({
           );
         })}
       </div>
-      <CardLine>{pollCardFacts(payload, tally, kit.memberCount, now)}</CardLine>
+      <CardLine>
+        {pollCardFacts(payload, tally, kit.readerIds?.length ?? null, now)}
+      </CardLine>
       {reason ? (
         <CardLine className="fr:mt-1">
           <span id={reasonId}>{reason}</span>

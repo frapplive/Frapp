@@ -130,10 +130,10 @@ export type ComposerCardControls = {
  * (#6503) and GIF, in web's order and words. Photos wait inside the box over the words (#8179;
  * Paul, 2026-12-17), each going up at once, grey with a ring that fills
  * as it goes, and Send waits for them, as on web; a GIF opens its own
- * sheet and sends as its own message. Poll, Event and Task follow (#7037 and #7090,
- * steps 4g2 and 4g3), by the shared `plusMenuModel`: greyed with its
- * reason, or marked "Draft" while its form keeps one, and opening its form
- * pushed over the conversation. Where a GIF is all the plus holds (a thread's reply), the
+ * sheet and sends as its own message. The form rows follow (Poll, Event, Find
+ * a time and Task), by the shared `plusMenuModel`: greyed with its reason, or
+ * marked "Draft" while its form keeps one, and opening its form pushed over
+ * the conversation. Where a GIF is all the plus holds (a thread's reply), the
  * plus opens the picker itself rather than a menu of one, as web's does.
  *
  * `@` mentions a person or a role and `+` links an event, task or document

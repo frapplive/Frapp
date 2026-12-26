@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
   PLUS_MENU_COMMANDS,
-  PLUS_MENU_CREATE_ROWS,
   PLUS_MENU_ROWS,
   plusCreateContext,
   plusCreateForms,
@@ -159,8 +158,8 @@ describe("plusMenuModel (#3865)", () => {
   });
 });
 
-describe("the trimmed menu (#5772)", () => {
-  it("offers Poll, Event, Find a time (#6335) and Task only; hours and points stay typed-only forms", () => {
+describe("the trimmed menu (#5772, #9181)", () => {
+  it("offers Poll, Event, Find a time and Task only; hours and points stay typed-only forms", () => {
     expect(PLUS_MENU_ROWS).toEqual(["poll", "event", "find_time", "task"]);
     expect(PLUS_MENU_COMMANDS).toEqual(
       expect.arrayContaining(["hours", "points"]),
@@ -169,21 +168,21 @@ describe("the trimmed menu (#5772)", () => {
 });
 
 describe("the new look's plus (R6Composer, #6450 step 3c)", () => {
-  it("offers Poll, Event and Task and nothing else: no Find a time", () => {
-    const model = plusMenuModel(
-      ctx({
-        rows: PLUS_MENU_CREATE_ROWS,
-        forms: plusCreateForms(
-          ["polls:create", "events:create", "tasks:manage", "members:view"],
-          false,
-        ),
-      }),
+  const offered = (permissions: string[]) =>
+    plusMenuModel(ctx({ forms: plusCreateForms(permissions, false) })).rows.map(
+      (row) => row.label,
     );
-    expect(model.rows.map((row) => row.command)).toEqual([
-      "poll",
-      "event",
-      "task",
-    ]);
+
+  it("offers Find a time under Event, to whoever can make one (#9181)", () => {
+    expect(
+      offered([
+        "polls:create",
+        "events:create",
+        "tasks:manage",
+        "members:view",
+      ]),
+    ).toEqual(["Poll", "Event", "Find a time", "Task"]);
+    expect(offered(["polls:create", "members:view"])).toEqual(["Poll"]);
   });
 
   it("offers a chat only chapter Poll alone (#8877)", () => {
@@ -208,8 +207,10 @@ describe("the new look's plus (R6Composer, #6450 step 3c)", () => {
       "loading",
       "loading",
       "loading",
+      "loading",
     ]);
     expect(plusCreateForms(undefined, true).map((f) => f.roleAllows)).toEqual([
+      "unknown",
       "unknown",
       "unknown",
       "unknown",
@@ -231,11 +232,10 @@ describe("what both apps' plus reads (#8917)", () => {
       roleRetryHint: "Reload to try again.",
     });
 
-  it("hands on the app's modules, connection and hint with the board's rows", () => {
+  it("hands on the app's modules, connection and hint", () => {
     expect(
       read({ data: { permissions: ["polls:create"] }, isError: false }),
     ).toEqual({
-      rows: PLUS_MENU_CREATE_ROWS,
       forms: plusCreateForms(["polls:create"], false),
       moduleStatus: "offline",
       isModuleEnabled: isEnabled,

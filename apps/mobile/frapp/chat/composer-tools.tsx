@@ -29,6 +29,7 @@ import { GifPicker } from "./gif-picker";
 const CREATE_SYMBOLS: Record<CreateKind, SymbolName> = {
   poll: "poll",
   event: "event",
+  find_time: "findTime",
   task: "task",
 };
 

@@ -89,6 +89,20 @@ describe('SupabaseChatMessageActionRepository — tenant scope', () => {
     expect(action?.id).toBe(ACTION_B);
   });
 
+  it('findAllActionsOnMessages asks for many messages a hundred at a time', async () => {
+    const others = Array.from(
+      { length: 240 },
+      (_, i) => `0c000000-0000-4000-8000-${String(i).padStart(12, '0')}`,
+    );
+    const rows = await repo.findAllActionsOnMessages(
+      [MESSAGE_A, ...others, MESSAGE_B],
+      'vote',
+    );
+
+    expect(rows.map((row) => row.message_id)).toEqual([MESSAGE_A, MESSAGE_B]);
+    expect(harness.ops).toHaveLength(3);
+  });
+
   it('updateForVote leaves the other chapter action in place', async () => {
     const updated = await harness.expectTenantScoped(CHAPTER_B, () =>
       repo.updateForVote(MESSAGE_B, USER_SHARED, 'vote', {

@@ -2,11 +2,11 @@
 
 import { useCallback, useContext, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import {
-  findTimeSchedule,
-  type FindTimeSchedule,
-} from "@repo/chat-core/find-time-schedule";
+import type { FindTimeSchedule } from "@repo/chat-core/find-time-schedule";
+import { MAKE_FIND_TIME_EVENT_FAILED } from "@repo/chat-core/find-times";
 import type { ChatMessage } from "@repo/chat-core/types";
+import { failureLine } from "@repo/hooks/error-copy";
+import { useMakeFindTimeEvent } from "@repo/hooks/use-find-time-schedule";
 import { CHAT_DETAILS_PANE, ONE_SHOT_ADDRESS_PARAMS } from "@repo/validation";
 import {
   closeAddress,
@@ -18,6 +18,7 @@ import { CHAT_MESSAGE_PARAM, CHAT_THREAD_PARAM } from "@/lib/chat/chat-links";
 import { useOpenChannelDesk } from "../shell/open-channel";
 import { useShellPanel } from "../shell/shell-panel";
 import { PanelBesideContext, useWindowForm } from "../shell/use-window-form";
+import { errorToast } from "../ui/toast";
 import {
   sidePaneFor,
   useMembersShown,
@@ -51,10 +52,13 @@ export type ConversationPanes = ReturnType<typeof useConversationPanes>;
  */
 export function useConversationPanes({
   channel,
+  readerIds,
   direct,
   threads,
 }: {
   channel: ChatChannel;
+  /** Who can read it (`useConversationReaders`). */
+  readerIds: readonly string[] | null;
   direct: boolean;
   /** The conversation offers threads (`channelAllowsThreads`). */
   threads: boolean;
@@ -70,7 +74,7 @@ export function useConversationPanes({
   // gives the middle back, replaces another. A member's card is no pane: it
   // floats beside the name that opened it (`MemberPopout`).
   // A form a card opened (#7590 part 3b) is one of them too.
-  // So is New event from a Find a time's Schedule (#7590).
+  // So is New event from a Find a time card (#7590).
   const [asking, setAsking] = useState<
     AskedPane | { form: OpenForm } | { schedule: FindTimeSchedule } | null
   >(null);
@@ -214,7 +218,7 @@ export function useConversationPanes({
   }
 
   // Read when a card is pressed: the rows' kit must not change with the
-  // address, or every message is drawn again on each move.
+  // address, or every message is drawn again each time.
   const threadOpen = useRef(false);
   useEffect(() => {
     threadOpen.current = threadNamed !== null;
@@ -227,17 +231,19 @@ export function useConversationPanes({
     },
     [openAsked],
   );
-  // A Find a time's Schedule (#6335, #7590): New event filled in from the
-  // card and that time takes the pane as a profile does, from a thread too.
-  const scheduleFindTime = useCallback(
-    (message: ChatMessage, optionId: string) => {
-      const schedule = findTimeSchedule(message, optionId);
-      if (!schedule) return;
+  // A Find a time's Make the event (#6335, #7590): New event filled in from
+  // the card, that time and who is here takes the pane as a profile does,
+  // from a thread too.
+  const scheduleFindTime = useMakeFindTimeEvent({
+    channel,
+    readerIds,
+    open: (schedule) => {
       if (threadOpen.current) closeAddress([CHAT_THREAD_PARAM]);
       openAsked({ schedule });
     },
-    [openAsked],
-  );
+    failed: (error) =>
+      errorToast({ line: failureLine(error, MAKE_FIND_TIME_EVENT_FAILED) }),
+  });
   const openMeeting = useCallback(() => openAsked("meeting"), [openAsked]);
 
   return {

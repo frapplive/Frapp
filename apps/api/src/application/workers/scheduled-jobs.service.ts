@@ -11,6 +11,7 @@ import {
   type NotifyPayload,
 } from '../services/notification.service';
 import { PollService } from '../services/poll.service';
+import { FindTimeEndingService } from '../services/find-time-ending.service';
 import { ChatReportService } from '../services/chat-report.service';
 import { TaskNoticeService } from '../services/task-notice.service';
 import { planNextCopy } from '../services/task-series-schedule';
@@ -301,6 +302,7 @@ export class ScheduledJobsService {
     private readonly eventExcuses: EventExcuseService,
     private readonly taskNotices: TaskNoticeService,
     private readonly rbac: RbacService,
+    private readonly findTimeEndings: FindTimeEndingService,
   ) {}
 
   @ReportedCron(CronExpression.EVERY_HOUR)
@@ -320,6 +322,17 @@ export class ScheduledJobsService {
   @ReportedCron(CronExpression.EVERY_5_MINUTES)
   async handlePollExpirySweep(): Promise<void> {
     await this.sweepExpiredPolls(new Date());
+  }
+
+  /**
+   * Five-minutely, like the poll sweep (#9181). `api_work_due`
+   * (`20261225215802_find_time_endings.sql`) wakes a sleeping API for a card
+   * whose closing time comes; one everyone has answered needs no waking,
+   * since the last answer came through this API minutes ago.
+   */
+  @ReportedCron(CronExpression.EVERY_5_MINUTES)
+  async handleFindTimeEndingSweep(): Promise<void> {
+    await this.sweepFindTimes(new Date());
   }
 
   /**
@@ -820,6 +833,19 @@ export class ScheduledJobsService {
       );
       return false;
     }
+  }
+
+  /**
+   * Ends the Find a time cards whose answers are in (#9181): the event is
+   * made, or whoever posted the card is asked. Which cards those are and what
+   * happens to them is `FindTimeEndingService`'s, which takes its own claim
+   * on each card rather than a dispatch row.
+   */
+  async sweepFindTimes(now: Date): Promise<{ ended: number }> {
+    const cards = await this.repository.findUnendedFindTimes();
+    const { ended } = await this.findTimeEndings.endFinished(cards, now);
+    if (ended > 0) this.logger.log(`find-time sweep: ended ${ended} cards`);
+    return { ended };
   }
 
   /**

@@ -240,7 +240,7 @@ const KIT: RowKit = {
   replay: null,
   jumpTo: vi.fn(),
   act: null,
-  memberCount: null,
+  readerIds: null,
 };
 
 const THREADED = message({

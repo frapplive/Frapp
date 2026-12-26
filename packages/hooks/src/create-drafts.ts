@@ -9,6 +9,10 @@ import {
 } from "react";
 import type { ActionFailure } from "@repo/chat-core/failed-send-notice";
 import {
+  PLUS_MENU_ROWS,
+  type PlusMenuRowCommand,
+} from "@repo/chat-core/plus-menu";
+import {
   dropAllKeptDrafts,
   hasKeptDraft,
   onDropAllKeptDrafts,
@@ -19,10 +23,16 @@ import {
 /**
  * A form the new chat's plus opens (R6Composer; web #6450 step 3c, the
  * phone's #7037): web docks it beside the conversation, the phone pushes it
- * over. The names are `PlusMenuRowCommand`'s (`@repo/chat-core/plus-menu`),
- * written out here because this package doesn't depend on chat-core.
+ * over.
  */
-export type CreateKind = "poll" | "event" | "task";
+export type CreateKind = PlusMenuRowCommand;
+
+/** Whether `kind` (an address's, a pane's) names one of the plus's forms. */
+export function isCreateKind(
+  kind: string | null | undefined,
+): kind is CreateKind {
+  return (PLUS_MENU_ROWS as readonly string[]).includes(kind ?? "");
+}
 
 /**
  * The plus's forms keep their drafts: one per form per
@@ -91,7 +101,7 @@ export function useKeptCreateKinds(
     () => version,
   );
   const kinds = new Set<CreateKind>();
-  for (const kind of ["poll", "event", "task"] as const) {
+  for (const kind of PLUS_MENU_ROWS) {
     if (hasKeptDraft(keyOf(viewerId, channelId, kind))) kinds.add(kind);
   }
   return kinds;
@@ -133,7 +143,7 @@ export function useWaitingCard<C>(
     (next: C | null) => {
       writeKeptDraft(waitingKeyOf(viewerId, channelId), next ?? undefined);
       // Changes half-made to the card that was here don't carry to another.
-      for (const kind of ["poll", "event", "task"] as const) {
+      for (const kind of PLUS_MENU_ROWS) {
         writeKeptDraft(editKeyOf(viewerId, channelId, kind), undefined);
       }
       changed();
