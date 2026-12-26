@@ -7,14 +7,7 @@ import {
 import { albumFaces, albumWhen } from "@repo/hooks/album-look";
 import type { CoverInHand } from "@repo/hooks/use-change-cover";
 import { albumLockWord, albumPeopleLabel, moreLabel } from "@repo/validation";
-import {
-  color,
-  coverShade,
-  opacity,
-  size,
-  space,
-  text,
-} from "@repo/theme/phone";
+import { color, opacity, size, space, text } from "@repo/theme/phone";
 import { AboutMark } from "../ui/about-mark";
 import { emojiText } from "../ui/emoji";
 import { Face, FaceStack } from "../ui/face";
@@ -41,9 +34,9 @@ export function AlbumLock({ album }: { album: PhotoAlbum }) {
 
 /**
  * The top of an album (Paul, 2026-12-25, "Poster"): its cover across the
- * screen, as your photo is on your Profile, with the album's name, when it
- * was and who added its photos on its foot. While a new cover is dragged
- * into place it is drawn here, and the name steps back.
+ * screen, with the album's name, when it was and who added its photos on its
+ * foot. While a new cover is dragged into place it is drawn here, and the
+ * name steps back.
  */
 export function AlbumPoster({
   album,
@@ -59,7 +52,6 @@ export function AlbumPoster({
   const when = albumWhen(album);
   return (
     <Poster
-      shade={coverShade.poster}
       over={
         <View
           pointerEvents={inHand ? "none" : "box-none"}

@@ -50,7 +50,9 @@ type TextToken =
   | "accent-on-primary"
   | "on-face"
   | "house-gold"
-  | "paper-ink-light";
+  | "paper-ink-light"
+  | "paper-ink"
+  | "paper-ink-muted";
 
 export type ContrastPair = ColorContrastPair<TextToken>;
 
@@ -88,6 +90,17 @@ for (const [on, paint] of [
   ["the month's band, far end", paper.coralEnd],
 ] as const) {
   add("Today, on the calendar", "paper-ink-light", paper.inkLight, on, [paint]);
+}
+
+// Someone's name card: its words, its corner button, and the arrow of a status
+// that opens, on the sheet from end to end and on a role's label.
+for (const [on, stack] of [
+  ["a sheet, lit", [paper.sheet]],
+  ["a sheet, far end", [paper.sheetEnd]],
+  ["a label on a sheet's far end", [paper.sheetEnd, paper.label]],
+] as const) {
+  add("A name card's words", "paper-ink", paper.ink, on, stack);
+  add("A name card's quieter words", "paper-ink-muted", paper.inkMuted, on, stack);
 }
 
 // What is read, on each solid surface.

@@ -37,7 +37,10 @@ export const OWN_PROFILE_WORDS = {
   settings: "Settings",
   /** The web Profile's gear, whose rows are you; Settings is the account menu's. */
   profileSettings: "Profile settings",
-  about: "About",
+  /** Over your facts, on your Profile. */
+  about: "About you",
+  /** The bar's own button on your Profile. */
+  edit: "Edit",
   points: "Points",
   hours: "Hours",
   cancel: "Cancel",
@@ -48,8 +51,6 @@ export const OWN_PROFILE_WORDS = {
   onlyYou: "Only you",
   roles: "Roles",
   addRole: "Add role",
-  /** After the three roles your Profile's card names (Paul, 2026-12-14). */
-  andMoreRoles: (count: number) => `and ${count} more`,
   loading: "Loading your profile",
   loadFailed: "Your profile didn't load. Check your connection.",
   retry: "Try again",
@@ -241,7 +242,7 @@ export type OwnFact = {
  * so does your email, which you don't edit here. From your graduation year
  * on (`showsCityAndCompany`, the rule Edit profile draws its fields by),
  * you lead with where you are now, as an alumnus's page does in the
- * Directory.
+ * Directory; then how you are reached, as every card's facts go.
  */
 export function ownFacts(input: {
   profile: {
@@ -280,39 +281,6 @@ export function ownFacts(input: {
       value: text(profile.currentCity),
     });
   }
-  // The class alone: a typed order number decides nothing since #6529, so
-  // it isn't shown (Paul, 2026-12-10).
-  if (className) {
-    facts.push({ key: "class", label: classWord, value: className });
-  }
-  facts.push({
-    key: "year",
-    label: input.graduatingWord,
-    value:
-      typeof profile.graduationYear === "number"
-        ? String(profile.graduationYear)
-        : null,
-  });
-  facts.push({
-    key: "major",
-    label: OWN_PROFILE_WORDS.major,
-    value: text(profile.major),
-  });
-  const month = profile.birthdayMonth;
-  const day = profile.birthdayDay;
-  const hasBirthday =
-    typeof month === "number" &&
-    month >= 1 &&
-    month <= 12 &&
-    typeof day === "number";
-  facts.push({
-    key: "birthday",
-    label: OWN_PROFILE_WORDS.birthday,
-    value: hasBirthday ? `${MONTHS[month - 1]} ${day}` : null,
-    ...(hasBirthday && profile.birthdayVisibility !== "chapter"
-      ? { note: OWN_PROFILE_WORDS.onlyYou }
-      : {}),
-  });
   facts.push({
     key: "phone",
     label: OWN_PROFILE_WORDS.phone,
@@ -335,6 +303,39 @@ export function ownFacts(input: {
       value: other,
     });
   }
+  facts.push({
+    key: "major",
+    label: OWN_PROFILE_WORDS.major,
+    value: text(profile.major),
+  });
+  const month = profile.birthdayMonth;
+  const day = profile.birthdayDay;
+  const hasBirthday =
+    typeof month === "number" &&
+    month >= 1 &&
+    month <= 12 &&
+    typeof day === "number";
+  facts.push({
+    key: "birthday",
+    label: OWN_PROFILE_WORDS.birthday,
+    value: hasBirthday ? `${MONTHS[month - 1]} ${day}` : null,
+    ...(hasBirthday && profile.birthdayVisibility !== "chapter"
+      ? { note: OWN_PROFILE_WORDS.onlyYou }
+      : {}),
+  });
+  // The class alone: a typed order number decides nothing since #6529, so
+  // it isn't shown (Paul, 2026-12-10).
+  if (className) {
+    facts.push({ key: "class", label: classWord, value: className });
+  }
+  facts.push({
+    key: "year",
+    label: input.graduatingWord,
+    value:
+      typeof profile.graduationYear === "number"
+        ? String(profile.graduationYear)
+        : null,
+  });
   return facts;
 }
 
@@ -426,28 +427,4 @@ export function ownProfileOf(data: unknown): OwnProfile | null {
   const fields = ownProfileFields(data);
   const id = isRecord(data) ? str(data, "id") : null;
   return fields && id ? { id, ...fields } : null;
-}
-
-/** How many roles your Profile's card names before "and N more". */
-const PROFILE_ROLES_NAMED = 3;
-
-/**
- * Your Profile card's Roles row, on both apps (Paul, 2026-12-14: "if it's
- * gonna say roles, just show me the roles"): the first three names as
- * words, then "and N more" for the rest, which a press on the row lists.
- * With no roles the row reads Add role, drawn only for someone who may give
- * themselves one. `spoken` names every role.
- */
-export function profileRolesLine(roles: readonly { name: string }[]): {
-  line: string;
-  more: string | null;
-  spoken: string;
-} {
-  const named = roles.slice(0, PROFILE_ROLES_NAMED).map((role) => role.name);
-  const hidden = roles.length - named.length;
-  return {
-    line: named.join(", ") || OWN_PROFILE_WORDS.addRole,
-    more: hidden > 0 ? OWN_PROFILE_WORDS.andMoreRoles(hidden) : null,
-    spoken: `${OWN_PROFILE_WORDS.roles}: ${roles.map((role) => role.name).join(", ") || OWN_PROFILE_WORDS.addRole}`,
-  };
 }

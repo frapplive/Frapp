@@ -166,9 +166,12 @@ export const SHELL_PATHS = {
   ask: "/ask",
   /** Every thread, pushed over a thread by its header's button (#7369). */
   askThreads: "/ask-threads",
-  settings: "/settings",
   /** One page of Settings or Chapter settings (#6456): `settingsPageRoute`. */
   settingsPage: "/settings-page",
+  /** A member's page, pushed over what named them (#9146): `memberPath`. */
+  member: "/member",
+  /** Another member's points, line by line, over their page: `memberPointsPath`. */
+  memberPoints: "/member-points",
   /** Edit profile, pushed over your Profile (3D5, #7437): `editProfilePath`. */
   editProfile: "/edit-profile",
   /** One of your service entries, pushed over Profile's Hours (3D6, #7438): `serviceEntryPath`. */
@@ -347,23 +350,26 @@ export function serviceEntryPath(entryId: string): string {
   return `${SHELL_PATHS.serviceEntry}?${ENTRY_PARAM}=${encodeURIComponent(entryId)}`;
 }
 
-/** Whose card the Directory opens with: their `users.id`, as web's `?member=`. */
+/** Whose page it is: their `users.id`, as web's `?member=`. */
 export const MEMBER_PARAM = "member";
 
 /**
- * A member's card from a link, the bell or Search,
- * `/directory?member=<userId>`: the Directory with their card open over it
- * (Paul, 2026-12-17: one card, no full profile), as web's Directory opens
- * it on their row. A name in the app opens the card in place instead
- * (`useOpenMember`).
+ * A member's page, `/member?member=<userId>` (#9146), from a name anywhere:
+ * a chat, the Directory, Search, a link, the bell. Back goes to what named
+ * them.
  */
 export function memberPath(userId: string): string {
-  return `${PLACE_PATHS.directory}?${MEMBER_PARAM}=${encodeURIComponent(userId)}`;
+  return `${SHELL_PATHS.member}?${MEMBER_PARAM}=${encodeURIComponent(userId)}`;
+}
+
+/** Their points this semester, for an officer who reads the ledger. */
+export function memberPointsPath(userId: string): string {
+  return `${SHELL_PATHS.memberPoints}?${MEMBER_PARAM}=${encodeURIComponent(userId)}`;
 }
 
 /**
  * Where a person opens (#7546): your own row opens your Profile tab, as web
- * opens your Profile beside the list, and anyone else's their card.
+ * opens your Profile beside the list, and anyone else's their page.
  * A tab path, so `useShellNav` goes down to it rather than pushing a second
  * copy of the tabs (`isTabPath`).
  */
@@ -971,16 +977,16 @@ export const CARD_CHANNEL_PATH = settingsPageRoute(
 
 /**
  * An old settings link's place in the new tree (3F10, #7452): its page
- * (`settingsPageRoute`), or its list for a link to a group. `null` for a
- * link with no page of its own, which the flip map (`frapp/flip-map.ts`)
- * opens at Settings.
+ * (`settingsPageRoute`), or its list for a link to a group: your Profile
+ * holds your own. `null` for a link with no page of its own, which the flip
+ * map (`frapp/flip-map.ts`) opens on your Profile.
  */
 export function oldSettingsLinkPath(link: OldSettingsLink): string | null {
   if (link.to === "today") return null;
   if (link.to === "group") {
     return link.area === "chapter"
       ? PLACE_PATHS.chapterSettings
-      : SHELL_PATHS.settings;
+      : TABS.profile.path;
   }
   return settingsPageRoute(
     { id: link.home.page },

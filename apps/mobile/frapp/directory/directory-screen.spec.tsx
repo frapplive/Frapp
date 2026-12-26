@@ -342,6 +342,29 @@ describe("the Directory on the phone", () => {
     expect(picked).toHaveBeenCalledWith({ to: "2022" });
   });
 
+  it("leads with the officers over the chapter's own word for the rest, each a press away", async () => {
+    const open = vi.mocked(useRouter)().push;
+    const [eli, sam] = [
+      directoryRowFixture("u1", "Eli Foster", {
+        columns: { office: "Treasurer", className: null, year: 2027 },
+        missingBase: true,
+      }),
+      directoryRowFixture("u2", "Sam Abernathy"),
+    ];
+    state.dir = directory({
+      rows: [eli, sam],
+      led: { title: "Brothers", officers: [eli], members: [sam] },
+    });
+    await draw();
+    expect(text()).toContain("Officers");
+    expect(text()).toContain("Brothers");
+    // Their first name and office, with the mark their row would have, said.
+    expect(text()).toContain("Treasurer");
+    expect(text()).not.toContain("Eli Foster");
+    await press(`Eli Foster, Treasurer, ${WORDS.needsBaseRole}`);
+    expect(open).toHaveBeenCalledWith("/member?member=u1");
+  });
+
   it("opens on Members, offers Alumni under the page's name, and Invited only to someone who can invite (#8315)", async () => {
     await draw();
     expect(text()).toContain(WORDS.members);
@@ -417,7 +440,7 @@ describe("the Directory on the phone", () => {
     await draw();
     await press(/^Aaron Blake/);
     expect(vi.mocked(useRouter)().push).toHaveBeenCalledWith(
-      "/directory?member=u1",
+      "/member?member=u1",
     );
   });
 
@@ -524,7 +547,7 @@ describe("the Directory on the phone", () => {
     expect(text()).toContain(WORDS.nobodyYet);
     await press(/^President/);
     expect(vi.mocked(useRouter)().push).toHaveBeenCalledWith(
-      "/directory?member=u9",
+      "/member?member=u9",
     );
     await press(/^Recruitment Committee/);
     expect(state.showRole).toHaveBeenCalledWith("rec");
@@ -569,25 +592,28 @@ describe("the Directory on the phone", () => {
   });
 });
 
-// Paul, 2026-12-17: the phone's rows are two lines, the office at the end
-// of the name's line and the class and year under it; an officer sees a
+// The phone's rows are two lines, what someone does and their year under
+// their name (#9146); an officer sees a
 // yellow mark, not words, on a member missing a base role; the lists' tabs
 // carry no counts.
 // Changed in #8315 by pdcarlson, 2026-12-19: the tabs
 // became one dropdown, whose rows have the room to carry each list's count.
 describe("the Directory's rows and lists on the phone (12-17)", () => {
-  it("draws the office at the row's end and the class and year under the name", async () => {
+  it("draws the office, else the class, and the year under the name", async () => {
     state.dir = directory({
       rows: [
         row("u1", "Eli Foster", {
           member: { id: "m-u1", user_id: "u1", is_alumni: false } as never,
           columns: { office: "Treasurer", className: "Fall 2023", year: 2027 },
         }),
+        row("u2", "Sam Ortiz", {
+          columns: { office: null, className: "Fall 2024", year: 2028 },
+        }),
       ],
     });
     await draw();
-    expect(text()).toContain("Treasurer");
-    expect(text()).toContain("Fall 2023 · Graduates 2027");
+    expect(text()).toContain("Treasurer · 2027");
+    expect(text()).toContain("Fall 2024 · 2028");
   });
 
   it("marks a member missing a base role, without words in the line", async () => {

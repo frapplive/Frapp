@@ -17,13 +17,14 @@ import {
 } from "./channel-jump";
 import {
   buildFindResults,
+  settingFound,
+  settingsToFind,
   type FindFilter,
   type FindGroup,
   type FindResult,
 } from "./find-results";
 import { useFindDocuments } from "./resources-view";
-import { isSettingsPageBuilt, withHomeHints } from "./settings-pages";
-import { SETTINGS_SEARCH_COPY, searchSettings } from "./settings-search";
+import { settingsFoundHere, withHomeHints } from "./settings-pages";
 import { useChannelJump } from "./use-channel-jump";
 import { useDebouncedValue } from "./use-debounced-value";
 import {
@@ -54,12 +55,15 @@ const SOURCE_GROUPS: Record<SearchSource, FindGroup> = {
 };
 
 /** The kinds this member can't find here: no grant, module or route for it. */
-function hiddenKinds(access: ShellAccess, searches: boolean): Set<FindGroup> {
+function hiddenKinds(
+  app: "web" | "phone",
+  access: ShellAccess,
+  searches: boolean,
+): Set<FindGroup> {
   const hidden = new Set<FindGroup>(["Backwork"]);
-  // Find's settings search reads every Chapter setting, most of which a
-  // council's routes refuse; its own few are found in web's Settings window
-  // (#5933, #7695).
-  if (access.kind === "council") hidden.add("Settings");
+  // A council's settings are found in web's Settings window (#7695). The
+  // phone has no such window, so this is the one search over a member's own.
+  if (access.kind === "council" && app === "web") hidden.add("Settings");
   if (!searches) {
     hidden.add("Members");
     hidden.add("Messages");
@@ -121,8 +125,8 @@ export function useFind({
 
   const { permissions, enabledModules, kind } = access;
   const hidden = useMemo(
-    () => hiddenKinds({ permissions, enabledModules, kind }, searches),
-    [permissions, enabledModules, kind, searches],
+    () => hiddenKinds(app, { permissions, enabledModules, kind }, searches),
+    [app, permissions, enabledModules, kind, searches],
   );
   const kinds = FIND_KINDS.filter(({ group }) => !hidden.has(group));
 
@@ -134,16 +138,11 @@ export function useFind({
   const settingsContext = useSettingsPages(app).context;
   const settings = useMemo(() => {
     if (mode !== null || hidden.has("Settings")) return [];
-    const matches = withHomeHints(searchSettings(letters, settingsContext));
-    if (app === "web") return matches;
-    // One only the web changes says so, as the phone's Settings lists do. A
-    // built page opens here whatever today's phone screen had (`SettingRow`'s
-    // rule), so its new entries never say "web".
-    return matches.map((match) =>
-      match.opensHere || isSettingsPageBuilt(match.entry.home.page)
-        ? match
-        : { ...match, hint: SETTINGS_SEARCH_COPY.onWeb },
-    );
+    return app === "web"
+      ? withHomeHints(settingsFoundHere(letters, settingsContext)).map(
+          settingFound,
+        )
+      : settingsToFind(letters, settingsContext);
   }, [app, mode, letters, settingsContext, hidden]);
 
   const payload = running ? search.data?.payload : undefined;

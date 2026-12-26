@@ -4,6 +4,7 @@ What someone changing the directory, pledge classes, profiles, member fields or 
 
 ## Directory
 
+- The officers lead the list, by rank, and are left out of the members under them. They are found among everyone, not among the Actives, because an office may be the only role someone holds. They lead only the plain list: a filter, a search or another order puts everyone in one.
 - Reading the directory and any member's card needs `members:view`.
 - Search looks at custom field values too, but only at fields the viewer may read, because a match would give the value away.
 - Search looks through everyone, whichever list is open, because it is the only name search the directory has.
@@ -40,7 +41,7 @@ What someone changing the directory, pledge classes, profiles, member fields or 
 
 ## Profiles
 
-- Another member is read on one card. There is no full profile page (Paul, 2026-12-17).
+- Another member is read in one place: a card over what you were reading on web, a page on the phone. Neither opens a fuller one (Paul, 2026-12-17).
 - Members edit only their own profile. An officer may correct only another member's name and graduation year, with `roles:manage` and within the rank rules.
 - That correction is refused for someone who is also in another chapter, because the account row is shared and one chapter must not rename someone in another. It is checked again under a lock at the write, because an invite can be redeemed in between.
 - `display_name` is the name every screen shows. A database trigger fills in the first and last name when only `display_name` is written, so no writer has to.

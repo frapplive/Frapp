@@ -1,7 +1,6 @@
 "use client";
 
-import { CardBars, ProfileBars } from "./profile-bars";
-import { useState, type ReactElement } from "react";
+import { useState } from "react";
 import {
   useActivityStanding,
   useCurrentUser,
@@ -15,9 +14,7 @@ import {
   ADD_FOCUS,
   OWN_PROFILE_WORDS as WORDS,
   ownFacts,
-  profileRolesLine,
   ownProfileOf,
-  type OwnFact,
 } from "@repo/hooks/own-profile";
 import {
   ownProfileComing,
@@ -29,23 +26,26 @@ import {
 } from "@repo/hooks/profile-records";
 import { useProfileOpening } from "@repo/hooks/use-profile-opening";
 import { formatPhone } from "@repo/formatting";
+import { Figures } from "@repo/ui/web/figures";
 import { useChapterModules } from "../chat/chapter-modules";
 import { MemberRolesDialog } from "../directory/member-roles";
-import { FOCUS_CLASS } from "../ui/focus";
-import { AboutMark } from "../ui/about-mark";
+import { FactBars, FactRow, Facts } from "../ui/fact-row";
+import { FOCUS_INSIDE_CLASS } from "../ui/focus";
 import { type MenuEntry } from "../ui/menu";
 import { Pane, PaneBody } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
-import { Group } from "../ui/row";
-import { EmptyLine } from "../ui/states";
+import { pressAttributes } from "../ui/press-name";
+import { EmptyLine, Skeleton } from "../ui/states";
+import { useOwnStatus } from "../shell/own-status";
 import { cn } from "../ui/cn";
 import { EditProfile } from "./edit-profile";
 import { HoursTab, ServiceEntryPane } from "./hours-tab";
-import { EditableFact, useOwnDetailRows } from "./own-details";
+import { useOwnDetailRows } from "./own-details";
+import { OwnNameCard } from "./own-name-card";
 import { usePhotoChange } from "./photo-change";
 import { PickRolesDialog } from "./pick-roles";
 import { PointsTab } from "./points-tab";
-import { ProfileTop } from "./profile-top";
+import { FigureBars, ProfileBars } from "./profile-bars";
 import { RolesDialog } from "./roles-dialog";
 import { StatusDialog } from "./status-dialog";
 import { usePointWords } from "@repo/hooks/use-point-words";
@@ -54,18 +54,17 @@ import { pointsTitle } from "@repo/validation";
 import { S } from "../ui/symbol";
 
 /**
- * Your own Profile (#6454 step 3D5, #7437; redrawn on Paul's picks,
- * 2026-12-14), your member page, opened beside the Directory at `/profile`,
- * where anyone else's opens at `/members?member=<id>`.
+ * Your own Profile (#9149), opened beside the Directory at `/profile`, where
+ * anyone else's opens at `/members?member=<id>`.
  *
- * The top is `profile-top.tsx`: your photo as a poster (a large circle when
- * you have none), which opens Change photo; your name; your status as one
- * quiet line, which opens Set status; and your points, service hours and
- * study hours as three numbers, each opening its page here with a back arrow
- * (3D6, #7438), each only where the chapter uses its module. Under it one card: Bio,
- * Roles (three, then "and N more", opening the whole list and, for an
- * officer who may give roles, Add role), the facts you have, and your
- * chapter's own fields. Each fact you can change opens Edit profile on it.
+ * It leads with the paper name card every member's page leads with: your
+ * photo, which opens Change photo, your name, your status, which opens the
+ * four statuses and your own line, your bio, and your roles, which open the
+ * whole list and, for an officer who may give roles, Add role. Under it your
+ * points, service hours and study hours, each opening its page here with a
+ * back arrow (3D6, #7438) and each only where the chapter uses its module;
+ * then the facts you have and your chapter's own fields. Each fact you can
+ * change opens Edit profile on it.
  * Edit profile, Set a status and Pick your roles (while your chapter offers
  * any) sit behind the gear (Paul, 2026-12-14: a settings symbol, not "...").
  *
@@ -127,13 +126,15 @@ export function ProfilePane({
   // the page it opens never disagree.
   const pointsRead = useMyPoints("semester", undefined, { enabled: pointsOn });
   const standing = useActivityStanding({ enabled: hoursOn });
-  const { figuresComing, cardComing } = ownProfileComing({
+  const own = useOwnStatus();
+  const { nameComing, figuresComing, cardComing } = ownProfileComing({
     modules: modules.status,
     points: pointsRead,
     standing,
     directory: dir,
     member: memberRead,
     details,
+    status: own,
   });
 
   if (!profile) {
@@ -261,6 +262,15 @@ export function ProfilePane({
     hours: { on: hoursOn, standing: standing.data },
     words,
   });
+  const numbers = [
+    { key: "points", number: figures.points, open: () => pickTab("points") },
+    {
+      key: "service",
+      number: figures.hours,
+      open: () => pickHoursView("service"),
+    },
+    { key: "study", number: figures.study, open: () => pickHoursView("study") },
+  ].flatMap(({ number, ...each }) => (number ? [{ ...each, ...number }] : []));
   const facts = ownFacts({
     profile,
     phoneShown: formatPhone(profile.phone),
@@ -281,47 +291,69 @@ export function ProfilePane({
         onClose={back ? undefined : onClose}
       />
       <PaneBody>
-        <ProfileTop
-          name={name}
-          userId={profile.id}
-          photoUrl={profile.photoUrl}
-          photoEntries={photo.entries(Boolean(profile.photoUrl))}
-          onCustomStatus={() => setAsking("status")}
-          figuresComing={figuresComing}
-          figures={[
-            ...(figures.points
-              ? [{ figure: figures.points, onOpen: () => pickTab("points") }]
-              : []),
-            ...(figures.hours
-              ? [
-                  {
-                    figure: figures.hours,
-                    onOpen: () => pickHoursView("service"),
-                  },
-                ]
-              : []),
-            ...(figures.study
-              ? [
-                  {
-                    figure: figures.study,
-                    onOpen: () => pickHoursView("study"),
-                  },
-                ]
-              : []),
-          ]}
-        />
-        {cardComing ? (
-          <CardBars />
+        {nameComing ? (
+          <ProfileBars />
         ) : (
-          <Card
-            bio={profile.bio}
-            roles={roles}
-            canAddRole={Boolean(addRole)}
-            onRoles={() => setAsking("roles")}
-            facts={facts}
-            onEdit={(focus) => setEditing({ focus })}
-            details={details.rows}
-          />
+          <>
+            <OwnNameCard
+              profile={profile}
+              own={own}
+              isAlumni={member?.is_alumni}
+              roles={roles}
+              canAddRole={Boolean(addRole)}
+              photoEntries={photo.entries(Boolean(profile.photoUrl))}
+              onCustomStatus={() => setAsking("status")}
+              onRoles={() => setAsking("roles")}
+            />
+            {figuresComing ? (
+              <FigureBars />
+            ) : numbers.length > 0 ? (
+              <Figures
+                figures={numbers}
+                around={({ key, label }, drawn) => {
+                  const number = numbers.find((each) => each.key === key)!;
+                  return (
+                    <button
+                      type="button"
+                      {...pressAttributes(label)}
+                      aria-label={number.spoken}
+                      onClick={number.open}
+                      className={cn(
+                        "fr:min-w-0 fr:flex-1 fr:cursor-pointer fr:border-0 fr:bg-transparent fr:p-0 fr:font-sans fr:transition-colors fr:hover:bg-fill-hover fr:active:bg-fill-active",
+                        FOCUS_INSIDE_CLASS,
+                      )}
+                    >
+                      {drawn}
+                    </button>
+                  );
+                }}
+              />
+            ) : null}
+            {cardComing ? (
+              <Skeleton label={WORDS.loading}>
+                <FactBars />
+              </Skeleton>
+            ) : facts.length + details.rows.length > 0 ? (
+              <Facts label={WORDS.about}>
+                {facts.map((fact) => {
+                  const focus = ADD_FOCUS[fact.key];
+                  return (
+                    <FactRow
+                      key={`${fact.key} ${fact.value}`}
+                      label={fact.label}
+                      value={fact.value}
+                      mark={fact.note}
+                      track="Profile fact"
+                      onPress={
+                        focus === null ? undefined : () => setEditing({ focus })
+                      }
+                    />
+                  );
+                })}
+                {details.rows}
+              </Facts>
+            ) : null}
+          </>
         )}
       </PaneBody>
       {photo.input}
@@ -358,128 +390,5 @@ export function ProfilePane({
         onOpenChange={(open) => setAsking(open ? "pick" : null)}
       />
     </Pane>
-  );
-}
-
-/**
- * Everything about you on one card (Paul, 2026-12-14: "12 different
- * surfaces on the same page"): Bio, labelled; Roles as plain words, three
- * then "and N more", opening the whole list; then only the facts you have,
- * and your chapter's own fields. Each fact you can change opens Edit
- * profile on it, with no pencil; your email is plain, as it isn't edited
- * here. What you haven't given is left out, and Edit profile reaches it.
- */
-function Card({
-  bio,
-  roles,
-  canAddRole,
-  onRoles,
-  facts,
-  onEdit,
-  details,
-}: {
-  bio: string | null;
-  roles: readonly { id: string; name: string }[];
-  /** You may give yourself a role: the row shows even with none held. */
-  canAddRole: boolean;
-  onRoles: () => void;
-  facts: readonly OwnFact[];
-  onEdit: (focus: string | null) => void;
-  details: readonly ReactElement[];
-}) {
-  const rolesLine = profileRolesLine(roles);
-  return (
-    <Group aria-label={WORDS.about} className="fr:grid fr:grid-cols-2">
-      {bio?.trim() ? (
-        <div
-          role="listitem"
-          className="fr:col-span-2 fr:flex fr:flex-col fr:px-control-inset fr:py-2"
-        >
-          <span className="fr:text-meta fr:text-text-muted">{WORDS.bio}</span>
-          <span className="fr:whitespace-pre-line fr:text-body fr:text-text">
-            {bio.trim()}
-          </span>
-        </div>
-      ) : null}
-      {roles.length > 0 || canAddRole ? (
-        <div role="listitem" className="fr:col-span-2 fr:flex">
-          <button
-            type="button"
-            onClick={onRoles}
-            aria-label={rolesLine.spoken}
-            className={cn(
-              "fr:flex fr:min-w-0 fr:flex-1 fr:cursor-pointer fr:items-center fr:gap-2 fr:rounded-tile fr:border-0 fr:bg-transparent fr:px-control-inset fr:py-2 fr:text-left fr:font-sans fr:hover:bg-fill-hover",
-              FOCUS_CLASS,
-            )}
-          >
-            <span className="fr:flex fr:min-w-0 fr:flex-1 fr:flex-col">
-              <span className="fr:text-meta fr:text-text-muted">
-                {WORDS.roles}
-              </span>
-              <span className="fr:text-body fr:text-text">
-                {rolesLine.line}
-                {rolesLine.more ? (
-                  <span className="fr:text-text-muted"> {rolesLine.more}</span>
-                ) : null}
-              </span>
-            </span>
-            <S.open
-              aria-hidden="true"
-              className="fr:size-icon-small fr:shrink-0 fr:text-text-faint"
-            />
-          </button>
-        </div>
-      ) : null}
-      {facts.map((fact) => (
-        <FactLine
-          key={`${fact.key} ${fact.value}`}
-          fact={fact}
-          onEdit={onEdit}
-        />
-      ))}
-      {details}
-    </Group>
-  );
-}
-
-/**
- * One fact. One you change is a row that opens Edit profile on its field
- * (`ADD_FOCUS`); your class and your email are plain. A birthday nobody
- * else sees carries a struck-through eye whose word is "Only you".
- */
-function FactLine({
-  fact,
-  onEdit,
-}: {
-  fact: OwnFact;
-  onEdit: (focus: string | null) => void;
-}) {
-  const focus = ADD_FOCUS[fact.key];
-  if (focus !== null) {
-    return (
-      <EditableFact
-        label={fact.label}
-        value={fact.value}
-        note={fact.note}
-        onEdit={() => onEdit(focus)}
-      />
-    );
-  }
-  return (
-    <div
-      role="listitem"
-      className={cn(
-        "fr:flex fr:min-h-row fr:min-w-0 fr:items-center fr:gap-1 fr:pr-2",
-        fact.key === "email" && "fr:col-span-2",
-      )}
-    >
-      <div className="fr:flex fr:min-w-0 fr:flex-1 fr:flex-col fr:justify-center fr:px-control-inset fr:py-2">
-        <span className="fr:text-meta fr:text-text-muted">{fact.label}</span>
-        <span className="fr:truncate fr:text-body fr:text-text">
-          {fact.value}
-        </span>
-      </div>
-      {fact.note ? <AboutMark mark="hidden" word={fact.note} /> : null}
-    </div>
   );
 }

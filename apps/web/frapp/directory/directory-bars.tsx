@@ -5,6 +5,8 @@ import { Group } from "../ui/row";
 import {
   Skeleton,
   SkeletonControl,
+  SkeletonFace,
+  SkeletonHeading,
   SkeletonRow,
   SkeletonWords,
 } from "../ui/states";
@@ -12,15 +14,44 @@ import {
 const NAMES = ["medium", "short", "medium", "long", "short", "medium"] as const;
 
 /**
- * The Directory's list while it loads. `wide` is its one-line rows under
+ * The Directory's list while it loads, under its officers where it has them
+ * (`led`), as the phone's draws it. `wide` is its one-line rows under
  * their column headings, as `MemberRows` draws them.
  */
-export function DirectoryBars({ wide }: { wide: boolean }) {
+export function DirectoryBars({
+  wide,
+  led = false,
+}: {
+  wide: boolean;
+  led?: boolean;
+}) {
   return (
     <Skeleton
       label={WORDS.loading}
       className="fr:flex fr:shrink-0 fr:flex-col fr:gap-1"
     >
+      {led ? (
+        <>
+          <SkeletonHeading />
+          <div
+            aria-hidden="true"
+            className="fr:-ml-4 fr:mb-4 fr:flex fr:flex-wrap fr:gap-1"
+          >
+            {NAMES.slice(0, 4).map((_, at) => (
+              <div key={at} className="fr:p-2">
+                <div className="fr:flex fr:w-person fr:flex-col fr:items-center fr:gap-1.5">
+                  <SkeletonFace size="strip" />
+                  <div>
+                    <SkeletonWords size="label" width="short" />
+                    <SkeletonWords size="meta" width="short" />
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+          <SkeletonHeading />
+        </>
+      ) : null}
       {wide ? (
         <div aria-hidden="true" className="fr:px-control-inset">
           <SkeletonWords size="meta" width="short" />
@@ -40,7 +71,7 @@ export function DirectoryPageBars() {
   return (
     <>
       <SkeletonControl className="fr:w-full" />
-      <DirectoryBars wide />
+      <DirectoryBars wide led />
     </>
   );
 }

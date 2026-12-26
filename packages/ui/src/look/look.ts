@@ -57,6 +57,7 @@ export type Style = {
   left?: Space;
   right?: Space;
   flexDirection?: "row" | "column";
+  flexWrap?: "wrap";
   /** Takes what room is left. */
   flex?: 1;
   flexGrow?: 1;
@@ -100,7 +101,7 @@ export type Style = {
   /** A weight over the role's own, where one line has two states. */
   textWeight?: FontWeightToken;
   textAlign?: "center";
-  textDecorationLine?: "line-through";
+  textDecorationLine?: "line-through" | "underline";
   /** Words take no colour from what holds them, so a part of words names one. */
   color?: Colour;
 };

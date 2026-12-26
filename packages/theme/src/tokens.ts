@@ -622,21 +622,17 @@ export const size = {
   face: 28,
   faceMedium: 36,
   faceLarge: 40,
+  /** Whose name card it is, before their name (`packages/ui/src/name-card`). */
+  faceCard: 76,
   /**
-   * Your photo atop your own Profile when it can't fill the top as a poster
-   * (no photo): big enough to be the page's subject (Paul, 2026-12-14).
+   * A person in a row of them, and the room each has: atop the phone's Chat,
+   * and with their office under their name (`packages/ui/src/person`).
    */
-  facePortrait: 128,
-  /**
-   * A member's face on their card (the web popout, the phone's sheet), half
-   * over the band in their title's colour (#3726 follow-up, 2026-12-17),
-   * made smaller with the band when the card was shortened (Paul,
-   * 2026-12-17: "could we make these shorter?").
-   */
-  faceCard: 64,
-  /** A person in the row of them atop the phone's Chat, and the room each has. */
   faceStrip: 56,
   stripPerson: 72,
+  person: 88,
+  /** A fact's label, beside its value (`packages/ui/src/fact`). */
+  factLabel: 108,
   /** Whose name a page is showing a whole room, over it (`displayStage`). */
   faceStage: 84,
   /**
@@ -645,8 +641,6 @@ export const size = {
    * name stay where they are when a vote closes and the next one opens.
    */
   stageFoot: 200,
-  /** The band in a member's title colour atop their card, behind the face. */
-  cardBand: 56,
   /** The chapter's mark in the sidebar. */
   mark: 30,
   /**

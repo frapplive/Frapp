@@ -558,6 +558,42 @@ describe("DirectoryPage", () => {
     expect(within(first).queryByText(/·/)).toBeNull();
   });
 
+  it("leads the list with its officers, whose card a press opens", async () => {
+    state.width = 900;
+    const eli = row("u1", "Eli Foster", {
+      member: { id: "m-u1", user_id: "u1", is_alumni: false } as never,
+      columns: { office: "Treasurer", className: "Fall 2023", year: 2027 },
+      missingBase: true,
+    });
+    const sam = row("u2", "Sam Abernathy", {
+      member: { id: "m-u2", user_id: "u2", is_alumni: false } as never,
+      columns: { office: null, className: "Fall 2024", year: 2028 },
+    });
+    state.dir = directory({
+      rows: [eli, sam],
+      led: { title: "Brothers", officers: [eli], members: [sam] },
+    });
+    render(<DirectoryPage />);
+    const officers = screen.getByRole("list", { name: "Officers" });
+    expect(within(officers).getAllByRole("listitem")).toHaveLength(1);
+    // Someone under them may hold an office of a lower tier.
+    expect(screen.getByTestId("directory-columns")).toHaveTextContent(
+      ["Name", "Office", "Pledge class", "Graduates"].join(""),
+    );
+    // The chapter's own word for them.
+    expect(screen.getByRole("heading", { name: "Brothers" })).toBeVisible();
+    const members = screen.getByRole("list", { name: "Directory" });
+    expect(within(members).queryByText("Eli Foster")).toBeNull();
+    await userEvent.click(
+      within(officers).getByRole("button", {
+        name: `Eli Foster, Treasurer, ${WORDS.needsBaseRole}`,
+      }),
+    );
+    expect(state.pushAddress).toHaveBeenCalledWith(
+      expect.objectContaining({ member: "u1" }),
+    );
+  });
+
   it("calls the second column Role on All", () => {
     state.width = 900;
     state.params = new URLSearchParams("tab=all");
@@ -566,7 +602,7 @@ describe("DirectoryPage", () => {
     expect(screen.getByTestId("directory-columns")).toHaveTextContent("Role");
   });
 
-  it("keeps two lines on a narrow list, the office at the end", () => {
+  it("keeps two lines on a narrow list, what they do under the name", () => {
     state.width = 500;
     state.dir = directory({
       rows: [
@@ -581,8 +617,7 @@ describe("DirectoryPage", () => {
     const first = within(
       screen.getByRole("list", { name: "Directory" }),
     ).getAllByRole("listitem")[0]!;
-    expect(first).toHaveTextContent("Fall 2023 · Graduates 2027");
-    expect(within(first).getByText("Treasurer")).toBeInTheDocument();
+    expect(first).toHaveTextContent("Treasurer · 2027");
   });
 
   it("marks a member missing a base role with the yellow mark, not words", () => {

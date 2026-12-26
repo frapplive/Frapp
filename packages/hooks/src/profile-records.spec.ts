@@ -465,30 +465,40 @@ describe("ownProfileComing (#7607)", () => {
       directory: landed,
       member: offline,
       details: landed,
+      status: landed,
       ...patch,
     });
 
   it("holds the numbers together, and the card's rows together", () => {
-    expect(at()).toEqual({ figuresComing: false, cardComing: false });
+    const none = { nameComing: false, figuresComing: false, cardComing: false };
+    expect(at()).toEqual(none);
     for (const patch of [
       { modules: "loading" },
       { points: out },
       { standing: out },
     ])
-      expect(at(patch)).toEqual({ figuresComing: true, cardComing: false });
-    for (const patch of [
-      { directory: { coming: true } },
-      { member: out },
-      { details: { coming: true } },
-    ])
-      expect(at(patch)).toEqual({ figuresComing: false, cardComing: true });
+      expect(at(patch)).toEqual({ ...none, figuresComing: true });
+    for (const patch of [{ directory: { coming: true } }, { member: out }])
+      expect(at(patch)).toEqual({
+        ...none,
+        nameComing: true,
+        cardComing: true,
+      });
+    expect(at({ details: { coming: true } })).toEqual({
+      ...none,
+      cardComing: true,
+    });
+    expect(at({ status: { coming: true } })).toEqual({
+      ...none,
+      nameComing: true,
+    });
   });
 
   it("holds nothing for a read that failed once", () => {
     const retrying = read("fetching", 1);
     expect(
       at({ points: retrying, standing: retrying, member: retrying }),
-    ).toEqual({ figuresComing: false, cardComing: false });
+    ).toEqual({ nameComing: false, figuresComing: false, cardComing: false });
   });
 });
 

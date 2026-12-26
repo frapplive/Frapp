@@ -15,7 +15,7 @@ import { Face } from "../ui/face";
 import { Row } from "../ui/row";
 import { Sheet } from "../ui/sheet";
 import { ViewWord } from "../ui/view-word";
-import { useOpenMember } from "../directory/member-sheet";
+import { useOpenMember } from "../directory/use-open-member";
 import type { PersonFace } from "./row-people";
 
 /**
@@ -32,7 +32,7 @@ import type { PersonFace } from "./row-people";
  * any more shows All.
  *
  * A row names a person and, on All, what they reacted with, and opens
- * their card (`useReactorsSheet`).
+ * their page (`useReactorsSheet`).
  */
 function ReactorsSheet({
   open,
@@ -53,7 +53,7 @@ function ReactorsSheet({
   onSelectTab: (key: string) => void;
   viewerId: string | null;
   faceOf: (userId: string) => PersonFace;
-  /** Opens a person's card. */
+  /** Opens a person's page. */
   onOpen?: (userId: string) => void;
 }) {
   const tab = tabs.find((each) => each.key === tabKey) ?? tabs[0] ?? null;
@@ -149,12 +149,9 @@ function Reactors({
  * (or deleted) closes it. It closes when `scope` changes, so it never sits
  * over another conversation.
  *
- * A row opens that person's profile sheet in its place (`useOpenMember`;
- * yours, your Profile). Putting the card away opens this one again, on
- * the same message and tab, as Slack's reaction list does after a profile
- * is closed, and so does removing them from the chapter from its "...".
- * Anything that leaves the screen (Message, from the card) closes it for
- * good.
+ * A row opens that person's page (`useOpenMember`; yours, your Profile).
+ * The sheet stays with the conversation it is over (`Layer`), so coming
+ * back shows it where it was, as Slack's reaction list does after a profile.
  */
 export function useReactorsSheet({
   scope,
@@ -187,17 +184,8 @@ export function useReactorsSheet({
     },
     [scope],
   );
-  const openProfile = useOpenMember(viewerId);
+  const openMember = useOpenMember(viewerId);
   const close = useCallback(() => setTarget(null), []);
-  const openMember = useCallback(
-    (userId: string) => {
-      // Their card takes this one's place, and putting it away brings this
-      // one back; yours opens your Profile tab (#7546).
-      setTarget(null);
-      openProfile(userId, { onClosed: () => setTarget(target) });
-    },
-    [target, openProfile],
-  );
   const selectTab = useCallback(
     (tab: string) => setTarget((prev) => (prev ? { ...prev, tab } : prev)),
     [],

@@ -1,0 +1,207 @@
+/* GENERATED from name-card.look.ts. Don't edit: npm run looks:write -w packages/ui */
+@layer components {
+  .ui-name-card-frame {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-name-card-frame {
+    width: 100%;
+    gap: var(--fr-spacing-3);
+    padding-block: var(--fr-spacing-4);
+    padding-left: var(--fr-spacing-4);
+    padding-right: var(--fr-spacing-4);
+    border-radius: var(--fr-radius-pane);
+    background-image: var(--fr-background-image-paper-sheet);
+    box-shadow: var(--fr-shadow-paper);
+  }
+  .ui-name-card-head {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-name-card-head {
+    flex-direction: row;
+    align-items: center;
+    gap: var(--fr-spacing-3_5);
+  }
+  .ui-name-card-who {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-name-card-who {
+    flex: 1 1 0%;
+    align-items: flex-start;
+  }
+  .ui-name-card-who:where(.ui-name-card-who--beside-menu) {
+    padding-right: var(--fr-spacing-8);
+  }
+  .ui-name-card-menu {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-name-card-menu {
+    position: absolute;
+    top: var(--fr-spacing-1);
+    right: var(--fr-spacing-1);
+  }
+  .ui-name-card-name {
+    position: relative;
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-name-card-name {
+    font-size: var(--fr-text-display-small);
+    line-height: var(--fr-text-display-small--line-height);
+    letter-spacing: var(--fr-text-display-small--letter-spacing);
+    font-weight: var(--fr-text-display-small--font-weight);
+    font-weight: var(--fr-font-weight-bold);
+    color: var(--fr-color-paper-ink);
+  }
+  .ui-name-card-line {
+    position: relative;
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-name-card-line {
+    font-size: var(--fr-text-body);
+    line-height: var(--fr-text-body--line-height);
+    letter-spacing: var(--fr-text-body--letter-spacing);
+    font-weight: var(--fr-text-body--font-weight);
+    color: var(--fr-color-paper-ink-muted);
+  }
+  .ui-name-card-status {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-name-card-status {
+    max-width: 100%;
+    flex-direction: row;
+    align-items: center;
+    gap: var(--fr-spacing-2);
+    margin-top: var(--fr-spacing-1);
+  }
+  .ui-name-card-tone {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-name-card-tone {
+    width: var(--fr-spacing-dot);
+    height: var(--fr-spacing-dot);
+    border-radius: var(--fr-radius-full);
+  }
+  .ui-name-card-tone:where(.ui-name-card-tone--tone-ok) {
+    background-color: var(--fr-color-dot-green);
+  }
+  .ui-name-card-tone:where(.ui-name-card-tone--tone-warn) {
+    background-color: var(--fr-color-dot-amber);
+  }
+  .ui-name-card-tone:where(.ui-name-card-tone--tone-bad) {
+    background-color: var(--fr-color-paper-ring);
+  }
+  .ui-name-card-tone:where(.ui-name-card-tone--tone-faint) {
+    background-color: var(--fr-color-paper-under-far);
+  }
+  .ui-name-card-status-word {
+    position: relative;
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-name-card-status-word {
+    font-size: var(--fr-text-body);
+    line-height: var(--fr-text-body--line-height);
+    letter-spacing: var(--fr-text-body--letter-spacing);
+    font-weight: var(--fr-text-body--font-weight);
+    font-weight: var(--fr-font-weight-semibold);
+    color: var(--fr-color-paper-ink);
+  }
+  .ui-name-card-bio {
+    position: relative;
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-name-card-bio {
+    font-size: var(--fr-text-body-large);
+    line-height: var(--fr-text-body-large--line-height);
+    letter-spacing: var(--fr-text-body-large--letter-spacing);
+    font-weight: var(--fr-text-body-large--font-weight);
+    color: var(--fr-color-paper-ink);
+  }
+  .ui-name-card-roles {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-name-card-roles {
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: var(--fr-spacing-1_5);
+  }
+  .ui-name-card-role {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-name-card-role {
+    max-width: 100%;
+    flex-direction: row;
+    align-items: center;
+    gap: var(--fr-spacing-2);
+    min-height: var(--fr-spacing-7);
+    padding-left: var(--fr-spacing-2_5);
+    padding-right: var(--fr-spacing-3);
+    border-radius: var(--fr-radius-full);
+    background-color: var(--fr-color-paper-label);
+  }
+  .ui-name-card-role-dot {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-name-card-role-dot {
+    width: var(--fr-spacing-dot);
+    height: var(--fr-spacing-dot);
+    border-radius: var(--fr-radius-full);
+    background-color: var(--fr-color-paper-under-far);
+  }
+  .ui-name-card-role-word {
+    position: relative;
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-name-card-role-word {
+    font-size: var(--fr-text-label);
+    line-height: var(--fr-text-label--line-height);
+    letter-spacing: var(--fr-text-label--letter-spacing);
+    font-weight: var(--fr-text-label--font-weight);
+    font-weight: var(--fr-font-weight-semibold);
+    color: var(--fr-color-paper-ink);
+  }
+}

@@ -19,8 +19,10 @@ import {
   emailReach,
   HIDDEN_BY_APPLE,
   heldRoles,
+  highestRankedRole,
   isBaseRole,
   isEveryoneRole,
+  isOfficeRole,
   midSentence,
   NO_BASE_ROLE_LABEL,
   raised,
@@ -294,6 +296,46 @@ export function groupByOffice<M extends DirectoryGroupMember>(input: {
   return kept;
 }
 
+/**
+ * The chapter's officers, who lead its list: everyone whose office is in the
+ * highest tier anyone holds, and whoever holds the President's wildcard role
+ * wherever it sits. By rank, then A to Z by last name. A chapter with no
+ * tiers has the President alone, and one where nobody holds an office has
+ * none.
+ */
+export function officersOf<M extends DirectoryGroupMember>(input: {
+  members: readonly M[];
+  roles: readonly OfficeRole[];
+  positions: TierPositions;
+}): M[] {
+  const { members, roles, positions } = input;
+  const offices = roles.filter(
+    (role) => !isBaseRole(role) && isOfficeRole(role, positions),
+  );
+  const held = members.flatMap((member) => {
+    const office = highestRankedRole(
+      heldRoles(offices, member.role_ids ?? []),
+      positions,
+    );
+    return office ? [{ member, office }] : [];
+  });
+  const presides = (office: OfficeRole) =>
+    office.permissions?.includes("*") ?? false;
+  const tierOf = (office: OfficeRole) =>
+    positions.get(office.tier_id ?? "") ?? Infinity;
+  const top = Math.min(
+    ...held.map(({ office }) => (presides(office) ? Infinity : tierOf(office))),
+  );
+  return held
+    .filter(({ office }) => presides(office) || tierOf(office) === top)
+    .sort(
+      (a, b) =>
+        compareRolesByRank(a.office, b.office, positions) ||
+        compareByLastName(a.member, b.member),
+    )
+    .map(({ member }) => member);
+}
+
 export type ClassSection<M> = {
   /** The class's id, or `"none"` for members with no class. */
   key: string;
@@ -436,7 +478,8 @@ const MONTHS = [
 /**
  * A member's facts as plain lines (R8Member, R15Directory's alumnus): an
  * alumnus leads with where they are now, because that is what people look
- * an alumnus up for. A fact the member hasn't given is left out, never drawn
+ * an alumnus up for; then how to reach them, which is what most cards are
+ * opened for. A fact the member hasn't given is left out, never drawn
  * as "Not set" (an officer's "Set" rows are the page's own, R8Exec).
  */
 export function memberFacts(input: {
@@ -494,32 +537,6 @@ export function memberFacts(input: {
     push("company", DIRECTORY_WORDS.worksAt, member.current_company);
     push("city", DIRECTORY_WORDS.livesIn, member.current_city);
   }
-  push("class", classWord, className);
-  // The place as its own short fact, never "Alpha, number 12" (#7898 row 14).
-  if (typeof input.place === "number" && input.orderWord) {
-    push("order", input.orderWord, String(input.place));
-  }
-  push(
-    "year",
-    DIRECTORY_WORDS.graduating,
-    typeof member.graduation_year === "number"
-      ? String(member.graduation_year)
-      : null,
-  );
-  push("major", DIRECTORY_WORDS.major, member.major);
-  push("pronouns", DIRECTORY_WORDS.pronouns, member.pronouns);
-  const month = member.birthday_month;
-  const day = member.birthday_day;
-  push(
-    "birthday",
-    DIRECTORY_WORDS.birthday,
-    typeof month === "number" &&
-      month >= 1 &&
-      month <= 12 &&
-      typeof day === "number"
-      ? `${MONTHS[month - 1]} ${day}`
-      : null,
-  );
   if (member.phone?.trim()) {
     push(
       "phone",
@@ -537,6 +554,32 @@ export function memberFacts(input: {
   for (const other of member.other_emails ?? []) {
     push("email", DIRECTORY_WORDS.otherEmail, other);
   }
+  const month = member.birthday_month;
+  const day = member.birthday_day;
+  push(
+    "birthday",
+    DIRECTORY_WORDS.birthday,
+    typeof month === "number" &&
+      month >= 1 &&
+      month <= 12 &&
+      typeof day === "number"
+      ? `${MONTHS[month - 1]} ${day}`
+      : null,
+  );
+  push("major", DIRECTORY_WORDS.major, member.major);
+  push("pronouns", DIRECTORY_WORDS.pronouns, member.pronouns);
+  push("class", classWord, className);
+  // The place as its own short fact, never "Alpha, number 12" (#7898 row 14).
+  if (typeof input.place === "number" && input.orderWord) {
+    push("order", input.orderWord, String(input.place));
+  }
+  push(
+    "year",
+    DIRECTORY_WORDS.graduating,
+    typeof member.graduation_year === "number"
+      ? String(member.graduation_year)
+      : null,
+  );
   push("since", DIRECTORY_WORDS.memberSince, monthAndYear(member.created_at));
   return facts;
 }
@@ -768,6 +811,8 @@ export const DIRECTORY_WORDS = {
    * there is no such role, or for a council, which has no actives (#5933).
    */
   members: "Members",
+  /** Who leads the list, over everyone else (`officersOf`). */
+  officers: "Officers",
   newMembers: "New members",
   alumni: "Alumni",
   /** Everyone who isn't an alumnus (Paul, 2026-12-17). */
@@ -799,8 +844,6 @@ export const DIRECTORY_WORDS = {
   columnEmail: "Email",
   /** In place of an address Apple's Hide My Email made up. */
   hiddenByApple: HIDDEN_BY_APPLE,
-  /** A two-line row's year, beside the class: "Graduates 2027". */
-  graduatesIn: (year: number) => `Graduates ${year}`,
   /** The officer's yellow mark on a member with no base role, said on hover. */
   needsBaseRole: "Needs a base role",
   searchInvited: "Search invites",
@@ -856,6 +899,7 @@ export const DIRECTORY_WORDS = {
   cantLoadInvited: "Couldn't load who was invited",
   // A member's page.
   memberLoading: "Loading the member",
+  memberFailed: "This member didn't load",
   memberGone: "This member isn't in the chapter anymore.",
   message: "Message",
   /** A row's Message button, for a screen reader: "Message Eli Foster". */
@@ -884,6 +928,11 @@ export const DIRECTORY_WORDS = {
   roles: "Roles",
   moreRoles: (count: number) => `${count} more`,
   fewerRoles: "Show fewer",
+  /** Under a member's name on their card: the nickname their chapter uses. */
+  goesBy: (nickname: string) => `Goes by ${nickname}`,
+  /** What a member can't do right now, in their card's facts. */
+  chat: "Chat",
+  tasks: "Tasks",
   addRole: "Add role",
   points: (words: PointWords) => raised(words.points),
   placeOf: (rank: number, of: number) => `${ordinal(rank)} of ${of}`,

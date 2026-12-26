@@ -1,7 +1,7 @@
 import { color } from "@repo/theme/tokens";
 
 /** How dark a photo is made, at a place from its top (0) to its foot (1). */
-export type FadeStop = { at: number; dark: number };
+type FadeStop = { at: number; dark: number };
 
 /** `share` of a colour, 0 to 1, for a stop of a fade. */
 export const shareOf = (of: string, share: number): string =>

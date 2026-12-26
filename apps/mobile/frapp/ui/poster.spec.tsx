@@ -14,9 +14,8 @@ import { PhotoFade } from "./photo-fade";
 import { Poster } from "./poster";
 
 /**
- * A photo across the top of a screen, for your Profile and an album: how
- * tall it is, and the ground laid over it so the clock and the name on it
- * read.
+ * A photo across the top of a screen, an album's cover: how tall it is, and
+ * the ground laid over it so the clock and the words on it read.
  */
 let tree: ReactTestRenderer | undefined;
 const draw = (ui: React.ReactElement) =>
@@ -56,25 +55,16 @@ describe("Poster", () => {
 
   it("is dark under the clock, clear in the middle, and the ground at its foot, however tall the status bar is", () => {
     draw(<Poster>{null}</Poster>);
-    const [clock, clear, still, foot] = stops();
+    const [clock, clear, ...foot] = stops();
     expect(clock).toEqual([0, 0.45]);
     expect(clear![1]).toBe(0);
-    expect(still).toEqual([0.55, 0]);
-    expect(foot).toEqual([1, 1]);
+    expect(foot).toEqual(coverShade.poster.map(({ at, dark }) => [at, dark]));
+    expect(foot.at(-1)).toEqual([1, 1]);
     act(() => tree!.unmount());
     INSETS.top = 59;
     draw(<Poster>{null}</Poster>);
     // The dark reaches further down under a taller status bar.
     expect(stops()[1]![0]).toBeGreaterThan(clear![0]!);
-  });
-
-  it("fades as it is told to when more than one line stands on it", () => {
-    draw(<Poster shade={coverShade.poster}>{null}</Poster>);
-    expect(stops()).toEqual([
-      [0, 0.45],
-      [expect.any(Number), 0],
-      ...coverShade.poster.map(({ at, dark }) => [at, dark]),
-    ]);
   });
 });
 

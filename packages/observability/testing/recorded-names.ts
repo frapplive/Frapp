@@ -61,7 +61,8 @@ const OPEN_SCREENS: ReadonlySet<string> = new Set(
   directory document documents duplicate edit edit-profile event event-code
   event-edit event-new events extension field focus folder form found from
   full gallery glass-test group groups hours id index intelligence item join
-  kind linked-apps list logs meeting meetings member members message messages
+  kind linked-apps list logs meeting meetings member member-points members
+  message messages
   minutes minutes-new minutes-part missing module needs-you new new-message notes
   notifications open page pane panel part photo-album photos points
   points-and-hours posting profile reports resource-access resource-file

@@ -30,15 +30,7 @@ import {
 import { useHoldSwipeBack } from "@/lib/back-target";
 import { useConnection } from "@/lib/connection/use-connection";
 import { CAMERA_ROLL_NAME } from "@/lib/save-photos";
-import {
-  color,
-  coverShade,
-  opacity,
-  radius,
-  size,
-  space,
-  text,
-} from "@repo/theme/phone";
+import { color, opacity, radius, size, space, text } from "@repo/theme/phone";
 import { useAndroidBack } from "../ui/android-back";
 import type { BarAsks } from "../ui/bar-asks";
 import { copyImage, useCopyImageAction } from "../ui/copy-image";
@@ -517,7 +509,6 @@ function AlbumSkeleton() {
   return (
     <Skeleton label={PHOTOS_COPY.loadingAlbum}>
       <Poster
-        shade={coverShade.poster}
         over={
           <View style={styles.name}>
             <SkeletonWords size="pageName" width="medium" />

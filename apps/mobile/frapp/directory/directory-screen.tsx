@@ -1,11 +1,10 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { StyleSheet, Text, useWindowDimensions, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import {
   DIRECTORY_DEFAULT_LIST_SORT,
   DIRECTORY_WORDS as WORDS,
   useDirectory,
-  useMemberDisplayNames,
   usePledgeClasses,
   type Directory,
   type DirectoryList,
@@ -13,8 +12,6 @@ import {
 } from "@repo/hooks";
 import {
   directoryModulesOn,
-  directoryRowFacts,
-  directoryRowMarks,
   directorySearchWords,
   directoryViews,
 } from "@repo/hooks/directory-views";
@@ -37,28 +34,22 @@ import {
 } from "@repo/validation";
 import { useChapterModules } from "../chat/chapter-modules";
 import { SchoolSection } from "../council/school-section";
-import { MEMBER_PARAM } from "../shell/places";
-import { useOpenMember } from "./member-sheet";
 import { useHoldSwipeBack } from "@/lib/back-target";
-import { firstParam } from "@/lib/route-params";
 import { color, size, space, text } from "@repo/theme/phone";
 import { useAndroidBack } from "../ui/android-back";
 import { Button } from "../ui/button";
 import { CopyButton } from "../ui/copy-button";
 import { Chip } from "../ui/chip";
 import { EmptyPlace, NothingFound } from "../ui/empty-place";
-import { Face } from "../ui/face";
 import { Field } from "../ui/field";
 import { Header } from "../ui/header";
-import { type MenuEntry } from "../ui/menu";
+import type { MenuAction, MenuEntry } from "../ui/menu";
 import { PickerList, PickerPill } from "../ui/picker";
-import { Group, Row } from "../ui/row";
+import { Row } from "../ui/row";
 import { Screen } from "../ui/screen";
 import { LinkButton, SectionHeader } from "../ui/section-header";
 import { Sheet } from "../ui/sheet";
 import { ErrorCard } from "../ui/states";
-import { HoverWord } from "../ui/hover-word";
-import { StatusSymbol } from "../ui/status-symbol";
 import { Symbol } from "../ui/symbol";
 import { ViewWord, ViewWordComing } from "../ui/view-word";
 import {
@@ -71,40 +62,33 @@ import { DirectoryBars } from "./directory-bars";
 import { InviteSheet } from "./invite-sheet";
 import { useMyLinkItem } from "./my-link";
 import { InvitedList } from "./invited-list";
+import { MemberRows } from "./member-rows";
 import { OfficeList } from "./office-list";
+import { OfficerStrip } from "./officer-strip";
 import { DIRECTORY_SORT_PARAM, ORDER_SORT } from "./order-path";
 import { AddClassDialog, ORDER_WORDS, OrderEditor } from "./order-view";
 import { useDirectoryRowActions } from "./row-actions";
+import { useOpenMember } from "./use-open-member";
 
 /**
- * The Directory on the phone (#6454, 3D2 to 3D4; boards R8Phones and
- * R15Directory's phones), web's `frapp/directory/directory-page.tsx` as a
- * pushed screen from the Chapter tab.
+ * The Directory on the phone (#6454, #9146), web's
+ * `frapp/directory/directory-page.tsx` as a pushed screen from the Chapter
+ * tab: the chapter's officers as a row of faces, then everyone else, a face,
+ * a name and what they do.
  *
- * One list of the chapter. The header holds the way back and, by one rule
- * with web's (`directoryHeader`, #7898 row 13), Invite as its button on
- * Actives for someone who can invite, and "..." for the rest (My link, Give
- * a role to several, Invite off Actives), a "..." of one being that one's
- * icon button. Under the title the lists: Actives, Alumni, and Invited for
- * someone who can invite. Under them, as the boards draw it, the
- * always-on search, then the one sort picker that also groups (name,
- * office, pledge class, most points, most service hours; class year for
- * alumni) and the one Filter button, whose sheet lists Sorted by above the
- * filters, each opening its choices in the sheet's place (R15's "The filter
- * on the phone"). Filters that are on show as chips you can take off, with
- * how many are left.
- *
- * A row opens the member's card over the list (`useOpenMember`; yours
- * opens your Profile tab), the one way to read a member (Paul, 2026-12-17:
- * one card, no full profile), and `?member=` opens it there from a link,
- * the bell or Search (`memberPath`). A long press on it opens Message, Roles and Block
- * (`row-actions.tsx`, #7898 row 7).
+ * The word under its name is the list (Actives, Alumni, Invited for someone
+ * who can invite) and holds Filter, whose sheet has the sort above the
+ * filters; what is on shows as chips to take off. Search and Invite are in
+ * the bar, and "..." has the rest by one rule with web's (`directoryHeader`,
+ * #7898 row 13). A row opens the person's page (`useOpenMember`), and a long
+ * press on it opens Message, Roles and Block (`row-actions.tsx`).
  *
  * Sorted in the chapter's fraternal order, Actives are grouped by class with
  * each row led by its place; an officer who orders it (`members:order`) gets
  * Edit order, which opens the order view (`./order-view`, #6529).
- * `?sort=order:asc` opens it there (Settings' "Order and classes" row). Everything the list reads, and the order it draws,
- * is `useDirectory` (`@repo/hooks`), which web's Directory reads too.
+ * `?sort=order:asc` opens it there (Settings' "Order and classes" row).
+ * Everything the list reads, and the order it draws, is `useDirectory`
+ * (`@repo/hooks`), which web's Directory reads too.
  */
 export function DirectoryScreen({
   opensOn,
@@ -125,7 +109,6 @@ export function DirectoryScreen({
   const modules = useChapterModules();
   const params = useLocalSearchParams<{
     [DIRECTORY_SORT_PARAM]?: string;
-    [MEMBER_PARAM]?: string | string[];
   }>();
   // The order is the Actives'; a link to a list opens it on its own sort.
   const orderAsked = params[DIRECTORY_SORT_PARAM] === ORDER_SORT;
@@ -181,15 +164,6 @@ export function DirectoryScreen({
   const [addingClass, setAddingClass] = useState(false);
   // Your own row opens your Profile, as web's does (#7546).
   const openMember = useOpenMember(dir.viewerId);
-  // A link, the bell or Search names a member: their card opens once the
-  // list knows who you are, so your own opens your Profile instead.
-  const linked = firstParam(params[MEMBER_PARAM]);
-  const opened = useRef<string | null>(null);
-  useEffect(() => {
-    if (!linked || !dir.viewerId || opened.current === linked) return;
-    opened.current = linked;
-    openMember(linked);
-  }, [linked, dir.viewerId, openMember]);
   const setList = (next: DirectoryList) => {
     mode.leave();
     setEditing(false);
@@ -271,7 +245,6 @@ export function DirectoryScreen({
                 ? WORDS.giveRoleToSeveral
                 : WORDS.title
           }
-          picture={ordering || mode.on ? undefined : "lanyard"}
           aside={
             resting && alone && myLink ? (
               <CopyButton
@@ -466,7 +439,7 @@ function ListBody({
       </View>
     );
   } else if (dir.status === "loading") {
-    body = <DirectoryBars />;
+    body = <DirectoryBars led={list !== "alumni"} />;
   } else if (dir.search.on) {
     body = (
       <SearchResults
@@ -530,6 +503,22 @@ function ListBody({
         />
       </View>
     ));
+  } else if (dir.led) {
+    const { officers, members, title } = dir.led;
+    body = (
+      <>
+        <View>
+          <SectionHeader title={WORDS.officers} count={officers.length} />
+          <OfficerStrip rows={officers} onOpen={onOpen} menuFor={menuFor} />
+        </View>
+        {members.length > 0 ? (
+          <View>
+            <SectionHeader title={title} count={members.length} />
+            <MemberRows rows={members} onOpen={onOpen} menuFor={menuFor} laid />
+          </View>
+        ) : null}
+      </>
+    );
   } else {
     body = (
       <MemberRows
@@ -774,158 +763,6 @@ function SearchResults({
   );
 }
 
-/**
- * A group of member rows (R8Phones), web's `MemberRows`: a face, the name
- * and one line. A member still setting up wears the yellow waiting symbol,
- * its word on a press. Under a ranking the place leads, drawn once for a
- * shared place, and the total ends the row; the viewer's own row is marked.
- * In the give-a-role mode each row has its box, and the answer for that
- * member once a role was given; out of it a long press opens the row's
- * menu (`menuFor`).
- *
- * A line waits for the roles and the tiers (note 275); until then the row
- * draws the name alone, at the row's own height, rather than an office that
- * would change.
- *
- * `laid` is a plain list's two lines (12-17, web's narrow rows): the office
- * at the end of the name's line, the class and the year they graduate
- * under it, and an officer's yellow mark on a member missing a base role.
- */
-export function MemberRows({
-  rows,
-  onOpen,
-  ranked = false,
-  words = [],
-  mode,
-  menuFor,
-  laid = false,
-}: {
-  rows: readonly DirectoryRow[];
-  onOpen: (userId: string) => void;
-  ranked?: boolean;
-  words?: readonly string[];
-  mode?: GiveRoleMode;
-  /** A row's long-press menu (`useDirectoryRowActions`). */
-  menuFor?: (row: DirectoryRow) => MenuEntry[];
-  /** A plain list: the office at the row's end, the class and year under the name. */
-  laid?: boolean;
-}) {
-  const faces = useMemberDisplayNames();
-  const { width } = useWindowDimensions();
-  const twoLines = laid && !ranked && !mode;
-  return (
-    <Group>
-      {rows.map((row, index) => {
-        const { userId, draws, spoken, tie, result } = directoryRowMarks(
-          row,
-          rows[index - 1]?.rank ?? null,
-          ranked,
-          mode,
-        );
-        const face = (
-          <Face
-            name={row.name}
-            src={faces.avatarFor(userId)}
-            tint={faces.avatarTintFor(userId)}
-          />
-        );
-        const meta = result
-          ? result.line
-          : !row.lineReady
-            ? undefined
-            : twoLines
-              ? (directoryRowFacts(row) ?? undefined)
-              : (row.line ?? undefined);
-        const office = twoLines && row.lineReady ? row.columns.office : null;
-        const mark = row.missingBase ? (
-          <StatusSymbol status="waiting" word={WORDS.needsBaseRole} />
-        ) : row.pending ? (
-          <StatusSymbol status="waiting" word={WORDS.pending} />
-        ) : null;
-        return (
-          <Row
-            key={userId}
-            current={ranked && row.own}
-            lead={
-              mode ? (
-                // R8Bulk keeps the face beside the box, so a member is
-                // found by their face while choosing.
-                <View style={styles.ranked}>
-                  {mode.checkbox(row)}
-                  {face}
-                </View>
-              ) : ranked ? (
-                <View style={styles.ranked}>
-                  <Text style={styles.rank} importantForAccessibility="no">
-                    {draws ? String(row.rank) : ""}
-                  </Text>
-                  {face}
-                </View>
-              ) : (
-                face
-              )
-            }
-            title={row.name}
-            lit={words}
-            meta={meta}
-            label={
-              [row.name, office, spoken, meta].filter(Boolean).join(", ") ||
-              undefined
-            }
-            trailing={
-              twoLines && (office || mark || row.emailLocked) ? (
-                <View style={styles.end}>
-                  {office ? (
-                    <Text
-                      numberOfLines={1}
-                      style={[
-                        styles.office,
-                        {
-                          maxWidth: Math.min(
-                            size.classColumn,
-                            width * OFFICE_SHARE,
-                          ),
-                        },
-                      ]}
-                      importantForAccessibility="no"
-                    >
-                      {office}
-                    </Text>
-                  ) : null}
-                  {row.emailLocked ? (
-                    <HoverWord word={WORDS.hiddenByApple}>
-                      <Symbol name="lock" size="small" tint={color.textFaint} />
-                    </HoverWord>
-                  ) : null}
-                  {mark}
-                </View>
-              ) : mark ? (
-                mark
-              ) : ranked && row.figure ? (
-                <Text style={styles.figure}>
-                  {tie ? `${tie} · ` : ""}
-                  {row.figure}
-                </Text>
-              ) : undefined
-            }
-            onOpen={mode ? () => mode.toggle(row) : () => onOpen(userId)}
-            menu={mode ? undefined : menuFor?.(row)}
-          />
-        );
-      })}
-    </Group>
-  );
-}
-
-type MenuAction = Exclude<MenuEntry, "separator">;
-
-/**
- * The most of the screen's width the office at a row's end takes, up to a
- * class column's: on a narrow phone it is cut before the name, which is what
- * a member is found by (#8732).
- */
-const OFFICE_SHARE = 0.33;
-
 const styles = StyleSheet.create({
   body: { gap: space[4] },
   inset: { paddingHorizontal: size.screenInset },
@@ -952,14 +789,4 @@ const styles = StyleSheet.create({
     paddingHorizontal: size.screenInset,
     paddingTop: space[3],
   },
-  ranked: { flexDirection: "row", alignItems: "center", gap: space[3] },
-  rank: {
-    ...text("meta"),
-    minWidth: size.faceSmall,
-    textAlign: "right",
-    color: color.textMuted,
-  },
-  figure: { ...text("meta"), color: color.textMuted },
-  end: { flexDirection: "row", alignItems: "center", gap: space[2] },
-  office: { ...text("meta"), color: color.textMuted },
 });

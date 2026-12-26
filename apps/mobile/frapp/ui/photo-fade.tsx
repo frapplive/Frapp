@@ -4,7 +4,7 @@ import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
 import { color } from "@repo/theme/phone";
 
 /** How dark the ground is over a photo, at a place from its top (0) to its foot (1). */
-export type FadeStop = { at: number; dark: number };
+type FadeStop = { at: number; dark: number };
 
 /**
  * The ground laid over a photo so the words on it read, whatever it is of.
