@@ -56,7 +56,7 @@ export type RowParts = {
   /** The link's card, never over a deleted or blocked message. */
   preview: ChatMessage["link_preview"] | null;
   onChip: ChipPress | null;
-  sheet: RowHold;
+  menu: RowHold;
 };
 
 export function useRowParts(
@@ -67,8 +67,8 @@ export function useRowParts(
   const quiet = tombstone || message.is_deleted;
   const author = kit.authorOf(message);
   const card = tombstone ? null : readDrawnCard(message);
-  const sheet = useRowHold(message, kit, !tombstone);
-  const { hold } = sheet;
+  const menu = useRowHold(message, kit, !tombstone);
+  const { hold } = menu;
   // Read again when the day turns, so the time's day words move.
   useLocalDay();
   const chips = useMentionChips(message);
@@ -142,6 +142,6 @@ export function useRowParts(
         : (kit.forwardOf?.(message, kit.blockState) ?? null),
     preview: quiet ? null : (message.link_preview ?? null),
     onChip,
-    sheet,
+    menu,
   };
 }

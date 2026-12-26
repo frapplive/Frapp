@@ -61,7 +61,7 @@ import { color, radius, space, text } from "@repo/theme/phone";
 import { Button } from "../ui/button";
 import { EmptyPlace } from "../ui/empty-place";
 import { Header } from "../ui/header";
-import { MenuSheet } from "../ui/menu";
+import { PickerRow } from "../ui/picker-row";
 import { LockedValue, ViewOnly } from "../ui/locked";
 import { Group, Row, GroupNote } from "../ui/row";
 import { useOpenedAgain } from "../ui/opened-again";
@@ -412,7 +412,6 @@ function BirthdayPosts() {
   const channelsQuery = useChannels();
   const patch = usePatchOrgConfig();
   const pending = usePendingConfigKeys().has("birthday_channel_id");
-  const [picking, setPicking] = useState(false);
   if (!sees) return null;
   const { channelId, loaded, channels, value, line } = birthdayPostsView(
     config.data,
@@ -441,51 +440,38 @@ function BirthdayPosts() {
         ) : null
       ) : (
         <Group>
-          <Row
-            size="base"
-            setting="birthday-posts"
-            title={BIRTHDAY_POSTS_COPY.label}
-            meta={manages ? (value ?? undefined) : undefined}
-            trailing={
-              manages ? (
-                opens
-              ) : // Null while the channel's name isn't known: no guess.
-              value === null ? undefined : (
-                <LockedValue>{value}</LockedValue>
-              )
-            }
-            onOpen={
-              manages
-                ? () => {
-                    if (loaded && !pending) setPicking(true);
-                  }
-                : undefined
-            }
-          />
+          {manages ? (
+            <PickerRow
+              size="base"
+              setting="birthday-posts"
+              title={BIRTHDAY_POSTS_COPY.label}
+              label={BIRTHDAY_POSTS_COPY.title}
+              meta={value ?? undefined}
+              disabled={!loaded || pending}
+              value={channelId ?? BIRTHDAY_POSTS_OFF}
+              options={[
+                { value: BIRTHDAY_POSTS_OFF, label: BIRTHDAY_POSTS_COPY.off },
+                ...channels.map((channel) => ({
+                  value: channel.id,
+                  label: `#${channel.name}`,
+                })),
+              ]}
+              onChange={save}
+            />
+          ) : (
+            <Row
+              size="base"
+              setting="birthday-posts"
+              title={BIRTHDAY_POSTS_COPY.label}
+              trailing={
+                // Null while the channel's name isn't known: no guess.
+                value === null ? undefined : <LockedValue>{value}</LockedValue>
+              }
+            />
+          )}
         </Group>
       )}
       {line ? <GroupNote>{line}</GroupNote> : null}
-      <MenuSheet
-        open={picking}
-        onClose={() => setPicking(false)}
-        title={BIRTHDAY_POSTS_COPY.title}
-        label={BIRTHDAY_POSTS_COPY.title}
-        entries={[
-          {
-            label: BIRTHDAY_POSTS_COPY.off,
-            icon: "close" as const,
-            checked: channelId === null,
-            onSelect: () => save(BIRTHDAY_POSTS_OFF),
-          },
-          ...channels.map((channel) => ({
-            label: `#${channel.name}`,
-            track: "chapter-chat-screen: channel name",
-            icon: "channel" as const,
-            checked: channel.id === channelId,
-            onSelect: () => save(channel.id),
-          })),
-        ]}
-      />
     </View>
   );
 }

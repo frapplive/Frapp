@@ -1,5 +1,4 @@
 import { failureLine } from "@repo/hooks/error-copy";
-import { useState } from "react";
 import { StyleSheet, View } from "react-native";
 import { useQuery } from "@tanstack/react-query";
 import type { UserIdentity } from "@supabase/supabase-js";
@@ -11,7 +10,6 @@ import {
   loadSignInMethods,
   settingsPageById,
   signInMethodsQueryKey,
-  type SignInMethod,
 } from "@repo/hooks";
 import { TERMS_PROMPT_COPY } from "@repo/validation";
 import { useAuthSession } from "@/lib/auth-session";
@@ -21,7 +19,6 @@ import { color, space } from "@repo/theme/phone";
 import { BrandMark } from "../ui/brand-marks";
 import { Button } from "../ui/button";
 import { Header } from "../ui/header";
-import { MenuSheet } from "../ui/menu";
 import { Group, Row } from "../ui/row";
 import { Screen } from "../ui/screen";
 import { SectionHeader } from "../ui/section-header";
@@ -34,14 +31,11 @@ import { CouncilEmailSwitch } from "./council-email";
 import { useDeleteAccountDialog } from "./delete-account-dialog";
 import { SETTINGS_LIST_TITLES } from "./settings-list";
 
-type Method = SignInMethod<UserIdentity>;
-
 /**
  * Settings › Account on the phone (3F3, #7445; R15Settings, "Account on the
  * phone"): the same rows in the same order and words as web's page. How
  * you sign in, each way with its mark: a green check where it is set up,
- * Link where it can be added, and a press on one that can be taken away
- * opens a sheet with Unlink, offered only while another way in is left
+ * Link where it can be added, and Unlink on one that can be taken away, only while another way in is left
  * (`canUnlink`). Then the emails you share (#8944) and the two ways
  * out, Sign out and Delete account, which asks first.
  * (My invoices was taken out with dues, Paul 2026-12-14, #7928.)
@@ -102,7 +96,6 @@ export function AccountScreen() {
  */
 function SignInGroup() {
   const linking = useSignInMethodLinking();
-  const [unlinking, setUnlinking] = useState<Method | null>(null);
   const signIn = useQuery({
     queryKey: signInMethodsQueryKey,
     queryFn: async () => {
@@ -158,18 +151,13 @@ function SignInGroup() {
               label={`${method.label}, ${linkedStatusLabel(method.tone)}${
                 connected && method.detail ? `, ${method.detail}` : ""
               }`}
-              onOpen={
-                linkable && method.canUnlink
-                  ? () => setUnlinking(method)
-                  : undefined
-              }
               trailing={
                 linkable && method.canLink ? (
                   <Button
                     size="small"
                     label={SIGN_IN_LINK_COPY.link}
                     accessibilityLabel={`${SIGN_IN_LINK_COPY.link} ${method.label}`}
-                    pending={linking.busy === method.key}
+                    pending={linking.busy !== null}
                     onPress={() => {
                       if (isLinkableSignInMethod(method.key)) {
                         void linking.link(method.key);
@@ -177,36 +165,27 @@ function SignInGroup() {
                     }}
                   />
                 ) : connected ? (
-                  <StatusSymbol
-                    status="done"
-                    word={linkedStatusLabel(method.tone)}
-                  />
+                  <View style={styles.connected}>
+                    <StatusSymbol
+                      status="done"
+                      word={linkedStatusLabel(method.tone)}
+                    />
+                    {linkable && method.canUnlink ? (
+                      <Button
+                        size="small"
+                        label={SIGN_IN_LINK_COPY.unlink}
+                        accessibilityLabel={`${SIGN_IN_LINK_COPY.unlink} ${method.label}`}
+                        pending={linking.busy !== null}
+                        onPress={() => void linking.confirmUnlink(method)}
+                      />
+                    ) : null}
+                  </View>
                 ) : undefined
               }
             />
           );
         })}
       </Group>
-      <MenuSheet
-        track="account-screen: unlinking label"
-        open={unlinking !== null}
-        onClose={() => setUnlinking(null)}
-        title={unlinking?.label}
-        label={unlinking?.label ?? ACCOUNT_PAGE_WORDS.signIn}
-        entries={
-          unlinking
-            ? [
-                {
-                  label: SIGN_IN_LINK_COPY.unlink,
-                  icon: "close",
-                  danger: true,
-                  disabled: linking.busy !== null,
-                  onSelect: () => void linking.confirmUnlink(unlinking),
-                },
-              ]
-            : []
-        }
-      />
     </View>
   );
 }
@@ -214,4 +193,5 @@ function SignInGroup() {
 const styles = StyleSheet.create({
   emails: { gap: space[1] },
   groups: { gap: space[4] },
+  connected: { flexDirection: "row", alignItems: "center", gap: space[3] },
 });

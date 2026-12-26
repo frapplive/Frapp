@@ -21,7 +21,23 @@ import { Layer } from "./layer";
 export type Box = { x: number; y: number; width: number; height: number };
 
 /** How far the bubble stands off its pill. */
-const BESIDE_GAP = space[2];
+export const BESIDE_GAP = space[2];
+
+/** Whether something `height` tall opens over `thing` (`besideTop`). */
+export function opensOver(
+  thing: Pick<Box, "y" | "height">,
+  height: number,
+  ceiling: number,
+  floor: number,
+  over = false,
+): boolean {
+  const roomBelow = floor - (thing.y + thing.height + BESIDE_GAP);
+  const roomAbove = thing.y - BESIDE_GAP - ceiling;
+  const fitsBelow = height <= roomBelow;
+  return height <= roomAbove
+    ? over || !fitsBelow
+    : !fitsBelow && roomAbove > roomBelow;
+}
 
 /**
  * How far down something `height` tall opens beside `thing`, off it by the
@@ -36,17 +52,9 @@ export function besideTop(
   floor: number,
   over = false,
 ): number {
-  const below = thing.y + thing.height + BESIDE_GAP;
-  const above = thing.y - BESIDE_GAP - height;
-  const fitsBelow = below + height <= floor;
-  const fitsAbove = above >= ceiling;
-  const roomBelow = floor - below;
-  const roomAbove = thing.y - BESIDE_GAP - ceiling;
-  const under =
-    fitsAbove && (over || !fitsBelow)
-      ? false
-      : fitsBelow || roomBelow >= roomAbove;
-  const y = under ? below : above;
+  const y = opensOver(thing, height, ceiling, floor, over)
+    ? thing.y - BESIDE_GAP - height
+    : thing.y + thing.height + BESIDE_GAP;
   return Math.min(Math.max(y, ceiling), Math.max(ceiling, floor - height));
 }
 
@@ -191,15 +199,16 @@ export function Beside({
   );
   const grow = useGrow(box !== null && at !== null);
   if (!at) return null;
+  const inset = {
+    top: insets.top + space[2],
+    bottom: Math.max(insets.bottom, keyboard) + space[2],
+    side: size.screenInset,
+  };
   const place = besidePosition(
     at,
     box ?? { width: 0, height: 0 },
     frame,
-    {
-      top: insets.top + space[2],
-      bottom: Math.max(insets.bottom, keyboard) + space[2],
-      side: size.screenInset,
-    },
+    inset,
     align,
   );
   // It grows from the side the pill is on, under the pill's middle.
@@ -225,8 +234,11 @@ export function Beside({
         exiting={FadeOut.duration(motion.micro.duration)}
         style={[
           styles.bubble,
-          { maxWidth: frame.width - size.screenInset - size.screenInset },
-          wide && { width: frame.width - size.screenInset - size.screenInset },
+          {
+            maxWidth: frame.width - inset.side - inset.side,
+            maxHeight: frame.height - inset.top - inset.bottom,
+          },
+          wide && { width: frame.width - inset.side - inset.side },
           style,
           place,
           origin,

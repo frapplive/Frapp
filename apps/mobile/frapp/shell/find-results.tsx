@@ -10,7 +10,7 @@ import {
 } from "@repo/hooks";
 import { SEARCH_WORDS, newCountLabel } from "@repo/validation";
 import { openNewSetting } from "../settings/settings-list";
-import { useSettingsLinks } from "../settings/settings-rows";
+import { settingsLinkPress } from "../settings/settings-rows";
 import { color, space, text } from "@repo/theme/phone";
 import { Chip } from "../ui/chip";
 import { NothingFound } from "../ui/empty-place";
@@ -66,8 +66,6 @@ export function FindResults({
   const { council } = useShellAccess();
   const userId = (useCurrentUser().data as { id?: string } | undefined)?.id;
 
-  const links = useSettingsLinks(open);
-
   const openChannel = (channelId: string | null, messageId?: string | null) =>
     open(
       channelId
@@ -83,8 +81,6 @@ export function FindResults({
       }
     } else if (target.type === "settingsPage") {
       open(settingsPageRoute({ id: target.page }));
-    } else if (target.type === "settingsLink") {
-      links.open(target.link);
     } else if (target.type === "channel") {
       openChannel(target.channelId);
     } else if (target.type === "message") {
@@ -212,7 +208,9 @@ export function FindResults({
                     lead={<Lead symbol={KIND_SYMBOLS[kind.group]} />}
                     title={result.label}
                     meta={result.hint}
-                    onOpen={() => openResult(result)}
+                    {...(result.target.type === "settingsLink"
+                      ? settingsLinkPress(result.target.link, open)
+                      : { onOpen: () => openResult(result) })}
                   />
                 ))}
               </Group>
@@ -231,7 +229,6 @@ export function FindResults({
           />
         ) : null}
       </View>
-      {links.node}
     </View>
   );
 }

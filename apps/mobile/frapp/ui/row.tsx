@@ -11,6 +11,7 @@ import {
 } from "react";
 import {
   type AccessibilityActionEvent,
+  type GestureResponderEvent,
   Pressable,
   StyleSheet,
   Text,
@@ -220,11 +221,10 @@ type RowProps = {
   /** The thing's menu: a long press opens it, the same rows as its More button. */
   menu?: readonly MenuEntry[];
   /**
-   * `sheet` opens the menu as a sheet headed by this row, which stays in
-   * view: a file, a message (R4Phones2). `menu` is the short menu at the
-   * finger.
+   * A tap opens the menu too, beside the row: one that has a few actions and
+   * no page. `onOpen` still hears the tap.
    */
-  menuAs?: "menu" | "sheet";
+  tapsMenu?: boolean;
   /**
    * Draws the menu's "..." at the row's trailing edge, the visible way in
    * to what a long press opens, as web's rows have (#7900, Paul's
@@ -322,7 +322,7 @@ function RowView({
   onHold,
   current = false,
   menu,
-  menuAs = "menu",
+  tapsMenu = false,
   more = false,
   label,
   track,
@@ -409,12 +409,7 @@ function RowView({
     </>
   );
   const box = useRef<View>(null);
-  const thing = useThingMenu(menu, {
-    label: named,
-    box,
-    head:
-      menuAs === "sheet" ? <View style={styles.head}>{words}</View> : undefined,
-  });
+  const thing = useThingMenu(menu, { label: named, box });
   const pressable = Boolean(onOpen) || thing.has;
   const moreButton =
     more && thing.has ? (
@@ -436,7 +431,14 @@ function RowView({
     ) : null;
   // Inside a screen-wide swipe (the Chat list's), the release of a slide
   // that started on the row is the swipe's, never a tap (`lib/swipe-claim.ts`).
-  const open = useGuardedBySwipe(onOpen) ?? undefined;
+  const open = useGuardedBySwipe(
+    tapsMenu && thing.has
+      ? (event: GestureResponderEvent) => {
+          thing.open(event);
+          onOpen?.();
+        }
+      : onOpen && (() => onOpen()),
+  );
   const press = {
     onPress: open,
     onPressIn: () => {

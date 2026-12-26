@@ -52,8 +52,8 @@ const MADE_SYMBOL: Record<AskHistoryMade, SymbolName> = {
  * mirrored, in its words and order.
  *
  * Grouped by the day each was last asked in, newest first: opening one moves
- * nothing. A press opens it; a press and hold, or its ⋯, opens a short sheet
- * headed by it, with Rename and then Delete last. Past
+ * nothing. A press opens it; a press and hold, or its ⋯, opens its menu
+ * beside it, with Rename and then Delete last. Past
  * {@link ASK_THREADS_SEARCH_FROM} threads a search field stands above the
  * list.
  */
@@ -208,7 +208,6 @@ function ThreadListRow({
       track="All threads row"
       onOpen={onOpen}
       menu={menu}
-      menuAs="sheet"
       more
       trailing={
         made.length > 0 ? (

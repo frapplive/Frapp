@@ -728,7 +728,13 @@ describe("the phone's Calendar", () => {
     const actions: { name: string; label: string }[] =
       row?.props.accessibilityActions ?? [];
     const labels = actions.map((a) => a.label);
-    expect(labels.slice(0, 3)).toEqual(["Nudge", "Due date", "Edit"]);
+    // Due date's own rows are the menu's next step; a screen reader is offered
+    // each by its whole name.
+    expect(labels.slice(0, 3)).toEqual([
+      "Nudge",
+      "Due date: Today",
+      "Due date: Tomorrow",
+    ]);
     expect(labels).toContain("Mark done for them");
     expect(labels.at(-1)).toBe("Delete task");
     await act(async () =>
@@ -740,10 +746,9 @@ describe("the phone's Calendar", () => {
     expect(state.nudge).toHaveBeenCalledWith("t-given", expect.anything());
     await act(async () =>
       row?.props.onAccessibilityAction({
-        nativeEvent: { actionName: actions[1]!.name },
+        nativeEvent: { actionName: actions[2]!.name },
       }),
     );
-    await press("Tomorrow");
     expect(state.updateTask).toHaveBeenCalledWith(
       expect.objectContaining({
         id: "t-given",

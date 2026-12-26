@@ -226,7 +226,11 @@ describe("the phone's Chapter › Reports and data", () => {
     await act(async () => pressable("Generate report")!.props.onPress());
     expect(state.roster).toHaveBeenCalledWith({ format: "json" });
     expect(screenText(tree!)).toContain("Alex Kim");
-    await act(async () => pressable("Export")!.props.onPress());
+    await act(async () =>
+      pressable("Export")!.props.onPress({
+        nativeEvent: { pageX: 300, pageY: 200 },
+      }),
+    );
     await act(async () => pressable("Share as CSV")!.props.onPress());
     expect(state.shareCsv).toHaveBeenCalledWith(
       [{ name: "Alex Kim", role: "Member" }],

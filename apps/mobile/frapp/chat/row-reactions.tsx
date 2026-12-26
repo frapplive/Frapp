@@ -27,7 +27,7 @@ export type RowReactions = {
   /**
    * The + the chips end in, where the member can react and the screen hosts
    * the picker (#6967). A message with no reactions has no chips; its
-   * press-and-hold sheet adds the first, in a thread too (#7590).
+   * press-and-hold menu adds the first, in a thread too (#7590).
    */
   pick: PickReaction | null;
 };

@@ -1,4 +1,5 @@
 import { type ReactNode, useCallback, useMemo, useState } from "react";
+import { type SharedValue, useSharedValue } from "react-native-reanimated";
 import { blockActionLabel } from "@repo/chat-core/block-copy";
 import type { BlockState } from "@repo/chat-core/blocks";
 import { canMuteSender, muteOfferedIn } from "@repo/chat-core/chat-mute";
@@ -72,7 +73,8 @@ import { Button } from "../ui/button";
 import { copyText as copyToClipboard } from "../ui/copy";
 import { copyImage } from "../ui/copy-image";
 import { Dialog } from "../ui/dialog";
-import { MenuSheet, type MenuEntry } from "../ui/menu";
+import type { Box } from "../ui/beside";
+import type { MenuEntry } from "../ui/menu-rows";
 import {
   errorToast,
   tellAs,
@@ -80,14 +82,14 @@ import {
   toast,
   toastLine,
 } from "../ui/toast";
-import { WhenMenu } from "../ui/when-menu";
+import { whenEntries, WhenSheet } from "../ui/when-menu";
 import { REMIND_TIMES } from "./when-times";
 import { ForwardPicker } from "./forward-picker";
 import {
-  MessageSheet,
-  messageSheetEntries,
-  type MessageSheetHandlers,
-} from "./message-sheet";
+  MessageMenu,
+  messageMenuEntries,
+  type MessageMenuHandlers,
+} from "./message-menu";
 import { useReactionPicker } from "./reaction-picker";
 import { BlockDialog, MuteSheet, TimeOutSheet } from "./moderation-sheets";
 import { ReportSheet } from "./report-sheet";
@@ -96,7 +98,7 @@ import { ReportSheet } from "./report-sheet";
 export type MessageActionsInput = {
   channelId: string;
   viewerId: string | null;
-  /** The loaded messages, which an open sheet reads its message from live. */
+  /** The loaded messages, which an open menu reads its message from live. */
   messages: readonly ChatMessage[];
   blockState: BlockState;
   /**
@@ -110,12 +112,14 @@ export type MessageActionsInput = {
   /** The member holds `channels:manage`. */
   canManage: boolean;
   isAuditLog: boolean;
-  /** The member can react here: the sheet's reactions row is drawn. */
+  /** The member can react here: the menu's reactions row is drawn. */
   canReact: boolean;
+  /** Its own messages are on the trailing side, and so are their menus. */
+  bubbles: boolean;
   toggleReaction: (message: ChatMessage, emoji: string) => void;
   /**
    * Pins or unpins; `null` where nothing here is pinned: a thread's
-   * replies (a thread's sheet, #7590).
+   * replies (a thread's menu, #7590).
    */
   setPinned: ((messageId: string, pinned: boolean) => Promise<void>) | null;
   remove: (messageId: string) => Promise<void>;
@@ -123,24 +127,24 @@ export type MessageActionsInput = {
   markUnread: ((messageId: string) => void) | null;
   /**
    * Pushes a message's thread (#6979), or `null` where threads aren't
-   * offered (`channelAllowsThreads`): the sheet's "Reply in a thread".
+   * offered (`channelAllowsThreads`): the menu's "Reply in a thread".
    */
   openThread?: ((message: ChatMessage) => void) | null;
   /**
    * Takes a message to the conversation picked for it (#7028), where it
    * waits above the composer; `null` where the screen can't stage one, and
-   * the sheet then has no Forward.
+   * the menu then has no Forward.
    */
   forwardTo?:
     ((target: ForwardTarget, destination: ForwardDestination) => void) | null;
   /**
    * Stages a reply to the message above the composer (#6990); `null` where
-   * the screen can't, and the sheet then has no Reply.
+   * the screen can't, and the menu then has no Reply.
    */
   startReply?: ((message: ChatMessage) => void) | null;
   /**
    * Opens the viewer's own message for editing in the composer (#6990);
-   * `null` where the screen can't, and the sheet then has no Edit.
+   * `null` where the screen can't, and the menu then has no Edit.
    */
   startEdit?: ((message: ChatMessage) => void) | null;
   /**
@@ -170,13 +174,13 @@ export type MessageActionsInput = {
   /** Puts `@Name` in the draft; `null` where there is none to add to. */
   mention?: ((message: ChatMessage, name: string) => void) | null;
   /**
-   * The channel's next meeting (#7689): the sheet's "Add to agenda" puts
+   * The channel's next meeting (#7689): the menu's "Add to agenda" puts
    * the message on it. Left out where there is none, and in a thread.
    */
   meeting?: ChannelMeetingEvent | null;
   /**
    * Closes a sign-up, a form or a Find a time before its deadline (#7590):
-   * `useChatChannel().closeCard`, or the thread's own write. The sheet's
+   * `useChatChannel().closeCard`, or the thread's own write. The menu's
    * Close row shows on a card its organizer may close (`closableCardKind`),
    * and asks first as today's card does. Left out, or `null`, where nothing
    * here takes answers (an archived conversation, the audit log).
@@ -187,7 +191,7 @@ export type MessageActionsInput = {
 
 /**
  * A conversation's message actions on the phone (#6978): the press-and-hold
- * sheet, the emoji picker its reactions row opens, the report sheet and the
+ * menu, the emoji picker its reactions row opens, the report sheet and the
  * delete question, wired once to today's plumbing. The rows, their order
  * and words are web's (`messageMenuRows`); what they do runs through the
  * same hooks and chat-core actions web's menu calls, so the outbox and
@@ -195,9 +199,9 @@ export type MessageActionsInput = {
  *
  * Reply and Edit hand the message to the screen, which stages it above the
  * new composer (#6990), as web's conversation does. Reply in a thread pushes
- * the thread screen (4c, #6979). Remind me (#7038) opens its times in a
- * sheet of their own, where web opens a submenu, and "Pick a day and time"
- * opens web's dialog as a sheet; only the viewer ever sees their reminders.
+ * the thread screen (4c, #6979). Remind me (#7038) opens its times in the
+ * menu's own place, where web opens a submenu, and "Pick a day and time"
+ * opens web's dialog as a form; only the viewer ever sees their reminders.
  * Forward asks only where (`forward-picker.tsx`, #7028) and hands the
  * message and the conversation picked to the screen. Copy Image (#8634)
  * copies the photo held, or a message's only one. Save to Photos (#7567)
@@ -205,21 +209,27 @@ export type MessageActionsInput = {
  * today's long-press does, and says how it went in a toast. Close sign-ups,
  * Close form and Close Find a time (#7590) ask first, in today's words, then
  * close the card early through `closeCard`. Close poll waits for the poll
- * card and its plus (4f, 4g). The thread screen opens this sheet too
+ * card and its plus (4f, 4g). The thread screen opens this menu too
  * (#7590), without Reply, pins or Mark unread, and with Edit, Forward and
  * Flag through the thread's own writes (#7667), as web's thread pane.
  *
  * Today's other rows came over in #7590, each where its input is given:
- * Flag opens its choices in a sheet of their own, Mention puts `@Name` in
+ * Flag opens its choices in the menu's place, Mention puts `@Name` in
  * the draft, the GIF star keeps a GIF for the picker, Remove preview takes
  * the sender's link card off, and Time out, Mute and Block on someone
  * else's message open `moderation-sheets.tsx`.
  */
 export function useMessageActions(input: MessageActionsInput): {
-  /** Opens the sheet; `fileId` is the file it was held on (#8634). */
+  /** Opens the menu; `fileId` is the file it was held on (#8634). */
   openActions: (message: ChatMessage, fileId?: string) => void;
-  /** The message whose sheet is open, lit above it. */
+  /** The message whose menu is open, which stays lit. */
   heldId: string | null;
+  /** Its row says here where it is, and the menu opens there (`RowKit`). */
+  placeHeld: (box: Box) => void;
+  /** The held message is measured, so the conversation stays as it is. */
+  heldStill: boolean;
+  /** The conversation's place while it is held (`HeldConversation`). */
+  heldShift: SharedValue<number>;
   /** Opens the tall emoji picker on a message: the chips' + (#6967). */
   pickReaction: (messageId: string) => void;
   node: ReactNode;
@@ -234,6 +244,7 @@ export function useMessageActions(input: MessageActionsInput): {
     canManage,
     isAuditLog,
     canReact,
+    bubbles,
     toggleReaction,
     setPinned,
     remove,
@@ -262,8 +273,6 @@ export function useMessageActions(input: MessageActionsInput): {
     !!channel && timeOutOfferedIn(can("members:timeout", permissions), channel);
   const muteHere =
     !!channel && muteOfferedIn(can("members:mute", permissions), channel);
-  // Flag's choices, in a sheet of their own as Remind me's times are.
-  const [flagging, setFlagging] = useState<string | null>(null);
   const [timingOut, setTimingOut] = useState<ModerationTarget | null>(null);
   const [muting, setMuting] = useState<MuteTarget | null>(null);
   const [blocking, setBlocking] = useState<ModerationTarget | null>(null);
@@ -284,7 +293,18 @@ export function useMessageActions(input: MessageActionsInput): {
     }),
   ).mutate;
   const [actingId, setActingId] = useState<string | null>(null);
-  // The file the sheet was held open from: a photo is what Copy Image copies
+  // Where the held message is, once its row has said, and how far the
+  // conversation has moved to make room for its menu.
+  const [placed, setPlaced] = useState<{ id: string; box: Box } | null>(null);
+  const heldAt = placed && placed.id === actingId ? placed.box : null;
+  const placeHeld = useCallback(
+    (box: Box) => {
+      if (actingId) setPlaced({ id: actingId, box });
+    },
+    [actingId],
+  );
+  const heldShift = useSharedValue(0);
+  // The file the menu was held open from: a photo is what Copy Image copies
   // (#8634).
   const [actingFileId, setActingFileId] = useState<string | null>(null);
   const [reportingId, setReportingId] = useState<string | null>(null);
@@ -297,12 +317,8 @@ export function useMessageActions(input: MessageActionsInput): {
   } | null>(null);
   // The message Forward was picked on, while its picker asks where.
   const [forwarding, setForwarding] = useState<ForwardTarget | null>(null);
-  // Remind me: the message, and whether its times or its own day and time
-  // is open.
-  const [reminding, setReminding] = useState<{
-    id: string;
-    step: "times" | "pick";
-  } | null>(null);
+  // The message Remind me's own day and time is open for.
+  const [reminding, setReminding] = useState<string | null>(null);
   const remind = useRemindMe(sayReminder);
 
   const find = useCallback(
@@ -312,7 +328,7 @@ export function useMessageActions(input: MessageActionsInput): {
   );
   const acting = find(actingId);
   // Save to Photos (#7567): the open message's photos, read only once its
-  // sheet is open, and only for a message that carries files. The new
+  // menu is open, and only for a message that carries files. The new
   // timeline doesn't draw a message's photos yet, so this read is its own.
   const actingFiles = useMessageAttachments(
     channelId,
@@ -329,8 +345,8 @@ export function useMessageActions(input: MessageActionsInput): {
   const picker = useReactionPicker({ messages, viewerId, toggleReaction });
   const { reactWith } = picker;
 
-  const entries = useMemo(() => {
-    if (!acting) return [];
+  const menu = useMemo(() => {
+    if (!acting) return NO_MENU;
     // The rules web's menu reads too (#6997): what the message offers, the
     // masked Copy text (a forward's copy is copied only where the block
     // list clears its author, as its card draws it, #4864) and the rows'
@@ -348,7 +364,7 @@ export function useMessageActions(input: MessageActionsInput): {
       forwardIn: "main",
     });
     const { actions, copyText } = base;
-    if (!actions.canOpen) return [];
+    if (!actions.canOpen) return NO_MENU;
     // The rules web's menu reads too (`@repo/chat-core/message-extras`).
     const name = nameFor ? resolveAuthorName(acting, nameFor) : null;
     const target = senderTarget(acting, name);
@@ -370,7 +386,7 @@ export function useMessageActions(input: MessageActionsInput): {
       // Each row only where this screen gave its handler.
       canPin: !!setPinned && base.rows.canPin,
       canMarkUnread: !!markUnread && base.rows.canMarkUnread,
-      // Web's rule (`canAddMessageToAgenda`), read as the sheet opens.
+      // Web's rule (`canAddMessageToAgenda`), read as the menu opens.
       canAddToAgenda: canAddMessageToAgenda(
         meeting,
         new Date(),
@@ -396,7 +412,7 @@ export function useMessageActions(input: MessageActionsInput): {
       });
     const copy = (text: string, done: string, target: string) =>
       copyToClipboard(text, done, target);
-    const on: MessageSheetHandlers = {
+    const on: MessageMenuHandlers = {
       reply: startReply ? () => startReply(acting) : undefined,
       edit: startEdit ? () => startEdit(acting) : undefined,
       replyInThread: openThread ? () => openThread(acting) : undefined,
@@ -409,7 +425,6 @@ export function useMessageActions(input: MessageActionsInput): {
         void setPinned?.(id, true).catch(failed(MESSAGE_ACTION_FAILED.pin)),
       unpin: () =>
         void setPinned?.(id, false).catch(failed(MESSAGE_ACTION_FAILED.unpin)),
-      remindMe: () => setReminding({ id, step: "times" }),
       addToAgenda: () => addToAgenda(acting, copyText),
       markUnread: () => markUnread?.(id),
       forward: forwardTo
@@ -426,7 +441,6 @@ export function useMessageActions(input: MessageActionsInput): {
         ),
       report: () => setReportingId(id),
       delete: () => setDeleting(id),
-      flag: () => setFlagging(id),
       mention: mention && name ? () => mention(acting, name) : undefined,
       favoriteGif: starrable
         ? () => toggleGif({ messageId: id, gif: starrable, starred: true })
@@ -462,12 +476,42 @@ export function useMessageActions(input: MessageActionsInput): {
       on.closeForm = close;
       on.closeFindTime = close;
     }
-    return messageSheetEntries(rows, on, {
-      savePhotos: savePhotosLabel(
-        { app: "phone", place: CAMERA_ROLL_NAME },
-        actingPhotos.length,
-      ),
-      block: blockActionLabel(name),
+    // Flag's choices (#3921): Important first, the one it has ticked
+    // (choosing it again takes it off, as today), then Remove flag.
+    const current = acting.flag ?? null;
+    const pickFlag = (next: ChatMessageFlag | null) =>
+      void flag?.(id, next).catch(failed(MESSAGE_ACTION_FAILED.flag));
+    const flags = flagChoices(current, isAuditLog).map((choice): MenuEntry =>
+      choice === "separator"
+        ? choice
+        : {
+            label:
+              choice.kind === "remove"
+                ? MESSAGE_MENU_WORDS.removeFlag
+                : choice.label,
+            track: "message-actions: remove flag",
+            icon: choice.kind === "remove" ? "close" : "flags",
+            checked: choice.kind === "flag" ? choice.checked : undefined,
+            onSelect: () => pickFlag(flagPicked(current, choice)),
+          },
+    );
+    return messageMenuEntries(rows, on, {
+      labels: {
+        savePhotos: savePhotosLabel(
+          { app: "phone", place: CAMERA_ROLL_NAME },
+          actingPhotos.length,
+        ),
+        block: blockActionLabel(name),
+      },
+      submenus: {
+        flag: flags,
+        remindMe: whenEntries({
+          times: REMIND_TIMES,
+          opened: new Date(),
+          onPick: (at) => remind(id, at),
+          onOwn: () => setReminding(id),
+        }),
+      },
     });
   }, [
     acting,
@@ -500,63 +544,36 @@ export function useMessageActions(input: MessageActionsInput): {
     meeting,
     addToAgenda,
     closeCard,
+    remind,
   ]);
 
-  // Flag's choices (#3921): Important first, the one it has ticked
-  // (choosing it again takes it off, as today), then Remove flag.
-  const flagged = find(flagging);
-  const flagEntries = useMemo((): MenuEntry[] => {
-    if (!flagged || !flag) return [];
-    const current = flagged.flag ?? null;
-    const pick = (next: ChatMessageFlag | null) =>
-      void flag(flagged.id, next).catch((error: unknown) =>
-        errorToast({
-          line: failureLine(error, MESSAGE_ACTION_FAILED.flag),
-        }),
-      );
-    return flagChoices(current, isAuditLog).map((choice): MenuEntry =>
-      choice === "separator"
-        ? choice
-        : {
-            label:
-              choice.kind === "remove"
-                ? MESSAGE_MENU_WORDS.removeFlag
-                : choice.label,
-            track: "message-actions: remove flag",
-            icon: choice.kind === "remove" ? "close" : "flags",
-            checked: choice.kind === "flag" ? choice.checked : undefined,
-            onSelect: () => pick(flagPicked(current, choice)),
-          },
-    );
-  }, [flagged, flag, isAuditLog]);
-
-  const closeSheet = useCallback(() => setActingId(null), []);
+  const closeMenu = useCallback(() => {
+    setActingId(null);
+    setPlaced(null);
+  }, []);
 
   const node = (
     <>
-      <MessageSheet
-        open={acting !== null && entries.length > 0}
-        entries={entries}
-        onClose={closeSheet}
-        reactions={
-          acting && canReact
-            ? {
-                mine: (emoji) => !reactionPick(acting, emoji, viewerId).adds,
-                onReact: (emoji) => reactWith(acting, emoji),
-                onMore: () => picker.open(acting.id),
-              }
-            : null
-        }
-      />
+      {acting && heldAt && menu.tiles.length + menu.entries.length > 0 ? (
+        <MessageMenu
+          message={heldAt}
+          shift={heldShift}
+          tiles={menu.tiles}
+          entries={menu.entries}
+          trailing={bubbles && acting.sender_id === viewerId}
+          onClose={closeMenu}
+          reactions={
+            canReact
+              ? {
+                  mine: (emoji) => !reactionPick(acting, emoji, viewerId).adds,
+                  onReact: (emoji) => reactWith(acting, emoji),
+                  onMore: () => picker.open(acting.id),
+                }
+              : null
+          }
+        />
+      ) : null}
       {picker.node}
-      <MenuSheet
-        open={flagEntries.length > 0}
-        entries={flagEntries}
-        onClose={() => setFlagging(null)}
-        title={MESSAGE_MENU_WORDS.flag}
-        label={MESSAGE_MENU_WORDS.flag}
-        height="short"
-      />
       <TimeOutSheet target={timingOut} onClose={() => setTimingOut(null)} />
       <MuteSheet target={muting} onClose={() => setMuting(null)} />
       <BlockDialog
@@ -564,19 +581,13 @@ export function useMessageActions(input: MessageActionsInput): {
         onClose={() => setBlocking(null)}
         onNotAMember={onNotAMember}
       />
-      <WhenMenu
-        step={reminding?.step ?? null}
-        // A row's menu closes as it is pressed, then says its step, so the
-        // message is read from this render, not from the state just cleared.
-        onStep={(step) =>
-          setReminding(step && reminding ? { id: reminding.id, step } : null)
-        }
-        // Its sheet has closed under it, so the times are a sheet too.
-        beside={null}
+      <WhenSheet
+        open={reminding !== null}
         times={REMIND_TIMES}
         onPick={(at) => {
-          if (reminding) remind(reminding.id, at);
+          if (reminding) return remind(reminding, at);
         }}
+        onClose={() => setReminding(null)}
       />
       <ReportSheet
         messageId={reportingId}
@@ -665,14 +676,17 @@ export function useMessageActions(input: MessageActionsInput): {
       setActingFileId(fileId ?? null);
     }, []),
     heldId: acting ? actingId : null,
+    placeHeld,
+    heldShift,
+    heldStill: acting !== null && heldAt !== null,
     pickReaction: picker.open,
     node,
   };
 }
 
 /**
- * Saves a message's photos to the camera roll from its sheet (#7567), as
- * Save to Photos does on today's long-press (`SavePhotosRow`): the sheet
+ * Saves a message's photos to the camera roll from its menu (#7567), as
+ * Save to Photos does on today's long-press (`SavePhotosRow`): the menu
  * closes on the press, so a toast says how it went ("Saved to Photos"). A
  * photo without a capture time of its own is dated from when the message
  * was sent (`savePhotos`' `sentAt`). Photos access refused for good offers
@@ -693,7 +707,7 @@ async function savePhotosOf(
   }
 }
 
-/** The messages whose photos are saving from a sheet now. */
+/** The messages whose photos are saving from a menu now. */
 const savingMessages = new Set<string>();
 /** When a reminder will come, or why it couldn't be set. */
 const sayReminder = tellNoticeAs("message-actions: reminder");
@@ -714,6 +728,8 @@ async function savePhotosNow(
   if (outcome.kind === "blocked") offerPhotosSettings();
   tellSave(outcome, tellAs("message-actions: line"));
 }
+
+const NO_MENU = { tiles: [], entries: [] };
 
 /** What a toast says when a row's write is refused, then the reason. */
 const MESSAGE_ACTION_FAILED = {

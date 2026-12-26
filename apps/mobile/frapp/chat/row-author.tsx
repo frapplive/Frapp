@@ -9,10 +9,10 @@ import type { RowParts } from "./use-row-parts";
 
 /**
  * The sender's name, in the colour of the role that marks it. A tap opens
- * their page; holding it still opens the row's sheet (#6978).
+ * their page; holding it still opens the row's menu (#6978).
  */
 function AuthorName({
-  parts: { message, kit, quiet, author, openAuthor, sheet },
+  parts: { message, kit, quiet, author, openAuthor, menu },
   leads = false,
 }: {
   parts: RowParts;
@@ -31,7 +31,7 @@ function AuthorName({
     <Text
       numberOfLines={leads ? undefined : 1}
       onPress={openAuthor}
-      onLongPress={openAuthor ? sheet.hold : undefined}
+      onLongPress={openAuthor ? menu.hold : undefined}
       style={[
         leads ? styles.leadName : styles.name,
         author.roleColor ? { color: author.roleColor } : null,
@@ -87,7 +87,7 @@ export function RowByline({ parts }: { parts: RowParts }) {
  * wherever the face sits in its gutter (Bubbles puts it at the foot).
  */
 export function RowFace({ parts }: { parts: RowParts }) {
-  const { author, flair, openAuthor, sheet } = parts;
+  const { author, flair, openAuthor, menu } = parts;
   const face = (
     <>
       <Face name={author.name} src={author.src} tint={author.tint} />
@@ -100,7 +100,7 @@ export function RowFace({ parts }: { parts: RowParts }) {
       // The row reads the name; its actions open the page (`openProfileAction`).
       accessible={false}
       onPress={openAuthor}
-      onLongPress={sheet.hold}
+      onLongPress={menu.hold}
     >
       {face}
     </Pressable>

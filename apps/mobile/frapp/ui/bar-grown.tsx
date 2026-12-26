@@ -49,10 +49,9 @@ type BarGrownProps = {
   from: number;
   /**
    * `fit` is as tall as what is in it, up to a little under the clock.
-   * `tall` stands there whatever is in it, for a list that fills it. `short`
-   * leaves what was pressed in view above it (`SHORT_SHARE`).
+   * `tall` stands there whatever is in it, for a list that fills it.
    */
-  height?: "fit" | "tall" | "short";
+  height?: "fit" | "tall";
   /** It gets no shorter for now: what is in it is being searched. */
   holds?: boolean;
   /** Android's back and a screen reader's escape. */
@@ -68,15 +67,11 @@ type BarGrownProps = {
   /** A question, which a screen reader says at once. */
   alert?: boolean;
   /** `Layer`'s. */
-  sharp?: boolean;
   stays?: boolean;
   /** The body, then the row that stands where the bar did (`BarRow`). */
   children: ReactNode;
   testID: string;
 };
-
-/** A `short` one's share of the screen: about where a keyboard reaches. */
-export const SHORT_SHARE = 0.37;
 
 /**
  * The bar grown open (#9140, #9165): the one shape everything someone picks
@@ -100,7 +95,6 @@ export function BarGrown({
   onDragged,
   asks = false,
   alert = false,
-  sharp,
   stays,
   children,
   testID,
@@ -167,13 +161,7 @@ export function BarGrown({
       );
     });
   return (
-    <Layer
-      onBack={onBack}
-      onGone={onGone}
-      onOutside={onOutside}
-      sharp={sharp}
-      stays={stays}
-    >
+    <Layer onBack={onBack} onGone={onGone} onOutside={onOutside} stays={stays}>
       <KeyboardAvoidingArea style={styles.fill} pointerEvents="box-none">
         <View
           style={[styles.dock, { paddingTop: over, paddingBottom: under }]}
@@ -202,7 +190,6 @@ export function BarGrown({
                 holds &&
                   natural !== null && { minHeight: Math.min(natural, room) },
                 stands === "tall" && { height: room },
-                stands === "short" && { height: screen * SHORT_SHARE },
               ]}
               testID={`${testID}-inside`}
               onLayout={(event: LayoutChangeEvent) =>

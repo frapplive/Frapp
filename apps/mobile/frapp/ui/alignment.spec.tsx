@@ -20,7 +20,7 @@ import type { ControlSize } from "@/frapp/ui/control-size";
 import { DateField, TimeField } from "@/frapp/ui/date-field";
 import { Field, SearchField, TextArea, TextField } from "@/frapp/ui/field";
 import { Header } from "@/frapp/ui/header";
-import { LongPress, MoreMenu, type MenuEntry } from "@/frapp/ui/menu";
+import { MoreMenu, type MenuEntry } from "@/frapp/ui/menu";
 import { Picker } from "@/frapp/ui/picker";
 import { FrappUi } from "@/frapp/ui/provider";
 import { Group, Row } from "@/frapp/ui/row";
@@ -152,29 +152,6 @@ describe("a sheet's body", () => {
     expect(
       drawn(heading.parent!.parent as unknown as Node).paddingHorizontal,
     ).toBe(0);
-  });
-});
-
-describe("a menu that opens as a sheet", () => {
-  it("starts its head and its rows at the sheet's edge", async () => {
-    await draw(
-      <LongPress
-        label="Bylaws"
-        head={<Text>Bylaws, the file</Text>}
-        entries={[{ label: "Copy link", icon: "link", onSelect: () => {} }]}
-      >
-        <Text>Bylaws</Text>
-      </LongPress>,
-    );
-    act(() =>
-      (pressable("Bylaws").props.onLongPress as (event: unknown) => void)({
-        nativeEvent: { pageX: 10, pageY: 10 },
-      }),
-    );
-    expect(drawn(pressable("Copy link")).paddingHorizontal).toBe(
-      size.screenInset,
-    );
-    expect(headInset()).toBe(space[5]);
   });
 });
 

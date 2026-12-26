@@ -12,7 +12,7 @@ import type { RowParts } from "./use-row-parts";
  * element, so its label isn't read.
  */
 export function RowCard({ parts }: { parts: RowParts }) {
-  const { message, kit, card, own, sending, onChip, sheet } = parts;
+  const { message, kit, card, own, sending, onChip, menu } = parts;
   if (!card) return null;
   return (
     <View
@@ -27,7 +27,7 @@ export function RowCard({ parts }: { parts: RowParts }) {
         card={card}
         kit={kit}
         onChip={onChip}
-        onHold={sheet.hold}
+        onHold={menu.hold}
       />
       {sending ? (
         <View
@@ -42,7 +42,7 @@ export function RowCard({ parts }: { parts: RowParts }) {
 
 /**
  * A card row isn't one element (its options are each a control), so what the
- * row would say and its actions (its press-and-hold sheet among them, #7036)
+ * row would say and its actions (its press-and-hold menu among them, #7036)
  * ride one point a screen reader lands on before the card.
  */
 export function CardSpoken({

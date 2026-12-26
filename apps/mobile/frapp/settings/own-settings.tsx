@@ -13,7 +13,7 @@ import { useShellNav } from "../shell/use-shell-nav";
 import { Group } from "../ui/row";
 import { SectionHeader } from "../ui/section-header";
 import type { SymbolName } from "../ui/symbol";
-import { SettingsRow, useSettingsLinks } from "./settings-rows";
+import { SettingsRow, settingsLinkPress } from "./settings-rows";
 import { VersionLine } from "./version-line";
 
 /** Your own settings, on your Profile under your card (#9149): web's User pages, in web's order. */
@@ -50,7 +50,6 @@ export function ProfileFoot({
   onPickRoles?: () => void;
 }) {
   const open = useShellNav();
-  const links = useSettingsLinks(open);
   const { council } = useShellAccess();
   const { signOut } = useAuthSession();
   return (
@@ -76,7 +75,7 @@ export function ProfileFoot({
             key={link.id}
             symbol={link.symbol}
             title={link.title}
-            onOpen={() => links.open(link)}
+            {...settingsLinkPress(link, open)}
           />
         ))}
         {testScreens(__DEV__).map(({ symbol, title, path }) => (
@@ -95,7 +94,6 @@ export function ProfileFoot({
         />
       </Group>
       <VersionLine />
-      {links.node}
     </>
   );
 }

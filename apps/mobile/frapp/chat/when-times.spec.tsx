@@ -4,8 +4,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 /**
  * Picking when on the phone (#8284): Send later (R15Messages: "Press and
- * hold the arrow") beside Send, and Remind me (#7038) as sheets, both
- * through `WhenMenu`, web's `send-later.spec.tsx` and `remind-dialog.spec.tsx`
+ * hold the arrow") beside Send (`WhenMenu`), and a day and time to be
+ * reminded at (#7038) from the bar (`WhenSheet`), web's `send-later.spec.tsx` and `remind-dialog.spec.tsx`
  * case for case. What a pick then does (the schedule, the reminder's write
  * and toast) is `composer.spec.tsx`'s and `channel-screen.spec.tsx`'s.
  */
@@ -30,7 +30,13 @@ import { REMIND_TIMES, SEND_LATER_TIMES } from "@/frapp/chat/when-times";
 import type { Box } from "@/frapp/ui/beside";
 import { DateField, TimeField } from "@/frapp/ui/date-field";
 import { FrappUi } from "@/frapp/ui/provider";
-import { WhenMenu, type WhenStep, type WhenTimes } from "@/frapp/ui/when-menu";
+import {
+  whenEntries,
+  WhenMenu,
+  WhenSheet,
+  type WhenStep,
+  type WhenTimes,
+} from "@/frapp/ui/when-menu";
 import { screenText } from "@/test/screen-text";
 
 let tree: ReactTestRenderer | undefined;
@@ -62,12 +68,10 @@ const SEND: Box = { x: 340, y: 780, width: 36, height: 36 };
 function Harness({
   start,
   times,
-  beside,
   onPick,
 }: {
   start: WhenStep;
   times: WhenTimes;
-  beside: Box | null;
   onPick: (at: Date) => Promise<void> | void;
 }) {
   const [step, setStep] = useState<WhenStep>(start);
@@ -75,7 +79,7 @@ function Harness({
     <WhenMenu
       step={step}
       onStep={setStep}
-      beside={beside}
+      beside={SEND}
       times={times}
       onPick={onPick}
     />
@@ -84,18 +88,30 @@ function Harness({
 const draw = async (
   start: WhenStep,
   onPick: (at: Date) => Promise<void> | void,
-  { times = SEND_LATER_TIMES, beside = null as Box | null } = {},
 ) => {
   await act(async () => {
     tree = create(
       <FrappUi>
-        <Harness start={start} times={times} beside={beside} onPick={onPick} />
+        <Harness start={start} times={SEND_LATER_TIMES} onPick={onPick} />
       </FrappUi>,
     );
   });
 };
-const remind = (start: WhenStep, onPick: (at: Date) => void) =>
-  draw(start, onPick, { times: REMIND_TIMES });
+const onClose = vi.fn();
+const remind = async (onPick: (at: Date) => void) => {
+  await act(async () => {
+    tree = create(
+      <FrappUi>
+        <WhenSheet
+          open
+          times={REMIND_TIMES}
+          onPick={onPick}
+          onClose={onClose}
+        />
+      </FrappUi>,
+    );
+  });
+};
 
 afterEach(() => {
   act(() => tree?.unmount());
@@ -109,7 +125,6 @@ describe("Send later's times", () => {
     // A Thursday afternoon.
     vi.setSystemTime(new Date(2026, 10, 12, 15, 0));
     await draw("times", vi.fn());
-    expect(screenText(tree!).split("\n")[0]).toBe(SCHEDULE_COPY.sendLater);
     expect(rows()).toEqual([
       SCHEDULE_COPY.inAnHour,
       "Tomorrow at 9:00 AM",
@@ -118,18 +133,11 @@ describe("Send later's times", () => {
     ]);
   });
 
-  it("opens beside Send as a menu, not a sheet", async () => {
-    await draw("times", vi.fn(), { beside: SEND });
-    expect(rows()).toContain(SCHEDULE_COPY.inAnHour);
-    // A menu has no title line or X of a sheet's head.
-    expect(screenText(tree!).split("\n")[0]).not.toBe(SCHEDULE_COPY.sendLater);
-  });
-
   it("schedules a ready time from when the menu opened, and closes", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date(2026, 10, 12, 15, 0));
     const onPick = vi.fn(async () => undefined);
-    await draw("times", onPick, { beside: SEND });
+    await draw("times", onPick);
     vi.setSystemTime(new Date(2026, 10, 12, 15, 5));
     await act(async () => pressable(SCHEDULE_COPY.inAnHour).props.onPress());
     expect(onPick).toHaveBeenCalledWith(new Date(2026, 10, 12, 16, 0));
@@ -138,7 +146,7 @@ describe("Send later's times", () => {
 
   it("opens the day and time beside Send from its last row, scheduling nothing yet", async () => {
     const onPick = vi.fn(async () => undefined);
-    await draw("times", onPick, { beside: SEND });
+    await draw("times", onPick);
     await act(async () =>
       pressable(SCHEDULE_COPY.pickDayAndTime).props.onPress(),
     );
@@ -169,14 +177,14 @@ describe("a day and time of your own to send at", () => {
     expect(tree!.root.findByType(TimeField).props.value).toBe("09:00");
     await act(async () => pressable(SCHEDULE_COPY.schedule).props.onPress());
     expect(onPick).toHaveBeenCalledWith(new Date(2026, 10, 13, 9, 0));
-    expect(screenText(tree!)).not.toContain(SCHEDULE_COPY.scheduleMessage);
+    expect(tree!.root.findAllByType(DateField)).toHaveLength(0);
   });
 
   it("stays open when the schedule is refused, leaving why to whoever schedules", async () => {
     const onPick = vi.fn(async () => {
       throw new Error(SCHEDULE_COPY.offline);
     });
-    await draw("pick", onPick, { beside: SEND });
+    await draw("pick", onPick);
     await act(async () => pressable(SCHEDULE_COPY.schedule).props.onPress());
     expect(onPick).toHaveBeenCalledOnce();
     expect(tree!.root.findAllByType(DateField)).toHaveLength(1);
@@ -200,7 +208,7 @@ describe("a day and time of your own to send at", () => {
   });
 
   it("asks before a tap outside the bubble drops a changed day and time", async () => {
-    await draw("pick", vi.fn(), { beside: SEND });
+    await draw("pick", vi.fn());
     await act(async () =>
       tree!.root.findByType(TimeField).props.onChange("19:30"),
     );
@@ -209,33 +217,30 @@ describe("a day and time of your own to send at", () => {
     expect(tree!.root.findAllByType(TimeField)).toHaveLength(1);
   });
 
-  it("closes from the dim and from the sheet's Cancel", async () => {
+  it("closes on a tap outside it when nothing was changed", async () => {
     await draw("pick", vi.fn());
-    expect(screenText(tree!)).toContain(CONTROL_WORDS.cancel);
     await act(async () => pressable(CONTROL_WORDS.close).props.onPress());
-    expect(screenText(tree!)).not.toContain(SCHEDULE_COPY.scheduleMessage);
+    expect(tree!.root.findAllByType(DateField)).toHaveLength(0);
   });
 });
 
 describe("the reminder's times", () => {
-  it("lists web's times under the sheet's title, then a day and time of your own", async () => {
-    await remind("times", vi.fn());
-    expect(screenText(tree!).split("\n")[0]).toBe(REMINDER_WORDS.title);
-    expect(rows()).toEqual([
+  it("are web's, then a day and time of your own, each worked out from when its menu opened", () => {
+    const onPick = vi.fn();
+    const onOwn = vi.fn();
+    const entries = whenEntries({
+      times: REMIND_TIMES,
+      opened: new Date(2026, 10, 14, 15, 0),
+      onPick,
+      onOwn,
+    }).filter((entry) => entry !== "separator");
+    expect(entries.map((entry) => entry.label)).toEqual([
       ...MESSAGE_REMINDER_PRESETS.map((preset) => preset.label),
       MESSAGE_MENU_WORDS.remindPick,
     ]);
-  });
-
-  it("works a preset's time out as it is pressed, and closes", async () => {
-    vi.useFakeTimers({ toFake: ["Date"] });
-    vi.setSystemTime(new Date(2026, 10, 14, 15, 0));
-    const onPick = vi.fn();
-    await remind("times", onPick);
-    vi.setSystemTime(new Date(2026, 10, 14, 16, 0));
-    await act(async () => pressable("In 1 hour").props.onPress());
-    expect(onPick).toHaveBeenCalledWith(new Date(2026, 10, 14, 17, 0));
-    expect(rows()).toEqual([]);
+    entries.at(-1)!.onSelect();
+    expect(onOwn).toHaveBeenCalledOnce();
+    expect(onPick).not.toHaveBeenCalled();
   });
 });
 
@@ -244,7 +249,7 @@ describe("a day and time of your own to be reminded at", () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date(2026, 10, 14, 15, 0));
     const onPick = vi.fn();
-    await remind("pick", onPick);
+    await remind(onPick);
     const text = screenText(tree!).split("\n");
     expect(text[0]).toBe(REMINDER_WORDS.title);
     expect(text).toEqual(
@@ -265,7 +270,7 @@ describe("a day and time of your own to be reminded at", () => {
     // Opened just before nine tomorrow comes round.
     vi.setSystemTime(new Date(2026, 10, 14, 15, 0));
     const onPick = vi.fn();
-    await remind("pick", onPick);
+    await remind(onPick);
     vi.setSystemTime(new Date(2026, 10, 15, 9, 30));
     await act(async () => pressable(REMINDER_WORDS.set).props.onPress());
     expect(onPick).not.toHaveBeenCalled();
@@ -275,7 +280,7 @@ describe("a day and time of your own to be reminded at", () => {
   it("offers today through a year out, and no day before or after", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date(2026, 10, 14, 15, 0));
-    await remind("pick", vi.fn());
+    await remind(vi.fn());
     const day = tree!.root.findByType(DateField);
     expect(day.props.min).toBe("2026-11-14");
     expect(MESSAGE_REMINDER_MAX_AHEAD_DAYS).toBe(365);
@@ -284,7 +289,7 @@ describe("a day and time of your own to be reminded at", () => {
 
   it("holds Set until there is both a day and a time, and says why", async () => {
     const onPick = vi.fn();
-    await remind("pick", onPick);
+    await remind(onPick);
     expect(
       pressable(REMINDER_WORDS.set).props.accessibilityHint,
     ).toBeUndefined();

@@ -82,8 +82,8 @@ export function openPlace(key: string | null) {
 
 /**
  * A folder's row (R4Phones): web's `ResourceFolderRow`. What it holds, and
- * at the first level who sees it; a long press opens its menu as a sheet
- * headed by the row.
+ * at the first level who sees it; a long press opens its menu beside
+ * it.
  */
 export function ResourceFolderRow({
   place,
@@ -121,13 +121,12 @@ export function ResourceFolderRow({
       }
       onOpen={() => openPlace(place.key)}
       menu={entries}
-      menuAs="sheet"
       more
     />
   );
 }
 
-/** A file's row: a tap opens it, a long press its menu as a sheet. */
+/** A file's row: a tap opens it, a long press its menu. */
 export function ResourceFileRow({
   doc,
   kind,
@@ -135,9 +134,11 @@ export function ResourceFileRow({
   entries,
   onOpen,
 }: {
-  doc: { id: string; title: string; drive_file_id?: string | null } & Parameters<
-    typeof FileLead
-  >[0]["doc"];
+  doc: {
+    id: string;
+    title: string;
+    drive_file_id?: string | null;
+  } & Parameters<typeof FileLead>[0]["doc"];
   kind?: FileKind;
   meta: string;
   entries: readonly MenuEntry[];
@@ -155,7 +156,6 @@ export function ResourceFileRow({
       }
       onOpen={onOpen}
       menu={entries}
-      menuAs="sheet"
       more
     />
   );
