@@ -2,11 +2,15 @@
 @import "./answer-mark/answer-mark.css";
 @import "./box/box.css";
 @import "./chat-card/chat-card.css";
+@import "./event-ticket/event-ticket.css";
 @import "./fact/fact.css";
 @import "./figures/figures.css";
+@import "./label/label.css";
 @import "./name-card/name-card.css";
 @import "./note/note.css";
 @import "./pad/pad.css";
+@import "./paper-chip/paper-chip.css";
 @import "./person/person.css";
+@import "./task-note/task-note.css";
 @import "./ticket/ticket.css";
 @import "./wall/wall.css";

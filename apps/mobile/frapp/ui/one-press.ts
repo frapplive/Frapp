@@ -4,7 +4,7 @@ import { createContext, useContext, useState } from "react";
 const PAGE_MOVES = 400;
 
 /**
- * One press at a time: Back and the button stay under the thumb while the
+ * One press at a time: Back and the bar's button stay where they are while the
  * page changes, so the second tap of a double would be the next page's.
  */
 export function oneAtATime() {
@@ -20,7 +20,7 @@ export function oneAtATime() {
 
 /**
  * The app's one of it (`FrappUi`). Back is in the same place on every page,
- * and in what opens over one, so the second tap is often another bar's: the
+ * and in what opens over one, so the second tap is often another page's: the
  * conversation under a photo that just closed, the list under a thread.
  */
 export const OnePressContext = createContext<ReturnType<
@@ -36,8 +36,8 @@ export function useOnePress() {
 
 /**
  * For a button that takes another's place under the thumb: the mic where Send
- * was, Back where dictation's X was. `start` as the first is pressed; until
- * it has `settled`, a press on the second is the rest of a double tap on it.
+ * was. `start` as the first is pressed; until it has `settled`, a press on
+ * the second is the rest of a double tap on it.
  */
 export function useSettle() {
   const [settle] = useState(() => {

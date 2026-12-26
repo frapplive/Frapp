@@ -16,7 +16,7 @@ import {
   useEntryPad,
 } from "@repo/theme/phone";
 import { Beside, type Box, openBeside } from "../ui/beside";
-import { PickerList, type PickerOption } from "../ui/picker";
+import { PickOne, type PickerOption } from "../ui/picker";
 import { useAccent } from "../ui/provider";
 import { Row } from "../ui/row";
 import { Switch } from "../ui/switch";
@@ -294,14 +294,12 @@ export function ChoiceRow<T extends string>({
       startOpen={startOpen}
     >
       {(close) => (
-        <PickerList
+        <PickOne
           beside
           value={value}
           options={options}
-          onPick={(next) => {
-            close();
-            if (next !== value) onChange(next);
-          }}
+          onChange={onChange}
+          close={close}
         />
       )}
     </PickRow>

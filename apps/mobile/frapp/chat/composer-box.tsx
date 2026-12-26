@@ -85,7 +85,7 @@ function InPlaceOfWords({
 /**
  * The foot where the member can't post (a read-only channel, the audit log, a
  * thread they can't reply in): the same bar with the reason in the words'
- * place, and the way back beside it (#7626, #7834). `over` is what stands
+ * place (#7626, #7834). `over` is what stands
  * over it all the same: what they scheduled before.
  */
 export function ComposerRefusal({

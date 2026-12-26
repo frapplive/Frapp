@@ -42,13 +42,12 @@ import { useNotes } from "./notes";
 import { SwitchChapterSheet, useSwitchChapter } from "./switch-chapter";
 import { ChapterTiles } from "./tiles";
 
-/** How many notes lie on top; the rest are behind See all. */
-const ON_TOP = 2;
+/** How many notes are on the page; the rest are behind See all. */
+const SHOWN = 2;
 
 /**
- * The Chapter tab (#9142): what needs the member, as notes on top, then every
- * part of the chapter, each a tile that shows what is in it now, then its
- * settings. The name switches chapters for someone in several. A council's
+ * The Chapter tab (#9142): every part of the chapter, each a tile that shows
+ * what is in it now, then what needs the member, as notes, then its settings. The name switches chapters for someone in several. A council's
  * is the same page with its own places.
  *
  * The bar's button is Invite for someone who can, else Add photos.
@@ -82,15 +81,15 @@ export function ChapterTab() {
         }
       : null;
 
-  // The notes stand over everything, so the page waits for them once.
+  // What is under the notes waits for them, so it is drawn once in its place.
   const coming = [notes.state, steps.state].includes("coming");
   const waiting = [
     ...(steps.draw ? [steps.draw] : []),
     ...notes.due.map((note) => (size: NoteSize) => notes.drawDue(note, size)),
   ];
-  const onTop = waiting.slice(0, ON_TOP);
+  const shown = waiting.slice(0, SHOWN);
   const more =
-    waiting.length > ON_TOP
+    waiting.length > SHOWN
       ? CHAPTER_TAB_WORDS.seeAll(waiting.length)
       : notes.ahead.length > 0
         ? CHANNELS_HOME_WORDS.remindersSet(notes.ahead.length)
@@ -125,79 +124,81 @@ export function ChapterTab() {
       }
     >
       <CouncilNotice />
-      {coming ? (
-        <Skeleton label={LOADING_WORDS.page(name)}>
-          <SkeletonNotes />
-        </Skeleton>
-      ) : (
-        <View style={styles.page}>
-          {notes.state === "missing" ? (
-            <ErrorCard
-              title={CHANNELS_HOME_WORDS.needsYouFailed}
-              error={notes.missing.error}
-              retrying={notes.missing.retrying}
-              onRetry={notes.missing.retry}
-            />
-          ) : null}
-          {onTop.length > 0 || more ? (
-            <View style={styles.notes}>
-              {onTop.length > 0 ? (
-                <PaperGrid>
-                  {onTop.map((draw) => draw(noteSize(onTop.length)))}
-                </PaperGrid>
-              ) : null}
-              {more ? (
-                <View style={styles.more}>
-                  <Button
-                    wide
-                    track="See all that needs you"
-                    label={more}
-                    onPress={() => open(SHELL_PATHS.needsYou)}
-                  />
-                </View>
-              ) : null}
-            </View>
-          ) : null}
-          {councils.length > 0 ? (
-            <Group>
-              {councils.map((one) => (
-                <Row
-                  key={one.chapter_id}
-                  size="large"
-                  track="Chapter tab council"
-                  lead={
-                    <ChapterMark
-                      name={one.chapter.name}
-                      branding={one.chapter.branding}
-                    />
-                  }
-                  title={one.chapter.name}
-                  meta={tenantRowBody(one) || undefined}
-                  trailing={<Chevron />}
-                  onOpen={() => void chapters.to(one.chapter_id)}
-                />
-              ))}
-            </Group>
-          ) : null}
-          <ChapterTiles doors={doors.places} tiles={tiles} onOpenPath={open} />
-          <Group>
-            {doors.settings ? (
-              <DoorRow
-                key="settings"
-                picture="house"
-                title={SHELL_PLACE_NAMES.chapterSettings}
-                onOpen={() => open(doors.settings!.path)}
+      <View style={styles.page}>
+        <ChapterTiles doors={doors.places} tiles={tiles} onOpenPath={open} />
+        {coming ? (
+          <Skeleton label={LOADING_WORDS.page(name)}>
+            <SkeletonNotes />
+          </Skeleton>
+        ) : (
+          <>
+            {notes.state === "missing" ? (
+              <ErrorCard
+                title={CHANNELS_HOME_WORDS.needsYouFailed}
+                error={notes.missing.error}
+                retrying={notes.missing.retrying}
+                onRetry={notes.missing.retry}
               />
             ) : null}
-            <DoorRow
-              key="start-council"
-              picture="columns"
-              title={START_WORDS.startCouncil}
-              onOpen={() => open(START_COUNCIL_FLOW_PATH)}
-            />
-          </Group>
-        </View>
-      )}
+            {shown.length > 0 || more ? (
+              <View style={styles.notes}>
+                {shown.length > 0 ? (
+                  <PaperGrid>
+                    {shown.map((draw) => draw(noteSize(shown.length)))}
+                  </PaperGrid>
+                ) : null}
+                {more ? (
+                  <View style={styles.more}>
+                    <Button
+                      wide
+                      track="See all that needs you"
+                      label={more}
+                      onPress={() => open(SHELL_PATHS.needsYou)}
+                    />
+                  </View>
+                ) : null}
+              </View>
+            ) : null}
+            {councils.length > 0 ? (
+              <Group>
+                {councils.map((one) => (
+                  <Row
+                    key={one.chapter_id}
+                    size="large"
+                    track="Chapter tab council"
+                    lead={
+                      <ChapterMark
+                        name={one.chapter.name}
+                        branding={one.chapter.branding}
+                      />
+                    }
+                    title={one.chapter.name}
+                    meta={tenantRowBody(one) || undefined}
+                    trailing={<Chevron />}
+                    onOpen={() => void chapters.to(one.chapter_id)}
+                  />
+                ))}
+              </Group>
+            ) : null}
+            <Group>
+              {doors.settings ? (
+                <DoorRow
+                  key="settings"
+                  picture="house"
+                  title={SHELL_PLACE_NAMES.chapterSettings}
+                  onOpen={() => open(doors.settings!.path)}
+                />
+              ) : null}
+              <DoorRow
+                key="start-council"
+                picture="columns"
+                title={START_WORDS.startCouncil}
+                onOpen={() => open(START_COUNCIL_FLOW_PATH)}
+              />
+            </Group>
+          </>
+        )}
+      </View>
       {notes.sheets}
       <SwitchChapterSheet
         open={switching}

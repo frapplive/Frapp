@@ -92,7 +92,7 @@ describe("the screen's one white button", () => {
     });
     expect(adding()).toHaveLength(1);
     await act(async () => adding()[0]!.props.onPress({}));
-    // The one left is the picture's, and the bar still has its way back.
+    // The one left is the picture's, and the page still has its way back.
     expect(add).not.toHaveBeenCalled();
     expect(button("Back")).toBeDefined();
 

@@ -19,7 +19,6 @@ import {
   useWarmSettingsPages,
   type SettingEntry,
   type SettingsArea,
-  type SettingsLink,
   type SettingsMatchGroup,
   type SettingsPage,
   type SettingsSearchOpened,
@@ -38,7 +37,7 @@ import { Screen } from "../ui/screen";
 import { SectionHeader } from "../ui/section-header";
 import { EmptyLine, ErrorCard } from "../ui/states";
 import { errorToast } from "../ui/toast";
-import { SettingsRow, useSettingsLinks } from "./settings-rows";
+import { SettingsRow, settingsLinkPress } from "./settings-rows";
 
 /** What holds each area's pages, which Back from one names: your Profile, or Chapter settings. */
 export const SETTINGS_LIST_TITLES: Readonly<Record<SettingsArea, string>> = {
@@ -135,7 +134,6 @@ export function ChapterSettingsScreen() {
   const { pages, context, ready, failed, retry, retrying } =
     useSettingsPages("phone");
   const [typed, setTyped] = useState("");
-  const links = useSettingsLinks(open);
   const inArea = chapterSettingsPages(pages);
   // A chair's one area, once the list is known: their door goes there.
   // Keyed by the page's id, so it replaces this list once.
@@ -209,7 +207,7 @@ export function ChapterSettingsScreen() {
             lit={matchWords(typed)}
             onOpened={reportSearch}
             onPage={(page) => open(settingsPageRoute(page))}
-            onLink={links.open}
+            go={open}
           />
         ) : failed !== undefined ? (
           // The Chapter pages come from the permissions read; when it failed
@@ -237,7 +235,6 @@ export function ChapterSettingsScreen() {
           ))
         )}
       </View>
-      {links.node}
     </Screen>
   );
 }
@@ -253,13 +250,14 @@ function SearchResults({
   lit,
   onOpened,
   onPage,
-  onLink,
+  go,
 }: {
   found: SettingsMatchGroup[];
   lit: readonly string[];
   onOpened: (opened: SettingsSearchOpened) => void;
   onPage: (page: SettingsPage) => void;
-  onLink: (link: SettingsLink) => void;
+  /** The shell's push (`useShellNav`). */
+  go: (path: string) => void;
 }) {
   if (found.length === 0) {
     return <EmptyLine line={SETTINGS_WINDOW_WORDS.none} />;
@@ -293,18 +291,22 @@ function SearchResults({
                 }
               />
             ))}
-            {links.map((link) => (
-              <SettingsRow
-                key={link.id}
-                symbol={link.symbol}
-                title={link.title}
-                lit={lit}
-                onOpen={() => {
-                  onOpened({ kind: "link", id: link.id });
-                  onLink(link);
-                }}
-              />
-            ))}
+            {links.map((link) => {
+              const press = settingsLinkPress(link, go);
+              return (
+                <SettingsRow
+                  key={link.id}
+                  symbol={link.symbol}
+                  title={link.title}
+                  lit={lit}
+                  {...press}
+                  onOpen={() => {
+                    onOpened({ kind: "link", id: link.id });
+                    press.onOpen?.();
+                  }}
+                />
+              );
+            })}
           </Group>
         </View>
       ))}

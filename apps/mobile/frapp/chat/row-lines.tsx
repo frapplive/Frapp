@@ -39,7 +39,7 @@ export function lineLayout({
   spoken: ReactNode;
   under: ReactNode;
 }): ReactNode {
-  const { quote, openQuote, sheet } = parts;
+  const { quote, openQuote, menu } = parts;
   const compact = layout === "compact";
   const leads = compact && startsRun;
   const line = (
@@ -72,7 +72,7 @@ export function lineLayout({
         from={anchor.from}
         to={anchor.to}
         onOpen={openQuote}
-        onLongPress={sheet.hold}
+        onLongPress={menu.hold}
       />
       <View style={styles.quotedRow}>{line}</View>
     </View>

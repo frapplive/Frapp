@@ -242,7 +242,9 @@ describe("New event", () => {
   it("stays grey until it has a name, then creates what the rows say", async () => {
     const user = userEvent.setup();
     const onCreated = vi.fn();
-    render(<NewEventPane onClose={vi.fn()} onCreated={onCreated} />);
+    const { container } = render(
+      <NewEventPane onClose={vi.fn()} onCreated={onCreated} />,
+    );
     const create = main(EVENT_FORM_LABELS.create);
     expect(create.getAttribute("aria-disabled")).toBe("true");
     await user.type(
@@ -259,6 +261,11 @@ describe("New event", () => {
         .getByRole("button", { name: /Social/ })
         .getAttribute("aria-pressed"),
     ).toBe("true");
+    // And gives the ticket its color and picture.
+    const drawn = (part: string) =>
+      container.querySelector(`.ui-event-ticket-${part}`);
+    expect(drawn("end--color-pink")).not.toBeNull();
+    expect(drawn("picture")).not.toBeNull();
     // Who: Executive Board from the finder narrows it from Everyone.
     expect(chip("Everyone 2")).toBeTruthy();
     await user.click(main(EVENT_FORM_LABELS.addWho));

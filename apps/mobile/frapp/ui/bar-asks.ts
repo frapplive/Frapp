@@ -4,7 +4,8 @@ import type { BarFact, BarOption, BarSearch } from "./bar-middle";
 
 /**
  * What a screen asks of the bar (`Screen`'s `bar`). An opened page always
- * has its way back, so one with nothing else to do passes nothing.
+ * has its way back, so one with nothing else to do passes nothing. Back is
+ * at the page's top left (`WayBackPlace`); only Cancel is in the bar.
  */
 export type BarAsks = {
   /** The one thing most visits come to do, or a form's commit. */
@@ -16,7 +17,7 @@ export type BarAsks = {
    * (your Points, inside Profile) gives that screen Back too.
    */
   onBack?: () => void;
-  /** The page is changing something: Cancel, in Back's place. */
+  /** The page is changing something: Cancel in the bar, and no Back. */
   onCancel?: () => void;
   /**
    * Asked before Back, or the bar's line going to a tab, takes this page

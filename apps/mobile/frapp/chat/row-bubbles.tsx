@@ -101,7 +101,7 @@ export function bubbleLayout({
   chipsOnBubble: boolean;
   under: ReactNode;
 }): ReactNode {
-  const { own, quote, openQuote, sheet } = parts;
+  const { own, quote, openQuote, menu } = parts;
   return (
     <>
       {own ? null : (
@@ -118,7 +118,7 @@ export function bubbleLayout({
           <ReplyBubble
             quote={quote}
             onOpen={openQuote}
-            onLongPress={sheet.hold}
+            onLongPress={menu.hold}
           />
         ) : null}
         {drawsWords(parts) ? (

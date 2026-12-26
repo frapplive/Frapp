@@ -16,13 +16,14 @@ import { NavigationContext } from "expo-router/react-navigation";
 import { GateOpenProvider, useGateOpen } from "@repo/hooks/kept-gate";
 import { useMainActionTaken } from "@repo/hooks/main-action";
 import { backLabel, CONTROL_WORDS } from "@repo/validation";
-import type { BarLeave } from "./bar";
+import type { BarCancel } from "./bar";
 import { type BarAsks, leavesItself } from "./bar-asks";
 import { BarInPlace } from "./bar-in-place";
 import type { BarMain } from "./bar-main";
 import type { BarFact, BarOption, BarSearch } from "./bar-middle";
 import { useInFront } from "./in-front";
 import { useOnePress } from "./one-press";
+import type { WayBack } from "./way-back";
 
 /** What the screen in front asks of the bar, as the bar hears it. */
 type BarSays = {
@@ -32,7 +33,10 @@ type BarSays = {
   toPlace: (key: string) => void;
   /** Runs what takes this page away, once it has no work to lose. */
   guard: (leave: () => void) => void;
-  leave: BarLeave | null;
+  /** An opened page: one row, with no places. */
+  opened: boolean;
+  /** The way out of changing something. */
+  cancel: BarCancel | null;
   main: BarMain | null;
   search: BarSearch | null;
   fact: BarFact | null;
@@ -112,10 +116,10 @@ export function BarHost({
     () => ({
       held,
       say: (id, says) => {
-        const { leave, main } = says;
+        const { cancel, main } = says;
         const heard = {
           ...says,
-          leave: leave && { ...leave, onPress: once(leave.onPress) },
+          cancel: cancel && { onPress: once(cancel.onPress) },
           main: main && { ...main, onPress: once(main.onPress) },
         };
         setAsking((before) => {
@@ -236,20 +240,17 @@ export function BarTeller({ bar }: { bar: BarAsks }) {
   const taken = useMainActionTaken();
   const gateOpen = useGateOpen();
   const navigation = useContext(NavigationContext);
-  const router = useRouter();
   const id = useId();
   const says = place !== null && inFront;
   const asks: BarAsks = taken ? { ...bar, main: null } : bar;
   const guard = asks.guard ?? ((leave: () => void) => leave());
-  const leaving =
-    asks.onCancel ?? (() => guard(asks.onBack ?? (() => router.back())));
-  const leaves = place === OPENED || leavesItself(asks);
+  const opened = place === OPENED || leavesItself(asks);
 
   // The presses go through a ref, so a screen that hands new functions each
   // render doesn't tell the bar anything new.
-  const now = useRef({ asks, guard, leaving });
+  const now = useRef({ asks, guard });
   useEffect(() => {
-    now.current = { asks, guard, leaving };
+    now.current = { asks, guard };
   });
   const words = wordsOf(asks);
   const cancels = asks.onCancel !== undefined;
@@ -260,19 +261,14 @@ export function BarTeller({ bar }: { bar: BarAsks }) {
       search,
       fact,
       options = [],
-      backTo,
       holds,
     } = JSON.parse(words) as Words;
     host.say(id, {
       place: typeof place === "string" ? place : null,
       toPlace: (key) => navigation?.navigate(key as never),
       guard: (leave) => now.current.guard(leave),
-      leave: leaves
-        ? {
-            ...wayOut(cancels, backTo),
-            onPress: () => now.current.leaving(),
-          }
-        : null,
+      opened,
+      cancel: cancels ? { onPress: () => now.current.asks.onCancel?.() } : null,
       main: main
         ? {
             ...main,
@@ -294,7 +290,7 @@ export function BarTeller({ bar }: { bar: BarAsks }) {
       holds,
       gateOpen,
     });
-  }, [host, says, place, id, words, leaves, cancels, navigation, gateOpen]);
+  }, [host, says, place, id, words, opened, cancels, navigation, gateOpen]);
   useEffect(() => {
     if (!host || !says) return;
     return () => host.leave(id);
@@ -305,29 +301,28 @@ export function BarTeller({ bar }: { bar: BarAsks }) {
   useEffect(() => () => host?.held.set(id, null), [host, id]);
 
   if (host) return null;
-  return (
-    <BarInPlace
-      asks={asks}
-      leave={
-        leaves || place === null
-          ? { ...wayOut(cancels, asks.backTo), onPress: leaving }
-          : null
-      }
-    />
-  );
+  return <BarInPlace asks={asks} />;
 }
 
-const wayOut = (
-  cancels: boolean,
-  backTo: string | undefined,
-): Omit<BarLeave, "onPress"> =>
-  cancels
-    ? { kind: "cancel", label: CONTROL_WORDS.cancel, track: "Cancel" }
-    : {
-        kind: "back",
-        label: backTo ? backLabel(backTo) : CONTROL_WORDS.back,
-        track: "Back",
-      };
+/**
+ * An opened page's way back, for its top (`WayBackPlace`), or `null` where
+ * there is none: a tab's own screen, the gate's (nothing is under it), or a
+ * page that is changing something, whose Cancel is in the bar. It does what the swipe does, once there is no
+ * work to lose (`guard`).
+ */
+export function useWayBack(asks: BarAsks): WayBack | null {
+  const place = useContext(BarPlaceContext);
+  const host = useContext(HostContext);
+  const router = useRouter();
+  const { onBack, onCancel, backTo, guard } = asks;
+  const first = typeof place === "string" || (host !== null && place === null);
+  if (onCancel || (first && !onBack)) return null;
+  const back = onBack ?? (() => router.back());
+  return {
+    spoken: backTo ? backLabel(backTo) : CONTROL_WORDS.back,
+    onPress: guard ? () => guard(back) : back,
+  };
+}
 
 /** Tells the bar how the list in front moved, or `null` where it has no say. */
 export function useBarScroll(): Host["scrolled"] | null {

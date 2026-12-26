@@ -17,6 +17,7 @@ import { pressTag } from "./press-name";
 import { useAccent } from "./provider";
 import { Symbol } from "./symbol";
 import { SMALL_SYMBOL_REACH, touchReach } from "./touch";
+import { UnreadCount } from "./unread-marks";
 
 const TITLE = text("title", "bold");
 const LINK = {
@@ -40,8 +41,11 @@ type SectionHeaderProps = {
   title: string;
   /** "4 people · 1 done", or a number, in the fainter grey after the title. */
   count?: string | number;
-  /** A count that asks for action, in the warning colour: "Suggested tasks 5". */
-  countTone?: "warn";
+  /**
+   * A count that asks for action, in the warning colour: "Suggested tasks 5",
+   * or of what is unread, as the bar wears it.
+   */
+  countTone?: "warn" | "unread";
   /** One quiet action at the trailing edge: a `LinkButton` ("Add people"). */
   action?: ReactNode;
   /** With `onFoldedChange`: whether the section is folded away. */
@@ -152,7 +156,9 @@ export function SectionHeader({
           </Text>
         </View>
       )}
-      {count === undefined ? null : (
+      {count === undefined ? null : countTone === "unread" ? (
+        <UnreadCount count={Number(count)} />
+      ) : (
         <Text
           style={[styles.count, countTone === "warn" && styles.countWarn]}
           numberOfLines={1}
@@ -184,6 +190,8 @@ type LinkButtonProps = {
   unmet?: string | null;
   /** What a press does, for a screen reader, where the label doesn't say. */
   hint?: string;
+  /** In the ink of a page's view word, which it stands beside. */
+  plain?: boolean;
 };
 
 /**
@@ -198,6 +206,7 @@ export function LinkButton({
   disabled = false,
   unmet = null,
   hint,
+  plain = false,
 }: LinkButtonProps) {
   const accent = useAccent();
   const { anchor, show: say, node: reason } = useHoverWord();
@@ -225,7 +234,9 @@ export function LinkButton({
         <Text
           style={[
             role === "label" ? styles.link : styles.linkMeta,
-            { color: greyed ? color.textOff : accent.text },
+            {
+              color: greyed ? color.textOff : plain ? color.text : accent.text,
+            },
           ]}
           numberOfLines={1}
         >

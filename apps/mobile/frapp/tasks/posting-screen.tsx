@@ -11,7 +11,8 @@ import {
   usePostingWhoDraft,
   type PostingPage as PostingPageData,
 } from "@repo/hooks/posting-page";
-import type { TaskWho } from "@repo/validation";
+import { NoteStep, TaskNote } from "@repo/ui/phone/task-note";
+import { moreLabel, type TaskWho } from "@repo/validation";
 import { asRoute } from "@/lib/href";
 import { PickRow } from "../calendar/form-rows";
 import { WhoFinder } from "../calendar/who-finder";
@@ -19,24 +20,24 @@ import { usePaidWriteHold } from "../chat/chapter-modules";
 import { SHELL_PATHS, postingEditPath, taskPath } from "../shell/places";
 import { color, size, space, text } from "@repo/theme/phone";
 import { RecordBars } from "../ui/record-bars";
-import { Header } from "../ui/header";
+import { HeaderMenu } from "../ui/header-menu";
 import { useInFront } from "../ui/in-front";
 import type { MenuEntry } from "../ui/menu";
-import { Group, Row } from "../ui/row";
+import { Group } from "../ui/row";
 import { Screen } from "../ui/screen";
 import { LinkButton, SectionHeader } from "../ui/section-header";
 import { EmptyLine, ErrorCard } from "../ui/states";
 import { tellAs, toast } from "../ui/toast";
+import { NOTE_NAME_AWAY, useTopName } from "../ui/way-back";
 import { ConfirmStep } from "./task-sheets";
-import { TaskHeadView } from "./task-head";
 
 type Ready = Extract<PostingPageData, { status: "ready" }>;
 
 /**
  * A task up for grabs on its own screen (#7840), `/posting?posting=<id>`,
  * pushed from Calendar's Tasks' Up for grabs row: web's
- * `tasks/posting-page.tsx` with its words in its order. Its head is a task's
- * head; Claim for whoever may take it; for a manager (`tasks:manage`), Who
+ * `tasks/posting-page.tsx` with its words in its order. It is a task's
+ * note; Claim for whoever may take it; for a manager (`tasks:manage`), Who
  * can claim (saved once its bubble is put away), Assign (one pick hands it
  * over), Edit (the task form's `posting` mode) and Take it down under the
  * ⋯, asked first. What it says is `usePostingPage`.
@@ -108,16 +109,11 @@ export function PostingScreen({ postingId }: { postingId: string }) {
             ? { ...edit(ready.posting.id), unmet: hold.hold }
             : null,
       }}
-      header={
-        <Header
-          title={ready?.posting.title}
-          more={more.length > 0 ? more : undefined}
-        />
-      }
     >
       <View style={styles.body}>
         <PostingScreenBody
           page={page}
+          more={more}
           onBack={leave}
           onWho={moves.changeWho}
           onAssign={moves.assign}
@@ -142,6 +138,7 @@ export function PostingScreen({ postingId }: { postingId: string }) {
 
 function PostingScreenBody({
   page,
+  more,
   onBack,
   onWho,
   onAssign,
@@ -149,6 +146,8 @@ function PostingScreenBody({
   busy,
 }: {
   page: PostingPageData;
+  /** The posting's ⋯, on its note. */
+  more: readonly MenuEntry[];
   onBack: () => void;
   onWho: (posting: Ready["posting"], who: TaskWho | null) => void;
   onAssign: (posting: Ready["posting"], userId: string) => void;
@@ -177,7 +176,7 @@ function PostingScreenBody({
     default:
       return (
         <>
-          <PostingHead page={page} />
+          <OpenedPosting page={page} more={more} />
           {page.canManage ? (
             <WhoCanClaim
               page={page}
@@ -187,35 +186,46 @@ function PostingScreenBody({
               onAssign={(userId) => onAssign(page.posting, userId)}
             />
           ) : null}
-          {page.posting.subtask_titles.length > 0 ? (
-            <View>
-              <SectionHeader
-                title={POSTING_PAGE_WORDS.steps}
-                count={page.posting.subtask_titles.length}
-              />
-              <Group>
-                {page.posting.subtask_titles.map((step, index) => (
-                  <Row key={`${index}-${step}`} size="base" title={step} />
-                ))}
-              </Group>
-            </View>
-          ) : null}
         </>
       );
   }
 }
 
-/** The head, as a task's screen draws it, with Up for grabs for its eyebrow. */
-function PostingHead({ page }: { page: Ready }) {
+/** The posting as a task's note with no box yet, its steps a list to read. */
+function OpenedPosting({
+  page: { posting, labels, due, dueUrgent, meta },
+  more,
+}: {
+  page: Ready;
+  more: readonly MenuEntry[];
+}) {
+  useTopName(posting.title, NOTE_NAME_AWAY);
   return (
-    <TaskHeadView
-      eyebrow={POSTING_PAGE_WORDS.eyebrow}
-      facts={page.facts}
-      due={page.due}
-      dueUrgent={page.dueUrgent}
-      meta={page.meta}
-      description={page.posting.description}
-    />
+    <View style={styles.inset}>
+      <TaskNote
+        name={posting.title}
+        due={due}
+        urgent={dueUrgent}
+        by={meta}
+        menu={
+          more.length > 0 ? (
+            <HeaderMenu
+              surface="paper"
+              label={moreLabel(posting.title)}
+              entries={more}
+            />
+          ) : null
+        }
+        about={posting.description}
+        labels={labels}
+      >
+        {posting.subtask_titles.length > 0
+          ? posting.subtask_titles.map((step, index) => (
+              <NoteStep key={`${index}-${step}`} step="bullet" words={step} />
+            ))
+          : null}
+      </TaskNote>
+    </View>
   );
 }
 
@@ -311,7 +321,6 @@ const styles = StyleSheet.create({
   body: { gap: space[5] },
   inset: { paddingHorizontal: size.screenInset },
   gone: { gap: space[2], alignItems: "flex-start" },
-  actions: { flexDirection: "row", alignItems: "center", gap: space[2] },
   meta: { ...text("meta"), color: color.textMuted },
   under: { marginTop: space[2] },
 });

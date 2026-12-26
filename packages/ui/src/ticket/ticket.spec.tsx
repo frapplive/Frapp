@@ -9,6 +9,7 @@ import {
   styleOnPhone,
   words,
 } from "../../testing/parts";
+import { labelLook } from "../label/label.look";
 import { ticketLook } from "./ticket.look";
 import { ticketPicks, type TicketProps } from "./ticket.model";
 import { Ticket as PhoneTicket } from "./ticket.phone";
@@ -54,7 +55,7 @@ describe.each(Object.entries(ticketStates))("%s, read", (_, { props }) => {
     expect(at("stub")[0]!.backgroundColor).toBe(stub[0]);
     const on = {
       ...{ hour: stub, under: stub },
-      ...{ title: body, place: body, until: body, labelWord: body },
+      ...{ title: body, place: body, until: body },
     };
     for (const [part, sides] of Object.entries(on))
       for (const { color } of at(part))
@@ -71,7 +72,6 @@ describe("what a ticket looks like", () => {
   /** How the phone draws a part, all its styles as one. */
   const seen = (props: Partial<TicketProps>, part: string) =>
     styleOnPhone(ticketLook, draw(PhoneTicket, { ...LATER, ...props }), part);
-  const label = { word: "Required", ink: "bad" } as const;
 
   it("has a bright stub and a dark body in its color", () => {
     expect(seen({}, "stub").backgroundColor).toBe(cuts.amber.stub);
@@ -94,20 +94,18 @@ describe("what a ticket looks like", () => {
   });
 
   it("labels it in an ink that shows on the paper it is on", () => {
-    expect(seen({ label }, "labelWord").color).toBe(paper.inkRustLight);
-    expect(seen({ label, next: true }, "labelWord").color).toBe(paper.inkRust);
-  });
-
-  it("tints a label by the paper it is on: dark over a color, pale over white", () => {
-    for (const ink of ["good", "bad", "plain"] as const) {
-      const worn = { ...label, ink };
-      expect(seen({ label: worn }, "label").backgroundColor).toBe(
-        paper.labelNight,
-      );
-      expect(seen({ label: worn, next: true }, "label").backgroundColor).toBe(
-        paper.label,
-      );
-    }
+    const word = (next: boolean) =>
+      styleOnPhone(
+        labelLook,
+        draw(PhoneTicket, {
+          ...LATER,
+          next,
+          label: { word: "Required", ink: "bad" as const },
+        }),
+        "word",
+      ).color;
+    expect(word(false)).toBe(paper.inkRustLight);
+    expect(word(true)).toBe(paper.inkRust);
   });
 
   it("leaves its picture out on a narrow phone, and gives the words its place", () => {

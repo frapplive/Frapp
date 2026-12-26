@@ -1134,7 +1134,7 @@ describe("the audit log's line", () => {
     expect(auditLine().props.accessibilityActions).toBeUndefined();
   });
 
-  it("lights up where a jump lands, and while its sheet is up", () => {
+  it("lights up where a jump lands", () => {
     const flat = () =>
       JSON.stringify(auditLine().props.style ?? null).includes(
         `"backgroundColor":"${color.fillActive}"`,
@@ -1174,12 +1174,6 @@ describe("the audit log's line", () => {
       );
     });
     expect(flat()).toBe(true);
-    draw(entry, { openActions: vi.fn(), heldId: "m1" });
-    expect(
-      JSON.stringify(auditLine().props.style ?? null).includes(
-        `"backgroundColor":"${color.held}"`,
-      ),
-    ).toBe(true);
   });
 
   it("reads only a system_audit row as an audit line", () => {

@@ -61,31 +61,6 @@ export const nameCardLook = look({
     },
     bio: { base: { text: "bodyLarge", color: "paper.ink" } },
     roles: { base: { flexDirection: "row", flexWrap: "wrap", gap: 1.5 } },
-    role: {
-      base: {
-        maxWidth: "full",
-        flexDirection: "row",
-        alignItems: "center",
-        gap: 2,
-        minHeight: 7,
-        paddingLeft: 2.5,
-        paddingRight: 3,
-        borderRadius: "full",
-        backgroundColor: "paper.label",
-      },
-    },
-    // A role's color is the chapter's own, so the drawing paints it.
-    roleDot: {
-      base: {
-        width: "dot",
-        height: "dot",
-        borderRadius: "full",
-        backgroundColor: "paper.underFar",
-      },
-    },
-    roleWord: {
-      base: { text: "label", textWeight: "semibold", color: "paper.ink" },
-    },
   },
 });
 export type NameCardLook = typeof nameCardLook;

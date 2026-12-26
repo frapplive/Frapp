@@ -5,6 +5,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { components } from "@repo/api-sdk";
 import { MINUTES_READERS_COPY, can } from "@repo/validation";
 import { errorCopy } from "./error-copy";
+import { onFirstTry } from "./first-try";
 import { fileMenu } from "./resource-menu";
 import { useDocumentFolders, useUpdateDocument } from "./use-documents";
 import { useMyPermissions } from "./use-user";
@@ -184,7 +185,9 @@ export function toggledReaders(
  * Where the minutes are (to be) filed, for the Filed in pill:
  * "Minutes / Chapter Meeting". Null before the chapter has a Minutes folder.
  */
-export function minutesFiledIn(view: Pick<MinutesReadersView, "folder">): string {
+export function minutesFiledIn(
+  view: Pick<MinutesReadersView, "folder">,
+): string {
   return view.folder?.name ?? MINUTES_READERS_COPY.minutesFolder;
 }
 
@@ -218,15 +221,17 @@ function useMinutesReaders(
 /**
  * The lock chip's words alone (posted minutes, and a draft on its event
  * page): the readers and nothing else, so drawing a chip reads no library.
+ * `"coming"` until they are first read, so a page can hold the chip's place.
  */
 export function useMinutesReadersView(
   meetingId: string | null | undefined,
-): MinutesReadersView | null {
+): MinutesReadersView | "coming" | null {
   const read = useMinutesReaders(meetingId);
-  return useMemo(
+  const view = useMemo(
     () => (read.data ? minutesReadersView(read.data) : null),
     [read.data],
   );
+  return onFirstTry(read) ? "coming" : view;
 }
 
 /** What the minutes' Readers and Filed in pills need, on both apps. */
@@ -274,8 +279,7 @@ export function useMinutesReadersPicker(
   const read = useMinutesReaders(meeting.id);
   const folders = useDocumentFolders();
   const permissions = useMyPermissions().data?.permissions as
-    | string[]
-    | undefined;
+    string[] | undefined;
   // The Documents row is read only once posted: a draft has none yet.
   const resources = useResourcesData({ enabled: posted });
   const updateRow = useUpdateDocument();
@@ -286,8 +290,9 @@ export function useMinutesReadersPicker(
     [read.data],
   );
   const row = posted
-    ? (resources.index?.documents.find((doc) => doc.meeting_id === meeting.id) ??
-      null)
+    ? (resources.index?.documents.find(
+        (doc) => doc.meeting_id === meeting.id,
+      ) ?? null)
     : null;
   const folderRow = view?.folder
     ? (folders.data ?? []).find((folder) => folder.id === view.folder!.id)

@@ -7,19 +7,24 @@ import {
   useMinutesReadersView,
   type MinutesReaderRow,
   type MinutesReadersPicker,
+  type MinutesReadersView,
 } from "@repo/hooks/minutes-readers";
 import type { MeetingMinutes } from "@repo/hooks/use-meetings";
 import { MINUTES_READERS_COPY } from "@repo/validation";
 import { selectionHaptic } from "@/lib/haptics";
 import { asRoute } from "@/lib/href";
+import { paper } from "@repo/theme/paper";
 import { color, opacity, radius, size, space, text } from "@repo/theme/phone";
+import { PaperChip } from "@repo/ui/phone/paper-chip";
 import { Beside, type Box, openBeside } from "../ui/beside";
 import { Chip } from "../ui/chip";
 import { PickerPill } from "../ui/picker";
+import { pressTag } from "../ui/press-name";
 import { LinkButton } from "../ui/section-header";
 import { ErrorCard, Skeleton, SkeletonLine } from "../ui/states";
 import { Symbol } from "../ui/symbol";
 import { errorToast } from "../ui/toast";
+import { touchReach } from "../ui/touch";
 import { resourceAccessPath } from "../shell/places";
 import { AudienceMark } from "../resources/resource-rows";
 import { MoveResourceSheet } from "../resources/resource-move";
@@ -309,18 +314,52 @@ export function MinutesReadersChip({
   meeting: Pick<MeetingMinutes, "id">;
 }) {
   const view = useMinutesReadersView(meeting.id);
+  if (!view || view === "coming") return null;
+  return <ReadersChip view={view} />;
+}
+
+/** The same on the event's ticket, which holds its place until it is read. */
+export function MinutesReadersOnPaper({ view }: { view: MinutesReadersView }) {
+  return <ReadersChip view={view} onPaper />;
+}
+
+function ReadersChip({
+  view,
+  onPaper = false,
+}: {
+  view: MinutesReadersView;
+  onPaper?: boolean;
+}) {
   const anchor = useRef<View>(null);
   const [at, setAt] = useState<Box | null>(null);
-  if (!view) return null;
+  const open = () => openBeside(anchor.current, setAt);
   return (
     <>
       <View ref={anchor} collapsable={false} style={styles.anchor}>
-        <Chip
-          label={view.name}
-          lead={<AudienceMark open={view.open} />}
-          onPress={() => openBeside(anchor.current, setAt)}
-          pressed={at !== null}
-        />
+        {onPaper ? (
+          <Pressable
+            {...pressTag("minutes-readers: on paper")}
+            accessibilityRole="button"
+            accessibilityLabel={view.name}
+            accessibilityState={{ expanded: at !== null }}
+            hitSlop={PILL_REACH}
+            onPress={open}
+            style={({ pressed }) => pressed && styles.pillHeld}
+          >
+            <PaperChip
+              size="small"
+              word={view.name}
+              lead={<AudienceMark open={view.open} tint={paper.inkMuted} />}
+            />
+          </Pressable>
+        ) : (
+          <Chip
+            label={view.name}
+            lead={<AudienceMark open={view.open} />}
+            onPress={open}
+            pressed={at !== null}
+          />
+        )}
       </View>
       <Beside
         at={at}
@@ -334,7 +373,11 @@ export function MinutesReadersChip({
   );
 }
 
+/** A small pill is shorter than a finger. */
+const PILL_REACH = touchReach(size.controlSmall);
+
 const styles = StyleSheet.create({
+  pillHeld: { opacity: opacity.pressed },
   properties: { gap: space[1.5], paddingTop: space[2] },
   columns: { flexDirection: "row", gap: space[3] },
   names: { gap: space[2] },

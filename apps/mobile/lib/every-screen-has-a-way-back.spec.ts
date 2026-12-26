@@ -5,15 +5,15 @@ import { describe, expect, it } from "vitest";
 
 /**
  * Every pushed screen has a visible way back (Paul 2026-11-20:
- * "no way for me to x out or to go back"). Swipe back is a shortcut; the
- * bar's Back or Cancel is what people see. `Screen` tells the bar it needs
- * one (`frapp/ui/bar-host.tsx`), so a screen drawn in one has it without
- * asking. This walks every route in `app/(app)` and fails a new one until
- * the screen it draws (a component under `frapp/` that its route file
+ * "no way for me to x out or to go back"). Swipe back is a shortcut; Back at
+ * the page's top left, or Cancel in the bar, is what people see. `Screen`
+ * draws one (`frapp/ui/way-back.tsx`), so a screen drawn in one has it
+ * without asking. This walks every route in `app/(app)` and fails a new one
+ * until the screen it draws (a component under `frapp/` that its route file
  * imports) is a `Screen`, or, for a page that is not one scroll (a
- * conversation, an open file), stands in a `ConversationFrame`, whose
- * message box leads with one, or tells the bar itself (`BarTeller`). A route that can't pass that way is named here with what
- * it owes this rule, or fails.
+ * conversation, an open file), stands in a `ConversationFrame` or a
+ * `WayBackPlace`, which draw it too. A route that can't pass that way is
+ * named here with what it owes this rule, or fails.
  *
  * The tabs (`(tabs)/`, #6447) are the bottom of the stack: nothing is under
  * a tab to go back to, so a tab owes no way back and is passed by its
@@ -46,10 +46,10 @@ function routesUnder(dir: string = APP, prefix = ""): string[] {
 const ROUTES = routesUnder();
 
 type Drawn = {
-  /** Drawn in a `Screen`, whose bar holds the way back. */
+  /** Drawn in a `Screen`, which has the way back. */
   screen: boolean;
-  /** In a `ConversationFrame`, or telling the bar itself. */
-  tells: boolean;
+  /** In a `ConversationFrame` or a `WayBackPlace`, which draw it. */
+  draws: boolean;
   /** Its `Screen` says where Back goes or what it does. */
   asks: boolean;
 };
@@ -65,7 +65,7 @@ function drawnBy(source: string): Drawn {
     true,
     ts.ScriptKind.TSX,
   );
-  const drawn: Drawn = { screen: false, tells: false, asks: false };
+  const drawn: Drawn = { screen: false, draws: false, asks: false };
   const visit = (node: ts.Node): void => {
     if (ts.isJsxSelfClosingElement(node) || ts.isJsxOpeningElement(node)) {
       const name = node.tagName.getText();
@@ -79,7 +79,7 @@ function drawnBy(source: string): Drawn {
         const bar = given("bar")?.getText() ?? "";
         drawn.asks ||= LEAVES.some((leave) => bar.includes(`${leave}:`));
       }
-      drawn.tells ||= name === "ConversationFrame" || name === "BarTeller";
+      drawn.draws ||= name === "ConversationFrame" || name === "WayBackPlace";
     }
     ts.forEachChild(node, visit);
   };
@@ -99,25 +99,23 @@ function drawnOn(route: string): Drawn[] {
 }
 
 const hasWayBack = (route: string) =>
-  drawnOn(route).some(({ screen, tells }) => screen || tells);
+  drawnOn(route).some(({ screen, draws }) => screen || draws);
 
 describe("every phone screen is walked, or named with what it owes", () => {
   it("finds the routes", () => {
     expect(ROUTES.length).toBeGreaterThan(40);
   });
 
-  it("finds the five tabs", () => {
+  it("finds the four tabs", () => {
     expect(ROUTES.filter((route) => route.startsWith(TABS)).sort()).toEqual(
-      ["calendar", "chapter", "chat", "notifications", "profile"].map(
-        (tab) => `${TABS}${tab}`,
-      ),
+      ["calendar", "chapter", "chat", "profile"].map((tab) => `${TABS}${tab}`),
     );
   });
 
   it.each(ROUTES.filter((route) => route.startsWith(TABS)))(
     "%s is a tab, with nothing under it to go back to",
     (route) => {
-      expect(drawnOn(route).some(({ asks, tells }) => asks || tells)).toBe(
+      expect(drawnOn(route).some(({ asks, draws }) => asks || draws)).toBe(
         false,
       );
     },
@@ -128,19 +126,19 @@ describe("every phone screen is walked, or named with what it owes", () => {
     (route) => {
       expect(
         hasWayBack(route) || Boolean(OWES[route]),
-        `${route} is a route whose screen is neither a Screen, whose bar ` +
-          "holds the way back, nor in a ConversationFrame, nor telling the " +
-          "bar itself. Draw it in one, or name the route in OWES with what it must add.",
+        `${route} is a route whose screen is neither a Screen nor in a ` +
+          "ConversationFrame or a WayBackPlace, which draw the way back. " +
+          "Draw it in one, or name the route in OWES with what it must add.",
       ).toBe(true);
     },
   );
 
-  it("reads what a screen asks of the bar, and whether it tells the bar itself", () => {
+  it("reads what a screen asks for, and whether it draws its way back itself", () => {
     expect(
       drawnBy("<Screen bar={{ onCancel: () => leave(), main }} />"),
-    ).toEqual({ screen: true, tells: false, asks: true });
+    ).toEqual({ screen: true, draws: false, asks: true });
     expect(drawnBy("<Screen bar={{ main }} />").asks).toBe(false);
-    expect(drawnBy("<BarTeller bar={{ onBack }} />").tells).toBe(true);
+    expect(drawnBy("<WayBackPlace back={back} top={top} />").draws).toBe(true);
   });
 
   it.each(Object.keys(OWES))("%s is still a route", (route) => {

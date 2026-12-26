@@ -125,7 +125,7 @@ function messageButton({ state, pending, message }: Messaging): BarMain | null {
 }
 
 const MEMBER_MENU_ICONS = {
-  role: "people",
+  role: "roles",
   adjust: "points",
   restore: "retry",
   ring: "phoneApp",
@@ -133,10 +133,10 @@ const MEMBER_MENU_ICONS = {
   message: "message",
   copy: "copy",
   remove: "leave",
-  // As a message's sheet draws them (`message-sheet.tsx`).
-  timeOut: "waiting",
-  mute: "hide",
-  block: "unavailable",
+  // As a message's menu draws them (`message-menu.tsx`).
+  timeOut: "timeOut",
+  mute: "mute",
+  block: "block",
 } as const satisfies Record<MemberMenuIcon, SymbolName>;
 
 /**

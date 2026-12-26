@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { eventCardFacts, taskCardFacts } from "@repo/chat-core/card-lines";
 import { directorySorts, DIRECTORY_WORDS } from "./directory-page";
-import { eventPageFacts } from "./event-page";
+import { eventPageLabels } from "./event-page";
 import { EVENT_TYPES_WORDS, eventTypeDraftUnmet } from "./event-types-settings";
 import { notificationKindLabel } from "./notification-rows";
 import { PROFILE_RECORDS_WORDS, pointsRecord } from "./profile-records";
 import { notificationCategoryRows } from "./settings-notifications";
-import { taskPageFacts } from "./use-task-page";
+import { taskPageLabels } from "./use-task-page";
 import { pointWordsOf } from "./use-point-words";
 
 /** A chapter that calls its points merits (#7551). */
@@ -84,11 +84,11 @@ describe("the chapter's word for points across the new tree's copy (#7551)", () 
   });
 
   it("puts an event's and a task's points in it, on their page and card", () => {
-    expect(eventPageFacts({ required: false, points: 1 }, MERITS)).toEqual([
-      { kind: "points", word: "1 merit", label: "1" },
+    expect(eventPageLabels({ required: false, points: 1 }, MERITS)).toEqual([
+      { word: "1 merit", ink: "plain" },
     ]);
     expect(
-      taskPageFacts(
+      taskPageLabels(
         {
           series: null,
           due: null,
@@ -98,9 +98,9 @@ describe("the chapter's word for points across the new tree's copy (#7551)", () 
         },
         MERITS,
       ),
-    ).toEqual([{ kind: "points", word: "3 merits", label: "3" }]);
+    ).toEqual([{ word: "3 merits", ink: "plain" }]);
     expect(
-      taskPageFacts(
+      taskPageLabels(
         {
           series: null,
           due: null,
@@ -110,7 +110,7 @@ describe("the chapter's word for points across the new tree's copy (#7551)", () 
         },
         POINTS,
       ),
-    ).toEqual([{ kind: "points", word: "3 points", label: "3" }]);
+    ).toEqual([{ word: "3 points", ink: "plain" }]);
     expect(
       taskCardFacts({ due: null, proofKind: "none", points: 2, words: MERITS }),
     ).toBe("2 merits");

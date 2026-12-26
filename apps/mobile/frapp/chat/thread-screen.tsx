@@ -78,6 +78,7 @@ import { useComposerMentions } from "./composer-mentions";
 import { MessageRow, type RowKit } from "./message-row";
 import { useOpenFindTimeSchedule } from "./find-time-schedule";
 import { useMessageActions } from "./message-actions";
+import { HeldConversation } from "./message-menu";
 import { useForwardFromThread } from "./use-forward";
 import { JumpLine } from "./timeline";
 import { TypingRow } from "./typing-row";
@@ -303,7 +304,7 @@ function Thread({
   // Forward (#7667): the conversation picked opens with the message
   // waiting above its composer; this one, by going back to it.
   const forwardTo = useForwardFromThread(channelId);
-  // The press-and-hold sheet (#7590), the channel's own rows for a thread:
+  // The press-and-hold menu (#7590), the channel's own rows for a thread:
   // no Reply (a reply here is the composer) and nothing pinned or marked
   // unread; Edit, Forward and Flag write through the thread (#7667), as
   // web's thread pane. Its picker is the chips' + too (#6967).
@@ -329,6 +330,7 @@ function Thread({
     canManage: can("channels:manage", permissions),
     isAuditLog,
     canReact: canReply,
+    bubbles: density === "bubbles",
     toggleReaction,
     setPinned: null,
     remove: writes.remove,
@@ -345,7 +347,8 @@ function Thread({
     // As the channel's: a card closes early where it takes answers.
     closeCard: takesAnswers ? writes.closeCard : null,
   });
-  const { openActions, heldId } = messageActions;
+  const { openActions, heldId, placeHeld, heldShift, heldStill } =
+    messageActions;
   const picker = {
     open: messageActions.pickReaction,
     node: messageActions.node,
@@ -377,10 +380,12 @@ function Thread({
       scheduleFindTime,
       openActions,
       heldId,
+      placeHeld,
     }),
     [
       openActions,
       heldId,
+      placeHeld,
       viewerId,
       density,
       people,
@@ -544,122 +549,127 @@ function Thread({
           <PickReactionContext.Provider value={picker.open}>
             <WithConversationRoom>
               {(room) => (
-                <ScrollView
-                  ref={list}
-                  accessibilityLabel={SIDE_PANE_WORDS.thread}
-                  style={styles.fill}
-                  // The name and the composer float over its ends
-                  // (#7834): it keeps their room, and scrolls under both.
-                  contentContainerStyle={{
-                    paddingTop: space[1.5] + room.top,
-                    paddingBottom: room.bottom,
-                  }}
-                  scrollIndicatorInsets={{ top: room.top, bottom: room.bottom }}
-                  keyboardShouldPersistTaps="handled"
-                  keyboardDismissMode="on-drag"
-                  scrollEventThrottle={64}
-                  onScroll={({ nativeEvent }) => {
-                    const { contentOffset, contentSize, layoutMeasurement } =
-                      nativeEvent;
-                    atEnd.current =
-                      contentSize.height -
-                        contentOffset.y -
-                        layoutMeasurement.height <
-                      AT_END_WITHIN;
-                  }}
-                  onLayout={({ nativeEvent }) => {
-                    const { height } = nativeEvent.layout;
-                    const shorter = height < view.current.height;
-                    view.current = {
-                      height,
+                <HeldConversation shift={heldShift} held={heldStill}>
+                  <ScrollView
+                    ref={list}
+                    accessibilityLabel={SIDE_PANE_WORDS.thread}
+                    style={styles.fill}
+                    // The name and the composer float over its ends
+                    // (#7834): it keeps their room, and scrolls under both.
+                    contentContainerStyle={{
+                      paddingTop: space[1.5] + room.top,
+                      paddingBottom: room.bottom,
+                    }}
+                    scrollIndicatorInsets={{
                       top: room.top,
                       bottom: room.bottom,
-                    };
-                    // The keyboard takes its height from the list's, so the
-                    // newest reply stays over the composer as it opens. Not
-                    // as it closes: a drag up the replies closes it, and the
-                    // list must follow the finger.
-                    if (shorter && atEnd.current)
-                      list.current?.scrollToEnd({ animated: false });
-                    goToLanding();
-                  }}
-                  onContentSizeChange={(_, height) => {
-                    contentHeight.current = height;
-                    if (atEnd.current)
-                      list.current?.scrollToEnd({ animated: false });
-                  }}
-                >
-                  <MessageRow
-                    message={root}
-                    startsRun
-                    endsRun
-                    tombstone={rootView === "tombstone"}
-                    kit={kit}
-                  />
-                  <ReplyLine count={shown} />
-                  {thread.hasOlder ? (
-                    <View style={styles.earlier}>
-                      <Button
-                        variant="quiet"
-                        label={SIDE_PANE_WORDS.earlierReplies}
-                        pending={thread.isLoadingOlder}
-                        onPress={() => {
-                          atEnd.current = false;
-                          void readOlder();
+                    }}
+                    keyboardShouldPersistTaps="handled"
+                    keyboardDismissMode="on-drag"
+                    scrollEventThrottle={64}
+                    onScroll={({ nativeEvent }) => {
+                      const { contentOffset, contentSize, layoutMeasurement } =
+                        nativeEvent;
+                      atEnd.current =
+                        contentSize.height -
+                          contentOffset.y -
+                          layoutMeasurement.height <
+                        AT_END_WITHIN;
+                    }}
+                    onLayout={({ nativeEvent }) => {
+                      const { height } = nativeEvent.layout;
+                      const shorter = height < view.current.height;
+                      view.current = {
+                        height,
+                        top: room.top,
+                        bottom: room.bottom,
+                      };
+                      // The keyboard takes its height from the list's, so the
+                      // newest reply stays over the composer as it opens. Not
+                      // as it closes: a drag up the replies closes it, and the
+                      // list must follow the finger.
+                      if (shorter && atEnd.current)
+                        list.current?.scrollToEnd({ animated: false });
+                      goToLanding();
+                    }}
+                    onContentSizeChange={(_, height) => {
+                      contentHeight.current = height;
+                      if (atEnd.current)
+                        list.current?.scrollToEnd({ animated: false });
+                    }}
+                  >
+                    <MessageRow
+                      message={root}
+                      startsRun
+                      endsRun
+                      tombstone={rootView === "tombstone"}
+                      kit={kit}
+                    />
+                    <ReplyLine count={shown} />
+                    {thread.hasOlder ? (
+                      <View style={styles.earlier}>
+                        <Button
+                          variant="quiet"
+                          label={SIDE_PANE_WORDS.earlierReplies}
+                          pending={thread.isLoadingOlder}
+                          onPress={() => {
+                            atEnd.current = false;
+                            void readOlder();
+                          }}
+                        />
+                        {olderFailed ? (
+                          <Text style={styles.earlierFailed}>
+                            {SIDE_PANE_WORDS.earlierFailed}
+                          </Text>
+                        ) : null}
+                      </View>
+                    ) : null}
+                    {thread.repliesError && rows.length === 0 ? (
+                      <View style={styles.inset}>
+                        <ErrorCard
+                          title={SIDE_PANE_WORDS.threadFailed}
+                          error={thread.repliesError}
+                          onRetry={thread.retryLoad}
+                        />
+                      </View>
+                    ) : thread.isLoading && rows.length === 0 ? (
+                      <Skeleton label={SIDE_PANE_WORDS.threadLoading}>
+                        <SkeletonRow />
+                      </Skeleton>
+                    ) : rows.length === 0 && blocked.heldCount === 0 ? (
+                      <EmptyPlace place="thread" />
+                    ) : null}
+                    {blocked.heldCount > 0 ? (
+                      <Text style={styles.held}>
+                        {MESSAGE_WORDS.hiddenCount(blocked.heldCount)}
+                      </Text>
+                    ) : null}
+                    {rows.map(({ row, startsRun, endsRun }) => (
+                      <View
+                        key={row.message.client_message_id}
+                        onLayout={({ nativeEvent: { layout } }) => {
+                          places.current.set(row.message.id, layout);
+                          if (row.message.id === landing?.id) goToLanding();
                         }}
-                      />
-                      {olderFailed ? (
-                        <Text style={styles.earlierFailed}>
-                          {SIDE_PANE_WORDS.earlierFailed}
-                        </Text>
-                      ) : null}
-                    </View>
-                  ) : null}
-                  {thread.repliesError && rows.length === 0 ? (
-                    <View style={styles.inset}>
-                      <ErrorCard
-                        title={SIDE_PANE_WORDS.threadFailed}
-                        error={thread.repliesError}
-                        onRetry={thread.retryLoad}
-                      />
-                    </View>
-                  ) : thread.isLoading && rows.length === 0 ? (
-                    <Skeleton label={SIDE_PANE_WORDS.threadLoading}>
-                      <SkeletonRow />
-                    </Skeleton>
-                  ) : rows.length === 0 && blocked.heldCount === 0 ? (
-                    <EmptyPlace place="thread" />
-                  ) : null}
-                  {blocked.heldCount > 0 ? (
-                    <Text style={styles.held}>
-                      {MESSAGE_WORDS.hiddenCount(blocked.heldCount)}
-                    </Text>
-                  ) : null}
-                  {rows.map(({ row, startsRun, endsRun }) => (
-                    <View
-                      key={row.message.client_message_id}
-                      onLayout={({ nativeEvent: { layout } }) => {
-                        places.current.set(row.message.id, layout);
-                        if (row.message.id === landing?.id) goToLanding();
-                      }}
-                    >
-                      <MessageRow
-                        message={row.message}
-                        startsRun={startsRun}
-                        endsRun={endsRun}
-                        tombstone={row.visibility === "tombstone"}
-                        kit={kit}
-                        lit={row.message.id === landing?.id}
-                      />
-                    </View>
-                  ))}
-                  <TypingRow
-                    typingUsers={thread.typingUsers}
-                    blockState={blockState}
-                    viewerId={viewerId}
-                    onTypists={null}
-                  />
-                </ScrollView>
+                      >
+                        <MessageRow
+                          message={row.message}
+                          startsRun={startsRun}
+                          endsRun={endsRun}
+                          tombstone={row.visibility === "tombstone"}
+                          kit={kit}
+                          lit={row.message.id === landing?.id}
+                        />
+                      </View>
+                    ))}
+                    <TypingRow
+                      typingUsers={thread.typingUsers}
+                      blockState={blockState}
+                      viewerId={viewerId}
+                      onTypists={null}
+                    />
+                  </ScrollView>
+                </HeldConversation>
               )}
             </WithConversationRoom>
           </PickReactionContext.Provider>

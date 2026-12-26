@@ -65,6 +65,7 @@ import { MentionChipTargetsContext } from "@repo/hooks/mention-chips";
 import { useReportOpenChatTransport } from "@repo/hooks/open-chat-transport";
 import { useAlbumOffer } from "@repo/hooks/use-photo-burst-offer";
 import { useShellLook } from "@repo/hooks/shell-look";
+import { useChatTabCounts } from "@repo/hooks/tab-counts";
 import {
   CHANNEL_VIEW_WORDS,
   COMPOSER_WORDS,
@@ -72,6 +73,7 @@ import {
   isDirectChannel,
   MESSAGES_PAGE_WORDS,
   SHELL_WORDS,
+  TAB_COUNT_WORDS,
   SIDE_PANE_WORDS,
   type MentionPick,
   type MentionRolePick,
@@ -103,6 +105,7 @@ import {
   tabLabel,
 } from "../shell/places";
 import { color, size, space, text } from "@repo/theme/phone";
+import type { WayBack } from "../ui/way-back";
 import { EmptyPlace } from "../ui/empty-place";
 import { Face } from "../ui/face";
 import { useFailureToast } from "../ui/failure-toast";
@@ -130,6 +133,7 @@ import { minutesArrivalRoute } from "../resources/open-file";
 import { ChannelAskStage, useChannelAsk } from "../ask/ask-in-channel";
 import { useJumpRequests } from "./jump-request";
 import { useMessageActions } from "./message-actions";
+import { HeldConversation } from "./message-menu";
 import { TypingRow } from "./typing-row";
 import { useMessageJump } from "@repo/hooks/message-jump";
 import type { RowKit } from "./message-row";
@@ -226,6 +230,7 @@ export function ChannelScreen({
   useKeepLastChannel(viewerId, channelId, channel !== null && !direct);
   // A direct conversation goes by the name Messages shows it by.
   const backTo = useBackTo();
+  const elsewhere = useElsewhere(channelId, backTo);
   const name = channel
     ? direct
       ? conversationTitle(channel, viewerId, byId)
@@ -279,6 +284,7 @@ export function ChannelScreen({
   return (
     <ConversationFrame
       backTo={backTo}
+      elsewhere={elsewhere}
       header={
         <TopName
           name={name}
@@ -334,6 +340,18 @@ function useBackTo(): string | undefined {
   // The tabs' route names are their keys in `places.ts`.
   const tab = TAB_KEYS.find((key) => key === below);
   return tab && tabLabel(tab, council);
+}
+
+/** The other chats with something new, where Back goes to them. */
+function useElsewhere(
+  channelId: string,
+  backTo: string | undefined,
+): WayBack["count"] {
+  const { pings, conversations } = useChatTabCounts(channelId);
+  const value = pings + conversations;
+  return backTo === SHELL_WORDS.chat || backTo === MESSAGES_PAGE_WORDS.title
+    ? { value, spoken: TAB_COUNT_WORDS.new(value) }
+    : undefined;
 }
 
 function Conversation({
@@ -457,7 +475,7 @@ function Conversation({
   // A thread is pushed over the conversation, which stays mounted under it,
   // so coming back finds the list where it was (#6979). Web's rule for where
   // threads are offered: not a direct conversation, not the audit log. The
-  // press-and-hold sheet's "Reply in a thread" (#6978) pushes the same.
+  // press-and-hold menu's "Reply in a thread" (#6978) pushes the same.
   const threads = channelAllowsThreads(channel);
   const channelId = channel.id;
   const openThread = useCallback(
@@ -635,6 +653,7 @@ function Conversation({
     canManage: can("channels:manage", permissions),
     isAuditLog: capability.isAuditLog,
     canReact,
+    bubbles: density === "bubbles",
     toggleReaction,
     setPinned: chat.setPinned,
     remove: chat.remove,
@@ -658,7 +677,8 @@ function Conversation({
     // archived conversation (#5388), as its answers.
     closeCard: capability.isAuditLog || !takesAnswers ? null : chat.closeCard,
   });
-  const { openActions, heldId } = messageActions;
+  const { openActions, heldId, placeHeld, heldShift, heldStill } =
+    messageActions;
 
   // What sits behind the messages, from the first frame the skeleton shows
   // (#8028). A task's pill and code paint an opaque fill over it
@@ -718,6 +738,7 @@ function Conversation({
       scheduleFindTime,
       openActions,
       heldId,
+      placeHeld,
     }),
     [
       viewerId,
@@ -741,6 +762,7 @@ function Conversation({
       scheduleFindTime,
       openActions,
       heldId,
+      placeHeld,
     ],
   );
 
@@ -893,43 +915,45 @@ function Conversation({
       <MentionChipTargetsContext.Provider value={mentionTargets}>
         <SeeReactionsContext.Provider value={reactors.open}>
           <PickReactionContext.Provider value={messageActions.pickReaction}>
-            <Timeline
-              channelId={channel.id}
-              name={title}
-              rows={rows}
-              heldCount={blockLineShown ? 0 : thread.heldCount}
-              kit={kit}
-              mark={mark}
-              onMarkRead={markRead}
-              // Whether the loaded window reaches the read cursor is read off every
-              // loaded message: a deleted one isn't drawn, but it still proves the
-              // window reaches back that far.
-              hasOlder={chat.hasOlder}
-              olderFillsIn={olderFillsIn(chat.hasOlder, chat.messages.length)}
-              olderMayHoldCursor={
-                chat.hasOlder && !loadedReachesCursor(chat.messages, mark)
-              }
-              isLoadingOlder={chat.isLoadingOlder}
-              olderError={chat.olderError}
-              loadOlder={loadOlder}
-              follow={follow}
-              landing={jumping.landing}
-              jumping={jumping.active}
-              endJump={jumping.dismiss}
-              resume={resume}
-              movedIn={movedIn}
-              onVisibleMessages={important.reportVisible}
-              dayHidden={
-                jumping.notice !== null ||
-                blockNotice !== null ||
-                (important.total > 0 && important.next !== null)
-              }
-              noticeRoom={blockLineShown ? blockLineHeight : 0}
-              albumOffer={album.offer}
-              typing={typing}
-              inFront={focused}
-              checks={checks}
-            />
+            <HeldConversation shift={heldShift} held={heldStill}>
+              <Timeline
+                channelId={channel.id}
+                name={title}
+                rows={rows}
+                heldCount={blockLineShown ? 0 : thread.heldCount}
+                kit={kit}
+                mark={mark}
+                onMarkRead={markRead}
+                // Whether the loaded window reaches the read cursor is read off every
+                // loaded message: a deleted one isn't drawn, but it still proves the
+                // window reaches back that far.
+                hasOlder={chat.hasOlder}
+                olderFillsIn={olderFillsIn(chat.hasOlder, chat.messages.length)}
+                olderMayHoldCursor={
+                  chat.hasOlder && !loadedReachesCursor(chat.messages, mark)
+                }
+                isLoadingOlder={chat.isLoadingOlder}
+                olderError={chat.olderError}
+                loadOlder={loadOlder}
+                follow={follow}
+                landing={jumping.landing}
+                jumping={jumping.active}
+                endJump={jumping.dismiss}
+                resume={resume}
+                movedIn={movedIn}
+                onVisibleMessages={important.reportVisible}
+                dayHidden={
+                  jumping.notice !== null ||
+                  blockNotice !== null ||
+                  (important.total > 0 && important.next !== null)
+                }
+                noticeRoom={blockLineShown ? blockLineHeight : 0}
+                albumOffer={album.offer}
+                typing={typing}
+                inFront={focused}
+                checks={checks}
+              />
+            </HeldConversation>
           </PickReactionContext.Provider>
         </SeeReactionsContext.Provider>
       </MentionChipTargetsContext.Provider>

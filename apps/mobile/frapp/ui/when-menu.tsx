@@ -9,7 +9,8 @@ import { Beside, type Box } from "./beside";
 import { Button } from "./button";
 import { DateField, TimeField } from "./date-field";
 import { Field } from "./field";
-import { Menu, type MenuEntry, MenuSheet } from "./menu";
+import { Menu } from "./menu";
+import type { MenuEntry } from "./menu-rows";
 import { Sheet } from "./sheet";
 import { useUnsavedGuard } from "./unsaved-guard";
 
@@ -53,50 +54,27 @@ export type WhenTimes = {
   word: (at: Date, now: Date) => string | null;
 };
 
-type WhenMenuProps = {
-  step: WhenStep;
-  onStep: (step: WhenStep) => void;
-  /**
-   * The control it opens beside (the composer's Send). Null where the
-   * control is gone once pressed (a row of a sheet that closes): then the
-   * times are a short sheet and the day and time a form sheet.
-   */
-  beside: Box | null;
-  times: WhenTimes;
-  /**
-   * Takes the time. A promise that rejects keeps the day and time open, so
-   * another time can be picked; whoever takes it says why in the error toast.
-   */
-  onPick: (at: Date) => Promise<void> | void;
-};
+/** Takes the time: a promise that rejects keeps the day and time open. */
+type OnPick = (at: Date) => Promise<void> | void;
 
 /**
- * Picking when (#8284): a few ready times, a line, then "Pick a day and
- * time", which opens the phone's day and time pickers. One home for every
- * "when" the phone asks of a member: Send later and Remind me.
- *
- * Beside its control it is a menu that grows from the control, and the day
- * and time grow in the same place, a bubble, never a second sheet stacked
- * on the first (Paul, 2026-12-11: picking a time "should NOT be a sheet. It
- * should show up next to the time"). Opened from a sheet's row, whose sheet
- * closes as it is pressed, it is a short sheet, then a form sheet.
+ * The ready times as a menu's rows, a line, then the row to a day and time of
+ * the member's own (`onOwn`). `opened` is when the menu opened, so "In an
+ * hour" is an hour from the press.
  */
-export function WhenMenu({
-  step,
-  onStep,
-  beside,
-  times,
+export function whenEntries({
+  times: { words, presets },
+  opened,
   onPick,
-}: WhenMenuProps) {
-  const { words, presets } = times;
-  const frame = useWindowDimensions();
-  // Counted as it opens, so "In an hour" is an hour from the press.
-  const [opened, setOpened] = useState<Date | null>(null);
-  if (step === "times" && opened === null) setOpened(new Date());
-  else if (step !== "times" && opened !== null) setOpened(null);
-  const close = () => onStep(null);
-  const entries: MenuEntry[] = [
-    ...presets(opened ?? new Date()).map((preset): MenuEntry => ({
+  onOwn,
+}: {
+  times: WhenTimes;
+  opened: Date;
+  onPick: OnPick;
+  onOwn: () => void;
+}): MenuEntry[] {
+  return [
+    ...presets(opened).map((preset): MenuEntry => ({
       label: preset.label,
       track: "when-menu: preset label",
       icon: "remind",
@@ -108,26 +86,79 @@ export function WhenMenu({
       label: words.pick,
       track: "when-menu: pick",
       icon: "calendar",
-      onSelect: () => onStep("pick"),
+      onSelect: onOwn,
     },
   ];
+}
+
+/**
+ * Picking when (#8284), beside the control that asks (the composer's Send): a
+ * few ready times, a line, then "Pick a day and time", which opens the
+ * phone's day and time pickers in the same place, a bubble, never a sheet
+ * (Paul, 2026-12-11: picking a time "should NOT be a sheet. It should show up
+ * next to the time"). Whoever takes the time says in the error toast why it
+ * can't be; another can then be picked.
+ */
+export function WhenMenu({
+  step,
+  onStep,
+  beside,
+  times,
+  onPick,
+}: {
+  step: WhenStep;
+  onStep: (step: WhenStep) => void;
+  /** The control it opens beside, once it is measured. */
+  beside: Box | null;
+  times: WhenTimes;
+  onPick: OnPick;
+}) {
+  const { words } = times;
+  const frame = useWindowDimensions();
+  // Counted as it opens, so "In an hour" is an hour from the press.
+  const [opened, setOpened] = useState<Date | null>(null);
+  if (step === "times" && opened === null) setOpened(new Date());
+  else if (step !== "times" && opened !== null) setOpened(null);
+  const close = () => onStep(null);
+  if (!beside) return null;
   // The menu stands over its control when the control is low on the screen
   // (the composer's Send), under it otherwise, its corner at the control's.
-  const above = beside !== null && beside.y > frame.height / 2;
-  const form =
-    step === "pick" ? (
-      // Mounted while open, so each opening starts from `start`.
-      <WhenForm
-        times={times}
-        onPick={onPick}
+  const above = beside.y > frame.height / 2;
+  return (
+    <>
+      <Menu
+        at={
+          step === "times"
+            ? {
+                x: beside.x + beside.width,
+                y: above
+                  ? beside.y - space[2]
+                  : beside.y + beside.height + space[2],
+              }
+            : null
+        }
+        side={above ? "above" : "below"}
+        entries={whenEntries({
+          times,
+          opened: opened ?? new Date(),
+          onPick,
+          onOwn: () => onStep("pick"),
+        })}
         onClose={close}
-        render={(fields, commit) =>
-          beside ? (
+        label={words.title}
+      />
+      {step === "pick" ? (
+        // Mounted while open, so each opening starts from `start`.
+        <WhenForm
+          times={times}
+          onPick={onPick}
+          onClose={close}
+          render={(fields, commit) => (
             <Beside
               at={beside}
               label={words.formTitle ?? words.title}
               // Nothing is taken until the commit, so leaving asks first,
-              // as the sheet below does.
+              // as a sheet does.
               onClose={commit.leave}
             >
               <View style={styles.bubble}>
@@ -144,59 +175,55 @@ export function WhenMenu({
                 </View>
               </View>
             </Beside>
-          ) : (
-            <Sheet
-              track="when-menu: form title"
-              open
-              onClose={close}
-              title={words.formTitle ?? words.title}
-              changed={commit.changed}
-              commit={{
-                label: words.commit,
-                track: "when-menu: words commit",
-                pending: commit.pending,
-                unmet: commit.unmet,
-                onPress: commit.onPress,
-              }}
-            >
-              {fields}
-            </Sheet>
-          )
-        }
-      />
-    ) : null;
-  return (
-    <>
-      {beside ? (
-        <Menu
-          at={
-            step === "times"
-              ? {
-                  x: beside.x + beside.width,
-                  y: above
-                    ? beside.y - space[2]
-                    : beside.y + beside.height + space[2],
-                }
-              : null
-          }
-          side={above ? "above" : "below"}
-          entries={entries}
-          onClose={close}
-          label={words.title}
+          )}
         />
-      ) : (
-        <MenuSheet
-          track="when-menu: words title"
-          open={step === "times"}
-          entries={entries}
-          onClose={close}
-          title={words.title}
-          label={words.title}
-        />
-      )}
-      {form}
+      ) : null}
     </>
   );
+}
+
+/**
+ * A day and time of the member's own where what asked is gone: a row of a
+ * menu that has closed (a message's Remind me). It is filled in like any
+ * form, from the bar.
+ */
+export function WhenSheet({
+  open,
+  times,
+  onPick,
+  onClose,
+}: {
+  open: boolean;
+  times: WhenTimes;
+  onPick: OnPick;
+  onClose: () => void;
+}) {
+  const { words } = times;
+  return open ? (
+    <WhenForm
+      times={times}
+      onPick={onPick}
+      onClose={onClose}
+      render={(fields, commit) => (
+        <Sheet
+          track="when-menu: form title"
+          open
+          onClose={onClose}
+          title={words.formTitle ?? words.title}
+          changed={commit.changed}
+          commit={{
+            label: words.commit,
+            track: "when-menu: words commit",
+            pending: commit.pending,
+            unmet: commit.unmet,
+            onPress: commit.onPress,
+          }}
+        >
+          {fields}
+        </Sheet>
+      )}
+    />
+  ) : null;
 }
 
 type Commit = {
@@ -214,7 +241,9 @@ function WhenForm({
   onPick,
   onClose,
   render,
-}: Pick<WhenMenuProps, "times" | "onPick"> & {
+}: {
+  times: WhenTimes;
+  onPick: OnPick;
   onClose: () => void;
   render: (fields: ReactNode, commit: Commit) => ReactNode;
 }) {

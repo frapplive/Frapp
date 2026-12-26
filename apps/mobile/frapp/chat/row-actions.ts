@@ -23,7 +23,7 @@ export function accessibilityActionProps(actions: readonly RowAction[]) {
   };
 }
 
-/** The press-and-hold sheet. */
+/** The press-and-hold menu. */
 export const messageActionsAction = (run: () => void): RowAction => ({
   name: "message-actions",
   label: MESSAGE_MENU_WORDS.menuLabel,

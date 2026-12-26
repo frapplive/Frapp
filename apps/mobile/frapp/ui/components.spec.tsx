@@ -132,8 +132,8 @@ const inkOf = (words: string) =>
   flatStyle(
     tree!.root
       .findAllByType(Text)
-      .find((node) => [node.props.children].flat().join("") === words)!
-      .props.style,
+      .find((node) => [node.props.children].flat().join("") === words)!.props
+      .style,
   ).color;
 
 beforeEach(() => {
@@ -466,37 +466,32 @@ describe("a row", () => {
     expect(check.size).toBe(size.iconSmall);
   });
 
-  it("as a sheet, its menu is headed by the row itself", async () => {
+  it("with `tapsMenu`, a tap opens its menu too, and is still heard", async () => {
+    const heard = vi.fn();
     await draw(
       <Row
         title="How to Order Letters"
         meta="PDF"
-        menuAs="sheet"
+        tapsMenu
+        onOpen={heard}
         menu={[{ label: "Copy link", icon: "link", onSelect: vi.fn() }]}
       />,
     );
     act(() =>
-      pressable("How to Order Letters, PDF").props.onLongPress({
+      pressable("How to Order Letters, PDF").props.onPress({
         nativeEvent: { pageX: 10, pageY: 10 },
       }),
     );
-    // Drawn twice: the row, and the same row heading its sheet.
-    expect(
-      texts().filter((each) => each === "How to Order Letters"),
-    ).toHaveLength(2);
-    expect(
-      tree!.root.findAllByProps({ accessibilityRole: "menu" }),
-    ).toHaveLength(1);
+    expect(heard).toHaveBeenCalledTimes(1);
     expect(pressable("Copy link").props.accessibilityRole).toBe("menuitem");
   });
 
-  it('with `more`, shows its "...", which opens the same sheet as a long press (#7900)', async () => {
+  it('with `more`, shows its "...", which opens the same menu as a long press (#7900)', async () => {
     const copy = vi.fn();
     await draw(
       <Row
         title="How to Order Letters"
         meta="PDF"
-        menuAs="sheet"
         more
         menu={[{ label: "Copy link", icon: "link", onSelect: copy }]}
       />,

@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { dotOf } from "@repo/theme/paper";
+import type { Around } from "../look/slot";
 
 export type NameCardTone = "ok" | "warn" | "bad" | "faint";
 
@@ -17,9 +17,6 @@ export type NameCardRole = {
   /** The role's own color; a role without one has a plain dot. */
   color: string | null;
 };
-
-/** Wraps a part in whatever a press on it does. */
-export type Around = (drawn: ReactNode) => ReactNode;
 
 export type NameCardProps = {
   /** Their face, with its own press where it has one. */
@@ -43,10 +40,3 @@ export type NameCardProps = {
     more?: Around;
   };
 };
-
-/** A role's dot on paper; `undefined` leaves the look's own. */
-export const roleDot = (color: string | null) =>
-  color ? { backgroundColor: dotOf(color) } : undefined;
-
-/** A part as it is, for one a press does nothing on. */
-export const asDrawn: Around = (drawn) => drawn;

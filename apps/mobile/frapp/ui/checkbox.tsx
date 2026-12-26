@@ -22,7 +22,6 @@ export function Checkbox({
   children,
   track,
   wordless = false,
-  struck = false,
   testID,
 }: {
   checked: boolean;
@@ -39,11 +38,6 @@ export function Checkbox({
    * names it already (the Directory's give-a-role mode, R8Bulk).
    */
   wordless?: boolean;
-  /**
-   * The words are struck through and muted: a step that is done (a task's
-   * steps, #7914), as web's `line-through` span draws it.
-   */
-  struck?: boolean;
   /** For an end-to-end flow that ticks it. */
   testID?: string;
 }) {
@@ -56,7 +50,6 @@ export function Checkbox({
       lead={lead}
       words={children}
       wordless={wordless}
-      struck={struck}
       testID={testID}
       onPress={() => {
         selectionHaptic();
@@ -111,7 +104,6 @@ function MarkedRow({
   lead,
   words,
   wordless = false,
-  struck = false,
   testID,
   onPress,
 }: {
@@ -123,7 +115,6 @@ function MarkedRow({
   lead?: ReactNode;
   words: string;
   wordless?: boolean;
-  struck?: boolean;
   testID?: string;
   onPress: () => void;
 }) {
@@ -144,9 +135,7 @@ function MarkedRow({
     >
       <ChoiceMark shape={shape} checked={checked} />
       {lead}
-      {wordless ? null : (
-        <Text style={[styles.words, struck && styles.struck]}>{words}</Text>
-      )}
+      {wordless ? null : <Text style={styles.words}>{words}</Text>}
     </Pressable>
   );
 }
@@ -161,5 +150,4 @@ const styles = StyleSheet.create({
   off: { opacity: opacity.disabled },
   pressed: { opacity: opacity.pressed },
   words: { ...text("body"), color: color.text, flexShrink: 1 },
-  struck: { color: color.textMuted, textDecorationLine: "line-through" },
 });

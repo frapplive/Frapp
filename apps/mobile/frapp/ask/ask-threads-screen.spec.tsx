@@ -302,7 +302,7 @@ describe("All threads on the phone (#7369, #8548)", () => {
     }
   });
 
-  it("opens Rename then Delete from a press and hold, headed by the thread (R11Phones)", async () => {
+  it("opens Rename then Delete from a press and hold (R11Phones)", async () => {
     await draw();
     await hold("make a cabinet meeting sunday at 8");
     const items = tree!.root
@@ -313,13 +313,9 @@ describe("All threads on the phone (#7369, #8548)", () => {
       )
       .map((node) => node.props.accessibilityLabel);
     expect(items).toEqual([ASK_THREADS_COPY.rename, ASK_THREADS_COPY.delete]);
-    // The thread heads the sheet: its name twice, the row and the head.
-    expect(
-      words().split("make a cabinet meeting sunday at 8").length - 1,
-    ).toBeGreaterThanOrEqual(2);
   });
 
-  it('opens the same sheet from the row\'s visible "..." (#7900)', async () => {
+  it('opens the same menu from the row\'s visible "..." (#7900)', async () => {
     await draw();
     await press("More for make a cabinet meeting sunday at 8");
     const items = tree!.root

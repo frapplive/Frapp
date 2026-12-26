@@ -1,14 +1,9 @@
-import { type ReactNode, useState } from "react";
+import type { ComponentProps } from "react";
 import * as WebBrowser from "expo-web-browser";
-import {
-  SETTINGS_SEARCH_COPY,
-  SETTINGS_WINDOW_WORDS,
-  type SettingsLink,
-} from "@repo/hooks";
+import { SETTINGS_SEARCH_COPY, type SettingsLink } from "@repo/hooks";
 import { color } from "@repo/theme/phone";
 import { LEGAL_LINKS } from "@/lib/more/legal";
 import { SHELL_PATHS } from "../shell/places";
-import { MenuSheet } from "../ui/menu";
 import { Row } from "../ui/row";
 import { Symbol, type SymbolName } from "../ui/symbol";
 import { errorToast } from "../ui/toast";
@@ -24,8 +19,7 @@ export function SettingsRow({
   meta,
   track,
   opens = true,
-  onOpen,
-  onPressIn,
+  ...press
 }: {
   symbol: SymbolName;
   title: string;
@@ -36,9 +30,10 @@ export function SettingsRow({
   track?: string;
   /** Off for one that does its thing on the press: Sign out. */
   opens?: boolean;
-  onOpen: () => void;
-  onPressIn?: () => void;
-}) {
+} & Pick<
+  ComponentProps<typeof Row>,
+  "onOpen" | "onPressIn" | "menu" | "tapsMenu"
+>) {
   return (
     <Row
       size="base"
@@ -52,44 +47,35 @@ export function SettingsRow({
           <Symbol name="open" size="small" tint={color.textFaint} />
         ) : undefined
       }
-      onOpen={onOpen}
-      onPressIn={onPressIn}
+      {...press}
     />
   );
 }
 
 /**
- * What's new, and Terms and privacy, whose two pages open from a sheet
- * (`node`). `go` is the shell's push (`useShellNav`).
+ * What a press on What's new, or on Terms and privacy, does: the first opens
+ * its page (`go` is the shell's push, `useShellNav`), the second its two
+ * pages' names beside the row. Spread on the link's row.
  */
-export function useSettingsLinks(go: (path: string) => void): {
-  open: (link: SettingsLink) => void;
-  node: ReactNode;
-} {
-  const [legal, setLegal] = useState(false);
+export function settingsLinkPress(
+  link: SettingsLink,
+  go: (path: string) => void,
+): Pick<ComponentProps<typeof Row>, "onOpen" | "menu" | "tapsMenu"> {
+  if (link.id === "whats-new") {
+    return { onOpen: () => go(SHELL_PATHS.whatsNew) };
+  }
   return {
-    open: (link) => {
-      if (link.id === "whats-new") go(SHELL_PATHS.whatsNew);
-      else setLegal(true);
-    },
-    node: (
-      <MenuSheet
-        open={legal}
-        onClose={() => setLegal(false)}
-        title={SETTINGS_WINDOW_WORDS.legal}
-        label={SETTINGS_WINDOW_WORDS.legal}
-        entries={LEGAL_LINKS.map((link) => ({
-          label: link.label,
-          track: "settings-list: link label",
-          icon: "link" as const,
-          opens: true,
-          onSelect: () => {
-            WebBrowser.openBrowserAsync(link.url).catch(() =>
-              errorToast({ line: SETTINGS_SEARCH_COPY.browserFailed }),
-            );
-          },
-        }))}
-      />
-    ),
+    tapsMenu: true,
+    menu: LEGAL_LINKS.map((page) => ({
+      label: page.label,
+      track: "settings-list: link label",
+      icon: "link" as const,
+      opens: true,
+      onSelect: () => {
+        WebBrowser.openBrowserAsync(page.url).catch(() =>
+          errorToast({ line: SETTINGS_SEARCH_COPY.browserFailed }),
+        );
+      },
+    })),
   };
 }

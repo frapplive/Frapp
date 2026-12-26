@@ -5,6 +5,7 @@ import {
   useSettingsPages,
   useWarmSettingsPages,
 } from "@repo/hooks";
+import type { SettingsPage } from "@repo/hooks/settings-pages";
 import { OWN_PROFILE_WORDS } from "@repo/hooks/own-profile";
 import { PREVIEW_WORDS, SHELL_WORDS, SUGGESTION_WORDS } from "@repo/validation";
 import { SHELL_PATHS, settingsPageRoute } from "../shell/places";
@@ -13,8 +14,11 @@ import { useShellNav } from "../shell/use-shell-nav";
 import { Group } from "../ui/row";
 import { SectionHeader } from "../ui/section-header";
 import type { SymbolName } from "../ui/symbol";
-import { SettingsRow, useSettingsLinks } from "./settings-rows";
+import { SettingsRow, settingsLinkPress } from "./settings-rows";
 import { VersionLine } from "./version-line";
+
+/** Opened from the notifications themselves (`OwnNotifications`), not from here. */
+const NOTIFIED: SettingsPage["id"] = "notifications";
 
 /** Your own settings, on your Profile under your card (#9149): web's User pages, in web's order. */
 export function OwnSettings() {
@@ -27,7 +31,7 @@ export function OwnSettings() {
       <SectionHeader title={SHELL_WORDS.settings} />
       <Group>
         {pages
-          .filter((page) => page.area === "personal")
+          .filter(({ area, id }) => area === "personal" && id !== NOTIFIED)
           .map((page) => (
             <SettingsRow
               key={page.id}
@@ -50,7 +54,6 @@ export function ProfileFoot({
   onPickRoles?: () => void;
 }) {
   const open = useShellNav();
-  const links = useSettingsLinks(open);
   const { council } = useShellAccess();
   const { signOut } = useAuthSession();
   return (
@@ -76,7 +79,7 @@ export function ProfileFoot({
             key={link.id}
             symbol={link.symbol}
             title={link.title}
-            onOpen={() => links.open(link)}
+            {...settingsLinkPress(link, open)}
           />
         ))}
         {testScreens(__DEV__).map(({ symbol, title, path }) => (
@@ -95,7 +98,6 @@ export function ProfileFoot({
         />
       </Group>
       <VersionLine />
-      {links.node}
     </>
   );
 }

@@ -12,6 +12,7 @@ import { flatStyle } from "@/test/flat-style";
 import { screenText } from "@/test/screen-text";
 import { PhotoFade } from "./photo-fade";
 import { Poster } from "./poster";
+import { BACK_LINE } from "./way-back";
 
 /**
  * A photo across the top of a screen, an album's cover: how tall it is, and
@@ -53,10 +54,11 @@ describe("Poster", () => {
     expect(screenText(tree!)).toBe("Spring formal");
   });
 
-  it("is dark under the clock, clear in the middle, and the ground at its foot, however tall the status bar is", () => {
+  it("is dark under the clock and Back, clear in the middle, and the ground at its foot, however tall the status bar is", () => {
     draw(<Poster>{null}</Poster>);
-    const [clock, clear, ...foot] = stops();
+    const [clock, back, clear, ...foot] = stops();
     expect(clock).toEqual([0, 0.45]);
+    expect(back).toEqual([BACK_LINE / 442, 0.45]);
     expect(clear![1]).toBe(0);
     expect(foot).toEqual(coverShade.poster.map(({ at, dark }) => [at, dark]));
     expect(foot.at(-1)).toEqual([1, 1]);
@@ -64,7 +66,8 @@ describe("Poster", () => {
     INSETS.top = 59;
     draw(<Poster>{null}</Poster>);
     // The dark reaches further down under a taller status bar.
-    expect(stops()[1]![0]).toBeGreaterThan(clear![0]!);
+    expect(stops()[1]![0]).toBeCloseTo((59 + BACK_LINE) / 442);
+    expect(stops()[2]![0]).toBeGreaterThan(clear![0]!);
   });
 });
 

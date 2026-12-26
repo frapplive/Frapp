@@ -162,7 +162,6 @@ import {
   isTabPath,
   OPENING_PARAMS,
   SHELL_PATHS,
-  TABS,
 } from "@/frapp/shell/places";
 import { appAlert } from "@/lib/ask";
 
@@ -526,10 +525,10 @@ export function usePushRuntime(): void {
           appAlert(notice.title, notice.body);
         }
         // Already on it, they stay: there is nothing to go to.
-        if (pathnameRef.current === TABS.notifications.path) press?.stayed();
+        if (pathnameRef.current === SHELL_PATHS.notifications) press?.stayed();
         else {
           press?.went();
-          router.dismissTo(asRoute(TABS.notifications.path));
+          router.push(asRoute(SHELL_PATHS.notifications));
         }
         return;
       }

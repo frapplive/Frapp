@@ -20,7 +20,7 @@ export function useShellNav(): (path: string) => void {
 }
 
 /** A second press this soon after the first is the same one (ms). */
-const ONE_PRESS = 1000;
+export const ONE_PRESS = 1000;
 
 /**
  * The same for the bar, which is over every screen and in none of them: its

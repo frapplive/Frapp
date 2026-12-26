@@ -1,6 +1,8 @@
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { TASK_VIEW_WORDS } from "@repo/hooks/calendar-task-view";
 import type { TaskPage } from "@repo/hooks/use-task-page";
+import { TaskNote } from "@repo/ui/phone/task-note";
 
 /**
  * A task's screen on the phone (#7007), web's `TaskPage`
@@ -180,7 +182,7 @@ import {
 } from "@repo/validation";
 import { askThreadPath } from "@/frapp/shell/places";
 import { TaskScreen } from "@/frapp/tasks/task-screen";
-import { Header } from "@/frapp/ui/header";
+import { HeaderMenu } from "@/frapp/ui/header-menu";
 import { FrappUi } from "@/frapp/ui/provider";
 import { screenText } from "@/test/screen-text";
 
@@ -212,7 +214,8 @@ function ready(
     canManage: viewer.canManage,
     mine: task.assigneeId === viewer.viewerId,
     due: "Due Sunday, December 6",
-    facts: [],
+    late: false,
+    labels: [],
     peopleReading: false,
     dueUrgent: false,
     meta: "Given by Tess Vaughn",
@@ -290,10 +293,44 @@ describe("a task's screen on the phone", () => {
     state.page = ready({});
     await draw();
     const text = screenText(tree!);
-    expect(text).toContain(TASK_PAGE_WORDS.eyebrow);
     expect(text).toContain("Submit your spring housing form");
     expect(text).toContain("Due Sunday, December 6");
     expect(text).toContain("Given by Tess Vaughn");
+  });
+
+  it("ticks the box on its note as Mark done does, and says why it can't yet", async () => {
+    const title = "Submit your spring housing form";
+    state.page = ready({ proof_kind: "link" });
+    await draw();
+    await press(TASK_VIEW_WORDS.tick(title));
+    expect(state.markDone).not.toHaveBeenCalled();
+    expect(said.toast).toHaveBeenCalledWith(
+      expect.objectContaining({ line: "Link needed" }),
+    );
+    act(() => tree!.unmount());
+    state.page = ready({});
+    await draw();
+    await press(TASK_VIEW_WORDS.tick(title));
+    expect(state.markDone).toHaveBeenCalled();
+  });
+
+  it("is peach once it is late", async () => {
+    state.page = ready({}, { late: true });
+    await draw();
+    expect(tree!.root.findByType(TaskNote).props.late).toBe(true);
+    act(() => tree!.unmount());
+    state.page = ready({});
+    await draw();
+    expect(tree!.root.findByType(TaskNote).props.late).toBe(false);
+  });
+
+  it("has no box on a task somebody else has to do", async () => {
+    state.page = ready({ assignee_id: "sam" });
+    await draw();
+    expect(tree!.root.findByType(TaskNote).props.box).toBeNull();
+    expect(
+      labelled(TASK_VIEW_WORDS.tick("Submit your spring housing form")),
+    ).toEqual([]);
   });
 
   it("says how many times it was reminded under the due, as web does (#8020)", async () => {
@@ -653,11 +690,11 @@ describe("a task's screen on the phone", () => {
     // the ⋯, worded as what it does (sweep 12-14, finding 4).
     expect(labelled(TASK_PAGE_WORDS.markDone)).toHaveLength(0);
     expect(labelled(TASK_PAGE_WORDS.moreTime)).toHaveLength(0);
-    const header = tree!.root.findByType(Header);
+    const menu = tree!.root.findByType(HeaderMenu);
     // The ⋯ (#7897): Mark done for them, Duplicate, Copy link and Send in
     // chat (#8187), a line, then the deletes.
     expect(
-      header.props.more.map((entry: string | { label?: string }) =>
+      menu.props.entries.map((entry: string | { label?: string }) =>
         typeof entry === "string" ? entry : entry.label,
       ),
     ).toEqual([
@@ -670,7 +707,7 @@ describe("a task's screen on the phone", () => {
       TASK_PAGE_WORDS.deleteForEveryone,
     ]);
     await act(async () =>
-      header.props.more
+      menu.props.entries
         .find(
           (entry: string | { label?: string }) =>
             typeof entry !== "string" &&
@@ -684,9 +721,9 @@ describe("a task's screen on the phone", () => {
   it("gives a member's done task Copy link and Send in chat in its ⋯ (#8187)", async () => {
     state.page = ready({ status: "COMPLETED", stored_status: "COMPLETED" });
     await draw();
-    const header = tree!.root.findByType(Header);
+    const menu = tree!.root.findByType(HeaderMenu);
     expect(
-      header.props.more.map((entry: { label?: string }) => entry.label),
+      menu.props.entries.map((entry: { label?: string }) => entry.label),
     ).toEqual([TASK_PAGE_WORDS.copyLink, COMPOSER_CARD_WORDS.sendInChat]);
   });
 
@@ -695,8 +732,8 @@ describe("a task's screen on the phone", () => {
     try {
       state.page = ready({ status: "TODO", stored_status: "TODO" });
       await draw();
-      const header = tree!.root.findByType(Header);
-      const rows = header.props.more as (
+      const menu = tree!.root.findByType(HeaderMenu);
+      const rows = menu.props.entries as (
         string | { label: string; onSelect: () => void }
       )[];
       expect(
@@ -724,9 +761,9 @@ describe("a task's screen on the phone", () => {
   it("gives a member Copy link and Send in chat beside Start (#7897, #8187)", async () => {
     state.page = ready({ status: "TODO", stored_status: "TODO" });
     await draw();
-    const header = tree!.root.findByType(Header);
+    const menu = tree!.root.findByType(HeaderMenu);
     expect(
-      header.props.more.map((entry: { label?: string }) => entry.label),
+      menu.props.entries.map((entry: { label?: string }) => entry.label),
     ).toEqual([
       TASK_PAGE_WORDS.start,
       TASK_PAGE_WORDS.copyLink,
@@ -866,7 +903,6 @@ describe("a task's screen on the phone", () => {
             { id: "s-1", title: "Rinse the bins", done: true },
             { id: "s-2", title: "Sweep the porch", done: false },
           ],
-          count: "1 of 2",
           canTick: true,
           canEdit: false,
           full: false,
@@ -874,7 +910,6 @@ describe("a task's screen on the phone", () => {
       },
     );
     await draw();
-    expect(screenText(tree!)).toContain("1 of 2");
     await press("Sweep the porch");
     expect(state.tick).toHaveBeenCalledWith(
       { taskId: "t-1", subtaskId: "s-2", done: true },
@@ -894,7 +929,6 @@ describe("a task's screen on the phone", () => {
       {
         steps: {
           rows: [{ id: "s-1", title: "Rinse the bins", done: false }],
-          count: "0 of 1",
           canTick: true,
           canEdit: true,
           full: false,

@@ -400,6 +400,7 @@ const SIZE = {
   small: size.iconSmall,
   regular: size.icon,
   large: size.iconLarge,
+  back: size.iconBack,
   /** Alone over a screen's one answer: You're here. */
   answer: size.faceLarge,
 } as const;

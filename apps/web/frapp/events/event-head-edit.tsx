@@ -9,7 +9,6 @@ import {
 import { Button } from "../ui/button";
 import { InPlaceReader } from "../ui/in-place";
 import { Popover } from "../ui/popover";
-import { S } from "../ui/symbol";
 import { EventWhenControls } from "./event-when";
 
 export type EventHeadEditing = ReturnType<typeof useEventHeadEdit>;
@@ -37,7 +36,7 @@ function withWhenOf(
 
 /**
  * The event page's when, changed where it is read (Paul, 2026-12-16). It
- * reads as the page's when line, with the pencil and a fill on hover; a
+ * reads as the ticket's day and time, with the pencil and a fill on hover; a
  * press opens When's own controls under it (`EventWhenControls`, the form's),
  * a quick panel that floats from the line as a date's month does. Save, or
  * a press outside, saves; Escape leaves it as it was. A repeating meeting is
@@ -45,15 +44,13 @@ function withWhenOf(
  */
 export function WhenInPlace({
   editing,
-  textClassName,
   whenText,
   children,
 }: {
   editing: EventHeadEditing;
-  textClassName: string;
   /** The when as words, for its name: "Today, Wednesday, December 16 · 7 – 8 PM". */
   whenText: string;
-  /** The when line as the page reads it. */
+  /** Its day over its time, as the ticket reads. */
   children: ReactNode;
 }) {
   const [draft, setDraft] = useState<EventFormDraft | null>(null);
@@ -70,7 +67,9 @@ export function WhenInPlace({
     if (saving.current) return;
     saving.current = true;
     try {
-      const ok = await editing.save("when", (draft) => withWhenOf(draft, picked));
+      const ok = await editing.save("when", (draft) =>
+        withWhenOf(draft, picked),
+      );
       if (ok) setDraft(null);
     } finally {
       saving.current = false;
@@ -78,79 +77,71 @@ export function WhenInPlace({
   };
 
   return (
-    <div className="fr:flex fr:min-w-0 fr:flex-col fr:gap-1">
-      <Popover
-        open={open}
-        onOpenChange={(next) => {
-          if (next) {
-            escaped.current = false;
-            editing.clearProblem();
-            setDraft(editing.draft);
-            return;
-          }
-          if (saving.current) return;
-          if (escaped.current || !draft) {
-            editing.clearProblem();
-            setDraft(null);
-            return;
-          }
-          void save(draft);
-        }}
-        onEscapeKeyDown={() => {
-          escaped.current = true;
-        }}
-        // The popover's own width: its controls wrap in a narrow window
-        // rather than running past its edge.
-        width="base"
-        label={EVENT_HEAD_EDIT_WORDS.whenEditor}
-        trigger={
-          <InPlaceReader
-            word={open ? null : EVENT_HEAD_EDIT_WORDS.editWhen}
-            textClassName={textClassName}
-            icon={S.time}
-            aria-haspopup="dialog"
-            aria-label={`${EVENT_HEAD_EDIT_WORDS.editWhen}: ${whenText}`}
-          >
-            {children}
-          </InPlaceReader>
+    <Popover
+      open={open}
+      onOpenChange={(next) => {
+        if (next) {
+          escaped.current = false;
+          editing.clearProblem();
+          setDraft(editing.draft);
+          return;
         }
-      >
-        {draft ? (
-          <>
-            <div className="fr:flex fr:flex-wrap fr:items-center fr:gap-2">
-              <EventWhenControls
-                draft={draft}
-                update={(next) => {
-                  editing.clearProblem();
-                  setDraft(next);
-                }}
-              />
-            </div>
-            {problem ? (
-              <p role="alert" className="fr:m-0 fr:text-meta fr:text-bad">
-                {problem}
-              </p>
-            ) : null}
-            <div className="fr:flex fr:justify-end">
-              <Button
-                variant="main"
-                size="small"
-                pending={editing.pending === "when"}
-                onClick={() => void save(draft)}
-              >
-                {editing.pending === "when"
-                  ? EVENT_HEAD_EDIT_WORDS.saving
-                  : EVENT_HEAD_EDIT_WORDS.save}
-              </Button>
-            </div>
-          </>
-        ) : null}
-      </Popover>
-      {problem && !open ? (
-        <p role="alert" className="fr:m-0 fr:text-meta fr:text-bad">
-          {problem}
-        </p>
+        if (saving.current) return;
+        if (escaped.current || !draft) {
+          editing.clearProblem();
+          setDraft(null);
+          return;
+        }
+        void save(draft);
+      }}
+      onEscapeKeyDown={() => {
+        escaped.current = true;
+      }}
+      // The popover's own width: its controls wrap in a narrow window
+      // rather than running past its edge.
+      width="base"
+      label={EVENT_HEAD_EDIT_WORDS.whenEditor}
+      trigger={
+        <InPlaceReader
+          word={open ? null : EVENT_HEAD_EDIT_WORDS.editWhen}
+          problem={open ? null : problem}
+          aria-haspopup="dialog"
+          aria-label={`${EVENT_HEAD_EDIT_WORDS.editWhen}: ${whenText}`}
+        >
+          {children}
+        </InPlaceReader>
+      }
+    >
+      {draft ? (
+        <>
+          <div className="fr:flex fr:flex-wrap fr:items-center fr:gap-2">
+            <EventWhenControls
+              draft={draft}
+              update={(next) => {
+                editing.clearProblem();
+                setDraft(next);
+              }}
+            />
+          </div>
+          {problem ? (
+            <p role="alert" className="fr:m-0 fr:text-meta fr:text-bad">
+              {problem}
+            </p>
+          ) : null}
+          <div className="fr:flex fr:justify-end">
+            <Button
+              variant="main"
+              size="small"
+              pending={editing.pending === "when"}
+              onClick={() => void save(draft)}
+            >
+              {editing.pending === "when"
+                ? EVENT_HEAD_EDIT_WORDS.saving
+                : EVENT_HEAD_EDIT_WORDS.save}
+            </Button>
+          </div>
+        </>
       ) : null}
-    </div>
+    </Popover>
   );
 }

@@ -1,8 +1,9 @@
-import { useMemo } from "react";
-import { Keyboard } from "react-native";
+import { type RefObject, useEffect, useMemo, useRef } from "react";
+import { Keyboard, type View } from "react-native";
 import { canOpenMessageActions } from "@repo/chat-core/message-actions";
 import type { ChatMessage } from "@repo/chat-core/types";
 import { pressHaptic } from "@/lib/haptics";
+import { openBeside } from "../ui/beside";
 import type { RowKit } from "./row-kit";
 
 /**
@@ -12,23 +13,26 @@ import type { RowKit } from "./row-kit";
 export const dismissKeyboard = () => Keyboard.dismiss();
 
 export type RowHold = {
-  /** Opens the message's sheet, or `null` where the row offers none. */
+  /** The row's own view: where its menu opens, over and under it. */
+  box: RefObject<View | null>;
+  /** Opens the message's menu, or `null` where the row offers none. */
   open: (() => void) | null;
   /** The press and hold that opens it (#6978), with a tap you can feel. */
   hold: (() => void) | undefined;
   /** The same on one of its files, for Copy Image (#8634). */
   holdFile: ((fileId: string) => void) | undefined;
-  /** Its sheet is up: the row stays lit above it. */
-  held: boolean;
 };
 
-/** The way into a message's sheet, for a row that is held to one line too. */
+/**
+ * The way into a message's menu, for a row that is held to one line too. The
+ * menu opens where the row says it is, once the keyboard is down.
+ */
 export function useRowHold(
   message: ChatMessage,
   kit: RowKit,
   offered = true,
 ): RowHold {
-  const { openActions, viewerId, heldId } = kit;
+  const { openActions, viewerId, heldId, placeHeld } = kit;
   const opens =
     !!openActions && offered && canOpenMessageActions(message, viewerId);
   const hold = useMemo(() => {
@@ -45,10 +49,15 @@ export function useRowHold(
       },
     };
   }, [opens, openActions, message]);
+  const held = opens && heldId === message.id;
+  const box = useRef<View>(null);
+  useEffect(() => {
+    if (held && placeHeld) openBeside(box.current, placeHeld);
+  }, [held, placeHeld]);
   return {
+    box,
     open: hold?.open ?? null,
     hold: hold?.hold,
     holdFile: hold?.holdFile,
-    held: opens && heldId === message.id,
   };
 }

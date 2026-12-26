@@ -68,13 +68,7 @@ import { Button, IconButton } from "../ui/button";
 import { Symbol } from "../ui/symbol";
 import type { ConversationChecks } from "./conversation-checks";
 import { useFloatingDay } from "./floating-day";
-import {
-  frameOf,
-  placedOffset,
-  placeInSeen,
-  seenFrame,
-  useHeldInView,
-} from "./held-in-view";
+import { frameOf, placedOffset, placeInSeen, seenFrame } from "./list-frame";
 import { MOVING_MS } from "@repo/hooks/chat-checks";
 import type { JumpLanding, JumpNotice } from "@repo/hooks/message-jump";
 import { ShowFromTopProvider } from "./show-from-top";
@@ -141,11 +135,6 @@ export function keyboardDismissFor(
  * A conversation shorter than the screen starts under the header and grows
  * down (#9180): the list's foot takes the free space. Once it is taller than
  * the screen the newest rests over the composer.
- *
- * A message held for its sheet (`kit.heldId`) is kept in view above it
- * (#6990): the list's foot makes room the sheet's height while it is open,
- * and once the sheet settles the row is measured and, if the sheet hides
- * it, scrolled just clear of it (`held-in-view.ts`).
  *
  * It keeps the message at the top of the screen as the member's place, and
  * opened by the swipe left on the Chat list (`resume`, #7155) puts it back
@@ -294,7 +283,7 @@ export function Timeline({
     chromeRef.current = chrome;
   }, [chrome]);
   // What the list has drawn: its own length, its foot's (the moved-in
-  // tiles and the held message's room), and each row's by key. A jump to a
+  // tiles), and each row's by key. A jump to a
   // row drawn with every row under it is placed from these
   // (`placedOffset`), so a row near the newest message asked to the top of
   // the screen leaves the list at the newest message, rather than the
@@ -307,7 +296,7 @@ export function Timeline({
     rows: new Map<string, number>(),
   });
   // Rows that all fit have one place to be. iOS can leave them scrolled past
-  // it as the keyboard or a message's sheet closes, since it holds a row and
+  // it as the keyboard or a message's menu closes, since it holds a row and
   // never checks the list's end, so once the sizes rest they are brought back.
   const offsetRef = useRef(0);
   const draggingRef = useRef(false);
@@ -565,12 +554,12 @@ export function Timeline({
     ...floatingDay.pairs,
   ]);
 
-  // The held message, kept above its sheet (#6990).
-  const heldId = kit.heldId ?? null;
+  // Never while a message is held: its menu stands where it was measured.
+  const isHeld = (kit.heldId ?? null) !== null;
   useEffect(() => {
-    heldRef.current = heldId !== null;
-    if (heldId === null) settle();
-  }, [heldId, settle]);
+    heldRef.current = isHeld;
+    if (!isHeld) settle();
+  }, [isHeld, settle]);
   useEffect(() => {
     bringBack.current = () => {
       const { list, content } = drawn.current;
@@ -580,11 +569,7 @@ export function Timeline({
       listRef.current?.scrollToOffset({ offset: 0, animated: true });
     };
   }, [listRef]);
-  const { wrap, heldRow, room } = useHeldInView(
-    heldId,
-    jumpToMessage,
-    chromeRef,
-  );
+  const wrap = useRef<View>(null);
 
   // What the conversation's checks ask of the list, about a second after it
   // changes or the member sends. Never while it scrolls, which only leaves
@@ -667,7 +652,6 @@ export function Timeline({
         item.endsRun ||
         (newer !== undefined &&
           newer.row.message.client_message_id === dividerKey);
-      const held = item.row.message.id === heldId;
       const arrivals = movedInBefore(items.length - 1 - index);
       return (
         // The lines above a row share one view with it: an inverted list lays
@@ -676,10 +660,8 @@ export function Timeline({
         <View
           ref={(view) => {
             if (view) rowViews.current.set(key, view);
-            if (held) heldRow.current = view;
             return () => {
               rowViews.current.delete(key);
-              if (held) heldRow.current = null;
             };
           }}
           collapsable={false}
@@ -723,8 +705,6 @@ export function Timeline({
       items,
       kit,
       landingId,
-      heldId,
-      heldRow,
       movedInBefore,
       albumOffer,
       placeAgain,
@@ -842,8 +822,7 @@ export function Timeline({
             renderItem={renderItem}
             accessibilityLabel={CHANNEL_VIEW_WORDS.conversation(name)}
             ListFooterComponent={top}
-            // The foot of the inverted list: room for the sheet while a
-            // message is held.
+            // The foot of the inverted list.
             ListHeaderComponent={
               <View
                 onLayout={(event) => {
@@ -853,9 +832,6 @@ export function Timeline({
               >
                 {movedInBefore(rows.length).tiles}
                 {typing}
-                {room > 0 ? (
-                  <View style={{ height: room }} testID="held-room" />
-                ) : null}
               </View>
             }
             ListHeaderComponentStyle={[

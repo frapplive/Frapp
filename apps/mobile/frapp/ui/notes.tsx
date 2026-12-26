@@ -37,7 +37,11 @@ export function PressedNote({
       {...press}
       title={title}
       label={`${title}, ${line}`}
-      over={box ? <BoxPress box={box} corner={size === "square"} /> : null}
+      over={
+        box ? (
+          <BoxPress box={box} over={size === "square" ? "corner" : "side"} />
+        ) : null
+      }
       style={styles.note}
     >
       <Note

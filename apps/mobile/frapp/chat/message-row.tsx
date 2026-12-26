@@ -64,9 +64,9 @@ export type { RowKit } from "./row-kit";
  * element to a screen reader, so the reactions are read in its label and
  * each chip is also an action on it.
  *
- * Press and hold opens the message's sheet (#6978): a tap you can feel, and
- * the row stays lit while its sheet is up. A screen reader finds the same
- * sheet as the row's "Message actions".
+ * Press and hold opens the message's menu (#6978): a tap you can feel, and
+ * the row stays lit while it is open. A screen reader finds the same menu as
+ * the row's "Message actions".
  *
  * A message others replied to carries its thread's summary under it (web's
  * `ThreadSummary`, R6Chat): who answered, how many, and when last. A tap
@@ -81,12 +81,12 @@ export type { RowKit } from "./row-kit";
  * row with a card isn't one element to a screen reader: one point before
  * the card says what the row would (who sent it and when, Edited, Pinned,
  * that it mentions you, its replies) and carries the row's actions, its
- * sheet among them (#7036), then the card and reactions are read in turn.
+ * menu among them (#7036), then the card and reactions are read in turn.
  * Edited and Pinned are drawn on their own line under the card. An
  * announcement's `@` chips open the profile as the words' chips do.
  *
  * A chapter change in the audit log is one quiet line (`AuditRow`), as on
- * web, with the row's press-and-hold sheet and jump highlight.
+ * web, with the row's press-and-hold menu and jump highlight.
  *
  * A message's photos and files sit under its words, and a GIF in their
  * place (#7570, `./message-files`; in Bubbles bare on the speaker's side,
@@ -149,19 +149,19 @@ const SentRow = memo(function SentRow({
   const parts = useRowParts(message, kit, tombstone);
   const files = useRowFiles(parts);
   const reactions = useRowReactions(message, kit, parts.quiet);
-  const { card, sheet, openQuote, openAuthor, sending } = parts;
+  const { card, menu, openQuote, openAuthor, sending } = parts;
   const { entries, see, pick } = reactions;
   const { density } = kit;
   const bubbles = density === "bubbles";
   // A row that pings the viewer wears the chapter's tint and a bar, ahead of
-  // the lit and held fills, as web's does (R6Chat, #7581).
+  // the lit fill, as web's does (R6Chat, #7581).
   const pinged = !tombstone && mentionsViewer(message, kit.viewerId);
   // A blocked member's row is one line: no way into their thread from it,
   // as web's row draws none.
   const replies = tombstone ? null : threadReplies(message, kit);
   const [first] = entries;
   const actions: RowAction[] = [
-    ...(sheet.open ? [messageActionsAction(sheet.open)] : []),
+    ...(menu.open ? [messageActionsAction(menu.open)] : []),
     ...(openQuote ? [goToOriginalAction(openQuote)] : []),
     ...(openAuthor ? [openProfileAction(openAuthor)] : []),
     ...linkActions(parts.parsed?.links ?? []),
@@ -202,13 +202,15 @@ const SentRow = memo(function SentRow({
   );
   return (
     <Pressable
+      ref={menu.box}
       // A card's options and buttons are each their own control, so a row
       // with a card isn't one element and carries no label or actions of
       // its own: its name, card and reaction chips are read in turn. Press
-      // and hold still opens its sheet.
+      // and hold still opens its menu.
       accessible={!card}
       onPress={dismissKeyboard}
-      onLongPress={sheet.hold}
+      onLongPress={menu.hold}
+      collapsable={false}
       accessibilityLabel={card ? undefined : spoken}
       {...accessibilityActionProps(card ? [] : actions)}
       style={[
@@ -218,7 +220,6 @@ const SentRow = memo(function SentRow({
         bubbles && !startsRun && styles.stacked,
         sending && !bubbles && styles.sending,
         !pinged && lit && rowStyles.lit,
-        !pinged && sheet.held && rowStyles.held,
       ]}
     >
       {pinged ? (

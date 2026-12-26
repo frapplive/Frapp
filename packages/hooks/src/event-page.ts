@@ -11,6 +11,7 @@ import {
   formatPoints,
   formatSentLabel,
   parseBareDateLocalNoon,
+  parseInstant,
 } from "@repo/formatting";
 import {
   ATTENDANCE_READ_PERMISSIONS,
@@ -34,8 +35,10 @@ import {
   midSentence,
   madeEvent,
 } from "@repo/validation";
+import { eventUntil } from "./calendar-view";
 import { useChatOnly } from "./chapter-gates";
 import { onFirstTry } from "./first-try";
+import { eventTicketEnd } from "./event-ticket";
 import { rosterRowCame } from "./event-roster";
 import {
   rollCallComparator,
@@ -70,6 +73,7 @@ import {
 import { useOverHeldRow, type HeldRowFailure } from "./held-row";
 import { useMemberDisplayNames, useMembers } from "./use-members";
 import { useNow } from "./use-now";
+import { plainLabels, type PaperLabel } from "./paper-label";
 import { usePledgeClasses } from "./use-pledge-classes";
 import { useAttendanceRoster } from "./use-take-attendance";
 import { useMyPermissions, useViewerUserId } from "./use-user";
@@ -94,15 +98,13 @@ export type EventDetail = components["schemas"]["EventDetailResponseDto"];
 export const EVENT_PAGE_WORDS = {
   back: "Calendar",
   /** The side panel's name while the event reads (#8138). */
-  eyebrow: "Event",
+  title: "Event",
   edit: "Edit",
   /** The side panel's expand (#8138): the event on its own page. */
   fullPage: "Full page",
   loading: "Loading the event",
   cantLoad: "Couldn't load this event",
   gone: "This event isn't available. It may have been deleted, or it isn't for you.",
-  /** Before the time while it is on, in the "here" colour (Paul, 2026-12-14). */
-  now: "Now",
   /** The author's own draft, flagged in the warning colour until it posts. */
   notPosted: "Not posted",
   /** The one white button for whoever takes attendance (R3Phones, R7Phones). */
@@ -110,7 +112,6 @@ export const EVENT_PAGE_WORDS = {
   editAttendance: "Edit attendance",
   here: (here: number, of: number) => `${here} of ${of} here`,
   came: EVENT_PAGE_COPY.came,
-  until: (end: string) => `Until ${end}`,
   excused: (count: number) => `${count} excused`,
   /**
    * Start now, for whoever may edit the event, in the two hours before it
@@ -176,17 +177,12 @@ export const EVENT_PAGE_WORDS = {
   editExcuse: "Edit",
   withdraw: "Withdraw",
   withdrawFailed: "Couldn't withdraw it.",
-  /**
-   * The head's facts' words (#7897), on hover or a tap of each symbol. Hover
-   * words: each names the fact and never explains the rule behind it (Paul,
-   * 2026-12-14; `hover-words.ts` in `@repo/validation`).
-   */
-  facts: {
-    required: "Required event",
+  /** What it is, in a word each on its ticket. */
+  labels: {
+    required: "Required",
     tentative: EVENT_TENTATIVE_LABEL,
     calendarOnly: EVENT_CALENDAR_ONLY_LABEL,
     repeats: (cadence: string) => `Repeats ${midSentence(cadence)}`,
-    points: (points: string) => points,
   },
   /** A person's mark on People (#7897), as their symbol's word. */
   personStatus: {
@@ -198,22 +194,10 @@ export const EVENT_PAGE_WORDS = {
   },
 } as const;
 
-/**
- * A fact about the event, drawn as a symbol whose word shows on hover or a
- * tap (#7897; Paul: "there needs to be a clear difference between what is
- * something you change and what's just a fact"). `label` is the few
- * characters drawn beside it, when the symbol alone can't say it: the
- * points' number.
- */
-export interface EventPageFact {
-  kind: "required" | "repeats" | "points" | "tentative" | "calendarOnly";
-  word: string;
-  label?: string;
-}
-
-/** The head's facts, in the order they are drawn. */
-export function eventPageFacts(
+/** What the event is, in a word each on its ticket, in the order printed. */
+export function eventPageLabels(
   parts: {
+    type?: string | null;
     required: boolean;
     cadence?: string | null;
     points?: number | null;
@@ -221,34 +205,18 @@ export function eventPageFacts(
     calendarOnly?: boolean | null;
   },
   words: PointWords = DEFAULT_POINT_WORDS,
-): EventPageFact[] {
-  const facts: EventPageFact[] = [];
-  if (parts.required) {
-    facts.push({ kind: "required", word: EVENT_PAGE_WORDS.facts.required });
-  }
-  if (parts.cadence) {
-    facts.push({
-      kind: "repeats",
-      word: EVENT_PAGE_WORDS.facts.repeats(parts.cadence),
-    });
-  }
-  if (parts.points && parts.points > 0) {
-    facts.push({
-      kind: "points",
-      word: EVENT_PAGE_WORDS.facts.points(formatPoints(parts.points, words)),
-      label: String(parts.points),
-    });
-  }
-  if (parts.tentative) {
-    facts.push({ kind: "tentative", word: EVENT_PAGE_WORDS.facts.tentative });
-  }
-  if (parts.calendarOnly) {
-    facts.push({
-      kind: "calendarOnly",
-      word: EVENT_PAGE_WORDS.facts.calendarOnly,
-    });
-  }
-  return facts;
+): PaperLabel[] {
+  const said = EVENT_PAGE_WORDS.labels;
+  return [
+    ...plainLabels([parts.type]),
+    ...(parts.required ? [{ word: said.required, ink: "bad" } as const] : []),
+    ...plainLabels([
+      parts.cadence && said.repeats(parts.cadence),
+      parts.points && parts.points > 0 && formatPoints(parts.points, words),
+      parts.tentative && said.tentative,
+      parts.calendarOnly && said.calendarOnly,
+    ]),
+  ];
 }
 
 /**
@@ -275,31 +243,38 @@ export function eventPersonStatus(
   return null;
 }
 
+/** When it is, on its ticket: the day over the time. */
+export type EventPageWhen = { day: string; time: string | null };
+
 /**
- * "Today, Sunday, December 6 · 6:48 – 7:48 PM" (R3Event): the event's full
- * date (`formatEventDayTime`), with Today or Tomorrow before it when it is.
+ * "Today, Sunday, December 6" over "6:48 – 7:48 PM": the event's full date
+ * (`formatEventDayTime`), with Today or Tomorrow before it when it is, or
+ * "Now, until 7:48 PM" from its start to its end.
  */
 export function eventPageWhen(
   event: Parameters<typeof formatEventDayTime>[0],
   now: Date,
-): string | null {
-  const when = formatEventDayTime(event, now);
-  if (!when) return null;
+): EventPageWhen | null {
+  const full = formatEventDayTime(event, now);
+  if (!full) return null;
+  const timed = eventTiming(event) === "timed";
   // A dated event (all day, time to be decided) is its days, never the
   // saver's midnight its `start_time` holds.
-  const start =
-    eventTiming(event) === "timed"
-      ? typeof event.start_time === "string"
-        ? new Date(event.start_time)
-        : null
-      : event.start_date
-        ? parseBareDateLocalNoon(event.start_date)
-        : null;
-  if (!start || Number.isNaN(start.getTime())) return when;
-  const days = dayDelta(now, start);
-  if (days === 0) return `Today, ${when}`;
-  if (days === 1) return `Tomorrow, ${when}`;
-  return when;
+  const start = timed
+    ? parseInstant(event.start_time)
+    : event.start_date
+      ? parseBareDateLocalNoon(event.start_date)
+      : null;
+  const end = timed ? parseInstant(event.end_time) : null;
+  const until =
+    start && end && start <= now && now < end
+      ? eventUntil(event, true, now)
+      : undefined;
+  if (until) return { day: until, time: null };
+  const [day, ...time] = full.split(" · ");
+  const days = start ? dayDelta(now, start) : null;
+  const near = days === 0 ? "Today, " : days === 1 ? "Tomorrow, " : "";
+  return { day: `${near}${day}`, time: time.join(" · ") || null };
 }
 
 export type EventPeopleFilter = "all" | "here" | "not_here";
@@ -365,6 +340,9 @@ export type EventPageMyExcuse =
       canWithdraw: boolean;
     };
 
+/** How many of how many, in words and from 0 to 1 (`null` for one's own mark). */
+export type EventPageCount = { words: string; share: number | null };
+
 export type EventPage =
   | { status: "loading" }
   | { status: "gone" }
@@ -385,18 +363,18 @@ export type EventPage =
       unread: HeldRowFailure | null;
       event: EventDetail;
       phase: EventPagePhase;
-      /** The event type's name and colour key, when it has one. */
-      type: { name: string; color: string | null } | null;
+      /** Its type's color and its picture, on the end of its ticket. */
+      ticket: ReturnType<typeof eventTicketEnd>;
       /**
        * Its type counts study hours (#8758): people come to study, so nobody
        * is offered an agenda or minutes. Ones already there still show.
        */
       studySession: boolean;
-      /** The event requires the viewer: the head's Required fact. */
+      /** The event requires the viewer: its ticket's Required. */
       required: boolean;
-      when: string | null;
-      /** Required, repeats, points, tentative: symbols with their words. */
-      facts: EventPageFact[];
+      when: EventPageWhen | null;
+      /** Its type, Required, repeats, points, tentative, in a word each. */
+      labels: PaperLabel[];
       /** What the event's details say, or `null` for none (#7897). */
       description: string | null;
       /**
@@ -431,30 +409,24 @@ export type EventPage =
        * list is on its way, and for anyone who doesn't take it.
        */
       attendanceComplete: boolean;
-      /** After it, for whoever takes it: "9 of 11 came", beside Edit attendance. */
-      cameLine: string | null;
-      /** `cameLine` is on its way: the page holds its place. */
-      cameReading: boolean;
       /**
-       * After it, the viewer's own mark at a study session, "Here · 1 hour"
-       * (#8758): a host often marks as people leave. While it is on, the
-       * hours are in `live`.
+       * Who is here while it is on, and how many came after it, for whoever
+       * takes attendance or may see it ("14 of 23 here · 1 excused"); for
+       * anyone else their own mark, with the time a study session counted for
+       * them ("Here · 1 hour", #8758). `null` before it, and while there is
+       * nothing to say.
        */
-      ownStudy: string | null;
+      count: EventPageCount | null;
+      /**
+       * `count` is on its way: the page holds its place, with the track's when
+       * it will say how many of how many (`"comingShare"`). Else `null`.
+       */
+      countComing: "coming" | "comingShare" | null;
       /**
        * Start now's question, for whoever may edit an event that takes
        * attendance, in the two hours before check-in opens; else `null`.
        */
       startNow: { question: string; detail: string } | null;
-      /** The phase card: live for everyone; `null` before and after. */
-      live: {
-        /** "38 of 50 here" (organizer), or the member's own line. */
-        title: string;
-        /** "Until 7:48 PM · 1 excused". */
-        detail: string;
-      } | null;
-      /** `live` is on its way: the page holds its place. */
-      liveReading: boolean;
       excuses: { rows: EventPageExcuse[]; toDecide: number } | null;
       myExcuse: EventPageMyExcuse;
       /**
@@ -570,28 +542,25 @@ function attendanceComplete(
   );
 }
 
-/** The organizer's live line: "38 of 50 here", "Until 7:48 PM · 1 excused". */
-export function eventLiveLines(
+/** "38 of 50 here · 1 excused" while it is on, and "43 of 50 came" after. */
+export function eventPeopleCount(
   people: readonly EventPagePerson[],
-  end: unknown,
-): { title: string; detail: string } {
+  phase: "live" | "past",
+): EventPageCount {
   const came = people.filter((person) => person.came).length;
   const excused = people.filter((person) => person.excused).length;
+  const live = phase === "live";
   return {
-    title: EVENT_PAGE_WORDS.here(came, people.length),
-    detail: liveDetail(end, excused),
+    words: spelled(
+      EVENT_PAGE_WORDS[live ? "here" : "came"](came, people.length),
+      live && excused > 0 && EVENT_PAGE_WORDS.excused(excused),
+    ),
+    share: live && people.length > 0 ? came / people.length : null,
   };
 }
 
-function liveDetail(end: unknown, excused: number): string {
-  const until =
-    typeof end === "string" && end
-      ? EVENT_PAGE_WORDS.until(formatClockShort(end))
-      : null;
-  return [until, excused > 0 ? EVENT_PAGE_WORDS.excused(excused) : null]
-    .filter((part): part is string => !!part)
-    .join(" · ");
-}
+const spelled = (...parts: (string | null | false)[]) =>
+  parts.filter(Boolean).join(" · ");
 
 /**
  * Everything the event page draws for one event and this viewer, from the
@@ -762,42 +731,47 @@ export function useEventPage(
     (series.data ?? []) as SeriesEventLike[],
     event as unknown as SeriesEventLike,
   );
-  const cameFrom = rosterPeople ?? viewedPeople;
-  const came =
-    phase === "past" && cameFrom
-      ? EVENT_PAGE_WORDS.came(
-          cameFrom.filter((person) => person.came).length,
-          cameFrom.length,
-        )
-      : null;
-
-  // A dated event (all day, time to be decided) has no end time to say:
-  // its `end_time` is the saver's midnight.
-  const endShown = eventTiming(event) === "timed" ? event.end_time : null;
   const ownMark = selectOwnAttendance(own.data);
-  let live: { title: string; detail: string } | null = null;
-  // Who is here, or the member's own mark, is still being read: its place is
-  // held, so nothing beside or under it moves when it lands.
-  const liveReading =
-    phase === "live" &&
-    (answered ? (takes ? roster.isLoading : own.isLoading) : read.isFetching);
-  if (phase === "live" && answered) {
+  // The viewer's own hours after how many came: a host marks as people leave.
+  const ownWords = spelled(
+    EVENT_PAGE_WORDS.ownMark[ownMark?.status ?? "none"],
+    ownMark?.studyMinutes ? durationWords(ownMark.studyMinutes) : null,
+  );
+  let count: EventPageCount | null = null;
+  if (phase === "past") {
+    const people = rosterPeople ?? viewedPeople;
+    const came = people ? eventPeopleCount(people, "past") : null;
+    const words = spelled(
+      came?.words ?? null,
+      ownMark?.studyMinutes ? ownWords : null,
+    );
+    count = words ? { words, share: null } : null;
+  } else if (phase === "live" && answered) {
     if (takes) {
-      live = rosterPeople ? eventLiveLines(rosterPeople, endShown) : null;
+      count = rosterPeople ? eventPeopleCount(rosterPeople, "live") : null;
     } else if (!own.isLoading && !own.isError) {
-      live = {
-        title: ownMark
-          ? EVENT_PAGE_WORDS.ownMark[ownMark.status]
-          : EVENT_PAGE_WORDS.ownMark.none,
-        detail: [
-          ownMark?.studyMinutes ? durationWords(ownMark.studyMinutes) : null,
-          liveDetail(endShown, 0),
-        ]
-          .filter(Boolean)
-          .join(" · "),
-      };
+      count = { words: ownWords, share: null };
     }
   }
+  // Its place is held from the first drawing until it is read, so nothing
+  // under it moves when it lands. How many came waits on the event's own read
+  // and on the members too.
+  const countReading =
+    phase === "live"
+      ? answered
+        ? takes
+          ? roster.isLoading
+          : own.isLoading
+        : read.isFetching
+      : phase === "past" &&
+        (showsRoster
+          ? onFirstTry(roster)
+          : viewsRoster
+            ? !viewedPeople && (onFirstTry(attendance) || onFirstTry(members))
+            : !answered &&
+              read.isFetching &&
+              eventTakesAttendance(event as unknown as EventTimingFields) &&
+              canAny(ATTENDANCE_READ_PERMISSIONS, permissions));
 
   const canUpdateEvents = !chatOnly && can("events:update", permissions);
   // Whoever made the event edits it too (Paul, 2026-12-16), as the server's
@@ -905,12 +879,13 @@ export function useEventPage(
     unread,
     event,
     phase,
-    type: type ? { name: type.name, color: type.color_key ?? null } : null,
+    ticket: eventTicketEnd(event.name, type),
     studySession: type?.counts_study_hours ?? false,
     required,
     when: eventPageWhen(event, now),
-    facts: eventPageFacts(
+    labels: eventPageLabels(
       {
+        type: type?.name,
         required,
         cadence,
         points: event.point_value,
@@ -934,19 +909,14 @@ export function useEventPage(
       : null,
     attendanceComplete:
       showsRoster && attendanceComplete(roster.data?.rows ?? null),
-    cameLine: came,
-    cameReading:
-      phase === "past" &&
-      ((showsRoster && onFirstTry(roster)) ||
-        (viewsRoster && onFirstTry(attendance))),
-    ownStudy:
-      phase === "past" && ownMark?.studyMinutes
-        ? `${EVENT_PAGE_WORDS.ownMark[ownMark.status]} · ${durationWords(ownMark.studyMinutes)}`
-        : null,
+    count,
+    countComing: !countReading
+      ? null
+      : phase === "live" && (takes || (!answered && canUpdateEvents))
+        ? "comingShare"
+        : "coming",
     // Its save counts back from the start time, so it waits for the server's.
     startNow: answered ? eventStartNow(event, phase, canEdit, now) : null,
-    live,
-    liveReading,
     excuses: excuseRows
       ? {
           rows: excuseRows,

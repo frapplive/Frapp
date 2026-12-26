@@ -11,7 +11,6 @@ import {
 import { failureLine } from "@repo/hooks/error-copy";
 import { color } from "@repo/theme/phone";
 import { EmailCodeSheet } from "../ui/email-code-sheet";
-import { MenuSheet } from "../ui/menu";
 import { Group, Row } from "../ui/row";
 import { LinkButton, SectionHeader } from "../ui/section-header";
 import { ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
@@ -22,14 +21,13 @@ import { ConfirmDelete } from "./roles-parts";
 /**
  * Contact emails (#8944), in Settings › Account: web's
  * `apps/web/frapp/settings/contact-email.tsx` on the phone. A row's press
- * offers Make preferred and Remove, as a sign-in method's offers Unlink.
+ * offers Make preferred and Remove, in a menu beside it.
  */
 export function ContactEmailsGroup() {
   const saved = useContactEmails();
   const [open, setOpen] = useState(false);
-  const [menu, setMenu] = useState(false);
   const [asking, setAsking] = useState(false);
-  /** The row pressed; kept while its menu or question closes. */
+  /** The address asked about; kept while the question closes. */
   const [picked, setPicked] = useState<ContactEmailRow | null>(null);
   const prefer = usePreferContactEmail();
   const remove = useRemoveContactEmail();
@@ -116,14 +114,33 @@ export function ContactEmailsGroup() {
                     : undefined
                 }
                 track="contact-email: open"
-                onOpen={
-                  row.canPrefer || row.canRemove
-                    ? () => {
-                        setPicked(row);
-                        setMenu(true);
-                      }
-                    : undefined
-                }
+                tapsMenu
+                menu={[
+                  ...(row.canPrefer
+                    ? [
+                        {
+                          label: WORDS.contactEmailPrefer,
+                          icon: "check" as const,
+                          disabled: busy,
+                          onSelect: () => preferIt(row.email),
+                        },
+                      ]
+                    : []),
+                  ...(row.canRemove
+                    ? [
+                        {
+                          label: WORDS.contactEmailRemove,
+                          icon: "delete" as const,
+                          danger: true,
+                          disabled: busy,
+                          onSelect: () => {
+                            setPicked(row);
+                            setAsking(true);
+                          },
+                        },
+                      ]
+                    : []),
+                ]}
                 // Under it, not beside: an address needs the row's width.
                 meta={row.preferred ? WORDS.contactEmailPreferred : undefined}
               />
@@ -131,40 +148,6 @@ export function ContactEmailsGroup() {
           )}
         </Group>
       )}
-      <MenuSheet
-        track="contact-email: prefer or remove"
-        open={menu}
-        onClose={() => setMenu(false)}
-        title={picked?.title ?? ""}
-        label={picked?.title ?? ""}
-        entries={
-          picked
-            ? [
-                ...(picked.canPrefer
-                  ? [
-                      {
-                        label: WORDS.contactEmailPrefer,
-                        icon: "check" as const,
-                        disabled: busy,
-                        onSelect: () => preferIt(picked.email),
-                      },
-                    ]
-                  : []),
-                ...(picked.canRemove
-                  ? [
-                      {
-                        label: WORDS.contactEmailRemove,
-                        icon: "delete" as const,
-                        danger: true,
-                        disabled: busy,
-                        onSelect: () => setAsking(true),
-                      },
-                    ]
-                  : []),
-              ]
-            : []
-        }
-      />
       <ConfirmDelete
         open={asking}
         onClose={() => setAsking(false)}
