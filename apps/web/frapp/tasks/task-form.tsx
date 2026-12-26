@@ -46,11 +46,11 @@ import {
 } from "@repo/hooks/use-task-form";
 import {
   POINTS_ADJUSTMENT_MAX,
-  TASK_SUBTASK_TITLE_MAX_LENGTH,
   TASK_SUBTASKS_MAX,
   TASK_TITLE_MAX_LENGTH,
   type TaskProofKind,
 } from "@repo/validation";
+import { TaskNote } from "@repo/ui/web/task-note";
 import { RepeatPicker } from "../calendar/repeat-picker";
 import { SeriesQuestion } from "../calendar/series-question";
 import { WhoFinder } from "../calendar/who-finder";
@@ -58,16 +58,11 @@ import { usePaidWriteHold } from "../chat/chapter-modules";
 import { Button } from "../ui/button";
 import { Chip } from "../ui/chip";
 import { DateField } from "../ui/date-field";
-import { TextArea, TextField } from "../ui/field";
 import { NumberField } from "../ui/number-field";
 import { Face } from "../ui/face";
-import {
-  FormPane,
-  FormTitle,
-  PropertyRow,
-  useFocusFirst,
-} from "../ui/form-pane";
+import { FormPane, PropertyRow, useFocusFirst } from "../ui/form-pane";
 import { IconButton } from "../ui/icon-button";
+import { PaperField } from "../ui/paper-field";
 import { Picker } from "../ui/picker";
 import { Choice } from "../ui/segments";
 import { Switch } from "../ui/switch";
@@ -75,6 +70,7 @@ import { TimeField } from "../ui/time-field";
 import { toast } from "../ui/toast";
 import { useUnsavedGuard } from "../ui/unsaved-guard";
 import { S } from "../ui/symbol";
+import { NoteSteps } from "./note-steps";
 
 /** What the shared form (`@repo/hooks/use-task-form`) borrows from web. */
 function useTaskFormKit(): TaskFormKit {
@@ -242,7 +238,7 @@ function TaskFormFrame({
     startsInName,
   } = useTaskFormFields(form);
   const guard = useUnsavedGuard({ changed: form.changed });
-  const titleRef = useFocusFirst(startsInName);
+  const titleRef = useFocusFirst<HTMLTextAreaElement>(startsInName);
   const { avatarFor, avatarTintFor } = useMemberDisplayNames();
 
   return (
@@ -262,35 +258,49 @@ function TaskFormFrame({
       guard={guard}
       title={
         <>
-          <FormTitle
-            ref={titleRef}
-            value={draft.title}
-            maxLength={TASK_TITLE_MAX_LENGTH}
-            aria-label={TASK_FORM_LABELS.name}
-            aria-invalid={problemOf("title") ? true : undefined}
-            placeholder={TASK_FORM_LABELS.name}
-            onChange={(event) =>
-              update({ ...draft, title: event.target.value })
+          <TaskNote
+            writing
+            name={(at) => (
+              <PaperField
+                ref={titleRef}
+                at={at}
+                value={draft.title}
+                onChange={(title) => update({ ...draft, title })}
+                label={TASK_FORM_LABELS.name}
+                maxLength={TASK_TITLE_MAX_LENGTH}
+                aria-invalid={problemOf("title") ? true : undefined}
+              />
+            )}
+            about={
+              rows.details
+                ? (at) => (
+                    <PaperField
+                      breaks
+                      at={at}
+                      value={draft.description}
+                      onChange={(description) =>
+                        update({ ...draft, description })
+                      }
+                      label={TASK_FORM_LABELS.details}
+                      placeholder={TASK_FORM_LABELS.detailsPlaceholder}
+                    />
+                  )
+                : null
             }
-          />
-          {problemOf("title") ? (
+          >
+            {rows.steps ? (
+              <StepsToWrite
+                steps={draft.steps}
+                onChange={(steps) => update({ ...draft, steps })}
+              />
+            ) : null}
+          </TaskNote>
+          {(problemOf("title") ?? problemOf("steps")) ? (
             <p role="alert" className="fr:m-0 fr:text-meta fr:text-bad">
-              {problemOf("title")}
+              {problemOf("title") ?? problemOf("steps")}
             </p>
           ) : null}
         </>
-      }
-      after={
-        rows.details ? (
-          <TextArea
-            aria-label={TASK_FORM_LABELS.details}
-            placeholder={TASK_FORM_LABELS.detailsPlaceholder}
-            value={draft.description}
-            onChange={(event) =>
-              update({ ...draft, description: event.target.value })
-            }
-          />
-        ) : undefined
       }
     >
       {rows.people ? (
@@ -488,17 +498,6 @@ function TaskFormFrame({
           />
         </PropertyRow>
       ) : null}
-      {rows.steps ? (
-        <PropertyRow
-          label={TASK_FORM_LABELS.steps}
-          problem={problemOf("steps")}
-        >
-          <StepsField
-            steps={draft.steps}
-            onChange={(steps) => update({ ...draft, steps })}
-          />
-        </PropertyRow>
-      ) : null}
       {!rows.from ? null : (
         <PropertyRow label={TASK_FORM_LABELS.from}>
           <Picker
@@ -549,81 +548,47 @@ function TaskFormFrame({
 }
 
 /**
- * A new task's steps (#4003), as today's `SubtaskListEditor`: each step a
- * line with its ×, and a field where Enter adds the next and keeps the
- * cursor, the way Todoist's and Apple Reminders' subtask entry works.
- * Leaving the field with text in it adds that text too.
+ * A new task's steps (#4003), written on its note: Enter adds one, and so
+ * does leaving the line, so none that was typed is lost.
  */
-function StepsField({
+function StepsToWrite({
   steps,
   onChange,
 }: {
   steps: string[];
   onChange: (next: string[]) => void;
 }) {
-  const [text, setText] = useState("");
-  const full = steps.length >= TASK_SUBTASKS_MAX;
-  const commit = () => {
-    const next = withTypedStep(steps, text);
+  const [typed, setTyped] = useState("");
+  const add = () => {
+    const next = withTypedStep(steps, typed);
     if (!next) return;
     onChange(next);
-    setText("");
+    setTyped("");
   };
   return (
-    <div className="fr:flex fr:min-w-0 fr:flex-1 fr:flex-col fr:gap-1">
-      {steps.map((step, index) => (
-        <div
-          key={`${index}-${step}`}
-          className="fr:flex fr:min-w-0 fr:items-center fr:gap-2"
-        >
-          <span className="fr:min-w-0 fr:flex-1 fr:truncate fr:text-body fr:text-text">
-            {step}
-          </span>
-          <IconButton
-            track="task-form: remove step"
-            size="small"
-            label={TASK_FORM_LABELS.removeStep(step)}
-            onClick={() => onChange(steps.filter((_, at) => at !== index))}
-          >
-            <S.close aria-hidden="true" />
-          </IconButton>
-        </div>
-      ))}
-      {full ? null : (
-        <div className="fr:flex fr:min-w-0 fr:items-center fr:gap-2">
-          <TextField
-            size="base"
-            aria-label={TASK_FORM_LABELS.addStep}
-            placeholder={
-              steps.length > 0
-                ? TASK_FORM_LABELS.stepPlaceholder
-                : TASK_FORM_LABELS.addStep
+    <NoteSteps
+      steps={steps.map((title, index) => ({
+        key: `${index}-${title}`,
+        title,
+        done: false,
+      }))}
+      onRemove={({ key }) =>
+        onChange(steps.filter((title, index) => `${index}-${title}` !== key))
+      }
+      add={
+        steps.length < TASK_SUBTASKS_MAX
+          ? {
+              typed,
+              placeholder:
+                steps.length > 0
+                  ? TASK_FORM_LABELS.stepPlaceholder
+                  : TASK_FORM_LABELS.addStep,
+              onType: setTyped,
+              onAdd: add,
+              onBlur: add,
             }
-            maxLength={TASK_SUBTASK_TITLE_MAX_LENGTH}
-            value={text}
-            onChange={(event) => setText(event.target.value)}
-            onKeyDown={(event) => {
-              // Enter here means "next step", not "give the task".
-              if (event.key !== "Enter" || event.nativeEvent.isComposing) {
-                return;
-              }
-              event.preventDefault();
-              commit();
-            }}
-            onBlur={commit}
-            className="fr:min-w-0 fr:flex-1"
-          />
-          {text.trim() ? (
-            <IconButton
-              size="small"
-              label={TASK_FORM_LABELS.addStep}
-              onClick={commit}
-            >
-              <S.plus aria-hidden="true" />
-            </IconButton>
-          ) : null}
-        </div>
-      )}
-    </div>
+          : undefined
+      }
+    />
   );
 }

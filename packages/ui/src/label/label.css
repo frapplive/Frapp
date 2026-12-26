@@ -1,0 +1,70 @@
+/* GENERATED from label.look.ts. Don't edit: npm run looks:write -w packages/ui */
+@layer components {
+  .ui-label-row {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-label-row {
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: var(--fr-spacing-1_5);
+  }
+  .ui-label-frame {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-label-frame {
+    max-width: 100%;
+    padding-left: var(--fr-spacing-1_5);
+    padding-right: var(--fr-spacing-1_5);
+    border-radius: var(--fr-radius-mark);
+    background-color: var(--fr-color-paper-label);
+  }
+  .ui-label-frame:where(.ui-label-frame--night-good) {
+    background-color: var(--fr-color-paper-label-night);
+  }
+  .ui-label-frame:where(.ui-label-frame--night-bad) {
+    background-color: var(--fr-color-paper-label-night);
+  }
+  .ui-label-frame:where(.ui-label-frame--night-plain) {
+    background-color: var(--fr-color-paper-label-night);
+  }
+  .ui-label-word {
+    position: relative;
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-label-word {
+    font-size: var(--fr-text-meta);
+    line-height: var(--fr-text-meta--line-height);
+    letter-spacing: var(--fr-text-meta--letter-spacing);
+    font-weight: var(--fr-text-meta--font-weight);
+    font-weight: var(--fr-font-weight-bold);
+    color: var(--fr-color-paper-ink-muted);
+  }
+  .ui-label-word:where(.ui-label-word--ink-good) {
+    color: var(--fr-color-paper-ink-green);
+  }
+  .ui-label-word:where(.ui-label-word--ink-bad) {
+    color: var(--fr-color-paper-ink-rust);
+  }
+  .ui-label-word:where(.ui-label-word--ink-plain) {
+    color: var(--fr-color-paper-ink-muted);
+  }
+  .ui-label-word:where(.ui-label-word--night-good) {
+    color: var(--fr-color-paper-ink-green-light);
+  }
+  .ui-label-word:where(.ui-label-word--night-bad) {
+    color: var(--fr-color-paper-ink-rust-light);
+  }
+  .ui-label-word:where(.ui-label-word--night-plain) {
+    color: var(--fr-color-paper-ink-light);
+  }
+}

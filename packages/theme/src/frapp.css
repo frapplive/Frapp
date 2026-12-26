@@ -105,6 +105,7 @@
   --color-paper-yellow-picked: #d3b562;
   --color-paper-label: rgba(28, 27, 33, 0.08);
   --color-paper-label-night: rgba(0, 0, 0, 0.28);
+  --color-paper-rule: rgba(28, 27, 33, 0.16);
   --color-paper-ink: #1c140c;
   --color-paper-ink-muted: #4a4853;
   --color-paper-ink-light: #fff5e2;
@@ -332,6 +333,9 @@
   --spacing-ticket-tear-next: 20px;
   --spacing-ticket-picture: 78px;
   --spacing-ticket-picture-next: 98px;
+  --spacing-ticket-end: 84px;
+  --spacing-ticket-end-picture: 92px;
+  --spacing-ticket-end-picture-room: 112px;
   --spacing-note: 68px;
   --spacing-note-square: 142px;
   --spacing-status-choice: 92px;

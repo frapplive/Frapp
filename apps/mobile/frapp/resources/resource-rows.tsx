@@ -65,14 +65,14 @@ export function RowArrow() {
  * a limited list, the open mark on one open to the whole chapter, which
  * folders start without since #7889. The words beside it say who.
  */
-export function AudienceMark({ open }: { open: boolean }) {
-  return (
-    <Symbol
-      name={open ? "everyone" : "lock"}
-      size="small"
-      tint={color.textMuted}
-    />
-  );
+export function AudienceMark({
+  open,
+  tint = color.textMuted,
+}: {
+  open: boolean;
+  tint?: string;
+}) {
+  return <Symbol name={open ? "everyone" : "lock"} size="small" tint={tint} />;
 }
 
 /** Steps into a place: pushed, so the phone's Back steps out (R4Phones). */

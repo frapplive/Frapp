@@ -64,6 +64,8 @@ const cutFrom = (key: Paper): PartStyle => {
  * ignore. `react-native-svg` reads a shape's paints out of its style.
  */
 type PartStyle = ViewStyle & TextStyle & { fill?: string; stroke?: string };
+/** A line drawn to write on, as thick on web (`web-css.ts`). */
+const PEN = 2;
 const asIs = <T>(value: T) => value;
 const corner = (key: Radius) => radius[key];
 
@@ -90,6 +92,7 @@ const RESOLVE: {
   gap: step,
   marginTop: step,
   paddingVertical: step,
+  paddingTop: step,
   paddingBottom: step,
   paddingLeft: step,
   paddingRight: length,
@@ -102,9 +105,10 @@ const RESOLVE: {
   stroke: colour,
   borderColor: colour,
   borderWidth: () => StyleSheet.hairlineWidth,
+  borderTopWidth: () => StyleSheet.hairlineWidth,
   borderLeftWidth: () => StyleSheet.hairlineWidth,
   borderRightWidth: () => StyleSheet.hairlineWidth,
-  borderBottomWidth: () => StyleSheet.hairlineWidth,
+  borderBottomWidth: (key) => (key === "pen" ? PEN : StyleSheet.hairlineWidth),
   borderRadius: corner,
   borderTopLeftRadius: corner,
   borderBottomLeftRadius: corner,

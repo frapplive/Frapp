@@ -34,6 +34,8 @@ export const paper = {
   /** What a small label on a sheet is filled with, and one on dark paper. */
   label: "rgba(28, 27, 33, 0.08)",
   labelNight: "rgba(0, 0, 0, 0.28)",
+  /** The line between two parts of a sheet. */
+  rule: "rgba(28, 27, 33, 0.16)",
   /** Words on a sheet or on a bright color, and the quieter ones on a sheet. */
   ink: INK,
   inkMuted: "#4a4853",

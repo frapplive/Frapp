@@ -40,6 +40,7 @@ const DECLARE: {
   gap: (value) => `gap: ${space(value)}`,
   marginTop: (value) => `margin-top: ${space(value)}`,
   paddingVertical: (value) => `padding-block: ${space(value)}`,
+  paddingTop: (value) => `padding-top: ${space(value)}`,
   paddingBottom: (value) => `padding-bottom: ${space(value)}`,
   paddingLeft: (value) => `padding-left: ${space(value)}`,
   paddingRight: (value) => `padding-right: ${length(value)}`,
@@ -55,9 +56,11 @@ const DECLARE: {
   borderColor: (value) => `border-color: ${colour(value)}`,
   // The app's own base rule gives every element a solid border of no width.
   borderWidth: () => "border-width: 1px",
+  borderTopWidth: () => "border-top-width: 1px",
   borderLeftWidth: () => "border-left-width: 1px",
   borderRightWidth: () => "border-right-width: 1px",
-  borderBottomWidth: () => "border-bottom-width: 1px",
+  borderBottomWidth: (value) =>
+    `border-bottom-width: ${value === "pen" ? 2 : 1}px`,
   borderRadius: (value) => `border-radius: ${token("radius", value)}`,
   borderTopLeftRadius: (value) =>
     `border-top-left-radius: ${token("radius", value)}`,

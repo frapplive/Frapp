@@ -1,0 +1,120 @@
+/* GENERATED from paper-chip.look.ts. Don't edit: npm run looks:write -w packages/ui */
+@layer components {
+  .ui-paper-chip-frame {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-paper-chip-frame {
+    max-width: 100%;
+    flex-direction: row;
+    align-items: center;
+    gap: var(--fr-spacing-2);
+    min-height: var(--fr-spacing-8);
+    padding-left: var(--fr-spacing-3);
+    padding-right: var(--fr-spacing-3);
+    border-radius: var(--fr-radius-full);
+    background-color: var(--fr-color-paper-label);
+  }
+  .ui-paper-chip-frame:where(.ui-paper-chip-frame--size-small) {
+    min-height: var(--fr-spacing-7);
+    padding-left: var(--fr-spacing-2_5);
+  }
+  .ui-paper-chip-frame:where(.ui-paper-chip-frame--picked-plain) {
+    background-color: var(--fr-color-ticket-stub-plain);
+  }
+  .ui-paper-chip-frame:where(.ui-paper-chip-frame--picked-amber) {
+    background-color: var(--fr-color-ticket-stub-amber);
+  }
+  .ui-paper-chip-frame:where(.ui-paper-chip-frame--picked-coral) {
+    background-color: var(--fr-color-ticket-stub-coral);
+  }
+  .ui-paper-chip-frame:where(.ui-paper-chip-frame--picked-sky) {
+    background-color: var(--fr-color-ticket-stub-sky);
+  }
+  .ui-paper-chip-frame:where(.ui-paper-chip-frame--picked-pink) {
+    background-color: var(--fr-color-ticket-stub-pink);
+  }
+  .ui-paper-chip-frame:where(.ui-paper-chip-frame--picked-sand) {
+    background-color: var(--fr-color-ticket-stub-sand);
+  }
+  .ui-paper-chip-frame:where(.ui-paper-chip-frame--picked-lime) {
+    background-color: var(--fr-color-ticket-stub-lime);
+  }
+  .ui-paper-chip-frame:where(.ui-paper-chip-frame--picked-teal) {
+    background-color: var(--fr-color-ticket-stub-teal);
+  }
+  .ui-paper-chip-frame:where(.ui-paper-chip-frame--picked-green) {
+    background-color: var(--fr-color-ticket-stub-green);
+  }
+  .ui-paper-chip-dot {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-paper-chip-dot {
+    width: var(--fr-spacing-dot);
+    height: var(--fr-spacing-dot);
+    border-radius: var(--fr-radius-full);
+    background-color: var(--fr-color-paper-under-far);
+  }
+  .ui-paper-chip-dot:where(.ui-paper-chip-dot--color-plain) {
+    background-color: var(--fr-color-dot-plain);
+  }
+  .ui-paper-chip-dot:where(.ui-paper-chip-dot--color-amber) {
+    background-color: var(--fr-color-dot-amber);
+  }
+  .ui-paper-chip-dot:where(.ui-paper-chip-dot--color-coral) {
+    background-color: var(--fr-color-dot-coral);
+  }
+  .ui-paper-chip-dot:where(.ui-paper-chip-dot--color-sky) {
+    background-color: var(--fr-color-dot-sky);
+  }
+  .ui-paper-chip-dot:where(.ui-paper-chip-dot--color-pink) {
+    background-color: var(--fr-color-dot-pink);
+  }
+  .ui-paper-chip-dot:where(.ui-paper-chip-dot--color-sand) {
+    background-color: var(--fr-color-dot-sand);
+  }
+  .ui-paper-chip-dot:where(.ui-paper-chip-dot--color-lime) {
+    background-color: var(--fr-color-dot-lime);
+  }
+  .ui-paper-chip-dot:where(.ui-paper-chip-dot--color-teal) {
+    background-color: var(--fr-color-dot-teal);
+  }
+  .ui-paper-chip-dot:where(.ui-paper-chip-dot--color-green) {
+    background-color: var(--fr-color-dot-green);
+  }
+  .ui-paper-chip-check {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-paper-chip-check {
+    width: var(--fr-spacing-3_5);
+    height: var(--fr-spacing-3_5);
+  }
+  .ui-paper-chip-tick {
+    stroke: var(--fr-color-paper-ink);
+  }
+  .ui-paper-chip-word {
+    position: relative;
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-paper-chip-word {
+    font-size: var(--fr-text-label);
+    line-height: var(--fr-text-label--line-height);
+    letter-spacing: var(--fr-text-label--letter-spacing);
+    font-weight: var(--fr-text-label--font-weight);
+    font-weight: var(--fr-font-weight-semibold);
+    color: var(--fr-color-paper-ink);
+  }
+}

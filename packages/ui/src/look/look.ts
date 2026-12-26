@@ -63,10 +63,11 @@ export type Style = {
   flexGrow?: 1;
   alignItems?: "center" | "flex-start";
   alignSelf?: "flex-start" | "center";
-  justifyContent?: "center" | "flex-start";
+  justifyContent?: "center" | "flex-start" | "flex-end";
   gap?: Space;
   marginTop?: Space;
   paddingVertical?: Space;
+  paddingTop?: Space;
   paddingBottom?: Space;
   paddingLeft?: Space;
   /** A size by name keeps words clear of what is drawn beside them. */
@@ -84,9 +85,11 @@ export type Style = {
   /** The thinnest line a screen draws. */
   borderWidth?: "hair";
   /** One side's line alone: a rule under a row, or between two tabs. */
+  borderTopWidth?: "hair";
   borderLeftWidth?: "hair";
   borderRightWidth?: "hair";
-  borderBottomWidth?: "hair";
+  /** "pen": a line drawn to write on. */
+  borderBottomWidth?: "hair" | "pen";
   borderRadius?: Radius;
   /** The corners of one side, for a part that meets another. */
   borderTopLeftRadius?: Radius;

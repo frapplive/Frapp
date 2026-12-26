@@ -25,10 +25,13 @@ export type WayBack = {
   count?: { value: number; spoken: string };
 };
 
+/** What the page is called, and how far it is read before that has gone. */
+type TopName = { name: string; away?: number };
+
 type Top = {
   back: boolean;
   /** Says the page's name, for its small top once the name has gone. */
-  name: (name: string | null) => void;
+  name: (name: TopName | null) => void;
 };
 
 const TopContext = createContext<Top>({ back: false, name: () => {} });
@@ -47,14 +50,24 @@ export function useBackRoom(): number {
   return useContext(TopContext).back ? BESIDE_BACK : 0;
 }
 
-/** Names the page for its small top, which shows once its own name has gone. */
-export function useTopName(name: string | null | undefined): void {
+/** How far down the name on an opened ticket, or a note, is. */
+export const TICKET_NAME_AWAY = space[2] + size.ticketEnd;
+export const NOTE_NAME_AWAY = space[16];
+
+/**
+ * Names the page for its small top, which shows once its own name has gone:
+ * at once for one beside Back, and after `away` for one further down.
+ */
+export function useTopName(
+  name: string | null | undefined,
+  away?: number,
+): void {
   const { name: say } = useContext(TopContext);
   useLayoutEffect(() => {
     if (!name) return;
-    say(name);
+    say({ name, away });
     return () => say(null);
-  }, [name, say]);
+  }, [name, away, say]);
 }
 
 /**
@@ -69,10 +82,10 @@ export function WayBackPlace({
 }: {
   back: WayBack | null;
   /** `name` is what the page says it is called (`useTopName`). */
-  children: (name: string | null) => ReactNode;
+  children: (name: TopName | null) => ReactNode;
 }) {
-  const [name, setName] = useState<string | null>(null);
-  const say = useCallback((next: string | null) => setName(next), []);
+  const [name, setName] = useState<TopName | null>(null);
+  const say = useCallback((next: TopName | null) => setName(next), []);
   const has = back !== null;
   const value = useMemo(() => ({ back: has, name: say }), [has, say]);
   return (

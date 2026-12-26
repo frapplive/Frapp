@@ -159,49 +159,4 @@
     flex-wrap: wrap;
     gap: var(--fr-spacing-1_5);
   }
-  .ui-name-card-role {
-    position: relative;
-    display: flex;
-    flex-direction: column;
-    flex-shrink: 0;
-    min-width: 0;
-  }
-  .ui-name-card-role {
-    max-width: 100%;
-    flex-direction: row;
-    align-items: center;
-    gap: var(--fr-spacing-2);
-    min-height: var(--fr-spacing-7);
-    padding-left: var(--fr-spacing-2_5);
-    padding-right: var(--fr-spacing-3);
-    border-radius: var(--fr-radius-full);
-    background-color: var(--fr-color-paper-label);
-  }
-  .ui-name-card-role-dot {
-    position: relative;
-    display: flex;
-    flex-direction: column;
-    flex-shrink: 0;
-    min-width: 0;
-  }
-  .ui-name-card-role-dot {
-    width: var(--fr-spacing-dot);
-    height: var(--fr-spacing-dot);
-    border-radius: var(--fr-radius-full);
-    background-color: var(--fr-color-paper-under-far);
-  }
-  .ui-name-card-role-word {
-    position: relative;
-    margin: 0;
-    flex-shrink: 0;
-    min-width: 0;
-  }
-  .ui-name-card-role-word {
-    font-size: var(--fr-text-label);
-    line-height: var(--fr-text-label--line-height);
-    letter-spacing: var(--fr-text-label--letter-spacing);
-    font-weight: var(--fr-text-label--font-weight);
-    font-weight: var(--fr-font-weight-semibold);
-    color: var(--fr-color-paper-ink);
-  }
 }

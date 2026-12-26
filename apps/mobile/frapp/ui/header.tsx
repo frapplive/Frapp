@@ -152,6 +152,21 @@ export function Header({
 }
 
 /**
+ * A form's name, for a screen reader alone: what is drawn first is the paper
+ * the form fills in, and its main button says the rest.
+ */
+export function SpokenTitle({ title }: { title: string }) {
+  return (
+    <View
+      accessible
+      accessibilityRole="header"
+      accessibilityLabel={title}
+      style={styles.spoken}
+    />
+  );
+}
+
+/**
  * Whether there is room for a picture beside a name. On the narrowest phones,
  * and with words set very large, the name has the whole line.
  */
@@ -260,6 +275,12 @@ const styles = StyleSheet.create({
     gap: space[1.5],
   },
   pressed: { opacity: opacity.pressed },
+  spoken: {
+    position: "absolute",
+    left: 0,
+    right: 0,
+    height: space[1],
+  },
   line: { ...text("label"), color: color.textMuted, marginTop: space[0.5] },
   // A bare symbol's own edge is the screen's, not its touch area's.
   actions: {

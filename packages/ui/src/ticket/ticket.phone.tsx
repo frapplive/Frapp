@@ -3,6 +3,7 @@ import Svg, { Line, Path, Rect } from "react-native-svg";
 import { size as sizes } from "@repo/theme/phone";
 import { container } from "@repo/theme/tokens";
 import { Picture } from "../drawing/drawing.phone";
+import { Label } from "../label/label.phone";
 import { phoneLook } from "../look/phone";
 import { ticketLook } from "./ticket.look";
 import { TEAR, ticketPicks, type TicketProps } from "./ticket.model";
@@ -12,7 +13,7 @@ const ui = phoneLook(ticketLook);
 /** An event as a ticket. What a press does is the caller's, around it. */
 export function Ticket(props: TicketProps) {
   const { title, place, until, picture, next, label } = props;
-  const { hour, under, stub, cut, size, state, name, ink } = ticketPicks(props);
+  const { hour, under, stub, cut, size, state, name } = ticketPicks(props);
   // A screen's width less its gutters, which is a ticket's on every page.
   const across = useWindowDimensions().width - 2 * sizes.screenInset;
   const narrow = across < container.ticketNarrow;
@@ -77,8 +78,8 @@ export function Ticket(props: TicketProps) {
         ) : null}
         {next && until ? <Text {...ui("until", { fit })}>{until}</Text> : null}
         {label ? (
-          <View {...ui("label", { ink })}>
-            <Text {...ui("labelWord", { ink })}>{label.word}</Text>
+          <View {...ui("label")}>
+            <Label {...label} night={!next} />
           </View>
         ) : null}
       </View>

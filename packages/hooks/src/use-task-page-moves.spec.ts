@@ -157,7 +157,6 @@ it("leaves the page only when the part taken off is the one on it", () => {
 describe("a task's steps", () => {
   const steps = (extra: Partial<TaskPageSteps> = {}): TaskPageSteps => ({
     rows: [],
-    count: null,
     canTick: true,
     canEdit: true,
     full: false,
@@ -208,6 +207,8 @@ describe("Mark done with its proof", () => {
       proof_kind: "photo",
     })!,
     sentBack: null,
+    mine: true,
+    controls: { markDoneHere: true, reopen: false },
   } as unknown as Extract<TaskPage, { status: "ready" }>;
   const open = (
     draft: TaskProofDraft<string>,
@@ -215,16 +216,23 @@ describe("Mark done with its proof", () => {
   ) => {
     const onDone = vi.fn();
     const failed = vi.fn();
+    const say = vi.fn();
     const hook = renderHook(() =>
-      useMarkDoneWithProof(page, draft, { upload, onDone, failed }),
+      useMarkDoneWithProof(page, draft, {
+        upload,
+        onDone,
+        failed,
+        hold: null,
+        say,
+      }),
     );
-    return { hook, onDone, failed };
+    return { hook, onDone, failed, say };
   };
 
   it("waits for the photo the task asks for", async () => {
     const upload = vi.fn();
     const { hook } = open(EMPTY_TASK_PROOF, upload);
-    expect(hook.result.current.missing).not.toBeNull();
+    expect(hook.result.current.unmet).not.toBeNull();
     await act(() => hook.result.current.markDone());
     expect(upload).not.toHaveBeenCalled();
     expect(api.status).not.toHaveBeenCalled();
@@ -236,11 +244,28 @@ describe("Mark done with its proof", () => {
         upload: vi.fn(),
         onDone: vi.fn(),
         failed: vi.fn(),
+        hold: null,
+        say: vi.fn(),
       }),
     );
+    expect(result.current.tick).toBeNull();
     await act(() => result.current.markDone());
     await act(() => result.current.reopen());
     expect(api.status).not.toHaveBeenCalled();
+  });
+
+  it("ticks the box on its note, which says what it waits for", async () => {
+    const waiting = open(EMPTY_TASK_PROOF, vi.fn());
+    act(() => waiting.hook.result.current.tick!.onPress());
+    expect(waiting.say).toHaveBeenCalledWith(waiting.hook.result.current.unmet);
+    expect(api.status).not.toHaveBeenCalled();
+    const { hook, onDone, say } = open(
+      { ...EMPTY_TASK_PROOF, photos: ["a.jpg"] },
+      async () => ["path/a.jpg"],
+    );
+    await act(async () => hook.result.current.tick!.onPress());
+    expect(onDone).toHaveBeenCalledOnce();
+    expect(say).not.toHaveBeenCalled();
   });
 
   it("marks nothing when the photos didn't go up", async () => {

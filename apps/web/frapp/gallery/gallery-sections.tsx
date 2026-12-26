@@ -3,25 +3,32 @@
 import { useState, type ReactNode } from "react";
 import { anyFilterRow, filtersOn } from "@repo/hooks/filter-rows";
 import { moreLabel, STATUS_SYMBOLS } from "@repo/validation";
+import { eventTicketStates } from "@repo/ui/states/event-ticket";
 import { figuresStates } from "@repo/ui/states/figures";
 import { nameCardStates } from "@repo/ui/states/name-card";
 import { noteStates } from "@repo/ui/states/note";
 import { padLineStates } from "@repo/ui/states/pad";
+import { paperChipStates } from "@repo/ui/states/paper-chip";
 import { personStates } from "@repo/ui/states/person";
+import { noteStepStates, taskNoteStates } from "@repo/ui/states/task-note";
 import { ticketStates } from "@repo/ui/states/ticket";
 import { wallDayStates } from "@repo/ui/states/wall";
 import { ChatCard } from "@repo/ui/web/chat-card";
+import { EventTicket } from "@repo/ui/web/event-ticket";
 import { Figures } from "@repo/ui/web/figures";
 import { NameCard } from "@repo/ui/web/name-card";
 import { Note } from "@repo/ui/web/note";
 import { Pad, PadHeading, PadLine } from "@repo/ui/web/pad";
+import { PaperChip } from "@repo/ui/web/paper-chip";
 import { Person } from "@repo/ui/web/person";
+import { NoteStep, TaskNote } from "@repo/ui/web/task-note";
 import { Ticket } from "@repo/ui/web/ticket";
 import { Wall, WallDay, WallWeek } from "@repo/ui/web/wall";
 import { AnswerPills } from "../ui/answer-pills";
 import { Button } from "../ui/button";
 import { Checkbox } from "../ui/checkbox";
 import { Chip, EventDot } from "../ui/chip";
+import { cn } from "../ui/cn";
 import { Emoji, EmojiText } from "../ui/emoji";
 import { Dialog } from "../ui/dialog";
 import { Face } from "../ui/face";
@@ -322,6 +329,70 @@ function Notes() {
   );
 }
 
+/** The button a sheet of paper has at its corner. */
+function CornerButton() {
+  return (
+    <IconButton surface="paper" label="Close" onClick={noop}>
+      <S.close aria-hidden="true" />
+    </IconButton>
+  );
+}
+
+/** An event opened: its ticket, in every state. */
+function EventTickets() {
+  return (
+    <div className="fr:@container">
+      <div className="fr:grid fr:grid-cols-1 fr:gap-5 fr:@two-up:grid-cols-2">
+        {Object.entries(eventTicketStates).map(([state, { props }]) => (
+          <Sample key={state} stack label={state}>
+            <EventTicket {...props} menu={props.menu && <CornerButton />} />
+          </Sample>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** A task opened: its note, in every state, and every step one can have. */
+function TaskNotes() {
+  return (
+    <div className="fr:@container">
+      <div className="fr:grid fr:grid-cols-1 fr:gap-5 fr:@two-up:grid-cols-2">
+        {Object.entries(taskNoteStates).map(([state, { props }]) => (
+          <Sample key={state} stack label={state}>
+            <TaskNote {...props} menu={props.menu && <CornerButton />}>
+              {props.children &&
+                Object.entries(noteStepStates).map(([step, { props }]) => (
+                  <NoteStep key={step} {...props} />
+                ))}
+            </TaskNote>
+          </Sample>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** What a form picks from, on the paper it fills in. */
+function PaperChips() {
+  return (
+    <Samples>
+      <Sample stack label="a type or a role, on paper">
+        <TaskNote
+          name="Task name"
+          about={(at) => (
+            <div className={cn(at, "fr:flex fr:flex-wrap fr:gap-2")}>
+              {Object.entries(paperChipStates).map(([state, { props }]) => (
+                <PaperChip key={state} {...props} />
+              ))}
+            </div>
+          )}
+        />
+      </Sample>
+    </Samples>
+  );
+}
+
 /** One's own tasks, each line in a state of its own. */
 function Pads() {
   return (
@@ -365,13 +436,7 @@ function NameCards() {
             <NameCard
               {...card}
               face={<Face name={card.name} size="card" />}
-              menu={
-                card.menu ? (
-                  <IconButton surface="paper" label="Close" onClick={noop}>
-                    <S.close aria-hidden="true" />
-                  </IconButton>
-                ) : undefined
-              }
+              menu={card.menu && <CornerButton />}
             />
           </Sample>
         ))}
@@ -1808,6 +1873,9 @@ export const GALLERY_SECTIONS: readonly GallerySection[] = [
   { name: "Message card", body: <MessageCards /> },
   { name: "Ticket", body: <Tickets /> },
   { name: "Note", body: <Notes /> },
+  { name: "Event ticket", body: <EventTickets /> },
+  { name: "Task note", body: <TaskNotes /> },
+  { name: "Chip on paper", body: <PaperChips /> },
   { name: "Pad", body: <Pads /> },
   { name: "Wall", body: <Walls /> },
   { name: "Name card", body: <NameCards /> },

@@ -302,10 +302,9 @@ describe("a member's task", () => {
     ).toEqual(["Copy link", "Send in chat"]);
   });
 
-  it("draws its head: Task, the name, the due, and who gave it", () => {
+  it("draws its note: the name, the due, and who gave it", () => {
     state.task = taskRead({ meeting_id: "m-1", proof_kind: "link" });
     draw();
-    expect(screen.getByText("Task")).toBeTruthy();
     expect(
       screen.getByRole("heading", {
         level: 1,
@@ -316,10 +315,10 @@ describe("a member's task", () => {
     expect(
       screen.getByText("From Cabinet Meeting · Given by Tess Vaughn"),
     ).toBeTruthy();
-    // What Mark done needs is a fact, a symbol with its word (#7897).
+    // What Mark done needs, in a word.
     expect(
-      screen.getByRole("button", { name: TASK_PAGE_WORDS.facts.link }),
-    ).toBeTruthy();
+      screen.getAllByText(TASK_PAGE_WORDS.labels.link).length,
+    ).toBeGreaterThan(0);
   });
 
   it("says how many times it was reminded in the head's quiet line, nothing at 0 (#8020)", () => {
@@ -497,7 +496,6 @@ describe("a task's steps (#7914)", () => {
     state.task = taskRead({ subtasks: steps });
     draw();
     const section = screen.getByRole("region", { name: "Steps" });
-    expect(within(section).getByText("1 of 2")).toBeTruthy();
     await userEvent.click(
       within(section).getByRole("checkbox", { name: "Sweep the porch" }),
     );

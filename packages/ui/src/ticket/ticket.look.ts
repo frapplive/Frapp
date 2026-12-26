@@ -27,7 +27,6 @@ export const ticketLook = look({
     fit: ["narrow"],
     state: ["over"],
     name: ["long"],
-    ink: ["good", "bad", "plain", "goodSheet", "badSheet", "plainSheet"],
   },
   parts: {
     frame: {
@@ -275,36 +274,7 @@ export const ticketLook = look({
       },
       when: { fit: { narrow: { paddingRight: 0 } } },
     },
-    label: {
-      base: {
-        alignSelf: "flex-start",
-        marginTop: 2,
-        paddingLeft: 1.5,
-        paddingRight: 1.5,
-        borderRadius: "mark",
-        backgroundColor: "paper.labelNight",
-      },
-      when: {
-        ink: {
-          goodSheet: { backgroundColor: "paper.label" },
-          badSheet: { backgroundColor: "paper.label" },
-          plainSheet: { backgroundColor: "paper.label" },
-        },
-      },
-    },
-    labelWord: {
-      base: { text: "meta", textWeight: "bold", color: "paper.inkLight" },
-      when: {
-        ink: {
-          good: { color: "paper.inkGreenLight" },
-          bad: { color: "paper.inkRustLight" },
-          plain: { color: "paper.inkLight" },
-          goodSheet: { color: "paper.inkGreen" },
-          badSheet: { color: "paper.inkRust" },
-          plainSheet: { color: "paper.inkMuted" },
-        },
-      },
-    },
+    label: { base: { alignSelf: "flex-start", marginTop: 2 } },
   },
 });
 export type TicketLook = typeof ticketLook;

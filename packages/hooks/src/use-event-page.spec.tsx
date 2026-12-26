@@ -179,7 +179,7 @@ describe("useEventPage", () => {
     expect(page.people).toMatchObject({ kind: "invitees", count: "2 people" });
     expect(page.excuses).toBeNull();
     expect(page.canEdit).toBe(false);
-    expect(page.live?.title).toBe("Not marked");
+    expect(page.count?.words).toBe("Not marked");
     // No attendance button for anyone who doesn't take it (#7006).
     expect(page.attendanceAction).toBeNull();
   });
@@ -189,7 +189,7 @@ describe("useEventPage", () => {
     const page = ready();
     expect(state.enabled.roster).toBe(false);
     expect(page.people?.kind).toBe("invitees");
-    expect(page.live).toBeNull();
+    expect(page.count).toBeNull();
     // Nor before check-in opens.
     expect(page.attendanceAction).toBeNull();
   });
@@ -211,8 +211,7 @@ describe("useEventPage", () => {
     const page = ready();
     expect(state.enabled.roster).toBe(true);
     expect(page.people).toMatchObject({ kind: "roster", count: "4 required" });
-    expect(page.live?.title).toBe("2 of 4 here");
-    expect(page.live?.detail).toMatch(/· 1 excused$/);
+    expect(page.count?.words).toBe("2 of 4 here · 1 excused");
     expect(page.attendanceAction).toBe("Take attendance");
     // One of the four has no mark yet.
     expect(page.attendanceComplete).toBe(false);
@@ -275,7 +274,7 @@ describe("useEventPage", () => {
         attendance: false,
       });
       expect(page.people).toBeNull();
-      expect(page.live).toBeNull();
+      expect(page.count).toBeNull();
     }
   });
 
@@ -293,17 +292,17 @@ describe("useEventPage", () => {
     state.now = DURING;
     state.event = event({ can_take_attendance: true });
     state.roster = { data: undefined, isError: false, isLoading: true };
-    expect(ready()).toMatchObject({ live: null, liveReading: true });
+    expect(ready()).toMatchObject({ count: null, countReading: true });
     state.roster = {
       data: { rows: [rosterRow("a", "PRESENT")] },
       isError: false,
       isLoading: false,
     };
-    expect(ready().liveReading).toBe(false);
-    expect(ready().live).not.toBeNull();
+    expect(ready().countReading).toBe(false);
+    expect(ready().count).not.toBeNull();
     // A list that failed holds nothing: People says so, with a retry.
     state.roster = { data: undefined, isError: true, isLoading: false };
-    expect(ready().liveReading).toBe(false);
+    expect(ready().countReading).toBe(false);
   });
 
   it("holds the place of how many came until the roll is read, and not when it failed", () => {
@@ -317,22 +316,22 @@ describe("useEventPage", () => {
       ...over,
     });
     state.roster = roll({});
-    expect(ready()).toMatchObject({ cameLine: null, cameReading: true });
+    expect(ready()).toMatchObject({ count: null, countReading: true });
     state.roster = roll({
       data: { rows: [rosterRow("a", "PRESENT")] },
       fetchStatus: "idle",
     });
-    expect(ready().cameReading).toBe(false);
-    expect(ready().cameLine).not.toBeNull();
+    expect(ready().countReading).toBe(false);
+    expect(ready().count).not.toBeNull();
     state.roster = roll({ isError: true, failureCount: 1 });
-    expect(ready().cameReading).toBe(false);
+    expect(ready().countReading).toBe(false);
   });
 
   it("never tells a member they aren't marked when their mark couldn't be read", () => {
     state.now = DURING;
-    expect(ready().live?.title).toBe("Not marked");
+    expect(ready().count?.words).toBe("Not marked");
     state.own = { data: undefined, isError: true };
-    expect(ready().live).toBeNull();
+    expect(ready().count).toBeNull();
   });
 
   it("keeps the event on screen when its read fails, but not one that is gone", () => {
@@ -357,7 +356,7 @@ describe("useEventPage", () => {
     const page = ready();
     expect(page.phase).toBe("past");
     expect(page.attendanceAction).toBe("Edit attendance");
-    expect(page.cameLine).toBe("1 of 2 came");
+    expect(page.count?.words).toBe("1 of 2 came");
   });
 
   it("gives a holder of events:view_attendance who came, read only, after it (#7897)", () => {
@@ -380,7 +379,7 @@ describe("useEventPage", () => {
       ["a", true, true],
       ["b", false, false],
     ]);
-    expect(page.cameLine).toBe("1 of 2 came");
+    expect(page.count?.words).toBe("1 of 2 came");
   });
 
   it("lists no one as missing on a calendar-only event, whatever the viewer holds", () => {
@@ -390,7 +389,7 @@ describe("useEventPage", () => {
     const page = ready();
     expect(state.enabled.attendance).toBe(false);
     expect(page.people?.kind).toBe("invitees");
-    expect(page.cameLine).toBeNull();
+    expect(page.count).toBeNull();
   });
 
   it("keeps a walk-in who came on the read-only roster, as the organizer's does", () => {
@@ -411,7 +410,7 @@ describe("useEventPage", () => {
       "a",
       "w",
     ]);
-    expect(page.cameLine).toBe("1 of 2 came");
+    expect(page.count?.words).toBe("1 of 2 came");
   });
 
   it("never reads who came for a member without the permission", () => {

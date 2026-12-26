@@ -216,13 +216,13 @@ describe("every field in the new tree", () => {
     expect([...files].sort()).toEqual([
       "calendar/form-rows.tsx",
       "minutes/minutes-editor.tsx",
-      "tasks/task-form-screen.tsx",
       "ui/bar-middle.tsx",
       "ui/bar-panel.tsx",
       "ui/bullet-box.tsx",
       "ui/drop-words.tsx",
       "ui/field.tsx",
       "ui/number-field.tsx",
+      "ui/paper-field.tsx",
       "ui/sortable.tsx",
       "ui/to-field.tsx",
     ]);

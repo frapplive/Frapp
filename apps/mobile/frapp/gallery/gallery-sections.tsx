@@ -8,12 +8,18 @@ import {
   TOAST_UNDO_WORD,
 } from "@repo/validation";
 import { color, radius, size, space, text } from "@repo/theme/phone";
+import { EventTicket } from "@repo/ui/phone/event-ticket";
 import { Note as PaperNote } from "@repo/ui/phone/note";
 import { Pad, PadHeading, PadLine } from "@repo/ui/phone/pad";
+import { PaperChip } from "@repo/ui/phone/paper-chip";
+import { NoteStep, TaskNote } from "@repo/ui/phone/task-note";
 import { Ticket } from "@repo/ui/phone/ticket";
 import { Wall, WallDay, WallWeek } from "@repo/ui/phone/wall";
+import { eventTicketStates } from "@repo/ui/states/event-ticket";
 import { noteStates } from "@repo/ui/states/note";
 import { padLineStates } from "@repo/ui/states/pad";
+import { paperChipStates } from "@repo/ui/states/paper-chip";
+import { noteStepStates, taskNoteStates } from "@repo/ui/states/task-note";
 import { ticketStates } from "@repo/ui/states/ticket";
 import { wallDayStates } from "@repo/ui/states/wall";
 import { AnswerPills } from "../ui/answer-pills";
@@ -450,6 +456,9 @@ function GallerySortable({ say }: { say: Say }) {
   );
 }
 
+const TYPE_CHIP = paperChipStates["a type to pick"]!.props;
+const NEW_EVENT = eventTicketStates["a new one, with no type yet"]!.props;
+
 export function Lists({ say }: { say: Say }) {
   const accent = useAccent();
   const [folded, setFolded] = useState(false);
@@ -471,6 +480,14 @@ export function Lists({ say }: { say: Say }) {
       onSelect: () => say(`Remove ${name}`),
     },
   ];
+  const corner = (
+    <IconButton
+      surface="paper"
+      label="Close"
+      symbol="close"
+      onPress={() => say("Close")}
+    />
+  );
   return (
     <>
       <Section title="Ticket">
@@ -501,6 +518,62 @@ export function Lists({ say }: { say: Say }) {
               </View>
             ),
           )}
+        </Stack>
+      </Section>
+      <Section title="Event ticket">
+        <Stack>
+          {Object.entries(eventTicketStates).map(
+            ([
+              state,
+              {
+                props: { menu, readers, children, ...props },
+              },
+            ]) => (
+              <View key={state} style={styles.ticket}>
+                <EventTicket
+                  {...props}
+                  menu={menu && corner}
+                  readers={readers && <PaperChip word="Everyone" />}
+                >
+                  {children && <PaperChip {...TYPE_CHIP} />}
+                </EventTicket>
+                <Note>{state}</Note>
+              </View>
+            ),
+          )}
+        </Stack>
+      </Section>
+      <Section title="Task note">
+        <Stack>
+          {Object.entries(taskNoteStates).map(
+            ([
+              state,
+              {
+                props: { menu, children, ...props },
+              },
+            ]) => (
+              <View key={state} style={styles.ticket}>
+                <TaskNote {...props} menu={menu && corner}>
+                  {children &&
+                    Object.entries(noteStepStates).map(([step, { props }]) => (
+                      <NoteStep key={step} {...props} />
+                    ))}
+                </TaskNote>
+                <Note>{state}</Note>
+              </View>
+            ),
+          )}
+        </Stack>
+      </Section>
+      <Section title="Chip on paper">
+        <Stack>
+          <EventTicket {...NEW_EVENT}>
+            <View style={styles.chips}>
+              {Object.entries(paperChipStates).map(([state, { props }]) => (
+                <PaperChip key={state} {...props} />
+              ))}
+            </View>
+          </EventTicket>
         </Stack>
       </Section>
       <Section title="Pad">
@@ -1456,6 +1529,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: size.screenInset,
   },
   ticket: { gap: space[1] },
+  chips: { flexDirection: "row", flexWrap: "wrap", gap: space[2] },
   glassCell: { flex: 1, gap: space[1] },
   glassSample: {
     height: size.floatingBar,

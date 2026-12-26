@@ -341,7 +341,7 @@ A row shows the first one or two of a set, such as a member's roles, and then a 
 
 An event as paper: `Ticket` in [`packages/ui/src/ticket`](../../../packages/ui/src/ticket), drawn from one look on web and the phone. It replaced the event row, and with it the outlines around what is on now and what starts soon.
 
-- The hour stands on a stub in the event type's colour, black on it. The rest is the same colour with the lights down, or grey for an event with no type (`ticket` in `@repo/theme/paper`).
+- The hour stands on a stub in the event type's colour, black on it. The rest is the same colour with the lights down, or grey for an event with no type (`ticket` in `@repo/theme/paper`). Opened, it is the [`EventTicket`](#eventticket).
 - One ticket on Calendar, never two, is white and bigger: the first event on now (`eventOnAt`, the rule every Now surface reads), or else the first timed one still to start. It says "Now, until 4:00 PM" or "Until 4:00 PM". An all-day event is never it.
 - The other tickets leave out when they end, except one that is on now ("Now, until 4:00 PM" leads its line). One that lasts for days says it on any ticket, by its day: "Until Sunday, December 6".
 - One that is over is dark all through, its picture faded.
@@ -358,6 +358,32 @@ What waits on someone, or is up for grabs, as a slip of paper: `Note` in [`packa
 - `strip` stands alone, and one under another on the phone's Needs you; `square` beside another, and `small` in web's sidebar.
 - A task anyone may take is a white slip with a Claim button along its foot (`take`). Someone who may see it but not claim it gets the slip with no button, and one that can't be claimed right now has it greyed (`held`). The caller's press lies over the button and no further, so the rest of the paper still opens the task.
 - The note holds no press. Each screen puts its box's press, its link, its menu and its focus ring around it, and a tick can be undone where it was made.
+
+### EventTicket
+
+An event opened: `EventTicket` in [`packages/ui/src/event-ticket`](../../../packages/ui/src/event-ticket), the same ticket Calendar has, at full size ([#9139](https://github.com/frapplive/Frapp/issues/9139)). It is the top of the event's page on both apps, and what New event and Edit event fill in. Nothing else on the page is paper.
+
+- Its end is the type's colour, with the picture and the name. Under the tear, on the sheet: the day, the hours, the place, then what it is in printed words ([`Label`](#label)), and what it is about.
+- One that is on says "Now, until 8:30 PM", who is here so far as a line that fills, and Recording while a phone records it. One that is over says who came, or how it went for you ("Here · 1 hour"), and under a line, who posted its minutes and who can read them.
+- Its "..." is in its corner on the phone. On web the pane's own row has it.
+- On web, someone who may edit the event changes its name, when, where and details on the ticket, where they are read.
+- A line on its way is held at its own size (`"coming"`), so nothing under it moves.
+
+### TaskNote
+
+A task opened: `TaskNote` in [`packages/ui/src/task-note`](../../../packages/ui/src/task-note), and `NoteStep` for each of its steps. It is the top of a task's page and of one up for grabs, and what New task and Edit task fill in.
+
+- Its box is there when it is yours to do, and ticks it as Mark done does; what it waits for (a photo, a link) is under the note. One somebody else has is a note with no box.
+- Then the name, when it is due, who gave it, what it is about, and its printed words. One that is late is peach, its due line in rust.
+- Its steps are under a line across the note, each with a box, or a bullet on a note nobody has taken. A step that is done is struck through. Someone who may change the task adds one on the last line, and takes one off with the cross at its end.
+
+### Label
+
+A word printed on a sheet: `Label` and `Labels` in [`packages/ui/src/label`](../../../packages/ui/src/label). An event's and a task's facts are words, not symbols (Required, 10 points, Photo needed), and one that went badly is in rust, one that went well in green.
+
+### PaperChip
+
+A pick made on paper: `PaperChip` in [`packages/ui/src/paper-chip`](../../../packages/ui/src/paper-chip). A new event's types are a row of them on its ticket, each with its colour, and the one picked has a tick and colours the ticket. A [`NameCard`](#namecard)'s roles are the `small` one.
 
 ### Wall
 
@@ -517,9 +543,10 @@ On the phone every photo viewer is `PhotoPages` (`ui/photo-pages.tsx`, #8280; iO
 
 ### Create forms
 
-A title with no box, then one row for each property, each opening its choices where it is. The same rows in the same order on both apps.
+A name with no box, then one row for each property, each opening its choices where it is. The same rows in the same order on both apps.
 The commit names the thing ("Create event") and sits in the header on web. On the phone it is in the bar, after a worded Cancel (§ Bar); a sheet's form has it at the sheet's foot.
-An event's name, when, where and details change on its page, where they are read. Its whole form, behind the "...", has one Save.
+An event's and a task's form is the paper it makes: the name is written on the [ticket](#eventticket) or the [note](#tasknote), with a new event's type or a new task's details and steps, and the rows are under it. The ticket takes the type's colour and picture as they are picked. The form's name is only for a screen reader.
+On web an event's name, when, where and details change on its page, where they are read. Its whole form, behind the "...", has one Save.
 
 ### Field
 
@@ -529,7 +556,7 @@ An event's name, when, where and details change on its page, where they are read
 - A screen reader hears an error once, when it appears, on web and on both phones, and again with the control when it lands there ([#6682](https://github.com/frapplive/Frapp/issues/6682)). A date and a time take their `Field`'s label and error the same way, on both apps, and their pill wears the error's edge ([#6906](https://github.com/frapplive/Frapp/issues/6906)); on the phone the search field doesn't read its `Field` yet.
 - No helper line under a control whose label already says it.
 - What is typed sits in the middle of its box, as a label beside it does. An iPhone sets a text field's words at the foot of a line taller than the face's own, where it centres a `Text`'s, so on the phone a field of one line takes its type from `entryText` (no line height there; the field centres its words in its own height) and a field of several lines keeps its line height and takes the room above and below its words from `useEntryPad`, which follows the phone's text size (`packages/theme/src/phone/index.ts`). This holds for every `TextInput` in the new tree, the kit's and a screen's own: `entry-text.spec.ts` reads each one's styles and fails on a one-line field that takes `text`, and on a file with a `multiline` field that never takes `useEntryPad`. Web centres a line's words itself. Paul, 2026-12-19: "Text is NOT ALIGNED in any of the text boxes across the entire app" ([#8297](https://github.com/frapplive/Frapp/issues/8297)).
-- A text field, a text area, the search field, a number field, a code's boxes, a bullet box and a box of chips (a To) are round and filled, on both apps: the controls' grey fill with no outline at rest, the chapter's colour (`accent-text`) on the edge while one is typed in, and `bad-edge` with an error (`apps/web/frapp/ui/filled-field.ts`, `apps/mobile/frapp/ui/field.tsx`). One line is a pill (`field`), several lines are a box (`control`), and a To, which grows a line at a time, holds the corner it opened with (`field-grows`). The event page's in-place lines take the box and rest with no fill (`apps/web/frapp/ui/in-place.tsx`). Three things typed in are not fields and draw none: the composers (chat, Frapp Intelligence, a prospect's notes) keep their own box, a create form's name is its borderless title, and Search (⌘K) is itself the box, with a hairline between what is typed and what it found. Changed 2026-12-22 by Paul, who picked "Round and filled on both" once the buttons beside them were; from 2026-12-16 (#8139) web's were a tint with a line under it, Material 3's.
+- A text field, a text area, the search field, a number field, a code's boxes, a bullet box and a box of chips (a To) are round and filled, on both apps: the controls' grey fill with no outline at rest, the chapter's colour (`accent-text`) on the edge while one is typed in, and `bad-edge` with an error (`apps/web/frapp/ui/filled-field.ts`, `apps/mobile/frapp/ui/field.tsx`). One line is a pill (`field`), several lines are a box (`control`), and a To, which grows a line at a time, holds the corner it opened with (`field-grows`). What is typed on paper is a line of the paper, with no box (`paper-field.tsx` on both apps; `apps/web/frapp/ui/in-place.tsx` on an event's page). Three things typed in are not fields and draw none: the composers (chat, Frapp Intelligence, a prospect's notes) keep their own box, a create form's name has no box, and Search (⌘K) is itself the box, with a hairline between what is typed and what it found. Changed 2026-12-22 by Paul, who picked "Round and filled on both" once the buttons beside them were; from 2026-12-16 (#8139) web's were a tint with a line under it, Material 3's.
 - A date or a time is picked, never typed into a native input, and reads in full words.
 
 ### NumberField
@@ -701,7 +728,8 @@ The top of a phone screen ([#9141](https://github.com/frapplive/Frapp/issues/914
 
 - It is the first thing in the page, so it goes away under the clock as the page is read, and the clock keeps the ground behind it (`TopShade`), so nothing is read through the island. On an opened page the name comes back small in the middle of that line as its own goes, level with Back, so a page that scrolls only a little is never left without it.
 - Nothing in it is on glass or a fill. At the end of the name's row are the "...", a status mark while there is something to say, and at most one symbol about the whole page (Resources' Google Drive).
-- A record's own name is its page's: an event's, a task's, a meeting's. What it is and when come under it. The name takes as many lines as it needs, and the buttons stay by the first.
+- An event and a task have their paper for their top (§ EventTicket, § TaskNote) and no other title. Their "..." is in the paper's corner, and the name comes back small beside Back once the paper's own is past.
+- Any other record's own name is its page's, a meeting's say. What it is and when come under it. The name takes as many lines as it needs, and the buttons stay by the first.
 - A place has its own picture at the end of its name (`picture`, one of `PICTURES`): a mailbox for Messages, a camera for Photos. A record, a form and the Calendar's own views, whose tickets carry theirs, have none. The narrowest phones and very large words leave it out, so the name keeps the line. A name with a word under it is at the picture's top, and stays there when the word goes (a search looks everywhere); one without sits level with the picture.
 - A menu of one row is that row's own button, never a "..." of one; a greyed or a red row keeps its menu.
 - A name that opens something has a chevron after it: to the right for a page of its own (Messages atop Chat), down for a pick over this one (the chapter's name, for someone in several). With nothing behind it, it is a plain title.

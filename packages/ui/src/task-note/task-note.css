@@ -1,0 +1,254 @@
+/* GENERATED from task-note.look.ts. Don't edit: npm run looks:write -w packages/ui */
+@layer components {
+  .ui-task-note-frame {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-task-note-frame {
+    width: 100%;
+    gap: var(--fr-spacing-3);
+    padding-top: var(--fr-spacing-4);
+    padding-bottom: var(--fr-spacing-4_5);
+    padding-left: var(--fr-spacing-4);
+    padding-right: var(--fr-spacing-4);
+    border-radius: var(--fr-radius-pane);
+    box-shadow: var(--fr-shadow-paper);
+  }
+  .ui-task-note-frame:where(.ui-task-note-frame--paper-sheet) {
+    background-image: var(--fr-background-image-paper-sheet);
+  }
+  .ui-task-note-frame:where(.ui-task-note-frame--paper-peach) {
+    background-image: var(--fr-background-image-paper-peach);
+  }
+  .ui-task-note-head {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-task-note-head {
+    flex-direction: row;
+    align-items: flex-start;
+    gap: var(--fr-spacing-3);
+  }
+  .ui-task-note-words {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-task-note-words {
+    flex: 1 1 0%;
+  }
+  .ui-task-note-words:where(.ui-task-note-words--corner-menu) {
+    padding-right: var(--fr-spacing-8);
+  }
+  .ui-task-note-name-box {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-task-note-name-box {
+    width: 100%;
+  }
+  .ui-task-note-name-box:where(.ui-task-note-name-box--field-name) {
+    border-bottom-width: 2px;
+    border-color: var(--fr-color-paper-ink-muted);
+  }
+  .ui-task-note-name {
+    position: relative;
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-task-note-name {
+    font-size: var(--fr-text-display-small);
+    line-height: var(--fr-text-display-small--line-height);
+    letter-spacing: var(--fr-text-display-small--letter-spacing);
+    font-weight: var(--fr-text-display-small--font-weight);
+    font-weight: var(--fr-font-weight-bold);
+    color: var(--fr-color-paper-ink);
+  }
+  .ui-task-note-due {
+    position: relative;
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-task-note-due {
+    font-size: var(--fr-text-body);
+    line-height: var(--fr-text-body--line-height);
+    letter-spacing: var(--fr-text-body--letter-spacing);
+    font-weight: var(--fr-text-body--font-weight);
+    font-weight: var(--fr-font-weight-bold);
+    color: var(--fr-color-paper-ink);
+    margin-top: var(--fr-spacing-1);
+  }
+  .ui-task-note-due:where(.ui-task-note-due--line-bad) {
+    color: var(--fr-color-paper-ink-rust);
+  }
+  .ui-task-note-by {
+    position: relative;
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-task-note-by {
+    font-size: var(--fr-text-label);
+    line-height: var(--fr-text-label--line-height);
+    letter-spacing: var(--fr-text-label--letter-spacing);
+    font-weight: var(--fr-text-label--font-weight);
+    color: var(--fr-color-paper-ink-muted);
+  }
+  .ui-task-note-menu {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-task-note-menu {
+    position: absolute;
+    top: var(--fr-spacing-1);
+    right: var(--fr-spacing-1);
+  }
+  .ui-task-note-about {
+    position: relative;
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-task-note-about {
+    font-size: var(--fr-text-body);
+    line-height: var(--fr-text-body--line-height);
+    letter-spacing: var(--fr-text-body--letter-spacing);
+    font-weight: var(--fr-text-body--font-weight);
+    color: var(--fr-color-paper-ink);
+  }
+  .ui-task-note-line {
+    position: relative;
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-task-note-line {
+    font-size: var(--fr-text-label);
+    line-height: var(--fr-text-label--line-height);
+    letter-spacing: var(--fr-text-label--letter-spacing);
+    font-weight: var(--fr-text-label--font-weight);
+    color: var(--fr-color-paper-ink-muted);
+  }
+  .ui-task-note-line:where(.ui-task-note-line--line-bad) {
+    color: var(--fr-color-paper-ink-rust);
+  }
+  .ui-task-note-steps {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-task-note-steps {
+    width: 100%;
+    padding-top: var(--fr-spacing-2);
+    border-top-width: 1px;
+    border-color: var(--fr-color-paper-rule);
+  }
+  .ui-task-note-step {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-task-note-step {
+    width: 100%;
+    flex-direction: row;
+    align-items: center;
+    gap: var(--fr-spacing-2_5);
+    min-height: var(--fr-spacing-10);
+  }
+  .ui-task-note-step:where(.ui-task-note-step--step-bullet) {
+    min-height: var(--fr-spacing-7);
+    gap: var(--fr-spacing-2);
+  }
+  .ui-task-note-lead {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-task-note-lead {
+    width: var(--fr-spacing-5);
+    align-items: center;
+    justify-content: center;
+  }
+  .ui-task-note-lead:where(.ui-task-note-lead--step-bullet) {
+    width: var(--fr-spacing-2);
+  }
+  .ui-task-note-bullet {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-task-note-bullet {
+    width: var(--fr-spacing-1);
+    height: var(--fr-spacing-1);
+    border-radius: var(--fr-radius-full);
+    background-color: var(--fr-color-paper-ink-muted);
+  }
+  .ui-task-note-glyph {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-task-note-glyph {
+    width: var(--fr-spacing-5);
+    height: var(--fr-spacing-5);
+  }
+  .ui-task-note-pen {
+    stroke: var(--fr-color-paper-ink-muted);
+  }
+  .ui-task-note-step-box {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-task-note-step-box {
+    flex: 1 1 0%;
+  }
+  .ui-task-note-step-words {
+    position: relative;
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-task-note-step-words {
+    font-size: var(--fr-text-body);
+    line-height: var(--fr-text-body--line-height);
+    letter-spacing: var(--fr-text-body--letter-spacing);
+    font-weight: var(--fr-text-body--font-weight);
+    color: var(--fr-color-paper-ink);
+  }
+  .ui-task-note-step-words:where(.ui-task-note-step-words--step-done) {
+    color: var(--fr-color-paper-ink-muted);
+    text-decoration-line: line-through;
+  }
+  .ui-task-note-step-words:where(.ui-task-note-step-words--step-add) {
+    color: var(--fr-color-paper-ink-muted);
+  }
+}

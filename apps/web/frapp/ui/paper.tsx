@@ -25,7 +25,7 @@ export const PAPER_CURRENT_CLASS =
 
 /** Where a second press lies over the paper: on its box, or its button. */
 export const OVER_PAPER_CLASS =
-  "fr:absolute fr:cursor-pointer fr:rounded-control fr:border-0 fr:bg-transparent";
+  "fr:absolute fr:cursor-pointer fr:rounded-control fr:border-0 fr:bg-transparent fr:disabled:cursor-default";
 
 /**
  * Something cut from paper under the pointer (a note, a line of a pad), the phone's `ui/paper.tsx` on web. It goes to `href`, or a press is
@@ -114,6 +114,7 @@ export function BoxPress({
       type="button"
       role="checkbox"
       aria-checked={box.done}
+      disabled={box.held}
       aria-label={box.label}
       {...pressAttributes(box.track)}
       onClick={box.onPress}

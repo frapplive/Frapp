@@ -31,7 +31,12 @@ import {
   type EventFormField,
   type EventFormTemplateOpening,
 } from "@repo/chat-core/event-form";
-import { useEventTypes, useMyPermissions, useViewerUserId } from "@repo/hooks";
+import {
+  useEventTypes,
+  useMyPermissions,
+  useViewerUserId,
+  type EventType,
+} from "@repo/hooks";
 import { SHOWS_IN_AUTO, useShowsInOptions } from "@repo/hooks/channel-meeting";
 import {
   useEventEditTarget,
@@ -44,6 +49,7 @@ import {
   type EventFormGrants,
   type EventFormProblem,
 } from "@repo/hooks/event-form";
+import { eventTicketEnd } from "@repo/hooks/event-ticket";
 import {
   useWhoChoices,
   withNoBaseRoleChoice,
@@ -56,10 +62,13 @@ import {
   EVENT_LOCATION_MAX_LENGTH,
   EVENT_NAME_MAX_LENGTH,
   eventTakesAttendance,
+  eventTypeColorKeyOrNull,
   MAX_CHECK_IN_OPENS_MINUTES,
   POINTS_ADJUSTMENT_MAX,
   type EventEditTarget,
 } from "@repo/validation";
+import { EventTicket } from "@repo/ui/web/event-ticket";
+import { PaperChip } from "@repo/ui/web/paper-chip";
 import { RepeatPicker } from "../calendar/repeat-picker";
 import { EventWhenControls } from "./event-when";
 import type { ActionFailure } from "../ui/failure-toast";
@@ -72,19 +81,17 @@ import type { PostFindTime } from "@repo/hooks/use-find-time-form";
 import { FindTimePane } from "../chat/find-time-pane";
 import { usePaidWriteHold } from "../chat/chapter-modules";
 import { Button } from "../ui/button";
-import { Chip, EventDot, EVENT_COLOR_CLASSES, eventColorOf } from "../ui/chip";
+import { Chip } from "../ui/chip";
 import { cn } from "../ui/cn";
 import { TextArea, TextField } from "../ui/field";
 import { goThenKeepFocus } from "../ui/focus";
 import { NumberField } from "../ui/number-field";
-import {
-  FormPane,
-  FormTitle,
-  PropertyRow,
-  useFocusFirst,
-} from "../ui/form-pane";
+import { FormPane, PropertyRow, useFocusFirst } from "../ui/form-pane";
 import { Pane, PaneBody } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
+import { PAPER_PART_CLASS } from "../ui/paper";
+import { PaperField } from "../ui/paper-field";
+import { pressAttributes } from "../ui/press-name";
 import { LinkButton } from "../ui/section-header";
 import { ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { Switch } from "../ui/switch";
@@ -114,8 +121,8 @@ export type EventFormChat = {
 export type EventFormPrefill = Parameters<typeof eventFormDraftFrom>[0];
 
 /**
- * New event (R15Calendar, cutover 3A9, #7008): the name first and large,
- * the type chips (which colour the form), When, Repeats, Where, Who,
+ * New event (R15Calendar, cutover 3A9, #7008): the event's own ticket to
+ * fill in, its name and its type (which colors it), then When, Repeats, Where, Who,
  * Required, Points for coming, the details, and More options. Create stays
  * grey until there is a name and a time; everything else wrong is said
  * under its row when it is pressed. Opened from Calendar's New
@@ -387,7 +394,7 @@ function EventFormFrame({
   const words = usePointWords();
   const guard = useUnsavedGuard({ changed });
   const showsInOptions = useShowsInOptions();
-  const titleRef = useFocusFirst();
+  const titleRef = useFocusFirst<HTMLTextAreaElement>();
   const types = useEventTypes().data ?? [];
   const who = useWhoChoices();
   const reach = useEventWhoReach(draft.attendance);
@@ -396,7 +403,7 @@ function EventFormFrame({
   const problemOf = (field: EventFormField) =>
     problem?.field === field ? formProblemText(problem, words) : null;
   const pickedType = types.find((type) => type.id === draft.eventTypeId);
-  const colour = eventColorOf(pickedType?.color_key);
+  const end = eventTicketEnd(draft.name, pickedType);
   const startIso = localDateTimeToIso(draft.date, draft.startTime || "00:00");
   const start = startIso ? new Date(startIso) : new Date();
   const listed = eventFormWho(draft.attendance);
@@ -435,57 +442,41 @@ function EventFormFrame({
       failure={failure}
       guard={guard}
       title={
-        <div className="fr:flex fr:flex-col fr:gap-3">
-          <FormTitle
-            ref={titleRef}
-            value={draft.name}
-            maxLength={EVENT_NAME_MAX_LENGTH}
-            aria-label={EVENT_FORM_LABELS.name}
-            aria-invalid={problemOf("name") ? true : undefined}
-            placeholder={EVENT_FORM_LABELS.name}
-            onChange={(event) => update({ ...draft, name: event.target.value })}
-          />
-          {/* The type's colour under the name: the colour follows the type.
-              With none its room is held and nothing is drawn, so the name
-              never reads as a field with a line under it. */}
-          <span
-            aria-hidden="true"
-            className={cn(
-              "fr:block fr:h-0.5 fr:rounded-full",
-              colour ? EVENT_COLOR_CLASSES[colour] : null,
+        <>
+          <EventTicket
+            writing
+            color={end.color}
+            picture={pickedType ? end.picture : null}
+            name={(at) => (
+              <PaperField
+                ref={titleRef}
+                at={at}
+                value={draft.name}
+                onChange={(name) => update({ ...draft, name })}
+                label={EVENT_FORM_LABELS.name}
+                maxLength={EVENT_NAME_MAX_LENGTH}
+                aria-invalid={problemOf("name") ? true : undefined}
+              />
             )}
-          />
+          >
+            {types.length > 0 ? (
+              <TypeChips
+                types={types}
+                picked={draft.eventTypeId}
+                onPick={(type) =>
+                  update(
+                    withEventFormType(draft, type, grants.setsRequirements),
+                  )
+                }
+              />
+            ) : null}
+          </EventTicket>
           {problemOf("name") ? (
             <p role="alert" className="fr:m-0 fr:text-meta fr:text-bad">
               {problemOf("name")}
             </p>
           ) : null}
-          {types.length > 0 ? (
-            <div
-              role="group"
-              aria-label={EVENT_FORM_LABELS.types}
-              className="fr:flex fr:flex-wrap fr:gap-1.5 fr:pointer-coarse:gap-x-2 fr:pointer-coarse:gap-y-4.5"
-            >
-              {types.map((type) => {
-                const dot = eventColorOf(type.color_key);
-                return (
-                  <Chip
-                    key={type.id}
-                    pressed={draft.eventTypeId === type.id}
-                    lead={dot ? <EventDot type={dot} /> : undefined}
-                    onPress={() =>
-                      update(
-                        withEventFormType(draft, type, grants.setsRequirements),
-                      )
-                    }
-                  >
-                    {type.name}
-                  </Chip>
-                );
-              })}
-            </div>
-          ) : null}
-        </div>
+        </>
       }
       after={
         <>
@@ -716,6 +707,42 @@ function EventFormFrame({
         </PropertyRow>
       ) : null}
     </FormPane>
+  );
+}
+
+/** The event's type, picked from the chapter's own on the ticket itself. */
+function TypeChips({
+  types,
+  picked,
+  onPick,
+}: {
+  types: readonly EventType[];
+  picked: string | null;
+  onPick: (type: EventType) => void;
+}) {
+  return (
+    <div
+      role="group"
+      aria-label={EVENT_FORM_LABELS.types}
+      className="fr:flex fr:flex-wrap fr:gap-2 fr:pointer-coarse:gap-y-3"
+    >
+      {types.map((type) => (
+        <button
+          key={type.id}
+          type="button"
+          {...pressAttributes("event-form: type")}
+          aria-pressed={picked === type.id}
+          onClick={() => onPick(type)}
+          className={cn(PAPER_PART_CLASS, "fr:rounded-full")}
+        >
+          <PaperChip
+            word={type.name}
+            color={eventTypeColorKeyOrNull(type.color_key) ?? "plain"}
+            picked={picked === type.id}
+          />
+        </button>
+      ))}
+    </div>
   );
 }
 

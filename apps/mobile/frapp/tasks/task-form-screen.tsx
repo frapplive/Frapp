@@ -1,5 +1,5 @@
 import { type ReactNode, useState } from "react";
-import { StyleSheet, Text, TextInput, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 import * as Sentry from "@sentry/react-native";
 import {
   TASK_FORM_LABELS,
@@ -43,14 +43,13 @@ import {
 } from "@repo/hooks/use-task-form";
 import { TASK_PAGE_WORDS, useTaskPage } from "@repo/hooks/use-task-page";
 import {
-  TASK_SUBTASK_TITLE_MAX_LENGTH,
   TASK_SUBTASKS_MAX,
   TASK_TITLE_MAX_LENGTH,
   type TaskProofKind,
 } from "@repo/validation";
+import { TaskNote } from "@repo/ui/phone/task-note";
 import {
   ChoiceRow,
-  FormTitle,
   PickRow,
   ProblemLine,
   SwitchRow,
@@ -62,16 +61,16 @@ import { SeriesQuestion } from "../calendar/series-question";
 import { WhenRow } from "../calendar/when-row";
 import { WhoFinder } from "../calendar/who-finder";
 import { usePaidWriteHold } from "../chat/chapter-modules";
-import { color, entryText, size, space, text } from "@repo/theme/phone";
-import { IconButton } from "../ui/button";
+import { color, size, space, text } from "@repo/theme/phone";
 import { useFailureToast } from "../ui/failure-toast";
-import { Header } from "../ui/header";
-import { useAccent } from "../ui/provider";
-import { Group, Row } from "../ui/row";
+import { SpokenTitle } from "../ui/header";
+import { PaperField } from "../ui/paper-field";
+import { Group } from "../ui/row";
 import { Screen } from "../ui/screen";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { toast } from "../ui/toast";
 import { DraftRestored, useUnsavedGuard } from "../ui/unsaved-guard";
+import { NoteSteps } from "./note-steps";
 
 /** What the shared form (`@repo/hooks/use-task-form`) borrows from the phone. */
 function useTaskFormKit(): TaskFormKit {
@@ -93,9 +92,9 @@ export type TaskFormChat = SharedTaskFormChat & {
 /**
  * New task on the phone (R15Calendar, "New task on the phone: a row opens
  * its own picker"; cutover 3A9, #7008), web's `NewTaskPane`
- * (`apps/web/frapp/tasks/task-form.tsx`) as a pushed screen: Cancel, the
- * title and Give on top, the name, then People, Due, Repeats, Proof,
- * Points and Details. Give stays grey until there is a name and someone
+ * (`apps/web/frapp/tasks/task-form.tsx`) as a pushed screen: the task's own
+ * note to fill in, its name, details and steps, then People, Due, Repeats,
+ * Proof and Points, with Cancel and Give in the bar. Give stays grey until there is a name and someone
  * it's for. From Calendar's Tasks (`/task-new`) or chat's plus (`chat`).
  * What it does is `useNewTaskForm`, which web draws from too.
  */
@@ -185,7 +184,7 @@ export function TaskEditScreen({
   return (
     <Screen
       bar={{ onCancel: onClose }}
-      header={<Header title={TASK_FORM_LABELS.editTitle} />}
+      header={<SpokenTitle title={TASK_FORM_LABELS.editTitle} />}
     >
       <View style={styles.form}>
         {page.status === "loading" ? (
@@ -248,7 +247,7 @@ export function PostingEditScreen({
   return (
     <Screen
       bar={{ onCancel: onClose }}
-      header={<Header title={POSTING_PAGE_WORDS.editTitle} />}
+      header={<SpokenTitle title={POSTING_PAGE_WORDS.editTitle} />}
     >
       <View style={styles.form}>
         {page.status === "loading" ? (
@@ -359,25 +358,53 @@ function TaskFormFrame({
           onPress: act,
         },
       }}
-      header={<Header title={form.heading} />}
+      header={<SpokenTitle title={form.heading} />}
     >
       <View style={styles.form}>
         <View style={styles.inset}>
           {form.restored ? <DraftRestored onDiscard={form.onDiscard} /> : null}
-          <FormTitle
-            display
-            autoFocus={startsInName}
-            value={draft.title}
-            onChange={(title) => update({ ...draft, title })}
-            label={TASK_FORM_LABELS.name}
-            maxLength={TASK_TITLE_MAX_LENGTH}
-          />
-          {problemOf("title") ? (
-            <Text accessibilityRole="alert" style={styles.failure}>
-              {problemOf("title")}
-            </Text>
-          ) : null}
+          <TaskNote
+            writing
+            name={(at) => (
+              <PaperField
+                at={at}
+                role="displaySmall"
+                autoFocus={startsInName}
+                value={draft.title}
+                onChange={(title) => update({ ...draft, title })}
+                label={TASK_FORM_LABELS.name}
+                maxLength={TASK_TITLE_MAX_LENGTH}
+              />
+            )}
+            about={
+              rows.details
+                ? (at) => (
+                    <PaperField
+                      breaks
+                      at={at}
+                      role="body"
+                      value={draft.description}
+                      onChange={(description) =>
+                        update({ ...draft, description })
+                      }
+                      label={TASK_FORM_LABELS.details}
+                      placeholder={TASK_FORM_LABELS.detailsPlaceholder}
+                    />
+                  )
+                : null
+            }
+          >
+            {rows.steps ? (
+              <StepsToWrite
+                steps={draft.steps}
+                typed={stepTyped}
+                onType={setStepTyped}
+                onChange={(steps) => update({ ...draft, steps })}
+              />
+            ) : null}
+          </TaskNote>
         </View>
+        <ProblemLine problem={problemOf("title", "steps")} />
         <Group>
           {rows.people ? (
             <PickRow
@@ -493,7 +520,7 @@ function TaskFormFrame({
           ) : null}
         </Group>
         <ProblemLine problem={problemOf("people", "due", "repeat")} />
-        {rows.proof || rows.points || rows.details ? (
+        {rows.proof || rows.points ? (
           <Group>
             {rows.proof ? (
               <ChoiceRow<TaskProofKind>
@@ -512,28 +539,11 @@ function TaskFormFrame({
                 onChange={(pointsInput) => update({ ...draft, pointsInput })}
               />
             ) : null}
-            {rows.details ? (
-              <TypeRow
-                long
-                title={TASK_FORM_LABELS.details}
-                placeholder={TASK_FORM_LABELS.detailsPlaceholder}
-                value={draft.description}
-                onChange={(description) => update({ ...draft, description })}
-              />
-            ) : null}
           </Group>
         ) : null}
         <ProblemLine problem={problemOf("points")} />
-        {rows.steps || rows.from || rows.fixedDeadline || rows.upForGrabs ? (
+        {rows.from || rows.fixedDeadline || rows.upForGrabs ? (
           <Group>
-            {rows.steps ? (
-              <StepsRows
-                steps={draft.steps}
-                typed={stepTyped}
-                onType={setStepTyped}
-                onChange={(steps) => update({ ...draft, steps })}
-              />
-            ) : null}
             {rows.from ? (
               <ChoiceRow
                 title={TASK_FORM_LABELS.from}
@@ -573,7 +583,6 @@ function TaskFormFrame({
           // Who may claim it, or how many copies go out for a set.
           <Text style={styles.hint}>{reach}</Text>
         ) : null}
-        <ProblemLine problem={problemOf("steps")} />
       </View>
       {question}
       {guard.dialog}
@@ -584,44 +593,21 @@ function TaskFormFrame({
 const styles = StyleSheet.create({
   form: { gap: space[4], paddingTop: space[2], paddingBottom: space[8] },
   inset: { gap: space[3], paddingHorizontal: size.screenInset },
-  failure: { ...text("meta"), color: color.bad },
   hint: {
     ...text("meta"),
     color: color.textMuted,
     paddingHorizontal: size.screenInset,
   },
-  // As a type row's name (`calendar/form-rows.tsx`): it never gives way.
-  stepName: {
-    flexShrink: 0,
-    ...text("bodyLarge", "semibold"),
-    color: color.text,
-  },
-  step: {
-    ...entryText("label"),
-    color: color.text,
-    padding: 0,
-    flex: 1,
-    textAlign: "right",
-  },
-  stepRow: {
-    minHeight: size.row,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: space[3],
-    paddingHorizontal: size.controlInset,
-    paddingVertical: space[1.5],
-  },
 });
 
 /**
- * A new task's steps (#4003), web's `StepsField`, in place (#7976): each
- * step a row with its ×, and a last row to type the next one, where Return
- * adds it and keeps the keyboard up. No sheet.
+ * A new task's steps (#4003), written on its note: Return adds one, and so
+ * does leaving the line, so none that was typed is lost.
  */
-function StepsRows({
+function StepsToWrite({
   steps,
   typed,
-  onType: setTyped,
+  onType,
   onChange,
 }: {
   steps: string[];
@@ -630,57 +616,37 @@ function StepsRows({
   onType: (typed: string) => void;
   onChange: (next: string[]) => void;
 }) {
-  const accent = useAccent();
-  const full = steps.length >= TASK_SUBTASKS_MAX;
-  const commit = () => {
+  const add = () => {
     const next = withTypedStep(steps, typed);
     if (!next) return;
     onChange(next);
-    setTyped("");
+    onType("");
   };
   return (
-    <>
-      {steps.map((step, index) => (
-        <Row
-          key={`${index}-${step}`}
-          size="base"
-          title={step}
-          trailing={
-            <IconButton
-              track="task-form-screen: remove step"
-              symbol="close"
-              size="small"
-              label={TASK_FORM_LABELS.removeStep(step)}
-              onPress={() => onChange(steps.filter((_, at) => at !== index))}
-            />
-          }
-        />
-      ))}
-      {full ? null : (
-        <View style={styles.stepRow}>
-          <Text style={styles.stepName}>{TASK_FORM_LABELS.steps}</Text>
-          <TextInput
-            accessibilityLabel={TASK_FORM_LABELS.addStep}
-            placeholder={
-              steps.length > 0
-                ? TASK_FORM_LABELS.stepPlaceholder
-                : TASK_FORM_LABELS.addStep
+    <NoteSteps
+      steps={steps.map((title, index) => ({
+        key: `${index}-${title}`,
+        title,
+        done: false,
+      }))}
+      onRemove={({ key }) =>
+        onChange(steps.filter((title, index) => `${index}-${title}` !== key))
+      }
+      add={
+        steps.length < TASK_SUBTASKS_MAX
+          ? {
+              typed,
+              placeholder:
+                steps.length > 0
+                  ? TASK_FORM_LABELS.stepPlaceholder
+                  : TASK_FORM_LABELS.addStep,
+              onType,
+              onAdd: add,
+              onBlur: add,
             }
-            placeholderTextColor={color.textFaint}
-            selectionColor={accent.text}
-            keyboardAppearance="dark"
-            maxLength={TASK_SUBTASK_TITLE_MAX_LENGTH}
-            value={typed}
-            onChangeText={setTyped}
-            onBlur={commit}
-            returnKeyType="next"
-            submitBehavior="submit"
-            onSubmitEditing={commit}
-            style={styles.step}
-          />
-        </View>
-      )}
-    </>
+          : undefined
+      }
+    />
   );
 }
 
@@ -702,7 +668,7 @@ export function DuplicateTaskScreen({
   return (
     <Screen
       bar={{ onCancel: onClose }}
-      header={<Header title={TASK_FORM_LABELS.newTitle} />}
+      header={<SpokenTitle title={TASK_FORM_LABELS.newTitle} />}
     >
       <View style={styles.form}>
         {page.status === "loading" || page.status === "ready" ? (

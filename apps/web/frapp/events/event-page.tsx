@@ -1,7 +1,14 @@
 "use client";
 
 import { useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type ComponentProps,
+  type ReactNode,
+} from "react";
+import type { EventFormDraft } from "@repo/chat-core/event-form";
 import {
   useEventMinutes,
   useEventMinutesComing,
@@ -14,7 +21,6 @@ import {
   EVENT_PAGE_WORDS,
   useEventPage,
   type EventPage as EventPageData,
-  type EventPageFact,
 } from "@repo/hooks/event-page";
 import {
   EVENT_HEAD_EDIT_WORDS,
@@ -27,6 +33,7 @@ import {
 import type { EventPageTab } from "@repo/hooks/event-page-tabs";
 import { useEventRecordingNow } from "@repo/hooks/use-meetings";
 import { size } from "@repo/theme/tokens";
+import { EventTicket } from "@repo/ui/web/event-ticket";
 import {
   EVENT_DESCRIPTION_MAX_LENGTH,
   EVENT_LOCATION_MAX_LENGTH,
@@ -45,21 +52,14 @@ import { CHAT_PATH, PLACE_PATHS, shellPage } from "../shell/pages";
 import { ReadOnlyRow } from "../shell/read-only-row";
 import { Button } from "../ui/button";
 import { cn } from "../ui/cn";
-import { EventDot, eventColorOf } from "../ui/chip";
-import { FactSymbol } from "../ui/fact-symbol";
 import { actionFailure, useFailureToast } from "../ui/failure-toast";
-import { InPlaceLine, InPlaceText } from "../ui/in-place";
+import { InPlaceSoon, InPlaceText } from "../ui/in-place";
 import type { MenuEntry } from "../ui/menu";
 import { RecordBars } from "../ui/record-bars";
 import { PaneHeader } from "../ui/pane-header";
 import { useElementWidth } from "../ui/element-width";
-import { Pane, PaneBody, paneEdgeClass, usePaneWidth } from "../ui/pane";
-import {
-  EmptyLine,
-  ErrorCard,
-  SkeletonLine,
-  SkeletonWords,
-} from "../ui/states";
+import { Pane, PaneBody, paneEdgeClass } from "../ui/pane";
+import { EmptyLine, ErrorCard } from "../ui/states";
 import { useEventAgendaHere } from "./event-agenda";
 import { EventAttachments } from "./event-attachments";
 import { AskExcuseDialog, EventExcuses, MyExcuse } from "./event-excuses";
@@ -367,7 +367,7 @@ export function EventPage({
         side
           ? page.status === "ready"
             ? page.event.name
-            : EVENT_PAGE_WORDS.eyebrow
+            : EVENT_PAGE_WORDS.title
           : undefined
       }
       {...(side ? { [PANEL_MARK]: "" } : {})}
@@ -381,7 +381,7 @@ export function EventPage({
           page.status === "ready"
             ? title
             : side
-              ? EVENT_PAGE_WORDS.eyebrow
+              ? EVENT_PAGE_WORDS.title
               : title
         }
         back={docked ? undefined : panelBack}
@@ -644,61 +644,40 @@ function ReadyBody({
     page.phase === "live" && page.attendanceComplete
       ? null
       : page.attendanceAction;
-  const liveSide =
-    !!page.live ||
-    page.liveReading ||
-    recorder.recording ||
-    (page.phase === "live" && !!attendAction) ||
-    start.offered;
-  // How many came sits at the head's right once it is over, except in the
-  // side pane, where the head stacks and it goes under where (#8138).
-  const tight = usePaneWidth() === "side";
-  const cameAside =
-    !tight &&
-    !liveSide &&
-    !page.startNow &&
-    page.phase === "past" &&
-    !!page.cameLine &&
-    !editInTab;
+  const starts = start.offered && !!start.node;
+  const live = page.phase === "live";
   return (
     <>
-      <EventHead
+      <OpenedTicket
         page={page}
         editing={editing}
-        posted={minutes.status === "posted" ? minutes.postedLine : null}
-        // Said once: at the head's right when it sits there, else under
-        // where.
-        came={cameAside ? null : page.cameLine}
-        postedComing={minutesComing}
-        readersMeeting={minutes.status === "posted" ? minutes.meeting : null}
         editingSoon={editingSoon}
-        side={
-          liveSide ? (
-            <LiveSide
-              live={page.live}
-              // The words and the buttons land together, so neither pushes
-              // the other.
-              reading={page.liveReading || (start.offered && start.reading)}
-              holds={[
-                ...(start.offered ? [MINUTES_BAR_WORDS.start] : []),
-                ...(page.canUpdateEvents
-                  ? [EVENT_PAGE_WORDS.takeAttendance]
-                  : []),
-              ]}
-              recording={recorder.recording}
-              action={attendAction}
-              onAttend={onAttend}
-              start={start.offered ? start.node : null}
-            />
-          ) : page.startNow ? (
-            <StartNow page={page} />
-          ) : cameAside ? (
-            <p className="fr:m-0 fr:text-body fr:font-semibold fr:text-text">
-              {page.cameLine}
-            </p>
-          ) : null
-        }
+        recording={recorder.recording}
+        posted={minutes.status === "posted" ? minutes : null}
+        postedComing={minutesComing}
       />
+      {live && (page.countReading || (start.offered && start.reading)) ? (
+        <MovesHeld
+          words={[
+            ...(start.offered ? [MINUTES_BAR_WORDS.start] : []),
+            ...(page.canUpdateEvents ? [EVENT_PAGE_WORDS.takeAttendance] : []),
+          ]}
+        />
+      ) : (live && attendAction) || starts || page.startNow ? (
+        <div className={MOVES_CLASS}>
+          {live && attendAction ? (
+            <Button
+              track="event-page: action"
+              variant="main"
+              onClick={onAttend}
+            >
+              {attendAction}
+            </Button>
+          ) : null}
+          {starts ? start.node : null}
+          <StartNow page={page} />
+        </div>
+      ) : null}
       {minutes.status === "draft" ? (
         <NotPostedFlag saved={minutes.savedLine} meeting={minutes.meeting} />
       ) : null}
@@ -750,11 +729,11 @@ function ReadyBody({
 }
 
 /**
- * The type and Required, the name, when, and the quiet line (R3Event), led
- * by who posted the minutes once they are (R7Meeting). The name is the
- * header's `h1` too, read aloud there, so here it is drawn only. While it
- * is on, "Now" leads the time and who is here sits at the right with Take
- * attendance; once it is over, how many came sits there (Paul, 2026-12-14).
+ * The event as its ticket, opened: its name on the end in its type's color,
+ * when, where, who is here or how many came, what it is, what it is about,
+ * and who posted its minutes with the pill naming who can read them (#7891).
+ * The name is the header's `h1` too, read aloud there, so here it is drawn
+ * only.
  *
  * For whoever may edit it, the name, when, where and details are changed
  * where they are read (Paul, 2026-12-16): each fills and shows the pencil
@@ -762,316 +741,152 @@ function ReadyBody({
  * when, opens When's controls under it (`WhenInPlace`). The rest of the
  * page stays as it is while one saves.
  */
-function EventHead({
+function OpenedTicket({
   page,
   editing,
   editingSoon,
+  recording,
   posted,
   postedComing,
-  came,
-  readersMeeting,
-  side,
 }: {
   page: Ready;
   editing: EventHeadEditing | null;
   editingSoon: boolean;
-  posted: string | null;
-  /** Who posted the minutes is on its way: the quiet line's place is held. */
+  /** Someone is recording it now: said to everyone. */
+  recording: boolean;
+  posted: Extract<EventMinutesData, { status: "posted" }> | null;
+  /** Who posted the minutes is on its way: its place is held. */
   postedComing: boolean;
-  /** "9 of 11 came", when it isn't already at the head's right. */
-  came: string | null;
-  /** Posted minutes: the lock chip naming who can read them (#7891). */
-  readersMeeting: Pick<MeetingMinutes, "id"> | null;
-  side: ReactNode;
 }) {
   useFailureToast(editing?.failure, { track: "event-page: edit failed" });
-  // The side pane breaks the quiet line in two.
-  const tight = usePaneWidth() === "side";
-  const color = eventColorOf(page.type?.color ?? null);
-  // Where has a line of its own, with its pin, for everyone (Paul,
-  // 2026-12-16: a clock by the time and a pin by the place "will give better
-  // hierarchy and readability"); under them, who posted the minutes, how many
-  // came, and your own hours at a study session.
-  const meta = [posted, came, page.ownStudy].filter(Boolean).join(" · ");
-  const problemOf = (field: "name" | "where" | "details") =>
-    editing?.problem?.field === field ? editing.problem.text : null;
-  const when = page.when ? (
-    <>
-      {page.phase === "live" ? (
-        <>
-          <span className="fr:text-ok">{EVENT_PAGE_WORDS.now}</span>
-          {" · "}
-        </>
-      ) : null}
-      {page.when}
-    </>
-  ) : null;
+  const { event, ticket, when } = page;
+  const where = event.location?.trim() ?? "";
+  const inPlace = (
+    field: "name" | "where" | "details",
+    asked: Pick<
+      ComponentProps<typeof InPlaceText>,
+      "value" | "label" | "placeholder" | "maxLength" | "multiline"
+    >,
+    change: (typed: string) => Partial<EventFormDraft>,
+  ) => {
+    if (editing) {
+      const { problem } = editing;
+      return (at: string) => (
+        <InPlaceText
+          {...asked}
+          at={at}
+          problem={problem?.field === field ? problem.text : null}
+          onOpen={editing.clearProblem}
+          onCommit={(typed) =>
+            editing.save(field, (draft) => ({ ...draft, ...change(typed) }))
+          }
+        />
+      );
+    }
+    if (editingSoon) {
+      return (at: string) => (
+        <InPlaceSoon at={at}>{asked.value || asked.placeholder}</InPlaceSoon>
+      );
+    }
+    return null;
+  };
   return (
-    <div className="fr:flex fr:flex-wrap fr:items-start fr:justify-between fr:gap-x-6 fr:gap-y-3">
-      <div className="fr:flex fr:min-w-0 fr:flex-1 fr:basis-1/2 fr:flex-col fr:gap-1">
-        {page.type || page.facts.length > 0 || readersMeeting ? (
-          <div className="fr:flex fr:items-center fr:gap-2 fr:text-label fr:text-text-muted">
-            {page.type ? (
-              <span className="fr:flex fr:items-center fr:gap-2">
-                {color ? <EventDot type={color} /> : null}
-                {page.type.name}
-              </span>
-            ) : null}
-            {page.facts.length > 0 ? (
-              <span className="fr:flex fr:items-center">
-                {page.facts.map((fact) => (
-                  <FactSymbol
-                    key={fact.kind}
-                    icon={FACT_ICONS[fact.kind]}
-                    word={fact.word}
-                    label={fact.label}
-                  />
-                ))}
-              </span>
-            ) : null}
-            {readersMeeting ? (
-              <MinutesReadersChip meeting={readersMeeting} />
-            ) : null}
-          </div>
-        ) : null}
-        {editing ? (
-          <InPlaceText
-            value={page.event.name}
-            label={EVENT_HEAD_EDIT_WORDS.editName}
-            maxLength={EVENT_NAME_MAX_LENGTH}
-            textClassName="fr:text-display fr:text-text"
-            problem={problemOf("name")}
-            onOpen={editing.clearProblem}
-            onCommit={(name) =>
-              editing.save("name", (draft) => ({ ...draft, name }))
-            }
-          />
-        ) : editingSoon ? (
-          <div aria-hidden="true">
-            <InPlaceLine soon textClassName="fr:text-display fr:text-text">
-              {page.event.name}
-            </InPlaceLine>
-          </div>
-        ) : (
-          <p aria-hidden="true" className="fr:m-0 fr:text-display fr:text-text">
-            {page.event.name}
+    <EventTicket
+      {...ticket}
+      name={
+        inPlace(
+          "name",
+          {
+            value: event.name,
+            label: EVENT_HEAD_EDIT_WORDS.editName,
+            maxLength: EVENT_NAME_MAX_LENGTH,
+          },
+          (name) => ({ name }),
+        ) ??
+        ((at) => (
+          <p aria-hidden="true" className={at}>
+            {event.name}
           </p>
-        )}
-        {when && editing ? (
-          <WhenInPlace
-            editing={editing}
-            whenText={page.when ?? ""}
-            textClassName="fr:text-body fr:font-semibold fr:text-text"
-          >
-            {when}
-          </WhenInPlace>
-        ) : when ? (
-          <InPlaceLine
-            icon={S.time}
-            soon={editingSoon}
-            textClassName="fr:text-body fr:font-semibold fr:text-text"
-          >
-            {when}
-          </InPlaceLine>
-        ) : null}
-        {editing ? (
-          <InPlaceText
-            value={page.event.location?.trim() ?? ""}
-            label={EVENT_HEAD_EDIT_WORDS.editWhere}
-            placeholder={EVENT_HEAD_EDIT_WORDS.addWhere}
-            maxLength={EVENT_LOCATION_MAX_LENGTH}
-            icon={S.place}
-            textClassName="fr:text-label fr:text-text-muted"
-            problem={problemOf("where")}
-            onOpen={editing.clearProblem}
-            onCommit={(location) =>
-              editing.save("where", (draft) => ({ ...draft, location }))
-            }
-          />
-        ) : page.event.location?.trim() || editingSoon ? (
-          <InPlaceLine
-            icon={S.place}
-            soon={editingSoon}
-            textClassName="fr:text-label fr:text-text-muted"
-          >
-            {page.event.location?.trim() || (
-              <SoonLine>{EVENT_HEAD_EDIT_WORDS.addWhere}</SoonLine>
-            )}
-          </InPlaceLine>
-        ) : null}
-        {postedComing ? (
-          <div aria-hidden="true">
-            <SkeletonWords size="label" width="long" />
-            {tight ? <SkeletonWords size="label" width="medium" /> : null}
-          </div>
-        ) : meta ? (
-          <p className="fr:m-0 fr:text-label fr:text-text-muted">{meta}</p>
-        ) : tight && page.cameReading ? (
-          <div aria-hidden="true">
-            <SkeletonWords size="label" width="medium" />
-          </div>
-        ) : null}
-        {editing ? (
-          <div className="fr:mt-2">
-            <InPlaceText
-              multiline
-              value={page.event.description?.trim() ?? ""}
-              label={EVENT_HEAD_EDIT_WORDS.editDetails}
-              placeholder={EVENT_HEAD_EDIT_WORDS.addDetails}
-              maxLength={EVENT_DESCRIPTION_MAX_LENGTH}
-              icon={S.description}
-              textClassName="fr:text-body fr:text-text"
-              problem={problemOf("details")}
-              onOpen={editing.clearProblem}
-              onCommit={(description) =>
-                editing.save("details", (draft) => ({ ...draft, description }))
-              }
-            />
-          </div>
-        ) : page.description || editingSoon ? (
-          <div className="fr:mt-2">
-            <InPlaceLine
-              icon={S.description}
-              soon={editingSoon}
-              textClassName="fr:whitespace-pre-wrap fr:text-body fr:text-text"
+        ))
+      }
+      day={when?.day}
+      time={when?.time}
+      around={{
+        when: (drawn) =>
+          editing && when ? (
+            <WhenInPlace
+              editing={editing}
+              whenText={[when.day, when.time].filter(Boolean).join(" · ")}
             >
-              {page.description ?? (
-                <SoonLine>{EVENT_HEAD_EDIT_WORDS.addDetails}</SoonLine>
-              )}
-            </InPlaceLine>
-          </div>
-        ) : null}
-      </div>
-      {side ? (
-        <div className="fr:flex fr:shrink-0 fr:flex-col fr:items-end fr:gap-2 fr:text-right">
-          {side}
-        </div>
-      ) : null}
-    </div>
+              {drawn}
+            </WhenInPlace>
+          ) : editingSoon ? (
+            <InPlaceSoon>{drawn}</InPlaceSoon>
+          ) : (
+            drawn
+          ),
+      }}
+      place={
+        inPlace(
+          "where",
+          {
+            value: where,
+            label: EVENT_HEAD_EDIT_WORDS.editWhere,
+            placeholder: EVENT_HEAD_EDIT_WORDS.addWhere,
+            maxLength: EVENT_LOCATION_MAX_LENGTH,
+          },
+          (location) => ({ location }),
+        ) ?? where
+      }
+      count={page.countReading ? "coming" : page.count}
+      mark={recording ? RECORDING_SCREEN_WORDS.recording : null}
+      labels={page.labels}
+      about={
+        inPlace(
+          "details",
+          {
+            value: event.description?.trim() ?? "",
+            label: EVENT_HEAD_EDIT_WORDS.editDetails,
+            placeholder: EVENT_HEAD_EDIT_WORDS.addDetails,
+            maxLength: EVENT_DESCRIPTION_MAX_LENGTH,
+            multiline: true,
+          },
+          (description) => ({ description }),
+        ) ?? page.description
+      }
+      foot={postedComing ? "coming" : posted?.postedLine}
+      readers={
+        posted ? <MinutesReadersChip onPaper meeting={posted.meeting} /> : null
+      }
+    />
   );
 }
 
-/**
- * "Add where" and "Add details" for whoever may edit, while what a change is
- * saved against is still being read (`editingSoon`): the words
- * `InPlaceText` will draw, in its place, so nothing moves when it opens.
- */
-function SoonLine({ children }: { children: ReactNode }) {
-  return <span className="fr:text-text-faint">{children}</span>;
-}
-
-/** Each fact's symbol (#7897); the phone draws the same kinds. */
-const FACT_ICONS: Record<EventPageFact["kind"], ReactNode> = {
-  required: <S.attendance />,
-  repeats: <S.repeat />,
-  points: <S.points />,
-  tentative: <S.help />,
-  calendarOnly: <S.calendar />,
-};
+/** What there is to do while it is on, under its ticket. */
+const MOVES_CLASS = "fr:flex fr:flex-wrap fr:items-center fr:gap-2";
 
 /**
- * While it is on, at the head's right: who is here, until when, and for
- * whoever takes attendance its one white button (R3Event, round 3).
+ * The buttons this viewer likely gets, while what they wait on is still being
+ * read: their room is held, so what is under them doesn't move.
  */
-function LiveSide({
-  live,
-  reading,
-  holds,
-  recording,
-  action,
-  onAttend,
-  start,
-}: {
-  /** `null` while the organizer's list is still on its way, or failed. */
-  live: Ready["live"];
-  /** Who is here, or what may be started, is on its way: its place is held. */
-  reading: boolean;
-  /** The buttons this viewer likely gets here, whose room is held too. */
-  holds: string[];
-  /** Someone is recording it now: said beside who is here, to everyone. */
-  recording: boolean;
-  /** Take attendance, until everyone invited has a mark. */
-  action: string | null;
-  onAttend: () => void;
-  /** Start minutes, for whoever records them (`minutes-start.tsx`). */
-  start: ReactNode;
-}) {
-  if (reading) {
-    return (
-      <div
-        role="status"
-        aria-busy="true"
-        aria-label={EVENT_PAGE_WORDS.loading}
-        className="fr:flex fr:flex-col fr:items-end"
-      >
-        <span className="fr:flex fr:h-lh fr:items-center fr:text-title">
-          <span className="fr:w-16">
-            <SkeletonLine width="full" />
-          </span>
-        </span>
-        <span className="fr:flex fr:h-lh fr:items-center fr:text-meta">
-          <span className="fr:w-14">
-            <SkeletonLine width="full" size="meta" />
-          </span>
-        </span>
-        {holds.length > 0 ? (
-          // As wide and as tall as the buttons: in the side pane they wrap
-          // under the head, and what is under them must not move for that.
-          <span
-            aria-hidden="true"
-            className="fr:invisible fr:mt-2 fr:flex fr:flex-wrap fr:justify-end fr:gap-2"
-          >
-            {holds.map((word) => (
-              <span
-                key={word}
-                className="fr:h-control fr:border fr:px-4 fr:text-label fr:font-bold fr:whitespace-nowrap"
-              >
-                {word}
-              </span>
-            ))}
-          </span>
-        ) : null}
-      </div>
-    );
-  }
+function MovesHeld({ words }: { words: string[] }) {
   return (
-    <>
-      {live || recording ? (
-        <div className="fr:flex fr:flex-col fr:items-end">
-          {live ? (
-            <p className="fr:m-0 fr:text-title fr:text-text">{live.title}</p>
-          ) : null}
-          {live?.detail ? (
-            <p className="fr:m-0 fr:text-meta fr:text-text-muted">
-              {live.detail}
-            </p>
-          ) : null}
-          {recording ? (
-            <p className="fr:m-0 fr:flex fr:items-center fr:gap-1.5 fr:text-body fr:font-semibold fr:text-bad">
-              <span
-                aria-hidden="true"
-                className="fr:size-dot fr:rounded-full fr:bg-bad"
-              />
-              {RECORDING_SCREEN_WORDS.recording}
-            </p>
-          ) : null}
-        </div>
-      ) : null}
-      {start || action ? (
-        <div className="fr:flex fr:flex-wrap fr:items-center fr:justify-end fr:gap-2">
-          {start}
-          {action ? (
-            <Button
-              track="event-page: action"
-              variant="main"
-              onClick={onAttend}
-            >
-              {action}
-            </Button>
-          ) : null}
-        </div>
-      ) : null}
-    </>
+    <div
+      role="status"
+      aria-busy="true"
+      aria-label={EVENT_PAGE_WORDS.loading}
+      className={MOVES_CLASS}
+    >
+      {words.map((word) => (
+        <span
+          key={word}
+          aria-hidden="true"
+          className="fr:invisible fr:h-control fr:border fr:px-4 fr:text-label fr:font-bold fr:whitespace-nowrap"
+        >
+          {word}
+        </span>
+      ))}
+    </div>
   );
 }
 

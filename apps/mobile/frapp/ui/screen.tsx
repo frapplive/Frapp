@@ -1,4 +1,5 @@
 import {
+  type ComponentProps,
   createContext,
   type ReactNode,
   type RefObject,
@@ -361,7 +362,7 @@ export function Screen({
       {content}
     </KeyboardAvoidingArea>
   );
-  const page = (name: string | null) => (
+  const page: ComponentProps<typeof WayBackPlace>["children"] = (top) => (
     <>
       <Wash />
       <BlurTarget
@@ -373,8 +374,8 @@ export function Screen({
         <TopShade
           y={down}
           back={back !== null}
-          name={name}
-          gone={bleed ? poster.height - insets.top : undefined}
+          name={top?.name}
+          gone={bleed ? poster.height - insets.top : top?.away}
         />
         {overlay ? (
           <View

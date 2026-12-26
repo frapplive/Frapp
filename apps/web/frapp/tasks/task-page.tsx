@@ -15,12 +15,12 @@ import {
   TASK_PAGE_WORDS,
   useTaskPage,
   type TaskPage as TaskPageData,
-  type TaskPageFact,
   type TaskPagePerson,
   type TaskPageSteps,
 } from "@repo/hooks/use-task-page";
 import {
   EMPTY_TASK_PROOF,
+  taskNoteBox,
   taskPersonMenuEntries,
   useMarkDoneWithProof,
   useTakeOffTask,
@@ -36,29 +36,25 @@ import {
   type TaskPersonMenuKey,
   type TaskRowModel,
 } from "@repo/hooks/task-page";
+import type { PaperBox } from "@repo/hooks/paper-box";
 import { taskNudgeWaits } from "@repo/hooks/use-task-nudges";
-import {
-  moreLabel,
-  TASK_NUDGE_WORDS,
-  TASK_SUBTASK_TITLE_MAX_LENGTH,
-} from "@repo/validation";
+import { TaskNote } from "@repo/ui/web/task-note";
+import { moreLabel, TASK_NUDGE_WORDS } from "@repo/validation";
 import { useAskAboutRow } from "../ask/ask-from";
 import { useCalendarMoves } from "../calendar/calendar-moves";
 import { WhoFinder } from "../calendar/who-finder";
 import { usePaidWriteHold } from "../chat/chapter-modules";
 import { CHAT_PATH, PLACE_PATHS, shellPage } from "../shell/pages";
 import { Button } from "../ui/button";
-import { Checkbox } from "../ui/checkbox";
 import { Face } from "../ui/face";
 import { IconButton } from "../ui/icon-button";
-import { FactSymbol } from "../ui/fact-symbol";
 import { MoreMenu, type MenuEntry } from "../ui/menu";
 import { RecordBars } from "../ui/record-bars";
 import { PaneHeader } from "../ui/pane-header";
 import { Pane, PaneBody, usePaneWidth } from "../ui/pane";
+import { BoxPress } from "../ui/paper";
 import { Group, Row } from "../ui/row";
 import { LinkButton, SectionHeader } from "../ui/section-header";
-import { AddLine, Sortable, type SortableRow } from "../ui/sortable";
 import { EmptyLine, ErrorCard } from "../ui/states";
 import { StatusSymbol } from "../ui/status-symbol";
 import { S } from "../ui/symbol";
@@ -70,6 +66,7 @@ import {
   DeclineDialog,
   SendBackDialog,
 } from "./task-dialogs";
+import { NoteSteps } from "./note-steps";
 import { useTaskMenu } from "./task-menu";
 import { HandedIn, OpenableTaskPhoto, ProofFields } from "./task-proof";
 import {
@@ -168,7 +165,7 @@ export function TaskPage({
     <Pane
       width={docked ? "side" : "fill"}
       aria-label={
-        side ? (ready?.task.title ?? TASK_PAGE_WORDS.eyebrow) : undefined
+        side ? (ready?.task.title ?? TASK_PAGE_WORDS.title) : undefined
       }
       {...(side ? { [PANEL_MARK]: "" } : {})}
     >
@@ -181,7 +178,7 @@ export function TaskPage({
           ready
             ? ready.task.title
             : side
-              ? TASK_PAGE_WORDS.eyebrow
+              ? TASK_PAGE_WORDS.title
               : calendar.title
         }
         back={docked ? undefined : panelBack}
@@ -296,256 +293,26 @@ function TaskPageBody({
       );
     default:
       return (
-        <>
-          <TaskHead page={page} />
-          {page.sentBack ? (
-            <section
-              aria-label={TASK_PAGE_WORDS.sentBackToYou}
-              className="fr:flex fr:flex-col fr:gap-1 fr:rounded-group fr:border fr:border-line fr:bg-raised fr:px-control-inset fr:py-3"
-            >
-              <p className="fr:m-0 fr:text-body fr:font-semibold fr:text-text">
-                {TASK_PAGE_WORDS.sentBackToYou}
-              </p>
-              {page.sentBack.reason ? (
-                <p className="fr:m-0 fr:text-label fr:text-text">
-                  “{page.sentBack.reason}”
-                </p>
-              ) : null}
-              {page.sentBack.meta ? (
-                <p className="fr:m-0 fr:text-meta fr:text-text-muted">
-                  {page.sentBack.meta}
-                </p>
-              ) : null}
-            </section>
-          ) : null}
-          {page.steps ? (
-            <TaskSteps taskId={page.task.id} steps={page.steps} />
-          ) : null}
-          {page.handedIn ? (
-            <HandedIn
-              taskId={page.task.id}
-              title={page.task.title}
-              handedIn={page.handedIn}
-            />
-          ) : null}
-          {page.mine || page.controls.markDoneHere ? (
-            <MyMoves
-              page={page}
-              onAskMore={() => onOpen({ kind: "askMore" })}
-            />
-          ) : null}
-          {page.controls.nudge && page.task.groupId === null ? (
-            <NudgeMove task={page.task} />
-          ) : null}
-          {page.people ? (
-            <People page={page} onOpen={onOpen} onPerson={onPerson} />
-          ) : null}
-          {page.history.length > 0 ? (
-            <section className="fr:flex fr:flex-col fr:gap-1">
-              <SectionHeader title={TASK_PAGE_WORDS.history} />
-              {page.history.map((line) => (
-                <p
-                  key={line.key}
-                  className="fr:m-0 fr:text-label fr:text-text-muted"
-                >
-                  {line.title} · {line.meta}
-                </p>
-              ))}
-            </section>
-          ) : null}
-        </>
+        <ReadyBody
+          // Proof put together for one task never goes in with another.
+          key={page.task.id}
+          page={page}
+          onOpen={onOpen}
+          onPerson={onPerson}
+        />
       );
   }
 }
 
-/**
- * The task's steps (#7914), as today's task screen has them: each a box to
- * tick, for the assignee or an officer; an officer's × takes one off and the
- * last row adds one, where Enter adds and keeps the caret for the next, as
- * the agenda's add line does. Rows wrap, since a step is read whole. A paid
- * write on hold leaves the boxes read only.
- */
-function TaskSteps({
-  taskId,
-  steps,
+function ReadyBody({
+  page,
+  onOpen,
+  onPerson,
 }: {
-  taskId: string;
-  steps: TaskPageSteps;
+  page: Ready;
+  onOpen: (open: TaskPageOpen) => void;
+  onPerson: (person: TaskPagePerson) => void;
 }) {
-  const moves = useTaskStepMoves(taskId, steps, {
-    hold: usePaidWriteHold().hold,
-    failed: (error) =>
-      errorToast({ line: failureLine(error, TASK_PAGE_WORDS.stepFailed) }),
-    notify: toast,
-  });
-  const rows: SortableRow[] = steps.rows.map((step) => ({
-    key: step.id,
-    label: step.title,
-    quiet: step.done,
-    struck: step.done,
-    title: (
-      <Checkbox
-        track="task-page: step title"
-        checked={step.done}
-        disabled={!moves.canTick}
-        onCheckedChange={(done) => moves.tick(step.id, done)}
-      >
-        {step.title}
-      </Checkbox>
-    ),
-    trailing: moves.canEdit ? (
-      <IconButton
-        size="small"
-        label={TASK_PAGE_WORDS.removeStep(step.title)}
-        word={TASK_PAGE_WORDS.removeStepWord}
-        onClick={() => moves.remove(step)}
-      >
-        <S.close aria-hidden="true" />
-      </IconButton>
-    ) : undefined,
-  }));
-  return (
-    <section
-      aria-label={TASK_PAGE_WORDS.steps}
-      className="fr:flex fr:flex-col fr:gap-2"
-    >
-      <SectionHeader
-        title={TASK_PAGE_WORDS.steps}
-        count={steps.count ?? undefined}
-      />
-      <Sortable
-        label={TASK_PAGE_WORDS.steps}
-        rows={rows}
-        movable={false}
-        gripSpace={false}
-        onMove={() => {}}
-      >
-        {moves.canAdd ? (
-          <AddLine
-            label={TASK_PAGE_WORDS.addStep}
-            placeholder={moves.placeholder}
-            maxLength={TASK_SUBTASK_TITLE_MAX_LENGTH}
-            onAdd={moves.add}
-          />
-        ) : null}
-      </Sortable>
-    </section>
-  );
-}
-
-/**
- * "Task", the name, when it is due, and the quiet line (R3Task). The name
- * is the header's `h1` too, read aloud there, so here it is drawn only.
- */
-function TaskHead({ page }: { page: Ready }) {
-  return (
-    <TaskHeadView
-      eyebrow={TASK_PAGE_WORDS.eyebrow}
-      facts={page.facts}
-      title={page.task.title}
-      due={page.due}
-      dueUrgent={page.dueUrgent}
-      meta={page.meta}
-      description={page.task.description}
-    >
-      {page.moreTimeLines.map((line) => (
-        <p
-          key={line.text}
-          className={
-            line.tone === "danger"
-              ? "fr:m-0 fr:text-meta fr:text-bad"
-              : "fr:m-0 fr:text-meta fr:text-text-muted"
-          }
-        >
-          {line.text}
-        </p>
-      ))}
-    </TaskHeadView>
-  );
-}
-
-/**
- * A task's head, and a posting's (#7840): the eyebrow with the facts'
- * symbols, the name large, the due, a quiet line and the details.
- */
-export function TaskHeadView({
-  eyebrow,
-  facts,
-  title,
-  due,
-  dueUrgent,
-  meta,
-  description,
-  children,
-}: {
-  eyebrow: string;
-  facts: readonly TaskPageFact[];
-  title: string;
-  due: string;
-  dueUrgent: boolean;
-  meta: string | null;
-  description: string | null | undefined;
-  children?: ReactNode;
-}) {
-  return (
-    <div className="fr:flex fr:flex-col fr:gap-1">
-      <div className="fr:flex fr:items-center fr:gap-2 fr:text-label fr:text-text-muted">
-        {eyebrow}
-        {facts.length > 0 ? (
-          <span className="fr:flex fr:items-center">
-            {facts.map((fact) => (
-              <FactSymbol
-                key={fact.kind}
-                icon={FACT_ICONS[fact.kind]}
-                word={fact.word}
-                label={fact.label}
-              />
-            ))}
-          </span>
-        ) : null}
-      </div>
-      <p aria-hidden="true" className="fr:m-0 fr:text-display fr:text-text">
-        {title}
-      </p>
-      <p
-        className={
-          dueUrgent
-            ? "fr:m-0 fr:text-body fr:font-semibold fr:text-bad"
-            : "fr:m-0 fr:text-body fr:font-semibold fr:text-text"
-        }
-      >
-        {due}
-      </p>
-      {meta ? (
-        <p className="fr:m-0 fr:text-label fr:text-text-muted">{meta}</p>
-      ) : null}
-      {description ? (
-        <p className="fr:m-0 fr:mt-2 fr:text-body fr:whitespace-pre-wrap fr:text-text">
-          {description}
-        </p>
-      ) : null}
-      {children}
-    </div>
-  );
-}
-
-/** Each fact's symbol (#7897); the phone draws the same kinds. */
-const FACT_ICONS: Record<TaskPageFact["kind"], ReactNode> = {
-  repeats: <S.repeat />,
-  photo: <S.camera />,
-  link: <S.link />,
-  points: <S.points />,
-  fixedDeadline: <S.lock />,
-};
-
-/**
- * The assignee's own moves (R3Phones' member pages): the proof, then More
- * time and Mark done, Mark done greyed until its proof is there; or Mark
- * not done on their own completion an officer hasn't confirmed. An officer
- * marking a member's task done for them gets the same proof and Mark done.
- */
-function MyMoves({ page, onAskMore }: { page: Ready; onAskMore: () => void }) {
-  const { task, controls } = page;
   const upload = useUploadTaskPhotos();
   const hold = usePaidWriteHold();
   const [draft, setDraft] = useState<TaskProofDraft<File>>(EMPTY_TASK_PROOF);
@@ -558,8 +325,170 @@ function MyMoves({ page, onAskMore }: { page: Ready; onAskMore: () => void }) {
           taskProofRefusal(error) ?? failureLine(error, TASK_PAGE_WORDS.failed),
         track: "task-page: task proof refusal",
       }),
+    hold: hold.hold,
+    say: (line) => toast({ line, track: "task-page: box waits" }),
   });
+  return (
+    <>
+      <OpenedNote page={page} tick={proof.tick} />
+      {page.sentBack ? (
+        <section
+          aria-label={TASK_PAGE_WORDS.sentBackToYou}
+          className="fr:flex fr:flex-col fr:gap-1 fr:rounded-group fr:border fr:border-line fr:bg-raised fr:px-control-inset fr:py-3"
+        >
+          <p className="fr:m-0 fr:text-body fr:font-semibold fr:text-text">
+            {TASK_PAGE_WORDS.sentBackToYou}
+          </p>
+          {page.sentBack.reason ? (
+            <p className="fr:m-0 fr:text-label fr:text-text">
+              “{page.sentBack.reason}”
+            </p>
+          ) : null}
+          {page.sentBack.meta ? (
+            <p className="fr:m-0 fr:text-meta fr:text-text-muted">
+              {page.sentBack.meta}
+            </p>
+          ) : null}
+        </section>
+      ) : null}
+      {page.handedIn ? (
+        <HandedIn
+          taskId={page.task.id}
+          title={page.task.title}
+          handedIn={page.handedIn}
+        />
+      ) : null}
+      <MyMoves
+        page={page}
+        draft={draft}
+        onDraft={setDraft}
+        proof={proof}
+        hold={hold.hold}
+        onAskMore={() => onOpen({ kind: "askMore" })}
+      />
+      {page.controls.nudge && page.task.groupId === null ? (
+        <NudgeMove task={page.task} />
+      ) : null}
+      {page.people ? (
+        <People page={page} onOpen={onOpen} onPerson={onPerson} />
+      ) : null}
+      {page.history.length > 0 ? (
+        <section className="fr:flex fr:flex-col fr:gap-1">
+          <SectionHeader title={TASK_PAGE_WORDS.history} />
+          {page.history.map((line) => (
+            <p
+              key={line.key}
+              className="fr:m-0 fr:text-label fr:text-text-muted"
+            >
+              {line.title} · {line.meta}
+            </p>
+          ))}
+        </section>
+      ) : null}
+    </>
+  );
+}
 
+/**
+ * The task as its note, opened: the box that is theirs to tick, its name,
+ * when it is due, who gave it, its details, and its steps. The name is the
+ * header's `h1` too, read aloud there, so here it is drawn only.
+ */
+function OpenedNote({ page, tick }: { page: Ready; tick: PaperBox | null }) {
+  const { task } = page;
+  return (
+    <TaskNote
+      box={taskNoteBox(page)}
+      over={
+        tick ? <BoxPress box={tick} className="fr:top-1 fr:size-touch" /> : null
+      }
+      name={(at) => (
+        <p aria-hidden="true" className={at}>
+          {task.title}
+        </p>
+      )}
+      due={page.due}
+      urgent={page.dueUrgent}
+      late={page.late}
+      by={page.meta}
+      about={task.description}
+      labels={page.labels}
+      lines={page.moreTimeLines.map(({ text, tone }) => ({
+        text,
+        bad: tone === "danger",
+      }))}
+    >
+      {page.steps ? <TaskSteps taskId={task.id} steps={page.steps} /> : null}
+    </TaskNote>
+  );
+}
+
+/**
+ * Its steps (#7914): the assignee or an officer ticks one, and an officer
+ * (`tasks:manage`) adds and removes them. A paid write on hold leaves the
+ * boxes read only.
+ */
+function TaskSteps({
+  taskId,
+  steps,
+}: {
+  taskId: string;
+  steps: TaskPageSteps;
+}) {
+  const [typed, setTyped] = useState("");
+  const moves = useTaskStepMoves(taskId, steps, {
+    hold: usePaidWriteHold().hold,
+    failed: (error) =>
+      errorToast({ line: failureLine(error, TASK_PAGE_WORDS.stepFailed) }),
+    notify: toast,
+  });
+  return (
+    <NoteSteps
+      steps={steps.rows.map((step) => ({ ...step, key: step.id }))}
+      held={!moves.canTick}
+      onTick={(step) => moves.tick(step.key, !step.done)}
+      onRemove={
+        moves.canEdit
+          ? ({ key, title, done }) => moves.remove({ id: key, title, done })
+          : undefined
+      }
+      add={
+        moves.canAdd
+          ? {
+              typed,
+              placeholder: moves.placeholder,
+              onType: setTyped,
+              onAdd: () => {
+                if (moves.add(typed)) setTyped("");
+              },
+            }
+          : undefined
+      }
+    />
+  );
+}
+
+/**
+ * The assignee's own moves (R3Phones' member pages): the proof, then More
+ * time and Mark done, Mark done greyed until its proof is there; or Mark
+ * not done on their own completion an officer hasn't confirmed. An officer
+ * marking a member's task done for them gets the same proof and Mark done.
+ */
+function MyMoves({
+  page: { task, controls, sentBack },
+  draft,
+  onDraft,
+  proof,
+  hold,
+  onAskMore,
+}: {
+  page: Ready;
+  draft: TaskProofDraft<File>;
+  onDraft: (draft: TaskProofDraft<File>) => void;
+  proof: ReturnType<typeof useMarkDoneWithProof>;
+  hold: string | null;
+  onAskMore: () => void;
+}) {
   // Mark done is the assignee's: an officer looking in has Mark done for
   // them in the ⋯ instead (`markDoneForThem`).
   if (!controls.markDoneHere && !controls.reopen && !controls.askForMoreTime) {
@@ -570,14 +499,14 @@ function MyMoves({ page, onAskMore }: { page: Ready; onAskMore: () => void }) {
       {controls.markDoneHere ? (
         <ProofFields
           proofKind={task.proofKind}
-          sentBack={page.sentBack !== null}
+          sentBack={sentBack !== null}
           draft={draft}
-          onChange={setDraft}
+          onChange={onDraft}
         />
       ) : null}
       <div className="fr:flex fr:flex-wrap fr:gap-2">
         {controls.askForMoreTime ? (
-          <Button unmet={hold.hold} onClick={onAskMore}>
+          <Button unmet={hold} onClick={onAskMore}>
             {TASK_PAGE_WORDS.moreTime}
           </Button>
         ) : null}
@@ -585,7 +514,7 @@ function MyMoves({ page, onAskMore }: { page: Ready; onAskMore: () => void }) {
           <Button
             variant="main"
             pending={proof.sending}
-            unmet={hold.hold ?? proof.missing}
+            unmet={proof.unmet}
             onClick={() => void proof.markDone()}
           >
             {TASK_PAGE_WORDS.markDone}
@@ -594,8 +523,8 @@ function MyMoves({ page, onAskMore }: { page: Ready; onAskMore: () => void }) {
         {controls.reopen ? (
           <Button
             pending={proof.moving}
-            unmet={hold.hold}
-            onClick={() => void proof.reopen().catch(failed)}
+            unmet={hold}
+            onClick={() => void proof.reopen()}
           >
             <S.retry aria-hidden="true" />
             {TASK_PAGE_WORDS.reopen}

@@ -8,6 +8,7 @@ import {
   taskMarkDoneCheck,
 } from "@repo/validation";
 import { failureLine } from "./error-copy";
+import { taskTickBox, type PaperBox } from "./paper-box";
 import type { Notice } from "./use-failure-line";
 import { useMemberDisplayNames } from "./use-members";
 import { useNudgeTask } from "./use-task-nudges";
@@ -151,7 +152,7 @@ export const EMPTY_TASK_PROOF: TaskProofDraft<never> = {
 };
 
 /**
- * Mark done with its proof: `missing` greys it until the proof the task
+ * Mark done with its proof: `unmet` greys it until the proof the task
  * asks for is there, then its photos go up and the task is marked. `upload`
  * is the app's own; it answers `null` when it has already said why the
  * photos didn't go.
@@ -168,10 +169,16 @@ export function useMarkDoneWithProof<Photo>(
     upload,
     onDone,
     failed,
+    hold,
+    say,
   }: {
     upload: (photos: Photo[]) => Promise<string[] | null>;
     onDone: () => void;
     failed: Failed;
+    /** Why the chapter can't change anything now, else `null`. */
+    hold: string | null;
+    /** Says why the note's box can't be ticked yet. */
+    say: (line: string) => void;
   },
 ) {
   const task = page?.task ?? null;
@@ -186,36 +193,72 @@ export function useMarkDoneWithProof<Photo>(
     note: draft.note,
     photoCount: draft.photos.length,
   };
+  /** Why Mark done waits, else `null`. */
+  const unmet = hold ?? markDoneProblem(asks, proof);
+  const reopen = async () => {
+    try {
+      if (task) await moves.reopen(task);
+    } catch (error) {
+      failed(error);
+    }
+  };
+  const markDone = async () => {
+    const check = taskMarkDoneCheck(asks, proof);
+    if (!task || !check.ok || sending) return;
+    setSending(true);
+    try {
+      const photoPaths =
+        draft.photos.length > 0 ? await upload(draft.photos) : [];
+      if (photoPaths === null) return;
+      await moves.markDone(task, {
+        photoPaths,
+        link: check.proof.proofLink,
+        note: check.proof.completionNote,
+      });
+      onDone();
+    } catch (error) {
+      failed(error);
+    } finally {
+      setSending(false);
+    }
+  };
+  /** The same two moves as the box on the note, for whoever's task it is. */
+  const tick = ((): PaperBox | null => {
+    if (!page) return null;
+    const { task: own, mine, controls } = page;
+    const done = mine && controls.reopen;
+    if (!done && !controls.markDoneHere) return null;
+    const waits = done ? hold : unmet;
+    return taskTickBox(own.title, {
+      done,
+      track: done ? "task-page: untick" : "task-page: tick",
+      onPress: () => {
+        if (waits !== null) say(waits);
+        else if (!sending && !moves.pending)
+          void (done ? reopen() : markDone());
+      },
+    });
+  })();
   return {
     sending,
-    missing: markDoneProblem(asks, proof),
+    unmet,
     /** Mark done or Mark not done is on its way. */
     moving: moves.pending,
-    reopen: async () => {
-      if (task) await moves.reopen(task);
-    },
-    markDone: async () => {
-      const check = taskMarkDoneCheck(asks, proof);
-      if (!task || !check.ok || sending) return;
-      setSending(true);
-      try {
-        const photoPaths =
-          draft.photos.length > 0 ? await upload(draft.photos) : [];
-        if (photoPaths === null) return;
-        await moves.markDone(task, {
-          photoPaths,
-          link: check.proof.proofLink,
-          note: check.proof.completionNote,
-        });
-        onDone();
-      } catch (error) {
-        failed(error);
-      } finally {
-        setSending(false);
-      }
-    },
+    reopen,
+    markDone,
+    tick,
   };
 }
+
+/**
+ * How the box on a task's note stands: open while it is yours to do, ticked
+ * once it is done, and none on one somebody else still has to do.
+ */
+export const taskNoteBox = ({
+  task,
+  controls,
+}: Extract<TaskPage, { status: "ready" }>): "open" | "done" | null =>
+  task.isDone ? "done" : controls.markDoneHere ? "open" : null;
 
 /**
  * The main answer on a People row: Confirm on what was marked done, Approve
