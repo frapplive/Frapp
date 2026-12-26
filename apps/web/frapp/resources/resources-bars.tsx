@@ -10,9 +10,44 @@ import {
   SkeletonTicket,
 } from "../ui/states";
 
-/** Resources while it loads: its search over the last meeting and the files. */
+/** Resources while it loads: its search over what is under it. */
 export function ResourcesBars({ folder = false }: { folder?: boolean }) {
-  const files = (
+  return (
+    <>
+      <SkeletonControl size="large" className="fr:w-full" />
+      {folder ? (
+        <Skeleton label={RESOURCES_WORDS.loading} className="fr:shrink-0">
+          <FileBars />
+        </Skeleton>
+      ) : (
+        <ResourcesTopBars />
+      )}
+    </>
+  );
+}
+
+/** What is under the search on Resources' own page: the last meeting, the files. */
+export function ResourcesTopBars() {
+  return (
+    <Skeleton label={RESOURCES_WORDS.loading} className="fr:shrink-0">
+      <div className="fr:@container">
+        <div className="fr:grid fr:grid-cols-1 fr:items-start fr:gap-7 fr:@two-up:grid-cols-2">
+          <div className="fr:flex fr:flex-col fr:gap-1.5">
+            <SkeletonHeading />
+            <SkeletonTicket meeting />
+          </div>
+          <div className="fr:flex fr:flex-col fr:gap-1.5">
+            <SkeletonHeading />
+            <FileBars />
+          </div>
+        </div>
+      </div>
+    </Skeleton>
+  );
+}
+
+function FileBars() {
+  return (
     <Group>
       {Array.from({ length: 5 }, (_, row) => (
         <SkeletonRow
@@ -22,28 +57,5 @@ export function ResourcesBars({ folder = false }: { folder?: boolean }) {
         />
       ))}
     </Group>
-  );
-  return (
-    <>
-      <SkeletonControl size="large" className="fr:w-full" />
-      <Skeleton label={RESOURCES_WORDS.loading} className="fr:shrink-0">
-        {folder ? (
-          files
-        ) : (
-          <div className="fr:@container">
-            <div className="fr:grid fr:grid-cols-1 fr:items-start fr:gap-7 fr:@two-up:grid-cols-2">
-              <div className="fr:flex fr:flex-col fr:gap-1.5">
-                <SkeletonHeading />
-                <SkeletonTicket meeting />
-              </div>
-              <div className="fr:flex fr:flex-col fr:gap-1.5">
-                <SkeletonHeading />
-                {files}
-              </div>
-            </div>
-          </div>
-        )}
-      </Skeleton>
-    </>
   );
 }

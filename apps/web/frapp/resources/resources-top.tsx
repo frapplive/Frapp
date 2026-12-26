@@ -24,7 +24,7 @@ import { ClassGrid } from "../ui/class-card";
 import { MeetingStack } from "../ui/day-ticket";
 import { Group } from "../ui/row";
 import { LinkButton } from "../ui/section-header";
-import { EmptyLine, SkeletonClassCards, SkeletonTicket } from "../ui/states";
+import { EmptyLine, SkeletonClassCards } from "../ui/states";
 import { BackworkFailed } from "./backwork/backwork-failed";
 import { ClassLink } from "./backwork/class-link";
 import { BACKWORK_VIEW_PATH } from "./backwork/backwork-paths";
@@ -37,6 +37,7 @@ import {
   ResourceFileRow,
   ResourceFolderRow,
 } from "./resource-rows";
+import { ResourcesTopBars } from "./resources-bars";
 import { ResourcesEmpty } from "./resources-empty";
 import { Section, SectionLink } from "./section";
 
@@ -63,11 +64,14 @@ export function ResourcesTopView({
 }) {
   const now = useNowDate();
   const last = useLastMeeting(index, now);
-  const meeting = !!last.row || last.waiting;
+  // How tall its ticket is depends on what was said at it, so nothing stands
+  // under it until it is here.
+  if (last.waiting) return <ResourcesTopBars />;
+  const meeting = last.row;
   const files = isResourcesDayOne(index) ? (
     <ResourcesEmpty viewer={data.viewer} />
   ) : (
-    <Files index={index} data={data} menu={menu} meetingsApart={meeting} />
+    <Files index={index} data={data} menu={menu} meetingsApart={!!meeting} />
   );
   if (!meeting && !backwork) return files;
   return (
@@ -85,13 +89,9 @@ export function ResourcesTopView({
                 ) : undefined
               }
             >
-              {last.waiting || !last.row ? (
-                <SkeletonTicket meeting />
-              ) : (
-                <MeetingStack>
-                  <MeetingTicket row={last.row} index={index} menu={menu} />
-                </MeetingStack>
-              )}
+              <MeetingStack>
+                <MeetingTicket row={meeting} index={index} menu={menu} />
+              </MeetingStack>
             </Section>
           ) : null}
           {backwork ? <TopBackwork backwork={backwork} /> : null}

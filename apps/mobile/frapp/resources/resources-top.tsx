@@ -29,7 +29,7 @@ import { ClassStrip, PressedClassCard } from "../ui/class-card";
 import { MeetingStack } from "../ui/day-ticket";
 import { Group } from "../ui/row";
 import { LinkButton } from "../ui/section-header";
-import { EmptyLine, SkeletonClassCards, SkeletonTicket } from "../ui/states";
+import { EmptyLine, SkeletonClassCards } from "../ui/states";
 import { BackworkFailed } from "./backwork-failed";
 import { MeetingTicket } from "./meeting-ticket";
 import type { useResourceMenu } from "./resource-menu";
@@ -40,6 +40,7 @@ import {
   ResourceFolderRow,
   openPlace,
 } from "./resource-rows";
+import { ResourcesBars } from "./resources-bars";
 import { ResourcesEmpty } from "./resources-empty";
 import { Section } from "./section";
 
@@ -63,8 +64,10 @@ export function ResourcesTopView({
 }) {
   const now = useNowDate();
   const last = useLastMeeting(index, now);
-  const meeting = !!last.row || last.waiting;
-  const all = last.all;
+  // How tall its ticket is depends on what was said at it, so nothing stands
+  // under it until it is here.
+  if (last.waiting) return <ResourcesBars />;
+  const { row: meeting, all } = last;
   return (
     <View style={styles.page}>
       {meeting ? (
@@ -80,20 +83,21 @@ export function ResourcesTopView({
             ) : undefined
           }
         >
-          {last.waiting || !last.row ? (
-            <SkeletonTicket next />
-          ) : (
-            <MeetingStack>
-              <MeetingTicket row={last.row} index={index} menu={menu} />
-            </MeetingStack>
-          )}
+          <MeetingStack>
+            <MeetingTicket row={meeting} index={index} menu={menu} />
+          </MeetingStack>
         </Section>
       ) : null}
       {backwork ? <TopBackwork backwork={backwork} /> : null}
       {isResourcesDayOne(index) ? (
         <ResourcesEmpty viewer={data.viewer} />
       ) : (
-        <Files index={index} data={data} menu={menu} meetingsApart={meeting} />
+        <Files
+          index={index}
+          data={data}
+          menu={menu}
+          meetingsApart={!!meeting}
+        />
       )}
     </View>
   );
