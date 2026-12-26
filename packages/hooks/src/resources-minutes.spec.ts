@@ -9,11 +9,14 @@ import {
 import {
   MINUTES_LIST_WORDS,
   isMinutesPlace,
+  lastMeeting,
   minutesFilterRow,
+  minutesFound,
   minutesList,
-  minutesListTitle,
+  minutesMonths,
   minutesOpening,
   minutesOpeningWebHref,
+  minutesPlaceName,
   minutesRootPlace,
   minutesRowOpening,
   placeFromAddress,
@@ -33,6 +36,8 @@ const NAMES: Record<string, string> = {
   "user-jordan": "Jordan Ellis",
 };
 const nameFor = (id: string) => NAMES[id] ?? null;
+const colourOf = (id: string | null | undefined) =>
+  id === "type-exec" ? ("amber" as const) : ("plain" as const);
 
 /** R7Find's chapter: a Minutes folder with two series inside it. */
 function library() {
@@ -50,6 +55,8 @@ function library() {
       decision_count: 6,
       action_item_count: 18,
       gist: "Formal moved to the Saturday",
+      in_short: ["Formal moved to the Saturday", "Dues are due December 8"],
+      decided: ["Buy a new grill"],
     }),
     minutesDocument("m-23", "Minutes / Cabinet", {
       event_name: "Cabinet Meeting",
@@ -95,6 +102,7 @@ const meetings = [
     meeting_type: "exec",
     created_by: "user-tess",
     series_key: "series-exec",
+    event_type_id: "type-exec",
   }),
   meetingRow("m-17", {
     event_name: "Recruitment Committee",
@@ -150,22 +158,12 @@ function list(
     toWrite,
     viewerId: VIEWER,
     nameFor,
+    colourOf,
     now: NOW,
     filter: options.filter ?? "all",
     query: options.query ?? "",
   });
 }
-
-describe("minutesListTitle", () => {
-  it("puts the meeting's day in every title, the year only outside this one", () => {
-    expect(minutesListTitle("Chapter", day(10, 29), NOW)).toBe(
-      "Chapter, Sunday, November 29",
-    );
-    expect(minutesListTitle("Chapter", day(10, 30, 2025), NOW)).toBe(
-      "Chapter, Sunday, November 30, 2025",
-    );
-  });
-});
 
 describe("isMinutesPlace", () => {
   it("is the Minutes folder and its series folders, by key, never by name", () => {
@@ -174,6 +172,22 @@ describe("isMinutesPlace", () => {
     expect(isMinutesPlace(placeNamed("Minutes / Scans"))).toBe(false);
     expect(isMinutesPlace(placeNamed("Rush"))).toBe(false);
     expect(isMinutesPlace(null)).toBe(false);
+  });
+});
+
+describe("minutesPlaceName", () => {
+  it("calls the chapter's folder Meetings, unless an officer named it", () => {
+    const root = (name: string) =>
+      minutesPlaceName(
+        buildResourceIndex(
+          [folderRow(name, { minutes_series_key: "root" })],
+          [],
+        ).folders[0] as ResourcesPlace,
+      );
+    expect(root("Minutes")).toBe("Meetings");
+    expect(root("Meeting Minutes")).toBe("Meetings");
+    expect(root("Meeting notes")).toBe("Meeting notes");
+    expect(minutesPlaceName(placeNamed("Minutes / Chapter"))).toBe("Chapter");
   });
 });
 
@@ -214,48 +228,90 @@ describe("today's Minutes view's address (3C13)", () => {
 describe("minutesList", () => {
   it("flattens the series folders into one list, newest meeting first", () => {
     const result = list("Minutes");
-    expect(result.posted.map((row) => row.title)).toEqual([
-      "Chapter, Sunday, November 29",
-      "Cabinet Meeting, Monday, November 23",
-      "Recruitment Committee, Tuesday, November 17",
-      "Chapter, Sunday, November 30, 2025",
+    expect(
+      result.posted.map(({ day: on, title }) => [on.month, on.date, title]),
+    ).toEqual([
+      ["Nov", "29", "Chapter"],
+      ["Nov", "23", "Cabinet Meeting"],
+      ["Nov", "17", "Recruitment Committee"],
+      ["Nov", "30", "Chapter"],
     ]);
   });
 
-  it("says what each holds, in the minutes rows' own words", () => {
+  it("says what happened in a few lines, or else what the minutes hold", () => {
     const [nov29, nov23, nov17, old] = list("Minutes").posted;
-    expect(nov29!.meta).toBe("6 decisions · 18 action items");
-    expect(nov23!.meta).toBe("Recorded · 3 decisions · 9 action items");
-    expect(nov17!.meta).toBe("1 action item");
-    expect(old!.meta).toBe("");
+    expect(nov29).toMatchObject({
+      line: null,
+      points: ["Formal moved to the Saturday", "Dues are due December 8"],
+    });
+    expect(nov23!.line).toBe("Recorded · 3 decisions · 9 action items");
+    expect(nov17!.line).toBe("1 action item");
+    expect(old!.line).toBeNull();
   });
 
-  it("puts drafts and meetings with none under Drafts, newest first", () => {
+  it("shows the gist alone from a server that sends no lines", () => {
+    const index = library();
+    const [doc] = index.documents;
+    const minutes: Record<string, unknown> = { ...doc!.minutes! };
+    delete minutes.in_short;
+    delete minutes.decided;
+    const [row] = minutesFound(
+      [{ ...doc!, minutes: minutes as never }],
+      new Map(),
+      { colourOf, now: NOW, query: "" },
+    );
+    expect(row!.points).toEqual(["Formal moved to the Saturday"]);
+  });
+
+  it("says a ticket aloud with its day written out, its year only outside this one", () => {
+    const [nov29, , , old] = list("Minutes").posted;
+    expect(nov29!.label).toBe(
+      "Chapter, Sunday, November 29, Formal moved to the Saturday, Dues are due December 8",
+    );
+    expect(old!.label).toBe("Chapter, Sunday, November 30, 2025");
+  });
+
+  it("gives posted minutes their event's type's colour, and a draft none", () => {
+    const result = list("Minutes");
+    expect(result.posted.map((row) => row.color)).toEqual([
+      "plain",
+      "amber",
+      "plain",
+      "plain",
+    ]);
+    const typed = meetings.map((meeting) => ({
+      ...meeting,
+      event_type_id: "type-exec",
+    }));
+    expect(
+      list("Minutes", { meetings: typed }).notPosted.map((row) => row.color),
+    ).toEqual(["plain", "plain"]);
+  });
+
+  it("puts drafts and meetings with none under what is being written, newest first", () => {
     const result = list("Minutes");
     expect(
-      result.notPosted.map((row) => [row.kind, row.title, row.meta]),
+      result.notPosted.map((row) => [row.kind, row.title, row.line]),
     ).toEqual([
-      [
-        "to-write",
-        "Recruitment Committee, Tuesday, December 1",
-        MINUTES_LIST_WORDS.noMinutesYet,
-      ],
-      [
-        "draft",
-        "Cabinet Meeting, Monday, November 30",
-        "Tess Vaughn is drafting",
-      ],
+      ["to-write", "Recruitment Committee", MINUTES_LIST_WORDS.noMinutesYet],
+      ["draft", "Cabinet Meeting", "Tess Vaughn is drafting"],
     ]);
   });
 
   it("keeps a member's own draft in their words", () => {
     const own = meetings.map((meeting) =>
-      meeting.id === "m-30" ? { ...meeting, created_by: VIEWER } : meeting,
+      meeting.id === "m-30"
+        ? { ...meeting, created_by: VIEWER, decision_count: 2 }
+        : meeting,
     );
     const draft = list("Minutes", { meetings: own }).notPosted.find(
       (row) => row.kind === "draft",
     );
-    expect(draft?.meta).toBe("Drafting");
+    expect(draft).toMatchObject({ line: "Drafting", mine: true });
+    const theirs = list("Minutes").notPosted.find(
+      (row) => row.kind === "draft",
+    );
+    expect(theirs).toMatchObject({ mine: false });
   });
 
   it("lists only what the member's library holds: a hidden row stays hidden", () => {
@@ -274,6 +330,7 @@ describe("minutesList", () => {
       toWrite: [],
       viewerId: VIEWER,
       nameFor,
+      colourOf,
       now: NOW,
       filter: "all",
       query: "",
@@ -333,13 +390,22 @@ describe("minutesList", () => {
     expect(exec.counts).toEqual(result.counts);
   });
 
-  it("searches the title and the gist only", () => {
+  it("searches the name, the day, the lines and the decisions only", () => {
     expect(
       list("Minutes", { query: "november 29" }).posted.map((row) => row.key),
     ).toEqual(["posted:m-29"]);
     expect(
       list("Minutes", { query: "formal" }).posted.map((row) => row.key),
     ).toEqual(["posted:m-29"]);
+    // Found by a line or a decision, the ticket shows that one alone.
+    expect(list("Minutes", { query: "dues" }).posted[0]!.points).toEqual([
+      "Dues are due December 8",
+    ]);
+    expect(list("Minutes", { query: "grill" }).posted[0]!.points).toEqual([
+      "Decided: Buy a new grill",
+    ]);
+    // Words from its name and one of its lines together still find it.
+    expect(list("Minutes", { query: "chapter grill" }).posted).toHaveLength(1);
     expect(list("Minutes", { query: "budget" }).posted).toEqual([]);
     // The meta line's words are not searched.
     expect(list("Minutes", { query: "recorded" }).posted).toEqual([]);
@@ -354,6 +420,64 @@ describe("minutesList", () => {
         (row) => row.kind === "posted" && row.eventId === null,
       ),
     ).toBe(true);
+  });
+});
+
+describe("minutesMonths", () => {
+  it("puts tickets under their month, its year only outside this one", () => {
+    const { posted } = list("Minutes");
+    expect(
+      minutesMonths(posted, NOW).map(({ month, count, rows }) => [
+        month,
+        count,
+        rows.length,
+      ]),
+    ).toEqual([
+      ["November", 3, 3],
+      ["November 2025", 1, 1],
+    ]);
+  });
+
+  it("cuts a long list and still counts the whole of the month it cuts in", () => {
+    const { posted } = list("Minutes");
+    expect(
+      minutesMonths(posted, NOW, 2).map(({ month, count, rows }) => [
+        month,
+        count,
+        rows.length,
+      ]),
+    ).toEqual([["November", 3, 2]]);
+  });
+});
+
+describe("lastMeeting", () => {
+  const last = (index: ReturnType<typeof library>) =>
+    lastMeeting({
+      index,
+      meetings,
+      viewerId: VIEWER,
+      nameFor,
+      colourOf,
+      now: NOW,
+    });
+
+  it("is the newest posted meeting, wherever its minutes are filed", () => {
+    expect(last(library())?.key).toBe("posted:m-29");
+  });
+
+  it("is the newest draft while none are posted, and else nothing", () => {
+    const none = buildResourceIndex([folderRow("Rush")], []);
+    expect(last(none)?.key).toBe("draft:m-30");
+    expect(
+      lastMeeting({
+        index: none,
+        meetings: undefined,
+        viewerId: VIEWER,
+        nameFor,
+        colourOf,
+        now: NOW,
+      }),
+    ).toBeNull();
   });
 });
 

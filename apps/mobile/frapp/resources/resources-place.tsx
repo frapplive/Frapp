@@ -3,20 +3,18 @@ import { StyleSheet, Text, View } from "react-native";
 import { router } from "expo-router";
 import {
   RESOURCES_WORDS,
+  isMinutesPlace,
   movableFiles,
   placeAudience,
-  documentChangedAt,
+  minutesPlaceName,
   resourceAudienceOpen,
-  resourceFileRowMeta,
   resourceFolderLine,
   mayUploadHere,
   resourcePath,
-  useNowDate,
   type ResourceDocumentRow,
   type ResourcesData,
   type ResourcesPlace,
 } from "@repo/hooks";
-import { fileKind } from "@repo/hooks/document-library";
 import { asRoute } from "@/lib/href";
 import { color, size, space, text } from "@repo/theme/phone";
 import { Button } from "../ui/button";
@@ -49,13 +47,13 @@ function PlacePath({ place }: { place: ResourcesPlace }) {
   );
   return (
     <View style={styles.path} accessibilityRole="toolbar">
-      {step(RESOURCES_WORDS.documents, null)}
+      {step(RESOURCES_WORDS.resources, null)}
       {steps.map((at) => (
         <Fragment key={at.key}>
           <Text style={styles.slash} importantForAccessibility="no">
             /
           </Text>
-          {step(at.label, at.key)}
+          {step(minutesPlaceName(at), at.key)}
         </Fragment>
       ))}
     </View>
@@ -76,16 +74,19 @@ export function ResourcesPlaceHead({
   data: ResourcesData;
 }) {
   const audience = placeAudience(place, data.audience);
+  const open = !place.folder || resourceAudienceOpen(place.folder.who_can_see);
+  // All the meetings are a page of Resources, not a folder in it: only who
+  // they are for is said, where that isn't everyone.
+  const all = isMinutesPlace(place) && resourcePath(place).length === 1;
+  if (all && open) return null;
   return (
     <View style={styles.head}>
-      <PlacePath place={place} />
+      {all ? null : <PlacePath place={place} />}
       <View style={styles.factsLine}>
         {/* The lock, or the open mark on a folder open to everyone (#7891). */}
-        {place.folder ? (
-          <AudienceMark open={resourceAudienceOpen(place.folder.who_can_see)} />
-        ) : null}
+        {place.folder ? <AudienceMark open={open} /> : null}
         <Text style={styles.facts}>
-          {resourceFolderLine(place.facts, audience)}
+          {all ? audience : resourceFolderLine(place.facts, audience)}
         </Text>
       </View>
     </View>
@@ -110,7 +111,6 @@ export function ResourcesPlaceList({
   selecting?: boolean;
   onDoneSelecting?: () => void;
 }) {
-  const now = useNowDate();
   const index = data.index!;
   if (selecting) {
     return (
@@ -151,7 +151,6 @@ export function ResourcesPlaceList({
         <ResourceFileRow
           key={doc.id}
           doc={doc}
-          meta={resourceFileRowMeta(fileKind(doc), documentChangedAt(doc), now)}
           entries={menu.fileEntries(index, doc)}
           onOpen={() => menu.openFile(doc)}
         />

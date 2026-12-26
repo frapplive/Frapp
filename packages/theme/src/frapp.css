@@ -335,6 +335,10 @@
   --spacing-ticket-tear-next: 20px;
   --spacing-ticket-picture: 78px;
   --spacing-ticket-picture-next: 98px;
+  --spacing-ticket-day: 72px;
+  --spacing-ticket-day-tall: 136px;
+  --spacing-ticket-day-stub: 4.25rem;
+  --spacing-ticket-column: 680px;
   --spacing-ticket-end: 84px;
   --spacing-ticket-end-picture: 92px;
   --spacing-ticket-end-picture-room: 112px;
@@ -344,6 +348,10 @@
   --spacing-task-stub: 56px;
   --spacing-task-stub-small: 36px;
   --spacing-task-take: 76px;
+  --spacing-class-card: 104px;
+  --spacing-class-card-wide: 148px;
+  --spacing-file-tile: 2.25rem;
+  --spacing-file-tile-tall: 2.75rem;
   --spacing-crest-glow: 48px;
   --spacing-crest-glow-large: 150px;
   --spacing-status-choice: 92px;
@@ -409,6 +417,7 @@
   --container-bubble-wide: 640px;
   --container-property-fold: 300px;
   --container-answers-fold: 240px;
+  --container-three-up: 400px;
   --container-ticket-wide: 560px;
   --container-ticket-narrow: 300px;
   --container-photos-wide: 560px;
@@ -457,6 +466,10 @@
   --text-hour-large--line-height: 2.5rem;
   --text-hour-large--font-weight: 700;
   --text-hour-large--letter-spacing: -0.045em;
+  --text-date: 1.75rem;
+  --text-date--line-height: 1.875rem;
+  --text-date--font-weight: 700;
+  --text-date--letter-spacing: -0.035em;
   --text-answer: 1.0625rem;
   --text-answer--line-height: 1.625rem;
   --text-answer--font-weight: 400;

@@ -577,6 +577,18 @@ export class DocumentMinutesDto {
     description: "The TL;DR's first line",
   })
   gist: string | null;
+  @ApiProperty({
+    type: [String],
+    description:
+      "The TL;DR's first lines, four at most, each with its bullet taken off and cut at 140 characters",
+  })
+  in_short: string[];
+  @ApiProperty({
+    type: [String],
+    description:
+      'What the meeting decided, twelve at most: each decision’s headline, else its words, cut at 140 characters',
+  })
+  decided: string[];
 }
 
 /**

@@ -15,7 +15,7 @@ import { Group } from "../../ui/row";
 import { SectionHeader } from "../../ui/section-header";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../../ui/states";
 import { S } from "../../ui/symbol";
-import { ResourceRow } from "../resource-rows";
+import { MenuRow } from "../resource-rows";
 import {
   TaxonomyDeleteDialog,
   TaxonomyMergeDialog,
@@ -32,8 +32,8 @@ type Open =
   | null;
 
 /**
- * An admin's clean-up list over the Backwork view (#7713), at
- * `/documents?view=backwork&panel=cleanup`, opened from the view's "...":
+ * An admin's clean-up list over Backwork (#7713), at
+ * `/documents?view=backwork&panel=cleanup`, opened from its header:
  * every named course, whose menu renames it and deletes its name and
  * nicknames (§ Course Names; its files keep their number), then every
  * department and professor uploads made, each a row saying how many files
@@ -108,7 +108,10 @@ export function BackworkCleanupPane({
             : BACKWORK_WORDS.rename,
         icon: <S.edit />,
         onSelect: () =>
-          setOpen({ kind: "rename", target: { ...target, current: row.current } }),
+          setOpen({
+            kind: "rename",
+            target: { ...target, current: row.current },
+          }),
         ...write,
       },
       {
@@ -134,8 +137,9 @@ export function BackworkCleanupPane({
           <EmptyLine>{BACKWORK_WORDS.noneYet}</EmptyLine>
         ) : (
           rows.map((row) => (
-            <ResourceRow
+            <MenuRow
               key={row.id}
+              name={row.label}
               entries={entries(row)}
               lead={
                 <Face name={row.label} shape="thing" size="medium">
@@ -177,7 +181,11 @@ export function BackworkCleanupPane({
     body = (
       <>
         {lists.courses.length > 0
-          ? section(BACKWORK_WORDS.courses, lists.courses, <S.study aria-hidden="true" />)
+          ? section(
+              BACKWORK_WORDS.courses,
+              lists.courses,
+              <S.study aria-hidden="true" />,
+            )
           : null}
         {section(
           BACKWORK_WORDS.departments,

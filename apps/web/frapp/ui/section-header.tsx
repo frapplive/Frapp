@@ -20,12 +20,15 @@ export function SectionHeader({
   title,
   count,
   countTone,
+  size = "label",
   action,
   folded,
   onFoldedChange,
   className,
 }: {
   title: string;
+  /** `title` on a page made of parts, each with headings of its own under it. */
+  size?: keyof typeof TITLE_CLASSES;
   /** "4 people · 1 done", or a number. */
   count?: ReactNode;
   /** A count that asks for action, in the warning colour: "Suggested tasks 5". */
@@ -60,7 +63,9 @@ export function SectionHeader({
           </button>
         </h2>
       ) : (
-        <h2 className="fr:m-0 fr:text-label fr:font-semibold">{title}</h2>
+        <h2 className={cn("fr:m-0 fr:font-semibold", TITLE_CLASSES[size])}>
+          {title}
+        </h2>
       )}
       {count !== undefined && count !== null ? (
         <span
@@ -75,6 +80,11 @@ export function SectionHeader({
     </div>
   );
 }
+
+const TITLE_CLASSES = {
+  label: "fr:text-label",
+  title: "fr:text-title fr:text-text",
+} as const;
 
 const LINK_TONE_CLASSES = {
   plain: "fr:text-accent-text fr:hover:underline",

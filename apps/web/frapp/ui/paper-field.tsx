@@ -10,7 +10,8 @@ const PAPER_FIELD_CLASS =
 
 /** The ink on each, and the quieter one of what isn't typed yet. */
 const PEN_CLASSES = {
-  sheet: "fr:caret-paper-ink fr:placeholder:text-paper-ink-muted",
+  end: "fr:caret-paper-ink fr:placeholder:text-paper-ink-muted",
+  ticket: "fr:caret-paper-ink-light fr:placeholder:text-paper-ink-light",
   task: "fr:caret-paper-ink-light fr:placeholder:text-paper-ink-light-muted",
 } as const;
 
@@ -21,7 +22,7 @@ const PEN_CLASSES = {
  */
 export function PaperField({
   at: atClass,
-  on = "sheet",
+  on = "end",
   breaks = false,
   value,
   onChange,
@@ -34,7 +35,7 @@ export function PaperField({
   "value" | "onChange" | "rows" | "className" | "aria-label"
 > & {
   at: string;
-  /** A white sheet, or a task's dark card. */
+  /** An event's bright end, its dark rest, or a task's dark card. */
   on?: keyof typeof PEN_CLASSES;
   /** Enter starts a new line. */
   breaks?: boolean;

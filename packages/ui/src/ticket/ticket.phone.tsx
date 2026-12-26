@@ -1,13 +1,13 @@
 import { Text, useWindowDimensions, View } from "react-native";
-import Svg, { Line, Path, Rect } from "react-native-svg";
 import { size as sizes } from "@repo/theme/phone";
 import { container } from "@repo/theme/tokens";
 import { Details } from "../detail/detail.phone";
 import { Picture } from "../drawing/drawing.phone";
 import { Label } from "../label/label.phone";
 import { phoneLook } from "../look/phone";
+import { Tear } from "../tear/tear.phone";
 import { ticketLook } from "./ticket.look";
-import { TEAR, ticketPicks, type TicketProps } from "./ticket.model";
+import { ticketPicks, type TicketProps } from "./ticket.model";
 
 const ui = phoneLook(ticketLook);
 
@@ -35,35 +35,7 @@ export function Ticket(props: TicketProps) {
         ) : null}
         {under ? <Text {...ui("under", { size, state })}>{under}</Text> : null}
       </View>
-      <View {...ui("tear", { size })}>
-        <Svg viewBox={TEAR.box} {...ui("bite", { size })}>
-          <Path d={TEAR.stub} {...ui("tearStub", stub)} />
-          <Path d={TEAR.body} {...ui("tearBody", { cut })} />
-        </Svg>
-        <View {...ui("seam")}>
-          <Svg {...ui("line")}>
-            <Rect width="50%" height="100%" {...ui("tearStub", stub)} />
-            <Rect
-              x="50%"
-              width="50%"
-              height="100%"
-              {...ui("tearBody", { cut })}
-            />
-            <Line
-              x1="50%"
-              x2="50%"
-              y2="100%"
-              strokeWidth={2}
-              strokeDasharray={TEAR.holes}
-              {...ui("holes")}
-            />
-          </Svg>
-        </View>
-        <Svg viewBox={TEAR.box} {...ui("bite", { size })}>
-          <Path d={TEAR.stubBottom} {...ui("tearStub", stub)} />
-          <Path d={TEAR.bodyBottom} {...ui("tearBody", { cut })} />
-        </Svg>
-      </View>
+      <Tear stub={stub} body={cut} size={size} />
       <View {...ui("body", { cut, size, name })}>
         {drawn ? (
           <View {...ui("picture", { size, state })}>
@@ -85,7 +57,7 @@ export function Ticket(props: TicketProps) {
             <Label {...label} on={next ? undefined : "ticket"} />
           </View>
         ) : null}
-        {details?.length ? <Details details={details} /> : null}
+        {details?.length ? <Details details={details} on="ticket" /> : null}
       </View>
     </View>
   );

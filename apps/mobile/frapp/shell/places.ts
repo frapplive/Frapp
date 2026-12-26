@@ -504,8 +504,18 @@ export function resourcesPath(key: string | null): string {
  */
 export const RESOURCES_TYPE_PARAM = DOCUMENTS_TYPE_PARAM;
 
-/** Resources' name for the view it opens on: `backwork`, as web's `?view=`. */
+/** Resources' names for Backwork (`view=backwork`) and one class in it, web's own. */
 export const RESOURCES_VIEW_PARAM = WEB_ADDRESS_PARAMS.documents.view;
+export const RESOURCES_CLASS_PARAM = WEB_ADDRESS_PARAMS.documents.class;
+export const RESOURCES_BACKWORK_VIEW = "backwork";
+
+/** Backwork, or one class in it by its key (`backworkClassKey`). */
+export function backworkPath(classKey?: string): string {
+  const path = `${PLACE_PATHS.resources}?${RESOURCES_VIEW_PARAM}=${RESOURCES_BACKWORK_VIEW}`;
+  return classKey
+    ? `${path}&${RESOURCES_CLASS_PARAM}=${encodeURIComponent(classKey)}`
+    : path;
+}
 
 /** Resources standing in the Minutes folder, for a hand-off from today's routes. */
 export const RESOURCES_MINUTES_PATH = `${PLACE_PATHS.resources}?${RESOURCES_TYPE_PARAM}=${MINUTES_TYPE_PARAM_VALUE}`;

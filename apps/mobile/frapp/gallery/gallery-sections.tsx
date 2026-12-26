@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ComponentProps } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import {
   CONTROL_WORDS,
@@ -7,13 +7,20 @@ import {
   rushRatingStars,
   TOAST_UNDO_WORD,
 } from "@repo/validation";
+import { paper } from "@repo/theme/paper";
 import { color, radius, size, space, text } from "@repo/theme/phone";
+import { ClassCard } from "@repo/ui/phone/class-card";
+import { DayTicket } from "@repo/ui/phone/day-ticket";
 import { EventTicket } from "@repo/ui/phone/event-ticket";
+import { FileTile } from "@repo/ui/phone/file-tile";
 import { PaperChip } from "@repo/ui/phone/paper-chip";
 import { OpenedTask, TaskCard, TaskStep } from "@repo/ui/phone/task-card";
 import { Ticket } from "@repo/ui/phone/ticket";
 import { Wall, WallDay, WallWeek } from "@repo/ui/phone/wall";
+import { classCardStates } from "@repo/ui/states/class-card";
+import { dayTicketStates } from "@repo/ui/states/day-ticket";
 import { eventTicketStates } from "@repo/ui/states/event-ticket";
+import { fileTileStates } from "@repo/ui/states/file-tile";
 import { paperChipStates } from "@repo/ui/states/paper-chip";
 import {
   openedTaskStates,
@@ -397,6 +404,13 @@ const AGENDA_SAMPLE = [
   { key: "a4", text: "Quiet hours during finals", meta: "Added by you" },
 ];
 
+/** What a sample file's tile says: its letters, or the app's own mark. */
+function tileSays({ says }: ComponentProps<typeof FileTile>) {
+  return typeof says === "string"
+    ? says
+    : { mark: <Symbol name="document" tint={paper.ink} /> };
+}
+
 function GallerySortable({ say }: { say: Say }) {
   const [rows, setRows] = useState(AGENDA_SAMPLE);
   return (
@@ -457,6 +471,10 @@ function GallerySortable({ say }: { say: Say }) {
 }
 
 const TYPE_CHIP = paperChipStates["a type to pick"]!.props;
+/** The chips that go on a ticket: the rest are a name card's. */
+const TICKET_CHIPS = Object.entries(paperChipStates).filter(
+  ([, drawn]) => drawn.props.on === "ticket",
+);
 const NEW_EVENT = eventTicketStates["a new one, with no type yet"]!.props;
 
 export function Lists({ say }: { say: Say }) {
@@ -528,6 +546,28 @@ export function Lists({ say }: { say: Say }) {
           )}
         </Stack>
       </Section>
+      <Section title="Meeting, class and file">
+        <Stack>
+          {Object.entries(dayTicketStates).map(([state, { props }]) => (
+            <View key={state} style={styles.ticket}>
+              <DayTicket {...props} />
+              <Note>{state}</Note>
+            </View>
+          ))}
+          {Object.entries(classCardStates).map(([state, { props }]) => (
+            <View key={state} style={styles.ticket}>
+              <ClassCard {...props} />
+              <Note>{state}</Note>
+            </View>
+          ))}
+          {Object.entries(fileTileStates).map(([state, { props }]) => (
+            <View key={state} style={styles.ticket}>
+              <FileTile {...props} says={tileSays(props)} />
+              <Note>{state}</Note>
+            </View>
+          ))}
+        </Stack>
+      </Section>
       <Section title="Event ticket">
         <Stack>
           {Object.entries(eventTicketStates).map(
@@ -541,7 +581,7 @@ export function Lists({ say }: { say: Say }) {
                 <EventTicket
                   {...props}
                   menu={menu && corner}
-                  readers={readers && <PaperChip word="Everyone" />}
+                  readers={readers && <PaperChip word="Everyone" on="ticket" />}
                 >
                   {children && <PaperChip {...TYPE_CHIP} />}
                 </EventTicket>
@@ -589,7 +629,7 @@ export function Lists({ say }: { say: Say }) {
         <Stack>
           <EventTicket {...NEW_EVENT}>
             <View style={styles.chips}>
-              {Object.entries(paperChipStates).map(([state, { props }]) => (
+              {TICKET_CHIPS.map(([state, { props }]) => (
                 <PaperChip key={state} {...props} />
               ))}
             </View>

@@ -266,9 +266,9 @@ export function Row({
   /** One line: the facts people decide by, in the same order on both apps. */
   meta?: ReactNode;
   /**
-   * A planned second line under the meta, cut to one line: what a meeting's
-   * minutes said (#5680). It is a line of its own, never a wrapped meta, so
-   * a long name never breaks the row. Most rows have none.
+   * A planned second line under the meta, cut to one line: whose
+   * suggestion it is. It is a line of its own, never a wrapped meta, so a
+   * long name never breaks the row. Most rows have none.
    */
   detail?: ReactNode;
   trailing?: ReactNode;

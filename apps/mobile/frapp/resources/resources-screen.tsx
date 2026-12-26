@@ -3,13 +3,15 @@ import { router } from "expo-router";
 import { StyleSheet, View } from "react-native";
 import {
   RESOURCES_WORDS,
+  MINUTES_LIST_WORDS,
   backworkViewer,
   isMinutesPlace,
-  isResourcesDayOne,
   mayUploadDocuments,
+  minutesPlaceName,
   movableFiles,
   placeFromAddress,
   resourcesViews,
+  useBackworkLibrary,
   useMinutesList,
   useNowDate,
   useResourceSearchLibrary,
@@ -21,11 +23,9 @@ import {
   minutesFilterRows,
   resourcesHeaderActions,
   resourcesHeaderEntries,
-  resourcesViewOptions,
-  type ResourcesHeaderAction,
-  type ResourcesView,
 } from "@repo/hooks/resources-page-model";
 import { SHELL_PLACE_NAMES } from "@repo/validation";
+import { space } from "@repo/theme/phone";
 import { asRoute } from "@/lib/href";
 import { usePaidWriteHold } from "../chat/chapter-modules";
 import { resourceUploadPath } from "../shell/places";
@@ -33,220 +33,209 @@ import { ReadOnlyRow } from "../shell/read-only-row";
 import { useShellAccess } from "../shell/use-shell-access";
 import { ActiveFilterChips } from "../ui/active-filter-chips";
 import type { BarSearch } from "../ui/bar-middle";
-import type { MenuEntry } from "../ui/menu";
-import type { SymbolName } from "../ui/symbol";
-import { useBackworkView } from "./backwork-view";
-import { DriveStatusButton } from "./drive-status";
-import { size, space } from "@repo/theme/phone";
-import { ResourcesBars } from "./resources-bars";
 import { Header } from "../ui/header";
+import type { MenuEntry } from "../ui/menu";
 import { Screen } from "../ui/screen";
 import { LinkButton } from "../ui/section-header";
 import { EmptyLine, ErrorCard } from "../ui/states";
+import { ViewWord } from "../ui/view-word";
+import { useBackworkMenu } from "./backwork-rows";
+import { BackworkScreen } from "./backwork-screen";
+import { DriveStatusButton } from "./drive-status";
 import { useResourceMenu } from "./resource-menu";
 import { openPlace } from "./resource-rows";
-import { ResourcesEmpty } from "./resources-empty";
+import { ResourcesBars } from "./resources-bars";
 import { ResourcesMinutes } from "./resources-minutes";
 import { ResourcesPlaceHead, ResourcesPlaceList } from "./resources-place";
 import { ResourcesSearch } from "./resources-search";
-import { ViewWord } from "../ui/view-word";
 import { ResourcesTopView } from "./resources-top";
 
-/** Each header action's symbol: web's `resources-page.tsx`. */
-const HEADER_SYMBOLS: Record<ResourcesHeaderAction, SymbolName> = {
-  "new-folder": "newFolder",
-  "new-minutes": "minutes",
-  "clean-up": "tool",
-};
-
 /**
- * Resources on the phone (3C3, #7295; boards R4Phones, R4Phones2,
- * R4Phones3): web's `resources/resources-page.tsx`, pushed from the
- * Chapter tab. At the top, Documents and Backwork under the title, then
- * the field, Pinned, Changed lately and the folders. A place is its own
- * screen, pushed over the one it was opened from (`?folder=<key>`), with
- * the folder's name as the title and the path under it, so Back steps out.
- * What each part lists is worked out once for both apps
- * (`@repo/hooks/resources-view`). Backwork is the second view, for whoever
- * may browse it (`resourcesViews`; 3C12, #7304, `backwork-view.tsx`).
+ * Resources on the phone, web's `resources/resources-page.tsx`: one page of
+ * the last meeting, the classes and the files, and a page of its own, pushed
+ * so Back steps out, for a folder (`?folder=<key>`), the meetings (the
+ * Minutes folder), Backwork (`?view=backwork`) and one class (`&class=`).
+ * What each lists is worked out once for both apps (`@repo/hooks`).
  *
- * The Minutes folder and a series folder in it are one dated list, as on
- * web (3C10 + 3B10, #7302 and #7284; R7Find, `resources-minutes.tsx`), with
- * its All | Chapter | Exec | Committees in the header's Filter. Today's
- * Minutes view (`type=minutes`, a hand-off from today's `documents` or
- * `minutes` route; 3C13, #7305) stands in the Minutes folder
- * (`placeFromAddress`), every series in its one list.
+ * A member with Backwork and no documents opens on Backwork.
  */
-
 export function ResourcesScreen({
   folder,
   type = null,
-  opensOn,
+  backwork = false,
+  classKey = null,
 }: {
   folder: string | null;
   type?: string | null;
-  /** The view a link asked for; with none, the one it was left on (#8644). */
-  opensOn?: ResourcesView;
+  backwork?: boolean;
+  classKey?: string | null;
 }) {
   const { access } = useShellAccess();
   const views = resourcesViews(access);
+  const only = !views.includes("documents");
+  if (views.includes("backwork") && (backwork || only)) {
+    return (
+      <BackworkScreen
+        title={
+          only && !backwork
+            ? SHELL_PLACE_NAMES.resources
+            : RESOURCES_WORDS.backwork
+        }
+        classKey={classKey}
+      />
+    );
+  }
+  return (
+    <LibraryScreen
+      folder={folder}
+      type={type}
+      hasBackwork={views.includes("backwork")}
+    />
+  );
+}
+
+function LibraryScreen({
+  folder,
+  type,
+  hasBackwork,
+}: {
+  folder: string | null;
+  type: string | null;
+  hasBackwork: boolean;
+}) {
+  const { access } = useShellAccess();
   const { hold, chatOnly } = usePaidWriteHold();
-  const data = useResourcesData({ enabled: views.includes("documents") });
+  const data = useResourcesData();
   const library = useResourceSearchLibrary(data.index);
   const now = useNowDate();
-  // How each is left is how it is found again (#8644): the view, and in each
-  // place what was typed and which minutes show.
-  const [picked, setView] = useKeptView<ResourcesView | null>(
-    "resources:view",
-    null,
-    folder !== null || type !== null ? "documents" : opensOn,
-  );
-  // The view picked, while this member still has it; else their first.
-  const view: ResourcesView =
-    picked && views.includes(picked) ? picked : views[0]!;
-  const backwork = useBackworkView({
-    on: view === "backwork",
-    viewer: backworkViewer(access.permissions),
+  const atTop = folder === null && type === null;
+  const backwork = useBackworkLibrary(hasBackwork && atTop);
+  const backworkMenu = useBackworkMenu(
+    backworkViewer(access.permissions),
+    backwork.coursesReady,
     hold,
-  });
+  );
+  // How each place is left is how it is found again (#8644): what was typed,
+  // and which minutes show.
   const placeAddress = `${folder ?? ""}\u0000${type ?? ""}`;
   const [typed, setTyped] = useKeptView(`resources:${placeAddress}:search`, "");
   const query = useDeferredValue(typed);
   const place = data.index
     ? placeFromAddress(data.index, folder, type)
     : undefined;
-  // A folder's own page before its library is read: still not the top, so it
-  // offers no Backwork that its page couldn't be left from once it opens.
-  const placeUnread = !data.index && (folder !== null || type !== null);
   const menu = useResourceMenu(data, place?.key ?? null);
-  // Select mode in this place, for a Move of several files (3C6, #7298).
+  // Select mode in this place, for a Move of several files.
   const [selecting, setSelecting] = useState(false);
-  // The Minutes folder's dated list (R7Find), null anywhere else.
   const [minutesFilter, setMinutesFilter] = useKeptView<MinutesListFilter>(
     `resources:${placeAddress}:minutes`,
     "all",
   );
-  const {
-    list: minutesList,
-    reads: minutesReads,
-    reread: rereadMinutes,
-  } = useMinutesList({
+  const minutes = useMinutesList({
     place: place ?? null,
     filter: minutesFilter,
     query,
     now,
   });
   const minutesFilters = minutesFilterRows(
-    minutesList,
+    minutes.list,
     minutesFilter,
     setMinutesFilter,
   );
-  const mayUpload = mayUploadDocuments(data.viewer);
+  const meetings = !!place && isMinutesPlace(place);
 
   let body;
   let search: BarSearch | null = null;
-  if (view === "backwork") {
-    body = backwork.body;
-  } else if (data.failed) {
+  if (data.failed) {
     body = (
-      <View style={styles.inset}>
-        <ErrorCard
-          title={RESOURCES_WORDS.cantLoad}
-          error={data.error}
-          retrying={data.retrying}
-          onRetry={data.retry}
-        />
-      </View>
+      <ErrorCard
+        title={RESOURCES_WORDS.cantLoad}
+        error={data.error}
+        retrying={data.retrying}
+        onRetry={data.retry}
+      />
     );
   } else if (!data.index) {
-    body = <ResourcesBars />;
+    body = <ResourcesBars folder={!atTop} />;
   } else if (place === null) {
     body = (
       <EmptyLine
         line={RESOURCES_WORDS.noSuchFolder}
         action={
           <LinkButton
-            label={RESOURCES_WORDS.backToDocuments}
+            label={RESOURCES_WORDS.backToResources}
             onPress={() => openPlace(null)}
           />
         }
       />
     );
-  } else if (place === undefined && isResourcesDayOne(data.index)) {
-    body = <ResourcesEmpty viewer={data.viewer} />;
   } else {
-    const list =
-      minutesList && place && isMinutesPlace(place) && !selecting ? (
-        <>
-          <ActiveFilterChips filters={minutesFilters} />
-          <ResourcesMinutes
-            list={minutesList}
-            index={data.index}
-            data={data}
-            menu={menu}
-            filtered={minutesFilter !== "all" || query.trim() !== ""}
-            reads={minutesReads}
-            reread={rereadMinutes}
-            onClearFilter={() => {
-              setMinutesFilter("all");
-              setTyped("");
-            }}
-          />
-        </>
-      ) : query.trim() ? (
-        <ResourcesSearch
-          index={data.index}
-          library={library}
-          place={place ?? null}
-          query={query}
-          menu={menu}
-          now={now}
-          onClear={() => setTyped("")}
-        />
-      ) : place ? (
-        <ResourcesPlaceList
-          place={place}
-          data={data}
-          menu={menu}
-          selecting={selecting}
-          onDoneSelecting={() => setSelecting(false)}
-        />
-      ) : (
-        <ResourcesTopView index={data.index} data={data} menu={menu} />
-      );
     search = {
       value: typed,
       onChange: setTyped,
-      placeholder: place
-        ? RESOURCES_WORDS.searchIn(place.label)
-        : RESOURCES_WORDS.searchAll(data.index.documents.length),
+      placeholder: !place
+        ? RESOURCES_WORDS.search
+        : meetings
+          ? MINUTES_LIST_WORDS.search
+          : RESOURCES_WORDS.searchIn(place.label),
     };
     body = (
       <>
         {place ? <ResourcesPlaceHead place={place} data={data} /> : null}
-        {list}
+        {place && meetings && minutes.list && !selecting ? (
+          <>
+            <ActiveFilterChips filters={minutesFilters} />
+            <ResourcesMinutes
+              place={place}
+              list={minutes.list}
+              index={data.index}
+              data={data}
+              menu={menu}
+              narrowed={narrowedTo(minutesFilter, query)}
+              reads={minutes.reads}
+              reread={minutes.reread}
+              onClearFilter={() => {
+                setMinutesFilter("all");
+                setTyped("");
+              }}
+            />
+          </>
+        ) : query.trim() && !selecting ? (
+          <ResourcesSearch
+            index={data.index}
+            library={library}
+            place={place ?? null}
+            query={query}
+            menu={menu}
+            backwork={
+              hasBackwork && !place
+                ? { library: backwork, menu: backworkMenu }
+                : null
+            }
+            onClear={() => setTyped("")}
+          />
+        ) : place ? (
+          <ResourcesPlaceList
+            place={place}
+            data={data}
+            menu={menu}
+            selecting={selecting}
+            onDoneSelecting={() => setSelecting(false)}
+          />
+        ) : (
+          <ResourcesTopView
+            index={data.index}
+            data={data}
+            menu={menu}
+            backwork={hasBackwork ? backwork : null}
+          />
+        )}
       </>
     );
   }
 
-  const title = place ? place.label : SHELL_PLACE_NAMES.resources;
-  // Beside Upload, as web's (#7900): New folder at the top for whoever
-  // manages documents, as its own symbol button; never a menu of one. The
-  // phone has no form to start minutes yet (New's minutes tile is a
-  // placeholder) and no Backwork clean-up, so neither is offered here.
-  const headerActions = resourcesHeaderActions({
-    view,
-    manages: data.viewer.manages && !chatOnly,
-    atTop: !place,
-    inMinutes: !!place && isMinutesPlace(place),
-    mayStartMinutes: false,
-    backworkAdmin: false,
-  });
-  const runHeader = (action: ResourcesHeaderAction) => {
-    if (action === "new-folder") menu.newFolder(null);
-  };
   // The place's own menu, and Select where more than one file can move; at
-  // the top, the header's own actions.
+  // the top, New folder for whoever manages documents. The phone has no form
+  // to start minutes from here.
   let more: MenuEntry[] | undefined;
   if (place) {
     more = [...menu.folderEntries(place)];
@@ -258,55 +247,51 @@ export function ResourcesScreen({
       });
     }
   } else {
-    more = resourcesHeaderEntries(headerActions, (action, label) => ({
-      label,
-      track: "resources-screen: label",
-      icon: HEADER_SYMBOLS[action],
-      onSelect: () => runHeader(action),
-    }));
+    more = resourcesHeaderEntries(
+      resourcesHeaderActions({
+        manages: data.viewer.manages && !chatOnly,
+        atTop: true,
+        inMinutes: false,
+        mayStartMinutes: false,
+      }),
+      (action, label) => ({
+        label,
+        track: `Resources: ${action}`,
+        icon: "newFolder" as const,
+        onSelect: () => menu.newFolder(null),
+      }),
+    );
   }
   return (
     <Screen
       refreshable
-      keep={view === "backwork" ? "backwork" : `resources:${placeAddress}`}
+      keep={`resources:${placeAddress}`}
       bar={{
-        main:
-          mayUpload && view === "documents"
-            ? {
-                label: RESOURCES_WORDS.upload,
-                symbol: "upload",
-                onPress: () =>
-                  router.push(
-                    asRoute(resourceUploadPath(place?.folder?.name ?? null)),
-                  ),
-              }
-            : null,
-        search: view === "backwork" ? backwork.search : search,
+        main: mayUploadDocuments(data.viewer)
+          ? {
+              label: RESOURCES_WORDS.upload,
+              symbol: "upload",
+              onPress: () =>
+                router.push(
+                  asRoute(resourceUploadPath(place?.folder?.name ?? null)),
+                ),
+            }
+          : null,
+        search,
       }}
       header={
         <Header
-          title={title}
-          picture={place?.folder ? undefined : "drawer"}
+          title={place ? minutesPlaceName(place) : SHELL_PLACE_NAMES.resources}
+          picture={atTop ? "library" : undefined}
           more={more}
-          aside={
-            view === "documents" ? (
-              <DriveStatusButton enabled={data.viewer.manages} />
-            ) : undefined
-          }
+          aside={<DriveStatusButton enabled={data.viewer.manages} />}
           view={
-            <ViewWord
-              label={RESOURCES_WORDS.views}
-              views={
-                place || placeUnread ? undefined : resourcesViewOptions(views)
-              }
-              value={view}
-              onChange={setView}
-              filter={
-                view === "documents" && minutesList && minutesList.total > 0
-                  ? { rows: minutesFilters }
-                  : undefined
-              }
-            />
+            minutes.list && minutes.list.total > 0 ? (
+              <ViewWord
+                label={MINUTES_LIST_WORDS.meetings}
+                filter={{ rows: minutesFilters }}
+              />
+            ) : undefined
           }
         />
       }
@@ -316,11 +301,14 @@ export function ResourcesScreen({
         {body}
       </View>
       {menu.dialogs}
+      {backworkMenu.dialogs}
     </Screen>
   );
 }
 
-const styles = StyleSheet.create({
-  body: { gap: space[4] },
-  inset: { paddingHorizontal: size.screenInset },
-});
+/** What narrows the meetings, or nothing. */
+function narrowedTo(filter: MinutesListFilter, query: string): string {
+  return filter === "all" && !query.trim() ? "" : `${filter} ${query.trim()}`;
+}
+
+const styles = StyleSheet.create({ body: { gap: space[4] } });

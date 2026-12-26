@@ -241,7 +241,7 @@ describe("Import a folder", () => {
     await waitFor(() =>
       expect(screen.getByText(/1 file to import/)).toBeInTheDocument(),
     );
-    await userEvent.click(screen.getByRole("button", { name: /Documents/ }));
+    await userEvent.click(screen.getByRole("button", { name: /Resources/ }));
     // Drawn again, as Resources draws it when the address comes back.
     draw();
     expect(screen.getAllByText(/1 file to import/).length).toBeGreaterThan(0);

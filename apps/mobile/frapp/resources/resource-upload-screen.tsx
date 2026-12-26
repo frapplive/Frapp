@@ -21,6 +21,7 @@ import {
   useResourcesData,
 } from "@repo/hooks";
 import { titleFromFilename } from "@repo/hooks/document-file-upload";
+import { fileKind } from "@repo/hooks/document-library";
 import { errorCopy } from "@repo/hooks/error-copy";
 import { useFieldFailure } from "@repo/hooks/use-failure-line";
 import type { PickedImage } from "@/lib/chat/attachment-upload";
@@ -236,7 +237,9 @@ function UploadForm({
               key={row.key}
               lead={
                 <FileLead
-                  doc={{ content_type: row.file?.image.contentType ?? null }}
+                  kind={fileKind({
+                    content_type: row.file?.image.contentType ?? null,
+                  })}
                 />
               }
               title={row.name}

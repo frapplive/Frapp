@@ -6,7 +6,7 @@ import { detailKey, type DetailsProps } from "./detail.model";
 const ui = phoneLook(detailLook);
 
 /** What else a card says of what it is. */
-export function Details({ details }: DetailsProps) {
+export function Details({ details, on }: DetailsProps) {
   return (
     <View {...ui("row")}>
       {details.map((detail) => {
@@ -17,8 +17,8 @@ export function Details({ details }: DetailsProps) {
             {...ui("item", { read: long ? "long" : undefined })}
           >
             {icon}
-            {words ? <Text {...ui("words")}>{words}</Text> : null}
-            {was ? <Text {...ui("was")}>{was}</Text> : null}
+            {words ? <Text {...ui("words", { on })}>{words}</Text> : null}
+            {was ? <Text {...ui("was", { on })}>{was}</Text> : null}
             {now ? <Text {...ui("now")}>{now}</Text> : null}
           </View>
         );

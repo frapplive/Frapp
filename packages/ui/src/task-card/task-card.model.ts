@@ -38,7 +38,6 @@ export type TaskCardProps = Stub & {
 export const taskCardPicks = ({
   box,
   late = false,
-  held = false,
   corner,
   small = false,
 }: TaskCardProps) =>
@@ -47,7 +46,6 @@ export const taskCardPicks = ({
     // One ticked a moment ago is no longer late, whatever its line still says.
     line: late && box !== "done" ? "late" : undefined,
     state: box === "done" ? "done" : undefined,
-    button: held ? "held" : undefined,
     corner,
   }) as const;
 

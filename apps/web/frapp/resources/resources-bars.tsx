@@ -7,31 +7,42 @@ import {
   SkeletonControl,
   SkeletonHeading,
   SkeletonRow,
+  SkeletonTicket,
 } from "../ui/states";
 
-/** Resources while it loads: its search over Changed lately and the folders. */
-export function ResourcesBars() {
+/** Resources while it loads: its search over the last meeting and the files. */
+export function ResourcesBars({ folder = false }: { folder?: boolean }) {
+  const files = (
+    <Group>
+      {Array.from({ length: 5 }, (_, row) => (
+        <SkeletonRow
+          key={row}
+          lead="thing"
+          width={row % 2 ? "short" : "medium"}
+        />
+      ))}
+    </Group>
+  );
   return (
     <>
       <SkeletonControl size="large" className="fr:w-full" />
-      <Skeleton
-        label={RESOURCES_WORDS.loading}
-        className="fr:flex fr:shrink-0 fr:flex-col fr:gap-4"
-      >
-        {[3, 4].map((rows) => (
-          <div key={rows} className="fr:flex fr:flex-col fr:gap-1">
-            <SkeletonHeading />
-            <Group>
-              {Array.from({ length: rows }, (_, row) => (
-                <SkeletonRow
-                  key={row}
-                  lead="thing"
-                  width={row % 2 ? "short" : "medium"}
-                />
-              ))}
-            </Group>
+      <Skeleton label={RESOURCES_WORDS.loading} className="fr:shrink-0">
+        {folder ? (
+          files
+        ) : (
+          <div className="fr:@container">
+            <div className="fr:grid fr:grid-cols-1 fr:items-start fr:gap-7 fr:@two-up:grid-cols-2">
+              <div className="fr:flex fr:flex-col fr:gap-1.5">
+                <SkeletonHeading />
+                <SkeletonTicket meeting />
+              </div>
+              <div className="fr:flex fr:flex-col fr:gap-1.5">
+                <SkeletonHeading />
+                {files}
+              </div>
+            </div>
           </div>
-        ))}
+        )}
       </Skeleton>
     </>
   );

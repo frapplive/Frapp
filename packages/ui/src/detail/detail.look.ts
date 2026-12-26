@@ -6,7 +6,7 @@ import { look } from "../look/look";
  */
 export const detailLook = look({
   name: "detail",
-  variants: { read: ["long"] },
+  variants: { read: ["long"], on: ["ticket"] },
   parts: {
     row: {
       base: {
@@ -36,6 +36,8 @@ export const detailLook = look({
         textWeight: "medium",
         color: "paper.inkLightMuted",
       },
+      // Some of a ticket's colors are too light, even dark, for quiet words.
+      when: { on: { ticket: { color: "paper.inkLight" } } },
     },
     was: {
       base: {
@@ -44,6 +46,7 @@ export const detailLook = look({
         color: "paper.inkLightMuted",
         textDecorationLine: "line-through",
       },
+      when: { on: { ticket: { color: "paper.inkLight" } } },
     },
     now: {
       base: {

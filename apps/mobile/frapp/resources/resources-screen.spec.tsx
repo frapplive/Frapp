@@ -71,19 +71,11 @@ vi.mock("@/frapp/chat/chapter-modules", () => ({
     chatOnly: state.chatOnly,
   }),
 }));
-// Backwork's reads, at their own path so the shared view's reads are these.
 vi.mock("@repo/hooks/use-backwork", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/use-backwork")>()),
-  useBackworkResources: () => ({ data: state.backwork, isError: false }),
-  useDepartments: () => ({
-    data: [{ id: "d-math", code: "MATH", name: "Mathematics" }],
-    isError: false,
-  }),
-  useProfessors: () => ({ data: [], isError: false }),
-  useBackworkCourses: () => ({ data: [], isError: false }),
+  ...(await import("@repo/hooks/resources-fixtures")).backworkMocks(state),
   useBackworkDrafts: () => ({ data: state.drafts }),
   useFetchBackworkResource: () => state.fetchBackwork,
-  useDeleteBackworkResource: () => ({ mutate: vi.fn(), isPending: false }),
 }));
 
 vi.mock("react-native", async () => {
@@ -157,7 +149,8 @@ vi.mock("@repo/hooks", async (importOriginal) => {
 import { router } from "expo-router";
 import { shareDocumentFile } from "@/lib/more/document-file";
 import {
-  changedLatelyLibrary,
+  BACKWORK_MIDTERM,
+  longFolderLibrary,
   documentRow,
   folderRow,
   houseLibraryDocuments,
@@ -221,43 +214,30 @@ describe("the phone's Resources", () => {
     state.chatOnly = false;
     state.drive = null;
     state.drafts = [];
-    state.backwork = [
-      {
-        id: "bw-1",
-        title: "Midterm 2",
-        department_id: "d-math",
-        course_number: "1010",
-        professor_id: null,
-        year: 2025,
-        semester: "Fall",
-        assignment_type: "Midterm",
-        assignment_number: 2,
-        document_variant: "Student Copy",
-        tags: null,
-        is_redacted: true,
-        storage_path: "chapters/c/backwork/bw-1/m.pdf",
-        created_at: "2026-01-01T00:00:00Z",
-      },
-    ];
+    state.backwork = [BACKWORK_MIDTERM];
   });
   afterEach(() => {
     act(() => tree?.unmount());
     tree = undefined;
   });
 
-  const draw = async (
-    folderKey: string | null = null,
-    type: string | null = null,
-  ) => {
+  const drawPage = async (props: Parameters<typeof ResourcesScreen>[0]) => {
     await act(async () => {
       tree = create(
         <FrappUi>
-          <ResourcesScreen folder={folderKey} type={type} />
+          <ResourcesScreen {...props} />
         </FrappUi>,
       );
     });
     return tree!;
   };
+  const draw = (folder: string | null = null, type: string | null = null) =>
+    drawPage({ folder, type });
+  const drawBackwork = (classKey?: string) =>
+    drawPage({ folder: null, backwork: true, classKey });
+  const search = () =>
+    tree!.root.findByType(Screen).props.bar.search as BarSearch;
+  const type = (words: string) => act(async () => search().onChange(words));
   const pressables = () =>
     tree!.root.findAll((node) => (node.type as unknown) === "Pressable");
   const named = (start: string) =>
@@ -279,97 +259,89 @@ describe("the phone's Resources", () => {
     );
   };
 
-  const { pick, views, openFilter } = viewWord(() => tree!);
+  const { openFilter } = viewWord(() => tree!);
 
   it("keeps where each place was scrolled, and Backwork apart (#8669)", async () => {
     await draw();
     const top = keptList(tree!);
     expect(top).toMatch(/^resources:/);
-    await pick("Backwork");
-    expect(keptList(tree!)).toBe("backwork");
     await draw("House");
     expect(keptList(tree!)).toMatch(/^resources:House/);
     expect(keptList(tree!)).not.toBe(top);
+    await drawBackwork();
+    expect(keptList(tree!)).toBe("backwork");
+    await drawBackwork("MATH 1010");
+    expect(keptList(tree!)).toBe("backwork:MATH 1010");
   });
 
-  it("opens on Pinned, Changed lately and the first level's folders", async () => {
+  it("opens on the last meeting, the classes and the files, pinned first then each folder", async () => {
     await draw();
     const text = screenText(tree!);
-    expect(text).toContain("Documents");
-    expect(text).toContain("Pinned");
-    expect(text).toContain("Chapter bylaws");
-    expect(text).toContain("Changed lately");
-    expect(text).toContain("Minutes · November 20");
-    expect(text).toContain("Committees");
-    expect(text).toContain("Empty · Officers");
-    expect(await views()).toEqual(["Documents", "Backwork"]);
-    // A limited folder wears the lock; one open to everyone the open mark
-    // (#7891), each beside its words.
+    const order = [
+      "Last meeting",
+      "Recording Committee Meeting",
+      "Backwork",
+      "MATH 1010",
+      "Files",
+      "Chapter bylaws",
+      "Committees",
+      "House\n",
+      "Rush budget",
+    ].map((words) => text.indexOf(words));
+    expect(order).not.toContain(-1);
+    expect(order).toEqual([...order].sort((a, b) => a - b));
+    // The pinned file says so, and isn't listed again under its folder.
+    expect(
+      named("Chapter bylaws, PDF, House, November 1, Pinned"),
+    ).toBeDefined();
+    expect(text.split("Chapter bylaws")).toHaveLength(2);
+    // Only a folder not everyone sees says who does, beside the lock.
+    expect(named("Committees, Empty · Officers")).toBeDefined();
     const marks = drawnSymbols(tree!.root).map((symbol) => symbol.name);
     expect(marks).toContain("lock");
-    expect(marks).toContain("everyone");
+    expect(marks).not.toContain("everyone");
   });
 
-  it("comes back to the view and the search it was left on, each place its own (#8644)", async () => {
-    const field = (label: string) =>
-      tree!.root.findAll(
-        (node) =>
-          typeof node.props.onChangeText === "function" &&
-          String(node.props.placeholder).startsWith(label),
-      )[0]!;
+  it("goes to all the meetings, all the classes and one class, each its own page", async () => {
+    await draw();
+    await press("All meetings");
+    expect(router.push).toHaveBeenCalledWith("/resources?folder=folder-4");
+    await press("All classes");
+    expect(router.push).toHaveBeenCalledWith("/resources?view=backwork");
+    await press("MATH 1010, Mathematics, 1 file");
+    expect(router.push).toHaveBeenCalledWith(
+      "/resources?view=backwork&class=MATH%201010",
+    );
+  });
+
+  it("comes back to the search each place was left on (#8644)", async () => {
     const reopen = async (folderKey: string | null = null) => {
       await act(async () => tree!.unmount());
       await draw(folderKey);
     };
     await draw();
-    await act(async () => field("Search").props.onChangeText("bylaws"));
+    await type("bylaws");
     await reopen("folder-3");
-    expect(field("Search").props.value).toBe("");
+    expect(search().value).toBe("");
     await reopen();
-    expect(field("Search").props.value).toBe("bylaws");
-    await pick("Backwork");
-    await reopen();
-    expect(field("Search 1 file")).toBeTruthy();
-    // A folder's own address is Documents, whatever was open.
-    await reopen("folder-3");
-    expect(screenText(tree!)).toContain("2 files · Everyone");
+    expect(search().value).toBe("bylaws");
   });
 
-  it("searches Documents and Backwork from the bar, each keeping its own words", async () => {
-    const search = () =>
-      tree!.root.findByType(Screen).props.bar.search as BarSearch;
-    const type = (words: string) => act(async () => search().onChange(words));
+  it("searches files, meetings and backwork at once, and a folder only itself", async () => {
     await draw();
-    expect(search().placeholder).toBe(
-      RESOURCES_WORDS.searchAll(library().documents.length),
-    );
+    expect(search().placeholder).toBe(RESOURCES_WORDS.search);
+    await type("m");
+    const text = screenText(tree!);
+    expect(text).toContain("Recording Committee Meeting");
+    expect(text).toContain("Midterm 2");
+    expect(text).not.toContain("Last meeting");
     await type("bylaws");
-    await pick(RESOURCES_WORDS.backwork);
-    expect(search().placeholder).toBe(BACKWORK_WORDS.searchAll(1));
-    expect(search().value).toBe("");
-    await type("midterm");
-    await pick("Documents");
-    expect(search().value).toBe("bylaws");
-    await pick(RESOURCES_WORDS.backwork);
-    expect(search().value).toBe("midterm");
-    expect(screenText(tree!)).toContain("Midterm 2");
-    // A folder says it searches only itself.
+    expect(screenText(tree!)).toContain("House · November 1");
+    expect(screenText(tree!)).not.toContain("Midterm 2");
     await draw("folder-3");
     expect(search().placeholder).toBe(RESOURCES_WORDS.searchIn("House"));
-  });
-
-  // Web's `/documents?view=backwork`, tapped on the phone (#6050).
-  it("opens on Backwork for a link to it, over the view it was left on", async () => {
-    await draw();
-    await act(async () => tree!.unmount());
-    await act(async () => {
-      tree = create(
-        <FrappUi>
-          <ResourcesScreen folder={null} opensOn="backwork" />
-        </FrappUi>,
-      );
-    });
-    expect(keptList(tree!)).toBe("backwork");
+    await type("midterm");
+    expect(screenText(tree!)).not.toContain("Midterm 2");
   });
 
   it("steps into a folder, pushed so Back steps out", async () => {
@@ -383,9 +355,8 @@ describe("the phone's Resources", () => {
     const text = screenText(tree!);
     expect(text).toContain("House");
     expect(text).toContain("2 files · Everyone");
-    expect(text).toContain("Rush budget");
-    expect(text).toContain("PDF · October 2025");
-    await press("Documents");
+    expect(named("Rush budget, PDF, October 2025")).toBeDefined();
+    await press("Resources");
     expect(router.dismissTo).toHaveBeenCalledWith("/resources");
   });
 
@@ -432,14 +403,6 @@ describe("the phone's Resources", () => {
     expect(named("New folder")).toBeDefined();
   });
 
-  it("offers no Backwork on a folder's page before its library is read", async () => {
-    state.data = resources(library(), true, { index: null, failed: true });
-    await draw("d-c");
-    expect(await views()).toEqual([]);
-    await draw();
-    expect(await views()).toContain(RESOURCES_WORDS.backwork);
-  });
-
   it("says it didn't load, with Try again", async () => {
     const retry = vi.fn();
     state.data = resources(library(), true, {
@@ -473,9 +436,9 @@ describe("the phone's Resources", () => {
     expect(text).toContain("Pin for the chapter");
   });
 
-  it("opens a folder's sheet from the row's visible \"...\" (#7900)", async () => {
+  it("opens a folder's menu by holding its name (#7900)", async () => {
     await draw();
-    await press("More for House");
+    await longPress("House, 2 files");
     expect(
       tree!.root.findAll(
         (node) =>
@@ -541,13 +504,16 @@ describe("the phone's Resources", () => {
     expect(shareDocumentFile).not.toHaveBeenCalled();
   });
 
-  it("shows three changed lately, then all of them", async () => {
-    state.data = resources(changedLatelyLibrary());
+  it("shows a folder's three newest files, then opens it for all of them", async () => {
+    resetResourceRowIds();
+    state.data = resources(longFolderLibrary());
     await draw();
-    expect(screenText(tree!)).not.toContain("Budget 6");
-    await press("Show all");
-    expect(screenText(tree!)).toContain("Budget 6");
-    expect(named("Show fewer")).toBeDefined();
+    const text = screenText(tree!);
+    expect(text).toContain("Budget 9");
+    expect(text).toContain("Budget 7");
+    expect(text).not.toContain("Budget 6");
+    await press("Show all 9");
+    expect(router.push).toHaveBeenCalledWith("/resources?folder=folder-1");
   });
 
   it("opens on Read only, with no New folder, while the chapter is chat only (#8877)", async () => {
@@ -568,7 +534,7 @@ describe("the phone's Resources", () => {
     await longPress("Rush budget");
     await press("Move");
     expect(screenText(tree!)).toContain("Move to folder");
-    await press("Top of Documents");
+    await press(RESOURCES_WORDS.top);
     expect(state.move).toHaveBeenCalledWith(
       { document_ids: ["doc-6"], folder: null },
       expect.anything(),
@@ -661,22 +627,15 @@ describe("the phone's Resources", () => {
       state.permissions = [];
       await draw();
       expect(screenText(tree!)).not.toContain("Backwork");
+      await drawBackwork();
+      expect(screenText(tree!)).not.toContain("Midterm 2");
     });
 
-    it("lists the files, and a tap hands one to the share sheet", async () => {
-      await draw();
-      await pick("Backwork");
-      const text = screenText(tree!);
-      expect(text).toContain("1 file");
-      expect(
-        tree!.root.findAll((node) => node.props.placeholder === "Search 1 file")
-          .length,
-      ).toBeGreaterThan(0);
-      expect(text).toContain("Midterm 2");
-      expect(text).toContain(
-        "MATH 1010 · Mathematics · Midterm 2 · Student Copy · Fall 2025",
-      );
-      await press("Midterm 2");
+    it("draws each class as a card over the files added last, and a tap on a file shares it", async () => {
+      await drawBackwork();
+      expect(named("MATH 1010, Mathematics, 1 file")).toBeDefined();
+      expect(screenText(tree!)).toContain("Added lately");
+      await press("Midterm 2, MATH 1010 · Fall 2025 · Student Copy, Redacted");
       expect(state.fetchBackwork).toHaveBeenCalledWith("bw-1");
       expect(shareDocumentFile).toHaveBeenCalledWith(
         "bw-1",
@@ -685,9 +644,36 @@ describe("the phone's Resources", () => {
       );
     });
 
+    it("lists only the files a search finds, and says when there are none", async () => {
+      await drawBackwork();
+      await type("midterm");
+      expect(screenText(tree!)).toContain("Midterm 2");
+      expect(screenText(tree!)).not.toContain("Added lately");
+      await type("biology");
+      expect(screenText(tree!)).toContain(BACKWORK_WORDS.noMatch);
+    });
+
+    it("opens one class as its card and its files by kind", async () => {
+      await drawBackwork("MATH 1010");
+      const text = screenText(tree!);
+      expect(text).toContain("MATH 1010");
+      expect(text).toContain("Midterms");
+      // The class is named by the heading, so its rows don't say it again.
+      expect(text).toContain("Fall 2025 · Student Copy");
+      expect(text).not.toContain("MATH 1010 · Fall 2025");
+      expect(search().placeholder).toBe("Search MATH 1010");
+    });
+
+    it("says a class that isn't there isn't, with the way to the rest", async () => {
+      await drawBackwork("ART 100");
+      expect(screenText(tree!)).toContain(BACKWORK_WORDS.noSuchClass);
+      expect(search()).toBeNull();
+      await press("All classes");
+      expect(router.dismissTo).toHaveBeenCalledWith("/resources?view=backwork");
+    });
+
     it("keeps its long press to saving, Details and an admin's Delete", async () => {
-      await draw();
-      await pick("Backwork");
+      await drawBackwork();
       await longPress("Midterm 2");
       let text = screenText(tree!);
       expect(text).toContain("Save or share");
@@ -695,8 +681,7 @@ describe("the phone's Resources", () => {
       expect(text).not.toContain("Delete");
       act(() => tree?.unmount());
       state.permissions = ["backwork:upload", "backwork:admin"];
-      await draw();
-      await pick("Backwork");
+      await drawBackwork();
       await longPress("Midterm 2");
       text = screenText(tree!);
       expect(text).toContain("Delete");
@@ -704,8 +689,7 @@ describe("the phone's Resources", () => {
     });
 
     it("opens a file's sheet from the row's visible \"...\" too (#7900)", async () => {
-      await draw();
-      await pick("Backwork");
+      await drawBackwork();
       await press("More for Midterm 2");
       const text = screenText(tree!);
       expect(text).toContain("Save or share");
@@ -735,8 +719,7 @@ describe("the phone's Resources", () => {
       state.fetchBackwork.mockImplementationOnce(
         () => new Promise<Read>((resolve) => (release = resolve)),
       );
-      await draw();
-      await pick("Backwork");
+      await drawBackwork();
       await press("Midterm 2");
       await press("Final 1");
       await act(async () =>
@@ -751,8 +734,7 @@ describe("the phone's Resources", () => {
     it("greys an admin's Delete on a lapsed chapter", async () => {
       state.permissions = ["backwork:upload", "backwork:admin"];
       state.hold = "Read only";
-      await draw();
-      await pick("Backwork");
+      await drawBackwork();
       await longPress("Midterm 2");
       const del = named("Delete");
       expect(del?.props.accessibilityState).toMatchObject({ disabled: true });
@@ -760,15 +742,14 @@ describe("the phone's Resources", () => {
 
     it("says drafts wait on the web", async () => {
       state.drafts = [{ id: "d1" }];
-      await draw();
-      await pick("Backwork");
+      await drawBackwork();
       expect(screenText(tree!)).toContain(
         "1 of your uploads is a draft only you can see. Finish them on the web.",
       );
     });
   });
 
-  describe("Minutes as one dated list (R7Find)", () => {
+  describe("the meetings", () => {
     beforeEach(() => {
       resetResourceRowIds();
       state.data = resources(r7FindLibrary());
@@ -776,44 +757,41 @@ describe("the phone's Resources", () => {
       state.toWrite = r7FindToWrite();
     });
 
-    it("lists the minutes newest first in web's words, the series folder flattened", async () => {
+    it("lists what is being written, then each month's posted minutes, the series folder flattened", async () => {
       await draw("folder-1");
       const text = screenText(tree!);
-      expect(text).toContain("Drafts");
-      expect(text).toContain("Recruitment Committee, Tuesday, December 1");
-      expect(text).toContain("Tess Vaughn is drafting");
-      expect(text).toContain("Chapter, Sunday, November 29");
-      expect(text).toContain("6 decisions · 18 action items");
-      expect(text).toContain("3 decisions");
+      expect(text).toMatch(/^Meetings/);
+      const order = [
+        "Being written",
+        "Recruitment Committee",
+        "Tess Vaughn is drafting",
+        "November\n",
+        "Formal moved to the Saturday",
+        "3 decisions · 9 action items",
+        "Series",
+        "Files",
+      ].map((words) => text.indexOf(words));
+      expect(order).not.toContain(-1);
+      expect(order).toEqual([...order].sort((a, b) => a - b));
       expect(text).not.toContain("Posted by");
-      expect(text.indexOf("November 29")).toBeLessThan(
-        text.indexOf("November 23"),
-      );
-      expect(text).toContain("Spring minutes.pdf");
-      expect(named("Chapter,")).toBeDefined();
-      // The series folder keeps its row, and its menu, under Series.
-      expect(text).toContain("Series");
     });
 
     // Today's Minutes view handed off from outside (3C13, #7305).
-    it("stands in the Minutes folder for today's Minutes view, every series in its list", async () => {
+    it("stands in the Minutes folder for a link to the minutes", async () => {
       await draw(null, "minutes");
-      const text = screenText(tree!);
-      expect(text).toContain("Chapter, Sunday, November 29");
-      expect(text).toContain("Cabinet Meeting, Monday, November 23");
-      expect(text).toContain("Series");
+      expect(named("Chapter, Sunday, November 29")).toBeDefined();
+      expect(named("Cabinet Meeting, Monday, November 23")).toBeDefined();
+      expect(screenText(tree!)).toContain("Series");
     });
 
-    it("shows what the minutes said under a posted or draft row, after its facts (#5680)", async () => {
+    it("shows what a meeting decided in short on its ticket, or its counts where nothing is (#5680)", async () => {
       await draw("folder-1");
-      const text = screenText(tree!);
-      expect(text).toContain("Dues vote waits for the budget");
-      expect(text.indexOf("6 decisions · 18 action items")).toBeLessThan(
-        text.indexOf("Formal moved to the Saturday"),
-      );
+      expect(
+        named("Chapter, Sunday, November 29, Formal moved to the Saturday"),
+      ).toBeDefined();
       expect(
         named(
-          "Chapter, Sunday, November 29, 6 decisions · 18 action items, Formal moved to the Saturday",
+          "Cabinet Meeting, Monday, November 23, 3 decisions · 9 action items",
         ),
       ).toBeDefined();
     });
@@ -864,17 +842,15 @@ describe("the phone's Resources", () => {
           .map((node) => node.props.accessibilityLabel),
       ).toEqual(["All 4", "Chapter 1", "Exec 2", "Committees 1"]);
       await press("Exec 2");
-      const text = screenText(tree!);
-      expect(text).not.toContain("Chapter, Sunday, November 29");
-      expect(text).toContain("Cabinet Meeting, Monday, November 23");
-      expect(text).toContain("Meetings: Exec");
+      expect(named("Chapter, Sunday, November 29")).toBeUndefined();
+      expect(named("Cabinet Meeting, Monday, November 23")).toBeDefined();
+      expect(screenText(tree!)).toContain("Meetings: Exec");
     });
 
     it("draws a series folder as the list for that series", async () => {
       await draw("folder-2");
-      const text = screenText(tree!);
-      expect(text).toContain("Chapter, Sunday, November 29");
-      expect(text).not.toContain("November 23");
+      expect(named("Chapter, Sunday, November 29")).toBeDefined();
+      expect(named("Cabinet Meeting")).toBeUndefined();
     });
   });
 });

@@ -1,63 +1,69 @@
-import { StyleSheet, View } from "react-native";
+import { useRef } from "react";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 import { router } from "expo-router";
 import {
   RESOURCES_WORDS,
+  fileRowWords,
+  fileTile,
   placeAudience,
   resourceAudienceOpen,
   resourceFolderLine,
+  useNowDate,
+  type FileTileLook,
+  type ResourceDocumentRow,
   type ResourcesData,
   type ResourcesPlace,
 } from "@repo/hooks";
 import { fileKind, type FileKind } from "@repo/hooks/document-library";
+import { paper } from "@repo/theme/paper";
+import { color, opacity, size, space, text } from "@repo/theme/phone";
+import { FileTile } from "@repo/ui/phone/file-tile";
 import { asRoute } from "@/lib/href";
-import { color, space } from "@repo/theme/phone";
+import { resourcesPath } from "../shell/places";
+import { emojiText } from "../ui/emoji";
 import { Face } from "../ui/face";
-import type { MenuEntry } from "../ui/menu";
+import { type MenuEntry, useThingMenu } from "../ui/menu";
+import { pressTag } from "../ui/press-name";
 import { Row } from "../ui/row";
 import { Symbol, type SymbolName } from "../ui/symbol";
-import { resourcesPath } from "../shell/places";
 
-/** Each kind of file's symbol, wherever a file is listed. */
-export const FILE_KIND_SYMBOLS: Record<FileKind, SymbolName> = {
-  minutes: "minutes",
-  pdf: "document",
-  word: "document",
-  slides: "slides",
-  spreadsheet: "sheet",
-  image: "photo",
-  other: "document",
-};
-
-/** A file's lead: its kind's symbol on a tile (R4Phones). */
-export function FileLead({
-  doc,
-  kind,
-}: {
-  doc: {
-    content_type?: string | null;
-    storage_path?: string | null;
-    meeting_id?: string | null;
-  };
-  kind?: FileKind;
-}) {
+/** What kind of file it is, by its letters, or a symbol where it has none. */
+export function KindTile({
+  says,
+  color: tint,
+  symbol = "document",
+}: FileTileLook & { symbol?: SymbolName }) {
   return (
-    <Face
-      name={null}
-      shape="thing"
-      size="medium"
-      symbol={FILE_KIND_SYMBOLS[kind ?? fileKind(doc)]}
+    <FileTile
+      says={says ?? { mark: <Symbol name={symbol} tint={paper.ink} /> }}
+      color={tint}
     />
   );
 }
 
-/** A folder's lead (R4Phones). */
+/** A file's lead, wherever a file is listed. */
+export function FileLead({ kind }: { kind: FileKind }) {
+  return (
+    <KindTile
+      {...fileTile(kind)}
+      symbol={kind === "minutes" ? "minutes" : "document"}
+    />
+  );
+}
+
+/** A folder's lead. */
 function FolderLead() {
   return <Face name={null} shape="thing" size="medium" symbol="folder" />;
 }
 
 /** The arrow at the edge of a row that steps into a folder. */
-export function RowArrow() {
+function RowArrow() {
   return <Symbol name="open" size="small" tint={color.textMuted} />;
+}
+
+/** On what is pinned for the chapter. */
+function PinMark() {
+  return <Symbol name="pin" size="small" tint={color.textMuted} />;
 }
 
 /**
@@ -75,32 +81,32 @@ export function AudienceMark({
   return <Symbol name={open ? "everyone" : "lock"} size="small" tint={tint} />;
 }
 
-/** Steps into a place: pushed, so the phone's Back steps out (R4Phones). */
+/** Steps into a place: pushed, so the phone's Back steps out. */
 export function openPlace(key: string | null) {
   router.push(asRoute(resourcesPath(key)));
 }
 
 /**
- * A folder's row (R4Phones): web's `ResourceFolderRow`. What it holds, and
- * at the first level who sees it; a long press opens its menu beside
- * it.
+ * A folder's row: what it holds, and who sees it where it stands away from
+ * the folder it is in.
  */
 export function ResourceFolderRow({
   place,
   audience,
   showAudience = true,
+  pinned = false,
   entries,
 }: {
   place: ResourcesPlace;
   audience: ResourcesData["audience"];
   showAudience?: boolean;
+  pinned?: boolean;
   entries: readonly MenuEntry[];
 }) {
-  // At the first level the row says who sees it, and marks it: the lock,
-  // or the open mark on a folder open to everyone (#7891).
   const marked = showAudience && place.folder;
   return (
     <Row
+      track="Resource folder"
       lead={<FolderLead />}
       title={place.label}
       meta={resourceFolderLine(
@@ -108,16 +114,15 @@ export function ResourceFolderRow({
         showAudience ? placeAudience(place, audience) : null,
       )}
       trailing={
-        marked ? (
-          <View style={styles.trailing}>
+        <View style={styles.trailing}>
+          {pinned ? <PinMark /> : null}
+          {marked ? (
             <AudienceMark
               open={resourceAudienceOpen(place.folder?.who_can_see)}
             />
-            <RowArrow />
-          </View>
-        ) : (
+          ) : null}
           <RowArrow />
-        )
+        </View>
       }
       onOpen={() => openPlace(place.key)}
       menu={entries}
@@ -129,31 +134,31 @@ export function ResourceFolderRow({
 /** A file's row: a tap opens it, a long press its menu. */
 export function ResourceFileRow({
   doc,
-  kind,
-  meta,
+  where = null,
+  pinned = false,
   entries,
   onOpen,
 }: {
-  doc: {
-    id: string;
-    title: string;
-    drive_file_id?: string | null;
-  } & Parameters<typeof FileLead>[0]["doc"];
-  kind?: FileKind;
-  meta: string;
+  doc: ResourceDocumentRow;
+  /** The folder it is in, where its row stands away from it. */
+  where?: string | null;
+  pinned?: boolean;
   entries: readonly MenuEntry[];
   onOpen: () => void;
 }) {
+  const { title, meta, label } = fileRowWords(doc, {
+    where,
+    now: useNowDate(),
+  });
   return (
     <Row
-      lead={<FileLead doc={doc} kind={kind} />}
-      title={doc.title}
+      track="Resource file"
+      wrap
+      lead={<FileLead kind={fileKind(doc)} />}
+      title={title}
       meta={meta}
-      label={
-        doc.drive_file_id
-          ? `${doc.title}, ${meta}, ${RESOURCES_WORDS.fromDriveMark}`
-          : undefined
-      }
+      label={pinned ? `${label}, ${RESOURCES_WORDS.pinnedMark}` : label}
+      trailing={pinned ? <PinMark /> : undefined}
       onOpen={onOpen}
       menu={entries}
       more
@@ -161,6 +166,110 @@ export function ResourceFileRow({
   );
 }
 
+/** The last row of a list that holds more: all of them, here or on their own page. */
+export function AllRow({
+  track,
+  words,
+  here = false,
+  onOpen,
+}: {
+  track: string;
+  words: string;
+  /** They show in the same list. */
+  here?: boolean;
+  onOpen: () => void;
+}) {
+  return (
+    <Row
+      track={track}
+      size="base"
+      title={words}
+      trailing={here ? undefined : <RowArrow />}
+      onOpen={onOpen}
+    />
+  );
+}
+
+/**
+ * A folder's name over its files on Resources' own page: a press opens it, a
+ * hold is its menu, and a folder not everyone sees says who does.
+ */
+export function FolderHeading({
+  place,
+  audience,
+  pinned = false,
+  entries,
+}: {
+  place: ResourcesPlace;
+  audience: ResourcesData["audience"];
+  pinned?: boolean;
+  entries: readonly MenuEntry[];
+}) {
+  const box = useRef<View>(null);
+  const thing = useThingMenu(entries, { label: place.label, box });
+  const limited =
+    place.folder && !resourceAudienceOpen(place.folder.who_can_see);
+  const who = limited ? placeAudience(place, audience) : null;
+  return (
+    <>
+      <Pressable
+        ref={box}
+        {...pressTag("Resource folder heading")}
+        accessibilityRole="button"
+        accessibilityLabel={[
+          place.label,
+          resourceFolderLine(place.facts, who),
+          pinned && RESOURCES_WORDS.pinnedMark,
+        ]
+          .filter(Boolean)
+          .join(", ")}
+        {...thing.actions}
+        onPress={() => openPlace(place.key)}
+        onLongPress={thing.onLongPress}
+        style={({ pressed }) => [
+          styles.heading,
+          (pressed || thing.isOpen) && styles.pressed,
+        ]}
+      >
+        <Text style={styles.name} numberOfLines={1}>
+          {emojiText(place.label, "body")}
+        </Text>
+        <Text style={styles.count}>
+          {place.facts.files.toLocaleString("en-US")}
+        </Text>
+        <RowArrow />
+        {pinned ? <PinMark /> : null}
+        {who ? (
+          <View style={styles.who}>
+            <AudienceMark open={false} />
+            <Text style={styles.count} numberOfLines={1}>
+              {who}
+            </Text>
+          </View>
+        ) : null}
+      </Pressable>
+      {thing.node}
+    </>
+  );
+}
+
 const styles = StyleSheet.create({
   trailing: { flexDirection: "row", alignItems: "center", gap: space[2] },
+  heading: {
+    minHeight: size.touch,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: space[1.5],
+    paddingHorizontal: size.screenInset,
+  },
+  pressed: { opacity: opacity.pressed },
+  name: { ...text("body", "semibold"), color: color.text, flexShrink: 1 },
+  count: { ...text("label"), color: color.textMuted, flexShrink: 1 },
+  who: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: space[1],
+    marginLeft: "auto",
+    flexShrink: 1,
+  },
 });

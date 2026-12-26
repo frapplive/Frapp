@@ -2,186 +2,239 @@
 
 import { useMemo } from "react";
 import {
-  CHANGED_LATELY_SHOWN,
-  RESOURCES_WORDS,
-  burstTitle,
-  changedRowWhen,
-  FILE_KIND_WORD,
-  resourceFileMeta,
+  BACKWORK_WORDS,
+  FIRST_FILES_SHOWN,
+  GROUPS_SHOWN,
+  MINUTES_LIST_WORDS,
+  RESOURCES_WORDS as WORDS,
+  isResourcesDayOne,
+  recentClasses,
   resourcesTop,
-  documentChangedAt,
+  useBackworkClasses,
   useDocumentStars,
+  useLastMeeting,
   useNowDate,
+  type BackworkLibrary,
   type ResourcesData,
   type ResourcesIndex,
+  type ResourcesTopRow,
 } from "@repo/hooks";
-import { fileKind } from "@repo/hooks/document-library";
 import { useKeptView } from "@repo/hooks/kept-view";
-import { formatChangedDay } from "@repo/formatting";
+import { EMPTY_PLACES } from "@repo/validation";
+import { ClassGrid } from "../ui/class-card";
+import { MeetingStack } from "../ui/day-ticket";
 import { Group } from "../ui/row";
-import { LinkButton, SectionHeader } from "../ui/section-header";
+import { LinkButton } from "../ui/section-header";
+import {
+  EmptyLine,
+  ErrorCard,
+  SkeletonClassCards,
+  SkeletonTicket,
+} from "../ui/states";
+import { ClassLink } from "./backwork/class-link";
+import { BACKWORK_VIEW_PATH } from "./backwork/backwork-paths";
+import { MeetingTicket } from "./meeting-ticket";
 import type { useResourceMenu } from "./resource-menu";
-import { FileLead, ResourceRow } from "./resource-rows";
-import { ResourceFolderRow } from "./resources-place";
+import { placePath } from "./resource-paths";
+import {
+  AllRow,
+  FolderHeading,
+  ResourceFileRow,
+  ResourceFolderRow,
+} from "./resource-rows";
+import { ResourcesEmpty } from "./resources-empty";
+import { Section, SectionLink } from "./section";
+
+/** How many classes show here: two lines of them. */
+const TOP_CLASSES_SHOWN = 6;
 
 /**
- * The top of Documents (R4Docs): Pinned, your own Starred, then Changed
- * lately with Show all, then the first level's folders, each saying how much it holds and
- * who sees it, and any file that sits at the top. A burst of uploads to one
- * folder is one row that opens the folder. Minutes is a folder row like the
- * others, which opens on its dated list (R7Find, `resources-minutes.tsx`).
+ * Resources' own page, the phone's `resources/resources-top.tsx` in its
+ * words and order: the last meeting and the classes someone added to last,
+ * and beside them where there is room the files, what is pinned and loose
+ * first and then each folder with the last few that changed in it.
  */
 export function ResourcesTopView({
   index,
   data,
   menu,
-  onOpenPlace,
+  backwork,
 }: {
   index: ResourcesIndex;
   data: ResourcesData;
   menu: ReturnType<typeof useResourceMenu>;
-  onOpenPlace: (key: string) => void;
+  /** Null for a member with no Backwork. */
+  backwork: BackworkLibrary | null;
 }) {
   const now = useNowDate();
-  const stars = useDocumentStars().data;
-  const top = useMemo(
-    () => resourcesTop(index, now, stars),
-    [index, now, stars],
+  const last = useLastMeeting(index, now);
+  const files = isResourcesDayOne(index) ? (
+    <ResourcesEmpty viewer={data.viewer} />
+  ) : (
+    <Files index={index} data={data} menu={menu} />
   );
-  const [allChanged, setAllChanged] = useKeptView("resources:changed", false);
-  const changed = allChanged
-    ? top.changed
-    : top.changed.slice(0, CHANGED_LATELY_SHOWN);
-
+  if (!last.row && !last.waiting && !backwork) return files;
   return (
-    <>
-      {(
-        [
-          ["pinned", RESOURCES_WORDS.pinned, top.pinned],
-          ["starred", RESOURCES_WORDS.starred, top.starred],
-        ] as const
-      ).map(([key, title, rows]) =>
-        rows.length > 0 ? (
-          <section
-            key={key}
-            className="fr:flex fr:shrink-0 fr:flex-col fr:gap-1"
-          >
-            <SectionHeader title={title} count={rows.length} />
-            <Group>
-              {rows.map((row) =>
-                row.type === "folder" ? (
-                  <ResourceFolderRow
-                    key={`folder-${row.place.key}`}
-                    place={row.place}
-                    audience={data.audience}
-                    menu={menu}
-                    onOpenPlace={onOpenPlace}
-                    now={now}
-                  />
-                ) : (
-                  <ResourceRow
-                    key={`file-${row.doc.id}`}
-                    entries={menu.fileEntries(index, row.doc)}
-                    lead={<FileLead doc={row.doc} />}
-                    title={row.doc.title}
-                    meta={resourceFileMeta(fileKind(row.doc), row.where)}
-                    onOpen={() => menu.openFile(row.doc)}
-                  />
-                ),
-              )}
-            </Group>
-          </section>
-        ) : null,
-      )}
-
-      {top.changed.length > 0 ? (
-        <section className="fr:flex fr:shrink-0 fr:flex-col fr:gap-1">
-          <SectionHeader
-            title={RESOURCES_WORDS.changedLately}
-            action={
-              top.changed.length > CHANGED_LATELY_SHOWN ? (
-                <LinkButton
-                  track="resources-top: show fewer"
-                  onClick={() => setAllChanged(!allChanged)}
-                >
-                  {allChanged
-                    ? RESOURCES_WORDS.showFewer
-                    : RESOURCES_WORDS.showAll(top.changed.length)}
-                </LinkButton>
-              ) : undefined
-            }
-          />
-          <Group>
-            {changed.map((row) =>
-              row.type === "file" ? (
-                <ResourceRow
-                  key={`file-${row.doc.id}`}
-                  entries={menu.fileEntries(index, row.doc)}
-                  lead={<FileLead doc={row.doc} kind={row.kind} />}
-                  title={row.doc.title}
-                  meta={resourceFileMeta(row.kind, row.where)}
-                  when={changedRowWhen(row, now)}
-                  onOpen={() => menu.openFile(row.doc)}
-                />
+    <div className="fr:@container fr:shrink-0">
+      <div className="fr:grid fr:grid-cols-1 fr:items-start fr:gap-7 fr:@two-up:grid-cols-2">
+        <div className="fr:flex fr:min-w-0 fr:flex-col fr:gap-7">
+          {last.row || last.waiting ? (
+            <Section
+              title={MINUTES_LIST_WORDS.lastMeeting}
+              action={
+                last.all ? (
+                  <SectionLink href={placePath(last.all)}>
+                    {MINUTES_LIST_WORDS.allMeetings}
+                  </SectionLink>
+                ) : undefined
+              }
+            >
+              {last.waiting || !last.row ? (
+                <SkeletonTicket meeting />
               ) : (
-                <ResourceRow
-                  key={`burst-${row.folderKey}-${row.kind}-${row.changedAt}`}
-                  entries={[]}
-                  lead={<FileLead doc={row.docs[0]!} kind={row.kind} />}
-                  title={burstTitle(row)}
-                  meta={row.where}
-                  when={changedRowWhen(row, now)}
-                  arrow
-                  onOpen={() => onOpenPlace(row.folderKey)}
+                <MeetingStack>
+                  <MeetingTicket row={last.row} index={index} menu={menu} />
+                </MeetingStack>
+              )}
+            </Section>
+          ) : null}
+          {backwork ? <TopBackwork backwork={backwork} /> : null}
+        </div>
+        {files}
+      </div>
+    </div>
+  );
+}
+
+/** The classes someone added to last, and the way to all of them. */
+function TopBackwork({ backwork }: { backwork: BackworkLibrary }) {
+  const classes = useBackworkClasses(backwork.rows);
+  return (
+    <Section
+      title={WORDS.backwork}
+      action={
+        <SectionLink href={BACKWORK_VIEW_PATH}>{WORDS.allClasses}</SectionLink>
+      }
+    >
+      {backwork.failed ? (
+        <ErrorCard
+          title={BACKWORK_WORDS.cantLoad}
+          error={backwork.error}
+          retrying={backwork.retrying}
+          onRetry={backwork.retry}
+        />
+      ) : !backwork.rows ? (
+        <SkeletonClassCards />
+      ) : classes.length === 0 ? (
+        <EmptyLine>{EMPTY_PLACES.backwork.line}</EmptyLine>
+      ) : (
+        <ClassGrid>
+          {recentClasses(classes, TOP_CLASSES_SHOWN).map((entry) => (
+            <ClassLink key={entry.key} entry={entry} />
+          ))}
+        </ClassGrid>
+      )}
+    </Section>
+  );
+}
+
+function Files({
+  index,
+  data,
+  menu,
+}: {
+  index: ResourcesIndex;
+  data: ResourcesData;
+  menu: ReturnType<typeof useResourceMenu>;
+}) {
+  const stars = useDocumentStars().data;
+  const top = useMemo(() => resourcesTop(index, stars), [index, stars]);
+  const [allFirst, setAllFirst] = useKeptView("resources:first", false);
+  const [allGroups, setAllGroups] = useKeptView("resources:folders", false);
+  const first = allFirst ? top.first : top.first.slice(0, FIRST_FILES_SHOWN);
+  const groups = allGroups ? top.groups : top.groups.slice(0, GROUPS_SHOWN);
+
+  const rowOf = (row: ResourcesTopRow) =>
+    row.type === "folder" ? (
+      <ResourceFolderRow
+        key={`folder-${row.place.key}`}
+        place={row.place}
+        audience={data.audience}
+        pinned={row.pinned}
+        entries={menu.folderEntries(row.place)}
+      />
+    ) : (
+      <ResourceFileRow
+        key={`file-${row.doc.id}`}
+        doc={row.doc}
+        where={row.where}
+        pinned={row.pinned}
+        entries={menu.fileEntries(index, row.doc)}
+        onOpen={() => menu.openFile(row.doc)}
+      />
+    );
+  // With nothing pinned or loose the first folder is right under the word.
+  if (top.count === 0 && groups.length === 0) return null;
+  return (
+    <div className="fr:flex fr:min-w-0 fr:shrink-0 fr:flex-col fr:gap-3">
+      <Section title={WORDS.files} count={top.count}>
+        {first.length > 0 ? (
+          <Group>
+            {first.map(rowOf)}
+            {first.length < top.first.length ? (
+              <AllRow
+                track="Show all files in Resources"
+                words={WORDS.showAll(top.first.length)}
+                onOpen={() => setAllFirst(true)}
+              />
+            ) : null}
+          </Group>
+        ) : null}
+      </Section>
+      {top.starred.length > 0 ? (
+        <Section title={WORDS.starred} count={top.starred.length}>
+          <Group>{top.starred.map(rowOf)}</Group>
+        </Section>
+      ) : null}
+      {groups.map(({ place, pinned, files, all }) => (
+        <div key={place.key}>
+          <FolderHeading
+            place={place}
+            audience={data.audience}
+            pinned={pinned}
+            entries={menu.folderEntries(place)}
+          />
+          {files.length > 0 ? (
+            <Group>
+              {files.map(({ doc, where }) => (
+                <ResourceFileRow
+                  key={doc.id}
+                  doc={doc}
+                  where={where}
+                  entries={menu.fileEntries(index, doc)}
+                  onOpen={() => menu.openFile(doc)}
                 />
-              ),
-            )}
-          </Group>
-        </section>
+              ))}
+              {all !== null ? (
+                <AllRow
+                  track="Show all files in a folder"
+                  words={WORDS.showAll(all)}
+                  href={placePath(place)}
+                />
+              ) : null}
+            </Group>
+          ) : null}
+        </div>
+      ))}
+      {groups.length < top.groups.length ? (
+        <LinkButton
+          track="Show all folders"
+          className="fr:self-start"
+          onClick={() => setAllGroups(true)}
+        >
+          {WORDS.showAllFolders(top.groups.length)}
+        </LinkButton>
       ) : null}
-
-      {top.folders.length > 0 ? (
-        <section className="fr:flex fr:shrink-0 fr:flex-col fr:gap-1">
-          <SectionHeader
-            title={RESOURCES_WORDS.folders}
-            count={top.folders.length}
-          />
-          <Group>
-            {top.folders.map((place) => (
-              <ResourceFolderRow
-                key={place.key}
-                place={place}
-                audience={data.audience}
-                menu={menu}
-                onOpenPlace={onOpenPlace}
-                now={now}
-              />
-            ))}
-          </Group>
-        </section>
-      ) : null}
-
-      {top.files.length > 0 ? (
-        <section className="fr:flex fr:shrink-0 fr:flex-col fr:gap-1">
-          <SectionHeader
-            title={RESOURCES_WORDS.files}
-            count={top.files.length}
-          />
-          <Group>
-            {top.files.map((doc) => (
-              <ResourceRow
-                key={doc.id}
-                entries={menu.fileEntries(index, doc)}
-                lead={<FileLead doc={doc} />}
-                title={doc.title}
-                meta={FILE_KIND_WORD[fileKind(doc)]}
-                when={formatChangedDay(documentChangedAt(doc), now)}
-                onOpen={() => menu.openFile(doc)}
-              />
-            ))}
-          </Group>
-        </section>
-      ) : null}
-    </>
+    </div>
   );
 }

@@ -62,6 +62,9 @@ export type DocumentMinutes = {
   action_item_count: number;
   recorded: boolean;
   gist: string | null;
+  /** Its first lines, and what it decided; a server from before them has neither. */
+  in_short?: string[];
+  decided?: string[];
 };
 
 /** Whether the row files a meeting's minutes, not a file. */
@@ -321,8 +324,9 @@ function searchText(
     uploader,
     doc.folder,
     doc.document_type,
-    // What the minutes said, in the line their row shows.
-    doc.minutes?.gist,
+    // What the minutes said, in the lines their ticket shows.
+    ...(doc.minutes?.in_short ?? [doc.minutes?.gist]),
+    ...(doc.minutes?.decided ?? []),
   ]
     .filter((part) => part !== null && part !== undefined && part !== "")
     .join(" ");

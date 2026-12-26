@@ -2,62 +2,38 @@
 
 import { useMemo } from "react";
 import {
-  RESOURCES_WORDS,
+  MINUTES_LIST_WORDS,
+  RESOURCES_WORDS as WORDS,
   SEARCH_SHOWN,
-  resourceFileMeta,
   searchResources,
+  useBackworkFound,
+  useMinutesFound,
   useNowDate,
+  type BackworkLibrary,
   type ResourceDocumentRow,
   type ResourcesIndex,
   type ResourcesPlace,
 } from "@repo/hooks";
-import type { LibraryDocument } from "@repo/hooks/document-library";
+import {
+  isMinutesDocument,
+  type LibraryDocument,
+} from "@repo/hooks/document-library";
 import { useKeptShowAll } from "@repo/hooks/kept-view";
-import { formatChangedDay } from "@repo/formatting";
+import { MeetingStack } from "../ui/day-ticket";
 import { NothingFound } from "../ui/empty-place";
-import { SearchField } from "../ui/field";
 import { Group } from "../ui/row";
-import { LinkButton, SectionHeader } from "../ui/section-header";
+import { LinkButton } from "../ui/section-header";
 import { EmptyLine } from "../ui/states";
+import { BackworkRows, type BackworkMenu } from "./backwork/backwork-menu";
+import { MeetingTicket } from "./meeting-ticket";
 import type { useResourceMenu } from "./resource-menu";
-import { FileLead, ResourceRow } from "./resource-rows";
+import { ResourceFileRow } from "./resource-rows";
+import { Section } from "./section";
 
 /**
- * The field over Documents and over a place (R4Docs, R4Folder): it says
- * how much it searches at the top, and where inside a place.
- */
-export function ResourcesSearchField({
-  index,
-  place,
-  value,
-  onChange,
-}: {
-  index: ResourcesIndex;
-  place: ResourcesPlace | null;
-  value: string;
-  onChange: (value: string) => void;
-}) {
-  return (
-    <SearchField
-      // The pane's body is a column that scrolls: the field keeps its height.
-      className="fr:shrink-0"
-      value={value}
-      onChange={onChange}
-      placeholder={
-        place
-          ? RESOURCES_WORDS.searchIn(place.label)
-          : RESOURCES_WORDS.searchAll(index.documents.length)
-      }
-    />
-  );
-}
-
-/**
- * A search (R4Search, 3C4 #7296): every file that matches, newest change
- * first, each saying what it is, where it lives and when it last changed,
- * "because titles like BUDGET and Rush Budget repeat". Inside a place it
- * looks through that place and everything in it. The first seven show,
- * then Show all.
+ * A search of Resources, or of one folder, the phone's
+ * `resources/resources-search.tsx`: its files, its meetings and its
+ * backwork, each as it is drawn everywhere else.
  */
 export function ResourcesSearch({
   index,
@@ -65,6 +41,7 @@ export function ResourcesSearch({
   place,
   query,
   menu,
+  backwork,
   onClear,
 }: {
   index: ResourcesIndex;
@@ -72,55 +49,101 @@ export function ResourcesSearch({
   place: ResourcesPlace | null;
   query: string;
   menu: ReturnType<typeof useResourceMenu>;
+  /** What the search reads too, for a member with Backwork, over everything. */
+  backwork: { library: BackworkLibrary; menu: BackworkMenu } | null;
   /** Empties the field: a search that found nothing offers it. */
   onClear: () => void;
 }) {
   const now = useNowDate();
-  const [all, showAll] = useKeptShowAll(
-    "resources:all",
-    `${place?.key ?? ""}\u0000${query.trim()}`,
+  const shown = `${place?.key ?? ""}\u0000${query.trim()}`;
+  const [allFiles, showAllFiles] = useKeptShowAll("resources:all", shown);
+  const [allMeetings, showAllMeetings] = useKeptShowAll(
+    "resources:all-meetings",
+    shown,
+  );
+  const [allBackwork, showAllBackwork] = useKeptShowAll(
+    "resources:all-backwork",
+    shown,
   );
   // Once per query, not per render: a search over a library of thousands
   // takes tens of milliseconds, and the field's keys must not wait on it.
-  const rows = useMemo(
-    () => (library ? searchResources(index, library, query, place) : []),
-    [index, library, query, place],
-  );
-  if (rows.length === 0) {
-    return <NothingFound query={query} onClear={onClear} />;
+  const { files, minutes } = useMemo(() => {
+    const found = library ? searchResources(index, library, query, place) : [];
+    return {
+      files: found.filter(({ doc }) => !isMinutesDocument(doc)),
+      minutes: found.map(({ doc }) => doc).filter(isMinutesDocument),
+    };
+  }, [index, library, query, place]);
+  const meetings = useMinutesFound(minutes, query, now);
+  const classes = useBackworkFound(backwork?.library.rows ?? null, query);
+  const coming =
+    !!backwork && !backwork.library.rows && !backwork.library.failed;
+  if (files.length + meetings.length + classes.length === 0) {
+    return coming ? (
+      <EmptyLine waiting>{null}</EmptyLine>
+    ) : (
+      <NothingFound query={query} onClear={onClear} />
+    );
   }
-  const shown = all ? rows : rows.slice(0, SEARCH_SHOWN);
+  const some = <T,>(rows: readonly T[], all: boolean) =>
+    all ? rows : rows.slice(0, SEARCH_SHOWN);
+  const allLink = (rows: readonly unknown[], all: boolean, show: () => void) =>
+    !all && rows.length > SEARCH_SHOWN ? (
+      <LinkButton track="resources-search: show all" onClick={show}>
+        {WORDS.showAll(rows.length)}
+      </LinkButton>
+    ) : undefined;
   return (
-    <section className="fr:flex fr:shrink-0 fr:flex-col fr:gap-1">
-      <SectionHeader
-        title={RESOURCES_WORDS.resultCount(rows.length)}
-        count={RESOURCES_WORDS.newestFirst}
-      />
-      <Group>
-        {shown.map((row) => (
-          <ResourceRow
-            key={row.doc.id}
-            entries={menu.fileEntries(index, row.doc)}
-            lead={<FileLead doc={row.doc} kind={row.kind} />}
-            title={row.doc.title}
-            meta={resourceFileMeta(row.kind, row.where)}
-            when={formatChangedDay(row.changedAt, now)}
-            onOpen={() => menu.openFile(row.doc)}
+    <div className="fr:flex fr:shrink-0 fr:flex-col fr:gap-6">
+      {files.length > 0 ? (
+        <Section
+          title={WORDS.files}
+          count={files.length}
+          action={allLink(files, allFiles, showAllFiles)}
+        >
+          <Group>
+            {some(files, allFiles).map(({ doc, where }) => (
+              <ResourceFileRow
+                key={doc.id}
+                doc={doc}
+                where={where}
+                entries={menu.fileEntries(index, doc)}
+                onOpen={() => menu.openFile(doc)}
+              />
+            ))}
+          </Group>
+        </Section>
+      ) : null}
+      {meetings.length > 0 ? (
+        <Section
+          title={MINUTES_LIST_WORDS.meetings}
+          count={meetings.length}
+          action={allLink(meetings, allMeetings, showAllMeetings)}
+        >
+          <MeetingStack>
+            {some(meetings, allMeetings).map((row) => (
+              <MeetingTicket
+                key={row.key}
+                row={row}
+                index={index}
+                menu={menu}
+              />
+            ))}
+          </MeetingStack>
+        </Section>
+      ) : null}
+      {backwork && classes.length > 0 ? (
+        <Section
+          title={WORDS.backwork}
+          count={classes.length}
+          action={allLink(classes, allBackwork, showAllBackwork)}
+        >
+          <BackworkRows
+            rows={some(classes, allBackwork)}
+            menu={backwork.menu}
           />
-        ))}
-        {rows.length > shown.length ? (
-          <EmptyLine
-            className="fr:border-t fr:border-line"
-            action={
-              <LinkButton track="resources-search: show all" onClick={showAll}>
-                {RESOURCES_WORDS.showAll(rows.length)}
-              </LinkButton>
-            }
-          >
-            {null}
-          </EmptyLine>
-        ) : null}
-      </Group>
-    </section>
+        </Section>
+      ) : null}
+    </div>
   );
 }

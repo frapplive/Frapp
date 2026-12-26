@@ -48,6 +48,9 @@
     font-weight: var(--fr-font-weight-medium);
     color: var(--fr-color-paper-ink-light-muted);
   }
+  .ui-detail-words:where(.ui-detail-words--on-ticket) {
+    color: var(--fr-color-paper-ink-light);
+  }
   .ui-detail-was {
     position: relative;
     margin: 0;
@@ -62,6 +65,9 @@
     flex-shrink: 1;
     color: var(--fr-color-paper-ink-light-muted);
     text-decoration-line: line-through;
+  }
+  .ui-detail-was:where(.ui-detail-was--on-ticket) {
+    color: var(--fr-color-paper-ink-light);
   }
   .ui-detail-now {
     position: relative;

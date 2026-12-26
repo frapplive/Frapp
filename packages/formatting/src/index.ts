@@ -24,6 +24,8 @@ export {
   formatDaySpan,
   formatChangedDay,
   formatDayHeading,
+  formatDayStub,
+  formatMonthHeading,
   formatDayWords,
   formatPastDayHeading,
   formatDayTime,

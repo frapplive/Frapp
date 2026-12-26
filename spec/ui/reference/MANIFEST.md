@@ -57,6 +57,7 @@ Paul's decisions that a board doesn't show or shows differently. Don't ask them 
 - Required is a filter with no count, here or on Profile (2026-11-30).
 - A filter or a view switch names a state in one word, where some boards draw a phrase: All for Whole chapter, Given for Given by you, Unmarked for Not marked, and Absent for Not here and Didn't come. A settings page may keep a name of several words (2026-12-25, #9106).
 - On the web a task or an event opens beside the list, not as a whole page (2026-12-16).
+- Resources is one page: the last meeting, the classes and the files, each with a page of its own behind it. Meetings are tickets, classes are cards and files are rows under their folder (2026-12-26, #9147; [`frapp-ui.md` § DayTicket](../design-system/frapp-ui.md#dayticket)). This replaces R4Docs, R7Find, and the switch between Documents and Backwork.
 - Attendance is marked in the event's People tab, so R3Attend's separate page is replaced (2026-12-14). Take attendance goes away once everyone is marked (2026-12-15).
 - Minutes live on the event's page, and recording starts there and nowhere else (2026-12-15).
 
@@ -150,7 +151,7 @@ Paul's decisions that a board doesn't show or shows differently. Don't ask them 
 | [R7Meeting](app/R7Meeting.html) · [PNG](app/R7Meeting.png) | A meeting: Summary | picked |
 | [R7Notes](app/R7Notes.html) · [PNG](app/R7Notes.png) | A meeting: Notes | picked |
 | [R7Draft](app/R7Draft.html) · [PNG](app/R7Draft.png) | A draft before it is posted | picked |
-| [R7Find](app/R7Find.html) · [PNG](app/R7Find.png) | Minutes in Resources | picked |
+| [R7Find](app/R7Find.html) · [PNG](app/R7Find.png) | Minutes in Resources | superseded (#9147) |
 | [R7Phones](app/R7Phones.html) · [PNG](app/R7Phones.png) | Meetings on the phone | picked |
 | [R15Meetings](app/R15Meetings.html) · [PNG](app/R15Meetings.png) | No minutes yet, editing, transcript, agenda | picked |
 
@@ -158,7 +159,7 @@ Paul's decisions that a board doesn't show or shows differently. Don't ask them 
 
 | Board | Screen | Status |
 | --- | --- | --- |
-| [R4Docs](app/R4Docs.html) · [PNG](app/R4Docs.png) | Resources, the top level | picked |
+| [R4Docs](app/R4Docs.html) · [PNG](app/R4Docs.png) | Resources, the top level | superseded (#9147) |
 | [R4Folder](app/R4Folder.html) · [PNG](app/R4Folder.png) | Inside a folder | picked |
 | [R4Inside](app/R4Inside.html) · [PNG](app/R4Inside.png) | Inside a folder, a file's menu open | picked |
 | [R4Search](app/R4Search.html) · [PNG](app/R4Search.png) | A search | picked |

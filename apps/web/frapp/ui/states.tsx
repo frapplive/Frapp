@@ -334,16 +334,38 @@ export function SkeletonRow({
   );
 }
 
-/** An event's ticket that is loading, or the bigger one of the next event. */
-export function SkeletonTicket({ next = false }: { next?: boolean }) {
+/** An event's ticket that is loading, the bigger next one, or a meeting's. */
+export function SkeletonTicket({
+  next = false,
+  meeting = false,
+}: {
+  next?: boolean;
+  meeting?: boolean;
+}) {
   return (
     <span
       aria-hidden="true"
       className={cn(
         "fr:block fr:rounded-control fr:bg-fill-hover",
-        next ? "fr:h-ticket-next" : "fr:h-ticket",
+        next && "fr:h-ticket-next",
+        meeting && "fr:h-ticket-day-tall",
+        !next && !meeting && "fr:h-ticket",
       )}
     />
+  );
+}
+
+/** Classes that are loading: as `ClassGrid` lays them out. */
+export function SkeletonClassCards({ count = 3 }: { count?: number }) {
+  return (
+    <div aria-hidden="true" className="fr:grid fr:grid-cols-3 fr:gap-3">
+      {Array.from({ length: count }, (_, card) => (
+        <span
+          key={card}
+          className="fr:block fr:h-class-card fr:rounded-group fr:bg-fill-hover"
+        />
+      ))}
+    </div>
   );
 }
 

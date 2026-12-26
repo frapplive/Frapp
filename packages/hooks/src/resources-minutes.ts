@@ -1,13 +1,19 @@
 "use client";
 
 import { useMemo } from "react";
-import { formatWeekdayDay } from "@repo/formatting";
+import {
+  formatDayStub,
+  formatMonthHeading,
+  formatWeekdayDay,
+} from "@repo/formatting";
+import type { TicketColour } from "@repo/theme/paper";
 import {
   MEETING_LIST_COPY,
   MEETING_TYPE_LABELS,
   can,
   eventWebHref,
   guessMeetingType,
+  isMinutesFolderName,
   meetingMinutesWebHref,
   minutesEditorWebHref,
   minutesRowTags,
@@ -19,11 +25,15 @@ import {
 } from "@repo/validation";
 import type { ActivityMinutesToWrite } from "./activity-rows";
 import { useMeetingsOn } from "./chapter-gates";
-import { minutesDocumentFacts } from "./document-library";
+import {
+  isMinutesDocument,
+  minutesDocumentFacts,
+} from "./document-library";
 import type { FilterRow } from "./filter-rows";
 import { matchesWordStarts } from "./fuzzy-match";
 import { changedTime, documentChangedAt } from "./resources-browse";
 import { useActivity } from "./use-activity";
+import { useEventTypeColours, type EventTypeColours } from "./use-event-types";
 import { useMemberDisplayNames } from "./use-members";
 import { useMeetings, type MeetingSummary } from "./use-meetings";
 import { usePermissionList, useViewerUserId } from "./use-user";
@@ -35,23 +45,20 @@ import {
 } from "./resources-view";
 
 /**
- * Resources › Minutes as one dated list (cutover 3C10 + 3B10, #7302 and
- * #7284; board R7Find): "Resources keeps the Minutes folder, now as one
- * list with the date in every title, newest first. That is for the morning
- * you could not find November 29's" (Paul, 2026-11-30, manifest note
- * `s-r7-paul`). Worked out here once, so web's
- * `resources/resources-minutes.tsx` and the phone's draw one list in the
- * same words and order.
+ * Resources' meetings as dated tickets, newest first ("for the morning you
+ * could not find November 29's"; Paul, 2026-11-30), each in its event's
+ * type's colour with what happened in a few lines (Paul, 2026-12-26).
+ * Worked out here once, so web's `resources/resources-minutes.tsx` and the
+ * phone's draw one list in the same words and order.
  *
  * - **Posted** comes from the minutes rows the library already holds
  *   (`useDocuments({ minutes: true })`), filed in the Minutes folder and in
  *   every series folder inside it, flattened into one list. Starting from
  *   the filed rows, not `GET /v1/meetings`, keeps the folder's and the row's
  *   own who-can-see lists (`chapter-docs.md` § Who can see). Each row is
- *   joined by its minutes' id to `GET /v1/meetings` for its event. R7Find's
- *   "Posted by" is left out: that read carries who started the minutes,
- *   not who posted them (`posted_by` is on the single read only).
- * - **Not posted yet** holds the drafts `GET /v1/meetings` returns this
+ *   joined by its minutes' id to `GET /v1/meetings` for its event and its
+ *   event's type.
+ * - **Being written** holds the drafts `GET /v1/meetings` returns this
  *   member (their own, and others' where they may read them), where each
  *   stands in the words the minutes rows already use, and, for whoever
  *   records minutes, the meetings that ended in the last 30 days with none
@@ -63,7 +70,7 @@ import {
  *   folder disappears. The search reads their names too.
  */
 
-/** The filter over the list (R7Find's switch, in the header's Filter). */
+/** The filter over the list, in the header's Filter. */
 export type MinutesListFilter = "all" | "chapter" | "exec" | "committee";
 
 const MINUTES_LIST_FILTERS: readonly MinutesListFilter[] = [
@@ -73,14 +80,27 @@ const MINUTES_LIST_FILTERS: readonly MinutesListFilter[] = [
   "committee",
 ];
 
-/** Every word the Minutes list says, on web and on the phone. */
+/** Every word the meetings say, on web and on the phone. */
 export const MINUTES_LIST_WORDS = {
-  notPosted: "Drafts",
+  /** The page they are all on, and the word over one on Resources' top. */
+  meetings: "Meetings",
+  lastMeeting: "Last meeting",
+  allMeetings: "All meetings",
+  search: "Search meetings",
+  beingWritten: "Being written",
   posted: "Posted",
   files: "Files",
   folders: "Folders",
   noMinutesYet: "No minutes yet",
-  writeMinutes: MEETING_LIST_COPY.writeMinutes,
+  /** A ticket's own button, and what it says aloud. */
+  finish: "Finish",
+  finishLabel: (meeting: string) => `Finish the minutes for ${meeting}`,
+  write: "Write",
+  writeLabel: (meeting: string) =>
+    `${MEETING_LIST_COPY.writeMinutes} for ${meeting}`,
+  /** Before a decision a search found a meeting by. */
+  decided: (decision: string) => `Decided: ${decision}`,
+  showAll: (count: number) => `Show all ${count.toLocaleString("en-US")}`,
   series: "Series",
   /** The filter's row and its options. */
   filter: "Meetings",
@@ -100,52 +120,57 @@ export const MINUTES_LIST_WORDS = {
   clearFilter: "Show all minutes",
 } as const;
 
+/** What every ticket on the list says, whatever it is for. */
+type MinutesTicket = {
+  key: string;
+  type: MeetingType;
+  /** The meeting's name; its day is on the stub. */
+  title: string;
+  /** Its name and its day written out, what its buttons are named by. */
+  named: string;
+  /** The whole ticket said aloud, its day written out. */
+  label: string;
+  day: { month: string; date: string };
+  /** Where it stands, or what it holds when it has no lines of its own. */
+  line: string | null;
+  /** What happened, or in a search the line that matched. */
+  points: readonly string[];
+  color: TicketColour;
+  at: string;
+};
+
+/** Posted minutes, by the library's row that files them. */
+export type PostedMinutesRow = MinutesTicket & {
+  kind: "posted";
+  doc: ResourceDocumentRow;
+  meetingId: string;
+  /** The meeting's event, when it has one this member can see. */
+  eventId: string | null;
+  /** The minutes are read and have no event: their own page (#7809). */
+  noEvent: boolean;
+};
+
 /** One row of the list. */
 export type MinutesListRow =
-  | {
-      kind: "posted";
-      key: string;
-      /** The library's row that files these minutes. */
-      doc: ResourceDocumentRow;
-      meetingId: string;
-      /** The meeting's event, when it has one this member can see. */
-      eventId: string | null;
-      /** The minutes are read and have no event: their own page (#7809). */
-      noEvent: boolean;
-      type: MeetingType;
-      title: string;
-      meta: string;
-      gist: string | null;
-      at: string;
-    }
-  | {
+  | PostedMinutesRow
+  | (MinutesTicket & {
       kind: "draft";
-      key: string;
       meetingId: string;
       eventId: string | null;
-      type: MeetingType;
-      title: string;
-      meta: string;
-      gist: string | null;
-      at: string;
-    }
-  | {
+      /** The viewer's own, which its ticket offers to finish. */
+      mine: boolean;
+    })
+  | (MinutesTicket & {
       kind: "to-write";
-      key: string;
       /** The event the minutes would be started on. */
       event: { id: string; name: string };
-      type: MeetingType;
-      title: string;
-      meta: string;
-      gist: null;
-      at: string;
-    };
+    });
 
 export type MinutesList = {
   /** Drafts and meetings with none yet, newest meeting first. */
   notPosted: MinutesListRow[];
   /** Posted minutes, newest meeting first. */
-  posted: MinutesListRow[];
+  posted: PostedMinutesRow[];
   /** Files in the folder that are no minutes, newest change first. */
   files: ResourceDocumentRow[];
   /** Folders in it that are no series folder (one an officer made). */
@@ -165,6 +190,17 @@ export function isMinutesPlace(
   return !!place?.folder?.minutes_series_key;
 }
 
+/**
+ * What the page of a minutes place is called. The chapter's Minutes folder
+ * is "Meetings", unless an officer gave it a name of their own; a series
+ * goes by its own.
+ */
+export function minutesPlaceName(place: ResourcesPlace): string {
+  return place.folder?.minutes_series_key === MINUTES_ROOT_SERIES_KEY &&
+    isMinutesFolderName(place.label)
+    ? MINUTES_LIST_WORDS.meetings
+    : place.label;
+}
 
 /**
  * The chapter's Minutes folder, which every series folder sits in, or null
@@ -199,8 +235,8 @@ export function placeFromAddress(
   return placeFromParam(index, folder);
 }
 
-/** "Chapter, Sunday, November 29": the meeting, then its day. */
-export function minutesListTitle(
+/** "Chapter, Sunday, November 29": the meeting, then its day, said aloud. */
+function meetingOnDay(
   name: string,
   startTime: string,
   now: Date,
@@ -244,6 +280,114 @@ function gather(
   }
 }
 
+/** What a ticket's words are worked out from. */
+type MinutesWords = {
+  colourOf: EventTypeColours;
+  now: Date;
+  /** Looked for, so the line that matched is the one shown. */
+  query: string;
+};
+
+/** What the minutes themselves said: a few lines, then each decision. */
+type MinutesSaid = {
+  gist: string | null;
+  in_short?: string[];
+  decided?: string[];
+};
+
+const inShort = ({ in_short, gist }: MinutesSaid): readonly string[] =>
+  in_short ?? (gist ? [gist] : []);
+
+/**
+ * A meeting's ticket, and whether the search keeps it. The search reads its
+ * name, its day, its In short lines and what it decided (never the minutes
+ * themselves, #7284); found by a line, the ticket shows that line.
+ */
+function meetingTicket(
+  meeting: {
+    name: string;
+    at: string;
+    line: string | null;
+    said: MinutesSaid | null;
+    /** The lines show only where the ticket has room for them. */
+    points: boolean;
+    color: TicketColour;
+  },
+  { now, query }: MinutesWords,
+) {
+  const { name, at, said } = meeting;
+  const spoken = meetingOnDay(name, at, now);
+  const lines = said ? inShort(said) : [];
+  const decided = said?.decided ?? [];
+  const match =
+    query.trim() && !matchesWordStarts(spoken, query)
+      ? (lines.find((line) => matchesWordStarts(line, query)) ??
+        decided
+          .filter((line) => matchesWordStarts(line, query))
+          .map(MINUTES_LIST_WORDS.decided)[0])
+      : undefined;
+  const points = match ? [match] : meeting.points ? lines : [];
+  const line = points.length > 0 && meeting.points ? null : meeting.line;
+  return {
+    found: matchesWordStarts([spoken, ...lines, ...decided].join(" "), query),
+    ticket: {
+      title: name,
+      named: spoken,
+      label: [spoken, line, ...points].filter(Boolean).join(", "),
+      day: formatDayStub(at),
+      line: line || null,
+      points,
+      color: meeting.color,
+      at,
+    },
+  };
+}
+
+/** Posted minutes as their ticket, from the row that files them. */
+function postedMinutes(
+  doc: ResourceDocumentRow & { meeting_id: string },
+  meeting: MeetingSummary | undefined,
+  words: MinutesWords,
+): { row: PostedMinutesRow; found: boolean } {
+  // A server from before #5949's `minutes` names the row by its title and
+  // the day it was filed.
+  const minutes = doc.minutes ?? {
+    meeting_id: doc.meeting_id,
+    other_label: null,
+    event_name: doc.title,
+    event_start_time: doc.created_at,
+    meeting_type: "other" as const,
+    decision_count: 0,
+    action_item_count: 0,
+    recorded: false,
+    gist: null,
+  };
+  const { ticket, found } = meetingTicket(
+    {
+      name: minutes.event_name,
+      at: minutes.event_start_time,
+      line: minutesDocumentFacts(minutes).join(" · "),
+      said: minutes,
+      points: true,
+      color: words.colourOf(meeting?.event_type_id),
+    },
+    words,
+  );
+  return {
+    found,
+    row: {
+      ...ticket,
+      kind: "posted",
+      key: `posted:${doc.meeting_id}`,
+      doc,
+      meetingId: doc.meeting_id,
+      eventId: meeting?.event_id ?? null,
+      noEvent: !!meeting && !meeting.event_id,
+      type: minutes.meeting_type,
+    },
+  };
+}
+
 export type MinutesListInput = {
   place: ResourcesPlace;
   /** `GET /v1/meetings`, or undefined while it loads or when it is off. */
@@ -252,10 +396,47 @@ export type MinutesListInput = {
   toWrite: readonly ActivityMinutesToWrite[];
   viewerId: string | null | undefined;
   nameFor: (userId: string) => string | null | undefined;
+  colourOf: EventTypeColours;
   now: Date;
   filter: MinutesListFilter;
   query: string;
 };
+
+/** Someone's draft, which says whose it is and is plain until it's posted. */
+function draftMinutes(
+  meeting: MeetingSummary,
+  { viewerId, nameFor }: Pick<MinutesListInput, "viewerId" | "nameFor">,
+  words: MinutesWords,
+): { row: Extract<MinutesListRow, { kind: "draft" }>; found: boolean } {
+  const who = minutesStateWho(meeting, viewerId, nameFor);
+  const { ticket, found } = meetingTicket(
+    {
+      name: meeting.event_name,
+      at: meeting.event_start_time,
+      // How much is in it so far is for whoever opens it.
+      line: minutesRowTags(meeting, who)
+        .filter(({ key }) => key !== "decisions" && key !== "actionItems")
+        .map((tag) => tag.label)
+        .join(" · "),
+      said: meeting,
+      points: false,
+      color: "plain",
+    },
+    words,
+  );
+  return {
+    found,
+    row: {
+      ...ticket,
+      kind: "draft",
+      key: `draft:${meeting.id}`,
+      meetingId: meeting.id,
+      eventId: meeting.event_id,
+      mine: !!viewerId && meeting.created_by === viewerId,
+      type: meeting.meeting_type,
+    },
+  };
+}
 
 /** The list, worked out from plain rows: see the module's comment. */
 export function minutesList({
@@ -264,6 +445,7 @@ export function minutesList({
   toWrite,
   viewerId,
   nameFor,
+  colourOf,
   now,
   filter,
   query,
@@ -283,69 +465,23 @@ export function minutesList({
     (meetings ?? []).map((meeting) => [meeting.id, meeting]),
   );
 
-  const posted: MinutesListRow[] = [];
+  const words: MinutesWords = { colourOf, now, query };
+
+  // Every row is counted; the filter and the search choose what shows.
+  const every: { row: MinutesListRow; found: boolean }[] = [];
   const postedIds = new Set<string>();
   for (const doc of found.minutes) {
-    // A server from before #5949's `minutes` names the row by its title
-    // and the day it was filed.
-    const minutes = doc.minutes ?? {
-      meeting_id: doc.meeting_id!,
-      other_label: null,
-      event_name: doc.title,
-      event_start_time: doc.created_at,
-      meeting_type: "other" as const,
-      decision_count: 0,
-      action_item_count: 0,
-      recorded: false,
-      gist: null,
-    };
-    const meetingId = doc.meeting_id!;
     // A minutes row is filed once; a copy left behind by a move is one row.
-    if (postedIds.has(meetingId)) continue;
-    postedIds.add(meetingId);
-    const meeting = byId.get(meetingId);
-    posted.push({
-      kind: "posted",
-      key: `posted:${meetingId}`,
-      doc,
-      meetingId,
-      eventId: meeting?.event_id ?? null,
-      noEvent: !!meeting && !meeting.event_id,
-      type: minutes.meeting_type,
-      title: minutesListTitle(
-        minutes.event_name,
-        minutes.event_start_time,
-        now,
-      ),
-      meta: minutesDocumentFacts(minutes).join(" · "),
-      gist: minutes.gist ?? null,
-      at: minutes.event_start_time,
-    });
+    if (!isMinutesDocument(doc) || postedIds.has(doc.meeting_id)) continue;
+    postedIds.add(doc.meeting_id);
+    every.push(postedMinutes(doc, byId.get(doc.meeting_id), words));
   }
 
-  const notPosted: MinutesListRow[] = [];
   for (const meeting of meetings ?? []) {
     if (meeting.status !== "draft") continue;
     // A series folder lists its own series' drafts; the Minutes folder all.
     if (!atRoot && meeting.series_key !== seriesKey) continue;
-    const who = minutesStateWho(meeting, viewerId, nameFor);
-    notPosted.push({
-      kind: "draft",
-      key: `draft:${meeting.id}`,
-      meetingId: meeting.id,
-      eventId: meeting.event_id,
-      type: meeting.meeting_type,
-      title: minutesListTitle(
-        meeting.event_name,
-        meeting.event_start_time,
-        now,
-      ),
-      meta: minutesRowTags(meeting, who)
-        .map((tag) => tag.label)
-        .join(" · "),
-      gist: meeting.gist ?? null,
-      at: meeting.event_start_time,
-    });
+    every.push(draftMinutes(meeting, { viewerId, nameFor }, words));
   }
   // Activity's rows carry no series, so they wait in the Minutes folder.
   if (atRoot) {
@@ -354,37 +490,47 @@ export function minutesList({
     );
     for (const meeting of toWrite) {
       if (started.has(meeting.event_id)) continue;
-      notPosted.push({
-        kind: "to-write",
-        key: `write:${meeting.event_id}`,
-        event: { id: meeting.event_id, name: meeting.name },
-        type: guessMeetingType(meeting.name),
-        title: minutesListTitle(meeting.name, meeting.start_time, now),
-        meta: MINUTES_LIST_WORDS.noMinutesYet,
-        gist: null,
-        at: meeting.start_time,
+      const { ticket, found: matches } = meetingTicket(
+        {
+          name: meeting.name,
+          at: meeting.start_time,
+          line: MINUTES_LIST_WORDS.noMinutesYet,
+          said: null,
+          points: false,
+          color: "plain",
+        },
+        words,
+      );
+      every.push({
+        found: matches,
+        row: {
+          ...ticket,
+          kind: "to-write",
+          key: `write:${meeting.event_id}`,
+          event: { id: meeting.event_id, name: meeting.name },
+          type: guessMeetingType(meeting.name),
+        },
       });
     }
   }
-  notPosted.sort(byNewest);
-  posted.sort(byNewest);
+  every.sort((a, b) => byNewest(a.row, b.row));
 
-  const every = [...notPosted, ...posted];
   const counts: Record<MinutesListFilter, number> = {
     all: every.length,
     chapter: 0,
     exec: 0,
     committee: 0,
   };
-  for (const row of every) {
+  for (const { row } of every) {
     const at = filterOf(row.type);
     if (at) counts[at] += 1;
   }
-  // Search reads a row's title and the first line of In short (the gist),
-  // never the minutes themselves (#7284).
-  const keeps = (row: MinutesListRow) =>
-    (filter === "all" || filterOf(row.type) === filter) &&
-    matchesWordStarts(row.gist ? `${row.title} ${row.gist}` : row.title, query);
+  const kept = every
+    .filter(
+      ({ row, found: matches }) =>
+        matches && (filter === "all" || filterOf(row.type) === filter),
+    )
+    .map(({ row }) => row);
 
   // The folder's other things have no meeting type: a type filter leaves
   // them out, and the search reads their names.
@@ -392,8 +538,8 @@ export function minutesList({
   const named = (label: string) => others && matchesWordStarts(label, query);
 
   return {
-    notPosted: notPosted.filter(keeps),
-    posted: posted.filter(keeps),
+    notPosted: kept.filter((row) => row.kind !== "posted"),
+    posted: kept.filter((row) => row.kind === "posted"),
     files: found.files
       .filter((doc) => named(doc.title))
       .sort(
@@ -404,6 +550,46 @@ export function minutesList({
     counts,
     total: every.length,
   };
+}
+
+/** Posted minutes under the month they were in, each with how many it has. */
+export function minutesMonths(
+  rows: readonly PostedMinutesRow[],
+  now: Date,
+  shown = rows.length,
+): { month: string; count: number; rows: PostedMinutesRow[] }[] {
+  const months: { month: string; count: number; rows: PostedMinutesRow[] }[] =
+    [];
+  rows.forEach((row, at) => {
+    const month = formatMonthHeading(row.at, now) ?? MINUTES_LIST_WORDS.posted;
+    let last = months.at(-1);
+    if (last?.month !== month) {
+      if (at >= shown) return;
+      last = { month, count: 0, rows: [] };
+      months.push(last);
+    }
+    last.count += 1;
+    if (at < shown) last.rows.push(row);
+  });
+  return months;
+}
+
+/** How many posted meetings show before Show all. */
+export const MINUTES_SHOWN = 24;
+
+/**
+ * The minutes among a search's documents, as their tickets, each with the
+ * line it was found by.
+ */
+export function minutesFound(
+  docs: readonly ResourceDocumentRow[],
+  byId: ReadonlyMap<string, MeetingSummary>,
+  words: MinutesWords,
+): PostedMinutesRow[] {
+  return docs
+    .filter(isMinutesDocument)
+    .map((doc) => postedMinutes(doc, byId.get(doc.meeting_id), words).row)
+    .sort(byNewest);
 }
 
 /**
@@ -437,6 +623,21 @@ export function useMinutesMeetings(options?: { enabled?: boolean }): {
     failed: enabled && meetings === undefined && query.isError,
     refetch: () => void query.refetch(),
   };
+}
+
+/** The meetings a search of all of Resources finds, as `minutesFound`. */
+export function useMinutesFound(
+  docs: readonly ResourceDocumentRow[],
+  query: string,
+  now: Date,
+): PostedMinutesRow[] {
+  const enabled = docs.some(isMinutesDocument);
+  const { byId } = useMinutesMeetings({ enabled });
+  const { colourOf } = useEventTypeColours({ enabled });
+  return useMemo(
+    () => minutesFound(docs, byId, { colourOf, now, query }),
+    [docs, byId, colourOf, now, query],
+  );
 }
 
 /** Where a press on minutes goes, on web and the phone alike. */
@@ -530,6 +731,8 @@ export function useMinutesList({
   const toWrite = activity.data?.minutes?.to_write;
   const viewerId = useViewerUserId();
   const { nameFor } = useMemberDisplayNames();
+  const colours = useEventTypeColours({ enabled });
+  const { colourOf } = colours;
   const list = useMemo(
     () =>
       place && enabled
@@ -539,6 +742,7 @@ export function useMinutesList({
             toWrite: records ? (toWrite ?? []) : [],
             viewerId,
             nameFor,
+            colourOf,
             now,
             filter,
             query,
@@ -552,6 +756,7 @@ export function useMinutesList({
       toWrite,
       viewerId,
       nameFor,
+      colourOf,
       now,
       filter,
       query,
@@ -564,7 +769,7 @@ export function useMinutesList({
     reads:
       minutes.failed || activityFailed
         ? "failed"
-        : minutes.settled && !activityWaits
+        : minutes.settled && colours.settled && !activityWaits
           ? "read"
           : "waiting",
     reread: () => {
@@ -574,8 +779,90 @@ export function useMinutesList({
   };
 }
 
+/** The minutes in the library whose meeting was last, posted or filed. */
+function newestMinutes(
+  index: ResourcesIndex | null,
+): (ResourceDocumentRow & { meeting_id: string }) | null {
+  const heldAt = (doc: ResourceDocumentRow) =>
+    time(doc.minutes?.event_start_time ?? doc.created_at);
+  let newest: (ResourceDocumentRow & { meeting_id: string }) | null = null;
+  for (const doc of index?.documents ?? []) {
+    if (!isMinutesDocument(doc)) continue;
+    if (!newest || heldAt(doc) > heldAt(newest)) newest = doc;
+  }
+  return newest;
+}
+
+/** The last meeting: a row that opens its minutes, whoever wrote them. */
+export type LastMeetingRow = Exclude<MinutesListRow, { kind: "to-write" }>;
+
 /**
- * R7Find's All | Chapter | Exec | Committees, as the header's Filter row
+ * The last meeting's ticket: the newest minutes in the whole library, or
+ * while none are posted the newest draft.
+ */
+export function lastMeeting({
+  index,
+  meetings,
+  viewerId,
+  nameFor,
+  colourOf,
+  now,
+}: {
+  index: ResourcesIndex | null;
+} & Pick<
+  MinutesListInput,
+  "meetings" | "viewerId" | "nameFor" | "colourOf" | "now"
+>): LastMeetingRow | null {
+  const words: MinutesWords = { colourOf, now, query: "" };
+  const last = newestMinutes(index);
+  if (last) {
+    const meeting = meetings?.find(({ id }) => id === last.meeting_id);
+    return postedMinutes(last, meeting, words).row;
+  }
+  return (
+    (meetings ?? [])
+      .filter((meeting) => meeting.status === "draft")
+      .map((meeting) => draftMinutes(meeting, { viewerId, nameFor }, words).row)
+      .sort(byNewest)[0] ?? null
+  );
+}
+
+/**
+ * The last meeting for Resources' top. `waiting` holds until its colour is
+ * known. Nothing is read for a library with no minutes and no folder for
+ * them.
+ */
+export function useLastMeeting(
+  index: ResourcesIndex | null,
+  now: Date,
+): {
+  row: LastMeetingRow | null;
+  /** The page they are all on, or null when this member has none. */
+  all: ResourcesPlace | null;
+  waiting: boolean;
+} {
+  const all = useMemo(() => (index ? minutesRootPlace(index) : null), [index]);
+  const enabled = useMemo(
+    () => !!all || !!newestMinutes(index),
+    [all, index],
+  );
+  const { meetings, settled } = useMinutesMeetings({ enabled });
+  const colours = useEventTypeColours({ enabled });
+  const { colourOf } = colours;
+  const viewerId = useViewerUserId();
+  const { nameFor } = useMemberDisplayNames();
+  const row = useMemo(
+    () =>
+      enabled
+        ? lastMeeting({ index, meetings, viewerId, nameFor, colourOf, now })
+        : null,
+    [enabled, index, meetings, viewerId, nameFor, colourOf, now],
+  );
+  return { row, all, waiting: enabled && !(settled && colours.settled) };
+}
+
+/**
+ * All | Chapter | Exec | Committees, as the header's Filter row
  * (Paul's 2026-12-01 ruling: no switch over a list; plan 161), each option
  * with how many it keeps. Its chip says the type alone.
  */

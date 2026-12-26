@@ -2,8 +2,9 @@ import { Details } from "../detail/detail.web";
 import { Picture } from "../drawing/drawing.web";
 import { Label } from "../label/label.web";
 import { webLook } from "../look/web";
+import { Tear } from "../tear/tear.web";
 import type { TicketLook } from "./ticket.look";
-import { TEAR, ticketPicks, type TicketProps } from "./ticket.model";
+import { ticketPicks, type TicketProps } from "./ticket.model";
 
 const uiClass = webLook<TicketLook>("ticket");
 /** With no room for the picture, the words have its place. */
@@ -27,40 +28,7 @@ export function Ticket(props: TicketProps) {
           <span className={uiClass("under", { size, state })}>{under}</span>
         ) : null}
       </span>
-      <span aria-hidden="true" className={uiClass("tear", { size })}>
-        <svg viewBox={TEAR.box} className={uiClass("bite", { size })}>
-          <path d={TEAR.stub} className={uiClass("tearStub", stub)} />
-          <path d={TEAR.body} className={uiClass("tearBody", { cut })} />
-        </svg>
-        {/* A pixel under each bite, so no line shows between them. */}
-        <span className={uiClass("seam", {}, "fr:-my-px")}>
-          <svg className={uiClass("line")}>
-            <rect
-              width="50%"
-              height="100%"
-              className={uiClass("tearStub", stub)}
-            />
-            <rect
-              x="50%"
-              width="50%"
-              height="100%"
-              className={uiClass("tearBody", { cut })}
-            />
-            <line
-              x1="50%"
-              x2="50%"
-              y2="100%"
-              strokeWidth={2}
-              strokeDasharray={TEAR.holes}
-              className={uiClass("holes")}
-            />
-          </svg>
-        </span>
-        <svg viewBox={TEAR.box} className={uiClass("bite", { size })}>
-          <path d={TEAR.stubBottom} className={uiClass("tearStub", stub)} />
-          <path d={TEAR.bodyBottom} className={uiClass("tearBody", { cut })} />
-        </svg>
-      </span>
+      <Tear stub={stub} body={cut} size={size} />
       <span
         className={uiClass(
           "body",
@@ -114,7 +82,7 @@ export function Ticket(props: TicketProps) {
             <Label {...label} on={next ? undefined : "ticket"} />
           </span>
         ) : null}
-        {details?.length ? <Details details={details} /> : null}
+        {details?.length ? <Details details={details} on="ticket" /> : null}
       </span>
     </span>
   );

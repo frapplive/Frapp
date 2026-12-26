@@ -1,69 +1,70 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
-import { RESOURCES_WORDS } from "@repo/hooks";
+import Link from "next/link";
+import type { ComponentProps, ReactNode } from "react";
+import {
+  RESOURCES_WORDS,
+  fileRowWords,
+  fileTile,
+  placeAudience,
+  resourceAudienceOpen,
+  resourceFolderLine,
+  useNowDate,
+  type FileTileLook,
+  type ResourceDocumentRow,
+  type ResourcesData,
+  type ResourcesPlace,
+} from "@repo/hooks";
 import { fileKind, type FileKind } from "@repo/hooks/document-library";
+import { FileTile } from "@repo/ui/web/file-tile";
 import { moreLabel } from "@repo/validation";
 import { cn } from "../ui/cn";
+import { EmojiText } from "../ui/emoji";
 import { Face } from "../ui/face";
+import { FOCUS_CLASS } from "../ui/focus";
 import { ContextMenu, MoreMenu, type MenuEntry } from "../ui/menu";
+import { pressAttributes } from "../ui/press-name";
 import { Row } from "../ui/row";
-import { S } from "../ui/symbol";
+import { S, type SymbolIcon } from "../ui/symbol";
+import { placePath } from "./resource-paths";
 
-/** Each kind of file's symbol. */
-export const FILE_KIND_ICONS: Record<FileKind, ReactNode> = {
-  minutes: <S.document aria-hidden="true" />,
-  pdf: <S.document aria-hidden="true" />,
-  word: <S.document aria-hidden="true" />,
-  slides: <S.slides aria-hidden="true" />,
-  spreadsheet: <S.spreadsheet aria-hidden="true" />,
-  image: <S.photo aria-hidden="true" />,
-  other: <S.document aria-hidden="true" />,
-};
-
-/** A file's lead: its kind's symbol on a tile (R4Docs). */
-export function FileLead({
-  doc,
-  kind,
-}: {
-  doc: {
-    title: string;
-    content_type?: string | null;
-    storage_path?: string | null;
-    meeting_id?: string | null;
-  };
-  kind?: FileKind;
-}) {
+/** What kind of file it is, by its letters, or a symbol where it has none. */
+export function KindTile({
+  says,
+  color,
+  symbol: Mark = S.document,
+}: FileTileLook & { symbol?: SymbolIcon }) {
   return (
-    <Face name={doc.title} shape="thing" size="medium">
-      {FILE_KIND_ICONS[kind ?? fileKind(doc)]}
-    </Face>
+    <FileTile
+      says={says ?? { mark: <Mark className="fr:size-icon" /> }}
+      color={color}
+    />
   );
 }
 
-/** A folder's lead (R4Docs, R4Folder). */
-export function FolderLead({ name }: { name: string }) {
+/** A file's lead, wherever a file is listed. */
+export function FileLead({ kind }: { kind: FileKind }) {
   return (
-    <Face name={name} shape="thing" size="medium">
-      <S.folder aria-hidden="true" />
-    </Face>
+    <KindTile
+      {...fileTile(kind)}
+      symbol={kind === "minutes" ? S.minutes : S.document}
+    />
   );
 }
 
 /**
- * Who sees a folder, as a mark before its words (#7891): the lock on a
- * folder with a list, and the open globe on one open to the whole chapter,
- * the deliberate choice since folders start closed (#7889). The words beside
- * it say who, so the mark itself is silent. The minutes' Readers pill and
- * lock chip lead with it too.
+ * Who a folder (or a set of minutes) is for, as a mark (#7891): the lock on
+ * a limited list, the open mark on one open to the whole chapter, which
+ * folders start without since #7889. The words beside it say who, so the
+ * mark itself is silent.
  */
 export function AudienceMark({
   open,
-  onPaper = false,
+  onTicket = false,
   className,
 }: {
   open: boolean;
-  onPaper?: boolean;
+  onTicket?: boolean;
   className?: string;
 }) {
   const Mark = open ? S.everyone : S.lock;
@@ -73,41 +74,35 @@ export function AudienceMark({
       data-audience={open ? "open" : "limited"}
       className={cn(
         "fr:size-icon-small fr:shrink-0",
-        onPaper ? "fr:text-paper-ink-muted" : "fr:text-text-muted",
+        onTicket ? "fr:text-paper-ink-light" : "fr:text-text-muted",
         className,
       )}
     />
   );
 }
 
-/**
- * The quiet word at a row's trailing edge: when it changed. In a phone's
- * window the name needs that room, so it leads a file's meta line instead
- * (`ResourceRow`, #9000).
- */
-function RowWhen({ children }: { children: ReactNode }) {
-  return (
-    <span className="fr:text-meta fr:text-text-muted fr:tabular-nums fr:whitespace-nowrap fr:max-rail:hidden">
-      {children}
-    </span>
-  );
-}
-
-/** A folder's way in: the arrow at its row's edge. */
+/** At the edge of a row that steps into a folder. */
 function RowArrow() {
   return (
     <S.open
       aria-hidden="true"
-      className="fr:size-icon fr:shrink-0 fr:text-text-muted"
+      className="fr:size-icon-small fr:shrink-0 fr:text-text-muted"
     />
   );
 }
 
-/**
- * The small Drive mark after the title of a file that comes from Google
- * Drive (R4Inside), which says where its working copy lives.
- */
-export function DriveMark() {
+/** On what is pinned for the chapter. */
+function PinMark() {
+  return (
+    <S.pin
+      aria-hidden="true"
+      className="fr:size-icon-small fr:shrink-0 fr:text-text-muted"
+    />
+  );
+}
+
+/** After the name of a file whose working copy lives in Google Drive. */
+function DriveMark() {
   return (
     <S.drive
       role="img"
@@ -117,107 +112,217 @@ export function DriveMark() {
   );
 }
 
-/**
- * A row in Resources with its menu: right click and the row's "..." open
- * the same entries (R4Menus, R4Inside). The wrapper takes the right click
- * and keeps the line between rows, which the row itself draws only when it
- * isn't first.
- */
-export function ResourceRow({
+/** A row with its thing's menu: a right click and its ⋯ open the same one. */
+export function MenuRow({
+  name,
   entries,
-  title,
-  titleMark,
-  lead,
-  meta,
-  detail,
-  when,
-  arrow = false,
-  action,
-  onOpen,
-  href,
+  trailing,
+  ...row
 }: {
+  /** What the ⋯ is for, said aloud. */
+  name: string;
   entries: readonly MenuEntry[];
-  title: string;
-  /** After the title: the lock on a file not everyone can see. */
-  titleMark?: ReactNode;
-  lead: ReactNode;
-  meta?: ReactNode;
-  /** A line under the meta: minutes' gist (#5680). */
-  detail?: ReactNode;
-  when?: string | null;
-  /** A folder, or a burst that opens one: the arrow at the edge. */
-  arrow?: boolean;
-  /** A button at the row's edge: a meeting's Write minutes (R7Find). */
-  action?: ReactNode;
-  onOpen?: () => void;
-  href?: string;
-}) {
-  const label = moreLabel(title);
-  // The "..." shows on the row under the pointer or the focus, and while its
-  // menu is open (R4Inside); a touch screen, with no pointer to rest, always
-  // shows it.
-  const [menuOpen, setMenuOpen] = useState(false);
-  const row = (
-    <div className="fr:group fr:border-t fr:border-line fr:first:border-t-0">
-      <Row
-        lead={lead}
-        title={
-          titleMark ? (
-            <>
-              {title}
-              {titleMark}
-            </>
-          ) : (
-            title
-          )
-        }
-        // A folder's row leaves the date out there, as the phone's does.
-        meta={
-          when && !arrow ? (
-            <>
-              <span className="fr:hidden fr:max-rail:inline">
-                {when}
-                {meta ? " · " : null}
-              </span>
-              {meta}
-            </>
-          ) : (
-            meta
-          )
-        }
-        detail={detail}
-        onOpen={onOpen}
-        href={href}
-        trailing={
-          <>
-            {when ? <RowWhen>{when}</RowWhen> : null}
-            {action}
-            <span
-              className={
-                menuOpen
-                  ? "fr:flex"
-                  : "fr:hidden fr:group-hover:flex fr:group-focus-visible-within:flex fr:pointer-coarse:flex"
-              }
-            >
-              <MoreMenu
-                size="small"
-                label={label}
-                entries={entries}
-                onOpenChange={setMenuOpen}
-              />
-            </span>
-            {arrow ? <RowArrow /> : null}
-          </>
-        }
-      />
-    </div>
+} & Omit<ComponentProps<typeof Row>, "menu" | "menuLabel">) {
+  const label = moreLabel(name);
+  return (
+    <Row
+      {...row}
+      menu={entries}
+      menuLabel={label}
+      trailing={
+        <>
+          {trailing}
+          <MoreMenu size="small" label={label} entries={entries} />
+        </>
+      }
+    />
   );
-  // A row with nothing to do but open (a burst) has no menu to right click.
+}
+
+/**
+ * A folder's row: what it holds, and who sees it where it stands away from
+ * the folder it is in.
+ */
+export function ResourceFolderRow({
+  place,
+  audience,
+  showAudience = true,
+  pinned = false,
+  entries,
+}: {
+  place: ResourcesPlace;
+  audience: ResourcesData["audience"];
+  showAudience?: boolean;
+  pinned?: boolean;
+  entries: readonly MenuEntry[];
+}) {
+  const line = resourceFolderLine(
+    place.facts,
+    showAudience ? placeAudience(place, audience) : null,
+  );
+  return (
+    <MenuRow
+      track="Resource folder"
+      name={place.label}
+      lead={
+        <Face name={null} shape="thing" size="medium">
+          <S.folder aria-hidden="true" />
+        </Face>
+      }
+      title={place.label}
+      label={[place.label, line, pinned && RESOURCES_WORDS.pinnedMark]
+        .filter(Boolean)
+        .join(", ")}
+      meta={
+        showAudience && place.folder ? (
+          <>
+            <AudienceMark
+              open={resourceAudienceOpen(place.folder.who_can_see)}
+              className="fr:mr-1 fr:inline fr:align-text-bottom"
+            />
+            {line}
+          </>
+        ) : (
+          line
+        )
+      }
+      trailing={
+        <>
+          {pinned ? <PinMark /> : null}
+          <RowArrow />
+        </>
+      }
+      href={placePath(place)}
+      entries={entries}
+    />
+  );
+}
+
+/** A file's row: a press opens it. */
+export function ResourceFileRow({
+  doc,
+  where = null,
+  pinned = false,
+  showDrive = false,
+  entries,
+  onOpen,
+}: {
+  doc: ResourceDocumentRow;
+  /** The folder it is in, where its row stands away from it. */
+  where?: string | null;
+  pinned?: boolean;
+  /** In a folder of both, which files are Drive's. */
+  showDrive?: boolean;
+  entries: readonly MenuEntry[];
+  onOpen: () => void;
+}) {
+  const { title, meta, label } = fileRowWords(doc, {
+    where,
+    now: useNowDate(),
+  });
+  const drive = showDrive && !!doc.drive_file_id;
+  return (
+    <MenuRow
+      track="Resource file"
+      name={title}
+      wrap
+      lead={<FileLead kind={fileKind(doc)} />}
+      title={
+        drive ? (
+          <>
+            {title}
+            <DriveMark />
+          </>
+        ) : (
+          title
+        )
+      }
+      label={pinned ? `${label}, ${RESOURCES_WORDS.pinnedMark}` : label}
+      meta={meta}
+      trailing={pinned ? <PinMark /> : null}
+      onOpen={onOpen}
+      entries={entries}
+    />
+  );
+}
+
+/** The last row of a list that holds more: all of them, here or on their own page. */
+export function AllRow({
+  track,
+  words,
+  ...goes
+}: {
+  track: string;
+  words: string;
+} & ({ href: string } | { onOpen: () => void })) {
+  return (
+    <Row
+      track={track}
+      size="compact"
+      title={words}
+      trailing={"href" in goes ? <RowArrow /> : undefined}
+      {...goes}
+    />
+  );
+}
+
+/**
+ * A folder's name over its files on Resources' own page: a press opens it, a
+ * right click is its menu, and a folder not everyone sees says who does.
+ */
+export function FolderHeading({
+  place,
+  audience,
+  pinned = false,
+  entries,
+}: {
+  place: ResourcesPlace;
+  audience: ResourcesData["audience"];
+  pinned?: boolean;
+  entries: readonly MenuEntry[];
+}) {
+  const limited =
+    place.folder && !resourceAudienceOpen(place.folder.who_can_see);
+  const who = limited ? placeAudience(place, audience) : null;
+  const heading: ReactNode = (
+    <h3 className="fr:m-0 fr:flex fr:text-body">
+      <Link
+        {...pressAttributes("Resource folder heading")}
+        href={placePath(place)}
+        aria-label={[
+          place.label,
+          resourceFolderLine(place.facts, who),
+          pinned && RESOURCES_WORDS.pinnedMark,
+        ]
+          .filter(Boolean)
+          .join(", ")}
+        className={cn(
+          "fr:flex fr:min-h-control fr:min-w-0 fr:flex-1 fr:items-center fr:gap-1.5 fr:rounded-chip fr:font-semibold fr:text-text fr:no-underline fr:transition-opacity fr:hover:opacity-over fr:active:opacity-pressed",
+          FOCUS_CLASS,
+        )}
+      >
+        <span className="fr:truncate">
+          <EmojiText text={place.label} />
+        </span>
+        <span className="fr:text-label fr:font-regular fr:text-text-muted">
+          {place.facts.files.toLocaleString("en-US")}
+        </span>
+        <RowArrow />
+        {pinned ? <PinMark /> : null}
+        {who ? (
+          <span className="fr:ml-auto fr:flex fr:min-w-0 fr:items-center fr:gap-1 fr:text-label fr:font-regular fr:text-text-muted">
+            <AudienceMark open={false} />
+            <span className="fr:truncate">{who}</span>
+          </span>
+        ) : null}
+      </Link>
+    </h3>
+  );
   return entries.length > 0 ? (
-    <ContextMenu entries={entries} label={label}>
-      {row}
+    <ContextMenu entries={entries} label={moreLabel(place.label)}>
+      {heading}
     </ContextMenu>
   ) : (
-    row
+    heading
   );
 }

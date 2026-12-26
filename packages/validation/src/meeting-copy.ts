@@ -283,17 +283,43 @@ export function minutesRowTags(
   return tags.filter((tag): tag is MinutesRowTag => tag !== null);
 }
 
-/** The TL;DR's first line, its bullet taken off and cut to a line or two. */
-export function minutesGist(tldr: string | null | undefined): string | null {
-  const first = (tldr ?? "")
-    .split("\n")
-    .map((line) => line.replace(/^\s*(?:[-*\u2022]\s+)?/, "").trim())
-    .find(Boolean);
-  if (!first) return null;
-  if (first.length <= MINUTES_GIST_MAX) return first;
-  const cut = first.slice(0, MINUTES_GIST_MAX);
+/** How many of the TL;DR's lines a meeting's ticket shows. */
+const MINUTES_IN_SHORT_MAX = 4;
+
+/** How many decisions a list row carries, for a search to find the meeting by. */
+const MINUTES_DECIDED_MAX = 12;
+
+function cutLine(line: string): string {
+  if (line.length <= MINUTES_GIST_MAX) return line;
+  const cut = line.slice(0, MINUTES_GIST_MAX);
   const space = cut.lastIndexOf(" ");
   return `${(space > MINUTES_GIST_MAX / 2 ? cut.slice(0, space) : cut).trimEnd()}\u2026`;
+}
+
+/** The TL;DR's first lines, each with its bullet taken off and cut to a line or two. */
+export function minutesInShort(tldr: string | null | undefined): string[] {
+  return (tldr ?? "")
+    .split("\n")
+    .map((line) => line.replace(/^\s*(?:[-*\u2022]\s+)?/, "").trim())
+    .filter(Boolean)
+    .slice(0, MINUTES_IN_SHORT_MAX)
+    .map(cutLine);
+}
+
+/** The TL;DR's first line, as `minutesInShort` cuts it. */
+export function minutesGist(tldr: string | null | undefined): string | null {
+  return minutesInShort(tldr)[0] ?? null;
+}
+
+/** What a meeting decided, a line each: a decision's headline, else its words. */
+export function minutesDecided(
+  decisions: readonly { text: string; headline?: string | null }[],
+): string[] {
+  return decisions
+    .map(({ headline, text }) => (headline?.trim() || text).trim())
+    .filter(Boolean)
+    .slice(0, MINUTES_DECIDED_MAX)
+    .map(cutLine);
 }
 
 /**

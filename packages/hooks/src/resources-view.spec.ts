@@ -13,18 +13,14 @@ import {
   recordingMinutesRow,
 } from "./resources-fixtures";
 import {
-  CHANGED_LATELY_SHOWN,
-  RESOURCES_WORDS,
-  changedRowWhen,
   isResourcesDayOne,
   menuFolderOf,
   placeAudience,
   placeFromParam,
   renamedFolderName,
-  resourceFileMeta,
-  resourceFileRowMeta,
   mayUploadHere,
   resourcesTop,
+  type ResourcesTopRow,
 } from "./resources-view";
 
 /** Noon, so a day's arithmetic never crosses midnight in any zone. */
@@ -69,96 +65,121 @@ function library() {
   return { folders, documents, index: buildResourceIndex(folders, documents) };
 }
 
-describe("resourcesTop (R4Docs)", () => {
-  it("leads with what is pinned, folders first, each oldest pin first", () => {
-    const { index } = library();
-    const top = resourcesTop(index, NOW);
-    expect(
-      top.pinned.map((row) =>
-        row.type === "folder" ? row.place.label : row.doc.title,
-      ),
-    ).toEqual(["Chapter-Wide", "Chapter bylaws", "House rules"]);
-    const bylaws = top.pinned[1];
+const names = (rows: readonly ResourcesTopRow[]) =>
+  rows.map((row) => (row.type === "folder" ? row.place.label : row.doc.title));
+
+describe("resourcesTop", () => {
+  it("leads with what is pinned, each oldest pin first", () => {
+    const { first } = resourcesTop(library().index);
+    expect(names(first)).toEqual(["Chapter bylaws", "House rules"]);
+    expect(first.every((row) => row.pinned)).toBe(true);
+    const [bylaws] = first;
     expect(bylaws?.type === "file" && bylaws.where).toBe("Chapter-Wide");
   });
 
-  it("lists your own stars under Pinned, folders first, never twice", () => {
-    const { index } = library();
-    const stewardship = [...index.byKey.values()].find(
-      (place) => place.label === "Stewardship",
-    );
-    const sheet = index.documents.find(
-      (doc) => doc.title === "F26 Stewardship Transactions",
-    );
-    const bylaws = index.documents.find(
-      (doc) => doc.title === "Chapter bylaws",
-    );
-    const top = resourcesTop(index, NOW, {
-      folder_ids: [stewardship!.folder!.id],
-      // The bylaws are pinned already, so they stay under Pinned alone.
-      document_ids: [sheet!.id, bylaws!.id],
-    });
+  it("puts a pinned folder first of the folders, and one inside another over them", () => {
+    const { folders, documents, index } = library();
     expect(
-      top.starred.map((row) =>
-        row.type === "folder" ? row.place.label : row.doc.title,
-      ),
-    ).toEqual(["Stewardship", "F26 Stewardship Transactions"]);
-    expect(resourcesTop(index, NOW).starred).toEqual([]);
-  });
-
-  it("opens on what changed lately, newest first", () => {
-    const { index } = library();
-    const top = resourcesTop(index, NOW);
-    expect(
-      top.changed.map((row) => (row.type === "file" ? row.doc.title : "burst")),
-    ).toEqual(["F26 Stewardship Transactions", "Recording Committee Meeting"]);
-    expect(changedRowWhen(top.changed[0]!, NOW)).toBe("Yesterday");
-    expect(CHANGED_LATELY_SHOWN).toBe(3);
-  });
-
-  it("lists the Drive's own folders at the first level, its wrapper skipped", () => {
-    const { index } = library();
-    expect(
-      resourcesTop(index, NOW).folders.map((place) => place.label),
-    ).toEqual(["Committees", "Chapter-Wide", "Minutes"]);
-  });
-
-  it("says a burst changed this month", () => {
-    const { index } = library();
-    const receipts = Array.from({ length: 3 }, (_, at) =>
-      driveCopy(
-        `receipt-${at}`,
-        "Chapter files / Committees / Stewardship",
-        new Date(2026, 11, 1 + at, 12).toISOString(),
-        { content_type: "image/jpeg" },
-      ),
-    );
-    const withBurst = buildResourceIndex(library().folders, [
-      ...index.documents,
-      ...receipts,
+      resourcesTop(index).groups.map(({ place, pinned }) => [
+        place.label,
+        pinned,
+      ]),
+    ).toEqual([
+      ["Chapter-Wide", true],
+      ["Committees", false],
     ]);
-    const burst = resourcesTop(withBurst, NOW).changed.find(
-      (row) => row.type === "burst",
+    const deeper = buildResourceIndex(
+      folders.map((folder) =>
+        folder.name.endsWith("Stewardship")
+          ? { ...folder, pinned_at: "2026-11-05T00:00:00Z" }
+          : folder,
+      ),
+      documents,
     );
-    expect(burst && changedRowWhen(burst, NOW)).toBe(RESOURCES_WORDS.thisMonth);
+    expect(names(resourcesTop(deeper).first)[0]).toBe("Stewardship");
+  });
+
+  it("lists the files in no folder after them, the last changed first", () => {
+    const { folders, documents } = library();
+    const loose = [
+      driveCopy("Old map", "", "2025-01-01T00:00:00Z", { folder: null }),
+      driveCopy("New map", "", "2026-12-01T00:00:00Z", { folder: null }),
+    ];
+    const index = buildResourceIndex(folders, [...documents, ...loose]);
+    expect(names(resourcesTop(index).first)).toEqual([
+      "Chapter bylaws",
+      "House rules",
+      "New map",
+      "Old map",
+    ]);
+  });
+
+  it("lists your own stars, folders first, and never what is pinned", () => {
+    const { index } = library();
+    const id = (title: string) =>
+      index.documents.find((doc) => doc.title === title)!.id;
+    const stewardship = index.byFolderName.get(
+      "Chapter files / Committees / Stewardship",
+    )!;
+    const top = resourcesTop(index, {
+      folder_ids: [stewardship.folder!.id],
+      document_ids: [id("F26 Stewardship Transactions"), id("Chapter bylaws")],
+    });
+    expect(names(top.starred)).toEqual([
+      "Stewardship",
+      "F26 Stewardship Transactions",
+    ]);
+    expect(resourcesTop(index).starred).toEqual([]);
+  });
+
+  it("shows a folder's last three, from anywhere in it, saying where inside", () => {
+    const { folders, documents } = library();
+    const flyers = Array.from({ length: 4 }, (_, at) =>
+      driveCopy(
+        `Flyer ${at + 1}`,
+        "Chapter files / Committees",
+        `2026-11-0${at + 1}T12:00:00Z`,
+      ),
+    );
+    const index = buildResourceIndex(folders, [...documents, ...flyers]);
+    const committees = resourcesTop(index).groups.find(
+      ({ place }) => place.label === "Committees",
+    )!;
+    expect(
+      committees.files.map(({ doc, where }) => [doc.title, where]),
+    ).toEqual([
+      ["F26 Stewardship Transactions", "Stewardship"],
+      ["Flyer 4", null],
+      ["Flyer 3", null],
+    ]);
+    expect(committees.all).toBe(5);
+    // With nothing left out there is no row to see the rest.
+    const [wide] = resourcesTop(library().index).groups;
+    expect(wide?.all).toBeNull();
+  });
+
+  it("counts every file but the minutes, whose folder is the meetings' page", () => {
+    const top = resourcesTop(library().index);
+    expect(top.count).toBe(3);
+    expect(top.groups.map(({ place }) => place.label)).not.toContain("Minutes");
   });
 });
 
 describe("a member's view", () => {
-  it("shows only what the member's lists give them: Minutes and its rows", () => {
+  it("shows only what the member's lists give them", () => {
     // The Drive is shared with officers only, so a member's lists hold
-    // Minutes alone (R4Phones, "A member today").
+    // Minutes alone.
     const { folders, documents } = library();
     const index = buildResourceIndex(
       folders.filter((folder) => folder.name === "Minutes"),
       documents.filter((doc) => doc.folder === "Minutes"),
     );
-    const top = resourcesTop(index, NOW);
-    expect(top.pinned).toEqual([]);
-    expect(top.folders.map((place) => place.label)).toEqual(["Minutes"]);
-    expect(
-      top.changed.map((row) => (row.type === "file" ? row.doc.title : "")),
-    ).toEqual(["Recording Committee Meeting"]);
+    expect(resourcesTop(index)).toEqual({
+      count: 0,
+      first: [],
+      starred: [],
+      groups: [],
+    });
     expect(isResourcesDayOne(index)).toBe(false);
   });
 });
@@ -234,22 +255,6 @@ describe("renamedFolderName", () => {
     );
     const minutes = index.byFolderName.get("Minutes")!;
     expect(renamedFolderName(minutes, "Meeting notes")).toBe("Meeting notes");
-  });
-});
-
-describe("rows' words", () => {
-  it("leads a file's line with its kind, then where it lives", () => {
-    expect(resourceFileMeta("spreadsheet", "Committees / Stewardship")).toBe(
-      "Sheet · Committees / Stewardship",
-    );
-    expect(resourceFileMeta("minutes", null)).toBe("Minutes");
-    expect(
-      resourceFileRowMeta(
-        "image",
-        new Date(2026, 10, 16, 12).toISOString(),
-        NOW,
-      ),
-    ).toBe("Image · November 16");
   });
 });
 

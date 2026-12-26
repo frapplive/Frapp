@@ -370,10 +370,10 @@ export function buildResourceIndex<
 export function resourcePath<
   F extends ResourceFolderSource,
   D extends ResourceDocumentSource,
->(place: ResourcePlace<F, D> | null): { key: string; label: string }[] {
-  const path: { key: string; label: string }[] = [];
+>(place: ResourcePlace<F, D> | null): ResourcePlace<F, D>[] {
+  const path: ResourcePlace<F, D>[] = [];
   for (let at = place; at !== null; at = at.parent) {
-    path.unshift({ key: at.key, label: at.label });
+    path.unshift(at);
   }
   return path;
 }

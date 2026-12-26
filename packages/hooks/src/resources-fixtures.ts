@@ -1,10 +1,16 @@
 import type { components } from "@repo/api-sdk";
+import type { TicketColour } from "@repo/theme/paper";
 import type { ActivityMinutesToWrite } from "./activity-rows";
 import { buildResourceIndex, resourceAudienceLabel } from "./resources-browse";
 import {
   isMinutesPlace,
+  lastMeeting,
+  minutesFound,
   minutesList,
+  minutesRootPlace,
   type MinutesReads,
+  type useLastMeeting,
+  type useMinutesFound,
   type useMinutesList,
 } from "./resources-minutes";
 import type { ResourceViewer } from "./resource-menu";
@@ -168,6 +174,9 @@ export function minutesDocument(
       action_item_count: 0,
       recorded: false,
       gist: null,
+      // Its gist is the first of its lines, as the API writes them.
+      in_short: minutes.gist ? [minutes.gist] : [],
+      decided: [],
       ...minutes,
     },
     ...over,
@@ -194,6 +203,9 @@ export function meetingRow(
     action_item_count: 0,
     recorded: false,
     gist: null,
+    in_short: over.gist ? [over.gist] : [],
+    decided: [],
+    event_type_id: null,
     started: true,
     recording_by: null,
     ...over,
@@ -239,6 +251,58 @@ export function resourcesDataFixture({
 }
 
 /**
+ * Backwork's reads and writes for a spec's
+ * `vi.mock("@repo/hooks/use-backwork")`, at their own path so the shared
+ * library reads these: `source.backwork` is its files, all in Mathematics or
+ * in no department. Import it as `minutesListMocks` is.
+ */
+export function backworkMocks(source: { backwork: unknown[] }) {
+  const read = (data: () => unknown[]) => () => ({
+    data: data(),
+    isError: false,
+  });
+  const write = () => ({
+    mutate: () => {},
+    mutateAsync: async () => ({}),
+    isPending: false,
+  });
+  return {
+    useBackworkResources: read(() => source.backwork),
+    useDepartments: read(() => [
+      { id: "d-math", code: "MATH", name: "Mathematics" },
+    ]),
+    useProfessors: read(() => []),
+    useBackworkCourses: read(() => []),
+    useFetchBackworkResource: () => async () => ({}),
+    useDeleteBackworkResource: write,
+    useSaveBackworkCourse: write,
+    useDeleteBackworkCourse: write,
+    useUpdateDepartment: write,
+    useUpdateProfessor: write,
+    useMergeDepartments: write,
+    useMergeProfessors: write,
+  };
+}
+
+/** One file of Backwork's: Midterm 2 for MATH 1010. */
+export const BACKWORK_MIDTERM = {
+  id: "bw-1",
+  title: "Midterm 2",
+  department_id: "d-math",
+  course_number: "1010",
+  professor_id: null,
+  year: 2025,
+  semester: "Fall",
+  assignment_type: "Midterm",
+  assignment_number: 2,
+  document_variant: "Student Copy",
+  tags: null,
+  is_redacted: true,
+  storage_path: "chapters/c/backwork/bw-1/m.pdf",
+  created_at: "2026-01-01T00:00:00Z",
+};
+
+/**
  * The Minutes list's reads for a spec's `vi.mock("@repo/hooks")`: the
  * meetings and Activity's meetings with no minutes come from `source`, read
  * when the list draws, and the list's rule is the real `minutesList`.
@@ -249,6 +313,8 @@ export function minutesListMocks(
   source: {
     meetings: MeetingRow[];
     toWrite: ActivityMinutesToWrite[];
+    /** Each event type's colour, by its id; every other ticket is plain. */
+    colours?: Record<string, TicketColour>;
     /** How the list's own reads stand; read when left out. */
     minutesReads?: MinutesReads;
     rereadMinutes: () => void;
@@ -256,7 +322,24 @@ export function minutesListMocks(
   /** Read lazily, so it may name a constant the spec declares below. */
   nameFor: (id: string) => string | null,
 ) {
+  const colourOf = (id: string | null | undefined): TicketColour =>
+    (id ? source.colours?.[id] : null) ?? "plain";
   return {
+    useEventTypeColours: () => ({ colourOf, settled: true }),
+    useLastMeeting: (
+      ...[index, now]: Parameters<typeof useLastMeeting>
+    ): ReturnType<typeof useLastMeeting> => ({
+      row: lastMeeting({
+        index,
+        meetings: source.meetings,
+        viewerId: "user-viewer",
+        nameFor,
+        colourOf,
+        now,
+      }),
+      all: index ? minutesRootPlace(index) : null,
+      waiting: source.minutesReads === "waiting",
+    }),
     useMinutesMeetings: () => ({
       meetings: source.meetings,
       byId: new Map(source.meetings.map((row) => [row.id, row])),
@@ -264,6 +347,14 @@ export function minutesListMocks(
       failed: false,
       refetch: source.rereadMinutes,
     }),
+    useMinutesFound: (
+      ...[docs, query, now]: Parameters<typeof useMinutesFound>
+    ): ReturnType<typeof useMinutesFound> =>
+      minutesFound(
+        docs,
+        new Map(source.meetings.map((row) => [row.id, row])),
+        { colourOf, now, query },
+      ),
     useMinutesList: ({
       place,
       filter,
@@ -280,6 +371,7 @@ export function minutesListMocks(
               toWrite: source.toWrite,
               viewerId: "user-viewer",
               nameFor,
+              colourOf,
               now,
               filter,
               query,
@@ -322,9 +414,9 @@ export function recordingMinutesRow(): DocumentRow {
 
 /**
  * Nine files in House, one every three days from November 1, a PDF, a PNG
- * and a CSV in turn: more than Changed lately shows before Show all.
+ * and a CSV in turn: more than Resources shows of a folder.
  */
-export function changedLatelyLibrary(): {
+export function longFolderLibrary(): {
   folders: FolderRow[];
   documents: DocumentRow[];
 } {

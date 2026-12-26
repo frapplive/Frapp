@@ -1,0 +1,385 @@
+"use client";
+
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useDeferredValue, type ReactNode } from "react";
+import {
+  BACKWORK_SHOWN,
+  BACKWORK_WORDS as WORDS,
+  CLASSES_SHOWN,
+  RESOURCES_WORDS,
+  backworkAddedLately,
+  backworkClassKinds,
+  backworkClassLine,
+  backworkFound,
+  useBackworkClasses,
+  useBackworkDraftCount,
+  useBackworkLibrary,
+  useBackworkSearch,
+  useClassFound,
+  type BackworkClass,
+  type BackworkLibrary,
+  type BackworkViewer,
+} from "@repo/hooks";
+import { useKeptView } from "@repo/hooks/kept-view";
+import { ClassCard } from "@repo/ui/web/class-card";
+import { CHAT_PATH, PLACE_PATHS, shellPage } from "../../shell/pages";
+import { ReadOnlyRow } from "../../shell/read-only-row";
+import {
+  ActiveFilterChips,
+  FilterRowsBody,
+} from "../../ui/active-filter-chips";
+import { Button } from "../../ui/button";
+import { ClassGrid } from "../../ui/class-card";
+import { EmptyPlace, NothingFound } from "../../ui/empty-place";
+import { SearchField } from "../../ui/field";
+import { IconButton } from "../../ui/icon-button";
+import { Pane, PaneBody } from "../../ui/pane";
+import { FilterButton, PaneHeader } from "../../ui/pane-header";
+import { Group } from "../../ui/row";
+import { LinkButton } from "../../ui/section-header";
+import {
+  EmptyLine,
+  ErrorCard,
+  Skeleton,
+  SkeletonClassCards,
+  SkeletonRow,
+} from "../../ui/states";
+import { S } from "../../ui/symbol";
+import { ResourcesPath } from "../resources-place";
+import { Section } from "../section";
+import { BackworkRows, useBackworkMenu } from "./backwork-menu";
+import {
+  BACKWORK_CLEANUP_PATH,
+  BACKWORK_UPLOAD_PATH,
+  BACKWORK_VIEW_PATH,
+} from "./backwork-paths";
+import { BackworkZip } from "./backwork-zip";
+import { ClassLink } from "./class-link";
+
+type Backwork = {
+  library: BackworkLibrary;
+  classes: readonly BackworkClass[];
+  menu: ReturnType<typeof useBackworkMenu>;
+};
+
+/**
+ * Backwork on web (`/documents?view=backwork`), the phone's
+ * `resources/backwork-screen.tsx`: its classes as cards, then the files
+ * added last, and one class on a page of its own (`&class=`). A search or a
+ * filter lists the files it finds instead. An uploader has bulk upload in
+ * the header, and an admin the clean-up list.
+ */
+export function BackworkPage({
+  viewer,
+  hold,
+  chatOnly,
+  classKey,
+  inResources,
+}: {
+  viewer: BackworkViewer;
+  /** Why a paid write can't be made right now, or null. */
+  hold: string | null;
+  chatOnly: boolean;
+  /** One class's own page. */
+  classKey: string | null;
+  /** The member has documents too, so this is a page inside Resources. */
+  inResources: boolean;
+}) {
+  const router = useRouter();
+  const page = shellPage(PLACE_PATHS.resources);
+  const library = useBackworkLibrary(true);
+  const classes = useBackworkClasses(library.rows);
+  const menu = useBackworkMenu(library, viewer, hold);
+  const backwork = { library, classes, menu };
+  const upload =
+    viewer.uploads && !chatOnly
+      ? () => router.push(BACKWORK_UPLOAD_PATH)
+      : undefined;
+  return (
+    <Pane>
+      <PaneHeader
+        title={page.title}
+        panes={
+          // Opening the clean-up list is a read: its own writes wait out a
+          // paid-write hold, each saying why (`backwork-cleanup.tsx`).
+          viewer.admin && !chatOnly ? (
+            <IconButton
+              label={WORDS.cleanUp}
+              word={WORDS.cleanUpTitle}
+              onClick={() => router.push(BACKWORK_CLEANUP_PATH)}
+            >
+              <S.tool />
+            </IconButton>
+          ) : undefined
+        }
+        action={
+          upload ? (
+            <Button variant="main" unmet={hold} onClick={upload}>
+              {WORDS.upload}
+            </Button>
+          ) : undefined
+        }
+        onClose={page.closes ? () => router.push(CHAT_PATH) : undefined}
+      />
+      <PaneBody keep={classKey === null ? "backwork" : `backwork:${classKey}`}>
+        <ReadOnlyRow />
+        {classKey === null ? (
+          <BackworkTop
+            {...backwork}
+            inResources={inResources}
+            viewer={viewer}
+            hold={hold}
+            onUpload={upload}
+          />
+        ) : (
+          <ClassPage
+            key={classKey}
+            {...backwork}
+            classKey={classKey}
+            inResources={inResources}
+          />
+        )}
+      </PaneBody>
+      {menu.dialogs}
+    </Pane>
+  );
+}
+
+function BackworkTop({
+  library,
+  classes,
+  menu,
+  inResources,
+  viewer,
+  hold,
+  onUpload,
+}: Backwork & {
+  inResources: boolean;
+  viewer: BackworkViewer;
+  hold: string | null;
+  onUpload?: () => void;
+}) {
+  const drafts = useBackworkDraftCount(viewer.uploads);
+  const [typed, setTyped] = useKeptView("backwork:search", "");
+  // The field keeps up with the keys; the list follows a moment behind.
+  const query = useDeferredValue(typed);
+  const search = useBackworkSearch(library.rows, query);
+
+  let body: ReactNode;
+  if (!library.rows) {
+    body = <NotRead library={library} />;
+  } else if (library.rows.length === 0) {
+    body = <EmptyPlace place="backwork" onAdd={onUpload} unmet={hold} />;
+  } else {
+    body = (
+      <>
+        <div className="fr:flex fr:shrink-0 fr:items-center fr:gap-2">
+          <SearchField
+            size="base"
+            className="fr:min-w-0 fr:flex-1"
+            value={typed}
+            onChange={setTyped}
+            placeholder={WORDS.search}
+          />
+          {search.filterRows.length > 0 ? (
+            <FilterButton size="base" count={search.filterCount}>
+              <FilterRowsBody filters={search.filterRows} />
+            </FilterButton>
+          ) : null}
+        </div>
+        <ActiveFilterChips filters={search.filterRows} />
+        {search.narrowed ? (
+          <Found
+            search={search}
+            classes={classes}
+            menu={menu}
+            query={query}
+            onClear={() => {
+              setTyped("");
+              search.clearFilters();
+            }}
+          />
+        ) : (
+          <ClassList classes={classes} menu={menu} />
+        )}
+      </>
+    );
+  }
+  return (
+    <>
+      {inResources ? <ResourcesPath here={RESOURCES_WORDS.backwork} /> : null}
+      {drafts > 0 ? <DraftsLine count={drafts} /> : null}
+      {body}
+    </>
+  );
+}
+
+function ClassList({ classes, menu }: Pick<Backwork, "classes" | "menu">) {
+  const [all, setAll] = useKeptView("backwork:classes", false);
+  const shown = all ? classes : classes.slice(0, CLASSES_SHOWN);
+  return (
+    <div className="fr:flex fr:shrink-0 fr:flex-col fr:gap-6">
+      <ClassGrid>
+        {shown.map((entry) => (
+          <ClassLink key={entry.key} entry={entry} />
+        ))}
+      </ClassGrid>
+      {shown.length < classes.length ? (
+        <LinkButton
+          track="Show all classes"
+          className="fr:self-start"
+          onClick={() => setAll(true)}
+        >
+          {WORDS.showMore(classes.length)}
+        </LinkButton>
+      ) : null}
+      <Section title={WORDS.addedLately}>
+        <BackworkRows rows={backworkAddedLately(classes)} menu={menu} />
+      </Section>
+    </div>
+  );
+}
+
+/** The files a search or a filter finds, and all of them as a zip. */
+function Found({
+  search,
+  classes,
+  menu,
+  query,
+  onClear,
+}: Pick<Backwork, "classes" | "menu"> & {
+  search: ReturnType<typeof useBackworkSearch>;
+  query: string;
+  onClear: () => void;
+}) {
+  const { results } = search;
+  if (results.length === 0) {
+    return (
+      <NothingFound
+        query={query}
+        line={WORDS.noMatch}
+        label={WORDS.clearAll}
+        onClear={onClear}
+      />
+    );
+  }
+  const shown = search.all ? results : results.slice(0, BACKWORK_SHOWN);
+  return (
+    <Section
+      title={WORDS.files}
+      count={results.length}
+      action={<BackworkZip rows={results.map(({ item }) => item)} />}
+    >
+      <BackworkRows rows={backworkFound(shown, classes)} menu={menu} />
+      {results.length > shown.length ? (
+        <LinkButton
+          track="Show all backwork"
+          className="fr:self-start"
+          onClick={search.showAll}
+        >
+          {WORDS.showMore(results.length)}
+        </LinkButton>
+      ) : null}
+    </Section>
+  );
+}
+
+/** One class: its card, then its files by what kind they are. */
+function ClassPage({
+  library,
+  classes,
+  menu,
+  classKey,
+  inResources,
+}: Backwork & { classKey: string; inResources: boolean }) {
+  const [typed, setTyped] = useKeptView(`backwork:${classKey}:search`, "");
+  const query = useDeferredValue(typed);
+  const entry = classes.find(({ key }) => key === classKey) ?? null;
+  const found = useClassFound(entry, query);
+  const steps = inResources
+    ? [{ label: RESOURCES_WORDS.backwork, href: BACKWORK_VIEW_PATH }]
+    : [];
+  if (!library.rows) return <NotRead library={library} />;
+  if (!entry || !found) {
+    return (
+      <EmptyLine
+        action={
+          <Link href={BACKWORK_VIEW_PATH}>{RESOURCES_WORDS.allClasses}</Link>
+        }
+      >
+        {WORDS.noSuchClass}
+      </EmptyLine>
+    );
+  }
+  return (
+    <>
+      <ResourcesPath steps={steps} here={entry.name ?? entry.code}>
+        {found.rows.length > 0 ? <BackworkZip rows={found.rows} /> : null}
+      </ResourcesPath>
+      <SearchField
+        className="fr:shrink-0"
+        value={typed}
+        onChange={setTyped}
+        placeholder={RESOURCES_WORDS.searchClass(entry.code)}
+      />
+      <div className="fr:flex fr:shrink-0 fr:flex-col fr:gap-6">
+        <ClassCard
+          open
+          code={entry.code}
+          name={entry.name ?? undefined}
+          line={backworkClassLine(entry, { teachers: true })}
+          color={entry.color}
+        />
+        {found.rows.length === 0 ? (
+          <NothingFound query={query} onClear={() => setTyped("")} />
+        ) : (
+          backworkClassKinds(found).map(({ heading, rows }) => (
+            <Section key={heading} title={heading} count={rows.length}>
+              <BackworkRows rows={rows} menu={menu} />
+            </Section>
+          ))
+        )}
+      </div>
+    </>
+  );
+}
+
+/** Before the library is in: its shape, or that it didn't load. */
+function NotRead({ library }: { library: BackworkLibrary }) {
+  return library.failed ? (
+    <ErrorCard
+      title={WORDS.cantLoad}
+      error={library.error}
+      retrying={library.retrying}
+      onRetry={library.retry}
+    />
+  ) : (
+    <Skeleton
+      label={WORDS.loading}
+      className="fr:flex fr:shrink-0 fr:flex-col fr:gap-6"
+    >
+      <SkeletonClassCards count={6} />
+      <Group>
+        <SkeletonRow lead="thing" />
+        <SkeletonRow lead="thing" />
+      </Group>
+    </Skeleton>
+  );
+}
+
+/**
+ * The member's drafts, one line over the classes (§ Drafts and the Review
+ * Table), so a batch started yesterday isn't forgotten.
+ */
+function DraftsLine({ count }: { count: number }) {
+  const router = useRouter();
+  return (
+    <p className="fr:m-0 fr:flex fr:shrink-0 fr:flex-wrap fr:items-center fr:gap-x-2 fr:text-label fr:text-text-muted">
+      {WORDS.drafts(count)}
+      <LinkButton onClick={() => router.push(BACKWORK_UPLOAD_PATH)}>
+        {WORDS.reviewDrafts}
+      </LinkButton>
+    </p>
+  );
+}

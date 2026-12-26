@@ -6,13 +6,13 @@ import {
   prepareResourceSearch,
   searchResources,
 } from "./resources-browse";
-import { changedLately } from "./resources-changed";
 import {
   driveCopy,
   driveFolder,
   type DocumentRow,
   type FolderRow,
 } from "./resources-fixtures";
+import { resourcesTop } from "./resources-view";
 
 /**
  * The browse rules over a library the size of the chapter's real Google
@@ -85,7 +85,7 @@ describe("Resources at the real Drive's size", () => {
     expect(folders).toHaveLength(FOLDERS);
   });
 
-  it("builds every place, searches and lists Changed lately well inside a frame budget", () => {
+  it("builds every place, searches and lists the page well inside a frame budget", () => {
     const index = time("build the index", () =>
       buildResourceIndex(folders, documents),
     );
@@ -98,9 +98,7 @@ describe("Resources at the real Drive's size", () => {
     const typo = time('search "budgte 2"', () =>
       searchResources(index.value, prepared.value, "budgte 2"),
     );
-    const changed = time("changed lately", () =>
-      changedLately(index.value, { now: new Date() }),
-    );
+    const top = time("the page", () => resourcesTop(index.value));
 
     // Every folder is somewhere to stand, and every file is in one place.
     const places = [...index.value.byKey.values()];
@@ -113,12 +111,12 @@ describe("Resources at the real Drive's size", () => {
     expect(listed).toBe(DOCUMENTS);
     expect(search.value.length).toBeGreaterThan(0);
     expect(typo.value.length).toBeLessThanOrEqual(search.value.length);
-    expect(Array.isArray(changed.value)).toBe(true);
+    expect(top.value.count).toBe(DOCUMENTS);
 
     expect(index.ms).toBeLessThan(500);
     expect(prepared.ms).toBeLessThan(1000);
     expect(search.ms).toBeLessThan(500);
     expect(typo.ms).toBeLessThan(500);
-    expect(changed.ms).toBeLessThan(500);
+    expect(top.ms).toBeLessThan(500);
   });
 });

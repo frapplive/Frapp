@@ -10,7 +10,9 @@ import {
   isMeetingType,
   normalizeMeetingSections,
   eventSeriesKey,
+  minutesDecided,
   minutesGist,
+  minutesInShort,
   isMeetingContentEmpty,
   guessMeetingType,
   MINUTES_WITHOUT_MEETING_NAME,
@@ -28,6 +30,7 @@ import {
   BASE_ROLE_SYSTEM_KEYS,
   channelAccessEntry,
   normalizeChannelAccessList,
+  isMinutesFolderName,
 } from '@repo/validation';
 import { MEETING_REPOSITORY } from '#domain/repositories/meeting.repository.interface';
 import type {
@@ -100,6 +103,11 @@ export interface MeetingListFacts {
   recorded: boolean;
   /** The TL;DR's first line, for the list row to say what happened. */
   gist: string | null;
+  /** The TL;DR's first lines, and what was decided, for the meeting's ticket. */
+  in_short: string[];
+  decided: string[];
+  /** The event's type, whose color the ticket wears, when the viewer sees it. */
+  event_type_id: string | null;
   /**
    * Whether anything is in the minutes yet: a written section, someone's
    * notes, or a recording. A draft without is "Not started", not "Drafting"
@@ -142,6 +150,9 @@ export interface PostedMinutesFacts {
   recorded: boolean;
   /** The TL;DR's first line. */
   gist: string | null;
+  /** The TL;DR's first lines, and what was decided, for the meeting's ticket. */
+  in_short: string[];
+  decided: string[];
 }
 
 /**
@@ -501,6 +512,9 @@ export class MeetingService {
         action_item_count: content.action_items.length,
         recorded: row.has_transcript || recorded.has(row.id),
         gist: minutesGist(content.tldr),
+        in_short: minutesInShort(content.tldr),
+        decided: minutesDecided(content.decisions),
+        event_type_id: event?.event_type_id ?? null,
         started:
           row.status === 'posted' ||
           !isMeetingContentEmpty(content) ||
@@ -2427,6 +2441,8 @@ function postedMinutesFacts(
     action_item_count: content.action_items.length,
     recorded: row.has_transcript,
     gist: minutesGist(content.tldr),
+    in_short: minutesInShort(content.tldr),
+    decided: minutesDecided(content.decisions),
   };
 }
 
@@ -2505,7 +2521,7 @@ function minutesRootOf(
         (folder) =>
           folder.minutes_series_key === null &&
           folder.drive_folder_id === null &&
-          ['minutes', 'meeting minutes'].includes(named(folder)),
+          isMinutesFolderName(folder.name),
       )
       .sort(
         (a, b) =>
