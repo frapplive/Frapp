@@ -153,7 +153,7 @@ function kit(over: Partial<RowKit> = {}): RowKit {
     discard: vi.fn(),
     nameOf: (id) => `Person ${id}`,
     act: vi.fn(),
-    memberCount: 12,
+    readerIds: null,
     openActions: vi.fn(),
     ...over,
   };
@@ -583,11 +583,11 @@ describe("what review asked of the phone's files (#7570)", () => {
     const drawn = draw(message({ attachment_count: 2 }));
     act(() => byTestId(drawn, "message-photo")[0]!.props.onPress());
     const pager = drawn.root.findByType("ScrollView" as never);
-    const page = flatStyle(
-      pager.findAll(
-        (node) => (node.type as unknown) === "View" && node.props.style,
-      )[0]!.props.style,
-    ).width as number;
+    // A page has a height; the space held for photos not drawn has none.
+    const page = pager
+      .findAll((node) => (node.type as unknown) === "View" && node.props.style)
+      .map((node) => flatStyle(node.props.style))
+      .find((style) => style.height !== undefined)!.width as number;
     act(() =>
       pager.props.onMomentumScrollEnd({
         nativeEvent: { contentOffset: { x: page, y: 0 } },

@@ -92,6 +92,9 @@ const BLUR_THINS = space[14];
 /** How many quiet actions stand in the bar beside the main one. */
 const ROUNDS = 2;
 
+/** Photos kept ready to swipe to, each side of the one shown. */
+const READY = 2;
+
 /**
  * Photos full screen on the phone (#8280): the frame chat's (#7570), an
  * album's (#7694) and a task's photos all open in. The photo fills the
@@ -111,11 +114,15 @@ const ROUNDS = 2;
  *   draws over every layer, and would cover the bar at the foot.
  * - A long press opens the actions as a menu, with a firm tap you can feel.
  *
+ * Only the photos around the one shown are drawn: an album can hold
+ * thousands. The rest hold their place in the pager.
+ *
  * A photo that can't load says so in the words every phone photo viewer
  * uses. How a save went is said in a toast, which draws over the viewer.
  */
 export function PhotoPages({
   pages,
+  total = pages.length,
   openId,
   onShow,
   onClose,
@@ -124,6 +131,8 @@ export function PhotoPages({
   actions = [],
 }: {
   pages: readonly PhotoPage[];
+  /** How many there are, when `pages` is only those read so far. */
+  total?: number;
   /** The photo shown, or null while the viewer is closed. */
   openId: string | null;
   onShow: (id: string) => void;
@@ -140,6 +149,7 @@ export function PhotoPages({
     <Layer onBack={onClose}>
       <Pages
         pages={pages}
+        total={total}
         index={index}
         onShow={onShow}
         onClose={onClose}
@@ -153,6 +163,7 @@ export function PhotoPages({
 
 function Pages({
   pages,
+  total,
   index,
   onShow,
   onClose,
@@ -161,6 +172,7 @@ function Pages({
   actions,
 }: {
   pages: readonly PhotoPage[];
+  total: number;
   index: number;
   onShow: (id: string) => void;
   onClose: () => void;
@@ -182,16 +194,21 @@ function Pages({
   // reader's step), so a new page starts with none.
   const [zoomedId, setZoomedId] = useState<string | null>(null);
   const [zoomedAt, setZoomedAt] = useState(index);
+  // The page the pager is passing: a few quick swipes run on before it
+  // settles, and the photos keep up with it.
+  const [passing, setPassing] = useState(index);
   if (zoomedAt !== index) {
     setZoomedAt(index);
     setZoomedId(null);
+    setPassing(index);
   }
+  const from = Math.max(0, Math.min(index, passing) - READY);
+  const to = Math.min(pages.length, Math.max(index, passing) + READY + 1);
   const [barWidth, setBarWidth] = useState(0);
   const [menuAt, setMenuAt] = useState<MenuPoint | null>(null);
   const drag = useSharedValue(0);
   const once = useOnePress();
   const top = insets.top + space[2];
-  const total = pages.length;
   const page = pages[index]!;
   const zoomed = zoomedId === page.id;
   // A photo that couldn't load keeps the glass up: its close is the way out.
@@ -285,6 +302,10 @@ function Pages({
         scrollEnabled={!zoomed}
         showsHorizontalScrollIndicator={false}
         contentOffset={{ x: index * width, y: 0 }}
+        onScroll={({ nativeEvent }) =>
+          setPassing(Math.round(nativeEvent.contentOffset.x / width))
+        }
+        scrollEventThrottle={32}
         onMomentumScrollEnd={onSettled}
         style={StyleSheet.absoluteFill}
         accessible
@@ -300,11 +321,12 @@ function Pages({
           if (event.nativeEvent.actionName === "next") step(1);
         }}
       >
-        {pages.map((one, at) => (
+        <View style={{ width: from * width }} />
+        {pages.slice(from, to).map((one) => (
           <View key={one.id} style={{ width, height }}>
             <ZoomPhoto
               natural={natural.get(one.id) ?? null}
-              active={at === index}
+              active={one.id === page.id}
               dismiss={dismiss}
               onTap={toggleChrome}
               onLongPress={entries.length > 0 ? openMenu : undefined}
@@ -338,6 +360,7 @@ function Pages({
             </ZoomPhoto>
           </View>
         ))}
+        <View style={{ width: (pages.length - to) * width }} />
       </ScrollView>
       <Animated.View
         testID="photo-viewer-top"

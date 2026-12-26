@@ -10,6 +10,7 @@ import {
 } from "@repo/hooks";
 import { SEARCH_WORDS, newCountLabel } from "@repo/validation";
 import { openNewSetting } from "../settings/settings-list";
+import { useSettingsLinks } from "../settings/settings-rows";
 import { color, space, text } from "@repo/theme/phone";
 import { Chip } from "../ui/chip";
 import { NothingFound } from "../ui/empty-place";
@@ -24,6 +25,7 @@ import {
   eventPath,
   personPath,
   resourceFilePath,
+  settingsPageRoute,
 } from "./places";
 import { useShellAccess } from "./use-shell-access";
 
@@ -64,6 +66,8 @@ export function FindResults({
   const { council } = useShellAccess();
   const userId = (useCurrentUser().data as { id?: string } | undefined)?.id;
 
+  const links = useSettingsLinks(open);
+
   const openChannel = (channelId: string | null, messageId?: string | null) =>
     open(
       channelId
@@ -77,6 +81,10 @@ export function FindResults({
       if (entry) {
         openNewSetting(router, entry, { chapterFeatures: !council, open });
       }
+    } else if (target.type === "settingsPage") {
+      open(settingsPageRoute({ id: target.page }));
+    } else if (target.type === "settingsLink") {
+      links.open(target.link);
     } else if (target.type === "channel") {
       openChannel(target.channelId);
     } else if (target.type === "message") {
@@ -223,6 +231,7 @@ export function FindResults({
           />
         ) : null}
       </View>
+      {links.node}
     </View>
   );
 }

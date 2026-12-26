@@ -42,6 +42,7 @@ export * from "./chat-record-writes";
 export * from "./coming-up-tracking";
 export * from "./composer-send-later";
 export * from "./conversation-read-cursor";
+export * from "./conversation-readers";
 export * from "./council-chapter-invites";
 export * from "./council-chapter-steps";
 export * from "./council-check-in";

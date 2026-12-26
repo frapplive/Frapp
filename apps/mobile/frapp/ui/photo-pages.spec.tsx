@@ -1,4 +1,9 @@
-import { act, create, type ReactTestRenderer } from "react-test-renderer";
+import {
+  act,
+  create,
+  type ReactTestInstance,
+  type ReactTestRenderer,
+} from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as Haptics from "expo-haptics";
 import { Keyboard } from "react-native";
@@ -14,6 +19,7 @@ import { Round } from "@/frapp/ui/bar-middle";
 import { useOnePress } from "@/frapp/ui/one-press";
 import { PhotoPages, type PhotoAction } from "@/frapp/ui/photo-pages";
 import { FrappUi } from "@/frapp/ui/provider";
+import { flatStyle } from "@/test/flat-style";
 import { screenText } from "@/test/screen-text";
 
 /**
@@ -347,5 +353,104 @@ describe("PhotoPages", () => {
     act(() => drawn.update(viewer("b")));
     act(() => drawn.update(viewer("a")));
     expect(pager().props.scrollEnabled).toBe(true);
+  });
+
+  describe("an album's photos, which can be thousands", () => {
+    const WIDTH = 402;
+    const onShow = vi.fn();
+    const MANY = Array.from({ length: 30 }, (_, at) => ({
+      id: `p-${at + 1}`,
+      label: "Spring formal",
+      original: { uri: `https://files.test/${at + 1}`, cacheKey: `${at + 1}` },
+      preview: null,
+    }));
+    const viewer = (openId: string, total?: number) => (
+      <FrappUi>
+        <PhotoPages
+          pages={MANY}
+          total={total}
+          openId={openId}
+          onShow={onShow}
+          onClose={onClose}
+          title="Spring formal"
+        />
+      </FrappUi>
+    );
+    const open = (openId: string, total?: number) => {
+      act(() => {
+        tree = create(viewer(openId, total));
+      });
+    };
+    const pager = () =>
+      tree!.root.find((node) => (node.type as unknown) === "ScrollView");
+    /** The photos drawn, and the room held for the rest each side of them. */
+    const drawn = () => {
+      const pages = pager().children as ReactTestInstance[];
+      const width = (page: ReactTestInstance) =>
+        flatStyle(page.props.style).width as number;
+      return {
+        photos: pager()
+          .findAllByType("ExpoImage" as never)
+          .map((image) => image.props.recyclingKey as string),
+        before: width(pages[0]!) / WIDTH,
+        after: width(pages.at(-1)!) / WIDTH,
+      };
+    };
+    beforeEach(() => onShow.mockClear());
+
+    it("draws only the photos around the one shown, the rest holding their place", () => {
+      open("p-10");
+      expect(drawn()).toEqual({
+        photos: ["p-8", "p-9", "p-10", "p-11", "p-12"],
+        before: 7,
+        after: 18,
+      });
+      act(() => tree!.update(viewer("p-1")));
+      expect(drawn()).toEqual({
+        photos: ["p-1", "p-2", "p-3"],
+        before: 0,
+        after: 27,
+      });
+      act(() => tree!.update(viewer("p-30")));
+      expect(drawn()).toEqual({
+        photos: ["p-28", "p-29", "p-30"],
+        before: 27,
+        after: 0,
+      });
+    });
+
+    it("keeps up with a few quick swipes before they settle", () => {
+      open("p-10");
+      act(() =>
+        pager().props.onScroll({
+          nativeEvent: { contentOffset: { x: 13 * WIDTH + 20 } },
+        }),
+      );
+      expect(drawn().photos).toEqual(MANY.slice(7, 16).map((one) => one.id));
+      act(() =>
+        pager().props.onMomentumScrollEnd({
+          nativeEvent: { contentOffset: { x: 13 * WIDTH } },
+        }),
+      );
+      expect(onShow).toHaveBeenCalledExactlyOnceWith("p-14");
+      act(() => tree!.update(viewer("p-14")));
+      expect(drawn().photos).toEqual(MANY.slice(11, 16).map((one) => one.id));
+    });
+
+    it("counts the photos not read yet, and steps no further than those read", () => {
+      open("p-30", 2432);
+      expect(screenText(tree!)).toContain("30 of 2,432");
+      expect(pager().props.accessibilityLabel).toBe(
+        "Spring formal, Photo 30 of 2,432",
+      );
+      const step = (actionName: "previous" | "next") =>
+        act(() =>
+          pager().props.onAccessibilityAction({ nativeEvent: { actionName } }),
+        );
+      step("next");
+      expect(onShow).not.toHaveBeenCalled();
+      step("previous");
+      expect(onShow).toHaveBeenCalledExactlyOnceWith("p-29");
+    });
   });
 });

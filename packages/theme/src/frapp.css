@@ -27,7 +27,6 @@
   --color-reply-fill: rgba(255, 255, 255, 0.05);
   --color-field-edge: rgba(255, 255, 255, 0.36);
   --color-control-edge: rgba(255, 255, 255, 0.36);
-  --color-sheet-grabber: rgba(255, 255, 255, 0.26);
   --color-control-mark: rgba(255, 255, 255, 0.46);
   --color-on-house-field: rgba(20, 19, 23, 0.78);
   --color-on-house-button: rgba(11, 10, 13, 0.28);
@@ -43,6 +42,7 @@
   --color-face-badge: #34323b;
   --color-text: #f5f5f5;
   --color-text-muted: rgba(255, 255, 255, 0.66);
+  --color-text-on-photo: rgba(255, 255, 255, 0.78);
   --color-text-faint: rgba(255, 255, 255, 0.52);
   --color-text-off: rgba(255, 255, 255, 0.34);
   --color-ok: #7fdc97;
@@ -53,6 +53,9 @@
   --color-warn-wash: rgba(242, 192, 99, 0.1);
   --color-warn-edge: rgba(242, 192, 99, 0.34);
   --color-bad-wash: rgba(255, 156, 156, 0.1);
+  --color-ok-held: rgba(75, 194, 98, 0.24);
+  --color-warn-held: rgba(242, 192, 99, 0.2);
+  --color-plain-held: rgba(255, 255, 255, 0.2);
   --color-bad-edge: rgba(255, 156, 156, 0.34);
   --color-main-button: #f5f5f5;
   --color-on-main-button: #0b0a0d;
@@ -216,6 +219,7 @@
   --spacing-side-pane-pad: 16px;
   --spacing-pane-header: 4.25rem;
   --spacing-pane-header-compact: 3.5rem;
+  --spacing-album-cover: 400px;
   --spacing-pane-title-floor: 96px;
   --spacing-sidebar: 268px;
   --spacing-sidebar-rail: 56px;
@@ -248,11 +252,9 @@
   --spacing-bar-places: 62px;
   --spacing-bar-control: 46px;
   --spacing-page-picture: 104px;
-  --spacing-grab-width: 40px;
-  --spacing-grab-height: 4px;
   --spacing-step-dash-height: 4px;
   --spacing-mark-large: 56px;
-  --spacing-dialog-phone: 320px;
+  --spacing-alone-width: 320px;
   --spacing-nav-row: 2.5rem;
   --spacing-nav-row-dense: 2rem;
   --spacing-row: 3.25rem;
@@ -277,13 +279,13 @@
   --spacing-face: 1.75rem;
   --spacing-face-medium: 2.25rem;
   --spacing-face-large: 2.5rem;
-  --spacing-face-portrait: 8rem;
-  --spacing-face-card: 4rem;
+  --spacing-face-card: 4.75rem;
   --spacing-face-strip: 3.5rem;
   --spacing-strip-person: 72px;
+  --spacing-person: 88px;
+  --spacing-fact-label: 108px;
   --spacing-face-stage: 5.25rem;
   --spacing-stage-foot: 12.5rem;
-  --spacing-card-band: 56px;
   --spacing-mark: 1.875rem;
   --spacing-mark-wide: 2.75rem;
   --spacing-menu: 236px;
@@ -331,6 +333,7 @@
   --spacing-ticket-picture-next: 98px;
   --spacing-note: 68px;
   --spacing-note-square: 142px;
+  --spacing-status-choice: 92px;
   --spacing-tile: 156px;
   --spacing-tile-wide: 128px;
   --spacing-tile-short: 74px;
@@ -378,7 +381,6 @@
   --radius-mark: 6px;
   --radius-bar: 3px;
   --radius-hover-word: 4px;
-  --radius-sheet: 30px;
   --radius-drop: 34px;
   --radius-bubble: 18px;
   --radius-bubble-tucked: 6px;
@@ -393,8 +395,10 @@
   --container-two-up: 760px;
   --container-bubble-wide: 640px;
   --container-property-fold: 300px;
+  --container-answers-fold: 240px;
   --container-ticket-wide: 560px;
   --container-ticket-narrow: 300px;
+  --container-photos-wide: 560px;
 
   /* Type */
   --font-sans: var(--font-figtree, "Figtree"), system-ui, -apple-system, sans-serif;
@@ -474,7 +478,6 @@
   --shadow-bar: 0 8px 24px rgba(0, 0, 0, 0.45);
   --shadow-float: 0 18px 50px rgba(0, 0, 0, 0.55);
   --shadow-dialog: 0 30px 90px rgba(0, 0, 0, 0.6);
-  --shadow-sheet: 0 -16px 44px rgba(0, 0, 0, 0.5);
   --shadow-card-waiting: 0 14px 34px rgba(0, 0, 0, 0.55);
   --shadow-room-glow: 0 0px 16px rgba(255, 196, 120, 0.16);
   --shadow-lift-on-dim: inset 0 1px 0 rgba(255, 255, 255, 0.09), 0 30px 90px rgba(0, 0, 0, 0.6);
@@ -500,6 +503,8 @@
   --opacity-over: 0.7;
   --opacity-pressed: 0.6;
   --opacity-in-flight: 0.6;
+  --opacity-framed-name: 0.45;
+  --opacity-framed-rest: 0.28;
 
   /* Motion: the four classes. A bare `transition` is the micro class */
   --transition-duration-micro: 120ms;

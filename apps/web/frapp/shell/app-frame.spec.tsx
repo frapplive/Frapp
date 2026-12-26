@@ -45,6 +45,19 @@ describe("AppFrame", () => {
     expect(html).toContain("Loading");
   });
 
+  // Half a conversation's bars were painted, then climbed as the rest came.
+  it("shows only once the browser has read all of it", () => {
+    const seen = (html: string) => {
+      document.body.innerHTML = html;
+      return getComputedStyle(screen.getByRole("main", { hidden: true }))
+        .visibility;
+    };
+    const html = renderToString(<AppFrame />);
+    expect(seen(html.slice(0, html.lastIndexOf("<style")))).toBe("hidden");
+    expect(seen(html)).toBe("visible");
+    document.body.innerHTML = "";
+  });
+
   it("offers nothing that can't answer yet: New, Search and the bell are out of reach", () => {
     render(<AppFrame />);
     expect(screen.queryAllByRole("button")).toEqual([]);

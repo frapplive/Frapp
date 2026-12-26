@@ -192,7 +192,7 @@ export function SkeletonLine({
   );
 }
 
-/** A face that is loading: a row's, a member's card's or your Profile's. */
+/** A face that is loading: a row's, an officer's or a name card's. */
 export function SkeletonFace({
   size = "medium",
 }: {
@@ -213,7 +213,7 @@ const SKELETON_FACE_CLASSES = {
   small: "fr:size-face-small",
   medium: "fr:size-face-medium",
   card: "fr:size-face-card",
-  portrait: "fr:size-face-portrait",
+  strip: "fr:size-face-strip",
 } as const;
 
 /** One bar in the middle of a line of words, holding that line's height. */
@@ -234,13 +234,16 @@ export function SkeletonWords({
       <SkeletonLine
         width={width}
         size={size === "meta" || size === "label" ? "meta" : "title"}
-        className={size === "display" ? "fr:h-5" : undefined}
+        className={
+          size === "display" || size === "displayLarge" ? "fr:h-5" : undefined
+        }
       />
     </span>
   );
 }
 
 const SKELETON_WORDS_CLASSES = {
+  displayLarge: "fr:text-display-large",
   display: "fr:text-display",
   heading: "fr:text-title",
   title: "fr:text-body",

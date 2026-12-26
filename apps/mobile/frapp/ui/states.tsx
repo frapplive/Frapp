@@ -130,11 +130,11 @@ export function SkeletonLine({
   );
 }
 
-/** A face that is loading: a member's card's, your Profile's, or one atop Chat. */
+/** A face that is loading: a name card's, or one in a row of people. */
 export function SkeletonFace({
   size: step,
 }: {
-  size: "card" | "portrait" | "strip";
+  size: "card" | "strip";
 }) {
   return <View style={[styles.lead, FACE[step]]} />;
 }
@@ -173,8 +173,8 @@ export function SkeletonRow({
   meta = step === "large",
   width = "medium",
 }: {
-  /** `circle` is a task's row. */
-  lead?: "person" | "thing" | "circle" | "none";
+  /** `member` is a Directory row's bigger face, and `circle` a task's row. */
+  lead?: "person" | "member" | "thing" | "circle" | "none";
   /** The size of the `Row` it becomes. */
   size?: "large" | "base" | "compact";
   /** Whether that row has a line under its title. */
@@ -194,7 +194,11 @@ export function SkeletonRow({
           style={
             lead === "circle"
               ? styles.leadCircle
-              : [styles.lead, lead === "thing" && styles.leadThing]
+              : [
+                  styles.lead,
+                  lead === "thing" && styles.leadThing,
+                  lead === "member" && styles.leadMember,
+                ]
           }
         />
       )}
@@ -367,10 +371,10 @@ const styles = StyleSheet.create({
     backgroundColor: color.fillActive,
   },
   faceCard: { width: size.faceCard, height: size.faceCard },
-  facePortrait: { width: size.facePortrait, height: size.facePortrait },
   words: { alignSelf: "stretch", justifyContent: "center" },
   head: { gap: space[1], paddingHorizontal: size.screenInset },
   leadThing: { borderRadius: radius.tile },
+  leadMember: { width: size.faceLarge, height: size.faceLarge },
   ticket: {
     height: size.ticket,
     borderRadius: radius.control,
@@ -416,6 +420,5 @@ const styles = StyleSheet.create({
 
 const FACE = {
   card: styles.faceCard,
-  portrait: styles.facePortrait,
   strip: styles.faceStrip,
 } as const;

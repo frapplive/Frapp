@@ -14,6 +14,7 @@ import {
   invitedRowTitle,
   memberFacts,
   offeredSort,
+  officersOf,
   sortStanding,
   DIRECTORY_WORDS,
   type InvitedLineRow,
@@ -92,6 +93,59 @@ describe("directorySorts", () => {
     expect(sortStanding("points:desc")).toBe("points");
     expect(sortStanding("service:desc")).toBe("service");
     expect(sortStanding("office")).toBeNull();
+  });
+});
+
+describe("officersOf", () => {
+  const role = (id: string, tier_id: string | null, extra = {}) => ({
+    id,
+    name: id,
+    display_order: 1,
+    tier_id,
+    ...extra,
+  });
+  const roles = [
+    role("president", null, { permissions: ["*"] }),
+    role("treasurer", "exec", { display_order: 3 }),
+    role("secretary", "exec", { display_order: 2 }),
+    role("chair", "chairs"),
+    role("gym", "exec", { self_assignable: true }),
+    role("new", "chairs", { is_system: true, system_key: "NEW_MEMBER" }),
+  ];
+  const positions = new Map([
+    ["exec", 1],
+    ["chairs", 2],
+  ]);
+  const names = (held: Record<string, string[]>) =>
+    officersOf({
+      members: Object.entries(held).map(([name, role_ids]) =>
+        member(name, name, { role_ids }),
+      ),
+      roles,
+      positions,
+    }).map((m) => m.display_name);
+
+  it("is the President and the highest tier anyone holds, by rank then last name", () => {
+    expect(
+      names({
+        "Cole Hartman": ["chair"],
+        "Ty Nash": ["treasurer"],
+        "Sam Zell": ["secretary"],
+        "Ann Blake": ["secretary"],
+        "Marcus Ellison": ["president"],
+      }),
+    ).toEqual(["Marcus Ellison", "Ann Blake", "Sam Zell", "Ty Nash"]);
+  });
+
+  it("is the next tier down while the top one is vacant", () => {
+    expect(names({ "Cole Hartman": ["chair"], "Ann Blake": [] })).toEqual([
+      "Cole Hartman",
+    ]);
+  });
+
+  it("is never a base role, a role members pick themselves, or nobody", () => {
+    expect(names({ "Ann Blake": ["new"], "Sam Zell": ["gym"] })).toEqual([]);
+    expect(names({})).toEqual([]);
   });
 });
 
@@ -244,15 +298,15 @@ describe("memberFacts", () => {
         classWord: "Pledge class",
       }).map((f) => [f.label, f.value]),
     ).toEqual([
+      ["Phone", "(518) 555-0142"],
+      ["Email", "cole@example.edu"],
+      ["Birthday", "March 4"],
+      ["Major", "Finance"],
+      ["Pronouns", "he/him"],
       // Short facts, never "Fall 2024, number 7" (#7898 row 14).
       ["Pledge class", "Fall 2024"],
       ["Bond number", "7"],
       ["Graduating", "2027"],
-      ["Major", "Finance"],
-      ["Pronouns", "he/him"],
-      ["Birthday", "March 4"],
-      ["Phone", "(518) 555-0142"],
-      ["Email", "cole@example.edu"],
       ["Member since", "March 2024"],
     ]);
   });

@@ -1,0 +1,111 @@
+.room {
+  --paint: #0f0b18;
+  --floor: none;
+  --floor-height: 0px;
+  --lamp: none;
+  --room-head: clamp(70px, 6vw, 96px);
+  --room-foot: 60px;
+}
+.words {
+  position: relative;
+  isolation: isolate;
+  text-align: center;
+}
+/* The ceiling is darker behind the words. */
+.words::before {
+  content: "";
+  position: absolute;
+  inset: -40px 50% -34px;
+  z-index: -1;
+  margin: 0 -420px;
+  background: radial-gradient(
+    closest-side,
+    rgba(25, 17, 45, 0.96) 40%,
+    transparent
+  );
+}
+.words p {
+  max-width: 23em;
+  margin-right: auto;
+  margin-left: auto;
+  text-wrap: balance;
+}
+/* Where the room's wall is seen, between the words and the form. */
+.wall {
+  height: clamp(420px, calc(100svh - 262px), 640px);
+}
+
+.card {
+  position: relative;
+  text-align: center;
+}
+.setup {
+  --card-pad: 20px;
+  width: min(470px, 100%);
+  margin: 0 auto;
+  padding-bottom: 18px;
+  overflow: hidden;
+  border-radius: 20px;
+  background: #17151c;
+  box-shadow:
+    0 0 0 1.5px rgba(255, 255, 255, 0.16),
+    0 24px 44px rgba(6, 0, 16, 0.5);
+  text-align: left;
+}
+.share {
+  margin-top: 20px;
+}
+/* Not over what is on the floor while the card is up. The keyboard still gets to it, which brings the card down. */
+.share[data-away] {
+  opacity: 0;
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .card {
+    transition: translate 0.35s ease;
+  }
+  .share {
+    transition: opacity 0.2s;
+  }
+}
+
+@media (max-width: 899px) {
+  .room {
+    --room-head: 60px;
+    --room-foot: 44px;
+  }
+  .words::before {
+    inset: -30px 50% -20px;
+    margin: 0 -200px;
+  }
+  .wall {
+    height: 62vw;
+  }
+}
+@media (max-width: 559px) {
+  /* What Frapp asks stays on one line. */
+  .setup p:last-child {
+    font-size: 17px;
+  }
+  .wall {
+    height: clamp(330px, 94vw, 390px);
+  }
+}
+@media (max-width: 389px) {
+  /* All of "Your chapter's name" fits in the field, here and on narrower ones. */
+  .setup {
+    --card-pad: 16px;
+  }
+  .words p {
+    max-width: 16.5em;
+  }
+}
+@media (max-width: 359px) {
+  .setup {
+    --card-pad: 10px;
+  }
+  .words h2 {
+    font-size: 28px;
+  }
+}

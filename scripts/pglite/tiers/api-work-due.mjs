@@ -1,6 +1,8 @@
 import { db, miss } from "../harness.mjs";
 
-console.log("\n=== Functional: api_work_due wakes staging only for due work (#6188) ===");
+console.log(
+  "\n=== Functional: api_work_due wakes staging only for due work (#6188) ===",
+);
 {
   // `api_work_due` (20261127210946) copies the candidate queries of the
   // reminder sweeps in scheduled-jobs.service.ts and three other sweep
@@ -23,7 +25,8 @@ console.log("\n=== Functional: api_work_due wakes staging only for due work (#61
   const results = [];
   const check = (name, ok, detail) => results.push({ name, ok, detail });
   const due = async () =>
-    (await db.query(`select public.api_work_due(timestamptz '${NOW}') as due`)).rows[0].due;
+    (await db.query(`select public.api_work_due(timestamptz '${NOW}') as due`))
+      .rows[0].due;
   // Run `sql`, read the check, and undo `sql`, so each case starts empty.
   const dueWith = async (sql) => {
     await db.exec("savepoint c;");
@@ -55,6 +58,15 @@ console.log("\n=== Functional: api_work_due wakes staging only for due work (#61
       offset,
     );
 
+  // A Find a time card closing `offset` from now, its payload changed by `more`
+  // (an SQL jsonb), as the API stores one (`chat-find-time.service.ts`).
+  const findTime = (offset, more = "'{}'::jsonb", deleted = "false") =>
+    `insert into chat_messages (channel_id, sender_id, content, kind, is_deleted, payload)
+       values ('${CHANNEL}', '${USER}', 'T', 'find_time', ${deleted}, jsonb_build_object(
+         'title', 'T', 'on_end', 'make',
+         'closes_at', to_char(${at(offset)} at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')
+       ) || ${more});`;
+
   try {
     await db.exec(`
       begin;
@@ -70,29 +82,119 @@ console.log("\n=== Functional: api_work_due wakes staging only for due work (#61
     const cases = [
       ["nothing due", "select 1;", false],
       // Events: the sweep's eventRequiresAnyone, not its looser prefilter.
-      ["a mandatory event 20 minutes out", event(", is_mandatory", ", true"), true],
-      ["the same event once its reminder is claimed", event(", is_mandatory", ", true") + eventClaim, false],
-      ["an optional event saved with an empty role list", event(", is_mandatory, required_role_ids, others_invited", ", false, '{}', true"), false],
-      ["an event that requires a role", event(", is_mandatory, required_role_ids", `, false, array['${MEMBER}'::uuid]`), true],
+      [
+        "a mandatory event 20 minutes out",
+        event(", is_mandatory", ", true"),
+        true,
+      ],
+      [
+        "the same event once its reminder is claimed",
+        event(", is_mandatory", ", true") + eventClaim,
+        false,
+      ],
+      [
+        "an optional event saved with an empty role list",
+        event(
+          ", is_mandatory, required_role_ids, others_invited",
+          ", false, '{}', true",
+        ),
+        false,
+      ],
+      [
+        "an event that requires a role",
+        event(
+          ", is_mandatory, required_role_ids",
+          `, false, array['${MEMBER}'::uuid]`,
+        ),
+        true,
+      ],
       // #6304: an event that requires only people named one by one.
-      ["an event that requires only a named person", event(", is_mandatory, required_user_ids, others_invited", `, false, array['${USER}'::uuid], false`), true],
-      ["an event that only invites a named person", event(", is_mandatory, optional_user_ids, others_invited", `, false, array['${USER}'::uuid], false`), false],
+      [
+        "an event that requires only a named person",
+        event(
+          ", is_mandatory, required_user_ids, others_invited",
+          `, false, array['${USER}'::uuid], false`,
+        ),
+        true,
+      ],
+      [
+        "an event that only invites a named person",
+        event(
+          ", is_mandatory, optional_user_ids, others_invited",
+          `, false, array['${USER}'::uuid], false`,
+        ),
+        false,
+      ],
       // #8816: an event that requires only members with no base role.
-      ["an event that requires only members with no base role", event(", is_mandatory, no_base_role, base_role_ids, others_invited", `, false, 'required', array['${MEMBER}'], false`), true],
-      ["an event that only invites members with no base role", event(", is_mandatory, no_base_role, base_role_ids, others_invited", `, false, 'optional', array['${MEMBER}'], false`), false],
-      ["a mandatory event that invites only listed roles, with none listed", event(", is_mandatory, required_role_ids, others_invited", ", true, '{}', false"), false],
-      ["a mandatory event 34 minutes out (window plus lead)", event(", is_mandatory", ", true").replace(at("20 minutes"), at("34 minutes")), true],
-      ["a mandatory event 40 minutes out", event(", is_mandatory", ", true").replace(at("20 minutes"), at("40 minutes")), false],
-      ["a mandatory event that started a minute ago", event(", is_mandatory", ", true").replace(at("20 minutes"), at("-1 minutes")), false],
+      [
+        "an event that requires only members with no base role",
+        event(
+          ", is_mandatory, no_base_role, base_role_ids, others_invited",
+          `, false, 'required', array['${MEMBER}'], false`,
+        ),
+        true,
+      ],
+      [
+        "an event that only invites members with no base role",
+        event(
+          ", is_mandatory, no_base_role, base_role_ids, others_invited",
+          `, false, 'optional', array['${MEMBER}'], false`,
+        ),
+        false,
+      ],
+      [
+        "a mandatory event that invites only listed roles, with none listed",
+        event(
+          ", is_mandatory, required_role_ids, others_invited",
+          ", true, '{}', false",
+        ),
+        false,
+      ],
+      [
+        "a mandatory event 34 minutes out (window plus lead)",
+        event(", is_mandatory", ", true").replace(
+          at("20 minutes"),
+          at("34 minutes"),
+        ),
+        true,
+      ],
+      [
+        "a mandatory event 40 minutes out",
+        event(", is_mandatory", ", true").replace(
+          at("20 minutes"),
+          at("40 minutes"),
+        ),
+        false,
+      ],
+      [
+        "a mandatory event that started a minute ago",
+        event(", is_mandatory", ", true").replace(
+          at("20 minutes"),
+          at("-1 minutes"),
+        ),
+        false,
+      ],
       // Timed tasks: due soon, then overdue, each until its claim.
       ["a task due in 50 minutes", task("50 minutes"), true],
       ["a task due in 64 minutes", task("64 minutes"), true],
       ["a task due in 70 minutes", task("70 minutes"), false],
-      ["a task due in 50 minutes with its due-soon claim", task("50 minutes") + taskClaim("DUE_SOON"), false],
+      [
+        "a task due in 50 minutes with its due-soon claim",
+        task("50 minutes") + taskClaim("DUE_SOON"),
+        false,
+      ],
       ["a task 10 minutes overdue", task("-10 minutes"), true],
-      ["a task 10 minutes overdue with its overdue claim", task("-10 minutes") + taskClaim("OVERDUE"), false],
+      [
+        "a task 10 minutes overdue with its overdue claim",
+        task("-10 minutes") + taskClaim("OVERDUE"),
+        false,
+      ],
       ["a task 40 minutes overdue", task("-40 minutes"), false],
-      ["a completed task 10 minutes overdue", task("-10 minutes", "COMPLETED"), false],
+      [
+        "a completed task 10 minutes overdue",
+        task("-10 minutes", "COMPLETED"),
+        false,
+      ],
       // A repeating task's next copy is made by the same tick.
       [
         "a live series whose latest copy fell due 2 minutes ago",
@@ -112,17 +214,70 @@ console.log("\n=== Functional: api_work_due wakes staging only for due work (#61
       ["a chat reminder 45 minutes old", chatReminder("-45 minutes"), false],
       [
         "a meeting-date reminder due 2 minutes ago",
-        window("meeting_date_reminders", "user_id, chapter_id, meeting_id, day, text, remind_at", `'${USER}', '${CHAPTER}', '${MEETING}', '2091-03-04', 'x', $AT`, "-2 minutes"),
+        window(
+          "meeting_date_reminders",
+          "user_id, chapter_id, meeting_id, day, text, remind_at",
+          `'${USER}', '${CHAPTER}', '${MEETING}', '2091-03-04', 'x', $AT`,
+          "-2 minutes",
+        ),
         true,
       ],
       [
         "a scheduled message due in 4 minutes",
-        window("chat_scheduled_messages", "chapter_id, channel_id, user_id, member_id, content, send_at", `'${CHAPTER}', '${CHANNEL}', '${USER}', '${MEMBER}', 'hi', $AT`, "4 minutes"),
+        window(
+          "chat_scheduled_messages",
+          "chapter_id, channel_id, user_id, member_id, content, send_at",
+          `'${CHAPTER}', '${CHANNEL}', '${USER}', '${MEMBER}', 'hi', $AT`,
+          "4 minutes",
+        ),
         true,
       ],
       [
         "a scheduled message due in 6 minutes",
-        window("chat_scheduled_messages", "chapter_id, channel_id, user_id, member_id, content, send_at", `'${CHAPTER}', '${CHANNEL}', '${USER}', '${MEMBER}', 'hi', $AT`, "6 minutes"),
+        window(
+          "chat_scheduled_messages",
+          "chapter_id, channel_id, user_id, member_id, content, send_at",
+          `'${CHAPTER}', '${CHANNEL}', '${USER}', '${MEMBER}', 'hi', $AT`,
+          "6 minutes",
+        ),
+        false,
+      ],
+      // #9181: a Find a time that ends itself, at its closing time.
+      ["a Find a time closing in 4 minutes", findTime("4 minutes"), true],
+      [
+        "a Find a time that closed 10 minutes ago",
+        findTime("-10 minutes"),
+        true,
+      ],
+      ["a Find a time closing in 6 minutes", findTime("6 minutes"), false],
+      [
+        "a Find a time that closed 40 minutes ago",
+        findTime("-40 minutes"),
+        false,
+      ],
+      [
+        "a Find a time already ended",
+        findTime("-1 minutes", `'{"ended_at":"x"}'::jsonb`),
+        false,
+      ],
+      [
+        "a Find a time with its event made",
+        findTime("-1 minutes", `'{"event_id":"x"}'::jsonb`),
+        false,
+      ],
+      [
+        "a Find a time closed by hand",
+        findTime("4 minutes", `'{"closed_at":"x"}'::jsonb`),
+        false,
+      ],
+      [
+        "a deleted Find a time",
+        findTime("4 minutes", undefined, "true"),
+        false,
+      ],
+      [
+        "a Find a time from before endings",
+        findTime("4 minutes", `'{}'::jsonb`).replace("'on_end', 'make',", ""),
         false,
       ],
     ];
@@ -133,10 +288,18 @@ console.log("\n=== Functional: api_work_due wakes staging only for due work (#61
       } catch (e) {
         got = String(e?.message ?? e).split("\n")[0];
       }
-      check(`${name}: ${expected ? "wakes" : "doesn't wake"}`, got === expected, { got });
+      check(
+        `${name}: ${expected ? "wakes" : "doesn't wake"}`,
+        got === expected,
+        { got },
+      );
     }
   } catch (e) {
-    check("api-work-due scenario ran", false, String(e?.message ?? e).split("\n")[0]);
+    check(
+      "api-work-due scenario ran",
+      false,
+      String(e?.message ?? e).split("\n")[0],
+    );
   } finally {
     await db.exec("rollback;").catch(() => {});
   }
@@ -146,7 +309,9 @@ console.log("\n=== Functional: api_work_due wakes staging only for due work (#61
       console.log(`OK    ${r.name}`);
     } else {
       miss();
-      console.log(`MISS  ${r.name}\n        ↳ ${JSON.stringify(r.detail ?? null).slice(0, 300)}`);
+      console.log(
+        `MISS  ${r.name}\n        ↳ ${JSON.stringify(r.detail ?? null).slice(0, 300)}`,
+      );
     }
   }
 }

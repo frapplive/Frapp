@@ -10,9 +10,11 @@ import {
   type ForwardPerson,
 } from "@repo/hooks/forward-destinations";
 import { useForwardDestinations } from "@repo/hooks/use-forward-destinations";
+import { useMemberDisplayNames } from "@repo/hooks/use-members";
 import { cn } from "../ui/cn";
 import { Dialog } from "../ui/dialog";
 import { EmojiText } from "../ui/emoji";
+import { Face } from "../ui/face";
 import { ErrorCard } from "../ui/states";
 import {
   OPTION_EMPTY_CLASS,
@@ -21,8 +23,6 @@ import {
   OptionSearch,
 } from "../ui/picker";
 import { S } from "../ui/symbol";
-
-const LEAD_CLASS = "fr:size-icon-small fr:shrink-0 fr:text-text-muted";
 
 /**
  * Forward to (#6524, `spec/behavior/chat/README.md` § Forward): asks only
@@ -123,6 +123,7 @@ function Destinations({
   onPick: (destination: ForwardDestination) => void;
 }) {
   const [query, setQuery] = useState("");
+  const { avatarFor, avatarTintFor } = useMemberDisplayNames();
   // The rows, and whether they are pending, failed or empty, are the
   // shared hook's, the phone's too (#7062); this only draws them.
   const { shown, failed, empty } = useForwardDestinations({
@@ -172,9 +173,23 @@ function Destinations({
           >
             {/* A channel's hash is its symbol, as in the sidebar and Search. */}
             {row.direct ? (
-              <S.profile aria-hidden="true" className={LEAD_CLASS} />
+              // The name beside it says who.
+              <span aria-hidden="true" className="fr:shrink-0">
+                <Face
+                  name={row.label}
+                  src={row.faceId ? avatarFor(row.faceId) : null}
+                  tint={row.faceId ? avatarTintFor(row.faceId) : null}
+                  size="small"
+                />
+              </span>
             ) : (
-              <S.channel aria-hidden="true" className={LEAD_CLASS} />
+              // As wide as a face, so every name starts on one line.
+              <span className="fr:grid fr:w-face-small fr:shrink-0 fr:place-items-center">
+                <S.channel
+                  aria-hidden="true"
+                  className="fr:size-icon-small fr:text-text-muted"
+                />
+              </span>
             )}
             <span className="fr:min-w-0 fr:flex-1 fr:truncate">
               <EmojiText

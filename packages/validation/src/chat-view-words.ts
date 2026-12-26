@@ -79,6 +79,10 @@ export const REMINDER_WORDS = {
 
 const THIS_PHOTO = "this photo";
 
+/** "4 of 2,432". */
+const placeOf = (place: number, total: number) =>
+  `${place.toLocaleString()} of ${total.toLocaleString()}`;
+
 /** A message in the conversation. */
 export const MESSAGE_WORDS = {
   /** Beside the time of a message its sender changed (R15Messages). */
@@ -138,7 +142,7 @@ export const MESSAGE_WORDS = {
   /** In the viewer, where a video that can't play would be. */
   videoFailed: "Couldn't play this video. Download it instead.",
   /** The photo viewer's place among a message's photos: "2 of 3". */
-  photoPlace: (place: number, total: number) => `${place} of ${total}`,
+  photoPlace: (place: number, total: number) => placeOf(place, total),
   previousPhoto: "Previous photo",
   nextPhoto: "Next photo",
   /** The web viewer's sides, when what they step to is a video (#8280). */
@@ -154,9 +158,9 @@ export const MESSAGE_WORDS = {
   photoShare: "Share",
   photoShareFailed: "Couldn't share the photo.",
   /** A thumbnail under the photo viewer: "Photo 2 of 3". */
-  showPhoto: (place: number, total: number) => `Photo ${place} of ${total}`,
+  showPhoto: (place: number, total: number) => `Photo ${placeOf(place, total)}`,
   /** The same, for a video's thumbnail (#8280). */
-  showVideo: (place: number, total: number) => `Video ${place} of ${total}`,
+  showVideo: (place: number, total: number) => `Video ${placeOf(place, total)}`,
   /** A link in a message's words, as a screen reader's action on the phone. */
   openLink: (words: string) => `Open ${words}`,
   /** Files that didn't load beside their message. */
@@ -641,7 +645,7 @@ export const GIF_PICKER_WORDS = {
 } as const;
 
 /**
- * The plus's Poll, Event and Task (R6Composer, #6450 step 3c): each opens a
+ * The plus's form rows (R6Composer, #6450 step 3c): each opens a
  * form beside the conversation, a borderless title over property rows, with
  * its one main button in the header naming the thing.
  * The menu's rows themselves are `plusMenuModel`'s labels.
@@ -933,12 +937,6 @@ export const MORE_CARD_WORDS = {
    * form (#7590 part 3b).
    */
   formAnswered: "You answered",
-  /** A Find a time's time that was scheduled. */
-  scheduled: "Scheduled",
-  /** "Yes: You, Ryan Castellano". */
-  answerNames: (answer: string, names: string) => `${answer}: ${names}`,
-  /** A Find a time option's answers, for a screen reader. */
-  yourAnswerFor: (label: string) => `Your answer for ${label}`,
   /** A slot button's name: "Sign up: Friday 6 PM". */
   slotSpoken: (action: string, slot: string) => `${action}: ${slot}`,
   /** A headcount's note on the viewer's own answer. */

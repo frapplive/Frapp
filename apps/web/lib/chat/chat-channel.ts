@@ -13,6 +13,8 @@ export interface ChatChannel {
   description?: string | null;
   type: "PUBLIC" | "PRIVATE" | "ROLE_GATED" | "DM" | "GROUP_DM";
   category_id?: string | null;
+  /** The photo album it keeps, `null` for none (#6438). */
+  photo_album_id?: string | null;
   is_read_only?: boolean;
   muted?: boolean | null;
   /**

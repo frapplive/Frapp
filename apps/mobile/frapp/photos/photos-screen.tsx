@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { StyleSheet, View } from "react-native";
 import {
   useDeletePhotoAlbum,
   usePhotoAlbums,
@@ -10,7 +10,6 @@ import { failureLine } from "@repo/hooks/error-copy";
 import { useWarmRecord } from "@repo/hooks/place-reads";
 import {
   deleteAlbumConfirm,
-  photoCountLabel,
   PHOTOS_COPY,
   PHOTOS_WRITE_FAILED,
 } from "@repo/validation";
@@ -18,12 +17,12 @@ import { useConnection } from "@/lib/connection/use-connection";
 import { albumPath } from "../shell/places";
 import { useShellAccess } from "../shell/use-shell-access";
 import { useShellNav } from "../shell/use-shell-nav";
-import { color, radius, size, space, text } from "@repo/theme/phone";
+import { size, space } from "@repo/theme/phone";
 import { EmptyPlace } from "../ui/empty-place";
 import { Header } from "../ui/header";
-import { LongPress, type MenuEntry } from "../ui/menu";
+import type { MenuEntry } from "../ui/menu";
 import { Screen } from "../ui/screen";
-import { ErrorCard, Skeleton, SkeletonWords } from "../ui/states";
+import { ErrorCard, Skeleton } from "../ui/states";
 import { errorToast } from "../ui/toast";
 import {
   AlbumTitleDialog,
@@ -31,17 +30,18 @@ import {
   type AlbumTitleAsk,
   type ConfirmAsk,
 } from "./album-dialogs";
-import { gridRows, PhotoSquare } from "./photo-square";
+import { AlbumTile, AlbumTileBars } from "./album-tile";
+import { gridRows } from "./photo-square";
 
-/** Albums a line on Photos (P3HPhonePhotos), as Google Photos and Apple Photos list them. */
+/** Albums a line under the newest, as Google Photos and Apple Photos list them. */
 const ALBUM_COLUMNS = 2;
 
 /**
  * Photos on the phone (#7694; `spec/behavior/photos.md` § Screens), from
- * its tile on the Chapter tab: the chapter's albums,
- * newest first, two to a line, each its cover, its title and "12 photos"
- * (P3HPhonePhotos). Web's page (`apps/web/frapp/photos/photos-page.tsx`)
- * has the same albums and words.
+ * its tile on the Chapter tab: the chapter's albums, newest first, each its
+ * cover with its title and "12 photos" on it (`AlbumTile`). The newest is
+ * across the page and the rest two to a line. Web's page
+ * (`apps/web/frapp/photos/photos-page.tsx`) has the same albums and words.
  *
  * New album is the bar's button, for every member: a title, then the
  * new album opens straight into Add photos (`albumPath(id, { add: true })`),
@@ -129,20 +129,26 @@ export function PhotosScreen() {
       <EmptyPlace place="photos" onAdd={() => setAsking({ kind: "create" })} />
     );
   } else {
+    const tile = (album: PhotoAlbumSummary, lead = false) => (
+      <AlbumTile
+        key={album.id}
+        album={album}
+        lead={lead}
+        entries={entriesFor(album)}
+        onOpen={() => open(albumPath(album.id))}
+        onPressIn={() => warm({ kind: "album", id: album.id })}
+      />
+    );
+    // An album nobody has filled is no bigger than the rest.
+    const lead = albums.data[0]?.cover ? albums.data[0] : null;
+    const rest = lead ? albums.data.slice(1) : albums.data;
     body = (
       <View style={styles.grid}>
-        {gridRows(albums.data, ALBUM_COLUMNS).map((row) => (
+        {lead ? tile(lead, true) : null}
+        {gridRows(rest, ALBUM_COLUMNS).map((row) => (
           <View key={row[0]!.id} style={styles.line}>
-            {row.map((album) => (
-              <AlbumTile
-                key={album.id}
-                album={album}
-                entries={entriesFor(album)}
-                onOpen={() => open(albumPath(album.id))}
-                onPressIn={() => warm({ kind: "album", id: album.id })}
-              />
-            ))}
-            {row.length < ALBUM_COLUMNS ? <View style={styles.cell} /> : null}
+            {row.map((album) => tile(album))}
+            {row.length < ALBUM_COLUMNS ? <View style={styles.blank} /> : null}
           </View>
         ))}
       </View>
@@ -174,81 +180,23 @@ export function PhotosScreen() {
   );
 }
 
-/** One album: its cover, its title and its count. A long press opens its menu. */
-function AlbumTile({
-  album,
-  entries,
-  onOpen,
-  onPressIn,
-}: {
-  album: PhotoAlbumSummary;
-  entries: readonly MenuEntry[];
-  onOpen: () => void;
-  onPressIn: () => void;
-}) {
-  const count = photoCountLabel(album.photo_count);
-  return (
-    <LongPress
-      entries={entries}
-      onPress={onOpen}
-      onPressIn={onPressIn}
-      label={`${album.title}, ${count}`}
-      head={<Text style={styles.head}>{album.title}</Text>}
-      style={styles.cell}
-    >
-      <PhotoSquare
-        image={album.cover}
-        cacheId={album.cover_photo_id ?? `cover:${album.id}`}
-      />
-      <Text numberOfLines={1} style={styles.title}>
-        {album.title}
-      </Text>
-      <Text numberOfLines={1} style={styles.meta}>
-        {count}
-      </Text>
-    </LongPress>
-  );
-}
-
 /** Photos loading: covers in the grid's own places, so nothing jumps. */
 function AlbumsSkeleton() {
   return (
     <Skeleton label={PHOTOS_COPY.loadingAlbums}>
       <View style={styles.grid}>
-        {[0, 1].map((line) => (
-          <View key={line} style={styles.line}>
-            {[0, 1].map((cell) => (
-              <View key={cell} style={styles.cell}>
-                <View style={styles.square} />
-                <View style={styles.titleBar}>
-                  <SkeletonWords size="body" width="long" />
-                </View>
-                <SkeletonWords size="meta" width="short" />
-              </View>
-            ))}
-          </View>
-        ))}
+        <AlbumTileBars lead />
+        <View style={styles.line}>
+          <AlbumTileBars />
+          <AlbumTileBars />
+        </View>
       </View>
     </Skeleton>
   );
 }
 
 const styles = StyleSheet.create({
-  grid: { gap: space[4], paddingHorizontal: size.screenInset },
+  grid: { gap: space[3], paddingHorizontal: size.screenInset },
   line: { flexDirection: "row", gap: space[3] },
-  cell: { flex: 1, minWidth: 0, gap: space[1] },
-  title: {
-    ...text("body", "semibold"),
-    color: color.text,
-    marginTop: space[1],
-  },
-  meta: { ...text("meta"), color: color.textMuted },
-  head: { ...text("body", "semibold"), color: color.text },
-  square: {
-    width: "100%",
-    aspectRatio: 1,
-    borderRadius: radius.group,
-    backgroundColor: color.fillActive,
-  },
-  titleBar: { marginTop: space[1] },
+  blank: { flex: 1 },
 });

@@ -1,29 +1,22 @@
 "use client";
 
-import { useState } from "react";
-import * as Sentry from "@sentry/nextjs";
 import {
-  addFindTimeRow,
-  checkFindTimeForm,
-  emptyFindTimeDraft,
   FIND_TIME_FORM_WORDS,
   type FindTimeFormDraft,
 } from "@repo/chat-core/find-time-draft";
-import { canSendAgain } from "@repo/chat-core/failed-send-notice";
 import {
-  buildFindTimeMessage,
   FIND_TIME_CLOSE_CHOICES,
   FIND_TIME_DURATION_CHOICES,
   FIND_TIME_NOTE_MAX_LENGTH,
   FIND_TIME_OPTIONS_MAX,
-  FIND_TIME_OPTIONS_MIN,
   FIND_TIME_TITLE_MAX_LENGTH,
-  findTimeClosesAt,
   type FindTimeCloseChoice,
-  type FindTimePayload,
 } from "@repo/chat-core/find-times";
-import { useViewerUserId } from "@repo/hooks";
-import { useCreateDraft } from "@repo/hooks/create-drafts";
+import {
+  type PostFindTime,
+  useFindTimeForm,
+} from "@repo/hooks/use-find-time-form";
+import { FIND_TIME_ENDINGS } from "@repo/validation";
 import { DateField } from "../ui/date-field";
 import { TextArea } from "../ui/field";
 import {
@@ -40,100 +33,55 @@ import { TimeField } from "../ui/time-field";
 import { toast } from "../ui/toast";
 import { useUnsavedGuard } from "../ui/unsaved-guard";
 
-/** How a Find a time card posts: `useChatChannel`'s `sendFindTime`. */
-export type PostFindTime = (card: {
-  content: string;
-  payload: FindTimePayload;
-}) => Promise<
-  { ok: true; warning?: string } | { ok: false; error: string; cause?: unknown }
->;
-
 /**
- * Find a time, inside New event (Paul, 12-07: it stays there, never its
- * own row on the plus): a few times to vote on, posted into the
- * conversation New event was opened from. Carried over from today's form
- * (`components/chat/find-time-form.tsx`); its draft is
- * `@repo/chat-core/find-time-draft`, which both apps hold. Its own draft is
- * kept per conversation under the event's kind's neighbour key, so going
- * back to New event and here again keeps both.
+ * Find a time (#6335, #9181): a few times to vote on, posted into the
+ * conversation it was opened from, by the plus's own row or by New event's
+ * "Find a time instead", which it then goes back to. Its fields and its post
+ * are `useFindTimeForm`, the phone's too.
  */
 export function FindTimePane({
   channelId,
+  viewerId,
   post,
   onBackToEvent,
   onClose,
   back,
 }: {
   channelId: string;
+  viewerId: string | null;
   post: PostFindTime;
-  onBackToEvent: () => void;
+  /** Back to New event, where it was opened from there. */
+  onBackToEvent?: () => void;
   onClose: () => void;
   back?: { to: string; onBack: () => void };
 }) {
-  const viewerId = useViewerUserId();
-  const kept = useCreateDraft<FindTimeFormDraft>(
-    { viewerId, channelId: `${channelId}:find-time`, onDone: onClose },
-    "event",
-    () => emptyFindTimeDraft(),
-  );
-  const { draft } = kept;
+  const {
+    kept,
+    draft,
+    problems,
+    unmet,
+    change,
+    setTime,
+    addTime,
+    removeTime,
+    submit,
+  } = useFindTimeForm({
+    viewerId,
+    channelId,
+    post,
+    onDone: onClose,
+    onWarning: (line) =>
+      toast({ line, track: "find-time-pane: result warning", lasting: true }),
+  });
   const guard = useUnsavedGuard({ changed: kept.changed });
   const titleRef = useFocusFirst();
-  const [problems, setProblems] = useState<
-    Extract<ReturnType<typeof checkFindTimeForm>, { ok: false }>["problems"]
-  >({});
-  const update = (next: FindTimeFormDraft) => {
-    setProblems({});
-    kept.update(next);
-  };
-
-  const submit = () => {
-    const now = new Date();
-    const checked = checkFindTimeForm(draft, now);
-    if (!checked.ok) {
-      setProblems(checked.problems);
-      return;
-    }
-    void kept.send(async () => {
-      const result = await post(
-        buildFindTimeMessage({
-          title: draft.title,
-          note: draft.note,
-          durationMinutes: draft.durationMinutes,
-          startsAt: checked.startsAt,
-          closesAt: findTimeClosesAt(draft.closes, now.getTime()),
-        }),
-      ).catch((error: unknown) => {
-        Sentry.captureException(error, {
-          tags: { plus_menu_form: "find_time" },
-        });
-        return {
-          ok: false as const,
-          error: FIND_TIME_FORM_WORDS.failed,
-          cause: error,
-        };
-      });
-      if (!result.ok)
-        return {
-          line: result.error || FIND_TIME_FORM_WORDS.failed,
-          retry: canSendAgain(result.cause),
-        };
-      if (result.warning)
-        toast({
-          line: result.warning,
-          track: "find-time-pane: result warning",
-          lasting: true,
-        });
-      return null;
-    });
-  };
 
   return (
     <FormPane
       track="Find a time: send"
       heading={FIND_TIME_FORM_WORDS.title}
       actionLabel={FIND_TIME_FORM_WORDS.send}
-      unmet={null}
+      unmet={unmet}
       pending={kept.posting}
       onAction={submit}
       onClose={() => {
@@ -147,22 +95,22 @@ export function FindTimePane({
       guard={guard}
       title={
         <>
-          <LinkButton
-            size="meta"
-            className="fr:self-start"
-            onClick={onBackToEvent}
-          >
-            {FIND_TIME_FORM_WORDS.backToEvent}
-          </LinkButton>
+          {onBackToEvent ? (
+            <LinkButton
+              size="meta"
+              className="fr:self-start"
+              onClick={onBackToEvent}
+            >
+              {FIND_TIME_FORM_WORDS.backToEvent}
+            </LinkButton>
+          ) : null}
           <FormTitle
             ref={titleRef}
             value={draft.title}
             maxLength={FIND_TIME_TITLE_MAX_LENGTH}
             aria-label={FIND_TIME_FORM_WORDS.name}
             placeholder={FIND_TIME_FORM_WORDS.name}
-            onChange={(event) =>
-              update({ ...draft, title: event.target.value })
-            }
+            onChange={(event) => change({ title: event.target.value })}
           />
           {problems.title ? (
             <p role="alert" className="fr:m-0 fr:text-meta fr:text-bad">
@@ -178,7 +126,7 @@ export function FindTimePane({
             placeholder={FIND_TIME_FORM_WORDS.detailsPlaceholder}
             maxLength={FIND_TIME_NOTE_MAX_LENGTH}
             value={draft.note}
-            onChange={(event) => update({ ...draft, note: event.target.value })}
+            onChange={(event) => change({ note: event.target.value })}
           />
           {problems.note ? (
             <p role="alert" className="fr:m-0 fr:text-meta fr:text-bad">
@@ -193,51 +141,36 @@ export function FindTimePane({
         stacked
         problem={problems.times}
       >
-        <ol className="fr:m-0 fr:flex fr:list-none fr:flex-col fr:gap-1.5 fr:p-0">
+        <ol className="fr:m-0 fr:flex fr:list-none fr:flex-col fr:gap-2.5 fr:p-0">
           {draft.times.map((row, index) => (
             <li key={row.key} className="fr:flex fr:flex-col fr:gap-1">
-              <span className="fr:flex fr:items-center fr:gap-1.5">
+              {/* Small, so a day and its time share a line in the pane. With
+                  an X, or in a narrower window, the time goes under its day. */}
+              <span className="fr:flex fr:flex-wrap fr:items-center fr:gap-x-1.5 fr:gap-y-1">
                 <DateField
+                  size="chip"
                   label={FIND_TIME_FORM_WORDS.time(index + 1)}
                   value={row.date || null}
-                  onChange={(date) =>
-                    update({
-                      ...draft,
-                      times: draft.times.map((each) =>
-                        each.key === row.key ? { ...each, date } : each,
-                      ),
-                    })
-                  }
+                  onChange={(date) => setTime(row.key, { date })}
                 />
-                <TimeField
-                  label={FIND_TIME_FORM_WORDS.time(index + 1)}
-                  value={row.time || null}
-                  onChange={(time) =>
-                    update({
-                      ...draft,
-                      times: draft.times.map((each) =>
-                        each.key === row.key ? { ...each, time } : each,
-                      ),
-                    })
-                  }
-                />
-                {draft.times.length > FIND_TIME_OPTIONS_MIN ? (
-                  <IconButton
-                    track="find-time-pane: remove time"
-                    size="small"
-                    label={FIND_TIME_FORM_WORDS.removeTime(index + 1)}
-                    onClick={() =>
-                      update({
-                        ...draft,
-                        times: draft.times.filter(
-                          (each) => each.key !== row.key,
-                        ),
-                      })
-                    }
-                  >
-                    <S.close aria-hidden="true" />
-                  </IconButton>
-                ) : null}
+                <span className="fr:flex fr:items-center fr:gap-1.5">
+                  <TimeField
+                    size="chip"
+                    label={FIND_TIME_FORM_WORDS.time(index + 1)}
+                    value={row.time || null}
+                    onChange={(time) => setTime(row.key, { time })}
+                  />
+                  {removeTime ? (
+                    <IconButton
+                      track="find-time-pane: remove time"
+                      size="small"
+                      label={FIND_TIME_FORM_WORDS.removeTime(index + 1)}
+                      onClick={() => removeTime(row.key)}
+                    >
+                      <S.close aria-hidden="true" />
+                    </IconButton>
+                  ) : null}
+                </span>
               </span>
               {problems.time?.[index] ? (
                 <p role="alert" className="fr:m-0 fr:text-meta fr:text-bad">
@@ -247,11 +180,8 @@ export function FindTimePane({
             </li>
           ))}
         </ol>
-        {draft.times.length < FIND_TIME_OPTIONS_MAX ? (
-          <LinkButton
-            className="fr:self-start"
-            onClick={() => update(addFindTimeRow(draft))}
-          >
+        {addTime ? (
+          <LinkButton className="fr:self-start" onClick={addTime}>
             {FIND_TIME_FORM_WORDS.addTime}
           </LinkButton>
         ) : (
@@ -268,9 +198,7 @@ export function FindTimePane({
             value: String(choice.minutes),
             label: choice.label,
           }))}
-          onChange={(minutes) =>
-            update({ ...draft, durationMinutes: Number(minutes) })
-          }
+          onChange={(minutes) => change({ durationMinutes: Number(minutes) })}
         />
       </PropertyRow>
       <PropertyRow label={FIND_TIME_FORM_WORDS.closes}>
@@ -281,7 +209,18 @@ export function FindTimePane({
             value: choice.id,
             label: choice.label,
           }))}
-          onChange={(closes) => update({ ...draft, closes })}
+          onChange={(closes) => change({ closes })}
+        />
+      </PropertyRow>
+      <PropertyRow label={FIND_TIME_FORM_WORDS.onEnd}>
+        <Picker<FindTimeFormDraft["onEnd"]>
+          label={FIND_TIME_FORM_WORDS.onEnd}
+          value={draft.onEnd}
+          options={FIND_TIME_ENDINGS.map((value) => ({
+            value,
+            label: FIND_TIME_FORM_WORDS.endings[value],
+          }))}
+          onChange={(onEnd) => change({ onEnd })}
         />
       </PropertyRow>
     </FormPane>

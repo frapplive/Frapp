@@ -15,7 +15,7 @@ import { BlurView } from "expo-blur";
 import { CONTROL_WORDS } from "@repo/validation";
 import { color, glass, motion, opacity } from "@repo/theme/phone";
 import { useAndroidBack } from "./android-back";
-import { BehindPage, useInFront, usePagePlace } from "./in-front";
+import { BehindPage, useOverPage } from "./in-front";
 
 /**
  * Where the new Frapp draws what floats over a screen: a sheet, a menu, a
@@ -298,9 +298,7 @@ export function Layer({
 }) {
   const host = useContext(LayerContext);
   const id = useId();
-  const place = usePagePlace();
-  const page = passive || stays ? "front" : place;
-  const away = !useInFront() || page !== "front";
+  const { page, away } = useOverPage(passive || stays);
   useEffect(() => {
     host?.put(id, { node: children, passive, dim: onOutside, sharp, away });
   }, [host, id, children, passive, onOutside, sharp, away]);

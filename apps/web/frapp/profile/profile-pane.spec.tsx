@@ -226,12 +226,12 @@ describe("your page", () => {
       screen.queryByRole("button", { name: "Set by your chapter" }),
     ).toBeNull();
     expect(screen.getByRole("button", { name: "Status: Online" })).toBeTruthy();
-    // One card: Bio and Roles labelled, roles as words, three then the rest.
-    expect(screen.getByText("Bio")).toBeTruthy();
+    // On the name card: what you study, your bio, three roles then the rest.
+    expect(screen.getByText("Computer Science, 2028")).toBeTruthy();
     expect(screen.getByText("Sophomore from Rochester.")).toBeTruthy();
-    expect(screen.getByText(/^Role rec, Role intra, Role a/)).toBeTruthy();
+    expect(screen.getByText("Role a")).toBeTruthy();
     expect(screen.queryByText(/Role b/)).toBeNull();
-    expect(screen.getByText("and 2 more")).toBeTruthy();
+    expect(screen.getByText("2 more")).toBeTruthy();
     // The class alone: the typed number is not shown since #6529.
     expect(screen.queryByText(/number 4/)).toBeNull();
     expect(screen.getByText("Computer Science")).toBeTruthy();
@@ -341,9 +341,9 @@ describe("your page", () => {
     };
     open();
     const chip = screen.getByRole("button", {
-      name: /^Status: At practice, Until /,
+      name: /^Status: At practice · Until /,
     });
-    expect(chip).toHaveTextContent(/At practice· Until /);
+    expect(chip).toHaveTextContent(/At practice · Until /);
   });
 
   it("a custom status saves with when it clears", async () => {
@@ -941,7 +941,7 @@ describe("your More details (#7898 row 3)", () => {
     state.fields = FIELDS;
     open();
     // In the one card, with no heading of their own (Paul, 2026-12-14).
-    const details = screen.getByRole("list", { name: "About" });
+    const details = screen.getByRole("list", { name: "About you" });
     // Fewer than the whole chapter see it: a symbol says who.
     expect(
       within(details).getByRole("button", { name: "Officers see this" }),
@@ -971,7 +971,7 @@ describe("your More details (#7898 row 3)", () => {
     state.nickname = { shown: true, value: null };
     state.saveNickname.mockResolvedValue({ problem: null, saved: true });
     open();
-    const details = screen.getByRole("list", { name: "About" });
+    const details = screen.getByRole("list", { name: "About you" });
     await user.click(
       within(details).getByRole("button", { name: "Nickname: Add" }),
     );

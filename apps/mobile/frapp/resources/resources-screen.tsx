@@ -31,7 +31,7 @@ import { usePaidWriteHold } from "../chat/chapter-modules";
 import { resourceUploadPath } from "../shell/places";
 import { ReadOnlyRow } from "../shell/read-only-row";
 import { useShellAccess } from "../shell/use-shell-access";
-import { ActiveFilterChips, FilterRowsBody } from "../ui/active-filter-chips";
+import { ActiveFilterChips } from "../ui/active-filter-chips";
 import type { BarSearch } from "../ui/bar-middle";
 import type { MenuEntry } from "../ui/menu";
 import type { SymbolName } from "../ui/symbol";
@@ -307,10 +307,7 @@ export function ResourcesScreen({
               onChange={setView}
               filter={
                 view === "documents" && minutesList && minutesList.total > 0
-                  ? {
-                      count: minutesFilter === "all" ? 0 : 1,
-                      rows: <FilterRowsBody filters={minutesFilters} />,
-                    }
+                  ? { rows: minutesFilters }
                   : undefined
               }
             />

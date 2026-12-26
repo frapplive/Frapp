@@ -9,6 +9,7 @@ import {
 import {
   directoryRowFacts,
   directoryRowMarks,
+  directoryRowNote,
   type DirectoryColumn,
 } from "@repo/hooks/directory-views";
 import { emailReach } from "@repo/validation";
@@ -36,7 +37,7 @@ const OUTCOME_CLASSES = {
 /**
  * How a plain list lays its rows out (Paul picked columns, 2026-12-17): on
  * a wide list, one line with the office, class and year in columns under
- * their headings; on a narrow one, two lines with the office at the end.
+ * their headings; on a narrow one, two lines, what they do under the name.
  */
 export type MemberColumns = {
   wide: boolean;
@@ -176,11 +177,8 @@ function RowEnd({
   row: DirectoryRow;
   onMessage: (() => void) | null;
 }) {
-  const mark = row.missingBase ? (
-    <StatusSymbol status="waiting" word={WORDS.needsBaseRole} />
-  ) : row.pending ? (
-    <StatusSymbol status="waiting" word={WORDS.pending} />
-  ) : null;
+  const note = directoryRowNote(row);
+  const mark = note ? <StatusSymbol status="waiting" word={note} /> : null;
   return (
     <span
       className={cn(
@@ -384,8 +382,7 @@ function EmailLock() {
 
 /**
  * A row's end in a laid-out list: on a wide list its columns
- * under their headings; on a narrow one the office alone, at the end of the
- * name's line. Then the row's last place (`RowEnd`).
+ * under their headings. Then the row's last place (`RowEnd`).
  */
 function ColumnCells({
   row,
@@ -395,15 +392,9 @@ function ColumnCells({
   columns: MemberColumns;
 }) {
   const onMessage = columns.messageOf?.(row) ?? null;
-  const office = row.lineReady ? row.columns.office : null;
   if (!columns.wide) {
     return (
       <>
-        {office ? (
-          <span className="fr:max-w-office-column fr:truncate fr:text-meta fr:text-text-muted">
-            {office}
-          </span>
-        ) : null}
         {row.emailLocked ? <EmailLock /> : null}
         <RowEnd row={row} onMessage={onMessage} />
       </>

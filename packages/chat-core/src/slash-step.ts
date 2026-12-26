@@ -59,7 +59,7 @@ const SLASH_QUEUED_COMMANDS: ReadonlySet<string> = new Set([
 ]);
 const QUEUED = SLASH_QUEUED_COMMANDS;
 
-/** A plus form a command can open: the plus's Poll, Event and Task. */
+/** A plus form a command can open. Find a time has no command of its own. */
 export type SlashForm = "poll" | "event" | "task";
 
 /** What the gate knows about the chapter and the member right now. */

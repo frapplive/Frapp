@@ -701,7 +701,7 @@ describe("Frapp Intelligence on the phone (3E5)", () => {
     );
     await press("More for this answer");
     await press(AI_REPORT_COPY.action);
-    expect(words()).toContain(AI_REPORT_COPY.titles.ask_answer);
+    expect(words()).toContain(AI_REPORT_COPY.who_reads);
     await press(AI_REPORT_COPY.reasons.wrong);
     await press(AI_REPORT_COPY.send);
     expect(state.report).toHaveBeenCalledWith(
@@ -725,7 +725,7 @@ describe("Frapp Intelligence on the phone (3E5)", () => {
     expect(words()).toContain(ASK_FEEDBACK_COPY.prompt);
     expect(words()).toContain(ASK_FEEDBACK_COPY.send.line);
     await press(ASK_FEEDBACK_COPY.send.action);
-    expect(words()).toContain(AI_REPORT_COPY.titles.ask_answer);
+    expect(words()).toContain(AI_REPORT_COPY.who_reads);
   });
 
   describe("the header (#8548)", () => {

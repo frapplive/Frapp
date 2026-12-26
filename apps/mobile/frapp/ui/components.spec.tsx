@@ -61,6 +61,7 @@ import { DateField, formatTimeLabel, TimeField } from "@/frapp/ui/date-field";
 import { Dialog } from "@/frapp/ui/dialog";
 import { Face } from "@/frapp/ui/face";
 import { Field, SearchField, TextArea, TextField } from "@/frapp/ui/field";
+import type { FilterRow } from "@repo/hooks/filter-rows";
 import { FilterButton } from "@/frapp/ui/filter-button";
 import { Glass } from "@/frapp/ui/glass";
 import { Picture } from "@repo/ui/phone/drawing";
@@ -131,8 +132,8 @@ const inkOf = (words: string) =>
   flatStyle(
     tree!.root
       .findAllByType(Text)
-      .find((node) => [node.props.children].flat().join("") === words)!.props
-      .style,
+      .find((node) => [node.props.children].flat().join("") === words)!
+      .props.style,
   ).color;
 
 beforeEach(() => {
@@ -760,7 +761,7 @@ describe("the segment", () => {
         views={views}
         value="schedule"
         onChange={vi.fn()}
-        filter={{ count: 2, rows: <Text>The filters</Text> }}
+        filter={{ rows: [filterRow("role"), filterRow("status")] }}
       />,
     );
     const says = "Schedule · 2 filters";
@@ -769,23 +770,24 @@ describe("the segment", () => {
     expect(inkOf(says)).toBe(accent.text);
     act(() => pressable("Calendar views, Schedule, 2 filters").props.onPress());
     act(() => pressable("Filter, 2 on").props.onPress());
-    expect(texts()).toEqual(expect.arrayContaining(["The filters"]));
+    expect(texts()).toEqual(expect.arrayContaining(["role", "status"]));
     expect(texts()).not.toContain("Month");
   });
 
-  it("with one view it is the filter's own door, and a page's own sheet is asked for", async () => {
-    const onOpen = vi.fn();
+  it("with one view it is the filter's own door", async () => {
     await draw(
       <ViewWord
         label="Directory lists"
         views={views.slice(0, 1)}
         value="schedule"
-        filter={{ count: 0, onOpen }}
+        filter={{
+          rows: [filterRow("role", "any"), filterRow("status", "any")],
+        }}
       />,
     );
     expect(texts()).toEqual([CONTROL_WORDS.filter]);
     act(() => pressable(CONTROL_WORDS.filter).props.onPress());
-    expect(onOpen).toHaveBeenCalledTimes(1);
+    expect(texts()).toEqual(expect.arrayContaining(["role", "status"]));
   });
 
   it("draws nothing for a page with one view and no filter", async () => {
@@ -1126,6 +1128,24 @@ describe("a bar", () => {
       await draw(<ProgressBar testID="bar" share={share} />);
       expect(drawnFill().width).toBe(width);
     }
+  });
+
+  it("draws a second share after the first, and none for nothing (#9181)", async () => {
+    const widths = async (share: number, then: number) => {
+      await draw(
+        <ProgressBar
+          testID="bar"
+          share={share}
+          then={{ share: then, fill: color.warn }}
+        />,
+      );
+      return tree!.root
+        .findAll((node) => typeof node.type === "string")
+        .map((node) => flatStyle(node.props.style ?? {}).width)
+        .filter((width) => typeof width === "string" && width.endsWith("%"));
+    };
+    expect(await widths(0.5, 0.25)).toEqual(["50%", "25%"]);
+    expect(await widths(0.5, 0)).toEqual(["50%"]);
   });
 
   it("marks the point it has to reach, in words over the tick (#7674)", async () => {
@@ -1636,12 +1656,37 @@ describe("a switch", () => {
   });
 });
 
+/** One filter, set to `value`. */
+const filterRow = (
+  key: string,
+  value = "one",
+  onChange: (value: string) => void = vi.fn(),
+): FilterRow => ({
+  key,
+  label: key,
+  options: [
+    { value: "any", label: `Any ${key}` },
+    { value: "one", label: `One ${key}` },
+  ],
+  value,
+  anyValue: "any",
+  onChange,
+});
+
 describe("the Filter button", () => {
   it("says how many filters are on and wears the chapter's colour", async () => {
     await draw(
-      <FilterButton count={2}>
-        <Text>The filters</Text>
-      </FilterButton>,
+      <FilterButton
+        filter={{
+          rows: [
+            filterRow("role"),
+            filterRow("status"),
+            filterRow("year", "any"),
+            { ...filterRow("sort"), isSort: true },
+          ],
+          fact: "2 of 9",
+        }}
+      />,
     );
     const button = pressable("Filter, 2 on");
     expect(drawnStyle(button)).toMatchObject({
@@ -1649,15 +1694,14 @@ describe("the Filter button", () => {
     });
     expect(texts()).toEqual([CONTROL_WORDS.filter, "2"]);
     act(() => button.props.onPress());
-    expect(texts()).toEqual(expect.arrayContaining(["The filters"]));
+    // Each says what it is set to, and how many the list now holds.
+    expect(texts()).toEqual(
+      expect.arrayContaining(["role", "One role", "Any year", "2 of 9"]),
+    );
   });
 
   it("with none on it is quiet", async () => {
-    await draw(
-      <FilterButton>
-        <Text>The filters</Text>
-      </FilterButton>,
-    );
+    await draw(<FilterButton filter={{ rows: [filterRow("role", "any")] }} />);
     const button = pressable(CONTROL_WORDS.filter);
     // The boards' three shortening lines: the register's `filter`, the
     // same `list-filter` web draws (#6681, #7952).
@@ -1665,6 +1709,43 @@ describe("the Filter button", () => {
       name: "filter",
       color: color.text,
     });
+  });
+
+  it("shows a pressed filter's choices in the rows' place, and a pick comes back", async () => {
+    const role = vi.fn();
+    const status = vi.fn();
+    await draw(
+      <FilterButton
+        filter={{
+          rows: [
+            filterRow("role", "any", role),
+            filterRow("status", "one", status),
+          ],
+        }}
+      />,
+    );
+    act(() => pressable("Filter, 1 on").props.onPress());
+    act(() => pressable("role, Any role").props.onPress());
+    expect(texts()).not.toContain("status");
+    act(() => pressable(CONTROL_WORDS.back).props.onPress());
+    expect(texts()).toContain("status");
+    act(() => pressable("role, Any role").props.onPress());
+    act(() => pressable("One role").props.onPress());
+    expect(role).toHaveBeenCalledWith("one");
+    expect(texts()).toContain("status");
+    act(() => pressable(CONTROL_WORDS.clear).props.onPress());
+    expect(status).toHaveBeenCalledWith("any");
+  });
+
+  it("opens a lone filter on its choices, and a pick closes it", async () => {
+    const onChange = vi.fn();
+    await draw(
+      <FilterButton filter={{ rows: [filterRow("role", "any", onChange)] }} />,
+    );
+    act(() => pressable(CONTROL_WORDS.filter).props.onPress());
+    act(() => pressable("One role").props.onPress());
+    expect(onChange).toHaveBeenCalledWith("one");
+    expect(texts()).toEqual([CONTROL_WORDS.filter]);
   });
 });
 
@@ -2199,7 +2280,7 @@ describe("a dialog's title", () => {
           [node.props.children].flat().join("") ===
           "Remove Sam Example from Test Chapter?",
       )!;
-    expect(flatStyle(title.props.style)).toMatchObject(text("heading"));
+    expect(flatStyle(title.props.style)).toMatchObject(text("heading", "bold"));
   });
 });
 
@@ -2434,7 +2515,7 @@ describe("the header", () => {
           .findAll((node) => (node.type as unknown) === "View")[0]!.props.style,
       ).justifyContent;
     const word = (
-      <ViewWord label="Lists" filter={{ count: 0, onOpen: vi.fn() }} />
+      <ViewWord label="Lists" filter={{ rows: [filterRow("role", "any")] }} />
     );
     await draw(<Header title="Directory" picture="lanyard" view={word} />);
     expect(top()).toBeUndefined();
@@ -2566,7 +2647,7 @@ describe("a menu's size and place", () => {
 
 describe("a sheet over the keyboard", () => {
   it("rests on the keyboard: the home indicator's room is not counted twice", async () => {
-    const listeners = new Map<string, () => void>();
+    const listeners = new Map<string, (event?: object) => void>();
     vi.mocked(Keyboard.addListener).mockImplementation(((
       name: string,
       heard: () => void,
@@ -2579,18 +2660,17 @@ describe("a sheet over the keyboard", () => {
         <Text>The list</Text>
       </Sheet>,
     );
-    const sheet = () =>
-      tree!.root.find(
-        (node) =>
-          typeof node.type === "string" &&
-          node.props.accessibilityViewIsModal === true,
-      );
-    const resting = flatStyle(sheet().props.style).paddingBottom as number;
-    act(() => listeners.get("keyboardDidShow")!());
-    const typing = flatStyle(sheet().props.style).paddingBottom as number;
-    expect(typing).toBeLessThan(resting);
+    /** The room under it: the bar's own foot, or a gap over the keyboard. */
+    const under = () =>
+      flatStyle(tree!.root.findByProps({ testID: "sheet-dock" }).props.style)
+        .paddingBottom as number;
+    const resting = under();
+    act(() =>
+      listeners.get("keyboardDidShow")!({ endCoordinates: { height: 300 } }),
+    );
+    expect(under()).toBeLessThan(resting);
     act(() => listeners.get("keyboardDidHide")!());
-    expect(flatStyle(sheet().props.style).paddingBottom).toBe(resting);
+    expect(under()).toBe(resting);
   });
 });
 

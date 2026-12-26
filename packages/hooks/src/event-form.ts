@@ -117,8 +117,8 @@ export function eventFormGrants(
  * The new app's New event create that `useCreateEvent` makes itself, on web
  * (`apps/web/frapp/events/event-form.tsx`) and the phone
  * (`apps/mobile/frapp/events/event-form-screen.tsx`), so the two can't
- * drift. A Find a time's Schedule (`template`, #7590) posts its event's card
- * with the create, keyed so the conversation's placeholder becomes it
+ * drift. A Find a time's Make the event (`template`, #7590) posts its
+ * event's card with the create, keyed so the conversation's placeholder becomes it
  * (`trackEventCard`), as legacy's editor does:
  *
  * - created, its card posted: the placeholder becomes the card;
@@ -407,7 +407,9 @@ export function useNewEventForm({
     // From a card, Cancel keeps what was typed for its next Edit, so
     // there is nothing to warn about losing.
     changed: seed ? false : kept.changed,
-    hold: editing && !kept.touched ? COMPOSER_CARD_WORDS.unchanged : null,
+    hold:
+      template?.hold ??
+      (editing && !kept.touched ? COMPOSER_CARD_WORDS.unchanged : null),
     heading: editing
       ? COMPOSER_CARD_WORDS.editTitle.event
       : fromCard

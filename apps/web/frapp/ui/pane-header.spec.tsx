@@ -424,6 +424,36 @@ describe("a pane header at a phone's width", () => {
     overflows.current = false;
   });
 
+  it("draws a wide header narrow while its views cut the title, before any goes behind the dots", () => {
+    width.current = 758;
+    crowded.current = true;
+    render(
+      <HoverWords>
+        <PaneHeader
+          title="Directory"
+          views={
+            <ViewSwitch
+              label="Lists"
+              views={["Actives", "Alumni", "Invited"].map((label) => ({
+                value: label,
+                label,
+              }))}
+              value="Actives"
+              onChange={() => {}}
+            />
+          }
+          onClose={() => {}}
+        />
+      </HoverWords>,
+    );
+    // One picker naming the list shown, not three tabs.
+    expect(screen.queryByRole("tablist")).toBeNull();
+    expect(screen.getByText("Actives")).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "More controls for Directory" }),
+    ).toBeNull();
+  });
+
   it('never draws a "..." with nothing in it: a slot that draws nothing stays', () => {
     // Resources' panes for a member who can't manage: an element that
     // renders nothing, and one view, which draws no switch.

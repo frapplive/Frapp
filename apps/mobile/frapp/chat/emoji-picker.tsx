@@ -29,8 +29,7 @@ import {
 import { color, radius, scrollbar, size, space, text } from "@repo/theme/phone";
 import { IconButton } from "../ui/button";
 import { Emoji } from "../ui/emoji";
-import { SearchField } from "../ui/field";
-import { Sheet } from "../ui/sheet";
+import { Sheet, SheetSearch } from "../ui/sheet";
 import type { SymbolName } from "../ui/symbol";
 
 /** A raised hand, the skin tone button's face (U+270B), as on web. */
@@ -74,6 +73,8 @@ function pickerLines(sections: readonly EmojiPickerSection[]): Section[] {
 
 /** A line is one cell tall; a section's name, a caption with room around it. */
 const LINE_HEIGHT = size.controlLarge;
+/** What the tallest phone shows of them, so the list opens full. */
+const LINES_IN_VIEW = 20;
 const HEADER_HEIGHT = space[2] + typeRoles.caption.lineHeight + space[1];
 
 /**
@@ -98,52 +99,127 @@ function pickerLayout(sections: readonly Section[]) {
 
 /**
  * The emoji picker on the phone (#6978, direction A, Paul's pick of
- * 2026-12-03): web's panel as a tall sheet. Search with the skin tone at
- * its end, then the member's frequently used emoji and every group, each
- * drawn in Noto, and a row of section symbols along the foot, as WhatsApp's
- * and Telegram's phone pickers lay theirs out. The sections and search are
- * `@repo/chat-core/emoji`'s, and the frequent row and tone the ones web
- * reads (`lib/chat/emoji-choices`).
+ * 2026-12-03): web's panel as a tall sheet. The member's frequently used
+ * emoji and every group, each drawn in Noto, with the skin tone at the
+ * title's end, a row of section symbols under them, and the search in the
+ * bar's row at the foot.
+ * The sections and search are `@repo/chat-core/emoji`'s, and the frequent
+ * row and tone the ones web reads (`lib/chat/emoji-choices`).
  *
  * A pick closes it. The caller decides what counts as a use: a reaction
  * counts only when it adds one.
  */
 export function EmojiPicker({
   open,
-  onClose,
-  onPick,
+  ...picker
 }: {
   open: boolean;
   onClose: () => void;
   onPick: (emoji: string) => void;
 }) {
+  return open ? <OpenEmojiPicker {...picker} /> : null;
+}
+
+function OpenEmojiPicker({
+  onClose,
+  onPick,
+}: {
+  onClose: () => void;
+  onPick: (emoji: string) => void;
+}) {
+  const tone = useSkinTone();
+  const [choosingTone, setChoosingTone] = useState(false);
   return (
     <Sheet
+      open
       scrolls={false}
-      open={open}
       onClose={onClose}
-      label={CHAT_PICKER_WORDS.emoji}
+      title={CHAT_PICKER_WORDS.emoji}
+      titleEnd={
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={CHAT_PICKER_WORDS.skinToneNamed(
+            CHAT_PICKER_WORDS.skinTones[tone],
+          )}
+          accessibilityState={{ expanded: choosingTone }}
+          onPress={() => setChoosingTone((shown) => !shown)}
+          style={({ pressed }) => [
+            styles.cell,
+            styles.toneButton,
+            (pressed || choosingTone) && styles.cellOn,
+          ]}
+        >
+          <Text style={styles.emoji}>
+            <Emoji emoji={withSkinTone(HAND, tone)} role="title" />
+          </Text>
+        </Pressable>
+      }
       height="tall"
       edge="flush"
     >
-      {open ? (
-        <EmojiGrid
-          onPick={(emoji) => {
-            onClose();
-            onPick(emoji);
-          }}
-        />
+      {choosingTone ? (
+        <SkinTones tone={tone} onPicked={() => setChoosingTone(false)} />
       ) : null}
+      <EmojiGrid
+        tone={tone}
+        onPick={(emoji) => {
+          onClose();
+          onPick(emoji);
+        }}
+      />
     </Sheet>
   );
 }
 
-function EmojiGrid({ onPick }: { onPick: (emoji: string) => void }) {
+/** The six tones in a row under the title, while one is chosen. */
+function SkinTones({
+  tone,
+  onPicked,
+}: {
+  tone: SkinTone;
+  onPicked: () => void;
+}) {
+  return (
+    <View
+      accessibilityRole="radiogroup"
+      accessibilityLabel={CHAT_PICKER_WORDS.skinTone}
+      style={styles.tones}
+    >
+      {SKIN_TONES.map((option: SkinTone) => (
+        <Pressable
+          key={option}
+          accessibilityRole="radio"
+          accessibilityLabel={CHAT_PICKER_WORDS.skinTones[option]}
+          accessibilityState={{ checked: option === tone }}
+          onPress={() => {
+            chooseSkinTone(option);
+            onPicked();
+          }}
+          style={[
+            styles.cell,
+            styles.gridCell,
+            option === tone && styles.cellOn,
+          ]}
+        >
+          <Text style={styles.emoji}>
+            <Emoji emoji={withSkinTone(HAND, option)} role="title" />
+          </Text>
+        </Pressable>
+      ))}
+    </View>
+  );
+}
+
+function EmojiGrid({
+  tone,
+  onPick,
+}: {
+  tone: SkinTone;
+  onPick: (emoji: string) => void;
+}) {
   const [search, setSearch] = useState("");
-  const [choosingTone, setChoosingTone] = useState(false);
   const [topSection, setTopSection] = useState(0);
   const frequent = useFrequentEmoji();
-  const tone = useSkinTone();
   const list = useRef<SectionList<Line, Section>>(null);
   // What the catalogue's search reads: words of only spaces are no search.
   const searching = search.trim() !== "";
@@ -196,57 +272,11 @@ function EmojiGrid({ onPick }: { onPick: (emoji: string) => void }) {
 
   return (
     <View style={styles.fill}>
-      <View style={styles.head}>
-        <View style={styles.fill}>
-          <SearchField
-            value={search}
-            onChange={setSearch}
-            placeholder={CHAT_PICKER_WORDS.searchEmoji}
-          />
-        </View>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={CHAT_PICKER_WORDS.skinToneNamed(
-            CHAT_PICKER_WORDS.skinTones[tone],
-          )}
-          accessibilityState={{ expanded: choosingTone }}
-          onPress={() => setChoosingTone((shown) => !shown)}
-          style={({ pressed }) => [
-            styles.cell,
-            styles.toneButton,
-            (pressed || choosingTone) && styles.cellOn,
-          ]}
-        >
-          <Text style={styles.emoji}>
-            <Emoji emoji={withSkinTone(HAND, tone)} role="title" />
-          </Text>
-        </Pressable>
-      </View>
-      {choosingTone ? (
-        <View
-          accessibilityRole="radiogroup"
-          accessibilityLabel={CHAT_PICKER_WORDS.skinTone}
-          style={styles.tones}
-        >
-          {SKIN_TONES.map((option: SkinTone) => (
-            <Pressable
-              key={option}
-              accessibilityRole="radio"
-              accessibilityLabel={CHAT_PICKER_WORDS.skinTones[option]}
-              accessibilityState={{ checked: option === tone }}
-              onPress={() => {
-                chooseSkinTone(option);
-                setChoosingTone(false);
-              }}
-              style={[styles.cell, option === tone && styles.cellOn]}
-            >
-              <Text style={styles.emoji}>
-                <Emoji emoji={withSkinTone(HAND, option)} role="title" />
-              </Text>
-            </Pressable>
-          ))}
-        </View>
-      ) : null}
+      <SheetSearch
+        value={search}
+        onChange={setSearch}
+        placeholder={CHAT_PICKER_WORDS.searchEmoji}
+      />
       {sections.length === 0 ? (
         <View style={[styles.fill, styles.none]}>
           <Text style={styles.noneText}>{CHAT_PICKER_WORDS.noEmoji}</Text>
@@ -261,7 +291,7 @@ function EmojiGrid({ onPick }: { onPick: (emoji: string) => void }) {
           keyboardShouldPersistTaps="handled"
           keyboardDismissMode="on-drag"
           indicatorStyle={scrollbar.indicatorOnPhone}
-          initialNumToRender={12}
+          initialNumToRender={LINES_IN_VIEW}
           getItemLayout={(_data, index) => ({
             ...(layout[index] ?? { length: 0, offset: 0 }),
             index,
@@ -312,15 +342,17 @@ function EmojiGrid({ onPick }: { onPick: (emoji: string) => void }) {
         style={styles.foot}
       >
         {browsing.map((section, index) => (
-          <IconButton
-            track="emoji-picker: section name"
-            key={section.key}
-            size="small"
-            symbol={SECTION_SYMBOL[section.name] ?? "smileys"}
-            label={section.name}
-            tone={!searching && index === topSection ? "on" : "plain"}
-            onPress={() => jump(index)}
-          />
+          // An even share each, so all ten fit the smallest phone.
+          <View key={section.key} style={styles.section}>
+            <IconButton
+              track="emoji-picker: section name"
+              size="small"
+              symbol={SECTION_SYMBOL[section.name] ?? "smileys"}
+              label={section.name}
+              tone={!searching && index === topSection ? "on" : "plain"}
+              onPress={() => jump(index)}
+            />
+          </View>
         ))}
       </View>
     </View>
@@ -329,18 +361,10 @@ function EmojiGrid({ onPick }: { onPick: (emoji: string) => void }) {
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  head: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: space[2],
-    paddingHorizontal: size.screenInset,
-    paddingBottom: space[2],
-  },
   tones: {
     flexDirection: "row",
-    justifyContent: "space-between",
     paddingHorizontal: size.screenInset,
-    paddingBottom: space[2],
+    paddingBottom: space[1],
   },
   cell: {
     height: LINE_HEIGHT,
@@ -348,7 +372,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     borderRadius: radius.control,
   },
-  toneButton: { width: LINE_HEIGHT },
+  toneButton: { width: LINE_HEIGHT, backgroundColor: color.fillControl },
   gridCell: { flex: 1, height: LINE_HEIGHT },
   cellOn: { backgroundColor: color.fillActive },
   emoji: { ...text("title"), color: color.text },
@@ -362,11 +386,11 @@ const styles = StyleSheet.create({
     paddingBottom: space[1],
     paddingHorizontal: size.screenInset,
   },
+  section: { flex: 1, alignItems: "center" },
   none: { alignItems: "center", justifyContent: "center" },
   noneText: { ...text("meta"), color: color.textMuted },
   foot: {
     flexDirection: "row",
-    justifyContent: "space-between",
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: color.line,
     paddingHorizontal: space[2],

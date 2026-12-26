@@ -15,7 +15,6 @@ import {
   rememberPendingLink,
   screenAddress,
 } from "@/lib/links/pending-link";
-import { MemberSheetProvider } from "@/frapp/directory/member-sheet";
 import { AppGate } from "@/frapp/gate/app-gate";
 import { SIGN_IN_FLOW_PATH, isBeforeAppPath } from "@/frapp/start/paths";
 import {
@@ -71,7 +70,7 @@ function resourcesScreenId({ params }: { params?: Record<string, unknown> }) {
  * until the account may see it (`resolveAppGate`, the rule web's gate reads
  * too). What's new opens by itself inside the gate (`WhatsNewHost`, #6697),
  * so it decides nothing while the gate is still deciding. A name pressed on
- * any screen opens that member's profile sheet (`MemberSheetProvider`).
+ * any screen opens that member's page (`useOpenMember`).
  */
 export default function AppLayout() {
   // What `openHref` compares a link against outside a component (#3723).
@@ -121,15 +120,13 @@ export default function AppLayout() {
       <FrappUi over={<StatusLayer />}>
         <FrappShell>
           <AppGate>
-            <MemberSheetProvider>
-              <Stack
-                screenOptions={NEW_FRAPP_SCREEN}
-                screenLayout={frappStackScreenLayout}
-              >
-                <Stack.Screen name="channel" options={channelScreenOptions} />
-                <Stack.Screen name="resources" getId={resourcesScreenId} />
-              </Stack>
-            </MemberSheetProvider>
+            <Stack
+              screenOptions={NEW_FRAPP_SCREEN}
+              screenLayout={frappStackScreenLayout}
+            >
+              <Stack.Screen name="channel" options={channelScreenOptions} />
+              <Stack.Screen name="resources" getId={resourcesScreenId} />
+            </Stack>
             <WhatsNewHost />
           </AppGate>
         </FrappShell>

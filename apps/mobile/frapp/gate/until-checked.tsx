@@ -6,6 +6,7 @@ import { POSTING_PAGE_WORDS } from "@repo/hooks/posting-page";
 import { TASK_PAGE_WORDS } from "@repo/hooks/use-task-page";
 import { SHELL_PLACE_NAMES } from "@repo/validation";
 import { DirectoryBars } from "../directory/directory-bars";
+import { MemberBars } from "../directory/member-bars";
 import { ProfileBars } from "../profile/profile-bars";
 import { ResourcesBars } from "../resources/resources-bars";
 import { LoadingScreen } from "../shell/loading-screen";
@@ -45,11 +46,11 @@ const SCREEN_BARS: Partial<
   task: { bars: <RecordBars label={TASK_PAGE_WORDS.loading} /> },
   posting: { bars: <RecordBars label={POSTING_PAGE_WORDS.loading} /> },
   profile: { bars: <ProfileBars /> },
+  member: { bars: <MemberBars /> },
   directory: {
     title: SHELL_PLACE_NAMES.directory,
-    picture: "lanyard",
     view: <ViewWordComing />,
-    bars: <DirectoryBars />,
+    bars: <DirectoryBars led />,
   },
   resources: {
     title: SHELL_PLACE_NAMES.resources,

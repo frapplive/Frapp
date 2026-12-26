@@ -81,7 +81,7 @@ export type MenuEntry =
       checked?: boolean;
     };
 
-type MenuAction = Exclude<MenuEntry, "separator">;
+export type MenuAction = Exclude<MenuEntry, "separator">;
 
 /**
  * Where a menu opens: the point of the press, in window coordinates, and the
@@ -412,7 +412,7 @@ type MenuSheetProps = {
   head?: ReactNode;
   /**
    * In the head's place, where the rows are one row's own choices: what is
-   * being chosen, with the glass X beside it ("Remind me", where web opens a
+   * being chosen, with the X beside it ("Remind me", where web opens a
    * submenu).
    */
   title?: string;
@@ -449,8 +449,8 @@ export function MenuSheet({
       label={label}
       track={track}
       height={height}
+      head={title ? undefined : head}
     >
-      {title ? null : <View style={styles.sheetHead}>{head}</View>}
       <ScrollView
         accessibilityRole="menu"
         indicatorStyle={scrollbar.indicatorOnPhone}
@@ -491,8 +491,8 @@ type MoreMenuProps = {
   /** Named for its thing: `moreLabel("Calendar")` is "More for Calendar". */
   label: string;
   entries: readonly MenuEntry[];
-  /** `glass` over a photo or the first screens; `plain` everywhere else. */
-  surface?: "glass" | "plain";
+  /** `glass` over a photo or the first screens, `paper` on a name card. */
+  surface?: "glass" | "plain" | "paper";
   /** `large` (44) on its own; `small` (32) at the end of a row. */
   size?: ControlSize;
   /**
@@ -734,11 +734,6 @@ const styles = StyleSheet.create({
     marginVertical: space[1.5],
     marginHorizontal: space[1],
     backgroundColor: color.line,
-  },
-  sheetHead: {
-    paddingTop: space[1],
-    paddingHorizontal: size.screenInset,
-    paddingBottom: space[2],
   },
   held: { backgroundColor: color.fillHover },
 });

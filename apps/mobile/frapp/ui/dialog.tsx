@@ -1,18 +1,12 @@
-import { type ReactNode, useEffect, useRef } from "react";
-import { Keyboard, StyleSheet, Text, View } from "react-native";
-import Animated, { FadeIn, FadeOut } from "react-native-reanimated";
+import { type ReactNode, useEffect, useRef, useState } from "react";
+import { Keyboard, ScrollView, StyleSheet, Text, View } from "react-native";
 import { type SheetCloseHow, SheetRecord } from "@repo/hooks/sheet-record";
-import { KeyboardAvoidingArea } from "@/lib/keyboard";
-import {
-  color,
-  lifted,
-  motion,
-  radius,
-  size,
-  space,
-  text,
-} from "@repo/theme/phone";
-import { Layer } from "./layer";
+import { color, scrollbar, size, space, text } from "@repo/theme/phone";
+import { BAR_TALL } from "./bar-foot";
+import { BarGrown, BarPull } from "./bar-grown";
+import { useBarTab } from "./bar-host";
+import { BarRow } from "./bar-row";
+import { EdgeTaken } from "./edge";
 
 type DialogProps = {
   open: boolean;
@@ -20,13 +14,14 @@ type DialogProps = {
   title: string;
   /** One muted line that says something the title doesn't. */
   line?: string;
-  /** The answers: base (36) buttons, the safe one first, at the trailing edge. */
+  /** The answers: `Button`s, the safe one first. They share the bar's row out. */
   actions: ReactNode;
   /**
-   * What Android's back, a screen reader's escape and a tap outside do: the
-   * safe answer. Once the keyboard has been up for a field in the box, a tap
-   * outside only puts it away and never closes, so what was typed stays; a
-   * dialog with no field (a question, a choice) closes on it as before.
+   * What Android's back, a screen reader's escape, a tap outside and a drag
+   * down on the words do: the safe answer. Once the keyboard has been up for
+   * a field in the box, a tap or a drag only puts it away and never closes,
+   * so what was typed stays; a dialog with no field (a question, a choice)
+   * closes on it as before.
    */
   onClose: () => void;
   /** A short body under the line: one field, one choice. */
@@ -41,12 +36,17 @@ type DialogProps = {
 };
 
 /**
- * A short question, centred (R9bPhones, "Closing with changes not saved").
- * Solid, with a soft dark shadow, over a dim. Anything longer than a
- * question is a screen or a sheet, not a dialog.
+ * A short question, asked by the bar and answered in the same spot (#9165):
+ * the words grow up out of it, and its answers stand where its buttons were.
+ * Over a sheet it takes the sheet's place, and the sheet is back as it was
+ * when it is answered. Anything longer than a question is a screen or a
+ * sheet, not a dialog.
  */
-export function Dialog({
-  open,
+export function Dialog({ open, ...dialog }: DialogProps) {
+  return open ? <OpenDialog {...dialog} /> : null;
+}
+
+function OpenDialog({
   title,
   line,
   actions,
@@ -54,28 +54,26 @@ export function Dialog({
   children,
   track,
   stays,
-}: DialogProps) {
+}: Omit<DialogProps, "open">) {
+  const from = useBarTab() === null ? size.barRow : BAR_TALL;
   // Whether a field in the box has had the keyboard up while it is open:
   // then the box holds typing, and a tap outside must not throw it away.
   const typed = useRef(false);
   const closeHowRef = useRef<SheetCloseHow>("app");
   useEffect(() => {
-    if (!open) return;
-    typed.current = false;
     const shown = Keyboard.addListener("keyboardDidShow", () => {
       typed.current = true;
     });
     return () => shown.remove();
-  }, [open]);
-  if (!open) return null;
-  // A tap on the dim puts the keyboard away first. In a box that held typing
-  // it does nothing more: what was typed stays until Cancel or Save
+  }, []);
+  // A tap on the dim, or a drag down, puts the keyboard away first. In a box
+  // that held typing it does nothing more: what was typed stays until Cancel or Save
   // (2026-12-14, a tap outside dropped an edited name). A box with no field
   // closes, its safe answer.
-  const outside = () => {
+  const leave = (how: SheetCloseHow) => {
     if (Keyboard.isVisible()) Keyboard.dismiss();
     else if (!typed.current) {
-      closeHowRef.current = "outside";
+      closeHowRef.current = how;
       onClose();
     }
   };
@@ -83,63 +81,61 @@ export function Dialog({
     closeHowRef.current = "back";
     onClose();
   };
+  // Words taller than their room (the largest text on a small phone) scroll,
+  // and then a drag is the scroll's.
+  const [room, setRoom] = useState(0);
+  const [tall, setTall] = useState(0);
+  const overflows = room > 0 && tall > room + 1;
   return (
-    <Layer onBack={back} onGone={onClose} onOutside={outside} stays={stays}>
+    <>
       <SheetRecord name={track ?? title} closeHowRef={closeHowRef} />
-      {/* The box is centred in what the keyboard leaves, in flow, so the
-        avoiding area's padding lifts it and Save is never under the keys. */}
-      <KeyboardAvoidingArea style={styles.centre} pointerEvents="box-none">
-        <Animated.View
-          style={styles.place}
-          pointerEvents="box-none"
-          entering={FadeIn.duration(motion.standard.duration)}
-          exiting={FadeOut.duration(motion.standard.duration)}
+      <BarGrown
+        testID="dialog"
+        alert
+        from={from}
+        onBack={back}
+        onGone={onClose}
+        onOutside={() => leave("outside")}
+        onDragged={() => leave("drag")}
+        stays={stays}
+      >
+        <ScrollView
+          style={styles.body}
+          contentContainerStyle={styles.words}
+          scrollEnabled={overflows}
+          onLayout={(event) => setRoom(event.nativeEvent.layout.height)}
+          onContentSizeChange={(_width, height) => setTall(height)}
+          keyboardShouldPersistTaps="handled"
+          indicatorStyle={scrollbar.indicatorOnPhone}
         >
-          <View
-            style={styles.dialog}
-            accessibilityRole="alert"
-            accessibilityViewIsModal
-            onAccessibilityEscape={onClose}
-          >
+          <BarPull still={overflows} testID="dialog-head">
             <Text style={styles.title} accessibilityRole="header">
               {title}
             </Text>
             {line ? <Text style={styles.line}>{line}</Text> : null}
-            {children ? <View style={styles.body}>{children}</View> : null}
-            <View style={styles.actions}>{actions}</View>
-          </View>
-        </Animated.View>
-      </KeyboardAvoidingArea>
-    </Layer>
+          </BarPull>
+          {children ? (
+            <View style={styles.field}>
+              <EdgeTaken value>{children}</EdgeTaken>
+            </View>
+          ) : null}
+        </ScrollView>
+        <BarRow share testID="dialog-answers">
+          {actions}
+        </BarRow>
+      </BarGrown>
+    </>
   );
 }
 
 const styles = StyleSheet.create({
-  centre: { position: "absolute", top: 0, left: 0, right: 0, bottom: 0 },
-  place: {
-    flex: 1,
-    alignItems: "center",
-    justifyContent: "center",
-    padding: size.screenInset,
-  },
-  dialog: {
-    width: "100%",
-    maxWidth: size.dialogPhone,
+  body: { flexGrow: 0, flexShrink: 1 },
+  words: {
     paddingTop: space[4.5],
     paddingHorizontal: space[5],
-    paddingBottom: space[5],
-    borderRadius: radius.pane,
-    borderWidth: 1,
-    ...lifted("onDim"),
+    paddingBottom: space[2],
   },
-  title: { ...text("heading"), color: color.text },
-  line: { ...text("label"), color: color.textMuted, marginTop: space[1] },
-  body: { marginTop: space[3] },
-  actions: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    justifyContent: "flex-end",
-    gap: space[2],
-    marginTop: space[4],
-  },
+  title: { ...text("heading", "bold"), color: color.text },
+  line: { ...text("body"), color: color.textMuted, marginTop: space[1] },
+  field: { marginTop: space[3] },
 });

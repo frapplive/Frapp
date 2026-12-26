@@ -29,8 +29,9 @@ import {
 } from "@repo/chat-core/attachments";
 import type { ClosableCardKind } from "@repo/chat-core/chat-client";
 import {
-  CLOSE_CARD_QUESTION,
   closableCardKind,
+  type CloseCardQuestion,
+  closeCardQuestion,
   messageMenuInputFor,
   messageMenuRows,
   savePhotosLabel,
@@ -292,6 +293,7 @@ export function useMessageActions(input: MessageActionsInput): {
   const [closing, setClosing] = useState<{
     id: string;
     kind: ClosableCardKind;
+    question: CloseCardQuestion;
   } | null>(null);
   // The message Forward was picked on, while its picker asks where.
   const [forwarding, setForwarding] = useState<ForwardTarget | null>(null);
@@ -450,7 +452,12 @@ export function useMessageActions(input: MessageActionsInput): {
       block: target ? () => setBlocking(target) : undefined,
     };
     if (closable) {
-      const close = () => setClosing({ id, kind: closable });
+      const close = () =>
+        setClosing({
+          id,
+          kind: closable,
+          question: closeCardQuestion(acting, closable, new Date().getTime()),
+        });
       on.closeSignup = close;
       on.closeForm = close;
       on.closeFindTime = close;
@@ -585,8 +592,9 @@ export function useMessageActions(input: MessageActionsInput): {
       />
       <Dialog
         open={closing !== null}
-        title={closing ? CLOSE_CARD_QUESTION[closing.kind].title : ""}
-        line={closing ? CLOSE_CARD_QUESTION[closing.kind].body : ""}
+        track="message-actions: close card title"
+        title={closing?.question.title ?? ""}
+        line={closing?.question.body ?? ""}
         onClose={() => setClosing(null)}
         actions={
           <>
@@ -597,7 +605,8 @@ export function useMessageActions(input: MessageActionsInput): {
             />
             <Button
               variant="main"
-              label={closing ? CLOSE_CARD_QUESTION[closing.kind].confirm : ""}
+              track="message-actions: close card confirm"
+              label={closing?.question.confirm ?? ""}
               onPress={() => {
                 const card = closing;
                 setClosing(null);
@@ -606,10 +615,7 @@ export function useMessageActions(input: MessageActionsInput): {
                 if (card && closeCard) {
                   void closeCard(card.id, card.kind).catch((error: unknown) =>
                     errorToast({
-                      line: failureLine(
-                        error,
-                        CLOSE_CARD_QUESTION[card.kind].failed,
-                      ),
+                      line: failureLine(error, card.question.failed),
                     }),
                   );
                 }

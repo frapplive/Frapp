@@ -1,0 +1,102 @@
+/* Clapboards, going into the dark at the top. */
+.porch {
+  --paint:
+    linear-gradient(#262d54 16%, rgba(38, 45, 84, 0.72) 34%, transparent 52%),
+    repeating-linear-gradient(
+      #283058 0 30px,
+      #1b2144 30px 32.5px,
+      #323b69 32.5px 34px
+    );
+  --lamp: radial-gradient(
+    48% 46% at 50% 74%,
+    rgba(255, 206, 130, 0.26),
+    transparent
+  );
+  --floor: none;
+  --floor-height: 0px;
+  --room-head: clamp(88px, 8.4vw, 122px);
+}
+.words {
+  position: relative;
+  text-align: center;
+}
+.words p {
+  margin-inline: auto;
+}
+.buttons {
+  justify-content: center;
+  margin-top: 28px;
+}
+
+/* The wall and the floor go on past the picture on both sides. */
+.house {
+  position: relative;
+  left: 50%;
+  z-index: -1;
+  display: block;
+  width: clamp(1100px, 100vw, 1440px);
+  max-width: none;
+  height: auto;
+  margin-top: 54px;
+  overflow: visible;
+  translate: -50%;
+}
+.narrow {
+  display: none;
+}
+.welcome {
+  fill: #4a2c14;
+  font-weight: 700;
+  font-size: 66px;
+  letter-spacing: -0.01em;
+  text-anchor: middle;
+}
+
+.letter {
+  transform-box: fill-box;
+  transform-origin: 50% 0;
+}
+.porch:has(.feedback:is(:hover, :focus-visible, :active)) .letter {
+  transform: scaleY(0.03);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .letter {
+    transition: transform 0.35s cubic-bezier(0.5, 0, 0.7, 0.4);
+  }
+}
+
+@media (max-width: 899px) {
+  .porch {
+    --room-head: 64px;
+  }
+  .house {
+    width: min(520px, max(100vw, 360px) * 1.103);
+    margin-top: 40px;
+  }
+  .wide {
+    display: none;
+  }
+  .narrow {
+    display: block;
+  }
+}
+@media (max-width: 640px) {
+  .more {
+    display: none;
+  }
+}
+@media (max-width: 480px) {
+  .buttons {
+    justify-content: stretch;
+  }
+}
+/* The door is in sight on a short screen too. */
+@media (min-width: 900px) and (max-height: 800px) {
+  .porch {
+    --room-head: 72px;
+  }
+  .house {
+    width: 1060px;
+    margin-top: 22px;
+  }
+}

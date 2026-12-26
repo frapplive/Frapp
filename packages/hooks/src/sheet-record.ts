@@ -9,9 +9,8 @@ import { captureUiEvent } from "@repo/observability/identified-posthog";
 
 /**
  * How a sheet, a popover or a dialog was closed: dragged down (the phone),
- * its X (or, on the phone, its grabber activated by assistive technology),
- * a form sheet's Cancel (the phone), a press outside it, Back or Escape, or
- * its owner (a commit, a pick, a page that moved on).
+ * its X, a form sheet's Cancel (the phone), a press outside it, Back or
+ * Escape, or its owner (a commit, a pick, a page that moved on).
  */
 export type SheetCloseHow =
   "drag" | "x" | "cancel" | "outside" | "back" | "app";

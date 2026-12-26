@@ -55,9 +55,5 @@ describe("the phone's shadows", () => {
       borderColor: lift.onPage.edge,
       boxShadow: `inset 0px 1px 0px ${liftShine}, 0px ${y}px ${blur}px ${color}`,
     });
-    // A sheet casts its own shadow, upward.
-    expect(lifted("onDim", "sheet").boxShadow).toContain(
-      `0px ${shadow.sheet.y}px`,
-    );
   });
 });

@@ -1,12 +1,11 @@
 "use client";
 
 import { color, startShade, timing } from "@repo/theme/tokens";
+import { shareOf } from "../ui/photo-fade";
 
 const { over, into, line, words } = startShade;
 
-/** `share` of the ground's colour, 0 to 1, for a stop of the fade. */
-const ground = (share: number): string =>
-  `color-mix(in srgb, ${color.ground} ${share * 100}%, transparent)`;
+const ground = (share: number) => shareOf(color.ground, share);
 
 /** From nothing at its top to all of it, a little way under where the words start. */
 const FADE = `linear-gradient(to bottom, ${[

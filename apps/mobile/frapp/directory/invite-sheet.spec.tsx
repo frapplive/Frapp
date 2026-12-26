@@ -183,13 +183,14 @@ describe("inviting on the phone", () => {
 
   it("picks a base role and other roles in the sheet's place, and sends with them all (#8315)", async () => {
     await draw(<InviteSheet open onClose={vi.fn()} chapterName="Northfield" />);
-    expect(tree!.root.findByType(Sheet).props.cancel).toBe(true);
     await press(/^New Member/);
     expect(text()).toContain(WORDS.noneOfThese);
     expect(text()).toContain(WORDS.otherRoles);
-    // The roles are a step inside the invite: the head's arrow and Done lead
-    // back to it, so it draws no Cancel that would close it all.
-    expect(tree!.root.findByType(Sheet).props.cancel).toBe(false);
+    // The roles are a step inside the invite: Back and Done lead back to it,
+    // so it draws no Cancel that would close it all.
+    expect(tree!.root.findByType(Sheet).props.onStepBack).toBeTypeOf(
+      "function",
+    );
     await press("Alumni");
     await press("Social Chair");
     await press(WORDS.done);

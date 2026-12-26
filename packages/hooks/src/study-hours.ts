@@ -9,6 +9,7 @@
 import type { components } from "@repo/api-sdk";
 import {
   addIsoDays,
+  formatDaySpan,
   formatDayWords,
   formatTimeOfDay,
   formatTimeRange,
@@ -294,15 +295,7 @@ export function studyWeekLabel(week: string, now: Date = new Date()): string {
   const to = parseBareDateLocalNoon(stepStudyWeek(week, 1));
   if (!from || !to) return week;
   to.setDate(to.getDate() - 1);
-  const month = (at: Date) =>
-    at.toLocaleDateString(undefined, { month: "long" });
-  const end =
-    from.getMonth() === to.getMonth()
-      ? String(to.getDate())
-      : `${month(to)} ${to.getDate()}`;
-  const year =
-    to.getFullYear() === now.getFullYear() ? "" : `, ${to.getFullYear()}`;
-  return `${month(from)} ${from.getDate()} to ${end}${year}`;
+  return formatDaySpan(from, to, now) ?? week;
 }
 
 // ── Who owes hours, one week ────────────────────────────────────────────

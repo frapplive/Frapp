@@ -26,22 +26,33 @@ export function CouncilAnswerSheet({
       open
       onClose={close}
       label={asking.title}
-      track={invite ? "Council invite" : "Council request"}
-      options={
+      head={
         <>
-          <Button
-            variant="quiet"
-            label={asking.decline}
-            track="Decline council link"
-            onPress={() => answer("declined")}
-          />
-          <Button
-            variant="quiet"
-            label={asking.later}
-            track="Answer council link later"
-            onPress={close}
-          />
+          <View style={styles.lead}>
+            {invite ? (
+              <Face name={null} shape="thing" size="large" symbol="council" />
+            ) : (
+              <ChapterMark name={asking.name} size="wide" tone="neutral" />
+            )}
+          </View>
+          <Text style={styles.title} accessibilityRole="header">
+            {asking.title}
+          </Text>
+          <Text style={styles.line}>{asking.line}</Text>
         </>
+      }
+      track={invite ? "Council invite" : "Council request"}
+      aside={{
+        label: asking.later,
+        track: "Answer council link later",
+        onPress: close,
+      }}
+      options={
+        <Button
+          label={asking.decline}
+          track="Decline council link"
+          onPress={() => answer("declined")}
+        />
       }
       commit={{
         label: asking.accept,
@@ -49,30 +60,17 @@ export function CouncilAnswerSheet({
         onPress: () => answer("accepted"),
       }}
     >
-      <View style={styles.lead}>
-        {invite ? (
-          <Face name={null} shape="thing" size="large" symbol="council" />
-        ) : (
-          <ChapterMark name={asking.name} size="wide" tone="neutral" />
-        )}
-      </View>
-      <Text style={styles.title} accessibilityRole="header">
-        {asking.title}
-      </Text>
-      <Text style={styles.line}>{asking.line}</Text>
       {asking.sees ? (
         <Text style={styles.sees}>{asking.sees}</Text>
       ) : asking.asker ? (
-        <View style={styles.asker}>
-          <Group>
-            <Row
-              wrap
-              lead={<Face name={asking.asker.name} size="medium" />}
-              title={asking.asker.name}
-              meta={asking.asker.detail || undefined}
-            />
-          </Group>
-        </View>
+        <Group>
+          <Row
+            wrap
+            lead={<Face name={asking.asker.name} size="medium" />}
+            title={asking.asker.name}
+            meta={asking.asker.detail || undefined}
+          />
+        </Group>
       ) : null}
     </Sheet>
   );
@@ -82,6 +80,5 @@ const styles = StyleSheet.create({
   lead: { flexDirection: "row", marginBottom: space[3] },
   title: { ...text("title"), color: color.text },
   line: { ...text("label"), color: color.textMuted, marginTop: space[1] },
-  sees: { ...text("body"), color: color.text, marginTop: space[3] },
-  asker: { marginTop: space[3] },
+  sees: { ...text("body"), color: color.text },
 });

@@ -14,27 +14,36 @@ import { Symbol, type SymbolName } from "./symbol";
  * It is a button, as `StatusSymbol` is, so a screen reader reads the words
  * as its name and nobody has to tap to learn them.
  */
-const GLYPH: Readonly<Record<"about" | "lock" | "hidden" | "web", SymbolName>> = {
-  about: "details",
-  lock: "lock",
-  // Who else sees a value: a birthday only you see, a field only officers see (#7898).
-  hidden: "hide",
-  // A screen, where the tool runs.
-  web: "web",
-};
+const GLYPH: Readonly<Record<"about" | "lock" | "hidden" | "web", SymbolName>> =
+  {
+    about: "details",
+    lock: "lock",
+    // Who else sees a value: a birthday only you see, a field only officers see (#7898).
+    hidden: "hide",
+    // A screen, where the tool runs.
+    web: "web",
+  };
 
 export function AboutMark({
   word,
   mark = "about",
+  beside = "value",
 }: {
   word: string;
   mark?: keyof typeof GLYPH;
+  /** What it stands beside: a page's own name wants a larger one. */
+  beside?: "value" | "title";
 }) {
+  const large = beside === "title";
   return (
     // The about mark's i opens help a person asked for, so its words may be
     // a sentence; every other mark names its fact (frapp-ui.md § HoverWord).
     <HoverWord word={word} verbatim={mark === "about"} style={styles.button}>
-      <Symbol name={GLYPH[mark]} size="small" tint={color.textFaint} />
+      <Symbol
+        name={GLYPH[mark]}
+        size={large ? "regular" : "small"}
+        tint={large ? color.textMuted : color.textFaint}
+      />
     </HoverWord>
   );
 }

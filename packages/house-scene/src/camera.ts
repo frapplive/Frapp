@@ -53,6 +53,8 @@ const TALL = {
 /** The biggest the whole wall is drawn, in the house's units. It is what a phone's width allows that decides (`SIDES`). */
 const CLOSEST = 1.72;
 const FURTHEST = 0.9;
+/** The smallest it is drawn on a page that has you far back. */
+const FAR_BACK = 0.3;
 /**
  * When there is too little height for the whole wall, you come up close to
  * what is written on it. This is how big the wall has to be not to: in full
@@ -79,7 +81,7 @@ type Pose = { scale: number; level: number; foot: number };
 export function aim(parts: Parts): void {
   const { stage, state } = parts;
   const { eye, unit, height } = stage;
-  const { walk, porch, dash, left } = state;
+  const { walk, porch, dash, left, setting } = state;
   const heading = state.heading ?? state.frame;
   const street = onTheStreet(stage, left.street ?? state.frame);
   const { now: door, ahead } = atTheDoor(
@@ -94,8 +96,11 @@ export function aim(parts: Parts): void {
   const pose = porch > 0 ? ahead : onTheStreet(stage, heading);
   Object.assign(eye, { x: MIDDLE, y: DOOR, zoom: 1, level: pose.level });
   eye.z = -stage.distanceFor(pose.scale);
+  // Room for it up there is room for it lower down.
   const sky = moonOver(stage, porch > 0 ? 1 : 0, !!state.letters, state.frame);
-  state.moon = turn(state.moon, sky.whole, stage.elapsed);
+  // Two houses next to each other would have a moon each.
+  const moonlit = setting.moon !== null && !setting.pair;
+  state.moon = turn(state.moon, moonlit && sky.whole, stage.elapsed);
 
   // You always stand at the same place in the room, and a small screen takes a
   // wider lens. Backing out of the door again to fit the room in would be seen;
@@ -246,6 +251,7 @@ function inTheRoom(parts: Parts): Pose {
   const { stage, state } = parts;
   const { unit, half, elapsed } = stage;
   const { top } = state.frame;
+  const { far } = state.setting;
   const clear = clearIn(stage.height, state.frame);
   const council = state.room === "council";
 
@@ -258,7 +264,8 @@ function inTheRoom(parts: Parts): Pose {
       )
     : lerp(TALL.chapter.bare, TALL.chapter.chairs, set);
   const fits = (clear - 6) / tall;
-  const scale = clamp(fits, FURTHEST * unit, wholeWall(stage));
+  const least = far ? FAR_BACK : FURTHEST;
+  const scale = clamp(fits, least * unit, wholeWall(stage));
   const spare = Math.max(2, (clear - tall * scale) * 0.45);
   const whole: Pose = {
     scale,
@@ -270,7 +277,7 @@ function inTheRoom(parts: Parts): Pose {
     state.atSeat > 0.5 ? WORTH.seat : state.look ? WORTH.typed : WORTH.seen;
   const ahead =
     (clearIn(stage.height, state.heading ?? state.frame) - 6) / tall;
-  state.close = turn(state.close, ahead < worth * unit, elapsed);
+  state.close = turn(state.close, !far && ahead < worth * unit, elapsed);
 
   // Your card stands nearer than the wall, and by itself: the banner is over the top of the screen.
   const near = half / SIDES.gone;
@@ -381,8 +388,9 @@ export const inSight = (
   (outer + SWAY + reach(stage)) * looms(near) * wholeWall(stage) <=
     stage.half - AIR + 0.01;
 
-/** How much is seen of the leaves close to your eye: none where the house is drawn small, or up at its door. */
+/** How much is seen of the leaves close to your eye: none where the house is drawn small, up at its door, or with another one beside it. */
 export const leafy = ({ stage, state }: Parts): number => {
+  if (state.setting.pair) return 0;
   const clear = clearIn(stage.height, state.left.street ?? state.frame);
   const size = houseScale(stage.unit, clear) / stage.unit;
   return span(size, 0.84, 0.92) * (1 - state.porch);

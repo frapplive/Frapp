@@ -20,6 +20,7 @@ import {
   conversationTitle,
   useComposerHold,
   useComposerSendLater,
+  useConversationReaders,
   useMemberDisplayNames,
   useMyPermissions,
   useRosterCatchUp,
@@ -75,9 +76,9 @@ import { Scheduled } from "./scheduled";
 import { useThreadAttach } from "./composer-attach";
 import { useComposerMentions } from "./composer-mentions";
 import { MessageRow, type RowKit } from "./message-row";
+import { useOpenFindTimeSchedule } from "./find-time-schedule";
 import { useMessageActions } from "./message-actions";
 import { useForwardFromThread } from "./use-forward";
-import { useReaderCount } from "./reader-count";
 import { JumpLine } from "./timeline";
 import { TypingRow } from "./typing-row";
 import { useReactorsSheet } from "./reactors-sheet";
@@ -253,10 +254,11 @@ function Thread({
   const { react, unreact, act } = writes;
   const { retry, discard } = thread;
   // As the channel: a card is answered where the conversation takes
-  // answers, and a poll counts who can read it.
+  // answers, and counts who can read it.
   const capability = selectPostCapability(channel);
   const takesAnswers = !capability.isAuditLog && capability.takesCardAnswers;
-  const memberCount = useReaderCount(channel);
+  const readerIds = useConversationReaders(channel);
+  const scheduleFindTime = useOpenFindTimeSchedule(channel, readerIds);
   const toggleReaction = useMemo(
     () => reactionToggle(viewerId, react, unreact),
     [viewerId, react, unreact],
@@ -371,7 +373,8 @@ function Thread({
         ? (message: ChatMessage, actionType: string, payload) =>
             void act(message.id, actionType, payload)
         : null,
-      memberCount,
+      readerIds,
+      scheduleFindTime,
       openActions,
       heldId,
     }),
@@ -389,7 +392,8 @@ function Thread({
       notSent,
       takesAnswers,
       act,
-      memberCount,
+      readerIds,
+      scheduleFindTime,
     ],
   );
 

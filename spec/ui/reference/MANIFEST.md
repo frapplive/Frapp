@@ -292,10 +292,10 @@ Captured from the app's own components, not from a canvas. Paul had said yes to 
 
 | Board | Screen | Status |
 | --- | --- | --- |
-| [P3HPhotos](app/P3HPhotos.png) | Photos | picked |
-| [P3HAlbum](app/P3HAlbum.png) | An album | picked |
+| [P3HPhotos](app/P3HPhotos.png) | Photos | superseded (#9183): covers with their names on them, the newest across two |
+| [P3HAlbum](app/P3HAlbum.png) | An album | superseded (#9183): it opens on its cover |
 | [P3HPhoneChapter](app/P3HPhoneChapter.png) | Photos on the chapter's page, phone | picked |
-| [P3HPhonePhotos](app/P3HPhonePhotos.png) · [P3HPhoneAlbum](app/P3HPhoneAlbum.png) | Photos and an album, phone | picked |
+| [P3HPhonePhotos](app/P3HPhonePhotos.png) · [P3HPhoneAlbum](app/P3HPhoneAlbum.png) | Photos and an album, phone | superseded (#9183), as web's are |
 | [P3HCouncil](app/P3HCouncil.png) | A council's Chapters | picked |
 | [P3HStartCouncil](app/P3HStartCouncil.png) | Start a council | superseded (#8757): a track of the house, in the same drawing as the rest of the screens before the app |
 | [P3HWhatsNew](app/P3HWhatsNew.png) · [P3HPhoneWhatsNew](app/P3HPhoneWhatsNew.png) | What's new | picked |

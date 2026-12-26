@@ -13,9 +13,8 @@ import {
 import { space } from "@repo/theme/phone";
 import { Face } from "../ui/face";
 import { useFailureToast } from "../ui/failure-toast";
-import { SearchField } from "../ui/field";
 import { Group, Row } from "../ui/row";
-import { Sheet } from "../ui/sheet";
+import { Sheet, SheetSearch } from "../ui/sheet";
 import { EmptyLine } from "../ui/states";
 import { RESOURCE_TOASTS } from "./resource-dialogs";
 
@@ -86,7 +85,7 @@ function MoveList({
   return (
     <View style={styles.body}>
       <View style={styles.inset}>
-        <SearchField
+        <SheetSearch
           value={query}
           onChange={setQuery}
           placeholder={RESOURCES_WORDS.searchFolders}

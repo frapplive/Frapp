@@ -266,7 +266,10 @@ import {
   composerStateTarget,
   type ComposerState,
 } from "@repo/chat-core/composer-states";
-import { plusCreateRows } from "@repo/chat-core/plus-menu";
+import {
+  plusCreateRows,
+  type PlusMenuRowCommand,
+} from "@repo/chat-core/plus-menu";
 import {
   type ComposerAttach,
   useComposerAttach,
@@ -330,16 +333,16 @@ function attachOf(over: Partial<ComposerAttach> = {}): ComposerAttach {
   };
 }
 
-/** The plus's forms as the channel screen hands them (4g3): Poll, Event and Task, ready. */
+/** The plus's forms as the channel screen hands them (4g3), all ready. */
 function createOf(
   over: Partial<NonNullable<ComposerAttach["create"]>> = {},
 ): NonNullable<ComposerAttach["create"]> {
   return {
     context: {
-      rows: ["poll", "event", "task"],
       forms: [
         { command: "poll", roleAllows: true },
         { command: "event", roleAllows: true },
+        { command: "find_time", roleAllows: true },
         { command: "task", roleAllows: true },
       ],
       moduleStatus: "ready",
@@ -523,7 +526,7 @@ describe("the composer's plus on the phone", () => {
     expect(byLabel(COMPOSER_WORDS.add)).toHaveLength(0);
   });
 
-  it("lists Poll, Event and Task after GIF, in web's order and words, and opens each form (4g2, 4g3)", async () => {
+  it("lists its forms after GIF, in web's order and words, and opens each one (4g2, 4g3)", async () => {
     const create = createOf();
     await draw({ attach: attachOf({ create }) });
     await press(COMPOSER_WORDS.add);
@@ -532,16 +535,20 @@ describe("the composer's plus on the phone", () => {
       COMPOSER_WORDS.gif,
       "Poll",
       "Event",
+      "Find a time",
       "Task",
     ]);
     await press("Event");
     expect(create.onOpen).toHaveBeenCalledWith("event");
     await press(COMPOSER_WORDS.add);
+    await press("Find a time");
+    expect(create.onOpen).toHaveBeenCalledWith("find_time");
+    await press(COMPOSER_WORDS.add);
     await press("Task");
     expect(create.onOpen).toHaveBeenCalledWith("task");
   });
 
-  it("greys Event and Task offline, where a poll still queues (4g3)", async () => {
+  it("greys Event and Task offline, where a poll and a Find a time still queue (4g3)", async () => {
     const create = createOf({
       context: { ...createOf().context, offline: true },
     });
@@ -549,6 +556,7 @@ describe("the composer's plus on the phone", () => {
     await press(COMPOSER_WORDS.add);
     expect(menuRows()).toContain("Poll");
     expect(menuRows()).toContain("Event. Reconnect first");
+    expect(menuRows()).toContain("Find a time");
     expect(menuRows()).toContain("Task. Reconnect first");
     await press("Event. Reconnect first");
     expect(create.onOpen).not.toHaveBeenCalled();
@@ -787,7 +795,7 @@ describe("what the plus adds (useComposerAttach)", () => {
     chat: Chat;
     onSent?: () => void;
     takeReply?: TakeReply;
-    openCreate?: (kind: "poll" | "event" | "task") => void;
+    openCreate?: (kind: PlusMenuRowCommand) => void;
   }) {
     seen = useComposerAttach(chat, "ch1", onSent, takeReply, openCreate);
     return null;
@@ -871,13 +879,18 @@ describe("what the plus adds (useComposerAttach)", () => {
     ]);
   });
 
-  it("offers Poll, Event and Task, by the role, the modules and the connection (4g3)", async () => {
+  it("offers its forms, by the role, the modules and the connection (4g3)", async () => {
     const openCreate = vi.fn();
     await act(async () => {
       tree = create(<Probe chat={chatOf()} openCreate={openCreate} />);
     });
     const made = seen!.create!;
-    expect(made.context.rows).toEqual(["poll", "event", "task"]);
+    expect(made.context.forms.map(({ command }) => command)).toEqual([
+      "poll",
+      "event",
+      "find_time",
+      "task",
+    ]);
     expect(made.context.forms).toContainEqual({
       command: "poll",
       roleAllows: true,

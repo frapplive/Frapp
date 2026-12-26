@@ -131,16 +131,17 @@ export type RowKit = {
       ) => void)
     | null;
   /**
-   * A Find a time's Schedule (#6335, #7590): opens New event filled in from
-   * the card and that time, beside the conversation, and links the event
-   * made to the card. Absent or `null` where nothing opens it.
+   * Makes a Find a time's event at one of its times (#6335, #7590): New
+   * event beside the conversation, filled in from the card, which links the
+   * event once it is made. Absent or `null` where nothing opens it.
    */
   scheduleFindTime?: ((message: ChatMessage, optionId: string) => void) | null;
   /**
-   * How many can read the conversation, for a poll's "24 of 47 voted";
-   * `null` while that isn't known.
+   * Who can read the conversation (`useConversationReaders`), for a poll's
+   * "24 of 47 voted" and who hasn't answered a Find a time; `null` while
+   * that isn't known.
    */
-  memberCount: number | null;
+  readerIds: readonly string[] | null;
   /**
    * The channel's next meeting context for rows eligible for an agenda offer
    * or already on the agenda, so only those rows subscribe to the 30s clock.

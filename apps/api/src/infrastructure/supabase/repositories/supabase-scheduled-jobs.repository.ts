@@ -29,6 +29,7 @@ import type {
   SilentLiveRecordingRow,
   StalePaletteRow,
   SweepEventRow,
+  SweepFindTimeRow,
   SweepPollRow,
   SweepRushFollowUpRow,
   SweepRushOwnedRow,
@@ -59,6 +60,7 @@ type SweepName =
   | 'event-reminder'
   | 'task'
   | 'poll-expiry'
+  | 'find-time'
   | 'palette'
   | 'rush-follow-up'
   | 'rush-stale';
@@ -73,6 +75,15 @@ interface EventCandidateRow {
   others_invited: boolean | null;
   no_base_role?: EventAttendanceStatus | null;
   base_role_ids?: string[] | null;
+}
+
+interface FindTimeCandidateRow {
+  id: string;
+  payload: unknown;
+  chat_channels:
+    | (SweepFindTimeRow['channel'] & { chapter_id: string })
+    | (SweepFindTimeRow['channel'] & { chapter_id: string })[]
+    | null;
 }
 
 interface PollCandidateRow {
@@ -506,6 +517,42 @@ export class SupabaseScheduledJobsRepository implements IScheduledJobsRepository
         };
       })
       .filter((row): row is SweepPollRow => row !== null);
+  }
+
+  /**
+   * The same embed as the poll read above, and its cast for the same reason.
+   * `idx_chat_messages_unended_find_time` holds exactly these rows, so its
+   * predicate and these filters change together.
+   */
+  async findUnendedFindTimes(): Promise<SweepFindTimeRow[]> {
+    const rows = await this.fetchAllPages<FindTimeCandidateRow>(
+      'find-time',
+      'find-time sweep: lookup failed',
+      (from, to, withCount) =>
+        this.supabase
+          .from('chat_messages')
+          .select(
+            'id, payload, chat_channels!chat_messages_channel_id_fkey!inner(id, chapter_id, type, member_ids, who_can_see, who_can_post, archived_at, is_audit_log)',
+            withCount ? { count: 'exact' } : undefined,
+          )
+          .eq('kind', 'find_time')
+          .eq('is_deleted', false)
+          .not('payload->on_end', 'is', null)
+          .is('payload->ended_at', null)
+          .is('payload->event_id', null)
+          .order('id', { ascending: true })
+          .range(from, to) as unknown as PromiseLike<
+          PagedQueryResult<FindTimeCandidateRow>
+        >,
+    );
+    return rows.flatMap(({ id, payload, chat_channels }) => {
+      const found = Array.isArray(chat_channels)
+        ? chat_channels[0]
+        : chat_channels;
+      if (!found) return [];
+      const { chapter_id, ...channel } = found;
+      return [{ id, chapter_id, channel, payload }];
+    });
   }
 
   /**

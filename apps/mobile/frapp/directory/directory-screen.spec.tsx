@@ -133,7 +133,6 @@ vi.mock("@repo/hooks/use-invites", async (importOriginal) => ({
   useRevokeInvite: () => ({ mutate: vi.fn(), isPending: false }),
 }));
 
-import { BackHandler } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { NavigationContext } from "expo-router/react-navigation";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -141,6 +140,7 @@ import { DIRECTORY_WORDS as WORDS, FrappClientProvider } from "@repo/hooks";
 import { directoryRowFacts } from "@repo/hooks/directory-views";
 import { DirectoryScreen } from "@/frapp/directory/directory-screen";
 import { FrappUi } from "@/frapp/ui/provider";
+import { androidBack } from "@/test/android-back";
 import { keptList } from "@/test/kept-list";
 import { screenText, treeJson } from "@/test/screen-text";
 
@@ -249,25 +249,11 @@ const press = async (label: string | RegExp) => {
   );
 };
 
-/** Android's back button: the handler added last is asked first. */
-const held: Parameters<typeof BackHandler.addEventListener>[1][] = [];
-const phoneBack = () => {
-  let taken = false;
-  act(() => {
-    taken = [...held]
-      .reverse()
-      .some((handler) => handler({} as never) === true);
-  });
-  return taken;
-};
+let phone: ReturnType<typeof androidBack>;
 
 beforeEach(() => {
   vi.clearAllMocks();
-  held.length = 0;
-  vi.mocked(BackHandler.addEventListener).mockImplementation((_, handler) => {
-    held.push(handler);
-    return { remove: () => held.splice(held.indexOf(handler), 1) } as never;
-  });
+  phone = androidBack();
   state.dir = directory();
   state.classes = [];
   state.myLink = null;
@@ -327,7 +313,7 @@ describe("the Directory on the phone", () => {
     expect(labels()).not.toContain("Copy emails");
   });
 
-  it("picks a range of years from two pills in the Filter sheet, shown as one chip (#8922)", async () => {
+  it("picks a range of years from its two rows in the Filter sheet, shown as one chip (#8922)", async () => {
     const picked = vi.fn();
     state.dir = directory({
       list: "alumni",
@@ -350,10 +336,33 @@ describe("the Directory on the phone", () => {
     await draw();
     expect(text()).toContain("Class of 2018 and later");
     await openFilter();
-    await press("Class year, To, Any year");
+    await press("Class year, to, Any year");
     expect(text()).toContain("Class year, to");
     await press("2022");
     expect(picked).toHaveBeenCalledWith({ to: "2022" });
+  });
+
+  it("leads with the officers over the chapter's own word for the rest, each a press away", async () => {
+    const open = vi.mocked(useRouter)().push;
+    const [eli, sam] = [
+      directoryRowFixture("u1", "Eli Foster", {
+        columns: { office: "Treasurer", className: null, year: 2027 },
+        missingBase: true,
+      }),
+      directoryRowFixture("u2", "Sam Abernathy"),
+    ];
+    state.dir = directory({
+      rows: [eli, sam],
+      led: { title: "Brothers", officers: [eli], members: [sam] },
+    });
+    await draw();
+    expect(text()).toContain("Officers");
+    expect(text()).toContain("Brothers");
+    // Their first name and office, with the mark their row would have, said.
+    expect(text()).toContain("Treasurer");
+    expect(text()).not.toContain("Eli Foster");
+    await press(`Eli Foster, Treasurer, ${WORDS.needsBaseRole}`);
+    expect(open).toHaveBeenCalledWith("/member?member=u1");
   });
 
   it("opens on Members, offers Alumni under the page's name, and Invited only to someone who can invite (#8315)", async () => {
@@ -431,7 +440,7 @@ describe("the Directory on the phone", () => {
     await draw();
     await press(/^Aaron Blake/);
     expect(vi.mocked(useRouter)().push).toHaveBeenCalledWith(
-      "/directory?member=u1",
+      "/member?member=u1",
     );
   });
 
@@ -538,7 +547,7 @@ describe("the Directory on the phone", () => {
     expect(text()).toContain(WORDS.nobodyYet);
     await press(/^President/);
     expect(vi.mocked(useRouter)().push).toHaveBeenCalledWith(
-      "/directory?member=u9",
+      "/member?member=u9",
     );
     await press(/^Recruitment Committee/);
     expect(state.showRole).toHaveBeenCalledWith("rec");
@@ -583,25 +592,28 @@ describe("the Directory on the phone", () => {
   });
 });
 
-// Paul, 2026-12-17: the phone's rows are two lines, the office at the end
-// of the name's line and the class and year under it; an officer sees a
+// The phone's rows are two lines, what someone does and their year under
+// their name (#9146); an officer sees a
 // yellow mark, not words, on a member missing a base role; the lists' tabs
 // carry no counts.
 // Changed in #8315 by pdcarlson, 2026-12-19: the tabs
 // became one dropdown, whose rows have the room to carry each list's count.
 describe("the Directory's rows and lists on the phone (12-17)", () => {
-  it("draws the office at the row's end and the class and year under the name", async () => {
+  it("draws the office, else the class, and the year under the name", async () => {
     state.dir = directory({
       rows: [
         row("u1", "Eli Foster", {
           member: { id: "m-u1", user_id: "u1", is_alumni: false } as never,
           columns: { office: "Treasurer", className: "Fall 2023", year: 2027 },
         }),
+        row("u2", "Sam Ortiz", {
+          columns: { office: null, className: "Fall 2024", year: 2028 },
+        }),
       ],
     });
     await draw();
-    expect(text()).toContain("Treasurer");
-    expect(text()).toContain("Fall 2023 · Graduates 2027");
+    expect(text()).toContain("Treasurer · 2027");
+    expect(text()).toContain("Fall 2024 · 2028");
   });
 
   it("marks a member missing a base role, without words in the line", async () => {
@@ -741,16 +753,16 @@ describe("giving a role to several on the phone", () => {
       </NavigationContext>,
     );
     // Nothing to leave yet: the press and the swipe pop the page.
-    expect(phoneBack()).toBe(false);
+    expect(phone.press()).toBe(false);
     expect(setOptions).not.toHaveBeenCalled();
     await press(WORDS.giveRoleToSeveral);
     await press(WORDS.choose("Aaron Blake"));
     expect(setOptions).toHaveBeenLastCalledWith({ gestureEnabled: false });
-    expect(phoneBack()).toBe(true);
+    expect(phone.press()).toBe(true);
     expect(text()).toContain(WORDS.title);
     expect(text()).not.toContain(WORDS.chosen(1));
     expect(setOptions).toHaveBeenLastCalledWith({ gestureEnabled: true });
-    expect(phoneBack()).toBe(false);
+    expect(phone.press()).toBe(false);
   });
 });
 
@@ -843,7 +855,7 @@ describe("the Directory's fraternal order on the phone", () => {
     state.dir = ordered();
     await draw();
     await press("Edit order");
-    expect(phoneBack()).toBe(true);
+    expect(phone.press()).toBe(true);
     expect(grips()).toHaveLength(0);
   });
 

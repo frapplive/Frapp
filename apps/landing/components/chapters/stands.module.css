@@ -1,0 +1,112 @@
+/* Kept off the page, but never `display: none`: the stands use what is in it. */
+.once {
+  position: absolute;
+  width: 0;
+  height: 0;
+}
+
+.stands {
+  --sky: #0c1f2e;
+  position: relative;
+  z-index: 1;
+  display: none;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+.wide {
+  display: block;
+}
+.stands text {
+  font-weight: 600;
+  text-anchor: middle;
+}
+.banner {
+  fill: color-mix(in srgb, var(--shirt), var(--sky) 10%);
+}
+.banner ~ text {
+  fill: #fff;
+  letter-spacing: -0.01em;
+}
+
+/* The further back somebody sits, the more of the sky is on them (`--night`). */
+.shirt {
+  fill: color-mix(in srgb, var(--shirt), var(--sky) var(--night));
+}
+.skin {
+  fill: color-mix(in srgb, var(--back), var(--sky) var(--night));
+}
+.outline {
+  stroke: color-mix(in srgb, var(--front), var(--sky) var(--night));
+}
+.row text {
+  fill: color-mix(in srgb, var(--front), var(--sky) var(--night));
+  font-size: 19.5px;
+}
+.sleeves {
+  fill: none;
+  stroke: color-mix(
+    in srgb,
+    color-mix(in srgb, var(--shirt), #fff 13%),
+    var(--sky) var(--night)
+  );
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.card {
+  transform: rotate(var(--tilt));
+  transform-origin: 0 -208px;
+}
+.paper {
+  fill: color-mix(in srgb, #fbf3e2, var(--sky) calc(0.45 * var(--night)));
+}
+.arrow {
+  fill: none;
+  stroke: var(--shirt);
+  stroke-width: 6.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/*
+ * A sign is up while what it's for is in the stands' `data-up`. There is one
+ * line here for each suggestion on the board (`suggestions.ts`).
+ */
+.sign {
+  opacity: 0;
+}
+[data-up~="first"] .sign[data-cheer="first"],
+[data-up~="0"] .sign[data-cheer="0"],
+[data-up~="1"] .sign[data-cheer="1"],
+[data-up~="2"] .sign[data-cheer="2"],
+[data-up~="3"] .sign[data-cheer="3"] {
+  opacity: 1;
+  transform: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .sign {
+    --wait: calc(var(--turn) * 90ms);
+    transform: translateY(64px);
+    transition:
+      transform 0.5s var(--wait) cubic-bezier(0.3, 1.5, 0.5, 1),
+      opacity 0.14s var(--wait);
+  }
+}
+
+@media (max-width: 1199px) {
+  .wide {
+    display: none;
+  }
+  .medium {
+    display: block;
+  }
+}
+@media (max-width: 559px) {
+  .medium {
+    display: none;
+  }
+  .narrow {
+    display: block;
+  }
+}

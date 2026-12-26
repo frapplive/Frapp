@@ -3,6 +3,7 @@ import type {
   DispatchEntityType,
   DispatchThreshold,
 } from '../entities/scheduled-notification-dispatch.entity';
+import type { ChatChannel } from '../entities/chat.entity';
 import type { Task, TaskSeries } from '../entities/task.entity';
 
 export const SCHEDULED_JOBS_REPOSITORY = 'SCHEDULED_JOBS_REPOSITORY';
@@ -102,6 +103,26 @@ export interface SweepPollRow {
   chapter_id: string;
   channel_id: string;
   expires_at: string;
+}
+
+/**
+ * A Find a time card whose ending is still to come (#9181), with what says
+ * who is in its conversation. `payload` is the stored card.
+ */
+export interface SweepFindTimeRow {
+  id: string;
+  chapter_id: string;
+  channel: Pick<
+    ChatChannel,
+    | 'id'
+    | 'type'
+    | 'member_ids'
+    | 'who_can_see'
+    | 'who_can_post'
+    | 'archived_at'
+    | 'is_audit_log'
+  >;
+  payload: unknown;
 }
 
 /**
@@ -208,6 +229,11 @@ export interface IScheduledJobsRepository {
     expiredAfter: Date,
     expiredBefore: Date,
   ): Promise<SweepPollRow[]>;
+  /**
+   * Every live Find a time card that says what to do once its answers are in
+   * and hasn't done it: open or closed, in any chapter.
+   */
+  findUnendedFindTimes(): Promise<SweepFindTimeRow[]>;
   findChaptersWithStalePalette(
     engineVersion: number,
   ): Promise<StalePaletteRow[]>;

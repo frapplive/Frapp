@@ -11,8 +11,8 @@ import type { CreateKind } from "@repo/hooks/create-drafts";
 /**
  * The one pane beside a conversation (R6Chat, R6Thread, R15Messages): who is
  * in it, a thread, a search inside it, its pinned messages, a channel's
- * details, or a form the composer's plus opened (a poll, an event or a task,
- * #6450 step 3c). Only one is open at a time.
+ * details, or a form the composer's plus opened (`CreateKind`, #6450 step
+ * 3c). Only one is open at a time.
  */
 export type SidePane =
   | { kind: "members" }
@@ -32,7 +32,8 @@ export type OpenForm = { message: ChatMessage; view: FormPageView };
  * A pane the member opened, for this visit only: from the header, Search,
  * Pinned (from a direct conversation's menu), or the channel's details
  * behind "...", or the channel's next meeting from its card (#7689); from
- * the composer's plus, a poll's, an event's or a task's form, whose draft is kept while it is away (`@repo/hooks/create-drafts`).
+ * the composer's plus, one of its forms, whose draft is kept while it is
+ * away (`@repo/hooks/create-drafts`).
  * Not remembered as Members is; a conversation never opens on one.
  */
 export type AskedPane =
@@ -68,8 +69,8 @@ export function sidePaneFor(input: {
   /** A form a card opened, which takes the pane as a header pane does. */
   form?: OpenForm | null;
   /**
-   * New event a Find a time's Schedule opened (#7590), which takes the pane
-   * as a form does.
+   * New event a Find a time card opened (#7590), which takes the pane as a
+   * form does.
    */
   schedule?: FindTimeSchedule | null;
   /**

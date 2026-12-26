@@ -65,8 +65,8 @@ describe("forwardDestinations", () => {
     expect(forwardDestinations(channels, VIEWER, NAMES)).toEqual([
       { id: "c-general", label: "#general", direct: false },
       { id: "c-random", label: "#random", direct: false },
-      { id: "dm-alice", label: "Alice Chen", direct: true },
-      { id: "dm-bob", label: "Bob Ortiz", direct: true },
+      { id: "dm-alice", label: "Alice Chen", direct: true, faceId: ALICE },
+      { id: "dm-bob", label: "Bob Ortiz", direct: true, faceId: BOB },
     ]);
   });
 
@@ -92,8 +92,20 @@ describe("forwardDestinations", () => {
     ).toEqual([
       { id: "c-general", label: "#general", direct: false },
       { id: "c-random", label: "#random", direct: false },
-      { id: ALICE, label: "Alice Chen", direct: true, userId: ALICE },
-      { id: CARA, label: "Cara Diaz", direct: true, userId: CARA },
+      {
+        id: ALICE,
+        label: "Alice Chen",
+        direct: true,
+        faceId: ALICE,
+        userId: ALICE,
+      },
+      {
+        id: CARA,
+        label: "Cara Diaz",
+        direct: true,
+        faceId: CARA,
+        userId: CARA,
+      },
     ]);
   });
 });
@@ -134,7 +146,12 @@ describe("a draft's To tell picker (#7531)", () => {
 
   it("sends to the member picked, or to the conversation", () => {
     expect(
-      tellRecipientOf({ id: ALICE, label: "Alice Chen", direct: true, userId: ALICE }),
+      tellRecipientOf({
+        id: ALICE,
+        label: "Alice Chen",
+        direct: true,
+        userId: ALICE,
+      }),
     ).toEqual({ userId: ALICE });
     expect(
       tellRecipientOf({ id: "c-random", label: "#random", direct: false }),

@@ -4,6 +4,7 @@ import * as Sentry from '@sentry/nestjs';
 import { AttendanceService } from '../services/attendance.service';
 import { NotificationService } from '../services/notification.service';
 import { ReportRetentionService } from '../services/report-retention.service';
+import { FindTimeEndingService } from '../services/find-time-ending.service';
 import { PollService } from '../services/poll.service';
 import { ChatReportService } from '../services/chat-report.service';
 import { MEMBER_REPOSITORY } from '#domain/repositories/member.repository.interface';
@@ -65,6 +66,8 @@ describe('ScheduledJobsService', () => {
   let sweepExpiredReports: jest.Mock;
   let findExpiredPollsPendingNotice: jest.Mock;
   let announceExpiry: jest.Mock;
+  let findUnendedFindTimes: jest.Mock;
+  let endFinished: jest.Mock;
   let findEventsStartingBetween: jest.Mock;
   let findEventStartTime: jest.Mock;
   let resolveRequiredMembers: jest.Mock;
@@ -132,6 +135,8 @@ describe('ScheduledJobsService', () => {
       .mockResolvedValue({ deleted: 0, failed: 0 });
     findExpiredPollsPendingNotice = jest.fn().mockResolvedValue([]);
     announceExpiry = jest.fn().mockResolvedValue(undefined);
+    findUnendedFindTimes = jest.fn().mockResolvedValue([]);
+    endFinished = jest.fn().mockResolvedValue({ ended: 0 });
     findEventsStartingBetween = jest.fn().mockResolvedValue([]);
     // Default: the event hasn't moved since the sweep read it.
     findEventStartTime = jest
@@ -181,6 +186,7 @@ describe('ScheduledJobsService', () => {
             findIncompleteTasksDueBetween,
             findIncompleteTimedTasksDueBetween,
             findExpiredPollsPendingNotice,
+            findUnendedFindTimes,
             findEventsStartingBetween,
             findEventStartTime,
             claimDispatch,
@@ -221,6 +227,7 @@ describe('ScheduledJobsService', () => {
           useValue: { notifyAssigned, followerRecipients },
         },
         { provide: RbacService, useValue: { memberHasAnyPermission } },
+        { provide: FindTimeEndingService, useValue: { endFinished } },
       ],
     }).compile();
 
@@ -1435,6 +1442,17 @@ describe('ScheduledJobsService', () => {
         );
         expect(claimDispatch).not.toHaveBeenCalled();
       });
+    });
+  });
+
+  describe('sweepFindTimes (#9181)', () => {
+    it('hands every card still to end to the service that ends them', async () => {
+      const rows = [{ id: 'card-1' }];
+      findUnendedFindTimes.mockResolvedValue(rows);
+      endFinished.mockResolvedValue({ ended: 1 });
+
+      await expect(service.sweepFindTimes(NOW)).resolves.toEqual({ ended: 1 });
+      expect(endFinished).toHaveBeenCalledWith(rows, NOW);
     });
   });
 
