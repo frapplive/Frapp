@@ -20,7 +20,7 @@ import { ErrorCard } from "../ui/states";
  * Its rules (#3378): each screen
  * of the new stack and each of its tabs sits in its own boundary
  * (`frappStackScreenLayout`, `frappTabScreenLayout`), so the rest of the app
- * keeps working; the bar under it is the way out;
+ * keeps working; its Back, or the bar's tabs, is the way out;
  * each error object reaches Sentry once, tagged with the boundary and the
  * route; the fallback clears when the screen is opened for something else
  * or the member leaves it. `FrappLayoutError` is the stack's layout itself
@@ -75,7 +75,7 @@ export function FrappLayoutError({ error, retry }: ErrorBoundaryProps) {
   );
 }
 
-/** One screen's fallback. The bar under it is the way out. */
+/** One screen's fallback. Its Back, or the bar's tabs, is the way out. */
 function FrappScreenError({ retry }: { retry: () => void }) {
   return (
     <Screen>
@@ -99,8 +99,8 @@ type ScreenLayoutProps = {
 
 /**
  * The new stack's `screenLayout`: every pushed screen in its own boundary,
- * with the bar's way back. Module-level, as today's is: an inline arrow would be a
- * new layout on every render and rebuild every mounted screen.
+ * with a way back. Module-level, as today's is: an inline arrow would be a new
+ * layout on every render and rebuild every mounted screen.
  */
 export function frappStackScreenLayout(props: ScreenLayoutProps): ReactElement {
   return (

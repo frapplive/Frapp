@@ -60,7 +60,7 @@ function drawBar(view: RecorderBarView, options?: { notes?: boolean }) {
   act(() => {
     tree = create(
       <FrappUi>
-        <BarInPlace asks={asked(view, options)} leave={null} />
+        <BarInPlace asks={asked(view, options)} />
       </FrappUi>,
     );
   });
@@ -315,14 +315,14 @@ describe("the note box over the keyboard", () => {
     expect(remove).toHaveBeenCalled();
   });
 
-  it("leads with Back, which closes it", () => {
+  it("leads with an X, which closes it", () => {
     drawComposer();
-    const [back] = tree!.root.findAll(
+    const [close] = tree!.root.findAll(
       (node) =>
         (node.type as unknown) === "Pressable" &&
-        node.props.accessibilityLabel === "Back",
+        node.props.accessibilityLabel === "Close",
     );
-    act(() => back!.props.onPress());
+    act(() => close!.props.onPress());
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 

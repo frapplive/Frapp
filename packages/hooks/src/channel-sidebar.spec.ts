@@ -929,6 +929,14 @@ describe("chatTabCounts", () => {
     });
   });
 
+  it("leaves out the chat that is open", () => {
+    expect(chatTabCounts(channels, unread, "alex")).toEqual({
+      pings: 3,
+      conversations: 1,
+    });
+    expect(chatTabCounts(channels, unread, "general").pings).toBe(1);
+  });
+
   it("adds nothing for a channel that is only unread", () => {
     expect(
       chatTabCounts([{ id: "social", type: "PUBLIC" }], unread).pings,

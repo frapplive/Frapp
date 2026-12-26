@@ -22,11 +22,12 @@ import { asRoute } from "@/lib/href";
 import { color, size, space, text } from "@repo/theme/phone";
 import type { BarAsks } from "../ui/bar-asks";
 import { useFloatingBarRoom } from "../ui/bar-foot";
-import { BarTeller } from "../ui/bar-host";
+import { BarTeller, useWayBack } from "../ui/bar-host";
 import { Header } from "../ui/header";
 import { EmptyLine, ErrorCard } from "../ui/states";
 import { Symbol } from "../ui/symbol";
 import { Wash } from "../ui/wash";
+import { type WayBack, WayBackPlace } from "../ui/way-back";
 import { ImageFile } from "./image-file";
 import { viewerDraws } from "./open-file";
 import { FileSkeleton, PdfFile, canDrawPdf } from "./pdf-file";
@@ -70,6 +71,7 @@ export function ResourceFileScreen({
   const place = index && doc ? resourcePlaceOf(index, doc) : null;
   const backTo = place?.label ?? RESOURCES_WORDS.documents;
 
+  const back = useWayBack({ backTo, onBack });
   const [reading, setReading] = useState<Reading>(null);
 
   let body: ReactNode;
@@ -96,6 +98,7 @@ export function ResourceFileScreen({
   const file = doc && index && !minutes ? doc : null;
   return (
     <FileFrame
+      back={back}
       header={
         <Header
           title={doc?.title ?? RESOURCES_WORDS.documents}
@@ -115,8 +118,6 @@ export function ResourceFileScreen({
       {body}
       <BarTeller
         bar={{
-          backTo,
-          onBack,
           fact: reading
             ? { title: RESOURCES_WORDS.pageOf(reading.page, reading.pages) }
             : null,
@@ -163,20 +164,28 @@ function fileActions(
  * file scrolls and zooms itself.
  */
 function FileFrame({
+  back,
   header,
   children,
 }: {
+  back: WayBack | null;
   header: ReactNode;
   children: ReactNode;
 }) {
   const insets = useSafeAreaInsets();
   return (
     <View style={styles.screen}>
-      <Wash />
-      <View style={[styles.header, { paddingTop: insets.top + space[1.5] }]}>
-        {header}
-      </View>
-      {children}
+      <WayBackPlace back={back}>
+        {() => (
+          <>
+            <Wash />
+            <View style={[styles.header, { paddingTop: insets.top }]}>
+              {header}
+            </View>
+            {children}
+          </>
+        )}
+      </WayBackPlace>
     </View>
   );
 }

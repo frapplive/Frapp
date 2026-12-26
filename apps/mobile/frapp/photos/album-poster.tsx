@@ -14,6 +14,7 @@ import { Face, FaceStack } from "../ui/face";
 import { HeaderMenu } from "../ui/header-menu";
 import type { MenuEntry } from "../ui/menu";
 import { Poster } from "../ui/poster";
+import { useTopName } from "../ui/way-back";
 import { CoverDrag } from "./cover-drag";
 import { AlbumImage } from "./photo-square";
 
@@ -50,6 +51,7 @@ export function AlbumPoster({
   onMoved: (focus: CoverFocus) => void;
 }) {
   const when = albumWhen(album);
+  useTopName(album.title);
   return (
     <Poster
       over={

@@ -346,17 +346,18 @@ export function addressedUnreadTotal(
  * count, and `conversations`, how many direct conversations address the
  * member, one each however long. A channel that is only unread adds nothing.
  * Both 0 while the channels or the counts are unknown: an unknown count is
- * never drawn as a number.
+ * never drawn as a number. `but` is a chat left out: the one that is open.
  */
 export function chatTabCounts(
   channels: readonly Pick<SidebarChannelLike, "id" | "type">[] | undefined,
   unread: ReadonlyMap<string, SidebarUnreadCounts> | undefined,
+  but?: string,
 ): { pings: number; conversations: number } {
   const counts = { pings: 0, conversations: 0 };
   if (!channels || !unread) return counts;
   for (const channel of channels) {
     const row = unread.get(channel.id);
-    if (!row) continue;
+    if (!row || channel.id === but) continue;
     if (isDirectChannel(channel)) {
       if (isAddressed(channel, row)) counts.conversations += 1;
     } else {

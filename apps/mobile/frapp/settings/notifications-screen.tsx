@@ -59,7 +59,6 @@ import { EmptyLine, ErrorCard } from "../ui/states";
 import { Switch } from "../ui/switch";
 import { Symbol } from "../ui/symbol";
 import { clearFailure, errorToast } from "../ui/toast";
-import { SETTINGS_LIST_TITLES } from "./settings-list";
 import { appAlert } from "@/lib/ask";
 
 /**
@@ -160,11 +159,7 @@ export function NotificationsScreen() {
     sync.categorySync === "unread" ||
     sync.quietHoursSync === "unread";
   return (
-    <Screen
-      bar={{ backTo: SETTINGS_LIST_TITLES.personal }}
-
-      header={<Header title={NOTIFICATION_PAGE_WORDS.back} picture="bell" />}
-    >
+    <Screen header={<Header title={NOTIFICATION_PAGE_WORDS.phoneTitle} />}>
       <View style={styles.groups}>
         <Group setting="push">
           <PushRow />
@@ -486,7 +481,7 @@ export function ConversationsYouChangedScreen() {
   const { known, failed, retry, changed } = useChangedConversations();
   return (
     <Screen
-      bar={{ backTo: NOTIFICATION_PAGE_WORDS.back }}
+      bar={{ backTo: NOTIFICATION_PAGE_WORDS.phoneTitle }}
 
       header={<Header title={NOTIFICATION_PAGE_WORDS.conversations} />}
     >

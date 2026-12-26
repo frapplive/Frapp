@@ -36,6 +36,7 @@ import { pointsTitle } from "@repo/validation";
 import { useChapterModules } from "../chat/chapter-modules";
 import { MemberRolesSheet } from "../directory/member-roles-sheet";
 import { OwnSettings, ProfileFoot } from "../settings/own-settings";
+import { OwnNotifications } from "../shell/own-notifications";
 import { editProfilePath } from "../shell/places";
 import { paper } from "@repo/theme/paper";
 import { color, size, space } from "@repo/theme/phone";
@@ -68,7 +69,7 @@ import { usePointWords } from "@repo/hooks/use-point-words";
 /**
  * The Profile tab is your page (#9149), as web's
  * `frapp/profile/profile-pane.tsx` is: who you are on a name card, your
- * points and hours, your settings, then the facts about you. Edit is the
+ * points and hours, your notifications, your settings, then the facts about you. Edit is the
  * bar's own button. On the card your photo opens its menu, your status its
  * sheet, and your roles the whole list. A number opens its page.
  *
@@ -144,7 +145,7 @@ export function ProfileScreen({
     words,
   });
   // Android's back on Points or Hours goes back to the profile, as the
-  // header's arrow does, rather than out of the app.
+  // page's own does, rather than out of the app.
   useAndroidBack(shownTab !== "about" ? () => pickTab("about") : undefined);
   const edit = (focus: string | null = null) =>
     router.push(editProfilePath(focus));
@@ -160,6 +161,7 @@ export function ProfileScreen({
       >
         <View style={styles.page}>
           {me.isError ? <EmptyLine line={WORDS.loadFailed} /> : <ProfileBars />}
+          <OwnNotifications />
           <OwnSettings />
           <ProfileFoot />
         </View>
@@ -360,6 +362,7 @@ export function ProfileScreen({
             ) : null}
           </View>
         )}
+        <OwnNotifications />
         <OwnSettings />
         <View>
           <SectionHeader title={WORDS.about} />

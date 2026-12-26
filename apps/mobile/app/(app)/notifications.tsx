@@ -1,6 +1,6 @@
 import { NotificationsScreen } from "@/frapp/shell/notifications-screen";
 
-/** Notifications, a tab since #9142. */
+/** Every notification, from your Profile. */
 export default function NewFrappNotifications() {
   return <NotificationsScreen />;
 }

@@ -72,12 +72,18 @@ vi.mock("@repo/hooks/use-members", () => ({
 import { setRecorder } from "@repo/observability/identified-posthog";
 import {
   NOTIFICATIONS_WORDS,
+  SHELL_WORDS,
   SYSTEM_SENDER_ID,
   EMPTY_PLACES,
 } from "@repo/validation";
 import { minutesArrivalRoute } from "@/frapp/resources/open-file";
 import { NotificationsScreen } from "@/frapp/shell/notifications-screen";
-import { SCHOOL_AND_COUNCIL_PATH } from "@/frapp/shell/places";
+import { OwnNotifications } from "@/frapp/shell/own-notifications";
+import {
+  NOTIFICATION_SETTINGS_PATH,
+  SCHOOL_AND_COUNCIL_PATH,
+  SHELL_PATHS,
+} from "@/frapp/shell/places";
 import { FrappUi } from "@/frapp/ui/provider";
 import { recordRows } from "@repo/observability/testing/recorded-rows";
 import { screenText } from "@/test/screen-text";
@@ -126,14 +132,13 @@ describe("the phone's notifications", () => {
     vi.useRealTimers();
   });
 
-  const draw = async (rows?: Row[]) => {
+  const draw = async (
+    rows?: Row[],
+    where: React.ReactElement = <NotificationsScreen />,
+  ) => {
     state.read.data = rows;
     await act(async () => {
-      tree = create(
-        <FrappUi>
-          <NotificationsScreen />
-        </FrappUi>,
-      );
+      tree = create(<FrappUi>{where}</FrappUi>);
     });
     return tree!;
   };
@@ -166,6 +171,100 @@ describe("the phone's notifications", () => {
           node.props.accessibilityRole === "header",
       )
       .map((node) => screenText({ root: node } as ReactTestRenderer));
+
+  describe("on your Profile", () => {
+    const names = () =>
+      pressables()
+        .map((node) => node.props.accessibilityLabel as string | undefined)
+        .filter(Boolean);
+
+    it("is one row that opens them all with nothing unread", async () => {
+      await draw([row("a", { read_at: today(8) })], <OwnNotifications />);
+      expect(names()).toEqual([NOTIFICATIONS_WORDS.title]);
+      await press(NOTIFICATIONS_WORDS.title);
+      expect(vi.mocked(router.push)).toHaveBeenCalledWith(
+        SHELL_PATHS.notifications,
+      );
+    });
+
+    it("shows the two newest unread, how many there are, and the way to the rest", async () => {
+      await draw(
+        [
+          row("a", { title: "Read already", read_at: today(8) }),
+          row("b", { title: "Dues are posted" }),
+          row("c", { title: "Chapter meeting moved" }),
+          row("d", { title: "One too many" }),
+        ],
+        <OwnNotifications />,
+      );
+      expect(screenText(tree!)).toContain("3");
+      expect(names()).toHaveLength(3);
+      expect(rowOf("Dues are posted")).toBeDefined();
+      expect(rowOf("Chapter meeting moved")).toBeDefined();
+      expect(rowOf("One too many")).toBeUndefined();
+      await press(NOTIFICATIONS_WORDS.seeAllLabel);
+      expect(vi.mocked(router.push)).toHaveBeenCalledWith(
+        SHELL_PATHS.notifications,
+      );
+    });
+
+    it("reads one, and opens what it is about", async () => {
+      await draw(
+        [
+          row("a", {
+            title: "Jordan Ellis joined",
+            data: { target: { screen: "members" }, memberUserId: "u2" },
+          }),
+        ],
+        <OwnNotifications />,
+      );
+      await open("joined");
+      expect(state.markRead.mock.calls).toEqual([["a"]]);
+      expect(vi.mocked(router.push).mock.calls).toEqual([
+        ["/member?member=u2"],
+      ]);
+    });
+
+    it("opens the list from one that leads nowhere, where it still is", async () => {
+      state.modules = { events: false };
+      await draw(
+        [row("a", { title: "Chapter meeting moved" })],
+        <OwnNotifications />,
+      );
+      await open("Chapter meeting moved");
+      expect(state.markRead.mock.calls).toEqual([["a"]]);
+      expect(vi.mocked(router.push).mock.calls).toEqual([
+        [SHELL_PATHS.notifications],
+      ]);
+    });
+
+    it("still answers after one that leads to the page you are on", async () => {
+      await draw(
+        [
+          row("a", {
+            title: "You earned points",
+            data: { target: { screen: "points" } },
+          }),
+          row("b", { title: "Chapter meeting moved" }),
+        ],
+        <OwnNotifications />,
+      );
+      await open("You earned points");
+      await open("Chapter meeting moved");
+      expect(state.markRead.mock.calls).toEqual([["a"]]);
+      vi.setSystemTime(new Date(NOW.getTime() + 1000));
+      await open("Chapter meeting moved");
+      expect(state.markRead.mock.calls).toEqual([["a"], ["b"]]);
+    });
+  });
+
+  it("opens its settings beside its views", async () => {
+    await draw([row("a")]);
+    await press(SHELL_WORDS.settings);
+    expect(vi.mocked(router.push)).toHaveBeenCalledWith(
+      NOTIFICATION_SETTINGS_PATH,
+    );
+  });
 
   it("draws the shape of the list while it loads", async () => {
     await draw(undefined);
@@ -262,9 +361,7 @@ describe("the phone's notifications", () => {
       }),
     ]);
     await open("joined");
-    expect(vi.mocked(router.push).mock.calls).toEqual([
-      ["/member?member=u2"],
-    ]);
+    expect(vi.mocked(router.push).mock.calls).toEqual([["/member?member=u2"]]);
   });
 
   it("pushes the Directory for someone who isn't a member yet", async () => {

@@ -541,10 +541,11 @@ describe("the Chapter tab", () => {
     expect(said()).not.toContain("Founders Day");
   });
 
-  it("holds the page until what needs them is in", async () => {
+  it("draws the places while what needs them is still coming", async () => {
     data.state = "coming";
     await draw(<ChapterTab />);
-    expect(doors()).toEqual([]);
+    expect(doors()[0]).toBe("Directory, 23 members");
+    expect(said()).not.toContain(CHANNELS_HOME_WORDS.needsYouFailed);
   });
 
   it("says what needs them didn't load, with the places under it", async () => {

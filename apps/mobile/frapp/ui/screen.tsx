@@ -25,12 +25,14 @@ import { KeyboardAvoidingArea } from "@/lib/keyboard";
 import { color, scrollbar, size, space } from "@repo/theme/phone";
 import { BlurTarget, GlassBackdrop, useBlurTarget } from "./glass";
 import { useFloatingBarRoom } from "./bar-foot";
-import { BarTeller, useBarScroll, useBarTab } from "./bar-host";
+import { BarTeller, useBarScroll, useBarTab, useWayBack } from "./bar-host";
 import { type BarAsks, leavesItself } from "./bar-asks";
 import { useClearOfBar } from "./clear-of-bar";
 import { HeaderAway } from "./header-marks";
 import { PullToRefresh } from "./pull-to-refresh";
 import { TopShade } from "./top-shade";
+import { usePosterSize } from "./poster";
+import { BACK_LINE, BackRow, WayBackPlace } from "./way-back";
 import { Wash } from "./wash";
 
 /**
@@ -166,7 +168,8 @@ type ScreenProps = {
   header?: ReactNode;
   /**
    * What the phone's one bar holds for it (`BarAsks`): its main button, its
-   * search, Cancel. An opened page has its way back without asking.
+   * search, Cancel. An opened page has its way back, at its top left,
+   * without asking.
    */
   bar?: BarAsks;
   /**
@@ -212,7 +215,8 @@ const NOTHING: BarAsks = {};
 /**
  * One phone screen in the new Frapp: the ground, Frapp's wash at the top,
  * the page scrolling from its name down, away under the clock (`TopShade`),
- * and room at the foot for the phone's one bar, at two rows on a tab's own screen and one on
+ * Back at the top left of one opened from another (`WayBackPlace`), and room
+ * at the foot for the phone's one bar, at two rows on a tab's own screen and one on
  * a page opened from there.
  *
  * It is also where Android's glass gets something to blur: with
@@ -233,9 +237,11 @@ export function Screen({
   children,
 }: ScreenProps) {
   const insets = useSafeAreaInsets();
+  const poster = usePosterSize();
   const notice = useContext(ScreenNoticeContext);
   // One to come back from has the opened page's bar, on a tab too.
   const isPlace = useBarTab() !== null && !leavesItself(bar);
+  const back = useWayBack(bar);
   const barRoom = useFloatingBarRoom(isPlace);
   const scrolled = useBarScroll();
   const barScroll = isPlace ? scrolled : null;
@@ -275,7 +281,13 @@ export function Screen({
   // The content inside the scroll view: a view is measured against it, so
   // its offset is where it sits in the content, whatever is scrolled.
   const inner = useRef<View>(null as unknown as View);
-  const clearOfBar = useClearOfBar(scroller, inner, at, !isPlace);
+  const clearOfBar = useClearOfBar(
+    scroller,
+    inner,
+    at,
+    !isPlace,
+    insets.top + (back ? BACK_LINE : 0) + space[2],
+  );
   const scrollToView = useCallback(
     (node: View | null) => {
       const list = scroller.current;
@@ -334,7 +346,9 @@ export function Screen({
     >
       <ScrollLock.Provider value={setLocked}>
         <ScrollToView.Provider value={scrollToView}>
-          <HeaderAway value={away}>{header}</HeaderAway>
+          <HeaderAway value={away}>
+            {header ?? (bleed ? null : <BackRow />)}
+          </HeaderAway>
           {bleed ? null : <View style={styles.underHeader} />}
           {notice ? <View style={styles.notice}>{notice}</View> : null}
           {children}
@@ -347,28 +361,38 @@ export function Screen({
       {content}
     </KeyboardAvoidingArea>
   );
+  const page = (name: string | null) => (
+    <>
+      <Wash />
+      <BlurTarget
+        blurs={target.blurs}
+        onTarget={target.onTarget}
+        style={styles.fill}
+      >
+        {lifted}
+        <TopShade
+          y={down}
+          back={back !== null}
+          name={name}
+          gone={bleed ? poster.height - insets.top : undefined}
+        />
+        {overlay ? (
+          <View
+            pointerEvents="box-none"
+            style={[styles.overlay, { top: insets.top }]}
+          >
+            {overlay}
+          </View>
+        ) : null}
+      </BlurTarget>
+      <BarTeller bar={bar} />
+    </>
+  );
   return (
     <MainActionPlace>
       <GlassBackdrop value={target.backdrop}>
         <View style={styles.screen}>
-          <Wash />
-          <BlurTarget
-            blurs={target.blurs}
-            onTarget={target.onTarget}
-            style={styles.fill}
-          >
-            {lifted}
-            <TopShade y={down} />
-            {overlay ? (
-              <View
-                pointerEvents="box-none"
-                style={[styles.overlay, { top: insets.top }]}
-              >
-                {overlay}
-              </View>
-            ) : null}
-          </BlurTarget>
-          <BarTeller bar={bar} />
+          <WayBackPlace back={back}>{page}</WayBackPlace>
         </View>
       </GlassBackdrop>
     </MainActionPlace>

@@ -4,10 +4,10 @@ What a person or an agent changing the phone app's routes, links, launch or nati
 
 A line belongs here only if it is an invariant across more than one path, a deliberate choice that looks like a mistake, an accepted risk, or the reason a behaviour must not change.
 
-This page replaced a 22,415-word spec of the old look in December 2026 (#8487). Section names are the old spec's, so links from other docs and code still land, except § The bar and its five tabs, which was "Tab bar — 4 tabs, locked". The old text is in Git history at `89a0421`.
+This page replaced a 22,415-word spec of the old look in December 2026 (#8487). Section names are the old spec's, so links from other docs and code still land, except § The bar and its four tabs, which was "Tab bar — 4 tabs, locked". The old text is in Git history at `89a0421`.
 
-## The bar and its five tabs
-- Chapter, Chat, Calendar, Notifications and Profile ([#9142](https://github.com/frapplive/Frapp/issues/9142)). Every place of the chapter is on the Chapter tab, by name, so none is only behind a title or a "...": the Directory, Resources with its Minutes, Photos, Recruitment and the chapter's settings. A new one is a tile there, never a sixth tab. What is the member's own is on Profile: their points and hours, and every setting of theirs, listed there rather than behind a gear.
+## The bar and its four tabs
+- Chapter, Chat, Calendar and Profile ([#9142](https://github.com/frapplive/Frapp/issues/9142); Paul, 2026-12-26, "so we only have 4 nav options"). Every place of the chapter is on the Chapter tab, by name, so none is only behind a title or a "...": the Directory, Resources with its Minutes, Photos, Recruitment and the chapter's settings. A new one is a tile there, never a fifth tab. What is the member's own is on Profile: their points and hours, their newest notifications with all of them one press behind, and every setting of theirs, listed there rather than behind a gear. Profile carries the count of what is unread.
 - Messages is a page over Chat, not a tab: Chat's own title opens it, and the people in it stand over the channels.
 - Every route outside the tabs is pushed on the stack and reached by navigation, never registered as a hidden tab, because a tab switch has no back gesture.
 - The bar is drawn once, over the stack (`BarHost`), and the tab navigator draws none of its own, so the bar holds still while screens change under it. A tab press still goes through the tab navigator that is in front, never through the router, which would stack a second copy of the tabs.
@@ -33,7 +33,7 @@ This page replaced a 22,415-word spec of the old look in December 2026 (#8487). 
 ## Going back
 - Every pushed screen goes back by the platform's gesture. No route turns the gesture off (`lib/routes.spec.ts` fails if one does); a screen may only hold it for a moment with `useHoldSwipeBack`, where the swipe would lose something of its own.
 - The one exception is steps inside one route before the app (sign-in's email and code, finding, starting or joining a chapter): the iOS swipe can't step back through them, while the drawn back and Android's back can. Each path is one route because the house behind it is one drawing that never reloads between steps.
-- An opened page's way back is the bar's Back or Cancel, which every `Screen` has without asking (`lib/every-screen-has-a-way-back.spec.ts` fails a route without one).
+- An opened page's way back is Back at its top left, in the same place on every one of them, chats and photos too (`WayBackPlace`; Paul, 2026-12-26: "living at the top left consistently"). Every `Screen` has it without asking (`lib/every-screen-has-a-way-back.spec.ts` fails a route without one). A form, or a page being changed, has Cancel in the bar beside Save instead, never both.
 - Every drawn way back does what the gesture does, because a drawn control that went somewhere else would be two answers to one question.
 - A link always has the tabs under it (`unstable_settings.anchor`), so a screen opened cold by a push or a `frapp://` link has somewhere to go back to.
 - Going to a tab pops the stack down to it (`dismissTo`, through `openHref` and `goBackTo` in `lib/href.ts`), because pushing, navigating to or replacing with a tab stacks a second copy of the tab navigator: expo-router's stack reuses a route only when it is already on top.

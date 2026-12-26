@@ -4,9 +4,8 @@ import { readPushState, type PushState } from "@/lib/notifications/push-state";
 
 /**
  * OS notification permission and the Android channel (`readPushState()`),
- * read once on mount and again on every foreground. Settings' first page
- * reads it for the Notifications row's "Off", and the Notifications page for
- * its switch.
+ * read once on mount and again on every foreground. Notification settings
+ * reads it for its switch.
  *
  * The re-read matters because turning push *off* (and back on, once the OS
  * stops asking) happens in the OS settings app, so the member leaves,
