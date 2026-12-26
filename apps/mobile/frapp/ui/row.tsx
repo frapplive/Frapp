@@ -23,7 +23,7 @@ import { selectionHaptic } from "@/lib/haptics";
 import { useGuardedBySwipe } from "@/lib/swipe-claim";
 import { color, radius, size, space, text } from "@repo/theme/phone";
 import { IconButton } from "./button";
-import { useOwnInset } from "./edge";
+import { EdgeTaken, useOwnInset } from "./edge";
 import { emojiText } from "./emoji";
 import { LitWords } from "./lit";
 import { type MenuEntry, useThingMenu } from "./menu";
@@ -72,14 +72,18 @@ export function Group({
         style={[bare ? null : styles.group, { marginHorizontal: inset }]}
         accessibilityRole="list"
       >
-        {rows.map((row, index) => (
-          // The row's own key, so what a row holds (an open menu) stays with
-          // its item when the list reorders.
-          <Fragment key={isValidElement(row) && row.key ? row.key : index}>
-            {index > 0 && !bare ? <View style={styles.rule} /> : null}
-            {row}
-          </Fragment>
-        ))}
+        {/* Inside it a line keeps the inset the rows have, wherever the group
+            itself stands. */}
+        <EdgeTaken.Provider value={false}>
+          {rows.map((row, index) => (
+            // The row's own key, so what a row holds (an open menu) stays with
+            // its item when the list reorders.
+            <Fragment key={isValidElement(row) && row.key ? row.key : index}>
+              {index > 0 && !bare ? <View style={styles.rule} /> : null}
+              {row}
+            </Fragment>
+          ))}
+        </EdgeTaken.Provider>
       </View>
     </GroupLook.Provider>
   );

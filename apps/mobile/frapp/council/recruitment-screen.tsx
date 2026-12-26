@@ -239,10 +239,8 @@ export function CouncilRecruitmentScreen() {
           </Text>
         ) : null}
         {data && people ? <Stats stats={councilStats(data)} /> : null}
-        {view === "candidates" && people && page.filterCount > 0 ? (
-          <View style={styles.inset}>
-            <ActiveFilterChips filters={page.filters} />
-          </View>
+        {view === "candidates" && people ? (
+          <ActiveFilterChips filters={page.filters} />
         ) : null}
         {view === "candidates" && people && page.pairsFailed ? (
           <View style={styles.inset}>

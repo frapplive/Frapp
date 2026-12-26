@@ -31,9 +31,10 @@ export function EmptyLine({
   action?: ReactNode;
   waiting?: boolean;
 }) {
+  const edge = { paddingHorizontal: useOwnInset(size.controlInset) };
   if (waiting) {
     return (
-      <View style={styles.empty}>
+      <View style={[styles.empty, edge]}>
         <SkeletonLine />
         {/* The words' own height, so they land without moving anything. */}
         <Text style={styles.emptyLine}>{"\u00a0"}</Text>
@@ -41,7 +42,7 @@ export function EmptyLine({
     );
   }
   return (
-    <View style={styles.empty}>
+    <View style={[styles.empty, edge]}>
       <Text style={styles.emptyLine}>{line}</Text>
       {action}
     </View>
@@ -131,11 +132,7 @@ export function SkeletonLine({
 }
 
 /** A face that is loading: a name card's, or one in a row of people. */
-export function SkeletonFace({
-  size: step,
-}: {
-  size: "card" | "strip";
-}) {
+export function SkeletonFace({ size: step }: { size: "card" | "strip" }) {
   return <View style={[styles.lead, FACE[step]]} />;
 }
 
@@ -329,7 +326,6 @@ const styles = StyleSheet.create({
     flexWrap: "wrap",
     alignItems: "center",
     columnGap: space[2],
-    paddingHorizontal: size.controlInset,
     paddingVertical: space[3.5],
   },
   emptyLine: { ...text("label"), color: color.textMuted },
