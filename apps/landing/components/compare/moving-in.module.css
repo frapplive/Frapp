@@ -15,6 +15,7 @@
   --floor-height: 0px;
   --room-head: clamp(80px, 8vw, 118px);
   --width: clamp(1100px, 100vw, 1440px);
+  --couch: 0.27;
   /* As tall as the drawing. */
   height: calc(var(--width) * 0.5694);
 }
@@ -37,9 +38,18 @@
   translate: -50%;
 }
 
+/* The middle of the couch, in the drawing that shows. */
+.halfway {
+  position: absolute;
+  bottom: calc(var(--width) * var(--couch));
+  left: 50%;
+  width: 1px;
+  height: 1px;
+}
+
 /* They get it up a stair, a little at a time. */
 @media (prefers-reduced-motion: no-preference) {
-  .stairwell[data-lit] .couch {
+  .halfway[data-lit] ~ .stairs .couch {
     animation: tip 1.9s 0.5s ease-in-out both;
   }
 }
@@ -77,6 +87,7 @@
   .stairwell {
     --room-head: 64px;
     --width: min(520px, max(100vw, 360px) * 1.103);
+    --couch: 0.56;
     --room-foot: calc(var(--width) * 1.209 - 60px);
     height: auto;
   }

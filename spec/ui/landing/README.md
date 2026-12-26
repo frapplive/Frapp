@@ -11,12 +11,12 @@ Getting a chapter's president or an officer to start their chapter on Frapp by t
 | What leads | The group chat that remembers (2026-12-22) | Home's headline, and the vote Home follows from the meeting to the answer months later |
 | Who can start | Open sign-up to anyone (2026-12-22, replacing the waitlist of 2026-12-02) | No form to wait behind, no card, no call. The name typed at the end of a page goes along to `/found` as `chapter` |
 | The price | $39 a month with Frapp Intelligence included (2026-12-22), or $390 a year, which covers the summer (2026-12-23) | `PRICE_LINE`, `PRICE_DETAIL` and `YEARLY_PRICE` in [`lib/site.ts`](../../../apps/landing/lib/site.ts), written once and read by every page that states it. What it covers: [`positioning.md`](../../product/positioning.md#paid-tier-frapp-pro) |
-| Why start early | Founding chapters | The first 25 (`FOUNDING_CHAPTER_COUNT` in `@repo/validation`) are free until August 31, 2027. Every page with the usual ending states it there, but Chapters, which states it in its own section, and Councils, which states a council's price |
+| Why start early | Founding chapters | The first 25 (`FOUNDING_CHAPTER_COUNT` in `@repo/validation`) are free until August 31, 2027. Every page with the usual ending states it there, but Councils, which states a council's price. Chapters states it in its own section |
 | Home | "Through the building" (2026-12-23) | A walk through a campus building, one room for each thing Frapp does |
 | A page for each feature | In Home's look, built as drawn: Chat, Events and Meetings (2026-12-24), Tasks, Documents and Ask (2026-12-25) | On Chat's phone the message box is one row until somebody types, then holds their message: "the chat page should show a collapsed composer until the user starts typing and then their message and maybe an image" (Paul) |
 | Councils | A page of their own, built as drawn, with the price at the end (2026-12-24) | "Put the pricing model somewhere besides the top. The idea is to make them feel this is something they can’t live without", and "Please don’t overdo it. It’s a subtle art" (Paul). The real screens make the case, and no line claims it |
 | Founding chapters' say | A suggestions board, never a list of what we fixed (2026-12-23) | "Suggest something" on Home and Suggestions in the footer open the web app's `/suggestions` ([#8869](https://github.com/frapplive/Frapp/issues/8869)), where a Frapp account is needed to read |
-| Referral | On the Chapters page only, two free months for both chapters (2026-12-09) | "Bring in another chapter" sits on `/chapters` and nowhere else, and opens the chapter's own link in the app's settings. How the months are earned stays off the site: "Keep the exact usage rules hidden please" (Paul, 2026-12-23) |
+| Referral | On the Chapters page only, two free months for both chapters (2026-12-09) | "Bring in another chapter" sits on `/chapters` and nowhere else, and opens the chapter's own link in the app's settings. The page says "once they're up and running", and what that takes stays off the site: "Keep the exact usage rules hidden please" (Paul, 2026-12-23) |
 | About, Compare and Chapters | In Home's look, built as drawn (2026-12-25) | [Chapters](#chapters), [Compare](#compare) and [About](#about) |
 | Apps page | A platforms page, no buttons | iPhone, Mac, Windows and web, with Android as on the way. No store or download link until the stores open |
 
@@ -35,7 +35,7 @@ Taken on 2026-09-18 ([#2364](https://github.com/pdcarlson/Frapp/issues/2364)); t
 
 ## Section inventory (as built)
 
-Every page renders inside [`SiteShell`](../../../apps/landing/components/site/site-shell.tsx): a "Skip to content" link first in the tab order, the nav, one `<main id="content">`, then an ending. The nav holds the crest and "Frapp", a Features menu, Pricing, Councils, Compare, Sign in and the main button; on a phone everything but the button is under Menu. The usual ending is the price, a room with your chapter's name going up on it as you type, "Share with your exec board", and the footer. The legal, support and error pages end on the footer alone.
+Every page renders inside [`SiteShell`](../../../apps/landing/components/site/site-shell.tsx): a "Skip to content" link first in the tab order, the nav, one `<main id="content">`, then an ending. The nav holds the crest and "Frapp", a Features menu, Pricing, Councils, Compare, Sign in and the main button; on a phone everything but the button is under Menu. The usual ending is the price, a room with your chapter's name going up on it as you type, "Share with your exec board", and the footer. About, Compare, Chapters and the legal, support and error pages end on the footer alone, with no price.
 
 | Route | Page | What it carries |
 | --- | --- | --- |
@@ -171,7 +171,7 @@ Where Frapp started, and the chapter a visitor would start (Paul, 2026-12-25). T
 | Your room | What the first 25 chapters pay, and a room that fills with things and people. The name typed into the form goes up on its wall, letter by letter |
 | Two houses | Bring in another chapter: a string of lights runs from one house to the next and comes on. The button opens the chapter's plan in the app, where its link is |
 
-What the page leaves off, on purpose: that a chapter gets new features first (only ours does), how many members a chapter has, how the free months are earned, and any promise that a suggestion gets built.
+What the page leaves off, on purpose: that a chapter gets new features first (only ours does), how many members a chapter has, what it takes to earn the free months, and any promise that a suggestion gets built.
 
 ### Compare
 
@@ -204,7 +204,7 @@ It never says "we read every message" (Paul, 2026-11-27).
 
 Every page in Home's look, the nav and the endings are one markup that reflows, with their styles beside each component. Only Apps is still drawn twice: a wide composition at 1024 and up on a 1440 frame that scales in steps, and a phone one below 1024 (`.only-wide`, `.only-narrow` in [`app/site.css`](../../../apps/landing/app/site.css)).
 
-[`tests/visual/fold.spec.ts`](../../../apps/landing/tests/visual/fold.spec.ts) checks the built site: no sideways scroll on any page from 320 to 1920 wide, the headline and button of every page in Home's look in the first screen on a laptop and a phone, every room lit under reduced motion, the nav out of the way at the end of a page, the logo arriving at once every time it's pressed, the number of people by touch, and the menu, the questions, the number of people, what a council shares, the poll, the steps a scene goes through, who can open a folder, an answer's sources, an upvote on the scoreboard, the other Compare page and the start form from the keyboard.
+[`tests/visual/fold.spec.ts`](../../../apps/landing/tests/visual/fold.spec.ts) checks the built site: no sideways scroll on any page from 320 to 1920 wide, the headline and button of every page in Home's look in the first screen on a laptop and a phone (on Compare, the headline and the switch), every room lit under reduced motion, the nav out of the way at the end of a page, the logo arriving at once every time it's pressed, the number of people by touch, and the menu, the questions, the number of people, what a council shares, the poll, the steps a scene goes through, who can open a folder, an answer's sources, an upvote on the scoreboard, the other Compare page and the start form from the keyboard. The couch on Compare waits until it is on screen, and an upvote moves nothing on the scoreboard.
 
 ### What the frames may draw
 
@@ -229,7 +229,7 @@ Copy obeys [`../design-system/writing.md`](../design-system/writing.md), plus th
 
 ## Route facts
 
-- **Links into the web app** (`/found`, `/start-council`, `/sign-in`, `/suggestions`, `/join`) are built by [`buildAuthUrls` and `buildJoinUrl`](../../../apps/landing/lib/auth-urls.ts) from `NEXT_PUBLIC_APP_URL`. There is no `/login` or `/sign-up` route.
+- **Links into the web app** (`/found`, `/start-council`, `/sign-in`, `/suggestions`, `/settings/chapter/billing`, `/join`) are built by [`buildAuthUrls` and `buildJoinUrl`](../../../apps/landing/lib/auth-urls.ts) from `NEXT_PUBLIC_APP_URL`. There is no `/login` or `/sign-up` route.
 - **The analytics ids are not the labels.** Sign in reports `log-in`, as it always has, so one funnel survives every relabel. The closed lists of controls and places are [`lib/posthog/events.ts`](../../../apps/landing/lib/posthog/events.ts).
 - **Each page exports its own metadata** through [`routeMetadata`](../../../apps/landing/lib/route-metadata.ts), with a literal title and path. The home page is the exception: its `<head>` is the root layout's (`HOME_TITLE`), and the page exports only its canonical.
 

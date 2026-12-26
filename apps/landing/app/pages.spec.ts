@@ -288,8 +288,24 @@ describe("the pages for one feature", () => {
     },
   );
 
-  // What each leaves off because the app doesn't do it: the spec's § Chat,
-  // Events and Meetings, and § Tasks, Documents and Ask.
+  it("says who gets the reminder, and what happens to a recording", () => {
+    expect(shown(ROUTES.events)).toContain(
+      "Get a reminder before required events",
+    );
+    expect(shown(ROUTES.meetings)).toContain(
+      "The audio is deleted after you post.",
+    );
+  });
+
+  it("says what Frapp Intelligence can't read", () => {
+    expect(shown(ROUTES.ask)).toContain("It only reads what you can open");
+    expect(shown(ROUTES.ask)).toContain("It never reads your DMs.");
+  });
+});
+
+describe("what a page leaves off", () => {
+  // Because the app doesn't do it, or it isn't true of every chapter. The
+  // spec's § Section inventory has each page's list.
   it.each([
     [
       ROUTES.chat,
@@ -312,25 +328,18 @@ describe("the pages for one feature", () => {
       ROUTES.ask,
       /any source|every source|inside threads|\bscan|(any|every)(one|body) can have it/i,
     ],
-  ] as const)("%s claims nothing the app doesn't do", (route, claims) => {
+    [ROUTES.chapters, /features first|\b\d+ (members|people)\b/i],
+    [ROUTES.about, /every message/i],
+    [
+      ROUTES.compareGroupMe,
+      /Android|text messages?|texting|\bSMS\b|without the app|import/i,
+    ],
+    [ROUTES.compareDiscord, /Android|import/i],
+  ] as const)("%s claims none of it", (route, claims) => {
     const [, html, metadata] = PAGES.find(([r]) => r === route)!;
     expect([text(html), ...headStrings(metadata)].join(" ")).not.toMatch(
       claims,
     );
-  });
-
-  it("says who gets the reminder, and what happens to a recording", () => {
-    expect(shown(ROUTES.events)).toContain(
-      "Get a reminder before required events",
-    );
-    expect(shown(ROUTES.meetings)).toContain(
-      "The audio is deleted after you post.",
-    );
-  });
-
-  it("says what Frapp Intelligence can't read", () => {
-    expect(shown(ROUTES.ask)).toContain("It only reads what you can open");
-    expect(shown(ROUTES.ask)).toContain("It never reads your DMs.");
   });
 });
 

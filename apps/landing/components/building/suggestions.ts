@@ -9,7 +9,10 @@ export type Suggestion = {
   faces: readonly string[];
 };
 
-/** The board's first four. They are made up, and none of them is something Frapp already does or has promised. */
+/**
+ * The first four on the suggestions board, which Home and Chapters show. They
+ * are made up, and none of them is something Frapp already does or has promised.
+ */
 export const SUGGESTIONS: readonly Suggestion[] = [
   {
     title: "Keep score for intramurals",
@@ -20,7 +23,7 @@ export const SUGGESTIONS: readonly Suggestion[] = [
     faces: ["TV", "GM", "OB"],
   },
   {
-    title: "Print the calendar so we can hang it up",
+    title: "Print the month so we can hang it up",
     by: "Another chapter",
     day: "Friday",
     upvotes: 9,

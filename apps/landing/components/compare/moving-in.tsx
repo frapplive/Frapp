@@ -4,7 +4,7 @@ import { Arm } from "../building/arms";
 import { SHIRTS } from "../building/clothes";
 import { YOU } from "../building/people";
 import type { Point } from "../building/pipes";
-import { Room } from "../building/room";
+import { LitOnceSeen, Room } from "../building/room";
 import { Standing } from "../building/standing";
 import buttons from "../site/button.module.css";
 import { StartLink } from "../site/start-link";
@@ -201,6 +201,8 @@ export function MovingIn() {
           <StartLink href={landingAuthUrls().startUrl} surface="cta-band" />
         </div>
       </div>
+      {/* The couch in the drawings after it waits until half of it is on screen. */}
+      <LitOnceSeen className={styles.halfway} />
       <Carrying size="wide" />
       <Carrying size="narrow" />
     </Room>

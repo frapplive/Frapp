@@ -126,14 +126,14 @@ describe("the scoreboard at the night game", () => {
   });
 
   it("records each press, and never what it was for", async () => {
-    await press("calendar");
-    await press("calendar");
+    await press("hang it up");
+    await press("hang it up");
     expect(recorded()).toHaveLength(2);
     expect(recorded()[0]).toMatchObject({
       cta: "upvote-suggestion",
       surface: "scene",
     });
-    expect(JSON.stringify(recorded())).not.toContain("calendar");
+    expect(JSON.stringify(recorded())).not.toContain("hang it up");
   });
 
   it("leads to the board in the app", async () => {

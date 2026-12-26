@@ -142,14 +142,19 @@
 }
 
 .faces {
+  --face: 27px;
+  --under: 4px;
   display: flex;
+  flex: none;
+  justify-content: flex-end;
+  min-width: calc(var(--most) * (var(--face) - var(--under)));
 }
 .faces i {
   display: grid;
   place-items: center;
-  width: 27px;
-  height: 27px;
-  margin-left: -4px;
+  width: var(--face);
+  height: var(--face);
+  margin-left: calc(-1 * var(--under));
   border-radius: 50%;
   box-shadow: 0 0 0 2px var(--row);
   font-style: normal;

@@ -1,7 +1,7 @@
 import type { HouseCommand, HouseEvent } from "@repo/house-scene/view";
 import { act } from "react";
 import { vi } from "vitest";
-import { NARROW } from "../building/measured";
+import { NARROW } from "../../building/measured";
 
 /** A house that draws nothing: it keeps what it is told, and says what a spec has it say. */
 export class StubbedHouse {

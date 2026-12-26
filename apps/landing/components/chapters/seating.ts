@@ -1,6 +1,6 @@
 import type { TentName } from "../councils/chapters";
 import { dice } from "../building/dice";
-import { SUGGESTIONS } from "./suggestions";
+import { SUGGESTIONS } from "../building/suggestions";
 
 /*
  * Who sits where at the night game, and who holds up a sign. The rows go from

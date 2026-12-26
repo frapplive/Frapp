@@ -12,7 +12,8 @@ import { expect, test, type Page } from "@playwright/test";
  *     one that escapes shows up here first.
  *  2. The fold carries the offer and the action: the headline and the main
  *     button of every page in Home's look sit wholly inside the first screen
- *     at 1440x900 and 390x844.
+ *     at 1440x900 and 390x844. The Compare pages open on no button, so there
+ *     it's the way to the other one.
  *  3. A page drawn as two compositions shows one of them on each side of 1024.
  *     Both render in the markup, so a broken media query would show both, or
  *     neither.
@@ -32,6 +33,8 @@ import { expect, test, type Page } from "@playwright/test";
  *     screen, the draft, posting an answer and the rest) can be stepped through
  *     from the keyboard, back to its start, and so can what is there to pick,
  *     the upvotes on Chapters and the switch between the Compare pages.
+ * 11. What moves once waits until it's on screen, and pressing something moves
+ *     nothing else.
  */
 
 const ROUTES = [
@@ -89,7 +92,7 @@ test.describe("no horizontal scroll", () => {
 });
 
 test.describe("the fold", () => {
-  for (const [route, button, width, height] of [
+  for (const [route, link, width, height] of [
     ["/", "Set up your chapter", 1440, 900],
     ["/", "Set up your chapter", 390, 844],
     ["/pricing", "Set up your chapter", 1440, 900],
@@ -112,14 +115,18 @@ test.describe("the fold", () => {
     ["/chapters", "Set up your chapter", 390, 844],
     ["/about", "Set up your chapter", 1440, 900],
     ["/about", "Set up your chapter", 390, 844],
+    ["/compare/groupme", "Discord", 1440, 900],
+    ["/compare/groupme", "Discord", 390, 844],
+    ["/compare/discord", "GroupMe", 1440, 900],
+    ["/compare/discord", "GroupMe", 390, 844],
   ] as const) {
-    test(`${route}'s headline and main button are inside the first screen at ${width}`, async ({
+    test(`${route}'s headline and "${link}" are inside the first screen at ${width}`, async ({
       page,
     }) => {
       await open(page, route, width, height);
       for (const locator of [
         page.getByRole("heading", { level: 1 }),
-        page.locator("main").getByRole("link", { name: button }).first(),
+        page.locator("main").getByRole("link", { name: link }).first(),
       ]) {
         const box = await locator.boundingBox();
         expect(box, "not rendered").not.toBeNull();
@@ -155,8 +162,9 @@ test("reduced motion lights every room without a scroll", async ({ page }) => {
     ["/events", 5],
     ["/minutes", 5],
     ["/about", 4],
-    ["/compare/groupme", 4],
-    ["/compare/discord", 4],
+    // Four rooms, and the couch.
+    ["/compare/groupme", 5],
+    ["/compare/discord", 5],
   ] as const) {
     await open(page, route, 1440, 900);
     await expect(page.locator("main [data-lit]")).toHaveCount(rooms);
@@ -186,6 +194,42 @@ test("reduced motion lights every room without a scroll", async ({ page }) => {
   );
   expect(moving).toBe(0);
 });
+
+for (const [width, height] of [
+  [1440, 900],
+  [390, 844],
+] as const) {
+  test(`the couch on Compare waits until it's on screen at ${width}`, async ({
+    page,
+  }) => {
+    await open(page, "/compare/groupme", width, height);
+    const tips = () =>
+      page.evaluate(
+        () =>
+          document
+            .getAnimations()
+            .filter((a) => (a as CSSAnimation).animationName?.endsWith("tip"))
+            .length,
+      );
+    const start = page
+      .locator("main")
+      .getByRole("link", { name: "Set up your chapter" });
+    // Somebody reading the heading, with the couch still under the screen.
+    await start.evaluate((el) =>
+      window.scrollBy(0, el.getBoundingClientRect().bottom - innerHeight + 8),
+    );
+    await expect(
+      page.locator("section[data-lit]", {
+        has: page.getByRole("link", { name: "Set up your chapter" }),
+      }),
+    ).toHaveCount(1);
+    expect(await tips()).toBe(0);
+    await start.evaluate((el) =>
+      window.scrollBy(0, el.getBoundingClientRect().top - 120),
+    );
+    await expect.poll(tips).toBeGreaterThan(0);
+  });
+}
 
 for (const [route, width, height] of [
   ["/", 1440, 700],
@@ -507,6 +551,26 @@ test.describe("from the keyboard", () => {
       await page.keyboard.press("Enter");
       await expect(upvote).toHaveText(upvotes);
       await expect(upvote).toHaveAttribute("aria-pressed", yours);
+    }
+  });
+
+  test("an upvote moves nothing on the scoreboard", async ({ page }) => {
+    for (const width of [1024, 1440]) {
+      await open(page, "/chapters", width, 900);
+      await page.evaluate(() => document.fonts.ready);
+      const upvotes = page.getByRole("button", { name: /^Upvote / });
+      const tops = () =>
+        upvotes.evaluateAll((all) =>
+          all.map((el) => el.getBoundingClientRect().top + window.scrollY),
+        );
+      const were = await tops();
+      expect(were).toHaveLength(4);
+      for (const upvote of await upvotes.all()) {
+        await upvote.focus();
+        await page.keyboard.press("Enter");
+        await expect(upvote).toHaveAttribute("aria-pressed", "true");
+        expect(await tops(), `at ${width}`).toEqual(were);
+      }
     }
   });
 

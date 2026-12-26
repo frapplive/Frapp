@@ -11,7 +11,7 @@ import {
   stubBrowser,
   StubbedHouse,
   watched,
-} from "./house.stub";
+} from "./__mocks__/house";
 import type { Placing } from "./run-house";
 
 vi.mock("@repo/house-scene", () => ({ HouseScene: StubbedHouse }));

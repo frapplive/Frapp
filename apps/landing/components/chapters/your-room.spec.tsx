@@ -7,7 +7,7 @@ import {
   bindPostHogAdapterForTests,
   createMemoryPostHogAdapter,
 } from "../../lib/posthog/client";
-import { scrollTo, stubBrowser, StubbedHouse } from "./house.stub";
+import { scrollTo, stubBrowser, StubbedHouse } from "./__mocks__/house";
 import { YourRoom } from "./your-room";
 
 vi.mock("@repo/house-scene", () => ({ HouseScene: StubbedHouse }));

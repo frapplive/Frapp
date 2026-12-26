@@ -5,10 +5,10 @@ import { useState } from "react";
 import { captureLandingCta } from "../../lib/posthog/client";
 import { useFirstPress } from "../building/motion";
 import { tintFor } from "../building/people";
+import { SUGGESTIONS } from "../building/suggestions";
 import buttons from "../site/button.module.css";
 import { RecordedLink } from "../site/recorded-link";
 import styles from "./scoreboard.module.css";
-import { SUGGESTIONS } from "./suggestions";
 
 /** Whose face joins the ones who upvoted when you do. */
 const YOUR_FACE = "MK";
@@ -28,12 +28,20 @@ function Lamp() {
   );
 }
 
-/** The faces of the first three who upvoted, and how many more there are. */
-function Faces({ who }: { who: readonly string[] }) {
-  const more = who.length - FACES;
+/**
+ * The faces of the first three who upvoted, and how many more there are.
+ * There is always room for yours (`yours`), so an upvote moves nothing.
+ */
+function Faces({ who, yours }: { who: readonly string[]; yours: boolean }) {
+  const all = yours ? [YOUR_FACE, ...who] : who;
+  const more = all.length - FACES;
   return (
-    <span className={styles.faces} aria-hidden="true">
-      {who.slice(0, FACES).map((face) => {
+    <span
+      className={styles.faces}
+      style={{ "--most": who.length + 1 } as React.CSSProperties}
+      aria-hidden="true"
+    >
+      {all.slice(0, FACES).map((face) => {
         const { back, front } = tintFor(face);
         return (
           <i key={face} style={{ background: back, color: front }}>
@@ -134,7 +142,7 @@ export function Scoreboard({
                       <span className={styles.rest}> · {day}</span>
                     </p>
                   </div>
-                  <Faces who={yours ? [YOUR_FACE, ...faces] : faces} />
+                  <Faces who={faces} yours={yours} />
                   <Comments count={comments} />
                 </li>
               );
