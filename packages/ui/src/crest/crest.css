@@ -1,0 +1,73 @@
+/* GENERATED from crest.look.ts. Don't edit: npm run looks:write -w packages/ui */
+@layer components {
+  .ui-crest-frame {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-crest-frame {
+    width: var(--fr-spacing-6);
+    height: var(--fr-spacing-6);
+    align-items: center;
+    justify-content: center;
+  }
+  .ui-crest-frame:where(.ui-crest-frame--size-end) {
+    width: var(--fr-spacing-chip);
+    height: var(--fr-spacing-chip);
+  }
+  .ui-crest-frame:where(.ui-crest-frame--size-large) {
+    width: var(--fr-spacing-14);
+    height: var(--fr-spacing-14);
+  }
+  .ui-crest-light {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-crest-light {
+    position: absolute;
+    width: var(--fr-spacing-crest-glow);
+    height: var(--fr-spacing-crest-glow);
+  }
+  .ui-crest-light:where(.ui-crest-light--size-large) {
+    width: var(--fr-spacing-crest-glow-large);
+    height: var(--fr-spacing-crest-glow-large);
+  }
+  .ui-crest-fade {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-crest-fade {
+    width: 100%;
+    height: 100%;
+  }
+  .ui-crest-mark {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-crest-mark {
+    width: var(--fr-spacing-5);
+    height: var(--fr-spacing-5);
+  }
+  .ui-crest-mark:where(.ui-crest-mark--size-end) {
+    width: var(--fr-spacing-chip);
+    height: var(--fr-spacing-chip);
+  }
+  .ui-crest-mark:where(.ui-crest-mark--size-large) {
+    width: var(--fr-spacing-14);
+    height: var(--fr-spacing-14);
+  }
+  .ui-crest-shape {
+    fill: var(--fr-color-house-gold);
+  }
+}

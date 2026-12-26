@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   eventRunsIntoToday,
   formatContinuingRowTime,
+  formatEventDay,
   formatEventDayTime,
   formatEventDayOwner,
   formatEventRelativeWhen,
@@ -76,6 +77,21 @@ describe("formatEventDayTime", () => {
     expect(formatEventDayTime(allDay("2026-12-01", "2026-12-04"), now)).toBe(
       "Tuesday, December 1 – Friday, December 4",
     );
+  });
+});
+
+describe("formatEventDay", () => {
+  it("is the whole day, a span's first and last, and never its hours", () => {
+    expect(
+      formatEventDay({ start_time: "2027-01-02T19:00:00-08:00" }, now),
+    ).toBe("Saturday, January 2, 2027");
+    expect(formatEventDay(allDay("2026-12-05"), now)).toBe(
+      "Saturday, December 5",
+    );
+    expect(formatEventDay(allDay("2026-12-01", "2026-12-03"), now)).toBe(
+      "Tuesday, December 1 – Thursday, December 3",
+    );
+    expect(formatEventDay({ timing: "all_day" }, now)).toBeNull();
   });
 });
 

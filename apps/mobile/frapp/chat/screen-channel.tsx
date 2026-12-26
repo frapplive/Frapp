@@ -206,6 +206,7 @@ export function ConversationFrame({
   header,
   backTo,
   elsewhere,
+  behind = <Wash />,
   children,
 }: {
   /** Its name (`TopName`); a page whose title is in its content has none. */
@@ -214,6 +215,8 @@ export function ConversationFrame({
   backTo?: string;
   /** What is new where Back goes, beside it: the other chats. */
   elsewhere?: WayBack["count"];
+  /** The light the page is in: the wash, but for Frapp Intelligence's own. */
+  behind?: ReactNode;
   children: ReactNode;
 }) {
   const wayBack = useWayBack({ backTo });
@@ -253,7 +256,7 @@ export function ConversationFrame({
                 style={styles.fill}
               >
                 <RoomContext.Provider value={room}>
-                  <Wash />
+                  {behind}
                   {children}
                 </RoomContext.Provider>
               </BlurTarget>

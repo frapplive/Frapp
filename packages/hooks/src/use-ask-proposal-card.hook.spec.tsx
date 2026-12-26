@@ -77,7 +77,8 @@ describe("useAskProposalCard", () => {
       await confirming;
     });
     expect(result.current.busy).toBe(false);
-    expect(told.onDone).toHaveBeenCalledWith(ACT_COPY.done_task, "tasks", {
+    expect(told.onDone).toHaveBeenCalledWith(ACT_COPY.created, "tasks", {
+      id: null,
       shown: TASK,
     });
   });
@@ -110,7 +111,7 @@ describe("useAskProposalCard", () => {
       newEventId: "e-1",
     });
     expect(mutations.dismiss).toHaveBeenCalledWith("s-1");
-    expect(told.onDone).toHaveBeenCalledWith(ACT_COPY.done_event, "events", {
+    expect(told.onDone).toHaveBeenCalledWith(ACT_COPY.created, "events", {
       id: "e-1",
     });
   });

@@ -1,26 +1,15 @@
+import { cutInEachColour, inEachColour, TICKET_COLOURS } from "../look/colours";
 import { look } from "../look/look";
-
-const COLOURS = [
-  "plain",
-  "amber",
-  "coral",
-  "sky",
-  "pink",
-  "sand",
-  "lime",
-  "teal",
-  "green",
-] as const;
 
 /**
  * An event's ticket, opened: its name and picture on the end in its type's
- * color, a line to tear along, and everything else on the white of it. New
- * event is the same ticket, filled in.
+ * color, a line to tear along, and everything else on the same color in the
+ * dark, as the small ticket has it. New event is the same ticket, filled in.
  */
 export const eventTicketLook = look({
   name: "event-ticket",
   variants: {
-    color: COLOURS,
+    color: TICKET_COLOURS,
     corner: ["picture", "menu", "both"],
     field: ["name"],
   },
@@ -41,17 +30,7 @@ export const eventTicketLook = look({
         borderTopRightRadius: "pane",
       },
       when: {
-        color: {
-          plain: { backgroundColor: "ticketStub.plain" },
-          amber: { backgroundColor: "ticketStub.amber" },
-          coral: { backgroundColor: "ticketStub.coral" },
-          sky: { backgroundColor: "ticketStub.sky" },
-          pink: { backgroundColor: "ticketStub.pink" },
-          sand: { backgroundColor: "ticketStub.sand" },
-          lime: { backgroundColor: "ticketStub.lime" },
-          teal: { backgroundColor: "ticketStub.teal" },
-          green: { backgroundColor: "ticketStub.green" },
-        },
+        color: inEachColour("backgroundColor", "ticketStub"),
         // The name keeps clear of what is in the corner.
         corner: {
           picture: { paddingRight: "ticketEndPictureRoom" },
@@ -94,20 +73,15 @@ export const eventTicketLook = look({
     tearEnd: {
       base: { fill: "ticketStub.plain" },
       when: {
-        color: {
-          plain: { fill: "ticketStub.plain" },
-          amber: { fill: "ticketStub.amber" },
-          coral: { fill: "ticketStub.coral" },
-          sky: { fill: "ticketStub.sky" },
-          pink: { fill: "ticketStub.pink" },
-          sand: { fill: "ticketStub.sand" },
-          lime: { fill: "ticketStub.lime" },
-          teal: { fill: "ticketStub.teal" },
-          green: { fill: "ticketStub.green" },
-        },
+        color: inEachColour("fill", "ticketStub"),
       },
     },
-    tearSheet: { base: { fill: "paper.sheet" } },
+    tearRest: {
+      base: { fill: "ticket.plain" },
+      when: {
+        color: inEachColour("fill", "ticket"),
+      },
+    },
     holes: { base: { stroke: "paper.inkMuted", opacity: "disabled" } },
     // Its foot is on the line, halfway down the strip.
     picture: {
@@ -122,7 +96,7 @@ export const eventTicketLook = look({
     },
     art: { base: { width: "full", height: "full" } },
     menu: { base: { position: "absolute", top: 1, right: 1 } },
-    sheet: {
+    rest: {
       base: {
         width: "full",
         gap: 2.5,
@@ -132,15 +106,23 @@ export const eventTicketLook = look({
         paddingRight: 4,
         borderBottomLeftRadius: "pane",
         borderBottomRightRadius: "pane",
-        paper: "sheet",
+      },
+      when: {
+        color: cutInEachColour,
       },
     },
     at: { base: { width: "full" } },
-    day: { base: { text: "title", textWeight: "bold", color: "paper.ink" } },
-    time: {
-      base: { text: "bodyLarge", textWeight: "medium", color: "paper.ink" },
+    day: {
+      base: { text: "title", textWeight: "bold", color: "paper.inkLight" },
     },
-    place: { base: { text: "bodyLarge", color: "paper.inkMuted" } },
+    time: {
+      base: {
+        text: "bodyLarge",
+        textWeight: "medium",
+        color: "paper.inkLight",
+      },
+    },
+    place: { base: { text: "bodyLarge", color: "paper.inkLight" } },
     count: { base: { width: "full", gap: 1.5 } },
     countLine: {
       base: {
@@ -153,7 +135,7 @@ export const eventTicketLook = look({
       },
     },
     countWords: {
-      base: { text: "body", textWeight: "bold", color: "paper.ink" },
+      base: { text: "body", textWeight: "bold", color: "paper.inkLight" },
     },
     track: {
       base: {
@@ -161,7 +143,7 @@ export const eventTicketLook = look({
         height: 2,
         borderRadius: "full",
         overflow: "hidden",
-        backgroundColor: "paper.label",
+        backgroundColor: "paper.labelNight",
       },
     },
     // How far along is the caller's own figure, so the drawing sets its width.
@@ -169,7 +151,7 @@ export const eventTicketLook = look({
       base: {
         height: "full",
         borderRadius: "full",
-        backgroundColor: "paper.inkGreen",
+        backgroundColor: "paper.inkGreenLight",
       },
     },
     mark: { base: { flexDirection: "row", alignItems: "center", gap: 1.5 } },
@@ -178,23 +160,23 @@ export const eventTicketLook = look({
         width: "dot",
         height: "dot",
         borderRadius: "full",
-        backgroundColor: "paper.ring",
+        backgroundColor: "paper.inkLate",
       },
     },
     markWord: {
-      base: { text: "body", textWeight: "bold", color: "paper.inkRust" },
+      base: { text: "body", textWeight: "bold", color: "paper.inkRustLight" },
     },
-    about: { base: { text: "body", color: "paper.ink" } },
+    about: { base: { text: "body", color: "paper.inkLight" } },
     foot: {
       base: {
         width: "full",
         gap: 2,
         paddingTop: 2.5,
         borderTopWidth: "hair",
-        borderColor: "paper.rule",
+        borderColor: "paper.ruleNight",
       },
     },
-    footWords: { base: { text: "label", color: "paper.inkMuted" } },
+    footWords: { base: { text: "label", color: "paper.inkLight" } },
     // The foot still on its way: the two lines its words take, and the pill.
     hold: { base: { width: "full", height: 10, justifyContent: "center" } },
     holdPill: {
@@ -203,7 +185,7 @@ export const eventTicketLook = look({
         maxWidth: "full",
         height: 7,
         borderRadius: "full",
-        backgroundColor: "paper.label",
+        backgroundColor: "paper.labelNight",
       },
     },
     holdBar: {
@@ -212,7 +194,7 @@ export const eventTicketLook = look({
         maxWidth: "full",
         height: 2.5,
         borderRadius: "mark",
-        backgroundColor: "paper.label",
+        backgroundColor: "paper.labelNight",
       },
     },
   },

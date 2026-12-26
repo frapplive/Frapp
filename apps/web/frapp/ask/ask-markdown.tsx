@@ -90,7 +90,7 @@ function Item({ children, ...props }: { children?: ReactNode } & object) {
     <li className="fr:flex">
       <span
         aria-hidden="true"
-        className="fr:min-w-5 fr:shrink-0 fr:pr-1.5 fr:text-text-muted"
+        className="fr:min-w-5 fr:shrink-0 fr:pr-1.5 fr:text-house-gold"
       >
         {propertyOf(props, ASK_LIST_LEAD) ?? "•"}
       </span>
@@ -99,7 +99,7 @@ function Item({ children, ...props }: { children?: ReactNode } & object) {
   );
 }
 
-const LIST_CLASS = "fr:m-0 fr:flex fr:list-none fr:flex-col fr:gap-2 fr:p-0";
+const LIST_CLASS = "fr:m-0 fr:flex fr:list-none fr:flex-col fr:gap-3 fr:p-0";
 
 function Entity({ children, ...props }: { children?: ReactNode } & object) {
   const context = useContext(AskMarkdownContext);
@@ -244,4 +244,5 @@ export function AskPreviewMarkdown({ text }: { text: string }) {
 }
 
 /** The answer's blocks, spaced apart: 14 px, as ChatGPT and Perplexity set them. */
-const WORDS_CLASS = "fr:flex fr:flex-col fr:gap-3.5";
+const WORDS_CLASS =
+  "fr:flex fr:flex-col fr:gap-3.5 fr:text-answer fr:break-words fr:text-text";

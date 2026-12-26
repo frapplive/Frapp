@@ -7,11 +7,12 @@ import {
   askCardRetry,
   useAskAgendaCard,
   useAskAnswerCards,
-  useAskCardFold,
   useAskCardReport,
   useAskEventCard,
+  useAskEndedCard,
   useAskEventChangeCard,
   useAskPointsCard,
+  useAskTaskCard,
   useAskTurnCard,
   useAskWaitingCard,
   type AskCardState,
@@ -27,7 +28,6 @@ const state = vi.hoisted(() => ({
     retry: vi.fn(),
   },
   asked: vi.fn(),
-  listed: vi.fn(),
 }));
 vi.mock("./use-ask-cards", () => ({
   useAskCards: (ids: string[]) => {
@@ -49,32 +49,10 @@ vi.mock("./use-ai-suggestions", () => ({
 vi.mock("./use-point-words", () => ({
   usePointWords: () => ({ point: "point", points: "points" }),
 }));
-vi.mock("./use-event-types", () => ({
-  useEventTypes: () => ({
-    data: [{ id: "type-1", name: "Cabinet meeting", color_key: "blue" }],
-  }),
-}));
-vi.mock("./use-who-directory", () => ({
-  useWhoDirectory: () => ({
-    directory: { sets: new Map([["cab", { name: "Cabinet" }]]) },
-  }),
-}));
-vi.mock("./use-roles", () => ({
-  useRoles: () => ({
-    data: [
-      { id: "cab", name: "Cabinet" },
-      { id: "alum", name: "Alumni", included_in_events: false },
-    ],
-  }),
-}));
 vi.mock("./use-members", () => ({
   useChapterRoster: () => ({
     data: [{ user_id: "me" }, { user_id: "a" }, { user_id: "b" }, {}],
   }),
-  useMembers: ({ enabled }: { enabled: boolean }) => {
-    state.listed(enabled);
-    return { data: [{ user_id: "a", role_ids: ["cab"] }, { role_ids: [] }] };
-  },
   useMemberDisplayNames: () => ({
     nameFor: (id: string) => (id === "a" ? "Jordan Ellis" : null),
     typistLabelFor: (id: string) => (id === "b" ? "Someone" : null),
@@ -117,7 +95,6 @@ beforeEach(() => {
   confirm.mockClear();
   state.permissions = [];
   state.asked.mockClear();
-  state.listed.mockClear();
   state.cards = {
     byId: new Map(),
     ends: new Map(),
@@ -250,28 +227,88 @@ describe("a card that ended", () => {
   const routes = {
     ledger: "/ledger",
     standings: "/standings",
-    activity: "/tasks",
+    task: (id: string) => `/task/${id}`,
+    posting: (id: string) => `/posting/${id}`,
     events: "/calendar",
     event: (id: string) => `/event/${id}`,
   };
-  const fold = (
-    resolution: Parameters<typeof useAskCardFold>[0]["resolution"],
+  const ended = (
+    resolution: Parameters<typeof useAskEndedCard>[0]["resolution"],
   ) =>
     renderHook(() =>
-      useAskCardFold({ headline: "As asked", resolution }, routes),
+      useAskEndedCard({ headline: "As asked", resolution }, routes),
     ).result.current;
+  const made = (over: object, page = "tasks") =>
+    ended({
+      kind: "done",
+      line: ACT_COPY.created,
+      page,
+      id: "x-1",
+      shown: suggestion(over),
+    });
+  const TASK = { title: "Book the bus", assignee_id: "a" };
 
-  it("names it as it stood when it ended, over what was asked", () => {
-    expect(fold({ kind: "gone" }).name).toBe("As asked");
+  it("that came to nothing is one line, named as it stood when it ended", () => {
+    expect(ended({ kind: "gone" })).toMatchObject({
+      kind: "line",
+      ended: "gone",
+      name: "As asked",
+      link: null,
+    });
     const shown = suggestion({ new_event: { ...EVENT, name: "Renamed" } });
-    expect(fold({ kind: "cancelled", shown }).name).toContain("Renamed");
+    expect(ended({ kind: "cancelled", shown })).toMatchObject({
+      kind: "line",
+      name: "Renamed",
+    });
+  });
+
+  it("keeps a made task's card, opens the task, and says who heard", () => {
+    expect(made({ task: TASK })).toMatchObject({
+      kind: "made",
+      line: "Created. Jordan has been notified.",
+      link: { href: "/task/x-1" },
+    });
+    expect(
+      made({ task: { ...TASK, assignee_id: null, assignee_ids: ["a", "b"] } }),
+    ).toMatchObject({ line: "Created. They have been notified." });
+  });
+
+  it("says nobody heard of one's own task, or of one nobody has yet", () => {
+    const line = ACT_COPY.created;
+    expect(made({ task: { ...TASK, assignee_id: "me" } })).toMatchObject({
+      line,
+    });
+    expect(
+      made({ task: { ...TASK, assignee_id: null, audience: "someone" } }),
+    ).toMatchObject({ line, link: { href: "/posting/x-1" } });
+  });
+
+  it("says an event's guests heard, not of one only on the calendar", () => {
+    expect(made({ new_event: EVENT }, "events")).toMatchObject({
+      line: `${ACT_COPY.created} ${ACT_COPY.told_invited}`,
+      link: { href: "/event/x-1" },
+    });
+    expect(
+      made({ new_event: { ...EVENT, calendar_only: true } }, "events"),
+    ).toMatchObject({ line: ACT_COPY.created });
+  });
+
+  it("reads an event its form made by its id, as nothing was kept of it", () => {
+    expect(
+      ended({
+        kind: "done",
+        line: ACT_COPY.created,
+        page: "events",
+        id: "e-9",
+      }),
+    ).toMatchObject({ kind: "event", eventId: "e-9", name: "As asked" });
   });
 
   it("sends points to the ledger only for a member who may see everyone's", () => {
     const points = { kind: "done", line: "Given", page: "points" } as never;
-    const mine = fold(points).link?.href;
+    const mine = ended(points).link?.href;
     state.permissions = ["points:view_all"];
-    expect(fold(points).link?.href).toBe("/ledger");
+    expect(ended(points).link?.href).toBe("/ledger");
     expect(mine).not.toBe("/ledger");
   });
 });
@@ -354,10 +391,11 @@ describe("a points card", () => {
 
   it("turns into taking points as the amount goes below zero", () => {
     const { result } = open();
-    const give = result.current.title;
+    expect(result.current.action).toBe("Give 5 points");
     act(() => result.current.edit());
     act(() => result.current.amount.type("-5"));
-    expect(result.current.title).not.toBe(give);
+    expect(result.current.action).toBe("Take away 5 points");
+    expect(result.current.shown.points?.amount).toBe(-5);
   });
 
   it("keeps who was taken off when the card is drawn again", () => {
@@ -371,6 +409,60 @@ describe("a points card", () => {
   });
 });
 
+describe("a task card", () => {
+  const TASK = {
+    title: "Book the bus",
+    description: null,
+    due_date: "2026-12-11",
+    due_at: null,
+  };
+  const open = (over: object = {}) => {
+    const given = suggestion({ task: { ...TASK, ...over } });
+    return renderHook(() => useAskTaskCard({ suggestion: given, card })).result;
+  };
+
+  it("asks who it is for, and is not made until someone is", async () => {
+    const nobody = open();
+    expect(nobody.current).toMatchObject({
+      needsWho: true,
+      unmet: ACT_COPY.who_first,
+    });
+    await act(() => nobody.current.confirm());
+    expect(confirm).not.toHaveBeenCalled();
+    const given = open({ assignee_id: "a" });
+    expect(given.current).toMatchObject({ needsWho: false, unmet: null });
+    await act(() => given.current.confirm());
+    expect(confirm).toHaveBeenCalledWith({});
+  });
+
+  it("opens its form on the card as it stands, whoever it is for", () => {
+    expect(
+      open({
+        assignee_id: "a",
+        point_reward: 5,
+        proof_kind: "photo",
+        followed_by: "role:cab",
+      }).current.formSeed(),
+    ).toMatchObject({
+      title: "Book the bus",
+      assigneeIds: ["a"],
+      audience: null,
+      upForGrabs: false,
+      due: "2026-12-11",
+      pointReward: 5,
+      proofKind: "photo",
+      followedBy: "role:cab",
+    });
+    expect(
+      open({ audience: "someone", audience_role_id: "cab" }).current.formSeed(),
+    ).toMatchObject({
+      assigneeIds: [],
+      audience: { kind: "role", id: "cab" },
+      upForGrabs: true,
+    });
+  });
+});
+
 describe("an event card", () => {
   const open = (over: object = {}) => {
     const given = suggestion({ new_event: { ...EVENT, ...over } });
@@ -380,64 +472,52 @@ describe("an event card", () => {
     return { given, result };
   };
 
-  it("says its type, colour and when, the hours only once there is a time", () => {
-    const { result } = open();
-    expect(result.current).toMatchObject({
-      kind: "Cabinet meeting",
-      colour: "blue",
-      noTime: false,
-    });
-    expect(result.current.when).toContain(" · ");
-    const untimed = open({ timing: "time_tbd", event_type_id: null }).result;
-    expect(untimed.current).toMatchObject({
-      kind: ACT_COPY.card_event_title,
-      colour: null,
-      noTime: true,
-    });
-    expect(untimed.current.when).not.toContain(" · ");
-  });
-
   it("is not made while its time is still to be decided", async () => {
     const { result } = open({ timing: "time_tbd" });
-    expect(result.current.unmet).toBe(ACT_COPY.time_first);
+    expect(result.current).toMatchObject({
+      needsTime: true,
+      unmet: ACT_COPY.time_first,
+    });
     await act(() => result.current.confirm());
     expect(confirm).not.toHaveBeenCalled();
     expect(open().result.current.unmet).toBeNull();
   });
 
-  it("reads the members only for a card with an invite list, and counts them", () => {
-    open();
-    expect(state.listed).toHaveBeenLastCalledWith(false);
-    const { result } = open({
-      attendance: { everyone: "not_invited", roles: { cab: "required" } },
-    });
-    expect(state.listed).toHaveBeenLastCalledWith(true);
-    expect(result.current.invitees).toMatchObject({
-      roles: [{ id: "cab", name: "Cabinet" }],
-      people: ["a"],
-    });
-    expect(result.current.invitedLine).toContain("1");
-  });
-
-  it("says the server's line for an invite list that brings in nobody", () => {
-    const { result } = open({
-      attendance: { everyone: "not_invited", roles: { gone: "required" } },
-    });
-    expect(result.current.invitedLine).toBe("Nobody yet");
-  });
-
-  it("holds Confirm for points nobody said, then sends them, and seeds the form with them", async () => {
+  it("asks what coming is worth, and sends what is pressed", async () => {
     const { given, result } = open({ point_value: null });
-    expect(result.current.points.needed).toBe(true);
-    await act(() => result.current.confirm());
-    expect(confirm).not.toHaveBeenCalled();
-    expect(result.current.points.problem).not.toBeNull();
-    act(() => result.current.points.type("3"));
-    expect(result.current.points.problem).toBeNull();
+    expect(result.current.unmet).toBe(ACT_COPY.points_first);
+    expect(result.current.shown.new_event?.point_value).toBeNull();
+    expect(result.current.points?.choices.map(({ label }) => label)).toEqual([
+      "None",
+      "5",
+      "10",
+      "25",
+      "Other",
+    ]);
+    act(() => result.current.points?.pick("10"));
+    expect(result.current).toMatchObject({
+      unmet: null,
+      points: { picked: "10", field: null },
+      shown: { new_event: { point_value: 10 } },
+    });
     expect(result.current.formSeed()).toMatchObject({
       key: `ask:${given.id}`,
-      draft: { name: "Cabinet Meeting", pointsInput: "3" },
+      draft: { name: "Cabinet Meeting", pointsInput: "10" },
     });
+    await act(() => result.current.confirm());
+    expect(confirm).toHaveBeenCalledWith({ newEventPoints: 10 });
+  });
+
+  it("takes any other number typed, and says one it can't read by its field", async () => {
+    const { result } = open({ point_value: null });
+    act(() => result.current.points?.pick("other"));
+    expect(result.current.unmet).toBe(ACT_COPY.points_first);
+    act(() => result.current.points?.field?.type("lots"));
+    await act(() => result.current.confirm());
+    expect(confirm).not.toHaveBeenCalled();
+    expect(result.current.points?.field?.problem).not.toBeNull();
+    act(() => result.current.points?.field?.type("3"));
+    expect(result.current.points?.field?.problem).toBeNull();
     await act(() => result.current.confirm());
     expect(confirm).toHaveBeenCalledWith({ newEventPoints: 3 });
   });
@@ -462,12 +542,11 @@ describe("edits to an event on the calendar", () => {
     const { result } = renderHook(() =>
       useAskAgendaCard({ suggestion: given, card }),
     );
-    expect(result.current.itemsLabel).toBe(ACT_COPY.field_item);
     expect(result.current.choices).toHaveLength(2);
     await act(() => result.current.confirm());
     expect(confirm).toHaveBeenLastCalledWith({});
     act(() => result.current.pick("e-2"));
-    expect(result.current.picked?.line).toContain("Cabinet · ");
+    expect(result.current.shown.agenda_items.event_id).toBe("e-2");
     await act(() => result.current.confirm());
     expect(confirm).toHaveBeenLastCalledWith({ agendaEventId: "e-2" });
   });
@@ -484,8 +563,7 @@ describe("edits to an event on the calendar", () => {
       useAskAgendaCard({ suggestion: given, card }),
     );
     expect(result.current.choices).toBeNull();
-    expect(result.current.picked?.id).toBe("e-1");
-    expect(result.current.itemsLabel).toBe(ACT_COPY.field_items);
+    expect(result.current.pickedId).toBe("e-1");
   });
 
   it("sends which meetings change only for an event that repeats", async () => {
@@ -498,6 +576,7 @@ describe("edits to an event on the calendar", () => {
       ).result;
     };
     const once = draw(false);
+    expect(once.current.scope).toBeNull();
     await act(() => once.current.confirm());
     expect(confirm).toHaveBeenLastCalledWith({});
     const series = draw(true);

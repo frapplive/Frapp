@@ -52,6 +52,12 @@ const pdf = vi.hoisted(() => ({
   releaseCanvas: vi.fn(),
 }));
 
+vi.mock("@repo/hooks/use-backwork", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-backwork")>()),
+  ...(await import("@repo/hooks/resources-fixtures")).backworkMocks({
+    backwork: [],
+  }),
+}));
 vi.mock("@repo/hooks/chapter-gates", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/chapter-gates")>()),
   useChatOnly: () => false,

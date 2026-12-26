@@ -339,6 +339,29 @@ export function formatChangedDay(
   return at.toLocaleDateString(undefined, { month: "long", year: "numeric" });
 }
 
+/** A day as a ticket's stub writes it: `"Dec"` over `"19"`. */
+export function formatDayStub(value: unknown): { month: string; date: string } {
+  const at = toDate(value);
+  if (!at) return { month: "", date: "" };
+  return {
+    month: at.toLocaleDateString(undefined, { month: "short" }),
+    date: String(at.getDate()),
+  };
+}
+
+/** The month a list's rows stand under: `"December"`, `"December 2025"`. */
+export function formatMonthHeading(
+  value: unknown,
+  now: Date = new Date(),
+): string | null {
+  const at = toDate(value);
+  if (!at) return null;
+  return at.toLocaleDateString(undefined, {
+    month: "long",
+    ...(sameYear(at, now) ? {} : { year: "numeric" }),
+  });
+}
+
 /**
  * A list's day heading, written out: `"Today"`, `"Tomorrow"`, `"Yesterday"`,
  * the weekday within the coming week (`"Sunday"`), otherwise the month and

@@ -154,7 +154,8 @@ vi.mock("@/lib/chat/last-channel", () => ({
 }));
 
 import { BAR_WORDS, SEARCH_WORDS } from "@repo/validation";
-import { size } from "@repo/theme/phone";
+
+import { ASK_SUGGESTION } from "@/frapp/ask/ask-start";
 import { ShellPanel } from "@/frapp/shell/shell-panel";
 import { FrappUi } from "@/frapp/ui/provider";
 import { pressNames } from "@/test/press-names";
@@ -289,7 +290,7 @@ describe("the bar's open panel", () => {
         (node) =>
           typeof node.type === "string" &&
           (flatStyle(node.props.style) as ViewStyle)?.minHeight ===
-            3 * size.rowCompact,
+            3 * ASK_SUGGESTION,
       );
     expect(room()).toHaveLength(1);
     // One arrived where three might have: the room stays.

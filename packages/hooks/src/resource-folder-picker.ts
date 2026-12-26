@@ -29,9 +29,9 @@ export type PickerFolder = {
 
 /** One place to put a file: a folder by its full name, or the top (`null`). */
 export type FolderChoice = {
-  /** The folder's full name, or `null` for the top of Documents. */
+  /** The folder's full name, or `null` for the top of Resources. */
   name: string | null;
-  /** Its own part ("Flyers"), or "Top of Documents". */
+  /** Its own part ("Flyers"), or "Top of Resources". */
   label: string;
   /** The path above it ("Rush"), or null at the first level and the top. */
   path: string | null;

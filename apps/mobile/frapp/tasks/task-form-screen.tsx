@@ -120,28 +120,34 @@ export function NewTaskScreen({
 export type SuggestionTaskSeed = TaskFormSeed;
 
 /**
- * Change before creating, from a suggested task's card on a meeting's
- * screen (`spec/behavior/meetings.md` § Suggested tasks: "on the phone
- * either opens the task form on the suggestion"), by
- * `useSuggestionTaskForm`.
+ * Change before creating, from a suggested task's card: a meeting's
+ * (`spec/behavior/meetings.md` § Suggested tasks) or Frapp Intelligence's,
+ * by `useSuggestionTaskForm`.
  */
 export function SuggestionTaskScreen({
   seed,
+  mode,
+  openWho = false,
   onClose,
   onCreate,
 }: {
   seed: SuggestionTaskSeed;
+  /** Whose suggestion it is (`useSuggestionTaskForm`). */
+  mode?: "ask";
+  /** Opens on whom it is for: the card asked, and Pick someone was pressed. */
+  openWho?: boolean;
   onClose: () => void;
   /** Accepts the suggestion with these fields; throws when refused. */
   onCreate: (task: TaskSuggestionEdits) => Promise<void>;
 }) {
   const form = useSuggestionTaskForm(useTaskFormKit(), {
     seed,
+    mode,
     accept: onCreate,
     onClose,
     onCreated: onClose,
   });
-  return <TaskFormFrame form={form} />;
+  return <TaskFormFrame form={form} openWho={openWho} />;
 }
 
 /** Make a task from posted minutes' Not tasks row (`useActionItemTaskForm`). */
@@ -292,8 +298,11 @@ function EditPostingScreen({
 function TaskFormFrame({
   form,
   question,
+  openWho = false,
 }: {
   form: TaskFormModel;
+  /** Opens with the people picker showing. */
+  openWho?: boolean;
   /** Edit's series question, drawn over the form. */
   question?: ReactNode;
 }) {
@@ -401,6 +410,7 @@ function TaskFormFrame({
               title={TASK_FORM_LABELS.people}
               value={who}
               placeholder={TASK_FORM_LABELS.addPeople}
+              startOpen={openWho}
             >
               <WhoFinder
                 peopleOnly={!rows.peopleSets}

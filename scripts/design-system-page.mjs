@@ -338,6 +338,8 @@ const KNOWN_GROUPS = [
   "float",
   "scrollbar",
   "typingDots",
+  "crestBreath",
+  "askLight",
   "emptyPiece",
 ];
 /** The `size` keys the page lists as Phone: the one bar at its foot. */
@@ -353,8 +355,8 @@ const PHONE_SIZES = new Set([
   "tileShort",
   "tileEmpty",
 ]);
-/** The `size` keys the page lists as Paper: a ticket's and a task card's sizes. */
-const isPaperSize = (key) => /^(ticket|task|wall)/.test(key);
+/** The `size` keys the page lists as Paper: a ticket's, a card's and a tile's sizes. */
+const isPaperSize = (key) => /^(ticket|task|wall|classCard|fileTile)/.test(key);
 /**
  * The `size` keys the page lists as Layout: the window, its panes, the
  * floating layers' and a row's picker's widths, the photo viewer's side zones,
@@ -712,6 +714,8 @@ function buildMotionGlassWash({ tokens, comments, cssVars, stamp }) {
     float,
     scrollbar,
     typingDots,
+    crestBreath,
+    askLight,
     emptyPiece,
   } = tokens;
   // A wash blob is a colour at an opacity; a phone blob names one of those by
@@ -779,6 +783,34 @@ function buildMotionGlassWash({ tokens, comments, cssVars, stamp }) {
         `\`typingDots.${key}\``,
         shown(value),
         note("typingDots", key),
+      ]),
+    ),
+    "",
+    "## Frapp's light",
+    "",
+    comments.crestBreath.leadBlock,
+    "",
+    table(
+      ["Token", "Value", "For"],
+      Object.entries(crestBreath).map(([key, value]) => [
+        `\`crestBreath.${key}\``,
+        shown(value),
+        note("crestBreath", key),
+      ]),
+    ),
+    "",
+    comments.askLight.leadBlock,
+    "",
+    table(
+      ["Token", "Value", "For"],
+      Object.entries(askLight).map(([key, value]) => [
+        `\`askLight.${key}\``,
+        key === "strength"
+          ? Object.entries(value)
+              .map(([when, strength]) => `${when} \`${strength}\``)
+              .join(", ")
+          : shown(value),
+        note("askLight", key),
       ]),
     ),
     "",

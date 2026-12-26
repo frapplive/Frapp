@@ -161,7 +161,7 @@ vi.mock("../minutes/minutes-readers", () => ({
   MinutesReadersChip: ({ meeting }: { meeting: { id: string } }) => (
     <span data-testid="readers-chip">{meeting.id}</span>
   ),
-  MinutesReadersOnPaper: ({ view }: { view: { name: string } }) => (
+  MinutesReadersOnTicket: ({ view }: { view: { name: string } }) => (
     <span data-testid="readers-chip">{view.name}</span>
   ),
 }));

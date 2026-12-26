@@ -172,7 +172,7 @@ describe("new-look phone screens (#7609)", () => {
    * here or in its row's `ids`, so no id slips past the screen check.
    */
   const NOT_IDS: Record<string, readonly string[]> = {
-    "/documents": ["type", "panel", "view"],
+    "/documents": ["type", "panel", "view", "class"],
     "/events": [
       "day",
       "edit",
@@ -261,6 +261,10 @@ describe("new-look phone screens (#7609)", () => {
     [`/members?tab=alumni&member=${ID}`, `/member?member=${ID}`],
     ["/members?tab=alumni", "/directory?list=alumni"],
     ["/documents?view=backwork", "/resources?view=backwork"],
+    [
+      "/documents?view=backwork&class=MATH+2010",
+      "/resources?view=backwork&class=MATH%202010",
+    ],
     [`/rush?prospect=${ID}`, `/prospect?prospect=${ID}`],
     [`/rush?vote=${ID}`, `/bid-vote?vote=${ID}`],
     ["/profile", "/profile"],

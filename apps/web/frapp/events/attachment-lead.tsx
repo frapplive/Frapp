@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import type { FileKind } from "@repo/hooks/document-library";
 import type { FrappLinkKind } from "@repo/validation";
-import { FILE_KIND_ICONS } from "../resources/resource-rows";
+import { FileLead } from "../resources/resource-rows";
 import { Face } from "../ui/face";
 import { S } from "../ui/symbol";
 
@@ -22,13 +22,16 @@ export function AttachmentLead({
 }: {
   kind: FrappLinkKind;
   file: FileKind | null;
+  /** `small` in a line of controls, where a file is its symbol. */
   size?: "small" | "base";
 }) {
-  return (
+  return file && size === "base" ? (
+    <FileLead kind={file} />
+  ) : (
     <span aria-hidden="true" className="fr:flex fr:shrink-0">
       <Face name={null} shape="thing" size={size}>
         <span className="fr:grid fr:place-items-center fr:[&>svg]:size-icon-small">
-          {file ? FILE_KIND_ICONS[file] : KIND_ICONS[kind]}
+          {KIND_ICONS[kind]}
         </span>
       </Face>
     </span>

@@ -355,6 +355,8 @@ export interface AskThreadView extends Omit<
   ask: (question: string, options?: AskOptions) => Promise<void>;
   /** Asks a turn's question again in its place. */
   retry: (id: string, options?: AskOptions) => Promise<void>;
+  /** Stops the question being answered. */
+  stop: () => void;
   /** The chat it is kept in on the server, or null before the first one. */
   conversationId: string | null;
   /**
@@ -395,6 +397,7 @@ export function useAsk(key: string): AskThreadView {
       ask: (question: string, options?: AskOptions) =>
         ask(key, question, options),
       retry,
+      stop: () => store.stop(key),
       setProposal: actions.setProposal,
       resolveProposal: actions.resolveProposal,
       resolveCard: actions.resolveCard,

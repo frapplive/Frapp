@@ -22,6 +22,9 @@
     min-height: var(--fr-spacing-7);
     padding-left: var(--fr-spacing-2_5);
   }
+  .ui-paper-chip-frame:where(.ui-paper-chip-frame--on-ticket) {
+    background-color: var(--fr-color-paper-label-night);
+  }
   .ui-paper-chip-frame:where(.ui-paper-chip-frame--picked-plain) {
     background-color: var(--fr-color-ticket-stub-plain);
   }
@@ -134,5 +137,8 @@
     font-weight: var(--fr-text-label--font-weight);
     font-weight: var(--fr-font-weight-semibold);
     color: var(--fr-color-paper-ink);
+  }
+  .ui-paper-chip-word:where(.ui-paper-chip-word--on-ticket) {
+    color: var(--fr-color-paper-ink-light);
   }
 }

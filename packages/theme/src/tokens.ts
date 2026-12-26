@@ -205,12 +205,14 @@ export const color = {
   /** Frapp's own gold, only where Frapp speaks as itself. */
   houseGold: "#e7c86b",
   /**
-   * An answer Frapp drew in a channel for its asker alone (R11Channel,
-   * R11Phones frame 5; #7370): a dashed line of the house gold and a faint
-   * wash of it, so "only you" reads before a word of it does.
+   * Its edge round what Frapp says (#9151): a private answer in a channel and
+   * the field Frapp's team writes in, and, stronger, round what it offers to
+   * make and is waiting on a yes for.
    */
   houseGoldLine: "rgba(231, 200, 107, 0.34)",
-  houseGoldPrivate: "rgba(231, 200, 107, 0.05)",
+  houseGoldEdge: "rgba(231, 200, 107, 0.55)",
+  /** Behind a source's number in an answer. */
+  houseGoldWash: "rgba(231, 200, 107, 0.16)",
 
   /**
    * A lit window: the moved-in tile, and your face over your devices. Warm
@@ -464,6 +466,11 @@ export const size = {
    * (#7947): a dot, read at a timer's size.
    */
   liveDot: 12,
+  /**
+   * The square on Stop: a recording's words (Paul, 2026-12-14), and a question
+   * Frapp Intelligence is answering.
+   */
+  stopMark: 12,
   /**
    * Who is typing (the typing row): each of its three dots. The pill they
    * pulse in is a chip's height.
@@ -752,6 +759,13 @@ export const size = {
   ticketTearNext: 20,
   ticketPicture: 78,
   ticketPictureNext: 98,
+  /** A meeting's ticket (`packages/ui/src/day-ticket`), its date on the stub. */
+  ticketDay: 72,
+  /** One saying three things, each on a line of its own. */
+  ticketDayTall: 136,
+  ticketDayStub: 68,
+  /** The column a list of them keeps to on a wide page. */
+  ticketColumn: 680,
   /**
    * An opened ticket (`packages/ui/src/event-ticket`): its colored end down to
    * the line it tears along, the thing drawn there, and what its name leaves
@@ -771,6 +785,18 @@ export const size = {
   taskStub: 56,
   taskStubSmall: 36,
   taskTake: 76,
+  /** A class's card (`packages/ui/src/class-card`), and one in a row of them. */
+  classCard: 104,
+  classCardWide: 148,
+  /** What a file is, before its name (`packages/ui/src/file-tile`). */
+  fileTile: 36,
+  fileTileTall: 44,
+  /**
+   * The light behind Frapp's crest (`packages/ui/src/crest`): beside a line of
+   * words, and behind the large one over the greeting.
+   */
+  crestGlow: 48,
+  crestGlowLarge: 150,
   /** One of the four statuses you pick from (the phone's Status). */
   statusChoice: 92,
   /**
@@ -919,6 +945,8 @@ export const container = {
    * them the day was cut to a word a line.
    */
   answersFold: 240,
+  /** Backwork's classes go three across from this wide, two below it. */
+  threeUp: 400,
   /** A ticket: a long name fits on one line from here. */
   ticketWide: 560,
   /** A ticket too narrow for its picture beside its words. */
@@ -1089,6 +1117,10 @@ export const type = {
   /** The hour on a ticket's stub, and on the stub of the one coming up. */
   hour: { size: 24, lineHeight: 26, weight: "bold", tracking: -0.045 },
   hourLarge: { size: 36, lineHeight: 40, weight: "bold", tracking: -0.045 },
+  /** The date on a meeting's stub. */
+  date: { size: 28, lineHeight: 30, weight: "bold", tracking: -0.035 },
+  /** What Frapp Intelligence says: a page to read, not a line in a chat. */
+  answer: { size: 17, lineHeight: 26, weight: "regular", tracking: 0 },
   /** A file's or a card's name, a figure. */
   title: { size: 17, lineHeight: 24, weight: "semibold", tracking: 0 },
   /** A row's title on the phone. */
@@ -1163,7 +1195,7 @@ export const composerAnatomy = {
    * The phone's, while it listens: the square on Stop, and the space that
    * keeps Stop apart from Send (Paul, 2026-12-14: "they look like they touch").
    */
-  stopMark: 12,
+  stopMark: size.stopMark,
   stopApart: space[2],
   /** Between the lines over the box. */
   lines: space[2],
@@ -1292,8 +1324,8 @@ export function replyElbow(from: number, to: number) {
  * Shadows. A pane has none: it floats by the gap around it, its line and its
  * luminance. A layer above the page casts one, as the boards draw it, and so
  * does a slip of paper lying on it (`paper`): a soft, dark, downward shadow,
- * never a glow. The one exception is a lit window's light (`roomGlow`, #6559),
- * which sits on the page.
+ * never a glow. What gives off light instead: a lit window (`roomGlow`, #6559)
+ * and Frapp Intelligence, round where it is asked and what it offers (#9151).
  */
 export type Shadow = {
   /** Downward offset and blur radius, then the shadow's colour. */
@@ -1315,9 +1347,12 @@ export const shadow = {
   cardWaiting: { y: 14, blur: 34, color: "rgba(0, 0, 0, 0.55)" },
   /**
    * Not a shadow but light: the glow a lit window throws round it (#6559).
-   * The only one that sits on the page itself.
    */
   roomGlow: { y: 0, blur: 16, color: "rgba(255, 196, 120, 0.16)" },
+  /** Frapp's gold, round the field it is asked in and its answer in a channel. */
+  askGlow: { y: 0, blur: 32, color: "rgba(231, 200, 107, 0.13)" },
+  /** And round what it offers to make. */
+  offerGlow: { y: 0, blur: 26, color: "rgba(231, 200, 107, 0.2)" },
 } as const satisfies Record<string, Shadow>;
 
 export type ShadowToken = keyof typeof shadow;
@@ -1756,6 +1791,36 @@ export const typingDots = {
   still: 0.7,
 } as const;
 
+/**
+ * Frapp's own light while it thinks (Paul, 2026-12-26: it should feel like an
+ * AI agent): the glow behind its crest breathes. It holds still under reduced
+ * motion.
+ */
+export const crestBreath = {
+  /** One breath, out and back, in ms. */
+  loop: 1800,
+  /** How dim and how small it is between breaths. */
+  dim: 0.35,
+  small: 0.8,
+} as const;
+
+/**
+ * The gold light at the foot of a conversation with Frapp Intelligence, rising
+ * from under where it is asked: brightest before the first question, and while
+ * it thinks. The numbers are shares of the page's width and height.
+ */
+export const askLight = {
+  /** Half its width and height, and how far down the page its middle is. */
+  across: 1.3,
+  up: 0.46,
+  middle: 1.08,
+  /** Where it has faded out, along its own reach. */
+  gone: 0.72,
+  /** How strong it is at its middle, by what the conversation is doing. */
+  strength: { start: 0.34, thinking: 0.3, rest: 0.15 },
+} as const;
+export type AskLight = keyof typeof askLight.strength;
+
 /* -------------------------------------------------------------------------- */
 /* What the browser or the system draws                                       */
 /* -------------------------------------------------------------------------- */
@@ -1820,6 +1885,8 @@ export const tokens = {
   float,
   scrollbar,
   typingDots,
+  crestBreath,
+  askLight,
   emptyPiece,
 } as const;
 

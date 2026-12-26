@@ -174,9 +174,9 @@ type RowProps = {
    */
   metaTint?: string | null;
   /**
-   * A planned second line under the meta, cut to one line: what a meeting's
-   * minutes said (#5680), as web's `detail`. A line of its own, never a
-   * wrapped meta, so a long name never breaks the row. Most rows have none.
+   * A planned second line under the meta, cut to one line: when an
+   * invitation was sent. A line of its own, never a wrapped meta, so a long
+   * name never breaks the row. Most rows have none.
    */
   detail?: string;
   /**

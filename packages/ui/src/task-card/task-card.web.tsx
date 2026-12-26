@@ -1,7 +1,9 @@
 import type { ReactNode } from "react";
 import { TickBox } from "../box/box.web";
+import { Details } from "../detail/detail.web";
 import { Labels } from "../label/label.web";
 import { webLook } from "../look/web";
+import { Take } from "../take/take.web";
 import type { TaskCardLook } from "./task-card.look";
 import {
   GLYPHS,
@@ -19,9 +21,9 @@ const TITLE_CLASS = "fr:line-clamp-3 fr:text-balance";
 
 /** What waits on somebody, as a card. What a press does is the caller's. */
 export function TaskCard(props: TaskCardProps) {
-  const { box, lead, title, line, take, end } = props;
+  const { box, lead, title, line, details, take, end } = props;
   const picks = taskCardPicks(props);
-  const { size, state, corner, button } = picks;
+  const { size, state, corner } = picks;
   return (
     <span className={uiClass("frame", { size })}>
       <span className={uiClass("stub", { size })}>
@@ -43,13 +45,10 @@ export function TaskCard(props: TaskCardProps) {
               {line}
             </span>
           ) : null}
+          {details?.length ? <Details details={details} /> : null}
         </span>
         {end ? <span className={uiClass("end")}>{end}</span> : null}
-        {take ? (
-          <span aria-hidden="true" className={uiClass("take", { button })}>
-            <span className={uiClass("takeWord")}>{take}</span>
-          </span>
-        ) : null}
+        {take ? <Take word={take} held={props.held} /> : null}
       </span>
     </span>
   );

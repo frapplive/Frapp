@@ -68,7 +68,7 @@ describe("what an opened ticket looks like", () => {
       ).toBeGreaterThanOrEqual(AA_NORMAL);
   });
 
-  it("has every other word readable on both ends of its sheet", () => {
+  it("has every other word readable on every type's color in the dark", () => {
     const full = {
       ...COMING,
       count: { words: "14 of 23 here" },
@@ -79,11 +79,11 @@ describe("what an opened ticket looks like", () => {
       ...(["day", "time", "place", "countWords"] as const),
       ...(["markWord", "about", "footWords"] as const),
     ])
-      for (const side of [paper.sheet, paper.sheetEnd])
+      for (const { near } of Object.values(ticket))
         expect(
           contrastRatio(
             parseHex(seen(full, part).color as string)!,
-            parseHex(side)!,
+            parseHex(near)!,
           ),
           part,
         ).toBeGreaterThanOrEqual(AA_NORMAL);

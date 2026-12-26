@@ -10,7 +10,7 @@ import type {
 import { ACT_COPY, ASK_CARDS_COPY } from "@repo/validation";
 
 /**
- * Ask's cards on the phone (cutover 3E7, #7368; R11Phones, R15Ask): web's
+ * What Frapp Intelligence offers to make, on the phone: web's
  * `ask-card.spec.tsx` for the same states, and where Edit goes here: New
  * event's and New task's own screens, over the conversation.
  */
@@ -95,6 +95,11 @@ vi.mock("@repo/hooks/use-who-directory", async () => {
     }),
   };
 });
+// An event its form made is read back from the calendar.
+vi.mock("@repo/hooks/shared-event", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/shared-event")>()),
+  useEventAsPosted: () => ({ event: null, gone: false }),
+}));
 vi.mock("@repo/hooks/use-ask-cards", () => ({
   useAskCards: () => ({
     ends: new Map(),
@@ -189,6 +194,7 @@ vi.mock("../tasks/task-form-screen", async () => {
   const { Text } = await import("react-native");
   return {
     SuggestionTaskScreen: ({
+      openWho,
       seed,
       onCreate,
     }: {
@@ -199,9 +205,11 @@ vi.mock("../tasks/task-form-screen", async () => {
         pointReward?: number | null;
         proofKind?: string | null;
       };
+      openWho?: boolean;
       onCreate: (edits: object) => Promise<void>;
     }) => (
       <>
+        {openWho ? <Text>Who is open</Text> : null}
         <Text>{`Task form: ${seed.title}, ${seed.assigneeIds.join(" ")}, ${seed.recurrenceRule ?? "once"}, ${seed.pointReward ?? 0} points, proof ${seed.proofKind ?? "none"}`}</Text>
         <Text
           accessibilityLabel="Form create"
@@ -215,13 +223,12 @@ vi.mock("../tasks/task-form-screen", async () => {
 });
 
 import { forgetAskCard } from "@repo/hooks";
+import { TaskCard } from "@repo/ui/phone/task-card";
+import { Ticket } from "@repo/ui/phone/ticket";
 import { screenText } from "@/test/screen-text";
 import { FrappUi } from "../ui/provider";
-import {
-  AskAnswerCards,
-  AskCardFormsProvider,
-  AskProposalCard,
-} from "./ask-card";
+import { AskAnswerCards, AskProposalCard } from "./ask-card";
+import { AskCardForms } from "./ask-card-forms";
 
 type Event = NonNullable<AiSuggestion["new_event"]>;
 type Task = NonNullable<AiSuggestion["task"]>;
@@ -283,17 +290,13 @@ function Turn({ proposal }: { proposal: ActResponse }) {
   const [resolution, setResolution] = useState<AskProposalResolution | null>(
     null,
   );
-  const [form, setForm] = useState<ReactNode>(null);
   return (
-    <AskCardFormsProvider value={{ open: setForm, close: () => setForm(null) }}>
-      {form}
-      <AskProposalCard
-        proposal={proposal}
-        resolution={resolution}
-        onProposal={() => undefined}
-        onResolved={setResolution}
-      />
-    </AskCardFormsProvider>
+    <AskProposalCard
+      proposal={proposal}
+      resolution={resolution}
+      onProposal={() => undefined}
+      onResolved={setResolution}
+    />
   );
 }
 
@@ -307,7 +310,11 @@ afterEach(() => {
 
 function draw(node: ReactNode) {
   act(() => {
-    tree = create(<FrappUi>{node}</FrappUi>);
+    tree = create(
+      <FrappUi>
+        <AskCardForms>{node}</AskCardForms>
+      </FrappUi>,
+    );
   });
 }
 
@@ -324,7 +331,7 @@ async function press(label: string) {
     target.props.onPress?.({ nativeEvent: { pageX: 0, pageY: 0 } });
   });
 }
-const fold = () => tree!.root.findAllByProps({ testID: "ask-card-fold" });
+const ended = () => tree!.root.findAllByProps({ testID: "ask-card-ended" });
 
 beforeEach(() => {
   pointWords.current = { point: "point", points: "points" };
@@ -345,7 +352,7 @@ describe("Ask's edits to an event on the phone (#7997)", () => {
     end_date: null,
   };
 
-  it("adds the item to the one event it fits, and folds to a line naming it", async () => {
+  it("adds the item to the one event it fits, and stays, saying so", async () => {
     draw(
       <Turn
         proposal={proposed({
@@ -358,10 +365,10 @@ describe("Ask's edits to an event on the phone (#7997)", () => {
       />,
     );
     expect(words()).toContain("Third floor bathroom fan");
-    expect(words()).toContain("Work Week Day 1 · ");
+    expect(words()).toContain("Work Week Day 1");
     await press(ACT_COPY.add_to_agenda);
     expect(state.accept).toHaveBeenCalledWith({ id: "s-1" });
-    expect(fold()).toHaveLength(1);
+    expect(ended()).toHaveLength(1);
     expect(words()).toContain(ACT_COPY.done_agenda);
   });
 
@@ -397,21 +404,22 @@ describe("Ask's edits to an event on the phone (#7997)", () => {
 });
 
 describe("an event card on the phone", () => {
-  it("reads as its type, its name, where, and who the role brings in", () => {
+  it("is the event's ticket, with its type and who the role brings in", () => {
     draw(<Turn proposal={proposed({ new_event: EVENT })} />);
+    expect(tree!.root.findAllByType(Ticket)).toHaveLength(1);
     expect(words()).toContain("Cabinet meeting");
     expect(words()).toContain("Chapter room");
     expect(words()).toContain("Cabinet");
-    expect(words()).toContain("2 people, all required");
+    expect(words()).toContain("Cabinet required · 2 people");
   });
 
-  it("folds to its green-check line once created, and its name opens the event", async () => {
+  it("keeps its ticket once created, says who heard, and opens the event", async () => {
     state.accept.mockResolvedValue({ result: { id: "e-1" } });
     draw(<Turn proposal={proposed({ new_event: EVENT })} />);
     await press(ACT_COPY.create_event);
     expect(state.accept).toHaveBeenCalledWith({ id: "s-1" });
-    expect(fold()).not.toHaveLength(0);
-    expect(words()).toContain(ACT_COPY.done_event);
+    expect(ended()).not.toHaveLength(0);
+    expect(words()).toContain(ACT_COPY.created);
     const link = tree!.root.findAll(
       (node) =>
         typeof node.type === "string" &&
@@ -421,7 +429,7 @@ describe("an event card on the phone", () => {
     expect(state.navigate).toHaveBeenCalledWith(expect.stringContaining("e-1"));
   });
 
-  it("with no time, says Add a time and holds Create event (R15Ask)", async () => {
+  it("with no time, asks for one and holds Create event", async () => {
     draw(
       <Turn
         proposal={proposed({
@@ -429,9 +437,31 @@ describe("an event card on the phone", () => {
         })}
       />,
     );
-    expect(words()).toContain(ACT_COPY.add_time);
+    expect(words()).toContain(ACT_COPY.ask_time);
     await press(ACT_COPY.create_event);
     expect(state.accept).not.toHaveBeenCalled();
+    await press(ACT_COPY.add_time);
+    expect(words()).toContain("Event form: Cabinet Meeting, ask:s-1");
+  });
+
+  it("asks how many points where nobody said, and sends the pick", async () => {
+    draw(
+      <Turn
+        proposal={proposed({
+          new_event: { ...EVENT, point_value: null } as Event,
+        })}
+      />,
+    );
+    expect(words()).toContain(ACT_COPY.ask_points);
+    await press(ACT_COPY.create_event);
+    expect(state.accept).not.toHaveBeenCalled();
+    await press("10");
+    expect(words()).toContain("10 points");
+    await press(ACT_COPY.create_event);
+    expect(state.accept).toHaveBeenCalledWith({
+      id: "s-1",
+      newEventPoints: 10,
+    });
   });
 
   it("opens New event over the conversation on Edit, seeded from the card, and its Create is the confirm", async () => {
@@ -443,7 +473,7 @@ describe("an event card on the phone", () => {
       id: "s-1",
       newEventId: "e-made",
     });
-    expect(words()).toContain(ACT_COPY.done_event);
+    expect(words()).toContain(ACT_COPY.created);
   });
 });
 
@@ -453,7 +483,7 @@ describe("a task card on the phone", () => {
     expect(words()).toContain("Jordan Ellis");
     await press(ACT_COPY.create_task);
     expect(state.accept).toHaveBeenCalledWith({ id: "s-1" });
-    expect(words()).toContain(ACT_COPY.done_task);
+    expect(words()).toContain("Created. Jordan has been notified.");
   });
 
   it("opens New task on the card on Edit, its repeat set (#6692), and its Create is the confirm", async () => {
@@ -480,12 +510,15 @@ describe("a task card on the phone", () => {
     });
   });
 
-  it("opens the form when nobody is named yet, rather than creating", async () => {
+  it("asks who it is for when nobody is named, rather than creating", async () => {
     draw(
       <Turn proposal={proposed({ task: { ...TASK, assignee_id: null } })} />,
     );
     await press(ACT_COPY.create_task);
     expect(state.accept).not.toHaveBeenCalled();
+    expect(words()).toContain(ACT_COPY.ask_who);
+    await press(ACT_COPY.pick_someone);
+    expect(words()).toContain("Who is open");
     expect(words()).toContain("Task form: Book the formal bus");
   });
 });
@@ -515,7 +548,7 @@ describe("a points card on the phone", () => {
 });
 
 describe("how a card ends on the phone", () => {
-  it("folds a dismissed card to its struck line, from the ···", async () => {
+  it("folds a dismissed card to one line, from the ⋯", async () => {
     draw(<Turn proposal={proposed({ task: TASK })} />);
     await press("More for Book the formal bus");
     const dismiss = tree!.root.findAll(
@@ -527,14 +560,8 @@ describe("how a card ends on the phone", () => {
     await act(async () => dismiss!.props.onPress?.());
     expect(state.dismiss).toHaveBeenCalledWith("s-1");
     expect(words()).toContain(ACT_COPY.cancelled);
-    const struck = tree!.root.findAll(
-      (node) =>
-        typeof node.type === "string" &&
-        node.props.children === "Book the formal bus",
-    );
-    expect(JSON.stringify(struck.map((node) => node.props.style))).toContain(
-      "line-through",
-    );
+    expect(words()).toContain("Book the formal bus");
+    expect(tree!.root.findAllByType(TaskCard)).toHaveLength(0);
   });
 
   it("brings the card back when the opened form is cancelled", async () => {
@@ -616,7 +643,7 @@ describe("how a card ends on the phone", () => {
         line: ACT_COPY.refused_confirm["ai.suggestion.incomplete"],
       }),
     );
-    expect(fold()).toHaveLength(0);
+    expect(ended()).toHaveLength(0);
   });
 
   it("says what was left unsaid", () => {
@@ -663,7 +690,7 @@ describe("AskAnswerCards on the phone", () => {
     );
   });
 
-  it("folds each of a two-card answer's missing cards with what became of it (#7740)", () => {
+  it("says of each of a two-card answer's missing cards what became of it (#7740)", () => {
     state.cards = {
       byId: new Map(),
       settled: true,

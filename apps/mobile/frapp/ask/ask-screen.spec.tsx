@@ -29,11 +29,13 @@ const state = vi.hoisted(() => ({
   suggestions: [] as AskSuggestion[],
   consent: { answer: "yes" } as { answer: string | null } | null,
   ask: vi.fn<(question: string, options?: object) => Promise<void>>(),
+  stop: vi.fn(),
   retry: vi.fn<(id: string, options?: object) => Promise<void>>(),
   /** The thread on screen, as `useAsk` answers it. */
   title: null as string | null,
   from: null as { kind: "event" | "task" | "channel"; id: string } | null,
   reading: "ready" as "ready" | "loading" | "failed" | "gone",
+  offline: false,
   readAgain: vi.fn<() => void>(),
   startThread: vi.fn<() => string>(),
   drafts: new Map<string, string>(),
@@ -109,6 +111,9 @@ vi.mock("@/frapp/ui/copy", async () => {
 vi.mock("@/lib/ai/availability", () => ({
   useAiSurfaces: () => ({ askAccess: state.access }),
 }));
+vi.mock("@/lib/connection/use-connection", () => ({
+  useConnection: () => ({ isOffline: state.offline }),
+}));
 vi.mock("@/lib/auth-session", () => ({
   useAuthSession: () => ({ userId: "user-1", chapterId: "chapter-1" }),
 }));
@@ -120,9 +125,14 @@ vi.mock("@repo/hooks/use-ask-feedback", () => ({
     giveReason: () => undefined,
   }),
 }));
+vi.mock("@repo/hooks/use-members", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-members")>()),
+  useMemberDisplayNames: () => ({ nameFor: () => null }),
+}));
 vi.mock("@repo/hooks/use-user", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/use-user")>()),
   useMyPermissions: () => ({ data: { permissions: state.permissions } }),
+  useViewerUserId: () => "me",
 }));
 vi.mock("@repo/hooks/use-chat", () => ({
   useChannels: () => ({ data: [{ id: "c-gen", name: "general" }] }),
@@ -177,6 +187,7 @@ vi.mock("@repo/hooks", async () => ({
     working: state.working,
     ask: state.ask,
     retry: state.retry,
+    stop: state.stop,
     title: state.title,
     from: state.from,
     reading: state.reading,
@@ -241,6 +252,7 @@ import {
   AI_REPORT_COPY,
   ASK_ATTACH_COPY,
   ASK_COPY,
+  OFFLINE_WORD,
   ASK_EFFORT_COPY,
   ASK_FEEDBACK_COPY,
   ASK_SOURCE_OPEN_FAILED,
@@ -599,16 +611,48 @@ describe("Frapp Intelligence on the phone (3E5)", () => {
     });
   });
 
-  it("holds Send with its reason while a question is answered", async () => {
+  it("holds Send while offline, with the words kept", async () => {
+    state.offline = true;
+    try {
+      await draw();
+      await act(async () => field().props.onChangeText("When is formal?"));
+      await press(ASK_COPY.send);
+      expect(state.ask).not.toHaveBeenCalled();
+      expect(words()).toContain(OFFLINE_WORD);
+      expect(field().props.value).toBe("When is formal?");
+    } finally {
+      state.offline = false;
+    }
+  });
+
+  it("keeps what was written before a question was stopped, over Try again", async () => {
+    state.exchanges = [
+      turn({
+        phase: "failed",
+        answer: null,
+        preview: "Formal moved",
+        failure: { message: ASK_COPY.stopped, retryable: true },
+      }),
+    ];
+    await draw();
+    expect(words()).toMatch(
+      new RegExp(
+        `Formal moved.*${ASK_COPY.stopped}.*${ASK_COPY.try_again}`,
+        "s",
+      ),
+    );
+  });
+
+  it("offers Stop in Send's place while a question is answered", async () => {
     state.working = true;
     state.exchanges = [
       turn({ phase: "working", answer: null, thoughtMs: undefined }),
     ];
     await draw();
     await act(async () => field().props.onChangeText("and then?"));
-    const [send] = labelled(ASK_COPY.send);
-    expect(send!.props.accessibilityHint).toBe(ASK_COPY.still_answering_word);
-    await press(ASK_COPY.send);
+    expect(labelled(ASK_COPY.send)).toHaveLength(0);
+    await press(ASK_COPY.stop);
+    expect(state.stop).toHaveBeenCalledOnce();
     expect(state.ask).not.toHaveBeenCalled();
   });
 
@@ -901,7 +945,7 @@ describe("Frapp Intelligence on the phone (3E5)", () => {
     ];
     await draw();
     expect(
-      tree!.root.findAll((node) => node.props.testID === "ask-card-fold"),
+      tree!.root.findAll((node) => node.props.testID === "ask-card-ended"),
     ).not.toHaveLength(0);
     expect(words()).toContain(ASK_THREADS_COPY.cardGone);
   });

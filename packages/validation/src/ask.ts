@@ -801,12 +801,6 @@ export const askSuggestionText = {
 } as const;
 
 /**
- * How many source numbers lead the folded sources button (`sources_count`)
- * before its count, on web and the phone alike.
- */
-export const ASK_SOURCE_NUMBERS_SHOWN = 3;
-
-/**
  * The product's name as its wordmark draws it (#8548): "Frapp" in the text's
  * colour and "Intelligence" in the house gold. Joined by a space they are
  * {@link ASK_COPY}`.name`, which is what a screen reader hears.
@@ -826,9 +820,7 @@ export const ASK_COPY = {
   placeholder: "What do you need?",
   /** The muted line under the field (#7739), as ChatGPT, Claude and Gemini each put under theirs. */
   disclaimer: "Frapp Intelligence is AI and can make mistakes.",
-  /** A kind whose every read failed (`askReadRows`). Says no more: why is the server's to log. */
-  step_failed: "Couldn't read this",
-  /** The line above a working answer, before it is timed (`askThinkingLine`). */
+  /** The line above a working answer, before its first read (`askThinkingLine`). */
   thinking: "Thinking",
   /** The thinking line's caret, spoken, open and closed (`askReadRows`). */
   steps_show: "Show what it read",
@@ -883,6 +875,10 @@ export const ASK_COPY = {
     help: "Frapp help",
   } satisfies Record<AskSourceKind, string>,
   send: "Send",
+  /** The round button while a question is being answered. */
+  stop: "Stop",
+  /** Where the answer would be, once the member stopped it. */
+  stopped: "You stopped this.",
   try_again: "Try again",
   /** Starts a thread of its own: its first question has nothing before it. */
   new_thread: "New thread",
@@ -912,8 +908,6 @@ export const ASK_COPY = {
   dismiss: "Dismiss",
   /** A second `@Frapp` question in a channel whose first is still being answered. */
   still_answering: "Frapp is still answering your last question.",
-  /** The same, as Send's hover word on the Ask page. */
-  still_answering_word: "Still answering",
   /** `@Frapp` with files staged: a question carries words only. */
   no_attachments:
     "Frapp can't read attachments. Remove them, or take @Frapp out to post this.",

@@ -773,6 +773,21 @@ describe("taskFormRows: one form, every job (#7976)", () => {
     expect(rows.peopleSets).toBe(true);
   });
 
+  it("lets a task Ask suggests be from a group, or up for grabs", () => {
+    const due = { due: "2026-12-18" };
+    expect(taskFormRows("ask", draft(due), manager)).toMatchObject({
+      peopleSets: true,
+      from: true,
+      upForGrabs: true,
+      grabs: false,
+      steps: false,
+      fixedDeadline: false,
+    });
+    expect(
+      taskFormRows("ask", draft({ ...due, upForGrabs: true }), manager),
+    ).toMatchObject({ grabs: true, from: false, repeat: false });
+  });
+
   it("keeps an action item's task to a name, people and a due day (#6062)", () => {
     expect(
       taskFormRows("action-item", draft({ due: "2026-12-18" }), manager),

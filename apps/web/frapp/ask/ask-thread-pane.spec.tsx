@@ -12,6 +12,7 @@ import {
 } from "@repo/hooks/ask-attach";
 import {
   ASK_COPY,
+  OFFLINE_WORD,
   ASK_STARTER,
   type AskAnswer,
   type AskSuggestion,
@@ -46,6 +47,7 @@ const state = vi.hoisted(() => ({
   signal: vi.fn<(askId: string, signal: string) => void>(),
   title: null as string | null,
   reading: "ready" as AskThreadReading,
+  offline: false,
   readAgain: vi.fn<() => void>(),
   draft: "",
   field: null as AskFieldStore | null,
@@ -102,6 +104,11 @@ vi.mock("@repo/hooks/use-ask-feedback", () => ({
 vi.mock("@repo/hooks/use-user", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/use-user")>()),
   useMyPermissions: () => ({ data: { permissions: state.permissions } }),
+  useViewerUserId: () => "u-me",
+}));
+vi.mock("@repo/hooks/use-members", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-members")>()),
+  useMemberDisplayNames: () => ({ nameFor: () => null }),
 }));
 vi.mock("@repo/hooks/use-chat", () => ({ useChannels: () => ({ data: [] }) }));
 vi.mock("next/navigation", async (importOriginal) => ({
@@ -114,9 +121,13 @@ vi.mock("../shell/open-channel", () => ({
 }));
 vi.mock("./ask-threads-pane", () => ({ AskThreadsPane: () => null }));
 vi.mock("@repo/hooks", async (importOriginal) => ({
-  // The field's chips are the real ones; only the lists the plus offers are set here.
-  useAskAttachments: (await importOriginal<typeof import("@repo/hooks")>())
-    .useAskAttachments,
+  // The chips are the real ones; only the lists the plus offers are set here.
+  ...(await importOriginal<typeof import("@repo/hooks")>().then(
+    ({ askChipsShown, useAskAttachments }) => ({
+      askChipsShown,
+      useAskAttachments,
+    }),
+  )),
   useAskAttachKinds: () => state.attachKinds,
   useRequestAskPhotoUpload: () => ({ mutateAsync: vi.fn() }),
   useAskAttachChoices: (kind: string | null) => ({
@@ -178,6 +189,10 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   errorCopy: () => "Something went wrong.",
   useAiReportPolicy: () => ({ data: { keeps_text: true }, isError: false }),
   useReportAi: () => ({ mutateAsync: state.report, isPending: false }),
+}));
+
+vi.mock("@/lib/providers/network-provider", () => ({
+  useNetwork: () => ({ isOffline: state.offline }),
 }));
 
 import { AskPanel } from "./ask-panel";
@@ -259,6 +274,7 @@ describe("a thread with Frapp Intelligence (3E4, #8548)", () => {
     state.reason = null;
     state.title = null;
     state.reading = "ready";
+    state.offline = false;
     state.draft = "";
     state.field = createAskFieldStore();
     state.from = null;
@@ -1052,6 +1068,38 @@ describe("a thread with Frapp Intelligence (3E4, #8548)", () => {
     });
   });
 
+  it("holds Send while offline, with the words kept", async () => {
+    state.offline = true;
+    render(pane());
+    const typed = screen.getByRole("textbox", { name: ASK_COPY.placeholder });
+    await userEvent.type(typed, "When is formal?{Enter}");
+    const send = screen.getByRole("button", { name: ASK_COPY.send });
+    expect(send).toHaveAccessibleDescription(OFFLINE_WORD);
+    expect(send).toHaveAttribute("aria-disabled", "true");
+    expect(state.ask).not.toHaveBeenCalled();
+    expect(typed).toHaveValue("When is formal?");
+  });
+
+  it("keeps what was written before a question was stopped, over Try again", () => {
+    state.exchanges = [
+      turn({
+        phase: "failed",
+        answer: null,
+        preview: "Formal moved",
+        failure: { message: ASK_COPY.stopped, retryable: true },
+      }),
+    ];
+    render(pane());
+    const words = screen.getByText("Formal moved");
+    const stopped = screen.getByText(ASK_COPY.stopped);
+    expect(
+      words.compareDocumentPosition(stopped) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(
+      screen.getByRole("button", { name: ASK_COPY.try_again }),
+    ).toBeInTheDocument();
+  });
+
   describe("where it opens (#8548)", () => {
     const SCROLLER = ".fr\\:overflow-y-auto";
     const view = (container: HTMLElement) =>
@@ -1089,6 +1137,34 @@ describe("a thread with Frapp Intelligence (3E4, #8548)", () => {
       state.exchanges = [turn(), turn({ id: "t2", question: "and then?" })];
       again.rerender(pane());
       expect(view(again.container).scrollTop).toBe(1500);
+    });
+
+    it("holds still under a card's open form, until a question asked since is answered", () => {
+      tall();
+      state.exchanges = [turn()];
+      state.place = { top: 300, atEnd: true };
+      const drawn = render(pane());
+      const form = document.createElement("div");
+      form.setAttribute("data-form-in-card", "");
+      form.append(document.createElement("input"));
+      const element = view(drawn.container);
+      element.append(form);
+      element.scrollTop = 700;
+      state.exchanges = [
+        turn(),
+        turn({ id: "t2", phase: "working", answer: null }),
+      ];
+      form.querySelector("input")!.focus();
+      drawn.rerender(pane());
+      expect(element.scrollTop).toBe(700);
+      // Asked from the field, it is brought into view.
+      drawn.container.querySelector("textarea")!.focus();
+      state.exchanges = [
+        turn(),
+        turn({ id: "t3", phase: "working", answer: null }),
+      ];
+      drawn.rerender(pane());
+      expect(element.scrollTop).toBe(1500);
     });
 
     it("is its newest words when that is where it was left", () => {

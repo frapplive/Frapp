@@ -1,22 +1,18 @@
 import { useEffect, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import type { AskOpeningMode } from "@repo/hooks";
-import {
-  ASK_STARTER,
-  askDayLine,
-  askGreeting,
-  type AskSuggestion,
-} from "@repo/validation";
-import { color, radius, size, space, text } from "@repo/theme/phone";
+import { askSuggestionSymbol } from "@repo/hooks/ask-symbols";
+import { ASK_STARTER, askGreeting, type AskSuggestion } from "@repo/validation";
+import { color, radius, space, text } from "@repo/theme/phone";
+import { Crest } from "@repo/ui/phone/crest";
 import { pressTag } from "../ui/press-name";
 import { Symbol } from "../ui/symbol";
 import { AskQuestionBubble } from "./ask-answer";
 
 /**
- * The day and a greeting by name, a little above the middle (R11Start,
- * R10New). Web's `AskGreeting` mirrored. Read once, so it doesn't change
- * under the member's eyes. No paragraph about how it works (Paul,
- * 2026-11-17).
+ * Frapp's crest and a greeting by name, in the middle of the screen. Read
+ * once, so it doesn't change under the member's eyes. No paragraph about how
+ * it works (Paul, 2026-11-17).
  */
 function AskGreeting({
   displayName,
@@ -33,11 +29,16 @@ function AskGreeting({
       accessibilityElementsHidden={hidden}
       importantForAccessibility={hidden ? "no-hide-descendants" : "auto"}
     >
-      <Text style={styles.day}>{askDayLine(now)}</Text>
-      <Text style={styles.hello}>{askGreeting(now, displayName)}</Text>
+      <Crest size="large" light />
+      <Text accessibilityRole="header" style={styles.hello}>
+        {askGreeting(now, displayName)}
+      </Text>
     </View>
   );
 }
+
+/** One of them, a line tall. */
+export const ASK_SUGGESTION = space[12];
 
 /** Things this member could ask right now, a row each: here and in the bar. */
 export function AskSuggestions({
@@ -50,7 +51,7 @@ export function AskSuggestions({
   if (suggestions.length === 0) return null;
   return (
     <View>
-      {suggestions.map((suggestion, index) => (
+      {suggestions.map((suggestion) => (
         <Pressable
           key={suggestion.text}
           {...pressTag("Ask suggestion")}
@@ -59,12 +60,14 @@ export function AskSuggestions({
           onPress={() => onPick(suggestion)}
           style={({ pressed }) => [
             styles.suggestion,
-            index > 0 && styles.suggestionRule,
             pressed && styles.suggestionPressed,
           ]}
         >
+          <Symbol
+            name={askSuggestionSymbol(suggestion)}
+            tint={color.houseGold}
+          />
           <Text style={styles.suggestionWords}>{suggestion.text}</Text>
-          <Symbol name="open" size="small" tint={color.textMuted} />
         </Pressable>
       ))}
     </View>
@@ -72,9 +75,9 @@ export function AskSuggestions({
 }
 
 /**
- * Before a thread's first question (R11Start): the greeting, then up to four
- * things this member could ask right now, read from their own account
- * (`useAskSuggestions`). The field is at the screen's foot, where it stays
+ * Before a thread's first question: the greeting, then up to four things this
+ * member could ask right now, read from their own account
+ * (`useAskSuggestions`), over the field at the screen's foot, where it stays
  * once the thread has turns. A tapped suggestion is sent as one, never as
  * words the member typed.
  *
@@ -103,12 +106,10 @@ export function AskStart({
     if (starter) onStarterShown();
   }, [starter, canAct, onStarterShown]);
   return (
-    <View style={styles.start}>
+    <View style={styles.page}>
       {starter ? (
         <View style={styles.starter}>
-          <Text style={styles.starterHello}>
-            {ASK_STARTER.hello(displayName)}
-          </Text>
+          <Text style={styles.hello}>{ASK_STARTER.hello(displayName)}</Text>
           <AskQuestionBubble>{ASK_STARTER.question}</AskQuestionBubble>
           <Text style={styles.answer}>{ASK_STARTER.answer}</Text>
           {canAct ? (
@@ -125,31 +126,30 @@ export function AskStart({
 }
 
 const styles = StyleSheet.create({
-  start: { gap: space[5] },
-  greeting: { alignItems: "center", gap: space[1], paddingTop: space[12] },
+  page: { flexGrow: 1, gap: space[5] },
+  greeting: {
+    flexGrow: 1,
+    alignItems: "center",
+    justifyContent: "center",
+    gap: space[4.5],
+  },
   hidden: { opacity: 0 },
-  day: { ...text("meta"), color: color.textMuted, textAlign: "center" },
-  hello: { ...text("displaySmall"), color: color.text, textAlign: "center" },
-  starter: { gap: space[3], paddingTop: space[6] },
-  starterHello: {
-    ...text("displaySmall"),
+  hello: {
+    ...text("display", "regular"),
     color: color.text,
     textAlign: "center",
   },
-  answer: { ...text("body"), color: color.text },
+  starter: { flexGrow: 1, gap: space[3], paddingTop: space[6] },
+  answer: { ...text("answer"), color: color.text },
   suggestion: {
     flexDirection: "row",
     alignItems: "center",
-    gap: space[3],
-    minHeight: size.rowCompact,
+    gap: space[3.5],
+    minHeight: ASK_SUGGESTION,
     paddingHorizontal: space[2],
     paddingVertical: space[2.5],
     borderRadius: radius.tile,
   },
-  suggestionRule: {
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: color.line,
-  },
   suggestionPressed: { backgroundColor: color.fillActive },
-  suggestionWords: { flex: 1, ...text("label"), color: color.textMuted },
+  suggestionWords: { flex: 1, ...text("bodyLarge"), color: color.text },
 });

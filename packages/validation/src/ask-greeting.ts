@@ -1,6 +1,6 @@
 /**
  * What Ask opens on before the first turn (#4904; Paul, 2026-11-17): the
- * crest, the day and a greeting, and on a member's first open one exchange
+ * crest and a greeting, and on a member's first open one exchange
  * that has already happened, "What can you do?" and Frapp's answer. Paul:
  * "You don't have to write it there at the top every single time. That's a
  * big pet peeve of mine." Until then every open began with a title and a
@@ -49,8 +49,8 @@ export function askStarterDue(
 }
 
 /**
- * "Good morning, Marcus." by the device's clock: morning before noon,
- * afternoon before 5pm, evening after. Without a name, "Good evening."
+ * "Good morning, Marcus" by the device's clock: morning before noon,
+ * afternoon before 5pm, evening after. Without a name, "Good evening"
  */
 export function askGreeting(
   now: Date,
@@ -59,16 +59,7 @@ export function askGreeting(
   const hour = now.getHours();
   const part = hour < 12 ? "morning" : hour < 17 ? "afternoon" : "evening";
   const name = askFirstName(displayName);
-  return name ? `Good ${part}, ${name}.` : `Good ${part}.`;
-}
-
-/** The day over the greeting, written out: "Monday, November 17". */
-export function askDayLine(now: Date): string {
-  return now.toLocaleDateString(undefined, {
-    weekday: "long",
-    month: "long",
-    day: "numeric",
-  });
+  return name ? `Good ${part}, ${name}` : `Good ${part}`;
 }
 
 /** The words of the first-open exchange. */

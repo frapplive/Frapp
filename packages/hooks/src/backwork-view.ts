@@ -38,29 +38,19 @@ import {
 } from "./use-backwork";
 
 /**
- * Backwork, Resources' second view, as both apps draw it in the new look
- * (cutover 3C12, #7304). No board draws it: it takes R4Docs' and R4Search's
- * row language (a thing symbol, the title, one meta line, the quiet word at
- * the edge) and today's `/backwork` behaviour (`spec/behavior/backwork.md`
+ * Backwork, inside Resources, as both apps draw it (`spec/behavior/backwork.md`
  * § Browsing and Search). The search, filters and order are
- * `backwork-library.ts`, which today's page reads too; this module holds the
- * words, who sees the view, a row's lines, the menu's rows and the reads,
- * so web's view and the phone's draw one thing in one order.
+ * `backwork-library.ts`, and its classes and their files' rows are
+ * `backwork-classes.ts`; this module holds the words, who may browse it, a
+ * file's Details, the menu's rows and the reads.
  */
 
-/** Every word the Backwork view says, on web and on the phone. */
+/** Every word Backwork says, on web and on the phone. */
 export const BACKWORK_WORDS = {
-  /** The field says how much it searches, as Documents' does (R4Docs). */
-  searchAll: (count: number) =>
-    `Search ${count.toLocaleString("en-US")} ${count === 1 ? "file" : "files"}`,
-  /** "12 of 812 files", or "812 files" with nothing narrowing. */
-  count: (shown: number, total: number, narrowed: boolean) =>
-    narrowed
-      ? `${shown.toLocaleString("en-US")} of ${total.toLocaleString("en-US")} ${total === 1 ? "file" : "files"}`
-      : `${total.toLocaleString("en-US")} ${total === 1 ? "file" : "files"}`,
+  search: "Search",
+  addedLately: "Added lately",
+  noSuchClass: "This class isn't here",
   files: "Files",
-  newestTermFirst: "Newest term first",
-  bestMatchFirst: "Best match first",
   loading: "Loading Backwork",
   cantLoad: "Backwork didn't load",
   noMatch: "No files match",
@@ -127,7 +117,7 @@ export const BACKWORK_WORDS = {
   close: "Close",
   deleted: "Deleted",
   cantDelete: "Couldn't delete it",
-  /** The lock after a redacted file's title, for a screen reader. */
+  /** Said after a redacted file's title. */
   redacted: "Redacted",
   /** Details: the file's facts, one to a line. */
   details: "Details",
@@ -340,27 +330,8 @@ export function backworkViewer(
   };
 }
 
-/**
- * A row's lines (R4Docs' row language): the title, then one meta line with
- * the course ("MATH 1010 · Calculus I", with the nickname a search matched
- * in brackets), the type and its number, and the copy; the term at the
- * edge, where Documents puts when a file changed. A redacted file carries
- * the lock after its title.
- */
-export type BackworkRowLines = {
-  title: string;
-  meta: string;
-  term: string | null;
-  redacted: boolean;
-};
-
-function backworkCourseLine(
-  row: LibraryRow,
-  nickname: string | null = null,
-): string | null {
-  const parts = [row.course, row.courseLabel].filter(Boolean).join(" · ");
-  if (!parts) return null;
-  return nickname ? `${parts} (${nickname})` : parts;
+function backworkCourseLine(row: LibraryRow): string | null {
+  return [row.course, row.courseLabel].filter(Boolean).join(" · ") || null;
 }
 
 function backworkTypeLine(resource: BackworkResource): string | null {
@@ -368,22 +339,6 @@ function backworkTypeLine(resource: BackworkResource): string | null {
   return resource.assignment_number != null
     ? `${resource.assignment_type} ${resource.assignment_number}`
     : resource.assignment_type;
-}
-
-export function backworkRowLines(result: LibraryResult): BackworkRowLines {
-  const row = result.item;
-  return {
-    title: row.title,
-    meta: [
-      backworkCourseLine(row, result.nickname),
-      backworkTypeLine(row.resource),
-      row.resource.document_variant,
-    ]
-      .filter(Boolean)
-      .join(" · "),
-    term: row.term,
-    redacted: row.resource.is_redacted,
-  };
 }
 
 /** A file's Details, one fact to a line, as Documents' Details lists them. */

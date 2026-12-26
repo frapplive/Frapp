@@ -11,6 +11,7 @@ import {
   words,
 } from "../../testing/parts";
 import { boxLook } from "../box/box.look";
+import { takeLook } from "../take/take.look";
 import { taskCardLook } from "./task-card.look";
 import * as phone from "./task-card.phone";
 import {
@@ -96,9 +97,9 @@ it("strikes what is done, and only that", () => {
 it("has a faint button when it can't be taken, and a faint box on a step that isn't theirs", () => {
   const faint = (held: boolean) => [
     styleOnPhone(
-      taskCardLook,
+      takeLook,
       draw(phone.TaskCard, { title: "Drive", take: "Claim", held }),
-      "take",
+      "frame",
     ).opacity,
     styleOnPhone(
       taskCardLook,
