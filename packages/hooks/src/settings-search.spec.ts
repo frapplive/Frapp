@@ -8,7 +8,7 @@ import {
   type SettingsSearchContext,
   settingPhoneTarget,
 } from "./settings-search";
-import { buildFindResults } from "./find-results";
+import { buildFindResults, settingFound } from "./find-results";
 import { PERSONAL_SETTINGS_PAGES } from "@repo/validation";
 
 const PRESIDENT: SettingsSearchContext = {
@@ -266,7 +266,7 @@ describe("settings search", () => {
       filter: "All",
       channels: [{ id: "c1", name: "accent-chat" }],
       payload: {},
-      settings: searchSettings("accent", PRESIDENT),
+      settings: searchSettings("accent", PRESIDENT).map(settingFound),
     });
     expect(rows.map((row) => row.group)).toEqual(["Channels", "Settings"]);
     expect(rows[1]).toMatchObject({

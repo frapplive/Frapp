@@ -280,13 +280,13 @@
   --spacing-face: 1.75rem;
   --spacing-face-medium: 2.25rem;
   --spacing-face-large: 2.5rem;
-  --spacing-face-portrait: 8rem;
-  --spacing-face-card: 4rem;
+  --spacing-face-card: 4.75rem;
   --spacing-face-strip: 3.5rem;
   --spacing-strip-person: 72px;
+  --spacing-person: 88px;
+  --spacing-fact-label: 108px;
   --spacing-face-stage: 5.25rem;
   --spacing-stage-foot: 12.5rem;
-  --spacing-card-band: 56px;
   --spacing-mark: 1.875rem;
   --spacing-mark-wide: 2.75rem;
   --spacing-menu: 236px;

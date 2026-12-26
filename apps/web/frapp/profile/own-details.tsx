@@ -27,16 +27,14 @@ import {
   PHONE_MAX_LENGTH,
 } from "@repo/validation";
 import { Button } from "../ui/button";
-import { cn } from "../ui/cn";
 import { Dialog } from "../ui/dialog";
 import {
   actionFailure,
   type ActionFailure,
   useFailureToast,
 } from "../ui/failure-toast";
+import { FactRow } from "../ui/fact-row";
 import { Field, TextField } from "../ui/field";
-import { FOCUS_CLASS } from "../ui/focus";
-import { AboutMark } from "../ui/about-mark";
 import { Picker } from "../ui/picker";
 import { Switch } from "../ui/switch";
 import { clearFailure, errorToast, toast } from "../ui/toast";
@@ -116,12 +114,13 @@ export function useOwnDetailRows(): {
       );
     }
     return (
-      <EditableFact
+      <FactRow
         key={field.field_id}
         label={field.label}
         value={formatCustomFieldValue(field.type, field.value)}
-        note={note}
-        onEdit={() => setEditing(field.field_id)}
+        mark={note}
+        track="Profile fact"
+        onPress={() => setEditing(field.field_id)}
       />
     );
   });
@@ -146,11 +145,12 @@ export function useOwnDetailRows(): {
   return {
     coming,
     rows: [
-      <EditableFact
+      <FactRow
         key="nickname"
         label={nickname.label}
         value={nickname.value}
-        onEdit={() => setNaming(true)}
+        track="Profile fact"
+        onPress={() => setNaming(true)}
       />,
       ...rows,
     ],
@@ -262,68 +262,7 @@ function InlineFact({
         align="end"
       />
     );
-  return (
-    <div
-      role="listitem"
-      className="fr:flex fr:min-h-row fr:min-w-0 fr:items-center fr:gap-1 fr:pr-2"
-    >
-      <span className="fr:min-w-0 fr:flex-1 fr:truncate fr:px-control-inset fr:py-2 fr:text-meta fr:text-text-muted">
-        {field.label}
-      </span>
-      {note ? <AboutMark word={note} mark="hidden" /> : null}
-      {control}
-    </div>
-  );
-}
-
-/**
- * One fact you can change: a row that fills on hover and opens its editor,
- * with no pencil (Paul, 2026-12-14: the page is yours, so every fact on it
- * is). A missing value reads Add, muted, inside the same row: only your
- * chapter's fields show one, since your own facts are left out until given.
- * `note` is who sees it, as a symbol beside the value.
- */
-export function EditableFact({
-  label,
-  value,
-  note,
-  onEdit,
-  wide = false,
-}: {
-  label: string;
-  value: string | null;
-  note?: string;
-  onEdit: () => void;
-  /** Takes both columns: an email. */
-  wide?: boolean;
-}) {
-  return (
-    <div
-      role="listitem"
-      className={cn(
-        "fr:flex fr:min-h-row fr:min-w-0 fr:items-center fr:gap-1 fr:rounded-tile fr:pr-2 fr:transition-colors fr:hover:bg-fill-hover",
-        wide && "fr:col-span-2",
-      )}
-    >
-      <button
-        type="button"
-        onClick={onEdit}
-        aria-label={`${label}: ${value ?? WORDS.add}`}
-        className={cn(
-          "fr:flex fr:min-w-0 fr:flex-1 fr:cursor-pointer fr:flex-col fr:justify-center fr:rounded-tile fr:border-0 fr:bg-transparent fr:px-control-inset fr:py-2 fr:text-left fr:font-sans",
-          FOCUS_CLASS,
-        )}
-      >
-        <span className="fr:text-meta fr:text-text-muted">{label}</span>
-        {value === null ? (
-          <span className="fr:text-body fr:text-text-faint">{WORDS.add}</span>
-        ) : (
-          <span className="fr:truncate fr:text-body fr:text-text">{value}</span>
-        )}
-      </button>
-      {note ? <AboutMark word={note} mark="hidden" /> : null}
-    </div>
-  );
+  return <FactRow label={field.label} mark={note} control={control} />;
 }
 
 /** A typed field's short dialog: its box, then Cancel and Save. */

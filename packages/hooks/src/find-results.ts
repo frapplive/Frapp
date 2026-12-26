@@ -8,7 +8,19 @@ import { memberLabel } from "./display-names";
 import { jumpableChannels, rankChannelMatches } from "./channel-jump";
 import type { FileKind } from "./document-library";
 import { FILE_KIND_WORD } from "./resources-browse";
-import type { SettingMatch } from "./settings-search";
+import {
+  SETTINGS_PHONE_LINKS,
+  findSettings,
+  isSettingsPageBuilt,
+  settingsPageTitle,
+  type SettingsLink,
+  type SettingsPagesContext,
+} from "./settings-pages";
+import {
+  SETTINGS_SEARCH_COPY,
+  type SettingMatch,
+  type SettingsPageId,
+} from "./settings-search";
 
 /**
  * What Find lists, built from the channel list and one `/v1/search` payload,
@@ -58,7 +70,11 @@ type FindTarget =
   | { type: "backwork"; entryId: string | null }
   /** A file, and the place it is filed in (null at the top) to open. */
   | { type: "document"; documentId: string; placeKey: string | null }
-  | { type: "setting"; settingId: string };
+  | { type: "setting"; settingId: string }
+  /** A page of settings, by its name. */
+  | { type: "settingsPage"; page: SettingsPageId }
+  /** What's new, or Terms and privacy: a row beside the phone's settings. */
+  | { type: "settingsLink"; link: SettingsLink };
 
 export type FindResult = {
   id: string;
@@ -67,6 +83,59 @@ export type FindResult = {
   hint?: string;
   target: FindTarget;
 };
+
+/** A settings result, as the client found it. */
+export type FindSetting = Omit<FindResult, "group">;
+
+/** One setting a search matched, as a result. */
+export function settingFound(match: SettingMatch): FindSetting {
+  return {
+    id: `setting-${match.entry.id}`,
+    label: match.entry.label,
+    hint: match.hint,
+    target: { type: "setting", settingId: match.entry.id },
+  };
+}
+
+/**
+ * What a settings search finds (`findSettings`) as one list, for the phone's
+ * one search: the pages, then What's new and Terms and privacy, then the
+ * settings. Weak finds stay, last, since nothing beside this search lists
+ * them: "account" finds Delete account too.
+ */
+export function settingsToFind(
+  query: string,
+  ctx: SettingsPagesContext,
+): FindSetting[] {
+  const { pages, matches, links } = findSettings(
+    query,
+    ctx,
+    SETTINGS_PHONE_LINKS,
+    0,
+  );
+  return [
+    ...pages.map((page) => ({
+      id: `settings-page-${page.id}`,
+      label: settingsPageTitle(page, ctx),
+      target: { type: "settingsPage" as const, page: page.id },
+    })),
+    ...links.map((link) => ({
+      id: `settings-link-${link.id}`,
+      label: link.title,
+      target: { type: "settingsLink" as const, link },
+    })),
+    // One only the web changes says so, as the phone's Settings lists do. A
+    // built page opens here whatever today's phone screen had (`SettingRow`'s
+    // rule), so its new entries never say "web".
+    ...matches.map((match) =>
+      settingFound(
+        match.opensHere || isSettingsPageBuilt(match.entry.home.page)
+          ? match
+          : { ...match, hint: SETTINGS_SEARCH_COPY.onWeb },
+      ),
+    ),
+  ];
+}
 
 function asArray<T>(value: unknown): T[] {
   return Array.isArray(value) ? (value as T[]) : [];
@@ -180,10 +249,10 @@ export type FindInput = {
   hiddenGroups?: ReadonlySet<FindGroup>;
   /**
    * The settings that match, already filtered to what the viewer can change
-   * (`searchSettings` in `settings-search.ts`); the client asks, since only
-   * it knows its platform, grants and AI.
+   * (`settingFound`, and on the phone `settingsToFind`); the client asks,
+   * since only it knows its platform, grants and AI.
    */
-  settings?: readonly SettingMatch[];
+  settings?: readonly FindSetting[];
   /**
    * The files that match, newest change first (`searchResources` over the
    * library the client already read). Left out, no Documents group.
@@ -252,14 +321,8 @@ export function buildFindResults({
     the setting, not a message that says the word.
   */
   if (wants("Settings")) {
-    for (const match of (settings ?? []).slice(0, limit)) {
-      out.push({
-        id: `setting-${match.entry.id}`,
-        group: "Settings",
-        label: match.entry.label,
-        hint: match.hint,
-        target: { type: "setting", settingId: match.entry.id },
-      });
+    for (const found of (settings ?? []).slice(0, limit)) {
+      out.push({ ...found, group: "Settings" });
     }
   }
 

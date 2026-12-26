@@ -66,10 +66,17 @@ const ALLOWED: Record<string, Record<string, string>> = {
     fraternalDrop: "the order alumni sort in",
   },
   "packages/hooks/src/member-page.ts": {
-    memberLine: "the line under a member's name",
-    memberRoles: "which of their roles the page lists",
     useMemberBody: "base-role choice: Alumni is one of the three",
   },
+  "packages/hooks/src/name-card.ts": {
+    nameCardLine: "the line under someone's name",
+    memberCardStatus: "an alumnus who is away is not marked offline",
+  },
+  "apps/web/frapp/directory/member-card.tsx": { MemberBody: LISTS },
+  "apps/web/frapp/profile/own-name-card.tsx": { OwnNameCard: LISTS },
+  "apps/web/frapp/profile/profile-pane.tsx": { ProfilePane: LISTS },
+  "apps/mobile/frapp/directory/member-screen.tsx": { Member: LISTS },
+  "apps/mobile/frapp/profile/profile-screen.tsx": { ProfileScreen: LISTS },
   // Active and alumni counts.
   "apps/api/src/application/services/house.service.ts": {
     read: "the active and alumni counts",

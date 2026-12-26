@@ -56,7 +56,7 @@ So the phone has two heights, controls side by side share one, and every control
   On the phone it is `screenInset`: the gutter, the `Header`'s name, a `SectionHeader`, a `Field`'s label and error, a hint line, and the border of every group, field, button, switch and bar.
   A sheet's edge is the same inset from the sheet's side, and its title, its search line and its rows start there.
   On web a pane's edge is `panePad`, and a `SectionHeader` starts on it with no inset of its own.
-  A side pane's edge is its own `sidePanePad` (16), because at 364 wide its rows need the room; it fills and takes `panePad` again when a narrow window gives it the whole width. A `PaneHeader`, compact or not, starts its title on its pane's edge, and `PaneBody` and every body a pane draws itself start there too (`paneEdgeClass`, `usePaneEdge`, and `usePaneBleed` for a picture that bleeds to the sides, in `ui/pane.tsx`). A `PaneBody` too narrow for its pane's own edge takes `tight`, the side pane's 16 (a bid vote's names in a narrow window). The one exception is a header folded tight (#7670), whose title starts 16 in to keep its letters ([#6769](https://github.com/frapplive/Frapp/issues/6769), 2026-12-16).
+  A side pane's edge is its own `sidePanePad` (16), because at 364 wide its rows need the room; it fills and takes `panePad` again when a narrow window gives it the whole width. A `PaneHeader`, compact or not, starts its title on its pane's edge, and `PaneBody` and every body a pane draws itself start there too (`paneEdgeClass` and `usePaneEdge` in `ui/pane.tsx`). A `PaneBody` too narrow for its pane's own edge takes `tight`, the side pane's 16 (a bid vote's names in a narrow window). The one exception is a header folded tight (#7670), whose title starts 16 in to keep its letters ([#6769](https://github.com/frapplive/Frapp/issues/6769), 2026-12-16).
   A dialog's edge is its own padding.
 - **One inset inside a box.**
   `controlInset` is where the text, or the symbol before it, starts in a `TextField`, a `TextArea`, a `SearchField` and a `Row` (and the empty line, the error card and the skeleton that stand in for rows), at every size, on both apps.
@@ -116,7 +116,7 @@ A component that draws its own (a field's placeholder, a control's focus ring) w
 - **Scroll bars.** Thin and neutral, clear at rest, shown while the pointer is over the region or the focus is in it, never in the chapter's colour (`scrollbar` tokens). A composer that grows with its words (`data-grows`: the chat composer, Frapp Intelligence's field) shows its bar only under the pointer, since it holds the focus the whole time it is typed in. Chromium, Electron and Safari draw them from the `::-webkit-scrollbar` parts and Firefox from `scrollbar-width` and `scrollbar-color`. On the phone the iPhone's indicator is light (`Screen`, `Menu`, `Picker`); Android's follows the dark system theme.
 - **The page is dark** (`color-scheme: dark`), so whatever the browser still draws (a check, a popup, autofill) is dark.
 - **Selected text and the caret** take the chapter's colour, as the phone's fields do: the highlight is `accent-border`, a step brighter than the tint a selected row or a mention wears, with the words turned white, and the caret `accent-text`. On the phone every field shares one paint (`Field`): the caret and the selection handles in the chapter's colour, and a dark keyboard on iPhone (Android's keyboard follows its own theme). No field adds a bar above the keyboard.
-- **Focus.** Every control draws its own ring (`FOCUS_CLASS`; the gallery's keyboard spec holds it). The base layer draws the same white ring on anything that slips through, in every engine, so the browser's outline never shows. It is the keyboard's alone: while a mouse or a finger was the last thing used, nothing draws it (`LastInput`, `ui/last-input.ts`), because the browser counts a control a closing menu hands the focus back to as the keyboard's. A control that fills a box which cuts off what leaves it draws the ring just inside its edge (`FOCUS_INSIDE_CLASS`).
+- **Focus.** Every control draws its own ring (`FOCUS_CLASS`; the gallery's keyboard spec holds it). The base layer draws the same white ring on anything that slips through, in every engine, so the browser's outline never shows. It is the keyboard's alone: while a mouse or a finger was the last thing used, nothing draws it (`LastInput`, `ui/last-input.ts`), because the browser counts a control a closing menu hands the focus back to as the keyboard's. A control that fills a box which cuts off what leaves it draws the ring just inside its edge (`FOCUS_INSIDE_CLASS`), and one on paper, where a white ring can't be seen, draws it in the paper's ink (`FOCUS_ON_PAPER_CLASS`).
 - **Autofill** keeps the field's words, with no yellow or blue behind them in Chromium, Electron or Safari (the field keeps its own fill, drawn from inside while it stays autofilled). Firefox paints its autofill colour with `!important`, which no page can override, so there it shows, drawn dark.
 - **Native controls never show.** No number spinner, search-field cross or resize handle; a check or a radio the browser still draws takes the chapter's colour. Lint rejects a native date, time or `<select>`: `DateField` and `Picker` do those jobs.
 - **No browser tooltip.** Lint rejects a `title` attribute on an element or a primitive's part (`Popover.Trigger`); a component's own `title` is its heading, so one that forwards its props to the DOM (`Button`, `TextField`) is caught in review. A word on hover is `HoverWord`.
@@ -145,7 +145,7 @@ What is being replied to, changed or forwarded sits inside the composer's box, a
 Where nothing can blur, or the person asked their device for less transparency, it is near solid.
 On an iPhone that has the system's own glass, it is that glass.
 On Android it blurs from Android 12, only the target it is handed (`useBlurTarget`, `BlurTarget`), which `Screen` and a conversation give the chrome outside their content; glass with no target, such as the phone's bar, or on an older Android, is near solid (#7834).
-On the phone nothing at a page's top is on glass, its name, its "..." and its status mark included. A status mark with no header to stand in floats on it: on a page read past its top, and over the photo atop your Profile (§ StatusMark).
+On the phone nothing at a page's top is on glass, its name, its "..." and its status mark included. A status mark with no header to stand in floats on it: on a page read past its top, and over the name card atop your Profile (§ StatusMark).
 
 ### Wash
 
@@ -272,7 +272,7 @@ Where the symbol says whose status it is, the symbol stays and the shape sits on
 The app's own states, as one symbol with the phone header's buttons, bare as they are: the connection, a recording, a vacant presidency the viewer may claim, Restart to update (Paul, 2026-12-15, replacing the pills that floated over the window).
 One mark however many states, so a header never gives a row of them its room; it wears the most pressing one's symbol, and a second shows as a dot in its colour on the edge (`also`).
 Its name is the states' words. A press on a lone state that lives somewhere goes there (a recording's screen, the presidency's confirm sheet); any other press opens the states beside it (`openBeside`).
-The phone's is `apps/mobile/frapp/ui/status-mark.tsx`, gathered by `apps/mobile/frapp/shell/status-marks.tsx`; a screen with no header (your Profile, whose top is your photo), or one read until its header's row is under the clock, floats it in the top corner on a round of glass. Web draws the connection the same way in its sidebar's head (`apps/web/frapp/shell/connection-mark.tsx`), from the same symbol choice (`CONNECTION_SYMBOLS`). A recording under way is a row at the foot of web's sidebar, over the account (`recording-mark.tsx`), because it stays for a whole meeting and its clock needs room.
+The phone's is `apps/mobile/frapp/ui/status-mark.tsx`, gathered by `apps/mobile/frapp/shell/status-marks.tsx`; a screen with no header (your Profile, whose top is your name card), or one read until its header's row is under the clock, floats it in the top corner on a round of glass. Web draws the connection the same way in its sidebar's head (`apps/web/frapp/shell/connection-mark.tsx`), from the same symbol choice (`CONNECTION_SYMBOLS`). A recording under way is a row at the foot of web's sidebar, over the account (`recording-mark.tsx`), because it stays for a whole meeting and its clock needs room.
 
 ### ProgressBar
 
@@ -373,6 +373,19 @@ The calendar on the wall: `Wall` in [`packages/ui/src/wall`](../../../packages/u
 One's own tasks, on a yellow pad: `Pad`, `PadHeading` and `PadLine` in [`packages/ui/src/pad`](../../../packages/ui/src/pad). A line is one task, with a box to tick and when it is wanted. One that is late is in rust, and one just ticked is struck through and stays a moment, with Undo. What waits on an officer is a [`Note`](#note), and other people's tasks are rows.
 
 `Box` ([`packages/ui/src/box`](../../../packages/ui/src/box)) is the box a note and a pad have, and `PaperBox` in `@repo/hooks` is what its press says and does.
+
+### NameCard
+
+Who someone is, on one sheet of paper: `NameCard` in [`packages/ui/src/name-card`](../../../packages/ui/src/name-card), drawn from one look on web and the phone ([#9146](https://github.com/frapplive/Frapp/issues/9146), [#9149](https://github.com/frapplive/Frapp/issues/9149)). It leads a member's page and your own Profile, and nothing else on either is paper.
+
+- Their face, their name, then one line: what they go by, else what they study, and the year they graduate ("Economics, 2028"). A year alone says whose it is ("Class of 2028").
+- Under it, how they are right now, as a dot and a word. A time out says so there, before anything else would.
+- Then their bio, and their first three roles, highest first, each with its color as a dot, and a count of the rest (one more is shown, not counted). Actives and Alumni get no chip, because they say nothing there. The dot is the only color a role brings.
+- `around` is what a press does: on your own, the face, the status and the roles each open what changes them. The card holds no press itself.
+
+Under the card: on your Profile, `Figures` ([`packages/ui/src/figures`](../../../packages/ui/src/figures)), one box of up to three numbers that each open their page. Then `Fact` ([`packages/ui/src/fact`](../../../packages/ui/src/fact)), a label and its value, whose press each app's `FactRow` gives it. Nothing on a fact says "edit", though pressing one of your own does; an arrow means it opens a page.
+
+`Person` ([`packages/ui/src/person`](../../../packages/ui/src/person)) is someone in a row of them, a face over a first name and a line: the officers atop the Directory, over the list of everyone else. Someone an officer still has to see to wears the yellow clock on their face, as their row would.
 
 ### MessageCard
 
@@ -690,7 +703,7 @@ The top of a phone screen ([#9141](https://github.com/frapplive/Frapp/issues/914
 - A menu of one row is that row's own button, never a "..." of one; a greyed or a red row keeps its menu.
 - A name that opens something has a chevron after it: to the right for a page of its own (Messages atop Chat), down for a pick over this one (the chapter's name, for someone in several). With nothing behind it, it is a plain title.
 - A page can have one quiet line under its name (`line`): an open file's "PDF in House". A page about one person leads with their face (`lead`).
-- Your Profile has your photo for its top, so your name is under the photo and the gear is at the end of its row.
+- A member's page and your Profile have a name card for their top (§ NameCard) and no other title. A member's "..." is in the card's corner.
 
 ### TopName
 

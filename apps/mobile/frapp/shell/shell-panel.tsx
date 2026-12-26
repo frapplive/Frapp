@@ -38,7 +38,7 @@ import { FindResults } from "./find-results";
 import { newActionPath, useNewActionKeys } from "./new-actions";
 import {
   NEW_ACTION_SYMBOLS,
-  SHELL_PATHS,
+  TABS,
   askThreadPath,
   askThreadsPath,
   isTabPath,
@@ -192,7 +192,8 @@ export function ShellPanel({
                 key: "settings",
                 label: SHELL_WORDS.settings,
                 symbol: "settings",
-                path: SHELL_PATHS.settings,
+                // Your settings are on your Profile, under your card (#9149).
+                path: TABS.profile.path,
               },
             ]}
             onPress={(tile) => go(tile.path)}

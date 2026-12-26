@@ -158,12 +158,6 @@ type SheetProps = {
   commit?: SheetCommit;
   /** Quiet buttons beside the commit, at its leading side. */
   options?: ReactNode;
-  /**
-   * A colour the head is painted in, under the handle, for a sheet that
-   * leads with a band of its own (a member's profile, in their title's
-   * colour: `member-sheet.tsx`). What is in it carries the band on.
-   */
-  band?: string | null;
   children: ReactNode;
 };
 
@@ -205,7 +199,6 @@ export function Sheet({
   onStepBack,
   commit,
   options,
-  band = null,
   children,
 }: SheetProps) {
   const insets = useSafeAreaInsets();
@@ -344,12 +337,7 @@ export function Sheet({
             onAccessibilityEscape={close}
           >
             <GestureDetector gesture={drag}>
-              <View
-                testID="sheet-head"
-                style={
-                  band !== null && [styles.band, { backgroundColor: band }]
-                }
-              >
+              <View testID="sheet-head">
                 <View
                   style={styles.handle}
                   accessible
@@ -569,12 +557,6 @@ const styles = StyleSheet.create({
     ...lifted("onDim", "sheet"),
     // A long list scrolls inside the sheet; the screen's top stays in view.
     maxHeight: "85%",
-  },
-  // A band runs to the sheet's rounded top edge, in its corners. Not by
-  // clipping the sheet: that would clip its skirt and its shadow too.
-  band: {
-    borderTopLeftRadius: radius.sheet,
-    borderTopRightRadius: radius.sheet,
   },
   skirt: {
     position: "absolute",

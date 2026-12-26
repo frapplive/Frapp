@@ -112,7 +112,7 @@ describe("the phone's Appearance screen", () => {
       .filter((node) => node.props.accessibilityState?.checked === true)
       .map((node) => node.props.accessibilityLabel);
 
-  it("is named Appearance once, with a way back to Settings (3F10)", async () => {
+  it("is named Appearance once, with a way back to Profile (3F10)", async () => {
     await draw();
     const titles = tree!.root
       .findAllByType(Text)
@@ -122,7 +122,7 @@ describe("the phone's Appearance screen", () => {
       tree!.root.find(
         (node) =>
           (node.type as unknown) === "Pressable" &&
-          node.props.accessibilityLabel === "Back to Settings",
+          node.props.accessibilityLabel === "Back to Profile",
       ),
     );
     expect(state.back).toHaveBeenCalledTimes(1);

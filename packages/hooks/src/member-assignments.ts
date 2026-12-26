@@ -356,17 +356,12 @@ export type ChipCut<T> = {
  * arrive in their order (`memberRoleChips` ranks them), so the first three
  * are the member's highest. A row that would fold away only one chip shows
  * it instead: "+1 more" takes about the room of the chip it hides.
- *
- * `preview` is how many it keeps when folded: a profile whose title already
- * stands as its own chip before the row keeps one fewer, so the head still
- * shows three (#3726 follow-up).
  */
 export function cutChips<T>(
   chips: readonly T[],
   expanded: boolean,
-  preview: number = CHIP_PREVIEW_COUNT,
 ): ChipCut<T> {
-  if (chips.length <= preview + 1) {
+  if (chips.length <= CHIP_PREVIEW_COUNT + 1) {
     return { shown: [...chips], hidden: 0, toggle: null };
   }
   if (expanded) {
@@ -376,9 +371,9 @@ export function cutChips<T>(
       toggle: { label: "Show less", expands: false },
     };
   }
-  const hidden = chips.length - preview;
+  const hidden = chips.length - CHIP_PREVIEW_COUNT;
   return {
-    shown: chips.slice(0, preview),
+    shown: chips.slice(0, CHIP_PREVIEW_COUNT),
     hidden,
     toggle: { label: `+${hidden} more`, expands: true },
   };

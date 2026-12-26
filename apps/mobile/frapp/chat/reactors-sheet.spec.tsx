@@ -12,15 +12,6 @@ vi.mock("react-native", async () => {
   return reactNativeStub;
 });
 vi.mock("@repo/hooks", () => ({ useChapterAccent: () => null }));
-// The card a row opens: what it holds is its own spec's.
-let card: { userId: string; onClose: () => void; onLeave: () => void } | null =
-  null;
-vi.mock("@/frapp/directory/member-card", () => ({
-  MemberCard: (props: NonNullable<typeof card>) => {
-    card = props;
-    return null;
-  },
-}));
 
 import * as router from "expo-router";
 import type { BlockState } from "@repo/chat-core/blocks";
@@ -29,7 +20,6 @@ import { viewWord } from "@/test/view-word";
 import { REACTORS_WORDS } from "@repo/validation";
 import { useReactorsSheet } from "@/frapp/chat/reactors-sheet";
 import type { PersonFace } from "@/frapp/chat/row-people";
-import { MemberSheetProvider } from "@/frapp/directory/member-sheet";
 import { FrappUi } from "@/frapp/ui/provider";
 
 const NAMES: Record<string, string> = {
@@ -86,9 +76,7 @@ function Host({
 const draw = async (props: Parameters<typeof Host>[0]) => {
   const ui = (
     <FrappUi>
-      <MemberSheetProvider>
-        <Host {...props} />
-      </MemberSheetProvider>
+      <Host {...props} />
     </FrappUi>
   );
   await act(async () => {
@@ -218,7 +206,8 @@ describe("who reacted", () => {
     expect(vi.mocked(router.useRouter().push)).not.toHaveBeenCalled();
   });
 
-  it("opens a person's card from their row, and comes back on the same emoji once it is put away", async () => {
+  it("opens a person's page from their row, and is there to come back to", async () => {
+    vi.mocked(router.useRouter().push).mockClear();
     await draw({ messages: [reacted] });
     await open("m1", "reaction:🎉");
     const row = tree!.root.find(
@@ -227,24 +216,12 @@ describe("who reacted", () => {
         node.props.accessibilityLabel === "Sam Ortiz",
     );
     await act(async () => row.props.onPress());
-    expect(card?.userId).toBe("u2");
-    expect(isOpen()).toBe(false);
-    act(() => card!.onClose());
+    expect(vi.mocked(router.useRouter().push)).toHaveBeenCalledWith(
+      "/member?member=u2",
+    );
+    // The page covers it (`Layer` hides it meanwhile), so Back finds it.
     expect(isOpen()).toBe(true);
     expect(word.shown()).toEqual(shows("🎉"));
-  });
-
-  it("stays closed when the card leaves for another screen", async () => {
-    await draw({ messages: [reacted] });
-    await open("m1", "reaction:🎉");
-    const row = tree!.root.find(
-      (node) =>
-        node.props.accessibilityRole === "button" &&
-        node.props.accessibilityLabel === "Sam Ortiz",
-    );
-    await act(async () => row.props.onPress());
-    act(() => card!.onLeave());
-    expect(isOpen()).toBe(false);
   });
 
   it("closes from its round glass X, since it only shows who reacted", async () => {

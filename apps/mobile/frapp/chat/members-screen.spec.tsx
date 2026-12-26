@@ -160,7 +160,7 @@ describe("a channel's members on the phone", () => {
     expect(flatStyle(title.props.style).color).toBe("#E5484D");
   });
 
-  it("opens a reader's page from their row where no profile sheet is hosted (3D3)", async () => {
+  it("opens a reader's page from their row", async () => {
     state.members = [member("a", true)];
     await draw();
     const row = tree!.root.find(
@@ -171,7 +171,7 @@ describe("a channel's members on the phone", () => {
     );
     await act(async () => row.props.onPress());
     expect(vi.mocked(useRouter)().push).toHaveBeenCalledWith(
-      "/directory?member=a",
+      "/member?member=a",
     );
   });
 

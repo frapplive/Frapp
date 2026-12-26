@@ -1,0 +1,120 @@
+import { View } from "react-native";
+import { useAuthSession } from "@/lib/auth-session";
+import {
+  SETTINGS_PHONE_LINKS,
+  useSettingsPages,
+  useWarmSettingsPages,
+} from "@repo/hooks";
+import { OWN_PROFILE_WORDS } from "@repo/hooks/own-profile";
+import { PREVIEW_WORDS, SHELL_WORDS, SUGGESTION_WORDS } from "@repo/validation";
+import { SHELL_PATHS, settingsPageRoute } from "../shell/places";
+import { useShellAccess } from "../shell/use-shell-access";
+import { useShellNav } from "../shell/use-shell-nav";
+import { Group } from "../ui/row";
+import { SectionHeader } from "../ui/section-header";
+import type { SymbolName } from "../ui/symbol";
+import { SettingsRow, useSettingsLinks } from "./settings-rows";
+import { VersionLine } from "./version-line";
+
+/** Your own settings, on your Profile under your card (#9149): web's User pages, in web's order. */
+export function OwnSettings() {
+  const open = useShellNav();
+  const { pages, context } = useSettingsPages("phone");
+  // Each page's reads start as a finger lands on its row, as on web (#7605).
+  const warm = useWarmSettingsPages(context);
+  return (
+    <View>
+      <SectionHeader title={SHELL_WORDS.settings} />
+      <Group>
+        {pages
+          .filter((page) => page.area === "personal")
+          .map((page) => (
+            <SettingsRow
+              key={page.id}
+              symbol={page.symbol}
+              title={page.title}
+              onPressIn={() => warm([page.id])}
+              onOpen={() => open(settingsPageRoute(page))}
+            />
+          ))}
+      </Group>
+    </View>
+  );
+}
+
+/** The foot of your Profile: what is about Frapp itself, then Sign out. */
+export function ProfileFoot({
+  onPickRoles,
+}: {
+  /** Absent while there is no role to pick. */
+  onPickRoles?: () => void;
+}) {
+  const open = useShellNav();
+  const links = useSettingsLinks(open);
+  const { council } = useShellAccess();
+  const { signOut } = useAuthSession();
+  return (
+    <>
+      <Group>
+        {onPickRoles ? (
+          <SettingsRow
+            symbol="roles"
+            title={OWN_PROFILE_WORDS.pickRoles}
+            onOpen={onPickRoles}
+          />
+        ) : null}
+        {/* A council's space has no board: the API serves it to chapters (#8869). */}
+        {council ? null : (
+          <SettingsRow
+            symbol="suggestions"
+            title={SUGGESTION_WORDS.door}
+            onOpen={() => open(SHELL_PATHS.suggestions)}
+          />
+        )}
+        {SETTINGS_PHONE_LINKS.map((link) => (
+          <SettingsRow
+            key={link.id}
+            symbol={link.symbol}
+            title={link.title}
+            onOpen={() => links.open(link)}
+          />
+        ))}
+        {testScreens(__DEV__).map(({ symbol, title, path }) => (
+          <SettingsRow
+            key={path}
+            symbol={symbol}
+            title={title}
+            onOpen={() => open(path)}
+          />
+        ))}
+        <SettingsRow
+          symbol="leave"
+          title={SHELL_WORDS.signOut}
+          opens={false}
+          onOpen={() => void signOut()}
+        />
+      </Group>
+      <VersionLine />
+      {links.node}
+    </>
+  );
+}
+
+/** The preview's own test screens, on a build for development only (#7898 row 9). */
+export function testScreens(
+  shown: boolean,
+): { symbol: SymbolName; title: string; path: string }[] {
+  if (!shown) return [];
+  return [
+    {
+      symbol: "photo",
+      title: PREVIEW_WORDS.gallery,
+      path: SHELL_PATHS.gallery,
+    },
+    {
+      symbol: "filter",
+      title: PREVIEW_WORDS.glassTest,
+      path: SHELL_PATHS.glassTest,
+    },
+  ];
+}
