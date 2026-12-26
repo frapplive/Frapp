@@ -14,17 +14,18 @@ import {
   EVENT_PAGE_WORDS,
   useEventPage,
   type EventPage as EventPageData,
-  type EventPageFact,
 } from "@repo/hooks/event-page";
 import type { EventPageTab } from "@repo/hooks/event-page-tabs";
 import {
   MINUTES_BAR_WORDS,
   RECORDING_SCREEN_WORDS,
 } from "@repo/hooks/meeting-capture";
+import { useMinutesReadersView } from "@repo/hooks/minutes-readers";
 import type { MeetingMinutes } from "@repo/hooks/use-meetings";
+import { EventTicket } from "@repo/ui/phone/event-ticket";
 import {
   MINUTES_DRAFT_COPY,
-  eventTypeColorKeyOrNull,
+  moreLabel,
   type MinutesPart,
 } from "@repo/validation";
 import { usePaidWriteHold } from "../chat/chapter-modules";
@@ -37,25 +38,20 @@ import {
 import { ReadOnlyRow } from "../shell/read-only-row";
 import { color, radius, size, space, text } from "@repo/theme/phone";
 import type { BarAsks } from "../ui/bar-asks";
-import { EventDot } from "../ui/chip";
-import { FactSymbol } from "../ui/fact-symbol";
 import { RecordBars } from "../ui/record-bars";
-import { Header } from "../ui/header";
+import { HeaderMenu } from "../ui/header-menu";
 import type { MenuEntry } from "../ui/menu";
-import type { SymbolName } from "../ui/symbol";
 import { useOpenedAgain } from "../ui/opened-again";
 import { Screen } from "../ui/screen";
 import { toast } from "../ui/toast";
 import { useUnsavedGuard } from "../ui/unsaved-guard";
-import { BACK_LINE } from "../ui/way-back";
+import { BACK_LINE, TICKET_NAME_AWAY, useTopName } from "../ui/way-back";
 import { useMinutesFailureToast } from "../minutes/minutes-editor";
-import { MinutesReadersChip } from "../minutes/minutes-readers";
 import {
-  EmptyLine,
-  ErrorCard,
-  SkeletonLine,
-  SkeletonWords,
-} from "../ui/states";
+  MinutesReadersChip,
+  MinutesReadersOnPaper,
+} from "../minutes/minutes-readers";
+import { EmptyLine, ErrorCard } from "../ui/states";
 import { actionFailure, useFailureToast } from "../ui/failure-toast";
 import { useEventAgendaHere } from "./event-agenda";
 import { EventAttachments } from "./event-attachments";
@@ -293,7 +289,7 @@ export function EventScreen({
   const barReading =
     page.status === "ready" &&
     page.phase === "live" &&
-    (page.liveReading || !!minutesStart?.reading);
+    (!!page.countComing || !!minutesStart?.reading);
 
   // Before it starts, in the two hours ahead: Start now, for whoever may
   // edit it.
@@ -304,11 +300,7 @@ export function EventScreen({
       ? {
           label: page.attendanceAction,
           past: page.phase === "past",
-          summary: page.live
-            ? { title: page.live.title, meta: page.live.detail || undefined }
-            : page.cameLine
-              ? { title: page.cameLine }
-              : undefined,
+          summary: page.count ? { title: page.count.words } : undefined,
         }
       : null;
   // Take attendance while it is on and someone invited has no mark yet
@@ -339,7 +331,7 @@ export function EventScreen({
           extra: askRow ? [...minutesMore, askRow] : minutesMore,
           last: minutesParts.last,
         })
-      : undefined;
+      : [];
   const takeAttendance = attendLabel
     ? {
         label: attendLabel,
@@ -421,12 +413,6 @@ export function EventScreen({
         guard: guard.attempt,
         ...asks,
       }}
-      header={
-        <Header
-          title={page.status === "ready" ? page.event.name : undefined}
-          more={more}
-        />
-      }
     >
       <View
         style={styles.body}
@@ -437,6 +423,7 @@ export function EventScreen({
         <ReadOnlyRow />
         <EventScreenBody
           page={page}
+          more={more}
           minutes={minutes}
           minutesPeople={minutesPeople}
           onAsk={() => setAsking(true)}
@@ -479,21 +466,9 @@ export function EventScreen({
   );
 }
 
-function EventScreenBody({
-  page,
-  minutes,
-  minutesPeople,
-  onAsk,
-  onOpenPart,
-  onUnsavedNotes,
-  tab,
-  onTab,
-  onShownTab,
-  recorder,
-  onTabsAt,
-  onChangeSuggestion,
-}: {
-  page: EventPageData;
+type BodyProps = {
+  /** The event's ⋯, on its ticket. */
+  more: readonly MenuEntry[];
   minutes: EventMinutesData;
   minutesPeople: MinutesPeople | null;
   onAsk: () => void;
@@ -507,7 +482,12 @@ function EventScreenBody({
   /** Where the tabs sit in the body, for Take attendance to scroll to. */
   onTabsAt: (y: number) => void;
   onChangeSuggestion: (change: SuggestionChange) => void;
-}) {
+};
+
+function EventScreenBody({
+  page,
+  ...rest
+}: BodyProps & { page: EventPageData }) {
   switch (page.status) {
     // A recording this phone holds for the meeting is on the phone, so its
     // line and its ways on (Try again, Write it out, Delete) show whatever
@@ -516,21 +496,21 @@ function EventScreenBody({
     case "loading":
       return (
         <>
-          {recorder.status}
+          {rest.recorder.status}
           <RecordBars label={EVENT_PAGE_WORDS.loading} />
         </>
       );
     case "gone":
       return (
         <>
-          {recorder.status}
+          {rest.recorder.status}
           <EmptyLine line={EVENT_PAGE_WORDS.gone} />
         </>
       );
     case "error":
       return (
         <>
-          {recorder.status}
+          {rest.recorder.status}
           <View style={styles.inset}>
             <ErrorCard
               title={EVENT_PAGE_WORDS.cantLoad}
@@ -544,27 +524,14 @@ function EventScreenBody({
     default:
       return (
         // Keyed by meeting, as web's: nothing half-typed carries over.
-        <ReadyBody
-          key={page.event.id}
-          page={page}
-          minutes={minutes}
-          minutesPeople={minutesPeople}
-          onAsk={onAsk}
-          onOpenPart={onOpenPart}
-          onUnsavedNotes={onUnsavedNotes}
-          tab={tab}
-          onTab={onTab}
-          onShownTab={onShownTab}
-          recorder={recorder}
-          onTabsAt={onTabsAt}
-          onChangeSuggestion={onChangeSuggestion}
-        />
+        <ReadyBody key={page.event.id} page={page} {...rest} />
       );
   }
 }
 
 function ReadyBody({
   page,
+  more,
   minutes,
   minutesPeople,
   onAsk,
@@ -576,22 +543,8 @@ function ReadyBody({
   recorder,
   onTabsAt,
   onChangeSuggestion,
-}: {
-  page: Ready;
-  minutes: EventMinutesData;
-  minutesPeople: MinutesPeople | null;
-  onAsk: () => void;
-  onOpenPart: (part: MinutesPart) => void;
-  onUnsavedNotes: (unsaved: boolean) => void;
-  tab: EventPageTab | null;
-  onTab: (tab: EventPageTab) => void;
-  /** Told which tab is on screen. */
-  onShownTab: (tab: EventPageTab | null) => void;
-  recorder: RecorderParts;
-  /** Where the tabs sit in the body, for Take attendance to scroll to. */
-  onTabsAt: (y: number) => void;
-  onChangeSuggestion: (change: SuggestionChange) => void;
-}) {
+}: BodyProps & { page: Ready }) {
+  useTopName(page.event.name, TICKET_NAME_AWAY);
   const agenda = useEventAgendaHere(page);
   const minutesComing = useEventMinutesComing(
     page.event.id,
@@ -600,11 +553,11 @@ function ReadyBody({
   );
   return (
     <>
-      <EventHead
+      <OpenedTicket
         page={page}
-        posted={minutes.status === "posted" ? minutes.postedLine : null}
+        more={more}
+        posted={minutes.status === "posted" ? minutes : null}
         postedComing={minutesComing}
-        readersMeeting={minutes.status === "posted" ? minutes.meeting : null}
         recording={recorder.recording}
       />
       {minutes.status === "draft" ? (
@@ -665,122 +618,61 @@ function ReadyBody({
 }
 
 /**
- * The type and Required, the name, when, and the quiet line (R3Phones), led
- * by who posted the minutes once they are (R7Phones 2), with the lock chip
- * naming who can read them (#7891). While it is on, "Now" leads the time and
- * who is here follows it; once it is over, how many came (Paul, 2026-12-14:
- * no Happening now card). While a phone records the meeting, a red dot and
- * Recording sit beside who is here, for everyone who can open it (#8045).
+ * The event as its ticket, opened: when, where, who is here or how many
+ * came, what it is, what it is about, and who posted its minutes with the
+ * pill naming who can read them (#7891). While a phone records the meeting
+ * it says Recording, to everyone who can open it (#8045).
  */
-function EventHead({
+function OpenedTicket({
   page,
+  more,
   posted,
   postedComing,
-  readersMeeting,
   recording,
 }: {
   page: Ready;
-  posted: string | null;
+  more: readonly MenuEntry[];
+  posted: Extract<EventMinutesData, { status: "posted" }> | null;
   /** Who posted the minutes is on its way: its line is held. */
   postedComing: boolean;
-  /** Posted minutes: whose readers to name. */
-  readersMeeting: Pick<MeetingMinutes, "id"> | null;
   /** A phone is recording the meeting now. */
   recording: boolean;
 }) {
-  const dot = eventTypeColorKeyOrNull(page.type?.color ?? null);
-  const where = page.event.location?.trim() || null;
-  const meta = [posted, where].filter(Boolean).join(" · ");
-  const live = page.phase === "live" ? page.live : null;
-  // Your own hours after how many came, at a study session (#8758).
-  const came =
-    page.phase === "past"
-      ? [page.cameLine, page.ownStudy].filter(Boolean).join(" · ") || null
-      : null;
-  const reading = page.liveReading || page.cameReading;
+  const { event, ticket, when } = page;
+  const readers = useMinutesReadersView(posted?.meeting.id);
   return (
-    <View style={[styles.inset, styles.head]}>
-      {page.type || page.facts.length > 0 || readersMeeting ? (
-        <View style={styles.typeLine}>
-          {page.type ? (
-            <View style={styles.type}>
-              {dot ? <EventDot type={dot} /> : null}
-              <Text style={styles.typeName}>{page.type.name}</Text>
-            </View>
-          ) : null}
-          {page.facts.map((fact) => (
-            <FactSymbol
-              key={fact.kind}
-              icon={FACT_SYMBOLS[fact.kind]}
-              word={fact.word}
-              label={fact.label}
+    <View style={styles.inset}>
+      <EventTicket
+        {...ticket}
+        name={event.name}
+        menu={
+          more.length > 0 ? (
+            <HeaderMenu
+              surface="paper"
+              label={moreLabel(event.name)}
+              entries={more}
             />
-          ))}
-          {readersMeeting ? (
-            <MinutesReadersChip meeting={readersMeeting} />
-          ) : null}
-        </View>
-      ) : null}
-      {page.when ? (
-        <Text style={styles.when}>
-          {page.phase === "live" ? (
-            <Text style={styles.now}>{`${EVENT_PAGE_WORDS.now} · `}</Text>
-          ) : null}
-          {page.when}
-        </Text>
-      ) : null}
-      {live || reading || came || recording ? (
-        <View style={styles.hereLine}>
-          {live ? (
-            <Text style={[styles.when, styles.shrink]}>
-              {[live.title, live.detail].filter(Boolean).join(" · ")}
-            </Text>
-          ) : reading ? (
-            // Who is here, or how many came, is on its way: its line is held.
-            <View style={styles.hereReading}>
-              <SkeletonLine width="medium" />
-              <Text style={styles.when}> </Text>
-            </View>
-          ) : came ? (
-            <Text style={[styles.when, styles.shrink]}>{came}</Text>
-          ) : null}
-          {recording ? (
-            <View
-              accessible
-              accessibilityLabel={RECORDING_SCREEN_WORDS.recording}
-              style={styles.recording}
-            >
-              <View style={styles.recordingDot} />
-              <Text style={styles.recordingWord}>
-                {RECORDING_SCREEN_WORDS.recording}
-              </Text>
-            </View>
-          ) : null}
-        </View>
-      ) : null}
-      {postedComing ? (
-        <View>
-          <SkeletonWords size="meta" width="long" />
-          <SkeletonWords size="meta" width="short" />
-        </View>
-      ) : meta ? (
-        <Text style={styles.meta}>{meta}</Text>
-      ) : null}
-      {page.description ? (
-        <Text style={styles.description}>{page.description}</Text>
-      ) : null}
+          ) : null
+        }
+        day={when?.day}
+        time={when?.time}
+        place={event.location?.trim() || null}
+        count={page.countComing ?? page.count}
+        mark={recording ? RECORDING_SCREEN_WORDS.recording : null}
+        labels={page.labels}
+        about={page.description}
+        foot={postedComing ? "coming" : posted?.postedLine}
+        readers={
+          postedComing || readers === "coming" ? (
+            "coming"
+          ) : readers ? (
+            <MinutesReadersOnPaper view={readers} />
+          ) : null
+        }
+      />
     </View>
   );
 }
-
-/** Each fact's symbol (#7897), web's `FACT_ICONS`. */
-const FACT_SYMBOLS: Record<EventPageFact["kind"], SymbolName> = {
-  required: "attendance",
-  repeats: "restart",
-  points: "points",
-  tentative: "problem",
-  calendarOnly: "calendar",
-};
 
 /**
  * The author's own draft, flagged in the warning colour until it posts
@@ -808,37 +700,8 @@ function NotPostedFlag({
 const styles = StyleSheet.create({
   body: { gap: space[5] },
   tabs: { gap: space[5] },
-  actions: { flexDirection: "row", alignItems: "center", gap: space[2] },
   inset: { paddingHorizontal: size.screenInset },
-  head: { gap: space[1] },
-  typeLine: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    alignItems: "center",
-    gap: space[2],
-  },
-  type: { flexDirection: "row", alignItems: "center", gap: space[2] },
-  typeName: { ...text("label"), color: color.textMuted },
-  when: { ...text("body", "semibold"), color: color.text },
   meta: { ...text("meta"), color: color.textMuted },
-  description: { ...text("body"), color: color.text, marginTop: space[2] },
-  now: { color: color.ok },
-  hereLine: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    alignItems: "center",
-    columnGap: space[3],
-  },
-  hereReading: { width: "60%", flexDirection: "row", alignItems: "center" },
-  shrink: { flexShrink: 1 },
-  recording: { flexDirection: "row", alignItems: "center", gap: space[1.5] },
-  recordingDot: {
-    width: size.dot,
-    height: size.dot,
-    borderRadius: radius.full,
-    backgroundColor: color.bad,
-  },
-  recordingWord: { ...text("body", "semibold"), color: color.bad },
   flag: {
     marginHorizontal: size.screenInset,
     flexDirection: "row",

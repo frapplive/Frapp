@@ -1,4 +1,5 @@
 import { Picture } from "../drawing/drawing.web";
+import { Label } from "../label/label.web";
 import { webLook } from "../look/web";
 import type { TicketLook } from "./ticket.look";
 import { TEAR, ticketPicks, type TicketProps } from "./ticket.model";
@@ -10,7 +11,7 @@ const NARROW_CLASS = "fr:@max-ticket-narrow/ticket:pr-0";
 /** An event as a ticket. What a press does is the caller's, around it. */
 export function Ticket(props: TicketProps) {
   const { title, place, until, picture, next, label } = props;
-  const { hour, under, stub, cut, size, state, name, ink } = ticketPicks(props);
+  const { hour, under, stub, cut, size, state, name } = ticketPicks(props);
   return (
     <span className={uiClass("frame", { size }, "fr:@container/ticket")}>
       <span className={uiClass("stub", { ...stub, size })}>
@@ -97,8 +98,8 @@ export function Ticket(props: TicketProps) {
           <span className={uiClass("until", {}, NARROW_CLASS)}>{until}</span>
         ) : null}
         {label ? (
-          <span className={uiClass("label", { ink })}>
-            <span className={uiClass("labelWord", { ink })}>{label.word}</span>
+          <span className={uiClass("label")}>
+            <Label {...label} night={!next} />
           </span>
         ) : null}
       </span>

@@ -494,7 +494,9 @@ describe("New task's Steps, From and Up for grabs (#7897)", () => {
     expect(
       screen.queryByRole("switch", { name: TASK_FORM_LABELS.upForGrabs }),
     ).toBeNull();
-    expect(screen.getByText(TASK_FORM_LABELS.steps)).toBeTruthy();
+    expect(
+      screen.getByRole("region", { name: TASK_FORM_LABELS.steps }),
+    ).toBeTruthy();
   });
 
   it("keeps the web PostHog track prefix on task-form toasts", async () => {

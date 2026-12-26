@@ -39,6 +39,8 @@ const state = vi.hoisted(() => ({
   push: vi.fn(),
   pushAddress: vi.fn(),
   minutes: { status: "none" } as unknown,
+  /** Who can read the posted minutes, or that it is still being read. */
+  readers: null as null | "coming" | { name: string },
   go: vi.fn(),
   agenda: { visible: false } as unknown,
   /** The meetings a phone is recording now. */
@@ -159,6 +161,13 @@ vi.mock("../minutes/minutes-readers", () => ({
   MinutesReadersChip: ({ meeting }: { meeting: { id: string } }) => (
     <span data-testid="readers-chip">{meeting.id}</span>
   ),
+  MinutesReadersOnPaper: ({ view }: { view: { name: string } }) => (
+    <span data-testid="readers-chip">{view.name}</span>
+  ),
+}));
+vi.mock("@repo/hooks/minutes-readers", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/minutes-readers")>()),
+  useMinutesReadersView: (meetingId?: string) => meetingId && state.readers,
 }));
 vi.mock("../minutes/minutes-editor", () => ({
   MinutesStaleBanner: () => null,
@@ -277,14 +286,15 @@ function ready(overrides: Partial<Ready> = {}): Ready {
       location: "Third Floor Lounge",
     } as Ready["event"],
     phase: "upcoming",
-    type: { name: "Chapter meeting", color: null },
+    ticket: { color: "plain", picture: "gavel" },
     studySession: false,
     required: true,
-    when: "Sunday, December 6 · 6:48 – 7:48 PM",
-    facts: [
-      { kind: "required", word: "Required event" },
-      { kind: "repeats", word: "Repeats every Sunday" },
-      { kind: "points", word: "10 points", label: "10" },
+    when: { day: "Sunday, December 6", time: "6:48 – 7:48 PM" },
+    labels: [
+      { word: "Chapter meeting", ink: "plain" },
+      { word: "Required", ink: "bad" },
+      { word: "Repeats every Sunday", ink: "plain" },
+      { word: "10 points", ink: "plain" },
     ],
     description: null,
     attachments: [],
@@ -294,12 +304,9 @@ function ready(overrides: Partial<Ready> = {}): Ready {
     canTakeAttendance: false,
     attendanceAction: null,
     attendanceComplete: false,
-    cameLine: null,
-    ownStudy: null,
+    count: null,
+    countComing: null,
     startNow: null,
-    live: null,
-    liveReading: false,
-    cameReading: false,
     excuses: null,
     myExcuse: { kind: "offer" },
     peopleFailed: null,
@@ -335,6 +342,7 @@ beforeEach(() => {
   state.liveRecordingsAsked = null;
   eventMenuState.permissions = [];
   state.minutes = { status: "none" };
+  state.readers = null;
   state.headProblem = null;
   state.headFailure = null;
   state.headReady = true;
@@ -372,17 +380,13 @@ describe("the event page", () => {
       screen.getByRole("heading", { level: 1, name: "Chapter" }),
     ).toBeTruthy();
     expect(screen.getByText("Chapter meeting")).toBeTruthy();
-    // Required is a fact: a symbol whose word shows on hover (#7897).
-    expect(screen.getByRole("button", { name: /^Required/ })).toBeTruthy();
-    expect(
-      screen.getByText("Sunday, December 6 · 6:48 – 7:48 PM"),
-    ).toBeTruthy();
+    expect(screen.getByText("Sunday, December 6")).toBeTruthy();
+    expect(screen.getByText("6:48 – 7:48 PM")).toBeTruthy();
     expect(screen.getByText("Third Floor Lounge")).toBeTruthy();
-    // How it repeats and its points are facts: symbols with their words.
-    expect(
-      screen.getByRole("button", { name: "Repeats every Sunday" }),
-    ).toBeTruthy();
-    expect(screen.getByRole("button", { name: "10 points" })).toBeTruthy();
+    // What it is, in a word each.
+    for (const word of ["Required", "Repeats every Sunday", "10 points"]) {
+      expect(screen.getByText(word)).toBeTruthy();
+    }
     expect(screen.getByText("Who's coming")).toBeTruthy();
     expect(screen.getByText("Owen Park")).toBeTruthy();
     // No Edit for a member, and no attendance yet.
@@ -396,7 +400,7 @@ describe("the event page", () => {
       canTakeAttendance: true,
       attendanceAction: "Take attendance",
     } as const;
-    state.page = ready({ ...live, liveReading: true });
+    state.page = ready({ ...live, countComing: "comingShare" });
     const { rerender } = render(<EventPage eventId="e1" />);
     const waits = () =>
       screen.queryByRole("status", { name: "Loading the event" });
@@ -407,7 +411,7 @@ describe("the event page", () => {
     // Whose minutes these are is still out: Take attendance waits beside it.
     state.page = ready({
       ...live,
-      live: { title: "2 of 4 here", detail: "Until 7:48 PM" },
+      count: { words: "2 of 4 here", share: 0.5 },
     });
     state.minutesStart = {
       shown: true,
@@ -428,6 +432,14 @@ describe("the event page", () => {
     expect(
       screen.getByRole("button", { name: "Take attendance" }),
     ).toBeTruthy();
+  });
+
+  it("holds no buttons for a member who gets none, so nothing moves when it is read", () => {
+    state.page = ready({ phase: "live", countComing: "coming" });
+    render(<EventPage eventId="e1" />);
+    expect(
+      screen.queryByRole("status", { name: "Loading the event" }),
+    ).toBeNull();
   });
 
   it("holds Add where and Add details for an officer until they can be changed", () => {
@@ -553,7 +565,7 @@ describe("the event page", () => {
     expect(within(dialog).getByRole("button", { name: "Save" })).toBeTruthy();
   });
 
-  it("gives the organizer Now, who is here at the head's right, the excuses, and People to mark it", async () => {
+  it("gives the organizer who is here, the excuses, and People to mark it", async () => {
     state.page = ready({
       phase: "live",
       required: false,
@@ -561,7 +573,7 @@ describe("the event page", () => {
       canTakeAttendance: true,
       attendanceAction: "Take attendance",
       myExcuse: { kind: "none" },
-      live: { title: "2 of 4 here", detail: "Until 7:48 PM · 1 excused" },
+      count: { words: "2 of 4 here · 1 excused", share: 0.5 },
       excuses: {
         toDecide: 1,
         rows: [
@@ -600,10 +612,9 @@ describe("the event page", () => {
     });
     const user = userEvent.setup();
     render(<EventPage eventId="e1" />);
-    expect(screen.getByText("Now")).toBeTruthy();
-    expect(screen.getByText("2 of 4 here")).toBeTruthy();
+    expect(screen.getByText("2 of 4 here · 1 excused")).toBeTruthy();
     expect(screen.getByText("1 to decide")).toBeTruthy();
-    // Take attendance is the head's one white button (#7006): it opens
+    // Take attendance is the page's one white button (#7006): it opens
     // People, where attendance is marked (Paul, 2026-12-14).
     await user.click(screen.getByRole("button", { name: "Take attendance" }));
     expect(state.replace).toHaveBeenCalledWith({ tab: "people" });
@@ -635,12 +646,10 @@ describe("the event page", () => {
       phase: "live",
       canTakeAttendance: true,
       attendanceAction: "Take attendance",
-      live: null,
       people: null,
     });
     const user = userEvent.setup();
     render(<EventPage eventId="e1" />);
-    expect(screen.getByText("Now")).toBeTruthy();
     await user.click(screen.getByRole("button", { name: "Take attendance" }));
     expect(state.replace).toHaveBeenCalledWith({ tab: "people" });
   });
@@ -651,7 +660,7 @@ describe("the event page", () => {
       canTakeAttendance: true,
       attendanceAction: "Take attendance",
       attendanceComplete: true,
-      live: { title: "4 of 4 here", detail: "Until 7:48 PM" },
+      count: { words: "4 of 4 here", share: 1 },
       people: {
         kind: "roster",
         count: "4 required",
@@ -673,7 +682,7 @@ describe("the event page", () => {
       canTakeAttendance: true,
       attendanceAction: "Edit attendance",
       attendanceComplete: true,
-      cameLine: "4 of 4 came",
+      count: { words: "4 of 4 came", share: null },
     });
     render(<EventPage eventId="e1" />);
     expect(screen.getByText("4 of 4 came")).toBeTruthy();
@@ -686,7 +695,7 @@ describe("the event page", () => {
     ];
     state.page = ready({
       phase: "live",
-      live: { title: "Not marked", detail: "Until 7:48 PM" },
+      count: { words: "Not marked", share: null },
     });
     const { unmount } = render(<EventPage eventId="e1" />);
     expect(state.liveRecordingsAsked).toEqual({ enabled: true });
@@ -719,10 +728,9 @@ describe("the event page", () => {
   it("gives no attendance button to a member while it is on", () => {
     state.page = ready({
       phase: "live",
-      live: { title: "Not marked", detail: "Until 7:48 PM" },
+      count: { words: "Not marked", share: null },
     });
     render(<EventPage eventId="e1" />);
-    expect(screen.getByText("Now")).toBeTruthy();
     expect(screen.getByText("Not marked")).toBeTruthy();
     expect(
       screen.queryByRole("button", { name: "Take attendance" }),
@@ -767,7 +775,7 @@ describe("the event page", () => {
       phase: "past",
       canTakeAttendance: true,
       attendanceAction: "Edit attendance",
-      cameLine: "9 of 11 came",
+      count: { words: "9 of 11 came", share: null },
       myExcuse: { kind: "none" },
     });
     const user = userEvent.setup();
@@ -957,6 +965,25 @@ describe("who reads the minutes, in the head (#7891)", () => {
       screen.getByRole("status", { name: MINUTES_PAGE_COPY.loading }),
     ).toBeInTheDocument();
     expect(screen.queryByRole("tab")).toBeNull();
+  });
+
+  it("names who can read posted minutes, its place held until it is known", () => {
+    state.page = ready({ phase: "past" });
+    state.minutes = {
+      status: "posted",
+      meeting,
+      tabs: [],
+      postedLine: "Minutes posted by Elias Brandt at 10:05 PM",
+    };
+    state.readers = "coming";
+    const { container, rerender } = render(<EventPage eventId="e1" />);
+    const held = () =>
+      container.querySelectorAll("[class*=event-ticket-hold-pill]");
+    expect(held()).toHaveLength(1);
+    state.readers = { name: "Actives" };
+    rerender(<EventPage eventId="e1" />);
+    expect(held()).toHaveLength(0);
+    expect(screen.getByTestId("readers-chip").textContent).toBe("Actives");
   });
 
   it("names nobody while the meeting has no minutes", () => {
@@ -1430,15 +1457,6 @@ describe("beside Calendar's list (#8138)", () => {
     await userEvent.click(screen.getByRole("button", { name: /Calendar/ }));
     expect(state.routerReplace).toHaveBeenLastCalledWith("/events");
   });
-
-  it("stacks the head: who came goes under where, not at its right", () => {
-    state.page = ready({ phase: "past", cameLine: "9 of 11 came" });
-    render(<EventPage eventId="e1" side />);
-    expect(screen.getByText(/9 of 11 came/)).toHaveClass("fr:text-label");
-    cleanup();
-    render(<EventPage eventId="e1" />);
-    expect(screen.getByText("9 of 11 came")).toHaveClass("fr:text-body");
-  });
 });
 
 // Paul, 2026-12-15: "the recorder sits in the top bar; everything else stays
@@ -1446,7 +1464,7 @@ describe("beside Calendar's list (#8138)", () => {
 describe("recording the meeting in this window (#8011)", () => {
   const live = {
     phase: "live",
-    live: { title: "12 of 18 here", detail: "Until 7:48 PM" },
+    count: { words: "12 of 18 here", share: 0.6 },
     canTakeAttendance: true,
     attendanceAction: "Take attendance",
   } as const;

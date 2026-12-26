@@ -349,11 +349,11 @@ const page: Ready = {
   unread: null,
   event: { id: "e1", name: "Chapter" } as Ready["event"],
   phase: "past",
-  type: { name: "Chapter meeting", color: null },
+  ticket: { color: "plain", picture: "gavel" },
   studySession: false,
   required: false,
-  when: "Sunday, November 29 · 6:48 – 7:48 PM",
-  facts: [],
+  when: { day: "Sunday, November 29", time: "6:48 – 7:48 PM" },
+  labels: [{ word: "Chapter meeting", ink: "plain" }],
   description: null,
   attachments: [],
   askSubtitle: "Chapter · Sunday, November 29 · 6:48 PM",
@@ -362,12 +362,9 @@ const page: Ready = {
   canTakeAttendance: false,
   attendanceAction: null,
   attendanceComplete: false,
-  cameLine: "43 of 50 came",
-  ownStudy: null,
+  count: { words: "43 of 50 came", share: null },
+  countComing: null,
   startNow: null,
-  live: null,
-  liveReading: false,
-  cameReading: false,
   excuses: null,
   myExcuse: { kind: "none" },
   peopleFailed: null,
@@ -556,9 +553,7 @@ describe("a meeting's minutes on its event page", () => {
     state.minutes = posted();
     render(<EventPage eventId="e1" />);
     expect(
-      screen.getByText(
-        "Minutes posted by Elias Brandt at 10:05 PM · 43 of 50 came",
-      ),
+      screen.getByText("Minutes posted by Elias Brandt at 10:05 PM"),
     ).toBeTruthy();
     // Who can read them, by the type: the lock chip, its line on hover (#7891).
     expect(
@@ -1078,7 +1073,7 @@ describe("a posted meeting's Tasks and People (3B3)", () => {
       ...page,
       phase: "past",
       attendanceAction: "Edit attendance",
-      cameLine: "2 of 4 came",
+      count: { words: "2 of 4 came", share: null },
     };
     // `useMinutesPeople` reads nothing for the taker.
     state.people = null;

@@ -103,6 +103,7 @@ export * from "./needs-you";
 export * from "./needs-you-writes";
 export * from "./new-messages";
 export * from "./new-minutes";
+export * from "./note-steps";
 export * from "./now-or-next";
 export * from "./open-chat-transport";
 // Your own custom-field values (#581).

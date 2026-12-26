@@ -5,6 +5,7 @@ import { statusOf } from "@repo/api-sdk";
 import { TASK_FORM_LABELS } from "@repo/chat-core/task-form";
 import {
   formatActedLabel,
+  formatDueLabel,
   formatDueOn,
   formatPoints,
   formatRelativeDayTime,
@@ -60,13 +61,8 @@ import {
 } from "./task-page";
 import { extensionLines, type ExtensionLine } from "./task-more-time";
 import { taskHandedInLine } from "./task-review";
-import {
-  subtaskProgress,
-  taskKeys,
-  useTask,
-  useTasks,
-  useUpdateTaskStatus,
-} from "./use-tasks";
+import { taskKeys, useTask, useTasks, useUpdateTaskStatus } from "./use-tasks";
+import { plainLabels, type PaperLabel } from "./paper-label";
 import { useOverHeldRow, type HeldRowFailure } from "./held-row";
 import { useMyPermissions, useViewerUserId } from "./use-user";
 import { usePointWords } from "./use-point-words";
@@ -88,7 +84,7 @@ import { usePointWords } from "./use-point-words";
 
 export const TASK_PAGE_WORDS = {
   back: "Calendar",
-  eyebrow: "Task",
+  title: "Task",
   edit: "Edit",
   /** The side panel's expand (#8003): the task on its own page. */
   fullPage: "Full page",
@@ -132,7 +128,6 @@ export const TASK_PAGE_WORDS = {
   you: "You",
   history: "History",
   /** A task's steps (#4003, #7914): the New task form's own words. */
-  steps: TASK_FORM_LABELS.steps,
   addStep: TASK_FORM_LABELS.addStep,
   stepPlaceholder: TASK_FORM_LABELS.stepPlaceholder,
   removeStep: TASK_FORM_LABELS.removeStep,
@@ -164,8 +159,7 @@ export const TASK_PAGE_WORDS = {
   deleteOneBody: "Only this person's part goes. This can't be undone.",
   deleteForEveryone: "Delete for everyone",
   deleteForEveryoneTitle: "Delete this task for everyone?",
-  deleteForEveryoneBody:
-    "This deletes it for everyone. This can't be undone.",
+  deleteForEveryoneBody: "This deletes it for everyone. This can't be undone.",
   cancel: "Cancel",
   sendBackTitle: "Send it back",
   sendBackLabel: "What needs to change?",
@@ -192,13 +186,11 @@ export const TASK_PAGE_WORDS = {
   copyLink: EVENT_MENU_WORDS.copyLink,
   linkCopied: EVENT_MENU_WORDS.linkCopied,
   copyFailed: EVENT_MENU_WORDS.copyFailed,
-  /** The head's facts' words (#7897), on hover or a tap of each symbol. */
-  facts: {
-    repeats: (pattern: string) =>
-      `Repeats ${midSentence(pattern)}`,
+  /** What it is, in a word each on its note. */
+  labels: {
+    repeats: (pattern: string) => `Repeats ${midSentence(pattern)}`,
     photo: "Photo needed",
     link: "Link needed",
-    points: (points: string) => points,
     fixedDeadline: "Fixed deadline",
   },
   /** A person's state on People (#7897), as their symbol's word. */
@@ -290,12 +282,14 @@ export type TaskPage =
       mine: boolean;
       /** "Due Sunday, December 6", or "No due date". */
       due: string;
-      /** The due reads in red: overdue, or a fixed deadline of theirs. */
+      /** Past its due day, and not done. */
+      late: boolean;
+      /** The due reads in red: late, or a fixed deadline of theirs. */
       dueUrgent: boolean;
       /** "From Cabinet Meeting · Given by you · Reminded 2 times". */
       meta: string | null;
-      /** Repeats, proof needed, points, fixed deadline: symbols (#7897). */
-      facts: TaskPageFact[];
+      /** Repeats, proof needed, points, fixed deadline, in a word each. */
+      labels: PaperLabel[];
       /** Where it stands, for one person's task read by its assignee. */
       statusLabel: string;
       statusTone: TaskStatusTone;
@@ -475,19 +469,8 @@ export function taskPageMeta(parts: {
   ]);
 }
 
-/**
- * A fact about the task, drawn as a symbol whose word shows on hover or a
- * tap (#7897), as the event page's (`EventPageFact`). `label` is the few
- * characters beside it: the points' number.
- */
-export interface TaskPageFact {
-  kind: "repeats" | "photo" | "link" | "points" | "fixedDeadline";
-  word: string;
-  label?: string;
-}
-
-/** The head's facts, in the order they are drawn. */
-export function taskPageFacts(
+/** What the task is, in a word each on its note, in the order printed. */
+export function taskPageLabels(
   parts: {
     series: TaskSeriesLine | null;
     /**
@@ -500,36 +483,17 @@ export function taskPageFacts(
     fixedDeadline: boolean;
   },
   words: PointWords = DEFAULT_POINT_WORDS,
-): TaskPageFact[] {
-  const facts: TaskPageFact[] = [];
+): PaperLabel[] {
+  const said = TASK_PAGE_WORDS.labels;
   const first = (parts.due ? taskFirstDue(parts.due) : null) ?? new Date();
   const pattern = taskSeriesLine(parts.series, first);
-  if (pattern) {
-    facts.push({
-      kind: "repeats",
-      word: TASK_PAGE_WORDS.facts.repeats(pattern),
-    });
-  }
-  if (parts.proofKind === "photo" || parts.proofKind === "link") {
-    facts.push({
-      kind: parts.proofKind,
-      word: TASK_PAGE_WORDS.facts[parts.proofKind],
-    });
-  }
-  if (parts.points && parts.points > 0) {
-    facts.push({
-      kind: "points",
-      word: TASK_PAGE_WORDS.facts.points(formatPoints(parts.points, words)),
-      label: String(parts.points),
-    });
-  }
-  if (parts.fixedDeadline && parts.due) {
-    facts.push({
-      kind: "fixedDeadline",
-      word: TASK_PAGE_WORDS.facts.fixedDeadline,
-    });
-  }
-  return facts;
+  return plainLabels([
+    pattern && said.repeats(pattern),
+    (parts.proofKind === "photo" || parts.proofKind === "link") &&
+      said[parts.proofKind],
+    parts.points && parts.points > 0 && formatPoints(parts.points, words),
+    parts.fixedDeadline && parts.due && said.fixedDeadline,
+  ]);
 }
 
 /**
@@ -557,8 +521,6 @@ export function markDoneProblem(
  */
 export interface TaskPageSteps {
   rows: TaskRowSubtask[];
-  /** "1 of 3", or `null` with no steps yet. */
-  count: string | null;
   canTick: boolean;
   canEdit: boolean;
   /** At `TASK_SUBTASKS_MAX`: no Add a step field. */
@@ -576,7 +538,6 @@ export function taskPageSteps(
   if (task.subtasks.length === 0 && !canEdit) return null;
   return {
     rows: task.subtasks,
-    count: subtaskProgress(task.subtasks)?.label ?? null,
     canTick: open && (mine || canManage),
     canEdit,
     full: task.subtasks.length >= TASK_SUBTASKS_MAX,
@@ -687,6 +648,8 @@ export function useTaskPage(
         }
       : null;
 
+  const late = !task.isDone && rowIsOverdue(task, now);
+  const overdue = late ? formatDueLabel(task.dueAt ?? task.dueDay, now) : null;
   const ready: Ready = {
     status: "ready",
     unread,
@@ -695,26 +658,29 @@ export function useTaskPage(
     canManage,
     mine,
     due: formatDueOn(task.dueAt ?? task.dueDay, now) ?? TASK_PAGE_WORDS.noDue,
+    late,
     dueUrgent:
-      !task.isDone &&
-      (rowIsOverdue(task, now) ||
-        (mine && task.fixedDeadline && !!task.dueDay)),
+      late || (!task.isDone && mine && task.fixedDeadline && !!task.dueDay),
     meta: taskPageMeta({
       meeting: meeting.data?.event_name ?? null,
       givenBy,
       group: canManage ? null : rowGroupLabel(task),
       reminded: task.reminderCount,
     }),
-    facts: taskPageFacts(
-      {
-        series: task.series,
-        due: task.dueDay,
-        proofKind: task.proofKind,
-        points: task.pointReward,
-        fixedDeadline: task.fixedDeadline,
-      },
-      words,
-    ),
+    labels: [
+      // Said in a word, so the peach and the rust never say it alone.
+      ...(overdue ? [{ word: overdue, ink: "bad" as const }] : []),
+      ...taskPageLabels(
+        {
+          series: task.series,
+          due: task.dueDay,
+          proofKind: task.proofKind,
+          points: task.pointReward,
+          fixedDeadline: task.fixedDeadline,
+        },
+        words,
+      ),
+    ],
     statusLabel: taskStatusLabel(status),
     statusTone: taskStatusTone(status),
     sentBack: sentBack

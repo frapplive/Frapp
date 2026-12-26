@@ -89,7 +89,7 @@ import { StatusLayer, StatusMarksProvider } from "@/frapp/shell/status-marks";
 import { color } from "@repo/theme/phone";
 import { Button } from "@/frapp/ui/button";
 import { Glass } from "@/frapp/ui/glass";
-import { Header } from "@/frapp/ui/header";
+import { Header, SpokenTitle } from "@/frapp/ui/header";
 import { FrappUi } from "@/frapp/ui/provider";
 import { Screen } from "@/frapp/ui/screen";
 import { StatusMark } from "@/frapp/ui/status-mark";
@@ -433,6 +433,14 @@ describe("the new Frapp's status marks", () => {
         more={[{ label: "Settings", icon: "settings", onSelect: vi.fn() }]}
       />,
     );
+    expect(marks()).toHaveLength(1);
+    expect(over().findAllByType(StatusMark)).toHaveLength(0);
+  });
+
+  it("has its own line over a form's paper, never floating over the name being typed", () => {
+    draw(<SpokenTitle title="New event" />);
+    expect(marks()).toHaveLength(0);
+    act(() => connection.set("OFFLINE"));
     expect(marks()).toHaveLength(1);
     expect(over().findAllByType(StatusMark)).toHaveLength(0);
   });

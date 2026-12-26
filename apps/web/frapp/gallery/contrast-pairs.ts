@@ -3,7 +3,7 @@ import {
   type ContrastPair as ColorContrastPair,
   type Paint,
 } from "@repo/color";
-import { paper } from "@repo/theme/paper";
+import { paper, ticket } from "@repo/theme/paper";
 import {
   accent,
   color,
@@ -101,6 +101,12 @@ for (const [on, stack] of [
 ] as const) {
   add("A name card's words", "paper-ink", paper.ink, on, stack);
   add("A name card's quieter words", "paper-ink-muted", paper.inkMuted, on, stack);
+}
+
+// An event's name, and what is wrong with one being typed, on its ticket.
+for (const [type, { stub }] of Object.entries(ticket)) {
+  add("An event's name", "paper-ink", paper.ink, `a ${type} ticket`, [stub]);
+  add("A name still to write", "paper-ink-muted", paper.inkMuted, `a ${type} ticket`, [stub]);
 }
 
 // What is read, on each solid surface.

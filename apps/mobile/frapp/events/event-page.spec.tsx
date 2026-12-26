@@ -84,7 +84,7 @@ const state = vi.hoisted(() => ({
   hold: null as string | null,
   card: null as SuggestedTaskCard | null,
   /** Who can read the minutes (#7891), or null while it loads. */
-  readers: null as MinutesReadersDto | null,
+  readers: null as MinutesReadersDto | "coming" | null,
   /** Which meetings the head's lock chip read the readers of. */
   readersFor: [] as (string | null)[],
   /** Send in chat's picker (#7285, #8187): the conversations it offers. */
@@ -205,7 +205,10 @@ vi.mock("@repo/hooks/minutes-readers", async (importOriginal) => {
     ...real,
     useMinutesReadersView: (meetingId: string | null | undefined) => {
       state.readersFor.push(meetingId ?? null);
-      return state.readers ? real.minutesReadersView(state.readers) : null;
+      if (!meetingId || !state.readers) return null;
+      return state.readers === "coming"
+        ? "coming"
+        : real.minutesReadersView(state.readers);
     },
   };
 });
@@ -371,8 +374,9 @@ import {
 } from "@repo/validation";
 import { ASK_COPY as ASK_ROW_COPY } from "@repo/validation";
 import { askThreadPath } from "@/frapp/shell/places";
+import { EventTicket } from "@repo/ui/phone/event-ticket";
 import { EventScreen } from "@/frapp/events/event-page";
-import { Header } from "@/frapp/ui/header";
+import { HeaderMenu } from "@/frapp/ui/header-menu";
 import { FrappUi } from "@/frapp/ui/provider";
 import { Screen } from "@/frapp/ui/screen";
 import { BACK_LINE } from "@/frapp/ui/way-back";
@@ -395,13 +399,13 @@ function ready(overrides: Partial<Ready>): Ready {
     unread: null,
     event: EVENT,
     phase: "upcoming",
-    type: { name: "Chapter meeting", color: null },
+    ticket: { color: "plain", picture: "gavel" },
     required: true,
-    when: "Sunday, December 6 · 6:48 – 7:48 PM",
-    facts: [
-      { kind: "required", word: "Required event" },
-      { kind: "repeats", word: "Repeats every Sunday" },
-      { kind: "points", word: "10 points", label: "10" },
+    when: { day: "Sunday, December 6", time: "6:48 – 7:48 PM" },
+    labels: [
+      { word: "Chapter meeting", ink: "plain" },
+      { word: "Required", ink: "bad" },
+      { word: "10 points", ink: "plain" },
     ],
     description: null,
     attachments: [],
@@ -411,13 +415,10 @@ function ready(overrides: Partial<Ready>): Ready {
     canTakeAttendance: false,
     attendanceAction: null,
     attendanceComplete: false,
-    cameLine: null,
-    ownStudy: null,
     studySession: false,
     startNow: null,
-    live: null,
-    liveReading: false,
-    cameReading: false,
+    count: null,
+    countComing: null,
     excuses: null,
     myExcuse: { kind: "none" },
     people: { kind: "invitees", rows: [], count: "0 people" },
@@ -780,22 +781,23 @@ describe("an event's screen on the phone", () => {
         node.props.accessibilityLabel === EVENT_PAGE_WORDS.askPlaceholder,
     );
 
-  it("draws the head in order: name, type and its facts, when, the quiet line", async () => {
+  it("draws its ticket in order: name, when, where, what it is and its details", async () => {
     state.page = ready({ description: "Bring dues." });
     await draw();
     const lines = screenText(tree!).split("\n");
-    const at = (line: string) => lines.indexOf(line);
-    // Its name is the page's (#9141).
-    expect(at("Chapter")).toBeGreaterThanOrEqual(0);
-    expect(at("Chapter")).toBeLessThan(at("Chapter meeting"));
-    // The facts are symbols with their words on a tap (#7897); the points'
-    // number is the one drawn beside its symbol.
-    expect(at("Chapter meeting")).toBeLessThan(at("10"));
-    expect(at("10")).toBeLessThan(at("Sunday, December 6 · 6:48 – 7:48 PM"));
-    expect(at("Sunday, December 6 · 6:48 – 7:48 PM")).toBeLessThan(
-      at("Third Floor Lounge"),
-    );
-    expect(at("Third Floor Lounge")).toBeLessThan(at("Bring dues."));
+    const drawn = [
+      "Chapter",
+      "Sunday, December 6",
+      "6:48 – 7:48 PM",
+      "Third Floor Lounge",
+      "Chapter meeting",
+      "Required",
+      "10 points",
+      "Bring dues.",
+    ];
+    // Its name is also the small top's, once the page is read down.
+    const said = lines.filter((line) => drawn.includes(line));
+    expect(said.slice(0, drawn.length)).toEqual(drawn);
   });
 
   it("asks to be excused from a sheet: Send stays held until there is a reason", async () => {
@@ -874,7 +876,8 @@ describe("an event's screen on the phone", () => {
       canTakeAttendance: true,
       attendanceAction: "Take attendance",
       required: false,
-      live: { title: "1 of 3 here", detail: "Until 7:48 PM · 1 excused" },
+      when: { day: "Now, until 7:48 PM", time: null },
+      count: { words: "1 of 3 here", share: 1 / 3 },
       excuses: {
         rows: [
           {
@@ -896,8 +899,8 @@ describe("an event's screen on the phone", () => {
     });
     await draw();
     const text = screenText(tree!);
-    expect(text).toContain(`${EVENT_PAGE_WORDS.now} · `);
-    expect(text).toContain("1 of 3 here · Until 7:48 PM · 1 excused");
+    expect(text).toContain("Now, until 7:48 PM");
+    expect(text).toContain("1 of 3 here");
     expect(text).toContain(EVENT_PAGE_WORDS.toDecide(1));
     // Take attendance is the action bar's one white button (#7006): it
     // opens People, where attendance is marked (Paul, 2026-12-14).
@@ -939,6 +942,19 @@ describe("an event's screen on the phone", () => {
     ).toBeGreaterThan(0);
   });
 
+  it("holds the place of who can read posted minutes until it is known", async () => {
+    state.page = ready({ phase: "past" });
+    state.minutes = posted({});
+    const ticket = () => tree!.root.findByType(EventTicket).props;
+    state.readers = "coming";
+    await draw();
+    expect(ticket().readers).toBe("coming");
+    expect(ticket().foot).toContain("Minutes posted by");
+    state.minutes = { status: "loading", coming: true };
+    await draw();
+    expect(ticket()).toMatchObject({ foot: "coming", readers: "coming" });
+  });
+
   it("names who can read posted minutes, and says it in full on a press (#7891)", async () => {
     state.page = ready({ phase: "past" });
     state.minutes = posted({});
@@ -966,15 +982,16 @@ describe("an event's screen on the phone", () => {
   });
 
   it("puts a posted meeting's Summary under the head, led by who posted", async () => {
-    state.page = ready({ phase: "past", cameLine: "43 of 50 came" });
+    state.page = ready({
+      phase: "past",
+      count: { words: "43 of 50 came", share: null },
+    });
     state.minutes = posted({});
     await draw();
     const text = screenText(tree!);
     // How many came is said once, on its own line.
     expect(text.match(/43 of 50 came/g)).toHaveLength(1);
-    expect(text).toContain(
-      "Minutes posted by Elias Brandt at 10:05 PM · Third Floor Lounge",
-    );
+    expect(text).toContain("Minutes posted by Elias Brandt at 10:05 PM");
     const lines = text.split("\n");
     const at = (line: string) => lines.indexOf(line);
     expect(at("Yours from this meeting")).toBeGreaterThan(-1);
@@ -1037,7 +1054,7 @@ describe("an event's screen on the phone", () => {
   /** The ⋯'s rows, by name. */
   const menuRows = () =>
     (
-      tree!.root.findByType(Header).props.more as (
+      tree!.root.findByType(HeaderMenu).props.entries as (
         { label: string } | "separator"
       )[]
     ).map((row) => (row === "separator" ? row : row.label));
@@ -1337,7 +1354,7 @@ describe("an event's screen on the phone", () => {
   it("gives a member no attendance button while it is on", async () => {
     state.page = ready({
       phase: "live",
-      live: { title: "Not marked", detail: "Until 7:48 PM" },
+      count: { words: "Not marked", share: null },
     });
     await draw();
     expect(labelled(EVENT_PAGE_WORDS.takeAttendance)).toHaveLength(0);
@@ -1346,16 +1363,10 @@ describe("an event's screen on the phone", () => {
   it("says the hours a study session gave you, after how many came (#8758)", async () => {
     state.page = ready({
       phase: "past",
-      cameLine: "9 of 11 came",
-      ownStudy: "Here · 1 hour",
+      count: { words: "9 of 11 came · Here · 1 hour", share: null },
     });
     await draw();
     expect(screenText(tree!)).toContain("9 of 11 came · Here · 1 hour");
-    act(() => tree!.unmount());
-    // Someone who can't see how many came still sees their own.
-    state.page = ready({ phase: "past", ownStudy: "Here · 1 hour" });
-    await draw();
-    expect(screenText(tree!).split("\n")).toContain("Here · 1 hour");
   });
 
   it("is only its people at a study session: no Minutes card and no tabs (#8758)", async () => {
@@ -1387,7 +1398,7 @@ describe("an event's screen on the phone", () => {
       phase: "past",
       canTakeAttendance: true,
       attendanceAction: EVENT_PAGE_WORDS.editAttendance,
-      cameLine: "9 of 11 came",
+      count: { words: "9 of 11 came", share: null },
     });
     await draw();
     // People open a meeting that is over to read it (Paul, 2026-12-14): its
@@ -1445,7 +1456,7 @@ describe("an event's screen on the phone", () => {
       canTakeAttendance: true,
       attendanceAction: EVENT_PAGE_WORDS.takeAttendance,
     } as const;
-    state.page = ready({ ...live, liveReading: true });
+    state.page = ready({ ...live, countComing: "comingShare" });
     await draw();
     expect(bar().main ?? null).toBeNull();
     state.page = ready(live);
@@ -2084,7 +2095,7 @@ describe("an event's screen on the phone", () => {
       canTakeAttendance: true,
       attendanceAction: EVENT_PAGE_WORDS.takeAttendance,
       attendanceComplete: true,
-      live: { title: "1 of 1 here", detail: "Until 7:48 PM" },
+      count: { words: "1 of 1 here", share: 1 },
     });
     state.minutesBar = { line: null, draftId: null };
     await draw();
@@ -2107,7 +2118,7 @@ describe("an event's screen on the phone", () => {
     expect(bar().main ?? null).toBeNull();
   });
 
-  it("gives the bar to the recorder while it holds it, the header keeping the event's name, its notes in a Notes tab (#8045)", async () => {
+  it("gives the bar to the recorder while it holds it, the ticket keeping the event's name, its notes in a Notes tab (#8045)", async () => {
     state.page = ready({ phase: "live", attendanceAction: "Take attendance" });
     state.minutesBar = { line: MINUTES_BAR_WORDS.you, draftId: "m1" };
     state.recorder = {
@@ -2119,10 +2130,10 @@ describe("an event's screen on the phone", () => {
       notes: <Text>Notes taken now</Text>,
     };
     await draw();
-    // The recorder is no longer in the header's title slot.
-    const header = tree!.root.findByType(Header);
-    expect(header.props.title).toBe("Chapter");
-    expect(drawnText(header)).not.toContain("Recorder here");
+    // The recorder is in the bar, and the ticket keeps the event's name.
+    const ticket = tree!.root.findByType(EventTicket);
+    expect(ticket.props.name).toBe("Chapter");
+    expect(drawnText(ticket)).not.toContain("Recorder here");
     const text = screenText(tree!);
     expect(text).toContain("Recorder here");
     // Nothing else holds the foot meanwhile.
@@ -2194,7 +2205,7 @@ describe("an event's screen on the phone", () => {
     state.page = ready({
       phase: "live",
       attendanceAction: "Take attendance",
-      live: { title: "3 of 14 here", detail: "Until 7:48 PM" },
+      count: { words: "3 of 14 here", share: 3 / 14 },
     });
     state.minutesBar = { line: null, draftId: null };
     state.liveRecordings = [

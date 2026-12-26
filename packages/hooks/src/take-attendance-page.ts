@@ -418,7 +418,6 @@ export type TakeAttendancePage =
       event: EventDetail;
       /** "Take attendance" while it is on; "Edit attendance" after. */
       title: string;
-      when: string | null;
       list: TakeAttendanceList;
       /** Everyone or Unmarked. */
       filter: TakeAttendanceFilter;
@@ -733,7 +732,6 @@ export function useTakeAttendancePage(
       page.phase === "past" || shown.closed
         ? TAKE_ATTENDANCE_WORDS.edit
         : TAKE_ATTENDANCE_WORDS.take,
-    when: page.when,
     list,
     filter,
     setFilter: (next) => {

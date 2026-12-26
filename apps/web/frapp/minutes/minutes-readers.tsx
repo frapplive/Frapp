@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import type { MinutesEditor } from "@repo/hooks/minutes-editor";
+import { PaperChip } from "@repo/ui/web/paper-chip";
 import {
   minutesFiledIn,
   useMinutesReadersPicker,
@@ -19,7 +20,7 @@ import { accessPath } from "../resources/resource-paths";
 import { Checkbox } from "../ui/checkbox";
 import { Chip } from "../ui/chip";
 import { cn } from "../ui/cn";
-import { FOCUS_CLASS } from "../ui/focus";
+import { FOCUS_CLASS, FOCUS_ON_PAPER_CLASS } from "../ui/focus";
 import { PropertyRow } from "../ui/form-pane";
 import { HoverWord } from "../ui/hover-word";
 import { PickerPill } from "../ui/picker";
@@ -295,18 +296,46 @@ export function MinutesReadersChip({
   meeting: Pick<MeetingMinutes, "id">;
 }) {
   const view = useMinutesReadersView(meeting.id);
-  if (!view) return null;
+  if (!view || view === "coming") return null;
+  return <ReadersChip view={view} />;
+}
+
+/** The same on the event's ticket, which holds its place until it is read. */
+export function MinutesReadersOnPaper({ view }: { view: MinutesReadersView }) {
+  return <ReadersChip view={view} onPaper />;
+}
+
+function ReadersChip({
+  view,
+  onPaper = false,
+}: {
+  view: MinutesReadersView;
+  onPaper?: boolean;
+}) {
   return (
     <HoverWord word={MINUTES_READERS_COPY.canRead(view.total, "")}>
       <button
         type="button"
         aria-label={`${view.name}. ${view.line}`}
         className={cn(
-          "fr:cursor-default fr:rounded-chip fr:border-0 fr:bg-transparent fr:p-0",
-          FOCUS_CLASS,
+          "fr:cursor-default fr:border-0 fr:bg-transparent fr:p-0",
+          onPaper
+            ? cn(
+                "fr:max-w-full fr:self-start fr:rounded-full",
+                FOCUS_ON_PAPER_CLASS,
+              )
+            : cn("fr:rounded-chip", FOCUS_CLASS),
         )}
       >
-        <Chip lead={<AudienceMark open={view.open} />}>{view.name}</Chip>
+        {onPaper ? (
+          <PaperChip
+            size="small"
+            word={view.name}
+            lead={<AudienceMark open={view.open} onPaper />}
+          />
+        ) : (
+          <Chip lead={<AudienceMark open={view.open} />}>{view.name}</Chip>
+        )}
       </button>
     </HoverWord>
   );

@@ -15,6 +15,7 @@ import { REPEAT_DAY_NAMES } from "@repo/validation";
  * pin what the screen draws from it and what it sends.
  */
 const state = vi.hoisted(() => ({
+  types: [] as unknown[],
   roles: undefined as unknown,
   members: undefined as unknown,
   permissions: ["events:create", "events:update", "members:view"] as string[],
@@ -70,7 +71,7 @@ vi.mock("@repo/hooks/use-now", () => ({
   useNow: () => Date.now(),
 }));
 vi.mock("@repo/hooks/use-event-types", () => ({
-  useEventTypes: () => ({ data: [] }),
+  useEventTypes: () => ({ data: state.types }),
 }));
 vi.mock("@repo/hooks/use-events", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/use-events")>()),
@@ -84,7 +85,7 @@ vi.mock("@repo/hooks", () => ({
   useNow: () => Date.now(),
   useMyPermissions: () => ({ data: { permissions: state.permissions } }),
   useChatOnly: () => false,
-  useEventTypes: () => ({ data: [] }),
+  useEventTypes: () => ({ data: state.types }),
   useCreateEvent: () => ({ mutateAsync: state.createEvent }),
   useUpdateEvent: () => ({ mutateAsync: state.updateEvent }),
 }));
@@ -152,8 +153,9 @@ import {
   EditEventScreen,
   NewEventScreen,
 } from "@/frapp/events/event-form-screen";
+import { EventTicket } from "@repo/ui/phone/event-ticket";
 import { FrappUi } from "@/frapp/ui/provider";
-import { screenText } from "@/test/screen-text";
+import { screenText, spokenTitle } from "@/test/screen-text";
 
 const ROLES = [
   { id: "act", name: "Actives", system_key: "MEMBER" },
@@ -224,6 +226,7 @@ describe("New event and Edit on the phone", () => {
     state.updateEvent.mockImplementation(async () => ({ id: "e1" }));
     state.toasts = [];
     state.target = null;
+    state.types = [];
     state.roles = ROLES;
     state.members = MEMBERS;
   });
@@ -288,7 +291,7 @@ describe("New event and Edit on the phone", () => {
     pointWords.current = { point: "merit", points: "merits" };
     await drawNew();
     const text = screenText(tree!);
-    expect(text).toContain(EVENT_FORM_LABELS.newTitle);
+    expect(spokenTitle(tree!)).toBe(EVENT_FORM_LABELS.newTitle);
     expect(named("Cancel")).toBeDefined();
     const order = [
       EVENT_FORM_LABELS.starts,
@@ -305,6 +308,22 @@ describe("New event and Edit on the phone", () => {
     expect([...order].sort((a, b) => a - b)).toEqual(order);
     expect(text).not.toContain("Points for coming");
     pointWords.current = { point: "point", points: "points" };
+  });
+
+  it("fills in the event's own ticket: a type gives it its color and picture", async () => {
+    state.types = [
+      { id: "t1", name: "Social", color_key: "pink", point_value: 5 },
+      { id: "t2", name: "Chapter", color_key: "amber", point_value: 10 },
+    ];
+    await drawNew();
+    const ticket = () => tree!.root.findByType(EventTicket).props;
+    expect(ticket()).toMatchObject({ color: "plain", picture: null });
+    await press("Chapter");
+    expect(ticket()).toMatchObject({ color: "amber", picture: "gavel" });
+    expect(named("Chapter")!.props.accessibilityState.selected).toBe(true);
+    // Pressed again, it lets go.
+    await press("Chapter");
+    expect(ticket()).toMatchObject({ color: "plain", picture: null });
   });
 
   describe("Find a time inside New event (#7490)", () => {
@@ -352,7 +371,7 @@ describe("New event and Edit on the phone", () => {
       ).toBe(true);
       await type(FIND_TIME_FORM_WORDS.name, "Rush planning");
       await press(FIND_TIME_FORM_WORDS.backToEvent);
-      expect(screenText(tree!)).toContain(EVENT_FORM_LABELS.newTitle);
+      expect(spokenTitle(tree!)).toBe(EVENT_FORM_LABELS.newTitle);
       const name = tree!.root
         .findAll((each) => (each.type as unknown) === "TextInput")
         .find(
@@ -764,7 +783,7 @@ describe("New event and Edit on the phone", () => {
   it("saves a one-time event's change to it alone, asking nothing", async () => {
     state.target = targetOf(stored());
     await drawEdit();
-    expect(screenText(tree!)).toContain(EVENT_FORM_LABELS.editTitle);
+    expect(spokenTitle(tree!)).toBe(EVENT_FORM_LABELS.editTitle);
     await type(EVENT_FORM_LABELS.name, "Alumni brunch");
     await press(EVENT_FORM_LABELS.save);
     expect(screenText(tree!)).not.toContain(EVENT_FORM_WORDS.seriesTitle);

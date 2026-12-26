@@ -4,7 +4,7 @@ import {
   markDoneProblem,
   personLine,
   proofLinkShown,
-  taskPageFacts,
+  taskPageLabels,
   taskPageMeta,
   taskPagePerson,
   taskPageSteps,
@@ -230,10 +230,10 @@ describe("the head's quiet line", () => {
   });
 });
 
-describe("the head's facts, as symbols (#7897)", () => {
-  it("draws repeats, proof, points and a fixed deadline, in that order", () => {
+describe("what a task's note is printed with", () => {
+  it("prints repeats, proof, points and a fixed deadline, in that order", () => {
     expect(
-      taskPageFacts({
+      taskPageLabels({
         series: {
           recurrence_rule:
             "FREQ=WEEKLY;INTERVAL=1;BYDAY=MO;TZID=America/New_York",
@@ -244,13 +244,18 @@ describe("the head's facts, as symbols (#7897)", () => {
         proofKind: "photo",
         points: 5,
         fixedDeadline: true,
-      }).map((fact) => fact.kind),
-    ).toEqual(["repeats", "photo", "points", "fixedDeadline"]);
+      }).map(({ word }) => word),
+    ).toEqual([
+      "Repeats every Monday",
+      "Photo needed",
+      "5 points",
+      "Fixed deadline",
+    ]);
   });
 
   it("leaves out an ended repeat, no proof, no points and a dayless deadline", () => {
     expect(
-      taskPageFacts({
+      taskPageLabels({
         series: {
           recurrence_rule:
             "FREQ=WEEKLY;INTERVAL=1;BYDAY=MO;TZID=America/New_York",
@@ -322,7 +327,6 @@ describe("a task's steps on its page (#7914)", () => {
         { id: "s2", title: "Set up tables", done: false },
         { id: "s3", title: "Sweep", done: false },
       ],
-      count: "1 of 3",
       canTick: true,
       canEdit: false,
       full: false,
@@ -341,7 +345,7 @@ describe("a task's steps on its page (#7914)", () => {
     ).toMatchObject({ canTick: true, canEdit: true });
     expect(
       taskPageSteps(row(), { mine: false, canManage: true }),
-    ).toMatchObject({ rows: [], count: null, canEdit: true });
+    ).toMatchObject({ rows: [], canEdit: true });
     expect(taskPageSteps(row(), { mine: true, canManage: false })).toBeNull();
   });
 

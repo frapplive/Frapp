@@ -17,6 +17,7 @@ import {
   useTaskPhotoUrl,
   type LiveTaskPhoto,
 } from "@repo/hooks";
+import { useNoteSteps } from "@repo/hooks/note-steps";
 import { failureLine } from "@repo/hooks/error-copy";
 import { beforeTheLine } from "@repo/hooks/task-row-menu";
 import {
@@ -27,23 +28,25 @@ import {
   type TaskPagePerson,
   type TaskPageSteps,
 } from "@repo/hooks/use-task-page";
+import type { PaperBox } from "@repo/hooks/paper-box";
 import {
   EMPTY_TASK_PROOF,
+  taskNoteBox,
   taskPersonMenuEntries,
   useMarkDoneWithProof,
   useTakeOffTask,
   useTaskNudge,
   useTaskPeopleAnswers,
-  useTaskStepMoves,
   type TaskPageOpen,
   type TaskProofDraft,
 } from "@repo/hooks/use-task-page-moves";
 import { taskNudgeWaits } from "@repo/hooks/use-task-nudges";
 import {
   LINK_NOT_WORKING_CAPTION,
+  moreLabel,
   TASK_NUDGE_WORDS,
-  TASK_SUBTASK_TITLE_MAX_LENGTH,
 } from "@repo/validation";
+import { TaskNote } from "@repo/ui/phone/task-note";
 import {
   photoRoom,
   pickTaskPhotos,
@@ -66,15 +69,12 @@ import { usePaidWriteHold } from "../chat/chapter-modules";
 import { SHELL_PATHS, taskEditPath, taskPath } from "../shell/places";
 import { color, radius, size, space, text } from "@repo/theme/phone";
 import type { BarAsks } from "../ui/bar-asks";
-import { TaskHeadView } from "./task-head";
 import { Beside, openBeside, type Box } from "../ui/beside";
-import { Button, IconButton } from "../ui/button";
-import { Checkbox } from "../ui/checkbox";
+import { Button } from "../ui/button";
 import { Face } from "../ui/face";
 import { TextArea, TextField } from "../ui/field";
-import { AddLine } from "../ui/sortable";
 import { RecordBars } from "../ui/record-bars";
-import { Header } from "../ui/header";
+import { HeaderMenu } from "../ui/header-menu";
 import type { MenuEntry } from "../ui/menu";
 import { useAskAboutRow } from "../ask/ask-from";
 import { Group, Row } from "../ui/row";
@@ -84,7 +84,10 @@ import { EmptyLine, ErrorCard } from "../ui/states";
 import { StatusSymbol } from "../ui/status-symbol";
 import type { SymbolName } from "../ui/symbol";
 import { actionFailure, useFailureToast } from "../ui/failure-toast";
+import { BoxPress } from "../ui/paper";
 import { errorToast, toast, clearFailure } from "../ui/toast";
+import { NOTE_NAME_AWAY, useTopName } from "../ui/way-back";
+import { NoteSteps } from "./note-steps";
 import {
   AskMoreTimeSheet,
   ConfirmStep,
@@ -107,7 +110,7 @@ const failed = (error: unknown) =>
  * A task's screen on the phone (cutover 3A8, #7007; R3Phones' last three
  * phones, R15Calendar's "off a task"), web's `TaskPage`
  * (`apps/web/frapp/tasks/task-page.tsx`) with its words in its order: the
- * head, why it came back, what was handed in, the proof, the people and the
+ * note, why it came back, what was handed in, the proof, the people and the
  * history. The one choice in front of the viewer is in the bar:
  * More time and Mark done (greyed until its proof is
  * there), or Send back and Confirm, or Decline and Approve. Another
@@ -164,7 +167,7 @@ export function TaskScreen({ taskId }: { taskId: string }) {
         askRow,
       )
     : [];
-  const choice = useTaskChoice(ready, {
+  const { choice, tick } = useTaskChoice(ready, {
     draft,
     onDone: () => setDraft(EMPTY_TASK_PROOF),
     onOpen: setOpen,
@@ -191,7 +194,6 @@ export function TaskScreen({ taskId }: { taskId: string }) {
   return (
     <Screen
       refreshable
-      header={<Header title={ready?.task.title} more={rows} />}
       bar={{
         backTo: TASK_PAGE_WORDS.back,
         ...(choice ?? {
@@ -209,6 +211,8 @@ export function TaskScreen({ taskId }: { taskId: string }) {
       <View style={styles.body}>
         <TaskScreenBody
           page={page}
+          more={rows}
+          tick={tick}
           draft={draft}
           onDraft={setDraft}
           onOpen={setOpen}
@@ -252,12 +256,18 @@ export function TaskScreen({ taskId }: { taskId: string }) {
 
 function TaskScreenBody({
   page,
+  more,
+  tick,
   draft,
   onDraft,
   onOpen,
   onPerson,
 }: {
   page: TaskPageData;
+  /** The task's ⋯, on its note. */
+  more: readonly MenuEntry[];
+  /** The box on it, when it is theirs to tick. */
+  tick: PaperBox | null;
   draft: ProofDraft;
   onDraft: (draft: ProofDraft) => void;
   onOpen: (open: TaskPageOpen) => void;
@@ -282,7 +292,7 @@ function TaskScreenBody({
     default:
       return (
         <>
-          <TaskHead page={page} />
+          <OpenedNote page={page} more={more} tick={tick} />
           {page.sentBack ? (
             <View
               accessibilityLabel={TASK_PAGE_WORDS.sentBackToYou}
@@ -298,9 +308,6 @@ function TaskScreenBody({
                 <Text style={styles.meta}>{page.sentBack.meta}</Text>
               ) : null}
             </View>
-          ) : null}
-          {page.steps ? (
-            <TaskSteps taskId={page.task.id} steps={page.steps} />
           ) : null}
           {page.handedIn ? (
             <HandedIn
@@ -340,26 +347,50 @@ const PERSON_SYMBOLS: Record<TaskPersonMenuKey, SymbolName> = {
   takeOff: "leave",
 };
 
-/** "Task", the name, when it is due, and the quiet line (R3Phones). */
-function TaskHead({ page }: { page: Ready }) {
+/**
+ * The task as its note, opened: the box that is theirs to tick, its name,
+ * when it is due, who gave it, its details, and its steps.
+ */
+function OpenedNote({
+  page,
+  more,
+  tick,
+}: {
+  page: Ready;
+  more: readonly MenuEntry[];
+  tick: PaperBox | null;
+}) {
+  const { task } = page;
+  useTopName(task.title, NOTE_NAME_AWAY);
   return (
-    <TaskHeadView
-      eyebrow={TASK_PAGE_WORDS.eyebrow}
-      facts={page.facts}
-      due={page.due}
-      dueUrgent={page.dueUrgent}
-      meta={page.meta}
-      description={page.task.description}
-    >
-      {page.moreTimeLines.map((line) => (
-        <Text
-          key={line.text}
-          style={[styles.meta, line.tone === "danger" && styles.urgent]}
-        >
-          {line.text}
-        </Text>
-      ))}
-    </TaskHeadView>
+    <View style={styles.inset}>
+      <TaskNote
+        box={taskNoteBox(page)}
+        over={tick ? <BoxPress over="corner" box={tick} /> : null}
+        name={task.title}
+        due={page.due}
+        urgent={page.dueUrgent}
+        late={page.late}
+        by={page.meta}
+        menu={
+          more.length > 0 ? (
+            <HeaderMenu
+              surface="paper"
+              label={moreLabel(task.title)}
+              entries={more}
+            />
+          ) : null
+        }
+        about={task.description}
+        labels={page.labels}
+        lines={page.moreTimeLines.map(({ text: line, tone }) => ({
+          text: line,
+          bad: tone === "danger",
+        }))}
+      >
+        {page.steps ? <TaskSteps taskId={task.id} steps={page.steps} /> : null}
+      </TaskNote>
+    </View>
   );
 }
 
@@ -398,9 +429,8 @@ function StoredPhoto({
 }
 
 /**
- * Steps (#7914): the task's checklist, web's `TaskSteps`. The assignee or
- * an officer ticks a step; an officer (tasks:manage) adds one in the last
- * row and removes one with its x. Once points are given the steps are fixed.
+ * Steps (#7914): the assignee or an officer ticks one, and an officer
+ * (tasks:manage) adds and removes them. Once points are given they are fixed.
  */
 function TaskSteps({
   taskId,
@@ -409,56 +439,9 @@ function TaskSteps({
   taskId: string;
   steps: TaskPageSteps;
 }) {
-  const moves = useTaskStepMoves(taskId, steps, {
-    hold: usePaidWriteHold().hold,
-    failed: (error) =>
-      errorToast({ line: failureLine(error, TASK_PAGE_WORDS.stepFailed) }),
-    notify: toast,
-  });
+  const { hold } = usePaidWriteHold();
   return (
-    <View accessibilityLabel={TASK_PAGE_WORDS.steps}>
-      <SectionHeader
-        title={TASK_PAGE_WORDS.steps}
-        count={steps.count ?? undefined}
-      />
-      <Group>
-        {steps.rows.map((step) => (
-          <View key={step.id} style={styles.stepRow}>
-            <View style={styles.stepBox}>
-              <Checkbox
-                track="task-screen: step title"
-                checked={step.done}
-                struck={step.done}
-                disabled={!moves.canTick}
-                onCheckedChange={(done) => moves.tick(step.id, done)}
-              >
-                {step.title}
-              </Checkbox>
-            </View>
-            {moves.canEdit ? (
-              <IconButton
-                track="task-screen: remove step"
-                size="small"
-                symbol="close"
-                label={TASK_PAGE_WORDS.removeStep(step.title)}
-                onPress={() => moves.remove(step)}
-              />
-            ) : null}
-          </View>
-        ))}
-        {moves.canAdd ? (
-          // The agenda's add line: Return adds and keeps the keyboard up.
-          <AddLine
-            key="add"
-            label={TASK_PAGE_WORDS.addStep}
-            placeholder={moves.placeholder}
-            maxLength={TASK_SUBTASK_TITLE_MAX_LENGTH}
-            ruled={steps.rows.length > 0}
-            onAdd={moves.add}
-          />
-        ) : null}
-      </Group>
-    </View>
+    <NoteSteps {...useNoteSteps(taskId, steps, { hold, notify: toast })} />
   );
 }
 
@@ -633,7 +616,11 @@ function useTaskChoice(
     onDone: () => void;
     onOpen: (open: TaskPageOpen) => void;
   },
-): Pick<BarAsks, "main" | "options"> | null {
+): {
+  choice: Pick<BarAsks, "main" | "options"> | null;
+  /** Mark done, or not done, as the box on the note. */
+  tick: PaperBox | null;
+} {
   // A chapter on hold greys the bar with the reason, as web's does, rather
   // than sending and failing.
   const hold = usePaidWriteHold();
@@ -661,6 +648,8 @@ function useTaskChoice(
     },
     onDone,
     failed,
+    hold: hold.hold,
+    say: (line) => toast({ line, track: "task-screen: box waits" }),
   });
 
   const moreTime = () => ({
@@ -669,94 +658,97 @@ function useTaskChoice(
     unmet: hold.hold,
     onPress: () => onOpen({ kind: "askMore" }),
   });
-  if (!page) return null;
-  const { task, controls } = page;
-  const name = task.assigneeId
-    ? (page.people?.rows.find((row) => row.taskId === task.id)?.name ?? "")
-    : "";
-  // Only on their own task: an officer looking in has Mark done for them
-  // in the ⋯ instead (`markDoneForThem`).
-  if (controls.markDoneHere) {
-    return {
-      options: controls.askForMoreTime ? [moreTime()] : [],
-      main: {
-        label: TASK_PAGE_WORDS.markDone,
-        symbol: "check",
-        unmet: hold.hold ?? proof.missing,
-        pending: proof.sending,
-        onPress: () => void proof.markDone(),
-      },
-    };
-  }
-  if (page.mine && controls.reopen) {
-    return {
-      main: {
-        label: TASK_PAGE_WORDS.reopen,
-        symbol: "undo",
-        unmet: hold.hold,
-        pending: proof.moving,
-        onPress: () => void proof.reopen().catch(failed),
-      },
-    };
-  }
-  if (!page.mine && controls.confirm && controls.sendBack) {
-    return {
-      options: [
-        {
-          label: TASK_PAGE_WORDS.sendBack,
+  const choice = ((): Pick<BarAsks, "main" | "options"> | null => {
+    if (!page) return null;
+    const { task, controls } = page;
+    const name = task.assigneeId
+      ? (page.people?.rows.find((row) => row.taskId === task.id)?.name ?? "")
+      : "";
+    // Only on their own task: an officer looking in has Mark done for them
+    // in the ⋯ instead (`markDoneForThem`).
+    if (controls.markDoneHere) {
+      return {
+        options: controls.askForMoreTime ? [moreTime()] : [],
+        main: {
+          label: TASK_PAGE_WORDS.markDone,
+          symbol: "check",
+          unmet: proof.unmet,
+          pending: proof.sending,
+          onPress: () => void proof.markDone(),
+        },
+      };
+    }
+    if (page.mine && controls.reopen) {
+      return {
+        main: {
+          label: TASK_PAGE_WORDS.reopen,
           symbol: "undo",
           unmet: hold.hold,
-          onPress: () => onOpen({ kind: "sendBack", taskId: task.id, name }),
+          pending: proof.moving,
+          onPress: () => void proof.reopen(),
         },
-      ],
-      main: {
-        label: TASK_PAGE_WORDS.confirm,
-        symbol: "check",
-        unmet: hold.hold,
-        pending: confirm.isPending,
-        onPress: () => confirm.mutate(task.id, { onError: failed }),
-      },
-    };
-  }
-  if (page.extensionToDecide) {
-    const requestId = page.extensionToDecide.id;
-    return {
-      options: [
-        {
-          label: TASK_PAGE_WORDS.decline,
-          symbol: "close",
+      };
+    }
+    if (!page.mine && controls.confirm && controls.sendBack) {
+      return {
+        options: [
+          {
+            label: TASK_PAGE_WORDS.sendBack,
+            symbol: "undo",
+            unmet: hold.hold,
+            onPress: () => onOpen({ kind: "sendBack", taskId: task.id, name }),
+          },
+        ],
+        main: {
+          label: TASK_PAGE_WORDS.confirm,
+          symbol: "check",
           unmet: hold.hold,
-          onPress: () =>
-            onOpen({ kind: "decline", taskId: task.id, requestId, name }),
+          pending: confirm.isPending,
+          onPress: () => confirm.mutate(task.id, { onError: failed }),
         },
-      ],
-      main: {
-        label: TASK_PAGE_WORDS.approve,
-        symbol: "check",
-        unmet: hold.hold,
-        pending: approve.isPending,
-        onPress: () =>
-          approve.mutate({ taskId: task.id, requestId }, { onError: failed }),
-      },
-    };
-  }
-  if (page.mine && controls.askForMoreTime) return { main: moreTime() };
-  // Someone else's open task (#8003): one push, once a day per task. A task
-  // given to many is nudged person by person from People's menus.
-  if (controls.nudge && task.groupId === null) {
-    const waits = taskNudgeWaits(task, nowMs);
-    return {
-      main: {
-        label: waits ? TASK_NUDGE_WORDS.nudged : TASK_NUDGE_WORDS.nudge,
-        track: "task-screen: nudge",
-        symbol: "nudge",
-        unmet: hold.hold ?? (waits ? TASK_NUDGE_WORDS.already : null),
-        pending: nudging,
-        onPress: () => nudge(task),
-      },
-    };
-  }
-  return null;
+      };
+    }
+    if (page.extensionToDecide) {
+      const requestId = page.extensionToDecide.id;
+      return {
+        options: [
+          {
+            label: TASK_PAGE_WORDS.decline,
+            symbol: "close",
+            unmet: hold.hold,
+            onPress: () =>
+              onOpen({ kind: "decline", taskId: task.id, requestId, name }),
+          },
+        ],
+        main: {
+          label: TASK_PAGE_WORDS.approve,
+          symbol: "check",
+          unmet: hold.hold,
+          pending: approve.isPending,
+          onPress: () =>
+            approve.mutate({ taskId: task.id, requestId }, { onError: failed }),
+        },
+      };
+    }
+    if (page.mine && controls.askForMoreTime) return { main: moreTime() };
+    // Someone else's open task (#8003): one push, once a day per task. A task
+    // given to many is nudged person by person from People's menus.
+    if (controls.nudge && task.groupId === null) {
+      const waits = taskNudgeWaits(task, nowMs);
+      return {
+        main: {
+          label: waits ? TASK_NUDGE_WORDS.nudged : TASK_NUDGE_WORDS.nudge,
+          track: "task-screen: nudge",
+          symbol: "nudge",
+          unmet: hold.hold ?? (waits ? TASK_NUDGE_WORDS.already : null),
+          pending: nudging,
+          onPress: () => nudge(task),
+        },
+      };
+    }
+    return null;
+  })();
+  return { choice, tick: proof.tick };
 }
 
 /**
@@ -899,7 +891,6 @@ const styles = StyleSheet.create({
   body: { gap: space[5] },
   inset: { paddingHorizontal: size.screenInset },
   actions: { flexDirection: "row", alignItems: "center", gap: space[2] },
-  urgent: { color: color.bad },
   meta: { ...text("meta"), color: color.textMuted },
   card: {
     marginHorizontal: size.screenInset,
@@ -926,16 +917,6 @@ const styles = StyleSheet.create({
     backgroundColor: color.fillActive,
   },
   proof: { gap: space[3] },
-  problem: { ...text("meta"), color: color.bad },
   history: { gap: space[1] },
-  stepRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: space[2],
-    minHeight: size.row,
-    paddingLeft: size.controlInset,
-    paddingRight: space[2],
-  },
-  stepBox: { flex: 1 },
   historyLine: { ...text("label"), color: color.textMuted },
 });

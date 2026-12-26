@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   EVENT_PAGE_WORDS,
-  eventLiveLines,
-  eventPageFacts,
+  eventPageLabels,
+  eventPeopleCount,
   eventPersonStatus,
   eventPageWhen,
   eventStartNow,
@@ -44,17 +44,39 @@ describe("eventPageWhen", () => {
   const event = timed(at(6, 18, 48), at(6, 19, 48));
 
   it("says Today before the date on the day", () => {
-    expect(eventPageWhen(event, at(6, 9))).toMatch(
-      /^Today, Sunday, December 6 · 6:48\s?–\s?7:48\sPM$/,
-    );
+    expect(eventPageWhen(event, at(6, 9))).toEqual({
+      day: "Today, Sunday, December 6",
+      time: expect.stringMatching(/^6:48\s?–\s?7:48\sPM$/),
+    });
   });
 
   it("says Tomorrow the day before", () => {
-    expect(eventPageWhen(event, at(5, 9))).toMatch(/^Tomorrow, Sunday/);
+    expect(eventPageWhen(event, at(5, 9))?.day).toMatch(/^Tomorrow, Sunday/);
   });
 
   it("says the date alone further off", () => {
-    expect(eventPageWhen(event, at(3, 9))).toMatch(/^Sunday, December 6 ·/);
+    expect(eventPageWhen(event, at(3, 9))?.day).toBe("Sunday, December 6");
+  });
+
+  it("says until when while it is on, from its start to its end", () => {
+    const day = (now: Date) => eventPageWhen(event, now)?.day;
+    expect(eventPageWhen(event, at(6, 18, 48))).toEqual({
+      day: expect.stringMatching(/^Now, until 7:48\sPM$/),
+      time: null,
+    });
+    expect(day(at(6, 18, 47))).toBe("Today, Sunday, December 6");
+    expect(day(at(6, 19, 48))).toBe("Today, Sunday, December 6");
+  });
+
+  it("says the hour it ends past midnight, and the day of one that lasts days, as Calendar does", () => {
+    const late = timed(at(6, 22), at(7, 1));
+    expect(eventPageWhen(late, at(6, 23))?.day).toMatch(
+      /^Now, until 1(:00)?\sAM$/,
+    );
+    const retreat = timed(at(4, 17), at(6, 12));
+    expect(eventPageWhen(retreat, at(4, 18))?.day).toBe(
+      "Now, until Sunday, December 6",
+    );
   });
 
   // An all-day event is its days, never the saver's midnight in
@@ -67,10 +89,11 @@ describe("eventPageWhen", () => {
       start_time: at(5, 0).toISOString(),
       end_time: at(6, 0).toISOString(),
     };
-    expect(eventPageWhen(allDay, at(6, 9))).toMatch(
-      /^Today, Sunday, December 6/,
-    );
-    expect(eventPageWhen(allDay, at(5, 9))).toMatch(/^Tomorrow, /);
+    expect(eventPageWhen(allDay, at(6, 9))).toEqual({
+      day: "Today, Sunday, December 6",
+      time: "All day",
+    });
+    expect(eventPageWhen(allDay, at(5, 9))?.day).toMatch(/^Tomorrow, /);
   });
 
   it("is null for an event with no time it can read", () => {
@@ -113,25 +136,27 @@ describe("eventPersonStatus (#7897)", () => {
   });
 });
 
-describe("eventPageFacts (#7897)", () => {
-  it("draws required, how often, the points and tentative as facts, in order", () => {
+describe("eventPageLabels", () => {
+  it("prints its type, required, how often, the points and tentative, in order", () => {
     expect(
-      eventPageFacts({
+      eventPageLabels({
+        type: "Chapter",
         required: true,
         cadence: "Every Sunday",
         points: 10,
         tentative: true,
       }),
     ).toEqual([
-      { kind: "required", word: "Required event" },
-      { kind: "repeats", word: "Repeats every Sunday" },
-      { kind: "points", word: "10 points", label: "10" },
-      { kind: "tentative", word: "Tentative" },
+      { word: "Chapter", ink: "plain" },
+      { word: "Required", ink: "bad" },
+      { word: "Repeats every Sunday", ink: "plain" },
+      { word: "10 points", ink: "plain" },
+      { word: "Tentative", ink: "plain" },
     ]);
   });
 
   it("leaves out no points", () => {
-    expect(eventPageFacts({ required: false, points: 0 })).toEqual([]);
+    expect(eventPageLabels({ required: false, points: 0 })).toEqual([]);
   });
 });
 
@@ -154,10 +179,16 @@ describe("filterEventPeople", () => {
     ]);
   });
 
-  it("counts the organizer's live line from the same people", () => {
-    const lines = eventLiveLines(people, at(6, 19, 48).toISOString());
-    expect(lines.title).toBe("2 of 4 here");
-    expect(lines.detail).toMatch(/^Until 7:48\sPM · 1 excused$/);
+  it("counts who is here from the same people, and how far along that is", () => {
+    expect(eventPeopleCount(people, "live")).toEqual({
+      words: "2 of 4 here · 1 excused",
+      share: 0.5,
+    });
+    expect(eventPeopleCount(people, "past")).toEqual({
+      words: "2 of 4 came",
+      share: null,
+    });
+    expect(eventPeopleCount([], "live").share).toBeNull();
   });
 });
 

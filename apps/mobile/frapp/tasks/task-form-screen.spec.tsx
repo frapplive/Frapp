@@ -208,7 +208,7 @@ import {
 import type { TaskSuggestionEdits } from "@repo/hooks/use-ai-suggestions";
 import { AI_SUGGESTION_COPY } from "@repo/validation";
 import { FrappUi } from "@/frapp/ui/provider";
-import { screenText } from "@/test/screen-text";
+import { screenText, spokenTitle } from "@/test/screen-text";
 
 describe("New task and Edit on the phone", () => {
   let tree: ReactTestRenderer | undefined;
@@ -350,11 +350,17 @@ describe("New task and Edit on the phone", () => {
       expect(when().props.time).toBeNull();
     });
 
-    it("keeps Details' name and types it in place", async () => {
+    it("types Details on the note, which grows a line at a time", async () => {
       await draw(<NewTaskScreen onClose={onClose} />);
-      await type(TASK_FORM_LABELS.details, "Bins go out by 8");
+      await type(TASK_FORM_LABELS.details, "Bins go out by 8\nBoth of them");
       expect(sheets()).toHaveLength(0);
-      expect(screenText(tree!)).toContain(TASK_FORM_LABELS.details);
+      const [name, details] = tree!.root.findAll(
+        (node) => (node.type as unknown) === "TextInput",
+      );
+      expect(details!.props.value).toBe("Bins go out by 8\nBoth of them");
+      // A name wraps and never breaks.
+      await type(TASK_FORM_LABELS.name, "Take out\nthe bins");
+      expect(name!.props.value).toBe("Take out the bins");
     });
 
     it("puts the cursor in the name only on a blank New task", async () => {
@@ -368,7 +374,7 @@ describe("New task and Edit on the phone", () => {
     pointWords.current = { point: "merit", points: "merits" };
     await draw(<NewTaskScreen onClose={onClose} />);
     const text = screenText(tree!);
-    expect(text).toContain(TASK_FORM_LABELS.newTitle);
+    expect(spokenTitle(tree!)).toBe(TASK_FORM_LABELS.newTitle);
     expect(named("Cancel")).toBeDefined();
     const order = [
       TASK_FORM_LABELS.people,
@@ -376,7 +382,6 @@ describe("New task and Edit on the phone", () => {
       TASK_FORM_LABELS.repeats,
       TASK_FORM_LABELS.proof,
       "Merits",
-      TASK_FORM_LABELS.details,
     ].map((words) => text.indexOf(words));
     expect(order.every((at) => at >= 0)).toBe(true);
     expect([...order].sort((a, b) => a - b)).toEqual(order);
@@ -388,8 +393,7 @@ describe("New task and Edit on the phone", () => {
     await draw(<NewTaskScreen onClose={onClose} />);
     const text = screenText(tree!);
     const order = [
-      TASK_FORM_LABELS.details,
-      TASK_FORM_LABELS.steps,
+      TASK_FORM_LABELS.people,
       TASK_FORM_LABELS.from,
       TASK_FORM_LABELS.upForGrabs,
     ].map((words) => text.indexOf(words));
@@ -672,7 +676,7 @@ describe("New task and Edit on the phone", () => {
       proof_kind: "none",
     })!;
     await draw(<EditTaskScreen task={task} onClose={onClose} />);
-    expect(screenText(tree!)).toContain(TASK_FORM_LABELS.editTitle);
+    expect(spokenTitle(tree!)).toBe(TASK_FORM_LABELS.editTitle);
     // A one-off task starts no series on an edit.
     expect(screenText(tree!)).not.toContain(TASK_FORM_LABELS.repeats);
     await type(TASK_FORM_LABELS.name, "Take out the trash");
