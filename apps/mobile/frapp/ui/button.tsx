@@ -8,6 +8,7 @@ import {
 import type { BrandMarkName } from "@repo/hooks";
 import { commitHaptic } from "@/lib/haptics";
 import { useGuardedBySwipe } from "@/lib/swipe-claim";
+import { paper } from "@repo/theme/paper";
 import { color, radius, size, space, text } from "@repo/theme/phone";
 import { BrandMark } from "./brand-marks";
 import type { ControlSize } from "./control-size";
@@ -253,9 +254,9 @@ type IconButtonProps = {
    * control fill (a link's Copy and Share, #8315). `plain` sits inside a row
    * or a bar, with no fill until pressed. The one thing a row does in
    * place (a due reminder's tick, #8301) is `filled`: a control never wears
-   * an outline (#8315).
+   * an outline (#8315). `paper` is `plain` in ink, on a name card.
    */
-  surface?: "glass" | "filled" | "plain";
+  surface?: "glass" | "filled" | "plain" | "paper";
   /** `on`: its thing is on, so it wears the chapter's colour. */
   tone?: "plain" | "on";
   /** Its menu or panel is open. */
@@ -300,9 +301,11 @@ export function IconButton({
     ? color.textOff
     : tone === "on"
       ? accent.text
-      : surface !== "plain" || held || busy
-        ? color.text
-        : color.textMuted;
+      : surface === "paper"
+        ? paper.ink
+        : surface !== "plain" || held || busy
+          ? color.text
+          : color.textMuted;
   const face = (
     <Pressable
       {...pressTag(track ?? label)}
@@ -321,8 +324,7 @@ export function IconButton({
         shape,
         styles.iconCentre,
         surface === "filled" && styles.iconFilled,
-        (pressed || held || busy) &&
-          (surface === "filled" ? styles.iconFilledHeld : styles.iconHeld),
+        (pressed || held || busy) && HELD[surface],
       ]}
     >
       <Symbol name={symbol} tint={tint} />
@@ -374,4 +376,12 @@ const styles = StyleSheet.create({
   iconHeld: { backgroundColor: color.fillActive },
   iconFilled: { backgroundColor: color.fillControl },
   iconFilledHeld: { backgroundColor: color.fillControlPressed },
+  iconPaperHeld: { backgroundColor: paper.label },
 });
+
+const HELD = {
+  plain: styles.iconHeld,
+  glass: styles.iconHeld,
+  filled: styles.iconFilledHeld,
+  paper: styles.iconPaperHeld,
+} as const;

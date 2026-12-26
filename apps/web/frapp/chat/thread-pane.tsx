@@ -123,8 +123,8 @@ export type ThreadTools = {
         root: string | null,
       ) => Promise<void>)
     | null;
-  /** How many can read the conversation, for a poll's line. */
-  memberCount: number | null;
+  /** Who can read the conversation, for what a card counts and names. */
+  readerIds: readonly string[] | null;
   /**
    * Closes a poll early (`useChatChannel().closePoll`): `null` for the first
    * message, the thread for a reply. Toasts and rejects on failure.
@@ -151,8 +151,8 @@ export type ThreadTools = {
   extrasFor?: (message: ChatMessage, actions: MessageActions) => MessageExtras;
   flagOf?: RowKit["flagOf"];
   /**
-   * A Find a time's Schedule (#7590): the conversation's New event, which
-   * takes the pane from the thread, as a profile does.
+   * A Find a time's Make the event (#7590): the conversation's New event,
+   * which takes the pane from the thread, as a profile does.
    */
   scheduleFindTime?: RowKit["scheduleFindTime"];
   /**
@@ -320,7 +320,7 @@ export function ThreadPane({
     closedLine,
     isAuditLog,
     act,
-    memberCount,
+    readerIds,
     closePoll,
     closeCard,
     forward,
@@ -400,7 +400,7 @@ export function ThreadPane({
               act(message.id, actionType, payload, rootOf(message.id)),
             )
         : null,
-      memberCount,
+      readerIds,
       scheduleFindTime: tools.scheduleFindTime,
       openForm: tools.openForm,
     }),
@@ -422,7 +422,7 @@ export function ThreadPane({
       discard,
       notSent,
       act,
-      memberCount,
+      readerIds,
       tools.flagOf,
       tools.flair,
       tools.density,

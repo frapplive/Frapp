@@ -30,10 +30,11 @@ import {
 } from "@repo/validation";
 import type { ComposerCard } from "@repo/chat-core/composer-card";
 import { pollFormComposerCard } from "@repo/hooks/composer-form-cards";
+import type { PostFindTime } from "@repo/hooks/use-find-time-form";
 import type { TaskFormChat } from "@repo/hooks/use-task-form";
 import { NewEventPane, type EventFormChat } from "../events/event-form";
 import { S } from "../ui/symbol";
-import type { PostFindTime } from "./find-time-pane";
+import { FindTimePane } from "./find-time-pane";
 import { NewTaskPane } from "../tasks/task-form";
 import { TextField } from "../ui/field";
 import {
@@ -60,13 +61,13 @@ export type CreatePosts = {
   >;
   event: (input: EventInput) => Promise<DispatchResult>;
   task: (input: TaskInput) => Promise<DispatchResult>;
-  /** Find a time, inside New event. */
+  /** Find a time, from its own row or from New event. */
   findTime: PostFindTime;
 };
 
 /**
- * The plus's Poll, Event and Task (R6Composer, #6450 step 3c), each in the
- * pane beside the conversation, where a thread or the details open: a form
+ * The plus's Poll, Event, Find a time and Task (R6Composer, #6450 step 3c),
+ * each in the pane beside the conversation, where a thread or the details open: a form
  * docks in place, never over the chat, and a dialog is for a short question
  * only (frapp-ui.md § Dialog). No board draws the forms, so each is the one
  * create form: a borderless title, then property rows, each opening its picker
@@ -133,6 +134,9 @@ export function CreatePane({
         back={back}
       />
     );
+  }
+  if (kind === "find_time") {
+    return <FindTimePane {...props} post={posts.findTime} />;
   }
   return (
     <NewTaskPane

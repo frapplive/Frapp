@@ -1,100 +1,65 @@
 import { StyleSheet, View } from "react-native";
 import { OWN_PROFILE_WORDS } from "@repo/hooks/own-profile";
-import { size, space } from "@repo/theme/phone";
+import { color, radius, size, space } from "@repo/theme/phone";
+import { NameCardBars } from "../ui/name-card-bars";
 import { Group } from "../ui/row";
-import { Skeleton, SkeletonFace, SkeletonWords } from "../ui/states";
+import { Skeleton, SkeletonWords } from "../ui/states";
 
-/** The numbers under your name, on their way. */
+/** Your numbers, on their way: the strip they stand in. */
 export function FigureBars() {
   return (
     <View style={styles.figures}>
       {[0, 1, 2].map((figure) => (
         <View key={figure} style={styles.figure}>
-          <SkeletonWords size="title" />
-          <SkeletonWords size="meta" width="long" />
+          <SkeletonWords size="title" width="short" />
+          <SkeletonWords size="meta" width="medium" />
         </View>
       ))}
     </View>
   );
 }
 
-/** A label over its words (`StackedRow`): your bio, your roles. */
-function StackedBars({ width }: { width: "long" | "full" }) {
-  return (
-    <View style={styles.stacked}>
-      <SkeletonWords size="meta" width="short" />
-      <SkeletonWords size="label" width={width} />
-    </View>
-  );
-}
-
-/** A label beside its value (`OwnFactRow`). */
-function FactBars() {
-  return (
-    <View style={styles.fact}>
-      <View style={styles.factLabel}>
-        <SkeletonWords size="label" width="long" />
-      </View>
-      <View style={styles.factValue}>
-        <SkeletonWords size="label" width="medium" />
-      </View>
-    </View>
-  );
-}
-
-/** Your card, on its way. */
-export function CardBars() {
+/** Your facts, on their way: a label beside its value (`FactRow`). */
+export function FactBars() {
   return (
     <Skeleton label={OWN_PROFILE_WORDS.loading}>
       <Group>
-        <StackedBars width="full" />
-        <StackedBars width="long" />
-        <FactBars />
-        <FactBars />
-        <FactBars />
+        {[0, 1, 2].map((fact) => (
+          <View key={fact} style={styles.fact}>
+            <View style={styles.label}>
+              <SkeletonWords size="label" width="long" />
+            </View>
+            <View style={styles.value}>
+              <SkeletonWords size="body" width="medium" />
+            </View>
+          </View>
+        ))}
       </Group>
     </Skeleton>
   );
 }
 
-/** Your Profile while it loads: your photo and name over your card. */
+/** Your card and your numbers while your profile loads. */
 export function ProfileBars() {
   return (
-    <>
+    <Skeleton label={OWN_PROFILE_WORDS.loading}>
       <View style={styles.top}>
-        <SkeletonFace size="portrait" />
-        <View style={styles.name}>
-          <SkeletonWords size="display" width="full" />
-          <View style={styles.status}>
-            <SkeletonWords size="label" width="full" />
-          </View>
-        </View>
-        <View style={styles.figuresUnder}>
-          <FigureBars />
-        </View>
+        <NameCardBars />
+        <FigureBars />
       </View>
-      <CardBars />
-    </>
+    </Skeleton>
   );
 }
 
 const styles = StyleSheet.create({
-  top: {
-    alignItems: "center",
-    gap: space[3],
-    paddingTop: space[4],
-    paddingBottom: space[5],
+  top: { gap: space[4], paddingHorizontal: size.screenInset },
+  figures: {
+    flexDirection: "row",
+    paddingVertical: space[3],
+    borderRadius: radius.pane,
+    backgroundColor: color.pane,
   },
-  name: { width: "50%", alignItems: "center", gap: space[1] },
-  status: { width: "40%" },
-  figuresUnder: { paddingTop: space[1] },
-  figures: { flexDirection: "row", gap: space[8] },
-  figure: { width: size.faceCard, gap: space[0.5] },
-  stacked: {
-    gap: space[0.5],
-    paddingVertical: space[2.5],
-    paddingHorizontal: size.controlInset,
-  },
+  figure: { flex: 1, paddingHorizontal: space[4] },
   fact: {
     flexDirection: "row",
     alignItems: "center",
@@ -102,6 +67,6 @@ const styles = StyleSheet.create({
     minHeight: size.row,
     paddingHorizontal: size.controlInset,
   },
-  factLabel: { width: "33%" },
-  factValue: { flex: 1 },
+  label: { width: size.factLabel },
+  value: { flex: 1 },
 });

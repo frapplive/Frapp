@@ -22,6 +22,7 @@ const frapp = {
     'no-logger-warn-stack': restrictedSyntax,
     'no-bare-error-throw': restrictedSyntax,
     'no-nest-exception-in-core': restrictedSyntax,
+    'current-member-is-member-context': restrictedSyntax,
   },
 };
 
@@ -243,6 +244,24 @@ export default tseslint.config(
             'ImportDeclaration[source.value=/^@nestjs\\//] > ImportSpecifier[imported.name=/Exception$/]',
           message:
             "Throw a domain error from #domain/errors/domain-error here, not a Nest exception (#7760): each kind's status is one row of DOMAIN_ERROR_STATUS, and the filter answers with it. Only guards, pipes, middleware and the filter use Nest's exceptions. Tell a refusal apart with isRefusal(), not instanceof HttpException.",
+        },
+      ],
+    },
+  },
+  // The compiler can't check a param decorator's value against the type written
+  // beside it, so a handler that wrote its own shape could name a field
+  // `ChapterGuard` never sets, and read undefined for every member (#8968).
+  {
+    files: ['src/interface/controllers/**/*.ts'],
+    ignores: ['**/*.spec.ts'],
+    rules: {
+      'frapp/current-member-is-member-context': [
+        'error',
+        {
+          selector:
+            "Identifier[decorators.0.expression.callee.name='CurrentMember']:not([typeAnnotation.typeAnnotation.typeName.name='MemberContext'])",
+          message:
+            "Type @CurrentMember() as MemberContext (interface/types/request-context.types), which is exactly what ChapterGuard sets (#8968). The chapter is @CurrentChapterId() and the user @CurrentUser('id').",
         },
       ],
     },

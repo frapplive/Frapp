@@ -124,16 +124,18 @@ export function ownProfileComing(reads: {
   directory: { coming: boolean };
   member: FirstTry;
   details: { coming: boolean };
-}): { figuresComing: boolean; cardComing: boolean } {
+  status: { coming: boolean };
+}): { nameComing: boolean; figuresComing: boolean; cardComing: boolean } {
+  const memberComing = reads.directory.coming || onFirstTry(reads.member);
   return {
+    // The whole card at once: a status or a role that landed after the name
+    // would grow it, and move everything under it.
+    nameComing: memberComing || reads.status.coming,
     figuresComing:
       reads.modules === "loading" ||
       onFirstTry(reads.points) ||
       onFirstTry(reads.standing),
-    cardComing:
-      reads.directory.coming ||
-      onFirstTry(reads.member) ||
-      reads.details.coming,
+    cardComing: memberComing || reads.details.coming,
   };
 }
 

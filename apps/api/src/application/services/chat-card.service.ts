@@ -1,4 +1,4 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 import {
   minutesCardFallback,
   recordMentionToken,
@@ -25,6 +25,13 @@ import { NotificationService } from './notification.service';
 import { ChatSendService } from './chat-send.service';
 import { ChatMessageReadService } from './chat-message-read.service';
 import { InvalidInputError } from '#domain/errors/domain-error';
+import { reportCaughtFailure } from '../../infrastructure/observability/report-caught-failure';
+
+/** Told of a Find a time card just closed early (`onFindTimeClosed`). */
+type FindTimeClosedListener = (
+  chapterId: string,
+  message: ChatMessage,
+) => Promise<void>;
 
 /**
  * `ChatCardService.closeCard`'s refusals for each kind it closes. The sign-up
@@ -70,6 +77,9 @@ const CLOSE_COPY: Readonly<
  */
 @Injectable()
 export class ChatCardService {
+  private readonly logger = new Logger(ChatCardService.name);
+  private readonly findTimeClosedListeners: FindTimeClosedListener[] = [];
+
   constructor(
     @Inject(CHAT_MESSAGE_REPOSITORY)
     private readonly messageRepo: IChatMessageRepository,
@@ -230,6 +240,40 @@ export class ChatCardService {
     return cards.length;
   }
 
+  /**
+   * Runs after a Find a time card is closed early (#9181), so its ending
+   * doesn't wait for the next sweep. A listener rather than a call: ending
+   * one makes an event, and `EventModule` imports this module.
+   */
+  onFindTimeClosed(listener: FindTimeClosedListener): void {
+    this.findTimeClosedListeners.push(listener);
+  }
+
+  /**
+   * Not awaited by {@link closeCard}: the close is saved, so it answers now,
+   * and what the ending writes reaches every open card over Realtime. The
+   * API keeps its CPU between requests (`cpuIdle: false` in
+   * scripts/ci/deploy-cloud-run.mjs), so it finishes; one that fails is taken
+   * up by the sweep.
+   */
+  private async tellFindTimeClosed(
+    chapterId: string,
+    message: ChatMessage,
+  ): Promise<void> {
+    for (const listener of this.findTimeClosedListeners) {
+      try {
+        await listener(chapterId, message);
+      } catch (error) {
+        reportCaughtFailure(this.logger, {
+          level: 'warning',
+          site: 'find-time-closed-listener',
+          message: `Ending Find a time ${message.id} after its close failed; the next sweep tries again`,
+          error,
+        });
+      }
+    }
+  }
+
   // ── Sign-up cards (#3926) ────────────────────────────────────────────
 
   /**
@@ -276,21 +320,18 @@ export class ChatCardService {
         (copy as (typeof CLOSE_COPY)['signup']).alreadyClosed,
       );
     }
-    return stampCardClosed(
+    const closed = await stampCardClosed(
       this.messageRepo,
       message,
       payload,
       userId,
       copy.deleted,
-      // A Schedule landing after this read closed the card and linked its
-      // event; writing this copy over it would erase the link.
+      // A Schedule or its ending landing after this read closed the card and
+      // may have linked its event; writing this copy over it would erase that.
       findTime
         ? async (id, data) => {
-            const closed = await this.messageRepo.updateIfLiveAndUnscheduled(
-              id,
-              data,
-            );
-            if (closed) return closed;
+            const row = await this.messageRepo.updateIfLiveAndUnended(id, data);
+            if (row) return row;
             const now = await this.messageRepo.findById(id);
             if (now && !now.is_deleted) {
               throw new InvalidInputError(CLOSE_COPY.find_time.alreadyClosed);
@@ -299,5 +340,7 @@ export class ChatCardService {
           }
         : undefined,
     );
+    if (findTime) void this.tellFindTimeClosed(chapterId, closed);
+    return closed;
   }
 }

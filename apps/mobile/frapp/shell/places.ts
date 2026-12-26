@@ -4,7 +4,6 @@ import {
 } from "@repo/hooks/settings-search";
 import type { OldSettingsLink } from "@repo/hooks/settings-old-links";
 import type { TaskViewScope } from "@repo/hooks/calendar-task-view";
-import { PLUS_MENU_CREATE_ROWS } from "@repo/chat-core/plus-menu";
 import type { CreateKind } from "@repo/hooks/create-drafts";
 import type { ProfileDoor } from "@repo/hooks/profile-records";
 import {
@@ -167,9 +166,12 @@ export const SHELL_PATHS = {
   ask: "/ask",
   /** Every thread, pushed over a thread by its header's button (#7369). */
   askThreads: "/ask-threads",
-  settings: "/settings",
   /** One page of Settings or Chapter settings (#6456): `settingsPageRoute`. */
   settingsPage: "/settings-page",
+  /** A member's page, pushed over what named them (#9146): `memberPath`. */
+  member: "/member",
+  /** Another member's points, line by line, over their page: `memberPointsPath`. */
+  memberPoints: "/member-points",
   /** Edit profile, pushed over your Profile (3D5, #7437): `editProfilePath`. */
   editProfile: "/edit-profile",
   /** One of your service entries, pushed over Profile's Hours (3D6, #7438): `serviceEntryPath`. */
@@ -232,7 +234,7 @@ export const SHELL_PATHS = {
 export function channelPath(
   channelId: string,
   messageId?: string,
-  options?: { landing?: boolean; resume?: boolean },
+  options?: { still?: boolean; resume?: boolean },
 ): string {
   const path = `${SHELL_PATHS.channel}?${CHAT_LINK_CHANNEL_PARAM}=${encodeURIComponent(channelId)}`;
   // A message to go to as it opens (#6993): a link's, or a search hit's in
@@ -240,18 +242,19 @@ export function channelPath(
   const withMessage = messageId
     ? `${path}&${CHAT_LINK_MESSAGE_PARAM}=${encodeURIComponent(messageId)}`
     : path;
-  // The launch jump to the last channel lands with no slide (#7153), as
-  // chat home's does (`spec/ui/mobile/navigation.md` § Launch).
-  const landed = options?.landing
-    ? `${withMessage}&${LANDING_PARAM}=1`
+  const withStill = options?.still
+    ? `${withMessage}&${STILL_PARAM}=1`
     : withMessage;
   // The swipe left on Chat brings it back at the member's place (#7155,
   // `frapp/chat/swipe-to-last.tsx`).
-  return options?.resume ? `${landed}&${RESUME_PARAM}=1` : landed;
+  return options?.resume ? `${withStill}&${RESUME_PARAM}=1` : withStill;
 }
 
-/** The route param that opens a channel with no slide (`channelPath`). */
-export const LANDING_PARAM = "landing";
+/**
+ * The route param that opens a channel with no slide (`channelPath`): the
+ * swipe left on the Chat list with reduced motion on.
+ */
+export const STILL_PARAM = "still";
 
 /**
  * The route param that opens a channel at the place the member left it
@@ -347,23 +350,26 @@ export function serviceEntryPath(entryId: string): string {
   return `${SHELL_PATHS.serviceEntry}?${ENTRY_PARAM}=${encodeURIComponent(entryId)}`;
 }
 
-/** Whose card the Directory opens with: their `users.id`, as web's `?member=`. */
+/** Whose page it is: their `users.id`, as web's `?member=`. */
 export const MEMBER_PARAM = "member";
 
 /**
- * A member's card from a link, the bell or Search,
- * `/directory?member=<userId>`: the Directory with their card open over it
- * (Paul, 2026-12-17: one card, no full profile), as web's Directory opens
- * it on their row. A name in the app opens the card in place instead
- * (`useOpenMember`).
+ * A member's page, `/member?member=<userId>` (#9146), from a name anywhere:
+ * a chat, the Directory, Search, a link, the bell. Back goes to what named
+ * them.
  */
 export function memberPath(userId: string): string {
-  return `${PLACE_PATHS.directory}?${MEMBER_PARAM}=${encodeURIComponent(userId)}`;
+  return `${SHELL_PATHS.member}?${MEMBER_PARAM}=${encodeURIComponent(userId)}`;
+}
+
+/** Their points this semester, for an officer who reads the ledger. */
+export function memberPointsPath(userId: string): string {
+  return `${SHELL_PATHS.memberPoints}?${MEMBER_PARAM}=${encodeURIComponent(userId)}`;
 }
 
 /**
  * Where a person opens (#7546): your own row opens your Profile tab, as web
- * opens your Profile beside the list, and anyone else's their card.
+ * opens your Profile beside the list, and anyone else's their page.
  * A tab path, so `useShellNav` goes down to it rather than pushing a second
  * copy of the tabs (`isTabPath`).
  */
@@ -782,17 +788,10 @@ export function channelLinksPath(channelId: string): string {
 /** The address's name for which plus form opens, beside `channel`. */
 export const CREATE_KIND_PARAM = "kind";
 
-/** Whether an address's `kind` names one of the plus's forms. */
-export function isCreateKind(
-  kind: string | null | undefined,
-): kind is CreateKind {
-  return (PLUS_MENU_CREATE_ROWS as readonly string[]).includes(kind ?? "");
-}
-
 /**
  * The path of one plus form,
- * `/channel-create?channel=<id>&kind=poll|event|task` (#7037, #7090): a
- * form with several sections to fill in is a pushed screen, not a sheet
+ * `/channel-create?channel=<id>&kind=poll|event|find_time|task` (#7037,
+ * #7090): a form with several sections to fill in is a pushed screen, not a sheet
  * (`frapp-ui.md` § Sheet).
  */
 export function createPath(channelId: string, kind: CreateKind): string {
@@ -959,7 +958,7 @@ export const ONE_SHOT_PARAMS: readonly string[] = [
   CHAT_LINK_MESSAGE_PARAM,
   ONE_SHOT_ADDRESS_PARAMS.new,
   ALBUM_ADD_PARAM,
-  LANDING_PARAM,
+  STILL_PARAM,
   RESUME_PARAM,
   LANDING_THEN_PARAM,
 ];
@@ -978,16 +977,16 @@ export const CARD_CHANNEL_PATH = settingsPageRoute(
 
 /**
  * An old settings link's place in the new tree (3F10, #7452): its page
- * (`settingsPageRoute`), or its list for a link to a group. `null` for a
- * link with no page of its own, which the flip map (`frapp/flip-map.ts`)
- * opens at Settings.
+ * (`settingsPageRoute`), or its list for a link to a group: your Profile
+ * holds your own. `null` for a link with no page of its own, which the flip
+ * map (`frapp/flip-map.ts`) opens on your Profile.
  */
 export function oldSettingsLinkPath(link: OldSettingsLink): string | null {
   if (link.to === "today") return null;
   if (link.to === "group") {
     return link.area === "chapter"
       ? PLACE_PATHS.chapterSettings
-      : SHELL_PATHS.settings;
+      : TABS.profile.path;
   }
   return settingsPageRoute(
     { id: link.home.page },

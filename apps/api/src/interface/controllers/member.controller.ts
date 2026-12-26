@@ -34,6 +34,7 @@ import {
   CurrentMember,
   CurrentUser,
 } from '../decorators/current-user.decorator';
+import type { MemberContext } from '../types/request-context.types';
 import {
   CorrectMemberProfileDto,
   DismissOpsNudgeDto,
@@ -157,7 +158,7 @@ export class MemberController {
   @ApiOkResponse({ type: OwnCustomFieldDto, isArray: true })
   async getOwnCustomFields(
     @CurrentChapterId() chapterId: string,
-    @CurrentMember() member: { id: string },
+    @CurrentMember() member: MemberContext,
   ) {
     return this.customFieldService.findOwnFields(chapterId, member.id);
   }
@@ -171,9 +172,10 @@ export class MemberController {
   @ApiOperation({ summary: 'Your own nickname in this chapter' })
   @ApiOkResponse({ type: OwnNicknameDto })
   async getOwnNickname(
-    @CurrentMember() member: { id: string; chapter_id: string },
+    @CurrentChapterId() chapterId: string,
+    @CurrentMember() member: MemberContext,
   ) {
-    return this.memberService.ownNickname(member);
+    return this.memberService.ownNickname(chapterId, member.id);
   }
 
   /**
@@ -189,10 +191,15 @@ export class MemberController {
   })
   @ApiOkResponse({ type: OwnNicknameDto })
   async updateOwnNickname(
-    @CurrentMember() member: { id: string; chapter_id: string },
+    @CurrentChapterId() chapterId: string,
+    @CurrentMember() member: MemberContext,
     @Body() dto: UpdateOwnNicknameDto,
   ) {
-    return this.memberService.setOwnNickname(member, dto.nickname);
+    return this.memberService.setOwnNickname(
+      chapterId,
+      member.id,
+      dto.nickname,
+    );
   }
 
   /**
@@ -212,7 +219,7 @@ export class MemberController {
   async updateOwnCustomFields(
     @CurrentChapterId() chapterId: string,
     @CurrentUser('id') userId: string,
-    @CurrentMember() member: { id: string },
+    @CurrentMember() member: MemberContext,
     @Body() dto: UpdateOwnCustomFieldsDto,
   ) {
     return this.customFieldService.updateOwnValues(
@@ -338,7 +345,7 @@ export class MemberController {
       body.has_completed_onboarding === true ? {} : null,
   )
   async updateOnboarding(
-    @CurrentMember() member: { id: string },
+    @CurrentMember() member: MemberContext,
     @Body() dto: UpdateOnboardingDto,
   ) {
     const { member: updated, firstFinish } =
@@ -403,7 +410,7 @@ export class MemberController {
     summary: 'Dismiss an ops-module setup nudge, or bring it back',
   })
   async dismissOpsNudge(
-    @CurrentMember() member: { id: string },
+    @CurrentMember() member: MemberContext,
     @Body() dto: DismissOpsNudgeDto,
   ) {
     return this.memberService.dismissOpsNudge(

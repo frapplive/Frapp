@@ -3,6 +3,7 @@ import {
   isFindTimeScheduled,
   normalizeAvailabilityAnswers,
   normalizeFindTimeCard,
+  readUnendedFindTime,
 } from './find-time-card-rules';
 
 const NOW = Date.parse('2026-11-30T12:00:00.000Z');
@@ -28,6 +29,7 @@ describe('normalizeFindTimeCard (#6335)', () => {
         closed_by: 'someone',
         event_id: 'forged',
         scheduled_option_id: 'a',
+        ended_at: '2026-11-30T00:00:00Z',
       }),
       NOW,
     );
@@ -107,6 +109,18 @@ describe('normalizeFindTimeCard (#6335)', () => {
     expect('error' in result && result.error).toContain(message);
   });
 
+  it.each(['make', 'ask'])('keeps what happens at the end: %s', (onEnd) => {
+    expect(normalizeFindTimeCard(card({ on_end: onEnd }), NOW)).toMatchObject({
+      card: { on_end: onEnd },
+    });
+  });
+
+  it('refuses an ending it doesn’t know', () => {
+    expect(normalizeFindTimeCard(card({ on_end: 'vote' }), NOW)).toEqual({
+      error: 'Find a time ends by making the event or by asking',
+    });
+  });
+
   it('keeps a time already past, for a card queued offline', () => {
     const result = normalizeFindTimeCard(
       card({
@@ -143,6 +157,25 @@ describe('normalizeAvailabilityAnswers (#6335)', () => {
     expect(
       normalizeAvailabilityAnswers({ title: 'x' }, { answers: { a: 'yes' } }),
     ).toEqual({ error: 'Malformed Find a time card' });
+  });
+});
+
+describe('readUnendedFindTime (#9181)', () => {
+  it('reads a card whose ending is still to come, open or closed', () => {
+    const open = card({ on_end: 'make' });
+    expect(readUnendedFindTime(open)).toEqual(open);
+    const closed = card({ on_end: 'ask', closed_at: 'x', closed_by: 'u' });
+    expect(readUnendedFindTime(closed)).toEqual(closed);
+  });
+
+  it.each([
+    ['posted before the choice', card()],
+    ['already ended', card({ on_end: 'make', ended_at: 'x' })],
+    ['already scheduled', card({ on_end: 'make', event_id: 'evt' })],
+    ['with no times', card({ on_end: 'make', options: [] })],
+    ['that can’t be read', null],
+  ])('leaves a card %s alone', (_what, payload) => {
+    expect(readUnendedFindTime(payload)).toBeNull();
   });
 });
 

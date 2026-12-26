@@ -163,6 +163,14 @@ export const color = {
   warnWash: "rgba(242, 192, 99, 0.1)",
   warnEdge: "rgba(242, 192, 99, 0.34)",
   badWash: "rgba(255, 156, 156, 0.1)",
+  /**
+   * A small round button that holds an answer: yes, if needed, no (#9181).
+   * Stronger than the washes, which fill something wider: at 32 across a wash
+   * reads as the button at rest.
+   */
+  okHeld: "rgba(75, 194, 98, 0.24)",
+  warnHeld: "rgba(242, 192, 99, 0.2)",
+  plainHeld: "rgba(255, 255, 255, 0.2)",
   badEdge: "rgba(255, 156, 156, 0.34)",
 
   /** The one main action on a screen, and the unread count. */
@@ -610,21 +618,17 @@ export const size = {
   face: 28,
   faceMedium: 36,
   faceLarge: 40,
+  /** Whose name card it is, before their name (`packages/ui/src/name-card`). */
+  faceCard: 76,
   /**
-   * Your photo atop your own Profile when it can't fill the top as a poster
-   * (no photo): big enough to be the page's subject (Paul, 2026-12-14).
+   * A person in a row of them, and the room each has: atop the phone's Chat,
+   * and with their office under their name (`packages/ui/src/person`).
    */
-  facePortrait: 128,
-  /**
-   * A member's face on their card (the web popout, the phone's sheet), half
-   * over the band in their title's colour (#3726 follow-up, 2026-12-17),
-   * made smaller with the band when the card was shortened (Paul,
-   * 2026-12-17: "could we make these shorter?").
-   */
-  faceCard: 64,
-  /** A person in the row of them atop the phone's Chat, and the room each has. */
   faceStrip: 56,
   stripPerson: 72,
+  person: 88,
+  /** A fact's label, beside its value (`packages/ui/src/fact`). */
+  factLabel: 108,
   /** Whose name a page is showing a whole room, over it (`displayStage`). */
   faceStage: 84,
   /**
@@ -633,8 +637,6 @@ export const size = {
    * name stay where they are when a vote closes and the next one opens.
    */
   stageFoot: 200,
-  /** The band in a member's title colour atop their card, behind the face. */
-  cardBand: 56,
   /** The chapter's mark in the sidebar. */
   mark: 30,
   /**
@@ -900,6 +902,12 @@ export const container = {
    * each one four letters.
    */
   propertyFold: 300,
+  /**
+   * A Find a time card puts a time's three answers under it below this: a
+   * conversation squeezed between the list and an open pane, where beside
+   * them the day was cut to a word a line.
+   */
+  answersFold: 240,
   /** A ticket: a long name fits on one line from here. */
   ticketWide: 560,
   /** A ticket too narrow for its picture beside its words. */
@@ -1484,6 +1492,11 @@ export const timing = {
   hoverWordShown: 2400,
   /** The phone: the same, for a word with a second line to read. */
   hoverWordDetailShown: 4000,
+  /**
+   * The phone: how long a chat's sizes rest (the keyboard or a sheet has
+   * closed) before one that all fits is brought back to its start (#9180).
+   */
+  chatFitsAgain: 100,
   /** How long typing rests before a search goes out. */
   searchDebounce: 200,
   /** How long a search may take before the page says it isn't working. */

@@ -156,6 +156,8 @@ export class EventAnnouncementService {
     chapterId: string,
     event: Event,
     actorId?: string,
+    /** Made for `actorId` rather than by them, so they are told too (#9181). */
+    { tellActor = false }: { tellActor?: boolean } = {},
   ): Promise<void> {
     try {
       await this.notifyAudience(
@@ -171,6 +173,7 @@ export class EventAnnouncementService {
             event.location,
           ),
         }),
+        { tellActor },
       );
     } catch (error) {
       reportCaughtFailure(this.logger, {
@@ -192,12 +195,21 @@ export class EventAnnouncementService {
    * the flag: no card was attempted.
    */
   async tryPostEventCard(
-    input: CreateEventInput,
+    input: Pick<
+      CreateEventInput,
+      | 'chapter_id'
+      | 'channel_id'
+      | 'client_message_id'
+      | 'created_by'
+      | 'content'
+      | 'mention_picks'
+    >,
     parent: Event,
   ): Promise<boolean | undefined> {
-    if (Boolean(input.channel_id) !== Boolean(input.client_message_id)) {
+    // A key alone asks for no card: it makes the create safe to retry.
+    if (input.channel_id && !input.client_message_id) {
       this.logger.warn(
-        'Event card not posted: channel_id and client_message_id must be supplied together',
+        'Event card not posted: a channel_id needs its client_message_id',
         { chapterId: input.chapter_id, eventId: parent.id },
       );
     }
@@ -376,7 +388,7 @@ export class EventAnnouncementService {
             event.location,
           ),
         }),
-        new Set(userIds),
+        { only: new Set(userIds) },
       );
     } catch (error) {
       reportCaughtFailure(this.logger, {
@@ -483,8 +495,15 @@ export class EventAnnouncementService {
       title: string;
       body: string;
     },
-    /** Only these members, of those the event is for. */
-    only?: ReadonlySet<string>,
+    {
+      only,
+      tellActor = false,
+    }: {
+      /** Only these members, of those the event is for. */
+      only?: ReadonlySet<string>;
+      /** Tell `actorId` too; their zone is still the fallback. */
+      tellActor?: boolean;
+    } = {},
   ): Promise<void> {
     const [members, actorZone] = await Promise.all([
       this.memberRepo.findByChapter(chapterId),
@@ -493,7 +512,7 @@ export class EventAnnouncementService {
 
     const attendanceByUser = new Map<string, EventAttendance>();
     for (const member of members) {
-      if (member.user_id === actorId) continue;
+      if (member.user_id === actorId && !tellActor) continue;
       if (only && !only.has(member.user_id)) continue;
       const attendance = memberAttendance(
         event,

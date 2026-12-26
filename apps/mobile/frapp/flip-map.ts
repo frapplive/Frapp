@@ -203,7 +203,7 @@ function settingsScreen(route: OldPhoneSettingsRoute): Opener {
       oldSettingsLinkPath(oldPhoneSettingsLink(route, plain)) ??
       oldSettingsLinkPath(oldPhoneSettingsLink(route, read)) ??
       oldSettingsLinkPath(oldPhoneSettingsLink(route, {})) ??
-      SHELL_PATHS.settings
+      TABS.profile.path
     );
   };
 }
@@ -217,7 +217,7 @@ const SETTINGS_SCREENS: Readonly<Record<string, Opener>> = Object.fromEntries(
 /** The report queue in the new Settings, where a new report's push opens. */
 const REPORT_QUEUE =
   oldSettingsLinkPath({ to: "page", home: CHAT_REPORTS_HOME }) ??
-  SHELL_PATHS.settings;
+  TABS.profile.path;
 
 /** Each route of today's app under `app/(app)`, by its route. */
 export const PHONE_FLIP_MAP: Readonly<Record<string, Opener>> = {
@@ -290,7 +290,8 @@ export const PHONE_FLIP_MAP: Readonly<Record<string, Opener>> = {
     const event = one(params, "eventId");
     return event ? eventPath(event, { tab: "people" }) : TABS.calendar.path;
   },
-  // The Directory, on Invited, or with a member's card open over it.
+  // The Directory, on Invited; one naming a member was their card, which is
+  // now their page.
   "/directory": (params) => {
     const member = one(params, MEMBER_PARAM);
     if (member) return memberPath(member);
@@ -314,8 +315,7 @@ export const PHONE_FLIP_MAP: Readonly<Record<string, Opener>> = {
   // The welcome, which asks for a name where one was never given.
   "/finish-profile": () => WELCOME_FLOW_PATH,
   "/invite": () => directoryPath("invited"),
-  // Before 2026-12-17 the phone had a member page of its own here,
-  // `/member?member=`; its links now open their card on the Directory.
+  // Today's named them by `userId`.
   "/member": (params) => {
     const userId = one(params, "userId") ?? one(params, "member");
     return userId ? memberPath(userId) : PLACE_PATHS.directory;

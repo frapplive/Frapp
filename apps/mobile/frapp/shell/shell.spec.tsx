@@ -142,10 +142,6 @@ vi.mock("@/frapp/ui/toast", async (importOriginal) => ({
   Toaster: () => null,
 }));
 // The channel list has its own spec (`frapp/chat/channel-list.spec.tsx`).
-const launchJump = vi.hoisted(() => ({
-  open: null as ((channelId: string) => void) | null,
-  holding: false,
-}));
 const channelList = vi.hoisted(() => ({
   asked: {} as Record<string, unknown>,
 }));
@@ -155,15 +151,6 @@ vi.mock("@/frapp/chat/channel-list", () => ({
     return { word: null, list: null };
   },
 }));
-// When the launch jump fires has its own spec
-// (`frapp/chat/launch-channel.spec.tsx`); here, where it goes.
-vi.mock("@/frapp/chat/launch-channel", () => ({
-  useLaunchChannel: (open: (channelId: string) => void) => {
-    launchJump.open = open;
-    return launchJump.holding;
-  },
-}));
-
 // What the swipe back to the last conversation does has its own spec
 // (`frapp/chat/swipe-to-last.spec.tsx`); here, where it goes.
 const swipeBack = vi.hoisted(() => ({
@@ -672,17 +659,6 @@ describe("the phone's shell", () => {
       ]);
     });
 
-    it("opens the last channel at launch with no slide, and holds the list until then (#7153)", async () => {
-      launchJump.holding = true;
-      await draw(<ChatTab />);
-      expect(channelList.asked.holding).toBe(true);
-      act(() => launchJump.open?.("ch1"));
-      expect(vi.mocked(router.push).mock.calls).toEqual([
-        ["/channel?channel=ch1&landing=1"],
-      ]);
-      launchJump.holding = false;
-    });
-
     it("brings back the last conversation at the member's place on the swipe, and offers its action on the rows (#7155)", async () => {
       const returnTo = { label: "Return to #Brothers", onSelect: vi.fn() };
       swipeBack.returnTo = returnTo;
@@ -701,7 +677,7 @@ describe("the phone's shell", () => {
         await draw(<ChatTab />);
         act(() => swipeBack.open?.("ch1"));
         expect(vi.mocked(router.push).mock.calls).toEqual([
-          ["/channel?channel=ch1&landing=1&resume=1"],
+          ["/channel?channel=ch1&still=1&resume=1"],
         ]);
       } finally {
         reduceMotion.value = false;

@@ -1,0 +1,71 @@
+/* GENERATED from fact.look.ts. Don't edit: npm run looks:write -w packages/ui */
+@layer components {
+  .ui-fact-frame {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-fact-frame {
+    width: 100%;
+    flex-direction: row;
+    align-items: center;
+    gap: var(--fr-spacing-3);
+  }
+  .ui-fact-frame:where(.ui-fact-frame--place-box) {
+    min-height: var(--fr-spacing-row);
+    padding-block: var(--fr-spacing-1_5);
+    padding-left: var(--fr-spacing-3_5);
+    padding-right: var(--fr-spacing-3_5);
+  }
+  .ui-fact-frame:where(.ui-fact-frame--place-card) {
+    min-height: var(--fr-spacing-control-small);
+  }
+  .ui-fact-label {
+    position: relative;
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-fact-label {
+    font-size: var(--fr-text-label);
+    line-height: var(--fr-text-label--line-height);
+    letter-spacing: var(--fr-text-label--letter-spacing);
+    font-weight: var(--fr-text-label--font-weight);
+    width: var(--fr-spacing-fact-label);
+    color: var(--fr-color-text-muted);
+  }
+  .ui-fact-beside {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-fact-beside {
+    flex: 1 1 0%;
+    flex-direction: row;
+    align-items: center;
+    gap: var(--fr-spacing-1_5);
+  }
+  .ui-fact-value {
+    position: relative;
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-fact-value {
+    font-size: var(--fr-text-body);
+    line-height: var(--fr-text-body--line-height);
+    letter-spacing: var(--fr-text-body--letter-spacing);
+    font-weight: var(--fr-text-body--font-weight);
+    color: var(--fr-color-text);
+  }
+  .ui-fact-value:where(.ui-fact-value--value-missing) {
+    color: var(--fr-color-text-muted);
+  }
+  .ui-fact-value:where(.ui-fact-value--value-link) {
+    text-decoration-line: underline;
+  }
+}

@@ -92,7 +92,9 @@ export interface CreateEventInput {
    * Skip the new-event push. Only an internal caller sets it: starting minutes
    * for a meeting that had no event makes one after the fact
    * (`MeetingService.start`), and "New event" for a meeting that already
-   * happened would be noise. The DTO has no such field.
+   * happened would be noise; a Find a time that ends sends the push itself,
+   * once its card links the event (`FindTimeEndingService`). The DTO has no
+   * such field.
    */
   silent?: boolean;
 }

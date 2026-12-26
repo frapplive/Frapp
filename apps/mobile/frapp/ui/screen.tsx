@@ -11,7 +11,6 @@ import {
 import {
   type NativeScrollEvent,
   type NativeSyntheticEvent,
-  Platform,
   ScrollView,
   StyleSheet,
   View,
@@ -170,11 +169,6 @@ type ScreenProps = {
    */
   bar?: BarAsks;
   /**
-   * The content starts at the screen's very top, under the clock: a photo
-   * that fills the top of your Profile (Paul, 2026-12-14).
-   */
-  bleed?: boolean;
-  /**
    * The content's scroll view and every move of it, for something that
    * tracks rows scrolled out of view (chat home's unread pills, #7872).
    */
@@ -223,7 +217,6 @@ const NOTHING: BarAsks = {};
 export function Screen({
   header,
   bar = NOTHING,
-  bleed = false,
   scrollRef,
   onScroll,
   keep,
@@ -305,18 +298,14 @@ export function Screen({
       style={styles.fill}
       contentContainerStyle={[
         fills && styles.fills,
-        { paddingTop: bleed ? 0 : insets.top, paddingBottom: barRoom },
+        { paddingTop: insets.top, paddingBottom: barRoom },
       ]}
       scrollEnabled={!locked}
       refreshControl={
         refreshable ? (
           <PullToRefresh
             // The page starts behind the clock, and the spinner under it.
-            // An iPhone's is in the gap the pull opens, which over a photo
-            // that bleeds is already clear of it.
-            progressViewOffset={
-              bleed && Platform.OS === "ios" ? undefined : insets.top
-            }
+            progressViewOffset={insets.top}
           />
         ) : undefined
       }
@@ -335,7 +324,7 @@ export function Screen({
       <ScrollLock.Provider value={setLocked}>
         <ScrollToView.Provider value={scrollToView}>
           <HeaderAway value={away}>{header}</HeaderAway>
-          {bleed ? null : <View style={styles.underHeader} />}
+          <View style={styles.underHeader} />
           {notice ? <View style={styles.notice}>{notice}</View> : null}
           {children}
         </ScrollToView.Provider>

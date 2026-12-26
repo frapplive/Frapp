@@ -24,8 +24,7 @@
     "./symbols": "./src/symbols.ts",
     "./drawing": "./src/art/draw.ts",
     "./empty-art": "./src/art/empty/index.ts",
-    "./pictures": "./src/art/pictures/index.ts",
-    "./role-tint": "./src/role-tint.ts"
+    "./pictures": "./src/art/pictures/index.ts"
   },
   "scripts": {
     "lint": "eslint . --max-warnings 0",

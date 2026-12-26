@@ -32,6 +32,7 @@ const KEYS: {
   left: [2, "left: var(--fr-spacing-2)", space[2]],
   right: [2, "right: var(--fr-spacing-2)", space[2]],
   flexDirection: ["row", "flex-direction: row", "row"],
+  flexWrap: ["wrap", "flex-wrap: wrap", "wrap"],
   flex: [1, "flex: 1 1 0%", 1],
   flexGrow: [1, "flex-grow: 1", 1],
   alignItems: ["center", "align-items: center", "center"],

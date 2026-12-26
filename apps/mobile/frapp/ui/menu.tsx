@@ -81,7 +81,7 @@ export type MenuEntry =
       checked?: boolean;
     };
 
-type MenuAction = Exclude<MenuEntry, "separator">;
+export type MenuAction = Exclude<MenuEntry, "separator">;
 
 /**
  * Where a menu opens: the point of the press, in window coordinates, and the
@@ -491,8 +491,8 @@ type MoreMenuProps = {
   /** Named for its thing: `moreLabel("Calendar")` is "More for Calendar". */
   label: string;
   entries: readonly MenuEntry[];
-  /** `glass` over a photo or the first screens; `plain` everywhere else. */
-  surface?: "glass" | "plain";
+  /** `glass` over a photo or the first screens, `paper` on a name card. */
+  surface?: "glass" | "plain" | "paper";
   /** `large` (44) on its own; `small` (32) at the end of a row. */
   size?: ControlSize;
   /**

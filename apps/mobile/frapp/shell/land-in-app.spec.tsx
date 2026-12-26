@@ -1,11 +1,6 @@
 import { act, create } from "react-test-renderer";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import {
-  claimLaunchJump,
-  launchedFromSignIn,
-  resetChatLaunchForTests,
-} from "@/lib/chat/last-channel";
 import { landInApp, landingThenPath, useLandingThen } from "./land-in-app";
 import { calendarDayPath, channelPath, HOME_PATH, TABS } from "./places";
 
@@ -33,29 +28,12 @@ describe("landInApp", () => {
     expect(router.replace).toHaveBeenLastCalledWith("/calendar?day=2026-12-12");
   });
 
-  it("is Chat home with no page", () => {
+  it("is Chat home with no page, not a channel over it", () => {
     const router = fakeRouter();
     landInApp(router);
     landInApp(router, null);
     expect(router.replace).toHaveBeenCalledTimes(2);
     expect(router.replace).toHaveBeenCalledWith(HOME_PATH);
-  });
-
-  // Joining takes longer than the launch window, and stopped at the channel
-  // list, while web went on to the chapter's channel.
-  it("goes on to the chapter's channel with no page, however late", () => {
-    vi.useFakeTimers();
-    try {
-      resetChatLaunchForTests();
-      vi.advanceTimersByTime(60_000);
-      landInApp(fakeRouter(), channelPath("ch-general"));
-      expect(launchedFromSignIn()).toBe(false);
-      landInApp(fakeRouter());
-      expect(launchedFromSignIn()).toBe(true);
-      expect(claimLaunchJump()).toBe(true);
-    } finally {
-      vi.useRealTimers();
-    }
   });
 });
 
@@ -68,10 +46,9 @@ describe("useLandingThen, the Chat tab's half", () => {
   const router = vi.mocked(useRouter)();
   beforeEach(() => {
     vi.clearAllMocks();
-    resetChatLaunchForTests();
   });
 
-  it("pushes the carried page once, drops the param, and stands the launch jump aside", () => {
+  it("pushes the carried page once, and drops the param", () => {
     vi.mocked(useLocalSearchParams).mockReturnValue({
       then: "/channel?channel=ch-general",
     });
@@ -82,7 +59,6 @@ describe("useLandingThen, the Chat tab's half", () => {
     expect(push).toHaveBeenCalledTimes(1);
     expect(push).toHaveBeenCalledWith("/channel?channel=ch-general");
     expect(router.setParams).toHaveBeenCalledWith({ then: undefined });
-    expect(claimLaunchJump()).toBe(false);
   });
 
   it("follows nothing outside the app, but still drops the param", () => {

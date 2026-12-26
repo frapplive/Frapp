@@ -20,7 +20,9 @@ import {
   CLOSE_FIND_TIME_CONFIRM_BODY,
   CLOSE_FIND_TIME_CONFIRM_LABEL,
   CLOSE_FIND_TIME_CONFIRM_TITLE,
+  CLOSE_FIND_TIME_MAKES_EVENT_BODY,
   CLOSE_FIND_TIME_MENU_LABEL,
+  closingMakesEvent,
   readFindTimePayload,
 } from "./find-times";
 import {
@@ -383,15 +385,32 @@ export function closableCardKind(
   return kind;
 }
 
+/** What Close asks, and `failed`, which titles a refusal before its reason. */
+export interface CloseCardQuestion {
+  title: string;
+  body: string;
+  confirm: string;
+  failed: string;
+}
+
 /**
  * What Close asks before it closes a card (#7590), the words today's web
  * dialogs and phone alerts use: closing stops every claim or answer and
- * can't be undone. `failed` titles what a refusal says, then the reason.
+ * can't be undone. A Find a time whose event closing makes says that too
+ * (#9181), since everyone invited hears of it at once.
  */
-export const CLOSE_CARD_QUESTION: Record<
-  ClosableCardKind,
-  { title: string; body: string; confirm: string; failed: string }
-> = {
+export function closeCardQuestion(
+  message: ChatMessage,
+  kind: ClosableCardKind,
+  now: number,
+): CloseCardQuestion {
+  const question = CLOSE_CARD_QUESTION[kind];
+  return kind === "find_time" && closingMakesEvent(message, now)
+    ? { ...question, body: CLOSE_FIND_TIME_MAKES_EVENT_BODY }
+    : question;
+}
+
+const CLOSE_CARD_QUESTION: Record<ClosableCardKind, CloseCardQuestion> = {
   signup: {
     title: CLOSE_SIGNUP_CONFIRM_TITLE,
     body: CLOSE_SIGNUP_CONFIRM_BODY,

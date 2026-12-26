@@ -1,3 +1,4 @@
+import type { ComponentProps } from "react";
 import { StyleSheet } from "react-native";
 import { STATUS_WORDS, type StatusSymbolName } from "@repo/validation";
 import { color, radius, size } from "@repo/theme/phone";
@@ -31,6 +32,17 @@ type StatusSymbolProps = {
   detail?: string;
 };
 
+/** The status's picture alone, for where its word is read with what it is on. */
+export function StatusGlyph({
+  status,
+  size,
+}: {
+  status: StatusSymbolName;
+  size?: ComponentProps<typeof Symbol>["size"];
+}) {
+  return <Symbol name={GLYPH[status]} size={size} tint={TINT[status]} />;
+}
+
 /**
  * Status as a symbol, with its word on a tap: a green check
  * circle, a yellow clock, a grey dash, a red cross, two yellow overlapping
@@ -48,7 +60,7 @@ export function StatusSymbol({ status, word, detail }: StatusSymbolProps) {
       detail={detail}
       style={styles.button}
     >
-      <Symbol name={GLYPH[status]} tint={TINT[status]} />
+      <StatusGlyph status={status} />
     </HoverWord>
   );
 }

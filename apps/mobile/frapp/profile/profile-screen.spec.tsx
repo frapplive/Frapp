@@ -2,12 +2,11 @@ import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 /**
- * The Profile tab is your page (#6454 step 3D5; redrawn 2026-12-14 on
- * Paul's picks): your photo or portrait, name, a status line, one card with
- * Bio, Roles (three, then "and N more") and only the facts you have, the
- * photo's own menu, and a round gear holding Edit profile, Set a status and
- * the shell's entries; and Edit profile sends only what changed, asks before
- * the X throws a change away, and keeps a draft when left.
+ * The Profile tab is your page (#9149): who you are on a name card, with your
+ * photo's own menu, your status and your roles behind presses, then only the
+ * facts you have, with Edit in the bar; and Edit profile sends only what
+ * changed, asks before the X throws a change away, and keeps a draft when
+ * left. What your settings' rows do is `own-settings.spec.tsx`'s.
  */
 const state = vi.hoisted(() => ({
   me: undefined as Record<string, unknown> | undefined,
@@ -15,8 +14,10 @@ const state = vi.hoisted(() => ({
   save: vi.fn(),
   saving: false,
   settings: vi.fn(),
-  signOut: vi.fn(),
-  settingsData: { status: "online" } as Record<string, unknown>,
+  settingsData: { status: "online" } as Record<string, unknown> | undefined,
+  /** Your settings are on their way for the first time. */
+  settingsOut: false,
+  meFailed: false,
   pickable: [] as Record<string, unknown>[],
   pick: vi.fn(),
   giveRole: false,
@@ -52,20 +53,30 @@ vi.mock("@/frapp/chat/chapter-modules", () => ({
     retry: vi.fn(),
   }),
 }));
-const space = vi.hoisted(() => ({ council: false }));
-vi.mock("@/frapp/shell/use-shell-access", () => ({
-  useShellAccess: () => space,
-}));
-vi.mock("@/lib/auth-session", () => ({
-  useAuthSession: () => ({ signOut: state.signOut }),
-}));
+vi.mock("@/frapp/settings/own-settings", async () => {
+  const { Pressable, Text } = await import("react-native");
+  return {
+    OwnSettings: () => <Text>your settings</Text>,
+    ProfileFoot: ({ onPickRoles }: { onPickRoles?: () => void }) => (
+      <>
+        <Text>the foot, with Sign out</Text>
+        {onPickRoles ? (
+          <Pressable
+            accessibilityLabel="Pick your roles"
+            onPress={onPickRoles}
+          />
+        ) : null}
+      </>
+    ),
+  };
+});
 vi.mock("@/lib/more/profile-photo", () => ({
   pickAndSetProfilePhoto: vi.fn(() => Promise.resolve({ status: "updated" })),
 }));
 vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks")>()),
   useChapterAccent: () => null,
-  useCurrentUser: () => ({ data: state.me, isError: false }),
+  useCurrentUser: () => ({ data: state.me, isError: state.meFailed }),
   useMemberByUserId: () => ({ data: state.member }),
   useMemberDisplayNames: () => ({
     avatarFor: () => null,
@@ -75,7 +86,7 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
     classWord: "Pledge class",
     classNameOf: (id: string | null) => (id === "c1" ? "Fall 2025" : null),
     heldRolesOf: (ids: readonly string[]) =>
-      ids.map((id) => ({ id, name: `Role ${id}` })),
+      ids.map((id) => ({ id, name: `Role ${id}`, color: null })),
     can: { giveRole: state.giveRole },
     roles: [
       { id: "rec", name: "Role rec" },
@@ -99,7 +110,12 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   }),
   useSetPickedRole: () => ({ mutate: state.pick, isPending: false }),
   usePermissionList: () => ["members:view"],
-  useUserSettings: () => ({ data: state.settingsData }),
+  useUserSettings: () => ({
+    data: state.settingsData,
+    failureCount: 0,
+    errorUpdateCount: 0,
+    fetchStatus: state.settingsOut ? "fetching" : "idle",
+  }),
   useUpdateUserSettings: () => ({
     mutate: state.settings,
     mutateAsync: state.settings,
@@ -153,10 +169,7 @@ import { dropAllKeptDrafts } from "@repo/hooks/kept-drafts";
 import { OWN_PROFILE_WORDS } from "@repo/hooks/own-profile";
 import { birthdayDraftProblem } from "@repo/validation";
 import { EditProfileScreen } from "@/frapp/profile/edit-profile-screen";
-import {
-  ProfileScreen,
-  testScreenEntries,
-} from "@/frapp/profile/profile-screen";
+import { ProfileScreen } from "@/frapp/profile/profile-screen";
 import { FrappUi } from "@/frapp/ui/provider";
 import { Toaster } from "@/frapp/ui/toast";
 import { screenText } from "@/test/screen-text";
@@ -209,20 +222,6 @@ const press = async (label: string) => {
     node.props.onPress({ nativeEvent: { pageX: 0, pageY: 0 } }),
   );
 };
-const pressMenu = async (label: string) => {
-  const node = tree!.root
-    .findAll(
-      (each) =>
-        each.props.accessibilityRole === "menuitem" &&
-        each.props.accessibilityLabel === label &&
-        typeof each.props.onPress === "function",
-    )
-    .at(0);
-  if (!node) throw new Error(`No menu row "${label}"`);
-  await act(async () =>
-    node.props.onPress({ nativeEvent: { pageX: 0, pageY: 0 } }),
-  );
-};
 const pressStarting = async (start: string) => {
   const node = pressables().find((each) =>
     (each.props.accessibilityLabel as string).startsWith(start),
@@ -260,6 +259,8 @@ beforeEach(() => {
     is_alumni: false,
   };
   state.settingsData = { status: "online" };
+  state.settingsOut = false;
+  state.meFailed = false;
   state.pickable = [];
   state.giveRole = false;
   state.fields = undefined;
@@ -278,17 +279,48 @@ describe("your Profile tab", () => {
   it("goes quiet once drawn (#8114)", () =>
     expectSettles(provided(<ProfileScreen />)));
 
-  it("draws your name, class, status, roles cut at three, and your facts", async () => {
+  it("says who you are on your card: what you study, your status, your bio, and your roles cut at three", async () => {
     await draw(<ProfileScreen />);
     const shown = text();
     expect(shown).toContain("Maya Kim");
-    expect(shown).toContain("Fall 2025");
+    expect(shown).toContain("Computer Science, 2028");
     expect(shown).toContain("Online");
-    expect(shown).toContain("Bio");
-    expect(shown).toContain("Role rec, Role intra, Role a");
+    expect(shown).toContain("Sophomore from Rochester.");
+    expect(shown).toContain("Role rec");
+    expect(shown).toContain("Role a");
     expect(shown).not.toContain("Role b");
-    expect(shown).toContain("and 2 more");
-    expect(shown).not.toContain("number 4");
+    // The card's roles are one press, to all of them.
+    await press("Roles, Role rec, Role intra, Role a, Role b, Role c");
+    expect(text()).toContain("Role c");
+  });
+
+  it("has your settings and the way out, whether your profile loaded or not", async () => {
+    const both = () => {
+      expect(text()).toContain("your settings");
+      expect(text()).toContain("Sign out");
+    };
+    await draw(<ProfileScreen />);
+    both();
+    act(() => tree!.unmount());
+    state.me = undefined;
+    state.meFailed = true;
+    await draw(<ProfileScreen />);
+    both();
+  });
+
+  it("holds the whole card until your status is known, so nothing under it moves", async () => {
+    state.settingsData = undefined;
+    state.settingsOut = true;
+    await draw(<ProfileScreen />);
+    expect(text()).not.toContain("Maya Kim");
+    expect(text()).toContain("your settings");
+  });
+
+  it("lists the facts you have, under About you", async () => {
+    await draw(<ProfileScreen />);
+    const shown = text();
+    expect(shown).toContain("About you");
+    expect(shown).toContain("(518) 555-0117");
     // Your class is a fact, said once, not again under your name (#7898 row 10).
     expect(shown.split("Fall 2025")).toHaveLength(2);
     // "Only you" is the closed eye's word, not text after the birthday.
@@ -299,7 +331,6 @@ describe("your Profile tab", () => {
     expect(labels().some((label) => label.startsWith("Pledge class"))).toBe(
       false,
     );
-    expect(shown).toContain("(518) 555-0117");
   });
 
   it("makes each fact you can change a row that opens Edit profile on it (#7898 row 9)", async () => {
@@ -316,44 +347,9 @@ describe("your Profile tab", () => {
     expect(labels().filter((label) => label.endsWith(", Add"))).toHaveLength(0);
     expect(text()).not.toContain("Major");
     expect(text()).not.toContain("Bio");
-    // Edit profile in the gear still reaches every field.
-    await press("Settings");
-    await press("Edit profile");
+    // Edit in the bar still reaches every field.
+    await press("Edit");
     expect(vi.mocked(useRouter().push)).toHaveBeenCalledWith("/edit-profile");
-  });
-
-  it("groups its gear: you, the shell, the test screens, then Sign out last (Paul, 2026-12-14)", async () => {
-    await draw(<ProfileScreen />);
-    await press("Settings");
-    // A development build draws the test screens (`__DEV__` in specs).
-    expect(menuLabels()).toEqual([
-      "Edit profile",
-      "Set a status",
-      "Settings",
-      "Appearance",
-      "What's new",
-      "Suggestions for Frapp",
-      "Gallery",
-      "Glass test",
-      "Sign out",
-    ]);
-  });
-
-  it("has no Suggestions for Frapp in a council's space, which has no board (#8869)", async () => {
-    space.council = true;
-    await draw(<ProfileScreen />);
-    await press("Settings");
-    space.council = false;
-    expect(menuLabels()).not.toContain("Suggestions for Frapp");
-  });
-
-  it("keeps the test screens off a release build", () => {
-    expect(testScreenEntries(false, vi.fn())).toEqual([]);
-    const shown = testScreenEntries(true, vi.fn());
-    expect(shown[0]).toBe("separator");
-    expect(
-      shown.flatMap((entry) => (entry === "separator" ? [] : [entry.label])),
-    ).toEqual(["Gallery", "Glass test"]);
   });
 
   it("offers Pick your roles while there is one to pick, and joins or leaves it (#7898 row 2)", async () => {
@@ -362,12 +358,6 @@ describe("your Profile tab", () => {
       { id: "games", name: "Video games", held: false, joinable: true },
     ];
     await draw(<ProfileScreen />);
-    await press("Settings");
-    expect(menuLabels().slice(0, 3)).toEqual([
-      "Edit profile",
-      "Set a status",
-      "Pick your roles",
-    ]);
     await press("Pick your roles");
     await press("Video games");
     expect(state.pick).toHaveBeenCalledWith(
@@ -387,7 +377,7 @@ describe("your Profile tab", () => {
       { member_id: "m-maya", outcome: "given", message: "Given" },
     ]);
     await draw(<ProfileScreen />);
-    await pressStarting("Roles: ");
+    await pressStarting("Roles, ");
     await press("Add role");
     await press("Social Chair");
     // A give adds the one role on the server, never a whole list.
@@ -400,7 +390,7 @@ describe("your Profile tab", () => {
 
   it("shows no Add role to a member who can't give one", async () => {
     await draw(<ProfileScreen />);
-    await pressStarting("Roles: ");
+    await pressStarting("Roles, ");
     expect(labels()).not.toContain("Add role");
   });
 
@@ -503,16 +493,6 @@ describe("your Profile tab", () => {
     ]);
   });
 
-  it("opens Settings, Appearance and signs out, as the shell's tab did", async () => {
-    await draw(<ProfileScreen />);
-    await press("Settings");
-    await pressMenu("Settings");
-    expect(vi.mocked(useRouter().push)).toHaveBeenCalledWith("/settings");
-    await press("Settings");
-    await press("Sign out");
-    expect(state.signOut).toHaveBeenCalledTimes(1);
-  });
-
   it("takes a photo with the camera, or chooses one from the library (R15Profile)", async () => {
     const { pickAndSetProfilePhoto } = await import("@/lib/more/profile-photo");
     await draw(<ProfileScreen />);
@@ -541,7 +521,7 @@ describe("your Profile tab", () => {
 
   it("the status under your name opens the four choices and sets one", async () => {
     await draw(<ProfileScreen />);
-    await press("Status: Online");
+    await press("Status, Online");
     expect(text()).toContain("Do Not Disturb");
     await press("Idle");
     expect(state.settings).toHaveBeenCalledWith({
@@ -555,7 +535,7 @@ describe("a status with an end on the phone (R15Profile)", () => {
   it("Do Not Disturb lists how long, and sends when it ends", async () => {
     state.settingsData = { status: "dnd" };
     await draw(<ProfileScreen />);
-    await press("Status: Do Not Disturb");
+    await press("Status, Do Not Disturb");
     expect(text()).toContain("How long");
     expect(text()).toContain("Until tomorrow");
     const before = Date.now();
@@ -580,7 +560,7 @@ describe("a status with an end on the phone (R15Profile)", () => {
     const { untilLabel } = await import("@repo/hooks/member-status");
     const now = new Date();
     await press(
-      `Status: Do Not Disturb · At practice · ${untilLabel(lineEnds.getTime(), now)}`,
+      `Status, Do Not Disturb · At practice · ${untilLabel(lineEnds.getTime(), now)}`,
     );
     expect(text()).toContain(
       `How long · ${untilLabel(dndEnds.getTime(), now)}`,
@@ -615,7 +595,7 @@ describe("a custom status's Clear after on the phone", () => {
   it("an unchanged Done just closes, keeping a line that doesn't clear", async () => {
     state.settingsData = NEVER_CLEARS;
     await draw(<ProfileScreen />);
-    await press("Status: At practice");
+    await press("Status, At practice");
     expect(
       pressables().some(
         (node) => node.props.accessibilityLabel === "Clear after, Don't clear",
@@ -636,7 +616,7 @@ describe("a custom status's Clear after on the phone", () => {
         <Toaster />
       </>,
     );
-    await press("Status: Online");
+    await press("Status, Online");
     await act(async () =>
       field("Set a custom status").props.onChangeText("At the library"),
     );
@@ -652,7 +632,7 @@ describe("a custom status's Clear after on the phone", () => {
   it("a changed Clear after alone is written", async () => {
     state.settingsData = NEVER_CLEARS;
     await draw(<ProfileScreen />);
-    await press("Status: At practice");
+    await press("Status, At practice");
     await press("Clear after, Don't clear");
     const hour = tree!.root
       .findAll(

@@ -7,7 +7,9 @@ import {
   FIND_TIME_OPTIONS_MAX,
   FIND_TIME_OPTIONS_MIN,
   FIND_TIME_TITLE_MAX_LENGTH,
+  readFindTimeEnding,
   type FindTimeAnswer,
+  type FindTimeEnding,
 } from '@repo/validation';
 import { normalizeClosesAt } from './card-closing';
 
@@ -31,6 +33,11 @@ import { normalizeClosesAt } from './card-closing';
  * written only by `ChatCardService.closeCard`). Scheduling a time
  * (`ChatFindTimeService.schedule`) closes it too and records the event it made
  * (`scheduled_option_id` / `event_id`). A client never writes any of those.
+ *
+ * `on_end` says what happens once answers are in (#9181): the event is made
+ * at the time that won, or the organizer is asked. `FindTimeEndingService`
+ * does it and stamps `ended_at`, so it happens once. A card with no `on_end`
+ * was posted by an app from before the choice, and nothing is done for it.
  */
 
 /** The action type of a member's answers on a Find a time card. */
@@ -60,9 +67,14 @@ export interface FindTimeCard {
   options: FindTimeOption[];
   /** When answers end on their own (ISO), or absent for no end time. */
   closes_at?: string;
+  /** What happens once answers are in, or absent on an older app's card. */
+  on_end?: FindTimeEnding;
   /** Set only by the server; never taken from a client. */
   closed_at?: string;
+  /** Absent when it closed because everyone had answered. */
   closed_by?: string;
+  /** When the server did what `on_end` asks. */
+  ended_at?: string;
   scheduled_option_id?: string;
   event_id?: string;
 }
@@ -163,6 +175,11 @@ export function normalizeFindTimeCard(
   const closing = normalizeClosesAt(raw.closes_at, 'Find a time', now);
   if ('error' in closing) return closing;
 
+  const onEnd = readFindTimeEnding(raw.on_end);
+  if (raw.on_end != null && !onEnd) {
+    return { error: 'Find a time ends by making the event or by asking' };
+  }
+
   return {
     card: {
       title,
@@ -173,8 +190,32 @@ export function normalizeFindTimeCard(
         starts_at: new Date(at).toISOString(),
       })),
       ...(closing.closesAt ? { closes_at: closing.closesAt } : {}),
+      ...(onEnd ? { on_end: onEnd } : {}),
     },
   };
+}
+
+/**
+ * A stored card whose ending is still to come: it says what to do once
+ * answers are in, and neither that nor a Schedule has happened. `null` for
+ * any other payload, so a caller can't act on a card twice.
+ */
+export function readUnendedFindTime(
+  cardPayload: unknown,
+): (FindTimeCard & { on_end: FindTimeEnding }) | null {
+  if (!cardPayload || typeof cardPayload !== 'object') return null;
+  const card = cardPayload as Partial<FindTimeCard>;
+  const onEnd = readFindTimeEnding(card.on_end);
+  if (!onEnd || card.ended_at || isFindTimeScheduled(card)) return null;
+  if (
+    typeof card.title !== 'string' ||
+    typeof card.duration_minutes !== 'number' ||
+    !Array.isArray(card.options) ||
+    card.options.length === 0
+  ) {
+    return null;
+  }
+  return { ...(card as FindTimeCard), on_end: onEnd };
 }
 
 /** The ids of the card's proposed times, or `null` for a card that can't be read. */
@@ -209,6 +250,17 @@ export function findTimeOption(
 export function isFindTimeScheduled(cardPayload: unknown): boolean {
   const eventId = (cardPayload as { event_id?: unknown } | null)?.event_id;
   return typeof eventId === 'string' && eventId !== '';
+}
+
+/** Whether a member's stored row holds any answer: they may have taken all back. */
+export function hasAnsweredFindTime(
+  row: { payload?: unknown } | null,
+): boolean {
+  const answers = (row?.payload as { answers?: unknown } | null | undefined)
+    ?.answers;
+  return (
+    !!answers && typeof answers === 'object' && Object.keys(answers).length > 0
+  );
 }
 
 /**

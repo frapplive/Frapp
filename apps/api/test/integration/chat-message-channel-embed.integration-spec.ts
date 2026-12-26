@@ -41,7 +41,16 @@ describeIntegration(
     const importedId = randomUUID();
     const otherImportedId = randomUUID();
     const importId = randomUUID();
-    const allMessageIds = [pollId, otherPollId, importedId, otherImportedId];
+    const findTimeId = randomUUID();
+    const otherFindTimeId = randomUUID();
+    const allMessageIds = [
+      pollId,
+      otherPollId,
+      importedId,
+      otherImportedId,
+      findTimeId,
+      otherFindTimeId,
+    ];
 
     const expiredAt = new Date(Date.now() - 60 * 60 * 1000).toISOString();
 
@@ -118,6 +127,17 @@ describeIntegration(
         is_deleted: false,
         metadata: { discord_import_id: importId },
       });
+      const findTime = (id: string, channel: string) => ({
+        id,
+        channel_id: channel,
+        sender_id: userId,
+        content: 'Formal planning',
+        type: 'TEXT',
+        kind: 'find_time',
+        is_deleted: false,
+        metadata: {},
+        payload: { title: 'Formal planning', on_end: 'make' },
+      });
       assertOk(
         'chat_messages',
         (
@@ -128,6 +148,8 @@ describeIntegration(
               poll(otherPollId, otherChannelId),
               imported(importedId, channelId),
               imported(otherImportedId, otherChannelId),
+              findTime(findTimeId, channelId),
+              findTime(otherFindTimeId, otherChannelId),
             ] as never)
         ).error,
       );
@@ -178,6 +200,33 @@ describeIntegration(
           { id: otherPollId, chapter_id: otherChapterId },
         ].sort((a, b) => a.id.localeCompare(b.id)),
       );
+    });
+
+    // #9181. The filters read `payload` as JSON, which no fake client runs.
+    it('findUnendedFindTimes reads each card with its own channel until one write ends it', async () => {
+      const jobs = new SupabaseScheduledJobsRepository(supabase);
+      const messages = new SupabaseChatMessageRepository(supabase);
+      const ours = async () =>
+        (await jobs.findUnendedFindTimes())
+          .filter((row) => row.id === findTimeId || row.id === otherFindTimeId)
+          .map((row) => [row.id, row.chapter_id, row.channel.id]);
+
+      expect(await ours()).toEqual(
+        [
+          [findTimeId, chapterId, channelId],
+          [otherFindTimeId, otherChapterId, otherChannelId],
+        ].sort(([a], [b]) => a.localeCompare(b)),
+      );
+
+      const end = (id: string, by: Record<string, string>) =>
+        messages.updateIfLiveAndUnended(id, {
+          payload: { title: 'Formal planning', on_end: 'make', ...by },
+        });
+      expect(await end(findTimeId, { ended_at: expiredAt })).not.toBeNull();
+      expect(await end(findTimeId, { ended_at: expiredAt })).toBeNull();
+      expect(await end(otherFindTimeId, { event_id: 'evt' })).not.toBeNull();
+      expect(await end(otherFindTimeId, { ended_at: expiredAt })).toBeNull();
+      expect(await ours()).toEqual([]);
     });
   },
 );

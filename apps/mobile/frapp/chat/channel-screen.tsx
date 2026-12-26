@@ -16,6 +16,7 @@ import {
 } from "expo-router/react-navigation";
 import { AUDIT_LOG_COMPOSER_NOTE } from "@repo/chat-core/audit-log-copy";
 import { loadedReachesCursor } from "@repo/chat-core/deleted";
+import { olderFillsIn } from "@repo/chat-core/history";
 import { FORMAL_CHAT_DENSITY } from "@repo/chat-core/density";
 import {
   CHANNEL_UNAVAILABLE_BODY,
@@ -39,6 +40,7 @@ import { useRosterLookups } from "@repo/hooks/use-roster-lookups";
 import {
   conversationTitle,
   useAskPostStage,
+  useConversationReaders,
   useConversationOpenMark,
   useConversationReadCursor,
   otherMemberId,
@@ -122,6 +124,7 @@ import { useComposerMentions } from "./composer-mentions";
 import { Scheduled } from "./scheduled";
 import { useConversationChecks } from "./conversation-checks";
 import { useConversationMenu } from "./conversation-menu";
+import { useOpenFindTimeSchedule } from "./find-time-schedule";
 import { useForward } from "./use-forward";
 import { minutesArrivalRoute } from "../resources/open-file";
 import { ChannelAskStage, useChannelAsk } from "../ask/ask-in-channel";
@@ -130,7 +133,6 @@ import { useMessageActions } from "./message-actions";
 import { TypingRow } from "./typing-row";
 import { useMessageJump } from "@repo/hooks/message-jump";
 import type { RowKit } from "./message-row";
-import { useReaderCount } from "./reader-count";
 import { OverBackgroundContext } from "./over-background";
 import { useReactorsSheet } from "./reactors-sheet";
 import { useRowPeople } from "./row-people";
@@ -219,7 +221,7 @@ export function ChannelScreen({
   const names = useMemberDisplayNames();
   const { byId } = names;
   const direct = channel !== null && isDirectChannel(channel);
-  // The channel the next launch opens (#7153), and one Search lists as
+  // The one a swipe left on Chat brings back, and one Search lists as
   // recently opened, on focus (`lib/chat/last-channel.ts`).
   useKeepLastChannel(viewerId, channelId, channel !== null && !direct);
   // A direct conversation goes by the name Messages shows it by.
@@ -375,8 +377,8 @@ function Conversation({
     actionError,
     clearActionError,
   } = chat;
-  // Who can read the conversation, for a poll's "24 of 47 voted".
-  const memberCount = useReaderCount(channel);
+  const readerIds = useConversationReaders(channel);
+  const scheduleFindTime = useOpenFindTimeSchedule(channel, readerIds);
   // Who moved in lately, as room tiles in the chapter's default channel
   // (Cutover 4.2, #6560): drawn from the house's `joined_at`, never stored.
   const movedIn = useMovedIn(
@@ -682,6 +684,7 @@ function Conversation({
   // The line floats where a jump's line does, so it waits under one; the
   // timeline's own "N hidden" count says it meanwhile.
   const blockLineShown = blockNotice !== null && jumping.notice === null;
+  const [blockLineHeight, setBlockLineHeight] = useState(0);
   const replyTo = allowsReplies ? replyStarts : null;
   const kit = useMemo<RowKit>(
     () => ({
@@ -711,7 +714,8 @@ function Conversation({
           ? null
           : (message, actionType, payload) =>
               void answer(message.id, actionType, payload),
-      memberCount,
+      readerIds,
+      scheduleFindTime,
       openActions,
       heldId,
     }),
@@ -733,7 +737,8 @@ function Conversation({
       capability.isAuditLog,
       takesAnswers,
       answer,
-      memberCount,
+      readerIds,
+      scheduleFindTime,
       openActions,
       heldId,
     ],
@@ -871,10 +876,13 @@ function Conversation({
         (onlyDeletedLoaded && chat.isLoadingOlder) ? (
         <Waiting density={density} />
       ) : (
-        <InRoom style={styles.emptyRoom}>
+        <InRoom>
           {/* It scrolls: with the keyboard up, a small phone has less room
               than the picture. */}
-          <ScrollView keyboardShouldPersistTaps="handled">
+          <ScrollView
+            style={styles.emptyPlace}
+            keyboardShouldPersistTaps="handled"
+          >
             <EmptyPlace place={canPost ? "channel" : "quietChannel"} />
           </ScrollView>
           {/* Someone writing the first message still shows. */}
@@ -897,6 +905,7 @@ function Conversation({
               // loaded message: a deleted one isn't drawn, but it still proves the
               // window reaches back that far.
               hasOlder={chat.hasOlder}
+              olderFillsIn={olderFillsIn(chat.hasOlder, chat.messages.length)}
               olderMayHoldCursor={
                 chat.hasOlder && !loadedReachesCursor(chat.messages, mark)
               }
@@ -915,6 +924,7 @@ function Conversation({
                 blockNotice !== null ||
                 (important.total > 0 && important.next !== null)
               }
+              noticeRoom={blockLineShown ? blockLineHeight : 0}
               albumOffer={album.offer}
               typing={typing}
               inFront={focused}
@@ -1031,6 +1041,7 @@ function Conversation({
           isRetrying={blockList.isRetrying}
           isPaused={blockList.isPaused}
           hidden={jumping.notice !== null}
+          onHeight={setBlockLineHeight}
         />
         <ImportantLine
           strip={important}
@@ -1058,8 +1069,8 @@ function Conversation({
 const styles = StyleSheet.create({
   fill: { flex: 1 },
   inset: { paddingHorizontal: size.screenInset },
-  // The empty line at the top, who is typing over the composer.
-  emptyRoom: { justifyContent: "space-between" },
+  // As tall as the picture, so who is typing sits under it, as on web.
+  emptyPlace: { flexGrow: 0 },
   unavailable: {
     justifyContent: "center",
     paddingHorizontal: size.screenInset,

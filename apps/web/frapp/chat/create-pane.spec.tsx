@@ -172,7 +172,7 @@ function posts(): CreatePosts {
 }
 
 function pane(
-  kind: "poll" | "event" | "task",
+  kind: "poll" | "event" | "find_time" | "task",
   overrides: Partial<Parameters<typeof CreatePane>[0]> = {},
 ) {
   const props = {
@@ -411,6 +411,45 @@ describe("New task", () => {
         line: TASK_FORM_LABELS.givenNoCard(2),
       }),
     );
+  });
+});
+
+describe("Find a time, from its own row (#9181)", () => {
+  it("is greyed with its reason until it has a title", async () => {
+    const user = userEvent.setup();
+    const { props } = pane("find_time");
+    const post = main(FIND_TIME_FORM_WORDS.send);
+    expect(post.getAttribute("aria-disabled")).toBe("true");
+    expect(reasonOf(post)).toBe(FIND_TIME_FORM_WORDS.titleNeeded);
+    await user.click(post);
+    expect(props.posts.findTime).not.toHaveBeenCalled();
+  });
+
+  it("opens with no way back to New event, and posts how it ends", async () => {
+    const user = userEvent.setup();
+    const { props } = pane("find_time");
+    expect(
+      screen.queryByRole("button", { name: FIND_TIME_FORM_WORDS.backToEvent }),
+    ).toBeNull();
+    await user.type(
+      screen.getByRole("textbox", { name: FIND_TIME_FORM_WORDS.name }),
+      "Exec dinner",
+    );
+    await user.click(
+      screen.getByRole("button", {
+        name: new RegExp(`^${FIND_TIME_FORM_WORDS.onEnd}`),
+      }),
+    );
+    await user.click(
+      await screen.findByRole("option", {
+        name: FIND_TIME_FORM_WORDS.endings.ask,
+      }),
+    );
+    await user.click(main(FIND_TIME_FORM_WORDS.send));
+    await waitFor(() => expect(props.onClose).toHaveBeenCalled());
+    expect(
+      vi.mocked(props.posts.findTime).mock.calls[0]![0].payload,
+    ).toMatchObject({ title: "Exec dinner", on_end: "ask" });
   });
 });
 

@@ -7,6 +7,7 @@ import {
   type Directory,
 } from "@repo/hooks";
 import { directoryModulesOn } from "@repo/hooks/directory-views";
+import { float, size } from "@repo/theme/tokens";
 import { MemberCard, type MemberCardStepBack } from "../directory/member-card";
 import { FLOAT_ROOM_CLASS, Popover } from "../ui/popover";
 import { useChapterModules } from "./chapter-modules";
@@ -17,8 +18,9 @@ export type MemberPopoutTarget = {
   anchor: HTMLElement;
   /**
    * The member list opens it to its left, over the conversation; a name in
-   * the conversation opens it to its right (Paul, 2026-12-17); a row of the
-   * Directory, which spans its pane, under itself at its end.
+   * the conversation opens it to its right (Paul, 2026-12-17); someone in the
+   * Directory under themselves, a row that spans its pane at its end and an
+   * officer's face from its start.
    */
   side: "left" | "right" | "bottom";
 };
@@ -56,7 +58,6 @@ export function MemberPopout({
   onClose,
   onLeave = onClose,
   dir,
-  gone = false,
   within,
 }: {
   target: MemberPopoutTarget | null;
@@ -69,8 +70,6 @@ export function MemberPopout({
   onLeave?: () => void;
   /** The list it was opened from; chat's actives when absent. */
   dir?: Directory;
-  /** That list was read again and still doesn't hold them. */
-  gone?: boolean;
   /**
    * A list whose rows each open a member: a press on a row leaves the card
    * for that row to replace, rather than closing it under the press.
@@ -96,8 +95,7 @@ export function MemberPopout({
         else onClose();
       }}
       anchorElement={target.anchor}
-      side={target.side}
-      align={target.side === "bottom" ? "end" : "start"}
+      {...placeOf(target)}
       width="memberCard"
       padded={false}
       label={nameFor(target.userId) || undefined}
@@ -145,7 +143,6 @@ export function MemberPopout({
           key={target.userId}
           userId={target.userId}
           dir={dir}
-          gone={gone}
           onClose={onClose}
           stepBackRef={stepBackRef}
         />
@@ -159,6 +156,22 @@ export function MemberPopout({
       )}
     </Popover>
   );
+}
+
+/**
+ * Where the card opens. Under someone in the Directory it is held as if
+ * beside them, since a card beside its anchor slides up to fit the window
+ * where one below it is cut to the room left: a whole card, wherever in the
+ * list it opened.
+ */
+function placeOf({ side, anchor }: MemberPopoutTarget) {
+  if (side !== "bottom") return { side, align: "start" as const };
+  return {
+    side: "right" as const,
+    align: "start" as const,
+    sideOffset: -Math.min(anchor.offsetWidth, size.memberCard),
+    alignOffset: anchor.offsetHeight + float.offset,
+  };
 }
 
 /** A card opened from chat, read against the chapter's actives. */
@@ -181,7 +194,6 @@ function ChatMemberCard({
     <MemberCard
       userId={userId}
       dir={dir}
-      gone={false}
       onClose={onClose}
       stepBackRef={stepBackRef}
     />

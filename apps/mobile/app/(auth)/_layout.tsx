@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
 import { usePathname, useRouter } from "expo-router";
-import { launchFromSignIn } from "@/lib/chat/last-channel";
 import {
   useAuthGateDestination,
   useChoosesChapter,
@@ -20,7 +19,6 @@ import {
 } from "@/frapp/start/paths";
 import { StartLayout } from "@/frapp/start/start-layout";
 import { landingPath } from "@/frapp/shell/land-in-app";
-import { HOME_PATH } from "@/frapp/shell/places";
 
 /**
  * Pin the group's anchor to sign-in.
@@ -91,7 +89,6 @@ export default function AuthLayout() {
   return (
     <StartLayout
       to={to}
-      onGoes={signedOutHere && to === HOME_PATH ? launchFromSignIn : undefined}
       screen={signedOutHere ? "away" : "covered"}
       opens={
         signedOutHere &&

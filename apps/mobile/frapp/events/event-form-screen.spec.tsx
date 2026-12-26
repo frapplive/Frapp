@@ -49,6 +49,7 @@ vi.mock("@/frapp/face-paint", () => ({
 }));
 vi.mock("@sentry/react-native", () => ({ captureException: vi.fn() }));
 vi.mock("@/frapp/chat/chapter-modules", () => ({
+  useChapterModules: () => ({ status: "ready", isEnabled: () => true }),
   usePaidWriteHold: () => ({ hold: null, loading: false }),
 }));
 vi.mock("@repo/hooks/use-user", async (importOriginal) => ({
@@ -82,6 +83,7 @@ vi.mock("@repo/hooks", () => ({
   useActiveChapterId: () => "ch1",
   useNow: () => Date.now(),
   useMyPermissions: () => ({ data: { permissions: state.permissions } }),
+  useChatOnly: () => false,
   useEventTypes: () => ({ data: [] }),
   useCreateEvent: () => ({ mutateAsync: state.createEvent }),
   useUpdateEvent: () => ({ mutateAsync: state.updateEvent }),
@@ -366,12 +368,17 @@ describe("New event and Edit on the phone", () => {
       expect(title?.props.value).toBe("Rush planning");
     });
 
-    it("says what is missing on Post, and posts the card into the conversation", async () => {
+    it("keeps Post greyed until there is a title, and posts the card into the conversation", async () => {
       await drawFromChat();
       await press(EVENT_FORM_LABELS.findTime);
-      await press(FIND_TIME_FORM_WORDS.send);
-      expect(findTime).not.toHaveBeenCalled();
-      expect(screenText(tree!)).toContain("Add a title.");
+      const post = tree!.root.find(
+        (node) =>
+          node.props.accessibilityLabel === FIND_TIME_FORM_WORDS.send &&
+          node.props.accessibilityHint !== undefined,
+      );
+      expect(post.props.accessibilityHint).toBe(
+        FIND_TIME_FORM_WORDS.titleNeeded,
+      );
       await type(FIND_TIME_FORM_WORDS.name, "Rush planning");
       await press(FIND_TIME_FORM_WORDS.send);
       expect(findTime).toHaveBeenCalledTimes(1);
@@ -569,7 +576,7 @@ describe("New event and Edit on the phone", () => {
     });
   });
 
-  it("opens filled in from a Find a time's Schedule, and posts the event's card in its conversation (#7590)", async () => {
+  it("opens filled in from a Find a time's Make the event, and posts the event's card in its conversation (#7590)", async () => {
     const track = {
       clientMessageId: "client-e",
       failed: vi.fn(),

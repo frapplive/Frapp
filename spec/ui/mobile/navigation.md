@@ -7,7 +7,7 @@ A line belongs here only if it is an invariant across more than one path, a deli
 This page replaced a 22,415-word spec of the old look in December 2026 (#8487). Section names are the old spec's, so links from other docs and code still land, except § The bar and its five tabs, which was "Tab bar — 4 tabs, locked". The old text is in Git history at `89a0421`.
 
 ## The bar and its five tabs
-- Chapter, Chat, Calendar, Notifications and Profile ([#9142](https://github.com/frapplive/Frapp/issues/9142)). Every place of the chapter is on the Chapter tab, by name, so none is only behind a title or a "...": the Directory, Resources with its Minutes, Photos, Recruitment and the chapter's settings. A new one is a tile there, never a sixth tab. What is the member's own, their points and hours among it, is on Profile.
+- Chapter, Chat, Calendar, Notifications and Profile ([#9142](https://github.com/frapplive/Frapp/issues/9142)). Every place of the chapter is on the Chapter tab, by name, so none is only behind a title or a "...": the Directory, Resources with its Minutes, Photos, Recruitment and the chapter's settings. A new one is a tile there, never a sixth tab. What is the member's own is on Profile: their points and hours, and every setting of theirs, listed there rather than behind a gear.
 - Messages is a page over Chat, not a tab: Chat's own title opens it, and the people in it stand over the channels.
 - Every route outside the tabs is pushed on the stack and reached by navigation, never registered as a hidden tab, because a tab switch has no back gesture.
 - The bar is drawn once, over the stack (`BarHost`), and the tab navigator draws none of its own, so the bar holds still while screens change under it. A tab press still goes through the tab navigator that is in front, never through the router, which would stack a second copy of the tabs.
@@ -42,8 +42,9 @@ This page replaced a 22,415-word spec of the old look in December 2026 (#8487). 
 
 ## Launch
 - The screens before the app and the app take each other's place in a fade; neither slides in over the other.
-- The jump to the last channel happens once per app process and only at launch, and signing in or joining counts as one: a list that answers late, or a member who has already left chat home, gets no jump, and a notification tap that launched the app wins.
-- The jump lands rather than slides, and chat home holds its list behind the skeleton while the jump may still happen, so the list never flashes first.
+- Every fresh open lands on chat home, and so do signing in, joining and starting a chapter. Frapp never opens a channel by itself, because one the member hasn't looked at in a while is in the way of what they came for, and opening it marks it read. The phone app did open the last channel until December 2026 (#9184).
+- Only a notification or a link opens something else. A swipe left on chat home brings the last conversation back.
+- Coming back to an app that is still running is not a fresh open, unless it reloads into an update: it stays on the screen it was left on.
 - A push for a channel while a channel is open replaces it instead of stacking a second, so back still reaches chat home. Over a thread it is pushed, so back returns to the thread, then its channel.
 - A push for the screen already in front opens no second copy of it. It goes back to its first tab or list and is read again, and what was typed on it stays.
 - With a sheet, a menu or a photo open, a push opens its screen over the one in front and replaces nothing, even where it is that same screen. The member sees it, and back returns to the sheet as it was left. A tab is never opened twice, so a push for the tab in front reads it again under the sheet.

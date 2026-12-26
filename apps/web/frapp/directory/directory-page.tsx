@@ -14,7 +14,6 @@ import {
   type DirectoryList,
   type DirectoryRow,
 } from "@repo/hooks";
-import { useGoneAfterRecheck } from "@repo/hooks/gone-after-recheck";
 import {
   directoryColumns,
   directoryModulesOn,
@@ -74,6 +73,7 @@ import { SchoolSection } from "../council/school-section";
 import { MemberPopout } from "../chat/member-popout";
 import { MemberRows, type MemberColumns } from "./member-rows";
 import { OfficeList } from "./office-list";
+import { OfficerTiles } from "./officer-tiles";
 import { OrderView } from "./order-view";
 import { useDirectoryRowMenu } from "./row-menu";
 
@@ -92,6 +92,9 @@ const P = WEB_ADDRESS_PARAMS.members;
  * search, the one sort picker that also groups (name, office, pledge class,
  * most points, most service hours; class year for alumni) and the one
  * Filter button; filters that are on show as chips you can take off.
+ *
+ * The chapter's officers lead the plain list as a row of faces, their office
+ * under each, then everyone else (#9146).
  *
  * A member opens at `?member=<userId>` as their card, floating under the row
  * that opened it at its end (Paul, 2026-12-17: one card, no full profile;
@@ -178,10 +181,6 @@ export function DirectoryPage({ own = false }: { own?: boolean } = {}) {
     replaceAddress({
       [P.sort]: next === "name:asc" ? null : sortAddressValue(next),
     });
-
-  const gone = useGoneAfterRecheck(openId, dir.read, (rows, id) =>
-    rows.some((member) => member.user_id === id),
-  );
 
   const views = directoryViews(dir);
   const myLink = useMyLinkItem(dir.can.invite);
@@ -288,7 +287,6 @@ export function DirectoryPage({ own = false }: { own?: boolean } = {}) {
           closeAddress([P.member]);
         }}
         dir={dir}
-        gone={gone}
         within={listEl}
       />
     ) : null;
@@ -549,7 +547,7 @@ function ListBody({
       <ErrorCard title={WORDS.cantLoad} error={dir.error} onRetry={dir.retry} />
     );
   } else if (dir.status === "loading") {
-    body = <DirectoryBars wide={columns.wide} />;
+    body = <DirectoryBars wide={columns.wide} led={list !== "alumni"} />;
   } else if (dir.search.on) {
     body = (
       <SearchResults
@@ -607,6 +605,31 @@ function ListBody({
         />
       </section>
     ));
+  } else if (dir.led) {
+    const { officers, members, title } = dir.led;
+    body = (
+      <>
+        <section className="fr:flex fr:flex-col fr:gap-2">
+          <SectionHeader title={WORDS.officers} count={officers.length} />
+          <OfficerTiles
+            rows={officers}
+            openId={openId}
+            onOpen={onOpen}
+            menuOf={menuOf}
+          />
+        </section>
+        <section className="fr:flex fr:flex-col fr:gap-2">
+          <SectionHeader title={title} count={members.length} />
+          <MemberRows
+            rows={members}
+            openId={openId}
+            onOpen={onOpen}
+            menuOf={menuOf}
+            columns={columns}
+          />
+        </section>
+      </>
+    );
   } else {
     body = (
       <MemberRows

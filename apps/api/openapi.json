@@ -36749,7 +36749,7 @@
           },
           "is_default": {
             "type": "boolean",
-            "description": "Make this the chapter's default channel, where Chat opens for a member whose device has no last channel (ahead of #general). Setting it moves the default off any other channel; `false` on the current default leaves the chapter with none."
+            "description": "Make this the chapter's default channel, where the web's Chat opens for a member whose browser has no last channel (ahead of #general). Setting it moves the default off any other channel; `false` on the current default leaves the chapter with none."
           },
           "activity_excluded": {
             "type": "boolean",

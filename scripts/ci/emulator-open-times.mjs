@@ -12,6 +12,10 @@
 //
 //   FRAPP_OPEN_MS <channel> <ms>
 //
+// The first channel opened after a launch is far slower than the next (#9195).
+// The flow logs it as FRAPP_FIRST_OPEN_MS, and the table shows it without
+// judging it.
+//
 // The flow waits up to 30 s for each open rather than asserting the 5 s line
 // itself: Maestro's own reads take time on an emulator, so the healthy
 // tree's spread is measured first and the line is this script's input,
@@ -43,6 +47,7 @@ import { isInvokedDirectly } from "./lib/invoked-directly.mjs";
 // each command's metadata (`logMessages=[FRAPP_OPEN_MS general 3158]`),
 // which the end-of-line anchor leaves out, so each open counts once.
 const LINE = /FRAPP_OPEN_MS[ \t]+(\S+)[ \t]+(\d+)[ \t]*$/gm;
+const FIRST_LINE = /FRAPP_FIRST_OPEN_MS[ \t]+\S+[ \t]+(\d+)[ \t]*$/m;
 
 /** Every open a run's files logged, deduplicated by its order in the run. */
 export function opensIn(texts) {
@@ -54,6 +59,15 @@ export function opensIn(texts) {
     if (found.length > best.length) best = found;
   }
   return best;
+}
+
+/** The first open after the launch, in ms, or null when none was logged. */
+export function firstOpenIn(texts) {
+  for (const text of texts) {
+    const m = text.match(FIRST_LINE);
+    if (m) return Number(m[1]);
+  }
+  return null;
 }
 
 function filesUnder(dir) {
@@ -179,6 +193,7 @@ export function readRuns(resultsDir) {
         name,
         exit,
         opens: opensIn(texts),
+        firstOpenMs: firstOpenIn(texts),
         reachedChatHome: hasFile(dir, /^proof-02-chat-home.*\.png$/),
         missing: arrived === null ? ["nothing recorded what the server got"] : JSON.parse(arrived).missing,
         openTimedOut: texts.some((text) => OPEN_WAIT_FAILED.test(text)),
@@ -257,11 +272,11 @@ export function judge(runs, limitMs, opensPerRun, cpuLimit = 30) {
   const lines = [
     `### Channel opens, tap to messages (line ${limitMs} ms); idle CPU on Chat home (line ${cpuLimit}% of a core)`,
     "",
-    "| Run | Maestro exit | Opens (ms) | Idle CPU (JS thread / process) |",
-    "| --- | --- | --- | --- |",
+    "| Run | Maestro exit | First open (ms, not judged) | Opens (ms) | Idle CPU (JS thread / process) |",
+    "| --- | --- | --- | --- | --- |",
     ...runs.map(
       (run) =>
-        `| ${run.name} | ${run.exit} | ${run.opens.map((o) => `${o.channel} ${o.ms}`).join(", ") || "none logged"} | ${idleCell(run)} |`,
+        `| ${run.name} | ${run.exit} | ${run.firstOpenMs ?? "none logged"} | ${run.opens.map((o) => `${o.channel} ${o.ms}`).join(", ") || "none logged"} | ${idleCell(run)} |`,
     ),
     "",
     `Opens: ${stats.opens}. Min ${stats.min} ms, median ${stats.median} ms, p90 ${stats.p90} ms, max ${stats.max} ms.`,

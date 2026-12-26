@@ -14,23 +14,21 @@ import {
 import {
   CHAT_TIMEOUT_COPY,
   runningTimeoutLine,
-  timeLeftWords,
 } from "@repo/chat-core/chat-timeout";
 import {
   blockActionLabel,
   unblockActionLabel,
 } from "@repo/chat-core/block-copy";
+import { statusOf } from "@repo/api-sdk";
 import { formatCustomFieldValue, formatWeekdayDay } from "@repo/formatting";
 import {
   can,
-  isChatTimeoutActive,
   MEMBER_CONTACT_COPY,
   emailReach,
   needsBaseRole,
   phoneReachStateLabel,
   TASK_EXTENSION_COPY,
   type PhoneReachState,
-  type StatusSymbolName,
 } from "@repo/validation";
 import {
   DIRECTORY_WORDS as WORDS,
@@ -39,12 +37,8 @@ import {
   type MemberFact,
 } from "./directory-page";
 import { dmChannelIdOf } from "./dm-search";
-import type { ChapterRole } from "./chapter-roles";
-import {
-  CHIP_PREVIEW_COUNT,
-  cutChips,
-  type ChipCut,
-} from "./member-assignments";
+import { useGoneAfterRecheck } from "./gone-after-recheck";
+import { memberCardRoles, nameCardLine } from "./name-card";
 import { useChatOnly } from "./chapter-gates";
 import { useStandings } from "./standings";
 import { useChannels, useGetOrCreateDm } from "./use-chat";
@@ -75,10 +69,9 @@ import {
 } from "./use-release-ring";
 
 /**
- * A member's card (R8Member, R8Exec, R8Phones, R15Directory; #6454 step
- * 3D3; Paul, 2026-12-17: one card, no full profile) as web's card
- * (`apps/web/frapp/directory/member-card.tsx`) and the phone's sheet
- * (`apps/mobile/frapp/directory/member-card.tsx`) both work it out, so the two can't drift: the "..." actions, their line, facts,
+ * Another member, as web's card (`apps/web/frapp/directory/member-card.tsx`)
+ * and the phone's page (`apps/mobile/frapp/directory/member-screen.tsx`) both
+ * work them out, so the two can't drift: the "..." actions, their line, facts,
  * roles and points, Message, and the writes behind Edit name and year, Give
  * a role and Remove. Each app keeps its drawing, opens a conversation at its
  * own address, and says a toast its own way.
@@ -370,77 +363,50 @@ export function memberMenuActions<I>({
 }
 
 /**
- * A status beside a member's name (#7898 row 14): a symbol with its word on
- * hover or tap, never a sentence. A running timeout (the yellow clock), each
- * mute (the red cross), being blocked from asking for more time (the yellow
- * clock), and for an officer who sees it, the phone app's reach.
+ * What a member can't do or can't be reached by right now, as facts on their
+ * card, after how to reach them: each mute (which the read carries only to
+ * the member and whoever can moderate), being blocked from asking for more
+ * time on a task, and, for an officer who sees it, their phone app's reach.
+ * A running timeout is their status (`MemberPage.timedOut`). Pure, so the
+ * spec can pin it.
  */
-export type MemberMark = {
-  key: string;
-  status: StatusSymbolName;
-  word: string;
-  /** A quieter second line: how long a timeout has left. */
-  detail?: string;
-};
-
-/** The marks a member's page shows, in this order. Pure, so both apps' specs can pin it. */
-export function memberMarks(input: {
-  timeoutUntil: string | null | undefined;
+export function memberStanding(input: {
   mutes: readonly NamedChatMute[];
   blockedFromExtensions: boolean;
   reach: { state: PhoneReachState } | null | undefined;
-  now: Date;
-}): MemberMark[] {
-  const marks: MemberMark[] = [];
-  const until = input.timeoutUntil;
-  const rest =
-    until && isChatTimeoutActive(until, input.now.getTime())
-      ? timeLeftWords(until, input.now)
-      : null;
-  if (rest) {
-    marks.push({
-      key: "timeout",
-      status: "waiting",
-      word: CHAT_TIMEOUT_COPY.word,
-      detail: rest,
-    });
-  }
-  for (const mute of input.mutes) {
-    marks.push({
-      key: `mute:${mute.channelId ?? "all"}`,
-      status: "absent",
-      word: CHAT_MUTE_COPY.mutedIn(mute.channelName),
-    });
-  }
-  if (input.blockedFromExtensions) {
-    marks.push({
-      key: "extensions",
-      status: "waiting",
-      word: TASK_EXTENSION_COPY.blockedWord,
-    });
-  }
-  if (input.reach) {
-    marks.push({
-      key: "reach",
-      status: REACH_STATUS[input.reach.state],
-      word: phoneReachStateLabel(input.reach.state),
-    });
-  }
-  return marks;
+}): MemberDetail[] {
+  return [
+    ...input.mutes.map((mute) => ({
+      id: `mute:${mute.channelId ?? "all"}`,
+      label: WORDS.chat,
+      value: CHAT_MUTE_COPY.mutedIn(mute.channelName),
+    })),
+    ...(input.blockedFromExtensions
+      ? [
+          {
+            id: "extensions",
+            label: WORDS.tasks,
+            value: TASK_EXTENSION_COPY.blockedWord,
+          },
+        ]
+      : []),
+    ...(input.reach
+      ? [
+          {
+            id: "reach",
+            label: WORDS.phoneApp,
+            value: phoneReachStateLabel(input.reach.state),
+          },
+        ]
+      : []),
+  ];
 }
-
-const REACH_STATUS: Readonly<Record<PhoneReachState, StatusSymbolName>> = {
-  on: "done",
-  off: "absent",
-  unknown: "excused",
-  web_only: "excused",
-};
 
 /**
  * The member a page is opened on: their list row and their own read, merged
  * (`member`, `null` until either is there), the roles the viewer may give
  * them by the rank rules too, the "..." entries, which of its dialogs or
- * sheets is asked, and the marks beside their name. Restore extension
+ * sheets is asked, a running timeout, and what else they can't do. Restore extension
  * requests (it only lifts a block) and the beta ring (the same place undoes
  * it) run at once from "..." and say how it went with `options.say`.
  */
@@ -485,6 +451,18 @@ export function useMemberPage<I>(
     row || profile
       ? ({ ...row?.member, ...profile } as MemberPageMember)
       : null;
+  // An address the list doesn't hold is read again once before it is called
+  // gone (#4084's rule).
+  const gone = useGoneAfterRecheck(userId, dir.read, (rows, id) =>
+    rows.some((each) => each.user_id === id),
+  );
+  const missing = member
+    ? null
+    : gone || (read.isError && statusOf(read.error) === 404)
+      ? "gone"
+      : read.isError
+        ? "failed"
+        : null;
   const givable = member
     ? dir.givableRolesFor({ userId, roleIds: member.role_ids ?? [] })
     : [];
@@ -553,6 +531,8 @@ export function useMemberPage<I>(
     profile,
     name,
     member,
+    /** Nobody to show: they left the chapter, or the read didn't answer. */
+    missing,
     givable,
     asking,
     setAsking,
@@ -560,16 +540,15 @@ export function useMemberPage<I>(
     unmuting,
     setUnmuting,
     /**
-     * The marks beside their name: a running timeout and each mute (to the
-     * member and whoever can moderate, since the read carries them to no one
-     * else), a block on asking for more time, and the phone app's reach.
+     * "Timed out, 42 minutes left", their status while one runs. Only the
+     * member and whoever can time out read it.
      */
-    marks: memberMarks({
-      timeoutUntil: profile?.chat_timeout_until,
+    timedOut: timeoutLine,
+    /** What else they can't do right now (`memberStanding`). */
+    standing: memberStanding({
       mutes,
       blockedFromExtensions,
       reach: dir.reachOf(userId),
-      now,
     }),
     entries: memberMenuActions({
       profile,
@@ -584,64 +563,6 @@ export function useMemberPage<I>(
       plain: self ? undefined : options.plain,
     }),
   };
-}
-
-/**
- * Their line: an office (R8Member, R8Phones), or an alumnus's class and
- * city. How a member who joined lately came in is two short facts
- * (`memberJoinFacts`), never a sentence (#7898 row 14).
- */
-function memberLine(
-  member: MemberPageMember,
-  dir: Pick<Directory, "rowFor" | "titleOf">,
-): string | null {
-  if (member.is_alumni === true)
-    return dir.rowFor(member.user_id)?.line ?? null;
-  return dir.titleOf(member.role_ids ?? []);
-}
-
-/**
- * A member's roles as their profile draws them under their name (Paul,
- * 2026-12-17: "show the roles up by the user's top title"): the role their
- * title names, pulled out to lead in its colour, then the rest folded so the
- * row still shows three chips in all. `title` is their office (`memberLine`);
- * pass `null` for an alumnus, whose line is their class and city, so theirs
- * stays words and every role stays in the fold.
- */
-export function memberRoleLine(
-  held: ChapterRole[],
-  title: string | null,
-  expanded: boolean,
-): { titleRole: ChapterRole | null; cut: ChipCut<ChapterRole> } {
-  const titleRole =
-    title === null ? null : (held.find((role) => role.name === title) ?? null);
-  const others = titleRole ? held.filter((role) => role !== titleRole) : held;
-  return {
-    titleRole,
-    cut: cutChips(
-      others,
-      expanded,
-      titleRole ? CHIP_PREVIEW_COUNT - 1 : CHIP_PREVIEW_COUNT,
-    ),
-  };
-}
-
-/**
- * {@link memberRoleLine} for a member as the Directory reads them: their
- * held roles, and their office as the title unless they are an alumnus,
- * whose line is their class and city. The profile sheet's head reads its
- * colour from the same answer the body draws.
- */
-export function memberRoles(
-  member: MemberPageMember,
-  dir: Pick<Directory, "rowFor" | "titleOf" | "heldRolesOf">,
-  expanded: boolean,
-): { titleRole: ChapterRole | null; cut: ChipCut<ChapterRole> } {
-  return memberRoleLine(
-    dir.heldRolesOf(member.role_ids ?? []),
-    member.is_alumni === true ? null : memberLine(member, dir),
-    expanded,
-  );
 }
 
 /**
@@ -787,9 +708,8 @@ export function memberCardPoints(
 /** A fact's Copy (an email or a number only), or `null` for none. */
 export function memberFactCopy(
   fact: Pick<MemberFact, "key">,
-  plain: boolean,
 ): { label: string; failed: string } | null {
-  if (plain || (fact.key !== "email" && fact.key !== "phone")) return null;
+  if (fact.key !== "email" && fact.key !== "phone") return null;
   return fact.key === "email"
     ? {
         label: MEMBER_CONTACT_COPY.copyEmail,
@@ -802,13 +722,17 @@ export function memberFactCopy(
 }
 
 /**
- * What the card shows under their name: their line, pronouns and bio,
- * their facts (with how they joined, for an officer, and when), their
- * number and email, their roles, highest first with the
- * Everyone role left out (three, then "N more"), their More details, and
+ * What the card shows: their line, bio and roles, highest first with the
+ * Everyone role left out, then their facts (with how they joined, for an
+ * officer, and when), their number and email, their More details, and
  * Points with their place as its hover word.
  */
-export function useMemberBody(member: MemberPageMember, dir: Directory) {
+export function useMemberBody(
+  member: MemberPageMember,
+  dir: Directory,
+  /** Absent when the viewer may give this member no role. */
+  onAddRole?: () => void,
+) {
   const userId = member.user_id;
   const nickname = useMemberNickname(member);
   const [rolesOpen, setRolesOpen] = useState(false);
@@ -828,9 +752,17 @@ export function useMemberBody(member: MemberPageMember, dir: Directory) {
     ),
     ...joinFacts,
   ];
-  const held = dir.heldRolesOf(member.role_ids ?? []);
-  const line = memberLine(member, dir);
-  const roleLine = memberRoles(member, dir, rolesOpen);
+  // Asked of the roles themselves, as the Directory row's mark is.
+  const missingBase =
+    dir.can.giveRole &&
+    member.is_alumni !== true &&
+    needsBaseRole(dir.roles, member.role_ids ?? []);
+  const { roles, more } = memberCardRoles({
+    held: dir.heldRolesOf(member.role_ids ?? []),
+    open: rolesOpen,
+    missingBase,
+    canAdd: onAddRole !== undefined,
+  });
 
   // Points: the semester's total and place (the board is readable to every
   // member, as `GET /v1/points/leaderboard` is to anyone with members:view).
@@ -843,12 +775,13 @@ export function useMemberBody(member: MemberPageMember, dir: Directory) {
   const rank = showsPoints ? standings.rankOf(userId) : null;
 
   return {
-    /**
-     * Their nickname in this chapter, which the card shows as their name
-     * with the real name muted under it (#8231); `null` for none.
-     */
-    nickname,
-    line,
+    /** Under their name (`nameCardLine`). */
+    line: nameCardLine({
+      nickname,
+      isAlumni: member.is_alumni,
+      major: member.major,
+      year: member.graduation_year,
+    }),
     bio: member.bio?.trim() || null,
     /**
      * Their facts as their card shows them (`memberCardFacts`), the one
@@ -858,20 +791,15 @@ export function useMemberBody(member: MemberPageMember, dir: Directory) {
     details: memberDetails(member.custom_fields),
     phone: facts.find((fact) => fact.key === "phone")?.raw ?? null,
     email: facts.find((fact) => fact.key === "email")?.value ?? null,
-    held,
-    /**
-     * Their title's role, drawn first and filled in its colour; `null` for
-     * an alumnus or a member with no office, whose line stays words.
-     */
-    titleRole: roleLine.titleRole,
-    /** The rest of their roles after the title, folded behind "N more". */
-    cut: roleLine.cut,
-    setRolesOpen,
-    // Asked of the roles themselves, as the Directory row's mark is.
-    missingBase:
-      dir.can.giveRole &&
-      member.is_alumni !== true &&
-      needsBaseRole(dir.roles, member.role_ids ?? []),
+    /** Their chips (`memberCardRoles`), and what a press on the last one does. */
+    roles,
+    more: more && {
+      label: more.label,
+      press:
+        more.does === "add"
+          ? () => onAddRole?.()
+          : () => setRolesOpen(more.does === "open"),
+    },
     /**
      * Points, once read, and their place as its hover word ("3rd of 23");
      * `null` hides the row.
@@ -879,7 +807,7 @@ export function useMemberBody(member: MemberPageMember, dir: Directory) {
     points:
       showsPoints && !standings.isLoading && !standings.isError
         ? {
-            total: standings.figure(standings.totalOf(userId)),
+            total: standings.totalOf(userId).toLocaleString("en-US"),
             place:
               // Of the board, which leaves some members out.
               rank !== null ? WORDS.placeOf(rank, standings.size) : null,
@@ -1038,13 +966,16 @@ export function useMemberMessage(input: {
  * card's own answer (`memberHistoryAsked`).
  */
 export function useMemberPointsHistory(userId: string, shows: boolean) {
-  const access = ledgerAccess(useMyPermissions().data?.permissions);
+  const permissions = useMyPermissions().data?.permissions;
+  const access = ledgerAccess(permissions);
   const chatOnly = useChatOnly();
   const on = shows && access.canView;
   const read = useMemberPoints(userId, "semester", { enabled: on });
   const words = usePointWords();
   return {
     shown: on,
+    /** Known to be nothing this viewer reads. */
+    refused: permissions !== undefined && !access.canView,
     canAdjust: on && access.canAdjust && !chatOnly,
     read,
     lines: pointsRecord(read.data, new Date(), words).lines,

@@ -9,7 +9,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { CLEARTEXT_HOSTS, networkSecurityConfig, patchManifest } from "../android-proof-cleartext.mjs";
-import { idleCpu, idleOnIn, judge, opensIn, readRuns, threadTicks } from "../emulator-open-times.mjs";
+import { firstOpenIn, idleCpu, idleOnIn, judge, opensIn, readRuns, threadTicks } from "../emulator-open-times.mjs";
 import { logLines } from "../emulator-log-lines.mjs";
 import { bundleHash, repack } from "../emulator-repack.mjs";
 import { screenText } from "../emulator-screen-text.mjs";
@@ -126,6 +126,15 @@ describe("emulator-open-times", () => {
       { channel: "general", ms: 3158 },
       { channel: "philanthropy", ms: 3408 },
     ]);
+  });
+
+  it("shows the first open after a launch, and never judges it (#9195)", () => {
+    const log = "JsConsole: FRAPP_FIRST_OPEN_MS general 10783\nJsConsole: FRAPP_OPEN_MS general 4070\n";
+    assert.equal(firstOpenIn([log]), 10783);
+    assert.deepEqual(opensIn([log]), [{ channel: "general", ms: 4070 }]);
+    const verdict = judge([{ name: "run-1", exit: 0, opens: six(900), firstOpenMs: 10783 }], 5000, 6);
+    assert.equal(verdict.ok, true);
+    assert.match(verdict.summary, /\| run-1 \| 0 \| 10783 \|/);
   });
 
   // Two snapshots as the device prints them: `<tid> <stat>`, utime and stime

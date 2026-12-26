@@ -37,12 +37,12 @@ const FACE_SIZE_CLASSES = {
   base: "fr:size-face fr:text-caption",
   medium: "fr:size-face-medium fr:text-meta",
   large: "fr:size-face-large fr:text-label",
-  /** A member's card, over the band in their title's colour. */
+  /** In a row of people over their names: the Directory's officers. */
+  strip: "fr:size-face-strip fr:text-title",
+  /** On a name card. */
   card: "fr:size-face-card fr:text-display-small",
   /** Whose name a page is showing a whole room (the bid vote's stage). */
   stage: "fr:size-face-stage fr:text-display",
-  /** Your own Profile's portrait when you have no photo (2026-12-14). */
-  portrait: "fr:size-face-portrait fr:text-display-large",
 } as const;
 
 const FACE_SHAPE_CLASSES = {

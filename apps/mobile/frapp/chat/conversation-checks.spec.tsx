@@ -212,11 +212,12 @@ function Conversation() {
         retry: NOTHING,
         discard: NOTHING,
         act: null,
-        memberCount: null,
+        readerIds: null,
       }}
       mark={state.mark}
       onMarkRead={NOTHING}
       hasOlder={false}
+      olderFillsIn={false}
       olderMayHoldCursor={false}
       isLoadingOlder={false}
       olderError={false}
@@ -373,7 +374,11 @@ const drag = () =>
     tree!.root.findByType(FlatList).props.onScrollBeginDrag({} as never),
   );
 const scroll = () =>
-  act(async () => tree!.root.findByType(FlatList).props.onScroll({} as never));
+  act(async () =>
+    tree!.root.findByType(FlatList).props.onScroll({
+      nativeEvent: { contentOffset: { x: 0, y: 0 } },
+    } as never),
+  );
 const sheet = (passive = false) => (
   <Layer passive={passive}>
     <Text>Over it</Text>

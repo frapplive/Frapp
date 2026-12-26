@@ -19,8 +19,8 @@
  *
  * What it reports, per surface:
  *   - `beforeFirstScreen`: requests to the API that STARTED before the first
- *     screen drew (web: a message in the open channel; mobile: a channel row
- *     or the open thread's composer). This is the number #4709's acceptance
+ *     screen drew (web: a message in the open channel; mobile: the
+ *     #general row on Chat home). This is the number #4709's acceptance
  *     bounds (at most 10).
  *   - `inWindow`: every API request in the `WINDOW_MS` after navigation, the
  *     whole burst the open causes, including what loads after first paint.
@@ -42,6 +42,7 @@
 import { chromium } from "playwright";
 
 import { LOCAL_DEMO_EMAIL, LOCAL_DEMO_PASSWORD, TEMPLATE_NAMESPACE, demoIds } from "./seed-demo.mjs";
+import { GENERAL_ROW_SHOWN, signInOnMobile } from "./mobile-sign-in.mjs";
 import { signInOnWeb } from "./web-sign-in.mjs";
 
 const SURFACE = process.argv[2];
@@ -71,9 +72,6 @@ const API_ORIGINS = (() => {
   return new Set([api.origin, `${api.protocol}//${swap}${api.port ? `:${api.port}` : ""}`]);
 })();
 
-/** The Terms prompt's button, as in capture-mobile.mjs. */
-const TERMS_PROMPT_CTA = "Agree and continue";
-
 const SURFACES = {
   web: {
     url: WEB_URL,
@@ -86,49 +84,12 @@ const SURFACES = {
   mobile: {
     url: MOBILE_URL,
     route: "/",
-    // A channel row on chat home, or the composer of the thread a returning
-    // member lands on.
-    firstScreen: () =>
-      Boolean(document.querySelector('[aria-label^="#"]')) ||
-      Boolean(document.querySelector('[placeholder^="Message"]')),
-    signIn: signInMobile,
+    // Where every fresh open lands.
+    firstScreen: GENERAL_ROW_SHOWN,
+    signIn: (page) =>
+      signInOnMobile(page, { url: MOBILE_URL, email: EMAIL, password: PASSWORD }),
   },
 };
-
-async function waitForText(page, text, timeout = 60_000) {
-  await page.waitForFunction((t) => document.body.innerText.includes(t), text, { timeout });
-}
-
-async function agreeToTermsIfAsked(page) {
-  const asked = await page.evaluate((t) => document.body.innerText.includes(t), TERMS_PROMPT_CTA);
-  if (!asked) return;
-  await page.getByText(TERMS_PROMPT_CTA, { exact: true }).last().click();
-}
-
-async function signInMobile(page) {
-  await page.goto(`${MOBILE_URL}/sign-in`, { waitUntil: "domcontentloaded", timeout: 120_000 });
-  await waitForText(page, "Continue with email", 120_000);
-  await page.getByText("Continue with email", { exact: true }).click();
-  // The password form is under the address, behind "Have a password?".
-  await waitForText(page, "Have a password?");
-  await page.getByText("Have a password?", { exact: true }).click();
-  await page.locator('input[type="password"]').first().waitFor();
-  await page.locator('input[type="email"], input[inputmode="email"]').first().fill(EMAIL);
-  await page.locator('input[type="password"]').first().fill(PASSWORD);
-  await page.getByText("Sign in", { exact: true }).last().click();
-  await page.waitForFunction(
-    (cta) =>
-      Boolean(document.querySelector('[aria-label^="#"]')) || document.body.innerText.includes(cta),
-    TERMS_PROMPT_CTA,
-    { timeout: 120_000 },
-  );
-  await agreeToTermsIfAsked(page);
-  await page.waitForFunction(() => Boolean(document.querySelector('[aria-label^="#"]')), null, {
-    timeout: 60_000,
-  });
-  // Let the landing settle so the saved state includes the last-channel memo.
-  await page.waitForTimeout(3000);
-}
 
 /** Collapse ids out of a path so the breakdown groups like routes. */
 function routeOf(url) {

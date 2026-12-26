@@ -12,6 +12,7 @@ const state = vi.hoisted(() => ({
   },
   filesFailed: false,
   settled: true,
+  council: false,
 }));
 
 const CHANNELS = [
@@ -52,10 +53,12 @@ vi.mock("./resources-view", () => ({
 vi.mock("./use-settings-pages", () => ({
   useSettingsPages: (platform: "web" | "phone") => ({
     context: {
+      newSettings: true,
       platform,
       permissions: ["*"],
       aiAvailable: true,
       isModuleEnabled: () => true,
+      council: state.council,
     },
   }),
 }));
@@ -69,9 +72,18 @@ const ACCESS = {
   kind: "chapter",
 } as const;
 
-function render(words: string, over: Partial<Parameters<typeof useFind>[0]> = {}) {
+function render(
+  words: string,
+  over: Partial<Parameters<typeof useFind>[0]> = {},
+) {
   const view = renderHook(() =>
-    useFind({ app: "web", access: ACCESS, recentIds: [], debounceMs: 0, ...over }),
+    useFind({
+      app: "web",
+      access: ACCESS,
+      recentIds: [],
+      debounceMs: 0,
+      ...over,
+    }),
   );
   act(() => view.result.current.setTyped(words));
   return view;
@@ -163,7 +175,11 @@ describe("useFind", () => {
       const { result, rerender } = render(words);
       act(() => result.current.failure?.retry());
       // A read with nothing on hand forgets its failure as it asks again.
-      Object.assign(state.search, { isError: false, error: null, isFetching: true });
+      Object.assign(state.search, {
+        isError: false,
+        error: null,
+        isFetching: true,
+      });
       rerender();
       expect(result.current.failure).toMatchObject({ error, retrying: true });
       expect(result.current.waiting).toBe(false);
@@ -201,8 +217,31 @@ describe("useFind", () => {
     expect(typing("zzzz").current.failure).toBeNull();
   });
 
-  it("finds a council only its channels", () => {
-    const find = typing("zzzz", { access: { ...ACCESS, kind: "council" } }).current;
-    expect(find.kinds.map(({ group }) => group)).toEqual(["Channels"]);
+  it("finds a settings page by its name on the phone, and the rows beside your settings", () => {
+    const settings = (typed: string) =>
+      typing(typed, { app: "phone" })
+        .current.kinds.find(({ group }) => group === "Settings")
+        ?.rows.map(({ label }) => label);
+    expect(settings("theme")).toContain("Appearance");
+    expect(settings("privacy policy")).toContain("Terms and privacy");
+    expect(settings("release notes")).toContain("What's new");
+  });
+
+  it("finds a council only its channels, and on the phone your own settings", () => {
+    state.council = true;
+    const access = { ...ACCESS, kind: "council" } as const;
+    const kinds = (find: ReturnType<typeof useFind>) =>
+      find.kinds.map(({ group }) => group);
+    expect(kinds(typing("zzzz", { access }).current)).toEqual(["Channels"]);
+    const phone = typing("account", { access, app: "phone" }).current;
+    expect(kinds(phone)).toEqual(["Channels", "Settings"]);
+    expect(phone.kinds[1]?.rows.map(({ id }) => id)).toContain(
+      "setting-delete-account",
+    );
+    // A chapter's own are refused to a council.
+    expect(
+      typing("chapter name", { access, app: "phone" }).current.kinds[1]?.rows,
+    ).toEqual([]);
+    state.council = false;
   });
 });

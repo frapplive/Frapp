@@ -5,15 +5,13 @@ import {
   memberHistoryAsked,
   memberDetails,
   memberJoinFacts,
-  memberMarks,
   memberMenuActions,
-  memberRoleLine,
   type MemberMenuIcon,
   type MemberPageMember,
+  memberStanding,
 } from "./member-page";
 import { formatWeekdayDay } from "@repo/formatting";
 import { DEFAULT_POINT_WORDS } from "@repo/validation";
-import type { ChapterRole } from "./chapter-roles";
 import type { Directory } from "./use-directory";
 
 const ICONS: Record<MemberMenuIcon, string> = {
@@ -145,37 +143,27 @@ describe("memberMenuActions (#7898 row 6)", () => {
   });
 });
 
-describe("memberMarks (#7898 row 14)", () => {
-  const now = new Date("2026-12-14T12:00:00Z");
-  it("draws a timeout, each mute, a block on extensions and the phone's reach as symbols", () => {
-    const marks = memberMarks({
-      timeoutUntil: "2026-12-14T15:00:00Z",
-      mutes: [{ channelId: "c1", channelName: "general" }],
-      blockedFromExtensions: true,
-      reach: { state: "off" },
-      now,
-    });
-    expect(marks.map((mark) => [mark.key, mark.status])).toEqual([
-      ["timeout", "waiting"],
-      ["mute:c1", "absent"],
-      ["extensions", "waiting"],
-      ["reach", "absent"],
+describe("memberStanding", () => {
+  it("says each mute, a block on extensions and the phone's reach as facts", () => {
+    expect(
+      memberStanding({
+        mutes: [{ channelId: "c1", channelName: "general" }],
+        blockedFromExtensions: true,
+        reach: { state: "off" },
+      }).map(({ label, value }) => [label, value]),
+    ).toEqual([
+      ["Chat", "Muted in #general"],
+      ["Tasks", "Extensions blocked"],
+      ["Phone app", "Notifications off"],
     ]);
-    expect(marks[0]!.word).toBe("Timed out");
-    expect(marks[0]!.detail).toBe("3 hours left");
-    expect(marks[1]!.word).toBe("Muted in #general");
-    expect(marks[1]!.detail).toBeUndefined();
-    expect(marks[3]!.word).toBe("Notifications off");
   });
 
-  it("is empty for a member with nothing running", () => {
+  it("is empty for a member with nothing held back", () => {
     expect(
-      memberMarks({
-        timeoutUntil: "2026-12-13T15:00:00Z",
+      memberStanding({
         mutes: [],
         blockedFromExtensions: false,
         reach: null,
-        now,
       }),
     ).toEqual([]);
   });
@@ -266,53 +254,6 @@ describe("memberJoinFacts (R8Exec)", () => {
     expect(facts(member(), [])).toEqual([]);
     // A row that ran out isn't a join.
     expect(facts(member(), [invite({ status: "expired" })])).toEqual([]);
-  });
-});
-
-describe("memberRoleLine (Paul, 2026-12-17)", () => {
-  const chapterRole = (id: string, name: string): ChapterRole =>
-    ({
-      id,
-      name,
-      color: null,
-      permissions: [],
-      is_system: false,
-      system_key: null,
-      locked: false,
-    }) as unknown as ChapterRole;
-  const held = [
-    chapterRole("r1", "Corresponding Secretary"),
-    chapterRole("r2", "Brotherhood Chair"),
-    chapterRole("r3", "Social Committee"),
-    chapterRole("r4", "Rush Committee"),
-    chapterRole("r5", "Intramurals"),
-  ];
-  const names = (roles: ChapterRole[]) => roles.map((role) => role.name);
-
-  it("leads with the role their title names, and keeps three chips showing in all", () => {
-    const line = memberRoleLine(held, "Corresponding Secretary", false);
-    expect(line.titleRole?.id).toBe("r1");
-    expect(names(line.cut.shown)).toEqual([
-      "Brotherhood Chair",
-      "Social Committee",
-    ]);
-    expect(line.cut.hidden).toBe(2);
-  });
-
-  it("opens to every role but the title, which already leads", () => {
-    const line = memberRoleLine(held, "Corresponding Secretary", true);
-    expect(names(line.cut.shown)).toEqual(names(held.slice(1)));
-  });
-
-  it("leaves an alumnus's roles all in the fold, their line staying words", () => {
-    const line = memberRoleLine(held, null, false);
-    expect(line.titleRole).toBeNull();
-    expect(names(line.cut.shown)).toEqual(names(held.slice(0, 3)));
-  });
-
-  it("draws no title chip when the title names no role they hold", () => {
-    expect(memberRoleLine(held, "President", false).titleRole).toBeNull();
-    expect(memberRoleLine([], null, false).cut.shown).toEqual([]);
   });
 });
 

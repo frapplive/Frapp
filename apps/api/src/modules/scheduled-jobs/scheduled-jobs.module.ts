@@ -10,6 +10,7 @@ import { PollModule } from '../poll/poll.module';
 import { ChatModule } from '../chat/chat.module';
 import { TaskModule } from '../task/task.module';
 import { RbacModule } from '../rbac/rbac.module';
+import { EventModule } from '../event/event.module';
 
 /**
  * Scheduled workers for spec-required, time-triggered behavior that no user
@@ -35,7 +36,8 @@ import { RbacModule } from '../rbac/rbac.module';
  * `TaskModule` for `TaskNoticeService`, whose assignment push each new copy of a
  * repeating task sends (#5119). `RbacModule` for `RbacService`, which checks
  * that the member a recruitment follow-up or stale alert names can still work
- * prospects (#5934).
+ * prospects (#5934). `EventModule` for `FindTimeEndingService`, which ends a
+ * Find a time card whose answers are in (#9181).
  */
 @Module({
   imports: [
@@ -47,6 +49,7 @@ import { RbacModule } from '../rbac/rbac.module';
     ChatModule,
     TaskModule,
     RbacModule,
+    EventModule,
   ],
   providers: [
     ScheduledJobsService,

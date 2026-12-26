@@ -146,7 +146,7 @@ function kit(over: Partial<RowKit> = {}): RowKit {
     discard: vi.fn(),
     nameOf: (id) => `Person ${id}`,
     act: vi.fn(),
-    memberCount: 47,
+    readerIds: null,
     ...over,
   };
 }

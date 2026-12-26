@@ -213,6 +213,11 @@ Opt-out and account deletion are in [`data-retention.md`](data-retention.md#anal
 - "While you were away" never tells the member why it shows last messages instead of a summary ([`ai.md` § Catch me up](ai.md#catch-me-up)), so `away-summary-settled` is the only place the reason shows. Watch `failed` and `not_found` against `summarized`.
 - It never carries a line, a channel or a name.
 
+## Find a time endings
+- `find-time-ended` is sent by the API once per card, when its answers are in ([chat § Find a time cards](chat/integrations.md#find-a-time-cards)). It isn't in the feature event catalog, because no member's request ends most of them.
+- `outcome` says what followed: `made` (Frapp made the event), `asked` (its poster got a push), `shown` (they closed it themselves, so the card asks) or `no_organizer`. Read it against `on_end`, what the poster picked: `make` that ends in `asked` is a card Frapp couldn't decide, and `verdict` says why.
+- `ended_by` is `everyone`, `time` or `closed`. The rest are counts: times, people who answered, people there. It never carries the title, a time or a name.
+
 ## Member Onboarding Funnel
 - It follows a member, and the activation funnel follows a chapter. Both are read from events recorded elsewhere, so renaming one of those events breaks a funnel.
 - `sign_in_method` is a closed set the server works out. It never holds the email.

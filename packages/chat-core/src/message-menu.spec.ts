@@ -5,6 +5,7 @@ import { CLOSE_FIND_TIME_CONFIRM_TITLE } from "./find-times";
 import { CLOSE_FORM_LABEL } from "./forms";
 import {
   closableCardKind,
+  closeCardQuestion,
   mayWriteAs,
   MESSAGE_MENU_ROW_LABELS,
   messageMenuInputFor,
@@ -408,6 +409,39 @@ describe("closing a sign-up, a form or a Find a time early (#7590)", () => {
     expect(CLOSE_FORM_LABEL).toBe("Close form");
     // The menu row names the card its question names.
     expect(CLOSE_FIND_TIME_CONFIRM_TITLE).toBe("Close Find a time?");
+  });
+
+  it("says when closing a Find a time makes its event", () => {
+    const now = Date.parse("2026-12-20T00:00:00Z");
+    const body = (on_end: "make" | "ask", answers: string[]) =>
+      closeCardQuestion(
+        {
+          kind: "find_time",
+          payload: {
+            title: "Cabinet planning",
+            duration_minutes: 60,
+            on_end,
+            options: [
+              { id: "a", starts_at: "2026-12-30T00:00:00Z" },
+              { id: "b", starts_at: "2026-12-31T00:00:00Z" },
+            ],
+          },
+          actions: answers.map((option, i) => ({
+            user_id: `u${i}`,
+            action_type: "availability",
+            payload: { answers: { [option]: "yes" } },
+            created_at: "2026-12-19T00:00:00Z",
+          })),
+        } as unknown as ChatMessage,
+        "find_time",
+        now,
+      ).body;
+    const makes = "It makes the event now, and can't be reopened.";
+    expect(body("make", ["a"])).toBe(makes);
+    // Tied, unanswered or set to ask: closing makes nothing by itself.
+    expect(body("make", ["a", "b"])).toBe("It can't be reopened.");
+    expect(body("make", [])).toBe("It can't be reopened.");
+    expect(body("ask", ["a"])).toBe("It can't be reopened.");
   });
 
   it("draws no Close row without a closable card", () => {

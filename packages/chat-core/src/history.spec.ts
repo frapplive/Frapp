@@ -17,6 +17,7 @@ import {
   upsertOptimistic,
 } from "./cache";
 import type { FrappApiClient } from "./chat-client";
+import { FIRST_CHUNK_MESSAGE_LIMIT } from "./first-chunk";
 import {
   ACTION_READ_LIMIT,
   createHistoryPageFetcher,
@@ -25,6 +26,7 @@ import {
   FIRST_PAGE_LIMIT,
   IncompleteActionsError,
   hasOlderHistory,
+  olderFillsIn,
   OLDER_PAGE_LIMIT,
   olderHistoryView,
   readNewestPage,
@@ -713,5 +715,17 @@ describe("createHistoryPager", () => {
       olderHistoryView(pager.getSnapshot(), OTHER, otherCache).hasOlder,
     ).toBe(false);
     unsub();
+  });
+});
+
+describe("olderFillsIn (#9180)", () => {
+  test("a whole kept tail with more to read is a long conversation", () => {
+    expect(olderFillsIn(true, FIRST_CHUNK_MESSAGE_LIMIT)).toBe(true);
+  });
+  test("a new conversation's first message isn't, though older ones aren't ruled out yet", () => {
+    expect(olderFillsIn(true, 1)).toBe(false);
+  });
+  test("nor is one whose whole history is loaded", () => {
+    expect(olderFillsIn(false, 200)).toBe(false);
   });
 });

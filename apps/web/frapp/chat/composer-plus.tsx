@@ -27,11 +27,12 @@ const PlusGlyph = COMPOSER_GLYPH[composerAnatomy.glyph.plus];
 const CREATE_ICONS: Record<CreateKind, ReactNode> = {
   poll: <S.poll />,
   event: <S.calendar />,
+  find_time: <S.findTime />,
   task: <S.done />,
 };
 
 /**
- * The plus's Poll, Event and Task: what the shared model needs beyond the
+ * The plus's form rows: what the shared model needs beyond the
  * composer's own reply and photos, which forms hold a draft, and what
  * picking one does.
  */
