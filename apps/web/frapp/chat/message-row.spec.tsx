@@ -163,7 +163,7 @@ function draw(
     replay: null,
     jumpTo: vi.fn(),
     act: null,
-    memberCount: null,
+    readerIds: null,
     ...overrides,
   };
   render(

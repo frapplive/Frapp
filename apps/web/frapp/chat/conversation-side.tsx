@@ -1,21 +1,20 @@
 "use client";
 
 import { useMemo } from "react";
-import { findTimeNotLinkedToast } from "@repo/chat-core/find-times";
-import type { FindTimeScheduleLink } from "@repo/chat-core/find-time-schedule";
 import type { ComposerCard } from "@repo/chat-core/composer-card";
 import { canSetChannelBackground, canSetChannelDisplayLock } from "@repo/hooks";
 import type { ChannelMeetingEvent } from "@repo/hooks/channel-meeting";
+import { isCreateKind } from "@repo/hooks/create-drafts";
 import { unpinWithUndo } from "@repo/hooks/unpin-with-undo";
 import { CONVERSATION_MENU_WORDS } from "@repo/validation";
 import type { ChatChannel } from "@/lib/chat/chat-channel";
 import { chatDeepLink } from "@/lib/chat/chat-links";
 import type { useChatChannel } from "@/lib/chat/use-chat-channel";
-import { NewEventPane } from "../events/event-form";
 import { useGoToConversation } from "../shell/open-channel";
-import { errorToast, toast } from "../ui/toast";
+import { toast } from "../ui/toast";
 import { CreatePane } from "./create-pane";
 import { DetailsPane } from "./details-pane";
+import { ScheduledNewEventPane } from "./find-time-schedule-pane";
 import { FormPagePane } from "./form-pages";
 import { LinksPane } from "./links-pane";
 import { MeetingPane } from "./meeting-pane";
@@ -103,24 +102,6 @@ export function ConversationSide({
     // direct one named on `/chat` moves to Messages, as every link does.
     else go(chatDeepLink(hit));
   };
-  // Links the event a Schedule made to its card (`scheduleFindTime` toasts
-  // its own refusal). One made whose answer lost its id stands on the
-  // calendar unlinked, and says so; a create whose answer was lost said
-  // already that it may exist.
-  const linkScheduled = (
-    link: FindTimeScheduleLink,
-    eventId: string | null,
-    name: string,
-  ) => {
-    if (eventId) {
-      void chat.scheduleFindTime({ ...link, eventId }).catch(() => undefined);
-    } else if (name) {
-      errorToast({
-        line: findTimeNotLinkedToast(name),
-        track: "conversation: toast line",
-      });
-    }
-  };
   return side.kind === "thread" ? (
     <ThreadPane
       key={side.rootId}
@@ -168,7 +149,7 @@ export function ConversationSide({
       onClose={panes.close}
       back={back}
     />
-  ) : side.kind === "poll" || side.kind === "event" || side.kind === "task" ? (
+  ) : isCreateKind(side.kind) ? (
     <CreatePane
       key={`${channelId}:${side.kind}:${seeded}:${editingCard ? "edit" : "new"}`}
       kind={side.kind}
@@ -186,15 +167,12 @@ export function ConversationSide({
       back={back}
     />
   ) : side.kind === "schedule" ? (
-    <NewEventPane
+    <ScheduledNewEventPane
       key={side.schedule.template.key}
-      template={{ ...side.schedule.template, track: chat.trackEventCard }}
+      schedule={side.schedule}
+      chat={chat}
       viewerId={viewerId}
       onClose={panes.close}
-      onCreated={(eventId, name) => {
-        panes.close();
-        linkScheduled(side.schedule.link, eventId, name);
-      }}
       back={back}
     />
   ) : side.kind === "form" ? (

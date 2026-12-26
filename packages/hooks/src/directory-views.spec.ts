@@ -6,6 +6,7 @@
 import { describe, expect, test } from "vitest";
 import {
   directoryColumns,
+  directoryRowFacts,
   directorySearchWords,
   directoryViews,
 } from "./directory-views";
@@ -97,5 +98,32 @@ describe("directorySearchWords", () => {
     expect(directorySearchWords(dir({ list: "alumni" }))).toBe(
       "Search 3 alumni",
     );
+  });
+});
+
+describe("directoryRowFacts", () => {
+  const row = (columns: Record<string, unknown>, member = {}) =>
+    ({
+      line: "2019 · Denver",
+      member,
+      columns: { office: null, className: null, year: null, ...columns },
+    }) as never;
+
+  test("says what they do, else their class, and when they graduate", () => {
+    expect(
+      directoryRowFacts(
+        row({ office: "Recruitment", className: "Fall 2024", year: 2028 }),
+      ),
+    ).toBe("Recruitment · 2028");
+    expect(directoryRowFacts(row({ className: "Fall 2024" }))).toBe(
+      "Fall 2024",
+    );
+    expect(directoryRowFacts(row({}))).toBeNull();
+  });
+
+  test("keeps an alumnus's own line", () => {
+    expect(
+      directoryRowFacts(row({ office: "Alumni" }, { is_alumni: true })),
+    ).toBe("2019 · Denver");
   });
 });

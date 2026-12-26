@@ -13,16 +13,14 @@ import { listOr } from "./list-words";
  * The composer's **+** (#3865): one menu for what a message can carry besides
  * text. The attachment rows (web's Attach a file, the phone's Photo and GIF),
  * Title (#6415), then a short row per thing members post most: Poll, Event,
- * Find a time,
- * Task.
+ * Find a time, Task.
  *
- * Paul cut it to that on 2026-11-20 (#5772): "most of the time I want to add
- * a photo or a GIF", and the rest was "a little overwhelming". Service hours
- * and Points left the menu but keep their forms, which a bare `/hours` or
- * `/points` still opens. Sign-up sheets, forms and role pickers left
- * altogether; the cards already posted keep working. Find a time (#6335,
- * Winston, 2026-11-30) came back in after Event, since planning an event is
- * what the menu is for and its card has nowhere else to start from in chat.
+ * Paul cut it to Poll, Event and Task on 2026-11-20 (#5772): "most of the
+ * time I want to add a photo or a GIF", and the rest was "a little
+ * overwhelming". He put Find a time back under Event on 2026-12-25 (#9181).
+ * Service hours and Points left the menu but keep their forms, which a bare
+ * `/hours` or `/points` still opens. Sign-up sheets, forms and role pickers
+ * left altogether; the cards already posted keep working.
  *
  * Web and the phone draw it differently (a card, a bottom sheet) but offer,
  * grey and explain the form rows by this one model, so the two can't drift.
@@ -46,7 +44,11 @@ export const PLUS_MENU_COMMANDS = [
 ] as const;
 export type PlusMenuCommand = (typeof PLUS_MENU_COMMANDS)[number];
 
-/** The menu's rows, in order (#5772, #6335). */
+/**
+ * The menu's rows, in order (#5772, #9181). Task here makes a new task:
+ * linking one that exists is the composer's `+` (R6Composer, "+ links an
+ * event, task or document", November 22).
+ */
 export const PLUS_MENU_ROWS = [
   "poll",
   "event",
@@ -54,22 +56,6 @@ export const PLUS_MENU_ROWS = [
   "task",
 ] as const satisfies readonly PlusMenuCommand[];
 export type PlusMenuRowCommand = (typeof PLUS_MENU_ROWS)[number];
-
-/**
- * The new look's rows (R6Composer, #6450 step 3c): Paul's five, "Photo, GIF,
- * Poll, Event, Task and nothing else" (November 20, kept on the board he
- * picked November 29), so Find a time stays in today's chat only. Task here
- * makes a new task: linking one that exists is the composer's `+` (R6Composer,
- * "+ links an event, task or document", November 22).
- */
-export const PLUS_MENU_CREATE_ROWS = [
-  "poll",
-  "event",
-  "task",
-] as const satisfies readonly PlusMenuRowCommand[];
-
-/** A form the new look's plus opens: Poll, Event or Task. */
-export type PlusCreateCommand = (typeof PLUS_MENU_CREATE_ROWS)[number];
 
 /** Each row's label, and the plural the footer names it by. */
 const PLUS_MENU_ROW_COPY: Record<
@@ -148,18 +134,18 @@ export interface PlusMenuForm {
 }
 
 /**
- * The forms the new look's plus offers ({@link PLUS_MENU_CREATE_ROWS}), each
- * with its role check: Poll and Event by {@link PLUS_MENU_PERMISSIONS},
- * and Task by {@link TASK_CREATE_PERMISSIONS}, since its row makes a task
- * rather than linking one. A chat only chapter keeps Poll, which is chat's
- * own; an event and a task aren't (#8877).
+ * The forms the new look's plus offers ({@link PLUS_MENU_ROWS}), each with
+ * its role check: {@link PLUS_MENU_PERMISSIONS}, except Task, which takes
+ * {@link TASK_CREATE_PERMISSIONS}, since its row makes a task rather than
+ * linking one. A chat only chapter keeps Poll, which is chat's own; the rest
+ * aren't (#8877).
  */
 export function plusCreateForms(
   granted: readonly string[] | undefined,
   failed: boolean,
   chatOnly = false,
 ): PlusMenuForm[] {
-  return PLUS_MENU_CREATE_ROWS.filter(
+  return PLUS_MENU_ROWS.filter(
     (command) => !chatOnly || command === "poll",
   ).map((command) => {
     const needs =
@@ -349,10 +335,10 @@ export type PlusCreateContext = Omit<
 >;
 
 /**
- * What the composer's Poll, Event and Task rows read, on web and the phone:
- * the board's rows, what the member's role may make, whether the chapter is
- * chat only, its modules and the connection. `roleRetryHint` is what to do when the role couldn't
- * be read, where a form says so.
+ * What the composer's form rows read, on web and the phone: what the
+ * member's role may make, whether the chapter is chat only, its modules and
+ * the connection. `roleRetryHint` is what to do when the role couldn't be
+ * read, where a form says so.
  */
 export function plusCreateContext(input: {
   role: { data?: { permissions?: unknown }; isError: boolean };
@@ -368,7 +354,6 @@ export function plusCreateContext(input: {
   const permissions = input.role.data?.permissions as
     readonly string[] | undefined;
   return {
-    rows: PLUS_MENU_CREATE_ROWS,
     forms: plusCreateForms(permissions, input.role.isError, input.chatOnly),
     moduleStatus: input.modules.status,
     isModuleEnabled: input.modules.isEnabled,
@@ -395,7 +380,7 @@ export function plusCreateRows(
      */
     cardWaiting?: string | null;
   },
-): { kind: PlusCreateCommand; label: string; why: string | null }[] {
+): { kind: PlusMenuRowCommand; label: string; why: string | null }[] {
   const waiting = composer.cardWaiting
     ? COMPOSER_CARD_WORDS.sendFirst(composer.cardWaiting)
     : null;
@@ -405,17 +390,11 @@ export function plusCreateRows(
     attachmentNoun: "photo",
     attachmentsStaged: composer.photosStaged,
     attachmentLimit: Number.MAX_SAFE_INTEGER,
-  }).rows.flatMap((row) =>
-    row.command === "poll" || row.command === "event" || row.command === "task"
-      ? [
-          {
-            kind: row.command,
-            label: row.label,
-            why: row.disabledReason ?? waiting,
-          },
-        ]
-      : [],
-  );
+  }).rows.map((row) => ({
+    kind: row.command,
+    label: row.label,
+    why: row.disabledReason ?? waiting,
+  }));
 }
 
 /**
@@ -427,7 +406,7 @@ export function plusCreateRows(
  */
 export function plusCreateHold(
   context: PlusCreateContext,
-  kind: PlusCreateCommand,
+  kind: PlusMenuRowCommand,
 ): { loading: boolean; refused: string | null } {
   const form = context.forms.find((each) => each.command === kind);
   if (form?.roleAllows === "loading") return { loading: true, refused: null };

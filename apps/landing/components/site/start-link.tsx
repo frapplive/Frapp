@@ -1,7 +1,7 @@
 import type { LandingCta, LandingCtaSurface } from "../../lib/posthog/events";
 import { ROUTES } from "../../lib/site";
 import styles from "./button.module.css";
-import { RecordedLink } from "./recorded-link";
+import { PageLink, RecordedLink } from "./recorded-link";
 
 /** What a page's main button starts. On a phone the nav has room for the first words only. */
 const STARTS = {
@@ -65,6 +65,27 @@ function OutlinedLink({
     >
       {children}
     </RecordedLink>
+  );
+}
+
+/** The outlined button to a page of this site, further down one. */
+export function OutlinedPageLink({
+  href,
+  surface,
+  children,
+}: {
+  href: string;
+  surface: LandingCtaSurface;
+  children: React.ReactNode;
+}) {
+  return (
+    <PageLink
+      className={`${styles.button} ${styles.outlined}`}
+      href={href}
+      surface={surface}
+    >
+      {children}
+    </PageLink>
   );
 }
 

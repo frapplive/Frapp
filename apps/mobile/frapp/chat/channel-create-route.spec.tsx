@@ -31,7 +31,7 @@ declare module "react" {
 
 import { useLocalSearchParams } from "expo-router";
 import NewFrappChannelCreate from "@/app/(app)/channel-create";
-import { isCreateKind } from "@/frapp/shell/places";
+import { isCreateKind } from "@repo/hooks/create-drafts";
 import { FrappUi } from "@/frapp/ui/provider";
 
 describe("the plus's form route", () => {
@@ -68,7 +68,9 @@ describe("the plus's form route", () => {
   });
 
   it("names the plus's three forms, and nothing else", () => {
-    expect(["poll", "event", "task"].every(isCreateKind)).toBe(true);
+    expect(["poll", "event", "find_time", "task"].every(isCreateKind)).toBe(
+      true,
+    );
     expect(isCreateKind("hours")).toBe(false);
     expect(isCreateKind(null)).toBe(false);
     expect(isCreateKind(undefined)).toBe(false);

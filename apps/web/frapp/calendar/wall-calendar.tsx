@@ -10,7 +10,7 @@ import {
 } from "@repo/hooks";
 import { Wall, WallDay, WallWeek } from "@repo/ui/web/wall";
 import { cn } from "../ui/cn";
-import { FOCUS_CLASS, FOCUS_INSIDE_CLASS, REACH_CLASS } from "../ui/focus";
+import { FOCUS_CLASS, FOCUS_ON_PAPER_CLASS, REACH_CLASS } from "../ui/focus";
 import { HoverWord } from "../ui/hover-word";
 import { pressAttributes } from "../ui/press-name";
 import { S, type SymbolIcon } from "../ui/symbol";
@@ -121,7 +121,7 @@ export function WallCalendar({
             onClick={() => wall.setOpen(!wall.open)}
             className={cn(
               "fr:grid fr:h-touch fr:w-full fr:cursor-pointer fr:place-items-center fr:border-0 fr:bg-transparent fr:p-0",
-              FOCUS_INSIDE_CLASS,
+              FOCUS_ON_PAPER_CLASS,
             )}
           >
             <span
@@ -148,7 +148,7 @@ export function WallCalendar({
                 onClick={() => wall.pick(cell.day)}
                 className={cn(
                   "fr:min-w-0 fr:flex-1 fr:cursor-pointer fr:rounded-chip fr:border-0 fr:bg-transparent fr:p-0 fr:transition-colors fr:hover:bg-paper-label",
-                  FOCUS_INSIDE_CLASS,
+                  FOCUS_ON_PAPER_CLASS,
                 )}
               >
                 <WallDay

@@ -3,13 +3,19 @@
 import { useState, type ReactNode } from "react";
 import { anyFilterRow, filtersOn } from "@repo/hooks/filter-rows";
 import { moreLabel, STATUS_SYMBOLS } from "@repo/validation";
+import { figuresStates } from "@repo/ui/states/figures";
+import { nameCardStates } from "@repo/ui/states/name-card";
 import { noteStates } from "@repo/ui/states/note";
 import { padLineStates } from "@repo/ui/states/pad";
+import { personStates } from "@repo/ui/states/person";
 import { ticketStates } from "@repo/ui/states/ticket";
 import { wallDayStates } from "@repo/ui/states/wall";
 import { ChatCard } from "@repo/ui/web/chat-card";
+import { Figures } from "@repo/ui/web/figures";
+import { NameCard } from "@repo/ui/web/name-card";
 import { Note } from "@repo/ui/web/note";
 import { Pad, PadHeading, PadLine } from "@repo/ui/web/pad";
+import { Person } from "@repo/ui/web/person";
 import { Ticket } from "@repo/ui/web/ticket";
 import { Wall, WallDay, WallWeek } from "@repo/ui/web/wall";
 import { AnswerPills } from "../ui/answer-pills";
@@ -19,6 +25,7 @@ import { Chip, EventDot } from "../ui/chip";
 import { Emoji, EmojiText } from "../ui/emoji";
 import { Dialog } from "../ui/dialog";
 import { Face } from "../ui/face";
+import { FactRow, Facts } from "../ui/fact-row";
 import { CardLine, CardLink, CardTitle, CardType } from "../ui/message-card";
 import { Glass } from "../ui/glass";
 import { S } from "../ui/symbol";
@@ -349,6 +356,83 @@ function Walls() {
   );
 }
 
+function NameCards() {
+  return (
+    <div className="fr:@container">
+      <div className="fr:grid fr:grid-cols-1 fr:gap-5 fr:@two-up:grid-cols-2">
+        {Object.entries(nameCardStates).map(([state, { props: card }]) => (
+          <Sample key={state} stack label={state}>
+            <NameCard
+              {...card}
+              face={<Face name={card.name} size="card" />}
+              menu={
+                card.menu ? (
+                  <IconButton surface="paper" label="Close" onClick={noop}>
+                    <S.close aria-hidden="true" />
+                  </IconButton>
+                ) : undefined
+              }
+            />
+          </Sample>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function FiguresAndPeople() {
+  return (
+    <Samples>
+      {Object.entries(figuresStates).map(([state, { props }]) => (
+        <Sample key={state} stack label={state}>
+          <Figures {...props} />
+        </Sample>
+      ))}
+      {Object.entries(personStates).map(([state, { props: person }]) => (
+        <Sample key={state} label={state}>
+          <Person {...person} face={<Face name={person.name} size="strip" />} />
+        </Sample>
+      ))}
+    </Samples>
+  );
+}
+
+function FactRows() {
+  return (
+    <Samples>
+      <Sample stack label="read, added to, hidden, opened and copied">
+        <Facts label="Facts">
+          <FactRow label="Pledge class" value="Fall 2024" />
+          <FactRow label="Hometown" value={null} onPress={noop} />
+          <FactRow
+            label="Birthday"
+            value="April 12"
+            mark="Only you see this"
+            onPress={noop}
+          />
+          <FactRow
+            label="Points"
+            value="212"
+            word="3rd of 47"
+            opens
+            onPress={noop}
+          />
+          <FactRow
+            label="Email"
+            value={`${LONG_NAME.toLowerCase().replaceAll(" ", ".")}@example.com`}
+            href="mailto:someone@example.com"
+            copy={{
+              value: "someone@example.com",
+              label: "Copy email",
+              failed: "Couldn't copy the email",
+            }}
+          />
+        </Facts>
+      </Sample>
+    </Samples>
+  );
+}
+
 function StatusSymbols() {
   return (
     <Samples>
@@ -372,7 +456,7 @@ function StatusSymbols() {
       </Sample>
       <Sample label="StatusGlyph: the picture alone, beside its own word">
         <span className="fr:flex fr:items-center fr:gap-2.5 fr:text-heading">
-          <StatusGlyph status="done" large />
+          <StatusGlyph status="done" size="large" />
           Passed
         </span>
       </Sample>
@@ -1726,6 +1810,9 @@ export const GALLERY_SECTIONS: readonly GallerySection[] = [
   { name: "Note", body: <Notes /> },
   { name: "Pad", body: <Pads /> },
   { name: "Wall", body: <Walls /> },
+  { name: "Name card", body: <NameCards /> },
+  { name: "Figures and people", body: <FiguresAndPeople /> },
+  { name: "Fact row", body: <FactRows /> },
   { name: "Status symbol", body: <StatusSymbols /> },
   { name: "Progress and Stars", body: <ProgressAndStars /> },
   { name: "Face", body: <Faces /> },

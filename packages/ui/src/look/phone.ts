@@ -81,6 +81,7 @@ const RESOLVE: {
   left: step,
   right: step,
   flexDirection: asIs,
+  flexWrap: asIs,
   flex: asIs,
   flexGrow: asIs,
   alignItems: asIs,

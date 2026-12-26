@@ -27,6 +27,8 @@ const GLANCE = 420;
 /** Up to the porch and back: as hard as the dark under the words follows them, so it never gets to the door before the house has moved. */
 export const RISES = 14;
 const TO_THE_PORCH = 620;
+/** A house waking, from its first light to its last. */
+const WAKE = 2600;
 /** How long the way in takes for a member signing back in. */
 const THROUGH = 860;
 /**
@@ -152,8 +154,10 @@ export class Director {
     this.leaving = false;
     Object.assign(state, new SceneState(), {
       frame: state.frame,
+      setting: state.setting,
       glance: state.glance,
       letters: view.letters,
+      awake: view.lit ? 1 : 0,
       room: view.room,
       porch: view.place === "porch" ? 1 : 0,
       bulbs: view.digits === null ? 0 : 1,
@@ -210,6 +214,8 @@ export class Director {
         curve: following(RISES, TO_THE_PORCH / 1000),
         done: () => this.settled(to),
       });
+    if (from.lit !== to.lit)
+      this.go("awake", to.lit ? 1 : 0, WAKE, { curve: ease.line });
     if (from.digits !== to.digits) {
       if (to.digits === null) this.go("bulbs", 0, 260);
       else if (from.digits === null)

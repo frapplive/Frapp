@@ -803,11 +803,11 @@ export class ChannelAccessService {
    * (a by-id resolver, a join over messages) would have every foreign `PUBLIC`
    * row returned as accessible.
    */
-  async filterAccessibleChannels(
+  async filterAccessibleChannels<Channel extends ChatChannel>(
     chapterId: string,
     userId: string,
-    channels: ChatChannel[],
-  ): Promise<ChatChannel[]> {
+    channels: Channel[],
+  ): Promise<Channel[]> {
     // An archived GROUP_DM (#348 — membership dropped to <= 1 via leave)
     // drops out of the active list here — mirrored in `filterAccessibleChannelIds`
     // below, this method's sibling — rather than at `findByChapter`: a
@@ -846,11 +846,11 @@ export class ChannelAccessService {
    * (`filterAccessibleChannels` / `assertChannelAccess`) — this only adds the
    * post-capability projection on top, it does not itself decide visibility.
    */
-  async withPostCapability(
+  async withPostCapability<Channel extends ChatChannel>(
     chapterId: string,
     userId: string,
-    channels: ChatChannel[],
-  ): Promise<ChatChannelView[]> {
+    channels: Channel[],
+  ): Promise<(Channel & ChatChannelView)[]> {
     if (channels.length === 0) return [];
 
     // One role read for the whole list, as `assertChannelAccess` makes.
@@ -877,12 +877,12 @@ export class ChannelAccessService {
    * proven chapter membership, so `isChapterMember` holds by construction;
    * the holder is one role read for every candidate.
    */
-  private async applyReadPredicate(
+  private async applyReadPredicate<Channel extends ChatChannel>(
     chapterId: string,
     userId: string,
     roleIds: string[] | null | undefined,
-    candidates: ChatChannel[],
-  ): Promise<ChatChannel[]> {
+    candidates: Channel[],
+  ): Promise<Channel[]> {
     if (candidates.length === 0) return [];
     const holder = await this.rbac.getChannelAccessHolder(
       chapterId,

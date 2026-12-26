@@ -1,12 +1,11 @@
 import { messageReportProblem } from "@repo/hooks/moderation-forms";
 import { useState } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { StyleSheet, View } from "react-native";
 import {
   REPORT_ALREADY_BODY,
   REPORT_ALREADY_TITLE,
   REPORT_DETAILS_LABEL,
   REPORT_FORM_PROMPT,
-  REPORT_FORM_TITLE,
   REPORT_REASON_NEEDED,
   REPORT_REASON_OPTIONS,
   REPORT_SEND_LABEL,
@@ -15,7 +14,7 @@ import {
 } from "@repo/chat-core/report-copy";
 import { useReportMessage } from "@repo/hooks";
 import { REPORT_DETAILS_MAX_LENGTH } from "@repo/validation";
-import { color, space, text } from "@repo/theme/phone";
+import { space } from "@repo/theme/phone";
 import { Field, TextArea } from "../ui/field";
 import { PickerList } from "../ui/picker";
 import { Sheet } from "../ui/sheet";
@@ -46,7 +45,6 @@ export function ReportSheet({
   return (
     <ReportForm
       open={messageId !== null}
-      title={REPORT_FORM_TITLE}
       track="Report message"
       pending={report.isPending}
       onClose={onClose}
@@ -78,14 +76,12 @@ export function ReportSheet({
 /** The form itself, whatever is being reported and whoever reads it. */
 export function ReportForm({
   open,
-  title,
   track,
   pending,
   onSend,
   onClose,
 }: {
   open: boolean;
-  title: string;
   /** What it is recorded under when it opens and closes. */
   track: string;
   pending: boolean;
@@ -105,7 +101,7 @@ export function ReportForm({
       track={track}
       open={open}
       onClose={close}
-      title={title}
+      title={REPORT_FORM_PROMPT}
       changed={reason !== null || details !== ""}
       commit={{
         label: REPORT_SEND_LABEL,
@@ -117,7 +113,6 @@ export function ReportForm({
       }}
     >
       <View style={styles.body}>
-        <Text style={styles.prompt}>{REPORT_FORM_PROMPT}</Text>
         <PickerList
           inline
           label={REPORT_FORM_PROMPT}
@@ -138,6 +133,5 @@ export function ReportForm({
 }
 
 const styles = StyleSheet.create({
-  body: { gap: space[3], paddingBottom: space[2] },
-  prompt: { ...text("body", "semibold"), color: color.text },
+  body: { gap: space[5], paddingBottom: space[2] },
 });

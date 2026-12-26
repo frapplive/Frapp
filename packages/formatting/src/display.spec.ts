@@ -2,6 +2,7 @@
 import { describe, expect, it } from "vitest";
 import {
   formatDay,
+  formatDaySpan,
   formatDayHeading,
   formatPastDayHeading,
   formatDayTime,
@@ -173,6 +174,93 @@ describe("house date shapes", () => {
       "January 3, 2027",
     );
     expect(formatDayHeading("not a date", NOW)).toBeNull();
+  });
+});
+
+describe("formatDaySpan", () => {
+  /** Noon Pacific on a day, as a photo's time comes from the API. */
+  const on = (year: number, month: number, day: number) =>
+    new Date(year, month - 1, day, 12).toISOString();
+
+  it("is one day alone when it starts and ends on it", () => {
+    expect(formatDaySpan(on(2026, 10, 10), on(2026, 10, 10), NOW)).toBe(
+      "October 10",
+    );
+    expect(formatDaySpan(on(2025, 10, 10), on(2025, 10, 10), NOW)).toBe(
+      "October 10, 2025",
+    );
+    // The member's own days: 6 PM and 11 PM on the 10th are the 11th in UTC.
+    expect(
+      formatDaySpan(
+        "2026-10-11T01:00:00.000Z",
+        "2026-10-11T06:00:00.000Z",
+        NOW,
+      ),
+    ).toBe("October 10");
+  });
+
+  it("says a month it stays in once", () => {
+    expect(formatDaySpan(on(2026, 10, 10), on(2026, 10, 12), NOW)).toBe(
+      "October 10 to 12",
+    );
+    expect(formatDaySpan(on(2025, 10, 10), on(2025, 10, 12), NOW)).toBe(
+      "October 10 to 12, 2025",
+    );
+  });
+
+  it("says both months when it runs into another", () => {
+    expect(formatDaySpan(on(2026, 1, 31), on(2026, 2, 6), NOW)).toBe(
+      "January 31 to February 6",
+    );
+    expect(formatDaySpan(on(2025, 1, 31), on(2025, 2, 6), NOW)).toBe(
+      "January 31 to February 6, 2025",
+    );
+  });
+
+  it("says only the last day's year over a new year, and none in this one", () => {
+    expect(formatDaySpan(on(2025, 12, 30), on(2026, 1, 3), NOW)).toBe(
+      "December 30 to January 3",
+    );
+    expect(formatDaySpan(on(2024, 12, 30), on(2025, 1, 3), NOW)).toBe(
+      "December 30 to January 3, 2025",
+    );
+  });
+
+  it("says the first day's year too once it is a year or more before the last", () => {
+    expect(formatDaySpan(on(2025, 3, 2), on(2026, 3, 1), NOW)).toBe(
+      "March 2 to March 1",
+    );
+    expect(formatDaySpan(on(2025, 3, 1), on(2026, 3, 1), NOW)).toBe(
+      "March 1, 2025 to March 1",
+    );
+    // The same month of two years is two months.
+    expect(formatDaySpan(on(2023, 3, 1), on(2025, 3, 9), NOW)).toBe(
+      "March 1, 2023 to March 9, 2025",
+    );
+  });
+
+  it("ends in today", () => {
+    expect(formatDaySpan(on(2026, 8, 23), NOW, NOW)).toBe("August 23 to today");
+    expect(formatDaySpan(on(2026, 11, 2), NOW, NOW)).toBe(
+      "November 2 to today",
+    );
+    expect(formatDaySpan(on(2025, 8, 23), NOW, NOW)).toBe(
+      "August 23, 2025 to today",
+    );
+    expect(formatDaySpan(on(2026, 11, 4), NOW, NOW)).toBe("Today");
+  });
+
+  it("keeps bare dates on their own days", () => {
+    expect(formatDaySpan("2026-10-10", "2026-10-12", NOW)).toBe(
+      "October 10 to 12",
+    );
+  });
+
+  it("leaves a span with a day missing or unreadable out", () => {
+    expect(formatDaySpan(null, null, NOW)).toBeNull();
+    expect(formatDaySpan(undefined, on(2026, 10, 12), NOW)).toBeNull();
+    expect(formatDaySpan(on(2026, 10, 10), "", NOW)).toBeNull();
+    expect(formatDaySpan("not a date", on(2026, 10, 12), NOW)).toBeNull();
   });
 });
 

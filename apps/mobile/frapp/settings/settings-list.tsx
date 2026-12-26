@@ -2,7 +2,6 @@ import { matchWords } from "@repo/hooks/lit-words";
 import { useEffect, useMemo, useState } from "react";
 import { AccessibilityInfo, StyleSheet, View } from "react-native";
 import { useRouter } from "expo-router";
-import * as WebBrowser from "expo-web-browser";
 import {
   SETTINGS_CLUSTER_NAMES,
   SETTINGS_PHONE_LINKS,
@@ -25,31 +24,27 @@ import {
   type SettingsPage,
   type SettingsSearchOpened,
 } from "@repo/hooks";
-import { SHELL_PLACE_NAMES, SHELL_WORDS } from "@repo/validation";
-import { LEGAL_LINKS } from "@/lib/more/legal";
+import { OWN_PROFILE_WORDS } from "@repo/hooks/own-profile";
+import { SHELL_PLACE_NAMES } from "@repo/validation";
 import { openSetting } from "@/lib/settings/settings-search";
 import { useIsCouncil } from "@/lib/tenant-kind";
 import { useLatestTrack } from "@/lib/use-latest-track";
-import { SHELL_PATHS, settingsPageRoute } from "../shell/places";
+import { settingsPageRoute } from "../shell/places";
 import { useShellNav } from "../shell/use-shell-nav";
-import { color, space } from "@repo/theme/phone";
+import { space } from "@repo/theme/phone";
 import { Header } from "../ui/header";
-import { MenuSheet } from "../ui/menu";
-import { Group, Row } from "../ui/row";
+import { Group } from "../ui/row";
 import { Screen } from "../ui/screen";
 import { SectionHeader } from "../ui/section-header";
 import { EmptyLine, ErrorCard } from "../ui/states";
-import { Symbol, type SymbolName } from "../ui/symbol";
 import { errorToast } from "../ui/toast";
-import { VersionLine } from "./version-line";
+import { SettingsRow, useSettingsLinks } from "./settings-rows";
 
-/** Each list's title: Profile › Settings, the Chapter tab › Chapter settings. */
+/** What holds each area's pages, which Back from one names: your Profile, or Chapter settings. */
 export const SETTINGS_LIST_TITLES: Readonly<Record<SettingsArea, string>> = {
-  personal: SHELL_WORDS.settings,
+  personal: OWN_PROFILE_WORDS.title,
   chapter: SHELL_PLACE_NAMES.chapterSettings,
 };
-
-const opens = <Symbol name="open" size="small" tint={color.textFaint} />;
 
 /**
  * Opens a setting from the new tree: its page here once that page is built
@@ -84,11 +79,6 @@ export function openNewSetting(
   });
 }
 
-/** A page's symbol, leading its row on the lists and in search. */
-function PageMark({ name }: { name: SymbolName }) {
-  return <Symbol name={name} tint={color.textMuted} />;
-}
-
 /**
  * A row that opens a setting where it lives: its new page, or today's, lit
  * at it. It leads with its page's symbol, so a search's settings read as
@@ -115,13 +105,11 @@ function SettingRow({
     isSettingsPageBuilt(entry.home.page) ||
     !!settingPhoneTarget(entry, { chapterFeatures });
   return (
-    <Row
-      size={meta || !here ? "base" : "compact"}
-      lead={<PageMark name={settingsPageById(entry.home.page).symbol} />}
+    <SettingsRow
+      symbol={settingsPageById(entry.home.page).symbol}
       title={entry.label}
       lit={lit}
       meta={here ? meta : SETTINGS_SEARCH_COPY.onWeb}
-      trailing={opens}
       onOpen={() => {
         onOpened?.();
         openNewSetting(router, entry, { chapterFeatures, open });
@@ -131,32 +119,27 @@ function SettingRow({
 }
 
 /**
- * Settings on the phone (cutover 3F, #6456; R12Phones): two lists, the same
- * pages in the same order and words as web's window (`settings-window.tsx`
- * in `apps/web/frapp/settings`). Profile › Settings holds User's pages, then
- * What's new and Terms and privacy; the Chapter tab › Chapter settings
- * holds Chapter's, in the same named clusters web draws (#7573). A chair
- * whose Chapter group is one page goes straight to it: no list of one.
+ * Chapter settings (cutover 3F, #6456; R12Phones), from the Chapter tab: the
+ * same pages in the same named clusters and words as web's window
+ * (`apps/web/frapp/settings/settings-window.tsx`, #7573). A chair with one
+ * page goes straight to it: no list of one. Your own settings are on your
+ * Profile (`own-settings.tsx`).
  *
  * Search settings is in the bar, and lists its finds under Your settings
  * and Chapter settings in place of the pages, each with where it lives, as
  * web's does. Every row leads with its page's symbol.
  */
-export function SettingsListScreen({ area }: { area: SettingsArea }) {
+export function ChapterSettingsScreen() {
   const router = useRouter();
   const open = useShellNav();
   const { pages, context, ready, failed, retry, retrying } =
     useSettingsPages("phone");
   const [typed, setTyped] = useState("");
-  const [legal, setLegal] = useState(false);
-  const inArea =
-    area === "chapter"
-      ? chapterSettingsPages(pages)
-      : pages.filter((page) => page.area === "personal");
+  const links = useSettingsLinks(open);
+  const inArea = chapterSettingsPages(pages);
   // A chair's one area, once the list is known: their door goes there.
   // Keyed by the page's id, so it replaces this list once.
-  const onlyPageId =
-    area === "chapter" && ready && inArea.length === 1 ? inArea[0]!.id : null;
+  const onlyPageId = ready && inArea.length === 1 ? inArea[0]!.id : null;
 
   // Each page's reads start before the member gets there, as on web
   // (#7605): the list's first few as it opens, and a row's as a finger
@@ -198,10 +181,6 @@ export function SettingsListScreen({ area }: { area: SettingsArea }) {
     surface: "list",
     send: useLatestTrack(),
   });
-  const openLink = (link: SettingsLink) => {
-    if (link.id === "whats-new") open(SHELL_PATHS.whatsNew);
-    else setLegal(true);
-  };
   const clusters = inArea.reduce<SettingsPage[][]>((out, page, index) => {
     if (index === 0 || page.cluster !== inArea[index - 1]!.cluster) {
       out.push([]);
@@ -219,7 +198,9 @@ export function SettingsListScreen({ area }: { area: SettingsArea }) {
           placeholder: SETTINGS_WINDOW_WORDS.search,
         },
       }}
-      header={<Header title={SETTINGS_LIST_TITLES[area]} picture="keys" />}
+      header={
+        <Header title={SHELL_PLACE_NAMES.chapterSettings} picture="keys" />
+      }
     >
       <View style={styles.groups}>
         {found ? (
@@ -228,9 +209,9 @@ export function SettingsListScreen({ area }: { area: SettingsArea }) {
             lit={matchWords(typed)}
             onOpened={reportSearch}
             onPage={(page) => open(settingsPageRoute(page))}
-            onLink={openLink}
+            onLink={links.open}
           />
-        ) : area === "chapter" && failed !== undefined ? (
+        ) : failed !== undefined ? (
           // The Chapter pages come from the permissions read; when it failed
           // the list says so instead of drawing no rows (#7838).
           <ErrorCard error={failed} onRetry={retry} retrying={retrying} />
@@ -238,19 +219,15 @@ export function SettingsListScreen({ area }: { area: SettingsArea }) {
           clusters.map((cluster) => (
             <View key={cluster[0]!.id}>
               {/* Named, as web's list names them (#7573). */}
-              {area === "chapter" ? (
-                <SectionHeader
-                  title={SETTINGS_CLUSTER_NAMES[cluster[0]!.cluster]!}
-                />
-              ) : null}
+              <SectionHeader
+                title={SETTINGS_CLUSTER_NAMES[cluster[0]!.cluster]!}
+              />
               <Group>
                 {cluster.map((page) => (
-                  <Row
+                  <SettingsRow
                     key={page.id}
-                    size="compact"
-                    lead={<PageMark name={page.symbol} />}
+                    symbol={page.symbol}
                     title={page.title}
-                    trailing={opens}
                     onPressIn={() => warm([page.id])}
                     onOpen={() => open(settingsPageRoute(page))}
                   />
@@ -259,41 +236,8 @@ export function SettingsListScreen({ area }: { area: SettingsArea }) {
             </View>
           ))
         )}
-        {!found && area === "personal" ? (
-          <>
-            <Group>
-              {SETTINGS_PHONE_LINKS.map((link) => (
-                <Row
-                  key={link.id}
-                  size="compact"
-                  lead={<PageMark name={link.symbol} />}
-                  title={link.title}
-                  trailing={opens}
-                  onOpen={() => openLink(link)}
-                />
-              ))}
-            </Group>
-            <VersionLine />
-          </>
-        ) : null}
       </View>
-      <MenuSheet
-        open={legal}
-        onClose={() => setLegal(false)}
-        title={SETTINGS_WINDOW_WORDS.legal}
-        label={SETTINGS_WINDOW_WORDS.legal}
-        entries={LEGAL_LINKS.map((link) => ({
-          label: link.label,
-          track: "settings-list: link label",
-          icon: "link" as const,
-          opens: true,
-          onSelect: () => {
-            WebBrowser.openBrowserAsync(link.url).catch(() =>
-              errorToast({ line: SETTINGS_SEARCH_COPY.browserFailed }),
-            );
-          },
-        }))}
-      />
+      {links.node}
     </Screen>
   );
 }
@@ -327,13 +271,11 @@ function SearchResults({
           <SectionHeader title={SETTINGS_WINDOW_WORDS.groups[area]} />
           <Group>
             {pages.map((page) => (
-              <Row
+              <SettingsRow
                 key={page.id}
-                size="compact"
-                lead={<PageMark name={page.symbol} />}
+                symbol={page.symbol}
                 title={page.title}
                 lit={lit}
-                trailing={opens}
                 onOpen={() => {
                   onOpened({ kind: "page", id: page.id });
                   onPage(page);
@@ -352,13 +294,11 @@ function SearchResults({
               />
             ))}
             {links.map((link) => (
-              <Row
+              <SettingsRow
                 key={link.id}
-                size="compact"
-                lead={<PageMark name={link.symbol} />}
+                symbol={link.symbol}
                 title={link.title}
                 lit={lit}
-                trailing={opens}
                 onOpen={() => {
                   onOpened({ kind: "link", id: link.id });
                   onLink(link);
@@ -374,6 +314,4 @@ function SearchResults({
 
 const styles = StyleSheet.create({
   groups: { gap: space[4] },
-  searchBar: { flexDirection: "row", alignItems: "center", gap: space[2] },
-  searchField: { flex: 1 },
 });

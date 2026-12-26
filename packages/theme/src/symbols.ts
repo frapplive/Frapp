@@ -35,6 +35,9 @@ export const SYMBOLS = {
   expandPane: "maximize-2",
   collapsePane: "minimize-2",
   wide: "move-horizontal",
+  // The way an album's cover can be dragged.
+  dragAcross: "move-horizontal",
+  dragUpDown: "move-vertical",
   handle: "menu",
   grip: "grip-vertical",
   home: "house",
@@ -72,6 +75,7 @@ export const SYMBOLS = {
   edit: "pencil",
   appearance: "palette",
   status: "face-slightly-smiling",
+  idle: "moon",
   roles: "tags",
   leave: "log-out",
   undo: "undo-2",
@@ -140,6 +144,8 @@ export const SYMBOLS = {
   event: "calendar-days",
   addToCalendar: "calendar-plus",
   removeDate: "calendar-x",
+  // Times to vote on for an event (#9181).
+  findTime: "calendar-clock",
   task: "list-checks",
   addToAgenda: "list-plus",
   place: "map-pin",
@@ -239,6 +245,7 @@ export const SYMBOL_SYNONYMS: readonly (readonly SymbolName[])[] = [
   ["send", "arrowUp"],
   ["profile", "person"],
   ["time", "remind", "waiting", "hours", "frequent"],
+  ["remindAt", "findTime"],
   ["excused", "unavailable"],
   ["unfollow", "notificationsOff"],
   ["unread", "presence"],
@@ -250,6 +257,7 @@ export const SYMBOL_SYNONYMS: readonly (readonly SymbolName[])[] = [
   ["status", "smileys"],
   ["thinkHarder", "objects"],
   ["report", "flags"],
+  ["wide", "dragAcross"],
 ];
 
 /** Drawn filled in its tint rather than as lines: a kept favorite. */

@@ -68,7 +68,8 @@ import { Menu } from "../ui/menu";
 import { Picker } from "../ui/picker";
 import { SeriesQuestion } from "../calendar/series-question";
 import { WhoFinder } from "../calendar/who-finder";
-import { FindTimePane, type PostFindTime } from "../chat/find-time-pane";
+import type { PostFindTime } from "@repo/hooks/use-find-time-form";
+import { FindTimePane } from "../chat/find-time-pane";
 import { usePaidWriteHold } from "../chat/chapter-modules";
 import { Button } from "../ui/button";
 import { Chip, EventDot, EVENT_COLOR_CLASSES, eventColorOf } from "../ui/chip";
@@ -120,7 +121,7 @@ export type EventFormPrefill = Parameters<typeof eventFormDraftFrom>[0];
  * under its row when it is pressed. Opened from Calendar's New
  * (`/events?new=1`), a posted meeting's Add to Calendar, or chat's plus
  * (`chat`), where a card is posted when the event can carry one
- * (`eventFormCardFor`). A Find a time's Schedule opens it filled in
+ * (`eventFormCardFor`). A Find a time's Make the event opens it filled in
  * (`template`), under that card's own key, and its event posts its card to
  * that conversation, as legacy's editor does; `onCreated` then links it. The
  * phone's twin is `apps/mobile/frapp/events/event-form-screen.tsx`; both
@@ -140,7 +141,7 @@ export function NewEventPane({
 }: {
   chat?: EventFormChat;
   prefill?: EventFormPrefill;
-  /** Opened filled in by a Find a time's Schedule (#7590). */
+  /** Opened filled in by a Find a time's Make the event (#7590). */
   template?: EventFormTemplateOpening;
   /**
    * Opened from an Ask card's Edit (#7367): the card's event as the form's
@@ -192,6 +193,7 @@ export function NewEventPane({
     return (
       <FindTimePane
         channelId={chat.channelId}
+        viewerId={viewerId}
         post={chat.findTime}
         onBackToEvent={() => setFinding(false)}
         onClose={onClose}

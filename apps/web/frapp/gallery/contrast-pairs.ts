@@ -4,7 +4,15 @@ import {
   type Paint,
 } from "@repo/color";
 import { paper } from "@repo/theme/paper";
-import { accent, color, faceTint, glass, opacity, wash } from "@repo/theme/tokens";
+import {
+  accent,
+  color,
+  coverShade,
+  faceTint,
+  glass,
+  opacity,
+  wash,
+} from "@repo/theme/tokens";
 
 /**
  * The text-on-surface pairs the new components draw, and so the pairs the
@@ -30,6 +38,7 @@ type TextToken =
   | "text"
   | "ground"
   | "text-muted"
+  | "text-on-photo"
   | "text-faint"
   | "text-off"
   | "bad"
@@ -41,7 +50,9 @@ type TextToken =
   | "accent-on-primary"
   | "on-face"
   | "house-gold"
-  | "paper-ink-light";
+  | "paper-ink-light"
+  | "paper-ink"
+  | "paper-ink-muted";
 
 export type ContrastPair = ColorContrastPair<TextToken>;
 
@@ -79,6 +90,17 @@ for (const [on, paint] of [
   ["the month's band, far end", paper.coralEnd],
 ] as const) {
   add("Today, on the calendar", "paper-ink-light", paper.inkLight, on, [paint]);
+}
+
+// Someone's name card: its words, its corner button, and the arrow of a status
+// that opens, on the sheet from end to end and on a role's label.
+for (const [on, stack] of [
+  ["a sheet, lit", [paper.sheet]],
+  ["a sheet, far end", [paper.sheetEnd]],
+  ["a label on a sheet's far end", [paper.sheetEnd, paper.label]],
+] as const) {
+  add("A name card's words", "paper-ink", paper.ink, on, stack);
+  add("A name card's quieter words", "paper-ink-muted", paper.inkMuted, on, stack);
 }
 
 // What is read, on each solid surface.
@@ -204,6 +226,38 @@ for (const backdrop of glassBackdrops()) {
     add("Initials, away", "on-face", tint.text, `face tint ${index + 1}, faded, on glass`, [...stack, awayFill(tint.fill)]),
   );
 }
+
+// Words on an album's cover, whose photo can be white: how dark its shade is
+// where the top of their letters is, on the shortest cover each is drawn on.
+/** How dark a shade is at a place from its top (0) to its foot (1). */
+function darkAt(
+  stops: readonly { at: number; dark: number }[],
+  place: number,
+): number {
+  const after = stops.findIndex((stop) => stop.at >= place);
+  const to = stops[after] ?? stops[stops.length - 1]!;
+  const from = stops[after - 1];
+  if (!from) return to.dark;
+  const along = (place - from.at) / (to.at - from.at);
+  return from.dark + (to.dark - from.dark) * along;
+}
+// eslint-disable-next-line no-restricted-syntax -- A member's photo, not a colour of ours: the lightest one can be.
+const WHITE_PHOTO = "#ffffff";
+const shaded = (
+  shade: keyof typeof coverShade,
+  into: string,
+  place: number,
+): readonly Paint[] => [
+  WHITE_PHOTO,
+  { paint: into, alpha: darkAt(coverShade[shade], place) },
+];
+add("An album's name on Photos", "text", color.text, "a white photo, shaded", shaded("tile", color.ground, 0.75));
+add("How many photos it has", "text-on-photo", color.textOnPhoto, "a white photo, shaded", shaded("tile", color.ground, 0.88));
+add("An album's name on its own cover", "text", color.text, "a white photo, shaded into the pane", shaded("poster", color.pane, 0.71));
+add("How many photos, when, and who added them", "text-on-photo", color.textOnPhoto, "a white photo, shaded into the pane", shaded("poster", color.pane, 0.79));
+add("An album's name on its own cover, two lines of it on a phone", "text", color.text, "a white photo, shaded into the ground", shaded("poster", color.ground, 0.69));
+add("When an album was, on a phone", "text-muted", color.textMuted, "a white photo, shaded into the ground", shaded("poster", color.ground, 0.91));
+add("The way back, over an album's cover", "text-muted", color.textMuted, "a white photo, behind the header", shaded("header", color.pane, 0.3));
 
 export const CONTRAST_PAIRS: readonly ContrastPair[] = pairs;
 

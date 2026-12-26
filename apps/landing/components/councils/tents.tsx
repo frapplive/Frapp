@@ -1,6 +1,7 @@
+import { Face } from "../building/face";
+import { mix, tenths } from "../building/numbers";
 import { tintFor } from "../building/people";
 import { CLOTHS, type TentName } from "./chapters";
-import { Face } from "./face";
 
 /*
  * The fair at dusk: a tent for each chapter on the lawn, with campus behind
@@ -101,10 +102,6 @@ const DRAWINGS = {
   },
 } as const satisfies Record<string, Drawing>;
 
-const n = (value: number) => +value.toFixed(1);
-const mix = (from: string, to: string, percent: number) =>
-  `color-mix(in srgb, ${from}, ${to} ${percent}%)`;
-
 /** The stripes on a tent's edge. */
 const STRIPES = 8;
 
@@ -123,13 +120,13 @@ function Tent({
 }) {
   const { cloth, shade } = CLOTHS[name];
   const h = w * 1.06;
-  const peak = n(ground - h);
-  const eave = n(ground - h * 0.62);
-  const table = n(ground - h * 0.235);
+  const peak = tenths(ground - h);
+  const eave = tenths(ground - h * 0.62);
+  const table = tenths(ground - h * 0.235);
   const stripe = (w + 8) / STRIPES;
   const head = w * 0.088;
   const headY = ground - h * 0.415;
-  const front = `M13 ${n(table + 5)}H${w - 13}L${w - 9} ${ground}H9Z`;
+  const front = `M13 ${tenths(table + 5)}H${w - 13}L${w - 9} ${ground}H9Z`;
   return (
     <g transform={`translate(${x})`}>
       <path d={`M7 ${eave + 4}H${w - 7}V${ground}H7Z`} fill={fills.inside} />
@@ -137,12 +134,12 @@ function Tent({
         const half = head * 1.28;
         const top = headY + head * 1.05;
         return (
-          <g key={who} transform={`translate(${n(w * across)})`}>
+          <g key={who} transform={`translate(${tenths(w * across)})`}>
             <path
-              d={`M${n(-half)} ${n(ground - h * 0.2)}V${n(top + half * 0.75)}q0-${n(half * 0.62)} ${n(half * 0.74)}-${n(half * 0.66)}h${n(half * 0.52)}q${n(half * 0.74)} ${n(half * 0.04)} ${n(half * 0.74)} ${n(half * 0.66)}V${n(ground - h * 0.2)}Z`}
+              d={`M${tenths(-half)} ${tenths(ground - h * 0.2)}V${tenths(top + half * 0.75)}q0-${tenths(half * 0.62)} ${tenths(half * 0.74)}-${tenths(half * 0.66)}h${tenths(half * 0.52)}q${tenths(half * 0.74)} ${tenths(half * 0.04)} ${tenths(half * 0.74)} ${tenths(half * 0.66)}V${tenths(ground - h * 0.2)}Z`}
               fill={mix(tintFor(who).front, "#2a2030", 42)}
             />
-            <Face who={who} y={n(headY)} r={n(head)} />
+            <Face who={who} y={tenths(headY)} r={tenths(head)} />
           </g>
         );
       })}
@@ -156,18 +153,18 @@ function Tent({
       />
       <path d={`M${w / 2} ${peak}L-4 ${eave}H${w + 4}Z`} fill={cloth} />
       <path
-        d={`M${w / 2} ${peak}L${n(w * 0.3)} ${eave}H${n(w * 0.7)}Z`}
+        d={`M${w / 2} ${peak}L${tenths(w * 0.3)} ${eave}H${tenths(w * 0.7)}Z`}
         fill={mix(cloth, "#fff", 16)}
       />
       <path
-        d={`M${w / 2} ${peak}L${n(w * 0.7)} ${eave}H${w + 4}Z`}
+        d={`M${w / 2} ${peak}L${tenths(w * 0.7)} ${eave}H${w + 4}Z`}
         fill={shade}
         opacity=".55"
       />
       {Array.from({ length: STRIPES }, (_, i) => (
         <path
           key={i}
-          d={`M${n(i * stripe - 4)} ${eave - 0.5}h${n(stripe + 0.3)}v${n(h * 0.055)}a${n(stripe / 2)} ${n(stripe * 0.42)} 0 0 1-${n(stripe + 0.3)} 0Z`}
+          d={`M${tenths(i * stripe - 4)} ${eave - 0.5}h${tenths(stripe + 0.3)}v${tenths(h * 0.055)}a${tenths(stripe / 2)} ${tenths(stripe * 0.42)} 0 0 1-${tenths(stripe + 0.3)} 0Z`}
           fill={i % 2 ? "#f3e9d6" : cloth}
         />
       ))}
@@ -183,9 +180,9 @@ function Tent({
       />
       <text
         x={w / 2}
-        y={n(table + h * 0.15)}
+        y={tenths(table + h * 0.15)}
         fill="#fff"
-        fontSize={n(w * 0.083)}
+        fontSize={tenths(w * 0.083)}
         fontWeight="600"
         letterSpacing="-.01em"
         textAnchor="middle"
@@ -217,7 +214,7 @@ function Windows({
     [...floor].map((light, i) => (
       <rect
         key={`${row}-${i}`}
-        x={n(left + i * dx)}
+        x={tenths(left + i * dx)}
         y={y + row * dy}
         width={width}
         height={height}
@@ -238,10 +235,10 @@ function Campus({
   ground: number;
   lit: Drawing["campus"];
 }) {
-  const at = (share: number) => n(width * share);
+  const at = (share: number) => tenths(width * share);
   const wall = { left: at(0.02), middle: at(0.385), right: at(0.625) };
   const across = { left: at(0.33), middle: at(0.2), right: at(0.37) };
-  const tower = n(wall.middle + across.middle / 2);
+  const tower = tenths(wall.middle + across.middle / 2);
   return (
     <>
       <path
@@ -249,7 +246,7 @@ function Campus({
         fill="#40365a"
       />
       <path
-        d={`M${n(wall.left - 7)} ${ground - 204}h${across.left + 14}v10h${-across.left - 14}Z`}
+        d={`M${tenths(wall.left - 7)} ${ground - 204}h${across.left + 14}v10h${-across.left - 14}Z`}
         fill="#6d6090"
       />
       <Windows
@@ -265,12 +262,15 @@ function Campus({
         fill="#4a3f66"
       />
       <path
-        d={`M${n(wall.middle - 8)} ${ground - 236}L${tower} ${ground - 292}L${n(wall.middle + across.middle + 8)} ${ground - 236}Z`}
+        d={`M${tenths(wall.middle - 8)} ${ground - 236}L${tower} ${ground - 292}L${tenths(wall.middle + across.middle + 8)} ${ground - 236}Z`}
         fill="#5f5380"
       />
-      <path d={`M${n(tower - 18)} ${ground - 318}h36v46h-36Z`} fill="#4a3f66" />
       <path
-        d={`M${n(tower - 24)} ${ground - 318}l24-30l24 30Z`}
+        d={`M${tenths(tower - 18)} ${ground - 318}h36v46h-36Z`}
+        fill="#4a3f66"
+      />
+      <path
+        d={`M${tenths(tower - 24)} ${ground - 318}l24-30l24 30Z`}
         fill="#6d6090"
       />
       <circle cx={tower} cy={ground - 297} r="11.5" fill="#ffe3a6" />
@@ -293,7 +293,7 @@ function Campus({
         fill="#3a3152"
       />
       <path
-        d={`M${n(wall.right - 7)} ${ground - 178}h${across.right + 14}v10h${-across.right - 14}Z`}
+        d={`M${tenths(wall.right - 7)} ${ground - 178}h${across.right + 14}v10h${-across.right - 14}Z`}
         fill="#5f5380"
       />
       <Windows
@@ -334,9 +334,12 @@ function Lights({ hooks }: { hooks: readonly Point[] }) {
         (1 - t) ** 2 * from[axis] +
         2 * t * (1 - t) * middle[axis] +
         t * t * to[axis];
-      return [n(along(0)), n(along(1) + 4)];
+      return [tenths(along(0)), tenths(along(1) + 4)];
     });
-    return { d: `M${from.map(n)}Q${middle.map(n)} ${to.map(n)}`, bulbs };
+    return {
+      d: `M${from.map(tenths)}Q${middle.map(tenths)} ${to.map(tenths)}`,
+      bulbs,
+    };
   });
   return (
     <>

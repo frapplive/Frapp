@@ -4,8 +4,12 @@ import {
   handedSuggestionChange,
   handedSuggestionEvent,
 } from "./suggestion-change";
-import { act, create, type ReactTestInstance,
-  type ReactTestRenderer } from "react-test-renderer";
+import {
+  act,
+  create,
+  type ReactTestInstance,
+  type ReactTestRenderer,
+} from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { EventMinutes, MinutesPeople } from "@repo/hooks/event-minutes";
 import type { EventPage } from "@repo/hooks/event-page";
@@ -273,7 +277,11 @@ vi.mock("@repo/hooks/use-chat", () => ({
   }),
 }));
 vi.mock("@repo/hooks/use-members", () => ({
-  useMemberDisplayNames: () => ({ byId: {} }),
+  useMemberDisplayNames: () => ({
+    byId: {},
+    avatarFor: () => null,
+    avatarTintFor: () => null,
+  }),
 }));
 // The task form's From reads the who directory (#7897).
 // Who may ask (#7997): off unless a test turns it on, so each ⋯ reads as
@@ -782,9 +790,7 @@ describe("an event's screen on the phone", () => {
     // The facts are symbols with their words on a tap (#7897); the points'
     // number is the one drawn beside its symbol.
     expect(at("Chapter meeting")).toBeLessThan(at("10"));
-    expect(at("10")).toBeLessThan(
-      at("Sunday, December 6 · 6:48 – 7:48 PM"),
-    );
+    expect(at("10")).toBeLessThan(at("Sunday, December 6 · 6:48 – 7:48 PM"));
     expect(at("Sunday, December 6 · 6:48 – 7:48 PM")).toBeLessThan(
       at("Third Floor Lounge"),
     );
@@ -1598,27 +1604,27 @@ describe("an event's screen on the phone", () => {
     });
   });
 
-  it("filters Tasks to Mine from the Filter button (3B3)", async () => {
+  it("shows Mine from the word beside Open, and everyone's again (3B3)", async () => {
     state.page = ready({ phase: "past" });
     state.minutes = posted({});
     await draw();
     await sections.pick("Tasks");
-    await press("Filter");
-    const mine = tree!.root.find(
-      (node) =>
-        node.props.accessibilityRole === "radio" &&
-        String(node.props.accessibilityLabel ?? "").startsWith("Mine") &&
-        typeof node.props.onPress === "function",
-    );
-    await act(async () => mine.props.onPress());
-    let text = screenText(tree!);
-    expect(text).toContain(MINUTES_PAGE_COPY.tasks.mineOnly);
-    expect(text).toContain("Book the DJ");
-    expect(text).not.toContain("Book the hall");
-    await press(MINUTES_PAGE_COPY.showAll(7));
-    text = screenText(tree!);
-    expect(text).not.toContain(MINUTES_PAGE_COPY.tasks.mineOnly);
-    expect(text).toContain("Book the hall");
+    const whose = MINUTES_PAGE_COPY.tasks.whose;
+    const pick = async (now: string, next: string) => {
+      await press(`${whose}, ${now}`);
+      const row = tree!.root.find(
+        (node) =>
+          node.props.accessibilityRole === "radio" &&
+          String(node.props.accessibilityLabel ?? "").startsWith(next) &&
+          typeof node.props.onPress === "function",
+      );
+      await act(async () => row.props.onPress());
+    };
+    await pick("All", "Mine");
+    expect(screenText(tree!)).toContain("Book the DJ");
+    expect(screenText(tree!)).not.toContain("Book the hall");
+    await pick("Mine", "All");
+    expect(screenText(tree!)).toContain("Book the hall");
   });
 
   it("opens People in place of the screen's own list (3B3)", async () => {

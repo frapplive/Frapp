@@ -1,0 +1,44 @@
+.game {
+  --paint: linear-gradient(#071322, #0f2c42 56%, #1b4a59);
+  --floor: none;
+  --floor-height: 0px;
+  /* What the two light towers light up. */
+  --lamp:
+    radial-gradient(
+      16vw 13vw at 8.5vw 5vw,
+      rgba(196, 228, 255, 0.26),
+      transparent
+    ),
+    radial-gradient(
+      16vw 13vw at 91.5vw 5vw,
+      rgba(196, 228, 255, 0.26),
+      transparent
+    );
+  --room-head: clamp(84px, 7vw, 112px);
+}
+.title {
+  position: relative;
+  z-index: 3;
+  text-align: center;
+}
+/* Over the stands and under the scoreboard. */
+.grain {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  background: url("./grain.svg");
+  opacity: 0.5;
+  mix-blend-mode: overlay;
+  pointer-events: none;
+}
+
+@media (max-width: 899px) {
+  .game {
+    --room-head: 64px;
+  }
+}
+@media (max-width: 359px) {
+  .title {
+    font-size: 28px;
+  }
+}

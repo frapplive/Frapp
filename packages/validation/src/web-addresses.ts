@@ -647,12 +647,11 @@ export const WEB_ADDRESSES: readonly WebAddressRow[] = [
     path: "/members",
     params: Object.values(P.members),
     ids: [P.members.member],
-    // A member's card, over the Directory (Paul, 2026-12-17: one card, no
-    // full profile). Web's tab beside it is the list's.
+    // A member's own page. Web's tab beside it is the Directory's list.
     frapp: [
       {
         when: [P.members.member],
-        pathname: "/directory",
+        pathname: "/member",
         params: { [P.members.member]: "member" },
         implied: [P.members.tab],
       },

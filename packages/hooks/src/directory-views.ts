@@ -180,14 +180,22 @@ export function directoryColumns(
 }
 
 /**
- * A two-line row's second line, under the name, with the office at the
- * row's end (12-17): the class and the year they graduate ("Fall 2024 ·
- * Graduates 2027"). An alumnus keeps their line: class year and city.
+ * What an officer still has to see to about a member, in words, or that they
+ * are still setting up: a row's yellow mark, and an officer's.
+ */
+export function directoryRowNote(row: DirectoryRow): string | null {
+  if (row.missingBase) return WORDS.needsBaseRole;
+  return row.pending ? WORDS.pending : null;
+}
+
+/**
+ * A two-line row's second line, under the name: what they do in the chapter,
+ * or the class they are in with no office, and the year they graduate
+ * ("Recruitment · 2028"). An alumnus keeps their line: class year and city.
  */
 export function directoryRowFacts(row: DirectoryRow): string | null {
   if (row.member.is_alumni) return row.line;
-  const { className, year } = row.columns;
-  const parts = [className, year === null ? null : WORDS.graduatesIn(year)];
-  const shown = parts.filter((part): part is string => !!part);
+  const { office, className, year } = row.columns;
+  const shown = [office ?? className, year].filter(Boolean);
   return shown.length > 0 ? shown.join(" · ") : null;
 }

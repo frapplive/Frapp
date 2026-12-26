@@ -27,7 +27,11 @@ import { SkeletonFace, SkeletonLine } from "../ui/states";
 import { S } from "../ui/symbol";
 import { Window } from "../ui/window";
 import { ChannelListSkeleton } from "./channel-list-skeleton";
-import { FRAME_DEFAULT_CSS } from "./frame-copy-css";
+import {
+  FRAME_DEFAULT_CSS,
+  FRAME_WAITS_CSS,
+  FRAME_WHOLE_CSS,
+} from "./frame-copy-css";
 import { shellPageFor } from "./pages";
 import {
   COUNCIL_ROWS,
@@ -48,7 +52,7 @@ import { FrappLoading } from "./system-pages";
  * steps"; pages used to stay blank until every account check answered).
  *
  * The server renders it into a static page, so it is on screen as soon as
- * the page's first bytes are, before any code has run. It holds nothing
+ * all of it has been read, before any code has run. It holds nothing
  * about the account: everything a member could tell apart (the chapter, its
  * channels, their name) is a still bar. Its rows are real links, which work
  * from the first paint; New, Search, the bell and More need the app, so
@@ -77,7 +81,7 @@ export function AppFrame({ card }: { card?: ReactNode }) {
       suppressHydrationWarning
       className="fr:contents"
     >
-      <style>{FRAME_DEFAULT_CSS + START_NOTES_CSS}</style>
+      <style>{FRAME_WAITS_CSS + FRAME_DEFAULT_CSS + START_NOTES_CSS}</style>
       <Window>
         <SidebarFrame held={!!card} />
         <div className="fr:flex fr:min-w-0 fr:flex-1 fr:flex-col">
@@ -92,6 +96,7 @@ export function AppFrame({ card }: { card?: ReactNode }) {
           </main>
         </div>
       </Window>
+      <style>{FRAME_WHOLE_CSS}</style>
     </div>
   );
 }

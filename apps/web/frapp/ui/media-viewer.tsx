@@ -131,6 +131,7 @@ export function MediaViewer({
   strip = false,
   tileAttribute,
   refresh,
+  coming = null,
 }: {
   items: readonly MediaItem[];
   /** The open photo's place, or null while the viewer is closed. */
@@ -158,6 +159,8 @@ export function MediaViewer({
    * video stops on an error (its link expired while it sat paused).
    */
   refresh?: (id: string) => Promise<string | null>;
+  /** What stands in the place of one whose link is still coming. */
+  coming?: ReactNode;
 }) {
   const total = items.length;
   const item = index === null ? undefined : items[index];
@@ -596,7 +599,9 @@ export function MediaViewer({
                         : "fr:cursor-zoom-in",
                   )}
                 />
-              ) : null}
+              ) : (
+                coming
+              )}
             </div>
             {total > 1 && !zoomed ? (
               <>

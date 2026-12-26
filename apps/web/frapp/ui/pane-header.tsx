@@ -52,7 +52,8 @@ import { S } from "./symbol";
  * Every slot is optional, and what a member can't use isn't drawn. The title
  * keeps its room: as the pane narrows towards the width chat leaves it
  * (576), search folds to its symbol, Filter to its symbol, and a switch of
- * three or more views to one picker. Narrower still, as a pane beside a
+ * three or more views to one picker; a wider one is drawn that way too while
+ * its views cut the title or push the row past its edge. Narrower still, as a pane beside a
  * side pane in a narrow window (#7670), a switch of two views folds to the
  * picker too, the main action drops to its glyph, and the controls sit
  * closer. The quiet line beside the title gives way before the title does,
@@ -132,7 +133,9 @@ const SLOT_FOLDS = ["panes", "views"] as const;
  * action drops to its glyph, and a line still cut is left out.
  */
 const LINE_FOLDS = ["links", "search", "action", "line"] as const;
-type Folded = (typeof SLOT_FOLDS)[number] | (typeof LINE_FOLDS)[number];
+/** Wide by its width, its row can still run past the edge: it is drawn narrow. */
+type Folded =
+  "narrow" | (typeof SLOT_FOLDS)[number] | (typeof LINE_FOLDS)[number];
 
 /**
  * Whether a slot can go behind the "...": it draws something (a slot whose
@@ -156,12 +159,15 @@ function foldable(holder: HTMLElement | null): boolean {
  */
 function useTray({
   foldsSlots,
+  wide,
   tight,
   width,
   shape,
 }: {
-  /** Too narrow to be sure of the room, in a pane that fills. */
+  /** In a pane that fills: any other is drawn for its width. */
   foldsSlots: boolean;
+  /** Wide by its width: it is drawn narrow before any slot goes. */
+  wide: boolean;
   /** Tight, a cut title is enough to fold for, not only an overflow. */
   tight: boolean;
   width: number | null;
@@ -213,8 +219,14 @@ function useTray({
         if (what) return [...steps, { what, at }];
       }
       if (!foldsSlots) return steps;
-      const crowded = tight ? titleCrowded : rowOverflows;
+      // The page's name comes before its views laid out side by side.
+      const first = tight || (wide && holders.current.views !== null);
+      const crowded =
+        first && !done.has("narrow") ? titleCrowded : rowOverflows;
       if (!title.current || !crowded(title.current)) return steps;
+      if (wide && !done.has("narrow")) {
+        return [...steps, { what: "narrow", at }];
+      }
       const what = SLOT_FOLDS.find(
         (slot) => !done.has(slot) && foldable(holders.current[slot]),
       );
@@ -223,7 +235,7 @@ function useTray({
     if (next !== steps && (next.length > 0 || steps.length > 0)) {
       setSteps(next);
     }
-  }, [foldsSlots, tight, width, shape, steps]);
+  }, [foldsSlots, wide, tight, width, shape, steps]);
   const folded = new Set(steps.map((step) => step.what));
   return { folded, setTitle, setLine, setPanes, setViews };
 }
@@ -244,10 +256,9 @@ function useFold<T extends HTMLElement>() {
   return {
     ref,
     fold,
-    narrow: fold !== "wide",
     width,
     side: paneWidth === "side",
-    foldsSlots: fills && fold !== "wide",
+    fills,
   };
 }
 
@@ -347,8 +358,8 @@ export function PaneHeader({
   titleHidden?: boolean;
   className?: string;
 }) {
-  const { ref, fold, narrow, width, side, foldsSlots } = useFold<HTMLElement>();
-  const tight = fold === "tight";
+  const { ref, fold: byWidth, width, side, fills } = useFold<HTMLElement>();
+  const tight = byWidth === "tight";
   // An empty page's own button is the one main action while it shows. The
   // header's keeps its room, so the views beside it don't slide as the page
   // finds out it is empty. Tight, the title needs that room more.
@@ -363,12 +374,13 @@ export function PaneHeader({
     setPanes,
     setViews,
   } = useTray({
-    foldsSlots,
+    foldsSlots: fills,
+    wide: byWidth === "wide",
     tight,
     width,
     // The page's action too: it often comes with the page's data.
     shape: [
-      fold,
+      byWidth,
       ...[views, panes, more, search, filter, action].map((slot) =>
         slot ? 1 : 0,
       ),
@@ -378,6 +390,8 @@ export function PaneHeader({
         : []),
     ].join("|"),
   });
+  const fold = trayFolded.has("narrow") ? "narrow" : byWidth;
+  const narrow = fold !== "wide";
   const trayed = trayFolded.has("panes") || trayFolded.has("views");
   const noMeta = tight || trayed || trayFolded.has("line");
   // With no room beside the title, a meta line's links are rows in More,

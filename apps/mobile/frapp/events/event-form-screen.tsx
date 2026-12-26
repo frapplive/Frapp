@@ -80,7 +80,8 @@ import { LeftOutList } from "../calendar/left-out-list";
 import { WhoFinder } from "../calendar/who-finder";
 import { usePaidWriteHold } from "../chat/chapter-modules";
 import type { ComposerCard } from "@repo/chat-core/composer-card";
-import { FindTimeScreen, type PostFindTime } from "../chat/find-time-form";
+import type { PostFindTime } from "@repo/hooks/use-find-time-form";
+import { FindTimeScreen } from "../chat/find-time-form";
 import {
   color,
   eventTypeColor,
@@ -160,7 +161,7 @@ export function NewEventScreen({
 }: {
   chat?: EventFormChat;
   prefill?: EventFormPrefill;
-  /** Opened filled in by a Find a time's Schedule (#7590). */
+  /** Opened filled in by a Find a time's Make the event (#7590). */
   template?: EventFormTemplateOpening;
   onClose: () => void;
   /**

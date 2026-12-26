@@ -488,8 +488,8 @@ export function settingsPagePath(page: SettingsPage): string {
  * phone's search does. `council` is a council's space (#5933): on web its
  * Chapter group holds only what a council's routes serve (`council` on an
  * entry, 3H step 3, #7695), its profile, Logs and Roles; the phone has no
- * council settings in the new look (Paul, 2026-12-11: a council is web
- * only), and Find leaves a council's Settings out.
+ * council settings (Paul, 2026-12-11: a council is web only), so a search
+ * there finds the member's own.
  */
 export type SettingsPagesContext = Omit<SettingsSearchContext, "area"> & {
   council?: boolean;
@@ -610,7 +610,7 @@ export function settingsPagesFor(ctx: SettingsPagesContext): SettingsPage[] {
  * name, as today's Council settings has it (#7695). The list, the window's
  * title and search's hints all read it here.
  */
-function settingsPageTitle(
+export function settingsPageTitle(
   page: SettingsPage,
   ctx?: Pick<SettingsPagesContext, "council">,
 ): string {
@@ -659,6 +659,20 @@ export function withHomeHints(
     ...match,
     hint: settingHomeHint(match.entry, ctx),
   }));
+}
+
+/**
+ * The settings a search names that this space has, best first. Filtered before
+ * any cut, so a chapter setting a council is refused never takes the place one
+ * of its own would have had.
+ */
+export function settingsFoundHere(
+  query: string,
+  ctx: SettingsPagesContext,
+): SettingMatch[] {
+  return searchSettings(query, ctx, Number.POSITIVE_INFINITY).filter((match) =>
+    listedHere(match.entry, ctx),
+  );
 }
 
 /** How many settings Search settings shows, after the pages it finds. */
@@ -717,19 +731,23 @@ function bestFirst<T>(items: readonly T[], score: (item: T) => number): T[] {
  */
 const WEAK_FIND = 0.25;
 
+/** What a settings search finds, best first in each kind. */
+type SettingsFinds = {
+  pages: SettingsPage[];
+  matches: SettingMatch[];
+  links: SettingsLink[];
+};
+
 /**
- * Search settings in the window and the lists (R12Search): best first under
- * Your settings and Chapter settings, always in that order so the groups
- * never swap places between keystrokes, the pages it finds before the
- * settings, as iOS Settings and Outlook's settings search list a page
- * above what is on it. A setting that is its page by name ("Logs") is
- * drawn once, as the page. `links` adds the phone's own rows.
+ * A setting that is its page by name ("Logs") is left out, since the page is
+ * there. `links` adds the phone's own rows.
  */
-export function searchSettingsPages(
+export function findSettings(
   query: string,
   ctx: SettingsPagesContext,
-  options: { links?: readonly SettingsLink[] } = {},
-): SettingsMatchGroup[] {
+  phoneLinks: readonly SettingsLink[],
+  weakest = WEAK_FIND,
+): SettingsFinds {
   const pageScore = (page: SettingsPage) =>
     scoreWords(
       { label: settingsPageTitle(page, ctx), keywords: page.keywords },
@@ -745,24 +763,20 @@ export function searchSettingsPages(
         `${page.id} ${normalizeSettingText(settingsPageTitle(page, ctx))}`,
     ),
   );
-  // Filtered before the cut, so a council's leftover chapter matches never
-  // take the places its own would have had.
-  const foundMatches = searchSettings(query, ctx, Number.POSITIVE_INFINITY)
-    .filter((match) => listedHere(match.entry, ctx))
-    .filter(
-      (match) =>
-        !named.has(
-          `${match.entry.home.page} ${normalizeSettingText(match.entry.label)}`,
-        ),
-    );
-  const foundLinks = bestFirst(options.links ?? [], linkScore);
+  const foundMatches = settingsFoundHere(query, ctx).filter(
+    (match) =>
+      !named.has(
+        `${match.entry.home.page} ${normalizeSettingText(match.entry.label)}`,
+      ),
+  );
+  const foundLinks = bestFirst(phoneLinks, linkScore);
   const best = Math.max(
     0,
     ...foundPages.map(pageScore),
     ...foundMatches.map((match) => scoreSetting(match.entry, query)),
     ...foundLinks.map(linkScore),
   );
-  const strong = (score: number) => score >= best * WEAK_FIND;
+  const strong = (score: number) => score >= best * weakest;
   const pages = foundPages.filter((page) => strong(pageScore(page)));
   const matches = withHomeHints(
     foundMatches
@@ -771,6 +785,26 @@ export function searchSettingsPages(
     ctx,
   );
   const links = foundLinks.filter((link) => strong(linkScore(link)));
+  return { pages, matches, links };
+}
+
+/**
+ * Search settings in the window and the lists (R12Search): best first under
+ * Your settings and Chapter settings, always in that order so the groups
+ * never swap places between keystrokes, the pages it finds before the
+ * settings, as iOS Settings and Outlook's settings search list a page
+ * above what is on it. `links` adds the phone's own rows.
+ */
+export function searchSettingsPages(
+  query: string,
+  ctx: SettingsPagesContext,
+  options: { links?: readonly SettingsLink[] } = {},
+): SettingsMatchGroup[] {
+  const { pages, matches, links } = findSettings(
+    query,
+    ctx,
+    options.links ?? [],
+  );
   return (["personal", "chapter"] as const)
     .map((area) => ({
       area,

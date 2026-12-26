@@ -1,0 +1,8 @@
+<!-- The grain of the paper the night game is cut from. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="180" height="180">
+  <filter id="grain">
+    <feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="2" stitchTiles="stitch"/>
+    <feColorMatrix values="0 0 0 0 .5 0 0 0 0 .5 0 0 0 0 .5 1.6 0 0 0 -.45"/>
+  </filter>
+  <rect width="180" height="180" filter="url(#grain)"/>
+</svg>

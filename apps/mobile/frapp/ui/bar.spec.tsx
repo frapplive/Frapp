@@ -44,6 +44,7 @@ import { Layer } from "@/frapp/ui/layer";
 import { FrappUi } from "@/frapp/ui/provider";
 import { Screen } from "@/frapp/ui/screen";
 import { PHONE_WORDS } from "@/frapp/ui/words";
+import { androidBack } from "@/test/android-back";
 import { pressNames } from "@/test/press-names";
 import { screenText } from "@/test/screen-text";
 import { drawnSymbol } from "@/test/symbols";
@@ -93,27 +94,6 @@ afterEach(() => {
   act(() => tree?.unmount());
   tree = undefined;
 });
-
-/** Android's back button: the handler added last is asked first. */
-const androidBack = () => {
-  const held: Parameters<typeof BackHandler.addEventListener>[1][] = [];
-  vi.mocked(BackHandler.addEventListener).mockImplementation((_, handler) => {
-    held.push(handler);
-    return { remove: () => held.splice(held.indexOf(handler), 1) } as never;
-  });
-  return {
-    /** Whether something took the press, so the page doesn't go back. */
-    press: () => {
-      let taken = false;
-      act(() => {
-        taken = [...held]
-          .reverse()
-          .some((handler) => handler({} as never) === true);
-      });
-      return taken;
-    },
-  };
-};
 
 /** The phone's keyboard, brought up and put away by hand. */
 const phoneKeyboard = () => {
@@ -1257,11 +1237,12 @@ describe("the bar's panel", () => {
         <Text>Go to</Text>
       </BarPanel>,
     );
-  const settle = (content: number) =>
+  /** The phone lays out what is in it, `tall` in all, its row included. */
+  const settle = (tall: number) =>
     act(() =>
       tree!.root
-        .findByType("ScrollView" as never)
-        .props.onContentSizeChange(374, content),
+        .findByProps({ testID: "bar-panel-inside" })
+        .props.onLayout({ nativeEvent: { layout: { height: tall } } }),
     );
   beforeEach(() => vi.clearAllMocks());
 
@@ -1269,9 +1250,9 @@ describe("the bar's panel", () => {
     await panel("");
     expect(box("bar-panel").height).toBe(BAR_TALL);
     settle(400);
-    expect(box("bar-panel").height).toBe(400 + size.barRow);
-    settle(4000);
-    expect(box("bar-panel").height).toBeLessThan(874);
+    expect(box("bar-panel").height).toBe(400);
+    // No taller than the room over the bar's foot, under the clock.
+    expect(box("bar-panel").maxHeight).toBeLessThan(874);
   });
 
   it("opens ready to type, and closes by its X", async () => {
@@ -1315,7 +1296,7 @@ describe("the bar's panel", () => {
     expect(pressables(CONTROL_WORDS.close)).toHaveLength(2);
   });
 
-  it("is simply there for someone who asked for less motion", async () => {
+  it("moves nothing once it is up for someone who asked for less motion", async () => {
     await panel("");
     settle(400);
     vi.mocked(withTiming).mockClear();
@@ -1328,7 +1309,8 @@ describe("the bar's panel", () => {
       settle(400);
       box("bar-panel");
     });
-    expect(changes).toEqual([]);
+    // It is as tall as what is in it at once: nothing grows.
+    expect(new Set(changes)).toEqual(new Set([0]));
   });
 
   it("sends what is typed, from the arrow the X becomes or the keyboard", async () => {

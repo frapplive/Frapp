@@ -62,17 +62,17 @@ import { IconButton } from "../ui/button";
 import { DateField } from "../ui/date-field";
 import { TaskCircle } from "../ui/day-list";
 import { Face, FaceStack } from "../ui/face";
-import { FilterButton } from "../ui/filter-button";
 import { TextArea } from "../ui/field";
 import { MoreMenu } from "../ui/menu";
 import { Sheet } from "../ui/sheet";
 import { Group, Row } from "../ui/row";
 import { LinkButton, SectionHeader } from "../ui/section-header";
-import { Choice, type SegmentOption } from "../ui/segments";
+import { type SegmentOption } from "../ui/segments";
 import { Chip } from "../ui/chip";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { StatusSymbol } from "../ui/status-symbol";
 import { Symbol } from "../ui/symbol";
+import { ViewWord } from "../ui/view-word";
 import { errorToast, toast, toastLine } from "../ui/toast";
 import { ActionItemWhoChip } from "./action-item-who";
 import { handActionItemTask } from "./suggestion-change";
@@ -422,9 +422,8 @@ function DecisionRow({
 
 /**
  * Tasks (R7Phones 4, R3EventPast): Open with how many are overdue, Done,
- * then what never became a task. Whose tasks is the Filter button's (Paul,
- * 2026-11-24 and 12-01: no switcher over a list); while Mine is on, a line
- * over the list says so with its Show all. Until the marks are read none of
+ * then what never became a task. Whose tasks is the word in the list's
+ * heading: All, or Mine (Paul, 2026-12-01: no switcher over a list). Until the marks are read none of
  * it shows: any item may already be a task. As web's `MinutesTasksTab`.
  */
 function MinutesTasksTab({
@@ -464,30 +463,8 @@ function MinutesTasksTab({
     );
   }
   const { sections, options } = minutesTasksView(tasks, filter);
-  const filterButton = (
-    <FilterButton count={filter === "mine" ? 1 : 0}>
-      <Choice<MinutesTasksFilter>
-        track="minutes-tabs: whose"
-        label={copy.whose}
-        options={options}
-        value={filter}
-        onChange={setFilter}
-      />
-    </FilterButton>
-  );
   return (
     <>
-      {filter === "mine" ? (
-        <View style={styles.filterLine}>
-          <Text style={styles.filterWords}>{copy.mineOnly}</Text>
-          <LinkButton
-            track="minutes-tabs: show all"
-            size="meta"
-            label={MINUTES_PAGE_COPY.showAll(tasks.total)}
-            onPress={() => setFilter("all")}
-          />
-        </View>
-      ) : null}
       {tasks.total === 0 ? <EmptyLine line={copy.none} /> : null}
       {sections.map((section) =>
         section.rows.length > 0 || section.filterable ? (
@@ -495,7 +472,17 @@ function MinutesTasksTab({
             key={`${section.key}-${filter}`}
             title={section.title}
             count={section.count}
-            action={section.filterable ? filterButton : undefined}
+            action={
+              section.filterable ? (
+                <ViewWord
+                  label={copy.whose}
+                  track="Minutes tasks whose"
+                  views={options}
+                  value={filter}
+                  onChange={setFilter}
+                />
+              ) : undefined
+            }
             rows={section.rows}
             shown={MINUTES_TASKS_SHOWN}
             render={(row) =>
@@ -981,13 +968,6 @@ const styles = StyleSheet.create({
   draftWords: { flex: 1, gap: space[2] },
   draftTitle: { ...text("body", "semibold"), color: color.text },
   draftChips: { flexDirection: "row", flexWrap: "wrap", gap: space[2] },
-  filterLine: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    paddingHorizontal: size.screenInset,
-  },
-  filterWords: { ...text("meta"), color: color.textMuted },
   decisionText: {
     ...text("label"),
     color: color.textMuted,

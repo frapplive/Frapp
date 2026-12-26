@@ -18,6 +18,15 @@ export const FRAME_DEFAULT_CSS = `${COUNCIL_ROWS.map(
   ({ key }) => `[${FRAME_ROW_ATTRIBUTE}="${key}"]`,
 ).join(",")}{display:none}`;
 
+/**
+ * The frame is shown whole or not at all. A browser may paint a page it is
+ * still reading, and half a frame's rows move as the rest arrives: a
+ * conversation's bars climb as more come in under them.
+ */
+export const FRAME_WAITS_CSS = `${FRAME}{visibility:hidden}`;
+/** At the frame's own end, so it applies once all of it has been read. */
+export const FRAME_WHOLE_CSS = `${FRAME}{visibility:visible}`;
+
 /** The frame as this member's shell looks: what `keepFrameCopy` keeps. */
 export function frameCopyCss({
   accent,

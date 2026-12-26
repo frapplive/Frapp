@@ -16,6 +16,7 @@ import {
   type HouseBehind,
   type HouseStage,
 } from "@repo/hooks/house-behind";
+import { connect } from "@repo/house-scene/connect";
 import { HouseLink } from "@repo/house-scene/link";
 import type { HouseEvent, HouseFrame, HouseView } from "@repo/house-scene/view";
 import { motion, timing } from "@repo/theme/tokens";
@@ -68,9 +69,10 @@ export function HouseProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!asked) return;
-    let shut: (() => void) | null = () => link.closed();
+    const leaving = new AbortController();
+    const over = leaving.signal;
     const lose = (reason: string) => {
-      if (!shut) return;
+      if (over.aborted) return;
       link.closed();
       reportHouseFailure(reason);
       setStage("gone");
@@ -90,29 +92,14 @@ export function HouseProvider({ children }: { children: ReactNode }) {
     import("@repo/house-scene")
       .then(({ HouseScene }) => {
         const drawing = canvas.current;
-        if (!shut || !drawing) return;
+        if (over.aborted || !drawing) return;
         const scene = new HouseScene(drawing, hear, {
           family: getComputedStyle(drawing).fontFamily,
         });
-        link.opened((commands) =>
-          commands.forEach((command) => scene.send(command)),
-        );
-        const glance = ({ clientX, pointerType }: PointerEvent) => {
-          if (pointerType === "mouse")
-            scene.glance((clientX / window.innerWidth) * 2 - 1);
-        };
-        window.addEventListener("pointermove", glance, { passive: true });
-        shut = () => {
-          window.removeEventListener("pointermove", glance);
-          link.closed();
-          scene.stop();
-        };
+        connect(scene, link, { over, turnsOver: window });
       })
       .catch((error: unknown) => lose(String(error)));
-    return () => {
-      shut?.();
-      shut = null;
-    };
+    return () => leaving.abort();
   }, [asked, link]);
 
   const left = asked && inFront === 0;

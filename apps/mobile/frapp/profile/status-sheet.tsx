@@ -8,36 +8,37 @@ import {
   LINE_DURATIONS,
   lineProblem,
   lineWrite,
-  MEMBER_STATUS_HINT,
-  MEMBER_STATUS_LABEL,
   type LineDuration,
 } from "@repo/hooks/member-status";
 import { OWN_PROFILE_WORDS as WORDS } from "@repo/hooks/own-profile";
 import { failureLine } from "@repo/hooks/error-copy";
-import { color, size, space, text } from "@repo/theme/phone";
+import { color, space, text } from "@repo/theme/phone";
 import {
   actionFailure,
   type ActionFailure,
   useFailureToast,
 } from "../ui/failure-toast";
 import { Field, TextField } from "../ui/field";
-import { Picker, PickerList } from "../ui/picker";
+import { Picker } from "../ui/picker";
+import { Group, Row } from "../ui/row";
 import { Sheet } from "../ui/sheet";
-import { OWN_STATUSES, useOwnStatus } from "./own-status";
+import { useOwnStatus } from "./own-status";
+import { StatusChoices } from "./status-choices";
 
 /** "Don't clear" is `null`, which a picker value can't be. */
 const NEVER = "never";
+/** When Do Not Disturb ends already, which is one of its choices. */
+const UNTIL = "until";
 
 /**
  * Setting your status on the phone (R9bPhones, "Setting your status"):
- * pressing the status under your name opens the four choices and your own
- * line, with when it clears, as web's status menu and its custom status
- * dialog hold them (`frapp/profile/status-dialog.tsx`). A choice takes at
- * once; the line saves on Done, the sheet's commit, and a blank one clears
- * it. What is in it scrolls inside the sheet, so How long's lengths never
- * push the line under the sheet's foot. With Do Not
- * Disturb on, its lengths follow under How long (R15Profile), as web's
- * submenu lists them (`ownStatusEntries`).
+ * pressing the status under your name opens the four to pick from
+ * (`StatusChoices`) and your own line, with when it clears, as web's status
+ * menu and its custom status dialog hold them
+ * (`frapp/profile/status-dialog.tsx`). A choice takes at once; the line saves
+ * on Done, the sheet's commit, and a blank one clears it. With Do Not Disturb
+ * on, How long picks its length (R15Profile), as web's submenu lists them
+ * (`ownStatusEntries`).
  */
 export function StatusSheet({
   open,
@@ -94,9 +95,6 @@ function StatusBody({ onClose }: { onClose: () => void }) {
       open
       onClose={onClose}
       title={WORDS.status}
-      // The choices' rows reach the sheet's sides and pad themselves; the
-      // line under them carries the sheet's inset.
-      edge="flush"
       changed={changed}
       commit={{
         label: WORDS.done,
@@ -106,39 +104,41 @@ function StatusBody({ onClose }: { onClose: () => void }) {
       }}
     >
       <View style={styles.body}>
-        <PickerList
-          inline
+        <StatusChoices
+          label={WORDS.status}
           value={own.status}
-          options={OWN_STATUSES.map((status) => ({
-            value: status,
-            label: MEMBER_STATUS_LABEL[status],
-            detail: MEMBER_STATUS_HINT[status],
-          }))}
           onPick={(next) => own.setStatus(next)}
         />
         {own.status === "dnd" ? (
-          <View>
-            <Text style={[styles.label, styles.inset]}>
-              {own.statusUntil
-                ? `${WORDS.howLong} · ${own.statusUntil}`
-                : WORDS.howLong}
-            </Text>
-            <PickerList
-              inline
-              value={null}
-              options={dndChoices(new Date()).map((choice) => ({
-                value: choice.duration ?? NEVER,
-                label: choice.label,
-                detail: choice.detail ?? undefined,
-              }))}
-              onPick={(picked) => {
-                const choice = dndChoices(new Date()).find(
-                  (each) => (each.duration ?? NEVER) === picked,
-                );
-                if (choice) own.setStatus("dnd", choice.endsAt());
-              }}
+          <Group>
+            <Row
+              size="compact"
+              title={WORDS.howLong}
+              trailing={
+                <Picker
+                  size="small"
+                  label={WORDS.howLong}
+                  value={own.statusUntil ? UNTIL : NEVER}
+                  options={[
+                    ...(own.statusUntil
+                      ? [{ value: UNTIL, label: own.statusUntil }]
+                      : []),
+                    ...dndChoices(new Date()).map((choice) => ({
+                      value: choice.duration ?? NEVER,
+                      label: choice.label,
+                      detail: choice.detail ?? undefined,
+                    })),
+                  ]}
+                  onChange={(picked) => {
+                    const choice = dndChoices(new Date()).find(
+                      (each) => (each.duration ?? NEVER) === picked,
+                    );
+                    if (choice) own.setStatus("dnd", choice.endsAt());
+                  }}
+                />
+              }
             />
-          </View>
+          </Group>
         ) : null}
         <View style={styles.line}>
           <Field label={WORDS.customStatus} error={problem}>
@@ -149,10 +149,10 @@ function StatusBody({ onClose }: { onClose: () => void }) {
               onChangeText={setLine}
             />
           </Field>
-          <Text style={styles.count}>
-            {codePointLength(trimmed)}/{CUSTOM_STATUS_MAX}
-          </Text>
           <View style={styles.foot}>
+            <Text style={styles.count}>
+              {codePointLength(trimmed)}/{CUSTOM_STATUS_MAX}
+            </Text>
             <Text style={styles.label}>{WORDS.clearAfter}</Text>
             <Picker
               size="small"
@@ -175,10 +175,9 @@ function StatusBody({ onClose }: { onClose: () => void }) {
 }
 
 const styles = StyleSheet.create({
-  body: { gap: space[3], paddingBottom: space[4] },
-  line: { gap: space[2], paddingHorizontal: size.screenInset },
-  count: { ...text("meta"), color: color.textFaint, textAlign: "right" },
+  body: { gap: space[4], paddingBottom: space[2] },
+  line: { gap: space[2] },
   foot: { flexDirection: "row", alignItems: "center", gap: space[2] },
+  count: { flex: 1, ...text("meta"), color: color.textFaint },
   label: { ...text("meta"), color: color.textMuted },
-  inset: { paddingHorizontal: size.screenInset },
 });

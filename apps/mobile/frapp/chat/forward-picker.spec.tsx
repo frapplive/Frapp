@@ -44,6 +44,8 @@ vi.mock("@repo/hooks/use-chat", () => ({
 vi.mock("@repo/hooks/use-members", () => ({
   useMemberDisplayNames: () => ({
     byId: { u1: "Elias Brandt", u2: "Maya Kim" },
+    avatarFor: () => null,
+    avatarTintFor: () => null,
   }),
 }));
 
@@ -133,7 +135,9 @@ describe("Forward to on the phone (#7028)", () => {
     expect(screenText(tree!).split("\n")).toContain("rides");
     // Only the search to type in: the note is written in the composer.
     expect(fields()).toHaveLength(1);
-    expect(fields()[0]!.props.placeholder).toBe(FORWARD_SEARCH_PLACEHOLDER);
+    expect(fields()[0]!.props.accessibilityLabel).toBe(
+      FORWARD_SEARCH_PLACEHOLDER,
+    );
   });
 
   it("narrows as it is typed in by the shared rule, and says when nothing matches", async () => {

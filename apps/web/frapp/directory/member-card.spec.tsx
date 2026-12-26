@@ -7,10 +7,9 @@ import { FrappClientProvider } from "@repo/hooks";
 import { MemberCard } from "./member-card";
 
 /**
- * A member opened beside the Directory (#6454, 3D3; R8Member, R8Exec,
- * R15Directory): it reads like a contact, an alumnus leads with where they
- * are now, the officer's "..." holds only what they may do, and Remove asks
- * first.
+ * A member's card (#6454, #9146): who they are on the paper name card, then a
+ * short contact's facts; an alumnus leads with where they are now, the
+ * officer's "..." holds only what they may do, and Remove asks first.
  */
 
 const state = vi.hoisted(() => ({
@@ -92,7 +91,11 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
     avatarTintFor: () => null,
   }),
   // The moderation forms' writes (#7529), as chat's forms read them.
-  useMemberByUserId: () => ({ data: state.member, isError: state.memberError }),
+  useMemberByUserId: () => ({
+    data: state.member,
+    isError: state.memberError,
+    error: state.memberError ? { statusCode: 404 } : null,
+  }),
   useTimeOutMember: () => ({ mutateAsync: state.timeOut, isPending: false }),
   useLiftChatTimeout: () => ({ mutateAsync: state.lift, isPending: false }),
   useMuteMember: () => ({ mutateAsync: state.mute, isPending: false }),
@@ -156,6 +159,7 @@ vi.mock("@repo/hooks/use-members", async (importOriginal) => ({
   useMemberByUserId: () => ({
     data: state.member,
     isError: state.memberError,
+    error: state.memberError ? { statusCode: 404 } : null,
   }),
   useCorrectMemberProfile: () => ({ mutate: state.correct, isPending: false }),
   // Give role's sheet calls `mutate`; the Roles list's tick, `mutateAsync`.
@@ -240,6 +244,15 @@ function dir(overrides: Record<string, unknown> = {}) {
     reachOf: () => undefined,
     titleOf: () => "Recruitment Chair",
     heldRolesOf: (ids: string[]) => roles.filter((r) => ids.includes(r.id)),
+    read: {
+      data: [COLE],
+      isSuccess: true,
+      isError: false,
+      dataUpdatedAt: 1,
+      errorUpdatedAt: 0,
+      isFetching: false,
+      refetch: () => Promise.resolve(),
+    },
     rowFor: (userId: string) =>
       userId === COLE.user_id
         ? {
@@ -270,7 +283,6 @@ function open(overrides: Record<string, unknown> = {}, props = {}) {
       <MemberCard
         userId={COLE.user_id}
         dir={dir(overrides)}
-        gone={false}
         onClose={vi.fn()}
         {...props}
       />,
@@ -301,7 +313,7 @@ describe("MemberCard", () => {
     expect(
       screen.getByRole("heading", { level: 2, name: "Cole Hartman" }),
     ).toBeInTheDocument();
-    expect(screen.getByText("Recruitment Chair")).toBeInTheDocument();
+    expect(screen.getByText("Finance, 2027")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Message" })).toBeInTheDocument();
     // A phone link has nowhere to go on a computer (Paul, 2026-12-17): the
     // number copies instead.
@@ -344,14 +356,14 @@ describe("MemberCard", () => {
     expect(screen.queryByText(/212 ·/)).toBeNull();
   });
 
-  it("shows their presence on their face and their custom status under the name", () => {
+  it("says how they are under their name, in their own words where they gave some", () => {
+    const { unmount } = open();
+    expect(screen.getByText("Idle")).toBeInTheDocument();
+    unmount();
     state.presenceLine = "At practice till 6";
     open();
     expect(screen.getByText("At practice till 6")).toBeInTheDocument();
-    // The face says they are away (presence reads "idle"), as chat's faces do.
-    expect(
-      screen.getByRole("img", { name: "Cole Hartman, Idle" }),
-    ).toBeInTheDocument();
+    expect(screen.queryByText("Idle")).toBeNull();
   });
 
   it("lists the chapter's More details they may see with their facts", () => {
@@ -448,7 +460,7 @@ describe("MemberCard", () => {
       can: { invite: true, giveRole: true, seesPhoneReach: false },
     });
     expect(screen.getByText("No base role")).toBeInTheDocument();
-    // Their office still says itself under the name.
+    // Their office is still among their roles.
     expect(screen.getByText("Recruitment Chair")).toBeInTheDocument();
   });
 
@@ -596,10 +608,8 @@ describe("MemberCard", () => {
       (_id: string, { onSuccess }: { onSuccess: () => void }) => onSuccess(),
     );
     open();
-    // Blocked from asking: a yellow clock beside their name.
-    expect(
-      screen.getByRole("button", { name: /^Extensions blocked/ }),
-    ).toHaveAttribute("data-status", "waiting");
+    // Blocked from asking: a fact on the card.
+    expect(screen.getByText("Extensions blocked")).toBeInTheDocument();
     await userEvent.click(
       screen.getByRole("button", { name: "More for Cole Hartman" }),
     );
@@ -617,12 +627,10 @@ describe("MemberCard", () => {
   it("offers no Restore extension requests, and reads no blocked list, to a viewer without tasks:manage", async () => {
     state.blockedFromExtensions = [{ user_id: COLE.user_id }];
     open();
-    // The blocked list isn't read, so no clock beside their name either.
+    // The blocked list isn't read, so the card doesn't say it either.
     expect(state.blockedRead).toHaveBeenCalled();
     expect(state.blockedRead).not.toHaveBeenCalledWith(true);
-    expect(
-      screen.queryByRole("button", { name: /^Extensions blocked/ }),
-    ).toBeNull();
+    expect(screen.queryByText("Extensions blocked")).toBeNull();
     await userEvent.click(
       screen.getByRole("button", { name: "More for Cole Hartman" }),
     );
@@ -798,9 +806,7 @@ describe("MemberCard", () => {
     state.member = undefined;
     state.memberError = true;
     render(
-      withClient(
-        <MemberCard userId="gone" dir={dir()} gone onClose={vi.fn()} />,
-      ),
+      withClient(<MemberCard userId="gone" dir={dir()} onClose={vi.fn()} />),
     );
     expect(
       screen.getByText("This member isn't in the chapter anymore."),
@@ -845,17 +851,11 @@ describe("MemberCard", () => {
       });
       state.blockIds = new Set([COLE.user_id]);
       open();
-      // Symbols beside the name, their word on hover (#7898 row 14).
-      expect(
-        screen.getByRole("button", { name: /^Timed out\. 1 hour left$/ }),
-      ).toHaveAttribute("data-status", "waiting");
-      expect(
-        screen.getByRole("button", { name: "Muted in all channels" }),
-      ).toHaveAttribute("data-status", "absent");
-      expect(
-        screen.getByRole("button", { name: "Muted in #general" }),
-      ).toBeInTheDocument();
-      expect(screen.queryByText(/hour left$/)).toBeNull();
+      // A timeout is their status, and each mute a fact.
+      expect(screen.getByText("Timed out, 1 hour left")).toBeInTheDocument();
+      const facts = screen.getByRole("list", { name: "Cole Hartman" });
+      expect(facts).toHaveTextContent("Muted in all channels");
+      expect(facts).toHaveTextContent("Muted in #general");
       // Muted everywhere already: no Mute in all channels. Blocked: Unblock.
       expect(await menu()).toEqual([
         "Lift timeout",
@@ -1039,7 +1039,9 @@ describe("MemberCard", () => {
       state.memberPoints = LEDGER;
       open();
       expect(screen.queryByRole("list", { name: "History" })).toBeNull();
-      await userEvent.click(screen.getByRole("button", { name: /^212/ }));
+      await userEvent.click(
+        screen.getByRole("button", { name: /^Points: 212/ }),
+      );
       // Focus stays in the card, on the way back, so the next Tab can't
       // leave it and close it.
       expect(screen.getByRole("button", { name: "Back" })).toHaveFocus();
@@ -1053,7 +1055,9 @@ describe("MemberCard", () => {
       expect(screen.queryByRole("button", { name: /^Adjust/ })).toBeNull();
       await userEvent.click(screen.getByRole("button", { name: "Back" }));
       expect(screen.queryByRole("list", { name: "History" })).toBeNull();
-      expect(screen.getByRole("button", { name: /^212/ })).toHaveFocus();
+      expect(
+        screen.getByRole("button", { name: /^Points: 212/ }),
+      ).toHaveFocus();
       expect(
         screen.getByRole("button", { name: "Message" }),
       ).toBeInTheDocument();
@@ -1063,11 +1067,15 @@ describe("MemberCard", () => {
       state.standingsFailed = true;
       state.memberPoints = LEDGER;
       const { unmount } = open();
-      expect(screen.queryByRole("button", { name: "History" })).toBeNull();
+      expect(
+        screen.queryByRole("button", { name: "Points: History" }),
+      ).toBeNull();
       unmount();
       state.permissions = ["points:view_all"];
       open();
-      await userEvent.click(screen.getByRole("button", { name: "History" }));
+      await userEvent.click(
+        screen.getByRole("button", { name: "Points: History" }),
+      );
       expect(
         screen.getByText("Ran the philanthropy table"),
       ).toBeInTheDocument();
@@ -1079,10 +1087,14 @@ describe("MemberCard", () => {
       const stepBackRef: { current: (() => void) | null } = { current: null };
       open({}, { stepBackRef });
       expect(stepBackRef.current).toBeNull();
-      await userEvent.click(screen.getByRole("button", { name: /^212/ }));
+      await userEvent.click(
+        screen.getByRole("button", { name: /^Points: 212/ }),
+      );
       act(() => stepBackRef.current?.());
       expect(screen.queryByRole("list", { name: "History" })).toBeNull();
-      expect(screen.getByRole("button", { name: /^212/ })).toHaveFocus();
+      expect(
+        screen.getByRole("button", { name: /^Points: 212/ }),
+      ).toHaveFocus();
       expect(stepBackRef.current).toBeNull();
     });
 
@@ -1090,7 +1102,7 @@ describe("MemberCard", () => {
       state.memberPoints = LEDGER;
       open();
       // The number is no button: there is nothing behind it for them.
-      expect(screen.queryByRole("button", { name: /^212/ })).toBeNull();
+      expect(screen.queryByRole("button", { name: /^Points: 212/ })).toBeNull();
       expect(
         screen.getByText("3rd of 47", { exact: false }),
       ).toBeInTheDocument();
@@ -1100,7 +1112,7 @@ describe("MemberCard", () => {
       state.permissions = ["points:view_all", "points:adjust"];
       state.memberPoints = LEDGER;
       open({ includes: (area: string) => area !== "points" });
-      expect(screen.getByText(/Recruitment Chair/)).toBeInTheDocument();
+      expect(screen.getByText("Role rec")).toBeInTheDocument();
       expect(screen.queryByText(/212/)).toBeNull();
       expect(screen.queryByText("Points")).toBeNull();
       await userEvent.click(
@@ -1132,7 +1144,7 @@ describe("MemberCard", () => {
   });
 });
 
-describe("MemberCard's head (Paul, 2026-12-17)", () => {
+describe("MemberCard's name card", () => {
   const titled = {
     titleOf: () => "Role rec",
     heldRolesOf: (ids: string[]) =>
@@ -1145,20 +1157,21 @@ describe("MemberCard's head (Paul, 2026-12-17)", () => {
         })),
   };
 
-  it("shows a nickname as their name, the real name muted under it (#8231)", () => {
+  it("leads with their name, and says the nickname they go by under it", () => {
     state.member = { ...COLE, nickname: "Hart" };
     open(titled);
-    expect(screen.getByRole("heading", { name: "Hart" })).toBeInTheDocument();
     expect(
-      screen.getByText("Cole Hartman", { selector: "p" }),
+      screen.getByRole("heading", { name: "Cole Hartman" }),
     ).toBeInTheDocument();
+    expect(screen.getByText("Goes by Hart, 2027")).toBeInTheDocument();
   });
 
-  it("leads with their title as a chip in its colour, under the name", () => {
+  it("shows three roles, highest first, each with its color's dot, then the fold", () => {
     open(titled);
-    const title = screen.getByText("Role rec").closest("span[style]");
-    expect(title).toHaveStyle({ color: "#E5484D" });
-    // The title leads; two more roles fill the row, then the fold.
+    expect(screen.getByText("Role rec").previousElementSibling).toHaveAttribute(
+      "style",
+      expect.stringContaining("background-color"),
+    );
     expect(screen.getByText("Role cab")).toBeInTheDocument();
     expect(screen.getByText("Role act")).toBeInTheDocument();
     expect(screen.queryByText("Role a")).toBeNull();

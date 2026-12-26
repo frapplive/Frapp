@@ -198,6 +198,7 @@ export async function createEventServiceFixture() {
 
   return {
     service: module.get(EventService),
+    announcements: module.get(EventAnnouncementService),
     mockEventRepo,
     mockAttendanceRepo,
     mockNotificationService,

@@ -222,6 +222,8 @@ export interface EventFormTemplate {
  */
 export type EventFormTemplateOpening = EventFormTemplate & {
   track: (channelId: string, name: string) => EventCardTrack;
+  /** Why it can't be made any more, said by the greyed Create. */
+  hold?: string | null;
 };
 
 /**

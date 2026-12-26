@@ -1,9 +1,9 @@
-import { useState } from "react";
+import { createRef, useState } from "react";
 import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { FormPane, FormTitle, useFocusFirst } from "./form-pane";
-import { Pane } from "./pane";
+import { Pane, PaneBody } from "./pane";
 import { useUnsavedGuard } from "./unsaved-guard";
 
 /** Closing a pane puts the focus back on what opened it (#8888). */
@@ -234,5 +234,16 @@ describe("closing gives the focus back", () => {
     });
     await userEvent.click(screen.getByText("Close"));
     expect(inBar).toHaveFocus();
+  });
+});
+
+describe("a pane's body", () => {
+  it("hands its box to whoever scrolls it", () => {
+    const box = createRef<HTMLDivElement>();
+    const view = render(<PaneBody ref={box}>Photos</PaneBody>);
+    expect(box.current).toBe(screen.getByText("Photos"));
+    expect(box.current).toHaveAttribute("data-scroll-gutter");
+    view.unmount();
+    expect(box.current).toBeNull();
   });
 });

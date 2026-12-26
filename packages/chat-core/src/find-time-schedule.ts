@@ -1,11 +1,16 @@
+import type { EventAttendanceDraft } from "@repo/validation";
 import type { ChatMessage } from "./types";
 import { eventFormDraftOfTimes, type EventFormTemplate } from "./event-form";
-import { findTimeEventDraft, readFindTimePayload } from "./find-times";
+import {
+  findTimeEventDraft,
+  readFindTimePayload,
+  scheduledFindTimeOption,
+} from "./find-times";
 
 /*
- * A Find a time's **Schedule** (#6335, #7590), apart from `./find-times`
- * because it fills New event (`./event-form`), which reaches the card's
- * words through `./dispatch`.
+ * Making a Find a time's event by hand (#6335, #7590), apart from
+ * `./find-times` because it fills New event (`./event-form`), which reaches
+ * the card's words through `./dispatch`.
  */
 
 /** The card's time that New event links, once the event is made. */
@@ -17,15 +22,17 @@ export interface FindTimeScheduleLink {
   threadRootId: string | null;
 }
 
-/** What a Find a time's Schedule opens, and what it links (`findTimeSchedule`). */
+/** The New event a Find a time opens, and what it links (`findTimeSchedule`). */
 export interface FindTimeSchedule {
   template: EventFormTemplate;
   link: FindTimeScheduleLink;
 }
 
 /**
- * What a Find a time's **Schedule** opens (#6335, #7590): New event filled
- * in from the card and one of its times (`findTimeEventDraft`), kept under
+ * What a Find a time's **Make the event** opens (#6335, #7590): New event
+ * filled in from the card and one of its times (`findTimeEventDraft`), for
+ * the people in its conversation (`conversationAttendance`, as the event the
+ * server makes from a card invites them), kept under
  * that card and time's own key so it never takes the plus's event draft,
  * posting its event card to the card's conversation as legacy's editor
  * does, and the card's time to link once the event is made
@@ -38,6 +45,8 @@ export function findTimeSchedule(
     "id" | "channel_id" | "thread_root_id" | "payload"
   >,
   optionId: string,
+  /** The people in its conversation (`conversationAttendance`). */
+  attendance: EventAttendanceDraft,
   now: Date = new Date(),
 ): FindTimeSchedule | null {
   const payload = readFindTimePayload(message);
@@ -46,7 +55,10 @@ export function findTimeSchedule(
   return {
     template: {
       key: `find-time:${message.id}:${optionId}`,
-      draft: eventFormDraftOfTimes(findTimeEventDraft(payload, option), now),
+      draft: {
+        ...eventFormDraftOfTimes(findTimeEventDraft(payload, option), now),
+        attendance,
+      },
       channelId: message.channel_id,
     },
     link: {
@@ -59,11 +71,25 @@ export function findTimeSchedule(
 }
 
 /**
+ * Why New event can't make a card's event any more, or `null`: it has one.
+ * The server can have made it while the form was open, once everyone had
+ * answered or it closed.
+ */
+export function findTimeTakenLine(
+  message: Pick<ChatMessage, "payload"> | null | undefined,
+): string | null {
+  const payload = message && readFindTimePayload(message);
+  return payload && scheduledFindTimeOption(payload)
+    ? "This event is already made"
+    : null;
+}
+
+/**
  * What the phone's Find a time card hands New event as it pushes it
  * (#7590): the template and the link, which no address carries. The
  * address carries its key (`?schedule=`). Read, not taken, as
  * `handEventFormPrefill` is, so a render twice over reads it twice; the
- * next Schedule replaces it, and the screen lets it go as it leaves.
+ * next one replaces it, and the screen lets it go as it leaves.
  */
 let handedSchedule: FindTimeSchedule | null = null;
 
@@ -71,7 +97,7 @@ export function handFindTimeSchedule(schedule: FindTimeSchedule | null): void {
   handedSchedule = schedule;
 }
 
-/** The handed Schedule, when it was handed under this key. */
+/** What was handed, when it was handed under this key. */
 export function handedFindTimeSchedule(
   key: string | null,
 ): FindTimeSchedule | null {

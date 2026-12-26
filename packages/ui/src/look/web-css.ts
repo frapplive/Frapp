@@ -31,6 +31,7 @@ const DECLARE: {
   left: (value) => `left: ${space(value)}`,
   right: (value) => `right: ${space(value)}`,
   flexDirection: (value) => `flex-direction: ${value}`,
+  flexWrap: (value) => `flex-wrap: ${value}`,
   flex: () => "flex: 1 1 0%",
   flexGrow: () => "flex-grow: 1",
   alignItems: (value) => `align-items: ${value}`,

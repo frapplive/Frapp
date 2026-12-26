@@ -254,7 +254,8 @@ export const FEATURE_EVENTS = {
   'album-created': { feature: 'chat', properties: [] },
   'album-photos-added': {
     feature: 'chat',
-    properties: ['upload_count', 'chat_count'],
+    // `limited`: the member was told only a locked channel's readers see the album.
+    properties: ['upload_count', 'chat_count', 'limited'],
   },
   // A channel's "Keep a photo album" switch (#6438): on or off, nothing else.
   'channel-album-set': { feature: 'chat', properties: ['following'] },

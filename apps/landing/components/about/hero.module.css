@@ -1,0 +1,78 @@
+.sunset {
+  --town: clamp(1100px, 100vw, 1440px);
+  position: relative;
+  isolation: isolate;
+  overflow: clip;
+  height: calc(var(--town) * 0.5 + 128px);
+  background: linear-gradient(#1d2a55, #4c3a72 32%, #a4536b 58%, #f0a070 78%);
+}
+.words {
+  max-width: 1440px;
+  margin: 0 auto;
+  padding: clamp(112px, 9vw, 134px) var(--site-gutter) 0;
+}
+.words h1 {
+  max-width: 12.5em;
+  font-size: clamp(38px, 4.2vw, 62px);
+  line-height: 1.07;
+  letter-spacing: -0.035em;
+}
+.words p {
+  max-width: 24em;
+}
+.button {
+  margin-top: 28px;
+}
+
+/* The banks, the wall and the path go on past the edges of the picture. */
+.town {
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  z-index: -1;
+  width: var(--town);
+  max-width: none;
+  height: auto;
+  overflow: visible;
+  translate: -50%;
+}
+.narrow {
+  display: none;
+}
+
+@media (max-width: 1199px) {
+  .from1200 {
+    display: none;
+  }
+}
+@media (max-width: 1099px) {
+  .from1100 {
+    display: none;
+  }
+}
+@media (max-width: 899px) {
+  .sunset {
+    --town: min(520px, max(100vw, 360px) * 1.103);
+    height: auto;
+    padding-bottom: calc(var(--town) * 1.163 - 74px);
+  }
+  .words {
+    max-width: calc(520px + 2 * var(--site-gutter));
+    padding-top: 104px;
+  }
+  .words h1,
+  .words p {
+    max-width: none;
+  }
+  .wide {
+    display: none;
+  }
+  .narrow {
+    display: block;
+  }
+}
+@media (max-width: 359px) {
+  .words h1 {
+    font-size: 33px;
+  }
+}

@@ -15,6 +15,7 @@
     "test:cov": "vitest run --coverage"
   },
   "dependencies": {
+    "@repo/house-scene": "*",
     "@repo/observability": "*",
     "@repo/theme": "*",
     "@repo/validation": "*",

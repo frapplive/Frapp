@@ -63,10 +63,10 @@ describe("ownFacts (R9bBeside, R9bPhones)", () => {
       ...words,
     });
     expect(facts.map((fact) => [fact.key, fact.value])).toEqual([
-      ["year", null],
+      ["phone", null],
       ["major", null],
       ["birthday", null],
-      ["phone", null],
+      ["year", null],
     ]);
   });
   it("draws the class without a typed number (#6529), and a birthday only you see", () => {
@@ -86,7 +86,7 @@ describe("ownFacts (R9bBeside, R9bPhones)", () => {
       value: "March 4",
       note: "Only you",
     });
-    expect(facts.at(-1)).toMatchObject({ key: "email", value: "a@b.edu" });
+    expect(facts[1]).toMatchObject({ key: "email", value: "a@b.edu" });
   });
   it("shows no address nobody can write to, as your card does", () => {
     const email = (address: string) =>

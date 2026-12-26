@@ -121,7 +121,7 @@ describe("Send later's times", () => {
   it("opens beside Send as a menu, not a sheet", async () => {
     await draw("times", vi.fn(), { beside: SEND });
     expect(rows()).toContain(SCHEDULE_COPY.inAnHour);
-    // A menu has no title line or glass X of a sheet's head.
+    // A menu has no title line or X of a sheet's head.
     expect(screenText(tree!).split("\n")[0]).not.toBe(SCHEDULE_COPY.sendLater);
   });
 
@@ -247,13 +247,13 @@ describe("a day and time of your own to be reminded at", () => {
     await remind("pick", onPick);
     const text = screenText(tree!).split("\n");
     expect(text[0]).toBe(REMINDER_WORDS.title);
-    expect(text[1]).toBe(CONTROL_WORDS.cancel);
     expect(text).toEqual(
       expect.arrayContaining([
         REMINDER_WORDS.day,
         "Sunday, November 15",
         REMINDER_WORDS.time,
         "9:00 AM",
+        CONTROL_WORDS.cancel,
       ]),
     );
     await act(async () => pressable(REMINDER_WORDS.set).props.onPress());

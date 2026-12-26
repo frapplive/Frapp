@@ -4,13 +4,20 @@ import Link from "next/link";
 import { Children, type ReactNode } from "react";
 import type { PaperBox } from "@repo/hooks/paper-box";
 import { cn } from "./cn";
-import { FOCUS_CLASS, FOCUS_INSIDE_CLASS } from "./focus";
+import { FOCUS_CLASS, FOCUS_ON_PAPER_CLASS, REACH_CLASS } from "./focus";
 import { ContextMenu, type MenuEntries } from "./menu";
 import { pressAttributes } from "./press-name";
 
 /** A thing cut from paper that is pressed: the paper is the button. */
 export const PAPER_CLASS =
   "fr:flex fr:flex-col fr:w-full fr:cursor-pointer fr:border-0 fr:bg-transparent fr:p-0 fr:text-left fr:text-inherit fr:no-underline fr:transition-opacity fr:active:opacity-pressed fr:aria-disabled:cursor-default";
+
+/** A press on a part of a sheet that isn't the whole of it: a face, a status, a chip. */
+export const PAPER_PART_CLASS = cn(
+  "fr:max-w-full fr:cursor-pointer fr:border-0 fr:bg-transparent fr:p-0 fr:text-left fr:font-sans fr:transition-opacity fr:active:opacity-pressed",
+  FOCUS_ON_PAPER_CLASS,
+  REACH_CLASS,
+);
 
 /** The ring round the one that is open beside the list. */
 export const PAPER_CURRENT_CLASS =
@@ -60,7 +67,9 @@ export function PressedPaper({
     "aria-label": label,
     className: cn(
       PAPER_CLASS,
-      part ? FOCUS_INSIDE_CLASS : cn("fr:h-full fr:rounded-group", FOCUS_CLASS),
+      part
+        ? FOCUS_ON_PAPER_CLASS
+        : cn("fr:h-full fr:rounded-group", FOCUS_CLASS),
       current && !part && PAPER_CURRENT_CLASS,
     ),
   };
@@ -108,7 +117,12 @@ export function BoxPress({
       aria-label={box.label}
       {...pressAttributes(box.track)}
       onClick={box.onPress}
-      className={cn(OVER_PAPER_CLASS, "fr:left-0", className, FOCUS_CLASS)}
+      className={cn(
+        OVER_PAPER_CLASS,
+        "fr:left-0",
+        className,
+        FOCUS_ON_PAPER_CLASS,
+      )}
     />
   );
 }

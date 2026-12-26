@@ -62,6 +62,7 @@ import {
   albumMadeLine,
   ARCHIVED_CHANNEL_LINE,
   ASK_COPY,
+  CHANNEL_ALBUM_WORDS,
   CONTROL_WORDS,
   COMPOSER_WORDS,
   CONVERSATION_MENU_WORDS,
@@ -257,6 +258,8 @@ const page = vi.hoisted(() => ({
   setDraftPicks: (() => undefined) as (picks: unknown) => void,
   /** What `useComposerMentions` answers: who `@` offers here. */
   mentions: { members: [], roles: [] } as unknown,
+  /** Who can read the conversation (`useConversationReaders`). */
+  readers: ["u1", "u2"],
   act: vi.fn(async () => undefined),
   react: vi.fn(async () => undefined),
   unreact: vi.fn(async () => undefined),
@@ -303,6 +306,8 @@ const page = vi.hoisted(() => ({
   albumAsked: [] as boolean[],
   keepAlbum: vi.fn(),
   albumDialog: null as null | {
+    channelId: string;
+    channelName: string;
     burst: { key: string; messageIds: string[] } | null;
     onMade: (album: { id: string; title: string }) => void;
   },
@@ -319,9 +324,32 @@ vi.mock("@tanstack/react-query", async (importOriginal) => {
     useQueryClient: () =>
       liveRoster.on
         ? real.useQueryClient()
-        : { refetchQueries: vi.fn(), setQueryData: page.setQueryData },
+        : {
+            refetchQueries: vi.fn(),
+            setQueryData: page.setQueryData,
+            // A made event's form reads its card here (`useFindTimeTaken`).
+            getQueryCache: () => ({ subscribe: () => () => undefined }),
+            getQueryData: () => undefined,
+          },
   };
 });
+// Make the event reads the client for a press before the readers are known
+// (`use-find-time-schedule.hook.spec`), which none here is.
+vi.mock(
+  "../../../../packages/hooks/src/use-frapp-client",
+  async (importOriginal) => {
+    const real =
+      await importOriginal<
+        typeof import("../../../../packages/hooks/src/use-frapp-client")
+      >();
+    return {
+      ...real,
+      useFrappClient: () => (liveRoster.on ? real.useFrappClient() : {}),
+      useActiveChapterId: () =>
+        liveRoster.on ? real.useActiveChapterId() : null,
+    };
+  },
+);
 // `useNotificationLevel` and the rename form (`useNameConversationForm`) read
 // these inside `@repo/hooks`, so they are mocked where they import them from.
 vi.mock("@repo/hooks/use-chat", async (importOriginal) => ({
@@ -549,6 +577,7 @@ vi.mock("@repo/hooks", async (importOriginal) => {
     }),
     useRemindMe: () => vi.fn(),
     useChannelMembers: () => ({ data: [{ user_id: "u1" }, { user_id: "u2" }] }),
+    useConversationReaders: () => page.readers,
     useCategories: () => ({ data: [] }),
     useChannelUnreadCounts: () => ({ data: page.unread, isError: false }),
     useComposerHold: () => page.hold,
@@ -1270,6 +1299,25 @@ describe("a channel's three dots (#7899)", () => {
     page.permissions = [];
     render(<Conversation channel={CHANNEL} />);
     expect(menuEntries(await open())).toEqual(MEMBER_ROWS);
+  });
+
+  it("opens the channel's photo album, for a member of a locked channel too (#6438)", async () => {
+    page.permissions = [];
+    render(
+      <Conversation
+        channel={{ ...CHANNEL, type: "PRIVATE", photo_album_id: "al1" }}
+      />,
+    );
+    const menu = await open();
+    expect(menuEntries(menu)).toEqual([
+      ...MEMBER_ROWS.slice(0, 2),
+      CHANNEL_ALBUM_WORDS.open,
+      ...MEMBER_ROWS.slice(2),
+    ]);
+    await userEvent.click(
+      within(menu).getByRole("menuitem", { name: CHANNEL_ALBUM_WORDS.open }),
+    );
+    expect(page.push).toHaveBeenCalledWith("/photos?album=al1");
   });
 
   it("starts with Ask Frapp Intelligence for a member who has it, about this channel (#8548)", async () => {
@@ -2563,7 +2611,7 @@ describe("answering a card", () => {
     const kit = page.kit as RowKit;
     kit.act?.(message("m2"), "vote", { option_id: "a" });
     expect(page.act).toHaveBeenCalledWith("m2", "vote", { option_id: "a" });
-    expect(kit.memberCount).toBe(2);
+    expect(kit.readerIds).toBe(page.readers);
     expect((page.threadTools as ThreadTools).act).toBe(page.act);
   });
 
@@ -3703,7 +3751,7 @@ describe("the album offer after a burst of your own photos (#6462)", () => {
     return offer && offer.anchorId === message.id ? offer.kit : null;
   };
 
-  it("is offered under the last message of the burst, in an open channel that keeps no album", () => {
+  it("is offered under the last message of the burst, in a channel that keeps no album", () => {
     const first = photos(2);
     const last = photos(2, soon(2));
     page.messages = [message("m1"), first, last];
@@ -3716,6 +3764,22 @@ describe("the album offer after a burst of your own photos (#6462)", () => {
     expect(offerOf(last)?.onKeep).toBeNull();
   });
 
+  it("is offered in a locked channel too, whose name the dialog says who will see it by", () => {
+    const last = photos(4);
+    page.messages = [last];
+    page.album = { ...OPEN, open: false };
+    render(
+      <Conversation channel={{ ...CHANNEL, name: "exec", type: "PRIVATE" }} />,
+    );
+    expect(offerOf(last)).not.toBeNull();
+    act(() => offerOf(last)?.onMake());
+    expect(page.albumDialog).toMatchObject({
+      channelId: "c1",
+      channelName: "exec",
+      burst: { messageIds: [last.id] },
+    });
+  });
+
   it("reads the channel's album only once there is a burst", () => {
     page.messages = [message("m1"), photos(3)];
     page.album = OPEN;
@@ -3725,7 +3789,6 @@ describe("the album offer after a burst of your own photos (#6462)", () => {
 
   it.each([
     ["already keeps an album", { ...OPEN, following: true }],
-    ["isn't open to the whole chapter", { ...OPEN, open: false }],
     ["can't keep an album", { ...OPEN, can_keep: false }],
     ["hasn't answered yet", undefined],
     // The row kept from the channel left, while this one's is read.
@@ -3741,12 +3804,17 @@ describe("the album offer after a burst of your own photos (#6462)", () => {
     expect(offerOf(last)).toBeNull();
   });
 
-  it("offers nothing in a direct conversation, and never asks", () => {
+  it.each([
+    ["a direct conversation", DIRECT],
+    ["a group conversation", GROUP],
+    ["the audit log", { ...CHANNEL, is_audit_log: true }],
+  ])("offers nothing in %s, and never asks", (_where, channel) => {
     const last = photos(4);
     page.messages = [last];
-    page.album = { ...OPEN, channel_id: "d1" };
-    render(<Conversation channel={DIRECT} />);
+    page.album = { ...OPEN, channel_id: channel.id };
+    render(<Conversation channel={channel} />);
     expect(offerOf(last)).toBeNull();
+    expect(page.albumAsked.length).toBeGreaterThan(0);
     expect(page.albumAsked.every((asked) => !asked)).toBe(true);
   });
 
@@ -4027,7 +4095,7 @@ describe("who moved in, in the chapter's default channel (#6560)", () => {
   });
 });
 
-describe("closing a card early and Find a time's Schedule (#7590)", () => {
+describe("closing a card early and Find a time's Make the event (#7590)", () => {
   const card = (
     kind: "signup" | "find_time",
     sender: string,
@@ -4170,6 +4238,20 @@ describe("closing a card early and Find a time's Schedule (#7590)", () => {
       eventId: "ev-1",
     });
     expect(screen.queryByText("new event")).toBeNull();
+  });
+
+  it("invites the people in a group, and nobody else (#9181)", () => {
+    render(<Conversation channel={GROUP} />);
+    act(() =>
+      (page.kit as RowKit).scheduleFindTime!(card("find_time", "u1"), "o1"),
+    );
+    const { template } = page.eventPane as {
+      template: { draft: { attendance: object } };
+    };
+    expect(template.draft.attendance).toMatchObject({
+      everyone: "not_invited",
+      people: { u1: "optional", u2: "optional" },
+    });
   });
 
   it("says the event stands unlinked when its answer lost the id", () => {

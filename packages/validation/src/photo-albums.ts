@@ -9,8 +9,20 @@ import { MAX_UPLOAD_LABEL } from "./upload-allowlists";
 /** Longest album title, in characters (the `photo_albums_title_len` check). */
 export const ALBUM_TITLE_MAX_LENGTH = 80;
 
-/** Most photos one album holds, shown or not. */
+/** Most photos an album filled by hand holds; one a channel keeps holds all of its photos. */
 export const ALBUM_PHOTOS_MAX = 500;
+
+/** Most photos one read of an album returns, and what it returns unasked. */
+export const ALBUM_PAGE_MAX = 500;
+
+/**
+ * Photos the apps ask an album for first, and then at a time. Both end on a
+ * whole repeat of the grid on web and the phone (15 photos and 9:
+ * `albumBlocks` in `@repo/hooks/album-look`), so a page that lands moves
+ * no photo already drawn.
+ */
+export const ALBUM_FIRST_PAGE = 90;
+export const ALBUM_NEXT_PAGE = 450;
 
 /** Most photos one add sends: a multi-select of uploads plus channel picks. */
 export const ALBUM_ADD_MAX = 50;
@@ -34,7 +46,7 @@ export const PHOTOS_COPY = {
   takePhoto: "Take photo",
   fromChannel: "Channel",
   pickChannel: "Pick a channel",
-  noChannels: "No channel the whole chapter can read has photos to pull yet.",
+  noChannels: "No channels with photos yet.",
   noChannelPhotos: "No photos in this channel yet.",
   rename: "Rename",
   changeCover: "Change cover",
@@ -57,11 +69,17 @@ export const PHOTOS_COPY = {
   /** What a screen reader hears while the albums, or one album, load. */
   loadingAlbums: "Loading albums",
   loadingAlbum: "Loading album",
+  loadingPhoto: "Loading photo",
   albumLoadFailed: "Couldn't load this album",
-  albumGone: "This album was deleted.",
+  /** Further down an album than has been read. */
+  morePhotosFailed: "Couldn't load more photos.",
+  /** Deleted, or not the reader's to see: the two look the same to them. */
+  albumGone: "This album isn't available.",
   uploading: "Uploading",
   findChannel: "Find a channel",
   pickCover: "Pick a photo for the cover.",
+  /** Over the new cover, before Make cover: it is dragged to where it's held. */
+  dragCover: "Drag to move",
   channelPhotosLoadFailed: "Couldn't load this channel's photos.",
   tooMany: `Up to ${ALBUM_ADD_MAX} photos at a time.`,
   skipped: `Some photos weren't added. Photos can be JPEG, PNG, GIF or WebP, up to ${MAX_UPLOAD_LABEL}.`,
@@ -91,10 +109,38 @@ export function photosFailure(what: string, detail: string): string {
   return `${what} ${detail}`;
 }
 
-/** "1 photo", "12 photos". */
+/** "1 photo", "12 photos", "2,432 photos". */
 export function photoCountLabel(count: number): string {
-  return `${count} ${count === 1 ? "photo" : "photos"}`;
+  return `${count.toLocaleString()} ${count === 1 ? "photo" : "photos"}`;
 }
+
+/** The lock beside an album's name: whose album it is. */
+export function albumLockWord(channelName: string): string {
+  return `Only people in ${channelName}`;
+}
+
+/** The faces on an album, for a screen reader: "Photos from 36 people". */
+export function albumPeopleLabel(count: number): string {
+  return `Photos from ${count.toLocaleString()} ${count === 1 ? "person" : "people"}`;
+}
+
+/**
+ * Who will see photos picked from a locked channel, said before they are
+ * added (`albumAudience` in `@repo/hooks/album-audience` picks the line).
+ */
+export const ALBUM_AUDIENCE_LINES = {
+  /** A new album, which takes the channel's access. */
+  album: (channelName: string) =>
+    `Only people in ${channelName} will see this album.`,
+  /** An album more people see: every photo picked is the channel's. */
+  these: (channelName: string) =>
+    `Only people in ${channelName} will see these.`,
+  /** The same, with others picked beside the channel's. */
+  its: (channelName: string) =>
+    `Only people in ${channelName} will see its photos.`,
+  /** Picked from more than one locked channel. */
+  each: "Only people in each channel will see its photos.",
+} as const;
 
 /** "Search 6 albums": Photos' search field says what it searches. */
 export function searchAlbumsLabel(count: number): string {

@@ -6,8 +6,7 @@ import type { Starts } from "./start-link";
 
 /**
  * Every page of the site: the nav, the page, and its ending. `ending` is the
- * closing band with the founding offer, the band without it (for a page that
- * already states the offer), the footer alone, or a page's own ending.
+ * closing band with the founding offer, the footer alone, or a page's own.
  *
  * `boards` pages are the ones still drawn as two fixed compositions
  * (`app/site.css`, `.page`). Home reflows, so it stands outside that frame, as
@@ -21,7 +20,7 @@ export function SiteShell({
   mark,
 }: {
   children: React.ReactNode;
-  ending?: "closing" | "closing-no-offer" | "footer" | React.ReactElement;
+  ending?: "closing" | "footer" | React.ReactElement;
   boards?: boolean;
   /** What the nav's button starts. */
   starts?: Starts;
@@ -47,7 +46,7 @@ export function SiteShell({
       ) : ending === "footer" ? (
         <FooterOnly />
       ) : (
-        <ClosingBand offer={ending === "closing"} />
+        <ClosingBand />
       )}
     </div>
   );

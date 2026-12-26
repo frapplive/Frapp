@@ -5,7 +5,6 @@ import {
   useContext,
   useImperativeHandle,
   useRef,
-  type ComponentPropsWithoutRef,
   type ComponentPropsWithRef,
 } from "react";
 import { MainActionPlace } from "@repo/hooks/main-action";
@@ -74,22 +73,6 @@ export function usePaneEdge(): string {
   return PANE_EDGE_CLASSES[usePaneWidth()];
 }
 
-/**
- * The same edge as a negative margin, for something that bleeds to the
- * pane's sides from inside its body: a profile's photo.
- */
-const PANE_BLEED_CLASSES = {
-  fill: "fr:-mx-pane-pad",
-  narrow: "fr:-mx-pane-pad",
-  list: "fr:-mx-pane-pad",
-  side: "fr:-mx-side-pane-pad",
-} as const satisfies Record<PaneWidth, string>;
-
-/** The pane's edge as a bleed, for the pane this is in. */
-export function usePaneBleed(): string {
-  return PANE_BLEED_CLASSES[usePaneWidth()];
-}
-
 export function Pane({
   width = "fill",
   hidden = false,
@@ -136,8 +119,9 @@ export function PaneBody({
   className,
   keep,
   tight = false,
+  ref,
   ...props
-}: ComponentPropsWithoutRef<"div"> & {
+}: ComponentPropsWithRef<"div"> & {
   keep?: string;
   /**
    * Its rows need the room, in a pane too narrow for its own edge: they take
@@ -148,6 +132,7 @@ export function PaneBody({
   const own = usePaneEdge();
   const edgeClass = tight ? PANE_EDGE_CLASSES.side : own;
   const box = useRef<HTMLDivElement>(null);
+  useImperativeHandle(ref, () => box.current!, []);
   useKeptScroll(box, keep);
   return (
     <div

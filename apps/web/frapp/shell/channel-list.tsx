@@ -115,6 +115,7 @@ type ListedChannel = {
   name: string;
   type: string;
   category_id?: string | null;
+  photo_album_id?: string | null;
   hidden?: boolean;
   is_default?: boolean;
   can_post?: boolean;

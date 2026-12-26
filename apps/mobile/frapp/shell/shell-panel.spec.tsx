@@ -469,7 +469,7 @@ describe("the bar's open panel", () => {
     await press("Spring banquet");
     expect(onOpen.mock.calls).toEqual([["/event?id=e1"]]);
     await press("Jordan Banquet");
-    expect(onOpen.mock.calls.at(-1)).toEqual(["/directory?member=u2"]);
+    expect(onOpen.mock.calls.at(-1)).toEqual(["/member?member=u2"]);
     await press("banquet-planning");
     expect(onOpen.mock.calls.at(-1)).toEqual(["/channel?channel=ch2"]);
     await press("Banquet RSVP deadline");
@@ -662,11 +662,13 @@ describe("the bar's open panel", () => {
     expect(onOpen).toHaveBeenCalledWith("/settings-page?page=notifications");
   });
 
-  it("finds no setting for a council, whose few are on the web", async () => {
+  it("finds your own settings in a council's space, and none of a chapter's", async () => {
     state.chapter = { ...state.chapter, kind: "council" };
     await draw();
     await type("quiet hours");
-    expect(names()).not.toContain(SEARCH_WORDS.settings);
+    expect(screenText(tree!)).toContain("Quiet hours");
+    await type("document types");
+    expect(screenText(tree!)).not.toContain("Document types");
   });
 
   it("never sends a council's words to the chapter's search", async () => {

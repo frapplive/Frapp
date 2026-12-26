@@ -38,7 +38,7 @@ const REASONS = AI_REPORT_REASONS.map((reason) => ({
  * member wants, and before Send exactly what goes with it, who reads it and
  * for how long, because this is the one place Frapp keeps AI text. It can't
  * be closed while the report is out: closing would throw it away. Like
- * every form sheet, Send sits at its foot and Cancel after its title, and
+ * every form sheet, Cancel and Send are at its foot, and
  * Cancel, a tap outside or a drag asks first once a reason or a note is
  * set.
  */
@@ -106,7 +106,9 @@ export function ReportAnswerSheet({
     <Sheet
       open
       onClose={onClose}
-      title={AI_REPORT_COPY.titles[subject]}
+      title={AI_REPORT_COPY.prompt}
+      meta={AI_REPORT_COPY.who_reads}
+      track={AI_REPORT_COPY.titles[subject]}
       changed={reason !== initialReason || note.trim().length > 0}
       busy={report.isPending}
       commit={{
@@ -117,8 +119,6 @@ export function ReportAnswerSheet({
       }}
     >
       <View style={styles.body}>
-        <Text style={styles.line}>{AI_REPORT_COPY.who_reads}</Text>
-        <Text style={styles.prompt}>{AI_REPORT_COPY.prompt}</Text>
         <PickerList
           inline
           label={AI_REPORT_COPY.prompt}
@@ -143,8 +143,6 @@ export function ReportAnswerSheet({
 }
 
 const styles = StyleSheet.create({
-  body: { gap: space[3], paddingBottom: space[2] },
-  line: { ...text("label"), color: color.textMuted },
-  prompt: { ...text("body", "semibold"), color: color.text },
+  body: { gap: space[5], paddingBottom: space[2] },
   attached: { ...text("meta"), color: color.textMuted, minHeight: space[10] },
 });

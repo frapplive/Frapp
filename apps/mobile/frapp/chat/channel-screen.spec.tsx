@@ -79,9 +79,11 @@ const state = vi.hoisted(() => ({
   markUnread: vi.fn(),
   copied: [] as string[],
   copiedPhotos: [] as unknown[],
-  /** The channel's members `useChannelMembers` read, and whether it ran. */
-  members: undefined as unknown[] | undefined,
-  membersEnabled: [] as boolean[],
+  /** Who can read the conversation (`useConversationReaders`). */
+  readers: null as string[] | null,
+  makeEvent: vi.fn(),
+  /** Whom a card's Make the event is for (`find-time-schedule-screen.spec`). */
+  makesEventFor: null as null | { channel: object; readers: string[] | null },
   /** The kit each card was drawn with (`MessageCard` is stood in for). */
   cardKits: [] as Array<Record<string, unknown>>,
   /** What a card asks when it opens (`useShowFromTop`). */
@@ -395,6 +397,12 @@ vi.mock("@repo/hooks/use-chapters", async () => ({
   )),
   useCurrentChapter: () => ({ data: undefined }),
 }));
+vi.mock("./find-time-schedule", () => ({
+  useOpenFindTimeSchedule: (channel: object, readers: string[] | null) => {
+    state.makesEventFor = { channel, readers };
+    return state.makeEvent;
+  },
+}));
 vi.mock("@repo/hooks", async () => {
   const members = await import("@repo/hooks/use-members");
   const { FrappClientProvider } =
@@ -538,12 +546,8 @@ vi.mock("@repo/hooks", async () => {
     useRosterCatchUp: members.useRosterCatchUp,
     useMemberDisplayNames: members.useMemberDisplayNames,
     useChapterRoster: () => ({ data: [] }),
-    useChannelMembers: (_id: string, options?: { enabled?: boolean }) => {
-      // Only the screen's own count read passes options; the composer's `@`
-      // reads titles from the same list (as web's does), and isn't counted.
-      if (options) state.membersEnabled.push(options.enabled ?? true);
-      return { data: state.members };
-    },
+    useChannelMembers: () => ({ data: undefined }),
+    useConversationReaders: () => state.readers,
     useMentionPickerSources: () => ({
       members: state.pickerMembers,
       roles: [],
@@ -697,6 +701,7 @@ const albumState = vi.hoisted(() => ({
   >(),
   dialog: null as null | {
     channelId: string;
+    channelName: string;
     burst: { key: string; messageIds: readonly string[] } | null;
     onClose: () => void;
     onMade: (album: { id: string; title: string }) => void;
@@ -819,7 +824,7 @@ import {
   DELETE_MESSAGE_CONFIRM_TITLE,
 } from "@repo/chat-core/message-actions";
 import {
-  REPORT_FORM_TITLE,
+  REPORT_FORM_PROMPT,
   REPORT_REASON_OPTIONS,
   REPORT_SEND_LABEL,
   REPORT_SENT_TITLE,
@@ -881,6 +886,7 @@ import {
   ALBUM_OFFER_WORDS,
   ASK_COPY as ASK_ROW_COPY,
   albumMadeLine,
+  CHANNEL_ALBUM_WORDS,
   channelAlbumLine,
 } from "@repo/validation";
 import { albumPath, askThreadPath } from "@/frapp/shell/places";
@@ -1034,8 +1040,7 @@ describe("a channel on the phone", () => {
     state.chapterDefault = undefined;
     state.pickerMembers = [];
     state.pinnedIds = new Set();
-    state.members = undefined;
-    state.membersEnabled = [];
+    state.readers = null;
     state.cardKits = [];
     state.attachments = {};
     state.savedPhotos = [];
@@ -1823,12 +1828,18 @@ describe("a channel on the phone", () => {
       expect(state.scrolledTo).toEqual([card.id]);
     });
 
-    it("sends a vote through the channel's own act, and counts its readers", async () => {
-      state.members = [{}, {}, {}];
+    it("sends a vote through the channel's own act, and hands the cards its readers", async () => {
+      state.readers = ["u1", "u2", "u3"];
       withPoll();
       await draw();
       const kit = lastKit();
-      expect(kit.memberCount).toBe(3);
+      expect(kit.readerIds).toBe(state.readers);
+      // Make the event invites the same people (#9181).
+      expect(kit.scheduleFindTime).toBe(state.makeEvent);
+      expect(state.makesEventFor).toMatchObject({
+        channel: { id: "ch1" },
+        readers: state.readers,
+      });
       const poll = (state.chat.messages as ChatMessage[]).at(-1)!;
       (kit.act as (m: ChatMessage, t: string, p: object) => void)(
         poll,
@@ -1870,24 +1881,6 @@ describe("a channel on the phone", () => {
       withPoll();
       await draw();
       expect(lastKit().act).toBeNull();
-    });
-
-    it("counts a direct conversation's own people, without reading members", async () => {
-      state.channels = [
-        {
-          id: "ch1",
-          name: "Sam",
-          type: "DM",
-          can_post: true,
-          member_ids: ["u1", "u2"],
-        },
-      ];
-      state.members = [{}, {}, {}, {}];
-      withPoll();
-      await draw();
-      expect(lastKit().memberCount).toBe(2);
-      expect(state.membersEnabled.length).toBeGreaterThan(0);
-      expect(state.membersEnabled.every((on) => on === false)).toBe(true);
     });
 
     it("says when a vote didn't go through, once", async () => {
@@ -2981,7 +2974,7 @@ describe("a channel on the phone", () => {
       await draw();
       await holdOn("Who's driving Friday?");
       await press(MESSAGE_MENU_WORDS.report);
-      expect(screenText(tree!)).toContain(REPORT_FORM_TITLE);
+      expect(screenText(tree!)).toContain(REPORT_FORM_PROMPT);
       const reason = REPORT_REASON_OPTIONS[0]!;
       await press(reason.label);
       await press(REPORT_SEND_LABEL);
@@ -2992,7 +2985,7 @@ describe("a channel on the phone", () => {
       expect(
         state.toasts.some((line) => line.startsWith(REPORT_SENT_TITLE)),
       ).toBe(true);
-      expect(screenText(tree!)).not.toContain(REPORT_FORM_TITLE);
+      expect(screenText(tree!)).not.toContain(REPORT_FORM_PROMPT);
     });
 
     it("closes the keyboard on a tap on a message, as the list did", async () => {
@@ -3624,7 +3617,7 @@ describe("a channel on the phone", () => {
       await draw();
       await holdOn("Who's driving Friday?");
       await press(MESSAGE_MENU_WORDS.forward);
-      // The sheet's glass X.
+      // The sheet's X.
       await press(CONTROL_WORDS.close);
       expect(screenText(tree!)).not.toContain(FORWARD_SHEET_TITLE);
       expect(strip()).toHaveLength(0);
@@ -4924,6 +4917,24 @@ describe("a channel on the phone", () => {
       ]);
     });
 
+    it("opens the album the channel keeps from its More (#6438)", async () => {
+      state.channels = [
+        {
+          id: "ch1",
+          name: "general",
+          type: "TEXT",
+          can_post: true,
+          photo_album_id: "album-1",
+        },
+      ];
+      await draw();
+      await openChannelMore();
+      await press(CHANNEL_ALBUM_WORDS.open);
+      expect(expoRouter.useRouter().push).toHaveBeenCalledWith(
+        albumPath("album-1"),
+      );
+    });
+
     it("gives an officer Edit channel in place of details, and Delete last (#7899)", async () => {
       state.permissions = ["channels:manage", "channels:create"];
       await draw();
@@ -5314,6 +5325,15 @@ describe("a channel on the phone", () => {
       ];
       await draw();
       expect(offerLines()).toHaveLength(0);
+    });
+
+    it("offers it in a locked channel too, and hands the dialog the channel's name", async () => {
+      albumState.album = { ...OPEN, open: false };
+      await draw();
+      expect(offerLines()).toHaveLength(1);
+      await press(ALBUM_OFFER_WORDS.make);
+      expect(albumState.dialog?.burst?.messageIds).toEqual([first.id, last.id]);
+      expect(albumState.dialog?.channelName).toBe("general");
     });
 
     it("dismissing takes it down for good", async () => {

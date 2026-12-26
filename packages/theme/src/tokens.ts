@@ -85,11 +85,6 @@ export const color = {
    */
   controlEdge: "rgba(255, 255, 255, 0.36)",
   /**
-   * The grabber at the top of a phone sheet: a fill, not a control's edge,
-   * so it keeps the boards' quiet white at .26.
-   */
-  sheetGrabber: "rgba(255, 255, 255, 0.26)",
-  /**
    * The ring of an empty check or radio, and a composer's edge while a file
    * is held over it or Ask's is typed in.
    */
@@ -149,6 +144,8 @@ export const color = {
   text: "#f5f5f5",
   /** Meta lines, section titles, quiet labels. */
   textMuted: "rgba(255, 255, 255, 0.66)",
+  /** The same over a photo's dark foot (`coverShade`), which is never as dark. */
+  textOnPhoto: "rgba(255, 255, 255, 0.78)",
   /** Placeholders, counts, timestamps. */
   textFaint: "rgba(255, 255, 255, 0.52)",
   /** Something that cannot be used: a day the date picker won't take, a disabled label. */
@@ -163,6 +160,14 @@ export const color = {
   warnWash: "rgba(242, 192, 99, 0.1)",
   warnEdge: "rgba(242, 192, 99, 0.34)",
   badWash: "rgba(255, 156, 156, 0.1)",
+  /**
+   * A small round button that holds an answer: yes, if needed, no (#9181).
+   * Stronger than the washes, which fill something wider: at 32 across a wash
+   * reads as the button at rest.
+   */
+  okHeld: "rgba(75, 194, 98, 0.24)",
+  warnHeld: "rgba(242, 192, 99, 0.2)",
+  plainHeld: "rgba(255, 255, 255, 0.2)",
   badEdge: "rgba(255, 156, 156, 0.34)",
 
   /** The one main action on a screen, and the unread count. */
@@ -413,6 +418,8 @@ export const size = {
   /** A pane's header, and the compact one over a file or a thread. */
   paneHeader: 68,
   paneHeaderCompact: 56,
+  /** An album's cover, across the top of its pane and under its header (web). */
+  albumCover: 400,
   /**
    * The least a pane header's title is given, about six letters: the
    * controls fold, and at a phone's width go behind one "...", before the
@@ -543,15 +550,12 @@ export const size = {
   barControl: 46,
   /** The picture beside a phone page's name. */
   pagePicture: 104,
-  /** The grab handle at the top of a phone sheet. */
-  grabWidth: 40,
-  grabHeight: 4,
   /** Progress drawn in parts: how thick each part is. */
   stepDashHeight: 4,
   /** The chapter's mark at the top of its page on the phone. */
   markLarge: 56,
-  /** The widest a dialog gets on a phone. */
-  dialogPhone: 320,
+  /** The widest a few words standing alone get (the desktop's offline page). */
+  aloneWidth: 320,
 
   /** A sidebar row, and a row in the channel list (the dense one). */
   navRow: 40,
@@ -610,21 +614,17 @@ export const size = {
   face: 28,
   faceMedium: 36,
   faceLarge: 40,
+  /** Whose name card it is, before their name (`packages/ui/src/name-card`). */
+  faceCard: 76,
   /**
-   * Your photo atop your own Profile when it can't fill the top as a poster
-   * (no photo): big enough to be the page's subject (Paul, 2026-12-14).
+   * A person in a row of them, and the room each has: atop the phone's Chat,
+   * and with their office under their name (`packages/ui/src/person`).
    */
-  facePortrait: 128,
-  /**
-   * A member's face on their card (the web popout, the phone's sheet), half
-   * over the band in their title's colour (#3726 follow-up, 2026-12-17),
-   * made smaller with the band when the card was shortened (Paul,
-   * 2026-12-17: "could we make these shorter?").
-   */
-  faceCard: 64,
-  /** A person in the row of them atop the phone's Chat, and the room each has. */
   faceStrip: 56,
   stripPerson: 72,
+  person: 88,
+  /** A fact's label, beside its value (`packages/ui/src/fact`). */
+  factLabel: 108,
   /** Whose name a page is showing a whole room, over it (`displayStage`). */
   faceStage: 84,
   /**
@@ -633,8 +633,6 @@ export const size = {
    * name stay where they are when a vote closes and the next one opens.
    */
   stageFoot: 200,
-  /** The band in a member's title colour atop their card, behind the face. */
-  cardBand: 56,
   /** The chapter's mark in the sidebar. */
   mark: 30,
   /**
@@ -758,6 +756,8 @@ export const size = {
    */
   note: 68,
   noteSquare: 142,
+  /** One of the four statuses you pick from (the phone's Status). */
+  statusChoice: 92,
   /**
    * A tile on the phone's Chapter tab: a square one with its picture, a wide
    * one, a wide one with only words, and a square one with nothing in it yet,
@@ -813,8 +813,6 @@ export const radius = {
    * corner in every set (Paul, 2026-12-14). Not in `shapeSets`.
    */
   hoverWord: 4,
-  /** The top of a phone sheet. */
-  sheet: 30,
   /** The phone's bar, at two rows and grown open; one row is round. */
   drop: 34,
   /**
@@ -900,10 +898,21 @@ export const container = {
    * each one four letters.
    */
   propertyFold: 300,
+  /**
+   * A Find a time card puts a time's three answers under it below this: a
+   * conversation squeezed between the list and an open pane, where beside
+   * them the day was cut to a word a line.
+   */
+  answersFold: 240,
   /** A ticket: a long name fits on one line from here. */
   ticketWide: 560,
   /** A ticket too narrow for its picture beside its words. */
   ticketNarrow: 300,
+  /**
+   * Photos puts four covers to a line and an album six photos from this wide,
+   * and the phone's two and three in a narrower pane.
+   */
+  photosWide: 560,
 } as const;
 
 /**
@@ -1287,11 +1296,6 @@ export const shadow = {
   float: { y: 18, blur: 50, color: "rgba(0, 0, 0, 0.55)" },
   /** A dialog. */
   dialog: { y: 30, blur: 90, color: "rgba(0, 0, 0, 0.6)" },
-  /**
-   * A phone sheet: it rises from the bottom, so its shadow falls upward,
-   * over the dim.
-   */
-  sheet: { y: -16, blur: 44, color: "rgba(0, 0, 0, 0.5)" },
   /** A card waiting in the composer's box, lifted off it (#8187). */
   cardWaiting: { y: 14, blur: 34, color: "rgba(0, 0, 0, 0.55)" },
   /**
@@ -1311,8 +1315,7 @@ export type ShadowToken = keyof typeof shadow;
  * - `onPage`: a menu, a popover, a bubble beside its control, a toast, over
  *   the live page.
  *
- * Each is a fill, an edge and the shadow it casts (a phone sheet casts its
- * own, `sheet`, upward). A lifted layer also catches light along its top
+ * Each is a fill, an edge and the shadow it casts. A lifted layer also catches light along its top
  * edge: `liftShine`, a 1px line inside it (Paul, 2026-12-17: the Send in
  * chat sheet's "surface color and pop"). Every floating layer reads these
  * (the overlay kit, and web's Find and a file's toolbar, which float on
@@ -1333,7 +1336,6 @@ export type LiftLevel = keyof typeof lift;
 /** The light along a lifted layer's top edge. */
 export const liftShine = "rgba(255, 255, 255, 0.09)";
 
-/** Stacking order, bottom to top. */
 /**
  * The dark that goes with the words over the house, on the screens before the
  * app, while they move. The picture has one of its own, which comes after them.
@@ -1348,6 +1350,32 @@ export const startShade = {
   words: 0.86,
 } as const;
 
+/**
+ * The ground laid over an album's cover, so its name reads on any photo, a
+ * white one too: how dark it is, from the shade's top (0) to its foot (1).
+ * `tile` is an album on Photos; `poster` the cover an album opens with, gone
+ * into the page at its foot; `header` what stays behind the header on web,
+ * twice its height, while the cover slides up under it.
+ */
+export const coverShade = {
+  tile: [
+    { at: 0.4, dark: 0 },
+    { at: 0.76, dark: 0.62 },
+    { at: 1, dark: 0.86 },
+  ],
+  poster: [
+    { at: 0.4, dark: 0 },
+    { at: 0.7, dark: 0.64 },
+    { at: 1, dark: 1 },
+  ],
+  header: [
+    { at: 0, dark: 0.8 },
+    { at: 0.35, dark: 0.76 },
+    { at: 1, dark: 0 },
+  ],
+} as const;
+
+/** Stacking order, bottom to top. */
 export const layer = {
   /** Behind everything in the window: the wash. */
   wash: -1,
@@ -1401,6 +1429,12 @@ export const opacity = {
    * while the next answer is on its way (Find your chapter, #3436).
    */
   inFlight: 0.6,
+  /**
+   * While an album's new cover is dragged into place: its name, still there to
+   * see how the two sit together, and the photos under it.
+   */
+  framedName: 0.45,
+  framedRest: 0.28,
 } as const;
 
 export type OpacityToken = keyof typeof opacity;

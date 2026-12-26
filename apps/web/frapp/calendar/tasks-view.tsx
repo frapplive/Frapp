@@ -46,7 +46,7 @@ import { useElementWidth } from "../ui/element-width";
 import { EmojiText } from "../ui/emoji";
 import { EmptyPlace } from "../ui/empty-place";
 import { Face, FaceStack } from "../ui/face";
-import { FOCUS_CLASS, FOCUS_INSIDE_CLASS } from "../ui/focus";
+import { FOCUS_ON_PAPER_CLASS } from "../ui/focus";
 import { HoverWord } from "../ui/hover-word";
 import {
   BoxPress,
@@ -303,7 +303,7 @@ function PadSection({ section, at, scope, ticks }: InBlock) {
           type="button"
           {...pressAttributes("tasks-view: show fewer")}
           onClick={more.toggle}
-          className={cn(PAPER_CLASS, "fr:min-h-touch", FOCUS_INSIDE_CLASS)}
+          className={cn(PAPER_CLASS, "fr:min-h-touch", FOCUS_ON_PAPER_CLASS)}
         >
           <PadMore>{more.label}</PadMore>
         </button>
@@ -497,7 +497,7 @@ function ClaimPress({
           className={cn(
             OVER_PAPER_CLASS,
             "fr:inset-x-3.5 fr:bottom-3.5 fr:h-10 fr:rounded-control fr:aria-disabled:cursor-default",
-            FOCUS_CLASS,
+            FOCUS_ON_PAPER_CLASS,
           )}
         />
       </HoverWord>

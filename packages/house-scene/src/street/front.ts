@@ -10,6 +10,7 @@ import { porchPosts } from "./garden";
 import { flag } from "./flag";
 import { doorLights } from "./door-lights";
 import { rattled } from "./rattle";
+import { isOn } from "./waking";
 
 /** The windows, as places on the front: across, down, wide, high. */
 const WINDOWS = [
@@ -29,10 +30,12 @@ const WINDOWS = [
   [291.5, 166, 17, 32],
   [207.5, 166, 13, 32],
 ] as const;
+/** Where the first of them is across, and the last. */
+const ALONG = [51.5, 291.5] as const;
 /** Windows with people in them. */
-const COMPANY = new Set([5, 6, 12]);
+const COMPANY = [5, 6, 12];
 /** Dark ones: a house with everyone's lights on looks like a drawing of one. */
-const DARK = { frapp: new Set([4, 9]), theirs: new Set([4]) };
+const DARK = { frapp: [4, 9], theirs: [4] };
 export const COLUMNS = { at: [126.5, 157.5, 195.5, 226.5], width: 7.4, z: -18 };
 const BUSHES = [48, 72, 98, 262, 288, 312];
 const PORCH = 221.6;
@@ -211,16 +214,17 @@ export function house(parts: Parts): void {
       ctx.restore();
     }),
   );
-  stage.plane(-19, () =>
-    stage.glow(
-      180,
-      150,
-      86,
-      "rgba(255,190,100,.34)",
-      "rgba(255,170,80,.10)",
-      "rgba(255,170,80,0)",
-    ),
-  );
+  if (isOn(parts, "porch"))
+    stage.plane(-19, () =>
+      stage.glow(
+        180,
+        150,
+        86,
+        "rgba(255,190,100,.34)",
+        "rgba(255,170,80,.10)",
+        "rgba(255,170,80,0)",
+      ),
+    );
 }
 
 /** The front wall, with its windows and the frame round the door. */
@@ -281,7 +285,9 @@ function pane(parts: Parts, i: number): void {
   const { stage, state } = parts;
   const { ctx } = stage;
   const [x, y, width, height] = WINDOWS[i] as (typeof WINDOWS)[number];
-  const lit = !(state.letters ? DARK.theirs : DARK.frapp).has(i);
+  const { dark = state.letters ? DARK.theirs : DARK.frapp, company = COMPANY } =
+    state.setting.windows ?? {};
+  const lit = !dark.includes(i) && isOn(parts, "windows", span(x, ...ALONG));
 
   sheet(
     stage,
@@ -312,7 +318,7 @@ function pane(parts: Parts, i: number): void {
       ctx.closePath();
     }
     ctx.fill();
-    if (COMPANY.has(i)) {
+    if (company.includes(i)) {
       const drift = Math.sin(stage.time * 0.5 + i) * 0.35;
       ctx.save();
       ctx.clip(box(x, y, width, height));

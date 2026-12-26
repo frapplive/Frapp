@@ -375,6 +375,10 @@ describe('ChatReactionService', () => {
           ),
         );
         mockActionRepo.updateForVote.mockResolvedValue(answerRow);
+        mockActionRepo.findOne.mockResolvedValue({
+          ...answerRow,
+          payload: { answers: { a: 'yes' } },
+        });
 
         const result = await answer({ answers: { a: 'no' } });
 
@@ -391,6 +395,20 @@ describe('ChatReactionService', () => {
           deduplicated: false,
           updated: true,
         });
+
+        // Every answer taken back, then given again: they answer first now.
+        mockActionRepo.findOne.mockResolvedValue({
+          ...answerRow,
+          payload: { answers: {} },
+        });
+        await answer({ answers: { a: 'yes' } });
+        expect(mockActionRepo.updateForVote).toHaveBeenLastCalledWith(
+          'msg-1',
+          'user-1',
+          'availability',
+          { answers: { a: 'yes' } },
+          false,
+        );
       });
 
       it.each([
@@ -1003,6 +1021,7 @@ describe('ChatReactionService', () => {
         'user-1',
         'vote',
         { option: 2 },
+        false,
       );
     });
 

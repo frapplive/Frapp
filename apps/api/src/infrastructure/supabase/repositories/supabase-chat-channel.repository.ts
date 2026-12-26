@@ -10,6 +10,7 @@ import type { IChatChannelRepository } from '#domain/repositories/chat.repositor
 import type {
   ChatChannel,
   ChatChannelPushRouting,
+  ListedChatChannel,
 } from '#domain/entities/chat.entity';
 import { PG_UNIQUE_VIOLATION } from '#domain/constants/postgres-error-codes';
 import { SupabaseQueryError } from '../supabase-query-error';
@@ -26,6 +27,15 @@ import { sharedReadKeys } from '../shared-read-keys';
 function dmPair(memberIds: string[]): string[] {
   return memberIds.map((id) => id.toLowerCase()).sort();
 }
+
+/**
+ * A channel's row and the album it keeps. The key is named because an album
+ * points at channels twice: the one it keeps and the one it is limited to.
+ */
+const LISTED_COLUMNS =
+  '*, kept_album:photo_albums!photo_albums_channel_id_fkey(id)';
+/** At most one, but PostgREST can't tell from a partial unique index. */
+type ChannelWithAlbum = ChatChannel & { kept_album?: { id: string }[] };
 
 @Injectable()
 export class SupabaseChatChannelRepository implements IChatChannelRepository {
@@ -60,7 +70,7 @@ export class SupabaseChatChannelRepository implements IChatChannelRepository {
   }
 
   /** Shared inside a bootstrap's sections (`readOnceShared`, #5755). */
-  findByChapter(chapterId: string): Promise<ChatChannel[]> {
+  findByChapter(chapterId: string): Promise<ListedChatChannel[]> {
     return readOnceShared(sharedReadKeys.chapterChannels(chapterId), () =>
       this.findByChapterQuery(chapterId),
     );
@@ -80,20 +90,31 @@ export class SupabaseChatChannelRepository implements IChatChannelRepository {
    * between two pages shifts it and one live channel is missed until the next
    * load. That needs more than 1000 channels and a delete inside the gap, and
    * `fetchAllById`, which avoids it, costs every chapter an empty page.
+   *
+   * The album a channel keeps comes with its row, not in a call of its own,
+   * because this read is on the way to every first screen. `read_first_screen`
+   * says it the same way.
    */
-  private async findByChapterQuery(chapterId: string): Promise<ChatChannel[]> {
+  private async findByChapterQuery(
+    chapterId: string,
+  ): Promise<ListedChatChannel[]> {
     const { rows } = await fetchCountedPages(
       (from, to, withCount) =>
         this.supabase
           .from('chat_channels')
-          .select('*', withCount ? { count: 'exact' } : undefined)
+          .select(LISTED_COLUMNS, withCount ? { count: 'exact' } : undefined)
           .eq('chapter_id', chapterId)
           .order('created_at', { ascending: true })
           .order('id', { ascending: true })
           .range(from, to),
       { pageSize: 1000 },
     );
-    return rows;
+    return (rows as unknown as ChannelWithAlbum[]).map(
+      ({ kept_album, ...channel }) => ({
+        ...channel,
+        photo_album_id: kept_album?.[0]?.id ?? null,
+      }),
+    );
   }
 
   /**

@@ -13,7 +13,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { GifResult } from "@repo/hooks";
 import type { ComposerSent } from "@repo/hooks/use-composer";
 import type { ComposerTarget } from "@repo/chat-core/composer-target";
-import { PLUS_MENU_CREATE_ROWS } from "@repo/chat-core/plus-menu";
 import {
   COMPOSER_SIZED_PARTS,
   statesFor,
@@ -220,10 +219,10 @@ function Harness({
 function creating(overrides: Partial<ComposerCreate> = {}): ComposerCreate {
   return {
     context: {
-      rows: PLUS_MENU_CREATE_ROWS,
       forms: [
         { command: "poll", roleAllows: true },
         { command: "event", roleAllows: true },
+        { command: "find_time", roleAllows: true },
         { command: "task", roleAllows: true },
       ],
       moduleStatus: "ready",
@@ -920,8 +919,8 @@ describe("a pasted or dropped file", () => {
   });
 });
 
-describe("the plus's Poll, Event and Task (R6Composer, #6450 step 3c)", () => {
-  it("holds Photo, GIF, Poll, Event and Task and nothing else", async () => {
+describe("the plus's forms (R6Composer, #6450 step 3c)", () => {
+  it("holds Photo, GIF, Poll, Event, Find a time and Task and nothing else", async () => {
     const user = userEvent.setup();
     render(<Harness onSendGif={vi.fn()} create={creating()} />);
     const menu = await openPlus(user);
@@ -934,6 +933,7 @@ describe("the plus's Poll, Event and Task (R6Composer, #6450 step 3c)", () => {
       COMPOSER_WORDS.gif,
       "Poll",
       "Event",
+      "Find a time",
       "Task",
     ]);
   });
