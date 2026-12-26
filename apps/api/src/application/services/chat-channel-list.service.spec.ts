@@ -179,6 +179,30 @@ describe('ChatChannelListService', () => {
         expect(mockReadReceiptRepo.findHiddenChannelIds).not.toHaveBeenCalled();
       });
 
+      it('names the album each channel keeps, and never one of a channel the caller cannot read', async () => {
+        const albums: Record<string, string> = {
+          'ch-priv-theirs': 'album-secrets',
+          'ch-priv-mine': 'album-mine',
+        };
+        mockChannelRepo.findByChapter.mockResolvedValue(
+          everything.map((channel) => ({
+            ...channel,
+            photo_album_id: albums[channel.id] ?? null,
+          })),
+        );
+
+        const result = await chatChannelLists.getChannelList('ch-1', 'user-1');
+
+        expect(
+          result.map((channel) => [channel.id, channel.photo_album_id]),
+        ).toEqual([
+          ['ch-chan-1', null],
+          ['ch-dm-mine', null],
+          ['ch-priv-mine', 'album-mine'],
+        ]);
+        expect(JSON.stringify(result)).not.toContain('album-secrets');
+      });
+
       it('leaves getChannels (the Activity page’s read) without the hidden lookup', async () => {
         mockChannelRepo.findByChapter.mockResolvedValue(everything);
 

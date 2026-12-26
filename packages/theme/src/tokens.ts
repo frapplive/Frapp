@@ -149,6 +149,8 @@ export const color = {
   text: "#f5f5f5",
   /** Meta lines, section titles, quiet labels. */
   textMuted: "rgba(255, 255, 255, 0.66)",
+  /** The same over a photo's dark foot (`coverShade`), which is never as dark. */
+  textOnPhoto: "rgba(255, 255, 255, 0.78)",
   /** Placeholders, counts, timestamps. */
   textFaint: "rgba(255, 255, 255, 0.52)",
   /** Something that cannot be used: a day the date picker won't take, a disabled label. */
@@ -421,6 +423,8 @@ export const size = {
   /** A pane's header, and the compact one over a file or a thread. */
   paneHeader: 68,
   paneHeaderCompact: 56,
+  /** An album's cover, across the top of its pane and under its header (web). */
+  albumCover: 400,
   /**
    * The least a pane header's title is given, about six letters: the
    * controls fold, and at a phone's width go behind one "...", before the
@@ -912,6 +916,11 @@ export const container = {
   ticketWide: 560,
   /** A ticket too narrow for its picture beside its words. */
   ticketNarrow: 300,
+  /**
+   * Photos puts four covers to a line and an album six photos from this wide,
+   * and the phone's two and three in a narrower pane.
+   */
+  photosWide: 560,
 } as const;
 
 /**
@@ -1341,7 +1350,6 @@ export type LiftLevel = keyof typeof lift;
 /** The light along a lifted layer's top edge. */
 export const liftShine = "rgba(255, 255, 255, 0.09)";
 
-/** Stacking order, bottom to top. */
 /**
  * The dark that goes with the words over the house, on the screens before the
  * app, while they move. The picture has one of its own, which comes after them.
@@ -1356,6 +1364,32 @@ export const startShade = {
   words: 0.86,
 } as const;
 
+/**
+ * The ground laid over an album's cover, so its name reads on any photo, a
+ * white one too: how dark it is, from the shade's top (0) to its foot (1).
+ * `tile` is an album on Photos; `poster` the cover an album opens with, gone
+ * into the page at its foot; `header` what stays behind the header on web,
+ * twice its height, while the cover slides up under it.
+ */
+export const coverShade = {
+  tile: [
+    { at: 0.4, dark: 0 },
+    { at: 0.76, dark: 0.62 },
+    { at: 1, dark: 0.86 },
+  ],
+  poster: [
+    { at: 0.4, dark: 0 },
+    { at: 0.7, dark: 0.64 },
+    { at: 1, dark: 1 },
+  ],
+  header: [
+    { at: 0, dark: 0.8 },
+    { at: 0.35, dark: 0.76 },
+    { at: 1, dark: 0 },
+  ],
+} as const;
+
+/** Stacking order, bottom to top. */
 export const layer = {
   /** Behind everything in the window: the wash. */
   wash: -1,
@@ -1409,6 +1443,12 @@ export const opacity = {
    * while the next answer is on its way (Find your chapter, #3436).
    */
   inFlight: 0.6,
+  /**
+   * While an album's new cover is dragged into place: its name, still there to
+   * see how the two sit together, and the photos under it.
+   */
+  framedName: 0.45,
+  framedRest: 0.28,
 } as const;
 
 export type OpacityToken = keyof typeof opacity;

@@ -731,9 +731,16 @@ const CASES: Record<string, Partial<Record<FeatureEventName, Case[]>>> = {
             chat_attachment_ids: ['c'],
           },
         },
-        { upload_count: 2, chat_count: 1 },
+        { upload_count: 2, chat_count: 1, limited: false },
       ],
-      ['no body', {}, { upload_count: 0, chat_count: 0 }],
+      [
+        "a new album's first photos, from a locked channel",
+        {
+          body: { chat_attachment_ids: ['c'], limited_to_channel_id: 'chan' },
+        },
+        { upload_count: 0, chat_count: 1, limited: true },
+      ],
+      ['no body', {}, { upload_count: 0, chat_count: 0, limited: false }],
     ],
   },
   'PhotoAlbumController.setChannelAlbum': {

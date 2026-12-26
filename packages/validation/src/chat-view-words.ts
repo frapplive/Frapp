@@ -79,6 +79,10 @@ export const REMINDER_WORDS = {
 
 const THIS_PHOTO = "this photo";
 
+/** "4 of 2,432". */
+const placeOf = (place: number, total: number) =>
+  `${place.toLocaleString()} of ${total.toLocaleString()}`;
+
 /** A message in the conversation. */
 export const MESSAGE_WORDS = {
   /** Beside the time of a message its sender changed (R15Messages). */
@@ -138,7 +142,7 @@ export const MESSAGE_WORDS = {
   /** In the viewer, where a video that can't play would be. */
   videoFailed: "Couldn't play this video. Download it instead.",
   /** The photo viewer's place among a message's photos: "2 of 3". */
-  photoPlace: (place: number, total: number) => `${place} of ${total}`,
+  photoPlace: (place: number, total: number) => placeOf(place, total),
   previousPhoto: "Previous photo",
   nextPhoto: "Next photo",
   /** The web viewer's sides, when what they step to is a video (#8280). */
@@ -154,9 +158,9 @@ export const MESSAGE_WORDS = {
   photoShare: "Share",
   photoShareFailed: "Couldn't share the photo.",
   /** A thumbnail under the photo viewer: "Photo 2 of 3". */
-  showPhoto: (place: number, total: number) => `Photo ${place} of ${total}`,
+  showPhoto: (place: number, total: number) => `Photo ${placeOf(place, total)}`,
   /** The same, for a video's thumbnail (#8280). */
-  showVideo: (place: number, total: number) => `Video ${place} of ${total}`,
+  showVideo: (place: number, total: number) => `Video ${placeOf(place, total)}`,
   /** A link in a message's words, as a screen reader's action on the phone. */
   openLink: (words: string) => `Open ${words}`,
   /** Files that didn't load beside their message. */

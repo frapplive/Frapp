@@ -12,6 +12,7 @@ import {
 } from "@repo/hooks";
 import { useCategoryEditing } from "@repo/hooks/chapter-channels-model";
 import {
+  CHANNEL_ALBUM_WORDS,
   MESSAGE_MENU_WORDS,
   SIDE_PANE_WORDS,
   categoryIdFromSectionKey,
@@ -22,7 +23,7 @@ import { copyText } from "../ui/copy";
 import type { MenuEntry } from "../ui/menu";
 import type { SymbolName } from "../ui/symbol";
 import { errorToast, tellAs } from "../ui/toast";
-import { channelDetailsPath } from "../shell/places";
+import { albumPath, channelDetailsPath } from "../shell/places";
 import { useShellNav } from "../shell/use-shell-nav";
 import { CategoryAccessSheet } from "./category-access-sheet";
 import { CategoryDialogs } from "./category-dialogs";
@@ -51,6 +52,8 @@ function rowIcon(key: ChannelRowMenuKey, on: boolean | undefined): SymbolName {
       return "plus";
     case "pinned-messages":
       return "pin";
+    case "photo-album":
+      return "photos";
     case "people":
       return "people";
     case "leave":
@@ -75,8 +78,9 @@ function rowIcon(key: ChannelRowMenuKey, on: boolean | undefined): SymbolName {
  * (`useChannelRowMenuModel`, shared, which owns the order): its details
  * (Edit channel for who may manage channels), a group's name,
  * Notifications (with what it does now under it), Pinned messages where the
- * surface lists them, Mark as read while it's unread, pin to the top, Copy
- * link; then, for whoever may manage channels, New channel in that
+ * surface lists them, a channel's photo album (Make a photo album for
+ * whoever may manage channels), Mark as read while it's unread, pin to the
+ * top, Copy link; then, for whoever may manage channels, New channel in that
  * category; and last, behind a line, Hide (a one-to-one), Leave (a group)
  * or Delete channel, red.
  *
@@ -174,6 +178,12 @@ export function useChannelRowMenus({
           track: "channel-row-menu: pin to top failed",
         }),
       pinnedMessages,
+      openAlbum: (albumId) => nav(albumPath(albumId)),
+      albumFailed: (error) =>
+        errorToast({
+          line: failureLine(error, CHANNEL_ALBUM_WORDS.makeFailed),
+          track: "channel-row-menu: photo album failed",
+        }),
       name,
       people,
       leave,

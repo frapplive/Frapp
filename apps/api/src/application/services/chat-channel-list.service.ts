@@ -10,11 +10,11 @@ import type {
   IChannelReadReceiptRepository,
 } from '#domain/repositories/chat.repository.interface';
 import type {
-  ChatChannel,
   ChatChannelListItem,
   ChatChannelView,
   ChannelUnreadCount,
   ChannelLatestMessage,
+  ListedChatChannel,
 } from '#domain/entities/chat.entity';
 import { ChannelAccessService } from './channel-access.service';
 import { ChatEventNamesService } from './chat-event-names.service';
@@ -63,7 +63,8 @@ export class ChatChannelListService {
 
   /**
    * `GET /v1/channels`: {@link getChannels} plus whether this caller has hidden
-   * each row from their own list (#2303).
+   * each row from their own list (#2303). A row says which photo album its
+   * channel keeps, for its menu, because the read of the channels brings it.
    *
    * Its own method rather than a field `getChannels` always computes, because
    * `getChannels` has callers that only need which channels the caller can
@@ -89,7 +90,7 @@ export class ChatChannelListService {
   private async accessibleChannels(
     chapterId: string,
     userId: string,
-  ): Promise<ChatChannel[]> {
+  ): Promise<ListedChatChannel[]> {
     const channels = await this.channelRepo.findByChapter(chapterId);
     return this.channelAccess.filterAccessibleChannels(
       chapterId,

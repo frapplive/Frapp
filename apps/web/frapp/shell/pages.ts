@@ -146,6 +146,11 @@ export function memberAddress(userId: string): string {
   return `${PLACE_PATHS.directory}?${WEB_ADDRESS_PARAMS.members.member}=${encodeURIComponent(userId)}`;
 }
 
+/** An album on Photos, `/photos?album=<id>`: a channel's menu, chat's offer. */
+export function albumAddress(albumId: string): string {
+  return `${PLACE_PATHS.photos}?${WEB_ADDRESS_PARAMS.photos.album}=${encodeURIComponent(albumId)}`;
+}
+
 /**
  * A prospect beside Recruitment's list, `/rush?prospect=<id>`: the bell's
  * notice about them.

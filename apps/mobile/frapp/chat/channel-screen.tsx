@@ -1057,6 +1057,7 @@ function Conversation({
       {reactors.sheet}
       <MakeAlbumDialog
         channelId={channel.id}
+        channelName={channel.name}
         burst={album.making}
         onClose={album.closeDialog}
         onMade={album.onMade}

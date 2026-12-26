@@ -19,6 +19,7 @@ import { useFailureToast } from "../ui/failure-toast";
 import { Field, TextField } from "../ui/field";
 import { IconButton } from "../ui/icon-button";
 import { S } from "../ui/symbol";
+import { AudienceLine } from "../photos/audience-line";
 
 /**
  * The album offer under a burst of your own photos (#6462,
@@ -70,11 +71,13 @@ const TILES_SHOWN = 10;
  */
 export function MakeAlbumDialog({
   channelId,
+  channelName,
   burst,
   onClose,
   onMade,
 }: {
   channelId: string;
+  channelName: string;
   /** The burst being made into an album; `null` keeps the dialog shut. */
   burst: PhotoBurst | null;
   onClose: () => void;
@@ -90,6 +93,7 @@ export function MakeAlbumDialog({
       {burst ? (
         <MakeAlbumForm
           channelId={channelId}
+          channelName={channelName}
           burst={burst}
           onClose={onClose}
           onMade={onMade}
@@ -101,11 +105,13 @@ export function MakeAlbumDialog({
 
 function MakeAlbumForm({
   channelId,
+  channelName,
   burst,
   onClose,
   onMade,
 }: {
   channelId: string;
+  channelName: string;
   burst: PhotoBurst;
   onClose: () => void;
   onMade: (album: { id: string; title: string }) => void;
@@ -114,6 +120,7 @@ function MakeAlbumForm({
   // requests, and the album kept for a retry (`useMakeAlbumForm`).
   const form = useMakeAlbumForm({
     channelId,
+    channelName,
     burst,
     tilesShown: TILES_SHOWN,
     onMade,
@@ -137,6 +144,7 @@ function MakeAlbumForm({
           {ALBUM_OFFER_WORDS.firstOnly}
         </p>
       ) : null}
+      {form.line ? <AudienceLine>{form.line}</AudienceLine> : null}
       <Field label={PHOTOS_COPY.albumTitle}>
         <TextField
           size="base"
