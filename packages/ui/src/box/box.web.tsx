@@ -12,6 +12,7 @@ export function TickBox({ state, size, on }: BoxProps) {
         <path
           d={DRAWN.line}
           strokeWidth={DRAWN.lineWidth}
+          strokeLinecap="round"
           strokeDasharray={state === "free" ? DRAWN.dashes : undefined}
           className={uiClass("line", { on })}
         />

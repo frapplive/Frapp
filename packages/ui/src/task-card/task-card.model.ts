@@ -41,7 +41,8 @@ export const taskCardPicks = ({
 }: TaskCardProps) =>
   ({
     size: small ? "small" : undefined,
-    line: late ? "late" : undefined,
+    // One ticked a moment ago is no longer late, whatever its line still says.
+    line: late && box !== "done" ? "late" : undefined,
     state: box === "done" ? "done" : undefined,
     button: held ? "held" : undefined,
     corner,

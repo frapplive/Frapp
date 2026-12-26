@@ -63,6 +63,19 @@ it("says its day is past in one ink, closed and opened", () => {
   expect(closed(true)).toBe(paper.inkLate);
   expect(opened(true)).toBe(paper.inkLate);
   expect(closed(false)).toBe(paper.inkLightMuted);
+  // Done is no longer late, though its day is past.
+  expect(
+    styleOnPhone(
+      taskCardLook,
+      draw(phone.TaskCard, {
+        title: "Order pizza",
+        line: "Due today",
+        late: true,
+        box: "done",
+      }),
+      "line",
+    ).color,
+  ).toBe(paper.inkLightMuted);
   expect(opened(false)).toBe(paper.inkLight);
 });
 

@@ -222,16 +222,12 @@ export function NeedsYou() {
         title={row.title}
         line={row.detail}
         late={row.kind === "task" && row.late && !drawn.done}
-        box={
-          needsYouBox(drawn, {
-            due,
-            held,
-            tick: ticks.tick,
-            clear: writes.clear,
-          }) ??
-          // One's own task that takes more than a press.
-          (row.kind === "task" ? "open" : null)
-        }
+        box={needsYouBox(drawn, {
+          due,
+          held,
+          tick: ticks.tick,
+          clear: writes.clear,
+        })}
         menu={menuOf(row, due)}
         warm={address ? warmsAddress(address) : undefined}
         onOpen={

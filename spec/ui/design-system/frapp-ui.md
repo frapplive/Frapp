@@ -356,7 +356,7 @@ An event as paper: `Ticket` in [`packages/ui/src/ticket`](../../../packages/ui/s
 A task, the ticket's sibling: `TaskCard` in [`packages/ui/src/task-card`](../../../packages/ui/src/task-card), drawn from one look on web and the phone ([#9143](https://github.com/frapplive/Frapp/issues/9143)). It is the one shape a task has: on the Tasks page, on Calendar, in what needs you, in a conversation, and opened. (Paul, 2026-12-26: "Events have had a consistent look across the board which is good, but tasks, not really.") There is no note, pad or white sheet for one.
 
 - Its end is cream and says whose it is: a box to tick when it is yours, a dashed one when it is anyone's, and a face when it is somebody else's, or several faces at the far end when it was given to many. What isn't a task but waits on you the same way (a poll, a bid vote, a council's invite) is the same card with what kind of thing it is on the cream.
-- The rest is charcoal: its name, and one line saying when it is wanted or who is asking. One past its day says so in a warm red. One that is done is struck through.
+- The rest is charcoal: its name, and one line saying when it is wanted or who is asking. One past its day says so in a warm red. One of your own that is done is struck through.
 - One anyone may take has a gold Claim (`take`), and one an officer can sign off from a conversation has Confirm. One that can't be pressed right now is greyed (`held`), and a press says why. Someone who may only see it gets the card with no button.
 - Cards stand one under another, never two across. `small` is one in web's sidebar.
 - The card holds no press. Each app's `ui/task-card.tsx` puts its link, its box, its button, its menu and its focus ring over it (`PressedTask`), and a tick can be undone where it was made.
@@ -376,7 +376,7 @@ An event opened: `EventTicket` in [`packages/ui/src/event-ticket`](../../../pack
 
 A task opened: `OpenedTask`, in the same folder, and `TaskStep` for each of its steps. It is the same card, taller: the top of a task's page and of one up for grabs, and what New task and Edit task fill in.
 
-- Its box is there when it is yours to do, and ticks it as Mark done does; what it waits for (a photo, a link) is under the card. One somebody else has shows their face.
+- Its box is there when it is yours to do, and ticks it as Mark done does; what it waits for (a photo, a link) is under the card. One somebody else has shows their face, done or not. New task and Edit task say it the same way as you pick who it is for: a dashed box while it is up for grabs.
 - Then the name, when it is due, who gave it ("Given by you to Ryan Castellano" on one somebody else has), what it is about, and its printed words. One that is late says how late in a word, and its due line is the warm red.
 - Its steps are under a line across the card, each with a box, or a bullet on a task nobody has taken. A step that is done is struck through. Someone who may change the task adds one on the last line, and takes one off with the cross at its end. The boxes are faint for someone who may read the steps but not tick them.
 

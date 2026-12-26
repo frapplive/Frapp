@@ -22,6 +22,7 @@ import {
   taskFormSet,
   taskFormSetRemovable,
   taskFormUnmet,
+  taskFormWhose,
   withTaskFormDefaults,
   type PostingFormEdit,
   type PostingFormStored,
@@ -732,6 +733,7 @@ export function useTaskFormFields({
   "mode" | "draft" | "problem" | "hold" | "repeatEditable"
 >) {
   const words = usePointWords();
+  const viewerId = useViewerUserId();
   const permissions = useMyPermissions().data?.permissions;
   const rows = taskFormRows(mode, draft, {
     managesTasks: can("tasks:manage", permissions),
@@ -750,6 +752,7 @@ export function useTaskFormFields({
     words,
     rows,
     who,
+    whose: taskFormWhose(draft, viewerId),
     /**
      * The set the task is for. Up for grabs with nobody picked, that is the
      * chapter, which `setRemovable` says has no ×.

@@ -9,9 +9,11 @@ import {
   type TaskViewScope,
   type TaskViewSection,
 } from "./calendar-task-view";
+import type { PaperBox } from "./paper-box";
 import { toTaskRow } from "./task-page";
 import {
   taskColumns,
+  taskLeadBox,
   taskRowLead,
   tasksEmptyPlace,
   useNudgeAll,
@@ -189,11 +191,32 @@ describe("what leads a task's row", () => {
   });
 
   it("is whose it is, else a box", () => {
+    expect(taskRowLead(row({ face: "u1", done: true }), true)).toEqual({
+      kind: "face",
+      userId: "u1",
+    });
     expect(taskRowLead(row({ face: "u1" }), true)).toEqual({
       kind: "face",
       userId: "u1",
     });
     expect(taskRowLead(row({}), true)).toEqual({ kind: "box", done: false });
+  });
+
+  it("draws a box, which a press ticks or takes back unless changes are held", () => {
+    const onTick = vi.fn();
+    const onUntick = vi.fn();
+    const box = (over: Partial<TaskRow>, held = false) =>
+      taskLeadBox(taskRowLead(row(over), true), { held, onTick, onUntick });
+    const press = (drawn: ReturnType<typeof box>) =>
+      (drawn as PaperBox).onPress!();
+    press(box({ tick: task }));
+    expect(onTick).toHaveBeenCalledWith(task);
+    press(box({ done: true, untick: task }));
+    expect(onUntick).toHaveBeenCalledWith(task);
+    expect(box({ tick: task }, true)).toBe("open");
+    expect(box({ done: true, untick: task }, true)).toBe("done");
+    expect(box({ done: true })).toBe("done");
+    expect(box({ face: "u1" })).toBeNull();
   });
 });
 

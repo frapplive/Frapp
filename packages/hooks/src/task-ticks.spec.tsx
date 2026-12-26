@@ -138,6 +138,29 @@ describe("useTaskTicks", () => {
     expect(result.current.lingering).toEqual({});
   });
 
+  it("holds a row whose write is still on its way, past its two seconds", async () => {
+    let land!: () => void;
+    moves.markDone.mockReturnValueOnce(
+      new Promise<void>((resolve) => {
+        land = resolve;
+      }),
+    );
+    const { result } = renderHook(() => useTaskTicks(notify));
+    act(
+      () => void result.current.tick({ id: "a" } as TaskRowModel, place("a")),
+    );
+    act(() => vi.advanceTimersByTime(TASK_TICK_LINGER_MS));
+    // Nothing to press on it: neither Mark done again nor Mark not done.
+    expect(result.current.lingering["task:a"]?.row).toMatchObject({
+      done: true,
+      tick: null,
+      untick: null,
+    });
+    await act(async () => land());
+    expect(result.current.lingering).toEqual({});
+    expect(said.at(-1)).toMatchObject({ line: "Marked done" });
+  });
+
   it("takes it back with Undo", async () => {
     const { result } = renderHook(() => useTaskTicks(notify));
     const task = { id: "a" } as TaskRowModel;

@@ -34,7 +34,7 @@ export type CardTake = {
 /**
  * What waits on somebody, under the pointer (`@repo/ui`'s `TaskCard`), the
  * phone's `ui/task-card.tsx` on web: it goes to `href`, or a press is
- * `onOpen`'s, and a right click is its menu. Its box and its gold button are
+ * `onOpen`'s, or with neither and no menu it is only read, and a right click is its menu. Its box and its gold button are
  * presses of their own beside the card's and not inside it, so a keyboard
  * finds each.
  */
@@ -91,12 +91,13 @@ export function PressedTask({
   onOpen?: () => void;
 }) {
   const press = box && typeof box !== "string" ? box : null;
+  const cornersClass = small ? "fr:rounded-control" : "fr:rounded-group";
   const pressed = {
     ...pressAttributes(track),
     "aria-label": label,
     className: cn(
       PAPER_CLASS,
-      small ? "fr:rounded-control" : "fr:rounded-group",
+      cornersClass,
       current && PAPER_CURRENT_CLASS,
       FOCUS_CLASS,
     ),
@@ -121,9 +122,10 @@ export function PressedTask({
         <Link href={href} aria-current={current || undefined} {...pressed}>
           {drawn}
         </Link>
-      ) : (
+      ) : onOpen || menu ? (
         <button
           type="button"
+          // Its menu's, where it opens nothing: a keyboard finds it here.
           aria-disabled={onOpen ? undefined : true}
           {...warm}
           onClick={onOpen}
@@ -131,6 +133,15 @@ export function PressedTask({
         >
           {drawn}
         </button>
+      ) : (
+        // Nothing to open and no menu, so nothing to press.
+        <div
+          role="group"
+          aria-label={label}
+          className={cn(cornersClass, current && PAPER_CURRENT_CLASS)}
+        >
+          {drawn}
+        </div>
       )}
       {press ? <BoxPress box={press} over={small ? "small" : "side"} /> : null}
       {take ? <TakePress take={take} /> : null}

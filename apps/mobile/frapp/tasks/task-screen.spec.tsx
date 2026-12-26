@@ -188,6 +188,7 @@ import { askThreadPath } from "@/frapp/shell/places";
 import { TaskScreen } from "@/frapp/tasks/task-screen";
 import { HeaderMenu } from "@/frapp/ui/header-menu";
 import { FrappUi } from "@/frapp/ui/provider";
+import { TaskFace } from "@/frapp/ui/task-card";
 import { screenText } from "@/test/screen-text";
 
 type Ready = Extract<TaskPage, { status: "ready" }>;
@@ -331,7 +332,14 @@ describe("a task's screen on the phone", () => {
   it("has no box on a task somebody else has to do", async () => {
     state.page = ready({ assignee_id: "sam" });
     await draw();
-    expect(tree!.root.findByType(OpenedTask).props.box).toBeNull();
+    const card = () => tree!.root.findByType(OpenedTask);
+    expect(card().props.box).toBeNull();
+    // Their face says whose it is, once they have done it too.
+    expect(card().findByType(TaskFace).props.userId).toBe("sam");
+    state.page = ready({ assignee_id: "sam", status: "COMPLETED" });
+    await draw();
+    expect(card().props.box).toBeNull();
+    expect(card().findByType(TaskFace).props.userId).toBe("sam");
     expect(
       labelled(TASK_VIEW_WORDS.tick("Submit your spring housing form")),
     ).toEqual([]);

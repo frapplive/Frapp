@@ -28,19 +28,20 @@ import { useMyPermissions } from "./use-user";
 
 /** What is on the card's cream end. */
 type ChatTaskLead =
-  /** One's own: a box, with its press once it can be ticked from here. */
+  /** One's own, once it is read: a box, with its press if it can be ticked from here. */
   | { kind: "box"; done: boolean; box: PaperBox | null }
-  /** Somebody else's: whose. */
+  /** Somebody else's, or not read yet: whose. */
   | { kind: "face"; userId: string; name: string };
 
 /**
  * A task posted in a conversation, on web and the phone: the card a task has
  * everywhere, and the one step the viewer can take from it.
  *
- * Only the assignee and a `tasks:manage` holder can read the task (anyone
- * else would be refused, so they see the card as it was posted, and it opens
- * nothing), and nothing is offered until that read is in, because the posted
- * status is the one it had then. The assignee ticks it, with Undo, as on the
+ * Only the assignee and a `tasks:manage` holder can read the task. Until that
+ * read is in, and for anyone it refuses (it isn't theirs, or no longer is, or
+ * it was deleted), the card is as it was posted: whose, when and for how many
+ * points, with no box, because how it stands isn't known, and it opens
+ * nothing. The assignee ticks it, with Undo, as on the
  * Tasks page (`useHeldTicks`); an officer confirms someone else's completion
  * when it came with no proof. What takes more than a press (proof to add or
  * to look at, a reason to send it back) is on the task's page, which the card
@@ -103,24 +104,27 @@ export function useChatTaskCard({
     ticked !== undefined ||
     (live !== null && actionStatus(live) === "COMPLETED");
   const step = ticked?.task ?? (row && (done ? untickOf(row) : tickOf(row)));
-  const lead: ChatTaskLead = mine
-    ? {
-        kind: "box",
-        done,
-        box: step
-          ? taskTickBox(payload.title, {
-              done,
-              held: waits,
-              track: done ? "task-card: mark not done" : "task-card: mark done",
-              onPress: () => {
-                if (hold.hold !== null) notify({ line: hold.hold });
-                else if (done) ticks.untickRow(payload.task_id, step);
-                else void ticks.tick(step, payload.task_id, null);
-              },
-            })
-          : null,
-      }
-    : { kind: "face", userId: assigneeId, name: assignee };
+  const lead: ChatTaskLead =
+    mine && live
+      ? {
+          kind: "box",
+          done,
+          box: step
+            ? taskTickBox(payload.title, {
+                done,
+                held: waits,
+                track: done
+                  ? "task-card: mark not done"
+                  : "task-card: mark done",
+                onPress: () => {
+                  if (hold.hold !== null) notify({ line: hold.hold });
+                  else if (done) ticks.untickRow(payload.task_id, step);
+                  else void ticks.tick(step, payload.task_id, null);
+                },
+              })
+            : null,
+        }
+      : { kind: "face", userId: assigneeId, name: assignee };
 
   const due = done
     ? null
@@ -133,6 +137,7 @@ export function useChatTaskCard({
     // The box and the day say the rest of how it stands.
     live && !ticked && (done || isSentBack(live)) && taskStatusLabel(live),
     due?.text,
+    !mine && assignee,
     taskCardFacts({
       due: null,
       subtasks: subtaskProgress(live?.subtasks)?.label ?? null,
@@ -147,16 +152,8 @@ export function useChatTaskCard({
     lead,
     line,
     late: due?.overdue ?? false,
-    /** All it says in one line, whose it is among it. */
-    label: [
-      payload.title,
-      CHAT_CARD_WORDS.assignedTo(mine ? null : assignee),
-      line,
-    ]
-      .filter(Boolean)
-      .join(", "),
-    /** Whether its page can be opened: by whom the task can be read. */
-    opens: readable && !tasksOff,
+    /** Whether its page can be opened: once the task is read. */
+    opens: live !== null && !tasksOff,
     /** Confirm, for an officer, or `null`. */
     confirm:
       !tasksOff && canConfirmOnCard({ live, isAssignee: mine, canManage })

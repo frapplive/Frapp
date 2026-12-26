@@ -15,6 +15,7 @@ import {
 const uiClass = webLook<TaskCardLook>("task-card");
 const WORDS_CLASS = "fr:max-w-full fr:break-words";
 const CLAMP_CLASS = "fr:line-clamp-3";
+const TITLE_CLASS = "fr:line-clamp-3 fr:text-balance";
 
 /** What waits on somebody, as a card. What a press does is the caller's. */
 export function TaskCard(props: TaskCardProps) {
@@ -28,7 +29,7 @@ export function TaskCard(props: TaskCardProps) {
       </span>
       <span className={uiClass("body", { size, corner })}>
         <span className={uiClass("words")}>
-          <span className={uiClass("title", { size, state }, CLAMP_CLASS)}>
+          <span className={uiClass("title", { size, state }, TITLE_CLASS)}>
             {title}
           </span>
           {line ? (

@@ -32,7 +32,7 @@ export function TaskCard({
   /** Press and hold on the message, which the card covers. */
   onHold?: () => void;
 }) {
-  const { lead, line, late, label, opens, confirm } = useChatTaskCard({
+  const { lead, line, late, opens, confirm } = useChatTaskCard({
     payload,
     confirmed,
     viewerId: kit.viewerId,
@@ -46,7 +46,6 @@ export function TaskCard({
         track="Chat task"
         title={payload.title}
         line={line}
-        label={label}
         late={late}
         box={
           lead.kind === "box"

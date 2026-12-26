@@ -1,5 +1,5 @@
 import { type ReactNode, useRef } from "react";
-import { Pressable, StyleSheet, View } from "react-native";
+import { Pressable, type PressableProps, StyleSheet, View } from "react-native";
 import { useMemberDisplayNames } from "@repo/hooks";
 import type { PaperBox } from "@repo/hooks/paper-box";
 import { moreLabel } from "@repo/validation";
@@ -88,21 +88,24 @@ export function PressedTask({
       : { ...action, onSelect: () => action.onSelect(node.current) },
   );
   const thing = useThingMenu(entries, { label: title, box: node });
+  // Over all of it, its box and its button among it: a hold is never a press.
+  const hold = thing.onLongPress ?? onHold;
   const press = box && typeof box !== "string" ? box : null;
   return (
     <View ref={node} collapsable={false}>
       <Pressable
         {...pressTag(track)}
-        accessibilityRole="button"
+        // With nothing to open and no menu it is only read.
+        accessibilityRole={onOpen || menu ? "button" : undefined}
         accessibilityLabel={label}
         accessibilityState={{
-          disabled: !onOpen,
+          disabled: onOpen ? undefined : true,
           selected: current || undefined,
         }}
         {...thing.actions}
         onPress={onOpen}
         onPressIn={onPressIn}
-        onLongPress={thing.onLongPress ?? onHold}
+        onLongPress={hold}
         style={({ pressed }) => [
           current && styles.current,
           ((pressed && onOpen) || thing.isOpen) && styles.pressed,
@@ -120,8 +123,8 @@ export function PressedTask({
           corner={more ? "menu" : undefined}
         />
       </Pressable>
-      {press ? <BoxPress box={press} onHold={onHold} /> : null}
-      {take ? <TakePress take={take} /> : null}
+      {press ? <BoxPress box={press} onHold={hold} /> : null}
+      {take ? <TakePress take={take} onHold={hold} /> : null}
       {more && entries ? (
         <View style={styles.more} pointerEvents="box-none">
           <MoreMenu
@@ -159,7 +162,7 @@ export function BoxPress({
   onHold,
 }: {
   box: PaperBox;
-  onHold?: () => void;
+  onHold?: PressableProps["onLongPress"];
   over?: "side" | "corner" | "row";
 }) {
   return (
@@ -179,8 +182,10 @@ export function BoxPress({
 /** The press over a card's gold button, and the reason a greyed one gives. */
 function TakePress({
   take: { track, label, unmet, pending, onPress },
+  onHold,
 }: {
   take: CardTake;
+  onHold?: PressableProps["onLongPress"];
 }) {
   const { anchor, show: say, node: reason } = useHoverWord();
   return (
@@ -198,6 +203,7 @@ function TakePress({
           if (unmet !== null) say(unmet);
           else if (!pending) onPress();
         }}
+        onLongPress={onHold}
         style={StyleSheet.absoluteFill}
       />
       {reason}

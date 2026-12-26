@@ -14,6 +14,7 @@ const api = vi.hoisted(() => ({
   task: undefined as Record<string, unknown> | undefined,
   permissions: [] as string[],
   confirming: false,
+  modules: {} as Record<string, boolean>,
   move: vi.fn(),
   confirm: vi.fn(),
 }));
@@ -29,7 +30,7 @@ vi.mock("./use-user", async (importOriginal) => ({
 }));
 vi.mock("./use-chapters", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./use-chapters")>()),
-  useCurrentChapter: () => ({ data: {} }),
+  useCurrentChapter: () => ({ data: { enabled_modules: api.modules } }),
 }));
 vi.mock("./use-now", () => ({
   useNow: () => new Date(2026, 11, 10, 12).getTime(),
@@ -86,6 +87,7 @@ beforeEach(() => {
   api.task = live();
   api.permissions = [];
   api.confirming = false;
+  api.modules = {};
 });
 
 describe("one's own", () => {
@@ -169,6 +171,30 @@ describe("somebody else's", () => {
       opens: false,
       confirm: null,
     });
+  });
+
+  it("opens nothing and has no box until it is read, or once it can't be", () => {
+    // Given to somebody else since, or deleted: the read is refused.
+    api.task = undefined;
+    expect(card("u1")).toMatchObject({
+      lead: { kind: "face", userId: "u1", name: "Sam Lee" },
+      opens: false,
+    });
+    api.permissions = ["tasks:manage"];
+    expect(card("u2")).toMatchObject({ opens: false, confirm: null });
+  });
+
+  it("offers nothing while the chapter has Tasks off", () => {
+    api.task = live();
+    api.modules = { tasks: false };
+    api.permissions = ["tasks:manage"];
+    expect(card("u1")).toMatchObject({
+      lead: { kind: "box", done: false, box: null },
+      opens: false,
+      confirm: null,
+    });
+    api.task = live({ status: "COMPLETED" });
+    expect(card("u2")).toMatchObject({ opens: false, confirm: null });
   });
 
   it("is an officer's to confirm, who is told when that fails", () => {

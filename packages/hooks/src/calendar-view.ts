@@ -833,14 +833,15 @@ export function calendarTaskOpenId(task: CalendarTask): string | undefined {
 
 /**
  * What a task's card has on its cream end on Calendar: a box when it is one's
- * own or done, else who has it.
+ * own, else who has it.
  */
 export function calendarTaskStub(
   task: CalendarTask,
 ): { box: "open" | "done" } | { people: string[] } {
-  const done = task.state === "waiting" || task.state === "confirmed";
-  if (done) return { box: "done" };
-  if (task.kind === "mine") return { box: "open" };
+  if (task.kind === "mine") {
+    const done = task.state === "waiting" || task.state === "confirmed";
+    return { box: done ? "done" : "open" };
+  }
   return { people: [...new Set(task.assignees.map(({ userId }) => userId))] };
 }
 

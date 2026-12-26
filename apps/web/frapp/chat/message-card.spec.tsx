@@ -635,7 +635,7 @@ describe("the task card", () => {
     expect(screen.getByText(TITLE)).toBeTruthy();
     expect(screen.getByText("A photo when done · 5 points")).toBeTruthy();
     expect(taskCard().getAttribute("aria-label")).toBe(
-      `${TITLE}, For you, A photo when done · 5 points`,
+      `${TITLE}, A photo when done · 5 points`,
     );
   });
 
@@ -669,7 +669,7 @@ describe("the task card", () => {
       data.permissions = ["tasks:manage"];
       draw(message({ kind: "task", payload: TASK_PAYLOAD }));
       expect(taskCard().getAttribute("aria-label")).toBe(
-        `${TITLE}, For Person b, A photo when done · 1 merit`,
+        `${TITLE}, Person b · A photo when done · 1 merit`,
       );
     } finally {
       pointWords.current = { point: "point", points: "points" };
@@ -686,10 +686,10 @@ describe("the task card", () => {
   it("opens nothing on someone else's task, and doesn't read it", () => {
     data.task = liveTask({ assignee_id: "someone" });
     draw(message({ kind: "task", payload: THEIRS }));
-    expect(taskCard("button").getAttribute("aria-label")).toBe(
-      `${TITLE}, For Devin Okafor, 5 points`,
-    );
-    expect(taskCard("button").getAttribute("aria-disabled")).toBe("true");
+    expect(
+      screen.getByRole("group", { name: `${TITLE}, Devin Okafor · 5 points` }),
+    ).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /rags/ })).toBeNull();
     expect(data.taskIds.every((id) => id === "")).toBe(true);
   });
 

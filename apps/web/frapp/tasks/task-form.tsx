@@ -68,6 +68,7 @@ import { TimeField } from "../ui/time-field";
 import { toast } from "../ui/toast";
 import { useUnsavedGuard } from "../ui/unsaved-guard";
 import { S } from "../ui/symbol";
+import { TaskFace } from "../ui/task-card";
 import { TaskSteps } from "./task-steps";
 
 /** What the shared form (`@repo/hooks/use-task-form`) borrows from web. */
@@ -225,6 +226,7 @@ function TaskFormFrame({
     words,
     rows,
     who,
+    whose,
     set,
     setRemovable,
     leftOut,
@@ -258,7 +260,14 @@ function TaskFormFrame({
       title={
         <>
           <OpenedTask
-            box="free"
+            box={whose.kind === "box" ? whose.box : null}
+            lead={
+              whose.kind === "face" ? (
+                <TaskFace userId={whose.userId} />
+              ) : (
+                <S.people aria-hidden="true" className="fr:size-icon" />
+              )
+            }
             writing
             name={(at) => (
               <PaperField

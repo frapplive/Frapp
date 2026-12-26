@@ -141,6 +141,28 @@ export function taskFormChapter(
   return draft.upForGrabs && !hasWho(draft) ? taskWhoChapter() : null;
 }
 
+/**
+ * Whose the form's card says the task is, as the task's own page will: a
+ * dashed box for whoever claims it, one other person's face, many people's
+ * symbol, and else a box, the viewer's own or nobody's yet.
+ */
+export type TaskFormWhose =
+  | { kind: "box"; box: "free" | "open" }
+  | { kind: "face"; userId: string }
+  | { kind: "people" };
+
+export function taskFormWhose(
+  draft: Pick<TaskFormDraft, "assigneeIds" | "audience" | "upForGrabs">,
+  viewerId: string | null,
+): TaskFormWhose {
+  if (draft.upForGrabs) return { kind: "box", box: "free" };
+  if (isGroupWho(draft)) return { kind: "people" };
+  const [userId] = draft.assigneeIds;
+  return userId && userId !== viewerId
+    ? { kind: "face", userId }
+    : { kind: "box", box: "open" };
+}
+
 /** A new task's draft: for whoever the plus or the page already names. */
 export function taskFormDraftFrom(
   prefill: Partial<Pick<TaskFormDraft, "title" | "assigneeIds" | "due">> = {},

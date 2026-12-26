@@ -668,7 +668,7 @@ describe("the task card", () => {
     expect(text()).toContain(TITLE);
     expect(text()).toContain("A photo when done · 5 points");
     expect(card().props.accessibilityLabel).toBe(
-      `${TITLE}, For you, A photo when done · 5 points`,
+      `${TITLE}, A photo when done · 5 points`,
     );
   });
 
@@ -697,7 +697,7 @@ describe("the task card", () => {
     data.task = liveTask({ assignee_id: "b", point_reward: 10 });
     draw(message({ kind: "task", payload: TASK_PAYLOAD }));
     expect(card().props.accessibilityLabel).toBe(
-      `${TITLE}, For Person b, A photo when done · 10 points`,
+      `${TITLE}, Person b · A photo when done · 10 points`,
     );
   });
 
@@ -713,10 +713,8 @@ describe("the task card", () => {
   it("opens nothing on someone else's task, and doesn't read it", () => {
     data.task = liveTask({ assignee_id: "someone" });
     draw(message({ kind: "task", payload: THEIRS }));
-    expect(card().props.accessibilityLabel).toBe(
-      `${TITLE}, For Devin Okafor, 5 points`,
-    );
-    expect(card().props.accessibilityState.disabled).toBe(true);
+    expect(card()).toBeUndefined();
+    expect(text()).toContain("Devin Okafor · 5 points");
     expect(data.taskIds.every((id) => id === "")).toBe(true);
   });
 
@@ -795,7 +793,7 @@ describe("the task card", () => {
     });
     draw(message({ kind: "task", payload: THEIRS }));
     expect(button(CONFIRM)).toHaveLength(0);
-    expect(card().props.accessibilityState.disabled).toBe(false);
+    expect(card().props.accessibilityState.disabled).toBeUndefined();
   });
 
   it("holds the message from the card, which covers it", () => {
@@ -805,6 +803,19 @@ describe("the task card", () => {
     });
     expect(card().props.onLongPress).toEqual(expect.any(Function));
     expect(tick()!.props.onLongPress).toEqual(expect.any(Function));
+
+    // Confirm pays points, so a hold on it is the message's, not a press.
+    data.permissions = ["tasks:manage"];
+    data.task = liveTask({
+      assignee_id: "someone",
+      status: "COMPLETED",
+      stored_status: "COMPLETED",
+      proof_kind: "none",
+    });
+    draw(message({ kind: "task", payload: THEIRS }), {
+      openActions: vi.fn(),
+    });
+    expect(button(CONFIRM)[0]!.props.onLongPress).toEqual(expect.any(Function));
   });
 });
 

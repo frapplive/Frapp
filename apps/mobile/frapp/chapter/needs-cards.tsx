@@ -164,16 +164,12 @@ export function useNeedsCards(onOpenPath: (path: string) => void) {
         line={row.detail}
         late={row.kind === "task" && row.late && !drawn.done}
         symbol={KIND[row.kind].symbol}
-        box={
-          needsYouBox(drawn, {
-            due,
-            held,
-            tick: ticks.tick,
-            clear: writes.clear,
-          }) ??
-          // One's own task that takes more than a press.
-          (row.kind === "task" ? "open" : null)
-        }
+        box={needsYouBox(drawn, {
+          due,
+          held,
+          tick: ticks.tick,
+          clear: writes.clear,
+        })}
         menu={menuOf(row, due)}
         onPressIn={
           row.kind === "task"

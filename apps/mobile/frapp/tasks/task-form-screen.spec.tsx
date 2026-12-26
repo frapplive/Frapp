@@ -1,5 +1,6 @@
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { OpenedTask } from "@repo/ui/phone/task-card";
 
 /**
  * New task and Edit on the phone (R15Calendar, "New task on the phone: a
@@ -86,7 +87,11 @@ vi.mock("@repo/hooks/use-open-tasks", async (importOriginal) => ({
 vi.mock("@repo/hooks/use-members", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/use-members")>()),
   // The card a conversation's New task puts in the box names its person.
-  useMemberDisplayNames: () => ({ nameFor: () => "" }),
+  useMemberDisplayNames: () => ({
+    nameFor: () => "",
+    avatarFor: () => null,
+    avatarTintFor: () => null,
+  }),
 }));
 vi.mock("@repo/hooks/posting-page", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/posting-page")>()),
@@ -503,7 +508,11 @@ describe("New task and Edit on the phone", () => {
           node.props.label === TASK_FORM_LABELS.upForGrabs &&
           typeof node.props.onCheckedChange === "function",
       );
+      // Dashed is anybody's to take.
+      const box = () => tree!.root.findByType(OpenedTask).props.box;
+      expect(box()).toBe("open");
       await act(async () => grabs.props.onCheckedChange(true));
+      expect(box()).toBe("free");
       const at = new Date();
       at.setDate(at.getDate() + 3);
       const day = `${at.getFullYear()}-${String(at.getMonth() + 1).padStart(2, "0")}-${String(at.getDate()).padStart(2, "0")}`;

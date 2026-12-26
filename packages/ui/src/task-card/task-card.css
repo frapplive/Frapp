@@ -302,7 +302,7 @@
   }
   .ui-task-card-menu {
     position: absolute;
-    top: var(--fr-spacing-1);
+    top: var(--fr-spacing-2_5);
     right: var(--fr-spacing-1);
   }
   .ui-task-card-about {

@@ -181,7 +181,7 @@ export const taskCardLook = look({
       when: { line: { late: { color: "paper.inkLate" } } },
     },
     by: { base: { text: "label", color: "paper.inkLightMuted" } },
-    menu: { base: { position: "absolute", top: 1, right: 1 } },
+    menu: { base: { position: "absolute", top: 2.5, right: 1 } },
     about: { base: { text: "body", color: "paper.inkLight" } },
     asked: {
       base: { text: "label", color: "paper.inkLightMuted" },

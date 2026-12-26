@@ -194,14 +194,13 @@ export function useMarkDoneWithProof<Photo>(
 
 /**
  * How the box on an opened task stands: open while it is yours to do, ticked
- * once it is done, and none on one somebody else still has to do.
+ * once you have, and none on somebody else's, which has their face.
  */
 export const openedTaskBox = ({
   task,
   mine,
-  controls,
 }: Extract<TaskPage, { status: "ready" }>): "open" | "done" | null =>
-  task.isDone ? "done" : mine || controls.markDoneHere ? "open" : null;
+  mine ? (task.isDone ? "done" : "open") : null;
 
 /**
  * The main answer on a People row: Confirm on what was marked done, Approve

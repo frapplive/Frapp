@@ -70,7 +70,7 @@ import { useMyPermissions, useViewerUserId } from "./use-user";
  * everyone's tasks only to a `tasks:manage` holder, so for a member the last
  * is Up for grabs alone (Paul, 2026-12-06 on #7004: "Only Up for grabs"; no
  * new endpoint), before This time last year's events for one who may edit
- * events. How each section is drawn is `taskBlocks` (`use-tasks-view.ts`).
+ * events. Which column web gives each section is `taskColumns` (`use-tasks-view.ts`).
  *
  * Mine ends with Done: one's own tasks signed off in the last
  * `DONE_LIST_DAYS`, newest first, so a task ticked by mistake can still be

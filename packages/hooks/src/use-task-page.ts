@@ -450,6 +450,28 @@ export function taskPagePerson(
   };
 }
 
+/**
+ * Who gave it, and to whom where that is one other person: not the viewer,
+ * who knows, nor the giver again.
+ */
+export function taskGivenBy(
+  { createdBy, assigneeId, groupId }: TaskRowModel,
+  viewerId: string | null,
+  nameOf: (userId: string) => string,
+): string | null {
+  if (!createdBy) return null;
+  const giver =
+    createdBy === viewerId
+      ? TASK_PAGE_WORDS.givenByYou
+      : TASK_PAGE_WORDS.givenBy(nameOf(createdBy));
+  return !groupId &&
+    assigneeId &&
+    assigneeId !== viewerId &&
+    assigneeId !== createdBy
+    ? TASK_PAGE_WORDS.givenTo(giver, nameOf(assigneeId))
+    : giver;
+}
+
 /** The head's quiet line, in the board's order: where it came from. */
 export function taskPageMeta(parts: {
   meeting: string | null;
@@ -620,15 +642,7 @@ export function useTaskPage(
         .filter((row): row is TaskPagePerson => row !== null)
     : [];
 
-  const giver = task.createdBy
-    ? task.createdBy === viewerId
-      ? TASK_PAGE_WORDS.givenByYou
-      : TASK_PAGE_WORDS.givenBy(nameOf(task.createdBy))
-    : null;
-  const givenBy =
-    giver && !mine && !task.groupId && task.assigneeId
-      ? TASK_PAGE_WORDS.givenTo(giver, nameOf(task.assigneeId))
-      : giver;
+  const givenBy = taskGivenBy(task, viewerId, nameOf);
   const status = rowStatus(task, now);
   const sentBack = mine && rowIsSentBack(task);
   const handedLine = task.isDone

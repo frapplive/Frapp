@@ -4,6 +4,7 @@ import {
   markDoneProblem,
   personLine,
   proofLinkShown,
+  taskGivenBy,
   taskPageLabels,
   taskPageMeta,
   taskPagePerson,
@@ -199,6 +200,19 @@ describe("a person on a task's page", () => {
 });
 
 describe("the head's quiet line", () => {
+  it("says who gave it and to whom, never the viewer nor the giver twice", () => {
+    expect(taskGivenBy(row(), "me", nameOf)).toBe(
+      "Given by you to Jordan Ellis",
+    );
+    expect(taskGivenBy(row({ created_by: "tess" }), "jordan", nameOf)).toBe(
+      "Given by tess",
+    );
+    expect(taskGivenBy(row({ created_by: "jordan" }), "me", nameOf)).toBe(
+      "Given by Jordan Ellis",
+    );
+    expect(taskGivenBy(row({ created_by: null }), "me", nameOf)).toBeNull();
+  });
+
   it("goes in the board's order, leaving out what nobody filled", () => {
     expect(
       taskPageMeta({

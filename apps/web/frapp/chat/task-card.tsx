@@ -27,7 +27,7 @@ export function TaskCard({
   confirmed: boolean;
   kit: RowKit;
 }) {
-  const { lead, line, late, label, opens, confirm } = useChatTaskCard({
+  const { lead, line, late, opens, confirm } = useChatTaskCard({
     payload,
     confirmed,
     viewerId: kit.viewerId,
@@ -36,12 +36,11 @@ export function TaskCard({
     notify,
   });
   return (
-    <div className="fr:mt-1.5 fr:max-w-dialog">
+    <div className="fr:mt-1.5 fr:w-full fr:max-w-dialog">
       <PressedTask
         track="Chat task"
         title={payload.title}
         line={line}
-        label={label}
         late={late}
         box={
           lead.kind === "box"

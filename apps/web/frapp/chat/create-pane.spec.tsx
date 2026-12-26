@@ -104,6 +104,7 @@ vi.mock("@repo/hooks/use-members", async (importOriginal) => ({
   useMembers: () => ({ data: [], isError: false }),
   useMemberDisplayNames: () => ({
     byId: { u1: "Elias Brandt", u2: "Maya Kim" },
+    nameFor: () => undefined,
     avatarFor: () => null,
     avatarTintFor: () => null,
   }),

@@ -13,7 +13,7 @@ import {
 } from "./calendar-task-view";
 import { failureLine } from "./error-copy";
 import { useKeptView } from "./kept-view";
-import { taskTickBox } from "./paper-box";
+import { type PaperBox, taskTickBox } from "./paper-box";
 import type { TaskRowModel } from "./task-page";
 import { useClaimPosting } from "./use-claim-posting";
 import type { SaysToasts } from "./use-failure-line";
@@ -108,21 +108,35 @@ export function taskRowLead(
   ticks: boolean,
 ): TaskRowLead {
   if (row.untick) return { kind: "tick", task: row.untick, done: true };
-  if (row.done) return { kind: "box", done: true };
-  if (row.tick && ticks) return { kind: "tick", task: row.tick, done: false };
+  if (row.tick && ticks && !row.done)
+    return { kind: "tick", task: row.tick, done: false };
   if (row.face) return { kind: "face", userId: row.face };
-  return { kind: "box", done: false };
+  return { kind: "box", done: row.done };
 }
 
-/** What a tick reads as and is recorded under, wherever it is drawn. */
-export function taskBox(
-  { task, done }: Extract<TaskRowLead, { kind: "tick" }>,
-  press: (task: TaskRowModel) => void,
-) {
+/**
+ * The box a person's card shows for its lead, or none beside a face: its tick
+ * where it has one, only drawn while changes are `held`.
+ */
+export function taskLeadBox(
+  lead: TaskRowLead,
+  {
+    held,
+    onTick,
+    onUntick,
+  }: {
+    held: boolean;
+    onTick: (task: TaskRowModel) => void;
+    onUntick: (task: TaskRowModel) => void;
+  },
+): PaperBox | "open" | "done" | null {
+  if (lead.kind === "face") return null;
+  if (lead.kind === "box" || held) return lead.done ? "done" : "open";
+  const { task, done } = lead;
   return taskTickBox(task.title, {
     done,
     track: done ? "tasks-view: mark not done" : "tasks-view: mark done",
-    onPress: () => press(task),
+    onPress: () => (done ? onUntick : onTick)(task),
   });
 }
 

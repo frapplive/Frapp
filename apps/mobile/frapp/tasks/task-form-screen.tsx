@@ -57,6 +57,7 @@ import { SeriesQuestion } from "../calendar/series-question";
 import { WhenRow } from "../calendar/when-row";
 import { WhoFinder } from "../calendar/who-finder";
 import { usePaidWriteHold } from "../chat/chapter-modules";
+import { paper } from "@repo/theme/paper";
 import { color, size, space, text } from "@repo/theme/phone";
 import { useFailureToast } from "../ui/failure-toast";
 import { SpokenTitle } from "../ui/header";
@@ -64,6 +65,8 @@ import { PaperField } from "../ui/paper-field";
 import { Group } from "../ui/row";
 import { Screen } from "../ui/screen";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
+import { Symbol } from "../ui/symbol";
+import { TaskFace } from "../ui/task-card";
 import { toast } from "../ui/toast";
 import { DraftRestored, useUnsavedGuard } from "../ui/unsaved-guard";
 import { TaskSteps } from "./task-steps";
@@ -299,6 +302,7 @@ function TaskFormFrame({
     words,
     rows,
     who: people,
+    whose,
     set,
     leftOut,
     reach,
@@ -347,7 +351,14 @@ function TaskFormFrame({
         <View style={styles.inset}>
           {form.restored ? <DraftRestored onDiscard={form.onDiscard} /> : null}
           <OpenedTask
-            box="free"
+            box={whose.kind === "box" ? whose.box : null}
+            lead={
+              whose.kind === "face" ? (
+                <TaskFace userId={whose.userId} />
+              ) : (
+                <Symbol name="people" size="large" tint={paper.ink} />
+              )
+            }
             writing
             name={(at) => (
               <PaperField

@@ -16,7 +16,7 @@ import type { TaskRowModel } from "@repo/hooks/task-page";
 import { lingerInView, useTaskTicks } from "@repo/hooks/task-ticks";
 import {
   taskColumns,
-  taskBox,
+  taskLeadBox,
   taskRowLead,
   tasksEmptyPlace,
   useNudgeAll,
@@ -348,15 +348,7 @@ function PersonCard({
     <PressedTask
       track={lead.kind === "face" ? "Tasks person task" : "Tasks own task"}
       menu={useTaskRowMenu(row.taskId, false, row.tick ? onTick : undefined)}
-      box={
-        lead.kind === "face"
-          ? null
-          : lead.kind === "tick" && !held
-            ? taskBox(lead, lead.done ? onUntick : onTick)
-            : lead.done
-              ? "done"
-              : "open"
-      }
+      box={taskLeadBox(lead, { held, onTick, onUntick })}
       lead={
         lead.kind === "face" ? <TaskFace userId={lead.userId} /> : undefined
       }

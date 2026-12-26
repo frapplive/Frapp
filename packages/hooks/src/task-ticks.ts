@@ -191,12 +191,19 @@ export function useHeldTicks<At>(notify: (notice: Notice) => void) {
         takenBack.current.add(id);
         void untick(task, key);
       };
+      // Held until both: it has lingered, and its write has landed. Let go
+      // sooner, its box would be live over a write still on its way.
+      let lingered = false;
+      let saved = false;
       setHeld((prev) => ({ ...prev, [key]: { task, at } }));
       const old = timers.current.get(key);
       if (old !== undefined) clearTimeout(old);
       timers.current.set(
         key,
-        setTimeout(() => drop(key), TASK_TICK_LINGER_MS),
+        setTimeout(() => {
+          lingered = true;
+          if (saved) drop(key);
+        }, TASK_TICK_LINGER_MS),
       );
       try {
         await moves.markDone(task, { photoPaths: [] });
@@ -208,11 +215,16 @@ export function useHeldTicks<At>(notify: (notice: Notice) => void) {
         });
         return;
       }
+      saved = true;
       // Its box takes it back only now, so Undo never races the Mark done
       // it undoes.
-      setHeld((prev) =>
-        prev[key] ? { ...prev, [key]: { ...prev[key], undo: undoOnce } } : prev,
-      );
+      if (lingered) drop(key);
+      else
+        setHeld((prev) =>
+          prev[key]
+            ? { ...prev, [key]: { ...prev[key], undo: undoOnce } }
+            : prev,
+        );
       notify({
         line: TASK_VIEW_WORDS.markedDone,
         action: { label: TOAST_UNDO_WORD, onAction: undoOnce },
