@@ -1,31 +1,31 @@
 import { Pressable, StyleSheet } from "react-native";
 import { TASK_FORM_LABELS } from "@repo/chat-core/task-form";
-import type { NoteStepsView } from "@repo/hooks/note-steps";
+import type { TaskStepsView } from "@repo/hooks/task-steps";
 import { TASK_SUBTASK_TITLE_MAX_LENGTH } from "@repo/validation";
 import { opacity, size, space } from "@repo/theme/phone";
-import { NoteStep } from "@repo/ui/phone/task-note";
+import { TaskStep } from "@repo/ui/phone/task-card";
 import { selectionHaptic } from "@/lib/haptics";
-import { BoxPress } from "../ui/paper";
 import { PaperField } from "../ui/paper-field";
 import { pressTag } from "../ui/press-name";
+import { BoxPress } from "../ui/task-card";
 import { touchReach } from "../ui/touch";
 
 /**
- * The steps on a task's note, web's `NoteSteps`: a press ticks one, its ×
+ * The steps on an opened task, web's `TaskSteps`: a press ticks one, its ×
  * takes it off, and the last line adds one, where Return keeps the keyboard
  * up for the next.
  */
-export function NoteSteps({
+export function TaskSteps({
   steps,
   onTick,
   held = false,
   onRemove,
   add,
-}: NoteStepsView) {
+}: TaskStepsView) {
   return (
     <>
       {steps.map((step) => (
-        <NoteStep
+        <TaskStep
           key={step.key}
           step={step.done ? "done" : "open"}
           held={held}
@@ -69,10 +69,11 @@ export function NoteSteps({
         />
       ))}
       {add ? (
-        <NoteStep
+        <TaskStep
           step="add"
           words={(at) => (
             <PaperField
+              on="task"
               at={at}
               role="body"
               label={TASK_FORM_LABELS.addStep}

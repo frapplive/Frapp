@@ -18,7 +18,13 @@
   .ui-box-line {
     stroke: var(--fr-color-paper-ink);
   }
+  .ui-box-line:where(.ui-box-line--on-dark) {
+    stroke: var(--fr-color-paper-ink-light);
+  }
   .ui-box-tick {
     stroke: var(--fr-color-paper-ink);
+  }
+  .ui-box-tick:where(.ui-box-tick--on-dark) {
+    stroke: var(--fr-color-paper-ink-light);
   }
 }

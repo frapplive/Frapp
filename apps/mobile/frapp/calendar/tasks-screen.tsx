@@ -69,7 +69,7 @@ export function TasksScreen({
       header={
         <Header
           title={CALENDAR_WORDS.tasks}
-          picture="board"
+          picture="taskCards"
           view={
             <ViewWord
               label={TASK_VIEW_WORDS.scope}

@@ -442,14 +442,6 @@ export function actionStatus(
 }
 
 /**
- * One control on a task card, in the order the card draws them. `confirmed` is
- * a disabled indicator, not an action: an admin sees that the completion was
- * confirmed, and the card never shows a live Confirm for it twice.
- */
-export type TaskCardControl =
-  "start" | "complete" | "confirm" | "confirmed" | "reject";
-
-/**
  * Whether the viewer may read the card's task at all. `GET /v1/tasks/{id}`
  * answers only the assignee and a `tasks:manage` holder; anyone else gets a
  * 403, so a card shouldn't ask for them and shows no live status instead.
@@ -462,79 +454,29 @@ export function canReadCardTask(input: {
 }
 
 /**
- * The controls a task card offers this viewer.
- *
- * - **Nothing until the live task is read** (#2065). The payload's status is
- *   the creation-time `TODO` forever, so acting on it would offer Start on a
- *   task that is already in progress or done, and the server would refuse it.
- * - **The assignee** walks `TODO → IN_PROGRESS → COMPLETED`, keyed off the
- *   stored status (`actionStatus`).
- * - **A `tasks:manage` holder** confirms or sends back someone else's
- *   completion. Never their own: the server refuses a self-confirm (#1056)
- *   and a self-send-back (#5917), and the assignee's own way back is Mark
- *   not done. Once points are awarded, the only control left is
- *   the Confirmed indicator, except on a task that needed no sign-off
- *   (#4635): it is Done with nothing to confirm, and Send back stays.
+ * Whether a `tasks:manage` holder can confirm a completion from the card
+ * itself: somebody else's (the server refuses a self-confirm, #1056), not
+ * signed off yet, and with no proof to look at. The card draws no photo or
+ * link, so one that came with proof is confirmed on the task's page.
  */
-export function taskCardControls(input: {
+export function canConfirmOnCard({
+  live,
+  isAssignee,
+  canManage,
+}: {
   live: LiveTask | null;
   isAssignee: boolean;
   canManage: boolean;
-}): TaskCardControl[] {
-  const { live, isAssignee, canManage } = input;
-  if (!live) return [];
-  const stored = actionStatus(live);
-  if (isAssignee && stored === "TODO") return ["start"];
-  if (isAssignee && stored === "IN_PROGRESS") return ["complete"];
-  if (stored !== "COMPLETED" || !canManage) return [];
-  if (!taskSendBackOpen({ ...live, stored_status: stored })) {
-    return ["confirmed"];
-  }
-  if (isAssignee) return [];
-  if (live.points_awarded || !taskNeedsSignOff(live)) return ["reject"];
-  return ["confirm", "reject"];
-}
-
-/**
- * What the new look's task card (R6Cards, web and the phone) offers from
- * the card itself, from `taskCardControls`: Start, Mark done and Confirm as
- * one press, and Open task for whatever takes more than a press.
- *
- * - Mark done is one press only when the task asks for no proof and wasn't
- *   sent back (the assignee then answers the officer); otherwise the task's
- *   page takes the proof or the reply.
- * - The card draws no photo or link, so a completion with proof to look at
- *   is confirmed on the task's page, where the proof is.
- * - An officer can reach a task the card offers them nothing on (to edit
- *   it) until its points are paid; beside a press it would be a second
- *   action.
- *
- * Nothing at all while Tasks is off for the chapter.
- */
-export function taskCardPresses(input: {
-  live: LiveTask | null;
-  isAssignee: boolean;
-  canManage: boolean;
-  tasksOff: boolean;
-}): { start: boolean; complete: boolean; confirm: boolean; onPage: boolean } {
-  const { live, isAssignee, canManage, tasksOff } = input;
-  const controls = tasksOff
-    ? []
-    : taskCardControls({ live, isAssignee, canManage });
-  const atOnce =
-    live !== null && live.proof_kind === "none" && !isSentBack(live);
-  const start = controls.includes("start");
-  const complete = controls.includes("complete") && atOnce;
-  const confirm = controls.includes("confirm") && live?.proof_kind === "none";
-  const onPage =
-    controls.includes("reject") ||
-    (controls.includes("complete") && !atOnce) ||
-    (!tasksOff &&
-      canEditCardTask({ live, canManage }) &&
-      !start &&
-      !complete &&
-      !confirm);
-  return { start, complete, confirm, onPage };
+}): boolean {
+  return (
+    live !== null &&
+    canManage &&
+    !isAssignee &&
+    actionStatus(live) === "COMPLETED" &&
+    !live.points_awarded &&
+    live.proof_kind === "none" &&
+    taskNeedsSignOff(live)
+  );
 }
 
 /**
@@ -570,20 +512,6 @@ export function viewerIsCardAssignee(
 ): boolean {
   if (!viewerId) return false;
   return viewerId === (live?.assignee_id ?? snapshotAssigneeId);
-}
-
-/**
- * Whether a task card offers its viewer Edit (#4512): a `tasks:manage`
- * holder, once the live task is read, until the task is confirmed. The same
- * rule as the Tasks board's Edit (#4296): a confirmed task's points were paid
- * on it as it stood, so it has none. The card is how Activity and chat show a
- * task, so this is what puts Edit wherever a task is shown.
- */
-export function canEditCardTask(input: {
-  live: LiveTask | null;
-  canManage: boolean;
-}): boolean {
-  return input.canManage && !!input.live && !input.live.points_awarded;
 }
 
 /** A task read's `series`, or `null` when it isn't one (#5119). */

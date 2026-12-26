@@ -281,7 +281,7 @@ describe("Calendar for a 50-member chapter (3A10)", () => {
       showAll.forEach((button) => fireEvent.click(button)),
     );
     expect(
-      screen.getAllByRole("link", { name: /^Task \d+$/ }).length,
+      screen.getAllByRole("link", { name: /^Task \d+, / }).length,
     ).toBeGreaterThanOrEqual(50);
     expect(first).toBeLessThan(BUDGET_MS);
     expect(all).toBeLessThan(BUDGET_MS);

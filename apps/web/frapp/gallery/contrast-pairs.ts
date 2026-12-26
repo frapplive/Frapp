@@ -51,6 +51,7 @@ type TextToken =
   | "on-face"
   | "house-gold"
   | "paper-ink-light"
+  | "paper-ink-light-muted"
   | "paper-ink"
   | "paper-ink-muted";
 
@@ -104,9 +105,20 @@ for (const [on, stack] of [
 }
 
 // An event's name, and what is wrong with one being typed, on its ticket.
-for (const [type, { stub }] of Object.entries(ticket)) {
+const { task: taskCard, ...eventTickets } = ticket;
+for (const [type, { stub }] of Object.entries(eventTickets)) {
   add("An event's name", "paper-ink", paper.ink, `a ${type} ticket`, [stub]);
   add("A name still to write", "paper-ink-muted", paper.inkMuted, `a ${type} ticket`, [stub]);
+}
+
+// What is typed on a task's card, and its buttons, from end to end.
+for (const [on, paint] of [
+  ["a task's card, near", taskCard.near],
+  ["a task's card, far end", taskCard.far],
+] as const) {
+  add("A task's name and steps", "paper-ink-light", paper.inkLight, on, [paint]);
+  add("A step still to write", "paper-ink-light-muted", paper.inkLightMuted, on, [paint]);
+  add("A cross or a ⋯", "text-muted", color.textMuted, on, [paint]);
 }
 
 // What is read, on each solid surface.

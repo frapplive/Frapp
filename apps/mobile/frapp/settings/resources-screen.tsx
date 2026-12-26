@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { StyleSheet, View } from "react-native";
+import { StyleSheet } from "react-native";
 import * as WebBrowser from "expo-web-browser";
 import { featurePage } from "@repo/hooks/settings-feature-page";
 import {
@@ -18,6 +18,7 @@ import { useShellNav } from "../shell/use-shell-nav";
 import { color, space } from "@repo/theme/phone";
 import { Button } from "../ui/button";
 import { Dialog } from "../ui/dialog";
+import { AtInset } from "../ui/edge";
 import { Header } from "../ui/header";
 import { Group, Row, GroupNote } from "../ui/row";
 import { Screen } from "../ui/screen";
@@ -148,14 +149,14 @@ export function DriveScreen() {
     body = <GroupNote>{WORDS.notConnected}</GroupNote>;
   } else if (drive.status.data && !connection) {
     body = (
-      <View style={styles.stack}>
+      <AtInset>
         <Button
           variant="main"
           label={WORDS.connect}
           unmet={isOffline ? OFFLINE_WORD : null}
           onPress={() => setConnecting(true)}
         />
-      </View>
+      </AtInset>
     );
   } else if (connection) {
     const root = drive.rootFolder;
@@ -164,7 +165,7 @@ export function DriveScreen() {
         errorToast({ line: RESOURCES_WORDS.cantOpen }),
       );
     body = (
-      <View style={styles.stack}>
+      <AtInset style={styles.stack}>
         <Group>
           <Row
             size="base"
@@ -203,7 +204,7 @@ export function DriveScreen() {
           ) : null}
         </Group>
         <Button symbol="opens" label={WORDS.openFolder} onPress={openFolder} />
-      </View>
+      </AtInset>
     );
   }
 

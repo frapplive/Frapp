@@ -9,17 +9,17 @@ import {
 } from "@repo/validation";
 import { color, radius, size, space, text } from "@repo/theme/phone";
 import { EventTicket } from "@repo/ui/phone/event-ticket";
-import { Note as PaperNote } from "@repo/ui/phone/note";
-import { Pad, PadHeading, PadLine } from "@repo/ui/phone/pad";
 import { PaperChip } from "@repo/ui/phone/paper-chip";
-import { NoteStep, TaskNote } from "@repo/ui/phone/task-note";
+import { OpenedTask, TaskCard, TaskStep } from "@repo/ui/phone/task-card";
 import { Ticket } from "@repo/ui/phone/ticket";
 import { Wall, WallDay, WallWeek } from "@repo/ui/phone/wall";
 import { eventTicketStates } from "@repo/ui/states/event-ticket";
-import { noteStates } from "@repo/ui/states/note";
-import { padLineStates } from "@repo/ui/states/pad";
 import { paperChipStates } from "@repo/ui/states/paper-chip";
-import { noteStepStates, taskNoteStates } from "@repo/ui/states/task-note";
+import {
+  openedTaskStates,
+  taskCardStates,
+  taskStepStates,
+} from "@repo/ui/states/task-card";
 import { ticketStates } from "@repo/ui/states/ticket";
 import { wallDayStates } from "@repo/ui/states/wall";
 import { AnswerPills } from "../ui/answer-pills";
@@ -500,19 +500,27 @@ export function Lists({ say }: { say: Say }) {
           ))}
         </Stack>
       </Section>
-      <Section title="Note">
+      <Section title="Task card">
         <Stack>
-          {Object.entries(noteStates).map(
+          {Object.entries(taskCardStates).map(
             ([
               state,
               {
-                props: { lead, ...props },
+                props: { lead, end, ...card },
               },
             ]) => (
               <View key={state} style={styles.ticket}>
-                <PaperNote
-                  {...props}
-                  lead={lead && <Face name="Devin Okafor" size="small" />}
+                <TaskCard
+                  {...card}
+                  lead={
+                    lead && (
+                      <Face
+                        name="Devin Okafor"
+                        size={card.small ? "small" : "medium"}
+                      />
+                    )
+                  }
+                  end={end && <Face name="Sam Abernathy" size="small" />}
                 />
                 <Note>{state}</Note>
               </View>
@@ -543,22 +551,34 @@ export function Lists({ say }: { say: Say }) {
           )}
         </Stack>
       </Section>
-      <Section title="Task note">
+      <Section title="Opened task">
         <Stack>
-          {Object.entries(taskNoteStates).map(
+          {Object.entries(openedTaskStates).map(
             ([
               state,
               {
-                props: { menu, children, ...props },
+                props: { lead, menu, children, ...props },
               },
             ]) => (
               <View key={state} style={styles.ticket}>
-                <TaskNote {...props} menu={menu && corner}>
+                <OpenedTask
+                  {...props}
+                  lead={lead && <Face name="Devin Okafor" size="medium" />}
+                  menu={
+                    menu && (
+                      <IconButton
+                        label="Close"
+                        symbol="close"
+                        onPress={() => say("Close")}
+                      />
+                    )
+                  }
+                >
                   {children &&
-                    Object.entries(noteStepStates).map(([step, { props }]) => (
-                      <NoteStep key={step} {...props} />
+                    Object.entries(taskStepStates).map(([step, { props }]) => (
+                      <TaskStep key={step} {...props} />
                     ))}
-                </TaskNote>
+                </OpenedTask>
                 <Note>{state}</Note>
               </View>
             ),
@@ -574,18 +594,6 @@ export function Lists({ say }: { say: Say }) {
               ))}
             </View>
           </EventTicket>
-        </Stack>
-      </Section>
-      <Section title="Pad">
-        <Stack>
-          <Pad>
-            <PadHeading count={String(Object.keys(padLineStates).length)}>
-              This week
-            </PadHeading>
-            {Object.entries(padLineStates).map(([state, { props }]) => (
-              <PadLine key={state} {...props} />
-            ))}
-          </Pad>
         </Stack>
       </Section>
       <Section title="Wall">

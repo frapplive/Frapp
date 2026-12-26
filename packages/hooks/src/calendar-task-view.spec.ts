@@ -118,7 +118,7 @@ describe("Calendar's Tasks view (#7004)", () => {
     expect(tick("photo")).toMatchObject({ tick: null });
   });
 
-  it("keeps one's own tasks signed off this week in Done, newest first, whose circles take them back (Paul, 2026-12-15)", () => {
+  it("keeps one's own tasks signed off this week in Done, newest first, whose boxs take them back (Paul, 2026-12-15)", () => {
     const signedOff = (id: string, daysAgo: number) => {
       const at = new Date(2026, 11, 3 - daysAgo, 9, 0).toISOString();
       return read(id, {
@@ -180,7 +180,7 @@ describe("Calendar's Tasks view (#7004)", () => {
     });
   });
 
-  it("keeps a handed-in proof task's circle still: reopening would drop its proof", () => {
+  it("keeps a handed-in proof task's box still: reopening would drop its proof", () => {
     const handed = view("mine", [
       read("photo", {
         status: "COMPLETED",

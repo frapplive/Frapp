@@ -8,7 +8,6 @@ import {
 import type { WhoChoice } from "./event-who-choices";
 import type { OpenTask } from "./use-open-tasks";
 import {
-  POSTING_PAGE_WORDS,
   postingPageOf,
   postingWhoKeep,
   postingWhoPicked,
@@ -86,7 +85,7 @@ describe("postingPageOf", () => {
     expect(page).toMatchObject({
       status: "ready",
       who: "Someone in Philanthropy",
-      meta: `Someone in Philanthropy · ${POSTING_PAGE_WORDS.canClaim(12)} · From Chapter`,
+      meta: `Someone in Philanthropy · From Chapter`,
       canManage: true,
       canClaim: true,
       dueUrgent: false,

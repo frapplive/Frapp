@@ -9,12 +9,13 @@ import { useEntryPad } from "@repo/theme/phone";
 import type { TypeRoleName } from "@repo/theme/tokens";
 
 /**
- * Typing on a sheet of paper, in the words' own place and dress (`at`): a new
- * event's name on its ticket, a step on its note. Long words wrap. `role` is
+ * Typing on a card, in the words' own place and dress (`at`): a new event's
+ * name on its ticket, a step on its task. Long words wrap. `role` is
  * the text they are set in.
  */
 export function PaperField({
   at,
+  on = "sheet",
   role,
   breaks = false,
   value,
@@ -23,6 +24,8 @@ export function PaperField({
   ...rest
 }: {
   at: { testID: string; style?: unknown };
+  /** A white sheet, or a task's dark card. */
+  on?: keyof typeof PEN;
   role: TypeRoleName;
   /** Return starts a new line; else it closes the keyboard. */
   breaks?: boolean;
@@ -40,6 +43,7 @@ export function PaperField({
   | "submitBehavior"
 >) {
   const pad = useEntryPad(role);
+  const pen = PEN[on];
   return (
     <TextInput
       multiline
@@ -50,9 +54,9 @@ export function PaperField({
       }
       accessibilityLabel={label}
       placeholder={label}
-      placeholderTextColor={paper.inkMuted}
-      selectionColor={paper.inkMuted}
-      cursorColor={paper.ink}
+      placeholderTextColor={pen.quiet}
+      selectionColor={pen.quiet}
+      cursorColor={pen.ink}
       keyboardAppearance="dark"
       returnKeyType={breaks ? "default" : "done"}
       submitBehavior={breaks ? "newline" : "blurAndSubmit"}
@@ -61,6 +65,12 @@ export function PaperField({
     />
   );
 }
+
+/** The ink on each, and the quieter one of what isn't typed yet. */
+const PEN = {
+  sheet: { ink: paper.ink, quiet: paper.inkMuted },
+  task: { ink: paper.inkLight, quiet: paper.inkLightMuted },
+} as const;
 
 const styles = StyleSheet.create({
   // An Android field comes with room of its own.

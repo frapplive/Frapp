@@ -95,6 +95,8 @@ export const TASK_PAGE_WORDS = {
   from: (meeting: string) => `From ${meeting}`,
   givenByYou: "Given by you",
   givenBy: (name: string) => `Given by ${name}`,
+  /** Whose it is too, for an officer: "Given by you to Sam Lee". */
+  givenTo: (givenBy: string, name: string) => `${givenBy} to ${name}`,
   needs: {
     photo: "A photo is needed",
     link: "A link is needed",
@@ -186,7 +188,7 @@ export const TASK_PAGE_WORDS = {
   copyLink: EVENT_MENU_WORDS.copyLink,
   linkCopied: EVENT_MENU_WORDS.linkCopied,
   copyFailed: EVENT_MENU_WORDS.copyFailed,
-  /** What it is, in a word each on its note. */
+  /** What it is, in a word each on its card. */
   labels: {
     repeats: (pattern: string) => `Repeats ${midSentence(pattern)}`,
     photo: "Photo needed",
@@ -448,6 +450,28 @@ export function taskPagePerson(
   };
 }
 
+/**
+ * Who gave it, and to whom where that is one other person: not the viewer,
+ * who knows, nor the giver again.
+ */
+export function taskGivenBy(
+  { createdBy, assigneeId, groupId }: TaskRowModel,
+  viewerId: string | null,
+  nameOf: (userId: string) => string,
+): string | null {
+  if (!createdBy) return null;
+  const giver =
+    createdBy === viewerId
+      ? TASK_PAGE_WORDS.givenByYou
+      : TASK_PAGE_WORDS.givenBy(nameOf(createdBy));
+  return !groupId &&
+    assigneeId &&
+    assigneeId !== viewerId &&
+    assigneeId !== createdBy
+    ? TASK_PAGE_WORDS.givenTo(giver, nameOf(assigneeId))
+    : giver;
+}
+
 /** The head's quiet line, in the board's order: where it came from. */
 export function taskPageMeta(parts: {
   meeting: string | null;
@@ -469,7 +493,7 @@ export function taskPageMeta(parts: {
   ]);
 }
 
-/** What the task is, in a word each on its note, in the order printed. */
+/** What the task is, in a word each on its card, in the order printed. */
 export function taskPageLabels(
   parts: {
     series: TaskSeriesLine | null;
@@ -618,11 +642,7 @@ export function useTaskPage(
         .filter((row): row is TaskPagePerson => row !== null)
     : [];
 
-  const givenBy = task.createdBy
-    ? task.createdBy === viewerId
-      ? TASK_PAGE_WORDS.givenByYou
-      : TASK_PAGE_WORDS.givenBy(nameOf(task.createdBy))
-    : null;
+  const givenBy = taskGivenBy(task, viewerId, nameOf);
   const status = rowStatus(task, now);
   const sentBack = mine && rowIsSentBack(task);
   const handedLine = task.isDone

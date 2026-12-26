@@ -99,7 +99,7 @@ export function Ticket(props: TicketProps) {
         ) : null}
         {label ? (
           <span className={uiClass("label")}>
-            <Label {...label} night={!next} />
+            <Label {...label} on={next ? undefined : "ticket"} />
           </span>
         ) : null}
       </span>

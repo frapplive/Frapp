@@ -132,9 +132,7 @@ function Destinations({
             onRetry={failed.retry}
           />
         ) : empty ? (
-          <View style={styles.none}>
-            <EmptyLine line={empty} />
-          </View>
+          <EmptyLine line={empty} />
         ) : (
           <FlatList
             data={shown}
@@ -199,9 +197,6 @@ const styles = StyleSheet.create({
     paddingBottom: space[2],
   },
   list: { height: size.pickerList },
-  // The empty line carries a group's inset; in a sheet it starts at the
-  // sheet's edge, as the rows do.
-  none: { marginLeft: -size.controlInset, paddingLeft: size.screenInset },
   row: {
     flexDirection: "row",
     alignItems: "center",

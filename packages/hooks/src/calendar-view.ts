@@ -55,6 +55,7 @@ import { eventPicture } from "./event-picture";
 import { onFirstTry } from "./first-try";
 import { useKeptShell, useWhileOut } from "./kept-shell";
 import { useKeptView } from "./kept-view";
+import { dayInLine } from "./up-next";
 import {
   useRequiredEvents,
   type RequiredEvent,
@@ -118,7 +119,6 @@ export const CALENDAR_WORDS = {
     `${count} overdue ${count === 1 ? "task" : "tasks"}`,
   /** Under the overdue row: when the oldest was due. */
   oldestDue: (day: string) => `The oldest was due ${day}`,
-  onlyDue: (day: string) => `It was due ${day}`,
   dueToday: (time: string | null) =>
     time ? `Due today at ${time}` : "Due today",
   dueTomorrow: "Due tomorrow",
@@ -341,7 +341,7 @@ export function calendarKinds({
     {
       key: "tasks",
       name: CALENDAR_WORDS.showTasks,
-      picture: "checkedNote",
+      picture: "taskCards",
       dot: "plain",
       on: picks.showTasks,
       show: (showTasks) => setPicks({ showTasks }),
@@ -467,18 +467,7 @@ export interface ScheduleDay {
   rows: ScheduleRow[];
 }
 
-/** A day's rows in the order it gives them, with its tasks laid together. */
-export function dayRuns(rows: readonly ScheduleRow[]): ScheduleRow[][] {
-  const runs: ScheduleRow[][] = [];
-  for (const row of rows) {
-    const last = runs.at(-1);
-    if (last?.[0]!.kind === row.kind) last.push(row);
-    else runs.push([row]);
-  }
-  return runs;
-}
-
-/** Two late tasks or more, under Today: one note, never a list. */
+/** Two late tasks or more, under Today: one card, never a list. */
 export interface ScheduleOverdue {
   count: number;
   line: string;
@@ -585,9 +574,8 @@ function eventMeta(
 function taskMeta(task: CalendarTask, now: Date): string {
   const today = localIsoDate(now);
   if (task.day < today) {
-    const day = CALENDAR_WORDS.onlyDue(
-      formatWeekdayDay(parseBareDateLocalNoon(task.day), now) ?? task.day,
-    );
+    const at = parseBareDateLocalNoon(task.day);
+    const day = CALENDAR_WORDS.due(at ? dayInLine(at, now) : task.day);
     return task.kind === "assigned" ? `${day} · ${task.progress}` : day;
   }
   const due =
@@ -841,6 +829,20 @@ function compareCalendarDayTasks(a: CalendarTask, b: CalendarTask): number {
  */
 export function calendarTaskOpenId(task: CalendarTask): string | undefined {
   return task.kind === "mine" ? task.taskId : task.assignees[0]?.taskId;
+}
+
+/**
+ * What a task's card has on its cream end on Calendar: a box when it is one's
+ * own, else who has it.
+ */
+export function calendarTaskStub(
+  task: CalendarTask,
+): { box: "open" | "done" } | { people: string[] } {
+  if (task.kind === "mine") {
+    const done = task.state === "waiting" || task.state === "confirmed";
+    return { box: done ? "done" : "open" };
+  }
+  return { people: [...new Set(task.assignees.map(({ userId }) => userId))] };
 }
 
 function taskScheduleRow(task: CalendarTask, now: Date): ScheduleRow {

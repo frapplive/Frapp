@@ -39,7 +39,7 @@ const NOT_A_SCREEN: Record<string, string> = {
     "the album offer's Keep in flight and its dialog's photos, after the conversation is there",
   "chat/signed-in-card.tsx":
     "another phone being signed out, over a conversation that is there",
-  "calendar/tasks-view.tsx": "a Claim in flight; its bars hold the page",
+  "ui/task-card.tsx": "a card's Claim or Confirm in flight",
   "ui/code-boxes.tsx": "a whole code being checked",
 };
 

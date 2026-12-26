@@ -33,6 +33,7 @@ import { settingsPageRoute } from "../shell/places";
 import { useShellNav } from "../shell/use-shell-nav";
 import { color, space, text } from "@repo/theme/phone";
 import { Button } from "../ui/button";
+import { AtInset } from "../ui/edge";
 import { EmptyPlace } from "../ui/empty-place";
 import { Field, TextArea, TextField } from "../ui/field";
 import { Header } from "../ui/header";
@@ -125,7 +126,7 @@ export function PointsLedgerScreen() {
     body = <GroupNote>{POINTS_LEDGER_WORDS.cantView(words)}</GroupNote>;
   } else {
     body = (
-      <View style={styles.stack}>
+      <AtInset style={styles.stack}>
         {ledger.policyLine ? <GroupNote>{ledger.policyLine}</GroupNote> : null}
         <View style={styles.filters}>
           <Picker<PointCategory | "ALL">
@@ -229,7 +230,7 @@ export function PointsLedgerScreen() {
             />
           </View>
         ) : null}
-      </View>
+      </AtInset>
     );
   }
 
@@ -366,7 +367,7 @@ export function ServiceHistoryScreen() {
     body = <Loading label={SERVICE_HISTORY_WORDS.loading} />;
   } else {
     body = (
-      <View style={styles.stack}>
+      <AtInset style={styles.stack}>
         {history.reviewed.length > 0 ? (
           <View style={styles.filters}>
             <Picker<string>
@@ -437,7 +438,7 @@ export function ServiceHistoryScreen() {
             })}
           </Group>
         )}
-      </View>
+      </AtInset>
     );
   }
   return <ToolScreen title={SERVICE_HISTORY_WORDS.title}>{body}</ToolScreen>;
@@ -504,7 +505,7 @@ export function ServiceReviewScreen() {
     body = <Loading label={SERVICE_HISTORY_WORDS.loading} />;
   } else {
     body = (
-      <View style={styles.stack}>
+      <AtInset style={styles.stack}>
         {queue.pending.length === 0 ? (
           <Group>
             <EmptyPlace place="reviews" />
@@ -579,7 +580,7 @@ export function ServiceReviewScreen() {
             failed={SERVICE_REVIEW_WORDS.rejectFailed}
           />
         ) : null}
-      </View>
+      </AtInset>
     );
   }
   return <ToolScreen title={SERVICE_REVIEW_WORDS.title}>{body}</ToolScreen>;
