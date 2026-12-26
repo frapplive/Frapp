@@ -73,6 +73,9 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
       "A new chat starts at the top of the screen and fills down as people write.",
       "Find a time is in chat's + menu, and can make the event once everyone answers.",
       "Directory leads with your officers, and every profile opens with a name card.",
+      "Drag an album's cover photo into place when you pick it.",
+      "Albums open on a big cover photo, with the days they're from and who added to them.",
+      "Photo albums can now use photos from locked channels, and only people in the channel see them.",
     ],
     web: [
       "A chat message's More list now stays on the screen.",
