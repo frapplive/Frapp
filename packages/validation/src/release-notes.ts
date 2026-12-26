@@ -66,6 +66,7 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
     title: "New in this update",
     changes: [
       "Events open as their ticket and tasks as their note, and you fill them in the same way.",
+      "Every task has one look now, the same card in Tasks, Calendar, chat and on its own page.",
     ],
     phone: [
       "Settings pages like Event types and Start a new semester no longer run to the edge of your phone's screen.",
