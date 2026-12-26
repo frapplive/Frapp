@@ -606,6 +606,8 @@ export const size = {
   icon: 20,
   iconSmall: 16,
   iconLarge: 24,
+  /** Back's chevron: it stands beside a page's name, which is heavy. */
+  iconBack: 28,
 
   /** A face (a person's or a thing's picture), from a stack to a message. */
   /** In a reply's quote, before the name (#8205): the photo or tint, no letters. */

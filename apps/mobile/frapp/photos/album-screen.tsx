@@ -197,7 +197,7 @@ function AlbumPage({
     onFailed: (error) => failed("cover", error),
   });
   const { step, placing } = cover;
-  // The phone's own back is the bar's: the page it would pop holds the cover
+  // The phone's own back is the page's: the one it would pop holds the cover
   // in hand. The swipe from the edge would take a cover dragged sideways.
   useAndroidBack(step ? cover.back : undefined);
   useHoldSwipeBack(step !== null);

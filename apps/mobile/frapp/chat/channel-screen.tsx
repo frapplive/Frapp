@@ -65,6 +65,7 @@ import { MentionChipTargetsContext } from "@repo/hooks/mention-chips";
 import { useReportOpenChatTransport } from "@repo/hooks/open-chat-transport";
 import { useAlbumOffer } from "@repo/hooks/use-photo-burst-offer";
 import { useShellLook } from "@repo/hooks/shell-look";
+import { useChatTabCounts } from "@repo/hooks/tab-counts";
 import {
   CHANNEL_VIEW_WORDS,
   COMPOSER_WORDS,
@@ -72,6 +73,7 @@ import {
   isDirectChannel,
   MESSAGES_PAGE_WORDS,
   SHELL_WORDS,
+  TAB_COUNT_WORDS,
   SIDE_PANE_WORDS,
   type MentionPick,
   type MentionRolePick,
@@ -103,6 +105,7 @@ import {
   tabLabel,
 } from "../shell/places";
 import { color, size, space, text } from "@repo/theme/phone";
+import type { WayBack } from "../ui/way-back";
 import { EmptyPlace } from "../ui/empty-place";
 import { Face } from "../ui/face";
 import { useFailureToast } from "../ui/failure-toast";
@@ -227,6 +230,7 @@ export function ChannelScreen({
   useKeepLastChannel(viewerId, channelId, channel !== null && !direct);
   // A direct conversation goes by the name Messages shows it by.
   const backTo = useBackTo();
+  const elsewhere = useElsewhere(channelId, backTo);
   const name = channel
     ? direct
       ? conversationTitle(channel, viewerId, byId)
@@ -280,6 +284,7 @@ export function ChannelScreen({
   return (
     <ConversationFrame
       backTo={backTo}
+      elsewhere={elsewhere}
       header={
         <TopName
           name={name}
@@ -335,6 +340,18 @@ function useBackTo(): string | undefined {
   // The tabs' route names are their keys in `places.ts`.
   const tab = TAB_KEYS.find((key) => key === below);
   return tab && tabLabel(tab, council);
+}
+
+/** The other chats with something new, where Back goes to them. */
+function useElsewhere(
+  channelId: string,
+  backTo: string | undefined,
+): WayBack["count"] {
+  const { pings, conversations } = useChatTabCounts(channelId);
+  const value = pings + conversations;
+  return backTo === SHELL_WORDS.chat || backTo === MESSAGES_PAGE_WORDS.title
+    ? { value, spoken: TAB_COUNT_WORDS.new(value) }
+    : undefined;
 }
 
 function Conversation({

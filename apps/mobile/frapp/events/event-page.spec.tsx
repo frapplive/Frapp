@@ -375,6 +375,7 @@ import { EventScreen } from "@/frapp/events/event-page";
 import { Header } from "@/frapp/ui/header";
 import { FrappUi } from "@/frapp/ui/provider";
 import { Screen } from "@/frapp/ui/screen";
+import { BACK_LINE } from "@/frapp/ui/way-back";
 import { drawnText, screenText } from "@/test/screen-text";
 import { drawnSymbols } from "@/test/symbols";
 import { viewWord } from "@/test/view-word";
@@ -1432,7 +1433,7 @@ describe("an event's screen on the phone", () => {
     scrollTo.mockClear();
     await press(EVENT_PAGE_WORDS.takeAttendance);
     expect(scrollTo).toHaveBeenLastCalledWith({
-      y: 120 + 400 - INSETS.top - space[3],
+      y: 120 + 400 - INSETS.top - BACK_LINE - space[3],
       animated: true,
     });
     INSETS.top = 0;

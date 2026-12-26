@@ -85,11 +85,10 @@ describe("your settings on your Profile", () => {
   const press = (label: string) =>
     act(async () => row(label).props.onPress({ nativeEvent: {} }));
 
-  it("lists every page of your own, in web's order, and none of the chapter's", async () => {
+  it("lists your own pages in web's order, but Notifications, which its list opens, and none of the chapter's", async () => {
     state.permissions = ["*"];
     await draw(<OwnSettings />);
     expect(names()).toEqual([
-      "Notifications",
       "Chat",
       "Appearance",
       "Linked apps",

@@ -26,8 +26,15 @@ import {
   GlassBackdrop,
   useBlurTarget,
 } from "../ui/glass";
-import { BackInBar, DropBackPlace } from "../ui/drop-foot";
+import { useWayBack } from "../ui/bar-host";
 import { Wash } from "../ui/wash";
+import {
+  BACK_LINE,
+  BACK_TOP,
+  BackRow,
+  type WayBack,
+  WayBackPlace,
+} from "../ui/way-back";
 import { EmptyLine, ErrorCard } from "../ui/states";
 import { ChatBackground } from "./chat-background";
 import { ConversationSkeleton } from "./conversation-skeleton";
@@ -171,8 +178,7 @@ export function useConversationRoom(): ConversationRoom {
   return useContext(RoomContext);
 }
 
-/** Between the safe area and the header, and the header and the messages. */
-const HEADER_ABOVE = space[1.5];
+/** Between the header and the messages. */
 const HEADER_BELOW = space[2];
 /**
  * How far under the header its blur is gone (`EdgeBlur`): across the gap
@@ -189,8 +195,8 @@ const FOOT_THINS = space[8];
  * scroll under it, blurred under the header and the clock (`EdgeBlur`). Not
  * `Screen`, whose content is one scroll view: a conversation is its own
  * inverted list with the composer at its foot (`ConversationStage`). The
- * composer is the bar, so the way back is in it (`DropFoot`), and while there
- * is no composer the shared bar has it (`BackInBar`).
+ * composer is the bar (`DropFoot`), so the shared one waits below the edge.
+ * The way back is before the header's name.
  *
  * It is also where Android's glass gets something to blur, as `Screen`
  * gives it: with `ANDROID_GLASS_BLURS` on, the conversation is the blur's
@@ -199,57 +205,63 @@ const FOOT_THINS = space[8];
 export function ConversationFrame({
   header,
   backTo,
+  elsewhere,
   children,
 }: {
   /** Its name (`TopName`); a page whose title is in its content has none. */
   header?: ReactNode;
   /** Where Back goes, when the page knows: "Channels". */
   backTo?: string;
+  /** What is new where Back goes, beside it: the other chats. */
+  elsewhere?: WayBack["count"];
   children: ReactNode;
 }) {
+  const wayBack = useWayBack({ backTo });
   const insets = useSafeAreaInsets();
   const target = useBlurTarget();
   // The header's height is measured; until it is, a one-line header's.
   const [headerHeight, setHeaderHeight] = useState<number | null>(null);
-  const top =
-    (headerHeight ?? insets.top + HEADER_ABOVE + size.touch) + HEADER_BELOW;
+  const top = (headerHeight ?? insets.top + BACK_LINE) + HEADER_BELOW;
   const room = useMemo(() => ({ top, bottom: 0 }), [top]);
   return (
-    <DropBackPlace to={backTo}>
-      <GlassBackdrop value={target.backdrop}>
-        <View style={styles.screen}>
-          {/* The blur under the clock and the header: over the conversation,
+    <GlassBackdrop value={target.backdrop}>
+      <View style={styles.screen}>
+        <WayBackPlace back={wayBack && { ...wayBack, count: elsewhere }}>
+          {() => (
+            <>
+              {/* The blur under the clock and the header: over the conversation,
             under the header, and outside the blur's target on Android. A
             screen reader skips it. */}
-          <EdgeBlur height={top - HEADER_BELOW + BLUR_BELOW} />
-          {/* First for a screen reader, so it starts on the title; drawn over
+              <EdgeBlur height={top - HEADER_BELOW + BLUR_BELOW} />
+              {/* First for a screen reader, so it starts on the title; drawn over
             the conversation and the blur by its order. */}
-          <View
-            pointerEvents="box-none"
-            style={[styles.head, { paddingTop: insets.top + HEADER_ABOVE }]}
-            onLayout={(event: LayoutChangeEvent) =>
-              setHeaderHeight(Math.ceil(event.nativeEvent.layout.height))
-            }
-            testID="conversation-header"
-          >
-            {header}
-          </View>
-          {/* Glass in the conversation can't blur the target it sits in:
+              <View
+                pointerEvents="box-none"
+                style={[styles.head, { paddingTop: insets.top + BACK_TOP }]}
+                onLayout={(event: LayoutChangeEvent) =>
+                  setHeaderHeight(Math.ceil(event.nativeEvent.layout.height))
+                }
+                testID="conversation-header"
+              >
+                {header ?? <BackRow />}
+              </View>
+              {/* Glass in the conversation can't blur the target it sits in:
             the composer gets its own (`ConversationStage`). */}
-          <BlurTarget
-            blurs={target.blurs}
-            onTarget={target.onTarget}
-            style={styles.fill}
-          >
-            <RoomContext.Provider value={room}>
-              <Wash />
-              {children}
-            </RoomContext.Provider>
-          </BlurTarget>
-          <BackInBar />
-        </View>
-      </GlassBackdrop>
-    </DropBackPlace>
+              <BlurTarget
+                blurs={target.blurs}
+                onTarget={target.onTarget}
+                style={styles.fill}
+              >
+                <RoomContext.Provider value={room}>
+                  <Wash />
+                  {children}
+                </RoomContext.Provider>
+              </BlurTarget>
+            </>
+          )}
+        </WayBackPlace>
+      </View>
+    </GlassBackdrop>
   );
 }
 

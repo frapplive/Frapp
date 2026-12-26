@@ -106,7 +106,7 @@ export function StartLayout({
         <HouseProvider>
           <AwayProvider value={away}>
             {/* For a page that opens from outside, as a council's code does:
-                the way back, with nothing to ask or find here. */}
+                its own button, with nothing to ask or find here. */}
             <BarHost draw={(bar) => <Bar {...bar} line={null} />}>
               {/* Click to content (#7604), as in the shell. */}
               <MoveTiming>

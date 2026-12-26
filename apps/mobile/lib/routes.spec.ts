@@ -251,19 +251,13 @@ function routesDirectlyIn(dir: string): string[] {
 describe("the tabs", () => {
   const tabsDir = path.join(appDir, "(app)", "(tabs)");
 
-  it("holds a route file for each of the five tabs, and no other", () => {
-    // spec/ui/mobile/navigation.md: Chapter, Chat, Calendar, Notifications,
-    // Profile (#9142), registered from `TAB_KEYS`. expo-router's Tabs renders
-    // every child route, registered or not (`TabsClient` leaves
-    // `useOnlyUserDefinedScreens` false), so a sixth file here is a sixth
+  it("holds a route file for each of the four tabs, and no other", () => {
+    // spec/ui/mobile/navigation.md: Chapter, Chat, Calendar and Profile
+    // (#9142), registered from `TAB_KEYS`. expo-router's Tabs renders every
+    // child route, registered or not (`TabsClient` leaves
+    // `useOnlyUserDefinedScreens` false), so a fifth file here is a fifth
     // visible tab. A new screen goes in `app/(app)/`, on the stack.
-    expect([...TAB_KEYS]).toEqual([
-      "chapter",
-      "chat",
-      "calendar",
-      "notifications",
-      "profile",
-    ]);
+    expect([...TAB_KEYS]).toEqual(["chapter", "chat", "calendar", "profile"]);
     expect(routesDirectlyIn(tabsDir).sort()).toEqual([...TAB_KEYS].sort());
     expect(readFileSync(path.join(tabsDir, "_layout.tsx"), "utf8")).toMatch(
       /TAB_KEYS\.map\(\(key\) => \(\s*<Tabs\.Screen key=\{key\} name=\{key\} \/>/,

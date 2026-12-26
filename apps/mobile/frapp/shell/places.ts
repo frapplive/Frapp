@@ -29,13 +29,7 @@ import type { SymbolName } from "../ui/symbol";
  * `PLACE_PATHS` and `SHELL_PAGES` are for web: a tab, a row, a notification
  * and the gate all read a path from here, so none of them types one.
  */
-export const TAB_KEYS = [
-  "chapter",
-  "chat",
-  "calendar",
-  "notifications",
-  "profile",
-] as const;
+export const TAB_KEYS = ["chapter", "chat", "calendar", "profile"] as const;
 
 export type TabKey = (typeof TAB_KEYS)[number];
 
@@ -62,12 +56,6 @@ export const TABS: Record<
     label: SHELL_PLACE_NAMES.calendar,
     symbol: "calendar",
     place: "calendar",
-  },
-  notifications: {
-    path: "/notifications",
-    label: SHELL_WORDS.notifications,
-    symbol: "notifications",
-    place: null,
   },
   profile: {
     path: "/profile",
@@ -109,6 +97,8 @@ export const PLACE_SYMBOLS: Record<ShellPlace, SymbolName> = {
 
 /** The shell's own pushed screens. */
 export const SHELL_PATHS = {
+  /** Every notification, over your Profile. */
+  notifications: "/notifications",
   /** Everything that needs the member, over the Chapter tab (#9142). */
   needsYou: "/needs-you",
   /** One channel, pushed over Chat (#6851): `channelPath` names which. */
@@ -968,6 +958,11 @@ export const SCHOOL_AND_COUNCIL_PATH = settingsPageRoute(
   { id: "chapter-profile" },
   { view: "type" },
 );
+
+/** What you are notified of, from the list of them. */
+export const NOTIFICATION_SETTINGS_PATH = settingsPageRoute({
+  id: "notifications",
+});
 
 /** Recruitment in Settings, at the card channel (#8526). */
 export const CARD_CHANNEL_PATH = settingsPageRoute(

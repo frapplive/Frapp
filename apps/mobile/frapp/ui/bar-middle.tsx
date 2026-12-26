@@ -131,7 +131,7 @@ function useTyped(value: string, onChange: (value: string) => void) {
 
 /**
  * The screen's search, typed in the bar itself, which rides on the keyboard.
- * While it is used it has the bar to itself and the way back: its X empties
+ * While it is used it has the bar to itself, but for Cancel: its X empties
  * it and puts the keyboard away, as Android's back does.
  */
 export function Search({

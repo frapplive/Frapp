@@ -47,6 +47,7 @@ import { useOpenedAgain } from "../ui/opened-again";
 import { Screen } from "../ui/screen";
 import { toast } from "../ui/toast";
 import { useUnsavedGuard } from "../ui/unsaved-guard";
+import { BACK_LINE } from "../ui/way-back";
 import { useMinutesFailureToast } from "../minutes/minutes-editor";
 import { MinutesReadersChip } from "../minutes/minutes-readers";
 import {
@@ -75,7 +76,7 @@ import { handSuggestionChange } from "./suggestion-change";
 
 type Ready = Extract<EventPageData, { status: "ready" }>;
 
-/** Scrolls the page up to its sections, to just under the clock. */
+/** Scrolls the page up to its sections, to just under Back's line. */
 function useTabsScroll() {
   const { top } = useSafeAreaInsets();
   const scrollRef = useRef<ScrollView | null>(null);
@@ -91,7 +92,10 @@ function useTabsScroll() {
     },
     toTabs: () =>
       scrollRef.current?.scrollTo({
-        y: Math.max(0, bodyY.current + tabsY.current - top - space[3]),
+        y: Math.max(
+          0,
+          bodyY.current + tabsY.current - top - BACK_LINE - space[3],
+        ),
         animated: true,
       }),
   };

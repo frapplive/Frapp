@@ -1,90 +1,28 @@
-import {
-  createContext,
-  type ReactNode,
-  useCallback,
-  useContext,
-  useEffect,
-  useLayoutEffect,
-  useMemo,
-  useState,
-} from "react";
+import { createContext, type ReactNode, useState } from "react";
 import { StyleSheet, View } from "react-native";
-import { useRouter } from "expo-router";
-import { backLabel, CONTROL_WORDS } from "@repo/validation";
 import { ScreenBottomEdge } from "@/lib/keyboard";
 import { color, composerAnatomy, radius, size, space } from "@repo/theme/phone";
-import { Round } from "./bar-middle";
 import { BAR_EDGE } from "./bar-move";
-import { BarTeller } from "./bar-host";
 import { Glass } from "./glass";
-import { useOnePress, useSettle } from "./one-press";
 
-/** The way out of a page whose foot is a box to write in. */
-type DropBack = {
-  /** Where it goes, when the page knows: "Channels" reads "Back to Channels". */
-  to?: string;
-  /** What it does, when it isn't going back. */
-  onPress?: () => void;
-};
-
-type DropPlace = DropBack & {
-  /** A box to write in is up, and holds the way back. */
-  held: boolean;
-  /** Its box says it is up, until the returned function is called. */
-  hold: () => () => void;
-};
-
-const DropBackContext = createContext<DropPlace | null>(null);
-
-/** Gives a page's foot its way back (`DropFoot`, `BackInBar`). */
-export function DropBackPlace({
-  to,
-  onPress,
-  children,
-}: DropBack & { children: ReactNode }) {
-  const [boxes, setBoxes] = useState(0);
-  const hold = useCallback(() => {
-    setBoxes((up) => up + 1);
-    return () => setBoxes((up) => up - 1);
-  }, []);
-  const held = boxes > 0;
-  const back = useMemo(
-    () => ({ to, onPress, held, hold }),
-    [to, onPress, held, hold],
-  );
-  return <DropBackContext value={back}>{children}</DropBackContext>;
-}
-
-/**
- * The phone's bar while a page for writing has no box to write in (it is
- * still loading, or gone), so the way back is where it always is. The page's
- * frame draws it (`ConversationFrame`), so no state can be left without one.
- */
-export function BackInBar() {
-  const back = useContext(DropBackContext);
-  if (!back || back.held) return null;
-  return <BarTeller bar={{ backTo: back.to, onBack: back.onPress }} />;
-}
-
-/** Says the words need more than the room between Back and Send (`DropWords`). */
+/** Says the words need more than the room beside Send (`DropWords`). */
 export const DropRoomContext = createContext<(tall: boolean) => void>(() => {});
 
 /**
  * The bar's shape where a page is for writing (#9140): the same glass, in the
- * same place, with the way back, the well the words are in, and Send. The
- * page draws it itself, since the words have to rise with the keyboard frame
- * by frame and grow over the messages, and the shared bar waits off screen.
+ * same place, with the well the words are in, and Send. The page draws it
+ * itself, since the words have to rise with the keyboard frame by frame and
+ * grow over the messages, and the shared bar waits off screen.
  *
  * `over` stands on the row inside the glass: what is being replied to, photos
  * on their way, what is scheduled. The row's elements never change, so the
  * field is never moved or remounted and keeps its focus (a focused field
  * taken out of its parent loses it on iOS).
  *
- * Words that don't fit between Back and Send take the whole width, and the
- * buttons stand in a row under them, as ChatGPT's and Claude's boxes do: a
- * phone leaves the words about 200 across beside them, too little to write
- * more than a line in (Paul picked two rows for writing in #7627). Only
- * styles change, so the field keeps its place in the tree.
+ * Words that don't fit beside Send take the whole width, and the buttons
+ * stand in a row under them, as ChatGPT's and Claude's boxes do (Paul picked
+ * two rows for writing in #7627). Only styles change, so the field keeps its
+ * place in the tree.
  *
  * It isn't animated: an animated frame would grow from its top while the box
  * stands on its foot, lifting it off the keyboard until the animation caught
@@ -102,7 +40,7 @@ export function DropFoot({
   testID,
 }: {
   over?: ReactNode;
-  /** In the way back's place: dictation's X. */
+  /** Before the well: dictation's X, a note's. */
   start?: ReactNode;
   /** Before the words, in their well: a plus, a mark. */
   lead?: ReactNode;
@@ -116,18 +54,8 @@ export function DropFoot({
   children: ReactNode;
   testID?: string;
 }) {
-  const router = useRouter();
-  const back = useContext(DropBackContext);
-  const once = useOnePress();
   const [tall, setTall] = useState(false);
-  const leads = Boolean(start ?? back);
-  const hold = back?.hold;
-  useLayoutEffect(() => hold?.(), [hold]);
-  const afterStart = useSettle();
-  const started = Boolean(start);
-  useEffect(() => {
-    if (started) return afterStart.start;
-  }, [started, afterStart]);
+  const leads = Boolean(start);
   return (
     <ScreenBottomEdge
       gap={space[2]}
@@ -141,21 +69,9 @@ export function DropFoot({
         <View style={styles.over}>{over}</View>
         <View style={styles.row} testID="drop-row">
           {/* Over the well, which runs under it once the words are tall. */}
-          {leads ? (
+          {start ? (
             <View style={styles.onWell} testID="drop-start">
-              {start ??
-                (back ? (
-                  <Round
-                    symbol="back"
-                    label={back.to ? backLabel(back.to) : CONTROL_WORDS.back}
-                    track="Back"
-                    onPress={once(() => {
-                      if (!afterStart.settled()) return;
-                      if (back.onPress) back.onPress();
-                      else router.back();
-                    })}
-                  />
-                ) : null)}
+              {start}
             </View>
           ) : null}
           <View
@@ -223,7 +139,7 @@ const styles = StyleSheet.create({
     borderTopRightRadius: radius.drop,
     overflow: "hidden",
   },
-  // The words grow up from the foot, where Back and Send stay.
+  // The words grow up from the foot, where Send stays.
   row: {
     flexDirection: "row",
     alignItems: "flex-end",

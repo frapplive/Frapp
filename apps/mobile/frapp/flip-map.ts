@@ -347,7 +347,7 @@ export const PHONE_FLIP_MAP: Readonly<Record<string, Opener>> = {
       case RUSH_SETTINGS_NOTIFICATION_SCREEN:
         return CARD_CHANNEL_PATH;
       default:
-        return TABS.notifications.path;
+        return SHELL_PATHS.notifications;
     }
   },
   // Photos and one album (3H, #7694); today's album takes the same `id`.

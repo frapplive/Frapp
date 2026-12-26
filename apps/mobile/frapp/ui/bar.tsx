@@ -4,6 +4,7 @@ import Animated, {
   useAnimatedStyle,
   useDerivedValue,
 } from "react-native-reanimated";
+import { CONTROL_WORDS } from "@repo/validation";
 import { useKeyboardRoom } from "@/lib/keyboard";
 import { color, opacity, radius, size, space, text } from "@repo/theme/phone";
 import { BAR_TALL, useFloatingBarBottom } from "./bar-foot";
@@ -32,12 +33,6 @@ import { PHONE_WORDS } from "./words";
 /** How far below the edge the bar waits, so none of its shadow shows. */
 const BAR_SHADOW = space[10];
 
-/**
- * A place's share of the row: some room of its own, and more for a longer
- * word, so "Notifications" is whole on the narrowest phone.
- */
-const placeShare = ({ label }: BarPlace) => 12 + label.length;
-
 /** The most of the bar the screen's own button takes, whatever it says. */
 const MAIN_SHARE = 0.62;
 
@@ -55,18 +50,11 @@ export type BarPlace<Key extends string = string> = {
   count?: { value: number; spoken: string };
 };
 
-/** The way out of an opened page, or of changing something. */
-export type BarLeave = {
-  kind: "back" | "cancel";
-  /** What a screen reader hears: "Back to Calendar", "Cancel". */
-  label: string;
-  /** Its recorded name (`press-name.ts`). */
-  track: string;
-  onPress: () => void;
-};
+/** The way out of changing something. Back is at a page's top left. */
+export type BarCancel = { onPress: () => void };
 
 type BarProps<Key extends string> = {
-  /** The line that opens the bar. Without one, Back stands there in words. */
+  /** The line that opens the bar, where there is anything to ask or find. */
   line: BarLine | null;
   main: BarMain | null;
   places?: readonly BarPlace<Key>[];
@@ -81,8 +69,10 @@ type BarProps<Key extends string> = {
    */
   folded?: boolean;
   onUnfold?: () => void;
-  /** An opened page is in front: one row, with this first and no places. */
-  leave?: BarLeave | null;
+  /** An opened page is in front: one row, with no places. */
+  opened?: boolean;
+  /** That page is changing something: Cancel, in words where the line was. */
+  cancel?: BarCancel | null;
   /** In the line's place, the first of these a page has. */
   holds?: ReactNode;
   search?: BarSearch | null;
@@ -100,16 +90,16 @@ type BarProps<Key extends string> = {
  *
  * - On a tab: the line to ask or find anything, the screen's own button, and
  *   the places under them.
- * - On a page opened from there: Back, the line or the page's own search, and
- *   its button.
- * - Answering something: Back, the quiet choices, and the main one. A fact
- *   about the answer ("38 of 50 here") has the choices' words' room.
+ * - On a page opened from there: the line or the page's own search, and its
+ *   button. The way back is at the page's top left (`WayBackPlace`).
+ * - Answering something: the quiet choices, and the main one. A fact about
+ *   the answer ("38 of 50 here") has the choices' words' room.
  * - Changing something: Cancel and Save. Beside a fact Cancel is an X.
  *
  * The button takes the chapter's colour, the only thing in the bar that
  * does, so where someone is is marked by the grey lens and white words.
  *
- * On an opened page it rides on the keyboard, so Save and Back are never
+ * On an opened page it rides on the keyboard, so Save and Cancel are never
  * under it; on a tab the keyboard is only ever the panel's.
  *
  * It is one height at any text size: its words stop growing at 1.3x, as
@@ -124,17 +114,17 @@ export function Bar<Key extends string>({
   onPlacePressIn,
   folded = false,
   onUnfold,
-  leave = null,
+  opened = false,
+  cancel = null,
   holds,
   search = null,
   fact = null,
   options = [],
   screen,
-  away = false,
+  away: waits = false,
 }: BarProps<Key>) {
   const bottom = useFloatingBarBottom();
-  const page = leave !== null;
-  const one = folded || page;
+  const one = folded || opened;
   const middle = holds
     ? "holds"
     : search
@@ -143,17 +133,19 @@ export function Bar<Key extends string>({
         ? "fact"
         : options.length > 0
           ? "options"
-          : leave && (leave.kind === "cancel" || line === null)
-            ? "leave"
+          : cancel
+            ? "cancel"
             : "line";
-  // The way out in words stands where the line does, so nothing leads it.
-  const led = one && middle !== "leave";
+  // A page before sign-in has nothing to ask or find, and may do nothing else.
+  const away = waits || (middle === "line" && line === null && !main);
+  // In words Cancel stands where the line does, so nothing leads it.
+  const led = opened ? cancel !== null && middle !== "cancel" : folded;
   const row = useMove(one ? 1 : 0);
   const leads = useMove(led ? 1 : 0);
   const gone = useMove(away ? 1 : 0);
   const leadShows = useFade(led ? 1 : 0);
   const placesShow = useFade(one ? 0 : 1);
-  const lift = useKeyboardLift(page && !away, screen);
+  const lift = useKeyboardLift(opened && !away, screen);
   const [width, setWidth] = useState(0);
   const [use, setUse] = useState<SearchUse>(null);
   const [factNeeds, setFactNeeds] = useState(0);
@@ -213,13 +205,13 @@ export function Bar<Key extends string>({
             importantForAccessibility={led ? "auto" : "no-hide-descendants"}
             pointerEvents={led ? "auto" : "none"}
           >
-            {leave ? (
-              led ? (
+            {opened ? (
+              led && cancel ? (
                 <Round
-                  symbol={leave.kind === "back" ? "back" : "close"}
-                  label={leave.label}
-                  track={leave.track}
-                  onPress={leave.onPress}
+                  symbol="close"
+                  label={CONTROL_WORDS.cancel}
+                  track="Cancel"
+                  onPress={cancel.onPress}
                 />
               ) : null
             ) : here ? (
@@ -233,7 +225,7 @@ export function Bar<Key extends string>({
                   pressed && styles.pressed,
                 ]}
               >
-                <PlaceGlyph place={here} on />
+                <PlaceGlyph place={here} on alone />
               </Pressable>
             ) : null}
           </Animated.View>
@@ -247,12 +239,12 @@ export function Bar<Key extends string>({
               holds
             ) : search ? (
               <Search search={search} away={away} onUse={setUse} />
-            ) : middle === "leave" && leave ? (
+            ) : middle === "cancel" && cancel ? (
               <Option
                 option={{
-                  label: leave.label,
-                  track: leave.track,
-                  onPress: leave.onPress,
+                  label: CONTROL_WORDS.cancel,
+                  track: "Cancel",
+                  onPress: cancel.onPress,
                 }}
               />
             ) : middle === "line" ? (
@@ -272,7 +264,7 @@ export function Bar<Key extends string>({
           </Animated.View>
           <MainButton
             main={hidden ? null : main}
-            fold={(folded && !page) || use === "held"}
+            fold={(folded && !opened) || use === "held"}
             most={width * MAIN_SHARE}
             room={middle === "fact" && width > 0 ? beside : undefined}
           />
@@ -286,7 +278,7 @@ export function Bar<Key extends string>({
         >
           <Lens
             at={places.findIndex((place) => place.key === current)}
-            shares={places.map(placeShare)}
+            of={places.length}
             width={width}
           />
           {places.map((place) => {
@@ -306,7 +298,6 @@ export function Bar<Key extends string>({
                 onPressIn={() => onPlacePressIn?.(place.key)}
                 style={({ pressed }) => [
                   styles.place,
-                  { flexGrow: placeShare(place) },
                   pressed && !on && styles.placePressed,
                 ]}
               >
@@ -356,35 +347,32 @@ function useKeyboardLift(rides: boolean, screen: string | undefined) {
 }
 
 /** The grey lens under the place someone is in. It slides from one to the next. */
-function Lens({
-  at,
-  shares,
-  width,
-}: {
-  at: number;
-  shares: readonly number[];
-  width: number;
-}) {
-  const all = shares.reduce((sum, share) => sum + share, 0);
-  const each = all > 0 ? (width - space[1] * 2) / all : 0;
-  const before = shares.slice(0, Math.max(at, 0));
-  const x = useMove(before.reduce((sum, share) => sum + share, 0) * each);
-  const wide = useMove((shares[at] ?? 0) * each, false);
+function Lens({ at, of, width }: { at: number; of: number; width: number }) {
+  const wide = of > 0 ? (width - space[1] * 2) / of : 0;
+  const x = useMove(Math.max(at, 0) * wide);
   const slide = useAnimatedStyle(() => ({
-    width: wide.get(),
     transform: [{ translateX: x.get() }],
   }));
-  if (at < 0 || each <= 0) return null;
+  if (at < 0 || wide <= 0) return null;
   return (
     <Animated.View
       pointerEvents="none"
-      style={[styles.lens, slide]}
+      style={[styles.lens, { width: wide }, slide]}
       testID="bar-lens"
     />
   );
 }
 
-function PlaceGlyph({ place, on }: { place: BarPlace; on: boolean }) {
+function PlaceGlyph({
+  place,
+  on,
+  alone = false,
+}: {
+  place: BarPlace;
+  on: boolean;
+  /** By itself in the folded bar's round, which has no room past it. */
+  alone?: boolean;
+}) {
   return (
     // A box the size of the symbol (and of the Profile face), so the count's
     // place is measured from the symbol itself, never from the place's width
@@ -398,7 +386,12 @@ function PlaceGlyph({ place, on }: { place: BarPlace; on: boolean }) {
         />
       )}
       {place.count && place.count.value > 0 ? (
-        <View style={styles.count}>
+        <View
+          style={[
+            styles.count,
+            !alone && place.glyph != null && styles.countOff,
+          ]}
+        >
           <UnreadCount count={place.count.value} />
         </View>
       ) : null}
@@ -459,7 +452,7 @@ const styles = StyleSheet.create({
     backgroundColor: color.held,
   },
   place: {
-    flexBasis: 0,
+    flex: 1,
     height: size.tab,
     alignItems: "center",
     justifyContent: "center",
@@ -485,4 +478,6 @@ const styles = StyleSheet.create({
     borderWidth: 2,
     borderColor: color.float,
   },
+  // Clear of a face's letters.
+  countOff: { left: size.iconLarge - space[1] },
 });

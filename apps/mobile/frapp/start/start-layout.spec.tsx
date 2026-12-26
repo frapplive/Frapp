@@ -136,7 +136,7 @@ describe("the frame of the screens before the app", () => {
     said.mockRestore();
   });
 
-  it("gives a page opened from outside the app Back in the bar, and a step of signing in none", async () => {
+  it("gives a page opened from outside the app its way back and the bar, and a step of signing in none", async () => {
     await draw();
     const bars = () => tree!.root.findAllByType(Bar);
     expect(bars()).toEqual([]);

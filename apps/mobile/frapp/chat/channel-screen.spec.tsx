@@ -116,6 +116,16 @@ const state = vi.hoisted(() => ({
   savedPhotos: [] as unknown[],
   /** Remind me (#7038). */
   setReminder: vi.fn<(messageId: string, at: Date) => void>(),
+  /** What is new in the other chats, beside Back. */
+  counts: { pings: 0, conversations: 0 },
+  countsBut: undefined as string | undefined,
+}));
+
+vi.mock("@repo/hooks/tab-counts", () => ({
+  useChatTabCounts: (but?: string) => {
+    state.countsBut = but;
+    return state.counts;
+  },
 }));
 
 vi.mock("@repo/hooks/shell-look", () => ({
@@ -810,6 +820,7 @@ import {
   FIRST_MESSAGE_WORDS,
   MESSAGES_PAGE_WORDS,
   SHELL_WORDS,
+  TAB_COUNT_WORDS,
   moreLabel,
   PHOTOS_COPY,
   REACTORS_WORDS,
@@ -916,7 +927,7 @@ import {
 import { color, radius, space } from "@repo/theme/phone";
 import { Face } from "@/frapp/ui/face";
 import { FrappUi } from "@/frapp/ui/provider";
-import { screenText } from "@/test/screen-text";
+import { drawnText, screenText } from "@/test/screen-text";
 import { expectSettles } from "@/test/settles";
 import { drawnSymbols } from "@/test/symbols";
 import {
@@ -1399,7 +1410,7 @@ describe("a channel on the phone", () => {
       )[0]!;
     const header = byTestId("conversation-header");
     const foot = byTestId("conversation-foot");
-    // The only glass is the bar's, where the words and the way back are.
+    // The only glass is the bar's, where the words are.
     const glasses = (node: typeof header) =>
       node.findAll(
         (each) =>
@@ -4152,7 +4163,7 @@ describe("a channel on the phone", () => {
     expect(text).toContain(CHANNEL_UNAVAILABLE_TITLE);
     expect(text).toContain(CHANNEL_UNAVAILABLE_BODY);
     expect(text).not.toContain("Count me in");
-    // With no box to hold it, the way back is the shared bar's.
+    // The way back is there all the same.
     expect(
       pressables().filter((node) =>
         /^Back/.test(String(node.props.accessibilityLabel)),
@@ -4287,6 +4298,22 @@ describe("a channel on the phone", () => {
       expect(field.props.accessibilityLabel).toBe(
         COMPOSER_WORDS.personPlaceholder("Jordan Ellis"),
       );
+    });
+
+    it("says beside Back how much is new in the other chats", async () => {
+      state.channels = [oneToOne];
+      state.counts = { pings: 1, conversations: 2 };
+      await draw();
+      state.counts = { pings: 0, conversations: 0 };
+      const back = pressables().find((node) =>
+        node.props.accessibilityLabel?.startsWith(backLabel(SHELL_WORDS.chat)),
+      )!;
+      expect(back.props.accessibilityLabel).toBe(
+        `${backLabel(SHELL_WORDS.chat)}, ${TAB_COUNT_WORDS.new(3)}`,
+      );
+      expect(drawnText(back)).toBe("3");
+      // The one that is open is not one of them.
+      expect(state.countsBut).toBe("ch1");
     });
 
     it("offers a one-to-one's rows in the shared order, Hide last (#7899)", async () => {

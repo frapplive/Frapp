@@ -9,6 +9,7 @@ import { Menu, type MenuEntry, useMenu } from "./menu";
 import { pressTag } from "./press-name";
 import { Symbol } from "./symbol";
 import { SMALL_SYMBOL_REACH } from "./touch";
+import { useBackRoom } from "./way-back";
 
 type TopLine = {
   words: string;
@@ -24,8 +25,8 @@ type TopLine = {
  * thread with Frapp Intelligence, a photo): its name, small and in the
  * middle, on no glass. A press on it opens the page's menu, and the chevron
  * says so, as Messages and WhatsApp open a conversation from its name. The
- * way back is in the bar at the foot (#9141). A menu of one row is that row's
- * own button beside the name (`HeaderMenu`).
+ * way back is before it, where the page keeps one (`WayBackPlace`). A menu of
+ * one row is that row's own button beside the name (`HeaderMenu`).
  *
  * The page draws the blur under it (`EdgeBlur`). The row either side of the
  * name takes no touch.
@@ -57,7 +58,7 @@ export function TopName({
   const more = of ? moreLabel(of) : CONTROL_WORDS.more;
   const open: typeof menu.openAt = (event) => menu.openAt(event, door.current);
   return (
-    <View pointerEvents="box-none" style={styles.row}>
+    <View pointerEvents="box-none" style={[styles.row, styles.named]}>
       <View pointerEvents="none" style={styles.side} />
       <View style={styles.middle}>
         {/* The whole name is the door to a finger. To a screen reader it is
@@ -101,7 +102,9 @@ export function TopName({
       </View>
       <View pointerEvents="box-none" style={[styles.side, styles.end]}>
         {marks}
-        {lone ? <HeaderMenu surface="glass" label={more} entries={entries} /> : null}
+        {lone ? (
+          <HeaderMenu surface="glass" label={more} entries={entries} />
+        ) : null}
       </View>
       <Menu at={menu.at} entries={entries} onClose={menu.close} centered />
     </View>
@@ -149,8 +152,12 @@ export function TopPlace({
   entries: readonly MenuEntry[];
 }) {
   const marks = useHeaderMarks();
+  const backRoom = useBackRoom();
   return (
-    <View pointerEvents="box-none" style={styles.row}>
+    <View
+      pointerEvents="box-none"
+      style={[styles.row, { paddingLeft: size.screenInset + backRoom }]}
+    >
       <Text
         accessibilityRole={title ? "header" : undefined}
         accessibilityLabel={title ? `${title}. ${place}` : place}
@@ -182,6 +189,8 @@ const styles = StyleSheet.create({
     minHeight: size.touch,
     paddingHorizontal: size.screenInset,
   },
+  // The name is level with Back, with or without a line under it.
+  named: { alignItems: "flex-start" },
   // Each side keeps a button's room, so the name stays in the middle whether
   // or not the status mark is up.
   side: { minWidth: size.touch },
@@ -190,8 +199,13 @@ const styles = StyleSheet.create({
     justifyContent: "flex-end",
     alignItems: "center",
     gap: space[2],
+    height: size.touch,
   },
-  middle: { flex: 1, alignItems: "center" },
+  middle: {
+    flex: 1,
+    alignItems: "center",
+    paddingTop: space[1],
+  },
   door: {
     flexDirection: "row",
     alignItems: "center",

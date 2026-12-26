@@ -38,9 +38,9 @@ import { BAR_EDGE } from "./bar-move";
 import { EdgeBlur, Glass } from "./glass";
 import { Layer } from "./layer";
 import { Menu, type MenuEntry, type MenuPoint } from "./menu";
-import { useOnePress } from "./one-press";
 import type { SymbolName } from "./symbol";
 import { TopName } from "./top-name";
+import { BACK_TOP, WayBackPlace } from "./way-back";
 import { ZoomPhoto, type PhotoDismiss } from "./zoom-photo";
 
 const STEP_ACTIONS = [
@@ -98,8 +98,8 @@ const READY = 2;
 /**
  * Photos full screen on the phone (#8280): the frame chat's (#7570), an
  * album's (#7694) and a task's photos all open in. The photo fills the
- * screen on the ground; over it stand what it is from, small at the top, and
- * the bar at the foot: the close where Back is, then `actions`.
+ * screen on the ground; over it stand what it is from, small at the top with
+ * Back before it, and the bar at the foot, which holds `actions`.
  *
  * - A swipe pages; a screen reader steps with the photo's previous and next
  *   actions.
@@ -207,11 +207,10 @@ function Pages({
   const [barWidth, setBarWidth] = useState(0);
   const [menuAt, setMenuAt] = useState<MenuPoint | null>(null);
   const drag = useSharedValue(0);
-  const once = useOnePress();
-  const top = insets.top + space[2];
+  const top = insets.top + BACK_TOP;
   const page = pages[index]!;
   const zoomed = zoomedId === page.id;
-  // A photo that couldn't load keeps the glass up: its close is the way out.
+  // A photo that couldn't load keeps the glass up: Back is the way out.
   const chrome = chromeAsked || failed.has(failureKey(page));
   useEffect(() => {
     Keyboard.dismiss();
@@ -253,7 +252,8 @@ function Pages({
   const besideMain =
     barWidth -
     2 * BAR_EDGE -
-    (rounds.length + 1) * (size.barControl + BAR_EDGE);
+    rounds.length * (size.barControl + BAR_EDGE) -
+    BAR_EDGE;
   // The place leads: a narrow phone cuts the line from its end, and the end
   // of a date is what a member can do without (#8638).
   const line = [
@@ -369,14 +369,23 @@ function Pages({
       >
         {/* A photo as tall as the screen runs under the name. */}
         <EdgeBlur height={top + size.touch + BLUR_BELOW} thins={BLUR_THINS} />
-        <View pointerEvents="box-none" style={styles.overBlur}>
-          <TopName
-            name={title}
-            of={MESSAGE_WORDS.thisPhoto}
-            line={line ? { words: line } : null}
-            entries={inBar ? [] : entries}
-          />
-        </View>
+        <WayBackPlace
+          back={{
+            spoken: closeLabel(MESSAGE_WORDS.thisPhoto),
+            onPress: onClose,
+          }}
+        >
+          {() => (
+            <View pointerEvents="box-none" style={styles.overBlur}>
+              <TopName
+                name={title}
+                of={MESSAGE_WORDS.thisPhoto}
+                line={line ? { words: line } : null}
+                entries={inBar ? [] : entries}
+              />
+            </View>
+          )}
+        </WayBackPlace>
       </Animated.View>
       <Animated.View
         testID="photo-viewer-actions"
@@ -389,13 +398,6 @@ function Pages({
           onLayout={(event) => setBarWidth(event.nativeEvent.layout.width)}
         >
           <Glass style={styles.glass} />
-          <Round
-            symbol="close"
-            label={closeLabel(MESSAGE_WORDS.thisPhoto)}
-            track="Close"
-            onPress={once(onClose)}
-          />
-          <View style={styles.apart} />
           {rounds.map((action) => (
             <Round
               key={action.label}
@@ -406,6 +408,7 @@ function Pages({
               onPress={action.onPress}
             />
           ))}
+          <View style={styles.apart} />
           <MainButton
             main={main ? { ...main, pending: main.busy } : null}
             fold={false}
