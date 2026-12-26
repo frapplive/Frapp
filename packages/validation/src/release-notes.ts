@@ -62,6 +62,13 @@ import type { ReleaseNote } from "./release-note-rules";
 
 export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
   {
+    date: "2026-12-26",
+    title: "New in this update",
+    changes: [
+      "Events open as their ticket and tasks as their note, and you fill them in the same way.",
+    ],
+  },
+  {
     date: "2026-12-25",
     title: "New in this update",
     changes: [
