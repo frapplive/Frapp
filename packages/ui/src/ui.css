@@ -7,10 +7,8 @@
 @import "./figures/figures.css";
 @import "./label/label.css";
 @import "./name-card/name-card.css";
-@import "./note/note.css";
-@import "./pad/pad.css";
 @import "./paper-chip/paper-chip.css";
 @import "./person/person.css";
-@import "./task-note/task-note.css";
+@import "./task-card/task-card.css";
 @import "./ticket/ticket.css";
 @import "./wall/wall.css";

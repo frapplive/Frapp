@@ -5,7 +5,8 @@ export const labelLook = look({
   name: "label",
   variants: {
     ink: ["good", "bad", "plain"],
-    night: ["good", "bad", "plain"],
+    ticket: ["good", "bad", "plain"],
+    card: ["good", "bad", "plain"],
   },
   parts: {
     row: { base: { flexDirection: "row", flexWrap: "wrap", gap: 1.5 } },
@@ -18,10 +19,15 @@ export const labelLook = look({
         backgroundColor: "paper.label",
       },
       when: {
-        night: {
+        ticket: {
           good: { backgroundColor: "paper.labelNight" },
           bad: { backgroundColor: "paper.labelNight" },
           plain: { backgroundColor: "paper.labelNight" },
+        },
+        card: {
+          good: { backgroundColor: "paper.labelTask" },
+          bad: { backgroundColor: "paper.labelTask" },
+          plain: { backgroundColor: "paper.labelTask" },
         },
       },
     },
@@ -33,9 +39,14 @@ export const labelLook = look({
           bad: { color: "paper.inkRust" },
           plain: { color: "paper.inkMuted" },
         },
-        night: {
+        ticket: {
           good: { color: "paper.inkGreenLight" },
           bad: { color: "paper.inkRustLight" },
+          plain: { color: "paper.inkLight" },
+        },
+        card: {
+          good: { color: "paper.inkGreenLight" },
+          bad: { color: "paper.inkLate" },
           plain: { color: "paper.inkLight" },
         },
       },

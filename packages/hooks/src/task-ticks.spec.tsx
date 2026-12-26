@@ -1,7 +1,7 @@
 /**
  * The Tasks view's tick (Paul, 2026-12-15): it saves at once, says so with
  * Undo, and the row stays where it was, ticked, for a moment before it
- * leaves; Undo and the ticked circle take it back.
+ * leaves; Undo and the ticked box take it back.
  */
 import { act, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -138,6 +138,29 @@ describe("useTaskTicks", () => {
     expect(result.current.lingering).toEqual({});
   });
 
+  it("holds a row whose write is still on its way, past its two seconds", async () => {
+    let land!: () => void;
+    moves.markDone.mockReturnValueOnce(
+      new Promise<void>((resolve) => {
+        land = resolve;
+      }),
+    );
+    const { result } = renderHook(() => useTaskTicks(notify));
+    act(
+      () => void result.current.tick({ id: "a" } as TaskRowModel, place("a")),
+    );
+    act(() => vi.advanceTimersByTime(TASK_TICK_LINGER_MS));
+    // Nothing to press on it: neither Mark done again nor Mark not done.
+    expect(result.current.lingering["task:a"]?.row).toMatchObject({
+      done: true,
+      tick: null,
+      untick: null,
+    });
+    await act(async () => land());
+    expect(result.current.lingering).toEqual({});
+    expect(said.at(-1)).toMatchObject({ line: "Marked done" });
+  });
+
   it("takes it back with Undo", async () => {
     const { result } = renderHook(() => useTaskTicks(notify));
     const task = { id: "a" } as TaskRowModel;
@@ -156,7 +179,7 @@ describe("useTaskTicks", () => {
     expect(said.at(-1)).toEqual({ line: "Marked done" });
   });
 
-  it("asks the server once when a done circle is pressed twice", async () => {
+  it("asks the server once when a done box is pressed twice", async () => {
     let land!: () => void;
     moves.reopen.mockReturnValueOnce(
       new Promise<void>((resolve) => {
@@ -174,7 +197,7 @@ describe("useTaskTicks", () => {
     expect(said).toHaveLength(1);
   });
 
-  it("runs a tick's Undo once, whether from its toast or its held circle", async () => {
+  it("runs a tick's Undo once, whether from its toast or its held box", async () => {
     const { result } = renderHook(() => useTaskTicks(notify));
     const task = { id: "a" } as TaskRowModel;
     await act(() => result.current.tick(task, place("a")));

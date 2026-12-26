@@ -23,6 +23,7 @@ import {
   withoutTaskFormPerson,
   withTaskFormDue,
   taskFormSetRemovable,
+  taskFormWhose,
   withTaskFormLeftOut,
   withTaskFormUpForGrabs,
   withTaskFormPerson,
@@ -906,5 +907,31 @@ describe("a posting's Edit (#7840)", () => {
       kind: "refused",
       field: "title",
     });
+  });
+});
+
+describe("whose the form's card says it is", () => {
+  const whose = (over: Partial<ReturnType<typeof taskFormDraftFrom>>) =>
+    taskFormWhose({ ...taskFormDraftFrom(), ...over }, "me");
+
+  it("is a box for nobody yet or the viewer, dashed for whoever claims it", () => {
+    expect(whose({})).toEqual({ kind: "box", box: "open" });
+    expect(whose({ assigneeIds: ["me"] })).toEqual({
+      kind: "box",
+      box: "open",
+    });
+    expect(whose({ assigneeIds: ["sam"], upForGrabs: true })).toEqual({
+      kind: "box",
+      box: "free",
+    });
+  });
+
+  it("is one other person's face, and the people symbol for more", () => {
+    expect(whose({ assigneeIds: ["sam"] })).toEqual({
+      kind: "face",
+      userId: "sam",
+    });
+    expect(whose({ assigneeIds: ["me", "sam"] })).toEqual({ kind: "people" });
+    expect(whose({ audience: "invited" })).toEqual({ kind: "people" });
   });
 });

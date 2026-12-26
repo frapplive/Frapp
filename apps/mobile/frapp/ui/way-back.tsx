@@ -50,9 +50,9 @@ export function useBackRoom(): number {
   return useContext(TopContext).back ? BESIDE_BACK : 0;
 }
 
-/** How far down the name on an opened ticket, or a note, is. */
+/** How far down the name on an opened ticket, or an opened task, is. */
 export const TICKET_NAME_AWAY = space[2] + size.ticketEnd;
-export const NOTE_NAME_AWAY = space[16];
+export const TASK_NAME_AWAY = space[16];
 
 /**
  * Names the page for its small top, which shows once its own name has gone:

@@ -14,10 +14,9 @@
  * (`POST /v1/tasks/:id/confirm` and `/reject`, #5513) are a `tasks:manage`
  * holder's. Confirm is on a completion waiting on their sign-off, never
  * their own (`taskAwaitsReview`: the API refuses a self-confirm). Send back
- * is wherever chat's task card offers it (`taskSendBackOpen`, the API's
- * `isReopenable`): any completion not yet paid, or signed off as it was
- * marked; on their own the page offers Mark not done instead, which does
- * the same for the assignee.
+ * is `taskSendBackOpen`'s to say (the API's `isReopenable`): any completion
+ * not yet paid, or signed off as it was marked; on their own the page offers
+ * Mark not done instead, which does the same for the assignee.
  *
  * A row's long-press menu (#5492) reads the same controls
  * (`taskPageMenuKeys`), so the menu and the page can't disagree about who may

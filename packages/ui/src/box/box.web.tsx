@@ -5,14 +5,16 @@ import { DRAWN, type BoxProps } from "./box.model";
 const uiClass = webLook<BoxLook>("box");
 
 /** A box to tick. What a tick does is the caller's, whose press lies over it. */
-export function TickBox({ state, size }: BoxProps) {
+export function TickBox({ state, size, on }: BoxProps) {
   return (
     <span aria-hidden="true" className={uiClass("frame", { size })}>
       <svg viewBox={DRAWN.view} fill="none">
         <path
           d={DRAWN.line}
           strokeWidth={DRAWN.lineWidth}
-          className={uiClass("line")}
+          strokeLinecap="round"
+          strokeDasharray={state === "free" ? DRAWN.dashes : undefined}
+          className={uiClass("line", { on })}
         />
         {state === "done" ? (
           <path
@@ -20,7 +22,7 @@ export function TickBox({ state, size }: BoxProps) {
             strokeWidth={DRAWN.tickWidth}
             strokeLinecap="round"
             strokeLinejoin="round"
-            className={uiClass("tick")}
+            className={uiClass("tick", { on })}
           />
         ) : null}
       </svg>

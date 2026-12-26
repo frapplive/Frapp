@@ -4,7 +4,6 @@ import { board } from "./board";
 import { bunting } from "./bunting";
 import { cake } from "./cake";
 import { camera } from "./camera";
-import { checkedNote } from "./checked-note";
 import { columns } from "./columns";
 import { compass } from "./compass";
 import { door } from "./door";
@@ -25,6 +24,7 @@ import { punchClock } from "./punch-clock";
 import { sneaker } from "./sneaker";
 import { star } from "./star";
 import { suggestionBox } from "./suggestion-box";
+import { taskCards } from "./task-cards";
 import { trophy } from "./trophy";
 
 /**
@@ -38,7 +38,6 @@ export const PICTURES = {
   bunting,
   cake,
   camera,
-  checkedNote,
   columns,
   compass,
   door,
@@ -59,6 +58,7 @@ export const PICTURES = {
   sneaker,
   star,
   suggestionBox,
+  taskCards,
   trophy,
 } as const satisfies Record<string, Art>;
 

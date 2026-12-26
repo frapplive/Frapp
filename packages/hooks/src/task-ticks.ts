@@ -13,16 +13,16 @@ import { useTaskStatusMoves } from "./use-task-page";
 import type { Notice } from "./use-failure-line";
 
 /**
- * The Tasks view's circle on one's own task, on web
+ * The Tasks view's box on one's own task, on web
  * (`apps/web/frapp/calendar/tasks-view.tsx`) and the phone
  * (`apps/mobile/frapp/calendar/tasks-view.tsx`), worked out once.
  *
- * Paul, 2026-12-15: a stray press on the circle marked a task done and it
+ * Paul, 2026-12-15: a stray press on the box marked a task done and it
  * left the list at once, with nothing to take it back. So the tick saves at
  * once and says so with Undo, the way channel edits do (#7847), and the
  * row stays where it was, ticked, for `TASK_TICK_LINGER_MS` before it
  * leaves for where it now belongs: Handed in when an officer still has to
- * confirm it, else Mine's Done list (`DONE_LIST_DAYS`). Its ticked circle
+ * confirm it, else Mine's Done list (`DONE_LIST_DAYS`). Its ticked box
  * takes it back while it stays, and from either list after that, while the
  * task has no proof to lose (`untickOf` in `calendar-task-view.ts`).
  * Taking it back says so with Undo too, which ticks it again.
@@ -103,13 +103,13 @@ export function lingerInView(
 interface Held<At> {
   task: TaskRowModel;
   at: At;
-  /** Once the write has landed: what its circle runs. */
+  /** Once the write has landed: what its box runs. */
   undo?: () => void;
 }
 
 /**
- * The tick on one's own task, wherever it is drawn: the Tasks view's circle
- * and the box on a note that needs you. `At` is what the view keeps to draw
+ * The tick on one's own task, wherever it is drawn: the Tasks view's box
+ * and the box on a card that needs you. `At` is what the view keeps to draw
  * the ticked one where it was. `notify` is the app's `toast`.
  */
 export function useHeldTicks<At>(notify: (notice: Notice) => void) {
@@ -117,7 +117,7 @@ export function useHeldTicks<At>(notify: (notice: Notice) => void) {
   const [held, setHeld] = useState<Record<string, Held<At>>>({});
   const timers = useRef(new Map<string, ReturnType<typeof setTimeout>>());
   // Each tick's Undo runs once, whichever of its toast, Ctrl+Z or the held
-  // row's circle gets there first: a second would ask the server to reopen
+  // row's box gets there first: a second would ask the server to reopen
   // a task already open, and fail.
   const takenBack = useRef(new Set<number>());
   const nextTick = useRef(0);
@@ -191,12 +191,19 @@ export function useHeldTicks<At>(notify: (notice: Notice) => void) {
         takenBack.current.add(id);
         void untick(task, key);
       };
+      // Held until both: it has lingered, and its write has landed. Let go
+      // sooner, its box would be live over a write still on its way.
+      let lingered = false;
+      let saved = false;
       setHeld((prev) => ({ ...prev, [key]: { task, at } }));
       const old = timers.current.get(key);
       if (old !== undefined) clearTimeout(old);
       timers.current.set(
         key,
-        setTimeout(() => drop(key), TASK_TICK_LINGER_MS),
+        setTimeout(() => {
+          lingered = true;
+          if (saved) drop(key);
+        }, TASK_TICK_LINGER_MS),
       );
       try {
         await moves.markDone(task, { photoPaths: [] });
@@ -208,11 +215,16 @@ export function useHeldTicks<At>(notify: (notice: Notice) => void) {
         });
         return;
       }
-      // Its circle takes it back only now, so Undo never races the Mark done
+      saved = true;
+      // Its box takes it back only now, so Undo never races the Mark done
       // it undoes.
-      setHeld((prev) =>
-        prev[key] ? { ...prev, [key]: { ...prev[key], undo: undoOnce } } : prev,
-      );
+      if (lingered) drop(key);
+      else
+        setHeld((prev) =>
+          prev[key]
+            ? { ...prev, [key]: { ...prev[key], undo: undoOnce } }
+            : prev,
+        );
       notify({
         line: TASK_VIEW_WORDS.markedDone,
         action: { label: TOAST_UNDO_WORD, onAction: undoOnce },
@@ -222,7 +234,7 @@ export function useHeldTicks<At>(notify: (notice: Notice) => void) {
   );
 
   /**
-   * A done row's circle: on a row just ticked, that tick's one Undo, or
+   * A done row's box: on a row just ticked, that tick's one Undo, or
    * nothing while it is still being saved; on any other done row, Mark not
    * done.
    */

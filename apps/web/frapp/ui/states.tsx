@@ -347,6 +347,20 @@ export function SkeletonTicket({ next = false }: { next?: boolean }) {
   );
 }
 
+/** Tasks' cards that are loading, one under another. */
+export function SkeletonTasks({ count = 2 }: { count?: number }) {
+  return (
+    <div aria-hidden="true" className="fr:flex fr:flex-col fr:gap-2.5">
+      {Array.from({ length: count }, (_, card) => (
+        <span
+          key={card}
+          className="fr:block fr:h-task-card fr:rounded-group fr:bg-fill-hover"
+        />
+      ))}
+    </div>
+  );
+}
+
 /** A section's title that is loading, in `SectionHeader`'s own height. */
 export function SkeletonHeading() {
   return (

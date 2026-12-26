@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 /**
- * This time last year's rows and forms on the web (#7811). What the forms
+ * This time last year's cards and forms on the web (#7811). What the forms
  * hold and when they can open is `useLastYearEventForm` and
  * `useLastYearSuggestion`'s (`last-year-suggestions.hook.spec.tsx`); this
  * pins what the web draws from them.
@@ -21,6 +21,7 @@ const state = vi.hoisted(() => ({
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: state.push }) }));
 vi.mock("@repo/hooks", () => ({
+  useMemberDisplayNames: vi.fn(),
   useMyPermissions: () => ({ data: { permissions: state.permissions } }),
 }));
 vi.mock("@repo/hooks/last-year-suggestions", async (importOriginal) => ({
@@ -56,7 +57,7 @@ vi.mock("../ui/toast", async (importOriginal) => ({
 
 import {
   LastYearEventPlace,
-  LastYearRowView,
+  LastYearCard,
   LastYearTaskPlace,
 } from "./last-year";
 
@@ -83,12 +84,11 @@ const eventRow = {
 };
 
 describe("This time last year on the web (#7811)", () => {
-  it("opens Add to calendar from the row, for who may create events", async () => {
-    render(<LastYearRowView row={eventRow} />);
-    expect(screen.getByRole("link", { name: "Winter Formal" })).toHaveAttribute(
-      "href",
-      "/events?new=1&suggestion=ly-event",
-    );
+  it("opens Add to calendar from the card, for who may create events", async () => {
+    render(<LastYearCard row={eventRow} />);
+    expect(
+      screen.getByRole("link", { name: /^Winter Formal/ }),
+    ).toHaveAttribute("href", "/events?new=1&suggestion=ly-event");
     await userEvent.click(
       screen.getByRole("button", { name: "More for Winter Formal" }),
     );
@@ -99,8 +99,8 @@ describe("This time last year on the web (#7811)", () => {
 
   it("offers an officer who can't create events only the answers that dismiss it", async () => {
     state.permissions = ["events:update"];
-    render(<LastYearRowView row={eventRow} />);
-    expect(screen.queryByRole("link", { name: "Winter Formal" })).toBeNull();
+    render(<LastYearCard row={eventRow} />);
+    expect(screen.queryByRole("link")).toBeNull();
     await userEvent.click(
       screen.getByRole("button", { name: "More for Winter Formal" }),
     );

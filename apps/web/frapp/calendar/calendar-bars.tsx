@@ -2,11 +2,10 @@
 
 import { CALENDAR_WORDS } from "@repo/hooks/calendar-view";
 import { TASK_VIEW_WORDS } from "@repo/hooks/calendar-task-view";
-import { Group } from "../ui/row";
 import {
   Skeleton,
   SkeletonHeading,
-  SkeletonRow,
+  SkeletonTasks,
   SkeletonTicket,
 } from "../ui/states";
 
@@ -51,7 +50,7 @@ export function CalendarBars() {
   );
 }
 
-/** Tasks while they load: a section's name over its rows. */
+/** Tasks while they load: a section's name over its cards. */
 export function TasksBars() {
   return (
     <Skeleton
@@ -59,11 +58,7 @@ export function TasksBars() {
       className="fr:flex fr:flex-col fr:gap-2"
     >
       <SkeletonHeading />
-      <Group>
-        <SkeletonRow lead="circle" width="long" />
-        <SkeletonRow lead="circle" />
-        <SkeletonRow lead="circle" width="long" />
-      </Group>
+      <SkeletonTasks count={3} />
     </Skeleton>
   );
 }

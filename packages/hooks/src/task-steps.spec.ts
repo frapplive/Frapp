@@ -3,7 +3,7 @@ import { useState } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { TASK_FORM_LABELS } from "@repo/chat-core/task-form";
 import { TASK_SUBTASKS_MAX } from "@repo/validation";
-import { useNoteSteps, useStepsToWrite } from "./note-steps";
+import { useTaskSteps, useStepsToWrite } from "./task-steps";
 import type { TaskFormModel } from "./use-task-form";
 import type { TaskPageSteps } from "./use-task-page";
 
@@ -37,7 +37,7 @@ describe("a task's steps on its page", () => {
       ...given,
     };
     const { result } = renderHook(() =>
-      useNoteSteps("t-1", steps, { hold, notify }),
+      useTaskSteps("t-1", steps, { hold, notify }),
     );
     return { result, notify };
   };

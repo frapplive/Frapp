@@ -34,13 +34,14 @@ const isStep = (key: Length): key is keyof typeof space => key in space;
 const step = (key: keyof typeof space) => space[key];
 const length = (key: Length) =>
   key === "full" ? "100%" : isStep(key) ? space[key] : size[key];
+type Cut = keyof typeof ticket;
 /** The families a color's name can open with; one with no family is `color`. */
 const FAMILY: Record<string, (name: string) => string> = {
   event: (name) => eventTypeColor[name as keyof typeof eventTypeColor],
   paper: (name) => paper[name as keyof typeof paper],
   dot: (name) => dot[name as TicketColour],
-  ticket: (name) => ticket[name as TicketColour].near,
-  ticketStub: (name) => ticket[name as TicketColour].stub,
+  ticket: (name) => ticket[name as Cut].near,
+  ticketStub: (name) => ticket[name as Cut].stub,
 };
 const colour = (key: Colour) => {
   const [family, name] = key.split(".") as [string, string?];
@@ -51,7 +52,7 @@ const cutFrom = (key: Paper): PartStyle => {
   const plain = [...PAPERS, ...CARDS].find((name) => name === key);
   const { near, far } = plain
     ? { near: paper[plain], far: paper[`${plain}End`] }
-    : ticket[key.slice("ticket.".length) as TicketColour];
+    : ticket[key.slice("ticket.".length) as Cut];
   // A sheet is lit from the top; a ticket gets darker toward its picture.
   const angle = plain ? 180 : 90;
   return {

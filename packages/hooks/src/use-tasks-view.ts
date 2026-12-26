@@ -13,7 +13,7 @@ import {
 } from "./calendar-task-view";
 import { failureLine } from "./error-copy";
 import { useKeptView } from "./kept-view";
-import { taskTickBox } from "./paper-box";
+import { type PaperBox, taskTickBox } from "./paper-box";
 import type { TaskRowModel } from "./task-page";
 import { useClaimPosting } from "./use-claim-posting";
 import type { SaysToasts } from "./use-failure-line";
@@ -40,49 +40,23 @@ export function tasksEmptyPlace(
   return canManage ? "chapterTasks" : "openTasks";
 }
 
-/**
- * What a section of the Tasks page is drawn as: notes, a page of the
- * yellow pad, offers to claim, or rows.
- */
-export type TaskBlock = {
-  key: string;
-  look: "notes" | "pad" | "offers" | "rows";
-  /** Each with its place in the view, for a tick to hold (`TickPlace`). */
-  sections: { section: TaskViewSection; at: number }[];
-};
-
-/** Read from the key, which a section a tick emptied still has. */
-function lookOf(key: string): TaskBlock["look"] {
-  if (key === "waiting") return "notes";
-  if (key === "up-for-grabs") return "offers";
-  const mine = key.startsWith("mine:") || key === "handed-in" || key === "done";
-  return mine ? "pad" : "rows";
-}
+/** A section, with its place in the view for a tick to hold (`TickPlace`). */
+export type PlacedSection = { section: TaskViewSection; at: number };
 
 /** What nobody has to do yet: beside the rest on a wide page, else after it. */
 const ASIDE = new Set(["up-for-grabs", "suggested", "last-year"]);
 
 /**
- * The Tasks page as it is drawn (#9143): what waits on you as notes, your own
- * on one pad with a heading for each day, what anyone may take as offers, and
- * other people's as rows. `main` is never empty while there is anything.
+ * The Tasks page's two columns (#9143). `main` is never empty while there is
+ * anything.
  */
-export function taskBlocks(sections: readonly TaskViewSection[]): {
-  main: TaskBlock[];
-  aside: TaskBlock[];
+export function taskColumns(sections: readonly TaskViewSection[]): {
+  main: PlacedSection[];
+  aside: PlacedSection[];
 } {
-  const main: TaskBlock[] = [];
-  const aside: TaskBlock[] = [];
-  sections.forEach((section, at) => {
-    const look = lookOf(section.key);
-    const into = ASIDE.has(section.key) ? aside : main;
-    const last = into.at(-1);
-    if (look === "pad" && last?.look === "pad") {
-      last.sections.push({ section, at });
-    } else {
-      into.push({ key: section.key, look, sections: [{ section, at }] });
-    }
-  });
+  const placed = sections.map((section, at) => ({ section, at }));
+  const aside = placed.filter(({ section }) => ASIDE.has(section.key));
+  const main = placed.filter(({ section }) => !ASIDE.has(section.key));
   return main.length === 0 ? { main: aside, aside: [] } : { main, aside };
 }
 
@@ -120,11 +94,11 @@ export function useTasksViewSection(
   };
 }
 
-/** What leads a task's row. */
+/** What a task's card has on its cream end. */
 export type TaskRowLead =
-  /** A circle to press: Mark done, or with `done` Mark not done. */
+  /** A box to press: Mark done, or with `done` Mark not done. */
   | { kind: "tick"; task: TaskRowModel; done: boolean }
-  | { kind: "circle"; done: boolean; overdue: boolean }
+  | { kind: "box"; done: boolean }
   /** Whose it is, when it isn't the viewer's own. */
   | { kind: "face"; userId: string };
 
@@ -134,21 +108,35 @@ export function taskRowLead(
   ticks: boolean,
 ): TaskRowLead {
   if (row.untick) return { kind: "tick", task: row.untick, done: true };
-  if (row.done) return { kind: "circle", done: true, overdue: false };
-  if (row.tick && ticks) return { kind: "tick", task: row.tick, done: false };
+  if (row.tick && ticks && !row.done)
+    return { kind: "tick", task: row.tick, done: false };
   if (row.face) return { kind: "face", userId: row.face };
-  return { kind: "circle", done: false, overdue: row.overdue };
+  return { kind: "box", done: row.done };
 }
 
-/** What a tick reads as and is recorded under, wherever it is drawn. */
-export function taskBox(
-  { task, done }: Extract<TaskRowLead, { kind: "tick" }>,
-  press: (task: TaskRowModel) => void,
-) {
+/**
+ * The box a person's card shows for its lead, or none beside a face: its tick
+ * where it has one, only drawn while changes are `held`.
+ */
+export function taskLeadBox(
+  lead: TaskRowLead,
+  {
+    held,
+    onTick,
+    onUntick,
+  }: {
+    held: boolean;
+    onTick: (task: TaskRowModel) => void;
+    onUntick: (task: TaskRowModel) => void;
+  },
+): PaperBox | "open" | "done" | null {
+  if (lead.kind === "face") return null;
+  if (lead.kind === "box" || held) return lead.done ? "done" : "open";
+  const { task, done } = lead;
   return taskTickBox(task.title, {
     done,
     track: done ? "tasks-view: mark not done" : "tasks-view: mark done",
-    onPress: () => press(task),
+    onPress: () => (done ? onUntick : onTick)(task),
   });
 }
 

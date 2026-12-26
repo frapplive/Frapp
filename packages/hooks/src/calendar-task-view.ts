@@ -70,7 +70,7 @@ import { useMyPermissions, useViewerUserId } from "./use-user";
  * everyone's tasks only to a `tasks:manage` holder, so for a member the last
  * is Up for grabs alone (Paul, 2026-12-06 on #7004: "Only Up for grabs"; no
  * new endpoint), before This time last year's events for one who may edit
- * events. How each section is drawn is `taskBlocks` (`use-tasks-view.ts`).
+ * events. Which column web gives each section is `taskColumns` (`use-tasks-view.ts`).
  *
  * Mine ends with Done: one's own tasks signed off in the last
  * `DONE_LIST_DAYS`, newest first, so a task ticked by mistake can still be
@@ -78,7 +78,7 @@ import { useMyPermissions, useViewerUserId } from "./use-user";
  *
  * A row keeps at most one action (R3's rule): the tick on one's own task
  * that needs no proof, Claim on Up for grabs, or, on one's own done task
- * with no proof, its ticked circle, which marks it not done (`untickOf`).
+ * with no proof, its ticked box, which marks it not done (`untickOf`).
  * The tick saves at once with Undo and holds its row in place for a moment
  * (`useTaskTicks`, `task-ticks.ts`). Everything else is on the task's page.
  * A task given to many people is one row with their faces.
@@ -98,7 +98,7 @@ export const TASK_VIEW_WORDS = {
   suggestedTasks: AI_SUGGESTION_COPY.waiting,
   minutes: AI_SUGGESTION_COPY.meetingFallback,
   waitingOnYou: "Waiting on you",
-  /** What waits, short enough for a note: whose it is and what they did. */
+  /** What waits, short enough for a card: whose it is and what they did. */
   finishedIt: (name: string | null) => `${name ?? "Someone"} finished it`,
   asksForTime: (name: string | null) =>
     `${name ?? "Someone"} asks for more time`,
@@ -116,12 +116,12 @@ export const TASK_VIEW_WORDS = {
   tick: (title: string) => `${TASK_ACTION_LABELS.complete}: ${title}`,
   /** The tick's hover word (`hover-words.ts`). */
   tickWord: TASK_ACTION_LABELS.complete,
-  /** A done row's circle, which takes the done back. */
+  /** A done row's box, which takes the done back. */
   untick: (title: string) => `${TASK_ACTION_LABELS.reopen}: ${title}`,
   untickWord: TASK_ACTION_LABELS.reopen,
   /** The toast after the tick, which offers Undo. */
   markedDone: "Marked done",
-  /** The toast after Undo or the done circle. */
+  /** The toast after Undo or the done box. */
   markedNotDone: "Marked not done",
   doneToday: "Done today",
   doneOn: (day: string) => `Done ${day}`,
@@ -186,10 +186,10 @@ export type TaskViewRow =
       face: string | null;
       /** The tick: the viewer's own task, done in one press. */
       tick: TaskRowModel | null;
-      /** Done: its circle is drawn ticked. */
+      /** Done: its box is drawn ticked. */
       done: boolean;
       /**
-       * A done row's circle as a press: the viewer's own completion they may
+       * A done row's box as a press: the viewer's own completion they may
        * still take back (`checkboxSequence`), back to In progress.
        */
       untick: TaskRowModel | null;
@@ -456,12 +456,12 @@ function doneLine(row: TaskRowModel, now: Date): string | null {
 }
 
 /**
- * A done row's circle as a press: Mark not done, while the server takes it
+ * A done row's box as a press: Mark not done, while the server takes it
  * and the task has no proof. Reopening drops a handed-in photo, link or note
  * (`reopenCompletion`), which no Undo brings back, so a proof task is taken
  * back from its own page, never by one press on a list.
  */
-function untickOf(row: TaskRowModel): TaskRowModel | null {
+export function untickOf(row: TaskRowModel): TaskRowModel | null {
   if (!row.isDone || row.proofKind !== "none") return null;
   return checkboxSequence(row)[0] === "IN_PROGRESS" ? row : null;
 }
@@ -713,7 +713,7 @@ function waitingOnYou({
 const asksForTime = (row: TaskRowModel) =>
   row.extension?.status === "pending" && !row.isDone;
 
-/** Whose it is and what they did, as a note says it: "Aaron finished it". */
+/** Whose it is and what they did, as its card says it: "Aaron finished it". */
 function waitingLine(
   row: TaskRowModel,
   nameFor: (userId: string) => string | null | undefined,
@@ -725,7 +725,7 @@ function waitingLine(
   return words(name && firstNameOf(name));
 }
 
-/** One thing waiting on a task manager, as a note says it. */
+/** One thing waiting on a task manager, as its card says it. */
 export type WaitingOnYou = {
   taskId: string;
   title: string;

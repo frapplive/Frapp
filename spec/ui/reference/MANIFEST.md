@@ -47,7 +47,7 @@ Paul's decisions that a board doesn't show or shows differently. Don't ask them 
 - The web sidebar has Messages, Calendar, Resources and More. More holds Directory, Recruitment and Photos (2026-11-30, Photos 2026-12-11). Some boards still draw Directory in the sidebar.
 - On the web, what belongs to the chapter opens from its name at the top, and what is yours opens from the menu at the foot (2026-11-30).
 - On the phone, Directory, Resources, Recruitment and Photos are on the chapter's page. The fourth tab is named Profile (2026-11-30, Photos 2026-12-11).
-  Changed in #9142: the phone's tabs are Chapter, Chat, Calendar and Profile. The chapter's page is the Chapter tab, the bell's list opens from Profile, and Messages opens from Chat's title. On both apps what is on or next is a ticket and what needs someone is a note.
+  Changed in #9142: the phone's tabs are Chapter, Chat, Calendar and Profile. The chapter's page is the Chapter tab, the bell's list opens from Profile, and Messages opens from Chat's title. On both apps what is on or next is a ticket and what needs someone is a task's card.
 
 ### Calendar and meetings
 

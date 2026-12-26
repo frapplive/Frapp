@@ -241,13 +241,13 @@ function draw() {
   return render(<TaskPage taskId="t-1" />);
 }
 
-describe("the note it is written on", () => {
+describe("its card, opened", () => {
   const box = () =>
     screen.queryByRole("checkbox", {
       name: TASK_VIEW_WORDS.tick("Submit your spring housing form"),
     });
   const late = (container: HTMLElement) =>
-    container.innerHTML.includes("ui-task-note-frame--paper-peach");
+    container.querySelector(".ui-task-card-due--line-late") !== null;
 
   it("is marked done by the box on it, which says why it can't be yet", async () => {
     state.task = taskRead({ proof_kind: "link" });
@@ -271,7 +271,7 @@ describe("the note it is written on", () => {
     expect(box()).toBeNull();
   });
 
-  it("is peach and says so in words once it is late, and not before or after", () => {
+  it("says so once it is late, and not before or after", () => {
     state.task = taskRead({ due_date: day(-1) });
     expect(late(draw().container)).toBe(true);
     expect(screen.getByText("Overdue by 1 day")).toBeTruthy();

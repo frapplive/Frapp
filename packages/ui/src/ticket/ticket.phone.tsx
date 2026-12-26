@@ -79,7 +79,7 @@ export function Ticket(props: TicketProps) {
         {next && until ? <Text {...ui("until", { fit })}>{until}</Text> : null}
         {label ? (
           <View {...ui("label")}>
-            <Label {...label} night={!next} />
+            <Label {...label} on={next ? undefined : "ticket"} />
           </View>
         ) : null}
       </View>

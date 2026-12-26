@@ -12,7 +12,6 @@ import {
   SHELL_WORDS,
   START_WORDS,
 } from "@repo/validation";
-import { noteSize, type NoteSize } from "@repo/ui/phone/note";
 import { Picture } from "@repo/ui/phone/drawing";
 import type { PictureName } from "@repo/theme/pictures";
 import { color, size, space } from "@repo/theme/phone";
@@ -32,22 +31,22 @@ import { START_COUNCIL_FLOW_PATH } from "../start/paths";
 import type { BarMain } from "../ui/bar-main";
 import { Button } from "../ui/button";
 import { Header } from "../ui/header";
-import { PaperGrid } from "../ui/paper";
 import { Group, Row } from "../ui/row";
 import { Screen } from "../ui/screen";
-import { ErrorCard, Skeleton, SkeletonNotes } from "../ui/states";
+import { ErrorCard, Skeleton, SkeletonTasks } from "../ui/states";
 import { Symbol } from "../ui/symbol";
-import { useFirstStepsNote } from "./first-steps";
-import { useNotes } from "./notes";
+import { TaskStack } from "../ui/task-card";
+import { useFirstStepsCard } from "./first-steps";
+import { useNeedsCards } from "./needs-cards";
 import { SwitchChapterSheet, useSwitchChapter } from "./switch-chapter";
 import { ChapterTiles } from "./tiles";
 
-/** How many notes are on the page; the rest are behind See all. */
+/** How many cards are on the page; the rest are behind See all. */
 const SHOWN = 2;
 
 /**
  * The Chapter tab (#9142): every part of the chapter, each a tile that shows
- * what is in it now, then what needs the member, as notes, then its settings. The name switches chapters for someone in several. A council's
+ * what is in it now, then what needs the member, as cards, then its settings. The name switches chapters for someone in several. A council's
  * is the same page with its own places.
  *
  * The bar's button is Invite for someone who can, else Add photos.
@@ -60,8 +59,8 @@ export function ChapterTab() {
   const tiles = useChapterTiles({ places, access });
   const chapters = useSwitchChapter();
   const [switching, setSwitching] = useState(false);
-  const notes = useNotes(open);
-  const steps = useFirstStepsNote(open);
+  const needs = useNeedsCards(open);
+  const steps = useFirstStepsCard(open);
 
   const several = chapters.memberships.length > 1;
   const name = chapter?.name?.trim() || tabLabel("chapter", council);
@@ -81,18 +80,18 @@ export function ChapterTab() {
         }
       : null;
 
-  // What is under the notes waits for them, so it is drawn once in its place.
-  const coming = [notes.state, steps.state].includes("coming");
+  // What is under the cards waits for them, so it is drawn once in its place.
+  const coming = [needs.state, steps.state].includes("coming");
   const waiting = [
-    ...(steps.draw ? [steps.draw] : []),
-    ...notes.due.map((note) => (size: NoteSize) => notes.drawDue(note, size)),
+    ...(steps.card ? [steps.card] : []),
+    ...needs.due.map(needs.drawDue),
   ];
   const shown = waiting.slice(0, SHOWN);
   const more =
     waiting.length > SHOWN
       ? CHAPTER_TAB_WORDS.seeAll(waiting.length)
-      : notes.ahead.length > 0
-        ? CHANNELS_HOME_WORDS.remindersSet(notes.ahead.length)
+      : needs.ahead.length > 0
+        ? CHANNELS_HOME_WORDS.remindersSet(needs.ahead.length)
         : null;
   // A council they are in is a door of its own on a chapter's page.
   const councils = council
@@ -128,25 +127,21 @@ export function ChapterTab() {
         <ChapterTiles doors={doors.places} tiles={tiles} onOpenPath={open} />
         {coming ? (
           <Skeleton label={LOADING_WORDS.page(name)}>
-            <SkeletonNotes />
+            <SkeletonTasks />
           </Skeleton>
         ) : (
           <>
-            {notes.state === "missing" ? (
+            {needs.state === "missing" ? (
               <ErrorCard
                 title={CHANNELS_HOME_WORDS.needsYouFailed}
-                error={notes.missing.error}
-                retrying={notes.missing.retrying}
-                onRetry={notes.missing.retry}
+                error={needs.missing.error}
+                retrying={needs.missing.retrying}
+                onRetry={needs.missing.retry}
               />
             ) : null}
             {shown.length > 0 || more ? (
-              <View style={styles.notes}>
-                {shown.length > 0 ? (
-                  <PaperGrid>
-                    {shown.map((draw) => draw(noteSize(shown.length)))}
-                  </PaperGrid>
-                ) : null}
+              <View style={styles.needs}>
+                {shown.length > 0 ? <TaskStack>{shown}</TaskStack> : null}
                 {more ? (
                   <View style={styles.more}>
                     <Button
@@ -199,7 +194,7 @@ export function ChapterTab() {
           </>
         )}
       </View>
-      {notes.sheets}
+      {needs.sheets}
       <SwitchChapterSheet
         open={switching}
         onClose={() => setSwitching(false)}
@@ -235,7 +230,7 @@ function DoorRow({
 
 const styles = StyleSheet.create({
   page: { gap: space[6], paddingTop: space[3] },
-  notes: { gap: space[3.5] },
+  needs: { gap: space[3.5] },
   more: { paddingHorizontal: size.screenInset },
   picture: { width: size.faceLarge, height: size.faceLarge },
 });
