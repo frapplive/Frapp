@@ -609,7 +609,7 @@ export interface Database {
         Returns: ActivityTaskReads;
       };
       /**
-       * `20261225205807`. Adds photos to an album in order; its maker's first
+       * `20261226003208`. Adds photos to an album in order; its maker's first
        * ones from a locked channel limit it to that channel. Writes nothing
        * unless it returns 'added'; raises 23505 for a photo already filed.
        * Service role only.
@@ -1894,7 +1894,7 @@ export interface Database {
         Returns: PredictionMarket;
       };
       /**
-       * `20261225205807`. The channels that decide what a reader sees of the
+       * `20261226003208`. The channels that decide what a reader sees of the
        * chapter's albums, or of one. Service role only.
        */
       photo_album_channel_ids: {
@@ -1902,7 +1902,7 @@ export interface Database {
         Returns: string[];
       };
       /**
-       * `20261225205807`. A page of `visible_photo_album_photos` for one
+       * `20261226003208`. A page of `visible_photo_album_photos` for one
        * album: newest first when a channel keeps it, else in the order added.
        * Service role only.
        */
@@ -1919,7 +1919,7 @@ export interface Database {
         Returns: VisibleAlbumPhoto[];
       };
       /**
-       * `20261129223009` (#6263), since `20261225205807` for one album too.
+       * `20261129223009` (#6263), since `20261226003208` for one album too.
        * Every album the reader sees, with its photo count, cover, days and
        * people. An album tied to a locked channel shows only when that channel
        * is in `p_readable_channel_ids`. Service role only.
@@ -3104,7 +3104,7 @@ export interface Database {
         Returns: Json;
       };
       /**
-       * `20261129223009` (#6263), last changed in `20261225205807`. An
+       * `20261129223009` (#6263), last changed in `20261226003208`. An
        * album's photos as a member sees them (every album's with `p_album_id`
        * null): uploads, and pulled photos whose message stands in a channel
        * open to the whole chapter or in `p_readable_channel_ids`; none by an

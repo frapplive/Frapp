@@ -18,7 +18,7 @@ import { ANON_KEY, probeAs, signedIn } from "../probe.mjs";
 //     its photos, uploads included; with it, all of them;
 //   - a private channel's photo pulled into another album shows there to the
 //     channel's readers and to nobody else, who learn nothing of it from the
-//     album's count, cover or contributors either (since 20261225205807; it
+//     album's count, cover or contributors either (since 20261226003208; it
 //     used to show in the channel's own album alone);
 //   - an album linked to an open channel still shows with nothing passed, and
 //     narrows to the channel's readers the moment the channel goes private;

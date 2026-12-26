@@ -31,7 +31,7 @@ const PAGE_SIZE = 1000;
  * Photos (#6263): `photo_albums`, `photo_album_photos`, and the reads that
  * decide what a member sees (`visible_photo_album_photos`,
  * `photo_album_page`, `photo_album_summaries`, `channel_photo_attachments`,
- * migration `20261225205807`). Every query is scoped to the chapter.
+ * migration `20261226003208`). Every query is scoped to the chapter.
  */
 @Injectable()
 export class SupabasePhotoAlbumRepository implements IPhotoAlbumRepository {

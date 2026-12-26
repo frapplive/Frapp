@@ -14,7 +14,7 @@ import { db, miss } from "../harness.mjs";
 //   - off stops adding and keeps the album; on again reuses it and catches up;
 //   - on while already on changes nothing, so a removed photo stays out;
 //   - it holds every photo of its channel, past the 500 an album filled by
-//     hand stops at (since 20261225205807), however they reach it;
+//     hand stops at (since 20261226003208), however they reach it;
 //   - deleting a followed open channel succeeds and leaves its album unlinked;
 //   - a channel with a who-can-see list links, and one limited after it was
 //     linked keeps adding (both since 20261201193846, #6439 A).

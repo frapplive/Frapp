@@ -2,7 +2,7 @@
  * Photos (#6263, `spec/behavior/photos.md`): chapter photo albums.
  * Migration `20261129223009_photo_albums.sql`; a channel's album,
  * `20261201193755` and `20261201193846` (#6438); albums made from a locked
- * channel, and covers, `20261225205807`.
+ * channel, and covers, `20261226003208`.
  */
 
 /**

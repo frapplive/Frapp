@@ -1,11 +1,11 @@
 import { db, miss } from "../harness.mjs";
 
-// ─── Functional: which channels the album functions take (20261203105420, 20261225205807)
+// ─── Functional: which channels the album functions take (20261203105420, 20261226003208)
 //
 // 20261203105420 (#6465) puts the rule "a PUBLIC channel with no who-can-see
 // list, and not the audit log" in one helper, `chat_channel_open_to_chapter`,
 // and has the four album functions that tested it inline call it instead.
-// 20261225205807 adds the wider rule beside it, "PUBLIC, ROLE_GATED or
+// 20261226003208 adds the wider rule beside it, "PUBLIC, ROLE_GATED or
 // PRIVATE, and not the audit log", in `chat_channel_can_keep_album`: whose
 // photos an album may hold. The other photo-albums tiers already pin the
 // private and role-limited cases. This tier pins what they left out, so a
@@ -28,7 +28,7 @@ import { db, miss } from "../harness.mjs";
 // Who may call the helpers is in photo-albums-who-can-call.mjs.
 // Everything runs inside one transaction and is rolled back.
 console.log(
-  "\n=== Functional: which channels the album functions take (20261203105420, 20261225205807) ===",
+  "\n=== Functional: which channels the album functions take (20261203105420, 20261226003208) ===",
 );
 {
   const id = (n) => `c6465000-0000-4000-8000-${String(n).padStart(12, "0")}`;

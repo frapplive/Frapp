@@ -102,7 +102,7 @@ const ALBUM_CHANGED =
  * album (#6438): any channel a member reads by its lists or its members
  * (open, limited to some roles, or private), never a DM, a group DM or the
  * audit log. Its SQL twin is `chat_channel_can_keep_album`
- * (`20261225205807`).
+ * (`20261226003208`).
  */
 function canKeepPhotoAlbum(
   channel: Pick<AlbumSourceChannel, 'type' | 'is_audit_log'>,
@@ -253,7 +253,7 @@ interface Reader {
  * - a photo pulled from a channel shows, in whatever album it sits, only to
  *   that channel's readers, and only they can pull it.
  *
- * The database applies both on every read (`20261225205807`), from the
+ * The database applies both on every read (`20261226003208`), from the
  * channels this service passes as readable and those open to the whole
  * chapter (`isOpenToWholeChapter`, its SQL twin
  * `chat_channel_open_to_chapter`). A message deleted in chat leaves every

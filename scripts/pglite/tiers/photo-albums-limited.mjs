@@ -1,6 +1,6 @@
 import { db, miss } from "../harness.mjs";
 
-// ─── Functional: an album limited to a locked channel's readers (20261225205807)
+// ─── Functional: an album limited to a locked channel's readers (20261226003208)
 //
 // An album whose maker's first photos come from a locked channel is limited to
 // that channel (`limited_to_channel_id`), so what is added later stays with
@@ -19,7 +19,7 @@ import { db, miss } from "../harness.mjs";
 //
 // Everything runs inside one transaction and is rolled back.
 console.log(
-  "\n=== Functional: an album limited to a locked channel's readers (20261225205807) ===",
+  "\n=== Functional: an album limited to a locked channel's readers (20261226003208) ===",
 );
 {
   const id = (n) => `c2250100-0000-4000-8000-${String(n).padStart(12, "0")}`;

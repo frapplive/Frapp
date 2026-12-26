@@ -1,6 +1,6 @@
 import { db, miss } from "../harness.mjs";
 
-// ─── Functional: an album read a page at a time (20261225205807) ────────────
+// ─── Functional: an album read a page at a time (20261226003208) ────────────
 //
 // `photo_album_page` is how an album past 500 photos is read at all. A kept
 // album reads newest first, as its channel does, and one filled by hand in the
@@ -13,7 +13,7 @@ import { db, miss } from "../harness.mjs";
 //
 // Everything runs inside one transaction and is rolled back.
 console.log(
-  "\n=== Functional: an album read a page at a time (20261225205807) ===",
+  "\n=== Functional: an album read a page at a time (20261226003208) ===",
 );
 {
   const id = (n) => `c2250300-0000-4000-8000-${String(n).padStart(12, "0")}`;

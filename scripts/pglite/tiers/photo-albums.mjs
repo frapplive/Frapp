@@ -16,7 +16,7 @@ import { db, miss } from "../harness.mjs";
 //     photo while it shows, else the first added;
 //   - `channel_photo_attachments` pages by (time, id), so photos sharing a
 //     time are all reached, and still lists a channel that closed, since
-//     20261225205807 (the API checks that the member reads it);
+//     20261226003208 (the API checks that the member reads it);
 //   - soft-deleting a message takes its photos out of every album, an edit
 //     takes nothing, and a hard delete cascades.
 //

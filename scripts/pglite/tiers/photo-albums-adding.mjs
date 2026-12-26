@@ -1,6 +1,6 @@
 import { db, miss } from "../harness.mjs";
 
-// ─── Functional: adding photos to an album by hand (20261225205807) ─────────
+// ─── Functional: adding photos to an album by hand (20261226003208) ─────────
 //
 // `add_photo_album_photos` checks the cap and the limit and writes the photos
 // in one call, and answers what it did. The API turns each answer into what
@@ -23,7 +23,7 @@ import { db, miss } from "../harness.mjs";
 //
 // Everything runs inside one transaction and is rolled back.
 console.log(
-  "\n=== Functional: adding photos to an album by hand (20261225205807) ===",
+  "\n=== Functional: adding photos to an album by hand (20261226003208) ===",
 );
 {
   const id = (n) => `c2250200-0000-4000-8000-${String(n).padStart(12, "0")}`;

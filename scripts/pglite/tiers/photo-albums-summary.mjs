@@ -1,6 +1,6 @@
 import { db, miss } from "../harness.mjs";
 
-// ─── Functional: what an album's summary says of it (20261225205807) ────────
+// ─── Functional: what an album's summary says of it (20261226003208) ────────
 //
 // `photo_album_summaries` draws an album's card and the cover it opens on.
 // Beside the count and the cover the older tiers pin, this one drives:
@@ -20,7 +20,7 @@ import { db, miss } from "../harness.mjs";
 //
 // Everything runs inside one transaction and is rolled back.
 console.log(
-  "\n=== Functional: what an album's summary says of it (20261225205807) ===",
+  "\n=== Functional: what an album's summary says of it (20261226003208) ===",
 );
 {
   const id = (n) => `c2250400-0000-4000-8000-${String(n).padStart(12, "0")}`;

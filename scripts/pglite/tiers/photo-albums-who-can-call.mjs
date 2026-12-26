@@ -1,6 +1,6 @@
 import { db, miss } from "../harness.mjs";
 
-// ─── Structural: who may call the photo album functions (20261225205807) ────
+// ─── Structural: who may call the photo album functions (20261226003208) ────
 //
 // Every photo album read takes the reader's channels and blocked members as
 // arguments and believes them, so a member who could call one directly would
@@ -14,7 +14,7 @@ import { db, miss } from "../harness.mjs";
 // is covered by being there. The API's role is checked by exact signature,
 // which also catches a function the API calls being renamed or re-typed.
 console.log(
-  "\n=== Structural: who may call the photo album functions (20261225205807) ===",
+  "\n=== Structural: who may call the photo album functions (20261226003208) ===",
 );
 {
   const FOR_THE_API = [
