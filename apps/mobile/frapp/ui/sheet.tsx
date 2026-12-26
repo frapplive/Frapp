@@ -216,7 +216,9 @@ function OpenSheet({
                       </Text>
                     ) : null}
                   </View>
-                  {titleEnd}
+                  {titleEnd ? (
+                    <View style={styles.titleEnd}>{titleEnd}</View>
+                  ) : null}
                 </View>
               ) : (
                 head
@@ -416,6 +418,8 @@ const styles = StyleSheet.create({
   },
   titled: { flexDirection: "row", alignItems: "center", gap: space[3] },
   titles: { flex: 1 },
+  // As tall as a line of the title, so the title is where every sheet's is.
+  titleEnd: { marginVertical: -space[2] },
   title: { ...text("heading", "bold"), color: color.text },
   meta: { ...text("label"), color: color.textMuted, marginTop: space[0.5] },
   // Sized by what is in it, shrinking to the room there is.

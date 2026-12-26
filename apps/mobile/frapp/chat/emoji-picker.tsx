@@ -372,7 +372,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     borderRadius: radius.control,
   },
-  toneButton: { width: LINE_HEIGHT },
+  toneButton: { width: LINE_HEIGHT, backgroundColor: color.fillControl },
   gridCell: { flex: 1, height: LINE_HEIGHT },
   cellOn: { backgroundColor: color.fillActive },
   emoji: { ...text("title"), color: color.text },
