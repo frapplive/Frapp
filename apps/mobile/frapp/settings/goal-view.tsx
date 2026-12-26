@@ -10,6 +10,7 @@ import type { GoalMetric } from "@repo/validation";
 import { useConnection } from "@/lib/connection/use-connection";
 import { space } from "@repo/theme/phone";
 import { IconButton } from "../ui/button";
+import { AtInset } from "../ui/edge";
 import { Header } from "../ui/header";
 import { Picker } from "../ui/picker";
 import { Group, GroupNote } from "../ui/row";
@@ -55,7 +56,7 @@ export function GoalScreen({ metric }: { metric: GoalMetric }) {
     const role = goal.access.manages ? false : WORDS.cantChange;
     const max = goalTypedMax(metric);
     body = (
-      <View style={styles.stack}>
+      <AtInset style={styles.stack}>
         <GroupNote>{WORDS.goalLine}</GroupNote>
         <Group>
           <SavedNumberRow
@@ -121,7 +122,7 @@ export function GoalScreen({ metric }: { metric: GoalMetric }) {
             />
           </View>
         ) : null}
-      </View>
+      </AtInset>
     );
   }
   return (

@@ -59,6 +59,7 @@ import { ChannelsView } from "./chapter-channels";
 import { useShellNav } from "../shell/use-shell-nav";
 import { color, radius, space, text } from "@repo/theme/phone";
 import { Button } from "../ui/button";
+import { AtInset } from "../ui/edge";
 import { EmptyPlace } from "../ui/empty-place";
 import { Header } from "../ui/header";
 import { PickerRow } from "../ui/picker-row";
@@ -224,7 +225,7 @@ function ReportQueue({ channelId }: { channelId?: string }) {
   });
   useOpenedAgain(() => setStatus("open"));
   return (
-    <View style={styles.groups}>
+    <AtInset style={styles.groups}>
       <Text style={styles.line}>{chatReportCopy.description}</Text>
       <ViewWord<ChatReportStatus>
         label={CHAPTER_CHAT_WORDS.reportStatus}
@@ -238,7 +239,7 @@ function ReportQueue({ channelId }: { channelId?: string }) {
         actions={actions}
         channelId={channelId}
       />
-    </View>
+    </AtInset>
   );
 }
 

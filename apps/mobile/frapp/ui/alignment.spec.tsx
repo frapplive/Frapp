@@ -18,6 +18,7 @@ import { flatStyle } from "@/test/flat-style";
 import { Button, IconButton } from "@/frapp/ui/button";
 import type { ControlSize } from "@/frapp/ui/control-size";
 import { DateField, TimeField } from "@/frapp/ui/date-field";
+import { AtInset } from "@/frapp/ui/edge";
 import { Field, SearchField, TextArea, TextField } from "@/frapp/ui/field";
 import { Header } from "@/frapp/ui/header";
 import { MoreMenu, type MenuEntry } from "@/frapp/ui/menu";
@@ -77,6 +78,22 @@ const ANSWERS = [
 ] as const;
 
 describe("one left edge", () => {
+  it("a button put straight in a screen starts where its group does", async () => {
+    await draw(
+      <AtInset>
+        <Button label="New type" onPress={() => {}} />
+        <Group>
+          <Row title="Chapter" />
+        </Group>
+      </AtInset>,
+    );
+    const stood = hosts("View").filter(
+      (node) => drawn(node).paddingHorizontal === size.screenInset,
+    );
+    expect(stood).toHaveLength(1);
+    expect(drawn(byRole("list")).marginHorizontal).toBe(0);
+  });
+
   it("a section's heading starts where its group's border does", async () => {
     await draw(
       <>

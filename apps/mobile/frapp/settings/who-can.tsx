@@ -11,6 +11,7 @@ import { modulePermissions } from "@repo/hooks/module-settings";
 import { WHO_CAN_FOOTNOTE, WHO_CAN_ROLES_FOOTNOTE } from "@repo/validation";
 import { color, space, text } from "@repo/theme/phone";
 import { IconButton } from "../ui/button";
+import { AtInset } from "../ui/edge";
 import { Header } from "../ui/header";
 import { ViewOnly } from "../ui/locked";
 import { PickerRow } from "../ui/picker-row";
@@ -110,7 +111,7 @@ export function PermissionScreen({
   const view = whoCan.viewOf(permission);
   return (
     <Screen {...top}>
-      <View style={styles.groups}>
+      <AtInset style={styles.groups}>
         <Text style={styles.line}>{entry.description}</Text>
         <View>
           <SectionHeader
@@ -184,7 +185,7 @@ export function PermissionScreen({
             <GroupNote>{WHO_CAN_ROLES_FOOTNOTE}</GroupNote>
           </View>
         ) : null}
-      </View>
+      </AtInset>
     </Screen>
   );
 }
