@@ -154,7 +154,6 @@ export function FindTimeCard({
                 (userId) => kit.nameOf(userId) || MORE_CARD_WORDS.aMember,
               )
             }
-            makeLabel={view.makeLabel}
             onMake={() => make(row.id)}
           />
         ))}
@@ -172,7 +171,6 @@ function TimeRow({
   canAnswer,
   onAnswer,
   names,
-  makeLabel,
   onMake,
 }: {
   row: FindTimeRow;
@@ -181,7 +179,6 @@ function TimeRow({
   onAnswer: (answer: FindTimeAnswer) => void;
   /** Read once the row is open. */
   names: () => ReturnType<typeof findTimeNames>;
-  makeLabel: string | null;
   onMake: () => void;
 }) {
   const [open, setOpen] = useState(false);
@@ -254,12 +251,12 @@ function TimeRow({
               {emojiText(who, "meta")}
             </CardLine>
           ))}
-          {makeLabel ? (
+          {row.makeLabel ? (
             <View style={styles.make}>
               <LinkButton
                 size="meta"
                 track="find-time-card: make"
-                label={makeLabel}
+                label={row.makeLabel}
                 onPress={onMake}
               />
             </View>

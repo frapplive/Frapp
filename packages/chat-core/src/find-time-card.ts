@@ -55,6 +55,8 @@ export const FIND_TIME_CARD_WORDS = {
   /** The organizer's own way to the event, before answers are in and after. */
   makeNow: "Make the event now",
   make: "Make the event",
+  /** On a time the card isn't asking about, once it asks. */
+  makeInstead: "Use this time instead",
   viewEvent: "View event",
   /** What pressing one of the tied times makes, for a screen reader. */
   makeAt: (time: string) => `Make the event: ${time}`,
@@ -88,6 +90,11 @@ export interface FindTimeRow {
   mine: FindTimeAnswer | null;
   /** The time in full, for what a screen reader calls the row's buttons. */
   label: string;
+  /**
+   * Its link to New event once it is opened, for whoever may make it, or
+   * `null`. A time the card asks about has its button there already.
+   */
+  makeLabel: string | null;
 }
 
 /**
@@ -105,8 +112,6 @@ export interface FindTimeCardView {
   rows: FindTimeRow[];
   footer: string;
   canAnswer: boolean;
-  /** Each opened time's link to New event, for whoever may make it. */
-  makeLabel: string | null;
   ask: FindTimeAsk | null;
   /** The event it became, which is then all the card shows. */
   made: { eventId: string; when: string; counts: string | null } | null;
@@ -154,6 +159,10 @@ export function findTimeCardView({
   const offersEvent = mayMake && !(closed && isBeingMade(payload, now));
   const result = findTimeResult(payload.options, tally.byOption, now);
   const tied = closed && result.verdict === "tied" ? result.best.length : 0;
+  const ask =
+    offersEvent && closed && message.sender_id === viewerId
+      ? askOf(result)
+      : null;
   const people = Math.max(readerIds?.length ?? 0, tally.answered.length, 1);
 
   return {
@@ -180,19 +189,12 @@ export function findTimeCardView({
         maybeShare: counts.maybe.length / people,
         mine: tally.mine[option.id] ?? null,
         label: findTimeOptionLabel(option, payload, now),
+        makeLabel: offersEvent ? makeLabelOf(option.id, ask, closed) : null,
       };
     }),
     footer: footerOf(payload, tally, readerIds, closed, tied, now),
     canAnswer: canAct && !!viewerId && canAnswerFindTime(message, payload, now),
-    makeLabel: offersEvent
-      ? closed
-        ? FIND_TIME_CARD_WORDS.make
-        : FIND_TIME_CARD_WORDS.makeNow
-      : null,
-    ask:
-      offersEvent && closed && message.sender_id === viewerId
-        ? askOf(result)
-        : null,
+    ask,
     made: scheduled && {
       eventId: payload.event_id!,
       when: findTimeOptionLabel(scheduled, payload, now),
@@ -310,6 +312,21 @@ function isBeingMade(payload: FindTimePayload, now: number): boolean {
   if (payload.on_end !== "make" || payload.ended_at) return false;
   const closedAt = Date.parse(payload.closed_at ?? payload.closes_at ?? "");
   return now - closedAt < MAKING_MS;
+}
+
+function makeLabelOf(
+  optionId: string,
+  ask: FindTimeAsk | null,
+  closed: boolean,
+): string | null {
+  if (!ask) {
+    return closed ? FIND_TIME_CARD_WORDS.make : FIND_TIME_CARD_WORDS.makeNow;
+  }
+  const asked =
+    ask.kind === "make"
+      ? ask.optionId === optionId
+      : ask.times.some((time) => time.optionId === optionId);
+  return asked ? null : FIND_TIME_CARD_WORDS.makeInstead;
 }
 
 function askOf({

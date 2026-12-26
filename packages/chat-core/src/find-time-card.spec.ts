@@ -89,6 +89,7 @@ describe("a Find a time card", () => {
       maybeShare: 0.25,
       mine: "maybe",
       label: "Wednesday, December 2 · 7:00 – 8:30 PM",
+      makeLabel: null,
     });
     expect(rows[1]!.counts).toBe("1 yes, 1 if needed");
     expect(rows[1]!.mine).toBeNull();
@@ -154,29 +155,44 @@ describe("a Find a time card", () => {
       counts: "3 yes, 1 if needed",
     });
     expect(view.ask).toBeNull();
-    expect(view.makeLabel).toBeNull();
+    expect(view.rows.map((row) => row.makeLabel)).toEqual(
+      view.rows.map(() => null),
+    );
   });
 });
 
 describe("making the event by hand", () => {
+  /** What an opened time links to. */
+  const link = (over: Parameters<typeof draw>[1] = {}, row = 0) =>
+    draw(ALL_YES, over).rows[row]!.makeLabel;
+
   it("is offered to whoever may make it, open or closed", () => {
-    expect(draw(ALL_YES).makeLabel).toBe("Make the event now");
-    expect(
-      draw(ALL_YES, { now: AFTER, card: { on_end: "ask" } }).makeLabel,
-    ).toBe("Make the event");
-    expect(draw(ALL_YES, { viewerId: "me" }).makeLabel).toBeNull();
-    expect(
-      draw(ALL_YES, { viewerId: "me", canManageChannels: true }).makeLabel,
-    ).toBe("Make the event now");
-    expect(draw(ALL_YES, { canCreateEvents: false }).makeLabel).toBeNull();
-    expect(draw(ALL_YES, { canAct: false }).makeLabel).toBeNull();
+    const officer = { viewerId: "me", canManageChannels: true };
+    expect(link()).toBe("Make the event now");
+    expect(link({ viewerId: "me" })).toBeNull();
+    expect(link(officer)).toBe("Make the event now");
+    expect(link({ ...officer, now: AFTER, card: { on_end: "ask" } })).toBe(
+      "Make the event",
+    );
+    expect(link({ canCreateEvents: false })).toBeNull();
+    expect(link({ canAct: false })).toBeNull();
+  });
+
+  it("isn't offered twice for the time the card asks about", () => {
+    const view = draw(ALL_YES, { now: AFTER, card: { on_end: "ask" } });
+    expect(view.ask).toEqual({ kind: "make", optionId: "a" });
+    expect(view.rows.map((row) => row.makeLabel)).toEqual([
+      null,
+      ...view.rows.slice(1).map(() => "Use this time instead"),
+    ]);
   });
 
   it("isn't offered while the server is making it", () => {
-    expect(draw(ALL_YES, { now: AFTER }).makeLabel).toBeNull();
-    expect(
-      draw(ALL_YES, { now: Date.parse(CLOSES) + 16 * 60_000 }).makeLabel,
-    ).toBe("Make the event");
+    expect(link({ now: AFTER })).toBeNull();
+    expect(link({ now: AFTER }, 1)).toBeNull();
+    const late = { now: Date.parse(CLOSES) + 16 * 60_000 };
+    expect(draw(ALL_YES, late).ask).toEqual({ kind: "make", optionId: "a" });
+    expect(link(late, 1)).toBe("Use this time instead");
   });
 });
 

@@ -126,27 +126,30 @@ export function FindTimeScreen({
             {draft.times.map((row, index) => (
               <View key={row.key} style={styles.time}>
                 <View style={styles.pills}>
-                  <DateField
-                    size="small"
-                    label={FIND_TIME_FORM_WORDS.time(index + 1)}
-                    value={row.date || null}
-                    onChange={(date) => setTime(row.key, { date })}
-                  />
-                  <TimeField
-                    size="small"
-                    label={FIND_TIME_FORM_WORDS.time(index + 1)}
-                    value={row.time || null}
-                    onChange={(time) => setTime(row.key, { time })}
-                  />
-                  <View style={styles.fill} />
-                  {removeTime ? (
-                    <IconButton
-                      track="find-time-form: remove time"
-                      symbol="close"
+                  <View style={styles.when}>
+                    <DateField
                       size="small"
-                      label={FIND_TIME_FORM_WORDS.removeTime(index + 1)}
-                      onPress={() => removeTime(row.key)}
+                      label={FIND_TIME_FORM_WORDS.time(index + 1)}
+                      value={row.date || null}
+                      onChange={(date) => setTime(row.key, { date })}
                     />
+                    <TimeField
+                      size="small"
+                      label={FIND_TIME_FORM_WORDS.time(index + 1)}
+                      value={row.time || null}
+                      onChange={(time) => setTime(row.key, { time })}
+                    />
+                  </View>
+                  {removeTime ? (
+                    <View style={styles.remove}>
+                      <IconButton
+                        track="find-time-form: remove time"
+                        symbol="close"
+                        size="small"
+                        label={FIND_TIME_FORM_WORDS.removeTime(index + 1)}
+                        onPress={() => removeTime(row.key)}
+                      />
+                    </View>
                   ) : null}
                 </View>
                 {problems.time?.[index] ? (
@@ -250,7 +253,16 @@ const styles = StyleSheet.create({
   },
   label: { ...text("label"), color: color.textMuted },
   time: { gap: space[1] },
-  pills: { flexDirection: "row", alignItems: "center", gap: space[1.5] },
-  fill: { flex: 1 },
+  pills: { flexDirection: "row", alignItems: "center" },
+  // Beside an X, the time goes under its day where the two don't fit.
+  when: {
+    flex: 1,
+    flexDirection: "row",
+    flexWrap: "wrap",
+    alignItems: "center",
+    gap: space[1.5],
+  },
+  // Its glyph has room around it, so it sits out toward the card's edge.
+  remove: { marginRight: -space[2.5] },
   add: { alignSelf: "flex-start", paddingTop: space[1] },
 });
