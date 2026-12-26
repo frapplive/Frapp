@@ -92,6 +92,8 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
       "Pull your calendar down to see the whole month, and tick your tasks off a pad.",
       "Chat opens on your list of channels, not in the last chat you had open.",
       "Your profile now lists your settings, with no menu to open first.",
+      "Forms, filters and pickers open from the bar at the bottom, with their buttons by your thumb.",
+      "Status on your profile is one tap: Online, Idle, Do Not Disturb or Invisible.",
     ],
   },
   {
