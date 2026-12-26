@@ -1,6 +1,6 @@
 import { useState } from "react";
 import type { StyleProp, ViewStyle } from "react-native";
-import { Image, type ImageStyle } from "expo-image";
+import { Image, type ImageContentPosition, type ImageStyle } from "expo-image";
 import { isDecodableThumbhash } from "@repo/validation";
 
 /**
@@ -42,6 +42,7 @@ export function PhotoImage({
   placeholderSource,
   recyclingKey,
   contentFit,
+  contentPosition,
   placeholderContentFit = contentFit === "cover" ? "cover" : "fill",
   style,
   onNaturalSize,
@@ -56,6 +57,8 @@ export function PhotoImage({
   placeholderSource?: PhotoSource | null;
   recyclingKey: string;
   contentFit: "contain" | "cover";
+  /** The part of a cropped photo to hold in view; its middle when left out. */
+  contentPosition?: ImageContentPosition;
   placeholderContentFit?: "contain" | "cover" | "fill";
   style: PhotoStyle;
   /** Told the image's own pixel size once it loads. */
@@ -76,6 +79,7 @@ export function PhotoImage({
       placeholder={placeholderSource ?? blur}
       placeholderContentFit={placeholderContentFit}
       contentFit={contentFit}
+      contentPosition={contentPosition}
       transition={PHOTO_FADE_MS}
       cachePolicy="disk"
       recyclingKey={recyclingKey}

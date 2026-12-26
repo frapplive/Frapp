@@ -38,6 +38,7 @@ export {
   accent,
   color,
   composerAnatomy,
+  coverShade,
   curve,
   emoji,
   emptyPiece,

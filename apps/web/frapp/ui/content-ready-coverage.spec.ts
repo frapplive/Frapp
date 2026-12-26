@@ -45,6 +45,10 @@ const NOT_A_PAGE: Record<string, string> = {
   "chat/emoji-picker.tsx": "a picker's panel, inside an open sheet",
   "chat/album-offer.tsx":
     "a message card's photo tiles; the channel is there without them",
+  "photos/album-poster.tsx":
+    "a cover's words, drawn in the album page's own `Skeleton`",
+  "photos/album-viewer.tsx":
+    "a photo not read yet, over an album that is there",
   "photos/tile-menu.tsx": "a photo's action pending",
   "start/find/schools.tsx":
     "the last answer's schools dimming while the next one is out",

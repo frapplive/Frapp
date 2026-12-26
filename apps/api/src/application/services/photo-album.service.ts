@@ -1,6 +1,7 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import {
   ALBUM_ADD_MAX,
+  ALBUM_PAGE_MAX,
   ALBUM_PHOTOS_MAX,
   ALBUM_TITLE_MAX_LENGTH,
   CHANNEL_PHOTOS_PAGE,
@@ -15,6 +16,7 @@ import {
 import type {
   AlbumSourceChannel,
   PhotoAlbum,
+  PhotoAlbumSummary,
   VisibleAlbumPhoto,
 } from '#domain/entities/photo-album.entity';
 import {
@@ -47,6 +49,7 @@ import {
 import { keptPhotoEdge, keptThumbhash } from './photo-metadata';
 import { stripUploadedPhotosMetadata } from './uploaded-photo-metadata';
 import {
+  ConflictError,
   InvalidInputError,
   NotAllowedError,
   NotFoundError,
@@ -55,31 +58,35 @@ import {
 /** Signed-URL lifetime for an album photo, in seconds, as chat's. */
 const PHOTO_URL_TTL_SECONDS = 60 * 60;
 
-/** Separates the two halves of a channel photos page cursor. */
+/** Separates the two halves of a photos page cursor. */
 const CURSOR_SEPARATOR = '|';
+const TIMESTAMP =
+  /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:\d{2})$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /**
- * The cursor for the page after `row`: its time and id together, since one
- * message's photos (and a Discord import's batch) share a time.
+ * The cursor for the page after `row`, in a channel's photos and in an
+ * album's: its time and id together, since photos can share a time (a Discord
+ * import's batch does).
  */
-export function channelPhotosCursor(row: {
-  created_at: string;
-  id: string;
-}): string {
+export function photosCursor(row: { created_at: string; id: string }): string {
   return `${row.created_at}${CURSOR_SEPARATOR}${row.id}`;
 }
 
-/** A cursor {@link channelPhotosCursor} made, or a 400. */
-export function parseChannelPhotosCursor(raw: string): {
+/** A cursor {@link photosCursor} made, or a 400. */
+export function parsePhotosCursor(raw: string): {
   created_at: string;
   id: string;
 } {
   const at = raw.lastIndexOf(CURSOR_SEPARATOR);
   const createdAt = raw.slice(0, at);
   const id = raw.slice(at + 1);
-  if (at <= 0 || !UUID.test(id) || Number.isNaN(Date.parse(createdAt))) {
-    throw new InvalidInputError('before is not a page cursor');
+  if (
+    !UUID.test(id) ||
+    !TIMESTAMP.test(createdAt) ||
+    Number.isNaN(Date.parse(createdAt))
+  ) {
+    throw new InvalidInputError('That is not a page cursor');
   }
   return { created_at: createdAt, id };
 }
@@ -87,12 +94,15 @@ export function parseChannelPhotosCursor(raw: string): {
 const CHANNEL_ALBUM_REFUSED =
   "A direct message or the audit log can't keep a photo album";
 
+const ALBUM_CHANGED =
+  'This album changed while you were adding. Check who can see it, then add the photos again.';
+
 /**
- * Whether a channel can keep a photo album (#6438): any channel a member
- * reads by its lists or its members (open, limited to some roles, or
- * private), never a DM, a group DM or the audit log. Its album's readers are
- * then exactly the channel's readers (#6439 A). The database repeats it in
- * `set_channel_photo_album` and the trigger (`20261201193846`).
+ * Whether albums may hold a channel's photos, and so whether it can keep an
+ * album (#6438): any channel a member reads by its lists or its members
+ * (open, limited to some roles, or private), never a DM, a group DM or the
+ * audit log. Its SQL twin is `chat_channel_can_keep_album`
+ * (`20261226003208`).
  */
 function canKeepPhotoAlbum(
   channel: Pick<AlbumSourceChannel, 'type' | 'is_audit_log'>,
@@ -115,6 +125,20 @@ export function channelAlbumTitle(channelName: string): string {
     .join('');
 }
 
+/** An album's cover as a stored photo, or `null` when it has none. */
+function coverImage(summary: PhotoAlbumSummary) {
+  return summary.cover_bucket && summary.cover_storage_path
+    ? {
+        bucket: summary.cover_bucket,
+        storage_path: summary.cover_storage_path,
+        preview_storage_path: summary.cover_preview_storage_path,
+        width: summary.cover_width,
+        height: summary.cover_height,
+        thumbhash: summary.cover_thumbhash,
+      }
+    : null;
+}
+
 /** The folder a chapter's album uploads are minted under. */
 export function albumUploadPrefix(chapterId: string): string {
   return `chapters/${chapterId}/photos/`;
@@ -129,12 +153,27 @@ export interface AlbumPhotoImage {
   thumbhash: string | null;
 }
 
+/** A channel, named. */
+export interface ChannelRef {
+  id: string;
+  name: string;
+}
+
+/** The point of a cover to hold in view when it is cropped, in percent. */
+export interface CoverFocus {
+  x: number;
+  y: number;
+}
+
 export interface AlbumSummaryView {
   id: string;
   title: string;
   photo_count: number;
   cover: AlbumPhotoImage | null;
   cover_photo_id: string | null;
+  cover_focus: CoverFocus | null;
+  cover_first: boolean;
+  limited_to: ChannelRef | null;
   created_by: string | null;
   can_edit: boolean;
   created_at: string;
@@ -150,16 +189,20 @@ interface AlbumPhotoView extends AlbumPhotoImage {
   created_at: string;
 }
 
-export interface AlbumView {
-  id: string;
-  title: string;
-  cover_photo_id: string | null;
+export interface AlbumView extends AlbumSummaryView {
   cover_chosen: boolean;
-  created_by: string | null;
-  can_edit: boolean;
+  can_limit: boolean;
+  first_posted_at: string | null;
+  last_posted_at: string | null;
+  contributors: { user_ids: string[]; count: number };
   photos: AlbumPhotoView[];
-  created_at: string;
-  updated_at: string;
+  next_after: string | null;
+}
+
+/** A page of an album: after a photo's cursor, and how many photos. */
+export interface AlbumPageAsk {
+  after?: { created_at: string; id: string } | null;
+  limit?: number;
 }
 
 /** A channel's "Keep a photo album" switch (#6438). */
@@ -181,7 +224,7 @@ export interface UploadedPhotoInput {
 
 /**
  * Who is reading: whose photos they don't see, whether they edit any album,
- * and which of the channels the chapter's albums keep they may read.
+ * and which of the channels behind the chapter's albums they may read.
  */
 interface Reader {
   hidden: string[];
@@ -190,29 +233,32 @@ interface Reader {
 }
 
 /**
- * Photos (#6263, `spec/behavior/photos.md`): chapter-wide albums of photos
+ * Photos (#6263, `spec/behavior/photos.md`): the chapter's albums, of photos
  * uploaded into them or pulled from chat.
  *
- * Who may do what: any member reads every album, makes one and adds photos
- * (the controller's `members:view`); the album's creator, or a holder of
- * `albums:manage`, renames it, changes its cover, removes its photos and
- * deletes it ({@link assertCanEdit}).
+ * Who may do what: any member reads every album but a locked one, makes one
+ * and adds photos (the controller's `members:view`); the album's creator, or
+ * a holder of `albums:manage`, renames it, changes its cover, removes its
+ * photos and deletes it ({@link assertCanEdit}).
  *
- * Except an album a channel keeps (#6438): only the channel's readers see
- * it or touch it, decided by chat's own predicate
+ * Access follows the channel, decided by chat's own predicate
  * (`ChannelAccessService.filterAccessibleChannelIds`) on every request, so
- * someone taken out of the channel loses the album on their next request
- * (#6439 A; signed URLs already handed out still expire on their own hour).
- * To anyone else it doesn't exist: listed nowhere, and 404 by id.
+ * someone taken out of a channel loses its albums and photos on their next
+ * request (#6439 A; signed URLs already handed out still expire on their own
+ * hour):
  *
- * A pull by hand takes a photo only from a channel the whole chapter can read
- * (`isOpenToWholeChapter`). The database's reads apply the same rule on every
- * read, through its SQL twin `chat_channel_open_to_chapter`
- * (`20261203105420`), so a channel closed later stops showing its photos in
- * other albums; only its own album keeps showing them, to its readers
- * (`20261201193846`). A message deleted in chat leaves every album
- * (`20261129223009_photo_albums.sql`). Neither the reads nor the pull ever
- * hand out a photo by someone the reader blocked, as chat masks them.
+ * - an album a channel keeps (#6438), or one limited to a locked channel, is
+ *   there only for that channel's readers. To anyone else it doesn't exist:
+ *   listed nowhere, and 404 by id;
+ * - a photo pulled from a channel shows, in whatever album it sits, only to
+ *   that channel's readers, and only they can pull it.
+ *
+ * The database applies both on every read (`20261226003208`), from the
+ * channels this service passes as readable and those open to the whole
+ * chapter (`isOpenToWholeChapter`, its SQL twin
+ * `chat_channel_open_to_chapter`). A message deleted in chat leaves every
+ * album. Neither the reads nor the pull ever hand out a photo by someone the
+ * reader blocked, as chat masks them.
  */
 @Injectable()
 export class PhotoAlbumService {
@@ -240,74 +286,70 @@ export class PhotoAlbumService {
       hidden,
       readable,
     );
-    const covers = summaries.flatMap((summary) =>
-      summary.cover_bucket && summary.cover_storage_path
-        ? [
-            {
-              bucket: summary.cover_bucket,
-              storage_path: summary.cover_storage_path,
-              preview_storage_path: summary.cover_preview_storage_path,
-            },
-          ]
-        : [],
+    const urls = await this.sign(
+      summaries.flatMap((summary) => coverImage(summary) ?? []),
+      { chapterId, read: 'albums' },
     );
-    const urls = await this.sign(covers, { chapterId, read: 'albums' });
-
-    return summaries.map((summary) => ({
-      id: summary.id,
-      title: summary.title,
-      photo_count: summary.photo_count,
-      cover:
-        summary.cover_bucket && summary.cover_storage_path
-          ? this.image(urls, {
-              bucket: summary.cover_bucket,
-              storage_path: summary.cover_storage_path,
-              preview_storage_path: summary.cover_preview_storage_path,
-              width: summary.cover_width,
-              height: summary.cover_height,
-              thumbhash: summary.cover_thumbhash,
-            })
-          : null,
-      cover_photo_id: summary.cover_id,
-      created_by: summary.created_by,
-      can_edit: managesAll || summary.created_by === userId,
-      created_at: summary.created_at,
-      updated_at: summary.updated_at,
-    }));
+    return summaries.map((summary) =>
+      this.summaryView(
+        summary,
+        urls,
+        managesAll || summary.created_by === userId,
+      ),
+    );
   }
 
   async get(
     albumId: string,
     chapterId: string,
     userId: string,
+    page: AlbumPageAsk = {},
   ): Promise<AlbumView> {
     const { album, reader } = await this.readableAlbum(
       albumId,
       chapterId,
       userId,
     );
-    return this.assemble(album, chapterId, userId, reader);
+    return this.assemble(album, chapterId, userId, reader, page);
   }
 
-  /** The chapter's channels a photo may be pulled from. */
+  /** The channels this member may pull photos from: every one they read. */
   async listSourceChannels(
     chapterId: string,
-  ): Promise<{ id: string; name: string }[]> {
-    return this.albums.findOpenChannels(chapterId);
+    userId: string,
+  ): Promise<(ChannelRef & { locked: boolean })[]> {
+    const channels = (await this.albums.findSourceChannels(chapterId)).filter(
+      canKeepPhotoAlbum,
+    );
+    const readable = await this.readableAmong(
+      chapterId,
+      userId,
+      channels.map((channel) => channel.id),
+    );
+    return channels
+      .filter((channel) => readable.has(channel.id))
+      .map((channel) => ({
+        id: channel.id,
+        name: channel.name,
+        locked: !isOpenToWholeChapter(channel),
+      }));
   }
 
-  /** A page of one open channel's photos, newest first. */
+  /** A page of the photos of a channel this member reads, newest first. */
   async listChannelPhotos(
     chapterId: string,
     userId: string,
     channelId: string,
     before: { created_at: string; id: string } | null,
   ) {
-    const channel = await this.albums.findChannel(chapterId, channelId);
-    if (!channel) throw new NotFoundError('Channel not found');
-    if (!isOpenToWholeChapter(channel)) {
+    const channel = await this.channelAccess.readableOrNotFound(
+      channelId,
+      chapterId,
+      userId,
+    );
+    if (!canKeepPhotoAlbum(channel)) {
       throw new NotAllowedError(
-        'Photos can only come from a channel the whole chapter can read',
+        "Photos in a direct message or the audit log can't go in an album",
       );
     }
     const hidden = await this.chatBlocks.listBlockedUserIds(chapterId, userId);
@@ -336,7 +378,7 @@ export class PhotoAlbumService {
       photos,
       next_before:
         rows.length === CHANNEL_PHOTOS_PAGE
-          ? channelPhotosCursor(rows[rows.length - 1])
+          ? photosCursor(rows[rows.length - 1])
           : null,
     };
   }
@@ -407,19 +449,39 @@ export class PhotoAlbumService {
       title: title.trim(),
       created_by: userId,
     });
-    return this.assemble(album, chapterId, userId, {
-      hidden: [],
-      managesAll: false,
-      readable: [],
+    // Nobody else has seen it yet, so there is nothing more to read.
+    return {
+      id: album.id,
+      title: album.title,
+      photo_count: 0,
+      cover: null,
+      cover_photo_id: null,
+      cover_focus: null,
+      cover_first: false,
+      cover_chosen: false,
+      limited_to: null,
+      created_by: album.created_by,
+      can_edit: true,
+      can_limit: true,
+      first_posted_at: null,
+      last_posted_at: null,
+      contributors: { user_ids: [], count: 0 },
       photos: [],
-    });
+      next_after: null,
+      created_at: album.created_at,
+      updated_at: album.updated_at,
+    };
   }
 
   async update(
     albumId: string,
     chapterId: string,
     userId: string,
-    input: { title?: string; cover_photo_id?: string | null },
+    input: {
+      title?: string;
+      cover_photo_id?: string | null;
+      cover_focus?: CoverFocus | null;
+    },
   ): Promise<AlbumView> {
     const { album, reader } = await this.readableAlbum(
       albumId,
@@ -427,23 +489,30 @@ export class PhotoAlbumService {
       userId,
     );
     this.assertCanEdit(album, userId, reader);
-    const photos = await this.albums.findVisiblePhotos(
-      chapterId,
-      albumId,
-      reader.hidden,
-      reader.readable,
-    );
 
     const changes: PhotoAlbumChanges = {};
     if (typeof input.title === 'string') changes.title = input.title.trim();
     if (input.cover_photo_id !== undefined) {
       if (
         input.cover_photo_id !== null &&
-        !photos.some((photo) => photo.id === input.cover_photo_id)
+        !(await this.albums.showsPhoto(
+          chapterId,
+          albumId,
+          input.cover_photo_id,
+          reader.hidden,
+          reader.readable,
+        ))
       ) {
         throw new InvalidInputError('That photo is not in this album');
       }
+      // Where it is held belongs to the photo: a new cover, or none chosen,
+      // never keeps the last one's.
+      const focus = input.cover_photo_id === null ? null : input.cover_focus;
       changes.cover_photo_id = input.cover_photo_id;
+      changes.cover_focus_x = focus ? Math.round(focus.x) : null;
+      changes.cover_focus_y = focus ? Math.round(focus.y) : null;
+    } else if (input.cover_focus !== undefined) {
+      throw new InvalidInputError('Send cover_focus with its cover_photo_id');
     }
     let current = album;
     if (Object.keys(changes).length > 0) {
@@ -451,7 +520,7 @@ export class PhotoAlbumService {
       if (!updated) throw new NotFoundError('Album not found');
       current = updated;
     }
-    return this.assemble(current, chapterId, userId, { ...reader, photos });
+    return this.assemble(current, chapterId, userId, reader);
   }
 
   async remove(
@@ -535,6 +604,13 @@ export class PhotoAlbumService {
   /**
    * Adds uploads and pulled chat photos, in that order, to the end of the
    * album. A chat photo already in it is skipped.
+   *
+   * An empty album whose maker's first photos come from a locked channel is
+   * limited to that channel's readers in the same write, so what is uploaded
+   * to it, now or later, stays with the same people. `limited_to_channel_id`
+   * is the locked channel whose readers the member was told see the album, and
+   * null when they were told of none: if that isn't who would see it, nothing
+   * is added. An app from before locked channels had albums leaves it out.
    */
   async addPhotos(
     albumId: string,
@@ -543,13 +619,10 @@ export class PhotoAlbumService {
     input: {
       uploads?: UploadedPhotoInput[];
       chat_attachment_ids?: string[];
+      limited_to_channel_id?: string | null;
     },
   ): Promise<AlbumView> {
-    const { album, reader } = await this.readableAlbum(
-      albumId,
-      chapterId,
-      userId,
-    );
+    await this.readableAlbum(albumId, chapterId, userId);
     const uploads = input.uploads ?? [];
     const attachmentIds = [...new Set(input.chat_attachment_ids ?? [])];
     if (uploads.length + attachmentIds.length === 0) {
@@ -562,24 +635,23 @@ export class PhotoAlbumService {
     }
 
     const uploadRows = await this.checkedUploads(chapterId, uploads);
-    const pulled = await this.checkedPulls(chapterId, albumId, attachmentIds);
+    const pulled = await this.checkedPulls(
+      chapterId,
+      albumId,
+      userId,
+      attachmentIds,
+    );
     const rows: NewAlbumPhoto[] = [
       ...uploadRows,
-      ...pulled.map((id) => ({ chat_attachment_id: id })),
+      ...pulled.ids.map((id) => ({ chat_attachment_id: id })),
     ];
 
     if (rows.length > 0) {
-      const held = await this.albums.countPhotos(chapterId, albumId);
-      if (held + rows.length > ALBUM_PHOTOS_MAX) {
-        throw new InvalidInputError(
-          `An album holds at most ${ALBUM_PHOTOS_MAX} photos`,
-        );
-      }
       // Last before the rows, so no member is handed a link to a photo that
       // still says where it was taken (#6470); a few at a time, since an add
-      // carries up to fifty. A path another album already files is refused by
-      // the insert below, after its object lost its metadata here: the only
-      // write a refused add can make, and it changes no pixel.
+      // carries up to fifty. An add refused below (a path another album
+      // already files, a full album) is refused after its objects lost their
+      // metadata here: the only write it can make, and it changes no pixel.
       await stripUploadedPhotosMetadata(
         this.storage,
         PHOTOS_BUCKET,
@@ -592,19 +664,38 @@ export class PhotoAlbumService {
             : [],
         ),
       );
-      const inserted = await this.albums.insertPhotos(
+      const outcome = await this.albums.addPhotos(
         chapterId,
         albumId,
         userId,
         rows,
+        {
+          max: ALBUM_PHOTOS_MAX,
+          lockedChannelId: pulled.lockedChannelId,
+          toldChannelId: input.limited_to_channel_id,
+        },
       );
-      if (inserted === 'duplicate') {
-        throw new InvalidInputError(
-          'One of these photos is already in an album; refresh and try again',
-        );
+      switch (outcome) {
+        case 'added':
+          break;
+        case 'gone':
+          throw new NotFoundError('Album not found');
+        case 'changed':
+          throw new ConflictError(ALBUM_CHANGED);
+        case 'full':
+          throw new InvalidInputError(
+            `An album holds at most ${ALBUM_PHOTOS_MAX} photos`,
+          );
+        case 'duplicate':
+          throw new InvalidInputError(
+            'One of these photos is already in an album; refresh and try again',
+          );
       }
     }
-    return this.assemble(album, chapterId, userId, reader);
+    // Read again: the photos added can bring channels, and a limit, that the
+    // album didn't have when it was read above.
+    const after = await this.readableAlbum(albumId, chapterId, userId);
+    return this.assemble(after.album, chapterId, userId, after.reader);
   }
 
   async removePhoto(
@@ -652,30 +743,25 @@ export class PhotoAlbumService {
   }
 
   /**
-   * The album and its reader, or a 404 when there's no such album, it is
-   * one a channel keeps and the reader doesn't read that channel, or its
-   * channel was deleted while not open (`channel_deleted_at`, shown to
-   * nobody): an album they can't see is one they can't learn exists
-   * (#6439 A). Only the album's own channel is checked, since it is the only
-   * one that decides what this album shows.
+   * The album and its reader, or a 404 when there's no such album, it is tied
+   * to a channel the reader doesn't read, or that channel was deleted while
+   * not open (`channel_deleted_at`, shown to nobody): an album they can't see
+   * is one they can't learn exists (#6439 A).
    */
   private async readableAlbum(
     albumId: string,
     chapterId: string,
     userId: string,
   ): Promise<{ album: PhotoAlbum; reader: Reader }> {
-    const album = await this.albums.findById(albumId, chapterId);
-    if (!album || album.channel_deleted_at) {
-      throw new NotFoundError('Album not found');
-    }
-    const reader = await this.reader(
-      chapterId,
-      userId,
-      album.channel_id === null ? [] : [album.channel_id],
-    );
+    const [album, reader] = await Promise.all([
+      this.albums.findById(albumId, chapterId),
+      this.reader(chapterId, userId, albumId),
+    ]);
+    const tiedTo = album && (album.channel_id ?? album.limited_to_channel_id);
     if (
-      album.channel_id !== null &&
-      !reader.readable.includes(album.channel_id)
+      !album ||
+      album.channel_deleted_at ||
+      (tiedTo && !reader.readable.includes(tiedTo))
     ) {
       throw new NotFoundError('Album not found');
     }
@@ -684,45 +770,59 @@ export class PhotoAlbumService {
 
   /**
    * What every read needs to know about the reader, read once. `readable`
-   * runs `linked` (by default every channel the chapter's albums keep)
-   * through chat's own read predicate; the database shows a linked album
-   * only for a channel in it (or one open to the whole chapter). Membership
-   * is read fresh each time, never cached, so a member taken out of a
-   * channel loses its album on their next request.
+   * runs the channels behind the chapter's albums, or behind `albumId` alone,
+   * through chat's own read predicate; the database shows an album or a photo
+   * only from a channel in it (or one open to the whole chapter). Membership
+   * is read fresh each time, never cached, so a member taken out of a channel
+   * loses its photos on their next request.
    */
   private async reader(
     chapterId: string,
     userId: string,
-    linked?: readonly string[],
+    albumId?: string,
   ): Promise<Reader> {
     const [hidden, managesAll, readable] = await Promise.all([
       this.chatBlocks.listBlockedUserIds(chapterId, userId),
       this.rbac.memberHasAnyPermission(chapterId, userId, [
         SystemPermissions.ALBUMS_MANAGE,
       ]),
-      this.readableLinkedChannels(chapterId, userId, linked),
+      this.albums
+        .findAlbumChannelIds(chapterId, albumId)
+        .then((ids) => this.readableAmong(chapterId, userId, ids)),
     ]);
-    return { hidden, managesAll, readable };
+    return { hidden, managesAll, readable: [...readable] };
   }
 
-  private async readableLinkedChannels(
+  /**
+   * Which of these channels the member may read. Archived or not: the
+   * question is "may they read it", not "is it in their list".
+   */
+  private readableAmong(
     chapterId: string,
     userId: string,
-    only?: readonly string[],
-  ): Promise<string[]> {
-    const linked = only
-      ? [...only]
-      : await this.albums.findLinkedChannelIds(chapterId);
-    if (linked.length === 0) return [];
-    // Archived or not: an archived group DM can't keep an album anyway, and
-    // the question here is "may they read it", not "is it in their list".
-    const readable = await this.channelAccess.filterAccessibleChannelIds(
+    channelIds: string[],
+  ): Promise<ReadonlySet<string>> {
+    return this.channelAccess.filterAccessibleChannelIds(
       chapterId,
       userId,
-      linked,
+      channelIds,
       { includeArchived: true },
     );
-    return [...readable];
+  }
+
+  /**
+   * Whether this member's next photos can limit the album to a channel: it is
+   * theirs, holds nothing yet, and no channel decides who sees it already. This
+   * is for drawing the screen: the database decides it as it writes
+   * (`add_photo_album_photos`).
+   */
+  private async canLimit(album: PhotoAlbum, userId: string): Promise<boolean> {
+    return (
+      album.created_by === userId &&
+      album.channel_id === null &&
+      album.limited_to_channel_id === null &&
+      (await this.albums.countPhotos(album.chapter_id, album.id)) === 0
+    );
   }
 
   /** The album's creator, or a holder of `albums:manage` (or `*`). */
@@ -737,30 +837,57 @@ export class PhotoAlbumService {
     );
   }
 
-  /**
-   * The album as `userId` sees it. `photos` is passed when the caller already
-   * read them (an edit that checked the cover against them).
-   */
+  /** The album as `userId` sees it, with one page of its photos. */
   private async assemble(
     album: PhotoAlbum,
     chapterId: string,
     userId: string,
-    reader: Reader & { photos?: readonly VisibleAlbumPhoto[] },
+    reader: Reader,
+    page: AlbumPageAsk = {},
   ): Promise<AlbumView> {
-    const photos =
-      reader.photos ??
-      (await this.albums.findVisiblePhotos(
+    const limit = page.limit ?? ALBUM_PAGE_MAX;
+    const [[summary], rows, canLimit] = await Promise.all([
+      this.albums.listSummaries(
+        chapterId,
+        reader.hidden,
+        reader.readable,
+        album.id,
+      ),
+      this.albums.findPhotoPage(
         chapterId,
         album.id,
         reader.hidden,
         reader.readable,
-      ));
-    return this.view(
-      album,
-      photos,
-      reader.managesAll || album.created_by === userId,
+        page.after ?? null,
+        limit,
+      ),
+      this.canLimit(album, userId),
+    ]);
+    // Deleted, or closed to this member, since it was found.
+    if (!summary) throw new NotFoundError('Album not found');
+    const cover = coverImage(summary);
+    const urls = await this.sign(cover ? [cover, ...rows] : rows, {
       chapterId,
-    );
+      albumId: album.id,
+    });
+    return {
+      ...this.summaryView(
+        summary,
+        urls,
+        reader.managesAll || album.created_by === userId,
+      ),
+      cover_chosen: summary.cover_chosen,
+      can_limit: canLimit,
+      first_posted_at: summary.first_posted_at,
+      last_posted_at: summary.last_posted_at,
+      contributors: {
+        user_ids: summary.contributor_ids,
+        count: summary.contributor_count,
+      },
+      photos: rows.flatMap((photo) => this.photoView(urls, photo) ?? []),
+      next_after:
+        rows.length === limit ? photosCursor(rows[rows.length - 1]) : null,
+    };
   }
 
   /**
@@ -828,76 +955,96 @@ export class PhotoAlbumService {
 
   /**
    * The chat photos to pull, after the checks: each is a photo in this
-   * chapter, its message stands, and its channel is open to the whole
-   * chapter. The ones the album already holds are dropped.
+   * chapter, its message stands, and it is in a channel this member reads and
+   * albums may hold. The ones the album already holds are dropped. A photo in
+   * a channel they can't read answers as one that's gone, so an id can't be
+   * used to learn what is there. `lockedChannelId` is the channel of the first
+   * one from a locked channel, for the album to be limited to.
    */
   private async checkedPulls(
     chapterId: string,
     albumId: string,
+    userId: string,
     attachmentIds: readonly string[],
-  ): Promise<string[]> {
-    if (attachmentIds.length === 0) return [];
+  ): Promise<{ ids: string[]; lockedChannelId: string | null }> {
+    if (attachmentIds.length === 0) return { ids: [], lockedChannelId: null };
     const [found, held] = await Promise.all([
       this.albums.findPullableAttachments(chapterId, attachmentIds),
       this.albums.findPulledAttachmentIds(chapterId, albumId, attachmentIds),
     ]);
+    const readable = await this.readableAmong(chapterId, userId, [
+      ...new Set(found.map((row) => row.channel.id)),
+    ]);
     const byId = new Map(found.map((row) => [row.id, row]));
+    let lockedChannelId: string | null = null;
     for (const id of attachmentIds) {
       const row = byId.get(id);
       if (
         !row ||
         row.message_is_deleted ||
         row.external_url !== null ||
-        !row.content_type?.startsWith('image/')
+        !row.content_type?.startsWith('image/') ||
+        !canKeepPhotoAlbum(row.channel) ||
+        !readable.has(row.channel.id)
       ) {
         throw new InvalidInputError('That photo is no longer in chat');
       }
       if (!isOpenToWholeChapter(row.channel)) {
-        throw new NotAllowedError(
-          'Photos can only come from a channel the whole chapter can read',
-        );
+        lockedChannelId ??= row.channel.id;
       }
     }
     const already = new Set(held);
-    return attachmentIds.filter((id) => !already.has(id));
+    return {
+      ids: attachmentIds.filter((id) => !already.has(id)),
+      lockedChannelId,
+    };
   }
 
-  private async view(
-    album: PhotoAlbum,
-    photos: readonly VisibleAlbumPhoto[],
+  private summaryView(
+    summary: PhotoAlbumSummary,
+    urls: ReadonlyMap<string, string>,
     canEdit: boolean,
-    chapterId: string,
-  ): Promise<AlbumView> {
-    const urls = await this.sign(photos, { chapterId, albumId: album.id });
-    const views = photos.flatMap((photo): AlbumPhotoView[] => {
-      const image = this.image(urls, photo);
-      if (!image) return [];
-      return [
-        {
-          ...image,
-          id: photo.id,
-          source: photo.chat_attachment_id ? 'chat' : 'upload',
-          added_by: photo.added_by,
-          channel_id: photo.channel_id,
-          message_id: photo.message_id,
-          created_at: photo.created_at,
-        },
-      ];
-    });
-    const chosen =
-      album.cover_photo_id !== null &&
-      views.some((photo) => photo.id === album.cover_photo_id);
+  ): AlbumSummaryView {
+    const cover = coverImage(summary);
     return {
-      id: album.id,
-      title: album.title,
-      cover_photo_id: chosen ? album.cover_photo_id : (views[0]?.id ?? null),
-      cover_chosen: chosen,
-      created_by: album.created_by,
+      id: summary.id,
+      title: summary.title,
+      photo_count: summary.photo_count,
+      cover: cover ? this.image(urls, cover) : null,
+      cover_photo_id: summary.cover_id,
+      cover_focus:
+        summary.cover_focus_x !== null && summary.cover_focus_y !== null
+          ? { x: summary.cover_focus_x, y: summary.cover_focus_y }
+          : null,
+      cover_first: summary.cover_first,
+      limited_to:
+        summary.limited_to_id !== null
+          ? { id: summary.limited_to_id, name: summary.limited_to_name ?? '' }
+          : null,
+      created_by: summary.created_by,
       can_edit: canEdit,
-      photos: views,
-      created_at: album.created_at,
-      updated_at: album.updated_at,
+      created_at: summary.created_at,
+      updated_at: summary.updated_at,
     };
+  }
+
+  /** One photo, or nothing when its original isn't signed. */
+  private photoView(
+    urls: ReadonlyMap<string, string>,
+    photo: VisibleAlbumPhoto,
+  ): AlbumPhotoView | null {
+    const image = this.image(urls, photo);
+    return (
+      image && {
+        ...image,
+        id: photo.id,
+        source: photo.chat_attachment_id ? 'chat' : 'upload',
+        added_by: photo.added_by,
+        channel_id: photo.channel_id,
+        message_id: photo.message_id,
+        created_at: photo.created_at,
+      }
+    );
   }
 
   /** A photo's image from signed `urls`, or `null` when its original isn't signed. */

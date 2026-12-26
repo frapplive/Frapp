@@ -62,6 +62,7 @@ import {
   albumMadeLine,
   ARCHIVED_CHANNEL_LINE,
   ASK_COPY,
+  CHANNEL_ALBUM_WORDS,
   CONTROL_WORDS,
   COMPOSER_WORDS,
   CONVERSATION_MENU_WORDS,
@@ -305,6 +306,8 @@ const page = vi.hoisted(() => ({
   albumAsked: [] as boolean[],
   keepAlbum: vi.fn(),
   albumDialog: null as null | {
+    channelId: string;
+    channelName: string;
     burst: { key: string; messageIds: string[] } | null;
     onMade: (album: { id: string; title: string }) => void;
   },
@@ -1296,6 +1299,25 @@ describe("a channel's three dots (#7899)", () => {
     page.permissions = [];
     render(<Conversation channel={CHANNEL} />);
     expect(menuEntries(await open())).toEqual(MEMBER_ROWS);
+  });
+
+  it("opens the channel's photo album, for a member of a locked channel too (#6438)", async () => {
+    page.permissions = [];
+    render(
+      <Conversation
+        channel={{ ...CHANNEL, type: "PRIVATE", photo_album_id: "al1" }}
+      />,
+    );
+    const menu = await open();
+    expect(menuEntries(menu)).toEqual([
+      ...MEMBER_ROWS.slice(0, 2),
+      CHANNEL_ALBUM_WORDS.open,
+      ...MEMBER_ROWS.slice(2),
+    ]);
+    await userEvent.click(
+      within(menu).getByRole("menuitem", { name: CHANNEL_ALBUM_WORDS.open }),
+    );
+    expect(page.push).toHaveBeenCalledWith("/photos?album=al1");
   });
 
   it("starts with Ask Frapp Intelligence for a member who has it, about this channel (#8548)", async () => {
@@ -3729,7 +3751,7 @@ describe("the album offer after a burst of your own photos (#6462)", () => {
     return offer && offer.anchorId === message.id ? offer.kit : null;
   };
 
-  it("is offered under the last message of the burst, in an open channel that keeps no album", () => {
+  it("is offered under the last message of the burst, in a channel that keeps no album", () => {
     const first = photos(2);
     const last = photos(2, soon(2));
     page.messages = [message("m1"), first, last];
@@ -3742,6 +3764,22 @@ describe("the album offer after a burst of your own photos (#6462)", () => {
     expect(offerOf(last)?.onKeep).toBeNull();
   });
 
+  it("is offered in a locked channel too, whose name the dialog says who will see it by", () => {
+    const last = photos(4);
+    page.messages = [last];
+    page.album = { ...OPEN, open: false };
+    render(
+      <Conversation channel={{ ...CHANNEL, name: "exec", type: "PRIVATE" }} />,
+    );
+    expect(offerOf(last)).not.toBeNull();
+    act(() => offerOf(last)?.onMake());
+    expect(page.albumDialog).toMatchObject({
+      channelId: "c1",
+      channelName: "exec",
+      burst: { messageIds: [last.id] },
+    });
+  });
+
   it("reads the channel's album only once there is a burst", () => {
     page.messages = [message("m1"), photos(3)];
     page.album = OPEN;
@@ -3751,7 +3789,6 @@ describe("the album offer after a burst of your own photos (#6462)", () => {
 
   it.each([
     ["already keeps an album", { ...OPEN, following: true }],
-    ["isn't open to the whole chapter", { ...OPEN, open: false }],
     ["can't keep an album", { ...OPEN, can_keep: false }],
     ["hasn't answered yet", undefined],
     // The row kept from the channel left, while this one's is read.
@@ -3767,12 +3804,17 @@ describe("the album offer after a burst of your own photos (#6462)", () => {
     expect(offerOf(last)).toBeNull();
   });
 
-  it("offers nothing in a direct conversation, and never asks", () => {
+  it.each([
+    ["a direct conversation", DIRECT],
+    ["a group conversation", GROUP],
+    ["the audit log", { ...CHANNEL, is_audit_log: true }],
+  ])("offers nothing in %s, and never asks", (_where, channel) => {
     const last = photos(4);
     page.messages = [last];
-    page.album = { ...OPEN, channel_id: "d1" };
-    render(<Conversation channel={DIRECT} />);
+    page.album = { ...OPEN, channel_id: channel.id };
+    render(<Conversation channel={channel} />);
     expect(offerOf(last)).toBeNull();
+    expect(page.albumAsked.length).toBeGreaterThan(0);
     expect(page.albumAsked.every((asked) => !asked)).toBe(true);
   });
 

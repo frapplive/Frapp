@@ -114,6 +114,7 @@ import Minus from "lucide-react-native/icons/minus";
 import Monitor from "lucide-react-native/icons/monitor";
 import Moon from "lucide-react-native/icons/moon";
 import MoveHorizontal from "lucide-react-native/icons/move-horizontal";
+import MoveVertical from "lucide-react-native/icons/move-vertical";
 import NotebookText from "lucide-react-native/icons/notebook-text";
 import Palette from "lucide-react-native/icons/palette";
 import Paperclip from "lucide-react-native/icons/paperclip";
@@ -210,6 +211,8 @@ const ICON: Record<IconName, LucideIcon> = {
   expandPane: Maximize2,
   collapsePane: Minimize2,
   wide: MoveHorizontal,
+  dragAcross: MoveHorizontal,
+  dragUpDown: MoveVertical,
   handle: Menu,
   grip: GripVertical,
   home: House,

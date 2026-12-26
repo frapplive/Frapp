@@ -42,6 +42,7 @@
   --color-face-badge: #34323b;
   --color-text: #f5f5f5;
   --color-text-muted: rgba(255, 255, 255, 0.66);
+  --color-text-on-photo: rgba(255, 255, 255, 0.78);
   --color-text-faint: rgba(255, 255, 255, 0.52);
   --color-text-off: rgba(255, 255, 255, 0.34);
   --color-ok: #7fdc97;
@@ -218,6 +219,7 @@
   --spacing-side-pane-pad: 16px;
   --spacing-pane-header: 4.25rem;
   --spacing-pane-header-compact: 3.5rem;
+  --spacing-album-cover: 400px;
   --spacing-pane-title-floor: 96px;
   --spacing-sidebar: 268px;
   --spacing-sidebar-rail: 56px;
@@ -396,6 +398,7 @@
   --container-answers-fold: 240px;
   --container-ticket-wide: 560px;
   --container-ticket-narrow: 300px;
+  --container-photos-wide: 560px;
 
   /* Type */
   --font-sans: var(--font-figtree, "Figtree"), system-ui, -apple-system, sans-serif;
@@ -500,6 +503,8 @@
   --opacity-over: 0.7;
   --opacity-pressed: 0.6;
   --opacity-in-flight: 0.6;
+  --opacity-framed-name: 0.45;
+  --opacity-framed-rest: 0.28;
 
   /* Motion: the four classes. A bare `transition` is the micro class */
   --transition-duration-micro: 120ms;

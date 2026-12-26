@@ -1,5 +1,6 @@
 import { useMemo } from "react";
 import {
+  CHANNEL_ALBUM_WORDS,
   CONVERSATION_MENU_WORDS,
   can,
   canCreateChannel,
@@ -32,6 +33,7 @@ import {
   useSidebarPinsKnown,
   useSidebarPreferences,
 } from "./use-chat-sidebar";
+import { useSetChannelAlbum } from "./use-photo-albums";
 import { usePermissionList } from "./use-user";
 
 /** A channel, as far as its row menu reads it. */
@@ -41,6 +43,8 @@ export interface RowMenuChannel {
   type: string;
   category_id?: string | null;
   hidden?: boolean;
+  /** The photo album it keeps, `null` for none (`GET /v1/channels`). */
+  photo_album_id?: string | null;
 }
 
 /** A category heading's own rows (#7899), beside New channel there. */
@@ -71,6 +75,7 @@ const ROW_ORDER: readonly (readonly ChannelRowActionKey[])[] = [
     "people",
     "notifications",
     "pinned-messages",
+    "photo-album",
     "mark-read",
     "toggle-pin",
     "copy-link",
@@ -128,6 +133,10 @@ export function useChannelRowMenuModel({
     pinFailed: (error: unknown) => void;
     /** Lists the conversation's pinned messages (#7899). */
     pinnedMessages?: (channel: RowMenuChannel) => void;
+    /** Opens the channel's photo album, once one is made too (#6438). */
+    openAlbum?: (albumId: string) => void;
+    /** The channel's album that couldn't be made. */
+    albumFailed?: (error: unknown) => void;
     /** Names a group conversation (#7220). */
     name?: (channel: RowMenuChannel) => void;
     /** Lists a group conversation's people (#7899). */
@@ -146,6 +155,7 @@ export function useChannelRowMenuModel({
   const pinsKnown = useSidebarPinsKnown();
   const setPinned = useSetChannelPinned({ onError: on.pinFailed }).mutate;
   const markRead = useMarkChannelRead().mutate;
+  const channelAlbum = useSetChannelAlbum();
   const permissions = usePermissionList();
   const categoryName = useMemo(() => {
     const names = new Map(categories.map((each) => [each.id, each.name]));
@@ -179,6 +189,7 @@ export function useChannelRowMenuModel({
         details: true,
         newChannel: true,
         pinnedMessages: on.pinnedMessages !== undefined,
+        photoAlbum: on.openAlbum !== undefined,
         group: on.leave !== undefined,
         people: on.people !== undefined,
       },
@@ -232,6 +243,24 @@ export function useChannelRowMenuModel({
               onSelect: () => on.pinnedMessages?.(channel),
             }
           : null,
+      // One tap makes it, with every photo in the channel, and opens it.
+      "photo-album": () => ({
+        key: "photo-album",
+        label: channel.photo_album_id
+          ? CHANNEL_ALBUM_WORDS.open
+          : CHANNEL_ALBUM_WORDS.make,
+        disabled: channelAlbum.isPending,
+        onSelect: () =>
+          channel.photo_album_id
+            ? on.openAlbum?.(channel.photo_album_id)
+            : channelAlbum.mutate(
+                { channelId: channel.id, following: true },
+                {
+                  onSuccess: ({ album }) => album && on.openAlbum?.(album.id),
+                  onError: on.albumFailed,
+                },
+              ),
+      }),
       name: () =>
         on.name
           ? {

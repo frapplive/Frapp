@@ -152,4 +152,59 @@ describe("channelRowActions", () => {
       });
     });
   });
+
+  describe("a channel's photo album", () => {
+    const surface = { ...WEB, photoAlbum: true };
+    const offered = (
+      photo_album_id: string | null | undefined,
+      over: Partial<ChannelRowActionInput> = {},
+      type = "PUBLIC",
+      name = "general",
+    ) =>
+      channelRowActions(
+        input({ surface, ...over, channel: { type, name, photo_album_id } }),
+      ).member.includes("photo-album");
+
+    it("opens for everyone who reads the channel, an open one or a locked one", () => {
+      for (const type of ["PUBLIC", "PRIVATE", "ROLE_GATED"])
+        expect(offered("album-1", {}, type)).toBe(true);
+      // Who the member is doesn't matter, known or not.
+      expect(offered("album-1", { permissions: undefined })).toBe(true);
+    });
+
+    it("is made only by who may turn it on", () => {
+      for (const type of ["PUBLIC", "PRIVATE", "ROLE_GATED"]) {
+        expect(offered(null, {}, type)).toBe(false);
+        expect(offered(null, { permissions: ["channels:create"] }, type)).toBe(
+          false,
+        );
+        expect(offered(null, { permissions: ["channels:manage"] }, type)).toBe(
+          true,
+        );
+      }
+      expect(offered(null, { permissions: undefined })).toBe(false);
+    });
+
+    it("is left out while whether there is one isn't known", () => {
+      expect(offered(undefined, { permissions: ["*"] })).toBe(false);
+    });
+
+    it("is left out of a DM, a group DM and the audit log, which keep none", () => {
+      const permissions = ["*"];
+      for (const [type, name] of [
+        ["DM", "dm-a-b"],
+        ["GROUP_DM", "g"],
+        ["PRIVATE", "chapter-audit"],
+      ]) {
+        expect(offered(null, { permissions }, type, name)).toBe(false);
+        expect(offered("album-1", { permissions }, type, name)).toBe(false);
+      }
+    });
+
+    it("is left out where the surface has no album to open", () => {
+      const without = { surface: WEB, permissions: ["*"] };
+      expect(offered("album-1", without)).toBe(false);
+      expect(offered(null, without)).toBe(false);
+    });
+  });
 });

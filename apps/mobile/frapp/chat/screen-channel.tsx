@@ -48,6 +48,8 @@ export type ScreenChannel = {
   /** What a channel's details say of it (#7038), as web's `ChatChannel`. */
   description?: string | null;
   category_id?: string | null;
+  /** The photo album it keeps, `null` for none (#6438). */
+  photo_album_id?: string | null;
   created_by?: string | null;
   created_at?: string;
   /** Who may read it and post in it; `null` is everyone. */

@@ -69,6 +69,7 @@ describeIntegration('Startup data from its early read', () => {
   const house = randomUUID();
   const officers = randomUUID();
   const dm = randomUUID();
+  const houseAlbum = randomUUID();
 
   const seed = (table: string, rows: object[]) =>
     seedRows(supabase, table, rows);
@@ -164,6 +165,20 @@ describeIntegration('Startup data from its early read', () => {
         who_can_see: [`role:${officerRole}`],
       }),
       channel(dm, 'dm', { type: 'DM', member_ids: [viewer.id, officer.id] }),
+    ]);
+    await seed('photo_albums', [
+      {
+        id: houseAlbum,
+        chapter_id: chapterId,
+        title: 'House',
+        channel_id: house,
+      },
+      {
+        id: randomUUID(),
+        chapter_id: chapterId,
+        title: 'Officers only',
+        limited_to_channel_id: officers,
+      },
     ]);
     await seed('chat_channel_categories', [
       { chapter_id: chapterId, name: 'Second', display_order: 2 },
@@ -387,6 +402,18 @@ describeIntegration('Startup data from its early read', () => {
       );
       expect(calls.filter((call) => call === EARLY_READ)).toHaveLength(1);
     });
+  });
+
+  it('says which album each channel keeps, not one limited to it', async () => {
+    const { body } = await ask(viewer, ['channels']);
+    const officersRow = await separately(officer, ['channels']);
+    const albumOf = (channels: unknown, id: string) =>
+      (channels as { id: string; photo_album_id: string | null }[]).find(
+        (channel) => channel.id === id,
+      )?.photo_album_id;
+    expect(albumOf(body.channels, house)).toBe(houseAlbum);
+    expect(albumOf(body.channels, general)).toBeNull();
+    expect(albumOf(officersRow.channels, officers)).toBeNull();
   });
 
   it('brings nothing for a caller outside the chapter', async () => {

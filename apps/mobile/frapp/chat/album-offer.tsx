@@ -21,6 +21,7 @@ import { CONVERSATION_QUIET_INK } from "../ui/on-wash";
 import { Button, IconButton } from "../ui/button";
 import { Dialog } from "../ui/dialog";
 import { Field, TextField } from "../ui/field";
+import { AudienceLine } from "../photos/audience-line";
 import type { RowAction } from "./row-actions";
 
 /**
@@ -137,11 +138,13 @@ const TILES_SHOWN = 5;
 /** Make an album from a burst: web's dialog of that name, on the phone. */
 export function MakeAlbumDialog({
   channelId,
+  channelName,
   burst,
   onClose,
   onMade,
 }: {
   channelId: string;
+  channelName: string;
   /** The burst being made into an album; `null` keeps the dialog shut. */
   burst: PhotoBurst | null;
   onClose: () => void;
@@ -153,6 +156,7 @@ export function MakeAlbumDialog({
     <MakeAlbumForm
       key={burst.key}
       channelId={channelId}
+      channelName={channelName}
       burst={burst}
       onClose={onClose}
       onMade={onMade}
@@ -162,11 +166,13 @@ export function MakeAlbumDialog({
 
 function MakeAlbumForm({
   channelId,
+  channelName,
   burst,
   onClose,
   onMade,
 }: {
   channelId: string;
+  channelName: string;
   burst: PhotoBurst;
   onClose: () => void;
   onMade: (album: { id: string; title: string }) => void;
@@ -175,6 +181,7 @@ function MakeAlbumForm({
   // the album kept for a retry, even after the dialog closes and reopens.
   const form = useMakeAlbumForm({
     channelId,
+    channelName,
     burst,
     tilesShown: TILES_SHOWN,
     onMade,
@@ -215,6 +222,7 @@ function MakeAlbumForm({
         {form.overLimit ? (
           <Text style={styles.muted}>{ALBUM_OFFER_WORDS.firstOnly}</Text>
         ) : null}
+        {form.line ? <AudienceLine>{form.line}</AudienceLine> : null}
         <Field label={PHOTOS_COPY.albumTitle}>
           <TextField
             autoFocus={!form.made}

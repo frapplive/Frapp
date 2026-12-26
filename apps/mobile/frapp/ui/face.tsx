@@ -152,13 +152,22 @@ export function Face({
 /**
  * Faces side by side, each over the last: who has a task for several, at a
  * row's end (R2Tasks, R3EventPast), as web's `FaceStack`. Pass small
- * `Face`s.
+ * `Face`s. `ringed` puts the ground round each, so they stand off a photo.
  */
-export function FaceStack({ children }: { children: ReactNode }) {
+export function FaceStack({
+  ringed = false,
+  children,
+}: {
+  ringed?: boolean;
+  children: ReactNode;
+}) {
   return (
     <View style={styles.stack}>
       {Children.toArray(children).map((face, index) => (
-        <View key={index} style={index > 0 && styles.stacked}>
+        <View
+          key={index}
+          style={[index > 0 && styles.stacked, ringed && styles.ringed]}
+        >
           {face}
         </View>
       ))}
@@ -169,6 +178,11 @@ export function FaceStack({ children }: { children: ReactNode }) {
 const styles = StyleSheet.create({
   stack: { flexDirection: "row" },
   stacked: { marginLeft: -space[1] },
+  ringed: {
+    borderWidth: space[0.5],
+    borderRadius: radius.full,
+    borderColor: color.ground,
+  },
   face: {
     flexShrink: 0,
     alignItems: "center",

@@ -17424,7 +17424,7 @@
             "bearer": []
           }
         ],
-        "summary": "The channels photos can be pulled from: those the whole chapter can read",
+        "summary": "The channels photos can be pulled from: every one the caller reads but direct conversations and the audit log",
         "tags": [
           "Photos"
         ]
@@ -17479,7 +17479,7 @@
             "bearer": []
           }
         ],
-        "summary": "A page of a channel's photos, newest first. Refused for a channel not open to the whole chapter",
+        "summary": "A page of a channel's photos, newest first. 404 for a channel the caller can't read; refused for a direct conversation and the audit log",
         "tags": [
           "Photos"
         ]
@@ -17596,6 +17596,27 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "after",
+            "required": false,
+            "in": "query",
+            "description": "The previous page’s `next_after`, for the page after it.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "description": "How many photos.",
+            "schema": {
+              "minimum": 1,
+              "maximum": 500,
+              "default": 500,
+              "type": "number"
+            }
           }
         ],
         "responses": {
@@ -17625,7 +17646,7 @@
             "bearer": []
           }
         ],
-        "summary": "One album with its photos",
+        "summary": "One album with a page of its photos. 404 for one tied to a channel the caller can't read",
         "tags": [
           "Photos"
         ]
@@ -17772,7 +17793,7 @@
             "bearer": []
           }
         ],
-        "summary": "Add uploaded photos and photos from an open channel to the end of an album; any member can",
+        "summary": "Add uploaded photos, and photos from channels the caller reads, to the end of an album; any member can",
         "tags": [
           "Photos"
         ]
@@ -50812,6 +50833,41 @@
           "thumbhash"
         ]
       },
+      "CoverFocusDto": {
+        "type": "object",
+        "properties": {
+          "x": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100
+          },
+          "y": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100
+          }
+        },
+        "required": [
+          "x",
+          "y"
+        ]
+      },
+      "AlbumLimitDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ]
+      },
       "PhotoAlbumSummaryDto": {
         "type": "object",
         "properties": {
@@ -50824,7 +50880,7 @@
           },
           "photo_count": {
             "type": "number",
-            "description": "Photos the caller sees in it. A photo pulled from a channel that has since closed to part of the chapter, or by someone the caller blocked, is not counted."
+            "description": "Photos the caller sees in it, on every page of it. One from a channel they can't read, or by someone they blocked, is not counted."
           },
           "cover": {
             "nullable": true,
@@ -50841,6 +50897,30 @@
             "format": "uuid",
             "nullable": true,
             "description": "The photo `cover` shows, so a client can key its cached image by it: the cover changes when this does."
+          },
+          "cover_focus": {
+            "nullable": true,
+            "description": "The point of the cover to hold in view when it is cropped. Null is the middle.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CoverFocusDto"
+              }
+            ]
+          },
+          "cover_first": {
+            "type": "boolean",
+            "description": "Whether the cover is also the album's first photo, as the album reads: a client then draws the photos around it."
+          },
+          "limited_to": {
+            "nullable": true,
+            "description": "The locked channel whose readers are the only ones who see this album: one a channel keeps, or one made from its photos. Null when the whole chapter sees it.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AlbumLimitDto"
+              }
+            ]
           },
           "created_by": {
             "type": "string",
@@ -50866,6 +50946,9 @@
           "photo_count",
           "cover",
           "cover_photo_id",
+          "cover_focus",
+          "cover_first",
+          "limited_to",
           "created_by",
           "can_edit",
           "created_at",
@@ -50882,6 +50965,27 @@
         },
         "required": [
           "title"
+        ]
+      },
+      "AlbumContributorsDto": {
+        "type": "object",
+        "properties": {
+          "user_ids": {
+            "description": "Up to six who added the most, most first.",
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "count": {
+            "type": "number",
+            "description": "How many people added photos in all."
+          }
+        },
+        "required": [
+          "user_ids",
+          "count"
         ]
       },
       "AlbumPhotoDto": {
@@ -50969,15 +51073,49 @@
           "title": {
             "type": "string"
           },
+          "photo_count": {
+            "type": "number",
+            "description": "Photos the caller sees in it, on every page of it. One from a channel they can't read, or by someone they blocked, is not counted."
+          },
+          "cover": {
+            "nullable": true,
+            "description": "The cover: the photo chosen as cover while it shows, else the first one added. Null for an album with nothing to show.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AlbumPhotoImageDto"
+              }
+            ]
+          },
           "cover_photo_id": {
             "type": "string",
             "format": "uuid",
             "nullable": true,
-            "description": "The photo the album shows as its cover: the chosen one while it shows, else the first. Null when it has no photos."
+            "description": "The photo `cover` shows, so a client can key its cached image by it: the cover changes when this does."
           },
-          "cover_chosen": {
+          "cover_focus": {
+            "nullable": true,
+            "description": "The point of the cover to hold in view when it is cropped. Null is the middle.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CoverFocusDto"
+              }
+            ]
+          },
+          "cover_first": {
             "type": "boolean",
-            "description": "Whether a photo was chosen as cover, rather than the first."
+            "description": "Whether the cover is also the album's first photo, as the album reads: a client then draws the photos around it."
+          },
+          "limited_to": {
+            "nullable": true,
+            "description": "The locked channel whose readers are the only ones who see this album: one a channel keeps, or one made from its photos. Null when the whole chapter sees it.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AlbumLimitDto"
+              }
+            ]
           },
           "created_by": {
             "type": "string",
@@ -50986,14 +51124,7 @@
           },
           "can_edit": {
             "type": "boolean",
-            "description": "Whether the caller may rename it, change its cover, remove its photos and delete it."
-          },
-          "photos": {
-            "description": "Its photos in the order they were added.",
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/AlbumPhotoDto"
-            }
+            "description": "Whether the caller may rename it, change its cover, remove its photos and delete it: its creator, or a holder of `albums:manage`."
           },
           "created_at": {
             "type": "string",
@@ -51002,18 +51133,63 @@
           "updated_at": {
             "type": "string",
             "format": "date-time"
+          },
+          "cover_chosen": {
+            "type": "boolean",
+            "description": "Whether a photo was chosen as cover, rather than the first."
+          },
+          "can_limit": {
+            "type": "boolean",
+            "description": "Whether the caller's next photos decide who sees the album: it is theirs and empty. If any of those photos is from a locked channel, only that channel's readers will see the album from then on."
+          },
+          "first_posted_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "When its earliest photo was posted in chat, or uploaded. Null for an album with nothing to show."
+          },
+          "last_posted_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "When its latest photo was posted in chat, or uploaded."
+          },
+          "contributors": {
+            "$ref": "#/components/schemas/AlbumContributorsDto"
+          },
+          "photos": {
+            "description": "A page of its photos: newest first in an album a channel keeps, else in the order they were added.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AlbumPhotoDto"
+            }
+          },
+          "next_after": {
+            "type": "string",
+            "nullable": true,
+            "description": "A cursor: pass it as `after` for the next page; null when this is the last."
           }
         },
         "required": [
           "id",
           "title",
+          "photo_count",
+          "cover",
           "cover_photo_id",
-          "cover_chosen",
+          "cover_focus",
+          "cover_first",
+          "limited_to",
           "created_by",
           "can_edit",
-          "photos",
           "created_at",
-          "updated_at"
+          "updated_at",
+          "cover_chosen",
+          "can_limit",
+          "first_posted_at",
+          "last_posted_at",
+          "contributors",
+          "photos",
+          "next_after"
         ]
       },
       "AlbumUploadFileDto": {
@@ -51109,11 +51285,16 @@
           },
           "name": {
             "type": "string"
+          },
+          "locked": {
+            "type": "boolean",
+            "description": "Whether only part of the chapter reads it. Its photos show only to those people, whatever album they are in."
           }
         },
         "required": [
           "id",
-          "name"
+          "name",
+          "locked"
         ]
       },
       "ChannelPhotoDto": {
@@ -51264,7 +51445,17 @@
             "type": "string",
             "format": "uuid",
             "nullable": true,
-            "description": "A photo in the album to show as its cover, or null to go back to the first photo."
+            "description": "A photo in the album to show as its cover, or null to go back to the first photo. Either way `cover_focus` starts over."
+          },
+          "cover_focus": {
+            "nullable": true,
+            "description": "Sent with its `cover_photo_id`: the point of the photo to hold in view. Null, or left out, is the middle.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CoverFocusDto"
+              }
+            ]
           }
         }
       },
@@ -51309,11 +51500,17 @@
             }
           },
           "chat_attachment_ids": {
-            "description": "Photos posted in a channel the whole chapter can read (`GET /v1/albums/channels/:channelId/photos`). One already in the album is skipped.",
+            "description": "Photos posted in a channel the caller can read (`GET /v1/albums/channels/:channelId/photos`). One already in the album is skipped.",
             "type": "array",
             "items": {
               "type": "string"
             }
+          },
+          "limited_to_channel_id": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "The locked channel whose readers the caller was told are the only ones who see the album once these photos are in it, or null when they were told of none. If that isn't who would see it, nothing is added and the answer is 409. Left out, nothing is checked."
           }
         }
       },

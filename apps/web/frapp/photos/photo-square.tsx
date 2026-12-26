@@ -1,39 +1,35 @@
 "use client";
 
-import type { ReactNode } from "react";
-import { blurStyle, usePhotoSource } from "@/lib/photo-image";
+import type { CSSProperties, ReactNode, Ref } from "react";
+import type { CoverFocus } from "@repo/hooks";
+import { coverPosition } from "@repo/hooks/album-look";
+import { blurStyle, smallCopyStyle, usePhotoSource } from "@/lib/photo-image";
 import { cn } from "../ui/cn";
 import { FOCUS_CLASS } from "../ui/focus";
 import { S } from "../ui/symbol";
 
-/** What a square draws: a stored photo's URLs and its ThumbHash. */
-export interface SquarePhoto {
+/** What is drawn of a stored photo: its URLs and its ThumbHash. */
+export interface PhotoImage {
   url: string;
   preview_url?: string | null;
   thumbhash?: string | null;
 }
 
-/** An album's cover and a grid's photos share one corner. */
+/** An album on Photos and a grid's photos share one corner. */
 export const PHOTO_CORNER_CLASS = "fr:rounded-group";
 
 /**
  * One photo cropped to a square, as Google Photos' and iOS Photos' grids draw
- * them: the preview copy first and the original when it fails, over its
- * ThumbHash blur until it paints. With nothing to draw (an album with no
- * cover) it is the neutral step with the photo symbol, as the 3H sheet's
- * tiles are (P3HPhotos).
- *
- * A plain `<img>`, not next/image: the URL is a signed Storage link whose
- * query string is the signature, which Next's image loader would drop.
+ * them.
  */
 export function PhotoSquare({
   photo,
   className,
   children,
 }: {
-  photo: SquarePhoto | null;
+  photo: PhotoImage;
   className?: string;
-  /** Drawn over the photo: a pick's mark, a cover's menu. */
+  /** Drawn over the photo: a pick's mark. */
   children?: ReactNode;
 }) {
   return (
@@ -44,21 +40,45 @@ export function PhotoSquare({
         className,
       )}
     >
-      {photo ? (
-        <SquareImage photo={photo} />
-      ) : (
-        <span className="fr:absolute fr:inset-0 fr:flex fr:items-center fr:justify-center fr:text-text-faint">
-          <S.photo aria-hidden="true" className="fr:size-icon" />
-        </span>
-      )}
+      <AlbumImage photo={photo} />
       {children}
     </span>
   );
 }
 
-function SquareImage({ photo }: { photo: SquarePhoto }) {
-  const { src, placeholder, onLoad, onError } = usePhotoSource({
-    previewUrl: photo.preview_url ?? null,
+/** Where a photo that fills a frame of another shape is held in it. */
+export function heldAt(focus: CoverFocus | null | undefined): CSSProperties {
+  const { left, top } = coverPosition(focus);
+  const position = `${left} ${top}`;
+  return { objectPosition: position, backgroundPosition: position };
+}
+
+/**
+ * A photo filling what it is in: its smaller copy first and the original when
+ * that fails, over its ThumbHash blur until it paints. `full` is the original,
+ * over the smaller copy until it paints, for a cover across the pane. `focus`
+ * is the point of it to hold in view, the middle when nobody has said.
+ *
+ * A plain `<img>`, not next/image: the URL is a signed Storage link whose
+ * query string is the signature, which Next's image loader would drop.
+ */
+export function AlbumImage({
+  ref,
+  photo,
+  focus,
+  full = false,
+  onNaturalSize,
+}: {
+  ref?: Ref<HTMLImageElement>;
+  photo: PhotoImage;
+  focus?: CoverFocus | null;
+  full?: boolean;
+  /** Told the photo's own size once it has loaded. */
+  onNaturalSize?: (width: number, height: number) => void;
+}) {
+  const small = photo.preview_url ?? null;
+  const { src, placeholder, loaded, onLoad, onError } = usePhotoSource({
+    previewUrl: full ? null : small,
     url: photo.url,
     thumbhash: photo.thumbhash ?? null,
   });
@@ -67,12 +87,21 @@ function SquareImage({ photo }: { photo: SquarePhoto }) {
     <img
       src={src}
       alt=""
-      loading="lazy"
+      ref={ref}
+      loading={full ? "eager" : "lazy"}
       draggable={false}
-      onLoad={onLoad}
+      onLoad={({ currentTarget: { naturalWidth, naturalHeight } }) => {
+        onLoad();
+        onNaturalSize?.(naturalWidth, naturalHeight);
+      }}
       onError={onError}
       className="fr:absolute fr:inset-0 fr:size-full fr:object-cover"
-      style={blurStyle(placeholder)}
+      style={{
+        ...(full && small && !loaded
+          ? smallCopyStyle(small)
+          : blurStyle(placeholder)),
+        ...heldAt(focus),
+      }}
     />
   );
 }
@@ -104,10 +133,6 @@ export function AddPhotoSquare({
   );
 }
 
-/** Albums, four to a line at the pane's full width (P3HPhotos). */
-export const ALBUM_GRID_CLASS =
-  "fr:m-0 fr:grid fr:list-none fr:grid-cols-4 fr:gap-4 fr:p-0";
-
-/** An album's photos, close together (P3HAlbum). */
+/** Photos to pick from, close together. */
 export const PHOTO_GRID_CLASS =
   "fr:m-0 fr:grid fr:list-none fr:grid-cols-6 fr:gap-1.5 fr:p-0";

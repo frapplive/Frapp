@@ -11,6 +11,7 @@ import type { PhotoBurst } from "@repo/chat-core/photo-burst";
 // their own spec in `@repo/hooks`; here, what the dialog draws of them.
 const form = vi.hoisted(() => ({
   current: null as null | Record<string, unknown>,
+  asked: vi.fn(),
   submit: vi.fn(async () => undefined),
   setTitle: vi.fn(),
 }));
@@ -35,14 +36,19 @@ vi.mock("@repo/hooks/use-photo-burst-offer", async (importOriginal) => ({
   ...(await importOriginal<
     typeof import("@repo/hooks/use-photo-burst-offer")
   >()),
-  useMakeAlbumForm: () => form.current,
+  useMakeAlbumForm: (asked: unknown) => {
+    form.asked(asked);
+    return form.current;
+  },
 }));
 
 import {
+  ALBUM_AUDIENCE_LINES,
   ALBUM_OFFER_WORDS,
   CONTROL_WORDS,
   PHOTOS_COPY,
 } from "@repo/validation";
+import { AudienceLine } from "@/frapp/photos/audience-line";
 import { FrappUi } from "@/frapp/ui/provider";
 import { pressByLabel } from "@/test/press-by-label";
 import { screenText } from "@/test/screen-text";
@@ -197,6 +203,7 @@ describe("Make an album from these", () => {
         more: 0,
         total: 4,
       },
+      line: null,
       filesFailed: false,
       overLimit: false,
       title: "",
@@ -213,6 +220,7 @@ describe("Make an album from these", () => {
     draw(
       <MakeAlbumDialog
         channelId="c1"
+        channelName="officers"
         burst={BURST}
         onClose={onClose}
         onMade={vi.fn()}
@@ -225,6 +233,7 @@ describe("Make an album from these", () => {
     draw(
       <MakeAlbumDialog
         channelId="c1"
+        channelName="officers"
         burst={null}
         onClose={vi.fn()}
         onMade={vi.fn()}
@@ -289,6 +298,19 @@ describe("Make an album from these", () => {
     expect(tileCount()).toBe(5);
     expect(screenText(tree!)).toContain("+49");
     expect(screenText(tree!)).toContain(ALBUM_OFFER_WORDS.firstOnly);
+  });
+
+  it("says who will see the album when it is made in a locked channel", () => {
+    open();
+    expect(form.asked).toHaveBeenLastCalledWith(
+      expect.objectContaining({ channelId: "c1", channelName: "officers" }),
+    );
+    expect(tree!.root.findAllByType(AudienceLine)).toHaveLength(0);
+    act(() => tree!.unmount());
+    const line = ALBUM_AUDIENCE_LINES.album("officers");
+    form.current = { ...form.current, line };
+    open();
+    expect(screenText(tree!)).toContain(line);
   });
 
   it("says when the photos can't be read, in their place", () => {

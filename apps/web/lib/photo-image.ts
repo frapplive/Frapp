@@ -4,10 +4,9 @@ import { useState, type CSSProperties } from "react";
 import { thumbhashPlaceholderUrl } from "@/lib/chat/photo-preview";
 
 /**
- * How web draws a stored photo before and while it loads, shared by chat's
- * attachments (`components/chat/message-attachments.tsx`) and Photos' albums
- * in both trees (`components/photos/`, `frapp/photos/photo-square.tsx`): the stored size when it gives the shape, the
- * ThumbHash blur behind the image until it paints, and the smaller preview
+ * How web draws an album's photos before and while they load
+ * (`frapp/photos/photo-square.tsx`): the stored size when it gives the shape,
+ * the ThumbHash blur behind the image until it paints, and the smaller preview
  * copy first, falling back to the original when the copy fails.
  */
 
@@ -16,6 +15,11 @@ export function blurStyle(placeholder: string | null): CSSProperties {
   return placeholder
     ? { backgroundImage: `url("${placeholder}")`, backgroundSize: "100% 100%" }
     : {};
+}
+
+/** The smaller copy behind a photo drawn at full size, until it paints. */
+export function smallCopyStyle(url: string): CSSProperties {
+  return { backgroundImage: `url("${url}")`, backgroundSize: "cover" };
 }
 
 /**
@@ -35,6 +39,7 @@ export function usePhotoSource({
 }): {
   src: string;
   placeholder: string | null;
+  loaded: boolean;
   onLoad: () => void;
   onError: () => void;
 } {
@@ -44,6 +49,7 @@ export function usePhotoSource({
   return {
     src,
     placeholder: loaded ? null : thumbhashPlaceholderUrl(thumbhash),
+    loaded,
     onLoad: () => setLoaded(true),
     onError: () => {
       if (src !== url) setPreviewFailed(true);
