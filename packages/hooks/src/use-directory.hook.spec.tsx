@@ -251,6 +251,56 @@ describe("useDirectory", () => {
     ]);
   });
 
+  test("officers lead the Actives, one who holds only an office included", () => {
+    vi.mocked(useMembers).mockReturnValue(
+      read([
+        ...MEMBERS.map((each) =>
+          each.user_id === "u1"
+            ? { ...each, role_ids: ["everyone", "pres"] }
+            : each,
+        ),
+        member("u5", "Devin Okafor"),
+      ]),
+    );
+    const { result } = renderHook(() => useDirectory(base));
+    const names = (rows: { name: string }[]) => rows.map((row) => row.name);
+    expect(names(result.current.led!.officers)).toEqual([
+      "Elias Brandt",
+      "Cole Hartman",
+    ]);
+    expect(names(result.current.led!.members)).toEqual(["Devin Okafor"]);
+    expect(names(result.current.rows)).not.toContain("Elias Brandt");
+    // Another order, or the alumni, has nobody leading it.
+    for (const other of [
+      { ...base, sort: "points" },
+      { ...base, list: "alumni" as const },
+    ])
+      expect(
+        renderHook(() => useDirectory(other)).result.current.led,
+      ).toBeNull();
+    // Nor has a filter or a typed search: everyone found is in one list.
+    act(() => result.current.showRole("actives"));
+    expect(result.current.led).toBeNull();
+    act(() => result.current.clearFilters());
+    expect(result.current.led).not.toBeNull();
+    act(() => result.current.search.setQuery("dev"));
+    expect(result.current.led).toBeNull();
+  });
+
+  test("the list waits for the tiers, which say who leads it", () => {
+    const tiers = (extra: object) => {
+      vi.mocked(useRoleTiers).mockReturnValue(
+        read(undefined, extra as never) as never,
+      );
+      return renderHook(() => useDirectory(base)).result.current.status;
+    };
+    const out = { failureCount: 0, errorUpdateCount: 0 };
+    expect(tiers({ ...out, fetchStatus: "fetching" })).toBe("loading");
+    // Offline, or failed: the list without anyone leading it.
+    expect(tiers({ ...out, fetchStatus: "paused" })).toBe("ready");
+    expect(tiers({ ...out, isError: true, errorUpdateCount: 1 })).toBe("ready");
+  });
+
   test("New members is its own list, named by the chapter's role, holding no active", () => {
     vi.mocked(useRoles).mockReturnValue(
       read([

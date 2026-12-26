@@ -84,10 +84,10 @@ export const ticket = {
 } as const satisfies Record<TicketColour, Ticket>;
 
 /**
- * A dot on a sheet for each event type: its color, darker, so the pale ones
- * still show on paper.
+ * A dot on a sheet in a color made for the dark room (an event type's, a
+ * role's): darker, so the pale ones still show on paper.
  */
-const dotOf = (hex: string) => mixHex(hex, INK, 0.3);
+export const dotOf = (hex: string) => mixHex(hex, INK, 0.3);
 export const dot = {
   plain: dotOf("#cfc5b6"),
   amber: dotOf(eventTypeColor.amber),

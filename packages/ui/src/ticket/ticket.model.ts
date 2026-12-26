@@ -18,7 +18,7 @@ export type TicketProps = {
   small?: boolean;
   /** Its time has passed. */
   over?: boolean;
-  /** What else it is, in a word: "Required", "Present". Its color never says it alone. */
+  /** What else it is, in a word: "Required", "Attended". Its color never says it alone. */
   label?: { word: string; ink: "good" | "bad" | "plain" };
 };
 

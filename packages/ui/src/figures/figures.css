@@ -1,0 +1,65 @@
+/* GENERATED from figures.look.ts. Don't edit: npm run looks:write -w packages/ui */
+@layer components {
+  .ui-figures-frame {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-figures-frame {
+    width: 100%;
+    flex-direction: row;
+    border-radius: var(--fr-radius-pane);
+    border-width: 1px;
+    border-color: var(--fr-color-line);
+    background-color: var(--fr-color-pane);
+    overflow: hidden;
+  }
+  .ui-figures-cell {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-figures-cell {
+    width: 100%;
+    align-items: center;
+    padding-block: var(--fr-spacing-3);
+    padding-left: var(--fr-spacing-1);
+    padding-right: var(--fr-spacing-1);
+  }
+  .ui-figures-cell:where(.ui-figures-cell--place-next) {
+    border-left-width: 1px;
+    border-color: var(--fr-color-line);
+  }
+  .ui-figures-figure {
+    position: relative;
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-figures-figure {
+    font-size: var(--fr-text-heading);
+    line-height: var(--fr-text-heading--line-height);
+    letter-spacing: var(--fr-text-heading--letter-spacing);
+    font-weight: var(--fr-text-heading--font-weight);
+    font-weight: var(--fr-font-weight-bold);
+    color: var(--fr-color-text);
+  }
+  .ui-figures-label {
+    position: relative;
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-figures-label {
+    font-size: var(--fr-text-label);
+    line-height: var(--fr-text-label--line-height);
+    letter-spacing: var(--fr-text-label--letter-spacing);
+    font-weight: var(--fr-text-label--font-weight);
+    color: var(--fr-color-text-muted);
+    text-align: center;
+  }
+}

@@ -10,7 +10,7 @@ import {
 import { awayWordFor } from "@repo/hooks/presence-status";
 import { SIDE_PANE_WORDS, isDirectChannel } from "@repo/validation";
 import { usePresenceOf } from "@/lib/presence/presence-store";
-import { useOpenMember } from "../directory/member-sheet";
+import { useOpenMember } from "../directory/use-open-member";
 import { size, space } from "@repo/theme/phone";
 import { Face } from "../ui/face";
 import { Header } from "../ui/header";
@@ -39,10 +39,7 @@ import { useScreenChannel } from "./screen-channel";
  * name. The words are web's (`SIDE_PANE_WORDS`).
  *
  * Presence only fades an away face; it never moves a row, so the list holds
- * still as it arrives. A row opens that member's profile as a sheet over
- * the list (Paul, 2026-12-17: "NOT ITS OWN SCREEN"; `member-sheet.tsx`), as
- * Discord's member list does, and the card is all of them there is (Paul,
- * 2026-12-17: one card, no full profile).
+ * still as it arrives. A row opens that member's page (`useOpenMember`).
  * An officer's title wears their top role's colour.
  */
 export function MembersScreen({ channelId }: { channelId: string }) {

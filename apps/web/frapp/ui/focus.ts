@@ -19,6 +19,13 @@ export const FOCUS_INSIDE_CLASS =
   "fr:outline-none fr:focus-visible:outline-3 fr:focus-visible:-outline-offset-3 fr:focus-visible:outline-focus fr:focus-visible:outline-solid";
 
 /**
+ * The ring for a control on paper, just inside its edge and in the paper's
+ * own ink: the white one can't be seen on a white sheet.
+ */
+export const FOCUS_ON_PAPER_CLASS =
+  "fr:outline-none fr:focus-visible:outline-3 fr:focus-visible:-outline-offset-3 fr:focus-visible:outline-paper-ink fr:focus-visible:outline-solid";
+
+/**
  * The reach every small control in the new tree takes (#6940): where the
  * pointer is a finger (`pointer: coarse`), a box that draws nothing,
  * centred on the control, takes the press across the touch size (44), so

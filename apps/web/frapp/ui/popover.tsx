@@ -117,6 +117,8 @@ export function Popover({
   onOpenChange,
   align = "start",
   side = "bottom",
+  sideOffset = float.offset,
+  alignOffset = 0,
   width = "base",
   padded = true,
   label,
@@ -145,6 +147,9 @@ export function Popover({
   onOpenChange?: (open: boolean) => void;
   align?: "start" | "center" | "end";
   side?: "top" | "bottom" | "left" | "right";
+  /** How far from what opened it, in px, and how far along it. */
+  sideOffset?: number;
+  alignOffset?: number;
   width?: keyof typeof POPOVER_WIDTH_CLASSES;
   /** The boards' inset. Off for a panel that is all rows. */
   padded?: boolean;
@@ -193,7 +198,8 @@ export function Popover({
         <RadixPopover.Content
           align={align}
           side={side}
-          sideOffset={float.offset}
+          sideOffset={sideOffset}
+          alignOffset={alignOffset}
           collisionPadding={float.edge}
           // A popover is not modal, so the list or conversation under it
           // still scrolls. Radix's default lets it ride along with what

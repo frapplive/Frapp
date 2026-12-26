@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
 import { useRouter } from "expo-router";
 import {
   DIRECTORY_WORDS,
@@ -16,7 +16,6 @@ import {
   OWN_PROFILE_WORDS as WORDS,
   ownFacts,
   ownProfileOf,
-  profileRolesLine,
   type OwnFact,
 } from "@repo/hooks/own-profile";
 import {
@@ -27,75 +26,63 @@ import {
   type ProfileOpening,
 } from "@repo/hooks/profile-records";
 import { useProfileOpening } from "@repo/hooks/use-profile-opening";
-import { formatPhone } from "@repo/formatting";
 import {
-  NEW_ACTION_LABELS,
-  PREVIEW_WORDS,
-  SHELL_WORDS,
-  SUGGESTION_WORDS,
-  pointsTitle,
-} from "@repo/validation";
-import { useAuthSession } from "@/lib/auth-session";
+  nameCardLine,
+  ownCardRoles,
+  ownCardStatus,
+} from "@repo/hooks/name-card";
+import { formatPhone } from "@repo/formatting";
+import { pointsTitle } from "@repo/validation";
 import { useChapterModules } from "../chat/chapter-modules";
 import { MemberRolesSheet } from "../directory/member-roles-sheet";
-import { newActionPath, useNewActionKeys } from "../shell/new-actions";
-import {
-  SHELL_PATHS,
-  editProfilePath,
-  settingsPageRoute,
-} from "../shell/places";
-import { useShellAccess } from "../shell/use-shell-access";
-import { useShellNav } from "../shell/use-shell-nav";
-import { color, space, text } from "@repo/theme/phone";
-import { CardBars, ProfileBars } from "./profile-bars";
+import { OwnSettings, ProfileFoot } from "../settings/own-settings";
+import { editProfilePath } from "../shell/places";
+import { paper } from "@repo/theme/paper";
+import { color, size, space } from "@repo/theme/phone";
+import { Figures } from "@repo/ui/phone/figures";
+import { NameCard } from "@repo/ui/phone/name-card";
+import { FactBars, FigureBars, ProfileBars } from "./profile-bars";
 import { useAndroidBack } from "../ui/android-back";
 import { Header } from "../ui/header";
-import { type MenuEntry } from "../ui/menu";
+import { Face } from "../ui/face";
+import { FactRow } from "../ui/fact-row";
+import { Menu, type MenuEntry, useMenu } from "../ui/menu";
+import { pressTag } from "../ui/press-name";
 import { Group } from "../ui/row";
 import { Screen } from "../ui/screen";
 import { EmptyLine } from "../ui/states";
+import { SectionHeader } from "../ui/section-header";
 import { Symbol } from "../ui/symbol";
-import { OwnFactRow, StackedRow } from "./fact-row";
+import { touchReach } from "../ui/touch";
 import { HoursTab } from "./hours-tab";
 import { useOwnDetailRows } from "./own-details";
 import { useOwnStatus } from "./own-status";
 import { usePhotoChange } from "./photo-change";
 import { PickRolesSheet } from "./pick-roles-sheet";
 import { PointsTab } from "./points-tab";
-import { ProfileTop } from "./profile-top";
 import { RolesSheet } from "./roles-sheet";
 import { RecordPage } from "./record-page";
 import { StatusSheet } from "./status-sheet";
 import { usePointWords } from "@repo/hooks/use-point-words";
 
 /**
- * The Profile tab is your page (#6454 step 3D5, #7437), rebuilt as one page
- * (Paul, 2026-12-14: "12 different surfaces on the same page... paradigm
- * shift"; picks: "Photo poster", "Two numbers that open pages"). Web's
- * `frapp/profile/profile-pane.tsx` draws the same, in the same order.
+ * The Profile tab is your page (#9149), as web's
+ * `frapp/profile/profile-pane.tsx` is: who you are on a name card, your
+ * points and hours, your settings, then the facts about you. Edit is the
+ * bar's own button. On the card your photo opens its menu, your status its
+ * sheet, and your roles the whole list. A number opens its page.
  *
- * Top to bottom: your photo as a poster with your name and status on it, or
- * a portrait when you have no photo (`profile-top.tsx`); your points, service
- * hours and study hours (#8758), each opening its page; then one card: Bio,
- * Roles (three named, "and N more", the whole list on a press), your facts,
- * and your chapter's own fields. A fact is read as a fact: no pencils. One
- * you can change opens Edit profile on its field when pressed; your empty
- * facts are left out (Edit profile lists them all). Your chapter's fields
- * you haven't filled still read Add, as this card is their only editor.
+ * A fact is read as a fact: no pencils. One you can change opens Edit profile
+ * on its field when pressed; your empty facts are left out (Edit profile
+ * lists them all). Your chapter's fields you haven't filled still read Add,
+ * as this is their only editor.
  *
- * The round gear in the corner holds the options, your profile's first
- * (Edit profile, Set a status, Pick your roles while there is one to
- * pick), then the app's (Settings, Appearance, What's new, Suggestions for
- * Frapp), the preview's
- * test screens on a build for development or a tester's account only, then
- * Leave preview and Sign out. The photo's own rows open from the photo.
- *
- * Points and Hours are pages of this tab (3D6, #7438): a number opens one,
- * with a way back to the profile. A route still opens either (3D7, #7439):
- * `opening` is what the tab's `open` (and New's `new`) names,
- * `profileOpening`, so today's Points, Service hours and Study screens and
- * the inbox's notices land on them. What is shown is said back through
- * `onDoor`, so the next notice that names a page moves it again.
+ * Points and Hours are pages of this tab (3D6, #7438), with a way back to
+ * the profile. A route still opens either (3D7, #7439): `opening` is what the
+ * tab's `open` (and New's `new`) names, `profileOpening`, so today's Points,
+ * Service hours and Study screens and the inbox's notices land on them. What
+ * is shown is said back through `onDoor`, so the next notice that names a
+ * page moves it again.
  */
 export function ProfileScreen({
   opening,
@@ -111,9 +98,6 @@ export function ProfileScreen({
 } = {}) {
   const words = usePointWords();
   const router = useRouter();
-  const open = useShellNav();
-  const { council } = useShellAccess();
-  const { signOut } = useAuthSession();
   const me = useCurrentUser();
   const profile = ownProfileOf(me.data);
   const memberRead = useMemberByUserId(profile?.id ?? "");
@@ -131,6 +115,7 @@ export function ProfileScreen({
   const faces = useMemberDisplayNames();
   const own = useOwnStatus();
   const photo = usePhotoChange();
+  const photoMenu = useMenu();
   const details = useOwnDetailRows();
   const [statusOpen, setStatusOpen] = useState(false);
   const [rolesOpen, setRolesOpen] = useState(false);
@@ -144,13 +129,14 @@ export function ProfileScreen({
   // the page it opens never disagree.
   const pointsRead = useMyPoints("semester", undefined, { enabled: pointsOn });
   const standing = useActivityStanding({ enabled: hoursOn });
-  const { figuresComing, cardComing } = ownProfileComing({
+  const { nameComing, figuresComing, cardComing } = ownProfileComing({
     modules: modules.status,
     points: pointsRead,
     standing,
     directory: dir,
     member: memberRead,
     details,
+    status: own,
   });
   const figures = profileFigures({
     points: { on: pointsOn, data: pointsRead.data },
@@ -166,72 +152,17 @@ export function ProfileScreen({
   const pickable = usePickableRoles();
   const [picking, setPicking] = useState(false);
   const [givingSelf, setGivingSelf] = useState(false);
-  const settingsMenu: MenuEntry[] = [
-    { label: WORDS.editProfile, icon: "edit", onSelect: () => edit() },
-    {
-      label: WORDS.setStatus,
-      icon: "status",
-      onSelect: () => setStatusOpen(true),
-    },
-    ...(pickable.roles.length > 0
-      ? [
-          {
-            label: WORDS.pickRoles,
-            icon: "roles" as const,
-            onSelect: () => setPicking(true),
-          },
-        ]
-      : []),
-    "separator",
-    {
-      label: SHELL_WORDS.settings,
-      icon: "settings",
-      onSelect: () => open(SHELL_PATHS.settings),
-    },
-    // Your corners and spacing (#6720). A row here until your Settings are
-    // built and hold the page (#6456).
-    {
-      label: SHELL_WORDS.appearance,
-      icon: "appearance",
-      onSelect: () => open(settingsPageRoute({ id: "appearance" })),
-    },
-    {
-      label: SHELL_WORDS.whatsNew,
-      icon: "news",
-      onSelect: () => open(SHELL_PATHS.whatsNew),
-    },
-    // A council's space has no board: the API serves it to chapters (#8869).
-    ...(council
-      ? []
-      : [
-          {
-            label: SUGGESTION_WORDS.door,
-            icon: "suggestions" as const,
-            onSelect: () => open(SHELL_PATHS.suggestions),
-          },
-        ]),
-    ...testScreenEntries(__DEV__, open),
-    "separator",
-    {
-      label: SHELL_WORDS.signOut,
-      icon: "leave",
-      onSelect: () => void signOut(),
-    },
-  ];
-  const mayLog = useNewActionKeys().includes("logHours");
-
   if (!profile) {
     return (
       <Screen
         refreshable
-        // The loading shape stands where your photo and name will.
-        header={
-          me.isError ? (
-            <Header title={WORDS.title} more={settingsMenu} />
-          ) : undefined
-        }
+        header={me.isError ? <Header title={WORDS.title} /> : undefined}
       >
-        {me.isError ? <EmptyLine line={WORDS.loadFailed} /> : <ProfileBars />}
+        <View style={styles.page}>
+          {me.isError ? <EmptyLine line={WORDS.loadFailed} /> : <ProfileBars />}
+          <OwnSettings />
+          <ProfileFoot />
+        </View>
       </Screen>
     );
   }
@@ -288,8 +219,6 @@ export function ProfileScreen({
     classWord: dir.classWord,
     graduatingWord: DIRECTORY_WORDS.graduating,
   }).filter((fact) => fact.value !== null);
-  const bio = profile.bio?.trim() ?? "";
-  const photoSrc = profile.photoUrl ?? faces.avatarFor(profile.id) ?? null;
   const photoEntries: MenuEntry[] = [
     {
       label: WORDS.takePhoto,
@@ -318,77 +247,149 @@ export function ProfileScreen({
       : []),
   ];
 
-  const card = [
-    ...(bio
-      ? [
-          <StackedRow
-            key="bio"
-            label={WORDS.bio}
-            spoken={`${WORDS.bio}: ${bio}`}
-          >
-            <Text style={styles.value}>{bio}</Text>
-          </StackedRow>,
-        ]
-      : []),
-    ...(roles.length > 0 || canAddRole
-      ? [
-          <RolesRow
-            key="roles"
-            roles={roles}
-            onPress={() => setRolesOpen(true)}
-          />,
-        ]
-      : []),
-    ...facts.map((fact) => (
-      <FactLine
-        key={`${fact.key} ${fact.value}`}
-        fact={fact}
-        onEdit={() => edit(ADD_FOCUS[fact.key])}
-      />
-    )),
-    ...details.rows,
-  ];
+  const card = ownCardRoles(roles, canAddRole);
+  const status = ownCardStatus(own);
+  const numbers = [
+    { key: "points", number: figures.points, open: () => pickTab("points") },
+    {
+      key: "service",
+      number: figures.hours,
+      open: () => show("hours", "service"),
+    },
+    { key: "study", number: figures.study, open: () => show("hours", "study") },
+  ].flatMap(({ number, ...each }) => (number ? [{ ...each, ...number }] : []));
 
   return (
     <Screen
       bar={{
-        main: mayLog
-          ? {
-              label: NEW_ACTION_LABELS.logHours,
-              symbol: "hours",
-              onPress: () => open(newActionPath("logHours")),
-            }
-          : null,
+        main: { label: WORDS.edit, symbol: "edit", onPress: () => edit() },
       }}
       refreshable
-      bleed={typeof photoSrc === "string"}
     >
-      <ProfileTop
-        name={name}
-        photoUrl={typeof photoSrc === "string" ? photoSrc : null}
-        tint={faces.avatarTintFor(profile.id)}
-        status={
-          own.status
-            ? { status: own.status, line: own.line, until: own.until }
-            : null
-        }
-        statusComing={own.coming}
-        onStatus={() => setStatusOpen(true)}
-        photoEntries={photoEntries}
-        settingsEntries={settingsMenu}
-        points={figures.points}
-        hours={figures.hours}
-        study={figures.study}
-        figuresComing={figuresComing}
-        onPoints={() => pickTab("points")}
-        onHours={() => show("hours", "service")}
-        onStudy={() => show("hours", "study")}
-      />
-      {cardComing || card.length > 0 ? (
-        <View style={styles.card}>
-          {cardComing ? <CardBars /> : <Group>{card}</Group>}
+      <View style={styles.page}>
+        {nameComing ? (
+          <ProfileBars />
+        ) : (
+          <View style={styles.top}>
+            <NameCard
+              face={
+                <Pressable
+                  {...pressTag(WORDS.changePhoto)}
+                  accessibilityRole="button"
+                  accessibilityLabel={WORDS.changePhoto}
+                  onPress={photoMenu.openAt}
+                >
+                  <Face
+                    size="card"
+                    name={name}
+                    src={profile.photoUrl ?? faces.avatarFor(profile.id)}
+                    tint={faces.avatarTintFor(profile.id)}
+                  />
+                </Pressable>
+              }
+              name={name}
+              line={nameCardLine({
+                isAlumni: member?.is_alumni,
+                major: profile.major,
+                year: profile.graduationYear,
+              })}
+              status={
+                status && {
+                  ...status,
+                  mark: (
+                    <Symbol name="expand" size="small" tint={paper.inkMuted} />
+                  ),
+                }
+              }
+              bio={profile.bio?.trim()}
+              roles={card.roles}
+              more={card.more}
+              around={{
+                status: (drawn) => (
+                  <Pressable
+                    {...pressTag(WORDS.setStatus)}
+                    accessibilityRole="button"
+                    accessibilityLabel={`${WORDS.status}, ${status?.word}`}
+                    hitSlop={LINE_REACH}
+                    onPress={() => setStatusOpen(true)}
+                  >
+                    {drawn}
+                  </Pressable>
+                ),
+                roles: card.opens
+                  ? (drawn) => (
+                      <Pressable
+                        {...pressTag(WORDS.roles)}
+                        accessibilityRole="button"
+                        accessibilityLabel={[
+                          WORDS.roles,
+                          ...roles.map((role) => role.name),
+                        ].join(", ")}
+                        hitSlop={LINE_REACH}
+                        onPress={() => setRolesOpen(true)}
+                      >
+                        {drawn}
+                      </Pressable>
+                    )
+                  : undefined,
+              }}
+            />
+            {figuresComing ? (
+              <FigureBars />
+            ) : numbers.length > 0 ? (
+              <Figures
+                figures={numbers}
+                around={({ key, label }, drawn) => {
+                  const number = numbers.find((each) => each.key === key)!;
+                  return (
+                    <Pressable
+                      {...pressTag(label)}
+                      accessibilityRole="button"
+                      accessibilityLabel={number.spoken}
+                      onPress={number.open}
+                      style={({ pressed }) => [
+                        styles.figure,
+                        pressed && styles.pressed,
+                      ]}
+                    >
+                      {drawn}
+                    </Pressable>
+                  );
+                }}
+              />
+            ) : null}
+          </View>
+        )}
+        <OwnSettings />
+        <View>
+          <SectionHeader title={WORDS.about} />
+          {cardComing ? (
+            <FactBars />
+          ) : (
+            <Group>
+              {facts.map((fact) => (
+                <OwnFactLine
+                  key={`${fact.key} ${fact.value}`}
+                  fact={fact}
+                  onEdit={() => edit(ADD_FOCUS[fact.key])}
+                />
+              ))}
+              {details.rows}
+            </Group>
+          )}
         </View>
-      ) : null}
+        <ProfileFoot
+          onPickRoles={
+            pickable.roles.length > 0 ? () => setPicking(true) : undefined
+          }
+        />
+      </View>
+      <Menu
+        at={photoMenu.at}
+        entries={photoEntries}
+        onClose={photoMenu.close}
+        label={WORDS.changePhoto}
+      />
       {sheets}
       <RolesSheet
         open={rolesOpen}
@@ -412,77 +413,29 @@ export function ProfileScreen({
 }
 
 /**
- * Your roles on the card: the first three by name, "and N more" muted, a
- * press opening them all (`RolesSheet`). With none yet (an officer who may
- * give themselves one), the row still opens the sheet with Add role.
- */
-function RolesRow({
-  roles,
-  onPress,
-}: {
-  roles: readonly { id: string; name: string }[];
-  onPress: () => void;
-}) {
-  const { line, more, spoken } = profileRolesLine(roles);
-  return (
-    <StackedRow
-      label={WORDS.roles}
-      spoken={spoken}
-      onPress={onPress}
-      trailing={<Symbol name="open" size="small" tint={color.textFaint} />}
-    >
-      <Text style={styles.value}>
-        {line}
-        {more ? <Text style={styles.muted}> {more}</Text> : null}
-      </Text>
-    </StackedRow>
-  );
-}
-
-/**
- * The preview's test screens in Profile's gear, in their own group: the
- * gallery and the glass test, only where `shown` (a build for development,
- * #7898 row 9).
- */
-export function testScreenEntries(
-  shown: boolean,
-  open: (path: string) => void,
-): MenuEntry[] {
-  if (!shown) return [];
-  return [
-    "separator",
-    {
-      label: PREVIEW_WORDS.gallery,
-      icon: "photo",
-      onSelect: () => open(SHELL_PATHS.gallery),
-    },
-    {
-      label: PREVIEW_WORDS.glassTest,
-      icon: "filter",
-      onSelect: () => open(SHELL_PATHS.glassTest),
-    },
-  ];
-}
-
-/**
  * One of your facts: a press opens Edit profile on its field, except your
  * class and email, which are your chapter's and read as plain text. A
  * birthday only you see carries the closed eye, its word "Only you".
  */
-function FactLine({ fact, onEdit }: { fact: OwnFact; onEdit: () => void }) {
-  const editable = ADD_FOCUS[fact.key] !== null;
+function OwnFactLine({ fact, onEdit }: { fact: OwnFact; onEdit: () => void }) {
   return (
-    <OwnFactRow
+    <FactRow
       label={fact.label}
       value={fact.value}
       mark={fact.note ? { symbol: "hidden", word: fact.note } : undefined}
-      onEdit={editable ? onEdit : undefined}
+      hint={WORDS.editProfile}
+      track="Profile fact"
+      onPress={ADD_FOCUS[fact.key] === null ? undefined : onEdit}
     />
   );
 }
 
+/** A line of the card answers a touch across 44. */
+const LINE_REACH = touchReach(size.controlSmall);
+
 const styles = StyleSheet.create({
-  card: { paddingTop: space[5], paddingBottom: space[4] },
-  value: { ...text("label"), color: color.text },
-  muted: { color: color.textMuted },
+  page: { gap: space[5] },
+  top: { gap: space[4], paddingHorizontal: size.screenInset },
+  figure: { flex: 1 },
+  pressed: { backgroundColor: color.fillActive },
 });

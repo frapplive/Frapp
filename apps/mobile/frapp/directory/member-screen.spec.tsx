@@ -2,13 +2,11 @@ import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 /**
- * A member's card on the phone (Paul, 2026-12-17: one card, no full
- * profile; R8Phones, R15Directory), web's `member-card.spec.tsx` as a
- * sheet: Message alone under the name, the facts in one list with Call,
- * Text and Copy on the number and Email and Copy on the email, roles three
- * then "N more", Points with a place that opens the ledger for an officer,
- * an alumnus with no points, and a "..." that lists only what the viewer
- * may do, Remove last and asked first.
+ * A member's page on the phone (#9146): who they are on a name card, Message
+ * in the bar, Call, Text and Email over the facts, a number and an email that
+ * also copy, their roles three then "N more", Points that open the ledger for
+ * an officer, an alumnus with no points, and a "..." that lists only what the
+ * viewer may do, Remove last and asked first.
  */
 const state = vi.hoisted(() => ({
   dir: {} as Record<string, unknown>,
@@ -35,8 +33,9 @@ const state = vi.hoisted(() => ({
   memberRing: undefined as string | undefined,
   setRing: vi.fn(),
   blockedExt: [] as { user_id: string }[],
-  close: vi.fn(),
-  leave: vi.fn(),
+  /** The read of them failed, and with what. */
+  readError: undefined as unknown,
+  refetch: vi.fn(() => Promise.resolve()),
   /** Each read of the blocked-from-extensions list, by whether it runs. */
   blockedRead: vi.fn(),
   tasksModule: true,
@@ -66,9 +65,6 @@ vi.mock("@/frapp/chat/chapter-modules", () => ({
   }),
   usePaidWriteHold: () => ({ hold: null, loading: false }),
 }));
-vi.mock("@repo/hooks/gone-after-recheck", () => ({
-  useGoneAfterRecheck: () => false,
-}));
 vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks")>()),
   useChapterAccent: () => null,
@@ -78,7 +74,13 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
     avatarTintFor: () => null,
   }),
   // The moderation forms' reads and writes (#7529), as chat's forms use them.
-  useMemberByUserId: () => ({ data: state.profile, isError: false }),
+  useMemberByUserId: () => ({
+    data: state.profile,
+    isError: state.readError !== undefined,
+    error: state.readError,
+    isFetching: false,
+    refetch: state.refetch,
+  }),
   useTimeOutMember: () => ({ mutateAsync: state.timeOut, isPending: false }),
   useLiftChatTimeout: () => ({ mutateAsync: state.lift, isPending: false }),
   useMuteMember: () => ({ mutateAsync: state.mute, isPending: false }),
@@ -133,7 +135,13 @@ vi.mock("@repo/hooks/use-chat", async (importOriginal) => ({
 }));
 vi.mock("@repo/hooks/use-members", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/use-members")>()),
-  useMemberByUserId: () => ({ data: state.profile, isError: false }),
+  useMemberByUserId: () => ({
+    data: state.profile,
+    isError: state.readError !== undefined,
+    error: state.readError,
+    isFetching: false,
+    refetch: state.refetch,
+  }),
   useCorrectMemberProfile: () => ({ mutate: vi.fn(), isPending: false }),
   useGiveRole: () => ({ mutateAsync: state.give, isPending: false }),
   useRemoveMember: () => ({ mutate: state.remove, isPending: false }),
@@ -181,29 +189,23 @@ vi.mock("@repo/hooks/standings", async (importOriginal) => ({
   }),
 }));
 
-import { BackHandler, Linking } from "react-native";
+import { Linking } from "react-native";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { FrappClientProvider } from "@repo/hooks";
 import { useRouter } from "expo-router";
 import { DIRECTORY_WORDS as WORDS } from "@repo/hooks";
 import { REMOVE_CONFIRM_BODY } from "@repo/hooks/member-removal-copy";
+import { POINTS_LEDGER_WORDS } from "@repo/hooks/points-tools";
 import { MEMBER_ROLES_WORDS } from "@repo/hooks/member-roles";
 import {
   DEFAULT_POINT_WORDS,
-  CONTROL_WORDS,
   MEMBER_CONTACT_COPY,
   TASK_EXTENSION_COPY,
 } from "@repo/validation";
-import { MemberCard } from "@/frapp/directory/member-card";
-import {
-  MemberSheetProvider,
-  useOpenMember,
-} from "@/frapp/directory/member-sheet";
-import { color } from "@repo/theme/phone";
-import { roleBand } from "@repo/theme/role-tint";
+import { MemberPointsScreen } from "@/frapp/directory/member-points-screen";
+import { MemberScreen } from "@/frapp/directory/member-screen";
 import { FrappUi } from "@/frapp/ui/provider";
 import { screenText } from "@/test/screen-text";
-import { flatStyle } from "@/test/flat-style";
 
 const ROLES = ["r1", "r2", "r3", "r4", "r5"].map((id, index) => ({
   id,
@@ -213,7 +215,12 @@ const ROLES = ["r1", "r2", "r3", "r4", "r5"].map((id, index) => ({
 function directory(overrides: Record<string, unknown> = {}) {
   return {
     status: "ready",
-    read: { data: [] },
+    read: {
+      data: [{ user_id: "u1" }],
+      isFetching: false,
+      isError: false,
+      refetch: state.refetch,
+    },
     chapterName: "Northfield",
     classWord: "Pledge class",
     orderWord: "Bond number",
@@ -257,18 +264,12 @@ const COLE = {
 };
 
 let tree: ReactTestRenderer | undefined;
-const draw = async () => {
+const draw = async (screen = <MemberScreen userId="u1" />) => {
   await act(async () => {
     tree = create(
       <QueryClientProvider client={new QueryClient()}>
         <FrappClientProvider client={{ GET: state.get } as never}>
-          <FrappUi>
-            <MemberCard
-              userId="u1"
-              onClose={state.close}
-              onLeave={state.leave}
-            />
-          </FrappUi>
+          <FrappUi>{screen}</FrappUi>
         </FrappClientProvider>
       </QueryClientProvider>,
     );
@@ -317,9 +318,23 @@ const press = async (label: string | RegExp) => {
     node.props.onPress({ nativeEvent: { pageX: 0, pageY: 0 } }),
   );
 };
+/** The card's last chip, which its own words name. */
+const pressMore = async (label: string) => {
+  const node = tree!.root
+    .findAll(
+      (each) =>
+        typeof each.props.onPress === "function" &&
+        each.props.accessibilityRole === "button" &&
+        !each.props.accessibilityLabel &&
+        screenText({ root: each } as never) === label,
+    )
+    .at(0)!;
+  await act(async () => node.props.onPress());
+};
 
 beforeEach(() => {
   state.standingsFailed = false;
+  state.readError = undefined;
   vi.clearAllMocks();
   state.dir = directory();
   state.profile = { ...COLE };
@@ -337,36 +352,38 @@ afterEach(() => {
   tree = undefined;
 });
 
-describe("a member's card on the phone", () => {
-  it("reads like a contact: their title, Message alone, the facts, roles and points", async () => {
+describe("a member's page on the phone", () => {
+  it("goes to your own Profile when a link names you", async () => {
+    await draw(<MemberScreen userId="me" />);
+    expect(tree!.root.findByType("Redirect" as never).props.href).toBe(
+      "/profile",
+    );
+  });
+
+  it("says who they are on their card, then what they share", async () => {
     await draw();
     const shown = text();
     expect(shown).toContain("Cole Hartman");
-    expect(shown).toContain("Recruitment Chair");
+    expect(shown).toContain("Finance, 2027");
     expect(labels()).toContain(WORDS.message);
-    // Call and Text are on the number now, not beside Message.
-    expect(labels()).not.toContain(WORDS.call);
-    expect(labels()).not.toContain(WORDS.text);
     // The class and the year are one line; the fraternal order is the
-    // Directory's to show, not the card's.
+    // Directory's to show, not the page's.
     expect(shown).toContain("Fall 2024, graduating 2027");
     expect(shown).not.toContain("Bond number");
     expect(shown).toContain("(518) 555-0142");
     expect(shown).toContain("Role 3");
     expect(shown).not.toContain("Role 4");
-    // Points: the total, its place as the word a tap shows.
+    // Points: the total alone, its place as the word a tap shows.
     expect(shown).toContain("212");
     expect(shown).not.toContain(WORDS.placeOf(3, 47));
     expect(labels()).toContain(WORDS.placeOf(3, 47));
   });
 
-  it("shows a nickname as their name, the real name under it (#8231)", async () => {
+  it("keeps their real name on the card, the nickname in the line under it (#8231)", async () => {
     state.profile = { ...COLE, nickname: "Hart" };
     await draw();
-    const shown = text();
-    // The nickname leads, then the real name.
-    expect(shown.indexOf("Hart")).toBeLessThan(shown.indexOf("Cole Hartman"));
-    expect(shown).toMatch(/Hart(?!man)/);
+    expect(text()).toContain("Cole Hartman");
+    expect(text()).toContain(`${WORDS.goesBy("Hart")}, 2027`);
   });
 
   it("shows their bio, pronouns and since when, their custom status and More details (#7898 rows 3, 4)", async () => {
@@ -382,25 +399,60 @@ describe("a member's card on the phone", () => {
     state.presence = { status: "idle", line: "At practice till 6" };
     await draw();
     const shown = text();
-    // Their face says they're away, in the word chat's faces use.
-    expect(
-      tree!.root.findAll(
-        (node) =>
-          typeof node.type === "string" &&
-          node.props.accessibilityLabel === "Cole Hartman, Idle",
-      ).length,
-    ).toBeGreaterThan(0);
+    expect(shown).toContain("At practice till 6");
     expect(shown).toContain("Runs the grill at every tailgate.");
     expect(shown).toContain(WORDS.pronouns);
     expect(shown).toContain("he/him");
     expect(shown).toContain(WORDS.memberSince);
     expect(shown).toContain("September 2026");
-    expect(shown).toContain("At practice till 6");
     // More details join the one list, under no heading of their own.
     expect(shown).not.toContain(WORDS.moreDetails);
     expect(shown).toContain("T-shirt size");
     // An empty answer is left out.
     expect(shown).not.toContain("Allergies");
+  });
+
+  it("holds the page's shape while they load", async () => {
+    state.profile = undefined;
+    await draw();
+    expect(
+      tree!.root.findAll(
+        (node) =>
+          node.props.accessibilityRole === "progressbar" &&
+          node.props.accessibilityLabel === WORDS.memberLoading,
+      ).length,
+    ).toBeGreaterThan(0);
+    expect(labels()).not.toContain(WORDS.message);
+  });
+
+  it("tells someone who left from a read that failed, which it reads again", async () => {
+    state.profile = undefined;
+    state.readError = { statusCode: 404 };
+    await draw();
+    expect(text()).toContain(WORDS.memberGone);
+    act(() => tree!.unmount());
+    state.readError = new TypeError("Network request failed");
+    await draw();
+    expect(text()).toContain(WORDS.memberFailed);
+    expect(text()).not.toContain(WORDS.memberGone);
+    state.refetch.mockClear();
+    await press("Try again");
+    expect(state.refetch).toHaveBeenCalled();
+  });
+
+  it("puts Call, Text and Email over the facts, each only with something to reach", async () => {
+    await draw();
+    await press(WORDS.call);
+    expect(Linking.openURL).toHaveBeenLastCalledWith("tel:+15185550142");
+    await press(WORDS.text);
+    expect(Linking.openURL).toHaveBeenLastCalledWith("sms:+15185550142");
+    await press(WORDS.email);
+    expect(Linking.openURL).toHaveBeenLastCalledWith("mailto:cole@example.edu");
+    act(() => tree!.unmount());
+    state.profile = { ...COLE, phone: null };
+    await draw();
+    expect(labels()).not.toContain(WORDS.call);
+    expect(labels()).toContain(WORDS.email);
   });
 
   it("offers Call, Text and Copy on the number, and Email and Copy on the email", async () => {
@@ -425,7 +477,7 @@ describe("a member's card on the phone", () => {
 
   it("shows the rest of the roles behind N more", async () => {
     await draw();
-    await press(WORDS.moreRoles(2));
+    await pressMore(WORDS.moreRoles(2));
     expect(text()).toContain("Role 5");
   });
 
@@ -439,7 +491,7 @@ describe("a member's card on the phone", () => {
     await draw();
     expect(text()).toContain(held[2]!.name);
     expect(text()).not.toContain(held[3]!.name);
-    await press(WORDS.moreRoles(11));
+    await pressMore(WORDS.moreRoles(11));
     expect(text()).toContain(held[13]!.name);
   });
 
@@ -512,13 +564,13 @@ describe("a member's card on the phone", () => {
     expect(state.remove).not.toHaveBeenCalled();
     await press(WORDS.remove);
     expect(state.remove).toHaveBeenCalledWith("m-u1", expect.anything());
-    // Once they are gone the card puts itself away, giving back what
-    // opened it (who reacted), as a put-away card does.
+    // Once they are gone their page goes too.
     const removed = state.remove.mock.calls[0]![1] as {
       onSuccess?: () => void;
     };
+    vi.mocked(useRouter)().canGoBack = vi.fn(() => true);
     await act(async () => removed.onSuccess?.());
-    expect(state.close).toHaveBeenCalled();
+    expect(vi.mocked(useRouter)().back).toHaveBeenCalled();
   });
 
   it("shows an officer a member with no base role yet, with Add role", async () => {
@@ -528,14 +580,14 @@ describe("a member's card on the phone", () => {
     });
     await draw();
     expect(text()).toContain(WORDS.noBaseRoleYet);
-    expect(labels()).toContain(WORDS.addRole);
+    expect(text()).toContain(WORDS.addRole);
     // Add role opens the same Roles list as "...".
-    await press(WORDS.addRole);
+    await pressMore(WORDS.addRole);
     expect(text()).toContain(MEMBER_ROLES_WORDS.title);
     expect(checkbox("Role 1").props.accessibilityState.checked).toBe(true);
   });
 
-  it("keeps an office under the name beside No base role yet", async () => {
+  it("keeps an office on the card beside No base role yet", async () => {
     state.dir = directory({
       can: { invite: false, giveRole: true, seesPhoneReach: false },
       heldRolesOf: () => [{ id: "r1", name: "Recruitment Chair" }],
@@ -649,8 +701,8 @@ describe("a member's card on the phone", () => {
         (_id: string, { onSuccess }: { onSuccess: () => void }) => onSuccess(),
       );
       await draw();
-      // Blocked from asking is a mark beside the name.
-      expect(labels()).toContain(TASK_EXTENSION_COPY.blockedWord);
+      // Blocked from asking is said among the facts.
+      expect(text()).toContain(TASK_EXTENSION_COPY.blockedWord);
       await press(/^More for/);
       await press(WORDS.restoreExtension);
       expect(state.restore).toHaveBeenCalledWith("u1", expect.anything());
@@ -686,7 +738,7 @@ describe("a member's card on the phone", () => {
       await draw();
       expect(state.blockedRead).toHaveBeenCalled();
       expect(state.blockedRead).not.toHaveBeenCalledWith(true);
-      expect(labels()).not.toContain(TASK_EXTENSION_COPY.blockedWord);
+      expect(text()).not.toContain(TASK_EXTENSION_COPY.blockedWord);
       await press(/^More for/);
       expect(menuRows()).not.toContain(WORDS.restoreExtension);
     });
@@ -702,7 +754,7 @@ describe("a member's card on the phone", () => {
     });
   });
 
-  describe("moderation (#7529), as web's pane", () => {
+  describe("moderation (#7529)", () => {
     const moderator = (extra: Record<string, unknown> = {}) => {
       state.profile = {
         ...COLE,
@@ -740,13 +792,10 @@ describe("a member's card on the phone", () => {
       });
       state.blockIds = new Set(["u1"]);
       await draw();
-      // Marks beside the name, each a symbol with its word on a tap.
-      expect(text()).not.toContain("Muted in all channels");
-      expect(
-        labels().some((label) => /^Timed out\. 1 hour left$/.test(label)),
-      ).toBe(true);
-      expect(labels()).toContain("Muted in all channels");
-      expect(labels()).toContain("Muted in #general");
+      // The timeout is how they are right now; each mute is a fact.
+      expect(text()).toContain("Timed out, 1 hour left");
+      expect(text()).toContain("Muted in all channels");
+      expect(text()).toContain("Muted in #general");
       await press(/^More for/);
       expect(menuRows()).toEqual([
         "Lift timeout",
@@ -863,7 +912,7 @@ describe("a member's card on the phone", () => {
     });
   });
 
-  describe("another member's points (R15Profile, 3D7), as web's pane", () => {
+  describe("another member's points (R15Profile, 3D7)", () => {
     const LEDGER = {
       balance: 212,
       transactions: [
@@ -877,21 +926,38 @@ describe("a member's card on the phone", () => {
       ],
     };
 
-    it("opens a ledger reader the lines behind the number in the card, and Adjust in ... to one who may adjust (#7898 row 6)", async () => {
+    it("opens a ledger reader the lines behind the number on a page of their own, and Adjust in ... to one who may adjust (#7898 row 6)", async () => {
       state.permissions = ["points:view_all", "points:adjust"];
       state.memberPoints = LEDGER;
       await draw();
       expect(text()).not.toContain("Ran the philanthropy table");
       await press(/^Points, /);
-      expect(text()).toContain("History");
-      expect(text()).toContain("Ran the philanthropy table");
-      expect(text()).toContain("+15");
+      expect(vi.mocked(useRouter)().push).toHaveBeenCalledWith(
+        "/member-points?member=u1",
+      );
       // No loud button on the page.
       expect(labels().some((label) => label.startsWith("Adjust"))).toBe(false);
       await press(/^More for/);
       expect(menuRows()[0]).toMatch(/^Adjust/);
       await press(/^Adjust/);
       expect(text()).toContain("Adjust");
+    });
+
+    it("lists every line on their points' page", async () => {
+      state.permissions = ["points:view_all"];
+      state.memberPoints = LEDGER;
+      await draw(<MemberPointsScreen userId="u1" />);
+      expect(text()).toContain("Ran the philanthropy table");
+      expect(text()).toContain("+15");
+    });
+
+    it("says so where the viewer may not read their points", async () => {
+      state.memberPoints = LEDGER;
+      await draw(<MemberPointsScreen userId="u1" />);
+      expect(text()).not.toContain("Ran the philanthropy table");
+      expect(text()).toContain(
+        POINTS_LEDGER_WORDS.cantView(DEFAULT_POINT_WORDS),
+      );
     });
 
     it("shows none of it on a member points leave out, who is no alumnus", async () => {
@@ -901,33 +967,10 @@ describe("a member's card on the phone", () => {
         includes: (area: string) => area !== "points",
       });
       await draw();
-      expect(text()).toContain("Recruitment Chair");
+      expect(text()).toContain("Cole Hartman");
       expect(text()).not.toContain(WORDS.points(DEFAULT_POINT_WORDS));
       await press(/^More for/);
       expect(menuRows().some((row) => row.startsWith("Adjust"))).toBe(false);
-    });
-
-    it("comes back from the history to the card", async () => {
-      state.permissions = ["points:view_all"];
-      state.memberPoints = LEDGER;
-      await draw();
-      await press(/^Points, /);
-      await press(CONTROL_WORDS.back);
-      expect(text()).not.toContain("Ran the philanthropy table");
-      expect(labels()).toContain(WORDS.message);
-    });
-
-    it("steps back from the history on Android's back, then closes (#8216)", async () => {
-      state.permissions = ["points:view_all"];
-      state.memberPoints = LEDGER;
-      const listen = vi.spyOn(BackHandler, "addEventListener");
-      await draw();
-      const back = listen.mock.calls.at(-1)![1] as () => boolean;
-      await press(/^Points, /);
-      await act(async () => void back());
-      expect(text()).not.toContain("Ran the philanthropy table");
-      expect(labels()).toContain(WORDS.message);
-      listen.mockRestore();
     });
 
     it("opens the history when the leaderboard can't be read (#8216)", async () => {
@@ -936,7 +979,9 @@ describe("a member's card on the phone", () => {
       state.memberPoints = LEDGER;
       await draw();
       await press("Points, History");
-      expect(text()).toContain("Ran the philanthropy table");
+      expect(vi.mocked(useRouter)().push).toHaveBeenCalledWith(
+        "/member-points?member=u1",
+      );
     });
 
     it("gives anyone else no way into a ledger", async () => {
@@ -947,86 +992,5 @@ describe("a member's card on the phone", () => {
       );
       expect(text()).not.toContain("Ran the philanthropy table");
     });
-  });
-});
-
-describe("a member's profile sheet (Paul, 2026-12-17)", () => {
-  let open: ReturnType<typeof useOpenMember> | undefined;
-  function Opener() {
-    open = useOpenMember("me");
-    return null;
-  }
-  const drawSheet = async () => {
-    await act(async () => {
-      tree = create(
-        <QueryClientProvider client={new QueryClient()}>
-          <FrappClientProvider client={{ GET: state.get } as never}>
-            <FrappUi>
-              <MemberSheetProvider>
-                <Opener />
-              </MemberSheetProvider>
-            </FrappUi>
-          </FrappClientProvider>
-        </QueryClientProvider>,
-      );
-    });
-  };
-  const titled = () =>
-    directory({
-      titleOf: () => "Role 1",
-      heldRolesOf: () =>
-        ROLES.map((role, index) => ({
-          ...role,
-          color: index === 0 ? "#E5484D" : null,
-        })),
-    });
-
-  it("opens over the screen, its band and title in their title's colour, the title leading their roles", async () => {
-    state.dir = titled();
-    await drawSheet();
-    await act(async () => open!("u1"));
-    const shown = text();
-    expect(shown).toContain("Cole Hartman");
-    expect(shown).toContain("Role 1");
-    expect(shown).toContain("Role 3");
-    expect(shown).not.toContain("Role 4");
-    expect(labels()).toContain(WORDS.moreRoles(2));
-    const band = tree!.root.find((node) => node.props.testID === "member-band");
-    expect(flatStyle(band.props.style).backgroundColor).toBe(
-      roleBand("#E5484D", color.raised),
-    );
-  });
-
-  it('is the whole card: no full profile to open, with "..." on its band', async () => {
-    await drawSheet();
-    await act(async () => open!("u1"));
-    expect(text()).toContain("Fall 2024, graduating 2027");
-    expect(labels()).not.toContain("Full profile");
-    expect(labels()).toContain(WORDS.memberActions("Cole Hartman"));
-  });
-
-  it("puts itself away when Message opens the conversation", async () => {
-    await drawSheet();
-    await act(async () => open!("u1"));
-    await press(WORDS.message);
-    const done = state.dm.mock.calls[0]![1] as {
-      onSuccess: (data: unknown) => void;
-    };
-    await act(async () => done.onSuccess({ id: "dm1" }));
-    expect(vi.mocked(useRouter)().push).toHaveBeenCalledWith(
-      "/channel?channel=dm1",
-    );
-    expect(text()).not.toContain("Cole Hartman");
-  });
-
-  it("gives back what opened it when put away, and opens your own name on your Profile tab", async () => {
-    await drawSheet();
-    const onClosed = vi.fn();
-    await act(async () => open!("u1", { onClosed }));
-    await press(CONTROL_WORDS.close);
-    expect(onClosed).toHaveBeenCalled();
-    expect(text()).not.toContain("Cole Hartman");
-    await act(async () => open!("me"));
-    expect(vi.mocked(useRouter)().dismissTo).toHaveBeenCalledWith("/profile");
   });
 });

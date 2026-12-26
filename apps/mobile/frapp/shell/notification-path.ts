@@ -139,7 +139,7 @@ export function screensOf(opens: NotificationDestination): readonly string[] {
     case "tasks":
       return ["tasks"];
     case "member":
-      return ["directory/member"];
+      return ["member"];
     case "invited":
       return ["directory/list"];
     case "profile":

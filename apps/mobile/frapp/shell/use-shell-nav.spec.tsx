@@ -42,29 +42,29 @@ describe("how the shell opens a path", () => {
       [`${TABS.calendar.path}?view=tasks`],
     ]);
     expect(router.push).not.toHaveBeenCalled();
-    open(SHELL_PATHS.settings);
-    expect(pushed()).toEqual([SHELL_PATHS.settings]);
+    open(SHELL_PATHS.suggestions);
+    expect(pushed()).toEqual([SHELL_PATHS.suggestions]);
   });
 
   it("pushes one screen for a double tap, and again once the screen is back", () => {
     draw(<FromScreen />);
-    open(SHELL_PATHS.settings);
-    open(SHELL_PATHS.settings);
+    open(SHELL_PATHS.suggestions);
+    open(SHELL_PATHS.suggestions);
     expect(pushed()).toHaveLength(1);
     act(() => __refocus());
-    open(SHELL_PATHS.settings);
+    open(SHELL_PATHS.suggestions);
     expect(pushed()).toHaveLength(2);
   });
 
   it("pushes one screen for a double tap in the bar, and again over the page it opened", () => {
     draw(<FromBar screen="chat" />);
-    open(SHELL_PATHS.settings);
+    open(SHELL_PATHS.suggestions);
     draw(<FromBar screen="chat" />);
-    open(SHELL_PATHS.settings);
+    open(SHELL_PATHS.suggestions);
     expect(pushed()).toHaveLength(1);
-    draw(<FromBar screen="settings" />);
+    draw(<FromBar screen="suggestions" />);
     open(SHELL_PATHS.whatsNew);
-    expect(pushed()).toEqual([SHELL_PATHS.settings, SHELL_PATHS.whatsNew]);
+    expect(pushed()).toEqual([SHELL_PATHS.suggestions, SHELL_PATHS.whatsNew]);
   });
 
   it("opens again once the bar is back from a screen without it", () => {
@@ -85,7 +85,7 @@ describe("how the shell opens a path", () => {
     draw(<FromBar screen="resources" />);
     open("/resources");
     act(() => void vi.advanceTimersByTime(5000));
-    open(SHELL_PATHS.settings);
-    expect(pushed()).toEqual(["/resources", SHELL_PATHS.settings]);
+    open(SHELL_PATHS.suggestions);
+    expect(pushed()).toEqual(["/resources", SHELL_PATHS.suggestions]);
   });
 });
