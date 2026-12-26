@@ -84,11 +84,13 @@ export const PLACE_READS: Readonly<
           one(documentFoldersQuery(client, chapterId)),
         ]
       : [],
-  directory: ({ client, chapterId, permissions }) => [
+  directory: ({ client, chapterId, permissions, access }) => [
     one(membersQuery(client, chapterId)),
     one(rolesQuery(client, chapterId)),
     one(roleTiersQuery(client, chapterId)),
-    one(pledgeClassesQuery(client, chapterId)),
+    ...(access.kind === "council"
+      ? []
+      : [one(pledgeClassesQuery(client, chapterId))]),
     ...(can("members:invite", permissions)
       ? [one(invitedListQuery(client, chapterId))]
       : []),

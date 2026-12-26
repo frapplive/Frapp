@@ -172,6 +172,7 @@ export * from "./task-mentions";
 export * from "./task-review";
 export * from "./task-steps";
 export * from "./task-views";
+export * from "./tenant-kind";
 export * from "./types-list-words";
 export * from "./unloaded-reads";
 export * from "./unread-jump";

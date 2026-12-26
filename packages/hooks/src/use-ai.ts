@@ -10,6 +10,7 @@ import {
 import { codeOf, throwUnlessOk, type components } from "@repo/api-sdk";
 import { can, type AskAccess } from "@repo/validation";
 import { AskThreadMemoryContext } from "./ask-threads-context";
+import { useServesChapterFeatures } from "./tenant-kind";
 import { askHistoryKeys } from "./use-ask-history";
 import {
   useActiveChapterId,
@@ -172,13 +173,15 @@ export function aiChapterSettingsQuery(
 /**
  * The active chapter's AI switches, or `null` when the server has no AI.
  * Every member may read them; `can_change` is true only for the president.
+ * A council has no AI, so it never asks.
  */
 export function useAiChapterSettings(options?: { enabled?: boolean }) {
   const client = useFrappClient();
   const chapterId = useActiveChapterId();
+  const servesChapter = useServesChapterFeatures();
   return useQuery({
     ...aiChapterSettingsQuery(client, chapterId),
-    enabled: (options?.enabled ?? true) && !!chapterId,
+    enabled: (options?.enabled ?? true) && !!chapterId && servesChapter,
   });
 }
 
