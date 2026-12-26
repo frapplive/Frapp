@@ -52,7 +52,7 @@ export const eventTicketStates: Record<
       ...PICTURE,
       ...(["rest", "at", "day", "place"] as const),
       ...(["count", "countLine", "countWords"] as const),
-      ...(["mark", "markDot", "markWord", "track", "fill"] as const),
+      ...(["track", "fill"] as const),
     ],
   },
   "one that is on, before who is here is known": {
@@ -84,38 +84,19 @@ export const eventTicketStates: Record<
       ...(["track", "fill"] as const),
     ],
   },
-  "one that is over, its minutes posted": {
+  "one that is on, with the viewer's own mark": {
     props: {
       color: "teal",
       picture: "lamp",
       name: "Chemistry Study Session",
-      day: "Saturday, December 19",
-      time: "6:00 – 8:00 PM",
+      day: "Now, until 8:00 PM",
       count: { words: "Here · 1 hour" },
-      foot: "Minutes posted by Aaron Whitfield on Sunday, December 20",
-      readers: "Everyone in the chapter",
     },
     draws: [
       ...TOP,
       ...PICTURE,
-      ...WHEN,
-      ...(["count", "countLine", "countWords", "foot", "footWords"] as const),
-    ],
-  },
-  "one whose minutes are on their way": {
-    props: {
-      color: "plain",
-      picture: "house",
-      name: "House cleanup",
-      day: "Saturday, December 19",
-      foot: "coming",
-      readers: "coming",
-    },
-    draws: [
-      ...TOP,
-      ...PICTURE,
-      ...(["rest", "at", "day", "foot", "hold", "holdBar"] as const),
-      "holdPill",
+      ...(["rest", "at", "day"] as const),
+      ...(["count", "countLine", "countWords"] as const),
     ],
   },
   "a new one, with no type yet": {

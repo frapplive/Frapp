@@ -63,13 +63,17 @@ const FOCUSABLE =
 /** The classes that draw a focus mark: the white ring, or a field's edge in the chapter's colour. */
 const FOCUS_MARK = /fr:(after:)?focus(-visible)?:(after:)?(outline-focus|outline-paper-ink|border-accent-text)/;
 /**
- * A search field draws its mark on the pill around its input; the bullet
- * box on the box around its lines, two levels up.
+ * Words typed where they are read, on the page or a ticket (`PaperField`),
+ * have no box to mark: the caret, in a color of its own, is the mark, as in
+ * any document.
  */
+const CARET_MARK = /(^|\s)fr:caret-/;
+/** A search field draws its mark on the pill around its input. */
 const FOCUS_WITHIN_MARK = /fr:focus-within:border-accent-text/;
 
 function marksFocus(node: HTMLElement): boolean {
-  if (FOCUS_MARK.test(node.getAttribute("class") ?? "")) return true;
+  const classes = node.getAttribute("class") ?? "";
+  if (FOCUS_MARK.test(classes) || CARET_MARK.test(classes)) return true;
   for (let up = node.parentElement; up; up = up.parentElement) {
     if (FOCUS_WITHIN_MARK.test(up.getAttribute("class") ?? "")) return true;
   }

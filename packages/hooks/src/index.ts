@@ -64,6 +64,7 @@ export * from "./error-copy";
 export * from "./event-agenda";
 export * from "./event-edit-target";
 export * from "./event-minutes";
+export * from "./event-over";
 export * from "./event-page";
 export * from "./event-roster";
 export * from "./event-series";

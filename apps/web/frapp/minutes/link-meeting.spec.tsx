@@ -56,6 +56,8 @@ const row = (n: number): NewMinutesRow => ({
   eventId: `e${n}`,
   name: `Meeting ${n}`,
   when: "Wednesday, December 16 at 8:00 PM",
+  day: { month: "Dec", date: "16" },
+  color: "sky",
   opening: null,
   mark: null,
   taken: false,

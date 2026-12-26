@@ -29,8 +29,8 @@ import { errorToast, toast } from "../ui/toast";
 const C = MINUTES_LINK_COPY;
 
 /**
- * Link a meeting (#8302), where the date goes on minutes with no meeting: a
- * pill, its popover of meetings without minutes, and the popover's Add it to
+ * Link a meeting (#8302), on the ticket of minutes with no meeting: its
+ * button, its popover of meetings without minutes, and the popover's Add it to
  * the calendar step. What each does is `useLinkMinutes`
  * (`@repo/hooks/link-minutes`), which the phone's
  * `apps/mobile/frapp/minutes/link-meeting.tsx` draws too.
@@ -72,8 +72,7 @@ export function LinkMeeting({
       label={link.step === "add" ? C.add : C.link}
       padded={false}
       trigger={
-        <Button variant="quietOn" size="small" className="fr:self-start">
-          <S.calendar aria-hidden="true" className="fr:size-icon" />
+        <Button variant="accent" className="fr:self-start">
           {C.link}
         </Button>
       }

@@ -60,6 +60,7 @@ Paul's decisions that a board doesn't show or shows differently. Don't ask them 
 - Resources is one page: the last meeting, the classes and the files, each with a page of its own behind it. Meetings are tickets, classes are cards and files are rows under their folder (2026-12-26, #9147; [`frapp-ui.md` § DayTicket](../design-system/frapp-ui.md#dayticket)). This replaces R4Docs, R4Search, R4Phones, R7Find, and the switch between Documents and Backwork.
 - Attendance is marked in the event's People tab, so R3Attend's separate page is replaced (2026-12-14). Take attendance goes away once everyone is marked (2026-12-15).
 - Minutes live on the event's page, and recording starts there and nowhere else (2026-12-15).
+- A meeting with minutes is one page with no tabs: its ticket opened, what happened, what is yours, what is coming, what was decided, and a row for the rest. Minutes are written on that same page (2026-12-26, #9147; [`frapp-ui.md` § OpenedDay](../design-system/frapp-ui.md#openedday)). This replaces R7Meeting, R7Notes, R7Draft, R7Phones, and R15Meetings' editing.
 
 ### Messages and chat
 
@@ -148,11 +149,11 @@ Paul's decisions that a board doesn't show or shows differently. Don't ask them 
 
 | Board | Screen | Status |
 | --- | --- | --- |
-| [R7Meeting](app/R7Meeting.html) · [PNG](app/R7Meeting.png) | A meeting: Summary | picked |
-| [R7Notes](app/R7Notes.html) · [PNG](app/R7Notes.png) | A meeting: Notes | picked |
-| [R7Draft](app/R7Draft.html) · [PNG](app/R7Draft.png) | A draft before it is posted | picked |
+| [R7Meeting](app/R7Meeting.html) · [PNG](app/R7Meeting.png) | A meeting: Summary | superseded (#9147) |
+| [R7Notes](app/R7Notes.html) · [PNG](app/R7Notes.png) | A meeting: Notes | superseded (#9147) |
+| [R7Draft](app/R7Draft.html) · [PNG](app/R7Draft.png) | A draft before it is posted | superseded (#9147) |
 | [R7Find](app/R7Find.html) · [PNG](app/R7Find.png) | Minutes in Resources | superseded (#9147) |
-| [R7Phones](app/R7Phones.html) · [PNG](app/R7Phones.png) | Meetings on the phone | picked |
+| [R7Phones](app/R7Phones.html) · [PNG](app/R7Phones.png) | Meetings on the phone | superseded (#9147) |
 | [R15Meetings](app/R15Meetings.html) · [PNG](app/R15Meetings.png) | No minutes yet, editing, transcript, agenda | picked |
 
 ### Resources

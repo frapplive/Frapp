@@ -231,4 +231,241 @@
     color: var(--fr-color-paper-ink-light);
     flex-shrink: 1;
   }
+  .ui-day-ticket-picked {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-day-ticket-picked {
+    width: var(--fr-spacing-7);
+    height: var(--fr-spacing-7);
+    align-items: center;
+    justify-content: center;
+    border-radius: var(--fr-radius-full);
+    background-color: var(--fr-color-event-amber);
+  }
+  .ui-day-ticket-sheet {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-day-ticket-sheet {
+    width: 100%;
+    flex-direction: row;
+    border-radius: var(--fr-radius-pane);
+    box-shadow: var(--fr-shadow-paper);
+  }
+  .ui-day-ticket-side {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-day-ticket-side {
+    width: var(--fr-spacing-ticket-day-stub);
+    align-items: center;
+    padding-top: var(--fr-spacing-4);
+    padding-left: var(--fr-spacing-1);
+    color: var(--fr-color-paper-ink);
+    border-top-left-radius: var(--fr-radius-pane);
+    border-bottom-left-radius: var(--fr-radius-pane);
+  }
+  .ui-day-ticket-side:where(.ui-day-ticket-side--color-plain) {
+    background-color: var(--fr-color-ticket-stub-plain);
+  }
+  .ui-day-ticket-side:where(.ui-day-ticket-side--color-amber) {
+    background-color: var(--fr-color-ticket-stub-amber);
+  }
+  .ui-day-ticket-side:where(.ui-day-ticket-side--color-coral) {
+    background-color: var(--fr-color-ticket-stub-coral);
+  }
+  .ui-day-ticket-side:where(.ui-day-ticket-side--color-sky) {
+    background-color: var(--fr-color-ticket-stub-sky);
+  }
+  .ui-day-ticket-side:where(.ui-day-ticket-side--color-pink) {
+    background-color: var(--fr-color-ticket-stub-pink);
+  }
+  .ui-day-ticket-side:where(.ui-day-ticket-side--color-sand) {
+    background-color: var(--fr-color-ticket-stub-sand);
+  }
+  .ui-day-ticket-side:where(.ui-day-ticket-side--color-lime) {
+    background-color: var(--fr-color-ticket-stub-lime);
+  }
+  .ui-day-ticket-side:where(.ui-day-ticket-side--color-teal) {
+    background-color: var(--fr-color-ticket-stub-teal);
+  }
+  .ui-day-ticket-side:where(.ui-day-ticket-side--color-green) {
+    background-color: var(--fr-color-ticket-stub-green);
+  }
+  .ui-day-ticket-main {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-day-ticket-main {
+    flex: 1 1 0%;
+    gap: var(--fr-spacing-2_5);
+    padding-top: var(--fr-spacing-4);
+    padding-bottom: var(--fr-spacing-4);
+    padding-left: var(--fr-spacing-1_5);
+    padding-right: var(--fr-spacing-4);
+    border-top-right-radius: var(--fr-radius-pane);
+    border-bottom-right-radius: var(--fr-radius-pane);
+  }
+  .ui-day-ticket-main:where(.ui-day-ticket-main--color-plain) {
+    background-image: var(--fr-background-image-paper-ticket-plain);
+  }
+  .ui-day-ticket-main:where(.ui-day-ticket-main--color-amber) {
+    background-image: var(--fr-background-image-paper-ticket-amber);
+  }
+  .ui-day-ticket-main:where(.ui-day-ticket-main--color-coral) {
+    background-image: var(--fr-background-image-paper-ticket-coral);
+  }
+  .ui-day-ticket-main:where(.ui-day-ticket-main--color-sky) {
+    background-image: var(--fr-background-image-paper-ticket-sky);
+  }
+  .ui-day-ticket-main:where(.ui-day-ticket-main--color-pink) {
+    background-image: var(--fr-background-image-paper-ticket-pink);
+  }
+  .ui-day-ticket-main:where(.ui-day-ticket-main--color-sand) {
+    background-image: var(--fr-background-image-paper-ticket-sand);
+  }
+  .ui-day-ticket-main:where(.ui-day-ticket-main--color-lime) {
+    background-image: var(--fr-background-image-paper-ticket-lime);
+  }
+  .ui-day-ticket-main:where(.ui-day-ticket-main--color-teal) {
+    background-image: var(--fr-background-image-paper-ticket-teal);
+  }
+  .ui-day-ticket-main:where(.ui-day-ticket-main--color-green) {
+    background-image: var(--fr-background-image-paper-ticket-green);
+  }
+  .ui-day-ticket-head {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-day-ticket-head {
+    width: 100%;
+  }
+  .ui-day-ticket-head:where(.ui-day-ticket-head--corner-menu) {
+    padding-right: var(--fr-spacing-8);
+  }
+  .ui-day-ticket-name {
+    position: relative;
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-day-ticket-name {
+    font-size: var(--fr-text-display-small);
+    line-height: var(--fr-text-display-small--line-height);
+    letter-spacing: var(--fr-text-display-small--letter-spacing);
+    font-weight: var(--fr-text-display-small--font-weight);
+    font-weight: var(--fr-font-weight-bold);
+    color: var(--fr-color-paper-ink-light);
+  }
+  .ui-day-ticket-when {
+    position: relative;
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-day-ticket-when {
+    font-size: var(--fr-text-body-large);
+    line-height: var(--fr-text-body-large--line-height);
+    letter-spacing: var(--fr-text-body-large--letter-spacing);
+    font-weight: var(--fr-text-body-large--font-weight);
+    font-weight: var(--fr-font-weight-bold);
+    color: var(--fr-color-paper-ink-light);
+    margin-top: var(--fr-spacing-1);
+  }
+  .ui-day-ticket-place {
+    position: relative;
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-day-ticket-place {
+    font-size: var(--fr-text-body);
+    line-height: var(--fr-text-body--line-height);
+    letter-spacing: var(--fr-text-body--letter-spacing);
+    font-weight: var(--fr-text-body--font-weight);
+    color: var(--fr-color-paper-ink-light);
+  }
+  .ui-day-ticket-count {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-day-ticket-count {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--fr-spacing-2);
+    min-height: var(--fr-spacing-7);
+  }
+  .ui-day-ticket-count-words {
+    position: relative;
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-day-ticket-count-words {
+    font-size: var(--fr-text-body);
+    line-height: var(--fr-text-body--line-height);
+    letter-spacing: var(--fr-text-body--letter-spacing);
+    font-weight: var(--fr-text-body--font-weight);
+    font-weight: var(--fr-font-weight-semibold);
+    color: var(--fr-color-paper-ink-light);
+  }
+  .ui-day-ticket-hold-bar {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-day-ticket-hold-bar {
+    width: var(--fr-spacing-answer-column);
+    max-width: 100%;
+    height: var(--fr-spacing-2_5);
+    border-radius: var(--fr-radius-mark);
+    background-color: var(--fr-color-paper-label-night);
+  }
+  .ui-day-ticket-about {
+    position: relative;
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-day-ticket-about {
+    font-size: var(--fr-text-body);
+    line-height: var(--fr-text-body--line-height);
+    letter-spacing: var(--fr-text-body--letter-spacing);
+    font-weight: var(--fr-text-body--font-weight);
+    color: var(--fr-color-paper-ink-light);
+  }
+  .ui-day-ticket-menu {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-day-ticket-menu {
+    position: absolute;
+    top: var(--fr-spacing-2_5);
+    right: var(--fr-spacing-1);
+  }
 }

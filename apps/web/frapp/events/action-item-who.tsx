@@ -20,8 +20,8 @@ import { PickerPill, type PickerSize } from "../ui/picker";
  * Who an action item is for, as a chip that opens the people finder
  * (cutover 3B7, #7289; R7Draft): one member, several, or everyone the
  * meeting invites, each ticked in the finder, so an item for several people
- * or for everyone reads true and a pick never wipes them. The draft's Tasks
- * tab and the one-page editor (3B6) both draw it; the phone's twin is
+ * or for everyone reads true and a pick never wipes them. The page a
+ * draft is written on draws it; the phone's twin is
  * `apps/mobile/frapp/events/action-item-who.tsx`. The suggested-task card
  * draws it too, for the people it names, and offers the chapter's tiers,
  * roles and classes beside them (`offerSets`, 2026-12-17), since a

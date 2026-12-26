@@ -1,0 +1,30 @@
+/* GENERATED from adding.look.ts. Don't edit: npm run looks:write -w packages/ui */
+@layer components {
+  .ui-adding-frame {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-adding-frame {
+    flex-direction: row;
+    align-items: center;
+    gap: var(--fr-spacing-2_5);
+    min-height: var(--fr-spacing-touch);
+  }
+  .ui-adding-words {
+    position: relative;
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-adding-words {
+    font-size: var(--fr-text-body-large);
+    line-height: var(--fr-text-body-large--line-height);
+    letter-spacing: var(--fr-text-body-large--letter-spacing);
+    font-weight: var(--fr-text-body-large--font-weight);
+    color: var(--fr-color-text-muted);
+    flex-shrink: 1;
+  }
+}

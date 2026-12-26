@@ -120,14 +120,6 @@ export const TAKE_ATTENDANCE_WORDS = {
     `${count} ${count === 1 ? "isn't" : "aren't"} on this event's list`,
 } as const;
 
-/** The verb each mark reads with on a row's line: "Marked late by …". */
-const MARKED_AS: Record<"PRESENT" | "LATE" | "EXCUSED" | "ABSENT", string> = {
-  PRESENT: "here",
-  LATE: "late",
-  EXCUSED: "excused",
-  ABSENT: "absent",
-};
-
 /**
  * When a mark was set, as the row's line ends it (R3Attend): "just now",
  * "at 7:02 PM" today, "yesterday at 7:02 PM", "on Thursday" within the
@@ -200,7 +192,8 @@ export function takeAttendanceLine(
   } else if (row.marked_by) {
     line = {
       text: join(
-        `Marked ${MARKED_AS[status]} by ${who(row.marked_by, row.marked_by_name)}`,
+        // The row's own Here · Late · Excused says which, but has no Absent.
+        `${status === "ABSENT" ? "Marked absent" : "Marked"} by ${who(row.marked_by, row.marked_by_name)}`,
         markedWhen(row.marked_at, now),
       ),
       tone: "muted",

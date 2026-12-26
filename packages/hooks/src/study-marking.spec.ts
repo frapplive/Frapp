@@ -232,7 +232,7 @@ describe("a row's line", () => {
 
   it("says who isn't on the event's list any more, hours or none", () => {
     const line = {
-      text: "No longer on this event's list · Marked here by you just now",
+      text: "No longer on this event's list · Marked by you just now",
       tone: "muted",
     } as const;
     const gone = person("Ben", "PRESENT", {
@@ -246,7 +246,7 @@ describe("a row's line", () => {
 
   it("leaves out who marked them once the hours beside the name say it", () => {
     const line = {
-      text: "Marked here by you just now",
+      text: "Marked by you just now",
       tone: "muted",
     } as const;
     const marked = { line, minutes: 120, length: "2 hours" };

@@ -2,14 +2,12 @@
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { codeOf, statusOf } from "@repo/api-sdk";
-import { formatClockShort, formatDayTimeRange } from "@repo/formatting";
+import { formatClockShort } from "@repo/formatting";
 import {
   BLANK_MINUTES_ROW,
   MINUTES_PAGE_EDITOR_COPY,
   MINUTES_AUTOSAVE_MS,
   cleanMeetingContent,
-  meetingDayLabel,
-  meetingTypeLabel,
   minutesEditDraftOf,
   sameMinutesDraft,
   type MeetingContent,
@@ -76,12 +74,10 @@ export interface MinutesEditor {
   /** Store what is on screen; the stored minutes, or null when it didn't land. */
   save: () => Promise<MeetingMinutes | null>;
   /**
-   * Save, then post. True once posted. `sendMessages` sends the To tell
-   * items as messages too; only a screen that showed the officer those
-   * messages asks (the event page's draft tabs, #7531), so the one-page
-   * editor's Post sends none (`MinutesMessagesService`).
+   * Save, then post. True once posted. The To tell items go out as messages
+   * too (#7531): every page that posts shows them first.
    */
-  post: (options?: { sendMessages?: boolean }) => Promise<boolean>;
+  post: () => Promise<boolean>;
   /** Posted minutes' Cancel: put the words back as stored. */
   revert: () => void;
   /** Read the stored version again and show it, dropping the typing. */
@@ -116,9 +112,8 @@ export interface MinutesEditor {
 
 /**
  * Where the minutes' last save stands, the same words wherever a draft is
- * on screen (the one-page editor, and the event page's draft under its
- * tabs): "Saving…", "Not saved" once a save failed or was beaten, "Saved at
- * 9:41 PM", or nothing yet.
+ * on screen (the minutes' own page, and the event's): "Saving…", "Not saved"
+ * once a save failed or was beaten, "Saved at 9:41 PM", or nothing yet.
  */
 export function minutesSaveLine(
   editor: Pick<MinutesEditor, "saving" | "stale" | "failure" | "savedAt">,
@@ -151,45 +146,6 @@ export type MinutesEditorRead =
     }
   | { status: "error"; error: unknown; retrying: boolean; retry: () => void }
   | ({ status: "ready" } & MinutesEditor);
-
-/**
- * The head's two facts from the meeting: what kind it was ("Exec meeting",
- * or No meeting until one is linked), and when. A draft with no meeting has
- * no when, since the minutes' own start is only when they were begun;
- * posted minutes whose event was deleted keep the day it was on.
- */
-export function minutesEditorHead(
-  meeting: Pick<
-    MeetingMinutes,
-    | "event_id"
-    | "event_start_time"
-    | "event_end_time"
-    | "meeting_type"
-    | "other_label"
-    | "status"
-  >,
-): { type: string; when: string | null } {
-  if (!meeting.event_id) {
-    return {
-      type: MINUTES_PAGE_EDITOR_COPY.noMeeting,
-      when:
-        meeting.status === "posted"
-          ? meetingDayLabel(meeting.event_start_time) || null
-          : null,
-    };
-  }
-  return {
-    type:
-      meeting.meeting_type === "other"
-        ? meetingTypeLabel(meeting.meeting_type, meeting.other_label)
-        : MINUTES_PAGE_EDITOR_COPY.typeLine(
-            meetingTypeLabel(meeting.meeting_type),
-          ),
-    when:
-      formatDayTimeRange(meeting.event_start_time, meeting.event_end_time) ||
-      null,
-  };
-}
 
 /**
  * The minutes without the Tabled rows their meeting's agenda keeps there
@@ -441,7 +397,7 @@ export function useMinutesEditorOver(
         return { ...current, content: { ...content, ...row } };
       }),
     save,
-    post: async (options) => {
+    post: async () => {
       setPosting(true);
       setFailure(null);
       try {
@@ -449,15 +405,14 @@ export function useMinutesEditorOver(
           ? (await save())?.updated_at
           : loadedAtRef.current;
         if (!expected) return false;
-        // The new look's post makes the named action items tasks as it posts
-        // (#6449; R7Draft: "Lines with a name become tasks when it posts").
-        // It first sends the ones under To tell as messages (#7531) only when
-        // the caller showed them.
+        // Posting makes the named action items tasks (#6449; R7Draft: "Lines
+        // with a name become tasks when it posts"), and sends the ones under
+        // To tell first (#7531).
         const posted = await postMutation.mutateAsync({
           id: meeting.id,
           expectedUpdatedAt: expected,
           createTasks: true,
-          ...(options?.sendMessages ? { sendMessages: true } : {}),
+          sendMessages: true,
         });
         adopt(posted);
         return true;

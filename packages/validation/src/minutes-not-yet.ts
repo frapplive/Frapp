@@ -1,8 +1,10 @@
+import { MINUTES_HEADINGS } from "./minutes-layout";
+
 /**
  * A meeting with no minutes yet, on its event page in the new tree (cutover
  * 3B5, #7281; R15Meetings "A meeting with no minutes yet", R7Phones 7), and
- * the one-page editor it opens (3B6, #7288; R15Meetings "Writing minutes by
- * hand", "Editing a posted set"). Web and phone say the same words.
+ * writing them where they are read (#7288, #9147). Web and phone say the
+ * same words.
  *
  * The legacy screens keep `MINUTES_REQUEST_COPY`'s Request minutes and
  * Requested: legacy is frozen, and the boards' words are the new tree's.
@@ -14,7 +16,6 @@ const ONLY_YOU = "Only you";
  * where it stands rather than "Only you can see it", which wasn't true (#7532).
  */
 const NOT_POSTED_YET = "Draft";
-const DRAFT_NOT_POSTED = NOT_POSTED_YET;
 
 export const MINUTES_NOT_YET_COPY = {
   heading: "Minutes",
@@ -57,10 +58,8 @@ export const MINUTES_NOT_YET_COPY = {
   addNoteTaker: "Add a note-taker",
   addNoteTakerFailed: "Couldn't add them.",
   startFailed: "Couldn't start the minutes",
-  draftFailed: "Couldn't draft the minutes",
-  draftAgain: "Draft again",
   /** The note-taker's own draft, written or drafted, not posted. */
-  draftRow: DRAFT_NOT_POSTED,
+  draftRow: NOT_POSTED_YET,
   /** Whose minutes, when their name isn't known yet: "Someone is drafting". */
   someone: "Someone",
   /** The start failed because someone else started these minutes first. */
@@ -73,51 +72,39 @@ export const MINUTES_NOT_YET_COPY = {
   loading: "Loading the minutes",
 } as const;
 
-/** The one-page editor's words (3B6). */
+/** The words of minutes being written, where they are read (#9147). */
 export const MINUTES_PAGE_EDITOR_COPY = {
-  /** The same words as the event page's row for this draft. */
-  draftBadge: DRAFT_NOT_POSTED,
   /** Minutes this member may read but not change, opened by their address. */
   cantEdit: "You can't edit these minutes",
   cantEditBody:
     "Only whoever wrote them, or an officer who edits minutes, can change them.",
-  /** The head's type line, "Chapter meeting"; an Other type's own name stands alone. */
-  typeLine: (type: string) => `${type} meeting`,
   /** The phone's bar, under Draft. */
   draftShort: "Draft",
   savedAt: (time: string) => `Saved at ${time}`,
   saving: "Saving…",
   notSaved: "Not saved",
   post: "Post minutes",
+  /** The web header's, with room for one word. */
+  postShort: "Post",
   posting: "Posting…",
   save: "Save",
   cancel: "Cancel",
-  writtenByYou: "Written by you",
-  writtenBy: (name: string) => `Written by ${name}`,
-  /** Who posted them, when it was the reader: "Minutes posted by you at 10:05 PM". */
-  you: "you",
-  editedAt: (time: string) => `Edited at ${time}`,
-  inShort: "In short",
+  inShort: MINUTES_HEADINGS.inShort,
+  addLine: "Add a line",
   inShortPlaceholder: "A line every member reads first",
-  decisions: "Decisions",
+  decided: MINUTES_HEADINGS.decided,
   addDecision: "Add a decision",
   decisionPlaceholder: "What was decided",
   removeDecision: (n: number) => `Remove decision ${n}`,
-  tasks: "Tasks",
+  tasks: MINUTES_HEADINGS.tasks,
   addTask: "Add a task",
   taskPlaceholder: "What needs doing",
-  removeTask: (n: number) => `Remove task ${n}`,
-  nobody: "Nobody",
-  noDate: "No date",
-  /** A task's pickers and a decision's count, for a screen reader. */
-  who: "Who",
-  due: "Due",
   vote: "Vote count",
   /** A decision with no count, in its vote picker (others read `minutesVoteOutcome`). */
   noCount: "No count",
-  tabled: "Tabled",
-  announcements: "Announcements",
-  discussion: "Discussion",
+  tabled: MINUTES_HEADINGS.tabled,
+  announcements: MINUTES_HEADINGS.announcements,
+  discussion: MINUTES_HEADINGS.discussion,
   add: "Add",
   /** An empty section's Add, for a screen reader: "Add to Tabled". */
   addTo: (section: string) => `Add to ${section}`,
@@ -125,8 +112,6 @@ export const MINUTES_PAGE_EDITOR_COPY = {
   removeTabled: (n: number) => `Remove tabled item ${n}`,
   announcementsPlaceholder: "One announcement a line",
   discussionPlaceholder: "What was talked about",
-  /** Minutes with no meeting: Post waits for one. */
-  noMeeting: "No meeting",
   linkFirst: "Link a meeting first",
   gone: "These minutes aren't here",
   goneBody: "They were deleted, or they aren't shared with you.",
@@ -170,13 +155,20 @@ export const MINUTES_LINK_COPY = {
 export const MINUTES_READERS_COPY = {
   readers: "Readers",
   filedIn: "Filed in",
-  /** Filed in on a draft: the folder is picked as they post. */
-  filedInDraft: "Where they'll be filed when posted",
   /** Before the chapter has a Minutes folder: the first post makes one. */
   minutesFolder: "Minutes",
   everyone: "Everyone in the chapter",
   /** A list naming only tiers the rank rule keeps, which name nobody else. */
   onlyOfficers: "Officers only",
+  /** The line posted minutes end with, once it is known who can read them. */
+  everyoneReads: "Everyone in the chapter can read it.",
+  onlyOfficersRead: "Only officers can read it.",
+  theyRead: (names: string) => `${names} can read it.`,
+  /** The meeting invites only some of those the folder names. */
+  someRead: (count: number) =>
+    `${count.toLocaleString("en-US")} ${count === 1 ? "member" : "members"} can read it.`,
+  moreRoles: (first: string, more: number) =>
+    `${first} and ${more} other roles`,
   removedGroup: "A removed role",
   folderLine: "On the folder's list",
   alwaysLine: "Always can read",

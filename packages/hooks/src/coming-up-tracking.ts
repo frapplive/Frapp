@@ -1,4 +1,5 @@
 import { useMemo } from "react";
+import type { EventWhenFields } from "@repo/formatting";
 import {
   EVENT_CREATE_PERMISSIONS,
   canAll,
@@ -15,9 +16,15 @@ import { useCurrentChapter } from "./use-chapters";
 import { usePermissionList } from "./use-user";
 import { useCanManageTasks } from "./use-meetings";
 
+/** An event a date can be matched to, with what its ticket says. */
+export type ComingUpEvent = ComingUpEventCandidate & {
+  event_type_id: string | null;
+  when: EventWhenFields;
+};
+
 /**
  * What already tracks each of a minutes' Coming up dates (#5672), for both
- * apps' date tiles: the event on that day and the tasks made for it, read
+ * apps' tickets: the event on that day and the tasks made for it, read
  * from the events and tasks the viewer can already open, and what the
  * viewer may make from a date. Nothing is read while the minutes have no
  * dates.
@@ -25,10 +32,7 @@ import { useCanManageTasks } from "./use-meetings";
 export function useComingUpTracking(
   dates: readonly { date: string; text: string }[],
 ): {
-  tracking: ComingUpDateTracking<
-    ComingUpEventCandidate,
-    ComingUpTaskCandidate
-  >[];
+  tracking: ComingUpDateTracking<ComingUpEvent, ComingUpTaskCandidate>[];
   /**
    * The event and task create routes' own checks, module and grants, as the
    * quick actions gate them, so the menu never offers a form whose save is
@@ -76,14 +80,23 @@ export function useComingUpTracking(
  * The rows a date can be matched to, from reads typed loosely; a row missing
  * a field is skipped rather than trusted. Exported for its spec.
  */
-export function readComingUpEvents(rows: unknown): ComingUpEventCandidate[] {
+export function readComingUpEvents(rows: unknown): ComingUpEvent[] {
   if (!Array.isArray(rows)) return [];
   return rows.flatMap((row: unknown) => {
     const r = (row ?? {}) as Record<string, unknown>;
     return typeof r.id === "string" &&
       typeof r.name === "string" &&
       typeof r.start_time === "string"
-      ? [{ id: r.id, name: r.name, start_time: r.start_time }]
+      ? [
+          {
+            id: r.id,
+            name: r.name,
+            start_time: r.start_time,
+            event_type_id:
+              typeof r.event_type_id === "string" ? r.event_type_id : null,
+            when: r,
+          },
+        ]
       : [];
   });
 }

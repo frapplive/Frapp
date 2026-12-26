@@ -26,8 +26,8 @@ import { PickerPill, type PickerSize } from "../ui/picker";
  * Who an action item or a suggested task is for, as a chip that opens the
  * people finder right under itself (cutover 3B7, #7289; #7976): one member,
  * several, or everyone the meeting invites, each ticked in place, so a pick
- * never wipes the others. The draft's Tasks tab, the one-page editor and
- * the suggested-task card all draw it; web's twin is
+ * never wipes the others. The page a draft is written on and the
+ * suggested-task card draw it; web's twin is
  * `apps/web/frapp/events/action-item-who.tsx`, with the same props. What a
  * tick does is `toggleActionItemWho` (`@repo/validation`), which web reads
  * too. The suggested-task card's chip also offers the chapter's tiers,

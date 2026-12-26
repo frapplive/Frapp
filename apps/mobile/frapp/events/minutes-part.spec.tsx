@@ -1,6 +1,11 @@
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { MinutesPartPage } from "@repo/hooks/event-minutes";
+import type {
+  EventMinutes,
+  MinutesPartPage,
+  MinutesPeople,
+} from "@repo/hooks/event-minutes";
+import type { EventPage } from "@repo/hooks/event-page";
 
 /**
  * A part of a meeting's minutes on its own phone screen (#7287), web's
@@ -13,6 +18,9 @@ const state = vi.hoisted(() => ({
   meetingPage: { status: "loading" } as MinutesPartPage,
   elsewhere: null as unknown,
   replace: vi.fn(),
+  /** The meeting's own event, for its agenda and who came. */
+  event: { status: "loading" } as EventPage,
+  people: null as MinutesPeople | null,
 }));
 
 vi.mock("react-native", async () => {
@@ -25,7 +33,38 @@ vi.mock("@/frapp/face-paint", () => ({
 vi.mock("expo-router", () => ({
   useRouter: () => ({ back: vi.fn(), push: vi.fn(), replace: state.replace }),
 }));
-vi.mock("@repo/hooks/event-minutes", () => ({
+// What each draws is its own spec's: here, which one the page is.
+vi.mock("./event-agenda", async () => {
+  const { Text } = await import("react-native");
+  return {
+    useEventAgendaHere: () => ({}),
+    AgendaTabPanel: () => <Text>The agenda</Text>,
+  };
+});
+vi.mock("./take-attendance", async () => {
+  const { Text } = await import("react-native");
+  return { AttendanceMarking: () => <Text>Marking attendance</Text> };
+});
+vi.mock("./event-people", async () => {
+  const { Text } = await import("react-native");
+  return { EventPeople: () => <Text>Everyone invited</Text> };
+});
+vi.mock("../minutes/minutes-tasks", async () => {
+  const { Text } = await import("react-native");
+  return {
+    MinutesTasks: ({ meetingId }: { meetingId: string }) => (
+      <Text>{`Tasks of ${meetingId}`}</Text>
+    ),
+  };
+});
+vi.mock("@repo/hooks/event-page", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/event-page")>()),
+  useEventPage: () => state.event,
+}));
+vi.mock("@repo/hooks/event-minutes", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/event-minutes")>()),
+  useEventMinutes: (): EventMinutes => ({ status: "none" }),
+  useMinutesPeople: () => state.people,
   useMinutesPart: () => state.page,
   useMeetingMinutesPart: () => ({
     page: state.meetingPage,
@@ -48,7 +87,11 @@ vi.mock("@repo/hooks", async () => {
   };
 });
 
-import { MINUTES_PAGE_COPY, transcriptTurns } from "@repo/validation";
+import {
+  MINUTES_PAGE_COPY,
+  transcriptTurns,
+  type MinutesPart,
+} from "@repo/validation";
 import { MinutesPartScreen } from "@/frapp/events/minutes-part";
 import { Chip } from "@/frapp/ui/chip";
 import { Face } from "@/frapp/ui/face";
@@ -62,6 +105,7 @@ type Ready = Extract<MinutesPartPage, { status: "ready" }>;
 function ready(body: Ready["body"], title = "Transcript"): Ready {
   return {
     status: "ready",
+    meetingId: "m1",
     title,
     subtitle: "Chapter · Sunday, November 29 · 3 voices",
     eventName: "Chapter",
@@ -81,17 +125,19 @@ describe("a part of the minutes on the phone", () => {
   let tree: ReactTestRenderer | undefined;
   beforeEach(() => {
     state.page = { status: "loading" };
+    state.event = { status: "loading" };
+    state.people = null;
   });
   afterEach(() => {
     act(() => tree?.unmount());
     tree = undefined;
   });
 
-  const draw = async () => {
+  const draw = async (part: MinutesPart = "transcript") => {
     await act(async () => {
       tree = create(
         <FrappUi>
-          <MinutesPartScreen eventId="e1" part="transcript" />
+          <MinutesPartScreen eventId="e1" part={part} />
         </FrappUi>,
       );
     });
@@ -201,6 +247,76 @@ describe("a part of the minutes on the phone", () => {
     state.page = ready({ kind: "lines", lines: [] }, "Announcements");
     await draw();
     expect(bar().search ?? null).toBeNull();
+  });
+
+  it("lists the meeting's tasks on their own page", async () => {
+    state.page = ready(
+      { kind: "tasks", tasks: { status: "loading" } } as Ready["body"],
+      "Tasks",
+    );
+    await draw("tasks");
+    expect(screenText(tree!)).toContain("Tasks of m1");
+  });
+
+  const event = (attendanceAction: string | null = null) =>
+    ({
+      status: "ready",
+      event: { id: "e1", name: "Chapter" },
+      attendanceAction,
+    }) as Extract<EventPage, { status: "ready" }>;
+
+  it("draws the event's agenda, under its name", async () => {
+    state.event = event();
+    await draw("agenda");
+    const text = screenText(tree!);
+    expect(text).toContain("Agenda");
+    expect(text).toContain("Chapter");
+    expect(text).toContain("The agenda");
+  });
+
+  it("lists who didn't come, then who did, else everyone invited", async () => {
+    state.event = event();
+    state.people = {
+      status: "ready",
+      missed: [
+        { userId: "c", name: "Name c", avatarUrl: null, status: "excused" },
+      ],
+      came: [
+        { userId: "a", name: "Name a", avatarUrl: null, status: "here" },
+        { userId: "b", name: "Name b", avatarUrl: null, status: "late" },
+      ],
+    };
+    await draw("people");
+    const lines = screenText(tree!).split("\n");
+    expect(lines.indexOf(MINUTES_PAGE_COPY.people.didntCome)).toBeGreaterThan(
+      -1,
+    );
+    expect(lines.indexOf(MINUTES_PAGE_COPY.people.didntCome)).toBeLessThan(
+      lines.indexOf(MINUTES_PAGE_COPY.people.came),
+    );
+    expect(lines).toContain("Name b");
+    act(() => tree!.unmount());
+    // Attendance is hidden from this reader.
+    state.people = null;
+    await draw("people");
+    expect(screenText(tree!)).toContain("Everyone invited");
+  });
+
+  it("marks attendance there for whoever takes it", async () => {
+    state.event = event("Edit attendance");
+    await draw("people");
+    expect(screenText(tree!)).toContain("Marking attendance");
+  });
+
+  it("has no agenda or people for minutes with no event", async () => {
+    await act(async () => {
+      tree = create(
+        <FrappUi>
+          <MinutesPartScreen meetingId="m1" part="people" />
+        </FrappUi>,
+      );
+    });
+    expect(screenText(tree!)).toContain(MINUTES_PAGE_COPY.partGone);
   });
 
   it("says when the part isn't there", async () => {

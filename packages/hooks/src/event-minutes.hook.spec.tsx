@@ -1,12 +1,12 @@
 /**
  * `useEventMinutes` and `useMinutesPart` (3B2, 3B4 and 3B7, #7280, #7287
  * and #7289): an event's posted minutes as its page lays them out, the
- * reader's own draft under the same tabs, and nothing for an event with none
- * or with someone else's draft, so it keeps the no-tabs body (R15).
+ * reader's own draft to be written there, and nothing for an event with none
+ * or with someone else's draft.
  */
 import { act, renderHook } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { EMPTY_MEETING_CONTENT, MINUTES_NOT_YET_COPY } from "@repo/validation";
+import { EMPTY_MEETING_CONTENT } from "@repo/validation";
 import {
   useEventMinutes,
   useEventMinutesComing,
@@ -31,11 +31,9 @@ const state = vi.hoisted(() => ({
   draftingPending: false,
   update: vi.fn(),
   canManageTasks: false,
+  canCreateEvents: false,
   chatOnly: false,
 }));
-
-/** Stored minutes are read through their schema, which takes ids as UUIDs. */
-const TESS_ID = "11111111-1111-4111-8111-111111111111";
 
 const query = (data: unknown, error: unknown = null) => ({
   data,
@@ -68,7 +66,16 @@ vi.mock("./use-chapters", () => ({
   useCurrentChapter: () => query(state.chapterRead ? { id: "c1" } : undefined),
 }));
 vi.mock("./coming-up-tracking", () => ({
-  useComingUpTracking: () => ({ tracking: state.tracking }),
+  useComingUpTracking: () => ({
+    tracking: state.tracking,
+    canCreateEvents: state.canCreateEvents,
+    ready: true,
+  }),
+}));
+vi.mock("./use-event-types", () => ({
+  useEventTypeColours: () => ({
+    colourOf: (id: string | null) => (id === "social" ? "coral" : "plain"),
+  }),
 }));
 vi.mock("./use-meetings", () => ({
   useMeetings: (options: { enabled?: boolean }) => {
@@ -153,13 +160,21 @@ function meeting(fields: Record<string, unknown> = {}) {
 beforeEach(() => {
   state.chatOnly = false;
   state.canManageTasks = false;
+  state.canCreateEvents = false;
   state.list = [{ id: "m1", status: "posted" }];
   state.listError = null;
   state.meeting = meeting();
   state.meetingError = null;
   state.marks = [];
   state.tracking = [
-    { event: { id: "e2" }, tasks: [] },
+    {
+      event: {
+        id: "e2",
+        event_type_id: "social",
+        when: { start_time: new Date(2026, 11, 4, 19).toISOString() },
+      },
+      tasks: [],
+    },
     { event: null, tasks: [] },
   ];
   state.on = true;
@@ -176,6 +191,7 @@ describe("useEventMinutes", () => {
     state.list = [];
     expect(renderHook(() => useEventMinutes("e1")).result.current).toEqual({
       status: "none",
+      reading: false,
     });
     // Someone else's draft is theirs until it posts.
     state.list = [{ id: "m1", status: "draft", created_by: "poster" }];
@@ -223,7 +239,7 @@ describe("useEventMinutes", () => {
       renderHook(() => useEventMinutes("e1")).result.current,
     ).toMatchObject({
       status: "posted",
-      postedLine: MINUTES_NOT_YET_COPY.draftRow,
+      canAdd: false,
     });
     state.meeting = {
       ...state.meeting,
@@ -234,7 +250,7 @@ describe("useEventMinutes", () => {
     );
   });
 
-  it("lays out the reader's own draft under the tabs, its action items by who (3B7)", () => {
+  it("is the reader's own draft to write, with what of it is only read (3B7)", () => {
     state.list = [{ id: "m1", status: "draft", created_by: "me" }];
     state.meeting = meeting({
       status: "draft",
@@ -242,56 +258,29 @@ describe("useEventMinutes", () => {
       posted_at: null,
       posted_by: null,
       updated_at: "2026-11-29T22:00:00.000Z",
-      content: {
-        ...meeting().content,
-        action_items: [
-          {
-            text: "Order chairs",
-            owner_user_id: TESS_ID,
-            due_date: "2026-12-11",
-          },
-          { text: "Ask about a washer", owner_user_id: null, due_date: null },
-          {
-            text: "Submit your housing form",
-            owner_user_id: null,
-            due_date: null,
-            audience: "invited",
-          },
-        ],
-      },
+      transcript: "Speaker 1: Hello.",
+      sections: [...meeting().sections, "officer_reports"],
+      content: { ...meeting().content, officer_reports: "On budget." },
     });
-    const { result } = renderHook(() => useEventMinutes("e1"));
+    const { result, rerender } = renderHook(() => useEventMinutes("e1"));
     const minutes = result.current;
     if (minutes.status !== "draft") throw new Error(minutes.status);
-    expect(minutes.tabs).toEqual(["summary", "notes", "tasks", "people"]);
-    expect(minutes.summary.yours).toEqual([]);
-    // Read only: a draft offers no event from Coming up.
-    expect(minutes.summary.comingUp.map((row) => row.eventId)).toEqual([
-      null,
-      null,
+    // Announcements and Discussion are written on the page, so neither is a
+    // row that opens.
+    expect(minutes.parts.map((row) => row.part)).toEqual([
+      "officer_reports",
+      "transcript",
     ]);
-    expect(minutes.notes.decisions).toHaveLength(2);
-    expect(minutes.tasks.named.map((row) => row.title)).toEqual([
-      "Order chairs",
-      "Submit your housing form",
-    ]);
-    expect(minutes.tasks.named[1]?.whoLabel).toBe("Everyone invited");
-    expect(minutes.tasks.nobody.map((row) => row.title)).toEqual([
-      "Ask about a washer",
-    ]);
-
-    // A name set on the tab shows at once, through the editor's draft.
-    act(() => {
-      const items = minutes.editor.draft.content.action_items.map(
-        (item, index) =>
-          index === 1 ? { ...item, owner_user_id: TESS_ID } : item,
-      );
-      minutes.editor.edit({ action_items: items });
-    });
+    act(() => minutes.editor.edit({ tldr: "- We met" }));
     const after = result.current;
     if (after.status !== "draft") throw new Error(after.status);
-    expect(after.tasks.nobody).toEqual([]);
-    expect(after.tasks.named.map((row) => row.index)).toEqual([0, 1, 2]);
+    expect(after.editor.draft.content.tldr).toBe("- We met");
+
+    // Cleared and saved empty, it stays to be written: the start card never
+    // takes the page from under whoever is typing.
+    state.meeting = { ...state.meeting, content: EMPTY_MEETING_CONTENT };
+    rerender();
+    expect(result.current.status).toBe("draft");
   });
 
   it("reads a draft nobody here may edit as none", () => {
@@ -338,49 +327,80 @@ describe("useEventMinutes", () => {
     ];
     const answer = renderHook(() => useEventMinutes("e1")).result.current;
     if (answer.status !== "posted") throw new Error(answer.status);
-    expect(answer.tabs).toEqual(["summary", "notes", "tasks", "people"]);
     // Tasks are built from the marks once they are read.
     if (answer.tasks.status !== "ready") throw new Error(answer.tasks.status);
     expect(
       answer.tasks.open.map((row) => [row.index, row.status, row.taskId]),
     ).toEqual([[1, "overdue", "t1"]]);
-    expect(answer.postedLine).toMatch(/^Minutes posted by Elias Brandt at \d/);
+    expect(answer.writtenBy).toBe("Written by Elias Brandt.");
     // Only the reader's own, with where its task stands.
-    expect(answer.summary.yours).toEqual([
+    expect(answer.yours).toEqual([
       {
         index: 1,
         title: "Submit your housing form",
-        meta: "Overdue",
+        line: "Overdue",
         status: "overdue",
         taskId: "t1",
       },
     ]);
-    expect(answer.summary.inShort).toEqual({
+    expect(answer.inShort).toEqual({
       heading: "In short",
       lines: ["Housing forms are due Thursday", "Formal moves to February 20"],
     });
-    expect(
-      answer.summary.comingUp.map((row) => [row.day, row.eventId]),
-    ).toEqual([
-      ["Friday, December 4", "e2"],
-      ["Wednesday, December 9", null],
+    // One on the calendar says its own time in its type's color; the other
+    // is plain, with its weekday.
+    expect(answer.comingUp).toEqual([
+      {
+        date: "2026-12-04",
+        title: "Power Point Night",
+        day: { month: "Dec", date: "4" },
+        line: "Friday at 7:00 PM",
+        color: "coral",
+        eventId: "e2",
+      },
+      {
+        date: "2026-12-09",
+        title: "Composite retake",
+        day: { month: "Dec", date: "9" },
+        line: "Wednesday",
+        color: "plain",
+        eventId: null,
+      },
     ]);
-    expect(answer.notes.decisions).toEqual([
+    expect(answer.decisions).toEqual([
       {
         title: "Three people on each kitchen crew",
-        vote: "Passed 31 to 5",
         text: "Each kitchen crew has three people from the spring.",
+        outcome: "passed",
+        vote: { words: "Passed 31 to 5", share: 31 / 36 },
       },
-      { title: "Formal moves to February 20", vote: "", text: null },
+      {
+        title: "Formal moves to February 20",
+        text: null,
+        // Nobody counted, so nothing says which way it went.
+        outcome: "decided",
+        vote: null,
+      },
     ]);
-    expect(answer.notes.tabled).toEqual([{ text: "Parking spots", from: "" }]);
-    expect(answer.notes.parts).toEqual([
+    expect(answer.tabled).toEqual([{ text: "Parking spots", from: "" }]);
+    expect(answer.parts).toEqual([
+      { part: "tasks", label: "Tasks", count: "2" },
       { part: "announcements", label: "Announcements", count: "2" },
       { part: "discussion_log", label: "Discussion", count: "2 topics" },
     ]);
   });
 
-  it("offers the Not tasks rows to a reader who may give tasks, and to nobody else (#6062)", () => {
+  it("offers Add on its dates only to whoever may make events", () => {
+    const canAdd = () => {
+      const answer = renderHook(() => useEventMinutes("e1")).result.current;
+      return answer.status === "posted" && answer.canAdd;
+    };
+    expect(canAdd()).toBe(false);
+    state.canCreateEvents = true;
+    expect(canAdd()).toBe(true);
+  });
+
+  it("offers the Not tasks yet rows to a reader who may give tasks, and to nobody else (#6062)", () => {
     state.marks = [];
     const makeable = () => {
       const answer = renderHook(() => useEventMinutes("e1")).result.current;
@@ -403,7 +423,7 @@ describe("useEventMinutes", () => {
     const answer = renderHook(() => useEventMinutes("e1")).result.current;
     if (answer.status !== "posted") throw new Error(answer.status);
     expect(answer.canEdit).toBe(true);
-    expect(answer.notes.parts.at(-1)).toEqual({
+    expect(answer.parts.at(-1)).toEqual({
       part: "transcript",
       label: "Transcript",
       count: null,
@@ -427,22 +447,20 @@ describe("useEventMinutes", () => {
     });
     const answer = renderHook(() => useEventMinutes("e1")).result.current;
     if (answer.status !== "posted") throw new Error(answer.status);
-    expect(
-      answer.notes.parts.find((row) => row.part === "discussion_log"),
-    ).toEqual({
+    expect(answer.parts.find((row) => row.part === "discussion_log")).toEqual({
       part: "discussion_log",
       label: "Discussion",
       count: null,
     });
   });
 
-  it("words the head for minutes posted on a later day", () => {
-    state.meeting = meeting({ posted_at: "2026-11-30T12:00:00Z" });
+  it("says a chat only chapter's draft is one, at its end", () => {
+    state.chatOnly = true;
+    state.list = [{ id: "m1", status: "draft", created_by: "me" }];
+    state.meeting = meeting({ status: "draft", created_by: "poster" });
     const answer = renderHook(() => useEventMinutes("e1")).result.current;
     if (answer.status !== "posted") throw new Error(answer.status);
-    expect(answer.postedLine).toBe(
-      "Minutes posted by Elias Brandt on Monday, November 30",
-    );
+    expect(answer.writtenBy).toBe("Draft, written by Elias Brandt.");
   });
 });
 
@@ -478,7 +496,7 @@ describe("useEventMinutesComing (#7607)", () => {
     expect(page().result.current).toBe(false);
   });
 
-  it("never takes the tabs back once drawn, so minutes posted meanwhile don't", () => {
+  it("never takes the page back once drawn, so minutes posted meanwhile don't", () => {
     state.list = [];
     state.firstTry = true;
     const { result, rerender } = page();
@@ -538,6 +556,16 @@ describe("useMinutesPart", () => {
     expect(page.body.speakers.get(speaker)?.userId).toBe("poster");
   });
 
+  it("opens Tasks with every action item", () => {
+    const page = renderHook(() => useMinutesPart("e1", "tasks")).result.current;
+    if (page.status !== "ready" || page.body.kind !== "tasks") {
+      throw new Error("not the tasks");
+    }
+    expect(page.title).toBe("Tasks");
+    expect(page.meetingId).toBe("m1");
+    expect(page.body.tasks).toMatchObject({ status: "ready", total: 2 });
+  });
+
   it("is gone for a part these minutes don't hold", () => {
     expect(
       renderHook(() => useMinutesPart("e1", "old_business")).result.current,
@@ -549,15 +577,14 @@ describe("useMinutesPart", () => {
 });
 
 describe("useMeetingMinutes (#7809)", () => {
-  it("reads posted minutes with no event under their own title, as the event page's tabs", () => {
+  it("reads posted minutes with no event as the event page does", () => {
     state.meeting = meeting({ event_id: null, event_name: "Retreat planning" });
     const read = renderHook(() => useMeetingMinutes("m1")).result.current;
     expect(read.status).toBe("posted");
     if (read.status !== "posted") return;
-    expect(read.title).toMatch(/^Retreat planning · /);
-    expect(read.postedLine).toContain("Elias Brandt");
-    expect(read.summary.inShort?.lines.length).toBeGreaterThan(0);
-    expect(read.tabs).toContain("notes");
+    expect(read.meeting.event_name).toBe("Retreat planning");
+    expect(read.writtenBy).toContain("Elias Brandt");
+    expect(read.inShort?.lines.length).toBeGreaterThan(0);
   });
 
   it("sends minutes with an event, or a draft, elsewhere", () => {

@@ -1,18 +1,18 @@
 import { Text, View } from "react-native";
-import Svg, { Path } from "react-native-svg";
 import { TickBox } from "../box/box.phone";
 import { Details } from "../detail/detail.phone";
+import { Glyph } from "../glyph/glyph.phone";
 import { Labels } from "../label/label.phone";
 import { phoneLook } from "../look/phone";
 import { Take } from "../take/take.phone";
 import { taskCardLook } from "./task-card.look";
 import {
-  GLYPHS,
   openedTaskPicks,
   taskCardPicks,
   type OpenedTaskProps,
   type TaskCardProps,
   type TaskStepProps,
+  type WrittenTaskProps,
 } from "./task-card.model";
 
 const ui = phoneLook(taskCardLook);
@@ -94,6 +94,28 @@ export function OpenedTask(props: OpenedTaskProps<At>) {
   );
 }
 
+/** A task still to be made, being written where it stands. */
+export function WrittenTask(props: WrittenTaskProps<At>) {
+  const { lead, title, line, menu, children } = props;
+  return (
+    <View {...ui("frame")}>
+      <View {...ui("stub")}>{lead}</View>
+      <View {...ui("written")}>
+        <View {...ui("room")}>
+          {typeof title === "string" ? (
+            <Text {...ui("title")}>{title}</Text>
+          ) : (
+            title(ui("title"))
+          )}
+          {line ? <Text {...ui("line")}>{line}</Text> : null}
+        </View>
+        {children ? <View {...ui("pills")}>{children}</View> : null}
+      </View>
+      {menu ? <View {...ui("writtenMenu")}>{menu}</View> : null}
+    </View>
+  );
+}
+
 /** One step of a task. What a press does is the caller's. */
 export function TaskStep(props: TaskStepProps<At>) {
   const { step, held, words, over, remove } = props;
@@ -101,7 +123,7 @@ export function TaskStep(props: TaskStepProps<At>) {
     <View {...ui("step", { step })}>
       <View {...ui("mark", { step, tick: held ? "held" : undefined })}>
         {step === "add" ? (
-          <Glyph line={GLYPHS.plus} />
+          <Glyph name="plus" tone="card" />
         ) : step === "bullet" ? (
           <View {...ui("bullet")} />
         ) : (
@@ -119,21 +141,7 @@ export function TaskStep(props: TaskStepProps<At>) {
         )}
       </View>
       {over}
-      {remove?.(<Glyph line={GLYPHS.cross} />)}
+      {remove?.(<Glyph name="cross" tone="card" />)}
     </View>
-  );
-}
-
-function Glyph({ line }: { line: string }) {
-  return (
-    <Svg viewBox={GLYPHS.view} {...ui("glyph")}>
-      <Path
-        d={line}
-        fill="none"
-        strokeWidth={GLYPHS.width}
-        strokeLinecap="round"
-        {...ui("pen")}
-      />
-    </Svg>
   );
 }

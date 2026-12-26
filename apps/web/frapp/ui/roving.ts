@@ -32,3 +32,24 @@ export function rovingTarget<T>(
   if (at === -1) return items[step === 1 ? 0 : items.length - 1];
   return items[(at + step + items.length) % items.length];
 }
+
+/**
+ * An arrow key, Home or End in a radio group moves the focus between its
+ * radios. The `data-value` of the one it moved to, or nothing for another key.
+ */
+export function movedToRadio(
+  event: KeyboardEvent<HTMLElement>,
+): string | undefined {
+  const radios = [
+    ...event.currentTarget.querySelectorAll<HTMLButtonElement>(
+      '[role="radio"]:not(:disabled)',
+    ),
+  ];
+  const at = radios.findIndex((radio) => radio === document.activeElement);
+  if (at === -1) return undefined;
+  const next = rovingTarget(event, radios, at);
+  if (!next) return undefined;
+  event.preventDefault();
+  next.focus();
+  return next.dataset.value;
+}

@@ -14346,6 +14346,18 @@ export interface components {
              * @description The type of the meeting's event. Null with no type, with no event, or for an event the caller can't see.
              */
             event_type_id: string | null;
+            /**
+             * @description How the meeting's event is timed. Null where `event_type_id` would be for want of an event.
+             * @enum {string|null}
+             */
+            event_timing: "timed" | "all_day" | "time_tbd" | null;
+            /**
+             * Format: date
+             * @description The first day of an event that is dated, not timed.
+             */
+            event_start_date: string | null;
+            /** Format: date */
+            event_end_date: string | null;
             /** @description Anything is in the minutes yet: a written section, someone’s notes, or a recording. Always true once posted. */
             started: boolean;
             /**
@@ -14532,6 +14544,8 @@ export interface components {
             groups: components["schemas"]["MinutesReaderGroupDto"][];
             /** @description How many members can read them. */
             total: number;
+            /** @description Someone the folder's list lets read can't, because the meeting doesn't invite them. */
+            leaves_out: boolean;
         };
         NewMeetingEventDto: {
             name: string;

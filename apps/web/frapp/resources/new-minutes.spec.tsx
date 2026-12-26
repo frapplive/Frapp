@@ -1,15 +1,16 @@
 import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { NEW_MINUTES_WORDS } from "@repo/hooks/new-minutes";
 import { MinutesStartError } from "@repo/hooks/start-minutes";
 import { NewMinutesPane } from "./new-minutes";
 
 /**
  * New minutes over Resources' Minutes folder (#7713): the recent meetings
- * newest first and No meeting, the likely one picked, Write minutes
- * starting them (`useStartMinutes`) and opening the one-page editor, a
- * meeting with minutes opening them, a start someone beat marking the row,
- * and Back.
+ * newest first as tickets, the likely one picked, Write minutes starting
+ * them (`useStartMinutes`) and opening the one-page editor, No meeting yet
+ * starting some with none, a meeting with minutes opening them, a start
+ * someone beat marking its ticket, and Back.
  */
 
 // Built from local parts so the days hold in any time zone.
@@ -39,6 +40,10 @@ vi.mock("@repo/hooks/use-events", async (importOriginal) => ({
     isFetching: false,
     refetch: vi.fn(),
   }),
+}));
+vi.mock("@repo/hooks/use-event-types", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-event-types")>()),
+  useEventTypeColours: () => ({ colourOf: () => "sky", settled: true }),
 }));
 vi.mock("@repo/hooks/use-meetings", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/use-meetings")>()),
@@ -91,25 +96,27 @@ afterEach(() => {
 const radios = () =>
   within(screen.getByRole("radiogroup", { name: "Which meeting?" })).getAllByRole("radio");
 
+const noMeeting = () => screen.getByRole("button", { name: NEW_MINUTES_WORDS.noMeeting });
+
 describe("NewMinutesPane", () => {
-  it("lists the recent meetings, newest first, then No meeting, the likely one picked", () => {
+  it("lists the recent meetings, newest first, the likely one picked, and No meeting yet under them", () => {
     render(<NewMinutesPane onBack={vi.fn()} />);
-    expect(radios().map((radio) => radio.textContent)).toEqual([
-      "Chapter meeting",
-      "Exec meeting",
-      "No meeting",
+    expect(
+      radios().map((radio) => [
+        radio.getAttribute("aria-label")?.split(",")[0],
+        radio.getAttribute("aria-checked"),
+      ]),
+    ).toEqual([
+      ["Chapter meeting", "true"],
+      ["Exec meeting", "false"],
     ]);
-    expect(screen.getByRole("radio", { name: "Chapter meeting" })).toHaveAttribute(
-      "aria-checked",
-      "true",
-    );
-    expect(screen.getByText("Link one later")).toBeInTheDocument();
+    expect(noMeeting()).toBeInTheDocument();
   });
 
   it("starts minutes on the picked meeting and opens the one-page editor", async () => {
     state.start.mockResolvedValue({ id: "m-new", eventName: "Exec meeting", existing: false });
     render(<NewMinutesPane onBack={vi.fn()} />);
-    await userEvent.click(screen.getByRole("radio", { name: "Exec meeting" }));
+    await userEvent.click(screen.getByRole("radio", { name: /^Exec meeting/ }));
     await userEvent.click(screen.getByRole("button", { name: "Write minutes" }));
     expect(state.start).toHaveBeenCalledWith({
       kind: "event",
@@ -118,26 +125,27 @@ describe("NewMinutesPane", () => {
     expect(state.replace).toHaveBeenCalledWith("/events?minutes=m-new");
   });
 
-  it("starts No meeting's minutes unlinked", async () => {
+  it("starts minutes with no meeting at once from its row, whatever is picked", async () => {
     state.start.mockResolvedValue({ id: "m-none", eventName: "Minutes", existing: false });
     render(<NewMinutesPane onBack={vi.fn()} />);
-    await userEvent.click(screen.getByRole("radio", { name: "No meeting" }));
-    await userEvent.click(screen.getByRole("button", { name: "Write minutes" }));
+    await userEvent.click(noMeeting());
     expect(state.start).toHaveBeenCalledWith({ kind: "none" });
     expect(state.replace).toHaveBeenCalledWith("/events?minutes=m-none");
   });
 
-  it("picks No meeting when every recent meeting has minutes, and opens those", async () => {
+  it("opens the minutes meetings already have, with none left to pick", async () => {
     state.meetings = [
       { id: "m-1", event_id: "e-chapter", status: "draft" },
       { id: "m-2", event_id: "e-exec", status: "posted" },
     ];
     render(<NewMinutesPane onBack={vi.fn()} />);
-    expect(screen.getByRole("radio", { name: "No meeting" })).toHaveAttribute(
-      "aria-checked",
-      "true",
+    expect(screen.queryByRole("radio")).toBeNull();
+    // Nothing is picked, so Write minutes waits.
+    await userEvent.click(screen.getByRole("button", { name: "Write minutes" }));
+    expect(state.start).not.toHaveBeenCalled();
+    await userEvent.click(
+      screen.getByRole("button", { name: NEW_MINUTES_WORDS.openLabel("Chapter meeting") }),
     );
-    await userEvent.click(screen.getByRole("radio", { name: "Chapter meeting" }));
     expect(state.replace).toHaveBeenCalledWith("/events?minutes=m-1");
     expect(state.start).not.toHaveBeenCalled();
   });

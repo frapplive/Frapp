@@ -13,22 +13,27 @@ import {
 } from "@repo/hooks";
 import { minutesEditorWebHref } from "@repo/validation";
 import { Button } from "../ui/button";
+import { MeetingPicks, PressedMeeting } from "../ui/day-ticket";
+import { PageName } from "../ui/page-name";
 import { Pane, PaneBody } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
-import { RadioGroup, RadioRow } from "../ui/row";
+import { Group, Row } from "../ui/row";
 import { LinkButton, SectionHeader } from "../ui/section-header";
-import { ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
+import { ErrorCard, Skeleton, SkeletonTicket } from "../ui/states";
+import { S } from "../ui/symbol";
 import { errorToast } from "../ui/toast";
 
 /**
- * New minutes over Resources' Minutes folder (#7713), at
+ * New minutes over Resources (#7713), at
  * `/documents?type=minutes&new=minutes`: where New's New minutes, today's
- * `/meetings?new=1` and Resources' header New minutes open it. The pane turns
- * into one list of the calendar's recent meetings and No meeting (Link one
- * later), the likely meeting already picked (`@repo/hooks/new-minutes`),
- * as Granola and Otter attach a note to the event it was taken in. Write
- * minutes starts them (`useStartMinutes`) and opens the one-page editor; a
- * meeting whose minutes this member can already read opens them instead.
+ * `/meetings?new=1` and Resources' header New minutes open it. The
+ * calendar's recent meetings as tickets, the likely one already picked
+ * (`useNewMinutes`, which the phone's
+ * `apps/mobile/frapp/minutes/new-minutes-screen.tsx` reads too), as Granola
+ * and Otter attach a note to the event it was taken in. Write minutes starts
+ * them and opens the editor in this pane's place; one whose minutes this
+ * member can already read has Open instead, and No meeting yet starts some
+ * with none.
  *
  * A pane, not a dialog: the list grows with Show older,
  * as Upload is a pane over the same place. `new` is a
@@ -39,87 +44,128 @@ export function NewMinutesPane({ onBack }: { onBack: () => void }) {
   const router = useRouter();
   const choices = useNewMinutes();
   const [older, setOlder] = useState(false);
-  const actions = useNewMinutesActions(choices, {
+  const { write, pick, starting, unmet } = useNewMinutesActions(choices, {
     onStarted: (id) => router.replace(minutesEditorWebHref(id)),
     onOpen: (opening) => router.replace(minutesOpeningWebHref(opening)),
     onFailed: (line) => errorToast({ line, track: "new-minutes: line" }),
   });
-
-  let body;
-  if (choices.failed) {
-    body = (
-      <ErrorCard
-        title={WORDS.cantLoad}
-        error={choices.error}
-        retrying={choices.retrying}
-        onRetry={choices.retry}
-      />
-    );
-  } else if (!choices.rows) {
-    body = (
-      <Skeleton label={WORDS.loading}>
-        <SkeletonRow lead="none" />
-        <SkeletonRow lead="none" />
-        <SkeletonRow lead="none" />
-      </Skeleton>
-    );
-  } else {
-    const shown = shownNewMinutesRows(choices.rows, choices.picked, older);
-    const hidden = choices.rows.length - shown.length;
-    body = (
-      <section className="fr:flex fr:shrink-0 fr:flex-col fr:gap-1">
-        <SectionHeader
-          title={WORDS.pick}
-          action={
-            hidden > 0 ? (
-              <LinkButton onClick={() => setOlder(true)}>
-                {WORDS.showOlder}
-              </LinkButton>
-            ) : undefined
-          }
-        />
-        <RadioGroup
-          label={WORDS.pick}
-          value={choices.picked}
-          onChange={actions.pick}
-        >
-          {shown.map((row) => (
-            <RadioRow
-              key={row.eventId}
-              value={row.eventId}
-              title={row.name}
-              meta={newMinutesRowMeta(row)}
-            />
-          ))}
-          <RadioRow
-            value={NO_MEETING}
-            title={WORDS.noMeeting}
-            meta={WORDS.noMeetingDetail}
-          />
-        </RadioGroup>
-      </section>
-    );
-  }
+  const { rows, picked, failed } = choices;
+  const shown = rows ? shownNewMinutesRows(rows, picked, older) : [];
+  const pickable = shown.filter((row) => !row.opening && !row.taken);
+  const anyPicked = pickable.some((row) => row.eventId === picked);
 
   return (
     <Pane aria-label={WORDS.heading}>
       <PaneHeader
         title={WORDS.heading}
         back={{ to: WORDS.backTo, onBack }}
-        compact
         action={
           <Button
             variant="main"
             size="small"
-            pending={actions.starting}
-            unmet={actions.unmet}
-            onClick={() => void actions.write()}
+            pending={starting}
+            unmet={unmet}
+            onClick={() => void write()}
           >
+            <S.edit aria-hidden="true" className="fr:size-icon-small" />
             {WORDS.write}
           </Button>
         }
       />
-      <PaneBody className="fr:gap-4">{body}</PaneBody>
+      <PaneBody>
+        <PageName title={WORDS.heading} />
+        {failed ? (
+          <ErrorCard
+            title={WORDS.cantLoad}
+            error={choices.error}
+            retrying={choices.retrying}
+            onRetry={choices.retry}
+          />
+        ) : !rows ? (
+          <Skeleton label={WORDS.loading} className={MEETINGS_CLASS}>
+            <SkeletonTicket />
+            <SkeletonTicket />
+            <SkeletonTicket />
+          </Skeleton>
+        ) : shown.length > 0 ? (
+          <section className={MEETINGS_CLASS}>
+            <SectionHeader
+              size="title"
+              title={WORDS.pick}
+              action={
+                shown.length < rows.length ? (
+                  <LinkButton onClick={() => setOlder(true)}>
+                    {WORDS.showOlder}
+                  </LinkButton>
+                ) : undefined
+              }
+            />
+            <MeetingPicks label={WORDS.pick} value={picked} onChange={pick}>
+              {shown.map((row) => {
+                const { eventId, name, day, color, opening, taken } = row;
+                const line = newMinutesRowMeta(row);
+                return (
+                  <PressedMeeting
+                    key={eventId}
+                    track="new-minutes: meeting"
+                    title={name}
+                    named={name}
+                    label={`${name}, ${line}`}
+                    day={day}
+                    line={line}
+                    color={color}
+                    pick={
+                      opening || taken
+                        ? undefined
+                        : {
+                            value: eventId,
+                            picked: eventId === picked,
+                            stop: anyPicked
+                              ? eventId === picked
+                              : row === pickable[0],
+                            onPick: () => pick(eventId),
+                          }
+                    }
+                    take={
+                      opening
+                        ? {
+                            word: WORDS.open,
+                            label: WORDS.openLabel(name),
+                            track: "new-minutes: open",
+                            unmet: null,
+                            pending: false,
+                            onPress: () => pick(eventId),
+                          }
+                        : null
+                    }
+                    quiet
+                    href={opening ? minutesOpeningWebHref(opening) : undefined}
+                    replace
+                  />
+                );
+              })}
+            </MeetingPicks>
+          </section>
+        ) : null}
+        {rows || failed ? (
+          <Group className="fr:max-w-ticket-column">
+            <Row
+              track="new-minutes: no meeting"
+              title={WORDS.noMeeting}
+              onOpen={() => void write(NO_MEETING)}
+              trailing={
+                <S.open
+                  aria-hidden="true"
+                  className="fr:size-icon fr:text-text-faint"
+                />
+              }
+            />
+          </Group>
+        ) : null}
+      </PaneBody>
     </Pane>
   );
 }
+
+const MEETINGS_CLASS =
+  "fr:flex fr:w-full fr:max-w-ticket-column fr:shrink-0 fr:flex-col fr:gap-2.5";

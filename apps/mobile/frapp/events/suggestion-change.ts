@@ -32,7 +32,7 @@ export function handedSuggestionChange(): SuggestionChange | null {
   return handed;
 }
 
-/** Make a task's form, opened on a Not tasks row of posted minutes (#6062). */
+/** Make a task's form, opened on a Not tasks yet row of posted minutes (#6062). */
 export type ActionItemTaskHandoff = {
   meetingId: string;
   row: Pick<MinutesTaskRow, "index" | "item">;
