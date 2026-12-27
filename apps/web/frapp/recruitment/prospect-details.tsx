@@ -2,7 +2,6 @@
 
 import { useState, type ReactNode } from "react";
 import {
-  RUSH_NEEDS_FOLLOW_UP,
   useMemberDisplayNames,
   type RushPipelineCandidate,
   type RushTag,
@@ -11,27 +10,23 @@ import { useCandidateForm } from "@repo/hooks/use-interest-form";
 import { RUSH_PROSPECT_WORDS as WORDS } from "@repo/hooks/rush-prospect";
 import {
   RUSH_RATING_STEPS,
-  rushProspectPickStage,
   rushSignUpRows,
   rushProspectSideRows,
-  useRushFollowUpNote,
-  useRushProspectFollowUp,
   useRushProspectOwner,
   useRushProspectRating,
   useRushProspectTags,
   useRushSignUpReferrer,
   useRushTagSearch,
-  type RushProspectFollowUpProps,
   type RushProspectOwnerProps,
   type RushProspectSideProps,
   type RushSignUpReferrer,
 } from "@repo/hooks/rush-prospect-side";
-import { RUSH_FOLLOW_UP_NOTE_MAX, RUSH_RATING_MAX } from "@repo/validation";
+import { RUSH_RATING_MAX } from "@repo/validation";
 import { Button } from "../ui/button";
 import { Chip } from "../ui/chip";
 import { cn } from "../ui/cn";
-import { DateField } from "../ui/date-field";
 import { Face } from "../ui/face";
+import { FactRow, Facts } from "../ui/fact-row";
 import { useFailureToast } from "../ui/failure-toast";
 import { TextField } from "../ui/field";
 import { FOCUS_CLASS } from "../ui/focus";
@@ -44,95 +39,41 @@ import { StatusSymbol } from "../ui/status-symbol";
 import { S } from "../ui/symbol";
 import { failed } from "./failed";
 
-export type ProspectSideProps = RushProspectSideProps;
-
 /**
- * A prospect's side column (R14Prospect, #6457 step 3G4): the rows a
- * recruiter works them by (Stage, Owner, Follow-up), what the chapter
- * thinks of them, their tags, and what they gave on the sign-up form. Each
- * row is changed in place and saved at once, as the legacy panel's are; a
- * control shows only to a role that may use it (`rushPipelineAccess`), and
- * only while a paid write is open (`writable`), else the row reads its value.
- * What shows and what each row writes is the phone's too
- * (`@repo/hooks/rush-prospect-side`). Marking the bid is the pane's
- * header's; Stage only reads "Bid given" or "Joined".
+ * Their details, at the foot of their page: whose they are, what you rate
+ * them, their tags, and what they gave on the sign-up form. Each is changed in
+ * place and saved at once; a control shows only to a role that may use it
+ * (`rushPipelineAccess`), and only while a paid write is open (`writable`),
+ * else its row reads its value. What shows and what each writes is the
+ * phone's too (`@repo/hooks/rush-prospect-side`).
  */
-export function ProspectSide(props: ProspectSideProps) {
-  const { candidate, stages, access, writable, onMove } = props;
+export function ProspectDetails(props: RushProspectSideProps) {
+  const { candidate, access, writable } = props;
   const view = rushProspectSideRows(props);
-  const name = candidate.display_name;
-
   return (
-    <div className="fr:flex fr:flex-col fr:gap-5">
-      <dl className="fr:m-0 fr:flex fr:flex-col fr:gap-1">
-        <PropertyRow label={WORDS.stage}>
-          {view.canMove ? (
-            <Picker
-              label={WORDS.stageOf(name)}
-              value={candidate.stage}
-              options={view.stageOptions}
-              onChange={(key) =>
-                rushProspectPickStage(candidate, stages, key, onMove)
-              }
+    <>
+      <section className={SECTION_CLASS}>
+        <SectionHeader size="title" title={WORDS.details} />
+        <Facts label={WORDS.details}>
+          <FactRow
+            label={WORDS.owner}
+            control={<OwnerValue {...view.owner} />}
+          />
+          {access.rate ? (
+            <FactRow
+              label={WORDS.yourRating}
+              control={<YourRating candidate={candidate} writable={writable} />}
             />
-          ) : (
-            <Value>{view.stage}</Value>
-          )}
-        </PropertyRow>
-        <PropertyRow label={WORDS.owner}>
-          <OwnerValue {...view.owner} />
-        </PropertyRow>
-        {view.followUp ? (
-          <PropertyRow label={WORDS.followUp}>
-            <FollowUpValue {...view.followUp} />
-          </PropertyRow>
-        ) : null}
-      </dl>
-
-      {view.thinks ? (
-        <section className="fr:flex fr:flex-col fr:gap-1">
-          <SectionHeader title={WORDS.thinks} />
-          <dl className="fr:m-0 fr:flex fr:flex-col fr:gap-1">
-            {access.rate ? (
-              <PropertyRow label={WORDS.yourRating}>
-                <Rating candidate={candidate} writable={writable} />
-              </PropertyRow>
-            ) : null}
-            {view.results ? (
-              <PropertyRow label={WORDS.everyone}>
-                <Value>{view.results}</Value>
-              </PropertyRow>
-            ) : null}
-          </dl>
-        </section>
-      ) : null}
-
+          ) : null}
+        </Facts>
+      </section>
       <Tags {...view.tags} />
-
       <SignUpForm candidate={candidate} canAnswer={view.canAnswerReferrer} />
-    </div>
+    </>
   );
 }
 
-/** One property: its label in the muted column, its value beside it. */
-function PropertyRow({
-  label,
-  children,
-}: {
-  label: string;
-  children: ReactNode;
-}) {
-  return (
-    <div className="fr:flex fr:min-h-control-small fr:items-start fr:gap-3">
-      <dt className="fr:w-time-column fr:shrink-0 fr:pt-1.5 fr:break-words fr:text-meta fr:text-text-muted">
-        {label}
-      </dt>
-      <dd className="fr:m-0 fr:flex fr:min-w-0 fr:flex-1 fr:flex-col fr:items-start fr:justify-center fr:gap-1 fr:self-center">
-        {children}
-      </dd>
-    </div>
-  );
-}
+const SECTION_CLASS = "fr:flex fr:flex-col fr:gap-1.5";
 
 function Value({
   muted = false,
@@ -162,7 +103,7 @@ function OwnerValue(props: RushProspectOwnerProps) {
   const { candidate } = props;
   const owner = useRushProspectOwner(props);
   useFailureToast(owner.failure, {
-    track: "prospect-side: owner failed",
+    track: "prospect-details: owner failed",
     retry: owner.retry,
   });
 
@@ -184,6 +125,7 @@ function OwnerValue(props: RushProspectOwnerProps) {
         value={candidate.owner_id ?? null}
         placeholder={WORDS.noOwner}
         options={options}
+        says={() => owner.ownerWord ?? WORDS.noOwner}
         onChange={owner.pick}
       />
     );
@@ -201,7 +143,7 @@ function OwnerValue(props: RushProspectOwnerProps) {
         )}
         {only ? (
           <Button
-            track="prospect-side: only word"
+            track="prospect-details: only word"
             size="small"
             pending={owner.pending}
             onClick={() => owner.save(only)}
@@ -216,106 +158,10 @@ function OwnerValue(props: RushProspectOwnerProps) {
 }
 
 /**
- * The follow-up (`useRushProspectFollowUp`): what to do is saved on Enter
- * or on leaving the field, and Escape puts it back.
- */
-function FollowUpValue(props: RushProspectFollowUpProps) {
-  const { candidate, canEdit, stale, today } = props;
-  const followUp = useRushProspectFollowUp({ ...props, failed });
-  useFailureToast(followUp.failure, {
-    track: "prospect-side: follow-up failed",
-    retry: followUp.retry,
-  });
-  const { on, forWhom } = followUp;
-
-  if (!canEdit) {
-    return on ? (
-      <>
-        <Value>{followUp.line}</Value>
-        {forWhom ? <Value muted>{forWhom}</Value> : null}
-      </>
-    ) : (
-      <span className="fr:flex fr:items-center fr:gap-1">
-        <Value muted>{WORDS.none}</Value>
-        {stale ? (
-          <StatusSymbol status="waiting" word={RUSH_NEEDS_FOLLOW_UP} />
-        ) : null}
-      </span>
-    );
-  }
-
-  return (
-    <>
-      <span className="fr:flex fr:min-w-0 fr:items-center fr:gap-1">
-        <DateField
-          label={WORDS.followUp}
-          value={on}
-          placeholder={WORDS.pickDay}
-          min={today}
-          max={followUp.max}
-          onChange={followUp.saveDay}
-        />
-        {on ? (
-          <IconButton
-            size="small"
-            label={WORDS.clearFollowUp}
-            disabled={followUp.clearing}
-            onClick={followUp.clear}
-          >
-            <S.close aria-hidden="true" />
-          </IconButton>
-        ) : stale ? (
-          <StatusSymbol status="waiting" word={RUSH_NEEDS_FOLLOW_UP} />
-        ) : null}
-      </span>
-      {on ? (
-        <FollowUpNote
-          key={followUp.noteKey}
-          saved={candidate.follow_up_note ?? ""}
-          onSave={followUp.saveNote}
-        />
-      ) : null}
-      {forWhom && on ? <Value muted>{forWhom}</Value> : null}
-    </>
-  );
-}
-
-function FollowUpNote({
-  saved,
-  onSave,
-}: {
-  saved: string;
-  onSave: (note: string) => void;
-}) {
-  const note = useRushFollowUpNote(saved, onSave);
-  return (
-    <TextField
-      size="base"
-      aria-label={WORDS.whatToDo}
-      placeholder={WORDS.whatToDo}
-      value={note.typed}
-      maxLength={RUSH_FOLLOW_UP_NOTE_MAX}
-      autoComplete="off"
-      onChange={(event) => note.setTyped(event.target.value)}
-      onBlur={note.commit}
-      onKeyDown={(event) => {
-        if (event.key === "Enter") {
-          event.preventDefault();
-          note.commit();
-        } else if (event.key === "Escape") {
-          event.stopPropagation();
-          note.reset();
-        }
-      }}
-    />
-  );
-}
-
-/**
  * The viewer's own stars (`useRushProspectRating`): each star is its own
  * button named for what it sets, so a keyboard reaches every value.
  */
-function Rating({
+function YourRating({
   candidate,
   writable,
 }: {
@@ -347,7 +193,7 @@ function Rating({
             onClick={() => rate(step)}
             className={cn(
               "fr:grid fr:size-control-small fr:cursor-pointer fr:place-items-center fr:rounded-full fr:border-0 fr:bg-transparent fr:p-0 fr:transition-colors fr:hover:bg-fill-hover",
-              lit ? "fr:text-text" : "fr:text-text-faint",
+              lit ? "fr:text-accent-text" : "fr:text-text-faint",
               FOCUS_CLASS,
             )}
           >
@@ -387,8 +233,8 @@ function Tags({
   );
   if (shows.hidden) return null;
   return (
-    <section className="fr:flex fr:flex-col fr:gap-2">
-      <SectionHeader title={WORDS.tags} />
+    <section className={SECTION_CLASS}>
+      <SectionHeader size="title" title={WORDS.tags} />
       <div className="fr:flex fr:flex-wrap fr:items-center fr:gap-1.5">
         {applied.map((tag) => (
           <Chip
@@ -442,7 +288,7 @@ function TagAdder({
   });
   return (
     <Popover
-      track="prospect-side: tags"
+      track="prospect-details: tags"
       open={open}
       onOpenChange={(next) => {
         setOpen(next);
@@ -540,30 +386,36 @@ function SignUpForm({
     return null;
   } else {
     body = (
-      <dl className="fr:m-0 fr:flex fr:flex-col fr:gap-1">
-        {rushSignUpRows(form.data).map((row) => (
-          <PropertyRow key={row.key} label={row.label}>
-            {row.referrer ? (
-              <Referrer
-                candidateId={candidate.id}
-                referrer={row.referrer}
-                canAnswer={canAnswer}
-              />
-            ) : row.href ? (
-              <a href={row.href} className={LINK_CLASS}>
-                {row.value}
-              </a>
+      <Facts label={WORDS.fromForm}>
+        {rushSignUpRows(form.data).map(
+          ({ key, label, value, href, referrer }) =>
+            href ? (
+              <FactRow key={key} label={label} value={value} href={href} />
             ) : (
-              <Value>{row.value}</Value>
-            )}
-          </PropertyRow>
-        ))}
-      </dl>
+              <FactRow
+                key={key}
+                label={label}
+                control={
+                  referrer ? (
+                    <Referrer
+                      candidateId={candidate.id}
+                      referrer={referrer}
+                      canAnswer={canAnswer}
+                    />
+                  ) : (
+                    // All of it: an answer can be a paragraph.
+                    <Value>{value}</Value>
+                  )
+                }
+              />
+            ),
+        )}
+      </Facts>
     );
   }
   return (
-    <section className="fr:flex fr:flex-col fr:gap-1">
-      <SectionHeader title={WORDS.fromForm} />
+    <section className={SECTION_CLASS}>
+      <SectionHeader size="title" title={WORDS.fromForm} />
       {body}
     </section>
   );
@@ -588,7 +440,7 @@ function Referrer({
   const faces = useMemberDisplayNames();
   const answer = useRushSignUpReferrer(candidateId, failed);
   return (
-    <>
+    <div className="fr:min-w-0 fr:py-2">
       <span className="fr:flex fr:min-h-control-small fr:items-center fr:gap-2">
         <Face
           size="small"
@@ -607,7 +459,7 @@ function Referrer({
                 size="small"
                 label={WORDS.confirmReferrer(member.name)}
                 word={WORDS.confirm}
-                track="prospect-side: confirm referrer"
+                track="prospect-details: confirm referrer"
                 aria-disabled={answer.pending || undefined}
                 onClick={answer.confirm}
               >
@@ -618,7 +470,7 @@ function Referrer({
               size="small"
               label={WORDS.notReferrer(member.name)}
               word={WORDS.notThem}
-              track="prospect-side: not the referrer"
+              track="prospect-details: not the referrer"
               aria-disabled={answer.pending || undefined}
               onClick={answer.drop}
             >
@@ -632,11 +484,6 @@ function Referrer({
           {WORDS.typedReferrer(typed)}
         </span>
       ) : null}
-    </>
+    </div>
   );
 }
-
-const LINK_CLASS = cn(
-  "fr:min-w-0 fr:rounded-chip fr:text-label fr:break-words fr:text-text fr:underline fr:underline-offset-2",
-  FOCUS_CLASS,
-);

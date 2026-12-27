@@ -4,7 +4,7 @@ import type { RushContactKind, RushPipelineCandidate } from "@repo/hooks";
 import {
   RUSH_MORE_CONTACT_KINDS,
   RUSH_PROSPECT_WORDS as WORDS,
-  RUSH_QUICK_CONTACT_KINDS,
+  RUSH_QUICK_CONTACTS,
 } from "@repo/hooks/rush-prospect";
 import {
   RUSH_CONTACT_KIND_OPTIONS,
@@ -15,7 +15,7 @@ import {
   RUSH_CONTACT_KIND_PAST,
   RUSH_CONTACT_NOTE_MAX,
 } from "@repo/validation";
-import { color, space, text } from "@repo/theme/phone";
+import { color, size, space, text } from "@repo/theme/phone";
 import { Chip } from "../ui/chip";
 import { DateField } from "../ui/date-field";
 import { Field, TextArea } from "../ui/field";
@@ -24,13 +24,9 @@ import { Sheet } from "../ui/sheet";
 import type { SymbolName } from "../ui/symbol";
 import { failed } from "./failed";
 
-/**
- * Each kind's symbol. The phone's set has no telephone, so a call wears
- * the activity mark until `frapp/ui/symbol.tsx` gains one.
- */
 export const KIND_SYMBOLS: Record<RushContactKind, SymbolName> = {
   text: "chat",
-  call: "activity",
+  call: "phone",
   in_person: "people",
   social_dm: "message",
   email: "email",
@@ -39,8 +35,8 @@ export const KIND_SYMBOLS: Record<RushContactKind, SymbolName> = {
 
 /**
  * Log a contact (`rush:add`), web's `LogContact` on the phone: Texted,
- * Called and Met in person log that kind today with one press, as HubSpot's
- * Log call and Pipedrive's quick activity do; More ways opens the Log a
+ * Called and Met log that kind today with one press, as HubSpot's
+ * Log call and Pipedrive's quick activity do; More opens the Log a
  * contact sheet with the other kinds, and another day or a note. The
  * prospect's last contact shows it at once (`useLogRushContact` patches the
  * pipeline's prospect); no toast says it worked, only a refusal does.
@@ -64,13 +60,8 @@ export function LogContact({
       accessibilityLabel={WORDS.logContact}
       style={styles.row}
     >
-      <Text style={styles.rowLabel}>{WORDS.logContact}</Text>
-      {RUSH_QUICK_CONTACT_KINDS.map((kind) => (
-        <Chip
-          key={kind}
-          label={RUSH_CONTACT_KIND_PAST[kind]}
-          onPress={() => quick(kind)}
-        />
+      {RUSH_QUICK_CONTACTS.map(({ kind, label }) => (
+        <Chip key={kind} label={label} onPress={() => quick(kind)} />
       ))}
       <Chip label={WORDS.moreKinds} onPress={() => setOpen(true)} />
       {open ? (
@@ -168,8 +159,8 @@ const styles = StyleSheet.create({
     flexWrap: "wrap",
     alignItems: "center",
     gap: space[2],
+    paddingHorizontal: size.screenInset,
   },
-  rowLabel: { ...text("meta"), color: color.textMuted },
   sheet: { gap: space[3], paddingBottom: space[2] },
   chips: { flexDirection: "row", flexWrap: "wrap", gap: space[2] },
   section: { ...text("label", "semibold"), color: color.textMuted },

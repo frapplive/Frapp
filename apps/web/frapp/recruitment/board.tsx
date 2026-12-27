@@ -4,27 +4,27 @@ import { useRef, useState, type DragEvent, type ReactNode } from "react";
 import {
   rushBoardColumns,
   rushCandidatesByColumn,
-  rushCardLine,
-  rushCardMark,
   rushCardMoves,
   rushOpenColumns,
   rushPlacedByBid,
-  useMemberDisplayNames,
   RUSH_BOARD_WORDS,
   RUSH_MOVE_WORDS,
   type RushPipelineCandidate,
   type RushStage,
 } from "@repo/hooks";
+import { rushBoardLine, rushColumnColour } from "@repo/hooks/rush-people";
 import { RUSH_ACTION_WORDS } from "@repo/hooks/rush-prospect-actions";
-import { formatRushRatingAverage } from "@repo/validation";
+import { rushMayBeDuplicate } from "@repo/hooks/rush-work";
+import type { TicketColour } from "@repo/theme/paper";
+import { ProspectCard, StageDot } from "@repo/ui/web/prospect";
+import { faceInitials, STATUS_WORDS } from "@repo/validation";
 import { S } from "../ui/symbol";
 import { cn } from "../ui/cn";
 import { CircleButton } from "../ui/day-list";
-import { Face } from "../ui/face";
 import { FOCUS_CLASS } from "../ui/focus";
 import { ContextMenu, MoreMenu, type MenuEntry } from "../ui/menu";
-import { StarFigure } from "../ui/stars";
-import { StatusSymbol } from "../ui/status-symbol";
+import { PAPER_CLASS, PAPER_CURRENT_CLASS } from "../ui/paper";
+import { pressAttributes } from "../ui/press-name";
 import { useKeptScroll } from "../ui/use-kept-scroll";
 
 export type BoardProps = {
@@ -35,13 +35,12 @@ export type BoardProps = {
   shown: readonly RushPipelineCandidate[];
   /** The viewer may move prospects now (`rush:add`, and a paid write is open). */
   canMove: boolean;
-  /** The viewer sees star averages (`rush:view_results`). */
-  viewResults: boolean;
   staleDays: number;
   /** `YYYY-MM-DD` on this device. */
   today: string;
-  /** Opens a prospect beside the board. Left out, a card is not a button. */
-  onOpen?: (candidate: RushPipelineCandidate) => void;
+  /** The one open beside the board. */
+  openId: string | null;
+  onOpen: (candidate: RushPipelineCandidate) => void;
   /** Move into one of `stages` (`useRushMoveRequest().request`). */
   onMove: (
     candidate: RushPipelineCandidate,
@@ -58,10 +57,11 @@ export type BoardProps = {
 
 /**
  * Recruitment's board (R14Board, #7360): a column per working stage, in
- * order, each with its count, then Bid given while anyone is in it. Joined
- * and closed prospects are behind the header's "N joined" and "N closed", not
- * columns (R14's picked board), which open them as a list (3G2); a stage with
- * nobody in it keeps its column with a zero (R15Empty).
+ * order, each with its color and its count, then Bid given while anyone is in
+ * it, and everyone in one as a card in its color. Joined and closed prospects
+ * are behind the header's "N joined" and "N closed", which open them as a
+ * list (3G2); a stage with nobody in it keeps its column with a zero
+ * (R15Empty).
  *
  * A card drags to another column to move its stage, as a Pipedrive or Linear
  * card does, and the column it would land in lights while it is held over
@@ -75,9 +75,9 @@ export function Board({
   all,
   shown,
   canMove,
-  viewResults,
   staleDays,
   today,
+  openId,
   onOpen,
   onMove,
   canMarkJoined,
@@ -93,11 +93,11 @@ export function Board({
   const bidReadyId = columns.find(({ stages: [stage] }) =>
     Boolean(stage && stage.category === "bid_ready" && !stage.hidden),
   )?.id;
-  const faces = useMemberDisplayNames();
   // Held in a ref as well as state: a drop reads it in the same tick.
   const held = useRef<RushPipelineCandidate | null>(null);
   const [heldId, setHeldId] = useState<string | null>(null);
   const [over, setOver] = useState<string | null>(null);
+  const [menuOpenId, setMenuOpenId] = useState<string | null>(null);
 
   // Scrolled across to the same columns when it is gone back to (#8644).
   const box = useRef<HTMLDivElement>(null);
@@ -147,6 +147,7 @@ export function Board({
       {columns.map((column) => {
         const cards = byColumn.get(column.id) ?? [];
         const labelId = `recruitment-column-${column.id}`;
+        const colour = rushColumnColour(column);
         return (
           <section
             key={column.id}
@@ -180,8 +181,9 @@ export function Board({
             <div className="fr:flex fr:items-baseline fr:justify-between fr:gap-2 fr:px-1">
               <h2
                 id={labelId}
-                className="fr:m-0 fr:flex fr:min-w-0 fr:items-baseline fr:gap-2 fr:text-label"
+                className="fr:m-0 fr:flex fr:min-w-0 fr:items-center fr:gap-2 fr:text-body"
               >
+                <StageDot color={colour} />
                 <span className="fr:truncate fr:font-semibold">
                   {column.label}
                 </span>
@@ -194,15 +196,11 @@ export function Board({
             <ul className="fr:m-0 fr:flex fr:list-none fr:flex-col fr:gap-2 fr:p-0">
               {cards.map((candidate) => {
                 const entries: MenuEntry[] = [
-                  ...(onOpen
-                    ? [
-                        {
-                          label: RUSH_BOARD_WORDS.open,
-                          icon: <S.opens />,
-                          onSelect: () => onOpen(candidate),
-                        },
-                      ]
-                    : []),
+                  {
+                    label: RUSH_BOARD_WORDS.open,
+                    icon: <S.opens />,
+                    onSelect: () => onOpen(candidate),
+                  },
                   ...(canMove
                     ? rushCardMoves(candidate, stages).map(
                         (stage): MenuEntry => ({
@@ -214,94 +212,86 @@ export function Board({
                       )
                     : []),
                 ];
-                const draggable = canMove && !rushPlacedByBid(candidate);
-                const hasMenu = entries.length > 0;
-                const card = (
-                  <li
+                const rings = canMarkJoined(candidate);
+                const lit = menuOpenId === candidate.id;
+                const rightShown = rings || lit;
+                return (
+                  // A right click opens the same menu.
+                  <ContextMenu
                     key={candidate.id}
-                    // With no name button (no `onOpen`), the card itself
-                    // takes the focus, so a keyboard reaches its "..." and
-                    // Move to.
-                    tabIndex={hasMenu && !onOpen ? 0 : undefined}
-                    aria-label={
-                      hasMenu && !onOpen ? candidate.display_name : undefined
-                    }
-                    draggable={draggable}
-                    data-card={candidate.id}
-                    onDragStart={(event) => {
-                      held.current = candidate;
-                      setHeldId(candidate.id);
-                      event.dataTransfer?.setData("text/plain", candidate.id);
-                      if (event.dataTransfer) {
-                        event.dataTransfer.effectAllowed = "move";
-                      }
-                    }}
-                    onDragEnd={endDrag}
-                    className={cn(
-                      "fr:group fr:relative fr:rounded-tile fr:border fr:border-line fr:bg-raised fr:transition-opacity",
-                      draggable && "fr:cursor-grab fr:active:cursor-grabbing",
-                      heldId === candidate.id && "fr:opacity-disabled",
-                      FOCUS_CLASS,
-                    )}
+                    entries={entries}
+                    label={candidate.display_name}
                   >
-                    <Card
-                      candidate={candidate}
-                      ownerFace={
-                        candidate.owner_id ? (
-                          <Face
+                    <li
+                      draggable={canMove && !rushPlacedByBid(candidate)}
+                      data-card={candidate.id}
+                      onDragStart={(event) => {
+                        held.current = candidate;
+                        setHeldId(candidate.id);
+                        event.dataTransfer?.setData("text/plain", candidate.id);
+                        if (event.dataTransfer) {
+                          event.dataTransfer.effectAllowed = "move";
+                        }
+                      }}
+                      onDragEnd={endDrag}
+                      className={cn(
+                        "fr:group fr:relative fr:transition-opacity",
+                        heldId === candidate.id && "fr:opacity-disabled",
+                      )}
+                    >
+                      <Card
+                        candidate={candidate}
+                        colour={colour}
+                        rings={rings}
+                        staleDays={staleDays}
+                        today={today}
+                        current={candidate.id === openId}
+                        onOpen={() => onOpen(candidate)}
+                      />
+                      <div
+                        className={cn(
+                          "fr:absolute fr:inset-y-0 fr:right-1.5 fr:items-center fr:gap-0.5",
+                          // The ring always shows; without it, only the "...".
+                          rightShown
+                            ? "fr:flex"
+                            : "fr:hidden fr:group-hover:flex fr:group-focus-visible-within:flex",
+                        )}
+                      >
+                        <span
+                          className={cn(
+                            // Over the card's words, so it has a floor.
+                            "fr:rounded-button fr:bg-float",
+                            lit
+                              ? "fr:flex"
+                              : "fr:hidden fr:group-hover:flex fr:group-focus-visible-within:flex",
+                          )}
+                        >
+                          <MoreMenu
                             size="small"
-                            name={candidate.owner_name}
-                            src={faces.avatarFor(candidate.owner_id)}
-                            tint={faces.avatarTintFor(candidate.owner_id)}
+                            label={`${RUSH_BOARD_WORDS.more} ${candidate.display_name}`}
+                            entries={entries}
+                            onOpenChange={(open) =>
+                              setMenuOpenId((id) =>
+                                open
+                                  ? candidate.id
+                                  : id === candidate.id
+                                    ? null
+                                    : id,
+                              )
+                            }
                           />
-                        ) : (
-                          <span
-                            role="img"
-                            aria-label={RUSH_BOARD_WORDS.noOwner}
-                            className="fr:size-face-small fr:shrink-0 fr:rounded-full fr:border fr:border-dashed fr:border-line-strong"
-                          />
-                        )
-                      }
-                      // Once a bid is given, the average has done its work.
-                      viewResults={viewResults && column.kind === "stage"}
-                      ring={
-                        canMarkJoined(candidate) ? (
+                        </span>
+                        {rings ? (
                           <CircleButton
                             word={RUSH_ACTION_WORDS.joined}
                             label={`${RUSH_ACTION_WORDS.joined}: ${candidate.display_name}`}
                             track="board: mark joined"
                             onPress={() => markJoined(candidate)}
                           />
-                        ) : null
-                      }
-                      staleDays={staleDays}
-                      today={today}
-                      onOpen={onOpen ? () => onOpen(candidate) : undefined}
-                    />
-                    {/* Shown on hover, and once the card has the focus, so a
-                          keyboard tabs from the card to Move to. */}
-                    {hasMenu ? (
-                      <div className="fr:absolute fr:top-1 fr:right-1 fr:hidden fr:rounded-control fr:bg-raised fr:group-hover:flex fr:group-focus-visible-within:flex">
-                        <MoreMenu
-                          size="small"
-                          label={`${RUSH_BOARD_WORDS.more} ${candidate.display_name}`}
-                          entries={entries}
-                        />
+                        ) : null}
                       </div>
-                    ) : null}
-                  </li>
-                );
-                // A right click opens the same menu, when there is one.
-                return hasMenu ? (
-                  <ContextMenu
-                    key={candidate.id}
-                    entries={entries}
-                    label={candidate.display_name}
-                  >
-                    {card}
+                    </li>
                   </ContextMenu>
-                ) : (
-                  card
                 );
               })}
             </ul>
@@ -321,79 +311,64 @@ export function Board({
 }
 
 /**
- * One card (R14Board): the name with the owner's face (an empty circle for
- * nobody), then a quiet line and, at its end, the star average for whoever
- * sees results, the one status symbol (`rushCardMark`), and the ring that
- * marks someone given a bid joined.
+ * One card: what to do about them or how they stand, and whether somebody else
+ * may be them. Its "..." comes up over its end; the ring has a place there.
  */
 function Card({
   candidate,
-  ownerFace,
-  viewResults,
-  ring,
+  colour,
+  rings,
   staleDays,
   today,
+  current,
   onOpen,
 }: {
   candidate: RushPipelineCandidate;
-  ownerFace: ReactNode;
-  viewResults: boolean;
-  ring: ReactNode;
+  colour: TicketColour;
+  /** The ring that marks them joined is on it. */
+  rings: boolean;
   staleDays: number;
   today: string;
-  onOpen?: () => void;
+  current: boolean;
+  onOpen: () => void;
 }) {
-  const mark = rushCardMark(candidate, staleDays, today);
-  const rating =
-    viewResults && candidate.rating_average != null
-      ? formatRushRatingAverage(candidate.rating_average)
-      : null;
+  const name = candidate.display_name;
+  const { line, late } = rushBoardLine(candidate, staleDays, today);
+  const twin = rushMayBeDuplicate(candidate);
   return (
-    <div className="fr:flex fr:flex-col fr:gap-1 fr:px-3 fr:py-2.5">
-      <div className="fr:flex fr:items-center fr:gap-2">
-        {onOpen ? (
-          <button
-            type="button"
-            onClick={onOpen}
-            className={cn(
-              "fr:min-w-0 fr:flex-1 fr:cursor-pointer fr:truncate fr:border-0 fr:bg-transparent fr:p-0 fr:text-left fr:text-label fr:font-semibold fr:text-text fr:after:absolute fr:after:inset-0 fr:after:rounded-tile",
-              FOCUS_CLASS,
-            )}
-          >
-            {candidate.display_name}
-          </button>
-        ) : (
-          <span className="fr:min-w-0 fr:flex-1 fr:truncate fr:text-label fr:font-semibold">
-            {candidate.display_name}
-          </span>
-        )}
-        {ownerFace}
-      </div>
-      <div className="fr:flex fr:items-center fr:gap-2 fr:text-meta fr:text-text-muted">
-        <span className="fr:min-w-0 fr:flex-1 fr:truncate">
-          {rushCardLine(candidate, today)}
-        </span>
-        {rating ? (
-          <StarFigure
-            average={rating}
-            label={RUSH_BOARD_WORDS.rating(rating)}
-          />
-        ) : null}
-        {mark ? (
-          <StatusSymbol
-            status={mark.status}
-            word={mark.word}
-            // Its 28 press box overhangs the line, so every card is one height.
-            className="fr:relative fr:-my-1.5 fr:-mr-1"
-          />
-        ) : null}
-        {ring ? (
-          // Centred under the face, and no taller than the line.
-          <span className="fr:-my-0.5 fr:mr-0.5 fr:flex fr:shrink-0">
-            {ring}
-          </span>
-        ) : null}
-      </div>
-    </div>
+    <button
+      type="button"
+      {...pressAttributes("board: a prospect")}
+      aria-current={current || undefined}
+      aria-label={[name, line, twin ? STATUS_WORDS.duplicate : null]
+        .filter(Boolean)
+        .join(", ")}
+      onClick={onOpen}
+      className={cn(
+        PAPER_CLASS,
+        "fr:rounded-control",
+        current && PAPER_CURRENT_CLASS,
+        FOCUS_CLASS,
+      )}
+    >
+      <ProspectCard
+        small
+        initials={faceInitials(name)}
+        color={colour}
+        name={
+          twin ? (
+            <>
+              {name}{" "}
+              <S.possibleDuplicate className="fr:inline fr:size-icon-small fr:align-text-bottom" />
+            </>
+          ) : (
+            name
+          )
+        }
+        line={line}
+        late={late}
+        end={rings ? <span className="fr:size-icon" /> : undefined}
+      />
+    </button>
   );
 }

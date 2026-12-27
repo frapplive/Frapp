@@ -3,7 +3,8 @@ import type { ReactNode } from "react";
 export type FactProps = {
   /** "Graduating", "Phone". */
   label: string;
-  value: string;
+  /** Left out where a `control` stands in its place. */
+  value?: string;
   /** `missing` is one still to fill in, `link` one a press opens elsewhere. */
   is?: "known" | "missing" | "link";
   /** `card` stands straight on a card, outside a box of facts. */

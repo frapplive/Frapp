@@ -1,4 +1,6 @@
 import { isRushCandidateStale, isRushFollowUpDue } from "@repo/validation";
+import type { TicketColour } from "@repo/theme/paper";
+import { rushColumnColour } from "./rush-people";
 import {
   RUSH_BID_STATE_WORDS,
   rushBoardColumns,
@@ -45,6 +47,7 @@ export interface RushDashboard {
 interface RushFunnelRow {
   id: string;
   label: string;
+  color: TicketColour;
   count: number;
 }
 
@@ -87,6 +90,7 @@ export function rushDashboard(
   const funnel = rushOpenColumns(columns).map((column) => ({
     id: column.id,
     label: column.label,
+    color: rushColumnColour(column),
     count: byColumn.get(column.id)?.length ?? 0,
   }));
 

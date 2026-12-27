@@ -1,5 +1,5 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   rushCandidateFixture,
   rushPipelineFixture,
@@ -77,6 +77,12 @@ function marks(
   return { ...view, POST, DELETE, PUT, told, failed, shown, press, undoIt };
 }
 
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date(2026, 11, 10, 12));
+});
+afterEach(() => vi.useRealTimers());
+
 describe("useRushMarks", () => {
   it("offers Undo for a join, which takes it back", async () => {
     const page = marks(GIVEN);
@@ -121,6 +127,17 @@ describe("useRushMarks", () => {
       },
     );
     expect(page.failed).toEqual([]);
+  });
+
+  it("puts a follow-up whose day has passed back for today", async () => {
+    const page = marks({ ...GIVEN, follow_up_on: "2026-12-04" });
+    page.press("saidNo");
+    await waitFor(() => expect(page.told).toHaveLength(1));
+    page.undoIt();
+    await waitFor(() => expect(page.PUT).toHaveBeenCalled());
+    expect(page.PUT.mock.calls[0]![1]).toMatchObject({
+      body: { due_on: "2026-12-10" },
+    });
   });
 
   it("leaves the follow-up to a role that sets them", async () => {

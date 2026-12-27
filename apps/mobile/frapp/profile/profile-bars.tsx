@@ -1,6 +1,6 @@
 import { StyleSheet, View } from "react-native";
 import { OWN_PROFILE_WORDS } from "@repo/hooks/own-profile";
-import { color, radius, size, space } from "@repo/theme/phone";
+import { color, radius, size, space, useNarrowPhone } from "@repo/theme/phone";
 import { NameCardBars } from "../ui/name-card-bars";
 import { Group } from "../ui/row";
 import { Skeleton, SkeletonWords } from "../ui/states";
@@ -21,12 +21,13 @@ export function FigureBars() {
 
 /** Your facts, on their way: a label beside its value (`FactRow`). */
 export function FactBars() {
+  const narrow = useNarrowPhone();
   return (
     <Skeleton label={OWN_PROFILE_WORDS.loading}>
       <Group>
         {[0, 1, 2].map((fact) => (
           <View key={fact} style={styles.fact}>
-            <View style={styles.label}>
+            <View style={narrow ? styles.labelSmall : styles.label}>
               <SkeletonWords size="label" width="long" />
             </View>
             <View style={styles.value}>
@@ -68,5 +69,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: size.controlInset,
   },
   label: { width: size.factLabel },
+  labelSmall: { width: size.factLabelSmall },
   value: { flex: 1 },
 });

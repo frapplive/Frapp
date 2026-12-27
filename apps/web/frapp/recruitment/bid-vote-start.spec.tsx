@@ -68,14 +68,12 @@ beforeEach(() => {
 });
 
 describe("Bid ready's link", () => {
-  it("is nothing for whoever doesn't run votes, while none is running", () => {
-    expect(draw({ runs: false }).container).toBeEmptyDOMElement();
-  });
-
-  it("opens the vote that is running, for its voters too", async () => {
-    draw({ runs: false, running: rushBidVoteFixture() });
-    await press("Bid vote");
-    expect(onOpen).toHaveBeenCalledWith("v1");
+  it.each([
+    ["whoever doesn't run votes", { runs: false }],
+    // The card over the page opens it.
+    ["anyone while a vote is running", { running: rushBidVoteFixture() }],
+  ])("is nothing for %s", (_who, over) => {
+    expect(draw(over).container).toBeEmptyDOMElement();
   });
 
   it.each([
@@ -212,11 +210,9 @@ describe("Enter a result", () => {
   });
 });
 
-describe("The row at the top of Recruitment", () => {
-  const banner = (vote: RushBidVote) => {
-    render(<BidVoteBanner vote={vote} onOpen={onOpen} />);
-    return screen.getByRole("listitem");
-  };
+describe("The card at the top of Recruitment", () => {
+  const banner = (vote: RushBidVote) =>
+    render(<BidVoteBanner vote={vote} onOpen={onOpen} />).container;
 
   it("says the vote is on, and opens it", async () => {
     expect(banner(rushBidVoteFixture())).toHaveTextContent(
@@ -238,10 +234,6 @@ describe("The row at the top of Recruitment", () => {
           ],
         }),
       ),
-    ).toHaveTextContent(/1 left · Until /);
-    // On a second line in a narrow window, never cut short.
-    expect(screen.getByText(/1 left · Until /).className).not.toContain(
-      "truncate",
-    );
+    ).toHaveTextContent(/1 left\. Closes /);
   });
 });

@@ -51,30 +51,3 @@ export function Stars({
     </span>
   );
 }
-
-/** A rating in a list: one star and its average, in the line's own size. */
-export function StarFigure({
-  average,
-  label,
-}: {
-  /** "4.5". */
-  average: string;
-  /** The rating in words, for a screen reader. */
-  label: string;
-}) {
-  return (
-    <span
-      role="img"
-      aria-label={label}
-      className="fr:flex fr:shrink-0 fr:items-center fr:gap-0.5 fr:tabular-nums"
-    >
-      <S.star
-        aria-hidden="true"
-        fill="currentColor"
-        strokeWidth={0}
-        className="fr:size-icon-small"
-      />
-      {average}
-    </span>
-  );
-}

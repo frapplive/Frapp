@@ -1,4 +1,5 @@
 import { Text, type TextStyle, View } from "react-native";
+import { useNarrowPhone } from "@repo/theme/phone";
 import { phoneLook } from "../look/phone";
 import { factLook } from "./fact.look";
 import { splitAtSign, type FactProps } from "./fact.model";
@@ -8,7 +9,7 @@ const ui = phoneLook(factLook);
 /** One fact about a person. What a press does is the caller's. */
 export function Fact({
   label,
-  value,
+  value = "",
   is = "known",
   place = "box",
   mark,
@@ -20,14 +21,13 @@ export function Fact({
   /** Words a hold can copy. */
   selectable?: boolean;
 }) {
+  const size = useNarrowPhone() ? "small" : undefined;
   const drawn = ui("value", { value: is });
   // The break is a character of its own here, which a copy would take along.
   const split = selectable ? null : splitAtSign(value);
   return (
     <View {...ui("frame", { place })}>
-      <Text {...ui("label")} numberOfLines={2}>
-        {label}
-      </Text>
+      <Text {...ui("label", { size })}>{label}</Text>
       <View {...ui("beside")}>
         {control ??
           around(

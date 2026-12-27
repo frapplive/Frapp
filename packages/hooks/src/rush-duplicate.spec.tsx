@@ -189,8 +189,8 @@ describe("rushCompareRows", () => {
     const call = { follow_up_on: "2026-12-22", follow_up_note: "Call him" };
     const lunch = { follow_up_on: "2026-12-21", follow_up_note: "Lunch" };
     expect(rows({ form: call, added: lunch })("follow-up")).toEqual({
-      form: { text: "Tomorrow, Call him", kept: false },
-      added: { text: "Today, Lunch", kept: true },
+      form: { text: "Tomorrow · Call him", kept: false },
+      added: { text: "Today · Lunch", kept: true },
     });
     expect(rows({ form: call })("follow-up")?.form.kept).toBe(true);
   });

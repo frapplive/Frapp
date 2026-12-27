@@ -10,6 +10,7 @@ import {
 } from "@repo/validation";
 import {
   RUSH_BID_VOTE_WORDS as WORDS,
+  bidVoteClosesWords,
   bidVoteUntilWords,
 } from "./rush-bid-vote-words";
 
@@ -726,11 +727,14 @@ export function bidVoteNamesTabs(
 
 // ── The way in ──────────────────────────────────────────────────────────────
 
-/** The row at the top of Recruitment while a vote runs: "3 left · Until 8:00 PM tomorrow". */
+/**
+ * The card at the top of Recruitment while a vote runs: "3 left. Closes
+ * tomorrow at 8:00 PM", and what its button says.
+ */
 export function bidVoteBanner(
   vote: RushBidVote,
   now: Date,
-): { voteId: string; title: string; detail: string } {
+): { voteId: string; title: string; detail: string; take: string } {
   const open = vote.names.some(isOpen);
   const closes = parseInstant(vote.closes_at);
   const left = bidVoteLeft(vote, now);
@@ -739,16 +743,23 @@ export function bidVoteBanner(
       ? WORDS.votingNow
       : !open || !closes || timeIsUp(vote, now)
         ? WORDS.votingClosed
-        : [left > 0 ? WORDS.left(left) : null, bidVoteUntilWords(closes, now)]
+        : [left > 0 ? WORDS.left(left) : null, bidVoteClosesWords(closes, now)]
             .filter(Boolean)
-            .join(" · ");
-  return { voteId: vote.id, title: WORDS.title, detail };
+            .join(". ");
+  return {
+    voteId: vote.id,
+    title: WORDS.title,
+    detail,
+    take: left > 0 ? WORDS.vote : WORDS.look,
+  };
 }
 
-/** Bid ready's link on the board: starts a vote, or opens the one running. */
-export type RushBidVoteLink =
-  | { opens: "vote"; label: string; voteId: string }
-  | { opens: "start"; label: string; disabled: boolean; why: string | null };
+/** "Start a vote", while none runs: one that does is the task on top. */
+export type RushBidVoteLink = {
+  label: string;
+  disabled: boolean;
+  why: string | null;
+};
 
 export function bidVoteLink({
   runs,
@@ -767,13 +778,9 @@ export function bidVoteLink({
   ready: number;
   offline: boolean;
 }): RushBidVoteLink | null {
-  if (running) {
-    return { opens: "vote", label: WORDS.title, voteId: running.id };
-  }
-  if (!runs) return null;
+  if (running || !runs) return null;
   const why = offline ? WORDS.offline : ready === 0 ? WORDS.nobodyReady : null;
   return {
-    opens: "start",
     label: WORDS.start,
     // Until the read answers, a vote may be running. One that failed holds
     // nothing: the server refuses a second vote, and the refusal reads again.

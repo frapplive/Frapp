@@ -1,19 +1,18 @@
-import type { RushWriteFailed } from "./rush-work";
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { formatPhone } from "@repo/formatting";
 import {
   RUSH_FOLLOW_UP_AHEAD_DAYS,
   RUSH_RATING_MAX,
   RUSH_RATING_MIN,
   shiftRushDayKey,
+  TOAST_UNDO_WORD,
 } from "@repo/validation";
-import { failureLine } from "./error-copy";
 import { matchesWordStarts } from "./fuzzy-match";
+import { rushTodayKey } from "./rush-dates";
+import { rushColumnColour } from "./rush-people";
 import {
   rushAppliedTags,
-  rushRatingSummary,
   rushStanding,
-  rushStandingLabel,
   type RushPipelineAccess,
 } from "./rush-pipeline";
 import {
@@ -25,8 +24,7 @@ import {
   RUSH_PROSPECT_WORDS as WORDS,
   rushStageChoices,
 } from "./rush-prospect";
-import { rushDayInSentence } from "./rush-dates";
-import { rushFollowUpFor, rushRowMark } from "./rush-work";
+import type { RushWriteFailed, RushWriteSays } from "./rush-work";
 import { actionFailure, type ActionFailure } from "./use-failure-line";
 import { useMemberDisplayNames } from "./use-members";
 import {
@@ -46,12 +44,11 @@ import {
 } from "./use-rush-pipeline";
 
 /**
- * A prospect's details (R14Prospect, #6457 steps 3G4 and 3G8): what web's
- * side column (`apps/web/frapp/recruitment/prospect-side.tsx`) and the
- * phone's details sheet (`apps/mobile/frapp/recruitment/
- * prospect-details-sheet.tsx`) both work out, so the two can't drift: which
- * rows and controls show, and the writes each row makes. Each app keeps only
- * its rendering and says a refused write its own way (`failed`).
+ * A prospect's details, at the foot of their page: whose they are, what you
+ * rate them, their tags and what they gave on the sign-up form, and the
+ * follow-up near its top. What shows and what each control writes is the same
+ * on both apps (`prospect-details.tsx` in each), which only draw it and say a
+ * refused write their own way (`failed`).
  */
 
 /** A member the owner picker offers (`rushMemberOptions`). */
@@ -62,9 +59,6 @@ export type RushProspectSideProps = {
   stages: readonly RushStage[];
   tags: readonly RushTag[];
   access: RushPipelineAccess;
-  staleDays: number;
-  /** `YYYY-MM-DD` on this device. */
-  today: string;
   /** `users.id`, or `null` until it is known. */
   viewerId: string | null;
   /** The chapter's members, the viewer first (`rushMemberOptions`). */
@@ -92,21 +86,12 @@ export function rushProspectSideView({
   candidate,
   stages,
   access,
-  staleDays,
-  today,
   viewerId,
   writable,
 }: Pick<
   RushProspectSideProps,
-  | "candidate"
-  | "stages"
-  | "access"
-  | "staleDays"
-  | "today"
-  | "viewerId"
-  | "writable"
+  "candidate" | "stages" | "access" | "viewerId" | "writable"
 >) {
-  const current = stages.find((stage) => stage.key === candidate.stage);
   // Nobody works themself as a prospect (`rush.md` § Contacts, owner and
   // follow-ups).
   const self = viewerId !== null && candidate.user_id === viewerId;
@@ -114,22 +99,15 @@ export function rushProspectSideView({
   // nothing they could see: the row reads "Bid given" or "Joined".
   const standing = rushStanding(candidate, stages);
   const marked = standing === "given" || standing === "joined";
-  const results = access.viewResults ? rushRatingSummary(candidate) : null;
   return {
-    closed: current?.category === "closed",
     canMove: access.move && writable && !marked,
-    /** The Stage row's words when it isn't a picker. */
-    stage: rushStandingLabel(stages, candidate),
     stageOptions: rushStageChoices(candidate, stages).map((stage) => ({
       value: stage.key,
       label: stage.label,
+      color: rushColumnColour({ kind: "stage", stages: [stage] }),
     })),
-    canEditFollowUp: access.add && writable && !self,
     /** Say whether the member the sign-up form matched referred them. */
     canAnswerReferrer: access.add && writable && !self,
-    stale: rushRowMark(candidate, staleDays, today)?.tone === "stale",
-    results,
-    thinks: access.rate || results !== null,
     canTag: access.writeNotes && writable,
     canCreateTag: access.manage && writable,
   };
@@ -137,12 +115,11 @@ export function rushProspectSideView({
 
 /**
  * `rushProspectSideView`, with what each row is drawn from: the owner row's
- * props, the follow-up row's (`null` for a closed prospect, which has none),
- * and the tags'.
+ * props and the tags'.
  */
 export function rushProspectSideRows(props: RushProspectSideProps) {
   const view = rushProspectSideView(props);
-  const { candidate, access, viewerId, members, writable, today } = props;
+  const { candidate, access, viewerId, members, writable } = props;
   const owner: RushProspectOwnerProps = {
     candidate,
     access,
@@ -150,19 +127,9 @@ export function rushProspectSideRows(props: RushProspectSideProps) {
     members,
     writable,
   };
-  const followUp: RushProspectFollowUpProps | null = view.closed
-    ? null
-    : {
-        candidate,
-        canEdit: view.canEditFollowUp,
-        stale: view.stale,
-        today,
-        viewerId,
-      };
   return {
     ...view,
     owner,
-    followUp,
     tags: {
       candidate,
       tags: props.tags,
@@ -280,121 +247,113 @@ export function useRushProspectOwner({
   };
 }
 
-/** A follow-up as it reads: "Tomorrow, call him". */
-export function rushFollowUpDayLine(
-  on: string,
-  today: string,
-  note: string | null | undefined,
-): string {
-  const day = rushDayInSentence(on, today);
-  return `${day.charAt(0).toUpperCase()}${day.slice(1)}${note ? `, ${note}` : ""}`;
-}
+/** A follow-up's day, or today when it has passed: none is set for the past. */
+const followUpDayFrom = (day: string, today: string) =>
+  day < today ? today : day;
 
-/** What the follow-up row works from. */
-export type RushProspectFollowUpProps = {
-  candidate: RushPipelineCandidate;
-  /** `rush:add`, a paid write open, and not the viewer themself. */
-  canEdit: boolean;
-  /** Stale with no follow-up set: the row says it needs one. */
-  stale: boolean;
-  today: string;
-  viewerId: string | null;
-};
+/** What a follow-up is being set to. */
+type FollowUpDraft = { day: string | null; note: string };
 
 /**
- * The follow-up: its day and what to do. `rush:add` picks the day (today up
- * to 180 days ahead), types what to do and clears it. Who it's for is the
- * API's default: the one already set, else the owner, else whoever sets it.
+ * A follow-up being set or changed: its day (today up to 180 days ahead) and
+ * what to do. It closes once it is saved, so a refusal loses nothing typed.
+ * Who it's for is the one already set, else the API's default: the owner, else
+ * whoever sets it.
  */
-export function useRushProspectFollowUp({
+export function useRushFollowUpForm({
   candidate,
   today,
-  viewerId,
   failed,
-}: Pick<RushProspectFollowUpProps, "candidate" | "today" | "viewerId"> & {
+  onDone,
+}: {
+  candidate: RushPipelineCandidate;
+  today: string;
   failed: RushWriteFailed;
+  onDone: () => void;
 }) {
-  const setFollowUp = useSetRushFollowUp();
-  const clear = useClearRushFollowUp();
-  const [failure, setFailure] = useState<
-    (ActionFailure & { dueOn: string; note: string | null }) | null
-  >(null);
-  const on = candidate.follow_up_on;
-
-  const save = (dueOn: string, note: string | null) => {
-    setFailure(null);
-    setFollowUp.mutate(
-      {
-        candidateId: candidate.id,
-        dueOn,
-        ...(note ? { note } : {}),
-        ...(candidate.follow_up_user_id
-          ? { forUserId: candidate.follow_up_user_id }
-          : {}),
-      },
-      {
-        onError: (error) =>
-          setFailure({
-            ...actionFailure(error, failureLine(error, WORDS.failed.followUp)),
-            dueOn,
-            note,
-          }),
-      },
-    );
-  };
-
+  const save = useSetRushFollowUp();
+  const [first] = useState<FollowUpDraft>({
+    day: candidate.follow_up_on
+      ? followUpDayFrom(candidate.follow_up_on, today)
+      : shiftRushDayKey(today, 1),
+    note: candidate.follow_up_note ?? "",
+  });
+  const [draft, setDraft] = useState(first);
+  const note = draft.note.trim();
   return {
-    on,
-    forWhom: rushFollowUpFor(candidate, viewerId),
-    line: on ? rushFollowUpDayLine(on, today, candidate.follow_up_note) : null,
-    /** The last save that failed, for the error toast. */
-    failure,
-    /** Saves the same day and words again. */
-    retry: () => {
-      if (failure) save(failure.dueOn, failure.note);
-    },
+    draft,
+    change: (patch: Partial<FollowUpDraft>) =>
+      setDraft((held) => ({ ...held, ...patch })),
+    changed: draft.day !== first.day || note !== first.note,
     max: shiftRushDayKey(today, RUSH_FOLLOW_UP_AHEAD_DAYS),
-    /** The day picked, what to do kept. */
-    saveDay: (day: string) => save(day, candidate.follow_up_note),
-    /** What to do typed, on the day already set. */
-    saveNote: (note: string) => {
-      if (on) save(on, note || null);
-    },
-    /** The note field's key: a new note from the server starts it over. */
-    noteKey: `${candidate.id}:${candidate.follow_up_note ?? ""}`,
-    clearing: clear.isPending,
-    clear: () => {
-      if (clear.isPending) return;
-      clear.mutate(candidate.id, {
-        onError: failed(WORDS.failed.clearFollowUp),
-      });
+    unmet: draft.day ? null : WORDS.pickDay,
+    pending: save.isPending,
+    submit: () => {
+      if (!draft.day || save.isPending) return;
+      save.mutate(
+        {
+          candidateId: candidate.id,
+          dueOn: draft.day,
+          ...(note ? { note } : {}),
+          ...(candidate.follow_up_user_id
+            ? { forUserId: candidate.follow_up_user_id }
+            : {}),
+        },
+        { onSuccess: onDone, onError: failed(WORDS.failed.followUp) },
+      );
     },
   };
 }
 
-/** What to do, typed: saved trimmed when it changed (`commit`). */
-export function useRushFollowUpNote(
-  saved: string,
-  onSave: (note: string) => void,
-) {
-  const [typed, setTypedState] = useState(saved);
-  // What this edit already sent, so the phone's Done and the blur it causes
-  // send it once; typing again clears it.
-  const sent = useRef<string | null>(null);
-  const setTyped = (next: string) => {
-    sent.current = null;
-    setTypedState(next);
+/**
+ * Puts back a follow-up a mark or a tick took off, for whom it was for. One
+ * whose day has passed comes back due today, which is as far back as one can
+ * be set.
+ */
+export function usePutBackRushFollowUp(failed: RushWriteFailed) {
+  const put = useSetRushFollowUp();
+  // A promise, so a refusal is still said once the page has closed.
+  return async (was: RushPipelineCandidate) => {
+    if (!was.follow_up_on) return;
+    await put
+      .mutateAsync({
+        candidateId: was.id,
+        dueOn: followUpDayFrom(was.follow_up_on, rushTodayKey()),
+        note: was.follow_up_note ?? undefined,
+        forUserId: was.follow_up_user_id ?? undefined,
+      })
+      .catch(failed(WORDS.failed.putBackFollowUp));
   };
+}
+
+/** Ticks a follow-up off (`rush:add`), and offers it back. */
+export function useRushFollowUpDone(
+  candidate: RushPipelineCandidate,
+  { failed, tell }: RushWriteSays,
+) {
+  const clear = useClearRushFollowUp();
+  const putBack = usePutBackRushFollowUp(failed);
   return {
-    typed,
-    setTyped,
-    commit: () => {
-      const next = typed.trim();
-      if (next === saved || next === sent.current) return;
-      sent.current = next;
-      onSave(next);
+    pending: clear.isPending,
+    done: () => {
+      if (clear.isPending) return;
+      let undone = false;
+      void clear.mutateAsync(candidate.id).then(
+        () =>
+          tell({
+            line: WORDS.followUpDone,
+            action: {
+              label: TOAST_UNDO_WORD,
+              onAction: () => {
+                if (undone) return;
+                undone = true;
+                void putBack(candidate);
+              },
+            },
+          }),
+        failed(WORDS.failed.clearFollowUp),
+      );
     },
-    reset: () => setTyped(saved),
   };
 }
 

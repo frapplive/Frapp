@@ -6,6 +6,7 @@ import {
   useInterestFormSettings,
   useUpdateInterestForm,
   type RushPipelineCandidate,
+  type RushStage,
 } from "@repo/hooks";
 import { errorCopy, failureLine } from "@repo/hooks/error-copy";
 import { featurePage } from "@repo/hooks/settings-feature-page";
@@ -19,9 +20,10 @@ import {
   rushSignupsToday,
   type RushSignupCode,
 } from "@repo/hooks/rush-signups";
-import { INTEREST_FORM_LABELS_MAX } from "@repo/validation";
+import { rushProspectColour } from "@repo/hooks/rush-people";
+import { ProspectFace } from "@repo/ui/web/prospect";
+import { faceInitials, INTEREST_FORM_LABELS_MAX } from "@repo/validation";
 import { EmptyPlace } from "../ui/empty-place";
-import { Face } from "../ui/face";
 import { useFailureToast } from "../ui/failure-toast";
 import { Group, Row } from "../ui/row";
 import { LinkButton, SectionHeader } from "../ui/section-header";
@@ -56,6 +58,7 @@ const FORM_SETTINGS_PATH = `${settingsPagePath(featurePage("recruitment"))}?view
  *   owner, where Give to works one at a time (giving many is #7477).
  */
 export function RecruitmentSignups({
+  stages,
   candidates,
   today,
   openCode,
@@ -65,6 +68,7 @@ export function RecruitmentSignups({
   canManage,
   writable,
 }: {
+  stages: readonly RushStage[];
   candidates: readonly RushPipelineCandidate[];
   /** `YYYY-MM-DD` on this device. */
   today: string;
@@ -217,7 +221,12 @@ export function RecruitmentSignups({
             {shown.map((candidate) => (
               <Row
                 key={candidate.id}
-                lead={<Face size="medium" name={candidate.display_name} />}
+                lead={
+                  <ProspectFace
+                    initials={faceInitials(candidate.display_name)}
+                    color={rushProspectColour(candidate, stages)}
+                  />
+                }
                 title={candidate.display_name}
                 meta={rushSignupLine(candidate)}
                 trailing={

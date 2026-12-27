@@ -159,8 +159,8 @@ export function rushPlacedByBid(
  * The pipeline's columns, in order: each visible working stage, then Bid
  * given and Joined while anyone is in them, then one Closed column for every
  * Closed stage. A hidden stage that still holds prospects keeps its column,
- * so nobody goes missing; an empty hidden one is left out. The phone's stage
- * chips are all of them; web's board and the Summary draw
+ * so nobody goes missing; an empty hidden one is left out. The phone's list
+ * holds all of them; web's board and the Summary draw
  * {@link rushOpenColumns}.
  */
 export function rushBoardColumns<S extends RushStageView>(
@@ -317,19 +317,22 @@ export function rushStandingLabel(
 }
 
 /**
- * "★ 3.7 · 6 ratings", or "No ratings yet"; `null` when the viewer can't
- * see results (the field is absent), so nothing is drawn rather than a
- * misleading zero.
+ * "3.7" and "from 6 ratings", or no figure and "No ratings yet"; `null` when
+ * the viewer can't see results (the field is absent), so nothing is drawn
+ * rather than a misleading zero.
  */
 export function rushRatingSummary(candidate: {
   rating_average?: number | null;
   rating_count?: number;
-}): string | null {
+}): { average: string | null; from: string } | null {
   if (candidate.rating_count === undefined) return null;
   if (candidate.rating_count === 0 || candidate.rating_average == null) {
-    return "No ratings yet";
+    return { average: null, from: "No ratings yet" };
   }
-  return `★ ${formatRushRatingAverage(candidate.rating_average)} · ${formatRushRatingCount(candidate.rating_count)}`;
+  return {
+    average: formatRushRatingAverage(candidate.rating_average),
+    from: `from ${formatRushRatingCount(candidate.rating_count)}`,
+  };
 }
 
 /**

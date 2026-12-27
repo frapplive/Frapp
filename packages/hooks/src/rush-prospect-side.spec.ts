@@ -3,7 +3,6 @@ import { localIsoDate } from "@repo/formatting";
 import { rushPipelineAccess } from "./rush-pipeline";
 import {
   RUSH_RATING_STEPS,
-  rushFollowUpDayLine,
   rushFormReferrer,
   rushProspectPickStage,
   rushProspectSideView,
@@ -15,7 +14,6 @@ import type { RushPipelineCandidate, RushStage } from "./use-rush-pipeline";
 function dayKey(day: number): string {
   return localIsoDate(new Date(2026, 0, day, 12));
 }
-const TODAY = dayKey(20);
 
 function stage(
   key: string,
@@ -70,7 +68,6 @@ const CHAIR = rushPipelineAccess([
   "rush:view_results",
   "rush:manage",
 ]);
-const VIEWER = rushPipelineAccess(["members:view", "rush:view"]);
 
 function view(
   overrides: Partial<Parameters<typeof rushProspectSideView>[0]> = {},
@@ -79,8 +76,6 @@ function view(
     candidate: candidate(),
     stages: STAGES,
     access: MEMBER,
-    staleDays: 7,
-    today: TODAY,
     viewerId: "me",
     writable: true,
     ...overrides,
@@ -94,67 +89,46 @@ describe("RUSH_RATING_STEPS", () => {
 });
 
 describe("rushProspectSideView", () => {
-  it("gives a member the stage, follow-up and tag controls but no results", () => {
+  it("gives a member the stage and tag controls", () => {
     const shown = view();
     expect(shown).toMatchObject({
-      closed: false,
       canMove: true,
-      canEditFollowUp: true,
+      canAnswerReferrer: true,
       canTag: true,
       canCreateTag: false,
-      results: null,
-      thinks: true,
     });
-    expect(shown.stageOptions.map((option) => option.value)).toContain("bid");
+    expect(shown.stageOptions).toContainEqual({
+      value: "bid",
+      label: "bid",
+      color: "amber",
+    });
   });
 
-  it("shows a role with results the rating summary and lets it create tags", () => {
-    const shown = view({
-      access: CHAIR,
-      candidate: candidate({ rating_count: 0 }),
-    });
-    expect(shown.results).toBe("No ratings yet");
-    expect(shown.canCreateTag).toBe(true);
+  it("lets a chair create tags", () => {
+    expect(view({ access: CHAIR }).canCreateTag).toBe(true);
   });
 
   it("drops every control under a paid-write hold", () => {
     expect(view({ access: CHAIR, writable: false })).toMatchObject({
       canMove: false,
-      canEditFollowUp: false,
+      canAnswerReferrer: false,
       canTag: false,
       canCreateTag: false,
     });
   });
 
-  it("reads the mark, not a stage picker, for someone a mark placed", () => {
-    expect(
-      view({ candidate: candidate({ stage: "bid", bid_state: "extended" }) }),
-    ).toMatchObject({ canMove: false, stage: "Bid given" });
-    expect(
-      view({ candidate: candidate({ stage: "bid", bid_state: "accepted" }) }),
-    ).toMatchObject({ canMove: false, stage: "Joined" });
-    // Closed after a bid is a place their stage gives them again.
-    expect(
-      view({ candidate: candidate({ stage: "no", bid_state: "extended" }) }),
-    ).toMatchObject({ canMove: true, stage: "no" });
+  it("doesn't move someone a mark placed, until they are closed", () => {
+    const canMove = (stage: string, bid_state: "extended" | "accepted") =>
+      view({ candidate: candidate({ stage, bid_state }) }).canMove;
+    expect(canMove("bid", "extended")).toBe(false);
+    expect(canMove("bid", "accepted")).toBe(false);
+    expect(canMove("no", "extended")).toBe(true);
   });
 
-  it("never lets the viewer set their own follow-up", () => {
+  it("never lets the viewer answer for their own sign-up", () => {
     expect(
-      view({ candidate: candidate({ user_id: "me" }) }).canEditFollowUp,
+      view({ candidate: candidate({ user_id: "me" }) }).canAnswerReferrer,
     ).toBe(false);
-  });
-
-  it("knows a closed stage and a stale prospect", () => {
-    expect(view({ candidate: candidate({ stage: "no" }) }).closed).toBe(true);
-    expect(view().stale).toBe(true);
-    expect(
-      view({ candidate: candidate({ last_contact_on: dayKey(19) }) }).stale,
-    ).toBe(false);
-  });
-
-  it("says nothing of what the chapter thinks to a role that neither rates nor sees results", () => {
-    expect(view({ access: VIEWER }).thinks).toBe(false);
   });
 });
 
@@ -170,15 +144,6 @@ describe("rushProspectPickStage", () => {
     const onMove = vi.fn();
     rushProspectPickStage(candidate(), STAGES, "gone", onMove);
     expect(onMove).not.toHaveBeenCalled();
-  });
-});
-
-describe("rushFollowUpDayLine", () => {
-  it("says the day capitalized, then what to do", () => {
-    expect(rushFollowUpDayLine(dayKey(21), TODAY, "Call him")).toBe(
-      "Tomorrow, Call him",
-    );
-    expect(rushFollowUpDayLine(TODAY, TODAY, null)).toBe("Today");
   });
 });
 

@@ -632,8 +632,9 @@ export const size = {
   faceStrip: 56,
   stripPerson: 72,
   person: 88,
-  /** A fact's label, beside its value (`packages/ui/src/fact`). */
+  /** A fact's label, beside its value, and on a small phone (`packages/ui/src/fact`). */
   factLabel: 108,
+  factLabelSmall: 84,
   /** Whose name a page is showing a whole room, over it (`displayStage`). */
   faceStage: 84,
   /**

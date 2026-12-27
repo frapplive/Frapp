@@ -231,7 +231,7 @@ On web it shows under the pointer and on keyboard focus, and a control can also 
 - Unread is bold and white, read is grey.
 - The title and the meta line each stay on one line and truncate. A row with `wrap`, such as a settings row, gives each up to two.
 - A row is never wrapped in a card; a `Group` is the edge around a set of rows.
-- A row with a menu opens it by right click or long press. On the phone, `more` also draws its "..." at the row's end, opening the same menu, so a person can see the menu is there; Resources' files and folders, Frapp Intelligence's All threads and Recruitment's prospect rows carry it (#7900).
+- A row with a menu opens it by right click or long press. On the phone, `more` also draws its "..." at the row's end, opening the same menu, so a person can see the menu is there; Resources' files and folders and Frapp Intelligence's All threads carry it (#7900).
 - A `Group` with `look="bare"` has no edge: its rows sit on the screen's background, unruled, and a pressed or current row fills a rounded patch of its own.
 - `look="ground"` is bare and runs the screen's width: the phone's channels ([#9142](https://github.com/frapplive/Frapp/issues/9142)). A channel is one quiet line, its symbol and its name, until something is new in it. Then its name is bold and white, the last thing said stands under it with who said it, and at the end are when and a dot, or a count where something addresses the member. Slack and Discord leave the last line out and Messages always has it; here it is there only while it is news. Unread only keeps the headings that have something new, shows only the people with something new over them, and ends with "Show all 12".
 
@@ -431,6 +431,22 @@ A code someone scans is drawn one way everywhere: `ScanCode` in [`packages/ui/sr
 
 What kind of file a row is, in the letters people know it by (PDF, DOC, XLS), or its symbol: `FileTile` in [`packages/ui/src/file-tile`](../../../packages/ui/src/file-tile). Each kind has its own colour everywhere files are listed, except a file of Backwork's, which wears its class's.
 
+### ProspectCard and OpenedProspect
+
+Somebody the chapter is getting to know: `ProspectCard` and `OpenedProspect` in [`packages/ui/src/prospect`](../../../packages/ui/src/prospect), drawn from one look on web and the phone ([#9148](https://github.com/frapplive/Frapp/issues/9148)). They are a ticket's shape with a person's initials on the stub, since a prospect has no photo.
+
+- The color is their stage's, the same one on the board, in a list, in the summary and on their page (`rushColumnColour` in `@repo/hooks/rush-people`). Someone closed is grey. The stage's name is always there too: `StageDot` is the color before that name, never in its place.
+- A card says one thing under the name: a follow-up that is due, else how long they have been quiet, else how they stand (`rushBoardLine`). `small` is one on web's board. The phone has the bigger one for whoever needs reaching out to, and a row led by `ProspectFace` for everyone.
+- `OpenedProspect` is the top of their page: whose they are and their class, what the chapter rates them for a role that sees results ([`packages/ui/src/rating`](../../../packages/ui/src/rating)), and a step for each stage up to their own with what comes next. A press on the steps opens the stages. Once they are closed, why stands there instead.
+
+### Note and History
+
+What members say about somebody, and what has happened with them: `Note` in [`packages/ui/src/note`](../../../packages/ui/src/note) and `History` in [`packages/ui/src/history`](../../../packages/ui/src/history), on a prospect's page. The two are apart, so what someone said is never lost between logged calls.
+
+- A note has its writer's face and name, its day, and no bubble round it. The newest is last, beside the field where one is written.
+- History is a line each with a symbol, the newest first, on one thread. A line that opens something is one press, all of it.
+- Either shows its newest five, with Show all for the rest.
+
 ### Label
 
 A word printed on a ticket or a task's card: `Label` and `Labels` in [`packages/ui/src/label`](../../../packages/ui/src/label). An event's and a task's facts are words, not symbols (Required, 10 points, Photo needed), and one that went badly is in rust, one that went well in green.
@@ -506,7 +522,7 @@ The view someone is in, as a word with a chevron: on the phone the second line o
 - The page's filters are the last row of the same list. With any on, the word says so in the chapter's color: "Members · 2 filters".
 - A page puts everything that decides what is listed in the one word: Calendar's holds whose it shows, only what is required, and each kind of thing by its picture.
 - While another view has something waiting on someone, a dot in the warning color stands after the word.
-- A page's sections (an event's Agenda, Notes and People, before it has minutes) are `ViewSections`: the word, and the one section it names. A list shown one part at a time has the word at its own head, in its heading's place: Rush's stages, a council's officer roles, the emoji in who reacted.
+- A page's sections (an event's Agenda, Notes and People, before it has minutes) are `ViewSections`: the word, and the one section it names. A list shown one part at a time has the word at its own head, in its heading's place: a council's officer roles, the emoji in who reacted.
 - Chips narrow what a search found (Find) or what a list holds (Photos); they never stand in for its views.
 - With one view and no filter there is nothing to pick, so there is no word. With only a filter the word is Filter, and a press opens it.
 
@@ -785,7 +801,6 @@ A screen reads the chapter's colour from it, never from the chapter's record.
 The frame of one phone screen: its header, its content, and what it asks of the bar at its foot (`bar`, § Bar).
 Content never sits under the notch, the home indicator or the bar.
 A screen people read and browse (the four tabs, a record's page, a list, the loading screen) is `refreshable`: a pull at the top fetches every read showing again and starts over one that hangs, which is how a member gets past a stuck load on a weak signal. Forms and editors aren't, and a conversation isn't, because its messages arrive live (`PullToRefresh`, #8305).
-A thread whose composer waits at the foot `fills`: short content still reaches down to it (a prospect's page).
 
 ### Header
 

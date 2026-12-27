@@ -33,16 +33,13 @@ export function RecruitmentBars({ list = false }: { list?: boolean }) {
           className="fr:flex fr:min-w-board-column fr:flex-1 fr:basis-0 fr:flex-col fr:gap-2"
         >
           <div className="fr:px-1">
-            <SkeletonWords size="label" width="medium" />
+            <SkeletonWords width="medium" />
           </div>
           {Array.from({ length: cards }, (_, card) => (
-            <div
+            <span
               key={card}
-              className="fr:rounded-group fr:border fr:border-line fr:bg-raised fr:px-3 fr:py-2.5"
-            >
-              <SkeletonWords size="label" width="long" />
-              <SkeletonWords size="meta" width="medium" />
-            </div>
+              className="fr:block fr:h-task-card-small fr:rounded-control fr:bg-fill-hover"
+            />
           ))}
         </div>
       ))}

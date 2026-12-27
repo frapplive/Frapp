@@ -1,6 +1,11 @@
 import { localIsoDate } from "@repo/formatting";
 import { formatRushDay, formatRushPastDay } from "@repo/validation";
 
+/** Today on this device, YYYY-MM-DD. */
+export function rushTodayKey(): string {
+  return localIsoDate(new Date());
+}
+
 /**
  * `formatRushDay` inside a sentence: "Follow-up tomorrow". Weekdays and
  * months keep their capital.

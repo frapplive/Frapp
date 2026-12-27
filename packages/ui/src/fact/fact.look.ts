@@ -10,6 +10,8 @@ export const factLook = look({
     // In a box of facts, or straight on a card, at the card's own edge.
     place: ["box", "card"],
     value: ["known", "missing", "link"],
+    // A phone with little room gives it to the value.
+    size: ["small"],
   },
   parts: {
     frame: {
@@ -33,6 +35,7 @@ export const factLook = look({
     },
     label: {
       base: { width: "factLabel", text: "label", color: "textMuted" },
+      when: { size: { small: { width: "factLabelSmall" } } },
     },
     beside: {
       base: { flex: 1, flexDirection: "row", alignItems: "center", gap: 1.5 },

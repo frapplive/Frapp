@@ -1,0 +1,87 @@
+/* GENERATED from rating.look.ts. Don't edit: npm run looks:write -w packages/ui */
+@layer components {
+  .ui-rating-frame {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-rating-frame {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--fr-spacing-1_5);
+  }
+  .ui-rating-frame:where(.ui-rating-frame--on-row) {
+    gap: var(--fr-spacing-1);
+  }
+  .ui-rating-star {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-rating-star {
+    width: var(--fr-spacing-4_5);
+    height: var(--fr-spacing-4_5);
+  }
+  .ui-rating-star:where(.ui-rating-star--on-row) {
+    width: var(--fr-spacing-4);
+    height: var(--fr-spacing-4);
+  }
+  .ui-rating-shape {
+    fill: var(--fr-color-house-gold);
+  }
+  .ui-rating-shape:where(.ui-rating-shape--on-stub) {
+    fill: var(--fr-color-paper-ink);
+  }
+  .ui-rating-shape:where(.ui-rating-shape--on-row) {
+    fill: var(--fr-color-text-muted);
+  }
+  .ui-rating-average {
+    position: relative;
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-rating-average {
+    font-size: var(--fr-text-title);
+    line-height: var(--fr-text-title--line-height);
+    letter-spacing: var(--fr-text-title--letter-spacing);
+    font-weight: var(--fr-text-title--font-weight);
+    font-weight: var(--fr-font-weight-bold);
+    color: var(--fr-color-paper-ink-light);
+  }
+  .ui-rating-average:where(.ui-rating-average--on-stub) {
+    color: var(--fr-color-paper-ink);
+  }
+  .ui-rating-average:where(.ui-rating-average--on-row) {
+    font-size: var(--fr-text-body);
+    line-height: var(--fr-text-body--line-height);
+    letter-spacing: var(--fr-text-body--letter-spacing);
+    font-weight: var(--fr-text-body--font-weight);
+    font-weight: var(--fr-font-weight-semibold);
+    color: var(--fr-color-text);
+  }
+  .ui-rating-from {
+    position: relative;
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-rating-from {
+    font-size: var(--fr-text-body);
+    line-height: var(--fr-text-body--line-height);
+    letter-spacing: var(--fr-text-body--letter-spacing);
+    font-weight: var(--fr-text-body--font-weight);
+    color: var(--fr-color-paper-ink-light);
+  }
+  .ui-rating-from:where(.ui-rating-from--on-stub) {
+    color: var(--fr-color-paper-ink);
+  }
+  .ui-rating-from:where(.ui-rating-from--on-row) {
+    color: var(--fr-color-text-muted);
+  }
+}

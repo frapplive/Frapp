@@ -36,6 +36,9 @@
     width: var(--fr-spacing-fact-label);
     color: var(--fr-color-text-muted);
   }
+  .ui-fact-label:where(.ui-fact-label--size-small) {
+    width: var(--fr-spacing-fact-label-small);
+  }
   .ui-fact-beside {
     position: relative;
     display: flex;

@@ -190,7 +190,7 @@ beforeEach(() => {
     refetch: vi.fn(),
   };
   state.pipeline = {
-    data: { candidates: CANDIDATES },
+    data: { stages: [], candidates: CANDIDATES },
     isError: false,
     isFetching: false,
     refetch: vi.fn(),
@@ -299,7 +299,10 @@ describe("Recruitment's code at the table on the phone", () => {
   it("never hides just one behind Show all", async () => {
     state.pipeline = {
       ...state.pipeline,
-      data: { candidates: CANDIDATES.filter(({ id }) => id !== "c7") },
+      data: {
+        stages: [],
+        candidates: CANDIDATES.filter(({ id }) => id !== "c7"),
+      },
     };
     await draw();
     expect(text()).toContain("Fay Ito");
@@ -313,6 +316,7 @@ describe("Recruitment's code at the table on the phone", () => {
     state.pipeline = {
       ...state.pipeline,
       data: {
+        stages: [],
         candidates: CANDIDATES.map((each) =>
           each.id === "c2" ? { ...each, possible_duplicate_id: "c9" } : each,
         ),
@@ -367,7 +371,10 @@ describe("Recruitment's code at the table on the phone", () => {
   it("says so when nobody signed up today", async () => {
     state.pipeline = {
       ...state.pipeline,
-      data: { candidates: [prospect("c3", "Cara Mendes", at(-1, 18, 0))] },
+      data: {
+        stages: [],
+        candidates: [prospect("c3", "Cara Mendes", at(-1, 18, 0))],
+      },
     };
     await draw();
     expect(text()).toContain(EMPTY_PLACES.signups.line);

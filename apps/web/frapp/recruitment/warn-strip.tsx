@@ -1,18 +1,14 @@
 import type { ReactNode } from "react";
 
-/**
- * A strip on top of a prospect's thread that asks for something: a follow-up
- * that is due, or someone else who may be them.
+/** A strip on top of a council's page that says what waits, with what answers it.
  */
 export function WarnStrip({
   symbol,
   lead,
-  note,
   action,
 }: {
   symbol: ReactNode;
   lead: string;
-  note?: string | null;
   /** The one small button that answers it, for a role that may. */
   action?: ReactNode;
 }) {
@@ -28,7 +24,6 @@ export function WarnStrip({
         </span>
         <p className="fr:m-0 fr:min-w-0 fr:flex-1 fr:text-label fr:text-text">
           <span className="fr:font-semibold">{lead}</span>
-          {note ? ` · ${note}` : null}
         </p>
       </div>
       {action ? <span className="fr:ml-auto">{action}</span> : null}
