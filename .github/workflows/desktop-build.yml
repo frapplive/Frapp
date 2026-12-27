@@ -98,6 +98,28 @@ jobs:
           done
           [ "$found" = 1 ] || { echo "::error::release holds no .$EXT file."; exit 1; }
 
+      - name: TEMPORARY, removed before the pull request. The release's Mac steps, without its secrets
+        if: runner.os == 'macOS'
+        shell: bash
+        working-directory: apps/desktop
+        run: |
+          uname -m; sw_vers
+          app="$(find release -maxdepth 2 -name 'Frapp.app' -print -quit)"
+          lipo -archs "$app/Contents/MacOS/Frapp"
+          rm -rf release
+          (cd ../../tools/desktop-release && npm ci --ignore-scripts --no-audit --no-fund)
+          node ../../tools/desktop-release/node_modules/electron-builder/cli.js --mac --publish never --config electron-builder.yml \
+            "-c.electronVersion=$(node -p "require('./package.json').devDependencies.electron")" -c.extraMetadata.version=0.1.9999 \
+            -c.publish.provider=generic -c.publish.url=https://api.frapp.live/v1/desktop/updates -c.mac.identity=-
+          app="$(find release -maxdepth 2 -name 'Frapp.app' -print -quit)"
+          lipo -archs "$app/Contents/MacOS/Frapp"
+          codesign --verify --deep --strict --verbose=2 "$app"
+          codesign -dvv "$app"
+          grep -q '^version: 0.1.9999$' release/latest-mac.yml
+          grep -q '^url: https://api.frapp.live/v1/desktop/updates$' "$app/Contents/Resources/app-update.yml"
+          which gh; xcrun notarytool --version; xcrun --find stapler
+          ls -l release
+
       - name: Upload installers
         uses: actions/upload-artifact@v7
         with:
