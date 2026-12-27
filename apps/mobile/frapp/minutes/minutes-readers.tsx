@@ -14,6 +14,7 @@ import { selectionHaptic } from "@/lib/haptics";
 import { asRoute } from "@/lib/href";
 import { paper } from "@repo/theme/paper";
 import { color, opacity, radius, size, space, text } from "@repo/theme/phone";
+import { ChoiceMark } from "@repo/ui/phone/choice-mark";
 import { PaperChip } from "@repo/ui/phone/paper-chip";
 import { Beside, type Box, openBeside } from "../ui/beside";
 import { AtInset } from "../ui/edge";
@@ -235,21 +236,15 @@ function ReaderRow({
         pressed && styles.rowHeld,
       ]}
     >
-      <View
-        style={[
-          styles.box,
-          row.ticked ? styles.boxTicked : styles.boxEmpty,
-          row.ticked && !changes && styles.boxFixed,
-        ]}
-      >
-        {row.ticked ? (
-          <Symbol
-            name="check"
-            size="small"
-            tint={changes ? color.onMainButton : color.textMuted}
-          />
-        ) : null}
-      </View>
+      {changes ? (
+        <ChoiceMark shape="square" checked={row.ticked} />
+      ) : (
+        <View style={styles.fixed}>
+          {row.ticked ? (
+            <Symbol name="check" size="small" tint={color.textMuted} />
+          ) : null}
+        </View>
+      )}
       <View style={styles.words}>
         <Text numberOfLines={1} style={styles.label}>
           {row.label}
@@ -369,23 +364,8 @@ const styles = StyleSheet.create({
   },
   rowHeld: { backgroundColor: color.fillHover },
   greyed: { opacity: opacity.disabled },
-  box: {
-    width: size.icon,
-    height: size.icon,
-    borderRadius: radius.mark,
-    borderWidth: 2,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  boxEmpty: { borderColor: color.controlMark },
-  boxTicked: {
-    borderColor: color.mainButton,
-    backgroundColor: color.mainButton,
-  },
-  boxFixed: {
-    borderColor: color.lineStrong,
-    backgroundColor: color.fillActive,
-  },
+  // Said, not a mark to press, on the line the marks keep.
+  fixed: { width: size.icon, alignItems: "center" },
   words: { flexGrow: 1, flexShrink: 1 },
   label: { ...text("body", "medium"), color: color.text },
   detail: { ...text("meta"), color: color.textMuted },

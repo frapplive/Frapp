@@ -18,6 +18,7 @@ import { useCurrentChapter } from "@repo/hooks";
 import type { KeptChapter } from "@repo/hooks/kept-shell";
 import { size } from "@repo/theme/tokens";
 import { ChapterMark } from "../shell/chapter-mark";
+import { ProgressBar } from "@repo/ui/web/progress";
 import { cn } from "../ui/cn";
 import { useElementWidth } from "../ui/element-width";
 import { Face } from "../ui/face";
@@ -132,9 +133,9 @@ const CANDIDATE_FOLDS = {
   picked: size.paneNarrow,
 } as const;
 
-/** A chapter's bar, as a share of the most picked one's, in percent. */
+/** A chapter's bar, as a share of the most picked one's. */
 function share(count: number, most: number): number {
-  return Math.round((count / most) * 100);
+  return count / most;
 }
 
 /** How many chapters' marks a row draws before it counts the rest. */
@@ -365,16 +366,8 @@ export function ChapterTable({
                 <TableCell end={!roomy}>
                   <span className="fr:flex fr:items-center fr:gap-3 fr:tabular-nums">
                     {roomy ? (
-                      <span
-                        aria-hidden="true"
-                        className="fr:h-1 fr:w-time-column fr:overflow-hidden fr:rounded-full fr:bg-line"
-                      >
-                        <span
-                          className="fr:block fr:h-full fr:rounded-full fr:bg-text"
-                          style={{
-                            width: `${share(chapter.interested, most)}%`,
-                          }}
-                        />
+                      <span className="fr:w-time-column">
+                        <ProgressBar share={share(chapter.interested, most)} />
                       </span>
                     ) : null}
                     {chapter.interested}

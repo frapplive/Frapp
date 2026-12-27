@@ -28,7 +28,7 @@ import {
   useGuardedBySwipe,
 } from "@/lib/swipe-claim";
 import { pressTag } from "../ui/press-name";
-import { useUi } from "../ui/provider";
+import { useUi } from "@repo/ui/phone/around";
 
 const WEEKDAY_LETTERS = weekdayColumns().map(({ letter }) => letter);
 import { useScrollLock } from "../ui/screen";

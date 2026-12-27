@@ -41,7 +41,7 @@ import { FOCUS_CLASS } from "../ui/focus";
 import { Menu } from "../ui/menu";
 import { LinkButton } from "../ui/section-header";
 import { CardLine, CardTitle, CardType } from "../ui/message-card";
-import { ProgressBar } from "../ui/progress";
+import { ProgressBar } from "@repo/ui/web/progress";
 import { S } from "../ui/symbol";
 import { exportEntries } from "./export-entries";
 import type { RowKit } from "./row-kit";
@@ -193,7 +193,7 @@ export function SignupCard({
                 {percent !== null ? (
                   <ProgressBar
                     share={percent / 100}
-                    fillClass={action.held ? undefined : "fr:bg-control-mark"}
+                    tone={action.held ? undefined : "others"}
                   />
                 ) : null}
               </button>

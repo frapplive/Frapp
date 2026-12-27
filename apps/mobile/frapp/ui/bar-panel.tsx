@@ -24,7 +24,7 @@ import { BAR_WORD_MAX_SCALE } from "./bar-words";
 import { EdgeTaken } from "./edge";
 import { ClearButton, entryPaint, onKeyboardButton } from "./field";
 import { pressTag } from "./press-name";
-import { useAccent } from "./provider";
+import { useAccent } from "@repo/ui/phone/around";
 import { Symbol, type SymbolName } from "./symbol";
 
 type BarPanelProps = {

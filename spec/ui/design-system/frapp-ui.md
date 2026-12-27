@@ -282,7 +282,7 @@ The phone's is `apps/mobile/frapp/ui/status-mark.tsx`, gathered by `apps/mobile/
 
 ### ProgressBar
 
-How far along something is, as one bar: `thin` in a row.
+How far along something is, as one bar (`packages/ui/src/progress`). `ProgressSteps` is the same bar in parts, one for each thing to do, and `ProgressRing` a ring.
 `then` is a second share drawn after the first in its own colour: a Find a time's "if needed" after its yeses (#9181).
 The bar is a drawing; the figure beside it says the progress in words.
 
@@ -327,7 +327,6 @@ A small labelled fact.
 A chip that states something is squared; one the person picked and can remove is a pill with an X.
 A chip that toggles, and a picked chip, is a control: it takes the grey fill with no edge ([§ Three looks](#three-looks)), and on the phone it is `controlSmall` 32 tall, where a chip that only states something stays `chip` 26 (#8315).
 The chapter's colour marks a chip that is on.
-`EventDot` is the dot in an event type's colour.
 A row shows the first one or two of a set, such as a member's roles, and then a count.
 
 ### DayList

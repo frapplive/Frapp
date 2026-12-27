@@ -16,7 +16,7 @@ import { BAR_EDGE, useFade, useMove } from "./bar-move";
 import { BAR_WORD_LEAST, BAR_WORD_MAX_SCALE, Unseen } from "./bar-words";
 import { useHoverWord } from "./hover-word";
 import { pressState, pressTag } from "./press-name";
-import { useAccent } from "./provider";
+import { useAccent } from "@repo/ui/phone/around";
 import { Symbol, type SymbolName } from "./symbol";
 
 /** The one thing most visits to a screen come to do, or a form's commit. */

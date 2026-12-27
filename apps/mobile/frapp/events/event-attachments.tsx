@@ -49,7 +49,7 @@ import { Field, TextField } from "../ui/field";
 import type { MenuEntry } from "../ui/menu";
 import { Group, Row } from "../ui/row";
 import { LinkButton, SectionHeader } from "../ui/section-header";
-import { Spinner } from "../ui/spinner";
+import { Spinner } from "@repo/ui/phone/spinner";
 import { Symbol, type SymbolName } from "../ui/symbol";
 import { errorToast, toast } from "../ui/toast";
 import { AttachSheet } from "./attach-sheet";

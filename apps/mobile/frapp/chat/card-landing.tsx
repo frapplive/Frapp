@@ -21,7 +21,7 @@ import {
   radius,
   space,
 } from "@repo/theme/phone";
-import { useAccent, useUi } from "../ui/provider";
+import { useAccent, useUi } from "@repo/ui/phone/around";
 
 const SETTLE = Easing.bezier(...curve[motion.signature.curve]);
 const OUT = Easing.bezier(...curve[motion.micro.curve]);

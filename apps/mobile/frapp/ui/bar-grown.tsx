@@ -36,7 +36,7 @@ import { useFloatingBarBottom } from "./bar-foot";
 import { swapIn, useFade } from "./bar-move";
 import { useOverPage } from "./in-front";
 import { Layer } from "./layer";
-import { useUi } from "./provider";
+import { useUi } from "@repo/ui/phone/around";
 
 /** How far down a drag must go, or how fast, before letting go closes it. */
 const CLOSE_DISTANCE = size.barRow;

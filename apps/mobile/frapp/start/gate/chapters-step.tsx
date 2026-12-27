@@ -13,7 +13,7 @@ import { landInApp } from "../../shell/land-in-app";
 import { accent, color, opacity, text, timing } from "@repo/theme/phone";
 import { Button } from "../../ui/button";
 import { useFailureToast } from "../../ui/failure-toast";
-import { AccentPreview } from "../../ui/provider";
+import { AccentPreview } from "@repo/ui/phone/around";
 import { Skeleton, SkeletonRow } from "../../ui/states";
 import { Symbol } from "../../ui/symbol";
 import { errorToast } from "../../ui/toast";

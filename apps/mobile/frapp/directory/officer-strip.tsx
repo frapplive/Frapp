@@ -12,7 +12,7 @@ import { firstNameOf } from "@repo/validation";
 import { Face } from "../ui/face";
 import { type MenuEntry, useThingMenu } from "../ui/menu";
 import { pressTag } from "../ui/press-name";
-import { StatusGlyph } from "../ui/status-symbol";
+import { StatusGlyph } from "@repo/ui/phone/status";
 
 /**
  * Who leads the chapter, over the Directory's list: a face, a first name and

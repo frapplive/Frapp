@@ -250,6 +250,9 @@ const EVENT_PAYLOAD = {
   created_at: "2026-11-29T16:02:00Z",
 };
 
+/** A choice's mark once it is picked. */
+const TICKED = ".ui-choice-mark-frame--state-checked";
+
 describe("the event card", () => {
   const opens = () =>
     screen.queryByRole("link", { name: /^Power Point Night/ });
@@ -399,12 +402,12 @@ describe("the poll card", () => {
     );
     expect(screen.getByText("Poll")).toBeTruthy();
     expect(screen.queryByText(/Pick any/)).toBeNull();
-    const marks = container.querySelectorAll("[data-shape]");
+    const marks = container.querySelectorAll(".ui-choice-mark-frame");
     expect(marks).toHaveLength(3);
     for (const mark of marks) {
-      expect(mark.getAttribute("data-shape")).toBe("round");
+      expect(mark).toHaveClass("ui-choice-mark-frame--shape-round");
     }
-    expect(container.querySelectorAll("[data-checked]")).toHaveLength(1);
+    expect(container.querySelectorAll(TICKED)).toHaveLength(1);
     expect(option("april 11").getAttribute("aria-checked")).toBe("true");
     expect(option("april 18").getAttribute("aria-checked")).toBe("false");
   });
@@ -424,10 +427,10 @@ describe("the poll card", () => {
     expect(screen.queryByText(/Select one or more/)).toBeNull();
     const group = screen.getByRole("group", { name: "formal date" });
     expect(within(group).getAllByRole("checkbox")).toHaveLength(3);
-    const marks = container.querySelectorAll("[data-shape]");
+    const marks = container.querySelectorAll(".ui-choice-mark-frame");
     expect(marks).toHaveLength(3);
     for (const mark of marks) {
-      expect(mark.getAttribute("data-shape")).toBe("square");
+      expect(mark).toHaveClass("ui-choice-mark-frame--shape-square");
     }
     expect(option("april 11", "checkbox").getAttribute("aria-checked")).toBe(
       "true",
@@ -438,7 +441,7 @@ describe("the poll card", () => {
     expect(option("april 25", "checkbox").getAttribute("aria-checked")).toBe(
       "true",
     );
-    expect(container.querySelectorAll("[data-checked]")).toHaveLength(2);
+    expect(container.querySelectorAll(TICKED)).toHaveLength(2);
     // A press takes one back through the same vote path, keeping the other.
     await userEvent.click(option("april 11", "checkbox"));
     expect(act).toHaveBeenCalledWith(
@@ -519,12 +522,12 @@ describe("the poll card", () => {
     expect(
       screen.getByText(/^More than one choice was allowed · /),
     ).toBeTruthy();
-    const marks = container.querySelectorAll("[data-shape]");
+    const marks = container.querySelectorAll(".ui-choice-mark-frame");
     expect(marks).toHaveLength(3);
     for (const mark of marks) {
-      expect(mark.className).toContain("fr:opacity-disabled");
+      expect(mark).toHaveClass("ui-choice-mark-frame--now-held");
     }
-    expect(container.querySelectorAll("[data-checked]")).toHaveLength(1);
+    expect(container.querySelectorAll(TICKED)).toHaveLength(1);
   });
 
   it("takes no vote once closed", async () => {

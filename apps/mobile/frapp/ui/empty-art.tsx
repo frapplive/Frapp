@@ -18,7 +18,7 @@ import Animated, {
 import Svg from "react-native-svg";
 import { Drawing } from "@repo/ui/phone/drawing";
 import { curve, emptyPiece, motion } from "@repo/theme/phone";
-import { useUi } from "./provider";
+import { useUi } from "@repo/ui/phone/around";
 
 const POP = Easing.bezier(...curve.pop);
 

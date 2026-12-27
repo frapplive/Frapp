@@ -6,7 +6,7 @@ import { formatLastReplyWhen } from "@repo/formatting";
 import { MESSAGE_WORDS } from "@repo/validation";
 import { color, radius, size, space, text } from "@repo/theme/phone";
 import { Face } from "../ui/face";
-import { useAccent } from "../ui/provider";
+import { useAccent } from "@repo/ui/phone/around";
 import { touchReach } from "../ui/touch";
 import { AlbumOfferLine, type AlbumOfferKit } from "./album-offer";
 import { ChatHintLine } from "./chat-hint-line";

@@ -35,8 +35,6 @@ import {
   CONTROL_WORDS,
   ERROR_CARD_WORDS,
   nothingMatchesLine,
-  STATUS_SYMBOLS,
-  STATUS_WORDS,
   UNSAVED_CHANGES_WORDS,
 } from "@repo/validation";
 import { errorCopy } from "@repo/hooks/error-copy";
@@ -75,7 +73,6 @@ import {
   Picker,
   PICKER_SEARCH_PAST,
 } from "@/frapp/ui/picker";
-import { ProgressBar } from "@/frapp/ui/progress";
 import { FrappUi } from "@/frapp/ui/provider";
 import { PickerRow } from "@/frapp/ui/picker-row";
 import { Group, RadioGroup, RadioPicture, RadioRow, Row } from "@/frapp/ui/row";
@@ -153,29 +150,6 @@ afterEach(() => {
 });
 
 describe("a status symbol", () => {
-  it("draws each status its own glyph, but late: that is waiting's yellow clock", async () => {
-    await draw(
-      <>
-        {STATUS_SYMBOLS.map((status) => (
-          <StatusSymbol key={status} status={status} />
-        ))}
-      </>,
-    );
-    const glyphs = STATUS_SYMBOLS.map((status) => {
-      const symbol = drawnSymbol(pressable(STATUS_WORDS[status]));
-      return [symbol.name, symbol.color];
-    });
-    expect(glyphs).toEqual([
-      ["done", color.ok],
-      ["waiting", color.warn],
-      ["waiting", color.warn],
-      ["excused", color.textFaint],
-      ["absent", color.bad],
-      ["possibleDuplicate", color.warn],
-    ]);
-    expect(new Set(glyphs.map(([name]) => name)).size).toBe(5);
-  });
-
   it("is named by its word, and a tap shows the word and reads it out", async () => {
     vi.useFakeTimers();
     await draw(
@@ -1124,44 +1098,6 @@ describe("an answer in pills (#7674)", () => {
             .props[PHONE_PRESS_NAME_PROP],
       ),
     ).toEqual(["Bid vote: answer", "Bid vote: answer"]);
-  });
-});
-
-describe("a bar", () => {
-  const drawnFill = () =>
-    flatStyle(
-      tree!.root.find(
-        (node) => typeof node.type === "string" && node.props.testID === "bar",
-      ).props.style,
-    );
-
-  it("fills its share, and never past either end", async () => {
-    for (const [share, width] of [
-      [0.25, "25%"],
-      [1.5, "100%"],
-      [-1, "0%"],
-    ] as const) {
-      await draw(<ProgressBar testID="bar" share={share} />);
-      expect(drawnFill().width).toBe(width);
-    }
-  });
-
-  it("draws a second share after the first, and none for nothing (#9181)", async () => {
-    const widths = async (share: number, then: number) => {
-      await draw(
-        <ProgressBar
-          testID="bar"
-          share={share}
-          then={{ share: then, fill: color.warn }}
-        />,
-      );
-      return tree!.root
-        .findAll((node) => typeof node.type === "string")
-        .map((node) => flatStyle(node.props.style ?? {}).width)
-        .filter((width) => typeof width === "string" && width.endsWith("%"));
-    };
-    expect(await widths(0.5, 0.25)).toEqual(["50%", "25%"]);
-    expect(await widths(0.5, 0)).toEqual(["50%"]);
   });
 });
 

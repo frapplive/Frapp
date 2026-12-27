@@ -8,15 +8,16 @@ import {
   type RushStage,
 } from "@repo/hooks";
 import { rushProspectColour } from "@repo/hooks/rush-people";
+import { ProgressBar } from "@repo/ui/web/progress";
 import { ProspectFace, StageDot } from "@repo/ui/web/prospect";
 import { faceInitials, formatRushRatingAverage } from "@repo/validation";
 import { Rating } from "@repo/ui/web/rating";
 import { Group, Row } from "../ui/row";
 import { SectionHeader } from "../ui/section-header";
 
-/** A stage's bar, as a share of the fullest stage's, in percent. */
+/** A stage's bar, as a share of the fullest stage's. */
 function share(count: number, most: number): number {
-  return Math.round((count / most) * 100);
+  return count / most;
 }
 
 /**
@@ -94,14 +95,8 @@ export function RecruitmentSummary({
                 <StageDot color={row.color} />
                 <span className="fr:truncate">{row.label}</span>
               </span>
-              <span
-                aria-hidden="true"
-                className="fr:h-1 fr:min-w-0 fr:flex-1 fr:overflow-hidden fr:rounded-full fr:bg-line"
-              >
-                <span
-                  className="fr:block fr:h-full fr:rounded-full fr:bg-text"
-                  style={{ width: `${share(row.count, most)}%` }}
-                />
+              <span className="fr:min-w-0 fr:flex-1">
+                <ProgressBar share={share(row.count, most)} />
               </span>
               <span className="fr:w-8 fr:shrink-0 fr:text-right fr:text-label fr:text-text-muted fr:tabular-nums">
                 {row.count}

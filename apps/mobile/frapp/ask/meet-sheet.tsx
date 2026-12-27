@@ -11,7 +11,7 @@ import {
   useFailureToast,
   type ActionFailure,
 } from "../ui/failure-toast";
-import { useAccent } from "../ui/provider";
+import { useAccent } from "@repo/ui/phone/around";
 import { Sheet } from "../ui/sheet";
 import { Symbol } from "../ui/symbol";
 

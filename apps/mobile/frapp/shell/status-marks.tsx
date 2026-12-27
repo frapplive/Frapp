@@ -30,7 +30,7 @@ import { color, layer, opacity, size, space, text } from "@repo/theme/phone";
 import { Beside, type Box, openBeside } from "../ui/beside";
 import { Button } from "../ui/button";
 import { HeaderMarks, useHeaderHostsMarks } from "../ui/header-marks";
-import { useAccent } from "../ui/provider";
+import { useAccent } from "@repo/ui/phone/around";
 import { StatusMark } from "../ui/status-mark";
 import { Symbol, type SymbolName } from "../ui/symbol";
 import { eventPath, minutesPath, SHELL_PATHS } from "./places";

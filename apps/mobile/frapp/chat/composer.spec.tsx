@@ -1,3 +1,4 @@
+import { ProgressRing } from "@repo/ui/phone/progress";
 import { Keyboard } from "react-native";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -698,10 +699,7 @@ describe("the composer's plus on the phone", () => {
       max: 100,
       now: 40,
     });
-    expect(
-      going!.findAll((node) => node.props.testID === "composer-upload-ring")
-        .length,
-    ).toBeGreaterThan(0);
+    expect(going!.findAllByType(ProgressRing).length).toBeGreaterThan(0);
     // Grey, and a press says why over the box (#7626, as web's).
     expect(sendButton().props.accessibilityState.disabled).toBe(true);
     expect(sendButton().props.accessibilityHint).toBe(

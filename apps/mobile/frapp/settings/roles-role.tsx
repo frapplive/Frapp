@@ -29,7 +29,7 @@ import { IconButton } from "../ui/button";
 import { Header } from "../ui/header";
 import { LockMark, LockedValue, ViewOnly } from "../ui/locked";
 import { Picker } from "../ui/picker";
-import { useAccent } from "../ui/provider";
+import { useAccent } from "@repo/ui/phone/around";
 import { Group, Row } from "../ui/row";
 import { Screen } from "../ui/screen";
 import { SectionHeader } from "../ui/section-header";

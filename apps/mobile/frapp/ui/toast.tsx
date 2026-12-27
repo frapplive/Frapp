@@ -29,7 +29,7 @@ import {
 } from "@repo/theme/phone";
 import { IconButton } from "./button";
 import { Layer } from "./layer";
-import { useUi } from "./provider";
+import { useUi } from "@repo/ui/phone/around";
 import { LinkButton } from "./section-header";
 import { Symbol } from "./symbol";
 

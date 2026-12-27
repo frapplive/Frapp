@@ -14,7 +14,7 @@ import { emojiText } from "./emoji";
 import { holdHoverWord, useHoverWord } from "./hover-word";
 import { SECTION_HEADER_INK } from "./on-wash";
 import { pressTag } from "./press-name";
-import { useAccent } from "./provider";
+import { useAccent } from "@repo/ui/phone/around";
 import { Symbol } from "./symbol";
 import { SMALL_SYMBOL_REACH, touchReach } from "./touch";
 import { UnreadCount } from "./unread-marks";

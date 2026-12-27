@@ -8,7 +8,7 @@ import {
 } from "@repo/hooks";
 import { usePointWords } from "@repo/hooks/use-point-words";
 import { KindTicket } from "@repo/ui/web/kind-mark";
-import { eventColorOf } from "../ui/chip";
+import { eventTypeColorKeyOrNull } from "@repo/validation";
 import { Field } from "../ui/field";
 import { NumberField } from "../ui/number-field";
 import { Group, Row } from "../ui/row";
@@ -57,7 +57,9 @@ export function EventTypesView() {
       words={WORDS}
       useForm={useEventTypeFormView}
       lead={(type) => (
-        <KindTicket color={eventColorOf(type.color_key) ?? "plain"} />
+        <KindTicket
+          color={eventTypeColorKeyOrNull(type.color_key) ?? "plain"}
+        />
       )}
       meta={(type) => WORDS.describe(type, words)}
     />

@@ -13,7 +13,7 @@ import { Face } from "../ui/face";
 import { FOCUS_CLASS } from "../ui/focus";
 import { ContextMenu, type MenuEntry } from "../ui/menu";
 import { pressAttributes } from "../ui/press-name";
-import { StatusGlyph } from "../ui/status-symbol";
+import { StatusGlyph } from "@repo/ui/web/status";
 
 /**
  * Who leads the chapter, over the Directory's list, the phone's

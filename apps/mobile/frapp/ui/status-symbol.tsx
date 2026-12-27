@@ -1,28 +1,8 @@
-import type { ComponentProps } from "react";
 import { StyleSheet } from "react-native";
+import { StatusGlyph } from "@repo/ui/phone/status";
 import { STATUS_WORDS, type StatusSymbolName } from "@repo/validation";
-import { color, radius, size } from "@repo/theme/phone";
+import { radius, size } from "@repo/theme/phone";
 import { HoverWord } from "./hover-word";
-import { Symbol, type SymbolName } from "./symbol";
-
-/** Late is the same yellow clock as waiting. */
-const GLYPH: Record<StatusSymbolName, SymbolName> = {
-  done: "done",
-  waiting: "waiting",
-  late: "waiting",
-  excused: "excused",
-  absent: "absent",
-  duplicate: "possibleDuplicate",
-};
-
-const TINT: Record<StatusSymbolName, string> = {
-  done: color.ok,
-  waiting: color.warn,
-  late: color.warn,
-  excused: color.textFaint,
-  absent: color.bad,
-  duplicate: color.warn,
-};
 
 type StatusSymbolProps = {
   status: StatusSymbolName;
@@ -31,17 +11,6 @@ type StatusSymbolProps = {
   /** A second, quieter line: "Luke Anders · Monday, November 2". */
   detail?: string;
 };
-
-/** The status's picture alone, for where its word is read with what it is on. */
-export function StatusGlyph({
-  status,
-  size,
-}: {
-  status: StatusSymbolName;
-  size?: ComponentProps<typeof Symbol>["size"];
-}) {
-  return <Symbol name={GLYPH[status]} size={size} tint={TINT[status]} />;
-}
 
 /**
  * Status as a symbol, with its word on a tap: a green check

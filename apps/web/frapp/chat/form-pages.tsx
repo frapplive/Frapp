@@ -31,6 +31,7 @@ import {
   FORM_SHORT_ANSWER_MAX_LENGTH,
   MORE_CARD_WORDS,
 } from "@repo/validation";
+import { ProgressBar } from "@repo/ui/web/progress";
 import { Button } from "../ui/button";
 import { Checkbox } from "../ui/checkbox";
 import { cn } from "../ui/cn";
@@ -538,15 +539,7 @@ function FormResponsesPane({
                                 {choice.count} · {percent}%
                               </span>
                             </span>
-                            <span
-                              aria-hidden="true"
-                              className="fr:block fr:h-1 fr:overflow-hidden fr:rounded-bar fr:bg-fill-active"
-                            >
-                              <span
-                                className="fr:block fr:h-full fr:rounded-bar fr:bg-control-mark"
-                                style={{ width: `${percent}%` }}
-                              />
-                            </span>
+                            <ProgressBar tone="others" share={percent / 100} />
                           </li>
                         );
                       })}

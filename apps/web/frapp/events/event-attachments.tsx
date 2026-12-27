@@ -43,7 +43,7 @@ import { Popover } from "../ui/popover";
 import { pressAttributes } from "../ui/press-name";
 import { Group, Row } from "../ui/row";
 import { LinkButton, SectionHeader } from "../ui/section-header";
-import { Spinner } from "../ui/spinner";
+import { Spinner } from "@repo/ui/web/spinner";
 import { S } from "../ui/symbol";
 import { errorToast, toast } from "../ui/toast";
 import { AttachPanel } from "./attach-panel";

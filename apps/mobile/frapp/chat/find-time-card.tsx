@@ -33,7 +33,7 @@ import { Button } from "../ui/button";
 import { emojiText } from "../ui/emoji";
 import { CardLine, CardLink, CardTitle, CardType } from "../ui/message-card";
 import { pressTag } from "../ui/press-name";
-import { ProgressBar } from "../ui/progress";
+import { ProgressBar } from "@repo/ui/phone/progress";
 import { LinkButton } from "../ui/section-header";
 import { Symbol } from "../ui/symbol";
 import { touchReach } from "../ui/touch";
@@ -208,8 +208,8 @@ function TimeRow({
           <View style={styles.bar}>
             <ProgressBar
               share={row.yesShare}
-              fill={color.ok}
-              then={{ share: row.maybeShare, fill: color.warn }}
+              tone="good"
+              then={{ share: row.maybeShare, tone: "late" }}
             />
           </View>
         </Pressable>

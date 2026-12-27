@@ -16,7 +16,7 @@ import { selectionHaptic } from "@/lib/haptics";
 import { usePaidWriteHold } from "../chat/chapter-modules";
 import { color, scrollbar, size, space, text } from "@repo/theme/phone";
 import { Chip } from "../ui/chip";
-import { ChoiceMark } from "../ui/choice-mark";
+import { ChoiceMark } from "@repo/ui/phone/choice-mark";
 import { DateField } from "../ui/date-field";
 import { Face } from "../ui/face";
 import { NumberField } from "../ui/number-field";

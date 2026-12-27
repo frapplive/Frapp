@@ -4,7 +4,7 @@ import { litParts } from "@repo/hooks/lit-words";
 import type { TypeRoleName } from "@repo/theme/tokens";
 import { radius } from "@repo/theme/phone";
 import { Emoji, emojiText } from "./emoji";
-import { useAccent } from "./provider";
+import { useAccent } from "@repo/ui/phone/around";
 
 /**
  * A text with each place a searched word appears lit (R15Messages,

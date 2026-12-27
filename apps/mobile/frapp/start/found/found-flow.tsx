@@ -22,7 +22,7 @@ import { timing } from "@repo/theme/phone";
 import { useAndroidBack } from "../../ui/android-back";
 import { useCopying } from "../../ui/copy";
 import { useFailureToast } from "../../ui/failure-toast";
-import { useUi } from "../../ui/provider";
+import { useUi } from "@repo/ui/phone/around";
 import { errorToast } from "../../ui/toast";
 import { useHeldPhoto } from "../held-photo";
 import { NameStep } from "../name-step";

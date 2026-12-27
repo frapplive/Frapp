@@ -21,7 +21,7 @@ import { settingTestId } from "@repo/hooks/settings-search";
 import { moreLabel } from "@repo/validation";
 import { selectionHaptic } from "@/lib/haptics";
 import { useGuardedBySwipe } from "@/lib/swipe-claim";
-import { useAccent } from "./provider";
+import { useAccent } from "@repo/ui/phone/around";
 import { color, radius, size, space, text } from "@repo/theme/phone";
 import { IconButton } from "./button";
 import { EdgeTaken, useOwnInset } from "./edge";

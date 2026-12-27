@@ -29,7 +29,7 @@ import { BAR_WORD_MAX_SCALE, FitWords, LineWords, Unseen } from "./bar-words";
 import { entryPaint } from "./field";
 import { useHoverWord } from "./hover-word";
 import { pressState, pressTag } from "./press-name";
-import { useAccent } from "./provider";
+import { useAccent } from "@repo/ui/phone/around";
 import { Symbol, type SymbolName } from "./symbol";
 
 /** The line that opens the bar to ask or find anything. */

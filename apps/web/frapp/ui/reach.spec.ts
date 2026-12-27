@@ -89,7 +89,8 @@ function controls(source: string): string[] {
       else if (char === ">" && depth === 0 && source[end - 1] !== "=") break;
     }
     const tag = source.slice(match.index, end + 1);
-    if (match[1] === "input" && !/type="(checkbox|radio)"/.test(tag)) continue;
+    if (match[1] === "input" && !/type=("|\{.*")(checkbox|radio)"/.test(tag))
+      continue;
     if (/\basChild\b/.test(tag)) continue;
     found.push(tag);
   }
@@ -166,8 +167,8 @@ describe("every control in the new web tree answers a finger across 44 (#6940)",
     const element = button.slice(button.indexOf("<Element"));
     expect(element.slice(0, element.indexOf(">"))).toContain("REACH_CLASS");
     expect(controls(read("switch.tsx"))).toHaveLength(1);
-    // The checkbox and the radio (#8315).
-    expect(controls(read("checkbox.tsx"))).toHaveLength(2);
+    // The checkbox and the radio are one input (#8315).
+    expect(controls(read("checkbox.tsx"))).toHaveLength(1);
     expect(reachNames(read("icon-button.tsx"))).toContain("iconButtonClass");
   });
 });

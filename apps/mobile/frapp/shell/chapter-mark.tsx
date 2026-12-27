@@ -4,7 +4,7 @@ import Svg, { Text as SvgText } from "react-native-svg";
 import { chapterMarkFor, markLetterPlace } from "@repo/hooks/chapter-identity";
 import { paper, plateOf } from "@repo/theme/paper";
 import { color, font, radius, size, space, text } from "@repo/theme/phone";
-import { useAccent } from "../ui/provider";
+import { useAccent } from "@repo/ui/phone/around";
 
 /**
  * The chapter's mark: its own picture, or its letters on the chapter's

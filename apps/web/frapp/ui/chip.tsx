@@ -1,9 +1,5 @@
 "use client";
 
-import {
-  eventTypeColorKeyOrNull,
-  type EventTypeColorKey,
-} from "@repo/validation";
 import type { ReactNode } from "react";
 import { cn } from "./cn";
 import { FOCUS_CLASS, goThenKeepFocus, REACH_CLASS } from "./focus";
@@ -92,7 +88,7 @@ export function Chip({
   track,
 }: {
   tone?: ChipTone;
-  /** A dot in a type's colour, a small face, a symbol. */
+  /** A small face, a symbol. */
   lead?: ReactNode;
   /** Makes the chip a button: a filter that turns on and off. */
   onPress?: () => void;
@@ -217,47 +213,5 @@ export function Chip({
         </button>
       ) : null}
     </span>
-  );
-}
-
-/**
- * An event type's colour as a fill, by its key (`eventTypeColor` in the
- * tokens): a chip's or a row's dot, an event card's stripe.
- */
-export const EVENT_COLOR_CLASSES = {
-  amber: "fr:bg-event-amber",
-  coral: "fr:bg-event-coral",
-  sky: "fr:bg-event-sky",
-  pink: "fr:bg-event-pink",
-  sand: "fr:bg-event-sand",
-  lime: "fr:bg-event-lime",
-  teal: "fr:bg-event-teal",
-  green: "fr:bg-event-green",
-} as const satisfies Record<EventTypeColorKey, string>;
-
-export type EventColor = EventTypeColorKey;
-
-/**
- * An event type's colour key, or `null` for one this client doesn't know:
- * the shared guard (`eventTypeColorKeyOrNull`), so a key added there is a
- * type error here until it has a colour.
- */
-export const eventColorOf = eventTypeColorKeyOrNull;
-
-/** The dot a chip or a row leads with, in an event type's colour. */
-export function EventDot({
-  type,
-}: {
-  /** The event type's colour key (`eventTypeColor` in the tokens). */
-  type: EventColor;
-}) {
-  return (
-    <i
-      aria-hidden="true"
-      className={cn(
-        "fr:block fr:size-dot fr:shrink-0 fr:rounded-full",
-        EVENT_COLOR_CLASSES[type],
-      )}
-    />
   );
 }

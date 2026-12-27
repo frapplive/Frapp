@@ -39,7 +39,7 @@ import { Face } from "../ui/face";
 import { MoreMenu, type MenuEntry } from "../ui/menu";
 import { Pane, PaneBody } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
-import { ProgressBar } from "../ui/progress";
+import { ProgressBar } from "@repo/ui/web/progress";
 import { Group, Row } from "../ui/row";
 import { SectionHeader } from "../ui/section-header";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
@@ -241,10 +241,9 @@ function Headline({ words, share }: { words: string; share: number | null }) {
         {words}
       </p>
       {share === null ? null : (
-        <ProgressBar
-          share={share}
-          className="fr:min-w-time-column fr:max-w-popover fr:flex-1"
-        />
+        <span className="fr:block fr:max-w-popover fr:min-w-time-column fr:flex-1">
+          <ProgressBar share={share} />
+        </span>
       )}
     </div>
   );
@@ -288,11 +287,12 @@ function Count({
   return (
     <span className="fr:flex fr:items-center fr:gap-3">
       {bar && standing !== null && standing !== "full" ? (
-        <ProgressBar
-          share={councilShare(count)}
-          fillClass={short ? "fr:bg-warn" : undefined}
-          className="fr:w-time-column fr:max-narrow:hidden"
-        />
+        <span className="fr:block fr:w-time-column fr:max-narrow:hidden">
+          <ProgressBar
+            share={councilShare(count)}
+            tone={short ? "late" : undefined}
+          />
+        </span>
       ) : null}
       <span
         className={cn(
