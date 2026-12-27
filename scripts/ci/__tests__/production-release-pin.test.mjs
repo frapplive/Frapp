@@ -15,7 +15,7 @@ import {
   isFullSha,
   moveUnderWay,
   readHealthCommitField,
-  releaseTags,
+  readReleases,
   runWatchdog,
   settledVerdict,
   tagsMatchingSha,
@@ -34,7 +34,6 @@ const REQUIRED_CHECKS = join(REPO_ROOT, "scripts", "ci", "lib", "required-checks
 
 const LIVE_SHA = "0ca478e9105105ff7013834615eee81499813d0e";
 const OTHER_SHA = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
-const TAG_OBJECT_SHA = "bca315f9aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
 const DECOY_SHA = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
 
 /** A usual day: the API and beta on the newest merge, stable and landing on what was last promoted. */
@@ -44,7 +43,7 @@ const HEALTHY_HOSTS = {
   stable: { ok: true, sha: OTHER_SHA },
   landing: { ok: true, sha: OTHER_SHA },
 };
-const TAGS = { ok: true, tags: [{ name: "v1.0.0", sha: OTHER_SHA }, { name: "v1.1.0", sha: LIVE_SHA }] };
+const TAGS = { ok: true, tags: [{ tag: "v1.0.0", sha: OTHER_SHA }, { tag: "v1.1.0", sha: LIVE_SHA }] };
 
 const deployment = (sha) => ({ id: "dpl_1", target: "production", meta: { githubCommitSha: sha } });
 const VERCEL_ROUTES = [
@@ -154,40 +153,23 @@ describe("evaluatePin", () => {
   });
 
   it("sorts matching tag names", () => {
-    assert.deepEqual(tagsMatchingSha([{ name: "v1.0.1", sha: LIVE_SHA }, { name: "v1.0.0", sha: LIVE_SHA }], LIVE_SHA), [
+    assert.deepEqual(tagsMatchingSha([{ tag: "v1.0.1", sha: LIVE_SHA }, { tag: "v1.0.0", sha: LIVE_SHA }], LIVE_SHA), [
       "v1.0.0",
       "v1.0.1",
     ]);
   });
 });
 
-describe("releaseTags", () => {
-  const lsRemote = (...rows) => () => rows.map(([sha, ref]) => `${sha}\t${ref}\n`).join("");
-
-  it("names the commit of an annotated tag and of a plain one, and skips what isn't vX.Y.Z", () => {
-    const git = lsRemote(
-      [DECOY_SHA, "refs/tags/v1.0.0-rc.1"],
-      [TAG_OBJECT_SHA, "refs/tags/v1.0.0"],
-      [LIVE_SHA, "refs/tags/v1.0.0^{}"],
-      [OTHER_SHA, "refs/tags/v0.1.0"],
-      [DECOY_SHA, "refs/tags/very-old"],
-    );
-    assert.deepEqual(releaseTags({ git }), {
-      ok: true,
-      tags: [{ name: "v1.0.0", sha: LIVE_SHA }, { name: "v0.1.0", sha: OTHER_SHA }],
-    });
-  });
-
-  it("asks once, however many tags there are", () => {
-    const calls = [];
-    releaseTags({ git: (args) => (calls.push(args), "") });
-    assert.deepEqual(calls, [["ls-remote", "origin", "refs/tags/v*"]]);
+describe("readReleases", () => {
+  it("answers GitHub's releases in the shape evaluatePin reads", () => {
+    const git = () => `${OTHER_SHA}\trefs/tags/v1.0.0\n${LIVE_SHA}\trefs/tags/v1.1.0\n`;
+    assert.deepEqual(readReleases({ git }), TAGS);
   });
 
   it("fails when git can't read them, which is not a missing tag", () => {
-    const result = releaseTags({ git: () => { throw new Error("exit 128"); } });
-    assert.equal(result.ok, false);
-    assert.match(evaluatePin({ hosts: HEALTHY_HOSTS, tagsResult: result }).reason, /unreadable: exit 128/);
+    const tagsResult = readReleases({ git: () => { throw new Error("exit 128"); } });
+    assert.equal(tagsResult.ok, false);
+    assert.match(evaluatePin({ hosts: HEALTHY_HOSTS, tagsResult }).reason, /unreadable: exit 128/);
   });
 });
 
@@ -265,6 +247,18 @@ describe("settledVerdict", () => {
   it("a deploy that tags and ends between the two reads passes", async () => {
     const { verdict } = await settle({ runs: ["run", null], verdicts: [untagged, tagged] });
     assert.deepEqual(verdict, tagged);
+  });
+
+  it("runs that can't be read don't hold back the alert, or stop the check", async () => {
+    const lines = [];
+    const verdict = await settledVerdict({
+      moving: () => Promise.reject(new Error("HTTP 403")),
+      read: async () => untagged,
+      clock: createClock({ sleep: () => assert.fail("waited for a run it can't see") }),
+      log: (line) => lines.push(line),
+    });
+    assert.deepEqual(verdict, untagged);
+    assert.match(lines.join("\n"), /::warning::.*HTTP 403/);
   });
 
   it("a run that never ends doesn't hold the alert back for good", async () => {

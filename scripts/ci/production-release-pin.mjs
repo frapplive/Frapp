@@ -47,10 +47,9 @@ import { ghCaller, listRuns } from "./lib/github.mjs";
 import { fetchWithRetry } from "./lib/http.mjs";
 import { isInvokedDirectly } from "./lib/invoked-directly.mjs";
 import { createClock } from "./lib/polling.mjs";
-import { HOSTS, servedCommit } from "./lib/release-rings.mjs";
+import { HOSTS, releasesOnGitHub, servedCommit } from "./lib/release-rings.mjs";
 
 export const SHA_PATTERN = /^[0-9a-f]{40}$/;
-const TAG_LINE = /^([0-9a-f]{40})\trefs\/tags\/(v\d+\.\d+\.\d+)(\^\{\})?$/;
 /** What moves the commits this reads. */
 const MOVING_WORKFLOWS = ["deploy-production.yml", "promote.yml", "roll-back.yml"];
 const MOVE_POLL_MS = 60_000;
@@ -98,9 +97,9 @@ export function readHealthCommitField(bodyText) {
 }
 
 export function tagsMatchingSha(tags, sha) {
-  return (Array.isArray(tags) ? tags : [])
-    .filter((tag) => tag?.sha === sha && typeof tag.name === "string")
-    .map((tag) => tag.name)
+  return tags
+    .filter((release) => release.sha === sha)
+    .map(({ tag }) => tag)
     .sort();
 }
 
@@ -123,23 +122,13 @@ export function evaluatePin({ hosts, tagsResult }) {
   return { ok: true, reason: named.join("; ") };
 }
 
-/**
- * Every release tag and the commit it names, in one request however many there are.
- * `git ls-remote` lists an annotated tag twice, and the line ending in ^{} has the commit.
- */
-export function releaseTags({ git }) {
-  let listed;
+/** The releases GitHub has. Unreadable is its own answer, so it never passes for a missing tag. */
+export function readReleases({ git }) {
   try {
-    listed = git(["ls-remote", "origin", "refs/tags/v*"]);
+    return { ok: true, tags: releasesOnGitHub({ git }) };
   } catch (error) {
-    return { ok: false, reason: `GitHub tags unreadable: ${error instanceof Error ? error.message : String(error)}`, tags: [] };
+    return { ok: false, reason: `GitHub tags unreadable: ${error instanceof Error ? error.message : String(error)}` };
   }
-  const commits = new Map();
-  for (const line of listed.split("\n")) {
-    const [, sha, name, peeled] = TAG_LINE.exec(line) ?? [];
-    if (name && (peeled || !commits.has(name))) commits.set(name, sha);
-  }
-  return { ok: true, tags: [...commits].map(([name, sha]) => ({ name, sha })) };
 }
 
 /**
@@ -159,12 +148,15 @@ export async function moveUnderWay({ gh, repo }) {
 
 /**
  * The verdict once nothing is moving production, or after `MOVE_TIMEOUT_MS`. `moving` answers
- * `moveUnderWay`, `read` a verdict.
+ * `moveUnderWay`, `read` a verdict. Runs that can't be read are no reason to hold back an alert.
  */
 export async function settledVerdict({ moving, read, clock = createClock(), log = console.log }) {
   for (const deadline = clock.now() + MOVE_TIMEOUT_MS; ; await clock.sleep(MOVE_POLL_MS)) {
     // Asked before reading: a run that ends in between has its tag in what is read next.
-    const run = await moving();
+    const run = await moving().catch((error) => {
+      log(`::warning::Couldn't check for a running deploy: ${error.message}`);
+      return null;
+    });
     const verdict = await read();
     if (verdict.ok || run === null || clock.now() >= deadline) return verdict;
     log(`${verdict.reason}. ${run} is still going, so this looks again in a minute.`);
@@ -279,18 +271,14 @@ async function main() {
 
   const git = (args) => execFileSync("git", args, { encoding: "utf8", timeout: 20_000 });
   const verdict = await settledVerdict({
-    // Unread, it is no reason to hold back an alert.
-    moving: () => moveUnderWay({ gh: ghCaller({ token }), repo }).catch((error) => {
-      console.log(`::warning::Couldn't check for a running deploy: ${error.message}`);
-      return null;
-    }),
+    moving: () => moveUnderWay({ gh: ghCaller({ token }), repo }),
     read: async () => evaluatePin({
       hosts: await collectLiveShas({
         vercelApiKey,
         teamId: process.env.VERCEL_TEAM_ID,
         healthUrl: process.env.API_HEALTH_URL ?? DEFAULT_HEALTH_URL,
       }),
-      tagsResult: releaseTags({ git }),
+      tagsResult: readReleases({ git }),
     }),
   });
   if (verdict.ok) {

@@ -6,7 +6,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, describe, it } from "node:test";
-import { releases, releasesBefore, stableReleases } from "../lib/release-rings.mjs";
+import { releases, releasesBefore, releasesOnGitHub, stableReleases } from "../lib/release-rings.mjs";
 import { planMove, readServedCommit, run, summary, whyStop } from "../plan-release-move.mjs";
 
 const dir = mkdtempSync(join(tmpdir(), "release-move-"));
@@ -269,6 +269,25 @@ describe("the run", () => {
     await assert.rejects(go("promote", ROUTES.unshipped), /^Error: v0\.11\.0 would break on stable, so nothing was promoted\./);
     assert.match(readFileSync(files.summaryFile, "utf8"), /\*\*Stopped\.\*\*/);
     assert.equal(existsSync(files.outputFile), false);
+  });
+
+  it("reads the same releases from GitHub, annotated and plain, and no other tag", async () => {
+    git(["remote", "add", "origin", dir]);
+    git(["tag", "v0.12.0", sha.unshipped]);
+    git(["tag", "v0.12.0-rc.1", sha.unshipped]);
+    const byTag = (list) => list.toSorted((a, b) => a.tag.localeCompare(b.tag));
+    try {
+      await tagged(["stable/v0.9.0"], () => {
+        const calls = [];
+        const found = releasesOnGitHub({ git: (args) => (calls.push(args), git(args)) });
+        assert.equal(found.length, 5);
+        assert.deepEqual(byTag(found), byTag(releases({ git })));
+        assert.equal(calls.length, 1, "each release its own request would use up the token's hourly limit");
+      });
+    } finally {
+      git(["tag", "-d", "v0.12.0", "v0.12.0-rc.1"]);
+      git(["remote", "remove", "origin"]);
+    }
   });
 
   it("hands the next jobs what moves, and names a deploy that would undo a rollback", async () => {
