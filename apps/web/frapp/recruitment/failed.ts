@@ -1,5 +1,5 @@
 import { failureLine } from "@repo/hooks/error-copy";
-import type { RushMarkSays } from "@repo/hooks/rush-marks";
+import type { RushWriteSays } from "@repo/hooks/rush-work";
 import { errorToast, tellNoticeAs } from "../ui/toast";
 
 /**
@@ -15,8 +15,8 @@ export function failed(title: string) {
     });
 }
 
-/** How a mark on a prospect is said (`useRushMarks`): refused, or with Undo. */
-export const MARK_SAYS: RushMarkSays = {
+/** How a mark on a prospect, or a follow-up ticked off, is said: refused, or with Undo. */
+export const RUSH_SAYS: RushWriteSays = {
   failed,
   tell: tellNoticeAs("recruitment: marked"),
 };

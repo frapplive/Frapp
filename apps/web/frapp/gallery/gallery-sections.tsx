@@ -93,7 +93,7 @@ import {
   SkeletonRow,
 } from "../ui/states";
 import { ProgressBar } from "../ui/progress";
-import { StarFigure, Stars } from "../ui/stars";
+import { Stars } from "../ui/stars";
 import { StatusGlyph, StatusSymbol } from "../ui/status-symbol";
 import { Switch } from "../ui/switch";
 import { LockedValue, ViewOnly } from "../ui/locked";
@@ -786,7 +786,6 @@ function ProgressAndStars() {
       <Sample label="Stars: a rating to read, whole stars lit">
         <Stars {...RATING.counted} />
         <Stars {...RATING.plain} />
-        <StarFigure average="4.5" label="Rated 4.5 of 5" />
       </Sample>
     </Samples>
   );

@@ -1,4 +1,3 @@
-import type { RushWriteFailed } from "./rush-work";
 import { useState } from "react";
 import { formatPhone } from "@repo/formatting";
 import {
@@ -6,8 +5,10 @@ import {
   RUSH_RATING_MAX,
   RUSH_RATING_MIN,
   shiftRushDayKey,
+  TOAST_UNDO_WORD,
 } from "@repo/validation";
 import { matchesWordStarts } from "./fuzzy-match";
+import { rushTodayKey } from "./rush-dates";
 import { rushColumnColour } from "./rush-people";
 import {
   rushAppliedTags,
@@ -23,6 +24,7 @@ import {
   RUSH_PROSPECT_WORDS as WORDS,
   rushStageChoices,
 } from "./rush-prospect";
+import type { RushWriteFailed, RushWriteSays } from "./rush-work";
 import { actionFailure, type ActionFailure } from "./use-failure-line";
 import { useMemberDisplayNames } from "./use-members";
 import {
@@ -245,6 +247,10 @@ export function useRushProspectOwner({
   };
 }
 
+/** A follow-up's day, or today when it has passed: none is set for the past. */
+const followUpDayFrom = (day: string, today: string) =>
+  day < today ? today : day;
+
 /** What a follow-up is being set to. */
 type FollowUpDraft = { day: string | null; note: string };
 
@@ -267,7 +273,9 @@ export function useRushFollowUpForm({
 }) {
   const save = useSetRushFollowUp();
   const [first] = useState<FollowUpDraft>({
-    day: candidate.follow_up_on ?? shiftRushDayKey(today, 1),
+    day: candidate.follow_up_on
+      ? followUpDayFrom(candidate.follow_up_on, today)
+      : shiftRushDayKey(today, 1),
     note: candidate.follow_up_note ?? "",
   });
   const [draft, setDraft] = useState(first);
@@ -297,19 +305,54 @@ export function useRushFollowUpForm({
   };
 }
 
-/** Ticks a follow-up off (`rush:add`). */
+/**
+ * Puts back a follow-up a mark or a tick took off, for whom it was for. One
+ * whose day has passed comes back due today, which is as far back as one can
+ * be set.
+ */
+export function usePutBackRushFollowUp(failed: RushWriteFailed) {
+  const put = useSetRushFollowUp();
+  // A promise, so a refusal is still said once the page has closed.
+  return async (was: RushPipelineCandidate) => {
+    if (!was.follow_up_on) return;
+    await put
+      .mutateAsync({
+        candidateId: was.id,
+        dueOn: followUpDayFrom(was.follow_up_on, rushTodayKey()),
+        note: was.follow_up_note ?? undefined,
+        forUserId: was.follow_up_user_id ?? undefined,
+      })
+      .catch(failed(WORDS.failed.putBackFollowUp));
+  };
+}
+
+/** Ticks a follow-up off (`rush:add`), and offers it back. */
 export function useRushFollowUpDone(
-  candidateId: string,
-  failed: RushWriteFailed,
+  candidate: RushPipelineCandidate,
+  { failed, tell }: RushWriteSays,
 ) {
   const clear = useClearRushFollowUp();
+  const putBack = usePutBackRushFollowUp(failed);
   return {
     pending: clear.isPending,
     done: () => {
       if (clear.isPending) return;
-      clear.mutate(candidateId, {
-        onError: failed(WORDS.failed.clearFollowUp),
-      });
+      let undone = false;
+      void clear.mutateAsync(candidate.id).then(
+        () =>
+          tell({
+            line: WORDS.followUpDone,
+            action: {
+              label: TOAST_UNDO_WORD,
+              onAction: () => {
+                if (undone) return;
+                undone = true;
+                void putBack(candidate);
+              },
+            },
+          }),
+        failed(WORDS.failed.clearFollowUp),
+      );
     },
   };
 }

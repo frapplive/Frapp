@@ -38,7 +38,7 @@ import {
   formatRushDay,
   formatRushRatingAverage,
 } from "@repo/validation";
-import { StarFigure } from "../ui/stars";
+import { Rating } from "@repo/ui/web/rating";
 import { StatusSymbol } from "../ui/status-symbol";
 import { S } from "../ui/symbol";
 import { cn } from "../ui/cn";
@@ -361,7 +361,8 @@ export function ProspectList({
                 {showRating ? (
                   <TableCell muted>
                     {rating ? (
-                      <StarFigure
+                      <Rating
+                        on="row"
                         average={rating}
                         label={RUSH_BOARD_WORDS.rating(rating)}
                       />

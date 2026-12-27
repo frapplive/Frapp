@@ -13,6 +13,7 @@ import {
   RUSH_STAGE_STAMP,
   rushStageFixture,
 } from "@repo/hooks/rush-fixtures";
+import { RUSH_PROSPECT_WORDS as WORDS } from "@repo/hooks/rush-prospect";
 import { ProspectPane } from "./prospect-pane";
 
 /**
@@ -32,6 +33,8 @@ const state = vi.hoisted(() => ({
   toast: vi.fn(),
   kept: { hold: vi.fn(), drop: vi.fn(), release: vi.fn(), rebase: vi.fn() },
   setFollowUp: vi.fn(),
+  notesRead: null as unknown,
+  contactsRead: null as unknown,
   clearFollowUp: vi.fn(),
   editNote: vi.fn(),
   deleteNote: vi.fn(),
@@ -78,12 +81,12 @@ vi.mock("@repo/hooks/use-members", async (importOriginal) => ({
 vi.mock("@repo/hooks/use-rush-pipeline", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/use-rush-pipeline")>()),
   useRushPipeline: () => query({ candidates: state.candidates }),
-  useRushContacts: () => query(state.contacts),
+  useRushContacts: () => state.contactsRead ?? query(state.contacts),
   useRushNotes: (_id: string, options?: { enabled?: boolean }) => {
     state.notesEnabled.push(options?.enabled ?? true);
     return options?.enabled === false
       ? { ...query(undefined), isPending: true }
-      : query(state.notes);
+      : (state.notesRead ?? query(state.notes));
   },
   useLogRushContact: () => ({
     mutate: state.log,
@@ -94,7 +97,7 @@ vi.mock("@repo/hooks/use-rush-pipeline", async (importOriginal) => ({
   useEditRushNote: () => ({ mutate: state.editNote, isPending: false }),
   useDeleteRushNote: () => ({ mutate: state.deleteNote, isPending: false }),
   useClearRushFollowUp: () => ({
-    mutate: state.clearFollowUp,
+    mutateAsync: async (id: string) => state.clearFollowUp(id),
     isPending: false,
   }),
   useSetRushFollowUp: () => ({
@@ -285,6 +288,8 @@ beforeEach(() => {
   state.hold = null;
   state.contacts = [];
   state.notes = [];
+  state.notesRead = null;
+  state.contactsRead = null;
   state.notesEnabled = [];
   state.candidates = [];
   state.form = null;
@@ -575,7 +580,16 @@ describe("ProspectPane", () => {
     await user.click(
       screen.getByRole("checkbox", { name: "Done, Invite to dinner" }),
     );
-    expect(state.clearFollowUp).toHaveBeenCalledWith("p1", expect.anything());
+    expect(state.clearFollowUp).toHaveBeenCalledWith("p1");
+    await vi.waitFor(() => expect(state.toast).toHaveBeenCalledOnce());
+    const [said] = state.toast.mock.calls[0]!;
+    expect(said.line).toBe("Follow-up done");
+    act(() => said.action.onAction());
+    expect(state.followUp).toHaveBeenCalledWith({
+      candidateId: "p1",
+      dueOn: TODAY,
+      note: "Invite to dinner",
+    });
 
     await user.click(screen.getByRole("button", { name: /^Invite to dinner/ }));
     const what = screen.getByRole("textbox", { name: "What to do" });
@@ -586,6 +600,95 @@ describe("ProspectPane", () => {
       { candidateId: "p1", dueOn: TODAY, note: "House tour" },
       expect.anything(),
     );
+  });
+
+  it("opens an overdue follow-up on today, which can be saved", async () => {
+    const user = userEvent.setup();
+    renderPane(
+      ALL,
+      prospect({
+        follow_up_on: localIsoDate(daysAgo(4, 12)),
+        follow_up_note: "Invite to dinner",
+      }),
+    );
+    await user.click(screen.getByRole("button", { name: /^Invite to dinner/ }));
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    expect(state.setFollowUp).toHaveBeenCalledWith(
+      expect.objectContaining({ dueOn: TODAY }),
+      expect.anything(),
+    );
+  });
+
+  it("keeps the note field, the contacts and Log a contact when the notes don't load", async () => {
+    state.notesRead = { ...query(undefined), isError: true };
+    renderPane();
+    expect(
+      screen.getByText("Couldn't load what members say"),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("textbox", { name: "Note on Owen Bradley" }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Texted" })).toBeInTheDocument();
+    expect(screen.getByText("Cole added them")).toBeInTheDocument();
+  });
+
+  it("holds the notes' place while they load, with everything else in reach", () => {
+    state.notesRead = { ...query(undefined), isPending: true };
+    renderPane();
+    expect(screen.getByLabelText(WORDS.loadingNotes)).toBeInTheDocument();
+    expect(
+      screen.getByRole("textbox", { name: "Note on Owen Bradley" }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Texted" })).toBeInTheDocument();
+  });
+
+  it("keeps Log a contact when what has happened doesn't load, and tries again", async () => {
+    const user = userEvent.setup();
+    const failed = {
+      ...query(undefined),
+      isError: true,
+      error: new TypeError("Failed to fetch"),
+    };
+    state.contactsRead = failed;
+    renderPane();
+    expect(screen.getByText(WORDS.cantLoadHistory)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Texted" })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /Try again/ }));
+    expect(failed.refetch).toHaveBeenCalledOnce();
+  });
+
+  it("keeps who a follow-up is for when it is changed", async () => {
+    const user = userEvent.setup();
+    renderPane(
+      ALL,
+      prospect({
+        follow_up_on: TODAY,
+        follow_up_note: "Invite to dinner",
+        follow_up_user_id: "u7",
+      }),
+    );
+    await user.click(screen.getByRole("button", { name: /^Invite to dinner/ }));
+    await user.type(screen.getByRole("textbox", { name: "What to do" }), "s");
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    expect(state.setFollowUp).toHaveBeenCalledWith(
+      {
+        candidateId: "p1",
+        dueOn: TODAY,
+        note: "Invite to dinners",
+        forUserId: "u7",
+      },
+      expect.anything(),
+    );
+  });
+
+  it("keeps the notes on screen when a later read of them fails", () => {
+    state.notesRead = {
+      ...query([note("n1", daysAgo(1, 12))]),
+      isError: true,
+    };
+    renderPane();
+    expect(screen.getByText("Plays club soccer")).toBeInTheDocument();
+    expect(screen.queryByText("Couldn't load what members say")).toBeNull();
   });
 
   it("adds a follow-up from the plus, for whoever may", async () => {

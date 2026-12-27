@@ -18,7 +18,6 @@ import {
 import type { RushProspectActionKind } from "@repo/hooks/rush-prospect-actions";
 import {
   rushProspectGates,
-  rushTodayKey,
   useRushProspectPage,
   useRushProspectRecord,
   type RushProspectBodyProps,
@@ -28,8 +27,10 @@ import {
   rushProspectSideView,
   type RushProspectSideProps,
 } from "@repo/hooks/rush-prospect-side";
+import { rushTodayKey } from "@repo/hooks/rush-dates";
 import { rushLastContactSince } from "@repo/hooks/rush-people";
-import { isRushCandidateStale, moreLabel } from "@repo/validation";
+import { isRushQuiet } from "@repo/hooks/rush-work";
+import { moreLabel } from "@repo/validation";
 import { paper } from "@repo/theme/paper";
 import { color, opacity, space, text, useNarrowPhone } from "@repo/theme/phone";
 import { OpenedProspect, StageDot } from "@repo/ui/phone/prospect";
@@ -49,7 +50,7 @@ import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { Symbol, type SymbolName } from "../ui/symbol";
 import { TASK_NAME_AWAY, useTopName } from "../ui/way-back";
 import { DuplicateCard } from "./duplicate";
-import { MARK_SAYS } from "./failed";
+import { RUSH_SAYS } from "./failed";
 import { LogContact } from "./log-contact-sheet";
 import { MoveQuestion, useRecruitmentMover } from "./move-sheet";
 import { ProspectDetails } from "./prospect-details";
@@ -181,7 +182,7 @@ function ProspectBody({
     today,
     hold: hold.hold,
     onMove,
-    says: MARK_SAYS,
+    says: RUSH_SAYS,
     icons: ACTION_SYMBOLS,
   });
   const { main, invite, bodyProps } = page;
@@ -336,34 +337,39 @@ function ProspectRecord({
     today,
   });
   const name = candidate.display_name;
-  if (record.status === "error") {
-    return (
-      <ErrorCard
-        title={WORDS.cantLoadThread}
-        error={record.error}
-        onRetry={record.retry}
-      />
-    );
-  }
-  const ready = record.status === "ready" ? record : null;
-  const says = (ready?.notes.length ?? 0) > 0;
-  const quiet = isRushCandidateStale(candidate, staleDays, today);
+  const { notes, history, faces } = record;
+  const written = notes?.status === "ready" ? notes.items : null;
+  const says = notes !== null && written?.length !== 0;
+  const quiet = isRushQuiet(candidate, staleDays, today);
   return (
     <>
       {says || gates.composer ? (
         <View style={styles.section}>
           <SectionHeader
             title={WORDS.members}
-            count={ready?.notes.length || undefined}
+            count={written?.length || undefined}
           />
+          {notes?.status === "error" ? (
+            <ErrorCard
+              title={WORDS.cantLoadNotes}
+              error={notes.error}
+              onRetry={notes.retry}
+            />
+          ) : null}
           <AtInset style={styles.notes}>
             {gates.notesHidden ? (
               <Text style={styles.quiet}>{WORDS.notesHidden}</Text>
             ) : null}
-            {ready ? (
+            {notes?.status === "pending" ? (
+              <Skeleton label={WORDS.loadingNotes}>
+                <SkeletonRow />
+                <SkeletonRow width="long" />
+              </Skeleton>
+            ) : null}
+            {written ? (
               <Notes
-                notes={ready.notes}
-                faces={ready.faces}
+                notes={written}
+                faces={faces}
                 candidateId={candidate.id}
                 canWrite={access.writeNotes}
                 canManage={access.manage}
@@ -387,9 +393,15 @@ function ProspectRecord({
         {gates.logContact ? (
           <LogContact candidate={candidate} viewerName={viewerName} />
         ) : null}
-        {ready ? (
+        {history.status === "error" ? (
+          <ErrorCard
+            title={WORDS.cantLoadHistory}
+            error={history.error}
+            onRetry={history.retry}
+          />
+        ) : history.status === "ready" ? (
           <AtInset style={styles.history}>
-            <ProspectHistory items={ready.history} name={name} />
+            <ProspectHistory items={history.items} name={name} />
           </AtInset>
         ) : (
           <Skeleton label={WORDS.loading}>

@@ -9,6 +9,7 @@ import {
   rushAddedByLine,
   rushClosedReasonLabel,
 } from "./rush-pipeline";
+import type { Notice } from "./use-failure-line";
 import type { RushPipelineCandidate } from "./use-rush-pipeline";
 import { isRushCandidateStale, isRushWorkOpen } from "@repo/validation";
 
@@ -41,6 +42,13 @@ type WorkCandidate = Pick<
  * happen, it returns the error handler (web's and the phone's `failed.ts`).
  */
 export type RushWriteFailed = (title: string) => (error: unknown) => void;
+
+/** How a screen says a write: a refused one, and one that offers an Undo. */
+export type RushWriteSays = {
+  failed: RushWriteFailed;
+  /** The app's `tellNoticeAs`. */
+  tell: (notice: Notice) => void;
+};
 
 /** What a row's mark says, and how loudly. */
 export type RushRowMark = {
@@ -75,10 +83,24 @@ export function rushRowMark(
       tone: candidate.follow_up_on <= today ? "due" : "planned",
     };
   }
-  if (isRushCandidateStale(candidate, staleDays, today)) {
-    return { label: "Needs follow-up", tone: "stale" };
-  }
-  return null;
+  return isRushQuiet(candidate, staleDays, today)
+    ? { label: "Needs follow-up", tone: "stale" }
+    : null;
+}
+
+/**
+ * Left too long: nobody has reached them in the chapter's stale days, and
+ * nobody has set a day to.
+ */
+export function isRushQuiet(
+  candidate: Parameters<typeof isRushCandidateStale>[0] &
+    Pick<WorkCandidate, "follow_up_on">,
+  staleDays: number,
+  today: string,
+): boolean {
+  return (
+    !candidate.follow_up_on && isRushCandidateStale(candidate, staleDays, today)
+  );
 }
 
 /** "Contacted Monday", or "No contact logged yet". */

@@ -1,4 +1,5 @@
 import { useCallback, useRef, useState } from "react";
+import type { UseQueryResult } from "@tanstack/react-query";
 import { localIsoDate } from "@repo/formatting";
 import {
   RUSH_CONTACT_KIND_LABELS,
@@ -17,8 +18,9 @@ import {
   useKeptFormDraft,
   writeKeptDraft,
 } from "./kept-drafts";
+import { rushTodayKey } from "./rush-dates";
 import { useRushInvite } from "./rush-invite";
-import { useRushMarks, type RushMarkSays } from "./rush-marks";
+import { useRushMarks } from "./rush-marks";
 import { rushNotesMode, type RushPipelineAccess } from "./rush-pipeline";
 import {
   RUSH_PROSPECT_WORDS as WORDS,
@@ -33,7 +35,11 @@ import {
   type RushProspectActionKind,
 } from "./rush-prospect-actions";
 import type { RushProspectSideProps } from "./rush-prospect-side";
-import { rushMemberOptions, type RushWriteFailed } from "./rush-work";
+import {
+  rushMemberOptions,
+  type RushWriteFailed,
+  type RushWriteSays,
+} from "./rush-work";
 import { useCandidateForm } from "./use-interest-form";
 import { useChapterRoster, useMemberDisplayNames } from "./use-members";
 import {
@@ -82,11 +88,6 @@ export type RushNoteLineProps = {
   canManage: boolean;
   writable: boolean;
 };
-
-/** Today on this device, YYYY-MM-DD. */
-export function rushTodayKey(): string {
-  return localIsoDate(new Date());
-}
 
 /**
  * The viewer, the chapter's members (viewer first), the viewer's name, and
@@ -164,7 +165,7 @@ export function useRushProspectPage<Icon>({
   /** Why a paid write is held, or `null` when writes are open. */
   hold: string | null;
   /** How the app says a mark (`useRushMarks`). */
-  says: RushMarkSays;
+  says: RushWriteSays;
   icons: Record<RushProspectActionKind, Icon>;
 }) {
   const writable = hold === null;
@@ -291,9 +292,31 @@ export function rushProspectGates({
 /** The members' faces a page's notes wear. */
 export type RushProspectFaces = ReturnType<typeof useMemberDisplayNames>;
 
+/** One of a page's lists. A read that fails with one in hand keeps it. */
+export type RushRecordRead<T> =
+  | { status: "pending" }
+  | { status: "error"; error: unknown; retry: () => void }
+  | { status: "ready"; items: T[] };
+
+function readOf<D, T>(
+  query: UseQueryResult<D>,
+  itemsOf: (data: D) => T[],
+): RushRecordRead<T> {
+  if (query.data !== undefined)
+    return { status: "ready", items: itemsOf(query.data) };
+  return query.isError
+    ? {
+        status: "error",
+        error: query.error,
+        retry: () => void query.refetch(),
+      }
+    : { status: "pending" };
+}
+
 /**
  * What members wrote about them, oldest first, so the newest is by the field
- * that writes the next; and what has happened, newest first.
+ * that writes the next, and `null` for a role that can't read it; and what has
+ * happened, newest first. Neither waits for the other.
  */
 export function useRushProspectRecord({
   candidate,
@@ -305,47 +328,31 @@ export function useRushProspectRecord({
   readNotes: boolean;
   viewerId: string | null;
   today: string;
-}):
-  | { status: "error"; error: unknown; retry: () => void }
-  | { status: "pending" }
-  | {
-      status: "ready";
-      notes: RushNote[];
-      history: RushHistoryItem[];
-      faces: RushProspectFaces;
-    } {
+}): {
+  notes: RushRecordRead<RushNote> | null;
+  history: RushRecordRead<RushHistoryItem>;
+  faces: RushProspectFaces;
+} {
   const contacts = useRushContacts(candidate.id);
   const notes = useRushNotes(candidate.id, { enabled: readNotes });
   const form = useCandidateForm(candidate.id);
   const faces = useMemberDisplayNames();
 
-  if (contacts.isError || (readNotes && notes.isError)) {
-    return {
-      status: "error",
-      error: contacts.isError ? contacts.error : notes.error,
-      retry: () => {
-        if (contacts.isError) void contacts.refetch();
-        if (notes.isError) void notes.refetch();
-      },
-    };
-  }
-  if (contacts.isPending || (readNotes && notes.isPending)) {
-    return { status: "pending" };
-  }
   return {
-    status: "ready",
     notes: readNotes
-      ? [...(notes.data ?? [])].sort((a, b) =>
-          a.created_at.localeCompare(b.created_at),
+      ? readOf(notes, (written) =>
+          [...written].sort((a, b) => a.created_at.localeCompare(b.created_at)),
         )
-      : [],
-    history: rushProspectHistory({
-      candidate,
-      contacts: contacts.data,
-      sourceLabel: form.data?.source_label ?? null,
-      viewerId,
-      today,
-    }),
+      : null,
+    history: readOf(contacts, (logged) =>
+      rushProspectHistory({
+        candidate,
+        contacts: logged,
+        sourceLabel: form.data?.source_label ?? null,
+        viewerId,
+        today,
+      }),
+    ),
     faces,
   };
 }
@@ -355,21 +362,27 @@ const RECORD_SHOWN = 5;
 
 /**
  * The newest of a list, and what shows all of it: `null` when it does, or when
- * it would only be hiding one.
+ * it would only be hiding one. How many are held back is settled as it opens,
+ * so one that arrives never takes away one on screen, with an edit in it.
  */
-export function rushNewest<T>(
+export function useRushNewest<T>(
   items: readonly T[],
-  all: boolean,
   /** Which end of the list the newest is at. */
   newest: "first" | "last",
-): { items: readonly T[]; showAll: string | null } {
-  if (all || items.length <= RECORD_SHOWN + 1) return { items, showAll: null };
+): {
+  items: readonly T[];
+  showAll: { label: string; onPress: () => void } | null;
+} {
+  const [held, setHeld] = useState(
+    items.length > RECORD_SHOWN + 1 ? items.length - RECORD_SHOWN : 0,
+  );
+  if (held === 0 || held >= items.length) return { items, showAll: null };
   return {
-    items:
-      newest === "first"
-        ? items.slice(0, RECORD_SHOWN)
-        : items.slice(-RECORD_SHOWN),
-    showAll: showAllLabel(items.length),
+    items: newest === "first" ? items.slice(0, -held) : items.slice(held),
+    showAll: {
+      label: showAllLabel(items.length),
+      onPress: () => setHeld(0),
+    },
   };
 }
 

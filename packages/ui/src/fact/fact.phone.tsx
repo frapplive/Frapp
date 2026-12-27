@@ -27,9 +27,7 @@ export function Fact({
   const split = selectable ? null : splitAtSign(value);
   return (
     <View {...ui("frame", { place })}>
-      <Text {...ui("label", { size })} numberOfLines={2}>
-        {label}
-      </Text>
+      <Text {...ui("label", { size })}>{label}</Text>
       <View {...ui("beside")}>
         {control ??
           around(

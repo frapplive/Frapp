@@ -17,7 +17,7 @@ import { AtInset } from "../ui/edge";
 import { Field, TextField } from "../ui/field";
 import { Sheet } from "../ui/sheet";
 import { PressedTask, TaskStack } from "../ui/task-card";
-import { failed } from "./failed";
+import { failed, RUSH_SAYS } from "./failed";
 
 /**
  * Their follow-up as the task it is: what to do and by when, with a box that
@@ -36,7 +36,7 @@ export function FollowUp({
   today: string;
 }) {
   const [open, setOpen] = useState(false);
-  const { pending, done } = useRushFollowUpDone(candidate.id, failed);
+  const { pending, done } = useRushFollowUpDone(candidate, RUSH_SAYS);
   const card = rushFollowUpCard(candidate, viewerId, today);
   const edit = canEdit ? () => setOpen(true) : undefined;
   return (

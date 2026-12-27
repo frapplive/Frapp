@@ -20,3 +20,14 @@ describe.each(Object.entries(ratingStates))("%s", (_, { props, draws }) => {
     );
   });
 });
+
+it("says itself in words where nothing around it does", () => {
+  const props = ratingStates["one at the end of a row"]!.props;
+  expect(
+    draw(WebRating, props).findByProps({ role: "img" }).props["aria-label"],
+  ).toBe(props.label);
+  expect(
+    draw(PhoneRating, props).findAllByProps({ accessible: true })[0]!.props
+      .accessibilityLabel,
+  ).toBe(props.label);
+});

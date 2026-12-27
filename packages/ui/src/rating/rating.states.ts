@@ -20,7 +20,7 @@ export const ratingStates: Record<
     draws: ["frame", "star", "shape", "average", "from"],
   },
   "one at the end of a row": {
-    props: { average: "4.2", on: "row" },
+    props: { average: "4.2", on: "row", label: "Rated 4.2 of 5" },
     draws: ["frame", "star", "shape", "average"],
   },
   "someone nobody has rated": {

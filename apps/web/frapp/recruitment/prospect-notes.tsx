@@ -1,11 +1,11 @@
 "use client";
 
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, type ReactNode } from "react";
 import type { RushNote, RushPipelineCandidate } from "@repo/hooks";
 import { RUSH_PROSPECT_WORDS as WORDS } from "@repo/hooks/rush-prospect";
 import {
-  rushNewest,
   rushNoteDay,
+  useRushNewest,
   useRushNoteComposer,
   useRushNoteLine,
   type RushNoteAction,
@@ -43,17 +43,16 @@ export function Notes({
   viewerId: string | null;
   today: string;
 }) {
-  const [all, setAll] = useState(false);
-  const shown = rushNewest(notes, all, "last");
+  const shown = useRushNewest(notes, "last");
   return (
     <>
       {shown.showAll ? (
         <LinkButton
           track="prospect: all notes"
           className="fr:self-start"
-          onClick={() => setAll(true)}
+          onClick={shown.showAll.onPress}
         >
-          {shown.showAll}
+          {shown.showAll.label}
         </LinkButton>
       ) : null}
       {shown.items.map((note) => (

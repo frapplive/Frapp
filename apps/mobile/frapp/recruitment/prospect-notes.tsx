@@ -1,10 +1,9 @@
-import { useState } from "react";
 import { StyleSheet, TextInput, useWindowDimensions, View } from "react-native";
 import type { RushNote, RushPipelineCandidate } from "@repo/hooks";
 import { RUSH_PROSPECT_WORDS as WORDS } from "@repo/hooks/rush-prospect";
 import {
-  rushNewest,
   rushNoteDay,
+  useRushNewest,
   useRushNoteComposer,
   useRushNoteLine,
   type RushNoteAction,
@@ -51,15 +50,14 @@ export function Notes({
   viewerId: string | null;
   today: string;
 }) {
-  const [all, setAll] = useState(false);
-  const shown = rushNewest(notes, all, "last");
+  const shown = useRushNewest(notes, "last");
   return (
     <>
       {shown.showAll ? (
         <LinkButton
           track="Prospect: all notes"
-          label={shown.showAll}
-          onPress={() => setAll(true)}
+          label={shown.showAll.label}
+          onPress={shown.showAll.onPress}
         />
       ) : null}
       {shown.items.map((note) => (

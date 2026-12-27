@@ -70,7 +70,7 @@ import { BidVoteBanner, BidVoteLink } from "./bid-vote-start";
 import { Board } from "./board";
 import { CodePane } from "./code-pane";
 import { AddProspectDialog, ClosedReasonDialog } from "./dialogs";
-import { failed, MARK_SAYS } from "./failed";
+import { failed, RUSH_SAYS } from "./failed";
 import { ProspectList } from "./list";
 import { PROSPECT_WIDTH_CLASS, ProspectPane } from "./prospect-pane";
 import { RecruitmentSignups } from "./signups";
@@ -269,7 +269,7 @@ function Pipeline() {
   const marks = useRushMarks({
     stages: data?.stages ?? [],
     access,
-    says: MARK_SAYS,
+    says: RUSH_SAYS,
   });
   const typed = query.trim();
   const byStage = view === "list";

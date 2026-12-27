@@ -7,9 +7,13 @@ import { STAR, STAR_BOX, type RatingProps } from "./rating.model";
 const ui = phoneLook(ratingLook);
 
 /** What the chapter rates someone. */
-export function Rating({ average, from, on }: RatingProps) {
+export function Rating({ average, from, on, label }: RatingProps) {
   return (
-    <View {...ui("frame", { on })}>
+    <View
+      accessible={label ? true : undefined}
+      accessibilityLabel={label}
+      {...ui("frame", { on })}
+    >
       {average ? (
         <>
           <Svg viewBox={STAR_BOX} {...ui("star", { on })}>

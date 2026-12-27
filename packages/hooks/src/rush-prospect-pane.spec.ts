@@ -1,3 +1,4 @@
+import { act, renderHook } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { localIsoDate } from "@repo/formatting";
 import { RUSH_CONTACT_KIND_LABELS, RUSH_CONTACT_KINDS } from "@repo/validation";
@@ -5,11 +6,11 @@ import { rushCandidateFixture } from "./rush-fixtures";
 import { rushPipelineAccess } from "./rush-pipeline";
 import {
   RUSH_CONTACT_KIND_OPTIONS,
-  rushNewest,
+  useRushNewest,
   rushNoteDay,
   rushProspectGates,
-  rushTodayKey,
 } from "./rush-prospect-pane";
+import { rushTodayKey } from "./rush-dates";
 import type { RushPipelineCandidate } from "./use-rush-pipeline";
 
 /** The pure parts web's prospect pane and the phone's prospect screen share. */
@@ -92,22 +93,33 @@ describe("rushProspectGates", () => {
   });
 });
 
-describe("rushNewest", () => {
+describe("useRushNewest", () => {
   const six = [1, 2, 3, 4, 5, 6];
+  const seven = [...six, 7];
 
   it("never hides only one", () => {
-    expect(rushNewest(six, false, "first")).toEqual({
-      items: six,
-      showAll: null,
-    });
+    const { result } = renderHook(() => useRushNewest(six, "first"));
+    expect(result.current).toEqual({ items: six, showAll: null });
   });
 
-  it("keeps the newest five, whichever end they are at", () => {
-    const seven = [...six, 7];
-    expect(rushNewest(seven, false, "first").items).toEqual([1, 2, 3, 4, 5]);
-    expect(rushNewest(seven, false, "last").items).toEqual([3, 4, 5, 6, 7]);
-    expect(rushNewest(seven, false, "last").showAll).toBe("Show all 7");
-    expect(rushNewest(seven, true, "last").items).toEqual(seven);
+  it("keeps the newest five, whichever end they are at, until all are asked for", () => {
+    expect(
+      renderHook(() => useRushNewest(seven, "first")).result.current.items,
+    ).toEqual([1, 2, 3, 4, 5]);
+    const { result } = renderHook(() => useRushNewest(seven, "last"));
+    expect(result.current.items).toEqual([3, 4, 5, 6, 7]);
+    expect(result.current.showAll?.label).toBe("Show all 7");
+    act(() => result.current.showAll?.onPress());
+    expect(result.current).toEqual({ items: seven, showAll: null });
+  });
+
+  it("takes nothing away when another arrives", () => {
+    const { result, rerender } = renderHook(
+      ({ items }) => useRushNewest(items, "last"),
+      { initialProps: { items: six } },
+    );
+    rerender({ items: seven });
+    expect(result.current.items).toEqual(seven);
   });
 });
 

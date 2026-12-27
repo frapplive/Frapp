@@ -5,9 +5,13 @@ import { STAR, STAR_BOX, type RatingProps } from "./rating.model";
 const uiClass = webLook<RatingLook>("rating");
 
 /** What the chapter rates someone. */
-export function Rating({ average, from, on }: RatingProps) {
+export function Rating({ average, from, on, label }: RatingProps) {
   return (
-    <span className={uiClass("frame", { on })}>
+    <span
+      role={label ? "img" : undefined}
+      aria-label={label}
+      className={uiClass("frame", { on })}
+    >
       {average ? (
         <>
           <svg

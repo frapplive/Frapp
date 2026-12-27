@@ -96,7 +96,7 @@ import {
 } from "../ui/states";
 import { Switch } from "../ui/switch";
 import { LockedValue, ViewOnly } from "../ui/locked";
-import { StarFigure, Stars } from "../ui/stars";
+import { Stars } from "../ui/stars";
 import { StatusSymbol } from "../ui/status-symbol";
 import { Symbol } from "../ui/symbol";
 import { toast } from "../ui/toast";
@@ -1055,7 +1055,6 @@ export function Lists({ say }: { say: Say }) {
             count="14 ratings"
             label="Rated 4.5 of 5"
           />
-          <StarFigure average="4.5" label="Rated 4.5 of 5" />
         </Line>
       </Section>
 

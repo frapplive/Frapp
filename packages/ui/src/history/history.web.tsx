@@ -5,6 +5,9 @@ import { placeOf, type HistoryProps } from "./history.model";
 
 const uiClass = webLook<HistoryLook>("history");
 
+/** As it was typed, and a long link breaks. */
+const WORDS_CLASS = "fr:break-words fr:whitespace-pre-wrap";
+
 /** What has happened, newest first. */
 export function History({ items }: HistoryProps) {
   return (
@@ -19,9 +22,19 @@ export function History({ items }: HistoryProps) {
                   <span aria-hidden="true" className={uiClass("thread")} />
                 ) : null}
               </span>
-              <span className={uiClass("words", { at: placeOf(at, items) })}>
+              <span
+                className={uiClass(
+                  "words",
+                  { at: placeOf(at, items) },
+                  "fr:min-w-0",
+                )}
+              >
                 <span className={uiClass("title")}>{title}</span>
-                {line ? <span className={uiClass("line")}>{line}</span> : null}
+                {line ? (
+                  <span className={uiClass("line", {}, WORDS_CLASS)}>
+                    {line}
+                  </span>
+                ) : null}
               </span>
               {end ? <span className={uiClass("end")}>{end}</span> : null}
             </span>,

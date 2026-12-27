@@ -103,6 +103,9 @@ import {
   RUSH_BOARD_WORDS,
   RUSH_MOVE_WORDS,
 } from "@repo/hooks";
+import { dropAllKeptDrafts } from "@repo/hooks/kept-drafts";
+import { useKeptView } from "@repo/hooks/kept-view";
+import { RUSH_NO_FILTERS } from "@repo/hooks/rush-filter-rows";
 import { RUSH_TO_DO_WORDS } from "@repo/hooks/rush-people";
 import {
   RUSH_BID_VOTE_START_WORDS,
@@ -297,6 +300,42 @@ describe("Recruitment's list on the phone", () => {
     expect(text()).toContain(WORDS.noneYours);
   });
 
+  it("says a filter matches nobody rather than that none are theirs", async () => {
+    function Filtered() {
+      useKeptView("recruitment:filters", RUSH_NO_FILTERS, {
+        ...RUSH_NO_FILTERS,
+        owner: "u2",
+      });
+      return <RecruitmentListScreen />;
+    }
+    await act(async () => {
+      tree = create(
+        <FrappUi>
+          <Filtered />
+        </FrappUi>,
+      );
+    });
+    expect(text()).toContain(RUSH_BOARD_WORDS.noMatch);
+    expect(text()).not.toContain(WORDS.noneYours);
+    act(() => dropAllKeptDrafts());
+  });
+
+  it("finds people by name from the bar, whatever stage they are in", async () => {
+    await draw();
+    const [page] = tree!.root.findAll((node) => !!node.props.bar?.search);
+    const search = async (value: string) => {
+      await act(async () => page!.props.bar.search.onChange(value));
+    };
+    await search("mi");
+    expect(text()).toContain("Miles Cortez");
+    expect(text()).not.toContain("Isaac Byrne");
+    await search("zach");
+    expect(text()).toContain(RUSH_BOARD_WORDS.noMatch);
+    expect(text()).not.toContain("Miles Cortez");
+    await search("");
+    expect(text()).toContain("Isaac Byrne");
+  });
+
   it("opens the closed ones from their heading, and keeps them open", async () => {
     await draw();
     await pick(WORDS.everyone);
@@ -456,6 +495,17 @@ describe("marks and moves", () => {
     await press(RUSH_CLOSED_REASON_LABELS.no_response);
     expect(state.move).toHaveBeenLastCalledWith(
       { candidateId: "p3", stage: "passed", closedReason: "no_response" },
+      expect.anything(),
+    );
+  });
+
+  it("moves someone from a hold on their card up top too", async () => {
+    state.entry = entry(CHAIR);
+    await draw();
+    await longPress(/^Owen Bradley, Follow up/);
+    await press(`${RUSH_MOVE_WORDS.moveTo} Met`);
+    expect(state.move).toHaveBeenCalledWith(
+      { candidateId: "p1", stage: "met", closedReason: undefined },
       expect.anything(),
     );
   });

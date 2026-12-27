@@ -1,6 +1,5 @@
 "use client";
 
-import { useState } from "react";
 import type { RushContactKind } from "@repo/hooks";
 import { RUSH_BID_VOTE_WORDS } from "@repo/hooks/rush-bid-vote-words";
 import type {
@@ -8,7 +7,7 @@ import type {
   RushHistoryItem,
   RushHistoryMark,
 } from "@repo/hooks/rush-prospect";
-import { rushNewest } from "@repo/hooks/rush-prospect-pane";
+import { useRushNewest } from "@repo/hooks/rush-prospect-pane";
 import { History } from "@repo/ui/web/history";
 import { cn } from "../ui/cn";
 import { FOCUS_CLASS } from "../ui/focus";
@@ -59,8 +58,7 @@ export function ProspectHistory({
 }: {
   items: readonly RushHistoryItem[];
 }) {
-  const [all, setAll] = useState(false);
-  const shown = rushNewest(items, all, "first");
+  const shown = useRushNewest(items, "first");
   return (
     <>
       <History
@@ -112,9 +110,9 @@ export function ProspectHistory({
         <LinkButton
           track="prospect: all history"
           className="fr:self-start"
-          onClick={() => setAll(true)}
+          onClick={shown.showAll.onPress}
         >
-          {shown.showAll}
+          {shown.showAll.label}
         </LinkButton>
       ) : null}
     </>

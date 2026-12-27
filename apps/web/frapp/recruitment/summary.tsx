@@ -10,9 +10,9 @@ import {
 import { rushProspectColour } from "@repo/hooks/rush-people";
 import { ProspectFace, StageDot } from "@repo/ui/web/prospect";
 import { faceInitials, formatRushRatingAverage } from "@repo/validation";
+import { Rating } from "@repo/ui/web/rating";
 import { Group, Row } from "../ui/row";
 import { SectionHeader } from "../ui/section-header";
-import { StarFigure } from "../ui/stars";
 
 /** A stage's bar, as a share of the fullest stage's, in percent. */
 function share(count: number, most: number): number {
@@ -133,7 +133,8 @@ export function RecruitmentSummary({
                   onOpen={candidate ? () => onOpen(candidate) : undefined}
                   trailing={
                     <span className="fr:text-meta fr:text-text-muted">
-                      <StarFigure
+                      <Rating
+                        on="row"
                         average={formatRushRatingAverage(row.value)}
                         label={`Rated ${formatRushRatingAverage(row.value)} from ${row.count}`}
                       />

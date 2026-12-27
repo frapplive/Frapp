@@ -44,7 +44,7 @@ describe("a prospect's color", () => {
 });
 
 describe("rushToDo", () => {
-  it("puts who is due first, oldest day first, then who has gone quiet, longest first", () => {
+  it("puts who is due first, oldest day first, then who has gone quiet with no day set, longest first", () => {
     const groups = rushToDo(
       [
         who("fresh", { last_contact_on: "2026-11-23" }),
@@ -83,7 +83,6 @@ describe("rushToDo", () => {
         [
           ["never", "No contact logged yet", true],
           ["quiet", "Last contact November 10", true],
-          ["planned", "Last contact November 12", true],
         ],
       ],
     ]);
@@ -112,6 +111,12 @@ describe("rushBoardLine", () => {
       line: "No contact logged yet",
       late: true,
     });
+  });
+
+  it("doesn't call someone quiet once a day is set to reach them", () => {
+    expect(
+      line({ last_contact_on: "2026-11-10", follow_up_on: "2026-11-30" }),
+    ).toEqual({ line: "Contacted November 10", late: false });
   });
 
   it("says how they stand otherwise, and once the work is over", () => {

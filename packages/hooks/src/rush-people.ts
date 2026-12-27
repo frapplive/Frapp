@@ -1,6 +1,5 @@
 import type { TicketColour } from "@repo/theme/paper";
 import {
-  isRushCandidateStale,
   isRushFollowUpDue,
   isRushWorkOpen,
   rushStaleOn,
@@ -15,7 +14,7 @@ import {
   rushStanding,
   type RushBoardColumn,
 } from "./rush-pipeline";
-import { RUSH_NO_CONTACT_YET, rushCardLine } from "./rush-work";
+import { isRushQuiet, RUSH_NO_CONTACT_YET, rushCardLine } from "./rush-work";
 import type { RushPipelineCandidate, RushStage } from "./use-rush-pipeline";
 
 /**
@@ -74,7 +73,8 @@ type RushToDo<C> = {
 /**
  * Who to reach out to, in the order to do it: a follow-up today or past, oldest
  * day first, saying what to do; then whoever has gone the chapter's stale days
- * without a contact, longest first, saying when the last one was. Someone
+ * without a contact or a day set for one, longest first, saying when the last
+ * one was. Someone
  * closed or joined is in neither, and a group with nobody in it isn't there.
  */
 export function rushToDo<C extends RushPipelineCandidate>(
@@ -87,7 +87,7 @@ export function rushToDo<C extends RushPipelineCandidate>(
   for (const each of candidates) {
     if (!isRushWorkOpen(each)) continue;
     if (isRushFollowUpDue(each, today)) due.push(each);
-    else if (isRushCandidateStale(each, staleDays, today)) quiet.push(each);
+    else if (isRushQuiet(each, staleDays, today)) quiet.push(each);
   }
   const by = (dayOf: (each: C) => string | null) => (a: C, b: C) =>
     (dayOf(a) ?? "").localeCompare(dayOf(b) ?? "");
@@ -147,7 +147,7 @@ export function rushBoardLine(
     const on = candidate.follow_up_on;
     if (on && isRushFollowUpDue(candidate, today))
       return { line: followUpWords(on, today), late: on < today };
-    if (isRushCandidateStale(candidate, staleDays, today))
+    if (isRushQuiet(candidate, staleDays, today))
       return {
         line: candidate.last_contact_on
           ? `Quiet since ${rushPastDayInSentence(candidate.last_contact_on, today)}`

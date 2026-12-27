@@ -21,6 +21,10 @@ const { state, mutation } = vi.hoisted(() => {
     hold: null as string | null,
     contacts: [] as unknown[],
     notes: [] as unknown[],
+    notesFailed: false,
+    notesLoading: false,
+    contactsRead: "ready" as "ready" | "loading" | "failed",
+    tryAgain: vi.fn(),
     names: null as unknown,
     namesOf: null as string | null,
     form: null as unknown,
@@ -111,11 +115,17 @@ vi.mock("@repo/hooks/use-rush-pipeline", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/use-rush-pipeline")>()),
   useRushPipeline: () => state.pipeline,
   useRushContacts: () => ({
-    data: state.contacts,
-    isPending: false,
-    isError: false,
+    data: state.contactsRead === "ready" ? state.contacts : undefined,
+    isPending: state.contactsRead === "loading",
+    isError: state.contactsRead === "failed",
+    refetch: state.tryAgain,
   }),
-  useRushNotes: () => ({ data: state.notes, isPending: false, isError: false }),
+  useRushNotes: () => ({
+    data: state.notesFailed || state.notesLoading ? undefined : state.notes,
+    isPending: state.notesLoading,
+    isError: state.notesFailed,
+    refetch: state.tryAgain,
+  }),
   useMoveRushStage: mutation("move"),
   useLogRushContact: mutation("log"),
   useAddRushNote: mutation("addNote"),
@@ -276,6 +286,9 @@ beforeEach(() => {
   state.hold = null;
   state.contacts = [];
   state.notes = [];
+  state.notesFailed = false;
+  state.notesLoading = false;
+  state.contactsRead = "ready";
   state.names = null;
   state.namesOf = null;
   state.form = null;
@@ -438,8 +451,73 @@ describe("a prospect on the phone", () => {
     expect(text()).toContain("Ask about Friday");
     expect(text()).toContain("Follow up today");
     await press(`${WORDS.done}, Ask about Friday`);
-    expect(state.calls.clearFollowUp).toHaveBeenCalledWith(
-      "p1",
+    expect(state.calls.clearFollowUpAsync).toHaveBeenCalledWith("p1");
+    const [said] = state.toast.mock.calls[0]!;
+    expect(said.line).toBe(WORDS.followUpDone);
+    act(() => said.action.onAction());
+    expect(state.calls.setFollowUpAsync).toHaveBeenCalledWith({
+      candidateId: "p1",
+      dueOn: TODAY,
+      note: "Ask about Friday",
+    });
+  });
+
+  it("keeps the note field and Log a contact when the notes don't load", async () => {
+    state.entry = entry([...MEMBER, "rush:notes", "rush:read_notes"]);
+    state.notesFailed = true;
+    await draw();
+    expect(text()).toContain(WORDS.cantLoadNotes);
+    expect(find(WORDS.noteLabel("Owen Bradley"), "onChangeText")).toHaveLength(
+      1,
+    );
+    expect(text()).toContain("Texted");
+    await press(/^Try again/);
+    expect(state.tryAgain).toHaveBeenCalledOnce();
+  });
+
+  it("holds the notes' place while they load, with everything else in reach", async () => {
+    state.entry = entry([...MEMBER, "rush:notes", "rush:read_notes"]);
+    state.notesLoading = true;
+    await draw();
+    expect(
+      tree!.root.findAll(
+        (node) => node.props.accessibilityLabel === WORDS.loadingNotes,
+      ).length,
+    ).toBeGreaterThan(0);
+    expect(find(WORDS.noteLabel("Owen Bradley"), "onChangeText")).toHaveLength(
+      1,
+    );
+    expect(text()).toContain("Texted");
+  });
+
+  it("keeps Log a contact when what has happened doesn't load, and tries again", async () => {
+    state.contactsRead = "failed";
+    await draw();
+    expect(text()).toContain(WORDS.cantLoadHistory);
+    expect(text()).toContain("Texted");
+    await press(/^Try again/);
+    expect(state.tryAgain).toHaveBeenCalledOnce();
+  });
+
+  it("keeps who a follow-up is for when it is changed", async () => {
+    state.pipeline = pipeline([
+      candidate({
+        follow_up_on: TODAY,
+        follow_up_note: "Ask about Friday",
+        follow_up_user_id: "u7",
+      }),
+    ]);
+    await draw();
+    await press(/^Ask about Friday/);
+    await type(WORDS.whatToDo, "House tour");
+    await press(WORDS.save);
+    expect(state.calls.setFollowUp).toHaveBeenCalledWith(
+      {
+        candidateId: "p1",
+        dueOn: TODAY,
+        note: "House tour",
+        forUserId: "u7",
+      },
       expect.anything(),
     );
   });

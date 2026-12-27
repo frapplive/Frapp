@@ -57,7 +57,7 @@ import {
 import { PressedTask, TaskStack } from "../ui/task-card";
 import { AddProspectSheet } from "./add-prospect-sheet";
 import { BidVoteStartSheet } from "./bid-vote-start-sheet";
-import { MARK_SAYS } from "./failed";
+import { RUSH_SAYS } from "./failed";
 import { MoveQuestion, useRecruitmentMover } from "./move-sheet";
 import { PeopleCards, PeopleRows } from "./people";
 import { ViewWord, ViewWordComing } from "../ui/view-word";
@@ -137,7 +137,7 @@ export function RecruitmentListScreen() {
   const marks = useRushMarks({
     stages: data?.stages ?? [],
     access,
-    says: MARK_SAYS,
+    says: RUSH_SAYS,
   });
   const live = data
     ? rushLivePicks(picks, { candidates, tags: data.tags, viewerId })
@@ -291,13 +291,16 @@ export function RecruitmentListScreen() {
     ) : (
       <NothingFound query={query} line={RUSH_BOARD_WORDS.noMatch} />
     );
-  } else if (filterCount > 0 && filtered.length === 0) {
-    body = <NothingFound query="" line={RUSH_BOARD_WORDS.noMatch} />;
   } else {
     const people = view === "yours" ? yours : filtered;
     body =
       people.length === 0 ? (
-        <EmptyLine line={WORDS.noneYours} />
+        // The filter can leave out every one that is theirs.
+        filterCount > 0 ? (
+          <NothingFound query="" line={RUSH_BOARD_WORDS.noMatch} />
+        ) : (
+          <EmptyLine line={WORDS.noneYours} />
+        )
       ) : (
         <>
           {rushToDo(people, data.stale_days, today).map((group) => (

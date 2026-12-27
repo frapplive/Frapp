@@ -25,8 +25,8 @@ import {
   type RushProspectSideProps,
 } from "@repo/hooks/rush-prospect-side";
 import { rushLastContactSince } from "@repo/hooks/rush-people";
+import { isRushQuiet } from "@repo/hooks/rush-work";
 import { OpenedProspect, StageDot } from "@repo/ui/web/prospect";
-import { isRushCandidateStale } from "@repo/validation";
 import { usePaidWriteHold } from "../chat/chapter-modules";
 import { InviteDialog } from "../directory/invite-dialog";
 import { Button } from "../ui/button";
@@ -41,7 +41,7 @@ import { SectionHeader } from "../ui/section-header";
 import { ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { S } from "../ui/symbol";
 import { DuplicateCard } from "./duplicate";
-import { MARK_SAYS } from "./failed";
+import { RUSH_SAYS } from "./failed";
 import { LogContact } from "./prospect-contact";
 import { ProspectDetails } from "./prospect-details";
 import { FollowUp } from "./prospect-follow-up";
@@ -115,7 +115,7 @@ export function ProspectPane({
     today,
     hold: hold.hold,
     onMove,
-    says: MARK_SAYS,
+    says: RUSH_SAYS,
     icons: ACTION_ICONS,
   });
   const { name, main, invite, bodyProps } = page;
@@ -262,18 +262,10 @@ function ProspectRecord({
     viewerId,
     today,
   });
-  if (record.status === "error") {
-    return (
-      <ErrorCard
-        title={WORDS.cantLoadThread}
-        error={record.error}
-        onRetry={record.retry}
-      />
-    );
-  }
-  const ready = record.status === "ready" ? record : null;
-  const says = (ready?.notes.length ?? 0) > 0;
-  const quiet = isRushCandidateStale(candidate, staleDays, today);
+  const { notes, history, faces } = record;
+  const written = notes?.status === "ready" ? notes.items : null;
+  const says = notes !== null && written?.length !== 0;
+  const quiet = isRushQuiet(candidate, staleDays, today);
   return (
     <>
       {says || gates.composer ? (
@@ -281,14 +273,26 @@ function ProspectRecord({
           <SectionHeader
             size="title"
             title={WORDS.members}
-            count={ready?.notes.length || undefined}
+            count={written?.length || undefined}
           />
           <div className="fr:flex fr:flex-col fr:gap-4.5">
             {gates.notesHidden ? <Quiet>{WORDS.notesHidden}</Quiet> : null}
-            {ready ? (
+            {notes?.status === "error" ? (
+              <ErrorCard
+                title={WORDS.cantLoadNotes}
+                error={notes.error}
+                onRetry={notes.retry}
+              />
+            ) : notes?.status === "pending" ? (
+              <Skeleton label={WORDS.loadingNotes}>
+                <SkeletonRow />
+                <SkeletonRow width="long" />
+              </Skeleton>
+            ) : null}
+            {written ? (
               <Notes
-                notes={ready.notes}
-                faces={ready.faces}
+                notes={written}
+                faces={faces}
                 candidateId={candidate.id}
                 canWrite={access.writeNotes}
                 canManage={access.manage}
@@ -317,8 +321,14 @@ function ProspectRecord({
           <LogContact candidate={candidate} viewerName={viewerName} />
         ) : null}
         <div className="fr:flex fr:flex-col fr:gap-2 fr:pt-2">
-          {ready ? (
-            <ProspectHistory items={ready.history} />
+          {history.status === "error" ? (
+            <ErrorCard
+              title={WORDS.cantLoadHistory}
+              error={history.error}
+              onRetry={history.retry}
+            />
+          ) : history.status === "ready" ? (
+            <ProspectHistory items={history.items} />
           ) : (
             <Skeleton label={WORDS.loading}>
               <SkeletonRow lead="none" />

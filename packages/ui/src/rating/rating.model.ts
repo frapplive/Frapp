@@ -10,4 +10,6 @@ export type RatingProps = {
   from?: string;
   /** On a colored card, on the color itself, or at the end of a row. */
   on: "card" | "stub" | "row";
+  /** In words, where nothing around it says it: "Rated 4.0 of 5". */
+  label?: string;
 };

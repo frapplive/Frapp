@@ -6,7 +6,7 @@ import type {
   RushHistoryItem,
   RushHistoryMark,
 } from "@repo/hooks/rush-prospect";
-import { rushNewest } from "@repo/hooks/rush-prospect-pane";
+import { useRushNewest } from "@repo/hooks/rush-prospect-pane";
 import { color, opacity, space } from "@repo/theme/phone";
 import { History } from "@repo/ui/phone/history";
 import { pressTag } from "../ui/press-name";
@@ -50,9 +50,8 @@ export function ProspectHistory({
   /** Whose votes they were, for the names' sheet. */
   name: string;
 }) {
-  const [all, setAll] = useState(false);
   const [voted, setVoted] = useState<string | null>(null);
-  const shown = rushNewest(items, all, "first");
+  const shown = useRushNewest(items, "first");
   return (
     <>
       <History
@@ -90,8 +89,8 @@ export function ProspectHistory({
       {shown.showAll ? (
         <LinkButton
           track="Prospect: all history"
-          label={shown.showAll}
-          onPress={() => setAll(true)}
+          label={shown.showAll.label}
+          onPress={shown.showAll.onPress}
         />
       ) : null}
       <BidVoteNamesSheet
