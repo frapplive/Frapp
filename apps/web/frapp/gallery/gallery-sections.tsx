@@ -2124,7 +2124,7 @@ export const GALLERY_SECTIONS: readonly GallerySection[] = [
   { name: "Prospect and rating", body: <Prospects /> },
   { name: "Ballot", body: <Ballots /> },
   { name: "Notes and history", body: <NotesAndHistory /> },
-  { name: "Chip on paper", body: <PaperChips /> },
+  { name: "Chip on a card", body: <PaperChips /> },
   { name: "Wall", body: <Walls /> },
   { name: "Name card", body: <NameCards /> },
   { name: "Figures and people", body: <FiguresAndPeople /> },

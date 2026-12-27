@@ -11,6 +11,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { FrappClientProvider } from "@repo/hooks";
 import { dropAllKeptDrafts } from "@repo/hooks/kept-drafts";
+import { nameCardColour } from "@repo/hooks/name-card";
 import { OWN_PROFILE_WORDS } from "@repo/hooks/own-profile";
 import { birthdayDraftProblem } from "@repo/validation";
 import { Toaster } from "../ui/toast";
@@ -216,6 +217,13 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("your page", () => {
+  it("leads with your card, cut from the color behind your letters", () => {
+    const { container } = open();
+    expect(container.querySelector(".ui-name-card-frame")).toHaveClass(
+      `ui-name-card-frame--color-${nameCardColour(MAYA.id)}`,
+    );
+  });
+
   it("draws your name, class, status, bio, roles cut at three and your facts", () => {
     open();
     expect(screen.getByRole("heading", { name: "Maya Kim" })).toBeTruthy();

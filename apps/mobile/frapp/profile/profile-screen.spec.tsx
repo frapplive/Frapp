@@ -167,6 +167,8 @@ import { useRouter } from "expo-router";
 import { FrappClientProvider } from "@repo/hooks";
 import { dropAllKeptDrafts } from "@repo/hooks/kept-drafts";
 import { OWN_PROFILE_WORDS } from "@repo/hooks/own-profile";
+import { nameCardColour } from "@repo/hooks/name-card";
+import { person } from "@repo/theme/paper";
 import { birthdayDraftProblem } from "@repo/validation";
 import { EditProfileScreen } from "@/frapp/profile/edit-profile-screen";
 import { ProfileScreen } from "@/frapp/profile/profile-screen";
@@ -293,6 +295,18 @@ describe("your Profile tab", () => {
     // The card's roles are one press, to all of them.
     await press("Roles, Role rec, Role intra, Role a, Role b, Role c");
     expect(text()).toContain("Role c");
+  });
+
+  it("cuts your card from the color behind your letters", async () => {
+    await draw(<ProfileScreen />);
+    const card = tree!.root.findAll(
+      ({ props: { testID } }) => testID === "name-card.frame",
+    )[0]!;
+    expect(card.props.style).toContainEqual(
+      expect.objectContaining({
+        backgroundColor: person[nameCardColour(MAYA.id)].near,
+      }),
+    );
   });
 
   it("has your notifications, your settings and the way out, whether your profile loaded or not", async () => {

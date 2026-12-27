@@ -1,6 +1,9 @@
-import { paper } from "@repo/theme/paper";
+import { AA_LARGE, AA_NORMAL, contrastRatio, parseHex } from "@repo/color";
+import { paper, ticket } from "@repo/theme/paper";
 import { createElement } from "react";
+import { StyleSheet } from "react-native";
 import { describe, expect, it } from "vitest";
+import { TICKET_COLOURS } from "../look/colours";
 import {
   draw,
   partsOnPhone,
@@ -44,6 +47,47 @@ describe("the wall", () => {
         }),
       ),
     ).toEqual(said);
+  });
+
+  it("is its band's coral with the lights down, where everything on it shows", () => {
+    const wall = draw(PhoneWall, {
+      ...props,
+      children: [
+        ...Object.entries(wallDayStates).map(([key, state]) =>
+          createElement(PhoneDay, { key, ...state.props }),
+        ),
+        createElement(PhoneDay, {
+          key: "every dot",
+          number: "2",
+          dots: TICKET_COLOURS,
+        }),
+      ],
+    });
+    const { near, far } = ticket.coral;
+    expect(styleOnPhone(wallLook, wall, "card").backgroundColor).toBe(near);
+    /** Each paint a part has, everywhere it is drawn. */
+    const paints = (
+      part: string,
+      key: "color" | "stroke" | "backgroundColor",
+    ) =>
+      wall
+        .findAll(({ props: { testID } }) => testID === `wall.${part}`)
+        .map(({ props: { style } }) => StyleSheet.flatten(style)[key]);
+    for (const [part, key, least] of [
+      ["letter", "color", AA_NORMAL],
+      ["digits", "color", AA_NORMAL],
+      ["ringLine", "stroke", AA_LARGE],
+      ["dot", "backgroundColor", AA_LARGE],
+    ] as const) {
+      const found = paints(part, key);
+      expect(found.length, part).toBeGreaterThan(0);
+      for (const paint of found)
+        for (const side of [near, far])
+          expect(
+            contrastRatio(parseHex(paint)!, parseHex(side)!),
+            `${part} ${paint}`,
+          ).toBeGreaterThanOrEqual(least);
+    }
   });
 
   it("marks today in peach and the days outside the month more quietly", () => {
