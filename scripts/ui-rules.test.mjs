@@ -876,6 +876,46 @@ async function sizeHits(app, file, code) {
     .map((m) => m.message);
 }
 
+test("mobile new tree: a part with its own inset is in no box that adds it again", async () => {
+  const insetHits = async (code) => {
+    const [result] = await linter("mobile").lintText(
+      `const styles = StyleSheet.create({
+        inset: { gap: space[2], paddingHorizontal: size.screenInset },
+        gone: { marginLeft: size.screenInset },
+        plain: { gap: space[2] },
+      });
+      export const A = () => ${code};`,
+      { filePath: path.join(REPO_ROOT, "apps/mobile", NEW_MOBILE_FILES[0]) },
+    );
+    return result.messages.filter((m) => m.ruleId === "phone-inset/own-inset");
+  };
+  const card = '<ErrorCard title="Couldn\'t load" />';
+  for (const code of [
+    `<View style={styles.inset}>${card}</View>`,
+    `<InRoom style={[styles.plain, styles.gone]}><EmptyLine line="Gone" /></InRoom>`,
+    `<View style={failed && styles.inset}>${card}</View>`,
+    `<View style={{ paddingHorizontal: size.screenInset }}>${card}</View>`,
+    // However it is drawn, and however far down.
+    `<View style={styles.inset}>{failed ? ${card} : <Button label="Save" />}</View>`,
+    `<View style={styles.inset}>{failed && <>${card}</>}</View>`,
+    `<View style={styles.inset}>{list.map((x) => <Group key={x}>{x}</Group>)}</View>`,
+    `<View style={styles.inset}><View style={styles.plain}>${card}</View></View>`,
+  ]) {
+    assert.equal((await insetHits(code)).length, 1, code);
+  }
+  for (const code of [
+    `<AtInset style={styles.plain}>${card}</AtInset>`,
+    `<View style={styles.inset}><AtInset>${card}</AtInset></View>`,
+    `<View style={styles.plain}>${card}</View>`,
+    `<View style={styles.inset}><Button label="Save" /></View>`,
+    // Handed to a sheet or in a prop, it isn't in the box.
+    `<View style={styles.inset}><Sheet>${card}</Sheet></View>`,
+    `<Pane style={styles.inset} over={${card}} />`,
+  ]) {
+    assert.deepEqual(await insetHits(code), [], code);
+  }
+});
+
 test("mobile new tree: controls side by side share one height (#8315)", async () => {
   const SHARE = "Controls side by side share one height";
   for (const file of NEW_MOBILE_FILES) {

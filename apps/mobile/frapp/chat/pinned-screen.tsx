@@ -95,14 +95,12 @@ export function PinnedScreen({ channelId }: { channelId: string }) {
   let body;
   if (pins.isError && !pins.data) {
     body = (
-      <View style={styles.inset}>
-        <ErrorCard
-          title={SIDE_PANE_WORDS.pinnedFailed}
-          error={pins.error}
-          retrying={pins.isFetching}
-          onRetry={() => void pins.refetch()}
-        />
-      </View>
+      <ErrorCard
+        title={SIDE_PANE_WORDS.pinnedFailed}
+        error={pins.error}
+        retrying={pins.isFetching}
+        onRetry={() => void pins.refetch()}
+      />
     );
   } else if (!pins.data) {
     body = (
@@ -275,7 +273,6 @@ function PinnedMessage({
 }
 
 const styles = StyleSheet.create({
-  inset: { paddingHorizontal: size.screenInset },
   list: { gap: space[2.5], paddingHorizontal: size.screenInset },
   hidden: {
     ...text("meta"),

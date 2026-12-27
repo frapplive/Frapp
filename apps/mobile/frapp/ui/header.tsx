@@ -87,7 +87,8 @@ export function Header({
   const backRoom = useBackRoom();
   useTopName(title);
   const name = thing ?? title;
-  const trails = aside || marks || (more && more.length > 0);
+  const hasMenu = more !== undefined && more.length > 0;
+  const trails = aside || marks || hasMenu;
   // With Back before the name, what is under it starts at the page's edge.
   const lineOwn = Boolean(line) && backRoom > 0 && !lead;
   const pictured = usePictured() && picture !== undefined;
@@ -107,10 +108,12 @@ export function Header({
         pictured && !worded && backRoom === 0 && styles.topNameOnly,
       ]}
     >
-      {pictured ? (
+      {/* A status mark takes the picture's place while there is one. The
+          room stays, so nothing moves as the mark comes and goes. */}
+      {pictured && !marks ? (
         <View
           pointerEvents="none"
-          style={[styles.picture, trails ? styles.pictureBeside : null]}
+          style={[styles.picture, hasMenu && styles.pictureBeside]}
         >
           <Picture name={picture} style={styles.drawn} />
         </View>
@@ -129,12 +132,17 @@ export function Header({
             ) : null}
             {line && !lineOwn ? <Text style={styles.line}>{line}</Text> : null}
           </View>
+          {/* Only the menu is over a picture's corner: a symbol of the
+              page's own stands before it. */}
+          {pictured && aside ? (
+            <View style={hasMenu && styles.beforePicture}>{aside}</View>
+          ) : null}
           {trails ? (
             <View style={[styles.actions, pictured && styles.actionsOver]}>
               {/* The mark leads, so the buttons a member reaches for never
                   move when it comes or goes; only the name gives up room. */}
               {marks}
-              {aside}
+              {pictured ? null : aside}
               {more ? (
                 <HeaderMenu
                   label={name ? moreLabel(name) : CONTROL_WORDS.more}
@@ -153,8 +161,9 @@ export function Header({
 
 /**
  * A form's name, for a screen reader alone: what is drawn first is the paper
- * the form fills in, and its main button says the rest. The app's marks have
- * a line of their own over that paper, only while there is one to show.
+ * the form fills in, and its main button says the rest. The app's mark
+ * stands in the gap over that paper, taking no room, so what is being written
+ * never moves as it comes and goes.
  */
 export function SpokenTitle({ title }: { title: string }) {
   const marks = useHeaderMarks();
@@ -258,7 +267,7 @@ const styles = StyleSheet.create({
     height: size.pagePicture,
     transform: [{ rotate: "3deg" }],
   },
-  // Clear of the page's buttons, which are over its corner.
+  // Clear of the page's menu, which is over its corner.
   pictureBeside: { right: size.screenInset + space[5], top: space[2] },
   drawn: { width: "100%", height: "100%" },
   // By the first line, so a name of two lines never moves the buttons.
@@ -286,10 +295,12 @@ const styles = StyleSheet.create({
     right: 0,
     height: space[1],
   },
+  // The symbol, not the touch area around it, ends just over the paper.
   marks: {
-    flexDirection: "row",
-    justifyContent: "flex-end",
-    paddingHorizontal: size.screenInset,
+    position: "absolute",
+    right: size.screenInset - space[2.5],
+    marginTop: -space[5],
+    zIndex: 1,
   },
   line: { ...text("label"), color: color.textMuted, marginTop: space[0.5] },
   // A bare symbol's own edge is the screen's, not its touch area's.
@@ -298,6 +309,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     marginRight: -space[2.5],
   },
+  beforePicture: { marginRight: space[5] },
   actionsOver: {
     position: "absolute",
     top: 0,

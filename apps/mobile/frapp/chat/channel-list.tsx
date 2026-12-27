@@ -407,14 +407,12 @@ export function useChannelList({
     filtersComing
   ) {
     const body = channelsQuery.isError ? (
-      <View style={styles.inset}>
-        <ErrorCard
-          title={CHANNEL_LIST_WORDS.failed}
-          error={channelsQuery.error}
-          retrying={channelsQuery.isFetching}
-          onRetry={() => void channelsQuery.refetch()}
-        />
-      </View>
+      <ErrorCard
+        title={CHANNEL_LIST_WORDS.failed}
+        error={channelsQuery.error}
+        retrying={channelsQuery.isFetching}
+        onRetry={() => void channelsQuery.refetch()}
+      />
     ) : (
       <Skeleton label={CHANNEL_LIST_WORDS.loading}>
         {aboveComing}
@@ -612,7 +610,6 @@ const styles = StyleSheet.create({
     lineHeight: text("bodyLarge").lineHeight,
   },
   mark: { minHeight: text("meta").lineHeight, justifyContent: "center" },
-  inset: { paddingHorizontal: size.screenInset },
   lit: { backgroundColor: color.held, borderRadius: radius.control },
 });
 

@@ -9,6 +9,8 @@ Shared ESLint flat configs used across the monorepo.
   never touch one because the NestJS API or React Native loads them. A package that
   feature-detects the browser on purpose (`@repo/chat-core`) stays on `base`. Why: the comment
   in [`isomorphic.js`](./isomorphic.js).
+- `@repo/eslint-config/phone-inset`: refuses a phone part that adds the screen's inset itself in a
+  box that adds it again. Why: the comment in [`phone-inset.js`](./phone-inset.js).
 - `@repo/eslint-config/phone-runtime` — refuses the parts of `AbortSignal` a phone doesn't have.
   `isomorphic` and `react-internal` include it; `@repo/chat-core` adds it itself. Why: the comment
   in [`phone-runtime.js`](./phone-runtime.js).

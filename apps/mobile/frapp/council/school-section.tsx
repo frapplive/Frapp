@@ -72,13 +72,11 @@ export function SchoolSection() {
   if (!allowed) return null;
   if (!school.data) {
     return school.isError ? (
-      <View style={styles.inset}>
-        <ErrorCard
-          title={WORDS.cantLoad}
-          error={school.error}
-          onRetry={() => void school.refetch()}
-        />
-      </View>
+      <ErrorCard
+        title={WORDS.cantLoad}
+        error={school.error}
+        onRetry={() => void school.refetch()}
+      />
     ) : (
       <Skeleton label={WORDS.loading}>
         <SkeletonHeading over="section" />
@@ -408,7 +406,6 @@ function Preview({ page }: { page: SchoolPage }) {
 }
 
 const styles = StyleSheet.create({
-  inset: { paddingHorizontal: size.screenInset },
   form: { gap: space[4] },
   tile: {
     width: size.face,

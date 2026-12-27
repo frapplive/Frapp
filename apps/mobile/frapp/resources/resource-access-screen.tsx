@@ -97,14 +97,12 @@ export function ResourceAccessScreen({
   if (data.failed) {
     return (
       <Frame title={ACCESS_WORDS.title} onClose={onClose}>
-        <View style={styles.inset}>
-          <ErrorCard
-            title={RESOURCES_WORDS.cantLoad}
-            error={data.error}
-            retrying={data.retrying}
-            onRetry={data.retry}
-          />
-        </View>
+        <ErrorCard
+          title={RESOURCES_WORDS.cantLoad}
+          error={data.error}
+          retrying={data.retrying}
+          onRetry={data.retry}
+        />
       </Frame>
     );
   }
@@ -146,14 +144,12 @@ function FolderAccess({
   if (options.isError && !options.data) {
     return (
       <Frame title={ACCESS_WORDS.title} onClose={onClose}>
-        <View style={styles.inset}>
-          <ErrorCard
-            title={ACCESS_WORDS.cantLoad}
-            error={options.error}
-            retrying={options.isFetching}
-            onRetry={() => void options.refetch()}
-          />
-        </View>
+        <ErrorCard
+          title={ACCESS_WORDS.cantLoad}
+          error={options.error}
+          retrying={options.isFetching}
+          onRetry={() => void options.refetch()}
+        />
       </Frame>
     );
   }
@@ -320,14 +316,12 @@ function FileAccess({
   if (choices.optionsState === "error") {
     return (
       <Frame title={ACCESS_WORDS.fileTitle} onClose={onClose}>
-        <View style={styles.inset}>
-          <ErrorCard
-            title={ACCESS_WORDS.cantLoad}
-            error={query.error}
-            retrying={query.isFetching}
-            onRetry={() => void query.refetch()}
-          />
-        </View>
+        <ErrorCard
+          title={ACCESS_WORDS.cantLoad}
+          error={query.error}
+          retrying={query.isFetching}
+          onRetry={() => void query.refetch()}
+        />
       </Frame>
     );
   }

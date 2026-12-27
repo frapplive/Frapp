@@ -281,14 +281,12 @@ function TaskScreenBody({
       return <EmptyLine line={TASK_PAGE_WORDS.gone} />;
     case "error":
       return (
-        <View style={styles.inset}>
-          <ErrorCard
-            title={TASK_PAGE_WORDS.cantLoad}
-            error={page.error}
-            retrying={page.retrying}
-            onRetry={page.retry}
-          />
-        </View>
+        <ErrorCard
+          title={TASK_PAGE_WORDS.cantLoad}
+          error={page.error}
+          retrying={page.retrying}
+          onRetry={page.retry}
+        />
       );
     default:
       return (

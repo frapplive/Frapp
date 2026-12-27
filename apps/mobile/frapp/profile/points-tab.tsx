@@ -28,14 +28,12 @@ export function PointsTab() {
 
   if (points.isError && points.data === undefined) {
     return (
-      <View style={styles.inset}>
-        <ErrorCard
-          title={WORDS.pointsFailed(words)}
-          error={points.error}
-          onRetry={() => void points.refetch()}
-          retrying={points.isFetching}
-        />
-      </View>
+      <ErrorCard
+        title={WORDS.pointsFailed(words)}
+        error={points.error}
+        onRetry={() => void points.refetch()}
+        retrying={points.isFetching}
+      />
     );
   }
   if (record.balance === null) {
