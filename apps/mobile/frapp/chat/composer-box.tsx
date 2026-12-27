@@ -7,7 +7,7 @@ import type {
 } from "@repo/chat-core/composer-model";
 import { color, composerAnatomy, size, space, text } from "@repo/theme/phone";
 import { DropFoot } from "../ui/drop-foot";
-import { Symbol, type SymbolName } from "../ui/symbol";
+import { Symbol, type SymbolName } from "@repo/ui/phone/symbol";
 
 /**
  * The composer's box: the phone's bar, holding the words (`DropFoot`). The

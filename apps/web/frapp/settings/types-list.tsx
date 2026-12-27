@@ -16,7 +16,7 @@ import { EmptyPlace } from "../ui/empty-place";
 import { Field, TextField } from "../ui/field";
 import { Group, Row } from "../ui/row";
 import { ErrorCard, SkeletonRow } from "../ui/states";
-import { S } from "../ui/symbol";
+import { Symbol } from "@repo/ui/web/symbol";
 import { tellAs } from "../ui/toast";
 import { ReadOnlyLine } from "./chapter-profile-field";
 import { RowValue } from "./notifications-page";
@@ -109,10 +109,7 @@ export function TypesRow({
       trailing={
         <>
           {count !== null ? <RowValue>{SHARED.count(count)}</RowValue> : null}
-          <S.open
-            aria-hidden="true"
-            className="fr:size-icon-small fr:text-text-faint"
-          />
+          <Symbol name="open" size="small" className="fr:text-text-faint" />
         </>
       }
     />
@@ -168,7 +165,7 @@ export function TypesListView<T extends ListedType>({
         types.length === 0 ? null : (
           <div>
             <Button onClick={() => setEditing("new")} unmet={unmet}>
-              <S.plus aria-hidden="true" className="fr:size-icon-small" />
+              <Symbol name="plus" size="small" />
               {SHARED.newType}
             </Button>
           </div>
@@ -196,9 +193,10 @@ export function TypesListView<T extends ListedType>({
               onOpen={canManage ? () => setEditing(type) : undefined}
               trailing={
                 canManage ? (
-                  <S.open
-                    aria-hidden="true"
-                    className="fr:size-icon-small fr:text-text-faint"
+                  <Symbol
+                    name="open"
+                    size="small"
+                    className="fr:text-text-faint"
                   />
                 ) : undefined
               }

@@ -10,6 +10,7 @@ import {
 import { statusOf } from "@repo/api-sdk";
 import { INTEREST_FORM_WITHDRAW_COPY as COPY } from "@repo/validation";
 import { Button } from "../../ui/button";
+import { RadioInput } from "../../ui/checkbox";
 import { cn } from "../../ui/cn";
 import {
   actionFailure,
@@ -20,7 +21,6 @@ import { Group } from "../../ui/row";
 import { ErrorCard, Skeleton, SkeletonLine } from "../../ui/states";
 import { useFragmentToken } from "./fragment-token";
 import { PublicNotice } from "./public-header";
-import { Radio } from "./radio";
 
 /**
  * The withdraw link's page in the new look (3G9, #7422; R15Recruit
@@ -188,7 +188,7 @@ function Withdraw({ token }: { token: string }) {
                       picked && "fr:bg-fill-hover",
                     )}
                   >
-                    <Radio
+                    <RadioInput
                       id={id}
                       name="withdraw-scope"
                       value={option.scope}

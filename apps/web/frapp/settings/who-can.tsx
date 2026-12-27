@@ -10,13 +10,13 @@ import {
 } from "@repo/hooks";
 import { WHO_CAN_FOOTNOTE, WHO_CAN_ROLES_FOOTNOTE } from "@repo/validation";
 import { IconButton } from "../ui/icon-button";
-import { ViewOnly } from "../ui/locked";
+import { ViewOnly } from "@repo/ui/web/locked";
 import { Picker } from "../ui/picker";
 import { Group, Row } from "../ui/row";
 import { SectionHeader } from "../ui/section-header";
 import { ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
-import { Switch } from "../ui/switch";
-import { S } from "../ui/symbol";
+import { Switch } from "@repo/ui/web/switch";
+import { Symbol } from "@repo/ui/web/symbol";
 import { errorToast } from "../ui/toast";
 import { RowValue } from "./notifications-page";
 
@@ -66,9 +66,10 @@ export function WhoCanGroup({
               trailing={
                 <>
                   <RowValue>{row.value}</RowValue>
-                  <S.open
-                    aria-hidden="true"
-                    className="fr:size-icon-small fr:shrink-0 fr:text-text-faint"
+                  <Symbol
+                    name="open"
+                    size="small"
+                    className="fr:text-text-faint"
                   />
                 </>
               }
@@ -180,7 +181,7 @@ export function PermissionView({ row }: { row: WhoCanRow }) {
                         disabled={pending}
                         onClick={() => view.takeAway(role)}
                       >
-                        <S.close aria-hidden="true" />
+                        <Symbol name="close" />
                       </IconButton>
                     ) : undefined
                   }

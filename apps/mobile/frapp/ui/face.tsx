@@ -3,7 +3,7 @@ import { Children, type ReactNode } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { faceInitials, faceLabel } from "@repo/validation";
 import { color, opacity, radius, size, space, text } from "@repo/theme/phone";
-import { Symbol, type SymbolName } from "./symbol";
+import { Symbol, type SymbolName } from "@repo/ui/phone/symbol";
 
 export type FaceSize =
   "tiny" | "small" | "base" | "medium" | "large" | "strip" | "card";

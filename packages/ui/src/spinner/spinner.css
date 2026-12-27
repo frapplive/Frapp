@@ -1,0 +1,19 @@
+/* GENERATED from spinner.look.ts. Don't edit: npm run looks:write -w packages/ui */
+@layer components {
+  .ui-spinner-frame {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-spinner-frame {
+    width: var(--fr-spacing-icon);
+    height: var(--fr-spacing-icon);
+  }
+  .ui-spinner-track {
+    stroke: var(--fr-color-text-off);
+  }
+  .ui-spinner-turning {
+    stroke: var(--fr-color-text);
+  }
+}

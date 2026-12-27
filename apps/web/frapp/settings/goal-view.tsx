@@ -12,7 +12,7 @@ import { IconButton } from "../ui/icon-button";
 import { Picker } from "../ui/picker";
 import { Group } from "../ui/row";
 import { ErrorCard, SkeletonRow } from "../ui/states";
-import { S } from "../ui/symbol";
+import { Symbol } from "@repo/ui/web/symbol";
 import { errorToast } from "../ui/toast";
 import { SavedNumberRow } from "./saved-field";
 
@@ -99,7 +99,7 @@ export function GoalView({ metric }: { metric: GoalMetric }) {
                     })
                   }
                 >
-                  <S.close aria-hidden="true" className="fr:size-icon-small" />
+                  <Symbol name="close" size="small" />
                 </IconButton>
               ) : null
             }

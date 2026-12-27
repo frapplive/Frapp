@@ -20,15 +20,43 @@
     "looks:write": "UPDATE_LOOKS=1 vitest run src/look/written.spec.ts"
   },
   "dependencies": {
+    "@radix-ui/react-tooltip": "^1.5.1",
+    "@repo/chat-core": "*",
+    "@repo/observability": "*",
     "@repo/theme": "*",
+    "@repo/validation": "*",
     "react": "19.2.3"
   },
   "peerDependencies": {
+    "expo-blur": "*",
+    "expo-haptics": "*",
+    "expo-image": "*",
+    "expo-router": "*",
     "react-native": "*",
+    "react-native-reanimated": "*",
+    "react-native-safe-area-context": "*",
     "react-native-svg": "*"
   },
   "peerDependenciesMeta": {
+    "expo-blur": {
+      "optional": true
+    },
+    "expo-haptics": {
+      "optional": true
+    },
+    "expo-image": {
+      "optional": true
+    },
+    "expo-router": {
+      "optional": true
+    },
     "react-native": {
+      "optional": true
+    },
+    "react-native-reanimated": {
+      "optional": true
+    },
+    "react-native-safe-area-context": {
       "optional": true
     },
     "react-native-svg": {

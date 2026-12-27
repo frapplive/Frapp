@@ -11,7 +11,7 @@ import { AskFirst } from "../chat/moderation-dialogs";
 import { ReportForm } from "../chat/report-dialog";
 import { copyText } from "../ui/copy";
 import type { MenuEntry } from "../ui/menu";
-import { S } from "../ui/symbol";
+import { Symbol } from "@repo/ui/web/symbol";
 import { tellAs } from "../ui/toast";
 import { MergeDialog } from "./merge-dialog";
 
@@ -20,19 +20,19 @@ const LOOKS: Record<
   SuggestionAction,
   { icon: ReactNode; movesFocus?: boolean }
 > = {
-  edit: { icon: <S.edit />, movesFocus: true },
-  copyLink: { icon: <S.link /> },
-  copyText: { icon: <S.copy /> },
-  building: { icon: <S.building /> },
-  built: { icon: <S.done /> },
-  reopen: { icon: <S.undo /> },
-  merge: { icon: <S.merge />, movesFocus: true },
-  issue: { icon: <S.opens /> },
-  block: { icon: <S.block />, movesFocus: true },
-  report: { icon: <S.report />, movesFocus: true },
-  close: { icon: <S.excused /> },
-  remove: { icon: <S.delete />, movesFocus: true },
-  delete: { icon: <S.delete />, movesFocus: true },
+  edit: { icon: <Symbol name="edit" />, movesFocus: true },
+  copyLink: { icon: <Symbol name="link" /> },
+  copyText: { icon: <Symbol name="copy" /> },
+  building: { icon: <Symbol name="building" /> },
+  built: { icon: <Symbol name="done" /> },
+  reopen: { icon: <Symbol name="undo" /> },
+  merge: { icon: <Symbol name="merge" />, movesFocus: true },
+  issue: { icon: <Symbol name="opens" /> },
+  block: { icon: <Symbol name="block" />, movesFocus: true },
+  report: { icon: <Symbol name="report" />, movesFocus: true },
+  close: { icon: <Symbol name="excused" /> },
+  remove: { icon: <Symbol name="delete" />, movesFocus: true },
+  delete: { icon: <Symbol name="delete" />, movesFocus: true },
 };
 
 const entries = (rows: SuggestionMenuRow[]): MenuEntry[] =>

@@ -21,13 +21,13 @@ import { moreLabel } from "@repo/validation";
 import { PLACE_PATHS } from "../shell/pages";
 import { cn } from "../ui/cn";
 import { EmptyPlace } from "../ui/empty-place";
-import { FOCUS_CLASS } from "../ui/focus";
+import { FOCUS_CLASS } from "@repo/ui/web/focus";
 import { Button } from "../ui/button";
 import { Checkbox } from "../ui/checkbox";
 import { MoreMenu, type MenuEntry } from "../ui/menu";
 import { Group, Row } from "../ui/row";
 import { LinkButton } from "../ui/section-header";
-import { S } from "../ui/symbol";
+import { Symbol } from "@repo/ui/web/symbol";
 import type { useResourceMenu } from "./resource-menu";
 import { placePath, uploadPath } from "./resource-paths";
 import {
@@ -124,7 +124,7 @@ export function ResourcesPlaceHead({
   if (onSelect && movableFiles(place, data).length > 1) {
     entries.push("separator", {
       label: RESOURCES_WORDS.select,
-      icon: <S.select />,
+      icon: <Symbol name="select" />,
       onSelect,
     });
   }

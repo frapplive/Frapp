@@ -28,7 +28,7 @@ import { IconButton } from "../ui/icon-button";
 import { PaperField } from "../ui/paper-field";
 import { Picker } from "../ui/picker";
 import { Plate, PLATE_PRESS_CLASS, PlatePicks, PlateTile } from "../ui/plate";
-import { S } from "../ui/symbol";
+import { Symbol } from "@repo/ui/web/symbol";
 import { toast } from "../ui/toast";
 import { DraftRestored, useUnsavedGuard } from "../ui/unsaved-guard";
 
@@ -171,7 +171,7 @@ function LogHoursDialog({
                 />
               </PlatePicks>
               <PlateTile
-                lead={<S.camera aria-hidden="true" className="fr:size-icon" />}
+                lead={<Symbol name="camera" size="regular" />}
                 words={proof?.file.name ?? WORDS.addProof}
                 end={
                   proof ? (
@@ -181,7 +181,7 @@ function LogHoursDialog({
                       label={WORDS.removeProof}
                       onClick={form.removeProof}
                     >
-                      <S.close aria-hidden="true" />
+                      <Symbol name="close" />
                     </IconButton>
                   ) : form.required ? (
                     <span className="fr:pr-2.5 fr:text-label">

@@ -25,13 +25,13 @@ import {
 } from "@repo/validation";
 import { useNetwork } from "@/lib/providers/network-provider";
 import { ReadNotices } from "../shell/read-notices";
-import { AboutMark } from "../ui/about-mark";
-import { LockedValue } from "../ui/locked";
+import { AboutMark } from "@repo/ui/web/word-mark";
+import { LockedValue } from "@repo/ui/web/locked";
 import { MultiPicker, Picker } from "../ui/picker";
 import { Group, Row } from "../ui/row";
 import { SectionHeader } from "../ui/section-header";
 import { ErrorCard, SkeletonRow } from "../ui/states";
-import { Switch } from "../ui/switch";
+import { Switch } from "@repo/ui/web/switch";
 import { tellAs } from "../ui/toast";
 import {
   FeaturePage,
@@ -45,7 +45,7 @@ import { StagesView, TagsView } from "./recruitment-lists";
 import { SavedNumberRow } from "./saved-field";
 import { ScrollToSetting } from "./scroll-to-setting";
 import { settingId } from "@repo/hooks/settings-search";
-import { S } from "../ui/symbol";
+import { Symbol } from "@repo/ui/web/symbol";
 
 /**
  * Settings › Chapter › Recruitment (3F9, #7451; R12Chapter): today's
@@ -456,10 +456,7 @@ function ToolRow({
       trailing={
         <>
           {value ? <RowValue>{value}</RowValue> : null}
-          <S.open
-            aria-hidden="true"
-            className="fr:size-icon-small fr:text-text-faint"
-          />
+          <Symbol name="open" size="small" className="fr:text-text-faint" />
         </>
       }
     />

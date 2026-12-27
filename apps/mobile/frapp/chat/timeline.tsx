@@ -65,7 +65,7 @@ import {
 } from "@repo/theme/phone";
 import { CONVERSATION_QUIET_INK } from "../ui/on-wash";
 import { Button, IconButton } from "../ui/button";
-import { Symbol } from "../ui/symbol";
+import { Symbol } from "@repo/ui/phone/symbol";
 import type { ConversationChecks } from "./conversation-checks";
 import { useFloatingDay } from "./floating-day";
 import { frameOf, placedOffset, placeInSeen, seenFrame } from "./list-frame";

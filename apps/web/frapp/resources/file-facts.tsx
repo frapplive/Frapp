@@ -8,9 +8,9 @@ import {
   type ResourcesIndex,
 } from "@repo/hooks";
 import { eventWebHref } from "@repo/validation";
-import { Chip } from "../ui/chip";
+import { Chip } from "@repo/ui/web/chip";
 import { Face } from "../ui/face";
-import { FOCUS_CLASS } from "../ui/focus";
+import { FOCUS_CLASS } from "@repo/ui/web/focus";
 import { cn } from "../ui/cn";
 import { Skeleton, SkeletonLine } from "../ui/states";
 
@@ -68,7 +68,7 @@ export function FileFacts({
             {readers.map((reader) => (
               <li key={reader.key} className="fr:flex fr:max-w-full">
                 <Chip
-                  className="fr:max-w-full"
+                  label={reader.name}
                   lead={
                     reader.look ? (
                       <Face
@@ -79,9 +79,7 @@ export function FileFacts({
                       />
                     ) : undefined
                   }
-                >
-                  <span className="fr:truncate">{reader.name}</span>
-                </Chip>
+                />
               </li>
             ))}
           </ul>

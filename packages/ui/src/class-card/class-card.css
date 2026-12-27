@@ -1,7 +1,6 @@
 /* GENERATED from class-card.look.ts. Don't edit: npm run looks:write -w packages/ui */
 @layer components {
   .ui-class-card-frame {
-    position: relative;
     display: flex;
     flex-direction: column;
     flex-shrink: 0;
@@ -13,7 +12,6 @@
     flex-grow: 1;
   }
   .ui-class-card-band {
-    position: relative;
     display: flex;
     flex-direction: column;
     flex-shrink: 0;
@@ -58,7 +56,6 @@
     padding-right: var(--fr-spacing-4);
   }
   .ui-class-card-code {
-    position: relative;
     margin: 0;
     flex-shrink: 0;
     min-width: 0;
@@ -72,7 +69,6 @@
     color: var(--fr-color-paper-ink);
   }
   .ui-class-card-body {
-    position: relative;
     display: flex;
     flex-direction: column;
     flex-shrink: 0;
@@ -122,7 +118,6 @@
     padding-right: var(--fr-spacing-4);
   }
   .ui-class-card-name {
-    position: relative;
     margin: 0;
     flex-shrink: 0;
     min-width: 0;
@@ -144,7 +139,6 @@
     font-weight: var(--fr-font-weight-bold);
   }
   .ui-class-card-line {
-    position: relative;
     margin: 0;
     flex-shrink: 0;
     min-width: 0;

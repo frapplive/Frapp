@@ -15,14 +15,14 @@ import { Button } from "../ui/button";
 import { cn } from "../ui/cn";
 import { DateField } from "../ui/date-field";
 import { TextField } from "../ui/field";
-import { FOCUS_CLASS } from "../ui/focus";
+import { FOCUS_CLASS } from "@repo/ui/web/focus";
 import { MENU_SEPARATOR_CLASS } from "../ui/menu";
 import { PickerPill } from "../ui/picker";
 import { Popover } from "../ui/popover";
-import { pressAttributes } from "../ui/press-name";
+import { pressAttributes } from "@repo/ui/web/press-name";
 import { LinkButton } from "../ui/section-header";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
-import { S } from "../ui/symbol";
+import { Symbol } from "@repo/ui/web/symbol";
 import { TimeField } from "../ui/time-field";
 import { errorToast, toast } from "../ui/toast";
 
@@ -118,7 +118,7 @@ function PickStep({ link }: { link: LinkMinutes }) {
             <li key={row.eventId}>
               <PickLine
                 track="link-minutes: meeting"
-                symbol={<S.calendar aria-hidden="true" />}
+                symbol={<Symbol name="calendar" />}
                 disabled={link.linking}
                 onPress={() => link.pick(row)}
                 title={row.name}
@@ -142,7 +142,7 @@ function PickStep({ link }: { link: LinkMinutes }) {
           <div aria-hidden="true" className={MENU_SEPARATOR_CLASS} />
           <PickLine
             track="link-minutes: add"
-            symbol={<S.plus aria-hidden="true" />}
+            symbol={<Symbol name="plus" />}
             disabled={link.linking}
             onPress={link.toAdd}
             title={C.add}
@@ -229,7 +229,7 @@ function AddStep({
             FOCUS_CLASS,
           )}
         >
-          <S.back aria-hidden="true" />
+          <Symbol name="back" />
         </button>
         <p className={HEADING_CLASS}>{C.add}</p>
       </div>

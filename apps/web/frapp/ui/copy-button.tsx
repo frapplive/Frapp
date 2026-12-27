@@ -5,7 +5,7 @@ import { COPY_STATE_WORDS, type CopyShown } from "@repo/hooks/use-copy-state";
 import { Button, type ButtonProps } from "./button";
 import { useCopying } from "./copy";
 import { IconButton } from "./icon-button";
-import { S } from "./symbol";
+import { Symbol } from "@repo/ui/web/symbol";
 import { errorToast } from "./toast";
 
 /**
@@ -21,14 +21,14 @@ export function CopyButton({
   word,
   track,
   failed,
-  icon = <S.copy aria-hidden="true" />,
+  icon = <Symbol name="copy" />,
   size = "small",
   surface,
 }: {
   value: string;
   /** "Copy email". */
   label: string;
-  /** Its recorded name when the label is built at runtime (`press-name.ts`). */
+  /** Its recorded name when the label is built at runtime (`press-name`). */
   track?: string;
   /** The word on hover, when `label` names its thing too (`IconButton`). */
   word?: string;
@@ -58,7 +58,7 @@ export function CopyButton({
         track={track ?? word ?? label}
         onClick={copy}
       >
-        {copied ? <S.check aria-hidden="true" /> : icon}
+        {copied ? <Symbol name="check" /> : icon}
       </IconButton>
       <span role="status" className="fr:sr-only">
         {copied ? COPY_STATE_WORDS.copied : ""}
@@ -87,7 +87,7 @@ export function CopyWordsButton({
 }: {
   /** "Copy the link". */
   label: string;
-  /** Its recorded name when the label is built at runtime (`press-name.ts`). */
+  /** Its recorded name when the label is built at runtime (`press-name`). */
   track?: string;
   /** `small` in a row; the size of the button it stands beside elsewhere. */
   size?: ButtonProps["size"];
@@ -116,9 +116,7 @@ export function CopyWordsButton({
               {label}
             </span>
             <span className="fr:col-start-1 fr:row-start-1 fr:inline-flex fr:items-center fr:gap-1.5">
-              {shown === "copied" ? (
-                <S.check aria-hidden="true" className="fr:size-icon-small" />
-              ) : null}
+              {shown === "copied" ? <Symbol name="check" size="small" /> : null}
               {COPY_STATE_WORDS[shown]}
             </span>
           </span>

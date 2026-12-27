@@ -136,8 +136,7 @@ advisory **UI pairs** step in `lint-and-typecheck` names the twin, so check whet
 3. In each app's spec for the screen, draw the shell in every state `statesFor("<side>")` gives and
    check the parts, their order, the sizes and the glyphs against the list.
 4. Add the entry to `UI_PAIRS`: the shells, the contract specs, the model, the states, the anatomy's
-   name, web's glyph-map file (and the name it exports) with its icon names, and the phone's glyph
-   names. A shell another pair already names is fine: each file gets the rules of every pair that
+   name and its glyph names. A shell another pair already names is fine: each file gets the rules of every pair that
    names it. Run `npm run check:ui-rules`.
 
 ## Architecture overview
@@ -194,7 +193,7 @@ These are the constraints web habits most often break:
   the fence's token lint catches them ([`spec/ui/cutover.md` § Tokens](../../../spec/ui/cutover.md#tokens)).
   The theme is dark-only.
 - Anything that floats over a screen (a sheet, a menu, a dialog) draws through `Layer`
-  (`frapp/ui/layer.tsx`), which hands it to the `LayerHost` inside `FrappUi`
+  (`@repo/ui/phone/layer`), which hands it to the `LayerHost` inside `FrappUi`
   (`frapp/ui/provider.tsx`, mounted by `app/(app)/_layout.tsx` and by `StartLayout` for `(auth)`).
   Never React Native's `Modal`: it is its own native window and draws over the update prompt (lint).
 - The root, `app/_layout.tsx`, still mounts legacy pieces until they are moved or rebuilt;

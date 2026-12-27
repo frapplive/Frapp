@@ -14,12 +14,12 @@ import {
   type RepeatOwner,
 } from "@repo/chat-core/repeat-panel";
 import type { RepeatDraft, RepeatEditSeries } from "@repo/validation";
-import { Chip } from "../ui/chip";
+import { Chip } from "@repo/ui/web/chip";
 import { cn } from "../ui/cn";
 import { DateField } from "../ui/date-field";
 import { TextField } from "../ui/field";
 import { OPTION_ROW_CLASS, Picker, PickerPill } from "../ui/picker";
-import { S } from "../ui/symbol";
+import { Symbol } from "@repo/ui/web/symbol";
 import { Popover } from "../ui/popover";
 import { LinkButton } from "../ui/section-header";
 import { Choice } from "../ui/segments";
@@ -102,12 +102,7 @@ export function RepeatPicker({
               <span className="fr:min-w-0 fr:flex-1 fr:text-left">
                 {line.label}
               </span>
-              {line.on ? (
-                <S.check
-                  aria-hidden="true"
-                  className="fr:size-icon-small fr:shrink-0"
-                />
-              ) : null}
+              {line.on ? <Symbol name="check" size="small" /> : null}
             </button>
           ))}
         </div>
@@ -149,14 +144,13 @@ export function RepeatPicker({
             >
               {repeatDayChips(draft, start).map((chip) => (
                 <Chip
+                  label={chip.label}
                   key={chip.day}
                   pressed={chip.on}
                   onPress={() =>
                     onChange(repeatPanel.day(draft, chip.day, start))
                   }
-                >
-                  {chip.label}
-                </Chip>
+                />
               ))}
             </div>
           ) : null}

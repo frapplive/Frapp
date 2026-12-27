@@ -15,7 +15,7 @@ import { paneEscape } from "../ui/pane-escape";
 import { PaneBack, PaneHeader } from "../ui/pane-header";
 import { Group, Row } from "../ui/row";
 import { EmptyLine } from "../ui/states";
-import { S, type SymbolIcon } from "../ui/symbol";
+import { Symbol, type SymbolName } from "@repo/ui/web/symbol";
 import { newIntentPath, PAGE_PATHS, PLACE_PATHS, profilePath } from "./pages";
 import { useShellAccess } from "./use-shell-access";
 
@@ -29,17 +29,17 @@ import { useShellAccess } from "./use-shell-access";
  * or to another row (`WEB_NEW_ACTIONS`).
  */
 const ACTIONS: Partial<
-  Record<NewActionKey, { href: string; icon: SymbolIcon }>
+  Record<NewActionKey, { href: string; icon: SymbolName }>
 > = {
-  newMinutes: { href: NEW_MINUTES_PATH, icon: S.minutes },
-  newEvent: { href: newIntentPath(PLACE_PATHS.calendar), icon: S.calendar },
+  newMinutes: { href: NEW_MINUTES_PATH, icon: "minutes" },
+  newEvent: { href: newIntentPath(PLACE_PATHS.calendar), icon: "calendar" },
   newTask: {
     href: newIntentPath(PLACE_PATHS.calendar, NEW_TASK_INTENT),
-    icon: S.done,
+    icon: "done",
   },
-  message: { href: newIntentPath(PLACE_PATHS.messages), icon: S.messages },
-  logHours: { href: newIntentPath(profilePath("service")), icon: S.hours },
-  upload: { href: newIntentPath(PLACE_PATHS.resources), icon: S.upload },
+  message: { href: newIntentPath(PLACE_PATHS.messages), icon: "messages" },
+  logHours: { href: newIntentPath(profilePath("service")), icon: "hours" },
+  upload: { href: newIntentPath(PLACE_PATHS.resources), icon: "upload" },
 };
 
 /** A council's New event opens on its own Calendar (#8909). */
@@ -110,15 +110,16 @@ export function NewPane({
               const action = ACTIONS[key]!;
               const href =
                 council && key === "newEvent" ? COUNCIL_EVENT_NEW : action.href;
-              const Icon = action.icon;
+              const icon = action.icon;
               return (
                 <Row
                   key={key}
                   size="compact"
                   lead={
-                    <Icon
-                      aria-hidden="true"
-                      className="fr:size-icon fr:text-text-muted"
+                    <Symbol
+                      name={icon}
+                      size="regular"
+                      className="fr:text-text-muted"
                     />
                   }
                   title={NEW_ACTION_LABELS[key]}

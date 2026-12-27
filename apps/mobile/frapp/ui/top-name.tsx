@@ -2,13 +2,13 @@ import { type ReactNode, useRef } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { CONTROL_WORDS, moreLabel } from "@repo/validation";
 import { color, opacity, size, space, text } from "@repo/theme/phone";
-import { emojiText } from "./emoji";
+import { emojiText } from "@repo/ui/phone/emoji";
 import { useHeaderMarks } from "./header-marks";
 import { HeaderMenu, loneEntry } from "./header-menu";
 import { Menu, type MenuEntry, useMenu } from "./menu";
-import { pressTag } from "./press-name";
-import { Symbol } from "./symbol";
-import { SMALL_SYMBOL_REACH } from "./touch";
+import { pressTag } from "@repo/ui/phone/press-name";
+import { Symbol } from "@repo/ui/phone/symbol";
+import { SMALL_SYMBOL_REACH } from "@repo/ui/phone/touch";
 import { useBackRoom } from "./way-back";
 
 type TopLine = {
@@ -16,7 +16,7 @@ type TopLine = {
   /** What a press on it opens, and what a screen reader calls that. */
   onPress?: () => void;
   label?: string;
-  /** Its recorded name (`press-name.ts`). */
+  /** Its recorded name (`press-name`). */
   track?: string;
 };
 

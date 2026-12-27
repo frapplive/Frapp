@@ -26,29 +26,29 @@ import {
   nothingMatchesLine,
   searchPlaceholder,
 } from "@repo/validation";
-import { Chip } from "../ui/chip";
+import { Chip } from "@repo/ui/web/chip";
 import { cn } from "../ui/cn";
-import { EmojiText } from "../ui/emoji";
-import { useLayerHost } from "../ui/layer-host";
+import { EmojiText } from "@repo/ui/web/emoji";
+import { useLayerHost } from "@repo/ui/web/layer";
 import { OPTION_ROW_CLASS } from "../ui/picker";
 import { FLOAT_ENTER_CLASS } from "../ui/popover";
-import { pressAttributes } from "../ui/press-name";
+import { pressAttributes } from "@repo/ui/web/press-name";
 import { ErrorCard } from "../ui/states";
 import { useAskHost } from "../ask/ask-host";
 import { WithMark } from "../ask/wordmark";
-import { S, type SymbolIcon } from "../ui/symbol";
+import { Symbol, type SymbolName } from "@repo/ui/web/symbol";
 import { PLACE_PATHS, memberAddress } from "./pages";
 import { useShellPanel } from "./shell-panel";
 import { useShellAccess } from "./use-shell-access";
 
 /** Each kind's icon, on its rows. */
-const KIND_ICONS: Record<FindKind["group"], SymbolIcon> = {
-  Channels: S.channel,
-  Settings: S.settings,
-  Messages: S.chat,
-  Members: S.profile,
-  Events: S.calendar,
-  Documents: S.document,
+const KIND_ICONS: Record<FindKind["group"], SymbolName> = {
+  Channels: "channel",
+  Settings: "settings",
+  Messages: "chat",
+  Members: "profile",
+  Events: "calendar",
+  Documents: "document",
 };
 
 /**
@@ -66,14 +66,14 @@ const LEAD_TILE_CLASS =
 
 function ResultRow({
   value,
-  icon: Icon,
+  icon,
   label,
   hint,
   trailing,
   onSelect,
 }: {
   value: string;
-  icon: SymbolIcon;
+  icon: SymbolName;
   label: string;
   hint?: string;
   trailing?: string;
@@ -86,7 +86,7 @@ function ResultRow({
       className={cn(OPTION_ROW_CLASS, "fr:min-h-row-compact")}
     >
       <span aria-hidden="true" className={LEAD_TILE_CLASS}>
-        <Icon />
+        <Symbol name={icon} />
       </span>
       <span className="fr:min-w-0 fr:flex-1">
         <span className="fr:block fr:truncate fr:font-semibold">
@@ -215,9 +215,10 @@ export function FindDialog({
           </RadixDialog.Title>
           <Command shouldFilter={false} loop label={SEARCH_WORDS.all}>
             <div className="fr:flex fr:h-row fr:items-center fr:gap-3 fr:border-b fr:border-line fr:px-5">
-              <S.search
-                aria-hidden="true"
-                className="fr:size-icon fr:shrink-0 fr:text-text-muted"
+              <Symbol
+                name="search"
+                size="regular"
+                className="fr:text-text-muted"
               />
               <Command.Input
                 autoFocus
@@ -232,17 +233,18 @@ export function FindDialog({
             </div>
             {find.kinds.length > 1 ? (
               <div className="fr:flex fr:flex-wrap fr:gap-2 fr:pointer-coarse:gap-y-4.5 fr:px-4 fr:pt-3">
-                <Chip pressed={find.filter === "All"} onPress={find.showAll}>
-                  {SEARCH_WORDS.all}
-                </Chip>
+                <Chip
+                  label={SEARCH_WORDS.all}
+                  pressed={find.filter === "All"}
+                  onPress={find.showAll}
+                />
                 {find.kinds.map((kind) => (
                   <Chip
+                    label={kind.label}
                     key={kind.group}
                     pressed={find.filter === kind.group}
                     onPress={() => find.toggle(kind.group)}
-                  >
-                    {kind.label}
-                  </Chip>
+                  />
                 ))}
               </div>
             ) : null}
@@ -257,7 +259,7 @@ export function FindDialog({
                     <ResultRow
                       key={channel.id}
                       value={`recent-${channel.id}`}
-                      icon={S.channel}
+                      icon={"channel"}
                       label={channel.name ?? ""}
                       hint={find.categoryOf(channel)}
                       onSelect={() => openChannel(channel.id)}
@@ -277,7 +279,7 @@ export function FindDialog({
                       <ResultRow
                         key={channel.id}
                         value={`unread-${channel.id}`}
-                        icon={S.channel}
+                        icon={"channel"}
                         label={channel.name ?? ""}
                         trailing={count > 0 ? newCountLabel(count) : undefined}
                         onSelect={() => openChannel(channel.id)}
@@ -310,7 +312,7 @@ export function FindDialog({
                 <ResultRow
                   key={channel.id}
                   value={`letters-${channel.id}`}
-                  icon={S.channel}
+                  icon={"channel"}
                   label={channel.name ?? ""}
                   hint={channel.category}
                   onSelect={() => openChannel(channel.id)}
@@ -376,9 +378,10 @@ export function FindDialog({
                       size="label"
                     />
                   </span>
-                  <S.open
-                    aria-hidden="true"
-                    className="fr:size-icon-small fr:shrink-0 fr:text-text-muted"
+                  <Symbol
+                    name="open"
+                    size="small"
+                    className="fr:text-text-muted"
                   />
                 </Command.Item>
               ) : null}

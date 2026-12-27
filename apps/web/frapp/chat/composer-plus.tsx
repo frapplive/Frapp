@@ -14,21 +14,16 @@ import type { SlashSeed } from "@repo/chat-core/slash-step";
 import type { CreateKind } from "@repo/hooks/create-drafts";
 import { composerAnatomy } from "@repo/theme/tokens";
 import { COMPOSER_WORDS, CREATE_CARD_WORDS } from "@repo/validation";
-import { COMPOSER_GLYPH } from "../ui/composer-glyphs";
 import { IconButton } from "../ui/icon-button";
 import { Menu, type MenuEntry } from "../ui/menu";
-import { S } from "../ui/symbol";
-import { GifSymbol } from "./gif-picker";
-
-/** The plus's glyph, by the composer's anatomy (#7626). */
-const PlusGlyph = COMPOSER_GLYPH[composerAnatomy.glyph.plus];
+import { Symbol } from "@repo/ui/web/symbol";
 
 /** The symbol on each of the plus's form rows (R6Composer). */
 const CREATE_ICONS: Record<CreateKind, ReactNode> = {
-  poll: <S.poll />,
-  event: <S.calendar />,
-  find_time: <S.findTime />,
-  task: <S.done />,
+  poll: <Symbol name="poll" />,
+  event: <Symbol name="calendar" />,
+  find_time: <Symbol name="findTime" />,
+  task: <Symbol name="done" />,
 };
 
 /**
@@ -90,7 +85,7 @@ export function useComposerPlusButton({
         aria-expanded={pickingGif}
         onClick={() => onPickingGif(!pickingGif)}
       >
-        <PlusGlyph aria-hidden="true" />
+        <Symbol name={composerAnatomy.glyph.plus} />
       </IconButton>
     );
   }
@@ -102,7 +97,7 @@ export function useComposerPlusButton({
       ? [
           {
             label: COMPOSER_WORDS.photo,
-            icon: <S.photo />,
+            icon: <Symbol name="photo" />,
             ...media.photo,
             onSelect: onPhoto,
           },
@@ -112,7 +107,7 @@ export function useComposerPlusButton({
       ? [
           {
             label: COMPOSER_WORDS.gif,
-            icon: <GifSymbol />,
+            icon: <Symbol name="gif" />,
             ...media.gif,
             // The picker's search takes the focus.
             movesFocus: true,
@@ -142,7 +137,7 @@ export function useComposerPlusButton({
       entries={entries}
       trigger={
         <IconButton label={COMPOSER_WORDS.add} quietLabel corner="flush">
-          <PlusGlyph aria-hidden="true" />
+          <Symbol name={composerAnatomy.glyph.plus} />
         </IconButton>
       }
     />

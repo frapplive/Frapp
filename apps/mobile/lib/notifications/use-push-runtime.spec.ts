@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as Sentry from "@sentry/react-native";
 import { setRecorder } from "@repo/observability/identified-posthog";
 import { moveScreenFor } from "@/frapp/shell/move-screen";
-import { isLayerOpen, Layer } from "@/frapp/ui/layer";
+import { isLayerOpen, Layer } from "@repo/ui/phone/layer";
 import { useOpenedAgain } from "@/frapp/ui/opened-again";
 import { fakePages } from "@/test/fake-screen";
 import { recordRows } from "@repo/observability/testing/recorded-rows";

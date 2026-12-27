@@ -19,7 +19,7 @@ import { Dialog, DialogCancel } from "../ui/dialog";
 import { useFailureToast } from "../ui/failure-toast";
 import { Field, TextField } from "../ui/field";
 import { IconButton } from "../ui/icon-button";
-import { S } from "../ui/symbol";
+import { Symbol } from "@repo/ui/web/symbol";
 import { errorToast } from "../ui/toast";
 
 /**
@@ -65,7 +65,7 @@ export function SeasonDialog({
             word={CONTROL_WORDS.remove}
             onClick={() => set({ [key]: null })}
           >
-            <S.close aria-hidden="true" />
+            <Symbol name="close" />
           </IconButton>
         ) : null}
       </span>

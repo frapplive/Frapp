@@ -55,7 +55,7 @@ import {
   type MentionRoleRow,
 } from "./mention-list";
 import { FieldChips, fieldChipsStyle } from "./field-chips";
-import { S } from "../ui/symbol";
+import { Symbol } from "@repo/ui/web/symbol";
 import {
   type ComposerSent,
   type ComposerToasts,
@@ -798,7 +798,7 @@ export function Composer({
           onPick={insertEmoji}
           trigger={
             <IconButton label={COMPOSER_WORDS.emoji}>
-              <S.status aria-hidden="true" />
+              <Symbol name="status" />
             </IconButton>
           }
         />

@@ -11,7 +11,7 @@ import { opacity, size, space } from "@repo/theme/phone";
 import { useGuardedBySwipe } from "@/lib/swipe-claim";
 import { councilVisitPath, eventPath } from "../shell/places";
 import { useHomeReads } from "../shell/use-home-reads";
-import { pressTag } from "../ui/press-name";
+import { pressTag } from "@repo/ui/phone/press-name";
 import { HomePlace } from "./home-place";
 
 /**

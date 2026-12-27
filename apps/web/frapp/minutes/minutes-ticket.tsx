@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import { useMinutesTicket } from "@repo/hooks/minutes-ticket";
 import type { MeetingMinutes } from "@repo/hooks/use-meetings";
 import { OpenedDay } from "@repo/ui/web/day-ticket";
-import { S } from "../ui/symbol";
+import { Symbol } from "@repo/ui/web/symbol";
 
 /**
  * Minutes on a page of their own, under their meeting's ticket: its day on
@@ -26,9 +26,10 @@ export function MinutesTicket({
       day={
         day ?? {
           mark: (
-            <S.calendar
-              aria-hidden="true"
-              className="fr:size-icon-large fr:text-paper-ink"
+            <Symbol
+              name="calendar"
+              size="large"
+              className="fr:text-paper-ink"
             />
           ),
         }

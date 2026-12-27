@@ -10,11 +10,11 @@ import {
   localIsoDate,
   parseBareDateLocalNoon,
 } from "@repo/formatting";
-import { selectionHaptic } from "@/lib/haptics";
+import { selectionHaptic } from "@repo/ui/phone/haptics";
 import { Beside, type Box, openBeside } from "./beside";
 import { useFieldControl } from "./field";
 import { PickerPill, type PickerSize } from "./picker";
-import { useAccent } from "./provider";
+import { useAccent } from "@repo/ui/phone/around";
 
 const TIME = /^([01]\d|2[0-3]):([0-5]\d)$/;
 

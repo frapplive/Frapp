@@ -1,9 +1,9 @@
 import type { ReactNode } from "react";
 import { Pressable, StyleSheet, Text } from "react-native";
-import { selectionHaptic } from "@/lib/haptics";
+import { selectionHaptic } from "@repo/ui/phone/haptics";
 import { color, opacity, size, space, text } from "@repo/theme/phone";
-import { ChoiceMark } from "./choice-mark";
-import { pressTag } from "./press-name";
+import { ChoiceMark } from "@repo/ui/phone/choice-mark";
+import { pressTag } from "@repo/ui/phone/press-name";
 
 /**
  * A checkbox: one thing agreed to or picked, with its words beside it (the
@@ -31,7 +31,7 @@ export function Checkbox({
   lead?: ReactNode;
   /** The words it answers. */
   children: string;
-  /** Its recorded name when the label is built at runtime (`press-name.ts`). */
+  /** Its recorded name when the label is built at runtime (`press-name`). */
   track?: string;
   /**
    * The words are its name only, not drawn: a box at the head of a row that
@@ -77,7 +77,7 @@ export function Radio({
   onPick: () => void;
   /** The words it answers. */
   children: string;
-  /** Its recorded name when the label is built at runtime (`press-name.ts`). */
+  /** Its recorded name when the label is built at runtime (`press-name`). */
   track?: string;
 }) {
   return (

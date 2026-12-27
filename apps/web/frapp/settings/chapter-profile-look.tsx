@@ -34,8 +34,8 @@ import { Button } from "../ui/button";
 import { IconButton } from "../ui/icon-button";
 import { Group, Row } from "../ui/row";
 import { ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
-import { Switch } from "../ui/switch";
-import { S } from "../ui/symbol";
+import { Switch } from "@repo/ui/web/switch";
+import { Symbol } from "@repo/ui/web/symbol";
 import { errorToast, tellAs } from "../ui/toast";
 import { Choices, ConfigGate, ReadOnlyLine } from "./chapter-profile-field";
 import { ConfirmDelete } from "./roles-parts";
@@ -191,7 +191,7 @@ function LogoRow({
                   disabled={busy}
                   onClick={() => setRemoving(true)}
                 >
-                  <S.delete aria-hidden="true" />
+                  <Symbol name="delete" />
                 </IconButton>
               ) : null}
               <Button

@@ -5,8 +5,8 @@ import {
   useEffect,
   useSyncExternalStore,
 } from "react";
-import { useInFront } from "./in-front";
-import { InLayer } from "./layer";
+import { useInFront } from "@repo/ui/phone/in-front";
+import { InLayer } from "@repo/ui/phone/layer";
 
 /**
  * The app's status marks (connection, recording, an update, a vacant

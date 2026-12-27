@@ -23,7 +23,7 @@ import { shareCsv } from "@/lib/chat/share-csv";
 import { shareNamedFile } from "@/lib/more/document-file";
 import { space, size } from "@repo/theme/phone";
 import { Button } from "../ui/button";
-import { Chip } from "../ui/chip";
+import { Chip } from "@repo/ui/phone/chip";
 import { DateField } from "../ui/date-field";
 import { Header } from "../ui/header";
 import { Menu, type MenuEntry, useMenu } from "../ui/menu";

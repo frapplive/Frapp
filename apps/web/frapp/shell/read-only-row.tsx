@@ -2,7 +2,7 @@
 
 import { useReadOnlyNotice } from "@repo/hooks";
 import { Group, Row } from "../ui/row";
-import { S } from "../ui/symbol";
+import { Symbol } from "@repo/ui/web/symbol";
 
 /**
  * The row at the top of a page a chat only chapter can read and not change
@@ -15,10 +15,7 @@ export function ReadOnlyRow() {
     <Group>
       <Row
         lead={
-          <S.lock
-            aria-hidden="true"
-            className="fr:size-icon fr:text-text-muted"
-          />
+          <Symbol name="lock" size="regular" className="fr:text-text-muted" />
         }
         title={notice.title}
         meta={notice.meta}

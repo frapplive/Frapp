@@ -8,9 +8,9 @@ import {
 import { openBodyLink } from "../chat/open-link";
 import { color, font, size, space } from "@repo/theme/phone";
 import { BrandMark } from "../ui/brand-marks";
-import { pressTag } from "../ui/press-name";
-import { useAccent } from "../ui/provider";
-import { Symbol, type SymbolName } from "../ui/symbol";
+import { pressTag } from "@repo/ui/phone/press-name";
+import { useAccent } from "@repo/ui/phone/around";
+import { Symbol, type SymbolName } from "@repo/ui/phone/symbol";
 
 const MARK_SYMBOLS: Record<Exclude<AskLinkMark, "drive">, SymbolName> = {
   form: "document",
@@ -44,7 +44,7 @@ export function AskLinkSymbol({
  * It is a run inside the block's `Text`, which takes a fill but no padding or
  * radius, as a task's or a document's pill in a message is (`RecordPill`), so
  * no-break spaces hold the fill off the name. The mark is an inline view
- * (`ui/emoji.tsx`), which iOS paints no fill behind, so on both phones it
+ * (`@repo/ui/phone/emoji`), which iOS paints no fill behind, so on both phones it
  * stands against the fill's edge; the fill's own first no-break space holds
  * the two together (the phones' line breaking; a browser breaks beside any
  * inline box).

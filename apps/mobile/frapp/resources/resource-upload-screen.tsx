@@ -41,7 +41,7 @@ import { Picker } from "../ui/picker";
 import { Group, Row } from "../ui/row";
 import { Screen } from "../ui/screen";
 import { Skeleton, SkeletonRow } from "../ui/states";
-import { StatusSymbol } from "../ui/status-symbol";
+import { StatusSymbol } from "@repo/ui/phone/word-mark";
 import { toast } from "../ui/toast";
 import { FileLead } from "./resource-rows";
 

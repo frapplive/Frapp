@@ -31,7 +31,7 @@ import { Group, Row } from "../ui/row";
 import { Screen } from "../ui/screen";
 import { SectionHeader } from "../ui/section-header";
 import { ErrorCard } from "../ui/states";
-import { Symbol } from "../ui/symbol";
+import { Symbol } from "@repo/ui/phone/symbol";
 import { keepScan, keptScan, returnToScan } from "./kept-scan";
 import { MemberMark } from "./recruitment-rows";
 

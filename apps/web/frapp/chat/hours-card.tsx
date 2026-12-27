@@ -11,7 +11,7 @@ import { serviceReviewWebPath } from "@repo/hooks/settings-pages";
 import { useCardServiceEntry } from "@repo/hooks/card-service-entry";
 import { CHAT_CARD_WORDS, MORE_CARD_WORDS } from "@repo/validation";
 import { ChatCard } from "@repo/ui/web/chat-card";
-import { EmojiText } from "../ui/emoji";
+import { EmojiText } from "@repo/ui/web/emoji";
 import { CardLine, CardLink, CardType } from "../ui/message-card";
 import type { RowKit } from "./row-kit";
 

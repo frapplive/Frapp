@@ -36,12 +36,12 @@ import { useKeyboardRoom } from "@/lib/keyboard";
 import { FrappLockup } from "./frapp-lockup";
 import { useHouse } from "../house/house";
 import { layer, motion, opacity, size, space, timing } from "@repo/theme/phone";
-import { useAndroidBack } from "../ui/android-back";
+import { useAndroidBack } from "@repo/ui/phone/android-back";
 import { IconButton } from "../ui/button";
 import { useHoldContent } from "../ui/content-ready";
 import { MoreMenu, type MenuEntry } from "../ui/menu";
-import { OnHouseProvider } from "../ui/on-house";
-import { useUi } from "../ui/provider";
+import { OnHouseProvider } from "@repo/ui/phone/stands-on";
+import { useUi } from "@repo/ui/phone/around";
 import { useAway } from "./away";
 import { Shade } from "./shade";
 

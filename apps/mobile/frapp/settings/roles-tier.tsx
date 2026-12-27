@@ -15,7 +15,7 @@ import { useShellNav } from "../shell/use-shell-nav";
 import { Header } from "../ui/header";
 import { Group, Row } from "../ui/row";
 import { Screen } from "../ui/screen";
-import { Switch } from "../ui/switch";
+import { Switch } from "@repo/ui/phone/switch";
 import {
   ConfirmDelete,
   PermissionSwitches,

@@ -32,14 +32,14 @@ import {
 import { withFailureMessage } from "@/lib/chat/use-chat-channel";
 import { useChatActionContext } from "@/lib/chat/use-chat-runtime";
 import { color, radius, size, space, text } from "@repo/theme/phone";
-import { emojiText } from "../ui/emoji";
+import { emojiText } from "@repo/ui/phone/emoji";
 import { EmptyPlace } from "../ui/empty-place";
 import { Face } from "../ui/face";
 import { Header } from "../ui/header";
 import { type MenuEntry, MoreMenu } from "../ui/menu";
 import { Screen } from "../ui/screen";
 import { ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
-import { Symbol } from "../ui/symbol";
+import { Symbol } from "@repo/ui/phone/symbol";
 import { errorToast, toast } from "../ui/toast";
 import { useMentionTargets } from "@repo/hooks/use-chat-row-people";
 import { requestJump } from "./jump-request";

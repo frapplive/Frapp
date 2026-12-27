@@ -8,7 +8,7 @@ import type { ChatMessage } from "@repo/chat-core/types";
 import { formatMessageTime } from "@repo/formatting";
 import { useLocalDay } from "@repo/hooks/use-now";
 import { cn } from "../ui/cn";
-import { EmojiText } from "../ui/emoji";
+import { EmojiText } from "@repo/ui/web/emoji";
 import type { RowKit } from "./row-kit";
 import {
   LEAD_GAP_CLASS,

@@ -57,9 +57,9 @@ import { AskTaskPane } from "../tasks/task-form";
 import { calendarPostingPath, taskPagePath } from "../tasks/task-paths";
 import { AnswerPills } from "../ui/answer-pills";
 import { Button } from "../ui/button";
-import { Chip } from "../ui/chip";
+import { Chip } from "@repo/ui/web/chip";
 import { cn } from "../ui/cn";
-import { EmojiText } from "../ui/emoji";
+import { EmojiText } from "@repo/ui/web/emoji";
 import { Face } from "../ui/face";
 import { useFailureToast } from "../ui/failure-toast";
 import { Field, TextField } from "../ui/field";
@@ -67,7 +67,7 @@ import { MoreMenu } from "../ui/menu";
 import { Picker } from "../ui/picker";
 import { scrollWithin } from "../ui/scroll-within";
 import { Choice } from "../ui/segments";
-import { S, type SymbolIcon } from "../ui/symbol";
+import { Symbol, type SymbolName } from "@repo/ui/web/symbol";
 import { TaskFace } from "../ui/task-card";
 import { SOURCE_PRESS_CLASS } from "./ask-sources";
 import { ReportAnswerDialog } from "./report-answer-dialog";
@@ -159,9 +159,10 @@ export function AskProposalCard({
                 >
                   <Source
                     icon={
-                      <S.calendar
-                        aria-hidden="true"
-                        className="fr:size-icon fr:shrink-0 fr:text-text-muted"
+                      <Symbol
+                        name="calendar"
+                        size="regular"
+                        className="fr:text-text-muted"
                       />
                     }
                     name={event.name}
@@ -233,10 +234,10 @@ export function AskAnswerCards(
   );
 }
 
-const ENDED_ICONS: Record<AskProposalResolution["kind"], SymbolIcon> = {
-  done: S.done,
-  cancelled: S.close,
-  gone: S.waiting,
+const ENDED_ICONS: Record<AskProposalResolution["kind"], SymbolName> = {
+  done: "done",
+  cancelled: "close",
+  gone: "waiting",
 };
 
 /** A card that ended: what it made with what was done under it, or one line. */
@@ -244,7 +245,7 @@ export function AskEndedCard(end: AskCardEnd) {
   const ended = useAskEndedCard(end, ROUTES);
   const { line, link } = ended;
   if (ended.kind === "line") {
-    const Icon = ENDED_ICONS[ended.ended];
+    const icon = ENDED_ICONS[ended.ended];
     return (
       <p
         data-testid="ask-card-ended"
@@ -253,12 +254,10 @@ export function AskEndedCard(end: AskCardEnd) {
           "fr:flex fr:flex-wrap fr:items-center fr:gap-2",
         )}
       >
-        <Icon
-          aria-hidden="true"
-          className={cn(
-            "fr:size-icon-small fr:shrink-0",
-            ended.ended === "done" && "fr:text-ok",
-          )}
+        <Symbol
+          name={icon}
+          size="small"
+          className={ended.ended === "done" ? "fr:text-ok" : undefined}
         />
         <span className="fr:min-w-0 fr:break-words">
           {[ended.name, line].filter(Boolean).join(" · ")}
@@ -274,14 +273,7 @@ export function AskEndedCard(end: AskCardEnd) {
       ) : (
         <CardFace suggestion={ended.shown} />
       )}
-      <Done
-        icon={
-          <S.done
-            aria-hidden="true"
-            className="fr:size-icon fr:shrink-0 fr:text-ok"
-          />
-        }
-      >
+      <Done icon={<Symbol name="done" size="regular" className="fr:text-ok" />}>
         {line}
       </Done>
       {link ? <EndLink {...link} /> : null}
@@ -314,12 +306,7 @@ function MadeEvent({
 }
 
 const drawn = (details: readonly AskCardDetail[]) =>
-  askDrawnDetails(details, (name) => {
-    const Icon = S[name];
-    return (
-      <Icon aria-hidden="true" className="fr:size-icon-small fr:shrink-0" />
-    );
-  });
+  askDrawnDetails(details, (name) => <Symbol name={name} size="small" />);
 
 /** The task's card or the event's ticket. */
 function CardFace({ suggestion }: { suggestion: AiSuggestion }) {
@@ -329,7 +316,6 @@ function CardFace({ suggestion }: { suggestion: AiSuggestion }) {
   if (face.shape === "event") {
     return <Ticket {...face.ticket} details={details} />;
   }
-  const Icon = S[face.symbol];
   return (
     <TaskCard
       title={<EmojiText text={face.title} />}
@@ -338,7 +324,7 @@ function CardFace({ suggestion }: { suggestion: AiSuggestion }) {
         face.userId ? (
           <TaskFace userId={face.userId} />
         ) : (
-          <Icon aria-hidden="true" className="fr:size-icon" />
+          <Symbol name={face.symbol} size="regular" />
         )
       }
       details={details}
@@ -432,7 +418,7 @@ function WaitingCard({
               entries={[
                 {
                   label: ACT_COPY.dismiss,
-                  icon: <S.close aria-hidden="true" />,
+                  icon: <Symbol name="close" />,
                   onSelect: dismiss,
                 },
                 ...(report.offered
@@ -441,7 +427,7 @@ function WaitingCard({
                         label: report.reported
                           ? AI_REPORT_COPY.reported
                           : AI_REPORT_COPY.action,
-                        icon: <S.report aria-hidden="true" />,
+                        icon: <Symbol name="report" />,
                         disabled: report.reported,
                         onSelect: () => report.setOpen(true),
                       },
@@ -513,6 +499,7 @@ function PointsCard({ nameOf, ...state }: AskCardState) {
           const name = nameOf(userId);
           return (
             <Chip
+              label={name}
               key={userId}
               lead={
                 <Face
@@ -525,9 +512,7 @@ function PointsCard({ nameOf, ...state }: AskCardState) {
               fixed={card.busy}
               onRemove={card.busy ? undefined : () => view.remove(userId)}
               removeLabel={`${ACT_COPY.remove_member} ${name}`}
-            >
-              {name}
-            </Chip>
+            />
           );
         })}
         {addable.length > 0 ? (

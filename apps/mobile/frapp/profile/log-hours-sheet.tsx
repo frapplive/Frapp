@@ -20,9 +20,9 @@ import { useFailureToast } from "../ui/failure-toast";
 import { PaperField } from "../ui/paper-field";
 import { Picker } from "../ui/picker";
 import { Plate, PlatePicks, PlateTile } from "../ui/plate";
-import { pressTag } from "../ui/press-name";
+import { pressTag } from "@repo/ui/phone/press-name";
 import { Sheet } from "../ui/sheet";
-import { Symbol } from "../ui/symbol";
+import { Symbol } from "@repo/ui/phone/symbol";
 import { toast } from "../ui/toast";
 import { DraftRestored } from "../ui/unsaved-guard";
 

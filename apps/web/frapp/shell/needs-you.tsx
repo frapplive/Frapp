@@ -31,8 +31,8 @@ import { remindEntry } from "../chat/remind-entry";
 import { CouncilAnswerDialog } from "../council/council-answer-dialog";
 import { taskPagePath } from "../tasks/task-paths";
 import type { MenuEntry } from "../ui/menu";
-import { pressAttributes } from "../ui/press-name";
-import { S, type SymbolIcon } from "../ui/symbol";
+import { pressAttributes } from "@repo/ui/web/press-name";
+import { Symbol, type SymbolName } from "@repo/ui/web/symbol";
 import { PressedTask } from "../ui/task-card";
 import { errorToast, tellNoticeAs } from "../ui/toast";
 import { HomePlace } from "./home-place";
@@ -43,19 +43,19 @@ import { bidVoteAddress } from "./pages";
 import { warmsAddress } from "./warms-address";
 
 /** Each kind of row's symbol, and the name its press is recorded under. */
-const KIND: Record<NeedsYouRow["kind"], { icon: SymbolIcon; track: string }> = {
-  task: { icon: S.task, track: "Needs you task" },
-  poll: { icon: S.poll, track: "Needs you poll" },
-  signup: { icon: S.signup, track: "Needs you sign-up" },
-  headcount: { icon: S.signup, track: "Needs you headcount" },
-  form: { icon: S.signup, track: "Needs you form" },
-  council: { icon: S.council, track: "Needs you council invite" },
-  "council-request": { icon: S.council, track: "Needs you council request" },
-  "council-event": { icon: S.event, track: "Needs you council event" },
-  "council-jobs": { icon: S.council, track: "Needs you council roles" },
-  "bid-vote": { icon: S.vote, track: "Needs you bid vote" },
-  billing: { icon: S.billing, track: "Needs you plan" },
-  reminder: { icon: S.remind, track: "Needs you reminder" },
+const KIND: Record<NeedsYouRow["kind"], { icon: SymbolName; track: string }> = {
+  task: { icon: "task", track: "Needs you task" },
+  poll: { icon: "poll", track: "Needs you poll" },
+  signup: { icon: "signup", track: "Needs you sign-up" },
+  headcount: { icon: "signup", track: "Needs you headcount" },
+  form: { icon: "signup", track: "Needs you form" },
+  council: { icon: "council", track: "Needs you council invite" },
+  "council-request": { icon: "council", track: "Needs you council request" },
+  "council-event": { icon: "event", track: "Needs you council event" },
+  "council-jobs": { icon: "council", track: "Needs you council roles" },
+  "bid-vote": { icon: "vote", track: "Needs you bid vote" },
+  billing: { icon: "billing", track: "Needs you plan" },
+  reminder: { icon: "remind", track: "Needs you reminder" },
 };
 
 const BILLING_PATH = settingsPagePath(settingsPageById("billing"));
@@ -174,12 +174,12 @@ export function NeedsYou() {
       return [
         {
           label: CHANNELS_HOME_WORDS.open,
-          icon: <S.goTo />,
+          icon: <Symbol name="goTo" />,
           onSelect: () => open(row),
         },
         {
           label: CHANNELS_HOME_WORDS.hide,
-          icon: <S.hide />,
+          icon: <Symbol name="hide" />,
           onSelect: () => writes.hide(row),
         },
       ];
@@ -189,7 +189,7 @@ export function NeedsYou() {
         ? [
             {
               label: CHANNELS_HOME_WORDS.openMessage,
-              icon: <S.goTo />,
+              icon: <Symbol name="goTo" />,
               onSelect: () => open(row),
             },
           ]
@@ -204,7 +204,7 @@ export function NeedsYou() {
           ? CHANNELS_HOME_WORDS.done
           : CHANNELS_HOME_WORDS.clearReminder,
         track: "Clear reminder",
-        icon: due ? <S.check /> : <S.close />,
+        icon: due ? <Symbol name="check" /> : <Symbol name="close" />,
         onSelect: () => writes.clear(row.messageId),
       },
     ];
@@ -259,7 +259,7 @@ export function NeedsYou() {
               {more > 0 ? (
                 <QuietLine
                   track={all ? "Needs you show less" : "Needs you show more"}
-                  icon={all ? S.collapse : S.expand}
+                  icon={all ? "collapse" : "expand"}
                   expanded={all}
                   onClick={() => setAll(!all)}
                   className="fr:px-3"
@@ -272,7 +272,7 @@ export function NeedsYou() {
               {reminders.length > 0 ? (
                 <QuietLine
                   track="Needs you reminders set"
-                  icon={S.remind}
+                  icon={"remind"}
                   expanded={ahead}
                   onClick={() => setAhead(!ahead)}
                   className="fr:px-3"

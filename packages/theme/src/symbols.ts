@@ -1,12 +1,10 @@
 /**
  * Every symbol the new Frapp draws, named for what it means, and the one
  * Lucide icon that draws it on web and on the phone (Paul, 2026-12-14: the
- * same action drew a palette on web and a pencil on the phone). Web's
- * `apps/web/frapp/ui/symbol.tsx` and the phone's
- * `apps/mobile/frapp/ui/symbol.tsx` each map these names to their own
- * Lucide package (`lucide-react`, `lucide-react-native`), the only files in
- * the new tree that import an icon set (`packages/eslint-config/ui-rules.js`),
- * and each app's spec checks its map draws exactly the icon named here.
+ * same action drew a palette on web and a pencil on the phone). Its line is
+ * copied from Lucide into `symbol-paths.ts` by `npm run symbols:write -w
+ * packages/theme`, and both apps draw it with `@repo/ui`'s `Symbol`, never
+ * from an icon set of their own (`packages/eslint-config/ui-rules.js`).
  *
  * A meaning gets its own name even when it shares a picture, so a screen says
  * what it means and the picture can change here once. Two meanings may share
@@ -14,8 +12,7 @@
  * on any other pair, so a new action can't borrow a look that already means
  * something else (the phone's flag was both Flag and Report).
  *
- * The GIF mark is not here: Lucide has none, and both apps draw
- * `@repo/chat-core/gif-layout`'s `GIF_GLYPH`.
+ * The GIF mark is not here: Lucide has none, so `Symbol` holds its line.
  */
 export const SYMBOLS = {
   // Moving around

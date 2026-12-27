@@ -7,7 +7,7 @@ import { space } from "@repo/theme/phone";
 import { CodeStage } from "@repo/ui/phone/code-stage";
 import { ChapterMark } from "../shell/chapter-mark";
 import { IconButton } from "../ui/button";
-import { Layer } from "../ui/layer";
+import { Layer } from "@repo/ui/phone/layer";
 import { BACK_TOP } from "../ui/way-back";
 
 /** Whose form it is, filling the middle of its code. */

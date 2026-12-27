@@ -6,7 +6,7 @@ import { pointsChange } from "@repo/chat-core/cards";
 import type { PointsPayload } from "@repo/chat-core/integrations/payloads";
 import { ChatCard } from "@repo/ui/web/chat-card";
 import { cn } from "../ui/cn";
-import { EmojiText } from "../ui/emoji";
+import { EmojiText } from "@repo/ui/web/emoji";
 import { CardLine, CardType } from "../ui/message-card";
 
 /**

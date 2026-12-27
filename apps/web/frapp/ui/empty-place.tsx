@@ -11,8 +11,8 @@ import type { ReactNode } from "react";
 import { Button } from "./button";
 import { cn } from "./cn";
 import { EmptyArt } from "./empty-art";
-import { pressAttributes } from "./press-name";
-import { S } from "./symbol";
+import { pressAttributes } from "@repo/ui/web/press-name";
+import { Symbol } from "@repo/ui/web/symbol";
 
 /**
  * An empty place (#9088): its own picture with the missing piece outlined in
@@ -88,7 +88,7 @@ export function EmptyPlace({
       unmet={unmet}
       onClick={opens ? undefined : () => onAdd()}
     >
-      <S.plus aria-hidden="true" className="fr:size-icon-small" />
+      <Symbol name="plus" size="small" />
       {add}
     </Button>
   ) : null;

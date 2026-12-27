@@ -23,9 +23,9 @@ import {
 } from "@repo/validation";
 import { Button, type ButtonProps } from "./button";
 import { cn } from "./cn";
-import { EmojiText } from "./emoji";
+import { EmojiText } from "@repo/ui/web/emoji";
 import { SearchField } from "./field";
-import { FOCUS_CLASS, REACH_CLASS } from "./focus";
+import { FOCUS_CLASS, REACH_CLASS } from "@repo/ui/web/focus";
 import { IconButton } from "./icon-button";
 import { MoreMenu, MoreTray, type MenuEntry } from "./menu";
 import {
@@ -36,7 +36,7 @@ import {
 import { usePaneWidth } from "./pane";
 import { Popover } from "./popover";
 import { LinkButton } from "./section-header";
-import { S } from "./symbol";
+import { Symbol } from "@repo/ui/web/symbol";
 
 /**
  * A pane's header, and the one place a page's actions live: never a row of
@@ -406,7 +406,7 @@ export function PaneHeader({
         ...metaLinks.map((link) => ({
           label: link.label,
           track: link.track ?? "Header meta link",
-          icon: <S.goTo aria-hidden="true" />,
+          icon: <Symbol name="goTo" />,
           onSelect: link.onSelect,
         })),
       ]
@@ -478,7 +478,7 @@ export function PaneHeader({
               className="fr:min-w-0 fr:flex-1"
             />
             <IconButton label={CONTROL_WORDS.close} onClick={closeSearch}>
-              <S.close aria-hidden="true" />
+              <Symbol name="close" />
             </IconButton>
           </>
         ) : (
@@ -540,9 +540,10 @@ export function PaneHeader({
                 >
                   <span className="fr:min-w-0 fr:truncate">{path.from}</span>
                 </button>
-                <S.open
-                  aria-hidden="true"
-                  className="fr:size-icon fr:shrink-0 fr:text-text-faint"
+                <Symbol
+                  name="open"
+                  size="regular"
+                  className="fr:text-text-faint"
                 />
                 <h1
                   className={cn(
@@ -677,7 +678,7 @@ export function PaneHeader({
                   label={CONTROL_WORDS.search}
                   onClick={() => setSearching(true)}
                 >
-                  <S.search aria-hidden="true" />
+                  <Symbol name="search" />
                 </IconButton>
               ) : (
                 <SearchField
@@ -720,7 +721,7 @@ export function PaneHeader({
                 word={CONTROL_WORDS.close}
                 onClick={onClose}
               >
-                <S.close aria-hidden="true" />
+                <Symbol name="close" />
               </IconButton>
             ) : null}
           </>
@@ -742,7 +743,7 @@ export function PaneBack({ to, onBack }: { to: string; onBack: () => void }) {
       onClick={onBack}
       className="fr:-ml-2.5"
     >
-      <S.back aria-hidden="true" />
+      <Symbol name="back" />
     </IconButton>
   );
 }
@@ -763,7 +764,7 @@ export function NewButton({
   return (
     <Button
       variant="main"
-      glyph={<S.plus aria-hidden="true" />}
+      glyph={<Symbol name="plus" />}
       {...props}
       // `thing` is fixed wording at every caller (the coverage spec checks).
       track={props.track ?? newThingLabel(thing)}
@@ -810,7 +811,7 @@ export function FilterButton({
             label={filterButtonLabel(count)}
             tone={on ? "on" : "plain"}
           >
-            <S.filter aria-hidden="true" />
+            <Symbol name="filter" />
           </IconButton>
         ) : (
           <Button
@@ -818,7 +819,7 @@ export function FilterButton({
             variant={on ? "quietOn" : "quiet"}
             aria-label={filterButtonLabel(count)}
           >
-            <S.filter aria-hidden="true" className="fr:size-icon-small" />
+            <Symbol name="filter" size="small" />
             {CONTROL_WORDS.filter}
             {on ? <span className="fr:tabular-nums">{count}</span> : null}
           </Button>

@@ -1,7 +1,6 @@
 /* GENERATED from code-card.look.ts. Don't edit: npm run looks:write -w packages/ui */
 @layer components {
   .ui-code-card-frame {
-    position: relative;
     display: flex;
     flex-direction: column;
     flex-shrink: 0;
@@ -19,7 +18,6 @@
     border-radius: var(--fr-radius-pane);
   }
   .ui-code-card-title {
-    position: relative;
     margin: 0;
     flex-shrink: 0;
     min-width: 0;
@@ -34,7 +32,6 @@
     color: var(--fr-color-paper-ink-light);
   }
   .ui-code-card-link {
-    position: relative;
     display: flex;
     flex-direction: column;
     flex-shrink: 0;
@@ -47,7 +44,6 @@
     gap: var(--fr-spacing-1);
   }
   .ui-code-card-address {
-    position: relative;
     margin: 0;
     flex-shrink: 0;
     min-width: 0;
@@ -61,7 +57,6 @@
     color: var(--fr-color-paper-ink-light-muted);
   }
   .ui-code-card-actions {
-    position: relative;
     display: flex;
     flex-direction: column;
     flex-shrink: 0;

@@ -50,7 +50,7 @@ import { threadTitle } from "@repo/hooks/chat-row-facts";
 import { useThreadMessages } from "@repo/hooks/thread-messages";
 import { useRosterCatchUp } from "@repo/hooks/use-members";
 import { useComposerSendLater } from "@repo/hooks/use-scheduled-messages";
-import { S } from "../ui/symbol";
+import { Symbol } from "@repo/ui/web/symbol";
 import { useAtNewest } from "./at-newest";
 import { Composer } from "./composer";
 import { ComposerClosed, ComposerHeld } from "./composer-held";
@@ -494,7 +494,7 @@ export function ThreadPane({
   const more: MenuEntry[] = [
     {
       label: following ? SIDE_PANE_WORDS.unfollow : SIDE_PANE_WORDS.follow,
-      icon: following ? <S.unfollow /> : <S.follow />,
+      icon: following ? <Symbol name="unfollow" /> : <Symbol name="follow" />,
       onSelect: () =>
         void thread
           .setFollow(following ? "none" : "following")

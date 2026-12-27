@@ -4,7 +4,7 @@ import { ROLE_PREVIEW_WORDS } from "@repo/validation";
 import { rolePreviewStore, useRolePreview } from "@/lib/role-preview-store";
 import { color, radius, size, space, text } from "@repo/theme/phone";
 import { Button } from "../ui/button";
-import { Symbol } from "../ui/symbol";
+import { Symbol } from "@repo/ui/phone/symbol";
 
 /**
  * While an officer views the app as one of the chapter's roles (#4072,

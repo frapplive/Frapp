@@ -22,7 +22,7 @@ import type { AskCitation, AskEntity, AskLink } from "@repo/validation";
 import { MENTION_CLASS, WORD_ELEMENTS } from "../chat/message-body";
 import { chatAddress } from "../shell/open-channel";
 import { cn } from "../ui/cn";
-import { FOCUS_CLASS } from "../ui/focus";
+import { FOCUS_CLASS } from "@repo/ui/web/focus";
 import { AskLinkPill } from "./ask-link";
 
 /**

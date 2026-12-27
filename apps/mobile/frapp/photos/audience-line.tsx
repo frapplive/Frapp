@@ -1,6 +1,6 @@
 import { StyleSheet, Text, View } from "react-native";
 import { color, opacity, space, text } from "@repo/theme/phone";
-import { Symbol } from "../ui/symbol";
+import { Symbol } from "@repo/ui/phone/symbol";
 
 /**
  * Who will see photos from a locked channel, said before they are added:

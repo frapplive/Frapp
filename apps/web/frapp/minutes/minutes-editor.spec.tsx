@@ -877,7 +877,7 @@ describe("who can read them (#7891)", () => {
     const pill = screen.getByRole("button", {
       name: "Readers, Everyone in the chapter",
     });
-    expect(pill.querySelector("[data-audience='open']")).not.toBeNull();
+    expect(pill.querySelector("[data-symbol=everyone]")).not.toBeNull();
   });
 });
 

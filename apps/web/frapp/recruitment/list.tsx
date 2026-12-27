@@ -39,8 +39,8 @@ import {
   formatRushRatingAverage,
 } from "@repo/validation";
 import { Rating } from "@repo/ui/web/rating";
-import { StatusSymbol } from "../ui/status-symbol";
-import { S } from "../ui/symbol";
+import { StatusSymbol } from "@repo/ui/web/word-mark";
+import { Symbol } from "@repo/ui/web/symbol";
 import { cn } from "../ui/cn";
 import { Face } from "../ui/face";
 import { ContextMenu, MoreMenu, type MenuEntry } from "../ui/menu";
@@ -186,14 +186,14 @@ export function ProspectList({
     return [
       {
         label: RUSH_BOARD_WORDS.open,
-        icon: <S.opens />,
+        icon: <Symbol name="opens" />,
         onSelect: () => onOpen(candidate),
       },
       ...(canMove
         ? rushCardMoves(candidate, stages).map((stage): MenuEntry => ({
             label: `${RUSH_MOVE_WORDS.moveTo} ${stage.label}`,
             track: "list: move to",
-            icon: <S.goTo />,
+            icon: <Symbol name="goTo" />,
             onSelect: () => onMove(candidate, [stage]),
           }))
         : []),
@@ -201,12 +201,12 @@ export function ProspectList({
         ? [
             {
               label: RUSH_LIST_WORDS.giveTo,
-              icon: <S.person />,
+              icon: <Symbol name="person" />,
               onSelect: () => undefined,
               submenu: choices.map((choice): MenuEntry => ({
                 label: choice.label,
                 track: "list: choice label",
-                icon: <S.person />,
+                icon: <Symbol name="person" />,
                 onSelect: () =>
                   give(candidate, choice.ownerId, choice.ownerName),
               })),
@@ -282,7 +282,9 @@ export function ProspectList({
                       {candidate.display_name}
                     </TableName>
                     {rushMayBeDuplicate(candidate) ? (
-                      <StatusSymbol status="duplicate" className="fr:-ml-2" />
+                      <span className="fr:-ml-2 fr:flex">
+                        <StatusSymbol status="duplicate" />
+                      </span>
                     ) : null}
                   </span>
                 </TableCell>

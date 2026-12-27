@@ -19,24 +19,24 @@ import { fileKind, type FileKind } from "@repo/hooks/document-library";
 import { FileTile } from "@repo/ui/web/file-tile";
 import { moreLabel } from "@repo/validation";
 import { cn } from "../ui/cn";
-import { EmojiText } from "../ui/emoji";
+import { EmojiText } from "@repo/ui/web/emoji";
 import { Face } from "../ui/face";
-import { FOCUS_CLASS } from "../ui/focus";
+import { FOCUS_CLASS } from "@repo/ui/web/focus";
 import { ContextMenu, MoreMenu, type MenuEntry } from "../ui/menu";
-import { pressAttributes } from "../ui/press-name";
+import { pressAttributes } from "@repo/ui/web/press-name";
 import { Row } from "../ui/row";
-import { S, type SymbolIcon } from "../ui/symbol";
+import { Symbol, type SymbolName } from "@repo/ui/web/symbol";
 import { placePath } from "./resource-paths";
 
 /** What kind of file it is, by its letters, or a symbol where it has none. */
 export function KindTile({
   says,
   color,
-  symbol: Mark = S.document,
-}: FileTileLook & { symbol?: SymbolIcon }) {
+  symbol = "document",
+}: FileTileLook & { symbol?: SymbolName }) {
   return (
     <FileTile
-      says={says ?? { mark: <Mark className="fr:size-icon" /> }}
+      says={says ?? { mark: <Symbol name={symbol} size="regular" /> }}
       color={color}
     />
   );
@@ -47,7 +47,7 @@ export function FileLead({ kind }: { kind: FileKind }) {
   return (
     <KindTile
       {...fileTile(kind)}
-      symbol={kind === "minutes" ? S.minutes : S.document}
+      symbol={kind === "minutes" ? "minutes" : "document"}
     />
   );
 }
@@ -67,13 +67,12 @@ export function AudienceMark({
   onTicket?: boolean;
   className?: string;
 }) {
-  const Mark = open ? S.everyone : S.lock;
+  const mark = open ? "everyone" : "lock";
   return (
-    <Mark
-      aria-hidden="true"
-      data-audience={open ? "open" : "limited"}
+    <Symbol
+      name={mark}
+      size="small"
       className={cn(
-        "fr:size-icon-small fr:shrink-0",
         onTicket ? "fr:text-paper-ink-light" : "fr:text-text-muted",
         className,
       )}
@@ -83,31 +82,22 @@ export function AudienceMark({
 
 /** At the edge of a row that steps into a folder. */
 function RowArrow() {
-  return (
-    <S.open
-      aria-hidden="true"
-      className="fr:size-icon-small fr:shrink-0 fr:text-text-muted"
-    />
-  );
+  return <Symbol name="open" size="small" className="fr:text-text-muted" />;
 }
 
 /** On what is pinned for the chapter. */
 function PinMark() {
-  return (
-    <S.pin
-      aria-hidden="true"
-      className="fr:size-icon-small fr:shrink-0 fr:text-text-muted"
-    />
-  );
+  return <Symbol name="pin" size="small" className="fr:text-text-muted" />;
 }
 
 /** After the name of a file whose working copy lives in Google Drive. */
 function DriveMark() {
   return (
-    <S.drive
-      role="img"
-      aria-label={RESOURCES_WORDS.fromDriveMark}
-      className="fr:ml-1.5 fr:inline fr:size-icon-small fr:align-middle fr:text-text-faint"
+    <Symbol
+      name="drive"
+      size="small"
+      label={RESOURCES_WORDS.fromDriveMark}
+      className="fr:ml-1.5 fr:inline fr:align-middle fr:text-text-faint"
     />
   );
 }
@@ -166,7 +156,7 @@ export function ResourceFolderRow({
       name={place.label}
       lead={
         <Face name={null} shape="thing" size="medium">
-          <S.folder aria-hidden="true" />
+          <Symbol name="folder" />
         </Face>
       }
       title={place.label}

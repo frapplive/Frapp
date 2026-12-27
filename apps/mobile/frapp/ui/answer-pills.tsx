@@ -1,8 +1,8 @@
 import { Pressable, StyleSheet, Text, View } from "react-native";
-import { selectionHaptic } from "@/lib/haptics";
+import { selectionHaptic } from "@repo/ui/phone/haptics";
 import { color, radius, size, space, text } from "@repo/theme/phone";
-import { pressTag } from "./press-name";
-import { Symbol } from "./symbol";
+import { pressTag } from "@repo/ui/phone/press-name";
+import { Symbol } from "@repo/ui/phone/symbol";
 
 /**
  * `stage` is what a screen is for: the answers fill its width between them.

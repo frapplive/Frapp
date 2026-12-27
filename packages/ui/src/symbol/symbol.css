@@ -1,0 +1,33 @@
+/* GENERATED from symbol.look.ts. Don't edit: npm run looks:write -w packages/ui */
+@layer components {
+  .ui-symbol-frame {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-symbol-frame:where(.ui-symbol-frame--size-badge) {
+    width: var(--fr-spacing-icon-badge);
+    height: var(--fr-spacing-icon-badge);
+  }
+  .ui-symbol-frame:where(.ui-symbol-frame--size-small) {
+    width: var(--fr-spacing-icon-small);
+    height: var(--fr-spacing-icon-small);
+  }
+  .ui-symbol-frame:where(.ui-symbol-frame--size-regular) {
+    width: var(--fr-spacing-icon);
+    height: var(--fr-spacing-icon);
+  }
+  .ui-symbol-frame:where(.ui-symbol-frame--size-large) {
+    width: var(--fr-spacing-icon-large);
+    height: var(--fr-spacing-icon-large);
+  }
+  .ui-symbol-frame:where(.ui-symbol-frame--size-back) {
+    width: var(--fr-spacing-icon-back);
+    height: var(--fr-spacing-icon-back);
+  }
+  .ui-symbol-frame:where(.ui-symbol-frame--size-answer) {
+    width: var(--fr-spacing-face-large);
+    height: var(--fr-spacing-face-large);
+  }
+}

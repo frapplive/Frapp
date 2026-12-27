@@ -7,15 +7,15 @@ import { useConversationSearch } from "@repo/hooks/use-conversation-search";
 import type { SearchDatePreset } from "@repo/hooks/chat-search-filters";
 import { SIDE_PANE_WORDS } from "@repo/validation";
 import { useChatViewerId } from "@/lib/chat/viewer-id";
-import { Chip } from "../ui/chip";
-import { Emoji, EmojiText } from "../ui/emoji";
+import { Chip } from "@repo/ui/web/chip";
+import { Emoji, EmojiText } from "@repo/ui/web/emoji";
 import { cn } from "../ui/cn";
 import { DateField } from "../ui/date-field";
 import { EmptyPlace } from "../ui/empty-place";
 import { Face } from "../ui/face";
 import { SearchField } from "../ui/field";
-import { FOCUS_CLASS } from "../ui/focus";
-import { HoverWord } from "../ui/hover-word";
+import { FOCUS_CLASS } from "@repo/ui/web/focus";
+import { HoverWord } from "@repo/ui/web/hover-word";
 import { Pane, paneEdgeClass } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
 import { Picker } from "../ui/picker";
@@ -82,9 +82,11 @@ export function SearchPane({
           onLeave={back ? back.onBack : onClose}
         />
         <div className="fr:flex fr:flex-wrap fr:items-center fr:gap-2 fr:pointer-coarse:gap-y-4.5">
-          <Chip pressed={search.here} onPress={search.toggleHere}>
-            {SIDE_PANE_WORDS.searchIn(name, direct)}
-          </Chip>
+          <Chip
+            label={SIDE_PANE_WORDS.searchIn(name, direct)}
+            pressed={search.here}
+            onPress={search.toggleHere}
+          />
           <Picker size="chip" label={SIDE_PANE_WORDS.from} {...search.from} />
           <Picker<SearchDatePreset>
             size="chip"

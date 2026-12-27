@@ -54,8 +54,8 @@ import { Picker } from "../../ui/picker";
 import { Group, Row } from "../../ui/row";
 import { LinkButton, SectionHeader } from "../../ui/section-header";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../../ui/states";
-import { StatusSymbol } from "../../ui/status-symbol";
-import { S } from "../../ui/symbol";
+import { StatusSymbol } from "@repo/ui/web/word-mark";
+import { Symbol } from "@repo/ui/web/symbol";
 import { BACKWORK_UPLOAD_PATH, BACKWORK_VIEW_PATH } from "./backwork-paths";
 import { BoxEditor } from "./box-editor";
 import { useOtherFiles, type OtherFile } from "./other-files";
@@ -432,7 +432,7 @@ function DraftsLines({ review }: { review: Review }) {
 function FileFace({ name }: { name: string }) {
   return (
     <Face name={name} shape="thing" size="medium">
-      <S.upload aria-hidden="true" className="fr:size-icon-small" />
+      <Symbol name="upload" size="small" />
     </Face>
   );
 }
@@ -483,7 +483,7 @@ function QueueRow({
     // A retried upload is a paid write, greyed with the rest (`hold`).
     entries.push({
       label: W.tryAgain,
-      icon: <S.retry />,
+      icon: <Symbol name="retry" />,
       disabled: Boolean(hold),
       detail: hold ?? undefined,
       onSelect: () => ws.queue.retry(item.id),
@@ -493,7 +493,7 @@ function QueueRow({
     if (entries.length) entries.push("separator");
     entries.push({
       label: W.remove,
-      icon: <S.close />,
+      icon: <Symbol name="close" />,
       danger: true,
       onSelect: () => ws.queue.remove(item.id),
     });
@@ -540,7 +540,7 @@ function OtherFileRow({
     entries.push(
       {
         label: W.tryAgain,
-        icon: <S.retry />,
+        icon: <Symbol name="retry" />,
         disabled: Boolean(hold),
         detail: hold ?? undefined,
         onSelect: () => others.retry(row),
@@ -551,7 +551,7 @@ function OtherFileRow({
   if (failed) {
     entries.push({
       label: W.remove,
-      icon: <S.close />,
+      icon: <Symbol name="close" />,
       danger: true,
       onSelect: () => others.remove(row.id),
     });
@@ -600,7 +600,7 @@ function DraftRow({
   if (draft.draft_fields?.pages_unchecked) {
     entries.push({
       label: W.checkPages,
-      icon: <S.scan />,
+      icon: <Symbol name="scan" />,
       disabled: Boolean(hold) || review.busy,
       onSelect: () => review.setCheckingId(draft.id),
     });
@@ -608,7 +608,7 @@ function DraftRow({
   }
   entries.push({
     label: W.deleteDraft,
-    icon: <S.delete />,
+    icon: <Symbol name="delete" />,
     danger: true,
     // A chat only chapter's members still delete their own drafts (#8877).
     disabled: Boolean(hold) && hold !== CHAT_ONLY_HOLD_WORD,
@@ -835,7 +835,7 @@ function DocumentPane({
       more={[
         {
           label: W.remove,
-          icon: <S.close />,
+          icon: <Symbol name="close" />,
           danger: true,
           onSelect: () => ws.queue.remove(current.id),
         },
@@ -922,7 +922,7 @@ function DraftPane({
       more={[
         {
           label: W.deleteDraft,
-          icon: <S.delete />,
+          icon: <Symbol name="delete" />,
           danger: true,
           disabled: Boolean(hold),
           onSelect: () => {
@@ -954,7 +954,7 @@ function DraftPane({
             unmet={hold ?? (review.busy ? W.saving : null)}
             onClick={() => review.setCheckingId(draft.id)}
           >
-            <S.scan aria-hidden="true" className="fr:size-icon-small" />
+            <Symbol name="scan" size="small" />
             {W.checkPages}
           </Button>
         </div>

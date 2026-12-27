@@ -1,11 +1,11 @@
 "use client";
 
 import type { ReactNode } from "react";
+import { ChoiceMark } from "@repo/ui/web/choice-mark";
 import { cn } from "./cn";
-import { FOCUS_CLASS, REACH_CLASS } from "./focus";
-import { HoverWord } from "./hover-word";
-import { pressAttributes } from "./press-name";
-import { S } from "./symbol";
+import { FOCUS_CLASS, REACH_CLASS } from "@repo/ui/web/focus";
+import { HoverWord } from "@repo/ui/web/hover-word";
+import { pressAttributes } from "@repo/ui/web/press-name";
 
 /**
  * A name over what is under it, in a list of days or beside one: a day's with
@@ -55,42 +55,6 @@ export function DaySection({
 }
 
 /**
- * A task's circle: empty while it is open (R2Schedule). Red once it is
- * late.
- * Ticked once it is done, in a checkbox's ticked look (`ui/checkbox.tsx`).
- */
-export function TaskCircle({
-  overdue = false,
-  done = false,
-}: {
-  overdue?: boolean;
-  done?: boolean;
-}) {
-  if (done) {
-    return (
-      <i
-        aria-hidden="true"
-        className="fr:grid fr:size-icon fr:place-items-center fr:rounded-full fr:border-2 fr:border-main-button fr:bg-main-button"
-      >
-        <S.check
-          strokeWidth={3}
-          className="fr:size-icon-small fr:text-on-main-button"
-        />
-      </i>
-    );
-  }
-  return (
-    <i
-      aria-hidden="true"
-      className={cn(
-        "fr:block fr:size-icon fr:rounded-full fr:border-2",
-        overdue ? "fr:border-bad" : "fr:border-control-mark",
-      )}
-    />
-  );
-}
-
-/**
  * The circle as a press (R2Schedule's circle): Mark done on one's own task,
  * Mark joined on a board's card. Raised over the row's or the card's
  * stretched target, so the press is the circle's. A double click is one
@@ -101,7 +65,7 @@ export function CircleButton({
   label,
   track,
   overdue,
-  done,
+  done = false,
   disabled,
   onPress,
 }: {
@@ -132,7 +96,7 @@ export function CircleButton({
           if (event.detail < 2) onPress();
         }}
       >
-        <TaskCircle overdue={overdue} done={done} />
+        <ChoiceMark shape="round" checked={done} late={overdue} />
       </button>
     </HoverWord>
   );

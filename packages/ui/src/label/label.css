@@ -1,7 +1,6 @@
 /* GENERATED from label.look.ts. Don't edit: npm run looks:write -w packages/ui */
 @layer components {
   .ui-label-row {
-    position: relative;
     display: flex;
     flex-direction: column;
     flex-shrink: 0;
@@ -13,7 +12,6 @@
     gap: var(--fr-spacing-1_5);
   }
   .ui-label-frame {
-    position: relative;
     display: flex;
     flex-direction: column;
     flex-shrink: 0;
@@ -36,7 +34,6 @@
     background-color: var(--fr-color-paper-label-task);
   }
   .ui-label-word {
-    position: relative;
     margin: 0;
     flex-shrink: 0;
     min-width: 0;

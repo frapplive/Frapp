@@ -10,7 +10,7 @@ import { CutSection } from "../minutes/cut-section";
 import { Face } from "../ui/face";
 import { Group, Row } from "../ui/row";
 import { EmptyLine } from "../ui/states";
-import { StatusSymbol } from "../ui/status-symbol";
+import { StatusSymbol } from "@repo/ui/phone/word-mark";
 
 /**
  * Who came to a meeting, as its minutes have it (R7Phones 4): Didn't come,

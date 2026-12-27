@@ -6,8 +6,8 @@ import { recordMentionToken } from "@repo/validation";
 import { paper } from "@repo/theme/paper";
 import { opacity, size, space } from "@repo/theme/phone";
 import { Ticket } from "@repo/ui/phone/ticket";
-import { pressTag } from "../ui/press-name";
-import { Symbol } from "../ui/symbol";
+import { pressTag } from "@repo/ui/phone/press-name";
+import { Symbol } from "@repo/ui/phone/symbol";
 import { openBodyLink } from "./open-link";
 
 /**

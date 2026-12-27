@@ -618,7 +618,7 @@ test("web new tree: only the menu's own file draws a ⋯, and the message names 
   const MORE = "MoreMenu from @/frapp/ui/menu";
   const LEGACY_MORE = "@/components/shared/row-menu";
   const code =
-    'import { Ellipsis } from "lucide-react"; export const A = () => <button aria-label="More"><Ellipsis /></button>;';
+    'export const A = ({ on }) => <button aria-label="More"><Symbol name={on ? "settings" : "more"} /></button>;';
   for (const file of NEW_WEB_FILES) {
     const hits = await fenceHits("web", file, code);
     assert.ok(
@@ -654,7 +654,7 @@ test("web new tree: only the menu's own file draws a ⋯, and the message names 
   );
 });
 
-test("new tree: a symbol is drawn by its meaning, from the one symbol file on each app (#7952)", async () => {
+test("new tree: a symbol is drawn by its meaning, never from an icon set (#7952)", async () => {
   const ICON = "Draw a symbol by its meaning";
   await expectEach("web", NEW_WEB_FILES, [
     [
@@ -680,22 +680,6 @@ test("new tree: a symbol is drawn by its meaning, from the one symbol file on ea
       ICON,
     ],
   ]);
-  // Each app's symbol file, and web's composer glyphs (#7629), import the set.
-  const webHome =
-    'import { Palette, type LucideIcon } from "lucide-react"; export const S: Record<string, LucideIcon> = { appearance: Palette };';
-  for (const file of ["frapp/ui/symbol.tsx", "frapp/ui/composer-glyphs.ts"]) {
-    assert.ok(!has(await fenceHits("web", file, webHome), ICON), file);
-  }
-  const phoneHome =
-    'import Palette from "lucide-react-native/icons/palette"; export const ICON = { appearance: Palette };';
-  assert.ok(
-    !has(await fenceHits("mobile", "frapp/ui/symbol.tsx", phoneHome), ICON),
-  );
-  // A neighbour of the symbol file is not the symbol file.
-  assert.ok(has(await fenceHits("web", "frapp/ui/menu.tsx", webHome), ICON));
-  assert.ok(
-    has(await fenceHits("mobile", "frapp/ui/menu.tsx", phoneHome), ICON),
-  );
 });
 
 test("web new tree: a row is scrolled within its own list, never with scrollIntoView", async () => {

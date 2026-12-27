@@ -27,9 +27,9 @@ import {
 } from "../chat/screen-channel";
 import { SUGGESTION_ID_PARAM, suggestionScreenPath } from "../shell/places";
 import { color, radius, scrollbar, size, space, text } from "@repo/theme/phone";
-import { emojiText } from "../ui/emoji";
+import { emojiText } from "@repo/ui/phone/emoji";
 import { LongPress, type MenuEntry } from "../ui/menu";
-import { ProgressBar } from "../ui/progress";
+import { ProgressBar } from "@repo/ui/phone/progress";
 import { TopPlace } from "../ui/top-name";
 import { PullToRefresh } from "../ui/pull-to-refresh";
 import { LinkButton } from "../ui/section-header";
@@ -284,7 +284,7 @@ function ChapterUpvotes({ suggestion }: { suggestion: Suggestion }) {
             {chapter.name}
           </Text>
           <View style={styles.fill}>
-            <ProgressBar share={chapter.share} fill={color.textMuted} />
+            <ProgressBar share={chapter.share} tone="others" />
           </View>
           <Text style={styles.chapterCount}>
             {chapter.upvotes.toLocaleString("en-US")}

@@ -11,8 +11,8 @@ import {
 } from "@repo/validation";
 import { color, opacity, space, text } from "@repo/theme/phone";
 import { ReadStep } from "@repo/ui/phone/turn";
-import { Symbol } from "../ui/symbol";
-import { touchReach } from "../ui/touch";
+import { Symbol } from "@repo/ui/phone/symbol";
+import { touchReach } from "@repo/ui/phone/touch";
 import { ThinkingCrest } from "./ask-light";
 
 /** The line is drawn one line tall and answers a touch across 44. */

@@ -23,15 +23,15 @@ import { AnswerPills } from "../ui/answer-pills";
 import { Button } from "../ui/button";
 import { Face } from "../ui/face";
 import { ErrorCard, Skeleton, SkeletonWords } from "../ui/states";
-import { S, type SymbolIcon } from "../ui/symbol";
+import { Symbol, type SymbolName } from "@repo/ui/web/symbol";
 import { BidVoteNames, BidVoteNamesPopover } from "./bid-vote-names";
 
 /** Presses a runner's control: the page asks first where the step says so. */
 export type TakeBidVoteAction = (action: RushBidVoteAction) => void;
 
-const FACT_SYMBOLS: Record<RushBidVoteFact["key"], SymbolIcon> = {
-  met: S.people,
-  last: S.phone,
+const FACT_SYMBOLS: Record<RushBidVoteFact["key"], SymbolName> = {
+  met: "people",
+  last: "phone",
 };
 
 /** One of a runner's controls. */
@@ -150,10 +150,11 @@ export function BidVoteStage({
             </>
           ) : null
         }
-        facts={about.facts.map(({ key, words }) => {
-          const Symbol = FACT_SYMBOLS[key];
-          return { key, words, symbol: <Symbol aria-hidden="true" /> };
-        })}
+        facts={about.facts.map(({ key, words }) => ({
+          key,
+          words,
+          symbol: <Symbol name={FACT_SYMBOLS[key]} />,
+        }))}
         turnout={name.turnout}
         outcome={name.outcome}
         split={count.split}
@@ -239,7 +240,7 @@ function useCount({
             align="start"
             trigger={
               <Button size="small" track="Bid vote: show who voted">
-                <S.lock aria-hidden="true" className="fr:size-icon-small" />
+                <Symbol name="lock" size="small" />
                 {WORDS.showWhoVoted}
               </Button>
             }
@@ -260,7 +261,7 @@ function useCount({
           aria-expanded={shown}
           onClick={() => setAsked(shown ? null : key)}
         >
-          <S.lock aria-hidden="true" className="fr:size-icon-small" />
+          <Symbol name="lock" size="small" />
           {shown ? WORDS.hideCount : WORDS.showCount}
         </Button>
       </span>

@@ -25,12 +25,12 @@ import { color, radius, size, space } from "@repo/theme/phone";
 import { useConnection } from "@/lib/connection/use-connection";
 import { ChapterMark } from "../shell/chapter-mark";
 import { AtInset } from "../ui/edge";
-import { LockedValue } from "../ui/locked";
+import { LockedValue } from "@repo/ui/phone/locked";
 import { PickerPill } from "../ui/picker";
 import { Plate, PlateRow } from "../ui/plate";
 import { SectionHeader } from "../ui/section-header";
 import { Sheet } from "../ui/sheet";
-import { Symbol } from "../ui/symbol";
+import { Symbol } from "@repo/ui/phone/symbol";
 import { tellAs } from "../ui/toast";
 import { SavedField, SavedOnPlate } from "./saved-field";
 

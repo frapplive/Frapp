@@ -8,6 +8,7 @@ import {
   type TicketColour,
 } from "@repo/theme/paper";
 import {
+  accent as houseAccent,
   color,
   eventTypeColor,
   font,
@@ -19,6 +20,7 @@ import {
   text,
 } from "@repo/theme/phone";
 import { StyleSheet, type TextStyle, type ViewStyle } from "react-native";
+import { type Accent, useAccent } from "../around/around.phone";
 import {
   rulesOf,
   type Colour,
@@ -44,8 +46,9 @@ const FAMILY: Record<string, (name: string) => string> = {
   ticket: (name) => ticket[name as Cut].near,
   ticketStub: (name) => ticket[name as Cut].stub,
 };
-const colour = (key: Colour) => {
+const colour = (key: Colour, accent: Accent) => {
   const [family, name] = key.split(".") as [string, string?];
+  if (family === "accent") return accent[name as keyof Accent];
   return name ? FAMILY[family]!(name) : color[key as keyof typeof color];
 };
 /** The flat color under the light on it, which is what shows without it. */
@@ -71,6 +74,8 @@ const cutFrom = (key: Paper): PartStyle => {
 type PartStyle = ViewStyle & TextStyle & { fill?: string; stroke?: string };
 /** A line drawn to write on, as thick on web (`web-css.ts`). */
 const PEN = 2;
+const line = (key: "hair" | "line" | "pen") =>
+  key === "pen" ? PEN : key === "line" ? 1 : StyleSheet.hairlineWidth;
 const asIs = <T>(value: T) => value;
 const corner = (key: Radius) => radius[key];
 
@@ -80,6 +85,7 @@ type Spread = "text" | "textWeight" | "paper" | "shadow";
 const RESOLVE: {
   [K in Exclude<keyof Style, Spread>]-?: (
     value: NonNullable<Style[K]>,
+    accent: Accent,
   ) => PartStyle[K];
 } = {
   position: asIs,
@@ -111,11 +117,11 @@ const RESOLVE: {
   fill: colour,
   stroke: colour,
   borderColor: colour,
-  borderWidth: () => StyleSheet.hairlineWidth,
+  borderWidth: line,
   borderTopWidth: () => StyleSheet.hairlineWidth,
   borderLeftWidth: () => StyleSheet.hairlineWidth,
   borderRightWidth: () => StyleSheet.hairlineWidth,
-  borderBottomWidth: (key) => (key === "pen" ? PEN : StyleSheet.hairlineWidth),
+  borderBottomWidth: line,
   borderRadius: corner,
   borderTopLeftRadius: corner,
   borderBottomLeftRadius: corner,
@@ -128,13 +134,10 @@ const RESOLVE: {
   color: colour,
 };
 
-const resolve = ({
-  text: role,
-  textWeight,
-  paper: cut,
-  shadow,
-  ...style
-}: Style): PartStyle => ({
+const resolve = (
+  { text: role, textWeight, paper: cut, shadow, ...style }: Style,
+  accent: Accent,
+): PartStyle => ({
   ...(role && text(role)),
   // Android picks a static face by its family, never by a weight.
   ...(textWeight && { fontFamily: font[textWeight] }),
@@ -143,9 +146,12 @@ const resolve = ({
   ...Object.fromEntries(
     Object.entries(style).map(([key, value]) => [
       key,
-      (RESOLVE[key as keyof typeof RESOLVE] as (value: unknown) => unknown)(
-        value,
-      ),
+      (
+        RESOLVE[key as keyof typeof RESOLVE] as (
+          value: unknown,
+          accent: Accent,
+        ) => unknown
+      )(value, accent),
     ]),
   ),
 });
@@ -160,12 +166,14 @@ export function phoneLook<
   N extends string,
   V extends Variants,
   P extends string,
->(it: Look<N, V, P>) {
+>(it: Look<N, V, P>, accent: Accent = houseAccent) {
   const parts = new Map(
     Object.keys(it.parts).map((part) => {
       const rules = rulesOf(it, part);
       const sheet = StyleSheet.create(
-        Object.fromEntries(rules.map(({ style }, at) => [at, resolve(style)])),
+        Object.fromEntries(
+          rules.map(({ style }, at) => [at, resolve(style, accent)]),
+        ),
       );
       return [part, rules.map(({ of }, at) => ({ of, style: sheet[at]! }))];
     }),
@@ -186,5 +194,31 @@ export function phoneLook<
       drawn.set(key, props);
     }
     return props;
+  };
+}
+
+/**
+ * A part's colors by themselves, for what takes a color and no style: a
+ * symbol's `tint`, the phone's own switch.
+ */
+export const colorsOf = ({ style }: { style: PartStyle[] }) =>
+  StyleSheet.flatten(style) as { color: string; backgroundColor: string };
+
+/**
+ * A look with the chapter's color in it, as a hook: `useLook()` gives what
+ * `phoneLook` does, in the color of the chapter that is open. Each color is
+ * worked out once.
+ */
+export function chapterLook<
+  N extends string,
+  V extends Variants,
+  P extends string,
+>(it: Look<N, V, P>) {
+  const drawn = new WeakMap<Accent, ReturnType<typeof phoneLook<N, V, P>>>();
+  return function useLook() {
+    const accent = useAccent();
+    let ui = drawn.get(accent);
+    if (!ui) drawn.set(accent, (ui = phoneLook(it, accent)));
+    return ui;
   };
 }

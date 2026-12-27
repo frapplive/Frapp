@@ -5,7 +5,7 @@ import type { BlockState } from "@repo/chat-core/blocks";
 import { useTypingRow, type TypingFace } from "@repo/hooks";
 import { curve, typingDots } from "@repo/theme/tokens";
 import { cn } from "../ui/cn";
-import { EmojiText } from "../ui/emoji";
+import { EmojiText } from "@repo/ui/web/emoji";
 import { Face } from "../ui/face";
 import { usePrefersReducedMotion } from "../ui/reduced-motion";
 

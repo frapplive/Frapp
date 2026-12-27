@@ -10,7 +10,7 @@ import { START_WORDS } from "@repo/validation";
 import { cn } from "../../ui/cn";
 import { SearchField } from "../../ui/field";
 import { Skeleton, SkeletonWords } from "../../ui/states";
-import { S } from "../../ui/symbol";
+import { Symbol } from "@repo/ui/web/symbol";
 import { useAround, WithResults } from "../stage";
 import { Card, CardRow, LinkWords, Opens, RowWords } from "./cards";
 import { useLitLine } from "./lit-line";
@@ -119,10 +119,7 @@ function Results({
           ruled={!none && !asking}
           onClick={flow.addByHand}
         >
-          <S.plus
-            aria-hidden="true"
-            className="fr:size-icon fr:shrink-0 fr:text-text-muted"
-          />
+          <Symbol name="plus" size="regular" className="fr:text-text-muted" />
           <span className="fr:min-w-0 fr:flex-1 fr:truncate fr:text-body fr:font-medium">
             {START_WORDS.add(add)}
           </span>

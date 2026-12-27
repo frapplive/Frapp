@@ -38,7 +38,7 @@ import { Screen } from "../ui/screen";
 import { Sheet } from "../ui/sheet";
 import { AddLine, Sortable } from "../ui/sortable";
 import { ErrorCard } from "../ui/states";
-import { Switch } from "../ui/switch";
+import { Switch } from "@repo/ui/phone/switch";
 import { tellAs } from "../ui/toast";
 import { ReadOnlyLine } from "./chapter-profile-field";
 

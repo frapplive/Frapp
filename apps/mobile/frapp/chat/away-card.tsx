@@ -22,12 +22,12 @@ import { useAway, type Reporting } from "../shell/away-host";
 import { channelPath, threadPath } from "../shell/places";
 import { color, radius, size, space, text } from "@repo/theme/phone";
 import { IconButton } from "../ui/button";
-import { emojiText } from "../ui/emoji";
+import { emojiText } from "@repo/ui/phone/emoji";
 import { LongPress } from "../ui/menu";
-import { pressTag } from "../ui/press-name";
+import { pressTag } from "@repo/ui/phone/press-name";
 import { Row } from "../ui/row";
 import { SkeletonLine } from "../ui/states";
-import { Symbol, type SymbolName } from "../ui/symbol";
+import { Symbol, type SymbolName } from "@repo/ui/phone/symbol";
 import { UnreadCount } from "../ui/unread-marks";
 
 const ROW_SYMBOL: Record<AwayRow["kind"], SymbolName> = {

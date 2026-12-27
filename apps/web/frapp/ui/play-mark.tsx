@@ -1,5 +1,5 @@
 import { cn } from "./cn";
-import { S } from "./symbol";
+import { Symbol } from "@repo/ui/web/symbol";
 
 /**
  * The round play mark over a video's first frame: a sent video's tile, a
@@ -16,7 +16,7 @@ export function PlayMark({ small = false }: { small?: boolean }) {
         small ? "fr:size-icon-large" : "fr:size-control-large",
       )}
     >
-      <S.play className={small ? "fr:size-icon-small" : "fr:size-icon-large"} />
+      <Symbol name="play" size={small ? "small" : "large"} />
     </span>
   );
 }

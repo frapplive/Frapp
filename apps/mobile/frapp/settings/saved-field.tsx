@@ -18,12 +18,13 @@ import { color, opacity, size, space } from "@repo/theme/phone";
 import { useOwnInset } from "../ui/edge";
 import { useFailureToast } from "../ui/failure-toast";
 import { Field, TextField, type TextFieldProps } from "../ui/field";
-import { LockedValue, LockMark, useLock } from "../ui/locked";
+import { LockedValue, useLock } from "@repo/ui/phone/locked";
+import { LockMark } from "@repo/ui/phone/word-mark";
 import { NumberField } from "../ui/number-field";
-import { PLATE_INK, useOnPlate } from "../ui/on-plate";
+import { PLATE_INK, useOnPlate } from "@repo/ui/phone/stands-on";
 import { PaperField } from "../ui/paper-field";
 import { Row, type RowSize } from "../ui/row";
-import { Symbol } from "../ui/symbol";
+import { Symbol } from "@repo/ui/phone/symbol";
 import { errorToast } from "../ui/toast";
 
 const NOT_SAVED = "saved-field: not saved";

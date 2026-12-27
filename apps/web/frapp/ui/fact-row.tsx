@@ -3,15 +3,19 @@
 import type { ReactNode, Ref } from "react";
 import { OWN_PROFILE_WORDS as WORDS } from "@repo/hooks/own-profile";
 import { Fact } from "@repo/ui/web/fact";
-import { AboutMark } from "./about-mark";
+import { AboutMark } from "@repo/ui/web/word-mark";
 import { cn } from "./cn";
 import { CopyButton } from "./copy-button";
-import { FOCUS_CLASS, FOCUS_INSIDE_CLASS, REACH_CLASS } from "./focus";
-import { HoverWord } from "./hover-word";
-import { pressAttributes } from "./press-name";
+import {
+  FOCUS_CLASS,
+  FOCUS_INSIDE_CLASS,
+  REACH_CLASS,
+} from "@repo/ui/web/focus";
+import { HoverWord } from "@repo/ui/web/hover-word";
+import { pressAttributes } from "@repo/ui/web/press-name";
 import { Group } from "./row";
 import { SkeletonWords } from "./states";
-import { S } from "./symbol";
+import { Symbol } from "@repo/ui/web/symbol";
 
 /** Facts in a box of their own, ruled apart: your Profile's. */
 export function Facts({
@@ -96,10 +100,7 @@ export function FactRow({
           place={place}
           end={
             opens ? (
-              <S.open
-                aria-hidden="true"
-                className="fr:size-icon-small fr:shrink-0 fr:text-text-faint"
-              />
+              <Symbol name="open" size="small" className="fr:text-text-faint" />
             ) : null
           }
         />

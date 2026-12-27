@@ -150,7 +150,7 @@ for (const [name, stack] of Object.entries({ pane: SOLID.pane, raised: SOLID.rai
   add("A field's placeholder", "text-faint", color.textFaint, `a field on ${name}`, [...stack, color.fillControl]);
   add("A link, a section's action", "accent-text", accent.text, name, stack);
   add("Discard, in red words", "bad", color.bad, name, stack);
-  add("A chip that is complete", "ok", color.ok, `the ok wash on ${name}`, [...stack, color.okWash]);
+  add("A held answer that means yes", "ok", color.ok, `the ok wash on ${name}`, [...stack, color.okWash]);
   add("A held answer that means late", "warn", color.warn, `the warn wash on ${name}`, [...stack, color.warnWash]);
 }
 
@@ -301,5 +301,5 @@ export const CONTRAST_EXEMPT: Readonly<Record<string, string>> = {
   inherit:
     "Takes the colour of the words around it, never a colour of its own: a link on the viewer's own chat bubble (`chat/message-body.tsx`), whose words are measured as \"Your own chat bubble's words\".",
   transparent:
-    "Never read as text: an emoji's own characters under its Noto image (`ui/emoji.tsx`), kept for copying and screen readers, with the image drawn over them.",
+    "Never read as text: an emoji's own characters under its Noto image (`@repo/ui/web/emoji`), kept for copying and screen readers, with the image drawn over them.",
 };

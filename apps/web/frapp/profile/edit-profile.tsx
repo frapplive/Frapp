@@ -20,17 +20,17 @@ import {
 import { Button } from "../ui/button";
 import { cn } from "../ui/cn";
 import { Face } from "../ui/face";
-import { FOCUS_CLASS } from "../ui/focus";
-import { LockMark } from "../ui/locked";
+import { FOCUS_CLASS } from "@repo/ui/web/focus";
+import { LockMark } from "@repo/ui/web/word-mark";
 import { Menu } from "../ui/menu";
 import { NumberField } from "../ui/number-field";
 import { Pane, PaneBody } from "../ui/pane";
 import { PaperField } from "../ui/paper-field";
 import { Picker } from "../ui/picker";
-import { pressAttributes } from "../ui/press-name";
+import { pressAttributes } from "@repo/ui/web/press-name";
 import { Group, Row } from "../ui/row";
-import { Switch } from "../ui/switch";
-import { S } from "../ui/symbol";
+import { Switch } from "@repo/ui/web/switch";
+import { Symbol } from "@repo/ui/web/symbol";
 import {
   actionFailure,
   type ActionFailure,
@@ -176,10 +176,7 @@ export function EditProfile({
                       tint={faces.avatarTintFor(profile.id)}
                     />
                     <span className="fr:absolute fr:right-0 fr:bottom-0 fr:grid fr:size-mark fr:place-items-center fr:rounded-full fr:bg-accent-primary fr:text-accent-on-primary">
-                      <S.edit
-                        aria-hidden="true"
-                        className="fr:size-icon-small"
-                      />
+                      <Symbol name="edit" size="small" />
                     </span>
                   </button>
                 }

@@ -19,7 +19,7 @@ import { CopyButton } from "../ui/copy-button";
 import { IconButton } from "../ui/icon-button";
 import { openInTab } from "../ui/open-in-tab";
 import { useScreenAwake } from "../ui/screen-awake";
-import { S } from "../ui/symbol";
+import { Symbol } from "@repo/ui/web/symbol";
 import { errorToast } from "../ui/toast";
 import { Viewer, ViewerClose } from "../ui/viewer";
 import { saveCodePicture } from "./code-picture";
@@ -99,7 +99,7 @@ export function FormCodeCard({
       <div className="fr:flex fr:gap-2.5">
         {labelId === undefined ? null : <PrintButton labelId={labelId} />}
         <Button className="fr:flex-1" onClick={() => save(code, name)}>
-          <S.download aria-hidden="true" className="fr:size-icon-small" />
+          <Symbol name="download" size="small" />
           {WORDS.save}
         </Button>
       </div>
@@ -117,7 +117,7 @@ function PrintButton({ labelId }: { labelId: string | null }) {
     );
   return (
     <Button className="fr:flex-1" pending={page.isPending} onClick={print}>
-      <S.print aria-hidden="true" className="fr:size-icon-small" />
+      <Symbol name="print" size="small" />
       {WORDS.print}
     </Button>
   );
@@ -149,7 +149,7 @@ function FullScreen({
           <div className="fr:absolute fr:top-4 fr:right-4">
             <ViewerClose asChild>
               <IconButton label={CONTROL_WORDS.close}>
-                <S.close aria-hidden="true" />
+                <Symbol name="close" />
               </IconButton>
             </ViewerClose>
           </div>

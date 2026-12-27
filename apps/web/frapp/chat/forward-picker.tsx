@@ -13,7 +13,7 @@ import { useForwardDestinations } from "@repo/hooks/use-forward-destinations";
 import { useMemberDisplayNames } from "@repo/hooks/use-members";
 import { cn } from "../ui/cn";
 import { Dialog } from "../ui/dialog";
-import { EmojiText } from "../ui/emoji";
+import { EmojiText } from "@repo/ui/web/emoji";
 import { Face } from "../ui/face";
 import { ErrorCard } from "../ui/states";
 import {
@@ -22,7 +22,7 @@ import {
   OPTION_ROW_CLASS,
   OptionSearch,
 } from "../ui/picker";
-import { S } from "../ui/symbol";
+import { Symbol } from "@repo/ui/web/symbol";
 
 /**
  * Forward to (#6524, `spec/behavior/chat/README.md` § Forward): asks only
@@ -185,9 +185,10 @@ function Destinations({
             ) : (
               // As wide as a face, so every name starts on one line.
               <span className="fr:grid fr:w-face-small fr:shrink-0 fr:place-items-center">
-                <S.channel
-                  aria-hidden="true"
-                  className="fr:size-icon-small fr:text-text-muted"
+                <Symbol
+                  name="channel"
+                  size="small"
+                  className="fr:text-text-muted"
                 />
               </span>
             )}

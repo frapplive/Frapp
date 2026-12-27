@@ -74,7 +74,7 @@ import {
   text,
 } from "@repo/theme/phone";
 import { Face } from "@/frapp/ui/face";
-import { emojiImageUrl } from "@/frapp/ui/emoji";
+import { emojiImageUrl } from "@/test/emoji";
 import { drawnText, screenText } from "@/test/screen-text";
 // The hint's own drawing is covered in `chat-hint-line.spec.tsx`; here,
 // only which rows carry it (#7870).

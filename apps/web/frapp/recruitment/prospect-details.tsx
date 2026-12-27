@@ -23,20 +23,20 @@ import {
 } from "@repo/hooks/rush-prospect-side";
 import { RUSH_RATING_MAX } from "@repo/validation";
 import { Button } from "../ui/button";
-import { Chip } from "../ui/chip";
+import { Chip } from "@repo/ui/web/chip";
 import { cn } from "../ui/cn";
 import { Face } from "../ui/face";
 import { FactRow, Facts } from "../ui/fact-row";
 import { useFailureToast } from "../ui/failure-toast";
 import { TextField } from "../ui/field";
-import { FOCUS_CLASS } from "../ui/focus";
+import { FOCUS_CLASS } from "@repo/ui/web/focus";
 import { IconButton } from "../ui/icon-button";
 import { Picker, type PickerOption } from "../ui/picker";
 import { Popover } from "../ui/popover";
 import { SectionHeader } from "../ui/section-header";
 import { ErrorCard, Skeleton, SkeletonLine } from "../ui/states";
-import { StatusSymbol } from "../ui/status-symbol";
-import { S } from "../ui/symbol";
+import { StatusSymbol } from "@repo/ui/web/word-mark";
+import { Symbol } from "@repo/ui/web/symbol";
 import { failed } from "./failed";
 
 /**
@@ -197,11 +197,7 @@ function YourRating({
               FOCUS_CLASS,
             )}
           >
-            <S.star
-              aria-hidden="true"
-              fill={lit ? "currentColor" : "none"}
-              className="fr:size-icon-small"
-            />
+            <Symbol name={lit ? "starred" : "star"} size="small" />
           </button>
         );
       })}
@@ -238,12 +234,11 @@ function Tags({
       <div className="fr:flex fr:flex-wrap fr:items-center fr:gap-1.5">
         {applied.map((tag) => (
           <Chip
+            label={tag.label}
             key={tag.id}
             onRemove={canTag ? () => remove(tag.id) : undefined}
             removeLabel={canTag ? `Remove ${tag.label}` : undefined}
-          >
-            {tag.label}
-          </Chip>
+          />
         ))}
         {shows.canAdd ? (
           <TagAdder
@@ -300,7 +295,7 @@ function TagAdder({
       className="fr:w-menu"
       trigger={
         <Button size="small" aria-label={`${WORDS.addTag} a tag to ${name}`}>
-          <S.plus aria-hidden="true" className="fr:size-icon-small" />
+          <Symbol name="plus" size="small" />
           {WORDS.addTag}
         </Button>
       }
@@ -334,7 +329,7 @@ function TagAdder({
                 onClick={search.create}
                 className={cn(TAG_ROW_CLASS, FOCUS_CLASS)}
               >
-                <S.plus aria-hidden="true" className="fr:size-icon-small" />
+                <Symbol name="plus" size="small" />
                 {WORDS.createTag(search.typed)}
               </button>
             </li>
@@ -463,7 +458,7 @@ function Referrer({
                 aria-disabled={answer.pending || undefined}
                 onClick={answer.confirm}
               >
-                <S.check aria-hidden="true" />
+                <Symbol name="check" />
               </IconButton>
             )}
             <IconButton
@@ -474,7 +469,7 @@ function Referrer({
               aria-disabled={answer.pending || undefined}
               onClick={answer.drop}
             >
-              <S.close aria-hidden="true" />
+              <Symbol name="close" />
             </IconButton>
           </span>
         ) : null}

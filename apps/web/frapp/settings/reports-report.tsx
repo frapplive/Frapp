@@ -20,14 +20,14 @@ import {
 } from "@repo/validation";
 import { useNetwork } from "@/lib/providers/network-provider";
 import { Button } from "../ui/button";
-import { Chip } from "../ui/chip";
+import { Chip } from "@repo/ui/web/chip";
 import { DateField } from "../ui/date-field";
 import { Menu, type MenuEntry } from "../ui/menu";
 import { Picker } from "../ui/picker";
 import { Group, Row } from "../ui/row";
 import { LinkButton, SectionHeader } from "../ui/section-header";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
-import { S } from "../ui/symbol";
+import { Symbol } from "@repo/ui/web/symbol";
 import { tellAs } from "../ui/toast";
 import {
   downloadLink,
@@ -59,7 +59,7 @@ export function ReportView({
     <section className="fr:flex fr:flex-col fr:gap-4">
       <div>
         <LinkButton onClick={onBack} className="fr:inline-flex fr:items-center">
-          <S.back aria-hidden="true" className="fr:size-icon-small" />
+          <Symbol name="back" size="small" />
           {WORDS.title}
         </LinkButton>
       </div>
@@ -140,19 +140,19 @@ function Preview({ report, hold }: { report: ReportRun; hold: string | null }) {
   const entries: MenuEntry[] = [
     {
       label: WORDS.csv,
-      icon: <S.document />,
+      icon: <Symbol name="document" />,
       onSelect: () => exportTo("csv"),
       disabled: !hasRows,
     },
     {
       label: WORDS.xlsx,
-      icon: <S.sheet />,
+      icon: <Symbol name="sheet" />,
       onSelect: () => exportTo("xlsx"),
       disabled: !hasRows,
     },
     {
       label: WORDS.sheets,
-      icon: <S.copyForSheets />,
+      icon: <Symbol name="copyForSheets" />,
       onSelect: () => exportTo("sheets"),
       disabled: !hasRows,
     },
@@ -160,7 +160,7 @@ function Preview({ report, hold }: { report: ReportRun; hold: string | null }) {
     {
       // The whole report, rendered by the server: it doesn't need a preview.
       label: WORDS.pdf,
-      icon: <S.exportPdf />,
+      icon: <Symbol name="exportPdf" />,
       onSelect: pdf,
       disabled: reportPdfDisabled(report, hold),
     },
@@ -200,7 +200,7 @@ function Preview({ report, hold }: { report: ReportRun; hold: string | null }) {
       <SectionHeader
         title={reportPreviewHeading(report.total)}
         count={
-          truncation?.truncated ? <Chip>{WORDS.incomplete}</Chip> : undefined
+          truncation?.truncated ? <Chip label={WORDS.incomplete} /> : undefined
         }
         action={
           <Menu

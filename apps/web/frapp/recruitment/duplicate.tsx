@@ -13,7 +13,6 @@ import { replaceAddress } from "@/lib/address/address";
 import { Button } from "../ui/button";
 import { Dialog, DialogCancel } from "../ui/dialog";
 import { ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
-import { S } from "../ui/symbol";
 import { PressedTask } from "../ui/task-card";
 import { CompareTable } from "./compare-table";
 import { failed } from "./failed";
@@ -35,7 +34,7 @@ export function DuplicateCard({
     <>
       <PressedTask
         track="prospect: possible duplicate"
-        icon={S.possibleDuplicate}
+        icon={"possibleDuplicate"}
         title={lead}
         line={note}
         take={

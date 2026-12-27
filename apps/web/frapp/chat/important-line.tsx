@@ -8,9 +8,9 @@ import {
   type ImportantStrip,
 } from "@repo/hooks";
 import { IconButton } from "../ui/icon-button";
-import { FOCUS_CLASS } from "../ui/focus";
+import { FOCUS_CLASS } from "@repo/ui/web/focus";
 import { cn } from "../ui/cn";
-import { S } from "../ui/symbol";
+import { Symbol } from "@repo/ui/web/symbol";
 
 /**
  * "1 important message" (#4186), as today's chat shows it over a channel's
@@ -59,10 +59,7 @@ export function ImportantLine({
                 FOCUS_CLASS,
               )}
             >
-              <S.problem
-                aria-hidden="true"
-                className="fr:size-icon-small fr:shrink-0 fr:text-bad"
-              />
+              <Symbol name="problem" size="small" className="fr:text-bad" />
               <span className="fr:shrink-0 fr:font-semibold fr:text-bad">
                 {importantStripLabel(strip.total)}
               </span>
@@ -71,17 +68,14 @@ export function ImportantLine({
                 {sender ? `${sender}: ` : ""}
                 {next.excerpt}
               </span>
-              <S.arrowUp
-                aria-hidden="true"
-                className="fr:size-icon-small fr:shrink-0 fr:text-text"
-              />
+              <Symbol name="arrowUp" size="small" className="fr:text-text" />
             </button>
             <IconButton
               size="small"
               label={IMPORTANT_STRIP_DISMISS_LABEL}
               onClick={strip.dismiss}
             >
-              <S.close aria-hidden="true" />
+              <Symbol name="close" />
             </IconButton>
           </div>
         ) : null}

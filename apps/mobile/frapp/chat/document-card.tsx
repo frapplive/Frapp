@@ -5,7 +5,7 @@ import { COMPOSER_CARD_WORDS, recordMentionToken } from "@repo/validation";
 import { ChatCard } from "@repo/ui/phone/chat-card";
 import { color, space, text } from "@repo/theme/phone";
 import { CardLine, CardLink, CardTitle, CardType } from "../ui/message-card";
-import { Symbol } from "../ui/symbol";
+import { Symbol } from "@repo/ui/phone/symbol";
 import { openBodyLink } from "./open-link";
 
 /**

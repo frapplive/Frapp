@@ -4,7 +4,7 @@ import { isDrawnCard } from "@repo/chat-core/message-actions";
 import { replyPreviewText } from "@repo/chat-core/reply-preview";
 import type { ChatMessage } from "@repo/chat-core/types";
 import { MESSAGE_WORDS } from "@repo/validation";
-import { EmojiText } from "../ui/emoji";
+import { EmojiText } from "@repo/ui/web/emoji";
 import { ForwardedCard, type ForwardedFacts } from "./forwarded-card";
 import { MessageGifImage } from "./gif-image";
 import { MessageBody } from "./message-body";

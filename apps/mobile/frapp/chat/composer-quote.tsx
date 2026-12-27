@@ -11,7 +11,7 @@ import {
 } from "@repo/theme/phone";
 import { IconButton } from "../ui/button";
 import { dropParts } from "../ui/drop-foot";
-import { emojiText } from "../ui/emoji";
+import { emojiText } from "@repo/ui/phone/emoji";
 import { Face } from "../ui/face";
 
 /**

@@ -13,8 +13,8 @@ import { Header } from "../ui/header";
 import { Group, Row, GroupNote } from "../ui/row";
 import { Screen } from "../ui/screen";
 import { ErrorCard } from "../ui/states";
-import { Switch } from "../ui/switch";
-import { Symbol } from "../ui/symbol";
+import { Switch } from "@repo/ui/phone/switch";
+import { Symbol } from "@repo/ui/phone/symbol";
 import { tellAs } from "../ui/toast";
 import { FeaturePageScreen } from "./feature-page-screen";
 

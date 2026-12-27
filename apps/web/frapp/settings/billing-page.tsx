@@ -43,13 +43,13 @@ import { Group, Row } from "../ui/row";
 import { LinkButton, SectionHeader } from "../ui/section-header";
 import { Choice } from "../ui/segments";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
-import { StatusSymbol } from "../ui/status-symbol";
+import { StatusSymbol } from "@repo/ui/web/word-mark";
 import { errorToast } from "../ui/toast";
 import { CancelPlanDialog } from "./cancel-plan-dialog";
 import { BillingPlanTable } from "./billing-plan-table";
 import { RowValue } from "./notifications-page";
 import { settingMark } from "@repo/hooks/settings-search";
-import { S } from "../ui/symbol";
+import { Symbol } from "@repo/ui/web/symbol";
 
 /**
  * Settings › Chapter › Plan and billing in the new Frapp (3F10, #7452; Frapp
@@ -83,7 +83,7 @@ export function BillingPage() {
         onClick={() => setView("page")}
         className="fr:inline-flex fr:items-center"
       >
-        <S.back aria-hidden="true" className="fr:size-icon-small" />
+        <Symbol name="back" size="small" />
         {WORDS.title}
       </LinkButton>
     </div>
@@ -223,10 +223,7 @@ function FreeMonthsSection() {
 }
 
 const opens = (
-  <S.open
-    aria-hidden="true"
-    className="fr:size-icon-small fr:text-text-faint"
-  />
+  <Symbol name="open" size="small" className="fr:text-text-faint" />
 );
 
 type Plan = ReturnType<typeof usePlanBilling>;
@@ -439,10 +436,7 @@ function StripeReturnLine({ stripeReturn }: { stripeReturn: StripeReturn }) {
         role="status"
         className="fr:m-0 fr:flex fr:items-center fr:gap-2 fr:px-control-inset fr:py-3.5 fr:text-label fr:font-semibold fr:text-ok"
       >
-        <S.check
-          aria-hidden="true"
-          className="fr:size-icon-small fr:shrink-0"
-        />
+        <Symbol name="check" size="small" />
         {CHECKOUT_RETURN_WORDS.cleared}
       </p>
     );

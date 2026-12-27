@@ -4,9 +4,9 @@ import Link from "next/link";
 import { Children, type ComponentProps, type ReactNode } from "react";
 import { ClassCard } from "@repo/ui/web/class-card";
 import { cn } from "./cn";
-import { FOCUS_CLASS } from "./focus";
+import { FOCUS_CLASS } from "@repo/ui/web/focus";
 import { PAPER_CLASS } from "./paper";
-import { pressAttributes } from "./press-name";
+import { pressAttributes } from "@repo/ui/web/press-name";
 
 /** A class under the pointer (`@repo/ui`'s `ClassCard`). */
 export function PressedClassCard({

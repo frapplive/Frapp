@@ -20,9 +20,9 @@ import {
 } from "@repo/validation";
 import { useSelectChapter } from "@/lib/auth/select-chapter";
 import { cn } from "../ui/cn";
-import { FOCUS_CLASS } from "../ui/focus";
+import { FOCUS_CLASS } from "@repo/ui/web/focus";
 import { Menu, type MenuEntry } from "../ui/menu";
-import { S } from "../ui/symbol";
+import { Symbol } from "@repo/ui/web/symbol";
 import { errorToast } from "../ui/toast";
 import { ChapterMark } from "./chapter-mark";
 import { useConfirmDropUploads } from "./confirm-drop-uploads";
@@ -71,14 +71,14 @@ export function chapterMenuEntries({
       label: council
         ? COUNCIL_HOME_COPY.settings
         : SHELL_PLACE_NAMES.chapterSettings,
-      icon: <S.settings aria-hidden="true" />,
+      icon: <Symbol name="settings" />,
       onSelect: onOpenSettings,
     });
   }
   if (others.length > 0) {
     entries.push({
       label: SHELL_WORDS.switchChapter,
-      icon: <S.switchChapter aria-hidden="true" />,
+      icon: <Symbol name="switchChapter" />,
       onSelect: () => undefined,
       submenu: others.map((chapter) => ({
         label: chapter.name,
@@ -93,7 +93,7 @@ export function chapterMenuEntries({
     if (entries.length > 0) entries.push("separator");
     entries.push({
       label: START_WORDS.startCouncil,
-      icon: <S.council aria-hidden="true" />,
+      icon: <Symbol name="council" />,
       onSelect: onStartCouncil,
     });
   }
@@ -215,9 +215,10 @@ export function ChapterButton({
             >
               {mark}
               <span className={CHAPTER_NAME_CLASS}>{name}</span>
-              <S.expand
-                aria-hidden="true"
-                className="fr:size-icon-small fr:shrink-0 fr:text-text-faint"
+              <Symbol
+                name="expand"
+                size="small"
+                className="fr:text-text-faint"
               />
             </button>
           )

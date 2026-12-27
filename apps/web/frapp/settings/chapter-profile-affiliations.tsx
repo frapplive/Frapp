@@ -30,7 +30,7 @@ import { ReadNotices } from "../shell/read-notices";
 import { Button } from "../ui/button";
 import { Dialog } from "../ui/dialog";
 import { IconButton } from "../ui/icon-button";
-import { ViewOnly } from "../ui/locked";
+import { ViewOnly } from "@repo/ui/web/locked";
 import {
   OPTION_EMPTY_CLASS,
   OPTION_LIST_CLASS,
@@ -41,7 +41,7 @@ import { Popover } from "../ui/popover";
 import { Group, Row } from "../ui/row";
 import { SectionHeader } from "../ui/section-header";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
-import { S } from "../ui/symbol";
+import { Symbol } from "@repo/ui/web/symbol";
 import { tellAs, tellNoticeAs } from "../ui/toast";
 import { CouncilMatches } from "./council-matches";
 
@@ -160,7 +160,7 @@ export function SchoolAndCouncil() {
                       })
                     }
                   >
-                    <S.close aria-hidden="true" />
+                    <Symbol name="close" />
                   </IconButton>
                 );
               }
@@ -316,7 +316,7 @@ function CouncilRow({
         disabled={busy || isOffline}
         onClick={onLeave}
       >
-        <S.leave aria-hidden="true" />
+        <Symbol name="leave" />
       </IconButton>
     );
   }

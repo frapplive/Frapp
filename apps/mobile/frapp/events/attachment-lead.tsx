@@ -2,7 +2,7 @@ import type { FileKind } from "@repo/hooks/document-library";
 import type { FrappLinkKind } from "@repo/validation";
 import { FileLead } from "../resources/resource-rows";
 import { Face } from "../ui/face";
-import type { SymbolName } from "../ui/symbol";
+import type { SymbolName } from "@repo/ui/phone/symbol";
 
 /** Each kind's symbol; web's `attachment-lead.tsx` draws the same. */
 const KIND_SYMBOLS: Record<FrappLinkKind, SymbolName> = {

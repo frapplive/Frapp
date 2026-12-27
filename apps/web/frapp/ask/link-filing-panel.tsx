@@ -16,7 +16,7 @@ import {
 import { Button } from "../ui/button";
 import { Checkbox } from "../ui/checkbox";
 import { cn } from "../ui/cn";
-import { FOCUS_CLASS } from "../ui/focus";
+import { FOCUS_CLASS } from "@repo/ui/web/focus";
 import { IconButton } from "../ui/icon-button";
 import {
   OPTION_EMPTY_CLASS,
@@ -26,10 +26,10 @@ import {
   OPTION_ROW_PICKED_CLASS,
   OptionSearch,
 } from "../ui/picker";
-import { pressAttributes } from "../ui/press-name";
+import { pressAttributes } from "@repo/ui/web/press-name";
 import { Group, RadioGroup, RadioRow } from "../ui/row";
 import { ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
-import { S } from "../ui/symbol";
+import { Symbol } from "@repo/ui/web/symbol";
 
 /**
  * Add to Documents' picker, in the popover its button opens (#8555, Paul
@@ -83,9 +83,9 @@ export function LinkFilingPanel(
         className={picked ? OPTION_ROW_PICKED_CLASS : OPTION_ROW_CLASS}
       >
         {place.name === null ? (
-          <S.home aria-hidden="true" className={LEAD_CLASS} />
+          <Symbol name="home" size="regular" className="fr:text-text-muted" />
         ) : (
-          <S.folder aria-hidden="true" className={LEAD_CLASS} />
+          <Symbol name="folder" size="regular" className="fr:text-text-muted" />
         )}
         <span className="fr:min-w-0 fr:flex-1">
           <span className="fr:block fr:truncate">{place.label}</span>
@@ -95,10 +95,7 @@ export function LinkFilingPanel(
         </span>
         {picked ? (
           <>
-            <S.check
-              aria-hidden="true"
-              className="fr:size-icon-small fr:shrink-0"
-            />
+            <Symbol name="check" size="small" />
             <span className="fr:sr-only">, chosen</span>
           </>
         ) : null}
@@ -158,17 +155,18 @@ export function LinkFilingPanel(
               FOCUS_CLASS,
             )}
           >
-            <S.viewAs aria-hidden="true" className={LEAD_CLASS} />
+            <Symbol
+              name="viewAs"
+              size="regular"
+              className="fr:text-text-muted"
+            />
             <span className="fr:shrink-0 fr:font-medium">
               {ACCESS_WORDS.fileTitle}
             </span>
             <span className="fr:min-w-0 fr:flex-1 fr:truncate fr:text-right fr:text-text-muted">
               {picker.whoValue}
             </span>
-            <S.open
-              aria-hidden="true"
-              className="fr:size-icon-small fr:shrink-0 fr:text-text-muted"
-            />
+            <Symbol name="open" size="small" className="fr:text-text-muted" />
           </button>
         ) : null}
         {note ? (
@@ -181,10 +179,7 @@ export function LinkFilingPanel(
             )}
           >
             {note.warns ? (
-              <S.problem
-                aria-hidden="true"
-                className="fr:mt-0.5 fr:size-icon-small fr:shrink-0"
-              />
+              <Symbol name="problem" size="small" className="fr:mt-0.5" />
             ) : null}
             {note.text}
           </p>
@@ -206,8 +201,6 @@ export function LinkFilingPanel(
     </div>
   );
 }
-
-const LEAD_CLASS = "fr:size-icon fr:shrink-0 fr:text-text-muted";
 
 const focusStep = (step: HTMLElement | null) => step?.focus();
 
@@ -236,7 +229,7 @@ function WhoCanSee({
           track="link-filing: back"
           onClick={onBack}
         >
-          <S.back aria-hidden="true" />
+          <Symbol name="back" />
         </IconButton>
         <h3 className="fr:m-0 fr:text-label fr:font-bold">
           {ACCESS_WORDS.fileTitle}

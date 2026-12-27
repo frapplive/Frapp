@@ -24,7 +24,7 @@ import { useAskSourceOpener } from "@/lib/ask/use-ask-source-opener";
 import { color, elevation, radius, size, space, text } from "@repo/theme/phone";
 import { Crest } from "@repo/ui/phone/crest";
 import { Button, IconButton } from "../ui/button";
-import { Symbol } from "../ui/symbol";
+import { Symbol } from "@repo/ui/phone/symbol";
 import { useMayAsk } from "./ask-access";
 import { AskTurn } from "./ask-answer";
 import {

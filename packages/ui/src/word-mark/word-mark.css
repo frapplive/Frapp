@@ -1,0 +1,64 @@
+/* GENERATED from word-mark.look.ts. Don't edit: npm run looks:write -w packages/ui */
+@layer components {
+  .ui-word-mark-mark {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-word-mark-mark {
+    flex-direction: row;
+    align-items: center;
+    gap: var(--fr-spacing-1);
+    border-radius: var(--fr-radius-full);
+  }
+  .ui-word-mark-mark:where(.ui-word-mark-mark--shape-round) {
+    width: var(--fr-spacing-status-button);
+    height: var(--fr-spacing-status-button);
+    justify-content: center;
+  }
+  .ui-word-mark-mark:where(.ui-word-mark-mark--shape-worded) {
+    min-height: var(--fr-spacing-status-button);
+    padding-left: var(--fr-spacing-1);
+    padding-right: var(--fr-spacing-1);
+  }
+  .ui-word-mark-ink {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-word-mark-ink {
+    color: var(--fr-color-text-faint);
+  }
+  .ui-word-mark-ink:where(.ui-word-mark-ink--tone-quiet) {
+    color: var(--fr-color-text-muted);
+  }
+  .ui-word-mark-ink:where(.ui-word-mark-ink--tone-gold) {
+    color: var(--fr-color-house-gold);
+  }
+  .ui-word-mark-ink:where(.ui-word-mark-ink--side-rest) {
+    color: var(--fr-color-paper-ink-light-muted);
+  }
+  .ui-word-mark-ink:where(.ui-word-mark-ink--side-night) {
+    color: var(--fr-color-paper-ink-light);
+  }
+  .ui-word-mark-ink:where(.ui-word-mark-ink--side-day) {
+    color: var(--fr-color-paper-ink);
+  }
+  .ui-word-mark-label {
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-word-mark-label {
+    font-size: var(--fr-text-label);
+    line-height: var(--fr-text-label--line-height);
+    letter-spacing: var(--fr-text-label--letter-spacing);
+    font-weight: var(--fr-text-label--font-weight);
+    color: var(--fr-color-text-muted);
+  }
+  .ui-word-mark-label:where(.ui-word-mark-label--tone-gold) {
+    color: var(--fr-color-house-gold);
+  }
+}

@@ -1,7 +1,7 @@
 import { StyleSheet, Text } from "react-native";
 import { text } from "@repo/theme/phone";
 import { CONVERSATION_QUIET_INK } from "../ui/on-wash";
-import { useAccent } from "../ui/provider";
+import { useAccent } from "@repo/ui/phone/around";
 import { MessageBody } from "./message-body";
 import { CompactLead } from "./row-author";
 import { cardHidesWords, rowMarks } from "./row-marks";

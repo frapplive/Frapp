@@ -15,7 +15,7 @@ import { cn } from "../../ui/cn";
 import { IconButton } from "../../ui/icon-button";
 import { ErrorCard, Skeleton } from "../../ui/states";
 import { useScreenAwake } from "../../ui/screen-awake";
-import { S } from "../../ui/symbol";
+import { Symbol } from "@repo/ui/web/symbol";
 import { Window } from "../../ui/window";
 import { MemberMark } from "../recruitment-tables";
 
@@ -177,7 +177,7 @@ function FullScreenButton() {
         asked?.catch(() => undefined);
       }}
     >
-      {full ? <S.collapsePane /> : <S.expandPane />}
+      {full ? <Symbol name="collapsePane" /> : <Symbol name="expandPane" />}
     </IconButton>
   );
 }

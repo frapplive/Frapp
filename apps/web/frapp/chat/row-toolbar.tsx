@@ -6,7 +6,7 @@ import { MESSAGE_MENU_WORDS } from "@repo/validation";
 import { cn } from "../ui/cn";
 import { IconButton } from "../ui/icon-button";
 import { MoreMenu, type MenuEntry } from "../ui/menu";
-import { S } from "../ui/symbol";
+import { Symbol } from "@repo/ui/web/symbol";
 import { EmojiPicker } from "./emoji-picker";
 import type { RowKit } from "./row-kit";
 import { QuickReactions, reactWith } from "./row-reactions";
@@ -69,7 +69,7 @@ export function RowToolbar({
           onPick={(emoji) => reactWith(kit, message, emoji)}
           trigger={
             <IconButton label={MESSAGE_MENU_WORDS.react} size="small">
-              <S.react aria-hidden="true" />
+              <Symbol name="react" />
             </IconButton>
           }
         />
@@ -80,7 +80,7 @@ export function RowToolbar({
           size="small"
           onClick={() => kit.startReply(message)}
         >
-          <S.reply aria-hidden="true" />
+          <Symbol name="reply" />
         </IconButton>
       ) : null}
       {kit.openThread && opensThread(message) ? (
@@ -89,7 +89,7 @@ export function RowToolbar({
           size="small"
           onClick={() => kit.openThread?.(message)}
         >
-          <S.thread aria-hidden="true" />
+          <Symbol name="thread" />
         </IconButton>
       ) : null}
       {menuEntries ? (

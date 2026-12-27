@@ -9,7 +9,7 @@ import {
 import { Button } from "../../ui/button";
 import { cn } from "../../ui/cn";
 import { IconButton } from "../../ui/icon-button";
-import { S } from "../../ui/symbol";
+import { Symbol } from "@repo/ui/web/symbol";
 import { useOwnUndoKey } from "../../ui/toast";
 
 /** Where each corner's handle sits on a selected box, and its cursor. */
@@ -64,7 +64,7 @@ export function BoxEditor(props: BoxEditorProps) {
           disabled={page <= 1}
           onClick={() => goTo(page - 1)}
         >
-          <S.back aria-hidden="true" />
+          <Symbol name="back" />
         </IconButton>
         <span className="fr:text-center fr:text-label fr:tabular-nums">
           {W.pageOf(page, pageCount)}
@@ -75,11 +75,11 @@ export function BoxEditor(props: BoxEditorProps) {
           disabled={page >= pageCount}
           onClick={() => goTo(page + 1)}
         >
-          <S.open aria-hidden="true" />
+          <Symbol name="open" />
         </IconButton>
         <div className="fr:ml-auto fr:flex fr:flex-wrap fr:items-center fr:gap-1">
           <Button size="small" variant="quiet" onClick={undo}>
-            <S.undo aria-hidden="true" className="fr:size-icon-small" />
+            <Symbol name="undo" size="small" />
             {W.undo}
           </Button>
           <Button
@@ -88,7 +88,7 @@ export function BoxEditor(props: BoxEditorProps) {
             disabled={selected === null}
             onClick={deleteSelected}
           >
-            <S.delete aria-hidden="true" className="fr:size-icon-small" />
+            <Symbol name="delete" size="small" />
             {W.deleteBox}
           </Button>
           {pageCount > 1 ? (
@@ -98,7 +98,7 @@ export function BoxEditor(props: BoxEditorProps) {
               disabled={pageBoxes.length === 0}
               onClick={copyToAllPages}
             >
-              <S.copy aria-hidden="true" className="fr:size-icon-small" />
+              <Symbol name="copy" size="small" />
               {W.copyBoxes}
             </Button>
           ) : null}

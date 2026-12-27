@@ -30,11 +30,11 @@ import { Figures } from "@repo/ui/web/figures";
 import { useChapterModules } from "../chat/chapter-modules";
 import { MemberRolesDialog } from "../directory/member-roles";
 import { FactBars, FactRow, Facts } from "../ui/fact-row";
-import { FOCUS_INSIDE_CLASS } from "../ui/focus";
+import { FOCUS_INSIDE_CLASS } from "@repo/ui/web/focus";
 import { type MenuEntry } from "../ui/menu";
 import { Pane, PaneBody } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
-import { pressAttributes } from "../ui/press-name";
+import { pressAttributes } from "@repo/ui/web/press-name";
 import { EmptyLine, Skeleton } from "../ui/states";
 import { useOwnStatus } from "../shell/own-status";
 import { cn } from "../ui/cn";
@@ -51,7 +51,7 @@ import { StatusDialog } from "./status-dialog";
 import { usePointWords } from "@repo/hooks/use-point-words";
 import { useHasOwnProfileDraft } from "@repo/hooks/use-own-profile-form";
 import { pointsTitle } from "@repo/validation";
-import { S } from "../ui/symbol";
+import { Symbol } from "@repo/ui/web/symbol";
 
 /**
  * Your own Profile (#9149), opened beside the Directory at `/profile`, where
@@ -223,19 +223,19 @@ export function ProfilePane({
   const settings: MenuEntry[] = [
     {
       label: WORDS.editProfile,
-      icon: <S.edit />,
+      icon: <Symbol name="edit" />,
       onSelect: () => setEditing({ focus: null }),
     },
     {
       label: WORDS.setStatus,
-      icon: <S.status />,
+      icon: <Symbol name="status" />,
       onSelect: () => setAsking("status"),
     },
     ...(pickable.roles.length > 0
       ? [
           {
             label: WORDS.pickRoles,
-            icon: <S.roles />,
+            icon: <Symbol name="roles" />,
             onSelect: () => setAsking("pick"),
           },
         ]

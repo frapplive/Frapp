@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 import { Dialog } from "./dialog";
 import { ContextMenu, MoreMenu, moreEntry } from "./menu";
 import { Popover } from "./popover";
-import { S } from "./symbol";
+import { Symbol } from "@repo/ui/web/symbol";
 import { TimeField } from "./time-field";
 import { Viewer } from "./viewer";
 
@@ -57,11 +57,19 @@ describe("a float's layer", () => {
       <Viewer open onClose={vi.fn()} label="Budget.pdf">
         <MoreMenu
           label="More for Budget.pdf"
-          entries={[{ label: "Rename", icon: <S.edit />, onSelect: vi.fn() }]}
+          entries={[
+            {
+              label: "Rename",
+              icon: <Symbol name="edit" />,
+              onSelect: vi.fn(),
+            },
+          ]}
         />
       </Viewer>,
     );
-    await user.click(screen.getByRole("button", { name: "More for Budget.pdf" }));
+    await user.click(
+      screen.getByRole("button", { name: "More for Budget.pdf" }),
+    );
     const menu = await screen.findByRole("menu");
     expect(menu).toHaveClass("fr:z-dialog");
   });
@@ -73,7 +81,13 @@ describe("a float's layer", () => {
         <ContextMenu
           label="More for Treasurer"
           entries={[
-            moreEntry([{ label: "Rename", icon: <S.edit />, onSelect: vi.fn() }]),
+            moreEntry([
+              {
+                label: "Rename",
+                icon: <Symbol name="edit" />,
+                onSelect: vi.fn(),
+              },
+            ]),
           ]}
         >
           <div>Treasurer</div>

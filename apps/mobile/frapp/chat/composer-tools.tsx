@@ -16,7 +16,7 @@ import { DictationMic } from "../ui/dictation";
 import { FieldPlus, useMenuOverKeyboard } from "../ui/field-plus";
 import { Menu, type MenuEntry } from "../ui/menu";
 import { SendButton } from "../ui/send-button";
-import type { SymbolName } from "../ui/symbol";
+import type { SymbolName } from "@repo/ui/phone/symbol";
 import { DICTATION_COPY } from "@/lib/dictation/dictation-words";
 import type { ComposerAttach } from "./composer-attach";
 import { GifPicker } from "./gif-picker";

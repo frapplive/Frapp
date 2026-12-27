@@ -31,15 +31,15 @@ import { usePaidWriteHold } from "../chat/chapter-modules";
 import { InviteDialog } from "../directory/invite-dialog";
 import { Button } from "../ui/button";
 import { cn } from "../ui/cn";
-import { FOCUS_CLASS } from "../ui/focus";
+import { FOCUS_CLASS } from "@repo/ui/web/focus";
 import { Menu } from "../ui/menu";
 import { Pane, PaneBody } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
 import { PAPER_CLASS } from "../ui/paper";
-import { pressAttributes } from "../ui/press-name";
+import { pressAttributes } from "@repo/ui/web/press-name";
 import { SectionHeader } from "../ui/section-header";
 import { ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
-import { S } from "../ui/symbol";
+import { Symbol } from "@repo/ui/web/symbol";
 import { DuplicateCard } from "./duplicate";
 import { RUSH_SAYS } from "./failed";
 import { LogContact } from "./prospect-contact";
@@ -49,15 +49,15 @@ import { ProspectHistory } from "./prospect-history";
 import { NoteField, Notes } from "./prospect-notes";
 
 const ACTION_ICONS: Record<RushProspectActionKind, ReactNode> = {
-  bidGiven: <S.recruitment aria-hidden="true" />,
-  bidNotGiven: <S.undo aria-hidden="true" />,
-  saidNo: <S.close aria-hidden="true" />,
-  joined: <S.check aria-hidden="true" />,
-  notJoined: <S.undo aria-hidden="true" />,
-  invite: <S.invite aria-hidden="true" />,
-  close: <S.done aria-hidden="true" />,
-  reopen: <S.retry aria-hidden="true" />,
-  move: <S.goTo aria-hidden="true" />,
+  bidGiven: <Symbol name="recruitment" />,
+  bidNotGiven: <Symbol name="undo" />,
+  saidNo: <Symbol name="close" />,
+  joined: <Symbol name="check" />,
+  notJoined: <Symbol name="undo" />,
+  invite: <Symbol name="invite" />,
+  close: <Symbol name="done" />,
+  reopen: <Symbol name="retry" />,
+  move: <Symbol name="goTo" />,
 };
 
 /** The main actions whose symbol alone doesn't say what they do. */
@@ -204,9 +204,7 @@ function ProspectOnTop({
       track={
         track && {
           ...track,
-          mark: canMove ? (
-            <S.expand aria-hidden="true" className="fr:size-icon-small" />
-          ) : null,
+          mark: canMove ? <Symbol name="expand" size="small" /> : null,
           around: canMove
             ? (drawn) => (
                 <Menu

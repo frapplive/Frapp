@@ -9,9 +9,9 @@ import {
   space,
 } from "@repo/theme/phone";
 import { DayTicket } from "@repo/ui/phone/day-ticket";
-import { emojiText } from "./emoji";
+import { emojiText } from "@repo/ui/phone/emoji";
 import { type MenuEntry, MoreMenu, useThingMenu } from "./menu";
-import { pressTag } from "./press-name";
+import { pressTag } from "@repo/ui/phone/press-name";
 import { type CardTake, TakePress } from "./task-card";
 
 /**

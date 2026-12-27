@@ -3,7 +3,7 @@
 import { useCouncilMatches } from "@repo/hooks/use-council-officers";
 import { COUNCIL_OFFICERS_WORDS as WORDS } from "@repo/validation";
 import { useNetwork } from "@/lib/providers/network-provider";
-import { ViewOnly } from "../ui/locked";
+import { ViewOnly } from "@repo/ui/web/locked";
 import { MultiPicker } from "../ui/picker";
 import { Group, Row } from "../ui/row";
 import { SectionHeader } from "../ui/section-header";

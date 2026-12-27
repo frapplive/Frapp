@@ -39,7 +39,7 @@ import { acceptAttribute, documentWebHref } from "@repo/validation";
 import { SendInChatPicker } from "../chat/send-in-chat-picker";
 import type { MenuEntry } from "../ui/menu";
 import { toastLine } from "../root/toast-bridge";
-import { S } from "../ui/symbol";
+import { Symbol } from "@repo/ui/web/symbol";
 import { errorToast, toast } from "../ui/toast";
 import { copyPageLink, useDownloadFile } from "./file-jobs";
 import { ResourceDetails } from "./resource-details";
@@ -58,15 +58,14 @@ function menuEntries(
   act: (action: ResourceMenuAction) => void,
 ): MenuEntry[] {
   return resourceMenuEntries(rows, act, (row, onSelect) => {
-    const Icon = S[RESOURCE_MENU_SYMBOLS[row.action]];
     return {
       label: row.label,
       track: `Resource menu: ${row.action}`,
-      icon: <Icon />,
+      icon: <Symbol name={RESOURCE_MENU_SYMBOLS[row.action]} />,
       onSelect,
       trailing:
         row.action === "open-in-drive" || row.action === "rename-in-drive" ? (
-          <S.opens aria-hidden />
+          <Symbol name="opens" />
         ) : undefined,
       danger: row.destructive,
     };

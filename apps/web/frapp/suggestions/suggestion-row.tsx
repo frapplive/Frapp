@@ -11,10 +11,10 @@ import {
   type SuggestionCard,
 } from "@repo/validation";
 import { cn } from "../ui/cn";
-import { EmojiText } from "../ui/emoji";
+import { EmojiText } from "@repo/ui/web/emoji";
 import type { MenuEntry } from "../ui/menu";
 import { Row } from "../ui/row";
-import { S } from "../ui/symbol";
+import { Symbol } from "@repo/ui/web/symbol";
 import { FrappFace, StateSymbol, UpvoterFaces, UpvoteTile } from "./parts";
 
 /**
@@ -46,7 +46,7 @@ export function SuggestionRow({
         !tight && "fr:w-10",
       )}
     >
-      <S.thread className="fr:size-icon-small fr:shrink-0" />
+      <Symbol name="thread" size="small" />
       {card.comments.toLocaleString("en-US")}
     </span>
   );
@@ -74,7 +74,7 @@ export function SuggestionRow({
       onOpen={onOpen}
       trailing={
         tight ? undefined : (
-          <div data-marks="" className="fr:flex fr:items-center fr:gap-3">
+          <div className="fr:flex fr:items-center fr:gap-3">
             <StateSymbol state={card.state} />
             {card.upvote_chapters === null ? (
               <UpvoterFaces card={card} counted />

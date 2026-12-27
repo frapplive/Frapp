@@ -17,9 +17,9 @@ import {
 import { isDirectChannel, SIDE_PANE_WORDS } from "@repo/validation";
 import { channelPath } from "../shell/places";
 import { color, radius, size, space, text } from "@repo/theme/phone";
-import { Chip } from "../ui/chip";
+import { Chip } from "@repo/ui/phone/chip";
 import { DateField } from "../ui/date-field";
-import { emojiText } from "../ui/emoji";
+import { emojiText } from "@repo/ui/phone/emoji";
 import { EmptyPlace } from "../ui/empty-place";
 import { Face } from "../ui/face";
 import { Header } from "../ui/header";

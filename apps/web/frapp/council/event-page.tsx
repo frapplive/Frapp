@@ -39,12 +39,12 @@ import { Face } from "../ui/face";
 import { MoreMenu, type MenuEntry } from "../ui/menu";
 import { Pane, PaneBody } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
-import { ProgressBar } from "../ui/progress";
+import { ProgressBar } from "@repo/ui/web/progress";
 import { Group, Row } from "../ui/row";
 import { SectionHeader } from "../ui/section-header";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
-import { StatusSymbol } from "../ui/status-symbol";
-import { S } from "../ui/symbol";
+import { StatusSymbol } from "@repo/ui/web/word-mark";
+import { Symbol } from "@repo/ui/web/symbol";
 import { errorToast, tellAs } from "../ui/toast";
 import { CouncilCheckInButton } from "./event-check-in";
 import { MemberMark } from "./recruitment-tables";
@@ -121,19 +121,19 @@ export function CouncilEventPane({
       ? [
           {
             label: WORDS.download,
-            icon: <S.download />,
+            icon: <Symbol name="download" />,
             onSelect: download,
           },
         ]
       : [];
   const more: MenuEntry[] = manage
     ? [
-        { label: WORDS.edit, icon: <S.edit />, onSelect: onEdit },
+        { label: WORDS.edit, icon: <Symbol name="edit" />, onSelect: onEdit },
         ...downloads,
         "separator",
         {
           label: WORDS.delete,
-          icon: <S.delete />,
+          icon: <Symbol name="delete" />,
           danger: true,
           onSelect: () => setDeleting(true),
         },
@@ -156,7 +156,7 @@ export function CouncilEventPane({
           ) : names && event.people > 0 ? (
             <Button
               variant="main"
-              glyph={<S.download aria-hidden="true" />}
+              glyph={<Symbol name="download" />}
               pending={actions.downloading}
               onClick={download}
             >
@@ -241,10 +241,9 @@ function Headline({ words, share }: { words: string; share: number | null }) {
         {words}
       </p>
       {share === null ? null : (
-        <ProgressBar
-          share={share}
-          className="fr:min-w-time-column fr:max-w-popover fr:flex-1"
-        />
+        <span className="fr:block fr:max-w-popover fr:min-w-time-column fr:flex-1">
+          <ProgressBar share={share} />
+        </span>
       )}
     </div>
   );
@@ -288,11 +287,12 @@ function Count({
   return (
     <span className="fr:flex fr:items-center fr:gap-3">
       {bar && standing !== null && standing !== "full" ? (
-        <ProgressBar
-          share={councilShare(count)}
-          fillClass={short ? "fr:bg-warn" : undefined}
-          className="fr:w-time-column fr:max-narrow:hidden"
-        />
+        <span className="fr:block fr:w-time-column fr:max-narrow:hidden">
+          <ProgressBar
+            share={councilShare(count)}
+            tone={short ? "late" : undefined}
+          />
+        </span>
       ) : null}
       <span
         className={cn(
@@ -477,7 +477,7 @@ function PersonRow({
     ? [
         {
           label: WORDS.removeName,
-          icon: <S.close />,
+          icon: <Symbol name="close" />,
           danger: true,
           onSelect: onRemove,
         },

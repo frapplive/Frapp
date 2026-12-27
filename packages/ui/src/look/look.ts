@@ -6,6 +6,7 @@ import type {
   TicketColour,
 } from "@repo/theme/paper";
 import type {
+  AccentRole,
   color,
   eventTypeColor,
   FontWeightToken,
@@ -37,6 +38,8 @@ import type {
 
 export type Colour =
   | keyof typeof color
+  /** The chapter's own. On the phone its drawing reads the look with `chapterLook`. */
+  | `accent.${AccentRole}`
   | `event.${keyof typeof eventTypeColor}`
   | `paper.${keyof typeof paper}`
   | `dot.${TicketColour}`
@@ -88,13 +91,15 @@ export type Style = {
   fill?: Colour;
   stroke?: Colour;
   borderColor?: Colour;
-  /** The thinnest line a screen draws. */
-  borderWidth?: "hair";
+  /**
+   * "hair": the thinnest line a screen draws. "line": the edge that is all
+   * there is of a thing. "pen": one drawn to write on.
+   */
+  borderWidth?: "hair" | "line" | "pen";
   /** One side's line alone: a rule under a row, or between two tabs. */
   borderTopWidth?: "hair";
   borderLeftWidth?: "hair";
   borderRightWidth?: "hair";
-  /** "pen": a line drawn to write on. */
   borderBottomWidth?: "hair" | "pen";
   borderRadius?: Radius;
   /** The corners of one side, for a part that meets another. */

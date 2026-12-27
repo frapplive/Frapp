@@ -5,8 +5,8 @@ import type { CoverFocus } from "@repo/hooks";
 import { coverPosition } from "@repo/hooks/album-look";
 import { blurStyle, smallCopyStyle, usePhotoSource } from "@/lib/photo-image";
 import { cn } from "../ui/cn";
-import { FOCUS_CLASS } from "../ui/focus";
-import { S } from "../ui/symbol";
+import { FOCUS_CLASS } from "@repo/ui/web/focus";
+import { Symbol } from "@repo/ui/web/symbol";
 
 /** What is drawn of a stored photo: its URLs and its ThumbHash. */
 export interface PhotoImage {
@@ -127,7 +127,7 @@ export function AddPhotoSquare({
         FOCUS_CLASS,
       )}
     >
-      <S.plus aria-hidden="true" className="fr:size-icon" />
+      <Symbol name="plus" size="regular" />
       {label}
     </button>
   );

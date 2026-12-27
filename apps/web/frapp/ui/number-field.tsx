@@ -8,7 +8,7 @@ import {
   FIELD_LINE_CLASS,
   FIELD_REST_CLASS,
 } from "./filled-field";
-import { useFieldControl } from "./field";
+import { useFieldControl } from "@repo/ui/web/field-control";
 
 /**
  * A whole number typed in place (#7573): a small right-aligned box at a

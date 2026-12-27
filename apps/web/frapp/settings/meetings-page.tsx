@@ -10,8 +10,8 @@ import {
 import { useNetwork } from "@/lib/providers/network-provider";
 import { Group, Row } from "../ui/row";
 import { ErrorCard, SkeletonRow } from "../ui/states";
-import { Switch } from "../ui/switch";
-import { S } from "../ui/symbol";
+import { Switch } from "@repo/ui/web/switch";
+import { Symbol } from "@repo/ui/web/symbol";
 import { tellAs } from "../ui/toast";
 import { FeaturePage, type OpenFeatureView } from "./feature-page";
 import { RowValue } from "./notifications-page";
@@ -52,10 +52,7 @@ function SectionsRow({ open }: { open: OpenFeatureView }) {
         trailing={
           <>
             {sections.count ? <RowValue>{sections.count}</RowValue> : null}
-            <S.open
-              aria-hidden="true"
-              className="fr:size-icon-small fr:text-text-faint"
-            />
+            <Symbol name="open" size="small" className="fr:text-text-faint" />
           </>
         }
       />

@@ -14,13 +14,13 @@ import {
   type SetupLineKey,
 } from "@repo/validation";
 import { cn } from "../ui/cn";
-import { EmojiText } from "../ui/emoji";
+import { EmojiText } from "@repo/ui/web/emoji";
 import { Pane, PaneBody } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
-import { ProgressParts } from "../ui/progress";
+import { ProgressSteps } from "@repo/ui/web/progress";
 import { Group, Row } from "../ui/row";
 import { ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
-import { S } from "../ui/symbol";
+import { Symbol } from "@repo/ui/web/symbol";
 import { CHAT_PATH, newIntentPath, PAGE_PATHS, PLACE_PATHS } from "./pages";
 import { useHideSetupEntry } from "./setup-row";
 
@@ -76,7 +76,7 @@ export function SetupPage() {
                 <p className="fr:m-0 fr:mb-2 fr:text-meta fr:text-text-muted">
                   {setup.list.progress}
                 </p>
-                <ProgressParts
+                <ProgressSteps
                   done={setup.list.done}
                   total={setup.list.total}
                 />
@@ -123,10 +123,7 @@ function SetupLine({ row }: { row: SetupRow }) {
         row.meta,
       ].join(", ")}
       trailing={
-        <S.open
-          aria-hidden="true"
-          className="fr:size-icon-small fr:text-text-faint"
-        />
+        <Symbol name="open" size="small" className="fr:text-text-faint" />
       }
       href={OPENS[row.key]}
     />
@@ -145,10 +142,7 @@ function LineMark({ done }: { done: boolean }) {
       )}
     >
       {done ? (
-        <S.check
-          strokeWidth={3}
-          className="fr:size-icon-small fr:text-ground"
-        />
+        <Symbol name="check" size="small" className="fr:text-ground" />
       ) : null}
     </span>
   );

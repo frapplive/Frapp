@@ -33,10 +33,10 @@ import { chatDeepLink } from "@/lib/chat/chat-links";
 import { FrappFace } from "../suggestions/parts";
 import { Button } from "../ui/button";
 import { cn } from "../ui/cn";
-import { EmojiText } from "../ui/emoji";
+import { EmojiText } from "@repo/ui/web/emoji";
 import { EmptyPlace } from "../ui/empty-place";
 import { Face } from "../ui/face";
-import { FOCUS_CLASS } from "../ui/focus";
+import { FOCUS_CLASS } from "@repo/ui/web/focus";
 import { IconButton } from "../ui/icon-button";
 import { Popover } from "../ui/popover";
 import { LinkButton } from "../ui/section-header";
@@ -69,7 +69,7 @@ import {
   settingsPageById,
   settingsPagePath,
 } from "@repo/hooks/settings-pages";
-import { S, type SymbolIcon } from "../ui/symbol";
+import { Symbol, type SymbolName } from "@repo/ui/web/symbol";
 
 /** Chapter › Chat's report queue in the Settings window (3F7, #7449). */
 const REPORT_QUEUE_PATH = oldSettingsWebPath({
@@ -250,28 +250,28 @@ export function openEntry(
  */
 const NOTICE_SYMBOLS: Record<
   Exclude<NotificationNoticeGlyph, "frapp">,
-  SymbolIcon
+  SymbolName
 > = {
-  tasks: S.done,
-  events: S.calendar,
-  billing: S.billing,
-  points: S.points,
-  service: S.hours,
-  reports: S.poll,
-  folder: S.folder,
-  activity: S.activity,
-  announcement: S.announcement,
-  vote: S.vote,
-  recruitment: S.recruitment,
-  council: S.council,
-  notifications: S.notifications,
+  tasks: "done",
+  events: "calendar",
+  billing: "billing",
+  points: "points",
+  service: "hours",
+  reports: "poll",
+  folder: "folder",
+  activity: "activity",
+  announcement: "announcement",
+  vote: "vote",
+  recruitment: "recruitment",
+  council: "council",
+  notifications: "notifications",
 };
 
 /** Web's symbol for each badge glyph (`notificationBadgeLook`). */
-const BADGE_SYMBOLS: Record<NotificationBadgeGlyph, SymbolIcon> = {
-  direct: S.messages,
-  chat: S.chat,
-  announcement: S.announcement,
+const BADGE_SYMBOLS: Record<NotificationBadgeGlyph, SymbolName> = {
+  direct: "messages",
+  chat: "chat",
+  announcement: "announcement",
 };
 
 /** What a person's face wears on its corner for a kind, or nothing. */
@@ -279,9 +279,9 @@ function kindBadge(kind: NotificationKind): ReactNode {
   const badge = notificationBadgeLook(kind);
   if (!badge) return null;
   if ("mark" in badge) return badge.mark;
-  const Glyph = BADGE_SYMBOLS[badge.glyph];
+  const glyph = BADGE_SYMBOLS[badge.glyph];
   // Sized to the badge's caption type, as the typed marks are.
-  return <Glyph size="1em" />;
+  return <Symbol name={glyph} size="badge" />;
 }
 
 const FILTER_BASE_CLASS =
@@ -357,7 +357,7 @@ export function Bell({ onNavigate }: { onNavigate: (path: string) => void }) {
             title,
             fromFrapp ? SUGGESTION_WORDS.frapp : (person?.name ?? null),
           );
-          const Symbol = fromFrapp ? null : NOTICE_SYMBOLS[glyph];
+          const symbol = fromFrapp ? null : NOTICE_SYMBOLS[glyph];
           // A row read from here stays a button until the panel closes, so
           // the focus a keyboard press left on it isn't dropped to the page.
           const pressable =
@@ -378,9 +378,9 @@ export function Bell({ onNavigate }: { onNavigate: (path: string) => void }) {
                     size="medium"
                     badge={kindBadge(item.kind)}
                   />
-                ) : Symbol ? (
+                ) : symbol ? (
                   <Face name={null} shape="notice" size="medium">
-                    <Symbol aria-hidden="true" className="fr:size-icon-small" />
+                    <Symbol name={symbol} size="small" />
                   </Face>
                 ) : (
                   <FrappFace size="medium" />
@@ -459,7 +459,7 @@ export function Bell({ onNavigate }: { onNavigate: (path: string) => void }) {
           aria-pressed={open}
           className="fr:relative"
         >
-          <S.notifications aria-hidden="true" />
+          <Symbol name="notifications" />
           {unreadCount > 0 ? (
             <UnreadDot className="fr:absolute fr:top-1.5 fr:right-1.5 fr:outline-2 fr:outline-float" />
           ) : null}

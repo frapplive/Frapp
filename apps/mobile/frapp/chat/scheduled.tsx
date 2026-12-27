@@ -29,7 +29,7 @@ import { Field, TextArea } from "../ui/field";
 import { type MenuEntry, menuParts } from "../ui/menu-rows";
 import { Group, Row } from "../ui/row";
 import { Sheet } from "../ui/sheet";
-import { Symbol } from "../ui/symbol";
+import { Symbol } from "@repo/ui/phone/symbol";
 import { WhenFields, whenStyles } from "../ui/when-menu";
 import { dismissToast, errorToast, toast } from "../ui/toast";
 import { webAppOrigin } from "@/lib/onboarding/chapter-wizard/invite-link";

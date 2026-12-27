@@ -43,7 +43,7 @@ import { Pane, paneEdgeClass } from "../ui/pane";
 import { paneEscape } from "../ui/pane-escape";
 import { PaneBack, PaneHeader } from "../ui/pane-header";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonWords } from "../ui/states";
-import { S } from "../ui/symbol";
+import { Symbol } from "@repo/ui/web/symbol";
 import { AskTurn } from "./ask-answer";
 import { FORM_IN_CARD } from "./ask-card";
 import { ASK_COLUMN_CLASS } from "./ask-column";
@@ -202,7 +202,7 @@ export function AskThreadPane({
         action={
           <>
             <IconButton label={ASK_THREADS_COPY.title} onClick={onAllThreads}>
-              <S.history aria-hidden="true" />
+              <Symbol name="history" />
             </IconButton>
             {/* Nothing to start over from before the first question (R11Start). */}
             {starting ? null : <NewThreadButton onClick={onNew} />}
@@ -335,7 +335,7 @@ const LIGHT_CLASSES: Record<AskLight, string> = {
 export function NewThreadButton({ onClick }: { onClick: () => void }) {
   return (
     <IconButton label={ASK_COPY.new_thread} onClick={onClick}>
-      <S.compose aria-hidden="true" />
+      <Symbol name="compose" />
     </IconButton>
   );
 }

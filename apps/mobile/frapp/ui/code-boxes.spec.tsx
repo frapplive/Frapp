@@ -7,7 +7,7 @@ vi.mock("@repo/hooks", () => ({ useChapterAccent: () => null }));
 
 import { color } from "@repo/theme/phone";
 import { CodeBoxes, ONE_TIME_CODE_AUTOFILL } from "./code-boxes";
-import { OnHouseProvider } from "./on-house";
+import { OnHouseProvider } from "@repo/ui/phone/stands-on";
 import { FrappUi } from "./provider";
 import { flatStyle } from "@/test/flat-style";
 

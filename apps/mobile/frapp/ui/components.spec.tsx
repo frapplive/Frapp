@@ -35,8 +35,6 @@ import {
   CONTROL_WORDS,
   ERROR_CARD_WORDS,
   nothingMatchesLine,
-  STATUS_SYMBOLS,
-  STATUS_WORDS,
   UNSAVED_CHANGES_WORDS,
 } from "@repo/validation";
 import { errorCopy } from "@repo/hooks/error-copy";
@@ -55,7 +53,7 @@ import {
 } from "@repo/theme/phone";
 import { AnswerPills } from "@/frapp/ui/answer-pills";
 import { Button, IconButton } from "@/frapp/ui/button";
-import { Chip } from "@/frapp/ui/chip";
+import { Chip } from "@repo/ui/phone/chip";
 import { Beside, besidePosition } from "@/frapp/ui/beside";
 import { DateField, formatTimeLabel, TimeField } from "@/frapp/ui/date-field";
 import { Dialog } from "@/frapp/ui/dialog";
@@ -67,7 +65,6 @@ import { Glass } from "@/frapp/ui/glass";
 import { Picture } from "@repo/ui/phone/drawing";
 import { Header } from "@/frapp/ui/header";
 import { HeaderMarks } from "@/frapp/ui/header-marks";
-import { wordPosition } from "@/frapp/ui/hover-word";
 import { LongPress, Menu, MoreMenu } from "@/frapp/ui/menu";
 import {
   matchingOptions,
@@ -75,7 +72,6 @@ import {
   Picker,
   PICKER_SEARCH_PAST,
 } from "@/frapp/ui/picker";
-import { ProgressBar } from "@/frapp/ui/progress";
 import { FrappUi } from "@/frapp/ui/provider";
 import { PickerRow } from "@/frapp/ui/picker-row";
 import { Group, RadioGroup, RadioPicture, RadioRow, Row } from "@/frapp/ui/row";
@@ -85,8 +81,8 @@ import { Choice } from "@/frapp/ui/segments";
 import { ViewSections, ViewWord } from "@/frapp/ui/view-word";
 import { Sheet } from "@/frapp/ui/sheet";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "@/frapp/ui/states";
-import { StatusSymbol } from "@/frapp/ui/status-symbol";
-import { Switch } from "@/frapp/ui/switch";
+import { StatusSymbol } from "@repo/ui/phone/word-mark";
+import { Switch } from "@repo/ui/phone/switch";
 import { dismissToast, errorToast, toast, Toaster } from "@/frapp/ui/toast";
 import { DraftRestored } from "@/frapp/ui/unsaved-guard";
 import { drawnSymbol, drawnSymbols } from "@/test/symbols";
@@ -153,29 +149,6 @@ afterEach(() => {
 });
 
 describe("a status symbol", () => {
-  it("draws each status its own glyph, but late: that is waiting's yellow clock", async () => {
-    await draw(
-      <>
-        {STATUS_SYMBOLS.map((status) => (
-          <StatusSymbol key={status} status={status} />
-        ))}
-      </>,
-    );
-    const glyphs = STATUS_SYMBOLS.map((status) => {
-      const symbol = drawnSymbol(pressable(STATUS_WORDS[status]));
-      return [symbol.name, symbol.color];
-    });
-    expect(glyphs).toEqual([
-      ["done", color.ok],
-      ["waiting", color.warn],
-      ["waiting", color.warn],
-      ["excused", color.textFaint],
-      ["absent", color.bad],
-      ["possibleDuplicate", color.warn],
-    ]);
-    expect(new Set(glyphs.map(([name]) => name)).size).toBe(5);
-  });
-
   it("is named by its word, and a tap shows the word and reads it out", async () => {
     vi.useFakeTimers();
     await draw(
@@ -206,34 +179,6 @@ describe("a status symbol", () => {
       vi.advanceTimersByTime(6000);
     });
     expect(texts()).not.toContain("Waiting for approval");
-  });
-
-  it("puts its word over the control, or under it when there is no room above", () => {
-    const frame = { width: 402, height: 874 };
-    const inset = { top: 60, side: 14, gap: 8 };
-    const bubble = { width: 160, height: 40 };
-    expect(
-      wordPosition(
-        { x: 300, y: 400, width: 28, height: 28 },
-        bubble,
-        frame,
-        inset,
-      ),
-    ).toEqual({
-      left: 402 - 14 - 160,
-      top: 400 - 8 - 40,
-      below: false,
-      // The control's centre, measured from the label's left edge.
-      arrow: 314 - (402 - 14 - 160),
-    });
-    expect(
-      wordPosition(
-        { x: 20, y: 70, width: 28, height: 28 },
-        bubble,
-        frame,
-        inset,
-      ),
-    ).toEqual({ left: 14, top: 70 + 28 + 8, below: true, arrow: 34 - 14 });
   });
 });
 
@@ -1124,44 +1069,6 @@ describe("an answer in pills (#7674)", () => {
             .props[PHONE_PRESS_NAME_PROP],
       ),
     ).toEqual(["Bid vote: answer", "Bid vote: answer"]);
-  });
-});
-
-describe("a bar", () => {
-  const drawnFill = () =>
-    flatStyle(
-      tree!.root.find(
-        (node) => typeof node.type === "string" && node.props.testID === "bar",
-      ).props.style,
-    );
-
-  it("fills its share, and never past either end", async () => {
-    for (const [share, width] of [
-      [0.25, "25%"],
-      [1.5, "100%"],
-      [-1, "0%"],
-    ] as const) {
-      await draw(<ProgressBar testID="bar" share={share} />);
-      expect(drawnFill().width).toBe(width);
-    }
-  });
-
-  it("draws a second share after the first, and none for nothing (#9181)", async () => {
-    const widths = async (share: number, then: number) => {
-      await draw(
-        <ProgressBar
-          testID="bar"
-          share={share}
-          then={{ share: then, fill: color.warn }}
-        />,
-      );
-      return tree!.root
-        .findAll((node) => typeof node.type === "string")
-        .map((node) => flatStyle(node.props.style ?? {}).width)
-        .filter((width) => typeof width === "string" && width.endsWith("%"));
-    };
-    expect(await widths(0.5, 0.25)).toEqual(["50%", "25%"]);
-    expect(await widths(0.5, 0)).toEqual(["50%"]);
   });
 });
 

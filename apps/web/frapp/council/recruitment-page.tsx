@@ -40,7 +40,7 @@ import { Pane, PaneBody } from "../ui/pane";
 import { FilterButton, NewButton, PaneHeader } from "../ui/pane-header";
 import { ViewSwitch } from "../ui/segments";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
-import { S } from "../ui/symbol";
+import { Symbol } from "@repo/ui/web/symbol";
 import { CouncilFormPage } from "./form-page";
 import { CouncilCompareDialog, SeasonDialog } from "./recruitment-dialogs";
 import { CandidatePane, ChapterPane } from "./recruitment-panes";
@@ -250,14 +250,14 @@ export function CouncilRecruitmentPage() {
     if (!open) {
       more.push({
         label: COUNCIL_FORM_WORDS.title,
-        icon: <S.qrCode />,
+        icon: <Symbol name="qrCode" />,
         onSelect: openForm,
       });
     }
     if (canDownload && !ended) {
       more.push({
         label: WORDS.download,
-        icon: <S.download />,
+        icon: <Symbol name="download" />,
         onSelect: download,
       });
     }
@@ -265,22 +265,26 @@ export function CouncilRecruitmentPage() {
       more.push(
         {
           label: WORDS.editSeason,
-          icon: <S.edit />,
+          icon: <Symbol name="edit" />,
           onSelect: () => setEditing(season),
         },
-        { label: WORDS.newSeason, icon: <S.plus />, onSelect: newSeason },
+        {
+          label: WORDS.newSeason,
+          icon: <Symbol name="plus" />,
+          onSelect: newSeason,
+        },
       );
     }
   }
   if (allowed && seasons.length > 1) {
     more.push({
       label: WORDS.seasons,
-      icon: <S.calendar />,
+      icon: <Symbol name="calendar" />,
       onSelect: () => undefined,
       submenu: seasons.map((each) => ({
         label: each.term,
         track: "council-recruitment: season",
-        icon: <S.calendar />,
+        icon: <Symbol name="calendar" />,
         checked: each.term === (season?.term ?? term),
         onSelect: () => showSeason(each.term),
       })),
@@ -457,7 +461,7 @@ export function CouncilRecruitmentPage() {
             ) : ended && canDownload ? (
               <Button
                 variant="main"
-                glyph={<S.download aria-hidden="true" />}
+                glyph={<Symbol name="download" />}
                 onClick={download}
               >
                 {WORDS.download}
@@ -465,7 +469,7 @@ export function CouncilRecruitmentPage() {
             ) : open ? (
               <Button
                 variant="main"
-                glyph={<S.qrCode aria-hidden="true" />}
+                glyph={<Symbol name="qrCode" />}
                 onClick={openForm}
               >
                 {COUNCIL_FORM_WORDS.shareForm}
@@ -488,7 +492,7 @@ export function CouncilRecruitmentPage() {
           ) : null}
           {view === "candidates" && pairsFailed && people ? (
             <WarnStrip
-              symbol={<S.possibleDuplicate />}
+              symbol={<Symbol name="possibleDuplicate" />}
               lead={WORDS.cantCheck}
               action={
                 <Button
@@ -503,7 +507,7 @@ export function CouncilRecruitmentPage() {
           ) : null}
           {view === "candidates" && pairs.length > 0 && people && manage ? (
             <WarnStrip
-              symbol={<S.possibleDuplicate />}
+              symbol={<Symbol name="possibleDuplicate" />}
               lead={councilDuplicatesLine(pairs.length)}
               action={
                 <Button size="small" onClick={() => setComparing(true)}>

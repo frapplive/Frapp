@@ -1,7 +1,6 @@
 /* GENERATED from history.look.ts. Don't edit: npm run looks:write -w packages/ui */
 @layer components {
   .ui-history-frame {
-    position: relative;
     display: flex;
     flex-direction: column;
     flex-shrink: 0;
@@ -11,7 +10,6 @@
     width: 100%;
   }
   .ui-history-item {
-    position: relative;
     display: flex;
     flex-direction: column;
     flex-shrink: 0;
@@ -23,7 +21,6 @@
     gap: var(--fr-spacing-2_5);
   }
   .ui-history-side {
-    position: relative;
     display: flex;
     flex-direction: column;
     flex-shrink: 0;
@@ -35,7 +32,6 @@
     gap: var(--fr-spacing-1_5);
   }
   .ui-history-symbol {
-    position: relative;
     display: flex;
     flex-direction: column;
     flex-shrink: 0;
@@ -47,7 +43,6 @@
     justify-content: center;
   }
   .ui-history-thread {
-    position: relative;
     display: flex;
     flex-direction: column;
     flex-shrink: 0;
@@ -59,7 +54,6 @@
     background-color: var(--fr-color-line-strong);
   }
   .ui-history-words {
-    position: relative;
     display: flex;
     flex-direction: column;
     flex-shrink: 0;
@@ -73,7 +67,6 @@
     padding-bottom: var(--fr-spacing-0);
   }
   .ui-history-title {
-    position: relative;
     margin: 0;
     flex-shrink: 0;
     min-width: 0;
@@ -86,7 +79,6 @@
     color: var(--fr-color-text);
   }
   .ui-history-line {
-    position: relative;
     margin: 0;
     flex-shrink: 0;
     min-width: 0;
@@ -99,7 +91,6 @@
     color: var(--fr-color-text-muted);
   }
   .ui-history-end {
-    position: relative;
     display: flex;
     flex-direction: column;
     flex-shrink: 0;

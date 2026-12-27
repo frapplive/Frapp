@@ -9,9 +9,9 @@ import {
   albumPeopleLabel,
   photoCountLabel,
 } from "@repo/validation";
-import { AboutMark } from "../ui/about-mark";
+import { AboutMark } from "@repo/ui/web/word-mark";
 import { cn } from "../ui/cn";
-import { EmojiText } from "../ui/emoji";
+import { EmojiText } from "@repo/ui/web/emoji";
 import { Face, FaceStack } from "../ui/face";
 import { PhotoFade } from "../ui/photo-fade";
 import { SkeletonWords } from "../ui/states";

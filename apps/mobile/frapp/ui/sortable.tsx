@@ -26,7 +26,7 @@ import Animated, {
 import { settingTestId } from "@repo/hooks/settings-search";
 import { useAddLine } from "@repo/hooks/use-add-line";
 import { moreLabel, SORTABLE_WORDS } from "@repo/validation";
-import { pressHaptic, selectionHaptic } from "@/lib/haptics";
+import { pressHaptic, selectionHaptic } from "@repo/ui/phone/haptics";
 import {
   agendaDropIndex,
   agendaRowShift,
@@ -44,10 +44,10 @@ import {
 } from "@repo/theme/phone";
 import { type MenuEntry, MoreMenu, useThingMenu } from "./menu";
 import { entryPaint } from "./field";
-import { useAccent, useUi } from "./provider";
+import { useAccent, useUi } from "@repo/ui/phone/around";
 import { useScrollLock } from "./screen";
-import { Symbol } from "./symbol";
-import { SMALL_SYMBOL_REACH } from "./touch";
+import { Symbol } from "@repo/ui/phone/symbol";
+import { SMALL_SYMBOL_REACH } from "@repo/ui/phone/touch";
 
 /**
  * A list a person puts in order (cutover 3B9, #7283; R15Meetings' "The

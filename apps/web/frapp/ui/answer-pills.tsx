@@ -2,7 +2,7 @@
 
 import { Button } from "./button";
 import { cn } from "./cn";
-import { S } from "./symbol";
+import { Symbol } from "@repo/ui/web/symbol";
 
 /**
  * A question's answers as separate pills, the one picked in white: a vote's
@@ -54,7 +54,7 @@ export function AnswerPills<T extends string>({
           }}
           className={stage ? "fr:grow fr:basis-0" : undefined}
         >
-          {stage && picked ? <S.check aria-hidden="true" /> : null}
+          {stage && picked ? <Symbol name="check" /> : null}
           {words}
         </Button>
       ))}

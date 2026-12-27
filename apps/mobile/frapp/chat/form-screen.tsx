@@ -34,19 +34,19 @@ import { shareCsv } from "@/lib/chat/share-csv";
 import { useHeldChannelMessage } from "@/lib/chat/use-message-thread";
 import { color, radius, size, space, text } from "@repo/theme/phone";
 import { Checkbox } from "../ui/checkbox";
-import { emojiText } from "../ui/emoji";
+import { emojiText } from "@repo/ui/phone/emoji";
 import { EmptyPlace } from "../ui/empty-place";
 import { useFailureToast } from "../ui/failure-toast";
 import { TextArea, TextField } from "../ui/field";
 import { Header } from "../ui/header";
 import { Picker } from "../ui/picker";
-import { ProgressBar } from "../ui/progress";
+import { ProgressBar } from "@repo/ui/phone/progress";
 import { RadioGroup, RadioRow } from "../ui/row";
 import { Screen } from "../ui/screen";
 import { LinkButton, SectionHeader } from "../ui/section-header";
 import { Choice } from "../ui/segments";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonLine } from "../ui/states";
-import { Symbol } from "../ui/symbol";
+import { Symbol } from "@repo/ui/phone/symbol";
 import { errorToast, toast } from "../ui/toast";
 import { useUnsavedGuard } from "../ui/unsaved-guard";
 import { ViewWord } from "../ui/view-word";
@@ -471,11 +471,7 @@ function FormResponsesScreen({
                                 {`${choice.count} · ${percent}%`}
                               </Text>
                             </View>
-                            <ProgressBar
-                              testID="form-bar"
-                              share={percent / 100}
-                              fill={color.controlMark}
-                            />
+                            <ProgressBar share={percent / 100} tone="others" />
                           </View>
                         );
                       })}

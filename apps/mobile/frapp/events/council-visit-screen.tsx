@@ -142,7 +142,7 @@ function VisitBody({ visit }: { visit: CouncilVisitDetail }) {
         <Headline
           words={headline.words}
           share={headline.share}
-          fill={headline.short ? color.warn : undefined}
+          late={headline.short}
         />
       ) : null}
       {visit.roles.length > 0 ? (

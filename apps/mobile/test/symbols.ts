@@ -1,6 +1,7 @@
 import type { ReactTestInstance } from "react-test-renderer";
 import { color } from "@repo/theme/phone";
-import { Symbol, type SymbolName } from "@/frapp/ui/symbol";
+import { Symbol, type SymbolName } from "@repo/ui/phone/symbol";
+import { flatStyle } from "./flat-style";
 
 /**
  * A symbol as a screen draws it: its meaning (the name from the shared
@@ -15,7 +16,7 @@ function read(node: ReactTestInstance): DrawnSymbol {
   return {
     name: node.props.name as SymbolName,
     color: (node.props.tint as string | undefined) ?? color.text,
-    size: Number(svg.props.width),
+    size: Number(flatStyle(svg.props.style).width),
   };
 }
 

@@ -18,7 +18,7 @@ import {
 } from "@repo/validation";
 import { downscaleImage } from "@/lib/downscale-image";
 import { type MenuEntry } from "../ui/menu";
-import { S } from "../ui/symbol";
+import { Symbol } from "@repo/ui/web/symbol";
 import { clearFailure, errorToast, toast } from "../ui/toast";
 
 const REFUSED = "photo-change: photo refused";
@@ -124,7 +124,7 @@ export function usePhotoChange() {
     entries: (hasPhoto: boolean): MenuEntry[] => [
       {
         label: WORDS.uploadPhoto,
-        icon: <S.camera />,
+        icon: <Symbol name="camera" />,
         disabled: busy,
         onSelect: pick,
       },
@@ -133,7 +133,7 @@ export function usePhotoChange() {
             "separator" as const,
             {
               label: WORDS.removePhoto,
-              icon: <S.delete />,
+              icon: <Symbol name="delete" />,
               danger: true,
               disabled: busy,
               onSelect: drop,

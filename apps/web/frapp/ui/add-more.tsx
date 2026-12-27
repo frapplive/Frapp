@@ -2,8 +2,8 @@
 
 import { Adding } from "@repo/ui/web/adding";
 import { cn } from "./cn";
-import { FOCUS_CLASS, REACH_CLASS } from "./focus";
-import { pressAttributes } from "./press-name";
+import { FOCUS_CLASS, REACH_CLASS } from "@repo/ui/web/focus";
+import { pressAttributes } from "@repo/ui/web/press-name";
 
 /**
  * What adds one more to a list being written, under it: "+ Add a decision".

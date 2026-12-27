@@ -23,7 +23,7 @@ import { Plate, PlateRow } from "../ui/plate";
 import { Group, Row } from "../ui/row";
 import { SectionHeader } from "../ui/section-header";
 import { ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
-import { S } from "../ui/symbol";
+import { Symbol } from "@repo/ui/web/symbol";
 import { tellAs } from "../ui/toast";
 
 const tell = tellAs("study-list: line");
@@ -87,9 +87,10 @@ export function StudyList({ page }: { page: MyStudyPage }) {
                 meta={session.when}
                 href={eventWebHref(session.id)}
                 trailing={
-                  <S.open
-                    aria-hidden="true"
-                    className="fr:size-icon-small fr:text-text-faint"
+                  <Symbol
+                    name="open"
+                    size="small"
+                    className="fr:text-text-faint"
                   />
                 }
               />
@@ -133,7 +134,7 @@ function SessionRow({
         {
           label: WORDS.takeOffThese(row.length),
           track: WORDS.takeOff,
-          icon: <S.delete />,
+          icon: <Symbol name="delete" />,
           danger: true,
           onSelect: () => onTakeOff(row),
         },
@@ -154,10 +155,7 @@ function SessionRow({
         row.eventId ? (
           // As wide as the ⋯ of the rows beside it, so the two line up.
           <span className="fr:pointer-events-none fr:grid fr:size-control-small fr:place-items-center">
-            <S.open
-              aria-hidden="true"
-              className="fr:size-icon-small fr:text-text-faint"
-            />
+            <Symbol name="open" size="small" className="fr:text-text-faint" />
           </span>
         ) : (
           <SessionMore label={label} entries={entries} />
@@ -210,10 +208,7 @@ function StartTimer({ page }: { page: MyStudyPage }) {
     <Group>
       <Row
         lead={
-          <S.hours
-            aria-hidden="true"
-            className="fr:size-icon fr:text-text-muted"
-          />
+          <Symbol name="hours" size="regular" className="fr:text-text-muted" />
         }
         title={WORDS.alone}
         trailing={

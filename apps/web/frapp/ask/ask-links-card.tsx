@@ -26,12 +26,12 @@ import { Button } from "../ui/button";
 import { cn } from "../ui/cn";
 import { copyText } from "../ui/copy";
 import { useElementWidth } from "../ui/element-width";
-import { FOCUS_CLASS } from "../ui/focus";
+import { FOCUS_CLASS } from "@repo/ui/web/focus";
 import { MoreMenu, type MenuEntry } from "../ui/menu";
 import { Popover } from "../ui/popover";
-import { pressAttributes } from "../ui/press-name";
+import { pressAttributes } from "@repo/ui/web/press-name";
 import { Group, Row } from "../ui/row";
-import { S } from "../ui/symbol";
+import { Symbol } from "@repo/ui/web/symbol";
 import { toast } from "../ui/toast";
 import { AskLinkSymbol } from "./ask-link";
 import { LinkFilingPanel } from "./link-filing-panel";
@@ -104,7 +104,7 @@ function LinkItem({
       case "add":
         return {
           label: ASK_LINK_WORDS.addToDocuments,
-          icon: <S.newFolder />,
+          icon: <Symbol name="newFolder" />,
           // Its folder picker takes the focus.
           movesFocus: true,
           onSelect: () => setFiling(true),
@@ -112,33 +112,33 @@ function LinkItem({
       case "in-documents":
         return {
           label: ASK_LINK_WORDS.inDocuments,
-          icon: <S.check />,
+          icon: <Symbol name="check" />,
           onSelect: () => router.push(documentWebHref(item.document!.id)),
         };
       case "attach":
         return {
           label: ASK_LINK_WORDS.attachTo(item.task!.title),
           track: ASK_LINK_WORDS.attachToTask,
-          icon: <S.done />,
+          icon: <Symbol name="done" />,
           disabled: item.attaching,
           onSelect: item.attach,
         };
       case "on-task":
         return {
           label: ASK_LINK_WORDS.onYourTask,
-          icon: <S.check />,
+          icon: <Symbol name="check" />,
           onSelect: () => router.push(taskPagePath(item.task!.id)),
         };
       case "send":
         return {
           label: ASK_LINK_WORDS.sendInChat,
-          icon: <S.message />,
+          icon: <Symbol name="message" />,
           onSelect: () => setSending(true),
         };
       case "message":
         return {
           label: ASK_LINK_WORDS.goToMessage,
-          icon: <S.chat />,
+          icon: <Symbol name="chat" />,
           onSelect: () => {
             opened?.();
             router.push(askSourceHref(row.source!)!);
@@ -147,7 +147,7 @@ function LinkItem({
       case "copy":
         return {
           label: ASK_LINK_WORDS.copyLink,
-          icon: <S.link />,
+          icon: <Symbol name="link" />,
           onSelect: () =>
             copyText(row.link.url, ASK_LINK_WORDS.linkCopied, "Answer link"),
         };
@@ -227,10 +227,7 @@ function LinkItem({
         {...askLinkLines(row, alone)}
         trailing={
           barred ? (
-            <S.opens
-              aria-hidden="true"
-              className="fr:size-icon-small fr:text-text-muted"
-            />
+            <Symbol name="opens" size="small" className="fr:text-text-muted" />
           ) : alone ? (
             more
           ) : (
@@ -268,10 +265,7 @@ function LinkItem({
                         {...filingPopover}
                         trigger={
                           <Button size="small">
-                            <S.newFolder
-                              aria-hidden="true"
-                              className="fr:size-icon-small"
-                            />
+                            <Symbol name="newFolder" size="small" />
                             {ASK_LINK_WORDS.addToDocuments}
                           </Button>
                         }
@@ -296,10 +290,7 @@ function LinkItem({
                         pending={item.attaching}
                         onClick={item.attach}
                       >
-                        <S.done
-                          aria-hidden="true"
-                          className="fr:size-icon-small"
-                        />
+                        <Symbol name="done" size="small" />
                         {ASK_LINK_WORDS.attachToTask}
                       </Button>
                     );
@@ -341,7 +332,7 @@ function DoneLink({ href, children }: { href: string; children: string }) {
         FOCUS_CLASS,
       )}
     >
-      <S.check aria-hidden="true" className="fr:size-icon-small fr:text-ok" />
+      <Symbol name="check" size="small" className="fr:text-ok" />
       {children}
     </Link>
   );

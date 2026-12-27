@@ -10,7 +10,7 @@ import userEvent from "@testing-library/user-event";
 import { useState, type ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Button } from "./button";
-import { HoverWord, HoverWords } from "./hover-word";
+import { HoverWord, HoverWords } from "@repo/ui/web/hover-word";
 
 afterEach(cleanup);
 

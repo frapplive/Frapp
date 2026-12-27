@@ -20,7 +20,7 @@ import { Group, Row } from "../ui/row";
 import { SectionHeader } from "../ui/section-header";
 import { AddLine, Sortable } from "../ui/sortable";
 import { ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
-import { S } from "../ui/symbol";
+import { Symbol } from "@repo/ui/web/symbol";
 import { tellAs } from "../ui/toast";
 import { CategoryDialogs } from "../chat/category-dialogs";
 import { NewChannelDialog } from "../chat/new-channel-dialog";
@@ -73,10 +73,7 @@ export function ChannelsView({
             setting="new-channel"
             title={WORDS.newChannel}
             lead={
-              <S.plus
-                aria-hidden="true"
-                className="fr:size-icon-small fr:text-text-muted"
-              />
+              <Symbol name="plus" size="small" className="fr:text-text-muted" />
             }
             onOpen={() => setCreating(true)}
           />
@@ -105,17 +102,19 @@ export function ChannelsView({
                     key={channel.id}
                     size="compact"
                     lead={
-                      <S.channel
-                        aria-hidden="true"
-                        className="fr:size-icon-small fr:text-text-faint"
+                      <Symbol
+                        name="channel"
+                        size="small"
+                        className="fr:text-text-faint"
                       />
                     }
                     title={channel.name}
                     onOpen={() => onOpenChannel(channel.id)}
                     trailing={
-                      <S.open
-                        aria-hidden="true"
-                        className="fr:size-icon-small fr:text-text-faint"
+                      <Symbol
+                        name="open"
+                        size="small"
+                        className="fr:text-text-faint"
                       />
                     }
                   />
@@ -156,8 +155,8 @@ function Categories({
         rows={categoryRows(categories, {
           offline: isOffline,
           icons: {
-            rename: <S.edit aria-hidden="true" />,
-            delete: <S.delete aria-hidden="true" />,
+            rename: <Symbol name="edit" />,
+            delete: <Symbol name="delete" />,
           },
           onRename: setRenaming,
           onDelete: setDeleting,

@@ -7,7 +7,7 @@ import { ERROR_CARD_WORDS } from "@repo/validation";
 import { color, radius, size, space, text } from "@repo/theme/phone";
 import { Button } from "./button";
 import { useOwnInset } from "./edge";
-import { Symbol } from "./symbol";
+import { Symbol } from "@repo/ui/phone/symbol";
 
 /**
  * The empty line: one muted line where the rows would be, and at most one

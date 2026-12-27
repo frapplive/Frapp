@@ -908,7 +908,7 @@ describe("the phone's Resources", () => {
       await press("Exec 2");
       expect(named("Chapter, Sunday, November 29")).toBeUndefined();
       expect(named("Cabinet Meeting, Monday, November 23")).toBeDefined();
-      expect(screenText(tree!)).toContain("Meetings: Exec");
+      expect(screenText(tree!)).toContain("Meetings\nExec");
     });
 
     it("draws a series folder as the list for that series", async () => {

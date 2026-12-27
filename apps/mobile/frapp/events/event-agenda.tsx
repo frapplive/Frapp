@@ -21,7 +21,7 @@ import { usePaidWriteHold } from "../chat/chapter-modules";
 import { color, size, space, text } from "@repo/theme/phone";
 import { Button } from "../ui/button";
 import { Checkbox } from "../ui/checkbox";
-import { Chip } from "../ui/chip";
+import { Chip } from "@repo/ui/phone/chip";
 import type { MenuEntry } from "../ui/menu";
 import { LinkButton, SectionHeader } from "../ui/section-header";
 import {

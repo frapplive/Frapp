@@ -6,7 +6,9 @@ import {
   type ReactTestRenderer,
 } from "react-test-renderer";
 import { StyleSheet, type TextStyle, type ViewStyle } from "react-native";
+import { partClass, pickClass } from "../src/look/class-name";
 import type { Look } from "../src/look/look";
+import { phoneLook } from "../src/look/phone";
 
 /** For specs: what each drawing of a component put on the screen. */
 
@@ -24,33 +26,37 @@ export function draw<P extends object>(
 /** Every line of words a drawing puts on the screen, in order. */
 export const words = (root: ReactTestInstance) =>
   root
-    .findAll(({ type }) => typeof type === "string")
+    .findAll(() => true)
     .flatMap(({ children }) =>
       children.filter((child) => typeof child === "string" && child.trim()),
     );
 
-const kebab = (part: string) =>
-  part.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`);
-
-/** The look's parts a web drawing shows, in order, by its class names. */
-export function partsOnWeb(it: Look, root: ReactTestInstance) {
+/** Each part a web drawing shows, in order, and the options it wears. */
+function drawnOnWeb(it: Look, root: ReactTestInstance) {
   const named = new Map(
-    Object.keys(it.parts).map((part) => [kebab(part), part]),
+    Object.keys(it.parts).map((part) => [partClass(it.name, part), part]),
   );
   return root
     .findAll(({ type }) => typeof type === "string")
-    .map(
-      ({ props: { className } }) =>
-        new RegExp(`^ui-${it.name}-([a-z-]+?)(?: |$)`).exec(
-          className ?? "",
-        )?.[1],
-    )
-    .filter((name) => name !== undefined)
-    .map((name) => named.get(name));
+    .flatMap(({ props: { className } }) => {
+      const worn = String(className ?? "").split(" ");
+      const part = named.get(worn[0]!);
+      return part ? [{ part, worn }] : [];
+    });
 }
 
-/** The look's parts a phone drawing shows, in order, by its test ids. */
-export function partsOnPhone(it: Look, root: ReactTestInstance) {
+/** The look's parts a web drawing shows, in order, by its class names. */
+export const partsOnWeb = (it: Look, root: ReactTestInstance) =>
+  drawnOnWeb(it, root).map(({ part }) => part);
+
+/** What a style draws, all as one: a control's at rest, where a press changes it. */
+const flat = (style: unknown) =>
+  StyleSheet.flatten(
+    typeof style === "function" ? style({ pressed: false }) : style,
+  ) as Record<string, unknown>;
+
+/** Each part a phone drawing shows, in order, by its test ids. */
+function drawnOnPhone(it: Look, root: ReactTestInstance) {
   const seen = new Set<ReactTestInstance>();
   return (
     root
@@ -66,8 +72,59 @@ export function partsOnPhone(it: Look, root: ReactTestInstance) {
         seen.add(at);
         return !inner;
       })
-      .map((at) => (at.props.testID as string).slice(it.name.length + 1))
+      .map((at) => ({
+        part: (at.props.testID as string).slice(it.name.length + 1),
+        style: flat(at.props.style),
+      }))
   );
+}
+
+/** The look's parts a phone drawing shows, in order, by its test ids. */
+export const partsOnPhone = (it: Look, root: ReactTestInstance) =>
+  drawnOnPhone(it, root).map(({ part }) => part);
+
+/**
+ * Each part both drawings show, as the phone draws it: web's by the options
+ * its classes name. Equal when neither drawing forgets one the other gives.
+ */
+export function drawnAlike(
+  it: Look,
+  web: ReactTestInstance,
+  phone: ReactTestInstance,
+) {
+  const ui = phoneLook(it);
+  const styleOf = (part: string, picks: Record<string, string>) =>
+    StyleSheet.flatten(ui(part, picks).style) as Record<string, unknown>;
+  const options = Object.entries(it.variants).flatMap(([variant, all]) =>
+    all.map((option) => [variant, option] as const),
+  );
+  return {
+    onWeb: drawnOnWeb(it, web).map(({ part, worn }) => [
+      part,
+      styleOf(
+        part,
+        Object.fromEntries(
+          options.filter(([variant, option]) =>
+            worn.includes(pickClass(worn[0]!, variant, option)),
+          ),
+        ),
+      ),
+    ]),
+    onPhone: drawnOnPhone(it, phone).map(({ part, style }) => {
+      // A drawing may add a width of its own, which is no look's to say.
+      const said = new Set(
+        options.flatMap(([variant, option]) =>
+          Object.keys(styleOf(part, { [variant]: option })),
+        ),
+      );
+      return [
+        part,
+        Object.fromEntries(
+          Object.entries(style).filter(([key]) => said.has(key)),
+        ),
+      ];
+    }),
+  };
 }
 
 /** How the phone draws a part, all its styles as one. */
@@ -76,7 +133,7 @@ export const styleOnPhone = (
   root: ReactTestInstance,
   part: string,
 ): ViewStyle & TextStyle =>
-  StyleSheet.flatten(
+  flat(
     root.findAll(({ props: { testID } }) => testID === `${it.name}.${part}`)[0]!
       .props.style,
   );

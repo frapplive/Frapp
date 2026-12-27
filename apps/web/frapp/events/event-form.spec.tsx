@@ -620,7 +620,7 @@ describe("Edit keeps what today's editor set (#7897)", () => {
 const chip = (words: string) =>
   screen.queryByText(
     (_, node) =>
-      node?.textContent === words && node.className.includes("fr:h-chip"),
+      node?.textContent === words && node.classList.contains("ui-chip-frame"),
   );
 
 describe("whom Everyone leaves out (#8816)", () => {

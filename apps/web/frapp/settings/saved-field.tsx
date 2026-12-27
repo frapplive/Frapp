@@ -14,12 +14,13 @@ import { cn } from "../ui/cn";
 import { useFailureToast } from "../ui/failure-toast";
 import { Field, TextField } from "../ui/field";
 import { InPlaceField } from "../ui/in-place";
-import { LockedValue, LockMark, useLock } from "../ui/locked";
+import { LockedValue, useLock } from "@repo/ui/web/locked";
+import { LockMark } from "@repo/ui/web/word-mark";
 import { NumberField } from "../ui/number-field";
-import { PLATE_INK_CLASSES, useOnPlate } from "../ui/on-plate";
+import { PLATE_INK_CLASSES, useOnPlate } from "@repo/ui/web/stands-on";
 import { PaperField } from "../ui/paper-field";
 import { Row, type RowSize } from "../ui/row";
-import { S } from "../ui/symbol";
+import { Symbol } from "@repo/ui/web/symbol";
 import { errorToast } from "../ui/toast";
 
 const NOT_SAVED = "saved-field: not saved";
@@ -163,7 +164,7 @@ function SavedMark({ className }: { className?: string }) {
         className,
       )}
     >
-      <S.done aria-hidden="true" className="fr:size-icon" />
+      <Symbol name="done" size="regular" />
     </span>
   );
 }
@@ -228,11 +229,7 @@ export function SavedField({
   if (lock) {
     return (
       <Field label={label}>
-        <LockedValue
-          why={typeof lock === "string" ? lock : null}
-          tone="body"
-          className={className}
-        >
+        <LockedValue why={typeof lock === "string" ? lock : null} tone="body">
           {value.trim() || LOCKED_WORDS.notSet}
         </LockedValue>
       </Field>

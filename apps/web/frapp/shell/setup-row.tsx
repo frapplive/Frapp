@@ -4,12 +4,12 @@ import { usePathname, useRouter } from "next/navigation";
 import { useHideSetup, useSetupRow, useSetupRowState } from "@repo/hooks";
 import { SETUP_CHECKLIST_WORDS } from "@repo/validation";
 import { cn } from "../ui/cn";
-import { EmojiText } from "../ui/emoji";
-import { FOCUS_INSIDE_CLASS } from "../ui/focus";
+import { EmojiText } from "@repo/ui/web/emoji";
+import { FOCUS_INSIDE_CLASS } from "@repo/ui/web/focus";
 import { ContextMenu, type MenuEntry } from "../ui/menu";
-import { pressAttributes } from "../ui/press-name";
-import { ProgressRing } from "../ui/progress";
-import { S } from "../ui/symbol";
+import { pressAttributes } from "@repo/ui/web/press-name";
+import { ProgressRing } from "@repo/ui/web/progress";
+import { Symbol } from "@repo/ui/web/symbol";
 import { tellNoticeAs } from "../ui/toast";
 import { HomePlace } from "./home-place";
 import { PAGE_PATHS } from "./pages";
@@ -21,7 +21,7 @@ export function useHideSetupEntry(): MenuEntry {
   const hide = useHideSetup(sayHide);
   return {
     label: SETUP_CHECKLIST_WORDS.hide,
-    icon: <S.hide />,
+    icon: <Symbol name="hide" />,
     onSelect: hide,
   };
 }
@@ -59,12 +59,10 @@ export function SetupRow() {
           )}
         >
           <ProgressRing
-            className="fr:shrink-0"
             share={row.list.done / row.list.total}
             size={RING}
             line={RING_LINE}
-            trackClass="fr:stroke-line-strong"
-            fillClass="fr:stroke-accent-primary"
+            tone="chapter"
           />
           <span className="fr:flex fr:min-w-0 fr:flex-1 fr:flex-col">
             <span className="fr:truncate fr:text-label fr:font-semibold fr:text-text">

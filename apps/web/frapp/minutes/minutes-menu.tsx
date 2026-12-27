@@ -29,19 +29,19 @@ import { SendInChatPicker } from "../chat/send-in-chat-picker";
 import { ConfirmDialog } from "../tasks/task-dialogs";
 import { copyText } from "../ui/copy";
 import type { MenuEntry } from "../ui/menu";
-import { S } from "../ui/symbol";
+import { Symbol } from "@repo/ui/web/symbol";
 import { tellAs } from "../ui/toast";
 import { MinutesDetailsDialog } from "./minutes-details";
 
 const ICONS: Record<MinutesMenuKey, ReactNode> = {
-  details: <S.adjust />,
-  edit: <S.edit />,
-  attendance: <S.attendance />,
-  copyLink: <S.link />,
-  sendInChat: <S.message />,
-  openEvent: <S.calendar />,
-  transcript: <S.document />,
-  delete: <S.delete />,
+  details: <Symbol name="adjust" />,
+  edit: <Symbol name="edit" />,
+  attendance: <Symbol name="attendance" />,
+  copyLink: <Symbol name="link" />,
+  sendInChat: <Symbol name="message" />,
+  openEvent: <Symbol name="calendar" />,
+  transcript: <Symbol name="document" />,
+  delete: <Symbol name="delete" />,
 };
 
 const tell = tellAs("minutes-menu: line");

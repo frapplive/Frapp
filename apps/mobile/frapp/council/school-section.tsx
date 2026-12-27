@@ -50,7 +50,7 @@ import {
   SkeletonHeading,
   SkeletonRow,
 } from "../ui/states";
-import { Symbol } from "../ui/symbol";
+import { Symbol } from "@repo/ui/phone/symbol";
 import { tellAs } from "../ui/toast";
 import { ViewWord } from "../ui/view-word";
 import { Stats } from "./recruitment-rows";

@@ -5,8 +5,8 @@ import { useSharedEvent } from "@repo/hooks/shared-event";
 import { ChatCard } from "@repo/ui/web/chat-card";
 import { cn } from "../ui/cn";
 import { CardLine } from "../ui/message-card";
-import { S } from "../ui/symbol";
 import { EventCard } from "./event-card";
+import { Symbol } from "@repo/ui/web/symbol";
 
 /**
  * An event that leaves people out, sent to a conversation (#8279; the
@@ -20,16 +20,17 @@ import { EventCard } from "./event-card";
 export function SharedEventCard({ payload }: { payload: SharedRecordPayload }) {
   const shown = useSharedEvent(payload.record_id);
   if (shown.event) return <EventCard payload={shown.event} />;
-  const Mark = shown.state === "hidden" ? S.lock : S.event;
+  const symbol = shown.state === "hidden" ? "lock" : "event";
   return (
     <ChatCard>
       <div
         data-shared-event={shown.state}
         className="fr:flex fr:items-start fr:gap-2.5"
       >
-        <Mark
-          aria-hidden="true"
-          className="fr:mt-0.5 fr:size-icon fr:shrink-0 fr:text-text-muted"
+        <Symbol
+          name={symbol}
+          size="regular"
+          className="fr:mt-0.5 fr:text-text-muted"
         />
         <div className="fr:min-w-0 fr:flex-1">
           <p

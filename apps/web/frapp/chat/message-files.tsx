@@ -8,10 +8,10 @@ import { useMessageAttachments, type MessageAttachment } from "@repo/hooks";
 import { size } from "@repo/theme/tokens";
 import { MESSAGE_WORDS } from "@repo/validation";
 import { cn } from "../ui/cn";
-import { FOCUS_CLASS } from "../ui/focus";
+import { FOCUS_CLASS } from "@repo/ui/web/focus";
 import { PlayMark } from "../ui/play-mark";
 import { VideoLength } from "../ui/video-length";
-import { S } from "../ui/symbol";
+import { Symbol } from "@repo/ui/web/symbol";
 import {
   FILE_ROW_ATTRIBUTE,
   PHOTO_TILE_ATTRIBUTE,
@@ -126,9 +126,10 @@ export function MessageFiles({
             FOCUS_CLASS,
           )}
         >
-          <S.attachment
-            aria-hidden="true"
-            className="fr:size-icon-small fr:shrink-0 fr:text-text-muted"
+          <Symbol
+            name="attachment"
+            size="small"
+            className="fr:text-text-muted"
           />
           <span className="fr:min-w-0 fr:flex-1 fr:truncate">
             {file.filename}

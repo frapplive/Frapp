@@ -25,10 +25,10 @@ import {
 import type { ChatChannel } from "@/lib/chat/chat-channel";
 import { useChatViewerId } from "@/lib/chat/viewer-id";
 import { useNetwork } from "@/lib/providers/network-provider";
-import { Chip } from "../ui/chip";
+import { Chip } from "@repo/ui/web/chip";
 import { ChipField } from "../ui/chip-field";
 import { cn } from "../ui/cn";
-import { EmojiText } from "../ui/emoji";
+import { EmojiText } from "@repo/ui/web/emoji";
 import { Face } from "../ui/face";
 import { Pane, paneEdgeClass } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
@@ -177,6 +177,7 @@ export function NewMessagePane({
           </span>
           {picked.map((userId) => (
             <Chip
+              label={nameOf(userId)}
               key={userId}
               lead={
                 <Face
@@ -189,9 +190,7 @@ export function NewMessagePane({
               }
               onRemove={() => remove(userId)}
               removeLabel={NEW_MESSAGE_WORDS.remove(nameOf(userId))}
-            >
-              <EmojiText text={nameOf(userId)} />
-            </Chip>
+            />
           ))}
           <input
             ref={input}

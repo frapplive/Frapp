@@ -9,9 +9,9 @@ import {
 } from "@repo/hooks";
 import { frappLinkWebHref } from "@repo/validation";
 import { cn } from "../ui/cn";
-import { FOCUS_CLASS } from "../ui/focus";
-import { S } from "../ui/symbol";
+import { FOCUS_CLASS } from "@repo/ui/web/focus";
 import { useOpaqueFill } from "./on-accent";
+import { Symbol } from "@repo/ui/web/symbol";
 
 /**
  * An event or a document a message links, as a pill in its words (R6Composer,
@@ -33,13 +33,14 @@ export function RecordPill({
 }) {
   const read = useRecordMention({ kind, id });
   const shown = recordMentionShown(kind, read.data, useNowDate());
-  const Symbol = kind === "event" ? S.calendar : S.document;
+  const symbol = kind === "event" ? "calendar" : "document";
   const opaque = useOpaqueFill();
   const body = (
     <>
       <Symbol
-        aria-hidden="true"
-        className="fr:mr-1 fr:inline fr:size-icon-small fr:shrink-0 fr:align-text-bottom"
+        name={symbol}
+        size="small"
+        className="fr:mr-1 fr:inline fr:align-text-bottom"
       />
       <span>{shown.title}</span>
       {shown.fact ? (

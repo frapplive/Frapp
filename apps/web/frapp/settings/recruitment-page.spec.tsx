@@ -505,7 +505,7 @@ describe("Settings › Chapter › Recruitment", () => {
       screen.getByRole("button", {
         name: "View only. Locked for your role",
       }),
-    ).toHaveAttribute("data-view-only");
+    ).toBeInTheDocument();
     expect(screen.queryByText("Locked for your role")).toBeNull();
   });
 

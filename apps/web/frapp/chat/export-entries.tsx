@@ -7,7 +7,7 @@ import {
   type ReportExportFormat,
 } from "../settings/reports-export";
 import type { MenuEntry } from "../ui/menu";
-import { S } from "../ui/symbol";
+import { Symbol } from "@repo/ui/web/symbol";
 import { errorToast, toast } from "../ui/toast";
 
 /**
@@ -49,17 +49,17 @@ export function exportEntries(
   return [
     {
       label: REPORTS_PAGE_WORDS.csv,
-      icon: <S.document />,
+      icon: <Symbol name="document" />,
       onSelect: () => run("csv"),
     },
     {
       label: REPORTS_PAGE_WORDS.xlsx,
-      icon: <S.sheet />,
+      icon: <Symbol name="sheet" />,
       onSelect: () => run("xlsx"),
     },
     {
       label: REPORTS_PAGE_WORDS.sheets,
-      icon: <S.copyForSheets />,
+      icon: <Symbol name="copyForSheets" />,
       onSelect: () => run("sheets"),
     },
   ];

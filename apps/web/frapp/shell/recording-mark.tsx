@@ -11,9 +11,9 @@ import {
 import { useRecorderOnPage } from "@/frapp/recorder/recorder-on-page";
 import { LiveDot } from "../minutes/recorder-parts";
 import { cn } from "../ui/cn";
-import { FOCUS_CLASS } from "../ui/focus";
-import { HoverWord } from "../ui/hover-word";
-import { pressAttributes } from "../ui/press-name";
+import { FOCUS_CLASS } from "@repo/ui/web/focus";
+import { HoverWord } from "@repo/ui/web/hover-word";
+import { pressAttributes } from "@repo/ui/web/press-name";
 import {
   NAV_ROW_BASE_CLASS,
   NAV_ROW_CLASSES,

@@ -10,7 +10,7 @@ import type { AskCardDetail } from "./ask-card-face";
 
 /**
  * The signs Frapp Intelligence is drawn with, by name, for web and the phone:
- * each app draws the name its own way (`frapp/ui/symbol.tsx`).
+ * each app draws the name with `@repo/ui`'s `Symbol`.
  */
 
 /** One per kind of thing Frapp reads while it thinks. */

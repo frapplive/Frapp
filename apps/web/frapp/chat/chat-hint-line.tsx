@@ -15,9 +15,9 @@ import { useNowDate } from "@repo/hooks/use-now";
 import { CHAT_HINT_COPY, eventWebHref } from "@repo/validation";
 import { AskAnswerCards } from "../ask/ask-card";
 import { cn } from "../ui/cn";
-import { FOCUS_CLASS } from "../ui/focus";
+import { FOCUS_CLASS } from "@repo/ui/web/focus";
 import { IconButton } from "../ui/icon-button";
-import { S } from "../ui/symbol";
+import { Symbol } from "@repo/ui/web/symbol";
 
 /**
  * The hint under a message its sender just sent (#6299, #7870;
@@ -84,13 +84,13 @@ function HintLine({
   const fact = chatHintLine(hint, now);
   if (!fact) return null;
   const task = isTaskHint(hint);
-  const Glyph = task ? S.task : S.event;
+  const glyph = task ? "task" : "event";
   return (
     <div
       data-testid="chat-hint"
       className="fr:mt-0.5 fr:flex fr:flex-wrap fr:items-center fr:gap-x-2 fr:text-meta fr:text-text-muted"
     >
-      <Glyph aria-hidden="true" className="fr:size-icon-small fr:shrink-0" />
+      <Symbol name={glyph} size="small" />
       <span>{fact}</span>
       <span className="fr:sr-only">{CHAT_HINT_COPY.onlyYou}</span>
       {hint.status === "proposed" ? (
@@ -122,7 +122,7 @@ function HintLine({
         label={CHAT_HINT_COPY.dismiss}
         onClick={() => dismiss(messageId)}
       >
-        <S.close aria-hidden="true" />
+        <Symbol name="close" />
       </IconButton>
     </div>
   );

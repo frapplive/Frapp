@@ -6,7 +6,7 @@ import {
   COUNCIL_OFFICERS_WORDS as WORDS,
 } from "@repo/validation";
 import { ChapterMark } from "../shell/chapter-mark";
-import { Chip } from "../ui/chip";
+import { Chip } from "@repo/ui/web/chip";
 import { cn } from "../ui/cn";
 import { EmptyPlace } from "../ui/empty-place";
 import { Group, Row } from "../ui/row";
@@ -58,13 +58,12 @@ export function CouncilOfficers({
       >
         {COUNCIL_JOBS.map((job) => (
           <Chip
+            label={job}
             key={job}
             track={`${WORDS.jobs}: ${job}`}
             pressed={job === list.job}
             onPress={() => list.setJob(job)}
-          >
-            {job}
-          </Chip>
+          />
         ))}
       </div>
       {people.length > 0 ? (

@@ -1,4 +1,5 @@
 import {
+  accent,
   color,
   elevation,
   eventTypeColor,
@@ -120,6 +121,86 @@ describe.each(Object.entries(KEYS))("%s", (key, [value, css, phone]) => {
     expect(cssOf(it_)).toContain(`.ui-probe-box {\n    ${css};\n  }`);
     expect(phoneLook(it_)("box").style).toEqual([{ [key]: phone }]);
   });
+});
+
+describe("a mark in a row that is one link", () => {
+  const css = (over: Style = {}) =>
+    cssOf(
+      look({
+        name: "mark",
+        variants: {},
+        parts: {
+          frame: { base: { width: "icon" } },
+          badge: { base: { ...over, width: "dot" } },
+        },
+      }),
+    );
+
+  // A browser draws what is placed over what isn't, so a placed mark would
+  // take the press from the link stretched under the row's words.
+  it("is not placed on web, so a press on it is the row's", () => {
+    expect(css()).not.toContain("position");
+  });
+
+  it("is placed where one of its parts lies over another", () => {
+    expect(css({ position: "absolute" })).toContain(
+      ".ui-mark-frame {\n    position: relative;",
+    );
+    expect(css({ position: "absolute" })).toContain("position: absolute;");
+  });
+});
+
+describe("a line thicker than a hair", () => {
+  it.each([
+    ["line", 1],
+    ["pen", 2],
+  ] as const)("is as thick on both: %s", (borderWidth, points) => {
+    const it = look({
+      name: "edge",
+      variants: {},
+      parts: { box: { base: { borderWidth } } },
+    });
+    expect(cssOf(it)).toContain(`border-width: ${points}px`);
+    expect(phoneLook(it)("box").style).toEqual([{ borderWidth: points }]);
+  });
+});
+
+describe("a part in the chapter's color", () => {
+  const lit = look({
+    name: "lit",
+    variants: {},
+    parts: { box: { base: { backgroundColor: "accent.onPrimary" } } },
+  });
+
+  it("follows the chapter on web, and is the house gold's until a chapter's is given on the phone", () => {
+    expect(cssOf(lit)).toContain(
+      "background-color: var(--fr-color-accent-on-primary)",
+    );
+    expect(phoneLook(lit)("box").style).toEqual([
+      { backgroundColor: accent.onPrimary },
+    ]);
+    expect(
+      phoneLook(lit, { ...accent, onPrimary: "#123456" })("box").style,
+    ).toEqual([{ backgroundColor: "#123456" }]);
+  });
+});
+
+/** Its drawing would be gold in every chapter. */
+it("no phone drawing reads a look with the chapter's color through phoneLook", () => {
+  const sources = import.meta.glob<string>("../*/*.{look.ts,phone.tsx}", {
+    eager: true,
+    query: "?raw",
+    import: "default",
+  });
+  const inChapterColor = Object.keys(sources).filter(
+    (path) => path.endsWith(".look.ts") && /"accent\./.test(sources[path]!),
+  );
+  expect(inChapterColor).not.toEqual([]);
+  for (const path of inChapterColor) {
+    const drawing = sources[path.replace(/look\.ts$/, "phone.tsx")];
+    expect(drawing, path).toContain("chapterLook(");
+    expect(drawing, path).not.toContain("phoneLook(");
+  }
 });
 
 describe("a part cut from paper", () => {

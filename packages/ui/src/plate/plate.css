@@ -1,7 +1,6 @@
 /* GENERATED from plate.look.ts. Don't edit: npm run looks:write -w packages/ui */
 @layer components {
   .ui-plate-frame {
-    position: relative;
     display: flex;
     flex-direction: column;
     flex-shrink: 0;
@@ -13,7 +12,6 @@
     box-shadow: var(--fr-shadow-paper);
   }
   .ui-plate-end {
-    position: relative;
     display: flex;
     flex-direction: column;
     flex-shrink: 0;
@@ -30,7 +28,6 @@
     border-top-right-radius: var(--fr-radius-pane);
   }
   .ui-plate-named {
-    position: relative;
     display: flex;
     flex-direction: column;
     flex-shrink: 0;
@@ -40,7 +37,6 @@
     flex: 1 1 0%;
   }
   .ui-plate-over {
-    position: relative;
     margin: 0;
     flex-shrink: 0;
     min-width: 0;
@@ -57,7 +53,6 @@
     color: var(--fr-color-paper-ink-light);
   }
   .ui-plate-name-box {
-    position: relative;
     display: flex;
     flex-direction: column;
     flex-shrink: 0;
@@ -77,7 +72,6 @@
     border-bottom-width: 2px;
   }
   .ui-plate-name {
-    position: relative;
     margin: 0;
     flex-shrink: 0;
     min-width: 0;
@@ -94,7 +88,6 @@
     color: var(--fr-color-paper-ink-light);
   }
   .ui-plate-rest {
-    position: relative;
     display: flex;
     flex-direction: column;
     flex-shrink: 0;
@@ -110,7 +103,6 @@
     border-bottom-right-radius: var(--fr-radius-pane);
   }
   .ui-plate-rule {
-    position: relative;
     display: flex;
     flex-direction: column;
     flex-shrink: 0;
@@ -122,7 +114,6 @@
     border-color: var(--fr-color-paper-rule-night);
   }
   .ui-plate-row {
-    position: relative;
     display: flex;
     flex-direction: column;
     flex-shrink: 0;
@@ -137,7 +128,6 @@
     padding-block: var(--fr-spacing-1_5);
   }
   .ui-plate-says {
-    position: relative;
     display: flex;
     flex-direction: column;
     flex-shrink: 0;
@@ -150,7 +140,6 @@
     flex: 1 1 0%;
   }
   .ui-plate-label {
-    position: relative;
     margin: 0;
     flex-shrink: 0;
     min-width: 0;
@@ -164,7 +153,6 @@
     color: var(--fr-color-paper-ink-light);
   }
   .ui-plate-note {
-    position: relative;
     margin: 0;
     flex-shrink: 0;
     min-width: 0;
@@ -177,7 +165,6 @@
     color: var(--fr-color-paper-ink-rust-light);
   }
   .ui-plate-side {
-    position: relative;
     display: flex;
     flex-direction: column;
     flex-shrink: 0;
@@ -193,7 +180,6 @@
     flex: 1 1 0%;
   }
   .ui-plate-value {
-    position: relative;
     margin: 0;
     flex-shrink: 0;
     min-width: 0;
@@ -207,7 +193,6 @@
     color: var(--fr-color-paper-ink-light);
   }
   .ui-plate-picks {
-    position: relative;
     display: flex;
     flex-direction: column;
     flex-shrink: 0;
@@ -222,7 +207,6 @@
     padding-bottom: var(--fr-spacing-1);
   }
   .ui-plate-held {
-    position: relative;
     display: flex;
     flex-direction: column;
     flex-shrink: 0;
@@ -234,7 +218,6 @@
     gap: var(--fr-spacing-1);
   }
   .ui-plate-tile {
-    position: relative;
     display: flex;
     flex-direction: column;
     flex-shrink: 0;
@@ -252,7 +235,6 @@
     background-color: var(--fr-color-paper-label-night);
   }
   .ui-plate-tile-words {
-    position: relative;
     margin: 0;
     flex-shrink: 0;
     min-width: 0;
@@ -266,7 +248,6 @@
     color: var(--fr-color-paper-ink-light);
   }
   .ui-plate-until {
-    position: relative;
     margin: 0;
     flex-shrink: 0;
     min-width: 0;
@@ -279,7 +260,6 @@
     color: var(--fr-color-paper-ink-light);
   }
   .ui-plate-small {
-    position: relative;
     display: flex;
     flex-direction: column;
     flex-shrink: 0;
@@ -292,7 +272,6 @@
     box-shadow: var(--fr-shadow-paper);
   }
   .ui-plate-small-end {
-    position: relative;
     display: flex;
     flex-direction: column;
     flex-shrink: 0;
@@ -306,7 +285,6 @@
     border-bottom-left-radius: var(--fr-radius-pane);
   }
   .ui-plate-small-rest {
-    position: relative;
     display: flex;
     flex-direction: column;
     flex-shrink: 0;
@@ -325,7 +303,6 @@
     border-bottom-right-radius: var(--fr-radius-pane);
   }
   .ui-plate-small-words {
-    position: relative;
     display: flex;
     flex-direction: column;
     flex-shrink: 0;
@@ -335,7 +312,6 @@
     flex: 1 1 0%;
   }
   .ui-plate-small-name {
-    position: relative;
     margin: 0;
     flex-shrink: 0;
     min-width: 0;
@@ -349,7 +325,6 @@
     color: var(--fr-color-paper-ink-light);
   }
   .ui-plate-small-line {
-    position: relative;
     margin: 0;
     flex-shrink: 0;
     min-width: 0;

@@ -9,7 +9,7 @@ import {
 import { settingsPageLocks } from "@repo/hooks/settings-pages";
 import { CHAT_ONLY_HOLD_WORD } from "@repo/validation";
 import { ReadOnlyRow } from "../shell/read-only-row";
-import { LockedHere } from "../ui/locked";
+import { LockedHere } from "@repo/ui/web/locked";
 
 /**
  * A chapter page, or one list under it, that a chat only chapter reads and

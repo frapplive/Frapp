@@ -10,11 +10,11 @@ import {
 } from "react";
 import { cn } from "./cn";
 import type { ControlSize } from "./control-size";
-import { FOCUS_CLASS, REACH_CLASS } from "./focus";
-import { HoverWord } from "./hover-word";
-import { pressAttributes, wordsOf } from "./press-name";
+import { FOCUS_CLASS, REACH_CLASS } from "@repo/ui/web/focus";
+import { HoverWord } from "@repo/ui/web/hover-word";
+import { pressAttributes, wordsOf } from "@repo/ui/web/press-name";
 import { usePaneHeaderFold } from "./narrow";
-import { useOnHouse } from "./on-house";
+import { useOnHouse } from "@repo/ui/web/stands-on";
 import { useGreyedReason } from "./use-greyed-reason";
 
 /**
@@ -104,7 +104,7 @@ const BUTTON_SIZE_CLASSES = {
 } as const satisfies Record<ButtonSize, string>;
 const BUTTON_SNUG_CLASS = "fr:h-control-small fr:px-2.5 fr:text-label";
 
-/** Over the house (`on-house.ts`): as tall as the field above it. */
+/** Over the house (`stands-on`): as tall as the field above it. */
 const BUTTON_ON_HOUSE_SIZE_CLASS =
   "fr:h-control-large fr:px-5 fr:text-body fr:[&>svg]:size-icon";
 const BUTTON_QUIET_ON_HOUSE_CLASS =
@@ -157,7 +157,7 @@ export type ButtonProps = ComponentPropsWithRef<"button"> & {
   /**
    * The name its presses are recorded under (#8313), when its words are
    * built at runtime and could carry a member's name or a title. Fixed
-   * wording needs none: the words are the name (`press-name.ts`).
+   * wording needs none: the words are the name (`press-name`).
    */
   track?: string;
 };

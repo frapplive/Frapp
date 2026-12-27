@@ -1,7 +1,6 @@
 /* GENERATED from code-stage.look.ts. Don't edit: npm run looks:write -w packages/ui */
 @layer components {
   .ui-code-stage-frame {
-    position: relative;
     display: flex;
     flex-direction: column;
     flex-shrink: 0;
@@ -20,7 +19,6 @@
     gap: var(--fr-spacing-4);
   }
   .ui-code-stage-words {
-    position: relative;
     display: flex;
     flex-direction: column;
     flex-shrink: 0;
@@ -31,7 +29,6 @@
     gap: var(--fr-spacing-0_5);
   }
   .ui-code-stage-name {
-    position: relative;
     margin: 0;
     flex-shrink: 0;
     min-width: 0;
@@ -51,7 +48,6 @@
     font-weight: var(--fr-text-title--font-weight);
   }
   .ui-code-stage-line {
-    position: relative;
     margin: 0;
     flex-shrink: 0;
     min-width: 0;
@@ -72,7 +68,6 @@
     font-weight: var(--fr-font-weight-bold);
   }
   .ui-code-stage-code {
-    position: relative;
     display: flex;
     flex-direction: column;
     flex-shrink: 0;
@@ -82,7 +77,6 @@
     max-width: 100%;
   }
   .ui-code-stage-link {
-    position: relative;
     margin: 0;
     flex-shrink: 0;
     min-width: 0;

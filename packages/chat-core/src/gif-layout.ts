@@ -1,28 +1,10 @@
 /**
  * What web's GIF picker (`apps/web/frapp/chat/gif-picker.tsx`) and the
  * phone's sheet (`apps/mobile/frapp/chat/gif-picker.tsx`) draw alike, kept
- * once so the two stay in step (#4631, #6995): the GIF symbol, and the two
- * columns at the GIFs' own heights. Each app passes its own tile width and
+ * once so the two stay in step (#4631, #6995): the two columns at the GIFs'
+ * own heights. Each app passes its own tile width and
  * token sizes.
  */
-
-/**
- * The GIF symbol (R6Composer): the letters in a frame, as no picture says
- * "GIF". Path data on a 24-unit box, stroked, never filled, at its own
- * stroke width: the letters are spaced for it, and a heavier line closes
- * the F's bars into a block. Web draws it as inline SVG (`GifSymbol`), the
- * phone through `react-native-svg` (`frapp/ui/symbol.tsx`).
- */
-export const GIF_GLYPH = {
-  paths: [
-    "M3.5 6h17v12h-17z",
-    "M9.5 10.3H7.3v3.4h2.2v-1.4",
-    "M12.3 10.3v3.4",
-    "M17 10.3h-2.2v3.4",
-    "M14.8 12.2h1.7",
-  ],
-  strokeWidth: 1.7,
-} as const;
 
 /** The part of a GIF result the layout reads: its preview's shape. */
 export interface GifShape {

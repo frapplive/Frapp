@@ -76,6 +76,12 @@
       // Small suites tests/shared-worker.spec.ts runs in a vitest of their own.
       "entry": ["tests/shared-worker/**/*.{ts,tsx}"],
     },
+    "packages/theme": {
+      "includeEntryExports": true,
+      "eslint": { "config": ["eslint.config.mjs"] },
+      // `symbol-paths.spec.ts` reads its icon files by path, to copy their lines.
+      "ignoreDependencies": ["eslint", "lucide-react"],
+    },
     // The packages are private, so an export nothing imports is dead even
     // when package.json exports the file.
     "packages/*": {

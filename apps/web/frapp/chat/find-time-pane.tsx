@@ -28,7 +28,7 @@ import {
 import { IconButton } from "../ui/icon-button";
 import { Picker } from "../ui/picker";
 import { LinkButton } from "../ui/section-header";
-import { S } from "../ui/symbol";
+import { Symbol } from "@repo/ui/web/symbol";
 import { TimeField } from "../ui/time-field";
 import { toast } from "../ui/toast";
 import { useUnsavedGuard } from "../ui/unsaved-guard";
@@ -167,7 +167,7 @@ export function FindTimePane({
                       label={FIND_TIME_FORM_WORDS.removeTime(index + 1)}
                       onClick={() => removeTime(row.key)}
                     >
-                      <S.close aria-hidden="true" />
+                      <Symbol name="close" />
                     </IconButton>
                   ) : null}
                 </span>

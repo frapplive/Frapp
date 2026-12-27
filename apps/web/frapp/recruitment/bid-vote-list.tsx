@@ -16,7 +16,7 @@ import { AnswerPills } from "../ui/answer-pills";
 import { Button } from "../ui/button";
 import { IconButton } from "../ui/icon-button";
 import { EmptyLine } from "../ui/states";
-import { S } from "../ui/symbol";
+import { Symbol } from "@repo/ui/web/symbol";
 import { BidVoteNamesPopover } from "./bid-vote-names";
 import { BidVoteActionButton, type TakeBidVoteAction } from "./bid-vote-stage";
 
@@ -64,7 +64,7 @@ export function BidVoteList({
               aria-expanded={asked}
               onClick={() => setAsked(!asked)}
             >
-              <S.lock aria-hidden="true" className="fr:size-icon-small" />
+              <Symbol name="lock" size="small" />
               {asked ? WORDS.hideCount : WORDS.showCount}
             </Button>
           ) : null}
@@ -104,7 +104,7 @@ export function BidVoteList({
                       align="end"
                       trigger={
                         <IconButton size="small" label={WORDS.whoVoted}>
-                          <S.people aria-hidden="true" />
+                          <Symbol name="people" />
                         </IconButton>
                       }
                     />

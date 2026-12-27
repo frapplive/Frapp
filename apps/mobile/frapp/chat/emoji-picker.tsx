@@ -28,9 +28,9 @@ import {
 } from "@/lib/chat/emoji-choices";
 import { color, radius, scrollbar, size, space, text } from "@repo/theme/phone";
 import { IconButton } from "../ui/button";
-import { Emoji } from "../ui/emoji";
+import { Emoji } from "@repo/ui/phone/emoji";
 import { Sheet, SheetSearch } from "../ui/sheet";
-import type { SymbolName } from "../ui/symbol";
+import type { SymbolName } from "@repo/ui/phone/symbol";
 
 /** A raised hand, the skin tone button's face (U+270B), as on web. */
 const HAND = String.fromCodePoint(0x270b);

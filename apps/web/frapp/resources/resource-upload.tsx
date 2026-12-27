@@ -40,8 +40,8 @@ import { Pane, PaneBody } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
 import { Picker } from "../ui/picker";
 import { Group, Row } from "../ui/row";
-import { StatusSymbol } from "../ui/status-symbol";
-import { S } from "../ui/symbol";
+import { StatusSymbol } from "@repo/ui/web/word-mark";
+import { Symbol } from "@repo/ui/web/symbol";
 import { toast } from "../ui/toast";
 import { FileLead } from "./resource-rows";
 
@@ -219,12 +219,12 @@ export function ResourceUploadPane({
           ))}
           <div className="fr:flex fr:gap-2 fr:border-t fr:border-line fr:px-2 fr:py-1.5 fr:first:border-t-0">
             <Button size="small" onClick={() => input.current?.click()}>
-              <S.plus aria-hidden="true" />
+              <Symbol name="plus" />
               {UPLOAD_WORDS.addFiles}
             </Button>
             {onImportFolder ? (
               <Button size="small" onClick={onImportFolder}>
-                <S.upFolder aria-hidden="true" />
+                <Symbol name="upFolder" />
                 {UPLOAD_WORDS.importFolder}
               </Button>
             ) : null}
@@ -282,7 +282,7 @@ function UploadFileRow({
                 word={CONTROL_WORDS.remove}
                 onClick={onRemove}
               >
-                <S.close aria-hidden="true" />
+                <Symbol name="close" />
               </IconButton>
             ) : null}
           </>

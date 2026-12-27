@@ -18,7 +18,7 @@ import { ForwardPicker } from "../chat/forward-picker";
 import { MoreMenu } from "../ui/menu";
 import { PaperField } from "../ui/paper-field";
 import { PickerPill } from "../ui/picker";
-import { Symbol } from "../ui/symbol";
+import { Symbol } from "@repo/ui/phone/symbol";
 
 /**
  * A message the draft sends when it posts (#7531;

@@ -11,9 +11,9 @@ import {
   useFailureToast,
   type ActionFailure,
 } from "../ui/failure-toast";
-import { useAccent } from "../ui/provider";
+import { useAccent } from "@repo/ui/phone/around";
 import { Sheet } from "../ui/sheet";
-import { Symbol } from "../ui/symbol";
+import { Symbol } from "@repo/ui/phone/symbol";
 
 /**
  * Meet Frapp Intelligence on the phone's new Ask page (R15Ask, "The first

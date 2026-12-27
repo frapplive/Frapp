@@ -14,7 +14,7 @@ import {
 } from "@repo/chat-core/repeat-panel";
 import type { RepeatDraft, RepeatEditSeries } from "@repo/validation";
 import { color, space, text } from "@repo/theme/phone";
-import { Chip } from "../ui/chip";
+import { Chip } from "@repo/ui/phone/chip";
 import { DateField } from "../ui/date-field";
 import { TextField } from "../ui/field";
 import { Picker, PickerList } from "../ui/picker";

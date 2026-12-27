@@ -29,7 +29,7 @@ import { useSays } from "../ui/says";
 import { Screen } from "../ui/screen";
 import { Sheet, SheetList } from "../ui/sheet";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonTicket } from "../ui/states";
-import { Symbol, type SymbolName } from "../ui/symbol";
+import { Symbol, type SymbolName } from "@repo/ui/phone/symbol";
 import { clearFailure, tellAs } from "../ui/toast";
 import { BidVoteList } from "./bid-vote-list";
 import { BidVoteNamesSheet } from "./bid-vote-names-sheet";

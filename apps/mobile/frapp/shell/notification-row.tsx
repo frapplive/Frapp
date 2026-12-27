@@ -15,7 +15,7 @@ import { color, radius, size, space, text } from "@repo/theme/phone";
 import { FrappFace } from "../suggestions/parts";
 import { Face } from "../ui/face";
 import { Row } from "../ui/row";
-import { Symbol, type SymbolName } from "../ui/symbol";
+import { Symbol, type SymbolName } from "@repo/ui/phone/symbol";
 import { notificationPath, screensOf } from "./notification-path";
 import { ONE_PRESS, useShellNav } from "./use-shell-nav";
 

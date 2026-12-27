@@ -156,7 +156,6 @@ export const color = {
   warn: "#f2c063",
   bad: "#ff9c9c",
   okWash: "rgba(75, 194, 98, 0.14)",
-  okEdge: "rgba(75, 194, 98, 0.42)",
   warnWash: "rgba(242, 192, 99, 0.1)",
   warnEdge: "rgba(242, 192, 99, 0.34)",
   badWash: "rgba(255, 156, 156, 0.1)",
@@ -233,7 +232,7 @@ export type ColorToken = keyof typeof color;
  * run through the accent engine (`@repo/chapter-theme`, pinned by
  * `tokens.spec.ts`), which is what a chapter with no colour of its own gets.
  * A chapter's own palette replaces them at runtime, by the same role names
- * (`chapterAccentVars` on web; `useAccent()` from the phone's provider).
+ * (`chapterAccentVars` on web; `useAccent()` on the phone).
  *
  * The chapter's colour marks only what is selected, on, or a link, plus the
  * chapter's mark (Paul, 2026-11-27 and 11-28).
@@ -612,6 +611,8 @@ export const size = {
    */
   icon: 20,
   iconSmall: 16,
+  /** In the corner of a face: a caption's letters. */
+  iconBadge: 11,
   iconLarge: 24,
   /** Back's chevron: it stands beside a page's name, which is heavy. */
   iconBack: 28,

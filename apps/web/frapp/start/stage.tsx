@@ -22,8 +22,8 @@ import { cn } from "../ui/cn";
 import { useHoldContent } from "../ui/content-ready";
 import { IconButton } from "../ui/icon-button";
 import { MoreMenu, type MenuEntry } from "../ui/menu";
-import { OnHouseProvider } from "../ui/on-house";
-import { S } from "../ui/symbol";
+import { OnHouseProvider } from "@repo/ui/web/stands-on";
+import { Symbol } from "@repo/ui/web/symbol";
 import { Window } from "../ui/window";
 import { useAway } from "./away";
 import { type BrowserBack, useBrowserBack } from "./browser-back";
@@ -251,7 +251,7 @@ export function Stage({
             {back ? (
               <span className={shown ? "fr:pointer-events-auto" : undefined}>
                 <IconButton label={START_WORDS.back} onClick={back}>
-                  <S.back aria-hidden="true" />
+                  <Symbol name="back" />
                 </IconButton>
               </span>
             ) : null}

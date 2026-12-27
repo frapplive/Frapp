@@ -23,7 +23,7 @@ import { newEventOnPath, taskPagePath } from "../tasks/task-paths";
 import { MeetingStack, PressedMeeting } from "../ui/day-ticket";
 import { Group, Row } from "../ui/row";
 import { SectionHeader } from "../ui/section-header";
-import { S } from "../ui/symbol";
+import { Symbol } from "@repo/ui/web/symbol";
 import { PressedTask, TaskStack } from "../ui/task-card";
 import { tellNoticeAs } from "../ui/toast";
 import { CutSection } from "./cut-section";
@@ -229,9 +229,10 @@ export function MinutesRows({
                   {count}
                 </span>
               ) : null}
-              <S.open
-                aria-hidden="true"
-                className="fr:size-icon fr:text-text-faint"
+              <Symbol
+                name="open"
+                size="regular"
+                className="fr:text-text-faint"
               />
             </>
           }

@@ -1,11 +1,11 @@
 import { readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 /**
  * Every control the new web tree's components draw answers a finger across
  * the touch size, 44 (#6940; frapp-ui.md § Edges and heights, beside `touchReach`): it takes `REACH_CLASS`
- * (`focus.ts`), or it is that big already. This reads the source, because
+ * (`packages/ui/src/focus`), or it is that big already. This reads the source, because
  * jsdom lays nothing out and matches no `pointer: coarse`.
  *
  * A control is an opening `<button`, `<a`, a checkbox or radio `<input`, or
@@ -16,6 +16,8 @@ import { describe, expect, it } from "vitest";
  * types into (a field, a text area) is the field's height and is not a press.
  */
 const UI = __dirname;
+/** The ones both apps draw (`packages/ui`), as web draws them. */
+const SHARED = join(UI, "../../../../packages/ui/src");
 
 /** Classes that are 44 or more on the side that is pressed. */
 const BIG_ENOUGH =
@@ -89,7 +91,8 @@ function controls(source: string): string[] {
       else if (char === ">" && depth === 0 && source[end - 1] !== "=") break;
     }
     const tag = source.slice(match.index, end + 1);
-    if (match[1] === "input" && !/type="(checkbox|radio)"/.test(tag)) continue;
+    if (match[1] === "input" && !/type=("|\{.*")(checkbox|radio)"/.test(tag))
+      continue;
     if (/\basChild\b/.test(tag)) continue;
     found.push(tag);
   }
@@ -99,8 +102,9 @@ function controls(source: string): string[] {
 /** Names this file defines whose definition carries the reach. */
 function reachNames(source: string): string[] {
   const names = ["REACH_CLASS"];
-  // A definition runs from `const NAME` to the next blank line.
-  const definition = /(?:^|\n)(?:export )?const (\w+)\b([\s\S]*?)(?=\n\n|$)/g;
+  // A definition runs from `const NAME` to the next one or a blank line.
+  const definition =
+    /(?:^|\n)(?:export )?const (\w+)\b([\s\S]*?)(?=\n\n|\n(?:export )?const |$)/g;
   let grew = true;
   while (grew) {
     grew = false;
@@ -121,15 +125,25 @@ function reachNames(source: string): string[] {
   return names;
 }
 
-const files = readdirSync(UI).filter(
-  (name) => name.endsWith(".tsx") && !name.endsWith(".spec.tsx"),
-);
+const paths = [
+  ...readdirSync(UI)
+    .filter((name) => name.endsWith(".tsx") && !name.endsWith(".spec.tsx"))
+    .map((name) => join(UI, name)),
+  ...readdirSync(SHARED, { recursive: true, encoding: "utf8" })
+    .filter((name) => name.endsWith(".web.tsx"))
+    .map((name) => join(SHARED, name)),
+];
+const read = (file: string) =>
+  readFileSync(
+    paths.find((path) => basename(path) === file)!,
+    "utf8",
+  );
 
 describe("every control in the new web tree answers a finger across 44 (#6940)", () => {
   it("each control takes the reach, is big enough, or is listed with its reason", () => {
     const loose: string[] = [];
-    for (const file of files) {
-      const source = readFileSync(join(UI, file), "utf8");
+    for (const file of paths.map((path) => basename(path))) {
+      const source = read(file);
       const names = reachNames(source);
       for (const tag of controls(source)) {
         const reaches = names.some((name) =>
@@ -146,28 +160,22 @@ describe("every control in the new web tree answers a finger across 44 (#6940)",
   });
 
   it("every listed exception still names a control that is there", () => {
-    const stale = WITHOUT_REACH.filter(({ file, marker }) => {
-      let source: string;
-      try {
-        source = readFileSync(join(UI, file), "utf8");
-      } catch {
-        return true;
-      }
-      return !controls(source).some((tag) => tag.includes(marker));
-    });
+    const stale = WITHOUT_REACH.filter(
+      ({ file, marker }) =>
+        !controls(read(file)).some((tag) => tag.includes(marker)),
+    );
     expect(stale).toEqual([]);
   });
 
   it("finds the controls it is meant to: Button, the switch, the checkbox and the radio", () => {
-    const read = (file: string) => readFileSync(join(UI, file), "utf8");
     // Button draws `<Element>` (a button, or the Slot of `asChild`), which
     // the scan above can't tell from any other component: checked here.
     const button = read("button.tsx");
     const element = button.slice(button.indexOf("<Element"));
     expect(element.slice(0, element.indexOf(">"))).toContain("REACH_CLASS");
-    expect(controls(read("switch.tsx"))).toHaveLength(1);
-    // The checkbox and the radio (#8315).
-    expect(controls(read("checkbox.tsx"))).toHaveLength(2);
+    expect(controls(read("switch.web.tsx"))).toHaveLength(1);
+    // The checkbox and the radio are one input (#8315).
+    expect(controls(read("checkbox.tsx"))).toHaveLength(1);
     expect(reachNames(read("icon-button.tsx"))).toContain("iconButtonClass");
   });
 });
