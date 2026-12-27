@@ -141,6 +141,18 @@ export type Look<
   parts: Record<P, Part<V>>;
 };
 
+/**
+ * The three variants that hold only while a control is being used, by the
+ * name every look gives them. A web drawing passes the pick at rest and its
+ * rule waits for the browser's own state (`web-css.ts`); the phone passes it
+ * while the finger is down (`press`) or the menu is open (`open`), and has no
+ * pointer to hover.
+ */
+export const LIVE = ["hover", "press", "open"] as const;
+export type Live = (typeof LIVE)[number];
+export const isLive = (variant: string): variant is Live =>
+  (LIVE as readonly string[]).includes(variant);
+
 /** Types the object and nothing else: a look runs no code. */
 export function look<
   const N extends string,

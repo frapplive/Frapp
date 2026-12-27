@@ -31,7 +31,7 @@ import { cn } from "../ui/cn";
 import { Emoji } from "@repo/ui/web/emoji";
 import { SearchField } from "../ui/field";
 import { FOCUS_CLASS } from "@repo/ui/web/focus";
-import { IconButton } from "../ui/icon-button";
+import { IconButton } from "@repo/ui/web/icon-button";
 import { Symbol } from "@repo/ui/web/symbol";
 import { chooseSkinTone, useFrequentEmoji, useSkinTone } from "./emoji-choices";
 

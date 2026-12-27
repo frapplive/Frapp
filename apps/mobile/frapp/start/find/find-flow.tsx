@@ -13,7 +13,7 @@ import { useConnection } from "@/lib/connection/use-connection";
 import { isFirebaseTestLab } from "@/lib/test-lab";
 import { HOME_PATH } from "../../shell/places";
 import { timing } from "@repo/theme/phone";
-import { Button } from "../../ui/button";
+import { Button } from "@repo/ui/phone/button";
 import { Failed } from "../failed";
 import { type Leaving, useLeaving } from "../leaving";
 import {

@@ -17,11 +17,11 @@ import {
   FRAME_ROW_ATTRIBUTE,
 } from "@/lib/shell-cache/frame-copy";
 import { START_ATTRIBUTE } from "../root/watch-start";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/web/button";
 import { cn } from "../ui/cn";
 import { FOCUS_CLASS } from "@repo/ui/web/focus";
 import { Glass } from "../ui/glass";
-import { IconButton } from "../ui/icon-button";
+import { IconButton } from "@repo/ui/web/icon-button";
 import { pressAttributes } from "@repo/ui/web/press-name";
 import { SkeletonFace, SkeletonLine } from "../ui/states";
 import { Symbol } from "@repo/ui/web/symbol";
@@ -155,9 +155,11 @@ function SidebarFrame({ held }: { held: boolean }) {
   }));
   const moreState = currentRow === "more" ? "current" : "rest";
   const bell = (
-    <IconButton label={SHELL_WORDS.notifications} quietLabel>
-      <Symbol name="notifications" />
-    </IconButton>
+    <IconButton
+      symbol="notifications"
+      label={SHELL_WORDS.notifications}
+      quietLabel
+    />
   );
   return (
     <Glass
@@ -176,13 +178,15 @@ function SidebarFrame({ held }: { held: boolean }) {
             {bell}
           </div>
           <div className={SIDEBAR_ACTIONS_CLASS}>
-            <Button className="fr:flex-1">
-              <Symbol name="plus" size="small" />
-              {SHELL_WORDS.new}
-            </Button>
-            <IconButton label={SHELL_WORDS.search} quietLabel surface="filled">
-              <Symbol name="search" />
-            </IconButton>
+            <div className="fr:flex-1">
+              <Button label={SHELL_WORDS.new} symbol="plus" wide />
+            </div>
+            <IconButton
+              symbol="search"
+              label={SHELL_WORDS.search}
+              quietLabel
+              surface="filled"
+            />
           </div>
         </div>
         {rows.map(({ key, href, icon, name, state }) => (
@@ -247,12 +251,8 @@ function SidebarFrame({ held }: { held: boolean }) {
             <span className={MARK_BAR_CLASS} />
           </div>
           {bell}
-          <IconButton label={SHELL_WORDS.new} quietLabel>
-            <Symbol name="plus" />
-          </IconButton>
-          <IconButton label={SHELL_WORDS.search} quietLabel>
-            <Symbol name="search" />
-          </IconButton>
+          <IconButton symbol="plus" label={SHELL_WORDS.new} quietLabel />
+          <IconButton symbol="search" label={SHELL_WORDS.search} quietLabel />
           <span className={RAIL_LINE_CLASS} />
         </div>
         {rows.map(({ key, href, icon, name, state }) => (

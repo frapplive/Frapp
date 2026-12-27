@@ -16,7 +16,7 @@ import { OpenedTask, TaskStep } from "@repo/ui/web/task-card";
 import type { TaskWho } from "@repo/validation";
 import { WhoFinder } from "../calendar/who-finder";
 import { usePaidWriteHold } from "../chat/chapter-modules";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/web/button";
 import { type MenuEntry } from "../ui/menu";
 import { RecordBars } from "../ui/record-bars";
 import { PaneHeader } from "../ui/pane-header";
@@ -100,6 +100,7 @@ export function PostingPage({
         action={
           ready?.canManage ? (
             <Button
+              label={POSTING_PAGE_WORDS.edit}
               unmet={hold.hold}
               onClick={() =>
                 go.open(
@@ -108,9 +109,7 @@ export function PostingPage({
                   }),
                 )
               }
-            >
-              {POSTING_PAGE_WORDS.edit}
-            </Button>
+            />
           ) : undefined
         }
         more={more}
@@ -188,15 +187,15 @@ function PostingPageBody({
         <>
           <OpenedPosting page={page} />
           {page.canClaim ? (
-            <Button
-              variant="main"
-              unmet={hold}
-              pending={claiming}
-              onClick={() => onClaim(page.posting)}
-              className="fr:self-start"
-            >
-              {POSTING_PAGE_WORDS.claim}
-            </Button>
+            <div className="fr:self-start">
+              <Button
+                label={POSTING_PAGE_WORDS.claim}
+                variant="main"
+                unmet={hold}
+                pending={claiming}
+                onClick={() => onClaim(page.posting)}
+              />
+            </div>
           ) : null}
           {page.canManage ? (
             <WhoCanClaim
@@ -298,12 +297,11 @@ function WhoCanClaim({
                 onDismiss={who.dismiss}
                 trigger={
                   <Button
+                    label={POSTING_PAGE_WORDS.edit}
                     size="small"
                     disabled={disabled}
-                    aria-label={`${POSTING_PAGE_WORDS.whoCanClaim}: ${page.who}`}
-                  >
-                    {POSTING_PAGE_WORDS.edit}
-                  </Button>
+                    says={`${POSTING_PAGE_WORDS.whoCanClaim}: ${page.who}`}
+                  />
                 }
               />
               <WhoFinder
@@ -325,12 +323,11 @@ function WhoCanClaim({
                 }}
                 trigger={
                   <Button
+                    label={POSTING_PAGE_WORDS.assign}
                     size="small"
                     disabled={disabled}
-                    aria-label={assignLabel}
-                  >
-                    {POSTING_PAGE_WORDS.assign}
-                  </Button>
+                    says={assignLabel}
+                  />
                 }
               />
             </div>

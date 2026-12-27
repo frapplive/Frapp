@@ -8,7 +8,7 @@ import {
 } from "@repo/hooks";
 import { CONTROL_WORDS, OFFLINE_WORD, moreLabel } from "@repo/validation";
 import { useNetwork } from "@/lib/providers/network-provider";
-import { Button } from "../ui/button";
+import { Button, ButtonLink } from "@repo/ui/web/button";
 import { Dialog } from "../ui/dialog";
 import { MoreMenu } from "../ui/menu";
 import { Pane, PaneBody } from "../ui/pane";
@@ -71,12 +71,11 @@ export function DriveSettingsView() {
       <div className="fr:flex fr:flex-col fr:gap-3">
         <div>
           <Button
+            label={WORDS.connect}
             variant="main"
             onClick={() => setConnecting(true)}
             unmet={isOffline ? OFFLINE_WORD : undefined}
-          >
-            {WORDS.connect}
-          </Button>
+          />
         </div>
         <ConnectDriveDialog
           open={connecting}
@@ -134,16 +133,13 @@ export function DriveSettingsView() {
         ) : null}
       </Group>
       <div className="fr:flex fr:flex-wrap fr:gap-2">
-        <Button asChild>
-          <a
-            href={connection.folder_url}
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            {WORDS.openFolder}
-            <Symbol name="opens" />
-          </a>
-        </Button>
+        <ButtonLink
+          label={WORDS.openFolder}
+          symbol="opens"
+          href={connection.folder_url}
+          target="_blank"
+          rel="noopener noreferrer"
+        />
       </div>
       <Dialog
         track="drive-settings: disconnect title"
@@ -153,18 +149,19 @@ export function DriveSettingsView() {
         line={WORDS.disconnectLine}
         actions={
           <>
-            <Button variant="quiet" onClick={() => setConfirming(false)}>
-              {CONTROL_WORDS.cancel}
-            </Button>
             <Button
+              label={CONTROL_WORDS.cancel}
+              variant="quiet"
+              onClick={() => setConfirming(false)}
+            />
+            <Button
+              label={WORDS.disconnect}
               variant="danger"
               pending={drive.disconnecting}
               onClick={() =>
                 void drive.disconnect().then(() => setConfirming(false))
               }
-            >
-              {WORDS.disconnect}
-            </Button>
+            />
           </>
         }
       />

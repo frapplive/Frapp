@@ -6,7 +6,7 @@ import { errorCopy } from "@repo/hooks/error-copy";
 import { optionMatchesSearch } from "@repo/hooks/fuzzy-match";
 import { MEMBER_ROLES_WORDS, useMemberRoles } from "@repo/hooks/member-roles";
 import { nothingMatchesLine } from "@repo/validation";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/web/button";
 import { Checkbox } from "../ui/checkbox";
 import { Dialog } from "../ui/dialog";
 import { SearchField } from "../ui/field";
@@ -149,9 +149,11 @@ export function MemberRolesDialog({
       title={MEMBER_ROLES_WORDS.title}
       line={name}
       actions={
-        <Button size="small" onClick={() => onOpenChange(false)}>
-          {MEMBER_ROLES_WORDS.done}
-        </Button>
+        <Button
+          label={MEMBER_ROLES_WORDS.done}
+          size="small"
+          onClick={() => onOpenChange(false)}
+        />
       }
     >
       {open ? (

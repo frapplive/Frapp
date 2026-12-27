@@ -10,10 +10,10 @@ import userEvent from "@testing-library/user-event";
 import { useState, type ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { emojiSources, notoPath } from "@/tests/emoji";
-import { Button } from "./button";
+import { Button, ButtonLink } from "@repo/ui/web/button";
 import { HoverWords } from "@repo/ui/web/hover-word";
 import { Pane, PaneBody } from "./pane";
-import { IconButton } from "./icon-button";
+import { IconButton } from "@repo/ui/web/icon-button";
 import { FilterButton, NewButton, PaneHeader } from "./pane-header";
 import { ViewSwitch } from "./segments";
 
@@ -95,9 +95,7 @@ describe("a pane header folded tight", () => {
         action={
           <>
             <NewButton thing="prospect" />
-            <Button variant="main" glyph={<span data-testid="glyph" />}>
-              Invite
-            </Button>
+            <Button label="Invite" variant="main" foldsTo="invite" />
           </>
         }
       />
@@ -110,10 +108,10 @@ describe("a pane header folded tight", () => {
     const create = screen.getByRole("button", { name: "New prospect" });
     expect(create.querySelector("svg")).not.toBeNull();
     // The small square, as the tight header's icon buttons are (#7817).
-    expect(create).toHaveClass("fr:size-control-small");
-    expect(screen.getByRole("button", { name: "Invite" })).toContainElement(
-      screen.getByTestId("glyph"),
-    );
+    expect(create).toHaveClass("ui-button-frame--size-folded");
+    expect(
+      screen.getByRole("button", { name: "Invite" }).querySelector("svg"),
+    ).toHaveAttribute("data-symbol", "invite");
     // Two views fold to the picker, so no tab list is drawn.
     expect(screen.queryByRole("tablist")).toBeNull();
     expect(screen.getByRole("button", { name: /Lists/ })).toBeInTheDocument();
@@ -126,8 +124,8 @@ describe("a pane header folded tight", () => {
     render(header());
     expect(
       screen.getByRole("button", { name: "New prospect" }),
-    ).not.toHaveClass("fr:size-control");
-    expect(screen.queryByTestId("glyph")).toBeNull();
+    ).not.toHaveClass("ui-button-frame--size-folded");
+    expect(document.querySelector("[data-symbol=invite]")).toBeNull();
     expect(screen.getByRole("tablist", { name: "Lists" })).toBeInTheDocument();
   });
 
@@ -135,7 +133,7 @@ describe("a pane header folded tight", () => {
     width.current = 360;
     render(<Pane width="side">{header()}</Pane>);
     expect(screen.getByText("64 open")).toBeInTheDocument();
-    expect(screen.queryByTestId("glyph")).toBeNull();
+    expect(document.querySelector("[data-symbol=invite]")).toBeNull();
   });
 
   it("keeps the focus on a main action as the header folds tight", () => {
@@ -149,16 +147,19 @@ describe("a pane header folded tight", () => {
     expect(create).toHaveFocus();
   });
 
-  it("shows a folded menu trigger's word, given as its glyph word", () => {
+  it("shows a folded menu trigger's word, which it has no room for", () => {
     width.current = 360;
     render(
       <HoverWords>
         <PaneHeader
           title="Sam"
           action={
-            <Button variant="main" glyph={<span />} glyphWord="Record answer">
-              Record answer <span aria-hidden="true">v</span>
-            </Button>
+            <Button
+              label="Record answer"
+              variant="main"
+              foldsTo="vote"
+              opensMenu
+            />
           }
         />
       </HoverWords>,
@@ -177,12 +178,12 @@ describe("a pane header folded tight", () => {
     );
   });
 
-  it("lets a tight action without a glyph truncate its words, not run past the edge", () => {
+  it("lets a tight action with nothing to fold to cut its words, not run past the edge", () => {
     width.current = 360;
     render(
       <PaneHeader
         title="Task"
-        action={<Button variant="main">Mark as done for everyone</Button>}
+        action={<Button label="Mark as done for everyone" variant="main" />}
       />,
     );
     const button = screen.getByRole("button", {
@@ -198,24 +199,19 @@ describe("a pane header folded tight", () => {
     render(
       <PaneHeader
         title="Files"
-        action={
-          <Button variant="main" asChild glyph={<span data-testid="glyph" />}>
-            <a href="/download">Download</a>
-          </Button>
-        }
+        action={<ButtonLink label="Download" href="/download" variant="main" />}
       />,
     );
     expect(screen.getByRole("link", { name: "Download" })).toHaveTextContent(
       "Download",
     );
-    expect(screen.queryByTestId("glyph")).toBeNull();
   });
 
   it("keeps a two-view switch in a header that is only narrow", () => {
     width.current = 600;
     render(header());
     expect(screen.getByRole("tablist", { name: "Lists" })).toBeInTheDocument();
-    expect(screen.queryByTestId("glyph")).toBeNull();
+    expect(document.querySelector("[data-symbol=invite]")).toBeNull();
     // The quiet line gives way before the title does.
     expect(screen.getByText("64 open")).toHaveClass("fr:truncate");
   });
@@ -676,7 +672,7 @@ describe("a pane header's meta links", () => {
     expect(screen.queryByRole("searchbox")).toBeNull();
     expect(screen.getByRole("button", { name: "Search" })).toBeVisible();
     expect(screen.getByRole("button", { name: "New prospect" })).toHaveClass(
-      "fr:size-control-small",
+      "ui-button-frame--size-folded",
     );
     expect(screen.queryByText("64 open")).toBeNull();
     expect(screen.getByRole("heading", { name: "Rush" })).toBeVisible();

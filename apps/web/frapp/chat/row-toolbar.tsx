@@ -4,9 +4,8 @@ import { opensThread } from "@repo/chat-core/message-actions";
 import type { ChatMessage } from "@repo/chat-core/types";
 import { MESSAGE_MENU_WORDS } from "@repo/validation";
 import { cn } from "../ui/cn";
-import { IconButton } from "../ui/icon-button";
+import { IconButton } from "@repo/ui/web/icon-button";
 import { MoreMenu, type MenuEntry } from "../ui/menu";
-import { Symbol } from "@repo/ui/web/symbol";
 import { EmojiPicker } from "./emoji-picker";
 import type { RowKit } from "./row-kit";
 import { QuickReactions, reactWith } from "./row-reactions";
@@ -68,29 +67,29 @@ export function RowToolbar({
           countsPick={false}
           onPick={(emoji) => reactWith(kit, message, emoji)}
           trigger={
-            <IconButton label={MESSAGE_MENU_WORDS.react} size="small">
-              <Symbol name="react" />
-            </IconButton>
+            <IconButton
+              symbol="react"
+              label={MESSAGE_MENU_WORDS.react}
+              size="small"
+            />
           }
         />
       ) : null}
       {kit.canReply ? (
         <IconButton
+          symbol="reply"
           label={MESSAGE_MENU_WORDS.reply}
           size="small"
           onClick={() => kit.startReply(message)}
-        >
-          <Symbol name="reply" />
-        </IconButton>
+        />
       ) : null}
       {kit.openThread && opensThread(message) ? (
         <IconButton
+          symbol="thread"
           label={MESSAGE_MENU_WORDS.replyInThread}
           size="small"
           onClick={() => kit.openThread?.(message)}
-        >
-          <Symbol name="thread" />
-        </IconButton>
+        />
       ) : null}
       {menuEntries ? (
         <MoreMenu

@@ -10,7 +10,7 @@ import {
 } from "react";
 import { CONTROL_WORDS } from "@repo/validation";
 import { cn } from "./cn";
-import type { ControlSize } from "./control-size";
+import type { ControlSize } from "@repo/ui/control-size";
 import {
   FIELD_BOX_CLASS,
   FIELD_FOCUS_CLASS,

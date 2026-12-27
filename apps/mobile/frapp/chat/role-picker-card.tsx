@@ -15,7 +15,7 @@ import {
 import { ChatCard } from "@repo/ui/phone/chat-card";
 import { useConnection } from "@/lib/connection/use-connection";
 import { color, space, text } from "@repo/theme/phone";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/phone/button";
 import { emojiText } from "@repo/ui/phone/emoji";
 import { CardLine, CardTitle, CardType } from "../ui/message-card";
 import { LinkButton } from "../ui/section-header";
@@ -102,7 +102,7 @@ export function RolePickerCard({
                     ? MORE_CARD_WORDS.join
                     : MORE_CARD_WORDS.leave
                 }
-                accessibilityLabel={
+                says={
                   row.action === "join"
                     ? MORE_CARD_WORDS.joinRole(row.name)
                     : MORE_CARD_WORDS.leaveRole(row.name)

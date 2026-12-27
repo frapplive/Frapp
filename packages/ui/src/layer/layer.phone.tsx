@@ -213,7 +213,7 @@ export const isLayerOpen = () => openLayers > 0;
  * iPhone it softens the screen under it too (`glass.scrimBlur`, web's dim
  * since #6446), so what floats over it reads as lifted off it (Paul,
  * 2026-12-18). Android draws blur only into a target it is handed
- * (`ui/glass.tsx`), and the host has none, so its dim stays plain; so does
+ * (`Glass`), and the host has none, so its dim stays plain; so does
  * anyone's with Reduce Transparency on (`plain`).
  */
 function Dim({

@@ -24,7 +24,7 @@ import { useRushBidVoteRunner } from "@repo/hooks/use-rush-bid-vote";
 import type { RushBidVoteStartMode } from "@repo/validation";
 import { useNetwork } from "@/lib/providers/network-provider";
 import { useWindowForm } from "../shell/use-window-form";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/web/button";
 import { DayAndTime } from "../ui/day-and-time";
 import { Dialog, DialogCancel } from "../ui/dialog";
 import { Face } from "../ui/face";
@@ -226,6 +226,7 @@ function StartVote({
           {WORDS.enterResult}
         </LinkButton>
         <Button
+          label={WORDS.start}
           variant="main"
           size="small"
           unmet={why}
@@ -236,9 +237,7 @@ function StartVote({
               if (started) onStarted(started.id);
             });
           }}
-        >
-          {WORDS.start}
-        </Button>
+        />
       </div>
     </>
   );
@@ -287,6 +286,7 @@ function EnterResultDialog({
         <>
           <DialogCancel />
           <Button
+            label={WORDS.save}
             variant="main"
             unmet={hold ?? results.why}
             pending={busy}
@@ -298,9 +298,7 @@ function EnterResultDialog({
                 onSaved(saved.id);
               });
             }}
-          >
-            {WORDS.save}
-          </Button>
+          />
         </>
       }
     >

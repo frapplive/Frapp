@@ -14,7 +14,7 @@ import type { PickedImage } from "@/lib/chat/attachment-upload";
 import { pickProofPhoto, uploadProofPhoto } from "@/lib/more/service-proof";
 import { paper, ticket } from "@repo/theme/paper";
 import { space, text } from "@repo/theme/phone";
-import { IconButton } from "../ui/button";
+import { IconButton } from "@repo/ui/phone/icon-button";
 import { DateField } from "../ui/date-field";
 import { useFailureToast } from "../ui/failure-toast";
 import { PaperField } from "../ui/paper-field";

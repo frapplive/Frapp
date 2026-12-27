@@ -2,7 +2,7 @@
 
 import type { ChapterEmailForm } from "@repo/hooks";
 import { COUNCIL_CHAPTERS_COPY as COPY } from "@repo/validation";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/web/button";
 import { Dialog, DialogCancel } from "../ui/dialog";
 import { Field, TextField } from "../ui/field";
 
@@ -24,15 +24,14 @@ export function ChapterEmailDialog({ form }: { form: ChapterEmailForm }) {
         <>
           <DialogCancel size="small" />
           <Button
+            label={COPY.sendInvite}
             size="small"
             variant="main"
             track="Invite a chapter by email: main"
             unmet={form.unmet}
             pending={form.pending}
             onClick={form.send}
-          >
-            {COPY.sendInvite}
-          </Button>
+          />
         </>
       }
     >

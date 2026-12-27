@@ -400,3 +400,41 @@ it("refuses a value that isn't a token's name", () => {
     },
   });
 });
+
+describe("a control while it is used", () => {
+  const control = look({
+    name: "probe",
+    variants: { hover: ["quiet"], press: ["quiet"], open: ["quiet"] },
+    parts: {
+      box: {
+        base: { backgroundColor: "fillControl" },
+        when: {
+          hover: { quiet: { backgroundColor: "fillControlHover" } },
+          press: { quiet: { backgroundColor: "fillControlPressed" } },
+          open: { quiet: { backgroundColor: "fillActive" } },
+        },
+      },
+    },
+  });
+  const css = cssOf(control);
+
+  it("wears each option on web only in the browser's own state", () => {
+    const can = ':not(:disabled, [aria-disabled="true"])';
+    expect(css).toContain(
+      `  @media (hover: hover) {\n    .ui-probe-box:where(.ui-probe-box--hover-quiet:hover${can}) {`,
+    );
+    expect(css).toContain(
+      `.ui-probe-box:where(.ui-probe-box--press-quiet:active${can}) {`,
+    );
+    expect(css).toContain(
+      '.ui-probe-box:where(.ui-probe-box--open-quiet:is([data-state="open"], [aria-pressed="true"])) {',
+    );
+  });
+
+  it("wears it on the phone when the drawing says so", () => {
+    const ui = phoneLook(control);
+    expect(StyleSheet.flatten(ui("box", { press: "quiet" }).style)).toEqual({
+      backgroundColor: color.fillControlPressed,
+    });
+  });
+});

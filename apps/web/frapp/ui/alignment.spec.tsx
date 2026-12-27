@@ -2,11 +2,12 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { CONTROL_WORDS } from "@repo/validation";
-import { Button } from "./button";
-import type { ControlSize } from "./control-size";
+import { Button } from "@repo/ui/web/button";
+import { buttonHeightToken } from "@/tests/button-height";
+import type { ControlSize } from "@repo/ui/control-size";
 import { DateField } from "./date-field";
 import { Field, SearchField, TextArea, TextField } from "./field";
-import { IconButton } from "./icon-button";
+import { IconButton } from "@repo/ui/web/icon-button";
 import { MoreMenu, type MenuEntry } from "./menu";
 import { Picker } from "./picker";
 import { Row } from "./row";
@@ -151,14 +152,14 @@ describe("one height per size", () => {
   it("a switch's track is as tall as the button of its size, and its segments fill it", () => {
     render(
       <>
-        <Button>Save</Button>
+        <Button label="Save" />
         <ViewSwitch
           label="Calendar views"
           views={ANSWERS}
           value="here"
           onChange={() => {}}
         />
-        <Button size="small">Cancel</Button>
+        <Button label="Cancel" size="small" />
         <Choice
           label="Attendance"
           options={ANSWERS}
@@ -168,12 +169,12 @@ describe("one height per size", () => {
         />
       </>,
     );
-    expect(classes(screen.getByRole("button", { name: "Save" }))).toContain(
-      "fr:h-control",
-    );
+    expect(heightToken(screen.getByRole("button", { name: "Save" }))).toEqual([
+      "control",
+    ]);
     expect(classes(screen.getByRole("tablist"))).toContain("fr:h-control");
-    expect(classes(screen.getByRole("button", { name: "Cancel" }))).toContain(
-      "fr:h-control-small",
+    expect(heightToken(screen.getByRole("button", { name: "Cancel" }))).toEqual(
+      ["control-small"],
     );
     expect(classes(screen.getByRole("radiogroup"))).toContain(
       "fr:h-control-small",
@@ -203,10 +204,13 @@ const HEIGHT_TOKEN: Record<ControlSize, string> = {
 };
 
 /** The height token an element is drawn at, from its `h-*` or `size-*` class. */
-const heightToken = (element: Element) =>
-  classes(element)
+const heightToken = (element: Element) => {
+  const button = buttonHeightToken(element);
+  if (button) return [button];
+  return classes(element)
     .map((name) => /^fr:(?:h|size)-((?:control|chip)[a-z-]*)$/.exec(name)?.[1])
     .filter(Boolean);
+};
 
 const OPTIONS = [{ value: "name", label: "Name" }];
 const ENTRIES: MenuEntry[] = [
@@ -243,7 +247,7 @@ function AtSize({ size }: { size: ControlSize }) {
     case "small":
       return (
         <>
-          <Button size="small">Button</Button>
+          <Button label="Button" size="small" />
           <IconButton label="Icon" size="small" />
           <MoreMenu label="More" entries={ENTRIES} size="small" />
           <ViewSwitch
@@ -285,7 +289,7 @@ function AtSize({ size }: { size: ControlSize }) {
     case "base":
       return (
         <>
-          <Button size="base">Button</Button>
+          <Button label="Button" size="base" />
           <IconButton label="Icon" size="base" />
           <MoreMenu label="More" entries={ENTRIES} size="base" />
           <Choice
@@ -314,6 +318,8 @@ function AtSize({ size }: { size: ControlSize }) {
     case "large":
       return (
         <>
+          <Button label="Button" size="large" />
+          <IconButton label="Icon" size="large" />
           <TextField aria-label="Text" size="large" />
           <SearchField
             label="Search"
@@ -352,7 +358,7 @@ describe("one size vocabulary", () => {
       render(<AtSize size={size} />);
       const controls = drawn();
       expect(controls).toHaveLength(
-        { chip: 3, small: 9, base: 7, large: 2 }[size],
+        { chip: 3, small: 9, base: 7, large: 4 }[size],
       );
       for (const control of controls) {
         expect(heightToken(control)).toEqual([HEIGHT_TOKEN[size]]);
@@ -363,7 +369,7 @@ describe("one size vocabulary", () => {
   it("each component's default is the height it drew before the words were one", () => {
     render(
       <>
-        <Button>Button</Button>
+        <Button label="Button" />
         <IconButton label="Icon" />
         <MoreMenu label="More" entries={ENTRIES} />
         <Choice

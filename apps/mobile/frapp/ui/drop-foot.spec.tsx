@@ -8,7 +8,7 @@ import { Text } from "react-native";
 import { composerAnatomy, size } from "@repo/theme/phone";
 import { flatStyle } from "@/test/flat-style";
 import { screenText } from "@/test/screen-text";
-import { BAR_EDGE } from "./bar-move";
+import { BAR_EDGE } from "@repo/ui/phone/stands-on";
 import { DropFoot } from "./drop-foot";
 import { DropWords } from "./drop-words";
 import { FrappUi } from "./provider";

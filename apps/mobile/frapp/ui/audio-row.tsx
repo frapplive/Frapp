@@ -2,7 +2,7 @@ import { StyleSheet, Text, View } from "react-native";
 import { MEETING_RECORDER_COPY, meetingRecorderClock } from "@repo/validation";
 import { usePlayback } from "@/lib/minutes/playback/use-playback";
 import { color, radius, space, text } from "@repo/theme/phone";
-import { IconButton } from "./button";
+import { IconButton } from "@repo/ui/phone/icon-button";
 import { useAccent } from "@repo/ui/phone/around";
 
 /**

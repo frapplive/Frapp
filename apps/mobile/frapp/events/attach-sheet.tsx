@@ -14,7 +14,7 @@ import {
 import { webAppOrigin } from "@/lib/onboarding/chapter-wizard/invite-link";
 import { canPickFiles } from "@/lib/more/document-upload";
 import { color, space, text } from "@repo/theme/phone";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/phone/button";
 import { Field, TextField } from "../ui/field";
 import { Group, Row } from "../ui/row";
 import { Sheet, SheetSearch } from "../ui/sheet";

@@ -12,11 +12,12 @@ import Animated, {
 } from "react-native-reanimated";
 import { color, radius, size, space, text } from "@repo/theme/phone";
 import { commitHaptic } from "@repo/ui/phone/haptics";
-import { BAR_EDGE, useFade, useMove } from "./bar-move";
-import { BAR_WORD_LEAST, BAR_WORD_MAX_SCALE, Unseen } from "./bar-words";
+import { useFade, useMove } from "./bar-move";
+import { BAR_WORD_LEAST, Unseen } from "./bar-words";
 import { useHoverWord } from "@repo/ui/phone/hover-word";
 import { pressState, pressTag } from "@repo/ui/phone/press-name";
 import { useAccent } from "@repo/ui/phone/around";
+import { BAR_EDGE, BAR_WORD_MAX_SCALE } from "@repo/ui/phone/stands-on";
 import { Symbol, type SymbolName } from "@repo/ui/phone/symbol";
 
 /** The one thing most visits to a screen come to do, or a form's commit. */

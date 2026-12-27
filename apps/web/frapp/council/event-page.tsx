@@ -33,7 +33,7 @@ import { moreLabel } from "@repo/validation";
 import { downloadBlob } from "../download";
 import { ConfirmDelete } from "../settings/roles-parts";
 import { ReadOnlyRow } from "../shell/read-only-row";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/web/button";
 import { cn } from "../ui/cn";
 import { Face } from "../ui/face";
 import { MoreMenu, type MenuEntry } from "../ui/menu";
@@ -155,13 +155,12 @@ export function CouncilEventPane({
             <CouncilCheckInButton event={event} actions={actions} />
           ) : names && event.people > 0 ? (
             <Button
+              label={WORDS.download}
               variant="main"
-              glyph={<Symbol name="download" />}
+              foldsTo="download"
               pending={actions.downloading}
               onClick={download}
-            >
-              {WORDS.download}
-            </Button>
+            />
           ) : undefined
         }
         onClose={onClose}

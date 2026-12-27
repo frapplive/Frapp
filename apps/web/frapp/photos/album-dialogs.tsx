@@ -14,7 +14,7 @@ import {
   PHOTOS_COPY,
   PHOTOS_WRITE_FAILED,
 } from "@repo/validation";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/web/button";
 import { Dialog } from "../ui/dialog";
 import { useFailureToast } from "../ui/failure-toast";
 import { Field, TextField } from "../ui/field";
@@ -130,19 +130,18 @@ function AlbumTitleForm({
         />
       </Field>
       <div className="fr:flex fr:flex-wrap fr:justify-end fr:gap-2">
-        <Button size="small" onClick={onClose}>
-          {CONTROL_WORDS.cancel}
-        </Button>
+        <Button label={CONTROL_WORDS.cancel} size="small" onClick={onClose} />
         <Button
+          label={
+            ask.kind === "create" ? PHOTOS_COPY.createAlbum : PHOTOS_COPY.rename
+          }
           size="small"
           variant="main"
           type="submit"
           pending={pending}
           unmet={trimmed ? null : PHOTOS_COPY.albumTitle}
           disabled={unchanged}
-        >
-          {ask.kind === "create" ? PHOTOS_COPY.createAlbum : PHOTOS_COPY.rename}
-        </Button>
+        />
       </div>
     </form>
   );
@@ -176,18 +175,19 @@ export function ConfirmDialog({
       line={words?.body}
       actions={
         <>
-          <Button size="small" onClick={onCancel}>
-            {CONTROL_WORDS.cancel}
-          </Button>
           <Button
+            label={CONTROL_WORDS.cancel}
+            size="small"
+            onClick={onCancel}
+          />
+          <Button
+            label={words?.action ?? ""}
             track="album-dialogs: words action"
             size="small"
             variant="danger"
             pending={pending}
             onClick={onConfirm}
-          >
-            {words?.action}
-          </Button>
+          />
         </>
       }
     />

@@ -3,6 +3,8 @@
 @import "./answer-mark/answer-mark.css";
 @import "./ballot/ballot.css";
 @import "./box/box.css";
+@import "./brand-mark/brand-mark.css";
+@import "./button/button.css";
 @import "./chat-card/chat-card.css";
 @import "./chip/chip.css";
 @import "./choice-mark/choice-mark.css";
@@ -21,6 +23,7 @@
 @import "./glyph/glyph.css";
 @import "./history/history.css";
 @import "./hover-word/hover-word.css";
+@import "./icon-button/icon-button.css";
 @import "./kind-mark/kind-mark.css";
 @import "./label/label.css";
 @import "./locked/locked.css";

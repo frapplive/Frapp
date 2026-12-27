@@ -18,7 +18,7 @@ import { START_WORDS } from "@repo/validation";
 import { signInProviderLayout } from "@/lib/auth-providers";
 import { useAuthSession } from "@/lib/auth-session";
 import { space } from "@repo/theme/phone";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/phone/button";
 import { CodeBoxes } from "../ui/code-boxes";
 import { useFailureToast } from "../ui/failure-toast";
 import { Field, TextField } from "../ui/field";

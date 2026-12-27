@@ -16,7 +16,7 @@ import {
 } from "@repo/hooks/use-join-requests";
 import { JOIN_REQUEST_WORDS } from "@repo/validation";
 import { webJoinUrl } from "@/lib/onboarding/chapter-wizard/invite-link";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/phone/button";
 import { Dialog } from "../ui/dialog";
 import { EmptyPlace } from "../ui/empty-place";
 import { type MenuEntry, MoreMenu } from "../ui/menu";
@@ -170,7 +170,7 @@ export function InvitedList({
                       <Button
                         size="small"
                         label={JOIN_REQUEST_WORDS.invite}
-                        accessibilityLabel={`${JOIN_REQUEST_WORDS.invite} ${name}`}
+                        says={`${JOIN_REQUEST_WORDS.invite} ${name}`}
                         pending={asks.inviting(row)}
                         onPress={() => asks.invite(row)}
                       />

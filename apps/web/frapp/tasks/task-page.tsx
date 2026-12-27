@@ -45,9 +45,9 @@ import { useCalendarMoves } from "../calendar/calendar-moves";
 import { WhoFinder } from "../calendar/who-finder";
 import { usePaidWriteHold } from "../chat/chapter-modules";
 import { CHAT_PATH, PLACE_PATHS, shellPage } from "../shell/pages";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/web/button";
 import { Face } from "../ui/face";
-import { IconButton } from "../ui/icon-button";
+import { IconButton } from "@repo/ui/web/icon-button";
 import { MoreMenu, type MenuEntry } from "../ui/menu";
 import { RecordBars } from "../ui/record-bars";
 import { PaneHeader } from "../ui/pane-header";
@@ -187,11 +187,10 @@ export function TaskPage({
             <>
               {docked ? (
                 <IconButton
+                  symbol="expandPane"
                   label={TASK_PAGE_WORDS.fullPage}
                   onClick={() => go.open(taskFullPagePath(taskId))}
-                >
-                  <Symbol name="expandPane" />
-                </IconButton>
+                />
               ) : null}
               {lone ? (
                 <IconButton
@@ -205,11 +204,10 @@ export function TaskPage({
               ) : null}
               {ready?.controls.edit ? (
                 <Button
+                  label={TASK_PAGE_WORDS.edit}
                   unmet={hold.hold}
                   onClick={() => go.open(editOf(ready.task.id))}
-                >
-                  {TASK_PAGE_WORDS.edit}
-                </Button>
+                />
               ) : null}
             </>
           ) : undefined
@@ -482,29 +480,29 @@ function MyMoves({
       ) : null}
       <div className="fr:flex fr:flex-wrap fr:gap-2">
         {controls.askForMoreTime ? (
-          <Button unmet={hold} onClick={onAskMore}>
-            {TASK_PAGE_WORDS.moreTime}
-          </Button>
+          <Button
+            label={TASK_PAGE_WORDS.moreTime}
+            unmet={hold}
+            onClick={onAskMore}
+          />
         ) : null}
         {controls.markDoneHere ? (
           <Button
+            label={TASK_PAGE_WORDS.markDone}
             variant="main"
             pending={proof.sending}
             unmet={proof.unmet}
             onClick={() => void proof.markDone()}
-          >
-            {TASK_PAGE_WORDS.markDone}
-          </Button>
+          />
         ) : null}
         {controls.reopen ? (
           <Button
+            label={TASK_PAGE_WORDS.reopen}
+            symbol="retry"
             pending={proof.moving}
             unmet={hold}
             onClick={() => void proof.reopen()}
-          >
-            <Symbol name="retry" />
-            {TASK_PAGE_WORDS.reopen}
-          </Button>
+          />
         ) : null}
       </div>
     </section>
@@ -525,14 +523,13 @@ function NudgeMove({ task }: { task: TaskRowModel }) {
   return (
     <div className="fr:flex fr:flex-wrap fr:gap-2">
       <Button
+        label={waits ? TASK_NUDGE_WORDS.nudged : TASK_NUDGE_WORDS.nudge}
+        symbol="nudge"
         variant="main"
         pending={pending}
         unmet={hold.hold ?? (waits ? TASK_NUDGE_WORDS.already : null)}
         onClick={() => nudge(task)}
-      >
-        <Symbol name="nudge" />
-        {waits ? TASK_NUDGE_WORDS.nudged : TASK_NUDGE_WORDS.nudge}
-      </Button>
+      />
     </div>
   );
 }
@@ -634,26 +631,24 @@ function People({
                 ) : null}
                 {person.review ? (
                   <Button
+                    label={TASK_PAGE_WORDS.confirm}
                     size="small"
                     variant="main"
                     unmet={hold.hold}
                     pending={acting === `confirm:${person.taskId}`}
                     disabled={acting !== null}
                     onClick={() => answers.confirm(person)}
-                  >
-                    {TASK_PAGE_WORDS.confirm}
-                  </Button>
+                  />
                 ) : null}
                 {person.extensionId ? (
                   <Button
+                    label={TASK_PAGE_WORDS.approve}
                     size="small"
                     unmet={hold.hold}
                     pending={acting === `approve:${person.taskId}`}
                     disabled={acting !== null}
                     onClick={() => answers.approve(person)}
-                  >
-                    {TASK_PAGE_WORDS.approve}
-                  </Button>
+                  />
                 ) : null}
                 <PersonMenu
                   name={person.name}

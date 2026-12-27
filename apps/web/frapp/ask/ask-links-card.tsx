@@ -22,7 +22,7 @@ import {
 import { ownPath } from "../chat/own-link";
 import { SendInChatPicker } from "../chat/send-in-chat-picker";
 import { taskPagePath } from "../tasks/task-paths";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/web/button";
 import { cn } from "../ui/cn";
 import { copyText } from "../ui/copy";
 import { useElementWidth } from "../ui/element-width";
@@ -264,10 +264,11 @@ function LinkItem({
                         key={action}
                         {...filingPopover}
                         trigger={
-                          <Button size="small">
-                            <Symbol name="newFolder" size="small" />
-                            {ASK_LINK_WORDS.addToDocuments}
-                          </Button>
+                          <Button
+                            label={ASK_LINK_WORDS.addToDocuments}
+                            symbol="newFolder"
+                            size="small"
+                          />
                         }
                       >
                         {panel}
@@ -285,14 +286,13 @@ function LinkItem({
                   case "attach":
                     return (
                       <Button
+                        label={ASK_LINK_WORDS.attachToTask}
+                        symbol="done"
                         key={action}
                         size="small"
                         pending={item.attaching}
                         onClick={item.attach}
-                      >
-                        <Symbol name="done" size="small" />
-                        {ASK_LINK_WORDS.attachToTask}
-                      </Button>
+                      />
                     );
                   case "on-task":
                     return (

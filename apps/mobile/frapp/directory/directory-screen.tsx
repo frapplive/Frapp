@@ -36,7 +36,7 @@ import { SchoolSection } from "../council/school-section";
 import { useHoldSwipeBack } from "@/lib/back-target";
 import { color, size, space, text } from "@repo/theme/phone";
 import { useAndroidBack } from "@repo/ui/phone/android-back";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/phone/button";
 import { CopyButton } from "../ui/copy-button";
 import { Chip } from "@repo/ui/phone/chip";
 import { EmptyPlace, NothingFound } from "../ui/empty-place";

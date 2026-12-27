@@ -6,7 +6,7 @@ import {
   EVENT_HEAD_EDIT_WORDS,
   type useEventHeadEdit,
 } from "@repo/hooks/event-head-edit";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/web/button";
 import { InPlaceReader } from "../ui/in-place";
 import { Popover } from "../ui/popover";
 import { EventWhenControls } from "./event-when";
@@ -130,15 +130,16 @@ export function WhenInPlace({
           ) : null}
           <div className="fr:flex fr:justify-end">
             <Button
+              label={
+                editing.pending === "when"
+                  ? EVENT_HEAD_EDIT_WORDS.saving
+                  : EVENT_HEAD_EDIT_WORDS.save
+              }
               variant="main"
               size="small"
               pending={editing.pending === "when"}
               onClick={() => void save(draft)}
-            >
-              {editing.pending === "when"
-                ? EVENT_HEAD_EDIT_WORDS.saving
-                : EVENT_HEAD_EDIT_WORDS.save}
-            </Button>
+            />
           </div>
         </>
       ) : null}

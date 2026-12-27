@@ -20,7 +20,7 @@ import { openBodyLink, openLinkedPath } from "../chat/open-link";
 import { SendInChatPicker } from "../chat/send-in-chat-picker";
 import { channelPath, resourceFilePath, taskPath } from "../shell/places";
 import { color, radius, size, space, text } from "@repo/theme/phone";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/phone/button";
 import { copyText } from "../ui/copy";
 import { EdgeTaken } from "../ui/edge";
 import { MoreMenu, type MenuEntry } from "../ui/menu";

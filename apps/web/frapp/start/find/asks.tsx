@@ -8,7 +8,7 @@ import {
 } from "@repo/hooks/use-find-flow";
 import type { FindSchools, FoundSchool } from "@repo/hooks/use-typed-school";
 import { CHAPTER_NAME_MAX_LENGTH, START_WORDS } from "@repo/validation";
-import { Button } from "../../ui/button";
+import { Button } from "@repo/ui/web/button";
 import { cn } from "../../ui/cn";
 import { Field, TextField } from "../../ui/field";
 import type { Leaving } from "../leaving";
@@ -46,9 +46,7 @@ export function LinkField({
           onChange={(event) => flow.typeLink(event.target.value)}
         />
       </Field>
-      <Button type="submit" variant="main" className="fr:w-full">
-        {START_WORDS.openLink}
-      </Button>
+      <Button label={START_WORDS.openLink} type="submit" variant="main" wide />
     </StepForm>
   );
 }
@@ -189,17 +187,18 @@ export function WordsField({
           ? START_WORDS.schoolCount(schools.rows.length)
           : null}
       </div>
-      <Button
-        type="submit"
-        variant="main"
-        track={track}
-        // As far from its field as a button under a line for what was refused.
-        className="fr:mt-1.5 fr:w-full"
-        pending={here && pending}
-        unmet={here ? unmet : null}
-      >
-        {action}
-      </Button>
+      <div className="fr:mt-1.5 fr:w-full">
+        <Button
+          label={action}
+          type="submit"
+          variant="main"
+          track={track}
+          // As far from its field as a button under a line for what was refused.
+          wide
+          pending={here && pending}
+          unmet={here ? unmet : null}
+        />
+      </div>
     </StepForm>
   );
 }
@@ -218,14 +217,13 @@ export function Kinds({ flow }: { flow: FindFlow }) {
     >
       {FIND_KINDS.map(({ value, label }) => (
         <Button
+          label={label}
           key={value}
           track={label}
           variant={flow.kind === value ? "main" : "quiet"}
           aria-pressed={flow.kind === value}
           onClick={() => flow.pickKind(value)}
-        >
-          {label}
-        </Button>
+        />
       ))}
     </div>
   );

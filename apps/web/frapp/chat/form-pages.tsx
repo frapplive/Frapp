@@ -32,7 +32,7 @@ import {
   MORE_CARD_WORDS,
 } from "@repo/validation";
 import { ProgressBar } from "@repo/ui/web/progress";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/web/button";
 import { Checkbox } from "../ui/checkbox";
 import { cn } from "../ui/cn";
 import { EmojiText } from "@repo/ui/web/emoji";
@@ -143,15 +143,14 @@ function FormFillPane({
   const leave = () => leaveBy(onClose);
   const commit = fill.closed ? null : (
     <Button
+      label={fill.sendLabel}
       track="form-pages: send label"
       variant="main"
       size="small"
       unmet={fill.sendUnmet}
       pending={fill.sending}
       onClick={() => void fill.send()}
-    >
-      {fill.sendLabel}
-    </Button>
+    />
   );
 
   let questions: ReactNode;
@@ -663,7 +662,7 @@ function FormResponsesPane({
               label={FORM_RESPONSES_WORDS.export}
               entries={entries}
               trigger={
-                <Button size="small">{FORM_RESPONSES_WORDS.export}</Button>
+                <Button label={FORM_RESPONSES_WORDS.export} size="small" />
               }
             />
           ) : undefined

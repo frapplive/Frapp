@@ -9,7 +9,7 @@ import {
   reminderEntryToDate,
 } from "@repo/hooks/use-message-reminders";
 import { CONTROL_WORDS, REMINDER_WORDS } from "@repo/validation";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/web/button";
 import { DateField } from "../ui/date-field";
 import { Dialog } from "../ui/dialog";
 import { Field } from "../ui/field";
@@ -98,16 +98,17 @@ function RemindForm({
         </Field>
       </div>
       <div className="fr:flex fr:justify-end fr:gap-2">
-        <Button variant="quiet" onClick={onClose}>
-          {CONTROL_WORDS.cancel}
-        </Button>
         <Button
+          label={CONTROL_WORDS.cancel}
+          variant="quiet"
+          onClick={onClose}
+        />
+        <Button
+          label={REMINDER_WORDS.set}
           type="submit"
           variant="main"
           unmet={day && time ? null : REMINDER_WORDS.needsBoth}
-        >
-          {REMINDER_WORDS.set}
-        </Button>
+        />
       </div>
     </form>
   );

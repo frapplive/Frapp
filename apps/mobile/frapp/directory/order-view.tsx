@@ -31,7 +31,7 @@ import {
 import { useConnection } from "@/lib/connection/use-connection";
 import { useRefuseOffline } from "../settings/members-parts";
 import { color, size, space, text } from "@repo/theme/phone";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/phone/button";
 import { Dialog } from "../ui/dialog";
 import { Face } from "../ui/face";
 import { TextField } from "../ui/field";

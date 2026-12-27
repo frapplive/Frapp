@@ -22,7 +22,7 @@ import { useConnection } from "@/lib/connection/use-connection";
 import { shareCsv } from "@/lib/chat/share-csv";
 import { shareNamedFile } from "@/lib/more/document-file";
 import { space, size } from "@repo/theme/phone";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/phone/button";
 import { Chip } from "@repo/ui/phone/chip";
 import { DateField } from "../ui/date-field";
 import { Header } from "../ui/header";

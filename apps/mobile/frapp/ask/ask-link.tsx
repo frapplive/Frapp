@@ -7,7 +7,7 @@ import {
 } from "@repo/validation";
 import { openBodyLink } from "../chat/open-link";
 import { color, font, size, space } from "@repo/theme/phone";
-import { BrandMark } from "../ui/brand-marks";
+import { BrandMark } from "@repo/ui/phone/brand-mark";
 import { pressTag } from "@repo/ui/phone/press-name";
 import { useAccent } from "@repo/ui/phone/around";
 import { Symbol, type SymbolName } from "@repo/ui/phone/symbol";

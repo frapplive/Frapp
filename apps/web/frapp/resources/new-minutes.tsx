@@ -12,7 +12,7 @@ import {
   useNewMinutesActions,
 } from "@repo/hooks";
 import { minutesEditorWebHref } from "@repo/validation";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/web/button";
 import { MeetingPicks, PressedMeeting } from "../ui/day-ticket";
 import { PageName } from "../ui/page-name";
 import { Pane, PaneBody } from "../ui/pane";
@@ -61,15 +61,14 @@ export function NewMinutesPane({ onBack }: { onBack: () => void }) {
         back={{ to: WORDS.backTo, onBack }}
         action={
           <Button
+            label={WORDS.write}
+            symbol="edit"
             variant="main"
             size="small"
             pending={starting}
             unmet={unmet}
             onClick={() => void write()}
-          >
-            <Symbol name="edit" size="small" />
-            {WORDS.write}
-          </Button>
+          />
         }
       />
       <PaneBody>

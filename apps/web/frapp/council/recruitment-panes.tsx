@@ -14,7 +14,7 @@ import {
   type CouncilChapterCounts,
 } from "@repo/hooks/council-recruitment";
 import { useCouncilCandidatePhone } from "@repo/hooks/use-council-recruitment";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/web/button";
 import { CopyButton } from "../ui/copy-button";
 import { Face } from "../ui/face";
 import { Pane, PaneBody } from "../ui/pane";
@@ -174,14 +174,13 @@ function Phone({
   ) : (
     <span className="fr:-my-1 fr:flex">
       <Button
+        label={WORDS.show}
         size="small"
         track="Show phone"
-        aria-label={WORDS.showPhone(name)}
+        says={WORDS.showPhone(name)}
         pending={reveal.pending}
         onClick={reveal.show}
-      >
-        {WORDS.show}
-      </Button>
+      />
     </span>
   );
 }

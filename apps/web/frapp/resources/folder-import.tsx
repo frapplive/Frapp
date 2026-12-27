@@ -48,17 +48,16 @@ import { useChapterStore } from "@/lib/stores/chapter-store";
 
 import { usePaidWriteHold } from "../chat/chapter-modules";
 import { ProgressBar } from "@repo/ui/web/progress";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/web/button";
 import { Checkbox } from "../ui/checkbox";
 import { TextField } from "../ui/field";
-import { IconButton } from "../ui/icon-button";
+import { IconButton } from "@repo/ui/web/icon-button";
 import { Pane, PaneBody } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
 import { Picker } from "../ui/picker";
 import { Group, Row } from "../ui/row";
 import { LinkButton, SectionHeader } from "../ui/section-header";
 import { StatusSymbol } from "@repo/ui/web/word-mark";
-import { Symbol } from "@repo/ui/web/symbol";
 
 /** Import a folder's words, web only: the phone has no folder picker. */
 const FOLDER_IMPORT_WORDS = {
@@ -274,13 +273,12 @@ export function FolderImportPane({
   let action = null;
   if (view.applied) {
     action = (
-      <Button variant="main" size="small" onClick={leave}>
-        {W.done}
-      </Button>
+      <Button label={W.done} variant="main" size="small" onClick={leave} />
     );
   } else if (!empty && run) {
     action = (
       <Button
+        label={W.import(review.toImport)}
         track="folder-import: import"
         variant="main"
         size="small"
@@ -293,9 +291,7 @@ export function FolderImportPane({
               : null)
         }
         onClick={() => run.apply()}
-      >
-        {W.import(review.toImport)}
-      </Button>
+      />
     );
   }
 
@@ -320,16 +316,17 @@ export function FolderImportPane({
             </p>
             <div className="fr:flex fr:gap-2">
               <Button
+                label={W.chooseFolder}
+                symbol="upFolder"
                 variant="main"
                 unmet={hold}
                 onClick={() => pickFolder.current?.click()}
-              >
-                <Symbol name="upFolder" />
-                {W.chooseFolder}
-              </Button>
-              <Button unmet={hold} onClick={() => pickFiles.current?.click()}>
-                {W.chooseFiles}
-              </Button>
+              />
+              <Button
+                label={W.chooseFiles}
+                unmet={hold}
+                onClick={() => pickFiles.current?.click()}
+              />
             </div>
           </div>
         ) : view.applied && run ? (
@@ -711,13 +708,12 @@ function ImportProgress({
                 meta={item.error ?? undefined}
                 trailing={
                   <IconButton
+                    symbol="retry"
                     size="small"
                     label={`${W.tryAgain}: ${pathOf.get(item.id) ?? item.file.name}`}
                     word={W.tryAgain}
                     onClick={() => run.retry(item.id)}
-                  >
-                    <Symbol name="retry" />
-                  </IconButton>
+                  />
                 }
               />
             ))}

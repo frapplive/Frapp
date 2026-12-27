@@ -21,7 +21,7 @@ import { featurePage } from "@repo/hooks/settings-feature-page";
 import { settingsPageRoute } from "../shell/places";
 import { useShellNav } from "../shell/use-shell-nav";
 import { color, size, space, text } from "@repo/theme/phone";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/phone/button";
 import { useFailureToast } from "../ui/failure-toast";
 import { Symbol } from "@repo/ui/phone/symbol";
 import { touchReach } from "@repo/ui/phone/touch";

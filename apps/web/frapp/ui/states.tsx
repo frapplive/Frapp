@@ -5,7 +5,7 @@ import type { ReactNode } from "react";
 import { useErrorCardRecord } from "@repo/hooks/error-card-record";
 import { canTryAgain, errorCopy } from "@repo/hooks/error-copy";
 import { ERROR_CARD_WORDS } from "@repo/validation";
-import { Button } from "./button";
+import { Button } from "@repo/ui/web/button";
 import { cn } from "./cn";
 import { Symbol } from "@repo/ui/web/symbol";
 
@@ -100,13 +100,12 @@ export function ErrorCard({
       action={
         retry ? (
           <Button
+            label={retryLabel}
             track="states: retry label"
             size="small"
             pending={retrying}
             onClick={onRetry}
-          >
-            {retryLabel}
-          </Button>
+          />
         ) : null
       }
     />

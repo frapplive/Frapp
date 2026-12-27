@@ -3,7 +3,7 @@
 import { useCallback, useRef, useState } from "react";
 import { BACKWORK_UPLOAD_WORDS as W } from "@repo/hooks/backwork-upload";
 import { bulkDropNotice } from "@/lib/backwork-bulk/session";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/web/button";
 import { Dialog } from "../ui/dialog";
 
 type DropAction = "switch" | "sign-out";
@@ -18,9 +18,10 @@ type DropAction = "switch" | "sign-out";
  * lost or the member agrees; render `dialog` beside the control.
  */
 export function useConfirmDropUploads() {
-  const [asking, setAsking] = useState<{ action: DropAction; line: string } | null>(
-    null,
-  );
+  const [asking, setAsking] = useState<{
+    action: DropAction;
+    line: string;
+  } | null>(null);
   const answer = useRef<((agreed: boolean) => void) | null>(null);
 
   const confirmDrop = useCallback((action: DropAction): Promise<boolean> => {
@@ -46,12 +47,13 @@ export function useConfirmDropUploads() {
       line={asking?.line}
       actions={
         <>
-          <Button size="small" onClick={() => settle(false)}>
-            {W.cancel}
-          </Button>
-          <Button size="small" variant="danger" onClick={() => settle(true)}>
-            {asking?.action === "sign-out" ? W.dropSignOut : W.dropSwitch}
-          </Button>
+          <Button label={W.cancel} size="small" onClick={() => settle(false)} />
+          <Button
+            label={asking?.action === "sign-out" ? W.dropSignOut : W.dropSwitch}
+            size="small"
+            variant="danger"
+            onClick={() => settle(true)}
+          />
         </>
       }
     />

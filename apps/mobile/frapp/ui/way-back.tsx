@@ -11,9 +11,9 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { countLabel } from "@repo/validation";
 import { color, opacity, size, space, text } from "@repo/theme/phone";
-import { BAR_WORD_MAX_SCALE } from "./bar-words";
 import { useOnePress } from "./one-press";
 import { pressTag } from "@repo/ui/phone/press-name";
+import { BAR_WORD_MAX_SCALE } from "@repo/ui/phone/stands-on";
 import { Symbol } from "@repo/ui/phone/symbol";
 
 /** The way back from an opened page (`useWayBack`). */

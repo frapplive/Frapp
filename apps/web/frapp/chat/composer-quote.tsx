@@ -4,8 +4,7 @@ import type { ComposerQuote as Quote } from "@repo/chat-core/composer-quote";
 import { composerAnatomy } from "@repo/theme/tokens";
 import { EmojiText } from "@repo/ui/web/emoji";
 import { Face } from "../ui/face";
-import { IconButton } from "../ui/icon-button";
-import { Symbol } from "@repo/ui/web/symbol";
+import { IconButton } from "@repo/ui/web/icon-button";
 
 /**
  * The message being replied to, changed or forwarded, or the answer being
@@ -67,6 +66,7 @@ export function ComposerQuote({
         ))}
       </div>
       <IconButton
+        symbol={composerAnatomy.glyph.remove}
         label={quote.remove}
         // Fixed wording (`composerQuote`), so each kind is recorded as itself.
         track={quote.remove}
@@ -74,9 +74,7 @@ export function ComposerQuote({
         wordSide="top"
         aria-disabled={waits || undefined}
         onClick={onRemove}
-      >
-        <Symbol name={composerAnatomy.glyph.remove} />
-      </IconButton>
+      />
     </div>
   );
 }

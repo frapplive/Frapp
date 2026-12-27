@@ -11,7 +11,7 @@ import {
   DESKTOP_AUTH_ERROR_PARAM,
   desktopAuthLink,
 } from "@/lib/desktop/bridge";
-import { Button } from "../ui/button";
+import { ButtonLink } from "@repo/ui/web/button";
 import { Stage } from "./stage";
 import { Says } from "./words";
 
@@ -93,9 +93,12 @@ export function DesktopSignInFrame({
     <Stage step={title} label={title} view={FRAPP_HOUSE} brand>
       <Says title={title} line={link === null ? advice : null} />
       {link ? (
-        <Button asChild variant="main" className="fr:w-full">
-          <a href={link}>{DESKTOP_SIGN_IN_WORDS.open}</a>
-        </Button>
+        <ButtonLink
+          label={DESKTOP_SIGN_IN_WORDS.open}
+          href={link}
+          variant="main"
+          wide
+        />
       ) : null}
     </Stage>
   );

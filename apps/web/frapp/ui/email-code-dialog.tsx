@@ -2,7 +2,7 @@
 
 import { EMAIL_CODE_WORDS as WORDS, type EmailCodeForm } from "@repo/hooks";
 import { schoolCodeSentLine, schoolResendWaitLine } from "@repo/validation";
-import { Button } from "./button";
+import { Button } from "@repo/ui/web/button";
 import { CodeBoxes } from "./code-boxes";
 import { Dialog, DialogCancel } from "./dialog";
 import { Field, TextField } from "./field";
@@ -45,23 +45,21 @@ export function EmailCodeDialog({
             <DialogCancel size="small" />
           ) : (
             <Button
+              label={WORDS.another}
               size="small"
               disabled={form.pending}
               onClick={form.useAnother}
-            >
-              {WORDS.another}
-            </Button>
+            />
           )}
           <Button
+            label={form.main.label}
             size="small"
             variant="main"
             track={`${track}: main`}
             unmet={form.main.unmet}
             pending={form.pending}
             onClick={form.main.press}
-          >
-            {form.main.label}
-          </Button>
+          />
         </>
       }
     >
@@ -114,13 +112,12 @@ export function EmailCodeDialog({
             </p>
           ) : (
             <Button
+              label={WORDS.resend}
               variant="plain"
               size="small"
               disabled={form.pending}
               onClick={form.resend}
-            >
-              {WORDS.resend}
-            </Button>
+            />
           )}
         </div>
       )}

@@ -13,7 +13,7 @@ import {
   type AiReportSubject,
 } from "@repo/validation";
 import { toastLine } from "../root/toast-bridge";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/web/button";
 import { Dialog, DialogCancel } from "../ui/dialog";
 import {
   actionFailure,
@@ -119,17 +119,17 @@ export function ReportAnswerDialog({
       line={AI_REPORT_COPY.who_reads}
       actions={
         <>
-          <DialogCancel disabled={report.isPending}>
-            {AI_REPORT_COPY.cancel}
-          </DialogCancel>
+          <DialogCancel
+            disabled={report.isPending}
+            label={AI_REPORT_COPY.cancel}
+          />
           <Button
+            label={AI_REPORT_COPY.send}
             variant="main"
             unmet={reason ? null : AI_REPORT_COPY.reasonNeeded}
             pending={report.isPending || keepsText === null}
             onClick={() => void send()}
-          >
-            {AI_REPORT_COPY.send}
-          </Button>
+          />
         </>
       }
     >

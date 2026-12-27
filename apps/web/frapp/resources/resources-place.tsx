@@ -22,7 +22,7 @@ import { PLACE_PATHS } from "../shell/pages";
 import { cn } from "../ui/cn";
 import { EmptyPlace } from "../ui/empty-place";
 import { FOCUS_CLASS } from "@repo/ui/web/focus";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/web/button";
 import { Checkbox } from "../ui/checkbox";
 import { MoreMenu, type MenuEntry } from "../ui/menu";
 import { Group, Row } from "../ui/row";
@@ -238,14 +238,13 @@ function SelectedFiles({
           {RESOURCES_WORDS.selected(chosen.length)}
         </span>
         <Button
+          label={RESOURCES_WORDS.moveMany(chosen.length)}
           track="resources-place: move many"
           size="small"
           variant="main"
           unmet={chosen.length > 0 ? null : RESOURCES_WORDS.select}
           onClick={() => menu.moveFiles(chosen, onDone)}
-        >
-          {RESOURCES_WORDS.moveMany(chosen.length)}
-        </Button>
+        />
         <LinkButton onClick={onDone}>
           {RESOURCES_WORDS.doneSelecting}
         </LinkButton>

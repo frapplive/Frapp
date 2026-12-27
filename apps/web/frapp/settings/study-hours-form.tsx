@@ -15,7 +15,7 @@ import { localIsoDate } from "@repo/formatting";
 import { STUDY_REQUIREMENT_MINUTES_MAX } from "@repo/validation";
 import { usePaidWriteHold } from "../chat/chapter-modules";
 import { AboutMark } from "@repo/ui/web/word-mark";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/web/button";
 import { Checkbox } from "../ui/checkbox";
 import { Chip } from "@repo/ui/web/chip";
 import { DateField } from "../ui/date-field";
@@ -66,15 +66,16 @@ export function StudyHoursForm({
         <>
           <DialogCancel disabled={form.saving} />
           <Button
+            label={
+              form.picking ? studyAddLabel(form.draft.userIds.size) : WORDS.save
+            }
             type="submit"
             form={id}
             variant="main"
             track="Save study hours"
             unmet={hold ?? form.unmet}
             pending={form.saving}
-          >
-            {form.picking ? studyAddLabel(form.draft.userIds.size) : WORDS.save}
-          </Button>
+          />
         </>
       }
     >

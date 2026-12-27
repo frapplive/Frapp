@@ -5,7 +5,7 @@ import type { Tell } from "@repo/hooks/use-failure-line";
 import { CONTROL_WORDS, OFFLINE_WORD } from "@repo/validation";
 import { useConnection } from "@/lib/connection/use-connection";
 import { space } from "@repo/theme/phone";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/phone/button";
 import { Dialog } from "../ui/dialog";
 import { AtInset } from "../ui/edge";
 import { EmptyPlace } from "../ui/empty-place";

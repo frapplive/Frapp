@@ -25,7 +25,7 @@ import {
   EdgeBlur,
   GlassBackdrop,
   useBlurTarget,
-} from "../ui/glass";
+} from "@repo/ui/phone/glass";
 import { useWayBack } from "../ui/bar-host";
 import { Wash } from "../ui/wash";
 import {

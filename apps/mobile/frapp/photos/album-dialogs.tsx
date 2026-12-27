@@ -12,7 +12,7 @@ import {
   PHOTOS_COPY,
   PHOTOS_WRITE_FAILED,
 } from "@repo/validation";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/phone/button";
 import { Dialog } from "../ui/dialog";
 import { useFailureToast } from "../ui/failure-toast";
 import { Field, TextField } from "../ui/field";

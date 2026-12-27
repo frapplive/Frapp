@@ -33,7 +33,8 @@ import {
   type SentUpload,
 } from "@/lib/more/document-upload";
 import { color, size, space, text } from "@repo/theme/phone";
-import { Button, IconButton } from "../ui/button";
+import { Button } from "@repo/ui/phone/button";
+import { IconButton } from "@repo/ui/phone/icon-button";
 import { useFailureToast } from "../ui/failure-toast";
 import { Field, TextField } from "../ui/field";
 import { Header } from "../ui/header";

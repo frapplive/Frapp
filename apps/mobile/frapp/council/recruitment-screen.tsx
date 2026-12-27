@@ -24,7 +24,7 @@ import { useShellAccess } from "../shell/use-shell-access";
 import { useShellNav } from "../shell/use-shell-nav";
 import { color, size, space, text } from "@repo/theme/phone";
 import { ActiveFilterChips } from "../ui/active-filter-chips";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/phone/button";
 import { EmptyPlace, NothingFound } from "../ui/empty-place";
 import { Header } from "../ui/header";
 import type { MenuEntry } from "../ui/menu";

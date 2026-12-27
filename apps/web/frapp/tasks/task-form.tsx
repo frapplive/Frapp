@@ -53,13 +53,13 @@ import { RepeatPicker } from "../calendar/repeat-picker";
 import { SeriesQuestion } from "../calendar/series-question";
 import { WhoFinder } from "../calendar/who-finder";
 import { usePaidWriteHold } from "../chat/chapter-modules";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/web/button";
 import { Chip } from "@repo/ui/web/chip";
 import { DateField } from "../ui/date-field";
 import { NumberField } from "../ui/number-field";
 import { Face } from "../ui/face";
 import { FormPane, PropertyRow, useFocusFirst } from "../ui/form-pane";
-import { IconButton } from "../ui/icon-button";
+import { IconButton } from "@repo/ui/web/icon-button";
 import { PaperField } from "../ui/paper-field";
 import { Picker } from "../ui/picker";
 import { Choice } from "../ui/segments";
@@ -426,7 +426,7 @@ function TaskFormFrame({
                 }),
               )
             }
-            trigger={<Button size="small">{TASK_FORM_LABELS.addPeople}</Button>}
+            trigger={<Button label={TASK_FORM_LABELS.addPeople} size="small" />}
           />
           {reach && !rows.grabs ? (
             // How many copies go out, before Give task sends them.
@@ -471,6 +471,7 @@ function TaskFormFrame({
             ) : null}
             {draft.dueTime || rows.clearDue ? (
               <IconButton
+                symbol="close"
                 size="small"
                 label={
                   draft.dueTime
@@ -484,9 +485,7 @@ function TaskFormFrame({
                       : withTaskFormDue(draft, null),
                   )
                 }
-              >
-                <Symbol name="close" />
-              </IconButton>
+              />
             ) : null}
           </>
         ) : null}

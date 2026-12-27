@@ -13,8 +13,8 @@ import { eventWebHref } from "@repo/validation";
 import { EventAgenda } from "../events/event-agenda";
 import { cn } from "../ui/cn";
 import { FOCUS_CLASS } from "@repo/ui/web/focus";
-import { usePaneHeaderNarrow } from "../ui/narrow";
-import { IconButton } from "../ui/icon-button";
+import { usePaneHeaderNarrow } from "@repo/ui/web/pane-fold";
+import { IconButton } from "@repo/ui/web/icon-button";
 import { Pane, PaneBody } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
 import { RecordBars } from "../ui/record-bars";
@@ -69,11 +69,10 @@ export function MeetingPane({
         back={back}
         panes={
           <IconButton
+            symbol="calendar"
             label={CHANNEL_MEETING_WORDS.openInCalendar}
             onClick={() => router.push(eventWebHref(eventId))}
-          >
-            <Symbol name="calendar" />
-          </IconButton>
+          />
         }
         onClose={back ? undefined : onClose}
       />
@@ -138,13 +137,12 @@ export function MeetingHeaderCard({
   if (narrow) {
     return (
       <IconButton
+        symbol="calendar"
         track="meeting-pane: opens"
         label={CHANNEL_MEETING_WORDS.opens(meeting.name)}
         aria-pressed={pressed}
         onClick={onPress}
-      >
-        <Symbol name="calendar" />
-      </IconButton>
+      />
     );
   }
   return (

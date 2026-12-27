@@ -18,7 +18,7 @@ import {
   JOIN_PATH,
   START_COUNCIL_PATH,
 } from "../../routes";
-import { Button } from "../../ui/button";
+import { Button } from "@repo/ui/web/button";
 import { cn } from "../../ui/cn";
 import { Failed } from "../failed";
 import { type Leaving, useLeaving } from "../leaving";
@@ -150,9 +150,12 @@ function Asked({ at, flow }: { at: FindStep; flow: FindFlow }) {
       return <Search flow={flow} />;
     case "on-frapp":
       return (
-        <Button variant="main" className="fr:w-full" onClick={flow.paste}>
-          {START_WORDS.pasteLink}
-        </Button>
+        <Button
+          label={START_WORDS.pasteLink}
+          variant="main"
+          wide
+          onClick={flow.paste}
+        />
       );
     case "paste":
       return <LinkField flow={flow} />;

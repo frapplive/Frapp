@@ -13,7 +13,7 @@ import {
   START_TRYING_ATTRIBUTE,
   type StartNote,
 } from "../root/watch-start";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/web/button";
 import { Pane } from "../ui/pane";
 import { StateCard } from "../ui/states";
 
@@ -75,9 +75,11 @@ export function StartNotes({ children }: { children: ReactNode }) {
               line={line}
               action={
                 note === "slow" ? null : (
-                  <Button size="small" {...{ [START_RETRY_ATTRIBUTE]: "" }}>
-                    {ERROR_CARD_WORDS.retry}
-                  </Button>
+                  <Button
+                    label={ERROR_CARD_WORDS.retry}
+                    size="small"
+                    {...{ [START_RETRY_ATTRIBUTE]: "" }}
+                  />
                 )
               }
             />

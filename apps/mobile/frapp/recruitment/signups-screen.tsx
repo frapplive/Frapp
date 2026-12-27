@@ -24,7 +24,7 @@ import { HOME_PATH, prospectPath } from "../shell/places";
 import { color, size, space } from "@repo/theme/phone";
 import { ProspectFace } from "@repo/ui/phone/prospect";
 import { faceInitials } from "@repo/validation";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/phone/button";
 import { EmptyPlace } from "../ui/empty-place";
 import { Header } from "../ui/header";
 import { Picker } from "../ui/picker";

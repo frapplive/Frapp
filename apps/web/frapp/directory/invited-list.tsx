@@ -16,7 +16,7 @@ import {
   useJoinRequests,
 } from "@repo/hooks/use-join-requests";
 import { JOIN_REQUEST_WORDS, mintJoinUrl } from "@repo/validation";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/web/button";
 import { copyText } from "../ui/copy";
 import { Dialog } from "../ui/dialog";
 import { EmptyPlace } from "../ui/empty-place";
@@ -173,13 +173,12 @@ export function InvitedList({
                   trailing={
                     <span className="fr:flex fr:items-center fr:gap-1">
                       <Button
+                        label={JOIN_REQUEST_WORDS.invite}
                         size="small"
-                        aria-label={`${JOIN_REQUEST_WORDS.invite} ${name}`}
+                        says={`${JOIN_REQUEST_WORDS.invite} ${name}`}
                         pending={asks.inviting(row)}
                         onClick={() => asks.invite(row)}
-                      >
-                        {JOIN_REQUEST_WORDS.invite}
-                      </Button>
+                      />
                       <MoreMenu
                         size="small"
                         label={JOIN_REQUEST_WORDS.actions(name)}
@@ -211,17 +210,14 @@ export function InvitedList({
         line={WORDS.takeBackLine}
         actions={
           <>
-            <Button size="small" onClick={list.cancel}>
-              {WORDS.cancel}
-            </Button>
+            <Button label={WORDS.cancel} size="small" onClick={list.cancel} />
             <Button
+              label={WORDS.takeBack}
               size="small"
               variant="danger"
               pending={list.revoking}
               onClick={list.takeBack}
-            >
-              {WORDS.takeBack}
-            </Button>
+            />
           </>
         }
       />

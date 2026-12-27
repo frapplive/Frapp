@@ -17,7 +17,8 @@ import {
   space,
   text,
 } from "@repo/theme/phone";
-import { Button, IconButton } from "../ui/button";
+import { Button } from "@repo/ui/phone/button";
+import { IconButton } from "@repo/ui/phone/icon-button";
 import { emojiText } from "@repo/ui/phone/emoji";
 import { ChoiceMark } from "@repo/ui/phone/choice-mark";
 import { dropParts } from "../ui/drop-foot";

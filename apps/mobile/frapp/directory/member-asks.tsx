@@ -21,7 +21,7 @@ import {
   TimeOutSheet,
 } from "../chat/moderation-sheets";
 import { AdjustSheet } from "../settings/points-tools";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/phone/button";
 import { Dialog } from "../ui/dialog";
 import { Field, TextField } from "../ui/field";
 import { MemberRolesSheet } from "./member-roles-sheet";

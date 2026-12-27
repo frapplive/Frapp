@@ -29,7 +29,7 @@ import {
   inspectUploadFile,
   photosFailure,
 } from "@repo/validation";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/web/button";
 import { cn } from "../ui/cn";
 import {
   actionFailure,
@@ -37,7 +37,7 @@ import {
   useFailureToast,
 } from "../ui/failure-toast";
 import { FOCUS_CLASS } from "@repo/ui/web/focus";
-import { IconButton } from "../ui/icon-button";
+import { IconButton } from "@repo/ui/web/icon-button";
 import { PaneBody } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
 import { Picker } from "../ui/picker";
@@ -229,14 +229,13 @@ export function AddPhotosPane({
         back={{ to: albumTitle, onBack }}
         action={
           <Button
+            label={busy ? PHOTOS_COPY.uploading : addPickedPhotosLabel(count)}
             track="add-photos: uploading"
             variant="main"
             pending={busy}
             unmet={count === 0 ? PHOTOS_COPY.addPhotos : null}
             onClick={() => void commit()}
-          >
-            {busy ? PHOTOS_COPY.uploading : addPickedPhotosLabel(count)}
-          </Button>
+          />
         }
         onClose={onClose}
       />
@@ -335,14 +334,13 @@ function UploadPicks({
           <PhotoSquare photo={{ url: upload.previewUrl }}>
             <span className="fr:absolute fr:top-1 fr:right-1 fr:rounded-control fr:bg-scrim">
               <IconButton
+                symbol="close"
                 track="add-photos: Remove"
                 label={`Remove ${upload.file.name}`}
                 size="small"
                 disabled={busy}
                 onClick={() => onRemove(upload.key)}
-              >
-                <Symbol name="close" />
-              </IconButton>
+              />
             </span>
           </PhotoSquare>
         </li>

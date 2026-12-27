@@ -44,11 +44,11 @@ import {
 } from "../shell/place-address";
 import { useWindowForm } from "../shell/use-window-form";
 import { ActiveFilterChips, FilterRowsBody } from "../ui/active-filter-chips";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/web/button";
 import { EmptyPlace, NothingFound } from "../ui/empty-place";
 import { SearchField } from "../ui/field";
 import { CopyButton } from "../ui/copy-button";
-import { IconButton } from "../ui/icon-button";
+import { IconButton } from "@repo/ui/web/icon-button";
 import type { MenuEntry } from "../ui/menu";
 import { useElementWidth } from "../ui/element-width";
 import { FilterButton, PANE_TIGHT_WIDTH, PaneHeader } from "../ui/pane-header";
@@ -335,13 +335,12 @@ export function DirectoryPage({ own = false }: { own?: boolean } = {}) {
                     <CopyEmailsButton emails={dir.emails} />
                   ) : head.button === "invite" ? (
                     <Button
+                      label={WORDS.invite}
                       variant="main"
                       size="small"
-                      glyph={<Symbol name="invite" />}
+                      foldsTo="invite"
                       onClick={() => setInviting(true)}
-                    >
-                      {WORDS.invite}
-                    </Button>
+                    />
                   ) : null}
                   {head.lone === "myLink" && myLink?.url ? (
                     <CopyButton
@@ -349,7 +348,7 @@ export function DirectoryPage({ own = false }: { own?: boolean } = {}) {
                       label={WORDS.copyLink}
                       track="Copy my link"
                       failed={WORDS.copyLinkFailed}
-                      icon={myLink.icon}
+                      symbol="link"
                       size="base"
                     />
                   ) : lone ? (
@@ -688,7 +687,7 @@ function SearchResults({
         onClear={() => search.setQuery("")}
         also={
           onInvite ? (
-            <Button onClick={onInvite}>{WORDS.inviteSomeone}</Button>
+            <Button label={WORDS.inviteSomeone} onClick={onInvite} />
           ) : undefined
         }
       />

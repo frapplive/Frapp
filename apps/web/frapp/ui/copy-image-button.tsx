@@ -3,8 +3,7 @@
 import { useState } from "react";
 import { PHOTOS_COPY } from "@repo/validation";
 import { canCopyImages, copyImage } from "./copy-image";
-import { IconButton } from "./icon-button";
-import { Symbol } from "@repo/ui/web/symbol";
+import { IconButton } from "@repo/ui/web/icon-button";
 
 /**
  * Copy Image in a photo viewer's top bar, beside Download (`MediaViewer`
@@ -21,6 +20,7 @@ export function CopyImageButton({ url }: { url: string | null }) {
   const held = url === null || copying === url;
   return (
     <IconButton
+      symbol="copy"
       label={PHOTOS_COPY.copyImage}
       aria-disabled={held || undefined}
       onClick={() => {
@@ -30,8 +30,6 @@ export function CopyImageButton({ url }: { url: string | null }) {
           setCopying((now) => (now === url ? null : now)),
         );
       }}
-    >
-      <Symbol name="copy" />
-    </IconButton>
+    />
   );
 }

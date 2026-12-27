@@ -27,7 +27,7 @@ import { formatWeekdayDay } from "@repo/formatting";
 import { can } from "@repo/validation";
 import { paper, ticket } from "@repo/theme/paper";
 import { space } from "@repo/theme/phone";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/phone/button";
 import { Dialog } from "../ui/dialog";
 import { AtInset } from "../ui/edge";
 import { Face } from "../ui/face";

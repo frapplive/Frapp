@@ -1,0 +1,17 @@
+/* GENERATED from brand-mark.look.ts. Don't edit: npm run looks:write -w packages/ui */
+@layer components {
+  .ui-brand-mark-frame {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-brand-mark-frame {
+    width: var(--fr-spacing-icon);
+    height: var(--fr-spacing-icon);
+  }
+  .ui-brand-mark-frame:where(.ui-brand-mark-frame--size-small) {
+    width: var(--fr-spacing-icon-small);
+    height: var(--fr-spacing-icon-small);
+  }
+}

@@ -23,10 +23,10 @@ import {
 } from "@repo/validation";
 import { CHAT_PATH, PLACE_PATHS, shellPage } from "../shell/pages";
 import { useLeadOn, useOpenedFrom } from "../shell/place-address";
-import { Button } from "../ui/button";
+import { Button, ButtonLink } from "@repo/ui/web/button";
 import { cn } from "../ui/cn";
 import { FOCUS_CLASS } from "@repo/ui/web/focus";
-import { IconButton } from "../ui/icon-button";
+import { IconButton } from "@repo/ui/web/icon-button";
 import { MoreMenu } from "../ui/menu";
 import { Pane } from "../ui/pane";
 import { Popover } from "../ui/popover";
@@ -166,12 +166,11 @@ export function ResourceFile({
     <Pane aria-label={title}>
       <header className="fr:flex fr:h-pane-header-compact fr:shrink-0 fr:items-center fr:gap-2.5 fr:border-b fr:border-line fr:pr-4 fr:pl-2">
         <IconButton
+          symbol="back"
           track="resource-file: back label"
           label={backLabel(back.to)}
           onClick={back.onBack}
-        >
-          <Symbol name="back" />
-        </IconButton>
+        />
         <h1 className="fr:m-0 fr:flex fr:min-w-16 fr:flex-1 fr:text-title">
           {doc && index && !minutes ? (
             <FileTitle key={doc.id} doc={doc} index={index} />
@@ -182,12 +181,11 @@ export function ResourceFile({
         <MoreMenu label={moreLabel(title)} entries={entries} />
         {close ? (
           <IconButton
+            symbol="close"
             label={closeLabel(page.title)}
             word={CONTROL_WORDS.close}
             onClick={close}
-          >
-            <Symbol name="close" />
-          </IconButton>
+          />
         ) : null}
       </header>
       {body}
@@ -289,19 +287,24 @@ function FilePreview({
         <div className="fr:mt-3 fr:flex fr:flex-wrap fr:items-center fr:justify-center fr:gap-2">
           {drive ? (
             <>
-              <Button asChild variant="main">
-                <a href={drive} target="_blank" rel="noopener noreferrer">
-                  {RESOURCE_MENU_LABELS["open-in-drive"]}
-                </a>
-              </Button>
-              <Button onClick={onDownload}>
-                {RESOURCE_MENU_LABELS.download}
-              </Button>
+              <ButtonLink
+                label={RESOURCE_MENU_LABELS["open-in-drive"]}
+                href={drive}
+                target="_blank"
+                rel="noopener noreferrer"
+                variant="main"
+              />
+              <Button
+                label={RESOURCE_MENU_LABELS.download}
+                onClick={onDownload}
+              />
             </>
           ) : (
-            <Button variant="main" onClick={onDownload}>
-              {RESOURCE_MENU_LABELS.download}
-            </Button>
+            <Button
+              label={RESOURCE_MENU_LABELS.download}
+              variant="main"
+              onClick={onDownload}
+            />
           )}
         </div>
       </div>

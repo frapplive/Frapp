@@ -22,7 +22,7 @@ import {
   type RushSignUpReferrer,
 } from "@repo/hooks/rush-prospect-side";
 import { RUSH_RATING_MAX } from "@repo/validation";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/web/button";
 import { Chip } from "@repo/ui/web/chip";
 import { cn } from "../ui/cn";
 import { Face } from "../ui/face";
@@ -30,7 +30,7 @@ import { FactRow, Facts } from "../ui/fact-row";
 import { useFailureToast } from "../ui/failure-toast";
 import { TextField } from "../ui/field";
 import { FOCUS_CLASS } from "@repo/ui/web/focus";
-import { IconButton } from "../ui/icon-button";
+import { IconButton } from "@repo/ui/web/icon-button";
 import { Picker, type PickerOption } from "../ui/picker";
 import { Popover } from "../ui/popover";
 import { SectionHeader } from "../ui/section-header";
@@ -143,13 +143,12 @@ function OwnerValue(props: RushProspectOwnerProps) {
         )}
         {only ? (
           <Button
+            label={owner.onlyWord}
             track="prospect-details: only word"
             size="small"
             pending={owner.pending}
             onClick={() => owner.save(only)}
-          >
-            {owner.onlyWord}
-          </Button>
+          />
         ) : null}
       </span>
     );
@@ -294,10 +293,12 @@ function TagAdder({
       padded={false}
       className="fr:w-menu"
       trigger={
-        <Button size="small" aria-label={`${WORDS.addTag} a tag to ${name}`}>
-          <Symbol name="plus" size="small" />
-          {WORDS.addTag}
-        </Button>
+        <Button
+          label={WORDS.addTag}
+          symbol="plus"
+          size="small"
+          says={`${WORDS.addTag} a tag to ${name}`}
+        />
       }
     >
       <div className="fr:flex fr:flex-col fr:gap-1 fr:p-1.5">
@@ -451,26 +452,24 @@ function Referrer({
           <span className="fr:flex fr:shrink-0">
             {confirmed ? null : (
               <IconButton
+                symbol="check"
                 size="small"
                 label={WORDS.confirmReferrer(member.name)}
                 word={WORDS.confirm}
                 track="prospect-details: confirm referrer"
                 aria-disabled={answer.pending || undefined}
                 onClick={answer.confirm}
-              >
-                <Symbol name="check" />
-              </IconButton>
+              />
             )}
             <IconButton
+              symbol="close"
               size="small"
               label={WORDS.notReferrer(member.name)}
               word={WORDS.notThem}
               track="prospect-details: not the referrer"
               aria-disabled={answer.pending || undefined}
               onClick={answer.drop}
-            >
-              <Symbol name="close" />
-            </IconButton>
+            />
           </span>
         ) : null}
       </span>

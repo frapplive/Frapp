@@ -27,7 +27,7 @@ import {
 import { Ballot, BallotSteps } from "@repo/ui/phone/ballot";
 import { Note } from "@repo/ui/phone/note";
 import { AnswerPills } from "../ui/answer-pills";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/phone/button";
 import { AtInset } from "../ui/edge";
 import { Face } from "../ui/face";
 import { useHeaderMarks } from "../ui/header-marks";

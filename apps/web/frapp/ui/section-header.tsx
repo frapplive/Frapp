@@ -6,7 +6,7 @@ import { FOCUS_CLASS, REACH_CLASS } from "@repo/ui/web/focus";
 import { HoverWord } from "@repo/ui/web/hover-word";
 import { pressAttributes, wordsOf } from "@repo/ui/web/press-name";
 import { Symbol } from "@repo/ui/web/symbol";
-import { useGreyedReason } from "./use-greyed-reason";
+import { useGreyedReason } from "@repo/ui/web/greyed-reason";
 
 /**
  * A section's title: small, muted, in sentence case, never bold capitals. A

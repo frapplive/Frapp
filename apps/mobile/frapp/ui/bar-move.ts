@@ -7,11 +7,8 @@ import {
   useSharedValue,
   withTiming,
 } from "react-native-reanimated";
-import { curve, motion, size } from "@repo/theme/phone";
+import { curve, motion } from "@repo/theme/phone";
 import { useUi } from "@repo/ui/phone/around";
-
-/** The bar's own margin round a control in its first row. */
-export const BAR_EDGE = (size.barRow - size.barControl) / 2;
 
 /**
  * A place or a size that follows `to` on the overlay kit's curve; Reduce Motion

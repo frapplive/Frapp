@@ -9,9 +9,8 @@ import {
 import { COPY_STATE_WORDS } from "@repo/hooks/use-copy-state";
 import { useCopying } from "./copy";
 import { CopyWordsButton } from "./copy-button";
-import { IconButton } from "./icon-button";
-import { usePaneHeaderFold } from "./narrow";
-import { Symbol } from "@repo/ui/web/symbol";
+import { IconButton } from "@repo/ui/web/icon-button";
+import { usePaneHeaderFold } from "@repo/ui/web/pane-fold";
 import { errorToast, toast } from "./toast";
 
 /**
@@ -52,14 +51,13 @@ export function CopyEmailsButton({
     return (
       <>
         <IconButton
+          symbol={copied ? "check" : "copy"}
           surface="filled"
           label={copied ? COPY_STATE_WORDS.copied : WORDS.copy}
           track={WORDS.copy}
           disabled={emails.coming || emails.count === 0}
           onClick={() => void copy()}
-        >
-          {copied ? <Symbol name="check" /> : <Symbol name="copy" />}
-        </IconButton>
+        />
         <span role="status" className="fr:sr-only">
           {shown ? COPY_STATE_WORDS[shown] : ""}
         </span>

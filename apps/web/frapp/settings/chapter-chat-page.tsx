@@ -56,7 +56,7 @@ import {
   useOpenChannelDesk,
 } from "../shell/open-channel";
 import { ReadNotices } from "../shell/read-notices";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/web/button";
 import { Dialog } from "../ui/dialog";
 import { EmptyPlace } from "../ui/empty-place";
 import { Picker } from "../ui/picker";
@@ -367,16 +367,17 @@ function ReportList({
         )}
         actions={
           <>
-            <Button variant="quiet" onClick={() => setConfirming(false)}>
-              {CONTROL_WORDS.cancel}
-            </Button>
             <Button
+              label={CONTROL_WORDS.cancel}
+              variant="quiet"
+              onClick={() => setConfirming(false)}
+            />
+            <Button
+              label={chatReportCopy.removeConfirm.confirmLabel}
               track="chapter-chat-page: confirm label"
               variant="danger"
               onClick={removeIt}
-            >
-              {chatReportCopy.removeConfirm.confirmLabel}
-            </Button>
+            />
           </>
         }
       />
@@ -457,19 +458,18 @@ function ReportItem({
             {reportItemActions({ gone, auditLogEntry, subject, reason }).map(
               ({ action, label, accessibilityLabel }) => (
                 <Button
+                  label={label}
                   track="chapter-chat-page: label"
                   key={action}
                   size="small"
                   variant={action === "remove" ? "danger" : undefined}
                   pending={busy === action}
                   disabled={held}
-                  aria-label={accessibilityLabel}
+                  says={accessibilityLabel}
                   onClick={() =>
                     action === "remove" ? onRemove() : onResolve(action)
                   }
-                >
-                  {label}
-                </Button>
+                />
               ),
             )}
           </div>
@@ -539,12 +539,11 @@ function ReportAttachments({
       <div className="fr:flex fr:flex-wrap fr:items-center fr:gap-2">
         <p className="fr:m-0 fr:text-meta fr:text-bad">{words.error}</p>
         <Button
+          label={words.retry}
           track="chapter-chat-page: retry"
           size="small"
           onClick={() => void query.refetch()}
-        >
-          {words.retry}
-        </Button>
+        />
       </div>
     );
   } else {
@@ -598,13 +597,12 @@ function ReportAttachments({
       {open && !shown ? (
         <div>
           <Button
+            label={words.show}
             track="chapter-chat-page: show"
             size="small"
-            aria-label={chatReportActionLabel.showAttachments(subject, reason)}
+            says={chatReportActionLabel.showAttachments(subject, reason)}
             onClick={() => setShown(true)}
-          >
-            {words.show}
-          </Button>
+          />
         </div>
       ) : null}
     </div>

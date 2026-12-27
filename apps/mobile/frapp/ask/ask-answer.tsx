@@ -34,7 +34,8 @@ import {
 import { webAppOrigin } from "@/lib/onboarding/chapter-wizard/invite-link";
 import { color, radius, size, space, text } from "@repo/theme/phone";
 import { Question } from "@repo/ui/phone/turn";
-import { Button, IconButton } from "../ui/button";
+import { Button } from "@repo/ui/phone/button";
+import { IconButton } from "@repo/ui/phone/icon-button";
 import { Chip } from "@repo/ui/phone/chip";
 import { CopyButton } from "../ui/copy-button";
 import { useFailureToast } from "../ui/failure-toast";

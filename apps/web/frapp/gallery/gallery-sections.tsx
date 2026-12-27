@@ -4,7 +4,10 @@ import { useState, type ComponentProps, type ReactNode } from "react";
 import { anyFilterRow, filtersOn } from "@repo/hooks/filter-rows";
 import { moreLabel, STATUS_SYMBOLS } from "@repo/validation";
 import { addingStates } from "@repo/ui/states/adding";
+import { OnHouseProvider } from "@repo/ui/web/stands-on";
+import { buttonStates } from "@repo/ui/states/button";
 import { chipStates } from "@repo/ui/states/chip";
+import { iconButtonStates } from "@repo/ui/states/icon-button";
 import { classCardStates } from "@repo/ui/states/class-card";
 import { codeCardStates } from "@repo/ui/states/code-card";
 import { codeStageStates } from "@repo/ui/states/code-stage";
@@ -80,7 +83,7 @@ import { Tally, TallyTile } from "@repo/ui/web/tally";
 import { Ticket } from "@repo/ui/web/ticket";
 import { Wall, WallDay, WallWeek } from "@repo/ui/web/wall";
 import { AnswerPills } from "../ui/answer-pills";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/web/button";
 import { Checkbox } from "../ui/checkbox";
 import { Chip } from "@repo/ui/web/chip";
 import { Emoji, EmojiText } from "@repo/ui/web/emoji";
@@ -92,7 +95,7 @@ import { Glass } from "../ui/glass";
 import { Symbol } from "@repo/ui/web/symbol";
 import { Viewer, ViewerClose } from "../ui/viewer";
 import { CopyButton } from "../ui/copy-button";
-import { IconButton, IconLink } from "../ui/icon-button";
+import { IconButton, IconLink } from "@repo/ui/web/icon-button";
 import { ContextMenu, Menu, MoreMenu, type MenuEntry } from "../ui/menu";
 import { FilterButton, NewButton, PaneHeader } from "../ui/pane-header";
 import { ActiveFilterChips, FilterRowsBody } from "../ui/active-filter-chips";
@@ -147,58 +150,23 @@ function Buttons() {
   const [pending, setPending] = useState(false);
   return (
     <Samples>
-      <Sample label="main">
-        <Button variant="main">Create event</Button>
-        <Button variant="main" size="small">
-          Confirm
-        </Button>
-      </Sample>
-      <Sample label="accent, what Frapp Intelligence offers to make">
-        <Button variant="accent">Create task</Button>
-        <Button variant="accent" unmet="Name needed">
-          Create task
-        </Button>
-      </Sample>
-      <Sample label="quiet">
-        <Button>Cancel</Button>
-        <Button size="small">Send back</Button>
-      </Sample>
-      <Sample label="stage, what a page asks, side by side">
-        <Button size="stage">Vote again</Button>
-        <Button size="stage" variant="accent">
-          Next person
-        </Button>
-      </Sample>
-      <Sample label="danger, only in the dialog that asked">
-        <Button variant="danger">Delete</Button>
-        <Button variant="danger" size="small">
-          Remove
-        </Button>
-      </Sample>
-      <Sample label="quietDanger">
-        <Button variant="quietDanger" size="small">
-          Discard
-        </Button>
-      </Sample>
+      {Object.entries(buttonStates).map(([state, { props, stands }]) => (
+        <Sample key={state} label={state}>
+          <OnHouseProvider value={stands?.onHouse ?? false}>
+            <Button {...props} />
+          </OnHouseProvider>
+        </Sample>
+      ))}
       <Sample label="pending: press it">
         <Button
+          label="Save"
           variant="main"
           pending={pending}
           onClick={() => {
             setPending(true);
             window.setTimeout(() => setPending(false), 1600);
           }}
-        >
-          Save
-        </Button>
-      </Sample>
-      <Sample label="Greyed main action: hover or focus for the reason">
-        <Button variant="main" unmet="Add a title first">
-          Create event
-        </Button>
-        <Button variant="main" size="small" unmet="Proof link needed">
-          Mark done
-        </Button>
+        />
       </Sample>
       <Sample label="LinkButton: the lesser way, quiet, and greyed with a reason">
         <LinkButton>Add people</LinkButton>
@@ -219,31 +187,18 @@ function IconButtons() {
   const [on, setOn] = useState(true);
   return (
     <Samples>
-      <Sample label="base, with its hover word">
-        <IconButton label="Search">
-          <Symbol name="search" />
-        </IconButton>
-        <IconButton label="Notifications">
-          <Symbol name="notifications" />
-        </IconButton>
-        <IconButton label="Close">
-          <Symbol name="close" />
-        </IconButton>
-      </Sample>
-      <Sample label="small">
-        <IconButton size="small" label="Edit">
-          <Symbol name="edit" />
-        </IconButton>
-      </Sample>
+      {Object.entries(iconButtonStates).map(([state, { props, off }]) => (
+        <Sample key={state} label={state}>
+          <IconButton {...props} disabled={off} />
+        </Sample>
+      ))}
       <Sample label="held: press to turn off">
-        <IconButton label="Pinned" aria-pressed={on} onClick={() => setOn(!on)}>
-          <Symbol name="pin" />
-        </IconButton>
-      </Sample>
-      <Sample label="disabled">
-        <IconButton label="Download" disabled>
-          <Symbol name="download" />
-        </IconButton>
+        <IconButton
+          symbol="pin"
+          label="Pinned"
+          aria-pressed={on}
+          onClick={() => setOn(!on)}
+        />
       </Sample>
       <Sample label="CopyButton: copies its value; a check for two seconds">
         <CopyButton
@@ -254,12 +209,11 @@ function IconButtons() {
       </Sample>
       <Sample label="IconLink: a link that saves its file, drawn as an icon button">
         <IconLink
+          symbol="download"
           label="Download"
           href="data:text/plain,Northfield"
           download="northfield.txt"
-        >
-          <Symbol name="download" />
-        </IconLink>
+        />
       </Sample>
     </Samples>
   );
@@ -548,9 +502,7 @@ function MinutesParts() {
 /** The button a colored card has at its corner. */
 function CornerButton() {
   return (
-    <IconButton surface="card" label="Close" onClick={noop}>
-      <Symbol name="close" />
-    </IconButton>
+    <IconButton symbol="close" surface="card" label="Close" onClick={noop} />
   );
 }
 
@@ -594,9 +546,7 @@ function OpenedTasks() {
               }
               menu={
                 drawn.props.menu && (
-                  <IconButton label="Close" onClick={noop}>
-                    <Symbol name="close" />
-                  </IconButton>
+                  <IconButton symbol="close" label="Close" onClick={noop} />
                 )
               }
             >
@@ -1055,10 +1005,13 @@ function useFileMenu(): {
       line="It leaves Resources for everyone in Northfield."
       actions={
         <>
-          <Button size="small" onClick={() => setDeleting(null)}>
-            Cancel
-          </Button>
           <Button
+            label="Cancel"
+            size="small"
+            onClick={() => setDeleting(null)}
+          />
+          <Button
+            label="Delete"
             size="small"
             variant="danger"
             onClick={() => {
@@ -1068,9 +1021,7 @@ function useFileMenu(): {
                 action: { label: "Undo", onAction: noop },
               });
             }}
-          >
-            Delete
-          </Button>
+          />
         </>
       }
     />
@@ -1613,7 +1564,7 @@ function Menus() {
           label="Sort and more"
           entries={sortEntries}
           align="start"
-          trigger={<Button size="small">Sorted by name</Button>}
+          trigger={<Button label="Sorted by name" size="small" />}
         />
       </Sample>
       <Sample label="ContextMenu: right click the row for the same list">
@@ -1646,15 +1597,15 @@ function Viewers() {
   return (
     <Samples>
       <Sample label="Viewer: one thing opened large over the whole window. Escape, the close or a press anywhere off it closes it; photos open in MediaViewer, built on it.">
-        <Button size="small" onClick={() => setOpen(true)}>
-          Open a viewer
-        </Button>
+        <Button
+          label="Open a viewer"
+          size="small"
+          onClick={() => setOpen(true)}
+        />
         <Viewer open={open} onClose={() => setOpen(false)} label="A photo">
           <div className="fr:flex fr:shrink-0 fr:justify-end fr:pt-3.5 fr:pr-3.5">
             <ViewerClose asChild>
-              <IconButton label="Close">
-                <Symbol name="close" />
-              </IconButton>
+              <IconButton symbol="close" label="Close" />
             </ViewerClose>
           </div>
           <div className="fr:flex fr:min-h-0 fr:flex-1 fr:items-center fr:justify-center fr:text-label fr:text-text-muted">
@@ -1673,9 +1624,11 @@ function Dialogs() {
   return (
     <Samples>
       <Sample label="a short question">
-        <Button size="small" onClick={() => setAsk(true)}>
-          Change which events?
-        </Button>
+        <Button
+          label="Change which events?"
+          size="small"
+          onClick={() => setAsk(true)}
+        />
         <Dialog
           open={ask}
           onOpenChange={setAsk}
@@ -1683,20 +1636,27 @@ function Dialogs() {
           line="Chapter repeats every Sunday."
           actions={
             <>
-              <Button size="small" onClick={() => setAsk(false)}>
-                Cancel
-              </Button>
-              <Button size="small" variant="main" onClick={() => setAsk(false)}>
-                Save
-              </Button>
+              <Button
+                label="Cancel"
+                size="small"
+                onClick={() => setAsk(false)}
+              />
+              <Button
+                label="Save"
+                size="small"
+                variant="main"
+                onClick={() => setAsk(false)}
+              />
             </>
           }
         />
       </Sample>
       <Sample label="confirming something that destroys">
-        <Button size="small" onClick={() => setRemove(true)}>
-          Delete this message?
-        </Button>
+        <Button
+          label="Delete this message?"
+          size="small"
+          onClick={() => setRemove(true)}
+        />
         <Dialog
           open={remove}
           onOpenChange={setRemove}
@@ -1704,10 +1664,13 @@ function Dialogs() {
           line="It disappears for everyone in # cabinet."
           actions={
             <>
-              <Button size="small" onClick={() => setRemove(false)}>
-                Cancel
-              </Button>
               <Button
+                label="Cancel"
+                size="small"
+                onClick={() => setRemove(false)}
+              />
+              <Button
+                label="Delete"
                 size="small"
                 variant="danger"
                 onClick={() => {
@@ -1717,17 +1680,17 @@ function Dialogs() {
                     action: { label: "Undo", onAction: noop },
                   });
                 }}
-              >
-                Delete
-              </Button>
+              />
             </>
           }
         />
       </Sample>
       <Sample label="a title long enough to wrap">
-        <Button size="small" onClick={() => setMember(true)}>
-          Remove Sam Example?
-        </Button>
+        <Button
+          label="Remove Sam Example?"
+          size="small"
+          onClick={() => setMember(true)}
+        />
         <Dialog
           open={member}
           onOpenChange={setMember}
@@ -1735,16 +1698,17 @@ function Dialogs() {
           line="They lose their roles and their place in every channel."
           actions={
             <>
-              <Button size="small" onClick={() => setMember(false)}>
-                Keep them
-              </Button>
               <Button
+                label="Keep them"
+                size="small"
+                onClick={() => setMember(false)}
+              />
+              <Button
+                label="Remove"
                 size="small"
                 variant="danger"
                 onClick={() => setMember(false)}
-              >
-                Remove
-              </Button>
+              />
             </>
           }
         />
@@ -1759,7 +1723,7 @@ function Popovers() {
       <Sample label="Popover: a small panel under its button">
         <Popover
           label="Repeats"
-          trigger={<Button size="small">Every week on Sunday</Button>}
+          trigger={<Button label="Every week on Sunday" size="small" />}
         >
           <div className="fr:flex fr:flex-wrap fr:gap-2">
             {[
@@ -1933,12 +1897,15 @@ function Toasts() {
   return (
     <Samples>
       <Sample label="a line">
-        <Button size="small" onClick={() => toast({ line: "Link copied" })}>
-          Copy link
-        </Button>
+        <Button
+          label="Copy link"
+          size="small"
+          onClick={() => toast({ line: "Link copied" })}
+        />
       </Sample>
       <Sample label="a line with Undo">
         <Button
+          label="Move"
           size="small"
           onClick={() =>
             toast({
@@ -1949,12 +1916,11 @@ function Toasts() {
               },
             })
           }
-        >
-          Move
-        </Button>
+        />
       </Sample>
       <Sample label="an error that can be tried again">
         <Button
+          label="Forward"
           size="small"
           onClick={() =>
             errorToast({
@@ -1962,21 +1928,18 @@ function Toasts() {
               retry: () => toast({ line: "Forwarded" }),
             })
           }
-        >
-          Forward
-        </Button>
+        />
       </Sample>
       <Sample label="an error that can't">
         <Button
+          label="Forward a deleted message"
           size="small"
           onClick={() =>
             errorToast({
               line: "Couldn't forward. That message was deleted.",
             })
           }
-        >
-          Forward a deleted message
-        </Button>
+        />
       </Sample>
     </Samples>
   );
@@ -2004,6 +1967,7 @@ function UnsavedGuard() {
           ]}
         />
         <Button
+          label="Cancel"
           size="small"
           onClick={() =>
             guard.attempt(() => {
@@ -2013,17 +1977,14 @@ function UnsavedGuard() {
               });
             })
           }
-        >
-          Cancel
-        </Button>
+        />
         <Button
+          label="Save"
           size="small"
           variant="main"
           unmet={changed ? null : "Nothing has changed"}
           onClick={() => setMajor("cs")}
-        >
-          Save
-        </Button>
+        />
         {guard.dialog}
       </Sample>
       <Sample label="the mark on a form that opened with a kept draft">
@@ -2095,7 +2056,7 @@ function Headers() {
           <PaneHeader
             title="Wash the kitchen rags"
             back={{ to: "Calendar", onBack: noop }}
-            action={<Button>Edit</Button>}
+            action={<Button label="Edit" />}
             more={more}
             onClose={noop}
           />

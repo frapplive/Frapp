@@ -23,7 +23,7 @@ import {
 import { useNetwork } from "@/lib/providers/network-provider";
 import { useMeetGate } from "../ask/meet-dialog";
 import { PRIVACY_URL } from "../legal-links";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/web/button";
 import { cn } from "../ui/cn";
 import { Dialog } from "../ui/dialog";
 import { FOCUS_CLASS } from "@repo/ui/web/focus";
@@ -205,12 +205,17 @@ function DeleteThreadsRow() {
         line={INTELLIGENCE_PAGE_WORDS.deleteHistoryLine(chapter?.name)}
         actions={
           <>
-            <Button size="small" onClick={() => setAsking(false)}>
-              {CONTROL_WORDS.cancel}
-            </Button>
-            <Button size="small" variant="danger" onClick={confirm}>
-              {INTELLIGENCE_PAGE_WORDS.deleteHistoryConfirm}
-            </Button>
+            <Button
+              label={CONTROL_WORDS.cancel}
+              size="small"
+              onClick={() => setAsking(false)}
+            />
+            <Button
+              label={INTELLIGENCE_PAGE_WORDS.deleteHistoryConfirm}
+              size="small"
+              variant="danger"
+              onClick={confirm}
+            />
           </>
         }
       />

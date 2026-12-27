@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { Field, TextArea, TextField } from "../ui/field";
-import { IconButton } from "../ui/icon-button";
+import { IconButton } from "@repo/ui/web/icon-button";
 import { Group, Row } from "../ui/row";
 import { Symbol } from "@repo/ui/web/symbol";
 import type { GallerySection } from "./gallery-sections";
@@ -90,9 +90,7 @@ function BrowserDefaults() {
         </Field>
       </Sample>
       <Sample label="Tab to it: the white ring, never the browser's outline. Hover: a word, never the browser's tooltip">
-        <IconButton label="Notifications">
-          <Symbol name="notifications" />
-        </IconButton>
+        <IconButton symbol="notifications" label="Notifications" />
       </Sample>
     </Samples>
   );

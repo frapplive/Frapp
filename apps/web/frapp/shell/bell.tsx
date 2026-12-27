@@ -31,13 +31,13 @@ import {
 import { getRecorder } from "@repo/observability/identified-posthog";
 import { chatDeepLink } from "@/lib/chat/chat-links";
 import { FrappFace } from "../suggestions/parts";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/web/button";
 import { cn } from "../ui/cn";
 import { EmojiText } from "@repo/ui/web/emoji";
 import { EmptyPlace } from "../ui/empty-place";
 import { Face } from "../ui/face";
 import { FOCUS_CLASS } from "@repo/ui/web/focus";
-import { IconButton } from "../ui/icon-button";
+import { IconButton } from "@repo/ui/web/icon-button";
 import { Popover } from "../ui/popover";
 import { LinkButton } from "../ui/section-header";
 import { ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
@@ -457,9 +457,8 @@ export function Bell({ onNavigate }: { onNavigate: (path: string) => void }) {
           label={bellName}
           quietLabel={open}
           aria-pressed={open}
-          className="fr:relative"
+          symbol="notifications"
         >
-          <Symbol name="notifications" />
           {unreadCount > 0 ? (
             <UnreadDot className="fr:absolute fr:top-1.5 fr:right-1.5 fr:outline-2 fr:outline-float" />
           ) : null}
@@ -533,9 +532,11 @@ export function Bell({ onNavigate }: { onNavigate: (path: string) => void }) {
               place="notifications"
               line={NOTIFICATIONS_WORDS.nothingUnread}
               also={
-                <Button size="small" onClick={() => setFilter("all")}>
-                  {NOTIFICATIONS_WORDS.showAll}
-                </Button>
+                <Button
+                  label={NOTIFICATIONS_WORDS.showAll}
+                  size="small"
+                  onClick={() => setFilter("all")}
+                />
               }
             />
           ) : (

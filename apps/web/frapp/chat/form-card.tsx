@@ -16,7 +16,7 @@ import type { ChatMessage } from "@repo/chat-core/types";
 import { useNow } from "@repo/hooks";
 import { useOwnFormResponse } from "@repo/hooks/own-form-response";
 import { ChatCard } from "@repo/ui/web/chat-card";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/web/button";
 import { EmojiText } from "@repo/ui/web/emoji";
 import { CardLine, CardTitle, CardType } from "../ui/message-card";
 import { Symbol } from "@repo/ui/web/symbol";
@@ -86,22 +86,20 @@ export function FormCard({
       {openForm ? (
         <div className="fr:mt-2.5 fr:flex fr:flex-wrap fr:gap-2">
           <Button
+            label={buttons.fill.label}
             track="form-card: fill label"
             size="small"
             unmet={buttons.fill.unmet}
             onClick={() => openForm(message, "fill")}
-          >
-            {buttons.fill.label}
-          </Button>
+          />
           {buttons.responses ? (
             <Button
+              label={buttons.responses.label}
               track="form-card: responses label"
               size="small"
               unmet={buttons.responses.unmet}
               onClick={() => openForm(message, "responses")}
-            >
-              {buttons.responses.label}
-            </Button>
+            />
           ) : null}
         </div>
       ) : null}

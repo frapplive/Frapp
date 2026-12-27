@@ -5,7 +5,7 @@ import { useErrorCardRecord } from "@repo/hooks/error-card-record";
 import { canTryAgain, errorCopy } from "@repo/hooks/error-copy";
 import { ERROR_CARD_WORDS } from "@repo/validation";
 import { color, radius, size, space, text } from "@repo/theme/phone";
-import { Button } from "./button";
+import { Button } from "@repo/ui/phone/button";
 import { useOwnInset } from "./edge";
 import { Symbol } from "@repo/ui/phone/symbol";
 

@@ -10,7 +10,7 @@ import {
 import { modulePermissions } from "@repo/hooks/module-settings";
 import { WHO_CAN_FOOTNOTE, WHO_CAN_ROLES_FOOTNOTE } from "@repo/validation";
 import { color, space, text } from "@repo/theme/phone";
-import { IconButton } from "../ui/button";
+import { IconButton } from "@repo/ui/phone/icon-button";
 import { AtInset } from "../ui/edge";
 import { Header } from "../ui/header";
 import { ViewOnly } from "@repo/ui/phone/locked";

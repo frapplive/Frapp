@@ -18,7 +18,7 @@ import {
   frappLinkKey,
 } from "@repo/validation";
 import { ownOrigins } from "../chat/own-link";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/web/button";
 import { cn } from "../ui/cn";
 import { Field, SearchField, TextField } from "../ui/field";
 import { MENU_ITEM_CLASS, MENU_SEPARATOR_CLASS } from "../ui/menu";
@@ -265,15 +265,16 @@ function WebLink({
           onChange={(event) => setName(event.target.value)}
         />
       </Field>
-      <Button
-        type="submit"
-        size="small"
-        variant="main"
-        className="fr:self-end"
-        unmet={unmet}
-      >
-        {FRAPP_LINK_COPY.attach}
-      </Button>
+      <div className="fr:self-end">
+        <Button
+          label={FRAPP_LINK_COPY.attach}
+          type="submit"
+          size="small"
+          variant="main"
+
+          unmet={unmet}
+        />
+      </div>
     </form>
   );
 }

@@ -35,7 +35,7 @@ import {
 import { useConnection } from "@/lib/connection/use-connection";
 import { color, size, space, text } from "@repo/theme/phone";
 import { AboutMark, StatusSymbol } from "@repo/ui/phone/word-mark";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/phone/button";
 import { emojiText } from "@repo/ui/phone/emoji";
 import { Picker } from "../ui/picker";
 import { Group, Row } from "../ui/row";

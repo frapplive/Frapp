@@ -8,11 +8,10 @@ import {
 } from "@repo/validation";
 import { useTakeMainAction } from "@repo/hooks/main-action";
 import type { ReactNode } from "react";
-import { Button } from "./button";
+import { Button } from "@repo/ui/web/button";
 import { cn } from "./cn";
 import { EmptyArt } from "./empty-art";
 import { pressAttributes } from "@repo/ui/web/press-name";
-import { Symbol } from "@repo/ui/web/symbol";
 
 /**
  * An empty place (#9088): its own picture with the missing piece outlined in
@@ -82,15 +81,14 @@ export function EmptyPlace({
     );
   const button = adds ? (
     <Button
+      label={add}
+      symbol="plus"
       variant={row ? "quiet" : "main"}
       size={row ? "small" : "base"}
       track={add}
       unmet={unmet}
       onClick={opens ? undefined : () => onAdd()}
-    >
-      <Symbol name="plus" size="small" />
-      {add}
-    </Button>
+    />
   ) : null;
   const words = line ?? shown.line;
 
@@ -161,9 +159,11 @@ export function NothingFound({
       also={
         <>
           {onClear ? (
-            <Button track="Nothing found: way back" onClick={onClear}>
-              {label}
-            </Button>
+            <Button
+              label={label}
+              track="Nothing found: way back"
+              onClick={onClear}
+            />
           ) : null}
           {also}
         </>

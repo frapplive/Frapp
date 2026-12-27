@@ -25,7 +25,7 @@ import type { ArchetypeKey } from "@repo/org-archetypes";
 import { CONTROL_WORDS } from "@repo/validation";
 import { useConnection } from "@/lib/connection/use-connection";
 import { space } from "@repo/theme/phone";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/phone/button";
 import { Dialog } from "../ui/dialog";
 import { SectionHeader } from "../ui/section-header";
 import { tellAs } from "../ui/toast";

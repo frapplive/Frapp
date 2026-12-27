@@ -8,7 +8,7 @@ import {
 } from "@repo/hooks";
 import { failureLine } from "@repo/hooks/error-copy";
 import { EVENT_INVITE_WORDS } from "@repo/validation";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/web/button";
 import { Dialog } from "../ui/dialog";
 import { Choice } from "../ui/segments";
 import { errorToast, toast } from "../ui/toast";
@@ -85,22 +85,25 @@ export function EventInviteDialog({
       actions={
         sheet.commit ? (
           <>
-            <Button variant="quiet" onClick={onClose}>
-              {EVENT_INVITE_WORDS.notNow}
-            </Button>
             <Button
+              label={EVENT_INVITE_WORDS.notNow}
+              variant="quiet"
+              onClick={onClose}
+            />
+            <Button
+              label={sheet.commit}
               track="event-invite-dialog: sheet commit"
               variant="main"
               pending={invite.isPending}
               onClick={commit}
-            >
-              {sheet.commit}
-            </Button>
+            />
           </>
         ) : (
-          <Button variant="main" onClick={onClose}>
-            {EVENT_INVITE_WORDS.done}
-          </Button>
+          <Button
+            label={EVENT_INVITE_WORDS.done}
+            variant="main"
+            onClick={onClose}
+          />
         )
       }
     >

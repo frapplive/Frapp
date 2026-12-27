@@ -20,7 +20,7 @@ import type { RushBidVoteAnswer } from "@repo/validation";
 import { Ballot, BallotSteps } from "@repo/ui/web/ballot";
 import { Note } from "@repo/ui/web/note";
 import { AnswerPills } from "../ui/answer-pills";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/web/button";
 import { Face } from "../ui/face";
 import { ErrorCard, Skeleton, SkeletonWords } from "../ui/states";
 import { Symbol, type SymbolName } from "@repo/ui/web/symbol";
@@ -52,18 +52,19 @@ export function BidVoteActionButton({
 }) {
   const why = hold ?? action.why;
   return (
-    <Button
-      // Its words can hold a prospect's name.
-      track={`Bid vote: ${action.key}`}
-      variant={main ? "accent" : "quiet"}
-      size={stage ? "stage" : "base"}
-      className={stage ? "fr:grow" : undefined}
-      unmet={why}
-      pending={action.disabled && why === null}
-      onClick={() => onTake(action)}
-    >
-      {action.label}
-    </Button>
+    <div className={stage ? "fr:grow" : undefined}>
+      <Button
+        label={action.label}
+        // Its words can hold a prospect's name.
+        track={`Bid vote: ${action.key}`}
+        variant={main ? "accent" : "quiet"}
+        size={stage ? "stage" : "base"}
+        wide={stage}
+        unmet={why}
+        pending={action.disabled && why === null}
+        onClick={() => onTake(action)}
+      />
+    </div>
   );
 }
 
@@ -139,12 +140,11 @@ export function BidVoteStage({
               {showAll ? (
                 <span>
                   <Button
+                    label={showAll.label}
                     size="small"
                     track="Bid vote: all notes"
                     onClick={showAll.show}
-                  >
-                    {showAll.label}
-                  </Button>
+                  />
                 </span>
               ) : null}
             </>
@@ -239,10 +239,12 @@ function useCount({
             nameId={nameId}
             align="start"
             trigger={
-              <Button size="small" track="Bid vote: show who voted">
-                <Symbol name="lock" size="small" />
-                {WORDS.showWhoVoted}
-              </Button>
+              <Button
+                label={WORDS.showWhoVoted}
+                symbol="lock"
+                size="small"
+                track="Bid vote: show who voted"
+              />
             }
           />
         </span>
@@ -256,14 +258,13 @@ function useCount({
     foot: (
       <span>
         <Button
+          label={shown ? WORDS.hideCount : WORDS.showCount}
+          symbol="lock"
           size="small"
           track="Bid vote: show the count"
           aria-expanded={shown}
           onClick={() => setAsked(shown ? null : key)}
-        >
-          <Symbol name="lock" size="small" />
-          {shown ? WORDS.hideCount : WORDS.showCount}
-        </Button>
+        />
       </span>
     ),
   };

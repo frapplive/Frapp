@@ -28,7 +28,7 @@ import {
   size,
   space,
 } from "@repo/theme/phone";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/phone/button";
 import { Sheet, SHEET_SIDES, SheetSearch } from "../ui/sheet";
 import { EmptyLine, ErrorCard } from "../ui/states";
 import { Symbol } from "@repo/ui/phone/symbol";

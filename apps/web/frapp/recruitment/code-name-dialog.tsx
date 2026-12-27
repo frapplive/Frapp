@@ -4,7 +4,7 @@ import {
   CONTROL_WORDS,
   INTEREST_FORM_LABEL_MAX_LENGTH,
 } from "@repo/validation";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/web/button";
 import { Dialog } from "../ui/dialog";
 import { Field, TextField } from "../ui/field";
 
@@ -52,19 +52,20 @@ export function CodeNameDialog({
       line={line}
       actions={
         <>
-          <Button variant="quiet" onClick={onClose}>
-            {CONTROL_WORDS.cancel}
-          </Button>
           <Button
+            label={CONTROL_WORDS.cancel}
+            variant="quiet"
+            onClick={onClose}
+          />
+          <Button
+            label={action}
             track="code-name-dialog: add code"
             type="submit"
             form={FORM}
             variant="main"
             pending={pending}
             unmet={value.trim() ? null : field}
-          >
-            {action}
-          </Button>
+          />
         </>
       }
     >

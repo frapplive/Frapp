@@ -1,11 +1,11 @@
 "use client";
 
-import type { ComponentProps, ReactNode } from "react";
+import { type ComponentProps, useRef, useState } from "react";
 import { COPY_STATE_WORDS, type CopyShown } from "@repo/hooks/use-copy-state";
-import { Button, type ButtonProps } from "./button";
+import { Button, type ButtonProps } from "@repo/ui/web/button";
 import { useCopying } from "./copy";
-import { IconButton } from "./icon-button";
-import { Symbol } from "@repo/ui/web/symbol";
+import { IconButton } from "@repo/ui/web/icon-button";
+import type { SymbolName } from "@repo/ui/web/symbol";
 import { errorToast } from "./toast";
 
 /**
@@ -21,7 +21,7 @@ export function CopyButton({
   word,
   track,
   failed,
-  icon = <Symbol name="copy" />,
+  symbol = "copy",
   size = "small",
   surface,
 }: {
@@ -35,7 +35,7 @@ export function CopyButton({
   /** The toast's line when the clipboard refuses. */
   failed: string;
   /** The symbol at rest, where the thing copied has its own (a link). */
-  icon?: ReactNode;
+  symbol?: SymbolName;
   size?: ComponentProps<typeof IconButton>["size"];
   surface?: ComponentProps<typeof IconButton>["surface"];
 }) {
@@ -56,10 +56,9 @@ export function CopyButton({
         label={copied ? COPY_STATE_WORDS.copied : label}
         word={copied ? undefined : word}
         track={track ?? word ?? label}
+        symbol={copied ? "check" : symbol}
         onClick={copy}
-      >
-        {copied ? <Symbol name="check" /> : icon}
-      </IconButton>
+      />
       <span role="status" className="fr:sr-only">
         {copied ? COPY_STATE_WORDS.copied : ""}
       </span>
@@ -97,33 +96,30 @@ export function CopyWordsButton({
   pending?: boolean;
   unmet?: ButtonProps["unmet"];
 }) {
+  const [width, setWidth] = useState<number>();
+  const place = useRef<HTMLSpanElement>(null);
   return (
     <>
-      <Button
-        size={size}
-        pending={pending}
-        unmet={unmet}
-        variant={shown === "failed" ? "quietDanger" : "quiet"}
-        track={track ?? label}
-        onClick={onCopy}
+      <span
+        ref={place}
+        className="fr:inline-flex"
+        style={{ minWidth: shown ? width : undefined }}
       >
-        {shown ? (
-          <span className="fr:grid fr:place-items-center">
-            <span
-              aria-hidden="true"
-              className="fr:invisible fr:col-start-1 fr:row-start-1"
-            >
-              {label}
-            </span>
-            <span className="fr:col-start-1 fr:row-start-1 fr:inline-flex fr:items-center fr:gap-1.5">
-              {shown === "copied" ? <Symbol name="check" size="small" /> : null}
-              {COPY_STATE_WORDS[shown]}
-            </span>
-          </span>
-        ) : (
-          label
-        )}
-      </Button>
+        <Button
+          size={size}
+          wide={shown !== null}
+          pending={pending}
+          unmet={unmet}
+          variant={shown === "failed" ? "quietDanger" : "quiet"}
+          symbol={shown === "copied" ? "check" : undefined}
+          label={shown ? COPY_STATE_WORDS[shown] : label}
+          track={track ?? label}
+          onClick={() => {
+            if (!shown) setWidth(place.current?.offsetWidth);
+            onCopy();
+          }}
+        />
+      </span>
       <span role="status" className="fr:sr-only">
         {shown ? COPY_STATE_WORDS[shown] : ""}
       </span>

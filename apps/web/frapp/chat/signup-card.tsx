@@ -33,7 +33,7 @@ import {
   MORE_CARD_WORDS,
 } from "@repo/validation";
 import { ChatCard } from "@repo/ui/web/chat-card";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/web/button";
 import { cn } from "../ui/cn";
 import { EmojiText } from "@repo/ui/web/emoji";
 import { TextField } from "../ui/field";
@@ -236,12 +236,15 @@ export function SignupCard({
               aria-label={MORE_CARD_WORDS.noteLabel}
               className="fr:min-w-0 fr:flex-1"
             />
-            <Button type="submit" variant="main">
-              {MORE_CARD_WORDS.saveNote}
-            </Button>
-            <Button onClick={() => setNoteDraft(null)}>
-              {MORE_CARD_WORDS.cancel}
-            </Button>
+            <Button
+              label={MORE_CARD_WORDS.saveNote}
+              type="submit"
+              variant="main"
+            />
+            <Button
+              label={MORE_CARD_WORDS.cancel}
+              onClick={() => setNoteDraft(null)}
+            />
           </form>
         )
       ) : null}

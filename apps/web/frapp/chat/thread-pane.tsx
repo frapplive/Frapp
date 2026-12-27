@@ -36,7 +36,7 @@ import {
 import { useMessageThread } from "@/lib/chat/use-message-thread";
 import { useNetwork } from "@/lib/providers/network-provider";
 import { useThreadBlockList } from "@/lib/chat/use-thread-block-list";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/web/button";
 import { EmptyPlace } from "../ui/empty-place";
 import type { MenuEntry } from "../ui/menu";
 import { cn } from "../ui/cn";
@@ -560,6 +560,7 @@ export function ThreadPane({
           {thread.hasOlder ? (
             <div className="fr:flex fr:flex-col fr:items-center fr:gap-1 fr:py-1">
               <Button
+                label={SIDE_PANE_WORDS.earlierReplies}
                 size="small"
                 variant="quiet"
                 pending={thread.isLoadingOlder}
@@ -567,9 +568,7 @@ export function ThreadPane({
                   readingOlder.current = true;
                   void readOlder();
                 }}
-              >
-                {SIDE_PANE_WORDS.earlierReplies}
-              </Button>
+              />
               {olderFailed ? (
                 <p className="fr:m-0 fr:text-meta fr:text-bad">
                   {SIDE_PANE_WORDS.earlierFailed}

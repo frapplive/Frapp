@@ -14,7 +14,7 @@ import {
   type ImportantStrip,
 } from "@repo/hooks/use-important-messages";
 import { color, elevation, radius, size, space, text } from "@repo/theme/phone";
-import { IconButton } from "../ui/button";
+import { IconButton } from "@repo/ui/phone/icon-button";
 import { Symbol } from "@repo/ui/phone/symbol";
 import { useConversationRoom } from "./screen-channel";
 

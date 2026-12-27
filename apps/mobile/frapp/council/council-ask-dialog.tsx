@@ -5,7 +5,7 @@ import {
   SCHOOL_STEP_COPY,
   schoolEmailPlaceholder,
 } from "@repo/validation";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/phone/button";
 import { Dialog } from "../ui/dialog";
 import { EmailCodeSheet } from "../ui/email-code-sheet";
 

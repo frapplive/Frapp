@@ -28,7 +28,7 @@ import { CHAT_PATH, PLACE_PATHS, shellPage } from "../shell/pages";
 import { useOpenedFrom } from "../shell/place-address";
 import { attachBidVote } from "../shell/use-bid-vote-live";
 import { useWholeWindowForm } from "../shell/use-window-form";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/web/button";
 import { cn } from "../ui/cn";
 import { Dialog } from "../ui/dialog";
 import { useElementWidth } from "../ui/element-width";
@@ -268,16 +268,15 @@ function Vote({
         track="Bid vote: confirm"
         actions={
           <>
-            <Button onClick={page.cancel}>{CONTROL_WORDS.cancel}</Button>
+            <Button label={CONTROL_WORDS.cancel} onClick={page.cancel} />
             <Button
+              label={asked?.confirm.action ?? ""}
               variant="danger"
               track={`Bid vote: ${asked?.key} confirmed`}
               unmet={hold ?? asked?.why ?? null}
               pending={asked?.disabled && asked.why === null}
               onClick={page.confirm}
-            >
-              {asked?.confirm.action}
-            </Button>
+            />
           </>
         }
       />

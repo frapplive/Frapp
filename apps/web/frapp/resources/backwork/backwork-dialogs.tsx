@@ -24,7 +24,7 @@ import {
   MAX_COURSE_NAME_LENGTH,
   MAX_COURSE_NICKNAME_LENGTH,
 } from "@repo/validation";
-import { Button } from "../../ui/button";
+import { Button } from "@repo/ui/web/button";
 import { Chip } from "@repo/ui/web/chip";
 import { Dialog } from "../../ui/dialog";
 import { Field, TextField } from "../../ui/field";
@@ -69,9 +69,7 @@ export function BackworkDetailsDialog({
       onOpenChange={(open) => (open ? undefined : onClose())}
       title={row?.title ?? BACKWORK_WORDS.details}
       actions={
-        <Button size="small" onClick={onClose}>
-          {BACKWORK_WORDS.close}
-        </Button>
+        <Button label={BACKWORK_WORDS.close} size="small" onClick={onClose} />
       }
     >
       <dl className="fr:m-0 fr:flex fr:flex-col fr:gap-2 fr:text-label">
@@ -108,10 +106,13 @@ export function DeleteBackworkDialog({
       line={BACKWORK_WORDS.deleteFileLine}
       actions={
         <>
-          <Button size="small" onClick={onClose}>
-            {BACKWORK_WORDS.cancel}
-          </Button>
           <Button
+            label={BACKWORK_WORDS.cancel}
+            size="small"
+            onClick={onClose}
+          />
+          <Button
+            label={BACKWORK_WORDS.delete}
             size="small"
             variant="danger"
             pending={remove.isPending}
@@ -129,9 +130,7 @@ export function DeleteBackworkDialog({
                   }),
               });
             }}
-          >
-            {BACKWORK_WORDS.delete}
-          </Button>
+          />
         </>
       }
     />
@@ -253,22 +252,20 @@ export function useCourseNameDialog(
         </div>
         <div className="fr:flex fr:justify-end fr:gap-2">
           <Button
+            label={BACKWORK_WORDS.cancel}
             type="button"
             size="small"
             onClick={edit.close}
             disabled={edit.saving}
-          >
-            {BACKWORK_WORDS.cancel}
-          </Button>
+          />
           <Button
+            label={BACKWORK_WORDS.save}
             type="submit"
             size="small"
             variant="main"
             pending={edit.saving}
             unmet={hold}
-          >
-            {BACKWORK_WORDS.save}
-          </Button>
+          />
         </div>
       </form>
     </Dialog>
@@ -376,19 +373,22 @@ function RenameForm({
         />
       </Field>
       <div className="fr:flex fr:justify-end fr:gap-2">
-        <Button type="button" size="small" onClick={onClose} disabled={pending}>
-          {BACKWORK_WORDS.cancel}
-        </Button>
         <Button
+          label={BACKWORK_WORDS.cancel}
+          type="button"
+          size="small"
+          onClick={onClose}
+          disabled={pending}
+        />
+        <Button
+          label={BACKWORK_WORDS.save}
           type="submit"
           size="small"
           variant="main"
           pending={pending}
           unmet={hold}
           disabled={!trimmed}
-        >
-          {BACKWORK_WORDS.save}
-        </Button>
+        />
       </div>
     </form>
   );
@@ -467,19 +467,21 @@ export function TaxonomyMergeDialog({
       line={BACKWORK_WORDS.mergeLine}
       actions={
         <>
-          <Button size="small" onClick={onClose} disabled={pending}>
-            {BACKWORK_WORDS.cancel}
-          </Button>
           <Button
+            label={BACKWORK_WORDS.cancel}
+            size="small"
+            onClick={onClose}
+            disabled={pending}
+          />
+          <Button
+            label={BACKWORK_WORDS.merge}
             size="small"
             variant="danger"
             pending={pending}
             unmet={hold}
             disabled={!into}
             onClick={merge}
-          >
-            {BACKWORK_WORDS.merge}
-          </Button>
+          />
         </>
       }
     >
@@ -566,18 +568,20 @@ export function TaxonomyDeleteDialog({
       }
       actions={
         <>
-          <Button size="small" onClick={onClose} disabled={pending}>
-            {BACKWORK_WORDS.cancel}
-          </Button>
           <Button
+            label={BACKWORK_WORDS.cancel}
+            size="small"
+            onClick={onClose}
+            disabled={pending}
+          />
+          <Button
+            label={BACKWORK_WORDS.delete}
             size="small"
             variant="danger"
             pending={pending}
             unmet={hold}
             onClick={remove}
-          >
-            {BACKWORK_WORDS.delete}
-          </Button>
+          />
         </>
       }
     />

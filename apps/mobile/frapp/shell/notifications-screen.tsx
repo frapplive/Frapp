@@ -6,7 +6,7 @@ import {
 } from "@repo/hooks/use-notification-list";
 import { NOTIFICATIONS_WORDS, SHELL_WORDS } from "@repo/validation";
 import { space } from "@repo/theme/phone";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/phone/button";
 import { EmptyPlace } from "../ui/empty-place";
 import { Header } from "../ui/header";
 import { Group } from "../ui/row";

@@ -20,7 +20,7 @@ import {
 } from "@repo/hooks/use-council-school";
 import { useShellAccess } from "../shell/use-shell-access";
 import { useWindowForm } from "../shell/use-window-form";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/web/button";
 import { Checkbox } from "../ui/checkbox";
 import { cn } from "../ui/cn";
 import { Dialog, DialogCancel } from "../ui/dialog";
@@ -164,12 +164,11 @@ export function SchoolSection() {
           <>
             <DialogCancel />
             <Button
+              label={WORDS.stop}
               variant="danger"
               pending={stop.pending}
               onClick={stop.confirm}
-            >
-              {WORDS.stop}
-            </Button>
+            />
           </>
         }
       />
@@ -219,14 +218,13 @@ function ShareDialog({
         <>
           <DialogCancel />
           <Button
+            label={share ? WORDS.save : WORDS.add}
             type="submit"
             form="school-share"
             variant="main"
             pending={form.pending}
             unmet={form.unmet}
-          >
-            {share ? WORDS.save : WORDS.add}
-          </Button>
+          />
         </>
       }
     >

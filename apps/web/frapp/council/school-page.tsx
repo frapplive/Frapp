@@ -24,7 +24,7 @@ import { ChapterMark } from "../shell/chapter-mark";
 import { FrappLockup } from "../start/frapp-lockup";
 import { SignInHere } from "../start/sign-in-here";
 import { useStartSession } from "../start/use-start-session";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/web/button";
 import { MoreMenu } from "../ui/menu";
 import { Picker } from "../ui/picker";
 import { ErrorCard, Skeleton, SkeletonLine, SkeletonRow } from "../ui/states";
@@ -156,9 +156,11 @@ function Pages({
         <span className="fr:min-w-0 fr:truncate fr:text-label fr:text-text-muted">
           {email}
         </span>
-        <Button pending={out.pending} onClick={out.leave}>
-          {WORDS.signOut}
-        </Button>
+        <Button
+          label={WORDS.signOut}
+          pending={out.pending}
+          onClick={out.leave}
+        />
         <AccountMenu />
       </div>
       {pages.data.length > 1 ? (
@@ -239,9 +241,12 @@ function NothingShared({
         line={email ? WORDS.signedInAs(email) : null}
       />
       <div className="fr:flex fr:items-center fr:gap-2">
-        <Button variant="main" pending={out.pending} onClick={out.leave}>
-          {WORDS.otherAccount}
-        </Button>
+        <Button
+          label={WORDS.otherAccount}
+          variant="main"
+          pending={out.pending}
+          onClick={out.leave}
+        />
         <AccountMenu />
       </div>
     </Frame>
@@ -271,6 +276,8 @@ function OnePage({ page }: { page: SchoolPage }) {
         </div>
         {rows.length > 0 ? (
           <Button
+            label={WORDS.download}
+            symbol="download"
             variant="main"
             track="Download school page"
             onClick={() =>
@@ -286,10 +293,7 @@ function OnePage({ page }: { page: SchoolPage }) {
                 ),
               )
             }
-          >
-            <Symbol name="download" />
-            {WORDS.download}
-          </Button>
+          />
         ) : null}
       </header>
       <SchoolPageBody page={page} shown={shown} />

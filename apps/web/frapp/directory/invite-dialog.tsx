@@ -13,7 +13,7 @@ import {
   type RushInviteProspect,
 } from "@repo/hooks/rush-invite";
 import { mintJoinUrl, splitAddresses } from "@repo/validation";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/web/button";
 import { Radio } from "../ui/checkbox";
 import { Chip } from "@repo/ui/web/chip";
 import { ChipField } from "../ui/chip-field";
@@ -124,7 +124,7 @@ export function InviteDialog({
       title={pickingRoles ? WORDS.joinsAs : title}
       actions={
         pickingRoles ? (
-          <Button onClick={() => setPickingRoles(false)}>{WORDS.done}</Button>
+          <Button label={WORDS.done} onClick={() => setPickingRoles(false)} />
         ) : (
           <>
             <div className="fr:mr-auto fr:flex fr:items-center fr:gap-2.5">
@@ -148,14 +148,13 @@ export function InviteDialog({
               ) : null}
             </div>
             <Button
+              label={WORDS.send}
               track="invite-dialog: send"
               variant="main"
               unmet={draft.unmet}
               pending={draft.sending}
               onClick={submit}
-            >
-              {WORDS.send}
-            </Button>
+            />
           </>
         )
       }

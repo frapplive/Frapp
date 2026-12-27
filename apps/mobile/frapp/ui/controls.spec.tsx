@@ -14,7 +14,7 @@ const palette = vi.hoisted(() => ({
 
 import { CONTROL_WORDS, UNSAVED_CHANGES_WORDS } from "@repo/validation";
 import { color, size } from "@repo/theme/phone";
-import { Button } from "@/frapp/ui/button";
+import { Button } from "@repo/ui/phone/button";
 import {
   heightBeside,
   LongPress,

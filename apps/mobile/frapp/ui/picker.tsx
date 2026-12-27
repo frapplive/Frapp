@@ -18,7 +18,7 @@ import {
   space,
   text,
 } from "@repo/theme/phone";
-import type { ControlSize } from "./control-size";
+import type { PhoneControlSize } from "@repo/ui/control-size";
 import { BAR_WORD_LEAST } from "./bar-words";
 import { useOwnInset } from "./edge";
 import { emojiText } from "@repo/ui/phone/emoji";
@@ -37,7 +37,7 @@ import { touchReach } from "@repo/ui/phone/touch";
  * A picker's pill is a button with a chevron (#8315): `large` (44) standing
  * on its own, `small` (32) inside a row or a line of chips.
  */
-export type PickerSize = ControlSize;
+export type PickerSize = PhoneControlSize;
 
 /** A small pill answers a touch across 44; a large one is 44 already. */
 const SMALL_PILL_REACH = touchReach(size.controlSmall, {

@@ -11,7 +11,7 @@ import {
   useViewerUserId,
 } from "@repo/hooks";
 import { firstNameOf, MESSAGES_PAGE_WORDS } from "@repo/validation";
-import { useGuardedBySwipe } from "@/lib/swipe-claim";
+import { useGuardedBySwipe } from "@repo/ui/phone/swipe-claim";
 import { color, opacity, radius, size, space, text } from "@repo/theme/phone";
 import { emojiText } from "@repo/ui/phone/emoji";
 import { Face } from "../ui/face";

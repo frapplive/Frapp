@@ -32,7 +32,7 @@ import {
 import { ChapterMark } from "../shell/chapter-mark";
 import { useShellAccess } from "../shell/use-shell-access";
 import { color, radius, size, space, text } from "@repo/theme/phone";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/phone/button";
 import { Checkbox } from "../ui/checkbox";
 import { Dialog } from "../ui/dialog";
 import { EmptyPlace } from "../ui/empty-place";

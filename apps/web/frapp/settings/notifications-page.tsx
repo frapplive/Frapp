@@ -35,7 +35,7 @@ import {
   type NotificationCategoryKey,
 } from "@repo/validation";
 import { useNetwork } from "@/lib/providers/network-provider";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/web/button";
 import { Picker, PickerPill } from "../ui/picker";
 import { Popover } from "../ui/popover";
 import { Group, Row } from "../ui/row";
@@ -244,15 +244,14 @@ function QuietHours() {
                             {`Times are in ${timeZoneCity(zoneInForce)} time. This browser is on ${timeZoneCity(browserZone)} time.`}
                           </p>
                           <Button
+                            label={`Use ${timeZoneCity(browserZone)} time`}
                             track="notifications-page: Use"
                             size="small"
                             disabled={update.isPending}
                             onClick={() =>
                               save({ quiet_hours_tz: browserZone })
                             }
-                          >
-                            {`Use ${timeZoneCity(browserZone)} time`}
-                          </Button>
+                          />
                         </div>
                       ) : null}
                     </>

@@ -12,7 +12,7 @@ import type { ClosableCardKind } from "@repo/chat-core/chat-client";
 import { closeCardQuestion } from "@repo/chat-core/message-menu";
 import type { ChatMessage } from "@repo/chat-core/types";
 import { CONTROL_WORDS } from "@repo/validation";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/web/button";
 import { Dialog } from "../ui/dialog";
 
 /**
@@ -99,19 +99,20 @@ function CloseDialog({
       line={question?.body ?? ""}
       actions={
         <>
-          <Button variant="quiet" onClick={onClose}>
-            {CONTROL_WORDS.cancel}
-          </Button>
           <Button
+            label={CONTROL_WORDS.cancel}
+            variant="quiet"
+            onClick={onClose}
+          />
+          <Button
+            label={question?.confirm ?? ""}
             track="close-poll-dialog: confirm"
             variant="main"
             onClick={() => {
               onClose();
               if (message) onConfirm(message);
             }}
-          >
-            {question?.confirm}
-          </Button>
+          />
         </>
       }
     />

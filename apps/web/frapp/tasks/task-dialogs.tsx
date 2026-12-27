@@ -13,7 +13,7 @@ import {
   CONTROL_WORDS,
   TASK_EXTENSION_REASON_MAX_LENGTH,
 } from "@repo/validation";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/web/button";
 import { DateField } from "../ui/date-field";
 import { Dialog, DialogCancel } from "../ui/dialog";
 import { useFailureToast } from "../ui/failure-toast";
@@ -58,15 +58,14 @@ export function ReasonDialog({
         <>
           <DialogCancel disabled={pending} />
           <Button
+            label={commit}
             track="task-dialogs: commit"
             type="submit"
             form={formId}
             variant="main"
             pending={pending}
             unmet={form.unmet}
-          >
-            {commit}
-          </Button>
+          />
         </>
       }
     >
@@ -175,14 +174,13 @@ export function AskMoreTimeDialog({
         <>
           <DialogCancel disabled={pending} />
           <Button
+            label={TASK_PAGE_WORDS.send}
             type="submit"
             form="task-ask-more-time"
             variant="main"
             pending={pending}
             unmet={ask.unmet}
-          >
-            {TASK_PAGE_WORDS.send}
-          </Button>
+          />
         </>
       }
     >
@@ -259,20 +257,18 @@ export function ConfirmDialog({
       actions={
         <>
           <Button
+            label={CONTROL_WORDS.cancel}
             variant="quiet"
             disabled={pending}
             onClick={() => onOpenChange(false)}
-          >
-            {CONTROL_WORDS.cancel}
-          </Button>
+          />
           <Button
+            label={commit}
             track="task-dialogs: commit"
             variant="danger"
             pending={pending}
             onClick={onConfirm}
-          >
-            {commit}
-          </Button>
+          />
         </>
       }
     />

@@ -57,7 +57,7 @@ import { color, size, space, text } from "@repo/theme/phone";
 import { AskCardForms } from "../ask/ask-card-forms";
 import { EmptyPlace } from "../ui/empty-place";
 import { CONVERSATION_QUIET_INK } from "../ui/on-wash";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/phone/button";
 import { TopPlace } from "../ui/top-name";
 import type { MenuEntry } from "../ui/menu";
 import { ErrorCard, Skeleton, SkeletonRow } from "../ui/states";

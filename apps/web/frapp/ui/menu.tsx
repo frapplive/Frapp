@@ -16,8 +16,8 @@ import { flushSync } from "react-dom";
 import { float } from "@repo/theme/tokens";
 import { CONTROL_WORDS, menuBackLabel, menuOrder } from "@repo/validation";
 import { cn } from "./cn";
-import type { ControlSize } from "./control-size";
-import { IconButton } from "./icon-button";
+import type { ControlSize } from "@repo/ui/control-size";
+import { IconButton } from "@repo/ui/web/icon-button";
 import { pressAttributes } from "@repo/ui/web/press-name";
 import { useFloatLayerClass, useLayerHost } from "@repo/ui/web/layer";
 import {
@@ -623,17 +623,12 @@ export function MoreMenu({
       onOpenChange={onOpenChange}
       trigger={
         <IconButton
+          symbol={symbol === "settings" ? "settings" : "more"}
           label={label}
           word={symbol === "settings" ? label : CONTROL_WORDS.more}
           track={symbol === "settings" ? "Settings menu" : "More"}
           size={size}
-        >
-          {symbol === "settings" ? (
-            <Symbol name="settings" />
-          ) : (
-            <Symbol name="more" />
-          )}
-        </IconButton>
+        />
       }
     />
   );
@@ -717,12 +712,11 @@ export function MoreTray({
       label={label}
       trigger={
         <IconButton
+          symbol="more"
           label={label}
           word={CONTROL_WORDS.more}
           tone={on ? "on" : "plain"}
-        >
-          <Symbol name="more" />
-        </IconButton>
+        />
       }
     >
       <div

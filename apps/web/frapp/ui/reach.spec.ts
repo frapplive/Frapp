@@ -99,12 +99,15 @@ function controls(source: string): string[] {
   return found;
 }
 
+/** What a component takes from a function of its file: `const { a } = use()`. */
+const TAKEN = /\n +const (?:\{([^}]*)\}|(\w+)) = (\w+)\(/g;
+
 /** Names this file defines whose definition carries the reach. */
 function reachNames(source: string): string[] {
   const names = ["REACH_CLASS"];
-  // A definition runs from `const NAME` to the next one or a blank line.
+  // A definition runs from its name to the next one or a blank line.
   const definition =
-    /(?:^|\n)(?:export )?const (\w+)\b([\s\S]*?)(?=\n\n|\n(?:export )?const |$)/g;
+    /(?:^|\n)(?:export )?(?:const|function) (\w+)\b([\s\S]*?)(?=\n\n|\n(?:export )?const |$)/g;
   let grew = true;
   while (grew) {
     grew = false;
@@ -121,6 +124,12 @@ function reachNames(source: string): string[] {
       }
     }
     definition.lastIndex = 0;
+  }
+  for (const [, parts, name, from] of source.matchAll(TAKEN)) {
+    if (!names.includes(from!)) continue;
+    const taken = name ? [name] : parts!.split(",").map((part) => part.trim());
+    // Only what is worn: the rest of what it hands back is no class.
+    names.push(...taken.filter((part) => /class/i.test(part)));
   }
   return names;
 }
@@ -168,14 +177,10 @@ describe("every control in the new web tree answers a finger across 44 (#6940)",
   });
 
   it("finds the controls it is meant to: Button, the switch, the checkbox and the radio", () => {
-    // Button draws `<Element>` (a button, or the Slot of `asChild`), which
-    // the scan above can't tell from any other component: checked here.
-    const button = read("button.tsx");
-    const element = button.slice(button.indexOf("<Element"));
-    expect(element.slice(0, element.indexOf(">"))).toContain("REACH_CLASS");
+    expect(controls(read("button.web.tsx"))).toHaveLength(2);
+    expect(controls(read("icon-button.web.tsx"))).toHaveLength(2);
     expect(controls(read("switch.web.tsx"))).toHaveLength(1);
     // The checkbox and the radio are one input (#8315).
     expect(controls(read("checkbox.tsx"))).toHaveLength(1);
-    expect(reachNames(read("icon-button.tsx"))).toContain("iconButtonClass");
   });
 });

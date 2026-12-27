@@ -6,7 +6,7 @@ import {
 } from "@repo/hooks";
 import { useCategoryRename } from "@repo/hooks/chapter-channels-model";
 import { CONTROL_WORDS } from "@repo/validation";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/web/button";
 import { Dialog } from "../ui/dialog";
 import { Field, TextField } from "../ui/field";
 
@@ -53,12 +53,16 @@ export function CategoryDialogs({
         line={WORDS.deleteLine}
         actions={
           <>
-            <Button variant="quiet" onClick={onCloseDelete}>
-              {CONTROL_WORDS.cancel}
-            </Button>
-            <Button variant="danger" onClick={onConfirmDelete}>
-              {WORDS.deleteConfirm}
-            </Button>
+            <Button
+              label={CONTROL_WORDS.cancel}
+              variant="quiet"
+              onClick={onCloseDelete}
+            />
+            <Button
+              label={WORDS.deleteConfirm}
+              variant="danger"
+              onClick={onConfirmDelete}
+            />
           </>
         }
       />
@@ -97,12 +101,18 @@ function RenameForm({
         />
       </Field>
       <div className="fr:flex fr:items-center fr:justify-end fr:gap-2">
-        <Button variant="quiet" onClick={onClose}>
-          {CONTROL_WORDS.cancel}
-        </Button>
-        <Button type="submit" variant="main" unmet={unmet} pending={sending}>
-          {WORDS.save}
-        </Button>
+        <Button
+          label={CONTROL_WORDS.cancel}
+          variant="quiet"
+          onClick={onClose}
+        />
+        <Button
+          label={WORDS.save}
+          type="submit"
+          variant="main"
+          unmet={unmet}
+          pending={sending}
+        />
       </div>
     </form>
   );

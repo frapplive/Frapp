@@ -42,7 +42,7 @@ import { FileDetails } from "../resources/resource-details";
 import { useShareOneSheet } from "../resources/share-one-sheet";
 import { channelPath, eventPath, resourceFilePath } from "../shell/places";
 import { color } from "@repo/theme/phone";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/phone/button";
 import { Dialog } from "../ui/dialog";
 import { FactSymbol } from "@repo/ui/phone/word-mark";
 import { Field, TextField } from "../ui/field";

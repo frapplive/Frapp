@@ -1,7 +1,9 @@
 import { tokenName } from "@repo/theme/frapp-css";
 import { partClass, pickClass } from "./class-name";
 import {
+  isLive,
   kindOf,
+  type Live,
   rulesOf,
   type Colour,
   type Length,
@@ -127,6 +129,23 @@ const placesParts = (it: Look) =>
 const block = (selector: string, lines: readonly string[]) =>
   [`  ${selector} {`, ...lines.map((line) => `    ${line};`), "  }"].join("\n");
 
+/** One that can't be pressed answers neither the pointer nor the press. */
+const ANSWERS = ':not(:disabled, [aria-disabled="true"])';
+/** The browser's own word for each state a control is in while it is used. */
+const WHILE: Record<Live, string> = {
+  hover: `:hover${ANSWERS}`,
+  press: `:active${ANSWERS}`,
+  // What it opens is open, or it is a toggle that is on.
+  open: ':is([data-state="open"], [aria-pressed="true"])',
+};
+/** A touch leaves its last target hovered, so only a real pointer hovers. */
+const pointed = (rule: string) =>
+  [
+    "  @media (hover: hover) {",
+    ...rule.split("\n").map((line) => `  ${line}`),
+    "  }",
+  ].join("\n");
+
 export function cssOf(it: Look): string {
   const placed = placesParts(it) ? [PLACED] : [];
   const rules = Object.keys(it.parts).flatMap((part) => {
@@ -141,10 +160,14 @@ export function cssOf(it: Look): string {
         .map(({ of, style }) => {
           // `:where()` weighs nothing, so every rule weighs one class and the
           // look's own order is the only order.
-          const when = of
-            ? `:where(.${pickClass(at, of.variant, of.option)})`
-            : "";
-          return block(`.${at}${when}`, declarations(style));
+          if (!of) return block(`.${at}`, declarations(style));
+          const { variant, option } = of;
+          const while_ = isLive(variant) ? WHILE[variant] : "";
+          const rule = block(
+            `.${at}:where(.${pickClass(at, variant, option)}${while_})`,
+            declarations(style),
+          );
+          return variant === "hover" ? pointed(rule) : rule;
         }),
     ];
   });

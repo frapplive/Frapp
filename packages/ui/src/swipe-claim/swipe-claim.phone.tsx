@@ -1,3 +1,4 @@
+import { timing } from "@repo/theme/phone";
 import { createContext, useContext } from "react";
 
 /**
@@ -23,12 +24,10 @@ import { createContext, useContext } from "react";
  * phone, is still dropped: gesture-handler's callbacks and the control's
  * release arrive in no promised order and at no promised delay. `release`
  * marks when the swipe's finger lifted, and the claim lapses
- * {@link SWIPE_CLAIM_MAX_MS} after it even if no next touch reaches the pan, so
+ * `timing.swipeKept` after it even if no next touch reaches the pan, so
  * it can never hold the screen's taps for long. A plain tap never activates
  * the pan, so it never claims and its press goes through at once.
  */
-export const SWIPE_CLAIM_MAX_MS = 1_000;
-
 export type SwipeClaim = {
   /** A new touch started: whatever the last swipe held is over. */
   begin: () => void;
@@ -65,7 +64,7 @@ export function createSwipeClaim(
       releasedAt = now();
     },
     isClaimed() {
-      return holding || now() - releasedAt < SWIPE_CLAIM_MAX_MS;
+      return holding || now() - releasedAt < timing.swipeKept;
     },
   };
 }

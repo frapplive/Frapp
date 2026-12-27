@@ -32,11 +32,11 @@ import { activePreview } from "@repo/hooks/role-preview";
 import { useRolePreviewStore } from "@/lib/stores/role-preview-store";
 import { usePhonePlatform } from "@/lib/use-phone-platform";
 import { CouncilNoticeBar } from "../council/council-notice-bar";
-import { Button } from "../ui/button";
+import { Button, ButtonLink } from "@repo/ui/web/button";
 import { Dialog } from "../ui/dialog";
 import { Face } from "../ui/face";
 import { Glass } from "../ui/glass";
-import { IconButton } from "../ui/icon-button";
+import { IconButton } from "@repo/ui/web/icon-button";
 import { Group, Row } from "../ui/row";
 import { Symbol } from "@repo/ui/web/symbol";
 import { errorToast, toast } from "../ui/toast";
@@ -129,44 +129,43 @@ function DesktopBar({ platform }: { platform: DesktopPlatform }) {
       {hasApp ? (
         <>
           {released ? (
-            <Button asChild size="small">
-              <a href={desktopDownloadUrl(platform)}>
-                {SHELL_NOTICE_WORDS.download}
-              </a>
-            </Button>
+            <ButtonLink
+              label={SHELL_NOTICE_WORDS.download}
+              href={desktopDownloadUrl(platform)}
+              size="small"
+            />
           ) : null}
-          <Button asChild size="small" variant="main">
-            <a
-              href={desktopOpenLink()}
-              onClick={(event) => {
-                // Read at the press, so the app lands on the channel in view.
-                event.currentTarget.href =
-                  desktopOpenLink(desktopOpenChannel());
-                dismissGetTheDesktopApp();
-              }}
-            >
-              {SHELL_NOTICE_WORDS.openDesktop}
-            </a>
-          </Button>
+          <ButtonLink
+            label={SHELL_NOTICE_WORDS.openDesktop}
+            href={desktopOpenLink()}
+            onClick={(event) => {
+              // Read at the press, so the app lands on the channel in view.
+              event.currentTarget.href = desktopOpenLink(desktopOpenChannel());
+              dismissGetTheDesktopApp();
+            }}
+            size="small"
+            variant="main"
+          />
         </>
       ) : (
-        <Button asChild size="small" variant="main">
-          <a
-            href={desktopDownloadUrl(platform)}
-            onClick={dismissGetTheDesktopApp}
-          >
-            {SHELL_NOTICE_WORDS.downloadFor(DESKTOP_COMPUTERS[platform].name)}
-          </a>
-        </Button>
+        <ButtonLink
+          label={SHELL_NOTICE_WORDS.downloadFor(
+            DESKTOP_COMPUTERS[platform].name,
+          )}
+          track="Download the desktop app"
+          href={desktopDownloadUrl(platform)}
+          onClick={dismissGetTheDesktopApp}
+          size="small"
+          variant="main"
+        />
       )}
       <IconButton
+        symbol="close"
         size="small"
         label={SHELL_NOTICE_WORDS.closeDesktop}
         word={CONTROL_WORDS.dismiss}
         onClick={dismissGetTheDesktopApp}
-      >
-        <Symbol name="close" />
-      </IconButton>
+      />
     </Glass>
   );
 }
@@ -196,14 +195,13 @@ function RolePreviewBar() {
         </span>
       </p>
       <Button
+        label={SHELL_NOTICE_WORDS.exitPreview}
         size="small"
         onClick={() => {
           stop();
           router.push(preview.returnTo);
         }}
-      >
-        {SHELL_NOTICE_WORDS.exitPreview}
-      </Button>
+      />
     </Glass>
   );
 }
@@ -239,14 +237,13 @@ function PresidencyClaimBar() {
           </span>
         </p>
         <Button
+          label={words.claim}
           track="shell-notices: claim"
           size="small"
           variant="main"
           pending={presidency.pending}
           onClick={() => setAsking(true)}
-        >
-          {words.claim}
-        </Button>
+        />
       </Glass>
       <Dialog
         track="shell-notices: confirm title"
@@ -256,16 +253,17 @@ function PresidencyClaimBar() {
         line={words.confirmBody}
         actions={
           <>
-            <Button variant="quiet" onClick={() => setAsking(false)}>
-              {CONTROL_WORDS.cancel}
-            </Button>
             <Button
+              label={CONTROL_WORDS.cancel}
+              variant="quiet"
+              onClick={() => setAsking(false)}
+            />
+            <Button
+              label={words.claim}
               track="shell-notices: claim"
               variant="main"
               onClick={() => void claim()}
-            >
-              {words.claim}
-            </Button>
+            />
           </>
         }
       />
@@ -298,13 +296,12 @@ function GetTheAppBar() {
           title={SHELL_NOTICE_WORDS.appTitle}
           trailing={
             <IconButton
+              symbol="close"
               size="small"
               label={SHELL_NOTICE_WORDS.closeApp}
               word={CONTROL_WORDS.dismiss}
               onClick={dismissGetTheApp}
-            >
-              <Symbol name="close" />
-            </IconButton>
+            />
           }
         />
       </Group>
@@ -312,12 +309,17 @@ function GetTheAppBar() {
         {SHELL_NOTICE_WORDS.appLine}
       </p>
       <div className="fr:flex fr:justify-end fr:gap-2">
-        <Button asChild size="small">
-          <a href={openAppUrl(phone)}>{SHELL_NOTICE_WORDS.openApp}</a>
-        </Button>
-        <Button asChild size="small" variant="main">
-          <a href={appInstallUrl(phone)}>{SHELL_NOTICE_WORDS.getApp}</a>
-        </Button>
+        <ButtonLink
+          label={SHELL_NOTICE_WORDS.openApp}
+          href={openAppUrl(phone)}
+          size="small"
+        />
+        <ButtonLink
+          label={SHELL_NOTICE_WORDS.getApp}
+          href={appInstallUrl(phone)}
+          size="small"
+          variant="main"
+        />
       </div>
     </section>
   );

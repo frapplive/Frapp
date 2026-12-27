@@ -10,8 +10,8 @@ import {
   useDismissedAgendaOffers,
   type ChannelMeetingEvent,
 } from "@repo/hooks/channel-meeting";
-import { Button } from "../ui/button";
-import { IconButton } from "../ui/icon-button";
+import { Button } from "@repo/ui/web/button";
+import { IconButton } from "@repo/ui/web/icon-button";
 import { LinkButton } from "../ui/section-header";
 import { Symbol } from "@repo/ui/web/symbol";
 
@@ -57,21 +57,19 @@ function AgendaOfferLine({ offer }: { offer: AgendaOfferKit }) {
   return (
     <div className="fr:mt-1.5 fr:flex fr:flex-wrap fr:items-center fr:gap-2">
       <Button
+        label={offer.label}
         track="agenda-offer: offer label"
         size="small"
         variant="quiet"
         pending={offer.pending}
         onClick={offer.onAdd}
-      >
-        {offer.label}
-      </Button>
+      />
       <IconButton
+        symbol="close"
         size="small"
         label={CHANNEL_MEETING_WORDS.offerDismiss}
         onClick={offer.onDismiss}
-      >
-        <Symbol name="close" />
-      </IconButton>
+      />
     </div>
   );
 }

@@ -5,10 +5,9 @@ import { useAlbumReadTo, type AlbumPhoto, type AlbumRead } from "@repo/hooks";
 import { MESSAGE_WORDS, PHOTOS_COPY } from "@repo/validation";
 import { cn } from "../ui/cn";
 import { CopyImageButton } from "../ui/copy-image-button";
-import { IconLink } from "../ui/icon-button";
+import { IconLink } from "@repo/ui/web/icon-button";
 import { MediaViewer, type MediaItem } from "../ui/media-viewer";
 import { ErrorCard } from "../ui/states";
-import { Symbol } from "@repo/ui/web/symbol";
 import { PHOTO_CORNER_CLASS } from "./photo-square";
 
 /** Marks an album's photo tile with its id, so closing can find it. */
@@ -135,9 +134,11 @@ export function AlbumViewer({
         photo ? (
           <>
             <CopyImageButton url={photo.url} />
-            <IconLink label={PHOTOS_COPY.download} href={photo.url}>
-              <Symbol name="download" />
-            </IconLink>
+            <IconLink
+              symbol="download"
+              label={PHOTOS_COPY.download}
+              href={photo.url}
+            />
           </>
         ) : null
       }

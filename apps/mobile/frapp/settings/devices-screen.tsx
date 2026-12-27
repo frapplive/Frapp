@@ -16,7 +16,7 @@ import {
 import { CONTROL_WORDS } from "@repo/validation";
 import type { SymbolName } from "@repo/theme/symbols";
 import { space } from "@repo/theme/phone";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/phone/button";
 import { Dialog } from "../ui/dialog";
 import { Header } from "../ui/header";
 import { Group, Row } from "../ui/row";
@@ -203,7 +203,7 @@ function DeviceRow({
             size="small"
             variant="plain"
             label={DEVICES_PAGE_WORDS.signOut}
-            accessibilityLabel={DEVICES_PAGE_WORDS.signOutLabel(device.label)}
+            says={DEVICES_PAGE_WORDS.signOutLabel(device.label)}
             onPress={onSignOut}
           />
         ) : undefined

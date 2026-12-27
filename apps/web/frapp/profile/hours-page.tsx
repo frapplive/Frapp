@@ -36,7 +36,7 @@ import { ticket } from "@repo/theme/paper";
 import { KindDay } from "@repo/ui/web/kind-mark";
 import { TallyTile } from "@repo/ui/web/tally";
 import { can, moreLabel } from "@repo/validation";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/web/button";
 import { Dialog } from "../ui/dialog";
 import { EmptyPlace } from "../ui/empty-place";
 import { Face } from "../ui/face";
@@ -156,14 +156,15 @@ export function HoursPage({
               ]}
             />
             {view === "service" && mayLog && !none ? (
-              <Button
-                variant="main"
-                size="small"
-                className="fr:ml-auto"
-                onClick={() => log.open()}
-              >
-                {WORDS.logHours}
-              </Button>
+              <div className="fr:ml-auto">
+                <Button
+                  label={WORDS.logHours}
+                  variant="main"
+                  size="small"
+
+                  onClick={() => log.open()}
+                />
+              </div>
             ) : null}
           </div>
 
@@ -311,13 +312,13 @@ function useEntryActions(
       actions={
         <>
           <Button
+            label={WORDS.cancel}
             size="small"
             disabled={remove.isPending}
             onClick={() => setAsking(false)}
-          >
-            {WORDS.cancel}
-          </Button>
+          />
           <Button
+            label={WORDS.withdraw}
             size="small"
             variant="danger"
             pending={remove.isPending}
@@ -336,9 +337,7 @@ function useEntryActions(
                 },
               })
             }
-          >
-            {WORDS.withdraw}
-          </Button>
+          />
         </>
       }
     />
@@ -431,11 +430,10 @@ export function ServiceEntryPane({
           {entry.status === "REJECTED" && mayLog ? (
             <div>
               <Button
+                label={WORDS.logAgain}
                 size="small"
                 onClick={() => log.open(logAgainDraft(entry))}
-              >
-                {WORDS.logAgain}
-              </Button>
+              />
             </div>
           ) : null}
         </div>

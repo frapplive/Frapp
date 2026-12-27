@@ -1,5 +1,5 @@
 import { START_WORDS } from "@repo/validation";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/phone/button";
 import { Says } from "./words";
 
 /** In a step's place, when what it needs couldn't be read. */

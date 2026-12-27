@@ -18,7 +18,7 @@ import { FormCodeCard, formUrl } from "../recruitment/form-code";
 import { WarnStrip } from "../recruitment/warn-strip";
 import { ConfirmDelete } from "../settings/roles-parts";
 import { ReadOnlyRow } from "../shell/read-only-row";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/web/button";
 import { copyText } from "../ui/copy";
 import { useFailureToast } from "../ui/failure-toast";
 import { MoreMenu, type MenuEntry } from "../ui/menu";
@@ -214,12 +214,11 @@ function Standing({
           action={
             stopped && page.manage ? (
               <Button
+                label={WORDS.start}
                 size="small"
                 pending={page.changing}
                 onClick={() => page.setOpen(true)}
-              >
-                {WORDS.start}
-              </Button>
+              />
             ) : undefined
           }
         />

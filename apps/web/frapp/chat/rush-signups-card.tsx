@@ -9,7 +9,7 @@ import {
 } from "@repo/validation";
 import { ChatCard } from "@repo/ui/web/chat-card";
 import { PLACE_PATHS } from "../shell/pages";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/web/button";
 import { Face } from "../ui/face";
 import { CardLine, CardTitle } from "../ui/message-card";
 import { Row } from "../ui/row";
@@ -77,9 +77,12 @@ export function RushSignupsCard({
       {card.state === "failed" ? (
         <div className="fr:flex fr:items-center fr:justify-between fr:gap-3 fr:border-t fr:border-line fr:px-control-inset fr:py-2.5">
           <CardLine>{WORDS.cardFailed}</CardLine>
-          <Button size="small" pending={card.retrying} onClick={card.retry}>
-            {WORDS.tryAgain}
-          </Button>
+          <Button
+            label={WORDS.tryAgain}
+            size="small"
+            pending={card.retrying}
+            onClick={card.retry}
+          />
         </div>
       ) : null}
       {card.state === "ready" && card.rows.length > 0 ? (
@@ -107,14 +110,13 @@ export function RushSignupsCard({
                     />
                   ) : row.claim ? (
                     <Button
+                      label={WORDS.claim}
                       size="small"
                       unmet={hold}
                       pending={loading}
-                      aria-label={WORDS.claimFor(row.name)}
+                      says={WORDS.claimFor(row.name)}
                       onClick={row.claim}
-                    >
-                      {WORDS.claim}
-                    </Button>
+                    />
                   ) : null}
                 </>
               }

@@ -619,11 +619,20 @@ test("web new tree: only the menu's own file draws a ⋯, and the message names 
   const LEGACY_MORE = "@/components/shared/row-menu";
   const code =
     'export const A = ({ on }) => <button aria-label="More"><Symbol name={on ? "settings" : "more"} /></button>;';
+  const shared =
+    'export const A = () => <><IconButton label="More" symbol="more" /><Button label="More" symbol="more" /></>;';
   for (const file of NEW_WEB_FILES) {
     const hits = await fenceHits("web", file, code);
     assert.ok(
       has(hits, MORE),
       `${file} must name the new tree's menu\n${hits}`,
+    );
+    // The shared buttons take the symbol by its name.
+    const given = await fenceHits("web", file, shared);
+    assert.equal(
+      given.filter((hit) => hit.includes(MORE)).length,
+      2,
+      `${file} must catch a shared button too\n${given}`,
     );
     // The current app's rule names a component the fence forbids here.
     assert.ok(

@@ -47,10 +47,10 @@ import { EmptyPlace } from "../ui/empty-place";
 import { Symbol } from "@repo/ui/web/symbol";
 import { CHAT_PATH, PAGE_PATHS, PLACE_PATHS, shellPage } from "../shell/pages";
 import { useShellAccess } from "../shell/use-shell-access";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/web/button";
 import { CopyEmailsButton } from "../ui/copy-emails-button";
 import { Dialog } from "../ui/dialog";
-import { IconButton } from "../ui/icon-button";
+import { IconButton } from "@repo/ui/web/icon-button";
 import { MoreMenu, type MenuEntry } from "../ui/menu";
 import { Pane, PaneBody } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
@@ -230,24 +230,22 @@ export function ChaptersPage() {
                   action={
                     <>
                       <Button
+                        label={COPY.accept}
                         size="small"
                         pending={steps.busy(row)}
-                        aria-label={`${COPY.accept}: ${row.chapter.name}`}
+                        says={`${COPY.accept}: ${row.chapter.name}`}
                         onClick={() => steps.accept(row)}
-                      >
-                        {COPY.accept}
-                      </Button>
+                      />
                       {/* One rare step: a quiet button that asks first,
                           never a "..." holding one item (#7900). */}
                       <IconButton
+                        symbol="close"
                         size="small"
                         label={`${COPY.decline}: ${row.chapter.name}`}
                         word={COPY.decline}
                         disabled={steps.busy(row)}
                         onClick={() => steps.ask(row, "decline")}
-                      >
-                        <Symbol name="close" />
-                      </IconButton>
+                      />
                     </>
                   }
                   entries={[]}
@@ -313,14 +311,13 @@ export function ChaptersPage() {
                       emphasis="read"
                       action={
                         <IconButton
+                          symbol="close"
                           size="small"
                           label={`${COPY.cancelInvite}: ${item.row.chapter.name}`}
                           word={COPY.cancelInvite}
                           disabled={steps.busy(item.row)}
                           onClick={() => steps.ask(item.row, "cancel")}
-                        >
-                          <Symbol name="close" />
-                        </IconButton>
+                        />
                       }
                       entries={[]}
                     />
@@ -366,9 +363,11 @@ export function ChaptersPage() {
                 open={picking}
                 onOpenChange={setPicking}
                 trigger={
-                  <Button variant="main" pending={steps.inviting}>
-                    {COPY.invite}
-                  </Button>
+                  <Button
+                    label={COPY.invite}
+                    variant="main"
+                    pending={steps.inviting}
+                  />
                 }
                 onPick={steps.invite}
               />
@@ -386,14 +385,13 @@ export function ChaptersPage() {
         title={asking ? asking.words.title(asking.name) : ""}
         actions={
           <>
-            <Button onClick={steps.dismiss}>{CONTROL_WORDS.cancel}</Button>
+            <Button label={CONTROL_WORDS.cancel} onClick={steps.dismiss} />
             <Button
+              label={asking?.words.confirm ?? ""}
               variant="danger"
               track="Confirm chapter step"
               onClick={steps.confirm}
-            >
-              {asking?.words.confirm ?? ""}
-            </Button>
+            />
           </>
         }
       />
@@ -559,22 +557,20 @@ function EmailInviteRow({
           {onFrapp ? (
             <>
               <Button
+                label={COPY.sendInvite}
                 size="small"
                 pending={busy}
-                aria-label={`${COPY.sendInvite}: ${name}`}
+                says={`${COPY.sendInvite}: ${name}`}
                 onClick={() => steps.inviteNow(invite)}
-              >
-                {COPY.sendInvite}
-              </Button>
+              />
               <IconButton
+                symbol="close"
                 size="small"
                 label={`${COPY.cancelInvite}: ${name}`}
                 word={COPY.cancelInvite}
                 disabled={busy}
                 onClick={cancel}
-              >
-                <Symbol name="close" />
-              </IconButton>
+              />
             </>
           ) : (
             <MoreMenu label={moreLabel(name)} entries={entries} />

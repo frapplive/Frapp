@@ -4,7 +4,7 @@ import { Gesture } from "react-native-gesture-handler";
 import { lastChannelLandingId, type LandingChannel } from "@repo/hooks";
 import { conversationLabel } from "@/lib/chat/channel-list";
 import { readLastChannel } from "@/lib/chat/last-channel";
-import type { SwipeClaim } from "@/lib/swipe-claim";
+import type { SwipeClaim } from "@repo/ui/phone/swipe-claim";
 
 /**
  * Swiping left on the Chats list brings back the conversation the member last
@@ -45,7 +45,7 @@ export function isSwipeForward(end: {
  * It claims only a leftward drag and gives the touch back to the list's
  * scroll, pull to refresh and the rows' long press as soon as the finger
  * moves vertically. While it holds the touch, `claim` keeps the control it
- * started on from also pressing (`lib/swipe-claim.ts`). `onSwipe` runs on a
+ * started on from also pressing (`packages/ui/src/swipe-claim`). `onSwipe` runs on a
  * finished swipe forward.
  */
 export function swipeToLastPan({

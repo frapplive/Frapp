@@ -21,8 +21,8 @@ import {
 } from "@repo/hooks/use-scheduled-line";
 import { editMentionPicks } from "@repo/validation";
 import { color, size, space, text } from "@repo/theme/phone";
-import { BAR_EDGE } from "../ui/bar-move";
-import { Button } from "../ui/button";
+import { BAR_EDGE } from "@repo/ui/phone/stands-on";
+import { Button } from "@repo/ui/phone/button";
 import { Dialog } from "../ui/dialog";
 import { useFailureToast } from "../ui/failure-toast";
 import { Field, TextArea } from "../ui/field";

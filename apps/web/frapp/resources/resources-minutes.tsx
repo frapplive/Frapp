@@ -19,7 +19,7 @@ import {
 } from "@repo/hooks";
 import { MinutesStartError, useStartMinutes } from "@repo/hooks/start-minutes";
 import { MEETING_NOTES_COPY, minutesEditorWebHref } from "@repo/validation";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/web/button";
 import { MeetingStack } from "../ui/day-ticket";
 import { EmptyPlace, NothingFound } from "../ui/empty-place";
 import { Group } from "../ui/row";
@@ -135,7 +135,7 @@ export function ResourcesMinutes({
         also={
           // New minutes takes the header's place, where Upload was.
           onNew && onUpload ? (
-            <Button onClick={onUpload}>{RESOURCES_WORDS.upload}</Button>
+            <Button label={RESOURCES_WORDS.upload} onClick={onUpload} />
           ) : undefined
         }
       />
