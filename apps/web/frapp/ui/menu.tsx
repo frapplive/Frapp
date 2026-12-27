@@ -26,7 +26,7 @@ import {
   FLOAT_SURFACE_CLASS,
   Popover,
 } from "./popover";
-import { S } from "./symbol";
+import { Symbol } from "@repo/ui/web/symbol";
 import { useWholeWindowForm } from "../shell/use-window-form";
 
 /**
@@ -131,9 +131,7 @@ function EntryBody({ entry }: { entry: Exclude<MenuEntry, "separator"> }) {
           </span>
         ) : null}
       </span>
-      {entry.checked ? (
-        <S.check aria-hidden="true" className="fr:size-icon fr:shrink-0" />
-      ) : null}
+      {entry.checked ? <Symbol name="check" size="regular" /> : null}
       {/* A row that opens a list stays a plain `menuitem` (it has a popup),
           so it can't say it is ticked the way a choice does: it says so in
           words (Do Not Disturb, chosen, opening its lengths). */}
@@ -252,9 +250,7 @@ function MenuRows({
         }}
         className={cn(MENU_ITEM_CLASS, "fr:text-text")}
       >
-        <EntryBody
-          entry={{ ...entry, trailing: <S.open aria-hidden="true" /> }}
-        />
+        <EntryBody entry={{ ...entry, trailing: <Symbol name="open" /> }} />
       </Parts.Item>
     ) : entry.submenu ? (
       <Parts.Sub key={entryKey(entry, index)}>
@@ -269,7 +265,7 @@ function MenuRows({
           <EntryBody
             entry={{
               ...entry,
-              trailing: <S.open aria-hidden="true" />,
+              trailing: <Symbol name="open" />,
             }}
           />
         </Parts.SubTrigger>
@@ -390,7 +386,7 @@ function SteppedRows({
               entry={{
                 label: from,
                 track: "Menu back",
-                icon: <S.back />,
+                icon: <Symbol name="back" />,
                 onSelect: back,
               }}
             />
@@ -588,7 +584,7 @@ export function ContextMenu({
 export function moreEntry(entries: readonly MenuEntry[]): MenuEntry {
   return {
     label: CONTROL_WORDS.more,
-    icon: <S.more />,
+    icon: <Symbol name="more" />,
     onSelect: () => undefined,
     submenu: entries,
   };
@@ -633,9 +629,9 @@ export function MoreMenu({
           size={size}
         >
           {symbol === "settings" ? (
-            <S.settings aria-hidden="true" />
+            <Symbol name="settings" />
           ) : (
-            <S.more aria-hidden="true" />
+            <Symbol name="more" />
           )}
         </IconButton>
       }
@@ -725,7 +721,7 @@ export function MoreTray({
           word={CONTROL_WORDS.more}
           tone={on ? "on" : "plain"}
         >
-          <S.more aria-hidden="true" />
+          <Symbol name="more" />
         </IconButton>
       }
     >

@@ -25,7 +25,7 @@ import { Face } from "../ui/face";
 import { Group, RadioGroup, RadioRow, Row } from "../ui/row";
 import { Choice } from "../ui/segments";
 import { Sheet } from "../ui/sheet";
-import { Symbol } from "../ui/symbol";
+import { Symbol } from "@repo/ui/phone/symbol";
 import { tellAs } from "../ui/toast";
 import { WhenFields } from "../ui/when-menu";
 

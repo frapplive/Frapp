@@ -26,7 +26,7 @@ import { Popover } from "../ui/popover";
 import { pressAttributes } from "../ui/press-name";
 import { Row } from "../ui/row";
 import { Switch } from "../ui/switch";
-import { S } from "../ui/symbol";
+import { Symbol } from "@repo/ui/web/symbol";
 import { toast } from "../ui/toast";
 import { RoleColorPicker } from "./role-color";
 import { failed } from "./roles-parts";
@@ -181,7 +181,7 @@ function HeldBy({
                       disabled={holder.taking}
                       onClick={holder.take}
                     >
-                      <S.close aria-hidden="true" />
+                      <Symbol name="close" />
                     </IconButton>
                   ) : undefined
                 }
@@ -193,9 +193,7 @@ function HeldBy({
         )
       }
     >
-      {list.length > 0 ? (
-        <S.open aria-hidden="true" className="fr:size-icon-small" />
-      ) : null}
+      {list.length > 0 ? <Symbol name="open" size="small" /> : null}
     </PlateRow>
   );
 }

@@ -5,7 +5,7 @@ import { color } from "@repo/theme/phone";
 import { SettingsRow } from "../settings/settings-rows";
 import { Group, Row } from "../ui/row";
 import { SectionHeader } from "../ui/section-header";
-import { Symbol } from "../ui/symbol";
+import { Symbol } from "@repo/ui/phone/symbol";
 import { errorToast } from "../ui/toast";
 import { NotificationRow, useOpenNotification } from "./notification-row";
 import { SHELL_PATHS } from "./places";

@@ -1,7 +1,6 @@
 /* GENERATED from figures.look.ts. Don't edit: npm run looks:write -w packages/ui */
 @layer components {
   .ui-figures-frame {
-    position: relative;
     display: flex;
     flex-direction: column;
     flex-shrink: 0;
@@ -17,7 +16,6 @@
     overflow: hidden;
   }
   .ui-figures-cell {
-    position: relative;
     display: flex;
     flex-direction: column;
     flex-shrink: 0;
@@ -35,7 +33,6 @@
     border-color: var(--fr-color-line);
   }
   .ui-figures-figure {
-    position: relative;
     margin: 0;
     flex-shrink: 0;
     min-width: 0;
@@ -49,7 +46,6 @@
     color: var(--fr-color-text);
   }
   .ui-figures-label {
-    position: relative;
     margin: 0;
     flex-shrink: 0;
     min-width: 0;

@@ -43,7 +43,7 @@ import { LinkButton, SectionHeader } from "../ui/section-header";
 import { Skeleton, SkeletonControl } from "../ui/states";
 import { StatusSymbol } from "../ui/status-symbol";
 import { Switch } from "../ui/switch";
-import { Symbol } from "../ui/symbol";
+import { Symbol } from "@repo/ui/phone/symbol";
 import { dismissToast, errorToast, toast } from "../ui/toast";
 import { SavedField } from "../settings/saved-field";
 import { channelLinksPath, settingsPageRoute } from "../shell/places";

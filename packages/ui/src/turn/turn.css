@@ -1,7 +1,6 @@
 /* GENERATED from turn.look.ts. Don't edit: npm run looks:write -w packages/ui */
 @layer components {
   .ui-turn-asked {
-    position: relative;
     display: flex;
     flex-direction: column;
     flex-shrink: 0;
@@ -14,7 +13,6 @@
     gap: var(--fr-spacing-1);
   }
   .ui-turn-bubble {
-    position: relative;
     display: flex;
     flex-direction: column;
     flex-shrink: 0;
@@ -29,7 +27,6 @@
     background-color: var(--fr-color-held);
   }
   .ui-turn-question {
-    position: relative;
     margin: 0;
     flex-shrink: 0;
     min-width: 0;
@@ -43,7 +40,6 @@
     color: var(--fr-color-text);
   }
   .ui-turn-step {
-    position: relative;
     display: flex;
     flex-direction: column;
     flex-shrink: 0;
@@ -59,7 +55,6 @@
     min-height: var(--fr-spacing-6);
   }
   .ui-turn-rail {
-    position: relative;
     display: flex;
     flex-direction: column;
     flex-shrink: 0;
@@ -71,7 +66,6 @@
     gap: var(--fr-spacing-1);
   }
   .ui-turn-line {
-    position: relative;
     display: flex;
     flex-direction: column;
     flex-shrink: 0;
@@ -83,7 +77,6 @@
     background-color: var(--fr-color-line-strong);
   }
   .ui-turn-step-words {
-    position: relative;
     margin: 0;
     flex-shrink: 0;
     min-width: 0;
@@ -101,7 +94,6 @@
     color: var(--fr-color-text-muted);
   }
   .ui-turn-source {
-    position: relative;
     display: flex;
     flex-direction: column;
     flex-shrink: 0;
@@ -120,7 +112,6 @@
     background-color: var(--fr-color-fill-control);
   }
   .ui-turn-source-words {
-    position: relative;
     display: flex;
     flex-direction: column;
     flex-shrink: 0;
@@ -130,7 +121,6 @@
     flex: 1 1 0%;
   }
   .ui-turn-source-name {
-    position: relative;
     margin: 0;
     flex-shrink: 0;
     min-width: 0;
@@ -144,7 +134,6 @@
     color: var(--fr-color-text);
   }
   .ui-turn-source-kind {
-    position: relative;
     margin: 0;
     flex-shrink: 0;
     min-width: 0;
@@ -157,7 +146,6 @@
     color: var(--fr-color-text-muted);
   }
   .ui-turn-source-day {
-    position: relative;
     margin: 0;
     flex-shrink: 0;
     min-width: 0;
@@ -170,7 +158,6 @@
     color: var(--fr-color-text-muted);
   }
   .ui-turn-offer {
-    position: relative;
     display: flex;
     flex-direction: column;
     flex-shrink: 0;
@@ -187,7 +174,6 @@
     box-shadow: var(--fr-shadow-offer-glow);
   }
   .ui-turn-done {
-    position: relative;
     display: flex;
     flex-direction: column;
     flex-shrink: 0;
@@ -201,7 +187,6 @@
     min-height: var(--fr-spacing-6);
   }
   .ui-turn-done-words {
-    position: relative;
     margin: 0;
     flex-shrink: 0;
     min-width: 0;

@@ -47,7 +47,7 @@ import { Group } from "../ui/row";
 import { Screen } from "../ui/screen";
 import { SectionHeader } from "../ui/section-header";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
-import { Symbol, type SymbolName } from "../ui/symbol";
+import { Symbol, type SymbolName } from "@repo/ui/phone/symbol";
 import { TASK_NAME_AWAY, useTopName } from "../ui/way-back";
 import { DuplicateCard } from "./duplicate";
 import { RUSH_SAYS } from "./failed";

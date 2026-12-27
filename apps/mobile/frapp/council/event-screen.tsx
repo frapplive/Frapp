@@ -56,7 +56,7 @@ import { Screen } from "../ui/screen";
 import { SectionHeader } from "../ui/section-header";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { Switch } from "../ui/switch";
-import { Symbol } from "../ui/symbol";
+import { Symbol } from "@repo/ui/phone/symbol";
 import { errorToast, tellAs } from "../ui/toast";
 import { CodePicture } from "./code-picture";
 import { CouncilCount, EventHead, Headline } from "./event-rows";

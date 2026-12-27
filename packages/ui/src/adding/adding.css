@@ -1,7 +1,6 @@
 /* GENERATED from adding.look.ts. Don't edit: npm run looks:write -w packages/ui */
 @layer components {
   .ui-adding-frame {
-    position: relative;
     display: flex;
     flex-direction: column;
     flex-shrink: 0;
@@ -14,7 +13,6 @@
     min-height: var(--fr-spacing-touch);
   }
   .ui-adding-words {
-    position: relative;
     margin: 0;
     flex-shrink: 0;
     min-width: 0;

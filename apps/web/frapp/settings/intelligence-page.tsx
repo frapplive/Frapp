@@ -31,7 +31,7 @@ import { Group, Row } from "../ui/row";
 import { SectionHeader } from "../ui/section-header";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { Switch } from "../ui/switch";
-import { S } from "../ui/symbol";
+import { Symbol } from "@repo/ui/web/symbol";
 import { errorToast, toast } from "../ui/toast";
 import { RowValue } from "./notifications-page";
 
@@ -246,10 +246,7 @@ function ChapterSwitchesRow() {
                   AI_SWITCHES.length,
                 )}
               </RowValue>
-              <S.open
-                aria-hidden="true"
-                className="fr:size-icon-small fr:text-text-faint"
-              />
+              <Symbol name="open" size="small" className="fr:text-text-faint" />
             </>
           }
         />

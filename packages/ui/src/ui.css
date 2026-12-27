@@ -34,6 +34,7 @@
 @import "./scan-code/scan-code.css";
 @import "./spinner/spinner.css";
 @import "./status/status.css";
+@import "./symbol/symbol.css";
 @import "./take/take.css";
 @import "./tally/tally.css";
 @import "./task-card/task-card.css";

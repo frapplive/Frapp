@@ -9,7 +9,7 @@ import { EmojiText } from "../ui/emoji";
 import { FOCUS_CLASS } from "../ui/focus";
 import type { MenuEntry } from "../ui/menu";
 import { PhotoFade } from "../ui/photo-fade";
-import { S } from "../ui/symbol";
+import { Symbol } from "@repo/ui/web/symbol";
 import { AlbumImage, PHOTO_CORNER_CLASS } from "./photo-square";
 import { TileMenu } from "./tile-menu";
 
@@ -74,7 +74,7 @@ export function AlbumTile({
           </>
         ) : (
           <span className="fr:absolute fr:inset-0 fr:grid fr:place-items-center fr:text-text-faint">
-            <S.photo aria-hidden="true" className="fr:size-icon-large" />
+            <Symbol name="photo" size="large" />
           </span>
         )}
         <span className="fr:relative fr:flex fr:max-w-full fr:items-center fr:gap-1.5">
@@ -87,10 +87,11 @@ export function AlbumTile({
             <EmojiText text={album.title} />
           </span>
           {limited ? (
-            <S.lock
-              role="img"
-              aria-label={albumLockWord(limited.name)}
-              className="fr:size-icon-small fr:shrink-0 fr:text-text-on-photo"
+            <Symbol
+              name="lock"
+              size="small"
+              label={albumLockWord(limited.name)}
+              className="fr:text-text-on-photo"
             />
           ) : null}
         </span>

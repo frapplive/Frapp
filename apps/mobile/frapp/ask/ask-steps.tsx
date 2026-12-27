@@ -11,7 +11,7 @@ import {
 } from "@repo/validation";
 import { color, opacity, space, text } from "@repo/theme/phone";
 import { ReadStep } from "@repo/ui/phone/turn";
-import { Symbol } from "../ui/symbol";
+import { Symbol } from "@repo/ui/phone/symbol";
 import { touchReach } from "../ui/touch";
 import { ThinkingCrest } from "./ask-light";
 

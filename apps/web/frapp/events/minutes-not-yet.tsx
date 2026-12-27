@@ -38,7 +38,7 @@ import { TextArea } from "../ui/field";
 import { growField } from "../ui/grow-field";
 import { LinkButton } from "../ui/section-header";
 import { Picker, type PickerOption } from "../ui/picker";
-import { S } from "../ui/symbol";
+import { Symbol } from "@repo/ui/web/symbol";
 import { cn } from "../ui/cn";
 import { FOCUS_CLASS, REACH_CLASS } from "../ui/focus";
 import { errorToast, toast } from "../ui/toast";
@@ -219,7 +219,7 @@ function TakeNotesLine({ onOpen }: { onOpen: () => void }) {
         REACH_CLASS,
       )}
     >
-      <S.minutes aria-hidden="true" className="fr:size-icon fr:shrink-0" />
+      <Symbol name="minutes" size="regular" />
       {COPY.takeNotes}
     </button>
   );

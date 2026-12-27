@@ -12,14 +12,11 @@ import { ChatCardStripe } from "@repo/ui/web/chat-card";
 import { COMPOSER_CARD_WORDS } from "@repo/validation";
 import { eventTypeColorKeyOrNull } from "@repo/validation";
 import { cn } from "../ui/cn";
-import { COMPOSER_GLYPH } from "../ui/composer-glyphs";
 import { Button } from "../ui/button";
 import { EmojiText } from "../ui/emoji";
 import { IconButton } from "../ui/icon-button";
-import { S } from "../ui/symbol";
+import { Symbol } from "@repo/ui/web/symbol";
 import { LandingRing, useCardLanding } from "./card-landing";
-
-const RemoveGlyph = COMPOSER_GLYPH[composerAnatomy.glyph.remove];
 
 /**
  * The card waiting inside the composer's box, over the words, until Send
@@ -102,11 +99,7 @@ export function WaitingCard({
                 aria-disabled={sending || undefined}
                 onClick={sending ? undefined : onEdit}
               >
-                {card.made ? (
-                  <S.edit aria-hidden="true" />
-                ) : (
-                  <S.opens aria-hidden="true" />
-                )}
+                {card.made ? <Symbol name="edit" /> : <Symbol name="opens" />}
               </IconButton>
               <IconButton
                 track="composer-card: remove"
@@ -115,7 +108,7 @@ export function WaitingCard({
                 aria-disabled={sending || undefined}
                 onClick={sending ? undefined : onRemove}
               >
-                <RemoveGlyph aria-hidden="true" />
+                <Symbol name={composerAnatomy.glyph.remove} />
               </IconButton>
             </div>
           </div>
@@ -143,10 +136,7 @@ function WarnRow({
       data-part="card-warn"
       className="fr:relative fr:mx-3.5 fr:mb-3 fr:flex fr:items-center fr:gap-2.5 fr:border-t fr:border-line fr:pt-2.5"
     >
-      <S.lock
-        aria-hidden="true"
-        className="fr:size-icon fr:shrink-0 fr:text-warn"
-      />
+      <Symbol name="lock" size="regular" className="fr:text-warn" />
       <p className="fr:m-0 fr:min-w-0 fr:flex-1 fr:text-meta fr:text-warn">
         {warn.line}
       </p>
@@ -175,7 +165,7 @@ function CardFace({
   const { face } = card;
   const striped = card.kind === "event";
   // A document's or minutes' own mark stands where a type's colour would.
-  const Mark = face.mark === "minutes" ? S.minutes : S.document;
+  const mark = face.mark === "minutes" ? "minutes" : "document";
   return (
     <div
       className={cn("fr:relative fr:py-3", striped ? "fr:pl-6" : "fr:pl-3.5")}
@@ -183,9 +173,10 @@ function CardFace({
       {striped ? <ChatCardStripe stripe={colour ?? "plain"} /> : null}
       <div className="fr:flex fr:items-start fr:gap-2.5">
         {face.mark ? (
-          <Mark
-            aria-hidden="true"
-            className="fr:mt-0.5 fr:size-icon fr:shrink-0 fr:text-text-muted"
+          <Symbol
+            name={mark}
+            size="regular"
+            className="fr:mt-0.5 fr:text-text-muted"
           />
         ) : null}
         <div className="fr:min-w-0 fr:flex-1">

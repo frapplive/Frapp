@@ -1,7 +1,6 @@
 /* GENERATED from kind-mark.look.ts. Don't edit: npm run looks:write -w packages/ui */
 @layer components {
   .ui-kind-mark-ticket {
-    position: relative;
     display: flex;
     flex-direction: column;
     flex-shrink: 0;
@@ -15,7 +14,6 @@
     overflow: hidden;
   }
   .ui-kind-mark-stub {
-    position: relative;
     display: flex;
     flex-direction: column;
     flex-shrink: 0;
@@ -55,7 +53,6 @@
     background-color: var(--fr-color-ticket-stub-green);
   }
   .ui-kind-mark-rest {
-    position: relative;
     display: flex;
     flex-direction: column;
     flex-shrink: 0;
@@ -96,7 +93,6 @@
     background-color: var(--fr-color-ticket-green);
   }
   .ui-kind-mark-line {
-    position: relative;
     display: flex;
     flex-direction: column;
     flex-shrink: 0;
@@ -115,7 +111,6 @@
     background-color: var(--fr-color-paper-ink-light-muted);
   }
   .ui-kind-mark-day {
-    position: relative;
     display: flex;
     flex-direction: column;
     flex-shrink: 0;
@@ -156,7 +151,6 @@
     background-color: var(--fr-color-ticket-stub-green);
   }
   .ui-kind-mark-month {
-    position: relative;
     margin: 0;
     flex-shrink: 0;
     min-width: 0;
@@ -170,7 +164,6 @@
     color: var(--fr-color-paper-ink);
   }
   .ui-kind-mark-date {
-    position: relative;
     margin: 0;
     flex-shrink: 0;
     min-width: 0;
@@ -184,7 +177,6 @@
     color: var(--fr-color-paper-ink);
   }
   .ui-kind-mark-bar {
-    position: relative;
     display: flex;
     flex-direction: column;
     flex-shrink: 0;

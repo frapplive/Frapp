@@ -15,7 +15,7 @@ import {
 } from "@repo/theme/phone";
 import { useUi } from "@repo/ui/phone/around";
 import { Sheet } from "../ui/sheet";
-import { Symbol } from "../ui/symbol";
+import { Symbol } from "@repo/ui/phone/symbol";
 
 /**
  * The recorder's pieces, drawn wherever a recording is (#7282, #7947): in

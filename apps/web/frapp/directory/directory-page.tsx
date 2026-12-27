@@ -57,7 +57,7 @@ import { Picker } from "../ui/picker";
 import { LinkButton, SectionHeader } from "../ui/section-header";
 import { ViewSwitch } from "../ui/segments";
 import { ErrorCard } from "../ui/states";
-import { S } from "../ui/symbol";
+import { Symbol } from "@repo/ui/web/symbol";
 import { CopyEmailsButton } from "../ui/copy-emails-button";
 import { DirectoryBars } from "./directory-bars";
 import {
@@ -200,13 +200,13 @@ export function DirectoryPage({ own = false }: { own?: boolean } = {}) {
         return {
           label: WORDS.giveRoleToSeveral,
           word: WORDS.giveRoles,
-          icon: <S.people />,
+          icon: <Symbol name="people" />,
           onSelect: mode.enter,
         };
       case "invite":
         return {
           label: WORDS.invite,
-          icon: <S.invite />,
+          icon: <Symbol name="invite" />,
           onSelect: () => setInviting(true),
         };
     }
@@ -337,7 +337,7 @@ export function DirectoryPage({ own = false }: { own?: boolean } = {}) {
                     <Button
                       variant="main"
                       size="small"
-                      glyph={<S.invite aria-hidden="true" />}
+                      glyph={<Symbol name="invite" />}
                       onClick={() => setInviting(true)}
                     >
                       {WORDS.invite}

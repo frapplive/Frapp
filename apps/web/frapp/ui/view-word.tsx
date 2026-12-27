@@ -6,7 +6,7 @@ import { FOCUS_CLASS, REACH_CLASS } from "./focus";
 import { PickerList, type PickerOption } from "./picker";
 import { Popover } from "./popover";
 import { pressAttributes } from "./press-name";
-import { S } from "./symbol";
+import { Symbol } from "@repo/ui/web/symbol";
 
 /**
  * What a page is showing, as a word with a chevron beside its name, the
@@ -42,12 +42,10 @@ export function ShownWord({
       {...props}
     >
       {words}
-      <S.expand
-        aria-hidden="true"
-        className={cn(
-          "fr:size-icon-small",
-          lit ? "fr:text-accent-text" : "fr:text-text-muted",
-        )}
+      <Symbol
+        name="expand"
+        size="small"
+        className={cn(lit ? "fr:text-accent-text" : "fr:text-text-muted")}
       />
     </button>
   );

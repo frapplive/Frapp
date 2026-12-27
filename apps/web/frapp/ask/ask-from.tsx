@@ -3,7 +3,7 @@
 import { ASK_COPY, type AskAttachedKind } from "@repo/validation";
 import { useShellPanel } from "../shell/shell-panel";
 import type { MenuEntry } from "../ui/menu";
-import { S } from "../ui/symbol";
+import { Symbol } from "@repo/ui/web/symbol";
 import { useAskHost } from "./ask-host";
 
 /**
@@ -21,7 +21,7 @@ export function useAskAboutRow(
   if (!panel || !mayAsk || !id) return null;
   return {
     label: ASK_COPY.ask_here,
-    icon: <S.compose />,
+    icon: <Symbol name="compose" />,
     // The thread's field takes the focus, so the menu must not take it back.
     movesFocus: true,
     onSelect: () => panel.startThread({ from: { kind, id } }),

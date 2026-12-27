@@ -38,7 +38,7 @@ import { Face } from "../ui/face";
 import { Glass } from "../ui/glass";
 import { IconButton } from "../ui/icon-button";
 import { Group, Row } from "../ui/row";
-import { S } from "../ui/symbol";
+import { Symbol } from "@repo/ui/web/symbol";
 import { errorToast, toast } from "../ui/toast";
 
 /**
@@ -122,10 +122,7 @@ function DesktopBar({ platform }: { platform: DesktopPlatform }) {
       aria-label={SHELL_NOTICE_WORDS.desktopLabel}
       className={BAR_CLASS}
     >
-      <S.web
-        aria-hidden="true"
-        className="fr:size-icon fr:shrink-0 fr:text-text-muted"
-      />
+      <Symbol name="web" size="regular" className="fr:text-text-muted" />
       <p className="fr:m-0 fr:min-w-0 fr:flex-1 fr:text-label fr:text-text">
         {desktopAppLine(platform, hasApp)}
       </p>
@@ -168,7 +165,7 @@ function DesktopBar({ platform }: { platform: DesktopPlatform }) {
         word={CONTROL_WORDS.dismiss}
         onClick={dismissGetTheDesktopApp}
       >
-        <S.close aria-hidden="true" />
+        <Symbol name="close" />
       </IconButton>
     </Glass>
   );
@@ -295,7 +292,7 @@ function GetTheAppBar() {
         <Row
           lead={
             <Face name="Frapp" shape="thing" size="medium">
-              <S.phoneApp aria-hidden="true" className="fr:size-icon-small" />
+              <Symbol name="phoneApp" size="small" />
             </Face>
           }
           title={SHELL_NOTICE_WORDS.appTitle}
@@ -306,7 +303,7 @@ function GetTheAppBar() {
               word={CONTROL_WORDS.dismiss}
               onClick={dismissGetTheApp}
             >
-              <S.close aria-hidden="true" />
+              <Symbol name="close" />
             </IconButton>
           }
         />

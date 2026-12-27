@@ -25,7 +25,7 @@ import { EdgeTaken } from "./edge";
 import { ClearButton, entryPaint, onKeyboardButton } from "./field";
 import { pressTag } from "./press-name";
 import { useAccent } from "@repo/ui/phone/around";
-import { Symbol, type SymbolName } from "./symbol";
+import { Symbol, type SymbolName } from "@repo/ui/phone/symbol";
 
 type BarPanelProps = {
   /** By its X, or left some other way: only the X says they are done with it. */

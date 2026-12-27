@@ -14,7 +14,7 @@ import {
 import { pressTag } from "../ui/press-name";
 import { ProgressRing } from "@repo/ui/phone/progress";
 import { useUi } from "@repo/ui/phone/around";
-import { Symbol } from "../ui/symbol";
+import { Symbol } from "@repo/ui/phone/symbol";
 import { touchReach } from "../ui/touch";
 
 const REMOVE_REACH = touchReach(size.icon, { width: size.icon });

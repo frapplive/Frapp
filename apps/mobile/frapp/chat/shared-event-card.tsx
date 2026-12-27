@@ -4,7 +4,7 @@ import { useSharedEvent } from "@repo/hooks/shared-event";
 import { ChatCard } from "@repo/ui/phone/chat-card";
 import { color, space, text } from "@repo/theme/phone";
 import { CardLine } from "../ui/message-card";
-import { Symbol } from "../ui/symbol";
+import { Symbol } from "@repo/ui/phone/symbol";
 import { EventCard } from "./event-card";
 
 /**

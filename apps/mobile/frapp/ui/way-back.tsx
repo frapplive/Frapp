@@ -14,7 +14,7 @@ import { color, opacity, size, space, text } from "@repo/theme/phone";
 import { BAR_WORD_MAX_SCALE } from "./bar-words";
 import { useOnePress } from "./one-press";
 import { pressTag } from "./press-name";
-import { Symbol } from "./symbol";
+import { Symbol } from "@repo/ui/phone/symbol";
 
 /** The way back from an opened page (`useWayBack`). */
 export type WayBack = {

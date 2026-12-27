@@ -4,7 +4,7 @@ import { color, radius, size, space, text } from "@repo/theme/phone";
 import { emojiText } from "./emoji";
 import { pressTag } from "./press-name";
 import { useAccent } from "@repo/ui/phone/around";
-import { Symbol } from "./symbol";
+import { Symbol } from "@repo/ui/phone/symbol";
 import { touchReach } from "./touch";
 
 type ChipTone = "plain" | "on" | "ok";

@@ -32,8 +32,7 @@ import { errorToast } from "../ui/toast";
 import { saveBackworkFile } from "../resources/backwork/backwork-file";
 import { askSourceHref } from "./source-href";
 import { usePointWords } from "@repo/hooks/use-point-words";
-import { S } from "../ui/symbol";
-
+import { Symbol } from "@repo/ui/web/symbol";
 /**
  * An answer's sources: the numbered marker after each cited sentence, and the
  * sources folded into a count under the words (Paul, 2026-12-15), each opening
@@ -191,12 +190,8 @@ function SourceRow({
   said: string | null;
 }) {
   const { name, part, when, meta } = askSourceChip(source, usePointWords());
-  const Icon =
-    S[
-      askSourceBackworkId(source) === null
-        ? askSourceSymbol(source)
-        : "download"
-    ];
+  const symbol =
+    askSourceBackworkId(source) === null ? askSourceSymbol(source) : "download";
   return (
     <li>
       <SourceOpener
@@ -210,9 +205,10 @@ function SourceRow({
         {() => (
           <Source
             icon={
-              <Icon
-                aria-hidden="true"
-                className="fr:size-icon fr:shrink-0 fr:text-text-muted"
+              <Symbol
+                name={symbol}
+                size="regular"
+                className="fr:text-text-muted"
               />
             }
             name={name}

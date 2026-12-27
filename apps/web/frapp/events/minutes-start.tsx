@@ -10,7 +10,7 @@ import { useAiSurfaces } from "@repo/hooks/use-ai-surfaces";
 import { MEETING_TRANSCRIPT_COPY, MEETING_NOTES_COPY } from "@repo/validation";
 import { Button } from "../ui/button";
 import { Menu, type MenuEntry } from "../ui/menu";
-import { S } from "../ui/symbol";
+import { Symbol } from "@repo/ui/web/symbol";
 import { errorToast, toast } from "../ui/toast";
 import { openMinutesEditor } from "./minutes-not-yet";
 import { useShellAccess } from "../shell/use-shell-access";
@@ -103,7 +103,7 @@ export function useMinutesStartButton(
           {
             label: MINUTES_BAR_WORDS.record,
             detail: MINUTES_BAR_WORDS.recordDetail,
-            icon: <S.mic />,
+            icon: <Symbol name="mic" />,
             // It opens the notice.
             movesFocus: true,
             onSelect: () => onRecord(minutesId()),
@@ -112,7 +112,7 @@ export function useMinutesStartButton(
       : []),
     {
       label: MINUTES_BAR_WORDS.ownNotes,
-      icon: <S.edit />,
+      icon: <Symbol name="edit" />,
       onSelect: () =>
         void minutesId().then((id) => {
           if (id) openMinutesEditor(id);
@@ -122,7 +122,7 @@ export function useMinutesStartButton(
       ? [
           {
             label: MINUTES_BAR_WORDS.uploadTranscript,
-            icon: <S.upload />,
+            icon: <Symbol name="upload" />,
             onSelect: picker.open,
           },
         ]

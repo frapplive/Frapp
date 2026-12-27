@@ -15,7 +15,7 @@ import { Button } from "../../ui/button";
 import { useFailureToast } from "../../ui/failure-toast";
 import { AccentPreview } from "@repo/ui/phone/around";
 import { Skeleton, SkeletonRow } from "../../ui/states";
-import { Symbol } from "../../ui/symbol";
+import { Symbol } from "@repo/ui/phone/symbol";
 import { errorToast } from "../../ui/toast";
 import { AwayProvider, useAway } from "../away";
 import { Card, CardRow } from "../find/over-panel";

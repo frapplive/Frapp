@@ -31,7 +31,7 @@ import {
 import { Button } from "../ui/button";
 import { Sheet, SHEET_SIDES, SheetSearch } from "../ui/sheet";
 import { EmptyLine, ErrorCard } from "../ui/states";
-import { Symbol } from "../ui/symbol";
+import { Symbol } from "@repo/ui/phone/symbol";
 import { ViewWord } from "../ui/view-word";
 import { errorToast } from "../ui/toast";
 

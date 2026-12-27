@@ -27,7 +27,7 @@ import { Face } from "../ui/face";
 import { type MenuEntry, useThingMenu } from "../ui/menu";
 import { pressTag } from "../ui/press-name";
 import { Row } from "../ui/row";
-import { Symbol, type SymbolName } from "../ui/symbol";
+import { Symbol, type SymbolName } from "@repo/ui/phone/symbol";
 
 /** What kind of file it is, by its letters, or a symbol where it has none. */
 export function KindTile({

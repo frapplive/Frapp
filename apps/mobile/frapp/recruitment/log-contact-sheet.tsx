@@ -21,7 +21,7 @@ import { DateField } from "../ui/date-field";
 import { Field, TextArea } from "../ui/field";
 import { Picker } from "../ui/picker";
 import { Sheet } from "../ui/sheet";
-import type { SymbolName } from "../ui/symbol";
+import type { SymbolName } from "@repo/ui/phone/symbol";
 import { failed } from "./failed";
 
 export const KIND_SYMBOLS: Record<RushContactKind, SymbolName> = {

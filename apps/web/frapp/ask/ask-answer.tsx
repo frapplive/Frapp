@@ -49,7 +49,7 @@ import { useFailureToast } from "../ui/failure-toast";
 import { FOCUS_CLASS } from "../ui/focus";
 import { IconButton } from "../ui/icon-button";
 import { MoreMenu, type MenuEntry } from "../ui/menu";
-import { S } from "../ui/symbol";
+import { Symbol } from "@repo/ui/web/symbol";
 import { AskAnswerCards, AskEndedCard, AskProposalCard } from "./ask-card";
 import { AskLinksCard } from "./ask-links-card";
 import { AskMarkdown, AskPreviewMarkdown } from "./ask-markdown";
@@ -562,7 +562,7 @@ function AnswerActions({
       ? [
           {
             label: ASK_EFFORT_COPY.action,
-            icon: <S.thinkHarder />,
+            icon: <Symbol name="thinkHarder" />,
             disabled: busy,
             onSelect: onThinkHarder,
           },
@@ -570,7 +570,7 @@ function AnswerActions({
       : []),
     {
       label: reported ? AI_REPORT_COPY.reported : AI_REPORT_COPY.action,
-      icon: <S.report />,
+      icon: <Symbol name="report" />,
       disabled: reported,
       onSelect: row.report,
     },
@@ -593,10 +593,7 @@ function AnswerActions({
               aria-pressed={rating === "up"}
               onClick={row.rateUp}
             >
-              <S.thumbsUp
-                aria-hidden="true"
-                fill={rating === "up" ? "currentColor" : "none"}
-              />
+              <Symbol name="thumbsUp" filled={rating === "up"} />
             </IconButton>
             <IconButton
               size="small"
@@ -604,10 +601,7 @@ function AnswerActions({
               aria-pressed={rating === "down"}
               onClick={row.rateDown}
             >
-              <S.thumbsDown
-                aria-hidden="true"
-                fill={rating === "down" ? "currentColor" : "none"}
-              />
+              <Symbol name="thumbsDown" filled={rating === "down"} />
             </IconButton>
           </>
         ) : null}

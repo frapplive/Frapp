@@ -19,7 +19,7 @@ import { type as typeRole } from "@repo/theme/tokens";
 import { DROP_QUIET_INK, DROP_QUIET_MARK } from "./on-wash";
 import { dropParts } from "./drop-foot";
 import { pressTag } from "./press-name";
-import { Symbol } from "./symbol";
+import { Symbol } from "@repo/ui/phone/symbol";
 import { touchReach } from "./touch";
 
 /** The mic answers a touch across 44, as the plus does. */

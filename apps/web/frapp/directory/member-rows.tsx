@@ -23,7 +23,7 @@ import { ContextMenu, type MenuEntry } from "../ui/menu";
 import { Group, Row } from "../ui/row";
 import { SkeletonLine, SkeletonWords } from "../ui/states";
 import { StatusSymbol } from "../ui/status-symbol";
-import { S } from "../ui/symbol";
+import { Symbol } from "@repo/ui/web/symbol";
 import type { GiveRoleMode } from "./give-role-mode";
 
 /** A member's answer in the give-a-role mode: given in green, refused or broken in red. */
@@ -208,7 +208,7 @@ function RowEnd({
           onClick={onMessage}
           className="fr:absolute fr:opacity-hidden fr:transition-opacity fr:group-hover/member:opacity-shown fr:focus-visible:opacity-shown"
         >
-          <S.message aria-hidden="true" />
+          <Symbol name="message" />
         </IconButton>
       ) : null}
     </span>
@@ -351,7 +351,7 @@ function ColumnCell({
       const reach = emailReach(member.email);
       return reach === "hidden" ? (
         <span className="fr:flex fr:items-center fr:gap-1.5">
-          <S.lock aria-hidden="true" className="fr:size-icon-small" />
+          <Symbol name="lock" size="small" />
           {WORDS.hiddenByApple}
         </span>
       ) : reach === "ok" ? (
@@ -374,7 +374,7 @@ function EmailLock() {
           REACH_CLASS,
         )}
       >
-        <S.lock aria-hidden="true" className="fr:size-icon-small" />
+        <Symbol name="lock" size="small" />
       </button>
     </HoverWord>
   );

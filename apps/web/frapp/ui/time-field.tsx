@@ -18,7 +18,7 @@ import {
 } from "./picker";
 import { Popover } from "./popover";
 import { scrollWithin } from "./scroll-within";
-import { S } from "./symbol";
+import { Symbol } from "@repo/ui/web/symbol";
 
 /**
  * A time is picked, never typed into a native input.
@@ -212,12 +212,7 @@ function TimeList({
             <span className="fr:flex-1 fr:tabular-nums">
               {formatTimeLabel(time)}
             </span>
-            {time === value ? (
-              <S.check
-                aria-hidden="true"
-                className="fr:size-icon-small fr:shrink-0"
-              />
-            ) : null}
+            {time === value ? <Symbol name="check" size="small" /> : null}
           </Command.Item>
         ))}
       </Command.List>

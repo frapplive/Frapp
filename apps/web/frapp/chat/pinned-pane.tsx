@@ -29,7 +29,7 @@ import { MoreMenu, type MenuEntry } from "../ui/menu";
 import { Pane, paneEdgeClass } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
 import { ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
-import { S } from "../ui/symbol";
+import { Symbol } from "@repo/ui/web/symbol";
 import { MessageFiles } from "./message-files";
 import { Words } from "./row-words";
 
@@ -197,12 +197,12 @@ function PinnedMessage({
   const entries: MenuEntry[] = [
     {
       label: SIDE_PANE_WORDS.goToMessage,
-      icon: <S.goTo />,
+      icon: <Symbol name="goTo" />,
       onSelect: () => onGo(message.id),
     },
     {
       label: MESSAGE_MENU_WORDS.unpin,
-      icon: <S.unpin />,
+      icon: <Symbol name="unpin" />,
       onSelect: () => onUnpin(message.id),
     },
   ];
@@ -258,7 +258,7 @@ function PinnedMessage({
             word={SIDE_PANE_WORDS.goToPin}
             onClick={() => onGo(message.id)}
           >
-            <S.goTo aria-hidden="true" />
+            <Symbol name="goTo" />
           </IconButton>
         )}
       </header>
@@ -275,7 +275,7 @@ function PinnedMessage({
       ) : null}
       {pinnedDay ? (
         <p className="fr:m-0 fr:flex fr:items-center fr:gap-1.5 fr:pt-2 fr:text-small fr:text-text-faint">
-          <S.pin aria-hidden="true" className="fr:size-icon-small" />
+          <Symbol name="pin" size="small" />
           <EmojiText
             text={
               pinner

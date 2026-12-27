@@ -12,12 +12,12 @@ import { BrandMark } from "../ui/brand-marks";
 import { cn } from "../ui/cn";
 import { FOCUS_CLASS } from "../ui/focus";
 import { pressAttributes } from "../ui/press-name";
-import { S, type SymbolIcon } from "../ui/symbol";
+import { Symbol, type SymbolName } from "@repo/ui/web/symbol";
 
-const MARK_SYMBOLS: Record<Exclude<AskLinkMark, "drive">, SymbolIcon> = {
-  form: S.document,
-  frapp: S.link,
-  page: S.public,
+const MARK_SYMBOLS: Record<Exclude<AskLinkMark, "drive">, SymbolName> = {
+  form: "document",
+  frapp: "link",
+  page: "public",
 };
 
 /** What a link goes to, by its address: Drive's own mark, or a symbol. */
@@ -29,16 +29,8 @@ export function AskLinkSymbol({
   size?: "small" | "regular";
 }) {
   if (mark === "drive") return <BrandMark name="googleDrive" size={size} />;
-  const Icon = MARK_SYMBOLS[mark];
-  return (
-    <Icon
-      aria-hidden="true"
-      className={cn(
-        "fr:shrink-0",
-        size === "small" ? "fr:size-icon-small" : "fr:size-icon",
-      )}
-    />
-  );
+  const icon = MARK_SYMBOLS[mark];
+  return <Symbol name={icon} size={size} />;
 }
 
 /**

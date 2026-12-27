@@ -15,7 +15,7 @@ import { FOCUS_CLASS } from "./focus";
 import { ContextMenu, type MenuEntries } from "./menu";
 import { pressAttributes } from "./press-name";
 import { movedToRadio } from "./roving";
-import { S } from "./symbol";
+import { Symbol } from "@repo/ui/web/symbol";
 
 /**
  * A group: rows on one raised, edged surface, ruled apart by a line. A list
@@ -569,11 +569,7 @@ export function RadioRow({
               <span className="fr:flex fr:min-w-0">{control}</span>
             ) : null}
             {checked ? (
-              <S.check
-                aria-hidden="true"
-                data-checked=""
-                className="fr:size-icon fr:shrink-0"
-              />
+              <Symbol name="check" size="regular" />
             ) : (
               // The check's room, so picking the row moves nothing in it.
               <span className="fr:size-icon fr:shrink-0" />

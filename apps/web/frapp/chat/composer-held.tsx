@@ -2,8 +2,8 @@
 
 import type { ComposerHold } from "@repo/chat-core/composer-hold";
 import { cn } from "../ui/cn";
-import { S } from "../ui/symbol";
 import { COMPOSER_BOX_CLASS, COMPOSER_PLACE_CLASS } from "./composer-look";
+import { Symbol } from "@repo/ui/web/symbol";
 
 /** Said in place of the composer where the member can't post. */
 export function ComposerClosed({ line }: { line: string }) {
@@ -27,7 +27,7 @@ export function ComposerHeld({
   hold: ComposerHold;
   className?: string;
 }) {
-  const Glyph = hold.kind === "timeout" ? S.time : S.mute;
+  const symbol = hold.kind === "timeout" ? "time" : "mute";
   return (
     <div className={cn("fr:shrink-0", className)}>
       <div
@@ -39,10 +39,7 @@ export function ComposerHeld({
           COMPOSER_BOX_CLASS,
         )}
       >
-        <Glyph
-          aria-hidden="true"
-          className="fr:size-icon-small fr:shrink-0 fr:text-text-muted"
-        />
+        <Symbol name={symbol} size="small" className="fr:text-text-muted" />
         <span className="fr:min-w-0 fr:flex-1 fr:truncate fr:text-body fr:font-semibold fr:text-text">
           {hold.title}
         </span>

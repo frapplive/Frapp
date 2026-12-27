@@ -21,7 +21,7 @@ import { Button, IconButton } from "../ui/button";
 import { emojiText } from "../ui/emoji";
 import { ChoiceMark } from "@repo/ui/phone/choice-mark";
 import { dropParts } from "../ui/drop-foot";
-import { Symbol } from "../ui/symbol";
+import { Symbol } from "@repo/ui/phone/symbol";
 import { LandingRing, useCardLanding } from "./card-landing";
 
 /**

@@ -46,7 +46,7 @@ import { type MenuEntry, MoreMenu, useThingMenu } from "./menu";
 import { entryPaint } from "./field";
 import { useAccent, useUi } from "@repo/ui/phone/around";
 import { useScrollLock } from "./screen";
-import { Symbol } from "./symbol";
+import { Symbol } from "@repo/ui/phone/symbol";
 import { SMALL_SYMBOL_REACH } from "./touch";
 
 /**

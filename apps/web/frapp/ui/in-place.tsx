@@ -12,7 +12,7 @@ import { cn } from "./cn";
 import { FOCUS_INSIDE_CLASS, FOCUS_ON_PAPER_CLASS, REACH_CLASS } from "./focus";
 import { HoverWord } from "./hover-word";
 import { PaperField } from "./paper-field";
-import { S } from "./symbol";
+import { Symbol } from "@repo/ui/web/symbol";
 
 /**
  * The box a part of a record sits in while it can be changed where it is
@@ -120,7 +120,7 @@ function Pencil({ on }: { on: InPlaceOn }) {
   return (
     <span aria-hidden="true" className={cn(PENCIL_CLASS, QUIET_CLASSES[on])}>
       {"\u200b"}
-      <S.edit className="fr:size-icon-small" />
+      <Symbol name="edit" size="small" />
     </span>
   );
 }

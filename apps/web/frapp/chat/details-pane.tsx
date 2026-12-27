@@ -57,7 +57,7 @@ import {
 } from "../ui/states";
 import { StatusSymbol } from "../ui/status-symbol";
 import { Switch } from "../ui/switch";
-import { S } from "../ui/symbol";
+import { Symbol } from "@repo/ui/web/symbol";
 import { errorToast, dismissToast, toast } from "../ui/toast";
 import { useBackgroundPick } from "./background-photo-pick";
 import { RolePills } from "./role-pills";
@@ -217,7 +217,11 @@ export function DetailsPane({
                 <Row
                   size="compact"
                   lead={
-                    <S.link aria-hidden="true" className={NAV_ICON_CLASS} />
+                    <Symbol
+                      name="link"
+                      size="small"
+                      className="fr:text-text-muted"
+                    />
                   }
                   title={LINKS_PANE_WORDS.links}
                   trailing={<Opens />}
@@ -228,7 +232,11 @@ export function DetailsPane({
                 <Row
                   size="compact"
                   lead={
-                    <S.report aria-hidden="true" className={NAV_ICON_CLASS} />
+                    <Symbol
+                      name="report"
+                      size="small"
+                      className="fr:text-text-muted"
+                    />
                   }
                   title={CHANNEL_EDIT_WORDS.reports}
                   meta={
@@ -401,15 +409,8 @@ function channelReportsAddress(channelId: string): string {
   return `${page}?view=reports&item=${encodeURIComponent(channelId)}`;
 }
 
-const NAV_ICON_CLASS = "fr:size-icon-small fr:text-text-muted";
-
 function Opens() {
-  return (
-    <S.open
-      aria-hidden="true"
-      className="fr:size-icon-small fr:text-text-faint"
-    />
-  );
+  return <Symbol name="open" size="small" className="fr:text-text-faint" />;
 }
 
 /**

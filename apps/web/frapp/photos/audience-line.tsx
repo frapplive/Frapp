@@ -1,4 +1,4 @@
-import { S } from "../ui/symbol";
+import { Symbol } from "@repo/ui/web/symbol";
 
 /**
  * Who will see photos from a locked channel, said before they are added:
@@ -17,9 +17,7 @@ export function AudienceLine({
       role="status"
       className="fr:m-0 fr:flex fr:min-w-0 fr:items-center fr:gap-2 fr:text-label fr:text-text-muted"
     >
-      {lock ? (
-        <S.lock aria-hidden="true" className="fr:size-icon-small fr:shrink-0" />
-      ) : null}
+      {lock ? <Symbol name="lock" size="small" /> : null}
       <span className="fr:min-w-0">{children}</span>
     </p>
   );

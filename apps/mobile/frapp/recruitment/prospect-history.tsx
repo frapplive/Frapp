@@ -11,7 +11,7 @@ import { color, opacity, space } from "@repo/theme/phone";
 import { History } from "@repo/ui/phone/history";
 import { pressTag } from "../ui/press-name";
 import { LinkButton } from "../ui/section-header";
-import { Symbol, type SymbolName } from "../ui/symbol";
+import { Symbol, type SymbolName } from "@repo/ui/phone/symbol";
 import { BidVoteNamesSheet } from "./bid-vote-names-sheet";
 import { KIND_SYMBOLS } from "./log-contact-sheet";
 

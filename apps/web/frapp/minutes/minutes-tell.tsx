@@ -19,7 +19,7 @@ import { ForwardPicker } from "../chat/forward-picker";
 import { MoreMenu } from "../ui/menu";
 import { PaperField } from "../ui/paper-field";
 import { PickerPill } from "../ui/picker";
-import { S } from "../ui/symbol";
+import { Symbol } from "@repo/ui/web/symbol";
 
 /**
  * A message the draft sends when it posts (#7531;
@@ -36,7 +36,7 @@ export function WrittenTell({
 }) {
   return (
     <WrittenTask
-      lead={<S.message aria-hidden="true" className="fr:size-icon" />}
+      lead={<Symbol name="message" size="regular" />}
       title={(atClass) => (
         <PaperField
           at={atClass}
@@ -54,12 +54,12 @@ export function WrittenTell({
           entries={[
             {
               label: C.makeTask,
-              icon: <S.task />,
+              icon: <Symbol name="task" />,
               onSelect: () => item.makeTask(row.index),
             },
             {
               label: C.remove,
-              icon: <S.delete />,
+              icon: <Symbol name="delete" />,
               danger: true,
               onSelect: () => item.remove(row.index),
             },

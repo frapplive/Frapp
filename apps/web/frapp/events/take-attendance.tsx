@@ -43,7 +43,7 @@ import {
   SkeletonRow,
   SkeletonWords,
 } from "../ui/states";
-import { S } from "../ui/symbol";
+import { Symbol } from "@repo/ui/web/symbol";
 import { tellAs } from "../ui/toast";
 
 const tell = tellAs("take-attendance: line");
@@ -403,14 +403,14 @@ function StudyMarkMenu({
     ...amounts.map((choice): MenuEntry => ({
       label: choice.label,
       track: "Study session: change hours",
-      icon: <S.time />,
+      icon: <Symbol name="time" />,
       checked: choice.checked,
       onSelect: () => give(choice.minutes),
     })),
     ...(amounts.length > 0 ? (["separator"] as const) : []),
     {
       label: STUDY_MARKING_WORDS.notHere,
-      icon: <S.absent />,
+      icon: <Symbol name="absent" />,
       onSelect: () => give(null),
     },
   ];
@@ -427,7 +427,7 @@ function StudyMarkMenu({
           aria-label={label}
         >
           {standing.text}
-          <S.expand aria-hidden="true" className="fr:size-icon-small" />
+          <Symbol name="expand" size="small" />
         </Button>
       }
     />

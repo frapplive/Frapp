@@ -22,7 +22,7 @@ import {
   type ShellPlace,
 } from "@repo/validation";
 import { COUNCIL_CHECK_IN_FLOW_PATH } from "../start/paths";
-import type { SymbolName } from "../ui/symbol";
+import type { SymbolName } from "@repo/ui/phone/symbol";
 
 /**
  * The phone shell's one table of where things open (#6447), as web's

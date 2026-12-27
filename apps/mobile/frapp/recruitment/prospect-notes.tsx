@@ -29,7 +29,7 @@ import { MoreMenu, type MenuEntry } from "../ui/menu";
 import { useAccent } from "@repo/ui/phone/around";
 import { LinkButton } from "../ui/section-header";
 import { SendButton } from "../ui/send-button";
-import type { SymbolName } from "../ui/symbol";
+import type { SymbolName } from "@repo/ui/phone/symbol";
 import { failed } from "./failed";
 
 const NOTE_ACTION_SYMBOLS: Record<RushNoteAction["action"], SymbolName> = {

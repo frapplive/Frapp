@@ -7,7 +7,7 @@ import { useHeaderMarks } from "./header-marks";
 import { HeaderMenu, loneEntry } from "./header-menu";
 import { Menu, type MenuEntry, useMenu } from "./menu";
 import { pressTag } from "./press-name";
-import { Symbol } from "./symbol";
+import { Symbol } from "@repo/ui/phone/symbol";
 import { SMALL_SYMBOL_REACH } from "./touch";
 import { useBackRoom } from "./way-back";
 

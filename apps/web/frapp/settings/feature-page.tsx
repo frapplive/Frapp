@@ -24,7 +24,7 @@ import { LinkButton, SectionHeader } from "../ui/section-header";
 import { SkeletonRow } from "../ui/states";
 import { Switch } from "../ui/switch";
 import { Tabs } from "../ui/segments";
-import { S } from "../ui/symbol";
+import { Symbol } from "@repo/ui/web/symbol";
 import { errorToast } from "../ui/toast";
 import { RowValue } from "./notifications-page";
 import { PermissionView, WhoCanGroup } from "./who-can";
@@ -109,7 +109,7 @@ export function FeaturePage({
             onClick={() => setView(null)}
             className="fr:inline-flex fr:items-center"
           >
-            <S.back aria-hidden="true" className="fr:size-icon-small" />
+            <Symbol name="back" size="small" />
             {tab.title}
           </LinkButton>
         </div>
@@ -248,9 +248,10 @@ function SwitchSection({
           trailing={
             settings.alwaysOn ? (
               <span className="fr:inline-flex fr:items-center fr:gap-1.5">
-                <S.lock
-                  aria-hidden="true"
-                  className="fr:size-icon-small fr:text-text-faint"
+                <Symbol
+                  name="lock"
+                  size="small"
+                  className="fr:text-text-faint"
                 />
                 <RowValue>{FEATURE_PAGE_WORDS.alwaysOn}</RowValue>
               </span>

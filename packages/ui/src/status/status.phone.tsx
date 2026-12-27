@@ -1,19 +1,20 @@
 import Svg, { Path } from "react-native-svg";
 import { phoneLook } from "../look/phone";
+import { SYMBOL_BOX } from "../symbol/symbol.model";
 import { statusLook } from "./status.look";
-import { STATUS_BOX, STATUSES, type StatusGlyphProps } from "./status.model";
+import { type StatusGlyphProps, statusOf } from "./status.model";
 
 const ui = phoneLook(statusLook);
 
 /** How something stands. Its word is beside it, or in what it opens. */
 export function StatusGlyph({ status, size }: StatusGlyphProps) {
-  const { tone, d } = STATUSES[status];
+  const { tone, line } = statusOf(status);
   return (
-    <Svg viewBox={STATUS_BOX} {...ui("frame", { size })}>
+    <Svg viewBox={SYMBOL_BOX} {...ui("frame", { size })}>
       <Path
-        d={d}
+        d={line.d}
         fill="none"
-        strokeWidth={2}
+        strokeWidth={line.strokeWidth}
         strokeLinecap="round"
         strokeLinejoin="round"
         {...ui("line", { tone })}

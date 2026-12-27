@@ -1,7 +1,6 @@
 /* GENERATED from file-tile.look.ts. Don't edit: npm run looks:write -w packages/ui */
 @layer components {
   .ui-file-tile-frame {
-    position: relative;
     display: flex;
     flex-direction: column;
     flex-shrink: 0;
@@ -42,7 +41,6 @@
     background-color: var(--fr-color-ticket-stub-green);
   }
   .ui-file-tile-letters {
-    position: relative;
     margin: 0;
     flex-shrink: 0;
     min-width: 0;

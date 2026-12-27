@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { cn } from "../ui/cn";
 import { FOCUS_CLASS, REACH_CLASS } from "../ui/focus";
 import { SectionHeader } from "../ui/section-header";
-import { S } from "../ui/symbol";
+import { Symbol } from "@repo/ui/web/symbol";
 
 /** A heading in Resources, its count, and what is under it. */
 export function Section({
@@ -48,7 +48,7 @@ export function SectionLink({
       )}
     >
       {children}
-      <S.open aria-hidden="true" className="fr:size-icon-small" />
+      <Symbol name="open" size="small" />
     </Link>
   );
 }

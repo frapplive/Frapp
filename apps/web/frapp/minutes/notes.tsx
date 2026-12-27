@@ -13,7 +13,7 @@ import { growField } from "../ui/grow-field";
 import { IconButton } from "../ui/icon-button";
 import { SendButton } from "../ui/send-button";
 import { Sortable } from "../ui/sortable";
-import { S } from "../ui/symbol";
+import { Symbol } from "@repo/ui/web/symbol";
 
 /**
  * The notes taken with a recording, and the line that adds one (#8011), the
@@ -61,13 +61,13 @@ export function RecordingNotes({
                 label={RECORDING_SCREEN_WORDS.retryNote}
                 onClick={retry}
               >
-                <S.retry aria-hidden="true" />
+                <Symbol name="retry" />
               </IconButton>
             ) : undefined,
-            menu: menu?.map(({ icon, ...entry }) => {
-              const Icon = S[icon];
-              return { ...entry, icon: <Icon /> };
-            }),
+            menu: menu?.map(({ icon, ...entry }) => ({
+              ...entry,
+              icon: <Symbol name={icon} />,
+            })),
           }),
         )}
       >
@@ -106,10 +106,7 @@ function NoteLine({
     >
       <div className="fr:flex fr:items-start fr:gap-3">
         <span className="fr:flex fr:h-control fr:shrink-0 fr:items-center">
-          <S.plus
-            aria-hidden="true"
-            className="fr:size-icon-small fr:text-text-muted"
-          />
+          <Symbol name="plus" size="small" className="fr:text-text-muted" />
         </span>
         <textarea
           ref={field}

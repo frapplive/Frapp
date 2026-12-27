@@ -15,7 +15,7 @@ import { Group, RadioGroup, RadioRow, Row } from "../ui/row";
 import { SectionHeader } from "../ui/section-header";
 import { Sheet, SheetSearch } from "../ui/sheet";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
-import { Symbol } from "../ui/symbol";
+import { Symbol } from "@repo/ui/phone/symbol";
 
 type Filing = Parameters<typeof useLinkFilingPicker>[0];
 

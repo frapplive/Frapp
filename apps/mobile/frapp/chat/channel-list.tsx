@@ -67,7 +67,7 @@ import {
   SkeletonHeading,
   SkeletonRow,
 } from "../ui/states";
-import { Symbol, type SymbolName } from "../ui/symbol";
+import { Symbol, type SymbolName } from "@repo/ui/phone/symbol";
 import { errorToast } from "../ui/toast";
 import { channelPinnedPath } from "../shell/places";
 import { useShellNav } from "../shell/use-shell-nav";

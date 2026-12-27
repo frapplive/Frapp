@@ -1,15 +1,15 @@
 "use client";
 
-import { S, type SymbolIcon } from "./symbol";
+import { Symbol, type SymbolName } from "@repo/ui/web/symbol";
 import { cn } from "./cn";
 import { FOCUS_CLASS, REACH_CLASS } from "./focus";
 import { HoverWord } from "./hover-word";
 
-const MARKS: Readonly<Record<"about" | "lock" | "hidden", SymbolIcon>> = {
-  about: S.details,
-  lock: S.lock,
+const MARKS: Readonly<Record<"about" | "lock" | "hidden", SymbolName>> = {
+  about: "details",
+  lock: "lock",
   // Who else sees a value: a birthday only you see, a field only officers see (#7898).
-  hidden: S.hide,
+  hidden: "hide",
 };
 
 /**
@@ -37,7 +37,6 @@ export function AboutMark({
   beside?: "value" | "title";
   className?: string;
 }) {
-  const Glyph = MARKS[mark];
   return (
     // The about mark's i opens help a person asked for, so its words may be
     // a sentence; every other mark names its fact (frapp-ui.md § HoverWord).
@@ -54,9 +53,9 @@ export function AboutMark({
           className,
         )}
       >
-        <Glyph
-          aria-hidden="true"
-          className={beside === "title" ? "fr:size-icon" : "fr:size-icon-small"}
+        <Symbol
+          name={MARKS[mark]}
+          size={beside === "title" ? "regular" : "small"}
         />
       </button>
     </HoverWord>

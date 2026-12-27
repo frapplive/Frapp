@@ -6,7 +6,7 @@ import { Button } from "../ui/button";
 import { Dialog } from "../ui/dialog";
 import { Face } from "../ui/face";
 import { Group, Row } from "../ui/row";
-import { S } from "../ui/symbol";
+import { Symbol } from "@repo/ui/web/symbol";
 
 /**
  * The question an invite or a request to join opens (#8875, #8916), from
@@ -29,7 +29,7 @@ export function CouncilAnswerDialog({
       lead={
         invite ? (
           <Face name={null} shape="thing" size="large">
-            <S.council aria-hidden="true" />
+            <Symbol name="council" />
           </Face>
         ) : (
           <ChapterMark name={asking?.name} size="wide" tone="neutral" />

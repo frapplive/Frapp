@@ -44,7 +44,8 @@ const NEW_TREE_TESTS = "\\.(spec|test|e2e-spec)\\.(ts|tsx|js|jsx|mjs)$";
  * tree's tokens live in are the only way through: `tokens.ts` (it imports
  * nothing), the stylesheet generated from it (#6444), `symbols.ts`, the
  * register of which icon draws each meaning on both apps (#7952; it imports
- * nothing either), `ink.ts`, the two colors of words on paper (it imports
+ * nothing either), `symbol-paths.ts`, those icons' lines (it imports nothing;
+ * it is written from Lucide's), `ink.ts`, the two colors of words on paper (it imports
  * nothing), `paper.ts`, what a ticket and a note are cut from (it adds only
  * `ink.ts` to the same two), `crest.ts`, Frapp's own mark as one path (it imports
  * nothing), which the house drawn before the app wears over its door, and
@@ -56,7 +57,7 @@ const NEW_TREE_TESTS = "\\.(spec|test|e2e-spec)\\.(ts|tsx|js|jsx|mjs)$";
  */
 const THEME_PACKAGE = "(^|/)packages/theme/";
 const THEME_PACKAGE_OPEN =
-  "(^|/)packages/theme/src/((tokens|ink|paper)\\.ts|frapp\\.css|symbols\\.ts|crest\\.ts|art/.+\\.ts|phone/(index|density)\\.ts)$";
+  "(^|/)packages/theme/src/((tokens|ink|paper)\\.ts|frapp\\.css|symbols\\.ts|symbol-paths\\.ts|crest\\.ts|art/.+\\.ts|phone/(index|density)\\.ts)$";
 
 /**
  * The phone's `lib/` holds plumbing a new screen must go through (the API

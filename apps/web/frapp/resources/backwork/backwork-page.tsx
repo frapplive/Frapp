@@ -44,7 +44,7 @@ import {
   SkeletonClassCards,
   SkeletonRow,
 } from "../../ui/states";
-import { S } from "../../ui/symbol";
+import { Symbol } from "@repo/ui/web/symbol";
 import { ResourcesPath } from "../resources-place";
 import { Section } from "../section";
 import { BackworkFailed } from "./backwork-failed";
@@ -115,7 +115,7 @@ export function BackworkPage({
               word={WORDS.cleanUpTitle}
               onClick={() => router.push(BACKWORK_CLEANUP_PATH)}
             >
-              <S.tool />
+              <Symbol name="tool" />
             </IconButton>
           ) : undefined
         }

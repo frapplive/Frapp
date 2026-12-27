@@ -41,7 +41,7 @@ import {
   MenuRows,
 } from "./menu-rows";
 import { pressTag } from "./press-name";
-import type { SymbolName } from "./symbol";
+import type { SymbolName } from "@repo/ui/phone/symbol";
 
 export type { MenuAction, MenuEntry };
 

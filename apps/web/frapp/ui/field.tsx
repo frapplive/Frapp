@@ -25,7 +25,7 @@ import {
 } from "./filled-field";
 import { FOCUS_CLASS, REACH_CLASS } from "./focus";
 import { useOnHouse } from "./on-house";
-import { S } from "./symbol";
+import { Symbol } from "@repo/ui/web/symbol";
 
 /**
  * The field set: what a person types into. A text field, a text area and a
@@ -353,8 +353,8 @@ export function SearchField({
         className,
       )}
     >
-      <S.search
-        aria-hidden="true"
+      <Symbol
+        name="search"
         className={cn(
           "fr:size-4.5 fr:shrink-0",
           value ? "fr:text-text-muted" : "fr:text-text-faint",
@@ -392,7 +392,7 @@ export function SearchField({
             REACH_CLASS,
           )}
         >
-          <S.close aria-hidden="true" className="fr:size-4.5" />
+          <Symbol name="close" className="fr:size-4.5" />
         </button>
       ) : null}
     </div>

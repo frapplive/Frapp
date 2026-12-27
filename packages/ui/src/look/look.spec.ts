@@ -123,6 +123,33 @@ describe.each(Object.entries(KEYS))("%s", (key, [value, css, phone]) => {
   });
 });
 
+describe("a mark in a row that is one link", () => {
+  const css = (over: Style = {}) =>
+    cssOf(
+      look({
+        name: "mark",
+        variants: {},
+        parts: {
+          frame: { base: { width: "icon" } },
+          badge: { base: { ...over, width: "dot" } },
+        },
+      }),
+    );
+
+  // A browser draws what is placed over what isn't, so a placed mark would
+  // take the press from the link stretched under the row's words.
+  it("is not placed on web, so a press on it is the row's", () => {
+    expect(css()).not.toContain("position");
+  });
+
+  it("is placed where one of its parts lies over another", () => {
+    expect(css({ position: "absolute" })).toContain(
+      ".ui-mark-frame {\n    position: relative;",
+    );
+    expect(css({ position: "absolute" })).toContain("position: absolute;");
+  });
+});
+
 describe("a line drawn to write on", () => {
   const pen = look({
     name: "pen",

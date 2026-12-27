@@ -88,7 +88,7 @@ import { Face } from "../ui/face";
 import { FactRow, Facts } from "../ui/fact-row";
 import { CardLine, CardLink, CardTitle, CardType } from "../ui/message-card";
 import { Glass } from "../ui/glass";
-import { S } from "../ui/symbol";
+import { Symbol } from "@repo/ui/web/symbol";
 import { Viewer, ViewerClose } from "../ui/viewer";
 import { CopyButton } from "../ui/copy-button";
 import { IconButton, IconLink } from "../ui/icon-button";
@@ -137,7 +137,7 @@ const REFUSED = Object.assign(new Error("Forbidden"), { status: 403 });
 function tileSays({ says }: ComponentProps<typeof FileTile>) {
   return typeof says === "string"
     ? says
-    : { mark: <S.document className="fr:size-icon" /> };
+    : { mark: <Symbol name="document" size="regular" /> };
 }
 
 function Buttons() {
@@ -218,28 +218,28 @@ function IconButtons() {
     <Samples>
       <Sample label="base, with its hover word">
         <IconButton label="Search">
-          <S.search aria-hidden="true" />
+          <Symbol name="search" />
         </IconButton>
         <IconButton label="Notifications">
-          <S.notifications aria-hidden="true" />
+          <Symbol name="notifications" />
         </IconButton>
         <IconButton label="Close">
-          <S.close aria-hidden="true" />
+          <Symbol name="close" />
         </IconButton>
       </Sample>
       <Sample label="small">
         <IconButton size="small" label="Edit">
-          <S.edit aria-hidden="true" />
+          <Symbol name="edit" />
         </IconButton>
       </Sample>
       <Sample label="held: press to turn off">
         <IconButton label="Pinned" aria-pressed={on} onClick={() => setOn(!on)}>
-          <S.pin aria-hidden="true" />
+          <Symbol name="pin" />
         </IconButton>
       </Sample>
       <Sample label="disabled">
         <IconButton label="Download" disabled>
-          <S.download aria-hidden="true" />
+          <Symbol name="download" />
         </IconButton>
       </Sample>
       <Sample label="CopyButton: copies its value; a check for two seconds">
@@ -255,7 +255,7 @@ function IconButtons() {
           href="data:text/plain,Northfield"
           download="northfield.txt"
         >
-          <S.download aria-hidden="true" />
+          <Symbol name="download" />
         </IconLink>
       </Sample>
     </Samples>
@@ -492,7 +492,7 @@ function MinutesParts() {
               {...opened}
               day={
                 "mark" in opened.day
-                  ? { mark: <S.calendar aria-hidden="true" /> }
+                  ? { mark: <Symbol name="calendar" /> }
                   : opened.day
               }
               faces={
@@ -545,10 +545,14 @@ function MinutesParts() {
 function CornerButton() {
   return (
     <IconButton surface="card" label="Close" onClick={noop}>
-      <S.close aria-hidden="true" />
+      <Symbol name="close" />
     </IconButton>
   );
 }
+
+const ticketMenu: MenuEntry[] = [
+  { label: "Edit", icon: <Symbol name="edit" />, onSelect: noop },
+];
 
 /** An event opened: its ticket, in every state. */
 function EventTickets() {
@@ -561,10 +565,7 @@ function EventTickets() {
               {...drawn.props}
               menu={
                 drawn.props.menu && (
-                  <S.more
-                    aria-hidden="true"
-                    className="fr:size-icon fr:text-paper-ink"
-                  />
+                  <MoreMenu size="small" label="More" entries={ticketMenu} />
                 )
               }
             />
@@ -590,7 +591,7 @@ function OpenedTasks() {
               menu={
                 drawn.props.menu && (
                   <IconButton label="Close" onClick={noop}>
-                    <S.close aria-hidden="true" />
+                    <Symbol name="close" />
                   </IconButton>
                 )
               }
@@ -652,7 +653,7 @@ function Ballots() {
             {...drawn.props}
             facts={drawn.props.facts?.map((fact) => ({
               ...fact,
-              symbol: <S.people aria-hidden="true" className="fr:size-icon" />,
+              symbol: <Symbol name="people" size="regular" />,
             }))}
           />
         </Sample>
@@ -684,10 +685,8 @@ function NotesAndHistory() {
           <History
             items={drawn.props.items.map((item) => ({
               ...item,
-              symbol: <S.people aria-hidden="true" className="fr:size-icon" />,
-              end: item.end && (
-                <S.lock aria-hidden="true" className="fr:size-icon-small" />
-              ),
+              symbol: <Symbol name="people" size="regular" />,
+              end: item.end && <Symbol name="lock" size="small" />,
             }))}
           />
         </Sample>
@@ -955,13 +954,13 @@ function Faces() {
       </Sample>
       <Sample label="a thing or a place">
         <Face name="Minutes" shape="thing" size="medium">
-          <S.folder aria-hidden="true" />
+          <Symbol name="folder" />
         </Face>
         <Face name="Bylaws" shape="thing" size="medium">
-          <S.document aria-hidden="true" />
+          <Symbol name="document" />
         </Face>
         <Face name="announcements" shape="thing" size="medium">
-          <S.channel aria-hidden="true" />
+          <Symbol name="channel" />
         </Face>
       </Sample>
       <Sample label="away: the fill fades, the letters stay readable, the word is read out">
@@ -984,16 +983,16 @@ function Faces() {
           name="Tess Vaughn"
           size="medium"
           tint={PEOPLE[1].tint}
-          badge={<S.messages size="1em" />}
+          badge={<Symbol name="messages" size="badge" />}
         />
         <Face
           name="Sam Whitlock"
           size="medium"
           tint={PEOPLE[2].tint}
-          badge={<S.announcement size="1em" />}
+          badge={<Symbol name="announcement" size="badge" />}
         />
         <Face name="Chapter" shape="notice" size="medium">
-          <S.calendar aria-hidden="true" />
+          <Symbol name="calendar" />
         </Face>
       </Sample>
     </Samples>
@@ -1013,21 +1012,25 @@ function useFileMenu(): {
 } {
   const [deleting, setDeleting] = useState<string | null>(null);
   const entriesFor = (name: string): MenuEntry[] => [
-    { label: "Open", icon: <S.expandPane />, onSelect: noop },
-    { label: "Download", icon: <S.download />, onSelect: noop },
+    { label: "Open", icon: <Symbol name="expandPane" />, onSelect: noop },
+    { label: "Download", icon: <Symbol name="download" />, onSelect: noop },
     {
       label: "Copy link",
-      icon: <S.link />,
+      icon: <Symbol name="link" />,
       onSelect: () => toast({ line: "Link copied" }),
     },
     "separator",
-    { label: "Rename", icon: <S.edit />, onSelect: noop },
-    { label: "Pin for the chapter", icon: <S.pin />, onSelect: noop },
-    { label: "Who can see", icon: <S.people />, onSelect: noop },
+    { label: "Rename", icon: <Symbol name="edit" />, onSelect: noop },
+    {
+      label: "Pin for the chapter",
+      icon: <Symbol name="pin" />,
+      onSelect: noop,
+    },
+    { label: "Who can see", icon: <Symbol name="people" />, onSelect: noop },
     "separator",
     {
       label: "Delete",
-      icon: <S.delete />,
+      icon: <Symbol name="delete" />,
       danger: true,
       onSelect: () => setDeleting(name),
     },
@@ -1123,7 +1126,7 @@ function Rows() {
                   size="compact"
                   lead={
                     <Face name={name} shape="thing" size="base">
-                      <S.document aria-hidden="true" />
+                      <Symbol name="document" />
                     </Face>
                   }
                   title={name}
@@ -1152,9 +1155,10 @@ function Rows() {
           <Row
             size="compact"
             lead={
-              <S.channel
-                aria-hidden="true"
-                className="fr:size-icon-small fr:text-text-faint"
+              <Symbol
+                name="channel"
+                size="small"
+                className="fr:text-text-faint"
               />
             }
             title="announcements"
@@ -1164,9 +1168,10 @@ function Rows() {
           <Row
             size="compact"
             lead={
-              <S.channel
-                aria-hidden="true"
-                className="fr:size-icon-small fr:text-text-faint"
+              <Symbol
+                name="channel"
+                size="small"
+                className="fr:text-text-faint"
               />
             }
             title="everyone"
@@ -1176,9 +1181,10 @@ function Rows() {
           <Row
             size="compact"
             lead={
-              <S.channel
-                aria-hidden="true"
-                className="fr:size-icon-small fr:text-text-faint"
+              <Symbol
+                name="channel"
+                size="small"
+                className="fr:text-text-faint"
               />
             }
             title="brotherhood"
@@ -1226,14 +1232,14 @@ function Sortables() {
     menu: [
       {
         label: "Indent",
-        icon: <S.indent />,
+        icon: <Symbol name="indent" />,
         onSelect: () => setNested((keys) => [...keys, row.key]),
         disabled: index === 0 || nested.includes(row.key),
       },
       "separator",
       {
         label: "Remove",
-        icon: <S.delete />,
+        icon: <Symbol name="delete" />,
         danger: true,
         onSelect: () =>
           setRows((current) =>
@@ -1554,30 +1560,35 @@ function Menus() {
   const sortEntries: MenuEntry[] = [
     {
       label: "Name",
-      icon: <S.people />,
+      icon: <Symbol name="people" />,
       checked: sort === "name",
       onSelect: () => setSort("name"),
     },
     {
       label: "Newest first",
-      icon: <S.calendar />,
+      icon: <Symbol name="calendar" />,
       checked: sort === "new",
       onSelect: () => setSort("new"),
     },
     "separator",
     {
       label: "Open in Google Drive",
-      icon: <S.folder />,
-      trailing: <S.opens />,
+      icon: <Symbol name="folder" />,
+      trailing: <Symbol name="opens" />,
       onSelect: noop,
     },
     {
       label: "Copy link",
-      icon: <S.link />,
+      icon: <Symbol name="link" />,
       detail: "Anyone in Northfield can open it",
       onSelect: noop,
     },
-    { label: "Move", icon: <S.folder />, disabled: true, onSelect: noop },
+    {
+      label: "Move",
+      icon: <Symbol name="folder" />,
+      disabled: true,
+      onSelect: noop,
+    },
   ];
   return (
     <Samples>
@@ -1607,7 +1618,7 @@ function Menus() {
                 size="compact"
                 lead={
                   <Face name="Spring budget" shape="thing">
-                    <S.document aria-hidden="true" />
+                    <Symbol name="document" />
                   </Face>
                 }
                 title="Spring budget"
@@ -1633,7 +1644,7 @@ function Viewers() {
           <div className="fr:flex fr:shrink-0 fr:justify-end fr:pt-3.5 fr:pr-3.5">
             <ViewerClose asChild>
               <IconButton label="Close">
-                <S.close aria-hidden="true" />
+                <Symbol name="close" />
               </IconButton>
             </ViewerClose>
           </div>
@@ -2018,10 +2029,10 @@ function Headers() {
   const more: MenuEntry[] = [
     {
       label: "Subscribe in another calendar",
-      icon: <S.calendar />,
+      icon: <Symbol name="calendar" />,
       onSelect: noop,
     },
-    { label: "Event types", icon: <S.edit />, onSelect: noop },
+    { label: "Event types", icon: <Symbol name="edit" />, onSelect: noop },
   ];
   const frameClass =
     "fr:overflow-hidden fr:rounded-group fr:border fr:border-line fr:bg-pane";
@@ -2095,7 +2106,7 @@ function Surfaces() {
         label="Glass: chrome only. The sidebar beside this pane is Glass over the Wash; inside a solid pane it has nothing to show through. A menu, a popover and a dialog are solid."
       >
         <Glass className="fr:flex fr:h-nav-row fr:items-center fr:gap-3 fr:rounded-control fr:px-3 fr:text-body fr:font-semibold fr:text-text-muted">
-          <S.calendar aria-hidden="true" className="fr:size-icon" />
+          <Symbol name="calendar" size="regular" />
           Calendar
         </Glass>
       </Sample>

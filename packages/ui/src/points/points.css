@@ -1,7 +1,6 @@
 /* GENERATED from points.look.ts. Don't edit: npm run looks:write -w packages/ui */
 @layer components {
   .ui-points-frame {
-    position: relative;
     display: flex;
     flex-direction: column;
     flex-shrink: 0;
@@ -12,7 +11,6 @@
     gap: var(--fr-spacing-2);
   }
   .ui-points-point {
-    position: relative;
     display: flex;
     flex-direction: column;
     flex-shrink: 0;
@@ -24,7 +22,6 @@
     gap: var(--fr-spacing-2_5);
   }
   .ui-points-mark {
-    position: relative;
     display: flex;
     flex-direction: column;
     flex-shrink: 0;
@@ -35,7 +32,6 @@
     justify-content: center;
   }
   .ui-points-dot {
-    position: relative;
     display: flex;
     flex-direction: column;
     flex-shrink: 0;
@@ -48,7 +44,6 @@
     background-color: var(--fr-color-text-muted);
   }
   .ui-points-said {
-    position: relative;
     display: flex;
     flex-direction: column;
     flex-shrink: 0;
@@ -58,7 +53,6 @@
     flex: 1 1 0%;
   }
   .ui-points-words {
-    position: relative;
     margin: 0;
     flex-shrink: 0;
     min-width: 0;

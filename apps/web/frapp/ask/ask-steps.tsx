@@ -14,7 +14,7 @@ import {
 } from "@repo/validation";
 import { cn } from "../ui/cn";
 import { FOCUS_CLASS } from "../ui/focus";
-import { S } from "../ui/symbol";
+import { Symbol } from "@repo/ui/web/symbol";
 
 /** One line tall, whatever it says, so nothing under it moves. */
 const LINE_CLASS =
@@ -78,10 +78,11 @@ export function AskSteps({
         )}
       >
         <span className="fr:truncate">{line.words}</span>
-        <S.expand
-          aria-hidden="true"
+        <Symbol
+          name="expand"
+          size="small"
           className={cn(
-            "fr:size-icon-small fr:shrink-0 fr:motion-safe:transition-transform",
+            "fr:motion-safe:transition-transform",
             open && "fr:rotate-180",
           )}
         />
@@ -89,14 +90,14 @@ export function AskSteps({
       {open ? (
         <ul className="fr:m-0 fr:list-none fr:p-0 fr:pt-2">
           {rows.map((row, index) => {
-            const Icon = S[ASK_STEP_SYMBOLS[row.kind]];
             return (
               <li key={row.kind}>
                 <ReadStep
                   icon={
-                    <Icon
-                      aria-hidden="true"
-                      className="fr:size-icon-small fr:shrink-0 fr:text-text-muted"
+                    <Symbol
+                      name={ASK_STEP_SYMBOLS[row.kind]}
+                      size="small"
+                      className="fr:text-text-muted"
                     />
                   }
                   words={row.words}

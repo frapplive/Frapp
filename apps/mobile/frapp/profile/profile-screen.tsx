@@ -53,7 +53,7 @@ import { Group } from "../ui/row";
 import { Screen } from "../ui/screen";
 import { EmptyLine } from "../ui/states";
 import { SectionHeader } from "../ui/section-header";
-import { Symbol } from "../ui/symbol";
+import { Symbol } from "@repo/ui/phone/symbol";
 import { touchReach } from "../ui/touch";
 import { HoursPage } from "./hours-page";
 import { useOwnDetailRows } from "./own-details";

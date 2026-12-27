@@ -10,7 +10,7 @@ import { useNetwork } from "@/lib/providers/network-provider";
 import type { MenuEntry } from "../ui/menu";
 import { Group, Row } from "../ui/row";
 import { Switch } from "../ui/switch";
-import { S } from "../ui/symbol";
+import { Symbol } from "@repo/ui/web/symbol";
 import { RowValue } from "./notifications-page";
 import {
   ConfirmDelete,
@@ -145,14 +145,16 @@ function TierBody({
               <RowValue>{tierRoles.length}</RowValue>
               {tierRoles.length > 0 ? (
                 rolesOpen ? (
-                  <S.expand
-                    aria-hidden="true"
-                    className="fr:size-icon-small fr:text-text-faint"
+                  <Symbol
+                    name="expand"
+                    size="small"
+                    className="fr:text-text-faint"
                   />
                 ) : (
-                  <S.open
-                    aria-hidden="true"
-                    className="fr:size-icon-small fr:text-text-faint"
+                  <Symbol
+                    name="open"
+                    size="small"
+                    className="fr:text-text-faint"
                   />
                 )
               ) : null}

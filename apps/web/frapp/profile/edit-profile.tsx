@@ -30,7 +30,7 @@ import { Picker } from "../ui/picker";
 import { pressAttributes } from "../ui/press-name";
 import { Group, Row } from "../ui/row";
 import { Switch } from "../ui/switch";
-import { S } from "../ui/symbol";
+import { Symbol } from "@repo/ui/web/symbol";
 import {
   actionFailure,
   type ActionFailure,
@@ -176,10 +176,7 @@ export function EditProfile({
                       tint={faces.avatarTintFor(profile.id)}
                     />
                     <span className="fr:absolute fr:right-0 fr:bottom-0 fr:grid fr:size-mark fr:place-items-center fr:rounded-full fr:bg-accent-primary fr:text-accent-on-primary">
-                      <S.edit
-                        aria-hidden="true"
-                        className="fr:size-icon-small"
-                      />
+                      <Symbol name="edit" size="small" />
                     </span>
                   </button>
                 }

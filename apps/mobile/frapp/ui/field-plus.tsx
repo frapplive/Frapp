@@ -14,7 +14,7 @@ import {
 } from "react-native";
 import { color, composerAnatomy, radius } from "@repo/theme/phone";
 import type { MenuPoint } from "./menu";
-import { Symbol } from "./symbol";
+import { Symbol } from "@repo/ui/phone/symbol";
 import { touchReach } from "./touch";
 
 /**

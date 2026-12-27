@@ -612,6 +612,8 @@ export const size = {
    */
   icon: 20,
   iconSmall: 16,
+  /** In the corner of a face: a caption's letters. */
+  iconBadge: 11,
   iconLarge: 24,
   /** Back's chevron: it stands beside a page's name, which is heavy. */
   iconBack: 28,

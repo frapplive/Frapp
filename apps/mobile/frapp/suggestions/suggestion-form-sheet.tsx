@@ -17,7 +17,7 @@ import { TextArea } from "../ui/field";
 import { Group } from "../ui/row";
 import { SectionHeader } from "../ui/section-header";
 import { Sheet } from "../ui/sheet";
-import { Symbol } from "../ui/symbol";
+import { Symbol } from "@repo/ui/phone/symbol";
 import { DraftRestored } from "../ui/unsaved-guard";
 import { SuggestionMatchRow } from "./suggestion-row";
 

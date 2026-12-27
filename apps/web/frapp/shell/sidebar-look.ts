@@ -3,7 +3,7 @@ import {
   SHELL_PLACE_NAMES,
   type ShellPlace,
 } from "@repo/validation";
-import { S, type SymbolIcon } from "../ui/symbol";
+import type { SymbolName } from "@repo/ui/web/symbol";
 import { PAGE_PATHS, PLACE_PATHS, type ShellRowId } from "./pages";
 
 /**
@@ -16,18 +16,18 @@ import { PAGE_PATHS, PLACE_PATHS, type ShellRowId } from "./pages";
 /** A place's symbol and address. Its name is `SHELL_PLACE_NAMES`. */
 export const PLACES: Record<
   Exclude<ShellPlace, "chapterSettings">,
-  { href: string; icon: SymbolIcon; row: ShellRowId }
+  { href: string; icon: SymbolName; row: ShellRowId }
 > = {
-  messages: { href: PLACE_PATHS.messages, icon: S.messages, row: "messages" },
-  calendar: { href: PLACE_PATHS.calendar, icon: S.calendar, row: "calendar" },
-  resources: { href: PLACE_PATHS.resources, icon: S.folder, row: "resources" },
-  directory: { href: PLACE_PATHS.directory, icon: S.people, row: "more" },
+  messages: { href: PLACE_PATHS.messages, icon: "messages", row: "messages" },
+  calendar: { href: PLACE_PATHS.calendar, icon: "calendar", row: "calendar" },
+  resources: { href: PLACE_PATHS.resources, icon: "folder", row: "resources" },
+  directory: { href: PLACE_PATHS.directory, icon: "people", row: "more" },
   recruitment: {
     href: PLACE_PATHS.recruitment,
-    icon: S.recruitment,
+    icon: "recruitment",
     row: "more",
   },
-  photos: { href: PLACE_PATHS.photos, icon: S.photos, row: "more" },
+  photos: { href: PLACE_PATHS.photos, icon: "photos", row: "more" },
 };
 
 /**
@@ -41,7 +41,7 @@ export const MORE_PLACES = ["directory", "recruitment", "photos"] as const;
 export type NavRow = {
   key: string;
   href: string;
-  icon: SymbolIcon;
+  icon: SymbolName;
   row: ShellRowId;
   name: string;
 };
@@ -61,7 +61,7 @@ export const PLACE_ROWS = ROW_PLACES.map((place) => ({
 export const CHAPTERS_ROW: NavRow = {
   key: "chapters",
   href: PAGE_PATHS.chapters,
-  icon: S.council,
+  icon: "council",
   row: "chapters",
   name: COUNCIL_CHAPTERS_COPY.title,
 };
@@ -70,7 +70,7 @@ export const CHAPTERS_ROW: NavRow = {
 export const COUNCIL_RECRUITMENT_ROW: NavRow = {
   key: "council-recruitment",
   href: PAGE_PATHS.councilRecruitment,
-  icon: S.recruitment,
+  icon: "recruitment",
   row: "council-recruitment",
   name: SHELL_PLACE_NAMES.recruitment,
 };
@@ -79,7 +79,7 @@ export const COUNCIL_RECRUITMENT_ROW: NavRow = {
 export const COUNCIL_CALENDAR_ROW: NavRow = {
   key: "council-calendar",
   href: PAGE_PATHS.councilCalendar,
-  icon: S.calendar,
+  icon: "calendar",
   row: "council-calendar",
   name: SHELL_PLACE_NAMES.calendar,
 };

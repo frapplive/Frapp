@@ -23,7 +23,7 @@ import { NumberField } from "../ui/number-field";
 import { PLATE_INK, useOnPlate } from "../ui/on-plate";
 import { PaperField } from "../ui/paper-field";
 import { Row, type RowSize } from "../ui/row";
-import { Symbol } from "../ui/symbol";
+import { Symbol } from "@repo/ui/phone/symbol";
 import { errorToast } from "../ui/toast";
 
 const NOT_SAVED = "saved-field: not saved";

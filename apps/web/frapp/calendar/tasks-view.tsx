@@ -45,7 +45,6 @@ import { Face, FaceStack } from "../ui/face";
 import { LinkButton } from "../ui/section-header";
 import { scrollWithin } from "../ui/scroll-within";
 import { ErrorCard } from "../ui/states";
-import { S } from "../ui/symbol";
 import { PressedTask, TaskFace, TaskStack } from "../ui/task-card";
 import { dismissToast, errorToast, tellNoticeAs, toast } from "../ui/toast";
 
@@ -360,7 +359,7 @@ function GroupCard({ row }: { row: RowOf<"group"> }) {
   return (
     <PressedTask
       track="Tasks group task"
-      icon={S.people}
+      icon={"people"}
       title={row.title}
       line={row.meta}
       late={row.overdue}
@@ -432,7 +431,7 @@ function SuggestedCard({ row }: { row: RowOf<"suggested"> }) {
   return (
     <PressedTask
       track="Tasks suggested"
-      icon={S.suggested}
+      icon={"suggested"}
       title={row.title}
       line={row.meta}
       href={minutesOpeningWebHref(row.opening)}

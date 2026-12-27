@@ -18,7 +18,7 @@ import { FrappIntelligenceMark } from "../ask/wordmark";
 import { color, size, space, text } from "@repo/theme/phone";
 import { Face } from "../ui/face";
 import { menuParts } from "../ui/menu-rows";
-import { Symbol, type SymbolName } from "../ui/symbol";
+import { Symbol, type SymbolName } from "@repo/ui/phone/symbol";
 import {
   isRecordRow,
   mentionRowKey,

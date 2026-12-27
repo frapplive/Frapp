@@ -3,7 +3,7 @@ import { useSettledPress } from "@/lib/use-settled-press";
 import { color, composerAnatomy, radius, size } from "@repo/theme/phone";
 import { pressTag } from "./press-name";
 import { useAccent } from "@repo/ui/phone/around";
-import { Symbol } from "./symbol";
+import { Symbol } from "@repo/ui/phone/symbol";
 
 /**
  * Send, one shape wherever the phone draws it: the bar's own button, round

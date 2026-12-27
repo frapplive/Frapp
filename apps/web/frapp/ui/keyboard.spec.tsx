@@ -15,7 +15,7 @@ import { Group, Row } from "./row";
 import { Choice, Tabs, ViewSwitch } from "./segments";
 import { ErrorCard } from "./states";
 import { StatusSymbol } from "./status-symbol";
-import { S } from "./symbol";
+import { Symbol } from "@repo/ui/web/symbol";
 import {
   dismissToast,
   forgetLastUndo,
@@ -393,9 +393,9 @@ describe("the pane header beside chat", () => {
 });
 
 const ENTRIES: MenuEntry[] = [
-  { label: "Rename", icon: <S.edit />, onSelect: vi.fn() },
+  { label: "Rename", icon: <Symbol name="edit" />, onSelect: vi.fn() },
   "separator",
-  { label: "Delete", icon: <S.delete />, danger: true, onSelect: vi.fn() },
+  { label: "Delete", icon: <Symbol name="delete" />, danger: true, onSelect: vi.fn() },
 ];
 
 describe("menus and dialogs trap focus and give it back", () => {
@@ -482,12 +482,12 @@ describe("menus and dialogs trap focus and give it back", () => {
     const user = userEvent.setup();
     const pin = vi.fn();
     const entries: MenuEntry[] = [
-      { label: "Rename", icon: <S.edit />, onSelect: vi.fn() },
+      { label: "Rename", icon: <Symbol name="edit" />, onSelect: vi.fn() },
       {
         label: "More",
-        icon: <S.edit />,
+        icon: <Symbol name="edit" />,
         onSelect: vi.fn(),
-        submenu: [{ label: "Pin to the channel", icon: <S.edit />, onSelect: pin }],
+        submenu: [{ label: "Pin to the channel", icon: <Symbol name="edit" />, onSelect: pin }],
       },
     ];
     render(
@@ -509,9 +509,9 @@ describe("menus and dialogs trap focus and give it back", () => {
   it("a choice row says whether it is ticked, in both menus", async () => {
     const user = userEvent.setup();
     const entries: MenuEntry[] = [
-      { label: "Unread only", icon: <S.edit />, checked: true, onSelect: vi.fn() },
-      { label: "Hide muted", icon: <S.edit />, checked: false, onSelect: vi.fn() },
-      { label: "Rename", icon: <S.edit />, onSelect: vi.fn() },
+      { label: "Unread only", icon: <Symbol name="edit" />, checked: true, onSelect: vi.fn() },
+      { label: "Hide muted", icon: <Symbol name="edit" />, checked: false, onSelect: vi.fn() },
+      { label: "Rename", icon: <Symbol name="edit" />, onSelect: vi.fn() },
     ];
     const ticks = () => [
       screen.getByRole("menuitemcheckbox", { name: "Unread only" }),

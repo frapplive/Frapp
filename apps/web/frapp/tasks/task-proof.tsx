@@ -20,7 +20,7 @@ import { Field, TextArea, TextField } from "../ui/field";
 import { cn } from "../ui/cn";
 import { FOCUS_CLASS } from "../ui/focus";
 import { IconButton } from "../ui/icon-button";
-import { S } from "../ui/symbol";
+import { Symbol } from "@repo/ui/web/symbol";
 import { errorToast, clearFailure } from "../ui/toast";
 import { TASK_PHOTO_ATTRIBUTE, TaskPhotoViewer } from "./task-photo-viewer";
 
@@ -206,7 +206,7 @@ function PickedPhoto({ file, onRemove }: { file: File; onRemove: () => void }) {
         className="fr:absolute fr:-top-2 fr:-right-2"
         onClick={onRemove}
       >
-        <S.close aria-hidden="true" />
+        <Symbol name="close" />
       </IconButton>
     </div>
   );
@@ -265,7 +265,7 @@ export function ProofFields({
             ))}
             {room > 0 ? (
               <Button size="small" onClick={() => picker.current?.click()}>
-                <S.addPhoto aria-hidden="true" />
+                <Symbol name="addPhoto" />
                 {TASK_PAGE_WORDS.addPhotos}
               </Button>
             ) : null}

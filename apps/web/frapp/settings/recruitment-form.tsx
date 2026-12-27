@@ -35,7 +35,7 @@ import { Button } from "../ui/button";
 import { CopyButton } from "../ui/copy-button";
 import { Dialog } from "../ui/dialog";
 import { EmptyPlace } from "../ui/empty-place";
-import { S } from "../ui/symbol";
+import { Symbol } from "@repo/ui/web/symbol";
 import { ConfirmDelete } from "./roles-parts";
 import { Field, TextField } from "../ui/field";
 import { IconButton } from "../ui/icon-button";
@@ -95,13 +95,13 @@ function LinkTools({
           entries={[
             {
               label: WORDS.form.downloadQr,
-              icon: <S.download />,
+              icon: <Symbol name="download" />,
               onSelect: qr,
             },
             "separator",
             {
               label: WORDS.removeCode,
-              icon: <S.delete />,
+              icon: <Symbol name="delete" />,
               danger: true,
               disabled: onRemove.disabled,
               onSelect: onRemove.run,
@@ -115,7 +115,7 @@ function LinkTools({
           word={WORDS.form.downloadQr}
           onClick={qr}
         >
-          <S.download aria-hidden="true" />
+          <Symbol name="download" />
         </IconButton>
       )}
     </span>
@@ -242,9 +242,10 @@ export function InterestFormView({ item }: { item?: string }) {
                 meta={questionSummary(question)}
                 onOpen={() => setStep(question.id)}
                 trailing={
-                  <S.open
-                    aria-hidden="true"
-                    className="fr:size-icon-small fr:text-text-faint"
+                  <Symbol
+                    name="open"
+                    size="small"
+                    className="fr:text-text-faint"
                   />
                 }
               />
@@ -258,7 +259,7 @@ export function InterestFormView({ item }: { item?: string }) {
               onClick={() => setStep(NEW_QUESTION)}
               unmet={addQuestionUnmet(editor, isOffline)}
             >
-              <S.plus aria-hidden="true" className="fr:size-icon-small" />
+              <Symbol name="plus" size="small" />
               {WORDS.form.addQuestion}
             </Button>
           </div>
@@ -390,7 +391,7 @@ function QuestionStep({
   const back = (
     <div className="fr:mb-2">
       <LinkButton onClick={onBack} className="fr:inline-flex fr:items-center">
-        <S.back aria-hidden="true" className="fr:size-icon-small" />
+        <Symbol name="back" size="small" />
         {WORDS.form.title}
       </LinkButton>
     </div>
@@ -496,7 +497,7 @@ function QuestionStep({
                 disabled={locked || question.options.length <= 1}
                 onClick={() => question.removeOption(option.id)}
               >
-                <S.close aria-hidden="true" />
+                <Symbol name="close" />
               </IconButton>
             </div>
           ))}
@@ -507,7 +508,7 @@ function QuestionStep({
                 size="small"
                 onClick={() => question.addOption()}
               >
-                <S.plus aria-hidden="true" className="fr:size-icon-small" />
+                <Symbol name="plus" size="small" />
                 {WORDS.addOption}
               </Button>
             </div>

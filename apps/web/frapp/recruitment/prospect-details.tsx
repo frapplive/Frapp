@@ -36,7 +36,7 @@ import { Popover } from "../ui/popover";
 import { SectionHeader } from "../ui/section-header";
 import { ErrorCard, Skeleton, SkeletonLine } from "../ui/states";
 import { StatusSymbol } from "../ui/status-symbol";
-import { S } from "../ui/symbol";
+import { Symbol } from "@repo/ui/web/symbol";
 import { failed } from "./failed";
 
 /**
@@ -197,11 +197,7 @@ function YourRating({
               FOCUS_CLASS,
             )}
           >
-            <S.star
-              aria-hidden="true"
-              fill={lit ? "currentColor" : "none"}
-              className="fr:size-icon-small"
-            />
+            <Symbol name={lit ? "starred" : "star"} size="small" />
           </button>
         );
       })}
@@ -300,7 +296,7 @@ function TagAdder({
       className="fr:w-menu"
       trigger={
         <Button size="small" aria-label={`${WORDS.addTag} a tag to ${name}`}>
-          <S.plus aria-hidden="true" className="fr:size-icon-small" />
+          <Symbol name="plus" size="small" />
           {WORDS.addTag}
         </Button>
       }
@@ -334,7 +330,7 @@ function TagAdder({
                 onClick={search.create}
                 className={cn(TAG_ROW_CLASS, FOCUS_CLASS)}
               >
-                <S.plus aria-hidden="true" className="fr:size-icon-small" />
+                <Symbol name="plus" size="small" />
                 {WORDS.createTag(search.typed)}
               </button>
             </li>
@@ -463,7 +459,7 @@ function Referrer({
                 aria-disabled={answer.pending || undefined}
                 onClick={answer.confirm}
               >
-                <S.check aria-hidden="true" />
+                <Symbol name="check" />
               </IconButton>
             )}
             <IconButton
@@ -474,7 +470,7 @@ function Referrer({
               aria-disabled={answer.pending || undefined}
               onClick={answer.drop}
             >
-              <S.close aria-hidden="true" />
+              <Symbol name="close" />
             </IconButton>
           </span>
         ) : null}

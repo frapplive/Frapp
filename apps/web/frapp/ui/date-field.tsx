@@ -18,7 +18,7 @@ import { useFieldControl } from "./field";
 import { IconButton } from "./icon-button";
 import { PickerPill, type PickerSize } from "./picker";
 import { Popover } from "./popover";
-import { S } from "./symbol";
+import { Symbol } from "@repo/ui/web/symbol";
 
 /**
  * A date is picked, never typed and never a native input. The pill reads the
@@ -203,7 +203,7 @@ function Month({
             if (!noEarlier) move(addIsoMonths(cursor, -1), false);
           }}
         >
-          <S.back aria-hidden="true" />
+          <Symbol name="back" />
         </IconButton>
         <IconButton
           label={CONTROL_WORDS.nextMonth}
@@ -213,7 +213,7 @@ function Month({
             if (!noLater) move(addIsoMonths(cursor, 1), false);
           }}
         >
-          <S.open aria-hidden="true" />
+          <Symbol name="open" />
         </IconButton>
       </div>
       <div ref={grid} role="grid" onKeyDown={onKeyDown}>

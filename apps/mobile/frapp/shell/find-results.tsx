@@ -17,7 +17,7 @@ import { NothingFound } from "../ui/empty-place";
 import { Group, Row } from "../ui/row";
 import { SectionHeader } from "../ui/section-header";
 import { ErrorCard } from "../ui/states";
-import { Symbol, type SymbolName } from "../ui/symbol";
+import { Symbol, type SymbolName } from "@repo/ui/phone/symbol";
 import {
   PLACE_PATHS,
   TABS,

@@ -3,15 +3,15 @@ import type { FileKind } from "@repo/hooks/document-library";
 import type { FrappLinkKind } from "@repo/validation";
 import { FileLead } from "../resources/resource-rows";
 import { Face } from "../ui/face";
-import { S } from "../ui/symbol";
+import { Symbol } from "@repo/ui/web/symbol";
 
 /** Each kind's symbol; the phone's `attachment-lead.tsx` draws the same. */
 const KIND_ICONS: Record<FrappLinkKind, ReactNode> = {
-  link: <S.link aria-hidden="true" />,
-  document: <S.document aria-hidden="true" />,
-  minutes: <S.minutes aria-hidden="true" />,
-  event: <S.event aria-hidden="true" />,
-  message: <S.message aria-hidden="true" />,
+  link: <Symbol name="link" />,
+  document: <Symbol name="document" />,
+  minutes: <Symbol name="minutes" />,
+  event: <Symbol name="event" />,
+  message: <Symbol name="message" />,
 };
 
 /** What an attachment is, on a tile: a file by its own kind, as Resources. */

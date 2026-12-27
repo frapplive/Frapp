@@ -10,7 +10,7 @@ import { color, font, size, space } from "@repo/theme/phone";
 import { BrandMark } from "../ui/brand-marks";
 import { pressTag } from "../ui/press-name";
 import { useAccent } from "@repo/ui/phone/around";
-import { Symbol, type SymbolName } from "../ui/symbol";
+import { Symbol, type SymbolName } from "@repo/ui/phone/symbol";
 
 const MARK_SYMBOLS: Record<Exclude<AskLinkMark, "drive">, SymbolName> = {
   form: "document",

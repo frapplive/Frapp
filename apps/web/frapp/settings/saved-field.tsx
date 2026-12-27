@@ -19,7 +19,7 @@ import { NumberField } from "../ui/number-field";
 import { PLATE_INK_CLASSES, useOnPlate } from "../ui/on-plate";
 import { PaperField } from "../ui/paper-field";
 import { Row, type RowSize } from "../ui/row";
-import { S } from "../ui/symbol";
+import { Symbol } from "@repo/ui/web/symbol";
 import { errorToast } from "../ui/toast";
 
 const NOT_SAVED = "saved-field: not saved";
@@ -163,7 +163,7 @@ function SavedMark({ className }: { className?: string }) {
         className,
       )}
     >
-      <S.done aria-hidden="true" className="fr:size-icon" />
+      <Symbol name="done" size="regular" />
     </span>
   );
 }

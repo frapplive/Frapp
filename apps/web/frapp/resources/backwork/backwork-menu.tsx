@@ -15,7 +15,7 @@ import {
 import { failureLine } from "@repo/hooks/error-copy";
 import type { MenuEntry } from "../../ui/menu";
 import { Group } from "../../ui/row";
-import { S } from "../../ui/symbol";
+import { Symbol } from "@repo/ui/web/symbol";
 import { errorToast } from "../../ui/toast";
 import { KindTile, MenuRow } from "../resource-rows";
 import { saveBackworkFile } from "./backwork-file";
@@ -30,24 +30,19 @@ import {
 
 /** Each menu row's symbol (R4Menus: a symbol on every row). */
 const ICONS: Record<BackworkMenuAction, ReactNode> = {
-  download: <S.download />,
-  details: <S.details />,
-  "name-course": <S.edit />,
-  "rename-professor": <S.edit />,
-  "merge-professor": <S.merge />,
-  "name-department": <S.edit />,
-  "merge-department": <S.merge />,
-  delete: <S.delete />,
+  download: <Symbol name="download" />,
+  details: <Symbol name="details" />,
+  "name-course": <Symbol name="edit" />,
+  "rename-professor": <Symbol name="edit" />,
+  "merge-professor": <Symbol name="merge" />,
+  "name-department": <Symbol name="edit" />,
+  "merge-department": <Symbol name="merge" />,
+  delete: <Symbol name="delete" />,
 };
 
 /** On a file whose names are blacked out; its row says so aloud. */
 function RedactedMark() {
-  return (
-    <S.hide
-      aria-hidden="true"
-      className="fr:size-icon-small fr:shrink-0 fr:text-text-muted"
-    />
-  );
+  return <Symbol name="hide" size="small" className="fr:text-text-muted" />;
 }
 
 export type BackworkMenu = ReturnType<typeof useBackworkMenu>;

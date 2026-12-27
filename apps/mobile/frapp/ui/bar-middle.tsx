@@ -30,7 +30,7 @@ import { entryPaint } from "./field";
 import { useHoverWord } from "./hover-word";
 import { pressState, pressTag } from "./press-name";
 import { useAccent } from "@repo/ui/phone/around";
-import { Symbol, type SymbolName } from "./symbol";
+import { Symbol, type SymbolName } from "@repo/ui/phone/symbol";
 
 /** The line that opens the bar to ask or find anything. */
 export type BarLine = {

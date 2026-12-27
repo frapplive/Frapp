@@ -6,7 +6,7 @@ import { ASK_STARTER, askGreeting, type AskSuggestion } from "@repo/validation";
 import { color, radius, space, text } from "@repo/theme/phone";
 import { Crest } from "@repo/ui/phone/crest";
 import { pressTag } from "../ui/press-name";
-import { Symbol } from "../ui/symbol";
+import { Symbol } from "@repo/ui/phone/symbol";
 import { AskQuestionBubble } from "./ask-answer";
 
 /**

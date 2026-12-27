@@ -16,7 +16,7 @@ import {
   useOwnStatusControls,
 } from "@repo/hooks/own-status-controls";
 import type { MenuEntry } from "../ui/menu";
-import { S } from "../ui/symbol";
+import { Symbol } from "@repo/ui/web/symbol";
 import { clearFailure, tellAs } from "../ui/toast";
 
 const TRACK = "own-status: line";
@@ -49,7 +49,7 @@ export function ownStatusEntries(
     const entry = {
       label: MEMBER_STATUS_LABEL[option],
       detail: MEMBER_STATUS_HINT[option],
-      icon: <S.presence aria-hidden="true" />,
+      icon: <Symbol name="presence" />,
       checked: option === status,
       onSelect: () => setStatus(option),
     };
@@ -60,7 +60,7 @@ export function ownStatusEntries(
       submenu: dndChoices(now).map((choice) => ({
         label: choice.label,
         track: "own-status: choice label",
-        icon: <S.presence aria-hidden="true" />,
+        icon: <Symbol name="presence" />,
         trailing: choice.detail ?? undefined,
         onSelect: () => setStatus("dnd", choice.endsAt()),
       })),

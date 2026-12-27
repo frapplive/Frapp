@@ -38,7 +38,7 @@ import { PaneButtons } from "../ui/pane-buttons";
 import { pressTag } from "../ui/press-name";
 import { Screen } from "../ui/screen";
 import { EmptyLine, ErrorCard } from "../ui/states";
-import type { SymbolName } from "../ui/symbol";
+import type { SymbolName } from "@repo/ui/phone/symbol";
 import { touchReach } from "../ui/touch";
 import { MemberAsks } from "./member-asks";
 import { MemberBars } from "./member-bars";

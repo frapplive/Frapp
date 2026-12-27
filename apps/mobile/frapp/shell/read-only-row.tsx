@@ -1,7 +1,7 @@
 import { useReadOnlyNotice } from "@repo/hooks";
 import { color } from "@repo/theme/phone";
 import { Group, Row } from "../ui/row";
-import { Symbol } from "../ui/symbol";
+import { Symbol } from "@repo/ui/phone/symbol";
 
 /**
  * The row at the top of a screen a chat only chapter can read and not change

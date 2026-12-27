@@ -101,7 +101,6 @@ const declarations = ({ text, ...style }: Style) =>
  * one look lays out the same on both.
  */
 const VIEW = [
-  "position: relative",
   "display: flex",
   "flex-direction: column",
   "flex-shrink: 0",
@@ -109,25 +108,34 @@ const VIEW = [
 ];
 
 /** And what it gives words: a block of them, with no room of its own. */
-const WORDS = [
-  "position: relative",
-  "margin: 0",
-  "flex-shrink: 0",
-  "min-width: 0",
-];
+const WORDS = ["margin: 0", "flex-shrink: 0", "min-width: 0"];
 
-const BASE = { box: VIEW, words: WORDS, shape: [] };
+const BASE = { box: VIEW, words: WORDS };
+
+/**
+ * React Native also places every view for what is laid over it. Here only a
+ * look that lays a part over another does: a browser draws whatever is placed
+ * over what isn't, so any other mark in a row would take the press from the
+ * row's own link, which is stretched under it.
+ */
+const PLACED = "position: relative";
+const placesParts = (it: Look) =>
+  Object.keys(it.parts).some((part) =>
+    rulesOf(it, part).some(({ style }) => style.position),
+  );
 
 const block = (selector: string, lines: readonly string[]) =>
   [`  ${selector} {`, ...lines.map((line) => `    ${line};`), "  }"].join("\n");
 
 export function cssOf(it: Look): string {
+  const placed = placesParts(it) ? [PLACED] : [];
   const rules = Object.keys(it.parts).flatMap((part) => {
     const at = partClass(it.name, part);
+    const kind = kindOf(it, part);
     return [
-      ...[BASE[kindOf(it, part)]]
-        .filter(({ length }) => length > 0)
-        .map((lines) => block(`.${at}`, lines)),
+      ...(kind === "shape"
+        ? []
+        : [block(`.${at}`, [...placed, ...BASE[kind]])]),
       ...rulesOf(it, part)
         .filter(({ style }) => Object.keys(style).length > 0)
         .map(({ of, style }) => {

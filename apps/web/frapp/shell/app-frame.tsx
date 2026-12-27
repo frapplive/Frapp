@@ -24,7 +24,7 @@ import { Glass } from "../ui/glass";
 import { IconButton } from "../ui/icon-button";
 import { pressAttributes } from "../ui/press-name";
 import { SkeletonFace, SkeletonLine } from "../ui/states";
-import { S } from "../ui/symbol";
+import { Symbol } from "@repo/ui/web/symbol";
 import { Window } from "../ui/window";
 import { ChannelListSkeleton } from "./channel-list-skeleton";
 import {
@@ -156,7 +156,7 @@ function SidebarFrame({ held }: { held: boolean }) {
   const moreState = currentRow === "more" ? "current" : "rest";
   const bell = (
     <IconButton label={SHELL_WORDS.notifications} quietLabel>
-      <S.notifications aria-hidden="true" />
+      <Symbol name="notifications" />
     </IconButton>
   );
   return (
@@ -177,15 +177,15 @@ function SidebarFrame({ held }: { held: boolean }) {
           </div>
           <div className={SIDEBAR_ACTIONS_CLASS}>
             <Button className="fr:flex-1">
-              <S.plus aria-hidden="true" className="fr:size-icon-small" />
+              <Symbol name="plus" size="small" />
               {SHELL_WORDS.new}
             </Button>
             <IconButton label={SHELL_WORDS.search} quietLabel surface="filled">
-              <S.search aria-hidden="true" />
+              <Symbol name="search" />
             </IconButton>
           </div>
         </div>
-        {rows.map(({ key, href, icon: Icon, name, state }) => (
+        {rows.map(({ key, href, icon, name, state }) => (
           <Link
             key={key}
             {...{ [FRAME_ROW_ATTRIBUTE]: key }}
@@ -199,7 +199,7 @@ function SidebarFrame({ held }: { held: boolean }) {
               FOCUS_CLASS,
             )}
           >
-            <Icon aria-hidden="true" className="fr:size-icon fr:shrink-0" />
+            <Symbol name={icon} size="regular" />
             <span className="fr:min-w-0 fr:flex-1 fr:truncate">{name}</span>
           </Link>
         ))}
@@ -212,11 +212,11 @@ function SidebarFrame({ held }: { held: boolean }) {
             "fr:pointer-events-none",
           )}
         >
-          <S.grid className="fr:size-icon fr:shrink-0" />
+          <Symbol name="grid" size="regular" />
           <span className="fr:min-w-0 fr:flex-1 fr:truncate">
             {SHELL_WORDS.more}
           </span>
-          <S.expand className="fr:size-icon-small fr:shrink-0" />
+          <Symbol name="expand" size="small" />
         </div>
         <div className="fr:flex fr:min-h-0 fr:flex-1 fr:flex-col fr:pt-1">
           <div
@@ -248,14 +248,14 @@ function SidebarFrame({ held }: { held: boolean }) {
           </div>
           {bell}
           <IconButton label={SHELL_WORDS.new} quietLabel>
-            <S.plus aria-hidden="true" />
+            <Symbol name="plus" />
           </IconButton>
           <IconButton label={SHELL_WORDS.search} quietLabel>
-            <S.search aria-hidden="true" />
+            <Symbol name="search" />
           </IconButton>
           <span className={RAIL_LINE_CLASS} />
         </div>
-        {rows.map(({ key, href, icon: Icon, name, state }) => (
+        {rows.map(({ key, href, icon, name, state }) => (
           <Link
             key={key}
             {...{ [FRAME_ROW_ATTRIBUTE]: key }}
@@ -270,7 +270,7 @@ function SidebarFrame({ held }: { held: boolean }) {
               FOCUS_CLASS,
             )}
           >
-            <Icon aria-hidden="true" className="fr:size-icon" />
+            <Symbol name={icon} size="regular" />
           </Link>
         ))}
         <div
@@ -282,7 +282,7 @@ function SidebarFrame({ held }: { held: boolean }) {
             "fr:pointer-events-none",
           )}
         >
-          <S.grid className="fr:size-icon" />
+          <Symbol name="grid" size="regular" />
         </div>
         <span className="fr:flex-1" />
         <SkeletonFace />

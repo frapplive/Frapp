@@ -45,7 +45,7 @@ import { Group } from "../ui/row";
 import { SectionHeader } from "../ui/section-header";
 import { AddLine } from "../ui/sortable";
 import { useSortableList } from "../ui/sortable-list";
-import { S } from "../ui/symbol";
+import { Symbol } from "@repo/ui/web/symbol";
 import { errorToast, toast } from "../ui/toast";
 import { MemberRow } from "./member-rows";
 
@@ -273,7 +273,7 @@ export function OrderView({
                   }
                   className={GRIP_CLASS}
                 >
-                  <S.grip aria-hidden="true" className="fr:size-icon-small" />
+                  <Symbol name="grip" size="small" />
                 </button>
               ) : null}
               <SectionHeader
@@ -342,10 +342,7 @@ export function OrderView({
                                 "fr:relative fr:z-sticky",
                               )}
                             >
-                              <S.grip
-                                aria-hidden="true"
-                                className="fr:size-icon-small"
-                              />
+                              <Symbol name="grip" size="small" />
                             </button>
                           ) : undefined
                         }
@@ -395,14 +392,14 @@ function classMenu(
   return [
     {
       label: PLEDGE_CLASS_SETTINGS_COPY.rename,
-      icon: <S.edit aria-hidden="true" />,
+      icon: <Symbol name="edit" />,
       disabled: isOffline,
       onSelect: () => on.rename(entry),
     },
     {
       label: ORDER_VIEW_WORDS.delete(entry.name),
       track: "order-view: delete",
-      icon: <S.delete aria-hidden="true" />,
+      icon: <Symbol name="delete" />,
       danger: true,
       disabled: isOffline,
       onSelect: () => on.remove(entry),

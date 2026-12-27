@@ -14,16 +14,11 @@ import { MoreMenu } from "../ui/menu";
 import { Group, Row } from "../ui/row";
 import { LinkButton, SectionHeader } from "../ui/section-header";
 import { ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
-import { S } from "../ui/symbol";
+import { Symbol } from "@repo/ui/web/symbol";
 import { errorToast, toast } from "../ui/toast";
 import { ConfirmDelete } from "./roles-parts";
 
-const MARK = (
-  <S.email
-    aria-hidden="true"
-    className="fr:size-icon fr:shrink-0 fr:text-text"
-  />
-);
+const MARK = <Symbol name="email" size="regular" className="fr:text-text" />;
 
 /**
  * Contact emails (#8944), in Settings › Account: the email you sign in with
@@ -129,7 +124,7 @@ export function ContactEmails() {
                           ? [
                               {
                                 label: WORDS.contactEmailPrefer,
-                                icon: <S.check aria-hidden="true" />,
+                                icon: <Symbol name="check" />,
                                 disabled: busy,
                                 onSelect: () => preferIt(row.email),
                               },
@@ -139,7 +134,7 @@ export function ContactEmails() {
                           ? [
                               {
                                 label: WORDS.contactEmailRemove,
-                                icon: <S.delete aria-hidden="true" />,
+                                icon: <Symbol name="delete" />,
                                 danger: true,
                                 disabled: busy,
                                 onSelect: () => {

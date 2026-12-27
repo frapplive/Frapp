@@ -35,7 +35,7 @@ import { Group, Row } from "../ui/row";
 import { Screen } from "../ui/screen";
 import { SectionHeader } from "../ui/section-header";
 import { StatusSymbol } from "../ui/status-symbol";
-import { Symbol } from "../ui/symbol";
+import { Symbol } from "@repo/ui/phone/symbol";
 import { errorToast, toast } from "../ui/toast";
 import { SETTINGS_LIST_TITLES } from "./settings-list";
 

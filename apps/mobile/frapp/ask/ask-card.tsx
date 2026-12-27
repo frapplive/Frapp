@@ -55,7 +55,7 @@ import { MoreMenu } from "../ui/menu";
 import { Picker } from "../ui/picker";
 import { useAccent } from "@repo/ui/phone/around";
 import { Choice } from "../ui/segments";
-import { Symbol, type SymbolName } from "../ui/symbol";
+import { Symbol, type SymbolName } from "@repo/ui/phone/symbol";
 import { TaskFace } from "../ui/task-card";
 import { useAskCardForms } from "./ask-card-forms";
 import { ReportAnswerSheet } from "./report-answer-sheet";

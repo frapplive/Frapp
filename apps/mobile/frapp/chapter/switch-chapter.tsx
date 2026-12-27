@@ -8,7 +8,7 @@ import { color } from "@repo/theme/phone";
 import { ChapterMark } from "../shell/chapter-mark";
 import { Group, Row } from "../ui/row";
 import { Sheet } from "../ui/sheet";
-import { Symbol } from "../ui/symbol";
+import { Symbol } from "@repo/ui/phone/symbol";
 import { errorToast } from "../ui/toast";
 
 /**

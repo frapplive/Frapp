@@ -30,7 +30,7 @@ import { usePickerList } from "./picker-opens";
 import { Group } from "./row";
 import { SheetSearch } from "./sheet";
 import { EmptyLine } from "./states";
-import { Symbol } from "./symbol";
+import { Symbol } from "@repo/ui/phone/symbol";
 import { touchReach } from "./touch";
 
 /**

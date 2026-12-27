@@ -11,7 +11,7 @@ import { HoverWord } from "./hover-word";
 import { pressAttributes } from "./press-name";
 import { Group } from "./row";
 import { SkeletonWords } from "./states";
-import { S } from "./symbol";
+import { Symbol } from "@repo/ui/web/symbol";
 
 /** Facts in a box of their own, ruled apart: your Profile's. */
 export function Facts({
@@ -96,10 +96,7 @@ export function FactRow({
           place={place}
           end={
             opens ? (
-              <S.open
-                aria-hidden="true"
-                className="fr:size-icon-small fr:shrink-0 fr:text-text-faint"
-              />
+              <Symbol name="open" size="small" className="fr:text-text-faint" />
             ) : null
           }
         />

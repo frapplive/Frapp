@@ -7,7 +7,7 @@ import {
 import { CONTROL_WORDS, type BlockListStatus } from "@repo/validation";
 import { color, elevation, radius, size, space, text } from "@repo/theme/phone";
 import { Button } from "../ui/button";
-import { Symbol } from "../ui/symbol";
+import { Symbol } from "@repo/ui/phone/symbol";
 import { useConversationRoom } from "./screen-channel";
 
 /**

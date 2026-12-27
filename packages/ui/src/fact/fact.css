@@ -1,7 +1,6 @@
 /* GENERATED from fact.look.ts. Don't edit: npm run looks:write -w packages/ui */
 @layer components {
   .ui-fact-frame {
-    position: relative;
     display: flex;
     flex-direction: column;
     flex-shrink: 0;
@@ -23,7 +22,6 @@
     min-height: var(--fr-spacing-control-small);
   }
   .ui-fact-label {
-    position: relative;
     margin: 0;
     flex-shrink: 0;
     min-width: 0;
@@ -40,7 +38,6 @@
     width: var(--fr-spacing-fact-label-small);
   }
   .ui-fact-beside {
-    position: relative;
     display: flex;
     flex-direction: column;
     flex-shrink: 0;
@@ -53,7 +50,6 @@
     gap: var(--fr-spacing-1_5);
   }
   .ui-fact-value {
-    position: relative;
     margin: 0;
     flex-shrink: 0;
     min-width: 0;

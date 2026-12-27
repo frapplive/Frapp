@@ -19,7 +19,7 @@ import { ChatCard } from "@repo/ui/web/chat-card";
 import { Button } from "../ui/button";
 import { EmojiText } from "../ui/emoji";
 import { CardLine, CardTitle, CardType } from "../ui/message-card";
-import { S } from "../ui/symbol";
+import { Symbol } from "@repo/ui/web/symbol";
 import type { RowKit } from "./row-kit";
 
 /**
@@ -79,7 +79,7 @@ export function FormCard({
       </CardLine>
       {answered ? (
         <CardLine className="fr:mt-1.5 fr:flex fr:items-center fr:gap-1 fr:font-semibold fr:text-text">
-          <S.check aria-hidden="true" className="fr:size-icon-small" />
+          <Symbol name="check" size="small" />
           {MORE_CARD_WORDS.formAnswered}
         </CardLine>
       ) : null}

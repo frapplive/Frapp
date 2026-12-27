@@ -1,3 +1,5 @@
+import { type SymbolName, symbolOf } from "../symbol/symbol.model";
+
 export type Status =
   "done" | "waiting" | "late" | "excused" | "absent" | "duplicate";
 export type StatusGlyphProps = {
@@ -6,24 +8,23 @@ export type StatusGlyphProps = {
   size?: "badge" | "large";
 };
 
-const RING = "M2 12a10 10 0 1 0 20 0a10 10 0 1 0 -20 0z";
-const CLOCK = "M12 6v6l4 2";
-const TWO_RINGS =
-  "M8 9a7 7 0 1 0 14 0a7 7 0 1 0 -14 0zM2 15a7 7 0 1 0 14 0a7 7 0 1 0 -14 0z";
-
 /**
  * Late is the same clock as waiting: the word beside or under it tells them
- * apart. Two of one thing has no ring round it; its circles are the picture.
+ * apart.
  */
 export const STATUSES = {
-  done: { tone: "good", d: `${RING}M16 9l-5.5 5.5L8 12` },
-  waiting: { tone: "late", d: `${RING}${CLOCK}` },
-  late: { tone: "late", d: `${RING}${CLOCK}` },
-  excused: { tone: undefined, d: `${RING}M8 12h8` },
-  absent: { tone: "bad", d: `${RING}M15 9l-6 6M9 9l6 6` },
-  duplicate: { tone: "late", d: TWO_RINGS },
+  done: { tone: "good", symbol: "done" },
+  waiting: { tone: "late", symbol: "waiting" },
+  late: { tone: "late", symbol: "waiting" },
+  excused: { tone: undefined, symbol: "excused" },
+  absent: { tone: "bad", symbol: "absent" },
+  duplicate: { tone: "late", symbol: "possibleDuplicate" },
 } as const satisfies Record<
   Status,
-  { tone: "good" | "late" | "bad" | undefined; d: string }
+  { tone: "good" | "late" | "bad" | undefined; symbol: SymbolName }
 >;
-export const STATUS_BOX = "0 0 24 24";
+
+export const statusOf = (status: Status) => {
+  const { tone, symbol } = STATUSES[status];
+  return { tone, line: symbolOf({ name: symbol }) };
+};

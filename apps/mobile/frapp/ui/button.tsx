@@ -20,7 +20,7 @@ import { holdHoverWord, useHoverWord } from "./hover-word";
 import { useOnHouse } from "./on-house";
 import { pressState, pressTag } from "./press-name";
 import { useAccent } from "@repo/ui/phone/around";
-import { Symbol, type SymbolName } from "./symbol";
+import { Symbol, type SymbolName } from "@repo/ui/phone/symbol";
 import { touchReach } from "./touch";
 
 type ButtonVariant =

@@ -15,7 +15,7 @@ import { emojiText } from "../ui/emoji";
 import { Face } from "../ui/face";
 import { Sheet, SheetSearch } from "../ui/sheet";
 import { EmptyLine, ErrorCard } from "../ui/states";
-import { Symbol } from "../ui/symbol";
+import { Symbol } from "@repo/ui/phone/symbol";
 
 /**
  * Forward to, on the phone (#7028; web's `forward-picker.tsx`, #6524;

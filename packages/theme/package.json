@@ -22,6 +22,7 @@
     "./nav-glyphs": "./src/nav-glyphs.ts",
     "./crest": "./src/crest.ts",
     "./symbols": "./src/symbols.ts",
+    "./symbol-paths": "./src/symbol-paths.ts",
     "./drawing": "./src/art/draw.ts",
     "./empty-art": "./src/art/empty/index.ts",
     "./pictures": "./src/art/pictures/index.ts"
@@ -31,7 +32,8 @@
     "check-types": "tsc --noEmit",
     "test": "vitest run",
     "test:cov": "vitest run --coverage",
-    "tokens:write": "UPDATE_FRAPP_CSS=1 vitest run src/tokens.spec.ts"
+    "tokens:write": "UPDATE_FRAPP_CSS=1 vitest run src/tokens.spec.ts",
+    "symbols:write": "UPDATE_SYMBOLS=1 vitest run src/symbol-paths.spec.ts"
   },
   "dependencies": {
     "@repo/color": "*"
@@ -55,6 +57,7 @@
     "@repo/validation": "*",
     "@tailwindcss/postcss": "^4.3.5",
     "@types/node": "^26.6.12",
+    "lucide-react": "^1.94.0",
     "postcss": "^8.5.32",
     "react-native-web": "~0.21.0",
     "tailwindcss": "^4.3.3",

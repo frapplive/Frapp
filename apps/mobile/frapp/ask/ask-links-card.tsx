@@ -26,7 +26,7 @@ import { EdgeTaken } from "../ui/edge";
 import { MoreMenu, type MenuEntry } from "../ui/menu";
 import { pressTag } from "../ui/press-name";
 import { Group, Row } from "../ui/row";
-import { Symbol } from "../ui/symbol";
+import { Symbol } from "@repo/ui/phone/symbol";
 import { toast } from "../ui/toast";
 import { touchReach } from "../ui/touch";
 import { AskLinkSymbol } from "./ask-link";

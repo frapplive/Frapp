@@ -8,7 +8,7 @@ import {
 } from "@repo/validation";
 import { Button } from "../ui/button";
 import { type ActionFailure, useFailureToast } from "../ui/failure-toast";
-import { S } from "../ui/symbol";
+import { Symbol } from "@repo/ui/web/symbol";
 import { GateFrame } from "./gate-frame";
 import { useLeaveAccount } from "./use-leave-account";
 
@@ -55,7 +55,7 @@ export function NoAccessPage({
       </header>
       <div className="fr:flex fr:items-center fr:justify-end fr:gap-2">
         <Button pending={leave.leaving === "sign-out"} onClick={signOut}>
-          <S.leave aria-hidden="true" className="fr:size-icon-small" />
+          <Symbol name="leave" size="small" />
           {SHELL_WORDS.signOut}
         </Button>
         <Button

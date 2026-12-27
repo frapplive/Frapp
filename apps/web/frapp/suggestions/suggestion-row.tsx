@@ -14,7 +14,7 @@ import { cn } from "../ui/cn";
 import { EmojiText } from "../ui/emoji";
 import type { MenuEntry } from "../ui/menu";
 import { Row } from "../ui/row";
-import { S } from "../ui/symbol";
+import { Symbol } from "@repo/ui/web/symbol";
 import { FrappFace, StateSymbol, UpvoterFaces, UpvoteTile } from "./parts";
 
 /**
@@ -46,7 +46,7 @@ export function SuggestionRow({
         !tight && "fr:w-10",
       )}
     >
-      <S.thread className="fr:size-icon-small fr:shrink-0" />
+      <Symbol name="thread" size="small" />
       {card.comments.toLocaleString("en-US")}
     </span>
   );

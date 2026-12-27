@@ -21,7 +21,7 @@ import { AtInset } from "../ui/edge";
 import { pressTag } from "../ui/press-name";
 import { LinkButton } from "../ui/section-header";
 import { ErrorCard, Skeleton, SkeletonLine } from "../ui/states";
-import { Symbol } from "../ui/symbol";
+import { Symbol } from "@repo/ui/phone/symbol";
 import { errorToast } from "../ui/toast";
 import { touchReach } from "../ui/touch";
 import { resourceAccessPath } from "../shell/places";

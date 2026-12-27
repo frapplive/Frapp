@@ -22,12 +22,12 @@ import { growField } from "../ui/grow-field";
 import { MoreMenu, type MenuEntry } from "../ui/menu";
 import { LinkButton } from "../ui/section-header";
 import { SendButton } from "../ui/send-button";
-import { S } from "../ui/symbol";
+import { Symbol } from "@repo/ui/web/symbol";
 import { failed } from "./failed";
 
 const NOTE_ACTION_ICONS: Record<RushNoteAction["action"], ReactNode> = {
-  edit: <S.edit />,
-  delete: <S.delete />,
+  edit: <Symbol name="edit" />,
+  delete: <Symbol name="delete" />,
 };
 
 /** What members wrote about them, the newest last, beside where one writes. */

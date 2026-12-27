@@ -51,7 +51,7 @@ import {
 } from "../ui/menu-rows";
 import { pressTag } from "../ui/press-name";
 import { useAccent, useUi } from "@repo/ui/phone/around";
-import { Symbol, type SymbolName } from "../ui/symbol";
+import { Symbol, type SymbolName } from "@repo/ui/phone/symbol";
 import { HELD_AIR, HELD_GAP, heldPlace } from "./held-place";
 import { useConversationRoom } from "./screen-channel";
 

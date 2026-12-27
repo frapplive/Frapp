@@ -50,7 +50,7 @@ import { errorToast, tellAs, toast } from "../ui/toast";
 import { ViewWord } from "../ui/view-word";
 import { useLogHours } from "./log-hours-dialog";
 import { StudyList } from "./study-list";
-import { S } from "../ui/symbol";
+import { Symbol } from "@repo/ui/web/symbol";
 
 const tell = tellAs("hours-page: study line");
 
@@ -287,7 +287,7 @@ function useEntryActions(
   if (entry.proofPath) {
     entries.push({
       label: WORDS.viewProof,
-      icon: <S.document />,
+      icon: <Symbol name="document" />,
       onSelect: viewProof,
     });
   }
@@ -295,7 +295,7 @@ function useEntryActions(
     if (entries.length > 0) entries.push("separator");
     entries.push({
       label: WORDS.withdraw,
-      icon: <S.delete />,
+      icon: <Symbol name="delete" />,
       danger: true,
       onSelect: () => setAsking(true),
     });
@@ -424,7 +424,7 @@ export function ServiceEntryPane({
                   </button>
                 )}
               >
-                <S.open aria-hidden="true" className="fr:size-icon-small" />
+                <Symbol name="open" size="small" />
               </PlateRow>
             ) : null}
           </Plate>

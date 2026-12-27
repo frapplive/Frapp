@@ -1,7 +1,7 @@
 import { StyleSheet } from "react-native";
 import { color, radius, size } from "@repo/theme/phone";
 import { HoverWord } from "./hover-word";
-import { Symbol, type SymbolName } from "./symbol";
+import { Symbol, type SymbolName } from "@repo/ui/phone/symbol";
 
 /**
  * A fact about a setting as a small symbol beside it, its words on a tap

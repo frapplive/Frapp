@@ -32,7 +32,7 @@ import { Button } from "../ui/button";
 import { HeaderMarks, useHeaderHostsMarks } from "../ui/header-marks";
 import { useAccent } from "@repo/ui/phone/around";
 import { StatusMark } from "../ui/status-mark";
-import { Symbol, type SymbolName } from "../ui/symbol";
+import { Symbol, type SymbolName } from "@repo/ui/phone/symbol";
 import { eventPath, minutesPath, SHELL_PATHS } from "./places";
 import { PresidencyClaimSheet } from "./presidency-claim";
 import { RolePreviewBar } from "./role-preview-bar";

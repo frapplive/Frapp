@@ -44,7 +44,7 @@ import { Group, Row } from "../ui/row";
 import { SectionHeader } from "../ui/section-header";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { StatusSymbol } from "../ui/status-symbol";
-import { S } from "../ui/symbol";
+import { Symbol } from "@repo/ui/web/symbol";
 import { errorToast, tellAs } from "../ui/toast";
 import { CouncilCheckInButton } from "./event-check-in";
 import { MemberMark } from "./recruitment-tables";
@@ -121,19 +121,19 @@ export function CouncilEventPane({
       ? [
           {
             label: WORDS.download,
-            icon: <S.download />,
+            icon: <Symbol name="download" />,
             onSelect: download,
           },
         ]
       : [];
   const more: MenuEntry[] = manage
     ? [
-        { label: WORDS.edit, icon: <S.edit />, onSelect: onEdit },
+        { label: WORDS.edit, icon: <Symbol name="edit" />, onSelect: onEdit },
         ...downloads,
         "separator",
         {
           label: WORDS.delete,
-          icon: <S.delete />,
+          icon: <Symbol name="delete" />,
           danger: true,
           onSelect: () => setDeleting(true),
         },
@@ -156,7 +156,7 @@ export function CouncilEventPane({
           ) : names && event.people > 0 ? (
             <Button
               variant="main"
-              glyph={<S.download aria-hidden="true" />}
+              glyph={<Symbol name="download" />}
               pending={actions.downloading}
               onClick={download}
             >
@@ -477,7 +477,7 @@ function PersonRow({
     ? [
         {
           label: WORDS.removeName,
-          icon: <S.close />,
+          icon: <Symbol name="close" />,
           danger: true,
           onSelect: onRemove,
         },

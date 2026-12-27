@@ -22,7 +22,7 @@ import { lastYearFormPath } from "../tasks/task-paths";
 import type { MenuEntry } from "../ui/menu";
 import { Pane, PaneBody } from "../ui/pane";
 import { Skeleton, SkeletonLine, SkeletonRow } from "../ui/states";
-import { S } from "../ui/symbol";
+import { Symbol } from "@repo/ui/web/symbol";
 import { PressedTask } from "../ui/task-card";
 import { errorToast, toast } from "../ui/toast";
 
@@ -58,20 +58,25 @@ export function LastYearCard({
               row.what === "event"
                 ? LAST_YEAR_COPY.addEvent
                 : LAST_YEAR_COPY.createTask,
-            icon: row.what === "event" ? <S.calendar /> : <S.plus />,
+            icon:
+              row.what === "event" ? (
+                <Symbol name="calendar" />
+              ) : (
+                <Symbol name="plus" />
+              ),
             onSelect: () => router.push(form),
           },
         ]
       : []),
     {
       label: LAST_YEAR_COPY.alreadyDoing,
-      icon: <S.check />,
+      icon: <Symbol name="check" />,
       disabled: decide.pending !== null,
       onSelect: () => void say(decide.alreadyPlanned(row.suggestionId)),
     },
     {
       label: LAST_YEAR_COPY.dismiss,
-      icon: <S.close />,
+      icon: <Symbol name="close" />,
       disabled: decide.pending !== null,
       onSelect: () => void say(decide.notThisYear(row.suggestionId)),
     },
@@ -79,7 +84,7 @@ export function LastYearCard({
   return (
     <PressedTask
       track="Tasks last year"
-      icon={S.history}
+      icon={"history"}
       title={row.title}
       line={row.meta}
       href={form ?? undefined}

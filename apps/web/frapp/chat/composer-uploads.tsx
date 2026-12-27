@@ -4,15 +4,12 @@ import { formatTimer } from "@repo/formatting";
 import { COMPOSER_WORDS } from "@repo/validation";
 import { composerAnatomy } from "@repo/theme/tokens";
 import { cn } from "../ui/cn";
-import { COMPOSER_GLYPH } from "../ui/composer-glyphs";
 import { FOCUS_CLASS, REACH_CLASS } from "../ui/focus";
 import { pressAttributes } from "../ui/press-name";
 import { ProgressRing } from "@repo/ui/web/progress";
-import { S } from "../ui/symbol";
+import { Symbol } from "@repo/ui/web/symbol";
 import { VideoLength } from "../ui/video-length";
 import type { StagedFile } from "./staged-files";
-
-const RemoveGlyph = COMPOSER_GLYPH[composerAnatomy.glyph.remove];
 
 /**
  * What a tile draws: a photo or file staged in a chat's composer, or a
@@ -115,10 +112,7 @@ function UploadTile({
           />
         ) : (
           <span className="fr:flex fr:size-full fr:flex-col fr:items-center fr:justify-center fr:gap-1 fr:px-1.5 fr:text-small fr:text-text-muted">
-            <S.attachment
-              aria-hidden="true"
-              className="fr:size-icon-small fr:shrink-0"
-            />
+            <Symbol name="attachment" size="small" />
             <span className="fr:w-full fr:truncate fr:text-center">
               {uploading
                 ? COMPOSER_WORDS.uploading(file.filename)
@@ -150,7 +144,7 @@ function UploadTile({
                 FOCUS_CLASS,
               )}
             >
-              <S.retry aria-hidden="true" className="fr:size-icon" />
+              <Symbol name="retry" size="regular" />
             </button>
           ) : null}
         </span>
@@ -194,7 +188,7 @@ export function PictureRemove({
         FOCUS_CLASS,
       )}
     >
-      <RemoveGlyph aria-hidden="true" className="fr:size-icon-small" />
+      <Symbol name={composerAnatomy.glyph.remove} size="small" />
     </button>
   );
 }

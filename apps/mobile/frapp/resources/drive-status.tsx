@@ -23,7 +23,7 @@ import { useShellNav } from "../shell/use-shell-nav";
 import { color, size, space, text } from "@repo/theme/phone";
 import { Button } from "../ui/button";
 import { useFailureToast } from "../ui/failure-toast";
-import { Symbol } from "../ui/symbol";
+import { Symbol } from "@repo/ui/phone/symbol";
 import { touchReach } from "../ui/touch";
 import { Dialog } from "../ui/dialog";
 import { Field, TextField } from "../ui/field";

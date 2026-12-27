@@ -2,7 +2,7 @@ import { OWN_PROFILE_WORDS as WORDS } from "@repo/hooks/own-profile";
 import { color } from "@repo/theme/phone";
 import { Group, Row } from "../ui/row";
 import { Sheet } from "../ui/sheet";
-import { Symbol } from "../ui/symbol";
+import { Symbol } from "@repo/ui/phone/symbol";
 
 /**
  * Every role you hold, from your Profile's Roles row (Paul, 2026-12-14:

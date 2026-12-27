@@ -14,7 +14,7 @@ import { Take } from "@repo/ui/phone/take";
 import { Menu, type MenuEntry, useMenu } from "../ui/menu";
 import { pressTag } from "../ui/press-name";
 import { EmptyLine } from "../ui/states";
-import { Symbol, type SymbolName } from "../ui/symbol";
+import { Symbol, type SymbolName } from "@repo/ui/phone/symbol";
 import { TaskStack } from "../ui/task-card";
 
 /** An answer's symbol, in the menu that changes it. */

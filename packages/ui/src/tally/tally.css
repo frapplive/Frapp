@@ -1,7 +1,6 @@
 /* GENERATED from tally.look.ts. Don't edit: npm run looks:write -w packages/ui */
 @layer components {
   .ui-tally-frame {
-    position: relative;
     display: flex;
     flex-direction: column;
     flex-shrink: 0;
@@ -15,7 +14,6 @@
     box-shadow: var(--fr-shadow-paper);
   }
   .ui-tally-stub {
-    position: relative;
     display: flex;
     flex-direction: column;
     flex-shrink: 0;
@@ -58,7 +56,6 @@
     background-color: var(--fr-color-ticket-stub-green);
   }
   .ui-tally-figure {
-    position: relative;
     margin: 0;
     flex-shrink: 0;
     min-width: 0;
@@ -72,7 +69,6 @@
     color: var(--fr-color-paper-ink);
   }
   .ui-tally-unit {
-    position: relative;
     margin: 0;
     flex-shrink: 0;
     min-width: 0;
@@ -87,7 +83,6 @@
     color: var(--fr-color-paper-ink);
   }
   .ui-tally-rest {
-    position: relative;
     display: flex;
     flex-direction: column;
     flex-shrink: 0;
@@ -130,7 +125,6 @@
     background-image: var(--fr-background-image-paper-ticket-green);
   }
   .ui-tally-name {
-    position: relative;
     margin: 0;
     flex-shrink: 0;
     min-width: 0;
@@ -144,7 +138,6 @@
     color: var(--fr-color-paper-ink-light);
   }
   .ui-tally-line {
-    position: relative;
     margin: 0;
     flex-shrink: 0;
     min-width: 0;
@@ -157,7 +150,6 @@
     color: var(--fr-color-paper-ink-light);
   }
   .ui-tally-tile {
-    position: relative;
     display: flex;
     flex-direction: column;
     flex-shrink: 0;
@@ -169,7 +161,6 @@
     box-shadow: var(--fr-shadow-paper);
   }
   .ui-tally-top {
-    position: relative;
     display: flex;
     flex-direction: column;
     flex-shrink: 0;
@@ -211,7 +202,6 @@
     background-color: var(--fr-color-ticket-stub-green);
   }
   .ui-tally-count {
-    position: relative;
     margin: 0;
     flex-shrink: 0;
     min-width: 0;
@@ -225,7 +215,6 @@
     color: var(--fr-color-paper-ink);
   }
   .ui-tally-under {
-    position: relative;
     display: flex;
     flex-direction: column;
     flex-shrink: 0;
@@ -270,7 +259,6 @@
     background-image: var(--fr-background-image-paper-ticket-green);
   }
   .ui-tally-says {
-    position: relative;
     margin: 0;
     flex-shrink: 0;
     min-width: 0;
@@ -284,7 +272,6 @@
     color: var(--fr-color-paper-ink-light);
   }
   .ui-tally-bar {
-    position: relative;
     display: flex;
     flex-direction: column;
     flex-shrink: 0;
@@ -298,7 +285,6 @@
     overflow: hidden;
   }
   .ui-tally-done {
-    position: relative;
     display: flex;
     flex-direction: column;
     flex-shrink: 0;

@@ -9,7 +9,7 @@ import { BAR_EDGE } from "../ui/bar-move";
 import { IconButton } from "../ui/button";
 import { useFailureToast } from "../ui/failure-toast";
 import { pressState, pressTag } from "../ui/press-name";
-import { Symbol, type SymbolName } from "../ui/symbol";
+import { Symbol, type SymbolName } from "@repo/ui/phone/symbol";
 import { toast } from "../ui/toast";
 import { useSettledAccounts } from "./signed-in-memory";
 

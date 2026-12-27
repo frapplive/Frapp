@@ -46,7 +46,7 @@ import { useCopyEmails } from "../ui/copy-emails";
 import { Dialog } from "../ui/dialog";
 import { EmptyPlace } from "../ui/empty-place";
 import { MoreMenu, type MenuEntry } from "../ui/menu";
-import type { SymbolName } from "../ui/symbol";
+import type { SymbolName } from "@repo/ui/phone/symbol";
 import { PickerList } from "../ui/picker";
 import { Group, Row } from "../ui/row";
 import { useOpenedAgain } from "../ui/opened-again";

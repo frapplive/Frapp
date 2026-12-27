@@ -9,7 +9,7 @@ import { FOCUS_INSIDE_CLASS } from "../ui/focus";
 import { ContextMenu, type MenuEntry } from "../ui/menu";
 import { pressAttributes } from "../ui/press-name";
 import { ProgressRing } from "@repo/ui/web/progress";
-import { S } from "../ui/symbol";
+import { Symbol } from "@repo/ui/web/symbol";
 import { tellNoticeAs } from "../ui/toast";
 import { HomePlace } from "./home-place";
 import { PAGE_PATHS } from "./pages";
@@ -21,7 +21,7 @@ export function useHideSetupEntry(): MenuEntry {
   const hide = useHideSetup(sayHide);
   return {
     label: SETUP_CHECKLIST_WORDS.hide,
-    icon: <S.hide />,
+    icon: <Symbol name="hide" />,
     onSelect: hide,
   };
 }

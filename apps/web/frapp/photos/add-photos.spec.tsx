@@ -148,7 +148,7 @@ describe("Add photos (#7694)", () => {
       "pictures",
     ]);
     expect(
-      rows.map((row) => row.querySelector(".lucide-lock") !== null),
+      rows.map((row) => row.querySelector("[data-symbol=lock]") !== null),
     ).toEqual([true, false, false]);
   });
 
@@ -300,7 +300,7 @@ describe("who will see photos from a locked channel", () => {
     draw();
     await pickChannelPhoto("Photo 1 of 2", "exec");
     const lock = () =>
-      screen.getByRole("status").querySelector(".lucide-lock") !== null;
+      screen.getByRole("status").querySelector("[data-symbol=lock]") !== null;
     expect(lock()).toBe(false);
     await userEvent.click(screen.getByRole("radio", { name: "Upload" }));
     expect(audience()).toBe("Only people in exec will see this album.");

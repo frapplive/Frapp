@@ -37,7 +37,6 @@ import { ContextMenu } from "../ui/menu";
 import { PAPER_CLASS, PAPER_CURRENT_CLASS } from "../ui/paper";
 import { LinkButton, SectionHeader } from "../ui/section-header";
 import { EmptyLine } from "../ui/states";
-import { S } from "../ui/symbol";
 import { PressedTask, TaskFace, TaskStack } from "../ui/task-card";
 import { tellNoticeAs } from "../ui/toast";
 import { useCalendarMoves } from "./calendar-moves";
@@ -117,7 +116,7 @@ function DayTask({ row, box }: { row: TaskRow; box: PaperBox | null }) {
       line={row.meta}
       late={row.late && !box?.done}
       box={box ?? ("box" in stub ? stub.box : null)}
-      icon={S.people}
+      icon={"people"}
       lead={
         person && others.length === 0 ? <TaskFace userId={person} /> : undefined
       }
@@ -185,7 +184,7 @@ function Day({
           title={CALENDAR_WORDS.overdue(overdue.count)}
           line={overdue.line}
           late
-          icon={S.task}
+          icon={"task"}
           onOpen={() => go.open(calendarTasksPath(overdue.whose))}
         />
       ) : null}

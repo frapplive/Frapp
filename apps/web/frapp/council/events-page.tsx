@@ -42,7 +42,7 @@ import { Group, Row } from "../ui/row";
 import { SectionHeader } from "../ui/section-header";
 import { ViewSwitch } from "../ui/segments";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
-import { S } from "../ui/symbol";
+import { Symbol } from "@repo/ui/web/symbol";
 import { CouncilEventFormPane } from "./event-form-pane";
 import { CouncilEventChapterPane, CouncilEventPane } from "./event-page";
 
@@ -174,7 +174,7 @@ function CalendarPane({
             return (
               <Row
                 key={event.id}
-                lead={<S.calendar aria-hidden="true" />}
+                lead={<Symbol name="calendar" />}
                 title={event.name}
                 meta={councilEventWhen(event.starts_at, now)}
                 track="council calendar: event"

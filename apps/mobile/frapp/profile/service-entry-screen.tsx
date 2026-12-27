@@ -36,7 +36,7 @@ import { type MenuEntry } from "../ui/menu";
 import { Plate, PlateRow } from "../ui/plate";
 import { Screen } from "../ui/screen";
 import { EmptyLine, Skeleton, SkeletonTicket } from "../ui/states";
-import { Symbol } from "../ui/symbol";
+import { Symbol } from "@repo/ui/phone/symbol";
 import { errorToast, toast } from "../ui/toast";
 import { useLogHoursSheet } from "./log-hours-sheet";
 

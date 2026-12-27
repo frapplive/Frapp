@@ -24,7 +24,7 @@ import { MeetingStack, PressedMeeting } from "../ui/day-ticket";
 import { AtInset } from "../ui/edge";
 import { Group, Row } from "../ui/row";
 import { SectionHeader } from "../ui/section-header";
-import { Symbol } from "../ui/symbol";
+import { Symbol } from "@repo/ui/phone/symbol";
 import { PressedTask, TaskStack } from "../ui/task-card";
 import { tellNoticeAs } from "../ui/toast";
 import { CutSection } from "./cut-section";

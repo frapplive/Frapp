@@ -4,7 +4,7 @@ import { color } from "@repo/theme/phone";
 import { PICKER_SEARCH_PAST, PickOne, type PickerOption } from "./picker";
 import { usePickerList } from "./picker-opens";
 import { Row } from "./row";
-import { Symbol } from "./symbol";
+import { Symbol } from "@repo/ui/phone/symbol";
 
 type PickerRowProps<T extends string> = Pick<
   ComponentProps<typeof Row>,

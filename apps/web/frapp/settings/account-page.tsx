@@ -32,7 +32,7 @@ import { Group, Row } from "../ui/row";
 import { SectionHeader } from "../ui/section-header";
 import { ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { StatusSymbol } from "../ui/status-symbol";
-import { S } from "../ui/symbol";
+import { Symbol } from "@repo/ui/web/symbol";
 import { errorToast, toast } from "../ui/toast";
 import { ContactEmails } from "./contact-email";
 import { CouncilEmailSwitch } from "./council-email";
@@ -78,12 +78,7 @@ export function AccountPage() {
 }
 
 const MARKS: Readonly<Record<SignInMethodKey, ReactNode>> = {
-  email: (
-    <S.email
-      aria-hidden="true"
-      className="fr:size-icon fr:shrink-0 fr:text-text"
-    />
-  ),
+  email: <Symbol name="email" size="regular" className="fr:text-text" />,
   google: <BrandMark name="google" />,
   apple: <BrandMark name="apple" />,
 };
@@ -224,7 +219,7 @@ function SignInMethods() {
                     entries={[
                       {
                         label: SIGN_IN_LINK_COPY.unlink,
-                        icon: <S.unlink aria-hidden="true" />,
+                        icon: <Symbol name="unlink" />,
                         danger: true,
                         disabled: busy !== null,
                         onSelect: () => {

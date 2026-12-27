@@ -17,7 +17,7 @@ import { FORM_TITLE_CLASS, FormPane, useFocusFirst } from "../ui/form-pane";
 import { growField } from "../ui/grow-field";
 import { Group } from "../ui/row";
 import { SectionHeader } from "../ui/section-header";
-import { S } from "../ui/symbol";
+import { Symbol } from "@repo/ui/web/symbol";
 import { useUnsavedGuard } from "../ui/unsaved-guard";
 import { SuggestionMatchRow } from "./suggestion-row";
 
@@ -108,10 +108,7 @@ export function SuggestionFormPane({
             onChange={(event) => form.set({ details: event.target.value })}
           />
           <p className="fr:m-0 fr:flex fr:gap-2.5 fr:text-small fr:text-text-muted">
-            <S.people
-              aria-hidden="true"
-              className="fr:size-icon-small fr:shrink-0"
-            />
+            <Symbol name="people" size="small" />
             <span>
               {WORDS.readBy}
               <br />

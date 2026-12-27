@@ -18,7 +18,7 @@ import {
   text,
 } from "@repo/theme/phone";
 import { pressTag } from "./press-name";
-import { Symbol, type SymbolName } from "./symbol";
+import { Symbol, type SymbolName } from "@repo/ui/phone/symbol";
 
 /**
  * One row of a menu, or the line between two groups: the same shape as

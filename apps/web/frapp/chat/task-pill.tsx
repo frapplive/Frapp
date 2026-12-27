@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { taskMentionShown, useNowDate, useTaskMention } from "@repo/hooks";
 import { taskPagePath } from "../tasks/task-paths";
-import { S } from "../ui/symbol";
+import { Symbol } from "@repo/ui/web/symbol";
 import { useOpaqueFill } from "./on-accent";
 import { cn } from "../ui/cn";
 import { FOCUS_CLASS } from "../ui/focus";
@@ -25,9 +25,10 @@ export function TaskPill({ taskId }: { taskId: string }) {
   const opaque = useOpaqueFill();
   const body = (
     <>
-      <S.done
-        aria-hidden="true"
-        className="fr:mr-1 fr:inline fr:size-icon-small fr:shrink-0 fr:align-text-bottom"
+      <Symbol
+        name="done"
+        size="small"
+        className="fr:mr-1 fr:inline fr:align-text-bottom"
       />
       <span>{shown.title}</span>
       {shown.facts.map((fact) => (

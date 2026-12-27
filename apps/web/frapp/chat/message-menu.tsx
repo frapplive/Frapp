@@ -20,7 +20,7 @@ import { timing } from "@repo/theme/tokens";
 import { desktopBridge, type DesktopBridge } from "@/lib/desktop/bridge";
 import { canCopyImages, copyImage } from "../ui/copy-image";
 import { moreEntry, type MenuEntry } from "../ui/menu";
-import { S } from "../ui/symbol";
+import { Symbol } from "@repo/ui/web/symbol";
 import { remindEntry } from "./remind-entry";
 
 /** What the menu on one message may offer, and what each row does. */
@@ -179,30 +179,30 @@ export function messageMenu(input: MessageMenuInput): MenuEntry[] {
       case "edit":
         return {
           label,
-          icon: <S.edit />,
+          icon: <Symbol name="edit" />,
           onSelect: on.edit,
           movesFocus: true,
         };
       case "reply":
         return {
           label,
-          icon: <S.reply />,
+          icon: <Symbol name="reply" />,
           onSelect: on.reply,
           movesFocus: true,
         };
       case "replyInThread":
         return {
           label,
-          icon: <S.thread />,
+          icon: <Symbol name="thread" />,
           onSelect: on.thread,
           movesFocus: true,
         };
       case "copyText":
-        return { label, icon: <S.copy />, onSelect: on.copyText };
+        return { label, icon: <Symbol name="copy" />, onSelect: on.copyText };
       case "copyImage":
         return {
           label,
-          icon: <S.copy />,
+          icon: <Symbol name="copy" />,
           onSelect: () => {
             if (photo) void copyImage(photo.url);
           },
@@ -211,59 +211,79 @@ export function messageMenu(input: MessageMenuInput): MenuEntry[] {
         return {
           label: savePhotosLabel({ app: "web" }, photos.length),
           track: "message-menu: save photos label",
-          icon: <S.download />,
+          icon: <Symbol name="download" />,
           onSelect: () => downloadPhotos(photos, input.sentAt ?? null),
         };
       // R6Cards draws no control on the card, so closing a poll sits with
       // the rest in More (R6Menu), first, as the one thing done to the card.
       case "closePoll":
-        return { label, icon: <S.lock />, onSelect: on.closePoll };
+        return { label, icon: <Symbol name="lock" />, onSelect: on.closePoll };
       case "closeSignup":
       case "closeForm":
       case "closeFindTime":
-        return { label, icon: <S.lock />, onSelect: on.closeCard ?? noop };
+        return {
+          label,
+          icon: <Symbol name="lock" />,
+          onSelect: on.closeCard ?? noop,
+        };
       case "flag":
         return flagEntry(input);
       case "mention":
-        return { label, icon: <S.mention />, onSelect: on.mention ?? noop };
+        return {
+          label,
+          icon: <Symbol name="mention" />,
+          onSelect: on.mention ?? noop,
+        };
       case "favoriteGif":
         return {
           label,
-          icon: <S.star />,
+          icon: <Symbol name="star" />,
           onSelect: on.toggleGifFavorite ?? noop,
         };
       case "unfavoriteGif":
         return {
           label,
-          icon: <S.unstar />,
+          icon: <Symbol name="unstar" />,
           onSelect: on.toggleGifFavorite ?? noop,
         };
       case "removePreview":
         return {
           label,
-          icon: <S.unlink />,
+          icon: <Symbol name="unlink" />,
           onSelect: on.removePreview ?? noop,
         };
       case "timeOut":
-        return { label, icon: <S.timeOut />, onSelect: on.timeOut ?? noop };
+        return {
+          label,
+          icon: <Symbol name="timeOut" />,
+          onSelect: on.timeOut ?? noop,
+        };
       case "mute":
         return {
           label,
-          icon: <S.mute />,
+          icon: <Symbol name="mute" />,
           onSelect: on.mute ?? noop,
         };
       case "block":
         return {
           label: blockActionLabel(input.blockName ?? null),
           track: "message-menu: block action label",
-          icon: <S.block />,
+          icon: <Symbol name="block" />,
           onSelect: on.block ?? noop,
           danger: isDangerRow(id),
         };
       case "pin":
-        return { label, icon: <S.pin />, onSelect: on.togglePinned };
+        return {
+          label,
+          icon: <Symbol name="pin" />,
+          onSelect: on.togglePinned,
+        };
       case "unpin":
-        return { label, icon: <S.unpin />, onSelect: on.togglePinned };
+        return {
+          label,
+          icon: <Symbol name="unpin" />,
+          onSelect: on.togglePinned,
+        };
       case "remindMe":
         return remindEntry({
           label,
@@ -273,21 +293,25 @@ export function messageMenu(input: MessageMenuInput): MenuEntry[] {
       case "addToAgenda":
         return {
           label,
-          icon: <S.addToAgenda />,
+          icon: <Symbol name="addToAgenda" />,
           onSelect: on.addToAgenda ?? noop,
         };
       case "markUnread":
-        return { label, icon: <S.email />, onSelect: on.markUnread };
+        return {
+          label,
+          icon: <Symbol name="email" />,
+          onSelect: on.markUnread,
+        };
       case "forward":
-        return { label, icon: <S.forward />, onSelect: on.forward };
+        return { label, icon: <Symbol name="forward" />, onSelect: on.forward };
       case "copyLink":
-        return { label, icon: <S.link />, onSelect: on.copyLink };
+        return { label, icon: <Symbol name="link" />, onSelect: on.copyLink };
       case "report":
-        return { label, icon: <S.report />, onSelect: on.report };
+        return { label, icon: <Symbol name="report" />, onSelect: on.report };
       case "delete":
         return {
           label,
-          icon: <S.delete />,
+          icon: <Symbol name="delete" />,
           onSelect: on.delete,
           danger: isDangerRow(id),
         };
@@ -320,7 +344,12 @@ function flagEntry(input: MessageMenuInput): MenuEntry {
                 ? MESSAGE_MENU_WORDS.removeFlag
                 : choice.label,
             track: "message-menu: remove flag",
-            icon: choice.kind === "remove" ? <S.close /> : <S.tag />,
+            icon:
+              choice.kind === "remove" ? (
+                <Symbol name="close" />
+              ) : (
+                <Symbol name="tag" />
+              ),
             checked: choice.kind === "flag" ? choice.checked : undefined,
             onSelect: () => pick(flagPicked(current, choice)),
           },
@@ -328,7 +357,7 @@ function flagEntry(input: MessageMenuInput): MenuEntry {
   return {
     label: MESSAGE_MENU_WORDS.flag,
     // Report has the flag glyph, as today's menus give it.
-    icon: <S.tag />,
+    icon: <Symbol name="tag" />,
     onSelect: noop,
     submenu: choices,
   };

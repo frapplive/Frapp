@@ -2,12 +2,10 @@
 
 import type { ComposerQuote as Quote } from "@repo/chat-core/composer-quote";
 import { composerAnatomy } from "@repo/theme/tokens";
-import { COMPOSER_GLYPH } from "../ui/composer-glyphs";
 import { EmojiText } from "../ui/emoji";
 import { Face } from "../ui/face";
 import { IconButton } from "../ui/icon-button";
-
-const RemoveGlyph = COMPOSER_GLYPH[composerAnatomy.glyph.remove];
+import { Symbol } from "@repo/ui/web/symbol";
 
 /**
  * The message being replied to, changed or forwarded, or the answer being
@@ -77,7 +75,7 @@ export function ComposerQuote({
         aria-disabled={waits || undefined}
         onClick={onRemove}
       >
-        <RemoveGlyph aria-hidden="true" />
+        <Symbol name={composerAnatomy.glyph.remove} />
       </IconButton>
     </div>
   );
