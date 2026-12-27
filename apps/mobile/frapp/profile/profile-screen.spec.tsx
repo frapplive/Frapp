@@ -679,11 +679,16 @@ describe("Edit profile on the phone", () => {
   it("draws a name the chapter set as a fact with a lock, not a greyed field (#7898 row 11)", async () => {
     state.me = { ...MAYA, display_name_locked: true };
     await draw(<EditProfileScreen focus={null} />);
-    expect(text()).toContain("Name");
     expect(text()).toContain("Maya Kim");
     expect(labels()).toContain("Set by your chapter");
     expect(() => field("First name")).toThrow();
     expect(text()).not.toContain("Ask an officer");
+  });
+
+  it("changes your photo from here as from your page", async () => {
+    await draw(<EditProfileScreen focus={null} />);
+    await press("Change photo");
+    expect(menuLabels()).toEqual(["Take a photo", "Choose from your photos"]);
   });
 
   it("sends only what changed", async () => {
@@ -910,8 +915,8 @@ describe("Edit profile on the phone", () => {
       )
       .at(0)!;
     await act(async () => none.props.onPress());
-    expect(field("Day").props.value).toBe("");
-    expect(field("Year, optional").props.value).toBe("");
+    expect(() => field("Day")).toThrow();
+    expect(() => field("Year, optional")).toThrow();
     await press("Save");
     expect(state.save).toHaveBeenCalledWith({
       birthday_month: null,

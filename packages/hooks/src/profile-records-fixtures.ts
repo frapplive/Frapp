@@ -61,6 +61,8 @@ export function profileRecordsMocks(
     permissions: string[];
     workflows: { key: string; enabled: boolean }[] | undefined;
     entries: Record<string, unknown>[];
+    /** The numbers at the top are still on their way. */
+    standingComing?: boolean;
     create: (...args: never[]) => unknown;
     remove: (...args: never[]) => unknown;
     proofUrl: (...args: never[]) => unknown;
@@ -107,25 +109,28 @@ export function profileRecordsMocks(
       },
       isError: false,
     }),
-    useActivityStanding: () => ({
-      data: {
-        points: { total: 164, rank: 3, ranked: 23, tied: 1, goal: null },
-        required_events: null,
-        service: {
-          approved_minutes: 180,
-          pending_minutes: 60,
-          goal_minutes: 300,
-        },
-        study: {
-          minutes: 120,
-          week_start: "",
-          goal_minutes: null,
-          semester_minutes: 390,
-          owed: null,
-        },
-        unavailable: [],
-      },
-    }),
+    useActivityStanding: () =>
+      source.standingComing
+        ? { data: undefined, failureCount: 0, fetchStatus: "fetching" }
+        : {
+            data: {
+              points: { total: 164, rank: 3, ranked: 23, tied: 1, goal: null },
+              required_events: null,
+              service: {
+                approved_minutes: 180,
+                pending_minutes: 60,
+                goal_minutes: 300,
+              },
+              study: {
+                minutes: 120,
+                week_start: "",
+                goal_minutes: null,
+                semester_minutes: 390,
+                owed: null,
+              },
+              unavailable: [],
+            },
+          },
     useServiceEntries: () => ({ data: source.entries, isError: false }),
     useCreateServiceEntry: () => ({ mutateAsync: source.create }),
     useDeleteServiceEntry: () => ({ mutate: source.remove, isPending: false }),

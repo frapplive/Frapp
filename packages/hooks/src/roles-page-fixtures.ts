@@ -18,6 +18,7 @@ export function rolesSpecState<F>(fn: () => F) {
     viewer: "u-alex",
     rolesFailed: false,
     rolesPending: false,
+    membersFailed: false,
     roles: [] as Record<string, unknown>[],
     tiers: [] as Record<string, unknown>[],
     members: [] as Record<string, unknown>[],
@@ -110,7 +111,7 @@ export function rolesPageMock<F>(
       pending: false,
     }),
     useRolesPageData: () => {
-      const membersQuery = query(state.members);
+      const membersQuery = query(state.members, state.membersFailed);
       const data = useRolesDataFrom({
         rolesQuery: query(state.roles, state.rolesFailed) as never,
         tiersQuery: query(state.tiers) as never,
@@ -185,6 +186,7 @@ export function seedRolesSpec<F>(
   state.viewer = "u-alex";
   state.rolesFailed = false;
   state.rolesPending = false;
+  state.membersFailed = false;
   state.tiers = [
     {
       id: "t-exec",

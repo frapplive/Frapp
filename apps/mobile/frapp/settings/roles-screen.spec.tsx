@@ -55,6 +55,10 @@ vi.mock("@repo/hooks", async () => ({
   useIsPermissionHidden: () => () => false,
   useMyPermissions: () => ({ data: { permissions: state.permissions } }),
   useChapterRoleColors: () => [],
+  useMemberDisplayNames: () => ({
+    avatarFor: () => null,
+    avatarTintFor: () => null,
+  }),
   useViewerDisplayName: () => "Alex Rivera",
   useGroups: hooks["use-groups"].useGroups,
 }));
@@ -164,6 +168,18 @@ describe("the phone's Roles and permissions", () => {
         typeof each.props.onValueChange === "function",
     );
 
+  /** The line a role or a tier is typed on. */
+  const lineNamed = (label: string) =>
+    tree!.root.find(
+      (node) =>
+        node.props.accessibilityLabel === label &&
+        typeof node.props.onSubmitEditing === "function",
+    );
+  const type = async (label: string, words: string) => {
+    await act(async () => lineNamed(label).props.onChangeText(words));
+    await act(async () => lineNamed(label).props.onSubmitEditing());
+  };
+
   it("opens on who can claim a vacant presidency, as web's page does (#7517)", async () => {
     await draw(<RolesPageScreen />);
     expect(screenText(tree!)).not.toContain(PRESIDENCY_CLAIM_WORDS.title);
@@ -198,39 +214,50 @@ describe("the phone's Roles and permissions", () => {
     const said = screenText(tree!);
     const order = [
       "Exec board",
-      "Add role",
-      "Permissions",
-      "2 on",
+      "2 permissions",
       "President",
       "Alex Rivera",
       "Chairs",
+      "1 permission",
       "Recruitment Chair",
-      "2 more",
-      "Add a tier",
+      "Philanthropy Chair",
       "Groups",
       "Transfer presidency",
     ].map((word) => said.indexOf(word));
     expect(order.every((at) => at >= 0)).toBe(true);
     expect([...order].sort((a, b) => a - b)).toEqual(order);
-    expect(said).not.toContain("Social Chair");
-    await press("2 more");
-    expect(screenText(tree!)).toContain("Social Chair");
+    expect(lineNamed("Add a role to Chairs")).toBeDefined();
+    expect(lineNamed("Add a tier")).toBeDefined();
   });
 
-  describe("a role's row ⋯ (#7900), as web's", () => {
-    /** A More button opens its menu at the press. */
-    const openMore = async (label: string) => {
-      const node = named(label).find(
-        (each) => typeof each.props.onPress === "function",
-      );
-      if (!node) throw new Error(`No ⋯ named "${label}"`);
+  it("folds a tier of more than six under N more, and opens it", async () => {
+    state.roles = [
+      ...state.roles,
+      ...["Song Leader", "House Manager", "Historian"].map((name, index) =>
+        fixtures.roleFixture(`r-more-${index}`, name, "t-chairs", 4 + index),
+      ),
+    ];
+    await draw(<RolesPageScreen />);
+    expect(screenText(tree!)).toContain("Song Leader");
+    expect(screenText(tree!)).not.toContain("House Manager");
+    await press("2 more");
+    expect(screenText(tree!)).toContain("House Manager");
+  });
+
+  describe("a role's menu, on a long press", () => {
+    const held = (name: string) =>
+      named(name).find((node) => typeof node.props.onLongPress === "function");
+    const hold = async (name: string) => {
+      const row = held(name);
+      if (!row) throw new Error("no long press on the row");
       await act(async () =>
-        node.props.onPress({ nativeEvent: { pageX: 0, pageY: 0 } }),
+        row.props.onLongPress({ nativeEvent: { pageX: 0, pageY: 0 } }),
       );
     };
-    it("moves a role to another tier through Move to's sheet", async () => {
+
+    it("moves a role to another tier through Move to", async () => {
       await draw(<RolesPageScreen />);
-      await openMore("More for Recruitment Chair");
+      await hold("Recruitment Chair");
       expect(named("Move up")).toHaveLength(0);
       await press("Move to");
       await press("Exec board");
@@ -242,40 +269,26 @@ describe("the phone's Roles and permissions", () => {
 
     it("deletes a role only after asking", async () => {
       await draw(<RolesPageScreen />);
-      await openMore("More for Recruitment Chair");
+      await hold("Recruitment Chair");
       await press("Delete role");
       expect(state.deleteRole).not.toHaveBeenCalled();
       await press("Delete role");
       expect(state.deleteRole).toHaveBeenCalledWith("r-rec");
     });
 
-    it("opens the same rows on a long press", async () => {
+    it("has none for a member, or on the President's role", async () => {
       await draw(<RolesPageScreen />);
-      const row = named("Recruitment Chair").find(
-        (node) => typeof node.props.onLongPress === "function",
-      );
-      if (!row) throw new Error("no long press on the row");
-      await act(async () =>
-        row.props.onLongPress({ nativeEvent: { pageX: 0, pageY: 0 } }),
-      );
-      expect(named("Move to").length).toBeGreaterThan(0);
-    });
-
-    it("draws no ⋯ for a member, or on the President's role", async () => {
-      await draw(<RolesPageScreen />);
-      expect(named("More for President")).toHaveLength(0);
+      expect(held("President")).toBeUndefined();
       act(() => tree!.unmount());
       state.permissions = ["members:view"];
       state.viewer = "u-casey";
       await draw(<RolesPageScreen />);
-      expect(
-        tree!.root.findAll(
-          (node) =>
-            typeof node.type === "string" &&
-            typeof node.props.accessibilityLabel === "string" &&
-            node.props.accessibilityLabel.startsWith("More for "),
-        ),
-      ).toHaveLength(0);
+      expect(held("Recruitment Chair")).toBeUndefined();
+    });
+
+    it("draws no ⋯ on a row: the role's own page has it", async () => {
+      await draw(<RolesPageScreen />);
+      expect(named("More for Recruitment Chair")).toHaveLength(0);
     });
   });
 
@@ -286,10 +299,7 @@ describe("the phone's Roles and permissions", () => {
       "/settings-page?page=roles&view=role&item=r-rec",
     );
     await draw(<RolesPageScreen />);
-    const permissionRows = named("Permissions").filter(
-      (each) => typeof each.props.onPress === "function",
-    );
-    await act(async () => permissionRows[1]!.props.onPress());
+    await press("1 permission");
     expect(router.push).toHaveBeenCalledWith(
       "/settings-page?page=roles&view=tier&item=t-chairs",
     );
@@ -312,30 +322,59 @@ describe("the phone's Roles and permissions", () => {
     state.viewer = "u-casey";
     await draw(<RolesPageScreen />);
     const said = screenText(tree!);
-    expect(said).not.toContain("Add role");
+    expect(
+      tree!.root.findAll(
+        (node) => typeof node.props.onSubmitEditing === "function",
+      ),
+    ).toHaveLength(0);
     expect(said).not.toContain("Transfer presidency");
   });
 
-  it("adds a role and opens it", async () => {
+  it("types a role into its tier, and opens it", async () => {
     state.createRole.mockResolvedValue({ id: "r-new" });
     await draw(<RolesPageScreen />);
-    const links = named("Add role");
-    await act(async () => links[1]!.props.onPress());
-    const field = tree!.root.find(
-      (node) =>
-        typeof node.props.onChangeText === "function" &&
-        node.props.autoFocus === true,
-    );
-    await act(async () => field.props.onChangeText("Rush Chair"));
-    await press("Add");
+    await type("Add a role to Chairs", " Song Leader ");
     expect(state.createRole).toHaveBeenCalledWith({
-      name: "Rush Chair",
+      name: "Song Leader",
       permissions: [],
       tier_id: "t-chairs",
     });
     expect(router.push).toHaveBeenCalledWith(
       "/settings-page?page=roles&view=role&item=r-new",
     );
+  });
+
+  it("keeps what was typed when it can't be added, and says so", async () => {
+    state.createRole.mockRejectedValue(new Error("nope"));
+    await draw(<RolesPageScreen />);
+    await type("Add a role to Chairs", "Song Leader");
+    expect(toast).toHaveBeenCalledWith(
+      expect.objectContaining({
+        line: expect.stringMatching(/^Couldn't add the role\./),
+      }),
+    );
+    expect(lineNamed("Add a role to Chairs").props.value).toBe("Song Leader");
+  });
+
+  it("makes one typed under Non-chapter business one members can pick", async () => {
+    await draw(<RolesPageScreen />);
+    await type("Add a role to Non-chapter business", "Intramural soccer");
+    expect(state.createRole).toHaveBeenCalledWith(
+      expect.objectContaining({
+        name: "Intramural soccer",
+        self_assignable: true,
+      }),
+    );
+  });
+
+  it("types a tier", async () => {
+    await draw(<RolesPageScreen />);
+    await type("Add a tier", "Committees");
+    expect(state.createTier).toHaveBeenCalledWith({
+      name: "Committees",
+      permissions: [],
+    });
+    expect(lineNamed("Add a tier").props.value).toBe("");
   });
 
   describe("a tier", () => {
@@ -351,6 +390,15 @@ describe("the phone's Roles and permissions", () => {
         id: "t-chairs",
         body: { permissions: ["events:create", "roles:manage"] },
       });
+    });
+
+    it("unfolds its roles under the row, and says so", async () => {
+      await draw(<RolesPageScreen view="tier" item="t-chairs" />);
+      const row = () => named("Roles in this tier")[0]!;
+      expect(row().props.accessibilityState.expanded).toBe(false);
+      await press("Roles in this tier");
+      expect(row().props.accessibilityState.expanded).toBe(true);
+      expect(screenText(tree!)).toContain("Recruitment Chair");
     });
 
     it("says a failed save and snaps back", async () => {
@@ -417,11 +465,8 @@ describe("the phone's Roles and permissions", () => {
       await draw(<RolesPageScreen view="role" item="r-rec" />);
       const said = screenText(tree!);
       const order = [
-        "Name",
+        "Held by",
         "Tier",
-        "Color",
-        "Members",
-        "2",
         "Can be @mentioned",
         "Set for this role",
       ].map((word) => said.indexOf(word));
@@ -468,9 +513,9 @@ describe("the phone's Roles and permissions", () => {
 
     it("locks the President's role, which only moves by transfer", async () => {
       await draw(<RolesPageScreen view="role" item="r-pres" />);
-      // View only over the role, and each permission a fact with a lock
-      // whose word is the reason: no greyed switch.
-      expect(screenText(tree!)).toContain("View only");
+      // Each part is a fact with a lock whose word is the reason: no greyed
+      // switch, and no picker for its color.
+      expect(screenText(tree!)).toContain("No color");
       const locks = tree!.root.findAll(
         (node) =>
           typeof node.type === "string" &&
@@ -479,7 +524,7 @@ describe("the phone's Roles and permissions", () => {
             node.props.accessibilityLabel,
           ),
       );
-      expect(locks.length).toBeGreaterThan(1);
+      expect(locks.length).toBeGreaterThan(3);
       expect(named("Create events for President")).toHaveLength(0);
     });
 
@@ -534,10 +579,29 @@ describe("the phone's Roles and permissions", () => {
 
     it("lists who holds it", async () => {
       await draw(<RolesPageScreen view="role" item="r-rec" />);
-      await press("Members");
+      await press("Held by, 2");
       const said = screenText(tree!);
       expect(said).toContain("Casey Park");
       expect(said).toContain("Jordan Lee");
+    });
+
+    it("names the one who holds it, and opens nothing where nobody does", async () => {
+      await draw(<RolesPageScreen view="role" item="r-vp" />);
+      expect(named("Held by, Jordan Lee")).not.toHaveLength(0);
+      act(() => tree!.unmount());
+      await draw(<RolesPageScreen view="role" item="r-stew" />);
+      expect(screenText(tree!)).toContain("Held by");
+      expect(named("Held by")).toHaveLength(0);
+    });
+
+    it("says when who holds it couldn't be read, with a retry", async () => {
+      state.membersFailed = true;
+      await draw(<RolesPageScreen view="role" item="r-rec" />);
+      const said = screenText(tree!);
+      expect(said).toContain("—");
+      expect(said).toContain("Couldn't load members");
+      await press("Try again");
+      expect(state.refetch).toHaveBeenCalled();
     });
 
     it("takes the role from one holder at once, and says so (#7898)", async () => {
@@ -548,7 +612,7 @@ describe("the phone's Roles and permissions", () => {
         error: undefined,
       });
       await draw(<RolesPageScreen view="role" item="r-rec" />);
-      await press("Members");
+      await press("Held by, 2");
       await press("Remove Jordan Lee from Recruitment Chair");
       expect(memberRoles.get).toHaveBeenCalledWith(
         "/v1/members/by-user/{userId}",
@@ -568,7 +632,7 @@ describe("the phone's Roles and permissions", () => {
     it("offers no Remove to someone who can't change the role", async () => {
       state.permissions = ["members:view"];
       await draw(<RolesPageScreen view="role" item="r-rec" />);
-      await press("Members");
+      await press("Held by, 2");
       expect(named("Remove Jordan Lee from Recruitment Chair")).toHaveLength(0);
     });
 
@@ -679,6 +743,7 @@ describe("the phone's Roles and permissions", () => {
     it("offers no View as on the President's role, nor to who can't manage roles", async () => {
       await draw(<RolesPageScreen view="role" item="r-pres" />);
       expect(screenText(tree!)).not.toContain("View as");
+      act(() => tree!.unmount());
       state.permissions = ["members:view"];
       state.viewer = "u-casey";
       await draw(<RolesPageScreen view="role" item="r-rec" />);
@@ -772,7 +837,8 @@ describe("the phone's Roles and permissions", () => {
 
     it("isn't on the Everyone role, or on one members pick themselves", async () => {
       await open({ system_key: "EVERYONE", is_system: true });
-      expect(screenText(tree!)).toContain("Every member holds it");
+      // Its name and its tier stay as they are, each with its lock.
+      expect(named("Built-in role").length).toBeGreaterThan(0);
       expect(screenText(tree!)).not.toContain("Included in");
       act(() => tree!.unmount());
       state.roles = state.roles.filter((role) => role.id !== "r-abroad");
@@ -781,12 +847,10 @@ describe("the phone's Roles and permissions", () => {
       expect(screenText(tree!)).not.toContain("Included in");
     });
 
-    it("greys Non-chapter business, saying why, while one is off", async () => {
+    it("locks Non-chapter business, its lock saying why, while one is off", async () => {
       await open({ included_in_points: false });
-      expect(switchOf("Non-chapter business").props.disabled).toBe(true);
-      expect(screenText(tree!)).toContain(
-        "Only for roles included in everything.",
-      );
+      expect(named("Non-chapter business")).toHaveLength(0);
+      expect(named("Only when fully included").length).toBeGreaterThan(0);
     });
   });
 

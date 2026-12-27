@@ -7,7 +7,7 @@ import {
 } from "@repo/hooks/filter-rows";
 import { CONTROL_WORDS } from "@repo/validation";
 import { PickerList } from "./picker";
-import { Group, Row, RowValue } from "./row";
+import { Group, Row } from "./row";
 import { Sheet } from "./sheet";
 
 /** A page's or a list's filters. */
@@ -99,9 +99,8 @@ export function FilterSheet({
               key={row.key}
               size="base"
               title={label}
-              label={`${label}, ${filterValueLabel(row)}`}
               track={`Filter: ${row.key}`}
-              trailing={<RowValue>{filterValueLabel(row)}</RowValue>}
+              value={filterValueLabel(row)}
               onOpen={() => setPicking(row.key)}
             />
           ))}

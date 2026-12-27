@@ -1,4 +1,4 @@
-import { mixHex } from "@repo/color";
+import { AA_NORMAL, contrastRatio, mixHex, parseHex } from "@repo/color";
 import { INK, INK_LIGHT } from "./ink";
 import { eventTypeColor, faceTint } from "./tokens";
 
@@ -48,6 +48,9 @@ export const CARDS = ["coral", "violet"] as const;
 /** What a colored card darkens toward: the room at night, a little warm. */
 const NIGHT = "#1a141c";
 
+/** What has no color of its own is cut from this. */
+export const UNCOLORED = "#cfc5b6";
+
 /** What a ticket is cut from: an event type's color, or none. */
 export type TicketColour = keyof typeof eventTypeColor | "plain";
 
@@ -70,7 +73,7 @@ const cut = (hex: string): Ticket => ({
 });
 
 export const ticket = {
-  plain: cut("#cfc5b6"),
+  plain: cut(UNCOLORED),
   amber: cut(eventTypeColor.amber),
   coral: cut(eventTypeColor.coral),
   sky: cut(eventTypeColor.sky),
@@ -82,6 +85,34 @@ export const ticket = {
   /** A task's card, the ticket's sibling: cream, then charcoal. */
   task: { stub: "#e9e1d3", near: "#38343b", far: "#28252c" },
 } as const satisfies Record<TicketColour | "task", Ticket>;
+
+const reads = (words: string, on: string) =>
+  contrastRatio(parseHex(words)!, parseHex(on)!);
+/** The least the bright end of a plate stands out from the dark round it. */
+const STANDS_OUT = 1.9;
+/** What dark words read at on a bright end, to pass on the shade of a control there too. */
+const AA_UNDER_CONTROL = 5.8;
+/** How far a color is moved at a time until words read on it. */
+const STEP = 0.04;
+
+/**
+ * Any color as a plate: a chapter's or a role's, which can be any at all. Its
+ * bright end is as near the color as words on it can be read, dark ones where
+ * they can be, and never so dark that it is lost on the page.
+ */
+export function plateOf(hex: string): Ticket & { ink: "dark" | "light" } {
+  let { stub } = cut(hex);
+  while (reads(stub, NIGHT) < STANDS_OUT) stub = mixHex(stub, "#ffffff", STEP);
+  const ink = reads(INK_LIGHT, stub) >= AA_NORMAL ? "light" : "dark";
+  if (ink === "dark")
+    while (reads(INK, stub) < AA_UNDER_CONTROL)
+      stub = mixHex(stub, "#ffffff", STEP);
+  let share = 0.42;
+  // The dimmest words there, which say what is wrong.
+  while (reads(paper.inkRustLight, mixHex(NIGHT, stub, share)) < AA_NORMAL)
+    share -= STEP;
+  return { stub, ink, ...dimmed(stub, share, share - 0.14) };
+}
 
 /** The colors a person comes in: `faceTint`'s, in its order. */
 export const PERSON_COLOURS = [
@@ -112,7 +143,7 @@ export const person = {
  */
 export const dotOf = (hex: string) => mixHex(hex, "#ffffff", 0.34);
 export const dot = {
-  plain: dotOf("#cfc5b6"),
+  plain: dotOf(UNCOLORED),
   amber: dotOf(eventTypeColor.amber),
   coral: dotOf(eventTypeColor.coral),
   sky: dotOf(eventTypeColor.sky),

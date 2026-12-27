@@ -26,6 +26,7 @@ export {
   formatDayHeading,
   formatDayStub,
   formatStubDay,
+  formatStubYear,
   formatMonthHeading,
   formatDayWords,
   formatPastDayHeading,

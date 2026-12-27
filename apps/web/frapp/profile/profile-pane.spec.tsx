@@ -645,7 +645,18 @@ describe("Edit profile", () => {
     expect(screen.queryByText(problem!.message)).toBeNull();
     await user.click(screen.getByRole("button", { name: "Save" }));
     expect(state.save).not.toHaveBeenCalled();
-    expect(screen.getByText(problem!.message)).toBeTruthy();
+    const day = screen.getByLabelText("Day");
+    expect(day).toHaveAttribute("aria-invalid", "true");
+    expect(day).toHaveAccessibleDescription(problem!.message);
+    expect(screen.getByLabelText(/^Year/)).not.toHaveAttribute("aria-invalid");
+  });
+
+  it("changes your photo from here as from your page", async () => {
+    const { user } = await edit();
+    await user.click(screen.getByRole("button", { name: "Change photo" }));
+    expect(
+      screen.getByRole("menuitem", { name: "Upload a photo" }),
+    ).toBeTruthy();
   });
 
   it("a restored draft put back as it was just closes on Save", async () => {
@@ -766,12 +777,10 @@ describe("Edit profile", () => {
   it("No birthday clears month, day and year together", async () => {
     state.me = { ...MAYA, birthday_year: 2006 };
     const { user } = await edit();
-    await user.click(screen.getByRole("button", { name: "Birthday March" }));
+    await user.click(screen.getByRole("button", { name: "Month, March" }));
     await user.click(screen.getByRole("option", { name: "No birthday" }));
-    expect((screen.getByLabelText("Day") as HTMLInputElement).value).toBe("");
-    expect(
-      (screen.getByLabelText("Year, optional") as HTMLInputElement).value,
-    ).toBe("");
+    expect(screen.queryByLabelText("Day")).toBeNull();
+    expect(screen.queryByLabelText("Year, optional")).toBeNull();
     await user.click(screen.getByRole("button", { name: "Save" }));
     expect(state.save).toHaveBeenCalledWith({
       birthday_month: null,
@@ -804,7 +813,6 @@ describe("Edit profile", () => {
     state.me = { ...MAYA, display_name_locked: true };
     await edit();
     expect(screen.queryByLabelText("First name")).toBeNull();
-    expect(screen.getByText("Name")).toBeTruthy();
     expect(screen.getByText("Maya Kim")).toBeTruthy();
     expect(
       screen.getByRole("button", { name: "Set by your chapter" }),
@@ -812,20 +820,13 @@ describe("Edit profile", () => {
     expect(screen.queryByText(/can't/)).toBeNull();
   });
 
-  it("Add role shows only for someone who may give roles", async () => {
-    await edit();
-    expect(screen.queryByRole("button", { name: "Add role" })).toBeNull();
-    cleanup();
+  it("Add role shows only for someone who may give roles, on the name card", async () => {
     const user = userEvent.setup();
     open({
       can: { invite: false, giveRole: true, seesPhoneReach: false },
       givableRoles: [{ id: "x", name: "Social" }],
     });
     await user.click(screen.getByRole("button", { name: /^Roles: / }));
-    expect(screen.getByRole("button", { name: "Add role" })).toBeTruthy();
-    await user.keyboard("{Escape}");
-    await user.click(screen.getByRole("button", { name: "Profile settings" }));
-    await user.click(screen.getByRole("menuitem", { name: "Edit profile" }));
     expect(screen.getByRole("button", { name: "Add role" })).toBeTruthy();
   });
 

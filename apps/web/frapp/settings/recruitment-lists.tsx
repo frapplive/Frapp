@@ -2,11 +2,12 @@
 
 import { useState, type ReactNode } from "react";
 import {
+  NEW_STAGE_AFTER,
   stageListEdits,
   renameStageLabel,
-  stageRow,
+  stagePlaces,
+  stageRows,
   tagMenuEntries,
-  typedAdder,
   useStageRename,
   useTagEditing,
   type NameEditorProps,
@@ -19,12 +20,11 @@ import {
 import {
   CONTROL_WORDS,
   OFFLINE_WORD,
-  RUSH_STAGE_CATEGORIES,
-  RUSH_STAGE_CATEGORY_LABELS,
   RUSH_STAGE_LABEL_MAX,
   RUSH_TAG_LABEL_MAX,
   type RushStageCategory,
 } from "@repo/validation";
+import { KindBar } from "@repo/ui/web/kind-mark";
 import { useNetwork } from "@/lib/providers/network-provider";
 import { Button } from "../ui/button";
 import { Dialog } from "../ui/dialog";
@@ -32,8 +32,8 @@ import { EmptyPlace } from "../ui/empty-place";
 import { Field, TextField } from "../ui/field";
 import { IconButton } from "../ui/icon-button";
 import { MoreMenu } from "../ui/menu";
+import { Picker } from "../ui/picker";
 import { Group, Row } from "../ui/row";
-import { SectionHeader } from "../ui/section-header";
 import { AddLine, Sortable } from "../ui/sortable";
 import { ErrorCard, SkeletonRow } from "../ui/states";
 import { Switch } from "../ui/switch";
@@ -43,9 +43,9 @@ import { ReadOnlyLine } from "./chapter-profile-field";
 
 /**
  * Settings › Chapter › Recruitment's Stages and Tags views on web (3F9,
- * #7451), today's editors moved over. Stages: grouped by the six fixed
- * categories, each renamed, shown or hidden on the board, and dragged into
- * order within its category; every change sends the whole list once it
+ * #7451). Stages: one list in the board's order, each in its color, renamed,
+ * shown or hidden on the board, and dragged among the ones of its kind;
+ * every change sends the whole list once it
  * passes the API's own check. Tags: by name, renamed, deleted after a
  * confirm, added at the foot. `rush:manage` changes them. The phone's are
  * `apps/mobile/frapp/settings/recruitment-lists.tsx`.
@@ -72,8 +72,9 @@ function Loading() {
 export function StagesView() {
   const { isOffline } = useNetwork();
   const stages = useRecruitmentStages({ tell });
-  const edits = stageListEdits(stages.drafts, stages.change);
+  const edits = stageListEdits(stages.drafts, stages.change, tell);
   const { setRenaming, nameEditor } = useStageRename(edits.replace);
+  const [adding, setAdding] = useState(false);
   if (stages.pipeline.isPending) return <Loading />;
   if (stages.pipeline.isError) {
     return (
@@ -86,67 +87,111 @@ export function StagesView() {
     );
   }
   const manage = stages.access.manage && !isOffline;
-  const category = (key: RushStageCategory) => {
-    const own = edits.inCategory(key);
-    const label = RUSH_STAGE_CATEGORY_LABELS[key];
-    return (
-      <section key={key} className="fr:flex fr:flex-col fr:gap-1">
-        <SectionHeader title={label} />
-        <Sortable
-          label={WORDS.stagesLabel(label)}
-          movable={manage && own.length > 1}
-          onMove={(from, to) => edits.move(key, from, to)}
-          rows={own.map((draft) => ({
-            ...stageRow(draft),
-            trailing: manage ? (
-              <span className="fr:inline-flex fr:items-center fr:gap-2">
-                <IconButton
-                  track="recruitment-lists: rename stage label"
-                  size="small"
-                  label={renameStageLabel(draft.label)}
-                  onClick={() => setRenaming(draft)}
-                >
-                  <S.edit aria-hidden="true" />
-                </IconButton>
-                <Switch
-                  track="recruitment-lists: show"
-                  label={WORDS.stages.show(draft.label)}
-                  checked={!draft.hidden}
-                  onCheckedChange={(shown) =>
-                    edits.replace(draft.rowKey, { hidden: !shown })
-                  }
-                />
-              </span>
-            ) : undefined,
-          }))}
-        >
-          {manage ? (
-            <AddLine
-              label={WORDS.stages.newStage(label)}
-              placeholder={WORDS.stages.newStage(label)}
-              maxLength={RUSH_STAGE_LABEL_MAX}
-              gripSpace={own.length > 1}
-              onAdd={(typed) => edits.add(key, typed)}
-            />
-          ) : null}
-        </Sortable>
-      </section>
-    );
-  };
+  const rows = stageRows(stages.drafts);
   return (
-    <div className="fr:flex fr:flex-col fr:gap-4">
-      {stages.access.manage ? null : <ReadOnlyLine why={WORDS.cantChange} />}
-      <Footnote>
-        {stages.access.manage ? WORDS.stages.editHint : WORDS.stages.hint}
-      </Footnote>
-      {RUSH_STAGE_CATEGORIES.map(category)}
+    <div className="fr:flex fr:flex-col fr:gap-3">
+      {stages.access.manage ? (
+        <div>
+          <Button
+            onClick={() => setAdding(true)}
+            unmet={isOffline ? OFFLINE_WORD : undefined}
+          >
+            <S.plus aria-hidden="true" className="fr:size-icon-small" />
+            {WORDS.stages.newStage}
+          </Button>
+        </div>
+      ) : (
+        <ReadOnlyLine why={WORDS.cantChange} />
+      )}
+      <Sortable
+        label={WORDS.stages.title}
+        movable={manage && rows.some(({ row }) => !row.fixed)}
+        onMove={edits.move}
+        rows={rows.map(({ draft, colour, row }) => ({
+          ...row,
+          lead: <KindBar color={colour} />,
+          trailing: manage ? (
+            <span className="fr:inline-flex fr:items-center fr:gap-2">
+              <IconButton
+                track="recruitment-lists: rename stage label"
+                size="small"
+                label={renameStageLabel(draft.label)}
+                onClick={() => setRenaming(draft)}
+              >
+                <S.edit aria-hidden="true" />
+              </IconButton>
+              <Switch
+                track="recruitment-lists: show"
+                label={WORDS.stages.show(draft.label)}
+                checked={!draft.hidden}
+                onCheckedChange={(shown) =>
+                  edits.replace(draft.rowKey, { hidden: !shown })
+                }
+              />
+            </span>
+          ) : undefined,
+        }))}
+      />
       {stages.problem ? (
         <p role="alert" className="fr:m-0 fr:px-1 fr:text-meta fr:text-bad">
           {stages.problem}
         </p>
       ) : null}
       <NameDialog {...nameEditor} />
+      <Dialog
+        track="recruitment-lists: title"
+        open={adding}
+        onOpenChange={setAdding}
+        title={WORDS.stages.newStage}
+      >
+        {adding ? (
+          <NewStage
+            places={stagePlaces(stages.drafts)}
+            onClose={() => setAdding(false)}
+            onAdd={edits.add}
+          />
+        ) : null}
+      </Dialog>
     </div>
+  );
+}
+
+/** A new stage: its name, and the one it goes after. */
+function NewStage({
+  places,
+  onClose,
+  onAdd,
+}: {
+  places: ReturnType<typeof stagePlaces>;
+  onClose: () => void;
+  onAdd: (category: RushStageCategory, name: string) => void;
+}) {
+  const [after, setAfter] = useState(NEW_STAGE_AFTER);
+  return (
+    <NameForm
+      value=""
+      maxLength={RUSH_STAGE_LABEL_MAX}
+      onClose={onClose}
+      onSave={(name) => {
+        onAdd(after, name);
+        onClose();
+      }}
+    >
+      <Group>
+        <Row
+          title={WORDS.stages.goesAfter}
+          trailing={
+            <Picker<RushStageCategory>
+              align="end"
+              label={WORDS.stages.goesAfter}
+              value={after}
+              options={places}
+              onChange={setAfter}
+            />
+          }
+        />
+      </Group>
+    </NameForm>
   );
 }
 
@@ -173,7 +218,6 @@ export function TagsView() {
   return (
     <div className="fr:flex fr:flex-col fr:gap-2">
       {manage ? null : <ReadOnlyLine why={WORDS.cantChange} />}
-      <Footnote>{WORDS.tags.hint}</Footnote>
       <Group>
         {none ? (
           <EmptyPlace
@@ -209,7 +253,7 @@ export function TagsView() {
             placeholder={WORDS.tags.add}
             maxLength={RUSH_TAG_LABEL_MAX}
             disabled={isOffline}
-            onAdd={typedAdder(tags.add)}
+            onAdd={tags.add}
           />
         ) : null}
       </Group>
@@ -274,11 +318,14 @@ function NameForm({
   maxLength,
   onClose,
   onSave,
+  children,
 }: {
   value: string;
   maxLength: number;
   onClose: () => void;
   onSave: (name: string) => void;
+  /** What else there is to say of it, under its name. */
+  children?: ReactNode;
 }) {
   const [name, setName] = useState(value);
   const trimmed = name.trim();
@@ -299,6 +346,7 @@ function NameForm({
           onChange={(event) => setName(event.target.value)}
         />
       </Field>
+      {children}
       <div className="fr:flex fr:items-center fr:justify-end fr:gap-2">
         <Button variant="quiet" onClick={onClose}>
           {CONTROL_WORDS.cancel}

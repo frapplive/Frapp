@@ -1,15 +1,19 @@
 import { useMemo, useRef, useState } from "react";
 import { hsvToHex, type Hsv } from "@repo/color";
 import {
+  LOCKED_WORDS,
   ROLE_AREAS,
   ROLE_AREA_FIELDS,
   ROLE_COLOR_PICKER_COPY,
   ROLE_COLOR_SWATCHES,
   ROLE_INCLUSION_COPY,
-  SELF_ASSIGNABLE_REFUSAL_COPY,
-  SELF_ASSIGNABLE_SWITCH_DESCRIPTION,
+  SELF_ASSIGNABLE_KEYED_CODE,
+  SELF_ASSIGNABLE_LEAVES_OUT_CODE,
+  SELF_ASSIGNABLE_PERMISSIONS_CODE,
+  SELF_ASSIGNABLE_TIERED_CODE,
   commitRoleColorHex,
   deleteRoleConfirm,
+  isActiveRole,
   isEveryoneRole,
   isRoleColorSwatch,
   outsideTiersHeading,
@@ -22,6 +26,7 @@ import {
   selfAssignableRefusal,
   type RoleArea,
   type RoleColorPick,
+  type SelfAssignableRefusal,
 } from "@repo/validation";
 import { useOverrideOverlay } from "./permission-overlay";
 import { useRoleMenuSteps } from "./role-menu-steps";
@@ -127,12 +132,11 @@ export function useRoleView(
   role: TieredRole,
   { isOffline, failed, onDeleted }: RoleViewEnv,
 ) {
-  const { roles, tiers, reach, canManage, memberCounts, holders } = data;
+  const { roles, tiers, reach, canManage, words } = data;
   const updateRole = useUpdateRole();
   // The switches' own, so one saving doesn't hold Color.
   const updateSwitch = useUpdateRole();
   const deleteRole = useDeleteRole();
-  const [membersOpen, setMembersOpen] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const { stepsFor, deleteFor } = useRoleMenuSteps(data, {
     isOffline,
@@ -172,9 +176,21 @@ export function useRoleView(
     ask: () => setConfirming(true),
   });
 
+  const tierChoices = roleTierChoices(data, { ...role, ...shown });
   const pickRefusal = role.system_key
     ? null
     : selfAssignableRefusal({ ...shown, tier_id: tier?.id ?? null });
+
+  /** What a role can't be yet is a fact, its lock saying what is in the way. */
+  const notPickable: Record<SelfAssignableRefusal, string> = {
+    [SELF_ASSIGNABLE_KEYED_CODE]: ROLES_PAGE_WORDS.builtIn,
+    [SELF_ASSIGNABLE_TIERED_CODE]: ROLES_PAGE_WORDS.notPickable.tier(
+      words.plural,
+    ),
+    [SELF_ASSIGNABLE_PERMISSIONS_CODE]:
+      ROLES_PAGE_WORDS.notPickable.permissions,
+    [SELF_ASSIGNABLE_LEAVES_OUT_CODE]: ROLES_PAGE_WORDS.notPickable.leavesOut,
+  };
 
   /**
    * Included in (#8816): one switch per area, each saving its own field, or
@@ -199,6 +215,22 @@ export function useRoleView(
     wildcard,
     editable,
     lockedReason,
+    /**
+     * Everyone keeps its name, and it and Actives keep their tier. A role
+     * with only one place to be says why.
+     */
+    nameLocked: lockedReason ?? (everyone ? ROLES_PAGE_WORDS.builtIn : null),
+    tierLocked:
+      lockedReason ??
+      (everyone || isActiveRole(role) ? ROLES_PAGE_WORDS.builtIn : null) ??
+      (tierChoices.options.length > 1
+        ? null
+        : shown.self_assignable
+          ? ROLES_PAGE_WORDS.nonChapterBusiness
+          : data.tiers.length === 0
+            ? ROLES_PAGE_WORDS.noTiers(words.plural)
+            : LOCKED_WORDS.why),
+    tierChoices,
     writable,
     /** Offline, or a pick being saved: Color holds. */
     colorHeld: isOffline || updateRole.isPending,
@@ -224,24 +256,23 @@ export function useRoleView(
     setConfirming,
     confirmWords: deleteRoleConfirm(role.name),
     remove,
-    membersOpen,
-    setMembersOpen,
-    count: memberCounts ? (memberCounts.get(role.id) ?? 0) : null,
-    names: holders.get(role.id) ?? [],
     mentionWords: everyone
       ? ROLES_PAGE_WORDS.everyoneMention
       : ROLES_PAGE_WORDS.mention,
     pickable: shown.self_assignable,
     setPickable: (on: boolean) => flip("self_assignable", on),
-    /** Non-chapter business: why a role can't be one yet, else what it means. */
-    pickableMeta:
-      pickRefusal && !shown.self_assignable
-        ? SELF_ASSIGNABLE_REFUSAL_COPY[pickRefusal]
-        : SELF_ASSIGNABLE_SWITCH_DESCRIPTION,
-    pickableDisabled: isOffline || (!!pickRefusal && !shown.self_assignable),
+    pickableLocked:
+      lockedReason ??
+      (pickRefusal && !shown.self_assignable ? notPickable[pickRefusal] : null),
     inclusions,
   };
 }
+
+/** A role's page, as both apps draw it. */
+export type RoleView = ReturnType<typeof useRoleView>;
+
+/** The Tier picker's choices. */
+export type RoleTierChoices = ReturnType<typeof roleTierChoices>;
 
 /** The Tier picker's value for "outside the tiers". */
 const ROLE_TIER_OUTSIDE = "outside";

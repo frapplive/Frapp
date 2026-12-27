@@ -109,7 +109,7 @@ export type Style = {
   text?: TypeRoleName;
   /** A weight over the role's own, where one line has two states. */
   textWeight?: FontWeightToken;
-  textAlign?: "center";
+  textAlign?: "center" | "right";
   textDecorationLine?: "line-through" | "underline";
   /** Words take no colour from what holds them, so a part of words names one. */
   color?: Colour;

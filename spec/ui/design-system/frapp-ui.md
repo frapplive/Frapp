@@ -185,7 +185,7 @@ A section that folds shows a chevron after its name.
 
 ### CopyWordsButton
 
-A copy button with words ("Copy the link"), where the button is still on screen after the press: the invite's link, a join link in Settings.
+A copy button with words ("Copy the link"), where the button is still on screen after the press: the invite's link.
 The button itself says how the copy went, with no toast: **Copied** with a check for two seconds, or **Couldn't copy** in red until it is pressed again (#8554). It keeps the width of its own words meanwhile, so nothing beside it moves. A press that makes a link copies it too, on the same button (`useInviteLink`). Making a link turns off the role's link before it, so the button waits until the links are read, and offers **Try again** when they can't be.
 On web the copy starts inside the press and the clipboard waits for the link, since Safari refuses one that starts after a request answers.
 A copy from a menu keeps its toast, since the menu closes on the press. `CopyButton` is the icon alone, beside a value that shows or as a header's one button; it turns into the check, and a refusal is a toast, since an icon has no room for the words.
@@ -231,6 +231,8 @@ On web it shows under the pointer and on keyboard focus, and a control can also 
 - The whole row opens its thing. It keeps at most the one action done most, in the trailing slot.
 - Unread is bold and white, read is grey.
 - The title and the meta line each stay on one line and truncate. A row with `wrap`, such as a settings row, gives each up to two.
+- What a row's thing is set to ("Fall 2026", a count) is at its end, before the arrow: `value` on the phone, a `RowValue` on web's settings. It is never the line under the title. The arrow points down where a press picks it beside the row (`PickerRow`'s `shown` on the phone).
+- A row of a form is typed where it stands: `TypeRow`, its name first and what is typed at its end, its error under it. Edit profile is a page of them.
 - A row is never wrapped in a card; a `Group` is the edge around a set of rows.
 - A row with a menu opens it by right click or long press. On the phone, `more` also draws its "..." at the row's end, opening the same menu, so a person can see the menu is there; Resources' files and folders and Frapp Intelligence's All threads carry it (#7900).
 - A `Group` with `look="bare"` has no edge: its rows sit on the screen's background, unruled, and a pressed or current row fills a rounded patch of its own.
@@ -244,7 +246,8 @@ On web it shows under the pointer and on keyboard focus, and a control can also 
 - The keyboard and a screen reader never need the drag: on web the focused grip's up and down arrows move the row, and Ctrl or ⌘ with `]` and `[` nest it under the row above and bring it out; on the phone each row offers Move up and Move down. Each move says where the row landed ("Spring housing forms, 2 of 4").
 - A row's title wraps rather than truncating, since what is ordered is read whole, and its one meta line says where it came from. Its menu is its "..." (on web shown under the pointer and on focus) and a right click or a long press, as `Menu` says.
 - On the phone, two more options serve Arrange channels (#7696), which web's `Sortable` doesn't have yet: `grip="handle"` draws the three-line handle at each row's end in place of the grip before it (Paul picked the drawn handle, 2026-12-11), and a `heading` row is drawn in the label type and heard as a header, still with its moves. A list whose rows move in groups says which moves each row offers (`steps`), and a drop that doesn't land the row at its place says where it went.
-- `AddLine` is the list's last row: a plus and a line to type into, Enter adds and keeps the caret there. No Add button.
+- `AddLine` is the list's last row: a plus and a line to type into, Enter adds and keeps the caret there. No Add button. What couldn't be added stays on the line. It also ends a `Group` whose rows aren't in an order (a tier's roles, the tags).
+- A row that is alone in its kind (a recruitment stage) stays where it is, with no grip, and keeps the room of one.
 - Unmovable, it is a list of wrapping rows: with a trailing action (Suggested's Add), or a lead (a recording's timed notes, each led by its time).
 
 ### Face
@@ -427,6 +430,10 @@ A code someone scans is drawn one way everywhere: `ScanCode` in [`packages/ui/sr
 
 What kind of file a row is, in the letters people know it by (PDF, DOC, XLS), or its symbol: `FileTile` in [`packages/ui/src/file-tile`](../../../packages/ui/src/file-tile). Each kind has its own colour everywhere files are listed, except a file of Backwork's, which wears its class's.
 
+### KindTicket, KindBar and KindDay
+
+A kind of thing in a list of kinds, by its color: `KindTicket`, `KindBar` and `KindDay` in [`packages/ui/src/kind-mark`](../../../packages/ui/src/kind-mark), on Settings' Event types and Stages and in your own points and hours. An event type leads with a small ticket in the color its events have, a stage with a bar in the color its prospects have, and a line of points or hours with the day it was, on its kind's color (`pointCategoryColor`).
+
 ### ProspectCard and OpenedProspect
 
 Somebody the chapter is getting to know: `ProspectCard` and `OpenedProspect` in [`packages/ui/src/prospect`](../../../packages/ui/src/prospect), drawn from one look on web and the phone ([#9148](https://github.com/frapplive/Frapp/issues/9148)). They are a ticket's shape with a person's initials on the stub, since a prospect has no photo.
@@ -486,6 +493,25 @@ Who someone is, on a card in their own color: `NameCard` in [`packages/ui/src/na
 Under the card: on your Profile, `Figures` ([`packages/ui/src/figures`](../../../packages/ui/src/figures)), one box of up to three numbers that each open their page. Then `Fact` ([`packages/ui/src/fact`](../../../packages/ui/src/fact)), a label and its value, whose press each app's `FactRow` gives it. Nothing on a fact says "edit", though pressing one of your own does; an arrow means it opens a page.
 
 `Person` ([`packages/ui/src/person`](../../../packages/ui/src/person)) is someone in a row of them, a face over a first name and a line: the officers atop the Directory, over the list of everyone else. Someone an officer still has to see to wears the yellow clock on their face, as their row would.
+
+### Plate
+
+Something officers set up, on a card in its own color: `Plate` in [`packages/ui/src/plate`](../../../packages/ui/src/plate), drawn from one look on web and the phone ([#9150](https://github.com/frapplive/Frapp/issues/9150); Paul, 2026-12-27). It is an event's ticket without the line to tear along: a bright end with the name, over what is set about it on the same color in the dark, a `PlateRow` each. Chapter profile is one, and a council's; so is a role, the join link while it is on, and a semester being ended.
+
+- It takes any color, a chapter's or a role's, and keeps to it as nearly as words on it can be read (`plateOf` in `@repo/theme/paper`). What has no color of its own is `UNCOLORED`.
+- What can be changed is changed where it stands: a name is typed over on its line (`SavedOnPlate`), a color is picked beside its pill, and a switch or a pick stands at its row's end. A `Picker`, a `Switch` and a `LockedValue` take the plate's ink by themselves (`frapp/ui/on-plate.ts` on both apps), so a screen puts them on it as they are.
+- For whoever can't change it, each value is a fact with its lock, and the name loses its line.
+- One plate leads a page, and the rest of the page is rows. A page of settings with no one thing to it has none. Log hours is one too, in service's color, typed and picked where it stands.
+- `PlateTile` is something set into it: an address to copy, cut short where it is long, with how long it works under it, or a photo to add.
+- `PlatePicks` is a line of picks under the name, for what is mostly picked: Log hours' how long and when.
+- `SmallPlate` is the plate as one line of a list, which opens it: the chapter, at the top of the phone's Chapter settings.
+
+### Tally
+
+A number of your own, on its kind's color: `Tally` and `TallyTile` in [`packages/ui/src/tally`](../../../packages/ui/src/tally), drawn from one look on web and the phone ([#9149](https://github.com/frapplive/Frapp/issues/9149); Paul, 2026-12-27). `Tally` leads your Points: the total on its bright end, your place beside it. `TallyTile` is one of two side by side atop your Hours, with a bar under it only where hours are owed.
+
+- Each is read whole, in a sentence ("60 points this semester, 2nd of 23").
+- Under them is what they are made of, newest first, each line led by its day ([`KindDay`](#kindticket-kindbar-and-kindday)).
 
 ### MessageCard
 
@@ -551,11 +577,12 @@ Every pill records its press under one name, never its answer, so nothing that l
 
 ### RadioGroup
 
-`RadioGroup` and `RadioRow`: one of a few, each with a line under it, as rows in one `Group` (Appearance's density; "This event" or "All upcoming events") ([#6987](https://github.com/frapplive/Frapp/issues/6987)).
+`RadioGroup` and `RadioRow`: one of a few, each with a line under it, as rows in one `Group` ("This event" or "All upcoming events") ([#6987](https://github.com/frapplive/Frapp/issues/6987)).
 A row is a lead, a title and one meta line; the picked one sits on the held grey with a check at its trailing edge, and the whole row takes the press.
 
 - A screen reader hears one named radio group, and each row as a radio, checked or not, with its line; on the phone a press on a row not yet picked gives the selection tick.
 - On web it is one Tab stop: the arrow keys, Home and End move between the rows, and an arrow picks the row it lands on, as a radio group does. Where a pick saves and redraws as it lands (Appearance), the arrows only move and Space or Enter picks (`arrowsPick={false}`).
+- Where what a pick looks like says more than words, they are pictures side by side: `pictures`, with a `RadioPicture` each, its name under it and a ring in the chapter's color on the picked one. Appearance's density is (`DensityPicture` in [`packages/ui/src/density-picture`](../../../packages/ui/src/density-picture)).
 - Short answers that fit one line beside each other are a `Choice`; a long list is a `Picker`.
 
 ### Menu
@@ -567,7 +594,7 @@ A row is a lead, a title and one meta line; the picked one sits on the held grey
 - A destructive entry is red, last, and under a line.
 - Right click and long press are shortcuts, never the only way to an action.
 - On web, the list a row opens stands beside the menu. In a window narrower than `windowRail`, which has no room beside it, the list takes the menu's place under a row that names it and leads back, as Slack's and Linear's do on a phone; Escape and the left arrow lead back too (Paul, 2026-12-25, [#9039](https://github.com/frapplive/Frapp/issues/9039)).
-- A row with a menu takes it as `Row`'s `menu` on both apps: on the phone a long press opens it, on web a right click anywhere on the row; the row's "..." (`MoreMenu` in its trailing slot) is the visible way in (#7900).
+- A row with a menu takes it as `Row`'s `menu` on both apps: on the phone a long press opens it, on web a right click anywhere on the row; the row's "..." (`MoreMenu` in its trailing slot) is the visible way in (#7900). A row whose page has every one of those actions needs none: a role's.
 - A header whose rest is too much for a menu opens its thing's details beside it with the same "..." (`MoreButton`, pressed while they are open): a channel's (R6Chat, R15Messages). The menu's file stays the only one that draws the "...".
 
 ### Picker

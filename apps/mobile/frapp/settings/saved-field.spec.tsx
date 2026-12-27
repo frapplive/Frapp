@@ -108,6 +108,41 @@ describe("the phone's SavedField", () => {
     expect(saidSaved()).toBe(false);
   });
 
+  it("says why a save failed though the field has closed since", async () => {
+    const out = held<true | string>();
+    await draw(
+      <SavedField label="Name" value="Alpha" onSave={() => out.promise} />,
+    );
+    await type("Beta");
+    await act(async () => input().props.onBlur());
+    act(() => tree?.unmount());
+    tree = undefined;
+    await act(async () => out.settle("Couldn't save."));
+    expect(said.toast).toHaveBeenCalledWith(
+      expect.objectContaining({ tone: "error", line: "Couldn't save." }),
+    );
+  });
+
+  it("says what was wrong when it closes on something it couldn't send", async () => {
+    said.toast.mockClear();
+    await draw(
+      <SavedField
+        label="Name"
+        value="Alpha"
+        check={() => "At least 3"}
+        onSave={async () => true as const}
+      />,
+    );
+    await type("A");
+    await act(async () => input().props.onBlur());
+    expect(said.toast).not.toHaveBeenCalled();
+    act(() => tree?.unmount());
+    tree = undefined;
+    expect(said.toast).toHaveBeenCalledWith(
+      expect.objectContaining({ tone: "error", line: "At least 3" }),
+    );
+  });
+
   it("keeps what is typed while a save is out, and sends it once that lands", async () => {
     const first = held<true>();
     const onSave = vi

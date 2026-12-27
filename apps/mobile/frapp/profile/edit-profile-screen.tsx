@@ -1,6 +1,6 @@
-import { StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useRouter } from "expo-router";
-import { useCurrentUser } from "@repo/hooks";
+import { useCurrentUser, useMemberDisplayNames } from "@repo/hooks";
 import { canTryAgain } from "@repo/hooks/error-copy";
 import {
   BIRTHDAY_MONTH_OPTIONS,
@@ -13,22 +13,30 @@ import { useOwnProfileForm } from "@repo/hooks/use-own-profile-form";
 import {
   DISPLAY_NAME_MAX_LENGTH,
   MAJOR_MAX_LENGTH,
-  PROFILE_FIELD_COPY,
   PRONOUNS_MAX_LENGTH,
   USER_BIO_MAX_LENGTH,
   USER_CITY_MAX_LENGTH,
   USER_COMPANY_MAX_LENGTH,
 } from "@repo/validation";
-import { color, size, space, text } from "@repo/theme/phone";
-import { Field, TextArea, TextField } from "../ui/field";
+import { color, radius, size, space, text } from "@repo/theme/phone";
+import { ProblemLine, SwitchRow, TypeRow } from "../calendar/form-rows";
+import { AtInset } from "../ui/edge";
+import { Face } from "../ui/face";
 import { Header } from "../ui/header";
-import { AboutMark } from "../ui/about-mark";
+import { LockMark } from "../ui/locked";
+import { Menu, useMenu } from "../ui/menu";
+import { NumberField } from "../ui/number-field";
+import { PaperField } from "../ui/paper-field";
 import { Picker } from "../ui/picker";
+import { pressTag } from "../ui/press-name";
+import { useAccent } from "../ui/provider";
+import { Group } from "../ui/row";
 import { Screen } from "../ui/screen";
-import { Skeleton, SkeletonRow } from "../ui/states";
-import { Switch } from "../ui/switch";
+import { Skeleton, SkeletonRow, SkeletonTicket } from "../ui/states";
+import { Symbol } from "../ui/symbol";
 import { clearFailure, errorToast, toast } from "../ui/toast";
 import { DraftRestored, useUnsavedGuard } from "../ui/unsaved-guard";
+import { usePhotoChange } from "./photo-change";
 
 /** The name its error toast goes by: a new save takes the last one down. */
 const SAVE_FAILED = "edit-profile-screen: not saved";
@@ -36,8 +44,8 @@ const SAVE_FAILED = "edit-profile-screen: not saved";
 /**
  * Edit profile on the phone (R9bPhones, "Editing" and "Closing with changes
  * not saved"): web's `frapp/profile/edit-profile.tsx` as a pushed screen,
- * with the close and Save in the header and the same fields in the same
- * order. What is typed, what Save sends and refuses, and the kept draft are
+ * with Cancel and Save in the bar and the same fields in the same order:
+ * your photo, name and bio on one card, then a row for each of the rest. What is typed, what Save sends and refuses, and the kept draft are
  * `useOwnProfileForm`'s, shared with web.
  *
  * The X with a change asks "Discard your changes?" and names what changed.
@@ -56,6 +64,7 @@ export function EditProfileScreen({ focus }: { focus: string | null }) {
         header={<Header title={WORDS.editTitle} />}
       >
         <Skeleton label={WORDS.loading}>
+          <SkeletonTicket />
           <SkeletonRow lead="none" />
           <SkeletonRow lead="none" />
         </Skeleton>
@@ -111,6 +120,9 @@ function EditProfileForm({
     });
 
   const focusOn = (field: ProfileDraftField) => focus === field;
+  /** What is wrong in a group, said under it: Save stops at the first. */
+  const wrong = (...fields: ProfileDraftField[]) =>
+    fields.map(problemOn).find(Boolean) ?? null;
 
   return (
     <Screen
@@ -120,184 +132,287 @@ function EditProfileForm({
       }}
       header={<Header title={WORDS.editTitle} />}
     >
-      <View style={styles.fields}>
-        {form.restored ? <DraftRestored onDiscard={form.startOver} /> : null}
+      <View style={styles.page}>
+        {form.restored ? (
+          <AtInset>
+            <DraftRestored onDiscard={form.startOver} />
+          </AtInset>
+        ) : null}
 
-        {profile.nameLocked ? (
-          // A name the chapter set is a fact, not a field (#7898 row 11):
-          // plain, with a lock whose word says why.
-          <View style={styles.locked}>
-            <Text style={styles.lockedLabel}>{WORDS.name}</Text>
-            <Text style={styles.lockedValue} numberOfLines={2}>
-              {profile.displayName ?? ""}
-            </Text>
-            <AboutMark mark="lock" word={WORDS.nameLocked} />
+        <Group>
+          <View style={styles.you}>
+            <OwnPhoto profile={profile} />
+            <View style={styles.names}>
+              {profile.nameLocked ? (
+                // A name the chapter set is a fact, not a field (#7898 row
+                // 11): plain, with a lock whose word says why.
+                <View style={styles.locked}>
+                  <Text style={[styles.name, styles.shrinks]}>
+                    {profile.displayName ?? ""}
+                  </Text>
+                  <LockMark why={WORDS.nameLocked} />
+                </View>
+              ) : (
+                <>
+                  <NameField
+                    label={WORDS.firstName}
+                    value={draft.firstName}
+                    autoComplete="given-name"
+                    onChange={(value) => set("firstName", value)}
+                  />
+                  <View style={styles.rule} />
+                  <NameField
+                    label={WORDS.lastName}
+                    value={draft.lastName}
+                    autoComplete="family-name"
+                    onChange={(value) => set("lastName", value)}
+                  />
+                </>
+              )}
+            </View>
           </View>
-        ) : (
-          <>
-            <Field label={WORDS.firstName} error={problemOn("firstName")}>
-              <TextField
-                value={draft.firstName}
-                maxLength={DISPLAY_NAME_MAX_LENGTH}
-                autoComplete="given-name"
-                onChangeText={(value) => set("firstName", value)}
-              />
-            </Field>
-            <Field label={WORDS.lastName} error={problemOn("lastName")}>
-              <TextField
-                value={draft.lastName}
-                maxLength={DISPLAY_NAME_MAX_LENGTH}
-                autoComplete="family-name"
-                onChangeText={(value) => set("lastName", value)}
-              />
-            </Field>
-          </>
-        )}
+          <View style={styles.bio}>
+            <PaperField
+              at={{ testID: "bio", style: styles.words }}
+              on="page"
+              role="bodyLarge"
+              breaks
+              label={WORDS.bio}
+              value={draft.bio}
+              maxLength={USER_BIO_MAX_LENGTH}
+              autoFocus={focusOn("bio")}
+              onChange={(value) => set("bio", value)}
+            />
+          </View>
+        </Group>
+        <ProblemLine problem={wrong("firstName", "lastName", "bio")} />
 
-        <Field label={WORDS.phone} error={problemOn("phone")}>
-          <TextField
+        <Group>
+          <TypeRow
+            title={WORDS.pronouns}
+            placeholder={WORDS.add}
+            value={draft.pronouns}
+            maxLength={PRONOUNS_MAX_LENGTH}
+            onChange={(value) => set("pronouns", value)}
+          />
+          <TypeRow
+            title={WORDS.phone}
+            placeholder={WORDS.add}
             value={draft.phone}
             keyboardType="phone-pad"
             autoComplete="tel"
-            placeholder={PROFILE_FIELD_COPY.phone.placeholder}
             autoFocus={focusOn("phone")}
-            onChangeText={form.typePhone}
+            onChange={form.typePhone}
             onBlur={form.tidyPhone}
           />
-        </Field>
-
-        <Field label={WORDS.major} error={problemOn("major")}>
-          <TextField
-            value={draft.major}
-            maxLength={MAJOR_MAX_LENGTH}
-            placeholder={PROFILE_FIELD_COPY.major.placeholder}
-            autoFocus={focusOn("major")}
-            onChangeText={(value) => set("major", value)}
-          />
-        </Field>
-
-        <View style={styles.row}>
-          <View style={styles.year}>
-            <Field label={WORDS.graduating} error={problemOn("graduationYear")}>
-              <TextField
-                value={draft.graduationYear}
-                keyboardType="number-pad"
-                maxLength={4}
-                placeholder={PROFILE_FIELD_COPY.graduationYear.placeholder}
-                autoFocus={focusOn("graduationYear")}
-                onChangeText={(value) => set("graduationYear", value)}
-              />
-            </Field>
-          </View>
           <View style={styles.birthday}>
-            <Field label={WORDS.birthday} error={form.birthdayProblem}>
-              <View style={styles.birthdayParts}>
-                <Picker
-                  label={WORDS.birthdayMonth}
-                  placeholder={WORDS.birthdayMonth}
-                  value={draft.birthdayMonth || null}
-                  options={BIRTHDAY_MONTH_OPTIONS}
-                  onChange={form.setMonth}
-                />
-                <View style={styles.part}>
-                  <TextField
-                    accessibilityLabel={WORDS.birthdayDay}
+            <Text style={styles.label}>{WORDS.birthday}</Text>
+            <View style={styles.when}>
+              <Picker
+                size="small"
+                label={WORDS.birthdayMonth}
+                placeholder={WORDS.add}
+                value={draft.birthdayMonth || null}
+                options={BIRTHDAY_MONTH_OPTIONS}
+                onChange={form.setMonth}
+              />
+              {draft.birthdayMonth ? (
+                <>
+                  <NumberField
+                    label={WORDS.birthdayDay}
                     placeholder={WORDS.birthdayDay}
                     value={draft.birthdayDay}
-                    keyboardType="number-pad"
-                    maxLength={2}
-                    onChangeText={(value) => set("birthdayDay", value)}
+                    max={31}
+                    onChange={(value) => set("birthdayDay", value)}
                   />
-                </View>
-              </View>
-            </Field>
+                  <NumberField
+                    label={`${WORDS.birthdayYear}, optional`}
+                    placeholder={WORDS.birthdayYear}
+                    value={draft.birthdayYear}
+                    max={9999}
+                    onChange={(value) => set("birthdayYear", value)}
+                  />
+                </>
+              ) : null}
+            </View>
           </View>
-        </View>
-        <Field label={`${WORDS.birthdayYear}, optional`} error={null}>
-          <TextField
-            value={draft.birthdayYear}
-            keyboardType="number-pad"
+          {draft.birthdayMonth ? (
+            <SwitchRow
+              title={WORDS.shareBirthday}
+              checked={draft.birthdayVisibility === "chapter"}
+              onChange={(on) =>
+                set("birthdayVisibility", on ? "chapter" : "nobody")
+              }
+            />
+          ) : null}
+        </Group>
+        <ProblemLine
+          problem={wrong("pronouns", "phone") ?? form.birthdayProblem}
+        />
+
+        <Group>
+          <TypeRow
+            title={WORDS.major}
+            placeholder={WORDS.add}
+            value={draft.major}
+            maxLength={MAJOR_MAX_LENGTH}
+            autoFocus={focusOn("major")}
+            onChange={(value) => set("major", value)}
+          />
+          <TypeRow
+            title={WORDS.graduating}
+            placeholder={WORDS.add}
+            value={draft.graduationYear}
+            numeric
             maxLength={4}
-            onChangeText={(value) => set("birthdayYear", value)}
+            autoFocus={focusOn("graduationYear")}
+            onChange={(value) => set("graduationYear", value)}
           />
-        </Field>
-        <View style={styles.switchRow}>
-          <Switch
-            label={WORDS.shareBirthday}
-            checked={draft.birthdayVisibility === "chapter"}
-            onCheckedChange={(on) =>
-              set("birthdayVisibility", on ? "chapter" : "nobody")
-            }
-          />
-          <Text style={styles.switchLabel}>{WORDS.shareBirthday}</Text>
-        </View>
-
-        <Field label={WORDS.bio} error={problemOn("bio")}>
-          <TextArea
-            value={draft.bio}
-            maxLength={USER_BIO_MAX_LENGTH}
-            placeholder={PROFILE_FIELD_COPY.bio.placeholder}
-            autoFocus={focusOn("bio")}
-            onChangeText={(value) => set("bio", value)}
-          />
-        </Field>
-
-        <Field label={WORDS.pronouns} error={problemOn("pronouns")}>
-          <TextField
-            value={draft.pronouns}
-            maxLength={PRONOUNS_MAX_LENGTH}
-            placeholder={PROFILE_FIELD_COPY.pronouns.placeholder}
-            onChangeText={(value) => set("pronouns", value)}
-          />
-        </Field>
-
-        {form.afterGraduation ? (
-          <>
-            <Field label={WORDS.city} error={problemOn("city")}>
-              <TextField
-                value={draft.city}
-                maxLength={USER_CITY_MAX_LENGTH}
-                placeholder={PROFILE_FIELD_COPY.city.placeholder}
-                autoFocus={focusOn("city")}
-                onChangeText={(value) => set("city", value)}
-              />
-            </Field>
-            <Field label={WORDS.company} error={problemOn("company")}>
-              <TextField
-                value={draft.company}
-                maxLength={USER_COMPANY_MAX_LENGTH}
-                placeholder={PROFILE_FIELD_COPY.company.placeholder}
-                autoFocus={focusOn("company")}
-                onChangeText={(value) => set("company", value)}
-              />
-            </Field>
-          </>
-        ) : null}
+          {form.afterGraduation ? (
+            <TypeRow
+              title={WORDS.city}
+              placeholder={WORDS.add}
+              value={draft.city}
+              maxLength={USER_CITY_MAX_LENGTH}
+              autoFocus={focusOn("city")}
+              onChange={(value) => set("city", value)}
+            />
+          ) : null}
+          {form.afterGraduation ? (
+            <TypeRow
+              title={WORDS.company}
+              placeholder={WORDS.add}
+              value={draft.company}
+              maxLength={USER_COMPANY_MAX_LENGTH}
+              autoFocus={focusOn("company")}
+              onChange={(value) => set("company", value)}
+            />
+          ) : null}
+        </Group>
+        <ProblemLine
+          problem={wrong("major", "graduationYear", "city", "company")}
+        />
       </View>
       {guard.dialog}
     </Screen>
   );
 }
 
+/** Your photo, with the pencil that says a press changes it. */
+function OwnPhoto({ profile }: { profile: OwnProfile }) {
+  const faces = useMemberDisplayNames();
+  const photo = usePhotoChange();
+  const menu = useMenu();
+  const accent = useAccent();
+  return (
+    <>
+      <Pressable
+        {...pressTag(WORDS.changePhoto)}
+        accessibilityRole="button"
+        accessibilityLabel={WORDS.changePhoto}
+        onPress={menu.openAt}
+      >
+        <Face
+          size="card"
+          name={profile.displayName ?? ""}
+          src={profile.photoUrl ?? faces.avatarFor(profile.id)}
+          tint={faces.avatarTintFor(profile.id)}
+        />
+        <View style={[styles.pencil, { backgroundColor: accent.primary }]}>
+          <Symbol name="edit" size="small" tint={accent.onPrimary} />
+        </View>
+      </Pressable>
+      <Menu
+        at={menu.at}
+        entries={photo.entries(Boolean(profile.photoUrl))}
+        onClose={menu.close}
+      />
+    </>
+  );
+}
+
+/** Half of your name, typed where it stands. */
+function NameField({
+  label,
+  value,
+  autoComplete,
+  onChange,
+}: {
+  label: string;
+  value: string;
+  autoComplete: "given-name" | "family-name";
+  onChange: (value: string) => void;
+}) {
+  return (
+    <PaperField
+      at={{ testID: autoComplete, style: styles.name }}
+      on="page"
+      role="title"
+      label={label}
+      value={value}
+      maxLength={DISPLAY_NAME_MAX_LENGTH}
+      autoCapitalize="words"
+      autoComplete={autoComplete}
+      onChange={onChange}
+    />
+  );
+}
+
 const styles = StyleSheet.create({
-  fields: {
+  page: { gap: space[5], paddingBottom: space[4] },
+  you: {
+    flexDirection: "row",
+    alignItems: "center",
     gap: space[4],
-    paddingHorizontal: size.screenInset,
-    paddingBottom: space[4],
+    paddingHorizontal: size.controlInset,
+    paddingVertical: space[4],
   },
+  names: { flex: 1 },
+  name: {
+    ...text("title", "bold"),
+    color: color.text,
+    minHeight: size.touch,
+    textAlignVertical: "center",
+  },
+  shrinks: { flexShrink: 1 },
+  rule: { height: StyleSheet.hairlineWidth, backgroundColor: color.line },
   locked: {
     flexDirection: "row",
     alignItems: "center",
-    gap: space[3],
-    minHeight: size.row,
+    gap: space[1],
+    minHeight: size.touch,
   },
-  lockedLabel: { ...text("label"), width: "33%", color: color.textMuted },
-  lockedValue: { ...text("label"), flexShrink: 1, color: color.text },
-  row: { flexDirection: "row", gap: space[3] },
-  year: { flex: 1 },
-  birthday: { flex: 2 },
-  birthdayParts: { flexDirection: "row", alignItems: "center", gap: space[2] },
-  part: { flex: 1 },
-  switchRow: { flexDirection: "row", alignItems: "center", gap: space[3] },
-  switchLabel: { ...text("label"), flex: 1, color: color.text },
+  pencil: {
+    position: "absolute",
+    right: 0,
+    bottom: 0,
+    width: size.mark,
+    height: size.mark,
+    alignItems: "center",
+    justifyContent: "center",
+    borderRadius: radius.full,
+  },
+  bio: {
+    minHeight: size.row,
+    justifyContent: "center",
+    paddingHorizontal: size.controlInset,
+    paddingVertical: space[3],
+  },
+  words: { ...text("bodyLarge"), color: color.text },
+  birthday: {
+    minHeight: size.row,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: space[3],
+    paddingHorizontal: size.controlInset,
+    paddingVertical: space[1.5],
+  },
+  label: { ...text("bodyLarge", "semibold"), color: color.text },
+  when: {
+    flex: 1,
+    flexDirection: "row",
+    flexWrap: "wrap",
+    justifyContent: "flex-end",
+    gap: space[2],
+  },
 });

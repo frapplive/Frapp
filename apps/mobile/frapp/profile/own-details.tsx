@@ -216,11 +216,7 @@ function NicknameDialog({
       title={row.label}
       actions={
         <>
-          <Button
-            variant="quiet"
-            label={WORDS.cancel}
-            onPress={onClose}
-          />
+          <Button variant="quiet" label={WORDS.cancel} onPress={onClose} />
           <Button
             variant="main"
             label={WORDS.save}
@@ -358,11 +354,7 @@ function TypeDialog({
       title={field?.label ?? WORDS.moreDetails}
       actions={
         <>
-          <Button
-            variant="quiet"
-            label={WORDS.cancel}
-            onPress={onClose}
-          />
+          <Button variant="quiet" label={WORDS.cancel} onPress={onClose} />
           <Button
             variant="main"
             label={WORDS.save}

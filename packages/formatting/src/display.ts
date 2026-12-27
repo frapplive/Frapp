@@ -363,11 +363,21 @@ export function formatStubDay(
 ): string | null {
   const at = toDate(value);
   if (!at) return null;
-  const days = dayDelta(now, at);
-  if (days === 0) return "Today";
-  return sameYear(at, now) || Math.abs(days) < HALF_A_YEAR
-    ? weekdayName(at)
-    : weekdayMonthDay(at, now);
+  if (dayDelta(now, at) === 0) return "Today";
+  return stubSaysYear(at, now) ? weekdayName(at) : weekdayMonthDay(at, now);
+}
+
+/** Whether the month on a stub is enough to tell which year it was. */
+const stubSaysYear = (at: Date, now: Date) =>
+  sameYear(at, now) || Math.abs(dayDelta(now, at)) < HALF_A_YEAR;
+
+/** The year a stub's day was in, `"2025"`, where its month doesn't say it. */
+export function formatStubYear(
+  value: unknown,
+  now: Date = new Date(),
+): string | null {
+  const at = toDate(value);
+  return at && !stubSaysYear(at, now) ? String(at.getFullYear()) : null;
 }
 
 /** The month a list's rows stand under: `"December"`, `"December 2025"`. */

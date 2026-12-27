@@ -1,12 +1,11 @@
 import { useState } from "react";
-import { StyleSheet, View } from "react-native";
+import { View } from "react-native";
 import { useRouter } from "expo-router";
 import {
   can,
   CLASS_MENTION_COPY,
   CONTROL_WORDS,
   memberCountLabel,
-  outsideTiersFootnote,
   outsideTiersHeading,
   PRESIDENCY_CLAIM_WORDS,
   ROLE_NAME_MAX_LENGTH,
@@ -36,11 +35,9 @@ import {
   usePresidencyTransfer,
   useRolesOverview,
   type PresidencyCandidate,
-  type RolesAdding,
 } from "@repo/hooks/use-roles-overview";
 import { settingsPageRoute } from "../shell/places";
 import { useShellNav } from "../shell/use-shell-nav";
-import { size, space } from "@repo/theme/phone";
 import { AboutMark } from "../ui/about-mark";
 import { Button } from "../ui/button";
 import { Dialog } from "../ui/dialog";
@@ -51,18 +48,15 @@ import { Group, Row, GroupNote } from "../ui/row";
 import { Screen } from "../ui/screen";
 import { LinkButton, SectionHeader } from "../ui/section-header";
 import { EmptyLine, ErrorCard } from "../ui/states";
+import { AddLine } from "../ui/sortable";
 import { Switch } from "../ui/switch";
 import { toast } from "../ui/toast";
 import {
   ConfirmDelete,
-  NameDialog,
   RoleRow,
-  RoleValueTrailing,
   RolesLoadFailed,
-  RowValue,
   ScreenSkeleton,
   failed,
-  opens,
   rolesStyles,
   useOffline,
 } from "./roles-parts";
@@ -74,10 +68,10 @@ import { SETTINGS_LIST_TITLES } from "./settings-list";
  * Settings › Chapter › Roles and permissions on the phone (3F5, #7447;
  * R15Settings "Roles and permissions on the phone": "The same groups and
  * order"). It mirrors web's `RolesPage`
- * (`apps/web/frapp/settings/roles-page.tsx`): a group per tier with Add
- * role, its Permissions row and its roles with who holds them, a long tier
- * folding under "4 more"; Add a tier; the roles outside the tiers and
- * Non-chapter business; then Groups and Transfer presidency. While the
+ * (`apps/web/frapp/settings/roles-page.tsx`): a group per tier, its
+ * permissions opening from its heading, its roles with who holds them and a
+ * line to type one more, a long tier folding under "4 more"; a line for a
+ * tier; the roles outside the tiers and Non-chapter business; then Groups and Transfer presidency. While the
  * presidency is vacant it opens on who can claim it. A tier, a
  * role, Groups and Transfer presidency are screens of their own
  * (`view=tier|role|groups|transfer`, `item=<id>`).
@@ -154,14 +148,18 @@ function Overview({ data }: { data: RolesPageData }) {
     return <RolesLoadFailed data={data} />;
   }
 
-  const addRoleLink = (place: RolesAdding) => (
-    <View testID={settingTestId("new-role")}>
-      <LinkButton
-        label={ROLES_PAGE_WORDS.addRole}
-        disabled={isOffline}
-        onPress={() => list.setAdding(place)}
-      />
-    </View>
+  /** The line that types a role into its place, as its group's last row. */
+  const addRole = (name: string, tierId: string | null, pickable = false) => (
+    <AddLine
+      key="add"
+      setting="new-role"
+      label={ROLES_PAGE_WORDS.addRole(name)}
+      placeholder={ROLES_PAGE_WORDS.role}
+      maxLength={ROLE_NAME_MAX_LENGTH}
+      ruled={false}
+      disabled={isOffline}
+      onAdd={(typed) => list.addRole(typed, { tierId, pickable })}
+    />
   );
   const roleRow = (role: TieredRole) => (
     <RoleRow
@@ -176,78 +174,74 @@ function Overview({ data }: { data: RolesPageData }) {
   return (
     <View testID={settingTestId("roles")} style={rolesStyles.groups}>
       <PresidencyStatus />
-      {list.tiers.map(({ tier, fold, fewer, adds, permissionsValue }) => (
+      {list.tiers.map(({ tier, fold, fewer, adds, permissions }) => (
         <View key={tier.id}>
           <SectionHeader
             title={tier.name}
             action={
-              adds
-                ? addRoleLink({ tierId: tier.id, pickable: false })
-                : undefined
+              <LinkButton
+                opens
+                track="roles-screen: open tier"
+                label={permissions}
+                onPress={() =>
+                  open(
+                    settingsPageRoute(
+                      { id: "roles" },
+                      { view: "tier", item: tier.id },
+                    ),
+                  )
+                }
+              />
             }
           />
           <Group>
-            <Row
-              size="compact"
-              title={ROLES_PAGE_WORDS.permissions}
-              onOpen={() =>
-                open(
-                  settingsPageRoute(
-                    { id: "roles" },
-                    { view: "tier", item: tier.id },
-                  ),
-                )
-              }
-              trailing={<RoleValueTrailing value={permissionsValue} />}
-            />
             {fold.shown.map(roleRow)}
             {fold.hidden > 0 ? (
               <Row
-                size="compact"
+                size="base"
                 title={ROLES_PAGE_WORDS.more(fold.hidden)}
                 onOpen={() => list.toggleFold(tier.id)}
-                trailing={opens}
               />
             ) : fewer ? (
               <Row
-                size="compact"
+                size="base"
                 title={ROLES_PAGE_WORDS.fewer}
                 onOpen={() => list.toggleFold(tier.id)}
               />
+            ) : null}
+            {adds ? (
+              addRole(tier.name, tier.id)
+            ) : fold.shown.length === 0 ? (
+              <EmptyLine line={ROLES_PAGE_WORDS.noneYet} />
             ) : null}
           </Group>
         </View>
       ))}
 
       {list.addsTier ? (
-        <View style={styles.addTier}>
-          <LinkButton
-            track="roles-screen: add tier"
+        <Group>
+          <AddLine
             label={ROLES_PAGE_WORDS.addTier(words.singular)}
+            placeholder={words.Singular}
+            maxLength={ROLE_TIER_NAME_MAX_LENGTH}
+            ruled={false}
             disabled={isOffline}
-            onPress={() => list.setAddingTier(true)}
+            onAdd={list.addTier}
           />
-        </View>
+        </Group>
       ) : null}
 
       {list.showsOutside ? (
         <View>
-          <SectionHeader
-            title={outsideTiersHeading(words.plural)}
-            action={
-              list.addsOutside
-                ? addRoleLink({ tierId: null, pickable: false })
-                : undefined
-            }
-          />
+          <SectionHeader title={outsideTiersHeading(words.plural)} />
           <Group>
-            {list.outside.length > 0 ? (
-              list.outside.map(roleRow)
-            ) : (
+            {list.outside.map(roleRow)}
+            {list.addsOutside ? (
+              addRole(outsideTiersHeading(words.plural), null)
+            ) : list.outside.length === 0 ? (
               <EmptyLine line={ROLES_PAGE_WORDS.noneYet} />
-            )}
+            ) : null}
           </Group>
-          <GroupNote>{outsideTiersFootnote(words.singular)}</GroupNote>
         </View>
       ) : null}
 
@@ -255,67 +249,41 @@ function Overview({ data }: { data: RolesPageData }) {
         <View>
           <SectionHeader
             title={ROLES_PAGE_WORDS.nonChapterBusiness}
-            action={
-              <View style={styles.headerActions}>
-                <AboutMark word={SELF_ASSIGNABLE_SECTION_CAPTION} />
-                {list.addsOutside
-                  ? addRoleLink({ tierId: null, pickable: true })
-                  : null}
-              </View>
-            }
+            action={<AboutMark word={SELF_ASSIGNABLE_SECTION_CAPTION} />}
           />
           <Group>
-            {list.pickable.length > 0 ? (
-              list.pickable.map(roleRow)
-            ) : (
+            {list.pickable.map(roleRow)}
+            {list.addsOutside ? (
+              addRole(ROLES_PAGE_WORDS.nonChapterBusiness, null, true)
+            ) : list.pickable.length === 0 ? (
               <EmptyLine line={ROLES_PAGE_WORDS.noneYet} />
-            )}
+            ) : null}
           </Group>
         </View>
       ) : null}
 
       <Group>
         <Row
-          size="compact"
+          size="base"
           title={ROLES_PAGE_WORDS.groups}
           onOpen={() =>
             open(settingsPageRoute({ id: "roles" }, { view: "groups" }))
           }
-          trailing={
-            <RoleValueTrailing
-              value={groups.data ? String(groupsCount(groups.data)) : ""}
-            />
-          }
+          value={groups.data ? String(groupsCount(groups.data)) : ""}
         />
         {reach.wildcard ? (
           <Row
-            size="compact"
+            size="base"
             setting="transfer-presidency"
             title={ROLES_PAGE_WORDS.transferPresidency}
             onOpen={() =>
               open(settingsPageRoute({ id: "roles" }, { view: "transfer" }))
             }
-            trailing={opens}
+            value=""
           />
         ) : null}
       </Group>
 
-      <NameDialog
-        open={list.adding !== null}
-        onClose={() => list.setAdding(null)}
-        title={list.addRoleWords.title}
-        placeholder={list.addRoleWords.placeholder}
-        maxLength={ROLE_NAME_MAX_LENGTH}
-        onAdd={list.addRole}
-      />
-      <NameDialog
-        open={list.addingTier}
-        onClose={() => list.setAddingTier(false)}
-        title={ROLES_PAGE_WORDS.newTier(words.singular)}
-        placeholder={ROLES_PAGE_WORDS.newTierPlaceholder}
-        maxLength={ROLE_TIER_NAME_MAX_LENGTH}
-        onAdd={list.addTier}
-      />
       <ConfirmDelete
         open={rowMenus.deleting !== null}
         onClose={rowMenus.cancelDelete}
@@ -461,15 +429,18 @@ function TransferBody({ data }: { data: RolesPageData }) {
         <Row
           size="compact"
           title={ROLES_PAGE_WORDS.currentPresident}
-          trailing={<RowValue>{viewerName ?? ""}</RowValue>}
+          value={viewerName ?? ""}
         />
         <Row
           size="compact"
           title={ROLES_PAGE_WORDS.newPresident}
+          value={
+            flow.candidates.length === 0
+              ? ROLES_PAGE_WORDS.nobodyElse
+              : undefined
+          }
           trailing={
-            flow.candidates.length === 0 ? (
-              <RowValue>{ROLES_PAGE_WORDS.nobodyElse}</RowValue>
-            ) : (
+            flow.candidates.length === 0 ? null : (
               <Picker<string>
                 size="small"
                 label={ROLES_PAGE_WORDS.pickPresident}
@@ -511,8 +482,3 @@ function TransferBody({ data }: { data: RolesPageData }) {
     </>
   );
 }
-
-const styles = StyleSheet.create({
-  headerActions: { flexDirection: "row", alignItems: "center", gap: space[2] },
-  addTier: { paddingHorizontal: size.screenInset },
-});

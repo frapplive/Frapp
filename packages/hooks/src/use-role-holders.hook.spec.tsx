@@ -60,6 +60,11 @@ const data = {
     userId: "u-viewer",
   },
   canManage: true,
+  memberCounts: new Map([
+    ["social", 2],
+    ["treasurer", 2],
+  ]),
+  holders: new Map(),
   rolesQuery: { data: [social, treasurer] },
   membersQuery: {
     data: [
@@ -82,7 +87,7 @@ describe("useRoleHolders", () => {
   beforeEach(() => vi.clearAllMocks());
 
   it("lists who holds the role, A to Z, each with Remove", () => {
-    const rows = draw().current;
+    const rows = draw().current.list;
     expect(rows.map((row) => [row.userId, row.name, row.removeLabel])).toEqual([
       ["u-alex", "Alex", "Remove Alex from Social"],
       ["u-sam", "Sam", "Remove Sam from Social"],
@@ -90,8 +95,21 @@ describe("useRoleHolders", () => {
     expect(rows.every((row) => row.take !== null && !row.taking)).toBe(true);
   });
 
+  it("says who holds it: how many, the one by name, or everyone", () => {
+    expect(draw().current.value).toBe("2");
+    expect(draw(true, data, treasurer).current.value).toBe("2");
+    const everyone = { ...social, system_key: "EVERYONE" };
+    expect(draw(true, data, everyone).current).toEqual({
+      value: "Everyone",
+      list: [],
+    });
+  });
+
   it("offers no Remove on a role the viewer may not change", () => {
-    expect(draw(false).current.map((row) => row.take)).toEqual([null, null]);
+    expect(draw(false).current.list.map((row) => row.take)).toEqual([
+      null,
+      null,
+    ]);
   });
 
   it("offers no Remove on a holder who outranks the viewer", () => {
@@ -110,7 +128,7 @@ describe("useRoleHolders", () => {
       },
     } as unknown as RolesPageData;
     expect(
-      draw(true, over, exec).current.map((row) => [
+      draw(true, over, exec).current.list.map((row) => [
         row.name,
         row.take !== null,
       ]),
@@ -126,19 +144,19 @@ describe("useRoleHolders", () => {
       () => new Promise<void>((resolve) => land.push(resolve)),
     );
     const result = draw();
-    act(() => result.current[0]!.take!());
-    act(() => result.current[1]!.take!());
-    expect(result.current.map((row) => row.taking)).toEqual([true, true]);
+    act(() => result.current.list[0]!.take!());
+    act(() => result.current.list[1]!.take!());
+    expect(result.current.list.map((row) => row.taking)).toEqual([true, true]);
     await act(async () => land[0]!());
-    expect(result.current.map((row) => row.taking)).toEqual([false, true]);
+    expect(result.current.list.map((row) => row.taking)).toEqual([false, true]);
   });
 
   it("takes the role once, holds that row meanwhile, then says so", async () => {
     let land = () => {};
     take.mockReturnValue(new Promise<void>((resolve) => (land = resolve)));
     const result = draw();
-    act(() => result.current[0]!.take!());
-    act(() => result.current[0]!.take!());
+    act(() => result.current.list[0]!.take!());
+    act(() => result.current.list[0]!.take!());
     expect(take).toHaveBeenCalledTimes(1);
     expect(take).toHaveBeenCalledWith({
       memberId: "m-alex",
@@ -149,7 +167,7 @@ describe("useRoleHolders", () => {
         expect.objectContaining({ id: "treasurer" }),
       ],
     });
-    expect(result.current.map((row) => row.taking)).toEqual([true, false]);
+    expect(result.current.list.map((row) => row.taking)).toEqual([true, false]);
     expect(toast).not.toHaveBeenCalled();
     await act(async () => land());
     expect(toast).toHaveBeenCalledWith({
@@ -157,16 +175,16 @@ describe("useRoleHolders", () => {
       track: "roles-role: removed",
     });
     expect(failed).not.toHaveBeenCalled();
-    expect(result.current[0]!.taking).toBe(false);
+    expect(result.current.list[0]!.taking).toBe(false);
   });
 
   it("says a refusal, and lets it be tried again", async () => {
     const refusal = { statusCode: 403, message: "Not yours to take" };
     take.mockRejectedValue(refusal);
     const result = draw();
-    await act(async () => result.current[1]!.take!());
+    await act(async () => result.current.list[1]!.take!());
     expect(failed).toHaveBeenCalledWith("Couldn't change their roles", refusal);
     expect(toast).not.toHaveBeenCalled();
-    expect(result.current[1]!.taking).toBe(false);
+    expect(result.current.list[1]!.taking).toBe(false);
   });
 });

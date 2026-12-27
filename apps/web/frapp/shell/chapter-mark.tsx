@@ -1,3 +1,4 @@
+import { paper, plateOf } from "@repo/theme/paper";
 import { chapterMarkFor, markLetterPlace } from "@repo/hooks/chapter-identity";
 import { cn } from "../ui/cn";
 
@@ -23,6 +24,8 @@ const MARK_SIZE_CLASSES = {
   wide: "fr:h-mark fr:rounded-tile fr:min-w-mark-wide fr:px-1 fr:text-meta fr:whitespace-nowrap",
   large: "fr:size-face-large fr:rounded-tile fr:text-body",
   fill: "fr:size-full",
+  /** On its own page: the head of Chapter profile. */
+  page: "fr:size-mark-large fr:rounded-group fr:text-heading",
 } as const;
 
 /**
@@ -42,6 +45,7 @@ export function ChapterMark({
   text,
   size = "base",
   tone = "accent",
+  on,
   className,
 }: {
   name: string | null | undefined;
@@ -54,15 +58,27 @@ export function ChapterMark({
   logoUrl?: string | null;
   size?: keyof typeof MARK_SIZE_CLASSES;
   tone?: keyof typeof MARK_TONE_CLASSES;
+  /** It stands on a plate of this color, where its own tile would be lost. */
+  on?: string;
   className?: string;
 }) {
   const mark = chapterMarkFor({ name, logo_url: logoUrl, branding });
+  const plate = on ? plateOf(on) : null;
   return (
     <span
       aria-hidden="true"
+      style={
+        plate
+          ? {
+              backgroundColor:
+                plate.ink === "dark" ? paper.ink : paper.inkLight,
+              color: plate.stub,
+            }
+          : undefined
+      }
       className={cn(
         "fr:grid fr:shrink-0 fr:place-items-center fr:overflow-hidden fr:font-bold fr:select-none",
-        MARK_TONE_CLASSES[tone],
+        !plate && MARK_TONE_CLASSES[tone],
         MARK_SIZE_CLASSES[size],
         className,
       )}

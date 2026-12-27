@@ -1,5 +1,3 @@
-import { isNotificationCategoryKey } from "./notification-categories";
-
 /**
  * The member's own Settings (web `/preferences`, the phone's Settings screen),
  * so the two apps draw the same pages, in the same order, under the same
@@ -35,17 +33,3 @@ export type PersonalSettingsPage =
  * Blocked members opens a sheet from the first page, so it isn't one.
  */
 export type PhoneSettingsPage = Exclude<PersonalSettingsPage, "blocked">;
-
-/**
- * The footnote under Notifications' chapter group: where it applies and, while the catalog has no Announcements switch,
- * that they can't be switched off here. Scoped to these switches, never a
- * delivery promise: a member's channel level for #announcements, or a block,
- * still stops an announcement push (`spec/behavior/chat/README.md`), so
- * "always arrive" would claim too much. Their pushes go out URGENT, which
- * passes the preference gate (#1041), so a switch would suppress nothing.
- */
-export function chapterAlertsFootnote(): string {
-  return isNotificationCategoryKey("announcements")
-    ? "Applies on every device."
-    : "Applies on every device. Announcements can't be switched off here.";
-}

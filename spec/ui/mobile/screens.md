@@ -91,8 +91,8 @@ This page replaced a 35,040-word spec of the old look in December 2026 (#8487). 
 
 - Linking Google or Apple uses the browser flow, never the native sheets, so a Hide My Email Apple ID links too.
 - Unlinking a sign-in method is offered only while the account keeps another way in.
-- The push switch reads on only when the OS will show a push (blocked app notifications or a switched-off Android channel read off), and is re-read on every foreground.
-- Once a prompt can't help, a tap on the push switch opens the OS settings, since an app can't revoke its own permission and iOS never re-prompts.
+- Push notifications reads On only when the OS will show a push (blocked app notifications or a switched-off Android channel read Off), and is re-read on every foreground.
+- Once a prompt can't help, a tap on it opens the OS settings, since an app can't revoke its own permission and iOS never re-prompts.
 - What's new opens by itself once per account, not per device: the account records the newest entry any device has shown, moved forward only.
 - Versions are compared, not a yes or no, because web deploys at once and the phone updates later.
 - Offline or without an answer, a device goes by its own marker, so nothing ever opens twice on one device.

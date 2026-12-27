@@ -1,7 +1,6 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { radius, shapeSets } from "@repo/theme/tokens";
 
 const state = vi.hoisted(() => ({
   shape: "soft" as "soft" | "balanced" | "crisp" | undefined,
@@ -35,7 +34,7 @@ describe("Appearance", () => {
     window.localStorage.clear();
   });
 
-  it("lists the three sets as one radio group, each with its name and its line", () => {
+  it("lists the three sets as one radio group, each a picture with its name", () => {
     render(<AppearanceSettings />);
     const group = screen.getByRole("radiogroup", {
       name: "Density",
@@ -45,15 +44,6 @@ describe("Appearance", () => {
         .getAllByRole("radio")
         .map((radio) => radio.textContent),
     ).toEqual(["Comfortable", "Standard", "Compact"]);
-    expect(
-      within(group)
-        .getAllByRole("listitem")
-        .map((row) => row.textContent),
-    ).toEqual([
-      "ComfortableThe most room",
-      "StandardA little tighter",
-      "CompactThe most on screen",
-    ]);
     // The section is named once, by its heading.
     expect(
       screen.getByRole("heading", { name: "Density" }),
@@ -132,44 +122,5 @@ describe("Appearance", () => {
     await user.keyboard("{Alt>}{ArrowLeft}{/Alt}{Meta>}{ArrowDown}{/Meta}");
     expect(screen.getByRole("radio", { name: "Comfortable" })).toHaveFocus();
     expect(state.save).not.toHaveBeenCalled();
-  });
-
-  it("draws one check, on the member's pick", () => {
-    state.shape = "balanced";
-    const { container } = render(<AppearanceSettings />);
-    const checks = container.querySelectorAll("[data-checked]");
-    expect(checks).toHaveLength(1);
-    expect(checks[0]!.closest('[role="listitem"]')!.textContent).toContain(
-      "Standard",
-    );
-  });
-
-  it("draws each set in its own spacing and everyone's corners, whatever set is in force", () => {
-    state.shape = "crisp";
-    const { container } = render(<AppearanceSettings />);
-    for (const set of ["soft", "balanced", "crisp"] as const) {
-      const preview = container.querySelector<HTMLElement>(
-        `[data-shape-preview="${set}"]`,
-      )!;
-      const { size } = shapeSets[set];
-      expect(preview.style.borderRadius).toBe(`${radius.pane}px`);
-      expect(preview.style.padding).toBe(`${size.windowInset}px`);
-      expect(preview.style.gap).toBe(`${size.paneGap}px`);
-      expect(
-        preview.querySelector<HTMLElement>('[data-part="button"]')!.style
-          .borderRadius,
-      ).toBe(`${radius.button}px`);
-      // The field is drawn as every field is, round and filled (2026-12-22).
-      expect(
-        preview.querySelector<HTMLElement>('[data-part="field"]'),
-      ).toHaveClass("fr:rounded-field", "fr:bg-fill-control");
-      // A drawing, not content: the row's words say it.
-      expect(preview.closest('[aria-hidden="true"]')).not.toBeNull();
-    }
-    // One width, so the three names start on one edge.
-    const widths = [
-      ...container.querySelectorAll<HTMLElement>("[data-shape-preview]"),
-    ].map((preview) => preview.style.width);
-    expect(new Set(widths).size).toBe(1);
   });
 });

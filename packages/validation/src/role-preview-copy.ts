@@ -7,7 +7,6 @@
  */
 export const ROLE_PREVIEW_WORDS = {
   viewAs: (role: string) => `View as ${role}`,
-  viewAsLine: "See Frapp as a member who holds only this role",
   viewingAs: (role: string) => `Viewing as ${role}`,
   previewLine: "Changes are off until you exit",
   exitPreview: "Exit preview",

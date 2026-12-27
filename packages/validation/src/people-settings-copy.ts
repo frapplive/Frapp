@@ -17,41 +17,6 @@ export function memberCountLabel(count: number): string {
   return count === 1 ? "1 member" : `${count} members`;
 }
 
-/** The value on a tier's Permissions row: "22 on", or "None on". */
-export function permissionsOnLabel(count: number): string {
-  return count === 0 ? "None on" : `${count} on`;
-}
-
-export function deleteTierLabel(tier: string): string {
-  return `Delete ${tier}`;
-}
-
-export const PEOPLE_SETTINGS_COPY = {
-  pageTitle: "Roles",
-  search: "Find a role",
-  permissionsRow: "Permissions",
-  addRole: "Add role",
-  invitesHeading: "Invites and presidency",
-  defaultInviteRole: "Default invite role",
-  noDefaultInviteRole: "No role",
-  transferPresidency: "Transfer presidency",
-  rolesInTierHeading: "Roles in it",
-  roleHeading: "Role",
-  name: "Name",
-  color: "Color",
-  members: "Members",
-  addMember: "Add a member",
-  noneYet: "None yet",
-  moveUp: "Move up",
-  moveDown: "Move down",
-  deleteRole: "Delete role",
-} as const;
-
-/** Under the roles outside the tiers. */
-export function outsideTiersFootnote(tier: string): string {
-  return `Rank below every ${tier}, like alumni or advisors.`;
-}
-
 /** The heading of the roles outside the tiers: "Outside the tiers". */
 export function outsideTiersHeading(tiers: string): string {
   return `Outside the ${tiers}`;
@@ -79,7 +44,7 @@ export function deleteRoleConfirm(name: string): {
   return {
     title: `Delete ${name}?`,
     body: "Members lose what it gives them. This can't be undone.",
-    action: PEOPLE_SETTINGS_COPY.deleteRole,
+    action: "Delete role",
   };
 }
 
@@ -94,7 +59,7 @@ export function deleteTierConfirm(
   return {
     title: `Delete ${tierName}?`,
     body: "It has no roles left.",
-    action: deleteTierLabel(tier),
+    action: `Delete ${tier}`,
   };
 }
 

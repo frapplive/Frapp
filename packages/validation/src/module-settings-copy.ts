@@ -189,11 +189,10 @@ export const RUSH_SETTINGS_COPY = {
   },
   stages: {
     title: "Stages",
-    hint: "Where a prospect is in recruitment.",
-    editHint:
-      "Where a prospect is in recruitment. Rename, hide or reorder a stage within its group.",
-    add: "Add a stage",
-    newStage: (category: string) => `New ${category.toLowerCase()} stage`,
+    newStage: "New stage",
+    /** A stage dropped past its kind: "Moves only among Met stages". */
+    among: (kind: string) => `Moves only among ${kind} stages`,
+    goesAfter: "Goes after",
     hidden: "Hidden",
     show: (label: string) => `Show ${label} on the board`,
     failed: "Couldn't save the stages",
@@ -201,9 +200,7 @@ export const RUSH_SETTINGS_COPY = {
   },
   tags: {
     title: "Tags",
-    hint: "Labels members put on prospects.",
     add: "Add a tag",
-    newTag: "New tag",
     full: (max: number) => `A chapter can have up to ${max} tags.`,
     deleteTitle: (label: string) => `Delete ${label}?`,
     deleteBody: "It comes off every prospect tagged with it.",

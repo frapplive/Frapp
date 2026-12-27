@@ -20,15 +20,16 @@ import {
 import { usePaidWriteHold } from "../chat/chapter-modules";
 import { settingsPageRoute } from "../shell/places";
 import { useShellNav } from "../shell/use-shell-nav";
+import { UNCOLORED } from "@repo/theme/paper";
 import { color, space } from "@repo/theme/phone";
 import { Button } from "../ui/button";
-import { Chip } from "../ui/chip";
 import { DateField } from "../ui/date-field";
 import { Dialog } from "../ui/dialog";
 import { AtInset } from "../ui/edge";
 import { EmptyPlace } from "../ui/empty-place";
-import { Field, TextField } from "../ui/field";
 import { Header } from "../ui/header";
+import { PaperField } from "../ui/paper-field";
+import { Plate, PlateRow } from "../ui/plate";
 import { Group, Row } from "../ui/row";
 import { Screen } from "../ui/screen";
 import { LinkButton, SectionHeader } from "../ui/section-header";
@@ -39,15 +40,14 @@ import { tellAs } from "../ui/toast";
 import { SETTINGS_LIST_TITLES } from "./settings-list";
 
 /**
- * Settings › Semester on the phone (3F4, #7446; R15Settings): the same rows
- * in the same order and words as web's page
- * (`apps/web/frapp/settings/semester-page.tsx`), with Start a new semester
- * as its own screen. Today's phone has no rollover; this is new here.
+ * Settings › Semester on the phone: since when this one runs, and the ones
+ * archived, in the same order and words as web's page
+ * (`apps/web/frapp/settings/semester-page.tsx`). New semester, in the bar,
+ * opens the form.
  *
- * What is typed on Start a new semester is kept when the officer goes back
- * (`useSemesterDraft` in `@repo/hooks`, which says what keeps it and what
- * clears it), and the row then says Draft. Who sees what follows the API,
- * as web's page says.
+ * What is typed there is kept when the officer goes back (`useSemesterDraft`
+ * in `@repo/hooks`, which says what keeps it and what clears it), and the
+ * bar then says Open draft. Who sees what follows the API, as web's page says.
  */
 export function SemesterPageScreen({
   view,
@@ -70,8 +70,6 @@ export function SemesterPageScreen({
   );
 }
 
-const opens = <Symbol name="open" size="small" tint={color.textFaint} />;
-
 function SemesterScreen({
   canStart,
   straight,
@@ -81,38 +79,43 @@ function SemesterScreen({
 }) {
   const open = useShellNav();
   const archives = useSemesterArchives();
+  const { started } = useSemesterDraft();
   const { status, archives: list } = archives;
   const { since, opensOn } = semesterRowValues(status, list);
   return (
     <Screen
-      bar={{ backTo: straight ? undefined : SETTINGS_LIST_TITLES.chapter }}
-
+      bar={{
+        backTo: straight ? undefined : SETTINGS_LIST_TITLES.chapter,
+        main: canStart
+          ? {
+              label: started ? COPY.openDraft : COPY.newShort,
+              track: "New semester",
+              // A draft opens whenever: only a new one waits for the month.
+              unmet: started ? null : opensOn,
+              onPress: () =>
+                open(
+                  settingsPageRoute(
+                    { id: "semester" },
+                    { view: "new-semester" },
+                  ),
+                ),
+            }
+          : undefined,
+      }}
       header={<Header title={COPY.title} picture="bunting" />}
     >
       <View style={styles.groups}>
-        <View>
-          <SectionHeader title={COPY.thisSemester} />
-          <Group>
-            <Row
-              size="compact"
-              title={COPY.currentRow}
-              meta={since ?? undefined}
-            />
-            {canStart ? (
-              <StartRow
-                opensOn={opensOn}
-                onOpen={() =>
-                  open(
-                    settingsPageRoute(
-                      { id: "semester" },
-                      { view: "new-semester" },
-                    ),
-                  )
-                }
-              />
-            ) : null}
-          </Group>
-        </View>
+        <Group>
+          <Row
+            size="large"
+            // A search for a new semester lands here: what starts one is the bar's.
+            setting="new-semester"
+            lead={<Symbol name="calendar" tint={color.textMuted} />}
+            title={COPY.currentRow}
+            meta={since ?? undefined}
+            metaComing={status === "loading"}
+          />
+        </Group>
         <View>
           <SectionHeader title={COPY.archived} />
           {status === "loading" ? (
@@ -153,39 +156,9 @@ function SemesterScreen({
   );
 }
 
-/** Draft while it holds something unfinished, else when it opens again. */
-function StartRow({
-  opensOn,
-  onOpen,
-}: {
-  opensOn: string | null;
-  onOpen: () => void;
-}) {
-  const { started } = useSemesterDraft();
-  return (
-    <Row
-      size="compact"
-      setting="new-semester"
-      title={COPY.newRow}
-      meta={!started && opensOn ? opensOn : undefined}
-      trailing={
-        started ? (
-          <View style={styles.trailing}>
-            <Chip label={SEMESTER_PAGE_WORDS.draft} />
-            {opens}
-          </View>
-        ) : (
-          opens
-        )
-      }
-      onOpen={onOpen}
-    />
-  );
-}
-
 /**
- * Start a new semester, as its own screen: web's new page, in its order and
- * words. Back keeps the draft; Discard draft asks first.
+ * Start a new semester, as its own screen: the one ending, on a card to be
+ * filled in. Back keeps the draft; Discard draft asks first.
  */
 function NewSemesterScreen({ canPromote }: { canPromote: boolean }) {
   const router = useRouter();
@@ -212,11 +185,68 @@ function NewSemesterScreen({ canPromote }: { canPromote: boolean }) {
 
   return (
     <Screen
-      bar={{ backTo: COPY.title }}
-
+      bar={{
+        backTo: COPY.title,
+        main: {
+          label: COPY.submit,
+          track: "Start new semester",
+          unmet: hold ?? semester.form.unmet,
+          pending: semester.pending,
+          onPress: () => semester.setConfirming(true),
+        },
+      }}
       header={<Header title={COPY.newTitle} picture="bunting" />}
     >
       <AtInset style={styles.form}>
+        <Plate
+          color={UNCOLORED}
+          over={COPY.ending}
+          writing
+          name={(at) => (
+            <PaperField
+              at={at}
+              role="displaySmall"
+              label={COPY.nameLabel}
+              placeholder={COPY.namePlaceholder}
+              value={semester.draft.label}
+              onChange={(label) => semester.update({ label })}
+            />
+          )}
+        >
+          <PlateRow label={COPY.firstDay}>
+            <DateField
+              size="small"
+              label={COPY.firstDay}
+              placeholder={COPY.pickDay}
+              value={semester.form.start || null}
+              max={semester.form.end || undefined}
+              onChange={(day) => semester.update({ start: day })}
+            />
+          </PlateRow>
+          <PlateRow label={COPY.lastDay}>
+            <DateField
+              size="small"
+              label={COPY.lastDay}
+              placeholder={COPY.pickDay}
+              value={semester.form.end || null}
+              min={semester.form.start || undefined}
+              onChange={(day) => semester.update({ end: day })}
+            />
+          </PlateRow>
+          {canPromote ? (
+            <PlateRow label={COPY.promoteLabel(semester.pledgeTerm)}>
+              <Switch
+                track="semester-screen: promote label"
+                label={COPY.promoteLabel(semester.pledgeTerm)}
+                checked={semester.draft.promoteNewMembers}
+                disabled={hold !== null || semester.pending}
+                onCheckedChange={(on) =>
+                  semester.update({ promoteNewMembers: on })
+                }
+              />
+            </PlateRow>
+          ) : null}
+        </Plate>
         {semester.started ? (
           <View style={styles.discard}>
             <LinkButton
@@ -225,70 +255,6 @@ function NewSemesterScreen({ canPromote }: { canPromote: boolean }) {
             />
           </View>
         ) : null}
-        <Field label={COPY.nameLabel}>
-          <TextField
-            value={semester.draft.label}
-            placeholder={COPY.namePlaceholder}
-            onChangeText={(label) => semester.update({ label })}
-          />
-        </Field>
-        <Group>
-          <Row
-            size="compact"
-            title={COPY.firstDay}
-            trailing={
-              <DateField
-                size="small"
-                label={COPY.firstDay}
-                placeholder={COPY.firstDayPlaceholder}
-                value={semester.form.start || null}
-                max={semester.form.end || undefined}
-                onChange={(day) => semester.update({ start: day })}
-              />
-            }
-          />
-          <Row
-            size="compact"
-            title={COPY.lastDay}
-            trailing={
-              <DateField
-                size="small"
-                label={COPY.lastDay}
-                placeholder={COPY.lastDayPlaceholder}
-                value={semester.form.end || null}
-                min={semester.form.start || undefined}
-                onChange={(day) => semester.update({ end: day })}
-              />
-            }
-          />
-          {canPromote ? (
-            <Row
-              size="compact"
-              wrap
-              title={COPY.promoteLabel(semester.pledgeTerm)}
-              trailing={
-                <Switch
-                  track="semester-screen: promote label"
-                  label={COPY.promoteLabel(semester.pledgeTerm)}
-                  checked={semester.draft.promoteNewMembers}
-                  disabled={hold !== null || semester.pending}
-                  onCheckedChange={(on) =>
-                    semester.update({ promoteNewMembers: on })
-                  }
-                />
-              }
-            />
-          ) : null}
-        </Group>
-        <View style={styles.action}>
-          <Button
-            variant="main"
-            label={COPY.submit}
-            unmet={hold ?? semester.form.unmet}
-            pending={semester.pending}
-            onPress={() => semester.setConfirming(true)}
-          />
-        </View>
       </AtInset>
       <Dialog
         track="semester-screen: confirm title"
@@ -304,7 +270,7 @@ function NewSemesterScreen({ canPromote }: { canPromote: boolean }) {
             />
             <Button
               variant="main"
-              label={COPY.submit}
+              label={COPY.confirm}
               onPress={semester.start}
             />
           </>
@@ -336,7 +302,5 @@ function NewSemesterScreen({ canPromote }: { canPromote: boolean }) {
 const styles = StyleSheet.create({
   groups: { gap: space[4] },
   form: { gap: space[4] },
-  trailing: { flexDirection: "row", alignItems: "center", gap: space[2] },
-  discard: { alignItems: "flex-end" },
-  action: { alignItems: "flex-start" },
+  discard: { alignItems: "center" },
 });

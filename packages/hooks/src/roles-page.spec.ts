@@ -66,16 +66,16 @@ describe("roles page", () => {
     expect(overview.pickable.map((r) => r.id)).toEqual(["soccer"]);
   });
 
-  it("folds a tier past three rows into two and N more", () => {
-    expect(foldTierRoles([1, 2, 3], false)).toEqual({
-      shown: [1, 2, 3],
+  it("folds a tier past six rows into five and N more", () => {
+    expect(foldTierRoles([1, 2, 3, 4, 5, 6], false)).toEqual({
+      shown: [1, 2, 3, 4, 5, 6],
       hidden: 0,
     });
-    expect(foldTierRoles([1, 2, 3, 4, 5, 6], false)).toEqual({
-      shown: [1, 2],
-      hidden: 4,
+    expect(foldTierRoles([1, 2, 3, 4, 5, 6, 7, 8], false)).toEqual({
+      shown: [1, 2, 3, 4, 5],
+      hidden: 3,
     });
-    expect(foldTierRoles([1, 2, 3, 4], true).hidden).toBe(0);
+    expect(foldTierRoles([1, 2, 3, 4, 5, 6, 7], true).hidden).toBe(0);
   });
 
   it("names a role's one holder, else counts them", () => {

@@ -7,7 +7,8 @@ import {
   type EventType,
 } from "@repo/hooks";
 import { usePointWords } from "@repo/hooks/use-point-words";
-import { EventDot, eventColorOf } from "../ui/chip";
+import { KindTicket } from "@repo/ui/web/kind-mark";
+import { eventColorOf } from "../ui/chip";
 import { Field } from "../ui/field";
 import { NumberField } from "../ui/number-field";
 import { Group, Row } from "../ui/row";
@@ -24,7 +25,7 @@ import {
  * Settings › Chapter › Calendar › Events › Event types (3F8, #7450): the
  * chapter's kinds of event, each with the points and attendance an event
  * picking it starts with, and whether going counts as study hours. Drawn by the shared types list (`types-list.tsx`,
- * #7922), which this kind feeds its colour dot, its describe line and its
+ * #7922), which this kind feeds a ticket in its color, its describe line and its
  * Points and Attendance fields. Its colour is drawn, not picked: the server
  * gives each type its own (`color_key`).
  *
@@ -55,11 +56,9 @@ export function EventTypesView() {
       settings={settings}
       words={WORDS}
       useForm={useEventTypeFormView}
-      line={WORDS.line(words)}
-      lead={(type) => {
-        const colour = eventColorOf(type.color_key);
-        return colour ? <EventDot type={colour} /> : undefined;
-      }}
+      lead={(type) => (
+        <KindTicket color={eventColorOf(type.color_key) ?? "plain"} />
+      )}
       meta={(type) => WORDS.describe(type, words)}
     />
   );

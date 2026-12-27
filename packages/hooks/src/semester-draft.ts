@@ -19,7 +19,7 @@ import { useSemesters, type SemesterArchive } from "./use-semesters";
  * (`apps/web/frapp/settings/semester-page.tsx`) and the phone's screens
  * (`apps/mobile/frapp/settings/semester-screen.tsx`) share.
  *
- * Paul's 11:01 AM pick: going back keeps the draft and its row says Draft;
+ * Paul's 11:01 AM pick: going back keeps the draft and the page says Open draft;
  * only a way out that would lose it asks. So the draft lives outside the
  * page, in the kept-drafts store (`kept-drafts.ts`), keyed by the signed-in
  * user and the chapter:
@@ -125,8 +125,6 @@ export function useSemesterDraft(): {
 
 /** The words both apps add to `SEMESTER_SETTINGS_COPY` for the new look. */
 export const SEMESTER_PAGE_WORDS = {
-  /** The Start row's value while it holds an unfinished draft. */
-  draft: "Draft",
   /** The quiet way to throw the draft away, on the new-semester page. */
   discardDraft: "Discard draft",
   discardTitle: "Discard this draft?",

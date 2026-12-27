@@ -153,12 +153,22 @@ describe("Notifications", () => {
     ).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Northfield" })).toBeVisible();
     expect(screen.getByText("1 muted, 1 only @mentions")).toBeInTheDocument();
+    expect(screen.getByRole("switch", { name: "Events" })).toHaveAttribute(
+      "aria-checked",
+      "true",
+    );
+    expect(screen.getByRole("switch", { name: "Points" })).toHaveAttribute(
+      "aria-checked",
+      "false",
+    );
+    // Reactions come from chat, so they sit with its settings.
+    const chat = screen
+      .getByRole("heading", { name: "Chat" })
+      .closest("section");
     expect(
-      screen.getByRole("switch", { name: "Event reminders and changes" }),
-    ).toHaveAttribute("aria-checked", "true");
-    expect(
-      screen.getByRole("switch", { name: "Points you earn or lose" }),
-    ).toHaveAttribute("aria-checked", "false");
+      within(chat!).getByRole("switch", { name: "Reactions" }),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Sunday morning")).toBeInTheDocument();
     // No Save: a row saves at once.
     expect(screen.queryByRole("button", { name: /Save/ })).toBeNull();
   });
@@ -191,9 +201,7 @@ describe("Notifications", () => {
 
   it("saves a category switch at once", async () => {
     render(<NotificationsPage />);
-    await userEvent.click(
-      screen.getByRole("switch", { name: "Points you earn or lose" }),
-    );
+    await userEvent.click(screen.getByRole("switch", { name: "Points" }));
     expect(state.savePreference).toHaveBeenCalledWith({
       chapter_id: "ch-1",
       category: "points",
@@ -204,12 +212,10 @@ describe("Notifications", () => {
   it("says why a switch put itself back", async () => {
     state.savePreference.mockRejectedValue(new Error("nope"));
     render(<NotificationsPage />);
-    await userEvent.click(
-      screen.getByRole("switch", { name: "Points you earn or lose" }),
-    );
+    await userEvent.click(screen.getByRole("switch", { name: "Points" }));
     expect(toast).toHaveBeenCalledWith(
       expect.objectContaining({
-        line: "Couldn't turn on points you earn or lose.",
+        line: "Couldn't turn on points notifications.",
       }),
     );
   });
@@ -217,9 +223,7 @@ describe("Notifications", () => {
   it("changes nothing offline, and says so", async () => {
     state.offline = true;
     render(<NotificationsPage />);
-    await userEvent.click(
-      screen.getByRole("switch", { name: "Points you earn or lose" }),
-    );
+    await userEvent.click(screen.getByRole("switch", { name: "Points" }));
     expect(state.savePreference).not.toHaveBeenCalled();
     expect(toast).toHaveBeenCalledWith({
       line: "You're offline. Reconnect to change this.",
@@ -230,9 +234,7 @@ describe("Notifications", () => {
   it("leaves out a switch only an officer gets, for a member", () => {
     state.permissions = [];
     render(<NotificationsPage />);
-    expect(
-      screen.queryByRole("switch", { name: "Someone joins the chapter" }),
-    ).toBeNull();
+    expect(screen.queryByRole("switch", { name: "New members" })).toBeNull();
   });
 
   it("offers Retry where the switches didn't load, and retries", async () => {
@@ -248,7 +250,7 @@ describe("Notifications", () => {
     state.saveLevel.mockRejectedValue(new TypeError("Failed to fetch"));
     render(<NotificationsPage />);
     await userEvent.click(
-      screen.getByRole("button", { name: /Chat messages, Every message/ }),
+      screen.getByRole("button", { name: /^Messages, Every message/ }),
     );
     await userEvent.click(
       await screen.findByRole("option", { name: /Mentions and DMs only/ }),
@@ -262,10 +264,12 @@ describe("Notifications", () => {
     );
   });
 
-  it("says Chat messages didn't load, with no picker to press", () => {
+  it("says the chat setting didn't load, with no picker to press", () => {
     state.levelFailed = true;
     render(<NotificationsPage />);
-    expect(screen.getByText("Chat messages didn't load")).toBeInTheDocument();
+    expect(
+      screen.getByText("Your chat setting didn't load"),
+    ).toBeInTheDocument();
   });
 
   it("saves a new From time at once", async () => {

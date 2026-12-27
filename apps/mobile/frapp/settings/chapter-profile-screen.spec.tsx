@@ -1,6 +1,7 @@
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useRouter } from "expo-router";
+import { opacity } from "@repo/theme/phone";
 import {
   CHAPTER_PROFILE_OVERVIEW_WORDS,
   chapterProfileSettingsFixture,
@@ -66,6 +67,7 @@ vi.mock("@repo/hooks", async () => {
 
 import { ChapterProfilePageScreen } from "@/frapp/settings/chapter-profile-screen";
 import { FrappUi } from "@/frapp/ui/provider";
+import { flatStyle } from "@/test/flat-style";
 import { screenText } from "@/test/screen-text";
 
 function settings(over: Record<string, unknown> = {}) {
@@ -188,12 +190,24 @@ describe("the phone's Chapter profile", () => {
     state.offline = true;
     await draw(<ChapterProfilePageScreen />);
     expect(input("Name").props.editable).toBe(false);
+    expect(
+      tree!.root.findAll(
+        (node) => flatStyle(node.props.style)?.opacity === opacity.disabled,
+      ).length,
+    ).toBeGreaterThan(0);
+    expect(
+      tree!.root.findAll(
+        (node) =>
+          /^Color/.test(node.props.accessibilityLabel ?? "") &&
+          node.props.accessibilityState?.disabled === true,
+      ).length,
+    ).toBeGreaterThan(0);
     act(() => tree?.unmount());
     state.offline = false;
     state.settings = settings({ canManage: false, canEditProfile: false });
     await draw(<ChapterProfilePageScreen />);
     // A role that can only read sees facts, not greyed fields: the value in
-    // words with a lock, and "View only" over the page, whose word is why.
+    // words, each with a lock whose word is why.
     const typed = tree!.root.findAll(
       (node) =>
         typeof node.props.onChangeText === "function" &&
@@ -201,7 +215,6 @@ describe("the phone's Chapter profile", () => {
     );
     expect(typed).toHaveLength(0);
     expect(screenText(tree!)).toContain("Northfield");
-    expect(screenText(tree!)).toContain("View only");
     expect(screenText(tree!)).not.toContain(
       "Your role can't change chapter settings.",
     );
@@ -209,14 +222,13 @@ describe("the phone's Chapter profile", () => {
       tree!.root.findAll(
         (node) =>
           (node.type as unknown) === "Pressable" &&
-          node.props.accessibilityLabel === "View only. Locked for your role",
+          node.props.accessibilityLabel === "Locked for your role",
       ),
-    ).toHaveLength(1);
+    ).toHaveLength(4);
   });
 
   it.each([
     ["Chapter mark", "mark"],
-    ["Accent color", "accent"],
     ["Chat background", "background"],
     ["Identity and founding", "identity"],
     ["School and council", "type"],
@@ -227,6 +239,32 @@ describe("the phone's Chapter profile", () => {
     expect(router.push).toHaveBeenCalledWith(
       `/settings-page?page=chapter-profile&view=${view}`,
     );
+  });
+
+  it("puts a cleared donation link back, since nothing can clear one", async () => {
+    state.settings = settings({
+      profile: {
+        name: "Northfield",
+        university: "Westfield University",
+        donation_url: "https://give.example.test",
+      },
+    });
+    await draw(<ChapterProfilePageScreen />);
+    await typeAndLeave("Donation link", "");
+    expect(input("Donation link").props.value).toBe(
+      "https://give.example.test",
+    );
+    expect(state.update).not.toHaveBeenCalled();
+  });
+
+  it("picks its color from the card, without leaving the page", async () => {
+    await draw(<ChapterProfilePageScreen />);
+    expect(screenText(tree!)).not.toContain("Custom color");
+    await press("Color");
+    expect(screenText(tree!)).toContain("Custom color");
+    expect(router.push).not.toHaveBeenCalled();
+    await press("Crimson");
+    expect(state.update).toHaveBeenCalledWith({ accent_color: "#A6192E" });
   });
 
   it.each([

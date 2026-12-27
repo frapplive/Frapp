@@ -3,6 +3,7 @@ import { StyleSheet, Text, View } from "react-native";
 import { LOCKED_WORDS } from "@repo/validation";
 import { color, radius, size, space, text } from "@repo/theme/phone";
 import { HoverWord } from "./hover-word";
+import { PLATE_INK, useOnPlate } from "./on-plate";
 import { Symbol } from "./symbol";
 
 /**
@@ -43,9 +44,14 @@ export function LockMark({
   /** Why it can't be changed: "Your rank or higher". */
   why?: string | null;
 }) {
+  const plate = useOnPlate();
   return (
     <HoverWord word={why || LOCKED_WORDS.why} style={styles.mark}>
-      <Symbol name="lock" size="small" tint={color.textFaint} />
+      <Symbol
+        name="lock"
+        size="small"
+        tint={plate ? PLATE_INK[plate].quiet : color.textFaint}
+      />
     </HoverWord>
   );
 }
@@ -87,12 +93,14 @@ export function LockedValue({
   /** `body` where it stands in a field's place, under the field's label. */
   tone?: "muted" | "body";
 }) {
+  const plate = useOnPlate();
   return (
     <View style={styles.value}>
       <Text
         style={[
           styles.valueWord,
-          tone === "body" ? styles.valueBody : undefined,
+          tone === "body" || plate ? styles.valueBody : undefined,
+          plate && { color: PLATE_INK[plate].words },
         ]}
         numberOfLines={1}
       >

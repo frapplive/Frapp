@@ -18,7 +18,6 @@ import {
   useInterestQuestionDraft,
 } from "@repo/hooks/recruitment-form-model";
 import { FORM_CODE_WORDS } from "@repo/hooks/form-code";
-import { typedAdder } from "@repo/hooks/recruitment-lists-model";
 import {
   CONTROL_WORDS,
   FORM_OPTION_LABEL_MAX_LENGTH,
@@ -302,7 +301,7 @@ export function InterestFormView({ item }: { item?: string }) {
               placeholder={WORDS.form.addLabel}
               maxLength={INTEREST_FORM_LABEL_MAX_LENGTH}
               disabled={isOffline || editor.adding}
-              onAdd={typedAdder(editor.addCode)}
+              onAdd={editor.addCode}
             />
           ) : null}
         </Group>

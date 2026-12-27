@@ -596,6 +596,35 @@ describe("the phone's Chapter › Recruitment", () => {
     expect(sent.find((row) => row.label === "Coffee")?.hidden).toBe(true);
   });
 
+  it("lists every stage in the board's order, each on a row of its own", async () => {
+    await draw(<StagesScreen />);
+    const said = screenText(tree!);
+    const order = STAGES.map(({ label }) => said.indexOf(`\n${label}`));
+    expect(order.every((at) => at >= 0)).toBe(true);
+    expect([...order].sort((a, b) => a - b)).toEqual(order);
+  });
+
+  it("adds a stage after the one picked, once it has a name", async () => {
+    const { press } = pressByLabel(() => tree!);
+    await draw(<StagesScreen />);
+    await press("New stage");
+    await press("Save");
+    expect(state.stagesSave).not.toHaveBeenCalled();
+    const field = tree!.root.find(
+      (node) =>
+        node.props.autoFocus === true &&
+        typeof node.props.onSubmitEditing === "function" &&
+        typeof node.type === "string",
+    );
+    await act(async () => field.props.onChangeText("Dinner"));
+    await press("Goes after, Coffee");
+    await press("Engaged");
+    await press("Save");
+    const sent = state.stagesSave.mock.calls[0]![0] as { label: string }[];
+    const labels = sent.map((row) => row.label);
+    expect(labels.indexOf("Dinner")).toBe(labels.indexOf("Engaged") + 1);
+  });
+
   it("adds a tag, and says a failed add", async () => {
     state.createTag.mockRejectedValue(new Error("boom"));
     await draw(<TagsScreen />);
@@ -610,6 +639,7 @@ describe("the phone's Chapter › Recruitment", () => {
         line: expect.stringContaining("Couldn't add athlete"),
       }),
     );
+    expect(named("Add a tag", "onSubmitEditing").props.value).toBe("athlete");
   });
 
   it("reads the tags to a role that can't change them", async () => {

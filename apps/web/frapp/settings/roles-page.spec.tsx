@@ -48,6 +48,10 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks")>()),
   useIsPermissionHidden: () => () => false,
   useChapterRoleColors: () => [],
+  useMemberDisplayNames: () => ({
+    avatarFor: () => null,
+    avatarTintFor: () => null,
+  }),
   useViewerDisplayName: () => "Alex Rivera",
 }));
 // A holder's Remove (#7898 row 1) writes through this, at its own path.
@@ -165,7 +169,10 @@ describe("Roles and permissions", () => {
       screen.getByRole("heading", { name: "Exec board" }),
     ).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Chairs" })).toBeInTheDocument();
-    expect(screen.getAllByText("2 on")).toHaveLength(1);
+    // What a tier can do is on its heading, and opens the tier.
+    expect(
+      screen.getAllByRole("button", { name: "2 permissions" }),
+    ).toHaveLength(1);
     // One holder reads as their name; two as a count.
     expect(screen.getByText("Alex Rivera")).toBeInTheDocument();
     expect(
@@ -174,10 +181,10 @@ describe("Roles and permissions", () => {
         .closest("[role=listitem]"),
     ).toHaveTextContent(/2$/);
     expect(
-      screen.getAllByRole("button", { name: "Add role" }).length,
+      screen.getAllByRole("textbox", { name: /^Add a role/ }).length,
     ).toBeGreaterThan(1);
     expect(
-      screen.getByRole("button", { name: "Add a tier" }),
+      screen.getByRole("textbox", { name: "Add a tier" }),
     ).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Groups" })).toBeInTheDocument();
     expect(
@@ -214,12 +221,19 @@ describe("Roles and permissions", () => {
     ).toHaveTextContent("Couldn't check who can claim it. Retry in a moment.");
   });
 
-  it("folds a long tier under N more, and opens it", async () => {
+  it("folds a tier of more than six under N more, and opens it", async () => {
+    state.roles = [
+      ...state.roles,
+      ...["Song Leader", "House Manager", "Historian"].map((name, index) =>
+        fixtures.roleFixture(`r-more-${index}`, name, "t-chairs", 4 + index),
+      ),
+    ];
     render(<RolesPage context={context()} />);
-    expect(screen.queryByText("Social Chair")).toBeNull();
+    expect(screen.getByText("Song Leader")).toBeInTheDocument();
+    expect(screen.queryByText("House Manager")).toBeNull();
     await userEvent.click(screen.getByRole("button", { name: "2 more" }));
-    expect(screen.getByText("Social Chair")).toBeInTheDocument();
-    expect(screen.getByText("Philanthropy Chair")).toBeInTheDocument();
+    expect(screen.getByText("House Manager")).toBeInTheDocument();
+    expect(screen.getByText("Historian")).toBeInTheDocument();
   });
 
   it("draws loading in the list's shape", () => {
@@ -240,19 +254,19 @@ describe("Roles and permissions", () => {
     state.permissions = ["members:view"];
     state.viewer = "u-casey";
     render(<RolesPage context={context()} />);
-    expect(screen.queryByRole("button", { name: "Add role" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "Add a tier" })).toBeNull();
+    expect(screen.queryByRole("textbox")).toBeNull();
     expect(
       screen.queryByRole("button", { name: "Transfer presidency" }),
     ).toBeNull();
   });
 
-  describe("A role's row ⋯ (#7900)", () => {
+  describe("A role's menu, on a right click", () => {
+    const menuOf = (name: string) =>
+      fireEvent.contextMenu(screen.getByRole("button", { name }));
+
     it("offers Move to and Delete role, last behind a line", async () => {
       render(<RolesPage context={context()} />);
-      await userEvent.click(
-        screen.getByRole("button", { name: "More for Stewardship Chair" }),
-      );
+      menuOf("Stewardship Chair");
       const items = (await screen.findAllByRole("menuitem")).map(
         (item) => item.textContent,
       );
@@ -262,9 +276,7 @@ describe("Roles and permissions", () => {
 
     it("deletes a role only after asking", async () => {
       render(<RolesPage context={context()} />);
-      await userEvent.click(
-        screen.getByRole("button", { name: "More for Stewardship Chair" }),
-      );
+      menuOf("Stewardship Chair");
       await userEvent.click(
         await screen.findByRole("menuitem", { name: /Delete role/ }),
       );
@@ -276,26 +288,19 @@ describe("Roles and permissions", () => {
       expect(state.deleteRole).toHaveBeenCalledWith("r-stew");
     });
 
-    it("opens the same menu on a right click", async () => {
-      render(<RolesPage context={context()} />);
-      fireEvent.contextMenu(
-        screen.getByRole("button", { name: "Stewardship Chair" }),
-      );
-      expect(
-        await screen.findByRole("menuitem", { name: /Delete role/ }),
-      ).toBeInTheDocument();
-    });
-
-    it("draws no ⋯ on the President's role, which moves only through Transfer presidency", () => {
-      render(<RolesPage context={context()} />);
-      expect(
-        screen.queryByRole("button", { name: "More for President" }),
-      ).toBeNull();
-    });
-
-    it("draws no ⋯ for a member", () => {
+    it("has none on the President's role, which moves only through Transfer presidency, nor for a member", () => {
+      const { unmount } = render(<RolesPage context={context()} />);
+      menuOf("President");
+      expect(screen.queryByRole("menu")).toBeNull();
+      unmount();
       state.permissions = ["members:view"];
       state.viewer = "u-casey";
+      render(<RolesPage context={context()} />);
+      menuOf("Stewardship Chair");
+      expect(screen.queryByRole("menu")).toBeNull();
+    });
+
+    it("draws no ⋯ on a row: the role's own page has it", () => {
       render(<RolesPage context={context()} />);
       expect(screen.queryByRole("button", { name: /^More for / })).toBeNull();
     });
@@ -307,48 +312,77 @@ describe("Roles and permissions", () => {
     expect(screen.getByText("Your role can't see roles.")).toBeInTheDocument();
   });
 
-  it("adds a role in its tier and opens it", async () => {
-    state.createRole.mockResolvedValue({ id: "r-stew" });
-    renderAt();
-    const chairs = screen.getByRole("heading", {
-      name: "Chairs",
-    }).parentElement!;
-    await userEvent.click(
-      within(chairs).getByRole("button", { name: "Add role" }),
-    );
-    const dialog = await screen.findByRole("dialog");
-    await userEvent.type(within(dialog).getByRole("textbox"), "Rush Chair");
-    await userEvent.click(within(dialog).getByRole("button", { name: "Add" }));
-    expect(state.createRole).toHaveBeenCalledWith({
-      name: "Rush Chair",
-      permissions: [],
-      tier_id: "t-chairs",
-    });
-    expect(
-      await screen.findByRole("heading", { name: "Stewardship Chair" }),
-    ).toBeInTheDocument();
-    expect(window.location.search).toBe("?view=role&item=r-stew");
-  });
+  describe("Adding on a line", () => {
+    const line = (name: string) => screen.getByRole("textbox", { name });
 
-  it("adds a tier", async () => {
-    render(<RolesPage context={context()} />);
-    await userEvent.click(screen.getByRole("button", { name: "Add a tier" }));
-    const dialog = await screen.findByRole("dialog");
-    await userEvent.type(within(dialog).getByRole("textbox"), "Committees");
-    await userEvent.click(within(dialog).getByRole("button", { name: "Add" }));
-    expect(state.createTier).toHaveBeenCalledWith({
-      name: "Committees",
-      permissions: [],
+    it("types a role into its tier, and opens it", async () => {
+      state.createRole.mockResolvedValue({ id: "r-stew" });
+      renderAt();
+      await userEvent.type(
+        line("Add a role to Chairs"),
+        " Song Leader {Enter}",
+      );
+      expect(state.createRole).toHaveBeenCalledWith({
+        name: "Song Leader",
+        permissions: [],
+        tier_id: "t-chairs",
+      });
+      expect(
+        await screen.findByRole("heading", { name: "Stewardship Chair" }),
+      ).toBeInTheDocument();
+      expect(window.location.search).toBe("?view=role&item=r-stew");
+    });
+
+    it("keeps what was typed when it can't be added, and says so", async () => {
+      state.createRole.mockRejectedValue(new Error("nope"));
+      render(<RolesPage context={context()} />);
+      await userEvent.type(line("Add a role to Chairs"), "Song Leader{Enter}");
+      expect(toast).toHaveBeenCalledWith(
+        expect.objectContaining({
+          line: expect.stringMatching(/^Couldn't add the role\./),
+        }),
+      );
+      expect(line("Add a role to Chairs")).toHaveValue("Song Leader");
+    });
+
+    it("sends nothing for a blank line", async () => {
+      render(<RolesPage context={context()} />);
+      await userEvent.type(line("Add a role to Chairs"), "  {Enter}");
+      expect(state.createRole).not.toHaveBeenCalled();
+    });
+
+    it("makes one typed under Non-chapter business one members can pick", async () => {
+      render(<RolesPage context={context()} />);
+      await userEvent.type(
+        line("Add a role to Non-chapter business"),
+        "Intramural soccer{Enter}",
+      );
+      expect(state.createRole).toHaveBeenCalledWith(
+        expect.objectContaining({
+          name: "Intramural soccer",
+          self_assignable: true,
+        }),
+      );
+    });
+
+    it("types a tier", async () => {
+      render(<RolesPage context={context()} />);
+      await userEvent.type(line("Add a tier"), "Committees{Enter}");
+      expect(state.createTier).toHaveBeenCalledWith({
+        name: "Committees",
+        permissions: [],
+      });
+      expect(line("Add a tier")).toHaveValue("");
     });
   });
 
   describe("A tier, opened", () => {
-    it("opens from its Permissions row and from the address", async () => {
+    it("opens from its heading and from the address", async () => {
       renderAt();
       const chairs = screen.getByRole("heading", { name: "Chairs" })
         .parentElement!.parentElement!;
       await userEvent.click(
-        within(chairs).getByRole("button", { name: "Permissions" }),
+        within(chairs).getByRole("button", { name: "1 permission" }),
       );
       expect(
         screen.getByRole("heading", { name: "Chairs" }),
@@ -534,9 +568,36 @@ describe("Roles and permissions", () => {
 
     it("lists who holds it", async () => {
       render(<RolesPage context={context()} view="role" item="r-rec" />);
-      await userEvent.click(screen.getByRole("button", { name: "Members" }));
+      await userEvent.click(screen.getByRole("button", { name: "Held by, 2" }));
       expect(screen.getByText("Casey Park")).toBeInTheDocument();
       expect(screen.getByText("Jordan Lee")).toBeInTheDocument();
+    });
+
+    it("names the one who holds it, and opens nothing where nobody does", () => {
+      const { unmount } = render(
+        <RolesPage context={context()} view="role" item="r-vp" />,
+      );
+      expect(
+        screen.getByRole("button", { name: "Held by, Jordan Lee" }),
+      ).toBeInTheDocument();
+      unmount();
+      render(<RolesPage context={context()} view="role" item="r-stew" />);
+      expect(screen.getByText("Held by")).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: /^Held by/ })).toBeNull();
+    });
+
+    it("moves it to another tier where its tier is shown", async () => {
+      render(<RolesPage context={context()} view="role" item="r-rec" />);
+      await userEvent.click(
+        screen.getByRole("button", { name: "Tier, Chairs" }),
+      );
+      await userEvent.click(
+        await screen.findByRole("option", { name: "Exec board" }),
+      );
+      expect(state.updateRole).toHaveBeenCalledWith({
+        id: "r-rec",
+        body: { tier_id: "t-exec" },
+      });
     });
 
     it("takes the role from a holder with Remove, for an officer who may (#7898 row 1)", async () => {
@@ -547,7 +608,9 @@ describe("Roles and permissions", () => {
         error: undefined,
       });
       render(<RolesPage context={context()} view="role" item="r-rec" />);
-      await userEvent.click(screen.getByRole("button", { name: "Members" }));
+      await userEvent.click(screen.getByRole("button", { name: "Held by, 2" }));
+      // Enter again mustn't take it from the first of them.
+      expect(screen.getByRole("dialog", { name: "Held by" })).toHaveFocus();
       await userEvent.click(
         screen.getByRole("button", {
           name: "Remove Jordan Lee from Recruitment Chair",
@@ -567,10 +630,19 @@ describe("Roles and permissions", () => {
       );
     });
 
+    it("says when who holds it couldn't be read, with a retry", async () => {
+      state.membersFailed = true;
+      render(<RolesPage context={context()} view="role" item="r-rec" />);
+      expect(screen.getByText("—")).toBeInTheDocument();
+      expect(screen.getByText("Couldn't load members")).toBeInTheDocument();
+      await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+      expect(state.refetch).toHaveBeenCalled();
+    });
+
     it("offers no Remove to a viewer who can't manage roles", async () => {
       state.permissions = ["members:view"];
       render(<RolesPage context={context()} view="role" item="r-rec" />);
-      await userEvent.click(screen.getByRole("button", { name: "Members" }));
+      await userEvent.click(screen.getByRole("button", { name: "Held by, 2" }));
       expect(screen.getByText("Casey Park")).toBeInTheDocument();
       expect(
         screen.queryByRole("button", {
@@ -797,24 +869,45 @@ describe("Roles and permissions", () => {
       expect(screen.queryByRole("button", { name: /View as/ })).toBeNull();
     });
 
-    it("shows the President's role as View only, each part a fact, since it only moves by transfer", () => {
+    it("shows the President's role as facts, each with its lock, since it only moves by transfer", () => {
       render(<RolesPage context={context()} view="role" item="r-pres" />);
-      const why = /Changes with Transfer presidency/;
-      // View only over the role, its word the reason: never a sentence.
-      const viewOnly = screen.getByRole("button", { name: /^View only\. / });
-      expect(viewOnly).toHaveAccessibleName(why);
-      expect(viewOnly).toHaveAttribute("data-view-only");
+      const why = "Changes with Transfer presidency";
+      // The lock's word is the reason: never a sentence on the page.
       expect(screen.queryByText(why)).toBeNull();
-      // Each part is a fact with a lock: no field, switch or picker.
       expect(
         screen.queryByRole("switch", { name: "Create events for President" }),
       ).toBeNull();
       expect(screen.queryByRole("textbox")).toBeNull();
+      expect(
+        screen.queryByRole("button", { name: /^(Color|Tier),/ }),
+      ).toBeNull();
       const locks = screen
         .getAllByRole("button", { name: why })
         .filter((node) => node.hasAttribute("data-locked"));
-      expect(locks.length).toBeGreaterThan(1);
+      expect(locks.length).toBeGreaterThan(3);
       expect(screen.getAllByText("President").length).toBeGreaterThan(0);
+      expect(screen.getByText("No color")).toBeInTheDocument();
+    });
+
+    it("keeps Everyone's name and tier, and lists nobody: every member holds it", () => {
+      state.roles = [
+        ...state.roles,
+        fixtures.roleFixture("r-all", "Everyone", null, 9, {
+          system_key: "EVERYONE",
+          is_system: true,
+        }),
+      ];
+      render(<RolesPage context={context()} view="role" item="r-all" />);
+      expect(screen.queryByRole("textbox", { name: "Name" })).toBeNull();
+      expect(
+        screen.getAllByRole("button", { name: "Built-in role" }),
+      ).toHaveLength(2);
+      expect(screen.queryByRole("button", { name: /^Held by/ })).toBeNull();
+      expect(
+        screen.getByRole("switch", {
+          name: "Anyone can use @everyone and @here",
+        }),
+      ).toBeEnabled();
     });
   });
 
@@ -922,14 +1015,14 @@ describe("Roles and permissions", () => {
       expect(screen.queryByText("Included in")).toBeNull();
     });
 
-    it("greys Non-chapter business, saying why, while one is off", () => {
+    it("locks Non-chapter business, its lock saying why, while one is off", () => {
       open({ included_in_points: false });
       expect(
-        screen.getByRole("switch", { name: "Non-chapter business" }),
-      ).toBeDisabled();
+        screen.queryByRole("switch", { name: "Non-chapter business" }),
+      ).toBeNull();
       expect(
-        screen.getByText("Only for roles included in everything."),
-      ).toBeInTheDocument();
+        screen.getByRole("button", { name: "Only when fully included" }),
+      ).toHaveAttribute("data-locked");
     });
   });
 

@@ -6,6 +6,7 @@ import {
   accentColorName,
   accentSwatchGroups,
   chapterProfileView,
+  opensColor,
   chatBackgroundValue,
   customAccentHex,
   storedChapterAccent,
@@ -17,9 +18,12 @@ describe("chapter profile settings", () => {
     expect(chapterProfileView("vocabulary")).toBe("vocabulary");
     expect(chapterProfileView("blocked")).toBeUndefined();
     expect(chapterProfileView(undefined)).toBeUndefined();
+    // The color is picked on the page itself, which its address opens it at.
+    expect(chapterProfileView("accent")).toBeUndefined();
+    expect(opensColor("accent")).toBe(true);
+    expect(opensColor("mark")).toBe(false);
     expect(Object.keys(CHAPTER_PROFILE_VIEW_TITLES)).toEqual([
       "mark",
-      "accent",
       "background",
       "identity",
       "type",

@@ -76,7 +76,7 @@ export function ChatScreen() {
               size="compact"
               setting="chat-density"
               title={CHAT_PAGE_WORDS.density}
-              meta={chatDensityLabel(density)}
+              shown={chatDensityLabel(density)}
               track="Chat density"
               value={density}
               options={CHAT_DENSITY_OPTIONS.map((option) => ({

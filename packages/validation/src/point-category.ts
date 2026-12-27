@@ -34,6 +34,20 @@ const LABELS: Record<PointCategory, string> = {
   PREDICTION: "Predictions",
 };
 
+/** The color each kind wears in a list of points, from the event types' own. */
+export type PointCategoryColor =
+  "amber" | "sky" | "teal" | "coral" | "pink" | "lime" | "plain";
+
+const COLORS: Record<PointCategory, PointCategoryColor> = {
+  ATTENDANCE: "amber",
+  ACADEMIC: "sky",
+  STUDY: "teal",
+  SERVICE: "coral",
+  FINE: "pink",
+  MANUAL: "plain",
+  PREDICTION: "lime",
+};
+
 function isPointCategory(value: string): value is PointCategory {
   return (POINT_CATEGORIES as readonly string[]).includes(value);
 }
@@ -56,6 +70,14 @@ export function pointCategoryLabel(
   if (isPointCategory(token)) return LABELS[token];
   const words = token.toLowerCase().replace(/_+/g, " ");
   return words.charAt(0).toUpperCase() + words.slice(1);
+}
+
+/** The color of a category token, and none for one this module doesn't know. */
+export function pointCategoryColor(
+  category: string | null | undefined,
+): PointCategoryColor {
+  const token = category?.trim().toUpperCase() ?? "";
+  return isPointCategory(token) ? COLORS[token] : "plain";
 }
 
 /**

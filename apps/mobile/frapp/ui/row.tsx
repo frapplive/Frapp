@@ -21,6 +21,7 @@ import { settingTestId } from "@repo/hooks/settings-search";
 import { moreLabel } from "@repo/validation";
 import { selectionHaptic } from "@/lib/haptics";
 import { useGuardedBySwipe } from "@/lib/swipe-claim";
+import { useAccent } from "./provider";
 import { color, radius, size, space, text } from "@repo/theme/phone";
 import { IconButton } from "./button";
 import { EdgeTaken, useOwnInset } from "./edge";
@@ -195,6 +196,18 @@ type RowProps = {
    */
   trailing?: ReactNode;
   /**
+   * What the row's thing is set to, in a word at its far edge ("Fall 2026",
+   * "3"), before the arrow of a row that opens. It is read out with the title.
+   */
+  value?: string;
+  /**
+   * The row unfolds more under it instead of opening a page, and whether it
+   * has: its arrow points down while it is.
+   */
+  unfolded?: boolean;
+  /** A press picks what the row is set to, beside it: its arrow points down. */
+  picks?: boolean;
+  /**
    * Controls or a line of their own under the words, on the words' edge: a
    * vote's answers (#7674). The lead and the trailing thing then stand at the
    * row's top. Only for a row that opens nothing and has no menu.
@@ -264,18 +277,6 @@ type RowProps = {
   setting?: string;
 };
 
-/** What a row is set to, at its end, before the arrow that opens its choices. */
-export function RowValue({ children }: { children: string }) {
-  return (
-    <>
-      <Text style={styles.value} numberOfLines={1}>
-        {children}
-      </Text>
-      <Symbol name="open" size="small" tint={color.textFaint} />
-    </>
-  );
-}
-
 /** A screen-reader action on a row (`spokenActions`). */
 export type SpokenAction = { label: string; onSelect: () => void };
 
@@ -318,6 +319,9 @@ function RowView({
   detail,
   wrap = false,
   trailing,
+  value,
+  unfolded,
+  picks = false,
   under,
   size: step = "large",
   emphasis = "normal",
@@ -338,8 +342,9 @@ function RowView({
   const [pressed, setPressed] = useState(false);
   const bare = useContext(GroupLook) === "bare";
   const named =
-    label ?? [title, metaLive, meta, detail].filter(Boolean).join(", ");
+    label ?? [title, value, metaLive, meta, detail].filter(Boolean).join(", ");
   const recorded = track ?? setting;
+  const valued = value !== undefined;
   const metaLine =
     metaComing && !meta && !metaLive ? (
       <SkeletonWords size="meta" width="short" />
@@ -406,10 +411,15 @@ function RowView({
       ) : null}
     </>
   );
+  // A name beside a value takes the width it needs. A second line under it
+  // may run to any length, so there the value takes its own width instead.
+  const nameFirst = valued && !metaLine && !detail;
   const words = (
     <>
       {leading}
-      <View style={styles.words}>{lines}</View>
+      <View style={[styles.words, nameFirst && styles.wordsValued]}>
+        {lines}
+      </View>
     </>
   );
   const box = useRef<View>(null);
@@ -427,8 +437,22 @@ function RowView({
       />
     ) : null;
   const end =
-    trailing || moreButton ? (
+    trailing || moreButton || valued ? (
       <>
+        {valued ? (
+          <>
+            <Text style={styles.value} numberOfLines={1}>
+              {value}
+            </Text>
+            {onOpen ? (
+              <Symbol
+                name={unfolded || picks ? "expand" : "open"}
+                size="small"
+                tint={color.textFaint}
+              />
+            ) : null}
+          </>
+        ) : null}
         {trailing}
         {moreButton}
       </>
@@ -494,10 +518,12 @@ function RowView({
           accessibilityRole={radio ? "radio" : "button"}
           accessibilityLabel={named}
           accessibilityState={
-            radio ? { checked: current } : { selected: current || undefined }
+            radio
+              ? { checked: current }
+              : { selected: current || undefined, expanded: unfolded }
           }
           {...withSpoken(thing.actions, spokenActions)}
-          style={styles.main}
+          style={[styles.main, nameFirst && styles.mainValued]}
           {...press}
         >
           {words}
@@ -516,7 +542,7 @@ function RowView({
                 ? { selected: true }
                 : undefined
           }
-          style={styles.main}
+          style={[styles.main, nameFirst && styles.mainValued]}
         >
           {words}
         </View>
@@ -528,13 +554,23 @@ function RowView({
           <Pressable
             {...pressTag(recorded)}
             accessible={false}
-            style={styles.trailing}
+            style={[
+              styles.trailing,
+              valued &&
+                (nameFirst ? styles.trailingValued : styles.trailingBeside),
+            ]}
             {...press}
           >
             <View style={styles.trailingLine}>{end}</View>
           </Pressable>
         ) : (
-          <View style={styles.trailing}>
+          <View
+            style={[
+              styles.trailing,
+              valued &&
+                (nameFirst ? styles.trailingValued : styles.trailingBeside),
+            ]}
+          >
             <View style={styles.trailingLine}>{end}</View>
           </View>
         )
@@ -567,6 +603,7 @@ export function RadioGroup<T extends string>({
   value,
   onChange,
   disabled = false,
+  pictures = false,
   children,
   setting,
 }: {
@@ -580,7 +617,9 @@ export function RadioGroup<T extends string>({
    * device) can, and any other ignores it.
    */
   onChange: (value: T) => void;
-  /** `RadioRow`s. */
+  /** `RadioPicture`s side by side, in place of rows. */
+  pictures?: boolean;
+  /** `RadioRow`s, or `RadioPicture`s. */
   children: ReactNode;
   /** The Settings entry the group draws (`Group`'s `setting`, #7900). */
   setting?: string;
@@ -594,7 +633,16 @@ export function RadioGroup<T extends string>({
       }}
     >
       <View accessibilityRole="radiogroup" accessibilityLabel={label}>
-        <Group setting={setting}>{children}</Group>
+        {pictures ? (
+          <View
+            testID={setting ? settingTestId(setting) : undefined}
+            style={styles.pictures}
+          >
+            {children}
+          </View>
+        ) : (
+          <Group setting={setting}>{children}</Group>
+        )}
       </View>
     </RadioGroupContext>
   );
@@ -653,6 +701,55 @@ export function RadioRow({
   );
 }
 
+/**
+ * One choice in a `RadioGroup` of `pictures`: what it looks like, and its name
+ * under it. The picked one has a ring in the chapter's color.
+ */
+export function RadioPicture({
+  value,
+  title,
+  picture,
+}: {
+  value: string;
+  title: string;
+  /** For the eye: the name says it. */
+  picture: ReactNode;
+}) {
+  const group = useContext(RadioGroupContext);
+  const accent = useAccent();
+  if (!group) throw new Error("A RadioPicture sits inside a RadioGroup.");
+  const checked = group.value === value;
+  return (
+    <Pressable
+      {...pressTag(codeWordName(value) ?? "Radio option")}
+      accessibilityRole="radio"
+      accessibilityLabel={title}
+      accessibilityState={{ checked, disabled: group.disabled }}
+      style={styles.picture}
+      onPress={
+        group.disabled
+          ? undefined
+          : () => {
+              if (!checked) selectionHaptic();
+              group.onChange(value);
+            }
+      }
+    >
+      <View
+        style={[
+          styles.pictureRing,
+          { borderColor: checked ? accent.primary : color.clear },
+        ]}
+      >
+        {picture}
+      </View>
+      <Text style={[styles.pictureName, checked && styles.picturePicked]}>
+        {title}
+      </Text>
+    </Pressable>
+  );
+}
+
 /** The menu's actions, then the spoken ones. */
 function withSpoken(
   actions: {
@@ -705,7 +802,9 @@ const styles = StyleSheet.create({
   current: { backgroundColor: color.held },
   pressed: { backgroundColor: color.fillHover },
   main: {
-    flex: 1,
+    flexGrow: 1,
+    flexShrink: 1,
+    flexBasis: 0,
     flexDirection: "row",
     alignItems: "center",
     gap: space[3],
@@ -735,7 +834,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     paddingLeft: size.controlInset,
   },
-  words: { flex: 1 },
+  words: { flexGrow: 1, flexShrink: 1, flexBasis: 0 },
   title: { ...text("bodyLarge", "semibold"), color: color.text },
   titleUnread: { ...text("bodyLarge", "bold") },
   titleRead: { ...text("bodyLarge", "regular"), color: color.textMuted },
@@ -754,11 +853,45 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     paddingRight: size.controlInset,
   },
-  // The row's name gives way last, so a long value is cut first.
+  pictures: {
+    flexDirection: "row",
+    gap: space[2],
+    paddingHorizontal: size.screenInset,
+  },
+  picture: { flex: 1, alignItems: "center", gap: space[2] },
+  // The ring's room, so a pick moves nothing.
+  pictureRing: {
+    width: "100%",
+    padding: space[0.5],
+    borderWidth: 2,
+    borderRadius: radius.pane,
+  },
+  pictureName: { ...text("label"), color: color.textMuted },
+  picturePicked: { ...text("label", "semibold"), color: color.text },
+  // The row's name gives way last: beside a value it takes the width it needs,
+  // and the value is cut to what is left. The value's side starts at nothing
+  // and grows, rather than shrinking beside the name: a name asked to shrink
+  // by a fraction of a point loses its last letters. (`flex: 1` would hold the
+  // name's basis at 0 on the phone whatever `flexBasis` says.)
+  mainValued: { flexGrow: 0, flexShrink: 1, flexBasis: "auto" },
+  wordsValued: { flexBasis: "auto" },
+  trailingBeside: { maxWidth: "50%" },
+  trailingValued: {
+    flexGrow: 1,
+    flexShrink: 0,
+    flexBasis: 0,
+    minWidth: size.rowValue,
+  },
   value: {
     ...text("body"),
-    maxWidth: size.rowPicker,
+    flexShrink: 1,
+    textAlign: "right",
     color: color.textMuted,
   },
-  trailingLine: { flexDirection: "row", alignItems: "center", gap: space[2] },
+  trailingLine: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "flex-end",
+    gap: space[2],
+  },
 });

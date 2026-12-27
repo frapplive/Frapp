@@ -78,9 +78,7 @@ describe("the chapter's word for points across the new tree's copy (#7551)", () 
     expect(notificationKindLabel("points", MERITS)).toBe("Merits");
     expect(notificationKindLabel("tasks", MERITS)).toBe("Task");
     const rows = notificationCategoryRows(["*"], { words: MERITS });
-    expect(rows.find((row) => row.key === "points")?.label).toBe(
-      "Merits you earn or lose",
-    );
+    expect(rows.find((row) => row.key === "points")?.label).toBe("Merits");
   });
 
   it("puts an event's and a task's points in it, on their page and card", () => {

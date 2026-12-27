@@ -77,7 +77,8 @@ import {
 } from "@/frapp/ui/picker";
 import { ProgressBar } from "@/frapp/ui/progress";
 import { FrappUi } from "@/frapp/ui/provider";
-import { Group, RadioGroup, RadioRow, Row } from "@/frapp/ui/row";
+import { PickerRow } from "@/frapp/ui/picker-row";
+import { Group, RadioGroup, RadioPicture, RadioRow, Row } from "@/frapp/ui/row";
 import { LinkButton, SectionHeader } from "@/frapp/ui/section-header";
 import { screenText } from "@/test/screen-text";
 import { Choice } from "@/frapp/ui/segments";
@@ -1566,6 +1567,57 @@ describe("a radio row (#6987)", () => {
     // on a pick it holds, but gives no tick.
     expect(onChange).toHaveBeenLastCalledWith("this");
     expect(Haptics.selectionAsync).toHaveBeenCalledTimes(1);
+  });
+
+  it("can be pictures side by side, each read by its name and picked the same way", async () => {
+    const onChange = vi.fn();
+    await draw(
+      <RadioGroup label="Density" value="soft" onChange={onChange} pictures>
+        <RadioPicture value="soft" title="Comfortable" picture={null} />
+        <RadioPicture value="crisp" title="Compact" picture={null} />
+      </RadioGroup>,
+    );
+    expect(
+      radios().map((node) => [
+        node.props.accessibilityLabel,
+        node.props.accessibilityState.checked,
+      ]),
+    ).toEqual([
+      ["Comfortable", true],
+      ["Compact", false],
+    ]);
+    act(() => pressable("Compact").props.onPress());
+    expect(onChange).toHaveBeenCalledWith("crisp");
+    expect(Haptics.selectionAsync).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("a row that picks its value", () => {
+  const symbols = () => drawnSymbols(tree!.root).map(({ name }) => name);
+  const Level = ({ shown }: { shown?: string }) => (
+    <Group>
+      <PickerRow
+        title="Messages"
+        shown={shown}
+        value="all"
+        options={[
+          { value: "all", label: "All" },
+          { value: "none", label: "None" },
+        ]}
+        onChange={() => {}}
+      />
+    </Group>
+  );
+
+  it("shows it at its end with an arrow down, and reads the two together", async () => {
+    await draw(<Level shown="All" />);
+    expect(pressable("Messages, All")).toBeTruthy();
+    expect(symbols()).toEqual(["expand"]);
+  });
+
+  it("keeps the arrow to the side where the value is said elsewhere", async () => {
+    await draw(<Level />);
+    expect(symbols()).toEqual(["open"]);
   });
 });
 

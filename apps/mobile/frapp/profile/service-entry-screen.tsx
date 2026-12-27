@@ -1,5 +1,5 @@
 import { useState, type ComponentProps, type ReactNode } from "react";
-import { Linking, StyleSheet, Text, View } from "react-native";
+import { Linking, Pressable, StyleSheet, Text, View } from "react-native";
 import { useRouter } from "expo-router";
 import {
   useChatOnly,
@@ -13,25 +13,30 @@ import {
 import { failureLine } from "@repo/hooks/error-copy";
 import { OWN_PROFILE_WORDS } from "@repo/hooks/own-profile";
 import {
+  durationWords,
   logAgainDraft,
   PROFILE_RECORDS_WORDS as WORDS,
+  RECORD_COLORS,
   serviceEntries,
-  serviceEntryMeta,
   serviceEntryTitle,
+  serviceStateDetail,
   serviceSymbol,
   type ServiceEntryModel,
 } from "@repo/hooks/profile-records";
+import { formatWeekdayDay } from "@repo/formatting";
 import { can } from "@repo/validation";
-import { color, radius, size, space, text } from "@repo/theme/phone";
+import { paper, ticket } from "@repo/theme/paper";
+import { space } from "@repo/theme/phone";
 import { Button } from "../ui/button";
 import { Dialog } from "../ui/dialog";
+import { AtInset } from "../ui/edge";
 import { Face } from "../ui/face";
 import { Header } from "../ui/header";
 import { type MenuEntry } from "../ui/menu";
-import { Group, Row } from "../ui/row";
+import { Plate, PlateRow } from "../ui/plate";
 import { Screen } from "../ui/screen";
-import { EmptyLine, Skeleton, SkeletonRow } from "../ui/states";
-import { StatusSymbol } from "../ui/status-symbol";
+import { EmptyLine, Skeleton, SkeletonTicket } from "../ui/states";
+import { Symbol } from "../ui/symbol";
 import { errorToast, toast } from "../ui/toast";
 import { useLogHoursSheet } from "./log-hours-sheet";
 
@@ -39,7 +44,7 @@ import { useLogHoursSheet } from "./log-hours-sheet";
  * What can be done to an entry, for its row's long press and its page's
  * "...": View proof when it has some, and on a waiting entry Withdraw, last
  * and in red, asked first (R15Profile). Web's `useEntryActions` in
- * `apps/web/frapp/profile/hours-tab.tsx`.
+ * `apps/web/frapp/profile/hours-page.tsx`.
  */
 export function useEntryActions(
   entry: ServiceEntryModel | null,
@@ -137,9 +142,10 @@ export function useEntryActions(
 /**
  * One of your service entries (#6454 step 3D6, #7438; R15Profile, "An entry
  * not approved, on the phone"): a page pushed over Profile's Hours, back to
- * Hours. Web's `ServiceEntryPane` in `apps/web/frapp/profile/hours-tab.tsx`,
- * in its order: what you did, the day and how long, its state, who said no
- * and their words, the proof, and "Log it again".
+ * Hours. Web's `ServiceEntryPane` in `apps/web/frapp/profile/hours-page.tsx`,
+ * in its order: what you did on a card, then the day, how long, where it
+ * stands and who said so, their words and the proof on it, and "Log it
+ * again" under it.
  */
 export function ServiceEntryScreen({ entryId }: { entryId: string }) {
   const router = useRouter();
@@ -162,70 +168,69 @@ export function ServiceEntryScreen({ entryId }: { entryId: string }) {
           <EmptyLine line={WORDS.entryGone} />
         ) : (
           <Skeleton label={WORDS.loadingHours}>
-            <SkeletonRow lead="none" />
+            <SkeletonTicket />
           </Skeleton>
         )}
       </EntryFrame>
     );
   }
 
-  const symbol = serviceSymbol(entry.status);
   const reviewer = entry.reviewedBy ? faces.nameFor(entry.reviewedBy) : null;
   return (
     <EntryFrame more={actions.entries}>
-      <View style={styles.body}>
-        <View style={styles.inset}>
-          <Text style={styles.title} accessibilityRole="header">
-            {serviceEntryTitle(entry)}
-          </Text>
-          <Text style={styles.meta}>{serviceEntryMeta(entry)}</Text>
-        </View>
-        <View style={[styles.inset, styles.state]}>
-          <StatusSymbol status={symbol.status} word={symbol.word} />
-          <Text style={styles.stateWord} importantForAccessibility="no">
-            {symbol.word}
-          </Text>
-        </View>
-        {entry.status === "REJECTED" && (reviewer || entry.reviewComment) ? (
-          <View style={styles.inset}>
-            <View style={styles.review}>
-              {reviewer && entry.reviewedBy ? (
-                <View style={styles.reviewer}>
+      <AtInset style={styles.body}>
+        <Plate
+          color={ticket[RECORD_COLORS.service].stub}
+          name={serviceEntryTitle(entry)}
+        >
+          <PlateRow
+            label={WORDS.day}
+            value={formatWeekdayDay(entry.date) ?? undefined}
+          />
+          <PlateRow
+            label={WORDS.howLong}
+            value={durationWords(entry.minutes)}
+          />
+          <PlateRow
+            label={serviceSymbol(entry.status).word}
+            value={(at) => (
+              <View style={styles.reviewer}>
+                {reviewer && entry.reviewedBy ? (
                   <Face
                     size="small"
                     name={reviewer}
                     src={faces.avatarFor(entry.reviewedBy)}
                     tint={faces.avatarTintFor(entry.reviewedBy)}
                   />
-                  <Text style={styles.reviewerName}>{reviewer}</Text>
-                </View>
-              ) : null}
-              {entry.reviewComment ? (
-                <Text style={styles.comment} selectable>
-                  {entry.reviewComment}
+                ) : null}
+                <Text {...at} style={[at.style, styles.shrinks]}>
+                  {serviceStateDetail(entry, reviewer)}
                 </Text>
-              ) : null}
-            </View>
-          </View>
-        ) : null}
-        {entry.proofPath ? (
-          <Group>
-            <Row
-              size="base"
-              title={WORDS.proof}
-              trailing={
-                <Button
-                  variant="quiet"
-                  size="small"
-                  label={WORDS.view}
+              </View>
+            )}
+          />
+          {entry.status === "REJECTED" && entry.reviewComment ? (
+            <PlateRow label={entry.reviewComment} />
+          ) : null}
+          {entry.proofPath ? (
+            <PlateRow
+              label={WORDS.viewProof}
+              around={(row) => (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={WORDS.viewProof}
                   onPress={actions.viewProof}
-                />
-              }
-            />
-          </Group>
-        ) : null}
+                >
+                  {row}
+                </Pressable>
+              )}
+            >
+              <Symbol name="open" size="small" tint={paper.inkLight} />
+            </PlateRow>
+          ) : null}
+        </Plate>
         {entry.status === "REJECTED" && mayLog ? (
-          <View style={[styles.inset, styles.start]}>
+          <View style={styles.start}>
             <Button
               variant="quiet"
               label={WORDS.logAgain}
@@ -233,7 +238,7 @@ export function ServiceEntryScreen({ entryId }: { entryId: string }) {
             />
           </View>
         ) : null}
-      </View>
+      </AtInset>
       {actions.dialog}
       {log.sheet}
     </EntryFrame>
@@ -241,24 +246,9 @@ export function ServiceEntryScreen({ entryId }: { entryId: string }) {
 }
 
 const styles = StyleSheet.create({
-  body: { gap: space[4], paddingBottom: space[4] },
-  inset: { paddingHorizontal: size.screenInset },
-  title: { ...text("heading"), color: color.text },
-  meta: { ...text("meta"), color: color.textMuted },
-  state: { flexDirection: "row", alignItems: "center", gap: space[1] },
-  stateWord: { ...text("label"), color: color.text },
-  review: {
-    gap: space[2],
-    paddingHorizontal: size.controlInset,
-    paddingVertical: space[3],
-    borderRadius: radius.group,
-    borderWidth: 1,
-    borderColor: color.line,
-    backgroundColor: color.raised,
-  },
+  body: { gap: space[4] },
   reviewer: { flexDirection: "row", alignItems: "center", gap: space[2] },
-  reviewerName: { ...text("label", "semibold"), color: color.text },
-  comment: { ...text("body"), color: color.text },
+  shrinks: { flexShrink: 1 },
   start: { alignItems: "flex-start" },
 });
 
@@ -276,7 +266,6 @@ function EntryFrame({
   return (
     <Screen
       bar={{ backTo: OWN_PROFILE_WORDS.hours }}
-
       header={<Header title={WORDS.entryTitle} more={more} />}
     >
       {children}

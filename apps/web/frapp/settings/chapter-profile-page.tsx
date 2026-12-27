@@ -4,9 +4,9 @@ import { useState, type ReactNode } from "react";
 import {
   CHAPTER_PROFILE_VIEW_TITLES,
   CHAPTER_PROFILE_WORDS as WORDS,
-  accentColorName,
   chapterProfileView,
   chatBackgroundValue,
+  opensColor,
   councilIdentity,
   useChapterChatBackground,
   useChapterProfileSettings,
@@ -23,20 +23,16 @@ import {
   chapterProfileFieldSave,
 } from "@repo/hooks/chapter-profile-model";
 import {
-  chapterMarkValue,
-  type ChapterProfileFields,
-} from "@repo/hooks/chapter-tab";
-import {
   CHAPTER_NAME_MAX_LENGTH,
   CHAPTER_UNIVERSITY_MAX_LENGTH,
   COUNCIL_NAME_MAX,
   COUNCIL_SETTINGS_COPY,
 } from "@repo/validation";
 import { useNetwork } from "@/lib/providers/network-provider";
-import { ChapterMark } from "../shell/chapter-mark";
+import { PlateRow } from "../ui/plate";
 import { Group, Row } from "../ui/row";
 import { LinkButton, SectionHeader } from "../ui/section-header";
-import { ErrorCard, Skeleton, SkeletonLine } from "../ui/states";
+import { ErrorCard, Skeleton, SkeletonTicket } from "../ui/states";
 import { S } from "../ui/symbol";
 import {
   IdentityView,
@@ -44,27 +40,17 @@ import {
   VocabularyView,
 } from "./chapter-profile-about";
 import { CouncilMatches } from "./council-matches";
-import { ConfigGate, Opens, ReadOnlyLine } from "./chapter-profile-field";
-import { SavedField } from "./saved-field";
-import {
-  AccentView,
-  BackgroundView,
-  LogoRow,
-  MarkView,
-} from "./chapter-profile-look";
+import { ConfigGate, Opens } from "./chapter-profile-field";
+import { SavedOnPlate } from "./saved-field";
+import { BackgroundView, MarkView } from "./chapter-profile-look";
+import { ProfilePlate } from "./profile-plate";
 import { RowValue } from "./notifications-page";
 
 /**
- * Settings › Chapter › Chapter profile in the new Frapp (3F4, #7446;
- * R15Settings): Name, University and Donation link on top, each saving
- * when it is left with a quiet check and no Save button (#6033), then
- * Look (Chapter mark, Accent color, Chat background) and About the chapter
- * (Identity and founding, School and council, Vocabulary), each a row with
- * what it is set to that opens its own page inside the window, as
- * Discord's server settings and iOS Settings open theirs.
- *
- * Birthday posts, which the board draws under these, lives on Chapter ›
- * Chat (its search entry's home), not here.
+ * Settings › Chapter › Chapter profile: the chapter's own card
+ * (`./profile-plate`), each field of it saving when it is left with a quiet
+ * check and no Save button (#6033), then a row for each thing with a page of
+ * its own, which opens inside the window.
  *
  * Every write goes through today's routes with today's guards, sending
  * what today's Chapter tab sends (`@repo/hooks/chapter-tab`). The phone's
@@ -86,57 +72,76 @@ export function ChapterProfilePage({
   );
 }
 
-function ChapterProfile({ view: opened }: { view?: SettingsPageView }) {
-  // A search result or a link lands on one of the pages (`?view=`); a new
-  // one while the page is open opens it too.
-  const [view, setView] = useState<ChapterProfileView | null>(
-    chapterProfileView(opened) ?? null,
-  );
-  const [landed, setLanded] = useState(opened);
-  if (landed !== opened) {
-    setLanded(opened);
-    setView(chapterProfileView(opened) ?? null);
+/**
+ * Where a search result or a link lands (`?view=`): one of the pages, or the
+ * card with its colors open. A new one while the page is open lands too, and
+ * a page opened from the card is done with it: Back shows the card alone.
+ */
+function useLanding(opened: SettingsPageView | undefined) {
+  const [at, setAt] = useState({
+    view: chapterProfileView(opened) ?? null,
+    color: opensColor(opened),
+    opened,
+  });
+  if (at.opened !== opened) {
+    setAt({
+      view: chapterProfileView(opened) ?? null,
+      color: opensColor(opened),
+      opened,
+    });
   }
+  return {
+    ...at,
+    go: (view: ChapterProfileView | null) =>
+      setAt({ view, color: false, opened }),
+  };
+}
+
+function ChapterProfile({ view: opened }: { view?: SettingsPageView }) {
+  const { view, color, go } = useLanding(opened);
   const settings = useChapterProfileSettings();
 
   if (view) {
     return (
-      <Subpage view={view} onBack={() => setView(null)}>
+      <Subpage view={view} onBack={() => go(null)}>
         <ViewBody view={view} settings={settings} />
       </Subpage>
     );
   }
-  return <Overview settings={settings} onOpen={setView} />;
+  return (
+    <Overview
+      // Another search for the color opens its colors again.
+      key={String(opened)}
+      settings={settings}
+      colorOpen={color}
+      onOpen={go}
+    />
+  );
 }
 
 /**
- * A council's profile (3H step 3, #7695): today's Council settings' Council
- * row in the new look. Its name, saving on leaving the field; its type,
- * school and whether Frapp has verified it, read only (a council's type and
- * school are set when it starts); then Logo and Accent color, the two Look
- * pages a council's routes serve. No config read: the route refuses a
- * council, so the short name, letters, chat background and About the
- * chapter aren't drawn.
+ * A council's profile (#7695), on the same card: its name; its type, school
+ * and whether Frapp has verified it, which are set when it starts; its color;
+ * and its logo, behind the mark. No config read: the route refuses a
+ * council, so it has no short name, letters, chat background or vocabulary.
  */
 function CouncilProfile({ view: opened }: { view?: SettingsPageView }) {
-  const [accentOpen, setAccentOpen] = useState(opened === "accent");
+  const { view, color, go } = useLanding(opened);
   const settings = useChapterProfileSettings({ council: true });
   const { chapterQuery, profile } = settings;
   const chapter = chapterQuery.data as
     | { id?: string; council_type?: unknown; university?: string | null }
     | undefined;
   const { data: council } = useCouncil(chapter?.id);
-  const update = useUpdateChapter();
-  const { isOffline } = useNetwork();
 
-  if (accentOpen) {
+  if (view === "mark") {
     return (
       <Subpage
-        view="accent"
+        view="mark"
         backTo={COUNCIL_SETTINGS_COPY.profile}
-        onBack={() => setAccentOpen(false)}
+        onBack={() => go(null)}
       >
-        <AccentView settings={settings} />
+        <MarkView settings={settings} council />
       </Subpage>
     );
   }
@@ -150,15 +155,11 @@ function CouncilProfile({ view: opened }: { view?: SettingsPageView }) {
       />
     ) : (
       <Skeleton label={COUNCIL_SETTINGS_COPY.profile}>
-        <div className="fr:flex fr:flex-col fr:gap-6">
-          <SkeletonLine width="long" />
-          <SkeletonLine width="long" />
-        </div>
+        <SkeletonTicket next />
       </Skeleton>
     );
   }
   const { typeName, school } = councilIdentity(council, chapter);
-  const save = chapterProfileFieldSave(profile, update);
   const facts = [
     typeName ? { title: COUNCIL_SETTINGS_COPY.type, value: typeName } : null,
     school ? { title: COUNCIL_SETTINGS_COPY.school, value: school } : null,
@@ -172,37 +173,18 @@ function CouncilProfile({ view: opened }: { view?: SettingsPageView }) {
       : null,
   ].filter((fact) => fact !== null);
   return (
-    <div className="fr:flex fr:flex-col fr:gap-6">
-      {settings.canEditProfile ? null : <ReadOnlyLine />}
-      <SavedField
-        label={COUNCIL_SETTINGS_COPY.name}
-        value={profile.name}
-        maxLength={COUNCIL_NAME_MAX}
-        disabled={isOffline}
-        locked={!settings.canEditProfile}
-        onSave={save("name")}
-      />
-      {facts.length > 0 ? (
-        <Group>
-          {facts.map((fact) => (
-            <Row
-              key={fact.title}
-              size="compact"
-              title={fact.title}
-              trailingGives
-              trailing={<RowValue>{fact.value}</RowValue>}
-            />
-          ))}
-        </Group>
-      ) : null}
-      <section className="fr:flex fr:flex-col fr:gap-1">
-        <SectionHeader title={WORDS.look} />
-        <LogoRow settings={settings} branding={settings.branding} />
-        <Group>
-          <AccentRow settings={settings} onOpen={() => setAccentOpen(true)} />
-        </Group>
-      </section>
-    </div>
+    <ProfilePlate
+      key={String(opened)}
+      settings={settings}
+      profile={profile}
+      name={{ label: COUNCIL_SETTINGS_COPY.name, max: COUNCIL_NAME_MAX }}
+      colorOpen={color}
+      onMark={() => go("mark")}
+    >
+      {facts.map((fact) => (
+        <PlateRow key={fact.title} label={fact.title} value={fact.value} />
+      ))}
+    </ProfilePlate>
   );
 }
 
@@ -216,8 +198,6 @@ function ViewBody({
   switch (view) {
     case "mark":
       return <MarkView settings={settings} />;
-    case "accent":
-      return <AccentView settings={settings} />;
     case "background":
       return <BackgroundView settings={settings} />;
     case "identity":
@@ -268,12 +248,17 @@ function Subpage({
 
 function Overview({
   settings,
+  colorOpen,
   onOpen,
 }: {
   settings: ChapterProfileSettings;
+  colorOpen: boolean;
   onOpen: (view: ChapterProfileView) => void;
 }) {
-  const { chapterQuery, profile } = settings;
+  const { chapterQuery, configQuery, profile } = settings;
+  const update = useUpdateChapter();
+  const { isOffline } = useNetwork();
+  const background = useChapterChatBackground();
   if (!profile) {
     return chapterQuery.isError ? (
       <ErrorCard
@@ -284,197 +269,85 @@ function Overview({
       />
     ) : (
       <Skeleton label={WORDS.title}>
-        <div className="fr:flex fr:flex-col fr:gap-6">
-          <SkeletonLine width="long" />
-          <SkeletonLine width="long" />
-          <SkeletonLine width="long" />
-        </div>
+        <SkeletonTicket next />
       </Skeleton>
     );
   }
-  return (
-    <div className="fr:flex fr:flex-col fr:gap-6">
-      {settings.canEditProfile ? null : <ReadOnlyLine />}
-      <ProfileFields settings={settings} profile={profile} />
-      <section className="fr:flex fr:flex-col fr:gap-1">
-        <SectionHeader title={WORDS.look} />
-        <LookRows settings={settings} onOpen={onOpen} />
-      </section>
-      <section className="fr:flex fr:flex-col fr:gap-1">
-        <SectionHeader title={WORDS.about} />
-        <ConfigGate settings={settings}>
-          <AboutRows settings={settings} onOpen={onOpen} />
-        </ConfigGate>
-      </section>
-    </div>
-  );
-}
-
-/** Name, University and Donation link, each saved on its own (`chapterProfileFieldSave`). */
-function ProfileFields({
-  settings,
-  profile,
-}: {
-  settings: ChapterProfileSettings;
-  profile: ChapterProfileFields;
-}) {
-  const update = useUpdateChapter();
-  const { isOffline } = useNetwork();
-  const disabled = isOffline;
   const locked = !settings.canEditProfile;
   const save = chapterProfileFieldSave(profile, update);
-  return (
-    <div className="fr:flex fr:flex-col fr:gap-3">
-      <div {...settingMark("chapter-name")}>
-        <SavedField
-          label={WORDS.name}
-          value={profile.name}
-          maxLength={CHAPTER_NAME_MAX_LENGTH}
-          disabled={disabled}
-          locked={locked}
-          onSave={save("name")}
-        />
-      </div>
-      <div {...settingMark("university")}>
-        <SavedField
-          label={WORDS.university}
-          value={profile.university}
-          maxLength={CHAPTER_UNIVERSITY_MAX_LENGTH}
-          disabled={disabled}
-          locked={locked}
-          onSave={save("university")}
-        />
-      </div>
-      <div {...settingMark("donation-link")}>
-        <SavedField
-          label={WORDS.donationLink}
-          value={profile.donation_url}
-          type="url"
-          inputMode="url"
-          placeholder={WORDS.donationPlaceholder}
-          disabled={disabled}
-          locked={locked}
-          onSave={save("donation_url")}
-        />
-      </div>
-    </div>
-  );
-}
-
-function LookRows({
-  settings,
-  onOpen,
-}: {
-  settings: ChapterProfileSettings;
-  onOpen: (view: ChapterProfileView) => void;
-}) {
-  const background = useChapterChatBackground();
-  const config = settings.configQuery.data;
-  // The mark draws through `chapterMarkFor`, which keeps an organization's
-  // hidden letters out (FIJI).
-  const branding = settings.branding;
-  const backgroundValue = chatBackgroundValue(background.data?.background);
-  return (
-    <Group>
-      <Row
-        size="compact"
-        title={WORDS.mark}
-        onOpen={() => onOpen("mark")}
-        trailing={
-          <>
-            {config ? (
-              <>
-                <ChapterMark
-                  name={settings.name}
-                  logoUrl={settings.logoUrl}
-                  branding={branding}
-                />
-                <span className="fr:sr-only">
-                  {chapterMarkValue({
-                    logoUrl: settings.logoUrl,
-                    branding: settings.branding,
-                    name: settings.name,
-                  })}
-                </span>
-              </>
-            ) : null}
-            <Opens />
-          </>
-        }
-      />
-      <AccentRow settings={settings} onOpen={() => onOpen("accent")} />
-      <Row
-        size="compact"
-        title={WORDS.background}
-        onOpen={() => onOpen("background")}
-        trailing={
-          <>
-            {backgroundValue ? <RowValue>{backgroundValue}</RowValue> : null}
-            <Opens />
-          </>
-        }
-      />
-    </Group>
-  );
-}
-
-/** Accent color's row: the color as stored, its name, and the page it opens. */
-function AccentRow({
-  settings,
-  onOpen,
-}: {
-  settings: ChapterProfileSettings;
-  onOpen: () => void;
-}) {
-  return (
+  const row = (view: ChapterProfileView, value: string | null) => (
     <Row
+      key={view}
       size="compact"
-      title={WORDS.accent}
-      onOpen={onOpen}
+      title={CHAPTER_PROFILE_VIEW_TITLES[view]}
+      trailingGives
+      onOpen={() => onOpen(view)}
       trailing={
         <>
-          <span
-            aria-hidden="true"
-            className="fr:size-icon-small fr:shrink-0 fr:rounded-mark"
-            // The one place a chapter's own color paints as stored: it
-            // shows the color the row names.
-            style={{ backgroundColor: settings.accent }}
-          />
-          <RowValue>
-            {accentColorName(settings.accent, settings.orgName)}
-          </RowValue>
+          {value ? <RowValue>{value}</RowValue> : null}
           <Opens />
         </>
       }
     />
   );
-}
-
-function AboutRows({
-  settings,
-  onOpen,
-}: {
-  settings: ChapterProfileSettings;
-  onOpen: (view: ChapterProfileView) => void;
-}) {
-  const rows = chapterAboutRows(settings);
   return (
-    <Group>
-      {rows.map((row) => (
-        <Row
-          key={row.view}
-          size="compact"
-          title={CHAPTER_PROFILE_VIEW_TITLES[row.view]}
-          trailingGives
-          onOpen={() => onOpen(row.view)}
-          trailing={
-            <>
-              <RowValue>{row.value}</RowValue>
-              <Opens />
-            </>
-          }
+    <div className="fr:flex fr:flex-col fr:gap-6">
+      <ProfilePlate
+        settings={settings}
+        profile={profile}
+        name={{ label: WORDS.name, max: CHAPTER_NAME_MAX_LENGTH }}
+        colorOpen={colorOpen}
+        onMark={() => onOpen("mark")}
+      >
+        <PlateRow
+          label={WORDS.university}
+          value={(atClass) => (
+            <span {...settingMark("university")} className={FILLS_CLASS}>
+              <SavedOnPlate
+                at={atClass}
+                label={WORDS.university}
+                value={profile.university}
+                maxLength={CHAPTER_UNIVERSITY_MAX_LENGTH}
+                disabled={isOffline}
+                locked={locked}
+                onSave={save("university")}
+              />
+            </span>
+          )}
         />
-      ))}
-    </Group>
+        <PlateRow
+          label={WORDS.donationLink}
+          value={(atClass) => (
+            <span {...settingMark("donation-link")} className={FILLS_CLASS}>
+              <SavedOnPlate
+                at={atClass}
+                label={WORDS.donationLink}
+                placeholder={WORDS.addDonationLink}
+                // Nothing can clear a link yet: blank puts it back.
+                required
+                value={profile.donation_url}
+                inputMode="url"
+                disabled={isOffline}
+                locked={locked}
+                onSave={save("donation_url")}
+              />
+            </span>
+          )}
+        />
+      </ProfilePlate>
+      <Group>
+        {row("background", chatBackgroundValue(background.data?.background))}
+        {configQuery.data
+          ? chapterAboutRows(settings).map(({ view, value }) =>
+              row(view, value),
+            )
+          : null}
+      </Group>
+      {configQuery.data ? null : (
+        <ConfigGate settings={settings}>{null}</ConfigGate>
+      )}
+    </div>
   );
 }
+
+const FILLS_CLASS = "fr:flex fr:min-w-0 fr:flex-1";

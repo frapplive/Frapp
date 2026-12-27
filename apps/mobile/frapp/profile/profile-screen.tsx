@@ -33,7 +33,6 @@ import {
   nameCardColour,
 } from "@repo/hooks/name-card";
 import { formatPhone } from "@repo/formatting";
-import { pointsTitle } from "@repo/validation";
 import { useChapterModules } from "../chat/chapter-modules";
 import { MemberRolesSheet } from "../directory/member-roles-sheet";
 import { OwnSettings, ProfileFoot } from "../settings/own-settings";
@@ -48,7 +47,7 @@ import { useAndroidBack } from "../ui/android-back";
 import { Header } from "../ui/header";
 import { Face } from "../ui/face";
 import { FactRow } from "../ui/fact-row";
-import { Menu, type MenuEntry, useMenu } from "../ui/menu";
+import { Menu, useMenu } from "../ui/menu";
 import { pressTag } from "../ui/press-name";
 import { Group } from "../ui/row";
 import { Screen } from "../ui/screen";
@@ -56,14 +55,13 @@ import { EmptyLine } from "../ui/states";
 import { SectionHeader } from "../ui/section-header";
 import { Symbol } from "../ui/symbol";
 import { touchReach } from "../ui/touch";
-import { HoursTab } from "./hours-tab";
+import { HoursPage } from "./hours-page";
 import { useOwnDetailRows } from "./own-details";
 import { useOwnStatus } from "./own-status";
 import { usePhotoChange } from "./photo-change";
 import { PickRolesSheet } from "./pick-roles-sheet";
-import { PointsTab } from "./points-tab";
+import { PointsPage } from "./points-page";
 import { RolesSheet } from "./roles-sheet";
-import { RecordPage } from "./record-page";
 import { StatusSheet } from "./status-sheet";
 import { usePointWords } from "@repo/hooks/use-point-words";
 
@@ -182,26 +180,20 @@ export function ProfileScreen({
     </>
   );
 
-  if (shownTab !== "about") {
-    // A page of its own, with the way back to your profile (the route says
-    // which, so a notice lands here too).
+  // Each is a page of its own, with the way back to your profile (the route
+  // says which, so a notice lands here too).
+  if (shownTab === "points") {
+    return <PointsPage onBack={() => pickTab("about")} />;
+  }
+  if (shownTab === "hours") {
     return (
-      <RecordPage
-        title={shownTab === "points" ? pointsTitle(words) : WORDS.hours}
+      <HoursPage
+        view={hoursView}
+        onView={pickHoursView}
         onBack={() => pickTab("about")}
-      >
-        {shownTab === "points" ? (
-          <PointsTab />
-        ) : (
-          <HoursTab
-            view={hoursView}
-            onView={pickHoursView}
-            logRequested={opening?.logHours ?? false}
-            onLogOpened={onLogOpened}
-          />
-        )}
-        {sheets}
-      </RecordPage>
+        logRequested={opening?.logHours ?? false}
+        onLogOpened={onLogOpened}
+      />
     );
   }
 
@@ -222,34 +214,6 @@ export function ProfileScreen({
     classWord: dir.classWord,
     graduatingWord: DIRECTORY_WORDS.graduating,
   }).filter((fact) => fact.value !== null);
-  const photoEntries: MenuEntry[] = [
-    {
-      label: WORDS.takePhoto,
-      icon: "camera",
-      disabled: photo.busy,
-      onSelect: () => photo.pick("camera"),
-    },
-    {
-      label: WORDS.choosePhoto,
-      icon: "photo",
-      disabled: photo.busy,
-      onSelect: () => photo.pick("library"),
-    },
-    // Destroys something: red, and last (the menu's rule).
-    ...(profile.photoUrl
-      ? [
-          "separator" as const,
-          {
-            label: WORDS.removePhoto,
-            icon: "delete" as const,
-            danger: true,
-            disabled: photo.busy,
-            onSelect: photo.drop,
-          },
-        ]
-      : []),
-  ];
-
   const card = ownCardRoles(roles, canAddRole);
   const status = ownCardStatus(own);
   const numbers = [
@@ -391,7 +355,7 @@ export function ProfileScreen({
       </View>
       <Menu
         at={photoMenu.at}
-        entries={photoEntries}
+        entries={photo.entries(Boolean(profile.photoUrl))}
         onClose={photoMenu.close}
         label={WORDS.changePhoto}
       />

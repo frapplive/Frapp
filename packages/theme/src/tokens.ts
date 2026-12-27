@@ -653,6 +653,8 @@ export const size = {
    * names is a long role, so the row's own words keep half the row.
    */
   rowPicker: 160,
+  /** The least a phone row keeps for its value beside a long name. */
+  rowValue: 88,
   popover: 340,
   /** The calendar on the wall, beside its days on web. */
   wall: 288,
