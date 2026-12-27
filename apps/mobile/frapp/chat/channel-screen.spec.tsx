@@ -925,7 +925,7 @@ import {
   UNREACHABLE_COPY,
 } from "@repo/chat-core/jump";
 import { color, radius, space } from "@repo/theme/phone";
-import { Face } from "@/frapp/ui/face";
+import { Face } from "@repo/ui/phone/face";
 import { FrappUi } from "@/frapp/ui/provider";
 import { drawnText, screenText } from "@/test/screen-text";
 import { expectSettles } from "@/test/settles";

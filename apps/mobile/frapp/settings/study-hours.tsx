@@ -35,7 +35,7 @@ import { Button } from "@repo/ui/phone/button";
 import { IconButton } from "@repo/ui/phone/icon-button";
 import { Dialog } from "../ui/dialog";
 import { EmptyPlace } from "../ui/empty-place";
-import { Face } from "../ui/face";
+import { Face } from "@repo/ui/phone/face";
 import { Header } from "../ui/header";
 import type { MenuEntry } from "../ui/menu";
 import { Group, Row } from "../ui/row";

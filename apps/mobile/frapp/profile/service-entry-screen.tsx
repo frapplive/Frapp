@@ -30,7 +30,7 @@ import { space } from "@repo/theme/phone";
 import { Button } from "@repo/ui/phone/button";
 import { Dialog } from "../ui/dialog";
 import { AtInset } from "../ui/edge";
-import { Face } from "../ui/face";
+import { Face } from "@repo/ui/phone/face";
 import { Header } from "../ui/header";
 import { type MenuEntry } from "../ui/menu";
 import { Plate, PlateRow } from "../ui/plate";

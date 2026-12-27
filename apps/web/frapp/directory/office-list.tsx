@@ -6,7 +6,8 @@ import {
   type DirectoryOfficeSection,
 } from "@repo/hooks";
 import { useOfficeList } from "@repo/hooks/office-list";
-import { Face } from "../ui/face";
+import { Face } from "@repo/ui/web/face";
+import { FaceStack } from "@repo/ui/web/face-stack";
 import { Group, Row } from "../ui/row";
 import { LinkButton, SectionHeader } from "../ui/section-header";
 import { Symbol } from "@repo/ui/web/symbol";
@@ -76,7 +77,7 @@ export function OfficeList({
                       </>
                     ) : row.faces.length > 0 ? (
                       <>
-                        <span className="fr:flex fr:-space-x-1.5">
+                        <FaceStack>
                           {row.faces.map((holder) => (
                             <Face
                               key={holder.member.user_id}
@@ -86,7 +87,7 @@ export function OfficeList({
                               tint={faces.avatarTintFor(holder.member.user_id)}
                             />
                           ))}
-                        </span>
+                        </FaceStack>
                         {row.who}
                       </>
                     ) : (

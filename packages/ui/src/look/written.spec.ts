@@ -40,3 +40,20 @@ describe.each([...files, { name: "ui.css", css: list }])(
     });
   },
 );
+
+// A role brings its own weight, so an option that only changes the role takes
+// the weight the part had (a face's letters went thin at two sizes).
+it.each(Object.values(LOOKS).flatMap(Object.values))(
+  "$name says its weight again where an option changes the role",
+  (look: Look) => {
+    const lost = Object.entries(look.parts).flatMap(([part, { base, when }]) =>
+      base?.textWeight
+        ? Object.values(when ?? {})
+            .flatMap((options) => Object.entries(options ?? {}))
+            .filter(([, style]) => style?.text && !style.textWeight)
+            .map(([option]) => `${part}, ${option}`)
+        : [],
+    );
+    expect(lost).toEqual([]);
+  },
+);

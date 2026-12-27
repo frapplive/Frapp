@@ -91,7 +91,7 @@ import type { PostFindTime } from "@repo/hooks/use-find-time-form";
 import { FindTimeScreen } from "../chat/find-time-form";
 import { color, opacity, size, space, text } from "@repo/theme/phone";
 import { SHOWS_IN_AUTO, useShowsInOptions } from "@repo/hooks/channel-meeting";
-import { Checkbox } from "../ui/checkbox";
+import { Checkbox } from "@repo/ui/phone/checkbox";
 import { useFailureToast, type ActionFailure } from "../ui/failure-toast";
 import { Group, Row } from "../ui/row";
 import { SpokenTitle } from "../ui/header";

@@ -35,7 +35,7 @@ import { Button } from "@repo/ui/web/button";
 import { cn } from "../ui/cn";
 import { EmojiText } from "@repo/ui/web/emoji";
 import { EmptyPlace } from "../ui/empty-place";
-import { Face } from "../ui/face";
+import { Face } from "@repo/ui/web/face";
 import { FOCUS_CLASS } from "@repo/ui/web/focus";
 import { IconButton } from "@repo/ui/web/icon-button";
 import { Popover } from "../ui/popover";
@@ -377,11 +377,15 @@ export function Bell({ onNavigate }: { onNavigate: (path: string) => void }) {
                     tint={person.tint}
                     size="medium"
                     badge={kindBadge(item.kind)}
+                    on="float"
                   />
                 ) : symbol ? (
-                  <Face name={null} shape="notice" size="medium">
-                    <Symbol name={symbol} size="small" />
-                  </Face>
+                  <Face
+                    name={null}
+                    shape="notice"
+                    size="medium"
+                    symbol={symbol}
+                  />
                 ) : (
                   <FrappFace size="medium" />
                 )}

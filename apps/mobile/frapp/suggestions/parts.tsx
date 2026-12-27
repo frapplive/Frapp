@@ -10,7 +10,8 @@ import {
 import { systemAvatar } from "../chat/system-avatar";
 import { color, faceTint, radius, size, space, text } from "@repo/theme/phone";
 import { Button } from "@repo/ui/phone/button";
-import { Face, FaceStack, type FaceSize } from "../ui/face";
+import { Face, type FaceSize } from "@repo/ui/phone/face";
+import { FaceStack } from "@repo/ui/phone/face-stack";
 import { FactSymbol } from "@repo/ui/phone/word-mark";
 import { pressTag } from "@repo/ui/phone/press-name";
 import { useAccent } from "@repo/ui/phone/around";

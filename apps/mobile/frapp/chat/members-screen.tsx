@@ -11,7 +11,7 @@ import { awayWordFor } from "@repo/hooks/presence-status";
 import { SIDE_PANE_WORDS, isDirectChannel } from "@repo/validation";
 import { usePresenceOf } from "@/lib/presence/presence-store";
 import { useOpenMember } from "../directory/use-open-member";
-import { Face } from "../ui/face";
+import { Face } from "@repo/ui/phone/face";
 import { Header } from "../ui/header";
 import { Group, Row } from "../ui/row";
 import { Screen } from "../ui/screen";

@@ -14,7 +14,7 @@ import { useMemberDisplayNames } from "@repo/hooks/use-members";
 import { cn } from "../ui/cn";
 import { Dialog } from "../ui/dialog";
 import { EmojiText } from "@repo/ui/web/emoji";
-import { Face } from "../ui/face";
+import { Face } from "@repo/ui/web/face";
 import { ErrorCard } from "../ui/states";
 import {
   OPTION_EMPTY_CLASS,

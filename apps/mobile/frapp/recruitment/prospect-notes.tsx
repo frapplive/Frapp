@@ -23,7 +23,7 @@ import {
 import { Note } from "@repo/ui/phone/note";
 import { Button } from "@repo/ui/phone/button";
 import { Dialog } from "../ui/dialog";
-import { Face } from "../ui/face";
+import { Face } from "@repo/ui/phone/face";
 import { entryPaint, TextArea } from "../ui/field";
 import { MoreMenu, type MenuEntry } from "../ui/menu";
 import { useAccent } from "@repo/ui/phone/around";

@@ -44,8 +44,8 @@ import { shellPage } from "../../shell/pages";
 import { useShellAccess } from "../../shell/use-shell-access";
 import { useWindowForm } from "../../shell/use-window-form";
 import { Button } from "@repo/ui/web/button";
-import { Checkbox } from "../../ui/checkbox";
-import { Face } from "../../ui/face";
+import { Checkbox } from "@repo/ui/web/checkbox";
+import { Face } from "@repo/ui/web/face";
 import { TextField } from "../../ui/field";
 import { ContextMenu, MoreMenu, type MenuEntry } from "../../ui/menu";
 import { PaneHeader } from "../../ui/pane-header";
@@ -432,11 +432,7 @@ function DraftsLines({ review }: { review: Review }) {
 }
 
 function FileFace({ name }: { name: string }) {
-  return (
-    <Face name={name} shape="thing" size="medium">
-      <Symbol name="upload" size="small" />
-    </Face>
-  );
+  return <Face name={name} shape="thing" size="medium" symbol="upload" />;
 }
 
 /** A row with its menu, right click and "..." (R4Menus' rule). */

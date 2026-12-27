@@ -12,12 +12,11 @@ import {
   useMoveResource,
 } from "@repo/hooks/use-resource-dialogs";
 import { Dialog } from "../ui/dialog";
-import { Face } from "../ui/face";
+import { Face } from "@repo/ui/web/face";
 import { useFailureToast } from "../ui/failure-toast";
 import { SearchField } from "../ui/field";
 import { Group, Row } from "../ui/row";
 import { EmptyLine } from "../ui/states";
-import { Symbol } from "@repo/ui/web/symbol";
 import { RESOURCE_TOASTS } from "./resource-dialogs";
 
 /**
@@ -115,13 +114,12 @@ function MoveList({
               >
                 <Row
                   lead={
-                    <Face name={choice.label} shape="thing" size="medium">
-                      {choice.name === null ? (
-                        <Symbol name="home" />
-                      ) : (
-                        <Symbol name="folder" />
-                      )}
-                    </Face>
+                    <Face
+                      name={choice.label}
+                      shape="thing"
+                      size="medium"
+                      symbol={choice.name === null ? "home" : "folder"}
+                    />
                   }
                   title={choice.label}
                   meta={meta(choice)}

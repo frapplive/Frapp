@@ -35,7 +35,7 @@ import { PANEL_MARK, usePanelBack } from "../calendar/calendar-panel";
 import { WhoFinder } from "../calendar/who-finder";
 import { MemberMark } from "../council/recruitment-tables";
 import { Button } from "@repo/ui/web/button";
-import { Face } from "../ui/face";
+import { Face } from "@repo/ui/web/face";
 import { useFailureToast } from "../ui/failure-toast";
 import { IconButton } from "@repo/ui/web/icon-button";
 import { Pane, PaneBody } from "../ui/pane";

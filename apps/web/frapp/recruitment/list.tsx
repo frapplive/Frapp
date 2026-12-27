@@ -42,7 +42,7 @@ import { Rating } from "@repo/ui/web/rating";
 import { StatusSymbol } from "@repo/ui/web/word-mark";
 import { Symbol } from "@repo/ui/web/symbol";
 import { cn } from "../ui/cn";
-import { Face } from "../ui/face";
+import { Face } from "@repo/ui/web/face";
 import { ContextMenu, MoreMenu, type MenuEntry } from "../ui/menu";
 import { useElementWidth } from "../ui/element-width";
 import {

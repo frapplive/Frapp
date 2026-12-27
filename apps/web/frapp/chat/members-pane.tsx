@@ -6,7 +6,7 @@ import { SIDE_PANE_WORDS } from "@repo/validation";
 import { awayWordOf } from "@repo/hooks/presence-status";
 import { useChapterPresenceContext } from "@/lib/providers/chapter-presence-provider";
 import { EmojiText } from "@repo/ui/web/emoji";
-import { Face } from "../ui/face";
+import { Face } from "@repo/ui/web/face";
 import { SearchField } from "../ui/field";
 import { cn } from "../ui/cn";
 import { FOCUS_CLASS } from "@repo/ui/web/focus";

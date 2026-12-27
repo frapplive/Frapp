@@ -4,9 +4,8 @@ import type { useCouncilAnswer } from "@repo/hooks";
 import { ChapterMark } from "../shell/chapter-mark";
 import { Button } from "@repo/ui/web/button";
 import { Dialog } from "../ui/dialog";
-import { Face } from "../ui/face";
+import { Face } from "@repo/ui/web/face";
 import { Group, Row } from "../ui/row";
-import { Symbol } from "@repo/ui/web/symbol";
 
 /**
  * The question an invite or a request to join opens (#8875, #8916), from
@@ -28,9 +27,7 @@ export function CouncilAnswerDialog({
       track={invite ? "Council invite" : "Council request"}
       lead={
         invite ? (
-          <Face name={null} shape="thing" size="large">
-            <Symbol name="council" />
-          </Face>
+          <Face name={null} shape="thing" size="large" symbol="council" />
         ) : (
           <ChapterMark name={asking?.name} size="wide" tone="neutral" />
         )

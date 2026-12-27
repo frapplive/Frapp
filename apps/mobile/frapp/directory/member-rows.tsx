@@ -10,7 +10,7 @@ import {
   directoryRowNote,
 } from "@repo/hooks/directory-views";
 import { color, size, space, text } from "@repo/theme/phone";
-import { Face } from "../ui/face";
+import { Face } from "@repo/ui/phone/face";
 import { HoverWord } from "@repo/ui/phone/hover-word";
 import type { MenuEntry } from "../ui/menu";
 import { Group, Row } from "../ui/row";

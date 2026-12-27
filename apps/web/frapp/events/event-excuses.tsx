@@ -21,7 +21,7 @@ import {
 import { CONTROL_WORDS, EVENT_EXCUSE_REASON_MAX } from "@repo/validation";
 import { Button } from "@repo/ui/web/button";
 import { Dialog } from "../ui/dialog";
-import { Face } from "../ui/face";
+import { Face } from "@repo/ui/web/face";
 import { useFailureToast } from "../ui/failure-toast";
 import { Field, TextArea } from "../ui/field";
 import { Group, Row } from "../ui/row";

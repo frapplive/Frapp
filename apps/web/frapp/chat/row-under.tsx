@@ -9,7 +9,8 @@ import { useLocalDay } from "@repo/hooks/use-now";
 import { MESSAGE_WORDS } from "@repo/validation";
 import { Button } from "@repo/ui/web/button";
 import { cn } from "../ui/cn";
-import { Face } from "../ui/face";
+import { Face } from "@repo/ui/web/face";
+import { FaceStack } from "@repo/ui/web/face-stack";
 import { FOCUS_CLASS } from "@repo/ui/web/focus";
 import { MessageAgendaOffer } from "./agenda-offer";
 import { AlbumOfferLine, type AlbumOfferKit } from "./album-offer";
@@ -219,16 +220,17 @@ function ThreadSummary({
       )}
     >
       {/* Who answered is shown, not read: the count names the button. */}
-      <span className="fr:flex" aria-hidden="true">
-        {thread.recent_sender_ids.slice(0, 3).map((id) => (
-          // Their photo, as their own rows wear it (#7602).
-          <Face
-            key={id}
-            {...(kit.faceOf?.(id) ?? { name: kit.nameOf(id) })}
-            size="small"
-            className="fr:-ml-1 fr:first:ml-0"
-          />
-        ))}
+      <span aria-hidden="true">
+        <FaceStack>
+          {thread.recent_sender_ids.slice(0, 3).map((id) => (
+            // Their photo, as their own rows wear it (#7602).
+            <Face
+              key={id}
+              {...(kit.faceOf?.(id) ?? { name: kit.nameOf(id) })}
+              size="small"
+            />
+          ))}
+        </FaceStack>
       </span>
       <span className="fr:font-semibold fr:text-accent-text">
         {MESSAGE_WORDS.replies(thread.reply_count)}

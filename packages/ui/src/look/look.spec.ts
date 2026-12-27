@@ -23,7 +23,14 @@ const KEYS: {
   [
     K in Exclude<
       keyof Style,
-      "text" | "textWeight" | "color" | "paper" | "shadow" | "fill" | "stroke"
+      | "text"
+      | "textWeight"
+      | "overlap"
+      | "color"
+      | "paper"
+      | "shadow"
+      | "fill"
+      | "stroke"
     >
   ]-?: [value: NonNullable<Style[K]>, css: string, phone: unknown];
 } = {
@@ -121,6 +128,18 @@ describe.each(Object.entries(KEYS))("%s", (key, [value, css, phone]) => {
     expect(cssOf(it_)).toContain(`.ui-probe-box {\n    ${css};\n  }`);
     expect(phoneLook(it_)("box").style).toEqual([{ [key]: phone }]);
   });
+});
+
+it("laps a part over the one before it alike on both sides", () => {
+  const lapped = look({
+    name: "lapped",
+    variants: {},
+    parts: { box: { base: { overlap: 1 } } },
+  });
+  expect(cssOf(lapped)).toContain(
+    "margin-left: calc(var(--fr-spacing-1) * -1);",
+  );
+  expect(phoneLook(lapped)("box").style).toEqual([{ marginLeft: -space[1] }]);
 });
 
 describe("a mark in a row that is one link", () => {

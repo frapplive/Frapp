@@ -18,7 +18,7 @@ import { WithMark } from "../ask/wordmark";
 import { Bar, type BarPlace } from "../ui/bar";
 import { BAR_TALL } from "../ui/bar-foot";
 import type { DrawnBar } from "../ui/bar-host";
-import { Face } from "../ui/face";
+import { Face } from "@repo/ui/phone/face";
 import { useUi } from "@repo/ui/phone/around";
 import { isTabPath, TAB_KEYS, tabLabel, TABS, type TabKey } from "./places";
 import { ShellPanel } from "./shell-panel";

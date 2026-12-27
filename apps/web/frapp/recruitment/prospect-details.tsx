@@ -25,7 +25,7 @@ import { RUSH_RATING_MAX } from "@repo/validation";
 import { Button } from "@repo/ui/web/button";
 import { Chip } from "@repo/ui/web/chip";
 import { cn } from "../ui/cn";
-import { Face } from "../ui/face";
+import { Face } from "@repo/ui/web/face";
 import { FactRow, Facts } from "../ui/fact-row";
 import { useFailureToast } from "../ui/failure-toast";
 import { TextField } from "../ui/field";

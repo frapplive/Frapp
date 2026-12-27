@@ -41,7 +41,8 @@ import { SavedField } from "../settings/saved-field";
 import { AboutMark, StatusSymbol } from "@repo/ui/web/word-mark";
 import { Button } from "@repo/ui/web/button";
 import { EmojiText } from "@repo/ui/web/emoji";
-import { Face } from "../ui/face";
+import { Face } from "@repo/ui/web/face";
+import { FaceStack } from "@repo/ui/web/face-stack";
 import { cn } from "../ui/cn";
 import { Pane, paneEdgeClass } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
@@ -352,10 +353,12 @@ export function DetailsPane({
               className="fr:flex fr:flex-col fr:gap-3"
             >
               <SkeletonWords size="label" width="short" />
-              <span className="fr:flex fr:-space-x-1.5" aria-hidden="true">
-                {Array.from({ length: FACES_SHOWN }, (_, at) => (
-                  <SkeletonFace key={at} size="small" />
-                ))}
+              <span aria-hidden="true">
+                <FaceStack>
+                  {Array.from({ length: FACES_SHOWN }, (_, at) => (
+                    <SkeletonFace key={at} size="small" />
+                  ))}
+                </FaceStack>
               </span>
             </Skeleton>
           ) : members.data ? (
@@ -367,16 +370,18 @@ export function DetailsPane({
                 </span>
               </h2>
               <div className="fr:flex fr:items-center fr:gap-3">
-                <span className="fr:flex fr:-space-x-1.5" aria-hidden="true">
-                  {people.slice(0, FACES_SHOWN).map((member) => (
-                    <Face
-                      key={member.user_id}
-                      name={memberLabel(byId[member.user_id], member.user_id)}
-                      src={avatarFor(member.user_id)}
-                      tint={avatarTintFor(member.user_id)}
-                      size="small"
-                    />
-                  ))}
+                <span aria-hidden="true">
+                  <FaceStack>
+                    {people.slice(0, FACES_SHOWN).map((member) => (
+                      <Face
+                        key={member.user_id}
+                        name={memberLabel(byId[member.user_id], member.user_id)}
+                        src={avatarFor(member.user_id)}
+                        tint={avatarTintFor(member.user_id)}
+                        size="small"
+                      />
+                    ))}
+                  </FaceStack>
                 </span>
                 {people.length > FACES_SHOWN ? (
                   <span className="fr:text-meta fr:text-text-muted">

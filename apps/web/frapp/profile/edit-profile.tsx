@@ -19,7 +19,7 @@ import {
 } from "@repo/validation";
 import { Button } from "@repo/ui/web/button";
 import { cn } from "../ui/cn";
-import { Face } from "../ui/face";
+import { Face } from "@repo/ui/web/face";
 import { FOCUS_CLASS } from "@repo/ui/web/focus";
 import { LockMark } from "@repo/ui/web/word-mark";
 import { Menu } from "../ui/menu";

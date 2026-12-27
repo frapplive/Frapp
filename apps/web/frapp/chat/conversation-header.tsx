@@ -13,7 +13,8 @@ import {
 } from "@repo/validation";
 import type { ChatChannel } from "@/lib/chat/chat-channel";
 import { useChapterPresenceContext } from "@/lib/providers/chapter-presence-provider";
-import { Face } from "../ui/face";
+import { Face } from "@repo/ui/web/face";
+import { FaceStack } from "@repo/ui/web/face-stack";
 import { IconButton } from "@repo/ui/web/icon-button";
 import { MoreMenu, type MenuEntry } from "../ui/menu";
 import { PaneHeader } from "../ui/pane-header";
@@ -87,20 +88,21 @@ export function ConversationHeader({
             {group ? (
               // A group's first faces, overlapping (R15Messages): the
               // title beside them already names the people.
-              <span className="fr:flex fr:-space-x-2" aria-hidden="true">
-                {(channel.member_ids ?? [])
-                  .filter((id) => id !== viewerId)
-                  .slice(0, GROUP_FACES_SHOWN)
-                  .map((id) => (
-                    <Face
-                      key={id}
-                      name={names.nameFor(id)}
-                      src={names.avatarFor(id)}
-                      tint={names.avatarTintFor(id)}
-                      size="medium"
-                      className="fr:ring-2 fr:ring-pane"
-                    />
-                  ))}
+              <span aria-hidden="true">
+                <FaceStack ringed>
+                  {(channel.member_ids ?? [])
+                    .filter((id) => id !== viewerId)
+                    .slice(0, GROUP_FACES_SHOWN)
+                    .map((id) => (
+                      <Face
+                        key={id}
+                        name={names.nameFor(id)}
+                        src={names.avatarFor(id)}
+                        tint={names.avatarTintFor(id)}
+                        size="medium"
+                      />
+                    ))}
+                </FaceStack>
               </span>
             ) : null}
           </>

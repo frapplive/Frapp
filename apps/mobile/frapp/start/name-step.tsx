@@ -10,7 +10,7 @@ import {
 } from "@repo/validation";
 import { opacity, space } from "@repo/theme/phone";
 import { Button } from "@repo/ui/phone/button";
-import { Checkbox } from "../ui/checkbox";
+import { Checkbox } from "@repo/ui/phone/checkbox";
 import { useFailureToast } from "../ui/failure-toast";
 import { Field, TextField } from "../ui/field";
 import type { MenuEntry } from "../ui/menu";

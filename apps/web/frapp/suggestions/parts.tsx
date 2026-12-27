@@ -12,7 +12,8 @@ import {
 import { SYSTEM_AVATAR_SRC } from "../chat/row-people";
 import { Button } from "@repo/ui/web/button";
 import { cn } from "../ui/cn";
-import { Face, FaceStack, type FaceSize } from "../ui/face";
+import { Face, type FaceSize } from "@repo/ui/web/face";
+import { FaceStack } from "@repo/ui/web/face-stack";
 import { FactSymbol } from "@repo/ui/web/word-mark";
 import { FOCUS_CLASS } from "@repo/ui/web/focus";
 import { HoverWord } from "@repo/ui/web/hover-word";
@@ -86,13 +87,15 @@ export function UpvoteButton({
 /** Frapp's own mark, in the gold Frapp speaks in. */
 export function FrappFace({ size = "small" }: { size?: FaceSize }) {
   return (
-    <Face
-      name={WORDS.frapp}
-      src={SYSTEM_AVATAR_SRC}
-      shape="thing"
-      size={size}
-      className="fr:border fr:border-house-gold-line"
-    />
+    <span className="fr:relative fr:flex fr:shrink-0">
+      <Face
+        name={WORDS.frapp}
+        src={SYSTEM_AVATAR_SRC}
+        shape="thing"
+        size={size}
+      />
+      <span className="fr:pointer-events-none fr:absolute fr:inset-0 fr:rounded-tile fr:border fr:border-house-gold-line" />
+    </span>
   );
 }
 
@@ -129,9 +132,8 @@ export function WhoFace({
       name={WORDS.another}
       tint={faceTint[(person ?? 0) % faceTint.length]}
       size={size}
-    >
-      <Symbol name="person" />
-    </Face>
+      symbol="person"
+    />
   );
 }
 

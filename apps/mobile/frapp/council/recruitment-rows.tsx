@@ -14,7 +14,7 @@ import {
 import type { KeptChapter } from "@repo/hooks/kept-shell";
 import { ChapterMark } from "../shell/chapter-mark";
 import { color, size, space, text } from "@repo/theme/phone";
-import { Face } from "../ui/face";
+import { Face } from "@repo/ui/phone/face";
 import { Group, Row } from "../ui/row";
 import { Symbol } from "@repo/ui/phone/symbol";
 

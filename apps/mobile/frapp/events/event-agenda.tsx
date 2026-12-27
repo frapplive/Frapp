@@ -20,7 +20,7 @@ import { EVENT_AGENDA_ITEM_MAX } from "@repo/validation";
 import { usePaidWriteHold } from "../chat/chapter-modules";
 import { color, size, space, text } from "@repo/theme/phone";
 import { Button } from "@repo/ui/phone/button";
-import { Checkbox } from "../ui/checkbox";
+import { Checkbox } from "@repo/ui/phone/checkbox";
 import { Chip } from "@repo/ui/phone/chip";
 import type { MenuEntry } from "../ui/menu";
 import { LinkButton, SectionHeader } from "../ui/section-header";
@@ -235,6 +235,7 @@ function agendaRow(agenda: EventAgenda, row: AgendaRowView): SortableRow {
       <Checkbox
         track="event-agenda: item text"
         checked={item.done}
+        quiet={item.done}
         disabled={agenda.waiting}
         onCheckedChange={(done) => agenda.setDone(item.id, done)}
       >

@@ -1,0 +1,34 @@
+/* GENERATED from face-stack.look.ts. Don't edit: npm run looks:write -w packages/ui */
+@layer components {
+  .ui-face-stack-frame {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-face-stack-frame {
+    flex-direction: row;
+  }
+  .ui-face-stack-face {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-face-stack-face:where(.ui-face-stack-face--over-face) {
+    margin-left: calc(var(--fr-spacing-1) * -1);
+  }
+  .ui-face-stack-face:where(.ui-face-stack-face--over-ring) {
+    margin-left: calc(var(--fr-spacing-2) * -1);
+  }
+  .ui-face-stack-face:where(.ui-face-stack-face--ring-pane) {
+    border-width: 2px;
+    border-color: var(--fr-color-pane);
+    border-radius: var(--fr-radius-full);
+  }
+  .ui-face-stack-face:where(.ui-face-stack-face--ring-ground) {
+    border-width: 2px;
+    border-color: var(--fr-color-ground);
+    border-radius: var(--fr-radius-full);
+  }
+}

@@ -39,7 +39,7 @@ import { can, moreLabel } from "@repo/validation";
 import { Button } from "@repo/ui/web/button";
 import { Dialog } from "../ui/dialog";
 import { EmptyPlace } from "../ui/empty-place";
-import { Face } from "../ui/face";
+import { Face } from "@repo/ui/web/face";
 import type { MenuEntry } from "../ui/menu";
 import { Pane, PaneBody } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";

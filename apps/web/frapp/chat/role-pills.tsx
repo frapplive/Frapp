@@ -16,7 +16,7 @@ import { roleColorOrNull } from "@repo/validation";
 import { WhoFinder } from "../calendar/who-finder";
 import { Chip } from "@repo/ui/web/chip";
 import { cn } from "../ui/cn";
-import { Face } from "../ui/face";
+import { Face } from "@repo/ui/web/face";
 import { IconButton } from "@repo/ui/web/icon-button";
 import { LinkButton } from "../ui/section-header";
 import { Skeleton, SkeletonControl, SkeletonWords } from "../ui/states";

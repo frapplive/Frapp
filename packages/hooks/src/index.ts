@@ -90,6 +90,7 @@ export * from "./landing-channel";
 export * from "./legal-acceptance";
 // Add to Documents on a link in an Ask answer (#8555).
 export * from "./link-filing";
+export * from "./link-kind-symbols";
 export * from "./linked-apps";
 export * from "./main-action";
 export * from "./meeting-capture";

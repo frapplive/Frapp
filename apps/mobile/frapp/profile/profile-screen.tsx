@@ -45,7 +45,7 @@ import { NameCard } from "@repo/ui/phone/name-card";
 import { FactBars, FigureBars, ProfileBars } from "./profile-bars";
 import { useAndroidBack } from "@repo/ui/phone/android-back";
 import { Header } from "../ui/header";
-import { Face } from "../ui/face";
+import { Face } from "@repo/ui/phone/face";
 import { FactRow } from "../ui/fact-row";
 import { Menu, useMenu } from "../ui/menu";
 import { pressTag } from "@repo/ui/phone/press-name";

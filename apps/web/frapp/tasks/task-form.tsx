@@ -57,7 +57,7 @@ import { Button } from "@repo/ui/web/button";
 import { Chip } from "@repo/ui/web/chip";
 import { DateField } from "../ui/date-field";
 import { NumberField } from "../ui/number-field";
-import { Face } from "../ui/face";
+import { Face } from "@repo/ui/web/face";
 import { FormPane, PropertyRow, useFocusFirst } from "../ui/form-pane";
 import { IconButton } from "@repo/ui/web/icon-button";
 import { PaperField } from "../ui/paper-field";

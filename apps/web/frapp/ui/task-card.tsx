@@ -8,7 +8,7 @@ import { TaskCard } from "@repo/ui/web/task-card";
 import { moreLabel } from "@repo/validation";
 import { cn } from "./cn";
 import { EmojiText } from "@repo/ui/web/emoji";
-import { Face } from "./face";
+import { Face } from "@repo/ui/web/face";
 import {
   FOCUS_CLASS,
   FOCUS_INSIDE_CLASS,

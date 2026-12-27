@@ -14,7 +14,7 @@ import {
   LINK_FILING_WORDS,
 } from "@repo/validation";
 import { Button } from "@repo/ui/web/button";
-import { Checkbox } from "../ui/checkbox";
+import { Checkbox } from "@repo/ui/web/checkbox";
 import { cn } from "../ui/cn";
 import { FOCUS_CLASS } from "@repo/ui/web/focus";
 import { IconButton } from "@repo/ui/web/icon-button";

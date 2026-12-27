@@ -43,7 +43,7 @@ import { Switch } from "@repo/ui/phone/switch";
 import { Symbol } from "@repo/ui/phone/symbol";
 import { errorToast } from "../ui/toast";
 import { SETTINGS_LIST_TITLES } from "./settings-list";
-import { Face } from "../ui/face";
+import { Face } from "@repo/ui/phone/face";
 
 /**
  * Settings › Chat on the phone (3F2, #7444; R12Phones): the same rows in

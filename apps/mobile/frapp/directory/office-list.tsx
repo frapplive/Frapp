@@ -6,7 +6,7 @@ import {
 } from "@repo/hooks";
 import { useOfficeList } from "@repo/hooks/office-list";
 import { color, size, space } from "@repo/theme/phone";
-import { Face } from "../ui/face";
+import { Face } from "@repo/ui/phone/face";
 import { Group, Row } from "../ui/row";
 import { LinkButton, SectionHeader } from "../ui/section-header";
 import { Symbol } from "@repo/ui/phone/symbol";

@@ -7,7 +7,7 @@ import {
   FORM_SHORT_ANSWER_MAX_LENGTH,
 } from "@repo/validation";
 import { Button } from "@repo/ui/web/button";
-import { Checkbox, Radio } from "../../ui/checkbox";
+import { Checkbox, Radio } from "@repo/ui/web/checkbox";
 import { TextArea, TextField } from "../../ui/field";
 import { Picker } from "../../ui/picker";
 
@@ -135,11 +135,11 @@ export function QuestionField({
           {options.map((option) => {
             return (
               <Radio
+                track="question-field: option label"
                 key={option.id}
                 name={id}
                 checked={text === option.id}
                 onPick={() => onChange(option.id)}
-                className="fr:break-words"
               >
                 {option.label}
               </Radio>

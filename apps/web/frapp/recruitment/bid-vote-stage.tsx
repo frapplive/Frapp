@@ -21,7 +21,7 @@ import { Ballot, BallotSteps } from "@repo/ui/web/ballot";
 import { Note } from "@repo/ui/web/note";
 import { AnswerPills } from "../ui/answer-pills";
 import { Button } from "@repo/ui/web/button";
-import { Face } from "../ui/face";
+import { Face } from "@repo/ui/web/face";
 import { ErrorCard, Skeleton, SkeletonWords } from "../ui/states";
 import { Symbol, type SymbolName } from "@repo/ui/web/symbol";
 import { BidVoteNames, BidVoteNamesPopover } from "./bid-vote-names";

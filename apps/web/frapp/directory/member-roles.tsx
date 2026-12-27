@@ -7,7 +7,7 @@ import { optionMatchesSearch } from "@repo/hooks/fuzzy-match";
 import { MEMBER_ROLES_WORDS, useMemberRoles } from "@repo/hooks/member-roles";
 import { nothingMatchesLine } from "@repo/validation";
 import { Button } from "@repo/ui/web/button";
-import { Checkbox } from "../ui/checkbox";
+import { Checkbox } from "@repo/ui/web/checkbox";
 import { Dialog } from "../ui/dialog";
 import { SearchField } from "../ui/field";
 import { AboutMark } from "@repo/ui/web/word-mark";
@@ -102,7 +102,6 @@ export function RoleToggleList({
                   checked={row.held}
                   disabled={pending.has(row.id)}
                   onCheckedChange={() => onToggle(row.id)}
-                  className="fr:min-w-0"
                 >
                   {row.name}
                 </Checkbox>

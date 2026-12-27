@@ -23,7 +23,7 @@ import { cn } from "../ui/cn";
 import { EmptyPlace } from "../ui/empty-place";
 import { FOCUS_CLASS } from "@repo/ui/web/focus";
 import { Button } from "@repo/ui/web/button";
-import { Checkbox } from "../ui/checkbox";
+import { Checkbox } from "@repo/ui/web/checkbox";
 import { MoreMenu, type MenuEntry } from "../ui/menu";
 import { Group, Row } from "../ui/row";
 import { LinkButton } from "../ui/section-header";

@@ -34,7 +34,7 @@ import { useChatActionContext } from "@/lib/chat/use-chat-runtime";
 import { color, radius, size, space, text } from "@repo/theme/phone";
 import { emojiText } from "@repo/ui/phone/emoji";
 import { EmptyPlace } from "../ui/empty-place";
-import { Face } from "../ui/face";
+import { Face } from "@repo/ui/phone/face";
 import { Header } from "../ui/header";
 import { type MenuEntry, MoreMenu } from "../ui/menu";
 import { Screen } from "../ui/screen";

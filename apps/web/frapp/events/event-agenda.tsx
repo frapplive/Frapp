@@ -21,7 +21,7 @@ import type { EventPage } from "@repo/hooks/event-page";
 import { EVENT_AGENDA_ITEM_MAX, frappLinkWebHref } from "@repo/validation";
 import { usePaidWriteHold } from "../chat/chapter-modules";
 import { Button } from "@repo/ui/web/button";
-import { Checkbox } from "../ui/checkbox";
+import { Checkbox } from "@repo/ui/web/checkbox";
 import { Chip } from "@repo/ui/web/chip";
 import { IconButton } from "@repo/ui/web/icon-button";
 import type { MenuEntry } from "../ui/menu";
@@ -224,6 +224,7 @@ function agendaRow(agenda: EventAgenda, row: AgendaRowView): SortableRow {
       <Checkbox
         track="event-agenda: item text"
         checked={item.done}
+        quiet={item.done}
         disabled={agenda.waiting}
         onCheckedChange={(done) => agenda.setDone(item.id, done)}
       >

@@ -1,20 +1,20 @@
 "use client";
 
-import { useMemo, useState, type ReactNode } from "react";
+import { useMemo, useState } from "react";
 import {
   BACKWORK_WORDS,
   backworkCleanupRows,
   useBackworkLibrary,
   type BackworkCleanupRow,
 } from "@repo/hooks";
-import { Face } from "../../ui/face";
+import { Face } from "@repo/ui/web/face";
 import type { MenuEntry } from "../../ui/menu";
 import { Pane, PaneBody } from "../../ui/pane";
 import { PaneHeader } from "../../ui/pane-header";
 import { Group } from "../../ui/row";
 import { SectionHeader } from "../../ui/section-header";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../../ui/states";
-import { Symbol } from "@repo/ui/web/symbol";
+import { Symbol, type SymbolName } from "@repo/ui/web/symbol";
 import { MenuRow } from "../resource-rows";
 import {
   TaxonomyDeleteDialog,
@@ -128,7 +128,7 @@ export function BackworkCleanupPane({
   const section = (
     title: string,
     rows: readonly BackworkCleanupRow[],
-    icon: ReactNode,
+    symbol: SymbolName,
   ) => (
     <section className="fr:flex fr:shrink-0 fr:flex-col fr:gap-1">
       <SectionHeader title={title} count={rows.length || undefined} />
@@ -142,9 +142,12 @@ export function BackworkCleanupPane({
               name={row.label}
               entries={entries(row)}
               lead={
-                <Face name={row.label} shape="thing" size="medium">
-                  {icon}
-                </Face>
+                <Face
+                  name={row.label}
+                  shape="thing"
+                  size="medium"
+                  symbol={symbol}
+                />
               }
               title={row.label}
               meta={
@@ -181,22 +184,10 @@ export function BackworkCleanupPane({
     body = (
       <>
         {lists.courses.length > 0
-          ? section(
-              BACKWORK_WORDS.courses,
-              lists.courses,
-              <Symbol name="study" />,
-            )
+          ? section(BACKWORK_WORDS.courses, lists.courses, "study")
           : null}
-        {section(
-          BACKWORK_WORDS.departments,
-          lists.departments,
-          <Symbol name="study" />,
-        )}
-        {section(
-          BACKWORK_WORDS.professors,
-          lists.professors,
-          <Symbol name="profile" />,
-        )}
+        {section(BACKWORK_WORDS.departments, lists.departments, "study")}
+        {section(BACKWORK_WORDS.professors, lists.professors, "profile")}
       </>
     );
   }

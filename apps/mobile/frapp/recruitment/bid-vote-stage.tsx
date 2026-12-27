@@ -29,7 +29,7 @@ import { Note } from "@repo/ui/phone/note";
 import { AnswerPills } from "../ui/answer-pills";
 import { Button } from "@repo/ui/phone/button";
 import { AtInset } from "../ui/edge";
-import { Face } from "../ui/face";
+import { Face } from "@repo/ui/phone/face";
 import { useHeaderMarks } from "../ui/header-marks";
 import { HeaderMenu } from "../ui/header-menu";
 import type { MenuEntry } from "../ui/menu";

@@ -16,7 +16,7 @@ import { Note } from "@repo/ui/web/note";
 import { RUSH_NOTE_MAX } from "@repo/validation";
 import { Button } from "@repo/ui/web/button";
 import { Dialog } from "../ui/dialog";
-import { Face } from "../ui/face";
+import { Face } from "@repo/ui/web/face";
 import { TextArea } from "../ui/field";
 import { growField } from "../ui/grow-field";
 import { MoreMenu, type MenuEntry } from "../ui/menu";

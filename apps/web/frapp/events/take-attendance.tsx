@@ -29,7 +29,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef } from "react";
 import { Button } from "@repo/ui/web/button";
 import { cn } from "../ui/cn";
-import { Face } from "../ui/face";
+import { Face } from "@repo/ui/web/face";
 import { SearchField } from "../ui/field";
 import { Menu, type MenuEntry } from "../ui/menu";
 import { Group, Row } from "../ui/row";

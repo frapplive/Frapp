@@ -21,7 +21,7 @@ import {
 import { color, radius, size, space, text } from "@repo/theme/phone";
 import { ProblemLine, SwitchRow, TypeRow } from "../calendar/form-rows";
 import { AtInset } from "../ui/edge";
-import { Face } from "../ui/face";
+import { Face } from "@repo/ui/phone/face";
 import { Header } from "../ui/header";
 import { LockMark } from "@repo/ui/phone/word-mark";
 import { Menu, useMenu } from "../ui/menu";

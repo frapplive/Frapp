@@ -34,7 +34,7 @@ import {
 } from "@repo/validation";
 import { codeOf, statusOf } from "@repo/api-sdk";
 import { Button } from "@repo/ui/web/button";
-import { Checkbox } from "../../ui/checkbox";
+import { Checkbox } from "@repo/ui/web/checkbox";
 import {
   actionFailure,
   type ActionFailure,

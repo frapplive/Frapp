@@ -10,7 +10,7 @@ import {
 import { ChatCard } from "@repo/ui/web/chat-card";
 import { PLACE_PATHS } from "../shell/pages";
 import { Button } from "@repo/ui/web/button";
-import { Face } from "../ui/face";
+import { Face } from "@repo/ui/web/face";
 import { CardLine, CardTitle } from "../ui/message-card";
 import { Row } from "../ui/row";
 import { scrollWithin } from "../ui/scroll-within";

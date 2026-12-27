@@ -6,7 +6,7 @@ import { useTypingRow, type TypingFace } from "@repo/hooks";
 import { curve, typingDots } from "@repo/theme/tokens";
 import { cn } from "../ui/cn";
 import { EmojiText } from "@repo/ui/web/emoji";
-import { Face } from "../ui/face";
+import { Face } from "@repo/ui/web/face";
 import { usePrefersReducedMotion } from "../ui/reduced-motion";
 
 /**

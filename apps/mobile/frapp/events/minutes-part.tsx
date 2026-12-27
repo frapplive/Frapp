@@ -36,7 +36,7 @@ import { GoneScreen } from "../shell/gone-screen";
 import { minutesPartPath } from "../shell/places";
 import { Chip } from "@repo/ui/phone/chip";
 import { AtInset } from "../ui/edge";
-import { Face } from "../ui/face";
+import { Face } from "@repo/ui/phone/face";
 import { Header } from "../ui/header";
 import { useAccent } from "@repo/ui/phone/around";
 import { Screen } from "../ui/screen";

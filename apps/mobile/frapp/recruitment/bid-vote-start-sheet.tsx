@@ -21,7 +21,7 @@ import {
 import { useRushBidVoteRunner } from "@repo/hooks/use-rush-bid-vote";
 import { color, space } from "@repo/theme/phone";
 import { Button } from "@repo/ui/phone/button";
-import { Face } from "../ui/face";
+import { Face } from "@repo/ui/phone/face";
 import { Group, RadioGroup, RadioRow, Row } from "../ui/row";
 import { Choice } from "../ui/segments";
 import { Sheet } from "../ui/sheet";

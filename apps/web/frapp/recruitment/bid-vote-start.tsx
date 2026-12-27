@@ -27,7 +27,7 @@ import { useWindowForm } from "../shell/use-window-form";
 import { Button } from "@repo/ui/web/button";
 import { DayAndTime } from "../ui/day-and-time";
 import { Dialog, DialogCancel } from "../ui/dialog";
-import { Face } from "../ui/face";
+import { Face } from "@repo/ui/web/face";
 import { PickerPill } from "../ui/picker";
 import { Popover } from "../ui/popover";
 import { Group, RadioGroup, RadioRow, Row } from "../ui/row";

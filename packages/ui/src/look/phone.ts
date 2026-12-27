@@ -80,7 +80,7 @@ const asIs = <T>(value: T) => value;
 const corner = (key: Radius) => radius[key];
 
 /** The keys that become a style of another name, or several. */
-type Spread = "text" | "textWeight" | "paper" | "shadow";
+type Spread = "text" | "textWeight" | "paper" | "shadow" | "overlap";
 /** What each other key becomes, by its own name. */
 const RESOLVE: {
   [K in Exclude<keyof Style, Spread>]-?: (
@@ -135,7 +135,7 @@ const RESOLVE: {
 };
 
 const resolve = (
-  { text: role, textWeight, paper: cut, shadow, ...style }: Style,
+  { text: role, textWeight, paper: cut, shadow, overlap, ...style }: Style,
   accent: Accent,
 ): PartStyle => ({
   ...(role && text(role)),
@@ -143,6 +143,7 @@ const resolve = (
   ...(textWeight && { fontFamily: font[textWeight] }),
   ...(cut && cutFrom(cut)),
   ...(shadow && elevation(shadow)),
+  ...(overlap && { marginLeft: -space[overlap] }),
   ...Object.fromEntries(
     Object.entries(style).map(([key, value]) => [
       key,

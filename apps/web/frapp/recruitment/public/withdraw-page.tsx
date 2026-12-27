@@ -10,7 +10,7 @@ import {
 import { statusOf } from "@repo/api-sdk";
 import { INTEREST_FORM_WITHDRAW_COPY as COPY } from "@repo/validation";
 import { Button } from "@repo/ui/web/button";
-import { RadioInput } from "../../ui/checkbox";
+import { RadioInput } from "@repo/ui/web/checkbox";
 import { cn } from "../../ui/cn";
 import {
   actionFailure,

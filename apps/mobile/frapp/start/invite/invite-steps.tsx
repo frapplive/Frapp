@@ -4,7 +4,7 @@ import type { InviteCardWords, InviteFlow } from "@repo/hooks/use-invite-flow";
 import { START_WORDS } from "@repo/validation";
 import { color, size, space, text, useNarrowPhone } from "@repo/theme/phone";
 import { Button } from "@repo/ui/phone/button";
-import { Face } from "../../ui/face";
+import { Face } from "@repo/ui/phone/face";
 import { LinkField } from "../find/asks";
 import { Stage } from "../stage";
 import { Later, Says } from "../words";

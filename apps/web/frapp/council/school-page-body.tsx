@@ -23,7 +23,7 @@ import type {
 } from "@repo/validation";
 import { ChapterMark } from "../shell/chapter-mark";
 import { useElementWidth } from "../ui/element-width";
-import { Face } from "../ui/face";
+import { Face } from "@repo/ui/web/face";
 import { Group, Row } from "../ui/row";
 import { ViewSwitch } from "../ui/segments";
 import { EmptyLine } from "../ui/states";

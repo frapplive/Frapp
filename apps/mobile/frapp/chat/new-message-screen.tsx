@@ -27,7 +27,7 @@ import { channelPath } from "../shell/places";
 import { scrollbar, size, space } from "@repo/theme/phone";
 import { Chip } from "@repo/ui/phone/chip";
 import { ToField } from "../ui/to-field";
-import { Face } from "../ui/face";
+import { Face } from "@repo/ui/phone/face";
 import { Header } from "../ui/header";
 import { Group, Row } from "../ui/row";
 import { LinkButton, SectionHeader } from "../ui/section-header";
