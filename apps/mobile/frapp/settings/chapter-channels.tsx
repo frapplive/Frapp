@@ -20,7 +20,7 @@ import { color, space } from "@repo/theme/phone";
 import { Header } from "../ui/header";
 import { Group, Row, GroupNote } from "../ui/row";
 import { Screen } from "../ui/screen";
-import { SectionHeader } from "../ui/section-header";
+import { SectionHeader } from "@repo/ui/phone/section-header";
 import { AddLine, Sortable } from "../ui/sortable";
 import { EmptyLine, ErrorCard } from "../ui/states";
 import { Symbol } from "@repo/ui/phone/symbol";

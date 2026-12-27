@@ -39,7 +39,7 @@ import {
 } from "../ui/picker";
 import { Popover } from "../ui/popover";
 import { Group, Row } from "../ui/row";
-import { SectionHeader } from "../ui/section-header";
+import { SectionHeader } from "@repo/ui/web/section-header";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { tellAs, tellNoticeAs } from "../ui/toast";
 import { CouncilMatches } from "./council-matches";

@@ -5,7 +5,7 @@ import { nothingMatchesLine } from "@repo/validation";
 import { Face } from "@repo/ui/web/face";
 import { Pane, PaneBody } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
-import { SectionHeader } from "../ui/section-header";
+import { SectionHeader } from "@repo/ui/web/section-header";
 import { ViewSwitch } from "../ui/segments";
 import { EmptyLine } from "../ui/states";
 import { GALLERY_DEFAULT_SECTIONS } from "./gallery-defaults";

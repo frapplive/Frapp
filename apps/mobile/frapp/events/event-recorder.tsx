@@ -14,7 +14,7 @@ import { eventPath, minutesPath } from "../shell/places";
 import { AudioRow } from "../ui/audio-row";
 import type { BarAsks } from "../ui/bar-asks";
 import { Button } from "@repo/ui/phone/button";
-import { LinkButton } from "../ui/section-header";
+import { LinkButton } from "@repo/ui/phone/link-button";
 import { useUi } from "@repo/ui/phone/around";
 import {
   actionToastMillis,

@@ -30,7 +30,7 @@ import { LockedValue } from "@repo/ui/phone/locked";
 import { MultiPicker, Picker } from "../ui/picker";
 import { Group, Row } from "../ui/row";
 import { ScrolledTo } from "../ui/scrolled-to";
-import { SectionHeader } from "../ui/section-header";
+import { SectionHeader } from "@repo/ui/phone/section-header";
 import { ErrorCard, SkeletonControl } from "../ui/states";
 import { Switch } from "@repo/ui/phone/switch";
 import { Symbol } from "@repo/ui/phone/symbol";

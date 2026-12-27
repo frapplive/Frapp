@@ -14,6 +14,9 @@ import { codeStageStates } from "@repo/ui/states/code-stage";
 import { dayTicketStates, openedDayStates } from "@repo/ui/states/day-ticket";
 import { decisionStates } from "@repo/ui/states/decision";
 import { eventTicketStates } from "@repo/ui/states/event-ticket";
+import { linkButtonStates } from "@repo/ui/states/link-button";
+import { sectionHeaderStates } from "@repo/ui/states/section-header";
+import { unreadStates } from "@repo/ui/states/unread";
 import { checkboxStates } from "@repo/ui/states/checkbox";
 import { faceStackStates } from "@repo/ui/states/face-stack";
 import { faceStates } from "@repo/ui/states/face";
@@ -105,7 +108,9 @@ import { FilterButton, NewButton, PaneHeader } from "../ui/pane-header";
 import { ActiveFilterChips, FilterRowsBody } from "../ui/active-filter-chips";
 import { Popover } from "../ui/popover";
 import { Group, RadioGroup, RadioPicture, RadioRow, Row } from "../ui/row";
-import { LinkButton, SectionHeader } from "../ui/section-header";
+import { SectionHeader } from "@repo/ui/web/section-header";
+import { LinkButton } from "@repo/ui/web/link-button";
+import { UnreadCount, UnreadDot } from "@repo/ui/web/unread";
 import { AddLine, Sortable, type SortableRow } from "../ui/sortable";
 import { Choice, Tabs, ViewSwitch } from "../ui/segments";
 import {
@@ -172,13 +177,11 @@ function Buttons() {
           }}
         />
       </Sample>
-      <Sample label="LinkButton: the lesser way, quiet, and greyed with a reason">
-        <LinkButton>Add people</LinkButton>
-        <LinkButton tone="quiet">Enter a result</LinkButton>
-        <LinkButton tone="quiet" unmet="You're offline">
-          Enter a result
-        </LinkButton>
-      </Sample>
+      {Object.entries(linkButtonStates).map(([state, { props }]) => (
+        <Sample key={state} label={`a link ${state}`}>
+          <LinkButton {...props} />
+        </Sample>
+      ))}
       <Sample label="New button">
         <NewButton thing="event" />
         <NewButton thing="task" size="small" />
@@ -258,10 +261,9 @@ function Chips() {
         ))}
         {people.length === 0 ? (
           <LinkButton
+            label="Add people"
             onClick={() => setPeople(["Jordan Ellis", "Tess Vaughn"])}
-          >
-            Add people
-          </LinkButton>
+          />
         ) : null}
       </Sample>
     </Samples>
@@ -1273,11 +1275,24 @@ function SectionHeaders() {
   const [folded, setFolded] = useState(false);
   return (
     <div className="fr:flex fr:flex-col fr:gap-5">
+      {Object.entries(sectionHeaderStates).map(([state, { props }]) => (
+        <Sample key={state} stack label={state}>
+          <SectionHeader {...props} />
+        </Sample>
+      ))}
+      {Object.entries(unreadStates).map(([state, { props }]) => (
+        <Sample key={state} label={`unread: ${state}`}>
+          <UnreadCount {...props} />
+        </Sample>
+      ))}
+      <Sample label="something unread">
+        <UnreadDot />
+      </Sample>
       <Sample stack label="a title, a count, one action">
         <SectionHeader
           title="People"
           count="4 people · 1 done · 2 waiting on you"
-          action={<LinkButton>Add people</LinkButton>}
+          action={<LinkButton label="Add people" />}
         />
       </Sample>
       <Sample stack label="folding: press the title">
@@ -1794,7 +1809,7 @@ function States() {
         label="Empty line: one line where the rows would be, with the first action"
       >
         <Group>
-          <EmptyLine action={<LinkButton>Give a task</LinkButton>}>
+          <EmptyLine action={<LinkButton label="Give a task" />}>
             No tasks yet.
           </EmptyLine>
         </Group>
@@ -1964,9 +1979,10 @@ function UnsavedGuard() {
         {restored ? (
           <DraftRestored onDiscard={() => setRestored(false)} />
         ) : (
-          <LinkButton onClick={() => setRestored(true)}>
-            Show the mark again
-          </LinkButton>
+          <LinkButton
+            label="Show the mark again"
+            onClick={() => setRestored(true)}
+          />
         )}
       </Sample>
     </Samples>

@@ -62,6 +62,7 @@ import { Face } from "@repo/ui/web/face";
 import { FactRow } from "../ui/fact-row";
 import { Field, TextField } from "../ui/field";
 import { Group } from "../ui/row";
+import { SectionHeader } from "@repo/ui/web/section-header";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { Symbol } from "@repo/ui/web/symbol";
 import { tellAs } from "../ui/toast";
@@ -538,10 +539,11 @@ function PointsHistory({
   const words = usePointWords();
   const { read, lines } = history;
   return (
-    <Section
-      title={PROFILE_RECORDS_WORDS.history}
-      count={lines.length > 0 ? lines.length : undefined}
-    >
+    <section className="fr:flex fr:flex-col fr:gap-2">
+      <SectionHeader
+        title={PROFILE_RECORDS_WORDS.history}
+        count={lines.length > 0 ? lines.length : undefined}
+      />
       {read.isError && read.data === undefined ? (
         <ErrorCard
           title={PROFILE_RECORDS_WORDS.theirPointsFailed(words)}
@@ -560,28 +562,6 @@ function PointsHistory({
       ) : (
         <PointLines lines={lines} />
       )}
-    </Section>
-  );
-}
-
-function Section({
-  title,
-  count,
-  children,
-}: {
-  title: string;
-  count?: number;
-  children: ReactNode;
-}) {
-  return (
-    <section className="fr:flex fr:flex-col fr:gap-2">
-      <h3 className="fr:m-0 fr:text-label fr:font-regular fr:text-text-muted">
-        {title}
-        {count !== undefined ? (
-          <span className="fr:ml-2 fr:text-text-faint">{count}</span>
-        ) : null}
-      </h3>
-      {children}
     </section>
   );
 }

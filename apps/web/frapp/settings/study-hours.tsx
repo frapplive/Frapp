@@ -45,7 +45,7 @@ import { IconButton } from "@repo/ui/web/icon-button";
 import { MoreMenu, type MenuEntry } from "../ui/menu";
 import { ProgressBar } from "@repo/ui/web/progress";
 import { Group, Row } from "../ui/row";
-import { SectionHeader } from "../ui/section-header";
+import { SectionHeader } from "@repo/ui/web/section-header";
 import { ViewSwitch } from "../ui/segments";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { StatusSymbol } from "@repo/ui/web/word-mark";

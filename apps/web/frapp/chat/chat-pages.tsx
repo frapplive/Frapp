@@ -63,7 +63,7 @@ import {
 } from "../shell/open-channel";
 import { useChannelRowMenus } from "../shell/channel-menu";
 import { listsThread, ThreadRows } from "../shell/thread-rows";
-import { UnreadDot } from "../shell/count";
+import { UnreadDot } from "@repo/ui/web/unread";
 import { useWindowForm } from "../shell/use-window-form";
 import { warmsAddress } from "../shell/warms-address";
 import { cn } from "../ui/cn";
@@ -76,7 +76,7 @@ import { FOCUS_CLASS } from "@repo/ui/web/focus";
 import { IconButton } from "@repo/ui/web/icon-button";
 import { Pane, PaneBody } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
-import { SectionHeader } from "../ui/section-header";
+import { SectionHeader } from "@repo/ui/web/section-header";
 import { errorToast } from "../ui/toast";
 import { EmptyLine, ErrorCard } from "../ui/states";
 import { ConversationFrame } from "./conversation-frame";
@@ -428,13 +428,14 @@ export function MessagesPage() {
               </ul>
               {hidden.length > 0 && !search.trim() ? (
                 <section>
-                  <SectionHeader
-                    title={HIDDEN_CONVERSATIONS_LABEL}
-                    count={hidden.length}
-                    folded={hiddenFolded}
-                    onFoldedChange={setHiddenFolded}
-                    className="fr:mt-2 fr:px-2.5"
-                  />
+                  <div className="fr:mt-2 fr:px-2.5">
+                    <SectionHeader
+                      title={HIDDEN_CONVERSATIONS_LABEL}
+                      count={hidden.length}
+                      folded={hiddenFolded}
+                      onFoldedChange={setHiddenFolded}
+                    />
+                  </div>
                   {hiddenFolded ? null : (
                     <ul className={LIST_CLASS}>
                       {hidden.map((channel) =>

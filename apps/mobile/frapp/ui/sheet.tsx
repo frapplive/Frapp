@@ -23,7 +23,7 @@ import { type BarSearch, Round, Search, type SearchUse } from "./bar-middle";
 import { BAR_EDGE } from "@repo/ui/phone/stands-on";
 import { BarRow } from "./bar-row";
 import { Button } from "@repo/ui/phone/button";
-import { EdgeTaken } from "./edge";
+import { EdgeTaken } from "@repo/ui/phone/edge";
 import { SearchField } from "./field";
 import { useUnsavedGuard } from "./unsaved-guard";
 

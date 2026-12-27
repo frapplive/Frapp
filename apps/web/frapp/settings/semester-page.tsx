@@ -26,10 +26,10 @@ import { EmptyPlace } from "../ui/empty-place";
 import { PaperField } from "../ui/paper-field";
 import { Plate, PlateRow } from "../ui/plate";
 import { Group, Row } from "../ui/row";
-import { LinkButton, SectionHeader } from "../ui/section-header";
+import { SectionHeader } from "@repo/ui/web/section-header";
+import { LinkButton } from "@repo/ui/web/link-button";
 import { ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { Switch } from "@repo/ui/web/switch";
-import { Symbol } from "@repo/ui/web/symbol";
 import { tellAs } from "../ui/toast";
 import { RowValue } from "./notifications-page";
 
@@ -192,10 +192,7 @@ function NewSemester({
   return (
     <section className="fr:flex fr:flex-col fr:gap-4">
       <div>
-        <LinkButton onClick={onBack} className="fr:inline-flex fr:items-center">
-          <Symbol name="back" size="small" />
-          {COPY.title}
-        </LinkButton>
+        <LinkButton label={COPY.title} symbol="back" onClick={onBack} />
       </div>
       <SectionHeader title={COPY.newTitle} />
       <Plate
@@ -248,9 +245,10 @@ function NewSemester({
       </Plate>
       <div className="fr:flex fr:items-center fr:justify-end fr:gap-3">
         {semester.started ? (
-          <LinkButton onClick={() => semester.setDiscarding(true)}>
-            {SEMESTER_PAGE_WORDS.discardDraft}
-          </LinkButton>
+          <LinkButton
+            label={SEMESTER_PAGE_WORDS.discardDraft}
+            onClick={() => semester.setDiscarding(true)}
+          />
         ) : null}
         <Button
           label={COPY.submit}

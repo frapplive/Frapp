@@ -6,7 +6,7 @@ import { useNetwork } from "@/lib/providers/network-provider";
 import { ViewOnly } from "@repo/ui/web/locked";
 import { MultiPicker } from "../ui/picker";
 import { Group, Row } from "../ui/row";
-import { SectionHeader } from "../ui/section-header";
+import { SectionHeader } from "@repo/ui/web/section-header";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { tellAs } from "../ui/toast";
 import { RowValue } from "./notifications-page";

@@ -14,7 +14,7 @@ import { Face } from "@repo/ui/web/face";
 import { CardLine, CardTitle } from "../ui/message-card";
 import { Row } from "../ui/row";
 import { scrollWithin } from "../ui/scroll-within";
-import { LinkButton } from "../ui/section-header";
+import { LinkButton } from "@repo/ui/web/link-button";
 import { Skeleton, SkeletonRow } from "../ui/states";
 import { StatusSymbol } from "@repo/ui/web/word-mark";
 import { Symbol } from "@repo/ui/web/symbol";
@@ -126,9 +126,11 @@ export function RushSignupsCard({
       ) : null}
       {more ? (
         <div className="fr:border-t fr:border-line fr:px-control-inset fr:py-2.5">
-          <LinkButton track="rush-signups-card: show all" onClick={more.toggle}>
-            {more.label}
-          </LinkButton>
+          <LinkButton
+            label={more.label}
+            track="rush-signups-card: show all"
+            onClick={more.toggle}
+          />
         </div>
       ) : null}
     </ChatCard>

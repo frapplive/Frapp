@@ -29,7 +29,8 @@ import { useFailureToast } from "../ui/failure-toast";
 import { Field, TextField } from "../ui/field";
 import { MoreMenu, type MenuEntry } from "../ui/menu";
 import { Group, Row } from "../ui/row";
-import { LinkButton, SectionHeader } from "../ui/section-header";
+import { SectionHeader } from "@repo/ui/web/section-header";
+import { LinkButton } from "@repo/ui/web/link-button";
 import {
   ErrorCard,
   Skeleton,
@@ -98,9 +99,7 @@ export function SchoolSection() {
         count={shares.length > 0 ? shares.length : undefined}
         action={
           readOnly || shares.length === 0 ? undefined : (
-            <LinkButton onClick={() => setEditing("new")}>
-              {WORDS.add}
-            </LinkButton>
+            <LinkButton label={WORDS.add} onClick={() => setEditing("new")} />
           )
         }
       />

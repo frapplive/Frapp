@@ -31,7 +31,7 @@ import { Dialog } from "../ui/dialog";
 import { TextField } from "../ui/field";
 import { ViewOnly } from "@repo/ui/phone/locked";
 import { Group, Row } from "../ui/row";
-import { SectionHeader } from "../ui/section-header";
+import { SectionHeader } from "@repo/ui/phone/section-header";
 import { Sheet } from "../ui/sheet";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { tellAs, tellNoticeAs } from "../ui/toast";

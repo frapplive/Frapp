@@ -44,7 +44,7 @@ import {
 } from "../ui/form-pane";
 import { IconButton } from "@repo/ui/web/icon-button";
 import { Picker } from "../ui/picker";
-import { LinkButton } from "../ui/section-header";
+import { LinkButton } from "@repo/ui/web/link-button";
 import { Switch } from "@repo/ui/web/switch";
 import { toast } from "../ui/toast";
 import { useUnsavedGuard } from "../ui/unsaved-guard";
@@ -299,12 +299,12 @@ function PollForm({
           ))}
         </ol>
         {canAddPollOption(draft) ? (
-          <LinkButton
-            onClick={() => kept.update(addPollOption(draft))}
-            className="fr:self-start"
-          >
-            {CREATE_CARD_WORDS.addOption}
-          </LinkButton>
+          <div className="fr:flex fr:self-start">
+            <LinkButton
+              label={CREATE_CARD_WORDS.addOption}
+              onClick={() => kept.update(addPollOption(draft))}
+            />
+          </div>
         ) : null}
       </PropertyRow>
       <PropertyRow label={CREATE_CARD_WORDS.closes}>

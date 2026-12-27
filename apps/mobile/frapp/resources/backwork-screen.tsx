@@ -31,11 +31,11 @@ import { useShellAccess } from "../shell/use-shell-access";
 import { ActiveFilterChips } from "../ui/active-filter-chips";
 import type { BarSearch } from "../ui/bar-middle";
 import { ClassGrid, PressedClassCard } from "../ui/class-card";
-import { AtInset } from "../ui/edge";
+import { AtInset } from "@repo/ui/phone/edge";
 import { EmptyPlace, NothingFound } from "../ui/empty-place";
 import { Header } from "../ui/header";
 import { Screen } from "../ui/screen";
-import { LinkButton } from "../ui/section-header";
+import { LinkButton } from "@repo/ui/phone/link-button";
 import {
   EmptyLine,
   Skeleton,

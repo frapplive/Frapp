@@ -11,6 +11,7 @@
     "./control-size": "./src/control-size/control-size.ts",
     "./web/*": "./src/*/*.web.tsx",
     "./states/*": "./src/*/*.states.ts",
+    "./looks/*": "./src/*/*.look.ts",
     "./phone/*": "./src/*/*.phone.tsx"
   },
   "scripts": {

@@ -39,7 +39,8 @@ import { Button } from "@repo/ui/web/button";
 import { Picker, PickerPill } from "../ui/picker";
 import { Popover } from "../ui/popover";
 import { Group, Row } from "../ui/row";
-import { LinkButton, SectionHeader } from "../ui/section-header";
+import { SectionHeader } from "@repo/ui/web/section-header";
+import { LinkButton } from "@repo/ui/web/link-button";
 import {
   EmptyLine,
   ErrorCard,
@@ -457,10 +458,11 @@ function ConversationsYouChanged({ onBack }: { onBack: () => void }) {
   return (
     <section className="fr:flex fr:flex-col fr:gap-1">
       <div className="fr:mb-2">
-        <LinkButton onClick={onBack} className="fr:inline-flex fr:items-center">
-          <Symbol name="back" size="small" />
-          {NOTIFICATION_PAGE_WORDS.back}
-        </LinkButton>
+        <LinkButton
+          label={NOTIFICATION_PAGE_WORDS.back}
+          symbol="back"
+          onClick={onBack}
+        />
       </div>
       <SectionHeader title={NOTIFICATION_PAGE_WORDS.conversations} />
       {failed ? (

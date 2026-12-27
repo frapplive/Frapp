@@ -32,7 +32,7 @@ import { useFailureToast } from "../ui/failure-toast";
 import { SearchField } from "../ui/field";
 import { Picker, type PickerOption } from "../ui/picker";
 import { Group, Row } from "../ui/row";
-import { SectionHeader } from "../ui/section-header";
+import { SectionHeader } from "@repo/ui/phone/section-header";
 import { Sheet } from "../ui/sheet";
 import { ErrorCard, Skeleton, SkeletonLine } from "../ui/states";
 import { StatusSymbol } from "@repo/ui/phone/word-mark";

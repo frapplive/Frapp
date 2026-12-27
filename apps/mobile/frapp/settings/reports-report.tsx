@@ -30,7 +30,7 @@ import { Menu, type MenuEntry, useMenu } from "../ui/menu";
 import { Picker } from "../ui/picker";
 import { Group, Row, GroupNote } from "../ui/row";
 import { Screen } from "../ui/screen";
-import { SectionHeader } from "../ui/section-header";
+import { SectionHeader } from "@repo/ui/phone/section-header";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { tellAs } from "../ui/toast";
 

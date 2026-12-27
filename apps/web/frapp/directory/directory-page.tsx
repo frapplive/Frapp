@@ -54,7 +54,8 @@ import { useElementWidth } from "../ui/element-width";
 import { FilterButton, PANE_TIGHT_WIDTH, PaneHeader } from "../ui/pane-header";
 import { Pane, PaneBody } from "../ui/pane";
 import { Picker } from "../ui/picker";
-import { LinkButton, SectionHeader } from "../ui/section-header";
+import { SectionHeader } from "@repo/ui/web/section-header";
+import { LinkButton } from "@repo/ui/web/link-button";
 import { ViewSwitch } from "../ui/segments";
 import { ErrorCard } from "../ui/states";
 import { Symbol } from "@repo/ui/web/symbol";
@@ -494,9 +495,11 @@ function ListBody({
           <div className="fr:mt-3 fr:flex fr:items-center fr:justify-between fr:border-t fr:border-line fr:pt-3 fr:text-meta fr:text-text-muted">
             <span>{WORDS.shownOf(dir.shown, dir.total)}</span>
             {dir.filterCount > 0 ? (
-              <LinkButton size="meta" onClick={dir.clearFilters}>
-                {WORDS.clear}
-              </LinkButton>
+              <LinkButton
+                label={WORDS.clear}
+                size="meta"
+                onClick={dir.clearFilters}
+              />
             ) : null}
           </div>
         </FilterButton>

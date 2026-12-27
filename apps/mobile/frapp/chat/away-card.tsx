@@ -28,7 +28,7 @@ import { pressTag } from "@repo/ui/phone/press-name";
 import { Row } from "../ui/row";
 import { SkeletonLine } from "../ui/states";
 import { Symbol, type SymbolName } from "@repo/ui/phone/symbol";
-import { UnreadCount } from "../ui/unread-marks";
+import { UnreadCount } from "@repo/ui/phone/unread";
 
 const ROW_SYMBOL: Record<AwayRow["kind"], SymbolName> = {
   mention: "mention",

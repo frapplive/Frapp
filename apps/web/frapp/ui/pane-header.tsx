@@ -35,7 +35,7 @@ import {
 } from "@repo/ui/web/pane-fold";
 import { usePaneWidth } from "./pane";
 import { Popover } from "./popover";
-import { LinkButton } from "./section-header";
+import { LinkButton } from "@repo/ui/web/link-button";
 import { Symbol } from "@repo/ui/web/symbol";
 
 /**
@@ -622,15 +622,17 @@ export function PaneHeader({
                         its clip would cut a link's reach (#6940). */}
                     {linksInLine
                       ? metaLinks.map((link) => (
-                          <LinkButton
+                          <div
                             key={link.label}
-                            track={link.track ?? "Header meta link"}
-                            size="meta"
-                            className="fr:shrink-0 fr:whitespace-nowrap"
-                            onClick={link.onSelect}
+                            className="fr:flex fr:shrink-0 fr:whitespace-nowrap"
                           >
-                            {link.label}
-                          </LinkButton>
+                            <LinkButton
+                              label={link.label}
+                              track={link.track ?? "Header meta link"}
+                              size="meta"
+                              onClick={link.onSelect}
+                            />
+                          </div>
                         ))
                       : null}
                   </div>

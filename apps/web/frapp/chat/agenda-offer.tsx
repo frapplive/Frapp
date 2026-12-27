@@ -12,7 +12,7 @@ import {
 } from "@repo/hooks/channel-meeting";
 import { Button } from "@repo/ui/web/button";
 import { IconButton } from "@repo/ui/web/icon-button";
-import { LinkButton } from "../ui/section-header";
+import { LinkButton } from "@repo/ui/web/link-button";
 import { Symbol } from "@repo/ui/web/symbol";
 
 /**
@@ -45,12 +45,11 @@ function AgendaOfferLine({ offer }: { offer: AgendaOfferKit }) {
       <div className="fr:mt-1.5 fr:flex fr:items-center fr:gap-1.5 fr:text-text-muted">
         <Symbol name="check" size="small" className="fr:text-ok" />
         <LinkButton
+          label={offer.label}
           track="agenda-offer: offer label"
           size="meta"
           onClick={offer.onOpen}
-        >
-          {offer.label}
-        </LinkButton>
+        />
       </div>
     );
   }

@@ -18,7 +18,7 @@ import { DateField, TimeField } from "../ui/date-field";
 import { TextField } from "../ui/field";
 import { PickerPill } from "../ui/picker";
 import { Row } from "../ui/row";
-import { LinkButton } from "../ui/section-header";
+import { LinkButton } from "@repo/ui/phone/link-button";
 import { Sheet } from "../ui/sheet";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonTicket } from "../ui/states";
 import { Symbol } from "@repo/ui/phone/symbol";

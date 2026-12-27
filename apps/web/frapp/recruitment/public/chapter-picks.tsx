@@ -3,7 +3,7 @@ import { chapterInitials, COUNCIL_FORM_COPY as COPY } from "@repo/validation";
 import { ChapterMark } from "../../shell/chapter-mark";
 import { Checkbox } from "@repo/ui/web/checkbox";
 import { Group } from "../../ui/row";
-import { SectionHeader } from "../../ui/section-header";
+import { SectionHeader } from "@repo/ui/web/section-header";
 
 /**
  * The chapters on a council's form, each a row to tick (#8802, board fm-2).

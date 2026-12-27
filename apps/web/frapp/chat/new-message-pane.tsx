@@ -33,7 +33,7 @@ import { Face } from "@repo/ui/web/face";
 import { Pane, paneEdgeClass } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
 import { scrollWithin } from "../ui/scroll-within";
-import { LinkButton } from "../ui/section-header";
+import { LinkButton } from "@repo/ui/web/link-button";
 import { EmptyLine, Skeleton, SkeletonRow } from "../ui/states";
 import { errorToast } from "../ui/toast";
 import { Composer } from "./composer";
@@ -330,9 +330,10 @@ export function NewMessagePane({
               className="fr:px-2.5"
               action={
                 note.retry ? (
-                  <LinkButton onClick={note.retry}>
-                    {CHANNEL_VIEW_WORDS.tryAgain}
-                  </LinkButton>
+                  <LinkButton
+                    label={CHANNEL_VIEW_WORDS.tryAgain}
+                    onClick={note.retry}
+                  />
                 ) : undefined
               }
             >

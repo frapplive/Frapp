@@ -33,7 +33,7 @@ import { CopyButton } from "../ui/copy-button";
 import { Picker } from "../ui/picker";
 import { Plate, PlateRow, PlateTile } from "../ui/plate";
 import { Group, Row } from "../ui/row";
-import { SectionHeader } from "../ui/section-header";
+import { SectionHeader } from "@repo/ui/web/section-header";
 import { ErrorCard, SkeletonRow } from "../ui/states";
 import { Switch } from "@repo/ui/web/switch";
 import { tellAs } from "../ui/toast";

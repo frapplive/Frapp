@@ -87,6 +87,7 @@ export type Style = {
   /** As tall as it is wide. */
   aspectRatio?: 1;
   minHeight?: Length;
+  minWidth?: Length;
   backgroundColor?: Colour;
   paper?: Paper;
   /** A shape of a drawing, or its line. */

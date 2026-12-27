@@ -46,7 +46,7 @@ import { SearchField } from "../ui/field";
 import { PageName } from "../ui/page-name";
 import { PaneHeader } from "../ui/pane-header";
 import { Pane, PaneBody } from "../ui/pane";
-import { SectionHeader } from "../ui/section-header";
+import { SectionHeader } from "@repo/ui/web/section-header";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonTasks } from "../ui/states";
 import { AgendaTabPanel, useEventAgendaHere } from "./event-agenda";
 import { EventPeople } from "./event-people";

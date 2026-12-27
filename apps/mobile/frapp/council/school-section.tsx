@@ -41,7 +41,8 @@ import { useFailureToast } from "../ui/failure-toast";
 import { Field, TextField } from "../ui/field";
 import { type MenuEntry } from "../ui/menu";
 import { Group, GroupNote, Row } from "../ui/row";
-import { LinkButton, SectionHeader } from "../ui/section-header";
+import { SectionHeader } from "@repo/ui/phone/section-header";
+import { LinkButton } from "@repo/ui/phone/link-button";
 import { Sheet } from "../ui/sheet";
 import {
   EmptyLine,

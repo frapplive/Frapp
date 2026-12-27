@@ -17,7 +17,7 @@ import { IconButton } from "@repo/ui/phone/icon-button";
 import { Radio } from "@repo/ui/phone/checkbox";
 import { Chip } from "@repo/ui/phone/chip";
 import { Group, Row } from "../ui/row";
-import { SectionHeader } from "../ui/section-header";
+import { SectionHeader } from "@repo/ui/phone/section-header";
 import { Sheet } from "../ui/sheet";
 import { Symbol } from "@repo/ui/phone/symbol";
 import { useCopying } from "../ui/copy";

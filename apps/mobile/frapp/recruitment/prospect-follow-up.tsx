@@ -13,7 +13,7 @@ import { RUSH_FOLLOW_UP_NOTE_MAX } from "@repo/validation";
 import { space } from "@repo/theme/phone";
 import { DateField } from "../ui/date-field";
 import { AddMore } from "../ui/add-more";
-import { AtInset } from "../ui/edge";
+import { AtInset } from "@repo/ui/phone/edge";
 import { Field, TextField } from "../ui/field";
 import { Sheet } from "../ui/sheet";
 import { PressedTask, TaskStack } from "../ui/task-card";

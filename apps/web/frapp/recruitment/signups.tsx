@@ -26,7 +26,8 @@ import { faceInitials, INTEREST_FORM_LABELS_MAX } from "@repo/validation";
 import { EmptyPlace } from "../ui/empty-place";
 import { useFailureToast } from "../ui/failure-toast";
 import { Group, Row } from "../ui/row";
-import { LinkButton, SectionHeader } from "../ui/section-header";
+import { SectionHeader } from "@repo/ui/web/section-header";
+import { LinkButton } from "@repo/ui/web/link-button";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { Switch } from "@repo/ui/web/switch";
 import { Symbol } from "@repo/ui/web/symbol";
@@ -178,9 +179,10 @@ export function RecruitmentSignups({
           count={codes.length}
           action={
             canAddCode ? (
-              <LinkButton onClick={() => setAdding(true)}>
-                {WORDS.newCode}
-              </LinkButton>
+              <LinkButton
+                label={WORDS.newCode}
+                onClick={() => setAdding(true)}
+              />
             ) : undefined
           }
         />
@@ -210,7 +212,7 @@ export function RecruitmentSignups({
           count={signups.length}
           action={
             signups.length > 0 ? (
-              <LinkButton onClick={onGive}>{WORDS.giveToRecruiters}</LinkButton>
+              <LinkButton label={WORDS.giveToRecruiters} onClick={onGive} />
             ) : undefined
           }
         />
@@ -244,11 +246,10 @@ export function RecruitmentSignups({
             {signups.length > shown.length ? (
               <div role="listitem" className="fr:px-4 fr:py-2.5">
                 <LinkButton
+                  label={WORDS.showAll(signups.length)}
                   track="signups: show all"
                   onClick={() => setShowAll(true)}
-                >
-                  {WORDS.showAll(signups.length)}
-                </LinkButton>
+                />
               </div>
             ) : null}
           </Group>

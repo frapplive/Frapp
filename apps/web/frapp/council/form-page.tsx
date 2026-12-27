@@ -25,7 +25,8 @@ import { MoreMenu, type MenuEntry } from "../ui/menu";
 import { Pane, PaneBody } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
 import { Group, Row } from "../ui/row";
-import { LinkButton, SectionHeader } from "../ui/section-header";
+import { SectionHeader } from "@repo/ui/web/section-header";
+import { LinkButton } from "@repo/ui/web/link-button";
 import { ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { Symbol } from "@repo/ui/web/symbol";
 import { tellAs } from "../ui/toast";
@@ -110,9 +111,10 @@ export function CouncilFormPage({
                   count={page.total ?? undefined}
                   action={
                     page.canAddCode ? (
-                      <LinkButton onClick={() => setAdding(true)}>
-                        {WORDS.newCode}
-                      </LinkButton>
+                      <LinkButton
+                        label={WORDS.newCode}
+                        onClick={() => setAdding(true)}
+                      />
                     ) : undefined
                   }
                 />

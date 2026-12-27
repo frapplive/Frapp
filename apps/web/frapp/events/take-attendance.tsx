@@ -33,7 +33,8 @@ import { Face } from "@repo/ui/web/face";
 import { SearchField } from "../ui/field";
 import { Menu, type MenuEntry } from "../ui/menu";
 import { Group, Row } from "../ui/row";
-import { LinkButton, SectionHeader } from "../ui/section-header";
+import { SectionHeader } from "@repo/ui/web/section-header";
+import { LinkButton } from "@repo/ui/web/link-button";
 import { Choice } from "../ui/segments";
 import {
   EmptyLine,
@@ -168,12 +169,11 @@ function RollCall({ page }: { page: Ready }) {
                 />
                 {markAll ? (
                   <LinkButton
+                    label={markAll}
                     track="take-attendance: mark all"
                     onClick={page.markAllHere}
                     disabled={page.markingAll}
-                  >
-                    {markAll}
-                  </LinkButton>
+                  />
                 ) : null}
               </div>
               {page.shown.length === 0 ? (
@@ -210,9 +210,10 @@ function StudyGroups({ page, study }: { page: Ready; study: StudyMarking }) {
               action={
                 // The page opens on this week, so an earlier one isn't linked.
                 group.key === "owe" && study.thisWeek ? (
-                  <LinkButton onClick={() => router.push(studyHoursAddress())}>
-                    {STUDY_MARKING_WORDS.seeWeek}
-                  </LinkButton>
+                  <LinkButton
+                    label={STUDY_MARKING_WORDS.seeWeek}
+                    onClick={() => router.push(studyHoursAddress())}
+                  />
                 ) : undefined
               }
             />

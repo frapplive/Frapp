@@ -21,7 +21,7 @@ const WEB_PRESS_NAME_RULES: PressNameRules = {
     // Named by the hover word where it has one, else the label.
     IconButton: ["word", "label"],
     IconLink: ["word", "label"],
-    LinkButton: ["children"],
+    LinkButton: ["label"],
     SendButton: ["label"],
     Switch: ["label"],
     Checkbox: ["children"],

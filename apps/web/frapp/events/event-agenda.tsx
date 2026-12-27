@@ -25,7 +25,8 @@ import { Checkbox } from "@repo/ui/web/checkbox";
 import { Chip } from "@repo/ui/web/chip";
 import { IconButton } from "@repo/ui/web/icon-button";
 import type { MenuEntry } from "../ui/menu";
-import { LinkButton, SectionHeader } from "../ui/section-header";
+import { SectionHeader } from "@repo/ui/web/section-header";
+import { LinkButton } from "@repo/ui/web/link-button";
 import { AddLine, Sortable, type SortableRow } from "../ui/sortable";
 import { Symbol } from "@repo/ui/web/symbol";
 import { errorToast } from "../ui/toast";
@@ -290,9 +291,10 @@ function AgendaSuggestions({ agenda }: { agenda: EventAgenda }) {
         count={list.rows.length > 0 ? list.rows.length : undefined}
         action={
           list.canRefresh ? (
-            <LinkButton onClick={list.refresh}>
-              {AGENDA_WORDS.suggestAgain}
-            </LinkButton>
+            <LinkButton
+              label={AGENDA_WORDS.suggestAgain}
+              onClick={list.refresh}
+            />
           ) : undefined
         }
       />

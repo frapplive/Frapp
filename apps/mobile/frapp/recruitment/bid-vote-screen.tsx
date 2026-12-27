@@ -21,7 +21,7 @@ import { color, size, space, text } from "@repo/theme/phone";
 import type { BarAsks } from "../ui/bar-asks";
 import { Button } from "@repo/ui/phone/button";
 import { Dialog } from "../ui/dialog";
-import { AtInset } from "../ui/edge";
+import { AtInset } from "@repo/ui/phone/edge";
 import { Header } from "../ui/header";
 import type { MenuEntry } from "../ui/menu";
 import { Row } from "../ui/row";

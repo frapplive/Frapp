@@ -28,7 +28,7 @@ import { pressAttributes } from "@repo/ui/web/press-name";
 import { SkeletonLine } from "../ui/states";
 import { Symbol, type SymbolName } from "@repo/ui/web/symbol";
 import { useAway } from "./away-host";
-import { Count } from "./count";
+import { UnreadCount } from "@repo/ui/web/unread";
 import { HOME_ROW_CLASS, QuietLine } from "./home-row";
 import { useGoToConversation } from "./open-channel";
 import { useShellAccess } from "./use-shell-access";
@@ -224,7 +224,7 @@ function Channels({
       </span>
       {row.mentions > 0 ? (
         <span className="fr:self-center">
-          <Count count={row.mentions} size="small" />
+          <UnreadCount count={row.mentions} />
         </span>
       ) : null}
     </button>

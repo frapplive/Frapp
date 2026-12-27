@@ -28,7 +28,7 @@ import { usePointWords } from "@repo/hooks/use-point-words";
 import type { GoalMetric } from "@repo/validation";
 import { useNetwork } from "@/lib/providers/network-provider";
 import { Group, Row } from "../ui/row";
-import { SectionHeader } from "../ui/section-header";
+import { SectionHeader } from "@repo/ui/web/section-header";
 import { ErrorCard, SkeletonRow } from "../ui/states";
 import { Switch } from "@repo/ui/web/switch";
 import { Symbol } from "@repo/ui/web/symbol";

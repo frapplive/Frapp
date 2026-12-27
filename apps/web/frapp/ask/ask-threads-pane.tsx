@@ -27,6 +27,7 @@ import { Pane, paneEdgeClass } from "../ui/pane";
 import { paneEscape } from "../ui/pane-escape";
 import { PaneBack, PaneHeader } from "../ui/pane-header";
 import { Group, Row } from "../ui/row";
+import { SectionHeader } from "@repo/ui/web/section-header";
 import { ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { Symbol, type SymbolName } from "@repo/ui/web/symbol";
 import { errorToast } from "../ui/toast";
@@ -197,9 +198,7 @@ export function AskThreadsPane({
                     aria-label={day.label}
                     className="fr:flex fr:flex-col fr:gap-2"
                   >
-                    <h2 className="fr:m-0 fr:px-1 fr:text-label fr:font-semibold fr:text-text-muted">
-                      {day.label}
-                    </h2>
+                    <SectionHeader title={day.label} />
                     <Group>
                       {day.rows.map((row) =>
                         editing === row.key ? (

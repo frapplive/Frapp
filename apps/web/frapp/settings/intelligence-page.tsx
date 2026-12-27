@@ -28,7 +28,7 @@ import { cn } from "../ui/cn";
 import { Dialog } from "../ui/dialog";
 import { FOCUS_CLASS } from "@repo/ui/web/focus";
 import { Group, Row } from "../ui/row";
-import { SectionHeader } from "../ui/section-header";
+import { SectionHeader } from "@repo/ui/web/section-header";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { Switch } from "@repo/ui/web/switch";
 import { Symbol } from "@repo/ui/web/symbol";

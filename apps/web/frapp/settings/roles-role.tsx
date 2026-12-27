@@ -36,7 +36,7 @@ import { Picker, type PickerOption } from "../ui/picker";
 import { LockedValue, ViewOnly } from "@repo/ui/web/locked";
 import { LockMark } from "@repo/ui/web/word-mark";
 import { Group, Row } from "../ui/row";
-import { SectionHeader } from "../ui/section-header";
+import { SectionHeader } from "@repo/ui/web/section-header";
 import { EmptyLine, ErrorCard } from "../ui/states";
 import { Switch } from "@repo/ui/web/switch";
 import { Symbol } from "@repo/ui/web/symbol";

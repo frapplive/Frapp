@@ -11,7 +11,7 @@ import { IconButton } from "@repo/ui/web/icon-button";
 import { MoreMenu, type MenuEntry } from "./menu";
 import { Picker } from "./picker";
 import { Row } from "./row";
-import { SectionHeader } from "./section-header";
+import { SectionHeader } from "@repo/ui/web/section-header";
 import { Choice, Tabs, ViewSwitch } from "./segments";
 import { EmptyLine } from "./states";
 import { TimeField } from "./time-field";

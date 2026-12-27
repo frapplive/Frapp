@@ -22,7 +22,8 @@ import { RecordBars } from "../ui/record-bars";
 import { PaneHeader } from "../ui/pane-header";
 import { Pane, PaneBody } from "../ui/pane";
 import { Group, Row } from "../ui/row";
-import { LinkButton, SectionHeader } from "../ui/section-header";
+import { SectionHeader } from "@repo/ui/web/section-header";
+import { LinkButton } from "@repo/ui/web/link-button";
 import { EmptyLine, ErrorCard } from "../ui/states";
 import { Symbol } from "@repo/ui/web/symbol";
 import { tellAs } from "../ui/toast";
@@ -168,9 +169,7 @@ function PostingPageBody({
       return (
         <div className="fr:flex fr:flex-col fr:items-start fr:gap-2">
           <EmptyLine>{POSTING_PAGE_WORDS.gone}</EmptyLine>
-          <LinkButton onClick={onBack}>
-            {POSTING_PAGE_WORDS.backToTasks}
-          </LinkButton>
+          <LinkButton label={POSTING_PAGE_WORDS.backToTasks} onClick={onBack} />
         </div>
       );
     case "error":

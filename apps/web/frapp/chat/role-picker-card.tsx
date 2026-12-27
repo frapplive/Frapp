@@ -21,7 +21,7 @@ import {
   useFailureToast,
   type ActionFailure,
 } from "../ui/failure-toast";
-import { LinkButton } from "../ui/section-header";
+import { LinkButton } from "@repo/ui/web/link-button";
 import { CardLine, CardTitle, CardType } from "../ui/message-card";
 
 /**
@@ -100,9 +100,11 @@ export function RolePickerCard({
     body = (
       <CardLine className="fr:mt-2">
         {MORE_CARD_WORDS.rolesFailed}{" "}
-        <LinkButton size="meta" onClick={pickable.refetch}>
-          {CHAT_CARD_WORDS.retry}
-        </LinkButton>
+        <LinkButton
+          label={CHAT_CARD_WORDS.retry}
+          size="meta"
+          onClick={pickable.refetch}
+        />
       </CardLine>
     );
   } else if (rows.length === 0) {

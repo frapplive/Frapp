@@ -20,7 +20,7 @@ import { NothingFound } from "../ui/empty-place";
 import { Header } from "../ui/header";
 import { Group } from "../ui/row";
 import { Screen } from "../ui/screen";
-import { SectionHeader } from "../ui/section-header";
+import { SectionHeader } from "@repo/ui/phone/section-header";
 
 /**
  * What's new on the phone (3H, #7693; board P3HPhoneWhatsNew), pushed from

@@ -29,7 +29,7 @@ import { useFailureToast } from "../../ui/failure-toast";
 import { Field, TextField } from "../../ui/field";
 import { Picker } from "../../ui/picker";
 import { Group, Row } from "../../ui/row";
-import { SectionHeader } from "../../ui/section-header";
+import { SectionHeader } from "@repo/ui/web/section-header";
 import { ErrorCard, Skeleton, SkeletonLine } from "../../ui/states";
 import { Symbol } from "@repo/ui/web/symbol";
 import { MemberMark } from "../recruitment-tables";

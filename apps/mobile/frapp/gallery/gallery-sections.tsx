@@ -61,6 +61,9 @@ import { ratingStates } from "@repo/ui/states/rating";
 import { addingStates } from "@repo/ui/states/adding";
 import { dayTicketStates, openedDayStates } from "@repo/ui/states/day-ticket";
 import { eventTicketStates } from "@repo/ui/states/event-ticket";
+import { linkButtonStates } from "@repo/ui/states/link-button";
+import { sectionHeaderStates } from "@repo/ui/states/section-header";
+import { unreadStates } from "@repo/ui/states/unread";
 import { checkboxStates } from "@repo/ui/states/checkbox";
 import { faceStackStates } from "@repo/ui/states/face-stack";
 import { faceStates } from "@repo/ui/states/face";
@@ -84,7 +87,7 @@ import { ticketStates } from "@repo/ui/states/ticket";
 import { wallDayStates } from "@repo/ui/states/wall";
 import { AnswerPills } from "../ui/answer-pills";
 import { BulletBox } from "../ui/bullet-box";
-import { AtInset } from "../ui/edge";
+import { AtInset } from "@repo/ui/phone/edge";
 import { Button } from "@repo/ui/phone/button";
 import { IconButton } from "@repo/ui/phone/icon-button";
 import { Checkbox, Radio } from "@repo/ui/phone/checkbox";
@@ -112,7 +115,9 @@ import {
 } from "../ui/plate";
 import { ProgressBar } from "@repo/ui/phone/progress";
 import { Group, RadioGroup, RadioPicture, RadioRow, Row } from "../ui/row";
-import { LinkButton, SectionHeader } from "../ui/section-header";
+import { SectionHeader } from "@repo/ui/phone/section-header";
+import { LinkButton } from "@repo/ui/phone/link-button";
+import { UnreadCount, UnreadDot } from "@repo/ui/phone/unread";
 import { Choice } from "../ui/segments";
 import { AddLine, ShowAllLine, Sortable } from "../ui/sortable";
 import { Sheet } from "../ui/sheet";
@@ -987,6 +992,20 @@ export function Lists({ say }: { say: Say }) {
         </Stack>
       </Section>
       <Section title="Section header">
+        {Object.entries(sectionHeaderStates).map(([state, { props }]) => (
+          <SectionHeader key={state} {...props} />
+        ))}
+        <Line>
+          {Object.entries(linkButtonStates).map(([state, { props }]) => (
+            <LinkButton key={state} {...props} onPress={() => say(state)} />
+          ))}
+        </Line>
+        <Line>
+          <UnreadDot />
+          {Object.entries(unreadStates).map(([state, { props }]) => (
+            <UnreadCount key={state} {...props} />
+          ))}
+        </Line>
         <SectionHeader
           title="People"
           count="4 people · 1 done"

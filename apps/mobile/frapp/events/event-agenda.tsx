@@ -23,7 +23,8 @@ import { Button } from "@repo/ui/phone/button";
 import { Checkbox } from "@repo/ui/phone/checkbox";
 import { Chip } from "@repo/ui/phone/chip";
 import type { MenuEntry } from "../ui/menu";
-import { LinkButton, SectionHeader } from "../ui/section-header";
+import { SectionHeader } from "@repo/ui/phone/section-header";
+import { LinkButton } from "@repo/ui/phone/link-button";
 import {
   AddLine,
   ShowAllLine,

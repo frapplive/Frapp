@@ -29,7 +29,7 @@ import { Picker } from "../ui/picker";
 import { RecordBars } from "../ui/record-bars";
 import { Group, Row } from "../ui/row";
 import { Screen } from "../ui/screen";
-import { SectionHeader } from "../ui/section-header";
+import { SectionHeader } from "@repo/ui/phone/section-header";
 import { ErrorCard } from "../ui/states";
 import { Symbol } from "@repo/ui/phone/symbol";
 import { keepScan, keptScan, returnToScan } from "./kept-scan";

@@ -36,7 +36,7 @@ import type { BarSearch } from "../ui/bar-middle";
 import { Header } from "../ui/header";
 import type { MenuEntry } from "../ui/menu";
 import { Screen } from "../ui/screen";
-import { LinkButton } from "../ui/section-header";
+import { LinkButton } from "@repo/ui/phone/link-button";
 import { EmptyLine, ErrorCard } from "../ui/states";
 import { ViewWord } from "../ui/view-word";
 import { useBackworkMenu } from "./backwork-rows";

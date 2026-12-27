@@ -18,7 +18,8 @@ import { PageName } from "../ui/page-name";
 import { Pane, PaneBody } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
 import { Group, Row } from "../ui/row";
-import { LinkButton, SectionHeader } from "../ui/section-header";
+import { SectionHeader } from "@repo/ui/web/section-header";
+import { LinkButton } from "@repo/ui/web/link-button";
 import { ErrorCard, Skeleton, SkeletonTicket } from "../ui/states";
 import { Symbol } from "@repo/ui/web/symbol";
 import { errorToast } from "../ui/toast";
@@ -93,9 +94,10 @@ export function NewMinutesPane({ onBack }: { onBack: () => void }) {
               title={WORDS.pick}
               action={
                 shown.length < rows.length ? (
-                  <LinkButton onClick={() => setOlder(true)}>
-                    {WORDS.showOlder}
-                  </LinkButton>
+                  <LinkButton
+                    label={WORDS.showOlder}
+                    onClick={() => setOlder(true)}
+                  />
                 ) : undefined
               }
             />

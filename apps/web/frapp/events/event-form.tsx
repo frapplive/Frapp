@@ -92,7 +92,7 @@ import { PaneHeader } from "../ui/pane-header";
 import { PAPER_PART_CLASS } from "../ui/paper";
 import { PaperField } from "../ui/paper-field";
 import { pressAttributes } from "@repo/ui/web/press-name";
-import { LinkButton } from "../ui/section-header";
+import { LinkButton } from "@repo/ui/web/link-button";
 import { ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { Switch } from "@repo/ui/web/switch";
 import { toast } from "../ui/toast";
@@ -494,15 +494,17 @@ function EventFormFrame({
               {problemOf("details")}
             </p>
           ) : null}
-          <LinkButton
-            className="fr:self-start"
-            aria-expanded={draft.moreOpen}
-            onClick={() => update({ ...draft, moreOpen: !draft.moreOpen })}
-          >
-            {draft.moreOpen
-              ? EVENT_FORM_LABELS.fewerOptions
-              : EVENT_FORM_LABELS.moreOptions}
-          </LinkButton>
+          <div className="fr:flex fr:self-start">
+            <LinkButton
+              label={
+                draft.moreOpen
+                  ? EVENT_FORM_LABELS.fewerOptions
+                  : EVENT_FORM_LABELS.moreOptions
+              }
+              aria-expanded={draft.moreOpen}
+              onClick={() => update({ ...draft, moreOpen: !draft.moreOpen })}
+            />
+          </div>
           {draft.moreOpen || problem?.field === "checkIn" ? (
             <div className="fr:flex fr:flex-col fr:rounded-pane fr:border fr:border-line">
               <PropertyRow label={EVENT_FORM_LABELS.tentative}>
@@ -556,9 +558,7 @@ function EventFormFrame({
     >
       {onFindTime ? (
         <div className="fr:flex fr:min-h-row fr:items-center fr:px-4">
-          <LinkButton onClick={onFindTime}>
-            {EVENT_FORM_LABELS.findTime}
-          </LinkButton>
+          <LinkButton label={EVENT_FORM_LABELS.findTime} onClick={onFindTime} />
         </div>
       ) : null}
       <PropertyRow label={EVENT_FORM_LABELS.when} problem={problemOf("when")}>
@@ -617,15 +617,14 @@ function EventFormFrame({
               />
             ) : (
               <LinkButton
+                label={EVENT_FORM_LABELS.addEveryone}
                 size="meta"
                 onClick={(event) =>
                   goThenKeepFocus(event.currentTarget, () =>
                     update(withEventFormEveryone(draft)),
                   )
                 }
-              >
-                {EVENT_FORM_LABELS.addEveryone}
-              </LinkButton>
+              />
             )}
             {whoChips.map((chip) => {
               const name = who.nameOf(chip.kind, chip.id);
@@ -884,15 +883,15 @@ function CheckInRows({
             />
           </div>
         ))}
-        <LinkButton
-          className="fr:self-start"
-          onClick={() =>
-            update({ ...draft, zone: [...draft.zone, { lat: "", lng: "" }] })
-          }
-        >
-          <Symbol name="plus" size="regular" />
-          {EVENT_FORM_LABELS.addZonePoint}
-        </LinkButton>
+        <div className="fr:flex fr:self-start">
+          <LinkButton
+            label={EVENT_FORM_LABELS.addZonePoint}
+            symbol="plus"
+            onClick={() =>
+              update({ ...draft, zone: [...draft.zone, { lat: "", lng: "" }] })
+            }
+          />
+        </div>
       </div>
     </>
   );

@@ -21,7 +21,7 @@ import { Dialog } from "../ui/dialog";
 import { EmptyPlace } from "../ui/empty-place";
 import { type MenuEntry, MoreMenu } from "../ui/menu";
 import { Group, Row } from "../ui/row";
-import { SectionHeader } from "../ui/section-header";
+import { SectionHeader } from "@repo/ui/phone/section-header";
 import {
   ErrorCard,
   Skeleton,

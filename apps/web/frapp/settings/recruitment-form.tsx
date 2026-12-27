@@ -43,7 +43,8 @@ import { MoreMenu } from "../ui/menu";
 import { Picker } from "../ui/picker";
 import { Group, Row } from "../ui/row";
 import { LockedValue, ViewOnly } from "@repo/ui/web/locked";
-import { LinkButton, SectionHeader } from "../ui/section-header";
+import { SectionHeader } from "@repo/ui/web/section-header";
+import { LinkButton } from "@repo/ui/web/link-button";
 import { AddLine } from "../ui/sortable";
 import { EmptyLine, ErrorCard, SkeletonRow } from "../ui/states";
 import { Switch } from "@repo/ui/web/switch";
@@ -388,10 +389,7 @@ function QuestionStep({
   const [deleting, setDeleting] = useState(false);
   const back = (
     <div className="fr:mb-2">
-      <LinkButton onClick={onBack} className="fr:inline-flex fr:items-center">
-        <Symbol name="back" size="small" />
-        {WORDS.form.title}
-      </LinkButton>
+      <LinkButton label={WORDS.form.title} symbol="back" onClick={onBack} />
     </div>
   );
   if (!draft) {

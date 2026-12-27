@@ -26,7 +26,7 @@ import { Button } from "@repo/ui/web/button";
 import { Checkbox } from "@repo/ui/web/checkbox";
 import { MoreMenu, type MenuEntry } from "../ui/menu";
 import { Group, Row } from "../ui/row";
-import { LinkButton } from "../ui/section-header";
+import { LinkButton } from "@repo/ui/web/link-button";
 import { Symbol } from "@repo/ui/web/symbol";
 import type { useResourceMenu } from "./resource-menu";
 import { placePath, uploadPath } from "./resource-paths";
@@ -245,9 +245,7 @@ function SelectedFiles({
           unmet={chosen.length > 0 ? null : RESOURCES_WORDS.select}
           onClick={() => menu.moveFiles(chosen, onDone)}
         />
-        <LinkButton onClick={onDone}>
-          {RESOURCES_WORDS.doneSelecting}
-        </LinkButton>
+        <LinkButton label={RESOURCES_WORDS.doneSelecting} onClick={onDone} />
       </div>
       <Group>
         {files.map((doc) => (

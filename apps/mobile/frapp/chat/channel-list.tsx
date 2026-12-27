@@ -59,7 +59,8 @@ import {
 import { color, radius, size, space, text } from "@repo/theme/phone";
 import { Menu, type MenuEntry, useMenu, useThingMenu } from "../ui/menu";
 import { Group, Row, type SpokenAction } from "../ui/row";
-import { LinkButton, SectionHeader } from "../ui/section-header";
+import { SectionHeader } from "@repo/ui/phone/section-header";
+import { LinkButton } from "@repo/ui/phone/link-button";
 import {
   EmptyLine,
   ErrorCard,
@@ -73,7 +74,7 @@ import { channelPinnedPath } from "../shell/places";
 import { useShellNav } from "../shell/use-shell-nav";
 import { useChannelRowMenus } from "./channel-row-menu";
 import { ThreadRows } from "./thread-rows";
-import { UnreadCount, UnreadDot } from "../ui/unread-marks";
+import { UnreadCount, UnreadDot } from "@repo/ui/phone/unread";
 import { ShownWord } from "../ui/view-word";
 
 /**
@@ -634,7 +635,7 @@ function CategoryHeading({
   return (
     <>
       <SectionHeader
-        quiet
+        size="label"
         title={title}
         folded={folded}
         onFoldedChange={onFoldedChange}

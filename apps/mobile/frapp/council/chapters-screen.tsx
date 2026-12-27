@@ -53,7 +53,7 @@ import { Group, Row } from "../ui/row";
 import { useOpenedAgain } from "../ui/opened-again";
 import { Screen } from "../ui/screen";
 import { Header } from "../ui/header";
-import { SectionHeader } from "../ui/section-header";
+import { SectionHeader } from "@repo/ui/phone/section-header";
 import { Sheet } from "../ui/sheet";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { ViewWord } from "../ui/view-word";

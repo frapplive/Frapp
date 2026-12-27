@@ -13,7 +13,7 @@ import { ProspectFace, StageDot } from "@repo/ui/web/prospect";
 import { faceInitials, formatRushRatingAverage } from "@repo/validation";
 import { Rating } from "@repo/ui/web/rating";
 import { Group, Row } from "../ui/row";
-import { SectionHeader } from "../ui/section-header";
+import { SectionHeader } from "@repo/ui/web/section-header";
 
 /** A stage's bar, as a share of the fullest stage's. */
 function share(count: number, most: number): number {

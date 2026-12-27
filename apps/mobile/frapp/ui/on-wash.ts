@@ -36,16 +36,6 @@ export const WASH_FADE_STOPS = [
 ] as const;
 
 /**
- * A section header's words. It sits straight on the wash, so its count is
- * muted, not faint: `textFaint` measured under 4.5:1 there (#6679).
- * `contrast-pairs.ts` measures these.
- */
-export const SECTION_HEADER_INK = {
-  title: color.text,
-  count: color.textMuted,
-} as const;
-
-/**
  * What a search field on the wash stands on (`onWash`), under its light.
  * `contrast-pairs.ts` measures its placeholder on this.
  */

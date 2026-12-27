@@ -20,7 +20,7 @@ import {
 } from "@repo/theme/phone";
 import type { PhoneControlSize } from "@repo/ui/control-size";
 import { BAR_WORD_LEAST } from "./bar-words";
-import { useOwnInset } from "./edge";
+import { useOwnInset } from "@repo/ui/phone/edge";
 import { emojiText } from "@repo/ui/phone/emoji";
 import { Rows } from "./menu-rows";
 import { useFieldControl } from "./field";

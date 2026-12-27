@@ -43,7 +43,8 @@ import { PaneHeader } from "../ui/pane-header";
 import { ProgressBar } from "@repo/ui/web/progress";
 import { RecordBars } from "../ui/record-bars";
 import { Group, Row } from "../ui/row";
-import { LinkButton, SectionHeader } from "../ui/section-header";
+import { SectionHeader } from "@repo/ui/web/section-header";
+import { LinkButton } from "@repo/ui/web/link-button";
 import { EmptyLine, ErrorCard } from "../ui/states";
 import { tellAs } from "../ui/toast";
 
@@ -242,7 +243,7 @@ function Going({
               onToggle={add.toggle}
               submit={add.submit}
               onDismiss={add.dismiss}
-              trigger={<LinkButton>{WORDS.addPeople}</LinkButton>}
+              trigger={<LinkButton label={WORDS.addPeople} />}
             />
           ) : undefined
         }
@@ -454,9 +455,11 @@ function NotHere({
         count={missing.length}
         action={
           more ? (
-            <LinkButton aria-expanded={all} onClick={() => setAll(!all)}>
-              {all ? WORDS.showLess : WORDS.showAll}
-            </LinkButton>
+            <LinkButton
+              label={all ? WORDS.showLess : WORDS.showAll}
+              aria-expanded={all}
+              onClick={() => setAll(!all)}
+            />
           ) : undefined
         }
       />

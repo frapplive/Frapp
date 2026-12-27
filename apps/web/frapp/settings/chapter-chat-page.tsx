@@ -63,7 +63,7 @@ import { Picker } from "../ui/picker";
 import { LockedValue, ViewOnly } from "@repo/ui/web/locked";
 import { Group, Row } from "../ui/row";
 import { Choice } from "../ui/segments";
-import { SectionHeader } from "../ui/section-header";
+import { SectionHeader } from "@repo/ui/web/section-header";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { Symbol } from "@repo/ui/web/symbol";
 import { errorToast, tellAs } from "../ui/toast";

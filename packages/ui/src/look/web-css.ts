@@ -55,6 +55,7 @@ const DECLARE: {
   height: (value) => `height: ${length(value)}`,
   aspectRatio: (value) => `aspect-ratio: ${value}`,
   minHeight: (value) => `min-height: ${length(value)}`,
+  minWidth: (value) => `min-width: ${length(value)}`,
   backgroundColor: (value) => `background-color: ${colour(value)}`,
   paper: (value) =>
     `background-image: ${token("background-image-paper", value.replace(".", "-"))}`,

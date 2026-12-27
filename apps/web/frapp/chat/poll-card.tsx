@@ -19,7 +19,7 @@ import { ChoiceMark } from "@repo/ui/web/choice-mark";
 import { cn } from "../ui/cn";
 import { EmojiText } from "@repo/ui/web/emoji";
 import { FOCUS_CLASS } from "@repo/ui/web/focus";
-import { LinkButton } from "../ui/section-header";
+import { LinkButton } from "@repo/ui/web/link-button";
 import { CardLine, CardTitle, CardType } from "../ui/message-card";
 import { ProgressBar } from "@repo/ui/web/progress";
 import { useChapterModules } from "./chapter-modules";
@@ -168,9 +168,11 @@ export function PollCard({
           {gate === "error" ? (
             <>
               {" "}
-              <LinkButton size="meta" onClick={retry}>
-                {CHAT_CARD_WORDS.retry}
-              </LinkButton>
+              <LinkButton
+                label={CHAT_CARD_WORDS.retry}
+                size="meta"
+                onClick={retry}
+              />
             </>
           ) : null}
         </CardLine>

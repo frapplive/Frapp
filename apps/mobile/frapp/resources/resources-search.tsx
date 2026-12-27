@@ -15,7 +15,7 @@ import { space } from "@repo/theme/phone";
 import { MeetingStack } from "../ui/day-ticket";
 import { NothingFound } from "../ui/empty-place";
 import { Group } from "../ui/row";
-import { LinkButton } from "../ui/section-header";
+import { LinkButton } from "@repo/ui/phone/link-button";
 import { EmptyLine } from "../ui/states";
 import { BackworkRows, type BackworkMenu } from "./backwork-rows";
 import { BackworkFailed } from "./backwork-failed";

@@ -28,7 +28,7 @@ import { ChannelList } from "./channel-list";
 import { useOpenChannel } from "./open-channel";
 import { ChapterButton } from "./chapter-button";
 import { ConnectionMark } from "./connection-mark";
-import { Count } from "./count";
+import { UnreadCount } from "@repo/ui/web/unread";
 import { RecordingRow } from "./recording-row";
 import { RestartToUpdate } from "./restart-to-update";
 import { useShellPanelView } from "./shell-panel";
@@ -231,11 +231,9 @@ export const Sidebar = memo(function Sidebar({
             >
               <Symbol name={icon} size="regular" />
               {count > 0 ? (
-                <Count
-                  count={count}
-                  size="small"
-                  className="fr:absolute fr:-top-1 fr:-right-1"
-                />
+                <span className="fr:absolute fr:-top-1 fr:-right-1">
+                  <UnreadCount count={count} />
+                </span>
               ) : null}
             </PlaceLink>
           </HoverWord>
@@ -255,7 +253,7 @@ export const Sidebar = memo(function Sidebar({
             <span className="fr:min-w-0 fr:flex-1 fr:truncate">{name}</span>
             {count > 0 ? (
               <>
-                <Count count={count} />
+                <UnreadCount count={count} size="base" />
                 <span className="fr:sr-only">{`, ${spoken}`}</span>
               </>
             ) : null}

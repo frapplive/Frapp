@@ -34,7 +34,7 @@ import { emojiText } from "@repo/ui/phone/emoji";
 import { CardLine, CardLink, CardTitle, CardType } from "../ui/message-card";
 import { pressTag } from "@repo/ui/phone/press-name";
 import { ProgressBar } from "@repo/ui/phone/progress";
-import { LinkButton } from "../ui/section-header";
+import { LinkButton } from "@repo/ui/phone/link-button";
 import { Symbol } from "@repo/ui/phone/symbol";
 import { touchReach } from "@repo/ui/phone/touch";
 import { openBodyLink } from "./open-link";

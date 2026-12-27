@@ -5,7 +5,7 @@ import { UNSAVED_CHANGES_WORDS } from "@repo/validation";
 import { color, space, text } from "@repo/theme/phone";
 import { Button } from "@repo/ui/phone/button";
 import { Dialog } from "./dialog";
-import { LinkButton } from "./section-header";
+import { LinkButton } from "@repo/ui/phone/link-button";
 
 /**
  * The unsaved-changes guard (Paul, 2026-11-30): never lose

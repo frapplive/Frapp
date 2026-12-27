@@ -18,7 +18,7 @@ import { Chip } from "@repo/ui/phone/chip";
 import { DateField } from "../ui/date-field";
 import { TextField } from "../ui/field";
 import { Picker, PickerList } from "../ui/picker";
-import { LinkButton } from "../ui/section-header";
+import { LinkButton } from "@repo/ui/phone/link-button";
 import { Choice } from "../ui/segments";
 import { PickRow } from "./form-rows";
 

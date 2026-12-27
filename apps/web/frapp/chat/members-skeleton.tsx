@@ -4,8 +4,8 @@ import {
   Skeleton,
   SkeletonControl,
   SkeletonFace,
+  SkeletonHeading,
   SkeletonLine,
-  SkeletonWords,
 } from "../ui/states";
 
 /** A member's row: their face, then their name over their title. */
@@ -42,8 +42,8 @@ export function MembersSkeleton({
     >
       {searchable ? <SkeletonControl className="fr:w-full" /> : null}
       <div aria-hidden="true" className="fr:-mx-2">
-        <div className="fr:px-2 fr:pb-1">
-          <SkeletonWords size="label" width="short" />
+        <div className="fr:px-2">
+          <SkeletonHeading />
         </div>
         {WIDTHS.map((width, index) => (
           <div key={index} className={MEMBER_ROW_CLASS}>

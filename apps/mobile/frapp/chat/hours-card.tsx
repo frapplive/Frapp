@@ -13,7 +13,7 @@ import {
 } from "@repo/hooks/points-tools";
 import { asRoute } from "@/lib/href";
 import { serviceReviewPath } from "../shell/places";
-import { LinkButton } from "../ui/section-header";
+import { LinkButton } from "@repo/ui/phone/link-button";
 import { useCardServiceEntry } from "@repo/hooks/card-service-entry";
 import { MORE_CARD_WORDS } from "@repo/validation";
 import { ChatCard } from "@repo/ui/phone/chat-card";

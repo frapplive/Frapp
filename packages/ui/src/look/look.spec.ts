@@ -58,6 +58,7 @@ const KEYS: {
   height: ["ticket", "height: var(--fr-spacing-ticket)", size.ticket],
   aspectRatio: [1, "aspect-ratio: 1", 1],
   minHeight: ["ticket", "min-height: var(--fr-spacing-ticket)", size.ticket],
+  minWidth: ["count", "min-width: var(--fr-spacing-count)", size.count],
   maxWidth: ["dialog", "max-width: var(--fr-spacing-dialog)", size.dialog],
   backgroundColor: [
     "event.coral",

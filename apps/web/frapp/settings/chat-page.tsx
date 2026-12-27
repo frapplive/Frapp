@@ -37,7 +37,8 @@ import { Button } from "@repo/ui/web/button";
 import { EmptyPlace } from "../ui/empty-place";
 import { Picker } from "../ui/picker";
 import { Group, Row } from "../ui/row";
-import { LinkButton, SectionHeader } from "../ui/section-header";
+import { SectionHeader } from "@repo/ui/web/section-header";
+import { LinkButton } from "@repo/ui/web/link-button";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { Switch } from "@repo/ui/web/switch";
 import { Symbol } from "@repo/ui/web/symbol";
@@ -212,10 +213,11 @@ function BlockedMembers({ onBack }: { onBack: () => void }) {
   return (
     <section className="fr:flex fr:flex-col fr:gap-1">
       <div className="fr:mb-2">
-        <LinkButton onClick={onBack} className="fr:inline-flex fr:items-center">
-          <Symbol name="back" size="small" />
-          {CHAT_PAGE_WORDS.back}
-        </LinkButton>
+        <LinkButton
+          label={CHAT_PAGE_WORDS.back}
+          symbol="back"
+          onClick={onBack}
+        />
       </div>
       <SectionHeader title={BLOCKED_MEMBERS_TITLE} />
       {blocked.status === "loading" && people.length === 0 ? (

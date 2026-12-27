@@ -10,7 +10,7 @@ import type { GoalMetric } from "@repo/validation";
 import { useConnection } from "@/lib/connection/use-connection";
 import { space } from "@repo/theme/phone";
 import { IconButton } from "@repo/ui/phone/icon-button";
-import { AtInset } from "../ui/edge";
+import { AtInset } from "@repo/ui/phone/edge";
 import { Header } from "../ui/header";
 import { Picker } from "../ui/picker";
 import { Group, GroupNote } from "../ui/row";

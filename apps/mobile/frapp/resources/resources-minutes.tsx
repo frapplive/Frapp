@@ -23,7 +23,7 @@ import { space } from "@repo/theme/phone";
 import { MeetingStack } from "../ui/day-ticket";
 import { EmptyPlace, NothingFound } from "../ui/empty-place";
 import { Group } from "../ui/row";
-import { LinkButton } from "../ui/section-header";
+import { LinkButton } from "@repo/ui/phone/link-button";
 import { ErrorCard, Skeleton, SkeletonTicket } from "../ui/states";
 import { errorToast } from "../ui/toast";
 import { MeetingTicket } from "./meeting-ticket";

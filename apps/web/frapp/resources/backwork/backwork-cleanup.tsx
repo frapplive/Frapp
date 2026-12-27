@@ -12,7 +12,7 @@ import type { MenuEntry } from "../../ui/menu";
 import { Pane, PaneBody } from "../../ui/pane";
 import { PaneHeader } from "../../ui/pane-header";
 import { Group } from "../../ui/row";
-import { SectionHeader } from "../../ui/section-header";
+import { SectionHeader } from "@repo/ui/web/section-header";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../../ui/states";
 import { Symbol, type SymbolName } from "@repo/ui/web/symbol";
 import { MenuRow } from "../resource-rows";

@@ -11,7 +11,8 @@ import { EmptyPlace } from "../ui/empty-place";
 import { Header } from "../ui/header";
 import { Group } from "../ui/row";
 import { Screen } from "../ui/screen";
-import { LinkButton, SectionHeader } from "../ui/section-header";
+import { SectionHeader } from "@repo/ui/phone/section-header";
+import { LinkButton } from "@repo/ui/phone/link-button";
 import { ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { errorToast } from "../ui/toast";
 import { ViewWord } from "../ui/view-word";
@@ -110,7 +111,7 @@ export function NotificationsScreen() {
               <LinkButton
                 label={SHELL_WORDS.settings}
                 track="Notification settings"
-                plain
+                tone="words"
                 onPress={() => open(NOTIFICATION_SETTINGS_PATH)}
               />
             </View>

@@ -33,7 +33,7 @@ import { settingsPageRoute } from "../shell/places";
 import { useShellNav } from "../shell/use-shell-nav";
 import { color, space, text } from "@repo/theme/phone";
 import { Button } from "@repo/ui/phone/button";
-import { AtInset } from "../ui/edge";
+import { AtInset } from "@repo/ui/phone/edge";
 import { EmptyPlace } from "../ui/empty-place";
 import { Field, TextArea, TextField } from "../ui/field";
 import { Header } from "../ui/header";

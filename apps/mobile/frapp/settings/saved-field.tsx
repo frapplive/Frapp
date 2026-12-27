@@ -15,7 +15,7 @@ import {
 import { CHAPTER_PROFILE_WORDS } from "@repo/hooks/settings-chapter-profile";
 import { LOCKED_WORDS } from "@repo/validation";
 import { color, opacity, size, space } from "@repo/theme/phone";
-import { useOwnInset } from "../ui/edge";
+import { useOwnInset } from "@repo/ui/phone/edge";
 import { useFailureToast } from "../ui/failure-toast";
 import { Field, TextField, type TextFieldProps } from "../ui/field";
 import { LockedValue, useLock } from "@repo/ui/phone/locked";

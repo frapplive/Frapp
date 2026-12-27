@@ -23,7 +23,7 @@ import { Button } from "@repo/ui/web/button";
 import { MeetingStack } from "../ui/day-ticket";
 import { EmptyPlace, NothingFound } from "../ui/empty-place";
 import { Group } from "../ui/row";
-import { LinkButton } from "../ui/section-header";
+import { LinkButton } from "@repo/ui/web/link-button";
 import { ErrorCard, Skeleton, SkeletonTicket } from "../ui/states";
 import { errorToast } from "../ui/toast";
 import { MeetingTicket } from "./meeting-ticket";
@@ -185,13 +185,13 @@ export function ResourcesMinutes({
         </Section>
       ))}
       {!all && list.posted.length > MINUTES_SHOWN ? (
-        <LinkButton
-          track="Show all meetings"
-          className="fr:self-start"
-          onClick={showAll}
-        >
-          {WORDS.showAll(list.posted.length)}
-        </LinkButton>
+        <div className="fr:flex fr:self-start">
+          <LinkButton
+            label={WORDS.showAll(list.posted.length)}
+            track="Show all meetings"
+            onClick={showAll}
+          />
+        </div>
       ) : null}
       {/* Each series keeps its row and its menu (rename, who can see), and
           opens the list for that series alone. */}

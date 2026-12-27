@@ -24,7 +24,7 @@ import { useGuardedBySwipe } from "@repo/ui/phone/swipe-claim";
 import { useAccent } from "@repo/ui/phone/around";
 import { color, radius, size, space, text } from "@repo/theme/phone";
 import { IconButton } from "@repo/ui/phone/icon-button";
-import { EdgeTaken, useOwnInset } from "./edge";
+import { EdgeTaken, useOwnInset } from "@repo/ui/phone/edge";
 import { emojiText } from "@repo/ui/phone/emoji";
 import { LitWords } from "./lit";
 import { type MenuEntry, useThingMenu } from "./menu";

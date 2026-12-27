@@ -8,7 +8,7 @@ import { moreLabel } from "@repo/validation";
 import { opacity, size, space } from "@repo/theme/phone";
 import { OpenedDay } from "@repo/ui/phone/day-ticket";
 import { EventTicket } from "@repo/ui/phone/event-ticket";
-import { AtInset } from "../ui/edge";
+import { AtInset } from "@repo/ui/phone/edge";
 import { Face } from "@repo/ui/phone/face";
 import { FaceStack } from "@repo/ui/phone/face-stack";
 import { HeaderMenu } from "../ui/header-menu";

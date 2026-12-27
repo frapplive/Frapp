@@ -9,7 +9,7 @@ import {
   pointsTally,
 } from "@repo/hooks/profile-records";
 import { EmptyPlace } from "../ui/empty-place";
-import { SectionHeader } from "../ui/section-header";
+import { SectionHeader } from "@repo/ui/web/section-header";
 import { ErrorCard, Skeleton, SkeletonRow, SkeletonTicket } from "../ui/states";
 import { usePointWords } from "@repo/hooks/use-point-words";
 import { Tally } from "@repo/ui/web/tally";
