@@ -22,7 +22,7 @@ import { size, space } from "@repo/theme/tokens";
 import { GIF_PICKER_WORDS } from "@repo/validation";
 import { Button } from "@repo/ui/web/button";
 import { cn } from "../ui/cn";
-import { SearchField } from "../ui/field";
+import { SearchField } from "@repo/ui/web/field";
 import { FOCUS_CLASS } from "@repo/ui/web/focus";
 import { Popover } from "../ui/popover";
 import { Tabs } from "../ui/segments";

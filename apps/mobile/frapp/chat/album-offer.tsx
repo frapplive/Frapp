@@ -21,7 +21,7 @@ import { CONVERSATION_QUIET_INK } from "../ui/on-wash";
 import { Button } from "@repo/ui/phone/button";
 import { IconButton } from "@repo/ui/phone/icon-button";
 import { Dialog } from "../ui/dialog";
-import { Field, TextField } from "../ui/field";
+import { Field, TextField } from "@repo/ui/phone/field";
 import { AudienceLine } from "../photos/audience-line";
 import type { RowAction } from "./row-actions";
 

@@ -17,7 +17,7 @@ import { Button } from "@repo/ui/web/button";
 import { DateField } from "../ui/date-field";
 import { Dialog, DialogCancel } from "../ui/dialog";
 import { useFailureToast } from "../ui/failure-toast";
-import { Field, TextArea } from "../ui/field";
+import { Field, TextArea } from "@repo/ui/web/field";
 import { TimeField } from "../ui/time-field";
 import { toast } from "../ui/toast";
 

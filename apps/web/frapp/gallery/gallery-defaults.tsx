@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Field, TextArea, TextField } from "../ui/field";
+import { Field, TextArea, TextField } from "@repo/ui/web/field";
 import { IconButton } from "@repo/ui/web/icon-button";
 import { Group, Row } from "../ui/row";
 import { Symbol } from "@repo/ui/web/symbol";

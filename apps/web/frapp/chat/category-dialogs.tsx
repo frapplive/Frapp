@@ -8,7 +8,7 @@ import { useCategoryRename } from "@repo/hooks/chapter-channels-model";
 import { CONTROL_WORDS } from "@repo/validation";
 import { Button } from "@repo/ui/web/button";
 import { Dialog } from "../ui/dialog";
-import { Field, TextField } from "../ui/field";
+import { Field, TextField } from "@repo/ui/web/field";
 
 /**
  * A category's rename and delete questions, shared by Settings › Chat ›

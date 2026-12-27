@@ -195,8 +195,6 @@ export default [
     { files: ["frapp/dev/glass-test.tsx"], except: ["numberConstant"] },
     // #6911 (after #6899): the toast's life moves to `timing.toast`.
     { files: ["frapp/ui/toast.tsx"], except: ["numberConstant"] },
-    // #6911 (after #6908): the field's target moves to a size token.
-    { files: ["frapp/ui/field.tsx"], except: ["sizeStep"] },
   ].map(({ files, except }) => ({
     files,
     rules: {

@@ -32,14 +32,14 @@ import { EventTimes } from "../events/event-when";
 import { Button } from "@repo/ui/web/button";
 import { Chip } from "@repo/ui/web/chip";
 import { DateField } from "../ui/date-field";
-import { TextArea, TextField } from "../ui/field";
+import { TextArea, TextField } from "@repo/ui/web/field";
 import {
   FormPane,
   FormTitle,
   PropertyRow,
   useFocusFirst,
 } from "../ui/form-pane";
-import { NumberField } from "../ui/number-field";
+import { NumberField } from "@repo/ui/web/number-field";
 import {
   MultiPicker,
   OPTION_LIST_CLASS,

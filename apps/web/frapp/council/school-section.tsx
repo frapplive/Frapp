@@ -26,7 +26,7 @@ import { cn } from "../ui/cn";
 import { Dialog, DialogCancel } from "../ui/dialog";
 import { EmptyPlace } from "@repo/ui/web/empty-place";
 import { useFailureToast } from "../ui/failure-toast";
-import { Field, TextField } from "../ui/field";
+import { Field, TextField } from "@repo/ui/web/field";
 import { MoreMenu, type MenuEntry } from "../ui/menu";
 import { Group, Row } from "../ui/row";
 import { SectionHeader } from "@repo/ui/web/section-header";
@@ -235,23 +235,21 @@ function ShareDialog({
           {share ? null : (
             // Room for the line that refuses it: one that pushed the ticks
             // down as the field is left would move them from under the press.
-            <Field
-              label={WORDS.address}
-              error={form.problem}
-              className={cn("fr:-mb-2", !form.problem && "fr:pb-7")}
-            >
-              <TextField
-                size="base"
-                type="email"
-                value={form.email}
-                autoFocus
-                autoComplete="off"
-                maxLength={320}
-                placeholder={schoolSharePlaceholder(school.domains)}
-                onChange={(event) => form.setEmail(event.target.value)}
-                onBlur={form.checkAddress}
-              />
-            </Field>
+            <div className={cn("fr:-mb-2", !form.problem && "fr:pb-6")}>
+              <Field label={WORDS.address} error={form.problem}>
+                <TextField
+                  size="base"
+                  type="email"
+                  value={form.email}
+                  autoFocus
+                  autoComplete="off"
+                  maxLength={320}
+                  placeholder={schoolSharePlaceholder(school.domains)}
+                  onChange={(event) => form.setEmail(event.target.value)}
+                  onBlur={form.checkAddress}
+                />
+              </Field>
+            </div>
           )}
           {form.groups.map((group) => (
             <fieldset

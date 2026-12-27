@@ -10,7 +10,7 @@ import {
   type MoveRecord,
   type StallRecord,
 } from "@repo/observability";
-import { setContentGate } from "@repo/ui/phone/hold-content";
+import { setContentGate, setKeyPress } from "@repo/ui/phone/hold-content";
 
 /**
  * Click to content on the phone (#7604, `spec/behavior/observability.md`
@@ -86,6 +86,7 @@ const gate = createContentGate(phoneMoveTimer, nextFrame, {
 
 // What is loading holds it, wherever on the screen it is drawn.
 setContentGate(() => gate.hold());
+setKeyPress(() => phoneMoveTimer.press());
 
 /** The app went to the background: nobody is waiting on a screen now. */
 export function contentAway(): void {

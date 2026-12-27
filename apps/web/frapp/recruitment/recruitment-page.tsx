@@ -59,7 +59,7 @@ import {
 import { useWindowForm } from "../shell/use-window-form";
 import { ActiveFilterChips, FilterRowsBody } from "../ui/active-filter-chips";
 import { ReadOnlyRow } from "../shell/read-only-row";
-import { SearchField } from "../ui/field";
+import { SearchField } from "@repo/ui/web/field";
 import { FilterButton, NewButton, PaneHeader } from "../ui/pane-header";
 import { LinkButton } from "@repo/ui/web/link-button";
 import { Pane, PaneBody } from "../ui/pane";
@@ -509,11 +509,9 @@ function Pipeline() {
           {toolsInBody && search ? (
             // The body scrolls, so the first row keeps room for a focus ring.
             <div className="fr:flex fr:items-center fr:gap-2.5 fr:pt-1">
-              <SearchField
-                size="base"
-                {...search}
-                className="fr:min-w-0 fr:flex-1"
-              />
+              <div className="fr:min-w-0 fr:flex-1">
+                <SearchField size="base" {...search} />
+              </div>
               {filter}
             </div>
           ) : null}

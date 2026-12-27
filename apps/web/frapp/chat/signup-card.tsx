@@ -36,7 +36,7 @@ import { ChatCard } from "@repo/ui/web/chat-card";
 import { Button } from "@repo/ui/web/button";
 import { cn } from "../ui/cn";
 import { EmojiText } from "@repo/ui/web/emoji";
-import { TextField } from "../ui/field";
+import { TextField } from "@repo/ui/web/field";
 import { FOCUS_CLASS } from "@repo/ui/web/focus";
 import { Menu } from "../ui/menu";
 import { LinkButton } from "@repo/ui/web/link-button";
@@ -223,19 +223,20 @@ export function SignupCard({
               saveNote();
             }}
           >
-            <TextField
-              size="base"
-              autoFocus
-              value={noteDraft}
-              onChange={(event) => setNoteDraft(event.target.value)}
-              onKeyDown={(event) => {
-                if (event.key === "Escape") setNoteDraft(null);
-              }}
-              maxLength={SIGNUP_ANSWER_NOTE_MAX_LENGTH}
-              placeholder={MORE_CARD_WORDS.notePlaceholder}
-              aria-label={MORE_CARD_WORDS.noteLabel}
-              className="fr:min-w-0 fr:flex-1"
-            />
+            <div className="fr:min-w-0 fr:flex-1">
+              <TextField
+                size="base"
+                autoFocus
+                value={noteDraft}
+                onChange={(event) => setNoteDraft(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === "Escape") setNoteDraft(null);
+                }}
+                maxLength={SIGNUP_ANSWER_NOTE_MAX_LENGTH}
+                placeholder={MORE_CARD_WORDS.notePlaceholder}
+                aria-label={MORE_CARD_WORDS.noteLabel}
+              />
+            </div>
             <Button
               label={MORE_CARD_WORDS.saveNote}
               type="submit"

@@ -1,4 +1,5 @@
 import { tokenName } from "@repo/theme/frapp-css";
+import type { TypeRoleName } from "@repo/theme/tokens";
 import { partClass, pickClass } from "./class-name";
 import {
   isLive,
@@ -33,6 +34,14 @@ const colour = (key: Colour) => token("color", key.replace(".", "-"));
 
 const line = (key: "hair" | "line" | "pen") => (key === "pen" ? "2px" : "1px");
 
+const type = (role: TypeRoleName) =>
+  [
+    `font-size: ${token("text", role)}`,
+    ...["line-height", "letter-spacing", "font-weight"].map(
+      (key) => `${key}: var(--fr-text-${tokenName(role)}--${key})`,
+    ),
+  ].join(";\n    ");
+
 const DECLARE: {
   [K in keyof Style]-?: (value: NonNullable<Style[K]>) => string;
 } = {
@@ -57,13 +66,14 @@ const DECLARE: {
   paddingVertical: (value) => `padding-block: ${space(value)}`,
   paddingTop: (value) => `padding-top: ${space(value)}`,
   paddingBottom: (value) => `padding-bottom: ${space(value)}`,
-  paddingLeft: (value) => `padding-left: ${space(value)}`,
+  paddingLeft: (value) => `padding-left: ${length(value)}`,
   paddingRight: (value) => `padding-right: ${length(value)}`,
   width: (value) => `width: ${length(value)}`,
   maxWidth: (value) => `max-width: ${length(value)}`,
   height: (value) => `height: ${length(value)}`,
   aspectRatio: (value) => `aspect-ratio: ${value}`,
   minHeight: (value) => `min-height: ${length(value)}`,
+  maxHeight: (value) => `max-height: ${length(value)}`,
   minWidth: (value) => `min-width: ${length(value)}`,
   backgroundColor: (value) => `background-color: ${colour(value)}`,
   paper: (value) =>
@@ -89,13 +99,8 @@ const DECLARE: {
   shadow: (value) => `box-shadow: ${token("shadow", value)}`,
   opacity: (value) => `opacity: ${token("opacity", value)}`,
   overflow: (value) => `overflow: ${value}`,
-  text: (role) =>
-    [
-      `font-size: ${token("text", role)}`,
-      ...["line-height", "letter-spacing", "font-weight"].map(
-        (key) => `${key}: var(--fr-text-${tokenName(role)}--${key})`,
-      ),
-    ].join(";\n    "),
+  text: type,
+  typed: type,
   textWeight: (value) => `font-weight: ${token("font-weight", value)}`,
   textAlign: (value) => `text-align: ${value}`,
   textDecorationLine: (value) => `text-decoration-line: ${value}`,
@@ -104,8 +109,12 @@ const DECLARE: {
 
 /** A role says its own weight, so it is written first, whichever the look
  * names first: the phone reads the two the same way. */
-const declarations = ({ text, ...style }: Style) =>
-  Object.entries({ ...(text && { text }), ...style }).map(([key, value]) =>
+const declarations = ({ text, typed, ...style }: Style) =>
+  Object.entries({
+    ...(text && { text }),
+    ...(typed && { typed }),
+    ...style,
+  }).map(([key, value]) =>
     (DECLARE[key as keyof Style] as (value: unknown) => string)(value),
   );
 
@@ -146,6 +155,8 @@ const ANSWERS = ':not(:disabled, [aria-disabled="true"])';
 const WHILE: Record<Live, string> = {
   hover: `:hover${ANSWERS}`,
   press: `:active${ANSWERS}`,
+  // Typed in: itself, or the field inside it.
+  focus: ":focus-within",
   // What it opens is open, or it is a toggle that is on.
   open: ':is([data-state="open"], [aria-pressed="true"])',
 };

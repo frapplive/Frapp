@@ -17,7 +17,7 @@ import { size, space, startShade, timing } from "@repo/theme/tokens";
 import { START_WORDS } from "@repo/validation";
 import { type Away, AwayProvider } from "./away";
 import { useContentReady } from "../ui/content-ready";
-import { TextField } from "../ui/field";
+import { TextField } from "@repo/ui/web/field";
 import { FieldRelay, Stage, WithResults } from "./stage";
 import { leaveForProvider } from "./walk-in";
 import { Says, TermsLine } from "./words";

@@ -55,7 +55,7 @@ import { useOpenedOver, useReturnTo } from "../shell/place-address";
 import { usePrefetchPages } from "../shell/use-prefetch-pages";
 import { cn } from "../ui/cn";
 import { SCRIM_CLASS } from "../ui/dialog";
-import { SearchField } from "../ui/field";
+import { SearchField } from "@repo/ui/web/field";
 import { FOCUS_CLASS } from "@repo/ui/web/focus";
 import { IconButton } from "@repo/ui/web/icon-button";
 import { LayerHost, useLayerHost } from "@repo/ui/web/layer";
@@ -425,13 +425,14 @@ export function SettingsWindow(props: {
               >
                 {/* Search stays put while the list scrolls under it (#7573). */}
                 <div className="fr:flex fr:shrink-0 fr:items-center fr:gap-2 fr:p-3 fr:pb-2">
-                  <SearchField
-                    value={typed}
-                    onChange={setTyped}
-                    placeholder={SETTINGS_WINDOW_WORDS.search}
-                    size="base"
-                    className="fr:min-w-0 fr:flex-1"
-                  />
+                  <div className="fr:min-w-0 fr:flex-1">
+                    <SearchField
+                      value={typed}
+                      onChange={setTyped}
+                      placeholder={SETTINGS_WINDOW_WORDS.search}
+                      size="base"
+                    />
+                  </div>
                   {oneColumn ? closeButton : null}
                 </div>
                 <div

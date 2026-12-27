@@ -27,7 +27,7 @@ import { toastLine } from "../root/toast-bridge";
 import { Button } from "@repo/ui/web/button";
 import { Dialog, DialogCancel } from "../ui/dialog";
 import { useFailureToast } from "../ui/failure-toast";
-import { Field } from "../ui/field";
+import { Field } from "@repo/ui/web/field";
 import { Choice } from "../ui/segments";
 import { errorToast, tellAs } from "../ui/toast";
 

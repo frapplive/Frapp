@@ -3,7 +3,7 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { CONTROL_WORDS, nothingMatchesLine } from "@repo/validation";
-import { Field } from "./field";
+import { Field } from "@repo/ui/web/field";
 import {
   MultiPicker,
   Picker,

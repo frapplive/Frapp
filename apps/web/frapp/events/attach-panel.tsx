@@ -20,7 +20,7 @@ import {
 import { ownOrigins } from "../chat/own-link";
 import { Button } from "@repo/ui/web/button";
 import { cn } from "../ui/cn";
-import { Field, SearchField, TextField } from "../ui/field";
+import { Field, SearchField, TextField } from "@repo/ui/web/field";
 import { MENU_ITEM_CLASS, MENU_SEPARATOR_CLASS } from "../ui/menu";
 import { pressAttributes } from "@repo/ui/web/press-name";
 import { scrollWithin } from "../ui/scroll-within";

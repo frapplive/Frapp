@@ -4,7 +4,7 @@ import type { ChapterEmailForm } from "@repo/hooks";
 import { COUNCIL_CHAPTERS_COPY as COPY } from "@repo/validation";
 import { Button } from "@repo/ui/web/button";
 import { Dialog, DialogCancel } from "../ui/dialog";
-import { Field, TextField } from "../ui/field";
+import { Field, TextField } from "@repo/ui/web/field";
 
 /**
  * Whose email the invite goes to, for a chapter that isn't on Frapp yet

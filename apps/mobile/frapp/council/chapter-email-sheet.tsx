@@ -1,6 +1,6 @@
 import type { ChapterEmailForm } from "@repo/hooks";
 import { COUNCIL_CHAPTERS_COPY as COPY } from "@repo/validation";
-import { Field, TextField } from "../ui/field";
+import { Field, TextField } from "@repo/ui/phone/field";
 import { Sheet } from "../ui/sheet";
 
 /**

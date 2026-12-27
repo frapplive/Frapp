@@ -9,7 +9,7 @@ import { Button } from "@repo/ui/phone/button";
 import { Dialog } from "../ui/dialog";
 import { AtInset } from "@repo/ui/phone/edge";
 import { EmptyPlace } from "@repo/ui/phone/empty-place";
-import { Field, TextField } from "../ui/field";
+import { Field, TextField } from "@repo/ui/phone/field";
 import { Header } from "../ui/header";
 import { Group, Row } from "../ui/row";
 import { Screen } from "../ui/screen";

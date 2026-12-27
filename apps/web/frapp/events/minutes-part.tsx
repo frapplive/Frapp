@@ -42,7 +42,7 @@ import { ActionItemTaskPane } from "../tasks/task-form";
 import { Chip } from "@repo/ui/web/chip";
 import { cn } from "../ui/cn";
 import { Face } from "@repo/ui/web/face";
-import { SearchField } from "../ui/field";
+import { SearchField } from "@repo/ui/web/field";
 import { PageName } from "../ui/page-name";
 import { PaneHeader } from "../ui/pane-header";
 import { Pane, PaneBody } from "../ui/pane";

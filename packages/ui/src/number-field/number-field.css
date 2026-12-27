@@ -1,0 +1,71 @@
+/* GENERATED from number-field.look.ts. Don't edit: npm run looks:write -w packages/ui */
+@layer components {
+  .ui-number-field-frame {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-number-field-frame {
+    flex-direction: row;
+    align-items: center;
+    gap: var(--fr-spacing-2);
+  }
+  .ui-number-field-box {
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-number-field-box {
+    font-size: var(--fr-text-label);
+    line-height: var(--fr-text-label--line-height);
+    letter-spacing: var(--fr-text-label--letter-spacing);
+    font-weight: var(--fr-text-label--font-weight);
+    border-width: 1px;
+    border-color: var(--fr-color-clear);
+    background-color: var(--fr-color-fill-control);
+    width: var(--fr-spacing-number-field);
+    height: var(--fr-spacing-control-small);
+    padding-block: var(--fr-spacing-0);
+    padding-left: var(--fr-spacing-2_5);
+    padding-right: var(--fr-spacing-2_5);
+    border-radius: var(--fr-radius-field);
+    text-align: right;
+    color: var(--fr-color-text);
+  }
+  .ui-number-field-box:where(.ui-number-field-box--size-chip) {
+    font-size: var(--fr-text-meta);
+    line-height: var(--fr-text-meta--line-height);
+    letter-spacing: var(--fr-text-meta--letter-spacing);
+    font-weight: var(--fr-text-meta--font-weight);
+    height: var(--fr-spacing-chip);
+  }
+  .ui-number-field-box:where(.ui-number-field-box--off-disabled) {
+    opacity: var(--fr-opacity-disabled);
+  }
+  .ui-number-field-box:where(.ui-number-field-box--on-house) {
+    border-color: var(--fr-color-control-edge);
+    background-color: var(--fr-color-on-house-field);
+  }
+  .ui-number-field-box:where(.ui-number-field-box--focus-typing:focus-within) {
+    border-color: var(--fr-color-accent-text);
+  }
+  .ui-number-field-box:where(.ui-number-field-box--wrong-page) {
+    border-color: var(--fr-color-bad-edge);
+  }
+  .ui-number-field-box:where(.ui-number-field-box--wrong-house) {
+    border-color: var(--fr-color-bad);
+  }
+  .ui-number-field-unit {
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-number-field-unit {
+    font-size: var(--fr-text-label);
+    line-height: var(--fr-text-label--line-height);
+    letter-spacing: var(--fr-text-label--letter-spacing);
+    font-weight: var(--fr-text-label--font-weight);
+    color: var(--fr-color-text-muted);
+  }
+}

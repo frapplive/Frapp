@@ -50,7 +50,9 @@ it.each(Object.values(LOOKS).flatMap(Object.values))(
       base?.textWeight
         ? Object.values(when ?? {})
             .flatMap((options) => Object.entries(options ?? {}))
-            .filter(([, style]) => style?.text && !style.textWeight)
+            .filter(
+              ([, style]) => (style?.text || style?.typed) && !style.textWeight,
+            )
             .map(([option]) => `${part}, ${option}`)
         : [],
     );

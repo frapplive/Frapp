@@ -28,7 +28,7 @@ import { space, timing } from "@repo/theme/phone";
 import { Button } from "@repo/ui/phone/button";
 import { IconButton } from "@repo/ui/phone/icon-button";
 import { Dialog } from "../ui/dialog";
-import { TextField } from "../ui/field";
+import { TextField } from "@repo/ui/phone/field";
 import { ViewOnly } from "@repo/ui/phone/locked";
 import { Group, Row } from "../ui/row";
 import { SectionHeader } from "@repo/ui/phone/section-header";

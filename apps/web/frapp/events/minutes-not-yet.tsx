@@ -35,8 +35,8 @@ import {
 import { pushAddressHref } from "@/lib/address/address";
 import { Button } from "@repo/ui/web/button";
 import { useFailureToast } from "../ui/failure-toast";
-import { TextArea } from "../ui/field";
-import { growField } from "../ui/grow-field";
+import { TextArea } from "@repo/ui/web/field";
+import { growField } from "@repo/ui/web/grow-field";
 import { LinkButton } from "@repo/ui/web/link-button";
 import { Picker, type PickerOption } from "../ui/picker";
 import { Symbol } from "@repo/ui/web/symbol";

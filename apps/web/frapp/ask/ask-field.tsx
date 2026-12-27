@@ -28,7 +28,7 @@ const PHOTO_REFUSED = "ask-field: photo refused";
  * Frapp Intelligence's one field: a question or a request, typed in one place,
  * at the pane's foot before the first question and after it, in Frapp's gold
  * light. It grows with what is typed, up to the field's tallest (its owner
- * calls `growField` from `ui/grow-field`, since the owner holds the ref).
+ * calls `growField` from `@repo/ui/web/grow-field`, since the owner holds the ref).
  * Enter sends; Shift and Enter is a new line.
  *
  * Send is greyed with its reason while it can't send (`unmet`). While a

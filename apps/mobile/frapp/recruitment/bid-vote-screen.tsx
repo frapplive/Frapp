@@ -25,7 +25,7 @@ import { AtInset } from "@repo/ui/phone/edge";
 import { Header } from "../ui/header";
 import type { MenuEntry } from "../ui/menu";
 import { Row } from "../ui/row";
-import { useSays } from "../ui/says";
+import { useSays } from "@repo/ui/phone/says";
 import { Screen } from "../ui/screen";
 import { Sheet, SheetList } from "../ui/sheet";
 import { EmptyLine } from "@repo/ui/phone/empty-line";

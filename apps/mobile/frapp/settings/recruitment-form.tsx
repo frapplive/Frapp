@@ -42,7 +42,7 @@ import { Dialog } from "../ui/dialog";
 import { ConfirmDelete } from "./roles-parts";
 import { AtInset } from "@repo/ui/phone/edge";
 import { EmptyPlace } from "@repo/ui/phone/empty-place";
-import { Field, TextField } from "../ui/field";
+import { Field, TextField } from "@repo/ui/phone/field";
 import { Header } from "../ui/header";
 import { LockedValue } from "@repo/ui/phone/locked";
 import { MoreMenu, type MenuEntry } from "../ui/menu";

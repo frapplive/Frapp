@@ -1,12 +1,10 @@
 import { render, screen } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
-import { CONTROL_WORDS } from "@repo/validation";
 import { Button } from "@repo/ui/web/button";
-import { buttonHeightToken } from "@/tests/button-height";
+import { controlHeightToken } from "@/tests/control-height";
 import type { ControlSize } from "@repo/ui/control-size";
 import { DateField } from "./date-field";
-import { Field, SearchField, TextArea, TextField } from "./field";
+import { SearchField, TextField } from "@repo/ui/web/field";
 import { IconButton } from "@repo/ui/web/icon-button";
 import { MoreMenu, type MenuEntry } from "./menu";
 import { Picker } from "./picker";
@@ -40,45 +38,6 @@ describe("one left edge", () => {
 });
 
 describe("one inset inside a box", () => {
-  it("what is typed starts at it in a field of either size and in a text area", () => {
-    render(
-      <>
-        <Field label="Name">
-          <TextField />
-        </Field>
-        <Field label="Folder">
-          <TextField size="base" />
-        </Field>
-        <Field label="Bio">
-          <TextArea />
-        </Field>
-      </>,
-    );
-    for (const name of ["Name", "Folder", "Bio"]) {
-      expect(leftInsets(screen.getByLabelText(name))).toEqual([
-        "fr:px-control-inset",
-      ]);
-    }
-  });
-
-  it("a search box's symbol starts at it at either size", () => {
-    render(
-      <>
-        <SearchField label="Find a name" value="" onChange={() => {}} />
-        <SearchField
-          label="Find a role"
-          value=""
-          onChange={() => {}}
-          size="base"
-        />
-      </>,
-    );
-    for (const name of ["Find a name", "Find a role"]) {
-      const box = screen.getByLabelText(name).parentElement!;
-      expect(classes(box)).toContain("fr:pl-control-inset");
-    }
-  });
-
   it("a picker's value starts at it", () => {
     render(
       <Picker
@@ -120,24 +79,6 @@ describe("one height per size", () => {
         "fr:h-full",
       ]);
     }
-  });
-
-  it("a picker's search line starts what is typed at the one inset", async () => {
-    render(
-      <Picker
-        label="Role"
-        value="r0"
-        onChange={() => {}}
-        options={Array.from({ length: 9 }, (_, index) => ({
-          value: `r${index}`,
-          label: `Role ${index}`,
-        }))}
-      />,
-    );
-    await userEvent.click(screen.getByRole("button", { name: "Role, Role 0" }));
-    expect(leftInsets(screen.getByRole("combobox"))).toEqual([
-      "fr:px-control-inset",
-    ]);
   });
 
   it("a switch's track is as tall as the button of its size, and its segments fill it", () => {
@@ -196,8 +137,8 @@ const HEIGHT_TOKEN: Record<ControlSize, string> = {
 
 /** The height token an element is drawn at, from its `h-*` or `size-*` class. */
 const heightToken = (element: Element) => {
-  const button = buttonHeightToken(element);
-  if (button) return [button];
+  const shared = controlHeightToken(element);
+  if (shared) return [shared];
   return classes(element)
     .map((name) => /^fr:(?:h|size)-((?:control|chip)[a-z-]*)$/.exec(name)?.[1])
     .filter(Boolean);
@@ -418,24 +359,5 @@ describe("one size vocabulary", () => {
     expect(at(screen.getByLabelText("Search").parentElement)).toEqual([
       "control-large",
     ]);
-  });
-
-  it("a search box's clear button is drawn by the box's word", () => {
-    render(
-      <>
-        <SearchField
-          label="Dialog"
-          value="maya"
-          onChange={() => {}}
-          size="base"
-        />
-        <SearchField label="Pane" value="maya" onChange={() => {}} />
-      </>,
-    );
-    const [inDialog, onPane] = screen.getAllByRole("button", {
-      name: CONTROL_WORDS.clearSearch,
-    });
-    expect(classes(inDialog!)).toContain("fr:size-7");
-    expect(classes(onPane!)).toContain("fr:size-control-small");
   });
 });

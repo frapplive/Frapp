@@ -23,7 +23,7 @@ import { BAR_WORD_LEAST } from "./bar-words";
 import { useOwnInset } from "@repo/ui/phone/edge";
 import { emojiText } from "@repo/ui/phone/emoji";
 import { Rows } from "./menu-rows";
-import { useFieldControl } from "./field";
+import { useFieldControl } from "@repo/ui/phone/field-control";
 import { PLATE_INK, useOnPlate } from "@repo/ui/phone/stands-on";
 import { pressTag } from "@repo/ui/phone/press-name";
 import { usePickerList } from "./picker-opens";
@@ -78,7 +78,7 @@ type PickerPillProps = {
  * `.chip.pk.mty`; R9bPhones' status, "Online"), as on web (#6681).
  *
  * Inside a `Field` it takes the field's label and its error, as a text
- * field does (`useControl` in `./field`): a screen reader hears "Ends,
+ * field does (`useControl` in `@repo/ui/phone/field-control`): a screen reader hears "Ends,
  * Friday, December 11, Pick a date after the start", and the edge takes the
  * error's colour.
  */

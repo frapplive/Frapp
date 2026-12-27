@@ -38,7 +38,6 @@ const NOT_A_SCREEN: Record<string, string> = {
   "chat/signed-in-card.tsx":
     "another phone being signed out, over a conversation that is there",
   "ui/task-card.tsx": "a card's Claim or Confirm in flight",
-  "ui/code-boxes.tsx": "a whole code being checked",
 };
 
 describe("click to content covers the new phone (#7604)", () => {

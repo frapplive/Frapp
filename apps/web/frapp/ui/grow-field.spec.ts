@@ -12,7 +12,7 @@ let unobserve: ReturnType<typeof vi.fn>;
 let frames: (() => void)[] = [];
 /** Runs what was put off to the next frame. */
 const nextFrame = () => frames.splice(0).forEach((run) => run());
-let growField: (typeof import("./grow-field"))["growField"];
+let growField: (typeof import("@repo/ui/web/grow-field"))["growField"];
 
 beforeEach(async () => {
   observe = vi.fn();
@@ -35,7 +35,7 @@ beforeEach(async () => {
   });
   // The observer is kept by the module, so each test reads it anew.
   vi.resetModules();
-  ({ growField } = await import("./grow-field"));
+  ({ growField } = await import("@repo/ui/web/grow-field"));
 });
 
 afterEach(() => {

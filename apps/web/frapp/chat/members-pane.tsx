@@ -7,7 +7,7 @@ import { awayWordOf } from "@repo/hooks/presence-status";
 import { useChapterPresenceContext } from "@/lib/providers/chapter-presence-provider";
 import { EmojiText } from "@repo/ui/web/emoji";
 import { Face } from "@repo/ui/web/face";
-import { SearchField } from "../ui/field";
+import { SearchField } from "@repo/ui/web/field";
 import { cn } from "../ui/cn";
 import { FOCUS_CLASS } from "@repo/ui/web/focus";
 import { Pane, paneEdgeClass } from "../ui/pane";

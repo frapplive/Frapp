@@ -23,7 +23,7 @@ import {
 import { AdjustSheet } from "../settings/points-tools";
 import { Button } from "@repo/ui/phone/button";
 import { Dialog } from "../ui/dialog";
-import { Field, TextField } from "../ui/field";
+import { Field, TextField } from "@repo/ui/phone/field";
 import { MemberRolesSheet } from "./member-roles-sheet";
 import { MEMBER_SAY } from "./member-say";
 

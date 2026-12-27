@@ -17,7 +17,7 @@ import {
 } from "@repo/validation";
 import { ForwardPicker } from "../chat/forward-picker";
 import { MoreMenu } from "../ui/menu";
-import { PaperField } from "../ui/paper-field";
+import { PaperField } from "@repo/ui/web/paper-field";
 import { PickerPill } from "../ui/picker";
 import { Symbol } from "@repo/ui/web/symbol";
 

@@ -13,7 +13,7 @@ import {
   useNarrowPhone,
 } from "@repo/theme/phone";
 import { pressState, pressTag } from "@repo/ui/phone/press-name";
-import { useSays } from "../ui/says";
+import { useSays } from "@repo/ui/phone/says";
 import { Aside } from "./stage";
 
 /**

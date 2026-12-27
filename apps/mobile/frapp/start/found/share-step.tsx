@@ -4,7 +4,7 @@ import type { FoundFlow } from "@repo/hooks/use-found-flow";
 import { START_WORDS } from "@repo/validation";
 import { color, radius, size, space, text } from "@repo/theme/phone";
 import { Button } from "@repo/ui/phone/button";
-import { Field, TextArea } from "../../ui/field";
+import { Field, TextArea } from "@repo/ui/phone/field";
 import { Aside, Stage } from "../stage";
 import { Later, Says } from "../words";
 import { LinkPicture } from "./link-picture";

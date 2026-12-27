@@ -12,7 +12,7 @@ import {
 import { color, opacity, radius, size, space, text } from "@repo/theme/phone";
 import { Button } from "@repo/ui/phone/button";
 import { Face } from "@repo/ui/phone/face";
-import { SearchField } from "../ui/field";
+import { SearchField } from "@repo/ui/phone/field";
 import { EmptyLine } from "@repo/ui/phone/empty-line";
 import { Symbol } from "@repo/ui/phone/symbol";
 

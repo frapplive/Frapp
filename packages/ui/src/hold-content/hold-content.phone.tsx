@@ -2,7 +2,7 @@ import { useLayoutEffect } from "react";
 import { useInFront } from "../in-front/in-front.phone";
 import { holdContent } from "./hold-content.model";
 
-export { setContentGate } from "./hold-content.model";
+export { setContentGate, setKeyPress } from "./hold-content.model";
 
 /**
  * Held by the shared skeleton while it shows on the screen in front (#7604):

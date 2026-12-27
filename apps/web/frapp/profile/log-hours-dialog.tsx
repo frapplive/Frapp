@@ -25,7 +25,7 @@ import { Dialog } from "../ui/dialog";
 import { useFailureToast } from "../ui/failure-toast";
 import { DateField } from "../ui/date-field";
 import { IconButton } from "@repo/ui/web/icon-button";
-import { PaperField } from "../ui/paper-field";
+import { PaperField } from "@repo/ui/web/paper-field";
 import { Picker } from "../ui/picker";
 import { Plate, PLATE_PRESS_CLASS, PlatePicks, PlateTile } from "../ui/plate";
 import { Symbol } from "@repo/ui/web/symbol";

@@ -23,7 +23,7 @@ import {
 } from "@repo/theme/phone";
 import { DropRoomContext } from "./drop-foot";
 import { DROP_QUIET_INK } from "./on-wash";
-import { entryPaint } from "./field";
+import { entryPaint } from "@repo/ui/phone/entry-paint";
 import { useAccent } from "@repo/ui/phone/around";
 
 /**

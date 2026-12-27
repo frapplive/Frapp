@@ -36,7 +36,7 @@ import { Button } from "@repo/ui/web/button";
 import { cn } from "../ui/cn";
 import { Dialog, DialogCancel } from "../ui/dialog";
 import { FactSymbol } from "@repo/ui/web/word-mark";
-import { Field, TextField } from "../ui/field";
+import { Field, TextField } from "@repo/ui/web/field";
 import { FOCUS_CLASS } from "@repo/ui/web/focus";
 import { MoreMenu, type MenuEntry } from "../ui/menu";
 import { Popover } from "../ui/popover";

@@ -13,7 +13,7 @@ import { Button } from "@repo/ui/web/button";
 import { Checkbox } from "@repo/ui/web/checkbox";
 import { cn } from "../ui/cn";
 import { useFailureToast } from "../ui/failure-toast";
-import { Field, TextField } from "../ui/field";
+import { Field, TextField } from "@repo/ui/web/field";
 import type { MenuEntry } from "../ui/menu";
 import type { BrowserBack } from "./browser-back";
 import type { HeldPhoto } from "./held-photo";
@@ -217,9 +217,9 @@ function goesOn(event: KeyboardEvent, next: HTMLInputElement | null) {
 
 function Box({ children, ...field }: Parameters<typeof Field>[0]) {
   return (
-    <Field {...field} className="fr:flex-1">
-      {children}
-    </Field>
+    <div className="fr:flex-1">
+      <Field {...field}>{children}</Field>
+    </div>
   );
 }
 

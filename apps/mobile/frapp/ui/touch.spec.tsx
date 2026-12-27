@@ -18,7 +18,7 @@ import { size } from "@repo/theme/phone";
 import { Button } from "@repo/ui/phone/button";
 import { IconButton } from "@repo/ui/phone/icon-button";
 import { Chip } from "@repo/ui/phone/chip";
-import { SearchField } from "@/frapp/ui/field";
+import { SearchField } from "@repo/ui/phone/field";
 import { Header } from "@/frapp/ui/header";
 import { PickerPill } from "@/frapp/ui/picker";
 import { FrappUi } from "@/frapp/ui/provider";

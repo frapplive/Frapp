@@ -26,7 +26,7 @@ import {
 } from "@repo/theme/phone";
 import { useAndroidBack } from "@repo/ui/phone/android-back";
 import { FitWords, LineWords, Unseen } from "./bar-words";
-import { entryPaint } from "./field";
+import { entryPaint } from "@repo/ui/phone/entry-paint";
 import { useHoverWord } from "@repo/ui/phone/hover-word";
 import { pressState, pressTag } from "@repo/ui/phone/press-name";
 import { useAccent } from "@repo/ui/phone/around";

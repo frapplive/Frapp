@@ -25,7 +25,7 @@ import { resourceAccessPath } from "../shell/places";
 import { Button } from "@repo/ui/phone/button";
 import { Dialog } from "../ui/dialog";
 import { useFailureToast } from "../ui/failure-toast";
-import { Field, TextField } from "../ui/field";
+import { Field, TextField } from "@repo/ui/phone/field";
 import { errorToast, tellAs, toastLine } from "../ui/toast";
 
 /** Resources' toasts on the phone, for the shared dialogs and menu. */

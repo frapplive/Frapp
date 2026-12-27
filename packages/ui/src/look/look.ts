@@ -100,8 +100,8 @@ export type Style = {
   paddingVertical?: Space;
   paddingTop?: Space;
   paddingBottom?: Space;
-  paddingLeft?: Space;
   /** A size by name keeps words clear of what is drawn beside them. */
+  paddingLeft?: Length;
   paddingRight?: Length;
   width?: Length;
   maxWidth?: Length;
@@ -109,6 +109,7 @@ export type Style = {
   /** As tall as it is wide. */
   aspectRatio?: 1;
   minHeight?: Length;
+  maxHeight?: Length;
   minWidth?: Length;
   backgroundColor?: Colour;
   paper?: Paper;
@@ -137,6 +138,11 @@ export type Style = {
   overflow?: "hidden";
   /** A part of words: the type role they are set in, whole. */
   text?: TypeRoleName;
+  /**
+   * The same for one line someone types in, which an iPhone sets lower than
+   * words unless its line height is left out.
+   */
+  typed?: TypeRoleName;
   /** A weight over the role's own, where one line has two states. */
   textWeight?: FontWeightToken;
   textAlign?: "center" | "right";
@@ -167,13 +173,13 @@ export type Look<
 };
 
 /**
- * The three variants that hold only while a control is being used, by the
+ * The four variants that hold only while a control is being used, by the
  * name every look gives them. A web drawing passes the pick at rest and its
  * rule waits for the browser's own state (`web-css.ts`); the phone passes it
- * while the finger is down (`press`) or the menu is open (`open`), and has no
- * pointer to hover.
+ * while the finger is down (`press`), someone is typing in it (`focus`) or the
+ * menu is open (`open`), and has no pointer to hover.
  */
-export const LIVE = ["hover", "press", "open"] as const;
+export const LIVE = ["hover", "press", "focus", "open"] as const;
 export type Live = (typeof LIVE)[number];
 export const isLive = (variant: string): variant is Live =>
   (LIVE as readonly string[]).includes(variant);
@@ -192,9 +198,9 @@ export function look<
  * view does, words, or a shape inside a drawing, which lays out nothing.
  */
 export const kindOf = (it: Look, part: string): "box" | "words" | "shape" => {
-  const says = (key: "text" | "fill" | "stroke") =>
+  const says = (key: "text" | "typed" | "fill" | "stroke") =>
     rulesOf(it, part).some(({ style }) => style[key] !== undefined);
-  if (says("text")) return "words";
+  if (says("text") || says("typed")) return "words";
   return says("fill") || says("stroke") ? "shape" : "box";
 };
 

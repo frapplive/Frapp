@@ -16,7 +16,7 @@ import {
   type TaskProofKind,
 } from "@repo/validation";
 import { Button } from "@repo/ui/web/button";
-import { Field, TextArea, TextField } from "../ui/field";
+import { Field, TextArea, TextField } from "@repo/ui/web/field";
 import { cn } from "../ui/cn";
 import { FOCUS_CLASS } from "@repo/ui/web/focus";
 import { IconButton } from "@repo/ui/web/icon-button";

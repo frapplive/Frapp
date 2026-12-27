@@ -35,7 +35,7 @@ import type { TaskFormChat } from "@repo/hooks/use-task-form";
 import { NewEventPane, type EventFormChat } from "../events/event-form";
 import { FindTimePane } from "./find-time-pane";
 import { NewTaskPane } from "../tasks/task-form";
-import { TextField } from "../ui/field";
+import { TextField } from "@repo/ui/web/field";
 import {
   FormPane,
   FormTitle,
@@ -271,19 +271,20 @@ function PollForm({
         <ol className="fr:m-0 fr:flex fr:w-full fr:list-none fr:flex-col fr:gap-1.5 fr:p-0">
           {draft.options.map((option, index) => (
             <li key={option.key} className="fr:flex fr:items-center fr:gap-1.5">
-              <TextField
-                size="base"
-                value={option.text}
-                maxLength={POLL_OPTION_MAX_LENGTH}
-                aria-label={CREATE_CARD_WORDS.option(index + 1)}
-                placeholder={CREATE_CARD_WORDS.option(index + 1)}
-                onChange={(event) =>
-                  kept.update(
-                    setPollOption(draft, option.key, event.target.value),
-                  )
-                }
-                className="fr:min-w-0 fr:flex-1"
-              />
+              <div className="fr:min-w-0 fr:flex-1">
+                <TextField
+                  size="base"
+                  value={option.text}
+                  maxLength={POLL_OPTION_MAX_LENGTH}
+                  aria-label={CREATE_CARD_WORDS.option(index + 1)}
+                  placeholder={CREATE_CARD_WORDS.option(index + 1)}
+                  onChange={(event) =>
+                    kept.update(
+                      setPollOption(draft, option.key, event.target.value),
+                    )
+                  }
+                />
+              </div>
               {canRemovePollOption(draft) ? (
                 <IconButton
                   symbol="close"

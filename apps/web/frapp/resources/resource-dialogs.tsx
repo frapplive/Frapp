@@ -28,7 +28,7 @@ import { toastLine } from "../root/toast-bridge";
 import { Button } from "@repo/ui/web/button";
 import { Dialog } from "../ui/dialog";
 import { useFailureToast } from "../ui/failure-toast";
-import { Field, TextField } from "../ui/field";
+import { Field, TextField } from "@repo/ui/web/field";
 import { errorToast, tellAs } from "../ui/toast";
 
 /** Resources' toasts on web, for the shared dialogs and menu. */

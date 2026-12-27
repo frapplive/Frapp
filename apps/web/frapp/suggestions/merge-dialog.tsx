@@ -9,7 +9,7 @@ import {
   type SuggestionCard,
 } from "@repo/validation";
 import { Dialog, DialogCancel } from "../ui/dialog";
-import { SearchField } from "../ui/field";
+import { SearchField } from "@repo/ui/web/field";
 import { Group, Row } from "../ui/row";
 import { EmptyLine } from "@repo/ui/web/empty-line";
 import { ErrorCard } from "@repo/ui/web/error-card";

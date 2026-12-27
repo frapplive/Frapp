@@ -15,7 +15,7 @@ import {
   REACH_CLASS,
 } from "@repo/ui/web/focus";
 import { HoverWord } from "@repo/ui/web/hover-word";
-import { PaperField } from "./paper-field";
+import { PaperField } from "@repo/ui/web/paper-field";
 import { Symbol } from "@repo/ui/web/symbol";
 
 /**

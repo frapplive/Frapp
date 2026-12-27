@@ -20,7 +20,7 @@ import {
   useFailureToast,
   type ActionFailure,
 } from "../ui/failure-toast";
-import { Field, TextArea } from "../ui/field";
+import { Field, TextArea } from "@repo/ui/web/field";
 import { Picker } from "../ui/picker";
 import { toast } from "../ui/toast";
 

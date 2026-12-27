@@ -16,7 +16,7 @@ import {
 } from "@repo/validation";
 import { Point, Points } from "@repo/ui/web/points";
 import { AddMore } from "./add-more";
-import { PaperField } from "./paper-field";
+import { PaperField } from "@repo/ui/web/paper-field";
 
 type Caret = { focus: number; caret: number };
 

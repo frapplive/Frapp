@@ -23,7 +23,7 @@ import { Button } from "@repo/ui/web/button";
 import { Dialog } from "../ui/dialog";
 import { Face } from "@repo/ui/web/face";
 import { useFailureToast } from "../ui/failure-toast";
-import { Field, TextArea } from "../ui/field";
+import { Field, TextArea } from "@repo/ui/web/field";
 import { Group, Row } from "../ui/row";
 import { StatusSymbol } from "@repo/ui/web/word-mark";
 import { SectionHeader } from "@repo/ui/web/section-header";

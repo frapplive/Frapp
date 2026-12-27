@@ -15,7 +15,7 @@ import { Beside, type Box, openBeside } from "../ui/beside";
 import { Button } from "@repo/ui/phone/button";
 import { MeetingStack, PressedMeeting } from "../ui/day-ticket";
 import { DateField, TimeField } from "../ui/date-field";
-import { TextField } from "../ui/field";
+import { TextField } from "@repo/ui/phone/field";
 import { PickerPill } from "../ui/picker";
 import { Row } from "../ui/row";
 import { LinkButton } from "@repo/ui/phone/link-button";

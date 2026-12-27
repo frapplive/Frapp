@@ -58,7 +58,7 @@ import { Beside, besidePosition } from "@/frapp/ui/beside";
 import { DateField, formatTimeLabel, TimeField } from "@/frapp/ui/date-field";
 import { Dialog } from "@/frapp/ui/dialog";
 import { Face } from "@repo/ui/phone/face";
-import { Field, SearchField, TextArea, TextField } from "@/frapp/ui/field";
+import { Field, SearchField, TextArea, TextField } from "@repo/ui/phone/field";
 import type { FilterRow } from "@repo/hooks/filter-rows";
 import { FilterButton } from "@/frapp/ui/filter-button";
 import { Glass } from "@repo/ui/phone/glass";

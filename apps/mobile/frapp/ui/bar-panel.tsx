@@ -21,7 +21,8 @@ import {
 import { BarGrown } from "./bar-grown";
 import { BarRow } from "./bar-row";
 import { EdgeTaken } from "@repo/ui/phone/edge";
-import { ClearButton, entryPaint, onKeyboardButton } from "./field";
+import { entryPaint, onKeyboardButton } from "@repo/ui/phone/entry-paint";
+import { ClearButton } from "@repo/ui/phone/field";
 import { pressTag } from "@repo/ui/phone/press-name";
 import { useAccent } from "@repo/ui/phone/around";
 import { Symbol, type SymbolName } from "@repo/ui/phone/symbol";

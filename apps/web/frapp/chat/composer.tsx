@@ -40,7 +40,7 @@ import { COMPOSER_SURFACES } from "@repo/chat-core/composer-states";
 import { cn } from "../ui/cn";
 import { COMPOSER_PLACE_CLASS } from "./composer-look";
 import { useElementWidth } from "../ui/element-width";
-import { growField } from "../ui/grow-field";
+import { growField } from "@repo/ui/web/grow-field";
 import { dismissToast, errorToast } from "../ui/toast";
 import { IconButton } from "@repo/ui/web/icon-button";
 import { SendButton } from "../ui/send-button";

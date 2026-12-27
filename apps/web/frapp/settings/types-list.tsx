@@ -13,7 +13,7 @@ import {
   useDialogChanged,
 } from "../ui/dialog";
 import { EmptyPlace } from "@repo/ui/web/empty-place";
-import { Field, TextField } from "../ui/field";
+import { Field, TextField } from "@repo/ui/web/field";
 import { Group, Row } from "../ui/row";
 import { ErrorCard } from "@repo/ui/web/error-card";
 import { SkeletonRow } from "@repo/ui/web/skeleton";

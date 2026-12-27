@@ -35,7 +35,7 @@ import { color, space, text } from "@repo/theme/phone";
 import { Button } from "@repo/ui/phone/button";
 import { AtInset } from "@repo/ui/phone/edge";
 import { EmptyPlace } from "@repo/ui/phone/empty-place";
-import { Field, TextArea, TextField } from "../ui/field";
+import { Field, TextArea, TextField } from "@repo/ui/phone/field";
 import { Header } from "../ui/header";
 import { Picker } from "../ui/picker";
 import { Group, Row, GroupNote } from "../ui/row";

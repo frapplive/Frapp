@@ -24,7 +24,7 @@ import {
 import { Button, type ButtonProps } from "@repo/ui/web/button";
 import { cn } from "./cn";
 import { EmojiText } from "@repo/ui/web/emoji";
-import { SearchField } from "./field";
+import { SearchField } from "@repo/ui/web/field";
 import { FOCUS_CLASS, REACH_CLASS } from "@repo/ui/web/focus";
 import { IconButton } from "@repo/ui/web/icon-button";
 import { MoreMenu, MoreTray, type MenuEntry } from "./menu";
@@ -466,17 +466,18 @@ export function PaneHeader({
       >
         {search && searchOpen ? (
           <>
-            <SearchField
-              size="base"
-              // Opened by its symbol, it takes the focus; narrowed with a
-              // query already in it, it leaves the focus where it was.
-              autoFocus={searching}
-              value={search.value}
-              onChange={search.onChange}
-              placeholder={search.placeholder}
-              onLeave={closeSearch}
-              className="fr:min-w-0 fr:flex-1"
-            />
+            <div className="fr:min-w-0 fr:flex-1">
+              <SearchField
+                size="base"
+                // Opened by its symbol, it takes the focus; narrowed with a
+                // query already in it, it leaves the focus where it was.
+                autoFocus={searching}
+                value={search.value}
+                onChange={search.onChange}
+                placeholder={search.placeholder}
+                onLeave={closeSearch}
+              />
+            </div>
             <IconButton
               symbol="close"
               label={CONTROL_WORDS.close}
@@ -684,13 +685,14 @@ export function PaneHeader({
                   onClick={() => setSearching(true)}
                 />
               ) : (
-                <SearchField
-                  size="base"
-                  value={search.value}
-                  onChange={search.onChange}
-                  placeholder={search.placeholder}
-                  className="fr:w-sidebar fr:min-w-0 fr:shrink"
-                />
+                <div className="fr:w-sidebar fr:min-w-0 fr:shrink">
+                  <SearchField
+                    size="base"
+                    value={search.value}
+                    onChange={search.onChange}
+                    placeholder={search.placeholder}
+                  />
+                </div>
               )
             ) : null}
             {filter}

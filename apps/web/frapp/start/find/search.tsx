@@ -8,7 +8,7 @@ import type {
 } from "@repo/hooks/use-find-flow";
 import { START_WORDS } from "@repo/validation";
 import { cn } from "../../ui/cn";
-import { SearchField } from "../../ui/field";
+import { SearchField } from "@repo/ui/web/field";
 import { Skeleton, SkeletonWords } from "@repo/ui/web/skeleton";
 import { Symbol } from "@repo/ui/web/symbol";
 import { useAround, WithResults } from "../stage";

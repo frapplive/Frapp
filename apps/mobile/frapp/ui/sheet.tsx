@@ -24,7 +24,7 @@ import { BAR_EDGE } from "@repo/ui/phone/stands-on";
 import { BarRow } from "./bar-row";
 import { Button } from "@repo/ui/phone/button";
 import { EdgeTaken } from "@repo/ui/phone/edge";
-import { SearchField } from "./field";
+import { SearchField } from "@repo/ui/phone/field";
 import { useUnsavedGuard } from "./unsaved-guard";
 
 /**

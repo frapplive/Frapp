@@ -25,7 +25,7 @@ import { BAR_EDGE } from "@repo/ui/phone/stands-on";
 import { Button } from "@repo/ui/phone/button";
 import { Dialog } from "../ui/dialog";
 import { useFailureToast } from "../ui/failure-toast";
-import { Field, TextArea } from "../ui/field";
+import { Field, TextArea } from "@repo/ui/phone/field";
 import { type MenuEntry, menuParts } from "../ui/menu-rows";
 import { Group, Row } from "../ui/row";
 import { Sheet } from "../ui/sheet";

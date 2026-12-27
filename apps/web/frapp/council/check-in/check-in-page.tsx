@@ -26,7 +26,7 @@ import { useStartSession } from "../../start/use-start-session";
 import { Button, ButtonLink } from "@repo/ui/web/button";
 import { Face } from "@repo/ui/web/face";
 import { useFailureToast } from "../../ui/failure-toast";
-import { Field, TextField } from "../../ui/field";
+import { Field, TextField } from "@repo/ui/web/field";
 import { Picker } from "../../ui/picker";
 import { Group, Row } from "../../ui/row";
 import { SectionHeader } from "@repo/ui/web/section-header";

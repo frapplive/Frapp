@@ -14,7 +14,7 @@ import { WhoFinder } from "../calendar/who-finder";
 import { Button } from "@repo/ui/web/button";
 import { cn } from "../ui/cn";
 import { DateField } from "../ui/date-field";
-import { TextField } from "../ui/field";
+import { TextField } from "@repo/ui/web/field";
 import { FOCUS_CLASS } from "@repo/ui/web/focus";
 import { MENU_SEPARATOR_CLASS } from "../ui/menu";
 import { PickerPill } from "../ui/picker";

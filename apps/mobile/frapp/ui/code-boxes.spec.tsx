@@ -6,30 +6,24 @@ import { withSequence } from "react-native-reanimated";
 vi.mock("@repo/hooks", () => ({ useChapterAccent: () => null }));
 
 import { color } from "@repo/theme/phone";
-import { CodeBoxes, ONE_TIME_CODE_AUTOFILL } from "./code-boxes";
-import { OnHouseProvider } from "@repo/ui/phone/stands-on";
+import { CodeBoxes, ONE_TIME_CODE_AUTOFILL } from "@repo/ui/phone/code-boxes";
 import { FrappUi } from "./provider";
 import { flatStyle } from "@/test/flat-style";
 
 describe("an emailed code, a box for each digit", () => {
   let tree: ReactTestRenderer | undefined;
   const onChange = vi.fn();
-  const draw = (
-    props: Partial<Parameters<typeof CodeBoxes>[0]> = {},
-    onHouse = true,
-  ) =>
+  const draw = (props: Partial<Parameters<typeof CodeBoxes>[0]> = {}) =>
     act(() => {
       const drawn = (
         <FrappUi>
-          <OnHouseProvider value={onHouse}>
-            <CodeBoxes
-              value=""
-              onChange={onChange}
-              length={6}
-              label="6-digit code"
-              {...props}
-            />
-          </OnHouseProvider>
+          <CodeBoxes
+            value=""
+            onChange={onChange}
+            length={6}
+            label="6-digit code"
+            {...props}
+          />
         </FrappUi>
       );
       if (tree) tree.update(drawn);
@@ -37,17 +31,6 @@ describe("an emailed code, a box for each digit", () => {
     });
   const field = () =>
     tree!.root.find((node) => (node.type as unknown) === "TextInput");
-  /** Each box's edge, by what it says. */
-  const edges = () =>
-    Array.from({ length: 6 }, (_, at) => {
-      const [box] = tree!.root.findAll(
-        (node) =>
-          typeof node.type === "string" &&
-          node.props.testID === `code-box-${at}`,
-      );
-      return flatStyle(box!.props.style).borderColor;
-    });
-
   beforeEach(() => vi.clearAllMocks());
   afterEach(() => {
     act(() => tree?.unmount());
@@ -89,37 +72,10 @@ describe("an emailed code, a box for each digit", () => {
     expect(onChange).toHaveBeenLastCalledWith("482913");
   });
 
-  it("edges a filled box in Frapp's gold, and the next one in the text's colour", () => {
-    draw({ value: "48", autoFocus: true });
-    expect(edges()).toEqual([
-      color.houseGold,
-      color.houseGold,
-      color.text,
-      color.controlEdge,
-      color.controlEdge,
-      color.controlEdge,
-    ]);
-    act(() => field().props.onBlur());
-    expect(edges()[2]).toBe(color.controlEdge);
-  });
-
-  it("is all gold while it is checked, and never made read-only, which would put the keyboard away", () => {
+  it("is never made read-only while it is checked, which would put the keyboard away", () => {
     draw({ value: "482913", checking: true, autoFocus: true });
-    expect(new Set(edges())).toEqual(new Set([color.houseGold]));
     expect(field().props.editable).not.toBe(false);
     expect(field().props.accessibilityState).toEqual({ busy: true });
-  });
-
-  it("is a plain field away from the house, edged where the next digit goes or when it is wrong", () => {
-    draw({ value: "48", autoFocus: true }, false);
-    const [first, , next, after] = edges();
-    expect([first, after]).toEqual([color.clear, color.clear]);
-    expect([color.clear, color.text]).not.toContain(next);
-    draw({ value: "", invalid: true }, false);
-    const [again, ...wrong] = edges();
-    // The first is still where the next one is typed.
-    expect(again).toBe(next);
-    expect(new Set(wrong)).toEqual(new Set([color.badEdge]));
   });
 
   it("hands over the code as its last digit goes in, and takes no more while it is checked", () => {

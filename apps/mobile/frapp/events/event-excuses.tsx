@@ -21,7 +21,7 @@ import { color, radius, size, space, text } from "@repo/theme/phone";
 import { Button } from "@repo/ui/phone/button";
 import { Face } from "@repo/ui/phone/face";
 import { useFailureToast } from "../ui/failure-toast";
-import { TextArea } from "../ui/field";
+import { TextArea } from "@repo/ui/phone/field";
 import { Group, Row } from "../ui/row";
 import { SectionHeader } from "@repo/ui/phone/section-header";
 import { StatusSymbol } from "@repo/ui/phone/word-mark";

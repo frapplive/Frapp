@@ -12,13 +12,13 @@ import { CHAPTER_PROFILE_WORDS as WORDS } from "@repo/hooks";
 import { LOCKED_WORDS } from "@repo/validation";
 import { cn } from "../ui/cn";
 import { useFailureToast } from "../ui/failure-toast";
-import { Field, TextField } from "../ui/field";
+import { Field, TextField } from "@repo/ui/web/field";
 import { InPlaceField } from "../ui/in-place";
 import { LockedValue, useLock } from "@repo/ui/web/locked";
 import { LockMark } from "@repo/ui/web/word-mark";
-import { NumberField } from "../ui/number-field";
+import { NumberField } from "@repo/ui/web/number-field";
 import { PLATE_INK_CLASSES, useOnPlate } from "@repo/ui/web/stands-on";
-import { PaperField } from "../ui/paper-field";
+import { PaperField } from "@repo/ui/web/paper-field";
 import { Row, type RowSize } from "../ui/row";
 import { Symbol } from "@repo/ui/web/symbol";
 import { errorToast } from "../ui/toast";
@@ -250,23 +250,24 @@ export function SavedField({
   return (
     <Field label={label} error={problem}>
       <div className={cn("fr:relative fr:flex fr:items-center", className)}>
-        <TextField
-          ref={input}
-          value={shown}
-          type={type}
-          inputMode={inputMode}
-          maxLength={maxLength}
-          placeholder={placeholder}
-          disabled={disabled}
-          onChange={(event) => {
-            const next = event.target.value;
-            if (accept && !accept(next)) return;
-            change(next);
-          }}
-          onBlur={commit}
-          onKeyDown={onKeyDown}
-          className="fr:pr-10"
-        />
+        <div className="fr:min-w-0 fr:flex-1 fr:[&_input]:pr-10">
+          <TextField
+            ref={input}
+            value={shown}
+            type={type}
+            inputMode={inputMode}
+            maxLength={maxLength}
+            placeholder={placeholder}
+            disabled={disabled}
+            onChange={(event) => {
+              const next = event.target.value;
+              if (accept && !accept(next)) return;
+              change(next);
+            }}
+            onBlur={commit}
+            onKeyDown={onKeyDown}
+          />
+        </div>
         {saved ? <SavedMark className="fr:absolute fr:right-3" /> : null}
       </div>
     </Field>

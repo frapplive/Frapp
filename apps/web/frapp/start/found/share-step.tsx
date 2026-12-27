@@ -5,8 +5,8 @@ import { COPY_STATE_WORDS } from "@repo/hooks/use-copy-state";
 import type { FoundFlow } from "@repo/hooks/use-found-flow";
 import { START_WORDS } from "@repo/validation";
 import { Button } from "@repo/ui/web/button";
-import { Field, TextArea } from "../../ui/field";
-import { growField } from "../../ui/grow-field";
+import { Field, TextArea } from "@repo/ui/web/field";
+import { growField } from "@repo/ui/web/grow-field";
 import { Aside, Stage, useAround } from "../stage";
 import { Later, Says } from "../words";
 import { LinkPicture } from "./link-picture";
@@ -81,7 +81,6 @@ function Message({ flow }: { flow: FoundFlow }) {
     <Field label={START_WORDS.messageLabel}>
       <TextArea
         ref={field}
-        className="fr:max-h-field-area"
         value={flow.message}
         // Its names are all spelled their own way.
         spellCheck={false}

@@ -46,7 +46,7 @@ import { useWindowForm } from "../shell/use-window-form";
 import { ActiveFilterChips, FilterRowsBody } from "../ui/active-filter-chips";
 import { Button } from "@repo/ui/web/button";
 import { EmptyPlace, NothingFound } from "@repo/ui/web/empty-place";
-import { SearchField } from "../ui/field";
+import { SearchField } from "@repo/ui/web/field";
 import { CopyButton } from "../ui/copy-button";
 import { IconButton } from "@repo/ui/web/icon-button";
 import type { MenuEntry } from "../ui/menu";
@@ -515,13 +515,14 @@ function ListBody({
       className="fr:flex fr:flex-col fr:gap-3"
     >
       <div className="fr:flex fr:items-center fr:gap-2.5">
-        <SearchField
-          size="base"
-          value={dir.search.query}
-          onChange={dir.search.setQuery}
-          placeholder={directorySearchWords(dir)}
-          className="fr:min-w-0 fr:flex-1"
-        />
+        <div className="fr:min-w-0 fr:flex-1">
+          <SearchField
+            size="base"
+            value={dir.search.query}
+            onChange={dir.search.setQuery}
+            placeholder={directorySearchWords(dir)}
+          />
+        </div>
         {stacked ? null : sortAndFilter}
       </div>
       {stacked && hasSortOrFilter ? (

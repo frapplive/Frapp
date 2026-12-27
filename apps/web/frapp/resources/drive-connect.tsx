@@ -34,7 +34,7 @@ import {
   type ActionFailure,
   useFailureToast,
 } from "../ui/failure-toast";
-import { Field, TextField } from "../ui/field";
+import { Field, TextField } from "@repo/ui/web/field";
 import { Group, Row } from "../ui/row";
 import { Symbol } from "@repo/ui/web/symbol";
 import { toast } from "../ui/toast";
