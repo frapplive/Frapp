@@ -1,4 +1,6 @@
 import { color, size } from "@repo/theme/phone";
+import { SYMBOL_PATHS } from "@repo/theme/symbol-paths";
+import { SYMBOLS } from "@repo/theme/symbols";
 import { describe, expect, it } from "vitest";
 import {
   draw,
@@ -6,7 +8,7 @@ import {
   partsOnWeb,
   styleOnPhone,
 } from "../../testing/parts";
-import type { SymbolProps } from "./symbol.model";
+import type { SymbolName, SymbolProps } from "./symbol.model";
 import { symbolLook } from "./symbol.look";
 import { Symbol as PhoneSymbol } from "./symbol.phone";
 import { SYMBOL_STATES } from "./symbol.states";
@@ -29,6 +31,25 @@ describe.each(SYMBOL_STATES)("$state", ({ props, across }) => {
     expect(line).toMatch(/^M/);
     expect(phone.findByType("Path" as never).props.d).toBe(line);
   });
+});
+
+it("draws what each name means, as a line in the color it is given", () => {
+  for (const [name, icon] of Object.entries(SYMBOLS)) {
+    const props = { name: name as SymbolName };
+    const web = draw(WebSymbol, { ...props, className: "fr:text-ok" });
+    expect(web.findByType("path").props.d, name).toBe(SYMBOL_PATHS[icon]);
+    expect(web.findByType("svg").props, name).toMatchObject({
+      stroke: "currentColor",
+      strokeWidth: 2,
+      className: "ui-symbol-frame fr:text-ok",
+    });
+    const phone = draw(PhoneSymbol, { ...props, tint: color.ok });
+    expect(phone.findByType("Path" as never).props, name).toMatchObject({
+      d: SYMBOL_PATHS[icon],
+      stroke: color.ok,
+      strokeWidth: 2,
+    });
+  }
 });
 
 it("fills a kept favorite, and an answer given, in its color", () => {

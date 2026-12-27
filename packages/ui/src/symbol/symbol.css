@@ -1,7 +1,6 @@
 /* GENERATED from symbol.look.ts. Don't edit: npm run looks:write -w packages/ui */
 @layer components {
   .ui-symbol-frame {
-    position: relative;
     display: flex;
     flex-direction: column;
     flex-shrink: 0;

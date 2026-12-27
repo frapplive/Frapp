@@ -1,7 +1,6 @@
 /* GENERATED from progress.look.ts. Don't edit: npm run looks:write -w packages/ui */
 @layer components {
   .ui-progress-bar {
-    position: relative;
     display: flex;
     flex-direction: column;
     flex-shrink: 0;
@@ -16,7 +15,6 @@
     background-color: var(--fr-color-fill-active);
   }
   .ui-progress-fill {
-    position: relative;
     display: flex;
     flex-direction: column;
     flex-shrink: 0;
@@ -40,7 +38,6 @@
     background-color: var(--fr-color-accent-primary);
   }
   .ui-progress-steps {
-    position: relative;
     display: flex;
     flex-direction: column;
     flex-shrink: 0;
@@ -51,7 +48,6 @@
     gap: var(--fr-spacing-1);
   }
   .ui-progress-step {
-    position: relative;
     display: flex;
     flex-direction: column;
     flex-shrink: 0;

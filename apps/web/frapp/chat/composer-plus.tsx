@@ -18,7 +18,6 @@ import { IconButton } from "../ui/icon-button";
 import { Menu, type MenuEntry } from "../ui/menu";
 import { Symbol } from "@repo/ui/web/symbol";
 
-/** The plus's glyph, by the composer's anatomy (#7626). */
 /** The symbol on each of the plus's form rows (R6Composer). */
 const CREATE_ICONS: Record<CreateKind, ReactNode> = {
   poll: <Symbol name="poll" />,

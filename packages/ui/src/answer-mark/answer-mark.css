@@ -1,7 +1,6 @@
 /* GENERATED from answer-mark.look.ts. Don't edit: npm run looks:write -w packages/ui */
 @layer components {
   .ui-answer-mark-round {
-    position: relative;
     display: flex;
     flex-direction: column;
     flex-shrink: 0;
@@ -28,7 +27,6 @@
     opacity: var(--fr-opacity-disabled);
   }
   .ui-answer-mark-glyph {
-    position: relative;
     display: flex;
     flex-direction: column;
     flex-shrink: 0;

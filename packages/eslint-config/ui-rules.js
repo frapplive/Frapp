@@ -638,7 +638,8 @@ const newTreeWebRules = {
   // so the new tree's config drops that one and takes this in its place.
   moreMenu: [
     {
-      selector: webUiRules.moreMenu[0].selector,
+      selector:
+        "JSXOpeningElement[name.name='Symbol'] > JSXAttribute[name.name='name'] Literal[value='more']",
       message:
         "One action menu. In the new tree a row's or a header's ⋯ is MoreMenu from @/frapp/ui/menu, and right click is ContextMenu from the same file with the same entries, so both always show the same list.",
     },

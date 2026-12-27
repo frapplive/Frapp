@@ -618,7 +618,7 @@ test("web new tree: only the menu's own file draws a ⋯, and the message names 
   const MORE = "MoreMenu from @/frapp/ui/menu";
   const LEGACY_MORE = "@/components/shared/row-menu";
   const code =
-    'import { Ellipsis } from "lucide-react"; export const A = () => <button aria-label="More"><Ellipsis /></button>;';
+    'export const A = ({ on }) => <button aria-label="More"><Symbol name={on ? "settings" : "more"} /></button>;';
   for (const file of NEW_WEB_FILES) {
     const hits = await fenceHits("web", file, code);
     assert.ok(

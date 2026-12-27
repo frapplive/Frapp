@@ -1,7 +1,6 @@
 /* GENERATED from choice-mark.look.ts. Don't edit: npm run looks:write -w packages/ui */
 @layer components {
   .ui-choice-mark-frame {
-    position: relative;
     display: flex;
     flex-direction: column;
     flex-shrink: 0;

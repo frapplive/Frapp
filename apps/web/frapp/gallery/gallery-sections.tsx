@@ -550,6 +550,10 @@ function CornerButton() {
   );
 }
 
+const ticketMenu: MenuEntry[] = [
+  { label: "Edit", icon: <Symbol name="edit" />, onSelect: noop },
+];
+
 /** An event opened: its ticket, in every state. */
 function EventTickets() {
   return (
@@ -561,11 +565,7 @@ function EventTickets() {
               {...drawn.props}
               menu={
                 drawn.props.menu && (
-                  <Symbol
-                    name="more"
-                    size="regular"
-                    className="fr:text-paper-ink"
-                  />
+                  <MoreMenu size="small" label="More" entries={ticketMenu} />
                 )
               }
             />

@@ -1,7 +1,6 @@
 /* GENERATED from spinner.look.ts. Don't edit: npm run looks:write -w packages/ui */
 @layer components {
   .ui-spinner-frame {
-    position: relative;
     display: flex;
     flex-direction: column;
     flex-shrink: 0;

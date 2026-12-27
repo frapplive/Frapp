@@ -1,7 +1,6 @@
 /* GENERATED from density-picture.look.ts. Don't edit: npm run looks:write -w packages/ui */
 @layer components {
   .ui-density-picture-page {
-    position: relative;
     display: flex;
     flex-direction: column;
     flex-shrink: 0;
@@ -17,7 +16,6 @@
     background-color: var(--fr-color-ground);
   }
   .ui-density-picture-pane {
-    position: relative;
     display: flex;
     flex-direction: column;
     flex-shrink: 0;
@@ -34,7 +32,6 @@
     background-color: var(--fr-color-raised);
   }
   .ui-density-picture-row {
-    position: relative;
     display: flex;
     flex-direction: column;
     flex-shrink: 0;
@@ -46,7 +43,6 @@
     gap: var(--fr-spacing-1_5);
   }
   .ui-density-picture-face {
-    position: relative;
     display: flex;
     flex-direction: column;
     flex-shrink: 0;
@@ -59,7 +55,6 @@
     background-color: var(--fr-color-fill-active);
   }
   .ui-density-picture-lines {
-    position: relative;
     display: flex;
     flex-direction: column;
     flex-shrink: 0;
@@ -70,7 +65,6 @@
     gap: var(--fr-spacing-1);
   }
   .ui-density-picture-line {
-    position: relative;
     display: flex;
     flex-direction: column;
     flex-shrink: 0;

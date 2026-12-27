@@ -1,7 +1,6 @@
 /* GENERATED from note.look.ts. Don't edit: npm run looks:write -w packages/ui */
 @layer components {
   .ui-note-frame {
-    position: relative;
     display: flex;
     flex-direction: column;
     flex-shrink: 0;
@@ -14,7 +13,6 @@
     gap: var(--fr-spacing-3);
   }
   .ui-note-main {
-    position: relative;
     display: flex;
     flex-direction: column;
     flex-shrink: 0;
@@ -25,7 +23,6 @@
     gap: var(--fr-spacing-0_5);
   }
   .ui-note-head {
-    position: relative;
     display: flex;
     flex-direction: column;
     flex-shrink: 0;
@@ -39,7 +36,6 @@
     gap: var(--fr-spacing-2);
   }
   .ui-note-name {
-    position: relative;
     margin: 0;
     flex-shrink: 0;
     min-width: 0;
@@ -53,7 +49,6 @@
     color: var(--fr-color-text);
   }
   .ui-note-day {
-    position: relative;
     margin: 0;
     flex-shrink: 0;
     min-width: 0;
@@ -69,7 +64,6 @@
     color: var(--fr-color-paper-ink-light);
   }
   .ui-note-words {
-    position: relative;
     margin: 0;
     flex-shrink: 0;
     min-width: 0;
@@ -82,7 +76,6 @@
     color: var(--fr-color-text);
   }
   .ui-note-menu {
-    position: relative;
     display: flex;
     flex-direction: column;
     flex-shrink: 0;
