@@ -52,7 +52,10 @@ import { trustedArtifact } from "./lib/trusted-artifact.mjs";
 // Linux (#6550) is an AppImage. Nothing signs one: no store or system checks
 // a Linux app's publisher, so its leg packages and publishes with no secret.
 export const OSES = ["mac", "windows", "linux"];
-export const RUNNERS = { mac: "macos-latest", windows: "windows-latest", linux: "ubuntu-latest" };
+// An Intel Mac, though the app is for both kinds: `macos-latest` is an Apple silicon one, and GitHub runs
+// short of those (#9258). It drops a job it has no machine for after 15 minutes: 39 of our 152 from
+// 2026-12-25 to 12-27. desktop-build.yml packages on the same machines, so a pull request tries them.
+export const RUNNERS = { mac: "macos-26-intel", windows: "windows-latest", linux: "ubuntu-latest" };
 const SHA = /^[0-9a-f]{40}$/;
 
 export const signedName = (os, fingerprint) => `desktop-production-signed-${os}-${fingerprint}`;
