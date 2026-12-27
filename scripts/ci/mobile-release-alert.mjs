@@ -60,7 +60,7 @@ import {
 import { requireEnv } from "./lib/env.mjs";
 import { ghRequest } from "./lib/github.mjs";
 import { isInvokedDirectly } from "./lib/invoked-directly.mjs";
-import { MACHINE_WAIT_HOURS, automaticReleases, neverStarted, withinWait } from "./lib/lost-machine.mjs";
+import { automaticReleases, neverStarted, waitingForMachine } from "./lib/lost-machine.mjs";
 
 const MOBILE_DOC = "frapp-internal/releases/store-build-needs.mdx";
 
@@ -129,9 +129,8 @@ export const DESKTOP_RELEASE_CONFIG = {
   // A machine GitHub didn't have is a wait, for a day.
   waitsForMachine: true,
   howToFix:
-    `A job that never started had no machine from GitHub, and nothing has been signed for ${MACHINE_WAIT_HOURS} hours: choose ` +
-    `"Re-run failed jobs" on the run, and if that finds none either, give that OS another machine in \`RUNNERS\` ` +
-    `(\`scripts/ci/plan-desktop-release.mjs\`). Otherwise open ` +
+    `A job that never started had no machine from GitHub, and the next merge signs what is missing. If it keeps ` +
+    `happening, give that OS another machine in \`RUNNERS\` (\`scripts/ci/plan-desktop-release.mjs\`). Otherwise open ` +
     `the failed step's log from the run link and re-run the run: a re-run of one commit keeps its ` +
     `version, and a channel is always given the version's kept feed, so its checksums match the bucket's files. A Windows sign-in error is ` +
     `usually an expired \`AZURE_CLIENT_SECRET\`; a Mac signing error, the Developer ID certificate (${DESKTOP_SETUP_DOC} § 2. Signing secrets).`,
@@ -301,14 +300,14 @@ function defaultWriteSummary(markdown) {
   if (path) appendFileSync(path, `${markdown}\n`);
 }
 
-/** Whether an automatic run failed only for want of a machine, and the wait isn't over. Unknown reads as no: the alert goes out. */
-async function waitsForMachine({ config, build, failedSteps, token, repo, runId, fetchImpl, now, logger }) {
-  if (!config.waitsForMachine || build !== "auto") return false;
-  if (failedSteps.length === 0 || !failedSteps.every((job) => job.neverStarted)) return false;
+/** Whether this automatic run lacked only a machine, and the wait isn't over. Unknown reads as no: the alert goes out. */
+async function waitsForMachine({ config, build, token, repo, runId, fetchImpl, now, logger }) {
+  if (!config.waitsForMachine || build !== "auto" || !runId) return false;
   try {
-    return withinWait(await automaticReleases({ repo, token, fetchImpl }), { runId, now });
+    const runs = await automaticReleases({ repo, token, fetchImpl });
+    return (await waitingForMachine({ runs, runId, repo, token, fetchImpl, now })) !== null;
   } catch (error) {
-    logger.log?.(`::warning::Can't tell how long the machine has been missing: ${error.message}.`);
+    logger.log?.(`::warning::Can't tell whether this run lacked only a machine: ${error.message}.`);
     return false;
   }
 }
@@ -334,10 +333,9 @@ export async function runAlert({
   const classified = classify(config, needs, build, held);
   let { verdict } = classified;
   let alert = { action: "none", issueNumber: null };
-  const failedSteps = verdict === "failed" ? await readFailedSteps({ token, repo, runId, attempt, fetchImpl }) : [];
-  if (await waitsForMachine({ config, build, failedSteps, token, repo, runId, fetchImpl, now, logger })) {
+  if (verdict === "failed" && (await waitsForMachine({ config, build, token, repo, runId, fetchImpl, now, logger }))) {
     verdict = "waiting";
-    logger.log?.(`::warning::GitHub had no machine for ${failedSteps.map((job) => job.name).join(", ")}. The next merge signs what is missing.`);
+    logger.log?.(`::warning::GitHub had no machine for ${classified.failed.join(", ")}. The next merge signs what is missing.`);
   }
 
   if (verdict === "recovered") {
@@ -361,6 +359,7 @@ export async function runAlert({
       // One email per change in what fails, not one per merge.
       alert = { action: "unchanged", issueNumber: open.number };
     } else {
+      const failedSteps = await readFailedSteps({ token, repo, runId, attempt, fetchImpl });
       const details = { failedSteps, sha, runtime, runUrl };
       alert = await raiseAlert({
         token,
