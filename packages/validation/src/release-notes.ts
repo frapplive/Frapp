@@ -71,6 +71,7 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
       "Resources is one page now: your last meeting, your classes in Backwork and every file.",
       "A meeting's minutes are one page now: what happened, what's yours, what's next and what was decided.",
       "Recruitment's sign-up code can fill the screen or print as a page, with your chapter's photo in it.",
+      "In Recruitment, each prospect shows how far they've come, what members say, and what has happened.",
     ],
     phone: [
       "Settings pages like Event types and Start a new semester no longer run to the edge of your phone's screen.",
