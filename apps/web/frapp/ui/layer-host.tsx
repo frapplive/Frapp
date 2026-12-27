@@ -2,6 +2,7 @@
 
 import { createContext, useContext, useState, type ReactNode } from "react";
 import { OnHouseProvider } from "./on-house";
+import { OnPlateProvider } from "./on-plate";
 
 /**
  * Where every floating layer mounts (a menu, a popover, a picker, a dialog, a
@@ -57,12 +58,15 @@ const OverDialogContext = createContext(false);
 
 /**
  * Wraps a dialog's content: the floats opened inside it draw above it, and
- * its controls stand on it, not on a house behind the page (`on-house.ts`).
+ * its controls stand on it, not on a house or a plate
+ * behind it (`on-house.ts`, `on-plate.ts`).
  */
 export function FloatsOverDialog({ children }: { children: ReactNode }) {
   return (
     <OverDialogContext value={true}>
-      <OnHouseProvider value={false}>{children}</OnHouseProvider>
+      <OnHouseProvider value={false}>
+        <OnPlateProvider value={null}>{children}</OnPlateProvider>
+      </OnHouseProvider>
     </OverDialogContext>
   );
 }

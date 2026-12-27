@@ -61,6 +61,11 @@ import {
   taskStepStates,
   writtenTaskStates,
 } from "@repo/ui/states/task-card";
+import {
+  plateAddressStates,
+  plateStates,
+  smallPlateStates,
+} from "@repo/ui/states/plate";
 import { ticketStates } from "@repo/ui/states/ticket";
 import { wallDayStates } from "@repo/ui/states/wall";
 import { AnswerPills } from "../ui/answer-pills";
@@ -81,6 +86,7 @@ import { useFloatingBarRoom } from "../ui/bar-foot";
 import { Header } from "../ui/header";
 import { LongPress, type MenuEntry, MoreMenu } from "../ui/menu";
 import { MultiPicker, Picker } from "../ui/picker";
+import { Plate, PlateAddress, PlateRow, SmallPlate } from "../ui/plate";
 import { ProgressBar } from "../ui/progress";
 import { Group, RadioGroup, RadioRow, Row } from "../ui/row";
 import { LinkButton, SectionHeader } from "../ui/section-header";
@@ -137,6 +143,107 @@ const VOTERS = [
   { role: "New Member", people: 12 },
   { role: "Alumni", people: 31 },
 ] as const;
+
+/** The colors its states are drawn in: a bright one, a dark one, and none of its own. */
+const PLATE_COLOURS = [
+  ...new Set(Object.values(plateStates).map(({ props }) => props.color)),
+];
+
+function Plates() {
+  const [on, setOn] = useState(true);
+  const [role, setRole] = useState("new");
+  // The samples' leads and ends are words, which the phone puts in a `Text`.
+  const words = (said: unknown) =>
+    typeof said === "string" ? <Text>{said}</Text> : null;
+  return (
+    <Stack>
+      {Object.entries(plateStates).map(
+        ([
+          state,
+          {
+            props: { lead, end, ...plate },
+            rows,
+          },
+        ]) => (
+          <View key={state} style={styles.ticket}>
+            <Plate {...plate} lead={words(lead)} end={words(end)}>
+              {rows.map(({ children, ...row }) => (
+                <PlateRow key={row.label} {...row}>
+                  {words(children)}
+                </PlateRow>
+              ))}
+            </Plate>
+            <Note>{state}</Note>
+          </View>
+        ),
+      )}
+      {PLATE_COLOURS.map((colour) => (
+        <View key={colour} style={styles.ticket}>
+          <Plate
+            color={colour}
+            name="Join link"
+            end={
+              <Switch
+                label={`Join link on ${colour}`}
+                track="gallery: plate"
+                checked={on}
+                onCheckedChange={setOn}
+              />
+            }
+          >
+            {Object.entries(plateAddressStates).map(
+              ([
+                state,
+                {
+                  props: { end, ...address },
+                },
+              ]) => (
+                <PlateAddress key={state} {...address} end={words(end)} />
+              ),
+            )}
+            <PlateRow label="They join as">
+              <Picker<string>
+                size="small"
+                label="They join as"
+                value={role}
+                options={[
+                  { value: "new", label: "New Member" },
+                  { value: "alum", label: "Alumni" },
+                ]}
+                onChange={setRole}
+              />
+            </PlateRow>
+            <PlateRow label="Ends on its own">
+              <Switch
+                label={`Ends on its own on ${colour}`}
+                track="gallery: plate ends"
+                checked={!on}
+                onCheckedChange={(off) => setOn(!off)}
+              />
+            </PlateRow>
+            <PlateRow label="School">
+              <LockedValue>Westfield University</LockedValue>
+            </PlateRow>
+          </Plate>
+          <Note>{`controls on ${colour}`}</Note>
+        </View>
+      ))}
+      {Object.entries(smallPlateStates).map(
+        ([
+          state,
+          {
+            props: { lead, end, ...plate },
+          },
+        ]) => (
+          <View key={state} style={styles.ticket}>
+            <SmallPlate {...plate} lead={words(lead)} end={words(end)} />
+            <Note>{state}</Note>
+          </View>
+        ),
+      )}
+    </Stack>
+  );
+}
 
 /** Samples of how far along something is. */
 const PROGRESS = { some: 0.6, then: { share: 0.2, fill: color.warn } };
@@ -877,6 +984,9 @@ export function Lists({ say }: { say: Say }) {
             </View>
           ))}
         </Stack>
+      </Section>
+      <Section title="Plate">
+        <Plates />
       </Section>
       <Section title="Section header">
         <SectionHeader

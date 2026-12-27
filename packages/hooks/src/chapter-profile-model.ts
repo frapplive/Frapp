@@ -276,15 +276,17 @@ export function useAccentPicker({
   const shown = picking ?? settings.accent;
   const refuseOffline = chapterProfileOfflineRefusal(isOffline, say);
   const { organization, more } = accentSwatchGroups(settings.orgName);
-  const groups: { title: string; swatches: readonly AccentSwatch[] }[] = [
-    ...(organization.length > 0
-      ? [{ title: WORDS.organization, swatches: organization }]
-      : []),
-    {
-      title: organization.length > 0 ? WORDS.moreColors : WORDS.colors,
-      swatches: more,
-    },
-  ];
+  const groups: { title: string | null; swatches: readonly AccentSwatch[] }[] =
+    [
+      ...(organization.length > 0
+        ? [{ title: WORDS.organization, swatches: organization }]
+        : []),
+      {
+        // On its own under a head that says Color, it needs no name.
+        title: organization.length > 0 ? WORDS.moreColors : null,
+        swatches: more,
+      },
+    ];
   const named = groups
     .flatMap((entry) => entry.swatches)
     .find((swatch) => swatch.hex.toUpperCase() === shown.toUpperCase());

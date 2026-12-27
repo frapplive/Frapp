@@ -185,7 +185,7 @@ A section that folds shows a chevron after its name.
 
 ### CopyWordsButton
 
-A copy button with words ("Copy the link"), where the button is still on screen after the press: the invite's link, a join link in Settings.
+A copy button with words ("Copy the link"), where the button is still on screen after the press: the invite's link.
 The button itself says how the copy went, with no toast: **Copied** with a check for two seconds, or **Couldn't copy** in red until it is pressed again (#8554). It keeps the width of its own words meanwhile, so nothing beside it moves. A press that makes a link copies it too, on the same button (`useInviteLink`). Making a link turns off the role's link before it, so the button waits until the links are read, and offers **Try again** when they can't be.
 On web the copy starts inside the press and the clipboard waits for the link, since Safari refuses one that starts after a request answers.
 A copy from a menu keeps its toast, since the menu closes on the press. `CopyButton` is the icon alone, beside a value that shows or as a header's one button; it turns into the check, and a refusal is a toast, since an icon has no room for the words.
@@ -231,6 +231,7 @@ On web it shows under the pointer and on keyboard focus, and a control can also 
 - The whole row opens its thing. It keeps at most the one action done most, in the trailing slot.
 - Unread is bold and white, read is grey.
 - The title and the meta line each stay on one line and truncate. A row with `wrap`, such as a settings row, gives each up to two.
+- What a row's thing is set to ("Fall 2026", a count) is at its end, before the arrow: `value` on the phone, a `RowValue` on web's settings. It is never the line under the title.
 - A row is never wrapped in a card; a `Group` is the edge around a set of rows.
 - A row with a menu opens it by right click or long press. On the phone, `more` also draws its "..." at the row's end, opening the same menu, so a person can see the menu is there; Resources' files and folders and Frapp Intelligence's All threads carry it (#7900).
 - A `Group` with `look="bare"` has no edge: its rows sit on the screen's background, unruled, and a pressed or current row fills a rounded patch of its own.
@@ -486,6 +487,17 @@ Who someone is, on a card in their own color: `NameCard` in [`packages/ui/src/na
 Under the card: on your Profile, `Figures` ([`packages/ui/src/figures`](../../../packages/ui/src/figures)), one box of up to three numbers that each open their page. Then `Fact` ([`packages/ui/src/fact`](../../../packages/ui/src/fact)), a label and its value, whose press each app's `FactRow` gives it. Nothing on a fact says "edit", though pressing one of your own does; an arrow means it opens a page.
 
 `Person` ([`packages/ui/src/person`](../../../packages/ui/src/person)) is someone in a row of them, a face over a first name and a line: the officers atop the Directory, over the list of everyone else. Someone an officer still has to see to wears the yellow clock on their face, as their row would.
+
+### Plate
+
+Something officers set up, on a card in its own color: `Plate` in [`packages/ui/src/plate`](../../../packages/ui/src/plate), drawn from one look on web and the phone ([#9150](https://github.com/frapplive/Frapp/issues/9150); Paul, 2026-12-27). It is an event's ticket without the line to tear along: a bright end with the name, over what is set about it on the same color in the dark, a `PlateRow` each. Chapter profile is one, and a council's; so is the join link while it is on, and a semester being ended.
+
+- It takes any color, a chapter's or a role's, and keeps to it as nearly as words on it can be read (`plateOf` in `@repo/theme/paper`). What has no color of its own is `UNCOLORED`.
+- What can be changed is changed where it stands: a name is typed over on its line (`SavedOnPlate`), a color is picked beside its pill, and a switch or a pick stands at its row's end. A `Picker`, a `Switch` and a `LockedValue` take the plate's ink by themselves (`frapp/ui/on-plate.ts` on both apps), so a screen puts them on it as they are.
+- For whoever can't change it, each value is a fact with its lock, and the name loses its line.
+- One plate leads a page, and the rest of the page is rows. A page of settings with no one thing to it has none.
+- `PlateAddress` is an address set in it to be copied, cut short where it is long, with how long it works under it.
+- `SmallPlate` is the plate as one line of a list, which opens it: the chapter, at the top of the phone's Chapter settings.
 
 ### MessageCard
 

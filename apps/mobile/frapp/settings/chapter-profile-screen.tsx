@@ -2,63 +2,39 @@ import { StyleSheet, View } from "react-native";
 import {
   CHAPTER_PROFILE_VIEW_TITLES,
   CHAPTER_PROFILE_WORDS as WORDS,
-  accentColorName,
   chapterProfileView,
   chatBackgroundValue,
+  opensColor,
   useChapterChatBackground,
   useChapterProfileSettings,
-  useUpdateChapter,
   type ChapterProfileSettings,
   type ChapterProfileView,
   type SettingsPageView,
 } from "@repo/hooks";
-import { settingTestId } from "@repo/hooks/settings-search";
-import {
-  chapterAboutRows,
-  chapterProfileFieldSave,
-} from "@repo/hooks/chapter-profile-model";
-import {
-  chapterMarkValue,
-  type ChapterProfileFields,
-} from "@repo/hooks/chapter-tab";
-import {
-  CHAPTER_NAME_MAX_LENGTH,
-  CHAPTER_UNIVERSITY_MAX_LENGTH,
-} from "@repo/validation";
-import { useConnection } from "@/lib/connection/use-connection";
+import { chapterAboutRows } from "@repo/hooks/chapter-profile-model";
 import { settingsPageRoute } from "../shell/places";
 import { useShellNav } from "../shell/use-shell-nav";
-import { ChapterMark } from "../shell/chapter-mark";
-import { color, radius, size, space } from "@repo/theme/phone";
+import { space } from "@repo/theme/phone";
 import { Header } from "../ui/header";
 import { Group, Row } from "../ui/row";
 import { Screen } from "../ui/screen";
-import { SectionHeader } from "../ui/section-header";
-import { ErrorCard, Skeleton, SkeletonLine } from "../ui/states";
-import { Symbol } from "../ui/symbol";
+import { ErrorCard, Skeleton, SkeletonTicket } from "../ui/states";
 import {
   IdentityScreen,
   TypeScreen,
   VocabularyScreen,
 } from "./chapter-profile-about";
 import { CouncilMatches } from "./council-matches";
-import { ConfigGate, ReadOnlyLine } from "./chapter-profile-field";
-import { SavedField } from "./saved-field";
-import {
-  AccentScreen,
-  BackgroundScreen,
-  MarkScreen,
-} from "./chapter-profile-look";
+import { ConfigGate } from "./chapter-profile-field";
+import { BackgroundScreen, MarkScreen } from "./chapter-profile-look";
+import { ProfilePlate } from "./profile-plate";
 import { SETTINGS_LIST_TITLES } from "./settings-list";
 
 /**
- * Settings › Chapter › Chapter profile on the phone (3F4, #7446;
- * R15Settings), mirroring web's page
- * (`apps/web/frapp/settings/chapter-profile-page.tsx`): the same fields,
- * rows, words and order. Name, University and Donation link save when left;
- * each Look and About the chapter row opens its own screen, pushed with
- * `settingsPageRoute(…, { view })`, as iOS Settings pushes its pages.
- * Birthday posts lives on Chapter › Chat, not here.
+ * Settings › Chapter › Chapter profile on the phone: the chapter's own card
+ * (`./profile-plate`), then a row for each thing with a page of its own,
+ * pushed with `settingsPageRoute(…, { view })`. The same rows, words and
+ * order as web's (`apps/web/frapp/settings/chapter-profile-page.tsx`).
  */
 export function ChapterProfilePageScreen({
   view,
@@ -75,7 +51,6 @@ export function ChapterProfilePageScreen({
     return (
       <Screen
         bar={{ backTo: WORDS.title }}
-
         header={<Header title={CHAPTER_PROFILE_VIEW_TITLES[opened]} />}
       >
         <View style={styles.groups}>
@@ -87,10 +62,9 @@ export function ChapterProfilePageScreen({
   return (
     <Screen
       bar={{ backTo: straight ? undefined : SETTINGS_LIST_TITLES.chapter }}
-
       header={<Header title={WORDS.title} />}
     >
-      <Overview settings={settings} />
+      <Overview settings={settings} colorOpen={opensColor(view)} />
     </Screen>
   );
 }
@@ -105,8 +79,6 @@ function ViewBody({
   switch (view) {
     case "mark":
       return <MarkScreen settings={settings} />;
-    case "accent":
-      return <AccentScreen settings={settings} />;
     case "background":
       return <BackgroundScreen settings={settings} />;
     case "identity":
@@ -124,10 +96,16 @@ function ViewBody({
   }
 }
 
-const opens = <Symbol name="open" size="small" tint={color.textFaint} />;
-
-function Overview({ settings }: { settings: ChapterProfileSettings }) {
-  const { chapterQuery, profile } = settings;
+function Overview({
+  settings,
+  colorOpen,
+}: {
+  settings: ChapterProfileSettings;
+  colorOpen: boolean;
+}) {
+  const { chapterQuery, configQuery, profile } = settings;
+  const open = useShellNav();
+  const background = useChapterChatBackground();
   if (!profile) {
     return chapterQuery.isError ? (
       <ErrorCard
@@ -138,173 +116,46 @@ function Overview({ settings }: { settings: ChapterProfileSettings }) {
       />
     ) : (
       <Skeleton label={WORDS.title}>
-        <View style={styles.groups}>
-          <SkeletonLine width="long" />
-          <SkeletonLine width="long" />
-          <SkeletonLine width="long" />
-        </View>
+        <SkeletonTicket next />
       </Skeleton>
     );
   }
+  const openView = (view: ChapterProfileView) =>
+    open(settingsPageRoute({ id: "chapter-profile" }, { view }));
+  const row = (view: ChapterProfileView, value: string | null) => (
+    <Row
+      key={view}
+      size="base"
+      // Its name wraps before a long value takes its room.
+      wrap
+      title={CHAPTER_PROFILE_VIEW_TITLES[view]}
+      value={value ?? ""}
+      onOpen={() => openView(view)}
+    />
+  );
   return (
     <View style={styles.groups}>
-      {settings.canEditProfile ? null : <ReadOnlyLine />}
-      <ProfileFields settings={settings} profile={profile} />
-      <View>
-        <SectionHeader title={WORDS.look} />
-        <LookRows settings={settings} />
-      </View>
-      <View>
-        <SectionHeader title={WORDS.about} />
-        <ConfigGate settings={settings}>
-          <AboutRows settings={settings} />
-        </ConfigGate>
-      </View>
+      <ProfilePlate
+        settings={settings}
+        profile={profile}
+        colorOpen={colorOpen}
+        onMark={() => openView("mark")}
+      />
+      <Group>
+        {row("background", chatBackgroundValue(background.data?.background))}
+        {configQuery.data
+          ? chapterAboutRows(settings).map(({ view, value }) =>
+              row(view, value),
+            )
+          : null}
+      </Group>
+      {configQuery.data ? null : (
+        <ConfigGate settings={settings}>{null}</ConfigGate>
+      )}
     </View>
-  );
-}
-
-/** Web's `ProfileFields`: each saved on its own with only what changed. */
-function ProfileFields({
-  settings,
-  profile,
-}: {
-  settings: ChapterProfileSettings;
-  profile: ChapterProfileFields;
-}) {
-  const update = useUpdateChapter();
-  const { isOffline } = useConnection();
-  const disabled = isOffline;
-  const locked = !settings.canEditProfile;
-  const save = chapterProfileFieldSave(profile, update);
-  return (
-    <View style={styles.fields}>
-      <View testID={settingTestId("chapter-name")}>
-        <SavedField
-          label={WORDS.name}
-          value={profile.name}
-          maxLength={CHAPTER_NAME_MAX_LENGTH}
-          disabled={disabled}
-          locked={locked}
-          onSave={save("name")}
-        />
-      </View>
-      <View testID={settingTestId("university")}>
-        <SavedField
-          label={WORDS.university}
-          value={profile.university}
-          maxLength={CHAPTER_UNIVERSITY_MAX_LENGTH}
-          disabled={disabled}
-          locked={locked}
-          onSave={save("university")}
-        />
-      </View>
-      <View testID={settingTestId("donation-link")}>
-        <SavedField
-          label={WORDS.donationLink}
-          value={profile.donation_url}
-          keyboardType="url"
-          placeholder={WORDS.donationPlaceholder}
-          disabled={disabled}
-          locked={locked}
-          onSave={save("donation_url")}
-        />
-      </View>
-    </View>
-  );
-}
-
-function useOpenView(): (view: ChapterProfileView) => void {
-  const open = useShellNav();
-  return (view) => open(settingsPageRoute({ id: "chapter-profile" }, { view }));
-}
-
-function LookRows({ settings }: { settings: ChapterProfileSettings }) {
-  const openView = useOpenView();
-  const background = useChapterChatBackground();
-  const config = settings.configQuery.data;
-  // The mark draws through `chapterMarkFor`, which keeps an organization's
-  // hidden letters out (FIJI).
-  const branding = settings.branding;
-  return (
-    <Group>
-      <Row
-        size="compact"
-        title={WORDS.mark}
-        label={
-          config
-            ? `${WORDS.mark}, ${chapterMarkValue({
-                logoUrl: settings.logoUrl,
-                branding: settings.branding,
-                name: settings.name,
-              })}`
-            : undefined
-        }
-        trailing={
-          <View style={styles.trailing}>
-            {config ? (
-              <ChapterMark
-                name={settings.name}
-                logoUrl={settings.logoUrl}
-                branding={branding}
-              />
-            ) : null}
-            {opens}
-          </View>
-        }
-        onOpen={() => openView("mark")}
-      />
-      <Row
-        size="compact"
-        title={WORDS.accent}
-        meta={accentColorName(settings.accent, settings.orgName)}
-        trailing={
-          <View style={styles.trailing}>
-            <View
-              style={[styles.swatch, { backgroundColor: settings.accent }]}
-            />
-            {opens}
-          </View>
-        }
-        onOpen={() => openView("accent")}
-      />
-      <Row
-        size="compact"
-        title={WORDS.background}
-        meta={chatBackgroundValue(background.data?.background) ?? undefined}
-        trailing={opens}
-        onOpen={() => openView("background")}
-      />
-    </Group>
-  );
-}
-
-function AboutRows({ settings }: { settings: ChapterProfileSettings }) {
-  const openView = useOpenView();
-  const rows = chapterAboutRows(settings);
-  return (
-    <Group>
-      {rows.map((row) => (
-        <Row
-          key={row.view}
-          size="compact"
-          title={CHAPTER_PROFILE_VIEW_TITLES[row.view]}
-          meta={row.value}
-          trailing={opens}
-          onOpen={() => openView(row.view)}
-        />
-      ))}
-    </Group>
   );
 }
 
 const styles = StyleSheet.create({
   groups: { gap: space[4] },
-  fields: { gap: space[3] },
-  trailing: { flexDirection: "row", alignItems: "center", gap: space[2] },
-  swatch: {
-    width: size.iconSmall,
-    height: size.iconSmall,
-    borderRadius: radius.mark,
-  },
 });

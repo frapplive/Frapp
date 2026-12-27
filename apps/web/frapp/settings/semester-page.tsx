@@ -17,13 +17,14 @@ import {
   can,
   canAll,
 } from "@repo/validation";
+import { UNCOLORED } from "@repo/theme/paper";
 import { usePaidWriteHold } from "../chat/chapter-modules";
 import { Button } from "../ui/button";
-import { Chip } from "../ui/chip";
 import { DateField } from "../ui/date-field";
 import { Dialog } from "../ui/dialog";
 import { EmptyPlace } from "../ui/empty-place";
-import { Field, TextField } from "../ui/field";
+import { PaperField } from "../ui/paper-field";
+import { Plate, PlateRow } from "../ui/plate";
 import { Group, Row } from "../ui/row";
 import { LinkButton, SectionHeader } from "../ui/section-header";
 import { ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
@@ -33,17 +34,15 @@ import { tellAs } from "../ui/toast";
 import { RowValue } from "./notifications-page";
 
 /**
- * Settings › Semester in the new Frapp (3F4, #7446; R15Settings "Semester",
- * "Starting a new semester" and "An unsaved change"): which semester this
- * is, the row that starts a new one, and the archived semesters with their
- * dates. Start a new semester opens inside the window, and what is typed
- * there is kept when the officer goes back (`useSemesterDraft` in
- * `@repo/hooks`, which says what keeps it and what clears it); its row then
- * says Draft.
+ * Settings › Semester: since when this one runs, with the button that ends
+ * it, and the ones archived with their dates. New semester opens its form
+ * inside the window, and what is typed there is kept when the officer goes
+ * back (`useSemesterDraft` in `@repo/hooks`, which says what keeps it and
+ * what clears it); the button then says Open draft.
  *
  * Who sees what follows the API (`SemesterRolloverController`): the list is
- * `GET /v1/semesters` (`members:view`); the Start row, its page and its
- * button take `SEMESTER_ROLLOVER_PERMISSIONS`, and the button waits while
+ * `GET /v1/semesters` (`members:view`); the button and its form
+ * take `SEMESTER_ROLLOVER_PERMISSIONS`, and Start waits while
  * the chapter is chat only (`paidWriteHold`). The promotion switch takes `roles:manage`, which the
  * promotion path enforces.
  *
@@ -98,24 +97,30 @@ function SemesterOverview({
   onStart: () => void;
 }) {
   const { status, archives: list } = archives;
+  const { started } = useSemesterDraft();
   const { since, opensOn } = semesterRowValues(status, list);
   return (
     <div className="fr:flex fr:flex-col fr:gap-6">
-      <section
-        id="settings-this-semester"
-        className="fr:flex fr:flex-col fr:gap-1"
-      >
-        <SectionHeader title={COPY.thisSemester} />
-        <Group>
-          <Row
-            size="compact"
-            title={COPY.currentRow}
-            trailingGives
-            trailing={since !== null ? <RowValue>{since}</RowValue> : null}
-          />
-          {canStart ? <StartRow opensOn={opensOn} onOpen={onStart} /> : null}
-        </Group>
-      </section>
+      <Group>
+        <Row
+          setting="new-semester"
+          title={COPY.currentRow}
+          meta={since ?? undefined}
+          trailing={
+            canStart ? (
+              <Button
+                variant="main"
+                track="New semester"
+                // A draft opens whenever: only a new one waits for the month.
+                unmet={started ? null : opensOn}
+                onClick={onStart}
+              >
+                {started ? COPY.openDraft : COPY.newShort}
+              </Button>
+            ) : null
+          }
+        />
+      </Group>
       <section
         id="settings-archived-semesters"
         className="fr:flex fr:flex-col fr:gap-1"
@@ -163,41 +168,6 @@ function SemesterOverview({
 }
 
 /**
- * Start a new semester: Draft while it holds something unfinished, else
- * when the month's one new semester is spent, the day it opens again.
- */
-function StartRow({
-  opensOn,
-  onOpen,
-}: {
-  opensOn: string | null;
-  onOpen: () => void;
-}) {
-  const { started } = useSemesterDraft();
-  return (
-    <Row
-      size="compact"
-      setting="new-semester"
-      title={COPY.newRow}
-      onOpen={onOpen}
-      trailing={
-        <>
-          {started ? (
-            <Chip>{SEMESTER_PAGE_WORDS.draft}</Chip>
-          ) : opensOn ? (
-            <RowValue>{opensOn}</RowValue>
-          ) : null}
-          <S.open
-            aria-hidden="true"
-            className="fr:size-icon-small fr:text-text-faint"
-          />
-        </>
-      }
-    />
-  );
-}
-
-/**
  * The new-semester page: the name of the semester ending, its first and
  * last day, the promotion switch, and Start new semester, which asks first.
  * Every keystroke is kept in the draft; Discard draft is the one way out
@@ -228,73 +198,64 @@ function NewSemester({
           {COPY.title}
         </LinkButton>
       </div>
-      <SectionHeader
-        title={COPY.newTitle}
-        action={
-          semester.started ? (
-            <LinkButton onClick={() => semester.setDiscarding(true)}>
-              {SEMESTER_PAGE_WORDS.discardDraft}
-            </LinkButton>
-          ) : null
-        }
-      />
-      <Field label={COPY.nameLabel}>
-        <TextField
-          value={semester.draft.label}
-          placeholder={COPY.namePlaceholder}
-          onChange={(event) => semester.update({ label: event.target.value })}
-        />
-      </Field>
-      <Group>
-        <Row
-          size="compact"
-          title={COPY.firstDay}
-          trailing={
-            <DateField
-              size="chip"
-              label={COPY.firstDay}
-              placeholder={COPY.firstDayPlaceholder}
-              value={semester.form.start || null}
-              max={semester.form.end || undefined}
-              onChange={(day) => semester.update({ start: day })}
-            />
-          }
-        />
-        <Row
-          size="compact"
-          title={COPY.lastDay}
-          trailing={
-            <DateField
-              size="chip"
-              label={COPY.lastDay}
-              placeholder={COPY.lastDayPlaceholder}
-              value={semester.form.end || null}
-              min={semester.form.start || undefined}
-              onChange={(day) => semester.update({ end: day })}
-            />
-          }
-        />
-        {canPromote ? (
-          <Row
-            size="compact"
-            title={COPY.promoteLabel(semester.pledgeTerm)}
-            trailing={
-              <Switch
-                track="semester-page: promote label"
-                label={COPY.promoteLabel(semester.pledgeTerm)}
-                checked={semester.draft.promoteNewMembers}
-                disabled={hold !== null || semester.pending}
-                onCheckedChange={(on) =>
-                  semester.update({ promoteNewMembers: on })
-                }
-              />
-            }
+      <SectionHeader title={COPY.newTitle} />
+      <Plate
+        color={UNCOLORED}
+        over={COPY.ending}
+        writing
+        name={(atClass) => (
+          <PaperField
+            at={atClass}
+            label={COPY.nameLabel}
+            placeholder={COPY.namePlaceholder}
+            value={semester.draft.label}
+            onChange={(label) => semester.update({ label })}
           />
+        )}
+      >
+        <PlateRow label={COPY.firstDay}>
+          <DateField
+            size="small"
+            label={COPY.firstDay}
+            placeholder={COPY.pickDay}
+            value={semester.form.start || null}
+            max={semester.form.end || undefined}
+            onChange={(day) => semester.update({ start: day })}
+          />
+        </PlateRow>
+        <PlateRow label={COPY.lastDay}>
+          <DateField
+            size="small"
+            label={COPY.lastDay}
+            placeholder={COPY.pickDay}
+            value={semester.form.end || null}
+            min={semester.form.start || undefined}
+            onChange={(day) => semester.update({ end: day })}
+          />
+        </PlateRow>
+        {canPromote ? (
+          <PlateRow label={COPY.promoteLabel(semester.pledgeTerm)}>
+            <Switch
+              track="semester-page: promote label"
+              label={COPY.promoteLabel(semester.pledgeTerm)}
+              checked={semester.draft.promoteNewMembers}
+              disabled={hold !== null || semester.pending}
+              onCheckedChange={(on) =>
+                semester.update({ promoteNewMembers: on })
+              }
+            />
+          </PlateRow>
         ) : null}
-      </Group>
-      <div>
+      </Plate>
+      <div className="fr:flex fr:items-center fr:justify-end fr:gap-3">
+        {semester.started ? (
+          <LinkButton onClick={() => semester.setDiscarding(true)}>
+            {SEMESTER_PAGE_WORDS.discardDraft}
+          </LinkButton>
+        ) : null}
         <Button
           variant="main"
+          track="Start new semester"
           unmet={hold ?? semester.form.unmet}
           pending={semester.pending}
           onClick={() => semester.setConfirming(true)}
@@ -317,7 +278,7 @@ function NewSemester({
               {CONTROL_WORDS.cancel}
             </Button>
             <Button variant="main" onClick={semester.start}>
-              {COPY.submit}
+              {COPY.confirm}
             </Button>
           </>
         }

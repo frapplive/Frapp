@@ -5,6 +5,7 @@ import {
   MEMBERS_PAGE_WORDS as WORDS,
   membersPageRows,
   newestPledgeClass,
+  useChapterColor,
   useClassWords,
   useCustomFields,
   useDefaultInviteRole,
@@ -28,14 +29,12 @@ import {
 import { can, mintJoinUrl } from "@repo/validation";
 import { useNetwork } from "@/lib/providers/network-provider";
 import { INVITED_PATH } from "../shell/pages";
-import { Button } from "../ui/button";
-import { useCopying } from "../ui/copy";
-import { CopyWordsButton } from "../ui/copy-button";
-import { Dialog } from "../ui/dialog";
+import { CopyButton } from "../ui/copy-button";
 import { Picker } from "../ui/picker";
+import { Plate, PlateAddress, PlateRow } from "../ui/plate";
 import { Group, Row } from "../ui/row";
 import { SectionHeader } from "../ui/section-header";
-import { ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
+import { ErrorCard, SkeletonRow } from "../ui/states";
 import { Switch } from "../ui/switch";
 import { tellAs } from "../ui/toast";
 import { PledgeClassesView } from "./members-classes";
@@ -43,17 +42,18 @@ import { MemberFieldsView } from "./members-fields";
 import { opens, useRefuseOffline } from "./members-parts";
 import { RowValue } from "./notifications-page";
 import { PageLock } from "./page-lock";
+import { ConfirmDelete } from "./roles-parts";
 
 const say = tellAs("members-page: line");
 
 /**
  * Settings › Chapter › Members and invites in the new Frapp (3F6, #7448;
- * R15Settings). Two groups, as the board draws them. Invites: "Invited,
- * not joined yet" with its count, which opens the Directory's Invited list
- * (Paul's 2:38 PM pick: this page keeps no list of its own); "Join link",
- * On or Off, which opens its switch; and "Role for new invites", picked in
- * place. Members: "Member fields" with its count and the chapter's pledge
- * classes under the newest one's name, each opening as a view of this page
+ * R15Settings). The join link first, a card with its address while it is on
+ * and a switch in the group while it is off; then "Invited" with its count,
+ * which opens the Directory's Invited list (Paul's 2:38 PM pick: this page
+ * keeps no list of its own), and "Role for new invites", picked in place.
+ * Members: "Member fields" with its count and the chapter's pledge classes
+ * under the newest one's name, each opening as a view of this page
  * (`fields`, `classes`), and the switch for members changing their own
  * name. Every row saves at once, and a row the viewer can't
  * change isn't drawn (`membersPageRows`).
@@ -132,13 +132,14 @@ function usePageConfig(rows: MembersPageRows) {
 
 function Invites({ rows }: { rows: MembersPageRows }) {
   const { read, config } = usePageConfig(rows);
+  const link = useJoinLink({ enabled: rows.joinLink });
   if (!rows.invited && !rows.joinLink && !rows.defaultRole) return null;
   return (
-    <section id="settings-invites" className="fr:flex fr:flex-col fr:gap-1">
-      <SectionHeader title={WORDS.invites} />
+    <>
+      {rows.joinLink && link.on ? <JoinLink link={link} /> : null}
       <Group>
+        {rows.joinLink && !link.on ? <JoinRow link={link} /> : null}
         {rows.invited ? <InvitedRow /> : null}
-        {rows.joinLink ? <JoinLinkRow /> : null}
         {rows.defaultRole ? (
           config ? (
             <DefaultRoleRow
@@ -150,6 +151,13 @@ function Invites({ rows }: { rows: MembersPageRows }) {
           )
         ) : null}
       </Group>
+      {rows.joinLink && link.on === null && link.read.isError ? (
+        <ErrorCard
+          title={WORDS.joinLinkLoadFailed}
+          error={link.read.error}
+          onRetry={() => void link.read.refetch()}
+        />
+      ) : null}
       {rows.defaultRole && !config && read.isError ? (
         <ErrorCard
           title={WORDS.configFailed}
@@ -157,7 +165,7 @@ function Invites({ rows }: { rows: MembersPageRows }) {
           onRetry={() => void read.refetch()}
         />
       ) : null}
-    </section>
+    </>
   );
 }
 
@@ -181,96 +189,93 @@ function InvitedRow() {
 }
 
 /**
- * The join link: On while any link works, opening a short dialog with its
- * switch and, while on, each live link with Copy link. Nobody is handed a
- * token: Copy link writes the whole join address.
+ * The join link: while any works, a card in the chapter's color with each
+ * one's address to copy; else its switch, first in the group.
  */
-function JoinLinkRow() {
-  const [open, setOpen] = useState(false);
-  const link = useJoinLink({ enabled: true });
-  const controls = joinLinkControls({
+function JoinLink({ link }: { link: ReturnType<typeof useJoinLink> }) {
+  const accent = useChapterColor();
+  const controls = useJoinControls(link);
+  return (
+    <Plate
+      color={accent}
+      name={WORDS.joinLink}
+      end={<JoinSwitch link={link} />}
+    >
+      {controls.links.flatMap(({ id, url, address, until, roles }) => [
+        <PlateAddress
+          key={id}
+          address={address}
+          line={until}
+          end={
+            <CopyButton
+              surface="card"
+              size="small"
+              value={url}
+              label={WORDS.copyLink}
+              failed={WORDS.copyFailed}
+            />
+          }
+        />,
+        <PlateRow key={`${id} role`} label={WORDS.joinAs} value={roles} />,
+      ])}
+    </Plate>
+  );
+}
+
+function useJoinControls(link: ReturnType<typeof useJoinLink>) {
+  return joinLinkControls({
     link,
     choices: useInviteRoleChoices().choices,
     refuseOffline: useRefuseOffline(),
     say,
     mint: (token) => mintJoinUrl(window.location.origin, token),
-    copying: useCopying(open),
   });
+}
+
+function JoinSwitch({ link }: { link: ReturnType<typeof useJoinLink> }) {
+  const controls = useJoinControls(link);
+  const refuseOffline = useRefuseOffline();
+  const [asking, setAsking] = useState(false);
   return (
     <>
-      <Row
-        size="compact"
-        title={WORDS.joinLink}
-        onOpen={() => setOpen(true)}
-        trailing={
-          <>
-            {link.on === null ? null : (
-              <RowValue>{link.on ? WORDS.on : WORDS.off}</RowValue>
-            )}
-            {opens}
-          </>
-        }
+      <Switch
+        label={WORDS.joinLink}
+        checked={link.on === true}
+        disabled={controls.switchDisabled}
+        onCheckedChange={(next) => {
+          if (next) controls.turn(true);
+          else if (!refuseOffline()) setAsking(true);
+        }}
       />
-      <Dialog
-        open={open}
-        onOpenChange={setOpen}
-        title={WORDS.joinLink}
-        line={WORDS.joinLinkLine}
-        actions={
-          <Button variant="quiet" onClick={() => setOpen(false)}>
-            {WORDS.done}
-          </Button>
-        }
-      >
-        {link.on === null ? (
-          link.read.isError ? (
-            <ErrorCard
-              title={WORDS.joinLinkLoadFailed}
-              error={link.read.error}
-              onRetry={() => void link.read.refetch()}
-            />
-          ) : (
-            <Skeleton label={WORDS.joinLink}>
-              <SkeletonRow lead="none" size="compact" />
-            </Skeleton>
-          )
-        ) : (
-          <div className="fr:flex fr:flex-col fr:gap-3">
-            <Group>
-              <Row
-                size="compact"
-                title={WORDS.joinLink}
-                meta={controls.switchMeta}
-                trailing={
-                  <Switch
-                    label={WORDS.joinLink}
-                    checked={link.on}
-                    disabled={controls.switchDisabled}
-                    onCheckedChange={controls.turn}
-                  />
-                }
-              />
-              {link.links.map((entry) => (
-                <Row
-                  key={entry.id}
-                  size="compact"
-                  wrap
-                  title={controls.rowTitle(entry)}
-                  meta={controls.rowMeta(entry)}
-                  trailing={
-                    <CopyWordsButton
-                      label={WORDS.copyLink}
-                      shown={controls.copyShown(entry)}
-                      onCopy={() => controls.copyLink(entry)}
-                    />
-                  }
-                />
-              ))}
-            </Group>
-          </div>
-        )}
-      </Dialog>
+      <ConfirmDelete
+        track="members-page: join link off"
+        open={asking}
+        onOpenChange={setAsking}
+        words={WORDS.joinLinkOffAsk}
+        onConfirm={() => {
+          setAsking(false);
+          controls.turn(false);
+        }}
+      />
     </>
+  );
+}
+
+/** The link while none works, and while that isn't known. */
+function JoinRow({ link }: { link: ReturnType<typeof useJoinLink> }) {
+  const { switchMeta } = useJoinControls(link);
+  if (link.on === null) {
+    return link.read.isError ? null : (
+      <SkeletonRow lead="none" size="compact" />
+    );
+  }
+  return (
+    <Row
+      size="compact"
+      title={WORDS.joinLink}
+      meta={switchMeta}
+      trailing={<JoinSwitch link={link} />}
+    />
   );
 }
 

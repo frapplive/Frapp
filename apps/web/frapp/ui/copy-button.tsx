@@ -23,6 +23,7 @@ export function CopyButton({
   failed,
   icon = <S.copy aria-hidden="true" />,
   size = "small",
+  surface,
 }: {
   value: string;
   /** "Copy email". */
@@ -36,6 +37,7 @@ export function CopyButton({
   /** The symbol at rest, where the thing copied has its own (a link). */
   icon?: ReactNode;
   size?: ComponentProps<typeof IconButton>["size"];
+  surface?: ComponentProps<typeof IconButton>["surface"];
 }) {
   const copying = useCopying();
   const copied = copying.shownFor("value") === "copied";
@@ -50,6 +52,7 @@ export function CopyButton({
     <>
       <IconButton
         size={size}
+        surface={surface}
         label={copied ? COPY_STATE_WORDS.copied : label}
         word={copied ? undefined : word}
         track={track ?? word ?? label}

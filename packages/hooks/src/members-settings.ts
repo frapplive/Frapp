@@ -52,26 +52,27 @@ export { useClassWords } from "./use-class-words";
 export const MEMBERS_PAGE_WORDS = {
   /** The page's title, and the back link from its views. */
   title: "Members and invites",
-  invites: "Invites",
   members: "Members",
   invited: "Invited",
   joinLink: "Join link",
   nicknames: NICKNAME_COPY.switchLabel,
   nicknamesOnFailed: "Couldn't turn nicknames on",
   nicknamesOffFailed: "Couldn't turn nicknames off",
-  on: "On",
-  off: "Off",
-  /** The join link's one line in its control, under the switch. */
-  joinLinkLine: "Anyone with the link can join for 7 days.",
-  /** One live link, by its role: "As New Member", over when it stops working. */
-  joinLinkRow: (role: string) => `As ${role}`,
+  /** Beside the role a live link gives. */
+  joinAs: "They join as",
   /** The caller can invite into no role, so no link can be made. */
   joinLinkNoRole: "Your role can't make a join link.",
   joinLinkOnFailed: "Couldn't turn the join link on",
   joinLinkOffFailed: "Couldn't turn the join link off",
+  /** Asked first: whoever holds the link can't use it again. */
+  joinLinkOffAsk: {
+    title: "Turn off the join link?",
+    body: "It stops working for anyone you sent it to.",
+    action: "Turn off",
+  },
   joinLinkLoadFailed: "Couldn't load the join link",
-  done: "Done",
   copyLink: "Copy link",
+  copyFailed: "Couldn't copy the link",
   defaultRole: "Role for new invites",
   noDefaultRole: PEOPLE_SETTINGS_COPY.noDefaultInviteRole,
   /** The configured role is no longer one of the chapter's. */

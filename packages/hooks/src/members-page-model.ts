@@ -9,7 +9,6 @@ import {
   type useDefaultInviteRole,
   type useJoinLink,
 } from "./members-settings";
-import type { CopyState } from "./use-copy-state";
 import type { Tell } from "./use-failure-line";
 import { chapterLinkExpiryLabel } from "./use-invites";
 
@@ -36,8 +35,8 @@ type JoinLink = ReturnType<typeof useJoinLink>;
 
 /**
  * The join link's switch and its live links. Turning it says which way it
- * failed; Copy link writes the whole join address (`mint`, each app's own,
- * from the token), never the token alone.
+ * failed; a link is drawn and copied as the whole join address (`mint`, each
+ * app's own, from the token), never the token alone.
  */
 export function joinLinkControls({
   link,
@@ -45,15 +44,12 @@ export function joinLinkControls({
   refuseOffline,
   say,
   mint,
-  copying,
 }: {
   link: JoinLink;
   choices: readonly InviteRoleChoice[];
   refuseOffline: () => boolean;
   say: Tell;
   mint: (token: string) => string;
-  /** Each app's `useCopying`: a link's own button says how its copy went. */
-  copying: CopyState;
 }) {
   return {
     turn: (next: boolean) => {
@@ -73,17 +69,20 @@ export function joinLinkControls({
     /** Off with no role to make one at: says why the switch is held. */
     switchMeta: !link.on && !link.canMake ? WORDS.joinLinkNoRole : undefined,
     switchDisabled: link.pending || (!link.on && !link.canMake),
-    rowTitle: (entry: JoinLink["links"][number]) =>
-      WORDS.joinLinkRow(
-        grantedRoleNames(entry.role, entry.extraRoles)
+    /** Each link that works: its address, how long for, and what it gives. */
+    links: link.links.map((entry) => {
+      const url = mint(entry.token);
+      return {
+        id: entry.id,
+        url,
+        /** As it is read, without its scheme. */
+        address: url.replace(/^https?:\/\//, ""),
+        until: chapterLinkExpiryLabel(entry),
+        roles: grantedRoleNames(entry.role, entry.extraRoles)
           .map((name) => inviteRoleLabel(name, choices))
           .join(", "),
-      ),
-    /** A line of its own, so the date is never cut beside the button. */
-    rowMeta: chapterLinkExpiryLabel,
-    copyLink: (entry: JoinLink["links"][number]) =>
-      void copying.copy(entry.id, () => mint(entry.token), "Copy join link"),
-    copyShown: (entry: JoinLink["links"][number]) => copying.shownFor(entry.id),
+      };
+    }),
   };
 }
 

@@ -195,6 +195,11 @@ type RowProps = {
    */
   trailing?: ReactNode;
   /**
+   * What the row's thing is set to, in a word at its far edge ("Fall 2026",
+   * "3"), before the arrow of a row that opens. It is read out with the title.
+   */
+  value?: string;
+  /**
    * Controls or a line of their own under the words, on the words' edge: a
    * vote's answers (#7674). The lead and the trailing thing then stand at the
    * row's top. Only for a row that opens nothing and has no menu.
@@ -264,18 +269,6 @@ type RowProps = {
   setting?: string;
 };
 
-/** What a row is set to, at its end, before the arrow that opens its choices. */
-export function RowValue({ children }: { children: string }) {
-  return (
-    <>
-      <Text style={styles.value} numberOfLines={1}>
-        {children}
-      </Text>
-      <Symbol name="open" size="small" tint={color.textFaint} />
-    </>
-  );
-}
-
 /** A screen-reader action on a row (`spokenActions`). */
 export type SpokenAction = { label: string; onSelect: () => void };
 
@@ -318,6 +311,7 @@ function RowView({
   detail,
   wrap = false,
   trailing,
+  value,
   under,
   size: step = "large",
   emphasis = "normal",
@@ -338,7 +332,7 @@ function RowView({
   const [pressed, setPressed] = useState(false);
   const bare = useContext(GroupLook) === "bare";
   const named =
-    label ?? [title, metaLive, meta, detail].filter(Boolean).join(", ");
+    label ?? [title, value, metaLive, meta, detail].filter(Boolean).join(", ");
   const recorded = track ?? setting;
   const metaLine =
     metaComing && !meta && !metaLive ? (
@@ -427,8 +421,18 @@ function RowView({
       />
     ) : null;
   const end =
-    trailing || moreButton ? (
+    trailing || moreButton || value !== undefined ? (
       <>
+        {value !== undefined ? (
+          <>
+            <Text style={styles.value} numberOfLines={1}>
+              {value}
+            </Text>
+            {onOpen ? (
+              <Symbol name="open" size="small" tint={color.textFaint} />
+            ) : null}
+          </>
+        ) : null}
         {trailing}
         {moreButton}
       </>

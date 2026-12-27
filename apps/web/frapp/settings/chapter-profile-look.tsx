@@ -9,18 +9,15 @@ import {
   useRemoveChapterLogo,
   useSetChapterChatBackground,
   useSetChatBackgroundHolidaySeason,
-  useUpdateChapter,
   useUploadChapterLogo,
   type ChapterProfileSettings,
 } from "@repo/hooks";
 import { settingMark } from "@repo/hooks/settings-search";
-import type { AccentSwatch } from "@repo/hooks/chapter-identity";
 import {
   CHAPTER_BACKGROUND_OPTIONS,
   chapterMarkControls,
   chapterProfileOfflineRefusal,
   holidaySeasonSwitch,
-  useAccentPicker,
 } from "@repo/hooks/chapter-profile-model";
 import { failureLine } from "@repo/hooks/error-copy";
 import {
@@ -36,7 +33,6 @@ import { ChapterMark } from "../shell/chapter-mark";
 import { Button } from "../ui/button";
 import { IconButton } from "../ui/icon-button";
 import { Group, Row } from "../ui/row";
-import { SectionHeader } from "../ui/section-header";
 import { ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { Switch } from "../ui/switch";
 import { S } from "../ui/symbol";
@@ -46,8 +42,8 @@ import { ConfirmDelete } from "./roles-parts";
 import { SavedField } from "./saved-field";
 
 /**
- * Chapter profile's Look pages on web (3F4, #7446): Chapter mark, Accent
- * color and Chat background. The phone's are in
+ * Chapter profile's Look pages on web (3F4, #7446): Chapter mark and
+ * Chat background. The phone's are in
  * `apps/mobile/frapp/settings/chapter-profile-look.tsx`, in the same order
  * and words.
  */
@@ -65,7 +61,14 @@ function useRefuseOffline(): () => boolean {
  * letters doesn't draw. The logo goes through the profile's routes; the
  * name and the switch through the audited config PATCH, each its own key.
  */
-export function MarkView({ settings }: { settings: ChapterProfileSettings }) {
+export function MarkView({
+  settings,
+  council = false,
+}: {
+  settings: ChapterProfileSettings;
+  /** A council's mark is its logo alone: the config's route refuses one. */
+  council?: boolean;
+}) {
   const mark = chapterMarkControls({
     settings,
     patch: usePatchOrgConfig(),
@@ -76,6 +79,7 @@ export function MarkView({ settings }: { settings: ChapterProfileSettings }) {
   // The mark draws through `chapterMarkFor`, which keeps an organization's
   // hidden letters out (FIJI).
   const branding = settings.branding;
+  if (council) return <LogoRow settings={settings} branding={branding} />;
   return (
     <>
       {settings.canManage ? null : <ReadOnlyLine />}
@@ -115,8 +119,8 @@ export function MarkView({ settings }: { settings: ChapterProfileSettings }) {
   );
 }
 
-/** The logo: upload, replace, remove. Council profile draws it on its own (#7695). */
-export function LogoRow({
+/** The logo: upload, replace, remove. */
+function LogoRow({
   settings,
   branding,
 }: {
@@ -220,103 +224,6 @@ export function LogoRow({
         onConfirm={drop}
       />
     </Group>
-  );
-}
-
-/**
- * Accent color: the organization's own colors first, then the common ones,
- * and a typed color for one that is neither. A pick saves at once and shows
- * at once; a failure says so and puts the stored one back.
- */
-export function AccentView({ settings }: { settings: ChapterProfileSettings }) {
-  const accent = useAccentPicker({
-    settings,
-    update: useUpdateChapter(),
-    isOffline: useNetwork().isOffline,
-    say,
-  });
-
-  const group = (title: string, swatches: readonly AccentSwatch[]) => (
-    <section className="fr:flex fr:flex-col fr:gap-1">
-      <SectionHeader title={title} />
-      <div
-        role="group"
-        aria-label={title}
-        className="fr:flex fr:flex-wrap fr:gap-2"
-      >
-        {swatches.map((swatch) => (
-          <Swatch
-            key={`${swatch.name}-${swatch.hex}`}
-            swatch={swatch}
-            picked={accent.picked(swatch)}
-            disabled={!accent.editable}
-            onPick={() => accent.pick(swatch.hex)}
-          />
-        ))}
-      </div>
-    </section>
-  );
-
-  return (
-    <>
-      {settings.canEditProfile ? null : <ReadOnlyLine />}
-      {settings.canEditProfile
-        ? accent.groups.map((entry) => group(entry.title, entry.swatches))
-        : null}
-      <div {...settingMark("accent")}>
-        <SavedField
-          label={
-            settings.canEditProfile ? WORDS.customColor : WORDS.accentColor
-          }
-          value={settings.canEditProfile ? accent.shown : accent.shownName}
-          maxLength={7}
-          disabled={!accent.editable}
-          locked={!settings.canEditProfile}
-          check={accent.checkCustom}
-          onSave={accent.saveCustom}
-        />
-      </div>
-    </>
-  );
-}
-
-/**
- * One color, named for a screen reader and on hover, with a check when
- * picked. The founder's colour step offers the same swatches (#6562).
- */
-export function Swatch({
-  swatch,
-  picked,
-  disabled,
-  onPick,
-}: {
-  swatch: AccentSwatch;
-  picked: boolean;
-  disabled: boolean;
-  onPick: () => void;
-}) {
-  return (
-    <button
-      type="button"
-      aria-label={swatch.name}
-      aria-pressed={picked}
-      disabled={disabled}
-      onClick={onPick}
-      className="fr:flex fr:size-control-large fr:items-center fr:justify-center fr:rounded-full fr:border-2 fr:border-transparent fr:p-0.5 fr:aria-pressed:border-text fr:disabled:cursor-default fr:disabled:opacity-disabled"
-    >
-      <span
-        className="fr:flex fr:size-full fr:items-center fr:justify-center fr:rounded-full"
-        // A swatch paints the color it offers, as stored.
-        style={{ backgroundColor: swatch.hex }}
-      >
-        {picked ? (
-          <S.check
-            aria-hidden="true"
-            className="fr:size-icon-small fr:text-text fr:mix-blend-difference"
-          />
-        ) : null}
-      </span>
-    </button>
   );
 }
 

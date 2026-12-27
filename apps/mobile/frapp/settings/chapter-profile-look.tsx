@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Pressable, StyleSheet, View } from "react-native";
+import { StyleSheet, View } from "react-native";
 import {
   CHAPTER_PROFILE_WORDS as WORDS,
   useChapterChatBackground,
@@ -11,17 +11,14 @@ import {
   useRequestChatBackgroundPhotoUrl,
   useSetChapterChatBackground,
   useSetChatBackgroundHolidaySeason,
-  useUpdateChapter,
   type ChapterProfileSettings,
 } from "@repo/hooks";
 import { settingTestId } from "@repo/hooks/settings-search";
-import type { AccentSwatch } from "@repo/hooks/chapter-identity";
 import {
   CHAPTER_BACKGROUND_OPTIONS,
   chapterMarkControls,
   chapterProfileOfflineRefusal,
   holidaySeasonSwitch,
-  useAccentPicker,
 } from "@repo/hooks/chapter-profile-model";
 import { failureLine } from "@repo/hooks/error-copy";
 import {
@@ -32,13 +29,11 @@ import { saveChatBackgroundPick } from "@/lib/chat/chat-background-photo";
 import { useConnection } from "@/lib/connection/use-connection";
 import { pickAndSetChapterLogo } from "@/lib/onboarding/chapter-wizard/chapter-logo";
 import { ChapterMark } from "../shell/chapter-mark";
-import { color, radius, size, space } from "@repo/theme/phone";
+import { size, space } from "@repo/theme/phone";
 import { Button, IconButton } from "../ui/button";
 import { Group, Row } from "../ui/row";
-import { SectionHeader } from "../ui/section-header";
 import { ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { Switch } from "../ui/switch";
-import { Symbol } from "../ui/symbol";
 import { errorToast, tellAs } from "../ui/toast";
 import { Choices, ConfigGate, ReadOnlyLine } from "./chapter-profile-field";
 import { ConfirmDelete } from "./roles-parts";
@@ -46,8 +41,8 @@ import { SavedField } from "./saved-field";
 
 /**
  * Chapter profile's Look screens on the phone (3F4, #7446), mirroring
- * web's `apps/web/frapp/settings/chapter-profile-look.tsx`: Chapter mark,
- * Accent color and Chat background, in the same order and words.
+ * web's `apps/web/frapp/settings/chapter-profile-look.tsx`: Chapter mark and
+ * Chat background, in the same words.
  */
 
 const say = tellAs("chapter-profile-look: line");
@@ -192,86 +187,6 @@ function LogoRow({
   );
 }
 
-/** Web's `AccentView`: the swatches, then a typed color. */
-export function AccentScreen({
-  settings,
-}: {
-  settings: ChapterProfileSettings;
-}) {
-  const accent = useAccentPicker({
-    settings,
-    update: useUpdateChapter(),
-    isOffline: useConnection().isOffline,
-    say,
-  });
-
-  const group = (title: string, swatches: readonly AccentSwatch[]) => (
-    <View key={title}>
-      <SectionHeader title={title} />
-      <View style={styles.swatches}>
-        {swatches.map((swatch) => (
-          <Swatch
-            key={`${swatch.name}-${swatch.hex}`}
-            swatch={swatch}
-            picked={accent.picked(swatch)}
-            disabled={!accent.editable}
-            onPick={() => accent.pick(swatch.hex)}
-          />
-        ))}
-      </View>
-    </View>
-  );
-
-  return (
-    <>
-      {settings.canEditProfile ? null : <ReadOnlyLine />}
-      {settings.canEditProfile
-        ? accent.groups.map((entry) => group(entry.title, entry.swatches))
-        : null}
-      <View testID={settingTestId("accent")}>
-        <SavedField
-          label={
-            settings.canEditProfile ? WORDS.customColor : WORDS.accentColor
-          }
-          value={settings.canEditProfile ? accent.shown : accent.shownName}
-          maxLength={7}
-          disabled={!accent.editable}
-          locked={!settings.canEditProfile}
-          check={accent.checkCustom}
-          onSave={accent.saveCustom}
-        />
-      </View>
-    </>
-  );
-}
-
-function Swatch({
-  swatch,
-  picked,
-  disabled,
-  onPick,
-}: {
-  swatch: AccentSwatch;
-  picked: boolean;
-  disabled: boolean;
-  onPick: () => void;
-}) {
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={swatch.name}
-      accessibilityState={{ selected: picked, disabled }}
-      disabled={disabled}
-      onPress={onPick}
-      style={[styles.swatchFrame, picked && styles.swatchPicked]}
-    >
-      <View style={[styles.swatchFill, { backgroundColor: swatch.hex }]}>
-        {picked ? <Symbol name="check" size="small" tint={color.text} /> : null}
-      </View>
-    </Pressable>
-  );
-}
-
 /** Web's `BackgroundView`: the chapter default, then the Holiday switch. */
 export function BackgroundScreen({
   settings,
@@ -387,25 +302,5 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     gap: space[2],
     paddingHorizontal: size.screenInset,
-  },
-  swatches: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: space[2],
-    paddingHorizontal: size.screenInset,
-  },
-  swatchFrame: {
-    width: size.controlLarge,
-    height: size.controlLarge,
-    borderRadius: radius.button,
-    padding: space[0.5],
-  },
-  // The ring around the picked one: the frame's fill, showing past its color.
-  swatchPicked: { backgroundColor: color.text },
-  swatchFill: {
-    flex: 1,
-    borderRadius: radius.button,
-    alignItems: "center",
-    justifyContent: "center",
   },
 });

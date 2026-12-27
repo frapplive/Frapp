@@ -107,29 +107,32 @@ export function newSemesterDefaults(
 export const SEMESTER_SETTINGS_COPY = {
   /** The rail's and the new page's way back. */
   title: "Semester",
-  thisSemester: "This semester",
-  currentRow: "Current semester",
+  currentRow: "This semester",
   /** `day` is formatted ("May 9"); null before any semester has ended. */
   currentValue: (day: string | null) =>
     day ? `Since ${day}` : "Since the chapter joined",
-  newRow: "Start a new semester",
-  /** The row's value while the month's one rollover is spent. */
+  /** What opens the form, and does while it holds a draft. */
+  newShort: "New semester",
+  openDraft: "Open draft",
+  /** Why it can't be pressed while the month's one rollover is spent. */
   opensOn: (day: string) => `From ${day}`,
   archived: "Archived semesters",
   loadingArchives: "Loading archives",
 
   // The new-semester page (`?tab=semester&page=new`).
   newTitle: "Start a new semester",
+  /** Over the name on its plate, and the field's name aloud. */
+  ending: "Semester ending",
   nameLabel: "Name of the semester ending",
   namePlaceholder: "Fall 2026",
   firstDay: "First day",
   lastDay: "Last day",
-  firstDayPlaceholder: "e.g. January 12",
-  lastDayPlaceholder: "e.g. May 8",
+  pickDay: "Pick a day",
   /** `pledgeTerm` is the chapter's word, "New Member" by default. */
   promoteLabel: (pledgeTerm: string) =>
     `Make every ${pledgeTerm} a full member`,
-  submit: "Start new semester",
+  submit: "Start",
+  confirm: "Start new semester",
   /** The submit's dimmed words while it can't be pressed yet. */
   nameFirst: "Name the semester first",
   pickDates: "Pick a first and last day",

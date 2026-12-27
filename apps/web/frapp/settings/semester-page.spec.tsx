@@ -50,10 +50,8 @@ function renderPage(permissions: string[] = OFFICER, view?: "new-semester") {
   return render(<SemesterPage context={{ permissions }} view={view} />);
 }
 
-const startRow = () =>
-  screen.getByRole("button", { name: /Start a new semester/ });
-const startButton = () =>
-  screen.getByRole("button", { name: "Start new semester" });
+const newButton = () => screen.getByRole("button", { name: "New semester" });
+const startButton = () => screen.getByRole("button", { name: "Start" });
 
 /** Settings › Semester in the new look (3F4, #7446; R15Settings). */
 describe("Semester", () => {
@@ -104,16 +102,14 @@ describe("Semester", () => {
     expect(screen.getByText(EMPTY_PLACES.records.line)).toBeInTheDocument();
   });
 
-  it("shows the Start row only to who can start one", () => {
+  it("offers New semester only to who can start one", () => {
     renderPage(["members:view"]);
-    expect(
-      screen.queryByRole("button", { name: /Start a new semester/ }),
-    ).toBeNull();
+    expect(screen.queryByRole("button", { name: "New semester" })).toBeNull();
   });
 
-  it("opens the new page from its row, and from a link", async () => {
+  it("opens the form from its button, and from a link", async () => {
     const { unmount } = renderPage();
-    await userEvent.click(startRow());
+    await userEvent.click(newButton());
     expect(screen.getByLabelText("Name of the semester ending")).toBeVisible();
     unmount();
     renderPage(OFFICER, "new-semester");
@@ -126,15 +122,15 @@ describe("Semester", () => {
     expect(screen.getByText("Archived semesters")).toBeInTheDocument();
   });
 
-  it("keeps the draft on Back and marks its row Draft", async () => {
+  it("keeps the draft on Back, and the button opens it", async () => {
     renderPage(OFFICER, "new-semester");
     await userEvent.type(
       screen.getByLabelText("Name of the semester ending"),
       "Fall 2026",
     );
     await userEvent.click(screen.getByRole("button", { name: "Semester" }));
-    expect(screen.getByText("Draft")).toBeInTheDocument();
-    await userEvent.click(startRow());
+    expect(screen.queryByRole("button", { name: "New semester" })).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Open draft" }));
     expect(screen.getByLabelText("Name of the semester ending")).toHaveValue(
       "Fall 2026",
     );
@@ -188,8 +184,7 @@ describe("Semester", () => {
         line: "New semester started. Fall 2026 is archived, and every Aspirant is now a full member.",
       }),
     );
-    expect(startRow()).toBeInTheDocument();
-    expect(screen.queryByText("Draft")).toBeNull();
+    expect(newButton()).toBeInTheDocument();
   });
 
   it("keeps the draft when starting fails, and says so", async () => {
@@ -230,7 +225,8 @@ describe("Semester", () => {
     const now = new Date();
     state.data = [{ ...SPRING, created_at: now.toISOString() }];
     renderPage();
-    expect(screen.getByText(/^From /)).toBeInTheDocument();
+    expect(newButton()).toHaveAttribute("aria-disabled", "true");
+    expect(newButton()).toHaveAccessibleDescription(/^From /);
   });
 
   it("leaves the promotion switch to who can change roles", () => {

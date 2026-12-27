@@ -1,15 +1,32 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
-import { AccessibilityInfo, StyleSheet, View } from "react-native";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type ComponentProps,
+  type ReactNode,
+} from "react";
+import {
+  AccessibilityInfo,
+  StyleSheet,
+  Text,
+  View,
+  type TextStyle,
+} from "react-native";
 import { CHAPTER_PROFILE_WORDS } from "@repo/hooks/settings-chapter-profile";
 import { LOCKED_WORDS } from "@repo/validation";
-import { color, size, space } from "@repo/theme/phone";
+import { color, opacity, size, space } from "@repo/theme/phone";
 import { useOwnInset } from "../ui/edge";
 import { useFailureToast } from "../ui/failure-toast";
 import { Field, TextField, type TextFieldProps } from "../ui/field";
-import { LockedValue, useLock } from "../ui/locked";
+import { LockedValue, LockMark, useLock } from "../ui/locked";
 import { NumberField } from "../ui/number-field";
+import { PLATE_INK, useOnPlate } from "../ui/on-plate";
+import { PaperField } from "../ui/paper-field";
 import { Row, type RowSize } from "../ui/row";
 import { Symbol } from "../ui/symbol";
+import { errorToast } from "../ui/toast";
+
+const NOT_SAVED = "saved-field: not saved";
 
 type SavedTextOptions = {
   /** What is stored. The control follows it until something is typed. */
@@ -39,9 +56,14 @@ function useSavedText({
   const [landed, setLanded] = useState<{ text: string; over: string } | null>(
     null,
   );
-  const [problem, setProblem] = useState<string | null>(null);
+  const [problem, setProblemState] = useState<string | null>(null);
+  const problemRef = useRef<string | null>(null);
+  const setProblem = (next: string | null) => {
+    problemRef.current = next;
+    setProblemState(next);
+  };
   const [failure, setFailure] = useState<string | null>(null);
-  useFailureToast(failure, { track: "saved-field: not saved" });
+  useFailureToast(failure, { track: NOT_SAVED });
   const [saved, setSaved] = useState(false);
   const stored = landed && landed.over === value ? landed.text : value;
   // Read after a save's await, when this render's values may be old.
@@ -59,6 +81,10 @@ function useSavedText({
     return () => {
       mounted.current = false;
       if (timer.current) clearTimeout(timer.current);
+      // Closed on what couldn't be sent: its reason goes with the control.
+      if (problemRef.current) {
+        errorToast({ line: problemRef.current, track: NOT_SAVED });
+      }
     };
   }, []);
 
@@ -93,7 +119,10 @@ function useSavedText({
     sending.current = true;
     const result = await onSave(next);
     sending.current = false;
-    if (!mounted.current) return;
+    if (!mounted.current) {
+      if (result !== true) errorToast({ line: result, track: NOT_SAVED });
+      return;
+    }
     const untouched = draftRef.current === typed;
     if (result === true) {
       const over = valueRef.current;
@@ -126,9 +155,10 @@ function useSavedText({
 
 /** The quiet check a control shows once its save landed. */
 function SavedMark() {
+  const plate = useOnPlate();
   return (
     <View accessible accessibilityLabel={SAVED}>
-      <Symbol name="done" tint={color.ok} />
+      <Symbol name="done" tint={plate ? PLATE_INK[plate].good : color.ok} />
     </View>
   );
 }
@@ -143,8 +173,8 @@ function SavedMark() {
  * - Done on the keyboard or leaving the field saves it, once: the press of
  *   Done also blurs the field, and the second call finds nothing new.
  * - Once it is stored, a quiet check says Saved beside it.
- * - A save that fails says why in an error toast and puts the stored text
- *   back. A problem `check` finds is said before anything is sent, and what
+ * - A save that fails says why in an error toast, also when the field has
+ *   closed since, as a sheet's does, and puts the stored text back. A problem `check` finds is said before anything is sent, and what
  *   was typed stays to be corrected.
  * - What is typed while a save is out is kept, and sent when it lands, so
  *   nothing typed is wiped or lost.
@@ -220,6 +250,78 @@ export function SavedField({
           {saving.saved ? <SavedMark /> : null}
         </View>
       </Field>
+    </View>
+  );
+}
+
+/**
+ * `SavedField` on a plate: the words are typed over where they stand, in
+ * their own dress (`at`). `role` is the text they are set in. The check's
+ * room is held at the end `checkAt` names, so the words never move for it.
+ */
+export function SavedOnPlate({
+  at,
+  checkAt = "start",
+  role,
+  label,
+  value,
+  onSave,
+  required = false,
+  disabled = false,
+  locked,
+  placeholder,
+  maxLength,
+  keyboardType,
+}: Omit<SavedTextOptions, "check"> & {
+  at: ComponentProps<typeof PaperField>["at"];
+  /** The side its words don't stand at. */
+  checkAt?: "start" | "end";
+  role: ComponentProps<typeof PaperField>["role"];
+  label: string;
+  disabled?: boolean;
+  locked?: string | boolean | null;
+  /** What to add while there is nothing: "Add a link". */
+  placeholder?: string;
+  maxLength?: number;
+  keyboardType?: TextFieldProps["keyboardType"];
+}) {
+  const saving = useSavedText({ value, onSave, required });
+  const day = useOnPlate() === "day";
+  const lock = useLock(locked);
+  if (lock) {
+    return (
+      <View style={[styles.line, styles.entry]}>
+        <Text testID={at.testID} style={[at.style as TextStyle, styles.entry]}>
+          {value.trim() || LOCKED_WORDS.notSet}
+        </Text>
+        <LockMark why={typeof lock === "string" ? lock : null} />
+      </View>
+    );
+  }
+  const check = (
+    <View style={styles.check}>{saving.saved ? <SavedMark /> : null}</View>
+  );
+  return (
+    <View style={[styles.line, styles.entry]}>
+      {checkAt === "start" ? check : null}
+      <View style={[styles.entry, disabled && styles.disabled]}>
+        <PaperField
+          at={at}
+          on={day ? "end" : "ticket"}
+          role={role}
+          label={label}
+          placeholder={placeholder}
+          value={saving.shown}
+          maxLength={maxLength}
+          keyboardType={keyboardType}
+          autoCapitalize={keyboardType === "url" ? "none" : undefined}
+          editable={!disabled}
+          onChange={saving.change}
+          onBlur={saving.commit}
+          onSubmitEditing={saving.commit}
+        />
+      </View>
+      {checkAt === "end" ? check : null}
     </View>
   );
 }
@@ -339,4 +441,6 @@ const SAVED = CHAPTER_PROFILE_WORDS.saved;
 const styles = StyleSheet.create({
   line: { flexDirection: "row", alignItems: "center", gap: space[2] },
   entry: { flex: 1 },
+  check: { width: size.icon },
+  disabled: { opacity: opacity.disabled },
 });

@@ -1,6 +1,6 @@
 import { matchWords } from "@repo/hooks/lit-words";
-import { useEffect, useMemo, useState } from "react";
-import { AccessibilityInfo, StyleSheet, View } from "react-native";
+import { useEffect, useMemo, useState, type ComponentProps } from "react";
+import { AccessibilityInfo, Pressable, StyleSheet, View } from "react-native";
 import { useRouter } from "expo-router";
 import {
   SETTINGS_CLUSTER_NAMES,
@@ -13,6 +13,8 @@ import {
   settingPhoneTarget,
   settingsMatchCount,
   settingsPageById,
+  useChapterColor,
+  useCurrentChapter,
   useSettingsPages,
   useSettingsSearchReport,
   useWarmSettingsOnOpen,
@@ -30,12 +32,17 @@ import { useIsCouncil } from "@/lib/tenant-kind";
 import { useLatestTrack } from "@/lib/use-latest-track";
 import { settingsPageRoute } from "../shell/places";
 import { useShellNav } from "../shell/use-shell-nav";
+import { ChapterMark } from "../shell/chapter-mark";
+import { paper } from "@repo/theme/paper";
 import { space } from "@repo/theme/phone";
+import { AtInset } from "../ui/edge";
 import { Header } from "../ui/header";
+import { SmallPlate } from "../ui/plate";
 import { Group } from "../ui/row";
 import { Screen } from "../ui/screen";
 import { SectionHeader } from "../ui/section-header";
-import { EmptyLine, ErrorCard } from "../ui/states";
+import { EmptyLine, ErrorCard, Skeleton, SkeletonTicket } from "../ui/states";
+import { Symbol } from "../ui/symbol";
 import { errorToast } from "../ui/toast";
 import { SettingsRow, settingsLinkPress } from "./settings-rows";
 
@@ -119,7 +126,7 @@ function SettingRow({
 
 /**
  * Chapter settings (cutover 3F, #6456; R12Phones), from the Chapter tab: the
- * same pages in the same named clusters and words as web's window
+ * chapter's own card, which opens its profile, then the same pages in the same named clusters and words as web's window
  * (`apps/web/frapp/settings/settings-window.tsx`, #7573). A chair with one
  * page goes straight to it: no list of one. Your own settings are on your
  * Profile (`own-settings.tsx`).
@@ -179,8 +186,11 @@ export function ChapterSettingsScreen() {
     surface: "list",
     send: useLatestTrack(),
   });
-  const clusters = inArea.reduce<SettingsPage[][]>((out, page, index) => {
-    if (index === 0 || page.cluster !== inArea[index - 1]!.cluster) {
+  // The chapter itself is a card over the rows, not one of them.
+  const profile = inArea.find((page) => page.id === "chapter-profile");
+  const listed = inArea.filter((page) => page !== profile);
+  const clusters = listed.reduce<SettingsPage[][]>((out, page, index) => {
+    if (index === 0 || page.cluster !== listed[index - 1]!.cluster) {
       out.push([]);
     }
     out[out.length - 1]!.push(page);
@@ -214,28 +224,102 @@ export function ChapterSettingsScreen() {
           // the list says so instead of drawing no rows (#7838).
           <ErrorCard error={failed} onRetry={retry} retrying={retrying} />
         ) : (
-          clusters.map((cluster) => (
-            <View key={cluster[0]!.id}>
-              {/* Named, as web's list names them (#7573). */}
-              <SectionHeader
-                title={SETTINGS_CLUSTER_NAMES[cluster[0]!.cluster]!}
+          <>
+            {profile ? (
+              <ProfileCard
+                title={profile.title}
+                symbol={profile.symbol}
+                onPressIn={() => warm([profile.id])}
+                onOpen={() => open(settingsPageRoute(profile))}
               />
-              <Group>
-                {cluster.map((page) => (
-                  <SettingsRow
-                    key={page.id}
-                    symbol={page.symbol}
-                    title={page.title}
-                    onPressIn={() => warm([page.id])}
-                    onOpen={() => open(settingsPageRoute(page))}
+            ) : null}
+            {clusters.map((cluster) => (
+              <View key={cluster[0]!.id}>
+                {/* Named, as web's list names them (#7573): but the first is
+                  the chapter's own, under its card. */}
+                {profile && cluster[0]!.cluster === profile.cluster ? null : (
+                  <SectionHeader
+                    title={SETTINGS_CLUSTER_NAMES[cluster[0]!.cluster]!}
                   />
-                ))}
-              </Group>
-            </View>
-          ))
+                )}
+                <Group>
+                  {cluster.map((page) => (
+                    <SettingsRow
+                      key={page.id}
+                      symbol={page.symbol}
+                      title={page.title}
+                      onPressIn={() => warm([page.id])}
+                      onOpen={() => open(settingsPageRoute(page))}
+                    />
+                  ))}
+                </Group>
+              </View>
+            ))}
+          </>
         )}
       </View>
     </Screen>
+  );
+}
+
+/**
+ * The chapter in its own color, which opens Chapter profile. With the chapter
+ * not read it is a row like the rest: its page says so, with Try again.
+ */
+function ProfileCard({
+  title,
+  symbol,
+  onPressIn,
+  onOpen,
+}: {
+  title: string;
+  symbol: ComponentProps<typeof SettingsRow>["symbol"];
+  onPressIn: () => void;
+  onOpen: () => void;
+}) {
+  const { data: chapter, isError } = useCurrentChapter();
+  const color = useChapterColor();
+  if (!chapter) {
+    return isError ? (
+      <Group>
+        <SettingsRow
+          symbol={symbol}
+          title={title}
+          onPressIn={onPressIn}
+          onOpen={onOpen}
+        />
+      </Group>
+    ) : (
+      <Skeleton label={title}>
+        <SkeletonTicket small />
+      </Skeleton>
+    );
+  }
+  return (
+    <AtInset>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`${title}, ${chapter.name}`}
+        onPressIn={onPressIn}
+        onPress={onOpen}
+      >
+        <SmallPlate
+          color={color}
+          lead={
+            <ChapterMark
+              size="house"
+              on={color}
+              name={chapter.name}
+              logoUrl={chapter.logo_url}
+              branding={chapter.branding}
+            />
+          }
+          name={chapter.name}
+          line={chapter.university}
+          end={<Symbol name="open" size="small" tint={paper.inkLight} />}
+        />
+      </Pressable>
+    </AtInset>
   );
 }
 

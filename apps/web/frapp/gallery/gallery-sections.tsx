@@ -14,6 +14,11 @@ import { fileTileStates } from "@repo/ui/states/file-tile";
 import { figuresStates } from "@repo/ui/states/figures";
 import { historyStates } from "@repo/ui/states/history";
 import { nameCardStates } from "@repo/ui/states/name-card";
+import {
+  plateAddressStates,
+  plateStates,
+  smallPlateStates,
+} from "@repo/ui/states/plate";
 import { noteStates } from "@repo/ui/states/note";
 import { paperChipStates } from "@repo/ui/states/paper-chip";
 import { personStates } from "@repo/ui/states/person";
@@ -45,6 +50,7 @@ import { FileTile } from "@repo/ui/web/file-tile";
 import { Figures } from "@repo/ui/web/figures";
 import { History } from "@repo/ui/web/history";
 import { NameCard } from "@repo/ui/web/name-card";
+import { SmallPlate } from "@repo/ui/web/plate";
 import { Note } from "@repo/ui/web/note";
 import { PaperChip } from "@repo/ui/web/paper-chip";
 import { Person } from "@repo/ui/web/person";
@@ -97,6 +103,8 @@ import {
 import { ProgressBar } from "../ui/progress";
 import { StatusGlyph, StatusSymbol } from "../ui/status-symbol";
 import { Switch } from "../ui/switch";
+import { Picker } from "../ui/picker";
+import { Plate, PlateAddress, PlateRow } from "../ui/plate";
 import { LockedValue, ViewOnly } from "../ui/locked";
 import { errorToast, toast } from "../ui/toast";
 import { DraftRestored, useUnsavedGuard } from "../ui/unsaved-guard";
@@ -706,6 +714,80 @@ function NameCards() {
     </div>
   );
 }
+
+function Plates() {
+  const [on, setOn] = useState(true);
+  const [role, setRole] = useState("new");
+  return (
+    <div className="fr:@container">
+      <div className="fr:grid fr:grid-cols-1 fr:gap-5 fr:@two-up:grid-cols-2">
+        {Object.entries(plateStates).map(([state, { props, rows }]) => (
+          <Sample key={state} stack label={state}>
+            <Plate {...props}>
+              {rows.map((row) => (
+                <PlateRow key={row.label} {...row} />
+              ))}
+            </Plate>
+          </Sample>
+        ))}
+        {PLATE_COLOURS.map((colour) => (
+          <Sample key={colour} stack label={`controls on ${colour}`}>
+            <Plate
+              color={colour}
+              name="Join link"
+              end={
+                <Switch
+                  label={`Join link on ${colour}`}
+                  track="Gallery: plate end"
+                  checked={on}
+                  onCheckedChange={setOn}
+                />
+              }
+            >
+              {Object.entries(plateAddressStates).map(([state, { props }]) => (
+                <PlateAddress key={state} {...props} />
+              ))}
+              <PlateRow label="They join as">
+                <Picker<string>
+                  size="chip"
+                  align="end"
+                  label="They join as"
+                  value={role}
+                  options={[
+                    { value: "new", label: "New Member" },
+                    { value: "alum", label: "Alumni" },
+                  ]}
+                  onChange={setRole}
+                />
+              </PlateRow>
+              <PlateRow label="Ends on its own">
+                <Switch
+                  label={`Ends on its own on ${colour}`}
+                  track="Gallery: plate row"
+                  checked={!on}
+                  onCheckedChange={(off) => setOn(!off)}
+                />
+              </PlateRow>
+              <PlateRow label="School">
+                <LockedValue>Westfield University</LockedValue>
+              </PlateRow>
+            </Plate>
+          </Sample>
+        ))}
+        {Object.entries(smallPlateStates).map(([state, { props }]) => (
+          <Sample key={state} stack label={state}>
+            <SmallPlate {...props} />
+          </Sample>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** The colors its states are drawn in: a bright one, a dark one, and none of its own. */
+const PLATE_COLOURS = [
+  ...new Set(Object.values(plateStates).map(({ props }) => props.color)),
+];
 
 function FiguresAndPeople() {
   return (
@@ -2127,6 +2209,7 @@ export const GALLERY_SECTIONS: readonly GallerySection[] = [
   { name: "Chip on a card", body: <PaperChips /> },
   { name: "Wall", body: <Walls /> },
   { name: "Name card", body: <NameCards /> },
+  { name: "Plate", body: <Plates /> },
   { name: "Figures and people", body: <FiguresAndPeople /> },
   { name: "Fact row", body: <FactRows /> },
   { name: "Status symbol", body: <StatusSymbols /> },
