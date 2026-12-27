@@ -1,4 +1,5 @@
 import { needsName } from '@repo/validation';
+import { canBeSameFirstName } from './first-name-forms';
 
 /**
  * Whether someone joining a chapter may already be in it under another
@@ -17,7 +18,7 @@ import { needsName } from '@repo/validation';
  *   `needsName`) matches nothing.
  * - **A short first name.** "Matt Reyes" and "Matthew Reyes": Apple or Google
  *   often gives the long form to someone the chapter knows by the short one
- *   ({@link isShortForm}).
+ *   ({@link canBeSameFirstName}).
  * - **The same verified address.** The joiner's verified sign-in address
  *   against a member's sign-in address, or one they proved with a code: a
  *   school address, or an email they added in Settings.
@@ -78,24 +79,6 @@ export function normalizedFullName(
 }
 
 /**
- * Whether one first name is short for the other, both already normalized: the
- * same first three letters, and the shorter one at most five ("matt" and
- * "matthew", "dave" and "david", "steve" and "stephen"). Two long names
- * ("christian", "christopher") and two of one length ("mark", "mary") are
- * different people. A short form spelled another way ("mike", "bill") is
- * missed, which costs a warning and nothing else.
- */
-function isShortForm(a: string, b: string): boolean {
-  const [short, long] = a.length < b.length ? [a, b] : [b, a];
-  return (
-    short.length >= 3 &&
-    short.length <= 5 &&
-    short.length < long.length &&
-    long.startsWith(short.slice(0, 3))
-  );
-}
-
-/**
  * Whether two normalized full names differ only by a short first name. All
  * that follows the first word has to be the same, so "matt reyes jr" is not
  * "matthew reyes".
@@ -103,7 +86,9 @@ function isShortForm(a: string, b: string): boolean {
 function sameButForShortForm(a: string, b: string): boolean {
   const [firstA, ...restA] = a.split(' ');
   const [firstB, ...restB] = b.split(' ');
-  return restA.join(' ') === restB.join(' ') && isShortForm(firstA, firstB);
+  return (
+    restA.join(' ') === restB.join(' ') && canBeSameFirstName(firstA, firstB)
+  );
 }
 
 function normalizedEmail(email: string | null | undefined): string | null {
