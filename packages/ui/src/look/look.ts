@@ -51,8 +51,27 @@ export type Paper =
   | `ticket.${keyof typeof ticket}`
   | `person.${PersonColour}`;
 export type Space = keyof typeof space;
-/** A size by name, a step of the spacing scale, or the whole width there is. */
-export type Length = keyof typeof size | Space | "full";
+/** How much of the width there is a part takes. */
+export const SHARES = {
+  quarter: "25%",
+  twoFifths: "40%",
+  half: "50%",
+  threeFifths: "60%",
+  full: "100%",
+} as const;
+/**
+ * A size by name, a step of the spacing scale, a share of the width there is,
+ * or the height of a line of words in a type role.
+ */
+export type Length =
+  keyof typeof size | Space | keyof typeof SHARES | `line.${TypeRoleName}`;
+export const isShare = (key: Length): key is keyof typeof SHARES =>
+  key in SHARES;
+/** The role whose line a length is as tall as, if it is one. */
+export const roleOf = (key: Length) =>
+  String(key).startsWith("line.")
+    ? (String(key).slice("line.".length) as TypeRoleName)
+    : null;
 export type Radius = keyof typeof radius;
 
 export type Style = {
@@ -69,15 +88,20 @@ export type Style = {
   /** Gives way, so words in a row wrap rather than run past it. */
   flexShrink?: 1;
   alignItems?: "center" | "flex-start" | "flex-end";
-  alignSelf?: "flex-start" | "center";
+  alignSelf?: "flex-start" | "center" | "stretch";
   justifyContent?: "center" | "flex-start" | "flex-end";
   gap?: Space;
+  /** The two gaps of a row that wraps, where they differ. */
+  rowGap?: Space;
+  columnGap?: Space;
   marginTop?: Space;
+  /** How far it lies over the one before it in a row. */
+  overlap?: Space;
   paddingVertical?: Space;
   paddingTop?: Space;
   paddingBottom?: Space;
-  paddingLeft?: Space;
   /** A size by name keeps words clear of what is drawn beside them. */
+  paddingLeft?: Length;
   paddingRight?: Length;
   width?: Length;
   maxWidth?: Length;
@@ -85,6 +109,8 @@ export type Style = {
   /** As tall as it is wide. */
   aspectRatio?: 1;
   minHeight?: Length;
+  maxHeight?: Length;
+  minWidth?: Length;
   backgroundColor?: Colour;
   paper?: Paper;
   /** A shape of a drawing, or its line. */
@@ -112,6 +138,11 @@ export type Style = {
   overflow?: "hidden";
   /** A part of words: the type role they are set in, whole. */
   text?: TypeRoleName;
+  /**
+   * The same for one line someone types in, which an iPhone sets lower than
+   * words unless its line height is left out.
+   */
+  typed?: TypeRoleName;
   /** A weight over the role's own, where one line has two states. */
   textWeight?: FontWeightToken;
   textAlign?: "center" | "right";
@@ -141,6 +172,18 @@ export type Look<
   parts: Record<P, Part<V>>;
 };
 
+/**
+ * The four variants that hold only while a control is being used, by the
+ * name every look gives them. A web drawing passes the pick at rest and its
+ * rule waits for the browser's own state (`web-css.ts`); the phone passes it
+ * while the finger is down (`press`), someone is typing in it (`focus`) or the
+ * menu is open (`open`), and has no pointer to hover.
+ */
+export const LIVE = ["hover", "press", "focus", "open"] as const;
+export type Live = (typeof LIVE)[number];
+export const isLive = (variant: string): variant is Live =>
+  (LIVE as readonly string[]).includes(variant);
+
 /** Types the object and nothing else: a look runs no code. */
 export function look<
   const N extends string,
@@ -155,9 +198,9 @@ export function look<
  * view does, words, or a shape inside a drawing, which lays out nothing.
  */
 export const kindOf = (it: Look, part: string): "box" | "words" | "shape" => {
-  const says = (key: "text" | "fill" | "stroke") =>
+  const says = (key: "text" | "typed" | "fill" | "stroke") =>
     rulesOf(it, part).some(({ style }) => style[key] !== undefined);
-  if (says("text")) return "words";
+  if (says("text") || says("typed")) return "words";
   return says("fill") || says("stroke") ? "shape" : "box";
 };
 

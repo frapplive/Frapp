@@ -12,13 +12,9 @@ import {
 import { optionMatchesSearch } from "@repo/hooks/fuzzy-match";
 import { CONTROL_WORDS, nothingMatchesLine } from "@repo/validation";
 import { cn } from "./cn";
-import type { ControlSize } from "./control-size";
+import type { ControlSize } from "@repo/ui/control-size";
 import { useFieldControl } from "@repo/ui/web/field-control";
-import {
-  FIELD_FOCUS_CLASS,
-  FIELD_LINE_CLASS,
-  FIELD_REST_CLASS,
-} from "./filled-field";
+import { LIST_SEARCH_CLASS } from "@repo/ui/web/field";
 import { FOCUS_CLASS, REACH_CLASS } from "@repo/ui/web/focus";
 import { PLATE_FOCUS_CLASSES, useOnPlate } from "@repo/ui/web/stands-on";
 import { Popover } from "./popover";
@@ -174,15 +170,7 @@ export function OptionSearch(
 ) {
   return (
     <div className="fr:shrink-0 fr:px-1.5 fr:pt-1.5 fr:pb-1">
-      <Command.Input
-        {...props}
-        className={cn(
-          "fr:h-control fr:w-full fr:px-control-inset fr:font-sans fr:text-label fr:text-text fr:outline-none fr:placeholder:text-text-faint",
-          FIELD_LINE_CLASS,
-          FIELD_REST_CLASS,
-          FIELD_FOCUS_CLASS,
-        )}
-      />
+      <Command.Input {...props} className={LIST_SEARCH_CLASS} />
     </div>
   );
 }

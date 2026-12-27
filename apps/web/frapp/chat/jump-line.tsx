@@ -2,8 +2,7 @@
 
 import type { JumpNotice } from "@repo/hooks/message-jump";
 import { CONTROL_WORDS } from "@repo/validation";
-import { IconButton } from "../ui/icon-button";
-import { Symbol } from "@repo/ui/web/symbol";
+import { IconButton } from "@repo/ui/web/icon-button";
 
 /**
  * What a jump that hasn't landed says, floating over the top of the
@@ -34,12 +33,11 @@ export function JumpLine({
               {notice.line}
             </p>
             <IconButton
+              symbol="close"
               size="small"
               label={CONTROL_WORDS.dismiss}
               onClick={onDismiss}
-            >
-              <Symbol name="close" />
-            </IconButton>
+            />
           </div>
         ) : null}
       </div>

@@ -16,13 +16,16 @@
 //     commit from, so /health is the source and an absent field is a failure.
 //   * the commit of the Vercel deployment each web address answers from. By
 //     address, because the newest production build is one nobody was given yet.
-//   * GitHub refs/tags/vX.Y.Z peeled to a commit
+//   * the commit each vX.Y.Z tag on GitHub names
 // Matching origin/main is NOT required.
+//
+// While a deploy, a Promote or a Roll back is running, a failing answer proves nothing, so this
+// looks again until the run ends (#9243).
 //
 // The /health GET is timed out so a stall cannot hold the job until the
 // runner kills it.
 //
-// Unreadable matching-refs or annotated-tag peel is FAIL, not a missing tag.
+// Unreadable tags are FAIL, not a missing tag.
 //
 // It does not name GitHub environment: production. A scheduled job must never
 // wait for a person, and would if that environment had required reviewers
@@ -33,19 +36,25 @@
 // Semantics: the pure functions below. Unit tests:
 // `scripts/ci/__tests__/production-release-pin.test.mjs`.
 
+import { execFileSync } from "node:child_process";
 import {
   defineAlert,
   raiseAlert,
   resolveAlert,
 } from "./lib/alert-issue.mjs";
 import { requireEnv } from "./lib/env.mjs";
-import { ghRequest } from "./lib/github.mjs";
+import { ghCaller, listRuns } from "./lib/github.mjs";
 import { fetchWithRetry } from "./lib/http.mjs";
 import { isInvokedDirectly } from "./lib/invoked-directly.mjs";
-import { HOSTS, servedCommit } from "./lib/release-rings.mjs";
+import { createClock } from "./lib/polling.mjs";
+import { HOSTS, releasesOnGitHub, servedCommit } from "./lib/release-rings.mjs";
 
 export const SHA_PATTERN = /^[0-9a-f]{40}$/;
-export const V_TAG_REF = /^refs\/tags\/v\d+\.\d+\.\d+$/;
+/** What moves the commits this reads. */
+const MOVING_WORKFLOWS = ["deploy-production.yml", "promote.yml", "roll-back.yml"];
+const MOVE_POLL_MS = 60_000;
+/** A deploy tags about eleven minutes after its API answers. The rest is for a job that waits for a machine. */
+export const MOVE_TIMEOUT_MS = 20 * 60_000;
 export const DEFAULT_HEALTH_URL = "https://api.frapp.live/health";
 /** Fail fast so a hung `/health` cannot eat the job. */
 export const HEALTH_FETCH_TIMEOUT_MS = 10_000;
@@ -57,10 +66,6 @@ export const ALERT = defineAlert({
 
 export function isFullSha(value) {
   return typeof value === "string" && SHA_PATTERN.test(value);
-}
-
-export function tagNameFromRef(ref) {
-  return typeof ref === "string" && ref.startsWith("refs/tags/") ? ref.slice("refs/tags/".length) : "";
 }
 
 /**
@@ -92,9 +97,9 @@ export function readHealthCommitField(bodyText) {
 }
 
 export function tagsMatchingSha(tags, sha) {
-  return (Array.isArray(tags) ? tags : [])
-    .filter((tag) => tag?.sha === sha && typeof tag.name === "string")
-    .map((tag) => tag.name)
+  return tags
+    .filter((release) => release.sha === sha)
+    .map(({ tag }) => tag)
     .sort();
 }
 
@@ -117,55 +122,45 @@ export function evaluatePin({ hosts, tagsResult }) {
   return { ok: true, reason: named.join("; ") };
 }
 
-export async function peelVTags({ token, repo, fetchImpl }) {
-  const listed = await ghRequest({
-    token,
-    fetchImpl,
-    path: `/repos/${repo}/git/matching-refs/tags/v`,
-  });
-  if (!listed.ok || !Array.isArray(listed.data)) {
-    return {
-      ok: false,
-      reason: `GitHub tags unreadable (HTTP ${listed.status})`,
-      tags: [],
-    };
+/** The releases GitHub has. Unreadable is its own answer, so it never passes for a missing tag. */
+export function readReleases({ git }) {
+  try {
+    return { ok: true, tags: releasesOnGitHub({ git }) };
+  } catch (error) {
+    return { ok: false, reason: `GitHub tags unreadable: ${error instanceof Error ? error.message : String(error)}` };
   }
+}
 
-  const tags = [];
-  for (const row of listed.data) {
-    const ref = row?.ref;
-    if (typeof ref !== "string" || !V_TAG_REF.test(ref)) continue;
-    const object = row.object;
-    const name = tagNameFromRef(ref);
-    if (!name || !object || typeof object.sha !== "string") continue;
+/**
+ * The address of a run that is moving production now, or null. A deploy tags the API's new commit
+ * only after watching it for ten minutes, and Promote moves the web app before the landing site, so
+ * in between production breaks the rule above on purpose. A run waiting for the owner's approval
+ * has moved nothing, and may wait for days.
+ */
+export async function moveUnderWay({ gh, repo }) {
+  for (const workflow of MOVING_WORKFLOWS) {
+    const runs = await listRuns({ gh, repo, workflow });
+    const run = runs.find(({ status }) => status !== "completed" && status !== "waiting");
+    if (run) return run.html_url;
+  }
+  return null;
+}
 
-    if (object.type === "commit") {
-      if (isFullSha(object.sha)) tags.push({ name, sha: object.sha });
-      continue;
-    }
-    if (object.type !== "tag") continue;
-
-    const peeled = await ghRequest({
-      token,
-      fetchImpl,
-      path: `/repos/${repo}/git/tags/${object.sha}`,
+/**
+ * The verdict once nothing is moving production, or after `MOVE_TIMEOUT_MS`. `moving` answers
+ * `moveUnderWay`, `read` a verdict. Runs that can't be read are no reason to hold back an alert.
+ */
+export async function settledVerdict({ moving, read, clock = createClock(), log = console.log }) {
+  for (const deadline = clock.now() + MOVE_TIMEOUT_MS; ; await clock.sleep(MOVE_POLL_MS)) {
+    // Asked before reading: a run that ends in between has its tag in what is read next.
+    const run = await moving().catch((error) => {
+      log(`::warning::Couldn't check for a running deploy: ${error.message}`);
+      return null;
     });
-    // An annotated tag we cannot read is not "this tag does not exist".
-    // Skipping it would let evaluatePin report "no vX.Y.Z" when the live
-    // tag is the one that failed (release.yml mints annotated tags).
-    if (!peeled.ok) {
-      return {
-        ok: false,
-        reason: `GitHub tag ${name} unreadable (HTTP ${peeled.status})`,
-        tags: [],
-      };
-    }
-    const commitSha = peeled.data?.object?.sha;
-    if (isFullSha(commitSha)) {
-      tags.push({ name, sha: commitSha });
-    }
+    const verdict = await read();
+    if (verdict.ok || run === null || clock.now() >= deadline) return verdict;
+    log(`${verdict.reason}. ${run} is still going, so this looks again in a minute.`);
   }
-  return { ok: true, tags };
 }
 
 /** /health's reading as the API's own commit: required. */
@@ -274,12 +269,18 @@ async function main() {
   const token = requireEnv("GITHUB_TOKEN");
   const repo = requireEnv("GITHUB_REPOSITORY");
 
-  const hosts = await collectLiveShas({
-    vercelApiKey,
-    teamId: process.env.VERCEL_TEAM_ID,
-    healthUrl: process.env.API_HEALTH_URL ?? DEFAULT_HEALTH_URL,
+  const git = (args) => execFileSync("git", args, { encoding: "utf8", timeout: 20_000 });
+  const verdict = await settledVerdict({
+    moving: () => moveUnderWay({ gh: ghCaller({ token }), repo }),
+    read: async () => evaluatePin({
+      hosts: await collectLiveShas({
+        vercelApiKey,
+        teamId: process.env.VERCEL_TEAM_ID,
+        healthUrl: process.env.API_HEALTH_URL ?? DEFAULT_HEALTH_URL,
+      }),
+      tagsResult: readReleases({ git }),
+    }),
   });
-  const verdict = evaluatePin({ hosts, tagsResult: await peelVTags({ token, repo }) });
   if (verdict.ok) {
     console.log(`✅ ${verdict.reason}`);
   } else {

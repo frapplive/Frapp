@@ -42,7 +42,6 @@ import { PHONE_PRESS_NAME_PROP } from "@repo/observability";
 import {
   accent,
   color,
-  faceTint,
   lift,
   opacity,
   radius,
@@ -52,16 +51,17 @@ import {
   text,
 } from "@repo/theme/phone";
 import { AnswerPills } from "@/frapp/ui/answer-pills";
-import { Button, IconButton } from "@/frapp/ui/button";
+import { Button } from "@repo/ui/phone/button";
+import { IconButton } from "@repo/ui/phone/icon-button";
 import { Chip } from "@repo/ui/phone/chip";
 import { Beside, besidePosition } from "@/frapp/ui/beside";
 import { DateField, formatTimeLabel, TimeField } from "@/frapp/ui/date-field";
 import { Dialog } from "@/frapp/ui/dialog";
-import { Face } from "@/frapp/ui/face";
-import { Field, SearchField, TextArea, TextField } from "@/frapp/ui/field";
+import { Face } from "@repo/ui/phone/face";
+import { Field, SearchField, TextArea, TextField } from "@repo/ui/phone/field";
 import type { FilterRow } from "@repo/hooks/filter-rows";
 import { FilterButton } from "@/frapp/ui/filter-button";
-import { Glass } from "@/frapp/ui/glass";
+import { Glass } from "@repo/ui/phone/glass";
 import { Picture } from "@repo/ui/phone/drawing";
 import { Header } from "@/frapp/ui/header";
 import { HeaderMarks } from "@/frapp/ui/header-marks";
@@ -75,12 +75,15 @@ import {
 import { FrappUi } from "@/frapp/ui/provider";
 import { PickerRow } from "@/frapp/ui/picker-row";
 import { Group, RadioGroup, RadioPicture, RadioRow, Row } from "@/frapp/ui/row";
-import { LinkButton, SectionHeader } from "@/frapp/ui/section-header";
+import { SectionHeader } from "@repo/ui/phone/section-header";
+import { LinkButton } from "@repo/ui/phone/link-button";
 import { screenText } from "@/test/screen-text";
 import { Choice } from "@/frapp/ui/segments";
 import { ViewSections, ViewWord } from "@/frapp/ui/view-word";
 import { Sheet } from "@/frapp/ui/sheet";
-import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "@/frapp/ui/states";
+import { EmptyLine } from "@repo/ui/phone/empty-line";
+import { ErrorCard } from "@repo/ui/phone/error-card";
+import { Skeleton, SkeletonRow } from "@repo/ui/phone/skeleton";
 import { StatusSymbol } from "@repo/ui/phone/word-mark";
 import { Switch } from "@repo/ui/phone/switch";
 import { dismissToast, errorToast, toast, Toaster } from "@/frapp/ui/toast";
@@ -179,96 +182,6 @@ describe("a status symbol", () => {
       vi.advanceTimersByTime(6000);
     });
     expect(texts()).not.toContain("Waiting for approval");
-  });
-});
-
-describe("a face", () => {
-  it("shows a person's initials on their own tint, the same letters as web", async () => {
-    // The first two words, as both apps already drew a member: never the
-    // first and the last.
-    await draw(
-      <>
-        <Face name="Mary Ann Smith" />
-        <Face name="Maya" />
-      </>,
-    );
-    expect(texts()).toEqual(["MA", "M"]);
-    await draw(<Face name="Elias Brandt" tint={faceTint[2]} />);
-    expect(texts()).toEqual(["EB"]);
-    expect(inkOf("EB")).toBe(faceTint[2].text);
-    const face = tree!.root.findByProps({ accessibilityLabel: "Elias Brandt" });
-    expect(flatStyle(face.props.style)).toMatchObject({
-      backgroundColor: faceTint[2].fill,
-    });
-  });
-
-  it("draws the bare shape for no name: never a made-up identity", async () => {
-    await draw(<Face name={null} tint={faceTint[0]} />);
-    expect(texts()).toEqual([]);
-    expect(tree!.root.findAllByType("ExpoImage" as never)).toEqual([]);
-  });
-
-  it("shows the photo when there is one, and a thing's symbol on a neutral tile", async () => {
-    await draw(
-      <>
-        <Face name="Maya Kim" src="https://example.test/maya.jpg" />
-        <Face
-          name="general"
-          shape="thing"
-          symbol="channel"
-          tint={faceTint[1]}
-        />
-      </>,
-    );
-    expect(tree!.root.findByType("ExpoImage" as never).props.source).toEqual({
-      uri: "https://example.test/maya.jpg",
-    });
-    const thing = tree!.root.findByProps({ accessibilityLabel: "general" });
-    expect(flatStyle(thing.props.style).backgroundColor).toBe(color.fillActive);
-    expect(drawnSymbol(thing).name).toBe("channel");
-  });
-
-  it("draws a person whose name isn't said as a symbol in their tint (#8869)", async () => {
-    await draw(
-      <Face name="Another chapter" symbol="person" tint={faceTint[1]} />,
-    );
-    const face = tree!.root.findByProps({
-      accessibilityLabel: "Another chapter",
-    });
-    expect(flatStyle(face.props.style).backgroundColor).toBe(faceTint[1].fill);
-    expect(drawnSymbol(face)).toMatchObject({
-      name: "person",
-      color: faceTint[1].text,
-    });
-  });
-
-  it("away fades the fill, never the letters, and says the word (#6680)", async () => {
-    await draw(<Face name="Elias Brandt" tint={faceTint[2]} away="Idle" />);
-    const face = tree!.root.findByProps({
-      accessibilityLabel: "Elias Brandt, Idle",
-    });
-    expect(flatStyle(face.props.style).opacity).toBeUndefined();
-    expect(flatStyle(face.props.style).backgroundColor).toBeUndefined();
-    const fill = tree!.root.findByProps({ testID: "face-fill" });
-    expect(flatStyle(fill.props.style)).toMatchObject({
-      backgroundColor: faceTint[2].fill,
-      opacity: opacity.away,
-    });
-    expect(inkOf("EB")).toBe(faceTint[2].text);
-    // Drawn first, so the letters sit on top of the fade.
-    const children = face.findByType("View" as never).props
-      .children as unknown[];
-    const drawn = children.flat().filter(Boolean) as {
-      props: { testID?: string };
-    }[];
-    expect(drawn[0]?.props.testID).toBe("face-fill");
-    expect(drawn.length).toBeGreaterThan(1);
-  });
-
-  it("is not away with no word", async () => {
-    await draw(<Face name="Elias Brandt" tint={faceTint[2]} away={null} />);
-    tree!.root.findByProps({ accessibilityLabel: "Elias Brandt" });
-    expect(tree!.root.findAllByProps({ testID: "face-fill" })).toEqual([]);
   });
 });
 
@@ -594,29 +507,6 @@ describe("a section header", () => {
     expect(onFoldedChange).toHaveBeenCalledWith(true);
     // A link is the chapter's colour's job.
     expect(inkOf("Add people")).toBe(accent.text);
-  });
-
-  it("greys a link that has nothing to do right now, where it is", async () => {
-    await draw(<LinkButton label="Mark all read" disabled onPress={vi.fn()} />);
-    expect(pressable("Mark all read").props.disabled).toBe(true);
-    expect(pressable("Mark all read").props.accessibilityState).toEqual({
-      disabled: true,
-    });
-    expect(inkOf("Mark all read")).toBe(color.textOff);
-  });
-
-  it("greys a link whose requirement isn't met, and a press doesn't act", async () => {
-    const onPress = vi.fn();
-    await draw(
-      <LinkButton label="Add email" unmet="5 emails added" onPress={onPress} />,
-    );
-    const link = pressable("Add email").props;
-    expect(link.disabled).toBe(false);
-    expect(link.accessibilityState).toEqual({ disabled: true });
-    expect(link.accessibilityHint).toBe("5 emails added");
-    expect(inkOf("Add email")).toBe(color.textOff);
-    await act(async () => link.onPress());
-    expect(onPress).not.toHaveBeenCalled();
   });
 });
 

@@ -50,7 +50,7 @@ import { CHANNEL_EDIT_WORDS, type ChannelAccessPill } from "@repo/hooks";
 import type { ChannelAccessOption } from "@repo/hooks/channel-access";
 import { Chip } from "@repo/ui/phone/chip";
 import { RolePills } from "@/frapp/chat/role-pills";
-import { Face } from "@/frapp/ui/face";
+import { Face } from "@repo/ui/phone/face";
 import { FrappUi } from "@/frapp/ui/provider";
 import { screenText } from "@/test/screen-text";
 

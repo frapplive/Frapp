@@ -7,7 +7,7 @@ import { paper } from "@repo/theme/paper";
 import { color, opacity, radius, size, space } from "@repo/theme/phone";
 import { TaskCard } from "@repo/ui/phone/task-card";
 import { emojiText } from "@repo/ui/phone/emoji";
-import { Face } from "./face";
+import { Face } from "@repo/ui/phone/face";
 import { useHoverWord } from "@repo/ui/phone/hover-word";
 import { type MenuEntry, MoreMenu, useThingMenu } from "./menu";
 import { pressState, pressTag } from "@repo/ui/phone/press-name";

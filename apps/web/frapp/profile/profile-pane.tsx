@@ -35,7 +35,8 @@ import { type MenuEntry } from "../ui/menu";
 import { Pane, PaneBody } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
 import { pressAttributes } from "@repo/ui/web/press-name";
-import { EmptyLine, Skeleton } from "../ui/states";
+import { EmptyLine } from "@repo/ui/web/empty-line";
+import { Skeleton } from "@repo/ui/web/skeleton";
 import { useOwnStatus } from "../shell/own-status";
 import { cn } from "../ui/cn";
 import { EditProfile } from "./edit-profile";
@@ -147,11 +148,7 @@ export function ProfilePane({
           onClose={back ? undefined : onClose}
         />
         <PaneBody>
-          {me.isError ? (
-            <EmptyLine>{WORDS.loadFailed}</EmptyLine>
-          ) : (
-            <ProfileBars />
-          )}
+          {me.isError ? <EmptyLine line={WORDS.loadFailed} /> : <ProfileBars />}
         </PaneBody>
       </Pane>
     );

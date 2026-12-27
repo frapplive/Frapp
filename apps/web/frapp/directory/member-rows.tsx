@@ -15,13 +15,13 @@ import {
 import { emailReach } from "@repo/validation";
 import { lit } from "../chat/search-pane";
 import { cn } from "../ui/cn";
-import { Face } from "../ui/face";
+import { Face } from "@repo/ui/web/face";
 import { FOCUS_CLASS, REACH_CLASS } from "@repo/ui/web/focus";
 import { HoverWord } from "@repo/ui/web/hover-word";
-import { IconButton } from "../ui/icon-button";
+import { IconButton } from "@repo/ui/web/icon-button";
 import { ContextMenu, type MenuEntry } from "../ui/menu";
 import { Group, Row } from "../ui/row";
-import { SkeletonLine, SkeletonWords } from "../ui/states";
+import { SkeletonLine, SkeletonWords } from "@repo/ui/web/skeleton";
 import { StatusSymbol } from "@repo/ui/web/word-mark";
 import { Symbol } from "@repo/ui/web/symbol";
 import type { GiveRoleMode } from "./give-role-mode";
@@ -202,16 +202,16 @@ function RowEnd({
       {onMessage ? (
         // A finger can't bring it up, so it isn't there to be pressed unseen:
         // the member's card has Message.
-        <IconButton
-          label={WORDS.messageMember(row.name)}
-          word={WORDS.message}
-          size="small"
-          data-message=""
-          onClick={onMessage}
-          className="fr:absolute fr:pointer-coarse:hidden fr:opacity-hidden fr:transition-opacity fr:group-hover/member:opacity-shown fr:focus-visible:opacity-shown"
-        >
-          <Symbol name="message" />
-        </IconButton>
+        <span className="fr:absolute fr:pointer-coarse:hidden fr:opacity-hidden fr:transition-opacity fr:group-hover/member:opacity-shown fr:has-[:focus-visible]:opacity-shown">
+          <IconButton
+            symbol="message"
+            label={WORDS.messageMember(row.name)}
+            word={WORDS.message}
+            size="small"
+            data-message=""
+            onClick={onMessage}
+          />
+        </span>
       ) : null}
     </span>
   );

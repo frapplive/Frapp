@@ -9,10 +9,10 @@ import {
   space,
   text,
 } from "@repo/theme/phone";
-import { IconButton } from "../ui/button";
+import { IconButton } from "@repo/ui/phone/icon-button";
 import { dropParts } from "../ui/drop-foot";
 import { emojiText } from "@repo/ui/phone/emoji";
-import { Face } from "../ui/face";
+import { Face } from "@repo/ui/phone/face";
 
 /**
  * The message being replied to, changed or forwarded, or the answer being

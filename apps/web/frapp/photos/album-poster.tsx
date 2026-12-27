@@ -12,9 +12,10 @@ import {
 import { AboutMark } from "@repo/ui/web/word-mark";
 import { cn } from "../ui/cn";
 import { EmojiText } from "@repo/ui/web/emoji";
-import { Face, FaceStack } from "../ui/face";
+import { Face } from "@repo/ui/web/face";
+import { FaceStack } from "@repo/ui/web/face-stack";
 import { PhotoFade } from "../ui/photo-fade";
-import { SkeletonWords } from "../ui/states";
+import { SkeletonWords } from "@repo/ui/web/skeleton";
 import { AlbumImage } from "./photo-square";
 
 /** Faces of who added the photos, before "+30", and in a narrow pane. */
@@ -165,16 +166,18 @@ function People({ album }: { album: PhotoAlbum }) {
       aria-label={albumPeopleLabel(album.contributors.count)}
       className="fr:flex fr:shrink-0 fr:items-center fr:gap-1.5"
     >
-      <FaceStack ringed>
-        {ids.map((id, index) => (
+      <FaceStack
+        ringed
+        faceClasses={ids.map((_, index) =>
+          index >= FACES_NARROW ? "fr:@max-photos-wide:hidden" : undefined,
+        )}
+      >
+        {ids.map((id) => (
           <Face
             key={id}
             name={names.nameFor(id)}
             src={names.avatarFor(id)}
             tint={names.avatarTintFor(id)}
-            className={
-              index >= FACES_NARROW ? "fr:@max-photos-wide:hidden" : undefined
-            }
           />
         ))}
       </FaceStack>

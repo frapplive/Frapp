@@ -2,22 +2,18 @@ import type { ReactElement } from "react";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-/**
- * An empty place on the phone (#9088, web's `empty-place.spec.tsx`): its line,
- * and a button and a + only for someone who can add.
- */
+/** A screen draws one white button, the bar's or the empty place's (#9088). */
 vi.mock("react-native", async () => {
   const { reactNativeStub } = await import("@/test/react-native-stub");
   return reactNativeStub;
 });
 vi.mock("@repo/hooks", () => ({ useChapterAccent: () => null }));
 
-import { CLEAR_SEARCH, EMPTY_PLACES } from "@repo/validation";
-import { EmptyPlace, NothingFound } from "@/frapp/ui/empty-place";
+import { EMPTY_PLACES } from "@repo/validation";
+import { EmptyPlace } from "@repo/ui/phone/empty-place";
 import { Header } from "@/frapp/ui/header";
 import { FrappUi } from "@/frapp/ui/provider";
 import { Screen } from "@/frapp/ui/screen";
-import { screenText } from "@/test/screen-text";
 
 const { photos } = EMPTY_PLACES;
 
@@ -34,42 +30,6 @@ const pressables = () =>
   tree!.root.findAll((node) => (node.type as unknown) === "Pressable");
 const button = (label: string) =>
   pressables().find((node) => node.props.accessibilityLabel === label);
-const picture = () =>
-  pressables().find((node) => node.props.accessible === false);
-
-describe("EmptyPlace on the phone", () => {
-  it("adds from the button and from the picture, which a screen reader skips", async () => {
-    const add = vi.fn();
-    await draw(<EmptyPlace place="photos" onAdd={add} />);
-    expect(screenText(tree!)).toContain(photos.line);
-    await act(async () => button(photos.add)!.props.onPress({}));
-    await act(async () => picture()!.props.onPress({}));
-    // Never with the press itself, which a page would take for its day.
-    expect(add.mock.calls).toEqual([[], []]);
-  });
-
-  it("offers nothing to someone who can't add", async () => {
-    await draw(<EmptyPlace place="photos" />);
-    expect(screenText(tree!)).toContain(photos.line);
-    expect(pressables()).toHaveLength(0);
-  });
-
-  it("stills the picture while the button can't be pressed", async () => {
-    await draw(
-      <EmptyPlace place="photos" onAdd={vi.fn()} unmet="Your plan is Late" />,
-    );
-    expect(button(photos.add)).toBeDefined();
-    expect(picture()).toBeUndefined();
-  });
-
-  it("names what a search looked for, with the way back", async () => {
-    const clear = vi.fn();
-    await draw(<NothingFound query="zebra" onClear={clear} />);
-    expect(screenText(tree!)).toContain('Nothing for "zebra"');
-    await act(async () => button(CLEAR_SEARCH)!.props.onPress());
-    expect(clear).toHaveBeenCalledOnce();
-  });
-});
 
 describe("the screen's one white button", () => {
   const add = vi.fn();

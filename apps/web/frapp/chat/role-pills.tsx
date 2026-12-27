@@ -16,11 +16,14 @@ import { roleColorOrNull } from "@repo/validation";
 import { WhoFinder } from "../calendar/who-finder";
 import { Chip } from "@repo/ui/web/chip";
 import { cn } from "../ui/cn";
-import { Face } from "../ui/face";
-import { IconButton } from "../ui/icon-button";
-import { LinkButton } from "../ui/section-header";
-import { Skeleton, SkeletonControl, SkeletonWords } from "../ui/states";
-import { Symbol } from "@repo/ui/web/symbol";
+import { Face } from "@repo/ui/web/face";
+import { IconButton } from "@repo/ui/web/icon-button";
+import { LinkButton } from "@repo/ui/web/link-button";
+import {
+  Skeleton,
+  SkeletonControl,
+  SkeletonWords,
+} from "@repo/ui/web/skeleton";
 
 /**
  * Who can see a channel, or post in it, as pills in each role's own colour
@@ -82,11 +85,7 @@ export function RolePills({
             className="fr:flex fr:flex-wrap fr:gap-1.5"
           >
             {shown.map((pill) => (
-              <SkeletonControl
-                key={pill.entry}
-                size="chip"
-                className="fr:w-time-column"
-              />
+              <SkeletonControl key={pill.entry} size="chip" width="pill" />
             ))}
           </Skeleton>
         ) : (
@@ -105,12 +104,11 @@ export function RolePills({
             ))}
             {hiddenCount > 0 ? (
               <LinkButton
+                label={CHANNEL_EDIT_WORDS.moreCount(hiddenCount)}
                 track="role-pills: show more"
                 size="meta"
                 onClick={expand}
-              >
-                {CHANNEL_EDIT_WORDS.moreCount(hiddenCount)}
-              </LinkButton>
+              />
             ) : null}
           </>
         )}
@@ -127,13 +125,12 @@ export function RolePills({
             everyone={finder.everyone}
             trigger={
               <IconButton
+                symbol="plus"
                 track="role-pills: label"
                 size="small"
                 label={label}
                 disabled={disabled}
-              >
-                <Symbol name="plus" />
-              </IconButton>
+              />
             }
           />
         ) : null}

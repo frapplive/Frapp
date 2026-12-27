@@ -1,3 +1,4 @@
+import { timing } from "@repo/theme/tokens";
 import { Profiler, type ReactElement } from "react";
 import { act, create } from "react-test-renderer";
 import { expect, vi } from "vitest";
@@ -53,6 +54,10 @@ export async function expectSettles(
       );
     });
     for (let round = 0; round < settleRounds; round += 1) await flush();
+    // No photo loads here, so a face draws its letters once its photo is slow
+    // (`use-photo.ts`): one more draw, which a slow machine's quiet rounds
+    // reach and a fast one's don't. Waited out, so neither sees it.
+    await flush(timing.photoSlow);
     const settled = commits;
     for (let round = 0; round < quietRounds; round += 1) await flush();
     expect(
@@ -72,9 +77,9 @@ const realSetTimeout = globalThis.setTimeout;
  * draws. Under fake timers the clock is moved as well; a spec may fake only
  * `Date`, so the real wait comes either way.
  */
-async function flush() {
+async function flush(ms: number = 50) {
   await act(async () => {
-    if (vi.isFakeTimers()) await vi.advanceTimersByTimeAsync(50);
-    await new Promise((resolve) => realSetTimeout(resolve, 50));
+    if (vi.isFakeTimers()) await vi.advanceTimersByTimeAsync(ms);
+    await new Promise((resolve) => realSetTimeout(resolve, ms));
   });
 }

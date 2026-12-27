@@ -6,13 +6,15 @@ import { SIDE_PANE_WORDS } from "@repo/validation";
 import { awayWordOf } from "@repo/hooks/presence-status";
 import { useChapterPresenceContext } from "@/lib/providers/chapter-presence-provider";
 import { EmojiText } from "@repo/ui/web/emoji";
-import { Face } from "../ui/face";
-import { SearchField } from "../ui/field";
+import { Face } from "@repo/ui/web/face";
+import { SearchField } from "@repo/ui/web/field";
 import { cn } from "../ui/cn";
 import { FOCUS_CLASS } from "@repo/ui/web/focus";
 import { Pane, paneEdgeClass } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
-import { EmptyLine, ErrorCard } from "../ui/states";
+import { EmptyLine } from "@repo/ui/web/empty-line";
+import { ErrorCard } from "@repo/ui/web/error-card";
+import { SectionHeader } from "@repo/ui/web/section-header";
 import { MEMBER_ROW_CLASS, MembersSkeleton } from "./members-skeleton";
 
 /**
@@ -101,16 +103,14 @@ export function MembersPane({
               />
             ) : null}
             {groups.length === 0 ? (
-              <EmptyLine>{SIDE_PANE_WORDS.noMemberMatch}</EmptyLine>
+              <EmptyLine line={SIDE_PANE_WORDS.noMemberMatch} />
             ) : (
               groups.map((group) => (
                 <section key={group.key} aria-label={group.label}>
-                  <h2 className="fr:m-0 fr:flex fr:items-baseline fr:gap-1.5 fr:pb-1 fr:text-label fr:font-semibold fr:text-text-muted">
-                    {group.label}
-                    <span className="fr:font-regular fr:text-text-faint">
-                      {group.rows.length}
-                    </span>
-                  </h2>
+                  <SectionHeader
+                    title={group.label}
+                    count={group.rows.length}
+                  />
                   <ul className="fr:-mx-2 fr:my-0 fr:list-none fr:p-0">
                     {group.rows.map((row) => {
                       const title = channelMemberTitle(row, group.label);

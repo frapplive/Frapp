@@ -18,18 +18,18 @@ import {
   space,
   text,
 } from "@repo/theme/phone";
-import type { ControlSize } from "./control-size";
+import type { PhoneControlSize } from "@repo/ui/control-size";
 import { BAR_WORD_LEAST } from "./bar-words";
-import { useOwnInset } from "./edge";
+import { useOwnInset } from "@repo/ui/phone/edge";
 import { emojiText } from "@repo/ui/phone/emoji";
 import { Rows } from "./menu-rows";
-import { useFieldControl } from "./field";
+import { useFieldControl } from "@repo/ui/phone/field-control";
 import { PLATE_INK, useOnPlate } from "@repo/ui/phone/stands-on";
 import { pressTag } from "@repo/ui/phone/press-name";
 import { usePickerList } from "./picker-opens";
 import { Group } from "./row";
 import { SheetSearch } from "./sheet";
-import { EmptyLine } from "./states";
+import { EmptyLine } from "@repo/ui/phone/empty-line";
 import { Symbol } from "@repo/ui/phone/symbol";
 import { touchReach } from "@repo/ui/phone/touch";
 
@@ -37,7 +37,7 @@ import { touchReach } from "@repo/ui/phone/touch";
  * A picker's pill is a button with a chevron (#8315): `large` (44) standing
  * on its own, `small` (32) inside a row or a line of chips.
  */
-export type PickerSize = ControlSize;
+export type PickerSize = PhoneControlSize;
 
 /** A small pill answers a touch across 44; a large one is 44 already. */
 const SMALL_PILL_REACH = touchReach(size.controlSmall, {
@@ -78,7 +78,7 @@ type PickerPillProps = {
  * `.chip.pk.mty`; R9bPhones' status, "Online"), as on web (#6681).
  *
  * Inside a `Field` it takes the field's label and its error, as a text
- * field does (`useControl` in `./field`): a screen reader hears "Ends,
+ * field does (`useControl` in `@repo/ui/phone/field-control`): a screen reader hears "Ends,
  * Friday, December 11, Pick a date after the start", and the edge takes the
  * error's colour.
  */

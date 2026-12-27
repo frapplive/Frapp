@@ -4,14 +4,14 @@
 // and phone update.
 //
 // Env: PRODUCTION_AUTO_DEPLOY, VARIABLES_URL, GITHUB_TOKEN (actions: read), GITHUB_REPOSITORY.
-import { listRuns } from "./deploy-on-merge.mjs";
+import { DEPLOY_WORKFLOW } from "./deploy-on-merge.mjs";
 import { requireEnv } from "./lib/env.mjs";
-import { ghCaller } from "./lib/github.mjs";
+import { ghCaller, listRuns } from "./lib/github.mjs";
 import { isInvokedDirectly } from "./lib/invoked-directly.mjs";
 
 /** The addresses of the Deploy production runs that haven't finished. */
 export async function unfinishedDeploys({ token, repo, fetchImpl = fetch }) {
-  const runs = await listRuns({ gh: ghCaller({ token, fetchImpl }), repo });
+  const runs = await listRuns({ gh: ghCaller({ token, fetchImpl }), repo, workflow: DEPLOY_WORKFLOW });
   return runs.filter((run) => run.status !== "completed").map((run) => run.html_url);
 }
 

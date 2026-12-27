@@ -16,19 +16,19 @@ import {
 import { CONTROL_WORDS } from "@repo/validation";
 import type { SymbolName } from "@repo/theme/symbols";
 import { space } from "@repo/theme/phone";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/phone/button";
 import { Dialog } from "../ui/dialog";
 import { Header } from "../ui/header";
 import { Group, Row } from "../ui/row";
 import { Screen } from "../ui/screen";
-import { SectionHeader } from "../ui/section-header";
+import { SectionHeader } from "@repo/ui/phone/section-header";
+import { EmptyLine } from "@repo/ui/phone/empty-line";
+import { ErrorCard } from "@repo/ui/phone/error-card";
 import {
-  EmptyLine,
-  ErrorCard,
   Skeleton,
   SkeletonHeading,
   SkeletonRow,
-} from "../ui/states";
+} from "@repo/ui/phone/skeleton";
 import { Symbol } from "@repo/ui/phone/symbol";
 import { errorToast, toast } from "../ui/toast";
 import { SETTINGS_LIST_TITLES } from "./settings-list";
@@ -124,7 +124,7 @@ export function DevicesScreen() {
                 <SkeletonRow lead="none" size="compact" />
               </Group>
               <View>
-                <SkeletonHeading over="section" />
+                <SkeletonHeading />
                 <Group>
                   <SkeletonRow lead="none" size="compact" />
                   <SkeletonRow lead="none" size="compact" />
@@ -203,7 +203,7 @@ function DeviceRow({
             size="small"
             variant="plain"
             label={DEVICES_PAGE_WORDS.signOut}
-            accessibilityLabel={DEVICES_PAGE_WORDS.signOutLabel(device.label)}
+            says={DEVICES_PAGE_WORDS.signOutLabel(device.label)}
             onPress={onSignOut}
           />
         ) : undefined

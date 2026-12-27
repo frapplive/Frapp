@@ -12,11 +12,11 @@ import {
   MINUTES_READ_COPY,
   STANDARDS_MEETING_NOTE,
 } from "@repo/validation";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/web/button";
 import { DateField } from "../ui/date-field";
 import { Dialog, DialogCancel } from "../ui/dialog";
 import { useFailureToast } from "../ui/failure-toast";
-import { Field, TextField } from "../ui/field";
+import { Field, TextField } from "@repo/ui/web/field";
 import { Choice } from "../ui/segments";
 import { TimeField } from "../ui/time-field";
 import { tellAs } from "../ui/toast";
@@ -76,17 +76,14 @@ export function MinutesDetailsDialog({
       size="wide"
       actions={
         <>
-          <DialogCancel size="small" disabled={details.saving}>
-            {CANCEL}
-          </DialogCancel>
+          <DialogCancel size="small" disabled={details.saving} label={CANCEL} />
           <Button
+            label={WORDS.save}
             size="small"
             variant="main"
             pending={details.saving}
             onClick={() => void details.submit()}
-          >
-            {WORDS.save}
-          </Button>
+          />
         </>
       }
     >

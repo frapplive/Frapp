@@ -24,10 +24,10 @@ import {
 } from "@repo/hooks/moderation-forms";
 import { CONTROL_WORDS } from "@repo/validation";
 import { toastLine } from "../root/toast-bridge";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/web/button";
 import { Dialog, DialogCancel } from "../ui/dialog";
 import { useFailureToast } from "../ui/failure-toast";
-import { Field } from "../ui/field";
+import { Field } from "@repo/ui/web/field";
 import { Choice } from "../ui/segments";
 import { errorToast, tellAs } from "../ui/toast";
 
@@ -91,22 +91,20 @@ export function TimeOutDialog({
         <>
           {form.canLift ? (
             <Button
+              label={CHAT_TIMEOUT_COPY.lift}
               variant="quiet"
               pending={form.liftPending}
               onClick={form.liftTimeout}
-            >
-              {CHAT_TIMEOUT_COPY.lift}
-            </Button>
+            />
           ) : null}
           <DialogCancel />
           <Button
+            label={CHAT_TIMEOUT_COPY.commit}
             variant="main"
             unmet={form.allowed ? null : CHAT_TIMEOUT_COPY.outOfReachWord}
             pending={form.timeOutPending}
             onClick={form.submit}
-          >
-            {CHAT_TIMEOUT_COPY.commit}
-          </Button>
+          />
         </>
       }
     >
@@ -178,23 +176,21 @@ export function MuteDialog({
         <>
           {form.canUnmute ? (
             <Button
+              label={form.unmuteLabel}
               track="moderation-dialogs: unmute"
               variant="quiet"
               pending={form.unmutePending}
               onClick={form.unmuteMember}
-            >
-              {form.unmuteLabel}
-            </Button>
+            />
           ) : null}
           <DialogCancel />
           <Button
+            label={CHAT_MUTE_COPY.commit}
             variant="main"
             unmet={form.allowed ? null : CHAT_MUTE_COPY.outOfReachWord}
             pending={form.mutePending}
             onClick={form.submit}
-          >
-            {CHAT_MUTE_COPY.commit}
-          </Button>
+          />
         </>
       }
     >
@@ -257,16 +253,17 @@ export function BlockDialog({
       line={form.line}
       actions={
         <>
-          <Button variant="quiet" onClick={onClose}>
-            {CONTROL_WORDS.cancel}
-          </Button>
           <Button
+            label={CONTROL_WORDS.cancel}
+            variant="quiet"
+            onClick={onClose}
+          />
+          <Button
+            label={BLOCK_CONFIRM_LABEL}
             variant="danger"
             pending={form.pending}
             onClick={form.confirm}
-          >
-            {BLOCK_CONFIRM_LABEL}
-          </Button>
+          />
         </>
       }
     />
@@ -307,17 +304,19 @@ export function AskFirst({
       line={line}
       actions={
         <>
-          <Button variant="quiet" onClick={ask.cancel} disabled={ask.pending}>
-            {CONTROL_WORDS.cancel}
-          </Button>
           <Button
+            label={CONTROL_WORDS.cancel}
+            variant="quiet"
+            onClick={ask.cancel}
+            disabled={ask.pending}
+          />
+          <Button
+            label={commit}
             track="moderation-dialogs: commit"
             variant={danger ? "danger" : "main"}
             pending={ask.pending}
             onClick={ask.confirm}
-          >
-            {commit}
-          </Button>
+          />
         </>
       }
     />

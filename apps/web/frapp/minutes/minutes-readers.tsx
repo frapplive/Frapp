@@ -15,13 +15,14 @@ import { MINUTES_READERS_COPY } from "@repo/validation";
 import { AudienceMark } from "../resources/resource-rows";
 import { MoveResourceDialog } from "../resources/resource-move";
 import { accessPath } from "../resources/resource-paths";
-import { Checkbox } from "../ui/checkbox";
+import { Checkbox } from "@repo/ui/web/checkbox";
 import { cn } from "../ui/cn";
 import { FOCUS_CLASS, REACH_CLASS } from "@repo/ui/web/focus";
 import { Popover } from "../ui/popover";
 import { pressAttributes } from "@repo/ui/web/press-name";
-import { LinkButton } from "../ui/section-header";
-import { ErrorCard, Skeleton, SkeletonLine } from "../ui/states";
+import { LinkButton } from "@repo/ui/web/link-button";
+import { ErrorCard } from "@repo/ui/web/error-card";
+import { Skeleton, SkeletonLine } from "@repo/ui/web/skeleton";
 import { Symbol } from "@repo/ui/web/symbol";
 import { errorToast } from "../ui/toast";
 
@@ -193,15 +194,15 @@ function ReadersList({
           {view.folderLine}
         </p>
         {picker.canEditFolder && folder ? (
-          <LinkButton
-            size="meta"
-            className="fr:shrink-0"
-            onClick={() =>
-              leave(() => router.push(accessPath(folder.id, folder.name)))
-            }
-          >
-            {C.editFolder}
-          </LinkButton>
+          <div className="fr:flex fr:shrink-0">
+            <LinkButton
+              label={C.editFolder}
+              size="meta"
+              onClick={() =>
+                leave(() => router.push(accessPath(folder.id, folder.name)))
+              }
+            />
+          </div>
         ) : null}
       </div>
     </>

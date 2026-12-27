@@ -1,4 +1,4 @@
-import { SkeletonFace, SkeletonWords } from "./states";
+import { SkeletonFace, SkeletonWords } from "@repo/ui/web/skeleton";
 
 /** A name card that is loading: its face, its name, its line and its status. */
 export function NameCardBars() {

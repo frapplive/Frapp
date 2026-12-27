@@ -33,16 +33,18 @@ import { moreLabel } from "@repo/validation";
 import { downloadBlob } from "../download";
 import { ConfirmDelete } from "../settings/roles-parts";
 import { ReadOnlyRow } from "../shell/read-only-row";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/web/button";
 import { cn } from "../ui/cn";
-import { Face } from "../ui/face";
+import { Face } from "@repo/ui/web/face";
 import { MoreMenu, type MenuEntry } from "../ui/menu";
 import { Pane, PaneBody } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
 import { ProgressBar } from "@repo/ui/web/progress";
 import { Group, Row } from "../ui/row";
-import { SectionHeader } from "../ui/section-header";
-import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
+import { SectionHeader } from "@repo/ui/web/section-header";
+import { EmptyLine } from "@repo/ui/web/empty-line";
+import { ErrorCard } from "@repo/ui/web/error-card";
+import { Skeleton, SkeletonRow } from "@repo/ui/web/skeleton";
 import { StatusSymbol } from "@repo/ui/web/word-mark";
 import { Symbol } from "@repo/ui/web/symbol";
 import { errorToast, tellAs } from "../ui/toast";
@@ -155,13 +157,12 @@ export function CouncilEventPane({
             <CouncilCheckInButton event={event} actions={actions} />
           ) : names && event.people > 0 ? (
             <Button
+              label={WORDS.download}
               variant="main"
-              glyph={<Symbol name="download" />}
+              foldsTo="download"
               pending={actions.downloading}
               onClick={download}
-            >
-              {WORDS.download}
-            </Button>
+            />
           ) : undefined
         }
         onClose={onClose}
@@ -363,7 +364,7 @@ export function CouncilEventChapterPane({
     body = (
       <>
         {people.length === 0 ? (
-          <EmptyLine>{over ? WORDS.nobodyCame : WORDS.nobodyYet}</EmptyLine>
+          <EmptyLine line={over ? WORDS.nobodyCame : WORDS.nobodyYet} />
         ) : (
           <Group>
             {people.map((person) => (

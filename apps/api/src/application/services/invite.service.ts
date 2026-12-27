@@ -1574,15 +1574,16 @@ export class InviteService {
         this.memberRepo.findChapterMemberIdentities(chapterId),
       ]);
       const ids = members.map((m) => m.user_id);
-      // Sign-in addresses always (they tell a member's stand-in name from a
-      // real one); school addresses only when there is a verified one to match.
+      // Sign-in and added addresses always (the first tell a member's stand-in
+      // name from a real one); school addresses only when there is a verified
+      // one to match.
       const [contacts, schoolEmails] = await Promise.all([
         this.userRepo.findContactsByIds(ids),
         verifiedEmail
           ? this.schoolRepo.findLiveVerifiedEmailsByUsers(ids)
           : Promise.resolve(new Map<string, string[]>()),
       ]);
-      const signInEmail = new Map(contacts.map((c) => [c.id, c.email]));
+      const contactOf = new Map(contacts.map((c) => [c.id, c]));
       const match = findPossibleExistingMember(
         {
           display_name: joiner?.display_name ?? null,
@@ -1592,8 +1593,9 @@ export class InviteService {
         members.map((m) => ({
           user_id: m.user_id,
           display_name: m.display_name,
-          email: signInEmail.get(m.user_id) ?? null,
+          email: contactOf.get(m.user_id)?.email ?? null,
           school_emails: schoolEmails.get(m.user_id) ?? [],
+          contact_emails: contactOf.get(m.user_id)?.contact_emails ?? [],
         })),
       );
       return match ? possibleExistingMemberMessage(match, chapterName) : null;

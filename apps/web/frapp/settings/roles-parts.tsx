@@ -16,13 +16,16 @@ import {
 } from "@repo/hooks/roles-view-model";
 import { useIsPermissionHidden } from "@repo/hooks";
 import { CONTROL_WORDS, roleColorOrNull } from "@repo/validation";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/web/button";
 import { cn } from "../ui/cn";
 import { Dialog } from "../ui/dialog";
 import { MoreMenu, type MenuEntry } from "../ui/menu";
 import { Group, Row } from "../ui/row";
-import { LinkButton, SectionHeader } from "../ui/section-header";
-import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
+import { SectionHeader } from "@repo/ui/web/section-header";
+import { LinkButton } from "@repo/ui/web/link-button";
+import { EmptyLine } from "@repo/ui/web/empty-line";
+import { ErrorCard } from "@repo/ui/web/error-card";
+import { Skeleton, SkeletonRow } from "@repo/ui/web/skeleton";
 import { Switch } from "@repo/ui/web/switch";
 import { Symbol } from "@repo/ui/web/symbol";
 import { errorToast } from "../ui/toast";
@@ -158,13 +161,11 @@ export function ViewHead({
     <div className="fr:flex fr:flex-col fr:gap-2">
       <div>
         <LinkButton
+          label={backTo}
+          symbol="back"
           track="roles-parts: back to"
           onClick={onBack}
-          className="fr:inline-flex fr:items-center"
-        >
-          <Symbol name="back" size="small" />
-          {backTo}
-        </LinkButton>
+        />
       </div>
       {title ? (
         <div className="fr:flex fr:min-h-control fr:items-center fr:gap-2.5">
@@ -225,14 +226,15 @@ function GoneLine({
 }) {
   return (
     <EmptyLine
+      line={`${ROLES_PAGE_WORDS.gone(what)}. ${ROLES_PAGE_WORDS.goneLine}`}
       action={
-        <LinkButton track="roles-parts: back to" onClick={onBack}>
-          {backTo}
-        </LinkButton>
+        <LinkButton
+          label={backTo}
+          track="roles-parts: back to"
+          onClick={onBack}
+        />
       }
-    >
-      {`${ROLES_PAGE_WORDS.gone(what)}. ${ROLES_PAGE_WORDS.goneLine}`}
-    </EmptyLine>
+    />
   );
 }
 
@@ -303,18 +305,19 @@ export function ConfirmDelete({
       line={words.body}
       actions={
         <>
-          <Button variant="quiet" onClick={() => change(false)}>
-            {CONTROL_WORDS.cancel}
-          </Button>
           <Button
+            label={CONTROL_WORDS.cancel}
+            variant="quiet"
+            onClick={() => change(false)}
+          />
+          <Button
+            label={words.action}
             track={track ? `${track}, confirmed` : "roles-parts: words action"}
             variant="danger"
             pending={pending}
             unmet={unmet}
             onClick={onConfirm}
-          >
-            {words.action}
-          </Button>
+          />
         </>
       }
     />

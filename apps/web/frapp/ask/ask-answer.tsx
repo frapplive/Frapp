@@ -41,13 +41,13 @@ import {
 } from "@repo/validation";
 import { Question } from "@repo/ui/web/turn";
 import { ownOrigins } from "../chat/own-link";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/web/button";
 import { Chip } from "@repo/ui/web/chip";
 import { cn } from "../ui/cn";
 import { CopyButton } from "../ui/copy-button";
 import { useFailureToast } from "../ui/failure-toast";
 import { FOCUS_CLASS } from "@repo/ui/web/focus";
-import { IconButton } from "../ui/icon-button";
+import { IconButton } from "@repo/ui/web/icon-button";
 import { MoreMenu, type MenuEntry } from "../ui/menu";
 import { Symbol } from "@repo/ui/web/symbol";
 import { AskAnswerCards, AskEndedCard, AskProposalCard } from "./ask-card";
@@ -135,13 +135,14 @@ function UnavailableNotice({
   return (
     <NoAnswer line={askUnavailableLine(answer.reason)}>
       {answer.reason === "consent_required" ? (
-        <Button variant="main" pending={busy} onClick={onAnswerConsent}>
-          {ASK_COPY.consent_action}
-        </Button>
+        <Button
+          label={ASK_COPY.consent_action}
+          variant="main"
+          pending={busy}
+          onClick={onAnswerConsent}
+        />
       ) : askUnavailableOffersRetry(answer.reason) ? (
-        <Button pending={busy} onClick={onRetry}>
-          {ASK_COPY.try_again}
-        </Button>
+        <Button label={ASK_COPY.try_again} pending={busy} onClick={onRetry} />
       ) : null}
     </NoAnswer>
   );
@@ -220,9 +221,11 @@ export function AskTurn({
         {exchange.phase === "failed" && exchange.failure ? (
           <NoAnswer line={exchange.failure.message}>
             {exchange.failure.retryable ? (
-              <Button pending={busy} onClick={onRetry}>
-                {ASK_COPY.try_again}
-              </Button>
+              <Button
+                label={ASK_COPY.try_again}
+                pending={busy}
+                onClick={onRetry}
+              />
             ) : null}
           </NoAnswer>
         ) : null}
@@ -348,9 +351,11 @@ function AnswerBody({
         <p className={WORDS_CLASS}>{ASK_COPY.not_found}</p>
         <Notes answer={answer} />
         {onThinkHarder ? (
-          <Button pending={busy} onClick={onThinkHarder}>
-            {ASK_EFFORT_COPY.action}
-          </Button>
+          <Button
+            label={ASK_EFFORT_COPY.action}
+            pending={busy}
+            onClick={onThinkHarder}
+          />
         ) : null}
         {askId ? (
           <AnswerActions
@@ -588,21 +593,21 @@ function AnswerActions({
         {answer.ask_id ? (
           <>
             <IconButton
+              symbol="thumbsUp"
+              given={rating === "up"}
               size="small"
               label={ASK_FEEDBACK_COPY.up}
               aria-pressed={rating === "up"}
               onClick={row.rateUp}
-            >
-              <Symbol name="thumbsUp" filled={rating === "up"} />
-            </IconButton>
+            />
             <IconButton
+              symbol="thumbsDown"
+              given={rating === "down"}
               size="small"
               label={ASK_FEEDBACK_COPY.down}
               aria-pressed={rating === "down"}
               onClick={row.rateDown}
-            >
-              <Symbol name="thumbsDown" filled={rating === "down"} />
-            </IconButton>
+            />
           </>
         ) : null}
         {askId ? (
@@ -657,12 +662,17 @@ function AnswerActions({
               <p className="fr:m-0 fr:text-meta fr:text-text-muted">
                 {ASK_FEEDBACK_COPY.send.line}
               </p>
-              <Button size="small" onClick={row.reportFromOffer}>
-                {ASK_FEEDBACK_COPY.send.action}
-              </Button>
-              <Button size="small" variant="quiet" onClick={row.dismissOffer}>
-                {ASK_FEEDBACK_COPY.send.dismiss}
-              </Button>
+              <Button
+                label={ASK_FEEDBACK_COPY.send.action}
+                size="small"
+                onClick={row.reportFromOffer}
+              />
+              <Button
+                label={ASK_FEEDBACK_COPY.send.dismiss}
+                size="small"
+                variant="quiet"
+                onClick={row.dismissOffer}
+              />
             </div>
           ) : null}
         </div>

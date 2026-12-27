@@ -61,11 +61,12 @@ import { useKeepHomeHeights } from "@/lib/shell-cache/use-kept-copy";
 import { cn } from "../ui/cn";
 import { EmojiText } from "@repo/ui/web/emoji";
 import { FOCUS_CLASS, FOCUS_INSIDE_CLASS } from "@repo/ui/web/focus";
-import { IconButton } from "../ui/icon-button";
+import { IconButton } from "@repo/ui/web/icon-button";
 import { ContextMenu, Menu, type MenuEntry } from "../ui/menu";
 import { scrollWithin } from "../ui/scroll-within";
-import { LinkButton } from "../ui/section-header";
-import { EmptyLine, ErrorCard } from "../ui/states";
+import { LinkButton } from "@repo/ui/web/link-button";
+import { EmptyLine } from "@repo/ui/web/empty-line";
+import { ErrorCard } from "@repo/ui/web/error-card";
 import { Symbol } from "@repo/ui/web/symbol";
 import { errorToast } from "../ui/toast";
 import { useChannelRowMenus } from "./channel-menu";
@@ -82,7 +83,7 @@ import {
 } from "./open-channel";
 import { warmsAddress } from "./warms-address";
 import { listsThread, ThreadRows } from "./thread-rows";
-import { Count, UnreadDot } from "./count";
+import { UnreadCount, UnreadDot } from "@repo/ui/web/unread";
 import {
   RAIL_LEAD_UNDER_GRIP_CLASS,
   railItems,
@@ -322,24 +323,22 @@ export function ChannelList({
       <span aria-hidden="true" className="fr:h-px fr:flex-1 fr:bg-line" />
       {canCreate ? (
         <IconButton
+          symbol="plus"
           size="small"
           label={CHAPTER_CHANNELS_WORDS.newChannel}
           onClick={menus.newChannel}
-        >
-          <Symbol name="plus" />
-        </IconButton>
+        />
       ) : null}
       <Menu
         label={FILTER_CHANNELS_LABEL}
         entries={listMenu}
         trigger={
           <IconButton
+            symbol="filter"
             size="small"
             label={filtersOn ? FILTER_CHANNELS_ON_LABEL : FILTER_CHANNELS_LABEL}
             tone={filtersOn ? "on" : "plain"}
-          >
-            <Symbol name="filter" />
-          </IconButton>
+          />
         }
       />
     </div>
@@ -367,13 +366,14 @@ export function ChannelList({
   ) {
     return listOver(
       channelsQuery.isError ? (
-        <ErrorCard
-          title={CHANNEL_LIST_WORDS.failed}
-          error={channelsQuery.error}
-          retrying={channelsQuery.isFetching}
-          onRetry={() => void channelsQuery.refetch()}
-          className="fr:mx-1 fr:mt-2"
-        />
+        <div className="fr:mx-1 fr:mt-2">
+          <ErrorCard
+            title={CHANNEL_LIST_WORDS.failed}
+            error={channelsQuery.error}
+            retrying={channelsQuery.isFetching}
+            onRetry={() => void channelsQuery.refetch()}
+          />
+        </div>
       ) : (
         <ChannelListSkeleton />
       ),
@@ -389,12 +389,11 @@ export function ChannelList({
       >
         {UNREAD_ONLY_LABEL}
         <LinkButton
+          label={showAllLabel(listed.length)}
           track="channel-list: show all label"
           size="meta"
           onClick={() => setFilter.mutate({ unread_only: false })}
-        >
-          {showAllLabel(listed.length)}
-        </LinkButton>
+        />
       </div>,
     );
   }
@@ -486,9 +485,11 @@ export function ChannelList({
                 <span className="fr:sr-only">{unreadAnnouncement(counts)}</span>
               ) : null}
               {addressed > 0 ? (
-                <Count count={addressed} size="small" />
+                <UnreadCount count={addressed} />
               ) : looksUnread ? (
-                <UnreadDot className="fr:mr-1.5" />
+                <span className="fr:mr-1.5">
+                  <UnreadDot />
+                </span>
               ) : null}
             </button>
           </ContextMenu>,
@@ -507,9 +508,9 @@ export function ChannelList({
       {rows}
       {drag.live}
       {listed.length === 0 ? (
-        <EmptyLine>{CHANNEL_LIST_WORDS.none}</EmptyLine>
+        <EmptyLine line={CHANNEL_LIST_WORDS.none} />
       ) : arranged.emptiedByFilters ? (
-        <EmptyLine>{NO_MATCHING_CHANNELS}</EmptyLine>
+        <EmptyLine line={NO_MATCHING_CHANNELS} />
       ) : null}
     </>,
   );

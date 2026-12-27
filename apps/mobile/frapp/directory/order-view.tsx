@@ -31,13 +31,13 @@ import {
 import { useConnection } from "@/lib/connection/use-connection";
 import { useRefuseOffline } from "../settings/members-parts";
 import { color, size, space, text } from "@repo/theme/phone";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/phone/button";
 import { Dialog } from "../ui/dialog";
-import { Face } from "../ui/face";
-import { TextField } from "../ui/field";
+import { Face } from "@repo/ui/phone/face";
+import { TextField } from "@repo/ui/phone/field";
 import type { MenuEntry } from "../ui/menu";
 import { AddLine, Sortable, type SortableRow } from "../ui/sortable";
-import { Skeleton, SkeletonRow } from "../ui/states";
+import { Skeleton, SkeletonRow } from "@repo/ui/phone/skeleton";
 import { errorToast, toast } from "../ui/toast";
 
 /**

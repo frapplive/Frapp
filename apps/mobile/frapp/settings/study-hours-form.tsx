@@ -18,13 +18,15 @@ import { color, scrollbar, size, space, text } from "@repo/theme/phone";
 import { Chip } from "@repo/ui/phone/chip";
 import { ChoiceMark } from "@repo/ui/phone/choice-mark";
 import { DateField } from "../ui/date-field";
-import { Face } from "../ui/face";
-import { NumberField } from "../ui/number-field";
+import { Face } from "@repo/ui/phone/face";
+import { NumberField } from "@repo/ui/phone/number-field";
 import { pressTag } from "@repo/ui/phone/press-name";
 import { Group } from "../ui/row";
 import { Choice } from "../ui/segments";
 import { Sheet, SheetSearch } from "../ui/sheet";
-import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
+import { EmptyLine } from "@repo/ui/phone/empty-line";
+import { ErrorCard } from "@repo/ui/phone/error-card";
+import { Skeleton, SkeletonRow } from "@repo/ui/phone/skeleton";
 import { tellAs } from "../ui/toast";
 
 const tell = tellAs("study-hours-form: line");

@@ -2,7 +2,7 @@
 
 import { RUSH_BOARD_WORDS } from "@repo/hooks/rush-work";
 import { Group } from "../ui/row";
-import { Skeleton, SkeletonRow, SkeletonWords } from "../ui/states";
+import { Skeleton, SkeletonRow, SkeletonWords } from "@repo/ui/web/skeleton";
 
 /** Cards in each column, the first stage fullest. */
 const COLUMNS = [3, 2, 2, 1] as const;

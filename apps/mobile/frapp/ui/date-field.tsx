@@ -12,7 +12,7 @@ import {
 } from "@repo/formatting";
 import { selectionHaptic } from "@repo/ui/phone/haptics";
 import { Beside, type Box, openBeside } from "./beside";
-import { useFieldControl } from "./field";
+import { useFieldControl } from "@repo/ui/phone/field-control";
 import { PickerPill, type PickerSize } from "./picker";
 import { useAccent } from "@repo/ui/phone/around";
 

@@ -4,7 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { CONTROL_WORDS } from "@repo/validation";
 import { DateField } from "./date-field";
-import { Field } from "./field";
+import { Field } from "@repo/ui/web/field";
 
 /** Thursday, December 3, 2026, as R2Month's "today". */
 const NOW = new Date(2026, 11, 3, 10, 0);
@@ -78,7 +78,9 @@ describe("DateField", () => {
     // Six weeks of seven, so the month never changes height.
     expect(screen.getAllByRole("gridcell")).toHaveLength(42);
     expect(
-      screen.getAllByRole("columnheader").map((head) => head.getAttribute("aria-label")),
+      screen
+        .getAllByRole("columnheader")
+        .map((head) => head.getAttribute("aria-label")),
     ).toEqual([
       "Sunday",
       "Monday",

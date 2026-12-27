@@ -31,11 +31,12 @@ import { useEventMenu } from "../events/event-menu";
 import { councilVisitPath, eventPath, taskPath } from "../shell/places";
 import { useTaskRowMenu } from "../tasks/task-menu";
 import { DaySection } from "../ui/day-list";
-import { useOwnInset } from "../ui/edge";
-import { EmptyPlace, NothingFound } from "../ui/empty-place";
+import { useOwnInset } from "@repo/ui/phone/edge";
+import { EmptyPlace, NothingFound } from "@repo/ui/phone/empty-place";
 import { useThingMenu } from "../ui/menu";
-import { LinkButton, SectionHeader } from "../ui/section-header";
-import { EmptyLine } from "../ui/states";
+import { SectionHeader } from "@repo/ui/phone/section-header";
+import { LinkButton } from "@repo/ui/phone/link-button";
+import { EmptyLine } from "@repo/ui/phone/empty-line";
 import { PressedTask, TaskFace, TaskStack } from "../ui/task-card";
 import { tellNoticeAs } from "../ui/toast";
 import { WaitingCard } from "./waiting-card";
@@ -257,7 +258,7 @@ export function CalendarDays({
     );
   }
   const quiet = (
-    <EmptyLine line={CALENDAR_WORDS.nothingToday} waiting={waiting} />
+    <EmptyLine line={waiting ? null : CALENDAR_WORDS.nothingToday} />
   );
   return (
     <View style={styles.days}>

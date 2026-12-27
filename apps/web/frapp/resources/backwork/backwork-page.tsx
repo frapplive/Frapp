@@ -29,22 +29,21 @@ import {
   ActiveFilterChips,
   FilterRowsBody,
 } from "../../ui/active-filter-chips";
-import { Button } from "../../ui/button";
+import { Button } from "@repo/ui/web/button";
 import { ClassGrid } from "../../ui/class-card";
-import { EmptyPlace, NothingFound } from "../../ui/empty-place";
-import { SearchField } from "../../ui/field";
-import { IconButton } from "../../ui/icon-button";
+import { EmptyPlace, NothingFound } from "@repo/ui/web/empty-place";
+import { SearchField } from "@repo/ui/web/field";
+import { IconButton } from "@repo/ui/web/icon-button";
 import { Pane, PaneBody } from "../../ui/pane";
 import { FilterButton, PaneHeader } from "../../ui/pane-header";
 import { Group } from "../../ui/row";
-import { LinkButton } from "../../ui/section-header";
+import { LinkButton, pageLink } from "@repo/ui/web/link-button";
+import { EmptyLine } from "@repo/ui/web/empty-line";
 import {
-  EmptyLine,
   Skeleton,
   SkeletonClassCards,
   SkeletonRow,
-} from "../../ui/states";
-import { Symbol } from "@repo/ui/web/symbol";
+} from "@repo/ui/web/skeleton";
 import { ResourcesPath } from "../resources-place";
 import { Section } from "../section";
 import { BackworkFailed } from "./backwork-failed";
@@ -111,19 +110,21 @@ export function BackworkPage({
           // paid-write hold, each saying why (`backwork-cleanup.tsx`).
           viewer.admin && !chatOnly ? (
             <IconButton
+              symbol="tool"
               label={WORDS.cleanUp}
               word={WORDS.cleanUpTitle}
               onClick={() => router.push(BACKWORK_CLEANUP_PATH)}
-            >
-              <Symbol name="tool" />
-            </IconButton>
+            />
           ) : undefined
         }
         action={
           upload ? (
-            <Button variant="main" unmet={hold} onClick={upload}>
-              {WORDS.upload}
-            </Button>
+            <Button
+              label={WORDS.upload}
+              variant="main"
+              unmet={hold}
+              onClick={upload}
+            />
           ) : undefined
         }
         onClose={page.closes ? () => router.push(CHAT_PATH) : undefined}
@@ -182,13 +183,14 @@ function BackworkTop({
     body = (
       <>
         <div className="fr:flex fr:shrink-0 fr:items-center fr:gap-2">
-          <SearchField
-            size="base"
-            className="fr:min-w-0 fr:flex-1"
-            value={typed}
-            onChange={setTyped}
-            placeholder={WORDS.search}
-          />
+          <div className="fr:min-w-0 fr:flex-1">
+            <SearchField
+              size="base"
+              value={typed}
+              onChange={setTyped}
+              placeholder={WORDS.search}
+            />
+          </div>
           {search.filterRows.length > 0 ? (
             <FilterButton size="base" count={search.filterCount}>
               <FilterRowsBody filters={search.filterRows} />
@@ -234,13 +236,13 @@ function ClassList({ classes, menu }: Pick<Backwork, "classes" | "menu">) {
         ))}
       </ClassGrid>
       {shown.length < classes.length ? (
-        <LinkButton
-          track="Show all classes"
-          className="fr:self-start"
-          onClick={() => setAll(true)}
-        >
-          {WORDS.showMore(classes.length)}
-        </LinkButton>
+        <div className="fr:flex fr:self-start">
+          <LinkButton
+            label={WORDS.showMore(classes.length)}
+            track="Show all classes"
+            onClick={() => setAll(true)}
+          />
+        </div>
       ) : null}
       <Section title={WORDS.addedLately}>
         <BackworkRows rows={backworkAddedLately(classes)} menu={menu} />
@@ -282,13 +284,13 @@ function Found({
     >
       <BackworkRows rows={backworkFound(shown, classes)} menu={menu} />
       {results.length > shown.length ? (
-        <LinkButton
-          track="Show all backwork"
-          className="fr:self-start"
-          onClick={search.showAll}
-        >
-          {WORDS.showMore(results.length)}
-        </LinkButton>
+        <div className="fr:flex fr:self-start">
+          <LinkButton
+            label={WORDS.showMore(results.length)}
+            track="Show all backwork"
+            onClick={search.showAll}
+          />
+        </div>
       ) : null}
     </Section>
   );
@@ -314,12 +316,14 @@ function ClassPage({
   if (!entry || !found) {
     return (
       <EmptyLine
+        line={WORDS.noSuchClass}
         action={
-          <Link href={BACKWORK_VIEW_PATH}>{RESOURCES_WORDS.allClasses}</Link>
+          <Link
+            href={BACKWORK_VIEW_PATH}
+            {...pageLink(RESOURCES_WORDS.allClasses)}
+          />
         }
-      >
-        {WORDS.noSuchClass}
-      </EmptyLine>
+      />
     );
   }
   return (
@@ -329,12 +333,13 @@ function ClassPage({
           <BackworkZip rows={found.rows} zip={zip} />
         ) : null}
       </ResourcesPath>
-      <SearchField
-        className="fr:shrink-0"
-        value={typed}
-        onChange={setTyped}
-        placeholder={RESOURCES_WORDS.searchClass(entry.code)}
-      />
+      <div className="fr:shrink-0">
+        <SearchField
+          value={typed}
+          onChange={setTyped}
+          placeholder={RESOURCES_WORDS.searchClass(entry.code)}
+        />
+      </div>
       <div className="fr:flex fr:shrink-0 fr:flex-col fr:gap-6">
         <ClassCard
           open
@@ -384,9 +389,10 @@ function DraftsLine({ count }: { count: number }) {
   return (
     <p className="fr:m-0 fr:flex fr:shrink-0 fr:flex-wrap fr:items-center fr:gap-x-2 fr:text-label fr:text-text-muted">
       {WORDS.drafts(count)}
-      <LinkButton onClick={() => router.push(BACKWORK_UPLOAD_PATH)}>
-        {WORDS.reviewDrafts}
-      </LinkButton>
+      <LinkButton
+        label={WORDS.reviewDrafts}
+        onClick={() => router.push(BACKWORK_UPLOAD_PATH)}
+      />
     </p>
   );
 }

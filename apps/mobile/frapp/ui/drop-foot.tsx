@@ -9,8 +9,8 @@ import {
   size,
   space,
 } from "@repo/theme/phone";
-import { BAR_EDGE } from "./bar-move";
-import { Glass } from "./glass";
+import { BAR_EDGE } from "@repo/ui/phone/stands-on";
+import { Glass } from "@repo/ui/phone/glass";
 
 /** Says the words need more than the room beside Send (`DropWords`). */
 export const DropRoomContext = createContext<(tall: boolean) => void>(() => {});

@@ -40,9 +40,9 @@ import { COMPOSER_SURFACES } from "@repo/chat-core/composer-states";
 import { cn } from "../ui/cn";
 import { COMPOSER_PLACE_CLASS } from "./composer-look";
 import { useElementWidth } from "../ui/element-width";
-import { growField } from "../ui/grow-field";
+import { growField } from "@repo/ui/web/grow-field";
 import { dismissToast, errorToast } from "../ui/toast";
-import { IconButton } from "../ui/icon-button";
+import { IconButton } from "@repo/ui/web/icon-button";
 import { SendButton } from "../ui/send-button";
 import { EmojiPicker } from "./emoji-picker";
 import { GifPicker } from "./gif-picker";
@@ -55,7 +55,6 @@ import {
   type MentionRoleRow,
 } from "./mention-list";
 import { FieldChips, fieldChipsStyle } from "./field-chips";
-import { Symbol } from "@repo/ui/web/symbol";
 import {
   type ComposerSent,
   type ComposerToasts,
@@ -796,11 +795,7 @@ export function Composer({
           open={picking}
           onOpenChange={setPicking}
           onPick={insertEmoji}
-          trigger={
-            <IconButton label={COMPOSER_WORDS.emoji}>
-              <Symbol name="status" />
-            </IconButton>
-          }
+          trigger={<IconButton symbol="status" label={COMPOSER_WORDS.emoji} />}
         />
         {/* Mounted while a schedule is out too, so its custom time's
           dialog stays open, with why, if it fails. */}

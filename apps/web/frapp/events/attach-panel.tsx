@@ -18,13 +18,13 @@ import {
   frappLinkKey,
 } from "@repo/validation";
 import { ownOrigins } from "../chat/own-link";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/web/button";
 import { cn } from "../ui/cn";
-import { Field, SearchField, TextField } from "../ui/field";
+import { Field, SearchField, TextField } from "@repo/ui/web/field";
 import { MENU_ITEM_CLASS, MENU_SEPARATOR_CLASS } from "../ui/menu";
 import { pressAttributes } from "@repo/ui/web/press-name";
 import { scrollWithin } from "../ui/scroll-within";
-import { EmptyLine } from "../ui/states";
+import { EmptyLine } from "@repo/ui/web/empty-line";
 import { Symbol } from "@repo/ui/web/symbol";
 import { AttachmentLead } from "./attachment-lead";
 import type { EventFile } from "./send-event-file";
@@ -154,7 +154,7 @@ export function AttachPanel({
           }}
         />
       ) : picker.kind === "problem" ? (
-        <EmptyLine>{picker.line}</EmptyLine>
+        <EmptyLine line={picker.line} />
       ) : (
         <>
           {lines.length > 0 ? (
@@ -179,7 +179,7 @@ export function AttachPanel({
               {records.map((one, index) => line(one, uploads.length + index))}
             </div>
           ) : null}
-          {picker.line ? <EmptyLine>{picker.line}</EmptyLine> : null}
+          {picker.line ? <EmptyLine line={picker.line} /> : null}
         </>
       )}
     </div>
@@ -265,15 +265,16 @@ function WebLink({
           onChange={(event) => setName(event.target.value)}
         />
       </Field>
-      <Button
-        type="submit"
-        size="small"
-        variant="main"
-        className="fr:self-end"
-        unmet={unmet}
-      >
-        {FRAPP_LINK_COPY.attach}
-      </Button>
+      <div className="fr:self-end">
+        <Button
+          label={FRAPP_LINK_COPY.attach}
+          type="submit"
+          size="small"
+          variant="main"
+
+          unmet={unmet}
+        />
+      </div>
     </form>
   );
 }

@@ -41,14 +41,16 @@ import {
 import { useRouter } from "expo-router";
 import { color, size, space, text } from "@repo/theme/phone";
 import { emojiText } from "@repo/ui/phone/emoji";
-import { EmptyPlace, NothingFound } from "../ui/empty-place";
-import { Face } from "../ui/face";
+import { EmptyPlace, NothingFound } from "@repo/ui/phone/empty-place";
+import { Face } from "@repo/ui/phone/face";
 import { Header } from "../ui/header";
 import { type MenuEntry, useThingMenu } from "../ui/menu";
 import { Group } from "../ui/row";
 import { Screen } from "../ui/screen";
-import { SectionHeader } from "../ui/section-header";
-import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
+import { SectionHeader } from "@repo/ui/phone/section-header";
+import { EmptyLine } from "@repo/ui/phone/empty-line";
+import { ErrorCard } from "@repo/ui/phone/error-card";
+import { Skeleton, SkeletonRow } from "@repo/ui/phone/skeleton";
 import { errorToast } from "../ui/toast";
 import { channelPath, channelPinnedPath, SHELL_PATHS } from "../shell/places";
 import { useShellNav } from "../shell/use-shell-nav";
@@ -56,7 +58,7 @@ import { useChannelRowMenus } from "./channel-row-menu";
 import { useConversationActions } from "./conversation-menu";
 import { ReadCheck } from "./read-check";
 import { ThreadRows } from "./thread-rows";
-import { UnreadDot } from "../ui/unread-marks";
+import { UnreadDot } from "@repo/ui/phone/unread";
 import { ViewWord } from "../ui/view-word";
 
 /** A direct conversation, as far as Messages reads it. */

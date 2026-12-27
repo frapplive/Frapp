@@ -17,9 +17,10 @@ import {
 import { canCreateChannel } from "@repo/validation";
 import { useNetwork } from "@/lib/providers/network-provider";
 import { Group, Row } from "../ui/row";
-import { SectionHeader } from "../ui/section-header";
+import { SectionHeader } from "@repo/ui/web/section-header";
 import { AddLine, Sortable } from "../ui/sortable";
-import { ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
+import { ErrorCard } from "@repo/ui/web/error-card";
+import { Skeleton, SkeletonRow } from "@repo/ui/web/skeleton";
 import { Symbol } from "@repo/ui/web/symbol";
 import { tellAs } from "../ui/toast";
 import { CategoryDialogs } from "../chat/category-dialogs";

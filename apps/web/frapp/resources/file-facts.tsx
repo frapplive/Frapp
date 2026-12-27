@@ -9,10 +9,10 @@ import {
 } from "@repo/hooks";
 import { eventWebHref } from "@repo/validation";
 import { Chip } from "@repo/ui/web/chip";
-import { Face } from "../ui/face";
+import { Face } from "@repo/ui/web/face";
 import { FOCUS_CLASS } from "@repo/ui/web/focus";
 import { cn } from "../ui/cn";
-import { Skeleton, SkeletonLine } from "../ui/states";
+import { Skeleton, SkeletonLine } from "@repo/ui/web/skeleton";
 
 /**
  * What a file says about itself (`@repo/hooks/file-facts`, which the phone's

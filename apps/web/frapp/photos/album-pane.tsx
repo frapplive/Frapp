@@ -21,16 +21,18 @@ import {
 } from "@repo/validation";
 import { downloadPhotos } from "../chat/message-menu";
 import { toastLine } from "../root/toast-bridge";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/web/button";
 import { cn } from "../ui/cn";
-import { EmptyPlace } from "../ui/empty-place";
+import { EmptyPlace } from "@repo/ui/web/empty-place";
 import { FOCUS_CLASS } from "@repo/ui/web/focus";
 import { canCopyImages, copyImage } from "../ui/copy-image";
 import type { MenuEntry } from "../ui/menu";
 import { PaneBody } from "../ui/pane";
 import { paneEscape } from "../ui/pane-escape";
 import { PaneHeader } from "../ui/pane-header";
-import { EmptyLine, ErrorCard, Skeleton } from "../ui/states";
+import { EmptyLine } from "@repo/ui/web/empty-line";
+import { ErrorCard } from "@repo/ui/web/error-card";
+import { Skeleton } from "@repo/ui/web/skeleton";
 import { Symbol } from "@repo/ui/web/symbol";
 import { errorToast } from "../ui/toast";
 import { ConfirmDialog } from "./album-dialogs";
@@ -234,7 +236,7 @@ export function AlbumPane({
       </Skeleton>
     );
   } else if (deleted) {
-    body = <EmptyLine>{PHOTOS_COPY.albumGone}</EmptyLine>;
+    body = <EmptyLine line={PHOTOS_COPY.albumGone} />;
   } else if (!album) {
     body = (
       <ErrorCard
@@ -312,25 +314,25 @@ export function AlbumPane({
   if (step) {
     action = (
       <>
-        <Button ref={cancel} variant="quiet" onClick={cover.back}>
-          {CONTROL_WORDS.cancel}
-        </Button>
+        <Button
+          label={CONTROL_WORDS.cancel}
+          ref={cancel}
+          variant="quiet"
+          onClick={cover.back}
+        />
         {placing ? (
           <Button
+            label={PHOTOS_COPY.makeCover}
             variant="main"
             pending={cover.saving}
             onClick={() => void cover.save()}
-          >
-            {PHOTOS_COPY.makeCover}
-          </Button>
+          />
         ) : null}
       </>
     );
   } else if (!deleted) {
     action = (
-      <Button variant="main" onClick={onAdd}>
-        {PHOTOS_COPY.addPhotos}
-      </Button>
+      <Button label={PHOTOS_COPY.addPhotos} variant="main" onClick={onAdd} />
     );
   }
 

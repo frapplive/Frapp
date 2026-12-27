@@ -18,7 +18,8 @@ import { space } from "@repo/theme/phone";
 import { Header } from "../ui/header";
 import { Group, Row } from "../ui/row";
 import { Screen } from "../ui/screen";
-import { ErrorCard, Skeleton, SkeletonTicket } from "../ui/states";
+import { ErrorCard } from "@repo/ui/phone/error-card";
+import { Skeleton, SkeletonTicket } from "@repo/ui/phone/skeleton";
 import {
   IdentityScreen,
   TypeScreen,

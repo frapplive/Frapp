@@ -27,6 +27,18 @@ export function releases({ git, kind = "", sort = "-version:refname" }) {
     .map(([tag, object, peeled]) => ({ tag, sha: peeled || object }));
 }
 
+/** `releases` as GitHub lists them now, for a checkout without the tags. One request however many there are. */
+export function releasesOnGitHub({ git }) {
+  const commits = new Map();
+  for (const line of git(["ls-remote", "origin", "refs/tags/v*"]).split("\n")) {
+    const [sha, ref = ""] = line.trim().split("\t");
+    // An annotated tag is listed twice. The second line ends in ^{} and has the commit.
+    const tag = ref.replace("refs/tags/", "").replace("^{}", "");
+    if (TAG.test(tag)) commits.set(tag, sha);
+  }
+  return [...commits].map(([tag, sha]) => ({ tag, sha }));
+}
+
 /** Whether `sha` is an ancestor of `of`, or the same commit. Throws when git can't answer (an unknown commit). */
 export function isAncestor({ git = runGit, sha, of }) {
   try {

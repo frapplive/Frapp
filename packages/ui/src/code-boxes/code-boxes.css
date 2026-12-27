@@ -1,0 +1,61 @@
+/* GENERATED from code-boxes.look.ts. Don't edit: npm run looks:write -w packages/ui */
+@layer components {
+  .ui-code-boxes-row {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-code-boxes-row {
+    flex-direction: row;
+    gap: var(--fr-spacing-2);
+  }
+  .ui-code-boxes-box {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-code-boxes-box {
+    border-width: 1px;
+    border-color: var(--fr-color-clear);
+    background-color: var(--fr-color-fill-control);
+    flex: 1 1 0%;
+    height: var(--fr-spacing-code-box);
+    align-items: center;
+    justify-content: center;
+    border-radius: var(--fr-radius-control);
+  }
+  .ui-code-boxes-box:where(.ui-code-boxes-box--on-house) {
+    border-color: var(--fr-color-control-edge);
+    background-color: var(--fr-color-on-house-field);
+  }
+  .ui-code-boxes-box:where(.ui-code-boxes-box--edge-next) {
+    border-color: var(--fr-color-accent-text);
+  }
+  .ui-code-boxes-box:where(.ui-code-boxes-box--edge-next-on-house) {
+    border-color: var(--fr-color-text);
+  }
+  .ui-code-boxes-box:where(.ui-code-boxes-box--edge-in) {
+    border-color: var(--fr-color-house-gold);
+  }
+  .ui-code-boxes-box:where(.ui-code-boxes-box--edge-wrong) {
+    border-color: var(--fr-color-bad-edge);
+  }
+  .ui-code-boxes-box:where(.ui-code-boxes-box--edge-wrong-on-house) {
+    border-color: var(--fr-color-bad);
+  }
+  .ui-code-boxes-digit {
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-code-boxes-digit {
+    font-size: var(--fr-text-display-small);
+    line-height: var(--fr-text-display-small--line-height);
+    letter-spacing: var(--fr-text-display-small--letter-spacing);
+    font-weight: var(--fr-text-display-small--font-weight);
+    font-weight: var(--fr-font-weight-semibold);
+    color: var(--fr-color-text);
+  }
+}

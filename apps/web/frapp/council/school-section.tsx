@@ -20,22 +20,19 @@ import {
 } from "@repo/hooks/use-council-school";
 import { useShellAccess } from "../shell/use-shell-access";
 import { useWindowForm } from "../shell/use-window-form";
-import { Button } from "../ui/button";
-import { Checkbox } from "../ui/checkbox";
+import { Button } from "@repo/ui/web/button";
+import { Checkbox } from "@repo/ui/web/checkbox";
 import { cn } from "../ui/cn";
 import { Dialog, DialogCancel } from "../ui/dialog";
-import { EmptyPlace } from "../ui/empty-place";
+import { EmptyPlace } from "@repo/ui/web/empty-place";
 import { useFailureToast } from "../ui/failure-toast";
-import { Field, TextField } from "../ui/field";
+import { Field, TextField } from "@repo/ui/web/field";
 import { MoreMenu, type MenuEntry } from "../ui/menu";
 import { Group, Row } from "../ui/row";
-import { LinkButton, SectionHeader } from "../ui/section-header";
-import {
-  ErrorCard,
-  Skeleton,
-  SkeletonHeading,
-  SkeletonRow,
-} from "../ui/states";
+import { SectionHeader } from "@repo/ui/web/section-header";
+import { LinkButton } from "@repo/ui/web/link-button";
+import { ErrorCard } from "@repo/ui/web/error-card";
+import { Skeleton, SkeletonHeading, SkeletonRow } from "@repo/ui/web/skeleton";
 import { Symbol } from "@repo/ui/web/symbol";
 import { tellAs } from "../ui/toast";
 import { SchoolPageBody } from "./school-page-body";
@@ -98,9 +95,7 @@ export function SchoolSection() {
         count={shares.length > 0 ? shares.length : undefined}
         action={
           readOnly || shares.length === 0 ? undefined : (
-            <LinkButton onClick={() => setEditing("new")}>
-              {WORDS.add}
-            </LinkButton>
+            <LinkButton label={WORDS.add} onClick={() => setEditing("new")} />
           )
         }
       />
@@ -164,12 +159,11 @@ export function SchoolSection() {
           <>
             <DialogCancel />
             <Button
+              label={WORDS.stop}
               variant="danger"
               pending={stop.pending}
               onClick={stop.confirm}
-            >
-              {WORDS.stop}
-            </Button>
+            />
           </>
         }
       />
@@ -219,14 +213,13 @@ function ShareDialog({
         <>
           <DialogCancel />
           <Button
+            label={share ? WORDS.save : WORDS.add}
             type="submit"
             form="school-share"
             variant="main"
             pending={form.pending}
             unmet={form.unmet}
-          >
-            {share ? WORDS.save : WORDS.add}
-          </Button>
+          />
         </>
       }
     >
@@ -242,23 +235,21 @@ function ShareDialog({
           {share ? null : (
             // Room for the line that refuses it: one that pushed the ticks
             // down as the field is left would move them from under the press.
-            <Field
-              label={WORDS.address}
-              error={form.problem}
-              className={cn("fr:-mb-2", !form.problem && "fr:pb-7")}
-            >
-              <TextField
-                size="base"
-                type="email"
-                value={form.email}
-                autoFocus
-                autoComplete="off"
-                maxLength={320}
-                placeholder={schoolSharePlaceholder(school.domains)}
-                onChange={(event) => form.setEmail(event.target.value)}
-                onBlur={form.checkAddress}
-              />
-            </Field>
+            <div className={cn("fr:-mb-2", !form.problem && "fr:pb-6")}>
+              <Field label={WORDS.address} error={form.problem}>
+                <TextField
+                  size="base"
+                  type="email"
+                  value={form.email}
+                  autoFocus
+                  autoComplete="off"
+                  maxLength={320}
+                  placeholder={schoolSharePlaceholder(school.domains)}
+                  onChange={(event) => form.setEmail(event.target.value)}
+                  onBlur={form.checkAddress}
+                />
+              </Field>
+            </div>
           )}
           {form.groups.map((group) => (
             <fieldset
@@ -270,18 +261,21 @@ function ShareDialog({
               </legend>
               <Group>
                 {group.pieces.map(({ piece, label, column }) => (
-                  <Checkbox
+                  <div
                     key={piece}
-                    track={`Share with school: ${piece}`}
-                    checked={form.isTicked(piece)}
-                    onCheckedChange={(on) => form.toggle(piece, on)}
                     className={cn(
                       "fr:border-t fr:border-line fr:py-2.5 fr:pr-control-inset fr:first:border-t-0",
                       column ? "fr:pl-10" : "fr:pl-control-inset",
                     )}
                   >
-                    {label}
-                  </Checkbox>
+                    <Checkbox
+                      track={`Share with school: ${piece}`}
+                      checked={form.isTicked(piece)}
+                      onCheckedChange={(on) => form.toggle(piece, on)}
+                    >
+                      {label}
+                    </Checkbox>
+                  </div>
                 ))}
               </Group>
             </fieldset>

@@ -2,11 +2,10 @@
 
 import type { useCouncilAnswer } from "@repo/hooks";
 import { ChapterMark } from "../shell/chapter-mark";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/web/button";
 import { Dialog } from "../ui/dialog";
-import { Face } from "../ui/face";
+import { Face } from "@repo/ui/web/face";
 import { Group, Row } from "../ui/row";
-import { Symbol } from "@repo/ui/web/symbol";
 
 /**
  * The question an invite or a request to join opens (#8875, #8916), from
@@ -28,9 +27,7 @@ export function CouncilAnswerDialog({
       track={invite ? "Council invite" : "Council request"}
       lead={
         invite ? (
-          <Face name={null} shape="thing" size="large">
-            <Symbol name="council" />
-          </Face>
+          <Face name={null} shape="thing" size="large" symbol="council" />
         ) : (
           <ChapterMark name={asking?.name} size="wide" tone="neutral" />
         )
@@ -39,28 +36,26 @@ export function CouncilAnswerDialog({
       line={asking?.line}
       actions={
         <>
+          <div className="fr:mr-auto">
+            <Button
+              label={asking?.decline ?? ""}
+              variant="quiet"
+              track="Decline council link"
+              onClick={() => answer("declined")}
+            />
+          </div>
           <Button
-            variant="quiet"
-            className="fr:mr-auto"
-            track="Decline council link"
-            onClick={() => answer("declined")}
-          >
-            {asking?.decline}
-          </Button>
-          <Button
+            label={asking?.later ?? ""}
             variant="quiet"
             track="Answer council link later"
             onClick={close}
-          >
-            {asking?.later}
-          </Button>
+          />
           <Button
+            label={asking?.accept ?? ""}
             variant="main"
             track="Accept council link"
             onClick={() => answer("accepted")}
-          >
-            {asking?.accept}
-          </Button>
+          />
         </>
       }
     >

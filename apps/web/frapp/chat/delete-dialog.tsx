@@ -6,7 +6,7 @@ import {
 } from "@repo/chat-core/message-actions";
 import type { ChatMessage } from "@repo/chat-core/types";
 import { CONTROL_WORDS, MESSAGE_MENU_WORDS } from "@repo/validation";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/web/button";
 import { Dialog } from "../ui/dialog";
 
 /**
@@ -31,18 +31,19 @@ export function DeleteMessageDialog({
       line={DELETE_MESSAGE_CONFIRM_BODY}
       actions={
         <>
-          <Button variant="quiet" onClick={onClose}>
-            {CONTROL_WORDS.cancel}
-          </Button>
           <Button
+            label={CONTROL_WORDS.cancel}
+            variant="quiet"
+            onClick={onClose}
+          />
+          <Button
+            label={MESSAGE_MENU_WORDS.delete}
             variant="danger"
             onClick={() => {
               onClose();
               if (message) onDelete(message);
             }}
-          >
-            {MESSAGE_MENU_WORDS.delete}
-          </Button>
+          />
         </>
       }
     />

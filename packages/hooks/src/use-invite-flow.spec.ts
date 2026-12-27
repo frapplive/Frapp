@@ -697,6 +697,9 @@ describe("someone who may be a member under another account", () => {
       failure: null,
     });
     expect(joinFailures()).toEqual([]);
+    expect(api.record).toHaveBeenLastCalledWith({
+      step: "already-member-asked",
+    });
     const again = who();
     act(() => result.current.join(again, { asNew: true }));
     await settle();

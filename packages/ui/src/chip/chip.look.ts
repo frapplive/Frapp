@@ -14,7 +14,8 @@ export const chipLook = look({
     // Before a cross, which has room of its own.
     end: ["cross"],
     tone: ["on", "held", "wrong"],
-    press: ["down"],
+    hover: ["control"],
+    press: ["control"],
   },
   parts: {
     frame: {
@@ -56,7 +57,8 @@ export const chipLook = look({
           held: { backgroundColor: "accent.subtleBg" },
           wrong: { borderColor: "bad" },
         },
-        press: { down: { backgroundColor: "fillControlPressed" } },
+        hover: { control: { backgroundColor: "fillControlHover" } },
+        press: { control: { backgroundColor: "fillControlPressed" } },
       },
     },
     // What the value is of: a filter's name.
@@ -96,8 +98,12 @@ export const chipLook = look({
         alignItems: "center",
         justifyContent: "center",
         borderRadius: "full",
+        color: "textMuted",
       },
-      when: { press: { down: { backgroundColor: "fillControlPressed" } } },
+      when: {
+        hover: { control: { backgroundColor: "fillActive", color: "text" } },
+        press: { control: { backgroundColor: "fillControlPressed" } },
+      },
     },
   },
 });

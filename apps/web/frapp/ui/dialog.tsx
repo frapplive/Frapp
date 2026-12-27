@@ -18,7 +18,7 @@ import {
 } from "@repo/hooks/sheet-record";
 import { useLeaveGuard } from "@repo/hooks/unsaved-guard";
 import { CONTROL_WORDS, UNSAVED_CHANGES_WORDS } from "@repo/validation";
-import { Button, type ButtonProps } from "./button";
+import { Button, type ButtonProps } from "@repo/ui/web/button";
 import { cn } from "./cn";
 import { FloatsOverDialog, useLayerHost } from "@repo/ui/web/layer";
 
@@ -88,14 +88,14 @@ export function useDialogBusy(busy: boolean): void {
  * once otherwise.
  */
 export function DialogCancel({
-  children = CONTROL_WORDS.cancel,
+  label = CONTROL_WORDS.cancel,
   variant = "quiet",
   size,
   disabled,
   track,
   onClick,
 }: {
-  children?: ReactNode;
+  label?: string;
   variant?: ButtonProps["variant"];
   size?: ButtonProps["size"];
   disabled?: boolean;
@@ -106,15 +106,14 @@ export function DialogCancel({
   const { leave } = useDialogLeave();
   return (
     <Button
+      label={label}
       type="button"
       variant={variant}
       size={size}
       disabled={disabled}
       track={track ?? CONTROL_WORDS.cancel}
       onClick={() => leave(onClick)}
-    >
-      {children}
-    </Button>
+    />
   );
 }
 
@@ -264,12 +263,17 @@ export function DiscardDialog({
       onPointerDownOutside={() => markClose("outside")}
       actions={
         <>
-          <Button size="small" onClick={onKeep}>
-            {UNSAVED_CHANGES_WORDS.keep}
-          </Button>
-          <Button size="small" variant="quietDanger" onClick={onDiscard}>
-            {UNSAVED_CHANGES_WORDS.discard}
-          </Button>
+          <Button
+            label={UNSAVED_CHANGES_WORDS.keep}
+            size="small"
+            onClick={onKeep}
+          />
+          <Button
+            label={UNSAVED_CHANGES_WORDS.discard}
+            size="small"
+            variant="quietDanger"
+            onClick={onDiscard}
+          />
         </>
       }
     />

@@ -1,6 +1,6 @@
 import { NEW_TREE_FILES, TEST_FILES } from "./ui-rules.js";
 
-/** Every kit part that reads `useOwnInset` (`apps/mobile/frapp/ui/edge.tsx`). */
+/** Every kit part that reads `useOwnInset` (`packages/ui/src/edge`). */
 const OWN_INSET_PARTS = new Set([
   "ActiveFilterChips",
   "EmptyLine",
@@ -8,7 +8,9 @@ const OWN_INSET_PARTS = new Set([
   "Group",
   "GroupNote",
   "SectionHeader",
+  "SkeletonClassCards",
   "SkeletonHeading",
+  "SkeletonTasks",
   "SkeletonTicket",
 ]);
 
@@ -23,7 +25,7 @@ const SAYS_THE_EDGE = new Set([
 const SIDE_KEYS = /^(padding|margin)(Horizontal|Left|Right|Start|End)?$/;
 
 const MESSAGE =
-  "This part adds the screen's inset itself, and a box around it here adds it again, so it stands 14 pt further in than the rest of the page: draw it outside that box, or put what shares the box in AtInset (frapp/ui/edge.tsx).";
+  "This part adds the screen's inset itself, and a box around it here adds it again, so it stands 14 pt further in than the rest of the page: draw it outside that box, or put what shares the box in AtInset (@repo/ui/phone/edge).";
 
 function writtenName(name) {
   if (name.type === "JSXIdentifier") return name.name;

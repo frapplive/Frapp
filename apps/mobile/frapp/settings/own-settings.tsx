@@ -12,7 +12,7 @@ import { SHELL_PATHS, settingsPageRoute } from "../shell/places";
 import { useShellAccess } from "../shell/use-shell-access";
 import { useShellNav } from "../shell/use-shell-nav";
 import { Group } from "../ui/row";
-import { SectionHeader } from "../ui/section-header";
+import { SectionHeader } from "@repo/ui/phone/section-header";
 import type { SymbolName } from "@repo/ui/phone/symbol";
 import { SettingsRow, settingsLinkPress } from "./settings-rows";
 import { VersionLine } from "./version-line";

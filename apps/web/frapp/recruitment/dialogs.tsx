@@ -18,10 +18,10 @@ import {
   RUSH_CLOSED_REASON_LABELS,
   RUSH_MANUAL_CLOSED_REASONS,
 } from "@repo/validation";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/web/button";
 import { Dialog } from "../ui/dialog";
 import { useFailureToast } from "../ui/failure-toast";
-import { Field, TextField } from "../ui/field";
+import { Field, TextField } from "@repo/ui/web/field";
 import { Picker } from "../ui/picker";
 
 /**
@@ -74,14 +74,13 @@ export function AddProspectDialog({
       title={RUSH_ADD_PROSPECT.title}
       actions={
         <Button
+          label={RUSH_ADD_PROSPECT.commit}
           type="submit"
           form="recruitment-add-prospect"
           variant="main"
           pending={add.isPending}
           unmet={trimmed ? null : RUSH_ADD_PROSPECT.missing}
-        >
-          {RUSH_ADD_PROSPECT.commit}
-        </Button>
+        />
       }
     >
       <form
@@ -149,19 +148,20 @@ export function ClosedReasonDialog({
       title={RUSH_MOVE_WORDS.question(asking?.candidate.display_name ?? null)}
       actions={
         <>
-          <Button variant="quiet" onClick={onCancel}>
-            {CONTROL_WORDS.cancel}
-          </Button>
           <Button
+            label={CONTROL_WORDS.cancel}
+            variant="quiet"
+            onClick={onCancel}
+          />
+          <Button
+            label={RUSH_MOVE_WORDS.commit(stageLabel)}
             track="dialogs: commit"
             variant="main"
             unmet={unmet}
             onClick={() => {
               if (stage && reason) onConfirm(stage, reason);
             }}
-          >
-            {RUSH_MOVE_WORDS.commit(stageLabel)}
-          </Button>
+          />
         </>
       }
     >

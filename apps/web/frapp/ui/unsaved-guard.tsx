@@ -5,7 +5,7 @@ import { useLeaveGuard } from "@repo/hooks/unsaved-guard";
 import { UNSAVED_CHANGES_WORDS } from "@repo/validation";
 import { cn } from "./cn";
 import { DiscardDialog } from "./dialog";
-import { LinkButton } from "./section-header";
+import { LinkButton } from "@repo/ui/web/link-button";
 
 /**
  * The unsaved-changes guard (Paul, 2026-11-30): never lose
@@ -83,9 +83,11 @@ export function DraftRestored({
     >
       {UNSAVED_CHANGES_WORDS.draftRestored}
       <span aria-hidden="true">·</span>
-      <LinkButton onClick={onDiscard} size="meta">
-        {UNSAVED_CHANGES_WORDS.discard}
-      </LinkButton>
+      <LinkButton
+        label={UNSAVED_CHANGES_WORDS.discard}
+        onClick={onDiscard}
+        size="meta"
+      />
     </p>
   );
 }

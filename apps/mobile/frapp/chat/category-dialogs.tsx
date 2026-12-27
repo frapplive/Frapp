@@ -4,9 +4,9 @@ import {
 } from "@repo/hooks";
 import { useCategoryRename } from "@repo/hooks/chapter-channels-model";
 import { CONTROL_WORDS } from "@repo/validation";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/phone/button";
 import { Dialog } from "../ui/dialog";
-import { Field, TextField } from "../ui/field";
+import { Field, TextField } from "@repo/ui/phone/field";
 
 /**
  * A category's rename and delete questions, shared by Settings › Chat ›

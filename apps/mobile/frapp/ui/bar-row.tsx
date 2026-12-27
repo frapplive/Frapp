@@ -1,16 +1,7 @@
-import { createContext, type ReactNode, useContext } from "react";
+import type { ReactNode } from "react";
 import { StyleSheet, View } from "react-native";
 import { size } from "@repo/theme/phone";
-import { BAR_EDGE } from "./bar-move";
-
-/**
- * How a button stands in the bar's own row: as wide as its words, or, among
- * a question's answers, sharing the row out.
- */
-const InBarRow = createContext<"own" | "share" | null>(null);
-
-/** Whether a button is in the bar's row, which draws it as the bar's own. */
-export const useInBarRow = () => useContext(InBarRow);
+import { BAR_EDGE, OnBarProvider } from "@repo/ui/phone/stands-on";
 
 /**
  * The row that stands where the bar did, at the foot of what grew out of it
@@ -27,11 +18,11 @@ export function BarRow({
   testID?: string;
 }) {
   return (
-    <InBarRow value={share ? "share" : "own"}>
+    <OnBarProvider value={share ? "share" : "own"}>
       <View style={[styles.row, share && styles.share]} testID={testID}>
         {children}
       </View>
-    </InBarRow>
+    </OnBarProvider>
   );
 }
 

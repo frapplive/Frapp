@@ -8,12 +8,13 @@ import {
 import { linkListRows } from "@repo/hooks/chat-lists";
 import { LINKS_PANE_WORDS } from "@repo/validation";
 import { color } from "@repo/theme/phone";
-import { IconButton } from "../ui/button";
-import { EmptyPlace } from "../ui/empty-place";
+import { IconButton } from "@repo/ui/phone/icon-button";
+import { EmptyPlace } from "@repo/ui/phone/empty-place";
 import { Header } from "../ui/header";
 import { Group, Row } from "../ui/row";
 import { Screen } from "../ui/screen";
-import { ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
+import { ErrorCard } from "@repo/ui/phone/error-card";
+import { Skeleton, SkeletonRow } from "@repo/ui/phone/skeleton";
 import { Symbol } from "@repo/ui/phone/symbol";
 
 /**

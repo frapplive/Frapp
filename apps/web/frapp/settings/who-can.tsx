@@ -9,12 +9,13 @@ import {
   type WhoCanRow,
 } from "@repo/hooks";
 import { WHO_CAN_FOOTNOTE, WHO_CAN_ROLES_FOOTNOTE } from "@repo/validation";
-import { IconButton } from "../ui/icon-button";
+import { IconButton } from "@repo/ui/web/icon-button";
 import { ViewOnly } from "@repo/ui/web/locked";
 import { Picker } from "../ui/picker";
 import { Group, Row } from "../ui/row";
-import { SectionHeader } from "../ui/section-header";
-import { ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
+import { SectionHeader } from "@repo/ui/web/section-header";
+import { ErrorCard } from "@repo/ui/web/error-card";
+import { Skeleton, SkeletonRow } from "@repo/ui/web/skeleton";
 import { Switch } from "@repo/ui/web/switch";
 import { Symbol } from "@repo/ui/web/symbol";
 import { errorToast } from "../ui/toast";
@@ -176,13 +177,12 @@ export function PermissionView({ row }: { row: WhoCanRow }) {
                   trailing={
                     removable ? (
                       <IconButton
+                        symbol="close"
                         track="who-can: take away"
                         label={WHO_CAN_WORDS.takeAway(role.name)}
                         disabled={pending}
                         onClick={() => view.takeAway(role)}
-                      >
-                        <Symbol name="close" />
-                      </IconButton>
+                      />
                     ) : undefined
                   }
                 />

@@ -304,8 +304,9 @@ describe("ProspectDetails", () => {
     renderDetails({
       candidate: prospect({ origin: "pnm", created_by_name: null }),
     });
-    const form = screen.getByRole("heading", { name: "From the sign-up form" })
-      .parentElement!.parentElement!;
+    const form = screen
+      .getByRole("heading", { name: "From the sign-up form" })
+      .closest<HTMLElement>(".ui-section-header-frame")!.parentElement!;
     expect(within(form).getByText("2029")).toBeInTheDocument();
     expect(within(form).getByText("Finance")).toBeInTheDocument();
     expect(

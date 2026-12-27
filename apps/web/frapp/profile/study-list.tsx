@@ -15,14 +15,15 @@ import { KindDay } from "@repo/ui/web/kind-mark";
 import { eventWebHref, moreLabel } from "@repo/validation";
 import { usePaidWriteHold } from "../chat/chapter-modules";
 import { ConfirmDialog } from "../tasks/task-dialogs";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/web/button";
 import { cn } from "../ui/cn";
-import { EmptyPlace } from "../ui/empty-place";
+import { EmptyPlace } from "@repo/ui/web/empty-place";
 import { MoreMenu, type MenuEntry } from "../ui/menu";
 import { Plate, PlateRow } from "../ui/plate";
 import { Group, Row } from "../ui/row";
-import { SectionHeader } from "../ui/section-header";
-import { ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
+import { SectionHeader } from "@repo/ui/web/section-header";
+import { ErrorCard } from "@repo/ui/web/error-card";
+import { Skeleton, SkeletonRow } from "@repo/ui/web/skeleton";
 import { Symbol } from "@repo/ui/web/symbol";
 import { tellAs } from "../ui/toast";
 
@@ -213,15 +214,14 @@ function StartTimer({ page }: { page: MyStudyPage }) {
         title={WORDS.alone}
         trailing={
           <Button
+            label={WORDS.start}
             variant="main"
             size="small"
             track="Start study timer"
             unmet={hold ?? null}
             pending={page.busy}
             onClick={page.start}
-          >
-            {WORDS.start}
-          </Button>
+          />
         }
       />
     </Group>
@@ -256,14 +256,13 @@ function RunningTimer({
     >
       <PlateRow label={since}>
         <Button
+          label={WORDS.stop}
           variant="main"
           size="small"
           track="Stop study timer"
           pending={page.busy}
           onClick={page.stop}
-        >
-          {WORDS.stop}
-        </Button>
+        />
       </PlateRow>
     </Plate>
   );

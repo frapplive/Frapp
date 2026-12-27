@@ -18,7 +18,7 @@ import {
 import { color, size, space, text } from "@repo/theme/phone";
 import { Chip } from "@repo/ui/phone/chip";
 import { DateField } from "../ui/date-field";
-import { Field, TextArea } from "../ui/field";
+import { Field, TextArea } from "@repo/ui/phone/field";
 import { Picker } from "../ui/picker";
 import { Sheet } from "../ui/sheet";
 import type { SymbolName } from "@repo/ui/phone/symbol";

@@ -35,14 +35,17 @@ import {
 } from "@repo/validation";
 import { useReplaceAddress } from "../shell/use-replace-address";
 import { useNetwork } from "@/lib/providers/network-provider";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/web/button";
 import { useCopying } from "../ui/copy";
 import { CopyWordsButton } from "../ui/copy-button";
 import { Dialog, DialogCancel } from "../ui/dialog";
 import { Group, Row } from "../ui/row";
-import { LinkButton, SectionHeader } from "../ui/section-header";
+import { SectionHeader } from "@repo/ui/web/section-header";
+import { LinkButton } from "@repo/ui/web/link-button";
 import { Choice } from "../ui/segments";
-import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
+import { EmptyLine } from "@repo/ui/web/empty-line";
+import { ErrorCard } from "@repo/ui/web/error-card";
+import { Skeleton, SkeletonRow } from "@repo/ui/web/skeleton";
 import { StatusSymbol } from "@repo/ui/web/word-mark";
 import { errorToast } from "../ui/toast";
 import { CancelPlanDialog } from "./cancel-plan-dialog";
@@ -80,12 +83,10 @@ export function BillingPage() {
   const back = (
     <div>
       <LinkButton
+        label={WORDS.title}
+        symbol="back"
         onClick={() => setView("page")}
-        className="fr:inline-flex fr:items-center"
-      >
-        <Symbol name="back" size="small" />
-        {WORDS.title}
-      </LinkButton>
+      />
     </div>
   );
   if (view === "plan") {
@@ -203,14 +204,15 @@ function FreeMonthsSection() {
         </Group>
       ) : read.isError ? (
         <EmptyLine
+          line={FREE_WORDS.loadFailed}
           action={
-            <LinkButton size="meta" onClick={() => void read.refetch()}>
-              {WORDS.retry}
-            </LinkButton>
+            <LinkButton
+              label={WORDS.retry}
+              size="meta"
+              onClick={() => void read.refetch()}
+            />
           }
-        >
-          {FREE_WORDS.loadFailed}
-        </EmptyLine>
+        />
       ) : (
         <Skeleton label={FREE_WORDS.loading}>
           <Group>
@@ -318,12 +320,11 @@ function PlanRow({
               stripeReturn.awaiting ? (
                 stripeReturn.exhausted ? (
                   <Button
+                    label={CHECKOUT_RETURN_WORDS.checkAgain}
                     size="small"
                     variant="quiet"
                     onClick={stripeReturn.recheck}
-                  >
-                    {CHECKOUT_RETURN_WORDS.checkAgain}
-                  </Button>
+                  />
                 ) : null
               ) : plan.action ? (
                 <PlanActionSlot
@@ -392,14 +393,15 @@ function PlanRow({
       <StripeReturnLine stripeReturn={stripeReturn} />
       {plan.statusReadFailed ? (
         <EmptyLine
+          line={WORDS.statusReadFailed}
           action={
-            <LinkButton size="meta" onClick={plan.retryStatus}>
-              {WORDS.retry}
-            </LinkButton>
+            <LinkButton
+              label={WORDS.retry}
+              size="meta"
+              onClick={plan.retryStatus}
+            />
           }
-        >
-          {WORDS.statusReadFailed}
-        </EmptyLine>
+        />
       ) : null}
     </>
   );
@@ -415,19 +417,21 @@ function PlanRow({
 function StripeReturnLine({ stripeReturn }: { stripeReturn: StripeReturn }) {
   if (stripeReturn.awaiting) {
     return stripeReturn.exhausted ? (
-      <EmptyLine
-        action={
-          <LinkButton onClick={stripeReturn.clear}>
-            {CHECKOUT_RETURN_WORDS.notPaid}
-          </LinkButton>
-        }
-      >
-        <span role="status">{CHECKOUT_RETURN_WORDS.notConfirmed}</span>
-      </EmptyLine>
+      <div role="status">
+        <EmptyLine
+          line={CHECKOUT_RETURN_WORDS.notConfirmed}
+          action={
+            <LinkButton
+              label={CHECKOUT_RETURN_WORDS.notPaid}
+              onClick={stripeReturn.clear}
+            />
+          }
+        />
+      </div>
     ) : (
-      <EmptyLine>
-        <span role="status">{stripeReturn.waitLine}</span>
-      </EmptyLine>
+      <div role="status">
+        <EmptyLine line={stripeReturn.waitLine} />
+      </div>
     );
   }
   if (stripeReturn.cleared) {
@@ -442,7 +446,7 @@ function StripeReturnLine({ stripeReturn }: { stripeReturn: StripeReturn }) {
     );
   }
   return stripeReturn.cancelled ? (
-    <EmptyLine>{CHECKOUT_RETURN_WORDS.cancelled}</EmptyLine>
+    <EmptyLine line={CHECKOUT_RETURN_WORDS.cancelled} />
   ) : null;
 }
 
@@ -493,6 +497,7 @@ function PlanActionSlot({
   }
   return (
     <Button
+      label={action.label}
       track="billing-page: action label"
       size="small"
       variant={action.main ? "main" : "quiet"}
@@ -501,9 +506,7 @@ function PlanActionSlot({
       onClick={() =>
         handoff.go(to.to === "checkout" ? { to: "checkout", interval } : to)
       }
-    >
-      {action.label}
-    </Button>
+    />
   );
 }
 
@@ -522,6 +525,7 @@ function PlanChangeButton({
   const save = usePlanChange();
   return (
     <Button
+      label={label}
       track={track}
       size="small"
       unmet={plan.isOffline ? OFFLINE_WORD : null}
@@ -531,9 +535,7 @@ function PlanChangeButton({
           if (line) errorToast({ line, track: "billing-page: change failed" });
         })
       }
-    >
-      {label}
-    </Button>
+    />
   );
 }
 
@@ -550,13 +552,12 @@ function ComeBackButton({ plan, label }: { plan: Plan; label: string }) {
   return (
     <>
       <Button
+        label={label}
         track="billing-page: come back"
         size="small"
         unmet={plan.isOffline ? OFFLINE_WORD : null}
         onClick={() => setAsking(true)}
-      >
-        {label}
-      </Button>
+      />
       <Dialog
         open={asking}
         onOpenChange={setAsking}
@@ -567,13 +568,12 @@ function ComeBackButton({ plan, label }: { plan: Plan; label: string }) {
           <>
             <DialogCancel disabled={busy} />
             <Button
+              label={WORDS.payNow(plan.comeBackPrice)}
               variant="main"
               track="billing-page: come back pay"
               pending={busy}
               onClick={() => void pay()}
-            >
-              {WORDS.payNow(plan.comeBackPrice)}
-            </Button>
+            />
           </>
         }
       />

@@ -13431,7 +13431,7 @@ export interface components {
             token: string;
             /** @description True when the user agreed to the current Terms of Service and Privacy Policy: the join screens send it on every join, under their one-line Terms notice. Needed only if they have not accepted the current version. */
             accept_terms_privacy?: boolean;
-            /** @description True to refuse the join (409 `invite.possible_existing_member`, the token left unused) when a member of the chapter has the caller's full name or verified address, so the join screen can ask whether they are already in under another account. */
+            /** @description True to refuse the join (409 `invite.possible_existing_member`, the token left unused) when a member of the chapter looks like the caller by name or verified address, so the join screen can ask whether they are already in under another account. */
             check_existing_member?: boolean;
         };
         PendingInviteDto: {
@@ -13615,7 +13615,7 @@ export interface components {
              */
             visit_id: string;
             /** @enum {string} */
-            step: "card-viewed" | "sign-in-started" | "email-code-sent" | "email-code-verified" | "joined" | "join-failed" | "new-link-asked";
+            step: "card-viewed" | "sign-in-started" | "email-code-sent" | "email-code-verified" | "already-member-asked" | "joined" | "join-failed" | "new-link-asked";
             /**
              * @description The way in tapped, for `sign-in-started`.
              * @enum {string}

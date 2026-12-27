@@ -91,8 +91,8 @@ function watchFaults(page: Page): string[] {
 }
 
 /**
- * An alert a member can see: an error card (`ErrorCard` in
- * `frapp/ui/states.tsx`) or a line of the same kind. Not Next's route
+ * An alert a member can see: an error card (`ErrorCard` in `@repo/ui`) or a
+ * line of the same kind. Not Next's route
  * announcer, and not an alert only a screen reader gets, which is how the
  * connection symbol speaks when realtime is slow to join
  * (`shell/connection-mark.tsx`): the screen's content is there all the same.

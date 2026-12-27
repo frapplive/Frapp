@@ -24,10 +24,11 @@ import {
 } from "../recruitment/public/fragment-token";
 import { SignInHere } from "../start/sign-in-here";
 import { useStartSession } from "../start/use-start-session";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/web/button";
 import { pressAttributes } from "@repo/ui/web/press-name";
 import { Group } from "../ui/row";
-import { ErrorCard, Skeleton, SkeletonLine } from "../ui/states";
+import { ErrorCard } from "@repo/ui/web/error-card";
+import { Skeleton, SkeletonLine } from "@repo/ui/web/skeleton";
 import { Symbol } from "@repo/ui/web/symbol";
 import { errorToast } from "../ui/toast";
 import { Window } from "../ui/window";
@@ -243,21 +244,19 @@ function Facts({ token, review }: { token: string; review: CouncilReview }) {
       {review.status === "approved" ? null : (
         <div className="fr:flex fr:flex-wrap fr:items-center fr:gap-2">
           <Button
+            label={WORDS.approve}
             variant="main"
             pending={decide.isPending && decide.variables === "approve"}
             disabled={decide.isPending}
             onClick={() => answer("approve")}
-          >
-            {WORDS.approve}
-          </Button>
+          />
           {review.status === "waiting" ? (
             <Button
+              label={WORDS.ask}
               pending={decide.isPending && decide.variables === "ask"}
               disabled={decide.isPending}
               onClick={() => answer("ask")}
-            >
-              {WORDS.ask}
-            </Button>
+            />
           ) : null}
         </div>
       )}

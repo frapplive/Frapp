@@ -1,8 +1,9 @@
 "use client";
 
 import { failureLine } from "@repo/hooks/error-copy";
-import { HoldContent } from "../ui/content-ready";
-import { ErrorCard, SkeletonLine } from "../ui/states";
+import { HoldContent } from "@repo/ui/web/hold-content";
+import { ErrorCard } from "@repo/ui/web/error-card";
+import { SkeletonLine } from "@repo/ui/web/skeleton";
 import {
   useEffect,
   useLayoutEffect,
@@ -32,11 +33,11 @@ import {
   notesSaveStatusLine,
 } from "@repo/validation";
 import { pushAddressHref } from "@/lib/address/address";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/web/button";
 import { useFailureToast } from "../ui/failure-toast";
-import { TextArea } from "../ui/field";
-import { growField } from "../ui/grow-field";
-import { LinkButton } from "../ui/section-header";
+import { TextArea } from "@repo/ui/web/field";
+import { growField } from "@repo/ui/web/grow-field";
+import { LinkButton } from "@repo/ui/web/link-button";
 import { Picker, type PickerOption } from "../ui/picker";
 import { Symbol } from "@repo/ui/web/symbol";
 import { cn } from "../ui/cn";
@@ -160,11 +161,10 @@ export function MinutesNotYet({
           line={COPY.draftRow}
           trailing={
             <Button
+              label={COPY.open}
               size="small"
               onClick={() => openMinutesEditor(shown.meetingId)}
-            >
-              {COPY.open}
-            </Button>
+            />
           }
         />
       );
@@ -264,11 +264,15 @@ function AskRow({
       line={COPY.notPosted}
       trailing={
         asked ? (
-          <Button size="small" disabled aria-label={COPY.askedLabel}>
-            {COPY.asked}
-          </Button>
+          <Button
+            label={COPY.asked}
+            size="small"
+            disabled
+            says={COPY.askedLabel}
+          />
         ) : (
           <Button
+            label={COPY.ask}
             size="small"
             pending={state.asking}
             onClick={async () => {
@@ -288,9 +292,7 @@ function AskRow({
                 });
               }
             }}
-          >
-            {COPY.ask}
-          </Button>
+          />
         )
       }
     />
@@ -423,6 +425,7 @@ function StartCard({
       {author ? (
         <div className="fr:flex fr:flex-wrap fr:items-center fr:gap-2">
           <Button
+            label={COPY.draft}
             size="small"
             variant="main"
             unmet={
@@ -434,19 +437,17 @@ function StartCard({
             }
             pending={card.drafting}
             onClick={() => void card.draft()}
-          >
-            {COPY.draft}
-          </Button>
+          />
           {onRecord ? (
             <Button
+              label={COPY.record}
               size="small"
               pending={card.starting}
               onClick={() => onRecord(card.byHand())}
-            >
-              {COPY.record}
-            </Button>
+            />
           ) : null}
           <Button
+            label={COPY.uploadTranscript}
             size="small"
             // Held while the notes load or a draft runs; grey with Draft's
             // word when the chapter has drafting off.
@@ -455,19 +456,17 @@ function StartCard({
             }
             unmet={card.transcriptUnmet}
             onClick={transcript.open}
-          >
-            {COPY.uploadTranscript}
-          </Button>
-          <LinkButton
-            className="fr:ml-auto"
-            disabled={card.starting}
-            onClick={async () => {
-              const id = await card.byHand();
-              if (id) openMinutesEditor(id);
-            }}
-          >
-            {COPY.byHand}
-          </LinkButton>
+          />
+          <div className="fr:flex fr:ml-auto">
+            <LinkButton
+              label={COPY.byHand}
+              disabled={card.starting}
+              onClick={async () => {
+                const id = await card.byHand();
+                if (id) openMinutesEditor(id);
+              }}
+            />
+          </div>
         </div>
       ) : null}
       {card.problem ? (

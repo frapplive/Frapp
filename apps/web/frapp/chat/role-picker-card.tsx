@@ -14,14 +14,14 @@ import { usePickableRoles, useRoles, useSetPickedRole } from "@repo/hooks";
 import { parseChapterRoles } from "@repo/hooks/chapter-roles";
 import { failureLine } from "@repo/hooks/error-copy";
 import { ChatCard } from "@repo/ui/web/chat-card";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/web/button";
 import { EmojiText } from "@repo/ui/web/emoji";
 import {
   actionFailure,
   useFailureToast,
   type ActionFailure,
 } from "../ui/failure-toast";
-import { LinkButton } from "../ui/section-header";
+import { LinkButton } from "@repo/ui/web/link-button";
 import { CardLine, CardTitle, CardType } from "../ui/message-card";
 
 /**
@@ -100,9 +100,11 @@ export function RolePickerCard({
     body = (
       <CardLine className="fr:mt-2">
         {MORE_CARD_WORDS.rolesFailed}{" "}
-        <LinkButton size="meta" onClick={pickable.refetch}>
-          {CHAT_CARD_WORDS.retry}
-        </LinkButton>
+        <LinkButton
+          label={CHAT_CARD_WORDS.retry}
+          size="meta"
+          onClick={pickable.refetch}
+        />
       </CardLine>
     );
   } else if (rows.length === 0) {
@@ -125,9 +127,14 @@ export function RolePickerCard({
               </span>
               {row.action === "closed" ? null : (
                 <Button
+                  label={
+                    row.action === "join"
+                      ? MORE_CARD_WORDS.join
+                      : MORE_CARD_WORDS.leave
+                  }
                   size="small"
                   variant={row.action === "join" ? "quiet" : "quietOn"}
-                  aria-label={
+                  says={
                     row.action === "join"
                       ? MORE_CARD_WORDS.joinRole(row.name)
                       : MORE_CARD_WORDS.leaveRole(row.name)
@@ -135,11 +142,7 @@ export function RolePickerCard({
                   disabled={!confirmed}
                   pending={pendingId !== null}
                   onClick={() => void press(row)}
-                >
-                  {row.action === "join"
-                    ? MORE_CARD_WORDS.join
-                    : MORE_CARD_WORDS.leave}
-                </Button>
+                />
               )}
             </div>
           </li>

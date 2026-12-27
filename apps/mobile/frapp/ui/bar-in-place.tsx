@@ -1,8 +1,9 @@
 import { Text } from "react-native";
 import { CONTROL_WORDS } from "@repo/validation";
 import type { BarAsks } from "./bar-asks";
-import { Button, IconButton } from "./button";
-import { SearchField } from "./field";
+import { Button } from "@repo/ui/phone/button";
+import { IconButton } from "@repo/ui/phone/icon-button";
+import { SearchField } from "@repo/ui/phone/field";
 
 /**
  * What a screen asks of the bar, drawn where the screen is: for one with no

@@ -14,7 +14,8 @@ import { useWhatsNewDecision } from "@/lib/whats-new-decision";
 import { useFreshReleaseLines } from "@/lib/whats-new-fresh";
 import { color, size, space, text } from "@repo/theme/phone";
 import { Group } from "../ui/row";
-import { LinkButton, SectionHeader } from "../ui/section-header";
+import { SectionHeader } from "@repo/ui/phone/section-header";
+import { LinkButton } from "@repo/ui/phone/link-button";
 import { Sheet } from "../ui/sheet";
 import { SHELL_PATHS } from "./places";
 

@@ -6,10 +6,10 @@ import { errorCopy } from "@repo/hooks/error-copy";
 import { optionMatchesSearch } from "@repo/hooks/fuzzy-match";
 import { MEMBER_ROLES_WORDS, useMemberRoles } from "@repo/hooks/member-roles";
 import { nothingMatchesLine } from "@repo/validation";
-import { Button } from "../ui/button";
-import { Checkbox } from "../ui/checkbox";
+import { Button } from "@repo/ui/web/button";
+import { Checkbox } from "@repo/ui/web/checkbox";
 import { Dialog } from "../ui/dialog";
-import { SearchField } from "../ui/field";
+import { SearchField } from "@repo/ui/web/field";
 import { AboutMark } from "@repo/ui/web/word-mark";
 import { PICKER_SEARCH_PAST } from "../ui/picker";
 import { tellAs } from "../ui/toast";
@@ -102,7 +102,6 @@ export function RoleToggleList({
                   checked={row.held}
                   disabled={pending.has(row.id)}
                   onCheckedChange={() => onToggle(row.id)}
-                  className="fr:min-w-0"
                 >
                   {row.name}
                 </Checkbox>
@@ -149,9 +148,11 @@ export function MemberRolesDialog({
       title={MEMBER_ROLES_WORDS.title}
       line={name}
       actions={
-        <Button size="small" onClick={() => onOpenChange(false)}>
-          {MEMBER_ROLES_WORDS.done}
-        </Button>
+        <Button
+          label={MEMBER_ROLES_WORDS.done}
+          size="small"
+          onClick={() => onOpenChange(false)}
+        />
       }
     >
       {open ? (

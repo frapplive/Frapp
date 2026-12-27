@@ -21,8 +21,8 @@ import { HouseLink } from "@repo/house-scene/link";
 import type { HouseEvent, HouseFrame, HouseView } from "@repo/house-scene/view";
 import { motion, timing } from "@repo/theme/tokens";
 import { cn } from "../ui/cn";
-import { contentIsLoading } from "../ui/content-ready";
-import { usePrefersReducedMotion } from "../ui/reduced-motion";
+import { contentIsLoading } from "@repo/ui/web/hold-content";
+import { usePrefersReducedMotion } from "@repo/ui/web/reduced-motion";
 import { Wash } from "../ui/wash";
 import { reportHouseFailure, reportHousePace } from "./house-report";
 

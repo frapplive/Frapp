@@ -18,8 +18,10 @@ import { MeetingStack, PressedMeeting } from "../ui/day-ticket";
 import { Header } from "../ui/header";
 import { Group, Row } from "../ui/row";
 import { Screen } from "../ui/screen";
-import { LinkButton, SectionHeader } from "../ui/section-header";
-import { ErrorCard, Skeleton, SkeletonTicket } from "../ui/states";
+import { SectionHeader } from "@repo/ui/phone/section-header";
+import { LinkButton } from "@repo/ui/phone/link-button";
+import { ErrorCard } from "@repo/ui/phone/error-card";
+import { Skeleton, SkeletonTicket } from "@repo/ui/phone/skeleton";
 import { Symbol } from "@repo/ui/phone/symbol";
 import { errorToast } from "../ui/toast";
 

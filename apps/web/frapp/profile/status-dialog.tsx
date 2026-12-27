@@ -14,9 +14,9 @@ import {
 } from "@repo/hooks/member-status";
 import { OWN_PROFILE_WORDS as WORDS } from "@repo/hooks/own-profile";
 import { useOwnStatus } from "../shell/own-status";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/web/button";
 import { Dialog, DialogCancel } from "../ui/dialog";
-import { Field, TextField } from "../ui/field";
+import { Field, TextField } from "@repo/ui/web/field";
 import { Picker } from "../ui/picker";
 import {
   actionFailure,
@@ -119,26 +119,22 @@ function StatusForm({ onClose }: { onClose: () => void }) {
         <>
           {current ? (
             <Button
+              label={WORDS.clearStatus}
               size="small"
               pending={saving}
               onClick={() => write("clear", null, null)}
-            >
-              {WORDS.clearStatus}
-            </Button>
+            />
           ) : (
-            <DialogCancel size="small" disabled={saving}>
-              {WORDS.cancel}
-            </DialogCancel>
+            <DialogCancel size="small" disabled={saving} label={WORDS.cancel} />
           )}
           <Button
+            label={WORDS.done}
             size="small"
             variant="main"
             pending={saving}
             unmet={problem}
             onClick={submit}
-          >
-            {WORDS.done}
-          </Button>
+          />
         </>
       }
     >

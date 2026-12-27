@@ -33,13 +33,13 @@ import {
   MORE_CARD_WORDS,
 } from "@repo/validation";
 import { ChatCard } from "@repo/ui/web/chat-card";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/web/button";
 import { cn } from "../ui/cn";
 import { EmojiText } from "@repo/ui/web/emoji";
-import { TextField } from "../ui/field";
+import { TextField } from "@repo/ui/web/field";
 import { FOCUS_CLASS } from "@repo/ui/web/focus";
 import { Menu } from "../ui/menu";
-import { LinkButton } from "../ui/section-header";
+import { LinkButton } from "@repo/ui/web/link-button";
 import { CardLine, CardTitle, CardType } from "../ui/message-card";
 import { ProgressBar } from "@repo/ui/web/progress";
 import { Symbol } from "@repo/ui/web/symbol";
@@ -206,14 +206,14 @@ export function SignupCard({
       </div>
       {headcount && canClaim && tally.mine.length > 0 ? (
         noteDraft === null ? (
-          <div>
+          <div className="fr:mb-1 fr:flex">
             <LinkButton
+              label={
+                myNote ? MORE_CARD_WORDS.editNote : MORE_CARD_WORDS.addNote
+              }
               size="meta"
-              className="fr:mb-1"
               onClick={() => setNoteDraft(myNote)}
-            >
-              {myNote ? MORE_CARD_WORDS.editNote : MORE_CARD_WORDS.addNote}
-            </LinkButton>
+            />
           </div>
         ) : (
           <form
@@ -223,25 +223,29 @@ export function SignupCard({
               saveNote();
             }}
           >
-            <TextField
-              size="base"
-              autoFocus
-              value={noteDraft}
-              onChange={(event) => setNoteDraft(event.target.value)}
-              onKeyDown={(event) => {
-                if (event.key === "Escape") setNoteDraft(null);
-              }}
-              maxLength={SIGNUP_ANSWER_NOTE_MAX_LENGTH}
-              placeholder={MORE_CARD_WORDS.notePlaceholder}
-              aria-label={MORE_CARD_WORDS.noteLabel}
-              className="fr:min-w-0 fr:flex-1"
+            <div className="fr:min-w-0 fr:flex-1">
+              <TextField
+                size="base"
+                autoFocus
+                value={noteDraft}
+                onChange={(event) => setNoteDraft(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === "Escape") setNoteDraft(null);
+                }}
+                maxLength={SIGNUP_ANSWER_NOTE_MAX_LENGTH}
+                placeholder={MORE_CARD_WORDS.notePlaceholder}
+                aria-label={MORE_CARD_WORDS.noteLabel}
+              />
+            </div>
+            <Button
+              label={MORE_CARD_WORDS.saveNote}
+              type="submit"
+              variant="main"
             />
-            <Button type="submit" variant="main">
-              {MORE_CARD_WORDS.saveNote}
-            </Button>
-            <Button onClick={() => setNoteDraft(null)}>
-              {MORE_CARD_WORDS.cancel}
-            </Button>
+            <Button
+              label={MORE_CARD_WORDS.cancel}
+              onClick={() => setNoteDraft(null)}
+            />
           </form>
         )
       ) : null}
@@ -264,11 +268,7 @@ export function SignupCard({
                   (userId) => kit.nameOf(userId) || MORE_CARD_WORDS.aMember,
                 ),
             )}
-            trigger={
-              <LinkButton className="fr:shrink-0">
-                {MORE_CARD_WORDS.exportList}
-              </LinkButton>
-            }
+            trigger={<LinkButton label={MORE_CARD_WORDS.exportList} />}
           />
         ) : null}
       </div>

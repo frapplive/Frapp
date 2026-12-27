@@ -6,7 +6,7 @@ import {
 } from "@repo/chat-core/block-copy";
 import { CONTROL_WORDS, type BlockListStatus } from "@repo/validation";
 import { color, elevation, radius, size, space, text } from "@repo/theme/phone";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/phone/button";
 import { Symbol } from "@repo/ui/phone/symbol";
 import { useConversationRoom } from "./screen-channel";
 

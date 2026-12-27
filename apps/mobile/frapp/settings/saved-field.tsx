@@ -15,14 +15,14 @@ import {
 import { CHAPTER_PROFILE_WORDS } from "@repo/hooks/settings-chapter-profile";
 import { LOCKED_WORDS } from "@repo/validation";
 import { color, opacity, size, space } from "@repo/theme/phone";
-import { useOwnInset } from "../ui/edge";
+import { useOwnInset } from "@repo/ui/phone/edge";
 import { useFailureToast } from "../ui/failure-toast";
-import { Field, TextField, type TextFieldProps } from "../ui/field";
+import { Field, TextField, type TextFieldProps } from "@repo/ui/phone/field";
 import { LockedValue, useLock } from "@repo/ui/phone/locked";
 import { LockMark } from "@repo/ui/phone/word-mark";
-import { NumberField } from "../ui/number-field";
+import { NumberField } from "@repo/ui/phone/number-field";
 import { PLATE_INK, useOnPlate } from "@repo/ui/phone/stands-on";
-import { PaperField } from "../ui/paper-field";
+import { PaperField } from "@repo/ui/phone/paper-field";
 import { Row, type RowSize } from "../ui/row";
 import { Symbol } from "@repo/ui/phone/symbol";
 import { errorToast } from "../ui/toast";

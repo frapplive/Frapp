@@ -1,0 +1,110 @@
+/* GENERATED from icon-button.look.ts. Don't edit: npm run looks:write -w packages/ui */
+@layer components {
+  .ui-icon-button-frame {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-icon-button-frame {
+    width: var(--fr-spacing-control);
+    height: var(--fr-spacing-control);
+    align-items: center;
+    justify-content: center;
+    border-radius: var(--fr-radius-button);
+    color: var(--fr-color-text-muted);
+  }
+  .ui-icon-button-frame:where(.ui-icon-button-frame--size-small) {
+    width: var(--fr-spacing-control-small);
+    height: var(--fr-spacing-control-small);
+  }
+  .ui-icon-button-frame:where(.ui-icon-button-frame--size-large) {
+    width: var(--fr-spacing-control-large);
+    height: var(--fr-spacing-control-large);
+  }
+  .ui-icon-button-frame:where(.ui-icon-button-frame--surface-filled) {
+    background-color: var(--fr-color-fill-control);
+    color: var(--fr-color-text);
+  }
+  .ui-icon-button-frame:where(.ui-icon-button-frame--surface-glass) {
+    color: var(--fr-color-text);
+  }
+  .ui-icon-button-frame:where(.ui-icon-button-frame--surface-paper) {
+    color: var(--fr-color-paper-ink);
+  }
+  .ui-icon-button-frame:where(.ui-icon-button-frame--surface-card) {
+    color: var(--fr-color-paper-ink-light);
+  }
+  .ui-icon-button-frame:where(.ui-icon-button-frame--ink-on) {
+    color: var(--fr-color-accent-text);
+  }
+  .ui-icon-button-frame:where(.ui-icon-button-frame--ink-off) {
+    color: var(--fr-color-text-off);
+  }
+  .ui-icon-button-frame:where(.ui-icon-button-frame--floor-house) {
+    border-width: 1px;
+    border-color: var(--fr-color-control-edge);
+    background-color: var(--fr-color-on-house-button);
+  }
+  .ui-icon-button-frame:where(.ui-icon-button-frame--corner-flush) {
+    border-radius: var(--fr-radius-send);
+  }
+  @media (hover: hover) {
+    .ui-icon-button-frame:where(.ui-icon-button-frame--hover-quiet:hover:not(:disabled, [aria-disabled="true"])) {
+      background-color: var(--fr-color-fill-hover);
+      color: var(--fr-color-text);
+    }
+  }
+  @media (hover: hover) {
+    .ui-icon-button-frame:where(.ui-icon-button-frame--hover-plain:hover:not(:disabled, [aria-disabled="true"])) {
+      background-color: var(--fr-color-fill-hover);
+    }
+  }
+  @media (hover: hover) {
+    .ui-icon-button-frame:where(.ui-icon-button-frame--hover-filled:hover:not(:disabled, [aria-disabled="true"])) {
+      background-color: var(--fr-color-fill-control-hover);
+    }
+  }
+  @media (hover: hover) {
+    .ui-icon-button-frame:where(.ui-icon-button-frame--hover-paper:hover:not(:disabled, [aria-disabled="true"])) {
+      background-color: var(--fr-color-paper-label);
+    }
+  }
+  @media (hover: hover) {
+    .ui-icon-button-frame:where(.ui-icon-button-frame--hover-card:hover:not(:disabled, [aria-disabled="true"])) {
+      background-color: var(--fr-color-paper-label-night);
+    }
+  }
+  .ui-icon-button-frame:where(.ui-icon-button-frame--press-quiet:active:not(:disabled, [aria-disabled="true"])) {
+    background-color: var(--fr-color-fill-active);
+    color: var(--fr-color-text);
+  }
+  .ui-icon-button-frame:where(.ui-icon-button-frame--press-plain:active:not(:disabled, [aria-disabled="true"])) {
+    background-color: var(--fr-color-fill-active);
+  }
+  .ui-icon-button-frame:where(.ui-icon-button-frame--press-filled:active:not(:disabled, [aria-disabled="true"])) {
+    background-color: var(--fr-color-fill-control-pressed);
+  }
+  .ui-icon-button-frame:where(.ui-icon-button-frame--press-paper:active:not(:disabled, [aria-disabled="true"])) {
+    background-color: var(--fr-color-paper-label);
+  }
+  .ui-icon-button-frame:where(.ui-icon-button-frame--press-card:active:not(:disabled, [aria-disabled="true"])) {
+    background-color: var(--fr-color-paper-label-night);
+  }
+  .ui-icon-button-frame:where(.ui-icon-button-frame--open-quiet:is([data-state="open"], [aria-pressed="true"])) {
+    background-color: var(--fr-color-fill-active);
+    color: var(--fr-color-text);
+  }
+  .ui-icon-button-frame:where(.ui-icon-button-frame--open-plain:is([data-state="open"], [aria-pressed="true"])) {
+    background-color: var(--fr-color-fill-active);
+  }
+  .ui-icon-button-frame:where(.ui-icon-button-frame--open-filled:is([data-state="open"], [aria-pressed="true"])) {
+    background-color: var(--fr-color-fill-control-pressed);
+  }
+  .ui-icon-button-frame:where(.ui-icon-button-frame--open-paper:is([data-state="open"], [aria-pressed="true"])) {
+    background-color: var(--fr-color-paper-label);
+  }
+  .ui-icon-button-frame:where(.ui-icon-button-frame--open-card:is([data-state="open"], [aria-pressed="true"])) {
+    background-color: var(--fr-color-paper-label-night);
+  }
+}

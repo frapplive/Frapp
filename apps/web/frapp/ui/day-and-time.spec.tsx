@@ -39,7 +39,7 @@ describe("DayAndTime", () => {
     const [day, time] = ["Date", "Time"].map(
       (label) => screen.getByText(label).parentElement!,
     );
-    expect(day!.parentElement).toBe(time!.parentElement);
+    expect(day!.parentElement).toBe(time!.parentElement!.parentElement);
     expect(day!.parentElement).toHaveClass("fr:flex-wrap");
     // No basis of its own to be cut to: only the time gives way.
     expect(day!.className).not.toMatch(/fr:(flex-1|w-|basis)/);

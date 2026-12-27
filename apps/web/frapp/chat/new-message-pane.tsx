@@ -26,15 +26,16 @@ import type { ChatChannel } from "@/lib/chat/chat-channel";
 import { useChatViewerId } from "@/lib/chat/viewer-id";
 import { useNetwork } from "@/lib/providers/network-provider";
 import { Chip } from "@repo/ui/web/chip";
-import { ChipField } from "../ui/chip-field";
+import { ToField } from "@repo/ui/web/to-field";
 import { cn } from "../ui/cn";
 import { EmojiText } from "@repo/ui/web/emoji";
-import { Face } from "../ui/face";
+import { Face } from "@repo/ui/web/face";
 import { Pane, paneEdgeClass } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
 import { scrollWithin } from "../ui/scroll-within";
-import { LinkButton } from "../ui/section-header";
-import { EmptyLine, Skeleton, SkeletonRow } from "../ui/states";
+import { LinkButton } from "@repo/ui/web/link-button";
+import { EmptyLine } from "@repo/ui/web/empty-line";
+import { Skeleton, SkeletonRow } from "@repo/ui/web/skeleton";
 import { errorToast } from "../ui/toast";
 import { Composer } from "./composer";
 import { lit } from "./search-pane";
@@ -137,9 +138,6 @@ export function NewMessagePane({
     } else if (event.key === "Enter" && searching) {
       event.preventDefault();
       choose(options[at]);
-    } else if (event.key === "Backspace" && query === "" && picked.length > 0) {
-      event.preventDefault();
-      form.removeLast();
     } else if (event.key === "Escape") {
       event.preventDefault();
       // The first Escape belongs to the name being typed.
@@ -168,14 +166,11 @@ export function NewMessagePane({
         onClose={back ? undefined : onClose}
       />
       <div className={cn("fr:shrink-0", edgeClass)}>
-        <ChipField inputRef={input}>
-          <span
-            aria-hidden="true"
-            className="fr:pr-1 fr:text-label fr:text-text-muted"
-          >
-            {NEW_MESSAGE_WORDS.to}
-          </span>
-          {picked.map((userId) => (
+        <ToField
+          label={NEW_MESSAGE_WORDS.to}
+          inputLabel={NEW_MESSAGE_WORDS.to}
+          inputRef={input}
+          chips={picked.map((userId) => (
             <Chip
               label={nameOf(userId)}
               key={userId}
@@ -185,37 +180,33 @@ export function NewMessagePane({
                   src={avatarFor(userId)}
                   tint={avatarTintFor(userId)}
                   size="small"
-                  className="fr:-ml-1.5"
                 />
               }
               onRemove={() => remove(userId)}
               removeLabel={NEW_MESSAGE_WORDS.remove(nameOf(userId))}
             />
           ))}
-          <input
-            ref={input}
-            type="text"
-            role="combobox"
-            aria-label={NEW_MESSAGE_WORDS.to}
-            aria-expanded={options.length > 0}
-            aria-controls={listId}
-            aria-autocomplete="list"
-            aria-activedescendant={searching ? activeId : undefined}
-            autoComplete="off"
-            spellCheck={false}
-            autoFocus
-            value={query}
-            placeholder={
-              picked.length === 0 ? NEW_MESSAGE_WORDS.toPlaceholder : undefined
-            }
-            onChange={(event) => {
-              setQuery(event.target.value);
-              setActive(0);
-            }}
-            onKeyDown={onKeyDown}
-            className="fr:h-chip fr:min-w-16 fr:flex-1 fr:border-0 fr:bg-transparent fr:p-0 fr:font-sans fr:text-body fr:text-text fr:outline-none fr:placeholder:text-text-faint"
-          />
-        </ChipField>
+          onBackspaceEmpty={() => {
+            if (picked.length > 0) form.removeLast();
+          }}
+          role="combobox"
+          aria-expanded={options.length > 0}
+          aria-controls={listId}
+          aria-autocomplete="list"
+          aria-activedescendant={searching ? activeId : undefined}
+          autoComplete="off"
+          spellCheck={false}
+          autoFocus
+          value={query}
+          placeholder={
+            picked.length === 0 ? NEW_MESSAGE_WORDS.toPlaceholder : undefined
+          }
+          onChange={(event) => {
+            setQuery(event.target.value);
+            setActive(0);
+          }}
+          onKeyDown={onKeyDown}
+        />
       </div>
       <p role="status" aria-live="polite" className="fr:sr-only">
         {searching && form.ready
@@ -327,26 +318,28 @@ export function NewMessagePane({
               <SkeletonRow lead="person" width="short" />
             </Skeleton>
           ) : note ? (
-            <EmptyLine
-              className="fr:px-2.5"
-              action={
-                note.retry ? (
-                  <LinkButton onClick={note.retry}>
-                    {CHANNEL_VIEW_WORDS.tryAgain}
-                  </LinkButton>
-                ) : undefined
-              }
-            >
-              {note.line}
-            </EmptyLine>
+            <div className="fr:px-2.5">
+              <EmptyLine
+                line={note.line}
+                action={
+                  note.retry ? (
+                    <LinkButton
+                      label={CHANNEL_VIEW_WORDS.tryAgain}
+                      onClick={note.retry}
+                    />
+                  ) : undefined
+                }
+                flush
+              />
+            </div>
           ) : form.full ? (
-            <EmptyLine className="fr:px-2.5">
-              {NEW_MESSAGE_WORDS.full}
-            </EmptyLine>
+            <div className="fr:px-2.5">
+              <EmptyLine line={NEW_MESSAGE_WORDS.full} flush />
+            </div>
           ) : searching && options.length === 0 ? (
-            <EmptyLine className="fr:px-2.5">
-              {dmSearchNoMatches(query)}
-            </EmptyLine>
+            <div className="fr:px-2.5">
+              <EmptyLine line={dmSearchNoMatches(query)} flush />
+            </div>
           ) : null}
         </div>
       </div>

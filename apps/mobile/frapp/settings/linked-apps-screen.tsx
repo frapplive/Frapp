@@ -24,8 +24,8 @@ import { useGoogleCalendarConnection } from "@/lib/events/google-calendar-connec
 import { useDiscordLinkConnection } from "@/lib/settings/discord-link-connect";
 import { settingsPageRoute } from "../shell/places";
 import { color, space } from "@repo/theme/phone";
-import { BrandMark } from "../ui/brand-marks";
-import { Button } from "../ui/button";
+import { BrandMark } from "@repo/ui/phone/brand-mark";
+import { Button } from "@repo/ui/phone/button";
 import { useCopying } from "../ui/copy";
 import { CopyWordsButton } from "../ui/copy-button";
 import { Dialog } from "../ui/dialog";
@@ -33,7 +33,7 @@ import { Header } from "../ui/header";
 import { MoreMenu, type MenuEntry } from "../ui/menu";
 import { Group, Row } from "../ui/row";
 import { Screen } from "../ui/screen";
-import { SectionHeader } from "../ui/section-header";
+import { SectionHeader } from "@repo/ui/phone/section-header";
 import { StatusSymbol } from "@repo/ui/phone/word-mark";
 import { Symbol } from "@repo/ui/phone/symbol";
 import { errorToast, toast } from "../ui/toast";
@@ -245,7 +245,7 @@ function AppRow({
               track="linked-apps-screen: action label"
               size="small"
               label={action.label}
-              accessibilityLabel={`${action.label} ${title}`}
+              says={`${action.label} ${title}`}
               pending={action.pending}
               onPress={action.onPress}
             />
@@ -279,7 +279,7 @@ function FailedRow({
         <Button
           size="small"
           label={ERROR_CARD_WORDS.retry}
-          accessibilityLabel={`${ERROR_CARD_WORDS.retry}: ${line}`}
+          says={`${ERROR_CARD_WORDS.retry}: ${line}`}
           pending={retrying}
           onPress={onRetry}
         />

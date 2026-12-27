@@ -25,9 +25,11 @@ import {
 import { useNetwork } from "@/lib/providers/network-provider";
 import { PLACE_PATHS } from "../shell/pages";
 import { Group, Row } from "../ui/row";
-import { SectionHeader } from "../ui/section-header";
+import { SectionHeader } from "@repo/ui/web/section-header";
 import { AddLine } from "../ui/sortable";
-import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
+import { EmptyLine } from "@repo/ui/web/empty-line";
+import { ErrorCard } from "@repo/ui/web/error-card";
+import { Skeleton, SkeletonRow } from "@repo/ui/web/skeleton";
 import { Switch } from "@repo/ui/web/switch";
 import { errorToast, tellAs } from "../ui/toast";
 import { BackLink, Footnote, opens, useRefuseOffline } from "./members-parts";
@@ -80,7 +82,7 @@ export function PledgeClassesView({
     return (
       <section className="fr:flex fr:flex-col fr:gap-1">
         <BackLink to={WORDS.title} onBack={onBack} />
-        <EmptyLine>{SETTINGS_WINDOW_WORDS.notYours}</EmptyLine>
+        <EmptyLine line={SETTINGS_WINDOW_WORDS.notYours} />
       </section>
     );
   }

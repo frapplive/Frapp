@@ -1,7 +1,8 @@
 import { type ComponentProps, useEffect, useState } from "react";
 import { AccessibilityInfo, View } from "react-native";
 import { COPY_STATE_WORDS, type CopyShown } from "@repo/hooks/use-copy-state";
-import { Button, type ButtonProps, IconButton } from "./button";
+import { Button, type ButtonProps } from "@repo/ui/phone/button";
+import { IconButton } from "@repo/ui/phone/icon-button";
 import { useCopying } from "./copy";
 import { errorToast } from "./toast";
 

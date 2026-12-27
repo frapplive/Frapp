@@ -2,6 +2,7 @@ import { useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import {
   REPEAT_PANEL_WORDS,
+  REPEAT_TYPED_MAX,
   repeatDayChips,
   repeatEndChoices,
   repeatMenuChoices,
@@ -16,9 +17,9 @@ import type { RepeatDraft, RepeatEditSeries } from "@repo/validation";
 import { color, space, text } from "@repo/theme/phone";
 import { Chip } from "@repo/ui/phone/chip";
 import { DateField } from "../ui/date-field";
-import { TextField } from "../ui/field";
+import { NumberField } from "@repo/ui/phone/number-field";
 import { Picker, PickerList } from "../ui/picker";
-import { LinkButton } from "../ui/section-header";
+import { LinkButton } from "@repo/ui/phone/link-button";
 import { Choice } from "../ui/segments";
 import { PickRow } from "./form-rows";
 
@@ -130,18 +131,12 @@ function RepeatPanel({
         {repeats ? (
           <>
             <Text style={styles.words}>{REPEAT_PANEL_WORDS.every}</Text>
-            <View style={styles.small}>
-              <TextField
-                size="small"
-                keyboardType="number-pad"
-                accessibilityLabel={REPEAT_PANEL_WORDS.everyLabel}
-                value={draft.intervalInput}
-                maxLength={3}
-                onChangeText={(value) =>
-                  onChange(repeatPanel.interval(draft, value))
-                }
-              />
-            </View>
+            <NumberField
+              label={REPEAT_PANEL_WORDS.everyLabel}
+              value={draft.intervalInput}
+              max={REPEAT_TYPED_MAX}
+              onChange={(typed) => onChange(repeatPanel.interval(draft, typed))}
+            />
           </>
         ) : null}
         <Picker
@@ -200,23 +195,13 @@ function RepeatPanel({
             />
           ) : null}
           {draft.endKind === "count" ? (
-            <>
-              <View style={styles.small}>
-                <TextField
-                  size="small"
-                  keyboardType="number-pad"
-                  accessibilityLabel={REPEAT_PANEL_WORDS.endsAfter}
-                  value={draft.countInput}
-                  maxLength={3}
-                  onChangeText={(value) =>
-                    onChange(repeatPanel.count(draft, value))
-                  }
-                />
-              </View>
-              <Text style={styles.words}>
-                {REPEAT_PANEL_WORDS.times(owner)}
-              </Text>
-            </>
+            <NumberField
+              label={REPEAT_PANEL_WORDS.endsAfter}
+              unit={REPEAT_PANEL_WORDS.times(owner)}
+              value={draft.countInput}
+              max={REPEAT_TYPED_MAX}
+              onChange={(typed) => onChange(repeatPanel.count(draft, typed))}
+            />
           ) : null}
         </View>
       ) : null}
@@ -246,7 +231,6 @@ const styles = StyleSheet.create({
     gap: space[2],
   },
   words: { ...text("label"), color: color.textMuted },
-  small: { width: space[16] },
   chips: { flexDirection: "row", flexWrap: "wrap", gap: space[1.5] },
   caption: { ...text("meta"), color: color.textMuted },
   captionProblem: { color: color.bad },

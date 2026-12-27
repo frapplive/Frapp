@@ -34,8 +34,8 @@ import {
 import { useFloatingBarBottom } from "./bar-foot";
 import { MainButton } from "./bar-main";
 import { Round } from "./bar-middle";
-import { BAR_EDGE } from "./bar-move";
-import { EdgeBlur, Glass } from "./glass";
+import { BAR_EDGE } from "@repo/ui/phone/stands-on";
+import { EdgeBlur, Glass } from "@repo/ui/phone/glass";
 import { Layer } from "@repo/ui/phone/layer";
 import { Menu, type MenuEntry, type MenuPoint } from "./menu";
 import type { SymbolName } from "@repo/ui/phone/symbol";

@@ -81,11 +81,11 @@ import {
 } from "../shell/open-channel";
 import { useChannelRowMenus } from "../shell/channel-menu";
 import { albumAddress } from "../shell/pages";
-import { EmptyPlace } from "../ui/empty-place";
+import { EmptyPlace } from "@repo/ui/web/empty-place";
 import { useFailureToast } from "../ui/failure-toast";
 import type { MenuEntry } from "../ui/menu";
 import { Pane } from "../ui/pane";
-import { ErrorCard } from "../ui/states";
+import { ErrorCard } from "@repo/ui/web/error-card";
 import { ConversationSkeleton } from "./conversation-skeleton";
 import { errorToast, tellAs, toast } from "../ui/toast";
 import { MakeAlbumDialog } from "./album-offer";

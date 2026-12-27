@@ -13,10 +13,10 @@ import {
 import type { LibraryDocument } from "@repo/hooks/document-library";
 import { space } from "@repo/theme/phone";
 import { MeetingStack } from "../ui/day-ticket";
-import { NothingFound } from "../ui/empty-place";
+import { NothingFound } from "@repo/ui/phone/empty-place";
 import { Group } from "../ui/row";
-import { LinkButton } from "../ui/section-header";
-import { EmptyLine } from "../ui/states";
+import { LinkButton } from "@repo/ui/phone/link-button";
+import { EmptyLine } from "@repo/ui/phone/empty-line";
 import { BackworkRows, type BackworkMenu } from "./backwork-rows";
 import { BackworkFailed } from "./backwork-failed";
 import { MeetingTicket } from "./meeting-ticket";
@@ -57,7 +57,7 @@ export function ResourcesSearch({
     now: useNowDate(),
   });
   const { files, meetings } = found;
-  if (found.empty === "waiting") return <EmptyLine line="" waiting />;
+  if (found.empty === "waiting") return <EmptyLine line={null} />;
   if (found.empty) return <NothingFound query={query} onClear={onClear} />;
   const allLink = ({ count, showAll }: SearchedKind<unknown>) =>
     showAll ? (

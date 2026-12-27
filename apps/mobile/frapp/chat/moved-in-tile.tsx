@@ -2,7 +2,7 @@ import { StyleSheet, Text, View } from "react-native";
 import type { MovedIn } from "@repo/hooks";
 import { JOIN_WORDS } from "@repo/validation";
 import { color, elevation, radius, size, space, text } from "@repo/theme/phone";
-import { Face } from "../ui/face";
+import { Face } from "@repo/ui/phone/face";
 
 /**
  * "Jordan Reyes moved in" (`M-Join` 5, Cutover 4.2 #6560), on the phone:

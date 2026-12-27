@@ -8,7 +8,7 @@ import {
   type AskLinkMark,
 } from "@repo/validation";
 import { ownPath } from "../chat/own-link";
-import { BrandMark } from "../ui/brand-marks";
+import { BrandMark } from "@repo/ui/web/brand-mark";
 import { cn } from "../ui/cn";
 import { FOCUS_CLASS } from "@repo/ui/web/focus";
 import { pressAttributes } from "@repo/ui/web/press-name";

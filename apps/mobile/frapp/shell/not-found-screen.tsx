@@ -3,8 +3,8 @@ import { NOT_FOUND_WORDS } from "@repo/validation";
 import { Header } from "../ui/header";
 import { Group } from "../ui/row";
 import { Screen } from "../ui/screen";
-import { LinkButton } from "../ui/section-header";
-import { EmptyLine } from "../ui/states";
+import { LinkButton } from "@repo/ui/phone/link-button";
+import { EmptyLine } from "@repo/ui/phone/empty-line";
 import { HOME_PATH } from "./places";
 
 /**

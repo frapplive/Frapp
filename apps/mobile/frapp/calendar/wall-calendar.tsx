@@ -26,7 +26,7 @@ import {
   createSwipeClaim,
   SwipeClaimProvider,
   useGuardedBySwipe,
-} from "@/lib/swipe-claim";
+} from "@repo/ui/phone/swipe-claim";
 import { pressTag } from "@repo/ui/phone/press-name";
 import { useUi } from "@repo/ui/phone/around";
 

@@ -1,10 +1,9 @@
 import { mixHex, type ContrastPair, type Paint } from "@repo/color";
 import { accent, color, glass, size, space, wash } from "@repo/theme/phone";
+import { sectionHeaderLook } from "@repo/ui/looks/section-header";
 import {
   DROP_QUIET_INK,
   CONVERSATION_QUIET_INK,
-  SEARCH_FLOOR_ON_WASH,
-  SECTION_HEADER_INK,
   WASH_FADE_STOPS,
 } from "./on-wash";
 
@@ -106,6 +105,13 @@ const add = (
   stack: readonly Paint[],
 ) => pairs.push({ what, textToken, text, on, stack });
 
+const { title, count } = sectionHeaderLook.parts;
+const HEADING_INKS = {
+  title: title.base,
+  "small title": title.when?.size?.label,
+  count: count.base,
+} as const;
+
 // Straight on the wash, at each depth a line can sit.
 for (const [depth, points] of Object.entries(WASH_DEPTHS)) {
   for (const backdrop of washAt(points)) {
@@ -118,21 +124,12 @@ for (const [depth, points] of Object.entries(WASH_DEPTHS)) {
       on,
       backdrop,
     );
-    // Read from the component, so a role change there is measured here.
-    add(
-      "A section header's title",
-      tokenOf(SECTION_HEADER_INK.title),
-      SECTION_HEADER_INK.title,
-      on,
-      backdrop,
-    );
-    add(
-      "A section header's count",
-      tokenOf(SECTION_HEADER_INK.count),
-      SECTION_HEADER_INK.count,
-      on,
-      backdrop,
-    );
+    // Read from its look, so a role change there is measured here:
+    // `textFaint` measured under 4.5:1.
+    for (const [what, drawn] of Object.entries(HEADING_INKS)) {
+      const ink = color[drawn?.color as keyof typeof color];
+      add(`A section header's ${what}`, tokenOf(ink), ink, on, backdrop);
+    }
     // A section header's action, in the default chapter colour.
     add("A section header's link", "accentText", accent.text, on, backdrop);
     // Frapp Intelligence's row in the chat list (#8548).
@@ -154,23 +151,6 @@ for (const [depth, points] of Object.entries(WASH_DEPTHS)) {
     );
   }
 }
-
-// A search field on the wash (`onWash`): its own solid floor, then its light.
-const searchField = [SEARCH_FLOOR_ON_WASH, color.fillControl];
-add(
-  "A search field's typed text",
-  "text",
-  color.text,
-  "a search field on the wash",
-  searchField,
-);
-add(
-  "A search field's placeholder and symbol",
-  "textFaint",
-  color.textFaint,
-  "a search field on the wash",
-  searchField,
-);
 
 // The floating bars' glass over content: blurred (an iPhone before iOS 26,
 // and Android 12 and later where the chrome has a blur target, #7834) and
@@ -250,4 +230,6 @@ export const PHONE_CONTRAST_PAIRS: readonly PhoneContrastPair[] = pairs;
 export const PHONE_CONTRAST_EXEMPT: Readonly<Record<string, string>> = {
   textOff:
     "Only on something that can't be used: a disabled segment, menu row or link. A quiet button held back or pending is still pressable, so its label is textFaint, measured on the solid surfaces in web's list (issue 6924).",
+  textFaint:
+    "Placeholders, a row's arrow and a symbol that is held back, on the solid surfaces web's list measures it on. The files that draw on the wash and on glass name none (`contrast-pairs.spec.ts`).",
 };

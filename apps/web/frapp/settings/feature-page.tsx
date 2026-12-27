@@ -20,8 +20,9 @@ import { moduleSettingId, settingMark } from "@repo/hooks/settings-search";
 import { useReplaceAddress } from "../shell/use-replace-address";
 import { useNetwork } from "@/lib/providers/network-provider";
 import { Group, Row } from "../ui/row";
-import { LinkButton, SectionHeader } from "../ui/section-header";
-import { SkeletonRow } from "../ui/states";
+import { SectionHeader } from "@repo/ui/web/section-header";
+import { LinkButton } from "@repo/ui/web/link-button";
+import { SkeletonRow } from "@repo/ui/web/skeleton";
 import { Switch } from "@repo/ui/web/switch";
 import { Tabs } from "../ui/segments";
 import { Symbol } from "@repo/ui/web/symbol";
@@ -105,13 +106,11 @@ export function FeaturePage({
       <section className="fr:flex fr:flex-col fr:gap-1">
         <div className="fr:mb-2">
           <LinkButton
+            label={tab.title}
+            symbol="back"
             track="feature-page: tab title"
             onClick={() => setView(null)}
-            className="fr:inline-flex fr:items-center"
-          >
-            <Symbol name="back" size="small" />
-            {tab.title}
-          </LinkButton>
+          />
         </div>
         <SectionHeader title={view.title} />
         {view.body}

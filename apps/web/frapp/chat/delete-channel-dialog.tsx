@@ -11,9 +11,9 @@ import {
   useDeleteChannel,
 } from "@repo/hooks";
 import { CHANNEL_SETTINGS_COPY, CONTROL_WORDS } from "@repo/validation";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/web/button";
 import { Dialog } from "../ui/dialog";
-import { Field, TextField } from "../ui/field";
+import { Field, TextField } from "@repo/ui/web/field";
 import { errorToast } from "../ui/toast";
 
 /**
@@ -93,17 +93,18 @@ function DeleteChannelForm({
         />
       </Field>
       <div className="fr:flex fr:items-center fr:justify-end fr:gap-2">
-        <Button variant="quiet" onClick={onClose}>
-          {CONTROL_WORDS.cancel}
-        </Button>
         <Button
+          label={CONTROL_WORDS.cancel}
+          variant="quiet"
+          onClick={onClose}
+        />
+        <Button
+          label={DELETE_CHANNEL_LABEL}
           type="submit"
           variant="danger"
           unmet={matches ? null : deleteChannelTypeLabel(channel.name)}
           pending={deleteChannel.isPending}
-        >
-          {DELETE_CHANNEL_LABEL}
-        </Button>
+        />
       </div>
     </form>
   );

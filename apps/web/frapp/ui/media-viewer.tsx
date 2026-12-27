@@ -14,7 +14,7 @@ import { gesture, timing, zoom } from "@repo/theme/tokens";
 import { CONTROL_WORDS, MESSAGE_WORDS } from "@repo/validation";
 import { cn } from "./cn";
 import { FOCUS_CLASS, REACH_CLASS } from "@repo/ui/web/focus";
-import { IconButton } from "./icon-button";
+import { IconButton } from "@repo/ui/web/icon-button";
 import { MoreMenu, type MenuEntry } from "./menu";
 import { PlayMark } from "./play-mark";
 import { FLOAT_SURFACE_CLASS } from "./popover";
@@ -523,9 +523,7 @@ export function MediaViewer({
               }}
             />
             <ViewerClose asChild>
-              <IconButton label={CONTROL_WORDS.close}>
-                <Symbol name="close" />
-              </IconButton>
+              <IconButton symbol="close" label={CONTROL_WORDS.close} />
             </ViewerClose>
           </header>
           <div
@@ -637,18 +635,16 @@ export function MediaViewer({
                 )}
               >
                 <IconButton
+                  symbol="minus"
                   label={CONTROL_WORDS.zoomOut}
                   onClick={() => zoomBy(1 / zoom.key)}
-                >
-                  <Symbol name="minus" />
-                </IconButton>
+                />
                 <IconButton
+                  symbol="plus"
                   label={CONTROL_WORDS.zoomIn}
                   disabled={scale.scale >= zoom.max}
                   onClick={() => zoomBy(zoom.key)}
-                >
-                  <Symbol name="plus" />
-                </IconButton>
+                />
               </div>
             ) : null}
           </div>

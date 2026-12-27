@@ -16,8 +16,8 @@ import { moveScreenFor } from "./move-screen";
  * shell and before the app (`StartLayout`): a touch or Android's Back key starts
  * the timer (seen in the capture phase and never taken, so every press still
  * reaches its control), as do the last digit of a code and the keyboard's own
- * button, which are no touches (`ui/code-boxes.tsx`, `ui/field.tsx`,
- * `ui/to-field.tsx`). The route's change is the frame that answered it, and
+ * button, which are no touches (`pressedByKey` in `packages/ui/src/hold-content`).
+ * The route's change is the frame that answered it, and
  * the route's marker, keyed on the route alone (`moveScreenFor`), ends it once
  * no skeleton shows on the focused screen (`ui/content-ready.ts`). API reads
  * are counted into the open move, and how many are still unanswered. When the

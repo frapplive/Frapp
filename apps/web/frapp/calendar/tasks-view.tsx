@@ -40,11 +40,12 @@ import { taskPagePath } from "../tasks/task-paths";
 import { cn } from "../ui/cn";
 import { DayHeading } from "../ui/day-list";
 import { useElementWidth } from "../ui/element-width";
-import { EmptyPlace } from "../ui/empty-place";
-import { Face, FaceStack } from "../ui/face";
-import { LinkButton } from "../ui/section-header";
+import { EmptyPlace } from "@repo/ui/web/empty-place";
+import { Face } from "@repo/ui/web/face";
+import { FaceStack } from "@repo/ui/web/face-stack";
+import { LinkButton } from "@repo/ui/web/link-button";
 import { scrollWithin } from "../ui/scroll-within";
-import { ErrorCard } from "../ui/states";
+import { ErrorCard } from "@repo/ui/web/error-card";
 import { PressedTask, TaskFace, TaskStack } from "../ui/task-card";
 import { dismissToast, errorToast, tellNoticeAs, toast } from "../ui/toast";
 
@@ -189,11 +190,10 @@ function Section({
               {section.nudgeAll ? <NudgeAll nudge={section.nudgeAll} /> : null}
               {more ? (
                 <LinkButton
+                  label={more.label}
                   track="tasks-view: show fewer"
                   onClick={more.toggle}
-                >
-                  {more.label}
-                </LinkButton>
+                />
               ) : null}
             </span>
           ) : undefined
@@ -335,13 +335,11 @@ function NudgeAll({ nudge }: { nudge: TaskNudgeAll }) {
   return (
     <>
       <LinkButton
+        label={all.label}
         track={all.label}
         disabled={all.disabled}
-        className="fr:disabled:cursor-default fr:disabled:text-text-muted fr:disabled:no-underline"
         onClick={all.ask}
-      >
-        {all.label}
-      </LinkButton>
+      />
       <ConfirmDialog
         open={all.asking}
         onOpenChange={(open) => {

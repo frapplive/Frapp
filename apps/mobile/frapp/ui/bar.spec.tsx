@@ -249,7 +249,7 @@ describe("the bar", () => {
       ],
     });
     expect(
-      tree!.root.findAll((node) => node.props.testID === "unread-count"),
+      tree!.root.findAll((node) => node.props.testID === "unread.count"),
     ).toHaveLength(1);
     const chat = pressable("Chat, 120 pings");
     const word = chat
@@ -267,7 +267,7 @@ describe("the bar", () => {
       places: [{ ...PLACES[1], count: { value: 3, spoken: "3 due" } }],
     });
     let corner = pressable("Calendar, 3 due").find(
-      (node) => node.props.testID === "unread-count",
+      (node) => node.props.testID === "unread.count",
     );
     while (flatStyle(corner.props.style)?.position !== "absolute") {
       corner = corner.parent!;

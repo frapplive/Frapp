@@ -34,14 +34,16 @@ import {
 } from "@repo/hooks/channel-access";
 import { color, size, space, text } from "@repo/theme/phone";
 import type { BarMain } from "../ui/bar-main";
-import { Checkbox } from "../ui/checkbox";
+import { Checkbox } from "@repo/ui/phone/checkbox";
 import { useFailureToast } from "../ui/failure-toast";
 import { Header } from "../ui/header";
 import { Picker } from "../ui/picker";
 import { Group, RadioGroup, RadioRow, Row } from "../ui/row";
 import { Screen } from "../ui/screen";
-import { SectionHeader } from "../ui/section-header";
-import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
+import { SectionHeader } from "@repo/ui/phone/section-header";
+import { EmptyLine } from "@repo/ui/phone/empty-line";
+import { ErrorCard } from "@repo/ui/phone/error-card";
+import { Skeleton, SkeletonRow } from "@repo/ui/phone/skeleton";
 import { Switch } from "@repo/ui/phone/switch";
 import { toast } from "../ui/toast";
 

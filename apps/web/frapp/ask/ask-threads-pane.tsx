@@ -17,17 +17,19 @@ import {
   filterAskHistory,
   type AskHistoryMade,
 } from "@repo/validation";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/web/button";
 import { cn } from "../ui/cn";
 import { Dialog } from "../ui/dialog";
-import { EmptyPlace, NothingFound } from "../ui/empty-place";
-import { SearchField, TextField } from "../ui/field";
+import { EmptyPlace, NothingFound } from "@repo/ui/web/empty-place";
+import { SearchField, TextField } from "@repo/ui/web/field";
 import { MoreMenu, type MenuEntry } from "../ui/menu";
 import { Pane, paneEdgeClass } from "../ui/pane";
 import { paneEscape } from "../ui/pane-escape";
 import { PaneBack, PaneHeader } from "../ui/pane-header";
 import { Group, Row } from "../ui/row";
-import { ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
+import { ErrorCard } from "@repo/ui/web/error-card";
+import { Skeleton, SkeletonRow } from "@repo/ui/web/skeleton";
+import { SectionHeader } from "@repo/ui/web/section-header";
 import { Symbol, type SymbolName } from "@repo/ui/web/symbol";
 import { errorToast } from "../ui/toast";
 import { ASK_COLUMN_CLASS } from "./ask-column";
@@ -197,9 +199,7 @@ export function AskThreadsPane({
                     aria-label={day.label}
                     className="fr:flex fr:flex-col fr:gap-2"
                   >
-                    <h2 className="fr:m-0 fr:px-1 fr:text-label fr:font-semibold fr:text-text-muted">
-                      {day.label}
-                    </h2>
+                    <SectionHeader title={day.label} />
                     <Group>
                       {day.rows.map((row) =>
                         editing === row.key ? (
@@ -248,20 +248,18 @@ export function AskThreadsPane({
         actions={
           <>
             <Button
+              label={ASK_THREADS_COPY.cancel}
               size="small"
               onClick={() => setDeleting(null)}
               disabled={remove.isPending}
-            >
-              {ASK_THREADS_COPY.cancel}
-            </Button>
+            />
             <Button
+              label={ASK_THREADS_COPY.confirmDelete}
               size="small"
               variant="danger"
               pending={remove.isPending}
               onClick={confirmDelete}
-            >
-              {ASK_THREADS_COPY.confirmDelete}
-            </Button>
+            />
           </>
         }
       />

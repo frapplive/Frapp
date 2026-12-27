@@ -10,7 +10,7 @@ import {
 import { useNetwork } from "@/lib/providers/network-provider";
 import { GateFrame } from "../gate/gate-frame";
 import { Pane, PaneBody } from "../ui/pane";
-import { ErrorCard } from "../ui/states";
+import { ErrorCard } from "@repo/ui/web/error-card";
 import { useStarted } from "./use-started";
 
 /**

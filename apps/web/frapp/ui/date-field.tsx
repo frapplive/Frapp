@@ -15,10 +15,9 @@ import { CONTROL_WORDS } from "@repo/validation";
 import { cn } from "./cn";
 import { FOCUS_CLASS } from "@repo/ui/web/focus";
 import { useFieldControl } from "@repo/ui/web/field-control";
-import { IconButton } from "./icon-button";
+import { IconButton } from "@repo/ui/web/icon-button";
 import { PickerPill, type PickerSize } from "./picker";
 import { Popover } from "./popover";
-import { Symbol } from "@repo/ui/web/symbol";
 
 /**
  * A date is picked, never typed and never a native input. The pill reads the
@@ -195,6 +194,7 @@ function Month({
           })}
         </div>
         <IconButton
+          symbol="back"
           label={CONTROL_WORDS.previousMonth}
           size="small"
           // Greyed, not disabled: at the limit it keeps the focus it has.
@@ -202,19 +202,16 @@ function Month({
           onClick={() => {
             if (!noEarlier) move(addIsoMonths(cursor, -1), false);
           }}
-        >
-          <Symbol name="back" />
-        </IconButton>
+        />
         <IconButton
+          symbol="open"
           label={CONTROL_WORDS.nextMonth}
           size="small"
           aria-disabled={noLater || undefined}
           onClick={() => {
             if (!noLater) move(addIsoMonths(cursor, 1), false);
           }}
-        >
-          <Symbol name="open" />
-        </IconButton>
+        />
       </div>
       <div ref={grid} role="grid" onKeyDown={onKeyDown}>
         <div role="row" className="fr:flex">

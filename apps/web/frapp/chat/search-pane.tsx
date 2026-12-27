@@ -11,15 +11,17 @@ import { Chip } from "@repo/ui/web/chip";
 import { Emoji, EmojiText } from "@repo/ui/web/emoji";
 import { cn } from "../ui/cn";
 import { DateField } from "../ui/date-field";
-import { EmptyPlace } from "../ui/empty-place";
-import { Face } from "../ui/face";
-import { SearchField } from "../ui/field";
+import { EmptyPlace } from "@repo/ui/web/empty-place";
+import { Face } from "@repo/ui/web/face";
+import { SearchField } from "@repo/ui/web/field";
 import { FOCUS_CLASS } from "@repo/ui/web/focus";
 import { HoverWord } from "@repo/ui/web/hover-word";
 import { Pane, paneEdgeClass } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
 import { Picker } from "../ui/picker";
-import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
+import { EmptyLine } from "@repo/ui/web/empty-line";
+import { ErrorCard } from "@repo/ui/web/error-card";
+import { Skeleton, SkeletonRow } from "@repo/ui/web/skeleton";
 
 /** A message a search found, and the conversation it is in. */
 export type SearchHit = { channelId: string; messageId: string };
@@ -126,7 +128,7 @@ export function SearchPane({
         )}
       >
         {search.shows === "hint" ? (
-          <EmptyLine>{search.line}</EmptyLine>
+          <EmptyLine line={search.line} />
         ) : search.shows === "none" ? (
           <EmptyPlace place="search" line={search.line} />
         ) : search.shows === "searching" ? (
@@ -165,13 +167,14 @@ export function SearchPane({
                       FOCUS_CLASS,
                     )}
                   >
-                    <Face
-                      name={hit.author}
-                      src={hit.avatar}
-                      tint={hit.tint}
-                      size="medium"
-                      className="fr:mt-0.5"
-                    />
+                    <span className="fr:mt-0.5">
+                      <Face
+                        name={hit.author}
+                        src={hit.avatar}
+                        tint={hit.tint}
+                        size="medium"
+                      />
+                    </span>
                     <span className="fr:min-w-0 fr:flex-1">
                       <span className="fr:flex fr:items-baseline fr:gap-2">
                         <span className="fr:min-w-0 fr:flex-1 fr:truncate fr:text-label fr:font-semibold">

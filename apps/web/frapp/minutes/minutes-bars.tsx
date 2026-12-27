@@ -5,7 +5,7 @@ import {
   SkeletonTasks,
   SkeletonTicket,
   SkeletonWords,
-} from "../ui/states";
+} from "@repo/ui/web/skeleton";
 import { MinutesColumns } from "./minutes-columns";
 
 /**

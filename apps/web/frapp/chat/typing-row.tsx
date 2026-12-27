@@ -6,8 +6,8 @@ import { useTypingRow, type TypingFace } from "@repo/hooks";
 import { curve, typingDots } from "@repo/theme/tokens";
 import { cn } from "../ui/cn";
 import { EmojiText } from "@repo/ui/web/emoji";
-import { Face } from "../ui/face";
-import { usePrefersReducedMotion } from "../ui/reduced-motion";
+import { Face } from "@repo/ui/web/face";
+import { usePrefersReducedMotion } from "@repo/ui/web/reduced-motion";
 
 /**
  * Who is typing, under the conversation's last message, in a channel and in

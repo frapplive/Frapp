@@ -18,12 +18,14 @@ import { councilCandidatePath } from "../shell/places";
 import { useShellAccess } from "../shell/use-shell-access";
 import { useShellNav } from "../shell/use-shell-nav";
 import { color, radius, size, space, text } from "@repo/theme/phone";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/phone/button";
 import { CopyButton } from "../ui/copy-button";
-import { Face } from "../ui/face";
+import { Face } from "@repo/ui/phone/face";
 import { Header } from "../ui/header";
 import { Screen } from "../ui/screen";
-import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
+import { EmptyLine } from "@repo/ui/phone/empty-line";
+import { ErrorCard } from "@repo/ui/phone/error-card";
+import { Skeleton, SkeletonRow } from "@repo/ui/phone/skeleton";
 import { errorToast } from "../ui/toast";
 import { useDrawnRows } from "./drawn-rows";
 import {
@@ -215,7 +217,7 @@ function Phone({ candidate }: { candidate: CouncilCandidate }) {
         size="small"
         track="Show phone"
         label={WORDS.show}
-        accessibilityLabel={WORDS.showPhone(councilCandidateName(candidate))}
+        says={WORDS.showPhone(councilCandidateName(candidate))}
         pending={reveal.pending}
         onPress={reveal.show}
       />

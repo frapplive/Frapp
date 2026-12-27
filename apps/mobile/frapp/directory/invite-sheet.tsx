@@ -13,17 +13,17 @@ import {
 } from "@repo/hooks/rush-invite";
 import { webJoinUrl } from "@/lib/onboarding/chapter-wizard/invite-link";
 import { color, space, text } from "@repo/theme/phone";
-import { IconButton } from "../ui/button";
-import { Radio } from "../ui/checkbox";
+import { IconButton } from "@repo/ui/phone/icon-button";
+import { Radio } from "@repo/ui/phone/checkbox";
 import { Chip } from "@repo/ui/phone/chip";
 import { Group, Row } from "../ui/row";
-import { SectionHeader } from "../ui/section-header";
+import { SectionHeader } from "@repo/ui/phone/section-header";
 import { Sheet } from "../ui/sheet";
 import { Symbol } from "@repo/ui/phone/symbol";
 import { useCopying } from "../ui/copy";
 import { CopyWordsButton } from "../ui/copy-button";
 import { errorToast, toast } from "../ui/toast";
-import { ToField } from "../ui/to-field";
+import { ToField } from "@repo/ui/phone/to-field";
 import { RoleTicks } from "./role-ticks";
 
 /**

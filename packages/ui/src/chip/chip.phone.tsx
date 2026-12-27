@@ -26,7 +26,7 @@ const REMOVE_REACH = touchReach(size.icon, { width: size.icon });
 export function Chip(props: ChipProps) {
   const ui = useLook();
   const { about, label, count, lead, onPress, pressed, offer, track } = props;
-  const { presses, control, frame } = chipPicks(props);
+  const { presses, control, frame, live } = chipPicks(props);
   const paint = chipTint(props);
   const hand = control ? "finger" : undefined;
   const role = control ? "label" : "meta";
@@ -54,7 +54,7 @@ export function Chip(props: ChipProps) {
       ui("frame", {
         ...frame,
         hand,
-        press: down && !pressed ? "down" : undefined,
+        press: down ? live.press : undefined,
       });
     return (
       <Pressable
@@ -89,7 +89,7 @@ export function Chip(props: ChipProps) {
           onPress={onRemove}
           testID={ui("remove").testID}
           style={({ pressed: down }) =>
-            ui("remove", { press: down ? "down" : undefined }).style
+            ui("remove", { press: down ? live.press : undefined }).style
           }
         >
           <Symbol name="close" size="small" tint={color.textMuted} />

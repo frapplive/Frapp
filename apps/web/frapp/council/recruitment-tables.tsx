@@ -21,7 +21,7 @@ import { ChapterMark } from "../shell/chapter-mark";
 import { ProgressBar } from "@repo/ui/web/progress";
 import { cn } from "../ui/cn";
 import { useElementWidth } from "../ui/element-width";
-import { Face } from "../ui/face";
+import { Face } from "@repo/ui/web/face";
 import { FOCUS_CLASS } from "@repo/ui/web/focus";
 import { pressAttributes } from "@repo/ui/web/press-name";
 import { Symbol } from "@repo/ui/web/symbol";

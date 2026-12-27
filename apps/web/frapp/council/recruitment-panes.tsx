@@ -14,13 +14,13 @@ import {
   type CouncilChapterCounts,
 } from "@repo/hooks/council-recruitment";
 import { useCouncilCandidatePhone } from "@repo/hooks/use-council-recruitment";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/web/button";
 import { CopyButton } from "../ui/copy-button";
-import { Face } from "../ui/face";
+import { Face } from "@repo/ui/web/face";
 import { Pane, PaneBody } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
 import { Group, Row } from "../ui/row";
-import { EmptyLine } from "../ui/states";
+import { EmptyLine } from "@repo/ui/web/empty-line";
 import { errorToast } from "../ui/toast";
 import {
   FormMark,
@@ -174,14 +174,13 @@ function Phone({
   ) : (
     <span className="fr:-my-1 fr:flex">
       <Button
+        label={WORDS.show}
         size="small"
         track="Show phone"
-        aria-label={WORDS.showPhone(name)}
+        says={WORDS.showPhone(name)}
         pending={reveal.pending}
         onClick={reveal.show}
-      >
-        {WORDS.show}
-      </Button>
+      />
     </span>
   );
 }
@@ -265,7 +264,7 @@ export function ChapterPane({
         ) : null}
         <StatLine stats={councilChapterStats(chapter, ended)} />
         {candidates.length === 0 ? (
-          <EmptyLine>{WORDS.nobodyPicked}</EmptyLine>
+          <EmptyLine line={WORDS.nobodyPicked} />
         ) : (
           <Group>
             {candidates.map((candidate) => {

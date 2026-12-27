@@ -169,14 +169,14 @@ export class RedeemInviteDto {
 
   /**
    * The join screens' "Already a member?" check (#5775). When true, a member
-   * of the chapter with the caller's full name or verified address refuses the
-   * join with 409 `invite.possible_existing_member` before the token is used,
-   * and its message names that member. "Join with this account" sends the redeem
+   * of the chapter who looks like the caller refuses the join with 409
+   * `invite.possible_existing_member` before the token is used, and its message
+   * names that member (`findPossibleExistingMember` says who looks alike). "Join with this account" sends the redeem
    * again without it. Older builds never send it and join as before.
    */
   @ApiPropertyOptional({
     description:
-      "True to refuse the join (409 `invite.possible_existing_member`, the token left unused) when a member of the chapter has the caller's full name or verified address, so the join screen can ask whether they are already in under another account.",
+      'True to refuse the join (409 `invite.possible_existing_member`, the token left unused) when a member of the chapter looks like the caller by name or verified address, so the join screen can ask whether they are already in under another account.',
   })
   @IsOptional()
   @IsStrictBoolean()

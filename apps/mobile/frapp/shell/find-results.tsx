@@ -13,10 +13,10 @@ import { openNewSetting } from "../settings/settings-list";
 import { settingsLinkPress } from "../settings/settings-rows";
 import { color, space, text } from "@repo/theme/phone";
 import { Chip } from "@repo/ui/phone/chip";
-import { NothingFound } from "../ui/empty-place";
+import { NothingFound } from "@repo/ui/phone/empty-place";
 import { Group, Row } from "../ui/row";
-import { SectionHeader } from "../ui/section-header";
-import { ErrorCard } from "../ui/states";
+import { SectionHeader } from "@repo/ui/phone/section-header";
+import { ErrorCard } from "@repo/ui/phone/error-card";
 import { Symbol, type SymbolName } from "@repo/ui/phone/symbol";
 import {
   PLACE_PATHS,

@@ -15,7 +15,7 @@ import {
 import { NameCard } from "@repo/ui/web/name-card";
 import { ownStatusEntries, type useOwnStatus } from "../shell/own-status";
 import { cn } from "../ui/cn";
-import { Face } from "../ui/face";
+import { Face } from "@repo/ui/web/face";
 import { Menu, type MenuEntry } from "../ui/menu";
 import { PAPER_PART_CLASS } from "../ui/paper";
 import { pressAttributes } from "@repo/ui/web/press-name";

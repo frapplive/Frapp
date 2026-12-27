@@ -6,9 +6,8 @@ import {
   SHELL_WORDS,
   TERMS_PROMPT_COPY,
 } from "@repo/validation";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/web/button";
 import { type ActionFailure, useFailureToast } from "../ui/failure-toast";
-import { Symbol } from "@repo/ui/web/symbol";
 import { GateFrame } from "./gate-frame";
 import { useLeaveAccount } from "./use-leave-account";
 
@@ -54,11 +53,14 @@ export function NoAccessPage({
         </p>
       </header>
       <div className="fr:flex fr:items-center fr:justify-end fr:gap-2">
-        <Button pending={leave.leaving === "sign-out"} onClick={signOut}>
-          <Symbol name="leave" size="small" />
-          {SHELL_WORDS.signOut}
-        </Button>
         <Button
+          label={SHELL_WORDS.signOut}
+          symbol="leave"
+          pending={leave.leaving === "sign-out"}
+          onClick={signOut}
+        />
+        <Button
+          label={NO_ACCESS_WORDS.again}
           variant="main"
           pending={checking}
           disabled={leave.leaving !== null}
@@ -66,9 +68,7 @@ export function NoAccessPage({
             setFailure(null);
             onCheckAgain();
           }}
-        >
-          {NO_ACCESS_WORDS.again}
-        </Button>
+        />
       </div>
     </GateFrame>
   );

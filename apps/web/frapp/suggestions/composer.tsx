@@ -4,7 +4,7 @@ import { useId, useLayoutEffect, useRef } from "react";
 import { useSuggestionComment } from "@repo/hooks/use-suggestions";
 import { SUGGESTION_WORDS as WORDS } from "@repo/validation";
 import { cn } from "../ui/cn";
-import { growField } from "../ui/grow-field";
+import { growField } from "@repo/ui/web/grow-field";
 import { SendButton } from "../ui/send-button";
 import { tellAs } from "../ui/toast";
 import { FrappFace } from "./parts";

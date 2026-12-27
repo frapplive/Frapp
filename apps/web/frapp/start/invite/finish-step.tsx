@@ -4,7 +4,7 @@ import { useEffect } from "react";
 import { useFinishJoining } from "@repo/hooks/use-welcome-flow";
 import type { HouseView } from "@repo/house-scene/view";
 import { START_WORDS } from "@repo/validation";
-import { Button } from "../../ui/button";
+import { Button } from "@repo/ui/web/button";
 import { useFailureToast } from "../../ui/failure-toast";
 import { useOwnEmail } from "../gate/own-email";
 import { useLeaving } from "../leaving";
@@ -50,13 +50,12 @@ export function FinishStep({
     >
       {failed ? (
         <Button
+          label={START_WORDS.continue}
           variant="main"
-          className="fr:w-full"
+          wide
           pending={!failure}
           onClick={() => void finish()}
-        >
-          {START_WORDS.continue}
-        </Button>
+        />
       ) : null}
     </Stage>
   );

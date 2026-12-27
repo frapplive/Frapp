@@ -6,15 +6,11 @@ import {
 } from "@repo/hooks/category-access";
 import type { ChapterCategoryRow } from "@repo/hooks";
 import type { ChannelAccessQuestion } from "@repo/hooks/channel-access";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/web/button";
 import { Dialog } from "../ui/dialog";
 import { Group } from "../ui/row";
-import {
-  ErrorCard,
-  Skeleton,
-  SkeletonControl,
-  SkeletonLine,
-} from "../ui/states";
+import { ErrorCard } from "@repo/ui/web/error-card";
+import { Skeleton, SkeletonControl, SkeletonLine } from "@repo/ui/web/skeleton";
 import { tellNoticeAs } from "../ui/toast";
 import { RolePills } from "./role-pills";
 import { Fact } from "./fact";
@@ -47,11 +43,7 @@ export function CategoryAccessDialog({
       open={category !== null}
       onOpenChange={(open) => (open ? undefined : onClose())}
       title={category ? WORDS.titleFor(category.name) : WORDS.title}
-      actions={
-        <Button variant="main" onClick={onClose}>
-          {WORDS.done}
-        </Button>
-      }
+      actions={<Button label={WORDS.done} variant="main" onClick={onClose} />}
     >
       {category ? (
         <CategoryAccess key={category.id} category={category} />
@@ -73,7 +65,7 @@ function CategoryAccess({ category }: { category: ChapterCategoryRow }) {
             {[WORDS.whoCanSee, WORDS.whoCanPost, WORDS.following].map(
               (label) => (
                 <Fact key={label} label={label}>
-                  <SkeletonControl size="chip" className="fr:w-time-column" />
+                  <SkeletonControl size="chip" width="pill" />
                 </Fact>
               ),
             )}
@@ -116,13 +108,14 @@ function CategoryAccess({ category }: { category: ChapterCategoryRow }) {
         </dl>
       </Group>
       {edit.followingFailed ? (
-        <ErrorCard
-          className="fr:mt-3"
-          title={WORDS.followingFailed}
-          error={edit.followingError}
-          onRetry={edit.retryFollowing}
-          retrying={edit.retryingFollowing}
-        />
+        <div className="fr:mt-3">
+          <ErrorCard
+            title={WORDS.followingFailed}
+            error={edit.followingError}
+            onRetry={edit.retryFollowing}
+            retrying={edit.retryingFollowing}
+          />
+        </div>
       ) : null}
     </>
   );

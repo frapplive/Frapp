@@ -7,7 +7,7 @@ import {
 import { errorCopy } from "@repo/hooks/error-copy";
 import { useGiveRoleMode as useSharedGiveRoleMode } from "@repo/hooks/give-role-mode";
 import type { BarAsks } from "../ui/bar-asks";
-import { Checkbox } from "../ui/checkbox";
+import { Checkbox } from "@repo/ui/phone/checkbox";
 import { PickerList } from "../ui/picker";
 import { Sheet } from "../ui/sheet";
 import { tellAs, toastLine } from "../ui/toast";

@@ -17,7 +17,7 @@ vi.mock("@repo/observability/identified-posthog", async (original) => ({
 import { captureUiEvent } from "@repo/observability/identified-posthog";
 import { CONTROL_WORDS, UNSAVED_CHANGES_WORDS } from "@repo/validation";
 import { size } from "@repo/theme/phone";
-import { Button } from "@/frapp/ui/button";
+import { Button } from "@repo/ui/phone/button";
 import { FrappUi } from "@/frapp/ui/provider";
 import { Group, Row } from "@/frapp/ui/row";
 import { Sheet, SheetList } from "@/frapp/ui/sheet";

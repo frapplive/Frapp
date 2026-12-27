@@ -22,7 +22,7 @@ import { usePaidWriteHold } from "../chat/chapter-modules";
 import { newEventOnPath, taskPagePath } from "../tasks/task-paths";
 import { MeetingStack, PressedMeeting } from "../ui/day-ticket";
 import { Group, Row } from "../ui/row";
-import { SectionHeader } from "../ui/section-header";
+import { SectionHeader } from "@repo/ui/web/section-header";
 import { Symbol } from "@repo/ui/web/symbol";
 import { PressedTask, TaskStack } from "../ui/task-card";
 import { tellNoticeAs } from "../ui/toast";
@@ -137,7 +137,7 @@ export function MinutesSection({
   children,
 }: {
   title: string;
-  count?: ReactNode;
+  count?: string | number;
   countTone?: "warn";
   children: ReactNode;
 }) {

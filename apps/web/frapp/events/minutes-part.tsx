@@ -41,13 +41,15 @@ import { CHAT_PATH, PLACE_PATHS, shellPage } from "../shell/pages";
 import { ActionItemTaskPane } from "../tasks/task-form";
 import { Chip } from "@repo/ui/web/chip";
 import { cn } from "../ui/cn";
-import { Face } from "../ui/face";
-import { SearchField } from "../ui/field";
+import { Face } from "@repo/ui/web/face";
+import { SearchField } from "@repo/ui/web/field";
 import { PageName } from "../ui/page-name";
 import { PaneHeader } from "../ui/pane-header";
 import { Pane, PaneBody } from "../ui/pane";
-import { SectionHeader } from "../ui/section-header";
-import { EmptyLine, ErrorCard, Skeleton, SkeletonTasks } from "../ui/states";
+import { SectionHeader } from "@repo/ui/web/section-header";
+import { EmptyLine } from "@repo/ui/web/empty-line";
+import { ErrorCard } from "@repo/ui/web/error-card";
+import { Skeleton, SkeletonTasks } from "@repo/ui/web/skeleton";
 import { AgendaTabPanel, useEventAgendaHere } from "./event-agenda";
 import { EventPeople } from "./event-people";
 import { MinutesPeople } from "./minutes-people";
@@ -119,7 +121,7 @@ function MeetingSide({
       ) : page.status === "loading" ? (
         <PartBars />
       ) : page.status === "gone" ? (
-        <EmptyLine>{EVENT_PAGE_WORDS.gone}</EmptyLine>
+        <EmptyLine line={EVENT_PAGE_WORDS.gone} />
       ) : (
         <ErrorCard
           title={EVENT_PAGE_WORDS.cantLoad}
@@ -232,7 +234,7 @@ function MinutesPartPane({ page }: { page: MinutesPartData }) {
           onRetry={page.retry}
         />
       ) : (
-        <EmptyLine>{MINUTES_PAGE_COPY.partGone}</EmptyLine>
+        <EmptyLine line={MINUTES_PAGE_COPY.partGone} />
       )}
     </PartPane>
   );
@@ -389,7 +391,7 @@ function Transcript({
         placeholder={MINUTES_PAGE_COPY.transcript.find}
       />
       {found.length === 0 ? (
-        <EmptyLine>{MINUTES_PAGE_COPY.transcript.noMatch(query)}</EmptyLine>
+        <EmptyLine line={MINUTES_PAGE_COPY.transcript.noMatch(query)} />
       ) : (
         <ol className="fr:m-0 fr:flex fr:list-none fr:flex-col fr:gap-4 fr:p-0">
           {found.map((turn) => (

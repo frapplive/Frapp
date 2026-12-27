@@ -7,7 +7,7 @@ import {
   resolveAuthorName,
   type ImportantStrip,
 } from "@repo/hooks";
-import { IconButton } from "../ui/icon-button";
+import { IconButton } from "@repo/ui/web/icon-button";
 import { FOCUS_CLASS } from "@repo/ui/web/focus";
 import { cn } from "../ui/cn";
 import { Symbol } from "@repo/ui/web/symbol";
@@ -71,12 +71,11 @@ export function ImportantLine({
               <Symbol name="arrowUp" size="small" className="fr:text-text" />
             </button>
             <IconButton
+              symbol="close"
               size="small"
               label={IMPORTANT_STRIP_DISMISS_LABEL}
               onClick={strip.dismiss}
-            >
-              <Symbol name="close" />
-            </IconButton>
+            />
           </div>
         ) : null}
       </div>

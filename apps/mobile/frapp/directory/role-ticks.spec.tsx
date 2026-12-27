@@ -14,8 +14,8 @@ vi.mock("@repo/hooks", () => ({ useChapterAccent: () => null }));
 
 import { MEMBER_ROLES_WORDS } from "@repo/hooks/member-roles";
 import { RoleTicks, type RoleTick } from "@/frapp/directory/role-ticks";
-import { Checkbox } from "@/frapp/ui/checkbox";
-import { SearchField } from "@/frapp/ui/field";
+import { Checkbox } from "@repo/ui/phone/checkbox";
+import { SearchField } from "@repo/ui/phone/field";
 import { FrappUi } from "@/frapp/ui/provider";
 
 let tree: ReactTestRenderer | undefined;

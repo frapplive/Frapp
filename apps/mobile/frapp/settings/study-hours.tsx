@@ -31,16 +31,19 @@ import { TakeOffStudyDialog } from "../profile/take-off-study";
 import { eventPath, settingsPageRoute } from "../shell/places";
 import { useShellNav } from "../shell/use-shell-nav";
 import { color, size, space, text } from "@repo/theme/phone";
-import { Button, IconButton } from "../ui/button";
+import { Button } from "@repo/ui/phone/button";
+import { IconButton } from "@repo/ui/phone/icon-button";
 import { Dialog } from "../ui/dialog";
-import { EmptyPlace } from "../ui/empty-place";
-import { Face } from "../ui/face";
+import { EmptyPlace } from "@repo/ui/phone/empty-place";
+import { Face } from "@repo/ui/phone/face";
 import { Header } from "../ui/header";
 import type { MenuEntry } from "../ui/menu";
 import { Group, Row } from "../ui/row";
 import { Screen } from "../ui/screen";
-import { SectionHeader } from "../ui/section-header";
-import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
+import { SectionHeader } from "@repo/ui/phone/section-header";
+import { EmptyLine } from "@repo/ui/phone/empty-line";
+import { ErrorCard } from "@repo/ui/phone/error-card";
+import { Skeleton, SkeletonRow } from "@repo/ui/phone/skeleton";
 import { Symbol } from "@repo/ui/phone/symbol";
 import { tellAs } from "../ui/toast";
 import { ViewWord } from "../ui/view-word";
@@ -510,7 +513,7 @@ function StudyPersonScreen({
                 <Button
                   size="small"
                   label={WORDS.changeShort}
-                  accessibilityLabel={WORDS.change}
+                  says={WORDS.change}
                   unmet={hold}
                   onPress={() => setChanging(true)}
                 />

@@ -8,11 +8,11 @@ import {
 import { goalTypedMax } from "@repo/hooks/module-settings";
 import { CONTROL_WORDS, type GoalMetric } from "@repo/validation";
 import { useNetwork } from "@/lib/providers/network-provider";
-import { IconButton } from "../ui/icon-button";
+import { IconButton } from "@repo/ui/web/icon-button";
 import { Picker } from "../ui/picker";
 import { Group } from "../ui/row";
-import { ErrorCard, SkeletonRow } from "../ui/states";
-import { Symbol } from "@repo/ui/web/symbol";
+import { ErrorCard } from "@repo/ui/web/error-card";
+import { SkeletonRow } from "@repo/ui/web/skeleton";
 import { errorToast } from "../ui/toast";
 import { SavedNumberRow } from "./saved-field";
 
@@ -86,6 +86,7 @@ export function GoalView({ metric }: { metric: GoalMetric }) {
             trailing={
               goal.access.manages ? (
                 <IconButton
+                  symbol="close"
                   label={WORDS.removeRole(row.name, goal.label)}
                   word={CONTROL_WORDS.remove}
                   disabled={locked}
@@ -98,9 +99,7 @@ export function GoalView({ metric }: { metric: GoalMetric }) {
                         });
                     })
                   }
-                >
-                  <Symbol name="close" size="small" />
-                </IconButton>
+                />
               ) : null
             }
           />

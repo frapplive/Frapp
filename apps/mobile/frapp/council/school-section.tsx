@@ -32,24 +32,25 @@ import {
 import { ChapterMark } from "../shell/chapter-mark";
 import { useShellAccess } from "../shell/use-shell-access";
 import { color, radius, size, space, text } from "@repo/theme/phone";
-import { Button } from "../ui/button";
-import { Checkbox } from "../ui/checkbox";
+import { Button } from "@repo/ui/phone/button";
+import { Checkbox } from "@repo/ui/phone/checkbox";
 import { Dialog } from "../ui/dialog";
-import { EmptyPlace } from "../ui/empty-place";
-import { Face } from "../ui/face";
+import { EmptyPlace } from "@repo/ui/phone/empty-place";
+import { Face } from "@repo/ui/phone/face";
 import { useFailureToast } from "../ui/failure-toast";
-import { Field, TextField } from "../ui/field";
+import { Field, TextField } from "@repo/ui/phone/field";
 import { type MenuEntry } from "../ui/menu";
 import { Group, GroupNote, Row } from "../ui/row";
-import { LinkButton, SectionHeader } from "../ui/section-header";
+import { SectionHeader } from "@repo/ui/phone/section-header";
+import { LinkButton } from "@repo/ui/phone/link-button";
 import { Sheet } from "../ui/sheet";
+import { EmptyLine } from "@repo/ui/phone/empty-line";
+import { ErrorCard } from "@repo/ui/phone/error-card";
 import {
-  EmptyLine,
-  ErrorCard,
   Skeleton,
   SkeletonHeading,
   SkeletonRow,
-} from "../ui/states";
+} from "@repo/ui/phone/skeleton";
 import { Symbol } from "@repo/ui/phone/symbol";
 import { tellAs } from "../ui/toast";
 import { ViewWord } from "../ui/view-word";
@@ -79,7 +80,7 @@ export function SchoolSection() {
       />
     ) : (
       <Skeleton label={WORDS.loading}>
-        <SkeletonHeading over="section" />
+        <SkeletonHeading />
         <Group>
           <SkeletonRow />
         </Group>

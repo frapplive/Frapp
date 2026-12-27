@@ -23,15 +23,16 @@ import {
 } from "@repo/validation";
 import { minutesPath } from "../shell/places";
 import { color, radius, size, space, text } from "@repo/theme/phone";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/phone/button";
 import { useFailureToast } from "../ui/failure-toast";
-import { TextArea } from "../ui/field";
+import { TextArea } from "@repo/ui/phone/field";
 import { WhoFinder } from "../calendar/who-finder";
 import { Beside, type Box, openBeside } from "../ui/beside";
-import { EdgeTaken } from "../ui/edge";
+import { EdgeTaken } from "@repo/ui/phone/edge";
 import { Group, Row } from "../ui/row";
-import { LinkButton } from "../ui/section-header";
-import { ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
+import { LinkButton } from "@repo/ui/phone/link-button";
+import { ErrorCard } from "@repo/ui/phone/error-card";
+import { Skeleton, SkeletonRow } from "@repo/ui/phone/skeleton";
 import { errorToast, toast } from "../ui/toast";
 import { StatusRow } from "../minutes/recorder-parts";
 import { pickTranscriptText } from "../minutes/pick-transcript";
@@ -203,7 +204,7 @@ function AskRow({
             <Button
               size="small"
               label={MINUTES_NOT_YET_COPY.asked}
-              accessibilityLabel={MINUTES_NOT_YET_COPY.askedLabel}
+              says={MINUTES_NOT_YET_COPY.askedLabel}
               unmet={MINUTES_NOT_YET_COPY.askedWord}
               onPress={() => undefined}
             />

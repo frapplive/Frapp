@@ -14,12 +14,11 @@ import { CONTROL_WORDS } from "@repo/validation";
 import { CodeCard } from "@repo/ui/web/code-card";
 import { CodeStage } from "@repo/ui/web/code-stage";
 import { ChapterMark } from "../shell/chapter-mark";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/web/button";
 import { CopyButton } from "../ui/copy-button";
-import { IconButton } from "../ui/icon-button";
+import { IconButton } from "@repo/ui/web/icon-button";
 import { openInTab } from "../ui/open-in-tab";
 import { useScreenAwake } from "../ui/screen-awake";
-import { Symbol } from "@repo/ui/web/symbol";
 import { errorToast } from "../ui/toast";
 import { Viewer, ViewerClose } from "../ui/viewer";
 import { saveCodePicture } from "./code-picture";
@@ -93,15 +92,21 @@ export function FormCodeCard({
           />
         }
       />
-      <Button variant="accent" onClick={() => setFull(true)}>
-        {WORDS.fullScreen}
-      </Button>
+      <Button
+        label={WORDS.fullScreen}
+        variant="accent"
+        onClick={() => setFull(true)}
+      />
       <div className="fr:flex fr:gap-2.5">
         {labelId === undefined ? null : <PrintButton labelId={labelId} />}
-        <Button className="fr:flex-1" onClick={() => save(code, name)}>
-          <Symbol name="download" size="small" />
-          {WORDS.save}
-        </Button>
+        <div className="fr:flex-1">
+          <Button
+            label={WORDS.save}
+            symbol="download"
+            wide
+            onClick={() => save(code, name)}
+          />
+        </div>
       </div>
       <FullScreen code={code} open={full} onClose={() => setFull(false)} />
     </div>
@@ -116,10 +121,15 @@ function PrintButton({ labelId }: { labelId: string | null }) {
       errorToast({ line: failureLine(error, WORDS.printFailed) }),
     );
   return (
-    <Button className="fr:flex-1" pending={page.isPending} onClick={print}>
-      <Symbol name="print" size="small" />
-      {WORDS.print}
-    </Button>
+    <div className="fr:flex-1">
+      <Button
+        label={WORDS.print}
+        symbol="print"
+        wide
+        pending={page.isPending}
+        onClick={print}
+      />
+    </div>
   );
 }
 
@@ -148,9 +158,7 @@ function FullScreen({
         close={
           <div className="fr:absolute fr:top-4 fr:right-4">
             <ViewerClose asChild>
-              <IconButton label={CONTROL_WORDS.close}>
-                <Symbol name="close" />
-              </IconButton>
+              <IconButton symbol="close" label={CONTROL_WORDS.close} />
             </ViewerClose>
           </div>
         }

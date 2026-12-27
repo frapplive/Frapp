@@ -19,14 +19,14 @@ import {
   type EventPageMyExcuse,
 } from "@repo/hooks/event-page";
 import { CONTROL_WORDS, EVENT_EXCUSE_REASON_MAX } from "@repo/validation";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/web/button";
 import { Dialog } from "../ui/dialog";
-import { Face } from "../ui/face";
+import { Face } from "@repo/ui/web/face";
 import { useFailureToast } from "../ui/failure-toast";
-import { Field, TextArea } from "../ui/field";
+import { Field, TextArea } from "@repo/ui/web/field";
 import { Group, Row } from "../ui/row";
 import { StatusSymbol } from "@repo/ui/web/word-mark";
-import { SectionHeader } from "../ui/section-header";
+import { SectionHeader } from "@repo/ui/web/section-header";
 import { tellAs } from "../ui/toast";
 import { DraftRestored } from "../ui/unsaved-guard";
 
@@ -75,23 +75,21 @@ export function EventExcuses({
               row.decidable ? (
                 <div className="fr:flex fr:gap-2">
                   <Button
+                    label={EVENT_PAGE_WORDS.decline}
                     size="small"
                     variant="quiet"
                     pending={pending(row, "DECLINED")}
                     disabled={busy}
                     onClick={() => decide(row, "DECLINED")}
-                  >
-                    {EVENT_PAGE_WORDS.decline}
-                  </Button>
+                  />
                   <Button
+                    label={EVENT_PAGE_WORDS.approve}
                     size="small"
                     variant="quiet"
                     pending={pending(row, "APPROVED")}
                     disabled={busy}
                     onClick={() => decide(row, "APPROVED")}
-                  >
-                    {EVENT_PAGE_WORDS.approve}
-                  </Button>
+                  />
                 </div>
               ) : row.mark ? (
                 <StatusSymbol
@@ -128,7 +126,7 @@ export function MyExcuse({
   if (mine.kind === "offer") {
     return (
       <div>
-        <Button onClick={onAsk}>{EVENT_PAGE_WORDS.ask}</Button>
+        <Button label={EVENT_PAGE_WORDS.ask} onClick={onAsk} />
       </div>
     );
   }
@@ -152,19 +150,21 @@ export function MyExcuse({
       {mine.canEdit || mine.canWithdraw ? (
         <div className="fr:mt-2 fr:flex fr:gap-2">
           {mine.canEdit ? (
-            <Button size="small" variant="quiet" onClick={onAsk}>
-              {EVENT_PAGE_WORDS.editExcuse}
-            </Button>
+            <Button
+              label={EVENT_PAGE_WORDS.editExcuse}
+              size="small"
+              variant="quiet"
+              onClick={onAsk}
+            />
           ) : null}
           {mine.canWithdraw ? (
             <Button
+              label={EVENT_PAGE_WORDS.withdraw}
               size="small"
               variant="quiet"
               pending={withdraw.pending}
               onClick={withdraw.withdraw}
-            >
-              {EVENT_PAGE_WORDS.withdraw}
-            </Button>
+            />
           ) : null}
         </div>
       ) : null}
@@ -231,25 +231,23 @@ export function AskExcuseDialog({
       actions={
         <>
           <Button
+            label={CONTROL_WORDS.cancel}
             variant="quiet"
             disabled={write.isPending}
             onClick={() => {
               ask.clearFailure();
               onOpenChange(false);
             }}
-          >
-            {CONTROL_WORDS.cancel}
-          </Button>
+          />
           <Button
+            label={ask.submitLabel}
             track="event-excuses: submit label"
             type="submit"
             form="event-ask-excuse"
             variant="main"
             pending={write.isPending}
             unmet={trimmed ? null : EVENT_PAGE_WORDS.askUnmet}
-          >
-            {ask.submitLabel}
-          </Button>
+          />
         </>
       }
     >

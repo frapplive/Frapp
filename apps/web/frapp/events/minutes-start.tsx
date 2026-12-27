@@ -8,7 +8,7 @@ import { MinutesStartError, useStartMinutes } from "@repo/hooks/start-minutes";
 import { useSendMeetingTranscript } from "@repo/hooks/meeting-transcript";
 import { useAiSurfaces } from "@repo/hooks/use-ai-surfaces";
 import { MEETING_TRANSCRIPT_COPY, MEETING_NOTES_COPY } from "@repo/validation";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/web/button";
 import { Menu, type MenuEntry } from "../ui/menu";
 import { Symbol } from "@repo/ui/web/symbol";
 import { errorToast, toast } from "../ui/toast";
@@ -139,9 +139,12 @@ export function useMinutesStartButton(
           label={MINUTES_BAR_WORDS.title}
           entries={entries}
           trigger={
-            <Button pending={starting || transcript.pending}>
-              {bar.draftId ? MINUTES_BAR_WORDS.open : MINUTES_BAR_WORDS.start}
-            </Button>
+            <Button
+              label={
+                bar.draftId ? MINUTES_BAR_WORDS.open : MINUTES_BAR_WORDS.start
+              }
+              pending={starting || transcript.pending}
+            />
           }
         />
         {picker.input}

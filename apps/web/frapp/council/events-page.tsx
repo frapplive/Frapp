@@ -35,13 +35,15 @@ import { useRecordBack } from "../shell/place-address";
 import { ReadOnlyRow } from "../shell/read-only-row";
 import { useShellAccess } from "../shell/use-shell-access";
 import { useWindowForm } from "../shell/use-window-form";
-import { EmptyPlace } from "../ui/empty-place";
+import { EmptyPlace } from "@repo/ui/web/empty-place";
 import { Pane, PaneBody } from "../ui/pane";
 import { NewButton, PaneHeader } from "../ui/pane-header";
 import { Group, Row } from "../ui/row";
-import { SectionHeader } from "../ui/section-header";
+import { SectionHeader } from "@repo/ui/web/section-header";
 import { ViewSwitch } from "../ui/segments";
-import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
+import { EmptyLine } from "@repo/ui/web/empty-line";
+import { ErrorCard } from "@repo/ui/web/error-card";
+import { Skeleton, SkeletonRow } from "@repo/ui/web/skeleton";
 import { Symbol } from "@repo/ui/web/symbol";
 import { CouncilEventFormPane } from "./event-form-pane";
 import { CouncilEventChapterPane, CouncilEventPane } from "./event-page";
@@ -141,7 +143,7 @@ function CalendarPane({
 
   let body;
   if (known && !allowed) {
-    body = <EmptyLine>{WORDS.noAccess}</EmptyLine>;
+    body = <EmptyLine line={WORDS.noAccess} />;
   } else if (!events.data) {
     body = events.isError ? (
       <ErrorCard
@@ -259,7 +261,7 @@ function EventPlace({
         <PaneHeader title={title} back={back} onClose={onClose} />
         <PaneBody>
           {councilEventIsGone(read.error) ? (
-            <EmptyLine>{WORDS.gone}</EmptyLine>
+            <EmptyLine line={WORDS.gone} />
           ) : read.isError ? (
             <ErrorCard
               title={WORDS.eventCantLoad}

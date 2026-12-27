@@ -20,16 +20,16 @@ import {
 import { settingTestId } from "@repo/hooks/settings-search";
 import { moreLabel } from "@repo/validation";
 import { selectionHaptic } from "@repo/ui/phone/haptics";
-import { useGuardedBySwipe } from "@/lib/swipe-claim";
+import { useGuardedBySwipe } from "@repo/ui/phone/swipe-claim";
 import { useAccent } from "@repo/ui/phone/around";
 import { color, radius, size, space, text } from "@repo/theme/phone";
-import { IconButton } from "./button";
-import { EdgeTaken, useOwnInset } from "./edge";
+import { IconButton } from "@repo/ui/phone/icon-button";
+import { EdgeTaken, useOwnInset } from "@repo/ui/phone/edge";
 import { emojiText } from "@repo/ui/phone/emoji";
 import { LitWords } from "./lit";
 import { type MenuEntry, useThingMenu } from "./menu";
 import { pressTag } from "@repo/ui/phone/press-name";
-import { SkeletonWords } from "./states";
+import { SkeletonWords } from "@repo/ui/phone/skeleton";
 import { Symbol, type SymbolName } from "@repo/ui/phone/symbol";
 
 /** Which group a row sits in: a bare one rounds its own fills. */
@@ -458,7 +458,7 @@ function RowView({
       </>
     ) : null;
   // Inside a screen-wide swipe (the Chat list's), the release of a slide
-  // that started on the row is the swipe's, never a tap (`lib/swipe-claim.ts`).
+  // that started on the row is the swipe's, never a tap (`packages/ui/src/swipe-claim`).
   const open = useGuardedBySwipe(
     tapsMenu && thing.has
       ? (event: GestureResponderEvent) => {

@@ -7,13 +7,13 @@ import {
 } from "@repo/chat-core/threads";
 import type { RawChatMessage } from "@repo/chat-core/types";
 import { CHANNEL_LIST_WORDS } from "@repo/validation";
-import { useGuardedBySwipe } from "@/lib/swipe-claim";
+import { useGuardedBySwipe } from "@repo/ui/phone/swipe-claim";
 import { openArrival } from "@/lib/notifications/open-arrival";
 import { color, radius, size, space, text } from "@repo/theme/phone";
 import { emojiText } from "@repo/ui/phone/emoji";
 import { pressTag } from "@repo/ui/phone/press-name";
 import { channelPath, threadPath } from "../shell/places";
-import { UnreadDot } from "../ui/unread-marks";
+import { UnreadDot } from "@repo/ui/phone/unread";
 
 /**
  * A conversation's active threads, indented under its row on chat home and
@@ -115,7 +115,7 @@ function ElbowRow({
   onOpen: () => void;
 }) {
   // Inside chat home's swipe, a slide that started on the row is the
-  // swipe's, never a tap (`lib/swipe-claim.ts`), as a channel row's is.
+  // swipe's, never a tap (`packages/ui/src/swipe-claim`), as a channel row's is.
   const open = useGuardedBySwipe(onOpen) ?? undefined;
   const line = lead === "face" ? styles.lineFace : styles.lineChannel;
   return (

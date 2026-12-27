@@ -31,17 +31,17 @@ import { useShellAccess } from "../shell/use-shell-access";
 import { ActiveFilterChips } from "../ui/active-filter-chips";
 import type { BarSearch } from "../ui/bar-middle";
 import { ClassGrid, PressedClassCard } from "../ui/class-card";
-import { AtInset } from "../ui/edge";
-import { EmptyPlace, NothingFound } from "../ui/empty-place";
+import { AtInset } from "@repo/ui/phone/edge";
+import { EmptyPlace, NothingFound } from "@repo/ui/phone/empty-place";
 import { Header } from "../ui/header";
 import { Screen } from "../ui/screen";
-import { LinkButton } from "../ui/section-header";
+import { LinkButton } from "@repo/ui/phone/link-button";
+import { EmptyLine } from "@repo/ui/phone/empty-line";
 import {
-  EmptyLine,
   Skeleton,
   SkeletonClassCards,
   SkeletonRow,
-} from "../ui/states";
+} from "@repo/ui/phone/skeleton";
 import { ViewWord } from "../ui/view-word";
 import { TICKET_NAME_AWAY, useTopName } from "../ui/way-back";
 import { BackworkFailed } from "./backwork-failed";

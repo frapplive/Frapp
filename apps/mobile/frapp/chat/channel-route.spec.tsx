@@ -26,7 +26,7 @@ vi.mock("@/frapp/chat/channel-screen", () => ({
     return null;
   },
 }));
-vi.mock("@/frapp/ui/states", () => ({ EmptyLine: () => null }));
+vi.mock("@repo/ui/phone/empty-line", () => ({ EmptyLine: () => null }));
 
 import NewFrappChannel from "@/app/(app)/channel";
 

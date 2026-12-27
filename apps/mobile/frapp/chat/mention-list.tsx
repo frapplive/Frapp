@@ -16,7 +16,7 @@ import {
 } from "@repo/validation";
 import { FrappIntelligenceMark } from "../ask/wordmark";
 import { color, size, space, text } from "@repo/theme/phone";
-import { Face } from "../ui/face";
+import { Face } from "@repo/ui/phone/face";
 import { menuParts } from "../ui/menu-rows";
 import { Symbol, type SymbolName } from "@repo/ui/phone/symbol";
 import {

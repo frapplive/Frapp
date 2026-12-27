@@ -12,14 +12,16 @@ import {
   useNewMinutesActions,
 } from "@repo/hooks";
 import { minutesEditorWebHref } from "@repo/validation";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/web/button";
 import { MeetingPicks, PressedMeeting } from "../ui/day-ticket";
 import { PageName } from "../ui/page-name";
 import { Pane, PaneBody } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
 import { Group, Row } from "../ui/row";
-import { LinkButton, SectionHeader } from "../ui/section-header";
-import { ErrorCard, Skeleton, SkeletonTicket } from "../ui/states";
+import { SectionHeader } from "@repo/ui/web/section-header";
+import { LinkButton } from "@repo/ui/web/link-button";
+import { ErrorCard } from "@repo/ui/web/error-card";
+import { Skeleton, SkeletonTicket } from "@repo/ui/web/skeleton";
 import { Symbol } from "@repo/ui/web/symbol";
 import { errorToast } from "../ui/toast";
 
@@ -61,15 +63,14 @@ export function NewMinutesPane({ onBack }: { onBack: () => void }) {
         back={{ to: WORDS.backTo, onBack }}
         action={
           <Button
+            label={WORDS.write}
+            symbol="edit"
             variant="main"
             size="small"
             pending={starting}
             unmet={unmet}
             onClick={() => void write()}
-          >
-            <Symbol name="edit" size="small" />
-            {WORDS.write}
-          </Button>
+          />
         }
       />
       <PaneBody>
@@ -94,9 +95,10 @@ export function NewMinutesPane({ onBack }: { onBack: () => void }) {
               title={WORDS.pick}
               action={
                 shown.length < rows.length ? (
-                  <LinkButton onClick={() => setOlder(true)}>
-                    {WORDS.showOlder}
-                  </LinkButton>
+                  <LinkButton
+                    label={WORDS.showOlder}
+                    onClick={() => setOlder(true)}
+                  />
                 ) : undefined
               }
             />

@@ -20,11 +20,11 @@ import { BarGrown, BarPull } from "./bar-grown";
 import { useBarTab } from "./bar-host";
 import type { BarMain } from "./bar-main";
 import { type BarSearch, Round, Search, type SearchUse } from "./bar-middle";
-import { BAR_EDGE } from "./bar-move";
+import { BAR_EDGE } from "@repo/ui/phone/stands-on";
 import { BarRow } from "./bar-row";
-import { Button } from "./button";
-import { EdgeTaken } from "./edge";
-import { SearchField } from "./field";
+import { Button } from "@repo/ui/phone/button";
+import { EdgeTaken } from "@repo/ui/phone/edge";
+import { SearchField } from "@repo/ui/phone/field";
 import { useUnsavedGuard } from "./unsaved-guard";
 
 /**

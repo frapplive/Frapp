@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { filtersOn } from "@repo/hooks/filter-rows";
 import { CONTROL_WORDS, filterButtonLabel } from "@repo/validation";
-import { Button } from "./button";
+import { Button } from "@repo/ui/phone/button";
 import { FilterSheet, type PageFilter } from "./filter-sheet";
 
 /**
@@ -20,7 +20,7 @@ export function FilterButton({ filter }: { filter: PageFilter }) {
         symbol="filter"
         label={CONTROL_WORDS.filter}
         count={count > 0 ? count : undefined}
-        accessibilityLabel={filterButtonLabel(count)}
+        says={filterButtonLabel(count)}
         onPress={() => setOpen(true)}
       />
       <FilterSheet filter={filter} open={open} onClose={() => setOpen(false)} />

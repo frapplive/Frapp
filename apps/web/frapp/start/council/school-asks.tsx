@@ -2,8 +2,8 @@
 
 import type { CouncilFlow } from "@repo/hooks/use-council-flow";
 import { START_WORDS } from "@repo/validation";
-import { Button } from "../../ui/button";
-import { Field, TextField } from "../../ui/field";
+import { Button } from "@repo/ui/web/button";
+import { Field, TextField } from "@repo/ui/web/field";
 import { Card, CardRow, Opens, RowWords } from "../find/cards";
 import { StepForm } from "../sign-in-steps";
 import { Later } from "../words";
@@ -31,16 +31,15 @@ export function SchoolEmail({ flow }: { flow: CouncilFlow }) {
           />
         </Field>
         <Button
+          label={START_WORDS.sendCode}
           type="submit"
           variant="main"
-          className="fr:w-full"
+          wide
           pending={flow.busy}
           // Greyed only for the wait between codes: an address that isn't one
           // yet is answered at the field, as at sign-in.
           unmet={form.email.trim() ? form.main.unmet : null}
-        >
-          {START_WORDS.sendCode}
-        </Button>
+        />
       </StepForm>
       <Later
         label={START_WORDS.schoolMissing}

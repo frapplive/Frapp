@@ -8,8 +8,8 @@ import {
 } from "@repo/hooks";
 import { errorCopy } from "@repo/hooks/error-copy";
 import { useGiveRoleMode as useSharedGiveRoleMode } from "@repo/hooks/give-role-mode";
-import { Button } from "../ui/button";
-import { Checkbox } from "../ui/checkbox";
+import { Button } from "@repo/ui/web/button";
+import { Checkbox } from "@repo/ui/web/checkbox";
 import { Picker } from "../ui/picker";
 import { tellAs } from "../ui/toast";
 
@@ -57,9 +57,12 @@ export function GiveRoleBar({
         {WORDS.chosen(mode.chosen.size)}
       </h1>
       {mode.failedIds.length > 0 ? (
-        <Button size="small" pending={mode.pending} onClick={mode.retryFailed}>
-          {WORDS.retryFailed}
-        </Button>
+        <Button
+          label={WORDS.retryFailed}
+          size="small"
+          pending={mode.pending}
+          onClick={mode.retryFailed}
+        />
       ) : null}
       <Picker
         label={WORDS.giveRole}
@@ -73,9 +76,13 @@ export function GiveRoleBar({
         disabled={none || mode.pending}
         align="end"
       />
-      <Button size="small" onClick={mode.leave}>
-        {mode.failedIds.length === 0 && mode.roleId ? WORDS.done : WORDS.cancel}
-      </Button>
+      <Button
+        label={
+          mode.failedIds.length === 0 && mode.roleId ? WORDS.done : WORDS.cancel
+        }
+        size="small"
+        onClick={mode.leave}
+      />
     </header>
   );
 }

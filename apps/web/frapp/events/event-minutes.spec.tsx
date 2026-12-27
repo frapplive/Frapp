@@ -1269,7 +1269,7 @@ describe("the author's own draft, written on its meeting's page (3B7)", () => {
     state.minutes = draftMinutes(items);
     render(<EventPage eventId="e1" />);
     const count = screen.getByText(MINUTES_DRAFT_COPY.needSomeone(1));
-    expect(count.className).toContain("fr:text-warn");
+    expect(count.className).toContain("--tone-warn");
     expect(
       screen
         .getAllByRole("textbox", { name: /^Action item \d/ })

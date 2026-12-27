@@ -22,7 +22,7 @@ import { usePhonePlatform } from "@/lib/use-phone-platform";
 import { HOME_PATH, JOIN_PATH, SIGN_IN_PATH } from "../../routes";
 import { useConfirmDropUploads } from "../../shell/confirm-drop-uploads";
 import { CHAT_PATH } from "../../shell/pages";
-import { Button } from "../../ui/button";
+import { Button } from "@repo/ui/web/button";
 import { useFailureToast } from "../../ui/failure-toast";
 import { AwayProvider } from "../away";
 import { placeInThisTab } from "../find/kept-place";
@@ -294,13 +294,12 @@ function LetIn({
             )}
           />
           <Button
+            label={START_WORDS.anotherSignIn}
             variant="main"
-            className="fr:w-full"
+            wide
             pending={flow.doing}
             onClick={flow.signInAnotherWay}
-          >
-            {START_WORDS.anotherSignIn}
-          </Button>
+          />
           <Later
             label={START_WORDS.joinAsNew}
             held={flow.doing}
@@ -374,14 +373,13 @@ function MemberStep({
       layers={layers}
     >
       <Button
+        label={START_WORDS.openChapter(card.chapter)}
         variant="main"
-        className="fr:w-full"
+        wide
         track="invite-flow: open"
         pending={flow.doing}
         onClick={flow.open}
-      >
-        {START_WORDS.openChapter(card.chapter)}
-      </Button>
+      />
     </InviteAnswer>
   );
 }
@@ -395,12 +393,11 @@ function TryAgain({
 }) {
   return (
     <Button
+      label={START_WORDS.tryAgain}
       variant="main"
-      className="fr:w-full"
+      wide
       pending={retrying}
       onClick={onClick}
-    >
-      {START_WORDS.tryAgain}
-    </Button>
+    />
   );
 }

@@ -27,22 +27,23 @@ import {
 import { settingsPageRoute } from "../shell/places";
 import { useShellNav } from "../shell/use-shell-nav";
 import { color, size, space, text } from "@repo/theme/phone";
-import { Button } from "../ui/button";
-import { Face } from "../ui/face";
-import { SearchField } from "../ui/field";
+import { Button } from "@repo/ui/phone/button";
+import { Face } from "@repo/ui/phone/face";
+import { SearchField } from "@repo/ui/phone/field";
 import { Menu, useMenu } from "../ui/menu";
 import { Group, Row } from "../ui/row";
-import { LinkButton, SectionHeader } from "../ui/section-header";
+import { SectionHeader } from "@repo/ui/phone/section-header";
+import { LinkButton } from "@repo/ui/phone/link-button";
 import { Choice } from "../ui/segments";
 import { ViewWord, ViewWordComing } from "../ui/view-word";
+import { EmptyLine } from "@repo/ui/phone/empty-line";
+import { ErrorCard } from "@repo/ui/phone/error-card";
 import {
-  EmptyLine,
-  ErrorCard,
   Skeleton,
   SkeletonControl,
   SkeletonRow,
   SkeletonWords,
-} from "../ui/states";
+} from "@repo/ui/phone/skeleton";
 import { tellAs } from "../ui/toast";
 
 const tell = tellAs("take-attendance: line");
@@ -326,7 +327,7 @@ function StudyMark({
       <Button
         size="small"
         label={STUDY_MARKING_WORDS.here}
-        accessibilityLabel={STUDY_MARKING_WORDS.hereFor(person.fullName)}
+        says={STUDY_MARKING_WORDS.hereFor(person.fullName)}
         track="Study session: here"
         onPress={() => page.give(person.userId, study.minutes)}
       />
@@ -340,7 +341,7 @@ function StudyMark({
         variant={standing.hours ? "quietOk" : "quiet"}
         size="small"
         label={standing.text}
-        accessibilityLabel={spoken}
+        says={spoken}
         track="Study session: hours"
         opensMenu
         menuOpen={menu.at !== null}

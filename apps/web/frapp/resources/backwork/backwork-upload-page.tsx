@@ -43,17 +43,20 @@ import { usePaidWriteHold } from "../../chat/chapter-modules";
 import { shellPage } from "../../shell/pages";
 import { useShellAccess } from "../../shell/use-shell-access";
 import { useWindowForm } from "../../shell/use-window-form";
-import { Button } from "../../ui/button";
-import { Checkbox } from "../../ui/checkbox";
-import { Face } from "../../ui/face";
-import { TextField } from "../../ui/field";
+import { Button } from "@repo/ui/web/button";
+import { Checkbox } from "@repo/ui/web/checkbox";
+import { Face } from "@repo/ui/web/face";
+import { TextField } from "@repo/ui/web/field";
 import { ContextMenu, MoreMenu, type MenuEntry } from "../../ui/menu";
 import { PaneHeader } from "../../ui/pane-header";
 import { Pane, PaneBody } from "../../ui/pane";
 import { Picker } from "../../ui/picker";
 import { Group, Row } from "../../ui/row";
-import { LinkButton, SectionHeader } from "../../ui/section-header";
-import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../../ui/states";
+import { SectionHeader } from "@repo/ui/web/section-header";
+import { LinkButton } from "@repo/ui/web/link-button";
+import { EmptyLine } from "@repo/ui/web/empty-line";
+import { ErrorCard } from "@repo/ui/web/error-card";
+import { Skeleton, SkeletonRow } from "@repo/ui/web/skeleton";
 import { StatusSymbol } from "@repo/ui/web/word-mark";
 import { Symbol } from "@repo/ui/web/symbol";
 import { BACKWORK_UPLOAD_PATH, BACKWORK_VIEW_PATH } from "./backwork-paths";
@@ -100,7 +103,7 @@ export function BackworkUploadPage() {
   const back = () => router.push(BACKWORK_VIEW_PATH);
 
   let body: ReactNode = null;
-  if (!chapterId) body = <EmptyLine>{W.noChapter}</EmptyLine>;
+  if (!chapterId) body = <EmptyLine line={W.noChapter} />;
   else if (!access.permissions && permissionsRead.isError) {
     // Offline or refused: say so with Try again, never an endless skeleton.
     body = (
@@ -118,7 +121,7 @@ export function BackworkUploadPage() {
         <SkeletonRow lead="thing" />
       </Skeleton>
     );
-  } else if (!viewer.uploads) body = <EmptyLine>{W.noRole}</EmptyLine>;
+  } else if (!viewer.uploads) body = <EmptyLine line={W.noRole} />;
   if (body || !chapterId || !userId) {
     return (
       <Pane>
@@ -278,16 +281,17 @@ function UploadWorkspace({
         back={{ to: W.back, onBack }}
         action={
           <Button
+            label={
+              selected.length > 0
+                ? W.publishSelected(targets.length)
+                : W.publish(targets.length)
+            }
             track="backwork-upload-page: publish selected"
             variant="main"
             pending={review.publishing}
             unmet={hold ?? publishUnmet(review.drafts.length, targets.length)}
             onClick={() => void review.publishIds(targets)}
-          >
-            {selected.length > 0
-              ? W.publishSelected(targets.length)
-              : W.publish(targets.length)}
-          </Button>
+          />
         }
       />
       <PaneBody>
@@ -307,15 +311,16 @@ function UploadWorkspace({
             </p>
             <div className="fr:flex fr:gap-2">
               <Button
+                label={W.chooseFiles}
                 variant="main"
                 unmet={hold}
                 onClick={() => pickFiles.current?.click()}
-              >
-                {W.chooseFiles}
-              </Button>
-              <Button unmet={hold} onClick={() => pickFolder.current?.click()}>
-                {W.addFolder}
-              </Button>
+              />
+              <Button
+                label={W.addFolder}
+                unmet={hold}
+                onClick={() => pickFolder.current?.click()}
+              />
             </div>
           </div>
         ) : (
@@ -329,6 +334,7 @@ function UploadWorkspace({
                   <div className="fr:flex fr:gap-4">
                     {review.drafts.length > 0 ? (
                       <LinkButton
+                        label={selecting ? W.doneSelecting : W.select}
                         onClick={() => {
                           if (selecting) stopSelecting();
                           else {
@@ -336,16 +342,13 @@ function UploadWorkspace({
                             setSelecting(true);
                           }
                         }}
-                      >
-                        {selecting ? W.doneSelecting : W.select}
-                      </LinkButton>
+                      />
                     ) : null}
                     <LinkButton
+                      label={W.addFiles}
                       disabled={Boolean(hold)}
                       onClick={() => pickFiles.current?.click()}
-                    >
-                      {W.addFiles}
-                    </LinkButton>
+                    />
                   </div>
                 }
               />
@@ -430,11 +433,7 @@ function DraftsLines({ review }: { review: Review }) {
 }
 
 function FileFace({ name }: { name: string }) {
-  return (
-    <Face name={name} shape="thing" size="medium">
-      <Symbol name="upload" size="small" />
-    </Face>
-  );
+  return <Face name={name} shape="thing" size="medium" symbol="upload" />;
 }
 
 /** A row with its menu, right click and "..." (R4Menus' rule). */
@@ -663,42 +662,45 @@ function InHand({ ws, hold }: { ws: Workspace; hold: string | null }) {
         <SectionHeader title={W.pages} />
         {ws.savingStopped ? (
           <EmptyLine
+            line={`${W.stoppedAt(current.file.name)}. ${current.error ?? ""}`}
             action={
               <>
                 <LinkButton
+                  label={W.tryAgain}
                   disabled={Boolean(hold)}
                   onClick={() => ws.queue.retry(current.id)}
-                >
-                  {W.tryAgain}
-                </LinkButton>
-                <LinkButton onClick={() => ws.queue.remove(current.id)}>
-                  {W.skipAndGoOn}
-                </LinkButton>
+                />
+                <LinkButton
+                  label={W.skipAndGoOn}
+                  onClick={() => ws.queue.remove(current.id)}
+                />
               </>
             }
-          >
-            {`${W.stoppedAt(current.file.name)}. ${current.error ?? ""}`}
-          </EmptyLine>
+          />
         ) : (
-          <EmptyLine>
-            {W.savingTheRest(left)}. {W.savingTheRestLine}
-          </EmptyLine>
+          <EmptyLine
+            line={`${W.savingTheRest(left)}. ${W.savingTheRestLine}`}
+          />
         )}
         <div>
-          <Button size="small" onClick={() => ws.setSavingRest(false)}>
-            {W.stop}
-          </Button>
+          <Button
+            label={W.stop}
+            size="small"
+            onClick={() => ws.setSavingRest(false)}
+          />
         </div>
       </section>
     );
   }
   if (!current) {
     return (
-      <EmptyLine>
-        {ws.pending
-          ? `${W.finishing}. ${W.finishingLine}`
-          : `${W.allCaughtUp}. ${W.allCaughtUpLine}`}
-      </EmptyLine>
+      <EmptyLine
+        line={
+          ws.pending
+            ? `${W.finishing}. ${W.finishingLine}`
+            : `${W.allCaughtUp}. ${W.allCaughtUpLine}`
+        }
+      />
     );
   }
   return (
@@ -709,22 +711,21 @@ function InHand({ ws, hold }: { ws: Workspace; hold: string | null }) {
       <SectionHeader title={W.pages} count={current.file.name} />
       {current.status === "failed" ? (
         <EmptyLine
+          line={current.error ?? W.couldntOpen}
           action={
             <>
               <LinkButton
+                label={W.tryAgain}
                 disabled={Boolean(hold)}
                 onClick={() => ws.queue.retry(current.id)}
-              >
-                {W.tryAgain}
-              </LinkButton>
-              <LinkButton onClick={() => ws.queue.remove(current.id)}>
-                {W.skip}
-              </LinkButton>
+              />
+              <LinkButton
+                label={W.skip}
+                onClick={() => ws.queue.remove(current.id)}
+              />
             </>
           }
-        >
-          {current.error ?? W.couldntOpen}
-        </EmptyLine>
+        />
       ) : current.prepared ? (
         <>
           <p
@@ -798,7 +799,7 @@ function SidePane({
                 />
               ) : null}
               {onClose ? (
-                <LinkButton onClick={onClose}>{W.close}</LinkButton>
+                <LinkButton label={W.close} onClick={onClose} />
               ) : null}
             </div>
           }
@@ -858,31 +859,28 @@ function DocumentPane({
         </p>
         <div className="fr:flex fr:justify-end fr:gap-2">
           <Button
+            label={W.skip}
             type="button"
             size="small"
             onClick={() => ws.queue.remove(current.id)}
-          >
-            {W.skip}
-          </Button>
+          />
           <Button
+            label={W.saveAndNext}
             type="submit"
             size="small"
             variant="main"
             unmet={hold ?? (canSave ? null : W.searching)}
-          >
-            {W.saveAndNext}
-          </Button>
+          />
         </div>
         {!ws.savingRest ? (
           <div className="fr:flex fr:flex-col fr:items-end fr:gap-1 fr:text-right">
             <LinkButton
+              label={W.saveTheRest}
               disabled={Boolean(hold)}
               onClick={() => {
                 if (!hold) ws.saveRest();
               }}
-            >
-              {W.saveTheRest}
-            </LinkButton>
+            />
             <p className="fr:m-0 fr:text-meta fr:text-text-muted">
               {W.saveTheRestLine}
             </p>
@@ -950,13 +948,12 @@ function DraftPane({
       {draft.draft_fields?.pages_unchecked ? (
         <div>
           <Button
+            label={W.checkPages}
+            symbol="scan"
             size="small"
             unmet={hold ?? (review.busy ? W.saving : null)}
             onClick={() => review.setCheckingId(draft.id)}
-          >
-            <Symbol name="scan" size="small" />
-            {W.checkPages}
-          </Button>
+          />
         </div>
       ) : null}
       <DraftFieldsForm
@@ -1040,13 +1037,12 @@ function SelectedPane({
         </div>
         <div className="fr:flex fr:justify-end">
           <Button
+            label={W.apply}
             type="submit"
             size="small"
             pending={review.busy}
             unmet={hold ?? (patch ? null : W.blankClears)}
-          >
-            {W.apply}
-          </Button>
+          />
         </div>
       </form>
     </SidePane>
@@ -1080,7 +1076,7 @@ function CheckPagesSection({
           onChange={check.setBoxes}
         />
       ) : check.loaded.status === "failed" ? (
-        <EmptyLine>{check.loaded.message || W.cantOpenDraft}</EmptyLine>
+        <EmptyLine line={check.loaded.message || W.cantOpenDraft} />
       ) : (
         <PageWaiting label={W.loadingPdf} />
       )}
@@ -1091,18 +1087,20 @@ function CheckPagesSection({
         >
           {W.checkAdded(check.added, draft.is_redacted)}
         </p>
-        <Button size="small" disabled={saving} onClick={onDone}>
-          {W.cancel}
-        </Button>
         <Button
+          label={W.cancel}
+          size="small"
+          disabled={saving}
+          onClick={onDone}
+        />
+        <Button
+          label={check.added === 0 ? W.looksRight : W.saveBoxes}
           size="small"
           variant="main"
           pending={saving}
           unmet={check.doc ? null : W.loadingPdf}
           onClick={() => void check.looksRight()}
-        >
-          {check.added === 0 ? W.looksRight : W.saveBoxes}
-        </Button>
+        />
       </div>
     </section>
   );

@@ -30,12 +30,12 @@ import { downscaleImage } from "@/lib/downscale-image";
 import { useNetwork } from "@/lib/providers/network-provider";
 import { useBackgroundPick } from "../chat/background-photo-pick";
 import { ChapterMark } from "../shell/chapter-mark";
-import { Button } from "../ui/button";
-import { IconButton } from "../ui/icon-button";
+import { Button } from "@repo/ui/web/button";
+import { IconButton } from "@repo/ui/web/icon-button";
 import { Group, Row } from "../ui/row";
-import { ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
+import { ErrorCard } from "@repo/ui/web/error-card";
+import { Skeleton, SkeletonRow } from "@repo/ui/web/skeleton";
 import { Switch } from "@repo/ui/web/switch";
-import { Symbol } from "@repo/ui/web/symbol";
 import { errorToast, tellAs } from "../ui/toast";
 import { Choices, ConfigGate, ReadOnlyLine } from "./chapter-profile-field";
 import { ConfirmDelete } from "./roles-parts";
@@ -186,21 +186,19 @@ function LogoRow({
             <div className="fr:flex fr:items-center fr:gap-2">
               {settings.logoUrl ? (
                 <IconButton
+                  symbol="delete"
                   size="small"
                   label={WORDS.removeLogo}
                   disabled={busy}
                   onClick={() => setRemoving(true)}
-                >
-                  <Symbol name="delete" />
-                </IconButton>
+                />
               ) : null}
               <Button
+                label={settings.logoUrl ? WORDS.replaceLogo : WORDS.uploadLogo}
                 size="small"
                 pending={busy}
                 onClick={() => input.current?.click()}
-              >
-                {settings.logoUrl ? WORDS.replaceLogo : WORDS.uploadLogo}
-              </Button>
+              />
               <input
                 ref={input}
                 type="file"
@@ -291,13 +289,12 @@ export function BackgroundView({
         {editable && stored === "photo" ? (
           <div className="fr:mt-2">
             <Button
+              label={WORDS.replacePhoto}
               size="small"
               pending={setDefault.isPending}
               disabled={isOffline}
               onClick={replacePhoto}
-            >
-              {WORDS.replacePhoto}
-            </Button>
+            />
           </div>
         ) : null}
         {fileInput}

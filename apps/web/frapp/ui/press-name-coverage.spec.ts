@@ -15,15 +15,17 @@ import { describe, expect, it } from "vitest";
  */
 const WEB_PRESS_NAME_RULES: PressNameRules = {
   elements: {
-    Button: ["children"],
+    Button: ["label"],
+    ButtonLink: ["label"],
     NewButton: ["thing"],
     // Named by the hover word where it has one, else the label.
     IconButton: ["word", "label"],
     IconLink: ["word", "label"],
-    LinkButton: ["children"],
+    LinkButton: ["label"],
     SendButton: ["label"],
     Switch: ["label"],
     Checkbox: ["children"],
+    Radio: ["children"],
     CopyButton: ["word", "label"],
     CopyWordsButton: ["label"],
     ViewSwitch: ["label"],

@@ -5,7 +5,8 @@ import { type ChatMessage, writeWithoutCard } from "@repo/chat-core/types";
 import { formatLastReplyWhen } from "@repo/formatting";
 import { MESSAGE_WORDS } from "@repo/validation";
 import { color, radius, size, space, text } from "@repo/theme/phone";
-import { Face } from "../ui/face";
+import { Face } from "@repo/ui/phone/face";
+import { FaceStack } from "@repo/ui/phone/face-stack";
 import { useAccent } from "@repo/ui/phone/around";
 import { touchReach } from "@repo/ui/phone/touch";
 import { AlbumOfferLine, type AlbumOfferKit } from "./album-offer";
@@ -239,17 +240,16 @@ function ThreadSummary({
         pressed && rowStyles.down,
       ]}
     >
-      <View style={styles.summaryFaces}>
-        {senders.map((id, index) => (
-          <View key={id} style={index > 0 && styles.summaryFaceTucked}>
-            {/* Their photo, as their own rows wear it (#7602). */}
-            <Face
-              {...(kit.faceOf?.(id) ?? { name: kit.nameOf?.(id) ?? "" })}
-              size="small"
-            />
-          </View>
+      <FaceStack>
+        {senders.map((id) => (
+          // Their photo, as their own rows wear it (#7602).
+          <Face
+            key={id}
+            {...(kit.faceOf?.(id) ?? { name: kit.nameOf?.(id) ?? "" })}
+            size="small"
+          />
         ))}
-      </View>
+      </FaceStack>
       <Text numberOfLines={1} style={styles.summaryText}>
         <Text style={[styles.summaryCount, { color: accent.text }]}>
           {MESSAGE_WORDS.replies(replies.count)}
@@ -277,8 +277,6 @@ const styles = StyleSheet.create({
     maxWidth: "100%",
   },
   summaryOwn: { alignSelf: "flex-end" },
-  summaryFaces: { flexDirection: "row" },
-  summaryFaceTucked: { marginLeft: -space[1] },
   summaryText: { ...text("meta"), color: color.textMuted, flexShrink: 1 },
   summaryCount: text("meta", "semibold"),
   failed: {

@@ -34,18 +34,19 @@ import { useNowDate } from "@repo/hooks/use-now";
 import { PANEL_MARK, usePanelBack } from "../calendar/calendar-panel";
 import { WhoFinder } from "../calendar/who-finder";
 import { MemberMark } from "../council/recruitment-tables";
-import { Button } from "../ui/button";
-import { Face } from "../ui/face";
+import { Button } from "@repo/ui/web/button";
+import { Face } from "@repo/ui/web/face";
 import { useFailureToast } from "../ui/failure-toast";
-import { IconButton } from "../ui/icon-button";
+import { IconButton } from "@repo/ui/web/icon-button";
 import { Pane, PaneBody } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
 import { ProgressBar } from "@repo/ui/web/progress";
 import { RecordBars } from "../ui/record-bars";
 import { Group, Row } from "../ui/row";
-import { LinkButton, SectionHeader } from "../ui/section-header";
-import { EmptyLine, ErrorCard } from "../ui/states";
-import { Symbol } from "@repo/ui/web/symbol";
+import { SectionHeader } from "@repo/ui/web/section-header";
+import { LinkButton } from "@repo/ui/web/link-button";
+import { EmptyLine } from "@repo/ui/web/empty-line";
+import { ErrorCard } from "@repo/ui/web/error-card";
 import { tellAs } from "../ui/toast";
 
 type Actions = ReturnType<typeof useCouncilVisitActions>;
@@ -74,7 +75,7 @@ export function CouncilVisitPage({
   if (visit) {
     body = <VisitBody visit={visit} />;
   } else if (councilVisitIsGone(read.error)) {
-    body = <EmptyLine>{WORDS.gone}</EmptyLine>;
+    body = <EmptyLine line={WORDS.gone} />;
   } else if (read.isError) {
     body = (
       <ErrorCard
@@ -151,13 +152,12 @@ function VisitBody({ visit }: { visit: CouncilVisitDetail }) {
             trailing={
               mine.answer ? (
                 <Button
+                  label={mine.answer.label}
                   size="small"
                   track="council visit: answer"
                   pending={actions.answering}
                   onClick={() => actions.setCant(mine.answer!.cant)}
-                >
-                  {mine.answer.label}
-                </Button>
+                />
               ) : undefined
             }
           />
@@ -244,7 +244,7 @@ function Going({
               onToggle={add.toggle}
               submit={add.submit}
               onDismiss={add.dismiss}
-              trigger={<LinkButton>{WORDS.addPeople}</LinkButton>}
+              trigger={<LinkButton label={WORDS.addPeople} />}
             />
           ) : undefined
         }
@@ -263,7 +263,7 @@ function Going({
           ))}
         </Group>
       ) : (
-        <EmptyLine>{WORDS.nobodyPicked}</EmptyLine>
+        <EmptyLine line={WORDS.nobodyPicked} />
       )}
     </section>
   );
@@ -300,15 +300,14 @@ function GoingRow({
           ) : null}
           {onRemove ? (
             <IconButton
+              symbol="close"
               size="small"
               label={WORDS.remove(person.name)}
               word={WORDS.removeWord}
               track="council visit: take off"
               disabled={removing}
               onClick={onRemove}
-            >
-              <Symbol name="close" />
-            </IconButton>
+            />
           ) : null}
         </>
       }
@@ -396,13 +395,12 @@ function RoleRow({
             onToggle={(choice, on) => onChoose(on ? choice.id : null)}
             trigger={
               <Button
+                label={first ? WORDS.change : WORDS.choose}
                 size="small"
                 track="council visit: choose role"
-                aria-label={label}
+                says={label}
                 pending={pending}
-              >
-                {first ? WORDS.change : WORDS.choose}
-              </Button>
+              />
             }
           />
         ) : undefined
@@ -458,9 +456,11 @@ function NotHere({
         count={missing.length}
         action={
           more ? (
-            <LinkButton aria-expanded={all} onClick={() => setAll(!all)}>
-              {all ? WORDS.showLess : WORDS.showAll}
-            </LinkButton>
+            <LinkButton
+              label={all ? WORDS.showLess : WORDS.showAll}
+              aria-expanded={all}
+              onClick={() => setAll(!all)}
+            />
           ) : undefined
         }
       />

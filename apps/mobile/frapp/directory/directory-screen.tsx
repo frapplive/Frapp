@@ -36,15 +36,16 @@ import { SchoolSection } from "../council/school-section";
 import { useHoldSwipeBack } from "@/lib/back-target";
 import { color, size, space, text } from "@repo/theme/phone";
 import { useAndroidBack } from "@repo/ui/phone/android-back";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/phone/button";
 import { CopyButton } from "../ui/copy-button";
 import { Chip } from "@repo/ui/phone/chip";
-import { EmptyPlace, NothingFound } from "../ui/empty-place";
+import { EmptyPlace, NothingFound } from "@repo/ui/phone/empty-place";
 import type { MenuAction, MenuEntry } from "../ui/menu";
 import { Header } from "../ui/header";
 import { Screen } from "../ui/screen";
-import { LinkButton, SectionHeader } from "../ui/section-header";
-import { ErrorCard } from "../ui/states";
+import { SectionHeader } from "@repo/ui/phone/section-header";
+import { LinkButton } from "@repo/ui/phone/link-button";
+import { ErrorCard } from "@repo/ui/phone/error-card";
 import { ViewWord, ViewWordComing } from "../ui/view-word";
 import {
   useGiveRoleBar,

@@ -18,12 +18,12 @@ import {
 } from "@repo/hooks/event-page";
 import { EVENT_EXCUSE_REASON_MAX } from "@repo/validation";
 import { color, radius, size, space, text } from "@repo/theme/phone";
-import { Button } from "../ui/button";
-import { Face } from "../ui/face";
+import { Button } from "@repo/ui/phone/button";
+import { Face } from "@repo/ui/phone/face";
 import { useFailureToast } from "../ui/failure-toast";
-import { TextArea } from "../ui/field";
+import { TextArea } from "@repo/ui/phone/field";
 import { Group, Row } from "../ui/row";
-import { SectionHeader } from "../ui/section-header";
+import { SectionHeader } from "@repo/ui/phone/section-header";
 import { StatusSymbol } from "@repo/ui/phone/word-mark";
 import { Sheet } from "../ui/sheet";
 import { tellAs } from "../ui/toast";

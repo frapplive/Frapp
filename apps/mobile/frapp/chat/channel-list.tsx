@@ -59,21 +59,22 @@ import {
 import { color, radius, size, space, text } from "@repo/theme/phone";
 import { Menu, type MenuEntry, useMenu, useThingMenu } from "../ui/menu";
 import { Group, Row, type SpokenAction } from "../ui/row";
-import { LinkButton, SectionHeader } from "../ui/section-header";
+import { SectionHeader } from "@repo/ui/phone/section-header";
+import { LinkButton } from "@repo/ui/phone/link-button";
+import { EmptyLine } from "@repo/ui/phone/empty-line";
+import { ErrorCard } from "@repo/ui/phone/error-card";
 import {
-  EmptyLine,
-  ErrorCard,
   Skeleton,
   SkeletonHeading,
   SkeletonRow,
-} from "../ui/states";
+} from "@repo/ui/phone/skeleton";
 import { Symbol, type SymbolName } from "@repo/ui/phone/symbol";
 import { errorToast } from "../ui/toast";
 import { channelPinnedPath } from "../shell/places";
 import { useShellNav } from "../shell/use-shell-nav";
 import { useChannelRowMenus } from "./channel-row-menu";
 import { ThreadRows } from "./thread-rows";
-import { UnreadCount, UnreadDot } from "../ui/unread-marks";
+import { UnreadCount, UnreadDot } from "@repo/ui/phone/unread";
 import { ShownWord } from "../ui/view-word";
 
 /**
@@ -416,13 +417,13 @@ export function useChannelList({
     ) : (
       <Skeleton label={CHANNEL_LIST_WORDS.loading}>
         {aboveComing}
-        <SkeletonHeading over="section" />
+        <SkeletonHeading />
         <Group look="ground">
           <SkeletonRow lead="none" size="compact" />
           <SkeletonRow lead="none" size="compact" width="short" />
           <SkeletonRow lead="none" size="compact" />
         </Group>
-        <SkeletonHeading over="section" />
+        <SkeletonHeading />
         <Group look="ground">
           <SkeletonRow lead="none" size="compact" />
           <SkeletonRow lead="none" size="compact" width="long" />
@@ -634,7 +635,7 @@ function CategoryHeading({
   return (
     <>
       <SectionHeader
-        quiet
+        size="label"
         title={title}
         folded={folded}
         onFoldedChange={onFoldedChange}

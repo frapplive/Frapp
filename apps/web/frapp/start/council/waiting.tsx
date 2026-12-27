@@ -2,7 +2,7 @@
 
 import type { CouncilFlow } from "@repo/hooks/use-council-flow";
 import { START_WORDS } from "@repo/validation";
-import { Button } from "../../ui/button";
+import { Button } from "@repo/ui/web/button";
 import { Symbol } from "@repo/ui/web/symbol";
 import { Card, RowWords } from "../find/cards";
 
@@ -26,13 +26,12 @@ export function Waiting({ flow }: { flow: CouncilFlow }) {
         </Card>
       ) : null}
       <Button
+        label={START_WORDS.setUpYourCouncil}
         variant="main"
-        className="fr:w-full"
+        wide
         pending={flow.enteringId !== null}
         onClick={flow.enter}
-      >
-        {START_WORDS.setUpYourCouncil}
-      </Button>
+      />
     </>
   );
 }

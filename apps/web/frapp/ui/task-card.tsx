@@ -8,7 +8,7 @@ import { TaskCard } from "@repo/ui/web/task-card";
 import { moreLabel } from "@repo/validation";
 import { cn } from "./cn";
 import { EmojiText } from "@repo/ui/web/emoji";
-import { Face } from "./face";
+import { Face } from "@repo/ui/web/face";
 import {
   FOCUS_CLASS,
   FOCUS_INSIDE_CLASS,
@@ -19,7 +19,7 @@ import { ContextMenu, type MenuEntries, MoreMenu } from "./menu";
 import { PAPER_CLASS, PAPER_CURRENT_CLASS } from "./paper";
 import { pressAttributes } from "@repo/ui/web/press-name";
 import { Symbol, type SymbolName } from "@repo/ui/web/symbol";
-import { useGreyedReason } from "./use-greyed-reason";
+import { useGreyedReason } from "@repo/ui/web/greyed-reason";
 
 /** A card's gold button. */
 export type CardTake = {

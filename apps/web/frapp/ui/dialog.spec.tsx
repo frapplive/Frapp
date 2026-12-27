@@ -9,7 +9,7 @@ import {
 import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { UNSAVED_CHANGES_WORDS } from "@repo/validation";
-import { Button } from "./button";
+import { Button } from "@repo/ui/web/button";
 import { Dialog, DialogCancel, useDialogChanged } from "./dialog";
 
 async function pointerDownOutside() {
@@ -75,14 +75,13 @@ function FormDialogFixture({
         <>
           <DialogCancel disabled={pending} />
           <Button
+            label="Save"
             variant="main"
             onClick={() => {
               onOpenChangeSpy?.(false);
               setOpen(false);
             }}
-          >
-            Save
-          </Button>
+          />
         </>
       }
     >
@@ -218,16 +217,22 @@ describe("Dialog unsaved guard", () => {
     }
 
     render(<Controlled />);
-    expect(screen.getByRole("dialog", { name: "Controlled form" })).toBeTruthy();
+    expect(
+      screen.getByRole("dialog", { name: "Controlled form" }),
+    ).toBeTruthy();
 
     fireEvent.click(
       screen.getByRole("button", { name: "Parent close", hidden: true }),
     );
-    expect(screen.queryByRole("dialog", { name: "Controlled form" })).toBeNull();
+    expect(
+      screen.queryByRole("dialog", { name: "Controlled form" }),
+    ).toBeNull();
     expect(screen.queryByText(UNSAVED_CHANGES_WORDS.title)).toBeNull();
 
     fireEvent.click(screen.getByRole("button", { name: "Parent open" }));
-    expect(screen.getByRole("dialog", { name: "Controlled form" })).toBeTruthy();
+    expect(
+      screen.getByRole("dialog", { name: "Controlled form" }),
+    ).toBeTruthy();
     expect(screen.queryByText(UNSAVED_CHANGES_WORDS.title)).toBeNull();
   });
 
@@ -267,9 +272,7 @@ describe("Dialog unsaved guard", () => {
     expect(screen.queryByText(UNSAVED_CHANGES_WORDS.title)).toBeNull();
 
     // Reopening starts clean with no leftover ask.
-    fireEvent.click(
-      screen.getByRole("button", { name: "Reopen from parent" }),
-    );
+    fireEvent.click(screen.getByRole("button", { name: "Reopen from parent" }));
     expect(screen.getByRole("dialog", { name: "Mounted form" })).toBeTruthy();
     expect(screen.queryByText(UNSAVED_CHANGES_WORDS.title)).toBeNull();
   });

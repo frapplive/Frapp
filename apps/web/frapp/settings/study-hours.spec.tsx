@@ -415,7 +415,7 @@ describe("who owes hours", () => {
     ]);
     expect(rowsOf("Done")).toEqual(["Priya Shah, Monday, 2.5 of 2 hours"]);
     const headed = (name: string) =>
-      screen.getByRole("heading", { name }).parentElement;
+      screen.getByRole("heading", { name }).closest(".ui-section-header-frame");
     expect(headed("Short")).toHaveTextContent(/^Short2$/);
     expect(headed("Done")).toHaveTextContent(/^Done1$/);
   });

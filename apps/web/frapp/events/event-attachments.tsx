@@ -32,17 +32,18 @@ import {
   useDownloadFile,
 } from "../resources/file-jobs";
 import { FileDetails } from "../resources/resource-details";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/web/button";
 import { cn } from "../ui/cn";
 import { Dialog, DialogCancel } from "../ui/dialog";
 import { FactSymbol } from "@repo/ui/web/word-mark";
-import { Field, TextField } from "../ui/field";
+import { Field, TextField } from "@repo/ui/web/field";
 import { FOCUS_CLASS } from "@repo/ui/web/focus";
 import { MoreMenu, type MenuEntry } from "../ui/menu";
 import { Popover } from "../ui/popover";
 import { pressAttributes } from "@repo/ui/web/press-name";
 import { Group, Row } from "../ui/row";
-import { LinkButton, SectionHeader } from "../ui/section-header";
+import { SectionHeader } from "@repo/ui/web/section-header";
+import { LinkButton } from "@repo/ui/web/link-button";
 import { Spinner } from "@repo/ui/web/spinner";
 import { Symbol } from "@repo/ui/web/symbol";
 import { errorToast, toast } from "../ui/toast";
@@ -202,9 +203,10 @@ export function EventAttachments({
             action={
               canEdit
                 ? attach(
-                    <LinkButton disabled={attachments.full}>
-                      {FRAPP_LINK_COPY.attach}
-                    </LinkButton>,
+                    <LinkButton
+                      label={FRAPP_LINK_COPY.attach}
+                      disabled={attachments.full}
+                    />,
                     "end",
                   )
                 : undefined
@@ -356,9 +358,10 @@ function UploadRow({
       trailing={
         <>
           {failed ? (
-            <LinkButton onClick={onRetry}>
-              {EVENT_ATTACHMENT_WORDS.tryAgain}
-            </LinkButton>
+            <LinkButton
+              label={EVENT_ATTACHMENT_WORDS.tryAgain}
+              onClick={onRetry}
+            />
           ) : (
             <Spinner />
           )}
@@ -406,13 +409,12 @@ function RenameLink({
         <div className="fr:flex fr:flex-wrap fr:justify-end fr:gap-2">
           <DialogCancel size="small" />
           <Button
+            label={EVENT_ATTACHMENT_WORDS.save}
             size="small"
             variant="main"
             type="submit"
             unmet={typed.trim() ? null : EVENT_ATTACHMENT_WORDS.name}
-          >
-            {EVENT_ATTACHMENT_WORDS.save}
-          </Button>
+          />
         </div>
       </form>
     </Dialog>

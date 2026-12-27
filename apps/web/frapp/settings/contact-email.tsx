@@ -12,8 +12,10 @@ import { failureLine } from "@repo/hooks/error-copy";
 import { EmailCodeDialog } from "../ui/email-code-dialog";
 import { MoreMenu } from "../ui/menu";
 import { Group, Row } from "../ui/row";
-import { LinkButton, SectionHeader } from "../ui/section-header";
-import { ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
+import { SectionHeader } from "@repo/ui/web/section-header";
+import { LinkButton } from "@repo/ui/web/link-button";
+import { ErrorCard } from "@repo/ui/web/error-card";
+import { Skeleton, SkeletonRow } from "@repo/ui/web/skeleton";
 import { Symbol } from "@repo/ui/web/symbol";
 import { errorToast, toast } from "../ui/toast";
 import { ConfirmDelete } from "./roles-parts";
@@ -78,14 +80,13 @@ export function ContactEmails() {
         action={
           saved.status === "ready" ? (
             <LinkButton
+              label={WORDS.contactEmailAdd}
               unmet={saved.full}
               onClick={() => {
                 form.reset();
                 setOpen(true);
               }}
-            >
-              {WORDS.contactEmailAdd}
-            </LinkButton>
+            />
           ) : null
         }
       />

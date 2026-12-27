@@ -20,12 +20,13 @@ import {
 import type { EventPage } from "@repo/hooks/event-page";
 import { EVENT_AGENDA_ITEM_MAX, frappLinkWebHref } from "@repo/validation";
 import { usePaidWriteHold } from "../chat/chapter-modules";
-import { Button } from "../ui/button";
-import { Checkbox } from "../ui/checkbox";
+import { Button } from "@repo/ui/web/button";
+import { Checkbox } from "@repo/ui/web/checkbox";
 import { Chip } from "@repo/ui/web/chip";
-import { IconButton } from "../ui/icon-button";
+import { IconButton } from "@repo/ui/web/icon-button";
 import type { MenuEntry } from "../ui/menu";
-import { LinkButton, SectionHeader } from "../ui/section-header";
+import { SectionHeader } from "@repo/ui/web/section-header";
+import { LinkButton } from "@repo/ui/web/link-button";
 import { AddLine, Sortable, type SortableRow } from "../ui/sortable";
 import { Symbol } from "@repo/ui/web/symbol";
 import { errorToast } from "../ui/toast";
@@ -224,6 +225,7 @@ function agendaRow(agenda: EventAgenda, row: AgendaRowView): SortableRow {
       <Checkbox
         track="event-agenda: item text"
         checked={item.done}
+        quiet={item.done}
         disabled={agenda.waiting}
         onCheckedChange={(done) => agenda.setDone(item.id, done)}
       >
@@ -289,9 +291,10 @@ function AgendaSuggestions({ agenda }: { agenda: EventAgenda }) {
         count={list.rows.length > 0 ? list.rows.length : undefined}
         action={
           list.canRefresh ? (
-            <LinkButton onClick={list.refresh}>
-              {AGENDA_WORDS.suggestAgain}
-            </LinkButton>
+            <LinkButton
+              label={AGENDA_WORDS.suggestAgain}
+              onClick={list.refresh}
+            />
           ) : undefined
         }
       />
@@ -308,24 +311,22 @@ function AgendaSuggestions({ agenda }: { agenda: EventAgenda }) {
               trailing: (
                 <>
                   <Button
+                    label={AGENDA_WORDS.suggestAdd}
                     size="small"
-                    aria-label={AGENDA_WORDS.suggestAddLabel(suggestion.text)}
+                    says={AGENDA_WORDS.suggestAddLabel(suggestion.text)}
                     unmet={agenda.full ? AGENDA_WORDS.suggestFull : null}
                     pending={list.busy === suggestion.id}
                     disabled={list.busy !== null && list.busy !== suggestion.id}
                     onClick={() => list.add(suggestion.id)}
-                  >
-                    {AGENDA_WORDS.suggestAdd}
-                  </Button>
+                  />
                   <IconButton
+                    symbol="close"
                     size="small"
                     label={AGENDA_WORDS.suggestDismissLabel(suggestion.text)}
                     word={AGENDA_WORDS.suggestDismiss}
                     disabled={list.busy !== null}
                     onClick={() => list.dismiss(suggestion.id)}
-                  >
-                    <Symbol name="close" />
-                  </IconButton>
+                  />
                 </>
               ),
             };

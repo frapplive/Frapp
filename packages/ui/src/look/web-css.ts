@@ -1,8 +1,14 @@
 import { tokenName } from "@repo/theme/frapp-css";
+import type { TypeRoleName } from "@repo/theme/tokens";
 import { partClass, pickClass } from "./class-name";
 import {
+  isLive,
+  isShare,
   kindOf,
+  type Live,
+  roleOf,
   rulesOf,
+  SHARES,
   type Colour,
   type Length,
   type Look,
@@ -19,10 +25,22 @@ const token = (family: string, key: string | number) =>
   `var(--fr-${family}-${tokenName(key)})`;
 const space = (key: string | number) => token("spacing", key);
 // A named size and a step of the scale are one family of variables.
-const length = (key: Length) => (key === "full" ? "100%" : space(key));
+const length = (key: Length) => {
+  const role = roleOf(key);
+  if (role) return `var(--fr-text-${tokenName(role)}--line-height)`;
+  return isShare(key) ? SHARES[key] : space(key);
+};
 const colour = (key: Colour) => token("color", key.replace(".", "-"));
 
 const line = (key: "hair" | "line" | "pen") => (key === "pen" ? "2px" : "1px");
+
+const type = (role: TypeRoleName) =>
+  [
+    `font-size: ${token("text", role)}`,
+    ...["line-height", "letter-spacing", "font-weight"].map(
+      (key) => `${key}: var(--fr-text-${tokenName(role)}--${key})`,
+    ),
+  ].join(";\n    ");
 
 const DECLARE: {
   [K in keyof Style]-?: (value: NonNullable<Style[K]>) => string;
@@ -41,17 +59,22 @@ const DECLARE: {
   alignSelf: (value) => `align-self: ${value}`,
   justifyContent: (value) => `justify-content: ${value}`,
   gap: (value) => `gap: ${space(value)}`,
+  rowGap: (value) => `row-gap: ${space(value)}`,
+  columnGap: (value) => `column-gap: ${space(value)}`,
   marginTop: (value) => `margin-top: ${space(value)}`,
+  overlap: (value) => `margin-left: calc(${space(value)} * -1)`,
   paddingVertical: (value) => `padding-block: ${space(value)}`,
   paddingTop: (value) => `padding-top: ${space(value)}`,
   paddingBottom: (value) => `padding-bottom: ${space(value)}`,
-  paddingLeft: (value) => `padding-left: ${space(value)}`,
+  paddingLeft: (value) => `padding-left: ${length(value)}`,
   paddingRight: (value) => `padding-right: ${length(value)}`,
   width: (value) => `width: ${length(value)}`,
   maxWidth: (value) => `max-width: ${length(value)}`,
   height: (value) => `height: ${length(value)}`,
   aspectRatio: (value) => `aspect-ratio: ${value}`,
   minHeight: (value) => `min-height: ${length(value)}`,
+  maxHeight: (value) => `max-height: ${length(value)}`,
+  minWidth: (value) => `min-width: ${length(value)}`,
   backgroundColor: (value) => `background-color: ${colour(value)}`,
   paper: (value) =>
     `background-image: ${token("background-image-paper", value.replace(".", "-"))}`,
@@ -76,13 +99,8 @@ const DECLARE: {
   shadow: (value) => `box-shadow: ${token("shadow", value)}`,
   opacity: (value) => `opacity: ${token("opacity", value)}`,
   overflow: (value) => `overflow: ${value}`,
-  text: (role) =>
-    [
-      `font-size: ${token("text", role)}`,
-      ...["line-height", "letter-spacing", "font-weight"].map(
-        (key) => `${key}: var(--fr-text-${tokenName(role)}--${key})`,
-      ),
-    ].join(";\n    "),
+  text: type,
+  typed: type,
   textWeight: (value) => `font-weight: ${token("font-weight", value)}`,
   textAlign: (value) => `text-align: ${value}`,
   textDecorationLine: (value) => `text-decoration-line: ${value}`,
@@ -91,8 +109,12 @@ const DECLARE: {
 
 /** A role says its own weight, so it is written first, whichever the look
  * names first: the phone reads the two the same way. */
-const declarations = ({ text, ...style }: Style) =>
-  Object.entries({ ...(text && { text }), ...style }).map(([key, value]) =>
+const declarations = ({ text, typed, ...style }: Style) =>
+  Object.entries({
+    ...(text && { text }),
+    ...(typed && { typed }),
+    ...style,
+  }).map(([key, value]) =>
     (DECLARE[key as keyof Style] as (value: unknown) => string)(value),
   );
 
@@ -127,6 +149,25 @@ const placesParts = (it: Look) =>
 const block = (selector: string, lines: readonly string[]) =>
   [`  ${selector} {`, ...lines.map((line) => `    ${line};`), "  }"].join("\n");
 
+/** One that can't be pressed answers neither the pointer nor the press. */
+const ANSWERS = ':not(:disabled, [aria-disabled="true"])';
+/** The browser's own word for each state a control is in while it is used. */
+const WHILE: Record<Live, string> = {
+  hover: `:hover${ANSWERS}`,
+  press: `:active${ANSWERS}`,
+  // Typed in: itself, or the field inside it.
+  focus: ":focus-within",
+  // What it opens is open, or it is a toggle that is on.
+  open: ':is([data-state="open"], [aria-pressed="true"])',
+};
+/** A touch leaves its last target hovered, so only a real pointer hovers. */
+const pointed = (rule: string) =>
+  [
+    "  @media (hover: hover) {",
+    ...rule.split("\n").map((line) => `  ${line}`),
+    "  }",
+  ].join("\n");
+
 export function cssOf(it: Look): string {
   const placed = placesParts(it) ? [PLACED] : [];
   const rules = Object.keys(it.parts).flatMap((part) => {
@@ -141,10 +182,14 @@ export function cssOf(it: Look): string {
         .map(({ of, style }) => {
           // `:where()` weighs nothing, so every rule weighs one class and the
           // look's own order is the only order.
-          const when = of
-            ? `:where(.${pickClass(at, of.variant, of.option)})`
-            : "";
-          return block(`.${at}${when}`, declarations(style));
+          if (!of) return block(`.${at}`, declarations(style));
+          const { variant, option } = of;
+          const while_ = isLive(variant) ? WHILE[variant] : "";
+          const rule = block(
+            `.${at}:where(.${pickClass(at, variant, option)}${while_})`,
+            declarations(style),
+          );
+          return variant === "hover" ? pointed(rule) : rule;
         }),
     ];
   });

@@ -17,9 +17,8 @@ import { cn } from "../ui/cn";
 import { Emoji } from "@repo/ui/web/emoji";
 import { FOCUS_CLASS } from "@repo/ui/web/focus";
 import { HoverWord } from "@repo/ui/web/hover-word";
-import { IconButton } from "../ui/icon-button";
-import { SkeletonControl } from "../ui/states";
-import { Symbol } from "@repo/ui/web/symbol";
+import { IconButton } from "@repo/ui/web/icon-button";
+import { SkeletonControl } from "@repo/ui/web/skeleton";
 import { recordEmojiUse, useQuickReactions } from "./emoji-choices";
 import { EmojiPicker } from "./emoji-picker";
 import type { RowKit } from "./row-kit";
@@ -81,9 +80,10 @@ export function QuickReactions({
             setHeld(quick);
             reactWith(kit, message, emoji);
           }}
-          className="fr:text-body"
         >
-          <Emoji emoji={emoji} />
+          <span className="fr:text-body">
+            <Emoji emoji={emoji} />
+          </span>
         </IconButton>
       ))}
     </span>
@@ -207,11 +207,7 @@ export function Reactions({
       {Array.from({ length: coming }, (_, chip) =>
         onBase(
           `coming:${chip}`,
-          <SkeletonControl
-            key={`coming:${chip}`}
-            size="chip"
-            className="fr:w-control fr:rounded-full"
-          />,
+          <SkeletonControl key={`coming:${chip}`} size="chip" width="mark" />,
         ),
       )}
       {kit.canReact
@@ -225,9 +221,11 @@ export function Reactions({
               countsPick={false}
               onPick={(emoji) => reactWith(kit, message, emoji)}
               trigger={
-                <IconButton label={MESSAGE_MENU_WORDS.react} size="small">
-                  <Symbol name="react" />
-                </IconButton>
+                <IconButton
+                  symbol="react"
+                  label={MESSAGE_MENU_WORDS.react}
+                  size="small"
+                />
               }
             />,
           )

@@ -17,8 +17,8 @@ import {
   roleColorOrNull,
 } from "@repo/validation";
 import { UNCOLORED } from "@repo/theme/paper";
-import { Face } from "../ui/face";
-import { IconButton } from "../ui/icon-button";
+import { Face } from "@repo/ui/web/face";
+import { IconButton } from "@repo/ui/web/icon-button";
 import { LockedValue } from "@repo/ui/web/locked";
 import { Picker } from "../ui/picker";
 import { Plate, PLATE_PRESS_CLASS, PlateRow } from "../ui/plate";
@@ -175,14 +175,13 @@ function HeldBy({
                 trailing={
                   holder.take ? (
                     <IconButton
+                      symbol="close"
                       size="small"
                       label={holder.removeLabel}
                       word={CONTROL_WORDS.remove}
                       disabled={holder.taking}
                       onClick={holder.take}
-                    >
-                      <Symbol name="close" />
-                    </IconButton>
+                    />
                   ) : undefined
                 }
               />

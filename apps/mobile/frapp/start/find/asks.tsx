@@ -6,8 +6,8 @@ import {
 } from "@repo/hooks/use-find-flow";
 import { CHAPTER_NAME_MAX_LENGTH, START_WORDS } from "@repo/validation";
 import { color, space, text } from "@repo/theme/phone";
-import { Button } from "../../ui/button";
-import { Field, SearchField, TextField } from "../../ui/field";
+import { Button } from "@repo/ui/phone/button";
+import { Field, SearchField, TextField } from "@repo/ui/phone/field";
 import { pressState, pressTag } from "@repo/ui/phone/press-name";
 import { touchReach } from "@repo/ui/phone/touch";
 import type { Leaving } from "../leaving";

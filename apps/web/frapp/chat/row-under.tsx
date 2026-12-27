@@ -7,9 +7,10 @@ import { type ChatMessage, writeWithoutCard } from "@repo/chat-core/types";
 import { formatLastReplyWhen } from "@repo/formatting";
 import { useLocalDay } from "@repo/hooks/use-now";
 import { MESSAGE_WORDS } from "@repo/validation";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/web/button";
 import { cn } from "../ui/cn";
-import { Face } from "../ui/face";
+import { Face } from "@repo/ui/web/face";
+import { FaceStack } from "@repo/ui/web/face-stack";
 import { FOCUS_CLASS } from "@repo/ui/web/focus";
 import { MessageAgendaOffer } from "./agenda-offer";
 import { AlbumOfferLine, type AlbumOfferKit } from "./album-offer";
@@ -146,17 +147,19 @@ function NotSentLine({ message, kit }: { message: ChatMessage; kit: RowKit }) {
       </span>
       {/* Refused because its module is off: only Discard (#5448). */}
       {message._final ? null : (
-        <Button size="small" variant="quiet" onClick={() => kit.retry(message)}>
-          {MESSAGE_WORDS.retry}
-        </Button>
+        <Button
+          label={MESSAGE_WORDS.retry}
+          size="small"
+          variant="quiet"
+          onClick={() => kit.retry(message)}
+        />
       )}
       <Button
+        label={MESSAGE_WORDS.discard}
         size="small"
         variant="quietDanger"
         onClick={() => kit.discard(message)}
-      >
-        {MESSAGE_WORDS.discard}
-      </Button>
+      />
     </div>
   );
 }
@@ -174,6 +177,7 @@ function WriteLine({ message, kit }: { message: ChatMessage; kit: RowKit }) {
       <span className="fr:text-meta fr:text-text-muted">{message._error}</span>
       {message._replay && replay ? (
         <Button
+          label={MESSAGE_WORDS.retry}
           size="small"
           variant="quiet"
           pending={trying}
@@ -181,9 +185,7 @@ function WriteLine({ message, kit }: { message: ChatMessage; kit: RowKit }) {
             setTrying(true);
             void replay(message).finally(() => setTrying(false));
           }}
-        >
-          {MESSAGE_WORDS.retry}
-        </Button>
+        />
       ) : null}
     </div>
   );
@@ -218,16 +220,17 @@ function ThreadSummary({
       )}
     >
       {/* Who answered is shown, not read: the count names the button. */}
-      <span className="fr:flex" aria-hidden="true">
-        {thread.recent_sender_ids.slice(0, 3).map((id) => (
-          // Their photo, as their own rows wear it (#7602).
-          <Face
-            key={id}
-            {...(kit.faceOf?.(id) ?? { name: kit.nameOf(id) })}
-            size="small"
-            className="fr:-ml-1 fr:first:ml-0"
-          />
-        ))}
+      <span aria-hidden="true">
+        <FaceStack>
+          {thread.recent_sender_ids.slice(0, 3).map((id) => (
+            // Their photo, as their own rows wear it (#7602).
+            <Face
+              key={id}
+              {...(kit.faceOf?.(id) ?? { name: kit.nameOf(id) })}
+              size="small"
+            />
+          ))}
+        </FaceStack>
       </span>
       <span className="fr:font-semibold fr:text-accent-text">
         {MESSAGE_WORDS.replies(thread.reply_count)}

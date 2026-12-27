@@ -33,17 +33,20 @@ import {
 import { setChatDensity, useChatDensity } from "@/lib/chat/chat-density";
 import { useNetwork } from "@/lib/providers/network-provider";
 import { AskFirst } from "../chat/moderation-dialogs";
-import { Button } from "../ui/button";
-import { EmptyPlace } from "../ui/empty-place";
+import { Button } from "@repo/ui/web/button";
+import { EmptyPlace } from "@repo/ui/web/empty-place";
 import { Picker } from "../ui/picker";
 import { Group, Row } from "../ui/row";
-import { LinkButton, SectionHeader } from "../ui/section-header";
-import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
+import { SectionHeader } from "@repo/ui/web/section-header";
+import { LinkButton } from "@repo/ui/web/link-button";
+import { EmptyLine } from "@repo/ui/web/empty-line";
+import { ErrorCard } from "@repo/ui/web/error-card";
+import { Skeleton, SkeletonRow } from "@repo/ui/web/skeleton";
 import { Switch } from "@repo/ui/web/switch";
 import { Symbol } from "@repo/ui/web/symbol";
 import { errorToast } from "../ui/toast";
 import { RowValue } from "./notifications-page";
-import { Face } from "../ui/face";
+import { Face } from "@repo/ui/web/face";
 
 /**
  * Settings › Chat in the new Frapp (3F2, #7444; R12You): how the thread
@@ -212,10 +215,11 @@ function BlockedMembers({ onBack }: { onBack: () => void }) {
   return (
     <section className="fr:flex fr:flex-col fr:gap-1">
       <div className="fr:mb-2">
-        <LinkButton onClick={onBack} className="fr:inline-flex fr:items-center">
-          <Symbol name="back" size="small" />
-          {CHAT_PAGE_WORDS.back}
-        </LinkButton>
+        <LinkButton
+          label={CHAT_PAGE_WORDS.back}
+          symbol="back"
+          onClick={onBack}
+        />
       </div>
       <SectionHeader title={BLOCKED_MEMBERS_TITLE} />
       {blocked.status === "loading" && people.length === 0 ? (
@@ -226,7 +230,7 @@ function BlockedMembers({ onBack }: { onBack: () => void }) {
         </Skeleton>
       ) : blocked.isPaused && people.length === 0 ? (
         // The first read waits for the network: a retry can't help.
-        <EmptyLine>{BLOCKED_MEMBERS_OFFLINE_BODY}</EmptyLine>
+        <EmptyLine line={BLOCKED_MEMBERS_OFFLINE_BODY} />
       ) : blocked.status === "unavailable" && people.length === 0 ? (
         <ErrorCard
           title={BLOCKED_MEMBERS_ERROR_TITLE}
@@ -253,21 +257,18 @@ function BlockedMembers({ onBack }: { onBack: () => void }) {
                     tint={avatarTintFor(person.userId)}
                   />
                 ) : (
-                  <Face size="small" name={person.name}>
-                    <Symbol name="person" />
-                  </Face>
+                  <Face size="small" name={person.name} symbol="person" />
                 )
               }
               title={person.name}
               meta={person.from === "suggestions" ? person.when : undefined}
               trailing={
                 <Button
+                  label={CHAT_PAGE_WORDS.unblock}
                   size="small"
                   disabled={asking !== null}
                   onClick={() => setAsking(person)}
-                >
-                  {CHAT_PAGE_WORDS.unblock}
-                </Button>
+                />
               }
             />
           ))}

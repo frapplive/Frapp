@@ -15,12 +15,11 @@ import {
   TASK_PHOTOS_MAX,
   type TaskProofKind,
 } from "@repo/validation";
-import { Button } from "../ui/button";
-import { Field, TextArea, TextField } from "../ui/field";
+import { Button } from "@repo/ui/web/button";
+import { Field, TextArea, TextField } from "@repo/ui/web/field";
 import { cn } from "../ui/cn";
 import { FOCUS_CLASS } from "@repo/ui/web/focus";
-import { IconButton } from "../ui/icon-button";
-import { Symbol } from "@repo/ui/web/symbol";
+import { IconButton } from "@repo/ui/web/icon-button";
 import { errorToast, clearFailure } from "../ui/toast";
 import { TASK_PHOTO_ATTRIBUTE, TaskPhotoViewer } from "./task-photo-viewer";
 
@@ -200,14 +199,15 @@ function PickedPhoto({ file, onRemove }: { file: File; onRemove: () => void }) {
         alt={file.name}
         className="fr:size-control-large fr:rounded-tile fr:object-cover"
       />
-      <IconButton
-        label={TASK_PAGE_WORDS.removePhoto}
-        size="small"
-        className="fr:absolute fr:-top-2 fr:-right-2"
-        onClick={onRemove}
-      >
-        <Symbol name="close" />
-      </IconButton>
+      <div className="fr:absolute fr:-top-2 fr:-right-2">
+        <IconButton
+          symbol="close"
+          label={TASK_PAGE_WORDS.removePhoto}
+          size="small"
+
+          onClick={onRemove}
+        />
+      </div>
     </div>
   );
 }
@@ -264,10 +264,12 @@ export function ProofFields({
               />
             ))}
             {room > 0 ? (
-              <Button size="small" onClick={() => picker.current?.click()}>
-                <Symbol name="addPhoto" />
-                {TASK_PAGE_WORDS.addPhotos}
-              </Button>
+              <Button
+                label={TASK_PAGE_WORDS.addPhotos}
+                symbol="addPhoto"
+                size="small"
+                onClick={() => picker.current?.click()}
+              />
             ) : null}
           </div>
           <input

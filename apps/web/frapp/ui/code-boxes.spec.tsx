@@ -8,13 +8,11 @@ import {
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { CodeBoxes } from "./code-boxes";
+import { CodeBoxes } from "@repo/ui/web/code-boxes";
 import { webMoveTimer } from "./content-ready";
-import { OnHouseProvider } from "@repo/ui/web/stands-on";
 
 /**
- * The emailed code: one field a phone can fill from Mail, drawn as boxes
- * across the whole width.
+ * The emailed code: one field a phone can fill from Mail, drawn as boxes.
  */
 afterEach(cleanup);
 
@@ -39,7 +37,7 @@ function Held({
 
 const field = () => screen.getByRole("textbox", { name: "6-digit code" });
 const drawn = () => [
-  ...field().parentElement!.querySelectorAll<HTMLElement>("span"),
+  ...field().parentElement!.querySelectorAll<HTMLElement>(".ui-code-boxes-box"),
 ];
 
 describe("CodeBoxes", () => {
@@ -53,7 +51,7 @@ describe("CodeBoxes", () => {
     expect(field()).not.toHaveClass("fr:opacity-hidden");
   });
 
-  it("draws a box a digit, sharing the whole width", async () => {
+  it("draws a box a digit", async () => {
     render(<Held autoFocus />);
     expect(field()).toHaveFocus();
     await userEvent.keyboard("123");
@@ -65,7 +63,6 @@ describe("CodeBoxes", () => {
       "",
       "",
     ]);
-    for (const box of drawn()) expect(box).toHaveClass("fr:flex-1");
   });
 
   it("checks itself once, when the last box fills", async () => {
@@ -137,34 +134,5 @@ describe("CodeBoxes", () => {
     expect(field()).toBeEnabled();
     await userEvent.keyboard("{Backspace}");
     expect(changed).not.toHaveBeenCalled();
-  });
-
-  it("edges the digits in gold over the house, and in red when the code is wrong", () => {
-    const code = (over: Partial<Parameters<typeof CodeBoxes>[0]>) => (
-      <OnHouseProvider value>
-        <CodeBoxes
-          label="6-digit code"
-          length={6}
-          value="12"
-          onChange={vi.fn()}
-          {...over}
-        />
-      </OnHouseProvider>
-    );
-    const { rerender } = render(code({}));
-    const gold = () =>
-      drawn().filter((box) => box.classList.contains("fr:border-house-gold"));
-    expect(gold()).toHaveLength(2);
-    rerender(code({ value: "123456", checking: true }));
-    expect(gold()).toHaveLength(6);
-    rerender(code({ value: "", invalid: true }));
-    expect(gold()).toHaveLength(0);
-    for (const box of drawn()) expect(box).toHaveClass("fr:border-bad");
-    expect(field()).toBeInvalid();
-    // The first is where the next one is typed.
-    act(() => field().focus());
-    const [again, ...wrong] = drawn();
-    expect(again).not.toHaveClass("fr:border-bad");
-    for (const box of wrong) expect(box).toHaveClass("fr:border-bad");
   });
 });

@@ -316,7 +316,7 @@ describe("the phone's Messages", () => {
   it("marks one with something new with a dot, and says so", async () => {
     state.unread = [{ channel_id: "new", unread_count: 2, mention_count: 0 }];
     await draw();
-    expect(tree!.root.findAllByProps({ testID: "unread-dot" })).toHaveLength(1);
+    expect(tree!.root.findAllByProps({ testID: "unread.dot" })).toHaveLength(1);
     expect(rows().find((label) => label.startsWith("Ava Stone"))).toContain(
       unreadAnnouncement({ unreadCount: 2, mentionCount: 0 }, true),
     );
@@ -431,7 +431,7 @@ describe("the phone's Messages", () => {
     expect(
       tree!.root.findAllByProps({ testID: "read-check-read" }),
     ).toHaveLength(0);
-    expect(tree!.root.findAllByProps({ testID: "unread-dot" })).toHaveLength(0);
+    expect(tree!.root.findAllByProps({ testID: "unread.dot" })).toHaveLength(0);
   });
 
   it("says when a search matches nothing", async () => {

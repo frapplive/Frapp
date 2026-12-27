@@ -24,7 +24,7 @@ import { LockedValue } from "@repo/ui/web/locked";
 import { PickerPill } from "../ui/picker";
 import { Plate, PlateRow } from "../ui/plate";
 import { Popover } from "../ui/popover";
-import { SectionHeader } from "../ui/section-header";
+import { SectionHeader } from "@repo/ui/web/section-header";
 import { Symbol } from "@repo/ui/web/symbol";
 import { tellAs } from "../ui/toast";
 import { SavedField, SavedOnPlate } from "./saved-field";

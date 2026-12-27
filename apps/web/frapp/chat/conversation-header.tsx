@@ -13,11 +13,11 @@ import {
 } from "@repo/validation";
 import type { ChatChannel } from "@/lib/chat/chat-channel";
 import { useChapterPresenceContext } from "@/lib/providers/chapter-presence-provider";
-import { Face } from "../ui/face";
-import { IconButton } from "../ui/icon-button";
+import { Face } from "@repo/ui/web/face";
+import { FaceStack } from "@repo/ui/web/face-stack";
+import { IconButton } from "@repo/ui/web/icon-button";
 import { MoreMenu, type MenuEntry } from "../ui/menu";
 import { PaneHeader } from "../ui/pane-header";
-import { Symbol } from "@repo/ui/web/symbol";
 import { MeetingHeaderCard } from "./meeting-pane";
 import type { ConversationPanes } from "./use-conversation-panes";
 
@@ -67,14 +67,14 @@ export function ConversationHeader({
         back || other || group ? (
           <>
             {back ? (
-              <IconButton
-                label={backLabel(back.to)}
-                word={CONTROL_WORDS.back}
-                onClick={back.onBack}
-                className="fr:-ml-2.5"
-              >
-                <Symbol name="back" />
-              </IconButton>
+              <div className="fr:-ml-2.5">
+                <IconButton
+                  symbol="back"
+                  label={backLabel(back.to)}
+                  word={CONTROL_WORDS.back}
+                  onClick={back.onBack}
+                />
+              </div>
             ) : null}
             {other ? (
               <Face
@@ -88,20 +88,21 @@ export function ConversationHeader({
             {group ? (
               // A group's first faces, overlapping (R15Messages): the
               // title beside them already names the people.
-              <span className="fr:flex fr:-space-x-2" aria-hidden="true">
-                {(channel.member_ids ?? [])
-                  .filter((id) => id !== viewerId)
-                  .slice(0, GROUP_FACES_SHOWN)
-                  .map((id) => (
-                    <Face
-                      key={id}
-                      name={names.nameFor(id)}
-                      src={names.avatarFor(id)}
-                      tint={names.avatarTintFor(id)}
-                      size="medium"
-                      className="fr:ring-2 fr:ring-pane"
-                    />
-                  ))}
+              <span aria-hidden="true">
+                <FaceStack ringed>
+                  {(channel.member_ids ?? [])
+                    .filter((id) => id !== viewerId)
+                    .slice(0, GROUP_FACES_SHOWN)
+                    .map((id) => (
+                      <Face
+                        key={id}
+                        name={names.nameFor(id)}
+                        src={names.avatarFor(id)}
+                        tint={names.avatarTintFor(id)}
+                        size="medium"
+                      />
+                    ))}
+                </FaceStack>
               </span>
             ) : null}
           </>
@@ -131,31 +132,28 @@ export function ConversationHeader({
             />
           ) : null}
           <IconButton
+            symbol="search"
             label={SIDE_PANE_WORDS.search}
             aria-pressed={open === "search"}
             onClick={() => panes.toggle("search")}
-          >
-            <Symbol name="search" />
-          </IconButton>
+          />
           {direct ? null : (
             <IconButton
+              symbol="pin"
               label={SIDE_PANE_WORDS.pinned}
               aria-pressed={open === "pinned"}
               onClick={() => panes.toggle("pinned")}
-            >
-              <Symbol name="pin" />
-            </IconButton>
+            />
           )}
           {!direct ? (
             <IconButton
+              symbol="people"
               label={SIDE_PANE_WORDS.members}
               aria-pressed={open === "members"}
               onClick={() =>
                 open === "members" ? panes.closeMembers() : panes.showMembers()
               }
-            >
-              <Symbol name="people" />
-            </IconButton>
+            />
           ) : null}
           <MoreMenu
             label={direct ? CONVERSATION_MENU_WORDS.more : moreLabel(heading)}

@@ -19,9 +19,9 @@ import { featurePage } from "@repo/hooks/settings-feature-page";
 import { settingsPagePath } from "@repo/hooks/settings-pages";
 import { Symbol } from "@repo/ui/web/symbol";
 import { drivePanelPath } from "./resource-paths";
-import { Button } from "../ui/button";
+import { Button, ButtonLink } from "@repo/ui/web/button";
 import { cn } from "../ui/cn";
-import { IconButton } from "../ui/icon-button";
+import { IconButton } from "@repo/ui/web/icon-button";
 import { Popover } from "../ui/popover";
 import { errorToast, toast } from "../ui/toast";
 
@@ -174,28 +174,27 @@ export function DriveStatusButton({ enabled }: { enabled: boolean }) {
         <div className="fr:flex fr:flex-wrap fr:gap-2">
           {state !== "lost" && !chatOnly ? (
             <Button
+              label={DRIVE_STATUS_WORDS.checkAgain}
               size="small"
               variant="main"
               pending={sync.isPending || connection.syncing}
               onClick={ask}
-            >
-              {DRIVE_STATUS_WORDS.checkAgain}
-            </Button>
+            />
           ) : null}
-          <Button size="small" asChild>
-            <a
-              href={connection.folder_url}
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              {DRIVE_STATUS_WORDS.openFolder}
-              <Symbol name="opens" />
-            </a>
-          </Button>
+          <ButtonLink
+            label={DRIVE_STATUS_WORDS.openFolder}
+            symbol="opens"
+            size="small"
+            href={connection.folder_url}
+            target="_blank"
+            rel="noopener noreferrer"
+          />
           {/* Drive's own settings: Settings › Chapter › Resources (3F8). */}
-          <Button size="small" asChild>
-            <a href={settingsHref}>{DRIVE_STATUS_WORDS.settings}</a>
-          </Button>
+          <ButtonLink
+            label={DRIVE_STATUS_WORDS.settings}
+            href={settingsHref}
+            size="small"
+          />
         </div>
       </div>
     </Popover>

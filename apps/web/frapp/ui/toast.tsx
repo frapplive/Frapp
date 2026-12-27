@@ -21,7 +21,7 @@ import {
 } from "@repo/validation";
 import { cn } from "./cn";
 import { FOCUS_CLASS } from "@repo/ui/web/focus";
-import { IconButton } from "./icon-button";
+import { IconButton } from "@repo/ui/web/icon-button";
 import { pressAttributes } from "@repo/ui/web/press-name";
 import { Symbol } from "@repo/ui/web/symbol";
 import { isTextEntry } from "./text-entry";
@@ -309,14 +309,13 @@ export function Toaster() {
           {stays ? (
             <RadixToast.Close asChild>
               <IconButton
+                symbol="close"
                 label={CONTROL_WORDS.dismiss}
                 size="small"
                 track={
                   error ? `${shown.track ?? shown.line}: close` : undefined
                 }
-              >
-                <Symbol name="close" />
-              </IconButton>
+              />
             </RadixToast.Close>
           ) : null}
         </RadixToast.Root>

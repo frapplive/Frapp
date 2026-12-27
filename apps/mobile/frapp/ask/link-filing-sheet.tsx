@@ -9,12 +9,14 @@ import {
 import { ASK_LINK_WORDS, LINK_FILING_WORDS } from "@repo/validation";
 import { selectionHaptic } from "@repo/ui/phone/haptics";
 import { color, scrollbar, size, space, text } from "@repo/theme/phone";
-import { Button } from "../ui/button";
-import { Checkbox } from "../ui/checkbox";
+import { Button } from "@repo/ui/phone/button";
+import { Checkbox } from "@repo/ui/phone/checkbox";
 import { Group, RadioGroup, RadioRow, Row } from "../ui/row";
-import { SectionHeader } from "../ui/section-header";
+import { SectionHeader } from "@repo/ui/phone/section-header";
 import { Sheet, SheetSearch } from "../ui/sheet";
-import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
+import { EmptyLine } from "@repo/ui/phone/empty-line";
+import { ErrorCard } from "@repo/ui/phone/error-card";
+import { Skeleton, SkeletonRow } from "@repo/ui/phone/skeleton";
 import { Symbol } from "@repo/ui/phone/symbol";
 
 type Filing = Parameters<typeof useLinkFilingPicker>[0];

@@ -17,7 +17,8 @@ import {
 import { loadWebView, type WebViewHandle } from "@/lib/webview";
 import { color, size, space } from "@repo/theme/phone";
 import { useFloatingBarRoom } from "../ui/bar-foot";
-import { ErrorCard, Skeleton, SkeletonLine } from "../ui/states";
+import { ErrorCard } from "@repo/ui/phone/error-card";
+import { Skeleton, SkeletonLine } from "@repo/ui/phone/skeleton";
 
 /**
  * True when this build can draw a PDF: it has the WebView (Expo Go and every

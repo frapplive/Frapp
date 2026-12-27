@@ -20,7 +20,7 @@ import { FileTile } from "@repo/ui/web/file-tile";
 import { moreLabel } from "@repo/validation";
 import { cn } from "../ui/cn";
 import { EmojiText } from "@repo/ui/web/emoji";
-import { Face } from "../ui/face";
+import { Face } from "@repo/ui/web/face";
 import { FOCUS_CLASS } from "@repo/ui/web/focus";
 import { ContextMenu, MoreMenu, type MenuEntry } from "../ui/menu";
 import { pressAttributes } from "@repo/ui/web/press-name";
@@ -154,11 +154,7 @@ export function ResourceFolderRow({
     <MenuRow
       track="Resource folder"
       name={place.label}
-      lead={
-        <Face name={null} shape="thing" size="medium">
-          <Symbol name="folder" />
-        </Face>
-      }
+      lead={<Face name={null} shape="thing" size="medium" symbol="folder" />}
       title={place.label}
       label={[place.label, line, pinned && RESOURCES_WORDS.pinnedMark]
         .filter(Boolean)

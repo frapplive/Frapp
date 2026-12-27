@@ -9,8 +9,8 @@ import {
 } from "@repo/hooks/meeting-capture";
 import { cn } from "../ui/cn";
 import { copyText } from "../ui/copy";
-import { growField } from "../ui/grow-field";
-import { IconButton } from "../ui/icon-button";
+import { growField } from "@repo/ui/web/grow-field";
+import { IconButton } from "@repo/ui/web/icon-button";
 import { SendButton } from "../ui/send-button";
 import { Sortable } from "../ui/sortable";
 import { Symbol } from "@repo/ui/web/symbol";
@@ -57,12 +57,11 @@ export function RecordingNotes({
             ) : undefined,
             trailing: retry ? (
               <IconButton
+                symbol="retry"
                 size="small"
                 label={RECORDING_SCREEN_WORDS.retryNote}
                 onClick={retry}
-              >
-                <Symbol name="retry" />
-              </IconButton>
+              />
             ) : undefined,
             menu: menu?.map(({ icon, ...entry }) => ({
               ...entry,

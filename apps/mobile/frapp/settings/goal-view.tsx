@@ -9,13 +9,14 @@ import { featurePage } from "@repo/hooks/settings-feature-page";
 import type { GoalMetric } from "@repo/validation";
 import { useConnection } from "@/lib/connection/use-connection";
 import { space } from "@repo/theme/phone";
-import { IconButton } from "../ui/button";
-import { AtInset } from "../ui/edge";
+import { IconButton } from "@repo/ui/phone/icon-button";
+import { AtInset } from "@repo/ui/phone/edge";
 import { Header } from "../ui/header";
 import { Picker } from "../ui/picker";
 import { Group, GroupNote } from "../ui/row";
 import { Screen } from "../ui/screen";
-import { ErrorCard, SkeletonRow } from "../ui/states";
+import { ErrorCard } from "@repo/ui/phone/error-card";
+import { SkeletonRow } from "@repo/ui/phone/skeleton";
 import { errorToast } from "../ui/toast";
 import { SavedNumberRow } from "./saved-field";
 

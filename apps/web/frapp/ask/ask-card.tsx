@@ -56,13 +56,13 @@ import { PLACE_PATHS } from "../shell/pages";
 import { AskTaskPane } from "../tasks/task-form";
 import { calendarPostingPath, taskPagePath } from "../tasks/task-paths";
 import { AnswerPills } from "../ui/answer-pills";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/web/button";
 import { Chip } from "@repo/ui/web/chip";
 import { cn } from "../ui/cn";
 import { EmojiText } from "@repo/ui/web/emoji";
-import { Face } from "../ui/face";
+import { Face } from "@repo/ui/web/face";
 import { useFailureToast } from "../ui/failure-toast";
-import { Field, TextField } from "../ui/field";
+import { Field, TextField } from "@repo/ui/web/field";
 import { MoreMenu } from "../ui/menu";
 import { Picker } from "../ui/picker";
 import { scrollWithin } from "../ui/scroll-within";
@@ -221,7 +221,7 @@ export function AskAnswerCards(
             return (
               <div key={card.id} className={STACK_CLASS}>
                 <Said alert>{ASK_CARDS_COPY.unread}</Said>
-                <Button onClick={retry}>{ASK_CARDS_COPY.retry}</Button>
+                <Button label={ASK_CARDS_COPY.retry} onClick={retry} />
               </div>
             );
           case "reading":
@@ -396,19 +396,16 @@ function WaitingCard({
       {children}
       <div className="fr:flex fr:items-center fr:gap-2.5">
         <Button
+          label={action}
           track="ask-card: action"
           variant="accent"
           unmet={unmet}
           pending={accepting}
           disabled={busy && !accepting}
           onClick={onConfirm}
-        >
-          {action}
-        </Button>
+        />
         {onEdit ? (
-          <Button disabled={busy} onClick={onEdit}>
-            {ACT_COPY.edit}
-          </Button>
+          <Button label={ACT_COPY.edit} disabled={busy} onClick={onEdit} />
         ) : null}
         {busy ? null : (
           <span className="fr:ml-auto">
@@ -696,9 +693,12 @@ function Asked({
   return (
     <div className={STACK_CLASS}>
       <Said>{line}</Said>
-      <Button track="Ask card: answer" disabled={busy} onClick={onAnswer}>
-        {answer}
-      </Button>
+      <Button
+        label={answer}
+        track="Ask card: answer"
+        disabled={busy}
+        onClick={onAnswer}
+      />
     </div>
   );
 }
