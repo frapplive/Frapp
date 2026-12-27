@@ -40,10 +40,10 @@ import {
   type ActionFailure,
   useFailureToast,
 } from "../../ui/failure-toast";
-import { Field, TextField } from "../../ui/field";
+import { Field, TextField } from "@repo/ui/web/field";
 import { ErrorCard } from "@repo/ui/web/error-card";
 import { SkeletonLine, Skeleton } from "@repo/ui/web/skeleton";
-import { CodeBoxes } from "../../ui/code-boxes";
+import { CodeBoxes } from "@repo/ui/web/code-boxes";
 import { ChapterPicks } from "./chapter-picks";
 import { PublicHeader, PublicNotice } from "./public-header";
 import { QuestionField, type QuestionAnswer } from "./question-field";

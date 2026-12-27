@@ -37,7 +37,7 @@ import { Checkbox } from "@repo/ui/phone/checkbox";
 import { emojiText } from "@repo/ui/phone/emoji";
 import { EmptyPlace } from "@repo/ui/phone/empty-place";
 import { useFailureToast } from "../ui/failure-toast";
-import { TextArea, TextField } from "../ui/field";
+import { TextArea, TextField } from "@repo/ui/phone/field";
 import { Header } from "../ui/header";
 import { Picker } from "../ui/picker";
 import { ProgressBar } from "@repo/ui/phone/progress";

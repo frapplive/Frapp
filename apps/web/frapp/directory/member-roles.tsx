@@ -9,7 +9,7 @@ import { nothingMatchesLine } from "@repo/validation";
 import { Button } from "@repo/ui/web/button";
 import { Checkbox } from "@repo/ui/web/checkbox";
 import { Dialog } from "../ui/dialog";
-import { SearchField } from "../ui/field";
+import { SearchField } from "@repo/ui/web/field";
 import { AboutMark } from "@repo/ui/web/word-mark";
 import { PICKER_SEARCH_PAST } from "../ui/picker";
 import { tellAs } from "../ui/toast";

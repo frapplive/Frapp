@@ -29,7 +29,7 @@ import { useShellNav } from "../shell/use-shell-nav";
 import { color, size, space, text } from "@repo/theme/phone";
 import { Button } from "@repo/ui/phone/button";
 import { Face } from "@repo/ui/phone/face";
-import { SearchField } from "../ui/field";
+import { SearchField } from "@repo/ui/phone/field";
 import { Menu, useMenu } from "../ui/menu";
 import { Group, Row } from "../ui/row";
 import { SectionHeader } from "@repo/ui/phone/section-header";

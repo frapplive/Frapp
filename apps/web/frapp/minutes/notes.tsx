@@ -9,7 +9,7 @@ import {
 } from "@repo/hooks/meeting-capture";
 import { cn } from "../ui/cn";
 import { copyText } from "../ui/copy";
-import { growField } from "../ui/grow-field";
+import { growField } from "@repo/ui/web/grow-field";
 import { IconButton } from "@repo/ui/web/icon-button";
 import { SendButton } from "../ui/send-button";
 import { Sortable } from "../ui/sortable";

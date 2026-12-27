@@ -16,7 +16,7 @@ import { paper } from "@repo/theme/paper";
 import { WrittenTask } from "@repo/ui/phone/task-card";
 import { ForwardPicker } from "../chat/forward-picker";
 import { MoreMenu } from "../ui/menu";
-import { PaperField } from "../ui/paper-field";
+import { PaperField } from "@repo/ui/phone/paper-field";
 import { PickerPill } from "../ui/picker";
 import { Symbol } from "@repo/ui/phone/symbol";
 

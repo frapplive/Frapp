@@ -29,9 +29,9 @@ import {
 import { useNetwork } from "@/lib/providers/network-provider";
 import { Button } from "@repo/ui/web/button";
 import { Dialog } from "../ui/dialog";
-import { Field, TextField } from "../ui/field";
+import { Field, TextField } from "@repo/ui/web/field";
 import { LockedValue } from "@repo/ui/web/locked";
-import { NumberField } from "../ui/number-field";
+import { NumberField } from "@repo/ui/web/number-field";
 import { IconButton } from "@repo/ui/web/icon-button";
 import { Picker } from "../ui/picker";
 import { Group, Row } from "../ui/row";

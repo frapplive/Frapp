@@ -25,7 +25,7 @@ import { minutesPath } from "../shell/places";
 import { color, radius, size, space, text } from "@repo/theme/phone";
 import { Button } from "@repo/ui/phone/button";
 import { useFailureToast } from "../ui/failure-toast";
-import { TextArea } from "../ui/field";
+import { TextArea } from "@repo/ui/phone/field";
 import { WhoFinder } from "../calendar/who-finder";
 import { Beside, type Box, openBeside } from "../ui/beside";
 import { EdgeTaken } from "@repo/ui/phone/edge";

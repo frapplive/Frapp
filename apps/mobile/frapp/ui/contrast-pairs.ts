@@ -4,7 +4,6 @@ import { sectionHeaderLook } from "@repo/ui/looks/section-header";
 import {
   DROP_QUIET_INK,
   CONVERSATION_QUIET_INK,
-  SEARCH_FLOOR_ON_WASH,
   WASH_FADE_STOPS,
 } from "./on-wash";
 
@@ -153,23 +152,6 @@ for (const [depth, points] of Object.entries(WASH_DEPTHS)) {
   }
 }
 
-// A search field on the wash (`onWash`): its own solid floor, then its light.
-const searchField = [SEARCH_FLOOR_ON_WASH, color.fillControl];
-add(
-  "A search field's typed text",
-  "text",
-  color.text,
-  "a search field on the wash",
-  searchField,
-);
-add(
-  "A search field's placeholder and symbol",
-  "textFaint",
-  color.textFaint,
-  "a search field on the wash",
-  searchField,
-);
-
 // The floating bars' glass over content: blurred (an iPhone before iOS 26,
 // and Android 12 and later where the chrome has a blur target, #7834) and
 // tinted (older Android, and Android glass with no target: the bar). The system's own glass (iOS 26) is not here: it dims by itself, and
@@ -248,4 +230,6 @@ export const PHONE_CONTRAST_PAIRS: readonly PhoneContrastPair[] = pairs;
 export const PHONE_CONTRAST_EXEMPT: Readonly<Record<string, string>> = {
   textOff:
     "Only on something that can't be used: a disabled segment, menu row or link. A quiet button held back or pending is still pressable, so its label is textFaint, measured on the solid surfaces in web's list (issue 6924).",
+  textFaint:
+    "Placeholders, a row's arrow and a symbol that is held back, on the solid surfaces web's list measures it on. The files that draw on the wash and on glass name none (`contrast-pairs.spec.ts`).",
 };

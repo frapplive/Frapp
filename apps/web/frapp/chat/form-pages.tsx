@@ -38,7 +38,7 @@ import { cn } from "../ui/cn";
 import { EmojiText } from "@repo/ui/web/emoji";
 import { EmptyPlace } from "@repo/ui/web/empty-place";
 import { useFailureToast } from "../ui/failure-toast";
-import { TextArea, TextField } from "../ui/field";
+import { TextArea, TextField } from "@repo/ui/web/field";
 import { Menu } from "../ui/menu";
 import { Pane, PaneBody } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";

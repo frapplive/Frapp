@@ -23,7 +23,7 @@ import { Button } from "@repo/ui/web/button";
 import { DateField } from "../ui/date-field";
 import { Dialog } from "../ui/dialog";
 import { EmptyPlace } from "@repo/ui/web/empty-place";
-import { PaperField } from "../ui/paper-field";
+import { PaperField } from "@repo/ui/web/paper-field";
 import { Plate, PlateRow } from "../ui/plate";
 import { Group, Row } from "../ui/row";
 import { SectionHeader } from "@repo/ui/web/section-header";

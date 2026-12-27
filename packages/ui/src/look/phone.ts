@@ -15,6 +15,7 @@ import {
   opacity,
   radius,
   elevation,
+  entryText,
   size,
   space,
   text,
@@ -58,6 +59,9 @@ const colour = (key: Colour, accent: Accent) => {
   if (family === "accent") return accent[name as keyof Accent];
   return name ? FAMILY[family]!(name) : color[key as keyof typeof color];
 };
+/** A color by a look's name for it, for what takes a color and no look. */
+export const colorOf = (key: Colour, accent: Accent = houseAccent) =>
+  colour(key, accent);
 /** The flat color under the light on it, which is what shows without it. */
 const cutFrom = (key: Paper): PartStyle => {
   const plain = CARDS.find((name) => name === key);
@@ -87,7 +91,7 @@ const asIs = <T>(value: T) => value;
 const corner = (key: Radius) => radius[key];
 
 /** The keys that become a style of another name, or several. */
-type Spread = "text" | "textWeight" | "paper" | "shadow" | "overlap";
+type Spread = "text" | "typed" | "textWeight" | "paper" | "shadow" | "overlap";
 /** What each other key becomes, by its own name. */
 const RESOLVE: {
   [K in Exclude<keyof Style, Spread>]-?: (
@@ -115,13 +119,14 @@ const RESOLVE: {
   paddingVertical: step,
   paddingTop: step,
   paddingBottom: step,
-  paddingLeft: step,
+  paddingLeft: length,
   paddingRight: length,
   width: length,
   maxWidth: length,
   height: length,
   aspectRatio: asIs,
   minHeight: length,
+  maxHeight: length,
   minWidth: length,
   backgroundColor: colour,
   fill: colour,
@@ -145,10 +150,19 @@ const RESOLVE: {
 };
 
 const resolve = (
-  { text: role, textWeight, paper: cut, shadow, overlap, ...style }: Style,
+  {
+    text: role,
+    typed,
+    textWeight,
+    paper: cut,
+    shadow,
+    overlap,
+    ...style
+  }: Style,
   accent: Accent,
 ): PartStyle => ({
   ...(role && text(role)),
+  ...(typed && entryText(typed)),
   // Android picks a static face by its family, never by a weight.
   ...(textWeight && { fontFamily: font[textWeight] }),
   ...(cut && cutFrom(cut)),

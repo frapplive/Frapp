@@ -16,7 +16,7 @@ import {
 import { Button } from "@repo/ui/web/button";
 import { Dialog } from "../ui/dialog";
 import { useFailureToast } from "../ui/failure-toast";
-import { Field, TextField } from "../ui/field";
+import { Field, TextField } from "@repo/ui/web/field";
 import { IconButton } from "@repo/ui/web/icon-button";
 import { AudienceLine } from "../photos/audience-line";
 

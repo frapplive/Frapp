@@ -8,7 +8,7 @@ import {
 } from "@repo/hooks/filter-rows";
 import { FILTER_CHIP_WORDS } from "@repo/validation";
 import { Chip } from "@repo/ui/web/chip";
-import { Field } from "./field";
+import { Field } from "@repo/ui/web/field";
 import { Picker } from "./picker";
 import { LinkButton } from "@repo/ui/web/link-button";
 

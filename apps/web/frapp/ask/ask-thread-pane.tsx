@@ -37,7 +37,7 @@ import { useNetwork } from "@/lib/providers/network-provider";
 import { Crest } from "@repo/ui/web/crest";
 import type { ShellPanelView } from "../shell/shell-panel";
 import { cn } from "../ui/cn";
-import { growField } from "../ui/grow-field";
+import { growField } from "@repo/ui/web/grow-field";
 import { IconButton } from "@repo/ui/web/icon-button";
 import { Pane, paneEdgeClass } from "../ui/pane";
 import { paneEscape } from "../ui/pane-escape";

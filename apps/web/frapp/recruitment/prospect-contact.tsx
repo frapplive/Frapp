@@ -19,7 +19,7 @@ import {
 import { Button } from "@repo/ui/web/button";
 import { DateField } from "../ui/date-field";
 import { Dialog } from "../ui/dialog";
-import { Field, TextArea } from "../ui/field";
+import { Field, TextArea } from "@repo/ui/web/field";
 import { Menu, type MenuEntry } from "../ui/menu";
 import { Picker } from "../ui/picker";
 import { Symbol } from "@repo/ui/web/symbol";

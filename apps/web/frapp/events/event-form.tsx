@@ -83,14 +83,14 @@ import { usePaidWriteHold } from "../chat/chapter-modules";
 import { Button } from "@repo/ui/web/button";
 import { Chip } from "@repo/ui/web/chip";
 import { cn } from "../ui/cn";
-import { TextArea, TextField } from "../ui/field";
+import { TextArea, TextField } from "@repo/ui/web/field";
 import { goThenKeepFocus } from "@repo/ui/web/focus";
-import { NumberField } from "../ui/number-field";
+import { NumberField } from "@repo/ui/web/number-field";
 import { FormPane, PropertyRow, useFocusFirst } from "../ui/form-pane";
 import { Pane, PaneBody } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
 import { PAPER_PART_CLASS } from "../ui/paper";
-import { PaperField } from "../ui/paper-field";
+import { PaperField } from "@repo/ui/web/paper-field";
 import { pressAttributes } from "@repo/ui/web/press-name";
 import { LinkButton } from "@repo/ui/web/link-button";
 import { ErrorCard } from "@repo/ui/web/error-card";
@@ -582,17 +582,18 @@ function EventFormFrame({
         </PropertyRow>
       )}
       <PropertyRow label={EVENT_FORM_LABELS.where} problem={problemOf("where")}>
-        <TextField
-          size="small"
-          aria-label={EVENT_FORM_LABELS.where}
-          placeholder={EVENT_FORM_LABELS.wherePlaceholder}
-          maxLength={EVENT_LOCATION_MAX_LENGTH}
-          value={draft.location}
-          onChange={(event) =>
-            update({ ...draft, location: event.target.value })
-          }
-          className="fr:min-w-0 fr:flex-1"
-        />
+        <div className="fr:min-w-0 fr:flex-1">
+          <TextField
+            size="small"
+            aria-label={EVENT_FORM_LABELS.where}
+            placeholder={EVENT_FORM_LABELS.wherePlaceholder}
+            maxLength={EVENT_LOCATION_MAX_LENGTH}
+            value={draft.location}
+            onChange={(event) =>
+              update({ ...draft, location: event.target.value })
+            }
+          />
+        </div>
       </PropertyRow>
       <PropertyRow
         folds
@@ -853,24 +854,26 @@ function CheckInRows({
         />
         {draft.zone.map((point, index) => (
           <div key={index} className="fr:flex fr:items-center fr:gap-2">
-            <TextField
-              size="base"
-              inputMode="decimal"
-              aria-label={EVENT_FORM_LABELS.zoneLat(index + 1)}
-              placeholder={EVENT_FORM_LABELS.zoneLat(index + 1)}
-              value={point.lat}
-              onChange={(event) => setPoint(index, "lat", event.target.value)}
-              className="fr:min-w-0 fr:flex-1"
-            />
-            <TextField
-              size="base"
-              inputMode="decimal"
-              aria-label={EVENT_FORM_LABELS.zoneLng(index + 1)}
-              placeholder={EVENT_FORM_LABELS.zoneLng(index + 1)}
-              value={point.lng}
-              onChange={(event) => setPoint(index, "lng", event.target.value)}
-              className="fr:min-w-0 fr:flex-1"
-            />
+            <div className="fr:min-w-0 fr:flex-1">
+              <TextField
+                size="base"
+                inputMode="decimal"
+                aria-label={EVENT_FORM_LABELS.zoneLat(index + 1)}
+                placeholder={EVENT_FORM_LABELS.zoneLat(index + 1)}
+                value={point.lat}
+                onChange={(event) => setPoint(index, "lat", event.target.value)}
+              />
+            </div>
+            <div className="fr:min-w-0 fr:flex-1">
+              <TextField
+                size="base"
+                inputMode="decimal"
+                aria-label={EVENT_FORM_LABELS.zoneLng(index + 1)}
+                placeholder={EVENT_FORM_LABELS.zoneLng(index + 1)}
+                value={point.lng}
+                onChange={(event) => setPoint(index, "lng", event.target.value)}
+              />
+            </div>
             <IconButton
               symbol="close"
               track="event-form: remove zone point"

@@ -29,7 +29,7 @@ import { Chip } from "@repo/ui/phone/chip";
 import { Face } from "@repo/ui/phone/face";
 import { FactRow } from "../ui/fact-row";
 import { useFailureToast } from "../ui/failure-toast";
-import { SearchField } from "../ui/field";
+import { SearchField } from "@repo/ui/phone/field";
 import { Picker, type PickerOption } from "../ui/picker";
 import { Group, Row } from "../ui/row";
 import { SectionHeader } from "@repo/ui/phone/section-header";

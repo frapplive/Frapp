@@ -27,7 +27,7 @@ import {
 import { Button } from "@repo/ui/web/button";
 import { Chip } from "@repo/ui/web/chip";
 import { Dialog } from "../../ui/dialog";
-import { Field, TextField } from "../../ui/field";
+import { Field, TextField } from "@repo/ui/web/field";
 import { Picker } from "../../ui/picker";
 import { errorToast, toast } from "../../ui/toast";
 

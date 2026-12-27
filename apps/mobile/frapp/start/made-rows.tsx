@@ -1,7 +1,7 @@
 import { StyleSheet, Text, View } from "react-native";
 import type { MadeRow } from "@repo/hooks/use-made-rows";
 import { color, radius, size, space, text } from "@repo/theme/phone";
-import { useSays } from "../ui/says";
+import { useSays } from "@repo/ui/phone/says";
 import { Spinner } from "@repo/ui/phone/spinner";
 import { Glyph } from "@repo/ui/phone/glyph";
 

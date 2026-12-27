@@ -3,6 +3,7 @@
 import { useState } from "react";
 import {
   REPEAT_PANEL_WORDS,
+  REPEAT_TYPED_MAX,
   repeatDayChips,
   repeatEndChoices,
   repeatMenuChoices,
@@ -17,7 +18,7 @@ import type { RepeatDraft, RepeatEditSeries } from "@repo/validation";
 import { Chip } from "@repo/ui/web/chip";
 import { cn } from "../ui/cn";
 import { DateField } from "../ui/date-field";
-import { TextField } from "../ui/field";
+import { NumberField } from "@repo/ui/web/number-field";
 import { OPTION_ROW_CLASS, Picker, PickerPill } from "../ui/picker";
 import { Symbol } from "@repo/ui/web/symbol";
 import { Popover } from "../ui/popover";
@@ -115,16 +116,14 @@ export function RepeatPicker({
                 <span className="fr:text-label fr:text-text-muted">
                   {REPEAT_PANEL_WORDS.every}
                 </span>
-                <TextField
-                  size="base"
-                  inputMode="numeric"
-                  aria-label={REPEAT_PANEL_WORDS.everyLabel}
+                <NumberField
+                  label={REPEAT_PANEL_WORDS.everyLabel}
                   value={draft.intervalInput}
-                  maxLength={3}
-                  onChange={(event) =>
-                    onChange(repeatPanel.interval(draft, event.target.value))
+                  min={1}
+                  max={REPEAT_TYPED_MAX}
+                  onChange={(typed) =>
+                    onChange(repeatPanel.interval(draft, typed))
                   }
-                  className="fr:w-14 fr:text-center"
                 />
               </>
             ) : null}
@@ -190,22 +189,16 @@ export function RepeatPicker({
                 />
               ) : null}
               {draft.endKind === "count" ? (
-                <span className="fr:flex fr:items-center fr:gap-2">
-                  <TextField
-                    size="base"
-                    inputMode="numeric"
-                    aria-label={REPEAT_PANEL_WORDS.endsAfter}
-                    value={draft.countInput}
-                    maxLength={3}
-                    onChange={(event) =>
-                      onChange(repeatPanel.count(draft, event.target.value))
-                    }
-                    className="fr:w-14 fr:text-center"
-                  />
-                  <span className="fr:text-label fr:text-text-muted">
-                    {REPEAT_PANEL_WORDS.times(owner)}
-                  </span>
-                </span>
+                <NumberField
+                  label={REPEAT_PANEL_WORDS.endsAfter}
+                  unit={REPEAT_PANEL_WORDS.times(owner)}
+                  value={draft.countInput}
+                  min={1}
+                  max={REPEAT_TYPED_MAX}
+                  onChange={(typed) =>
+                    onChange(repeatPanel.count(draft, typed))
+                  }
+                />
               ) : null}
             </div>
           ) : null}

@@ -16,7 +16,7 @@ import {
   roleColorLabel,
 } from "@repo/validation";
 import { cn } from "../ui/cn";
-import { Field, TextField } from "../ui/field";
+import { Field, TextField } from "@repo/ui/web/field";
 import { FOCUS_CLASS } from "@repo/ui/web/focus";
 import { PickerPill } from "../ui/picker";
 import { Popover } from "../ui/popover";
@@ -256,22 +256,23 @@ function CustomColor({ custom }: { custom: CustomState }) {
         label={ROLE_COLOR_PICKER_COPY.hex}
         error={custom.hexInvalid ? custom.note : null}
       >
-        <TextField
-          size="base"
-          value={custom.hexText}
-          spellCheck={false}
-          autoComplete="off"
-          aria-describedby={noteId}
-          onChange={(event) => custom.setHexText(event.target.value)}
-          onBlur={custom.commitHex}
-          onKeyDown={(event) => {
-            if (event.key === "Enter") {
-              event.preventDefault();
-              custom.commitHex();
-            }
-          }}
-          className="fr:font-mono fr:uppercase"
-        />
+        <div className="fr:[&_input]:uppercase">
+          <TextField
+            size="base"
+            value={custom.hexText}
+            spellCheck={false}
+            autoComplete="off"
+            aria-describedby={noteId}
+            onChange={(event) => custom.setHexText(event.target.value)}
+            onBlur={custom.commitHex}
+            onKeyDown={(event) => {
+              if (event.key === "Enter") {
+                event.preventDefault();
+                custom.commitHex();
+              }
+            }}
+          />
+        </div>
       </Field>
       <p
         id={noteId}

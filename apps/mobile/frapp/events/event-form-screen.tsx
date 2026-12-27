@@ -95,7 +95,7 @@ import { Checkbox } from "@repo/ui/phone/checkbox";
 import { useFailureToast, type ActionFailure } from "../ui/failure-toast";
 import { Group, Row } from "../ui/row";
 import { SpokenTitle } from "../ui/header";
-import { PaperField } from "../ui/paper-field";
+import { PaperField } from "@repo/ui/phone/paper-field";
 import { pressTag } from "@repo/ui/phone/press-name";
 import { Screen } from "../ui/screen";
 import { LinkButton } from "@repo/ui/phone/link-button";

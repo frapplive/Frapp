@@ -19,7 +19,7 @@ import {
   cellText,
   type DraftColumn,
 } from "@/lib/backwork-bulk/drafts";
-import { Field, TextField } from "../../ui/field";
+import { Field, TextField } from "@repo/ui/web/field";
 import { Picker } from "../../ui/picker";
 import { Choice } from "../../ui/segments";
 

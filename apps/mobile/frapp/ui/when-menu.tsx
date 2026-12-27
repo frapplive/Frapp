@@ -8,7 +8,7 @@ import { space } from "@repo/theme/phone";
 import { Beside, type Box } from "./beside";
 import { Button } from "@repo/ui/phone/button";
 import { DateField, TimeField } from "./date-field";
-import { Field } from "./field";
+import { Field } from "@repo/ui/phone/field";
 import { Menu } from "./menu";
 import type { MenuEntry } from "./menu-rows";
 import { Sheet } from "./sheet";

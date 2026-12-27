@@ -3,7 +3,11 @@
 import { useLayoutEffect } from "react";
 import { holdContent } from "./hold-content.model";
 
-export { contentIsLoading, setContentGate } from "./hold-content.model";
+export {
+  contentIsLoading,
+  setContentGate,
+  setKeyPress,
+} from "./hold-content.model";
 
 /**
  * Held by the shared skeleton while it shows (#7604): a page's content is not

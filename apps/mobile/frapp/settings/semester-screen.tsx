@@ -28,7 +28,7 @@ import { Dialog } from "../ui/dialog";
 import { AtInset } from "@repo/ui/phone/edge";
 import { EmptyPlace } from "@repo/ui/phone/empty-place";
 import { Header } from "../ui/header";
-import { PaperField } from "../ui/paper-field";
+import { PaperField } from "@repo/ui/phone/paper-field";
 import { Plate, PlateRow } from "../ui/plate";
 import { Group, Row } from "../ui/row";
 import { Screen } from "../ui/screen";

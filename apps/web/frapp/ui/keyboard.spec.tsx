@@ -6,7 +6,7 @@ import { CONTROL_WORDS, STATUS_SYMBOLS, STATUS_WORDS } from "@repo/validation";
 import { Gallery } from "../gallery/gallery";
 import { Button } from "@repo/ui/web/button";
 import { Dialog } from "./dialog";
-import { SearchField } from "./field";
+import { SearchField } from "@repo/ui/web/field";
 import { ContextMenu, MoreMenu, type MenuEntry } from "./menu";
 import { FilterButton, NewButton, PaneHeader } from "./pane-header";
 import { Picker } from "./picker";
@@ -60,7 +60,7 @@ function panesAre(width: number) {
 const FOCUSABLE =
   'button, a[href], input, textarea, [tabindex]:not([tabindex="-1"])';
 
-/** The classes that draw a focus mark: the white ring, or a field's edge in the chapter's colour. */
+/** The classes that draw a focus mark: the white ring, or a pill's edge in the chapter's colour. */
 const FOCUS_MARK = /fr:(after:)?focus(-visible)?:(after:)?(outline-focus|outline-paper-ink|border-accent-text)/;
 /**
  * Words typed where they are read, on the page or a ticket (`PaperField`),
@@ -68,14 +68,14 @@ const FOCUS_MARK = /fr:(after:)?focus(-visible)?:(after:)?(outline-focus|outline
  * any document.
  */
 const CARET_MARK = /(^|\s)fr:caret-/;
-/** A search field draws its mark on the pill around its input. */
-const FOCUS_WITHIN_MARK = /fr:focus-within:border-accent-text/;
+/** A field's own look edges it in the chapter's colour while it, or the input inside it, is typed in. */
+const TYPED_MARK = /--focus-typing(\s|$)/;
 
 function marksFocus(node: HTMLElement): boolean {
   const classes = node.getAttribute("class") ?? "";
   if (FOCUS_MARK.test(classes) || CARET_MARK.test(classes)) return true;
-  for (let up = node.parentElement; up; up = up.parentElement) {
-    if (FOCUS_WITHIN_MARK.test(up.getAttribute("class") ?? "")) return true;
+  for (let up: Element | null = node; up; up = up.parentElement) {
+    if (TYPED_MARK.test(up.getAttribute("class") ?? "")) return true;
   }
   return false;
 }

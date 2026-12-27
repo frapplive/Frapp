@@ -4,7 +4,7 @@ import { useId } from "react";
 import type { CouncilFlow } from "@repo/hooks/use-council-flow";
 import { COUNCIL_TITLE_MAX, START_WORDS } from "@repo/validation";
 import { Button } from "@repo/ui/web/button";
-import { Field, TextField } from "../../ui/field";
+import { Field, TextField } from "@repo/ui/web/field";
 import { Aside } from "../stage";
 
 /** What the founder is on this council: one of its titles, or their own. */

@@ -17,7 +17,7 @@ import { space, text } from "@repo/theme/phone";
 import { IconButton } from "@repo/ui/phone/icon-button";
 import { DateField } from "../ui/date-field";
 import { useFailureToast } from "../ui/failure-toast";
-import { PaperField } from "../ui/paper-field";
+import { PaperField } from "@repo/ui/phone/paper-field";
 import { Picker } from "../ui/picker";
 import { Plate, PlatePicks, PlateTile } from "../ui/plate";
 import { pressTag } from "@repo/ui/phone/press-name";

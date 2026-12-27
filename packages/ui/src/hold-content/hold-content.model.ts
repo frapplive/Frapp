@@ -26,3 +26,13 @@ export function holdContent(): () => void {
 
 /** Whether any part of what is on screen is still loading. */
 export const contentIsLoading = (): boolean => holds.size > 0;
+
+let press: (() => void) | null = null;
+
+/** The app's timer of a page's content, for a press no touch or click tells it of. */
+export function setKeyPress(next: () => void): void {
+  press = next;
+}
+
+/** A key opened something: the keyboard's own button, or a code's last digit. */
+export const pressedByKey = (): void => press?.();

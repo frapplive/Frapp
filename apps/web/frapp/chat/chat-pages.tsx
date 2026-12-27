@@ -70,7 +70,7 @@ import { cn } from "../ui/cn";
 import { EmptyPlace, NothingFound } from "@repo/ui/web/empty-place";
 import { ContextMenu } from "../ui/menu";
 import { EmojiText } from "@repo/ui/web/emoji";
-import { SearchField } from "../ui/field";
+import { SearchField } from "@repo/ui/web/field";
 import { Face } from "@repo/ui/web/face";
 import { FOCUS_CLASS } from "@repo/ui/web/focus";
 import { IconButton } from "@repo/ui/web/icon-button";

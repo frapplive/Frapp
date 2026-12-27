@@ -2,7 +2,7 @@ import type { CouncilFlow } from "@repo/hooks/use-council-flow";
 import { START_WORDS } from "@repo/validation";
 import { openMessageLink } from "@/lib/chat/open-link";
 import { Button } from "@repo/ui/phone/button";
-import { Field, TextField } from "../../ui/field";
+import { Field, TextField } from "@repo/ui/phone/field";
 import { Card, CardRow, Opens, RowWords } from "../find/over-panel";
 import { Later } from "../words";
 

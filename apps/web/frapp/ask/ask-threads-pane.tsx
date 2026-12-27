@@ -21,7 +21,7 @@ import { Button } from "@repo/ui/web/button";
 import { cn } from "../ui/cn";
 import { Dialog } from "../ui/dialog";
 import { EmptyPlace, NothingFound } from "@repo/ui/web/empty-place";
-import { SearchField, TextField } from "../ui/field";
+import { SearchField, TextField } from "@repo/ui/web/field";
 import { MoreMenu, type MenuEntry } from "../ui/menu";
 import { Pane, paneEdgeClass } from "../ui/pane";
 import { paneEscape } from "../ui/pane-escape";

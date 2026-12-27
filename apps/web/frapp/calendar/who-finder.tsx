@@ -12,7 +12,7 @@ import {
 import { Button } from "@repo/ui/web/button";
 import { cn } from "../ui/cn";
 import { Face } from "@repo/ui/web/face";
-import { SearchField } from "../ui/field";
+import { SearchField } from "@repo/ui/web/field";
 import { MENU_ITEM_CLASS } from "../ui/menu";
 import { Popover } from "../ui/popover";
 import { scrollWithin } from "../ui/scroll-within";
@@ -183,9 +183,8 @@ export function WhoFinder({
         data-who-finder=""
         className="fr:flex fr:min-h-0 fr:flex-col fr:gap-3"
       >
-        <SearchField
+        <div className="fr:shrink-0"><SearchField
           size="base"
-          className="fr:shrink-0"
           autoFocus
           label={search}
           placeholder={search}
@@ -194,7 +193,7 @@ export function WhoFinder({
           onKeyDown={keys}
           controls={listId}
           activeDescendant={active !== null ? navId(active) : undefined}
-        />
+        /></div>
         {hasEveryone ? (
           <WhoLine
             id={everyoneId}

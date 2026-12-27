@@ -19,7 +19,7 @@ import { Chip } from "@repo/ui/phone/chip";
 import { ChoiceMark } from "@repo/ui/phone/choice-mark";
 import { DateField } from "../ui/date-field";
 import { Face } from "@repo/ui/phone/face";
-import { NumberField } from "../ui/number-field";
+import { NumberField } from "@repo/ui/phone/number-field";
 import { pressTag } from "@repo/ui/phone/press-name";
 import { Group } from "../ui/row";
 import { Choice } from "../ui/segments";

@@ -13,7 +13,7 @@ import { cn } from "../ui/cn";
 import { DateField } from "../ui/date-field";
 import { EmptyPlace } from "@repo/ui/web/empty-place";
 import { Face } from "@repo/ui/web/face";
-import { SearchField } from "../ui/field";
+import { SearchField } from "@repo/ui/web/field";
 import { FOCUS_CLASS } from "@repo/ui/web/focus";
 import { HoverWord } from "@repo/ui/web/hover-word";
 import { Pane, paneEdgeClass } from "../ui/pane";

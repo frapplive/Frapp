@@ -46,7 +46,7 @@ import { useWindowForm } from "../../shell/use-window-form";
 import { Button } from "@repo/ui/web/button";
 import { Checkbox } from "@repo/ui/web/checkbox";
 import { Face } from "@repo/ui/web/face";
-import { TextField } from "../../ui/field";
+import { TextField } from "@repo/ui/web/field";
 import { ContextMenu, MoreMenu, type MenuEntry } from "../../ui/menu";
 import { PaneHeader } from "../../ui/pane-header";
 import { Pane, PaneBody } from "../../ui/pane";

@@ -26,7 +26,7 @@ import { useFailureToast } from "../ui/failure-toast";
 import { Symbol } from "@repo/ui/phone/symbol";
 import { touchReach } from "@repo/ui/phone/touch";
 import { Dialog } from "../ui/dialog";
-import { Field, TextField } from "../ui/field";
+import { Field, TextField } from "@repo/ui/phone/field";
 import { Sheet } from "../ui/sheet";
 import { errorToast, toast } from "../ui/toast";
 

@@ -45,7 +45,7 @@ import { color } from "@repo/theme/phone";
 import { Button } from "@repo/ui/phone/button";
 import { Dialog } from "../ui/dialog";
 import { FactSymbol } from "@repo/ui/phone/word-mark";
-import { Field, TextField } from "../ui/field";
+import { Field, TextField } from "@repo/ui/phone/field";
 import type { MenuEntry } from "../ui/menu";
 import { Group, Row } from "../ui/row";
 import { SectionHeader } from "@repo/ui/phone/section-header";

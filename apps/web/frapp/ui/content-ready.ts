@@ -12,7 +12,7 @@ import {
   type MoveRecord,
   type StallRecord,
 } from "@repo/observability";
-import { setContentGate } from "@repo/ui/web/hold-content";
+import { setContentGate, setKeyPress } from "@repo/ui/web/hold-content";
 
 /**
  * Click to content on web (#7604, `spec/behavior/observability.md` § Speed
@@ -144,6 +144,7 @@ const gate = createContentGate(
 
 // What is loading holds it, wherever in the page it is drawn.
 setContentGate(() => gate.hold());
+setKeyPress(() => webMoveTimer.press());
 
 /** The tab was hidden: nobody is waiting on a screen now. */
 export function contentAway(): void {

@@ -32,7 +32,7 @@ import {
 import { Button } from "@repo/ui/web/button";
 import { ClassGrid } from "../../ui/class-card";
 import { EmptyPlace, NothingFound } from "@repo/ui/web/empty-place";
-import { SearchField } from "../../ui/field";
+import { SearchField } from "@repo/ui/web/field";
 import { IconButton } from "@repo/ui/web/icon-button";
 import { Pane, PaneBody } from "../../ui/pane";
 import { FilterButton, PaneHeader } from "../../ui/pane-header";
@@ -183,13 +183,14 @@ function BackworkTop({
     body = (
       <>
         <div className="fr:flex fr:shrink-0 fr:items-center fr:gap-2">
-          <SearchField
-            size="base"
-            className="fr:min-w-0 fr:flex-1"
-            value={typed}
-            onChange={setTyped}
-            placeholder={WORDS.search}
-          />
+          <div className="fr:min-w-0 fr:flex-1">
+            <SearchField
+              size="base"
+              value={typed}
+              onChange={setTyped}
+              placeholder={WORDS.search}
+            />
+          </div>
           {search.filterRows.length > 0 ? (
             <FilterButton size="base" count={search.filterCount}>
               <FilterRowsBody filters={search.filterRows} />
@@ -332,12 +333,13 @@ function ClassPage({
           <BackworkZip rows={found.rows} zip={zip} />
         ) : null}
       </ResourcesPath>
-      <SearchField
-        className="fr:shrink-0"
-        value={typed}
-        onChange={setTyped}
-        placeholder={RESOURCES_WORDS.searchClass(entry.code)}
-      />
+      <div className="fr:shrink-0">
+        <SearchField
+          value={typed}
+          onChange={setTyped}
+          placeholder={RESOURCES_WORDS.searchClass(entry.code)}
+        />
+      </div>
       <div className="fr:flex fr:shrink-0 fr:flex-col fr:gap-6">
         <ClassCard
           open

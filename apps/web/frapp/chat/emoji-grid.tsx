@@ -29,7 +29,7 @@ import {
 import { CHAT_PICKER_WORDS } from "@repo/validation";
 import { cn } from "../ui/cn";
 import { Emoji } from "@repo/ui/web/emoji";
-import { SearchField } from "../ui/field";
+import { SearchField } from "@repo/ui/web/field";
 import { FOCUS_CLASS } from "@repo/ui/web/focus";
 import { IconButton } from "@repo/ui/web/icon-button";
 import { Symbol } from "@repo/ui/web/symbol";
@@ -244,21 +244,22 @@ export function EmojiGrid({ onPick }: { onPick: (emoji: string) => void }) {
         ref={header}
         className="fr:flex fr:items-center fr:gap-2 fr:px-3 fr:pt-3 fr:pb-2"
       >
-        <SearchField
-          size="base"
-          autoFocus
-          value={search}
-          onChange={(value) => {
-            setSearch(value);
-            setActive(0);
-            setNavigating(false);
-          }}
-          onKeyDown={onKeyDown}
-          activeDescendant={activeEmoji ? optionId(at) : undefined}
-          controls={`${id}-list`}
-          placeholder={CHAT_PICKER_WORDS.searchEmoji}
-          className="fr:flex-1"
-        />
+        <div className="fr:flex-1">
+          <SearchField
+            size="base"
+            autoFocus
+            value={search}
+            onChange={(value) => {
+              setSearch(value);
+              setActive(0);
+              setNavigating(false);
+            }}
+            onKeyDown={onKeyDown}
+            activeDescendant={activeEmoji ? optionId(at) : undefined}
+            controls={`${id}-list`}
+            placeholder={CHAT_PICKER_WORDS.searchEmoji}
+          />
+        </div>
         <IconButton
           label={CHAT_PICKER_WORDS.skinToneNamed(
             CHAT_PICKER_WORDS.skinTones[tone],

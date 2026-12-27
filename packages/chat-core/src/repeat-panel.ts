@@ -62,9 +62,7 @@ export function repeatEndChoices(
   owner: RepeatOwner,
 ): { value: RepeatDraft["endKind"]; label: string }[] {
   return [
-    ...(owner === "task"
-      ? [{ value: "never" as const, label: "Never" }]
-      : []),
+    ...(owner === "task" ? [{ value: "never" as const, label: "Never" }] : []),
     { value: "until", label: "On a day" },
     { value: "count", label: "After" },
   ];
@@ -91,6 +89,9 @@ export function repeatMonthly(
   const choices = monthlyChoices(draft, start);
   return { choices, picked: monthlyByFor(draft, choices) };
 }
+
+/** Its two numbers take three digits, so that one too many can be told. */
+export const REPEAT_TYPED_MAX = 999;
 
 /** The draft after a press in the panel. */
 export const repeatPanel = {

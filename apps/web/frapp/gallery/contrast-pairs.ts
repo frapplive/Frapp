@@ -300,6 +300,4 @@ export const CONTRAST_EXEMPT: Readonly<Record<string, string>> = {
     "Only on something that can't be used: a disabled control, a day the date picker won't take (before its min or after its max). A quiet button that is held back is still pressable, so its words are text-faint and measured (issue 6924).",
   inherit:
     "Takes the colour of the words around it, never a colour of its own: a link on the viewer's own chat bubble (`chat/message-body.tsx`), whose words are measured as \"Your own chat bubble's words\".",
-  transparent:
-    "Never read as text: an emoji's own characters under its Noto image (`@repo/ui/web/emoji`), kept for copying and screen readers, with the image drawn over them.",
 };

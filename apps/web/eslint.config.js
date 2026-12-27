@@ -131,9 +131,8 @@ export default [
   // it here. Every other rule still applies. This list only shrinks.
   ...Object.entries(
     groupByFile({
-      // #6911 (after #6908, #6901): a field's glyphs and target, the date
-      // field's day cell.
-      sizeStep: ["frapp/ui/field.tsx", "frapp/ui/date-field.tsx"],
+      // #6911 (after #6901): the date field's day cell.
+      sizeStep: ["frapp/ui/date-field.tsx"],
     }),
   ).map(([file, except]) => ({
     files: [file],

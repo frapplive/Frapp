@@ -34,7 +34,7 @@ import { localIsoDate } from "@repo/formatting";
 import { CONTROL_WORDS, acceptAttribute } from "@repo/validation";
 import { Button } from "@repo/ui/web/button";
 import { useFailureToast } from "../ui/failure-toast";
-import { Field, TextField } from "../ui/field";
+import { Field, TextField } from "@repo/ui/web/field";
 import { IconButton } from "@repo/ui/web/icon-button";
 import { Pane, PaneBody } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";

@@ -3,8 +3,8 @@ import { EMAIL_CODE_WORDS as WORDS, type EmailCodeForm } from "@repo/hooks";
 import { schoolCodeSentLine, schoolResendWaitLine } from "@repo/validation";
 import { color, space, text } from "@repo/theme/phone";
 import { Button } from "@repo/ui/phone/button";
-import { CodeBoxes } from "./code-boxes";
-import { Field, TextField } from "./field";
+import { CodeBoxes } from "@repo/ui/phone/code-boxes";
+import { Field, TextField } from "@repo/ui/phone/field";
 import { Sheet } from "./sheet";
 
 /**

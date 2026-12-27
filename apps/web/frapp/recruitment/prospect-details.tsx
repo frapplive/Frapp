@@ -28,7 +28,7 @@ import { cn } from "../ui/cn";
 import { Face } from "@repo/ui/web/face";
 import { FactRow, Facts } from "../ui/fact-row";
 import { useFailureToast } from "../ui/failure-toast";
-import { TextField } from "../ui/field";
+import { TextField } from "@repo/ui/web/field";
 import { FOCUS_CLASS } from "@repo/ui/web/focus";
 import { IconButton } from "@repo/ui/web/icon-button";
 import { Picker, type PickerOption } from "../ui/picker";

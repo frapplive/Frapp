@@ -7,7 +7,7 @@ import {
 import { CONTROL_WORDS, CONVERSATION_MENU_WORDS } from "@repo/validation";
 import { Button } from "@repo/ui/web/button";
 import { Dialog } from "../ui/dialog";
-import { Field, TextField } from "../ui/field";
+import { Field, TextField } from "@repo/ui/web/field";
 import { useFailureToast } from "../ui/failure-toast";
 
 /**

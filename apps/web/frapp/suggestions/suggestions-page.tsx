@@ -25,7 +25,7 @@ import { useWindowForm } from "../shell/use-window-form";
 import { cn } from "../ui/cn";
 import { useElementWidth } from "../ui/element-width";
 import { EmptyPlace, NothingFound } from "@repo/ui/web/empty-place";
-import { SearchField } from "../ui/field";
+import { SearchField } from "@repo/ui/web/field";
 import { MoreSentinel } from "../ui/more-sentinel";
 import { PaneHeaderFoldContext } from "@repo/ui/web/pane-fold";
 import { Pane, PaneBody, usePaneEdge } from "../ui/pane";
@@ -227,13 +227,14 @@ function Board({
             className="fr:shrink-0 fr:self-start"
           />
         </PaneHeaderFoldContext>
-        <SearchField
-          size="base"
-          value={typed}
-          onChange={onType}
-          placeholder={WORDS.search(total)}
-          className={tight ? undefined : "fr:w-sidebar"}
-        />
+        <div className={tight ? undefined : "fr:w-sidebar"}>
+          <SearchField
+            size="base"
+            value={typed}
+            onChange={onType}
+            placeholder={WORDS.search(total)}
+          />
+        </div>
       </div>
       <PaneBody keep={`suggestions:${view}`} className="fr:gap-3">
         {read.isPending || turning ? (

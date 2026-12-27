@@ -25,7 +25,6 @@ describe("the phone's text over the wash and over glass clears 4.5:1", () => {
 
   it.each([
     "the wash, the top of the wash",
-    "a search field on the wash",
     "blur glass, over mid-grey content",
     "tinted glass, over light content",
   ])("measures text on %s", (surface) => {

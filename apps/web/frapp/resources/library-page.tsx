@@ -36,7 +36,7 @@ import { ReadOnlyRow } from "../shell/read-only-row";
 import { useShellAccess } from "../shell/use-shell-access";
 import { ActiveFilterChips, FilterRowsBody } from "../ui/active-filter-chips";
 import { Button } from "@repo/ui/web/button";
-import { SearchField } from "../ui/field";
+import { SearchField } from "@repo/ui/web/field";
 import { IconButton } from "@repo/ui/web/icon-button";
 import type { MenuEntry } from "../ui/menu";
 import { Pane, PaneBody } from "../ui/pane";
@@ -357,19 +357,20 @@ export function LibraryPage({
             onSelect={() => setSelectingAt(place.key)}
           />
         ) : null}
-        <SearchField
-          // The pane's body is a column that scrolls: it keeps its height.
-          className="fr:shrink-0"
-          value={typed}
-          onChange={setTyped}
-          placeholder={
-            !place
-              ? RESOURCES_WORDS.search
-              : isMinutesPlace(place)
-                ? MINUTES_LIST_WORDS.search
-                : RESOURCES_WORDS.searchIn(place.label)
-          }
-        />
+        <div className="fr:shrink-0">
+          <SearchField
+            // The pane's body is a column that scrolls: it keeps its height.
+            value={typed}
+            onChange={setTyped}
+            placeholder={
+              !place
+                ? RESOURCES_WORDS.search
+                : isMinutesPlace(place)
+                  ? MINUTES_LIST_WORDS.search
+                  : RESOURCES_WORDS.searchIn(place.label)
+            }
+          />
+        </div>
         {list}
       </>
     );

@@ -21,6 +21,12 @@ vi.mock("react-native-svg", () => ({
   ),
 }));
 
+// A field is an element of its name: the web one reads the page around it.
+vi.mock("react-native", async (real) => ({
+  ...(await real<object>()),
+  TextInput: "TextInput",
+}));
+
 // Nothing moves here: a value holds what it was last given, and an animation
 // is where it ends.
 vi.mock("react-native-reanimated", () => ({
@@ -39,6 +45,7 @@ vi.mock("react-native-reanimated", () => ({
   },
   withDelay: (_: number, value: unknown) => value,
   withRepeat: vi.fn((value: unknown) => value),
+  withSequence: (...values: unknown[]) => values.at(-1),
   withTiming: vi.fn((value: unknown) => value),
 }));
 

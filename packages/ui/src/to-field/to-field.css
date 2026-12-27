@@ -1,0 +1,69 @@
+/* GENERATED from to-field.look.ts. Don't edit: npm run looks:write -w packages/ui */
+@layer components {
+  .ui-to-field-frame {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-to-field-frame {
+    border-width: 1px;
+    border-color: var(--fr-color-clear);
+    background-color: var(--fr-color-fill-control);
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--fr-spacing-1_5);
+    min-height: var(--fr-spacing-control-large);
+    padding-block: var(--fr-spacing-1_5);
+    padding-left: var(--fr-spacing-control-inset);
+    padding-right: var(--fr-spacing-control-inset);
+    border-radius: var(--fr-radius-field-grows);
+  }
+  .ui-to-field-frame:where(.ui-to-field-frame--on-house) {
+    border-color: var(--fr-color-control-edge);
+    background-color: var(--fr-color-on-house-field);
+  }
+  .ui-to-field-frame:where(.ui-to-field-frame--focus-typing:focus-within) {
+    border-color: var(--fr-color-accent-text);
+  }
+  .ui-to-field-frame:where(.ui-to-field-frame--wrong-page) {
+    border-color: var(--fr-color-bad-edge);
+  }
+  .ui-to-field-frame:where(.ui-to-field-frame--wrong-house) {
+    border-color: var(--fr-color-bad);
+  }
+  .ui-to-field-label {
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-to-field-label {
+    font-size: var(--fr-text-label);
+    line-height: var(--fr-text-label--line-height);
+    letter-spacing: var(--fr-text-label--letter-spacing);
+    font-weight: var(--fr-text-label--font-weight);
+    color: var(--fr-color-text-muted);
+    padding-right: var(--fr-spacing-1);
+  }
+  .ui-to-field-query {
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-to-field-query {
+    font-size: var(--fr-text-body);
+    line-height: var(--fr-text-body--line-height);
+    letter-spacing: var(--fr-text-body--letter-spacing);
+    font-weight: var(--fr-text-body--font-weight);
+    flex-grow: 1;
+    flex-shrink: 1;
+    min-width: 25%;
+    height: var(--fr-spacing-chip);
+    padding-block: var(--fr-spacing-0);
+    color: var(--fr-color-text);
+  }
+  .ui-to-field-query:where(.ui-to-field-query--hand-finger) {
+    height: var(--fr-spacing-control-small);
+  }
+}

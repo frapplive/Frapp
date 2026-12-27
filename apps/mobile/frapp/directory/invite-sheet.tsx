@@ -23,7 +23,7 @@ import { Symbol } from "@repo/ui/phone/symbol";
 import { useCopying } from "../ui/copy";
 import { CopyWordsButton } from "../ui/copy-button";
 import { errorToast, toast } from "../ui/toast";
-import { ToField } from "../ui/to-field";
+import { ToField } from "@repo/ui/phone/to-field";
 import { RoleTicks } from "./role-ticks";
 
 /**

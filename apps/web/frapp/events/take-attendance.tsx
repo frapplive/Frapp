@@ -30,7 +30,7 @@ import { useEffect, useRef } from "react";
 import { Button } from "@repo/ui/web/button";
 import { cn } from "../ui/cn";
 import { Face } from "@repo/ui/web/face";
-import { SearchField } from "../ui/field";
+import { SearchField } from "@repo/ui/web/field";
 import { Menu, type MenuEntry } from "../ui/menu";
 import { Group, Row } from "../ui/row";
 import { SectionHeader } from "@repo/ui/web/section-header";

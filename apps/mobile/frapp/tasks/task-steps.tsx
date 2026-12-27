@@ -3,7 +3,7 @@ import type { TaskStepsView } from "@repo/hooks/task-steps";
 import { TASK_SUBTASK_TITLE_MAX_LENGTH } from "@repo/validation";
 import { TaskStep } from "@repo/ui/phone/task-card";
 import { selectionHaptic } from "@repo/ui/phone/haptics";
-import { PaperField } from "../ui/paper-field";
+import { PaperField } from "@repo/ui/phone/paper-field";
 import { RemovePress } from "../ui/remove-press";
 import { BoxPress } from "../ui/task-card";
 

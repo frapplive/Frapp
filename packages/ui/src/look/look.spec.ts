@@ -2,6 +2,7 @@ import {
   accent,
   color,
   elevation,
+  entryText,
   eventTypeColor,
   font,
   opacity,
@@ -24,6 +25,7 @@ const KEYS: {
     K in Exclude<
       keyof Style,
       | "text"
+      | "typed"
       | "textWeight"
       | "overlap"
       | "color"
@@ -60,6 +62,11 @@ const KEYS: {
   height: ["ticket", "height: var(--fr-spacing-ticket)", size.ticket],
   aspectRatio: [1, "aspect-ratio: 1", 1],
   minHeight: ["ticket", "min-height: var(--fr-spacing-ticket)", size.ticket],
+  maxHeight: [
+    "fieldArea",
+    "max-height: var(--fr-spacing-field-area)",
+    size.fieldArea,
+  ],
   minWidth: ["count", "min-width: var(--fr-spacing-count)", size.count],
   maxWidth: ["dialog", "max-width: var(--fr-spacing-dialog)", size.dialog],
   backgroundColor: [
@@ -131,6 +138,37 @@ describe.each(Object.entries(KEYS))("%s", (key, [value, css, phone]) => {
     expect(cssOf(it_)).toContain(`.ui-probe-box {\n    ${css};\n  }`);
     expect(phoneLook(it_)("box").style).toEqual([{ [key]: phone }]);
   });
+});
+
+it("sets one typed line as the words of its role", () => {
+  const typed = look({
+    name: "typed",
+    variants: { size: ["small"] },
+    parts: {
+      box: {
+        base: { typed: "body" },
+        when: { size: { small: { typed: "label" } } },
+      },
+    },
+  });
+  expect(cssOf(typed)).toContain("font-size: var(--fr-text-body);");
+  expect(phoneLook(typed)("box", { size: "small" }).style).toEqual([
+    entryText("body"),
+    entryText("label"),
+  ]);
+});
+
+it("shows a field is typed in from the field inside it, too", () => {
+  const field = look({
+    name: "probe",
+    variants: { focus: ["typing"] },
+    parts: {
+      box: { base: {}, when: { focus: { typing: { opacity: "over" } } } },
+    },
+  });
+  expect(cssOf(field)).toContain(
+    ".ui-probe-box:where(.ui-probe-box--focus-typing:focus-within)",
+  );
 });
 
 it("laps a part over the one before it alike on both sides", () => {

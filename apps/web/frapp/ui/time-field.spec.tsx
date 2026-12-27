@@ -9,7 +9,7 @@ import {
   TimeField,
   timeOptions,
 } from "./time-field";
-import { Field } from "./field";
+import { Field } from "@repo/ui/web/field";
 
 function Starts({
   initial = "18:30",
@@ -133,7 +133,9 @@ describe("TimeField", () => {
     await user.click(screen.getByRole("option", { name: "9:00 PM" }));
     expect(onChange).toHaveBeenCalledExactlyOnceWith("21:00");
     expect(screen.queryByRole("option")).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Starts, 9:00 PM" })).toHaveFocus();
+    expect(
+      screen.getByRole("button", { name: "Starts, 9:00 PM" }),
+    ).toHaveFocus();
   });
 
   it("takes a typed time that is not on a quarter hour", async () => {
@@ -147,7 +149,9 @@ describe("TimeField", () => {
     ).toEqual(["6:48 PM"]);
     await user.keyboard("{Enter}");
     expect(onChange).toHaveBeenCalledExactlyOnceWith("18:48");
-    expect(screen.getByRole("button", { name: "Starts, 6:48 PM" })).toHaveFocus();
+    expect(
+      screen.getByRole("button", { name: "Starts, 6:48 PM" }),
+    ).toHaveFocus();
   });
 
   it("narrows as you type and says so when nothing is a time", async () => {

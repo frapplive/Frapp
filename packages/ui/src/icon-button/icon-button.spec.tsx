@@ -11,7 +11,7 @@ import {
   partsOnWeb,
   styleOnPhone,
 } from "../../testing/parts";
-import { LIVE, type Live } from "../look/look";
+import type { Live } from "../look/look";
 import { REACH_CLASS } from "../focus/focus.web";
 import { Glass } from "../glass/glass.phone";
 import { HoverWords } from "../hover-word/hover-word.web";
@@ -22,6 +22,9 @@ import { iconButtonLook } from "./icon-button.look";
 import { IconButton as PhoneButton } from "./icon-button.phone";
 import { iconButtonStates } from "./icon-button.states";
 import { IconButton as WebButton } from "./icon-button.web";
+
+/** What a button answers: a pointer, a press, and what it opened. */
+const BUTTONS = ["hover", "press", "open"] as const;
 
 const web = (props: ComponentProps<typeof WebButton>) =>
   draw(HoverWords, { children: createElement(WebButton, props) });
@@ -74,7 +77,7 @@ describe.each(Object.entries(iconButtonStates))(
         drawnAlike(iconButtonLook, web(sized), phone(sized), live);
       const rest = at().onWeb;
       expect(at("press").onPhone).toEqual(at("press").onWeb);
-      for (const live of LIVE)
+      for (const live of BUTTONS)
         if (off) expect(at(live).onWeb).toEqual(rest);
         else expect(at(live).onWeb).not.toEqual(rest);
     });

@@ -1,7 +1,7 @@
 "use client";
 
 import { DateField } from "./date-field";
-import { Field } from "./field";
+import { Field } from "@repo/ui/web/field";
 import { TimeField } from "./time-field";
 
 /**
@@ -43,19 +43,17 @@ export function DayAndTime({
           max={days.last}
         />
       </Field>
-      <Field
-        label={labels.time}
-        className="fr:w-min fr:grow"
-        error={date && time ? problem : null}
-      >
-        <TimeField
-          value={time || null}
-          onChange={onTime}
-          anchor={anchor}
-          // As wide as the time, not as the room kept for what is wrong.
-          className="fr:self-start"
-        />
-      </Field>
+      <div className="fr:w-min fr:grow">
+        <Field label={labels.time} error={date && time ? problem : null}>
+          <TimeField
+            value={time || null}
+            onChange={onTime}
+            anchor={anchor}
+            // As wide as the time, not as the room kept for what is wrong.
+            className="fr:self-start"
+          />
+        </Field>
+      </div>
     </div>
   );
 }

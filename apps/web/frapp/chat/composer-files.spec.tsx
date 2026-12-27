@@ -1,4 +1,4 @@
-import { buttonHeightToken } from "@/tests/button-height";
+import { controlHeightToken } from "@/tests/control-height";
 import {
   act,
   cleanup,
@@ -1097,7 +1097,7 @@ describe("web's composer against the shared composer states", () => {
    */
   const drawnSize = (node: Element, prefix: "size" | "min-h") => {
     const token =
-      buttonHeightToken(node) ??
+      controlHeightToken(node) ??
       node.className
         .toString()
         .split(/\s+/)

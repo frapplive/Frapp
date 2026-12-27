@@ -21,7 +21,7 @@ import { IconButton } from "@repo/ui/phone/icon-button";
 import type { PhoneControlSize } from "@repo/ui/control-size";
 import { DateField, TimeField } from "@/frapp/ui/date-field";
 import { AtInset } from "@repo/ui/phone/edge";
-import { Field, SearchField, TextArea, TextField } from "@/frapp/ui/field";
+import { Field, SearchField, TextArea, TextField } from "@repo/ui/phone/field";
 import { Header } from "@/frapp/ui/header";
 import { MoreMenu, type MenuEntry } from "@/frapp/ui/menu";
 import { Picker } from "@/frapp/ui/picker";
@@ -226,9 +226,7 @@ describe("one inset inside a box", () => {
         <TextArea />
       </Field>,
     );
-    const insets = hosts("TextInput").map(
-      (node) => drawn(node).paddingHorizontal,
-    );
+    const insets = hosts("TextInput").map((node) => drawn(node).paddingLeft);
     expect(insets).toEqual([
       size.controlInset,
       size.controlInset,
@@ -244,7 +242,6 @@ describe("one inset inside a box", () => {
           <TextField size="small" />
         </Field>
         <SearchField value="" onChange={() => {}} />
-        <SearchField value="" onChange={() => {}} size="small" />
       </>,
     );
     for (const field of hosts("TextInput")) {
@@ -261,22 +258,14 @@ describe("one inset inside a box", () => {
     );
     const area = drawn(hosts("TextInput")[0]!);
     expect(area.lineHeight).toBe(22);
-    expect(area.paddingTop).toBeCloseTo(space[3] - 2);
-    expect(area.paddingBottom).toBeCloseTo(space[3] + 2);
+    expect(area.paddingTop).toBeCloseTo(space[2.5] - 2);
+    expect(area.paddingBottom).toBeCloseTo(space[2.5] + 2);
     expect(area).not.toHaveProperty("height");
   });
 
-  it("a search box's symbol starts at it at either size", async () => {
-    await draw(
-      <>
-        <SearchField value="" onChange={() => {}} />
-        <SearchField value="" onChange={() => {}} size="small" />
-      </>,
-    );
-    expect(drawnValues("paddingLeft")).toEqual([
-      size.controlInset,
-      size.controlInset,
-    ]);
+  it("a search box's symbol starts at it", async () => {
+    await draw(<SearchField value="" onChange={() => {}} />);
+    expect(drawnValues("paddingLeft")).toEqual([size.controlInset]);
   });
 
   it("a picker's value starts where a button's label does: a dropdown is drawn as a button (#8315)", async () => {
@@ -419,7 +408,6 @@ function AtSize({ step }: { step: PhoneControlSize }) {
         size={step}
       />
       <TextField accessibilityLabel="Text" size={step} />
-      <SearchField label="Search" value="" onChange={() => {}} size={step} />
     </>
   );
 }
@@ -462,7 +450,7 @@ describe("one size vocabulary", () => {
     async (step) => {
       await draw(<AtSize step={step} />);
       const drawnHeights = heights();
-      expect(drawnHeights).toHaveLength(9);
+      expect(drawnHeights).toHaveLength(8);
       expect(new Set(drawnHeights)).toEqual(new Set([HEIGHT[step]]));
     },
   );
