@@ -1,14 +1,14 @@
+import { color, motion, radius, space } from "@repo/theme/phone";
 import { StyleSheet, useWindowDimensions, View } from "react-native";
 import Animated, { FadeIn, FadeOut } from "react-native-reanimated";
-import { color, motion, radius, space } from "@repo/theme/phone";
-import type { Box } from "./beside";
+import type { Box } from "../popover/popover.model";
 
 /**
  * What is around a thing held down goes dark, so the thing is what is left to
  * see beside its menu (#9165), as iMessage's and WhatsApp's do. The thing is
  * the one on the page, not a copy: the dark has a hole where it is.
  */
-export function Around({ thing }: { thing: Box }) {
+export function Held({ thing }: { thing: Box }) {
   const frame = useWindowDimensions();
   // The dark is the hole's own border, wide enough to reach every edge, so
   // the hole has a thing's rounded corners.
@@ -24,7 +24,7 @@ export function Around({ thing }: { thing: Box }) {
       pointerEvents="none"
       entering={FadeIn.duration(motion.standard.duration)}
       exiting={FadeOut.duration(motion.standard.duration)}
-      testID="around"
+      testID="held"
     >
       <View
         style={[

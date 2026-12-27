@@ -27,7 +27,7 @@ import { Dialog } from "../ui/dialog";
 import { useFailureToast } from "../ui/failure-toast";
 import { Field, TextField } from "@repo/ui/phone/field";
 import { Header } from "../ui/header";
-import type { MenuEntry } from "../ui/menu";
+import type { MenuEntry } from "@repo/ui/phone/menu";
 import { Group, Row } from "../ui/row";
 import { Screen } from "../ui/screen";
 import { SectionHeader } from "@repo/ui/phone/section-header";

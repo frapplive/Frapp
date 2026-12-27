@@ -40,7 +40,7 @@ import {
 import { ReadOnlyRow } from "../shell/read-only-row";
 import type { BarAsks } from "../ui/bar-asks";
 import { actionFailure, useFailureToast } from "../ui/failure-toast";
-import type { MenuEntry } from "../ui/menu";
+import type { MenuEntry } from "@repo/ui/phone/menu";
 import { useOpenedAgain } from "../ui/opened-again";
 import { RecordBars } from "../ui/record-bars";
 import { GroupNote } from "../ui/row";

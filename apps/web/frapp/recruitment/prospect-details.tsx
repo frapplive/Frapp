@@ -32,7 +32,7 @@ import { TextField } from "@repo/ui/web/field";
 import { FOCUS_CLASS } from "@repo/ui/web/focus";
 import { IconButton } from "@repo/ui/web/icon-button";
 import { Picker, type PickerOption } from "../ui/picker";
-import { Popover } from "../ui/popover";
+import { Popover } from "@repo/ui/web/popover";
 import { SectionHeader } from "@repo/ui/web/section-header";
 import { ErrorCard } from "@repo/ui/web/error-card";
 import { Skeleton, SkeletonLine } from "@repo/ui/web/skeleton";

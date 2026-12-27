@@ -26,7 +26,7 @@ vi.mock("@radix-ui/react-popover", async (importOriginal) => {
   return { ...actual, Content };
 });
 
-const { Popover } = await import("./popover");
+const { Popover } = await import("@repo/ui/web/popover");
 
 describe("a popover's place", () => {
   it("stays inside the window when what opened it scrolls away", async () => {
@@ -53,6 +53,7 @@ describe("a popover's place", () => {
       "[data-radix-popper-content-wrapper] > *",
     );
     expect(panel?.className).toContain("fr:overscroll-contain");
+    expect(panel).toHaveClass("ui-float-panel");
   });
 });
 

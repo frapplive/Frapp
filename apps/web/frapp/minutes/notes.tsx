@@ -65,7 +65,7 @@ export function RecordingNotes({
             ) : undefined,
             menu: menu?.map(({ icon, ...entry }) => ({
               ...entry,
-              icon: <Symbol name={icon} />,
+              icon: icon,
             })),
           }),
         )}

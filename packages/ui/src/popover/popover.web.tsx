@@ -1,47 +1,16 @@
 "use client";
 
 import * as RadixPopover from "@radix-ui/react-popover";
-import { useMemo, useRef, type KeyboardEvent, type ReactNode } from "react";
 import { type SheetCloseHow, SheetRecord } from "@repo/hooks/sheet-record";
 import { float } from "@repo/theme/tokens";
-import { cn } from "./cn";
-import { useFloatLayerClass, useLayerHost } from "@repo/ui/web/layer";
-import { OnPlateProvider } from "@repo/ui/web/stands-on";
-
-/**
- * A popover: a small solid panel that floats under the button that opened
- * it, for a quick list or a few settings (the filters, a date's month,
- * Repeats). Solid, with the float shadow, never glass (Paul, 2026-12-01).
- * Its layer is not in the surface: a float opened inside a dialog draws above
- * it (`useFloatLayerClass`).
- *
- * It holds focus while it is open (`frapp-ui.md` rule 7): Tab and Shift+Tab
- * go round its controls and never leave it, and where it has none to Tab to
- * (a short picker's list, a sentence) Tab does nothing. Escape or a click
- * outside closes it. Escape gives focus back to its button, as does a
- * close its owner makes (a `Picker`'s pick); a click outside leaves focus
- * where the click put it, and an anchored popover says where focus goes
- * (`onCloseAutoFocus`). It carries no title and no Cancel.
- * It is not a side card and not a dialog: a record or a form opens its own
- * page or pane.
- */
-export const FLOAT_SURFACE_CLASS =
-  "fr:rounded-group fr:border fr:border-lift-on-page-edge fr:bg-lift-on-page fr:font-sans fr:text-label fr:text-text fr:shadow-lift-on-page fr:outline-none";
-
-/**
- * A float never runs past the window: it is no taller than the room Radix
- * measures between its trigger and the window's edge (less `float.edge`),
- * and scrolls past that. A popover whose list can give way (the finder)
- * shrinks its list first, so its search and Done stay in view (2026-12-17:
- * a long finder opened above its chip ran off the window's top). Its own
- * scroll stops at its ends rather than carrying on into the page under it.
- */
-export const FLOAT_ROOM_CLASS =
-  "fr:max-h-float-room fr:overflow-y-auto fr:overscroll-contain";
-
-/** How a floating layer arrives: a short fade, cut for reduced motion. */
-export const FLOAT_ENTER_CLASS =
-  "fr:transition-opacity fr:duration-micro fr:starting:opacity-hidden fr:motion-reduce:transition-none";
+import { useMemo, useRef, type KeyboardEvent, type ReactNode } from "react";
+import {
+  FLOAT_ENTER_CLASS,
+  FLOAT_ROOM_CLASS,
+  floatPanelClass,
+} from "../float/float.web";
+import { useFloatLayerClass, useLayerHost } from "../layer/layer.web";
+import { OnPlateProvider } from "../stands-on/stands-on";
 
 /** What Tab can land on. */
 const TAB_STOPS =
@@ -102,6 +71,9 @@ function holdTab(event: KeyboardEvent<HTMLDivElement>) {
   (event.shiftKey ? stops.at(-1) : stops[0])?.focus();
 }
 
+/** The boards' inset. */
+const PADDED_CLASS = "fr:gap-3 fr:px-4 fr:pt-3.5 fr:pb-4";
+
 const POPOVER_WIDTH_CLASSES = {
   /** As wide as what is in it. */
   content: "",
@@ -110,6 +82,23 @@ const POPOVER_WIDTH_CLASSES = {
   memberCard: "fr:w-member-card fr:max-w-float-room-across",
 } as const;
 
+/**
+ * A popover: a small solid panel that floats under the button that opened
+ * it, for a quick list or a few settings (the filters, a date's month,
+ * Repeats). Solid, with the float shadow, never glass (Paul, 2026-12-01).
+ * Its layer is not in the surface: a float opened inside a dialog draws above
+ * it (`useFloatLayerClass`).
+ *
+ * It holds focus while it is open (`frapp-ui.md` rule 7): Tab and Shift+Tab
+ * go round its controls and never leave it, and where it has none to Tab to
+ * (a short picker's list, a sentence) Tab does nothing. Escape or a click
+ * outside closes it. Escape gives focus back to its button, as does a
+ * close its owner makes (a `Picker`'s pick); a click outside leaves focus
+ * where the click put it, and an anchored popover says where focus goes
+ * (`onCloseAutoFocus`). It carries no title and no Cancel.
+ * It is not a side card and not a dialog: a record or a form opens its own
+ * page or pane.
+ */
 export function Popover({
   trigger,
   anchor,
@@ -224,14 +213,15 @@ export function Popover({
             if (!event.defaultPrevented) closeHowRef.current = "back";
           }}
           onKeyDown={holdTab}
-          className={cn(
-            FLOAT_SURFACE_CLASS,
-            layerClass,
-            FLOAT_ENTER_CLASS,
-            FLOAT_ROOM_CLASS,
-            POPOVER_WIDTH_CLASSES[width],
-            padded && "fr:flex fr:flex-col fr:gap-3 fr:px-4 fr:pt-3.5 fr:pb-4",
-            className,
+          className={floatPanelClass(
+            [
+              layerClass,
+              FLOAT_ENTER_CLASS,
+              FLOAT_ROOM_CLASS,
+              POPOVER_WIDTH_CLASSES[width],
+              padded ? PADDED_CLASS : "",
+              className,
+            ].join(" "),
           )}
         >
           <SheetRecord

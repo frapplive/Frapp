@@ -19,7 +19,7 @@ import { webJoinUrl } from "@/lib/onboarding/chapter-wizard/invite-link";
 import { Button } from "@repo/ui/phone/button";
 import { Dialog } from "../ui/dialog";
 import { EmptyPlace } from "@repo/ui/phone/empty-place";
-import { type MenuEntry, MoreMenu } from "../ui/menu";
+import { type MenuEntry, MoreMenu } from "@repo/ui/phone/menu";
 import { Group, Row } from "../ui/row";
 import { SectionHeader } from "@repo/ui/phone/section-header";
 import { ErrorCard } from "@repo/ui/phone/error-card";

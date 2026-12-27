@@ -8,7 +8,7 @@ import {
 } from "@repo/hooks/event-head-edit";
 import { Button } from "@repo/ui/web/button";
 import { InPlaceReader } from "../ui/in-place";
-import { Popover } from "../ui/popover";
+import { Popover } from "@repo/ui/web/popover";
 import { EventWhenControls } from "./event-when";
 
 export type EventHeadEditing = ReturnType<typeof useEventHeadEdit>;

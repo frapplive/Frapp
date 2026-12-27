@@ -39,7 +39,7 @@ import { IconButton } from "@repo/ui/phone/icon-button";
 import { Chip } from "@repo/ui/phone/chip";
 import { CopyButton } from "../ui/copy-button";
 import { useFailureToast } from "../ui/failure-toast";
-import { MoreMenu, type MenuEntry } from "../ui/menu";
+import { MoreMenu, type MenuEntry } from "@repo/ui/phone/menu";
 import { useUi } from "@repo/ui/phone/around";
 import { touchReach } from "@repo/ui/phone/touch";
 import { AskAnswerCards, AskEndedCard, AskProposalCard } from "./ask-card";

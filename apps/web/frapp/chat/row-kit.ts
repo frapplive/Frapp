@@ -5,7 +5,7 @@ import type { FormPageView } from "@repo/chat-core/forms";
 import type { ChatMessage, ReactionState } from "@repo/chat-core/types";
 import type { ChannelMeetingEvent } from "@repo/hooks/channel-meeting";
 import type { ReplyQuotes } from "@repo/hooks/reply-quotes";
-import type { MenuEntry } from "../ui/menu";
+import type { MenuEntry } from "@repo/ui/web/menu";
 import type { Flair } from "./flair";
 import type { ForwardedFacts } from "./forwarded-card";
 

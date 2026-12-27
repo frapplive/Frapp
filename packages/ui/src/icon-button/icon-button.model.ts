@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import type { ReactElement } from "react";
 import type { ControlSize } from "../control-size/control-size";
 import type { SymbolName } from "../symbol/symbol.model";
 
@@ -27,8 +27,11 @@ export type IconButtonProps = {
   symbol?: SymbolName;
   /** The symbol is filled in: the answer that was given. */
   given?: boolean;
-  /** In the symbol's place, an emoji; or over its corner, a dot. */
-  children?: ReactNode;
+  /**
+   * In the symbol's place, an emoji; or over its corner, a dot. Never bare
+   * words, which a symbol's name passed here by mistake would be drawn as.
+   */
+  children?: ReactElement | false | null;
   /**
    * What it does and to what: "Close", "More for Calendar". It is its name to
    * a screen reader, which hears it whole, so a list's buttons stay apart.

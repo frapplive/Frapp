@@ -20,7 +20,7 @@ import {
 } from "@repo/validation";
 import { webAppOrigin } from "@/lib/onboarding/chapter-wizard/invite-link";
 import { copyText } from "../ui/copy";
-import type { MenuEntry } from "../ui/menu";
+import type { MenuEntry } from "@repo/ui/phone/menu";
 import type { SymbolName } from "@repo/ui/phone/symbol";
 import { errorToast, tellAs } from "../ui/toast";
 import { albumPath, channelDetailsPath } from "../shell/places";

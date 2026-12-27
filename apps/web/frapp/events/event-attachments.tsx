@@ -38,14 +38,14 @@ import { Dialog, DialogCancel } from "../ui/dialog";
 import { FactSymbol } from "@repo/ui/web/word-mark";
 import { Field, TextField } from "@repo/ui/web/field";
 import { FOCUS_CLASS } from "@repo/ui/web/focus";
-import { MoreMenu, type MenuEntry } from "../ui/menu";
-import { Popover } from "../ui/popover";
+import { MoreMenu, type MenuEntry } from "@repo/ui/web/menu";
+import { Popover } from "@repo/ui/web/popover";
 import { pressAttributes } from "@repo/ui/web/press-name";
 import { Group, Row } from "../ui/row";
 import { SectionHeader } from "@repo/ui/web/section-header";
 import { LinkButton } from "@repo/ui/web/link-button";
 import { Spinner } from "@repo/ui/web/spinner";
-import { Symbol } from "@repo/ui/web/symbol";
+import { Symbol, type SymbolName } from "@repo/ui/web/symbol";
 import { errorToast, toast } from "../ui/toast";
 import { AttachPanel } from "./attach-panel";
 import { AttachmentLead } from "./attachment-lead";
@@ -53,13 +53,13 @@ import { useSendEventFile, type EventFile } from "./send-event-file";
 
 type Ready = Extract<EventPage, { status: "ready" }>;
 
-const ACTION_ICONS: Record<AttachmentAction, ReactNode> = {
-  download: <Symbol name="download" />,
-  "send-in-chat": <Symbol name="message" />,
-  "copy-link": <Symbol name="link" />,
-  details: <Symbol name="details" />,
-  rename: <Symbol name="edit" />,
-  remove: <Symbol name="close" />,
+const ACTION_ICONS: Record<AttachmentAction, SymbolName> = {
+  download: "download",
+  "send-in-chat": "message",
+  "copy-link": "link",
+  details: "details",
+  rename: "edit",
+  remove: "close",
 };
 
 const SAY = {

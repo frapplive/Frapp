@@ -115,10 +115,17 @@ import { Symbol } from "@repo/ui/web/symbol";
 import { Viewer, ViewerClose } from "../ui/viewer";
 import { CopyButton } from "../ui/copy-button";
 import { IconButton, IconLink } from "@repo/ui/web/icon-button";
-import { ContextMenu, Menu, MoreMenu, type MenuEntry } from "../ui/menu";
+import { ContextMenu, Menu, MoreMenu, type MenuEntry } from "@repo/ui/web/menu";
+import { floatPanelClass } from "@repo/ui/web/float";
+import {
+  MenuHeading,
+  MenuLine,
+  menuRowClass,
+  MenuRowBody,
+} from "@repo/ui/web/menu-row";
 import { FilterButton, NewButton, PaneHeader } from "../ui/pane-header";
 import { ActiveFilterChips, FilterRowsBody } from "../ui/active-filter-chips";
-import { Popover } from "../ui/popover";
+import { Popover } from "@repo/ui/web/popover";
 import { Group, RadioGroup, RadioPicture, RadioRow, Row } from "../ui/row";
 import { SectionHeader } from "@repo/ui/web/section-header";
 import { LinkButton } from "@repo/ui/web/link-button";
@@ -142,6 +149,7 @@ import {
 } from "@repo/ui/web/skeleton";
 import { ProgressBar } from "@repo/ui/web/progress";
 import { lockedStates } from "@repo/ui/states/locked";
+import { menuRowStates } from "@repo/ui/states/menu-row";
 import { wordMarkStates } from "@repo/ui/states/word-mark";
 import { StatusSymbol, WordMark } from "@repo/ui/web/word-mark";
 import { StatusGlyph } from "@repo/ui/web/status";
@@ -532,7 +540,7 @@ function CornerButton() {
 }
 
 const ticketMenu: MenuEntry[] = [
-  { label: "Edit", icon: <Symbol name="edit" />, onSelect: noop },
+  { label: "Edit", icon: "edit", onSelect: noop },
 ];
 
 /** An event opened: its ticket, in every state. */
@@ -964,25 +972,25 @@ function useFileMenu(): {
 } {
   const [deleting, setDeleting] = useState<string | null>(null);
   const entriesFor = (name: string): MenuEntry[] => [
-    { label: "Open", icon: <Symbol name="expandPane" />, onSelect: noop },
-    { label: "Download", icon: <Symbol name="download" />, onSelect: noop },
+    { label: "Open", icon: "expandPane", onSelect: noop },
+    { label: "Download", icon: "download", onSelect: noop },
     {
       label: "Copy link",
-      icon: <Symbol name="link" />,
+      icon: "link",
       onSelect: () => toast({ line: "Link copied" }),
     },
     "separator",
-    { label: "Rename", icon: <Symbol name="edit" />, onSelect: noop },
+    { label: "Rename", icon: "edit", onSelect: noop },
     {
       label: "Pin for the chapter",
-      icon: <Symbol name="pin" />,
+      icon: "pin",
       onSelect: noop,
     },
-    { label: "Who can see", icon: <Symbol name="people" />, onSelect: noop },
+    { label: "Who can see", icon: "people", onSelect: noop },
     "separator",
     {
       label: "Delete",
-      icon: <Symbol name="delete" />,
+      icon: "delete",
       danger: true,
       onSelect: () => setDeleting(name),
     },
@@ -1188,14 +1196,14 @@ function Sortables() {
     menu: [
       {
         label: "Indent",
-        icon: <Symbol name="indent" />,
+        icon: "indent",
         onSelect: () => setNested((keys) => [...keys, row.key]),
         disabled: index === 0 || nested.includes(row.key),
       },
       "separator",
       {
         label: "Remove",
-        icon: <Symbol name="delete" />,
+        icon: "delete",
         danger: true,
         onSelect: () =>
           setRows((current) =>
@@ -1529,38 +1537,55 @@ function Menus() {
   const sortEntries: MenuEntry[] = [
     {
       label: "Name",
-      icon: <Symbol name="people" />,
+      icon: "people",
       checked: sort === "name",
       onSelect: () => setSort("name"),
     },
     {
       label: "Newest first",
-      icon: <Symbol name="calendar" />,
+      icon: "calendar",
       checked: sort === "new",
       onSelect: () => setSort("new"),
     },
     "separator",
     {
       label: "Open in Google Drive",
-      icon: <Symbol name="folder" />,
-      trailing: <Symbol name="opens" />,
+      icon: "folder",
+      opens: true,
       onSelect: noop,
     },
     {
       label: "Copy link",
-      icon: <Symbol name="link" />,
+      icon: "link",
       detail: "Anyone in Northfield can open it",
       onSelect: noop,
     },
     {
       label: "Move",
-      icon: <Symbol name="folder" />,
+      icon: "folder",
       disabled: true,
       onSelect: noop,
     },
   ];
   return (
     <Samples>
+      <Sample label="Every way a menu's row reads, its line and its heading">
+        <div
+          className={floatPanelClass("fr:w-popover", { holds: "rows" })}
+          aria-hidden="true"
+        >
+          <MenuHeading>Heading</MenuHeading>
+          {Object.entries(menuRowStates).map(([state, { props }]) => (
+            <div key={state} className={menuRowClass(props)}>
+              <MenuRowBody {...props} />
+            </div>
+          ))}
+          <MenuLine />
+          <div className={menuRowClass({ picked: true })}>
+            <MenuRowBody icon="people" label="Ticked in a list" checked />
+          </div>
+        </div>
+      </Sample>
       <Sample label="MoreMenu: the ... of a row or a header. Most used first, three groups at most, Delete red, last and confirmed.">
         <MoreMenu
           label={moreLabel("Spring budget")}
@@ -2017,10 +2042,10 @@ function Headers() {
   const more: MenuEntry[] = [
     {
       label: "Subscribe in another calendar",
-      icon: <Symbol name="calendar" />,
+      icon: "calendar",
       onSelect: noop,
     },
-    { label: "Event types", icon: <Symbol name="edit" />, onSelect: noop },
+    { label: "Event types", icon: "edit", onSelect: noop },
   ];
   const frameClass =
     "fr:overflow-hidden fr:rounded-group fr:border fr:border-line fr:bg-pane";

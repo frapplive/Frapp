@@ -25,7 +25,7 @@ import { EmptyPlace } from "@repo/ui/web/empty-place";
 import { Face } from "@repo/ui/web/face";
 import { HoverWord } from "@repo/ui/web/hover-word";
 import { IconButton } from "@repo/ui/web/icon-button";
-import { MoreMenu, type MenuEntry } from "../ui/menu";
+import { MoreMenu, type MenuEntry } from "@repo/ui/web/menu";
 import { Pane, paneEdgeClass } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
 import { ErrorCard } from "@repo/ui/web/error-card";
@@ -198,12 +198,12 @@ function PinnedMessage({
   const entries: MenuEntry[] = [
     {
       label: SIDE_PANE_WORDS.goToMessage,
-      icon: <Symbol name="goTo" />,
+      icon: "goTo",
       onSelect: () => onGo(message.id),
     },
     {
       label: MESSAGE_MENU_WORDS.unpin,
-      icon: <Symbol name="unpin" />,
+      icon: "unpin",
       onSelect: () => onUnpin(message.id),
     },
   ];

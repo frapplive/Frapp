@@ -15,7 +15,7 @@ import {
   FOCUS_ON_PAPER_CLASS,
 } from "@repo/ui/web/focus";
 import { HoverWord } from "@repo/ui/web/hover-word";
-import { ContextMenu, type MenuEntries, MoreMenu } from "./menu";
+import { ContextMenu, type MenuEntries, MoreMenu } from "@repo/ui/web/menu";
 import { PAPER_CLASS, PAPER_CURRENT_CLASS } from "./paper";
 import { pressAttributes } from "@repo/ui/web/press-name";
 import { Symbol, type SymbolName } from "@repo/ui/web/symbol";

@@ -73,8 +73,8 @@ import { Button } from "@repo/ui/phone/button";
 import { copyText as copyToClipboard } from "../ui/copy";
 import { copyImage } from "../ui/copy-image";
 import { Dialog } from "../ui/dialog";
-import type { Box } from "../ui/beside";
-import type { MenuEntry } from "../ui/menu-rows";
+import type { Box } from "@repo/ui/phone/popover";
+import type { MenuEntry } from "@repo/ui/phone/menu";
 import {
   errorToast,
   tellAs,

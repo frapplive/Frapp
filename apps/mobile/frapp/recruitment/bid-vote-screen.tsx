@@ -23,7 +23,7 @@ import { Button } from "@repo/ui/phone/button";
 import { Dialog } from "../ui/dialog";
 import { AtInset } from "@repo/ui/phone/edge";
 import { Header } from "../ui/header";
-import type { MenuEntry } from "../ui/menu";
+import type { MenuEntry } from "@repo/ui/phone/menu";
 import { Row } from "../ui/row";
 import { useSays } from "@repo/ui/phone/says";
 import { Screen } from "../ui/screen";

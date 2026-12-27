@@ -37,7 +37,7 @@ import {
   OPTION_ROW_CLASS,
   OptionSearch,
 } from "../ui/picker";
-import { Popover } from "../ui/popover";
+import { Popover } from "@repo/ui/web/popover";
 import { Group, Row } from "../ui/row";
 import { SectionHeader } from "@repo/ui/web/section-header";
 import { EmptyLine } from "@repo/ui/web/empty-line";

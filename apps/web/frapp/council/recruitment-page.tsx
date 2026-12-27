@@ -35,7 +35,7 @@ import { useWindowForm } from "../shell/use-window-form";
 import { ActiveFilterChips, FilterRowsBody } from "../ui/active-filter-chips";
 import { Button } from "@repo/ui/web/button";
 import { EmptyPlace, NothingFound } from "@repo/ui/web/empty-place";
-import type { MenuEntry } from "../ui/menu";
+import type { MenuEntry } from "@repo/ui/web/menu";
 import { Pane, PaneBody } from "../ui/pane";
 import { FilterButton, NewButton, PaneHeader } from "../ui/pane-header";
 import { ViewSwitch } from "../ui/segments";
@@ -250,14 +250,14 @@ export function CouncilRecruitmentPage() {
     if (!open) {
       more.push({
         label: COUNCIL_FORM_WORDS.title,
-        icon: <Symbol name="qrCode" />,
+        icon: "qrCode",
         onSelect: openForm,
       });
     }
     if (canDownload && !ended) {
       more.push({
         label: WORDS.download,
-        icon: <Symbol name="download" />,
+        icon: "download",
         onSelect: download,
       });
     }
@@ -265,12 +265,12 @@ export function CouncilRecruitmentPage() {
       more.push(
         {
           label: WORDS.editSeason,
-          icon: <Symbol name="edit" />,
+          icon: "edit",
           onSelect: () => setEditing(season),
         },
         {
           label: WORDS.newSeason,
-          icon: <Symbol name="plus" />,
+          icon: "plus",
           onSelect: newSeason,
         },
       );
@@ -279,12 +279,12 @@ export function CouncilRecruitmentPage() {
   if (allowed && seasons.length > 1) {
     more.push({
       label: WORDS.seasons,
-      icon: <Symbol name="calendar" />,
+      icon: "calendar",
       onSelect: () => undefined,
       submenu: seasons.map((each) => ({
         label: each.term,
         track: "council-recruitment: season",
-        icon: <Symbol name="calendar" />,
+        icon: "calendar",
         checked: each.term === (season?.term ?? term),
         onSelect: () => showSeason(each.term),
       })),

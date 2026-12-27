@@ -39,7 +39,7 @@ import { Symbol } from "@repo/ui/web/symbol";
 import { ConfirmDelete } from "./roles-parts";
 import { Field, TextField } from "@repo/ui/web/field";
 import { IconButton } from "@repo/ui/web/icon-button";
-import { MoreMenu } from "../ui/menu";
+import { MoreMenu } from "@repo/ui/web/menu";
 import { Picker } from "../ui/picker";
 import { Group, Row } from "../ui/row";
 import { LockedValue, ViewOnly } from "@repo/ui/web/locked";
@@ -98,13 +98,13 @@ function LinkTools({
           entries={[
             {
               label: WORDS.form.downloadQr,
-              icon: <Symbol name="download" />,
+              icon: "download",
               onSelect: qr,
             },
             "separator",
             {
               label: WORDS.removeCode,
-              icon: <Symbol name="delete" />,
+              icon: "delete",
               danger: true,
               disabled: onRemove.disabled,
               onSelect: onRemove.run,

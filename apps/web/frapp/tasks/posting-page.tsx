@@ -17,7 +17,7 @@ import type { TaskWho } from "@repo/validation";
 import { WhoFinder } from "../calendar/who-finder";
 import { usePaidWriteHold } from "../chat/chapter-modules";
 import { Button } from "@repo/ui/web/button";
-import { type MenuEntry } from "../ui/menu";
+import { type MenuEntry } from "@repo/ui/web/menu";
 import { RecordBars } from "../ui/record-bars";
 import { PaneHeader } from "../ui/pane-header";
 import { Pane, PaneBody } from "../ui/pane";
@@ -80,7 +80,7 @@ export function PostingPage({
     ? [
         {
           label: POSTING_PAGE_WORDS.takeDown,
-          icon: <Symbol name="delete" />,
+          icon: "delete",
           danger: true,
           disabled: hold.hold !== null,
           onSelect: moves.askTakeDown,

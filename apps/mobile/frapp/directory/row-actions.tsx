@@ -11,7 +11,7 @@ import {
   unblockActionLabel,
 } from "@repo/chat-core/block-copy";
 import { AskFirst, BlockDialog } from "../chat/moderation-sheets";
-import type { MenuEntry } from "../ui/menu";
+import type { MenuEntry } from "@repo/ui/phone/menu";
 import { MemberRolesSheet } from "./member-roles-sheet";
 import { useMessageMember } from "./message-member";
 

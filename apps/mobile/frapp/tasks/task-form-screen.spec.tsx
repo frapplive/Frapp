@@ -199,7 +199,7 @@ import { CONTROL_WORDS, TASK_AUDIENCE_COPY } from "@repo/validation";
 import { EVERYONE_IN_CHAPTER } from "@repo/hooks/task-who-picker";
 import { PickRow } from "@/frapp/calendar/form-rows";
 import { WhenRow } from "@/frapp/calendar/when-row";
-import { Beside } from "@/frapp/ui/beside";
+import { Popover } from "@repo/ui/phone/popover";
 import { Sheet } from "@/frapp/ui/sheet";
 import { forgetCreateDrafts } from "@repo/hooks/create-drafts";
 import { toTaskRow } from "@repo/hooks/task-page";
@@ -302,7 +302,7 @@ describe("New task and Edit on the phone", () => {
       await pressRow(TASK_FORM_LABELS.people);
       expect(sheets()).toHaveLength(0);
       const bubble = tree!.root.find(
-        (node) => node.type === Beside && node.props.at !== null,
+        (node) => node.type === Popover && node.props.at !== null,
       );
       expect(bubble.props.label).toBe(TASK_FORM_LABELS.people);
       // Its list is drawn in the bubble's layer, over the form.
@@ -479,7 +479,7 @@ describe("New task and Edit on the phone", () => {
       await pressRow(leftOut);
       expect(sheets()).toHaveLength(0);
       const bubble = tree!.root.find(
-        (node) => node.type === Beside && node.props.at !== null,
+        (node) => node.type === Popover && node.props.at !== null,
       );
       expect(bubble.props.label).toBe(leftOut);
       await press(addLeftOutNamed("Alumni"));

@@ -38,7 +38,7 @@ import { EmptyPlace } from "@repo/ui/web/empty-place";
 import { Face } from "@repo/ui/web/face";
 import { FOCUS_CLASS } from "@repo/ui/web/focus";
 import { IconButton } from "@repo/ui/web/icon-button";
-import { Popover } from "../ui/popover";
+import { Popover } from "@repo/ui/web/popover";
 import { LinkButton } from "@repo/ui/web/link-button";
 import { ErrorCard } from "@repo/ui/web/error-card";
 import { Skeleton, SkeletonRow } from "@repo/ui/web/skeleton";
@@ -456,7 +456,7 @@ export function Bell({ onNavigate }: { onNavigate: (path: string) => void }) {
       padded={false}
       width="content"
       label={NOTIFICATIONS_WORDS.title}
-      className="fr:flex fr:max-h-dvh fr:w-notifications fr:max-w-float-room-across fr:flex-col fr:overflow-hidden"
+      className="fr:max-h-dvh fr:w-notifications fr:max-w-float-room-across fr:overflow-hidden"
       trigger={
         <IconButton
           track="bell: bell name"

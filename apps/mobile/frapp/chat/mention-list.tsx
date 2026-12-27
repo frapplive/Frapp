@@ -17,7 +17,7 @@ import {
 import { FrappIntelligenceMark } from "../ask/wordmark";
 import { color, size, space, text } from "@repo/theme/phone";
 import { Face } from "@repo/ui/phone/face";
-import { menuParts } from "../ui/menu-rows";
+import { MenuLine, menuRow } from "@repo/ui/phone/menu-row";
 import { Symbol, type SymbolName } from "@repo/ui/phone/symbol";
 import {
   isRecordRow,
@@ -31,7 +31,7 @@ import {
  * at the top of the composer's bar, over the words: each person's face, name and title, a line, then each role's
  * symbol, name and how many it reaches; or the events, tasks and documents
  * `+` links, each with its symbol and its quiet fact, in the menu's own rows
- * (`menuParts`), so it reads as the plus's twin. It draws no surface: it
+ * (`menuRow`), so it reads as the plus's twin. It draws no surface: it
  * stands in the bar's glass, or in the card its form gives it.
  *
  * A tap picks. The keyboard stays up: the first tap picks rather than only
@@ -74,8 +74,9 @@ export function MentionList({
             row.kind === "role" && after !== undefined && after.kind !== "role";
           return (
             <View key={mentionRowKey(row)}>
-              {divide ? <View style={menuParts.line} /> : null}
+              {divide ? <MenuLine /> : null}
               <Pressable
+                {...menuRow()}
                 testID={`mention-row-${mentionRowKey(row)}`}
                 accessibilityRole="button"
                 accessibilityLabel={
@@ -84,10 +85,6 @@ export function MentionList({
                     : undefined
                 }
                 onPress={() => onPick(row)}
-                style={({ pressed }) => [
-                  menuParts.row,
-                  pressed && menuParts.rowHeld,
-                ]}
               >
                 <RowBody row={row} mentions={mentions} />
               </Pressable>

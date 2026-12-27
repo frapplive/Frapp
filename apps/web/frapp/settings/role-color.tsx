@@ -19,7 +19,7 @@ import { cn } from "../ui/cn";
 import { Field, TextField } from "@repo/ui/web/field";
 import { FOCUS_CLASS } from "@repo/ui/web/focus";
 import { PickerPill } from "../ui/picker";
-import { Popover } from "../ui/popover";
+import { Popover } from "@repo/ui/web/popover";
 import { Symbol } from "@repo/ui/web/symbol";
 import { ColorDot } from "./roles-parts";
 

@@ -13,7 +13,7 @@ import {
   filtersOn as filtersOnWords,
 } from "@repo/validation";
 import { color, opacity, radius, size, space, text } from "@repo/theme/phone";
-import { Beside, type Box, openBeside } from "./beside";
+import { Popover, type Box, openBeside } from "@repo/ui/phone/popover";
 import { FilterSheet, type PageFilter } from "./filter-sheet";
 import { PickerList, type PickerOption } from "./picker";
 import { emojiText } from "@repo/ui/phone/emoji";
@@ -171,7 +171,7 @@ export function ViewWord<T extends string>({
         open={at !== null || filtering}
         onPress={() => (picks ? openBeside(word.current, setAt) : openFilter())}
       />
-      <Beside at={at} label={label} onClose={close} align="start">
+      <Popover at={at} label={label} onClose={close} align="start">
         <PickerList
           beside
           label={label}
@@ -204,7 +204,7 @@ export function ViewWord<T extends string>({
             <Symbol name="filter" size="small" tint={color.textMuted} />
           </Pressable>
         ) : null}
-      </Beside>
+      </Popover>
       {filter ? (
         <FilterSheet
           filter={filter}

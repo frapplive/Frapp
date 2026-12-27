@@ -44,7 +44,7 @@ vi.mock("../ui/toast", async (importOriginal) => {
     },
   };
 });
-import { MoreMenu, type MenuEntry } from "../ui/menu";
+import { MoreMenu, type MenuEntry } from "@repo/ui/web/menu";
 import { PaneHeader } from "../ui/pane-header";
 import { Composer } from "./composer";
 import type { ComposerCreate } from "./composer-plus";

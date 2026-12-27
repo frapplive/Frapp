@@ -124,12 +124,11 @@ export function MinutesEditorPage({ meetingId }: { meetingId: string }) {
             <div className="fr:flex fr:items-center fr:gap-2">
               {lone ? (
                 <IconButton
+                  symbol={lone.icon}
                   track="minutes-editor: lone label"
                   label={lone.label}
                   onClick={lone.onSelect}
-                >
-                  {lone.icon}
-                </IconButton>
+                />
               ) : null}
               <HeaderActions
                 editor={ready}

@@ -15,10 +15,10 @@ import { CONTROL_WORDS, MESSAGE_WORDS } from "@repo/validation";
 import { cn } from "./cn";
 import { FOCUS_CLASS, REACH_CLASS } from "@repo/ui/web/focus";
 import { IconButton } from "@repo/ui/web/icon-button";
-import { MoreMenu, type MenuEntry } from "./menu";
+import { MoreMenu, type MenuEntry } from "@repo/ui/web/menu";
 import { PlayMark } from "./play-mark";
-import { FLOAT_SURFACE_CLASS } from "./popover";
-import { Symbol } from "@repo/ui/web/symbol";
+import { floatPanelClass } from "@repo/ui/web/float";
+import { Symbol, type SymbolName } from "@repo/ui/web/symbol";
 import { Viewer, ViewerClose } from "./viewer";
 
 /** One photo or video a media viewer steps through. */
@@ -36,7 +36,7 @@ export type MediaItem = {
 /** A row of the viewer's "...": the photo's own actions, past its top bar. */
 export type MediaAction = {
   label: string;
-  icon: ReactNode;
+  icon: SymbolName;
   /**
    * Run once the viewer has closed and given the focus back, so a row that
    * moves the focus on (Reply, to the composer) has the last word.
@@ -628,10 +628,11 @@ export function MediaViewer({
             {zoomed ? (
               <div
                 data-viewer-chrome
-                className={cn(
-                  FLOAT_SURFACE_CLASS,
-                  "fr:absolute fr:bottom-4 fr:left-1/2 fr:flex fr:-translate-x-1/2 fr:gap-1 fr:p-1",
-                  chromeClass,
+                className={floatPanelClass(
+                  cn(
+                    "fr:absolute fr:bottom-4 fr:left-1/2 fr:-translate-x-1/2 fr:flex-row fr:gap-1 fr:p-1",
+                    chromeClass,
+                  ),
                 )}
               >
                 <IconButton

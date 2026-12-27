@@ -16,15 +16,15 @@ import { cn } from "../ui/cn";
 import { DateField } from "../ui/date-field";
 import { TextField } from "@repo/ui/web/field";
 import { FOCUS_CLASS } from "@repo/ui/web/focus";
-import { MENU_SEPARATOR_CLASS } from "../ui/menu";
+import { MenuLine, MenuRowBody, menuRowClass } from "@repo/ui/web/menu-row";
 import { PickerPill } from "../ui/picker";
-import { Popover } from "../ui/popover";
+import { Popover } from "@repo/ui/web/popover";
 import { pressAttributes } from "@repo/ui/web/press-name";
 import { LinkButton } from "@repo/ui/web/link-button";
 import { EmptyLine } from "@repo/ui/web/empty-line";
 import { ErrorCard } from "@repo/ui/web/error-card";
 import { Skeleton, SkeletonRow } from "@repo/ui/web/skeleton";
-import { Symbol } from "@repo/ui/web/symbol";
+import { Symbol, type SymbolName } from "@repo/ui/web/symbol";
 import { TimeField } from "../ui/time-field";
 import { errorToast, toast } from "../ui/toast";
 
@@ -120,7 +120,7 @@ function PickStep({ link }: { link: LinkMinutes }) {
             <li key={row.eventId}>
               <PickLine
                 track="link-minutes: meeting"
-                symbol={<Symbol name="calendar" />}
+                icon="calendar"
                 disabled={link.linking}
                 onPress={() => link.pick(row)}
                 title={row.name}
@@ -141,10 +141,10 @@ function PickStep({ link }: { link: LinkMinutes }) {
       ) : null}
       {link.toAdd ? (
         <>
-          <div aria-hidden="true" className={MENU_SEPARATOR_CLASS} />
+          <MenuLine />
           <PickLine
             track="link-minutes: add"
-            symbol={<Symbol name="plus" />}
+            icon="plus"
             disabled={link.linking}
             onPress={link.toAdd}
             title={C.add}
@@ -156,14 +156,14 @@ function PickStep({ link }: { link: LinkMinutes }) {
 }
 
 function PickLine({
-  symbol,
+  icon,
   title,
   detail,
   disabled,
   onPress,
   track,
 }: {
-  symbol: ReactNode;
+  icon: SymbolName;
   title: string;
   detail?: string;
   disabled: boolean;
@@ -179,24 +179,17 @@ function PickLine({
       onClick={() => {
         if (!disabled) onPress();
       }}
-      className={cn(
-        "fr:flex fr:min-h-menu-row fr:w-full fr:cursor-pointer fr:items-center fr:gap-2.5 fr:rounded-tile fr:border-0 fr:bg-transparent fr:px-2.5 fr:py-1.5 fr:text-left fr:text-text fr:hover:bg-fill-hover fr:active:bg-fill-active fr:aria-disabled:cursor-default fr:aria-disabled:opacity-disabled",
-        FOCUS_CLASS,
+      className={menuRowClass(
+        { disabled, hovers: true },
+        "fr:w-full fr:text-left",
       )}
     >
-      <span className="fr:grid fr:size-icon fr:shrink-0 fr:place-items-center fr:text-text-muted fr:[&>svg]:size-icon">
-        {symbol}
-      </span>
-      <span className="fr:flex fr:min-w-0 fr:flex-1 fr:flex-col">
-        <span className="fr:truncate fr:text-label fr:font-medium">
-          {title}
-        </span>
-        {detail ? (
-          <span className="fr:truncate fr:text-meta fr:text-text-muted">
-            {detail}
-          </span>
-        ) : null}
-      </span>
+      <MenuRowBody
+        icon={icon}
+        label={title}
+        detail={detail}
+        disabled={disabled}
+      />
     </button>
   );
 }

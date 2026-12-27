@@ -49,7 +49,7 @@ import { StatusSymbol } from "@repo/ui/phone/word-mark";
 import { Symbol } from "@repo/ui/phone/symbol";
 import { tellAs } from "../ui/toast";
 import { ReasonSheet } from "../tasks/task-sheets";
-import type { MenuEntry } from "../ui/menu";
+import type { MenuEntry } from "@repo/ui/phone/menu";
 
 /**
  * The tools of Settings › Chapter › Points and hours on the phone (3F9,

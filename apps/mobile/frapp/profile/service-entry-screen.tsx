@@ -32,7 +32,7 @@ import { Dialog } from "../ui/dialog";
 import { AtInset } from "@repo/ui/phone/edge";
 import { Face } from "@repo/ui/phone/face";
 import { Header } from "../ui/header";
-import { type MenuEntry } from "../ui/menu";
+import { type MenuEntry } from "@repo/ui/phone/menu";
 import { Plate, PlateRow } from "../ui/plate";
 import { Screen } from "../ui/screen";
 import { EmptyLine } from "@repo/ui/phone/empty-line";

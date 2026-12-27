@@ -24,7 +24,7 @@ import { AtInset } from "@repo/ui/phone/edge";
 import { Face } from "@repo/ui/phone/face";
 import { Header } from "../ui/header";
 import { LockMark } from "@repo/ui/phone/word-mark";
-import { Menu, useMenu } from "../ui/menu";
+import { Menu, useMenu } from "@repo/ui/phone/menu";
 import { NumberField } from "@repo/ui/phone/number-field";
 import { PaperField } from "@repo/ui/phone/paper-field";
 import { Picker } from "../ui/picker";

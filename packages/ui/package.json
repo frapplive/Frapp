@@ -22,13 +22,17 @@
     "looks:write": "UPDATE_LOOKS=1 vitest run src/look/written.spec.ts"
   },
   "dependencies": {
+    "@radix-ui/react-context-menu": "^2.5.1",
+    "@radix-ui/react-dropdown-menu": "^2.3.1",
+    "@radix-ui/react-popover": "^1.4.1",
     "@radix-ui/react-tooltip": "^1.5.1",
     "@repo/chat-core": "*",
     "@repo/hooks": "*",
     "@repo/observability": "*",
     "@repo/theme": "*",
     "@repo/validation": "*",
-    "react": "19.2.3"
+    "react": "19.2.3",
+    "react-dom": "19.2.3"
   },
   "peerDependencies": {
     "expo-blur": "*",

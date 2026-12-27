@@ -7,7 +7,7 @@ import { moreLabel } from "@repo/validation";
 import { cn } from "./cn";
 import { EmojiText } from "@repo/ui/web/emoji";
 import { FOCUS_CLASS } from "@repo/ui/web/focus";
-import { ContextMenu, type MenuEntry, MoreMenu } from "./menu";
+import { ContextMenu, type MenuEntry, MoreMenu } from "@repo/ui/web/menu";
 import { PAPER_CLASS } from "./paper";
 import { pressAttributes } from "@repo/ui/web/press-name";
 import { movedToRadio } from "./roving";

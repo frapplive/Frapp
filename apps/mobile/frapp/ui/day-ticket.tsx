@@ -10,7 +10,7 @@ import {
 } from "@repo/theme/phone";
 import { DayTicket } from "@repo/ui/phone/day-ticket";
 import { emojiText } from "@repo/ui/phone/emoji";
-import { type MenuEntry, MoreMenu, useThingMenu } from "./menu";
+import { type MenuEntry, MoreMenu, useThingMenu } from "@repo/ui/phone/menu";
 import { pressTag } from "@repo/ui/phone/press-name";
 import { type CardTake, TakePress } from "./task-card";
 

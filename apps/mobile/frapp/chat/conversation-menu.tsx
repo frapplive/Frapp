@@ -19,7 +19,7 @@ import { CONTROL_WORDS, CONVERSATION_MENU_WORDS } from "@repo/validation";
 import { Button } from "@repo/ui/phone/button";
 import { Dialog } from "../ui/dialog";
 import { Field, TextField } from "@repo/ui/phone/field";
-import type { MenuEntry } from "../ui/menu";
+import type { MenuEntry } from "@repo/ui/phone/menu";
 import { errorToast } from "../ui/toast";
 import { channelPath, membersPath, PLACE_PATHS, TABS } from "../shell/places";
 import { useChannelRowMenus } from "./channel-row-menu";

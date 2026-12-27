@@ -2,8 +2,7 @@
 
 import { START_WORDS, TERMS_PROMPT_COPY } from "@repo/validation";
 import { useLeaveAccount } from "../gate/use-leave-account";
-import type { MenuEntry } from "../ui/menu";
-import { Symbol } from "@repo/ui/web/symbol";
+import type { MenuEntry } from "@repo/ui/web/menu";
 import { errorToast } from "../ui/toast";
 
 /**
@@ -38,13 +37,13 @@ export function useLeaving(email: string | null) {
     {
       label: START_WORDS.signOut,
       detail: email ?? undefined,
-      icon: <Symbol name="leave" />,
+      icon: "leave",
       disabled: busy,
       onSelect: out,
     },
     {
       label: START_WORDS.deleteAccount,
-      icon: <Symbol name="delete" />,
+      icon: "delete",
       danger: true,
       disabled: busy,
       onSelect: askToDelete,

@@ -31,7 +31,7 @@ import { Button } from "@repo/ui/web/button";
 import { cn } from "../ui/cn";
 import { Face } from "@repo/ui/web/face";
 import { SearchField } from "@repo/ui/web/field";
-import { Menu, type MenuEntry } from "../ui/menu";
+import { Menu, type MenuEntry } from "@repo/ui/web/menu";
 import { Group, Row } from "../ui/row";
 import { SectionHeader } from "@repo/ui/web/section-header";
 import { LinkButton } from "@repo/ui/web/link-button";
@@ -44,7 +44,6 @@ import {
   SkeletonRow,
   SkeletonWords,
 } from "@repo/ui/web/skeleton";
-import { Symbol } from "@repo/ui/web/symbol";
 import { tellAs } from "../ui/toast";
 
 const tell = tellAs("take-attendance: line");
@@ -405,14 +404,14 @@ function StudyMarkMenu({
     ...amounts.map((choice): MenuEntry => ({
       label: choice.label,
       track: "Study session: change hours",
-      icon: <Symbol name="time" />,
+      icon: "time",
       checked: choice.checked,
       onSelect: () => give(choice.minutes),
     })),
     ...(amounts.length > 0 ? (["separator"] as const) : []),
     {
       label: STUDY_MARKING_WORDS.notHere,
-      icon: <Symbol name="absent" />,
+      icon: "absent",
       onSelect: () => give(null),
     },
   ];

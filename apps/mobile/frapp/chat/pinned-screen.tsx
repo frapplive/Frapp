@@ -36,7 +36,7 @@ import { emojiText } from "@repo/ui/phone/emoji";
 import { EmptyPlace } from "@repo/ui/phone/empty-place";
 import { Face } from "@repo/ui/phone/face";
 import { Header } from "../ui/header";
-import { type MenuEntry, MoreMenu } from "../ui/menu";
+import { type MenuEntry, MoreMenu } from "@repo/ui/phone/menu";
 import { Screen } from "../ui/screen";
 import { ErrorCard } from "@repo/ui/phone/error-card";
 import { Skeleton, SkeletonRow } from "@repo/ui/phone/skeleton";

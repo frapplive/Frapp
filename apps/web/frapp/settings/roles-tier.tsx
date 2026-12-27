@@ -7,7 +7,7 @@ import { rolesViewState } from "@repo/hooks/roles-view-model";
 import { useTierView } from "@repo/hooks/use-tier-view";
 import { ROLE_TIER_NAME_MAX_LENGTH } from "@repo/validation";
 import { useNetwork } from "@/lib/providers/network-provider";
-import type { MenuEntry } from "../ui/menu";
+import type { MenuEntry } from "@repo/ui/web/menu";
 import { Group, Row } from "../ui/row";
 import { Switch } from "@repo/ui/web/switch";
 import { Symbol } from "@repo/ui/web/symbol";

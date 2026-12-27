@@ -21,7 +21,7 @@ import {
 import { useSelectChapter } from "@/lib/auth/select-chapter";
 import { cn } from "../ui/cn";
 import { FOCUS_CLASS } from "@repo/ui/web/focus";
-import { Menu, type MenuEntry } from "../ui/menu";
+import { Menu, type MenuEntry } from "@repo/ui/web/menu";
 import { Symbol } from "@repo/ui/web/symbol";
 import { errorToast } from "../ui/toast";
 import { ChapterMark } from "./chapter-mark";
@@ -71,20 +71,20 @@ export function chapterMenuEntries({
       label: council
         ? COUNCIL_HOME_COPY.settings
         : SHELL_PLACE_NAMES.chapterSettings,
-      icon: <Symbol name="settings" />,
+      icon: "settings",
       onSelect: onOpenSettings,
     });
   }
   if (others.length > 0) {
     entries.push({
       label: SHELL_WORDS.switchChapter,
-      icon: <Symbol name="switchChapter" />,
+      icon: "switchChapter",
       onSelect: () => undefined,
       submenu: others.map((chapter) => ({
         label: chapter.name,
         track: "chapter-button: chapter name",
         detail: chapter.university ?? undefined,
-        icon: <ChapterMark name={chapter.name} className="fr:size-icon" />,
+        mark: <ChapterMark name={chapter.name} className="fr:size-icon" />,
         onSelect: () => onSwitch(chapter.id),
       })),
     });
@@ -93,7 +93,7 @@ export function chapterMenuEntries({
     if (entries.length > 0) entries.push("separator");
     entries.push({
       label: START_WORDS.startCouncil,
-      icon: <Symbol name="council" />,
+      icon: "council",
       onSelect: onStartCouncil,
     });
   }

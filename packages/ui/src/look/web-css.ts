@@ -96,7 +96,7 @@ const DECLARE: {
     `border-top-right-radius: ${token("radius", value)}`,
   borderBottomRightRadius: (value) =>
     `border-bottom-right-radius: ${token("radius", value)}`,
-  shadow: (value) => `box-shadow: ${token("shadow", value)}`,
+  shadow: (value) => `box-shadow: ${token("shadow", value.replace(".", "-"))}`,
   opacity: (value) => `opacity: ${token("opacity", value)}`,
   overflow: (value) => `overflow: ${value}`,
   text: type,
@@ -154,6 +154,8 @@ const ANSWERS = ':not(:disabled, [aria-disabled="true"])';
 /** The browser's own word for each state a control is in while it is used. */
 const WHILE: Record<Live, string> = {
   hover: `:hover${ANSWERS}`,
+  // The one row a list points at, by the pointer or the arrow keys.
+  lit: ':is([data-highlighted], [data-selected="true"])',
   press: `:active${ANSWERS}`,
   // Typed in: itself, or the field inside it.
   focus: ":focus-within",

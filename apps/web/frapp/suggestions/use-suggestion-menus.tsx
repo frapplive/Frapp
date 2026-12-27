@@ -1,6 +1,5 @@
 "use client";
 
-import type { ReactNode } from "react";
 import type { SuggestionAction } from "@repo/hooks/suggestions-board";
 import {
   useSuggestionActions,
@@ -10,29 +9,29 @@ import type { SuggestionCard, SuggestionComment } from "@repo/validation";
 import { AskFirst } from "../chat/moderation-dialogs";
 import { ReportForm } from "../chat/report-dialog";
 import { copyText } from "../ui/copy";
-import type { MenuEntry } from "../ui/menu";
-import { Symbol } from "@repo/ui/web/symbol";
+import type { MenuEntry } from "@repo/ui/web/menu";
+import type { SymbolName } from "@repo/ui/web/symbol";
 import { tellAs } from "../ui/toast";
 import { MergeDialog } from "./merge-dialog";
 
 /** Each row's symbol, and whether what it opens takes the focus. */
 const LOOKS: Record<
   SuggestionAction,
-  { icon: ReactNode; movesFocus?: boolean }
+  { icon: SymbolName; movesFocus?: boolean }
 > = {
-  edit: { icon: <Symbol name="edit" />, movesFocus: true },
-  copyLink: { icon: <Symbol name="link" /> },
-  copyText: { icon: <Symbol name="copy" /> },
-  building: { icon: <Symbol name="building" /> },
-  built: { icon: <Symbol name="done" /> },
-  reopen: { icon: <Symbol name="undo" /> },
-  merge: { icon: <Symbol name="merge" />, movesFocus: true },
-  issue: { icon: <Symbol name="opens" /> },
-  block: { icon: <Symbol name="block" />, movesFocus: true },
-  report: { icon: <Symbol name="report" />, movesFocus: true },
-  close: { icon: <Symbol name="excused" /> },
-  remove: { icon: <Symbol name="delete" />, movesFocus: true },
-  delete: { icon: <Symbol name="delete" />, movesFocus: true },
+  edit: { icon: "edit", movesFocus: true },
+  copyLink: { icon: "link" },
+  copyText: { icon: "copy" },
+  building: { icon: "building" },
+  built: { icon: "done" },
+  reopen: { icon: "undo" },
+  merge: { icon: "merge", movesFocus: true },
+  issue: { icon: "opens" },
+  block: { icon: "block", movesFocus: true },
+  report: { icon: "report", movesFocus: true },
+  close: { icon: "excused" },
+  remove: { icon: "delete", movesFocus: true },
+  delete: { icon: "delete", movesFocus: true },
 };
 
 const entries = (rows: SuggestionMenuRow[]): MenuEntry[] =>

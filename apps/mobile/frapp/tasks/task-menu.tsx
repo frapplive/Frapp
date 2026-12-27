@@ -15,7 +15,7 @@ import { usePaidWriteHold } from "../chat/chapter-modules";
 import { SendInChatPicker } from "../chat/send-in-chat-picker";
 import { duplicateTaskPath, taskEditPath, taskPath } from "../shell/places";
 import { copyText } from "../ui/copy";
-import type { MenuEntry } from "../ui/menu";
+import type { MenuEntry } from "@repo/ui/phone/menu";
 import type { SymbolName } from "@repo/ui/phone/symbol";
 import { errorToast, tellNoticeAs, toast } from "../ui/toast";
 import { AskMoreTimeSheet, ConfirmStep } from "./task-sheets";

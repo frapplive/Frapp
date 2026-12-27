@@ -31,7 +31,7 @@ import { useChapterModules } from "../chat/chapter-modules";
 import { MemberRolesDialog } from "../directory/member-roles";
 import { FactBars, FactRow, Facts } from "../ui/fact-row";
 import { FOCUS_INSIDE_CLASS } from "@repo/ui/web/focus";
-import { type MenuEntry } from "../ui/menu";
+import { type MenuEntry } from "@repo/ui/web/menu";
 import { Pane, PaneBody } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
 import { pressAttributes } from "@repo/ui/web/press-name";
@@ -52,7 +52,6 @@ import { StatusDialog } from "./status-dialog";
 import { usePointWords } from "@repo/hooks/use-point-words";
 import { useHasOwnProfileDraft } from "@repo/hooks/use-own-profile-form";
 import { pointsTitle } from "@repo/validation";
-import { Symbol } from "@repo/ui/web/symbol";
 
 /**
  * Your own Profile (#9149), opened beside the Directory at `/profile`, where
@@ -220,19 +219,19 @@ export function ProfilePane({
   const settings: MenuEntry[] = [
     {
       label: WORDS.editProfile,
-      icon: <Symbol name="edit" />,
+      icon: "edit",
       onSelect: () => setEditing({ focus: null }),
     },
     {
       label: WORDS.setStatus,
-      icon: <Symbol name="status" />,
+      icon: "status",
       onSelect: () => setAsking("status"),
     },
     ...(pickable.roles.length > 0
       ? [
           {
             label: WORDS.pickRoles,
-            icon: <Symbol name="roles" />,
+            icon: "roles" as const,
             onSelect: () => setAsking("pick"),
           },
         ]

@@ -16,8 +16,8 @@ import { usePaidWriteHold } from "../chat/chapter-modules";
 import { useCalendarMoves } from "../calendar/calendar-moves";
 import { SendInChatPicker } from "../chat/send-in-chat-picker";
 import { copyText } from "../ui/copy";
-import { type MenuEntry } from "../ui/menu";
-import { Symbol } from "@repo/ui/web/symbol";
+import { type MenuEntry } from "@repo/ui/web/menu";
+import type { SymbolName } from "@repo/ui/web/symbol";
 import { errorToast, tellNoticeAs, toast } from "../ui/toast";
 import { AskMoreTimeDialog, ConfirmDialog } from "./task-dialogs";
 import {
@@ -33,22 +33,22 @@ const TELL_MOVED = tellNoticeAs("task-menu: due moved");
 const COPY = { text: copyText, origin: () => window.location.origin };
 
 /** Each row's symbol; the phone's are in its own `task-menu.tsx`. */
-const ICONS: Record<TaskActionKey, ReactNode> = {
-  markDone: <Symbol name="check" />,
-  markDoneForThem: <Symbol name="check" />,
-  confirm: <Symbol name="done" />,
-  start: <Symbol name="start" />,
-  askForMoreTime: <Symbol name="time" />,
-  nudge: <Symbol name="nudge" />,
-  dueDate: <Symbol name="calendar" />,
-  reassign: <Symbol name="profile" />,
-  edit: <Symbol name="edit" />,
-  release: <Symbol name="undo" />,
-  duplicate: <Symbol name="duplicate" />,
-  copyLink: <Symbol name="link" />,
-  sendInChat: <Symbol name="message" />,
-  delete: <Symbol name="delete" />,
-  deleteForEveryone: <Symbol name="delete" />,
+const ICONS: Record<TaskActionKey, SymbolName> = {
+  markDone: "check",
+  markDoneForThem: "check",
+  confirm: "done",
+  start: "start",
+  askForMoreTime: "time",
+  nudge: "nudge",
+  dueDate: "calendar",
+  reassign: "profile",
+  edit: "edit",
+  release: "undo",
+  duplicate: "duplicate",
+  copyLink: "link",
+  sendInChat: "message",
+  delete: "delete",
+  deleteForEveryone: "delete",
 };
 
 /**
@@ -99,9 +99,9 @@ export function useTaskMenu({ onGone }: { onGone?: () => void } = {}): {
     return {
       ...entry,
       submenu: [
-        ...days.map((day) => ({ ...day, icon: <Symbol name="calendar" /> })),
+        ...days.map((day) => ({ ...day, icon: "calendar" as const })),
         "separator",
-        { ...pick, icon: <Symbol name="calendar" /> },
+        { ...pick, icon: "calendar" as const },
       ],
     };
   };

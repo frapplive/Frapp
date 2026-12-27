@@ -19,8 +19,8 @@ import { FOCUS_CLASS } from "@repo/ui/web/focus";
 import { Glass } from "../ui/glass";
 import { HoverWord } from "@repo/ui/web/hover-word";
 import { IconButton } from "@repo/ui/web/icon-button";
-import { Menu } from "../ui/menu";
-import { Popover } from "../ui/popover";
+import { Menu } from "@repo/ui/web/menu";
+import { Popover } from "@repo/ui/web/popover";
 import { pressAttributes } from "@repo/ui/web/press-name";
 import { Symbol } from "@repo/ui/web/symbol";
 import { AccountMenu } from "./account-menu";
@@ -132,8 +132,8 @@ export const Sidebar = memo(function Sidebar({
     const icon = PLACES[place].icon;
     return {
       label: SHELL_PLACE_NAMES[place],
-      icon: <Symbol name={icon} />,
-      opens: PLACES[place].href,
+      icon,
+      warms: PLACES[place].href,
       onSelect: () => onNavigate(goToPlace(PLACES[place].href)),
     };
   });
@@ -317,7 +317,7 @@ export const Sidebar = memo(function Sidebar({
             // While you were away starts with its close mark.
             focusPanel
             label={CHANNEL_LIST_WORDS.list}
-            className="fr:flex fr:max-h-dvh fr:w-sidebar fr:flex-col fr:overflow-hidden"
+            className="fr:max-h-dvh fr:w-sidebar fr:overflow-hidden"
             trigger={
               <IconButton
                 label={

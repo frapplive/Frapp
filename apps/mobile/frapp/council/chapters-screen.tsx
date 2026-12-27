@@ -46,7 +46,7 @@ import { IconButton } from "@repo/ui/phone/icon-button";
 import { useCopyEmails } from "../ui/copy-emails";
 import { Dialog } from "../ui/dialog";
 import { EmptyPlace } from "@repo/ui/phone/empty-place";
-import { MoreMenu, type MenuEntry } from "../ui/menu";
+import { MoreMenu, type MenuEntry } from "@repo/ui/phone/menu";
 import type { SymbolName } from "@repo/ui/phone/symbol";
 import { PickerList } from "../ui/picker";
 import { Group, Row } from "../ui/row";

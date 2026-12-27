@@ -68,7 +68,7 @@ import { useWindowForm } from "../shell/use-window-form";
 import { warmsAddress } from "../shell/warms-address";
 import { cn } from "../ui/cn";
 import { EmptyPlace, NothingFound } from "@repo/ui/web/empty-place";
-import { ContextMenu } from "../ui/menu";
+import { ContextMenu } from "@repo/ui/web/menu";
 import { EmojiText } from "@repo/ui/web/emoji";
 import { SearchField } from "@repo/ui/web/field";
 import { Face } from "@repo/ui/web/face";

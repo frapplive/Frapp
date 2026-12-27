@@ -15,7 +15,7 @@ import { Picture } from "@repo/ui/phone/drawing";
 import { emojiText } from "@repo/ui/phone/emoji";
 import { useHeaderMarks } from "./header-marks";
 import { HeaderMenu } from "./header-menu";
-import type { MenuEntry } from "./menu";
+import type { MenuEntry } from "@repo/ui/phone/menu";
 import { Symbol } from "@repo/ui/phone/symbol";
 import { SMALL_SYMBOL_REACH, touchReach } from "@repo/ui/phone/touch";
 import { useBackRoom, useTopName } from "./way-back";

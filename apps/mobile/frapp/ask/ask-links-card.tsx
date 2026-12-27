@@ -23,7 +23,7 @@ import { color, radius, size, space, text } from "@repo/theme/phone";
 import { Button } from "@repo/ui/phone/button";
 import { copyText } from "../ui/copy";
 import { EdgeTaken } from "@repo/ui/phone/edge";
-import { MoreMenu, type MenuEntry } from "../ui/menu";
+import { MoreMenu, type MenuEntry } from "@repo/ui/phone/menu";
 import { pressTag } from "@repo/ui/phone/press-name";
 import { Group, Row } from "../ui/row";
 import { Symbol } from "@repo/ui/phone/symbol";

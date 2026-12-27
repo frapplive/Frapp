@@ -1,5 +1,5 @@
 import { useState, type ComponentProps } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 import { CONTROL_WORDS, moreLabel, TOAST_UNDO_WORD } from "@repo/validation";
 import { paper } from "@repo/theme/paper";
 import { color, radius, size, space, text } from "@repo/theme/phone";
@@ -77,6 +77,7 @@ import { faceStates } from "@repo/ui/states/face";
 import { fileTileStates } from "@repo/ui/states/file-tile";
 import { densityPictureStates } from "@repo/ui/states/density-picture";
 import { kindMarkStates } from "@repo/ui/states/kind-mark";
+import { menuRowStates } from "@repo/ui/states/menu-row";
 import { tallyStates, tallyTileStates } from "@repo/ui/states/tally";
 import { paperChipStates } from "@repo/ui/states/paper-chip";
 import {
@@ -111,7 +112,16 @@ import { Glass, type GlassMode } from "@repo/ui/phone/glass";
 import { Bar, type BarPlace } from "../ui/bar";
 import { useFloatingBarRoom } from "../ui/bar-foot";
 import { Header } from "../ui/header";
-import { LongPress, type MenuEntry, MoreMenu } from "../ui/menu";
+import { floatPanel } from "@repo/ui/phone/float";
+import { LongPress, type MenuEntry, MoreMenu } from "@repo/ui/phone/menu";
+import {
+  MenuHeading,
+  MenuLine,
+  menuRow,
+  MenuRowBody,
+  MenuTile,
+  MenuTiles,
+} from "@repo/ui/phone/menu-row";
 import { MultiPicker, Picker } from "../ui/picker";
 import {
   Plate,
@@ -1846,6 +1856,25 @@ export function Layers({ say }: { say: Say }) {
       </Section>
 
       <Section title="Menu">
+        <Note>
+          Every way its rows read, its tiles, its line and its heading
+        </Note>
+        <AtInset>
+          <View {...floatPanel()}>
+            <MenuTiles>
+              <MenuTile icon="reply" word="Reply" />
+              <MenuTile icon="copy" word="Copy" />
+              <MenuTile icon="delete" word="Delete" danger />
+            </MenuTiles>
+            <MenuLine />
+            <MenuHeading>Heading</MenuHeading>
+            {Object.entries(menuRowStates).map(([state, { props }]) => (
+              <Pressable key={state} accessible={false} {...menuRow(props)}>
+                <MenuRowBody {...props} />
+              </Pressable>
+            ))}
+          </View>
+        </AtInset>
         <Note>The same rows from the More button and from a long press</Note>
         <View style={styles.pane}>
           <LongPress

@@ -16,7 +16,7 @@ import {
   OPTION_ROW_CLASS,
   OptionSearch,
 } from "./picker";
-import { Popover } from "./popover";
+import { Popover } from "@repo/ui/web/popover";
 import { scrollWithin } from "./scroll-within";
 import { Symbol } from "@repo/ui/web/symbol";
 

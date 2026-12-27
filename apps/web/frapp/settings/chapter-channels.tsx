@@ -156,8 +156,8 @@ function Categories({
         rows={categoryRows(categories, {
           offline: isOffline,
           icons: {
-            rename: <Symbol name="edit" />,
-            delete: <Symbol name="delete" />,
+            rename: "edit",
+            delete: "delete",
           },
           onRename: setRenaming,
           onDelete: setDeleting,

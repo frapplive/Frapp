@@ -25,7 +25,7 @@ import {
   MESSAGE_MENU_WORDS,
   MESSAGE_WORDS,
 } from "@repo/validation";
-import type { MenuEntry } from "../ui/menu";
+import type { MenuEntry } from "@repo/ui/web/menu";
 import { resetEmojiChoicesForTests } from "./emoji-choices";
 import { MessageRow, type RowKit } from "./message-row";
 import { pointAtRows } from "@/tests/message-rows";
@@ -708,7 +708,7 @@ describe("Copy Image's photo (#8634)", () => {
 
   it("hands the menu the photo or file that was right-clicked, and none from the words or the dots", async () => {
     const menuOf = vi.fn((): MenuEntry[] => [
-      { label: "Reply", icon: null, onSelect: vi.fn() },
+      { label: "Reply", icon: "reply" as const, onSelect: vi.fn() },
     ]);
     files.read.mockReturnValue({ data: [file("a1"), file("a2")] });
     files.tiles = ["a1", "a2", "notes.pdf"];
@@ -1547,7 +1547,7 @@ describe("old cached rows and lazy menus", () => {
 
   it("builds context menu entries only when right-clicked", () => {
     const menuOf = vi.fn(() => [
-      { label: "Copy text", icon: null, onSelect: vi.fn() },
+      { label: "Copy text", icon: "copy" as const, onSelect: vi.fn() },
     ]);
     draw(message(), { menuOf });
     expect(menuOf).not.toHaveBeenCalled();

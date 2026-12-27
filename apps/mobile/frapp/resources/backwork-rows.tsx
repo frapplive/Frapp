@@ -15,7 +15,7 @@ import { failureLine } from "@repo/hooks/error-copy";
 import { color, space, text } from "@repo/theme/phone";
 import { Button } from "@repo/ui/phone/button";
 import { Dialog } from "../ui/dialog";
-import type { MenuEntry } from "../ui/menu";
+import type { MenuEntry } from "@repo/ui/phone/menu";
 import { Group, Row } from "../ui/row";
 import { Sheet } from "../ui/sheet";
 import { Symbol, type SymbolName } from "@repo/ui/phone/symbol";

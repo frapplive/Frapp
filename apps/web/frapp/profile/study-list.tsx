@@ -18,7 +18,7 @@ import { ConfirmDialog } from "../tasks/task-dialogs";
 import { Button } from "@repo/ui/web/button";
 import { cn } from "../ui/cn";
 import { EmptyPlace } from "@repo/ui/web/empty-place";
-import { MoreMenu, type MenuEntry } from "../ui/menu";
+import { MoreMenu, type MenuEntry } from "@repo/ui/web/menu";
 import { Plate, PlateRow } from "../ui/plate";
 import { Group, Row } from "../ui/row";
 import { SectionHeader } from "@repo/ui/web/section-header";
@@ -135,7 +135,7 @@ function SessionRow({
         {
           label: WORDS.takeOffThese(row.length),
           track: WORDS.takeOff,
-          icon: <Symbol name="delete" />,
+          icon: "delete",
           danger: true,
           onSelect: () => onTakeOff(row),
         },

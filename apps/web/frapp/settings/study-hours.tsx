@@ -42,7 +42,7 @@ import { Button } from "@repo/ui/web/button";
 import { EmptyPlace } from "@repo/ui/web/empty-place";
 import { Face, type FaceSize } from "@repo/ui/web/face";
 import { IconButton } from "@repo/ui/web/icon-button";
-import { MoreMenu, type MenuEntry } from "../ui/menu";
+import { MoreMenu, type MenuEntry } from "@repo/ui/web/menu";
 import { ProgressBar } from "@repo/ui/web/progress";
 import { Group, Row } from "../ui/row";
 import { SectionHeader } from "@repo/ui/web/section-header";
@@ -356,14 +356,14 @@ function OwedWeek({
       ? [
           {
             label: WORDS.change,
-            icon: <Symbol name="edit" />,
+            icon: "edit",
             disabled: hold !== null,
             onSelect: () => onChange(row),
           },
           "separator",
           {
             label: WORDS.offList,
-            icon: <Symbol name="removeMember" />,
+            icon: "removeMember",
             danger: true,
             disabled: hold !== null,
             onSelect: () => off.ask(row),
@@ -431,7 +431,7 @@ function OwedRow({
       ? [
           {
             label: WORDS.message,
-            icon: <Symbol name="thread" />,
+            icon: "thread" as const,
             onSelect: messaging.message,
           },
         ]
@@ -680,7 +680,7 @@ function PersonSession({
     ? [
         {
           label: WORDS.openSession,
-          icon: <Symbol name="calendar" />,
+          icon: "calendar",
           onSelect: () => router.push(eventWebHref(eventId)),
         },
       ]
@@ -689,7 +689,7 @@ function PersonSession({
           {
             label: WORDS.takeOffThese(row.length),
             track: WORDS.takeOff,
-            icon: <Symbol name="delete" />,
+            icon: "delete",
             danger: true,
             onSelect: () => onTakeOff(row),
           },

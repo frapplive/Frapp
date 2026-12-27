@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, type ReactNode } from "react";
+import { useRef, useState } from "react";
 import {
   BACKWORK_WORDS,
   backworkCourseTarget,
@@ -13,9 +13,9 @@ import {
   type LibraryRow,
 } from "@repo/hooks";
 import { failureLine } from "@repo/hooks/error-copy";
-import type { MenuEntry } from "../../ui/menu";
+import type { MenuEntry } from "@repo/ui/web/menu";
 import { Group } from "../../ui/row";
-import { Symbol } from "@repo/ui/web/symbol";
+import { Symbol, type SymbolName } from "@repo/ui/web/symbol";
 import { errorToast } from "../../ui/toast";
 import { KindTile, MenuRow } from "../resource-rows";
 import { saveBackworkFile } from "./backwork-file";
@@ -29,15 +29,15 @@ import {
 } from "./backwork-dialogs";
 
 /** Each menu row's symbol (R4Menus: a symbol on every row). */
-const ICONS: Record<BackworkMenuAction, ReactNode> = {
-  download: <Symbol name="download" />,
-  details: <Symbol name="details" />,
-  "name-course": <Symbol name="edit" />,
-  "rename-professor": <Symbol name="edit" />,
-  "merge-professor": <Symbol name="merge" />,
-  "name-department": <Symbol name="edit" />,
-  "merge-department": <Symbol name="merge" />,
-  delete: <Symbol name="delete" />,
+const ICONS: Record<BackworkMenuAction, SymbolName> = {
+  download: "download",
+  details: "details",
+  "name-course": "edit",
+  "rename-professor": "edit",
+  "merge-professor": "merge",
+  "name-department": "edit",
+  "merge-department": "merge",
+  delete: "delete",
 };
 
 /** On a file whose names are blacked out; its row says so aloud. */

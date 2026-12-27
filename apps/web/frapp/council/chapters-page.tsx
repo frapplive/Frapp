@@ -44,14 +44,14 @@ import {
 import { InviteDialog } from "../directory/invite-dialog";
 import { ChapterMark } from "../shell/chapter-mark";
 import { EmptyPlace } from "@repo/ui/web/empty-place";
-import { Symbol } from "@repo/ui/web/symbol";
+import { Symbol, type SymbolName } from "@repo/ui/web/symbol";
 import { CHAT_PATH, PAGE_PATHS, PLACE_PATHS, shellPage } from "../shell/pages";
 import { useShellAccess } from "../shell/use-shell-access";
 import { Button } from "@repo/ui/web/button";
 import { CopyEmailsButton } from "../ui/copy-emails-button";
 import { Dialog } from "../ui/dialog";
 import { IconButton } from "@repo/ui/web/icon-button";
-import { MoreMenu, type MenuEntry } from "../ui/menu";
+import { MoreMenu, type MenuEntry } from "@repo/ui/web/menu";
 import { Pane, PaneBody } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
 import {
@@ -60,7 +60,7 @@ import {
   OPTION_ROW_CLASS,
   OptionSearch,
 } from "../ui/picker";
-import { Popover } from "../ui/popover";
+import { Popover } from "@repo/ui/web/popover";
 import { Group, Row } from "../ui/row";
 import { SectionHeader } from "@repo/ui/web/section-header";
 import { ViewSwitch } from "../ui/segments";
@@ -163,14 +163,14 @@ export function ChaptersPage() {
   if (canInviteDelegates) {
     more.push({
       label: COUNCIL_HOME_COPY.invite,
-      icon: <Symbol name="invite" />,
+      icon: "invite",
       onSelect: () => setInvitingDelegates(true),
     });
   }
   if (canOpenSettings) {
     more.push({
       label: COUNCIL_HOME_COPY.settings,
-      icon: <Symbol name="settings" />,
+      icon: "settings",
       onSelect: () => router.push(PLACE_PATHS.chapterSettings),
     });
   }
@@ -410,10 +410,10 @@ export function ChaptersPage() {
 }
 
 /** Each member step's symbol on web. */
-const MEMBER_STEP_ICONS: Record<CouncilMemberStep, React.ReactNode> = {
-  reinstate: <Symbol name="retry" />,
-  suspend: <Symbol name="block" />,
-  remove: <Symbol name="close" />,
+const MEMBER_STEP_ICONS: Record<CouncilMemberStep, SymbolName> = {
+  reinstate: "retry",
+  suspend: "block",
+  remove: "close",
 };
 
 /**
@@ -519,14 +519,14 @@ function EmailInviteRow({
     : [
         {
           label: COPY.changeEmail,
-          icon: <Symbol name="email" />,
+          icon: "email",
           disabled: busy || undefined,
           onSelect: () => steps.changeEmail(invite),
         },
         "separator",
         {
           label: COPY.cancelInvite,
-          icon: <Symbol name="close" />,
+          icon: "close",
           danger: true,
           disabled: busy || undefined,
           onSelect: cancel,

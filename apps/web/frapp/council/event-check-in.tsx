@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useState } from "react";
 import {
   COUNCIL_EVENT_WORDS as WORDS,
   type CouncilEventDetail,
@@ -12,21 +12,19 @@ import {
 import { drawQr } from "@repo/formatting/qr";
 import { saveCodePicture } from "../recruitment/code-picture";
 import { Button } from "@repo/ui/web/button";
-import { cn } from "../ui/cn";
 import { copyText } from "../ui/copy";
-import { FOCUS_CLASS } from "@repo/ui/web/focus";
-import { MENU_ITEM_CLASS } from "../ui/menu";
-import { Popover } from "../ui/popover";
+import { MenuRowBody, menuRowClass } from "@repo/ui/web/menu-row";
+import { Popover } from "@repo/ui/web/popover";
 import { pressAttributes } from "@repo/ui/web/press-name";
 import { Switch } from "@repo/ui/web/switch";
-import { Symbol } from "@repo/ui/web/symbol";
 import { errorToast } from "../ui/toast";
 
-const LINE_CLASS = cn(
-  MENU_ITEM_CLASS,
-  "fr:w-full fr:border-0 fr:bg-transparent fr:text-left fr:text-text fr:no-underline fr:hover:bg-fill-active fr:disabled:cursor-default fr:disabled:text-text-off",
-  FOCUS_CLASS,
-);
+/** One of the three, greyed until its code has loaded. */
+const lineClass = (ready: boolean) =>
+  menuRowClass(
+    { disabled: !ready, hovers: true },
+    "fr:w-full fr:text-left fr:no-underline",
+  );
 
 /**
  * Check-in at a council's event (#8909; board ce-2): the switch that opens
@@ -77,9 +75,13 @@ export function CouncilCheckInButton({
             target="_blank"
             rel="noreferrer"
             onClick={() => setOpen(false)}
-            className={LINE_CLASS}
+            className={lineClass(Boolean(screen))}
           >
-            <Line icon={<Symbol name="expandPane" />}>{WORDS.showCode}</Line>
+            <MenuRowBody
+              icon="expandPane"
+              label={WORDS.showCode}
+              disabled={!screen}
+            />
           </a>
           <button
             {...pressAttributes("Copy council code link")}
@@ -95,11 +97,14 @@ export function CouncilCheckInButton({
                 WORDS.linkNotCopied,
               );
             }}
-            className={LINE_CLASS}
+            className={lineClass(Boolean(screen))}
           >
-            <Line icon={<Symbol name="link" />} aside={WORDS.forSlide}>
-              {WORDS.copyLink}
-            </Line>
+            <MenuRowBody
+              icon="link"
+              label={WORDS.copyLink}
+              hint={WORDS.forSlide}
+              disabled={!screen}
+            />
           </button>
           <button
             {...pressAttributes("Download council code picture")}
@@ -113,41 +118,17 @@ export function CouncilCheckInButton({
                 errorToast({ line: WORDS.pictureFailed }),
               );
             }}
-            className={LINE_CLASS}
+            className={lineClass(Boolean(picture))}
           >
-            <Line icon={<Symbol name="photo" />} aside={WORDS.noInternet}>
-              {WORDS.picture}
-            </Line>
+            <MenuRowBody
+              icon="photo"
+              label={WORDS.picture}
+              hint={WORDS.noInternet}
+              disabled={!picture}
+            />
           </button>
         </div>
       )}
     </Popover>
-  );
-}
-
-function Line({
-  icon,
-  aside,
-  children,
-}: {
-  icon: ReactNode;
-  aside?: string;
-  children: string;
-}) {
-  return (
-    <>
-      <span
-        aria-hidden="true"
-        className="fr:flex fr:shrink-0 fr:text-text-muted fr:[&_svg]:size-icon"
-      >
-        {icon}
-      </span>
-      <span className="fr:min-w-0 fr:flex-1">{children}</span>
-      {aside ? (
-        <span className="fr:shrink-0 fr:text-meta fr:font-regular fr:text-text-muted">
-          {aside}
-        </span>
-      ) : null}
-    </>
   );
 }

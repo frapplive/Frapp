@@ -34,7 +34,7 @@ import { useShellAccess } from "../shell/use-shell-access";
 import { ActiveFilterChips } from "../ui/active-filter-chips";
 import type { BarSearch } from "../ui/bar-middle";
 import { Header } from "../ui/header";
-import type { MenuEntry } from "../ui/menu";
+import type { MenuEntry } from "@repo/ui/phone/menu";
 import { Screen } from "../ui/screen";
 import { LinkButton } from "@repo/ui/phone/link-button";
 import { EmptyLine } from "@repo/ui/phone/empty-line";

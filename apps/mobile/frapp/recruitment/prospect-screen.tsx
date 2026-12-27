@@ -38,7 +38,7 @@ import { usePaidWriteHold } from "../chat/chapter-modules";
 import { InviteSheet } from "../directory/invite-sheet";
 import { AtInset } from "@repo/ui/phone/edge";
 import { HeaderMenu } from "../ui/header-menu";
-import type { MenuEntry } from "../ui/menu";
+import type { MenuEntry } from "@repo/ui/phone/menu";
 import { PickOne } from "../ui/picker";
 import { usePickerList } from "../ui/picker-opens";
 import { pressTag } from "@repo/ui/phone/press-name";

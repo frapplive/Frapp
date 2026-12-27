@@ -17,7 +17,7 @@ import { FOCUS_CLASS } from "@repo/ui/web/focus";
 import { useFieldControl } from "@repo/ui/web/field-control";
 import { IconButton } from "@repo/ui/web/icon-button";
 import { PickerPill, type PickerSize } from "./picker";
-import { Popover } from "./popover";
+import { Popover } from "@repo/ui/web/popover";
 
 /**
  * A date is picked, never typed and never a native input. The pill reads the
@@ -90,7 +90,7 @@ export function DateField({
       width="content"
       label={name}
       padded={false}
-      className="fr:grid fr:gap-2 fr:p-3"
+      className="fr:gap-2 fr:p-3"
       trigger={
         <PickerPill
           shown={value ? formatWeekdayDay(value, today) : null}

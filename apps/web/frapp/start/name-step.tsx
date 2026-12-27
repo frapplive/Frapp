@@ -14,7 +14,7 @@ import { Checkbox } from "@repo/ui/web/checkbox";
 import { cn } from "../ui/cn";
 import { useFailureToast } from "../ui/failure-toast";
 import { Field, TextField } from "@repo/ui/web/field";
-import type { MenuEntry } from "../ui/menu";
+import type { MenuEntry } from "@repo/ui/web/menu";
 import type { BrowserBack } from "./browser-back";
 import type { HeldPhoto } from "./held-photo";
 import { StepForm } from "./sign-in-steps";

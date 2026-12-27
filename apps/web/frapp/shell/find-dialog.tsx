@@ -31,7 +31,7 @@ import { cn } from "../ui/cn";
 import { EmojiText } from "@repo/ui/web/emoji";
 import { useLayerHost } from "@repo/ui/web/layer";
 import { OPTION_ROW_CLASS } from "../ui/picker";
-import { FLOAT_ENTER_CLASS } from "../ui/popover";
+import { FLOAT_ENTER_CLASS } from "@repo/ui/web/float";
 import { pressAttributes } from "@repo/ui/web/press-name";
 import { ErrorCard } from "@repo/ui/web/error-card";
 import { useAskHost } from "../ask/ask-host";

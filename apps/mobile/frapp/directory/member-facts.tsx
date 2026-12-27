@@ -8,7 +8,7 @@ import { memberFactCopy, type MemberDetail } from "@repo/hooks/member-page";
 import { MEMBER_CONTACT_COPY } from "@repo/validation";
 import { copyText } from "../ui/copy";
 import { FactRow } from "../ui/fact-row";
-import { Menu, useMenu, type MenuEntry } from "../ui/menu";
+import { Menu, useMenu, type MenuEntry } from "@repo/ui/phone/menu";
 import { Group } from "../ui/row";
 
 const go = (address: string) =>

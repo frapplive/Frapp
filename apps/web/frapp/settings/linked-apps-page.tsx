@@ -21,7 +21,7 @@ import { Button } from "@repo/ui/web/button";
 import { CopyWordsButton } from "../ui/copy-button";
 import { Dialog } from "../ui/dialog";
 import { IconButton } from "@repo/ui/web/icon-button";
-import { MoreMenu, type MenuEntry } from "../ui/menu";
+import { MoreMenu, type MenuEntry } from "@repo/ui/web/menu";
 import { Group, Row } from "../ui/row";
 import { SectionHeader } from "@repo/ui/web/section-header";
 import { Skeleton, SkeletonRow } from "@repo/ui/web/skeleton";
@@ -186,12 +186,12 @@ function GoogleCalendarRow({
   const entries: MenuEntry[] = [
     {
       label: LINKED_APPS_WORDS.openGoogleCalendar,
-      icon: <Symbol name="opens" />,
+      icon: "opens",
       onSelect: () => window.open(GOOGLE_CALENDAR_WEB, "_blank", "noopener"),
     },
     {
       label: LINKED_APPS_WORDS.disconnect,
-      icon: <Symbol name="disconnect" />,
+      icon: "disconnect",
       danger: true,
       disabled: google.disconnecting,
       onSelect: () => setAsking(true),
@@ -263,7 +263,7 @@ function CalendarAppsRow({
   const entries: MenuEntry[] = [
     {
       label: LINKED_APPS_WORDS.addApple,
-      icon: <Symbol name="calendar" />,
+      icon: "calendar",
       disabled: !apps,
       // `webcal:` hands the link to the system's calendar app.
       onSelect: () => {
@@ -272,20 +272,20 @@ function CalendarAppsRow({
     },
     {
       label: LINKED_APPS_WORDS.addOutlook,
-      icon: <Symbol name="opens" />,
+      icon: "opens",
       disabled: !apps,
       onSelect: () => openApp(apps?.outlook),
     },
     {
       label: LINKED_APPS_WORDS.addOutlookWork,
-      icon: <Symbol name="opens" />,
+      icon: "opens",
       disabled: !apps,
       onSelect: () => openApp(apps?.outlookWork),
     },
     "separator",
     {
       label: LINKED_APPS_WORDS.newLink,
-      icon: <Symbol name="retry" />,
+      icon: "retry",
       danger: true,
       disabled: !link.data || calendar.resetting,
       onSelect: () => setAsking(true),

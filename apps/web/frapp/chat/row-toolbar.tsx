@@ -5,7 +5,7 @@ import type { ChatMessage } from "@repo/chat-core/types";
 import { MESSAGE_MENU_WORDS } from "@repo/validation";
 import { cn } from "../ui/cn";
 import { IconButton } from "@repo/ui/web/icon-button";
-import { MoreMenu, type MenuEntry } from "../ui/menu";
+import { MoreMenu, type MenuEntry } from "@repo/ui/web/menu";
 import { EmojiPicker } from "./emoji-picker";
 import type { RowKit } from "./row-kit";
 import { QuickReactions, reactWith } from "./row-reactions";

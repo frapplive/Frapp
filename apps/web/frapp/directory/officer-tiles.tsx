@@ -11,7 +11,7 @@ import { firstNameOf } from "@repo/validation";
 import { cn } from "../ui/cn";
 import { Face } from "@repo/ui/web/face";
 import { FOCUS_CLASS } from "@repo/ui/web/focus";
-import { ContextMenu, type MenuEntry } from "../ui/menu";
+import { ContextMenu, type MenuEntry } from "@repo/ui/web/menu";
 import { pressAttributes } from "@repo/ui/web/press-name";
 import { StatusGlyph } from "@repo/ui/web/status";
 

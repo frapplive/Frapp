@@ -33,7 +33,7 @@ import { Chip } from "@repo/ui/phone/chip";
 import { DateField, TimeField } from "../ui/date-field";
 import { AtInset } from "@repo/ui/phone/edge";
 import { HoverWord } from "@repo/ui/phone/hover-word";
-import { MoreMenu } from "../ui/menu";
+import { MoreMenu } from "@repo/ui/phone/menu";
 import { SectionHeader } from "@repo/ui/phone/section-header";
 import { Choice } from "../ui/segments";
 import { Symbol } from "@repo/ui/phone/symbol";

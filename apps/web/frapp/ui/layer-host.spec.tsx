@@ -3,9 +3,8 @@ import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { Dialog } from "./dialog";
-import { ContextMenu, MoreMenu, moreEntry } from "./menu";
-import { Popover } from "./popover";
-import { Symbol } from "@repo/ui/web/symbol";
+import { ContextMenu, MoreMenu, moreEntry } from "@repo/ui/web/menu";
+import { Popover } from "@repo/ui/web/popover";
 import { TimeField } from "./time-field";
 import { Viewer } from "./viewer";
 
@@ -60,7 +59,7 @@ describe("a float's layer", () => {
           entries={[
             {
               label: "Rename",
-              icon: <Symbol name="edit" />,
+              icon: "edit",
               onSelect: vi.fn(),
             },
           ]}
@@ -84,7 +83,7 @@ describe("a float's layer", () => {
             moreEntry([
               {
                 label: "Rename",
-                icon: <Symbol name="edit" />,
+                icon: "edit",
                 onSelect: vi.fn(),
               },
             ]),

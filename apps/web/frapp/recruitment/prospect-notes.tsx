@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useRef, type ReactNode } from "react";
+import { useEffect, useId, useRef } from "react";
 import type { RushNote, RushPipelineCandidate } from "@repo/hooks";
 import { RUSH_PROSPECT_WORDS as WORDS } from "@repo/hooks/rush-prospect";
 import {
@@ -19,15 +19,15 @@ import { Dialog } from "../ui/dialog";
 import { Face } from "@repo/ui/web/face";
 import { TextArea } from "@repo/ui/web/field";
 import { growField } from "@repo/ui/web/grow-field";
-import { MoreMenu, type MenuEntry } from "../ui/menu";
+import { MoreMenu, type MenuEntry } from "@repo/ui/web/menu";
 import { LinkButton } from "@repo/ui/web/link-button";
+import type { SymbolName } from "@repo/ui/web/symbol";
 import { SendButton } from "../ui/send-button";
-import { Symbol } from "@repo/ui/web/symbol";
 import { failed } from "./failed";
 
-const NOTE_ACTION_ICONS: Record<RushNoteAction["action"], ReactNode> = {
-  edit: <Symbol name="edit" />,
-  delete: <Symbol name="delete" />,
+const NOTE_ACTION_ICONS: Record<RushNoteAction["action"], SymbolName> = {
+  edit: "edit",
+  delete: "delete",
 };
 
 /** What members wrote about them, the newest last, beside where one writes. */

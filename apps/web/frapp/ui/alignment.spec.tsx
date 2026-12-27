@@ -6,7 +6,7 @@ import type { ControlSize } from "@repo/ui/control-size";
 import { DateField } from "./date-field";
 import { SearchField, TextField } from "@repo/ui/web/field";
 import { IconButton } from "@repo/ui/web/icon-button";
-import { MoreMenu, type MenuEntry } from "./menu";
+import { MoreMenu, type MenuEntry } from "@repo/ui/web/menu";
 import { Picker } from "./picker";
 import { Row } from "./row";
 import { SectionHeader } from "@repo/ui/web/section-header";
@@ -146,7 +146,7 @@ const heightToken = (element: Element) => {
 
 const OPTIONS = [{ value: "name", label: "Name" }];
 const ENTRIES: MenuEntry[] = [
-  { label: "Rename", icon: null, onSelect: () => {} },
+  { label: "Rename", icon: "edit", onSelect: () => {} },
 ];
 
 /** Every sized control at one word, each found by its own name. */

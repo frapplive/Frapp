@@ -19,7 +19,7 @@ import {
   type ActionItemWho,
 } from "@repo/validation";
 import { WhoFinder } from "../calendar/who-finder";
-import { Beside, type Box, openBeside } from "../ui/beside";
+import { Popover, type Box, openBeside } from "@repo/ui/phone/popover";
 import { PickerPill, type PickerSize } from "../ui/picker";
 
 /**
@@ -108,7 +108,7 @@ export function ActionItemWhoChip<W extends TaskPickedWho = ActionItemWho>({
           onPress={() => openBeside(pill.current, setAt)}
         />
       </View>
-      <Beside
+      <Popover
         wide
         at={at}
         label={label}
@@ -153,7 +153,7 @@ export function ActionItemWhoChip<W extends TaskPickedWho = ActionItemWho>({
             }
           }
         />
-      </Beside>
+      </Popover>
     </>
   );
 }

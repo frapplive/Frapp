@@ -44,7 +44,7 @@ import { emojiText } from "@repo/ui/phone/emoji";
 import { EmptyPlace, NothingFound } from "@repo/ui/phone/empty-place";
 import { Face } from "@repo/ui/phone/face";
 import { Header } from "../ui/header";
-import { type MenuEntry, useThingMenu } from "../ui/menu";
+import { type MenuEntry, useThingMenu } from "@repo/ui/phone/menu";
 import { Group } from "../ui/row";
 import { Screen } from "../ui/screen";
 import { SectionHeader } from "@repo/ui/phone/section-header";

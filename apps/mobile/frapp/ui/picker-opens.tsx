@@ -1,7 +1,7 @@
 import { type ReactNode, type RefObject, useState } from "react";
 import { StyleSheet, type View } from "react-native";
 import { size } from "@repo/theme/phone";
-import { Beside, type Box, openBeside } from "./beside";
+import { Popover, type Box, openBeside } from "@repo/ui/phone/popover";
 import { Sheet } from "./sheet";
 
 /**
@@ -35,7 +35,7 @@ export function usePickerList({
     isOpen: inSheet || at !== null,
     node: (
       <>
-        <Beside
+        <Popover
           at={at}
           label={label}
           onClose={close}
@@ -43,7 +43,7 @@ export function usePickerList({
           style={styles.beside}
         >
           {list(true, close)}
-        </Beside>
+        </Popover>
         <Sheet
           track="picker: label"
           scrolls={false}

@@ -4,7 +4,7 @@ import { type ComponentPropsWithRef, useState } from "react";
 import { cn } from "./cn";
 import { FOCUS_CLASS, REACH_CLASS } from "@repo/ui/web/focus";
 import { PickerList, type PickerOption } from "./picker";
-import { Popover } from "./popover";
+import { Popover } from "@repo/ui/web/popover";
 import { pressAttributes } from "@repo/ui/web/press-name";
 import { Symbol } from "@repo/ui/web/symbol";
 

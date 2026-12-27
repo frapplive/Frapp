@@ -114,7 +114,7 @@ import { pressByLabel } from "@/test/press-by-label";
 import { drawnText, screenText, textHeadings } from "@/test/screen-text";
 import { HOME_PATH } from "../../shell/places";
 import { opacity, timing } from "@repo/theme/phone";
-import { MoreMenu } from "../../ui/menu";
+import { MoreMenu } from "@repo/ui/phone/menu";
 import { FrappUi } from "../../ui/provider";
 import {
   FOUND_FLOW_PATH,

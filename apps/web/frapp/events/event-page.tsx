@@ -39,7 +39,7 @@ import { ReadOnlyRow } from "../shell/read-only-row";
 import { Button } from "@repo/ui/web/button";
 import { cn } from "../ui/cn";
 import { actionFailure, useFailureToast } from "../ui/failure-toast";
-import type { MenuEntry } from "../ui/menu";
+import type { MenuEntry } from "@repo/ui/web/menu";
 import { RecordBars } from "../ui/record-bars";
 import { PaneHeader } from "../ui/pane-header";
 import { useElementWidth } from "../ui/element-width";
@@ -347,13 +347,12 @@ export function EventPage({
   const lone = loneEntry(more);
   const loneButton = lone ? (
     <IconButton
+      symbol={lone.icon}
       track="event-page: lone label"
       label={lone.label}
       disabled={lone.disabled}
       onClick={lone.onSelect}
-    >
-      {lone.icon}
-    </IconButton>
+    />
   ) : null;
   // Docked, the expand to the event's own page leads the header's buttons.
   const expand = docked ? (

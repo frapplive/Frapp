@@ -18,7 +18,7 @@ import { handSuggestionChange } from "../events/suggestion-change";
 import { changeSuggestionPath, lastYearEventPath } from "../shell/places";
 import { Screen } from "../ui/screen";
 import { Skeleton, SkeletonLine, SkeletonRow } from "@repo/ui/phone/skeleton";
-import type { MenuEntry } from "../ui/menu";
+import type { MenuEntry } from "@repo/ui/phone/menu";
 import { PressedTask } from "../ui/task-card";
 import { errorToast, toast } from "../ui/toast";
 

@@ -2,7 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { SIGNED_IN, openScreen, useDemoSession } from "./signed-in";
 
 /**
- * A menu (`frapp/ui/menu.tsx`) opens whole inside a phone-width window,
+ * A menu (`@repo/ui/web/menu`) opens whole inside a phone-width window,
  * wherever its row is pressed, and at the pointer in a wide one (#6398).
  * The list a row opens (More, your status) takes the menu's place there, and
  * stands beside it in a wide one (#9039). Measured in a browser, since what
