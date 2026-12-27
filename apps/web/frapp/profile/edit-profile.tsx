@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useId, useState } from "react";
+import { useMemberDisplayNames } from "@repo/hooks";
 import {
   BIRTHDAY_MONTH_OPTIONS,
   OWN_PROFILE_WORDS as WORDS,
@@ -11,20 +12,23 @@ import { useOwnProfileForm } from "@repo/hooks/use-own-profile-form";
 import {
   DISPLAY_NAME_MAX_LENGTH,
   MAJOR_MAX_LENGTH,
-  PROFILE_FIELD_COPY,
   PRONOUNS_MAX_LENGTH,
   USER_BIO_MAX_LENGTH,
   USER_CITY_MAX_LENGTH,
   USER_COMPANY_MAX_LENGTH,
 } from "@repo/validation";
 import { Button } from "../ui/button";
-import { Chip } from "../ui/chip";
+import { cn } from "../ui/cn";
 import { Face } from "../ui/face";
-import { Field, TextArea, TextField } from "../ui/field";
-import { IconButton } from "../ui/icon-button";
-import { AboutMark } from "../ui/about-mark";
+import { FOCUS_CLASS } from "../ui/focus";
+import { LockMark } from "../ui/locked";
+import { Menu } from "../ui/menu";
+import { NumberField } from "../ui/number-field";
 import { Pane, PaneBody } from "../ui/pane";
+import { PaperField } from "../ui/paper-field";
 import { Picker } from "../ui/picker";
+import { pressAttributes } from "../ui/press-name";
+import { Group, Row } from "../ui/row";
 import { Switch } from "../ui/switch";
 import { S } from "../ui/symbol";
 import {
@@ -38,16 +42,21 @@ import {
   useLeaveWarning,
   useUnsavedGuard,
 } from "../ui/unsaved-guard";
+import {
+  RowProblem,
+  TYPE_ROW_CLASS,
+  TYPE_ROW_NAME_CLASS,
+  TypeRow,
+} from "../ui/type-row";
 import type { PhotoChange } from "./photo-change";
 
 /**
  * Edit profile, in the same pane as your Profile (R9bEdit): Cancel and Save
- * in the header, your photo with its camera, then the fields in the board's
- * order (name, or while the chapter sets it a plain fact with a lock, phone, major, graduating year and birthday, Share my birthday,
- * bio), then the ones the board leaves out but today's Profile edits, so none
- * is lost (pronouns, and from your graduation year on your city and
- * company, by the shared `showsAfterGraduation`), then your roles,
- * read-only, with Add role for someone who may give roles.
+ * in the header, then your photo, name (or while the chapter sets it a plain
+ * fact with a lock) and bio on one card, and a row for each of the rest: how
+ * you are reached and your birthday, then your major and graduating year, and
+ * from that year on your city and company (the shared
+ * `showsAfterGraduation`). Your roles are the name card's.
  *
  * What is typed, what Save sends and refuses, and the kept draft are
  * `useOwnProfileForm`'s, which the phone's Edit runs too.
@@ -63,24 +72,22 @@ import type { PhotoChange } from "./photo-change";
  */
 export function EditProfile({
   profile,
-  heldRoles,
   focus,
   photo,
-  onAddRole,
   onClose,
   width,
 }: {
   profile: OwnProfile;
-  heldRoles: readonly { id: string; name: string }[];
   /** The field an Add opened it on. */
   focus: string | null;
   photo: PhotoChange;
-  onAddRole?: () => void;
   onClose: () => void;
   width: "side" | "fill";
 }) {
   const form = useOwnProfileForm(profile, { toast });
   const { draft, set, problemOn, unsaved } = form;
+  const birthdayId = useId();
+  const birthdayWrongId = form.birthdayProblem ? birthdayId : undefined;
   const guard = useUnsavedGuard({
     changed: unsaved !== undefined,
     line: unsaved,
@@ -113,6 +120,7 @@ export function EditProfile({
     retry: submit,
   });
 
+  const faces = useMemberDisplayNames();
   const name = profile.displayName ?? "";
   const focusOn = (field: ProfileDraftField) => focus === field;
 
@@ -145,193 +153,246 @@ export function EditProfile({
           }}
         >
           {form.restored ? <DraftRestored onDiscard={form.startOver} /> : null}
-          <div className="fr:flex fr:items-center fr:gap-3">
-            <Face size="large" name={name} src={profile.photoUrl} />
-            <IconButton
-              label={WORDS.changePhoto}
-              size="small"
-              disabled={photo.busy}
-              onClick={photo.pick}
-            >
-              <S.camera />
-            </IconButton>
-          </div>
-
-          {profile.nameLocked ? (
-            // Set by the chapter (#5801, #7898 row 11): a plain fact with a
-            // lock whose word says why, never a greyed field.
-            <div className="fr:flex fr:min-w-0 fr:items-center fr:gap-1">
-              <div className="fr:flex fr:min-w-0 fr:flex-1 fr:flex-col">
-                <span className="fr:text-meta fr:text-text-muted">
-                  {WORDS.name}
-                </span>
-                <span className="fr:truncate fr:text-body fr:text-text">
-                  {name}
-                </span>
+          <Group role="group" aria-label={WORDS.name}>
+            <div className="fr:flex fr:items-center fr:gap-4 fr:px-control-inset fr:py-4">
+              <Menu
+                label={WORDS.changePhoto}
+                align="start"
+                entries={photo.entries(Boolean(profile.photoUrl))}
+                trigger={
+                  <button
+                    type="button"
+                    {...pressAttributes(WORDS.changePhoto)}
+                    aria-label={WORDS.changePhoto}
+                    className={cn(
+                      "fr:relative fr:shrink-0 fr:cursor-pointer fr:rounded-full fr:border-0 fr:bg-transparent fr:p-0",
+                      FOCUS_CLASS,
+                    )}
+                  >
+                    <Face
+                      size="card"
+                      name={name}
+                      src={profile.photoUrl ?? faces.avatarFor(profile.id)}
+                      tint={faces.avatarTintFor(profile.id)}
+                    />
+                    <span className="fr:absolute fr:right-0 fr:bottom-0 fr:grid fr:size-mark fr:place-items-center fr:rounded-full fr:bg-accent-primary fr:text-accent-on-primary">
+                      <S.edit
+                        aria-hidden="true"
+                        className="fr:size-icon-small"
+                      />
+                    </span>
+                  </button>
+                }
+              />
+              <div className="fr:min-w-0 fr:flex-1">
+                {profile.nameLocked ? (
+                  // Set by the chapter (#5801, #7898 row 11): a plain fact
+                  // with a lock whose word says why, never a greyed field.
+                  <div className="fr:flex fr:items-center fr:gap-1">
+                    <span className={NAME_CLASS}>{name}</span>
+                    <LockMark why={WORDS.nameLocked} />
+                  </div>
+                ) : (
+                  <>
+                    <NameField
+                      label={WORDS.firstName}
+                      value={draft.firstName}
+                      error={problemOn("firstName")}
+                      autoComplete="given-name"
+                      onChange={(value) => set("firstName", value)}
+                    />
+                    <div className="fr:border-t fr:border-line" />
+                    <NameField
+                      label={WORDS.lastName}
+                      value={draft.lastName}
+                      error={problemOn("lastName")}
+                      autoComplete="family-name"
+                      onChange={(value) => set("lastName", value)}
+                    />
+                  </>
+                )}
               </div>
-              <AboutMark mark="lock" word={WORDS.nameLocked} />
             </div>
-          ) : (
-            <div className="fr:grid fr:grid-cols-2 fr:gap-3">
-              <Field label={WORDS.firstName} error={problemOn("firstName")}>
-                <TextField
-                  value={draft.firstName}
-                  maxLength={DISPLAY_NAME_MAX_LENGTH}
-                  autoComplete="given-name"
-                  onChange={(event) => set("firstName", event.target.value)}
-                />
-              </Field>
-              <Field label={WORDS.lastName} error={problemOn("lastName")}>
-                <TextField
-                  value={draft.lastName}
-                  maxLength={DISPLAY_NAME_MAX_LENGTH}
-                  autoComplete="family-name"
-                  onChange={(event) => set("lastName", event.target.value)}
-                />
-              </Field>
+            <div className={cn(TYPE_ROW_CLASS, "fr:px-control-inset fr:py-3")}>
+              <PaperField
+                at="fr:text-body fr:text-text"
+                on="page"
+                breaks
+                label={WORDS.bio}
+                value={draft.bio}
+                maxLength={USER_BIO_MAX_LENGTH}
+                autoFocus={focusOn("bio")}
+                aria-invalid={problemOn("bio") ? true : undefined}
+                onChange={(value) => set("bio", value)}
+              />
             </div>
-          )}
+            <RowProblem>
+              {problemOn("firstName") ??
+                problemOn("lastName") ??
+                problemOn("bio")}
+            </RowProblem>
+          </Group>
 
-          <Field label={WORDS.phone} error={problemOn("phone")}>
-            <TextField
+          <Group>
+            <TypeRow
+              title={WORDS.pronouns}
+              error={problemOn("pronouns")}
+              placeholder={WORDS.add}
+              value={draft.pronouns}
+              maxLength={PRONOUNS_MAX_LENGTH}
+              onChange={(event) => set("pronouns", event.target.value)}
+            />
+            <TypeRow
+              title={WORDS.phone}
+              error={problemOn("phone")}
+              placeholder={WORDS.add}
               value={draft.phone}
               type="tel"
               autoComplete="tel"
-              placeholder={PROFILE_FIELD_COPY.phone.placeholder}
               autoFocus={focusOn("phone")}
               onChange={(event) => form.typePhone(event.target.value)}
               onBlur={form.tidyPhone}
             />
-          </Field>
+            <div role="listitem" className={TYPE_ROW_CLASS}>
+              <div className="fr:flex fr:min-h-row fr:items-center fr:gap-3 fr:px-control-inset fr:py-1.5">
+                <span className={TYPE_ROW_NAME_CLASS}>{WORDS.birthday}</span>
+                <span
+                  role="group"
+                  aria-label={WORDS.birthday}
+                  className="fr:flex fr:min-w-0 fr:flex-1 fr:flex-wrap fr:items-center fr:justify-end fr:gap-2"
+                >
+                  <Picker
+                    label={WORDS.birthdayMonth}
+                    placeholder={WORDS.add}
+                    value={draft.birthdayMonth || null}
+                    options={BIRTHDAY_MONTH_OPTIONS}
+                    onChange={form.setMonth}
+                  />
+                  {draft.birthdayMonth ? (
+                    <>
+                      <NumberField
+                        label={WORDS.birthdayDay}
+                        placeholder={WORDS.birthdayDay}
+                        value={draft.birthdayDay}
+                        min={1}
+                        max={31}
+                        invalid={Boolean(problemOn("birthdayDay"))}
+                        aria-describedby={birthdayWrongId}
+                        onChange={(value) => set("birthdayDay", value)}
+                      />
+                      <NumberField
+                        label={`${WORDS.birthdayYear}, optional`}
+                        placeholder={WORDS.birthdayYear}
+                        value={draft.birthdayYear}
+                        max={9999}
+                        invalid={Boolean(problemOn("birthdayYear"))}
+                        aria-describedby={birthdayWrongId}
+                        onChange={(value) => set("birthdayYear", value)}
+                      />
+                    </>
+                  ) : null}
+                </span>
+              </div>
+              <RowProblem id={birthdayWrongId}>
+                {form.birthdayProblem}
+              </RowProblem>
+            </div>
+            {draft.birthdayMonth ? (
+              <Row
+                title={WORDS.shareBirthday}
+                wrap
+                trailing={
+                  <Switch
+                    label={WORDS.shareBirthday}
+                    checked={draft.birthdayVisibility === "chapter"}
+                    onCheckedChange={(on) =>
+                      set("birthdayVisibility", on ? "chapter" : "nobody")
+                    }
+                  />
+                }
+              />
+            ) : null}
+          </Group>
 
-          <Field label={WORDS.major} error={problemOn("major")}>
-            <TextField
+          <Group>
+            <TypeRow
+              title={WORDS.major}
+              error={problemOn("major")}
+              placeholder={WORDS.add}
               value={draft.major}
               maxLength={MAJOR_MAX_LENGTH}
-              placeholder={PROFILE_FIELD_COPY.major.placeholder}
               autoFocus={focusOn("major")}
               onChange={(event) => set("major", event.target.value)}
             />
-          </Field>
-
-          <div className="fr:grid fr:grid-cols-3 fr:gap-3">
-            <Field label={WORDS.graduating} error={problemOn("graduationYear")}>
-              <TextField
-                value={draft.graduationYear}
-                inputMode="numeric"
-                maxLength={4}
-                placeholder={PROFILE_FIELD_COPY.graduationYear.placeholder}
-                autoFocus={focusOn("graduationYear")}
-                onChange={(event) => set("graduationYear", event.target.value)}
-              />
-            </Field>
-          </div>
-          <Field label={WORDS.birthday} error={form.birthdayProblem}>
-            <div className="fr:flex fr:items-center fr:gap-2">
-              <Picker
-                size="base"
-                label={WORDS.birthdayMonth}
-                placeholder={WORDS.birthdayMonth}
-                value={draft.birthdayMonth || null}
-                options={BIRTHDAY_MONTH_OPTIONS}
-                onChange={form.setMonth}
-              />
-              <TextField
-                size="base"
-                aria-label={WORDS.birthdayDay}
-                placeholder={WORDS.birthdayDay}
-                value={draft.birthdayDay}
-                inputMode="numeric"
-                maxLength={2}
-                className="fr:min-w-0 fr:flex-1"
-                onChange={(event) => set("birthdayDay", event.target.value)}
-              />
-              <TextField
-                size="base"
-                aria-label={`${WORDS.birthdayYear}, optional`}
-                placeholder={WORDS.birthdayYear}
-                value={draft.birthdayYear}
-                inputMode="numeric"
-                maxLength={4}
-                className="fr:min-w-0 fr:flex-1"
-                onChange={(event) => set("birthdayYear", event.target.value)}
-              />
-            </div>
-          </Field>
-          <label className="fr:-mt-2 fr:flex fr:items-center fr:gap-3 fr:text-label fr:text-text">
-            <Switch
-              label={WORDS.shareBirthday}
-              checked={draft.birthdayVisibility === "chapter"}
-              onCheckedChange={(on) =>
-                set("birthdayVisibility", on ? "chapter" : "nobody")
-              }
+            <TypeRow
+              title={WORDS.graduating}
+              error={problemOn("graduationYear")}
+              placeholder={WORDS.add}
+              value={draft.graduationYear}
+              inputMode="numeric"
+              maxLength={4}
+              autoFocus={focusOn("graduationYear")}
+              onChange={(event) => set("graduationYear", event.target.value)}
             />
-            {WORDS.shareBirthday}
-          </label>
-
-          <Field label={WORDS.bio} error={problemOn("bio")}>
-            <TextArea
-              value={draft.bio}
-              maxLength={USER_BIO_MAX_LENGTH}
-              placeholder={PROFILE_FIELD_COPY.bio.placeholder}
-              autoFocus={focusOn("bio")}
-              onChange={(event) => set("bio", event.target.value)}
-            />
-          </Field>
-
-          <Field label={WORDS.pronouns} error={problemOn("pronouns")}>
-            <TextField
-              value={draft.pronouns}
-              maxLength={PRONOUNS_MAX_LENGTH}
-              placeholder={PROFILE_FIELD_COPY.pronouns.placeholder}
-              onChange={(event) => set("pronouns", event.target.value)}
-            />
-          </Field>
-
-          {form.afterGraduation ? (
-            <div className="fr:grid fr:grid-cols-2 fr:gap-3">
-              <Field label={WORDS.city} error={problemOn("city")}>
-                <TextField
+            {form.afterGraduation ? (
+              <>
+                <TypeRow
+                  title={WORDS.city}
+                  error={problemOn("city")}
+                  placeholder={WORDS.add}
                   value={draft.city}
                   maxLength={USER_CITY_MAX_LENGTH}
-                  placeholder={PROFILE_FIELD_COPY.city.placeholder}
                   autoFocus={focusOn("city")}
                   onChange={(event) => set("city", event.target.value)}
                 />
-              </Field>
-              <Field label={WORDS.company} error={problemOn("company")}>
-                <TextField
+                <TypeRow
+                  title={WORDS.company}
+                  error={problemOn("company")}
+                  placeholder={WORDS.add}
                   value={draft.company}
                   maxLength={USER_COMPANY_MAX_LENGTH}
-                  placeholder={PROFILE_FIELD_COPY.company.placeholder}
                   autoFocus={focusOn("company")}
                   onChange={(event) => set("company", event.target.value)}
                 />
-              </Field>
-            </div>
-          ) : null}
-
-          {heldRoles.length > 0 || onAddRole ? (
-            <section className="fr:flex fr:flex-col fr:gap-2">
-              <h2 className="fr:m-0 fr:text-meta fr:font-regular fr:text-text-muted">
-                {WORDS.roles}
-              </h2>
-              <div className="fr:flex fr:flex-wrap fr:items-center fr:gap-1.5 fr:pointer-coarse:gap-x-2 fr:pointer-coarse:gap-y-4.5">
-                {heldRoles.map((role) => (
-                  <Chip key={role.id}>{role.name}</Chip>
-                ))}
-                {onAddRole ? (
-                  <Chip tone="on" onPress={onAddRole}>
-                    {WORDS.addRole}
-                  </Chip>
-                ) : null}
-              </div>
-            </section>
-          ) : null}
+              </>
+            ) : null}
+          </Group>
         </form>
       </PaneBody>
       {photo.input}
       {guard.dialog}
     </Pane>
+  );
+}
+
+const NAME_CLASS = "fr:text-title fr:font-bold fr:text-text";
+
+/** Half of your name, typed where it stands. */
+function NameField({
+  label,
+  value,
+  error,
+  autoComplete,
+  onChange,
+}: {
+  label: string;
+  value: string;
+  error: string | null;
+  autoComplete: string;
+  onChange: (value: string) => void;
+}) {
+  return (
+    <div className="fr:flex fr:min-h-control-large fr:items-center">
+      <PaperField
+        at={NAME_CLASS}
+        on="page"
+        label={label}
+        value={value}
+        maxLength={DISPLAY_NAME_MAX_LENGTH}
+        autoComplete={autoComplete}
+        aria-invalid={error ? true : undefined}
+        onChange={onChange}
+      />
+    </div>
   );
 }

@@ -39,12 +39,12 @@ import { EmptyLine, Skeleton } from "../ui/states";
 import { useOwnStatus } from "../shell/own-status";
 import { cn } from "../ui/cn";
 import { EditProfile } from "./edit-profile";
-import { HoursTab, ServiceEntryPane } from "./hours-tab";
+import { HoursPage, ServiceEntryPane } from "./hours-page";
 import { useOwnDetailRows } from "./own-details";
 import { OwnNameCard } from "./own-name-card";
 import { usePhotoChange } from "./photo-change";
 import { PickRolesDialog } from "./pick-roles";
-import { PointsTab } from "./points-tab";
+import { PointsPage } from "./points-page";
 import { FigureBars, ProfileBars } from "./profile-bars";
 import { RolesDialog } from "./roles-dialog";
 import { StatusDialog } from "./status-dialog";
@@ -172,28 +172,13 @@ export function ProfilePane({
 
   if (editing) {
     return (
-      <>
-        <EditProfile
-          profile={profile}
-          heldRoles={dir.heldRolesOf(roleIds)}
-          focus={editing.focus}
-          photo={photo}
-          onAddRole={addRole}
-          onClose={() => setEditing(null)}
-          width={width}
-        />
-        {member ? (
-          <MemberRolesDialog
-            open={asking === "role"}
-            onOpenChange={(open) => setAsking(open ? "role" : null)}
-            memberId={member.id}
-            userId={profile.id}
-            name={name}
-            dir={dir}
-            held={roleIds}
-          />
-        ) : null}
-      </>
+      <EditProfile
+        profile={profile}
+        focus={editing.focus}
+        photo={photo}
+        onClose={() => setEditing(null)}
+        width={width}
+      />
     );
   }
 
@@ -220,9 +205,9 @@ export function ProfilePane({
         />
         <PaneBody>
           {shownTab === "points" ? (
-            <PointsTab />
+            <PointsPage />
           ) : (
-            <HoursTab
+            <HoursPage
               onOpenEntry={setEntry}
               view={hoursView}
               onView={pickHoursView}

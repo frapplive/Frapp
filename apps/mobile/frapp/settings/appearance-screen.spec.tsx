@@ -53,16 +53,14 @@ vi.mock("@/frapp/shape", () => ({
   },
 }));
 
-import { radius, shapeSets } from "@repo/theme/tokens";
 import { SHAPE_WORDS } from "@repo/validation";
 import { AppearanceScreen } from "@/frapp/settings/appearance-screen";
 import { FrappUi } from "@/frapp/ui/provider";
-import { flatStyle } from "@/test/flat-style";
 
 const NAMES = {
-  soft: "Comfortable, The most room",
-  balanced: "Standard, A little tighter",
-  crisp: "Compact, The most on screen",
+  soft: "Comfortable",
+  balanced: "Standard",
+  crisp: "Compact",
 } as const;
 
 // Appearance on the phone: a member's own corners and spacing (#6720).
@@ -130,7 +128,7 @@ describe("the phone's Appearance screen", () => {
     expect(state.back).toHaveBeenCalledTimes(1);
   });
 
-  it("lists the three sets under their heading, each with its line, and says a pick restarts Frapp", async () => {
+  it("lists the three sets under their heading, each a picture with its name, and says a pick restarts Frapp", async () => {
     await draw();
     expect(rows().map((node) => node.props.accessibilityLabel)).toEqual(
       Object.values(NAMES),
@@ -152,33 +150,6 @@ describe("the phone's Appearance screen", () => {
       .map((node) => [node.props.children].flat().join(""));
     expect(words).toContain(SHAPE_WORDS.title);
     expect(words).toContain(SHAPE_WORDS.restarts);
-  });
-
-  it("draws each set in its own spacing and everyone's corners, whatever set is in force", async () => {
-    state.account = "crisp";
-    state.inForce = "crisp";
-    await draw();
-    const widths = new Set<unknown>();
-    for (const set of ["soft", "balanced", "crisp"] as const) {
-      const preview = tree!.root.find(
-        (node) =>
-          typeof node.type === "string" &&
-          node.props.testID === `shape-preview-${set}`,
-      );
-      const { size } = shapeSets[set];
-      const style = flatStyle(preview.props.style);
-      expect(style).toMatchObject({
-        borderRadius: radius.pane,
-        padding: size.screenInset,
-        gap: size.paneGap,
-      });
-      widths.add(style.width);
-      const [button, field] = preview.children as ReactTestInstance[];
-      expect(flatStyle(button!.props.style).borderRadius).toBe(radius.button);
-      expect(flatStyle(field!.props.style).borderRadius).toBe(radius.field);
-    }
-    // One width, so the three names start on one edge.
-    expect(widths.size).toBe(1);
   });
 
   it("saves a picked set to the account and starts the app again", async () => {
@@ -215,31 +186,6 @@ describe("the phone's Appearance screen", () => {
     state.account = "crisp";
     await draw();
     expect(picked()).toEqual([NAMES.crisp]);
-  });
-
-  it("draws one check, on the member's pick", async () => {
-    state.account = "balanced";
-    await draw();
-    const checks = tree!.root.findAll(
-      (node) =>
-        typeof node.type === "string" && node.props.testID === "radio-checked",
-    );
-    expect(checks).toHaveLength(1);
-    // It is the picked row's own: the row after Soft's, before Crisp's.
-    const order = tree!.root
-      .findAll(
-        (node) =>
-          typeof node.type === "string" &&
-          (node.props.testID === "radio-checked" ||
-            String(node.props.testID).startsWith("shape-preview-")),
-      )
-      .map((node) => node.props.testID);
-    expect(order).toEqual([
-      "shape-preview-soft",
-      "shape-preview-balanced",
-      "radio-checked",
-      "shape-preview-crisp",
-    ]);
   });
 
   it("marks this phone's copy until the settings read answers", async () => {

@@ -35,7 +35,7 @@ import { CopyButton } from "../ui/copy-button";
 import { AtInset } from "../ui/edge";
 import { Header } from "../ui/header";
 import { Picker } from "../ui/picker";
-import { Plate, PlateAddress, PlateRow } from "../ui/plate";
+import { Plate, PlateRow, PlateTile } from "../ui/plate";
 import { Group, Row } from "../ui/row";
 import { Screen } from "../ui/screen";
 import { SectionHeader } from "../ui/section-header";
@@ -203,9 +203,9 @@ function JoinLink({ link }: { link: ReturnType<typeof useJoinLink> }) {
         end={<JoinSwitch link={link} />}
       >
         {controls.links.flatMap(({ id, url, address, until, roles }) => [
-          <PlateAddress
+          <PlateTile
             key={id}
-            address={address}
+            words={address}
             line={until}
             end={
               <CopyButton

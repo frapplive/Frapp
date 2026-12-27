@@ -403,15 +403,6 @@ export const SHAPE_WORDS = {
     balanced: "Standard",
     crisp: "Compact",
   },
-  /**
-   * A set's line under its name, beside its drawing. What it looks like in
-   * plain words: a member doesn't read a token's number.
-   */
-  lines: {
-    soft: "The most room",
-    balanced: "A little tighter",
-    crisp: "The most on screen",
-  },
   /** On the phone, under the sets: what a pick there does. */
   restarts: "Frapp restarts to show a new pick.",
   /** The phone saved the pick but couldn't start itself again. */

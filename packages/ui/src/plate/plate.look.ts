@@ -105,7 +105,18 @@ export const plateLook = look({
     value: {
       base: { text: "bodyLarge", textAlign: "right", color: "paper.inkLight" },
     },
-    // An address, set in the card for copying.
+    // Picks that name themselves, side by side.
+    picks: {
+      base: {
+        width: "full",
+        flexDirection: "row",
+        flexWrap: "wrap",
+        gap: 2,
+        paddingTop: 3,
+        paddingBottom: 1,
+      },
+    },
+    // Something set into the card: an address to copy, a photo to add.
     held: { base: { width: "full", paddingVertical: 2.5, gap: 1 } },
     tile: {
       base: {
@@ -120,7 +131,7 @@ export const plateLook = look({
         backgroundColor: "paper.labelNight",
       },
     },
-    address: {
+    tileWords: {
       base: {
         text: "bodyLarge",
         textWeight: "medium",

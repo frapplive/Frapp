@@ -21,6 +21,7 @@ import { settingTestId } from "@repo/hooks/settings-search";
 import { moreLabel } from "@repo/validation";
 import { selectionHaptic } from "@/lib/haptics";
 import { useGuardedBySwipe } from "@/lib/swipe-claim";
+import { useAccent } from "./provider";
 import { color, radius, size, space, text } from "@repo/theme/phone";
 import { IconButton } from "./button";
 import { EdgeTaken, useOwnInset } from "./edge";
@@ -204,6 +205,8 @@ type RowProps = {
    * has: its arrow points down while it is.
    */
   unfolded?: boolean;
+  /** A press picks what the row is set to, beside it: its arrow points down. */
+  picks?: boolean;
   /**
    * Controls or a line of their own under the words, on the words' edge: a
    * vote's answers (#7674). The lead and the trailing thing then stand at the
@@ -318,6 +321,7 @@ function RowView({
   trailing,
   value,
   unfolded,
+  picks = false,
   under,
   size: step = "large",
   emphasis = "normal",
@@ -442,7 +446,7 @@ function RowView({
             </Text>
             {onOpen ? (
               <Symbol
-                name={unfolded ? "expand" : "open"}
+                name={unfolded || picks ? "expand" : "open"}
                 size="small"
                 tint={color.textFaint}
               />
@@ -599,6 +603,7 @@ export function RadioGroup<T extends string>({
   value,
   onChange,
   disabled = false,
+  pictures = false,
   children,
   setting,
 }: {
@@ -612,7 +617,9 @@ export function RadioGroup<T extends string>({
    * device) can, and any other ignores it.
    */
   onChange: (value: T) => void;
-  /** `RadioRow`s. */
+  /** `RadioPicture`s side by side, in place of rows. */
+  pictures?: boolean;
+  /** `RadioRow`s, or `RadioPicture`s. */
   children: ReactNode;
   /** The Settings entry the group draws (`Group`'s `setting`, #7900). */
   setting?: string;
@@ -626,7 +633,16 @@ export function RadioGroup<T extends string>({
       }}
     >
       <View accessibilityRole="radiogroup" accessibilityLabel={label}>
-        <Group setting={setting}>{children}</Group>
+        {pictures ? (
+          <View
+            testID={setting ? settingTestId(setting) : undefined}
+            style={styles.pictures}
+          >
+            {children}
+          </View>
+        ) : (
+          <Group setting={setting}>{children}</Group>
+        )}
       </View>
     </RadioGroupContext>
   );
@@ -682,6 +698,55 @@ export function RadioRow({
             }
       }
     />
+  );
+}
+
+/**
+ * One choice in a `RadioGroup` of `pictures`: what it looks like, and its name
+ * under it. The picked one has a ring in the chapter's color.
+ */
+export function RadioPicture({
+  value,
+  title,
+  picture,
+}: {
+  value: string;
+  title: string;
+  /** For the eye: the name says it. */
+  picture: ReactNode;
+}) {
+  const group = useContext(RadioGroupContext);
+  const accent = useAccent();
+  if (!group) throw new Error("A RadioPicture sits inside a RadioGroup.");
+  const checked = group.value === value;
+  return (
+    <Pressable
+      {...pressTag(codeWordName(value) ?? "Radio option")}
+      accessibilityRole="radio"
+      accessibilityLabel={title}
+      accessibilityState={{ checked, disabled: group.disabled }}
+      style={styles.picture}
+      onPress={
+        group.disabled
+          ? undefined
+          : () => {
+              if (!checked) selectionHaptic();
+              group.onChange(value);
+            }
+      }
+    >
+      <View
+        style={[
+          styles.pictureRing,
+          { borderColor: checked ? accent.primary : color.clear },
+        ]}
+      >
+        {picture}
+      </View>
+      <Text style={[styles.pictureName, checked && styles.picturePicked]}>
+        {title}
+      </Text>
+    </Pressable>
   );
 }
 
@@ -788,6 +853,21 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     paddingRight: size.controlInset,
   },
+  pictures: {
+    flexDirection: "row",
+    gap: space[2],
+    paddingHorizontal: size.screenInset,
+  },
+  picture: { flex: 1, alignItems: "center", gap: space[2] },
+  // The ring's room, so a pick moves nothing.
+  pictureRing: {
+    width: "100%",
+    padding: space[0.5],
+    borderWidth: 2,
+    borderRadius: radius.pane,
+  },
+  pictureName: { ...text("label"), color: color.textMuted },
+  picturePicked: { ...text("label", "semibold"), color: color.text },
   // The row's name gives way last: beside a value it takes the width it needs,
   // and the value is cut to what is left. The value's side starts at nothing
   // and grows, rather than shrinking beside the name: a name asked to shrink

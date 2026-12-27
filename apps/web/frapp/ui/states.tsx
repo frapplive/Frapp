@@ -268,7 +268,7 @@ export function SkeletonControl({
   size = "base",
   className,
 }: {
-  size?: "large" | "base" | "small" | "chip";
+  size?: "large" | "base" | "small" | "chip" | "switch";
   /** Its width. */
   className: string;
 }) {
@@ -289,6 +289,7 @@ const SKELETON_CONTROL_CLASSES = {
   base: "fr:h-control",
   small: "fr:h-control-small",
   chip: "fr:h-chip",
+  switch: "fr:h-icon",
 } as const;
 
 /**

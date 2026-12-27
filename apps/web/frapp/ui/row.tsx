@@ -11,6 +11,7 @@ import {
   type ReactNode,
 } from "react";
 import { cn } from "./cn";
+import { FOCUS_CLASS } from "./focus";
 import { ContextMenu, type MenuEntries } from "./menu";
 import { pressAttributes } from "./press-name";
 import { movedToRadio } from "./roving";
@@ -333,8 +334,9 @@ export function Row({
    */
   member?: string;
   /**
-   * What a screen reader says for a pressable row, when its title alone
-   * doesn't say what the press does: the phone's `Row` `label`.
+   * What a screen reader says in the title's place, when the title alone
+   * leaves out what the eye gets from the rest of the row (the day drawn
+   * beside it) or from what a press does: the phone's `Row` `label`.
    */
   label?: string;
   /**
@@ -406,7 +408,16 @@ export function Row({
             {words}
           </button>
         ) : (
-          <div className={rowTitleClass(emphasis, wrap)}>{words}</div>
+          <div className={rowTitleClass(emphasis, wrap)}>
+            {label ? (
+              <>
+                <span className="fr:sr-only">{label}</span>
+                <span aria-hidden="true">{words}</span>
+              </>
+            ) : (
+              words
+            )}
+          </div>
         )
       }
     />
@@ -447,6 +458,7 @@ export function RadioGroup<T extends string>({
   arrowsPick = true,
   disabled = false,
   plain = false,
+  pictures = false,
   className,
   children,
 }: {
@@ -462,8 +474,10 @@ export function RadioGroup<T extends string>({
    * already: no rules between them, and the check alone marks the picked one.
    */
   plain?: boolean;
+  /** `RadioPicture`s side by side, in place of rows. */
+  pictures?: boolean;
   className?: string;
-  /** `RadioRow`s. */
+  /** `RadioRow`s, or `RadioPicture`s. */
   children: ReactNode;
 }) {
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
@@ -488,7 +502,13 @@ export function RadioGroup<T extends string>({
         onKeyDown={onKeyDown}
         className={className}
       >
-        {plain ? <div role="list">{children}</div> : <Group>{children}</Group>}
+        {pictures ? (
+          <div className="fr:flex fr:gap-3">{children}</div>
+        ) : plain ? (
+          <div role="list">{children}</div>
+        ) : (
+          <Group>{children}</Group>
+        )}
       </div>
     </RadioGroupContext>
   );
@@ -582,5 +602,55 @@ export function RadioRow({
         </button>
       }
     />
+  );
+}
+
+/**
+ * One choice in a `RadioGroup` of `pictures`: what it looks like, and its name
+ * under it. The picked one has a ring in the chapter's color.
+ */
+export function RadioPicture({
+  value,
+  title,
+  picture,
+}: {
+  value: string;
+  title: string;
+  /** For the eye: the name says it. */
+  picture: ReactNode;
+}) {
+  const group = useContext(RadioGroupContext);
+  if (!group) throw new Error("A RadioPicture sits inside a RadioGroup.");
+  const checked = group.value === value;
+  return (
+    <button
+      {...pressAttributes(codeWordName(value) ?? "Radio option")}
+      type="button"
+      role="radio"
+      aria-checked={checked}
+      data-value={value}
+      disabled={group.disabled}
+      tabIndex={checked || group.value === null ? 0 : -1}
+      onClick={() => {
+        if (!checked) group.onChange(value);
+      }}
+      className={cn(
+        "fr:flex fr:min-w-0 fr:max-w-row-picker fr:flex-1 fr:cursor-pointer fr:flex-col fr:items-center fr:gap-2 fr:rounded-group fr:border-0 fr:bg-transparent fr:p-0 fr:font-sans fr:text-label",
+        checked
+          ? "fr:font-semibold fr:text-text"
+          : "fr:text-text-muted fr:hover:text-text",
+        FOCUS_CLASS,
+      )}
+    >
+      <span
+        className={cn(
+          "fr:block fr:w-full fr:rounded-group",
+          checked && "fr:ring-2 fr:ring-accent-primary",
+        )}
+      >
+        {picture}
+      </span>
+      {title}
+    </button>
   );
 }

@@ -6,6 +6,7 @@ import {
   LOG_HOURS_CHOICES,
   LOG_MINUTES_CHOICES,
   PROFILE_RECORDS_WORDS as WORDS,
+  RECORD_COLORS,
 } from "@repo/hooks/profile-records";
 import {
   useLogHoursForm,
@@ -18,13 +19,16 @@ import {
   readSignedUpload,
   SERVICE_DESCRIPTION_MAX_LENGTH,
 } from "@repo/validation";
+import { ticket } from "@repo/theme/paper";
 import { Button } from "../ui/button";
-import { Chip } from "../ui/chip";
 import { Dialog } from "../ui/dialog";
 import { useFailureToast } from "../ui/failure-toast";
-import { Field, TextField } from "../ui/field";
 import { DateField } from "../ui/date-field";
+import { IconButton } from "../ui/icon-button";
+import { PaperField } from "../ui/paper-field";
 import { Picker } from "../ui/picker";
+import { Plate, PLATE_PRESS_CLASS, PlatePicks, PlateTile } from "../ui/plate";
+import { S } from "../ui/symbol";
 import { toast } from "../ui/toast";
 import { DraftRestored, useUnsavedGuard } from "../ui/unsaved-guard";
 
@@ -51,7 +55,7 @@ async function uploadProof(
 
 /**
  * Log hours (#6454 step 3D6, #7438; R15Profile, "Logging hours"): what you
- * did, the day, how long, and proof. What it holds, what greys Send for
+ * did, written on a card, then the day, how long, and proof on it. What it holds, what greys Send for
  * approval and sending it are `useLogHoursForm`'s, shared with the phone's
  * `frapp/profile/log-hours-sheet.tsx`, this form as a sheet.
  *
@@ -127,33 +131,26 @@ function LogHoursDialog({
           className="fr:m-0 fr:flex fr:min-w-0 fr:flex-col fr:gap-4 fr:border-0 fr:p-0"
         >
           {form.restored ? <DraftRestored onDiscard={form.empty} /> : null}
-          <Field label={WORDS.what}>
-            <TextField
-              size="base"
-              value={draft.description}
-              placeholder={WORDS.whatPlaceholder}
-              maxLength={SERVICE_DESCRIPTION_MAX_LENGTH}
-              onChange={(event) => edit({ description: event.target.value })}
-            />
-          </Field>
-          <dl className="fr:m-0 fr:flex fr:flex-col fr:gap-3">
-            <div className="fr:flex fr:items-center fr:gap-4">
-              <dt className="fr:w-16 fr:shrink-0 fr:text-meta fr:text-text-muted">
-                {WORDS.day}
-              </dt>
-              <dd className="fr:m-0">
+          <Plate
+            color={ticket[RECORD_COLORS.service].stub}
+            writing
+            name={(atClass) => (
+              <PaperField
+                at={atClass}
+                label={WORDS.what}
+                value={draft.description}
+                maxLength={SERVICE_DESCRIPTION_MAX_LENGTH}
+                onChange={(description) => edit({ description })}
+              />
+            )}
+          >
+            <div>
+              <PlatePicks>
                 <DateField
                   label={WORDS.day}
                   value={draft.day}
                   onChange={(day) => edit({ day })}
                 />
-              </dd>
-            </div>
-            <div className="fr:flex fr:items-center fr:gap-4">
-              <dt className="fr:w-16 fr:shrink-0 fr:text-meta fr:text-text-muted">
-                {WORDS.howLong}
-              </dt>
-              <dd className="fr:m-0 fr:flex fr:flex-wrap fr:gap-2 fr:pointer-coarse:gap-y-4.5">
                 <Picker
                   label={WORDS.hours}
                   value={String(draft.hours)}
@@ -172,30 +169,42 @@ function LogHoursDialog({
                     label: WORDS.minutesChoice(count),
                   }))}
                 />
-              </dd>
+              </PlatePicks>
+              <PlateTile
+                lead={<S.camera aria-hidden="true" className="fr:size-icon" />}
+                words={proof?.file.name ?? WORDS.addProof}
+                end={
+                  proof ? (
+                    <IconButton
+                      surface="card"
+                      size="small"
+                      label={WORDS.removeProof}
+                      onClick={form.removeProof}
+                    >
+                      <S.close aria-hidden="true" />
+                    </IconButton>
+                  ) : form.required ? (
+                    <span className="fr:pr-2.5 fr:text-label">
+                      {WORDS.required}
+                    </span>
+                  ) : null
+                }
+                around={(tile) =>
+                  proof ? (
+                    tile
+                  ) : (
+                    <button
+                      type="button"
+                      className={PLATE_PRESS_CLASS}
+                      onClick={() => input.current?.click()}
+                    >
+                      {tile}
+                    </button>
+                  )
+                }
+              />
             </div>
-            <div className="fr:flex fr:items-center fr:gap-4">
-              <dt className="fr:w-16 fr:shrink-0 fr:text-meta fr:text-text-muted">
-                {WORDS.proof}
-              </dt>
-              <dd className="fr:m-0 fr:flex fr:min-w-0 fr:flex-wrap fr:items-center fr:gap-2 fr:pointer-coarse:gap-y-4.5">
-                {proof ? (
-                  <Chip
-                    onRemove={sending ? undefined : form.removeProof}
-                    removeLabel={WORDS.removeProof}
-                    className="fr:min-w-0 fr:max-w-full"
-                  >
-                    {proof.file.name}
-                  </Chip>
-                ) : (
-                  <Button size="small" onClick={() => input.current?.click()}>
-                    {WORDS.addProof}
-                  </Button>
-                )}
-                {form.required ? <Chip>{WORDS.required}</Chip> : null}
-              </dd>
-            </div>
-          </dl>
+          </Plate>
         </fieldset>
         <input
           ref={input}

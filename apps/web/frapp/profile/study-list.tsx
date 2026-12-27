@@ -2,20 +2,24 @@
 
 import {
   STUDY_HOURS_WORDS as WORDS,
-  type StudyRow,
+  type MyStudyRow,
 } from "@repo/hooks/study-hours";
 import {
   useStudyClock,
   useTakeOffStudy,
   type useMyStudyPage,
 } from "@repo/hooks/study-hours-page";
+import { RECORD_COLORS } from "@repo/hooks/profile-records";
+import { ticket } from "@repo/theme/paper";
+import { KindDay } from "@repo/ui/web/kind-mark";
 import { eventWebHref, moreLabel } from "@repo/validation";
 import { usePaidWriteHold } from "../chat/chapter-modules";
 import { ConfirmDialog } from "../tasks/task-dialogs";
 import { Button } from "../ui/button";
-import { EventDot } from "../ui/chip";
+import { cn } from "../ui/cn";
 import { EmptyPlace } from "../ui/empty-place";
 import { MoreMenu, type MenuEntry } from "../ui/menu";
+import { Plate, PlateRow } from "../ui/plate";
 import { Group, Row } from "../ui/row";
 import { SectionHeader } from "../ui/section-header";
 import { ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
@@ -37,8 +41,8 @@ export function StudyList({ page }: { page: MyStudyPage }) {
   const off = useTakeOffStudy({ tell });
   const { query, running, next, rows } = page;
 
-  if (query.data === undefined) {
-    return query.isError ? (
+  if (query.data === undefined || page.nextComing) {
+    return query.isError && query.data === undefined ? (
       <ErrorCard
         title={WORDS.failed}
         error={query.error}
@@ -47,9 +51,9 @@ export function StudyList({ page }: { page: MyStudyPage }) {
       />
     ) : (
       <Skeleton label={WORDS.loading}>
-        <SkeletonRow lead="none" />
-        <SkeletonRow lead="none" />
-        <SkeletonRow lead="none" />
+        <SkeletonRow lead="thing" />
+        <SkeletonRow lead="thing" />
+        <SkeletonRow lead="thing" />
       </Skeleton>
     );
   }
@@ -76,10 +80,11 @@ export function StudyList({ page }: { page: MyStudyPage }) {
                 key={session.id}
                 track="Next study session"
                 lead={
-                  session.color ? <EventDot type={session.color} /> : undefined
+                  <KindDay color={session.color ?? "plain"} day={session.day} />
                 }
-                title={session.when}
-                meta={session.place}
+                wrap
+                title={session.place}
+                meta={session.when}
                 href={eventWebHref(session.id)}
                 trailing={
                   <S.open
@@ -119,8 +124,8 @@ function SessionRow({
   row,
   onTakeOff,
 }: {
-  row: StudyRow;
-  onTakeOff: (row: StudyRow) => void;
+  row: MyStudyRow;
+  onTakeOff: (row: MyStudyRow) => void;
 }) {
   const label = moreLabel(row.title);
   const entries: MenuEntry[] = row.removable
@@ -138,27 +143,25 @@ function SessionRow({
     <Row
       track="Study session"
       wrap
+      lead={<KindDay color={RECORD_COLORS.study} day={row.day} />}
       title={row.title}
       meta={row.meta}
-      label={row.eventId ? row.spoken : undefined}
+      label={row.spoken}
       href={row.eventId ? eventWebHref(row.eventId) : undefined}
       menu={entries}
       menuLabel={label}
       trailing={
-        <>
-          <span className="fr:text-label fr:text-text-muted">{row.length}</span>
-          {row.eventId ? (
-            // As wide as the ⋯ of the rows beside it, so the lengths line up.
-            <span className="fr:pointer-events-none fr:grid fr:size-control-small fr:place-items-center">
-              <S.open
-                aria-hidden="true"
-                className="fr:size-icon-small fr:text-text-faint"
-              />
-            </span>
-          ) : (
-            <SessionMore label={label} entries={entries} />
-          )}
-        </>
+        row.eventId ? (
+          // As wide as the ⋯ of the rows beside it, so the two line up.
+          <span className="fr:pointer-events-none fr:grid fr:size-control-small fr:place-items-center">
+            <S.open
+              aria-hidden="true"
+              className="fr:size-icon-small fr:text-text-faint"
+            />
+          </span>
+        ) : (
+          <SessionMore label={label} entries={entries} />
+        )
       }
     />
   );
@@ -243,25 +246,30 @@ function RunningTimer({
 }) {
   const { clock, since } = useStudyClock(startedAt, page.refresh);
   return (
-    <div className="fr:flex fr:items-center fr:justify-between fr:gap-3 fr:rounded-group fr:border fr:border-line fr:bg-raised fr:px-control-inset fr:py-3">
-      <div
-        role="timer"
-        aria-label={`${WORDS.alone}, ${clock}, ${since}`}
-        className="fr:min-w-0"
-      >
-        <p className="fr:m-0 fr:text-display-large fr:tabular-nums fr:text-text">
+    <Plate
+      color={ticket[RECORD_COLORS.study].stub}
+      over={WORDS.alone}
+      name={(atClass) => (
+        <p
+          role="timer"
+          aria-label={`${WORDS.alone}, ${clock}, ${since}`}
+          className={cn(atClass, "fr:tabular-nums")}
+        >
           {clock}
         </p>
-        <p className="fr:m-0 fr:text-meta fr:text-text-muted">{since}</p>
-      </div>
-      <Button
-        variant="main"
-        track="Stop study timer"
-        pending={page.busy}
-        onClick={page.stop}
-      >
-        {WORDS.stop}
-      </Button>
-    </div>
+      )}
+    >
+      <PlateRow label={since}>
+        <Button
+          variant="main"
+          size="small"
+          track="Stop study timer"
+          pending={page.busy}
+          onClick={page.stop}
+        >
+          {WORDS.stop}
+        </Button>
+      </PlateRow>
+    </Plate>
   );
 }

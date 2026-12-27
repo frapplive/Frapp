@@ -1,4 +1,4 @@
-import { Children, Fragment } from "react";
+import { Children, Fragment, type ReactNode } from "react";
 import { Text, View } from "react-native";
 import { phoneLook } from "../look/phone";
 import { asDrawn } from "../look/slot";
@@ -6,7 +6,7 @@ import { plateLook } from "./plate.look";
 import {
   plateCut,
   rowPicks,
-  type PlateAddressProps,
+  type PlateTileProps,
   type PlateProps,
   type PlateRowProps,
   type SmallPlateProps,
@@ -95,23 +95,37 @@ export function PlateRow({
   );
 }
 
-/** An address on it, cut short where it is long: what copies it copies it all. */
-export function PlateAddress({ address, line, end }: PlateAddressProps) {
+/** Something set into it, cut short where it is long: what copies it copies it all. */
+export function PlateTile({
+  words,
+  lead,
+  line,
+  end,
+  around = asDrawn,
+}: PlateTileProps) {
   return (
     <View {...ui("held")}>
-      <View {...ui("tile")}>
-        <Text
-          {...ui("address")}
-          style={[ui("address").style, FILLS]}
-          numberOfLines={1}
-        >
-          {address}
-        </Text>
-        {end}
-      </View>
+      {around(
+        <View {...ui("tile")}>
+          {lead}
+          <Text
+            {...ui("tileWords")}
+            style={[ui("tileWords").style, FILLS]}
+            numberOfLines={1}
+          >
+            {words}
+          </Text>
+          {end}
+        </View>,
+      )}
       {line ? <Text {...ui("until")}>{line}</Text> : null}
     </View>
   );
+}
+
+/** Picks that say what they are themselves: a day, how long. They wrap. */
+export function PlatePicks({ children }: { children: ReactNode }) {
+  return <View {...ui("picks")}>{children}</View>;
 }
 
 /** The plate as one line of a list. What a press does is the caller's. */

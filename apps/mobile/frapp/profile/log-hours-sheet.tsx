@@ -1,8 +1,9 @@
-import { StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 import {
   LOG_HOURS_CHOICES,
   LOG_MINUTES_CHOICES,
   PROFILE_RECORDS_WORDS as WORDS,
+  RECORD_COLORS,
 } from "@repo/hooks/profile-records";
 import {
   useLogHoursForm,
@@ -11,14 +12,17 @@ import {
 import { SERVICE_DESCRIPTION_MAX_LENGTH } from "@repo/validation";
 import type { PickedImage } from "@/lib/chat/attachment-upload";
 import { pickProofPhoto, uploadProofPhoto } from "@/lib/more/service-proof";
-import { color, size, space, text } from "@repo/theme/phone";
-import { Button } from "../ui/button";
-import { Chip } from "../ui/chip";
+import { paper, ticket } from "@repo/theme/paper";
+import { space, text } from "@repo/theme/phone";
+import { IconButton } from "../ui/button";
 import { DateField } from "../ui/date-field";
 import { useFailureToast } from "../ui/failure-toast";
-import { TextField } from "../ui/field";
+import { PaperField } from "../ui/paper-field";
 import { Picker } from "../ui/picker";
+import { Plate, PlatePicks, PlateTile } from "../ui/plate";
+import { pressTag } from "../ui/press-name";
 import { Sheet } from "../ui/sheet";
+import { Symbol } from "../ui/symbol";
 import { toast } from "../ui/toast";
 import { DraftRestored } from "../ui/unsaved-guard";
 
@@ -33,7 +37,7 @@ async function uploadProof(image: PickedImage, request: RequestProofUpload) {
 /**
  * Log hours on the phone (#6454 step 3D6, #7438; R15Profile, "Logging
  * hours"): web's `apps/web/frapp/profile/log-hours-dialog.tsx` as a sheet,
- * the same fields in the same order. What it holds, what greys Send for
+ * the same card with the same picks. What it holds, what greys Send for
  * approval and sending it are `useLogHoursForm`'s, shared with web.
  *
  * Proof is a photo, through the phone's own pick and signed upload
@@ -82,76 +86,92 @@ function LogHoursSheet({
         {form.restored ? (
           <DraftRestored onDiscard={form.empty} disabled={sending} />
         ) : null}
-        <View style={styles.field}>
-          <Text style={styles.label}>{WORDS.what}</Text>
-          <TextField
-            value={draft.description}
-            placeholder={WORDS.whatPlaceholder}
-            accessibilityLabel={WORDS.what}
-            disabled={sending}
-            maxLength={SERVICE_DESCRIPTION_MAX_LENGTH}
-            onChangeText={(description) => edit({ description })}
-          />
-        </View>
-        <View style={styles.line}>
-          <Text style={styles.lineLabel}>{WORDS.day}</Text>
-          <DateField
-            size="small"
-            label={WORDS.day}
-            disabled={sending}
-            value={draft.day}
-            onChange={(day) => edit({ day })}
-          />
-        </View>
-        <View style={styles.line}>
-          <Text style={styles.lineLabel}>{WORDS.howLong}</Text>
-          <View style={styles.values}>
-            <Picker
-              size="small"
-              label={WORDS.hours}
-              disabled={sending}
-              value={String(draft.hours)}
-              onChange={(hours) => edit({ hours: Number(hours) })}
-              options={LOG_HOURS_CHOICES.map((count) => ({
-                value: String(count),
-                label: WORDS.hoursChoice(count),
-              }))}
+        <Plate
+          color={ticket[RECORD_COLORS.service].stub}
+          writing
+          name={(at) => (
+            <PaperField
+              at={at}
+              role="displaySmall"
+              label={WORDS.what}
+              value={draft.description}
+              editable={!sending}
+              maxLength={SERVICE_DESCRIPTION_MAX_LENGTH}
+              onChange={(description) => edit({ description })}
             />
-            <Picker
-              size="small"
-              label={WORDS.minutes}
-              disabled={sending}
-              value={String(draft.minutes)}
-              onChange={(minutes) => edit({ minutes: Number(minutes) })}
-              options={LOG_MINUTES_CHOICES.map((count) => ({
-                value: String(count),
-                label: WORDS.minutesChoice(count),
-              }))}
-            />
-          </View>
-        </View>
-        <View style={styles.line}>
-          <Text style={styles.lineLabel}>{WORDS.proof}</Text>
-          <View style={styles.values}>
-            {proof ? (
-              <Chip
-                label={proof.filename}
-                onRemove={sending ? undefined : form.removeProof}
-                removeLabel={WORDS.removeProof}
-              />
-            ) : (
-              <Button
-                variant="quiet"
+          )}
+        >
+          <View>
+            <PlatePicks>
+              <DateField
                 size="small"
-                symbol="camera"
-                label={WORDS.addPhoto}
-                pending={sending}
-                onPress={() => void pick()}
+                label={WORDS.day}
+                disabled={sending}
+                value={draft.day}
+                onChange={(day) => edit({ day })}
               />
-            )}
-            {form.required ? <Chip label={WORDS.required} /> : null}
+              <Picker
+                size="small"
+                label={WORDS.hours}
+                disabled={sending}
+                value={String(draft.hours)}
+                onChange={(hours) => edit({ hours: Number(hours) })}
+                options={LOG_HOURS_CHOICES.map((count) => ({
+                  value: String(count),
+                  label: WORDS.hoursChoice(count),
+                }))}
+              />
+              <Picker
+                size="small"
+                label={WORDS.minutes}
+                disabled={sending}
+                value={String(draft.minutes)}
+                onChange={(minutes) => edit({ minutes: Number(minutes) })}
+                options={LOG_MINUTES_CHOICES.map((count) => ({
+                  value: String(count),
+                  label: WORDS.minutesChoice(count),
+                }))}
+              />
+            </PlatePicks>
+            <PlateTile
+              lead={<Symbol name="camera" tint={paper.inkLight} />}
+              words={proof?.filename ?? WORDS.addPhoto}
+              end={
+                proof ? (
+                  <IconButton
+                    surface="card"
+                    size="small"
+                    symbol="close"
+                    label={WORDS.removeProof}
+                    disabled={sending}
+                    onPress={form.removeProof}
+                  />
+                ) : form.required ? (
+                  <Text style={styles.required}>{WORDS.required}</Text>
+                ) : null
+              }
+              around={(tile) =>
+                proof ? (
+                  tile
+                ) : (
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={
+                      form.required
+                        ? `${WORDS.addPhoto}, ${WORDS.required}`
+                        : WORDS.addPhoto
+                    }
+                    {...pressTag("log-hours: add a photo")}
+                    disabled={sending}
+                    onPress={() => void pick()}
+                  >
+                    {tile}
+                  </Pressable>
+                )
+              }
+            />
           </View>
-        </View>
+        </Plate>
       </View>
     </Sheet>
   );
@@ -159,19 +179,9 @@ function LogHoursSheet({
 
 const styles = StyleSheet.create({
   sheet: { gap: space[3], paddingBottom: space[2] },
-  field: { gap: space[2] },
-  label: { ...text("meta"), color: color.textMuted },
-  line: { flexDirection: "row", alignItems: "center", gap: space[4] },
-  lineLabel: {
-    ...text("meta"),
-    width: size.timeColumn,
-    color: color.textMuted,
-  },
-  values: {
-    flex: 1,
-    flexDirection: "row",
-    flexWrap: "wrap",
-    alignItems: "center",
-    gap: space[2],
+  required: {
+    ...text("label"),
+    color: paper.inkLight,
+    paddingRight: space[2.5],
   },
 });

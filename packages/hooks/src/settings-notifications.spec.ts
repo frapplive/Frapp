@@ -5,6 +5,7 @@ import {
   conversationsChangedSummary,
   conversationsYouChanged,
   notificationCategoryRows,
+  notificationGroups,
   quietHoursValue,
   restoredQuietWindow,
 } from "./settings-notifications";
@@ -48,12 +49,23 @@ describe("notificationCategoryRows", () => {
   it("keeps the board's order and words", () => {
     const labels = notificationCategoryRows(["*"]).map((row) => row.label);
     expect(labels.slice(0, 4)).toEqual([
-      "Event reminders and changes",
-      "Tasks given to you and due soon",
-      "Points you earn or lose",
-      "Service hours approved or sent back",
+      "Events",
+      "Tasks",
+      "Points",
+      "Service hours",
     ]);
-    expect(labels).toContain("Weekly recap on Sunday morning");
+    expect(notificationCategoryRows(["*"]).at(-1)).toEqual({
+      key: "recap",
+      label: "Weekly recap",
+      note: "Sunday morning",
+    });
+  });
+
+  it("puts reactions with chat's settings and the rest with the chapter's", () => {
+    const rows = notificationCategoryRows(["*"]);
+    const { chat, chapter } = notificationGroups(rows);
+    expect(chat.map((row) => row.key)).toEqual(["reactions"]);
+    expect(chat.length + chapter.length).toBe(rows.length);
   });
 
   it("leaves out an audience-gated switch for a member", () => {

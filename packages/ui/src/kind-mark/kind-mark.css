@@ -114,6 +114,75 @@
     width: var(--fr-spacing-2);
     background-color: var(--fr-color-paper-ink-light-muted);
   }
+  .ui-kind-mark-day {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-kind-mark-day {
+    width: var(--fr-spacing-control-large);
+    min-height: var(--fr-spacing-control-large);
+    align-items: center;
+    justify-content: center;
+    border-radius: var(--fr-radius-control);
+  }
+  .ui-kind-mark-day:where(.ui-kind-mark-day--color-plain) {
+    background-color: var(--fr-color-ticket-stub-plain);
+  }
+  .ui-kind-mark-day:where(.ui-kind-mark-day--color-amber) {
+    background-color: var(--fr-color-ticket-stub-amber);
+  }
+  .ui-kind-mark-day:where(.ui-kind-mark-day--color-coral) {
+    background-color: var(--fr-color-ticket-stub-coral);
+  }
+  .ui-kind-mark-day:where(.ui-kind-mark-day--color-sky) {
+    background-color: var(--fr-color-ticket-stub-sky);
+  }
+  .ui-kind-mark-day:where(.ui-kind-mark-day--color-pink) {
+    background-color: var(--fr-color-ticket-stub-pink);
+  }
+  .ui-kind-mark-day:where(.ui-kind-mark-day--color-sand) {
+    background-color: var(--fr-color-ticket-stub-sand);
+  }
+  .ui-kind-mark-day:where(.ui-kind-mark-day--color-lime) {
+    background-color: var(--fr-color-ticket-stub-lime);
+  }
+  .ui-kind-mark-day:where(.ui-kind-mark-day--color-teal) {
+    background-color: var(--fr-color-ticket-stub-teal);
+  }
+  .ui-kind-mark-day:where(.ui-kind-mark-day--color-green) {
+    background-color: var(--fr-color-ticket-stub-green);
+  }
+  .ui-kind-mark-month {
+    position: relative;
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-kind-mark-month {
+    font-size: var(--fr-text-small);
+    line-height: var(--fr-text-small--line-height);
+    letter-spacing: var(--fr-text-small--letter-spacing);
+    font-weight: var(--fr-text-small--font-weight);
+    font-weight: var(--fr-font-weight-bold);
+    color: var(--fr-color-paper-ink);
+  }
+  .ui-kind-mark-date {
+    position: relative;
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-kind-mark-date {
+    font-size: var(--fr-text-title);
+    line-height: var(--fr-text-title--line-height);
+    letter-spacing: var(--fr-text-title--letter-spacing);
+    font-weight: var(--fr-text-title--font-weight);
+    font-weight: var(--fr-font-weight-bold);
+    color: var(--fr-color-paper-ink);
+  }
   .ui-kind-mark-bar {
     position: relative;
     display: flex;

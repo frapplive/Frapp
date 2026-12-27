@@ -3,7 +3,8 @@ import { look } from "../look/look";
 
 /**
  * A kind of thing, before its name in a list of kinds: a small ticket in an
- * event type's color, a bar in a recruitment stage's.
+ * event type's color, a bar in a recruitment stage's. Where the list is of
+ * days, the day stands on the color.
  */
 export const kindMarkLook = look({
   name: "kind-mark",
@@ -46,6 +47,19 @@ export const kindMarkLook = look({
         },
       },
     },
+    day: {
+      base: {
+        width: "controlLarge",
+        // Grows with the reader's text size, so its two lines stay on it.
+        minHeight: "controlLarge",
+        alignItems: "center",
+        justifyContent: "center",
+        borderRadius: "control",
+      },
+      when: { color: inEachColour("backgroundColor", "ticketStub") },
+    },
+    month: { base: { text: "small", textWeight: "bold", color: "paper.ink" } },
+    date: { base: { text: "title", textWeight: "bold", color: "paper.ink" } },
     bar: {
       base: { width: 2, height: 8, borderRadius: "bar" },
       when: { color: inEachColour("backgroundColor", "ticketStub") },

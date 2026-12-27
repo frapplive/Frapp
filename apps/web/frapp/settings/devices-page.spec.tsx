@@ -21,16 +21,6 @@ vi.mock("../ui/toast", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   ...(await import("@repo/hooks/test-toasts")).fakeToasts(toast),
 }));
-vi.mock("@repo/hooks", async () => {
-  const actual =
-    await vi.importActual<typeof import("@repo/hooks")>("@repo/hooks");
-  return {
-    ...actual,
-    useCurrentUser: () => ({
-      data: { display_name: "Jordan Reyes", avatar_url: null },
-    }),
-  };
-});
 vi.mock("@repo/hooks/signed-in-devices", async () => {
   const actual = await vi.importActual<
     typeof import("@repo/hooks/signed-in-devices")
@@ -98,26 +88,18 @@ describe("Signed-in devices on web (#6564)", () => {
     toast.mockReset();
   });
 
-  it("heads the page with your room and how many devices it is open on", () => {
+  it("draws This browser on its own first, with no Sign out", () => {
     render(<DevicesPage />);
-    expect(screen.getByText("Jordan Reyes")).toBeInTheDocument();
-    expect(
-      screen.getByText("Your room is open on 3 devices"),
-    ).toBeInTheDocument();
+    const here = screen.getAllByRole("listitem")[0]!;
+    expect(within(here).getByText("This browser")).toBeInTheDocument();
+    expect(within(here).getByText("Chrome on Mac")).toBeInTheDocument();
+    expect(within(here).queryByRole("button")).toBeNull();
   });
 
-  it("says This browser and Here for the one in your hand, with no Sign out", () => {
-    render(<DevicesPage />);
-    const here = within(rowOf("Chrome on Mac"));
-    expect(here.getByText("This browser")).toBeInTheDocument();
-    expect(here.getByText("Here")).toBeInTheDocument();
-    expect(here.queryByRole("button", { name: /Sign out/ })).toBeNull();
-  });
-
-  it("says when each other device was last used, and nowhere", () => {
+  it("lists the others under the day each was last used, and nowhere", () => {
     render(<DevicesPage />);
     expect(
-      within(rowOf("iPhone 13")).getByText("Last used November 2"),
+      screen.getByRole("heading", { name: /^November 2/ }),
     ).toBeInTheDocument();
     expect(
       within(rowOf("Frapp desktop on Mac")).getByRole("button", {
@@ -161,9 +143,7 @@ describe("Signed-in devices on web (#6564)", () => {
   it("leaves out Sign out everywhere else when this is the only device", () => {
     state.devices.data = [HERE];
     render(<DevicesPage />);
-    expect(
-      screen.getByText("Your room is open on 1 device"),
-    ).toBeInTheDocument();
+    expect(screen.getByText("This browser")).toBeInTheDocument();
     expect(
       screen.queryByRole("button", { name: "Sign out everywhere else" }),
     ).toBeNull();
@@ -172,7 +152,7 @@ describe("Signed-in devices on web (#6564)", () => {
   it("holds its shape while loading, and says so when it couldn't load", () => {
     state.devices = { ...state.devices, data: undefined, isPending: true };
     const { unmount } = render(<DevicesPage />);
-    expect(screen.queryByText("Jordan Reyes")).toBeNull();
+    expect(screen.queryByText("This browser")).toBeNull();
     // Named by the page, as the phone's is, never by its failure line.
     expect(
       screen.getByRole("status", { name: settingsPageById("devices").title }),

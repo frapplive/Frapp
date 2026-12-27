@@ -1,0 +1,338 @@
+/* GENERATED from tally.look.ts. Don't edit: npm run looks:write -w packages/ui */
+@layer components {
+  .ui-tally-frame {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-tally-frame {
+    width: 100%;
+    min-height: var(--fr-spacing-ticket-day);
+    flex-direction: row;
+    border-radius: var(--fr-radius-pane);
+    box-shadow: var(--fr-shadow-paper);
+  }
+  .ui-tally-stub {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-tally-stub {
+    align-items: center;
+    justify-content: center;
+    padding-block: var(--fr-spacing-2_5);
+    padding-left: var(--fr-spacing-6);
+    padding-right: var(--fr-spacing-6);
+    border-top-left-radius: var(--fr-radius-pane);
+    border-bottom-left-radius: var(--fr-radius-pane);
+  }
+  .ui-tally-stub:where(.ui-tally-stub--color-plain) {
+    background-color: var(--fr-color-ticket-stub-plain);
+  }
+  .ui-tally-stub:where(.ui-tally-stub--color-amber) {
+    background-color: var(--fr-color-ticket-stub-amber);
+  }
+  .ui-tally-stub:where(.ui-tally-stub--color-coral) {
+    background-color: var(--fr-color-ticket-stub-coral);
+  }
+  .ui-tally-stub:where(.ui-tally-stub--color-sky) {
+    background-color: var(--fr-color-ticket-stub-sky);
+  }
+  .ui-tally-stub:where(.ui-tally-stub--color-pink) {
+    background-color: var(--fr-color-ticket-stub-pink);
+  }
+  .ui-tally-stub:where(.ui-tally-stub--color-sand) {
+    background-color: var(--fr-color-ticket-stub-sand);
+  }
+  .ui-tally-stub:where(.ui-tally-stub--color-lime) {
+    background-color: var(--fr-color-ticket-stub-lime);
+  }
+  .ui-tally-stub:where(.ui-tally-stub--color-teal) {
+    background-color: var(--fr-color-ticket-stub-teal);
+  }
+  .ui-tally-stub:where(.ui-tally-stub--color-green) {
+    background-color: var(--fr-color-ticket-stub-green);
+  }
+  .ui-tally-figure {
+    position: relative;
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-tally-figure {
+    font-size: var(--fr-text-display-large);
+    line-height: var(--fr-text-display-large--line-height);
+    letter-spacing: var(--fr-text-display-large--letter-spacing);
+    font-weight: var(--fr-text-display-large--font-weight);
+    font-weight: var(--fr-font-weight-bold);
+    color: var(--fr-color-paper-ink);
+  }
+  .ui-tally-unit {
+    position: relative;
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-tally-unit {
+    font-size: var(--fr-text-label);
+    line-height: var(--fr-text-label--line-height);
+    letter-spacing: var(--fr-text-label--letter-spacing);
+    font-weight: var(--fr-text-label--font-weight);
+    font-weight: var(--fr-font-weight-semibold);
+    text-align: center;
+    color: var(--fr-color-paper-ink);
+  }
+  .ui-tally-rest {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-tally-rest {
+    flex: 1 1 0%;
+    justify-content: center;
+    padding-block: var(--fr-spacing-2_5);
+    padding-left: var(--fr-spacing-4);
+    padding-right: var(--fr-spacing-4);
+    border-top-right-radius: var(--fr-radius-pane);
+    border-bottom-right-radius: var(--fr-radius-pane);
+  }
+  .ui-tally-rest:where(.ui-tally-rest--color-plain) {
+    background-image: var(--fr-background-image-paper-ticket-plain);
+  }
+  .ui-tally-rest:where(.ui-tally-rest--color-amber) {
+    background-image: var(--fr-background-image-paper-ticket-amber);
+  }
+  .ui-tally-rest:where(.ui-tally-rest--color-coral) {
+    background-image: var(--fr-background-image-paper-ticket-coral);
+  }
+  .ui-tally-rest:where(.ui-tally-rest--color-sky) {
+    background-image: var(--fr-background-image-paper-ticket-sky);
+  }
+  .ui-tally-rest:where(.ui-tally-rest--color-pink) {
+    background-image: var(--fr-background-image-paper-ticket-pink);
+  }
+  .ui-tally-rest:where(.ui-tally-rest--color-sand) {
+    background-image: var(--fr-background-image-paper-ticket-sand);
+  }
+  .ui-tally-rest:where(.ui-tally-rest--color-lime) {
+    background-image: var(--fr-background-image-paper-ticket-lime);
+  }
+  .ui-tally-rest:where(.ui-tally-rest--color-teal) {
+    background-image: var(--fr-background-image-paper-ticket-teal);
+  }
+  .ui-tally-rest:where(.ui-tally-rest--color-green) {
+    background-image: var(--fr-background-image-paper-ticket-green);
+  }
+  .ui-tally-name {
+    position: relative;
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-tally-name {
+    font-size: var(--fr-text-title);
+    line-height: var(--fr-text-title--line-height);
+    letter-spacing: var(--fr-text-title--letter-spacing);
+    font-weight: var(--fr-text-title--font-weight);
+    font-weight: var(--fr-font-weight-bold);
+    color: var(--fr-color-paper-ink-light);
+  }
+  .ui-tally-line {
+    position: relative;
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-tally-line {
+    font-size: var(--fr-text-body);
+    line-height: var(--fr-text-body--line-height);
+    letter-spacing: var(--fr-text-body--letter-spacing);
+    font-weight: var(--fr-text-body--font-weight);
+    color: var(--fr-color-paper-ink-light);
+  }
+  .ui-tally-tile {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-tally-tile {
+    flex: 1 1 0%;
+    border-radius: var(--fr-radius-pane);
+    box-shadow: var(--fr-shadow-paper);
+  }
+  .ui-tally-top {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-tally-top {
+    width: 100%;
+    padding-block: var(--fr-spacing-1_5);
+    padding-left: var(--fr-spacing-3_5);
+    padding-right: var(--fr-spacing-3_5);
+    border-top-left-radius: var(--fr-radius-pane);
+    border-top-right-radius: var(--fr-radius-pane);
+  }
+  .ui-tally-top:where(.ui-tally-top--color-plain) {
+    background-color: var(--fr-color-ticket-stub-plain);
+  }
+  .ui-tally-top:where(.ui-tally-top--color-amber) {
+    background-color: var(--fr-color-ticket-stub-amber);
+  }
+  .ui-tally-top:where(.ui-tally-top--color-coral) {
+    background-color: var(--fr-color-ticket-stub-coral);
+  }
+  .ui-tally-top:where(.ui-tally-top--color-sky) {
+    background-color: var(--fr-color-ticket-stub-sky);
+  }
+  .ui-tally-top:where(.ui-tally-top--color-pink) {
+    background-color: var(--fr-color-ticket-stub-pink);
+  }
+  .ui-tally-top:where(.ui-tally-top--color-sand) {
+    background-color: var(--fr-color-ticket-stub-sand);
+  }
+  .ui-tally-top:where(.ui-tally-top--color-lime) {
+    background-color: var(--fr-color-ticket-stub-lime);
+  }
+  .ui-tally-top:where(.ui-tally-top--color-teal) {
+    background-color: var(--fr-color-ticket-stub-teal);
+  }
+  .ui-tally-top:where(.ui-tally-top--color-green) {
+    background-color: var(--fr-color-ticket-stub-green);
+  }
+  .ui-tally-count {
+    position: relative;
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-tally-count {
+    font-size: var(--fr-text-display);
+    line-height: var(--fr-text-display--line-height);
+    letter-spacing: var(--fr-text-display--letter-spacing);
+    font-weight: var(--fr-text-display--font-weight);
+    font-weight: var(--fr-font-weight-bold);
+    color: var(--fr-color-paper-ink);
+  }
+  .ui-tally-under {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-tally-under {
+    width: 100%;
+    flex-grow: 1;
+    gap: var(--fr-spacing-2);
+    padding-top: var(--fr-spacing-2_5);
+    padding-bottom: var(--fr-spacing-3);
+    padding-left: var(--fr-spacing-3_5);
+    padding-right: var(--fr-spacing-3_5);
+    border-bottom-left-radius: var(--fr-radius-pane);
+    border-bottom-right-radius: var(--fr-radius-pane);
+  }
+  .ui-tally-under:where(.ui-tally-under--color-plain) {
+    background-image: var(--fr-background-image-paper-ticket-plain);
+  }
+  .ui-tally-under:where(.ui-tally-under--color-amber) {
+    background-image: var(--fr-background-image-paper-ticket-amber);
+  }
+  .ui-tally-under:where(.ui-tally-under--color-coral) {
+    background-image: var(--fr-background-image-paper-ticket-coral);
+  }
+  .ui-tally-under:where(.ui-tally-under--color-sky) {
+    background-image: var(--fr-background-image-paper-ticket-sky);
+  }
+  .ui-tally-under:where(.ui-tally-under--color-pink) {
+    background-image: var(--fr-background-image-paper-ticket-pink);
+  }
+  .ui-tally-under:where(.ui-tally-under--color-sand) {
+    background-image: var(--fr-background-image-paper-ticket-sand);
+  }
+  .ui-tally-under:where(.ui-tally-under--color-lime) {
+    background-image: var(--fr-background-image-paper-ticket-lime);
+  }
+  .ui-tally-under:where(.ui-tally-under--color-teal) {
+    background-image: var(--fr-background-image-paper-ticket-teal);
+  }
+  .ui-tally-under:where(.ui-tally-under--color-green) {
+    background-image: var(--fr-background-image-paper-ticket-green);
+  }
+  .ui-tally-says {
+    position: relative;
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-tally-says {
+    font-size: var(--fr-text-body);
+    line-height: var(--fr-text-body--line-height);
+    letter-spacing: var(--fr-text-body--letter-spacing);
+    font-weight: var(--fr-text-body--font-weight);
+    font-weight: var(--fr-font-weight-semibold);
+    color: var(--fr-color-paper-ink-light);
+  }
+  .ui-tally-bar {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-tally-bar {
+    width: 100%;
+    height: var(--fr-spacing-1_5);
+    border-radius: var(--fr-radius-bar);
+    background-color: var(--fr-color-paper-label-night);
+    overflow: hidden;
+  }
+  .ui-tally-done {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-tally-done {
+    height: 100%;
+    border-radius: var(--fr-radius-bar);
+  }
+  .ui-tally-done:where(.ui-tally-done--color-plain) {
+    background-color: var(--fr-color-ticket-stub-plain);
+  }
+  .ui-tally-done:where(.ui-tally-done--color-amber) {
+    background-color: var(--fr-color-ticket-stub-amber);
+  }
+  .ui-tally-done:where(.ui-tally-done--color-coral) {
+    background-color: var(--fr-color-ticket-stub-coral);
+  }
+  .ui-tally-done:where(.ui-tally-done--color-sky) {
+    background-color: var(--fr-color-ticket-stub-sky);
+  }
+  .ui-tally-done:where(.ui-tally-done--color-pink) {
+    background-color: var(--fr-color-ticket-stub-pink);
+  }
+  .ui-tally-done:where(.ui-tally-done--color-sand) {
+    background-color: var(--fr-color-ticket-stub-sand);
+  }
+  .ui-tally-done:where(.ui-tally-done--color-lime) {
+    background-color: var(--fr-color-ticket-stub-lime);
+  }
+  .ui-tally-done:where(.ui-tally-done--color-teal) {
+    background-color: var(--fr-color-ticket-stub-teal);
+  }
+  .ui-tally-done:where(.ui-tally-done--color-green) {
+    background-color: var(--fr-color-ticket-stub-green);
+  }
+}

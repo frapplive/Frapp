@@ -17,7 +17,10 @@ import { DayTicket, OpenedDay } from "@repo/ui/phone/day-ticket";
 import { Decision } from "@repo/ui/phone/decision";
 import { EventTicket } from "@repo/ui/phone/event-ticket";
 import { FileTile } from "@repo/ui/phone/file-tile";
-import { KindBar, KindTicket } from "@repo/ui/phone/kind-mark";
+import { DensityPicture } from "@repo/ui/phone/density-picture";
+import type { ShapeSetName } from "@repo/theme/tokens";
+import { KindBar, KindDay, KindTicket } from "@repo/ui/phone/kind-mark";
+import { Tally, TallyTile } from "@repo/ui/phone/tally";
 import { History } from "@repo/ui/phone/history";
 import { Note as WrittenNote } from "@repo/ui/phone/note";
 import { PaperChip } from "@repo/ui/phone/paper-chip";
@@ -55,7 +58,9 @@ import { addingStates } from "@repo/ui/states/adding";
 import { dayTicketStates, openedDayStates } from "@repo/ui/states/day-ticket";
 import { eventTicketStates } from "@repo/ui/states/event-ticket";
 import { fileTileStates } from "@repo/ui/states/file-tile";
+import { densityPictureStates } from "@repo/ui/states/density-picture";
 import { kindMarkStates } from "@repo/ui/states/kind-mark";
+import { tallyStates, tallyTileStates } from "@repo/ui/states/tally";
 import { paperChipStates } from "@repo/ui/states/paper-chip";
 import {
   openedTaskStates,
@@ -64,7 +69,7 @@ import {
   writtenTaskStates,
 } from "@repo/ui/states/task-card";
 import {
-  plateAddressStates,
+  plateTileStates,
   plateStates,
   smallPlateStates,
 } from "@repo/ui/states/plate";
@@ -88,9 +93,15 @@ import { useFloatingBarRoom } from "../ui/bar-foot";
 import { Header } from "../ui/header";
 import { LongPress, type MenuEntry, MoreMenu } from "../ui/menu";
 import { MultiPicker, Picker } from "../ui/picker";
-import { Plate, PlateAddress, PlateRow, SmallPlate } from "../ui/plate";
+import {
+  Plate,
+  PlatePicks,
+  PlateRow,
+  PlateTile,
+  SmallPlate,
+} from "../ui/plate";
 import { ProgressBar } from "../ui/progress";
-import { Group, RadioGroup, RadioRow, Row } from "../ui/row";
+import { Group, RadioGroup, RadioPicture, RadioRow, Row } from "../ui/row";
 import { LinkButton, SectionHeader } from "../ui/section-header";
 import { Choice } from "../ui/segments";
 import { AddLine, ShowAllLine, Sortable } from "../ui/sortable";
@@ -138,6 +149,9 @@ const ANSWERS: readonly { answer: Answer; label: string }[] = [
   { answer: "no", label: "No" },
   { answer: "abstain", label: "Abstain" },
 ];
+
+/** The day the gallery's day marks are for. */
+const SAMPLE_DAY = { date: "19", month: "Dec" };
 
 /** Who votes, and how many hold each role. */
 const VOTERS = [
@@ -193,16 +207,28 @@ function Plates() {
               />
             }
           >
-            {Object.entries(plateAddressStates).map(
+            {Object.entries(plateTileStates).map(
               ([
                 state,
                 {
                   props: { end, ...address },
                 },
               ]) => (
-                <PlateAddress key={state} {...address} end={words(end)} />
+                <PlateTile key={state} {...address} end={words(end)} />
               ),
             )}
+            <PlatePicks>
+              <Picker<string>
+                size="small"
+                label="How long"
+                value={role}
+                options={[
+                  { value: "new", label: "1 hour" },
+                  { value: "alum", label: "2 hours" },
+                ]}
+                onChange={setRole}
+              />
+            </PlatePicks>
             <PlateRow label="They join as">
               <Picker<string>
                 size="small"
@@ -732,6 +758,7 @@ export function Lists({ say }: { say: Say }) {
             <Line key={state}>
               <KindTicket {...props} />
               <KindBar {...props} />
+              <KindDay {...props} day={SAMPLE_DAY} />
               <Note>{state}</Note>
             </Line>
           ))}
@@ -996,6 +1023,22 @@ export function Lists({ say }: { say: Say }) {
       </Section>
       <Section title="Plate">
         <Plates />
+      </Section>
+      <Section title="Tally">
+        <Stack>
+          {Object.entries(tallyStates).map(([state, { props }]) => (
+            <View key={state} style={styles.ticket}>
+              <Tally {...props} />
+              <Note>{state}</Note>
+            </View>
+          ))}
+          {Object.entries(tallyTileStates).map(([state, { props }]) => (
+            <View key={state} style={styles.ticket}>
+              <TallyTile {...props} />
+              <Note>{state}</Note>
+            </View>
+          ))}
+        </Stack>
       </Section>
       <Section title="Section header">
         <SectionHeader
@@ -1325,6 +1368,7 @@ export function Forms({ say }: { say: Say }) {
   const [endDay, setEndDay] = useState<string | null>("2026-12-11");
   const [endAt, setEndAt] = useState<string | null>("17:00");
   const [which, setWhich] = useState<"this" | "upcoming">("this");
+  const [density, setDensity] = useState<ShapeSetName>("balanced");
   const [proof, setProof] = useState<"none" | "photo" | "link">("none");
   const [mark, setMark] = useState<"here" | "late" | "excused" | null>(null);
   const [draft, setDraft] = useState(true);
@@ -1599,6 +1643,21 @@ export function Forms({ say }: { say: Say }) {
             title="All upcoming events"
             meta="Events already past stay as they were"
           />
+        </RadioGroup>
+        <RadioGroup
+          label="Density"
+          value={density}
+          onChange={setDensity}
+          pictures
+        >
+          {Object.entries(densityPictureStates).map(([state, sample]) => (
+            <RadioPicture
+              key={state}
+              value={sample.density}
+              title={state}
+              picture={<DensityPicture {...sample} />}
+            />
+          ))}
         </RadioGroup>
       </Section>
 

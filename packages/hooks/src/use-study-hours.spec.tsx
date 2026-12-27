@@ -387,7 +387,7 @@ describe("useNextStudySessions", () => {
       }),
     };
     const { result } = renderHook(
-      () => ({ list: useNextStudySessions(NOW), reading: useIsFetching() }),
+      () => ({ next: useNextStudySessions(NOW), reading: useIsFetching() }),
       {
         wrapper: createHookWrapper({
           client,
@@ -396,9 +396,12 @@ describe("useNextStudySessions", () => {
         }),
       },
     );
+    // What draws them waits, rather than have them land over what's there.
+    expect(result.current.next).toEqual({ sessions: [], coming: true });
     await waitFor(() => expect(client.GET).toHaveBeenCalledTimes(4));
     await waitFor(() => expect(result.current.reading).toBe(0));
-    return result.current.list;
+    expect(result.current.next.coming).toBe(false);
+    return result.current.next.sessions;
   }
 
   it("lists the next three that count, soonest first, one going on now included", async () => {
@@ -417,6 +420,7 @@ describe("useNextStudySessions", () => {
       when: expect.stringMatching(/^Tomorrow · 7:00\sPM$/),
       // It has no place, so its name says which it is.
       place: "Study session tomorrow",
+      day: { date: "21", month: "Jan" },
       color: "sky",
     });
   });

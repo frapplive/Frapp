@@ -1,11 +1,11 @@
-import { Children, Fragment } from "react";
+import { Children, Fragment, type ReactNode } from "react";
 import { asDrawn } from "../look/slot";
 import { webLook } from "../look/web";
 import type { PlateLook } from "./plate.look";
 import {
   plateCut,
   rowPicks,
-  type PlateAddressProps,
+  type PlateTileProps,
   type PlateProps,
   type PlateRowProps,
   type SmallPlateProps,
@@ -36,7 +36,7 @@ export function Plate({
           {over ? <p className={uiClass("over", picks)}>{over}</p> : null}
           <div className={uiClass("nameBox", picks)}>
             {typeof name === "string" ? (
-              <p className={nameClass}>{name}</p>
+              <h2 className={nameClass}>{name}</h2>
             ) : (
               name(nameClass)
             )}
@@ -71,7 +71,9 @@ export function PlateRow({
       <span
         className={uiClass("says", picks, value ? "fr:shrink-0" : "fr:min-w-0")}
       >
-        <span className={uiClass("label")}>{label}</span>
+        <span className={uiClass("label", {}, "fr:whitespace-pre-line")}>
+          {label}
+        </span>
         {note ? <span className={uiClass("note")}>{note}</span> : null}
       </span>
       <span className={uiClass("side", picks, "fr:min-w-0")}>
@@ -86,21 +88,39 @@ export function PlateRow({
   );
 }
 
-/** An address on it, cut short where it is long: what copies it copies it all. */
-export function PlateAddress({ address, line, end }: PlateAddressProps) {
+/** Something set into it, cut short where it is long: what copies it copies it all. */
+export function PlateTile({
+  words,
+  lead,
+  line,
+  end,
+  around = asDrawn,
+}: PlateTileProps) {
   return (
     <div className={uiClass("held")}>
-      <div className={uiClass("tile")}>
-        <span
-          className={uiClass("address", {}, "fr:min-w-0 fr:flex-1 fr:truncate")}
-        >
-          {address}
-        </span>
-        {end}
-      </div>
+      {around(
+        <span className={uiClass("tile")}>
+          {lead}
+          <span
+            className={uiClass(
+              "tileWords",
+              {},
+              "fr:min-w-0 fr:flex-1 fr:truncate",
+            )}
+          >
+            {words}
+          </span>
+          {end}
+        </span>,
+      )}
       {line ? <p className={uiClass("until")}>{line}</p> : null}
     </div>
   );
+}
+
+/** Picks that say what they are themselves: a day, how long. They wrap. */
+export function PlatePicks({ children }: { children: ReactNode }) {
+  return <div className={uiClass("picks")}>{children}</div>;
 }
 
 /** The plate as one line of a list. What a press does is the caller's. */

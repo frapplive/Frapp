@@ -16,11 +16,13 @@ const state = vi.hoisted(() => ({
   remove: vi.fn(),
   proofUrl: vi.fn(),
   study: {} as Record<string, unknown>,
+  standingComing: false,
   mine: undefined as Record<string, unknown> | undefined,
   mineFailed: false,
   refetch: vi.fn(),
   refresh: vi.fn(),
   next: [] as Record<string, unknown>[],
+  nextComing: false,
   start: vi.fn(),
   stop: vi.fn(),
   takeOff: vi.fn(),
@@ -53,9 +55,17 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
     () => "u-maya",
   ),
   useChapterAccent: () => null,
-  useActivityStanding: () => ({
-    data: { points: null, service: null, study: state.study, unavailable: [] },
-  }),
+  useActivityStanding: () =>
+    state.standingComing
+      ? { data: undefined, failureCount: 0, fetchStatus: "fetching" }
+      : {
+          data: {
+            points: null,
+            service: null,
+            study: state.study,
+            unavailable: [],
+          },
+        },
 }));
 vi.mock("@repo/hooks/use-study-hours", async (importOriginal) => {
   const write = (mutate: (...args: never[]) => unknown) => () => ({
@@ -72,7 +82,10 @@ vi.mock("@repo/hooks/use-study-hours", async (importOriginal) => {
       refetch: state.refetch,
     }),
     useRefreshStudyHours: () => state.refresh,
-    useNextStudySessions: () => state.next,
+    useNextStudySessions: () => ({
+      sessions: state.next,
+      coming: state.nextComing,
+    }),
     useStartStudyTimer: write(state.start),
     useStopStudyTimer: write(state.stop),
     useRemoveStudySession: write(state.takeOff),
@@ -80,7 +93,7 @@ vi.mock("@repo/hooks/use-study-hours", async (importOriginal) => {
 });
 
 import { useRouter } from "expo-router";
-import { HoursTab } from "@/frapp/profile/hours-tab";
+import { HoursPage } from "@/frapp/profile/hours-page";
 import { FrappUi } from "@/frapp/ui/provider";
 import { pressByLabel } from "@/test/press-by-label";
 import { screenText } from "@/test/screen-text";
@@ -137,7 +150,7 @@ describe("your Hours page on Study", () => {
     await act(async () => {
       tree = create(
         <FrappUi>
-          <HoursTab view="study" onView={vi.fn()} />
+          <HoursPage view="study" onView={vi.fn()} onBack={() => {}} />
         </FrappUi>,
       );
     });
@@ -150,9 +163,11 @@ describe("your Hours page on Study", () => {
     vi.useFakeTimers({ now: NOW });
     vi.clearAllMocks();
     state.study = OWES_THREE;
+    state.standingComing = false;
     state.mine = MINE;
     state.mineFailed = false;
     state.next = [];
+    state.nextComing = false;
     state.hold = null;
   });
   afterEach(() => {
@@ -166,6 +181,23 @@ describe("your Hours page on Study", () => {
     expect(spoken("1.8 of 3 study hours this week").length).toBeGreaterThan(0);
   });
 
+  it("draws nothing under the two numbers until they are here, so nothing moves", async () => {
+    state.standingComing = true;
+    await draw();
+    expect(spoken("Loading your hours")).not.toHaveLength(0);
+    expect(said()).not.toContain("This semester");
+  });
+
+  it("waits for the next sessions too, which stand over what's drawn", async () => {
+    state.nextComing = true;
+    await draw();
+    expect(said()).not.toContain("This semester");
+    act(() => tree!.unmount());
+    state.nextComing = false;
+    await draw();
+    expect(said()).toContain("This semester");
+  });
+
   it("owing nothing, leads with this semester's and names no target", async () => {
     state.study = OWES_NOTHING;
     await draw();
@@ -177,7 +209,7 @@ describe("your Hours page on Study", () => {
     await draw();
     const shown = said();
     expect(shown).toContain("Your own time");
-    expect(shown).toContain("Tuesday, January 19");
+    expect(shown).toContain("Jan\n19\nYour own time");
     expect(shown).toContain("52 minutes");
     expect(shown).toContain("Main library");
     expect(shown).toContain("1 hour");
@@ -196,12 +228,13 @@ describe("your Hours page on Study", () => {
         id: "event-9",
         when: "Thursday · 8:00 PM",
         place: "Main library",
+        day: { date: "21", month: "Jan" },
         color: "teal",
       },
     ];
     await draw();
     expect(said()).toContain("Next sessions");
-    await press("Thursday · 8:00 PM, Main library");
+    await press("Main library, Thursday · 8:00 PM");
     expect(vi.mocked(useRouter().push)).toHaveBeenCalledWith(
       expect.stringContaining("event-9"),
     );
@@ -255,7 +288,6 @@ describe("your Hours page on Study", () => {
       await draw();
       expect(said()).toContain("0:42:10");
       expect(said()).toMatch(/Since 7:15\sPM/);
-      expect(said()).not.toContain("Study on your own\n");
       expect(find("Start")).toHaveLength(0);
       expect(said()).toContain("Your own time");
       act(() => void vi.advanceTimersByTime(2000));

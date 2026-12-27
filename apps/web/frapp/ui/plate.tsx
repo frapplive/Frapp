@@ -3,9 +3,12 @@
 import type { ComponentProps, ReactNode } from "react";
 import { plateOf } from "@repo/theme/paper";
 import { Plate as Drawn } from "@repo/ui/web/plate";
-import { OnPlateProvider } from "./on-plate";
+import { OnPlateProvider, PLATE_FOCUS_CLASSES } from "./on-plate";
 
-export { PlateAddress, PlateRow } from "@repo/ui/web/plate";
+export { PlatePicks, PlateRow, PlateTile } from "@repo/ui/web/plate";
+
+/** What a press around a whole row or tile of it wears. */
+export const PLATE_PRESS_CLASS = `fr:block fr:w-full fr:cursor-pointer fr:rounded-tile fr:border-0 fr:bg-transparent fr:p-0 fr:text-left fr:disabled:cursor-default ${PLATE_FOCUS_CLASSES.rest}`;
 
 /** `@repo/ui`'s plate, with the app's controls told what they stand on. */
 export function Plate({

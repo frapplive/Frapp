@@ -8,7 +8,7 @@ import {
   type QueryClient,
 } from "@tanstack/react-query";
 import { throwUnlessOk } from "@repo/api-sdk";
-import { formatEventRelativeWhen } from "@repo/formatting";
+import { formatDayStub, formatEventRelativeWhen } from "@repo/formatting";
 import {
   compareByLastName,
   eventTypeColorKeyOrNull,
@@ -22,6 +22,7 @@ import { activityStandingKeys } from "./activity-standing";
 import { createChapterQueryKeys } from "./chapter-query-keys";
 import { parseChapterRoles } from "./chapter-roles";
 import { memberLabel } from "./display-names";
+import { onFirstTry } from "./first-try";
 import { fraternalRank, usesFraternalOrder } from "./fraternal-order";
 import {
   NEXT_STUDY_SESSIONS_SHOWN,
@@ -259,6 +260,7 @@ export function useRemoveStudySession() {
 /** A coming event that counts study hours, as the member's page lists it. */
 export interface NextStudySession {
   id: string;
+  day: { month: string; date: string };
   /** "Wednesday · 3:00 PM". */
   when: string;
   /** Where, or its name when it has no place. */
@@ -273,11 +275,11 @@ export interface NextStudySession {
 export function useNextStudySessions(
   now: Date,
   options: { enabled?: boolean } = {},
-): NextStudySession[] {
+): { sessions: NextStudySession[]; coming: boolean } {
   const events = useEvents(options);
   const types = useEventTypes(options);
   const { invited } = useAttendanceOfViewer();
-  return useMemo(() => {
+  const sessions = useMemo(() => {
     const counting = new Map(
       (types.data ?? [])
         .filter((type) => type.counts_study_hours)
@@ -299,11 +301,13 @@ export function useNextStudySessions(
       .slice(0, NEXT_STUDY_SESSIONS_SHOWN)
       .map((event) => ({
         id: event.id,
+        day: formatDayStub(event.start_time),
         when: formatEventRelativeWhen(event, now) ?? "",
         place: event.location?.trim() || event.name,
         color: counting.get(event.event_type_id!) ?? null,
       }));
   }, [events.data, types.data, invited, now]);
+  return { sessions, coming: onFirstTry(events) || onFirstTry(types) };
 }
 
 // ── Who can be given hours ──────────────────────────────────────────────

@@ -11,12 +11,13 @@ import { dayTicketStates, openedDayStates } from "@repo/ui/states/day-ticket";
 import { decisionStates } from "@repo/ui/states/decision";
 import { eventTicketStates } from "@repo/ui/states/event-ticket";
 import { fileTileStates } from "@repo/ui/states/file-tile";
+import { densityPictureStates } from "@repo/ui/states/density-picture";
 import { kindMarkStates } from "@repo/ui/states/kind-mark";
 import { figuresStates } from "@repo/ui/states/figures";
 import { historyStates } from "@repo/ui/states/history";
 import { nameCardStates } from "@repo/ui/states/name-card";
 import {
-  plateAddressStates,
+  plateTileStates,
   plateStates,
   smallPlateStates,
 } from "@repo/ui/states/plate";
@@ -30,6 +31,7 @@ import {
 } from "@repo/ui/states/prospect";
 import { ballotStates, ballotStepsStates } from "@repo/ui/states/ballot";
 import { ratingStates } from "@repo/ui/states/rating";
+import { tallyStates, tallyTileStates } from "@repo/ui/states/tally";
 import {
   openedTaskStates,
   taskCardStates,
@@ -48,7 +50,9 @@ import { DayTicket, OpenedDay } from "@repo/ui/web/day-ticket";
 import { Decision } from "@repo/ui/web/decision";
 import { EventTicket } from "@repo/ui/web/event-ticket";
 import { FileTile } from "@repo/ui/web/file-tile";
-import { KindBar, KindTicket } from "@repo/ui/web/kind-mark";
+import { DensityPicture } from "@repo/ui/web/density-picture";
+import type { ShapeSetName } from "@repo/theme/tokens";
+import { KindBar, KindDay, KindTicket } from "@repo/ui/web/kind-mark";
 import { Figures } from "@repo/ui/web/figures";
 import { History } from "@repo/ui/web/history";
 import { NameCard } from "@repo/ui/web/name-card";
@@ -71,6 +75,7 @@ import {
   TaskStep,
   WrittenTask,
 } from "@repo/ui/web/task-card";
+import { Tally, TallyTile } from "@repo/ui/web/tally";
 import { Ticket } from "@repo/ui/web/ticket";
 import { Wall, WallDay, WallWeek } from "@repo/ui/web/wall";
 import { AnswerPills } from "../ui/answer-pills";
@@ -91,7 +96,7 @@ import { ContextMenu, Menu, MoreMenu, type MenuEntry } from "../ui/menu";
 import { FilterButton, NewButton, PaneHeader } from "../ui/pane-header";
 import { ActiveFilterChips, FilterRowsBody } from "../ui/active-filter-chips";
 import { Popover } from "../ui/popover";
-import { Group, RadioGroup, RadioRow, Row } from "../ui/row";
+import { Group, RadioGroup, RadioPicture, RadioRow, Row } from "../ui/row";
 import { LinkButton, SectionHeader } from "../ui/section-header";
 import { AddLine, Sortable, type SortableRow } from "../ui/sortable";
 import { Choice, Tabs, ViewSwitch } from "../ui/segments";
@@ -106,7 +111,7 @@ import { ProgressBar } from "../ui/progress";
 import { StatusGlyph, StatusSymbol } from "../ui/status-symbol";
 import { Switch } from "../ui/switch";
 import { Picker } from "../ui/picker";
-import { Plate, PlateAddress, PlateRow } from "../ui/plate";
+import { Plate, PlatePicks, PlateRow, PlateTile } from "../ui/plate";
 import { LockedValue, ViewOnly } from "../ui/locked";
 import { errorToast, toast } from "../ui/toast";
 import { DraftRestored, useUnsavedGuard } from "../ui/unsaved-guard";
@@ -450,6 +455,29 @@ function ResourceCards() {
           <Sample key={state} label={state}>
             <KindTicket {...props} />
             <KindBar {...props} />
+            <KindDay {...props} day={SAMPLE_DAY} />
+          </Sample>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** The day the gallery's day marks are for. */
+const SAMPLE_DAY = { date: "19", month: "Dec" };
+
+function Tallies() {
+  return (
+    <div className="fr:@container">
+      <div className="fr:grid fr:grid-cols-1 fr:gap-5 fr:@two-up:grid-cols-2">
+        {Object.entries(tallyStates).map(([state, { props }]) => (
+          <Sample key={state} stack label={state}>
+            <Tally {...props} />
+          </Sample>
+        ))}
+        {Object.entries(tallyTileStates).map(([state, { props }]) => (
+          <Sample key={state} stack label={state}>
+            <TallyTile {...props} />
           </Sample>
         ))}
       </div>
@@ -752,9 +780,21 @@ function Plates() {
                 />
               }
             >
-              {Object.entries(plateAddressStates).map(([state, { props }]) => (
-                <PlateAddress key={state} {...props} />
+              {Object.entries(plateTileStates).map(([state, { props }]) => (
+                <PlateTile key={state} {...props} />
               ))}
+              <PlatePicks>
+                <Picker<string>
+                  size="chip"
+                  label="How long"
+                  value={role}
+                  options={[
+                    { value: "new", label: "1 hour" },
+                    { value: "alum", label: "2 hours" },
+                  ]}
+                  onChange={setRole}
+                />
+              </PlatePicks>
               <PlateRow label="They join as">
                 <Picker<string>
                   size="chip"
@@ -1329,6 +1369,7 @@ function Switches() {
   const [proof, setProof] = useState<"none" | "photo" | "link">("none");
   const [here, setHere] = useState<"here" | "late" | "excused" | null>(null);
   const [which, setWhich] = useState<"this" | "upcoming">("this");
+  const [density, setDensity] = useState<ShapeSetName>("balanced");
   const [answer, setAnswer] = useState<"yes" | "no">("yes");
   const answers = [
     { answer: "yes", label: "Yes", picked: answer === "yes" },
@@ -1420,6 +1461,26 @@ function Switches() {
             title="All upcoming events"
             meta="Events already past stay as they were"
           />
+        </RadioGroup>
+      </Sample>
+      <Sample
+        stack
+        label="Pictures: one of a few, each drawn with its name under it"
+      >
+        <RadioGroup
+          label="Density"
+          value={density}
+          onChange={setDensity}
+          pictures
+        >
+          {Object.entries(densityPictureStates).map(([state, sample]) => (
+            <RadioPicture
+              key={state}
+              value={sample.density}
+              title={state}
+              picture={<DensityPicture {...sample} />}
+            />
+          ))}
         </RadioGroup>
       </Sample>
       <Sample stack label="Tabs: sections inside one page, across the body">
@@ -2218,6 +2279,7 @@ export const GALLERY_SECTIONS: readonly GallerySection[] = [
   { name: "Wall", body: <Walls /> },
   { name: "Name card", body: <NameCards /> },
   { name: "Plate", body: <Plates /> },
+  { name: "Tally", body: <Tallies /> },
   { name: "Figures and people", body: <FiguresAndPeople /> },
   { name: "Fact row", body: <FactRows /> },
   { name: "Status symbol", body: <StatusSymbols /> },

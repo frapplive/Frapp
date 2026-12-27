@@ -10,6 +10,7 @@
 @import "./crest/crest.css";
 @import "./day-ticket/day-ticket.css";
 @import "./decision/decision.css";
+@import "./density-picture/density-picture.css";
 @import "./detail/detail.css";
 @import "./event-ticket/event-ticket.css";
 @import "./fact/fact.css";
@@ -30,6 +31,7 @@
 @import "./rating/rating.css";
 @import "./scan-code/scan-code.css";
 @import "./take/take.css";
+@import "./tally/tally.css";
 @import "./task-card/task-card.css";
 @import "./tear/tear.css";
 @import "./ticket/ticket.css";

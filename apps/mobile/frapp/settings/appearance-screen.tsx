@@ -1,18 +1,16 @@
 import { useRef, useState } from "react";
-import { StyleSheet, View } from "react-native";
 import { useUpdateUserSettings, useUserSettings } from "@repo/hooks";
 import {
   parseShape,
   SHAPE_SET_ORDER,
-  shapeSets,
   type ShapeSetName,
 } from "@repo/theme/tokens";
+import { DensityPicture } from "@repo/ui/phone/density-picture";
 import { SHAPE_WORDS, SHELL_WORDS } from "@repo/validation";
 import { readShape, SHAPE_IN_FORCE } from "@repo/theme/phone-density";
 import { chooseShape } from "../shape";
-import { color, radius, space } from "@repo/theme/phone";
 import { Header } from "../ui/header";
-import { RadioGroup, RadioRow, GroupNote } from "../ui/row";
+import { GroupNote, RadioGroup, RadioPicture } from "../ui/row";
 import { Screen } from "../ui/screen";
 import { SectionHeader } from "../ui/section-header";
 import { errorToast, toast } from "../ui/toast";
@@ -20,36 +18,9 @@ import { failureLine } from "@repo/hooks/error-copy";
 import { SETTINGS_LIST_TITLES } from "./settings-list";
 
 /**
- * A density, drawn: a pane holding a button and a field, with that set's
- * own room around and between them, as web's page draws it. The corners are
- * everyone's (#7947). It reads the set's numbers, never the theme (which
- * holds only the set this run was built with), so the three drawings differ
- * whichever set is in force. For the eye only: the row's name and line say
- * the same to a screen reader.
- */
-function ShapePreview({ set }: { set: ShapeSetName }) {
-  const { size: sizes } = shapeSets[set];
-  return (
-    // One height too, the tallest set's, so the three rows are one height.
-    <View style={styles.previewRoom}>
-      <View
-        testID={`shape-preview-${set}`}
-        style={[
-          styles.preview,
-          { padding: sizes.screenInset, gap: sizes.paneGap },
-        ]}
-      >
-        <View style={styles.button} />
-        <View style={styles.field} />
-      </View>
-    </View>
-  );
-}
-
-/**
  * Appearance on the phone: the member's own density (#7947; corners and
- * spacing until then, #6720),
- * the same group, drawings, names and check as web's page. A page of your
+ * spacing until then, #6720), as the same three pictures web's page has. A
+ * page of your
  * Settings under User since 3F10 (#7452); Profile's gear still opens it.
  *
  * The pick is the member's own, saved on their account. The phone builds
@@ -105,14 +76,14 @@ export function AppearanceScreen() {
         label={SHAPE_WORDS.title}
         value={picked}
         onChange={choose}
+        pictures
       >
         {SHAPE_SET_ORDER.map((set) => (
-          <RadioRow
+          <RadioPicture
             key={set}
             value={set}
-            lead={<ShapePreview set={set} />}
             title={SHAPE_WORDS.sets[set]}
-            meta={SHAPE_WORDS.lines[set]}
+            picture={<DensityPicture density={set} />}
           />
         ))}
       </RadioGroup>
@@ -120,31 +91,3 @@ export function AppearanceScreen() {
     </Screen>
   );
 }
-
-const styles = StyleSheet.create({
-  // One width for every set's drawing, so the three names start on one
-  // edge whatever padding a set draws inside it. Worked out from the space
-  // scale: no size token names a drawing this screen alone has.
-  previewRoom: { height: space[14], justifyContent: "center" },
-  preview: {
-    width: space[12] + space[12],
-    flexDirection: "row",
-    alignItems: "center",
-    borderRadius: radius.pane,
-    borderWidth: 1,
-    borderColor: color.line,
-    backgroundColor: color.raised,
-  },
-  button: {
-    width: space[8],
-    height: space[6],
-    borderRadius: radius.button,
-    backgroundColor: color.mainButton,
-  },
-  field: {
-    flex: 1,
-    height: space[6],
-    borderRadius: radius.field,
-    backgroundColor: color.fillControl,
-  },
-});
