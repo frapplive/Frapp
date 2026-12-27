@@ -66,6 +66,7 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
     title: "New in this update",
     changes: [
       "A bid vote goes one prospect at a time.",
+      "A profile's card takes the person's own color, and the calendar's month and next event are in color, not white.",
     ],
     phone: [
       "A part of a page that didn't load now lines up with the rest of the page.",
