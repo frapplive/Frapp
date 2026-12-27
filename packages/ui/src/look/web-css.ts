@@ -48,6 +48,7 @@ const DECLARE: {
   width: (value) => `width: ${length(value)}`,
   maxWidth: (value) => `max-width: ${length(value)}`,
   height: (value) => `height: ${length(value)}`,
+  aspectRatio: (value) => `aspect-ratio: ${value}`,
   minHeight: (value) => `min-height: ${length(value)}`,
   backgroundColor: (value) => `background-color: ${colour(value)}`,
   paper: (value) =>

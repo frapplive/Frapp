@@ -1,8 +1,11 @@
-import { localIsoDate } from "@repo/formatting";
-import { RUSH_SIGNUPS_CARD_LABEL } from "@repo/validation";
+import { formatTimeOfDay, localIsoDate } from "@repo/formatting";
+import {
+  interestFormLabelName,
+  RUSH_SIGNUPS_CARD_LABEL,
+} from "@repo/validation";
 import type { RushPipelineCandidate } from "./use-rush-pipeline";
 import type { InterestFormSettings } from "./use-interest-form";
-import { RUSH_FIELD_WORDS } from "./rush-work";
+import { RUSH_FIELD_WORDS, rushMayBeDuplicate } from "./rush-work";
 
 /**
  * Recruitment's Sign-ups (R14Signups, #6457 steps 3G6 and 3G10): the
@@ -14,7 +17,7 @@ import { RUSH_FIELD_WORDS } from "./rush-work";
 export interface RushSignupCode {
   /** The label's id, or `null` for the link with no code. */
   id: string | null;
-  /** What the list calls it: the label, or "Link with no code". */
+  /** What the list calls it: "Quad table", or "Main link". */
   name: string;
   /** The form's path with the code (`interestFormPath`). */
   path: string;
@@ -33,7 +36,7 @@ export function rushSignupCodes(
   return [
     ...settings.labels.map((label) => ({
       id: label.id,
-      name: label.label,
+      name: interestFormLabelName(label.label),
       path: label.path,
     })),
     {
@@ -80,9 +83,22 @@ export function rushSignupsToday<
   );
 }
 
-/** The full address a code's QR code and Copy link carry. */
-export function rushSignupUrl(origin: string, path: string): string {
-  return `${origin}${path}`;
+/** How many of today's sign-ups show before "Show all". */
+const TODAY_SHOWN = 3;
+
+/** Today's sign-ups on show: the newest few, or all where one more is all. */
+export const rushSignupsShown = <C>(signups: readonly C[], all: boolean) =>
+  all || signups.length <= TODAY_SHOWN + 1
+    ? signups
+    : signups.slice(0, TODAY_SHOWN);
+
+/** When they signed up: "4:16 AM", and whether the list may hold them twice. */
+export function rushSignupLine(
+  candidate: Pick<RushPipelineCandidate, "sign_up"> &
+    Parameters<typeof rushMayBeDuplicate>[0],
+): string {
+  const when = formatTimeOfDay(rushSignedUpAt(candidate));
+  return rushMayBeDuplicate(candidate) ? `${when}, may already be here` : when;
 }
 
 /** Sign-ups' words, on both apps. */
@@ -90,30 +106,22 @@ export const RUSH_SIGNUPS_WORDS = {
   form: "Sign-up form",
   open: "Open",
   closed: "Closed",
+  /** Over a code the form behind it would turn people away from. */
+  shut: "The form is closed",
+  openForm: "Open",
   openSwitch: "Take sign-ups",
   questions: "Questions",
   codes: "Codes",
   newCode: "New code",
   newCodeField: "Where it's for",
   newCodeHint:
-    "One code per place you share the form, such as quad-table. Each sign-up records the code it came from.",
+    "One code per place you share the form, such as Quad table. Each sign-up records the code it came from.",
   addCode: "Add code",
-  noCode: "Link with no code",
-  today: "Today",
+  noCode: "Main link",
+  today: "Signed up today",
   giveToRecruiters: "Give to recruiters",
   showAll: (count: number) => `Show all ${count}`,
   showFewer: "Show fewer",
-  copyLink: "Copy link",
-  copyFailed: "Couldn't copy the link",
-  /** The phone's Share: the system's share sheet, with the link. */
-  share: "Share",
-  shareFailed: "Couldn't share the link",
-  download: "Download",
-  fullScreen: "Show full screen",
-  qrFor: (name: string) => `QR code for ${name}`,
-  qrFailed: "Couldn't make the QR code",
-  /** The same, as a greyed button's hover word. */
-  qrFailedWord: "QR code failed",
   cantLoad: "Couldn't load the sign-up form",
   /** The channel's card for one day, by its heading (`formatPastDayHeading`). */
   cardTitle: (heading: string | null) => {

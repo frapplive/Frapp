@@ -13,6 +13,9 @@ export const paper = {
   /** The band a wall calendar's month hangs from, with light words on it. */
   coral: "#a85a43",
   coralEnd: "#8f4936",
+  /** What a code to scan stands on, on its card and over a whole screen. */
+  violet: "#5a4d76",
+  violetEnd: "#463c59",
   /** The sheets under the top one: a wall calendar's months. */
   under: "#b8ae9f",
   underFar: "#8f8679",
@@ -43,7 +46,7 @@ export const paper = {
 /** What a sheet can be cut from: each is lit from one side (`<name>End`). */
 export const PAPERS = ["sheet"] as const;
 /** What is colored card, lit the same way, whose words are light. */
-export const CARDS = ["coral"] as const;
+export const CARDS = ["coral", "violet"] as const;
 
 /** What a colored ticket darkens toward: the room at night, a little warm. */
 const NIGHT = "#1a141c";

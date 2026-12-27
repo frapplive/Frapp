@@ -6296,6 +6296,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/rush/interest-form/page": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * A page to print: one code, the chapter's photo in its middle
+         * @description 404 for a code that was removed; 409 `interest_form.not_offered` for a chapter with no form.
+         */
+        post: operations["InterestFormController_makePage_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/rush/candidates/{id}/form": {
         parameters: {
             query?: never;
@@ -18048,6 +18068,19 @@ export interface components {
         AddInterestFormLabelDto: {
             /** @description A QR source label, such as `tabling-quad`. Spaces and capitals are folded to dashes and lowercase. */
             label: string;
+        };
+        MakeSignUpPageDto: {
+            /**
+             * Format: uuid
+             * @description The QR code the page carries, by its label's id. Without it, the form's own link.
+             */
+            label_id?: string | null;
+        };
+        SignUpPageDto: {
+            /** @description Signed link to the page, one letter sheet as a PDF. Works for an hour. */
+            url: string;
+            /** Format: date-time */
+            expires_at: string;
         };
         CandidateFormReferrerDto: {
             /** Format: uuid */
@@ -36433,6 +36466,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["InterestFormSettingsDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    InterestFormController_makePage_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MakeSignUpPageDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SignUpPageDto"];
                 };
             };
             /** @description Error */

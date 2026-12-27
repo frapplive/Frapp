@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { InterestFormService } from '../../application/services/interest-form.service';
+import { SignUpPageService } from '../../application/services/sign-up-page.service';
 import { InterestFormEmailSweepService } from '../../application/workers/interest-form-email-sweep.service';
 import {
   CouncilFormController,
@@ -7,6 +8,10 @@ import {
   PublicInterestFormController,
 } from '../../interface/controllers/interest-form.controller';
 import { SupabaseInterestFormRepository } from '../../infrastructure/supabase/repositories/supabase-interest-form.repository';
+import { SignUpPageRenderer } from '../../infrastructure/pdf/sign-up-page.renderer';
+import { SupabaseStorageService } from '../../infrastructure/storage/supabase-storage.service';
+import { SIGN_UP_PAGE_RENDERER } from '#domain/adapters/pdf.interface';
+import { STORAGE_PROVIDER } from '#domain/adapters/storage.interface';
 import { INTEREST_FORM_REPOSITORY } from '#domain/repositories/interest-form.repository.interface';
 import { AuthModule } from '../auth/auth.module';
 import { ChapterModule } from '../chapter/chapter.module';
@@ -42,6 +47,10 @@ import { RushModule } from '../rush/rush.module';
   providers: [
     InterestFormService,
     InterestFormEmailSweepService,
+    SignUpPageService,
+    // The page to print reads the chapter's photo and stores what it made.
+    { provide: STORAGE_PROVIDER, useClass: SupabaseStorageService },
+    { provide: SIGN_UP_PAGE_RENDERER, useClass: SignUpPageRenderer },
     {
       provide: INTEREST_FORM_REPOSITORY,
       useClass: SupabaseInterestFormRepository,

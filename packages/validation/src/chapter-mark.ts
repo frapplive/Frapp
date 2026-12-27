@@ -153,3 +153,11 @@ export function resolveChapterMark(input: {
   };
   return { logoUrl, ...text };
 }
+
+/**
+ * How a mark's letters stand in its square, as shares of it: how tall they
+ * are and the room they have across; and how far under the middle a capital's
+ * baseline is, as a share of its size. The apps and the printed page both
+ * draw by these.
+ */
+export const CHAPTER_MARK_LETTERS = { size: 0.42, room: 0.76, baseline: 0.35 };

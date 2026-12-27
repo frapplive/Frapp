@@ -2,7 +2,9 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { drawQr } from "@repo/formatting/qr";
 import { COUNCIL_FORM_WORDS as WORDS } from "@repo/hooks/council-form";
+import { FORM_CODE_WORDS } from "@repo/hooks/form-code";
 import { FrappClientProvider } from "@repo/hooks";
 import { moreLabel } from "@repo/validation";
 
@@ -62,6 +64,10 @@ const draw = (manage = true) =>
 const more = () =>
   screen.queryByRole("button", { name: moreLabel(WORDS.title) });
 
+/** The code on show, by the place it is for. */
+const codeFor = (place: string) =>
+  screen.queryByRole("img", { name: FORM_CODE_WORDS.qrFor(place) });
+
 beforeEach(() => {
   vi.clearAllMocks();
   reads({ data: SETTINGS });
@@ -90,10 +96,18 @@ describe("the council's sign-up form page", () => {
     ).toBe(3);
   });
 
-  it("shows a place's own link once it is picked", async () => {
+  it("draws a place's own code once it is picked", async () => {
     draw();
     await userEvent.click(await screen.findByText("Quad table"));
-    expect(screen.getByText(/\/f\/abc\?src=quad-table$/)).toBeInTheDocument();
+    expect(codeFor("Quad table")!.querySelector("path")).toHaveAttribute(
+      "d",
+      drawQr(`${window.location.origin}/f/abc?src=quad-table`, { mark: true })
+        .path,
+    );
+    // The council's form has no page to print yet.
+    expect(
+      screen.queryByRole("button", { name: FORM_CODE_WORDS.print }),
+    ).toBeNull();
   });
 
   it("adds a code and shows it", async () => {
@@ -113,9 +127,7 @@ describe("the council's sign-up form page", () => {
       "/v1/council/recruitment/form/labels",
       { body: { label: "Instagram" } },
     );
-    expect(
-      await screen.findByText(/\/f\/abc\?src=instagram$/),
-    ).toBeInTheDocument();
+    await waitFor(() => expect(codeFor("Instagram")).toBeInTheDocument());
   });
 
   it("keeps the dialog and the typed name when a code is refused", async () => {
@@ -185,7 +197,9 @@ describe("the council's sign-up form page", () => {
     });
     draw(false);
     await screen.findByText(WORDS.stopped);
-    expect(screen.getByRole("button", { name: WORDS.share })).toBeEnabled();
+    expect(
+      screen.getByRole("button", { name: FORM_CODE_WORDS.fullScreen }),
+    ).toBeEnabled();
     expect(more()).toBeNull();
     for (const name of [WORDS.newCode, WORDS.start]) {
       expect(screen.queryByRole("button", { name })).not.toBeInTheDocument();

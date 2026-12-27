@@ -17,12 +17,16 @@ import { ROUTE_WORDS } from "../shell/move-screen";
 const NOT_QUIET: Record<string, string> = {
   "Copy email": "The same words as on a member's card.",
   "Copy link": "The same words as on any link.",
+  "Copy sign-up link": "The form's own link, which names no one.",
   "Couldn't close the form": "The same words as on a chat's form.",
   "Couldn't open the form": "The same words as on a chat's form.",
+  "Couldn't save the code": "The sign-up form's code, which names no one.",
   "Pick your school": "The chapter's own school, on its profile.",
   "council-flow: school search failed":
     "The council's school, not a candidate search.",
   "reports-page: line": "An officer's exports, not a member's report.",
+  "Couldn't make the page to print":
+    "The sign-up form's code, which names no one.",
 };
 
 describe("quiet names", () => {

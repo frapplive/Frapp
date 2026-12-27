@@ -12,6 +12,8 @@ import { color, radius, size, space, text } from "@repo/theme/phone";
 import { Adding } from "@repo/ui/phone/adding";
 import { TickBox } from "@repo/ui/phone/box";
 import { ClassCard } from "@repo/ui/phone/class-card";
+import { CodeCard } from "@repo/ui/phone/code-card";
+import { CodeStage } from "@repo/ui/phone/code-stage";
 import { DayTicket, OpenedDay } from "@repo/ui/phone/day-ticket";
 import { Decision } from "@repo/ui/phone/decision";
 import { EventTicket } from "@repo/ui/phone/event-ticket";
@@ -27,6 +29,8 @@ import {
 import { Ticket } from "@repo/ui/phone/ticket";
 import { Wall, WallDay, WallWeek } from "@repo/ui/phone/wall";
 import { classCardStates } from "@repo/ui/states/class-card";
+import { codeCardStates } from "@repo/ui/states/code-card";
+import { codeStageStates } from "@repo/ui/states/code-stage";
 import { decisionStates } from "@repo/ui/states/decision";
 import { pointStates } from "@repo/ui/states/points";
 import { addingStates } from "@repo/ui/states/adding";
@@ -558,6 +562,22 @@ export function Lists({ say }: { say: Say }) {
               </View>
             ),
           )}
+        </Stack>
+      </Section>
+      <Section title="A code to scan">
+        <Stack>
+          {Object.entries(codeCardStates).map(([state, { props }]) => (
+            <View key={state} style={styles.ticket}>
+              <CodeCard {...props} />
+              <Note>{state}</Note>
+            </View>
+          ))}
+          {Object.entries(codeStageStates).map(([state, { props }]) => (
+            <View key={state} style={styles.wholeCode}>
+              <CodeStage {...props} />
+              <Note>{`${state}, full screen`}</Note>
+            </View>
+          ))}
         </Stack>
       </Section>
       <Section title="Meeting, class and file">
@@ -1659,6 +1679,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: size.screenInset,
   },
   ticket: { gap: space[1] },
+  wholeCode: { height: size.notificationsTall, gap: space[1] },
   chips: { flexDirection: "row", flexWrap: "wrap", gap: space[2] },
   glassCell: { flex: 1, gap: space[1] },
   glassSample: {

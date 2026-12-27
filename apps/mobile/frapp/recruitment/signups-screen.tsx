@@ -1,20 +1,27 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { StyleSheet, View } from "react-native";
 import { useRouter } from "expo-router";
-import { formatTimeOfDay, localIsoDate } from "@repo/formatting";
+import { localIsoDate } from "@repo/formatting";
+import { failureLine } from "@repo/hooks/error-copy";
 import { useRushEntry } from "@repo/hooks/rush-entry";
 import {
   RUSH_SIGNUPS_WORDS as WORDS,
   rushSignupCodes,
-  rushSignedUpAt,
+  rushSignupLine,
+  rushSignupsShown,
   rushSignupsToday,
   type RushSignupCode,
 } from "@repo/hooks/rush-signups";
-import { RUSH_BOARD_WORDS, rushMayBeDuplicate } from "@repo/hooks/rush-work";
-import { useInterestFormSettings } from "@repo/hooks/use-interest-form";
+import { RUSH_BOARD_WORDS } from "@repo/hooks/rush-work";
+import {
+  useInterestFormSettings,
+  useUpdateInterestForm,
+} from "@repo/hooks/use-interest-form";
 import { useRushPipeline } from "@repo/hooks/use-rush-pipeline";
+import { usePaidWriteHold } from "../chat/chapter-modules";
 import { HOME_PATH, prospectPath } from "../shell/places";
-import { size, space } from "@repo/theme/phone";
+import { color, size, space } from "@repo/theme/phone";
+import { Button } from "../ui/button";
 import { EmptyPlace } from "../ui/empty-place";
 import { Face } from "../ui/face";
 import { Header } from "../ui/header";
@@ -23,29 +30,28 @@ import { Group, Row } from "../ui/row";
 import { Screen } from "../ui/screen";
 import { LinkButton, SectionHeader } from "../ui/section-header";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
-import { StatusSymbol } from "../ui/status-symbol";
-import { FormCode } from "./form-code";
-
-/** How many of today's sign-ups show before "Show all", as on web. */
-const TODAY_SHOWN = 3;
+import { Symbol } from "../ui/symbol";
+import { errorToast } from "../ui/toast";
+import { FormCodeCard, shareCode } from "./form-code";
+import { WarnStrip } from "./warn-strip";
 
 /** A code's key for the picker: its label's id, `""` for the link with no code. */
 const keyOf = (code: RushSignupCode) => code.id ?? "";
 
 /**
  * Recruitment's code at the table on the phone (R14Signups, #6457 step
- * 3G10): web's `frapp/recruitment/signups.tsx` and `code-card.tsx` as one
+ * 3G10): web's `frapp/recruitment/signups.tsx` and `code-pane.tsx` as one
  * pushed screen, for everyone who can open Recruitment (the form's read
  * takes `rush:view`), so a recruiter can hold up a code.
  *
  * - **The code:** a picker over the form's codes, then the link with no
- *   code; its QR code, big enough for a phone across a table; the link with
- *   Copy beside it; and Share, the system's share sheet.
+ *   code; its code to scan (`FormCodeCard`); and Share, the system's share
+ *   sheet, in the bar.
  * - **Today:** who signed up on the form today, newest first; a row opens
  *   the prospect.
  *
- * Opening or closing the form and adding a code are `rush:manage`'s and stay
- * in Settings on the phone. Per-code counts aren't drawn, as on web (#7509).
+ * A closed form says so over its code, with Open for `rush:manage`; closing it
+ * and adding a code stay in Settings on the phone. Per-code counts aren't drawn, as on web (#7509).
  */
 export function SignupsScreen() {
   const router = useRouter();
@@ -59,36 +65,49 @@ export function SignupsScreen() {
     else router.replace(HOME_PATH);
   }, [shut, router]);
 
-  return (
-    <Screen
-      bar={{ backTo: entry.term }}
-
-      refreshable
-      keep="recruitment:signups"
-      header={<Header title={RUSH_BOARD_WORDS.signups} />}
-    >
-      {entry.show ? (
-        <SignupsBody onOpenProspect={(id) => router.push(prospectPath(id))} />
-      ) : shut ? null : (
-        <Skeleton label={WORDS.form}>
-          <SkeletonRow lead="none" />
-          <SkeletonRow lead="none" />
-        </Skeleton>
-      )}
-    </Screen>
-  );
-}
-
-function SignupsBody({
-  onOpenProspect,
-}: {
-  onOpenProspect: (candidateId: string) => void;
-}) {
-  const settings = useInterestFormSettings();
+  const settings = useInterestFormSettings({ enabled: entry.show });
   const [picked, setPicked] = useState<string | null>(null);
+  const codes = settings.data?.offered ? rushSignupCodes(settings.data) : [];
+  // The first code until another is picked; a code removed elsewhere falls
+  // back to it too.
+  const code = codes.find((each) => keyOf(each) === picked) ?? codes[0];
 
-  if (!settings.data) {
-    return settings.isError ? (
+  let body: ReactNode = null;
+  if (shut) {
+    body = null;
+  } else if (code) {
+    body = (
+      <View style={styles.body}>
+        {settings.data?.form?.is_open === false ? (
+          <ShutForm canOpen={entry.access.manage} />
+        ) : null}
+        <FormCodeCard
+          name={code.name}
+          path={code.path}
+          labelId={code.id}
+          above={
+            codes.length > 1 ? (
+              <View style={styles.pick}>
+                <Picker<string>
+                  label={WORDS.codes}
+                  value={keyOf(code)}
+                  options={codes.map((each) => ({
+                    value: keyOf(each),
+                    label: each.name,
+                  }))}
+                  onChange={setPicked}
+                />
+              </View>
+            ) : null
+          }
+        />
+        <TodaySignups onOpen={(id) => router.push(prospectPath(id))} />
+      </View>
+    );
+  } else if (settings.data) {
+    body = <EmptyLine line={WORDS.notOffered} />;
+  } else if (settings.isError) {
+    body = (
       <View style={styles.inset}>
         <ErrorCard
           title={WORDS.cantLoad}
@@ -97,53 +116,61 @@ function SignupsBody({
           onRetry={() => void settings.refetch()}
         />
       </View>
-    ) : (
+    );
+  } else {
+    body = (
       <Skeleton label={WORDS.form}>
         <SkeletonRow lead="none" />
         <SkeletonRow lead="none" />
       </Skeleton>
     );
   }
-  if (!settings.data.offered || !settings.data.form) {
-    return <EmptyLine line={WORDS.notOffered} />;
-  }
-  const codes = rushSignupCodes(settings.data);
-  // The first code until another is picked; a code removed elsewhere falls
-  // back to it too.
-  const code = codes.find((each) => keyOf(each) === picked) ?? codes[0]!;
 
   return (
-    <View style={styles.body}>
-      <CodeCard code={code} codes={codes} onPick={(key) => setPicked(key)} />
-      <TodaySignups onOpen={onOpenProspect} />
-    </View>
+    <Screen
+      bar={{ backTo: entry.term, main: code ? shareCode(code.path) : null }}
+      refreshable
+      keep="recruitment:signups"
+      header={<Header title={RUSH_BOARD_WORDS.signups} />}
+    >
+      {body}
+    </Screen>
   );
 }
 
-/** The picked code: the picker over its QR code, link and Share. */
-function CodeCard({
-  code,
-  codes,
-  onPick,
-}: {
-  code: RushSignupCode;
-  codes: readonly RushSignupCode[];
-  onPick: (key: string) => void;
-}) {
+/** Says the codes lead to a closed form, and opens it for a role that may. */
+function ShutForm({ canOpen }: { canOpen: boolean }) {
+  const update = useUpdateInterestForm();
+  const { chatOnly, hold } = usePaidWriteHold();
   return (
-    <FormCode name={code.name} path={code.path}>
-      {codes.length > 1 ? (
-        <Picker<string>
-          label={WORDS.codes}
-          value={keyOf(code)}
-          options={codes.map((each) => ({
-            value: keyOf(each),
-            label: each.name,
-          }))}
-          onChange={onPick}
-        />
-      ) : null}
-    </FormCode>
+    <View style={styles.inset}>
+      <WarnStrip
+        symbol="pause"
+        lead={WORDS.shut}
+        action={
+          canOpen && !chatOnly ? (
+            <Button
+              size="small"
+              label={WORDS.openForm}
+              track="Open sign-up form"
+              pending={update.isPending}
+              unmet={hold}
+              onPress={() =>
+                update.mutate(
+                  { is_open: true },
+                  {
+                    onError: (error) =>
+                      errorToast({
+                        line: failureLine(error, WORDS.failed.open),
+                      }),
+                  },
+                )
+              }
+            />
+          ) : undefined
+        }
+      />
+    </View>
   );
 }
 
@@ -177,7 +204,7 @@ function TodaySignups({ onOpen }: { onOpen: (candidateId: string) => void }) {
     pipeline.data.candidates,
     localIsoDate(new Date()),
   );
-  const shown = showAll ? signups : signups.slice(0, TODAY_SHOWN);
+  const shown = rushSignupsShown(signups, showAll);
   return (
     <View style={styles.section}>
       <SectionHeader title={WORDS.today} count={signups.length} />
@@ -192,11 +219,9 @@ function TodaySignups({ onOpen }: { onOpen: (candidateId: string) => void }) {
               key={candidate.id}
               lead={<Face size="medium" name={candidate.display_name} />}
               title={candidate.display_name}
-              meta={formatTimeOfDay(rushSignedUpAt(candidate))}
+              meta={rushSignupLine(candidate)}
               trailing={
-                rushMayBeDuplicate(candidate) ? (
-                  <StatusSymbol status="duplicate" />
-                ) : null
+                <Symbol name="open" size="small" tint={color.textFaint} />
               }
               onOpen={() => onOpen(candidate.id)}
             />
@@ -219,6 +244,7 @@ function TodaySignups({ onOpen }: { onOpen: (candidateId: string) => void }) {
 const styles = StyleSheet.create({
   body: { gap: space[6], paddingBottom: space[6] },
   inset: { paddingHorizontal: size.screenInset },
+  pick: { alignItems: "center" },
   section: { gap: space[1] },
   showAll: {
     paddingHorizontal: size.screenInset,

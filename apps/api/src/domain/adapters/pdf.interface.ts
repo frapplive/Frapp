@@ -44,3 +44,28 @@ export interface IReportPdfRenderer {
   /** Render a paginated, branded PDF and return the encoded bytes. */
   render(document: ReportPdfDocument): Promise<Uint8Array>;
 }
+
+export const SIGN_UP_PAGE_RENDERER = 'SIGN_UP_PAGE_RENDERER';
+
+/** A form's QR code on one letter page, to print and put up (#9148). */
+export interface SignUpPage {
+  chapterName: string;
+  /** Empty for a chapter with none. */
+  school: string;
+  /** Over the link: "Scan to sign up for rush". */
+  line: string;
+  /** What the code opens. */
+  url: string;
+  /** The same, as somebody types it. */
+  link: string;
+  /** Where this code is for, small in the corner, or null for the form's own. */
+  place: string | null;
+  /** The chapter's color, and what is read on it. */
+  accent: { primary: string; onPrimary: string };
+  /** In the middle of the code: the chapter's photo, else its letters. */
+  mark: { letters: string; logo: { bytes: Uint8Array } | null };
+}
+
+export interface ISignUpPageRenderer {
+  render(page: SignUpPage): Promise<Uint8Array>;
+}

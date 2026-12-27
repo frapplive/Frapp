@@ -1,4 +1,4 @@
-import { chapterMarkFor } from "@repo/hooks/chapter-identity";
+import { chapterMarkFor, markLetterPlace } from "@repo/hooks/chapter-identity";
 import { cn } from "../ui/cn";
 
 /**
@@ -13,11 +13,16 @@ const MARK_TONE_CLASSES = {
   neutral: "fr:bg-fill-active fr:text-text",
 } as const;
 
-/** `wide`: another chapter's in a list, its letters never cut (`markWide`). */
+/**
+ * `wide`: another chapter's in a list, its letters never cut (`markWide`).
+ * `fill`: whatever holds it says its size and its corners (a code to scan),
+ * and its letters grow with it.
+ */
 const MARK_SIZE_CLASSES = {
-  base: "fr:size-mark fr:text-label",
-  wide: "fr:h-mark fr:min-w-mark-wide fr:px-1 fr:text-meta fr:whitespace-nowrap",
-  large: "fr:size-face-large fr:text-body",
+  base: "fr:size-mark fr:rounded-tile fr:text-label",
+  wide: "fr:h-mark fr:rounded-tile fr:min-w-mark-wide fr:px-1 fr:text-meta fr:whitespace-nowrap",
+  large: "fr:size-face-large fr:rounded-tile fr:text-body",
+  fill: "fr:size-full",
 } as const;
 
 /**
@@ -56,7 +61,7 @@ export function ChapterMark({
     <span
       aria-hidden="true"
       className={cn(
-        "fr:grid fr:shrink-0 fr:place-items-center fr:overflow-hidden fr:rounded-tile fr:font-bold fr:select-none",
+        "fr:grid fr:shrink-0 fr:place-items-center fr:overflow-hidden fr:font-bold fr:select-none",
         MARK_TONE_CLASSES[tone],
         MARK_SIZE_CLASSES[size],
         className,
@@ -73,9 +78,29 @@ export function ChapterMark({
           draggable={false}
           className="fr:size-full fr:object-cover"
         />
+      ) : size === "fill" ? (
+        <FilledLetters letters={text ?? mark.text} />
       ) : (
         (text ?? mark.text)
       )}
     </span>
+  );
+}
+
+/** A square to set letters in, a hundred across. */
+const ACROSS = 100;
+
+/** Letters set in shares of the mark, for one of no fixed size. */
+function FilledLetters({ letters }: { letters: string }) {
+  const { size, x, y } = markLetterPlace(letters, ACROSS);
+  return (
+    <svg
+      viewBox={`0 0 ${ACROSS} ${ACROSS}`}
+      className="fr:block fr:size-full fr:fill-current"
+    >
+      <text x={x} y={y} fontSize={size} textAnchor="middle">
+        {letters}
+      </text>
+    </svg>
   );
 }

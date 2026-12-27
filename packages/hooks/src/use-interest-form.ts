@@ -120,6 +120,24 @@ export function useReplaceInterestForm() {
   });
 }
 
+/**
+ * The page to print for one of the form's codes, null for the link with none
+ * (`rush:view`): a PDF at a link good for an hour, made fresh each time.
+ */
+export function useSignUpPage() {
+  const client = useFrappClient();
+  return useMutation({
+    mutationKey: ["interest-form", "page"],
+    mutationFn: async (labelId: string | null) => {
+      const { data, error } = await client.POST("/v1/rush/interest-form/page", {
+        body: { label_id: labelId },
+      });
+      if (error) throw error;
+      return data.url;
+    },
+  });
+}
+
 /** A candidate's newest form submission (`rush:view`), or null. */
 export function useCandidateForm(
   candidateId: string | null,

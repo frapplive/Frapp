@@ -222,6 +222,8 @@ jobs:
               - *job_reads
               # The chat read ledger checks each proof it cites still exists.
               - 'packages/chat-core/src/realtime-manager.spec.ts'
+              # The page a chapter prints is held to the app's own font files.
+              - 'packages/theme/fonts/**'
               - 'scripts/pglite/**'
               - 'packages/hooks/src/presence-topics.ts'
               - 'scripts/ci/api-integration-stack.sh'

@@ -34,11 +34,12 @@ describe("decideNavigation", () => {
 });
 
 describe("isPermissionAllowed", () => {
-  it("allows the app's own notifications, microphone, clipboard writes and full screen", () => {
+  it("allows the app's own notifications, microphone, clipboard writes, full screen and wake lock", () => {
     expect(isPermissionAllowed("notifications", `${APP}/chat`, APP)).toBe(true);
     expect(isPermissionAllowed("media", `${APP}/meetings`, APP, ["audio"])).toBe(true);
     expect(isPermissionAllowed("clipboard-sanitized-write", APP, APP)).toBe(true);
     expect(isPermissionAllowed("fullscreen", APP, APP)).toBe(true);
+    expect(isPermissionAllowed("screen-wake-lock", APP, APP)).toBe(true);
   });
 
   it("refuses the camera, other permissions and other origins", () => {

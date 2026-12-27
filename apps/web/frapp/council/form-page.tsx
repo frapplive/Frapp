@@ -7,28 +7,21 @@ import {
   councilFormStanding,
   type CouncilFormPlace,
 } from "@repo/hooks/council-form";
+import { FORM_CODE_WORDS } from "@repo/hooks/form-code";
 import {
   useCouncilFormPage,
   useNewCouncilCode,
 } from "@repo/hooks/use-council-form";
 import { moreLabel } from "@repo/validation";
 import { CodeNameDialog } from "../recruitment/code-name-dialog";
-import {
-  downloadQr,
-  formUrl,
-  QrFullScreen,
-  QrPicture,
-  shownUrl,
-  useQr,
-} from "../recruitment/qr-code";
+import { FormCodeCard, formUrl } from "../recruitment/form-code";
 import { WarnStrip } from "../recruitment/warn-strip";
 import { ConfirmDelete } from "../settings/roles-parts";
 import { ReadOnlyRow } from "../shell/read-only-row";
 import { Button } from "../ui/button";
 import { copyText } from "../ui/copy";
-import { CopyButton } from "../ui/copy-button";
 import { useFailureToast } from "../ui/failure-toast";
-import { Menu, MoreMenu, type MenuEntry } from "../ui/menu";
+import { MoreMenu, type MenuEntry } from "../ui/menu";
 import { Pane, PaneBody } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
 import { Group, Row } from "../ui/row";
@@ -42,13 +35,13 @@ const copyLink = (path: string) =>
     formUrl(path),
     WORDS.copied,
     "Copy council form link",
-    WORDS.copyFailed,
+    FORM_CODE_WORDS.copyFailed,
   );
 
 /**
  * The council's own sign-up form for its officers (#8802; board rc-4), in the
- * list's place at `/recruitment?form=1`: the QR code big enough to hold up,
- * its link, and how many people each place brought in. Picking a place shows
+ * list's place at `/recruitment?form=1`: its code to scan (`FormCodeCard`),
+ * and how many people each place brought in. Picking a place shows
  * that place's code. Anyone who can open Recruitment can share it;
  * `council:recruitment_manage` adds and removes codes, stops sign-ups and
  * replaces the link. The phone's is `form-screen.tsx`.
@@ -71,34 +64,7 @@ export function CouncilFormPage({
   const [adding, setAdding] = useState(false);
   const [removing, setRemoving] = useState<CouncilFormPlace | null>(null);
   const [replacing, setReplacing] = useState(false);
-  const [full, setFull] = useState(false);
-  const url = shown ? formUrl(shown.path) : null;
-  const qr = useQr(url);
-  const label = shown ? WORDS.qrFor(shown.name) : "";
 
-  const share: MenuEntry[] = shown
-    ? [
-        {
-          label: WORDS.copyLink,
-          icon: <S.link />,
-          onSelect: () => copyLink(shown.path),
-        },
-        {
-          label: WORDS.fullScreen,
-          icon: <S.qrCode />,
-          disabled: !qr.data,
-          onSelect: () => setFull(true),
-        },
-        {
-          label: WORDS.download,
-          icon: <S.download />,
-          disabled: !qr.data,
-          onSelect: () => {
-            if (qr.data) downloadQr(qr.data, shown.name);
-          },
-        },
-      ]
-    : [];
   const more: MenuEntry[] =
     settings && manage
       ? [
@@ -126,40 +92,17 @@ export function CouncilFormPage({
       <PaneHeader
         title={WORDS.title}
         path={{ from: back.to, onBack: back.onBack }}
-        action={
-          shown ? (
-            <Menu
-              label={WORDS.share}
-              entries={share}
-              trigger={
-                <Button variant="main" glyph={<S.share aria-hidden="true" />}>
-                  {WORDS.share}
-                </Button>
-              }
-            />
-          ) : undefined
-        }
         more={more.length > 0 ? more : undefined}
         onClose={onClose}
       />
       <PaneBody keep="council-recruitment:form">
         <ReadOnlyRow />
-        {settings && shown && url ? (
+        {settings && shown ? (
           <>
             <Standing page={page} settings={settings} />
             <div className="fr:flex fr:flex-wrap fr:items-start fr:gap-8 fr:pb-6">
-              <div className="fr:mx-auto fr:flex fr:w-qr-code fr:max-w-full fr:flex-col fr:items-center fr:gap-3">
-                <QrPicture data={qr.data} label={label} />
-                <div className="fr:flex fr:max-w-full fr:items-center fr:gap-1">
-                  <p className="fr:m-0 fr:min-w-0 fr:text-center fr:text-meta fr:break-all fr:text-text-muted">
-                    {shownUrl(url)}
-                  </p>
-                  <CopyButton
-                    value={url}
-                    label={WORDS.copyLink}
-                    failed={WORDS.copyFailed}
-                  />
-                </div>
+              <div className="fr:mx-auto fr:w-side-pane fr:max-w-full">
+                <FormCodeCard name={shown.name} path={shown.path} />
               </div>
               <section className="fr:flex fr:min-w-board-column fr:flex-1 fr:flex-col fr:gap-1">
                 <SectionHeader
@@ -208,15 +151,6 @@ export function CouncilFormPage({
           </Skeleton>
         )}
       </PaneBody>
-      {url ? (
-        <QrFullScreen
-          open={full}
-          onClose={() => setFull(false)}
-          data={qr.data}
-          label={label}
-          url={url}
-        />
-      ) : null}
       {adding ? (
         <NewCode
           onClose={() => setAdding(false)}
@@ -313,7 +247,7 @@ function PlaceRow({
   const entries: MenuEntry[] = [];
   if (path) {
     entries.push({
-      label: WORDS.copyLink,
+      label: FORM_CODE_WORDS.copyLink,
       icon: <S.link />,
       onSelect: () => copyLink(path),
     });

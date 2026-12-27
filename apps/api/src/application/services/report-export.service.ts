@@ -1,5 +1,4 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
-import { randomUUID } from 'node:crypto';
 import {
   REPORT_PDF_RENDERER,
   type IReportPdfRenderer,
@@ -17,22 +16,13 @@ import {
   REPORT_TITLES,
   type ReportKind,
 } from '#domain/constants/report-columns';
-import { REPORTS_BUCKET, reportsFolderPrefix } from '#domain/constants/storage';
+import {
+  loadChapterLogo,
+  REPORT_URL_TTL_SECONDS,
+  storeChapterPdf,
+} from './chapter-pdf';
 import { REPORT_MAX_ROWS } from './report.service';
-import { logThrowable } from '../../infrastructure/observability/log-throwable';
 import { NotFoundError } from '#domain/errors/domain-error';
-
-/**
- * Private bucket holding generated report artifacts (see the reports_bucket
- * migration). Re-exported from the shared storage constants so the writer and
- * the retention purges cannot drift apart — see `domain/constants/storage.ts`.
- */
-export { REPORTS_BUCKET };
-
-/** spec/behavior/reports.md: "API returns a signed download URL (valid for 1 hour)". */
-export const REPORT_URL_TTL_SECONDS = 3600;
-
-const BRANDING_BUCKET = 'branding';
 
 export interface ReportExportResult {
   /** Signed, time-limited download URL. Never a public object URL. */
@@ -74,13 +64,8 @@ export class ReportExportService {
   ) {}
 
   /**
-   * Render `rows` into a branded PDF, store it in the private reports bucket,
-   * and hand back a one-hour signed URL.
-   *
-   * The object is written under a chapter-scoped prefix with a random suffix:
-   * the bucket has no RLS policies and is reached only through API-issued
-   * signed URLs, so an unguessable key keeps one chapter's export from being
-   * reachable by another even if a path were ever leaked into a log.
+   * Render `rows` into a branded PDF and hand back a one-hour signed URL to it
+   * (`storeChapterPdf`).
    */
   async exportPdf(
     chapterId: string,
@@ -106,71 +91,33 @@ export class ReportExportService {
       branding: {
         chapterName: chapter.name,
         university: chapter.university,
-        logo: await this.loadLogo(chapter.logo_path),
+        logo: await loadChapterLogo(
+          this.storage,
+          this.logger,
+          chapter.logo_path,
+        ),
       },
     });
 
     const day = generatedAt.toISOString().slice(0, 10);
     const filename = `frapp-${kind}-report-${day}.pdf`;
-    const storagePath = `${reportsFolderPrefix(chapterId)}/${kind}-${day}-${randomUUID()}.pdf`;
-
-    await this.storage.uploadFile(
-      REPORTS_BUCKET,
-      storagePath,
-      bytes,
-      'application/pdf',
-    );
-    const url = await this.storage.getSignedDownloadUrl(
-      REPORTS_BUCKET,
-      storagePath,
-      REPORT_URL_TTL_SECONDS,
-      filename,
+    const { url, expires_at, storage_path } = await storeChapterPdf(
+      this.storage,
+      chapterId,
+      { kind, bytes, downloadAs: filename },
+      generatedAt,
     );
 
     return {
       url,
-      expires_at: new Date(
-        generatedAt.getTime() + REPORT_URL_TTL_SECONDS * 1000,
-      ).toISOString(),
+      expires_at,
       expires_in: REPORT_URL_TTL_SECONDS,
       filename,
-      storage_path: storagePath,
+      storage_path,
       row_count: rows.length,
       truncated,
       row_limit: rowLimit,
       truncation_note: truncationNote,
     };
-  }
-
-  /**
-   * Fetch the chapter logo for the PDF header. The logo is decorative: if it is
-   * missing, unreadable, or storage is having a bad day, the report still ships
-   * without it rather than failing an officer's export.
-   */
-  private async loadLogo(
-    logoPath: string | null,
-  ): Promise<{ bytes: Uint8Array } | null> {
-    if (!logoPath) return null;
-    try {
-      const bytes = await this.storage.downloadFile(BRANDING_BUCKET, logoPath);
-      if (!bytes) {
-        // The chapter believes it has a logo but the object is gone. Silence
-        // here would leave "our logo stopped appearing" with nothing to
-        // correlate against.
-        this.logger.warn(
-          `Chapter logo "${logoPath}" is recorded but missing from storage; rendering report without it.`,
-        );
-        return null;
-      }
-      return { bytes };
-    } catch (error) {
-      logThrowable(
-        this.logger,
-        'warn',
-        `Could not load chapter logo "${logoPath}" for report export`,
-        error,
-      );
-      return null;
-    }
   }
 }

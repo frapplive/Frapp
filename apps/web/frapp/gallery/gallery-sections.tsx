@@ -5,6 +5,8 @@ import { anyFilterRow, filtersOn } from "@repo/hooks/filter-rows";
 import { moreLabel, STATUS_SYMBOLS } from "@repo/validation";
 import { addingStates } from "@repo/ui/states/adding";
 import { classCardStates } from "@repo/ui/states/class-card";
+import { codeCardStates } from "@repo/ui/states/code-card";
+import { codeStageStates } from "@repo/ui/states/code-stage";
 import { dayTicketStates, openedDayStates } from "@repo/ui/states/day-ticket";
 import { decisionStates } from "@repo/ui/states/decision";
 import { eventTicketStates } from "@repo/ui/states/event-ticket";
@@ -26,6 +28,8 @@ import { Adding } from "@repo/ui/web/adding";
 import { TickBox } from "@repo/ui/web/box";
 import { ChatCard } from "@repo/ui/web/chat-card";
 import { ClassCard } from "@repo/ui/web/class-card";
+import { CodeCard } from "@repo/ui/web/code-card";
+import { CodeStage } from "@repo/ui/web/code-stage";
 import { DayTicket, OpenedDay } from "@repo/ui/web/day-ticket";
 import { Decision } from "@repo/ui/web/decision";
 import { EventTicket } from "@repo/ui/web/event-ticket";
@@ -371,6 +375,24 @@ function TaskCards() {
           </Sample>
         ))}
       </div>
+    </div>
+  );
+}
+
+/** A sign-up form's code, on its card and with the window to itself. */
+function Codes() {
+  return (
+    <div className="fr:flex fr:flex-col fr:gap-5">
+      {Object.entries(codeCardStates).map(([state, { props }]) => (
+        <Sample key={state} stack label={state}>
+          <CodeCard {...props} />
+        </Sample>
+      ))}
+      {Object.entries(codeStageStates).map(([state, { props }]) => (
+        <Sample key={state} stack label={`${state}, full screen`}>
+          <CodeStage {...props} />
+        </Sample>
+      ))}
     </div>
   );
 }
@@ -2000,6 +2022,7 @@ export const GALLERY_SECTIONS: readonly GallerySection[] = [
   { name: "Message card", body: <MessageCards /> },
   { name: "Ticket", body: <Tickets /> },
   { name: "Task card", body: <TaskCards /> },
+  { name: "A code to scan", body: <Codes /> },
   { name: "Meeting, class and file", body: <ResourceCards /> },
   { name: "Event ticket", body: <EventTickets /> },
   { name: "Minutes", body: <MinutesParts /> },

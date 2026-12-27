@@ -241,3 +241,7 @@ export function lifted(
     boxShadow: `inset 0px 1px 0px ${liftShine}, ${elevation(lift[level].shadow).boxShadow}`,
   };
 }
+
+/** At or under this width a phone is one of the narrowest, and words give way. */
+const NARROWEST = 350;
+export const useNarrowPhone = () => useWindowDimensions().width <= NARROWEST;
