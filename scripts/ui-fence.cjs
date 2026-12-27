@@ -56,7 +56,7 @@ const NEW_TREE_TESTS = "\\.(spec|test|e2e-spec)\\.(ts|tsx|js|jsx|mjs)$";
  */
 const THEME_PACKAGE = "(^|/)packages/theme/";
 const THEME_PACKAGE_OPEN =
-  "(^|/)packages/theme/src/((tokens|ink|paper)\\.ts|frapp\\.css|symbols\\.ts|crest\\.ts|art/.+\\.ts|phone/(index|density)\\.ts)$";
+  "(^|/)packages/theme/src/((tokens|ink|paper)\\.ts|frapp\\.css|symbols\\.ts|symbol-paths\\.ts|crest\\.ts|art/.+\\.ts|phone/(index|density)\\.ts)$";
 
 /**
  * The phone's `lib/` holds plumbing a new screen must go through (the API
