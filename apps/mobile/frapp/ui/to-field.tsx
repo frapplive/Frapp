@@ -8,7 +8,7 @@ import {
 } from "react-native";
 import { color, entryText, radius, size, space, text } from "@repo/theme/phone";
 import { entryPaint, onKeyboardButton } from "./field";
-import { useAccent } from "./provider";
+import { useAccent } from "@repo/ui/phone/around";
 
 /**
  * A "To" line: its word, the picked ones as chips, and the box to type the

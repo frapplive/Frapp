@@ -233,7 +233,7 @@ export type ColorToken = keyof typeof color;
  * run through the accent engine (`@repo/chapter-theme`, pinned by
  * `tokens.spec.ts`), which is what a chapter with no colour of its own gets.
  * A chapter's own palette replaces them at runtime, by the same role names
- * (`chapterAccentVars` on web; `useAccent()` from the phone's provider).
+ * (`chapterAccentVars` on web; `useAccent()` on the phone).
  *
  * The chapter's colour marks only what is selected, on, or a link, plus the
  * chapter's mark (Paul, 2026-11-27 and 11-28).

@@ -8,7 +8,7 @@ import { EmojiText } from "../ui/emoji";
 import { FOCUS_INSIDE_CLASS } from "../ui/focus";
 import { ContextMenu, type MenuEntry } from "../ui/menu";
 import { pressAttributes } from "../ui/press-name";
-import { ProgressRing } from "../ui/progress";
+import { ProgressRing } from "@repo/ui/web/progress";
 import { S } from "../ui/symbol";
 import { tellNoticeAs } from "../ui/toast";
 import { HomePlace } from "./home-place";
@@ -59,12 +59,10 @@ export function SetupRow() {
           )}
         >
           <ProgressRing
-            className="fr:shrink-0"
             share={row.list.done / row.list.total}
             size={RING}
             line={RING_LINE}
-            trackClass="fr:stroke-line-strong"
-            fillClass="fr:stroke-accent-primary"
+            tone="chapter"
           />
           <span className="fr:flex fr:min-w-0 fr:flex-1 fr:flex-col">
             <span className="fr:truncate fr:text-label fr:font-semibold fr:text-text">

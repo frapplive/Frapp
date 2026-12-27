@@ -2,7 +2,7 @@ import { Pressable, StyleSheet, View } from "react-native";
 import { useSettledPress } from "@/lib/use-settled-press";
 import { color, composerAnatomy, radius, size } from "@repo/theme/phone";
 import { pressTag } from "./press-name";
-import { useAccent } from "./provider";
+import { useAccent } from "@repo/ui/phone/around";
 import { Symbol } from "./symbol";
 
 /**

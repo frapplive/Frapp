@@ -1,0 +1,34 @@
+/* GENERATED from status.look.ts. Don't edit: npm run looks:write -w packages/ui */
+@layer components {
+  .ui-status-frame {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-status-frame {
+    width: var(--fr-spacing-icon);
+    height: var(--fr-spacing-icon);
+  }
+  .ui-status-frame:where(.ui-status-frame--size-badge) {
+    width: var(--fr-spacing-3);
+    height: var(--fr-spacing-3);
+  }
+  .ui-status-frame:where(.ui-status-frame--size-large) {
+    width: var(--fr-spacing-icon-large);
+    height: var(--fr-spacing-icon-large);
+  }
+  .ui-status-line {
+    stroke: var(--fr-color-text-faint);
+  }
+  .ui-status-line:where(.ui-status-line--tone-good) {
+    stroke: var(--fr-color-ok);
+  }
+  .ui-status-line:where(.ui-status-line--tone-late) {
+    stroke: var(--fr-color-warn);
+  }
+  .ui-status-line:where(.ui-status-line--tone-bad) {
+    stroke: var(--fr-color-bad);
+  }
+}

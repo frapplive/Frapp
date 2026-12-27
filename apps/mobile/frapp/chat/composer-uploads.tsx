@@ -12,8 +12,8 @@ import {
   space,
 } from "@repo/theme/phone";
 import { pressTag } from "../ui/press-name";
-import { ProgressRing } from "../ui/progress";
-import { useUi } from "../ui/provider";
+import { ProgressRing } from "@repo/ui/phone/progress";
+import { useUi } from "@repo/ui/phone/around";
 import { Symbol } from "../ui/symbol";
 import { touchReach } from "../ui/touch";
 
@@ -183,9 +183,7 @@ function UploadRing({ progress }: { progress: number }) {
       share={Math.max(anatomy.uploadRingLeast, progress)}
       size={anatomy.uploadRing}
       line={anatomy.uploadRingLine}
-      track={color.textOff}
-      fill={color.text}
-      testID="composer-upload-ring"
+      on="photo"
     />
   );
 }

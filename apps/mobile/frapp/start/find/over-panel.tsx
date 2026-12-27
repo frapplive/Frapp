@@ -24,7 +24,7 @@ import {
   text,
 } from "@repo/theme/phone";
 import { pressState, pressTag } from "../../ui/press-name";
-import { useUi } from "../../ui/provider";
+import { useUi } from "@repo/ui/phone/around";
 import { Skeleton, SkeletonWords } from "../../ui/states";
 import { Symbol } from "../../ui/symbol";
 import { touchReach } from "../../ui/touch";

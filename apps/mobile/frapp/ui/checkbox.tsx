@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { Pressable, StyleSheet, Text } from "react-native";
 import { selectionHaptic } from "@/lib/haptics";
 import { color, opacity, size, space, text } from "@repo/theme/phone";
-import { ChoiceMark } from "./choice-mark";
+import { ChoiceMark } from "@repo/ui/phone/choice-mark";
 import { pressTag } from "./press-name";
 
 /**

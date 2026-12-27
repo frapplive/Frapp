@@ -40,7 +40,7 @@ import { useFailureToast } from "../ui/failure-toast";
 import { IconButton } from "../ui/icon-button";
 import { Pane, PaneBody } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
-import { ProgressBar } from "../ui/progress";
+import { ProgressBar } from "@repo/ui/web/progress";
 import { RecordBars } from "../ui/record-bars";
 import { Group, Row } from "../ui/row";
 import { LinkButton, SectionHeader } from "../ui/section-header";
@@ -174,11 +174,12 @@ function VisitBody({ visit }: { visit: CouncilVisitDetail }) {
             {headline.words}
           </p>
           {headline.share === null ? null : (
-            <ProgressBar
-              share={headline.share}
-              fillClass={headline.short ? "fr:bg-warn" : undefined}
-              className="fr:min-w-time-column fr:max-w-popover fr:flex-1"
-            />
+            <span className="fr:block fr:max-w-popover fr:min-w-time-column fr:flex-1">
+              <ProgressBar
+                share={headline.share}
+                tone={headline.short ? "late" : undefined}
+              />
+            </span>
           )}
         </div>
       ) : null}

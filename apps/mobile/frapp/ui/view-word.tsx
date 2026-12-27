@@ -18,7 +18,7 @@ import { FilterSheet, type PageFilter } from "./filter-sheet";
 import { PickerList, type PickerOption } from "./picker";
 import { emojiText } from "./emoji";
 import { pressTag } from "./press-name";
-import { useAccent } from "./provider";
+import { useAccent } from "@repo/ui/phone/around";
 import { SkeletonLine } from "./states";
 import { Symbol } from "./symbol";
 

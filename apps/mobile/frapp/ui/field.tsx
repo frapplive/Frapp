@@ -30,7 +30,7 @@ import { phoneMoveTimer } from "./content-ready";
 import type { ControlSize } from "./control-size";
 import { useOnHouse } from "./on-house";
 import { SEARCH_FLOOR_ON_WASH } from "./on-wash";
-import { useAccent } from "./provider";
+import { useAccent } from "@repo/ui/phone/around";
 import { useSays } from "./says";
 import { Symbol } from "./symbol";
 import { touchReach } from "./touch";

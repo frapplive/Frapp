@@ -1,16 +1,9 @@
 import type { ReactNode } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
-import {
-  color,
-  eventTypeColor,
-  radius,
-  size,
-  space,
-  text,
-} from "@repo/theme/phone";
+import { color, radius, size, space, text } from "@repo/theme/phone";
 import { emojiText } from "./emoji";
 import { pressTag } from "./press-name";
-import { useAccent } from "./provider";
+import { useAccent } from "@repo/ui/phone/around";
 import { Symbol } from "./symbol";
 import { touchReach } from "./touch";
 
@@ -35,7 +28,7 @@ type ChipProps = {
   track?: string;
   /** `on` is the chapter's colour: selected, or on. `ok` is the rare boxed state. */
   tone?: ChipTone;
-  /** A dot in a type's colour (`EventDot`), a small face, a symbol. */
+  /** A small face, a symbol. */
   lead?: ReactNode;
   /** Makes the chip a button: a filter that turns on and off. */
   onPress?: () => void;
@@ -162,22 +155,6 @@ export function Chip({
   );
 }
 
-/** The dot a chip or a row leads with, in an event type's colour. */
-export function EventDot({
-  type,
-}: {
-  /** The event type's colour key (`eventTypeColor` in the tokens). */
-  type: keyof typeof eventTypeColor;
-}) {
-  return (
-    <View
-      style={[styles.dot, { backgroundColor: eventTypeColor[type] }]}
-      accessibilityElementsHidden
-      importantForAccessibility="no"
-    />
-  );
-}
-
 const styles = StyleSheet.create({
   chip: {
     flexDirection: "row",
@@ -221,10 +198,5 @@ const styles = StyleSheet.create({
     borderRadius: radius.full,
     alignItems: "center",
     justifyContent: "center",
-  },
-  dot: {
-    width: size.dot,
-    height: size.dot,
-    borderRadius: radius.full,
   },
 });

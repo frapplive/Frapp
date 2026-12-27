@@ -8,7 +8,7 @@ import {
   withTiming,
 } from "react-native-reanimated";
 import { curve, motion, size } from "@repo/theme/phone";
-import { useUi } from "./provider";
+import { useUi } from "@repo/ui/phone/around";
 
 /** The bar's own margin round a control in its first row. */
 export const BAR_EDGE = (size.barRow - size.barControl) / 2;

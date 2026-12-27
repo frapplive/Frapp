@@ -1,6 +1,6 @@
 "use client";
 
-import { ChoiceMark } from "../ui/choice-mark";
+import { ChoiceMark } from "@repo/ui/web/choice-mark";
 import {
   composerCardEditLabel,
   composerCardThing,
@@ -10,7 +10,7 @@ import type { WaitingCardWarn } from "@repo/hooks/use-event-reach";
 import { composerAnatomy } from "@repo/theme/tokens";
 import { ChatCardStripe } from "@repo/ui/web/chat-card";
 import { COMPOSER_CARD_WORDS } from "@repo/validation";
-import { eventColorOf } from "../ui/chip";
+import { eventTypeColorKeyOrNull } from "@repo/validation";
 import { cn } from "../ui/cn";
 import { COMPOSER_GLYPH } from "../ui/composer-glyphs";
 import { Button } from "../ui/button";
@@ -60,7 +60,7 @@ export function WaitingCard({
   const thing = composerCardThing(card);
   const editLabel = composerCardEditLabel(card);
   const { face } = card;
-  const colour = face.colour ? eventColorOf(face.colour) : null;
+  const colour = face.colour ? eventTypeColorKeyOrNull(face.colour) : null;
   return (
     <div
       data-part="card"
@@ -170,7 +170,7 @@ function CardFace({
   colour,
 }: {
   card: ComposerCard;
-  colour: ReturnType<typeof eventColorOf>;
+  colour: ReturnType<typeof eventTypeColorKeyOrNull>;
 }) {
   const { face } = card;
   const striped = card.kind === "event";

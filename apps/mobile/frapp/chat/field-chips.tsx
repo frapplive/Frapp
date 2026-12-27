@@ -3,7 +3,7 @@ import { StyleSheet, Text } from "react-native";
 import { roleChipsFor } from "@repo/hooks/mention-chips";
 import { foldMentionName, type PickedMentionSpan } from "@repo/validation";
 import { font } from "@repo/theme/phone";
-import { useAccent } from "../ui/provider";
+import { useAccent } from "@repo/ui/phone/around";
 import type { ComposerMentions } from "./use-mention-list";
 
 /**

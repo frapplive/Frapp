@@ -50,7 +50,7 @@ import {
   type MenuTile,
 } from "../ui/menu-rows";
 import { pressTag } from "../ui/press-name";
-import { useAccent, useUi } from "../ui/provider";
+import { useAccent, useUi } from "@repo/ui/phone/around";
 import { Symbol, type SymbolName } from "../ui/symbol";
 import { HELD_AIR, HELD_GAP, heldPlace } from "./held-place";
 import { useConversationRoom } from "./screen-channel";

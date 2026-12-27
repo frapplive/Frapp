@@ -26,7 +26,7 @@ import { Dialog } from "../ui/dialog";
 import { Face } from "../ui/face";
 import { entryPaint, TextArea } from "../ui/field";
 import { MoreMenu, type MenuEntry } from "../ui/menu";
-import { useAccent } from "../ui/provider";
+import { useAccent } from "@repo/ui/phone/around";
 import { LinkButton } from "../ui/section-header";
 import { SendButton } from "../ui/send-button";
 import type { SymbolName } from "../ui/symbol";

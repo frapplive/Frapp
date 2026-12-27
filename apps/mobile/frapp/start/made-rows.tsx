@@ -2,8 +2,8 @@ import { StyleSheet, Text, View } from "react-native";
 import type { MadeRow } from "@repo/hooks/use-made-rows";
 import { color, radius, size, space, text } from "@repo/theme/phone";
 import { useSays } from "../ui/says";
-import { Spinner } from "../ui/spinner";
-import { Symbol } from "../ui/symbol";
+import { Spinner } from "@repo/ui/phone/spinner";
+import { Glyph } from "@repo/ui/phone/glyph";
 
 /** What a new chapter or council gets, each one ticked when it has it. */
 export function MadeRows({ rows }: { rows: readonly MadeRow[] }) {
@@ -33,9 +33,7 @@ function Mark({ state }: Pick<MadeRow, "state">) {
   if (state === "doing") return <Spinner />;
   return (
     <View style={[styles.mark, state === "done" ? styles.done : styles.missed]}>
-      {state === "done" ? (
-        <Symbol name="check" size="badge" tint={color.onMainButton} />
-      ) : null}
+      {state === "done" ? <Glyph name="check" tone="ink" size="small" /> : null}
     </View>
   );
 }

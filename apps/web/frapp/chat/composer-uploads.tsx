@@ -7,7 +7,7 @@ import { cn } from "../ui/cn";
 import { COMPOSER_GLYPH } from "../ui/composer-glyphs";
 import { FOCUS_CLASS, REACH_CLASS } from "../ui/focus";
 import { pressAttributes } from "../ui/press-name";
-import { ProgressRing } from "../ui/progress";
+import { ProgressRing } from "@repo/ui/web/progress";
 import { S } from "../ui/symbol";
 import { VideoLength } from "../ui/video-length";
 import type { StagedFile } from "./staged-files";
@@ -208,18 +208,20 @@ function UploadRing({
   percent: number;
 }) {
   return (
-    <ProgressRing
+    <span
       role="progressbar"
       aria-valuemin={0}
       aria-valuemax={100}
       aria-valuenow={percent}
       aria-label={COMPOSER_WORDS.uploadProgress}
       data-part="upload-ring"
-      share={Math.max(composerAnatomy.uploadRingLeast, progress)}
-      size={composerAnatomy.uploadRing}
-      line={composerAnatomy.uploadRingLine}
-      trackClass="fr:stroke-text-off"
-      fillClass="fr:stroke-text"
-    />
+    >
+      <ProgressRing
+        share={Math.max(composerAnatomy.uploadRingLeast, progress)}
+        size={composerAnatomy.uploadRing}
+        line={composerAnatomy.uploadRingLine}
+        on="photo"
+      />
+    </span>
   );
 }

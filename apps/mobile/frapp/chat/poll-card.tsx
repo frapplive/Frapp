@@ -21,10 +21,10 @@ import { useNow } from "@repo/hooks";
 import { CHAT_CARD_WORDS } from "@repo/validation";
 import { ChatCard } from "@repo/ui/phone/chat-card";
 import { color, radius, space, text } from "@repo/theme/phone";
-import { ChoiceMark } from "../ui/choice-mark";
+import { ChoiceMark } from "@repo/ui/phone/choice-mark";
 import { emojiText } from "../ui/emoji";
 import { CardLine, CardTitle, CardType } from "../ui/message-card";
-import { ProgressBar } from "../ui/progress";
+import { ProgressBar } from "@repo/ui/phone/progress";
 import { LinkButton } from "../ui/section-header";
 import { usePollsGate } from "./chapter-modules";
 import type { RowKit } from "./row-kit";
@@ -132,9 +132,8 @@ export function PollCard({
               </View>
               {/* Your pick fills solid, the rest at half strength (R6Cards). */}
               <ProgressBar
-                testID={picked ? "poll-bar-mine" : "poll-bar"}
                 share={share / 100}
-                fill={picked ? color.text : color.controlMark}
+                tone={picked ? undefined : "others"}
               />
             </Pressable>
           );

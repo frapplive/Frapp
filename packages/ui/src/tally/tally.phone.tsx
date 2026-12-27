@@ -1,7 +1,8 @@
 import { Text, View } from "react-native";
 import { phoneLook } from "../look/phone";
+import { wide } from "../look/share";
 import { tallyLook } from "./tally.look";
-import { filledTo, type TallyProps, type TallyTileProps } from "./tally.model";
+import type { TallyProps, TallyTileProps } from "./tally.model";
 
 const ui = phoneLook(tallyLook);
 
@@ -43,7 +44,7 @@ export function TallyTile({
         <Text {...ui("says")}>{says}</Text>
         {share == null ? null : (
           <View {...ui("bar")}>
-            <View {...done} style={[done.style, filledTo(share)]} />
+            <View {...done} style={[done.style, { width: wide(share) }]} />
           </View>
         )}
       </View>

@@ -13,7 +13,7 @@ import {
   space,
   text,
 } from "@repo/theme/phone";
-import { useUi } from "../ui/provider";
+import { useUi } from "@repo/ui/phone/around";
 import { Sheet } from "../ui/sheet";
 import { Symbol } from "../ui/symbol";
 

@@ -33,6 +33,7 @@ Pictures are data, in `packages/theme/src/art/`: whole scenes for empty places i
 - Later wins: a part's own style, then each option in the order `variants` lists the variants.
 - A part is a box, words, or a shape inside a drawing. One that names a `text` role, in its own style or an option's, holds words: a `Text` on the phone and a plain block on web. One that names a `fill` or a `stroke` is a shape. `look.ts` says which keys each takes.
 - On web a box lays out as a React Native view does, a column whose children stretch. A child that should keep its own width asks for it (`fr:self-start`).
+- The chapter's own color is `accent.primary` and its other roles. Web reads it as a variable. The phone's drawing reads the look with `chapterLook`, a hook, in place of `phoneLook`; [`src/around/`](src/around/around.phone.tsx) is what it reads it from, with what someone asked their phone for.
 - `paper` cuts a box from paper: a flat color with light falling across it. Its colors are in `packages/theme/src/paper.ts`.
 - How a screen arranges its parts is not a look. It stays in the screen, as `fr:` classes on web and a `StyleSheet` on the phone. On web a caller's class wins over the look.
 

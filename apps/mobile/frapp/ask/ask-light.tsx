@@ -18,7 +18,7 @@ import {
   motion,
 } from "@repo/theme/phone";
 import { Crest } from "@repo/ui/phone/crest";
-import { useUi } from "../ui/provider";
+import { useUi } from "@repo/ui/phone/around";
 
 /**
  * Frapp's gold light, rising from under where it is asked (#9151): brightest

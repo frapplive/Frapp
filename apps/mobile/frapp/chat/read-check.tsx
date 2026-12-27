@@ -4,7 +4,7 @@ import {
   type ConversationReadStatus,
 } from "@repo/chat-core/channel-preview";
 import { color } from "@repo/theme/phone";
-import { useAccent } from "../ui/provider";
+import { useAccent } from "@repo/ui/phone/around";
 import { Symbol } from "../ui/symbol";
 
 /**

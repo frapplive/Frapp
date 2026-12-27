@@ -1,9 +1,9 @@
 "use client";
 
 import type { MadeRow } from "@repo/hooks/use-made-rows";
-import { MarkTick } from "../ui/choice-mark";
+import { Glyph } from "@repo/ui/web/glyph";
 import { cn } from "../ui/cn";
-import { Spinner } from "../ui/spinner";
+import { Spinner } from "@repo/ui/web/spinner";
 import { useAround } from "./stage";
 
 /** What a new chapter or council gets, each one ticked when it has it. */
@@ -49,7 +49,7 @@ function Mark({ state }: Pick<MadeRow, "state">) {
           : "fr:border-2 fr:border-text-off",
       )}
     >
-      {state === "done" ? <MarkTick /> : null}
+      {state === "done" ? <Glyph name="check" tone="ink" size="small" /> : null}
     </span>
   );
 }

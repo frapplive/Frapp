@@ -13,7 +13,7 @@ import { Button } from "../ui/button";
 import { Face, FaceStack, type FaceSize } from "../ui/face";
 import { FactSymbol } from "../ui/fact-symbol";
 import { pressTag } from "../ui/press-name";
-import { useAccent } from "../ui/provider";
+import { useAccent } from "@repo/ui/phone/around";
 import { Symbol, type SymbolName } from "../ui/symbol";
 
 /** What a press on an upvote is recorded as, wherever it is drawn. */

@@ -1,6 +1,7 @@
+import { wide } from "../look/share";
 import { webLook } from "../look/web";
 import type { TallyLook } from "./tally.look";
-import { filledTo, type TallyProps, type TallyTileProps } from "./tally.model";
+import type { TallyProps, TallyTileProps } from "./tally.model";
 
 const uiClass = webLook<TallyLook>("tally");
 const WORDS_CLASS = "fr:max-w-full fr:break-words";
@@ -53,7 +54,7 @@ export function TallyTile({
           <span className={uiClass("bar")}>
             <span
               className={uiClass("done", { color })}
-              style={filledTo(share)}
+              style={{ width: wide(share) }}
             />
           </span>
         )}

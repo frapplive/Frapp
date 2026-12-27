@@ -8,7 +8,7 @@ import { usePickReaction, type PickReaction } from "@/lib/chat/pick-reaction";
 import { useSeeReactions, type SeeReactions } from "@/lib/chat/see-reactions";
 import { color, radius, size, space, text } from "@repo/theme/phone";
 import { Emoji } from "../ui/emoji";
-import { useAccent } from "../ui/provider";
+import { useAccent } from "@repo/ui/phone/around";
 import { Symbol } from "../ui/symbol";
 import { touchReach } from "../ui/touch";
 import { accessibilityActionProps, seeReactionsAction } from "./row-actions";

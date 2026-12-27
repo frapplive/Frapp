@@ -17,7 +17,7 @@ import { cn } from "../ui/cn";
 import { EmojiText } from "../ui/emoji";
 import { Pane, PaneBody } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
-import { ProgressParts } from "../ui/progress";
+import { ProgressSteps } from "@repo/ui/web/progress";
 import { Group, Row } from "../ui/row";
 import { ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { S } from "../ui/symbol";
@@ -76,7 +76,7 @@ export function SetupPage() {
                 <p className="fr:m-0 fr:mb-2 fr:text-meta fr:text-text-muted">
                   {setup.list.progress}
                 </p>
-                <ProgressParts
+                <ProgressSteps
                   done={setup.list.done}
                   total={setup.list.total}
                 />

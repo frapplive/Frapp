@@ -110,9 +110,11 @@ describe("the setup row over the channels", () => {
 describe("the setup page", () => {
   it("draws a part of the bar for each line, the done ones lit", () => {
     const { container } = render(<SetupPage />);
-    const bar = container.querySelector('[data-part="progress-parts"]')!;
+    const bar = container.querySelector(".ui-progress-steps")!;
     expect(bar.children).toHaveLength(4);
-    expect(bar.querySelectorAll("[data-done]")).toHaveLength(1);
+    expect(bar.querySelectorAll(".ui-progress-step--step-done")).toHaveLength(
+      1,
+    );
   });
 
   it("opens the page each line's work is done on, and says its state", () => {

@@ -4,6 +4,7 @@
 @import "./ballot/ballot.css";
 @import "./box/box.css";
 @import "./chat-card/chat-card.css";
+@import "./choice-mark/choice-mark.css";
 @import "./class-card/class-card.css";
 @import "./code-card/code-card.css";
 @import "./code-stage/code-stage.css";
@@ -27,9 +28,12 @@
 @import "./person/person.css";
 @import "./plate/plate.css";
 @import "./points/points.css";
+@import "./progress/progress.css";
 @import "./prospect/prospect.css";
 @import "./rating/rating.css";
 @import "./scan-code/scan-code.css";
+@import "./spinner/spinner.css";
+@import "./status/status.css";
 @import "./take/take.css";
 @import "./tally/tally.css";
 @import "./task-card/task-card.css";

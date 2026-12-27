@@ -518,9 +518,7 @@ describe("the Find a time card", () => {
     );
     expect(time("Friday, December 4").textContent).toContain("No answers yet");
     expect(screen.getByText("2 of 4 answered · No end date")).toBeTruthy();
-    const bar = time("Thursday, December 3").querySelector(
-      '[data-part="progress-bar"]',
-    )!;
+    const bar = time("Thursday, December 3").querySelector(".ui-progress-bar")!;
     expect(
       [...bar.children].map((fill) => (fill as HTMLElement).style.width),
     ).toEqual(["25%", "25%"]);

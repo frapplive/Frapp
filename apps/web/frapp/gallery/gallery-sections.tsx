@@ -81,7 +81,7 @@ import { Wall, WallDay, WallWeek } from "@repo/ui/web/wall";
 import { AnswerPills } from "../ui/answer-pills";
 import { Button } from "../ui/button";
 import { Checkbox } from "../ui/checkbox";
-import { Chip, EventDot } from "../ui/chip";
+import { Chip } from "../ui/chip";
 import { Emoji, EmojiText } from "../ui/emoji";
 import { Dialog } from "../ui/dialog";
 import { Face } from "../ui/face";
@@ -107,8 +107,9 @@ import {
   SkeletonLine,
   SkeletonRow,
 } from "../ui/states";
-import { ProgressBar } from "../ui/progress";
-import { StatusGlyph, StatusSymbol } from "../ui/status-symbol";
+import { ProgressBar } from "@repo/ui/web/progress";
+import { StatusSymbol } from "../ui/status-symbol";
+import { StatusGlyph } from "@repo/ui/web/status";
 import { Switch } from "../ui/switch";
 import { Picker } from "../ui/picker";
 import { Plate, PlatePicks, PlateRow, PlateTile } from "../ui/plate";
@@ -270,11 +271,6 @@ function Chips() {
         <Chip>Recruitment Committee</Chip>
         <Chip tone="on">Social</Chip>
         <Chip tone="ok">Linked</Chip>
-      </Sample>
-      <Sample label="with an event type's dot">
-        <Chip lead={<EventDot type="amber" />}>Chapter meeting</Chip>
-        <Chip lead={<EventDot type="sky" />}>Brotherhood</Chip>
-        <Chip lead={<EventDot type="teal" />}>Service</Chip>
       </Sample>
       <Sample label="a toggle: press it">
         <Chip onPress={() => setFilter(!filter)} pressed={filter}>
@@ -922,7 +918,7 @@ function StatusSymbols() {
 }
 
 /** Samples of how far along something is. */
-const PROGRESS = { some: 0.6, then: { share: 0.2, fillClass: "fr:bg-warn" } };
+const PROGRESS = { some: 0.6, then: { share: 0.2, tone: "late" } } as const;
 
 function Progress() {
   return (

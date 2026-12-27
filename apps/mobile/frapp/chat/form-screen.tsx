@@ -40,7 +40,7 @@ import { useFailureToast } from "../ui/failure-toast";
 import { TextArea, TextField } from "../ui/field";
 import { Header } from "../ui/header";
 import { Picker } from "../ui/picker";
-import { ProgressBar } from "../ui/progress";
+import { ProgressBar } from "@repo/ui/phone/progress";
 import { RadioGroup, RadioRow } from "../ui/row";
 import { Screen } from "../ui/screen";
 import { LinkButton, SectionHeader } from "../ui/section-header";
@@ -471,11 +471,7 @@ function FormResponsesScreen({
                                 {`${choice.count} · ${percent}%`}
                               </Text>
                             </View>
-                            <ProgressBar
-                              testID="form-bar"
-                              share={percent / 100}
-                              fill={color.controlMark}
-                            />
+                            <ProgressBar share={percent / 100} tone="others" />
                           </View>
                         );
                       })}

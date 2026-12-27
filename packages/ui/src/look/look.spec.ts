@@ -1,4 +1,5 @@
 import {
+  accent,
   color,
   elevation,
   eventTypeColor,
@@ -120,6 +121,57 @@ describe.each(Object.entries(KEYS))("%s", (key, [value, css, phone]) => {
     expect(cssOf(it_)).toContain(`.ui-probe-box {\n    ${css};\n  }`);
     expect(phoneLook(it_)("box").style).toEqual([{ [key]: phone }]);
   });
+});
+
+describe("a line drawn to write on", () => {
+  const pen = look({
+    name: "pen",
+    variants: {},
+    parts: { box: { base: { borderWidth: "pen" } } },
+  });
+
+  it("is as thick on both", () => {
+    expect(cssOf(pen)).toContain("border-width: 2px");
+    expect(phoneLook(pen)("box").style).toEqual([{ borderWidth: 2 }]);
+  });
+});
+
+describe("a part in the chapter's color", () => {
+  const lit = look({
+    name: "lit",
+    variants: {},
+    parts: { box: { base: { backgroundColor: "accent.onPrimary" } } },
+  });
+
+  it("follows the chapter on web, and is the house gold's until a chapter's is given on the phone", () => {
+    expect(cssOf(lit)).toContain(
+      "background-color: var(--fr-color-accent-on-primary)",
+    );
+    expect(phoneLook(lit)("box").style).toEqual([
+      { backgroundColor: accent.onPrimary },
+    ]);
+    expect(
+      phoneLook(lit, { ...accent, onPrimary: "#123456" })("box").style,
+    ).toEqual([{ backgroundColor: "#123456" }]);
+  });
+});
+
+/** Its drawing would be gold in every chapter. */
+it("no phone drawing reads a look with the chapter's color through phoneLook", () => {
+  const sources = import.meta.glob<string>("../*/*.{look.ts,phone.tsx}", {
+    eager: true,
+    query: "?raw",
+    import: "default",
+  });
+  const inChapterColor = Object.keys(sources).filter(
+    (path) => path.endsWith(".look.ts") && /"accent\./.test(sources[path]!),
+  );
+  expect(inChapterColor).not.toEqual([]);
+  for (const path of inChapterColor) {
+    const drawing = sources[path.replace(/look\.ts$/, "phone.tsx")];
+    expect(drawing, path).toContain("chapterLook(");
+    expect(drawing, path).not.toContain("phoneLook(");
+  }
 });
 
 describe("a part cut from paper", () => {

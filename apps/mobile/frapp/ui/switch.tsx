@@ -6,7 +6,7 @@ import { color, opacity } from "@repo/theme/phone";
 import { LockedValue, useLock } from "./locked";
 import { pressTag } from "./press-name";
 import { PLATE_INK, useOnPlate } from "./on-plate";
-import { useAccent } from "./provider";
+import { useAccent } from "@repo/ui/phone/around";
 
 /**
  * A switch: one setting that is on or off, and takes effect the moment it

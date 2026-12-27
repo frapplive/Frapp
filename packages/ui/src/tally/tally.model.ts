@@ -24,8 +24,3 @@ export type TallyTileProps = {
   share?: number | null;
   spoken: string;
 };
-
-/** How far along the bar it is. */
-export const filledTo = (share: number): { width: `${number}%` } => ({
-  width: `${Math.min(1, Math.max(0, share)) * 100}%`,
-});

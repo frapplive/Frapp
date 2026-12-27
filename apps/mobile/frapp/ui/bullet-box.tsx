@@ -10,7 +10,7 @@ import {
 import { color, useEntryPad } from "@repo/theme/phone";
 import { Point, Points } from "@repo/ui/phone/points";
 import { AddMore } from "./add-more";
-import { useAccent } from "./provider";
+import { useAccent } from "@repo/ui/phone/around";
 
 type Caret = { start: number; end: number };
 

@@ -34,7 +34,7 @@ import { EmojiText } from "../ui/emoji";
 import { FOCUS_CLASS, REACH_CLASS } from "../ui/focus";
 import { CardLine, CardLink, CardTitle, CardType } from "../ui/message-card";
 import { pressAttributes } from "../ui/press-name";
-import { ProgressBar } from "../ui/progress";
+import { ProgressBar } from "@repo/ui/web/progress";
 import { LinkButton } from "../ui/section-header";
 import { S } from "../ui/symbol";
 import type { RowKit } from "./row-kit";
@@ -210,12 +210,13 @@ function TimeRow({
               />
             </span>
           </span>
-          <ProgressBar
-            share={row.yesShare}
-            fillClass="fr:bg-ok"
-            then={{ share: row.maybeShare, fillClass: "fr:bg-warn" }}
-            className="fr:mt-1 fr:self-stretch"
-          />
+          <span className="fr:mt-1 fr:block fr:self-stretch">
+            <ProgressBar
+              share={row.yesShare}
+              tone="good"
+              then={{ share: row.maybeShare, tone: "late" }}
+            />
+          </span>
         </button>
         <div role="group" aria-label={row.label} className={ANSWERS_CLASS}>
           {FIND_TIME_ANSWERS.map((answer) => (

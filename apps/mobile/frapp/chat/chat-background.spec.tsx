@@ -35,7 +35,7 @@ vi.mock("@repo/hooks/use-chat-background", () => ({
 vi.mock("@repo/hooks/use-chapters", () => ({
   useCurrentChapter: () => ({ data: state.chapter }),
 }));
-vi.mock("@/frapp/ui/provider", () => ({
+vi.mock("@repo/ui/phone/around", () => ({
   useUi: () => ({ reduceMotion: state.reduceMotion }),
 }));
 

@@ -147,9 +147,9 @@ import {
 } from "@repo/validation";
 import { eventTypeColor, opacity } from "@repo/theme/phone";
 import { Ticket } from "@repo/ui/phone/ticket";
+import { ChoiceMark } from "@repo/ui/phone/choice-mark";
 import { screenText } from "@/test/screen-text";
 import { MessageRow, type RowKit } from "./message-row";
-import { flatStyle } from "@/test/flat-style";
 
 const VIEWER = "viewer-1";
 const NOW = new Date(2026, 11, 1, 12, 0);
@@ -280,6 +280,12 @@ const EVENT_PAYLOAD = {
   is_mandatory: false,
   created_at: "2026-11-29T16:02:00Z",
 };
+
+/** Each option's mark, in order: how many may be picked, and if this one is. */
+const marks = () =>
+  tree!.root
+    .findAllByType(ChoiceMark)
+    .map(({ props }) => [props.shape, props.checked]);
 
 describe("the event card", () => {
   const ticket = () => tree!.root.findByType(Ticket).props;
@@ -427,17 +433,11 @@ describe("the poll card", () => {
     );
     expect(text().split("\n")).toContain("Poll");
     expect(text()).not.toMatch(/Pick any/);
-    expect(
-      tree!.root.findAllByProps({ testID: "choice-mark-round" }),
-    ).toHaveLength(2);
-    expect(
-      tree!.root.findAllByProps({ testID: "choice-mark-round-checked" }),
-    ).toHaveLength(1);
-    expect(
-      tree!.root.findAll((node) =>
-        /^choice-mark-square/.test(String(node.props.testID)),
-      ),
-    ).toHaveLength(0);
+    expect(marks()).toEqual([
+      ["round", true],
+      ["round", false],
+      ["round", false],
+    ]);
   });
 
   it("marks a pick-any poll's options square, keeping every pick ticked (#8070)", () => {
@@ -463,12 +463,11 @@ describe("the poll card", () => {
     expect(
       option("april 25", "checkbox").props.accessibilityState.checked,
     ).toBe(true);
-    expect(
-      tree!.root.findAllByProps({ testID: "choice-mark-square-checked" }),
-    ).toHaveLength(2);
-    expect(
-      tree!.root.findAllByProps({ testID: "choice-mark-square" }),
-    ).toHaveLength(1);
+    expect(marks()).toEqual([
+      ["square", true],
+      ["square", false],
+      ["square", true],
+    ]);
     // A tap takes one back through the same vote path, keeping the other.
     press(option("april 11", "checkbox"));
     expect(answer).toHaveBeenCalledWith(
@@ -550,14 +549,10 @@ describe("the poll card", () => {
     );
     expect(text()).not.toMatch(/Pick any/);
     expect(text()).toMatch(/More than one choice was allowed · /);
-    const marks = tree!.root.findAll(
-      (node) =>
-        typeof node.type === "string" &&
-        /^choice-mark-square/.test(String(node.props.testID)),
-    );
-    expect(marks).toHaveLength(3);
-    for (const mark of marks) {
-      expect(flatStyle(mark.props.style).opacity).toBe(opacity.disabled);
+    const held = tree!.root.findAllByType(ChoiceMark);
+    expect(held).toHaveLength(3);
+    for (const { props } of held) {
+      expect(props).toMatchObject({ shape: "square", disabled: true });
     }
   });
 

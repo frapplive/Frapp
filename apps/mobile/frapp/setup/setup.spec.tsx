@@ -88,7 +88,7 @@ const parts = () =>
   tree!.root.findAll(
     (node) =>
       (node.type as unknown) === "View" &&
-      node.props.testID === "progress-parts",
+      node.props.testID === "progress.steps",
   )[0]!.children;
 
 beforeEach(() => {

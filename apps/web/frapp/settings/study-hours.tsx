@@ -43,7 +43,7 @@ import { EmptyPlace } from "../ui/empty-place";
 import { Face, type FaceSize } from "../ui/face";
 import { IconButton } from "../ui/icon-button";
 import { MoreMenu, type MenuEntry } from "../ui/menu";
-import { ProgressBar } from "../ui/progress";
+import { ProgressBar } from "@repo/ui/web/progress";
 import { Group, Row } from "../ui/row";
 import { SectionHeader } from "../ui/section-header";
 import { ViewSwitch } from "../ui/segments";
@@ -458,10 +458,9 @@ function OwedRow({
             <StatusSymbol status="done" word={WORDS.done} />
           ) : (
             // The figure says it again, so a narrow window drops the bar.
-            <ProgressBar
-              share={progress.share}
-              className="fr:w-progress-bar fr:max-rail:hidden"
-            />
+            <span className="fr:block fr:w-progress-bar fr:max-rail:hidden">
+              <ProgressBar share={progress.share} />
+            </span>
           )}
           <Figure
             progress={progress}

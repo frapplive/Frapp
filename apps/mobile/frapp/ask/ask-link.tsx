@@ -9,7 +9,7 @@ import { openBodyLink } from "../chat/open-link";
 import { color, font, size, space } from "@repo/theme/phone";
 import { BrandMark } from "../ui/brand-marks";
 import { pressTag } from "../ui/press-name";
-import { useAccent } from "../ui/provider";
+import { useAccent } from "@repo/ui/phone/around";
 import { Symbol, type SymbolName } from "../ui/symbol";
 
 const MARK_SYMBOLS: Record<Exclude<AskLinkMark, "drive">, SymbolName> = {

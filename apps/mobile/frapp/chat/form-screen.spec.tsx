@@ -53,7 +53,7 @@ import { useRouter } from "expo-router";
 import { FORM_RESPONSES_WORDS } from "@repo/chat-core/form-responses";
 import { FORM_PAGE_WORDS } from "@repo/chat-core/forms";
 import { FrappClientProvider } from "@repo/hooks";
-import { ProgressBar } from "@/frapp/ui/progress";
+import { ProgressBar } from "@repo/ui/phone/progress";
 import { screenText } from "@/test/screen-text";
 import { viewWord } from "@/test/view-word";
 import { rememberFormRow } from "./form-rows";

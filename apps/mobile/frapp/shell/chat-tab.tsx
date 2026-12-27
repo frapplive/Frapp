@@ -18,7 +18,7 @@ import { CouncilNotice } from "../council/council-notice";
 import { space } from "@repo/theme/phone";
 import { useFloatingBarRoom } from "../ui/bar-foot";
 import { Header } from "../ui/header";
-import { useUi } from "../ui/provider";
+import { useUi } from "@repo/ui/phone/around";
 import { Screen } from "../ui/screen";
 import { useLandingThen } from "./land-in-app";
 import { PLACE_PATHS, SHELL_PATHS, channelPath } from "./places";

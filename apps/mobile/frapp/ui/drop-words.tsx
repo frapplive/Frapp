@@ -24,7 +24,7 @@ import {
 import { DropRoomContext } from "./drop-foot";
 import { DROP_QUIET_INK } from "./on-wash";
 import { entryPaint } from "./field";
-import { useAccent } from "./provider";
+import { useAccent } from "@repo/ui/phone/around";
 
 /**
  * The words in a `DropFoot`'s well: a message, a question, a comment, a

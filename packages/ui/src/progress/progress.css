@@ -1,0 +1,90 @@
+/* GENERATED from progress.look.ts. Don't edit: npm run looks:write -w packages/ui */
+@layer components {
+  .ui-progress-bar {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-progress-bar {
+    flex-direction: row;
+    height: var(--fr-spacing-1);
+    gap: var(--fr-spacing-0_5);
+    overflow: hidden;
+    border-radius: var(--fr-radius-bar);
+    background-color: var(--fr-color-fill-active);
+  }
+  .ui-progress-fill {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-progress-fill {
+    height: 100%;
+    border-radius: var(--fr-radius-bar);
+    background-color: var(--fr-color-text);
+  }
+  .ui-progress-fill:where(.ui-progress-fill--tone-others) {
+    background-color: var(--fr-color-control-mark);
+  }
+  .ui-progress-fill:where(.ui-progress-fill--tone-good) {
+    background-color: var(--fr-color-ok);
+  }
+  .ui-progress-fill:where(.ui-progress-fill--tone-late) {
+    background-color: var(--fr-color-warn);
+  }
+  .ui-progress-fill:where(.ui-progress-fill--tone-chapter) {
+    background-color: var(--fr-color-accent-primary);
+  }
+  .ui-progress-steps {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-progress-steps {
+    flex-direction: row;
+    gap: var(--fr-spacing-1);
+  }
+  .ui-progress-step {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-progress-step {
+    flex: 1 1 0%;
+    height: var(--fr-spacing-step-dash-height);
+    border-radius: var(--fr-radius-full);
+    background-color: var(--fr-color-line-strong);
+  }
+  .ui-progress-step:where(.ui-progress-step--step-done) {
+    background-color: var(--fr-color-ok);
+  }
+  .ui-progress-track {
+    stroke: var(--fr-color-line-strong);
+  }
+  .ui-progress-track:where(.ui-progress-track--on-photo) {
+    stroke: var(--fr-color-text-off);
+  }
+  .ui-progress-drawn {
+    stroke: var(--fr-color-text);
+  }
+  .ui-progress-drawn:where(.ui-progress-drawn--tone-others) {
+    stroke: var(--fr-color-control-mark);
+  }
+  .ui-progress-drawn:where(.ui-progress-drawn--tone-good) {
+    stroke: var(--fr-color-ok);
+  }
+  .ui-progress-drawn:where(.ui-progress-drawn--tone-late) {
+    stroke: var(--fr-color-warn);
+  }
+  .ui-progress-drawn:where(.ui-progress-drawn--tone-chapter) {
+    stroke: var(--fr-color-accent-primary);
+  }
+}

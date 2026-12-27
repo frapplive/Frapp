@@ -22,6 +22,8 @@ const space = (key: string | number) => token("spacing", key);
 const length = (key: Length) => (key === "full" ? "100%" : space(key));
 const colour = (key: Colour) => token("color", key.replace(".", "-"));
 
+const line = (key: "hair" | "pen") => (key === "pen" ? "2px" : "1px");
+
 const DECLARE: {
   [K in keyof Style]-?: (value: NonNullable<Style[K]>) => string;
 } = {
@@ -57,12 +59,11 @@ const DECLARE: {
   stroke: (value) => `stroke: ${colour(value)}`,
   borderColor: (value) => `border-color: ${colour(value)}`,
   // The app's own base rule gives every element a solid border of no width.
-  borderWidth: () => "border-width: 1px",
+  borderWidth: (value) => `border-width: ${line(value)}`,
   borderTopWidth: () => "border-top-width: 1px",
   borderLeftWidth: () => "border-left-width: 1px",
   borderRightWidth: () => "border-right-width: 1px",
-  borderBottomWidth: (value) =>
-    `border-bottom-width: ${value === "pen" ? 2 : 1}px`,
+  borderBottomWidth: (value) => `border-bottom-width: ${line(value)}`,
   borderRadius: (value) => `border-radius: ${token("radius", value)}`,
   borderTopLeftRadius: (value) =>
     `border-top-left-radius: ${token("radius", value)}`,

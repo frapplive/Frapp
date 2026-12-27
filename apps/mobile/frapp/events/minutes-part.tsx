@@ -38,7 +38,7 @@ import { Chip } from "../ui/chip";
 import { AtInset } from "../ui/edge";
 import { Face } from "../ui/face";
 import { Header } from "../ui/header";
-import { useAccent } from "../ui/provider";
+import { useAccent } from "@repo/ui/phone/around";
 import { Screen } from "../ui/screen";
 import { SectionHeader } from "../ui/section-header";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonTasks } from "../ui/states";

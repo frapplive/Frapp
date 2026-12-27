@@ -79,7 +79,7 @@ import { AnswerPills } from "../ui/answer-pills";
 import { BulletBox } from "../ui/bullet-box";
 import { AtInset } from "../ui/edge";
 import { Button, IconButton } from "../ui/button";
-import { Chip, EventDot } from "../ui/chip";
+import { Chip } from "../ui/chip";
 import { DateField, TimeField } from "../ui/date-field";
 import { Dialog } from "../ui/dialog";
 import { Face } from "../ui/face";
@@ -100,7 +100,7 @@ import {
   PlateTile,
   SmallPlate,
 } from "../ui/plate";
-import { ProgressBar } from "../ui/progress";
+import { ProgressBar } from "@repo/ui/phone/progress";
 import { Group, RadioGroup, RadioPicture, RadioRow, Row } from "../ui/row";
 import { LinkButton, SectionHeader } from "../ui/section-header";
 import { Choice } from "../ui/segments";
@@ -274,7 +274,7 @@ function Plates() {
 }
 
 /** Samples of how far along something is. */
-const PROGRESS = { some: 0.6, then: { share: 0.2, fill: color.warn } };
+const PROGRESS = { some: 0.6, then: { share: 0.2, tone: "late" } } as const;
 
 /** Glass, buttons, symbols, faces and chips. */
 export function Controls({
@@ -514,8 +514,8 @@ export function Controls({
       <Section title="Chips">
         <Line>
           <Chip label="Required" />
-          <Chip label="Chapter meeting" lead={<EventDot type="amber" />} />
-          <Chip label="Recruitment Committee" lead={<EventDot type="pink" />} />
+          <Chip label="Chapter meeting" />
+          <Chip label="Recruitment Committee" />
           <Chip label="Picked" tone="on" />
           <Chip label="Happening now" tone="ok" />
         </Line>
