@@ -9,7 +9,7 @@ import { ActiveFilterChips, FilterRowsBody } from "../ui/active-filter-chips";
 import { Button } from "@repo/ui/web/button";
 import { FilterButton } from "../ui/pane-header";
 import { Group, Row } from "../ui/row";
-import { SectionHeader } from "../ui/section-header";
+import { SectionHeader } from "@repo/ui/web/section-header";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { settingMark } from "@repo/hooks/settings-search";
 

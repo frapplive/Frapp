@@ -1,0 +1,48 @@
+/* GENERATED from unread.look.ts. Don't edit: npm run looks:write -w packages/ui */
+@layer components {
+  .ui-unread-dot {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-unread-dot {
+    width: var(--fr-spacing-dot);
+    height: var(--fr-spacing-dot);
+    border-radius: var(--fr-radius-full);
+    background-color: var(--fr-color-main-button);
+  }
+  .ui-unread-count {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-unread-count {
+    min-width: var(--fr-spacing-count-small);
+    height: var(--fr-spacing-count-small);
+    align-items: center;
+    justify-content: center;
+    padding-left: var(--fr-spacing-1_5);
+    padding-right: var(--fr-spacing-1_5);
+    border-radius: var(--fr-radius-full);
+    background-color: var(--fr-color-main-button);
+  }
+  .ui-unread-count:where(.ui-unread-count--size-base) {
+    min-width: var(--fr-spacing-count);
+    height: var(--fr-spacing-count);
+  }
+  .ui-unread-figure {
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-unread-figure {
+    font-size: var(--fr-text-small);
+    line-height: var(--fr-text-small--line-height);
+    letter-spacing: var(--fr-text-small--letter-spacing);
+    font-weight: var(--fr-text-small--font-weight);
+    font-weight: var(--fr-font-weight-bold);
+    color: var(--fr-color-on-main-button);
+  }
+}

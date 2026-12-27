@@ -20,7 +20,7 @@ import { MENU_SEPARATOR_CLASS } from "../ui/menu";
 import { PickerPill } from "../ui/picker";
 import { Popover } from "../ui/popover";
 import { pressAttributes } from "@repo/ui/web/press-name";
-import { LinkButton } from "../ui/section-header";
+import { LinkButton } from "@repo/ui/web/link-button";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { Symbol } from "@repo/ui/web/symbol";
 import { TimeField } from "../ui/time-field";
@@ -128,12 +128,12 @@ function PickStep({ link }: { link: LinkMinutes }) {
       )}
       {link.showOlder ? (
         // Under the names, past the symbols' column.
-        <LinkButton
-          className="fr:my-1.5 fr:ml-10 fr:self-start"
-          onClick={link.showOlder}
-        >
-          {NEW_MINUTES_WORDS.showOlder}
-        </LinkButton>
+        <div className="fr:flex fr:my-1.5 fr:ml-10 fr:self-start">
+          <LinkButton
+            label={NEW_MINUTES_WORDS.showOlder}
+            onClick={link.showOlder}
+          />
+        </div>
       ) : null}
       {link.toAdd ? (
         <>

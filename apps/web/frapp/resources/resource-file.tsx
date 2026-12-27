@@ -31,7 +31,7 @@ import { MoreMenu } from "../ui/menu";
 import { Pane } from "../ui/pane";
 import { Popover } from "../ui/popover";
 import { pressAttributes } from "@repo/ui/web/press-name";
-import { LinkButton } from "../ui/section-header";
+import { LinkButton } from "@repo/ui/web/link-button";
 import { EmptyLine, ErrorCard } from "../ui/states";
 import { FileFacts } from "./file-facts";
 import { FileSkeleton, ImageFile, PdfFile } from "./file-view";
@@ -136,9 +136,10 @@ export function ResourceFile({
       <EmptyLine
         className="fr:px-pane-pad"
         action={
-          <LinkButton onClick={() => router.push(folderPath(null))}>
-            {RESOURCES_WORDS.backToResources}
-          </LinkButton>
+          <LinkButton
+            label={RESOURCES_WORDS.backToResources}
+            onClick={() => router.push(folderPath(null))}
+          />
         }
       >
         {RESOURCES_WORDS.noSuchFile}

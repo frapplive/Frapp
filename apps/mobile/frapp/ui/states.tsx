@@ -6,7 +6,7 @@ import { canTryAgain, errorCopy } from "@repo/hooks/error-copy";
 import { ERROR_CARD_WORDS } from "@repo/validation";
 import { color, radius, size, space, text } from "@repo/theme/phone";
 import { Button } from "@repo/ui/phone/button";
-import { useOwnInset } from "./edge";
+import { useOwnInset } from "@repo/ui/phone/edge";
 import { Symbol } from "@repo/ui/phone/symbol";
 
 /**

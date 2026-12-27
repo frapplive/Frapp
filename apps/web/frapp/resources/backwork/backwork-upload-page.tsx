@@ -52,7 +52,8 @@ import { PaneHeader } from "../../ui/pane-header";
 import { Pane, PaneBody } from "../../ui/pane";
 import { Picker } from "../../ui/picker";
 import { Group, Row } from "../../ui/row";
-import { LinkButton, SectionHeader } from "../../ui/section-header";
+import { SectionHeader } from "@repo/ui/web/section-header";
+import { LinkButton } from "@repo/ui/web/link-button";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../../ui/states";
 import { StatusSymbol } from "@repo/ui/web/word-mark";
 import { Symbol } from "@repo/ui/web/symbol";
@@ -331,6 +332,7 @@ function UploadWorkspace({
                   <div className="fr:flex fr:gap-4">
                     {review.drafts.length > 0 ? (
                       <LinkButton
+                        label={selecting ? W.doneSelecting : W.select}
                         onClick={() => {
                           if (selecting) stopSelecting();
                           else {
@@ -338,16 +340,13 @@ function UploadWorkspace({
                             setSelecting(true);
                           }
                         }}
-                      >
-                        {selecting ? W.doneSelecting : W.select}
-                      </LinkButton>
+                      />
                     ) : null}
                     <LinkButton
+                      label={W.addFiles}
                       disabled={Boolean(hold)}
                       onClick={() => pickFiles.current?.click()}
-                    >
-                      {W.addFiles}
-                    </LinkButton>
+                    />
                   </div>
                 }
               />
@@ -664,14 +663,14 @@ function InHand({ ws, hold }: { ws: Workspace; hold: string | null }) {
             action={
               <>
                 <LinkButton
+                  label={W.tryAgain}
                   disabled={Boolean(hold)}
                   onClick={() => ws.queue.retry(current.id)}
-                >
-                  {W.tryAgain}
-                </LinkButton>
-                <LinkButton onClick={() => ws.queue.remove(current.id)}>
-                  {W.skipAndGoOn}
-                </LinkButton>
+                />
+                <LinkButton
+                  label={W.skipAndGoOn}
+                  onClick={() => ws.queue.remove(current.id)}
+                />
               </>
             }
           >
@@ -712,14 +711,14 @@ function InHand({ ws, hold }: { ws: Workspace; hold: string | null }) {
           action={
             <>
               <LinkButton
+                label={W.tryAgain}
                 disabled={Boolean(hold)}
                 onClick={() => ws.queue.retry(current.id)}
-              >
-                {W.tryAgain}
-              </LinkButton>
-              <LinkButton onClick={() => ws.queue.remove(current.id)}>
-                {W.skip}
-              </LinkButton>
+              />
+              <LinkButton
+                label={W.skip}
+                onClick={() => ws.queue.remove(current.id)}
+              />
             </>
           }
         >
@@ -798,7 +797,7 @@ function SidePane({
                 />
               ) : null}
               {onClose ? (
-                <LinkButton onClick={onClose}>{W.close}</LinkButton>
+                <LinkButton label={W.close} onClick={onClose} />
               ) : null}
             </div>
           }
@@ -874,13 +873,12 @@ function DocumentPane({
         {!ws.savingRest ? (
           <div className="fr:flex fr:flex-col fr:items-end fr:gap-1 fr:text-right">
             <LinkButton
+              label={W.saveTheRest}
               disabled={Boolean(hold)}
               onClick={() => {
                 if (!hold) ws.saveRest();
               }}
-            >
-              {W.saveTheRest}
-            </LinkButton>
+            />
             <p className="fr:m-0 fr:text-meta fr:text-text-muted">
               {W.saveTheRestLine}
             </p>

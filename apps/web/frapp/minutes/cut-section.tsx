@@ -2,7 +2,8 @@
 
 import type { ReactNode } from "react";
 import { useMinutesShownRows } from "@repo/hooks/minutes-page";
-import { LinkButton, SectionHeader } from "../ui/section-header";
+import { SectionHeader } from "@repo/ui/web/section-header";
+import { LinkButton } from "@repo/ui/web/link-button";
 
 /**
  * A section of the minutes that shows its first few, then Show all
@@ -33,13 +34,13 @@ export function CutSection<T>({
       <SectionHeader size="title" title={title} count={count} action={action} />
       {rows.length > 0 ? children(visible) : null}
       {cuts ? (
-        <LinkButton
-          track="minutes: more label"
-          className="fr:self-start fr:pt-1"
-          onClick={toggleAll}
-        >
-          {moreLabel}
-        </LinkButton>
+        <div className="fr:flex fr:self-start fr:pt-1">
+          <LinkButton
+            label={moreLabel}
+            track="minutes: more label"
+            onClick={toggleAll}
+          />
+        </div>
       ) : null}
     </section>
   );

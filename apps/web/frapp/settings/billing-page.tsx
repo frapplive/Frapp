@@ -40,7 +40,8 @@ import { useCopying } from "../ui/copy";
 import { CopyWordsButton } from "../ui/copy-button";
 import { Dialog, DialogCancel } from "../ui/dialog";
 import { Group, Row } from "../ui/row";
-import { LinkButton, SectionHeader } from "../ui/section-header";
+import { SectionHeader } from "@repo/ui/web/section-header";
+import { LinkButton } from "@repo/ui/web/link-button";
 import { Choice } from "../ui/segments";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { StatusSymbol } from "@repo/ui/web/word-mark";
@@ -80,12 +81,10 @@ export function BillingPage() {
   const back = (
     <div>
       <LinkButton
+        label={WORDS.title}
+        symbol="back"
         onClick={() => setView("page")}
-        className="fr:inline-flex fr:items-center"
-      >
-        <Symbol name="back" size="small" />
-        {WORDS.title}
-      </LinkButton>
+      />
     </div>
   );
   if (view === "plan") {
@@ -204,9 +203,11 @@ function FreeMonthsSection() {
       ) : read.isError ? (
         <EmptyLine
           action={
-            <LinkButton size="meta" onClick={() => void read.refetch()}>
-              {WORDS.retry}
-            </LinkButton>
+            <LinkButton
+              label={WORDS.retry}
+              size="meta"
+              onClick={() => void read.refetch()}
+            />
           }
         >
           {FREE_WORDS.loadFailed}
@@ -392,9 +393,11 @@ function PlanRow({
       {plan.statusReadFailed ? (
         <EmptyLine
           action={
-            <LinkButton size="meta" onClick={plan.retryStatus}>
-              {WORDS.retry}
-            </LinkButton>
+            <LinkButton
+              label={WORDS.retry}
+              size="meta"
+              onClick={plan.retryStatus}
+            />
           }
         >
           {WORDS.statusReadFailed}
@@ -416,9 +419,10 @@ function StripeReturnLine({ stripeReturn }: { stripeReturn: StripeReturn }) {
     return stripeReturn.exhausted ? (
       <EmptyLine
         action={
-          <LinkButton onClick={stripeReturn.clear}>
-            {CHECKOUT_RETURN_WORDS.notPaid}
-          </LinkButton>
+          <LinkButton
+            label={CHECKOUT_RETURN_WORDS.notPaid}
+            onClick={stripeReturn.clear}
+          />
         }
       >
         <span role="status">{CHECKOUT_RETURN_WORDS.notConfirmed}</span>

@@ -41,7 +41,7 @@ import { Pane, PaneBody } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
 import { ProgressBar } from "@repo/ui/web/progress";
 import { Group, Row } from "../ui/row";
-import { SectionHeader } from "../ui/section-header";
+import { SectionHeader } from "@repo/ui/web/section-header";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { StatusSymbol } from "@repo/ui/web/word-mark";
 import { Symbol } from "@repo/ui/web/symbol";

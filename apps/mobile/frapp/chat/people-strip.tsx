@@ -18,7 +18,7 @@ import { Face } from "@repo/ui/phone/face";
 import { type MenuEntry, useThingMenu } from "../ui/menu";
 import { pressTag } from "@repo/ui/phone/press-name";
 import { SkeletonFace } from "../ui/states";
-import { UnreadDot } from "../ui/unread-marks";
+import { UnreadDot } from "@repo/ui/phone/unread";
 import {
   type ListedConversation,
   useConversationMenus,

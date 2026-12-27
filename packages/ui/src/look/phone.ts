@@ -113,6 +113,7 @@ const RESOLVE: {
   height: length,
   aspectRatio: asIs,
   minHeight: length,
+  minWidth: length,
   backgroundColor: colour,
   fill: colour,
   stroke: colour,

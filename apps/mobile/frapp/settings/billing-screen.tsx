@@ -20,7 +20,7 @@ import { Header } from "../ui/header";
 import { Group, Row, GroupNote } from "../ui/row";
 import { Screen } from "../ui/screen";
 import { shareLink } from "../ui/share-link";
-import { SectionHeader } from "../ui/section-header";
+import { SectionHeader } from "@repo/ui/phone/section-header";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { StatusSymbol } from "@repo/ui/phone/word-mark";
 import { SETTINGS_LIST_TITLES } from "./settings-list";

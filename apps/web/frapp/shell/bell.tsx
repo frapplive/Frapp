@@ -39,10 +39,11 @@ import { Face } from "@repo/ui/web/face";
 import { FOCUS_CLASS } from "@repo/ui/web/focus";
 import { IconButton } from "@repo/ui/web/icon-button";
 import { Popover } from "../ui/popover";
-import { LinkButton } from "../ui/section-header";
+import { LinkButton } from "@repo/ui/web/link-button";
 import { ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { errorToast } from "../ui/toast";
-import { countLabel, UnreadDot } from "./count";
+import { countLabel } from "@repo/validation";
+import { UnreadDot } from "@repo/ui/web/unread";
 import { moveScreenFor } from "./move-screen";
 import {
   CHAT_PATH,
@@ -464,7 +465,9 @@ export function Bell({ onNavigate }: { onNavigate: (path: string) => void }) {
           symbol="notifications"
         >
           {unreadCount > 0 ? (
-            <UnreadDot className="fr:absolute fr:top-1.5 fr:right-1.5 fr:outline-2 fr:outline-float" />
+            <span className="fr:absolute fr:top-1.5 fr:right-1.5 fr:rounded-full fr:outline-2 fr:outline-float">
+              <UnreadDot />
+            </span>
           ) : null}
         </IconButton>
       }
@@ -501,13 +504,13 @@ export function Bell({ onNavigate }: { onNavigate: (path: string) => void }) {
               : NOTIFICATIONS_WORDS.unread}
           </button>
           <span className="fr:flex-1" />
-          <LinkButton
-            disabled={list.readAllOff}
-            onClick={list.readAll}
-            className="fr:whitespace-nowrap fr:disabled:cursor-default fr:disabled:text-text-off fr:disabled:no-underline"
-          >
-            {NOTIFICATIONS_WORDS.markAllRead}
-          </LinkButton>
+          <div className="fr:flex fr:whitespace-nowrap">
+            <LinkButton
+              label={NOTIFICATIONS_WORDS.markAllRead}
+              disabled={list.readAllOff}
+              onClick={list.readAll}
+            />
+          </div>
         </header>
         <div
           data-scroll-gutter

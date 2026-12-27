@@ -8,7 +8,7 @@ import {
 } from "@repo/validation";
 import { PickerList, type PickerOption } from "../ui/picker";
 import { Group, Row } from "../ui/row";
-import { SectionHeader } from "../ui/section-header";
+import { SectionHeader } from "@repo/ui/phone/section-header";
 import { Sheet } from "../ui/sheet";
 import { Symbol } from "@repo/ui/phone/symbol";
 import { color, space } from "@repo/theme/phone";

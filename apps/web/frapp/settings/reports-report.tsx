@@ -25,7 +25,8 @@ import { DateField } from "../ui/date-field";
 import { Menu, type MenuEntry } from "../ui/menu";
 import { Picker } from "../ui/picker";
 import { Group, Row } from "../ui/row";
-import { LinkButton, SectionHeader } from "../ui/section-header";
+import { SectionHeader } from "@repo/ui/web/section-header";
+import { LinkButton } from "@repo/ui/web/link-button";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { Symbol } from "@repo/ui/web/symbol";
 import { tellAs } from "../ui/toast";
@@ -58,10 +59,7 @@ export function ReportView({
   return (
     <section className="fr:flex fr:flex-col fr:gap-4">
       <div>
-        <LinkButton onClick={onBack} className="fr:inline-flex fr:items-center">
-          <Symbol name="back" size="small" />
-          {WORDS.title}
-        </LinkButton>
+        <LinkButton label={WORDS.title} symbol="back" onClick={onBack} />
       </div>
       <div className="fr:flex fr:flex-col fr:gap-1">
         <SectionHeader title={WORDS.kinds[kind]} />
@@ -196,9 +194,6 @@ function Preview({ report, hold }: { report: ReportRun; hold: string | null }) {
     >
       <SectionHeader
         title={reportPreviewHeading(report.total)}
-        count={
-          truncation?.truncated ? <Chip label={WORDS.incomplete} /> : undefined
-        }
         action={
           <Menu
             label={WORDS.export}
@@ -207,10 +202,13 @@ function Preview({ report, hold }: { report: ReportRun; hold: string | null }) {
           />
         }
       />
-      {report.cutLine ? (
-        <p className="fr:m-0 fr:px-1 fr:text-meta fr:text-text-muted">
-          {report.cutLine}
-        </p>
+      {truncation?.truncated ? (
+        <div className="fr:flex fr:flex-wrap fr:items-center fr:gap-2 fr:pb-1">
+          <Chip label={WORDS.incomplete} />
+          <p className="fr:m-0 fr:text-meta fr:text-text-muted">
+            {report.cutLine}
+          </p>
+        </div>
       ) : null}
       {body}
     </section>

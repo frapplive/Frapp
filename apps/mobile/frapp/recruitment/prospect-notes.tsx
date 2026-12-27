@@ -27,7 +27,7 @@ import { Face } from "@repo/ui/phone/face";
 import { entryPaint, TextArea } from "../ui/field";
 import { MoreMenu, type MenuEntry } from "../ui/menu";
 import { useAccent } from "@repo/ui/phone/around";
-import { LinkButton } from "../ui/section-header";
+import { LinkButton } from "@repo/ui/phone/link-button";
 import { SendButton } from "../ui/send-button";
 import type { SymbolName } from "@repo/ui/phone/symbol";
 import { failed } from "./failed";

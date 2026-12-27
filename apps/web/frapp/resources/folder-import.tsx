@@ -56,7 +56,8 @@ import { Pane, PaneBody } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
 import { Picker } from "../ui/picker";
 import { Group, Row } from "../ui/row";
-import { LinkButton, SectionHeader } from "../ui/section-header";
+import { SectionHeader } from "@repo/ui/web/section-header";
+import { LinkButton } from "@repo/ui/web/link-button";
 import { StatusSymbol } from "@repo/ui/web/word-mark";
 
 /** Import a folder's words, web only: the phone has no folder picker. */
@@ -478,10 +479,12 @@ function ImportReview({
           {parts.join(", ")}
         </p>
         <div className="fr:flex fr:gap-4">
-          <LinkButton disabled={Boolean(hold)} onClick={onAddMore}>
-            {W.addMore}
-          </LinkButton>
-          <LinkButton onClick={onStartOver}>{W.discard}</LinkButton>
+          <LinkButton
+            label={W.addMore}
+            disabled={Boolean(hold)}
+            onClick={onAddMore}
+          />
+          <LinkButton label={W.discard} onClick={onStartOver} />
         </div>
       </div>
 
@@ -694,9 +697,10 @@ function ImportProgress({
             count={failed.length}
             action={
               failed.length > 1 ? (
-                <LinkButton onClick={() => run.retryFailed()}>
-                  {W.tryAllAgain}
-                </LinkButton>
+                <LinkButton
+                  label={W.tryAllAgain}
+                  onClick={() => run.retryFailed()}
+                />
               ) : undefined
             }
           />

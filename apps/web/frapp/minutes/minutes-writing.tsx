@@ -33,7 +33,7 @@ import { PaperField } from "../ui/paper-field";
 import { PickerPill } from "../ui/picker";
 import { Popover } from "../ui/popover";
 import { Group, Row } from "../ui/row";
-import { LinkButton } from "../ui/section-header";
+import { LinkButton } from "@repo/ui/web/link-button";
 import { Symbol } from "@repo/ui/web/symbol";
 import { TaskFace } from "../ui/task-card";
 import { MinutesColumns } from "./minutes-columns";
@@ -235,12 +235,11 @@ export function MinutesWriting({
               title={title}
               trailing={
                 <LinkButton
+                  label={C.add}
                   track="minutes: open section"
                   aria-label={C.addTo(title)}
                   onClick={() => open(key)}
-                >
-                  {C.add}
-                </LinkButton>
+                />
               }
             />
           ))}
@@ -364,14 +363,14 @@ function VotePicker({
           ))}
         </div>
         {vote ? (
-          <LinkButton
-            track="minutes: remove vote"
-            size="meta"
-            className="fr:self-start"
-            onClick={() => onChange(null)}
-          >
-            {words.removeVote}
-          </LinkButton>
+          <div className="fr:flex fr:self-start">
+            <LinkButton
+              label={words.removeVote}
+              track="minutes: remove vote"
+              size="meta"
+              onClick={() => onChange(null)}
+            />
+          </div>
         ) : null}
       </div>
     </Popover>

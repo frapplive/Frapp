@@ -18,7 +18,7 @@ import { color, space, text } from "@repo/theme/phone";
 import { Button } from "@repo/ui/phone/button";
 import { emojiText } from "@repo/ui/phone/emoji";
 import { CardLine, CardTitle, CardType } from "../ui/message-card";
-import { LinkButton } from "../ui/section-header";
+import { LinkButton } from "@repo/ui/phone/link-button";
 import { usePickRole } from "../profile/use-pick-role";
 
 /**

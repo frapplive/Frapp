@@ -10,7 +10,7 @@ import { FILTER_CHIP_WORDS } from "@repo/validation";
 import { Chip } from "@repo/ui/web/chip";
 import { Field } from "./field";
 import { Picker } from "./picker";
-import { LinkButton } from "./section-header";
+import { LinkButton } from "@repo/ui/web/link-button";
 
 /**
  * A list's filters, as the Filter button and the chips under it draw
@@ -111,9 +111,11 @@ export function ActiveFilterChips({
         );
       })}
       {on.length > 1 ? (
-        <LinkButton size="meta" onClick={() => clearFilters(filters)}>
-          {FILTER_CHIP_WORDS.clearAll}
-        </LinkButton>
+        <LinkButton
+          label={FILTER_CHIP_WORDS.clearAll}
+          size="meta"
+          onClick={() => clearFilters(filters)}
+        />
       ) : null}
     </div>
   );

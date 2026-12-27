@@ -45,7 +45,7 @@ import { Symbol } from "@repo/ui/web/symbol";
 import { PressedTask, TaskFace } from "../ui/task-card";
 import { ActionItemWhoChip } from "./action-item-who";
 import { NewEventPane } from "./event-form";
-import { SectionHeader } from "../ui/section-header";
+import { SectionHeader } from "@repo/ui/web/section-header";
 import { errorToast, toast } from "../ui/toast";
 
 const COPY = AI_SUGGESTION_COPY;

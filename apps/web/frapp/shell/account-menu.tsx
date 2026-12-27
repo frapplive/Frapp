@@ -21,7 +21,7 @@ import { Menu, type MenuEntry } from "../ui/menu";
 import { Symbol } from "@repo/ui/web/symbol";
 import { errorToast } from "../ui/toast";
 import { useConfirmDropUploads } from "./confirm-drop-uploads";
-import { UnreadDot } from "./count";
+import { UnreadDot } from "@repo/ui/web/unread";
 import { ownStatusEntries, useOwnStatus } from "./own-status";
 import { PAGE_PATHS } from "./pages";
 import { usePrefetchPages } from "./use-prefetch-pages";

@@ -23,7 +23,7 @@ import { EMPTY_PLACES } from "@repo/validation";
 import { ClassGrid } from "../ui/class-card";
 import { MeetingStack } from "../ui/day-ticket";
 import { Group } from "../ui/row";
-import { LinkButton } from "../ui/section-header";
+import { LinkButton } from "@repo/ui/web/link-button";
 import { EmptyLine, SkeletonClassCards } from "../ui/states";
 import { BackworkFailed } from "./backwork/backwork-failed";
 import { ClassLink } from "./backwork/class-link";
@@ -226,13 +226,13 @@ function Files({
         </div>
       ))}
       {groups.length < top.groups.length ? (
-        <LinkButton
-          track="Show all folders"
-          className="fr:self-start"
-          onClick={() => setAllGroups(true)}
-        >
-          {WORDS.showAllFolders(top.groups.length)}
-        </LinkButton>
+        <div className="fr:flex fr:self-start">
+          <LinkButton
+            label={WORDS.showAllFolders(top.groups.length)}
+            track="Show all folders"
+            onClick={() => setAllGroups(true)}
+          />
+        </div>
       ) : null}
     </div>
   );

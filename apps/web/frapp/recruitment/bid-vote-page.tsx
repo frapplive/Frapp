@@ -37,7 +37,7 @@ import { Pane, PaneBody } from "../ui/pane";
 import { PANE_TIGHT_WIDTH, PaneHeader } from "../ui/pane-header";
 import { pressAttributes } from "@repo/ui/web/press-name";
 import { scrollWithin } from "../ui/scroll-within";
-import { SectionHeader } from "../ui/section-header";
+import { SectionHeader } from "@repo/ui/web/section-header";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonTicket } from "../ui/states";
 import { Symbol } from "@repo/ui/web/symbol";
 import { clearFailure, tellAs } from "../ui/toast";

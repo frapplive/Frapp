@@ -20,7 +20,7 @@ import { Beside, openBeside, type Box } from "../ui/beside";
 import { IconButton } from "@repo/ui/phone/icon-button";
 import { Chip } from "@repo/ui/phone/chip";
 import { Face } from "@repo/ui/phone/face";
-import { LinkButton } from "../ui/section-header";
+import { LinkButton } from "@repo/ui/phone/link-button";
 import { Skeleton, SkeletonControl, SkeletonWords } from "../ui/states";
 
 /**

@@ -22,7 +22,7 @@ import { Dialog } from "../ui/dialog";
 import { EmptyPlace } from "../ui/empty-place";
 import { ContextMenu, MoreMenu, type MenuEntry } from "../ui/menu";
 import { Group, Row } from "../ui/row";
-import { SectionHeader } from "../ui/section-header";
+import { SectionHeader } from "@repo/ui/web/section-header";
 import {
   ErrorCard,
   Skeleton,

@@ -42,7 +42,8 @@ import { Header } from "../ui/header";
 import { RecordBars } from "../ui/record-bars";
 import { Group, Row } from "../ui/row";
 import { Screen } from "../ui/screen";
-import { LinkButton, SectionHeader } from "../ui/section-header";
+import { SectionHeader } from "@repo/ui/phone/section-header";
+import { LinkButton } from "@repo/ui/phone/link-button";
 import { EmptyLine, ErrorCard } from "../ui/states";
 import { tellAs } from "../ui/toast";
 

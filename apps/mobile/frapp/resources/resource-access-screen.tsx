@@ -40,7 +40,7 @@ import { Header } from "../ui/header";
 import { Picker } from "../ui/picker";
 import { Group, RadioGroup, RadioRow, Row } from "../ui/row";
 import { Screen } from "../ui/screen";
-import { SectionHeader } from "../ui/section-header";
+import { SectionHeader } from "@repo/ui/phone/section-header";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { Switch } from "@repo/ui/phone/switch";
 import { toast } from "../ui/toast";

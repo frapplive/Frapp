@@ -20,7 +20,7 @@ import {
 } from "@repo/theme/phone";
 import { BarGrown } from "./bar-grown";
 import { BarRow } from "./bar-row";
-import { EdgeTaken } from "./edge";
+import { EdgeTaken } from "@repo/ui/phone/edge";
 import { ClearButton, entryPaint, onKeyboardButton } from "./field";
 import { pressTag } from "@repo/ui/phone/press-name";
 import { useAccent } from "@repo/ui/phone/around";

@@ -53,7 +53,8 @@ import { RecordBars } from "../ui/record-bars";
 import { PaneHeader } from "../ui/pane-header";
 import { Pane, PaneBody, usePaneWidth } from "../ui/pane";
 import { Group, Row } from "../ui/row";
-import { LinkButton, SectionHeader } from "../ui/section-header";
+import { SectionHeader } from "@repo/ui/web/section-header";
+import { LinkButton } from "@repo/ui/web/link-button";
 import { EmptyLine, ErrorCard } from "../ui/states";
 import { StatusSymbol } from "@repo/ui/web/word-mark";
 import { Symbol } from "@repo/ui/web/symbol";
@@ -588,7 +589,7 @@ function People({
               onToggle={add.toggle}
               submit={add.submit}
               onDismiss={add.dismiss}
-              trigger={<LinkButton>{TASK_ADD_PEOPLE_WORDS.open}</LinkButton>}
+              trigger={<LinkButton label={TASK_ADD_PEOPLE_WORDS.open} />}
             />
           ) : undefined
         }

@@ -13,7 +13,7 @@ import { color, radius, size, space, text } from "@repo/theme/phone";
 import { emojiText } from "@repo/ui/phone/emoji";
 import { pressTag } from "@repo/ui/phone/press-name";
 import { channelPath, threadPath } from "../shell/places";
-import { UnreadDot } from "../ui/unread-marks";
+import { UnreadDot } from "@repo/ui/phone/unread";
 
 /**
  * A conversation's active threads, indented under its row on chat home and

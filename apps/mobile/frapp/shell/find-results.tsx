@@ -15,7 +15,7 @@ import { color, space, text } from "@repo/theme/phone";
 import { Chip } from "@repo/ui/phone/chip";
 import { NothingFound } from "../ui/empty-place";
 import { Group, Row } from "../ui/row";
-import { SectionHeader } from "../ui/section-header";
+import { SectionHeader } from "@repo/ui/phone/section-header";
 import { ErrorCard } from "../ui/states";
 import { Symbol, type SymbolName } from "@repo/ui/phone/symbol";
 import {

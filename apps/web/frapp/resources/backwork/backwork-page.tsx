@@ -37,7 +37,7 @@ import { IconButton } from "@repo/ui/web/icon-button";
 import { Pane, PaneBody } from "../../ui/pane";
 import { FilterButton, PaneHeader } from "../../ui/pane-header";
 import { Group } from "../../ui/row";
-import { LinkButton } from "../../ui/section-header";
+import { LinkButton } from "@repo/ui/web/link-button";
 import {
   EmptyLine,
   Skeleton,
@@ -235,13 +235,13 @@ function ClassList({ classes, menu }: Pick<Backwork, "classes" | "menu">) {
         ))}
       </ClassGrid>
       {shown.length < classes.length ? (
-        <LinkButton
-          track="Show all classes"
-          className="fr:self-start"
-          onClick={() => setAll(true)}
-        >
-          {WORDS.showMore(classes.length)}
-        </LinkButton>
+        <div className="fr:flex fr:self-start">
+          <LinkButton
+            label={WORDS.showMore(classes.length)}
+            track="Show all classes"
+            onClick={() => setAll(true)}
+          />
+        </div>
       ) : null}
       <Section title={WORDS.addedLately}>
         <BackworkRows rows={backworkAddedLately(classes)} menu={menu} />
@@ -283,13 +283,13 @@ function Found({
     >
       <BackworkRows rows={backworkFound(shown, classes)} menu={menu} />
       {results.length > shown.length ? (
-        <LinkButton
-          track="Show all backwork"
-          className="fr:self-start"
-          onClick={search.showAll}
-        >
-          {WORDS.showMore(results.length)}
-        </LinkButton>
+        <div className="fr:flex fr:self-start">
+          <LinkButton
+            label={WORDS.showMore(results.length)}
+            track="Show all backwork"
+            onClick={search.showAll}
+          />
+        </div>
       ) : null}
     </Section>
   );
@@ -385,9 +385,10 @@ function DraftsLine({ count }: { count: number }) {
   return (
     <p className="fr:m-0 fr:flex fr:shrink-0 fr:flex-wrap fr:items-center fr:gap-x-2 fr:text-label fr:text-text-muted">
       {WORDS.drafts(count)}
-      <LinkButton onClick={() => router.push(BACKWORK_UPLOAD_PATH)}>
-        {WORDS.reviewDrafts}
-      </LinkButton>
+      <LinkButton
+        label={WORDS.reviewDrafts}
+        onClick={() => router.push(BACKWORK_UPLOAD_PATH)}
+      />
     </p>
   );
 }

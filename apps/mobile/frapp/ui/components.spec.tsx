@@ -75,7 +75,8 @@ import {
 import { FrappUi } from "@/frapp/ui/provider";
 import { PickerRow } from "@/frapp/ui/picker-row";
 import { Group, RadioGroup, RadioPicture, RadioRow, Row } from "@/frapp/ui/row";
-import { LinkButton, SectionHeader } from "@/frapp/ui/section-header";
+import { SectionHeader } from "@repo/ui/phone/section-header";
+import { LinkButton } from "@repo/ui/phone/link-button";
 import { screenText } from "@/test/screen-text";
 import { Choice } from "@/frapp/ui/segments";
 import { ViewSections, ViewWord } from "@/frapp/ui/view-word";
@@ -504,29 +505,6 @@ describe("a section header", () => {
     expect(onFoldedChange).toHaveBeenCalledWith(true);
     // A link is the chapter's colour's job.
     expect(inkOf("Add people")).toBe(accent.text);
-  });
-
-  it("greys a link that has nothing to do right now, where it is", async () => {
-    await draw(<LinkButton label="Mark all read" disabled onPress={vi.fn()} />);
-    expect(pressable("Mark all read").props.disabled).toBe(true);
-    expect(pressable("Mark all read").props.accessibilityState).toEqual({
-      disabled: true,
-    });
-    expect(inkOf("Mark all read")).toBe(color.textOff);
-  });
-
-  it("greys a link whose requirement isn't met, and a press doesn't act", async () => {
-    const onPress = vi.fn();
-    await draw(
-      <LinkButton label="Add email" unmet="5 emails added" onPress={onPress} />,
-    );
-    const link = pressable("Add email").props;
-    expect(link.disabled).toBe(false);
-    expect(link.accessibilityState).toEqual({ disabled: true });
-    expect(link.accessibilityHint).toBe("5 emails added");
-    expect(inkOf("Add email")).toBe(color.textOff);
-    await act(async () => link.onPress());
-    expect(onPress).not.toHaveBeenCalled();
   });
 });
 

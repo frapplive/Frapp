@@ -13,7 +13,7 @@ import { withThread } from "../chat/side-pane";
 import { cn } from "../ui/cn";
 import { EmojiText } from "@repo/ui/web/emoji";
 import { FOCUS_INSIDE_CLASS } from "@repo/ui/web/focus";
-import { UnreadDot } from "./count";
+import { UnreadDot } from "@repo/ui/web/unread";
 import {
   chatAddress,
   useGoToConversation,
@@ -193,7 +193,11 @@ function ThreadList({
             <span className="fr:min-w-0 fr:flex-1 fr:truncate">
               <EmojiText text={title} />
             </span>
-            {unread && !current ? <UnreadDot className="fr:mr-1.5" /> : null}
+            {unread && !current ? (
+              <span className="fr:mr-1.5">
+                <UnreadDot />
+              </span>
+            ) : null}
           </ElbowRow>
         );
       })}

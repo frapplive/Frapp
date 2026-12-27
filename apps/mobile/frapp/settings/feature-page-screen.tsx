@@ -21,7 +21,7 @@ import { color, space, text } from "@repo/theme/phone";
 import { Header } from "../ui/header";
 import { Group, Row } from "../ui/row";
 import { Screen } from "../ui/screen";
-import { SectionHeader } from "../ui/section-header";
+import { SectionHeader } from "@repo/ui/phone/section-header";
 import { Switch } from "@repo/ui/phone/switch";
 import { errorToast } from "../ui/toast";
 import { SETTINGS_LIST_TITLES } from "./settings-list";

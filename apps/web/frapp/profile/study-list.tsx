@@ -21,7 +21,7 @@ import { EmptyPlace } from "../ui/empty-place";
 import { MoreMenu, type MenuEntry } from "../ui/menu";
 import { Plate, PlateRow } from "../ui/plate";
 import { Group, Row } from "../ui/row";
-import { SectionHeader } from "../ui/section-header";
+import { SectionHeader } from "@repo/ui/web/section-header";
 import { ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { Symbol } from "@repo/ui/web/symbol";
 import { tellAs } from "../ui/toast";

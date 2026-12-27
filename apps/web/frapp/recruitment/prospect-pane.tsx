@@ -37,7 +37,7 @@ import { Pane, PaneBody } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
 import { PAPER_CLASS } from "../ui/paper";
 import { pressAttributes } from "@repo/ui/web/press-name";
-import { SectionHeader } from "../ui/section-header";
+import { SectionHeader } from "@repo/ui/web/section-header";
 import { ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { Symbol, type SymbolName } from "@repo/ui/web/symbol";
 import { DuplicateCard } from "./duplicate";

@@ -15,7 +15,7 @@ import type { LibraryDocument } from "@repo/hooks/document-library";
 import { MeetingStack } from "../ui/day-ticket";
 import { NothingFound } from "../ui/empty-place";
 import { Group } from "../ui/row";
-import { LinkButton } from "../ui/section-header";
+import { LinkButton } from "@repo/ui/web/link-button";
 import { EmptyLine } from "../ui/states";
 import { BackworkFailed } from "./backwork/backwork-failed";
 import { BackworkRows, type BackworkMenu } from "./backwork/backwork-menu";
@@ -61,9 +61,11 @@ export function ResourcesSearch({
   if (found.empty) return <NothingFound query={query} onClear={onClear} />;
   const allLink = ({ count, showAll }: SearchedKind<unknown>) =>
     showAll ? (
-      <LinkButton track="resources-search: show all" onClick={showAll}>
-        {WORDS.showAll(count)}
-      </LinkButton>
+      <LinkButton
+        label={WORDS.showAll(count)}
+        track="resources-search: show all"
+        onClick={showAll}
+      />
     ) : undefined;
   return (
     <div className="fr:flex fr:shrink-0 fr:flex-col fr:gap-6">

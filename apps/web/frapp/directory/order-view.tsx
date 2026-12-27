@@ -42,7 +42,7 @@ import { Field, TextField } from "../ui/field";
 import { FOCUS_CLASS } from "@repo/ui/web/focus";
 import { MoreMenu, type MenuEntry } from "../ui/menu";
 import { Group } from "../ui/row";
-import { SectionHeader } from "../ui/section-header";
+import { SectionHeader } from "@repo/ui/web/section-header";
 import { AddLine } from "../ui/sortable";
 import { useSortableList } from "../ui/sortable-list";
 import { Symbol } from "@repo/ui/web/symbol";
@@ -276,23 +276,24 @@ export function OrderView({
                   <Symbol name="grip" size="small" />
                 </button>
               ) : null}
-              <SectionHeader
-                className="fr:flex-1"
-                title={section.title}
-                count={section.rows.length}
-                action={
-                  tools && section.entry ? (
-                    <MoreMenu
-                      size="small"
-                      label={moreLabel(section.title)}
-                      entries={classMenu(section.entry, isOffline, {
-                        rename: setRenaming,
-                        remove: remove.ask,
-                      })}
-                    />
-                  ) : undefined
-                }
-              />
+              <div className="fr:min-w-0 fr:flex-1">
+                <SectionHeader
+                  title={section.title}
+                  count={section.rows.length}
+                  action={
+                    tools && section.entry ? (
+                      <MoreMenu
+                        size="small"
+                        label={moreLabel(section.title)}
+                        entries={classMenu(section.entry, isOffline, {
+                          rename: setRenaming,
+                          remove: remove.ask,
+                        })}
+                      />
+                    ) : undefined
+                  }
+                />
+              </div>
             </div>
             {section.rows.length > 0 ? (
               <div

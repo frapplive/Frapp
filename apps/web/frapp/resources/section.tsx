@@ -1,9 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { cn } from "../ui/cn";
-import { FOCUS_CLASS, REACH_CLASS } from "@repo/ui/web/focus";
-import { SectionHeader } from "../ui/section-header";
-import { Symbol } from "@repo/ui/web/symbol";
+import { pageLink } from "@repo/ui/web/link-button";
+import { SectionHeader } from "@repo/ui/web/section-header";
 
 /** A heading in Resources, its count, and what is under it. */
 export function Section({
@@ -38,17 +36,5 @@ export function SectionLink({
   href: string;
   children: string;
 }) {
-  return (
-    <Link
-      href={href}
-      className={cn(
-        "fr:flex fr:items-center fr:gap-1 fr:rounded-chip fr:text-label fr:font-semibold fr:text-text-muted fr:no-underline fr:hover:text-text",
-        FOCUS_CLASS,
-        REACH_CLASS,
-      )}
-    >
-      {children}
-      <Symbol name="open" size="small" />
-    </Link>
-  );
+  return <Link href={href} {...pageLink(children)} />;
 }

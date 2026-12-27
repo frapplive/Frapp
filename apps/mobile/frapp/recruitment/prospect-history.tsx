@@ -10,7 +10,7 @@ import { useRushNewest } from "@repo/hooks/rush-prospect-pane";
 import { color, opacity, space } from "@repo/theme/phone";
 import { History } from "@repo/ui/phone/history";
 import { pressTag } from "@repo/ui/phone/press-name";
-import { LinkButton } from "../ui/section-header";
+import { LinkButton } from "@repo/ui/phone/link-button";
 import { Symbol, type SymbolName } from "@repo/ui/phone/symbol";
 import { BidVoteNamesSheet } from "./bid-vote-names-sheet";
 import { KIND_SYMBOLS } from "./log-contact-sheet";

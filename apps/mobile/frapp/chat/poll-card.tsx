@@ -25,7 +25,7 @@ import { ChoiceMark } from "@repo/ui/phone/choice-mark";
 import { emojiText } from "@repo/ui/phone/emoji";
 import { CardLine, CardTitle, CardType } from "../ui/message-card";
 import { ProgressBar } from "@repo/ui/phone/progress";
-import { LinkButton } from "../ui/section-header";
+import { LinkButton } from "@repo/ui/phone/link-button";
 import { usePollsGate } from "./chapter-modules";
 import type { RowKit } from "./row-kit";
 

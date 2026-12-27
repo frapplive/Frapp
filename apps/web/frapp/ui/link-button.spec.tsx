@@ -1,16 +1,18 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
-import { LinkButton } from "./section-header";
+import { LinkButton } from "@repo/ui/web/link-button";
 
 describe("LinkButton", () => {
   it("greyed with a reason, says it when pressed and does nothing (#7674)", async () => {
     const user = userEvent.setup();
     const onClick = vi.fn();
     const { rerender } = render(
-      <LinkButton unmet="Nobody is Bid ready" onClick={onClick}>
-        Start a vote
-      </LinkButton>,
+      <LinkButton
+        label="Start a vote"
+        unmet="Nobody is Bid ready"
+        onClick={onClick}
+      />,
     );
     const link = screen.getByRole("button", { name: "Start a vote" });
     expect(link).toHaveAttribute("aria-disabled", "true");
@@ -22,9 +24,7 @@ describe("LinkButton", () => {
     );
 
     rerender(
-      <LinkButton unmet={null} onClick={onClick}>
-        Start a vote
-      </LinkButton>,
+      <LinkButton label="Start a vote" unmet={null} onClick={onClick} />,
     );
     await user.click(screen.getByRole("button", { name: "Start a vote" }));
     expect(onClick).toHaveBeenCalledTimes(1);

@@ -35,7 +35,7 @@ import { FOCUS_CLASS, REACH_CLASS } from "@repo/ui/web/focus";
 import { CardLine, CardLink, CardTitle, CardType } from "../ui/message-card";
 import { pressAttributes } from "@repo/ui/web/press-name";
 import { ProgressBar } from "@repo/ui/web/progress";
-import { LinkButton } from "../ui/section-header";
+import { LinkButton } from "@repo/ui/web/link-button";
 import type { RowKit } from "./row-kit";
 import { Symbol } from "@repo/ui/web/symbol";
 
@@ -259,14 +259,14 @@ function TimeRow({
             </CardLine>
           ))}
           {row.makeLabel ? (
-            <LinkButton
-              size="meta"
-              track="find-time-card: make"
-              className="fr:mt-1 fr:self-start"
-              onClick={onMake}
-            >
-              {row.makeLabel}
-            </LinkButton>
+            <div className="fr:flex fr:mt-1 fr:self-start">
+              <LinkButton
+                label={row.makeLabel}
+                size="meta"
+                track="find-time-card: make"
+                onClick={onMake}
+              />
+            </div>
           ) : null}
         </div>
       ) : null}

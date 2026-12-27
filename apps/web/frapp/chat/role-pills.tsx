@@ -18,7 +18,7 @@ import { Chip } from "@repo/ui/web/chip";
 import { cn } from "../ui/cn";
 import { Face } from "@repo/ui/web/face";
 import { IconButton } from "@repo/ui/web/icon-button";
-import { LinkButton } from "../ui/section-header";
+import { LinkButton } from "@repo/ui/web/link-button";
 import { Skeleton, SkeletonControl, SkeletonWords } from "../ui/states";
 
 /**
@@ -104,12 +104,11 @@ export function RolePills({
             ))}
             {hiddenCount > 0 ? (
               <LinkButton
+                label={CHANNEL_EDIT_WORDS.moreCount(hiddenCount)}
                 track="role-pills: show more"
                 size="meta"
                 onClick={expand}
-              >
-                {CHANNEL_EDIT_WORDS.moreCount(hiddenCount)}
-              </LinkButton>
+              />
             ) : null}
           </>
         )}

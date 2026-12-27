@@ -35,7 +35,8 @@ import { EmptyPlace, NothingFound } from "../ui/empty-place";
 import { FOCUS_CLASS } from "@repo/ui/web/focus";
 import { ContextMenu } from "../ui/menu";
 import { PAPER_CLASS, PAPER_CURRENT_CLASS } from "../ui/paper";
-import { LinkButton, SectionHeader } from "../ui/section-header";
+import { SectionHeader } from "@repo/ui/web/section-header";
+import { LinkButton } from "@repo/ui/web/link-button";
 import { EmptyLine } from "../ui/states";
 import { PressedTask, TaskFace, TaskStack } from "../ui/task-card";
 import { tellNoticeAs } from "../ui/toast";
@@ -144,9 +145,10 @@ export function WaitingOnYou({
         after={waiting.length}
         action={
           waiting.length > first.length ? (
-            <LinkButton onClick={() => go.open(CALENDAR_TASKS_PATH)}>
-              {CALENDAR_WORDS.seeAll}
-            </LinkButton>
+            <LinkButton
+              label={CALENDAR_WORDS.seeAll}
+              onClick={() => go.open(CALENDAR_TASKS_PATH)}
+            />
           ) : undefined
         }
       />

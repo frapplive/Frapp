@@ -98,7 +98,7 @@ import { SpokenTitle } from "../ui/header";
 import { PaperField } from "../ui/paper-field";
 import { pressTag } from "@repo/ui/phone/press-name";
 import { Screen } from "../ui/screen";
-import { LinkButton } from "../ui/section-header";
+import { LinkButton } from "@repo/ui/phone/link-button";
 import { ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { toast } from "../ui/toast";
 import { touchReach } from "@repo/ui/phone/touch";

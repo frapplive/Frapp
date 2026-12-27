@@ -31,9 +31,9 @@ import {
 import { useNetwork } from "@/lib/providers/network-provider";
 import { PlateRow } from "../ui/plate";
 import { Group, Row } from "../ui/row";
-import { LinkButton, SectionHeader } from "../ui/section-header";
+import { SectionHeader } from "@repo/ui/web/section-header";
+import { LinkButton } from "@repo/ui/web/link-button";
 import { ErrorCard, Skeleton, SkeletonTicket } from "../ui/states";
-import { Symbol } from "@repo/ui/web/symbol";
 import {
   IdentityView,
   TypeView,
@@ -232,13 +232,11 @@ function Subpage({
     <section className="fr:flex fr:flex-col fr:gap-1">
       <div className="fr:mb-2">
         <LinkButton
+          label={backTo}
+          symbol="back"
           track="chapter-profile-page: back to"
           onClick={onBack}
-          className="fr:inline-flex fr:items-center"
-        >
-          <Symbol name="back" size="small" />
-          {backTo}
-        </LinkButton>
+        />
       </div>
       <SectionHeader title={CHAPTER_PROFILE_VIEW_TITLES[view]} />
       <div className="fr:flex fr:flex-col fr:gap-6">{children}</div>

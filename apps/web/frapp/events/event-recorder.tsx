@@ -24,7 +24,7 @@ import {
 import { useShellAccess } from "../shell/use-shell-access";
 import { Button } from "@repo/ui/web/button";
 import { Dialog, DialogCancel } from "../ui/dialog";
-import { LinkButton } from "../ui/section-header";
+import { LinkButton } from "@repo/ui/web/link-button";
 import { dismissToast, errorToast, toast } from "../ui/toast";
 
 const toasts = { toast, errorToast, dismissToast };
@@ -185,13 +185,12 @@ export function useEventRecorder({
             ) : null}
             {status.actions.map((action) => (
               <LinkButton
+                label={action.label}
                 key={action.does}
                 track="event-recorder: stop sending"
                 disabled={page.busy}
                 onClick={() => page.run(action.does)}
-              >
-                {action.label}
-              </LinkButton>
+              />
             ))}
           </div>
         ) : null}

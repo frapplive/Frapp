@@ -25,7 +25,7 @@ import { Pane, PaneBody } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
 import { ProgressBar } from "@repo/ui/web/progress";
 import { scrollWithin } from "../ui/scroll-within";
-import { LinkButton } from "../ui/section-header";
+import { LinkButton } from "@repo/ui/web/link-button";
 import {
   EmptyLine,
   ErrorCard,
@@ -211,9 +211,11 @@ function ChapterUpvotes({ suggestion }: { suggestion: Suggestion }) {
         </ul>
       ) : null}
       {more > 0 ? (
-        <LinkButton track="More chapters" onClick={() => setAll(true)}>
-          {WORDS.moreChapters(more)}
-        </LinkButton>
+        <LinkButton
+          label={WORDS.moreChapters(more)}
+          track="More chapters"
+          onClick={() => setAll(true)}
+        />
       ) : null}
     </section>
   );

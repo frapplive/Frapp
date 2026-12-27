@@ -27,7 +27,7 @@ import {
 } from "../ui/form-pane";
 import { IconButton } from "@repo/ui/web/icon-button";
 import { Picker } from "../ui/picker";
-import { LinkButton } from "../ui/section-header";
+import { LinkButton } from "@repo/ui/web/link-button";
 import { TimeField } from "../ui/time-field";
 import { toast } from "../ui/toast";
 import { useUnsavedGuard } from "../ui/unsaved-guard";
@@ -95,13 +95,13 @@ export function FindTimePane({
       title={
         <>
           {onBackToEvent ? (
-            <LinkButton
-              size="meta"
-              className="fr:self-start"
-              onClick={onBackToEvent}
-            >
-              {FIND_TIME_FORM_WORDS.backToEvent}
-            </LinkButton>
+            <div className="fr:flex fr:self-start">
+              <LinkButton
+                label={FIND_TIME_FORM_WORDS.backToEvent}
+                size="meta"
+                onClick={onBackToEvent}
+              />
+            </div>
           ) : null}
           <FormTitle
             ref={titleRef}
@@ -179,9 +179,12 @@ export function FindTimePane({
           ))}
         </ol>
         {addTime ? (
-          <LinkButton className="fr:self-start" onClick={addTime}>
-            {FIND_TIME_FORM_WORDS.addTime}
-          </LinkButton>
+          <div className="fr:flex fr:self-start">
+            <LinkButton
+              label={FIND_TIME_FORM_WORDS.addTime}
+              onClick={addTime}
+            />
+          </div>
         ) : (
           <p className="fr:m-0 fr:text-meta fr:text-text-muted">
             {FIND_TIME_FORM_WORDS.atMost(FIND_TIME_OPTIONS_MAX)}

@@ -163,7 +163,7 @@ describe("one class per property on every element the gallery draws", () => {
     ["a menu", /^More for Spring budget$/],
     ["a dialog", /^Delete this message\?$/],
     ["a popover", /^Every week on Sunday$/],
-    ["a picker's list", /^Role/],
+    ["a picker's list", /^Role, /],
     ["the month", /^When/],
     ["the times", /^Starts/],
   ])("with %s open", async (_, name) => {

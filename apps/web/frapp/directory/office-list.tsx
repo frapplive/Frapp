@@ -9,7 +9,8 @@ import { useOfficeList } from "@repo/hooks/office-list";
 import { Face } from "@repo/ui/web/face";
 import { FaceStack } from "@repo/ui/web/face-stack";
 import { Group, Row } from "../ui/row";
-import { LinkButton, SectionHeader } from "../ui/section-header";
+import { SectionHeader } from "@repo/ui/web/section-header";
+import { LinkButton } from "@repo/ui/web/link-button";
 import { Symbol } from "@repo/ui/web/symbol";
 
 /**
@@ -40,12 +41,11 @@ export function OfficeList({
             action={
               showAll ? (
                 <LinkButton
+                  label={WORDS.showAll(section.rows.length)}
                   track="office-list: show all"
                   size="meta"
                   onClick={showAll}
-                >
-                  {WORDS.showAll(section.rows.length)}
-                </LinkButton>
+                />
               ) : undefined
             }
           />

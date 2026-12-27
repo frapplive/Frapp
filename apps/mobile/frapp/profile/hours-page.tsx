@@ -28,7 +28,7 @@ import { serviceEntryPath } from "../shell/places";
 import { color, size, space, text } from "@repo/theme/phone";
 import { KindDay } from "@repo/ui/phone/kind-mark";
 import { TallyTile } from "@repo/ui/phone/tally";
-import { AtInset } from "../ui/edge";
+import { AtInset } from "@repo/ui/phone/edge";
 import { EmptyPlace } from "../ui/empty-place";
 import { Group, Row } from "../ui/row";
 import { ErrorCard, Skeleton, SkeletonRow, SkeletonTicket } from "../ui/states";

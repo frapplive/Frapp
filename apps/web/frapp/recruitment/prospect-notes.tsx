@@ -20,7 +20,7 @@ import { Face } from "@repo/ui/web/face";
 import { TextArea } from "../ui/field";
 import { growField } from "../ui/grow-field";
 import { MoreMenu, type MenuEntry } from "../ui/menu";
-import { LinkButton } from "../ui/section-header";
+import { LinkButton } from "@repo/ui/web/link-button";
 import { SendButton } from "../ui/send-button";
 import { Symbol } from "@repo/ui/web/symbol";
 import { failed } from "./failed";
@@ -47,13 +47,13 @@ export function Notes({
   return (
     <>
       {shown.showAll ? (
-        <LinkButton
-          track="prospect: all notes"
-          className="fr:self-start"
-          onClick={shown.showAll.show}
-        >
-          {shown.showAll.label}
-        </LinkButton>
+        <div className="fr:flex fr:self-start">
+          <LinkButton
+            label={shown.showAll.label}
+            track="prospect: all notes"
+            onClick={shown.showAll.show}
+          />
+        </div>
       ) : null}
       {shown.items.map((note) => (
         <NoteLine

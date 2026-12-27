@@ -22,7 +22,7 @@ import { type MenuEntry } from "../ui/menu";
 import { Group, Row } from "../ui/row";
 import { Header } from "../ui/header";
 import { Screen } from "../ui/screen";
-import { SectionHeader } from "../ui/section-header";
+import { SectionHeader } from "@repo/ui/phone/section-header";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { Switch } from "@repo/ui/phone/switch";
 import { errorToast } from "../ui/toast";

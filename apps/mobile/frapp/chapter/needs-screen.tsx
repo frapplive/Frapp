@@ -7,7 +7,7 @@ import { useShellNav } from "../shell/use-shell-nav";
 import { EmptyPlace } from "../ui/empty-place";
 import { Header } from "../ui/header";
 import { Screen } from "../ui/screen";
-import { SectionHeader } from "../ui/section-header";
+import { SectionHeader } from "@repo/ui/phone/section-header";
 import { ErrorCard, Skeleton, SkeletonTasks } from "../ui/states";
 import { TaskStack } from "../ui/task-card";
 import { useFirstStepsCard } from "./first-steps";

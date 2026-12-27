@@ -28,7 +28,7 @@ import { backworkPath } from "../shell/places";
 import { ClassStrip, PressedClassCard } from "../ui/class-card";
 import { MeetingStack } from "../ui/day-ticket";
 import { Group } from "../ui/row";
-import { LinkButton } from "../ui/section-header";
+import { LinkButton } from "@repo/ui/phone/link-button";
 import { EmptyLine, SkeletonClassCards } from "../ui/states";
 import { BackworkFailed } from "./backwork-failed";
 import { MeetingTicket } from "./meeting-ticket";

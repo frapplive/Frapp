@@ -44,7 +44,8 @@ import { Pane, PaneBody } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
 import { Picker } from "../ui/picker";
 import { RadioGroup, RadioRow } from "../ui/row";
-import { LinkButton, SectionHeader } from "../ui/section-header";
+import { SectionHeader } from "@repo/ui/web/section-header";
+import { LinkButton } from "@repo/ui/web/link-button";
 import { Choice, ViewSwitch } from "../ui/segments";
 import { ErrorCard, Skeleton, SkeletonLine } from "../ui/states";
 import { Symbol } from "@repo/ui/web/symbol";
@@ -450,13 +451,13 @@ function QuestionField({
       )}
       {control}
       {single && !readOnly && text && !question.required ? (
-        <LinkButton
-          size="meta"
-          className="fr:self-start"
-          onClick={() => onChange(undefined)}
-        >
-          {FORM_PAGE_WORDS.clearSelection}
-        </LinkButton>
+        <div className="fr:flex fr:self-start">
+          <LinkButton
+            label={FORM_PAGE_WORDS.clearSelection}
+            size="meta"
+            onClick={() => onChange(undefined)}
+          />
+        </div>
       ) : null}
       {problem ? (
         <p id={errorId} className="fr:m-0 fr:text-meta fr:text-bad">

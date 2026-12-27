@@ -29,7 +29,7 @@ import { Button } from "@repo/ui/web/button";
 import { Dialog } from "../ui/dialog";
 import { MoreMenu } from "../ui/menu";
 import { Group, Row } from "../ui/row";
-import { SectionHeader } from "../ui/section-header";
+import { SectionHeader } from "@repo/ui/web/section-header";
 import { ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { StatusSymbol } from "@repo/ui/web/word-mark";
 import { Symbol } from "@repo/ui/web/symbol";

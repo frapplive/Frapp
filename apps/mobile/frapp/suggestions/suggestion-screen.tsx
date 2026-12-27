@@ -32,7 +32,7 @@ import { LongPress, type MenuEntry } from "../ui/menu";
 import { ProgressBar } from "@repo/ui/phone/progress";
 import { TopPlace } from "../ui/top-name";
 import { PullToRefresh } from "../ui/pull-to-refresh";
-import { LinkButton } from "../ui/section-header";
+import { LinkButton } from "@repo/ui/phone/link-button";
 import {
   EmptyLine,
   ErrorCard,

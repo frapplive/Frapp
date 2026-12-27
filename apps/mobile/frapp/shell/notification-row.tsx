@@ -11,11 +11,12 @@ import {
 } from "@repo/hooks/notification-rows";
 import type { NotificationItem } from "@repo/hooks/use-notification-list";
 import { getRecorder } from "@repo/observability/identified-posthog";
-import { color, radius, size, space, text } from "@repo/theme/phone";
+import { color, size, space, text } from "@repo/theme/phone";
 import { FrappFace } from "../suggestions/parts";
 import { Face } from "@repo/ui/phone/face";
 import { Row } from "../ui/row";
 import { Symbol, type SymbolName } from "@repo/ui/phone/symbol";
+import { UnreadDot } from "@repo/ui/phone/unread";
 import { notificationPath, screensOf } from "./notification-path";
 import { ONE_PRESS, useShellNav } from "./use-shell-nav";
 
@@ -123,9 +124,7 @@ export function NotificationRow({
       emphasis={unread ? "unread" : "read"}
       lead={
         <View style={styles.lead}>
-          <View style={styles.dotSlot}>
-            {unread ? <View style={styles.dot} /> : null}
-          </View>
+          <View style={styles.dotSlot}>{unread ? <UnreadDot /> : null}</View>
           {person ? (
             <Face
               name={person.name}
@@ -152,11 +151,5 @@ export function NotificationRow({
 const styles = StyleSheet.create({
   lead: { flexDirection: "row", alignItems: "center", gap: space[2] },
   dotSlot: { width: size.dot, alignItems: "center" },
-  dot: {
-    width: size.dot,
-    height: size.dot,
-    borderRadius: radius.full,
-    backgroundColor: color.mainButton,
-  },
   when: { ...text("small"), color: color.textFaint },
 });

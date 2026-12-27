@@ -47,7 +47,7 @@ import { Header } from "../ui/header";
 import { type MenuEntry, useThingMenu } from "../ui/menu";
 import { Group } from "../ui/row";
 import { Screen } from "../ui/screen";
-import { SectionHeader } from "../ui/section-header";
+import { SectionHeader } from "@repo/ui/phone/section-header";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { errorToast } from "../ui/toast";
 import { channelPath, channelPinnedPath, SHELL_PATHS } from "../shell/places";
@@ -56,7 +56,7 @@ import { useChannelRowMenus } from "./channel-row-menu";
 import { useConversationActions } from "./conversation-menu";
 import { ReadCheck } from "./read-check";
 import { ThreadRows } from "./thread-rows";
-import { UnreadDot } from "../ui/unread-marks";
+import { UnreadDot } from "@repo/ui/phone/unread";
 import { ViewWord } from "../ui/view-word";
 
 /** A direct conversation, as far as Messages reads it. */

@@ -32,7 +32,8 @@ import { Face } from "@repo/ui/phone/face";
 import { SearchField } from "../ui/field";
 import { Menu, useMenu } from "../ui/menu";
 import { Group, Row } from "../ui/row";
-import { LinkButton, SectionHeader } from "../ui/section-header";
+import { SectionHeader } from "@repo/ui/phone/section-header";
+import { LinkButton } from "@repo/ui/phone/link-button";
 import { Choice } from "../ui/segments";
 import { ViewWord, ViewWordComing } from "../ui/view-word";
 import {

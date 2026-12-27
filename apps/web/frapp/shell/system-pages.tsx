@@ -6,7 +6,7 @@ import { HOME_PATH } from "../routes";
 import { Pane, PaneBody } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
 import { Group } from "../ui/row";
-import { LinkButton } from "../ui/section-header";
+import { LinkButton } from "@repo/ui/web/link-button";
 import { EmptyLine, Skeleton, SkeletonLine, SkeletonRow } from "../ui/states";
 import { PAGE_FRAMES } from "./page-frames";
 import { shellPageFor } from "./pages";
@@ -33,9 +33,10 @@ export function FrappNotFound() {
       <PaneBody>
         <EmptyLine
           action={
-            <LinkButton onClick={() => router.push(HOME_PATH)}>
-              {NOT_FOUND_WORDS.goHome}
-            </LinkButton>
+            <LinkButton
+              label={NOT_FOUND_WORDS.goHome}
+              onClick={() => router.push(HOME_PATH)}
+            />
           }
         >
           {NOT_FOUND_WORDS.line}

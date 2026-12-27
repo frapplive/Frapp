@@ -64,7 +64,7 @@ import { FOCUS_CLASS, FOCUS_INSIDE_CLASS } from "@repo/ui/web/focus";
 import { IconButton } from "@repo/ui/web/icon-button";
 import { ContextMenu, Menu, type MenuEntry } from "../ui/menu";
 import { scrollWithin } from "../ui/scroll-within";
-import { LinkButton } from "../ui/section-header";
+import { LinkButton } from "@repo/ui/web/link-button";
 import { EmptyLine, ErrorCard } from "../ui/states";
 import { Symbol } from "@repo/ui/web/symbol";
 import { errorToast } from "../ui/toast";
@@ -82,7 +82,7 @@ import {
 } from "./open-channel";
 import { warmsAddress } from "./warms-address";
 import { listsThread, ThreadRows } from "./thread-rows";
-import { Count, UnreadDot } from "./count";
+import { UnreadCount, UnreadDot } from "@repo/ui/web/unread";
 import {
   RAIL_LEAD_UNDER_GRIP_CLASS,
   railItems,
@@ -387,12 +387,11 @@ export function ChannelList({
       >
         {UNREAD_ONLY_LABEL}
         <LinkButton
+          label={showAllLabel(listed.length)}
           track="channel-list: show all label"
           size="meta"
           onClick={() => setFilter.mutate({ unread_only: false })}
-        >
-          {showAllLabel(listed.length)}
-        </LinkButton>
+        />
       </div>,
     );
   }
@@ -484,9 +483,11 @@ export function ChannelList({
                 <span className="fr:sr-only">{unreadAnnouncement(counts)}</span>
               ) : null}
               {addressed > 0 ? (
-                <Count count={addressed} size="small" />
+                <UnreadCount count={addressed} />
               ) : looksUnread ? (
-                <UnreadDot className="fr:mr-1.5" />
+                <span className="fr:mr-1.5">
+                  <UnreadDot />
+                </span>
               ) : null}
             </button>
           </ContextMenu>,

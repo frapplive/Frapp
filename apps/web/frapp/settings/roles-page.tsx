@@ -49,7 +49,8 @@ import { Dialog } from "../ui/dialog";
 import { EmptyPlace } from "../ui/empty-place";
 import { Picker } from "../ui/picker";
 import { Group, Row } from "../ui/row";
-import { LinkButton, SectionHeader } from "../ui/section-header";
+import { SectionHeader } from "@repo/ui/web/section-header";
+import { LinkButton } from "@repo/ui/web/link-button";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { AddLine } from "../ui/sortable";
 import { Switch } from "@repo/ui/web/switch";
@@ -261,12 +262,11 @@ function Overview({
             title={tier.name}
             action={
               <LinkButton
+                label={permissions}
                 opens
                 track="roles-page: open tier"
                 onClick={() => open({ view: "tier", item: tier.id })}
-              >
-                {permissions}
-              </LinkButton>
+              />
             }
           />
           <Group>

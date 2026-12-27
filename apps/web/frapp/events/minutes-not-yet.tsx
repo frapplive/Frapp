@@ -36,7 +36,7 @@ import { Button } from "@repo/ui/web/button";
 import { useFailureToast } from "../ui/failure-toast";
 import { TextArea } from "../ui/field";
 import { growField } from "../ui/grow-field";
-import { LinkButton } from "../ui/section-header";
+import { LinkButton } from "@repo/ui/web/link-button";
 import { Picker, type PickerOption } from "../ui/picker";
 import { Symbol } from "@repo/ui/web/symbol";
 import { cn } from "../ui/cn";
@@ -456,16 +456,16 @@ function StartCard({
             unmet={card.transcriptUnmet}
             onClick={transcript.open}
           />
-          <LinkButton
-            className="fr:ml-auto"
-            disabled={card.starting}
-            onClick={async () => {
-              const id = await card.byHand();
-              if (id) openMinutesEditor(id);
-            }}
-          >
-            {COPY.byHand}
-          </LinkButton>
+          <div className="fr:flex fr:ml-auto">
+            <LinkButton
+              label={COPY.byHand}
+              disabled={card.starting}
+              onClick={async () => {
+                const id = await card.byHand();
+                if (id) openMinutesEditor(id);
+              }}
+            />
+          </div>
         </div>
       ) : null}
       {card.problem ? (

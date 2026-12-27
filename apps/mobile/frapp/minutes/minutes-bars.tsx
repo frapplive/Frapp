@@ -1,7 +1,7 @@
 import { StyleSheet, View } from "react-native";
 import { MINUTES_PAGE_COPY } from "@repo/validation";
 import { space } from "@repo/theme/phone";
-import { AtInset } from "../ui/edge";
+import { AtInset } from "@repo/ui/phone/edge";
 import {
   Skeleton,
   SkeletonHeading,

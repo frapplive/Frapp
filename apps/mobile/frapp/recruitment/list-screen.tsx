@@ -46,7 +46,8 @@ import { Header } from "../ui/header";
 import type { MenuEntry } from "../ui/menu";
 import { Group } from "../ui/row";
 import { Screen } from "../ui/screen";
-import { LinkButton, SectionHeader } from "../ui/section-header";
+import { SectionHeader } from "@repo/ui/phone/section-header";
+import { LinkButton } from "@repo/ui/phone/link-button";
 import {
   EmptyLine,
   ErrorCard,

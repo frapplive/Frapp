@@ -7,7 +7,7 @@ import {
 } from "@repo/hooks/plan-billing-settings";
 import { Chip } from "@repo/ui/web/chip";
 import { Group, Row } from "../ui/row";
-import { SectionHeader } from "../ui/section-header";
+import { SectionHeader } from "@repo/ui/web/section-header";
 
 /**
  * What the subscription unlocks (today's `PlanMatrix`, board `4d`): the

@@ -6,7 +6,7 @@ import { size, space } from "@repo/theme/phone";
 import { ViewOnly } from "@repo/ui/phone/locked";
 import { MultiPicker } from "../ui/picker";
 import { Group, Row } from "../ui/row";
-import { SectionHeader } from "../ui/section-header";
+import { SectionHeader } from "@repo/ui/phone/section-header";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { tellAs } from "../ui/toast";
 

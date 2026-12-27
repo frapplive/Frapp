@@ -10,7 +10,7 @@ import { Chip } from "@repo/ui/web/chip";
 import { cn } from "../ui/cn";
 import { EmptyPlace } from "../ui/empty-place";
 import { Group, Row } from "../ui/row";
-import { SectionHeader } from "../ui/section-header";
+import { SectionHeader } from "@repo/ui/web/section-header";
 import { ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 
 /**

@@ -41,7 +41,7 @@ import { IconButton } from "@repo/ui/web/icon-button";
 import type { MenuEntry } from "../ui/menu";
 import { Pane, PaneBody } from "../ui/pane";
 import { FilterButton, PaneHeader } from "../ui/pane-header";
-import { LinkButton } from "../ui/section-header";
+import { LinkButton } from "@repo/ui/web/link-button";
 import { EmptyLine, ErrorCard } from "../ui/states";
 import { Symbol } from "@repo/ui/web/symbol";
 import { useBackworkMenu } from "./backwork/backwork-menu";
@@ -277,9 +277,10 @@ export function LibraryPage({
     body = (
       <EmptyLine
         action={
-          <LinkButton onClick={() => router.push(PLACE_PATHS.resources)}>
-            {RESOURCES_WORDS.backToResources}
-          </LinkButton>
+          <LinkButton
+            label={RESOURCES_WORDS.backToResources}
+            onClick={() => router.push(PLACE_PATHS.resources)}
+          />
         }
       >
         {RESOURCES_WORDS.noSuchFolder}

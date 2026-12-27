@@ -11,7 +11,7 @@ import { copyText } from "../ui/copy";
 import { EmptyPlace } from "../ui/empty-place";
 import type { MenuEntry } from "../ui/menu";
 import { Group, Row } from "../ui/row";
-import { SectionHeader } from "../ui/section-header";
+import { SectionHeader } from "@repo/ui/phone/section-header";
 import { ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { ViewWord } from "../ui/view-word";
 

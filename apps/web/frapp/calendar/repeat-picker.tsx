@@ -21,7 +21,7 @@ import { TextField } from "../ui/field";
 import { OPTION_ROW_CLASS, Picker, PickerPill } from "../ui/picker";
 import { Symbol } from "@repo/ui/web/symbol";
 import { Popover } from "../ui/popover";
-import { LinkButton } from "../ui/section-header";
+import { LinkButton } from "@repo/ui/web/link-button";
 import { Choice } from "../ui/segments";
 
 /**
@@ -221,19 +221,19 @@ export function RepeatPicker({
             </p>
           ) : null}
           {repeats ? (
-            <LinkButton
-              size="meta"
-              className="fr:self-start"
-              onClick={() => {
-                onChange(repeatPanel.unit(draft, "NONE"));
-                // Closed from here, Radix calls no onOpenChange: the next open
-                // starts on the menu again.
-                setCustom(false);
-                setOpen(false);
-              }}
-            >
-              {REPEAT_PANEL_WORDS.stop}
-            </LinkButton>
+            <div className="fr:flex fr:self-start">
+              <LinkButton
+                label={REPEAT_PANEL_WORDS.stop}
+                size="meta"
+                onClick={() => {
+                  onChange(repeatPanel.unit(draft, "NONE"));
+                  // Closed from here, Radix calls no onOpenChange: the next open
+                  // starts on the menu again.
+                  setCustom(false);
+                  setOpen(false);
+                }}
+              />
+            </div>
           ) : null}
         </div>
       ) : null}

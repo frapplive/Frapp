@@ -20,7 +20,7 @@ import { cn } from "../ui/cn";
 import { FOCUS_CLASS, REACH_CLASS } from "@repo/ui/web/focus";
 import { Popover } from "../ui/popover";
 import { pressAttributes } from "@repo/ui/web/press-name";
-import { LinkButton } from "../ui/section-header";
+import { LinkButton } from "@repo/ui/web/link-button";
 import { ErrorCard, Skeleton, SkeletonLine } from "../ui/states";
 import { Symbol } from "@repo/ui/web/symbol";
 import { errorToast } from "../ui/toast";
@@ -193,15 +193,15 @@ function ReadersList({
           {view.folderLine}
         </p>
         {picker.canEditFolder && folder ? (
-          <LinkButton
-            size="meta"
-            className="fr:shrink-0"
-            onClick={() =>
-              leave(() => router.push(accessPath(folder.id, folder.name)))
-            }
-          >
-            {C.editFolder}
-          </LinkButton>
+          <div className="fr:flex fr:shrink-0">
+            <LinkButton
+              label={C.editFolder}
+              size="meta"
+              onClick={() =>
+                leave(() => router.push(accessPath(folder.id, folder.name)))
+              }
+            />
+          </div>
         ) : null}
       </div>
     </>

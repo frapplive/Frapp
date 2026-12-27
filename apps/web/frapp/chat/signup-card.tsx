@@ -39,7 +39,7 @@ import { EmojiText } from "@repo/ui/web/emoji";
 import { TextField } from "../ui/field";
 import { FOCUS_CLASS } from "@repo/ui/web/focus";
 import { Menu } from "../ui/menu";
-import { LinkButton } from "../ui/section-header";
+import { LinkButton } from "@repo/ui/web/link-button";
 import { CardLine, CardTitle, CardType } from "../ui/message-card";
 import { ProgressBar } from "@repo/ui/web/progress";
 import { Symbol } from "@repo/ui/web/symbol";
@@ -206,14 +206,14 @@ export function SignupCard({
       </div>
       {headcount && canClaim && tally.mine.length > 0 ? (
         noteDraft === null ? (
-          <div>
+          <div className="fr:mb-1 fr:flex">
             <LinkButton
+              label={
+                myNote ? MORE_CARD_WORDS.editNote : MORE_CARD_WORDS.addNote
+              }
               size="meta"
-              className="fr:mb-1"
               onClick={() => setNoteDraft(myNote)}
-            >
-              {myNote ? MORE_CARD_WORDS.editNote : MORE_CARD_WORDS.addNote}
-            </LinkButton>
+            />
           </div>
         ) : (
           <form
@@ -267,11 +267,7 @@ export function SignupCard({
                   (userId) => kit.nameOf(userId) || MORE_CARD_WORDS.aMember,
                 ),
             )}
-            trigger={
-              <LinkButton className="fr:shrink-0">
-                {MORE_CARD_WORDS.exportList}
-              </LinkButton>
-            }
+            trigger={<LinkButton label={MORE_CARD_WORDS.exportList} />}
           />
         ) : null}
       </div>

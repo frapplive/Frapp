@@ -61,7 +61,7 @@ import { ActiveFilterChips, FilterRowsBody } from "../ui/active-filter-chips";
 import { ReadOnlyRow } from "../shell/read-only-row";
 import { SearchField } from "../ui/field";
 import { FilterButton, NewButton, PaneHeader } from "../ui/pane-header";
-import { LinkButton } from "../ui/section-header";
+import { LinkButton } from "@repo/ui/web/link-button";
 import { Pane, PaneBody } from "../ui/pane";
 import { ViewSwitch } from "../ui/segments";
 import { EmptyLine, ErrorCard } from "../ui/states";
@@ -565,11 +565,10 @@ function Pipeline() {
                       action={
                         counts.closed > 0 ? (
                           <LinkButton
+                            label={RUSH_BOARD_WORDS.seeClosed(counts.closed)}
                             track="recruitment-page: see closed"
                             onClick={() => showOnList(RUSH_CLOSED_STAGES)}
-                          >
-                            {RUSH_BOARD_WORDS.seeClosed(counts.closed)}
-                          </LinkButton>
+                          />
                         ) : undefined
                       }
                     >

@@ -43,7 +43,8 @@ import { EmptyPlace, NothingFound } from "../ui/empty-place";
 import type { MenuAction, MenuEntry } from "../ui/menu";
 import { Header } from "../ui/header";
 import { Screen } from "../ui/screen";
-import { LinkButton, SectionHeader } from "../ui/section-header";
+import { SectionHeader } from "@repo/ui/phone/section-header";
+import { LinkButton } from "@repo/ui/phone/link-button";
 import { ErrorCard } from "../ui/states";
 import { ViewWord, ViewWordComing } from "../ui/view-word";
 import {

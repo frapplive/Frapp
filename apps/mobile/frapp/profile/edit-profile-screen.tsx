@@ -20,7 +20,7 @@ import {
 } from "@repo/validation";
 import { color, radius, size, space, text } from "@repo/theme/phone";
 import { ProblemLine, SwitchRow, TypeRow } from "../calendar/form-rows";
-import { AtInset } from "../ui/edge";
+import { AtInset } from "@repo/ui/phone/edge";
 import { Face } from "@repo/ui/phone/face";
 import { Header } from "../ui/header";
 import { LockMark } from "@repo/ui/phone/word-mark";

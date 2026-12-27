@@ -8,8 +8,8 @@ import {
 import { FILTER_CHIP_WORDS } from "@repo/validation";
 import { size, space } from "@repo/theme/phone";
 import { Chip } from "@repo/ui/phone/chip";
-import { useOwnInset } from "./edge";
-import { LinkButton } from "./section-header";
+import { useOwnInset } from "@repo/ui/phone/edge";
+import { LinkButton } from "@repo/ui/phone/link-button";
 
 /**
  * The line under a list's head while a filter is on, as web's

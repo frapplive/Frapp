@@ -52,7 +52,7 @@ import { pressTag } from "@repo/ui/phone/press-name";
 import { Group } from "../ui/row";
 import { Screen } from "../ui/screen";
 import { EmptyLine } from "../ui/states";
-import { SectionHeader } from "../ui/section-header";
+import { SectionHeader } from "@repo/ui/phone/section-header";
 import { Symbol } from "@repo/ui/phone/symbol";
 import { touchReach } from "@repo/ui/phone/touch";
 import { HoursPage } from "./hours-page";
