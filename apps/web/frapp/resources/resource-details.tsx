@@ -7,9 +7,11 @@ import {
   type ResourceDocumentRow,
   type ResourcesIndex,
 } from "@repo/hooks";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/web/button";
 import { Dialog } from "../ui/dialog";
-import { EmptyLine, ErrorCard, Skeleton, SkeletonLine } from "../ui/states";
+import { EmptyLine } from "@repo/ui/web/empty-line";
+import { ErrorCard } from "@repo/ui/web/error-card";
+import { Skeleton, SkeletonLine } from "@repo/ui/web/skeleton";
 import { FileFacts } from "./file-facts";
 
 /**
@@ -77,7 +79,7 @@ export function FileDetails({
       ) : doc ? (
         <FileFacts doc={doc} index={data.index} onLeave={onClose} />
       ) : (
-        <EmptyLine>{RESOURCES_WORDS.noSuchFile}</EmptyLine>
+        <EmptyLine line={RESOURCES_WORDS.noSuchFile} />
       )}
     </DetailsDialog>
   );
@@ -101,9 +103,7 @@ function DetailsDialog({
       onOpenChange={(next) => (next ? undefined : onClose())}
       title={title}
       actions={
-        <Button size="small" onClick={onClose}>
-          {RESOURCES_WORDS.close}
-        </Button>
+        <Button label={RESOURCES_WORDS.close} size="small" onClick={onClose} />
       }
     >
       {children}

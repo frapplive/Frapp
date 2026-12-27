@@ -2,8 +2,8 @@ import { StyleSheet, Text, View } from "react-native";
 import type { useCouncilAnswer } from "@repo/hooks";
 import { ChapterMark } from "../shell/chapter-mark";
 import { color, space, text } from "@repo/theme/phone";
-import { Button } from "../ui/button";
-import { Face } from "../ui/face";
+import { Button } from "@repo/ui/phone/button";
+import { Face } from "@repo/ui/phone/face";
 import { Group, Row } from "../ui/row";
 import { Sheet } from "../ui/sheet";
 

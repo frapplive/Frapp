@@ -29,7 +29,7 @@ import {
   inspectUploadFile,
   photosFailure,
 } from "@repo/validation";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/web/button";
 import { cn } from "../ui/cn";
 import {
   actionFailure,
@@ -37,13 +37,14 @@ import {
   useFailureToast,
 } from "../ui/failure-toast";
 import { FOCUS_CLASS } from "@repo/ui/web/focus";
-import { IconButton } from "../ui/icon-button";
+import { IconButton } from "@repo/ui/web/icon-button";
 import { PaneBody } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
 import { Picker } from "../ui/picker";
 import { Choice } from "../ui/segments";
 import { MoreSentinel } from "../ui/more-sentinel";
-import { EmptyLine, Skeleton, SkeletonLine } from "../ui/states";
+import { EmptyLine } from "@repo/ui/web/empty-line";
+import { Skeleton, SkeletonLine } from "@repo/ui/web/skeleton";
 import { Symbol } from "@repo/ui/web/symbol";
 import { AudienceLine } from "./audience-line";
 import {
@@ -229,14 +230,13 @@ export function AddPhotosPane({
         back={{ to: albumTitle, onBack }}
         action={
           <Button
+            label={busy ? PHOTOS_COPY.uploading : addPickedPhotosLabel(count)}
             track="add-photos: uploading"
             variant="main"
             pending={busy}
             unmet={count === 0 ? PHOTOS_COPY.addPhotos : null}
             onClick={() => void commit()}
-          >
-            {busy ? PHOTOS_COPY.uploading : addPickedPhotosLabel(count)}
-          </Button>
+          />
         }
         onClose={onClose}
       />
@@ -335,14 +335,13 @@ function UploadPicks({
           <PhotoSquare photo={{ url: upload.previewUrl }}>
             <span className="fr:absolute fr:top-1 fr:right-1 fr:rounded-control fr:bg-scrim">
               <IconButton
+                symbol="close"
                 track="add-photos: Remove"
                 label={`Remove ${upload.file.name}`}
                 size="small"
                 disabled={busy}
                 onClick={() => onRemove(upload.key)}
-              >
-                <Symbol name="close" />
-              </IconButton>
+              />
             </span>
           </PhotoSquare>
         </li>
@@ -369,7 +368,7 @@ function ChannelPicks({
   audience: string | null;
 }) {
   if (channels.isError && !channels.data) {
-    return <EmptyLine>{describeLoadFailure(channels.error)}</EmptyLine>;
+    return <EmptyLine line={describeLoadFailure(channels.error)} />;
   }
   if (!channels.data) {
     return (
@@ -379,8 +378,7 @@ function ChannelPicks({
     );
   }
   const listed = channels.data;
-  if (listed.length === 0)
-    return <EmptyLine>{PHOTOS_COPY.noChannels}</EmptyLine>;
+  if (listed.length === 0) return <EmptyLine line={PHOTOS_COPY.noChannels} />;
   const channel = listed.find((each) => each.id === channelId);
   const options = [...listed]
     .sort((a, b) => a.name.localeCompare(b.name))
@@ -434,17 +432,17 @@ function ChannelPhotoGrid({
   if (photosQuery.isPending) return <SquaresSkeleton />;
   if (photosQuery.isError && !photosQuery.data) {
     return (
-      <EmptyLine>
-        {photosFailure(
+      <EmptyLine
+        line={photosFailure(
           PHOTOS_COPY.channelPhotosLoadFailed,
           errorCopy(photosQuery.error),
         )}
-      </EmptyLine>
+      />
     );
   }
   const photos = photosQuery.data.pages.flatMap((page) => page.photos);
   if (photos.length === 0)
-    return <EmptyLine>{PHOTOS_COPY.noChannelPhotos}</EmptyLine>;
+    return <EmptyLine line={PHOTOS_COPY.noChannelPhotos} />;
   const more = () => {
     if (hasNextPage && !isFetchingNextPage) void fetchNextPage();
   };

@@ -8,9 +8,9 @@ import {
   type NativePlatform,
 } from "@repo/validation";
 import { appInstallUrl } from "@/lib/app-install";
-import { Button } from "../../ui/button";
+import { Button, ButtonLink } from "@repo/ui/web/button";
 import { cn } from "../../ui/cn";
-import { Face } from "../../ui/face";
+import { Face } from "@repo/ui/web/face";
 import { LinkField } from "../find/asks";
 import { Stage, useAround } from "../stage";
 import { Later, Says } from "../words";
@@ -76,9 +76,12 @@ export function DoorStep({
   return (
     <Stage step="door" label={card.title} view={flow.street} back={flow.back}>
       <Invited card={card} />
-      <Button variant="main" className="fr:w-full" onClick={flow.goIn}>
-        {START_WORDS.continue}
-      </Button>
+      <Button
+        label={START_WORDS.continue}
+        variant="main"
+        wide
+        onClick={flow.goIn}
+      />
       {email ? (
         <Later
           label={START_WORDS.notYou(email)}
@@ -118,9 +121,12 @@ export function AppStep({
       back={flow.back}
     >
       <Invited card={card} />
-      <Button asChild variant="main" className="fr:w-full">
-        <a href={openInAppUrl(phone, token)}>{START_WORDS.openInFrapp}</a>
-      </Button>
+      <ButtonLink
+        label={START_WORDS.openInFrapp}
+        href={openInAppUrl(phone, token)}
+        variant="main"
+        wide
+      />
       <Later label={START_WORDS.getFrapp} href={appInstallUrl(phone)} />
     </Stage>
   );
@@ -167,9 +173,12 @@ export function InviteAnswer({
 export function OtherLink({ flow }: { flow: InviteFlow }) {
   return (
     <>
-      <Button variant="main" className="fr:w-full" onClick={flow.paste}>
-        {START_WORDS.pasteLink}
-      </Button>
+      <Button
+        label={START_WORDS.pasteLink}
+        variant="main"
+        wide
+        onClick={flow.paste}
+      />
       <FindAnother flow={flow} />
     </>
   );

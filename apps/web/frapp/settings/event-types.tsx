@@ -9,8 +9,8 @@ import {
 import { usePointWords } from "@repo/hooks/use-point-words";
 import { KindTicket } from "@repo/ui/web/kind-mark";
 import { eventTypeColorKeyOrNull } from "@repo/validation";
-import { Field } from "../ui/field";
-import { NumberField } from "../ui/number-field";
+import { Field } from "@repo/ui/web/field";
+import { NumberField } from "@repo/ui/web/number-field";
 import { Group, Row } from "../ui/row";
 import { Choice } from "../ui/segments";
 import { Switch } from "@repo/ui/web/switch";

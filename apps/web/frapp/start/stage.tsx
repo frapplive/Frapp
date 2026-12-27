@@ -19,11 +19,10 @@ import { START_WORDS } from "@repo/validation";
 import type { HouseFrame, HouseView } from "@repo/house-scene/view";
 import { useHouse, useHouseStage, useWordsBefore } from "../house/house";
 import { cn } from "../ui/cn";
-import { useHoldContent } from "../ui/content-ready";
-import { IconButton } from "../ui/icon-button";
+import { useHoldContent } from "@repo/ui/web/hold-content";
+import { IconButton } from "@repo/ui/web/icon-button";
 import { MoreMenu, type MenuEntry } from "../ui/menu";
 import { OnHouseProvider } from "@repo/ui/web/stands-on";
-import { Symbol } from "@repo/ui/web/symbol";
 import { Window } from "../ui/window";
 import { useAway } from "./away";
 import { type BrowserBack, useBrowserBack } from "./browser-back";
@@ -250,9 +249,11 @@ export function Stage({
           >
             {back ? (
               <span className={shown ? "fr:pointer-events-auto" : undefined}>
-                <IconButton label={START_WORDS.back} onClick={back}>
-                  <Symbol name="back" />
-                </IconButton>
+                <IconButton
+                  symbol="back"
+                  label={START_WORDS.back}
+                  onClick={back}
+                />
               </span>
             ) : null}
             {brand && !beside ? (

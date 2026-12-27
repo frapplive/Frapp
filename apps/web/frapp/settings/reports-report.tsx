@@ -19,14 +19,17 @@ import {
   type ReportKindKey,
 } from "@repo/validation";
 import { useNetwork } from "@/lib/providers/network-provider";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/web/button";
 import { Chip } from "@repo/ui/web/chip";
 import { DateField } from "../ui/date-field";
 import { Menu, type MenuEntry } from "../ui/menu";
 import { Picker } from "../ui/picker";
 import { Group, Row } from "../ui/row";
-import { LinkButton, SectionHeader } from "../ui/section-header";
-import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
+import { SectionHeader } from "@repo/ui/web/section-header";
+import { LinkButton } from "@repo/ui/web/link-button";
+import { EmptyLine } from "@repo/ui/web/empty-line";
+import { ErrorCard } from "@repo/ui/web/error-card";
+import { Skeleton, SkeletonRow } from "@repo/ui/web/skeleton";
 import { Symbol } from "@repo/ui/web/symbol";
 import { tellAs } from "../ui/toast";
 import {
@@ -58,10 +61,7 @@ export function ReportView({
   return (
     <section className="fr:flex fr:flex-col fr:gap-4">
       <div>
-        <LinkButton onClick={onBack} className="fr:inline-flex fr:items-center">
-          <Symbol name="back" size="small" />
-          {WORDS.title}
-        </LinkButton>
+        <LinkButton label={WORDS.title} symbol="back" onClick={onBack} />
       </div>
       <div className="fr:flex fr:flex-col fr:gap-1">
         <SectionHeader title={WORDS.kinds[kind]} />
@@ -72,13 +72,12 @@ export function ReportView({
       </div>
       <div>
         <Button
+          label={WORDS.generate}
           variant="main"
           unmet={reportGenerateUnmet(report, hold)}
           pending={report.generating}
           onClick={() => void report.run()}
-        >
-          {WORDS.generate}
-        </Button>
+        />
       </div>
       <Preview report={report} hold={hold} />
     </section>
@@ -95,9 +94,7 @@ function Filters({ report }: { report: ReportRun }) {
       className={row.indented ? "fr:pl-10" : undefined}
       trailing={
         row.kind === "retry" ? (
-          <Button size="small" onClick={row.retry}>
-            {WORDS.retry}
-          </Button>
+          <Button label={WORDS.retry} size="small" onClick={row.retry} />
         ) : row.kind === "date" ? (
           <DateField size="chip" {...row.field} />
         ) : (
@@ -187,7 +184,7 @@ function Preview({ report, hold }: { report: ReportRun; hold: string | null }) {
       />
     );
   } else if (state.kind === "empty") {
-    body = <EmptyLine>{state.line}</EmptyLine>;
+    body = <EmptyLine line={state.line} />;
   } else {
     body = <PreviewTable rows={state.rows} columns={report.columns} />;
   }
@@ -199,21 +196,21 @@ function Preview({ report, hold }: { report: ReportRun; hold: string | null }) {
     >
       <SectionHeader
         title={reportPreviewHeading(report.total)}
-        count={
-          truncation?.truncated ? <Chip label={WORDS.incomplete} /> : undefined
-        }
         action={
           <Menu
             label={WORDS.export}
             entries={entries}
-            trigger={<Button size="small">{WORDS.export}</Button>}
+            trigger={<Button label={WORDS.export} size="small" />}
           />
         }
       />
-      {report.cutLine ? (
-        <p className="fr:m-0 fr:px-1 fr:text-meta fr:text-text-muted">
-          {report.cutLine}
-        </p>
+      {truncation?.truncated ? (
+        <div className="fr:flex fr:flex-wrap fr:items-center fr:gap-2 fr:pb-1">
+          <Chip label={WORDS.incomplete} />
+          <p className="fr:m-0 fr:text-meta fr:text-text-muted">
+            {report.cutLine}
+          </p>
+        </div>
       ) : null}
       {body}
     </section>

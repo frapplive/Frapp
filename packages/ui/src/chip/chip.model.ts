@@ -42,6 +42,9 @@ export type ChipProps = {
 };
 
 /** What decides how a chip is drawn, worked out once for both drawings. */
+const LIVE = { hover: "control", press: "control" } as const;
+const AT_REST = { hover: undefined, press: undefined };
+
 export function chipPicks({
   tone,
   onPress,
@@ -55,6 +58,8 @@ export function chipPicks({
   const presses = Boolean(onPress && !onRemove);
   return {
     presses,
+    /** One that is picked keeps the chapter's color while it is pressed. */
+    live: pressed ? AT_REST : LIVE,
     /** Something here can be pressed, so a finger needs room for it. */
     control: presses || pill,
     frame: {

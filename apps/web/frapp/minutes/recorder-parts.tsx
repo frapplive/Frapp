@@ -6,10 +6,10 @@ import type { RecorderBarView } from "@repo/hooks/recorder-bar-view";
 import { RECORDER_LEVEL_SAMPLES } from "@repo/hooks/recorder-row";
 import type { RecordingStatus } from "@repo/hooks/recorder-row-view";
 import { WEB_MEETING_RECORDER_COPY } from "@repo/validation";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/web/button";
 import { cn } from "../ui/cn";
 import { Dialog } from "../ui/dialog";
-import { IconButton } from "../ui/icon-button";
+import { IconButton } from "@repo/ui/web/icon-button";
 import { Symbol } from "@repo/ui/web/symbol";
 
 /**
@@ -126,12 +126,16 @@ export function RecorderCapsule({
       controls={
         <>
           {running ? null : (
-            <Button size="small" variant="main" onClick={onEnd}>
-              {RECORDING_SCREEN_WORDS.endMeeting}
-            </Button>
+            <Button
+              label={RECORDING_SCREEN_WORDS.endMeeting}
+              size="small"
+              variant="main"
+              onClick={onEnd}
+            />
           )}
           {view.kind === "stalled" ? null : (
             <IconButton
+              symbol={running ? "pause" : "play"}
               size="small"
               surface="filled"
               label={
@@ -142,9 +146,7 @@ export function RecorderCapsule({
               // Grey in its place until the microphone is open.
               aria-disabled={waits}
               onClick={waits ? undefined : live ? onPause : onResume}
-            >
-              {running ? <Symbol name="pause" /> : <Symbol name="play" />}
-            </IconButton>
+            />
           )}
         </>
       }
@@ -289,8 +291,10 @@ export function RecordAsk({
       line={RECORDING_SCREEN_WORDS.askLine}
       actions={
         <>
-          <Button onClick={onClose}>{RECORDING_SCREEN_WORDS.notNow}</Button>
+          <Button label={RECORDING_SCREEN_WORDS.notNow} onClick={onClose} />
           <Button
+            label={RECORDING_SCREEN_WORDS.record}
+            symbol="mic"
             variant="main"
             pending={!start}
             onClick={() => {
@@ -298,10 +302,7 @@ export function RecordAsk({
               onClose();
               start();
             }}
-          >
-            <Symbol name="mic" size="small" />
-            {RECORDING_SCREEN_WORDS.record}
-          </Button>
+          />
         </>
       }
     />

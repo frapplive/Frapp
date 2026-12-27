@@ -7,7 +7,7 @@ import {
   SkeletonHeading,
   SkeletonTasks,
   SkeletonTicket,
-} from "../ui/states";
+} from "@repo/ui/web/skeleton";
 
 /** Tickets on each day, today first. */
 const DAYS = [2, 1, 2] as const;

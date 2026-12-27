@@ -17,12 +17,18 @@
  * depend on analytics.
  */
 
-/** The steps a card reports. Each is recorded as `invite-<step>`. */
+/**
+ * The steps a card reports. Each is recorded as `invite-<step>`.
+ * `already-member-asked` is the join that was answered with "Already a
+ * member?" (#5775); a `joined` after it in the same visit is someone who joined
+ * anyway.
+ */
 export const INVITE_FUNNEL_STEPS = [
   "card-viewed",
   "sign-in-started",
   "email-code-sent",
   "email-code-verified",
+  "already-member-asked",
   "joined",
   "join-failed",
   "new-link-asked",

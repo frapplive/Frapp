@@ -5,7 +5,7 @@ import {
   blockListNotice,
 } from "@repo/chat-core/block-copy";
 import { CONTROL_WORDS, type BlockListStatus } from "@repo/validation";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/web/button";
 import { Symbol } from "@repo/ui/web/symbol";
 
 /**
@@ -55,13 +55,12 @@ export function BlockListLine({
               </span>
             ) : (
               <Button
+                label={CONTROL_WORDS.retry}
                 size="small"
                 variant="quiet"
                 onClick={onRetry}
                 pending={isRetrying}
-              >
-                {CONTROL_WORDS.retry}
-              </Button>
+              />
             )
           ) : null}
         </div>

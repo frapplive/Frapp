@@ -9,13 +9,13 @@ import {
 } from "@repo/validation";
 import { ChatCard } from "@repo/ui/web/chat-card";
 import { PLACE_PATHS } from "../shell/pages";
-import { Button } from "../ui/button";
-import { Face } from "../ui/face";
+import { Button } from "@repo/ui/web/button";
+import { Face } from "@repo/ui/web/face";
 import { CardLine, CardTitle } from "../ui/message-card";
 import { Row } from "../ui/row";
 import { scrollWithin } from "../ui/scroll-within";
-import { LinkButton } from "../ui/section-header";
-import { Skeleton, SkeletonRow } from "../ui/states";
+import { LinkButton } from "@repo/ui/web/link-button";
+import { Skeleton, SkeletonRow } from "@repo/ui/web/skeleton";
 import { StatusSymbol } from "@repo/ui/web/word-mark";
 import { Symbol } from "@repo/ui/web/symbol";
 import { errorToast } from "../ui/toast";
@@ -77,9 +77,12 @@ export function RushSignupsCard({
       {card.state === "failed" ? (
         <div className="fr:flex fr:items-center fr:justify-between fr:gap-3 fr:border-t fr:border-line fr:px-control-inset fr:py-2.5">
           <CardLine>{WORDS.cardFailed}</CardLine>
-          <Button size="small" pending={card.retrying} onClick={card.retry}>
-            {WORDS.tryAgain}
-          </Button>
+          <Button
+            label={WORDS.tryAgain}
+            size="small"
+            pending={card.retrying}
+            onClick={card.retry}
+          />
         </div>
       ) : null}
       {card.state === "ready" && card.rows.length > 0 ? (
@@ -107,14 +110,13 @@ export function RushSignupsCard({
                     />
                   ) : row.claim ? (
                     <Button
+                      label={WORDS.claim}
                       size="small"
                       unmet={hold}
                       pending={loading}
-                      aria-label={WORDS.claimFor(row.name)}
+                      says={WORDS.claimFor(row.name)}
                       onClick={row.claim}
-                    >
-                      {WORDS.claim}
-                    </Button>
+                    />
                   ) : null}
                 </>
               }
@@ -124,9 +126,11 @@ export function RushSignupsCard({
       ) : null}
       {more ? (
         <div className="fr:border-t fr:border-line fr:px-control-inset fr:py-2.5">
-          <LinkButton track="rush-signups-card: show all" onClick={more.toggle}>
-            {more.label}
-          </LinkButton>
+          <LinkButton
+            label={more.label}
+            track="rush-signups-card: show all"
+            onClick={more.toggle}
+          />
         </div>
       ) : null}
     </ChatCard>

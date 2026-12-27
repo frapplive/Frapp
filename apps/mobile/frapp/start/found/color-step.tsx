@@ -4,7 +4,7 @@ import { Image } from "expo-image";
 import type { FoundFlow } from "@repo/hooks/use-found-flow";
 import { START_WORDS } from "@repo/validation";
 import { color, radius, size, space } from "@repo/theme/phone";
-import { Button } from "../../ui/button";
+import { Button } from "@repo/ui/phone/button";
 import { pressTag } from "@repo/ui/phone/press-name";
 import { AwayProvider, useAway } from "../away";
 import { Stage } from "../stage";

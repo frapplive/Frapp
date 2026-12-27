@@ -16,7 +16,7 @@ import { color, timing } from "@repo/theme/phone";
 import { AskHost } from "../ui/ask-host";
 import { Bar } from "../ui/bar";
 import { BarHost } from "../ui/bar-host";
-import { useHoldContent } from "../ui/content-ready";
+import { useHoldContent } from "@repo/ui/phone/hold-content";
 import { FrappUi } from "../ui/provider";
 import { Toaster } from "../ui/toast";
 import { AppAhead } from "./app-ahead";

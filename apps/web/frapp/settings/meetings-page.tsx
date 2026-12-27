@@ -9,7 +9,8 @@ import {
 } from "@repo/hooks";
 import { useNetwork } from "@/lib/providers/network-provider";
 import { Group, Row } from "../ui/row";
-import { ErrorCard, SkeletonRow } from "../ui/states";
+import { ErrorCard } from "@repo/ui/web/error-card";
+import { SkeletonRow } from "@repo/ui/web/skeleton";
 import { Switch } from "@repo/ui/web/switch";
 import { Symbol } from "@repo/ui/web/symbol";
 import { tellAs } from "../ui/toast";

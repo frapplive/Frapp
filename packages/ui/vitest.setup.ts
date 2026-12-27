@@ -21,6 +21,12 @@ vi.mock("react-native-svg", () => ({
   ),
 }));
 
+// A field is an element of its name: the web one reads the page around it.
+vi.mock("react-native", async (real) => ({
+  ...(await real<object>()),
+  TextInput: "TextInput",
+}));
+
 // Nothing moves here: a value holds what it was last given, and an animation
 // is where it ends.
 vi.mock("react-native-reanimated", () => ({
@@ -29,13 +35,17 @@ vi.mock("react-native-reanimated", () => ({
     ["FadeIn", "FadeOut"].map((name) => [name, { duration: () => name }]),
   ),
   cancelAnimation: vi.fn(),
-  Easing: { linear: "linear" },
+  Easing: { linear: "linear", bezier: () => "bezier" },
+  interpolate: (at: number, from: number[], to: number[]) =>
+    to[from.indexOf(at)],
   useAnimatedStyle: (styleOf: () => object) => styleOf(),
   useSharedValue: (first: unknown) => {
     let held = first;
     return { get: () => held, set: (next: unknown) => void (held = next) };
   },
+  withDelay: (_: number, value: unknown) => value,
   withRepeat: vi.fn((value: unknown) => value),
+  withSequence: (...values: unknown[]) => values.at(-1),
   withTiming: vi.fn((value: unknown) => value),
 }));
 
@@ -51,8 +61,15 @@ vi.mock("expo-router/react-navigation", () => ({
   NavigationContext: createContext(undefined),
 }));
 
-// What a dialog leaves behind it, out of focus.
-vi.mock("expo-blur", () => ({ BlurView: "BlurView" }));
+// What a dialog leaves behind it, out of focus, and what glass is over.
+vi.mock("expo-blur", () => ({
+  BlurTargetView: "BlurTargetView",
+  BlurView: "BlurView",
+}));
+vi.mock("expo-glass-effect", () => ({
+  GlassView: "GlassView",
+  isLiquidGlassAvailable: () => false,
+}));
 
 // A picture is an element of its name, as on the phone's own suite.
 vi.mock("expo-image", () => ({ Image: "ExpoImage" }));

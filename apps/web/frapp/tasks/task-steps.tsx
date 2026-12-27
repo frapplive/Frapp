@@ -5,8 +5,8 @@ import type { TaskStepsView } from "@repo/hooks/task-steps";
 import { TASK_PAGE_WORDS } from "@repo/hooks/use-task-page";
 import { TaskStep } from "@repo/ui/web/task-card";
 import { TASK_SUBTASK_TITLE_MAX_LENGTH } from "@repo/validation";
-import { IconButton } from "../ui/icon-button";
-import { PaperField } from "../ui/paper-field";
+import { IconButton } from "@repo/ui/web/icon-button";
+import { PaperField } from "@repo/ui/web/paper-field";
 import { BoxPress } from "../ui/task-card";
 
 /**
@@ -46,16 +46,18 @@ export function TaskSteps({
           remove={
             onRemove
               ? (cross) => (
-                  <IconButton
-                    size="small"
-                    track="note-steps: remove"
-                    label={TASK_FORM_LABELS.removeStep(step.title)}
-                    word={TASK_PAGE_WORDS.removeStepWord}
-                    className="fr:-mr-1.5"
-                    onClick={() => onRemove(step)}
-                  >
-                    {cross}
-                  </IconButton>
+                  <div className="fr:-mr-1.5">
+                    <IconButton
+                      size="small"
+                      track="note-steps: remove"
+                      label={TASK_FORM_LABELS.removeStep(step.title)}
+                      word={TASK_PAGE_WORDS.removeStepWord}
+
+                      onClick={() => onRemove(step)}
+                    >
+                      {cross}
+                    </IconButton>
+                  </div>
                 )
               : undefined
           }

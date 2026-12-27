@@ -8,7 +8,7 @@ The rules for icons that the code can't show. `packages/theme/src/symbols.ts`, t
 
 - Never tell a status by an icon's colour alone, because with red-green colour blindness the green, the yellow and the red can look alike. Change the shape too, and give it a word. `StatusSymbol` does both ([`frapp-ui.md` § StatusSymbol](frapp-ui.md#statussymbol)).
 - A star that is on is filled in (`starred`), not only recoloured. Tried as a change of colour alone, it read as the empty star in another colour (2026-11-11).
-- Another company's logo (Google, Apple, Discord) is a trademark. Draw its owner's artwork from `BRAND_MARKS` in its owner's colours, never in a token or the chapter's colour. Apple's has no colour of its own, so it takes the text's, or the button's it sits in.
+- Another company's logo (Google, Apple, Discord) is a trademark. Draw its owner's artwork with `BrandMark` ([`packages/ui/src/brand-mark`](../../../packages/ui/src/brand-mark)), in its owner's colours, never in a token or the chapter's colour. Apple's has no colour of its own, so it takes the text's, or the button's it sits in.
 
 ---
 

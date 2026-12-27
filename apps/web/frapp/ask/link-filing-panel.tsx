@@ -13,11 +13,11 @@ import {
   CONTROL_WORDS,
   LINK_FILING_WORDS,
 } from "@repo/validation";
-import { Button } from "../ui/button";
-import { Checkbox } from "../ui/checkbox";
+import { Button } from "@repo/ui/web/button";
+import { Checkbox } from "@repo/ui/web/checkbox";
 import { cn } from "../ui/cn";
 import { FOCUS_CLASS } from "@repo/ui/web/focus";
-import { IconButton } from "../ui/icon-button";
+import { IconButton } from "@repo/ui/web/icon-button";
 import {
   OPTION_EMPTY_CLASS,
   OPTION_GROUP_CLASS,
@@ -28,7 +28,8 @@ import {
 } from "../ui/picker";
 import { pressAttributes } from "@repo/ui/web/press-name";
 import { Group, RadioGroup, RadioRow } from "../ui/row";
-import { ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
+import { ErrorCard } from "@repo/ui/web/error-card";
+import { Skeleton, SkeletonRow } from "@repo/ui/web/skeleton";
 import { Symbol } from "@repo/ui/web/symbol";
 
 /**
@@ -49,11 +50,9 @@ export function LinkFilingPanel(
 
   if (picker.state === "failed") {
     return (
-      <ErrorCard
-        title={RESOURCES_WORDS.cantLoad}
-        onRetry={picker.retry}
-        className="fr:m-2"
-      />
+      <div className="fr:m-2">
+        <ErrorCard title={RESOURCES_WORDS.cantLoad} onRetry={picker.retry} />
+      </div>
     );
   }
   if (picker.state === "loading") {
@@ -186,6 +185,7 @@ export function LinkFilingPanel(
         ) : null}
         <span className="fr:px-2.5">
           <Button
+            label={LINK_FILING_WORDS.add}
             variant="main"
             size="small"
             track="link-filing: add"
@@ -193,9 +193,7 @@ export function LinkFilingPanel(
             pending={picker.pending}
             aria-describedby={note ? noteId : undefined}
             onClick={picker.submit}
-          >
-            {LINK_FILING_WORDS.add}
-          </Button>
+          />
         </span>
       </div>
     </div>
@@ -224,13 +222,12 @@ function WhoCanSee({
     >
       <div className="fr:flex fr:items-center fr:gap-1">
         <IconButton
+          symbol="back"
           size="small"
           label={CONTROL_WORDS.back}
           track="link-filing: back"
           onClick={onBack}
-        >
-          <Symbol name="back" />
-        </IconButton>
+        />
         <h3 className="fr:m-0 fr:text-label fr:font-bold">
           {ACCESS_WORDS.fileTitle}
         </h3>

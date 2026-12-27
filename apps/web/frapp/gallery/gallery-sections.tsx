@@ -4,13 +4,34 @@ import { useState, type ComponentProps, type ReactNode } from "react";
 import { anyFilterRow, filtersOn } from "@repo/hooks/filter-rows";
 import { moreLabel, STATUS_SYMBOLS } from "@repo/validation";
 import { addingStates } from "@repo/ui/states/adding";
+import { OnHouseProvider } from "@repo/ui/web/stands-on";
+import { buttonStates } from "@repo/ui/states/button";
 import { chipStates } from "@repo/ui/states/chip";
+import { iconButtonStates } from "@repo/ui/states/icon-button";
 import { classCardStates } from "@repo/ui/states/class-card";
 import { codeCardStates } from "@repo/ui/states/code-card";
 import { codeStageStates } from "@repo/ui/states/code-stage";
 import { dayTicketStates, openedDayStates } from "@repo/ui/states/day-ticket";
 import { decisionStates } from "@repo/ui/states/decision";
 import { eventTicketStates } from "@repo/ui/states/event-ticket";
+import { linkButtonStates } from "@repo/ui/states/link-button";
+import { emptyLineStates } from "@repo/ui/states/empty-line";
+import { emptyPlaceStates } from "@repo/ui/states/empty-place";
+import { errorCardStates } from "@repo/ui/states/error-card";
+import {
+  skeletonControlStates,
+  skeletonFaceStates,
+  skeletonHeadingStates,
+  skeletonLineStates,
+  skeletonRowStates,
+  skeletonTicketStates,
+  skeletonWordsStates,
+} from "@repo/ui/states/skeleton";
+import { sectionHeaderStates } from "@repo/ui/states/section-header";
+import { unreadStates } from "@repo/ui/states/unread";
+import { checkboxStates } from "@repo/ui/states/checkbox";
+import { faceStackStates } from "@repo/ui/states/face-stack";
+import { faceStates } from "@repo/ui/states/face";
 import { fileTileStates } from "@repo/ui/states/file-tile";
 import { densityPictureStates } from "@repo/ui/states/density-picture";
 import { kindMarkStates } from "@repo/ui/states/kind-mark";
@@ -80,34 +101,45 @@ import { Tally, TallyTile } from "@repo/ui/web/tally";
 import { Ticket } from "@repo/ui/web/ticket";
 import { Wall, WallDay, WallWeek } from "@repo/ui/web/wall";
 import { AnswerPills } from "../ui/answer-pills";
-import { Button } from "../ui/button";
-import { Checkbox } from "../ui/checkbox";
+import { Button } from "@repo/ui/web/button";
+import { Checkbox, Radio } from "@repo/ui/web/checkbox";
 import { Chip } from "@repo/ui/web/chip";
 import { Emoji, EmojiText } from "@repo/ui/web/emoji";
 import { Dialog } from "../ui/dialog";
-import { Face } from "../ui/face";
+import { Face } from "@repo/ui/web/face";
+import { FaceStack } from "@repo/ui/web/face-stack";
 import { FactRow, Facts } from "../ui/fact-row";
 import { CardLine, CardLink, CardTitle, CardType } from "../ui/message-card";
 import { Glass } from "../ui/glass";
 import { Symbol } from "@repo/ui/web/symbol";
 import { Viewer, ViewerClose } from "../ui/viewer";
 import { CopyButton } from "../ui/copy-button";
-import { IconButton, IconLink } from "../ui/icon-button";
+import { IconButton, IconLink } from "@repo/ui/web/icon-button";
 import { ContextMenu, Menu, MoreMenu, type MenuEntry } from "../ui/menu";
 import { FilterButton, NewButton, PaneHeader } from "../ui/pane-header";
 import { ActiveFilterChips, FilterRowsBody } from "../ui/active-filter-chips";
 import { Popover } from "../ui/popover";
 import { Group, RadioGroup, RadioPicture, RadioRow, Row } from "../ui/row";
-import { LinkButton, SectionHeader } from "../ui/section-header";
+import { SectionHeader } from "@repo/ui/web/section-header";
+import { LinkButton } from "@repo/ui/web/link-button";
+import { UnreadCount, UnreadDot } from "@repo/ui/web/unread";
 import { AddLine, Sortable, type SortableRow } from "../ui/sortable";
 import { Choice, Tabs, ViewSwitch } from "../ui/segments";
+import { EmptyLine } from "@repo/ui/web/empty-line";
+import { EmptyPlace } from "@repo/ui/web/empty-place";
+import { ErrorCard } from "@repo/ui/web/error-card";
 import {
-  EmptyLine,
-  ErrorCard,
   Skeleton,
+  SkeletonClassCards,
+  SkeletonControl,
+  SkeletonFace,
+  SkeletonHeading,
   SkeletonLine,
   SkeletonRow,
-} from "../ui/states";
+  SkeletonTasks,
+  SkeletonTicket,
+  SkeletonWords,
+} from "@repo/ui/web/skeleton";
 import { ProgressBar } from "@repo/ui/web/progress";
 import { lockedStates } from "@repo/ui/states/locked";
 import { wordMarkStates } from "@repo/ui/states/word-mark";
@@ -134,7 +166,6 @@ const noop = () => {};
 
 /** Two failures as the API client reports them, for the error card to read. */
 const NO_ANSWER = Object.assign(new Error("Server error"), { status: 503 });
-const REFUSED = Object.assign(new Error("Forbidden"), { status: 403 });
 
 /** What a sample file's tile says: its letters, or the app's own mark. */
 function tileSays({ says }: ComponentProps<typeof FileTile>) {
@@ -147,66 +178,29 @@ function Buttons() {
   const [pending, setPending] = useState(false);
   return (
     <Samples>
-      <Sample label="main">
-        <Button variant="main">Create event</Button>
-        <Button variant="main" size="small">
-          Confirm
-        </Button>
-      </Sample>
-      <Sample label="accent, what Frapp Intelligence offers to make">
-        <Button variant="accent">Create task</Button>
-        <Button variant="accent" unmet="Name needed">
-          Create task
-        </Button>
-      </Sample>
-      <Sample label="quiet">
-        <Button>Cancel</Button>
-        <Button size="small">Send back</Button>
-      </Sample>
-      <Sample label="stage, what a page asks, side by side">
-        <Button size="stage">Vote again</Button>
-        <Button size="stage" variant="accent">
-          Next person
-        </Button>
-      </Sample>
-      <Sample label="danger, only in the dialog that asked">
-        <Button variant="danger">Delete</Button>
-        <Button variant="danger" size="small">
-          Remove
-        </Button>
-      </Sample>
-      <Sample label="quietDanger">
-        <Button variant="quietDanger" size="small">
-          Discard
-        </Button>
-      </Sample>
+      {Object.entries(buttonStates).map(([state, { props, stands }]) => (
+        <Sample key={state} label={state}>
+          <OnHouseProvider value={stands?.onHouse ?? false}>
+            <Button {...props} />
+          </OnHouseProvider>
+        </Sample>
+      ))}
       <Sample label="pending: press it">
         <Button
+          label="Save"
           variant="main"
           pending={pending}
           onClick={() => {
             setPending(true);
             window.setTimeout(() => setPending(false), 1600);
           }}
-        >
-          Save
-        </Button>
+        />
       </Sample>
-      <Sample label="Greyed main action: hover or focus for the reason">
-        <Button variant="main" unmet="Add a title first">
-          Create event
-        </Button>
-        <Button variant="main" size="small" unmet="Proof link needed">
-          Mark done
-        </Button>
-      </Sample>
-      <Sample label="LinkButton: the lesser way, quiet, and greyed with a reason">
-        <LinkButton>Add people</LinkButton>
-        <LinkButton tone="quiet">Enter a result</LinkButton>
-        <LinkButton tone="quiet" unmet="You're offline">
-          Enter a result
-        </LinkButton>
-      </Sample>
+      {Object.entries(linkButtonStates).map(([state, { props }]) => (
+        <Sample key={state} label={`a link ${state}`}>
+          <LinkButton {...props} />
+        </Sample>
+      ))}
       <Sample label="New button">
         <NewButton thing="event" />
         <NewButton thing="task" size="small" />
@@ -219,31 +213,18 @@ function IconButtons() {
   const [on, setOn] = useState(true);
   return (
     <Samples>
-      <Sample label="base, with its hover word">
-        <IconButton label="Search">
-          <Symbol name="search" />
-        </IconButton>
-        <IconButton label="Notifications">
-          <Symbol name="notifications" />
-        </IconButton>
-        <IconButton label="Close">
-          <Symbol name="close" />
-        </IconButton>
-      </Sample>
-      <Sample label="small">
-        <IconButton size="small" label="Edit">
-          <Symbol name="edit" />
-        </IconButton>
-      </Sample>
+      {Object.entries(iconButtonStates).map(([state, { props, off }]) => (
+        <Sample key={state} label={state}>
+          <IconButton {...props} disabled={off} />
+        </Sample>
+      ))}
       <Sample label="held: press to turn off">
-        <IconButton label="Pinned" aria-pressed={on} onClick={() => setOn(!on)}>
-          <Symbol name="pin" />
-        </IconButton>
-      </Sample>
-      <Sample label="disabled">
-        <IconButton label="Download" disabled>
-          <Symbol name="download" />
-        </IconButton>
+        <IconButton
+          symbol="pin"
+          label="Pinned"
+          aria-pressed={on}
+          onClick={() => setOn(!on)}
+        />
       </Sample>
       <Sample label="CopyButton: copies its value; a check for two seconds">
         <CopyButton
@@ -254,12 +235,11 @@ function IconButtons() {
       </Sample>
       <Sample label="IconLink: a link that saves its file, drawn as an icon button">
         <IconLink
+          symbol="download"
           label="Download"
           href="data:text/plain,Northfield"
           download="northfield.txt"
-        >
-          <Symbol name="download" />
-        </IconLink>
+        />
       </Sample>
     </Samples>
   );
@@ -300,10 +280,9 @@ function Chips() {
         ))}
         {people.length === 0 ? (
           <LinkButton
+            label="Add people"
             onClick={() => setPeople(["Jordan Ellis", "Tess Vaughn"])}
-          >
-            Add people
-          </LinkButton>
+          />
         ) : null}
       </Sample>
     </Samples>
@@ -548,9 +527,7 @@ function MinutesParts() {
 /** The button a colored card has at its corner. */
 function CornerButton() {
   return (
-    <IconButton surface="card" label="Close" onClick={noop}>
-      <Symbol name="close" />
-    </IconButton>
+    <IconButton symbol="close" surface="card" label="Close" onClick={noop} />
   );
 }
 
@@ -594,9 +571,7 @@ function OpenedTasks() {
               }
               menu={
                 drawn.props.menu && (
-                  <IconButton label="Close" onClick={noop}>
-                    <Symbol name="close" />
-                  </IconButton>
+                  <IconButton symbol="close" label="Close" onClick={noop} />
                 )
               }
             >
@@ -945,65 +920,33 @@ function Progress() {
 function Faces() {
   return (
     <Samples>
-      <Sample label="a person: small, base, medium, large">
-        <Face name="Elias Brandt" size="small" tint={PEOPLE[0].tint} />
-        <Face name="Devin Okafor" tint={PEOPLE[1].tint} />
-        <Face name="Sam Whitlock" size="medium" tint={PEOPLE[2].tint} />
-        <Face name="Tess Vaughn" size="large" tint={PEOPLE[3].tint} />
-      </Sample>
-      <Sample label="the six tints">
-        {PEOPLE.map((person) => (
-          <Face
-            key={person.name}
-            name={person.name}
-            size="medium"
-            tint={person.tint}
-          />
-        ))}
-      </Sample>
-      <Sample label="a thing or a place">
-        <Face name="Minutes" shape="thing" size="medium">
-          <Symbol name="folder" />
-        </Face>
-        <Face name="Bylaws" shape="thing" size="medium">
-          <Symbol name="document" />
-        </Face>
-        <Face name="announcements" shape="thing" size="medium">
-          <Symbol name="channel" />
-        </Face>
-      </Sample>
-      <Sample label="away: the fill fades, the letters stay readable, the word is read out">
-        <Face name="Maya Kim" size="medium" tint={PEOPLE[5].tint} away="Idle" />
-        <Face
-          name="Tess Vaughn"
-          size="medium"
-          tint={PEOPLE[1].tint}
-          away="Offline"
-        />
-        <Face name="Elias Brandt" size="medium" away="Do Not Disturb" />
-      </Sample>
-      <Sample label="not loaded yet">
-        <Face name={null} size="medium" />
-        <Face name={null} size="medium" shape="thing" />
-      </Sample>
-      <Sample label="a notification: the kind's badge on a face, a notice as a round tile">
-        <Face name="Maya Kim" size="medium" tint={PEOPLE[5].tint} badge="@" />
+      {Object.entries(faceStates).map(([state, { props }]) => (
+        <Sample key={state} label={state}>
+          <Face {...props} />
+        </Sample>
+      ))}
+      <Sample label="a notification's kind, as a symbol">
         <Face
           name="Tess Vaughn"
           size="medium"
           tint={PEOPLE[1].tint}
           badge={<Symbol name="messages" size="badge" />}
         />
-        <Face
-          name="Sam Whitlock"
-          size="medium"
-          tint={PEOPLE[2].tint}
-          badge={<Symbol name="announcement" size="badge" />}
-        />
-        <Face name="Chapter" shape="notice" size="medium">
-          <Symbol name="calendar" />
-        </Face>
       </Sample>
+      {Object.entries(faceStackStates).map(([state, stack]) => (
+        <Sample key={state} label={state}>
+          <FaceStack {...stack}>
+            {PEOPLE.slice(0, 3).map((person) => (
+              <Face
+                key={person.name}
+                name={person.name}
+                size="small"
+                tint={person.tint}
+              />
+            ))}
+          </FaceStack>
+        </Sample>
+      ))}
     </Samples>
   );
 }
@@ -1055,10 +998,13 @@ function useFileMenu(): {
       line="It leaves Resources for everyone in Northfield."
       actions={
         <>
-          <Button size="small" onClick={() => setDeleting(null)}>
-            Cancel
-          </Button>
           <Button
+            label="Cancel"
+            size="small"
+            onClick={() => setDeleting(null)}
+          />
+          <Button
+            label="Delete"
             size="small"
             variant="danger"
             onClick={() => {
@@ -1068,9 +1014,7 @@ function useFileMenu(): {
                 action: { label: "Undo", onAction: noop },
               });
             }}
-          >
-            Delete
-          </Button>
+          />
         </>
       }
     />
@@ -1134,9 +1078,12 @@ function Rows() {
                 <Row
                   size="compact"
                   lead={
-                    <Face name={name} shape="thing" size="base">
-                      <Symbol name="document" />
-                    </Face>
+                    <Face
+                      name={name}
+                      shape="thing"
+                      size="base"
+                      symbol="document"
+                    />
                   }
                   title={name}
                   onOpen={noop}
@@ -1347,11 +1294,24 @@ function SectionHeaders() {
   const [folded, setFolded] = useState(false);
   return (
     <div className="fr:flex fr:flex-col fr:gap-5">
+      {Object.entries(sectionHeaderStates).map(([state, { props }]) => (
+        <Sample key={state} stack label={state}>
+          <SectionHeader {...props} />
+        </Sample>
+      ))}
+      {Object.entries(unreadStates).map(([state, { props }]) => (
+        <Sample key={state} label={`unread: ${state}`}>
+          <UnreadCount {...props} />
+        </Sample>
+      ))}
+      <Sample label="something unread">
+        <UnreadDot />
+      </Sample>
       <Sample stack label="a title, a count, one action">
         <SectionHeader
           title="People"
           count="4 people · 1 done · 2 waiting on you"
-          action={<LinkButton>Add people</LinkButton>}
+          action={<LinkButton label="Add people" />}
         />
       </Sample>
       <Sample stack label="folding: press the title">
@@ -1503,7 +1463,7 @@ function Switches() {
             {
               value: "about",
               label: "About",
-              content: <EmptyLine>Sophomore from Rochester.</EmptyLine>,
+              content: <EmptyLine line="Sophomore from Rochester." />,
             },
             {
               value: "points",
@@ -1534,7 +1494,7 @@ function Switches() {
             {
               value: "hours",
               label: "Hours",
-              content: <EmptyLine>No service logged yet.</EmptyLine>,
+              content: <EmptyLine line="No service logged yet." />,
             },
           ]}
         />
@@ -1549,12 +1509,12 @@ function Switches() {
             {
               value: "yes",
               label: "Yes 2",
-              content: <EmptyLine>Tess Vaughn, Jordan Ellis</EmptyLine>,
+              content: <EmptyLine line="Tess Vaughn, Jordan Ellis" />,
             },
             {
               value: "no",
               label: "No 1",
-              content: <EmptyLine>Maya Kim</EmptyLine>,
+              content: <EmptyLine line="Maya Kim" />,
             },
           ]}
         />
@@ -1613,7 +1573,7 @@ function Menus() {
           label="Sort and more"
           entries={sortEntries}
           align="start"
-          trigger={<Button size="small">Sorted by name</Button>}
+          trigger={<Button label="Sorted by name" size="small" />}
         />
       </Sample>
       <Sample label="ContextMenu: right click the row for the same list">
@@ -1626,9 +1586,7 @@ function Menus() {
               <Row
                 size="compact"
                 lead={
-                  <Face name="Spring budget" shape="thing">
-                    <Symbol name="document" />
-                  </Face>
+                  <Face name="Spring budget" shape="thing" symbol="document" />
                 }
                 title="Spring budget"
                 onOpen={noop}
@@ -1646,15 +1604,15 @@ function Viewers() {
   return (
     <Samples>
       <Sample label="Viewer: one thing opened large over the whole window. Escape, the close or a press anywhere off it closes it; photos open in MediaViewer, built on it.">
-        <Button size="small" onClick={() => setOpen(true)}>
-          Open a viewer
-        </Button>
+        <Button
+          label="Open a viewer"
+          size="small"
+          onClick={() => setOpen(true)}
+        />
         <Viewer open={open} onClose={() => setOpen(false)} label="A photo">
           <div className="fr:flex fr:shrink-0 fr:justify-end fr:pt-3.5 fr:pr-3.5">
             <ViewerClose asChild>
-              <IconButton label="Close">
-                <Symbol name="close" />
-              </IconButton>
+              <IconButton symbol="close" label="Close" />
             </ViewerClose>
           </div>
           <div className="fr:flex fr:min-h-0 fr:flex-1 fr:items-center fr:justify-center fr:text-label fr:text-text-muted">
@@ -1673,9 +1631,11 @@ function Dialogs() {
   return (
     <Samples>
       <Sample label="a short question">
-        <Button size="small" onClick={() => setAsk(true)}>
-          Change which events?
-        </Button>
+        <Button
+          label="Change which events?"
+          size="small"
+          onClick={() => setAsk(true)}
+        />
         <Dialog
           open={ask}
           onOpenChange={setAsk}
@@ -1683,20 +1643,27 @@ function Dialogs() {
           line="Chapter repeats every Sunday."
           actions={
             <>
-              <Button size="small" onClick={() => setAsk(false)}>
-                Cancel
-              </Button>
-              <Button size="small" variant="main" onClick={() => setAsk(false)}>
-                Save
-              </Button>
+              <Button
+                label="Cancel"
+                size="small"
+                onClick={() => setAsk(false)}
+              />
+              <Button
+                label="Save"
+                size="small"
+                variant="main"
+                onClick={() => setAsk(false)}
+              />
             </>
           }
         />
       </Sample>
       <Sample label="confirming something that destroys">
-        <Button size="small" onClick={() => setRemove(true)}>
-          Delete this message?
-        </Button>
+        <Button
+          label="Delete this message?"
+          size="small"
+          onClick={() => setRemove(true)}
+        />
         <Dialog
           open={remove}
           onOpenChange={setRemove}
@@ -1704,10 +1671,13 @@ function Dialogs() {
           line="It disappears for everyone in # cabinet."
           actions={
             <>
-              <Button size="small" onClick={() => setRemove(false)}>
-                Cancel
-              </Button>
               <Button
+                label="Cancel"
+                size="small"
+                onClick={() => setRemove(false)}
+              />
+              <Button
+                label="Delete"
                 size="small"
                 variant="danger"
                 onClick={() => {
@@ -1717,17 +1687,17 @@ function Dialogs() {
                     action: { label: "Undo", onAction: noop },
                   });
                 }}
-              >
-                Delete
-              </Button>
+              />
             </>
           }
         />
       </Sample>
       <Sample label="a title long enough to wrap">
-        <Button size="small" onClick={() => setMember(true)}>
-          Remove Sam Example?
-        </Button>
+        <Button
+          label="Remove Sam Example?"
+          size="small"
+          onClick={() => setMember(true)}
+        />
         <Dialog
           open={member}
           onOpenChange={setMember}
@@ -1735,16 +1705,17 @@ function Dialogs() {
           line="They lose their roles and their place in every channel."
           actions={
             <>
-              <Button size="small" onClick={() => setMember(false)}>
-                Keep them
-              </Button>
               <Button
+                label="Keep them"
+                size="small"
+                onClick={() => setMember(false)}
+              />
+              <Button
+                label="Remove"
                 size="small"
                 variant="danger"
                 onClick={() => setMember(false)}
-              >
-                Remove
-              </Button>
+              />
             </>
           }
         />
@@ -1759,7 +1730,7 @@ function Popovers() {
       <Sample label="Popover: a small panel under its button">
         <Popover
           label="Repeats"
-          trigger={<Button size="small">Every week on Sunday</Button>}
+          trigger={<Button label="Every week on Sunday" size="small" />}
         >
           <div className="fr:flex fr:flex-wrap fr:gap-2">
             {[
@@ -1852,23 +1823,34 @@ function States() {
   const [retrying, setRetrying] = useState(false);
   return (
     <div className="fr:flex fr:flex-col fr:gap-5">
-      <Sample
-        stack
-        label="Empty line: one line where the rows would be, with the first action"
-      >
+      {Object.entries(emptyPlaceStates).map(([state, { props }]) => (
+        <Sample key={state} stack label={state}>
+          <Group>
+            <EmptyPlace {...props} />
+          </Group>
+        </Sample>
+      ))}
+      <Sample stack label="a line, with the first action">
         <Group>
-          <EmptyLine action={<LinkButton>Give a task</LinkButton>}>
-            No tasks yet.
-          </EmptyLine>
+          <EmptyLine
+            line="No tasks yet."
+            action={<LinkButton label="Give a task" />}
+          />
         </Group>
       </Sample>
-      <Sample stack label="Empty line: a search that matched nothing">
-        <EmptyLine>Nothing for &quot;banquet&quot;</EmptyLine>
-      </Sample>
-      <Sample
-        stack
-        label="Error card: a failure that trying again can fix. The line is the failure's own shared words; the retry dims in place (press it)."
-      >
+      {Object.entries(emptyLineStates).map(([state, { props }]) => (
+        <Sample key={state} stack label={`a line: ${state}`}>
+          <Group>
+            <EmptyLine {...props} />
+          </Group>
+        </Sample>
+      ))}
+      {Object.entries(errorCardStates).map(([state, { props }]) => (
+        <Sample key={state} stack label={state}>
+          <ErrorCard {...props} />
+        </Sample>
+      ))}
+      <Sample stack label="its retry dims in place: press it">
         <ErrorCard
           title="The directory didn't load"
           error={NO_ANSWER}
@@ -1879,50 +1861,43 @@ function States() {
           }}
         />
       </Sample>
-      <Sample
-        stack
-        label="Error card: a refusal. No retry is offered, because it would be refused again."
-      >
-        <ErrorCard
-          title="Recruitment didn't load"
-          error={REFUSED}
-          onRetry={noop}
-        />
-      </Sample>
-      <Sample stack label="Error card: a screen's better words">
-        <ErrorCard
-          title="Google Drive stopped syncing"
-          body="Northfield's link to Google expired on Tuesday."
-        />
-      </Sample>
-      <Sample stack label="Skeleton: the loaded shape, here a directory's rows">
+      <Sample stack label="rows that are loading">
         <Skeleton label="Loading the directory">
           <Group>
-            <SkeletonRow width="medium" />
-            <SkeletonRow width="long" />
-            <SkeletonRow width="short" />
+            {Object.entries(skeletonRowStates).map(([state, { props }]) => (
+              <SkeletonRow key={state} {...props} />
+            ))}
+            <SkeletonRow lead="thing" size="compact" width="long" />
           </Group>
         </Skeleton>
       </Sample>
-      <Sample
-        stack
-        label="Skeleton: lines of text that are loading, by SkeletonLine"
-      >
+      <Sample stack label="and what else can be">
         <Skeleton
-          label="Loading the description"
+          label="Loading a page"
           className="fr:flex fr:flex-col fr:gap-2.5"
         >
-          <SkeletonLine width="full" />
-          <SkeletonLine width="long" />
-          <SkeletonLine width="short" size="meta" />
-        </Skeleton>
-      </Sample>
-      <Sample stack label="Skeleton: compact rows with a thing's face">
-        <Skeleton label="Loading documents">
-          <Group>
-            <SkeletonRow lead="thing" size="compact" width="long" />
-            <SkeletonRow lead="thing" size="compact" width="medium" />
-          </Group>
+          {Object.entries(skeletonHeadingStates).map(([state, { props }]) => (
+            <SkeletonHeading key={state} {...props} />
+          ))}
+          {Object.entries(skeletonLineStates).map(([state, { props }]) => (
+            <SkeletonLine key={state} {...props} />
+          ))}
+          {Object.entries(skeletonWordsStates).map(([state, { props }]) => (
+            <SkeletonWords key={state} {...props} />
+          ))}
+          <div className="fr:flex fr:items-center fr:gap-2.5">
+            {Object.entries(skeletonFaceStates).map(([state, { props }]) => (
+              <SkeletonFace key={state} {...props} />
+            ))}
+          </div>
+          {Object.entries(skeletonControlStates).map(([state, { props }]) => (
+            <SkeletonControl key={state} {...props} />
+          ))}
+          {Object.entries(skeletonTicketStates).map(([state, { props }]) => (
+            <SkeletonTicket key={state} {...props} />
+          ))}
+          <SkeletonTasks />
+          <SkeletonClassCards />
         </Skeleton>
       </Sample>
     </div>
@@ -1933,12 +1908,15 @@ function Toasts() {
   return (
     <Samples>
       <Sample label="a line">
-        <Button size="small" onClick={() => toast({ line: "Link copied" })}>
-          Copy link
-        </Button>
+        <Button
+          label="Copy link"
+          size="small"
+          onClick={() => toast({ line: "Link copied" })}
+        />
       </Sample>
       <Sample label="a line with Undo">
         <Button
+          label="Move"
           size="small"
           onClick={() =>
             toast({
@@ -1949,12 +1927,11 @@ function Toasts() {
               },
             })
           }
-        >
-          Move
-        </Button>
+        />
       </Sample>
       <Sample label="an error that can be tried again">
         <Button
+          label="Forward"
           size="small"
           onClick={() =>
             errorToast({
@@ -1962,21 +1939,18 @@ function Toasts() {
               retry: () => toast({ line: "Forwarded" }),
             })
           }
-        >
-          Forward
-        </Button>
+        />
       </Sample>
       <Sample label="an error that can't">
         <Button
+          label="Forward a deleted message"
           size="small"
           onClick={() =>
             errorToast({
               line: "Couldn't forward. That message was deleted.",
             })
           }
-        >
-          Forward a deleted message
-        </Button>
+        />
       </Sample>
     </Samples>
   );
@@ -2004,6 +1978,7 @@ function UnsavedGuard() {
           ]}
         />
         <Button
+          label="Cancel"
           size="small"
           onClick={() =>
             guard.attempt(() => {
@@ -2013,26 +1988,24 @@ function UnsavedGuard() {
               });
             })
           }
-        >
-          Cancel
-        </Button>
+        />
         <Button
+          label="Save"
           size="small"
           variant="main"
           unmet={changed ? null : "Nothing has changed"}
           onClick={() => setMajor("cs")}
-        >
-          Save
-        </Button>
+        />
         {guard.dialog}
       </Sample>
       <Sample label="the mark on a form that opened with a kept draft">
         {restored ? (
           <DraftRestored onDiscard={() => setRestored(false)} />
         ) : (
-          <LinkButton onClick={() => setRestored(true)}>
-            Show the mark again
-          </LinkButton>
+          <LinkButton
+            label="Show the mark again"
+            onClick={() => setRestored(true)}
+          />
         )}
       </Sample>
     </Samples>
@@ -2095,7 +2068,7 @@ function Headers() {
           <PaneHeader
             title="Wash the kitchen rags"
             back={{ to: "Calendar", onBack: noop }}
-            action={<Button>Edit</Button>}
+            action={<Button label="Edit" />}
             more={more}
             onClose={noop}
           />
@@ -2203,24 +2176,36 @@ function Contrast() {
 }
 
 function Checkboxes() {
-  const [agreed, setAgreed] = useState(false);
-  const [reminded, setReminded] = useState(true);
+  const [ticked, setTicked] = useState(true);
+  const [answer, setAnswer] = useState("Yes");
   return (
     <Samples>
-      <Sample label="Checkbox, empty: a ring">
-        <Checkbox checked={agreed} onCheckedChange={setAgreed}>
-          I agree to the Terms of Service and the Privacy Policy
-        </Checkbox>
-      </Sample>
-      <Sample label="Checkbox, ticked: the main button's white, never the chapter's colour">
-        <Checkbox checked={reminded} onCheckedChange={setReminded}>
+      {Object.entries(checkboxStates).map(([state, box]) => (
+        <Sample key={state} label={state}>
+          <Checkbox {...box} onCheckedChange={noop}>
+            Required by your chapter
+          </Checkbox>
+        </Sample>
+      ))}
+      <Sample label="to press">
+        <Checkbox checked={ticked} onCheckedChange={setTicked}>
           Remind me the day before
         </Checkbox>
       </Sample>
-      <Sample label="Checkbox that can't be changed">
-        <Checkbox checked disabled onCheckedChange={noop}>
-          Required by your chapter
-        </Checkbox>
+      <Sample label="one of a few">
+        <div role="radiogroup" aria-label="Going">
+          {["Yes", "No"].map((words) => (
+            <Radio
+              key={words}
+              track="Gallery radio"
+              name="gallery-going"
+              checked={answer === words}
+              onPick={() => setAnswer(words)}
+            >
+              {words}
+            </Radio>
+          ))}
+        </div>
       </Sample>
     </Samples>
   );
@@ -2286,7 +2271,7 @@ export const GALLERY_SECTIONS: readonly GallerySection[] = [
   { name: "Dialog", body: <Dialogs /> },
   { name: "Viewer", body: <Viewers /> },
   { name: "Popover and Filter button", body: <Popovers /> },
-  { name: "Checkbox", body: <Checkboxes /> },
+  { name: "Checkbox and Radio", body: <Checkboxes /> },
   { name: "Switch", body: <OnOffSwitches /> },
   { name: "Chip", body: <Chips /> },
   { name: "Emoji", body: <Emojis /> },
@@ -2311,7 +2296,7 @@ export const GALLERY_SECTIONS: readonly GallerySection[] = [
   { name: "Status symbol", body: <StatusSymbols /> },
   { name: "Progress", body: <Progress /> },
   { name: "Face", body: <Faces /> },
-  { name: "Empty line, Error card and Skeleton", body: <States /> },
+  { name: "Empty places, Error cards and Skeletons", body: <States /> },
   { name: "Toast", body: <Toasts /> },
   { name: "Unsaved-changes guard", body: <UnsavedGuard /> },
   { name: "Contrast", body: <Contrast /> },

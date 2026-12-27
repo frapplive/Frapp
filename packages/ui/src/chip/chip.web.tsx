@@ -22,11 +22,11 @@ const PRESS_CLASS = `${PLACE_CLASS} fr:cursor-pointer fr:transition-colors ${FOC
  * and the box takes nothing meant for the next chip's cross or the field
  * after it.
  */
-const REMOVE_CLASS = `fr:cursor-pointer fr:text-text-muted fr:transition-colors fr:hover:bg-fill-active fr:hover:text-text fr:before:size-control-small ${REACH_CLASS} ${FOCUS_CLASS}`;
+const REMOVE_CLASS = `fr:cursor-pointer fr:transition-colors fr:before:size-control-small ${REACH_CLASS} ${FOCUS_CLASS}`;
 
 export function Chip(props: ChipProps) {
   const { about, label, count, lead, onPress, pressed, offer, track } = props;
-  const { presses, frame } = chipPicks(props);
+  const { presses, frame, live } = chipPicks(props);
   const paint = chipTint(props);
   // Read as separate words: the gap alone draws the space.
   const said = (
@@ -59,13 +59,7 @@ export function Chip(props: ChipProps) {
             ? (event) => goThenKeepFocus(event.currentTarget, onPress)
             : onPress
         }
-        className={uiClass(
-          "frame",
-          frame,
-          pressed
-            ? PRESS_CLASS
-            : `${PRESS_CLASS} fr:hover:bg-fill-control-hover`,
-        )}
+        className={uiClass("frame", { ...frame, ...live }, PRESS_CLASS)}
       >
         {said}
         {offer ? (
@@ -87,7 +81,7 @@ export function Chip(props: ChipProps) {
           type="button"
           aria-label={removeLabel}
           onClick={(event) => goThenKeepFocus(event.currentTarget, onRemove)}
-          className={uiClass("remove", {}, REMOVE_CLASS)}
+          className={uiClass("remove", live, REMOVE_CLASS)}
         >
           <Symbol name="close" size="small" />
         </button>

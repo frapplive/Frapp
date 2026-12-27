@@ -26,16 +26,17 @@ import {
 } from "@repo/validation";
 import { KindBar } from "@repo/ui/web/kind-mark";
 import { useNetwork } from "@/lib/providers/network-provider";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/web/button";
 import { Dialog } from "../ui/dialog";
-import { EmptyPlace } from "../ui/empty-place";
-import { Field, TextField } from "../ui/field";
-import { IconButton } from "../ui/icon-button";
+import { EmptyPlace } from "@repo/ui/web/empty-place";
+import { Field, TextField } from "@repo/ui/web/field";
+import { IconButton } from "@repo/ui/web/icon-button";
 import { MoreMenu } from "../ui/menu";
 import { Picker } from "../ui/picker";
 import { Group, Row } from "../ui/row";
 import { AddLine, Sortable } from "../ui/sortable";
-import { ErrorCard, SkeletonRow } from "../ui/states";
+import { ErrorCard } from "@repo/ui/web/error-card";
+import { SkeletonRow } from "@repo/ui/web/skeleton";
 import { Switch } from "@repo/ui/web/switch";
 import { Symbol } from "@repo/ui/web/symbol";
 import { tellAs } from "../ui/toast";
@@ -93,12 +94,11 @@ export function StagesView() {
       {stages.access.manage ? (
         <div>
           <Button
+            label={WORDS.stages.newStage}
+            symbol="plus"
             onClick={() => setAdding(true)}
             unmet={isOffline ? OFFLINE_WORD : undefined}
-          >
-            <Symbol name="plus" size="small" />
-            {WORDS.stages.newStage}
-          </Button>
+          />
         </div>
       ) : (
         <ReadOnlyLine why={WORDS.cantChange} />
@@ -113,13 +113,12 @@ export function StagesView() {
           trailing: manage ? (
             <span className="fr:inline-flex fr:items-center fr:gap-2">
               <IconButton
+                symbol="edit"
                 track="recruitment-lists: rename stage label"
                 size="small"
                 label={renameStageLabel(draft.label)}
                 onClick={() => setRenaming(draft)}
-              >
-                <Symbol name="edit" />
-              </IconButton>
+              />
               <Switch
                 track="recruitment-lists: show"
                 label={WORDS.stages.show(draft.label)}
@@ -270,17 +269,18 @@ export function TagsView() {
         line={WORDS.tags.deleteBody}
         actions={
           <>
-            <Button variant="quiet" onClick={() => setDeleting(null)}>
-              {CONTROL_WORDS.cancel}
-            </Button>
             <Button
+              label={CONTROL_WORDS.cancel}
+              variant="quiet"
+              onClick={() => setDeleting(null)}
+            />
+            <Button
+              label={WORDS.tags.deleteAction}
               variant="danger"
               pending={tags.pending}
               unmet={isOffline ? OFFLINE_WORD : null}
               onClick={confirmDelete}
-            >
-              {WORDS.tags.deleteAction}
-            </Button>
+            />
           </>
         }
       />
@@ -351,16 +351,17 @@ function NameForm({
       </Field>
       {children}
       <div className="fr:flex fr:items-center fr:justify-end fr:gap-2">
-        <Button variant="quiet" onClick={onClose}>
-          {CONTROL_WORDS.cancel}
-        </Button>
         <Button
+          label={CONTROL_WORDS.cancel}
+          variant="quiet"
+          onClick={onClose}
+        />
+        <Button
+          label={WORDS.save}
           type="submit"
           variant="main"
           unmet={trimmed ? null : WORDS.nameMissing}
-        >
-          {WORDS.save}
-        </Button>
+        />
       </div>
     </form>
   );

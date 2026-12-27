@@ -8,8 +8,10 @@
   ],
   "exports": {
     "./ui.css": "./src/ui.css",
+    "./control-size": "./src/control-size/control-size.ts",
     "./web/*": "./src/*/*.web.tsx",
     "./states/*": "./src/*/*.states.ts",
+    "./looks/*": "./src/*/*.look.ts",
     "./phone/*": "./src/*/*.phone.tsx"
   },
   "scripts": {
@@ -22,6 +24,7 @@
   "dependencies": {
     "@radix-ui/react-tooltip": "^1.5.1",
     "@repo/chat-core": "*",
+    "@repo/hooks": "*",
     "@repo/observability": "*",
     "@repo/theme": "*",
     "@repo/validation": "*",
@@ -29,6 +32,7 @@
   },
   "peerDependencies": {
     "expo-blur": "*",
+    "expo-glass-effect": "*",
     "expo-haptics": "*",
     "expo-image": "*",
     "expo-router": "*",
@@ -39,6 +43,9 @@
   },
   "peerDependenciesMeta": {
     "expo-blur": {
+      "optional": true
+    },
+    "expo-glass-effect": {
       "optional": true
     },
     "expo-haptics": {

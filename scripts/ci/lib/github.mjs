@@ -173,3 +173,10 @@ export function ghCaller({ token, fetchImpl = fetch }) {
     return res.data;
   };
 }
+
+/** A workflow's 50 newest runs, newest first. `gh` is a `ghCaller`, `workflow` a file name like `promote.yml`. */
+export async function listRuns({ gh, repo, workflow }) {
+  const data = await gh("GET", `/repos/${repo}/actions/workflows/${workflow}/runs?per_page=50`);
+  if (!Array.isArray(data?.workflow_runs)) throw new Error(`GitHub's list of ${workflow} runs has no workflow_runs.`);
+  return data.workflow_runs;
+}

@@ -10,9 +10,10 @@ import {
   type RushCompareProps,
 } from "@repo/hooks/rush-duplicate";
 import { replaceAddress } from "@/lib/address/address";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/web/button";
 import { Dialog, DialogCancel } from "../ui/dialog";
-import { ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
+import { ErrorCard } from "@repo/ui/web/error-card";
+import { Skeleton, SkeletonRow } from "@repo/ui/web/skeleton";
 import { PressedTask } from "../ui/task-card";
 import { CompareTable } from "./compare-table";
 import { failed } from "./failed";
@@ -130,19 +131,17 @@ function CompareDialog(props: RushCompareProps) {
             </span>
             <DialogCancel />
             <Button
+              label={WORDS.differentPeople}
               pending={compare.different.pending}
               onClick={compare.different.run}
-            >
-              {WORDS.differentPeople}
-            </Button>
+            />
             <Button
+              label={WORDS.merge}
               variant="main"
               unmet={compare.merge.unmet}
               pending={compare.merge.pending}
               onClick={compare.merge.run}
-            >
-              {WORDS.merge}
-            </Button>
+            />
           </>
         )
       }

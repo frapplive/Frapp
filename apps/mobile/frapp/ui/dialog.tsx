@@ -6,7 +6,7 @@ import { BAR_TALL } from "./bar-foot";
 import { BarGrown, BarPull } from "./bar-grown";
 import { useBarTab } from "./bar-host";
 import { BarRow } from "./bar-row";
-import { EdgeTaken } from "./edge";
+import { EdgeTaken } from "@repo/ui/phone/edge";
 
 type DialogProps = {
   open: boolean;

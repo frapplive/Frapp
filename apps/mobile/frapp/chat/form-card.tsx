@@ -17,7 +17,7 @@ import { useOwnFormResponse } from "@repo/hooks/own-form-response";
 import { ChatCard } from "@repo/ui/phone/chat-card";
 import { formPath } from "../shell/places";
 import { color, space } from "@repo/theme/phone";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/phone/button";
 import { emojiText } from "@repo/ui/phone/emoji";
 import { CardLine, CardTitle, CardType } from "../ui/message-card";
 import { Symbol } from "@repo/ui/phone/symbol";

@@ -25,14 +25,17 @@ import { CouncilAnswerSheet } from "../council/council-answer-sheet";
 import { CouncilAskDialog } from "../council/council-ask-dialog";
 import { ReadNotices } from "../shell/read-notices";
 import { space, timing } from "@repo/theme/phone";
-import { Button, IconButton } from "../ui/button";
+import { Button } from "@repo/ui/phone/button";
+import { IconButton } from "@repo/ui/phone/icon-button";
 import { Dialog } from "../ui/dialog";
-import { TextField } from "../ui/field";
+import { TextField } from "@repo/ui/phone/field";
 import { ViewOnly } from "@repo/ui/phone/locked";
 import { Group, Row } from "../ui/row";
-import { SectionHeader } from "../ui/section-header";
+import { SectionHeader } from "@repo/ui/phone/section-header";
 import { Sheet } from "../ui/sheet";
-import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
+import { EmptyLine } from "@repo/ui/phone/empty-line";
+import { ErrorCard } from "@repo/ui/phone/error-card";
+import { Skeleton, SkeletonRow } from "@repo/ui/phone/skeleton";
 import { tellAs, tellNoticeAs } from "../ui/toast";
 import { CouncilMatches } from "./council-matches";
 
@@ -266,7 +269,7 @@ function CouncilRow({
       <Button
         size="small"
         label={COPY.askToJoin}
-        accessibilityLabel={`${COPY.askToJoin}: ${name}`}
+        says={`${COPY.askToJoin}: ${name}`}
         pending={busy}
         unmet={unmet}
         onPress={onAsk}
@@ -277,7 +280,7 @@ function CouncilRow({
       <Button
         size="small"
         label={COPY.cancelRequest}
-        accessibilityLabel={`${COPY.cancelRequest}: ${name}`}
+        says={`${COPY.cancelRequest}: ${name}`}
         pending={busy}
         unmet={unmet}
         onPress={onCancel}
@@ -289,7 +292,7 @@ function CouncilRow({
         size="small"
         variant="main"
         label={COPY.answerInvite}
-        accessibilityLabel={`${COPY.answerInvite}: ${name}`}
+        says={`${COPY.answerInvite}: ${name}`}
         pending={busy}
         unmet={unmet}
         onPress={onAnswer}

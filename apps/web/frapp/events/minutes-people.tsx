@@ -9,9 +9,9 @@ import {
   MINUTES_PERSON_STATUS,
 } from "@repo/validation";
 import { CutSection } from "../minutes/cut-section";
-import { Face } from "../ui/face";
+import { Face } from "@repo/ui/web/face";
 import { Group, Row } from "../ui/row";
-import { EmptyLine } from "../ui/states";
+import { EmptyLine } from "@repo/ui/web/empty-line";
 import { StatusSymbol } from "@repo/ui/web/word-mark";
 
 /**
@@ -25,7 +25,7 @@ export function MinutesPeople({ people }: { people: People }) {
   return (
     <>
       {people.missed.length + people.came.length === 0 ? (
-        <EmptyLine>{MINUTES_PAGE_COPY.people.nobody}</EmptyLine>
+        <EmptyLine line={MINUTES_PAGE_COPY.people.nobody} />
       ) : null}
       {minutesPeopleSections(people).map(({ key, title, rows }) =>
         rows.length > 0 ? (

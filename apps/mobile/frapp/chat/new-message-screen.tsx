@@ -26,12 +26,14 @@ import { KeyboardAvoidingArea } from "@/lib/keyboard";
 import { channelPath } from "../shell/places";
 import { scrollbar, size, space } from "@repo/theme/phone";
 import { Chip } from "@repo/ui/phone/chip";
-import { ToField } from "../ui/to-field";
-import { Face } from "../ui/face";
+import { ToField } from "@repo/ui/phone/to-field";
+import { Face } from "@repo/ui/phone/face";
 import { Header } from "../ui/header";
 import { Group, Row } from "../ui/row";
-import { LinkButton, SectionHeader } from "../ui/section-header";
-import { EmptyLine, Skeleton, SkeletonRow } from "../ui/states";
+import { SectionHeader } from "@repo/ui/phone/section-header";
+import { LinkButton } from "@repo/ui/phone/link-button";
+import { EmptyLine } from "@repo/ui/phone/empty-line";
+import { Skeleton, SkeletonRow } from "@repo/ui/phone/skeleton";
 import { errorToast } from "../ui/toast";
 import { Composer } from "./composer";
 import {

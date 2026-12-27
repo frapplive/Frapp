@@ -21,14 +21,14 @@ import { useLatestTrack } from "@/lib/use-latest-track";
 import { useAway, type Reporting } from "../shell/away-host";
 import { channelPath, threadPath } from "../shell/places";
 import { color, radius, size, space, text } from "@repo/theme/phone";
-import { IconButton } from "../ui/button";
+import { IconButton } from "@repo/ui/phone/icon-button";
 import { emojiText } from "@repo/ui/phone/emoji";
 import { LongPress } from "../ui/menu";
 import { pressTag } from "@repo/ui/phone/press-name";
 import { Row } from "../ui/row";
-import { SkeletonLine } from "../ui/states";
+import { SkeletonLine } from "@repo/ui/phone/skeleton";
 import { Symbol, type SymbolName } from "@repo/ui/phone/symbol";
-import { UnreadCount } from "../ui/unread-marks";
+import { UnreadCount } from "@repo/ui/phone/unread";
 
 const ROW_SYMBOL: Record<AwayRow["kind"], SymbolName> = {
   mention: "mention",

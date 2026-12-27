@@ -33,7 +33,7 @@ import { cn } from "../ui/cn";
 import { useElementWidth } from "../ui/element-width";
 import { Pane, PaneBody } from "../ui/pane";
 import { NewButton, PaneHeader } from "../ui/pane-header";
-import { ErrorCard } from "../ui/states";
+import { ErrorCard } from "@repo/ui/web/error-card";
 import { DayBars } from "./calendar-bars";
 import { CalendarDays, WaitingOnYou } from "./calendar-days";
 import { useCalendarMoves } from "./calendar-moves";

@@ -16,20 +16,23 @@ import { Text } from "react-native";
 import { size, space } from "@repo/theme/phone";
 import { flatStyle } from "@/test/flat-style";
 import { ActiveFilterChips } from "@/frapp/ui/active-filter-chips";
-import { Button, IconButton } from "@/frapp/ui/button";
-import type { ControlSize } from "@/frapp/ui/control-size";
+import { Button } from "@repo/ui/phone/button";
+import { IconButton } from "@repo/ui/phone/icon-button";
+import type { PhoneControlSize } from "@repo/ui/control-size";
 import { DateField, TimeField } from "@/frapp/ui/date-field";
-import { AtInset } from "@/frapp/ui/edge";
-import { Field, SearchField, TextArea, TextField } from "@/frapp/ui/field";
+import { AtInset } from "@repo/ui/phone/edge";
+import { Field, SearchField, TextArea, TextField } from "@repo/ui/phone/field";
 import { Header } from "@/frapp/ui/header";
 import { MoreMenu, type MenuEntry } from "@/frapp/ui/menu";
 import { Picker } from "@/frapp/ui/picker";
 import { FrappUi } from "@/frapp/ui/provider";
 import { Group, Row } from "@/frapp/ui/row";
-import { SectionHeader } from "@/frapp/ui/section-header";
+import { SectionHeader } from "@repo/ui/phone/section-header";
 import { Choice } from "@/frapp/ui/segments";
 import { Sheet, SHEET_FLUSH } from "@/frapp/ui/sheet";
-import { EmptyLine, ErrorCard, SkeletonRow } from "@/frapp/ui/states";
+import { EmptyLine } from "@repo/ui/phone/empty-line";
+import { ErrorCard } from "@repo/ui/phone/error-card";
+import { SkeletonRow } from "@repo/ui/phone/skeleton";
 
 /**
  * One left edge, one inset inside a box, and one height per size (Paul,
@@ -223,9 +226,7 @@ describe("one inset inside a box", () => {
         <TextArea />
       </Field>,
     );
-    const insets = hosts("TextInput").map(
-      (node) => drawn(node).paddingHorizontal,
-    );
+    const insets = hosts("TextInput").map((node) => drawn(node).paddingLeft);
     expect(insets).toEqual([
       size.controlInset,
       size.controlInset,
@@ -241,7 +242,6 @@ describe("one inset inside a box", () => {
           <TextField size="small" />
         </Field>
         <SearchField value="" onChange={() => {}} />
-        <SearchField value="" onChange={() => {}} size="small" />
       </>,
     );
     for (const field of hosts("TextInput")) {
@@ -258,22 +258,14 @@ describe("one inset inside a box", () => {
     );
     const area = drawn(hosts("TextInput")[0]!);
     expect(area.lineHeight).toBe(22);
-    expect(area.paddingTop).toBeCloseTo(space[3] - 2);
-    expect(area.paddingBottom).toBeCloseTo(space[3] + 2);
+    expect(area.paddingTop).toBeCloseTo(space[2.5] - 2);
+    expect(area.paddingBottom).toBeCloseTo(space[2.5] + 2);
     expect(area).not.toHaveProperty("height");
   });
 
-  it("a search box's symbol starts at it at either size", async () => {
-    await draw(
-      <>
-        <SearchField value="" onChange={() => {}} />
-        <SearchField value="" onChange={() => {}} size="small" />
-      </>,
-    );
-    expect(drawnValues("paddingLeft")).toEqual([
-      size.controlInset,
-      size.controlInset,
-    ]);
+  it("a search box's symbol starts at it", async () => {
+    await draw(<SearchField value="" onChange={() => {}} />);
+    expect(drawnValues("paddingLeft")).toEqual([size.controlInset]);
   });
 
   it("a picker's value starts where a button's label does: a dropdown is drawn as a button (#8315)", async () => {
@@ -287,7 +279,7 @@ describe("one inset inside a box", () => {
     );
     expect(drawn(pressable("Sort by, Name")).paddingLeft).toBe(space[5]);
     await draw(<Button label="Save" onPress={() => {}} />);
-    expect(drawn(pressable("Save")).paddingHorizontal).toBe(space[5]);
+    expect(drawn(pressable("Save")).paddingLeft).toBe(space[5]);
   });
 
   it("a row's words start at it, and so do the lines that stand in for rows", async () => {
@@ -306,7 +298,7 @@ describe("one inset inside a box", () => {
     ]);
     // The card's own inset is the first drawn; its button's comes after.
     await draw(<ErrorCard onRetry={() => {}} />);
-    expect(drawnValues("paddingHorizontal")[0]).toBe(size.controlInset);
+    expect(drawnValues("paddingLeft")[0]).toBe(size.controlInset);
   });
 });
 
@@ -370,7 +362,7 @@ describe("one height per size", () => {
  * `large`, the touch size, unless a screen asks for `small`
  * (`frapp-ui.md` § Edges and heights).
  */
-const HEIGHT: Record<ControlSize, number> = {
+const HEIGHT: Record<PhoneControlSize, number> = {
   small: size.controlSmall,
   large: size.controlLarge,
 };
@@ -381,7 +373,7 @@ const ENTRIES: MenuEntry[] = [
 ];
 
 /** Every sized control at one word. */
-function AtSize({ step }: { step: ControlSize }) {
+function AtSize({ step }: { step: PhoneControlSize }) {
   return (
     <>
       <Button label="Button" onPress={() => {}} size={step} />
@@ -416,7 +408,6 @@ function AtSize({ step }: { step: ControlSize }) {
         size={step}
       />
       <TextField accessibilityLabel="Text" size={step} />
-      <SearchField label="Search" value="" onChange={() => {}} size={step} />
     </>
   );
 }
@@ -459,7 +450,7 @@ describe("one size vocabulary", () => {
     async (step) => {
       await draw(<AtSize step={step} />);
       const drawnHeights = heights();
-      expect(drawnHeights).toHaveLength(9);
+      expect(drawnHeights).toHaveLength(8);
       expect(new Set(drawnHeights)).toEqual(new Set([HEIGHT[step]]));
     },
   );

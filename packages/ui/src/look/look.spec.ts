@@ -2,6 +2,7 @@ import {
   accent,
   color,
   elevation,
+  entryText,
   eventTypeColor,
   font,
   opacity,
@@ -23,7 +24,15 @@ const KEYS: {
   [
     K in Exclude<
       keyof Style,
-      "text" | "textWeight" | "color" | "paper" | "shadow" | "fill" | "stroke"
+      | "text"
+      | "typed"
+      | "textWeight"
+      | "overlap"
+      | "color"
+      | "paper"
+      | "shadow"
+      | "fill"
+      | "stroke"
     >
   ]-?: [value: NonNullable<Style[K]>, css: string, phone: unknown];
 } = {
@@ -41,16 +50,24 @@ const KEYS: {
   alignSelf: ["flex-start", "align-self: flex-start", "flex-start"],
   justifyContent: ["center", "justify-content: center", "center"],
   gap: [2, "gap: var(--fr-spacing-2)", space[2]],
+  rowGap: [2, "row-gap: var(--fr-spacing-2)", space[2]],
+  columnGap: [3, "column-gap: var(--fr-spacing-3)", space[3]],
   marginTop: [1.5, "margin-top: var(--fr-spacing-1_5)", space[1.5]],
   paddingVertical: [3, "padding-block: var(--fr-spacing-3)", space[3]],
   paddingTop: [1.5, "padding-top: var(--fr-spacing-1_5)", space[1.5]],
   paddingBottom: [2, "padding-bottom: var(--fr-spacing-2)", space[2]],
   paddingLeft: [6, "padding-left: var(--fr-spacing-6)", space[6]],
   paddingRight: [3.5, "padding-right: var(--fr-spacing-3_5)", space[3.5]],
-  width: ["full", "width: 100%", "100%"],
+  width: ["quarter", "width: 25%", "25%"],
   height: ["ticket", "height: var(--fr-spacing-ticket)", size.ticket],
   aspectRatio: [1, "aspect-ratio: 1", 1],
   minHeight: ["ticket", "min-height: var(--fr-spacing-ticket)", size.ticket],
+  maxHeight: [
+    "fieldArea",
+    "max-height: var(--fr-spacing-field-area)",
+    size.fieldArea,
+  ],
+  minWidth: ["count", "min-width: var(--fr-spacing-count)", size.count],
   maxWidth: ["dialog", "max-width: var(--fr-spacing-dialog)", size.dialog],
   backgroundColor: [
     "event.coral",
@@ -121,6 +138,49 @@ describe.each(Object.entries(KEYS))("%s", (key, [value, css, phone]) => {
     expect(cssOf(it_)).toContain(`.ui-probe-box {\n    ${css};\n  }`);
     expect(phoneLook(it_)("box").style).toEqual([{ [key]: phone }]);
   });
+});
+
+it("sets one typed line as the words of its role", () => {
+  const typed = look({
+    name: "typed",
+    variants: { size: ["small"] },
+    parts: {
+      box: {
+        base: { typed: "body" },
+        when: { size: { small: { typed: "label" } } },
+      },
+    },
+  });
+  expect(cssOf(typed)).toContain("font-size: var(--fr-text-body);");
+  expect(phoneLook(typed)("box", { size: "small" }).style).toEqual([
+    entryText("body"),
+    entryText("label"),
+  ]);
+});
+
+it("shows a field is typed in from the field inside it, too", () => {
+  const field = look({
+    name: "probe",
+    variants: { focus: ["typing"] },
+    parts: {
+      box: { base: {}, when: { focus: { typing: { opacity: "over" } } } },
+    },
+  });
+  expect(cssOf(field)).toContain(
+    ".ui-probe-box:where(.ui-probe-box--focus-typing:focus-within)",
+  );
+});
+
+it("laps a part over the one before it alike on both sides", () => {
+  const lapped = look({
+    name: "lapped",
+    variants: {},
+    parts: { box: { base: { overlap: 1 } } },
+  });
+  expect(cssOf(lapped)).toContain(
+    "margin-left: calc(var(--fr-spacing-1) * -1);",
+  );
+  expect(phoneLook(lapped)("box").style).toEqual([{ marginLeft: -space[1] }]);
 });
 
 describe("a mark in a row that is one link", () => {
@@ -378,6 +438,20 @@ describe("which style wins", () => {
   });
 });
 
+it("is as tall as a line of a role's words", () => {
+  const bar = look({
+    name: "bar",
+    variants: {},
+    parts: { box: { base: { height: "line.pageName" } } },
+  });
+  expect(cssOf(bar)).toContain(
+    "height: var(--fr-text-page-name--line-height);",
+  );
+  expect(StyleSheet.flatten(phoneLook(bar)("box").style)).toEqual({
+    height: text("pageName").lineHeight,
+  });
+});
+
 it("refuses a value that isn't a token's name", () => {
   look({
     name: "wrong",
@@ -398,5 +472,43 @@ it("refuses a value that isn't a token's name", () => {
         },
       },
     },
+  });
+});
+
+describe("a control while it is used", () => {
+  const control = look({
+    name: "probe",
+    variants: { hover: ["quiet"], press: ["quiet"], open: ["quiet"] },
+    parts: {
+      box: {
+        base: { backgroundColor: "fillControl" },
+        when: {
+          hover: { quiet: { backgroundColor: "fillControlHover" } },
+          press: { quiet: { backgroundColor: "fillControlPressed" } },
+          open: { quiet: { backgroundColor: "fillActive" } },
+        },
+      },
+    },
+  });
+  const css = cssOf(control);
+
+  it("wears each option on web only in the browser's own state", () => {
+    const can = ':not(:disabled, [aria-disabled="true"])';
+    expect(css).toContain(
+      `  @media (hover: hover) {\n    .ui-probe-box:where(.ui-probe-box--hover-quiet:hover${can}) {`,
+    );
+    expect(css).toContain(
+      `.ui-probe-box:where(.ui-probe-box--press-quiet:active${can}) {`,
+    );
+    expect(css).toContain(
+      '.ui-probe-box:where(.ui-probe-box--open-quiet:is([data-state="open"], [aria-pressed="true"])) {',
+    );
+  });
+
+  it("wears it on the phone when the drawing says so", () => {
+    const ui = phoneLook(control);
+    expect(StyleSheet.flatten(ui("box", { press: "quiet" }).style)).toEqual({
+      backgroundColor: color.fillControlPressed,
+    });
   });
 });

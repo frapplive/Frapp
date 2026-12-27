@@ -11,18 +11,18 @@ import { awayWordFor } from "@repo/hooks/presence-status";
 import { SIDE_PANE_WORDS, isDirectChannel } from "@repo/validation";
 import { usePresenceOf } from "@/lib/presence/presence-store";
 import { useOpenMember } from "../directory/use-open-member";
-import { Face } from "../ui/face";
+import { Face } from "@repo/ui/phone/face";
 import { Header } from "../ui/header";
 import { Group, Row } from "../ui/row";
 import { Screen } from "../ui/screen";
-import { SectionHeader } from "../ui/section-header";
+import { SectionHeader } from "@repo/ui/phone/section-header";
+import { EmptyLine } from "@repo/ui/phone/empty-line";
+import { ErrorCard } from "@repo/ui/phone/error-card";
 import {
-  EmptyLine,
-  ErrorCard,
   Skeleton,
   SkeletonHeading,
   SkeletonRow,
-} from "../ui/states";
+} from "@repo/ui/phone/skeleton";
 import { useScreenChannel } from "./screen-channel";
 
 /**
@@ -66,14 +66,14 @@ export function MembersScreen({ channelId }: { channelId: string }) {
     body = (
       <Skeleton label={SIDE_PANE_WORDS.membersLoading}>
         {/* The officers, each with their title, over everyone else. */}
-        <SkeletonHeading over="section" />
+        <SkeletonHeading />
         <Group>
           <SkeletonRow size="base" meta />
           <SkeletonRow size="base" meta width="short" />
           <SkeletonRow size="base" meta />
           <SkeletonRow size="base" meta />
         </Group>
-        <SkeletonHeading over="section" />
+        <SkeletonHeading />
         <Group>
           <SkeletonRow size="compact" />
           <SkeletonRow size="compact" width="short" />

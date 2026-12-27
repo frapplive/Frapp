@@ -32,14 +32,10 @@ import { LongPress, type MenuEntry } from "../ui/menu";
 import { ProgressBar } from "@repo/ui/phone/progress";
 import { TopPlace } from "../ui/top-name";
 import { PullToRefresh } from "../ui/pull-to-refresh";
-import { LinkButton } from "../ui/section-header";
-import {
-  EmptyLine,
-  ErrorCard,
-  Skeleton,
-  SkeletonRow,
-  SkeletonWords,
-} from "../ui/states";
+import { LinkButton } from "@repo/ui/phone/link-button";
+import { EmptyLine } from "@repo/ui/phone/empty-line";
+import { ErrorCard } from "@repo/ui/phone/error-card";
+import { Skeleton, SkeletonRow, SkeletonWords } from "@repo/ui/phone/skeleton";
 import { tellAs } from "../ui/toast";
 import { StateSymbol, UpvoteButton, UpvoterFaces, WhoFace } from "./parts";
 import { SuggestionComposer } from "./suggestion-composer";

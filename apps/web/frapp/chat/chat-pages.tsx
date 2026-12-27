@@ -63,26 +63,26 @@ import {
 } from "../shell/open-channel";
 import { useChannelRowMenus } from "../shell/channel-menu";
 import { listsThread, ThreadRows } from "../shell/thread-rows";
-import { UnreadDot } from "../shell/count";
+import { UnreadDot } from "@repo/ui/web/unread";
 import { useWindowForm } from "../shell/use-window-form";
 import { warmsAddress } from "../shell/warms-address";
 import { cn } from "../ui/cn";
-import { EmptyPlace, NothingFound } from "../ui/empty-place";
+import { EmptyPlace, NothingFound } from "@repo/ui/web/empty-place";
 import { ContextMenu } from "../ui/menu";
 import { EmojiText } from "@repo/ui/web/emoji";
-import { SearchField } from "../ui/field";
-import { Face } from "../ui/face";
+import { SearchField } from "@repo/ui/web/field";
+import { Face } from "@repo/ui/web/face";
 import { FOCUS_CLASS } from "@repo/ui/web/focus";
-import { IconButton } from "../ui/icon-button";
+import { IconButton } from "@repo/ui/web/icon-button";
 import { Pane, PaneBody } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
-import { SectionHeader } from "../ui/section-header";
+import { SectionHeader } from "@repo/ui/web/section-header";
 import { errorToast } from "../ui/toast";
-import { EmptyLine, ErrorCard } from "../ui/states";
+import { EmptyLine } from "@repo/ui/web/empty-line";
+import { ErrorCard } from "@repo/ui/web/error-card";
 import { ConversationFrame } from "./conversation-frame";
 import { Conversation } from "./conversation";
 import { useNewMessageDraftKept } from "@repo/hooks/use-new-message";
-import { Symbol } from "@repo/ui/web/symbol";
 import { MessagesListSkeleton } from "./messages-frame";
 import { NewMessagePane } from "./new-message-pane";
 import {
@@ -380,15 +380,14 @@ export function MessagesPage() {
           title={MESSAGES_PAGE_WORDS.title}
           panes={
             <IconButton
+              symbol="compose"
               label={
                 draftKept ? NEW_MESSAGE_WORDS.draftKept : NEW_MESSAGE_TITLE
               }
               tone={draftKept ? "on" : "plain"}
               aria-pressed={writing}
               onClick={writing ? stopNew : startNew}
-            >
-              <Symbol name="compose" />
-            </IconButton>
+            />
           }
         />
         <div className="fr:px-3.5 fr:pb-2">
@@ -430,13 +429,14 @@ export function MessagesPage() {
               </ul>
               {hidden.length > 0 && !search.trim() ? (
                 <section>
-                  <SectionHeader
-                    title={HIDDEN_CONVERSATIONS_LABEL}
-                    count={hidden.length}
-                    folded={hiddenFolded}
-                    onFoldedChange={setHiddenFolded}
-                    className="fr:mt-2 fr:px-2.5"
-                  />
+                  <div className="fr:mt-2 fr:px-2.5">
+                    <SectionHeader
+                      title={HIDDEN_CONVERSATIONS_LABEL}
+                      count={hidden.length}
+                      folded={hiddenFolded}
+                      onFoldedChange={setHiddenFolded}
+                    />
+                  </div>
                   {hiddenFolded ? null : (
                     <ul className={LIST_CLASS}>
                       {hidden.map((channel) =>
@@ -461,11 +461,11 @@ export function MessagesPage() {
           <PaneBody className="fr:items-center fr:justify-center">
             {/* Nothing is said while the list is read again for a name. */}
             {state.kind === "checking" ? null : state.kind === "gone" ? (
-              <EmptyLine>{CHANNEL_VIEW_WORDS.gone}</EmptyLine>
+              <EmptyLine line={CHANNEL_VIEW_WORDS.gone} />
             ) : none ? (
               nothingYet
             ) : query.data ? (
-              <EmptyLine>{MESSAGES_PAGE_WORDS.pick}</EmptyLine>
+              <EmptyLine line={MESSAGES_PAGE_WORDS.pick} />
             ) : null}
           </PaneBody>
         </Pane>
@@ -733,7 +733,7 @@ function ConversationWaiting({
   return (
     <Pane>
       <PaneBody className="fr:items-center fr:justify-center">
-        <EmptyLine>{said}</EmptyLine>
+        <EmptyLine line={said} />
       </PaneBody>
     </Pane>
   );

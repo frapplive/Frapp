@@ -19,12 +19,13 @@ import {
 } from "@repo/hooks";
 import { MinutesStartError, useStartMinutes } from "@repo/hooks/start-minutes";
 import { MEETING_NOTES_COPY, minutesEditorWebHref } from "@repo/validation";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/web/button";
 import { MeetingStack } from "../ui/day-ticket";
-import { EmptyPlace, NothingFound } from "../ui/empty-place";
+import { EmptyPlace, NothingFound } from "@repo/ui/web/empty-place";
 import { Group } from "../ui/row";
-import { LinkButton } from "../ui/section-header";
-import { ErrorCard, Skeleton, SkeletonTicket } from "../ui/states";
+import { LinkButton } from "@repo/ui/web/link-button";
+import { ErrorCard } from "@repo/ui/web/error-card";
+import { Skeleton, SkeletonTicket } from "@repo/ui/web/skeleton";
 import { errorToast } from "../ui/toast";
 import { MeetingTicket } from "./meeting-ticket";
 import type { useResourceMenu } from "./resource-menu";
@@ -135,7 +136,7 @@ export function ResourcesMinutes({
         also={
           // New minutes takes the header's place, where Upload was.
           onNew && onUpload ? (
-            <Button onClick={onUpload}>{RESOURCES_WORDS.upload}</Button>
+            <Button label={RESOURCES_WORDS.upload} onClick={onUpload} />
           ) : undefined
         }
       />
@@ -185,13 +186,13 @@ export function ResourcesMinutes({
         </Section>
       ))}
       {!all && list.posted.length > MINUTES_SHOWN ? (
-        <LinkButton
-          track="Show all meetings"
-          className="fr:self-start"
-          onClick={showAll}
-        >
-          {WORDS.showAll(list.posted.length)}
-        </LinkButton>
+        <div className="fr:flex fr:self-start">
+          <LinkButton
+            label={WORDS.showAll(list.posted.length)}
+            track="Show all meetings"
+            onClick={showAll}
+          />
+        </div>
       ) : null}
       {/* Each series keeps its row and its menu (rename, who can see), and
           opens the list for that series alone. */}

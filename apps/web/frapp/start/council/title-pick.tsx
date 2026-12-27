@@ -3,8 +3,8 @@
 import { useId } from "react";
 import type { CouncilFlow } from "@repo/hooks/use-council-flow";
 import { COUNCIL_TITLE_MAX, START_WORDS } from "@repo/validation";
-import { Button } from "../../ui/button";
-import { Field, TextField } from "../../ui/field";
+import { Button } from "@repo/ui/web/button";
+import { Field, TextField } from "@repo/ui/web/field";
 import { Aside } from "../stage";
 
 /** What the founder is on this council: one of its titles, or their own. */
@@ -24,14 +24,13 @@ export function TitlePick({ flow }: { flow: CouncilFlow }) {
           <div className="fr:flex fr:flex-wrap fr:gap-2">
             {flow.titles.map(({ key, name }) => (
               <Button
+                label={name}
                 key={key}
                 track="start-council: pick a title"
                 variant={flow.titleKey === key ? "main" : "quiet"}
                 aria-pressed={flow.titleKey === key}
                 onClick={() => flow.pickTitle(key)}
-              >
-                {name}
-              </Button>
+              />
             ))}
           </div>
         </div>

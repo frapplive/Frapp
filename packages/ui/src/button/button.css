@@ -1,0 +1,189 @@
+/* GENERATED from button.look.ts. Don't edit: npm run looks:write -w packages/ui */
+@layer components {
+  .ui-button-frame {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-button-frame {
+    height: var(--fr-spacing-control);
+    flex-direction: row;
+    align-items: center;
+    justify-content: center;
+    gap: var(--fr-spacing-1_5);
+    padding-left: var(--fr-spacing-4);
+    padding-right: var(--fr-spacing-4);
+    border-radius: var(--fr-radius-button);
+    background-color: var(--fr-color-fill-control);
+    color: var(--fr-color-text);
+  }
+  .ui-button-frame:where(.ui-button-frame--size-small) {
+    height: var(--fr-spacing-control-small);
+    padding-left: var(--fr-spacing-3);
+    padding-right: var(--fr-spacing-3);
+  }
+  .ui-button-frame:where(.ui-button-frame--size-folded) {
+    width: var(--fr-spacing-control-small);
+    height: var(--fr-spacing-control-small);
+    padding-left: var(--fr-spacing-0);
+    padding-right: var(--fr-spacing-0);
+  }
+  .ui-button-frame:where(.ui-button-frame--size-large) {
+    height: var(--fr-spacing-control-large);
+    padding-left: var(--fr-spacing-5);
+    padding-right: var(--fr-spacing-5);
+  }
+  .ui-button-frame:where(.ui-button-frame--size-stage) {
+    height: var(--fr-spacing-bar-row);
+    padding-left: var(--fr-spacing-5);
+    padding-right: var(--fr-spacing-5);
+  }
+  .ui-button-frame:where(.ui-button-frame--kind-main) {
+    background-color: var(--fr-color-main-button);
+    color: var(--fr-color-on-main-button);
+  }
+  .ui-button-frame:where(.ui-button-frame--kind-accent) {
+    background-color: var(--fr-color-accent-primary);
+    color: var(--fr-color-accent-on-primary);
+  }
+  .ui-button-frame:where(.ui-button-frame--kind-danger) {
+    background-color: var(--fr-color-bad);
+    color: var(--fr-color-on-bad);
+  }
+  .ui-button-frame:where(.ui-button-frame--kind-quiet-on) {
+    background-color: var(--fr-color-accent-subtle-bg);
+    color: var(--fr-color-accent-text);
+  }
+  .ui-button-frame:where(.ui-button-frame--kind-quiet-ok) {
+    background-color: var(--fr-color-ok-wash);
+    color: var(--fr-color-ok);
+  }
+  .ui-button-frame:where(.ui-button-frame--kind-quiet-danger) {
+    color: var(--fr-color-bad);
+  }
+  .ui-button-frame:where(.ui-button-frame--kind-plain) {
+    background-color: var(--fr-color-clear);
+    color: var(--fr-color-text-muted);
+  }
+  .ui-button-frame:where(.ui-button-frame--held-filled) {
+    background-color: var(--fr-color-main-button-off);
+    color: var(--fr-color-on-main-button);
+  }
+  .ui-button-frame:where(.ui-button-frame--held-quiet) {
+    background-color: var(--fr-color-fill-control);
+    color: var(--fr-color-text-faint);
+  }
+  .ui-button-frame:where(.ui-button-frame--held-plain) {
+    background-color: var(--fr-color-clear);
+    color: var(--fr-color-text-faint);
+  }
+  .ui-button-frame:where(.ui-button-frame--floor-house) {
+    border-width: 1px;
+    border-color: var(--fr-color-control-edge);
+    background-color: var(--fr-color-on-house-button);
+  }
+  .ui-button-frame:where(.ui-button-frame--bar-own) {
+    height: var(--fr-spacing-bar-control);
+  }
+  @media (hover: hover) {
+    .ui-button-frame:where(.ui-button-frame--hover-main:hover:not(:disabled, [aria-disabled="true"])) {
+      background-color: var(--fr-color-main-button-hover);
+    }
+  }
+  @media (hover: hover) {
+    .ui-button-frame:where(.ui-button-frame--hover-accent:hover:not(:disabled, [aria-disabled="true"])) {
+      background-color: var(--fr-color-accent-hover);
+    }
+  }
+  @media (hover: hover) {
+    .ui-button-frame:where(.ui-button-frame--hover-danger:hover:not(:disabled, [aria-disabled="true"])) {
+      background-color: var(--fr-color-bad-hover);
+    }
+  }
+  @media (hover: hover) {
+    .ui-button-frame:where(.ui-button-frame--hover-quiet:hover:not(:disabled, [aria-disabled="true"])) {
+      background-color: var(--fr-color-fill-control-hover);
+    }
+  }
+  @media (hover: hover) {
+    .ui-button-frame:where(.ui-button-frame--hover-plain:hover:not(:disabled, [aria-disabled="true"])) {
+      background-color: var(--fr-color-fill-hover);
+      color: var(--fr-color-text);
+    }
+  }
+  .ui-button-frame:where(.ui-button-frame--press-main:active:not(:disabled, [aria-disabled="true"])) {
+    background-color: var(--fr-color-main-button-pressed);
+  }
+  .ui-button-frame:where(.ui-button-frame--press-accent:active:not(:disabled, [aria-disabled="true"])) {
+    background-color: var(--fr-color-accent-hover);
+  }
+  .ui-button-frame:where(.ui-button-frame--press-danger:active:not(:disabled, [aria-disabled="true"])) {
+    background-color: var(--fr-color-bad-pressed);
+  }
+  .ui-button-frame:where(.ui-button-frame--press-quiet:active:not(:disabled, [aria-disabled="true"])) {
+    background-color: var(--fr-color-fill-control-pressed);
+  }
+  .ui-button-frame:where(.ui-button-frame--press-plain:active:not(:disabled, [aria-disabled="true"])) {
+    background-color: var(--fr-color-fill-active);
+  }
+  .ui-button-frame:where(.ui-button-frame--open-quiet:is([data-state="open"], [aria-pressed="true"])) {
+    background-color: var(--fr-color-fill-control-pressed);
+  }
+  .ui-button-frame:where(.ui-button-frame--open-plain:is([data-state="open"], [aria-pressed="true"])) {
+    background-color: var(--fr-color-fill-active);
+  }
+  .ui-button-label {
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-button-label {
+    font-size: var(--fr-text-label);
+    line-height: var(--fr-text-label--line-height);
+    letter-spacing: var(--fr-text-label--letter-spacing);
+    font-weight: var(--fr-text-label--font-weight);
+    font-weight: var(--fr-font-weight-bold);
+    flex-shrink: 1;
+  }
+  .ui-button-label:where(.ui-button-label--size-large) {
+    font-size: var(--fr-text-body);
+    line-height: var(--fr-text-body--line-height);
+    letter-spacing: var(--fr-text-body--letter-spacing);
+    font-weight: var(--fr-text-body--font-weight);
+    font-weight: var(--fr-font-weight-bold);
+  }
+  .ui-button-label:where(.ui-button-label--size-stage) {
+    font-size: var(--fr-text-title);
+    line-height: var(--fr-text-title--line-height);
+    letter-spacing: var(--fr-text-title--letter-spacing);
+    font-weight: var(--fr-text-title--font-weight);
+    font-weight: var(--fr-font-weight-bold);
+  }
+  .ui-button-count {
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-button-count {
+    font-size: var(--fr-text-label);
+    line-height: var(--fr-text-label--line-height);
+    letter-spacing: var(--fr-text-label--letter-spacing);
+    font-weight: var(--fr-text-label--font-weight);
+    font-weight: var(--fr-font-weight-bold);
+  }
+  .ui-button-count:where(.ui-button-count--size-large) {
+    font-size: var(--fr-text-body);
+    line-height: var(--fr-text-body--line-height);
+    letter-spacing: var(--fr-text-body--letter-spacing);
+    font-weight: var(--fr-text-body--font-weight);
+    font-weight: var(--fr-font-weight-bold);
+  }
+  .ui-button-count:where(.ui-button-count--size-stage) {
+    font-size: var(--fr-text-title);
+    line-height: var(--fr-text-title--line-height);
+    letter-spacing: var(--fr-text-title--letter-spacing);
+    font-weight: var(--fr-text-title--font-weight);
+    font-weight: var(--fr-font-weight-bold);
+  }
+}

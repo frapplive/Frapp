@@ -15,7 +15,8 @@ import {
   EVENT_NAME_MAX_LENGTH,
 } from "@repo/validation";
 import { cn } from "../ui/cn";
-import { Face, FaceStack } from "../ui/face";
+import { Face } from "@repo/ui/web/face";
+import { FaceStack } from "@repo/ui/web/face-stack";
 import { useFailureToast } from "../ui/failure-toast";
 import { FOCUS_CLASS, REACH_CLASS } from "@repo/ui/web/focus";
 import { InPlaceSoon, InPlaceText } from "../ui/in-place";

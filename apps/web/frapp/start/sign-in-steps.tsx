@@ -21,12 +21,10 @@ import { requestEmailCode } from "@/lib/auth/email-code";
 import { DESKTOP_HANDOFF_COPY, startWebOAuth } from "@/lib/auth/oauth";
 import { reportAuthFailure } from "@/lib/sentry/auth-failures";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
-import { BrandMark } from "../ui/brand-marks";
-import { Button } from "../ui/button";
-import { CodeBoxes } from "../ui/code-boxes";
+import { Button } from "@repo/ui/web/button";
+import { CodeBoxes } from "@repo/ui/web/code-boxes";
 import { useFailureToast } from "../ui/failure-toast";
-import { Field, TextField } from "../ui/field";
-import { Symbol } from "@repo/ui/web/symbol";
+import { Field, TextField } from "@repo/ui/web/field";
 import { clearFailure, errorToast, toast } from "../ui/toast";
 import { FieldRelay, Stage, useAround } from "./stage";
 import { leaveForProvider } from "./walk-in";
@@ -221,21 +219,23 @@ function WaysIn({ flow }: { flow: SignInFlow }) {
       <div className="fr:flex fr:flex-col fr:gap-3">
         {PROVIDERS.map(({ name, label }, index) => (
           <Button
+            label={label}
+            brand={name}
             key={name}
             variant={index === 0 ? "main" : "quiet"}
-            className="fr:w-full"
+            wide
             pending={held}
             onClick={() => flow.pick(name)}
             track={label}
-          >
-            <BrandMark name={name} inButton />
-            {label}
-          </Button>
+          />
         ))}
-        <Button className="fr:w-full" pending={held} onClick={flow.withEmail}>
-          <Symbol name="email" />
-          {START_WORDS.email}
-        </Button>
+        <Button
+          label={START_WORDS.email}
+          symbol="email"
+          wide
+          pending={held}
+          onClick={flow.withEmail}
+        />
       </div>
       <TermsLine />
     </>
@@ -299,16 +299,15 @@ function Address({
           </Field>
         ) : null}
         <Button
+          label={withPassword ? START_WORDS.signIn : START_WORDS.sendCode}
           type="submit"
           variant="main"
-          className="fr:w-full"
+          wide
           pending={pending}
           unmet={
             noPassword ? START_WORDS.needed(START_WORDS.passwordLabel) : null
           }
-        >
-          {withPassword ? START_WORDS.signIn : START_WORDS.sendCode}
-        </Button>
+        />
       </StepForm>
       {withPassword ? null : (
         <Later

@@ -8,7 +8,7 @@ import {
 import { useWarmRecord } from "@repo/hooks/place-reads";
 import { Ticket } from "@repo/ui/phone/ticket";
 import { opacity, size, space } from "@repo/theme/phone";
-import { useGuardedBySwipe } from "@/lib/swipe-claim";
+import { useGuardedBySwipe } from "@repo/ui/phone/swipe-claim";
 import { councilVisitPath, eventPath } from "../shell/places";
 import { useHomeReads } from "../shell/use-home-reads";
 import { pressTag } from "@repo/ui/phone/press-name";

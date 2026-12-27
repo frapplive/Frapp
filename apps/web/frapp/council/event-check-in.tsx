@@ -11,7 +11,7 @@ import {
 } from "@repo/hooks/use-council-events";
 import { drawQr } from "@repo/formatting/qr";
 import { saveCodePicture } from "../recruitment/code-picture";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/web/button";
 import { cn } from "../ui/cn";
 import { copyText } from "../ui/copy";
 import { FOCUS_CLASS } from "@repo/ui/web/focus";
@@ -53,11 +53,7 @@ export function CouncilCheckInButton({
       align="end"
       padded={false}
       label={WORDS.checkIn}
-      trigger={
-        <Button variant="main" glyph={<Symbol name="qrCode" />}>
-          {WORDS.checkIn}
-        </Button>
-      }
+      trigger={<Button label={WORDS.checkIn} variant="main" foldsTo="qrCode" />}
     >
       <div className="fr:flex fr:min-h-row fr:items-center fr:justify-between fr:gap-3 fr:border-b fr:border-line fr:px-4 fr:py-2 fr:font-semibold">
         {checkInOpen ? WORDS.checkInOpen : WORDS.checkInClosed}

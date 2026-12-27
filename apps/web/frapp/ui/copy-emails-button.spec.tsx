@@ -2,7 +2,7 @@ import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { CopyEmailsButton } from "./copy-emails-button";
-import { PaneHeaderFoldContext } from "./narrow";
+import { PaneHeaderFoldContext } from "@repo/ui/web/pane-fold";
 
 afterEach(cleanup);
 

@@ -27,17 +27,19 @@ import {
   type CustomFieldVisibility,
 } from "@repo/validation";
 import { useNetwork } from "@/lib/providers/network-provider";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/web/button";
 import { Dialog } from "../ui/dialog";
-import { Field, TextField } from "../ui/field";
+import { Field, TextField } from "@repo/ui/web/field";
 import { LockedValue } from "@repo/ui/web/locked";
-import { NumberField } from "../ui/number-field";
-import { IconButton } from "../ui/icon-button";
+import { NumberField } from "@repo/ui/web/number-field";
+import { IconButton } from "@repo/ui/web/icon-button";
 import { Picker } from "../ui/picker";
 import { Group, Row } from "../ui/row";
-import { SectionHeader } from "../ui/section-header";
+import { SectionHeader } from "@repo/ui/web/section-header";
 import { AddLine, Sortable } from "../ui/sortable";
-import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
+import { EmptyLine } from "@repo/ui/web/empty-line";
+import { ErrorCard } from "@repo/ui/web/error-card";
+import { Skeleton, SkeletonRow } from "@repo/ui/web/skeleton";
 import { Switch } from "@repo/ui/web/switch";
 import { Symbol } from "@repo/ui/web/symbol";
 import { errorToast } from "../ui/toast";
@@ -86,7 +88,7 @@ export function MemberFieldsView({
     return (
       <section className="fr:flex fr:flex-col fr:gap-1">
         <BackLink to={WORDS.title} onBack={onBack} />
-        <EmptyLine>{SETTINGS_WINDOW_WORDS.notYours}</EmptyLine>
+        <EmptyLine line={SETTINGS_WINDOW_WORDS.notYours} />
       </section>
     );
   }
@@ -116,9 +118,9 @@ export function MemberFieldsView({
             onDelete={() => remove.ask(field)}
           />
         ) : (
-          <EmptyLine>
-            {MEMBER_FIELDS_COPY.gone} {MEMBER_FIELDS_COPY.goneDetail}
-          </EmptyLine>
+          <EmptyLine
+            line={`${MEMBER_FIELDS_COPY.gone} ${MEMBER_FIELDS_COPY.goneDetail}`}
+          />
         )}
         {remove.dialog}
       </section>
@@ -197,14 +199,13 @@ function FieldList({
         // Its one action is a button, not a one-item menu (#7900).
         trailing: chatOnly ? undefined : (
           <IconButton
+            symbol="delete"
             size="small"
             label={`${MEMBER_FIELDS_COPY.deleteField}: ${field.label}`}
             word={MEMBER_FIELDS_COPY.deleteField}
             disabled={isOffline}
             onClick={() => onDelete(field)}
-          >
-            <Symbol name="delete" />
-          </IconButton>
+          />
         ),
       }))}
     >
@@ -243,16 +244,17 @@ function useDeleteField(onDeleted: () => void) {
         line={words.body}
         actions={
           <>
-            <Button variant="quiet" onClick={close}>
-              {CONTROL_WORDS.cancel}
-            </Button>
             <Button
+              label={CONTROL_WORDS.cancel}
+              variant="quiet"
+              onClick={close}
+            />
+            <Button
+              label={words.action}
               track="members-fields: words action"
               variant="danger"
               onClick={confirm}
-            >
-              {words.action}
-            </Button>
+            />
           </>
         }
       />
@@ -287,12 +289,11 @@ function FieldEditor({
         action={
           chatOnly ? undefined : (
             <IconButton
+              symbol="delete"
               size="small"
               label={MEMBER_FIELDS_COPY.deleteField}
               onClick={onDelete}
-            >
-              <Symbol name="delete" />
-            </IconButton>
+            />
           )
         }
       />
@@ -453,13 +454,12 @@ function OptionsList({
           // the phone's list (#7900).
           trailing: list.removable ? (
             <IconButton
+              symbol="close"
               size="small"
               label={WORDS.remove(choice)}
               word={CONTROL_WORDS.remove}
               onClick={() => list.remove(choice)}
-            >
-              <Symbol name="close" />
-            </IconButton>
+            />
           ) : undefined,
         }))}
       >
@@ -512,14 +512,13 @@ function NewField({
           title={MEMBER_FIELDS_COPY.addField}
           action={
             <Button
+              label={MEMBER_FIELDS_COPY.createField}
               variant="main"
               size="small"
               unmet={missing}
               pending={pending}
               onClick={submit}
-            >
-              {MEMBER_FIELDS_COPY.createField}
-            </Button>
+            />
           }
         />
         <Field label={MEMBER_FIELDS_COPY.name}>

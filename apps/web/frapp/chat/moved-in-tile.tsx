@@ -1,6 +1,6 @@
 import type { MovedIn } from "@repo/hooks";
 import { JOIN_WORDS } from "@repo/validation";
-import { Face } from "../ui/face";
+import { Face } from "@repo/ui/web/face";
 
 /**
  * "Jordan Reyes moved in" (`M-Join` 5, Cutover 4.2 #6560): a member who

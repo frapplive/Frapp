@@ -31,21 +31,24 @@ import {
 } from "@repo/validation";
 import { useNetwork } from "@/lib/providers/network-provider";
 import { formUrl, useAppFormCode, useSaveCode } from "../recruitment/form-code";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/web/button";
 import { CopyButton } from "../ui/copy-button";
 import { Dialog } from "../ui/dialog";
-import { EmptyPlace } from "../ui/empty-place";
+import { EmptyPlace } from "@repo/ui/web/empty-place";
 import { Symbol } from "@repo/ui/web/symbol";
 import { ConfirmDelete } from "./roles-parts";
-import { Field, TextField } from "../ui/field";
-import { IconButton } from "../ui/icon-button";
+import { Field, TextField } from "@repo/ui/web/field";
+import { IconButton } from "@repo/ui/web/icon-button";
 import { MoreMenu } from "../ui/menu";
 import { Picker } from "../ui/picker";
 import { Group, Row } from "../ui/row";
 import { LockedValue, ViewOnly } from "@repo/ui/web/locked";
-import { LinkButton, SectionHeader } from "../ui/section-header";
+import { SectionHeader } from "@repo/ui/web/section-header";
+import { LinkButton } from "@repo/ui/web/link-button";
 import { AddLine } from "../ui/sortable";
-import { EmptyLine, ErrorCard, SkeletonRow } from "../ui/states";
+import { EmptyLine } from "@repo/ui/web/empty-line";
+import { ErrorCard } from "@repo/ui/web/error-card";
+import { SkeletonRow } from "@repo/ui/web/skeleton";
 import { Switch } from "@repo/ui/web/switch";
 import { tellAs } from "../ui/toast";
 import { ReadOnlyLine } from "./chapter-profile-field";
@@ -110,13 +113,12 @@ function LinkTools({
         />
       ) : (
         <IconButton
+          symbol="download"
           size="small"
           label={`${WORDS.form.downloadQr}: ${name}`}
           word={WORDS.form.downloadQr}
           onClick={qr}
-        >
-          <Symbol name="download" />
-        </IconButton>
+        />
       )}
     </span>
   );
@@ -152,7 +154,7 @@ export function InterestFormView({ item }: { item?: string }) {
     );
   }
   const form = editor.form;
-  if (!form) return <EmptyLine>{WORDS.form.nphc}</EmptyLine>;
+  if (!form) return <EmptyLine line={WORDS.form.nphc} />;
 
   if (step) {
     return (
@@ -256,12 +258,11 @@ export function InterestFormView({ item }: { item?: string }) {
         {manage && editor.questions.length > 0 ? (
           <div className="fr:mt-2">
             <Button
+              label={WORDS.form.addQuestion}
+              symbol="plus"
               onClick={() => setStep(NEW_QUESTION)}
               unmet={addQuestionUnmet(editor, isOffline)}
-            >
-              <Symbol name="plus" size="small" />
-              {WORDS.form.addQuestion}
-            </Button>
+            />
           </div>
         ) : null}
       </section>
@@ -270,7 +271,7 @@ export function InterestFormView({ item }: { item?: string }) {
         <SectionHeader title={WORDS.form.labels} />
         <Group>
           {editor.settings.labels.length === 0 && !manage ? (
-            <EmptyLine>{WORDS.noCodes}</EmptyLine>
+            <EmptyLine line={WORDS.noCodes} />
           ) : null}
           {editor.settings.labels.map((code) => (
             <Row
@@ -314,12 +315,11 @@ export function InterestFormView({ item }: { item?: string }) {
       {manage ? (
         <div>
           <Button
+            label={WORDS.form.replace}
             variant="quiet"
             onClick={() => setReplacing(true)}
             unmet={isOffline ? OFFLINE_WORD : null}
-          >
-            {WORDS.form.replace}
-          </Button>
+          />
         </div>
       ) : null}
       <ConfirmDelete
@@ -345,19 +345,20 @@ export function InterestFormView({ item }: { item?: string }) {
         line={WORDS.form.replaceConfirm}
         actions={
           <>
-            <Button variant="quiet" onClick={() => setReplacing(false)}>
-              {CONTROL_WORDS.cancel}
-            </Button>
             <Button
+              label={CONTROL_WORDS.cancel}
+              variant="quiet"
+              onClick={() => setReplacing(false)}
+            />
+            <Button
+              label={WORDS.form.replace}
               variant="danger"
               pending={editor.replacing}
               unmet={isOffline ? OFFLINE_WORD : null}
               onClick={() =>
                 void editor.replaceForm().then(() => setReplacing(false))
               }
-            >
-              {WORDS.form.replace}
-            </Button>
+            />
           </>
         }
       />
@@ -390,17 +391,14 @@ function QuestionStep({
   const [deleting, setDeleting] = useState(false);
   const back = (
     <div className="fr:mb-2">
-      <LinkButton onClick={onBack} className="fr:inline-flex fr:items-center">
-        <Symbol name="back" size="small" />
-        {WORDS.form.title}
-      </LinkButton>
+      <LinkButton label={WORDS.form.title} symbol="back" onClick={onBack} />
     </div>
   );
   if (!draft) {
     return (
       <div>
         {back}
-        <EmptyLine>{WORDS.questionGone}</EmptyLine>
+        <EmptyLine line={WORDS.questionGone} />
       </div>
     );
   }
@@ -492,25 +490,23 @@ function QuestionStep({
                 onBlur={() => question.commit(draft)}
               />
               <IconButton
+                symbol="close"
                 track="recruitment-form: remove option"
                 label={WORDS.removeOption(at + 1)}
                 disabled={locked || question.options.length <= 1}
                 onClick={() => question.removeOption(option.id)}
-              >
-                <Symbol name="close" />
-              </IconButton>
+              />
             </div>
           ))}
           {locked ? null : (
             <div>
               <Button
+                label={WORDS.addOption}
+                symbol="plus"
                 variant="quiet"
                 size="small"
                 onClick={() => question.addOption()}
-              >
-                <Symbol name="plus" size="small" />
-                {WORDS.addOption}
-              </Button>
+              />
             </div>
           )}
         </section>
@@ -518,12 +514,11 @@ function QuestionStep({
       {editor.access.manage && question.onForm ? (
         <div>
           <Button
+            label={WORDS.deleteQuestion}
             variant="quiet"
             onClick={() => setDeleting(true)}
             unmet={isOffline ? OFFLINE_WORD : null}
-          >
-            {WORDS.deleteQuestion}
-          </Button>
+          />
         </div>
       ) : null}
       <Dialog
@@ -533,10 +528,13 @@ function QuestionStep({
         line={WORDS.deleteQuestionLine}
         actions={
           <>
-            <Button variant="quiet" onClick={() => setDeleting(false)}>
-              {CONTROL_WORDS.cancel}
-            </Button>
             <Button
+              label={CONTROL_WORDS.cancel}
+              variant="quiet"
+              onClick={() => setDeleting(false)}
+            />
+            <Button
+              label={WORDS.deleteQuestion}
               variant="danger"
               pending={editor.pending}
               onClick={() =>
@@ -545,9 +543,7 @@ function QuestionStep({
                   if (done) onBack();
                 })
               }
-            >
-              {WORDS.deleteQuestion}
-            </Button>
+            />
           </>
         }
       />

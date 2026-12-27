@@ -1,9 +1,9 @@
 import type { PublicInterestForm } from "@repo/hooks";
 import { chapterInitials, COUNCIL_FORM_COPY as COPY } from "@repo/validation";
 import { ChapterMark } from "../../shell/chapter-mark";
-import { Checkbox } from "../../ui/checkbox";
+import { Checkbox } from "@repo/ui/web/checkbox";
 import { Group } from "../../ui/row";
-import { SectionHeader } from "../../ui/section-header";
+import { SectionHeader } from "@repo/ui/web/section-header";
 
 /**
  * The chapters on a council's form, each a row to tick (#8802, board fm-2).
@@ -31,31 +31,32 @@ export function ChapterPicks({
             role="listitem"
             className="fr:border-t fr:border-line fr:first:border-t-0 fr:hover:bg-fill-hover"
           >
-            <Checkbox
-              boxAt="end"
-              className="fr:pr-control-inset"
-              track="interest-form-page: chapter"
-              checked={picked.includes(chapter.id)}
-              onCheckedChange={(on) =>
-                onChange(
-                  on
-                    ? [...picked, chapter.id]
-                    : picked.filter((id) => id !== chapter.id),
-                )
-              }
-            >
-              <span className="fr:flex fr:items-center fr:gap-3 fr:py-2.5 fr:pl-control-inset">
-                <ChapterMark
-                  name={chapter.name}
-                  text={chapter.mark_text ?? chapterInitials(chapter.name)}
-                  size="wide"
-                  tone="neutral"
-                />
-                <span className="fr:min-w-0 fr:flex-1 fr:text-body fr:text-text">
-                  {chapter.name}
+            <div className="fr:pr-control-inset">
+              <Checkbox
+                boxAt="end"
+                track="interest-form-page: chapter"
+                checked={picked.includes(chapter.id)}
+                onCheckedChange={(on) =>
+                  onChange(
+                    on
+                      ? [...picked, chapter.id]
+                      : picked.filter((id) => id !== chapter.id),
+                  )
+                }
+              >
+                <span className="fr:flex fr:items-center fr:gap-3 fr:py-2.5 fr:pl-control-inset">
+                  <ChapterMark
+                    name={chapter.name}
+                    text={chapter.mark_text ?? chapterInitials(chapter.name)}
+                    size="wide"
+                    tone="neutral"
+                  />
+                  <span className="fr:min-w-0 fr:flex-1 fr:text-body fr:text-text">
+                    {chapter.name}
+                  </span>
                 </span>
-              </span>
-            </Checkbox>
+              </Checkbox>
+            </div>
           </div>
         ))}
       </Group>

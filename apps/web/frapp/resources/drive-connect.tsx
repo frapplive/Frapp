@@ -26,7 +26,7 @@ import {
   type DrivePickerConfig,
   type PickedFolder,
 } from "@/lib/google-drive-picker";
-import { Button } from "../ui/button";
+import { Button, ButtonLink } from "@repo/ui/web/button";
 import { CopyButton } from "../ui/copy-button";
 import { Dialog } from "../ui/dialog";
 import {
@@ -34,7 +34,7 @@ import {
   type ActionFailure,
   useFailureToast,
 } from "../ui/failure-toast";
-import { Field, TextField } from "../ui/field";
+import { Field, TextField } from "@repo/ui/web/field";
 import { Group, Row } from "../ui/row";
 import { Symbol } from "@repo/ui/web/symbol";
 import { toast } from "../ui/toast";
@@ -315,12 +315,13 @@ function PickView({
         />
       ) : null}
       <div className="fr:flex fr:flex-wrap fr:items-center fr:justify-between fr:gap-2">
-        <Button size="small" variant="quiet" onClick={onUseLink}>
-          {WORDS.useLink}
-        </Button>
-        <Button size="small" onClick={onClose}>
-          {RESOURCES_WORDS.cancel}
-        </Button>
+        <Button
+          label={WORDS.useLink}
+          size="small"
+          variant="quiet"
+          onClick={onUseLink}
+        />
+        <Button label={RESOURCES_WORDS.cancel} size="small" onClick={onClose} />
       </div>
     </div>
   );
@@ -352,24 +353,25 @@ function ShareByHand({
       </p>
       {email ? <ShareAddress email={email} /> : null}
       <div className="fr:flex fr:flex-wrap fr:items-center fr:justify-between fr:gap-2">
-        <Button size="small" asChild>
-          <a
-            href={driveFolderUrl(folderId)}
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            {WORDS.openFolder}
-            <Symbol name="opens" />
-          </a>
-        </Button>
+        <ButtonLink
+          label={WORDS.openFolder}
+          symbol="opens"
+          size="small"
+          href={driveFolderUrl(folderId)}
+          target="_blank"
+          rel="noopener noreferrer"
+        />
         {waiting ? (
           <p role="status" className="fr:m-0 fr:text-meta fr:text-text-muted">
             {WORDS.waiting}
           </p>
         ) : (
-          <Button size="small" variant="main" onClick={onCheck}>
-            {WORDS.checkShare}
-          </Button>
+          <Button
+            label={WORDS.checkShare}
+            size="small"
+            variant="main"
+            onClick={onCheck}
+          />
         )}
       </div>
     </div>
@@ -453,27 +455,25 @@ function LinkForm({
       </Field>
       <div className="fr:flex fr:flex-wrap fr:items-center fr:justify-end fr:gap-2">
         {onUsePicker ? (
-          <Button
-            size="small"
-            variant="quiet"
-            className="fr:mr-auto"
-            onClick={onUsePicker}
-          >
-            {WORDS.usePicker}
-          </Button>
+          <div className="fr:mr-auto">
+            <Button
+              label={WORDS.usePicker}
+              size="small"
+              variant="quiet"
+
+              onClick={onUsePicker}
+            />
+          </div>
         ) : null}
-        <Button size="small" onClick={onClose}>
-          {RESOURCES_WORDS.cancel}
-        </Button>
+        <Button label={RESOURCES_WORDS.cancel} size="small" onClick={onClose} />
         <Button
+          label={WORDS.connect}
           size="small"
           variant="main"
           type="submit"
           pending={connect.isPending}
           unmet={trimmed ? null : WORDS.folderLink}
-        >
-          {WORDS.connect}
-        </Button>
+        />
       </div>
     </form>
   );

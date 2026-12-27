@@ -13,9 +13,9 @@ import {
 } from "@repo/validation";
 import { UNCOLORED, paper } from "@repo/theme/paper";
 import { space } from "@repo/theme/phone";
-import { IconButton } from "../ui/button";
-import { AtInset } from "../ui/edge";
-import { Face } from "../ui/face";
+import { IconButton } from "@repo/ui/phone/icon-button";
+import { AtInset } from "@repo/ui/phone/edge";
+import { Face } from "@repo/ui/phone/face";
 import { LockedValue } from "@repo/ui/phone/locked";
 import { Picker } from "../ui/picker";
 import { Plate, PlateRow } from "../ui/plate";

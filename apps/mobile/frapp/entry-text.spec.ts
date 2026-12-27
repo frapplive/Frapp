@@ -176,13 +176,11 @@ describe("a field of several lines", () => {
 });
 
 /**
- * The source of every field in the new tree, read the way the tree is
- * written: a field is a `<TextInput` tag up to its `/>`, and the styles it
+ * The source of every field a screen writes itself, read the way the tree is
+ * written (the shared ones: `packages/ui/src/field-control`): a field is a `<TextInput` tag up to its `/>`, and the styles it
  * names are `styles.<name>` blocks of the file's `StyleSheet.create`.
  */
 describe("every field in the new tree", () => {
-  // The see-through field over the code's six boxes draws no words.
-  const DRAWS_NO_WORDS = new Set(["ui/code-boxes.tsx"]);
   const tree = path.dirname(fileURLToPath(import.meta.url));
   // A field's opening tag, not a ref's type (`useRef<TextInput>`,
   // `RefObject<TextInput | null>`).
@@ -190,7 +188,6 @@ describe("every field in the new tree", () => {
   const fields = readdirSync(tree, { recursive: true, encoding: "utf8" })
     .filter((file) => file.endsWith(".tsx") && !file.endsWith(".spec.tsx"))
     .map((file) => file.split(path.sep).join("/"))
-    .filter((file) => !DRAWS_NO_WORDS.has(file))
     .flatMap((file) => {
       const source = readFileSync(path.join(tree, file), "utf8");
       return [...source.matchAll(FIELD)].map(([tag]) => ({
@@ -220,11 +217,7 @@ describe("every field in the new tree", () => {
       "ui/bar-panel.tsx",
       "ui/bullet-box.tsx",
       "ui/drop-words.tsx",
-      "ui/field.tsx",
-      "ui/number-field.tsx",
-      "ui/paper-field.tsx",
       "ui/sortable.tsx",
-      "ui/to-field.tsx",
     ]);
     for (const field of fields) {
       expect(field.styles.length, named(field)).toBeGreaterThan(0);

@@ -296,11 +296,11 @@ describe("the phone's channel list", () => {
     // The row's marks sit in its trailing column, a sibling of the press.
     const rowView = row!.parent!.parent!;
     return {
-      dots: rowView.findAll((node) => node.props.testID === "unread-dot")
+      dots: rowView.findAll((node) => node.props.testID === "unread.dot")
         .length,
       count:
         rowView
-          .findAll((node) => node.props.testID === "unread-count")
+          .findAll((node) => node.props.testID === "unread.count")
           .map((node) => screenTextOf(node))[0] ?? null,
     };
   };

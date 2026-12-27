@@ -22,7 +22,7 @@ import {
   text,
   typingDots,
 } from "@repo/theme/phone";
-import { Face } from "../ui/face";
+import { Face } from "@repo/ui/phone/face";
 import { CONVERSATION_QUIET_INK } from "../ui/on-wash";
 
 /**

@@ -7,7 +7,7 @@ import {
 } from "react-test-renderer";
 import { StyleSheet, type TextStyle, type ViewStyle } from "react-native";
 import { partClass, pickClass } from "../src/look/class-name";
-import type { Look } from "../src/look/look";
+import { isLive, type Live, type Look } from "../src/look/look";
 import { phoneLook } from "../src/look/phone";
 
 /** For specs: what each drawing of a component put on the screen. */
@@ -49,14 +49,14 @@ function drawnOnWeb(it: Look, root: ReactTestInstance) {
 export const partsOnWeb = (it: Look, root: ReactTestInstance) =>
   drawnOnWeb(it, root).map(({ part }) => part);
 
-/** What a style draws, all as one: a control's at rest, where a press changes it. */
-const flat = (style: unknown) =>
+/** What a style draws, all as one: a control's at rest, unless it is pressed. */
+const flat = (style: unknown, pressed = false) =>
   StyleSheet.flatten(
-    typeof style === "function" ? style({ pressed: false }) : style,
+    typeof style === "function" ? style({ pressed }) : style,
   ) as Record<string, unknown>;
 
 /** Each part a phone drawing shows, in order, by its test ids. */
-function drawnOnPhone(it: Look, root: ReactTestInstance) {
+function drawnOnPhone(it: Look, root: ReactTestInstance, pressed = false) {
   const seen = new Set<ReactTestInstance>();
   return (
     root
@@ -74,7 +74,7 @@ function drawnOnPhone(it: Look, root: ReactTestInstance) {
       })
       .map((at) => ({
         part: (at.props.testID as string).slice(it.name.length + 1),
-        style: flat(at.props.style),
+        style: flat(at.props.style, pressed),
       }))
   );
 }
@@ -86,11 +86,14 @@ export const partsOnPhone = (it: Look, root: ReactTestInstance) =>
 /**
  * Each part both drawings show, as the phone draws it: web's by the options
  * its classes name. Equal when neither drawing forgets one the other gives.
+ * At rest, or in one of the states a control is in while it is used (`LIVE`),
+ * whose classes web wears all along.
  */
 export function drawnAlike(
   it: Look,
   web: ReactTestInstance,
   phone: ReactTestInstance,
+  live?: Live,
 ) {
   const ui = phoneLook(it);
   const styleOf = (part: string, picks: Record<string, string>) =>
@@ -104,26 +107,30 @@ export function drawnAlike(
       styleOf(
         part,
         Object.fromEntries(
-          options.filter(([variant, option]) =>
-            worn.includes(pickClass(worn[0]!, variant, option)),
+          options.filter(
+            ([variant, option]) =>
+              (!isLive(variant) || variant === live) &&
+              worn.includes(pickClass(worn[0]!, variant, option)),
           ),
         ),
       ),
     ]),
-    onPhone: drawnOnPhone(it, phone).map(({ part, style }) => {
-      // A drawing may add a width of its own, which is no look's to say.
-      const said = new Set(
-        options.flatMap(([variant, option]) =>
-          Object.keys(styleOf(part, { [variant]: option })),
-        ),
-      );
-      return [
-        part,
-        Object.fromEntries(
-          Object.entries(style).filter(([key]) => said.has(key)),
-        ),
-      ];
-    }),
+    onPhone: drawnOnPhone(it, phone, live === "press").map(
+      ({ part, style }) => {
+        // A drawing may add a width of its own, which is no look's to say.
+        const said = new Set(
+          [{}, ...options.map(([variant, option]) => ({ [variant]: option }))]
+            .map((picks) => styleOf(part, picks))
+            .flatMap(Object.keys),
+        );
+        return [
+          part,
+          Object.fromEntries(
+            Object.entries(style).filter(([key]) => said.has(key)),
+          ),
+        ];
+      },
+    ),
   };
 }
 

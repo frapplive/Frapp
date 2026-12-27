@@ -1,6 +1,6 @@
 import { StyleSheet, View } from "react-native";
 import { color, radius, space } from "@repo/theme/phone";
-import { SkeletonFace, SkeletonWords } from "./states";
+import { SkeletonFace, SkeletonWords } from "@repo/ui/phone/skeleton";
 
 /** A name card that is loading: its face, its name, its line and its status. */
 export function NameCardBars() {

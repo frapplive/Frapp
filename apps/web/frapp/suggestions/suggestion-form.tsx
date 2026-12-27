@@ -12,11 +12,11 @@ import {
   type Suggestion,
   type SuggestionCard,
 } from "@repo/validation";
-import { TextArea } from "../ui/field";
+import { TextArea } from "@repo/ui/web/field";
 import { FORM_TITLE_CLASS, FormPane, useFocusFirst } from "../ui/form-pane";
-import { growField } from "../ui/grow-field";
+import { growField } from "@repo/ui/web/grow-field";
 import { Group } from "../ui/row";
-import { SectionHeader } from "../ui/section-header";
+import { SectionHeader } from "@repo/ui/web/section-header";
 import { Symbol } from "@repo/ui/web/symbol";
 import { useUnsavedGuard } from "../ui/unsaved-guard";
 import { SuggestionMatchRow } from "./suggestion-row";

@@ -58,9 +58,9 @@ import {
 import { ChannelsView } from "./chapter-channels";
 import { useShellNav } from "../shell/use-shell-nav";
 import { color, radius, space, text } from "@repo/theme/phone";
-import { Button } from "../ui/button";
-import { AtInset } from "../ui/edge";
-import { EmptyPlace } from "../ui/empty-place";
+import { Button } from "@repo/ui/phone/button";
+import { AtInset } from "@repo/ui/phone/edge";
+import { EmptyPlace } from "@repo/ui/phone/empty-place";
 import { Header } from "../ui/header";
 import { PickerRow } from "../ui/picker-row";
 import { LockedValue, ViewOnly } from "@repo/ui/phone/locked";
@@ -68,8 +68,9 @@ import { Group, Row, GroupNote } from "../ui/row";
 import { useOpenedAgain } from "../ui/opened-again";
 import { Screen } from "../ui/screen";
 import { ViewWord } from "../ui/view-word";
-import { SectionHeader } from "../ui/section-header";
-import { EmptyLine, ErrorCard } from "../ui/states";
+import { SectionHeader } from "@repo/ui/phone/section-header";
+import { EmptyLine } from "@repo/ui/phone/empty-line";
+import { ErrorCard } from "@repo/ui/phone/error-card";
 import { Symbol } from "@repo/ui/phone/symbol";
 import { errorToast, tellAs } from "../ui/toast";
 import { FeaturePageScreen, type FeatureTabParts } from "./feature-page-screen";
@@ -384,7 +385,7 @@ function ReportItem({
                   key={action}
                   variant={action === "remove" ? "quietDanger" : undefined}
                   label={label}
-                  accessibilityLabel={accessibilityLabel}
+                  says={accessibilityLabel}
                   pending={busy === action}
                   unmet={held}
                   onPress={() =>
@@ -621,10 +622,7 @@ function ReportAttachments({
           <Button
             track="chapter-chat-screen: show"
             label={words.show}
-            accessibilityLabel={chatReportActionLabel.showAttachments(
-              subject,
-              reason,
-            )}
+            says={chatReportActionLabel.showAttachments(subject, reason)}
             onPress={() => setShown(true)}
           />
         </View>

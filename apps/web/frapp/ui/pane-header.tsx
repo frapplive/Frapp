@@ -21,21 +21,21 @@ import {
   moreLabel,
   newThingLabel,
 } from "@repo/validation";
-import { Button, type ButtonProps } from "./button";
+import { Button, type ButtonProps } from "@repo/ui/web/button";
 import { cn } from "./cn";
 import { EmojiText } from "@repo/ui/web/emoji";
-import { SearchField } from "./field";
+import { SearchField } from "@repo/ui/web/field";
 import { FOCUS_CLASS, REACH_CLASS } from "@repo/ui/web/focus";
-import { IconButton } from "./icon-button";
+import { IconButton } from "@repo/ui/web/icon-button";
 import { MoreMenu, MoreTray, type MenuEntry } from "./menu";
 import {
   PaneHeaderFoldContext,
   usePaneHeaderNarrow,
   type PaneHeaderFold,
-} from "./narrow";
+} from "@repo/ui/web/pane-fold";
 import { usePaneWidth } from "./pane";
 import { Popover } from "./popover";
-import { LinkButton } from "./section-header";
+import { LinkButton } from "@repo/ui/web/link-button";
 import { Symbol } from "@repo/ui/web/symbol";
 
 /**
@@ -466,20 +466,23 @@ export function PaneHeader({
       >
         {search && searchOpen ? (
           <>
-            <SearchField
-              size="base"
-              // Opened by its symbol, it takes the focus; narrowed with a
-              // query already in it, it leaves the focus where it was.
-              autoFocus={searching}
-              value={search.value}
-              onChange={search.onChange}
-              placeholder={search.placeholder}
-              onLeave={closeSearch}
-              className="fr:min-w-0 fr:flex-1"
+            <div className="fr:min-w-0 fr:flex-1">
+              <SearchField
+                size="base"
+                // Opened by its symbol, it takes the focus; narrowed with a
+                // query already in it, it leaves the focus where it was.
+                autoFocus={searching}
+                value={search.value}
+                onChange={search.onChange}
+                placeholder={search.placeholder}
+                onLeave={closeSearch}
+              />
+            </div>
+            <IconButton
+              symbol="close"
+              label={CONTROL_WORDS.close}
+              onClick={closeSearch}
             />
-            <IconButton label={CONTROL_WORDS.close} onClick={closeSearch}>
-              <Symbol name="close" />
-            </IconButton>
           </>
         ) : (
           <>
@@ -620,15 +623,17 @@ export function PaneHeader({
                         its clip would cut a link's reach (#6940). */}
                     {linksInLine
                       ? metaLinks.map((link) => (
-                          <LinkButton
+                          <div
                             key={link.label}
-                            track={link.track ?? "Header meta link"}
-                            size="meta"
-                            className="fr:shrink-0 fr:whitespace-nowrap"
-                            onClick={link.onSelect}
+                            className="fr:flex fr:shrink-0 fr:whitespace-nowrap"
                           >
-                            {link.label}
-                          </LinkButton>
+                            <LinkButton
+                              label={link.label}
+                              track={link.track ?? "Header meta link"}
+                              size="meta"
+                              onClick={link.onSelect}
+                            />
+                          </div>
                         ))
                       : null}
                   </div>
@@ -674,20 +679,20 @@ export function PaneHeader({
             {search ? (
               folded ? (
                 <IconButton
+                  symbol="search"
                   ref={searchSymbol}
                   label={CONTROL_WORDS.search}
                   onClick={() => setSearching(true)}
-                >
-                  <Symbol name="search" />
-                </IconButton>
-              ) : (
-                <SearchField
-                  size="base"
-                  value={search.value}
-                  onChange={search.onChange}
-                  placeholder={search.placeholder}
-                  className="fr:w-sidebar fr:min-w-0 fr:shrink"
                 />
+              ) : (
+                <div className="fr:w-sidebar fr:min-w-0 fr:shrink">
+                  <SearchField
+                    size="base"
+                    value={search.value}
+                    onChange={search.onChange}
+                    placeholder={search.placeholder}
+                  />
+                </div>
               )
             ) : null}
             {filter}
@@ -717,12 +722,11 @@ export function PaneHeader({
             )}
             {onClose ? (
               <IconButton
+                symbol="close"
                 label={closeLabel(title)}
                 word={CONTROL_WORDS.close}
                 onClick={onClose}
-              >
-                <Symbol name="close" />
-              </IconButton>
+              />
             ) : null}
           </>
         )}
@@ -737,14 +741,14 @@ export function PaneHeader({
  */
 export function PaneBack({ to, onBack }: { to: string; onBack: () => void }) {
   return (
-    <IconButton
-      label={backLabel(to)}
-      word={CONTROL_WORDS.back}
-      onClick={onBack}
-      className="fr:-ml-2.5"
-    >
-      <Symbol name="back" />
-    </IconButton>
+    <div className="fr:-ml-2.5">
+      <IconButton
+        symbol="back"
+        label={backLabel(to)}
+        word={CONTROL_WORDS.back}
+        onClick={onBack}
+      />
+    </div>
   );
 }
 
@@ -757,20 +761,19 @@ export function PaneBack({ to, onBack }: { to: string; onBack: () => void }) {
 export function NewButton({
   thing,
   ...props
-}: Omit<ButtonProps, "variant" | "children"> & {
+}: Omit<ButtonProps, "variant" | "label"> & {
   /** What it makes, in lower case: "event", "task", "folder". */
   thing: string;
 }) {
   return (
     <Button
+      label={newThingLabel(thing)}
       variant="main"
-      glyph={<Symbol name="plus" />}
+      foldsTo="plus"
       {...props}
       // `thing` is fixed wording at every caller (the coverage spec checks).
       track={props.track ?? newThingLabel(thing)}
-    >
-      {newThingLabel(thing)}
-    </Button>
+    />
   );
 }
 
@@ -807,22 +810,20 @@ export function FilterButton({
       trigger={
         narrow ? (
           <IconButton
+            symbol="filter"
             track="pane-header: filter button label"
             label={filterButtonLabel(count)}
             tone={on ? "on" : "plain"}
-          >
-            <Symbol name="filter" />
-          </IconButton>
+          />
         ) : (
           <Button
             size={size}
             variant={on ? "quietOn" : "quiet"}
-            aria-label={filterButtonLabel(count)}
-          >
-            <Symbol name="filter" size="small" />
-            {CONTROL_WORDS.filter}
-            {on ? <span className="fr:tabular-nums">{count}</span> : null}
-          </Button>
+            says={filterButtonLabel(count)}
+            symbol="filter"
+            label={CONTROL_WORDS.filter}
+            count={on ? count : undefined}
+          />
         )
       }
     >

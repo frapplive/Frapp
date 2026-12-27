@@ -38,16 +38,18 @@ import { usePaidWriteHold } from "../chat/chapter-modules";
 import { SessionMore, TakeOffStudyDialog } from "../profile/study-list";
 import { chatAddress } from "../shell/open-channel";
 import { ConfirmDialog } from "../tasks/task-dialogs";
-import { Button } from "../ui/button";
-import { EmptyPlace } from "../ui/empty-place";
-import { Face, type FaceSize } from "../ui/face";
-import { IconButton } from "../ui/icon-button";
+import { Button } from "@repo/ui/web/button";
+import { EmptyPlace } from "@repo/ui/web/empty-place";
+import { Face, type FaceSize } from "@repo/ui/web/face";
+import { IconButton } from "@repo/ui/web/icon-button";
 import { MoreMenu, type MenuEntry } from "../ui/menu";
 import { ProgressBar } from "@repo/ui/web/progress";
 import { Group, Row } from "../ui/row";
-import { SectionHeader } from "../ui/section-header";
+import { SectionHeader } from "@repo/ui/web/section-header";
 import { ViewSwitch } from "../ui/segments";
-import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
+import { EmptyLine } from "@repo/ui/web/empty-line";
+import { ErrorCard } from "@repo/ui/web/error-card";
+import { Skeleton, SkeletonRow } from "@repo/ui/web/skeleton";
 import { StatusSymbol } from "@repo/ui/web/word-mark";
 import { Symbol } from "@repo/ui/web/symbol";
 import { tellAs } from "../ui/toast";
@@ -91,7 +93,7 @@ export function StudyHoursView({ item }: { item?: string }) {
     return (
       <div className="fr:flex fr:flex-col fr:gap-4">
         <ViewHead backTo={back.to} onBack={back.onBack} title={WORDS.title} />
-        <EmptyLine>{SETTINGS_WINDOW_WORDS.notYours}</EmptyLine>
+        <EmptyLine line={SETTINGS_WINDOW_WORDS.notYours} />
       </div>
     );
   }
@@ -192,10 +194,13 @@ function StudyLists({
         title={WORDS.title}
         action={
           chatOnly ? null : (
-            <Button variant="main" unmet={hold} onClick={add}>
-              <Symbol name="plus" size="small" />
-              {WORDS.add}
-            </Button>
+            <Button
+              label={WORDS.add}
+              symbol="plus"
+              variant="main"
+              unmet={hold}
+              onClick={add}
+            />
           )
         }
       />
@@ -261,14 +266,13 @@ function Stepper({
   return (
     <div className="fr:flex fr:items-center fr:gap-1">
       <IconButton
+        symbol="back"
         size="small"
         track="study-hours: previous"
         label={names.previous}
         aria-disabled={onPrevious ? undefined : true}
         onClick={onPrevious}
-      >
-        <Symbol name="back" />
-      </IconButton>
+      />
       <span
         aria-live="polite"
         className="fr:text-label fr:font-semibold fr:text-text"
@@ -276,14 +280,13 @@ function Stepper({
         {label}
       </span>
       <IconButton
+        symbol="open"
         size="small"
         track="study-hours: next"
         label={names.next}
         aria-disabled={onNext ? undefined : true}
         onClick={onNext}
-      >
-        <Symbol name="open" />
-      </IconButton>
+      />
     </div>
   );
 }
@@ -344,7 +347,7 @@ function OwedWeek({
         />
       </Group>
     ) : (
-      <EmptyLine>{WORDS.nobodyOwed}</EmptyLine>
+      <EmptyLine line={WORDS.nobodyOwed} />
     );
   }
   // An earlier week is a record: only this week's list can be changed.
@@ -601,6 +604,7 @@ function StudyPerson({
             </div>
             {person.can_owe ? (
               <Button
+                label={WORDS.change}
                 unmet={hold ?? null}
                 onClick={() =>
                   setForm({
@@ -609,13 +613,11 @@ function StudyPerson({
                     owed: person.owed,
                   })
                 }
-              >
-                {WORDS.change}
-              </Button>
+              />
             ) : null}
           </div>
           {weeks.length === 0 ? (
-            <EmptyLine>{nothing}</EmptyLine>
+            <EmptyLine line={nothing} />
           ) : (
             weeks.map((week) => (
               <PersonWeek key={week.week} week={week} onTakeOff={off.ask} />
@@ -647,7 +649,7 @@ function PersonWeek({
     <section>
       <SectionHeader title={week.label} action={total} />
       {week.rows.length === 0 ? (
-        <EmptyLine>{WORDS.nothingYet}</EmptyLine>
+        <EmptyLine line={WORDS.nothingYet} />
       ) : (
         <Group aria-label={week.label}>
           {week.rows.map((row) => (

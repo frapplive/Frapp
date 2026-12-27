@@ -15,8 +15,8 @@ import { color, elevation, radius, size, space, text } from "@repo/theme/phone";
 import { PhotoSquare } from "../photos/photo-square";
 import type { ChapterDoor } from "../shell/chapter-doors";
 import { emojiText } from "@repo/ui/phone/emoji";
-import { EmptyArt } from "../ui/empty-art";
-import { Face } from "../ui/face";
+import { EmptyArt } from "@repo/ui/phone/empty-art";
+import { Face } from "@repo/ui/phone/face";
 import { pressTag } from "@repo/ui/phone/press-name";
 
 type Tiles = ReturnType<typeof useChapterTiles>;

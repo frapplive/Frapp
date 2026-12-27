@@ -8,9 +8,9 @@ import {
 } from "@repo/hooks/use-find-flow";
 import type { FindSchools, FoundSchool } from "@repo/hooks/use-typed-school";
 import { CHAPTER_NAME_MAX_LENGTH, START_WORDS } from "@repo/validation";
-import { Button } from "../../ui/button";
+import { Button } from "@repo/ui/web/button";
 import { cn } from "../../ui/cn";
-import { Field, TextField } from "../../ui/field";
+import { Field, TextField } from "@repo/ui/web/field";
 import type { Leaving } from "../leaving";
 import { StepForm } from "../sign-in-steps";
 import { Aside, useAround, WithResults } from "../stage";
@@ -46,9 +46,7 @@ export function LinkField({
           onChange={(event) => flow.typeLink(event.target.value)}
         />
       </Field>
-      <Button type="submit" variant="main" className="fr:w-full">
-        {START_WORDS.openLink}
-      </Button>
+      <Button label={START_WORDS.openLink} type="submit" variant="main" wide />
     </StepForm>
   );
 }
@@ -139,67 +137,71 @@ export function WordsField({
           if (beside && !currentTarget.contains(relatedTarget)) setAway(true);
         }}
       >
-        <Field
-          label={label}
-          // Over a phone's field the schools take its place: with the keyboard
-          // up there isn't room for both.
+        <div
           className={
-            schools && !beside ? "fr:[&>label]:opacity-hidden" : undefined
+            schools && !beside ? "fr:[&_label]:opacity-hidden" : undefined
           }
         >
-          <WithResults
-            results={
-              schools ? (
-                <Schools
-                  {...schools}
-                  lit={line.lit}
-                  lineId={line.lineId}
-                  onPick={(school) => onPick?.(school)}
-                />
-              ) : null
-            }
+          <Field
+            label={label}
+            // Over a phone's field the schools take its place: with the keyboard
+            // up there isn't room for both.
           >
-            <TextField
-              value={here ? value : ""}
-              autoFocus
-              autoCapitalize="words"
-              autoCorrect="off"
-              autoComplete="off"
-              spellCheck={false}
-              maxLength={maxLength}
-              placeholder={hint}
-              enterKeyHint="next"
-              aria-activedescendant={line.active}
-              onKeyDown={(event) => {
-                if (event.key === "Escape" && schools) setAway(true);
-                else line.keys(event);
-              }}
-              onChange={(event) => {
-                if (!here) return;
-                setAway(false);
-                line.startOver();
-                onChange(event.target.value);
-              }}
-            />
-          </WithResults>
-        </Field>
+            <WithResults
+              results={
+                schools ? (
+                  <Schools
+                    {...schools}
+                    lit={line.lit}
+                    lineId={line.lineId}
+                    onPick={(school) => onPick?.(school)}
+                  />
+                ) : null
+              }
+            >
+              <TextField
+                value={here ? value : ""}
+                autoFocus
+                autoCapitalize="words"
+                autoCorrect="off"
+                autoComplete="off"
+                spellCheck={false}
+                maxLength={maxLength}
+                placeholder={hint}
+                enterKeyHint="next"
+                aria-activedescendant={line.active}
+                onKeyDown={(event) => {
+                  if (event.key === "Escape" && schools) setAway(true);
+                  else line.keys(event);
+                }}
+                onChange={(event) => {
+                  if (!here) return;
+                  setAway(false);
+                  line.startOver();
+                  onChange(event.target.value);
+                }}
+              />
+            </WithResults>
+          </Field>
+        </div>
       </div>
       <div role="status" className="fr:sr-only">
         {schools && !schools.behind
           ? START_WORDS.schoolCount(schools.rows.length)
           : null}
       </div>
-      <Button
-        type="submit"
-        variant="main"
-        track={track}
-        // As far from its field as a button under a line for what was refused.
-        className="fr:mt-1.5 fr:w-full"
-        pending={here && pending}
-        unmet={here ? unmet : null}
-      >
-        {action}
-      </Button>
+      <div className="fr:mt-1.5 fr:w-full">
+        <Button
+          label={action}
+          type="submit"
+          variant="main"
+          track={track}
+          // As far from its field as a button under a line for what was refused.
+          wide
+          pending={here && pending}
+          unmet={here ? unmet : null}
+        />
+      </div>
     </StepForm>
   );
 }
@@ -218,14 +220,13 @@ export function Kinds({ flow }: { flow: FindFlow }) {
     >
       {FIND_KINDS.map(({ value, label }) => (
         <Button
+          label={label}
           key={value}
           track={label}
           variant={flow.kind === value ? "main" : "quiet"}
           aria-pressed={flow.kind === value}
           onClick={() => flow.pickKind(value)}
-        >
-          {label}
-        </Button>
+        />
       ))}
     </div>
   );

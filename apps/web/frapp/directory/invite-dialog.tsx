@@ -13,10 +13,10 @@ import {
   type RushInviteProspect,
 } from "@repo/hooks/rush-invite";
 import { mintJoinUrl, splitAddresses } from "@repo/validation";
-import { Button } from "../ui/button";
-import { Radio } from "../ui/checkbox";
+import { Button } from "@repo/ui/web/button";
+import { Radio } from "@repo/ui/web/checkbox";
 import { Chip } from "@repo/ui/web/chip";
-import { ChipField } from "../ui/chip-field";
+import { ToField } from "@repo/ui/web/to-field";
 import { useCopying } from "../ui/copy";
 import { CopyWordsButton } from "../ui/copy-button";
 import { Dialog } from "../ui/dialog";
@@ -71,7 +71,6 @@ export function InviteDialog({
   });
   const [pickingRoles, setPickingRoles] = useState(false);
   const { joinsAs } = draft;
-  const toId = useId();
   const address = useRef<HTMLInputElement>(null);
   const title = WORDS.inviteTo(chapterName ?? WORDS.title);
 
@@ -83,12 +82,6 @@ export function InviteDialog({
       } else if (event.key === "Enter") {
         event.preventDefault();
       }
-    } else if (
-      event.key === "Backspace" &&
-      !draft.typed &&
-      draft.emails.length > 0
-    ) {
-      draft.dropLast();
     }
   };
   // From the roles view, Escape and a click away step back to the invite.
@@ -124,7 +117,7 @@ export function InviteDialog({
       title={pickingRoles ? WORDS.joinsAs : title}
       actions={
         pickingRoles ? (
-          <Button onClick={() => setPickingRoles(false)}>{WORDS.done}</Button>
+          <Button label={WORDS.done} onClick={() => setPickingRoles(false)} />
         ) : (
           <>
             <div className="fr:mr-auto fr:flex fr:items-center fr:gap-2.5">
@@ -148,14 +141,13 @@ export function InviteDialog({
               ) : null}
             </div>
             <Button
+              label={WORDS.send}
               track="invite-dialog: send"
               variant="main"
               unmet={draft.unmet}
               pending={draft.sending}
               onClick={submit}
-            >
-              {WORDS.send}
-            </Button>
+            />
           </>
         )
       }
@@ -167,11 +159,11 @@ export function InviteDialog({
         // is small; the foot's buttons sit off the pill, which looks alike.
         <div className="fr:flex fr:flex-col fr:gap-1 fr:pb-2">
           <div className="fr:flex fr:flex-col fr:gap-1.5">
-            <span id={toId} className="fr:text-meta fr:text-text-muted">
-              {WORDS.to}
-            </span>
-            <ChipField inputRef={address}>
-              {draft.emails.map((email) => (
+            <ToField
+              label={WORDS.to}
+              inputLabel={WORDS.inviteAddresses}
+              inputRef={address}
+              chips={draft.emails.map((email) => (
                 <Chip
                   label={email}
                   key={email}
@@ -180,33 +172,28 @@ export function InviteDialog({
                   removeLabel={WORDS.removeAddress(email)}
                 />
               ))}
-              <input
-                ref={address}
-                type="email"
-                aria-label={WORDS.inviteAddresses}
-                aria-describedby={toId}
-                placeholder={
-                  draft.emails.length > 0
-                    ? ""
-                    : prospect
-                      ? RUSH_INVITE_ADDRESS_HINT
-                      : WORDS.inviteAddressesHint
+              onBackspaceEmpty={draft.dropLast}
+              type="email"
+              placeholder={
+                draft.emails.length > 0
+                  ? ""
+                  : prospect
+                    ? RUSH_INVITE_ADDRESS_HINT
+                    : WORDS.inviteAddressesHint
+              }
+              value={draft.typed}
+              onChange={(event) => draft.setTyped(event.target.value)}
+              onKeyDown={onKeyDown}
+              onBlur={draft.takeTyped}
+              onPaste={(event) => {
+                const pasted = event.clipboardData.getData("text");
+                if (splitAddresses(pasted).length > 1) {
+                  event.preventDefault();
+                  draft.take(`${draft.typed} ${pasted}`);
+                  draft.setTyped("");
                 }
-                value={draft.typed}
-                onChange={(event) => draft.setTyped(event.target.value)}
-                onKeyDown={onKeyDown}
-                onBlur={draft.takeTyped}
-                onPaste={(event) => {
-                  const pasted = event.clipboardData.getData("text");
-                  if (splitAddresses(pasted).length > 1) {
-                    event.preventDefault();
-                    draft.take(`${draft.typed} ${pasted}`);
-                    draft.setTyped("");
-                  }
-                }}
-                className="fr:min-w-0 fr:flex-1 fr:basis-1/3 fr:border-0 fr:bg-transparent fr:p-0 fr:font-sans fr:text-body fr:text-text fr:outline-none fr:placeholder:text-text-faint"
-              />
-            </ChipField>
+              }}
+            />
             {/* Its line is held while it says nothing: pressing a button
                 takes a half-typed address, and a dialog that grew then would
                 move the button from under the press. */}
@@ -254,6 +241,7 @@ function JoinsAsList({
           {roles.bases.map((choice) => (
             <Radio
               key={choice.id}
+              track="Invite: base role"
               name={group}
               checked={joinsAs.base === choice.name}
               onPick={() => joinsAs.setBase(choice.name)}

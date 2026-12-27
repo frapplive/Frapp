@@ -173,7 +173,7 @@ describe("your face when you are away", () => {
     const button = screen.getByRole("button", {
       name: "Jordan Hale, Idle, your menu",
     });
-    expect(button.querySelector("[data-face-fill]")).not.toBeNull();
+    expect(button.querySelector(".ui-face-fill")).not.toBeNull();
   });
 
   it("the full row keeps your face whole, and says the word under your name and in its name", () => {
@@ -182,7 +182,7 @@ describe("your face when you are away", () => {
     const button = screen.getByRole("button", {
       name: "Jordan Hale, Do Not Disturb, your menu",
     });
-    expect(button.querySelector("[data-face-fill]")).toBeNull();
+    expect(button.querySelector(".ui-face-fill")).toBeNull();
     expect(button).toHaveTextContent("Do Not Disturb");
   });
 
@@ -211,7 +211,7 @@ describe("your face when you are away", () => {
     const button = screen.getByRole("button", {
       name: "Jordan Hale, your menu",
     });
-    expect(button.querySelector("[data-face-fill]")).toBeNull();
+    expect(button.querySelector(".ui-face-fill")).toBeNull();
     expect(button).toHaveTextContent("At practice");
     expect(button).not.toHaveTextContent("Online");
   });

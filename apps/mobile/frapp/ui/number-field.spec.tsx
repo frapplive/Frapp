@@ -7,8 +7,8 @@ vi.mock("@/frapp/face-paint", () => ({
   FacePaint: ({ children }: { children: React.ReactNode }) => children,
 }));
 
-import { Field } from "@/frapp/ui/field";
-import { NumberField } from "@/frapp/ui/number-field";
+import { Field } from "@repo/ui/phone/field";
+import { NumberField } from "@repo/ui/phone/number-field";
 import { FrappUi } from "@/frapp/ui/provider";
 
 let tree: ReactTestRenderer | null = null;

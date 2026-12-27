@@ -896,7 +896,7 @@ describe("the composer", () => {
     );
     const waiting = document.querySelector('[data-part="quote"]');
     expect(
-      waiting?.querySelector('[class~="fr:size-face-tiny"]'),
+      waiting?.querySelector(".ui-face-frame--size-tiny"),
     ).toBeInTheDocument();
     expect(screen.getByText("Elias Brandt").closest("span[style]")).toHaveStyle(
       {

@@ -21,13 +21,14 @@ import {
   useEntryPad,
 } from "@repo/theme/phone";
 import { Note } from "@repo/ui/phone/note";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/phone/button";
 import { Dialog } from "../ui/dialog";
-import { Face } from "../ui/face";
-import { entryPaint, TextArea } from "../ui/field";
+import { Face } from "@repo/ui/phone/face";
+import { entryPaint } from "@repo/ui/phone/entry-paint";
+import { TextArea } from "@repo/ui/phone/field";
 import { MoreMenu, type MenuEntry } from "../ui/menu";
 import { useAccent } from "@repo/ui/phone/around";
-import { LinkButton } from "../ui/section-header";
+import { LinkButton } from "@repo/ui/phone/link-button";
 import { SendButton } from "../ui/send-button";
 import type { SymbolName } from "@repo/ui/phone/symbol";
 import { failed } from "./failed";

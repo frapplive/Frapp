@@ -25,14 +25,10 @@ import { Pane, PaneBody } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
 import { ProgressBar } from "@repo/ui/web/progress";
 import { scrollWithin } from "../ui/scroll-within";
-import { LinkButton } from "../ui/section-header";
-import {
-  EmptyLine,
-  ErrorCard,
-  Skeleton,
-  SkeletonRow,
-  SkeletonWords,
-} from "../ui/states";
+import { LinkButton } from "@repo/ui/web/link-button";
+import { EmptyLine } from "@repo/ui/web/empty-line";
+import { ErrorCard } from "@repo/ui/web/error-card";
+import { Skeleton, SkeletonRow, SkeletonWords } from "@repo/ui/web/skeleton";
 import { SuggestionComposer } from "./composer";
 import { StateSymbol, UpvoteButton, UpvoterFaces, WhoFace } from "./parts";
 
@@ -76,7 +72,7 @@ export function SuggestionPane({
       />
       <PaneBody className="fr:gap-4">
         {gone ? (
-          <EmptyLine className="fr:px-0">{WORDS.gone}</EmptyLine>
+          <EmptyLine line={WORDS.gone} flush />
         ) : read.isError && !suggestion ? (
           <ErrorCard
             title={WORDS.oneFailed}
@@ -211,9 +207,11 @@ function ChapterUpvotes({ suggestion }: { suggestion: Suggestion }) {
         </ul>
       ) : null}
       {more > 0 ? (
-        <LinkButton track="More chapters" onClick={() => setAll(true)}>
-          {WORDS.moreChapters(more)}
-        </LinkButton>
+        <LinkButton
+          label={WORDS.moreChapters(more)}
+          track="More chapters"
+          onClick={() => setAll(true)}
+        />
       ) : null}
     </section>
   );

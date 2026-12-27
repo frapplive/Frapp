@@ -5,17 +5,18 @@ import { TYPES_LIST_WORDS as SHARED } from "@repo/hooks";
 import type { Tell } from "@repo/hooks/use-failure-line";
 import { CONTROL_WORDS, OFFLINE_WORD } from "@repo/validation";
 import { useNetwork } from "@/lib/providers/network-provider";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/web/button";
 import {
   Dialog,
   DialogCancel,
   useDialogBusy,
   useDialogChanged,
 } from "../ui/dialog";
-import { EmptyPlace } from "../ui/empty-place";
-import { Field, TextField } from "../ui/field";
+import { EmptyPlace } from "@repo/ui/web/empty-place";
+import { Field, TextField } from "@repo/ui/web/field";
 import { Group, Row } from "../ui/row";
-import { ErrorCard, SkeletonRow } from "../ui/states";
+import { ErrorCard } from "@repo/ui/web/error-card";
+import { SkeletonRow } from "@repo/ui/web/skeleton";
 import { Symbol } from "@repo/ui/web/symbol";
 import { tellAs } from "../ui/toast";
 import { ReadOnlyLine } from "./chapter-profile-field";
@@ -164,10 +165,12 @@ export function TypesListView<T extends ListedType>({
       {canManage ? (
         types.length === 0 ? null : (
           <div>
-            <Button onClick={() => setEditing("new")} unmet={unmet}>
-              <Symbol name="plus" size="small" />
-              {SHARED.newType}
-            </Button>
+            <Button
+              label={SHARED.newType}
+              symbol="plus"
+              onClick={() => setEditing("new")}
+              unmet={unmet}
+            />
           </div>
         )
       ) : (
@@ -254,10 +257,13 @@ function TypeForm<T extends ListedType>({
           {form.deleteLine}
         </p>
         <div className="fr:flex fr:items-center fr:justify-end fr:gap-2">
-          <Button variant="quiet" onClick={() => setConfirming(false)}>
-            {CONTROL_WORDS.cancel}
-          </Button>
           <Button
+            label={CONTROL_WORDS.cancel}
+            variant="quiet"
+            onClick={() => setConfirming(false)}
+          />
+          <Button
+            label={SHARED.deleteConfirm}
             variant="danger"
             pending={form.deleting}
             unmet={isOffline ? OFFLINE_WORD : undefined}
@@ -266,9 +272,7 @@ function TypeForm<T extends ListedType>({
                 if (done) onClose();
               })
             }
-          >
-            {SHARED.deleteConfirm}
-          </Button>
+          />
         </div>
       </div>
     );
@@ -298,24 +302,22 @@ function TypeForm<T extends ListedType>({
       <div className="fr:flex fr:items-center fr:gap-2">
         {type ? (
           <Button
+            label={words.delete}
             track="types-list: delete"
             variant="quiet"
             onClick={() => setConfirming(true)}
-          >
-            {words.delete}
-          </Button>
+          />
         ) : null}
         <span className="fr:flex-1" />
         <DialogCancel />
         <Button
+          label={type ? SHARED.save : words.add}
           track="types-list: save"
           type="submit"
           variant="main"
           unmet={unmet ?? undefined}
           pending={form.saving}
-        >
-          {type ? SHARED.save : words.add}
-        </Button>
+        />
       </div>
     </form>
   );

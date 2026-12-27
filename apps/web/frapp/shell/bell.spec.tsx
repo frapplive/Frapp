@@ -387,9 +387,9 @@ describe("the bell", () => {
     const { panel } = await openBell();
     expect(panel.querySelector("[data-symbol=billing]")).not.toBeNull();
     expect(panel.querySelector("[data-symbol=notifications]")).toBeNull();
-    expect(panel.querySelector('[role="img"]')?.className).toContain(
-      "fr:rounded-full",
-    );
+    // Round, for a thing no person is behind.
+    expect(panel.querySelector('[role="img"]')).toHaveClass("ui-face-frame");
+    expect(panel.querySelector(".ui-face-frame--shape-thing")).toBeNull();
   });
 
   it("puts the kind's badge on a person's face, and says the kind in words (#6672)", async () => {
@@ -407,7 +407,7 @@ describe("the bell", () => {
       },
     ];
     const { panel } = await openBell("Notifications, 1 unread");
-    expect(panel.querySelector("[data-face-badge]")).toHaveTextContent("@");
+    expect(panel.querySelector(".ui-face-badge")).toHaveTextContent("@");
     expect(
       within(panel).getByRole("button", {
         name: /^Unread, Mentioned you, Maya Kim mentioned you in #general, /,
@@ -445,15 +445,13 @@ describe("the bell", () => {
     const badgeOf = (title: string) =>
       within(panel)
         .getByRole("button", { name: new RegExp(`, ${title}, `) })
-        .querySelector("[data-face-badge] svg")
+        .querySelector(".ui-face-badge svg")
         ?.getAttribute("data-symbol");
     expect(badgeOf("Sam")).toBe("messages");
     expect(badgeOf("Sam in #general")).toBe("chat");
     expect(badgeOf("Sam in #news")).toBe("announcement");
     expect(
-      panel.querySelectorAll(
-        '[role="img"] > span > [data-symbol=announcement]',
-      ),
+      panel.querySelectorAll(".ui-face-frame > [data-symbol=announcement]"),
     ).toHaveLength(1);
   });
 

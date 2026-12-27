@@ -16,17 +16,13 @@ import {
   type SignedInDevice,
 } from "@repo/hooks/signed-in-devices";
 import { CONTROL_WORDS } from "@repo/validation";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/web/button";
 import { Dialog } from "../ui/dialog";
 import { Group, Row } from "../ui/row";
-import { SectionHeader } from "../ui/section-header";
-import {
-  EmptyLine,
-  ErrorCard,
-  Skeleton,
-  SkeletonHeading,
-  SkeletonRow,
-} from "../ui/states";
+import { SectionHeader } from "@repo/ui/web/section-header";
+import { EmptyLine } from "@repo/ui/web/empty-line";
+import { ErrorCard } from "@repo/ui/web/error-card";
+import { Skeleton, SkeletonHeading, SkeletonRow } from "@repo/ui/web/skeleton";
 import { errorToast, toast } from "../ui/toast";
 import { RowValue } from "./notifications-page";
 import { Symbol } from "@repo/ui/web/symbol";
@@ -119,9 +115,7 @@ export function DevicesPage() {
       {...settingMark("signed-in-devices")}
       className="fr:flex fr:flex-col fr:gap-6"
     >
-      {list.length === 0 ? (
-        <EmptyLine>{DEVICES_PAGE_WORDS.none}</EmptyLine>
-      ) : null}
+      {list.length === 0 ? <EmptyLine line={DEVICES_PAGE_WORDS.none} /> : null}
       {here ? (
         <Group>
           <DeviceRow device={here} />
@@ -144,12 +138,11 @@ export function DevicesPage() {
       {hasOtherDevices(list) ? (
         <div className="fr:flex fr:justify-center">
           <Button
+            label={DEVICES_PAGE_WORDS.everywhereElse}
             {...settingMark("sign-out-everywhere")}
             pending={signOutOthers.isPending}
             onClick={() => setAsking(true)}
-          >
-            {DEVICES_PAGE_WORDS.everywhereElse}
-          </Button>
+          />
         </div>
       ) : null}
       <Dialog
@@ -159,12 +152,17 @@ export function DevicesPage() {
         line={DEVICES_PAGE_WORDS.everywhereElseLine}
         actions={
           <>
-            <Button size="small" onClick={() => setAsking(false)}>
-              {CONTROL_WORDS.cancel}
-            </Button>
-            <Button size="small" variant="main" onClick={signOutEverywhereElse}>
-              {DEVICES_PAGE_WORDS.signOut}
-            </Button>
+            <Button
+              label={CONTROL_WORDS.cancel}
+              size="small"
+              onClick={() => setAsking(false)}
+            />
+            <Button
+              label={DEVICES_PAGE_WORDS.signOut}
+              size="small"
+              variant="main"
+              onClick={signOutEverywhereElse}
+            />
           </>
         }
       />
@@ -190,13 +188,12 @@ function DeviceRow({
       trailing={
         onSignOut ? (
           <Button
+            label={DEVICES_PAGE_WORDS.signOut}
             size="small"
             variant="plain"
-            aria-label={DEVICES_PAGE_WORDS.signOutLabel(device.label)}
+            says={DEVICES_PAGE_WORDS.signOutLabel(device.label)}
             onClick={onSignOut}
-          >
-            {DEVICES_PAGE_WORDS.signOut}
-          </Button>
+          />
         ) : (
           <RowValue>{device.label}</RowValue>
         )

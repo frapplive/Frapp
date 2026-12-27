@@ -7,9 +7,9 @@ import {
   MINUTES_PERSON_STATUS,
 } from "@repo/validation";
 import { CutSection } from "../minutes/cut-section";
-import { Face } from "../ui/face";
+import { Face } from "@repo/ui/phone/face";
 import { Group, Row } from "../ui/row";
-import { EmptyLine } from "../ui/states";
+import { EmptyLine } from "@repo/ui/phone/empty-line";
 import { StatusSymbol } from "@repo/ui/phone/word-mark";
 
 /**

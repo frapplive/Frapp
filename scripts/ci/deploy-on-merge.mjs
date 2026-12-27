@@ -39,7 +39,7 @@ import { appendFileSync } from "node:fs";
 
 import { defineAlert, FAILED_RESULTS, findAlertIssuesDetailed, raiseAlert, resolveAlert } from "./lib/alert-issue.mjs";
 import { requireEnv } from "./lib/env.mjs";
-import { ghCaller } from "./lib/github.mjs";
+import { ghCaller, listRuns } from "./lib/github.mjs";
 import { isInvokedDirectly } from "./lib/invoked-directly.mjs";
 import { isAncestor } from "./lib/release-rings.mjs";
 import { API_IMAGE_PATHS, FRONTEND_BUILD_PATHS, gitChangedPaths } from "./lib/shipped-paths.mjs";
@@ -145,7 +145,7 @@ export async function dispatch({ gh, repo, sha, mobileBuild, runId, sleep = paus
   });
   for (let i = 0; i < attempts; i += 1) {
     await sleep(5_000);
-    const run = (await listRuns({ gh, repo })).find((r) => r.display_title === deployTitle(sha));
+    const run = (await listRuns({ gh, repo, workflow: DEPLOY_WORKFLOW })).find((r) => r.display_title === deployTitle(sha));
     if (run) return run.html_url;
   }
   throw new Error(`Dispatched Deploy production for ${sha}, but GitHub listed no such run within a minute.`);
@@ -166,19 +166,13 @@ async function phoneMode({ gh, repo }) {
   return pulls.some(({ head }) => head.repo?.full_name === repo && head.ref.startsWith(RECORD_BRANCH_PREFIX)) ? "none" : "update";
 }
 
-export async function listRuns({ gh, repo }) {
-  const data = await gh("GET", `/repos/${repo}/actions/workflows/${DEPLOY_WORKFLOW}/runs?per_page=50`);
-  if (!Array.isArray(data?.workflow_runs)) throw new Error("GitHub's list of Deploy production runs has no workflow_runs.");
-  return data.workflow_runs;
-}
-
 /**
  * Deploy production's runs, once none of them is ending. The run whose last job dispatched
  * this one still reads as unfinished, and `decide` would wait for a deploy that is over.
  */
 export async function settledRuns({ gh, repo, sleep = pause }) {
   for (let poll = 0; ; poll += 1) {
-    const runs = await listRuns({ gh, repo });
+    const runs = await listRuns({ gh, repo, workflow: DEPLOY_WORKFLOW });
     const active = runs.find((run) => run.status !== "completed");
     if (!active || poll === ENDING_POLLS) return runs;
     const jobs = (await gh("GET", `/repos/${repo}/actions/runs/${active.id}/jobs?per_page=100`))?.jobs ?? [];

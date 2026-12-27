@@ -19,17 +19,18 @@ import {
 } from "@repo/validation";
 import { UNCOLORED } from "@repo/theme/paper";
 import { usePaidWriteHold } from "../chat/chapter-modules";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/web/button";
 import { DateField } from "../ui/date-field";
 import { Dialog } from "../ui/dialog";
-import { EmptyPlace } from "../ui/empty-place";
-import { PaperField } from "../ui/paper-field";
+import { EmptyPlace } from "@repo/ui/web/empty-place";
+import { PaperField } from "@repo/ui/web/paper-field";
 import { Plate, PlateRow } from "../ui/plate";
 import { Group, Row } from "../ui/row";
-import { LinkButton, SectionHeader } from "../ui/section-header";
-import { ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
+import { SectionHeader } from "@repo/ui/web/section-header";
+import { LinkButton } from "@repo/ui/web/link-button";
+import { ErrorCard } from "@repo/ui/web/error-card";
+import { Skeleton, SkeletonRow } from "@repo/ui/web/skeleton";
 import { Switch } from "@repo/ui/web/switch";
-import { Symbol } from "@repo/ui/web/symbol";
 import { tellAs } from "../ui/toast";
 import { RowValue } from "./notifications-page";
 
@@ -109,14 +110,13 @@ function SemesterOverview({
           trailing={
             canStart ? (
               <Button
+                label={started ? COPY.openDraft : COPY.newShort}
                 variant="main"
                 track="New semester"
                 // A draft opens whenever: only a new one waits for the month.
                 unmet={started ? null : opensOn}
                 onClick={onStart}
-              >
-                {started ? COPY.openDraft : COPY.newShort}
-              </Button>
+              />
             ) : null
           }
         />
@@ -193,10 +193,7 @@ function NewSemester({
   return (
     <section className="fr:flex fr:flex-col fr:gap-4">
       <div>
-        <LinkButton onClick={onBack} className="fr:inline-flex fr:items-center">
-          <Symbol name="back" size="small" />
-          {COPY.title}
-        </LinkButton>
+        <LinkButton label={COPY.title} symbol="back" onClick={onBack} />
       </div>
       <SectionHeader title={COPY.newTitle} />
       <Plate
@@ -249,19 +246,19 @@ function NewSemester({
       </Plate>
       <div className="fr:flex fr:items-center fr:justify-end fr:gap-3">
         {semester.started ? (
-          <LinkButton onClick={() => semester.setDiscarding(true)}>
-            {SEMESTER_PAGE_WORDS.discardDraft}
-          </LinkButton>
+          <LinkButton
+            label={SEMESTER_PAGE_WORDS.discardDraft}
+            onClick={() => semester.setDiscarding(true)}
+          />
         ) : null}
         <Button
+          label={COPY.submit}
           variant="main"
           track="Start new semester"
           unmet={hold ?? semester.form.unmet}
           pending={semester.pending}
           onClick={() => semester.setConfirming(true)}
-        >
-          {COPY.submit}
-        </Button>
+        />
       </div>
       <Dialog
         track="semester-page: confirm title"
@@ -272,14 +269,15 @@ function NewSemester({
         actions={
           <>
             <Button
+              label={CONTROL_WORDS.cancel}
               variant="quiet"
               onClick={() => semester.setConfirming(false)}
-            >
-              {CONTROL_WORDS.cancel}
-            </Button>
-            <Button variant="main" onClick={semester.start}>
-              {COPY.confirm}
-            </Button>
+            />
+            <Button
+              label={COPY.confirm}
+              variant="main"
+              onClick={semester.start}
+            />
           </>
         }
       />
@@ -290,16 +288,17 @@ function NewSemester({
         line={SEMESTER_PAGE_WORDS.discardLine}
         actions={
           <>
-            <Button size="small" onClick={() => semester.setDiscarding(false)}>
-              {SEMESTER_PAGE_WORDS.keep}
-            </Button>
             <Button
+              label={SEMESTER_PAGE_WORDS.keep}
+              size="small"
+              onClick={() => semester.setDiscarding(false)}
+            />
+            <Button
+              label={SEMESTER_PAGE_WORDS.discard}
               size="small"
               variant="quietDanger"
               onClick={semester.discard}
-            >
-              {SEMESTER_PAGE_WORDS.discard}
-            </Button>
+            />
           </>
         }
       />

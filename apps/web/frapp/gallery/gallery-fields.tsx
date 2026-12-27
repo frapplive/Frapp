@@ -2,12 +2,12 @@
 
 import { useState } from "react";
 import { BulletBox } from "../ui/bullet-box";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/web/button";
 import { DateField } from "../ui/date-field";
 import { DayAndTime } from "../ui/day-and-time";
 import { Dialog } from "../ui/dialog";
-import { Field, SearchField, TextArea, TextField } from "../ui/field";
-import { NumberField } from "../ui/number-field";
+import { Field, SearchField, TextArea, TextField } from "@repo/ui/web/field";
+import { NumberField } from "@repo/ui/web/number-field";
 import { TypeRow } from "../ui/type-row";
 import { Group, Row } from "../ui/row";
 import { MultiPicker, Picker } from "../ui/picker";
@@ -278,30 +278,33 @@ function Pickers() {
         />
       </Sample>
       <Sample label="A picker in a dialog: its list opens over the dialog and scrolls">
-        <Button size="small" onClick={() => setReminding(true)}>
-          Remind me
-        </Button>
+        <Button
+          label="Remind me"
+          size="small"
+          onClick={() => setReminding(true)}
+        />
         <Dialog
           open={reminding}
           onOpenChange={setReminding}
           title="Remind me"
           actions={
             <Button
+              label="Set"
               size="small"
               variant="main"
               onClick={() => setReminding(false)}
-            >
-              Set
-            </Button>
+            />
           }
         >
           <TimeField label="Time" value={remindAt} onChange={setRemindAt} />
         </Dialog>
       </Sample>
       <Sample label="in a dialog: Send is greyed until there is a reason">
-        <Button size="small" onClick={() => setExcuse(true)}>
-          Ask to be excused
-        </Button>
+        <Button
+          label="Ask to be excused"
+          size="small"
+          onClick={() => setExcuse(true)}
+        />
         <Dialog
           open={excuse}
           onOpenChange={setExcuse}
@@ -309,10 +312,13 @@ function Pickers() {
           line="Chapter · Sunday, December 13, 6:45 PM"
           actions={
             <>
-              <Button size="small" onClick={() => setExcuse(false)}>
-                Cancel
-              </Button>
               <Button
+                label="Cancel"
+                size="small"
+                onClick={() => setExcuse(false)}
+              />
+              <Button
+                label="Send"
                 size="small"
                 variant="main"
                 unmet={reason.trim() ? null : "Add a reason first"}
@@ -320,9 +326,7 @@ function Pickers() {
                   setExcuse(false);
                   setReason("");
                 }}
-              >
-                Send
-              </Button>
+              />
             </>
           }
         >

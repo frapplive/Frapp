@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useDeleteAccount } from "@repo/hooks";
 import { DELETE_ACCOUNT_WORDS } from "@repo/validation";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/phone/button";
 import { Dialog } from "../ui/dialog";
 import { errorToast } from "../ui/toast";
 

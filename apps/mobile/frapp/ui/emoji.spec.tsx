@@ -24,7 +24,7 @@ import { Emoji, emojiText } from "@repo/ui/phone/emoji";
 import { Header } from "@/frapp/ui/header";
 import { FrappUi } from "@/frapp/ui/provider";
 import { Row } from "@/frapp/ui/row";
-import { SectionHeader } from "@/frapp/ui/section-header";
+import { SectionHeader } from "@repo/ui/phone/section-header";
 import { screenText } from "@/test/screen-text";
 import { flatStyle } from "@/test/flat-style";
 

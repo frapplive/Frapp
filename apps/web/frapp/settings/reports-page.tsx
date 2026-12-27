@@ -12,8 +12,10 @@ import {
 import type { ReportKindKey } from "@repo/validation";
 import { useNetwork } from "@/lib/providers/network-provider";
 import { Group, Row } from "../ui/row";
-import { SectionHeader } from "../ui/section-header";
-import { EmptyLine, ErrorCard, SkeletonRow } from "../ui/states";
+import { SectionHeader } from "@repo/ui/web/section-header";
+import { EmptyLine } from "@repo/ui/web/empty-line";
+import { ErrorCard } from "@repo/ui/web/error-card";
+import { SkeletonRow } from "@repo/ui/web/skeleton";
 import { Switch } from "@repo/ui/web/switch";
 import { tellAs } from "../ui/toast";
 import { ModuleSwitchSection } from "./feature-page";
@@ -58,7 +60,7 @@ export function ReportsPage({
     return <ReportView kind={open} onBack={() => setOpen(undefined)} />;
   }
   if (!access.exports && !access.analytics.reads) {
-    return <EmptyLine>{WORDS.cantExport}</EmptyLine>;
+    return <EmptyLine line={WORDS.cantExport} />;
   }
   return (
     <div className="fr:flex fr:flex-col fr:gap-6">

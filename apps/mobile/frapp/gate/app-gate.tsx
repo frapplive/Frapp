@@ -29,8 +29,8 @@ import {
   WELCOME_FLOW_PATH,
 } from "../start/paths";
 import { size, space } from "@repo/theme/phone";
-import { Button } from "../ui/button";
-import { ErrorCard } from "../ui/states";
+import { Button } from "@repo/ui/phone/button";
+import { ErrorCard } from "@repo/ui/phone/error-card";
 import { dismissToast, errorToast } from "../ui/toast";
 import { GateFrame } from "./gate-frame";
 import { isOutsideSpace, useAppVerdict } from "./use-app-verdict";

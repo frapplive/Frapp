@@ -6,9 +6,9 @@ import {
   FORM_PARAGRAPH_ANSWER_MAX_LENGTH,
   FORM_SHORT_ANSWER_MAX_LENGTH,
 } from "@repo/validation";
-import { Button } from "../../ui/button";
-import { Checkbox, Radio } from "../../ui/checkbox";
-import { TextArea, TextField } from "../../ui/field";
+import { Button } from "@repo/ui/web/button";
+import { Checkbox, Radio } from "@repo/ui/web/checkbox";
+import { TextArea, TextField } from "@repo/ui/web/field";
 import { Picker } from "../../ui/picker";
 
 export type QuestionAnswer = string | string[] | undefined;
@@ -135,11 +135,11 @@ export function QuestionField({
           {options.map((option) => {
             return (
               <Radio
+                track="question-field: option label"
                 key={option.id}
                 name={id}
                 checked={text === option.id}
                 onPick={() => onChange(option.id)}
-                className="fr:break-words"
               >
                 {option.label}
               </Radio>
@@ -148,9 +148,11 @@ export function QuestionField({
           {/* An optional question answered by mistake can be left blank again. */}
           {text && !question.required ? (
             <div>
-              <Button size="small" onClick={() => onChange(undefined)}>
-                Clear selection
-              </Button>
+              <Button
+                label="Clear selection"
+                size="small"
+                onClick={() => onChange(undefined)}
+              />
             </div>
           ) : null}
         </div>

@@ -41,10 +41,11 @@ import { CouncilOfficers } from "./council-officers";
 import { InviteSheet } from "../directory/invite-sheet";
 import { useShellAccess } from "../shell/use-shell-access";
 import { color, size, space, text } from "@repo/theme/phone";
-import { Button, IconButton } from "../ui/button";
+import { Button } from "@repo/ui/phone/button";
+import { IconButton } from "@repo/ui/phone/icon-button";
 import { useCopyEmails } from "../ui/copy-emails";
 import { Dialog } from "../ui/dialog";
-import { EmptyPlace } from "../ui/empty-place";
+import { EmptyPlace } from "@repo/ui/phone/empty-place";
 import { MoreMenu, type MenuEntry } from "../ui/menu";
 import type { SymbolName } from "@repo/ui/phone/symbol";
 import { PickerList } from "../ui/picker";
@@ -52,9 +53,11 @@ import { Group, Row } from "../ui/row";
 import { useOpenedAgain } from "../ui/opened-again";
 import { Screen } from "../ui/screen";
 import { Header } from "../ui/header";
-import { SectionHeader } from "../ui/section-header";
+import { SectionHeader } from "@repo/ui/phone/section-header";
 import { Sheet } from "../ui/sheet";
-import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
+import { EmptyLine } from "@repo/ui/phone/empty-line";
+import { ErrorCard } from "@repo/ui/phone/error-card";
+import { Skeleton, SkeletonRow } from "@repo/ui/phone/skeleton";
 import { ViewWord } from "../ui/view-word";
 import { tellAs } from "../ui/toast";
 
@@ -205,7 +208,7 @@ export function ChaptersScreen() {
                       <Button
                         size="small"
                         label={COPY.accept}
-                        accessibilityLabel={`${COPY.accept}: ${row.chapter.name}`}
+                        says={`${COPY.accept}: ${row.chapter.name}`}
                         track={COPY.accept}
                         pending={steps.busy(row)}
                         onPress={() => steps.accept(row)}
@@ -495,7 +498,7 @@ function EmailInviteRow({
             <Button
               size="small"
               label={COPY.sendInvite}
-              accessibilityLabel={`${COPY.sendInvite}: ${name}`}
+              says={`${COPY.sendInvite}: ${name}`}
               track={COPY.sendInvite}
               pending={busy}
               onPress={() => steps.inviteNow(invite)}

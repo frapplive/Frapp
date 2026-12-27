@@ -1,0 +1,66 @@
+/* GENERATED from section-header.look.ts. Don't edit: npm run looks:write -w packages/ui */
+@layer components {
+  .ui-section-header-frame {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-section-header-frame {
+    min-height: var(--fr-spacing-control-small);
+    flex-direction: row;
+    align-items: center;
+    gap: var(--fr-spacing-2);
+  }
+  .ui-section-header-name {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-section-header-name {
+    flex-direction: row;
+    align-items: center;
+    flex-shrink: 1;
+    gap: var(--fr-spacing-1);
+    color: var(--fr-color-text-muted);
+  }
+  .ui-section-header-title {
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-section-header-title {
+    font-size: var(--fr-text-title);
+    line-height: var(--fr-text-title--line-height);
+    letter-spacing: var(--fr-text-title--letter-spacing);
+    font-weight: var(--fr-text-title--font-weight);
+    flex-shrink: 1;
+    font-weight: var(--fr-font-weight-bold);
+    color: var(--fr-color-text);
+  }
+  .ui-section-header-title:where(.ui-section-header-title--size-label) {
+    font-size: var(--fr-text-label);
+    line-height: var(--fr-text-label--line-height);
+    letter-spacing: var(--fr-text-label--letter-spacing);
+    font-weight: var(--fr-text-label--font-weight);
+    font-weight: var(--fr-font-weight-semibold);
+    color: var(--fr-color-text-muted);
+  }
+  .ui-section-header-count {
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-section-header-count {
+    font-size: var(--fr-text-label);
+    line-height: var(--fr-text-label--line-height);
+    letter-spacing: var(--fr-text-label--letter-spacing);
+    font-weight: var(--fr-text-label--font-weight);
+    flex-shrink: 1;
+    color: var(--fr-color-text-muted);
+  }
+  .ui-section-header-count:where(.ui-section-header-count--tone-warn) {
+    color: var(--fr-color-warn);
+  }
+}

@@ -5,7 +5,7 @@ import { MEMBERS_PAGE_WORDS } from "@repo/hooks";
 import { useNetwork } from "@/lib/providers/network-provider";
 import { cn } from "../ui/cn";
 import { FOCUS_CLASS } from "@repo/ui/web/focus";
-import { LinkButton } from "../ui/section-header";
+import { LinkButton } from "@repo/ui/web/link-button";
 import { Symbol } from "@repo/ui/web/symbol";
 import { errorToast } from "../ui/toast";
 
@@ -28,13 +28,11 @@ export function BackLink({
   return (
     <div className="fr:mb-2">
       <LinkButton
+        label={to}
+        symbol="back"
         track="members-parts: to"
         onClick={onBack}
-        className="fr:inline-flex fr:items-center"
-      >
-        <Symbol name="back" size="small" />
-        {to}
-      </LinkButton>
+      />
     </div>
   );
 }

@@ -301,6 +301,7 @@ export function useInviteFlow(input: InviteFlowApp) {
     } catch (error) {
       const someone = possibleExistingMemberLine(error);
       if (someone) {
+        record({ step: "already-member-asked" });
         setExisting(someone);
         return stay();
       }

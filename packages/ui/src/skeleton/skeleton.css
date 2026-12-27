@@ -1,0 +1,239 @@
+/* GENERATED from skeleton.look.ts. Don't edit: npm run looks:write -w packages/ui */
+@layer components {
+  .ui-skeleton-line {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-skeleton-line {
+    height: var(--fr-spacing-2_5);
+    border-radius: var(--fr-radius-bar);
+    background-color: var(--fr-color-fill-active);
+  }
+  .ui-skeleton-line:where(.ui-skeleton-line--width-short) {
+    width: 25%;
+  }
+  .ui-skeleton-line:where(.ui-skeleton-line--width-medium) {
+    width: 40%;
+  }
+  .ui-skeleton-line:where(.ui-skeleton-line--width-long) {
+    width: 60%;
+  }
+  .ui-skeleton-line:where(.ui-skeleton-line--width-full) {
+    width: 100%;
+  }
+  .ui-skeleton-line:where(.ui-skeleton-line--line-meta) {
+    height: var(--fr-spacing-2);
+  }
+  .ui-skeleton-line:where(.ui-skeleton-line--line-display) {
+    height: var(--fr-spacing-5);
+  }
+  .ui-skeleton-words {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-skeleton-words {
+    align-self: stretch;
+    justify-content: center;
+  }
+  .ui-skeleton-words:where(.ui-skeleton-words--role-page-name) {
+    height: var(--fr-text-page-name--line-height);
+  }
+  .ui-skeleton-words:where(.ui-skeleton-words--role-display-large) {
+    height: var(--fr-text-display-large--line-height);
+  }
+  .ui-skeleton-words:where(.ui-skeleton-words--role-display) {
+    height: var(--fr-text-display--line-height);
+  }
+  .ui-skeleton-words:where(.ui-skeleton-words--role-title) {
+    height: var(--fr-text-title--line-height);
+  }
+  .ui-skeleton-words:where(.ui-skeleton-words--role-body) {
+    height: var(--fr-text-body--line-height);
+  }
+  .ui-skeleton-words:where(.ui-skeleton-words--role-label) {
+    height: var(--fr-text-label--line-height);
+  }
+  .ui-skeleton-words:where(.ui-skeleton-words--role-meta) {
+    height: var(--fr-text-meta--line-height);
+  }
+  .ui-skeleton-words:where(.ui-skeleton-words--centered-line) {
+    align-items: center;
+  }
+  .ui-skeleton-face {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-skeleton-face {
+    width: var(--fr-spacing-face-medium);
+    height: var(--fr-spacing-face-medium);
+    border-radius: var(--fr-radius-full);
+    background-color: var(--fr-color-fill-active);
+  }
+  .ui-skeleton-face:where(.ui-skeleton-face--face-small) {
+    width: var(--fr-spacing-face-small);
+    height: var(--fr-spacing-face-small);
+  }
+  .ui-skeleton-face:where(.ui-skeleton-face--face-large) {
+    width: var(--fr-spacing-face-large);
+    height: var(--fr-spacing-face-large);
+  }
+  .ui-skeleton-face:where(.ui-skeleton-face--face-strip) {
+    width: var(--fr-spacing-face-strip);
+    height: var(--fr-spacing-face-strip);
+  }
+  .ui-skeleton-face:where(.ui-skeleton-face--face-card) {
+    width: var(--fr-spacing-face-card);
+    height: var(--fr-spacing-face-card);
+  }
+  .ui-skeleton-face:where(.ui-skeleton-face--shape-thing) {
+    border-radius: var(--fr-radius-tile);
+  }
+  .ui-skeleton-ring {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-skeleton-ring {
+    width: var(--fr-spacing-icon);
+    height: var(--fr-spacing-icon);
+    border-radius: var(--fr-radius-full);
+    border-width: 2px;
+    border-color: var(--fr-color-fill-active);
+  }
+  .ui-skeleton-row {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-skeleton-row {
+    flex-direction: row;
+    align-items: center;
+    min-height: var(--fr-spacing-row-large);
+  }
+  .ui-skeleton-row:where(.ui-skeleton-row--row-base) {
+    min-height: var(--fr-spacing-row);
+  }
+  .ui-skeleton-row:where(.ui-skeleton-row--row-compact) {
+    min-height: var(--fr-spacing-row-compact);
+  }
+  .ui-skeleton-about {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-skeleton-about {
+    flex: 1 1 0%;
+  }
+  .ui-skeleton-ticket {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-skeleton-ticket {
+    height: var(--fr-spacing-ticket);
+    border-radius: var(--fr-radius-control);
+    background-color: var(--fr-color-fill-hover);
+  }
+  .ui-skeleton-ticket:where(.ui-skeleton-ticket--ticket-next) {
+    height: var(--fr-spacing-ticket-next);
+  }
+  .ui-skeleton-ticket:where(.ui-skeleton-ticket--ticket-small) {
+    height: var(--fr-spacing-ticket-small);
+  }
+  .ui-skeleton-ticket:where(.ui-skeleton-ticket--ticket-meeting) {
+    height: var(--fr-spacing-ticket-day-tall);
+  }
+  .ui-skeleton-tasks {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-skeleton-tasks {
+    gap: var(--fr-spacing-2_5);
+  }
+  .ui-skeleton-task {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-skeleton-task {
+    height: var(--fr-spacing-task-card);
+    border-radius: var(--fr-radius-group);
+    background-color: var(--fr-color-fill-hover);
+  }
+  .ui-skeleton-class {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-skeleton-class {
+    height: var(--fr-spacing-class-card);
+    border-radius: var(--fr-radius-group);
+    background-color: var(--fr-color-fill-hover);
+  }
+  .ui-skeleton-control {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-skeleton-control {
+    width: 100%;
+    height: var(--fr-spacing-control-large);
+    border-radius: var(--fr-radius-button);
+    background-color: var(--fr-color-fill-hover);
+  }
+  .ui-skeleton-control:where(.ui-skeleton-control--control-base) {
+    height: var(--fr-spacing-control);
+  }
+  .ui-skeleton-control:where(.ui-skeleton-control--control-small) {
+    height: var(--fr-spacing-control-small);
+  }
+  .ui-skeleton-control:where(.ui-skeleton-control--control-chip) {
+    height: var(--fr-spacing-chip);
+  }
+  .ui-skeleton-control:where(.ui-skeleton-control--control-switch) {
+    height: var(--fr-spacing-icon);
+  }
+  .ui-skeleton-control:where(.ui-skeleton-control--across-half) {
+    width: 50%;
+  }
+  .ui-skeleton-control:where(.ui-skeleton-control--across-picker) {
+    width: var(--fr-spacing-answer-column);
+  }
+  .ui-skeleton-control:where(.ui-skeleton-control--across-pill) {
+    width: var(--fr-spacing-time-column);
+  }
+  .ui-skeleton-control:where(.ui-skeleton-control--across-time) {
+    width: var(--fr-spacing-12);
+  }
+  .ui-skeleton-control:where(.ui-skeleton-control--across-mark) {
+    width: var(--fr-spacing-control);
+  }
+  .ui-skeleton-heading {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-skeleton-heading {
+    height: var(--fr-spacing-control-small);
+    justify-content: center;
+  }
+  .ui-skeleton-heading:where(.ui-skeleton-heading--over-day) {
+    height: var(--fr-text-label--line-height);
+  }
+}

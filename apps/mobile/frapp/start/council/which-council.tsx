@@ -3,7 +3,7 @@ import { StyleSheet, Text, View } from "react-native";
 import type { CouncilFlow } from "@repo/hooks/use-council-flow";
 import { START_WORDS } from "@repo/validation";
 import { color, size, space, text } from "@repo/theme/phone";
-import { Button } from "../../ui/button";
+import { Button } from "@repo/ui/phone/button";
 import { Card, CardRow, Opens, RowWords } from "../find/over-panel";
 
 /**
@@ -49,7 +49,7 @@ export function WhichCouncil({ flow }: { flow: CouncilFlow }) {
                 />
                 <Button
                   label={words}
-                  accessibilityLabel={`${words}, ${name}`}
+                  says={`${words}, ${name}`}
                   track={
                     mine ? "start-council: open" : "start-council: ask to join"
                   }

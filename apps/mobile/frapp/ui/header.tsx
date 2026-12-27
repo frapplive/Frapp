@@ -6,7 +6,7 @@ import {
   useWindowDimensions,
   View,
 } from "react-native";
-import { useGuardedBySwipe } from "@/lib/swipe-claim";
+import { useGuardedBySwipe } from "@repo/ui/phone/swipe-claim";
 import { CONTROL_WORDS, moreLabel } from "@repo/validation";
 import { type as typeRole } from "@repo/theme/tokens";
 import type { PictureName } from "@repo/theme/pictures";
@@ -206,7 +206,7 @@ function Name({
   onPress?: () => void;
 }) {
   // Inside a screen-wide swipe (the Chat tab's), a slide that starts on the
-  // name is the swipe's, never a tap (`lib/swipe-claim.ts`).
+  // name is the swipe's, never a tap (`packages/ui/src/swipe-claim`).
   const press = useGuardedBySwipe(onPress) ?? undefined;
   const words = (
     <Text

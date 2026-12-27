@@ -2,7 +2,7 @@
 
 import { PHOTOS_COPY } from "@repo/validation";
 import { cn } from "../ui/cn";
-import { Skeleton } from "../ui/states";
+import { Skeleton } from "@repo/ui/web/skeleton";
 import {
   ALBUM_GRID_CLASS,
   COVER_CLASS,

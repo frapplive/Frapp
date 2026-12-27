@@ -36,15 +36,16 @@ import {
 import { useMessageThread } from "@/lib/chat/use-message-thread";
 import { useNetwork } from "@/lib/providers/network-provider";
 import { useThreadBlockList } from "@/lib/chat/use-thread-block-list";
-import { Button } from "../ui/button";
-import { EmptyPlace } from "../ui/empty-place";
+import { Button } from "@repo/ui/web/button";
+import { EmptyPlace } from "@repo/ui/web/empty-place";
 import type { MenuEntry } from "../ui/menu";
 import { cn } from "../ui/cn";
 import { Pane, paneEdgeClass } from "../ui/pane";
 import { paneEscape } from "../ui/pane-escape";
 import { PaneHeader } from "../ui/pane-header";
 import { scrollWithin } from "../ui/scroll-within";
-import { ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
+import { ErrorCard } from "@repo/ui/web/error-card";
+import { Skeleton, SkeletonRow } from "@repo/ui/web/skeleton";
 import { errorToast } from "../ui/toast";
 import { threadTitle } from "@repo/hooks/chat-row-facts";
 import { useThreadMessages } from "@repo/hooks/thread-messages";
@@ -560,6 +561,7 @@ export function ThreadPane({
           {thread.hasOlder ? (
             <div className="fr:flex fr:flex-col fr:items-center fr:gap-1 fr:py-1">
               <Button
+                label={SIDE_PANE_WORDS.earlierReplies}
                 size="small"
                 variant="quiet"
                 pending={thread.isLoadingOlder}
@@ -567,9 +569,7 @@ export function ThreadPane({
                   readingOlder.current = true;
                   void readOlder();
                 }}
-              >
-                {SIDE_PANE_WORDS.earlierReplies}
-              </Button>
+              />
               {olderFailed ? (
                 <p className="fr:m-0 fr:text-meta fr:text-bad">
                   {SIDE_PANE_WORDS.earlierFailed}

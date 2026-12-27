@@ -2,7 +2,7 @@ import { useCouncilEmailSwitch } from "@repo/hooks/use-council-officers";
 import { COUNCIL_OFFICERS_WORDS as WORDS } from "@repo/validation";
 import { useConnection } from "@/lib/connection/use-connection";
 import { Group, Row } from "../ui/row";
-import { ErrorCard } from "../ui/states";
+import { ErrorCard } from "@repo/ui/phone/error-card";
 import { Switch } from "@repo/ui/phone/switch";
 import { tellAs } from "../ui/toast";
 

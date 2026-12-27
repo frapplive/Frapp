@@ -20,13 +20,13 @@ import { fileKind } from "@repo/hooks/document-library";
 import { moreLabel } from "@repo/validation";
 import { PLACE_PATHS } from "../shell/pages";
 import { cn } from "../ui/cn";
-import { EmptyPlace } from "../ui/empty-place";
+import { EmptyPlace } from "@repo/ui/web/empty-place";
 import { FOCUS_CLASS } from "@repo/ui/web/focus";
-import { Button } from "../ui/button";
-import { Checkbox } from "../ui/checkbox";
+import { Button } from "@repo/ui/web/button";
+import { Checkbox } from "@repo/ui/web/checkbox";
 import { MoreMenu, type MenuEntry } from "../ui/menu";
 import { Group, Row } from "../ui/row";
-import { LinkButton } from "../ui/section-header";
+import { LinkButton } from "@repo/ui/web/link-button";
 import { Symbol } from "@repo/ui/web/symbol";
 import type { useResourceMenu } from "./resource-menu";
 import { placePath, uploadPath } from "./resource-paths";
@@ -238,17 +238,14 @@ function SelectedFiles({
           {RESOURCES_WORDS.selected(chosen.length)}
         </span>
         <Button
+          label={RESOURCES_WORDS.moveMany(chosen.length)}
           track="resources-place: move many"
           size="small"
           variant="main"
           unmet={chosen.length > 0 ? null : RESOURCES_WORDS.select}
           onClick={() => menu.moveFiles(chosen, onDone)}
-        >
-          {RESOURCES_WORDS.moveMany(chosen.length)}
-        </Button>
-        <LinkButton onClick={onDone}>
-          {RESOURCES_WORDS.doneSelecting}
-        </LinkButton>
+        />
+        <LinkButton label={RESOURCES_WORDS.doneSelecting} onClick={onDone} />
       </div>
       <Group>
         {files.map((doc) => (

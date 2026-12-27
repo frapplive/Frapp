@@ -1,14 +1,14 @@
 import { StyleSheet, View } from "react-native";
 import { MINUTES_PAGE_COPY } from "@repo/validation";
 import { space } from "@repo/theme/phone";
-import { AtInset } from "../ui/edge";
+import { AtInset } from "@repo/ui/phone/edge";
 import {
   Skeleton,
   SkeletonHeading,
   SkeletonTasks,
   SkeletonTicket,
   SkeletonWords,
-} from "../ui/states";
+} from "@repo/ui/phone/skeleton";
 
 /**
  * Minutes while they are read: In short, then a card. With their ticket over
@@ -20,14 +20,14 @@ export function MinutesBars({ ticket = false }: { ticket?: boolean }) {
       <View style={styles.body}>
         {ticket ? <SkeletonTicket next /> : null}
         <View style={styles.part}>
-          <SkeletonHeading over="section" />
+          <SkeletonHeading />
           <AtInset>
             <SkeletonWords size="body" width="long" />
             <SkeletonWords size="body" />
           </AtInset>
         </View>
         <View style={styles.part}>
-          <SkeletonHeading over="section" />
+          <SkeletonHeading />
           <SkeletonTasks count={1} />
         </View>
       </View>

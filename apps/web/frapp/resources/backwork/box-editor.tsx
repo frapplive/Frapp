@@ -6,10 +6,9 @@ import {
   useBoxEditor,
   type BoxEditorProps,
 } from "@/lib/backwork-bulk/use-box-editor";
-import { Button } from "../../ui/button";
+import { Button } from "@repo/ui/web/button";
 import { cn } from "../../ui/cn";
-import { IconButton } from "../../ui/icon-button";
-import { Symbol } from "@repo/ui/web/symbol";
+import { IconButton } from "@repo/ui/web/icon-button";
 import { useOwnUndoKey } from "../../ui/toast";
 
 /** Where each corner's handle sits on a selected box, and its cursor. */
@@ -59,48 +58,47 @@ export function BoxEditor(props: BoxEditorProps) {
     <div className="fr:flex fr:flex-col fr:gap-2">
       <div className="fr:flex fr:flex-wrap fr:items-center fr:gap-1">
         <IconButton
+          symbol="back"
           label={W.previousPage}
           size="small"
           disabled={page <= 1}
           onClick={() => goTo(page - 1)}
-        >
-          <Symbol name="back" />
-        </IconButton>
+        />
         <span className="fr:text-center fr:text-label fr:tabular-nums">
           {W.pageOf(page, pageCount)}
         </span>
         <IconButton
+          symbol="open"
           label={W.nextPage}
           size="small"
           disabled={page >= pageCount}
           onClick={() => goTo(page + 1)}
-        >
-          <Symbol name="open" />
-        </IconButton>
+        />
         <div className="fr:ml-auto fr:flex fr:flex-wrap fr:items-center fr:gap-1">
-          <Button size="small" variant="quiet" onClick={undo}>
-            <Symbol name="undo" size="small" />
-            {W.undo}
-          </Button>
           <Button
+            label={W.undo}
+            symbol="undo"
+            size="small"
+            variant="quiet"
+            onClick={undo}
+          />
+          <Button
+            label={W.deleteBox}
+            symbol="delete"
             size="small"
             variant="quiet"
             disabled={selected === null}
             onClick={deleteSelected}
-          >
-            <Symbol name="delete" size="small" />
-            {W.deleteBox}
-          </Button>
+          />
           {pageCount > 1 ? (
             <Button
+              label={W.copyBoxes}
+              symbol="copy"
               size="small"
               variant="quiet"
               disabled={pageBoxes.length === 0}
               onClick={copyToAllPages}
-            >
-              <Symbol name="copy" size="small" />
-              {W.copyBoxes}
-            </Button>
+            />
           ) : null}
         </div>
       </div>

@@ -11,17 +11,19 @@ import { NEW_MINUTES_WORDS } from "@repo/hooks/new-minutes";
 import type { MeetingMinutes } from "@repo/hooks/use-meetings";
 import { MINUTES_LINK_COPY, TOAST_UNDO_WORD } from "@repo/validation";
 import { WhoFinder } from "../calendar/who-finder";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/web/button";
 import { cn } from "../ui/cn";
 import { DateField } from "../ui/date-field";
-import { TextField } from "../ui/field";
+import { TextField } from "@repo/ui/web/field";
 import { FOCUS_CLASS } from "@repo/ui/web/focus";
 import { MENU_SEPARATOR_CLASS } from "../ui/menu";
 import { PickerPill } from "../ui/picker";
 import { Popover } from "../ui/popover";
 import { pressAttributes } from "@repo/ui/web/press-name";
-import { LinkButton } from "../ui/section-header";
-import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
+import { LinkButton } from "@repo/ui/web/link-button";
+import { EmptyLine } from "@repo/ui/web/empty-line";
+import { ErrorCard } from "@repo/ui/web/error-card";
+import { Skeleton, SkeletonRow } from "@repo/ui/web/skeleton";
 import { Symbol } from "@repo/ui/web/symbol";
 import { TimeField } from "../ui/time-field";
 import { errorToast, toast } from "../ui/toast";
@@ -65,24 +67,22 @@ export function LinkMeeting({
           }),
   });
   return (
-    <Popover
-      track="link-minutes: popover"
-      open={link.open}
-      onOpenChange={link.setOpen}
-      label={link.step === "add" ? C.add : C.link}
-      padded={false}
-      trigger={
-        <Button variant="accent" className="fr:self-start">
-          {C.link}
-        </Button>
-      }
-    >
-      {link.step === "add" ? (
-        <AddStep form={link.form} linking={link.linking} back={link.toPick} />
-      ) : (
-        <PickStep link={link} />
-      )}
-    </Popover>
+    <div className="fr:self-start">
+      <Popover
+        track="link-minutes: popover"
+        open={link.open}
+        onOpenChange={link.setOpen}
+        label={link.step === "add" ? C.add : C.link}
+        padded={false}
+        trigger={<Button label={C.link} variant="accent" />}
+      >
+        {link.step === "add" ? (
+          <AddStep form={link.form} linking={link.linking} back={link.toPick} />
+        ) : (
+          <PickStep link={link} />
+        )}
+      </Popover>
+    </div>
   );
 }
 
@@ -108,7 +108,9 @@ function PickStep({ link }: { link: LinkMinutes }) {
           <SkeletonRow lead="none" size="compact" />
         </Skeleton>
       ) : link.rows.length === 0 ? (
-        <EmptyLine className="fr:px-1.5">{C.none}</EmptyLine>
+        <div className="fr:px-1.5">
+          <EmptyLine line={C.none} flush />
+        </div>
       ) : (
         <ul
           aria-label={C.link}
@@ -130,12 +132,12 @@ function PickStep({ link }: { link: LinkMinutes }) {
       )}
       {link.showOlder ? (
         // Under the names, past the symbols' column.
-        <LinkButton
-          className="fr:my-1.5 fr:ml-10 fr:self-start"
-          onClick={link.showOlder}
-        >
-          {NEW_MINUTES_WORDS.showOlder}
-        </LinkButton>
+        <div className="fr:flex fr:my-1.5 fr:ml-10 fr:self-start">
+          <LinkButton
+            label={NEW_MINUTES_WORDS.showOlder}
+            onClick={link.showOlder}
+          />
+        </div>
       ) : null}
       {link.toAdd ? (
         <>
@@ -278,16 +280,17 @@ function AddStep({
           }
         />
       </AddRow>
-      <Button
-        type="submit"
-        variant="main"
-        size="small"
-        className="fr:self-end"
-        unmet={form.unmet}
-        pending={linking}
-      >
-        {C.addAndLink}
-      </Button>
+      <div className="fr:self-end">
+        <Button
+          label={C.addAndLink}
+          type="submit"
+          variant="main"
+          size="small"
+
+          unmet={form.unmet}
+          pending={linking}
+        />
+      </div>
     </form>
   );
 }

@@ -11,14 +11,14 @@ import {
   useViewerUserId,
 } from "@repo/hooks";
 import { firstNameOf, MESSAGES_PAGE_WORDS } from "@repo/validation";
-import { useGuardedBySwipe } from "@/lib/swipe-claim";
+import { useGuardedBySwipe } from "@repo/ui/phone/swipe-claim";
 import { color, opacity, radius, size, space, text } from "@repo/theme/phone";
 import { emojiText } from "@repo/ui/phone/emoji";
-import { Face } from "../ui/face";
+import { Face } from "@repo/ui/phone/face";
 import { type MenuEntry, useThingMenu } from "../ui/menu";
 import { pressTag } from "@repo/ui/phone/press-name";
-import { SkeletonFace } from "../ui/states";
-import { UnreadDot } from "../ui/unread-marks";
+import { SkeletonFace } from "@repo/ui/phone/skeleton";
+import { UnreadDot } from "@repo/ui/phone/unread";
 import {
   type ListedConversation,
   useConversationMenus,

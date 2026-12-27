@@ -3,7 +3,7 @@ import { useMinutesTicket } from "@repo/hooks/minutes-ticket";
 import type { MeetingMinutes } from "@repo/hooks/use-meetings";
 import { paper } from "@repo/theme/paper";
 import { OpenedDay } from "@repo/ui/phone/day-ticket";
-import { AtInset } from "../ui/edge";
+import { AtInset } from "@repo/ui/phone/edge";
 import { Symbol } from "@repo/ui/phone/symbol";
 import { TICKET_NAME_AWAY, useTopName } from "../ui/way-back";
 

@@ -9,11 +9,11 @@ import {
   REAL_NAME_COPY,
   START_WORDS,
 } from "@repo/validation";
-import { Button } from "../ui/button";
-import { Checkbox } from "../ui/checkbox";
+import { Button } from "@repo/ui/web/button";
+import { Checkbox } from "@repo/ui/web/checkbox";
 import { cn } from "../ui/cn";
 import { useFailureToast } from "../ui/failure-toast";
-import { Field, TextField } from "../ui/field";
+import { Field, TextField } from "@repo/ui/web/field";
 import type { MenuEntry } from "../ui/menu";
 import type { BrowserBack } from "./browser-back";
 import type { HeldPhoto } from "./held-photo";
@@ -169,28 +169,28 @@ export function NameStep({
         ) : null}
         {keepOld ? (
           <Aside>
-            <Checkbox
-              className={cn(!keepOld.offered && "fr:invisible")}
-              track="name-step: keep old name"
-              checked={keepOld.checked}
-              onCheckedChange={keepOld.set}
-              disabled={doing}
-            >
-              {keepOld.label}
-            </Checkbox>
+            <div className={cn(!keepOld.offered && "fr:invisible")}>
+              <Checkbox
+                track="name-step: keep old name"
+                checked={keepOld.checked}
+                onCheckedChange={keepOld.set}
+                disabled={doing}
+              >
+                {keepOld.label}
+              </Checkbox>
+            </div>
           </Aside>
         ) : null}
         {more}
         <Button
+          label={action}
           type="submit"
           variant="main"
-          className="fr:w-full"
+          wide
           pending={doing}
           unmet={ready ? unmet : REAL_NAME_COPY.unmetWord}
           track="name-step: main action"
-        >
-          {action}
-        </Button>
+        />
       </StepForm>
       {photo ? (
         <Aside>
@@ -217,9 +217,9 @@ function goesOn(event: KeyboardEvent, next: HTMLInputElement | null) {
 
 function Box({ children, ...field }: Parameters<typeof Field>[0]) {
   return (
-    <Field {...field} className="fr:flex-1">
-      {children}
-    </Field>
+    <div className="fr:flex-1">
+      <Field {...field}>{children}</Field>
+    </div>
   );
 }
 

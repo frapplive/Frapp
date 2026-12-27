@@ -6,7 +6,7 @@ import { CONTROL_WORDS } from "@repo/validation";
 import { space } from "@repo/theme/phone";
 import { CodeStage } from "@repo/ui/phone/code-stage";
 import { ChapterMark } from "../shell/chapter-mark";
-import { IconButton } from "../ui/button";
+import { IconButton } from "@repo/ui/phone/icon-button";
 import { Layer } from "@repo/ui/phone/layer";
 import { BACK_TOP } from "../ui/way-back";
 

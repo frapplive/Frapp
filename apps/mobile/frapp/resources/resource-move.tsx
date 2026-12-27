@@ -11,11 +11,11 @@ import {
   useMoveResource,
 } from "@repo/hooks/use-resource-dialogs";
 import { space } from "@repo/theme/phone";
-import { Face } from "../ui/face";
+import { Face } from "@repo/ui/phone/face";
 import { useFailureToast } from "../ui/failure-toast";
 import { Group, Row } from "../ui/row";
 import { Sheet, SheetSearch } from "../ui/sheet";
-import { EmptyLine } from "../ui/states";
+import { EmptyLine } from "@repo/ui/phone/empty-line";
 import { RESOURCE_TOASTS } from "./resource-dialogs";
 
 /**
@@ -103,7 +103,7 @@ function MoveList({
                   name={null}
                   shape="thing"
                   size="medium"
-                  symbol={choice.name === null ? "document" : "folder"}
+                  symbol={choice.name === null ? "home" : "folder"}
                 />
               }
               title={choice.label}

@@ -17,11 +17,15 @@ import { WhoFinder } from "../calendar/who-finder";
 import { ColorDot } from "../settings/roles-parts";
 import { color, space, text } from "@repo/theme/phone";
 import { Beside, openBeside, type Box } from "../ui/beside";
-import { IconButton } from "../ui/button";
+import { IconButton } from "@repo/ui/phone/icon-button";
 import { Chip } from "@repo/ui/phone/chip";
-import { Face } from "../ui/face";
-import { LinkButton } from "../ui/section-header";
-import { Skeleton, SkeletonControl, SkeletonWords } from "../ui/states";
+import { Face } from "@repo/ui/phone/face";
+import { LinkButton } from "@repo/ui/phone/link-button";
+import {
+  Skeleton,
+  SkeletonControl,
+  SkeletonWords,
+} from "@repo/ui/phone/skeleton";
 
 /**
  * Who can see a channel, or post in it, as pills in each role's own colour
@@ -83,7 +87,7 @@ export function RolePills({
           <Skeleton label={CHANNEL_EDIT_WORDS.accessLoading(question)}>
             <View style={styles.pills}>
               {shown.map((pill) => (
-                <SkeletonControl key={pill.entry} size="chip" />
+                <SkeletonControl key={pill.entry} size="chip" width="pill" />
               ))}
             </View>
           </Skeleton>

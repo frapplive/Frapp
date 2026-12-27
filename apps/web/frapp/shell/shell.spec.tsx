@@ -11,7 +11,7 @@ import type { NotificationRow } from "@repo/hooks/use-notification-list";
 import { settingsPageById, settingsPagePath } from "@repo/hooks/settings-pages";
 import { openEntry } from "./bell";
 import { chapterMenuEntries } from "./chapter-button";
-import { countLabel } from "./count";
+import { countLabel } from "@repo/validation";
 import {
   SHELL_PLACE_NAMES,
   SHELL_PLACES,

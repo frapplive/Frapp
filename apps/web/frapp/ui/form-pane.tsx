@@ -8,7 +8,7 @@ import {
   type ReactNode,
 } from "react";
 import { CONTROL_WORDS } from "@repo/validation";
-import { Button } from "./button";
+import { Button } from "@repo/ui/web/button";
 import { cn } from "./cn";
 import { useFailureToast, type ActionFailure } from "./failure-toast";
 import { Pane, PaneBody } from "./pane";
@@ -194,18 +194,18 @@ export function FormPane({
         {after}
         <div className="fr:flex fr:items-center fr:gap-2">
           <Button
+            label={actionLabel}
             track={track}
             variant="main"
             unmet={unmet}
             pending={pending}
             aria-describedby={unmet ? reasonId : undefined}
             onClick={onAction}
-          >
-            {actionLabel}
-          </Button>
-          <Button onClick={() => guard.attempt(onClose)}>
-            {CONTROL_WORDS.cancel}
-          </Button>
+          />
+          <Button
+            label={CONTROL_WORDS.cancel}
+            onClick={() => guard.attempt(onClose)}
+          />
         </div>
         <span id={reasonId} hidden>
           {unmet}
@@ -221,6 +221,7 @@ export function FormPane({
         back={back}
         action={
           <Button
+            label={actionLabel}
             track={track}
             variant="main"
             size="small"
@@ -228,9 +229,7 @@ export function FormPane({
             pending={pending}
             aria-describedby={unmet ? reasonId : undefined}
             onClick={onAction}
-          >
-            {actionLabel}
-          </Button>
+          />
         }
         onClose={() => guard.attempt(onClose)}
         compact

@@ -514,9 +514,7 @@ describe("DirectoryPage", () => {
       within(rows[1]!).getByLabelText(/Not finished setting up/),
     ).toBeInTheDocument();
     // The line waits as a bar, not words that would change.
-    expect(
-      rows[2]!.querySelector("span[aria-hidden='true'].fr\\:bg-fill-active"),
-    ).not.toBeNull();
+    expect(rows[2]!.querySelector(".ui-skeleton-line")).not.toBeNull();
   });
 
   // A list opened already loaded draws its rows before it has measured itself.

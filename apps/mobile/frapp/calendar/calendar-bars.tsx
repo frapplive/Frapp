@@ -7,7 +7,7 @@ import {
   SkeletonHeading,
   SkeletonTasks,
   SkeletonTicket,
-} from "../ui/states";
+} from "@repo/ui/phone/skeleton";
 
 /** Tickets on each day, today first. */
 const DAYS = [2, 1, 2] as const;
@@ -19,7 +19,7 @@ export function DayBars() {
       <View style={styles.days}>
         {DAYS.map((tickets, day) => (
           <View key={day} style={styles.day}>
-            <SkeletonHeading />
+            <SkeletonHeading over="day" />
             {Array.from({ length: tickets }, (_, ticket) => (
               <SkeletonTicket key={ticket} next={day + ticket === 0} />
             ))}
@@ -35,7 +35,7 @@ export function TasksBars() {
   return (
     <Skeleton label={TASK_VIEW_WORDS.loading}>
       <View style={styles.day}>
-        <SkeletonHeading over="section" />
+        <SkeletonHeading />
         <SkeletonTasks count={3} />
       </View>
     </Skeleton>

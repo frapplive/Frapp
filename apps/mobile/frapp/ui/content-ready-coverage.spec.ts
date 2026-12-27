@@ -24,8 +24,6 @@ function files(dir: string): string[] {
 
 /** Busy shapes that are not a screen loading, and why. */
 const NOT_A_SCREEN: Record<string, string> = {
-  "ui/states.tsx": "the shared Skeleton itself",
-  "ui/button.tsx": "a pressed button's pending state",
   "ui/bar-main.tsx": "the bar's button in flight",
   "ui/bar-middle.tsx": "the bar's quiet choice in flight",
   "ask/ask-card.tsx": "an answer streaming in after the screen is there",
@@ -40,7 +38,6 @@ const NOT_A_SCREEN: Record<string, string> = {
   "chat/signed-in-card.tsx":
     "another phone being signed out, over a conversation that is there",
   "ui/task-card.tsx": "a card's Claim or Confirm in flight",
-  "ui/code-boxes.tsx": "a whole code being checked",
 };
 
 describe("click to content covers the new phone (#7604)", () => {

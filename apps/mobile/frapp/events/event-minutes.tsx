@@ -1,7 +1,7 @@
 import type { EventMinutes as EventMinutesData } from "@repo/hooks/event-minutes";
 import { MINUTES_PAGE_COPY } from "@repo/validation";
 import { StaleMinutes } from "../minutes/minutes-editor";
-import { ErrorCard } from "../ui/states";
+import { ErrorCard } from "@repo/ui/phone/error-card";
 import { MinutesNotYet } from "./minutes-not-yet";
 import {
   SuggestedTaskCard,

@@ -23,7 +23,7 @@ import {
   type MentionPick,
   type MentionRolePick,
 } from "@repo/validation";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/web/button";
 import { cn } from "../ui/cn";
 import { DayAndTime } from "../ui/day-and-time";
 import {
@@ -33,7 +33,7 @@ import {
   useDialogChanged,
 } from "../ui/dialog";
 import { useFailureToast } from "../ui/failure-toast";
-import { Field, TextArea } from "../ui/field";
+import { Field, TextArea } from "@repo/ui/web/field";
 import { FOCUS_CLASS } from "@repo/ui/web/focus";
 import { MoreMenu, type MenuEntry } from "../ui/menu";
 import { Popover } from "../ui/popover";
@@ -169,18 +169,19 @@ export function ScheduledLine({
         line={SCHEDULE_COPY.deleteLine}
         actions={
           <>
-            <Button variant="quiet" onClick={() => setDeleting(null)}>
-              {SCHEDULE_COPY.cancel}
-            </Button>
             <Button
+              label={SCHEDULE_COPY.cancel}
+              variant="quiet"
+              onClick={() => setDeleting(null)}
+            />
+            <Button
+              label={SCHEDULE_COPY.delete}
               variant="danger"
               pending={removing}
               onClick={() => {
                 if (deleting) remove(deleting.id, () => setDeleting(null));
               }}
-            >
-              {SCHEDULE_COPY.delete}
-            </Button>
+            />
           </>
         }
       />
@@ -371,15 +372,14 @@ function EditScheduled({
         </p>
       ) : null}
       <div className="fr:flex fr:justify-end fr:gap-2">
-        <DialogCancel>{SCHEDULE_COPY.cancel}</DialogCancel>
+        <DialogCancel label={SCHEDULE_COPY.cancel} />
         <Button
+          label={SCHEDULE_COPY.save}
           type="submit"
           variant="main"
           pending={saving}
           unmet={edit.unmet}
-        >
-          {SCHEDULE_COPY.save}
-        </Button>
+        />
       </div>
     </form>
   );

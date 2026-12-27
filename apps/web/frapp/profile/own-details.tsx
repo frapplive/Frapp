@@ -26,7 +26,7 @@ import {
   ownCustomFieldRule,
   PHONE_MAX_LENGTH,
 } from "@repo/validation";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/web/button";
 import { Dialog } from "../ui/dialog";
 import {
   actionFailure,
@@ -34,7 +34,7 @@ import {
   useFailureToast,
 } from "../ui/failure-toast";
 import { FactRow } from "../ui/fact-row";
-import { Field, TextField } from "../ui/field";
+import { Field, TextField } from "@repo/ui/web/field";
 import { Picker } from "../ui/picker";
 import { Switch } from "@repo/ui/web/switch";
 import { clearFailure, errorToast, toast } from "../ui/toast";
@@ -211,12 +211,14 @@ function NicknameForm({
         />
       </Field>
       <div className="fr:flex fr:flex-wrap fr:justify-end fr:gap-2">
-        <Button size="small" onClick={onClose}>
-          {WORDS.cancel}
-        </Button>
-        <Button size="small" variant="main" type="submit" pending={row.pending}>
-          {WORDS.save}
-        </Button>
+        <Button label={WORDS.cancel} size="small" onClick={onClose} />
+        <Button
+          label={WORDS.save}
+          size="small"
+          variant="main"
+          type="submit"
+          pending={row.pending}
+        />
       </div>
     </form>
   );
@@ -345,17 +347,14 @@ function TypedForm({
         />
       </Field>
       <div className="fr:flex fr:flex-wrap fr:justify-end fr:gap-2">
-        <Button size="small" onClick={onClose}>
-          {WORDS.cancel}
-        </Button>
+        <Button label={WORDS.cancel} size="small" onClick={onClose} />
         <Button
+          label={WORDS.save}
           size="small"
           variant="main"
           type="submit"
           pending={update.isPending}
-        >
-          {WORDS.save}
-        </Button>
+        />
       </div>
     </form>
   );

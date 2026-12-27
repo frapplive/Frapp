@@ -6,7 +6,8 @@ import { ConversationHeader } from "./conversation-header";
 import type { ConversationPanes } from "./use-conversation-panes";
 
 const faces = vi.hoisted(() => ({ names: [] as string[] }));
-vi.mock("../ui/face", () => ({
+vi.mock("@repo/ui/web/face", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/ui/web/face")>()),
   Face: ({ name }: { name: string }) => {
     faces.names.push(name);
     return null;

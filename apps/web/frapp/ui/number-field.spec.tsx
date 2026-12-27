@@ -2,8 +2,8 @@ import { useState } from "react";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
-import { Field } from "./field";
-import { NumberField } from "./number-field";
+import { Field } from "@repo/ui/web/field";
+import { NumberField } from "@repo/ui/web/number-field";
 
 function Held({
   start = "3",

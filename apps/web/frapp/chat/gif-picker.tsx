@@ -20,13 +20,14 @@ import {
 import { failureLine } from "@repo/hooks/error-copy";
 import { size, space } from "@repo/theme/tokens";
 import { GIF_PICKER_WORDS } from "@repo/validation";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/web/button";
 import { cn } from "../ui/cn";
-import { SearchField } from "../ui/field";
+import { SearchField } from "@repo/ui/web/field";
 import { FOCUS_CLASS } from "@repo/ui/web/focus";
 import { Popover } from "../ui/popover";
 import { Tabs } from "../ui/segments";
-import { EmptyLine, ErrorCard } from "../ui/states";
+import { EmptyLine } from "@repo/ui/web/empty-line";
+import { ErrorCard } from "@repo/ui/web/error-card";
 import { Symbol } from "@repo/ui/web/symbol";
 import { errorToast } from "../ui/toast";
 import { GifStill, useGifHover } from "./gif-image";
@@ -179,9 +180,7 @@ function GifPanel({
                 ) : search.isLoading ? (
                   <GifSkeleton />
                 ) : search.results.length === 0 ? (
-                  <EmptyLine>
-                    {GIF_PICKER_WORDS.noMatch(query.trim())}
-                  </EmptyLine>
+                  <EmptyLine line={GIF_PICKER_WORDS.noMatch(query.trim())} />
                 ) : (
                   grid(search.results)
                 )}
@@ -202,7 +201,7 @@ function GifPanel({
               ) : favorites.isLoading ? (
                 <GifSkeleton />
               ) : favorites.favorites.length === 0 ? (
-                <EmptyLine>{GIF_PICKER_WORDS.noFavorites}</EmptyLine>
+                <EmptyLine line={GIF_PICKER_WORDS.noFavorites} />
               ) : (
                 grid(favorites.favorites)
               )}
@@ -267,9 +266,12 @@ function GifScroller({
       {children}
       {moreFailed && onMore ? (
         <div className="fr:flex fr:justify-center fr:pt-2">
-          <Button variant="quiet" size="small" onClick={onMore}>
-            {GIF_PICKER_WORDS.moreFailed}
-          </Button>
+          <Button
+            label={GIF_PICKER_WORDS.moreFailed}
+            variant="quiet"
+            size="small"
+            onClick={onMore}
+          />
         </div>
       ) : null}
       <div ref={foot} aria-hidden="true" className="fr:h-px" />

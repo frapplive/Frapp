@@ -35,14 +35,15 @@ import { CHAT_PATH, PLACE_PATHS, shellPage } from "../shell/pages";
 import { ReadOnlyRow } from "../shell/read-only-row";
 import { useShellAccess } from "../shell/use-shell-access";
 import { ActiveFilterChips, FilterRowsBody } from "../ui/active-filter-chips";
-import { Button } from "../ui/button";
-import { SearchField } from "../ui/field";
-import { IconButton } from "../ui/icon-button";
+import { Button } from "@repo/ui/web/button";
+import { SearchField } from "@repo/ui/web/field";
+import { IconButton } from "@repo/ui/web/icon-button";
 import type { MenuEntry } from "../ui/menu";
 import { Pane, PaneBody } from "../ui/pane";
 import { FilterButton, PaneHeader } from "../ui/pane-header";
-import { LinkButton } from "../ui/section-header";
-import { EmptyLine, ErrorCard } from "../ui/states";
+import { LinkButton } from "@repo/ui/web/link-button";
+import { EmptyLine } from "@repo/ui/web/empty-line";
+import { ErrorCard } from "@repo/ui/web/error-card";
 import { Symbol } from "@repo/ui/web/symbol";
 import { useBackworkMenu } from "./backwork/backwork-menu";
 import { DrivePane } from "./drive-settings";
@@ -276,14 +277,14 @@ export function LibraryPage({
   } else if (place === null) {
     body = (
       <EmptyLine
+        line={RESOURCES_WORDS.noSuchFolder}
         action={
-          <LinkButton onClick={() => router.push(PLACE_PATHS.resources)}>
-            {RESOURCES_WORDS.backToResources}
-          </LinkButton>
+          <LinkButton
+            label={RESOURCES_WORDS.backToResources}
+            onClick={() => router.push(PLACE_PATHS.resources)}
+          />
         }
-      >
-        {RESOURCES_WORDS.noSuchFolder}
-      </EmptyLine>
+      />
     );
   } else {
     const list =
@@ -356,19 +357,20 @@ export function LibraryPage({
             onSelect={() => setSelectingAt(place.key)}
           />
         ) : null}
-        <SearchField
-          // The pane's body is a column that scrolls: it keeps its height.
-          className="fr:shrink-0"
-          value={typed}
-          onChange={setTyped}
-          placeholder={
-            !place
-              ? RESOURCES_WORDS.search
-              : isMinutesPlace(place)
-                ? MINUTES_LIST_WORDS.search
-                : RESOURCES_WORDS.searchIn(place.label)
-          }
-        />
+        <div className="fr:shrink-0">
+          <SearchField
+            // The pane's body is a column that scrolls: it keeps its height.
+            value={typed}
+            onChange={setTyped}
+            placeholder={
+              !place
+                ? RESOURCES_WORDS.search
+                : isMinutesPlace(place)
+                  ? MINUTES_LIST_WORDS.search
+                  : RESOURCES_WORDS.searchIn(place.label)
+            }
+          />
+        </div>
         {list}
       </>
     );
@@ -426,9 +428,11 @@ export function LibraryPage({
         more={headerShape === "menu" ? headerMenu : undefined}
         action={
           mayUpload ? (
-            <Button variant="main" onClick={upload}>
-              {RESOURCES_WORDS.upload}
-            </Button>
+            <Button
+              label={RESOURCES_WORDS.upload}
+              variant="main"
+              onClick={upload}
+            />
           ) : undefined
         }
         onClose={page.closes ? () => router.push(CHAT_PATH) : undefined}

@@ -9,8 +9,9 @@ import {
 } from "@repo/validation";
 import { systemAvatar } from "../chat/system-avatar";
 import { color, faceTint, radius, size, space, text } from "@repo/theme/phone";
-import { Button } from "../ui/button";
-import { Face, FaceStack, type FaceSize } from "../ui/face";
+import { Button } from "@repo/ui/phone/button";
+import { Face, type FaceSize } from "@repo/ui/phone/face";
+import { FaceStack } from "@repo/ui/phone/face-stack";
 import { FactSymbol } from "@repo/ui/phone/word-mark";
 import { pressTag } from "@repo/ui/phone/press-name";
 import { useAccent } from "@repo/ui/phone/around";
@@ -69,7 +70,7 @@ export function UpvoteButton({
       variant={card.upvoted ? "quietOn" : "quiet"}
       symbol="arrowUp"
       label={card.upvotes.toLocaleString("en-US")}
-      accessibilityLabel={upvoteLabel(card)}
+      says={upvoteLabel(card)}
       track={UPVOTE_TRACK}
       onPress={() => onUpvote(card)}
     />

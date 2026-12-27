@@ -35,12 +35,13 @@ import {
 import { useConnection } from "@/lib/connection/use-connection";
 import { color, size, space, text } from "@repo/theme/phone";
 import { AboutMark, StatusSymbol } from "@repo/ui/phone/word-mark";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/phone/button";
 import { emojiText } from "@repo/ui/phone/emoji";
 import { Picker } from "../ui/picker";
 import { Group, Row } from "../ui/row";
-import { LinkButton, SectionHeader } from "../ui/section-header";
-import { Skeleton, SkeletonControl } from "../ui/states";
+import { SectionHeader } from "@repo/ui/phone/section-header";
+import { LinkButton } from "@repo/ui/phone/link-button";
+import { Skeleton, SkeletonControl } from "@repo/ui/phone/skeleton";
 import { Switch } from "@repo/ui/phone/switch";
 import { Symbol } from "@repo/ui/phone/symbol";
 import { dismissToast, errorToast, toast } from "../ui/toast";
@@ -243,7 +244,7 @@ export function ChannelDetails({
               center
             >
               <Skeleton label={CHANNEL_EDIT_WORDS.categoryLoading}>
-                <SkeletonControl size="chip" />
+                <SkeletonControl size="chip" width="pill" />
               </Skeleton>
             </Fact>
           ) : editing ? (
@@ -262,7 +263,7 @@ export function ChannelDetails({
           )}
           {matching?.coming ? (
             <Fact label={CHANNEL_SETTINGS_COPY.access} center>
-              <SkeletonControl size="chip" />
+              <SkeletonControl size="chip" width="pill" />
             </Fact>
           ) : matching ? (
             <Fact label={CHANNEL_SETTINGS_COPY.access} center>
@@ -381,7 +382,7 @@ function ChannelSettingsGroup({
             title={CHANNEL_EDIT_WORDS.keepPhotoAlbum}
             trailing={
               album.coming ? (
-                <SkeletonControl size="chip" />
+                <SkeletonControl size="chip" width="pill" />
               ) : (
                 <WithAbout about={album.about}>
                   <Switch
@@ -515,7 +516,7 @@ function BackgroundRow({ channelId }: { channelId: string }) {
         title={CHANNEL_LOOK_WORDS.background}
         trailing={
           coming ? (
-            <SkeletonControl size="picker" />
+            <SkeletonControl size="small" width="picker" />
           ) : (
             <Picker<string>
               size="small"

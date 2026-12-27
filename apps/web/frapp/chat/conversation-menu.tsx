@@ -5,9 +5,9 @@ import {
   hideConversationConfirmTitle,
 } from "@repo/hooks/hide-conversation";
 import { CONTROL_WORDS, CONVERSATION_MENU_WORDS } from "@repo/validation";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/web/button";
 import { Dialog } from "../ui/dialog";
-import { Field, TextField } from "../ui/field";
+import { Field, TextField } from "@repo/ui/web/field";
 import { useFailureToast } from "../ui/failure-toast";
 
 /**
@@ -47,20 +47,23 @@ export function LeaveConversationDialog({
       }
       actions={
         <>
-          <Button variant="quiet" onClick={onClose}>
-            {CONTROL_WORDS.cancel}
-          </Button>
           <Button
+            label={CONTROL_WORDS.cancel}
+            variant="quiet"
+            onClick={onClose}
+          />
+          <Button
+            label={
+              group
+                ? CONVERSATION_MENU_WORDS.leave
+                : HIDE_CONVERSATION_CONFIRM_ACTION
+            }
             variant={group ? "danger" : "main"}
             onClick={() => {
               onClose();
               onConfirm();
             }}
-          >
-            {group
-              ? CONVERSATION_MENU_WORDS.leave
-              : HIDE_CONVERSATION_CONFIRM_ACTION}
-          </Button>
+          />
         </>
       }
     />
@@ -140,25 +143,25 @@ function NameConversationForm({
       <div className="fr:flex fr:items-center fr:gap-2">
         {form.canRemove ? (
           <Button
+            label={CONVERSATION_MENU_WORDS.nameRemove}
             variant="quiet"
             pending={form.sending === "remove"}
             onClick={form.remove}
-          >
-            {CONVERSATION_MENU_WORDS.nameRemove}
-          </Button>
+          />
         ) : null}
         <span className="fr:flex-1" />
-        <Button variant="quiet" onClick={onClose}>
-          {CONTROL_WORDS.cancel}
-        </Button>
         <Button
+          label={CONTROL_WORDS.cancel}
+          variant="quiet"
+          onClick={onClose}
+        />
+        <Button
+          label={CONVERSATION_MENU_WORDS.nameSave}
           type="submit"
           variant="main"
           unmet={form.unmet}
           pending={form.sending === "save"}
-        >
-          {CONVERSATION_MENU_WORDS.nameSave}
-        </Button>
+        />
       </div>
     </form>
   );

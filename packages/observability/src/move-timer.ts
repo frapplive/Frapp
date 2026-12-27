@@ -348,8 +348,7 @@ export function isMoveScreenName(name: string): boolean {
  * When a screen's content is there (#7604): the screen's marker arms it with
  * its name, and each skeleton on show holds it open, so the content is there
  * at the first frame after the marker is armed with no skeleton left. One
- * rule for every screen, kept by the shared skeleton (`frapp/ui/states.tsx`
- * on both apps), instead of a ready flag per screen. `seenBefore` is whether
+ * rule for every screen, kept by the shared `Skeleton` (`@repo/ui`), instead of a ready flag per screen. `seenBefore` is whether
  * no skeleton was showing when the marker armed: the screen drew from what
  * the app already had.
  */

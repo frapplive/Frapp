@@ -19,11 +19,12 @@ import type { EventPage } from "@repo/hooks/event-page";
 import { EVENT_AGENDA_ITEM_MAX } from "@repo/validation";
 import { usePaidWriteHold } from "../chat/chapter-modules";
 import { color, size, space, text } from "@repo/theme/phone";
-import { Button } from "../ui/button";
-import { Checkbox } from "../ui/checkbox";
+import { Button } from "@repo/ui/phone/button";
+import { Checkbox } from "@repo/ui/phone/checkbox";
 import { Chip } from "@repo/ui/phone/chip";
 import type { MenuEntry } from "../ui/menu";
-import { LinkButton, SectionHeader } from "../ui/section-header";
+import { SectionHeader } from "@repo/ui/phone/section-header";
+import { LinkButton } from "@repo/ui/phone/link-button";
 import {
   AddLine,
   ShowAllLine,
@@ -235,6 +236,7 @@ function agendaRow(agenda: EventAgenda, row: AgendaRowView): SortableRow {
       <Checkbox
         track="event-agenda: item text"
         checked={item.done}
+        quiet={item.done}
         disabled={agenda.waiting}
         onCheckedChange={(done) => agenda.setDone(item.id, done)}
       >
@@ -304,9 +306,7 @@ function AgendaSuggestions({ agenda }: { agenda: EventAgenda }) {
               trailing: (
                 <Button
                   label={AGENDA_WORDS.suggestAdd}
-                  accessibilityLabel={AGENDA_WORDS.suggestAddLabel(
-                    suggestion.text,
-                  )}
+                  says={AGENDA_WORDS.suggestAddLabel(suggestion.text)}
                   size="small"
                   unmet={agenda.full ? AGENDA_WORDS.suggestFull : null}
                   pending={list.busy === suggestion.id}

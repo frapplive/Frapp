@@ -8,7 +8,9 @@ import {
 import { AI_SETTINGS_COPY } from "@repo/validation";
 import { useNetwork } from "@/lib/providers/network-provider";
 import { Group, Row } from "../ui/row";
-import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
+import { EmptyLine } from "@repo/ui/web/empty-line";
+import { ErrorCard } from "@repo/ui/web/error-card";
+import { Skeleton, SkeletonRow } from "@repo/ui/web/skeleton";
 import { Switch } from "@repo/ui/web/switch";
 import { tellAs } from "../ui/toast";
 
@@ -30,9 +32,9 @@ export function ChapterIntelligencePage() {
   const { isOffline } = useNetwork();
   const ai = useChapterIntelligenceSettings({ tell });
 
-  if (!ai.access.reads) return <EmptyLine>{WORDS.cantOpen}</EmptyLine>;
+  if (!ai.access.reads) return <EmptyLine line={WORDS.cantOpen} />;
   if (ai.status === "unavailable") {
-    return <EmptyLine>{WORDS.unavailable}</EmptyLine>;
+    return <EmptyLine line={WORDS.unavailable} />;
   }
   if (ai.status === "loading") {
     return (

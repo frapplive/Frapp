@@ -3,7 +3,7 @@
 import { type ReactNode, useId } from "react";
 import type { CouncilFlow } from "@repo/hooks/use-council-flow";
 import { START_WORDS } from "@repo/validation";
-import { Button } from "../../ui/button";
+import { Button } from "@repo/ui/web/button";
 import { cn } from "../../ui/cn";
 import { Card, CardRow, Opens, RowWords, RULED_CLASS } from "../find/cards";
 
@@ -55,8 +55,8 @@ export function WhichCouncil({ flow }: { flow: CouncilFlow }) {
                   detail={by ? START_WORDS.startedBy(by) : null}
                 />
                 <Button
-                  className="fr:shrink-0"
-                  aria-label={`${words}, ${name}`}
+                  label={words}
+                  says={`${words}, ${name}`}
                   track={
                     mine ? "start-council: open" : "start-council: ask to join"
                   }
@@ -68,9 +68,7 @@ export function WhichCouncil({ flow }: { flow: CouncilFlow }) {
                   onClick={() =>
                     mine ? flow.enterOther(council) : flow.ask(council)
                   }
-                >
-                  {words}
-                </Button>
+                />
               </div>
             );
           })}

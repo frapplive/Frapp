@@ -7,7 +7,7 @@ import { AppState, Text, View } from "react-native";
 import { usePathname, useGlobalSearchParams, useSegments } from "expo-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { contentAway, forgetMovesSent, movesSent } from "../ui/content-ready";
-import { Skeleton } from "../ui/states";
+import { Skeleton } from "@repo/ui/phone/skeleton";
 import { MoveTiming } from "./move-timer";
 
 vi.mock("@repo/hooks", () => ({ useChapterAccent: () => null }));

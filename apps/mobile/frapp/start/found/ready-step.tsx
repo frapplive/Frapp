@@ -1,6 +1,6 @@
 import type { FoundFlow } from "@repo/hooks/use-found-flow";
 import { START_WORDS } from "@repo/validation";
-import { Button } from "../../ui/button";
+import { Button } from "@repo/ui/phone/button";
 import { Stage } from "../stage";
 import { Later, Says } from "../words";
 

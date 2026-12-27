@@ -4,7 +4,7 @@ import { useCouncilEmailSwitch } from "@repo/hooks/use-council-officers";
 import { COUNCIL_OFFICERS_WORDS as WORDS } from "@repo/validation";
 import { useNetwork } from "@/lib/providers/network-provider";
 import { Group, Row } from "../ui/row";
-import { ErrorCard } from "../ui/states";
+import { ErrorCard } from "@repo/ui/web/error-card";
 import { Switch } from "@repo/ui/web/switch";
 import { tellAs } from "../ui/toast";
 

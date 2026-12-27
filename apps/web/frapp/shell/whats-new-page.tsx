@@ -18,11 +18,11 @@ import {
 import { markWhatsNewSeen } from "@/lib/whats-new";
 import { useFreshReleaseLines } from "@/lib/whats-new-fresh";
 import { cn } from "../ui/cn";
-import { NothingFound } from "../ui/empty-place";
+import { NothingFound } from "@repo/ui/web/empty-place";
 import { Pane, PaneBody } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
 import { Group } from "../ui/row";
-import { SectionHeader } from "../ui/section-header";
+import { SectionHeader } from "@repo/ui/web/section-header";
 import { CHAT_PATH } from "./pages";
 import { useReturnTo } from "./place-address";
 

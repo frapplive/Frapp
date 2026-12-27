@@ -10,9 +10,9 @@ import {
   PHOTOS_COPY,
 } from "@repo/validation";
 import { CopyImageButton } from "../ui/copy-image-button";
-import { Face } from "../ui/face";
+import { Face } from "@repo/ui/web/face";
 import { HoverWord } from "@repo/ui/web/hover-word";
-import { IconLink } from "../ui/icon-button";
+import { IconLink } from "@repo/ui/web/icon-button";
 import { MediaViewer, type MediaAction } from "../ui/media-viewer";
 import { Symbol } from "@repo/ui/web/symbol";
 import type { RowKit } from "./row-kit";
@@ -150,12 +150,11 @@ export function PhotoViewer({
               <CopyImageButton url={photo.download_url} />
             )}
             <IconLink
+              symbol="download"
               label={PHOTOS_COPY.download}
               href={photo.download_url}
               download={photo.filename}
-            >
-              <Symbol name="download" />
-            </IconLink>
+            />
           </>
         ) : null
       }

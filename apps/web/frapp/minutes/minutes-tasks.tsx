@@ -23,9 +23,10 @@ import { usePaidWriteHold } from "../chat/chapter-modules";
 import { ActionItemWhoChip } from "../events/action-item-who";
 import { toastLine } from "../root/toast-bridge";
 import { taskPagePath } from "../tasks/task-paths";
-import { IconButton } from "../ui/icon-button";
-import { EmptyLine, ErrorCard, Skeleton, SkeletonTasks } from "../ui/states";
-import { Symbol } from "@repo/ui/web/symbol";
+import { IconButton } from "@repo/ui/web/icon-button";
+import { EmptyLine } from "@repo/ui/web/empty-line";
+import { ErrorCard } from "@repo/ui/web/error-card";
+import { Skeleton, SkeletonTasks } from "@repo/ui/web/skeleton";
 import { PressedTask, TaskFace, TaskStack } from "../ui/task-card";
 import { errorToast, tellNoticeAs, toast } from "../ui/toast";
 import { ViewWord } from "../ui/view-word";
@@ -87,7 +88,7 @@ function Tasks({
   const { sections, options } = minutesTasksView(tasks, filter);
   return (
     <>
-      {tasks.total === 0 ? <EmptyLine>{copy.none}</EmptyLine> : null}
+      {tasks.total === 0 ? <EmptyLine line={copy.none} /> : null}
       {sections.map(({ key, title, count, rows, filterable }) =>
         rows.length > 0 || filterable ? (
           <CutSection
@@ -204,14 +205,13 @@ function MakeableTask({
       line={row.meta}
       menu={
         <IconButton
+          symbol="task"
           track="minutes-tasks: make task of"
           size="small"
           label={copy.makeTaskOf(row.title)}
           word={copy.makeTask}
           onClick={onMakeTask}
-        >
-          <Symbol name="task" />
-        </IconButton>
+        />
       }
     >
       <ActionItemWhoChip

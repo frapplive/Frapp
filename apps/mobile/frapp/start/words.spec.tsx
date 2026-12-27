@@ -6,7 +6,7 @@ import { REAL_NAME_COPY, START_WORDS } from "@repo/validation";
 import { flatStyle } from "@/test/flat-style";
 import { screenText } from "@/test/screen-text";
 import { color } from "@repo/theme/phone";
-import { Field, TextField } from "../ui/field";
+import { Field, TextField } from "@repo/ui/phone/field";
 import { OnHouseProvider } from "@repo/ui/phone/stands-on";
 import { FrappUi } from "../ui/provider";
 import { Later, LaterPair, Refused } from "./words";

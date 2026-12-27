@@ -23,17 +23,19 @@ import {
 import { RUSH_RATING_MAX } from "@repo/validation";
 import { color, size, space, text } from "@repo/theme/phone";
 import { Fact } from "@repo/ui/phone/fact";
-import { Button, IconButton } from "../ui/button";
+import { Button } from "@repo/ui/phone/button";
+import { IconButton } from "@repo/ui/phone/icon-button";
 import { Chip } from "@repo/ui/phone/chip";
-import { Face } from "../ui/face";
+import { Face } from "@repo/ui/phone/face";
 import { FactRow } from "../ui/fact-row";
 import { useFailureToast } from "../ui/failure-toast";
-import { SearchField } from "../ui/field";
+import { SearchField } from "@repo/ui/phone/field";
 import { Picker, type PickerOption } from "../ui/picker";
 import { Group, Row } from "../ui/row";
-import { SectionHeader } from "../ui/section-header";
+import { SectionHeader } from "@repo/ui/phone/section-header";
 import { Sheet } from "../ui/sheet";
-import { ErrorCard, Skeleton, SkeletonLine } from "../ui/states";
+import { ErrorCard } from "@repo/ui/phone/error-card";
+import { Skeleton, SkeletonLine } from "@repo/ui/phone/skeleton";
 import { StatusSymbol } from "@repo/ui/phone/word-mark";
 import { failed } from "./failed";
 
@@ -228,7 +230,7 @@ function Tags({
             size="small"
             symbol="plus"
             label={WORDS.addTag}
-            accessibilityLabel={`${WORDS.addTag} a tag to ${candidate.display_name}`}
+            says={`${WORDS.addTag} a tag to ${candidate.display_name}`}
             onPress={() => setAdding(true)}
           />
         ) : null}

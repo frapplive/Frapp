@@ -8,8 +8,8 @@ import {
   useGoogleDriveStatus,
   type ResourceViewer,
 } from "@repo/hooks";
-import { Button } from "../ui/button";
-import { EmptyPlace } from "../ui/empty-place";
+import { Button } from "@repo/ui/web/button";
+import { EmptyPlace } from "@repo/ui/web/empty-place";
 import { ConnectDriveDialog } from "./drive-connect";
 import { uploadPath } from "./resource-paths";
 
@@ -35,9 +35,10 @@ export function ResourcesEmpty({ viewer }: { viewer: ResourceViewer }) {
         }
         also={
           mayConnect && drive.data?.available === true ? (
-            <Button onClick={() => setConnecting(true)}>
-              {DRIVE_STATUS_WORDS.connectTitle}
-            </Button>
+            <Button
+              label={DRIVE_STATUS_WORDS.connectTitle}
+              onClick={() => setConnecting(true)}
+            />
           ) : undefined
         }
       />

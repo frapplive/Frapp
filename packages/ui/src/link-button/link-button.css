@@ -1,0 +1,59 @@
+/* GENERATED from link-button.look.ts. Don't edit: npm run looks:write -w packages/ui */
+@layer components {
+  .ui-link-button-frame {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-link-button-frame {
+    flex-direction: row;
+    align-items: center;
+    gap: var(--fr-spacing-0_5);
+    flex-shrink: 1;
+    border-radius: var(--fr-radius-chip);
+    color: var(--fr-color-accent-text);
+  }
+  .ui-link-button-frame:where(.ui-link-button-frame--ink-quiet) {
+    color: var(--fr-color-text-muted);
+  }
+  .ui-link-button-frame:where(.ui-link-button-frame--ink-words) {
+    color: var(--fr-color-text);
+  }
+  .ui-link-button-frame:where(.ui-link-button-frame--ink-off) {
+    color: var(--fr-color-text-off);
+  }
+  @media (hover: hover) {
+    .ui-link-button-frame:where(.ui-link-button-frame--hover-quiet:hover:not(:disabled, [aria-disabled="true"])) {
+      color: var(--fr-color-text);
+    }
+  }
+  @media (hover: hover) {
+    .ui-link-button-frame:where(.ui-link-button-frame--hover-line:hover:not(:disabled, [aria-disabled="true"])) {
+      text-decoration-line: underline;
+    }
+  }
+  .ui-link-button-frame:where(.ui-link-button-frame--press-down:active:not(:disabled, [aria-disabled="true"])) {
+    opacity: var(--fr-opacity-pressed);
+  }
+  .ui-link-button-label {
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-link-button-label {
+    font-size: var(--fr-text-label);
+    line-height: var(--fr-text-label--line-height);
+    letter-spacing: var(--fr-text-label--letter-spacing);
+    font-weight: var(--fr-text-label--font-weight);
+    font-weight: var(--fr-font-weight-semibold);
+    flex-shrink: 1;
+  }
+  .ui-link-button-label:where(.ui-link-button-label--size-meta) {
+    font-size: var(--fr-text-meta);
+    line-height: var(--fr-text-meta--line-height);
+    letter-spacing: var(--fr-text-meta--letter-spacing);
+    font-weight: var(--fr-text-meta--font-weight);
+    font-weight: var(--fr-font-weight-semibold);
+  }
+}

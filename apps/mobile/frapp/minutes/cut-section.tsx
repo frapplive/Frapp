@@ -2,7 +2,8 @@ import type { ReactNode } from "react";
 import { StyleSheet, View } from "react-native";
 import { useMinutesShownRows } from "@repo/hooks/minutes-page";
 import { size, space } from "@repo/theme/phone";
-import { LinkButton, SectionHeader } from "../ui/section-header";
+import { SectionHeader } from "@repo/ui/phone/section-header";
+import { LinkButton } from "@repo/ui/phone/link-button";
 
 /**
  * A section of the minutes that shows its first few, then Show all

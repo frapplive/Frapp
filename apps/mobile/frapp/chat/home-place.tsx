@@ -2,7 +2,7 @@ import { type ReactNode, useCallback, useEffect, useRef } from "react";
 import { type LayoutChangeEvent, View } from "react-native";
 import type { ReadsState } from "@repo/hooks/first-try";
 import { useHomePlaces, type HomePart } from "@repo/hooks/home-places";
-import { SkeletonTicket } from "../ui/states";
+import { SkeletonTicket } from "@repo/ui/phone/skeleton";
 
 /**
  * One section's place over the channel list, web's `HomePlace`: while its

@@ -24,7 +24,7 @@ import {
   type AskSource,
 } from "@repo/validation";
 import { Source } from "@repo/ui/web/turn";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/web/button";
 import { cn } from "../ui/cn";
 import { FOCUS_CLASS } from "@repo/ui/web/focus";
 import { HoverWord } from "@repo/ui/web/hover-word";
@@ -240,15 +240,14 @@ export function AskSourcesButton({
 }) {
   return (
     <Button
+      label={ASK_COPY.sources_count(sources.length)}
       size="small"
       track="Ask sources"
       aria-expanded={open}
       aria-controls={listId}
       data-state={open ? "open" : "closed"}
       onClick={onToggle}
-    >
-      {ASK_COPY.sources_count(sources.length)}
-    </Button>
+    />
   );
 }
 

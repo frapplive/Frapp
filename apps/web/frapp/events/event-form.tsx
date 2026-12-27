@@ -72,7 +72,7 @@ import { PaperChip } from "@repo/ui/web/paper-chip";
 import { RepeatPicker } from "../calendar/repeat-picker";
 import { EventWhenControls } from "./event-when";
 import type { ActionFailure } from "../ui/failure-toast";
-import { IconButton } from "../ui/icon-button";
+import { IconButton } from "@repo/ui/web/icon-button";
 import { Menu } from "../ui/menu";
 import { Picker } from "../ui/picker";
 import { SeriesQuestion } from "../calendar/series-question";
@@ -80,20 +80,21 @@ import { WhoFinder } from "../calendar/who-finder";
 import type { PostFindTime } from "@repo/hooks/use-find-time-form";
 import { FindTimePane } from "../chat/find-time-pane";
 import { usePaidWriteHold } from "../chat/chapter-modules";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/web/button";
 import { Chip } from "@repo/ui/web/chip";
 import { cn } from "../ui/cn";
-import { TextArea, TextField } from "../ui/field";
+import { TextArea, TextField } from "@repo/ui/web/field";
 import { goThenKeepFocus } from "@repo/ui/web/focus";
-import { NumberField } from "../ui/number-field";
+import { NumberField } from "@repo/ui/web/number-field";
 import { FormPane, PropertyRow, useFocusFirst } from "../ui/form-pane";
 import { Pane, PaneBody } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
 import { PAPER_PART_CLASS } from "../ui/paper";
-import { PaperField } from "../ui/paper-field";
+import { PaperField } from "@repo/ui/web/paper-field";
 import { pressAttributes } from "@repo/ui/web/press-name";
-import { LinkButton } from "../ui/section-header";
-import { ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
+import { LinkButton } from "@repo/ui/web/link-button";
+import { ErrorCard } from "@repo/ui/web/error-card";
+import { Skeleton, SkeletonRow } from "@repo/ui/web/skeleton";
 import { Switch } from "@repo/ui/web/switch";
 import { toast } from "../ui/toast";
 import { useUnsavedGuard } from "../ui/unsaved-guard";
@@ -494,15 +495,17 @@ function EventFormFrame({
               {problemOf("details")}
             </p>
           ) : null}
-          <LinkButton
-            className="fr:self-start"
-            aria-expanded={draft.moreOpen}
-            onClick={() => update({ ...draft, moreOpen: !draft.moreOpen })}
-          >
-            {draft.moreOpen
-              ? EVENT_FORM_LABELS.fewerOptions
-              : EVENT_FORM_LABELS.moreOptions}
-          </LinkButton>
+          <div className="fr:flex fr:self-start">
+            <LinkButton
+              label={
+                draft.moreOpen
+                  ? EVENT_FORM_LABELS.fewerOptions
+                  : EVENT_FORM_LABELS.moreOptions
+              }
+              aria-expanded={draft.moreOpen}
+              onClick={() => update({ ...draft, moreOpen: !draft.moreOpen })}
+            />
+          </div>
           {draft.moreOpen || problem?.field === "checkIn" ? (
             <div className="fr:flex fr:flex-col fr:rounded-pane fr:border fr:border-line">
               <PropertyRow label={EVENT_FORM_LABELS.tentative}>
@@ -556,9 +559,7 @@ function EventFormFrame({
     >
       {onFindTime ? (
         <div className="fr:flex fr:min-h-row fr:items-center fr:px-4">
-          <LinkButton onClick={onFindTime}>
-            {EVENT_FORM_LABELS.findTime}
-          </LinkButton>
+          <LinkButton label={EVENT_FORM_LABELS.findTime} onClick={onFindTime} />
         </div>
       ) : null}
       <PropertyRow label={EVENT_FORM_LABELS.when} problem={problemOf("when")}>
@@ -581,17 +582,18 @@ function EventFormFrame({
         </PropertyRow>
       )}
       <PropertyRow label={EVENT_FORM_LABELS.where} problem={problemOf("where")}>
-        <TextField
-          size="small"
-          aria-label={EVENT_FORM_LABELS.where}
-          placeholder={EVENT_FORM_LABELS.wherePlaceholder}
-          maxLength={EVENT_LOCATION_MAX_LENGTH}
-          value={draft.location}
-          onChange={(event) =>
-            update({ ...draft, location: event.target.value })
-          }
-          className="fr:min-w-0 fr:flex-1"
-        />
+        <div className="fr:min-w-0 fr:flex-1">
+          <TextField
+            size="small"
+            aria-label={EVENT_FORM_LABELS.where}
+            placeholder={EVENT_FORM_LABELS.wherePlaceholder}
+            maxLength={EVENT_LOCATION_MAX_LENGTH}
+            value={draft.location}
+            onChange={(event) =>
+              update({ ...draft, location: event.target.value })
+            }
+          />
+        </div>
       </PropertyRow>
       <PropertyRow
         folds
@@ -617,15 +619,14 @@ function EventFormFrame({
               />
             ) : (
               <LinkButton
+                label={EVENT_FORM_LABELS.addEveryone}
                 size="meta"
                 onClick={(event) =>
                   goThenKeepFocus(event.currentTarget, () =>
                     update(withEventFormEveryone(draft)),
                   )
                 }
-              >
-                {EVENT_FORM_LABELS.addEveryone}
-              </LinkButton>
+              />
             )}
             {whoChips.map((chip) => {
               const name = who.nameOf(chip.kind, chip.id);
@@ -655,7 +656,7 @@ function EventFormFrame({
                     : withEventFormWhoRemoved(draft, choice.kind, choice.id),
                 )
               }
-              trigger={<Button size="small">{EVENT_FORM_LABELS.addWho}</Button>}
+              trigger={<Button label={EVENT_FORM_LABELS.addWho} size="small" />}
             />
           </>
         )}
@@ -787,7 +788,7 @@ function RequiredControl({
               update(withEventFormEntryRequired(draft, entry, !entry.required)),
           }))}
           trigger={
-            <Button size="small">{EVENT_FORM_LABELS.chooseRequired}</Button>
+            <Button label={EVENT_FORM_LABELS.chooseRequired} size="small" />
           }
         />
       ) : null}
@@ -853,25 +854,28 @@ function CheckInRows({
         />
         {draft.zone.map((point, index) => (
           <div key={index} className="fr:flex fr:items-center fr:gap-2">
-            <TextField
-              size="base"
-              inputMode="decimal"
-              aria-label={EVENT_FORM_LABELS.zoneLat(index + 1)}
-              placeholder={EVENT_FORM_LABELS.zoneLat(index + 1)}
-              value={point.lat}
-              onChange={(event) => setPoint(index, "lat", event.target.value)}
-              className="fr:min-w-0 fr:flex-1"
-            />
-            <TextField
-              size="base"
-              inputMode="decimal"
-              aria-label={EVENT_FORM_LABELS.zoneLng(index + 1)}
-              placeholder={EVENT_FORM_LABELS.zoneLng(index + 1)}
-              value={point.lng}
-              onChange={(event) => setPoint(index, "lng", event.target.value)}
-              className="fr:min-w-0 fr:flex-1"
-            />
+            <div className="fr:min-w-0 fr:flex-1">
+              <TextField
+                size="base"
+                inputMode="decimal"
+                aria-label={EVENT_FORM_LABELS.zoneLat(index + 1)}
+                placeholder={EVENT_FORM_LABELS.zoneLat(index + 1)}
+                value={point.lat}
+                onChange={(event) => setPoint(index, "lat", event.target.value)}
+              />
+            </div>
+            <div className="fr:min-w-0 fr:flex-1">
+              <TextField
+                size="base"
+                inputMode="decimal"
+                aria-label={EVENT_FORM_LABELS.zoneLng(index + 1)}
+                placeholder={EVENT_FORM_LABELS.zoneLng(index + 1)}
+                value={point.lng}
+                onChange={(event) => setPoint(index, "lng", event.target.value)}
+              />
+            </div>
             <IconButton
+              symbol="close"
               track="event-form: remove zone point"
               label={EVENT_FORM_LABELS.removeZonePoint(index + 1)}
               onClick={() =>
@@ -880,20 +884,18 @@ function CheckInRows({
                   zone: draft.zone.filter((_, at) => at !== index),
                 })
               }
-            >
-              <Symbol name="close" />
-            </IconButton>
+            />
           </div>
         ))}
-        <LinkButton
-          className="fr:self-start"
-          onClick={() =>
-            update({ ...draft, zone: [...draft.zone, { lat: "", lng: "" }] })
-          }
-        >
-          <Symbol name="plus" size="regular" />
-          {EVENT_FORM_LABELS.addZonePoint}
-        </LinkButton>
+        <div className="fr:flex fr:self-start">
+          <LinkButton
+            label={EVENT_FORM_LABELS.addZonePoint}
+            symbol="plus"
+            onClick={() =>
+              update({ ...draft, zone: [...draft.zone, { lat: "", lng: "" }] })
+            }
+          />
+        </div>
       </div>
     </>
   );

@@ -14,7 +14,7 @@ import {
   Glass,
   GlassBackdrop,
   resolveGlassMode,
-} from "@/frapp/ui/glass";
+} from "@repo/ui/phone/glass";
 import { FrappUi } from "@/frapp/ui/provider";
 import { flatStyle } from "@/test/flat-style";
 

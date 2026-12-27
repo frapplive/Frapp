@@ -9,7 +9,7 @@ import { UntilChecked } from "../gate/until-checked";
 import { size } from "@repo/theme/phone";
 import { BarPlaceContext, OPENED } from "../ui/bar-host";
 import { Screen } from "../ui/screen";
-import { ErrorCard } from "../ui/states";
+import { ErrorCard } from "@repo/ui/phone/error-card";
 
 /**
  * The new Frapp's own error screen on the phone (3H, #7693; board

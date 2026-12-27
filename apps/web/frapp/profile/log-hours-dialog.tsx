@@ -20,12 +20,12 @@ import {
   SERVICE_DESCRIPTION_MAX_LENGTH,
 } from "@repo/validation";
 import { ticket } from "@repo/theme/paper";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/web/button";
 import { Dialog } from "../ui/dialog";
 import { useFailureToast } from "../ui/failure-toast";
 import { DateField } from "../ui/date-field";
-import { IconButton } from "../ui/icon-button";
-import { PaperField } from "../ui/paper-field";
+import { IconButton } from "@repo/ui/web/icon-button";
+import { PaperField } from "@repo/ui/web/paper-field";
 import { Picker } from "../ui/picker";
 import { Plate, PLATE_PRESS_CLASS, PlatePicks, PlateTile } from "../ui/plate";
 import { Symbol } from "@repo/ui/web/symbol";
@@ -107,21 +107,19 @@ function LogHoursDialog({
         actions={
           <>
             <Button
+              label={WORDS.cancel}
               size="small"
               onClick={() => guard.attempt(form.discard)}
               disabled={sending}
-            >
-              {WORDS.cancel}
-            </Button>
+            />
             <Button
+              label={WORDS.send}
               size="small"
               variant="main"
               unmet={form.unmet}
               pending={sending}
               onClick={form.send}
-            >
-              {WORDS.send}
-            </Button>
+            />
           </>
         }
       >
@@ -176,13 +174,12 @@ function LogHoursDialog({
                 end={
                   proof ? (
                     <IconButton
+                      symbol="close"
                       surface="card"
                       size="small"
                       label={WORDS.removeProof}
                       onClick={form.removeProof}
-                    >
-                      <Symbol name="close" />
-                    </IconButton>
+                    />
                   ) : form.required ? (
                     <span className="fr:pr-2.5 fr:text-label">
                       {WORDS.required}

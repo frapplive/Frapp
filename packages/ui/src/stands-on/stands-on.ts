@@ -21,3 +21,11 @@ export type PlateSide = "rest" | "day" | "night";
 const OnPlate = createContext<PlateSide | null>(null);
 export const OnPlateProvider = OnPlate.Provider;
 export const useOnPlate = () => useContext(OnPlate);
+
+/**
+ * How a button stands in the phone's bar's own row: as wide as its words, or,
+ * among a question's answers, sharing the row out. `null` is not in it.
+ */
+const OnBar = createContext<"own" | "share" | null>(null);
+export const OnBarProvider = OnBar.Provider;
+export const useOnBar = () => useContext(OnBar);

@@ -54,19 +54,22 @@ import {
 import { PointLines } from "../profile/point-lines";
 import { AdjustForm } from "../settings/points-tools";
 import { chatAddress } from "../shell/open-channel";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/web/button";
 import { copyText } from "../ui/copy";
 import { Dialog } from "../ui/dialog";
-import { EmptyPlace } from "../ui/empty-place";
-import { Face } from "../ui/face";
+import { EmptyPlace } from "@repo/ui/web/empty-place";
+import { Face } from "@repo/ui/web/face";
 import { FactRow } from "../ui/fact-row";
-import { Field, TextField } from "../ui/field";
+import { Field, TextField } from "@repo/ui/web/field";
 import { Group } from "../ui/row";
-import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
+import { EmptyLine } from "@repo/ui/web/empty-line";
+import { ErrorCard } from "@repo/ui/web/error-card";
+import { Skeleton, SkeletonRow } from "@repo/ui/web/skeleton";
+import { SectionHeader } from "@repo/ui/web/section-header";
 import { Symbol } from "@repo/ui/web/symbol";
 import { tellAs } from "../ui/toast";
 import { MemberRolesDialog } from "./member-roles";
-import { IconButton } from "../ui/icon-button";
+import { IconButton } from "@repo/ui/web/icon-button";
 import { cn } from "../ui/cn";
 import { MoreMenu } from "../ui/menu";
 import { NameCardBars } from "../ui/name-card-bars";
@@ -174,7 +177,7 @@ export function MemberCard({
           <>
             <CardTop onClose={onClose} />
             {page.missing === "gone" ? (
-              <EmptyLine>{WORDS.memberGone}</EmptyLine>
+              <EmptyLine line={WORDS.memberGone} />
             ) : (
               <ErrorCard
                 title={WORDS.memberFailed}
@@ -359,13 +362,12 @@ function MemberBody({
       <>
         <CardTop onClose={onClose}>
           <IconButton
+            symbol="back"
             ref={backRef}
             label={CONTROL_WORDS.back}
             size="small"
             onClick={() => swapTo(false)}
-          >
-            <Symbol name="back" />
-          </IconButton>
+          />
           <h2 className="fr:m-0 fr:min-w-0 fr:truncate fr:text-label fr:font-semibold fr:text-text">
             {name}
           </h2>
@@ -416,9 +418,10 @@ function MemberBody({
         <div className="fr:flex fr:items-center fr:gap-1 fr:px-1">
           {messageState.kind !== "hidden" ? (
             <Button
+              label={WORDS.message}
               variant="main"
               size="small"
-              glyph={<Symbol name="thread" />}
+              foldsTo="thread"
               pending={messagePending || messageState.kind === "checking"}
               unmet={
                 messageState.kind === "waitingForNetwork"
@@ -426,9 +429,7 @@ function MemberBody({
                   : null
               }
               onClick={message}
-            >
-              {WORDS.message}
-            </Button>
+            />
           ) : null}
           <MoreMenu
             label={WORDS.memberActions(name)}
@@ -499,13 +500,12 @@ function CloseCard({
 }) {
   return (
     <IconButton
+      symbol="close"
       label={CONTROL_WORDS.close}
       size="small"
       surface={surface}
       onClick={onClose}
-    >
-      <Symbol name="close" />
-    </IconButton>
+    />
   );
 }
 
@@ -541,10 +541,11 @@ function PointsHistory({
   const words = usePointWords();
   const { read, lines } = history;
   return (
-    <Section
-      title={PROFILE_RECORDS_WORDS.history}
-      count={lines.length > 0 ? lines.length : undefined}
-    >
+    <section className="fr:flex fr:flex-col fr:gap-2">
+      <SectionHeader
+        title={PROFILE_RECORDS_WORDS.history}
+        count={lines.length > 0 ? lines.length : undefined}
+      />
       {read.isError && read.data === undefined ? (
         <ErrorCard
           title={PROFILE_RECORDS_WORDS.theirPointsFailed(words)}
@@ -563,28 +564,6 @@ function PointsHistory({
       ) : (
         <PointLines lines={lines} />
       )}
-    </Section>
-  );
-}
-
-function Section({
-  title,
-  count,
-  children,
-}: {
-  title: string;
-  count?: number;
-  children: ReactNode;
-}) {
-  return (
-    <section className="fr:flex fr:flex-col fr:gap-2">
-      <h3 className="fr:m-0 fr:text-label fr:font-regular fr:text-text-muted">
-        {title}
-        {count !== undefined ? (
-          <span className="fr:ml-2 fr:text-text-faint">{count}</span>
-        ) : null}
-      </h3>
-      {children}
     </section>
   );
 }
@@ -618,17 +597,18 @@ function EditNameDialog({
       title={WORDS.editNameAndYear}
       actions={
         <>
-          <Button size="small" onClick={() => onOpenChange(false)}>
-            {WORDS.cancel}
-          </Button>
           <Button
+            label={WORDS.cancel}
+            size="small"
+            onClick={() => onOpenChange(false)}
+          />
+          <Button
+            label={WORDS.save}
             variant="main"
             size="small"
             pending={edit.pending}
             onClick={edit.submit}
-          >
-            {WORDS.save}
-          </Button>
+          />
         </>
       }
     >
@@ -683,17 +663,18 @@ function RemoveDialog({
       line={REMOVE_CONFIRM_BODY}
       actions={
         <>
-          <Button size="small" onClick={() => onOpenChange(false)}>
-            {WORDS.cancel}
-          </Button>
           <Button
+            label={WORDS.cancel}
+            size="small"
+            onClick={() => onOpenChange(false)}
+          />
+          <Button
+            label={WORDS.remove}
             variant="danger"
             size="small"
             pending={ask.pending}
             onClick={ask.remove}
-          >
-            {WORDS.remove}
-          </Button>
+          />
         </>
       }
     />

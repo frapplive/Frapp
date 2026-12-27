@@ -32,18 +32,19 @@ import {
 import { settingsPageRoute } from "../shell/places";
 import { useShellNav } from "../shell/use-shell-nav";
 import { color, space } from "@repo/theme/phone";
-import { Button } from "../ui/button";
-import { EmptyPlace } from "../ui/empty-place";
+import { Button } from "@repo/ui/phone/button";
+import { EmptyPlace } from "@repo/ui/phone/empty-place";
 import { Header } from "../ui/header";
 import { PickerRow } from "../ui/picker-row";
 import { Group, Row, GroupNote } from "../ui/row";
 import { Screen } from "../ui/screen";
-import { EmptyLine, ErrorCard } from "../ui/states";
+import { EmptyLine } from "@repo/ui/phone/empty-line";
+import { ErrorCard } from "@repo/ui/phone/error-card";
 import { Switch } from "@repo/ui/phone/switch";
 import { Symbol } from "@repo/ui/phone/symbol";
 import { errorToast } from "../ui/toast";
 import { SETTINGS_LIST_TITLES } from "./settings-list";
-import { Face } from "../ui/face";
+import { Face } from "@repo/ui/phone/face";
 
 /**
  * Settings › Chat on the phone (3F2, #7444; R12Phones): the same rows in
@@ -233,7 +234,7 @@ export function BlockedMembersScreen() {
                   <Button
                     size="small"
                     label={CHAT_PAGE_WORDS.unblock}
-                    accessibilityLabel={`${CHAT_PAGE_WORDS.unblock} ${person.name}`}
+                    says={`${CHAT_PAGE_WORDS.unblock} ${person.name}`}
                     onPress={() => setAsking(person)}
                   />
                 }

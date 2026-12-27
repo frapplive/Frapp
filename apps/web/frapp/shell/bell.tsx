@@ -31,18 +31,20 @@ import {
 import { getRecorder } from "@repo/observability/identified-posthog";
 import { chatDeepLink } from "@/lib/chat/chat-links";
 import { FrappFace } from "../suggestions/parts";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/web/button";
 import { cn } from "../ui/cn";
 import { EmojiText } from "@repo/ui/web/emoji";
-import { EmptyPlace } from "../ui/empty-place";
-import { Face } from "../ui/face";
+import { EmptyPlace } from "@repo/ui/web/empty-place";
+import { Face } from "@repo/ui/web/face";
 import { FOCUS_CLASS } from "@repo/ui/web/focus";
-import { IconButton } from "../ui/icon-button";
+import { IconButton } from "@repo/ui/web/icon-button";
 import { Popover } from "../ui/popover";
-import { LinkButton } from "../ui/section-header";
-import { ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
+import { LinkButton } from "@repo/ui/web/link-button";
+import { ErrorCard } from "@repo/ui/web/error-card";
+import { Skeleton, SkeletonRow } from "@repo/ui/web/skeleton";
 import { errorToast } from "../ui/toast";
-import { countLabel, UnreadDot } from "./count";
+import { countLabel } from "@repo/validation";
+import { UnreadDot } from "@repo/ui/web/unread";
 import { moveScreenFor } from "./move-screen";
 import {
   CHAT_PATH,
@@ -377,11 +379,15 @@ export function Bell({ onNavigate }: { onNavigate: (path: string) => void }) {
                     tint={person.tint}
                     size="medium"
                     badge={kindBadge(item.kind)}
+                    on="float"
                   />
                 ) : symbol ? (
-                  <Face name={null} shape="notice" size="medium">
-                    <Symbol name={symbol} size="small" />
-                  </Face>
+                  <Face
+                    name={null}
+                    shape="notice"
+                    size="medium"
+                    symbol={symbol}
+                  />
                 ) : (
                   <FrappFace size="medium" />
                 )}
@@ -457,11 +463,12 @@ export function Bell({ onNavigate }: { onNavigate: (path: string) => void }) {
           label={bellName}
           quietLabel={open}
           aria-pressed={open}
-          className="fr:relative"
+          symbol="notifications"
         >
-          <Symbol name="notifications" />
           {unreadCount > 0 ? (
-            <UnreadDot className="fr:absolute fr:top-1.5 fr:right-1.5 fr:outline-2 fr:outline-float" />
+            <span className="fr:absolute fr:top-1.5 fr:right-1.5 fr:rounded-full fr:outline-2 fr:outline-float">
+              <UnreadDot />
+            </span>
           ) : null}
         </IconButton>
       }
@@ -498,13 +505,13 @@ export function Bell({ onNavigate }: { onNavigate: (path: string) => void }) {
               : NOTIFICATIONS_WORDS.unread}
           </button>
           <span className="fr:flex-1" />
-          <LinkButton
-            disabled={list.readAllOff}
-            onClick={list.readAll}
-            className="fr:whitespace-nowrap fr:disabled:cursor-default fr:disabled:text-text-off fr:disabled:no-underline"
-          >
-            {NOTIFICATIONS_WORDS.markAllRead}
-          </LinkButton>
+          <div className="fr:flex fr:whitespace-nowrap">
+            <LinkButton
+              label={NOTIFICATIONS_WORDS.markAllRead}
+              disabled={list.readAllOff}
+              onClick={list.readAll}
+            />
+          </div>
         </header>
         <div
           data-scroll-gutter
@@ -512,13 +519,14 @@ export function Bell({ onNavigate }: { onNavigate: (path: string) => void }) {
         >
           {notifications.data === undefined ? (
             notifications.isError ? (
-              <ErrorCard
-                title={NOTIFICATIONS_WORDS.failed}
-                error={notifications.error}
-                retrying={notifications.isFetching}
-                onRetry={() => void notifications.refetch()}
-                className="fr:m-2"
-              />
+              <div className="fr:m-2">
+                <ErrorCard
+                  title={NOTIFICATIONS_WORDS.failed}
+                  error={notifications.error}
+                  retrying={notifications.isFetching}
+                  onRetry={() => void notifications.refetch()}
+                />
+              </div>
             ) : (
               <Skeleton label={NOTIFICATIONS_WORDS.loading}>
                 <SkeletonRow />
@@ -533,9 +541,11 @@ export function Bell({ onNavigate }: { onNavigate: (path: string) => void }) {
               place="notifications"
               line={NOTIFICATIONS_WORDS.nothingUnread}
               also={
-                <Button size="small" onClick={() => setFilter("all")}>
-                  {NOTIFICATIONS_WORDS.showAll}
-                </Button>
+                <Button
+                  label={NOTIFICATIONS_WORDS.showAll}
+                  size="small"
+                  onClick={() => setFilter("all")}
+                />
               }
             />
           ) : (

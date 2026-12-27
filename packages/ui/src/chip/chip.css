@@ -46,7 +46,12 @@
   .ui-chip-frame:where(.ui-chip-frame--tone-wrong) {
     border-color: var(--fr-color-bad);
   }
-  .ui-chip-frame:where(.ui-chip-frame--press-down) {
+  @media (hover: hover) {
+    .ui-chip-frame:where(.ui-chip-frame--hover-control:hover:not(:disabled, [aria-disabled="true"])) {
+      background-color: var(--fr-color-fill-control-hover);
+    }
+  }
+  .ui-chip-frame:where(.ui-chip-frame--press-control:active:not(:disabled, [aria-disabled="true"])) {
     background-color: var(--fr-color-fill-control-pressed);
   }
   .ui-chip-about {
@@ -150,8 +155,15 @@
     align-items: center;
     justify-content: center;
     border-radius: var(--fr-radius-full);
+    color: var(--fr-color-text-muted);
   }
-  .ui-chip-remove:where(.ui-chip-remove--press-down) {
+  @media (hover: hover) {
+    .ui-chip-remove:where(.ui-chip-remove--hover-control:hover:not(:disabled, [aria-disabled="true"])) {
+      background-color: var(--fr-color-fill-active);
+      color: var(--fr-color-text);
+    }
+  }
+  .ui-chip-remove:where(.ui-chip-remove--press-control:active:not(:disabled, [aria-disabled="true"])) {
     background-color: var(--fr-color-fill-control-pressed);
   }
 }

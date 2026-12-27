@@ -23,13 +23,15 @@ import {
 import { useNetwork } from "@/lib/providers/network-provider";
 import { useMeetGate } from "../ask/meet-dialog";
 import { PRIVACY_URL } from "../legal-links";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/web/button";
 import { cn } from "../ui/cn";
 import { Dialog } from "../ui/dialog";
 import { FOCUS_CLASS } from "@repo/ui/web/focus";
 import { Group, Row } from "../ui/row";
-import { SectionHeader } from "../ui/section-header";
-import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
+import { SectionHeader } from "@repo/ui/web/section-header";
+import { EmptyLine } from "@repo/ui/web/empty-line";
+import { ErrorCard } from "@repo/ui/web/error-card";
+import { Skeleton, SkeletonRow } from "@repo/ui/web/skeleton";
 import { Switch } from "@repo/ui/web/switch";
 import { Symbol } from "@repo/ui/web/symbol";
 import { errorToast, toast } from "../ui/toast";
@@ -83,7 +85,7 @@ export function IntelligencePage({
   }
   if (consentQuery.isError && consent === undefined) {
     return isOffline ? (
-      <EmptyLine>{FRAPP_AI_COPY.offlineDescription}</EmptyLine>
+      <EmptyLine line={FRAPP_AI_COPY.offlineDescription} />
     ) : (
       <ErrorCard
         title={FRAPP_AI_COPY.loadFailed}
@@ -205,12 +207,17 @@ function DeleteThreadsRow() {
         line={INTELLIGENCE_PAGE_WORDS.deleteHistoryLine(chapter?.name)}
         actions={
           <>
-            <Button size="small" onClick={() => setAsking(false)}>
-              {CONTROL_WORDS.cancel}
-            </Button>
-            <Button size="small" variant="danger" onClick={confirm}>
-              {INTELLIGENCE_PAGE_WORDS.deleteHistoryConfirm}
-            </Button>
+            <Button
+              label={CONTROL_WORDS.cancel}
+              size="small"
+              onClick={() => setAsking(false)}
+            />
+            <Button
+              label={INTELLIGENCE_PAGE_WORDS.deleteHistoryConfirm}
+              size="small"
+              variant="danger"
+              onClick={confirm}
+            />
           </>
         }
       />

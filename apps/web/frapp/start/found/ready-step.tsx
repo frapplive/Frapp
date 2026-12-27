@@ -2,7 +2,7 @@
 
 import type { FoundFlow } from "@repo/hooks/use-found-flow";
 import { START_WORDS } from "@repo/validation";
-import { Button } from "../../ui/button";
+import { Button } from "@repo/ui/web/button";
 import { Stage } from "../stage";
 import { Later, Says } from "../words";
 
@@ -20,9 +20,12 @@ export function ReadyStep({ flow }: { flow: FoundFlow }) {
       browserBack={flow.enter}
     >
       <Says title={title} />
-      <Button variant="main" className="fr:w-full" onClick={flow.invite}>
-        {START_WORDS.inviteMembers}
-      </Button>
+      <Button
+        label={START_WORDS.inviteMembers}
+        variant="main"
+        wide
+        onClick={flow.invite}
+      />
       <Later label={START_WORDS.later} onClick={flow.enter} />
     </Stage>
   );

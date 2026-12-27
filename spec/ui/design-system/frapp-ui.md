@@ -54,7 +54,7 @@ So the phone has two heights, controls side by side share one, and every control
 
 - **One left edge.**
   On the phone it is `screenInset`: the gutter, the `Header`'s name, a `SectionHeader`, a `Field`'s label and error, a hint line, and the border of every group, field, button, switch and bar.
-  A `Screen` adds no inset itself, so a button, a field or a plain line drawn straight in one stands in `AtInset` (`ui/edge.tsx`), and a group, a heading, an empty line or a failed card in there adds none of its own. Those four never go in a box that has the inset too, which sets them in twice (lint).
+  A `Screen` adds no inset itself, so a button, a field or a plain line drawn straight in one stands in `AtInset` (`packages/ui/src/edge`), and a group, a heading, an empty line or a failed card in there adds none of its own. Those four never go in a box that has the inset too, which sets them in twice (lint).
   A sheet's edge is 20 from the sheet's side, where its title and what is in it start; its search is in the bar's row at its foot.
   On web a pane's edge is `panePad`, and a `SectionHeader` starts on it with no inset of its own.
   A side pane's edge is its own `sidePanePad` (16), because at 364 wide its rows need the room; it fills and takes `panePad` again when a narrow window gives it the whole width. A `PaneHeader`, compact or not, starts its title on its pane's edge, and `PaneBody` and every body a pane draws itself start there too (`paneEdgeClass` and `usePaneEdge` in `ui/pane.tsx`). A `PaneBody` too narrow for its pane's own edge takes `tight`, the side pane's 16 (a bid vote's names in a narrow window). The one exception is a header folded tight (#7670), whose title starts 16 in to keep its letters ([#6769](https://github.com/frapplive/Frapp/issues/6769), 2026-12-16).
@@ -78,16 +78,16 @@ So the phone has two heights, controls side by side share one, and every control
   On the phone it reads any parent; on web only an element whose class lays a flex row, and never the gallery, which lays the sizes side by side on purpose.
   A `size` written as an expression is left to review.
   On the phone a control drawn under 44 still answers a touch across `touch` 44: it takes its reach from `touchReach` (`packages/ui/src/touch`), not a hand-written `hitSlop`, and `touch.spec.tsx` fails any control in the gallery that answers a touch across less than 44 up and down, or side to side where it is a narrow one. On web a control drawn under 44 takes `REACH_CLASS` (`packages/ui/src/focus`, beside `FOCUS_CLASS`): under a coarse pointer an invisible `::before` box centred on it answers across `touch` 44, so nothing moves or looks different (GitHub Primer's coarse-pointer target; Apple's 44 and Material's 48 minimums). `Button`, `IconButton`, `Segments`, the picker's pill, a chip (its toggle and a picked chip's X, which also answers across `controlSmall` 32 for a mouse), `Switch`, `Checkbox` and a field's own buttons take it. A row of small controls opens its gaps under a coarse pointer so no reach covers its neighbour: a wrapping row of chips takes `pointer-coarse:gap-x-2` and `pointer-coarse:gap-y-4.5` (the New message "To" line, active filters, invites, a form's Who, the weekday picker), and the quick reactions open to `gap-3`. A control whose words truncate keeps the clip off itself, on a span inside it or beside it, because `overflow: hidden` would cut its reach. `reach.spec.ts` fails any control in `apps/web/frapp/ui/` or `packages/ui` with neither the reach nor a 44 size, unless its list names it with a reason (a row's full-width target, the month grid's 36 days) (#6940; first on the chip's X, #6674).
-  One word names each height: every sized control on both apps takes its `size` from one vocabulary (`ControlSize` in each app's `frapp/ui/control-size.ts`), so the same word is the same height in every component ([#6825](https://github.com/frapplive/Frapp/issues/6825), 2026-12-06).
+  One word names each height: every sized control on both apps takes its `size` from one vocabulary (`ControlSize`, and the phone's two words of it, in `packages/ui/src/control-size`), so the same word is the same height in every component ([#6825](https://github.com/frapplive/Frapp/issues/6825), 2026-12-06).
   Each component takes only the words it draws, and its default is in bold.
-  On the phone the vocabulary is `small` and `large` alone (#8315), every component takes both, and every default is `large`:
+  On the phone the vocabulary is `small` and `large` alone (#8315), every component but `SearchField` takes both, and every default is `large`:
 
   | Word    | Token          | Height | Web                                                                                                                                                         | Phone                                                                                                                                            |
   | ------- | -------------- | ------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
   | `chip`  | `chip`         | 26     | `Picker`, `DateField`, `TimeField`                                                                                                                          | none                                                                                                                                             |
-  | `small` | `controlSmall` | 32     | `Button`, `IconButton`, `MoreMenu`, `ViewSwitch`, **`Choice`**; **`Picker`**, **`DateField`**, **`TimeField`**; `TextField`                                 | `Button`, `IconButton`, `MoreMenu`, `Choice`, `Picker`, `DateField`, `TimeField`, `TextField`, `SearchField`                                     |
+  | `small` | `controlSmall` | 32     | `Button`, `IconButton`, `MoreMenu`, `ViewSwitch`, **`Choice`**; **`Picker`**, **`DateField`**, **`TimeField`**; `TextField`                                 | `Button`, `IconButton`, `MoreMenu`, `Choice`, `Picker`, `DateField`, `TimeField`, `TextField`                                                    |
   | `base`  | `control`      | 36     | **`Button`**, **`IconButton`**, **`MoreMenu`**, **`ViewSwitch`**, `Choice`, `Tabs` (always); `Picker`, `DateField`, `TimeField`; `TextField`, `SearchField` | none                                                                                                                                             |
-  | `large` | `controlLarge` | 44     | **`TextField`**, **`SearchField`**                                                                                                                          | **`Button`**, **`IconButton`**, **`MoreMenu`**, **`Choice`**, **`Picker`**, **`DateField`**, **`TimeField`**, **`TextField`**, **`SearchField`** |
+  | `large` | `controlLarge` | 44     | **`TextField`**, **`SearchField`**; `Button`, `IconButton`                                                                                                  | **`Button`**, **`IconButton`**, **`MoreMenu`**, **`Choice`**, **`Picker`**, **`DateField`**, **`TimeField`**, **`TextField`**, **`SearchField`** |
 
   A `Chip` has no `size`: on web it is always `chip`, and on the phone a chip that only states something is `chip` and one that is a control is `small`. A `NumberField` sits in a row, so on the phone it is always `small`; on web it is `small` or `chip`. Both `alignment.spec.tsx` files pin this table.
 
@@ -167,11 +167,13 @@ At a phone's width (a header below 472 in a pane that fills) the title holds a f
 The small, muted, sentence-case title over a group, with its count and at most one action, drawn as a link in the chapter's colour.
 A link with nothing to do right now ("Mark all read" with nothing unread) stays where it is, greyed.
 A section that folds shows a chevron after its name.
-`quiet` is for the name of a shelf of rows (a channel category): in the grey a count has, so the rows with something new are what stands out.
+`size="label"` is for the name of a shelf of rows (a channel category): in the grey a count has, so the rows with something new are what stands out.
 
 ## Actions
 
 ### Button
+
+[`packages/ui/src/button`](../../../packages/ui/src/button), and a link drawn as one, `ButtonLink`. Left without a size it is 36 on web and 44 on the phone.
 
 - **Main** is the white button, and a surface has one. It names the thing: "Create event", never "Create".
 - **Quiet** is every other action, on the grey fill with no outline ([§ Three looks](#three-looks)).
@@ -192,7 +194,7 @@ A copy from a menu keeps its toast, since the menu closes on the press. `CopyBut
 
 ### IconButton
 
-A button that is only a symbol, for the symbols people already know.
+[`packages/ui/src/icon-button`](../../../packages/ui/src/icon-button). A button that is only a symbol, for the symbols people already know.
 It always has a label: the name a screen reader says and, on web, the word shown under the pointer.
 It is bare, with a fill only under the pointer or a press, except where it stands alone as Copy, Share or Close, or pairs with a worded quiet button: there it takes `surface="filled"`, a circle on the grey fill (#8315). On the phone `surface="glass"` is a round button over a drawn sky ([§ Three looks](#three-looks)).
 On web, `IconLink` is the same control as a link, for a symbol that saves a file: a photo viewer's Download, to the photo's signed URL (#6770). A task photo's Download is an `IconButton` instead, because its signed URL is served inline: it fetches the bytes and saves them (`tasks/task-photo-viewer.tsx`). The phone has no link form; its Save is the bar's main button (§ Viewer).
@@ -252,13 +254,13 @@ On web it shows under the pointer and on keyboard focus, and a control can also 
 
 ### Face
 
-Who or what a row is about.
+[`packages/ui/src/face`](../../../packages/ui/src/face), and several side by side, [`FaceStack`](../../../packages/ui/src/face-stack): who or what a row is about.
 A circle is a person; a rounded square is a thing or a place; a notice (a notification no person is behind) is a thing drawn round, as R10Bell's and R10Phones' `.fk` tiles are (#6672).
-A notification's row puts its kind on the person's face as a `badge` (R10Bell's `.kb2`): a small round at the lower right, outside the face's clip, ringed in the colour of the surface under it (`float` in web's bell panel, `pane` in a phone group); its fill is the `faceBadge` colour and its round is the `count` size, ring inside.
+A notification's row puts its kind on the person's face as a `badge` (R10Bell's `.kb2`): a small round at the lower right, outside the face's clip, ringed in what the face stands on (`pane`, or `float` in the bell's panel); its fill is the `faceBadge` colour and its round is the `count` size, ring inside.
 Which kind wears which mark or symbol is `notificationBadgeLook` and `notificationNoticeGlyph` in `@repo/hooks/notification-rows`, read by both apps.
 The badge is decorative: the row says the kind in words.
 The boards draw every tile neutral, so the legacy hues in `NOTIFICATION_TILE_HUE` are not drawn.
-It draws a photo, else the person's initials on their own tint, else a thing's symbol.
+It draws a photo, else the person's initials on their own tint, else a thing's symbol. A photo that is slow, or can't be read, has the initials or the symbol stand in for it.
 With neither a name nor a picture it draws the bare shape, never a made-up identity.
 At `tiny` (16, `faceTiny`), the size a reply's quote, sent or waiting in the composer, draws beside a name (#8205), it draws the photo or the tint without initials, which can't be read that small; the name beside it says who.
 A person who is not around is away (#6680): `away` takes the shared word (`awayWordFor`: Idle, Do Not Disturb, Invisible or Offline; Online and presence not yet loaded are not away).
@@ -663,18 +665,18 @@ On web an event's name, when, where and details change on its page, where they a
 
 ### Field
 
-`Field` gives a control its label and its error; `TextField`, `TextArea`, `SearchField`, `DateField` and `TimeField` are the controls.
+`Field` gives a control its label and its error (`packages/ui/src/field`); `TextField`, `TextArea`, `SearchField`, `DateField` and `TimeField` are the controls.
 
 - An error shows on leaving the field or on submit, never while typing.
-- A screen reader hears an error once, when it appears, on web and on both phones, and again with the control when it lands there ([#6682](https://github.com/frapplive/Frapp/issues/6682)). A date and a time take their `Field`'s label and error the same way, on both apps, and their pill wears the error's edge ([#6906](https://github.com/frapplive/Frapp/issues/6906)); on the phone the search field doesn't read its `Field` yet.
+- A screen reader hears an error once, when it appears, on web and on both phones, and again with the control when it lands there ([#6682](https://github.com/frapplive/Frapp/issues/6682)). A date and a time take their `Field`'s label and error the same way, on both apps, and their pill wears the error's edge ([#6906](https://github.com/frapplive/Frapp/issues/6906)).
 - No helper line under a control whose label already says it.
-- What is typed sits in the middle of its box, as a label beside it does. An iPhone sets a text field's words at the foot of a line taller than the face's own, where it centres a `Text`'s, so on the phone a field of one line takes its type from `entryText` (no line height there; the field centres its words in its own height) and a field of several lines keeps its line height and takes the room above and below its words from `useEntryPad`, which follows the phone's text size (`packages/theme/src/phone/index.ts`). This holds for every `TextInput` in the new tree, the kit's and a screen's own: `entry-text.spec.ts` reads each one's styles and fails on a one-line field that takes `text`, and on a file with a `multiline` field that never takes `useEntryPad`. Web centres a line's words itself. Paul, 2026-12-19: "Text is NOT ALIGNED in any of the text boxes across the entire app" ([#8297](https://github.com/frapplive/Frapp/issues/8297)).
-- A text field, a text area, the search field, a number field, a code's boxes, a bullet box and a box of chips (a To) are round and filled, on both apps: the controls' grey fill with no outline at rest, the chapter's colour (`accent-text`) on the edge while one is typed in, and `bad-edge` with an error (`apps/web/frapp/ui/filled-field.ts`, `apps/mobile/frapp/ui/field.tsx`). One line is a pill (`field`), several lines are a box (`control`), and a To, which grows a line at a time, holds the corner it opened with (`field-grows`). What is typed on paper is a line of the paper, with no box (`paper-field.tsx` on both apps; `apps/web/frapp/ui/in-place.tsx` on an event's page). Three things typed in are not fields and draw none: the composers (chat, Frapp Intelligence, a prospect's notes) keep their own box, a create form's name has no box, and Search (⌘K) is itself the box, with a hairline between what is typed and what it found. Changed 2026-12-22 by Paul, who picked "Round and filled on both" once the buttons beside them were; from 2026-12-16 (#8139) web's were a tint with a line under it, Material 3's.
+- What is typed sits in the middle of its box, as a label beside it does. An iPhone sets a text field's words at the foot of a line taller than the face's own, where it centres a `Text`'s, so on the phone a field of one line takes its type from `entryText` (no line height there; the field centres its words in its own height) and a field of several lines keeps its line height and takes the room above and below its words from `useEntryPad`, which follows the phone's text size (`packages/theme/src/phone/index.ts`). This holds for every `TextInput`: a shared field's look says `typed`, never `text`, for one line (`packages/ui/src/field-control/field-control.spec.tsx`), and `entry-text.spec.ts` reads the styles of each one a screen writes itself and fails on a one-line field that takes `text`, and on a file with a `multiline` field that never takes `useEntryPad`. Web centres a line's words itself. Paul, 2026-12-19: "Text is NOT ALIGNED in any of the text boxes across the entire app" ([#8297](https://github.com/frapplive/Frapp/issues/8297)).
+- A text field, a text area, the search field, a number field, a code's boxes, a bullet box and a box of chips (a To) are round and filled, on both apps: the controls' grey fill with no outline at rest, the chapter's colour (`accent-text`) on the edge while one is typed in, and `bad-edge` with an error (`packages/ui/src/field-control`). One line is a pill (`field`), several lines are a box (`control`), and a To, which grows a line at a time, holds the corner it opened with (`field-grows`). What is typed on paper is a line of the paper, with no box (`packages/ui/src/paper-field`; `apps/web/frapp/ui/in-place.tsx` on an event's page). Three things typed in are not fields and draw none: the composers (chat, Frapp Intelligence, a prospect's notes) keep their own box, a create form's name has no box, and Search (⌘K) is itself the box, with a hairline between what is typed and what it found. Changed 2026-12-22 by Paul, who picked "Round and filled on both" once the buttons beside them were; from 2026-12-16 (#8139) web's were a tint with a line under it, Material 3's.
 - A date or a time is picked, never typed into a native input, and reads in full words.
 
 ### NumberField
 
-A whole number typed in place, at the end of its row (`apps/web/frapp/ui/number-field.tsx`, `apps/mobile/frapp/ui/number-field.tsx`; [#7573](https://github.com/frapplive/Frapp/issues/7573)): a small right-aligned box at a picker pill's height, `small` (32) on the phone (no 26 control since #8315), with its unit after it in muted words. It replaced the full-width text field stacked under a label that every number in Settings was.
+A whole number typed in place, at the end of its row (`packages/ui/src/number-field`; [#7573](https://github.com/frapplive/Frapp/issues/7573)): a small right-aligned box at a picker pill's height, `small` (32) on the phone (no 26 control since #8315), with its unit after it in muted words. It replaced the full-width text field stacked under a label that every number in Settings was.
 
 - Digits only, up to `max`'s length, on the number pad on the phone. On web ↑ and ↓ step it within `min` and `max` (from empty, either lands on `min`); there is no native spinner.
 - Its name carries its unit ("Needs follow-up after (days)"), since the unit beside it is hidden from a screen reader. Inside a `Field` it takes the field's label and error, as the other controls do.
@@ -684,7 +686,7 @@ A whole number typed in place, at the end of its row (`apps/web/frapp/ui/number-
 
 ### CodeBoxes
 
-An emailed code typed one box a digit (`apps/web/frapp/ui/code-boxes.tsx`, `apps/mobile/frapp/ui/code-boxes.tsx`): the interest form's email check (R15Recruit) and every email code a sign-in asks for (`N-PhoneStates` 1, [#6564](https://github.com/frapplive/Frapp/issues/6564)).
+An emailed code typed one box a digit (`packages/ui/src/code-boxes`): the interest form's email check (R15Recruit) and every email code a sign-in asks for (`N-PhoneStates` 1, [#6564](https://github.com/frapplive/Frapp/issues/6564)).
 
 - The code fills from the phone's suggestion: `one-time-code` on web and iOS (`textContentType="oneTimeCode"`), `sms-otp` on Android. A paste anywhere fills from the first box, over any digits already there; six digits go at once (`typedCode`, `@repo/validation`). The field over the boxes is faint (`opacity.unseen`), never fully see-through: iOS lets nobody press or paste into a field it can't see ([#9084](https://github.com/frapplive/Frapp/issues/9084)).
 - Over the house (`OnHouseProvider`) its boxes, like every field there, are darker, so what is typed reads over the drawing.
@@ -700,12 +702,12 @@ An emailed code typed one box a digit (`apps/web/frapp/ui/code-boxes.tsx`, `apps
 
 ### Checkbox
 
-`Checkbox`, the boards' `.ck.sq`, first needed by the new tree's Terms page (#6447).
+[`packages/ui/src/checkbox`](../../../packages/ui/src/checkbox): `Checkbox`, one thing agreed to or picked, and `Radio`, one answer of several where only one is.
 
-- Its words are its label, and a link among them still opens.
-- Empty is a ring in `control-mark`; ticked is the main button's white with a dark tick, never the chapter's colour.
-- It is the browser's own checkbox drawn by hand, so a keyboard and a screen reader get it for free.
-- On the phone it is the same look on a pressable row, words and all.
+- Its words are its label, and a link among them still opens on web.
+- Empty is a ring in `control-mark`; ticked is the main button's white with a dark tick, never the chapter's colour, because a tick is an answer given and not a thing that is on.
+- On web it is the browser's own control drawn by hand, so a keyboard and a screen reader get it for free. On the phone the whole row takes the press, words and all.
+- One that can't change now has a faded mark, and its words stay as they are to read.
 
 ### Switch
 
@@ -737,7 +739,7 @@ A form dialog passes `changed`; a dialog that keeps its draft passes none and sh
 
 ### EmptyPlace
 
-A page, a list or a section with nothing in it yet: a picture of its own, one line, and the button that adds the first one (Paul, 2026-12-24, #9088).
+A page, a list or a section with nothing in it yet: a picture of its own, one line, and the button that adds the first one (Paul, 2026-12-24, #9088). It is [`packages/ui/src/empty-place`](../../../packages/ui/src/empty-place).
 
 - Its picture is a small night scene with the missing thing outlined in gold. The outline holds a + for someone who can add it, and pressing the picture does what the button does.
 - Someone who can't add gets the picture and the line, with no button and no +.
@@ -749,7 +751,7 @@ A page, a list or a section with nothing in it yet: a picture of its own, one li
 
 ### EmptyLine
 
-One muted line where the rows would be, with at most one link after it, for what a picture would make light of or crowd:
+[`packages/ui/src/empty-line`](../../../packages/ui/src/empty-line). One muted line where the rows would be, with at most one link after it, for what a picture would make light of or crowd:
 
 - something gone, off, offline, or not this person's to open;
 - a picker, a menu or a dialog with nothing to pick;
@@ -757,13 +759,13 @@ One muted line where the rows would be, with at most one link after it, for what
 
 ### ErrorCard
 
-The only state that is a card. A start that drags borrows it, without the symbol and with nothing to press ([`connection-state.md`](../resilience/connection-state.md#starting-on-a-bad-network)).
+[`packages/ui/src/error-card`](../../../packages/ui/src/error-card). The only state that is a card. A start that drags borrows it, without the symbol and with nothing to press ([`connection-state.md`](../resilience/connection-state.md#starting-on-a-bad-network)).
 It says what happened and what to do in plain words, with one way to try again.
 A part that failed to load never reads as empty.
 
 ### Skeleton
 
-Loading draws the shape of what is loading: the same groups and row heights.
+[`packages/ui/src/skeleton`](../../../packages/ui/src/skeleton). Loading draws the shape of what is loading: the same groups and row heights.
 It is still, with no shimmer, and nothing jumps when the content lands.
 
 ### Toast

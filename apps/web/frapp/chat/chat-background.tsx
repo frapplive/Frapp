@@ -15,7 +15,7 @@ import {
 } from "@repo/chat-core/chat-background-css";
 import { useChapterLetters } from "@repo/hooks/conversation-background";
 import { color } from "@repo/theme/tokens";
-import { usePrefersReducedMotion } from "../ui/reduced-motion";
+import { usePrefersReducedMotion } from "@repo/ui/web/reduced-motion";
 
 /**
  * The built-in paints in the new look: the shared ones, with Plain as this

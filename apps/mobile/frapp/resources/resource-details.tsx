@@ -8,7 +8,9 @@ import {
 } from "@repo/hooks";
 import { space } from "@repo/theme/phone";
 import { Sheet } from "../ui/sheet";
-import { EmptyLine, ErrorCard, Skeleton, SkeletonLine } from "../ui/states";
+import { EmptyLine } from "@repo/ui/phone/empty-line";
+import { ErrorCard } from "@repo/ui/phone/error-card";
+import { Skeleton, SkeletonLine } from "@repo/ui/phone/skeleton";
 import { FileFacts } from "./file-facts";
 
 /**

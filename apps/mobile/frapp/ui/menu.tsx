@@ -30,8 +30,8 @@ import {
   openBeside,
   opensOver,
 } from "./beside";
-import { IconButton } from "./button";
-import type { ControlSize } from "./control-size";
+import { IconButton } from "@repo/ui/phone/icon-button";
+import type { PhoneControlSize } from "@repo/ui/control-size";
 import { useGrow } from "./grow";
 import { Layer } from "@repo/ui/phone/layer";
 import {
@@ -291,7 +291,7 @@ type MoreMenuProps = {
   /** `glass` over a photo or the first screens, `paper` and `card` on a card. */
   surface?: "glass" | "plain" | "paper" | "card";
   /** `large` (44) on its own; `small` (32) at the end of a row. */
-  size?: ControlSize;
+  size?: PhoneControlSize;
   /**
    * The button's symbol: "..." unless the menu is a page's settings, whose
    * button is the gear (your Profile, Paul 2026-12-14: "That should be a

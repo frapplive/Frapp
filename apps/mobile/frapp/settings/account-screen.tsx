@@ -16,13 +16,14 @@ import { useAuthSession } from "@/lib/auth-session";
 import { useSignInMethodLinking } from "@/lib/settings/sign-in-link";
 import { getSupabaseClient } from "@/lib/supabase";
 import { color, space } from "@repo/theme/phone";
-import { BrandMark } from "../ui/brand-marks";
-import { Button } from "../ui/button";
+import { BrandMark } from "@repo/ui/phone/brand-mark";
+import { Button } from "@repo/ui/phone/button";
 import { Header } from "../ui/header";
 import { Group, Row } from "../ui/row";
 import { Screen } from "../ui/screen";
-import { SectionHeader } from "../ui/section-header";
-import { ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
+import { SectionHeader } from "@repo/ui/phone/section-header";
+import { ErrorCard } from "@repo/ui/phone/error-card";
+import { Skeleton, SkeletonRow } from "@repo/ui/phone/skeleton";
 import { StatusSymbol } from "@repo/ui/phone/word-mark";
 import { Symbol } from "@repo/ui/phone/symbol";
 import { errorToast } from "../ui/toast";
@@ -156,7 +157,7 @@ function SignInGroup() {
                   <Button
                     size="small"
                     label={SIGN_IN_LINK_COPY.link}
-                    accessibilityLabel={`${SIGN_IN_LINK_COPY.link} ${method.label}`}
+                    says={`${SIGN_IN_LINK_COPY.link} ${method.label}`}
                     pending={linking.busy !== null}
                     onPress={() => {
                       if (isLinkableSignInMethod(method.key)) {
@@ -174,7 +175,7 @@ function SignInGroup() {
                       <Button
                         size="small"
                         label={SIGN_IN_LINK_COPY.unlink}
-                        accessibilityLabel={`${SIGN_IN_LINK_COPY.unlink} ${method.label}`}
+                        says={`${SIGN_IN_LINK_COPY.unlink} ${method.label}`}
                         pending={linking.busy !== null}
                         onPress={() => void linking.confirmUnlink(method)}
                       />

@@ -7,7 +7,7 @@ import {
   SkeletonHeading,
   SkeletonRow,
   SkeletonTicket,
-} from "../ui/states";
+} from "@repo/ui/phone/skeleton";
 
 /** Resources while it loads: the last meeting, then files; a folder is files. */
 export function ResourcesBars({ folder = false }: { folder?: boolean }) {
@@ -16,12 +16,12 @@ export function ResourcesBars({ folder = false }: { folder?: boolean }) {
       <View style={styles.page}>
         {folder ? null : (
           <View style={styles.section}>
-            <SkeletonHeading over="section" />
+            <SkeletonHeading />
             <SkeletonTicket next />
           </View>
         )}
         <View style={styles.section}>
-          {folder ? null : <SkeletonHeading over="section" />}
+          {folder ? null : <SkeletonHeading />}
           <Group>
             {Array.from({ length: 5 }, (_, row) => (
               <SkeletonRow

@@ -1,0 +1,244 @@
+/* GENERATED from field.look.ts. Don't edit: npm run looks:write -w packages/ui */
+@layer components {
+  .ui-field-frame {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-field-frame {
+    gap: var(--fr-spacing-1_5);
+  }
+  .ui-field-label {
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-field-label {
+    font-size: var(--fr-text-meta);
+    line-height: var(--fr-text-meta--line-height);
+    letter-spacing: var(--fr-text-meta--letter-spacing);
+    font-weight: var(--fr-text-meta--font-weight);
+    color: var(--fr-color-text-muted);
+  }
+  .ui-field-label:where(.ui-field-label--on-house) {
+    color: var(--fr-color-text);
+  }
+  .ui-field-label:where(.ui-field-label--wrong-page) {
+    color: var(--fr-color-bad);
+  }
+  .ui-field-label:where(.ui-field-label--wrong-house) {
+    color: var(--fr-color-bad);
+  }
+  .ui-field-error {
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-field-error {
+    font-size: var(--fr-text-meta);
+    line-height: var(--fr-text-meta--line-height);
+    letter-spacing: var(--fr-text-meta--letter-spacing);
+    font-weight: var(--fr-text-meta--font-weight);
+    color: var(--fr-color-bad);
+  }
+  .ui-field-line {
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-field-line {
+    font-size: var(--fr-text-body);
+    line-height: var(--fr-text-body--line-height);
+    letter-spacing: var(--fr-text-body--letter-spacing);
+    font-weight: var(--fr-text-body--font-weight);
+    border-width: 1px;
+    border-color: var(--fr-color-clear);
+    background-color: var(--fr-color-fill-control);
+    height: var(--fr-spacing-control-large);
+    padding-block: var(--fr-spacing-0);
+    padding-left: var(--fr-spacing-control-inset);
+    border-radius: var(--fr-radius-field);
+    padding-right: var(--fr-spacing-control-inset);
+    color: var(--fr-color-text);
+  }
+  .ui-field-line:where(.ui-field-line--size-base) {
+    font-size: var(--fr-text-label);
+    line-height: var(--fr-text-label--line-height);
+    letter-spacing: var(--fr-text-label--letter-spacing);
+    font-weight: var(--fr-text-label--font-weight);
+    height: var(--fr-spacing-control);
+  }
+  .ui-field-line:where(.ui-field-line--size-small) {
+    font-size: var(--fr-text-label);
+    line-height: var(--fr-text-label--line-height);
+    letter-spacing: var(--fr-text-label--letter-spacing);
+    font-weight: var(--fr-text-label--font-weight);
+    height: var(--fr-spacing-control-small);
+  }
+  .ui-field-line:where(.ui-field-line--off-disabled) {
+    opacity: var(--fr-opacity-disabled);
+  }
+  .ui-field-line:where(.ui-field-line--on-house) {
+    font-size: var(--fr-text-body-large);
+    line-height: var(--fr-text-body-large--line-height);
+    letter-spacing: var(--fr-text-body-large--letter-spacing);
+    font-weight: var(--fr-text-body-large--font-weight);
+    border-color: var(--fr-color-control-edge);
+    background-color: var(--fr-color-on-house-field);
+  }
+  .ui-field-line:where(.ui-field-line--focus-typing:focus-within) {
+    border-color: var(--fr-color-accent-text);
+  }
+  .ui-field-line:where(.ui-field-line--wrong-page) {
+    border-color: var(--fr-color-bad-edge);
+  }
+  .ui-field-line:where(.ui-field-line--wrong-house) {
+    border-color: var(--fr-color-bad);
+  }
+  .ui-field-area {
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-field-area {
+    font-size: var(--fr-text-body);
+    line-height: var(--fr-text-body--line-height);
+    letter-spacing: var(--fr-text-body--letter-spacing);
+    font-weight: var(--fr-text-body--font-weight);
+    border-width: 1px;
+    border-color: var(--fr-color-clear);
+    background-color: var(--fr-color-fill-control);
+    min-height: var(--fr-spacing-field-area);
+    padding-left: var(--fr-spacing-control-inset);
+    padding-right: var(--fr-spacing-control-inset);
+    padding-top: var(--fr-spacing-2_5);
+    padding-bottom: var(--fr-spacing-2_5);
+    border-radius: var(--fr-radius-control);
+    color: var(--fr-color-text);
+  }
+  .ui-field-area:where(.ui-field-area--off-disabled) {
+    opacity: var(--fr-opacity-disabled);
+  }
+  .ui-field-area:where(.ui-field-area--on-house) {
+    font-size: var(--fr-text-body-large);
+    line-height: var(--fr-text-body-large--line-height);
+    letter-spacing: var(--fr-text-body-large--letter-spacing);
+    font-weight: var(--fr-text-body-large--font-weight);
+    border-color: var(--fr-color-control-edge);
+    background-color: var(--fr-color-on-house-field);
+    min-height: var(--fr-spacing-field-message);
+    max-height: var(--fr-spacing-field-area);
+    border-radius: var(--fr-radius-field-grows);
+  }
+  .ui-field-area:where(.ui-field-area--focus-typing:focus-within) {
+    border-color: var(--fr-color-accent-text);
+  }
+  .ui-field-area:where(.ui-field-area--wrong-page) {
+    border-color: var(--fr-color-bad-edge);
+  }
+  .ui-field-area:where(.ui-field-area--wrong-house) {
+    border-color: var(--fr-color-bad);
+  }
+  .ui-field-search {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-field-search {
+    border-width: 1px;
+    border-color: var(--fr-color-clear);
+    background-color: var(--fr-color-fill-control);
+    height: var(--fr-spacing-control-large);
+    padding-block: var(--fr-spacing-0);
+    padding-left: var(--fr-spacing-control-inset);
+    border-radius: var(--fr-radius-field);
+    flex-direction: row;
+    align-items: center;
+    gap: var(--fr-spacing-2_5);
+    padding-right: var(--fr-spacing-2);
+    color: var(--fr-color-text-faint);
+  }
+  .ui-field-search:where(.ui-field-search--size-base) {
+    height: var(--fr-spacing-control);
+  }
+  .ui-field-search:where(.ui-field-search--size-small) {
+    height: var(--fr-spacing-control-small);
+  }
+  .ui-field-search:where(.ui-field-search--holds-words) {
+    color: var(--fr-color-text-muted);
+  }
+  .ui-field-search:where(.ui-field-search--off-disabled) {
+    opacity: var(--fr-opacity-disabled);
+  }
+  .ui-field-search:where(.ui-field-search--on-house) {
+    border-color: var(--fr-color-control-edge);
+    background-color: var(--fr-color-on-house-field);
+  }
+  .ui-field-search:where(.ui-field-search--focus-typing:focus-within) {
+    border-color: var(--fr-color-accent-text);
+  }
+  .ui-field-search:where(.ui-field-search--wrong-page) {
+    border-color: var(--fr-color-bad-edge);
+  }
+  .ui-field-search:where(.ui-field-search--wrong-house) {
+    border-color: var(--fr-color-bad);
+  }
+  .ui-field-query {
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-field-query {
+    font-size: var(--fr-text-body);
+    line-height: var(--fr-text-body--line-height);
+    letter-spacing: var(--fr-text-body--letter-spacing);
+    font-weight: var(--fr-text-body--font-weight);
+    flex: 1 1 0%;
+    height: 100%;
+    padding-block: var(--fr-spacing-0);
+    color: var(--fr-color-text);
+  }
+  .ui-field-query:where(.ui-field-query--size-base) {
+    font-size: var(--fr-text-label);
+    line-height: var(--fr-text-label--line-height);
+    letter-spacing: var(--fr-text-label--letter-spacing);
+    font-weight: var(--fr-text-label--font-weight);
+  }
+  .ui-field-query:where(.ui-field-query--size-small) {
+    font-size: var(--fr-text-label);
+    line-height: var(--fr-text-label--line-height);
+    letter-spacing: var(--fr-text-label--letter-spacing);
+    font-weight: var(--fr-text-label--font-weight);
+  }
+  .ui-field-query:where(.ui-field-query--on-house) {
+    font-size: var(--fr-text-body-large);
+    line-height: var(--fr-text-body-large--line-height);
+    letter-spacing: var(--fr-text-body-large--letter-spacing);
+    font-weight: var(--fr-text-body-large--font-weight);
+  }
+  .ui-field-clear {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-field-clear {
+    width: var(--fr-spacing-7);
+    height: var(--fr-spacing-7);
+    align-items: center;
+    justify-content: center;
+    border-radius: var(--fr-radius-button);
+    color: var(--fr-color-text-muted);
+  }
+  @media (hover: hover) {
+    .ui-field-clear:where(.ui-field-clear--hover-control:hover:not(:disabled, [aria-disabled="true"])) {
+      background-color: var(--fr-color-fill-hover);
+      color: var(--fr-color-text);
+    }
+  }
+  .ui-field-clear:where(.ui-field-clear--press-control:active:not(:disabled, [aria-disabled="true"])) {
+    background-color: var(--fr-color-fill-active);
+  }
+}

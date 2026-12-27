@@ -1,8 +1,8 @@
 import { type Ref, useContext } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
-import { useGuardedBySwipe } from "@/lib/swipe-claim";
+import { useGuardedBySwipe } from "@repo/ui/phone/swipe-claim";
 import { color, opacity, radius, size, space } from "@repo/theme/phone";
-import { Glass } from "./glass";
+import { Glass } from "@repo/ui/phone/glass";
 import { MarkInHeader } from "./header-marks";
 import { Symbol, type SymbolName } from "@repo/ui/phone/symbol";
 
@@ -43,7 +43,7 @@ export function StatusMark({
   ref,
 }: StatusMarkProps) {
   // A flick that starts on the mark is a swipe, not a press, as on the
-  // header's other buttons (`lib/swipe-claim.ts`).
+  // header's other buttons (`packages/ui/src/swipe-claim`).
   const press = useGuardedBySwipe(onPress) ?? undefined;
   const inHeader = useContext(MarkInHeader);
   const face = (

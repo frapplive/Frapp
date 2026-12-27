@@ -14,7 +14,7 @@ import type { SlashSeed } from "@repo/chat-core/slash-step";
 import type { CreateKind } from "@repo/hooks/create-drafts";
 import { composerAnatomy } from "@repo/theme/tokens";
 import { COMPOSER_WORDS, CREATE_CARD_WORDS } from "@repo/validation";
-import { IconButton } from "../ui/icon-button";
+import { IconButton } from "@repo/ui/web/icon-button";
 import { Menu, type MenuEntry } from "../ui/menu";
 import { Symbol } from "@repo/ui/web/symbol";
 
@@ -79,14 +79,13 @@ export function useComposerPlusButton({
   if (model.plus === "gif") {
     return (
       <IconButton
+        symbol={composerAnatomy.glyph.plus}
         ref={button}
         label={COMPOSER_WORDS.sendGif}
         corner="flush"
         aria-expanded={pickingGif}
         onClick={() => onPickingGif(!pickingGif)}
-      >
-        <Symbol name={composerAnatomy.glyph.plus} />
-      </IconButton>
+      />
     );
   }
   if (model.plus !== "menu") return null;
@@ -136,9 +135,12 @@ export function useComposerPlusButton({
       label={COMPOSER_WORDS.add}
       entries={entries}
       trigger={
-        <IconButton label={COMPOSER_WORDS.add} quietLabel corner="flush">
-          <Symbol name={composerAnatomy.glyph.plus} />
-        </IconButton>
+        <IconButton
+          symbol={composerAnatomy.glyph.plus}
+          label={COMPOSER_WORDS.add}
+          quietLabel
+          corner="flush"
+        />
       }
     />
   );

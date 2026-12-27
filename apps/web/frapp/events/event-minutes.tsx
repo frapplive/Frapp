@@ -3,7 +3,7 @@
 import type { EventMinutes as EventMinutesData } from "@repo/hooks/event-minutes";
 import { MINUTES_PAGE_COPY } from "@repo/validation";
 import { StaleMinutes } from "../minutes/minutes-editor";
-import { ErrorCard } from "../ui/states";
+import { ErrorCard } from "@repo/ui/web/error-card";
 import { MinutesNotYet, type MinutesEvent } from "./minutes-not-yet";
 import {
   SuggestedTaskCard,

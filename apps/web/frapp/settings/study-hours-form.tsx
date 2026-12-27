@@ -15,17 +15,19 @@ import { localIsoDate } from "@repo/formatting";
 import { STUDY_REQUIREMENT_MINUTES_MAX } from "@repo/validation";
 import { usePaidWriteHold } from "../chat/chapter-modules";
 import { AboutMark } from "@repo/ui/web/word-mark";
-import { Button } from "../ui/button";
-import { Checkbox } from "../ui/checkbox";
+import { Button } from "@repo/ui/web/button";
+import { Checkbox } from "@repo/ui/web/checkbox";
 import { Chip } from "@repo/ui/web/chip";
 import { DateField } from "../ui/date-field";
 import { Dialog, DialogCancel } from "../ui/dialog";
-import { Face } from "../ui/face";
-import { SearchField } from "../ui/field";
-import { NumberField } from "../ui/number-field";
+import { Face } from "@repo/ui/web/face";
+import { SearchField } from "@repo/ui/web/field";
+import { NumberField } from "@repo/ui/web/number-field";
 import { Group } from "../ui/row";
 import { Choice } from "../ui/segments";
-import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
+import { EmptyLine } from "@repo/ui/web/empty-line";
+import { ErrorCard } from "@repo/ui/web/error-card";
+import { Skeleton, SkeletonRow } from "@repo/ui/web/skeleton";
 import { tellAs } from "../ui/toast";
 
 const tell = tellAs("study-hours-form: line");
@@ -66,15 +68,16 @@ export function StudyHoursForm({
         <>
           <DialogCancel disabled={form.saving} />
           <Button
+            label={
+              form.picking ? studyAddLabel(form.draft.userIds.size) : WORDS.save
+            }
             type="submit"
             form={id}
             variant="main"
             track="Save study hours"
             unmet={hold ?? form.unmet}
             pending={form.saving}
-          >
-            {form.picking ? studyAddLabel(form.draft.userIds.size) : WORDS.save}
-          </Button>
+          />
         </>
       }
     >
@@ -148,35 +151,38 @@ function Who({ form }: { form: Form }) {
       </div>
       <div className={PEOPLE_CLASS}>
         {found.length === 0 ? (
-          <EmptyLine>{WORDS.nobodyFound}</EmptyLine>
+          <EmptyLine line={WORDS.nobodyFound} />
         ) : (
           <Group role="group" aria-label={WORDS.formTitle}>
             {found.map((person) => (
-              <Checkbox
+              <div
                 key={person.userId}
-                boxAt="end"
-                track="Study hours pick: person"
-                checked={draft.userIds.has(person.userId)}
-                onCheckedChange={() => form.toggle(person.userId)}
-                className="fr:min-h-row-compact fr:border-t fr:border-line fr:px-control-inset fr:first:border-t-0"
+                className="fr:flex fr:min-h-row-compact fr:flex-col fr:justify-center fr:border-t fr:border-line fr:px-control-inset fr:first:border-t-0"
               >
-                <span className="fr:flex fr:items-center fr:gap-3 fr:py-1">
-                  <Face
-                    size="small"
-                    name={person.name}
-                    src={person.avatarUrl}
-                    tint={avatarTintFor(person.userId)}
-                  />
-                  <span className="fr:min-w-0 fr:flex-1 fr:truncate">
-                    {person.name}
-                  </span>
-                  {person.owes ? (
-                    <span className="fr:shrink-0 fr:text-meta fr:text-text-muted">
-                      {person.owes}
+                <Checkbox
+                  boxAt="end"
+                  track="Study hours pick: person"
+                  checked={draft.userIds.has(person.userId)}
+                  onCheckedChange={() => form.toggle(person.userId)}
+                >
+                  <span className="fr:flex fr:items-center fr:gap-3 fr:py-1">
+                    <Face
+                      size="small"
+                      name={person.name}
+                      src={person.avatarUrl}
+                      tint={avatarTintFor(person.userId)}
+                    />
+                    <span className="fr:min-w-0 fr:flex-1 fr:truncate">
+                      {person.name}
                     </span>
-                  ) : null}
-                </span>
-              </Checkbox>
+                    {person.owes ? (
+                      <span className="fr:shrink-0 fr:text-meta fr:text-text-muted">
+                        {person.owes}
+                      </span>
+                    ) : null}
+                  </span>
+                </Checkbox>
+              </div>
             ))}
           </Group>
         )}

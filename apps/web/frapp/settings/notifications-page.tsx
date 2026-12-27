@@ -35,18 +35,15 @@ import {
   type NotificationCategoryKey,
 } from "@repo/validation";
 import { useNetwork } from "@/lib/providers/network-provider";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/web/button";
 import { Picker, PickerPill } from "../ui/picker";
 import { Popover } from "../ui/popover";
 import { Group, Row } from "../ui/row";
-import { LinkButton, SectionHeader } from "../ui/section-header";
-import {
-  EmptyLine,
-  ErrorCard,
-  Skeleton,
-  SkeletonControl,
-  SkeletonRow,
-} from "../ui/states";
+import { SectionHeader } from "@repo/ui/web/section-header";
+import { LinkButton } from "@repo/ui/web/link-button";
+import { EmptyLine } from "@repo/ui/web/empty-line";
+import { ErrorCard } from "@repo/ui/web/error-card";
+import { Skeleton, SkeletonControl, SkeletonRow } from "@repo/ui/web/skeleton";
 import { Switch } from "@repo/ui/web/switch";
 import { Symbol } from "@repo/ui/web/symbol";
 import { TimeField } from "../ui/time-field";
@@ -192,7 +189,7 @@ function QuietHours() {
           trailing={
             !settings.data ? (
               <Skeleton label={NOTIFICATION_PAGE_WORDS.quietHours}>
-                <SkeletonControl size="small" className="fr:w-12" />
+                <SkeletonControl size="small" width="time" />
               </Skeleton>
             ) : (
               <Popover
@@ -244,15 +241,14 @@ function QuietHours() {
                             {`Times are in ${timeZoneCity(zoneInForce)} time. This browser is on ${timeZoneCity(browserZone)} time.`}
                           </p>
                           <Button
+                            label={`Use ${timeZoneCity(browserZone)} time`}
                             track="notifications-page: Use"
                             size="small"
                             disabled={update.isPending}
                             onClick={() =>
                               save({ quiet_hours_tz: browserZone })
                             }
-                          >
-                            {`Use ${timeZoneCity(browserZone)} time`}
-                          </Button>
+                          />
                         </div>
                       ) : null}
                     </>
@@ -305,7 +301,7 @@ function ChapterGroups({
   const refuseOffline = useRefuseOffline();
 
   if (!chapterId) {
-    return <EmptyLine>{NOTIFICATION_PAGE_WORDS.pickChapter}</EmptyLine>;
+    return <EmptyLine line={NOTIFICATION_PAGE_WORDS.pickChapter} />;
   }
 
   const categories = rowsToNotificationCategoryState(preferences.data);
@@ -371,7 +367,7 @@ function ChapterGroups({
             />
           ) : (
             <Skeleton label={row.label}>
-              <SkeletonControl size="switch" className="fr:w-control" />
+              <SkeletonControl size="switch" width="mark" />
             </Skeleton>
           )}
         </>
@@ -458,10 +454,11 @@ function ConversationsYouChanged({ onBack }: { onBack: () => void }) {
   return (
     <section className="fr:flex fr:flex-col fr:gap-1">
       <div className="fr:mb-2">
-        <LinkButton onClick={onBack} className="fr:inline-flex fr:items-center">
-          <Symbol name="back" size="small" />
-          {NOTIFICATION_PAGE_WORDS.back}
-        </LinkButton>
+        <LinkButton
+          label={NOTIFICATION_PAGE_WORDS.back}
+          symbol="back"
+          onClick={onBack}
+        />
       </div>
       <SectionHeader title={NOTIFICATION_PAGE_WORDS.conversations} />
       {failed ? (
@@ -477,7 +474,7 @@ function ConversationsYouChanged({ onBack }: { onBack: () => void }) {
           </Group>
         </Skeleton>
       ) : changed.length === 0 ? (
-        <EmptyLine>{NOTIFICATION_PAGE_WORDS.conversationsEmpty}</EmptyLine>
+        <EmptyLine line={NOTIFICATION_PAGE_WORDS.conversationsEmpty} />
       ) : (
         <Group>
           {changed.map((row) => (

@@ -7,7 +7,7 @@ import {
   useStartNow,
   type EventPage,
 } from "@repo/hooks/event-page";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/web/button";
 import { Dialog } from "../ui/dialog";
 import { errorToast } from "../ui/toast";
 
@@ -37,9 +37,11 @@ export function StartNow({ page }: { page: Ready }) {
 
   return (
     <>
-      <Button variant="main" onClick={() => setOpen(true)}>
-        {EVENT_PAGE_WORDS.startNow}
-      </Button>
+      <Button
+        label={EVENT_PAGE_WORDS.startNow}
+        variant="main"
+        onClick={() => setOpen(true)}
+      />
       <Dialog
         track="start-now: question"
         open={open}
@@ -52,19 +54,17 @@ export function StartNow({ page }: { page: Ready }) {
         actions={
           <>
             <Button
+              label={EVENT_PAGE_WORDS.startNowCancel}
               variant="quiet"
               disabled={save.pending}
               onClick={() => setOpen(false)}
-            >
-              {EVENT_PAGE_WORDS.startNowCancel}
-            </Button>
+            />
             <Button
+              label={EVENT_PAGE_WORDS.startNowConfirm}
               variant="main"
               pending={save.pending}
               onClick={() => void start()}
-            >
-              {EVENT_PAGE_WORDS.startNowConfirm}
-            </Button>
+            />
           </>
         }
       />

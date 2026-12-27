@@ -44,7 +44,15 @@ describe("the gallery", () => {
   it.each([
     [
       "Controls",
-      ["Glass", "Buttons", "Icon buttons", "Status symbols", "Faces", "Chips"],
+      [
+        "Glass",
+        "Buttons",
+        "Icon buttons",
+        "Status symbols",
+        "Faces",
+        "Checkboxes and radios",
+        "Chips",
+      ],
     ],
     [
       "Lists",

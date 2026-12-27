@@ -39,22 +39,25 @@ import {
 import { useNetwork } from "@/lib/providers/network-provider";
 import { SavedField } from "../settings/saved-field";
 import { AboutMark, StatusSymbol } from "@repo/ui/web/word-mark";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/web/button";
 import { EmojiText } from "@repo/ui/web/emoji";
-import { Face } from "../ui/face";
+import { Face } from "@repo/ui/web/face";
+import { FaceStack } from "@repo/ui/web/face-stack";
 import { cn } from "../ui/cn";
 import { Pane, paneEdgeClass } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
 import { Menu } from "../ui/menu";
 import { Picker, PickerPill } from "../ui/picker";
 import { Group, Row } from "../ui/row";
-import { LinkButton } from "../ui/section-header";
+import { LinkButton } from "@repo/ui/web/link-button";
 import {
   Skeleton,
   SkeletonControl,
   SkeletonFace,
+  SkeletonHeading,
   SkeletonWords,
-} from "../ui/states";
+} from "@repo/ui/web/skeleton";
+import { SectionHeader } from "@repo/ui/web/section-header";
 import { Switch } from "@repo/ui/web/switch";
 import { Symbol } from "@repo/ui/web/symbol";
 import { errorToast, dismissToast, toast } from "../ui/toast";
@@ -74,8 +77,6 @@ const FACES_SHOWN = 6;
 
 const SETTING_ROW_CLASS =
   "fr:flex fr:min-h-row fr:items-center fr:justify-between fr:gap-3 fr:border-t fr:border-line fr:px-4 fr:py-2 fr:first:border-t-0";
-const SECTION_CLASS =
-  "fr:m-0 fr:flex fr:items-baseline fr:gap-1.5 fr:text-label fr:font-semibold fr:text-text-muted";
 
 /**
  * A channel's details (R15Messages), from the three dots in its header, a
@@ -155,12 +156,11 @@ export function DetailsPane({
         <span className="fr:flex fr:flex-col fr:items-start fr:gap-1">
           <RolePills {...pills} />
           <LinkButton
+            label={CHANNEL_SETTINGS_COPY.letEveryonePost}
             size="meta"
             disabled={edit.busy}
             onClick={letEveryonePost}
-          >
-            {CHANNEL_SETTINGS_COPY.letEveryonePost}
-          </LinkButton>
+          />
         </span>
       ) : (
         <RolePills {...pills} />
@@ -288,7 +288,7 @@ export function DetailsPane({
             {canSetBackground ? <BackgroundRow channelId={channelId} /> : null}
           </Group>
 
-          <h2 className={SECTION_CLASS}>{SIDE_PANE_WORDS.theChannel}</h2>
+          <SectionHeader title={SIDE_PANE_WORDS.theChannel} />
           <Group role="group" aria-label={SIDE_PANE_WORDS.theChannel}>
             <dl className="fr:m-0">
               {access(details.see)}
@@ -297,10 +297,7 @@ export function DetailsPane({
                 {category.coming ? (
                   <Skeleton label={CHANNEL_EDIT_WORDS.categoryLoading}>
                     {editing ? (
-                      <SkeletonControl
-                        size="chip"
-                        className="fr:w-time-column"
-                      />
+                      <SkeletonControl size="chip" width="pill" />
                     ) : (
                       <SkeletonWords size="label" width="medium" />
                     )}
@@ -328,13 +325,12 @@ export function DetailsPane({
                     <StatusSymbol {...matching.status} />
                     {matching.match ? (
                       <LinkButton
+                        label={matching.match.label}
                         track="details-pane: match category label"
                         size="meta"
                         disabled={edit.busy}
                         onClick={matching.match.onMatch}
-                      >
-                        {matching.match.label}
-                      </LinkButton>
+                      />
                     ) : null}
                   </span>
                 </Fact>
@@ -351,45 +347,47 @@ export function DetailsPane({
               label={SIDE_PANE_WORDS.membersLoading}
               className="fr:flex fr:flex-col fr:gap-3"
             >
-              <SkeletonWords size="label" width="short" />
-              <span className="fr:flex fr:-space-x-1.5" aria-hidden="true">
-                {Array.from({ length: FACES_SHOWN }, (_, at) => (
-                  <SkeletonFace key={at} size="small" />
-                ))}
+              <SkeletonHeading />
+              <span aria-hidden="true">
+                <FaceStack>
+                  {Array.from({ length: FACES_SHOWN }, (_, at) => (
+                    <SkeletonFace key={at} size="small" />
+                  ))}
+                </FaceStack>
               </span>
             </Skeleton>
           ) : members.data ? (
             <>
-              <h2 className={SECTION_CLASS}>
-                {SIDE_PANE_WORDS.members}
-                <span className="fr:font-regular fr:text-text-faint">
-                  {people.length}
-                </span>
-              </h2>
+              <SectionHeader
+                title={SIDE_PANE_WORDS.members}
+                count={people.length}
+              />
               <div className="fr:flex fr:items-center fr:gap-3">
-                <span className="fr:flex fr:-space-x-1.5" aria-hidden="true">
-                  {people.slice(0, FACES_SHOWN).map((member) => (
-                    <Face
-                      key={member.user_id}
-                      name={memberLabel(byId[member.user_id], member.user_id)}
-                      src={avatarFor(member.user_id)}
-                      tint={avatarTintFor(member.user_id)}
-                      size="small"
-                    />
-                  ))}
+                <span aria-hidden="true">
+                  <FaceStack>
+                    {people.slice(0, FACES_SHOWN).map((member) => (
+                      <Face
+                        key={member.user_id}
+                        name={memberLabel(byId[member.user_id], member.user_id)}
+                        src={avatarFor(member.user_id)}
+                        tint={avatarTintFor(member.user_id)}
+                        size="small"
+                      />
+                    ))}
+                  </FaceStack>
                 </span>
                 {people.length > FACES_SHOWN ? (
                   <span className="fr:text-meta fr:text-text-muted">
                     {SIDE_PANE_WORDS.andMore(people.length - FACES_SHOWN)}
                   </span>
                 ) : null}
-                <LinkButton
-                  size="meta"
-                  onClick={onSeeMembers}
-                  className="fr:ml-auto"
-                >
-                  {SIDE_PANE_WORDS.seeAll}
-                </LinkButton>
+                <div className="fr:flex fr:ml-auto">
+                  <LinkButton
+                    label={SIDE_PANE_WORDS.seeAll}
+                    size="meta"
+                    onClick={onSeeMembers}
+                  />
+                </div>
               </div>
             </>
           ) : null}
@@ -428,7 +426,7 @@ function ChannelSettingsGroup({
   const { level, album } = useChannelDetailsSettings(channel, edit, SAY);
   return (
     <>
-      <h2 className={SECTION_CLASS}>{CHANNEL_EDIT_WORDS.settings}</h2>
+      <SectionHeader title={CHANNEL_EDIT_WORDS.settings} />
       <Group role="group" aria-label={CHANNEL_EDIT_WORDS.settings}>
         <SettingRow
           title={CHANNEL_EDIT_WORDS.defaultNotifications}
@@ -474,7 +472,7 @@ function ChannelSettingsGroup({
             about={album.about ?? undefined}
           >
             {album.coming ? (
-              <SkeletonControl size="chip" className="fr:w-control" />
+              <SkeletonControl size="chip" width="mark" />
             ) : (
               <Switch
                 label={CHANNEL_EDIT_WORDS.keepPhotoAlbum}
@@ -579,7 +577,7 @@ function BackgroundRow({ channelId }: { channelId: string }) {
     <>
       <SettingRow title={CHANNEL_LOOK_WORDS.background}>
         {coming ? (
-          <SkeletonControl size="chip" className="fr:w-time-column" />
+          <SkeletonControl size="chip" width="pill" />
         ) : (
           <Picker<string>
             size="chip"
@@ -599,13 +597,12 @@ function BackgroundRow({ channelId }: { channelId: string }) {
       {picker.value === "photo" ? (
         <SettingRow title={CHAPTER_PROFILE_WORDS.photo}>
           <Button
+            label={CHAPTER_PROFILE_WORDS.replacePhoto}
             size="small"
             pending={set.isPending}
             disabled={isOffline}
             onClick={replacePhoto}
-          >
-            {CHAPTER_PROFILE_WORDS.replacePhoto}
-          </Button>
+          />
         </SettingRow>
       ) : null}
     </>

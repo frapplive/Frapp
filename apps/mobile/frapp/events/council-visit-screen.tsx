@@ -34,15 +34,18 @@ import { EventHead, Headline } from "../council/event-rows";
 import { MemberMark } from "../council/recruitment-rows";
 import { color, radius, size, space, text } from "@repo/theme/phone";
 import { Beside, openBeside, type Box } from "../ui/beside";
-import { Button, IconButton } from "../ui/button";
-import { Face } from "../ui/face";
+import { Button } from "@repo/ui/phone/button";
+import { IconButton } from "@repo/ui/phone/icon-button";
+import { Face } from "@repo/ui/phone/face";
 import { useFailureToast } from "../ui/failure-toast";
 import { Header } from "../ui/header";
 import { RecordBars } from "../ui/record-bars";
 import { Group, Row } from "../ui/row";
 import { Screen } from "../ui/screen";
-import { LinkButton, SectionHeader } from "../ui/section-header";
-import { EmptyLine, ErrorCard } from "../ui/states";
+import { SectionHeader } from "@repo/ui/phone/section-header";
+import { LinkButton } from "@repo/ui/phone/link-button";
+import { EmptyLine } from "@repo/ui/phone/empty-line";
+import { ErrorCard } from "@repo/ui/phone/error-card";
 import { tellAs } from "../ui/toast";
 
 type Actions = ReturnType<typeof useCouncilVisitActions>;
@@ -373,7 +376,7 @@ function RoleRow({
             <Button
               size="small"
               label={first ? WORDS.change : WORDS.choose}
-              accessibilityLabel={label}
+              says={label}
               track="council visit: choose role"
               pending={pending}
               onPress={() => openBeside(row.current, setAt)}

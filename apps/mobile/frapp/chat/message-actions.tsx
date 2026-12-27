@@ -69,7 +69,7 @@ import { DELETE_MESSAGE_FAILED_TITLE } from "@/lib/chat/confirm-delete-message";
 import { webAppOrigin } from "@/lib/onboarding/chapter-wizard/invite-link";
 import { CAMERA_ROLL_NAME, canSavePhotos, savePhotos } from "@/lib/save-photos";
 import { offerPhotosSettings, tellSave } from "@/lib/use-save-photos";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/phone/button";
 import { copyText as copyToClipboard } from "../ui/copy";
 import { copyImage } from "../ui/copy-image";
 import { Dialog } from "../ui/dialog";

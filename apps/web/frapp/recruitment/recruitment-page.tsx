@@ -1,6 +1,6 @@
 "use client";
 
-import { EmptyPlace, NothingFound } from "../ui/empty-place";
+import { EmptyPlace, NothingFound } from "@repo/ui/web/empty-place";
 import { RecordBars } from "../ui/record-bars";
 import { RecruitmentBars } from "./recruitment-bars";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -59,12 +59,13 @@ import {
 import { useWindowForm } from "../shell/use-window-form";
 import { ActiveFilterChips, FilterRowsBody } from "../ui/active-filter-chips";
 import { ReadOnlyRow } from "../shell/read-only-row";
-import { SearchField } from "../ui/field";
+import { SearchField } from "@repo/ui/web/field";
 import { FilterButton, NewButton, PaneHeader } from "../ui/pane-header";
-import { LinkButton } from "../ui/section-header";
+import { LinkButton } from "@repo/ui/web/link-button";
 import { Pane, PaneBody } from "../ui/pane";
 import { ViewSwitch } from "../ui/segments";
-import { EmptyLine, ErrorCard } from "../ui/states";
+import { EmptyLine } from "@repo/ui/web/empty-line";
+import { ErrorCard } from "@repo/ui/web/error-card";
 import { BidVotePage } from "./bid-vote-page";
 import { BidVoteBanner, BidVoteLink } from "./bid-vote-start";
 import { Board } from "./board";
@@ -249,9 +250,9 @@ function Pipeline() {
   } else if (!ready) {
     body = <RecruitmentBars list={view === "list"} />;
   } else if (!moduleOn) {
-    body = <EmptyLine>{RUSH_BOARD_WORDS.off(term)}</EmptyLine>;
+    body = <EmptyLine line={RUSH_BOARD_WORDS.off(term)} />;
   } else if (!access.view) {
-    body = <EmptyLine>{RUSH_BOARD_WORDS.cantSee(term)}</EmptyLine>;
+    body = <EmptyLine line={RUSH_BOARD_WORDS.cantSee(term)} />;
   } else if (!data) {
     body = pipeline.isError ? (
       <ErrorCard
@@ -380,7 +381,7 @@ function Pipeline() {
           />
           <PaneBody>
             {gone ? (
-              <EmptyLine>{RUSH_BOARD_WORDS.gone}</EmptyLine>
+              <EmptyLine line={RUSH_BOARD_WORDS.gone} />
             ) : (
               <RecordBars label={RUSH_BOARD_WORDS.loading} />
             )}
@@ -508,11 +509,9 @@ function Pipeline() {
           {toolsInBody && search ? (
             // The body scrolls, so the first row keeps room for a focus ring.
             <div className="fr:flex fr:items-center fr:gap-2.5 fr:pt-1">
-              <SearchField
-                size="base"
-                {...search}
-                className="fr:min-w-0 fr:flex-1"
-              />
+              <div className="fr:min-w-0 fr:flex-1">
+                <SearchField size="base" {...search} />
+              </div>
               {filter}
             </div>
           ) : null}
@@ -562,19 +561,17 @@ function Pipeline() {
                   ) : shown.length === 0 ? (
                     // Everyone joined or is closed: the list holds the open ones.
                     <EmptyLine
+                      line={RUSH_BOARD_WORDS.noneOpen}
                       action={
                         counts.closed > 0 ? (
                           <LinkButton
+                            label={RUSH_BOARD_WORDS.seeClosed(counts.closed)}
                             track="recruitment-page: see closed"
                             onClick={() => showOnList(RUSH_CLOSED_STAGES)}
-                          >
-                            {RUSH_BOARD_WORDS.seeClosed(counts.closed)}
-                          </LinkButton>
+                          />
                         ) : undefined
                       }
-                    >
-                      {RUSH_BOARD_WORDS.noneOpen}
-                    </EmptyLine>
+                    />
                   ) : (
                     <ProspectList
                       stages={data.stages}

@@ -1,6 +1,7 @@
 import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { color, radius, size, space, text } from "@repo/theme/phone";
-import { Button, IconButton } from "../ui/button";
+import { Button } from "@repo/ui/phone/button";
+import { IconButton } from "@repo/ui/phone/icon-button";
 
 /**
  * How tall the list stands before it scrolls, so the bubble stays small: a
@@ -77,7 +78,7 @@ export function LeftOutList({
               track={`${track}: add`}
               size="small"
               label={words.add}
-              accessibilityLabel={words.addNamed(each.name)}
+              says={words.addNamed(each.name)}
               onPress={() => onChange(each.id, true)}
             />
           )}

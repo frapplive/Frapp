@@ -9,7 +9,7 @@ import {
   SkeletonHeading,
   SkeletonRow,
   SkeletonWords,
-} from "../ui/states";
+} from "@repo/ui/web/skeleton";
 
 const NAMES = ["medium", "short", "medium", "long", "short", "medium"] as const;
 
@@ -41,9 +41,9 @@ export function DirectoryBars({
               <div key={at} className="fr:p-2">
                 <div className="fr:flex fr:w-person fr:flex-col fr:items-center fr:gap-1.5">
                   <SkeletonFace size="strip" />
-                  <div>
-                    <SkeletonWords size="label" width="short" />
-                    <SkeletonWords size="meta" width="short" />
+                  <div className="fr:self-stretch">
+                    <SkeletonWords size="label" width="medium" centered />
+                    <SkeletonWords size="meta" width="short" centered />
                   </div>
                 </div>
               </div>
@@ -70,7 +70,7 @@ export function DirectoryBars({
 export function DirectoryPageBars() {
   return (
     <>
-      <SkeletonControl className="fr:w-full" />
+      <SkeletonControl size="base" />
       <DirectoryBars wide led />
     </>
   );

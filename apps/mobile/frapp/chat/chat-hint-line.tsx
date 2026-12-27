@@ -15,7 +15,7 @@ import { CHAT_HINT_COPY } from "@repo/validation";
 import { AskAnswerCards } from "../ask/ask-card";
 import { eventPath } from "../shell/places";
 import { color, space, text } from "@repo/theme/phone";
-import { IconButton } from "../ui/button";
+import { IconButton } from "@repo/ui/phone/icon-button";
 import { Symbol } from "@repo/ui/phone/symbol";
 
 /**

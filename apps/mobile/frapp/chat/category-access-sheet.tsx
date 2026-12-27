@@ -9,12 +9,12 @@ import type { ChannelAccessQuestion } from "@repo/hooks/channel-access";
 import { space } from "@repo/theme/phone";
 import { Group } from "../ui/row";
 import { Sheet } from "../ui/sheet";
+import { ErrorCard } from "@repo/ui/phone/error-card";
 import {
-  ErrorCard,
   Skeleton,
   SkeletonControl,
   SkeletonLine,
-} from "../ui/states";
+} from "@repo/ui/phone/skeleton";
 import { tellNoticeAs } from "../ui/toast";
 import { RolePills } from "./role-pills";
 import { Fact } from "./fact";
@@ -63,7 +63,7 @@ function CategoryAccess({ category }: { category: ChapterCategoryRow }) {
         <Group>
           {[WORDS.whoCanSee, WORDS.whoCanPost, WORDS.following].map((label) => (
             <Fact key={label} label={label}>
-              <SkeletonControl size="chip" />
+              <SkeletonControl size="chip" width="pill" />
             </Fact>
           ))}
         </Group>

@@ -16,7 +16,7 @@ import { CHAT_HINT_COPY, eventWebHref } from "@repo/validation";
 import { AskAnswerCards } from "../ask/ask-card";
 import { cn } from "../ui/cn";
 import { FOCUS_CLASS } from "@repo/ui/web/focus";
-import { IconButton } from "../ui/icon-button";
+import { IconButton } from "@repo/ui/web/icon-button";
 import { Symbol } from "@repo/ui/web/symbol";
 
 /**
@@ -118,12 +118,11 @@ function HintLine({
         </Link>
       )}
       <IconButton
+        symbol="close"
         size="small"
         label={CHAT_HINT_COPY.dismiss}
         onClick={() => dismiss(messageId)}
-      >
-        <Symbol name="close" />
-      </IconButton>
+      />
     </div>
   );
 }

@@ -9,7 +9,7 @@ import { directoryRowNote } from "@repo/hooks/directory-views";
 import { opacity, space } from "@repo/theme/phone";
 import { Person } from "@repo/ui/phone/person";
 import { firstNameOf } from "@repo/validation";
-import { Face } from "../ui/face";
+import { Face } from "@repo/ui/phone/face";
 import { type MenuEntry, useThingMenu } from "../ui/menu";
 import { pressTag } from "@repo/ui/phone/press-name";
 import { StatusGlyph } from "@repo/ui/phone/status";

@@ -27,9 +27,9 @@ import { useNetwork } from "@/lib/providers/network-provider";
 import { CouncilAnswerDialog } from "../council/council-answer-dialog";
 import { CouncilAskDialog } from "../council/council-ask-dialog";
 import { ReadNotices } from "../shell/read-notices";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/web/button";
 import { Dialog } from "../ui/dialog";
-import { IconButton } from "../ui/icon-button";
+import { IconButton } from "@repo/ui/web/icon-button";
 import { ViewOnly } from "@repo/ui/web/locked";
 import {
   OPTION_EMPTY_CLASS,
@@ -39,9 +39,10 @@ import {
 } from "../ui/picker";
 import { Popover } from "../ui/popover";
 import { Group, Row } from "../ui/row";
-import { SectionHeader } from "../ui/section-header";
-import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
-import { Symbol } from "@repo/ui/web/symbol";
+import { SectionHeader } from "@repo/ui/web/section-header";
+import { EmptyLine } from "@repo/ui/web/empty-line";
+import { ErrorCard } from "@repo/ui/web/error-card";
+import { Skeleton, SkeletonRow } from "@repo/ui/web/skeleton";
 import { tellAs, tellNoticeAs } from "../ui/toast";
 import { CouncilMatches } from "./council-matches";
 
@@ -105,6 +106,7 @@ export function SchoolAndCouncil() {
         <SectionHeader title={COPY.school} action={readOnly} />
         {schools.length === 0 ? (
           <EmptyLine
+            line={COPY.noSchool}
             action={
               manages ? (
                 <SchoolPicker
@@ -114,9 +116,7 @@ export function SchoolAndCouncil() {
                 />
               ) : undefined
             }
-          >
-            {COPY.noSchool}
-          </EmptyLine>
+          />
         ) : (
           <Group>
             {schools.map((link) => {
@@ -127,27 +127,26 @@ export function SchoolAndCouncil() {
                 trailing = (
                   <span className="fr:flex fr:items-center fr:gap-1">
                     <Button
+                      label={COPY.confirm}
                       size="small"
                       variant="main"
                       pending={busy}
                       unmet={isOffline ? OFFLINE_WORD : null}
                       onClick={() => page.confirmSchool(link.link_id)}
-                    >
-                      {COPY.confirm}
-                    </Button>
+                    />
                     <Button
+                      label={COPY.notOurSchool}
                       size="small"
                       disabled={busy}
                       unmet={isOffline ? OFFLINE_WORD : null}
                       onClick={() => page.notOurSchool(link.link_id)}
-                    >
-                      {COPY.notOurSchool}
-                    </Button>
+                    />
                   </span>
                 );
               } else if (manages) {
                 trailing = (
                   <IconButton
+                    symbol="close"
                     size="small"
                     label={`${COPY.leaveSchool}: ${link.school.name}`}
                     word={COPY.leaveSchool}
@@ -159,9 +158,7 @@ export function SchoolAndCouncil() {
                         name: link.school.name,
                       })
                     }
-                  >
-                    <Symbol name="close" />
-                  </IconButton>
+                  />
                 );
               }
               return (
@@ -180,9 +177,9 @@ export function SchoolAndCouncil() {
       <section className="fr:flex fr:flex-col fr:gap-1">
         <SectionHeader title={COPY.councils} action={readOnly} />
         {!activeSchool ? (
-          <EmptyLine>{COPY.confirmSchoolFirst}</EmptyLine>
+          <EmptyLine line={COPY.confirmSchoolFirst} />
         ) : councils.length === 0 ? (
-          <EmptyLine>{COPY.noCouncils}</EmptyLine>
+          <EmptyLine line={COPY.noCouncils} />
         ) : (
           <Group>
             {councils.map((row) => (
@@ -223,16 +220,16 @@ export function SchoolAndCouncil() {
         line={asked?.line}
         actions={
           <>
-            <Button onClick={() => page.ask(null)}>
-              {CONTROL_WORDS.cancel}
-            </Button>
             <Button
+              label={CONTROL_WORDS.cancel}
+              onClick={() => page.ask(null)}
+            />
+            <Button
+              label={asked?.confirm ?? ""}
               track="chapter-profile-affiliations: confirm"
               variant="danger"
               onClick={page.confirm}
-            >
-              {asked?.confirm ?? ""}
-            </Button>
+            />
           </>
         }
       />
@@ -273,51 +270,47 @@ function CouncilRow({
   if (manages && step === "ask") {
     trailing = (
       <Button
+        label={COPY.askToJoin}
         size="small"
         pending={busy}
         unmet={unmet}
-        aria-label={`${COPY.askToJoin}: ${name}`}
+        says={`${COPY.askToJoin}: ${name}`}
         onClick={onAsk}
-      >
-        {COPY.askToJoin}
-      </Button>
+      />
     );
   } else if (answers && step === "cancel") {
     trailing = (
       <Button
+        label={COPY.cancelRequest}
         size="small"
         pending={busy}
         unmet={unmet}
-        aria-label={`${COPY.cancelRequest}: ${name}`}
+        says={`${COPY.cancelRequest}: ${name}`}
         onClick={onCancel}
-      >
-        {COPY.cancelRequest}
-      </Button>
+      />
     );
   } else if (answers && step === "answer") {
     trailing = (
       <Button
+        label={COPY.answerInvite}
         size="small"
         variant="main"
         pending={busy}
         unmet={unmet}
-        aria-label={`${COPY.answerInvite}: ${name}`}
+        says={`${COPY.answerInvite}: ${name}`}
         onClick={onAnswer}
-      >
-        {COPY.answerInvite}
-      </Button>
+      />
     );
   } else if (answers && step === "leave") {
     trailing = (
       <IconButton
+        symbol="leave"
         size="small"
         label={`${COPY.leave}: ${name}`}
         word={COPY.leave}
         disabled={busy || isOffline}
         onClick={onLeave}
-      >
-        <Symbol name="leave" />
-      </IconButton>
+      />
     );
   }
   return (
@@ -368,9 +361,12 @@ function SchoolPicker({
       label={COPY.pickSchool}
       className="fr:min-w-menu"
       trigger={
-        <Button size="small" pending={busy} disabled={disabled}>
-          {COPY.pickSchool}
-        </Button>
+        <Button
+          label={COPY.pickSchool}
+          size="small"
+          pending={busy}
+          disabled={disabled}
+        />
       }
     >
       <Command

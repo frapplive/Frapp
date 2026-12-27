@@ -7,11 +7,14 @@ import {
   type EventPage,
 } from "@repo/hooks/event-page";
 import { useEventPeopleList } from "@repo/hooks/event-people-view";
-import { Face } from "../ui/face";
+import { Face } from "@repo/ui/web/face";
 import { Group, Row } from "../ui/row";
-import { LinkButton, SectionHeader } from "../ui/section-header";
+import { SectionHeader } from "@repo/ui/web/section-header";
+import { LinkButton } from "@repo/ui/web/link-button";
 import { Choice } from "../ui/segments";
-import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
+import { EmptyLine } from "@repo/ui/web/empty-line";
+import { ErrorCard } from "@repo/ui/web/error-card";
+import { Skeleton, SkeletonRow } from "@repo/ui/web/skeleton";
 import { StatusSymbol } from "@repo/ui/web/word-mark";
 
 type Ready = Extract<EventPage, { status: "ready" }>;
@@ -46,24 +49,22 @@ export function EventPeople({ page }: { page: Ready }) {
 
   return (
     <section className="fr:flex fr:flex-col fr:gap-2">
-      <SectionHeader
-        title={list.title}
-        count={list.count}
-        // The switch goes under the title where the pane is narrow.
-        className={list.roster ? "fr:flex-wrap" : undefined}
-        action={
-          list.roster ? (
+      {/* The switch goes under the title where the pane is narrow. */}
+      <div className="fr:flex fr:flex-wrap fr:items-center fr:gap-x-2">
+        <SectionHeader title={list.title} count={list.count} />
+        {list.roster ? (
+          <div className="fr:ml-auto">
             <Choice
               label={EVENT_PAGE_WORDS.peopleViews}
               options={list.options}
               value={list.filter}
               onChange={list.choose}
             />
-          ) : undefined
-        }
-      />
+          </div>
+        ) : null}
+      </div>
       {list.shown.length === 0 ? (
-        <EmptyLine>{list.emptyLine}</EmptyLine>
+        <EmptyLine line={list.emptyLine} />
       ) : (
         <Group>
           {list.visible.map((person) => {
@@ -94,11 +95,10 @@ export function EventPeople({ page }: { page: Ready }) {
           {list.moreLabel ? (
             <div className="fr:border-t fr:border-line fr:px-control-inset fr:py-3">
               <LinkButton
+                label={list.moreLabel}
                 track="event-people: more label"
                 onClick={list.toggleMore}
-              >
-                {list.moreLabel}
-              </LinkButton>
+              />
             </div>
           ) : null}
         </Group>

@@ -27,10 +27,10 @@ import {
   space,
   text,
 } from "@repo/theme/phone";
-import { IconButton } from "./button";
+import { IconButton } from "@repo/ui/phone/icon-button";
 import { Layer } from "@repo/ui/phone/layer";
 import { useUi } from "@repo/ui/phone/around";
-import { LinkButton } from "./section-header";
+import { LinkButton } from "@repo/ui/phone/link-button";
 import { Symbol } from "@repo/ui/phone/symbol";
 
 /**

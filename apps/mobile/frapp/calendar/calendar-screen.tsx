@@ -26,7 +26,7 @@ import { useShellNav } from "../shell/use-shell-nav";
 import { TaskMenuHost } from "../tasks/task-menu";
 import { Header } from "../ui/header";
 import { Screen } from "../ui/screen";
-import { ErrorCard } from "../ui/states";
+import { ErrorCard } from "@repo/ui/phone/error-card";
 import { DayBars } from "./calendar-bars";
 import { CalendarDays, WaitingOnYou } from "./calendar-days";
 import { ShownMenu } from "./shown-menu";

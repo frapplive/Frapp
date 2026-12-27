@@ -27,22 +27,23 @@ import {
 } from "@repo/hooks/take-attendance-view";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef } from "react";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/web/button";
 import { cn } from "../ui/cn";
-import { Face } from "../ui/face";
-import { SearchField } from "../ui/field";
+import { Face } from "@repo/ui/web/face";
+import { SearchField } from "@repo/ui/web/field";
 import { Menu, type MenuEntry } from "../ui/menu";
 import { Group, Row } from "../ui/row";
-import { LinkButton, SectionHeader } from "../ui/section-header";
+import { SectionHeader } from "@repo/ui/web/section-header";
+import { LinkButton } from "@repo/ui/web/link-button";
 import { Choice } from "../ui/segments";
+import { EmptyLine } from "@repo/ui/web/empty-line";
+import { ErrorCard } from "@repo/ui/web/error-card";
 import {
-  EmptyLine,
-  ErrorCard,
   Skeleton,
   SkeletonControl,
   SkeletonRow,
   SkeletonWords,
-} from "../ui/states";
+} from "@repo/ui/web/skeleton";
 import { Symbol } from "@repo/ui/web/symbol";
 import { tellAs } from "../ui/toast";
 
@@ -83,9 +84,9 @@ function TakeAttendanceBody({ page }: { page: TakeAttendancePage }) {
         <Skeleton label={TAKE_ATTENDANCE_WORDS.loading}>
           <div className="fr:flex fr:flex-col fr:gap-4">
             <SkeletonWords size="label" width="medium" />
-            <SkeletonControl className="fr:w-full" />
+            <SkeletonControl size="base" />
             <div className="fr:flex fr:flex-col fr:gap-2">
-              <SkeletonControl size="small" className="fr:w-1/2" />
+              <SkeletonControl size="small" width="half" />
               <Group>
                 <SkeletonRow />
                 <SkeletonRow width="short" />
@@ -99,9 +100,9 @@ function TakeAttendanceBody({ page }: { page: TakeAttendancePage }) {
         </Skeleton>
       );
     case "gone":
-      return <EmptyLine>{EVENT_PAGE_WORDS.gone}</EmptyLine>;
+      return <EmptyLine line={EVENT_PAGE_WORDS.gone} />;
     case "closed":
-      return <EmptyLine>{TAKE_ATTENDANCE_WORDS.closed[page.reason]}</EmptyLine>;
+      return <EmptyLine line={TAKE_ATTENDANCE_WORDS.closed[page.reason]} />;
     case "error":
       return (
         <ErrorCard
@@ -137,7 +138,7 @@ function RollCall({ page }: { page: Ready }) {
         </p>
       )}
       {list.total === 0 ? (
-        <EmptyLine>{TAKE_ATTENDANCE_WORDS.nobody}</EmptyLine>
+        <EmptyLine line={TAKE_ATTENDANCE_WORDS.nobody} />
       ) : (
         <>
           <SearchField
@@ -152,7 +153,7 @@ function RollCall({ page }: { page: Ready }) {
                 title={TAKE_ATTENDANCE_WORDS.matches(found.length, list.total)}
               />
               {found.length === 0 ? (
-                <EmptyLine>{TAKE_ATTENDANCE_WORDS.noMatches}</EmptyLine>
+                <EmptyLine line={TAKE_ATTENDANCE_WORDS.noMatches} />
               ) : (
                 <MarkList people={found} page={page} />
               )}
@@ -168,20 +169,21 @@ function RollCall({ page }: { page: Ready }) {
                 />
                 {markAll ? (
                   <LinkButton
+                    label={markAll}
                     track="take-attendance: mark all"
                     onClick={page.markAllHere}
                     disabled={page.markingAll}
-                  >
-                    {markAll}
-                  </LinkButton>
+                  />
                 ) : null}
               </div>
               {page.shown.length === 0 ? (
-                <EmptyLine>
-                  {study
-                    ? STUDY_MARKING_WORDS.nobodyHere
-                    : TAKE_ATTENDANCE_WORDS.allMarked}
-                </EmptyLine>
+                <EmptyLine
+                  line={
+                    study
+                      ? STUDY_MARKING_WORDS.nobodyHere
+                      : TAKE_ATTENDANCE_WORDS.allMarked
+                  }
+                />
               ) : study ? (
                 <StudyGroups page={page} study={study} />
               ) : (
@@ -210,9 +212,10 @@ function StudyGroups({ page, study }: { page: Ready; study: StudyMarking }) {
               action={
                 // The page opens on this week, so an earlier one isn't linked.
                 group.key === "owe" && study.thisWeek ? (
-                  <LinkButton onClick={() => router.push(studyHoursAddress())}>
-                    {STUDY_MARKING_WORDS.seeWeek}
-                  </LinkButton>
+                  <LinkButton
+                    label={STUDY_MARKING_WORDS.seeWeek}
+                    onClick={() => router.push(studyHoursAddress())}
+                  />
                 ) : undefined
               }
             />
@@ -374,14 +377,13 @@ function StudyMark({
         />
       ) : (
         <Button
+          label={STUDY_MARKING_WORDS.here}
           size="small"
           track="Study session: here"
-          aria-label={STUDY_MARKING_WORDS.hereFor(person.fullName)}
+          says={STUDY_MARKING_WORDS.hereFor(person.fullName)}
           disabled={!person.invited}
           onClick={() => send(study.minutes)}
-        >
-          {STUDY_MARKING_WORDS.here}
-        </Button>
+        />
       )}
     </span>
   );
@@ -421,14 +423,13 @@ function StudyMarkMenu({
       entries={entries}
       trigger={
         <Button
+          label={standing.text}
+          opensMenu
           size="small"
           variant={standing.hours ? "quietOk" : "quiet"}
           track="Study session: hours"
-          aria-label={label}
-        >
-          {standing.text}
-          <Symbol name="expand" size="small" />
-        </Button>
+          says={label}
+        />
       }
     />
   );

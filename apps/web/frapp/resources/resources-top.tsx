@@ -23,8 +23,9 @@ import { EMPTY_PLACES } from "@repo/validation";
 import { ClassGrid } from "../ui/class-card";
 import { MeetingStack } from "../ui/day-ticket";
 import { Group } from "../ui/row";
-import { LinkButton } from "../ui/section-header";
-import { EmptyLine, SkeletonClassCards } from "../ui/states";
+import { LinkButton } from "@repo/ui/web/link-button";
+import { EmptyLine } from "@repo/ui/web/empty-line";
+import { SkeletonClassCards } from "@repo/ui/web/skeleton";
 import { BackworkFailed } from "./backwork/backwork-failed";
 import { ClassLink } from "./backwork/class-link";
 import { BACKWORK_VIEW_PATH } from "./backwork/backwork-paths";
@@ -117,7 +118,7 @@ export function TopBackwork({ backwork }: { backwork: BackworkLibrary }) {
       ) : !backwork.rows ? (
         <SkeletonClassCards />
       ) : classes.length === 0 ? (
-        <EmptyLine>{EMPTY_PLACES.backwork.line}</EmptyLine>
+        <EmptyLine line={EMPTY_PLACES.backwork.line} />
       ) : (
         <ClassGrid>
           {recentClasses(classes, TOP_CLASSES_SHOWN).map((entry) => (
@@ -226,13 +227,13 @@ function Files({
         </div>
       ))}
       {groups.length < top.groups.length ? (
-        <LinkButton
-          track="Show all folders"
-          className="fr:self-start"
-          onClick={() => setAllGroups(true)}
-        >
-          {WORDS.showAllFolders(top.groups.length)}
-        </LinkButton>
+        <div className="fr:flex fr:self-start">
+          <LinkButton
+            label={WORDS.showAllFolders(top.groups.length)}
+            track="Show all folders"
+            onClick={() => setAllGroups(true)}
+          />
+        </div>
       ) : null}
     </div>
   );

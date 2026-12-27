@@ -12,6 +12,7 @@ const member = (
   display_name: 'Kamryn Gavin',
   email: 'kg@gmail.com',
   school_emails: [],
+  contact_emails: [],
   ...over,
 });
 
@@ -51,6 +52,62 @@ describe('findPossibleExistingMember (#5775)', () => {
         [member({ display_name: 'Kamryn' })],
       ),
     ).toBeNull();
+  });
+
+  const matches = (joiner: string, existing: string) =>
+    findPossibleExistingMember(
+      { display_name: joiner, email: null, verified_email: null },
+      [member({ display_name: existing })],
+    ) !== null;
+
+  it.each([
+    ['Matthew Reyes', 'Matt Reyes'],
+    ['Matt Reyes', 'Matthew Reyes'],
+    ['Dave Reyes', 'David Reyes'],
+    ['Stephen Reyes', 'Steve Reyes'],
+    ['Michael Reyes', 'Mike Reyes'],
+    ['Will Reyes', 'Bill Reyes'],
+    ['Katie Reyes', 'Katherine Reyes'],
+    ['MATTHEW O’Neil', 'matt oneil'],
+    ['Matthew Reyes Jr.', 'Matt Reyes Jr'],
+  ])('matches a short first name: %s and %s', (joiner, existing) => {
+    expect(matches(joiner, existing)).toBe(true);
+  });
+
+  it.each([
+    ['another last name', 'Matthew Reyes', 'Matt Lee'],
+    ['a son and his father', 'Matthew Reyes Jr', 'Matt Reyes'],
+    ['two juniors', 'Matthew Reyes Jr', 'Matt Lee Jr'],
+    ['two long names', 'Christian Reyes', 'Christopher Reyes'],
+    ['two names that start alike', 'Martin Reyes', 'Mark Reyes'],
+    ['one name inside another', 'Erica Reyes', 'Eric Reyes'],
+    ['a short name of another name', 'Joseph Reyes', 'Josh Reyes'],
+    ['an initial', 'M Reyes', 'Matthew Reyes'],
+    ['first names alone', 'Matthew', 'Matt'],
+  ])('leaves %s alone', (_why, joiner, existing) => {
+    expect(matches(joiner, existing)).toBe(false);
+  });
+
+  it('prefers the same name to a short form of it', () => {
+    const match = findPossibleExistingMember(
+      { display_name: 'Matthew Reyes', email: null, verified_email: null },
+      [
+        member({ user_id: 'short', display_name: 'Matt Reyes' }),
+        member({ user_id: 'same', display_name: 'Matthew Reyes' }),
+      ],
+    );
+    expect(match?.user_id).toBe('same');
+  });
+
+  it('matches a verified address on an email the member added', () => {
+    const match = findPossibleExistingMember(
+      { display_name: null, email: null, verified_email: 'Kam@home.dev' },
+      [
+        member({ user_id: 'a', display_name: 'Ann Lee', email: null }),
+        member({ user_id: 'b', contact_emails: ['x@y.dev', 'kam@home.dev'] }),
+      ],
+    );
+    expect(match?.user_id).toBe('b');
   });
 
   it('never matches a name the person never gave', () => {

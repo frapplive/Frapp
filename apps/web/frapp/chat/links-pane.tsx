@@ -8,13 +8,14 @@ import {
 } from "@repo/hooks";
 import { linkListRows } from "@repo/hooks/chat-lists";
 import { LINKS_PANE_WORDS } from "@repo/validation";
-import { EmptyPlace } from "../ui/empty-place";
-import { IconButton } from "../ui/icon-button";
+import { EmptyPlace } from "@repo/ui/web/empty-place";
+import { IconButton } from "@repo/ui/web/icon-button";
 import { cn } from "../ui/cn";
 import { Pane, paneEdgeClass } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
 import { Group, Row } from "../ui/row";
-import { ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
+import { ErrorCard } from "@repo/ui/web/error-card";
+import { Skeleton, SkeletonRow } from "@repo/ui/web/skeleton";
 import { Symbol } from "@repo/ui/web/symbol";
 
 /**
@@ -134,15 +135,14 @@ export function LinksPane({
           onOpen={() => window.open(row.url, "_blank", "noopener")}
           trailing={
             <IconButton
+              symbol="check"
               label={LINKS_PANE_WORDS.markDone}
               size="small"
               aria-pressed={row.done}
               onClick={() =>
                 row.done ? clear.mutate(row.id) : markDone.mutate(row.id)
               }
-            >
-              <Symbol name="check" />
-            </IconButton>
+            />
           }
         />
       ))}

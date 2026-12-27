@@ -6,7 +6,7 @@ import { DensityPicture } from "@repo/ui/web/density-picture";
 import { SHAPE_WORDS } from "@repo/validation";
 import { useShape } from "../shape";
 import { RadioGroup, RadioPicture } from "../ui/row";
-import { SectionHeader } from "../ui/section-header";
+import { SectionHeader } from "@repo/ui/web/section-header";
 
 /**
  * Appearance: the member's own density (#7947; corners and spacing until

@@ -25,15 +25,15 @@ import { ActionItemWhoChip } from "../events/action-item-who";
 import { AddMore } from "../ui/add-more";
 import { BulletBox } from "../ui/bullet-box";
 import { DateField } from "../ui/date-field";
-import { Field, TextArea, TextField } from "../ui/field";
-import { growField } from "../ui/grow-field";
-import { IconButton } from "../ui/icon-button";
+import { Field, TextArea, TextField } from "@repo/ui/web/field";
+import { growField } from "@repo/ui/web/grow-field";
+import { IconButton } from "@repo/ui/web/icon-button";
 import { MoreMenu } from "../ui/menu";
-import { PaperField } from "../ui/paper-field";
+import { PaperField } from "@repo/ui/web/paper-field";
 import { PickerPill } from "../ui/picker";
 import { Popover } from "../ui/popover";
 import { Group, Row } from "../ui/row";
-import { LinkButton } from "../ui/section-header";
+import { LinkButton } from "@repo/ui/web/link-button";
 import { Symbol } from "@repo/ui/web/symbol";
 import { TaskFace } from "../ui/task-card";
 import { MinutesColumns } from "./minutes-columns";
@@ -182,15 +182,17 @@ export function MinutesWriting({
                           />
                         )}
                         remove={(cross) => (
-                          <IconButton
-                            track="minutes: remove tabled"
-                            size="small"
-                            label={C.removeTabled(index + 1)}
-                            className={CROSS_CLASS}
-                            onClick={() => change("tabled", index, null)}
-                          >
-                            {cross}
-                          </IconButton>
+                          <div className="fr:-mr-1.5">
+                            <IconButton
+                              track="minutes: remove tabled"
+                              size="small"
+                              label={C.removeTabled(index + 1)}
+
+                              onClick={() => change("tabled", index, null)}
+                            >
+                              {cross}
+                            </IconButton>
+                          </div>
                         )}
                       />
                     ))}
@@ -233,12 +235,11 @@ export function MinutesWriting({
               title={title}
               trailing={
                 <LinkButton
+                  label={C.add}
                   track="minutes: open section"
                   aria-label={C.addTo(title)}
                   onClick={() => open(key)}
-                >
-                  {C.add}
-                </LinkButton>
+                />
               }
             />
           ))}
@@ -249,7 +250,6 @@ export function MinutesWriting({
 }
 
 /** Its glyph, not its button, meets the column's edge. */
-const CROSS_CLASS = "fr:-mr-1.5";
 
 /** A decision: its words, its count as a pill that opens it, and ×. */
 function WrittenDecision({
@@ -294,15 +294,17 @@ function WrittenDecision({
             )
       }
       remove={(cross) => (
-        <IconButton
-          track="minutes: remove decision"
-          size="small"
-          label={C.removeDecision(n)}
-          className={CROSS_CLASS}
-          onClick={() => onChange(null)}
-        >
-          {cross}
-        </IconButton>
+        <div className="fr:-mr-1.5">
+          <IconButton
+            track="minutes: remove decision"
+            size="small"
+            label={C.removeDecision(n)}
+
+            onClick={() => onChange(null)}
+          >
+            {cross}
+          </IconButton>
+        </div>
       )}
     >
       <VotePicker
@@ -361,14 +363,14 @@ function VotePicker({
           ))}
         </div>
         {vote ? (
-          <LinkButton
-            track="minutes: remove vote"
-            size="meta"
-            className="fr:self-start"
-            onClick={() => onChange(null)}
-          >
-            {words.removeVote}
-          </LinkButton>
+          <div className="fr:flex fr:self-start">
+            <LinkButton
+              label={words.removeVote}
+              track="minutes: remove vote"
+              size="meta"
+              onClick={() => onChange(null)}
+            />
+          </div>
         ) : null}
       </div>
     </Popover>

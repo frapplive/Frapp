@@ -5,7 +5,7 @@ import { useFrappAiChoice, failureLine } from "@repo/hooks";
 import { useAiConsentPrompt } from "@repo/hooks/ai-consent-prompt";
 import { FRAPP_AI_COPY, joinNames } from "@repo/validation";
 import { PRIVACY_URL } from "../legal-links";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/web/button";
 import { cn } from "../ui/cn";
 import { Dialog } from "../ui/dialog";
 import {
@@ -82,19 +82,17 @@ function MeetDialog({
       actions={
         <>
           <Button
+            label={FRAPP_AI_COPY.notNow}
             variant="quiet"
             pending={pending === "off"}
             onClick={() => void submit(false)}
-          >
-            {FRAPP_AI_COPY.notNow}
-          </Button>
+          />
           <Button
+            label={FRAPP_AI_COPY.continue}
             variant="main"
             pending={pending === "on"}
             onClick={() => void submit(true)}
-          >
-            {FRAPP_AI_COPY.continue}
-          </Button>
+          />
         </>
       }
     >

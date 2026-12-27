@@ -28,14 +28,14 @@ import {
 } from "@repo/validation";
 import { AnswerMark } from "@repo/ui/web/answer-mark";
 import { ChatCard } from "@repo/ui/web/chat-card";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/web/button";
 import { cn } from "../ui/cn";
 import { EmojiText } from "@repo/ui/web/emoji";
 import { FOCUS_CLASS, REACH_CLASS } from "@repo/ui/web/focus";
 import { CardLine, CardLink, CardTitle, CardType } from "../ui/message-card";
 import { pressAttributes } from "@repo/ui/web/press-name";
 import { ProgressBar } from "@repo/ui/web/progress";
-import { LinkButton } from "../ui/section-header";
+import { LinkButton } from "@repo/ui/web/link-button";
 import type { RowKit } from "./row-kit";
 import { Symbol } from "@repo/ui/web/symbol";
 
@@ -259,14 +259,14 @@ function TimeRow({
             </CardLine>
           ))}
           {row.makeLabel ? (
-            <LinkButton
-              size="meta"
-              track="find-time-card: make"
-              className="fr:mt-1 fr:self-start"
-              onClick={onMake}
-            >
-              {row.makeLabel}
-            </LinkButton>
+            <div className="fr:flex fr:mt-1 fr:self-start">
+              <LinkButton
+                label={row.makeLabel}
+                size="meta"
+                track="find-time-card: make"
+                onClick={onMake}
+              />
+            </div>
           ) : null}
         </div>
       ) : null}
@@ -286,23 +286,21 @@ function Ask({
     <div className="fr:mt-2.5 fr:flex fr:flex-col fr:items-start fr:gap-2">
       {ask.kind === "make" ? (
         <Button
+          label={FIND_TIME_CARD_WORDS.make}
           variant="main"
           size="small"
           onClick={() => onMake(ask.optionId)}
-        >
-          {FIND_TIME_CARD_WORDS.make}
-        </Button>
+        />
       ) : (
         ask.times.map(({ optionId, label }) => (
           <Button
+            label={label}
             key={optionId}
             size="small"
             track="find-time-card: pick"
-            aria-label={FIND_TIME_CARD_WORDS.makeAt(label)}
+            says={FIND_TIME_CARD_WORDS.makeAt(label)}
             onClick={() => onMake(optionId)}
-          >
-            {label}
-          </Button>
+          />
         ))
       )}
     </div>

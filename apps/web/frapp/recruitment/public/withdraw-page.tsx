@@ -9,8 +9,8 @@ import {
 } from "@repo/hooks";
 import { statusOf } from "@repo/api-sdk";
 import { INTEREST_FORM_WITHDRAW_COPY as COPY } from "@repo/validation";
-import { Button } from "../../ui/button";
-import { RadioInput } from "../../ui/checkbox";
+import { Button } from "@repo/ui/web/button";
+import { RadioInput } from "@repo/ui/web/checkbox";
 import { cn } from "../../ui/cn";
 import {
   actionFailure,
@@ -18,7 +18,8 @@ import {
   useFailureToast,
 } from "../../ui/failure-toast";
 import { Group } from "../../ui/row";
-import { ErrorCard, Skeleton, SkeletonLine } from "../../ui/states";
+import { ErrorCard } from "@repo/ui/web/error-card";
+import { Skeleton, SkeletonLine } from "@repo/ui/web/skeleton";
 import { useFragmentToken } from "./fragment-token";
 import { PublicNotice } from "./public-header";
 
@@ -152,14 +153,14 @@ function Withdraw({ token }: { token: string }) {
           </p>
           <div className="fr:flex fr:items-center fr:gap-2">
             <Button
+              label={withdraw.isPending ? COPY.working : COPY.confirm}
               type="button"
               variant={scope === "everywhere" ? "danger" : "main"}
               pending={withdraw.isPending}
               onClick={run}
-            >
-              {withdraw.isPending ? COPY.working : COPY.confirm}
-            </Button>
+            />
             <Button
+              label={COPY.back}
               type="button"
               disabled={withdraw.isPending}
               onClick={() => {
@@ -167,9 +168,7 @@ function Withdraw({ token }: { token: string }) {
                 setFailure(null);
                 setConfirming(false);
               }}
-            >
-              {COPY.back}
-            </Button>
+            />
           </div>
         </div>
       ) : (
@@ -210,13 +209,12 @@ function Withdraw({ token }: { token: string }) {
           </div>
           <div>
             <Button
+              label={COPY.continue}
               type="button"
               variant="main"
               disabled={!scope}
               onClick={() => setConfirming(true)}
-            >
-              {COPY.continue}
-            </Button>
+            />
           </div>
         </div>
       )}

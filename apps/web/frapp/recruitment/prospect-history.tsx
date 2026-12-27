@@ -13,7 +13,7 @@ import { cn } from "../ui/cn";
 import { FOCUS_CLASS } from "@repo/ui/web/focus";
 import { PAPER_CLASS } from "../ui/paper";
 import { pressAttributes } from "@repo/ui/web/press-name";
-import { LinkButton } from "../ui/section-header";
+import { LinkButton } from "@repo/ui/web/link-button";
 import { Symbol, type SymbolName } from "@repo/ui/web/symbol";
 import { BidVoteNamesPopover } from "./bid-vote-names";
 
@@ -114,13 +114,13 @@ export function ProspectHistory({
         })}
       />
       {shown.showAll ? (
-        <LinkButton
-          track="prospect: all history"
-          className="fr:self-start"
-          onClick={shown.showAll.show}
-        >
-          {shown.showAll.label}
-        </LinkButton>
+        <div className="fr:flex fr:self-start">
+          <LinkButton
+            label={shown.showAll.label}
+            track="prospect: all history"
+            onClick={shown.showAll.show}
+          />
+        </div>
       ) : null}
     </>
   );

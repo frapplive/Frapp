@@ -15,7 +15,10 @@ import {
   swipeToLastPan,
   useLastConversation,
 } from "@/lib/chat/swipe-to-last";
-import { createSwipeClaim, SwipeClaimProvider } from "@/lib/swipe-claim";
+import {
+  createSwipeClaim,
+  SwipeClaimProvider,
+} from "@repo/ui/phone/swipe-claim";
 import type { SpokenAction } from "../ui/row";
 
 /** A conversation, as far as the swipe reads it. */
@@ -77,7 +80,7 @@ export function useSwipeToLast(open: (channelId: string) => void): {
   }, [lastId, channels, viewerId, byId, open]);
 
   // Once the pan takes the touch, the row it started on must not also open
-  // (`lib/swipe-claim.ts`, #4615).
+  // (`packages/ui/src/swipe-claim`, #4615).
   const [claim] = useState(createSwipeClaim);
   // A menu or a sheet draws in the layer over the screen, outside this
   // area, so the pan never sees their touches.

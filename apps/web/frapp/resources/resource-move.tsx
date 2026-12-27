@@ -12,12 +12,11 @@ import {
   useMoveResource,
 } from "@repo/hooks/use-resource-dialogs";
 import { Dialog } from "../ui/dialog";
-import { Face } from "../ui/face";
+import { Face } from "@repo/ui/web/face";
 import { useFailureToast } from "../ui/failure-toast";
-import { SearchField } from "../ui/field";
+import { SearchField } from "@repo/ui/web/field";
 import { Group, Row } from "../ui/row";
-import { EmptyLine } from "../ui/states";
-import { Symbol } from "@repo/ui/web/symbol";
+import { EmptyLine } from "@repo/ui/web/empty-line";
 import { RESOURCE_TOASTS } from "./resource-dialogs";
 
 /**
@@ -88,7 +87,7 @@ function MoveList({
   useFailureToast(failure, { track: "resource-move: move failed", retry });
 
   if (nowhere) {
-    return <EmptyLine>{RESOURCES_WORDS.nowhereToMove}</EmptyLine>;
+    return <EmptyLine line={RESOURCES_WORDS.nowhereToMove} />;
   }
   return (
     <div className="fr:flex fr:flex-col fr:gap-3">
@@ -105,7 +104,7 @@ function MoveList({
         className="fr:max-h-picker-list fr:overflow-y-auto"
       >
         {shown.length === 0 ? (
-          <EmptyLine>{RESOURCES_WORDS.noFolderMatches}</EmptyLine>
+          <EmptyLine line={RESOURCES_WORDS.noFolderMatches} />
         ) : (
           <Group>
             {shown.map((choice) => (
@@ -115,13 +114,12 @@ function MoveList({
               >
                 <Row
                   lead={
-                    <Face name={choice.label} shape="thing" size="medium">
-                      {choice.name === null ? (
-                        <Symbol name="home" />
-                      ) : (
-                        <Symbol name="folder" />
-                      )}
-                    </Face>
+                    <Face
+                      name={choice.label}
+                      shape="thing"
+                      size="medium"
+                      symbol={choice.name === null ? "home" : "folder"}
+                    />
                   }
                   title={choice.label}
                   meta={meta(choice)}

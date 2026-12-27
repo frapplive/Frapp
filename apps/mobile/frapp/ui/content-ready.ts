@@ -1,6 +1,6 @@
 import * as Sentry from "@sentry/react-native";
 import { onlineManager } from "@tanstack/react-query";
-import { useEffect, useLayoutEffect } from "react";
+import { useEffect } from "react";
 import {
   MOVE_SPAN_OP,
   createContentGate,
@@ -10,13 +10,13 @@ import {
   type MoveRecord,
   type StallRecord,
 } from "@repo/observability";
-import { useInFront } from "@repo/ui/phone/in-front";
+import { setContentGate, setKeyPress } from "@repo/ui/phone/hold-content";
 
 /**
  * Click to content on the phone (#7604, `spec/behavior/observability.md`
  * § Speed budget), the web's twin (`apps/web/frapp/ui/content-ready.ts`): a
  * touch starts the timer (`shell/move-timer.tsx`), the route's marker and
- * the shared skeleton (`useHoldContent`, in `Skeleton`) end it, and each
+ * the shared skeleton (`@repo/ui/phone/hold-content`, in `Skeleton`) end it, and each
  * finished move goes to Sentry as one `ui.move` span. A screen still
  * loading 5 s after a touch brought it up goes as one "Screen stalled on
  * loading" event (#8053), which is what an alert can read.
@@ -84,6 +84,10 @@ const gate = createContentGate(phoneMoveTimer, nextFrame, {
   skip: () => !onlineManager.isOnline(),
 });
 
+// What is loading holds it, wherever on the screen it is drawn.
+setContentGate(() => gate.hold());
+setKeyPress(() => phoneMoveTimer.press());
+
 /** The app went to the background: nobody is waiting on a screen now. */
 export function contentAway(): void {
   gate.away();
@@ -119,15 +123,4 @@ export function useContentReady(
   useEffect(() => {
     gate.arm(screen, of, unmarked);
   }, [screen, of, unmarked]);
-}
-
-/**
- * Held by the shared skeleton while it shows on the focused screen (#7604):
- * a screen left mounted under another (a channel under its thread) never
- * holds the one on top. A layout effect, so a skeleton drawn in the same
- * commit as the route's marker holds before the marker arms.
- */
-export function useHoldContent(showing = true): void {
-  const holds = useInFront() && showing;
-  useLayoutEffect(() => (holds ? gate.hold() : undefined), [holds]);
 }

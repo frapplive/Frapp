@@ -9,14 +9,14 @@ import {
   type WhoChoice,
   type WhoSubmit,
 } from "@repo/hooks/event-who-choices";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/web/button";
 import { cn } from "../ui/cn";
-import { Face } from "../ui/face";
-import { SearchField } from "../ui/field";
+import { Face } from "@repo/ui/web/face";
+import { SearchField } from "@repo/ui/web/field";
 import { MENU_ITEM_CLASS } from "../ui/menu";
 import { Popover } from "../ui/popover";
 import { scrollWithin } from "../ui/scroll-within";
-import { EmptyLine } from "../ui/states";
+import { EmptyLine } from "@repo/ui/web/empty-line";
 import { Symbol } from "@repo/ui/web/symbol";
 
 /**
@@ -183,9 +183,8 @@ export function WhoFinder({
         data-who-finder=""
         className="fr:flex fr:min-h-0 fr:flex-col fr:gap-3"
       >
-        <SearchField
+        <div className="fr:shrink-0"><SearchField
           size="base"
-          className="fr:shrink-0"
           autoFocus
           label={search}
           placeholder={search}
@@ -194,7 +193,7 @@ export function WhoFinder({
           onKeyDown={keys}
           controls={listId}
           activeDescendant={active !== null ? navId(active) : undefined}
-        />
+        /></div>
         {hasEveryone ? (
           <WhoLine
             id={everyoneId}
@@ -213,9 +212,9 @@ export function WhoFinder({
           />
         ) : null}
         {loading && choices.length === 0 ? (
-          <EmptyLine>{WHO_FINDER_WORDS.loading}</EmptyLine>
+          <EmptyLine line={WHO_FINDER_WORDS.loading} />
         ) : found.length === 0 ? (
-          <EmptyLine>{none}</EmptyLine>
+          <EmptyLine line={none} />
         ) : (
           <ul
             id={listId}
@@ -264,6 +263,7 @@ export function WhoFinder({
         {submit ? (
           <div className="fr:flex fr:items-center fr:justify-end fr:gap-3">
             <Button
+              label={submit.label}
               variant="main"
               size="small"
               track={submit.track}
@@ -274,23 +274,22 @@ export function WhoFinder({
                 setOpen(false);
                 typed("");
               }}
-            >
-              {submit.label}
-            </Button>
+            />
           </div>
         ) : once ? null : (
-          <Button
-            variant="main"
-            size="small"
-            className="fr:shrink-0 fr:self-end"
-            onClick={() => {
-              setOpen(false);
-              typed("");
-              onDone?.();
-            }}
-          >
-            {WHO_FINDER_WORDS.done}
-          </Button>
+          <div className="fr:shrink-0 fr:self-end">
+            <Button
+              label={WHO_FINDER_WORDS.done}
+              variant="main"
+              size="small"
+
+              onClick={() => {
+                setOpen(false);
+                typed("");
+                onDone?.();
+              }}
+            />
+          </div>
         )}
       </div>
     </Popover>
@@ -377,12 +376,6 @@ function WhoLine({
   );
 }
 
-const MARKS = {
-  everyone: "everyone",
-  tier: "tier",
-  people: "people",
-} as const;
-
 /** A person's photo or initials, or a set's mark in its role's colour. */
 function WhoLead({ choice }: { choice: WhoChoice }) {
   if (choice.kind === "person") {
@@ -395,17 +388,14 @@ function WhoLead({ choice }: { choice: WhoChoice }) {
       />
     );
   }
-  const mark = MARKS[whoChoiceSymbol(choice)];
   return (
-    <Face name={choice.name} shape="thing" size="small">
-      <span
-        className="fr:grid fr:place-items-center fr:[&>svg]:size-icon-small"
-        // A role's own colour, by its chip's rule, as the `@` list's role
-        // rows wear it (#7614).
-        style={choice.color ? { color: choice.color } : undefined}
-      >
-        <Symbol name={mark} />
-      </span>
-    </Face>
+    <Face
+      name={choice.name}
+      shape="thing"
+      size="small"
+      symbol={whoChoiceSymbol(choice)}
+      // A role's own color, as its chip and the `@` list wear it.
+      symbolTint={choice.color ?? null}
+    />
   );
 }

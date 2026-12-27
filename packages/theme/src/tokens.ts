@@ -1572,6 +1572,13 @@ export const timing = {
    * closed) before one that all fits is brought back to its start (#9180).
    */
   chatFitsAgain: 100,
+  /**
+   * The phone: how long after a screen-wide swipe lifts a press is still the
+   * swipe's, when no next touch says otherwise (`packages/ui/src/swipe-claim`).
+   */
+  swipeKept: 1000,
+  /** How long a face's photo may take before its letters stand in for it. */
+  photoSlow: 300,
   /** How long typing rests before a search goes out. */
   searchDebounce: 200,
   /** How long a search may take before the page says it isn't working. */

@@ -15,7 +15,7 @@ import { START_WORDS } from "@repo/validation";
 import { useSelectChapter } from "@/lib/auth/select-chapter";
 import { JOIN_PATH } from "../../routes";
 import { ChapterMark } from "../../shell/chapter-mark";
-import { Button } from "../../ui/button";
+import { Button } from "@repo/ui/web/button";
 import { cn } from "../../ui/cn";
 import { useFailureToast } from "../../ui/failure-toast";
 import { errorToast } from "../../ui/toast";
@@ -61,13 +61,12 @@ export function ChaptersPage() {
           <>
             <Says title={unread.title} line={unread.line} />
             <Button
+              label={START_WORDS.tryAgain}
               variant="main"
-              className="fr:w-full"
+              wide
               pending={unread.retrying}
               onClick={unread.retry}
-            >
-              {START_WORDS.tryAgain}
-            </Button>
+            />
           </>
         ) : (
           <>

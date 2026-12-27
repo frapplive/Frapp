@@ -44,7 +44,7 @@ vi.mock("@repo/house-scene", () => ({
 }));
 
 import { motion, timing } from "@repo/theme/tokens";
-import { Skeleton } from "../ui/states";
+import { Skeleton } from "@repo/ui/web/skeleton";
 import { HouseProvider, useHouse, useHouseOverApp } from "./house";
 
 const FREE = { top: 40, right: 0, bottom: 40, left: 440 };

@@ -1,11 +1,6 @@
 import { useState, type ComponentProps } from "react";
 import { StyleSheet, Text, View } from "react-native";
-import {
-  CONTROL_WORDS,
-  moreLabel,
-  nothingMatchesLine,
-  TOAST_UNDO_WORD,
-} from "@repo/validation";
+import { CONTROL_WORDS, moreLabel, TOAST_UNDO_WORD } from "@repo/validation";
 import { paper } from "@repo/theme/paper";
 import { color, radius, size, space, text } from "@repo/theme/phone";
 import { Adding } from "@repo/ui/phone/adding";
@@ -41,7 +36,10 @@ import {
 } from "@repo/ui/phone/task-card";
 import { Ticket } from "@repo/ui/phone/ticket";
 import { Wall, WallDay, WallWeek } from "@repo/ui/phone/wall";
+import { OnHouseProvider } from "@repo/ui/phone/stands-on";
+import { buttonStates } from "@repo/ui/states/button";
 import { chipStates } from "@repo/ui/states/chip";
+import { iconButtonStates } from "@repo/ui/states/icon-button";
 import { classCardStates } from "@repo/ui/states/class-card";
 import { codeCardStates } from "@repo/ui/states/code-card";
 import { codeStageStates } from "@repo/ui/states/code-stage";
@@ -58,6 +56,24 @@ import { ratingStates } from "@repo/ui/states/rating";
 import { addingStates } from "@repo/ui/states/adding";
 import { dayTicketStates, openedDayStates } from "@repo/ui/states/day-ticket";
 import { eventTicketStates } from "@repo/ui/states/event-ticket";
+import { linkButtonStates } from "@repo/ui/states/link-button";
+import { emptyLineStates } from "@repo/ui/states/empty-line";
+import { emptyPlaceStates } from "@repo/ui/states/empty-place";
+import { errorCardStates } from "@repo/ui/states/error-card";
+import {
+  skeletonControlStates,
+  skeletonFaceStates,
+  skeletonHeadingStates,
+  skeletonLineStates,
+  skeletonRowStates,
+  skeletonTicketStates,
+  skeletonWordsStates,
+} from "@repo/ui/states/skeleton";
+import { sectionHeaderStates } from "@repo/ui/states/section-header";
+import { unreadStates } from "@repo/ui/states/unread";
+import { checkboxStates } from "@repo/ui/states/checkbox";
+import { faceStackStates } from "@repo/ui/states/face-stack";
+import { faceStates } from "@repo/ui/states/face";
 import { fileTileStates } from "@repo/ui/states/file-tile";
 import { densityPictureStates } from "@repo/ui/states/density-picture";
 import { kindMarkStates } from "@repo/ui/states/kind-mark";
@@ -78,17 +94,20 @@ import { ticketStates } from "@repo/ui/states/ticket";
 import { wallDayStates } from "@repo/ui/states/wall";
 import { AnswerPills } from "../ui/answer-pills";
 import { BulletBox } from "../ui/bullet-box";
-import { AtInset } from "../ui/edge";
-import { Button, IconButton } from "../ui/button";
+import { AtInset } from "@repo/ui/phone/edge";
+import { Button } from "@repo/ui/phone/button";
+import { IconButton } from "@repo/ui/phone/icon-button";
+import { Checkbox, Radio } from "@repo/ui/phone/checkbox";
 import { Chip } from "@repo/ui/phone/chip";
 import { DateField, TimeField } from "../ui/date-field";
 import { Dialog } from "../ui/dialog";
-import { Face } from "../ui/face";
-import { Field, SearchField, TextArea, TextField } from "../ui/field";
-import { NumberField } from "../ui/number-field";
+import { Face } from "@repo/ui/phone/face";
+import { FaceStack } from "@repo/ui/phone/face-stack";
+import { Field, SearchField, TextArea, TextField } from "@repo/ui/phone/field";
+import { NumberField } from "@repo/ui/phone/number-field";
 import { FilterButton } from "../ui/filter-button";
 import type { PageFilter } from "../ui/filter-sheet";
-import { Glass, type GlassMode } from "../ui/glass";
+import { Glass, type GlassMode } from "@repo/ui/phone/glass";
 import { Bar, type BarPlace } from "../ui/bar";
 import { useFloatingBarRoom } from "../ui/bar-foot";
 import { Header } from "../ui/header";
@@ -103,17 +122,27 @@ import {
 } from "../ui/plate";
 import { ProgressBar } from "@repo/ui/phone/progress";
 import { Group, RadioGroup, RadioPicture, RadioRow, Row } from "../ui/row";
-import { LinkButton, SectionHeader } from "../ui/section-header";
+import { SectionHeader } from "@repo/ui/phone/section-header";
+import { LinkButton } from "@repo/ui/phone/link-button";
+import { UnreadCount, UnreadDot } from "@repo/ui/phone/unread";
 import { Choice } from "../ui/segments";
 import { AddLine, ShowAllLine, Sortable } from "../ui/sortable";
 import { Sheet } from "../ui/sheet";
+import { EmptyLine } from "@repo/ui/phone/empty-line";
+import { EmptyPlace } from "@repo/ui/phone/empty-place";
+import { ErrorCard } from "@repo/ui/phone/error-card";
 import {
-  EmptyLine,
-  ErrorCard,
   Skeleton,
+  SkeletonClassCards,
+  SkeletonControl,
+  SkeletonFace,
+  SkeletonHeading,
   SkeletonLine,
   SkeletonRow,
-} from "../ui/states";
+  SkeletonTasks,
+  SkeletonTicket,
+  SkeletonWords,
+} from "@repo/ui/phone/skeleton";
 import { Switch } from "@repo/ui/phone/switch";
 import { LockedValue, ViewOnly } from "@repo/ui/phone/locked";
 import { wordMarkStates } from "@repo/ui/states/word-mark";
@@ -289,6 +318,7 @@ export function Controls({
   onLinked: (linked: boolean) => void;
 }) {
   const [following, setFollowing] = useState(true);
+  const [going, setGoing] = useState("Yes");
   const [people, setPeople] = useState(["Jordan Ellis", "Devin Okafor"]);
   return (
     <>
@@ -307,70 +337,12 @@ export function Controls({
       </Section>
 
       <Section title="Buttons">
-        <Note>Large (44), the default: anything that stands on its own</Note>
         <Line>
-          <Button
-            variant="main"
-            label="Take attendance"
-            onPress={() => say("Take attendance")}
-          />
-          <Button label="More time" onPress={() => say("More time")} />
-        </Line>
-        <Line>
-          <Button
-            variant="danger"
-            label="Remove"
-            onPress={() => say("Remove")}
-          />
-          <Button
-            variant="quietDanger"
-            label="Discard"
-            onPress={() => say("Discard")}
-          />
-          <Button
-            variant="quietOn"
-            label="Following"
-            onPress={() => say("Following")}
-          />
-        </Line>
-        <Note>Small (32), only inside a row or a line of chips</Note>
-        <Line>
-          <Button
-            variant="main"
-            size="small"
-            label="Save"
-            onPress={() => say("Save")}
-          />
-          <Button
-            size="small"
-            symbol="edit"
-            label="Edit"
-            onPress={() => say("Edit")}
-          />
-        </Line>
-        <Note>Stage (56), what a page asks, side by side</Note>
-        <Line>
-          <Button
-            size="stage"
-            label="Vote again"
-            onPress={() => say("Vote again")}
-          />
-          <Button
-            variant="accent"
-            size="stage"
-            label="Next person"
-            onPress={() => say("Next person")}
-          />
-        </Line>
-        <Note>Work in flight: dimmed in place</Note>
-        <Line>
-          <Button
-            variant="main"
-            label="Saving"
-            pending
-            onPress={() => undefined}
-          />
-          <Button label="Sending back" pending onPress={() => undefined} />
+          {Object.entries(buttonStates).map(([state, said]) => (
+            <OnHouseProvider key={state} value={said.stands?.onHouse ?? false}>
+              <Button {...said.props} onPress={() => say(said.props.label)} />
+            </OnHouseProvider>
+          ))}
         </Line>
         <Note>Greyed until it can be done: a press says why</Note>
         <Line>
@@ -389,17 +361,22 @@ export function Controls({
 
       <Section title="Icon buttons">
         <Line>
+          {Object.entries(iconButtonStates).map(([state, said]) => (
+            <IconButton
+              key={state}
+              {...said.props}
+              disabled={said.off}
+              onPress={() => say(said.props.label)}
+            />
+          ))}
+        </Line>
+        <Note>On glass, over a drawn sky, and with its menu open</Note>
+        <Line>
           <IconButton
             surface="glass"
             symbol="search"
             label={CONTROL_WORDS.search}
             onPress={() => say("Search")}
-          />
-          <IconButton
-            surface="glass"
-            symbol="notifications"
-            label="Notifications"
-            onPress={() => say("Notifications")}
           />
           <IconButton
             surface="glass"
@@ -409,30 +386,10 @@ export function Controls({
             onPress={() => say("Filter")}
           />
           <IconButton
-            symbol="compose"
-            label="New message"
-            onPress={() => say("New message")}
-          />
-          <IconButton
             symbol="more"
             label="More"
             held
             onPress={() => say("More")}
-          />
-        </Line>
-        <Note>Small (32), inside a row</Note>
-        <Line>
-          <IconButton
-            size="small"
-            symbol="copy"
-            label="Copy link"
-            onPress={() => say("Copy link")}
-          />
-          <IconButton
-            size="small"
-            symbol="close"
-            label="Remove"
-            onPress={() => say("Remove")}
           />
         </Line>
       </Section>
@@ -470,53 +427,56 @@ export function Controls({
 
       <Section title="Faces">
         <Line>
-          <Face name="Maya Kim" tint={tintOf(3)} size="small" />
-          <Face name="Cole Hartman" tint={tintOf(1)} />
-          <Face name="Jordan Ellis" tint={tintOf(2)} size="medium" />
-          <Face name="Devin Okafor" tint={tintOf(4)} size="large" />
-          <Face name="Marcus Hale" tint={tintOf(0)} size="large" />
-        </Line>
-        <Note>
-          Away: the fill fades, the letters stay readable, the word is read out
-        </Note>
-        <Line>
-          <Face name="Devin Okafor" tint={tintOf(4)} size="large" away="Idle" />
-          <Face
-            name="Cole Hartman"
-            tint={tintOf(1)}
-            size="medium"
-            away="Offline"
-          />
-          <Face name="Jordan Ellis" size="medium" away="Do Not Disturb" />
-        </Line>
-        <Note>A thing is a rounded square; no name draws the bare shape</Note>
-        <Line>
-          <Face name="general" shape="thing" symbol="channel" size="medium" />
-          <Face name="Bylaws" shape="thing" symbol="folder" size="medium" />
-          <Face name="Minutes" shape="thing" symbol="minutes" size="large" />
-          <Face name={null} size="medium" />
-          <Face name={null} shape="thing" size="medium" />
-        </Line>
-        <Note>
-          A notification: its kind as a badge on a face, a notice as a round
-          tile
-        </Note>
-        <Line>
-          <Face name="Maya Kim" tint={tintOf(3)} size="medium" badge="@" />
+          {Object.entries(faceStates).map(([state, { props }]) => (
+            <Face key={state} {...props} />
+          ))}
           <Face
             name="Tess Vaughn"
             tint={tintOf(1)}
             size="medium"
             badge={<Symbol name="messages" size="badge" />}
           />
-          <Face
-            name="Cole Hartman"
-            tint={tintOf(2)}
-            size="medium"
-            badge={<Symbol name="announcement" size="badge" />}
-          />
-          <Face name="Chapter" shape="notice" symbol="event" size="medium" />
         </Line>
+        <Note>Several, and several over a photo</Note>
+        <Line>
+          {Object.entries(faceStackStates).map(([state, stack]) => (
+            <FaceStack key={state} {...stack}>
+              {["Maya Kim", "Cole Hartman", "Jordan Ellis"].map((name, at) => (
+                <Face key={name} name={name} tint={tintOf(at)} size="small" />
+              ))}
+            </FaceStack>
+          ))}
+        </Line>
+      </Section>
+
+      <Section title="Checkboxes and radios">
+        <Stack>
+          {Object.entries(checkboxStates).map(([state, box]) => (
+            <Checkbox
+              key={state}
+              {...box}
+              track="Gallery checkbox"
+              onCheckedChange={() => say(state)}
+            >
+              {state}
+            </Checkbox>
+          ))}
+        </Stack>
+        <Note>One of a few</Note>
+        <Stack>
+          <View accessibilityRole="radiogroup" accessibilityLabel="Going">
+            {["Yes", "No"].map((words) => (
+              <Radio
+                key={words}
+                checked={going === words}
+                track="Gallery radio"
+                onPick={() => setGoing(words)}
+              >
+                {words}
+              </Radio>
+            ))}
+          </View>
+        </Stack>
       </Section>
 
       <Section title="Chips">
@@ -567,7 +527,6 @@ type Loading = "loaded" | "loading" | "failed" | "empty";
 
 /** A failure that trying again can fix, and one that would be refused again. */
 const NO_ANSWER = Object.assign(new Error("Server error"), { status: 503 });
-const REFUSED = Object.assign(new Error("Forbidden"), { status: 403 });
 
 /** Section headers, groups and rows, tabs, and the three states of a list. */
 /** The boards' agenda (R15Meetings), for the sortable list. */
@@ -1047,6 +1006,20 @@ export function Lists({ say }: { say: Say }) {
         </Stack>
       </Section>
       <Section title="Section header">
+        {Object.entries(sectionHeaderStates).map(([state, { props }]) => (
+          <SectionHeader key={state} {...props} />
+        ))}
+        <Line>
+          {Object.entries(linkButtonStates).map(([state, { props }]) => (
+            <LinkButton key={state} {...props} onPress={() => say(state)} />
+          ))}
+        </Line>
+        <Line>
+          <UnreadDot />
+          {Object.entries(unreadStates).map(([state, { props }]) => (
+            <UnreadCount key={state} {...props} />
+          ))}
+        </Line>
         <SectionHeader
           title="People"
           count="4 people · 1 done"
@@ -1304,28 +1277,55 @@ export function Lists({ say }: { say: Say }) {
             )}
           </Group>
         )}
-        <Note>
-          A refusal offers no retry, because it would be refused again
-        </Note>
-        <ErrorCard
-          title="Recruitment didn't load"
-          error={REFUSED}
-          onRetry={() => say("Try again")}
-        />
-        <Note>{"A screen's better words"}</Note>
-        <ErrorCard
-          title="Google Drive stopped syncing"
-          body="Northfield's link to Google expired on Tuesday."
-        />
-        <Note>A search that matched nothing, and a line that is loading</Note>
+        <Note>What a failure can be</Note>
+        {Object.entries(errorCardStates).map(([state, { props }]) => (
+          <ErrorCard key={state} {...props} />
+        ))}
+        <Note>Nothing there, and not known yet</Note>
         <Group>
-          <EmptyLine line={nothingMatchesLine("bylaws 2019")} />
+          {Object.entries(emptyLineStates).map(([state, { props }]) => (
+            <EmptyLine key={state} {...props} />
+          ))}
         </Group>
-        <Stack>
-          <Skeleton label="Loading">
-            <SkeletonLine width="long" />
-          </Skeleton>
-        </Stack>
+        {Object.entries(emptyPlaceStates).map(([state, { props }]) => (
+          <EmptyPlace key={state} {...props} />
+        ))}
+        <Note>Every shape that loads</Note>
+        <Skeleton label="Loading">
+          <View style={styles.loading}>
+            <Group>
+              {Object.entries(skeletonRowStates).map(([state, { props }]) => (
+                <SkeletonRow key={state} {...props} />
+              ))}
+            </Group>
+            {Object.entries(skeletonHeadingStates).map(([state, { props }]) => (
+              <SkeletonHeading key={state} {...props} />
+            ))}
+            {Object.entries(skeletonTicketStates).map(([state, { props }]) => (
+              <SkeletonTicket key={state} {...props} />
+            ))}
+            <SkeletonTasks />
+            <SkeletonClassCards />
+            <Stack>
+              {Object.entries(skeletonLineStates).map(([state, { props }]) => (
+                <SkeletonLine key={state} {...props} />
+              ))}
+              {Object.entries(skeletonWordsStates).map(([state, { props }]) => (
+                <SkeletonWords key={state} {...props} />
+              ))}
+              {Object.entries(skeletonControlStates).map(
+                ([state, { props }]) => (
+                  <SkeletonControl key={state} {...props} />
+                ),
+              )}
+            </Stack>
+            <Line>
+              {Object.entries(skeletonFaceStates).map(([state, { props }]) => (
+                <SkeletonFace key={state} {...props} />
+              ))}
+            </Line>
+          </View>
+        </Skeleton>
       </Section>
     </>
   );
@@ -1958,6 +1958,7 @@ export function Layers({ say }: { say: Say }) {
 }
 
 const styles = StyleSheet.create({
+  loading: { gap: space[2.5] },
   glassRow: {
     flexDirection: "row",
     gap: space[2],

@@ -7,7 +7,7 @@ import Animated, {
 import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { color, opacity, size, space, text } from "@repo/theme/phone";
-import { BAR_WORD_MAX_SCALE } from "./bar-words";
+import { BAR_WORD_MAX_SCALE } from "@repo/ui/phone/stands-on";
 import { emojiText } from "@repo/ui/phone/emoji";
 import { BACK_LINE } from "./way-back";
 

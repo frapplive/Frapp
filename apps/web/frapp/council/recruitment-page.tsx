@@ -33,13 +33,15 @@ import { ReadOnlyRow } from "../shell/read-only-row";
 import { useShellAccess } from "../shell/use-shell-access";
 import { useWindowForm } from "../shell/use-window-form";
 import { ActiveFilterChips, FilterRowsBody } from "../ui/active-filter-chips";
-import { Button } from "../ui/button";
-import { EmptyPlace, NothingFound } from "../ui/empty-place";
+import { Button } from "@repo/ui/web/button";
+import { EmptyPlace, NothingFound } from "@repo/ui/web/empty-place";
 import type { MenuEntry } from "../ui/menu";
 import { Pane, PaneBody } from "../ui/pane";
 import { FilterButton, NewButton, PaneHeader } from "../ui/pane-header";
 import { ViewSwitch } from "../ui/segments";
-import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
+import { EmptyLine } from "@repo/ui/web/empty-line";
+import { ErrorCard } from "@repo/ui/web/error-card";
+import { Skeleton, SkeletonRow } from "@repo/ui/web/skeleton";
 import { Symbol } from "@repo/ui/web/symbol";
 import { CouncilFormPage } from "./form-page";
 import { CouncilCompareDialog, SeasonDialog } from "./recruitment-dialogs";
@@ -211,9 +213,7 @@ export function CouncilRecruitmentPage() {
           />
           <PaneBody>
             {candidateGone || chapterGone ? (
-              <EmptyLine>
-                {candidateId ? WORDS.gone : WORDS.chapterGone}
-              </EmptyLine>
+              <EmptyLine line={candidateId ? WORDS.gone : WORDS.chapterGone} />
             ) : (
               <Skeleton label={WORDS.loading}>
                 <SkeletonRow lead="person" />
@@ -308,13 +308,13 @@ export function CouncilRecruitmentPage() {
   let body;
   if (known && !allowed) {
     body = (
-      <EmptyLine>
-        {access.recruitmentModel === "none" ? WORDS.off : WORDS.noAccess}
-      </EmptyLine>
+      <EmptyLine
+        line={access.recruitmentModel === "none" ? WORDS.off : WORDS.noAccess}
+      />
     );
   } else if (!data) {
     body = isCouncilRecruitmentOff(list.error) ? (
-      <EmptyLine>{WORDS.off}</EmptyLine>
+      <EmptyLine line={WORDS.off} />
     ) : list.isError ? (
       <ErrorCard
         title={WORDS.cantLoad}
@@ -333,7 +333,7 @@ export function CouncilRecruitmentPage() {
     body =
       data.candidates.length === 0 ? (
         ended ? (
-          <EmptyLine>{WORDS.noneSignedUp}</EmptyLine>
+          <EmptyLine line={WORDS.noneSignedUp} />
         ) : (
           nobodyYet
         )
@@ -460,20 +460,18 @@ export function CouncilRecruitmentPage() {
               <NewButton thing={WORDS.season} onClick={newSeason} />
             ) : ended && canDownload ? (
               <Button
+                label={WORDS.download}
                 variant="main"
-                glyph={<Symbol name="download" />}
+                foldsTo="download"
                 onClick={download}
-              >
-                {WORDS.download}
-              </Button>
+              />
             ) : open ? (
               <Button
+                label={COUNCIL_FORM_WORDS.shareForm}
                 variant="main"
-                glyph={<Symbol name="qrCode" />}
+                foldsTo="qrCode"
                 onClick={openForm}
-              >
-                {COUNCIL_FORM_WORDS.shareForm}
-              </Button>
+              />
             ) : undefined
           }
           more={more.length > 0 ? more : undefined}
@@ -496,12 +494,11 @@ export function CouncilRecruitmentPage() {
               lead={WORDS.cantCheck}
               action={
                 <Button
+                  label={WORDS.retry}
                   size="small"
                   pending={pairsRetrying}
                   onClick={retryPairs}
-                >
-                  {WORDS.retry}
-                </Button>
+                />
               }
             />
           ) : null}
@@ -510,9 +507,11 @@ export function CouncilRecruitmentPage() {
               symbol={<Symbol name="possibleDuplicate" />}
               lead={councilDuplicatesLine(pairs.length)}
               action={
-                <Button size="small" onClick={() => setComparing(true)}>
-                  {WORDS.compare}
-                </Button>
+                <Button
+                  label={WORDS.compare}
+                  size="small"
+                  onClick={() => setComparing(true)}
+                />
               }
             />
           ) : null}

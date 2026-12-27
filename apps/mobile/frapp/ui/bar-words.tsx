@@ -1,9 +1,7 @@
 import { type ReactNode, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { color, opacity, text } from "@repo/theme/phone";
-
-/** How far the bar's words grow with the phone's text size: it is one height. */
-export const BAR_WORD_MAX_SCALE = 1.3;
+import { BAR_WORD_MAX_SCALE } from "@repo/ui/phone/stands-on";
 
 /** How small a button's words, or a pill's, get before they are cut instead. */
 export const BAR_WORD_LEAST = 0.8;

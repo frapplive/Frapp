@@ -24,14 +24,14 @@ import { useRushBidVoteRunner } from "@repo/hooks/use-rush-bid-vote";
 import type { RushBidVoteStartMode } from "@repo/validation";
 import { useNetwork } from "@/lib/providers/network-provider";
 import { useWindowForm } from "../shell/use-window-form";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/web/button";
 import { DayAndTime } from "../ui/day-and-time";
 import { Dialog, DialogCancel } from "../ui/dialog";
-import { Face } from "../ui/face";
+import { Face } from "@repo/ui/web/face";
 import { PickerPill } from "../ui/picker";
 import { Popover } from "../ui/popover";
 import { Group, RadioGroup, RadioRow, Row } from "../ui/row";
-import { LinkButton } from "../ui/section-header";
+import { LinkButton } from "@repo/ui/web/link-button";
 import { Choice } from "../ui/segments";
 import { Symbol } from "@repo/ui/web/symbol";
 import { PressedTask } from "../ui/task-card";
@@ -90,12 +90,11 @@ export function BidVoteLink({
         className={rail ? "fr:w-float-room-across" : "fr:min-w-member-card"}
         trigger={
           <LinkButton
+            label={link.label}
             track="Bid vote: start from the board"
             unmet={hold ?? link.why}
             disabled={link.disabled && link.why === null}
-          >
-            {link.label}
-          </LinkButton>
+          />
         }
       >
         <StartVote
@@ -222,10 +221,15 @@ function StartVote({
         />
       </RadioGroup>
       <div className="fr:mx-3.5 fr:mt-1.5 fr:flex fr:items-center fr:justify-between fr:border-t fr:border-line fr:py-3">
-        <LinkButton tone="quiet" className="fr:pl-1.5" onClick={onEnterResult}>
-          {WORDS.enterResult}
-        </LinkButton>
+        <div className="fr:pl-1.5">
+          <LinkButton
+            label={WORDS.enterResult}
+            tone="quiet"
+            onClick={onEnterResult}
+          />
+        </div>
         <Button
+          label={WORDS.start}
           variant="main"
           size="small"
           unmet={why}
@@ -236,9 +240,7 @@ function StartVote({
               if (started) onStarted(started.id);
             });
           }}
-        >
-          {WORDS.start}
-        </Button>
+        />
       </div>
     </>
   );
@@ -287,6 +289,7 @@ function EnterResultDialog({
         <>
           <DialogCancel />
           <Button
+            label={WORDS.save}
             variant="main"
             unmet={hold ?? results.why}
             pending={busy}
@@ -298,9 +301,7 @@ function EnterResultDialog({
                 onSaved(saved.id);
               });
             }}
-          >
-            {WORDS.save}
-          </Button>
+          />
         </>
       }
     >

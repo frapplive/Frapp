@@ -3,7 +3,7 @@
 import { useTermsStep } from "@repo/hooks/use-terms-step";
 import { FRAPP_HOUSE } from "@repo/house-scene/view";
 import { START_WORDS } from "@repo/validation";
-import { Button } from "../../ui/button";
+import { Button } from "@repo/ui/web/button";
 import { useFailureToast } from "../../ui/failure-toast";
 import { useLeaving } from "../leaving";
 import { Stage } from "../stage";
@@ -34,13 +34,12 @@ export function TermsPage() {
     >
       <Says title={START_WORDS.termsTitle} />
       <Button
+        label={START_WORDS.agree}
         variant="main"
-        className="fr:w-full"
+        wide
         pending={terms.agreeing || leaving.busy}
         onClick={terms.agree}
-      >
-        {START_WORDS.agree}
-      </Button>
+      />
       <TermsLine />
     </Stage>
   );

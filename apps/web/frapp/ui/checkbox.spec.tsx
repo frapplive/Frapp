@@ -1,7 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
-import { Checkbox } from "./checkbox";
+import { Checkbox } from "@repo/ui/web/checkbox";
 
 describe("Checkbox", () => {
   it("is the browser's own checkbox, named by its words, and ticks on a press", async () => {

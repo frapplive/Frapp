@@ -29,7 +29,7 @@ import { isRushQuiet } from "@repo/hooks/rush-work";
 import { OpenedProspect, StageDot } from "@repo/ui/web/prospect";
 import { usePaidWriteHold } from "../chat/chapter-modules";
 import { InviteDialog } from "../directory/invite-dialog";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/web/button";
 import { cn } from "../ui/cn";
 import { FOCUS_CLASS } from "@repo/ui/web/focus";
 import { Menu } from "../ui/menu";
@@ -37,9 +37,10 @@ import { Pane, PaneBody } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
 import { PAPER_CLASS } from "../ui/paper";
 import { pressAttributes } from "@repo/ui/web/press-name";
-import { SectionHeader } from "../ui/section-header";
-import { ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
-import { Symbol } from "@repo/ui/web/symbol";
+import { SectionHeader } from "@repo/ui/web/section-header";
+import { ErrorCard } from "@repo/ui/web/error-card";
+import { Skeleton, SkeletonRow } from "@repo/ui/web/skeleton";
+import { Symbol, type SymbolName } from "@repo/ui/web/symbol";
 import { DuplicateCard } from "./duplicate";
 import { RUSH_SAYS } from "./failed";
 import { LogContact } from "./prospect-contact";
@@ -48,16 +49,16 @@ import { FollowUp } from "./prospect-follow-up";
 import { ProspectHistory } from "./prospect-history";
 import { NoteField, Notes } from "./prospect-notes";
 
-const ACTION_ICONS: Record<RushProspectActionKind, ReactNode> = {
-  bidGiven: <Symbol name="recruitment" />,
-  bidNotGiven: <Symbol name="undo" />,
-  saidNo: <Symbol name="close" />,
-  joined: <Symbol name="check" />,
-  notJoined: <Symbol name="undo" />,
-  invite: <Symbol name="invite" />,
-  close: <Symbol name="done" />,
-  reopen: <Symbol name="retry" />,
-  move: <Symbol name="goTo" />,
+const ACTION_SYMBOLS: Record<RushProspectActionKind, SymbolName> = {
+  bidGiven: "recruitment",
+  bidNotGiven: "undo",
+  saidNo: "close",
+  joined: "check",
+  notJoined: "undo",
+  invite: "invite",
+  close: "done",
+  reopen: "retry",
+  move: "goTo",
 };
 
 /** The main actions whose symbol alone doesn't say what they do. */
@@ -116,7 +117,7 @@ export function ProspectPane({
     hold: hold.hold,
     onMove,
     says: RUSH_SAYS,
-    icons: ACTION_ICONS,
+    icons: ACTION_SYMBOLS,
   });
   const { name, main, invite, bodyProps } = page;
   const gates = rushProspectGates(bodyProps);
@@ -137,22 +138,28 @@ export function ProspectPane({
         action={
           main ? (
             <Button
+              label={main.label}
               track={main.track}
               variant="main"
               unmet={main.unmet}
               pending={main.pending}
               // Beside the board there is room for its words. In a phone's
               // window there is none.
-              glyph={
+              foldsTo={
                 !back && WORDED_KINDS.has(main.kind) ? undefined : main.icon
               }
               onClick={main.onSelect}
-            >
-              {main.label}
-            </Button>
+            />
           ) : undefined
         }
-        more={page.more.length > 0 ? page.more : undefined}
+        more={
+          page.more.length > 0
+            ? page.more.map(({ icon, ...entry }) => ({
+                ...entry,
+                icon: <Symbol name={icon} />,
+              }))
+            : undefined
+        }
         onClose={back ? undefined : onClose}
       />
       <PaneBody className="fr:gap-6">

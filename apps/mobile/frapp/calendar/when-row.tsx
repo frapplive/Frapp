@@ -10,7 +10,7 @@ import { selectionHaptic } from "@repo/ui/phone/haptics";
 import { color, space, text } from "@repo/theme/phone";
 import { DateField, formatTimeLabel, TimeField } from "../ui/date-field";
 import { useAccent } from "@repo/ui/phone/around";
-import { LinkButton } from "../ui/section-header";
+import { LinkButton } from "@repo/ui/phone/link-button";
 import { PickRow } from "./form-rows";
 
 const TIME = /^([01]\d|2[0-3]):([0-5]\d)$/;

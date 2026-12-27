@@ -270,10 +270,11 @@ describe("the phone's sign-in", () => {
       await type(START_WORDS.codeLabel, "000000");
       expect(house.view).toMatchObject({ knocks: 1, digits: 0 });
       expect(screenText(tree!)).toContain(EMAIL_CODE_COPY.wrongCode);
-      expect(
-        flatStyle(tree!.root.findByProps({ testID: "code-box-1" }).props.style)
-          .borderColor,
-      ).toBe(color.bad);
+      const [, box] = tree!.root.findAll(
+        ({ type, props }) =>
+          typeof type === "string" && props.testID === "code-boxes.box",
+      );
+      expect(flatStyle(box!.props.style).borderColor).toBe(color.bad);
       // Heard again by a screen reader that lands back in the boxes.
       expect(
         field(`${START_WORDS.codeLabel}, ${EMAIL_CODE_COPY.wrongCode}`),
