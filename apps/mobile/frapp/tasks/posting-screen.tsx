@@ -23,7 +23,7 @@ import { RecordBars } from "../ui/record-bars";
 import { HeaderMenu } from "../ui/header-menu";
 import { AtInset } from "@repo/ui/phone/edge";
 import { useInFront } from "@repo/ui/phone/in-front";
-import type { MenuEntry } from "../ui/menu";
+import type { MenuEntry } from "@repo/ui/phone/menu";
 import { Group } from "../ui/row";
 import { Screen } from "../ui/screen";
 import { SectionHeader } from "@repo/ui/phone/section-header";

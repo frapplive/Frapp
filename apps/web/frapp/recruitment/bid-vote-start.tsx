@@ -29,7 +29,7 @@ import { DayAndTime } from "../ui/day-and-time";
 import { Dialog, DialogCancel } from "../ui/dialog";
 import { Face } from "@repo/ui/web/face";
 import { PickerPill } from "../ui/picker";
-import { Popover } from "../ui/popover";
+import { Popover } from "@repo/ui/web/popover";
 import { Group, RadioGroup, RadioRow, Row } from "../ui/row";
 import { LinkButton } from "@repo/ui/web/link-button";
 import { Choice } from "../ui/segments";

@@ -21,7 +21,7 @@ import { useHouse, useHouseStage, useWordsBefore } from "../house/house";
 import { cn } from "../ui/cn";
 import { useHoldContent } from "@repo/ui/web/hold-content";
 import { IconButton } from "@repo/ui/web/icon-button";
-import { MoreMenu, type MenuEntry } from "../ui/menu";
+import { MoreMenu, type MenuEntry } from "@repo/ui/web/menu";
 import { OnHouseProvider } from "@repo/ui/web/stands-on";
 import { Window } from "../ui/window";
 import { useAway } from "./away";

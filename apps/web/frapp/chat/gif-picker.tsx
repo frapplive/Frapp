@@ -24,7 +24,7 @@ import { Button } from "@repo/ui/web/button";
 import { cn } from "../ui/cn";
 import { SearchField } from "@repo/ui/web/field";
 import { FOCUS_CLASS } from "@repo/ui/web/focus";
-import { Popover } from "../ui/popover";
+import { Popover } from "@repo/ui/web/popover";
 import { Tabs } from "../ui/segments";
 import { EmptyLine } from "@repo/ui/web/empty-line";
 import { ErrorCard } from "@repo/ui/web/error-card";

@@ -11,7 +11,7 @@ vi.mock("./screen-channel", () => ({
 
 import { CONTROL_WORDS, MESSAGE_MENU_WORDS } from "@repo/validation";
 import { flatStyle } from "@/test/flat-style";
-import type { Box } from "../ui/beside";
+import type { Box } from "@repo/ui/phone/popover";
 import { FrappUi } from "../ui/provider";
 import { HELD_AIR, HELD_GAP } from "./held-place";
 import { HeldConversation, MessageMenu } from "./message-menu";

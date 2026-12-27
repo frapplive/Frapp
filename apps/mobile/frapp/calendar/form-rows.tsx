@@ -16,7 +16,7 @@ import {
   text,
   useEntryPad,
 } from "@repo/theme/phone";
-import { Beside, type Box, openBeside } from "../ui/beside";
+import { Popover, type Box, openBeside } from "@repo/ui/phone/popover";
 import { PickOne, type PickerOption } from "../ui/picker";
 import { useAccent } from "@repo/ui/phone/around";
 import { Row } from "../ui/row";
@@ -260,9 +260,9 @@ export function PickRow({
           </Text>
         </View>
       </Pressable>
-      <Beside wide at={at} label={title} onClose={close}>
+      <Popover wide at={at} label={title} onClose={close}>
         {typeof children === "function" ? children(close) : children}
-      </Beside>
+      </Popover>
     </View>
   );
 }

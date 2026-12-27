@@ -4,7 +4,7 @@ import { SHELL_WORDS } from "@repo/validation";
 import { asRoute } from "@/lib/href";
 import { settingsPageRoute } from "../shell/places";
 import { Header } from "../ui/header";
-import type { MenuEntry } from "../ui/menu";
+import type { MenuEntry } from "@repo/ui/phone/menu";
 import { Screen } from "../ui/screen";
 import { toast } from "../ui/toast";
 import { ViewWord } from "../ui/view-word";

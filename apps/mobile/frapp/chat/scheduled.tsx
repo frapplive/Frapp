@@ -26,7 +26,8 @@ import { Button } from "@repo/ui/phone/button";
 import { Dialog } from "../ui/dialog";
 import { useFailureToast } from "../ui/failure-toast";
 import { Field, TextArea } from "@repo/ui/phone/field";
-import { type MenuEntry, menuParts } from "../ui/menu-rows";
+import { floatPanel } from "@repo/ui/phone/float";
+import type { MenuEntry } from "@repo/ui/phone/menu";
 import { Group, Row } from "../ui/row";
 import { Sheet } from "../ui/sheet";
 import { Symbol } from "@repo/ui/phone/symbol";
@@ -300,7 +301,7 @@ function EditScheduled({
           />
         </Field>
         {list.open ? (
-          <View style={[menuParts.surface, menuParts.shadow]}>
+          <View {...floatPanel({ rows: false })}>
             <MentionList
               rows={list.rows}
               mentions={mentions}

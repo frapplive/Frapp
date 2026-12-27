@@ -1,29 +1,7 @@
 "use client";
 
-import { createContext, useContext, useSyncExternalStore } from "react";
-import { size } from "@repo/theme/tokens";
-
-/**
- * How much of the shell the window has room for (R15Shell):
- *
- * - `wide`: the sidebar, the page and what opened beside it.
- * - `narrow`: the third column goes first. The sidebar and the page keep
- *   their sizes, and what opens beside takes the middle with a back arrow.
- *   Nothing ever slides over the page (Paul's standing rule).
- * - `rail`: narrower still, the sidebar folds to symbols and the channel
- *   list is one press away, under Messages.
- */
-export type WindowForm = "wide" | "narrow" | "rail";
-
-export function windowFormFor(width: number): WindowForm {
-  if (width < size.windowRail) return "rail";
-  return width < size.windowNarrow ? "narrow" : "wide";
-}
-
-function subscribe(onChange: () => void): () => void {
-  window.addEventListener("resize", onChange);
-  return () => window.removeEventListener("resize", onChange);
-}
+import { createContext, useContext } from "react";
+import { useWholeWindowForm, type WindowForm } from "@repo/ui/web/window-form";
 
 /**
  * The window's form, kept current as it is resized. On the server there is
@@ -35,18 +13,6 @@ export function useWindowForm(): WindowForm {
   const beside = useContext(PanelBesideContext);
   const form = useWholeWindowForm();
   return beside && form === "wide" ? "narrow" : form;
-}
-
-/**
- * The window's own form, whatever is docked in it: for a rule about the
- * screen it is on (a vote up on a wall), not the room a page has left.
- */
-export function useWholeWindowForm(): WindowForm {
-  return useSyncExternalStore(
-    subscribe,
-    () => windowFormFor(window.innerWidth),
-    () => "wide" as const,
-  );
 }
 
 /**

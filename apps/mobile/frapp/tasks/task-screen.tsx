@@ -70,13 +70,13 @@ import { SHELL_PATHS, taskEditPath, taskPath } from "../shell/places";
 import { paper } from "@repo/theme/paper";
 import { color, radius, size, space, text } from "@repo/theme/phone";
 import type { BarAsks } from "../ui/bar-asks";
-import { Beside, openBeside, type Box } from "../ui/beside";
+import { Popover, openBeside, type Box } from "@repo/ui/phone/popover";
 import { Button } from "@repo/ui/phone/button";
 import { Face } from "@repo/ui/phone/face";
 import { TextArea, TextField } from "@repo/ui/phone/field";
 import { RecordBars } from "../ui/record-bars";
 import { HeaderMenu } from "../ui/header-menu";
-import type { MenuEntry } from "../ui/menu";
+import type { MenuEntry } from "@repo/ui/phone/menu";
 import { useAskAboutRow } from "../ask/ask-from";
 import { Group, Row } from "../ui/row";
 import { Screen } from "../ui/screen";
@@ -812,7 +812,7 @@ function People({
           }
         />
       </View>
-      <Beside
+      <Popover
         wide
         at={addAt}
         label={TASK_ADD_PEOPLE_WORDS.open}
@@ -838,7 +838,7 @@ function People({
             },
           }}
         />
-      </Beside>
+      </Popover>
       <Group>
         {people.rows.map((person) => (
           <Row

@@ -17,11 +17,9 @@ import { SIGN_IN_PATH } from "../routes";
 import { cn } from "../ui/cn";
 import { Face } from "@repo/ui/web/face";
 import { FOCUS_CLASS } from "@repo/ui/web/focus";
-import { Menu, type MenuEntry } from "../ui/menu";
-import { Symbol } from "@repo/ui/web/symbol";
+import { Menu, type MenuEntry } from "@repo/ui/web/menu";
 import { errorToast } from "../ui/toast";
 import { useConfirmDropUploads } from "./confirm-drop-uploads";
-import { UnreadDot } from "@repo/ui/web/unread";
 import { ownStatusEntries, useOwnStatus } from "./own-status";
 import { PAGE_PATHS } from "./pages";
 import { usePrefetchPages } from "./use-prefetch-pages";
@@ -94,41 +92,41 @@ export function AccountMenu({
       ? [
           {
             label: MEMBER_STATUS_LABEL[status],
-            icon: <Symbol name="presence" />,
+            icon: "presence" as const,
             onSelect: () => undefined,
             submenu: ownStatusEntries(status, setStatus),
           } satisfies MenuEntry,
           {
             label: OWN_PROFILE_WORDS.customStatus,
-            icon: <Symbol name="status" />,
+            icon: "status" as const,
             onSelect: () => setEditingLine(true),
           } satisfies MenuEntry,
         ]
       : []),
     {
       label: SHELL_WORDS.profile,
-      icon: <Symbol name="profile" />,
+      icon: "profile",
       onSelect: () => onOpen(PAGE_PATHS.profile),
     },
     {
       label: SHELL_WORDS.settings,
-      icon: <Symbol name="settings" />,
+      icon: "settings",
       onSelect: () => onOpen(PAGE_PATHS.settings),
     },
     // Your density (#7947; #6720). A row of its own until Settings'
     // window is built and holds the page (#6456).
     {
       label: SHELL_WORDS.appearance,
-      icon: <Symbol name="appearance" />,
+      icon: "appearance",
       onSelect: () => onOpen(PAGE_PATHS.appearance),
     },
     "separator",
     {
       label: SHELL_WORDS.whatsNew,
-      icon: <Symbol name="news" />,
+      icon: "news",
       // Entries this browser stood down from showing (`WhatsNewHost`).
       detail: whatsNewUnread ? ACCOUNT_MENU_WORDS.whatsNewUnread : undefined,
-      trailing: whatsNewUnread ? <UnreadDot /> : undefined,
+      unread: whatsNewUnread,
       onSelect: () => onOpen(PAGE_PATHS.whatsNew),
     },
     // A council's space has no board: the API serves it to chapters (#8869).
@@ -137,13 +135,13 @@ export function AccountMenu({
       : [
           {
             label: SUGGESTION_WORDS.door,
-            icon: <Symbol name="suggestions" />,
+            icon: "suggestions" as const,
             onSelect: () => onOpen(PAGE_PATHS.suggestions),
           } satisfies MenuEntry,
         ]),
     {
       label: SHELL_WORDS.signOut,
-      icon: <Symbol name="leave" />,
+      icon: "leave",
       onSelect: signOut,
     },
   ];

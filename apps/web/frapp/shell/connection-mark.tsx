@@ -4,7 +4,7 @@ import { CONNECTION_SYMBOLS, connectionIndicator } from "@repo/validation";
 import { useOpenChatTransport } from "@repo/hooks/open-chat-transport";
 import { useNetwork } from "@/lib/providers/network-provider";
 import { IconButton } from "@repo/ui/web/icon-button";
-import { Popover } from "../ui/popover";
+import { Popover } from "@repo/ui/web/popover";
 import { Symbol } from "@repo/ui/web/symbol";
 /** A whole list per tone: `cn` joins and never merges. */
 const MARK_TONE_CLASSES = {

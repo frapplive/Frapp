@@ -42,7 +42,7 @@ import {
   space,
   text,
 } from "@repo/theme/phone";
-import { type MenuEntry, MoreMenu, useThingMenu } from "./menu";
+import { type MenuEntry, MoreMenu, useThingMenu } from "@repo/ui/phone/menu";
 import { entryPaint } from "@repo/ui/phone/entry-paint";
 import { useAccent, useUi } from "@repo/ui/phone/around";
 import { useScrollLock } from "./screen";

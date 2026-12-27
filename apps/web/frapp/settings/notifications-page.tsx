@@ -37,7 +37,7 @@ import {
 import { useNetwork } from "@/lib/providers/network-provider";
 import { Button } from "@repo/ui/web/button";
 import { Picker, PickerPill } from "../ui/picker";
-import { Popover } from "../ui/popover";
+import { Popover } from "@repo/ui/web/popover";
 import { Group, Row } from "../ui/row";
 import { SectionHeader } from "@repo/ui/web/section-header";
 import { LinkButton } from "@repo/ui/web/link-button";

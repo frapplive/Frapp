@@ -20,13 +20,12 @@ import { Button } from "@repo/ui/web/button";
 import { copyText } from "../ui/copy";
 import { Dialog } from "../ui/dialog";
 import { EmptyPlace } from "@repo/ui/web/empty-place";
-import { ContextMenu, MoreMenu, type MenuEntry } from "../ui/menu";
+import { ContextMenu, MoreMenu, type MenuEntry } from "@repo/ui/web/menu";
 import { Group, Row } from "../ui/row";
 import { SectionHeader } from "@repo/ui/web/section-header";
 import { ErrorCard } from "@repo/ui/web/error-card";
 import { Skeleton, SkeletonHeading, SkeletonRow } from "@repo/ui/web/skeleton";
 import { StatusSymbol } from "@repo/ui/web/word-mark";
-import { Symbol } from "@repo/ui/web/symbol";
 import { errorToast, tellAs } from "../ui/toast";
 
 /**
@@ -181,7 +180,7 @@ export function InvitedList({
                         entries={[
                           {
                             label: JOIN_REQUEST_WORDS.dismiss,
-                            icon: <Symbol name="close" />,
+                            icon: "close",
                             onSelect: () => asks.dismiss(row),
                           },
                         ]}
@@ -222,7 +221,7 @@ export function InvitedList({
 }
 
 const ICONS = {
-  link: <Symbol name="link" />,
-  again: <Symbol name="email" />,
-  revoke: <Symbol name="delete" />,
-};
+  link: "link",
+  again: "email",
+  revoke: "delete",
+} as const;

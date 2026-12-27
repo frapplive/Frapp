@@ -117,7 +117,7 @@ import {
 } from "@repo/validation";
 import { useChannelRowMenus } from "@/frapp/chat/channel-row-menu";
 import { albumPath } from "@/frapp/shell/places";
-import type { MenuEntry } from "@/frapp/ui/menu";
+import type { MenuEntry } from "@repo/ui/phone/menu";
 
 const CATEGORY_ID = "0a000000-0000-4000-8000-000000000001";
 const categories = [

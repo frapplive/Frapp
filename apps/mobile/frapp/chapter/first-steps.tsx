@@ -2,7 +2,7 @@ import { useHideSetup, useSetupRow, useSetupRowState } from "@repo/hooks";
 import { SETUP_CHECKLIST_WORDS } from "@repo/validation";
 import { SHELL_PATHS } from "../shell/places";
 import { useInFront } from "@repo/ui/phone/in-front";
-import type { MenuEntry } from "../ui/menu";
+import type { MenuEntry } from "@repo/ui/phone/menu";
 import { tellNoticeAs } from "../ui/toast";
 import { PressedTask } from "../ui/task-card";
 

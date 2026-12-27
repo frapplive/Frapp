@@ -1,3 +1,4 @@
+import { curve, motion } from "@repo/theme/phone";
 import { useEffect } from "react";
 import {
   Easing,
@@ -6,8 +7,27 @@ import {
   useSharedValue,
   withTiming,
 } from "react-native-reanimated";
-import { curve, motion } from "@repo/theme/phone";
-import { useUi } from "@repo/ui/phone/around";
+import { useUi } from "../around/around.phone";
+import { phoneLook } from "../look/phone";
+import { floatLook } from "./float.look";
+
+const ui = phoneLook(floatLook);
+
+/**
+ * What a floating panel wears, with room round the rows in it unless what it
+ * holds has its own. `casts` is off
+ * over the dark round a thing held down (`Held`), where its shadow would fall
+ * on the thing.
+ */
+export const floatPanel = ({
+  casts = true,
+  rows = true,
+}: { casts?: boolean; rows?: boolean } = {}) =>
+  ui("panel", {
+    by: "touch",
+    holds: rows ? "rows" : undefined,
+    casts: casts ? "page" : undefined,
+  });
 
 /** How far under its size a menu or a bubble starts before it grows. */
 const GROW_FROM = 0.92;

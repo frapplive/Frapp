@@ -19,7 +19,7 @@ import { CONTROL_WORDS, roleColorOrNull } from "@repo/validation";
 import { Button } from "@repo/ui/web/button";
 import { cn } from "../ui/cn";
 import { Dialog } from "../ui/dialog";
-import { MoreMenu, type MenuEntry } from "../ui/menu";
+import { MoreMenu, type MenuEntry } from "@repo/ui/web/menu";
 import { Group, Row } from "../ui/row";
 import { SectionHeader } from "@repo/ui/web/section-header";
 import { LinkButton } from "@repo/ui/web/link-button";
@@ -47,9 +47,9 @@ export function failed(title: string, error: unknown): void {
 }
 
 const MENU_ICONS = {
-  moveUp: <Symbol name="arrowUp" />,
-  moveDown: <Symbol name="arrowDown" />,
-  delete: <Symbol name="delete" />,
+  moveUp: "arrowUp",
+  moveDown: "arrowDown",
+  delete: "delete",
 } as const;
 
 /**
@@ -63,13 +63,13 @@ export function menuEntries(items: readonly RolesMenuItem[]): MenuEntry[] {
       return {
         label: item.label,
         track: "roles-parts: item label",
-        icon: <Symbol name="tier" />,
+        icon: "tier",
         disabled: item.disabled,
         onSelect: () => undefined,
         submenu: item.choices.map((choice) => ({
           label: choice.label,
           track: "roles-parts: choice label",
-          icon: <Symbol name="tier" />,
+          icon: "tier",
           onSelect: choice.onSelect,
         })),
       };

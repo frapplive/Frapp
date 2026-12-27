@@ -40,7 +40,7 @@ import { Button } from "@repo/ui/phone/button";
 import { CopyButton } from "../ui/copy-button";
 import { Chip } from "@repo/ui/phone/chip";
 import { EmptyPlace, NothingFound } from "@repo/ui/phone/empty-place";
-import type { MenuAction, MenuEntry } from "../ui/menu";
+import type { MenuAction, MenuEntry } from "@repo/ui/phone/menu";
 import { Header } from "../ui/header";
 import { Screen } from "../ui/screen";
 import { SectionHeader } from "@repo/ui/phone/section-header";

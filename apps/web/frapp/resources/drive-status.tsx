@@ -22,7 +22,7 @@ import { drivePanelPath } from "./resource-paths";
 import { Button, ButtonLink } from "@repo/ui/web/button";
 import { cn } from "../ui/cn";
 import { IconButton } from "@repo/ui/web/icon-button";
-import { Popover } from "../ui/popover";
+import { Popover } from "@repo/ui/web/popover";
 import { errorToast, toast } from "../ui/toast";
 
 /** Drive's settings in the new Settings (3F8, #7450). */

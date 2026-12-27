@@ -36,7 +36,7 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   },
 }));
 
-import { LongPress, type MenuEntry } from "../ui/menu";
+import { LongPress, type MenuEntry } from "@repo/ui/phone/menu";
 import { AwayCard } from "./away-card";
 
 const line = (id: string, over: Partial<AwayLine> = {}): AwayLine => ({

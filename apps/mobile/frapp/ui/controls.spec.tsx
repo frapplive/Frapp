@@ -13,16 +13,9 @@ const palette = vi.hoisted(() => ({
 }));
 
 import { CONTROL_WORDS, UNSAVED_CHANGES_WORDS } from "@repo/validation";
-import { color, size } from "@repo/theme/phone";
+import { color, size, space } from "@repo/theme/phone";
 import { Button } from "@repo/ui/phone/button";
-import {
-  heightBeside,
-  LongPress,
-  type MenuEntry,
-  Menu,
-  menuPosition,
-  MoreMenu,
-} from "@/frapp/ui/menu";
+import { LongPress, type MenuEntry, Menu, MoreMenu } from "@repo/ui/phone/menu";
 import { FrappUi } from "@/frapp/ui/provider";
 import { useUnsavedGuard } from "@/frapp/ui/unsaved-guard";
 import { flatStyle } from "@/test/flat-style";
@@ -116,6 +109,12 @@ describe("what a press feels like", () => {
         node.props.accessibilityRole === "menu",
     );
     expect(flatStyle(menu.props.style)).toMatchObject({ left: 120, top: 300 });
+    // With room round its rows, which the panel gives them.
+    expect(
+      tree!.root
+        .findAll(({ props }) => props.testID === "float.panel")
+        .map(({ props }) => flatStyle(props.style).paddingVertical),
+    ).toContain(space[1.5]);
   });
 
   it("opens the same menu somewhere else for a press somewhere else", async () => {
@@ -259,8 +258,7 @@ describe("the menu", () => {
     });
     const dark = () =>
       tree!.root.findAll(
-        (node) =>
-          typeof node.type === "string" && node.props.testID === "around",
+        (node) => typeof node.type === "string" && node.props.testID === "held",
       );
     const event = { nativeEvent: { pageX: 10, pageY: 210 } };
     act(() => pressable("Bylaws").props.onLongPress(event));
@@ -328,24 +326,6 @@ describe("the menu", () => {
     );
   });
 
-  it("opens at the press, pulled back inside the window so no row is cut off", () => {
-    const menu = { width: 236, height: 200 };
-    const frame = { width: 402, height: 874 };
-    const inset = { top: 60, bottom: 40, side: 14 };
-    expect(menuPosition({ x: 100, y: 300 }, menu, frame, inset)).toEqual({
-      left: 100,
-      top: 300,
-    });
-    expect(menuPosition({ x: 390, y: 860 }, menu, frame, inset)).toEqual({
-      left: 402 - 14 - 236,
-      top: 874 - 40 - 200,
-    });
-    expect(menuPosition({ x: 2, y: 5 }, menu, frame, inset)).toEqual({
-      left: 14,
-      top: 60,
-    });
-  });
-
   // It hung from the finger, so under a name in the middle of the top it ran
   // to the screen's edge.
   it("stands under the middle of a page's name, wherever it was pressed", async () => {
@@ -368,72 +348,7 @@ describe("the menu", () => {
     });
   });
 
-  it("ends in the middle of a row where there is more under it", async () => {
-    const entries: MenuEntry[] = ["Open", "Rename", "Move", "Delete"].map(
-      (label) => ({ label, icon: "edit", onSelect: vi.fn() }),
-    );
-    await draw(
-      <Menu at={{ x: 10, y: 10 }} entries={entries} onClose={vi.fn()} />,
-    );
-    const list = () => tree!.root.findByProps({ testID: "menu-rows" });
-    const laid = (y: number, height: number) => ({
-      nativeEvent: { layout: { x: 0, y, width: 200, height } },
-    });
-    const rows = list()
-      .findAll(
-        (node) =>
-          (node.type as unknown) === "View" &&
-          typeof node.props.onLayout === "function",
-      )
-      .slice(-entries.length);
-    act(() => {
-      rows.forEach((row, at) => row.props.onLayout(laid(at * 44, 44)));
-      list().props.onContentSizeChange(200, 176);
-      list().props.onLayout(laid(0, 176));
-    });
-    // Room for all of it: nothing is cut.
-    expect(flatStyle(list().props.style).maxHeight).toBeUndefined();
-    // Room for exactly three: the third is cut, so the fourth is looked for.
-    act(() => list().props.onLayout(laid(0, 132)));
-    expect(flatStyle(list().props.style).maxHeight).toBe(110);
-  });
-
-  it("is no taller than a held thing leaves room for, down to five rows", () => {
-    const five = 5 * size.controlLarge;
-    // 852 tall, a row in the middle: 384 over it, 372 under it.
-    expect(heightBeside({ y: 400, height: 60 }, 450, 8, 840)).toBe(384);
-    expect(heightBeside({ y: 400, height: 60 }, 300, 8, 840)).toBe(300);
-    // Something that fills the page leaves no room, so it is covered.
-    expect(heightBeside({ y: five - 40, height: 500 }, 450, 8, 840)).toBe(450);
-  });
-
   it("opens beside the thing held, never over it", async () => {
-    const menu = { width: 236, height: 200 };
-    const frame = { width: 402, height: 874 };
-    const inset = { top: 60, bottom: 40, side: 14 };
-    const row = (y: number) => ({
-      x: 100,
-      y: y + 20,
-      thing: { x: 14, y, width: 374, height: 54 },
-    });
-    // Under it, with a gap.
-    expect(menuPosition(row(300), menu, frame, inset)).toEqual({
-      left: 100,
-      top: 300 + 54 + 8,
-    });
-    // Near the foot there is no room under it, so over it.
-    expect(menuPosition(row(700), menu, frame, inset)).toEqual({
-      left: 100,
-      top: 700 - 8 - 200,
-    });
-    // Dots low on the screen ask for over it, and get it while it fits.
-    expect(menuPosition(row(400), menu, frame, inset, "above").top).toBe(
-      400 - 8 - 200,
-    );
-    expect(menuPosition(row(120), menu, frame, inset, "above").top).toBe(
-      120 + 54 + 8,
-    );
-
     // A held row hands its own box over.
     const measured = (
       done: (x: number, y: number, width: number, height: number) => void,
@@ -490,20 +405,6 @@ describe("the menu", () => {
         node.props.accessibilityRole === "menu",
     );
     expect(flatStyle(drawn.props.style)).toMatchObject({ top: 112 });
-  });
-
-  it("stands on the point when it opens above, still inside the window", () => {
-    const menu = { width: 236, height: 200 };
-    const frame = { width: 402, height: 874 };
-    const inset = { top: 60, bottom: 40, side: 14 };
-    // The composer's plus, at the foot: the menu's bottom edge meets it.
-    expect(
-      menuPosition({ x: 20, y: 700 }, menu, frame, inset, "above"),
-    ).toEqual({ left: 20, top: 500 });
-    // Too near the top to stand there: pulled down to the inset.
-    expect(
-      menuPosition({ x: 20, y: 150 }, menu, frame, inset, "above"),
-    ).toEqual({ left: 20, top: 60 });
   });
 
   it("closes on a tap outside, on Android's back and on a screen reader's escape", async () => {

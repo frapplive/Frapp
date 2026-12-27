@@ -27,7 +27,7 @@ import { IconButton } from "@repo/ui/phone/icon-button";
 import { EdgeTaken, useOwnInset } from "@repo/ui/phone/edge";
 import { emojiText } from "@repo/ui/phone/emoji";
 import { LitWords } from "./lit";
-import { type MenuEntry, useThingMenu } from "./menu";
+import { type MenuEntry, useThingMenu } from "@repo/ui/phone/menu";
 import { pressTag } from "@repo/ui/phone/press-name";
 import { SkeletonWords } from "@repo/ui/phone/skeleton";
 import { Symbol, type SymbolName } from "@repo/ui/phone/symbol";

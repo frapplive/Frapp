@@ -22,7 +22,7 @@ import { cn } from "../ui/cn";
 import { Dialog } from "../ui/dialog";
 import { EmptyPlace, NothingFound } from "@repo/ui/web/empty-place";
 import { SearchField, TextField } from "@repo/ui/web/field";
-import { MoreMenu, type MenuEntry } from "../ui/menu";
+import { MoreMenu, type MenuEntry } from "@repo/ui/web/menu";
 import { Pane, paneEdgeClass } from "../ui/pane";
 import { paneEscape } from "../ui/pane-escape";
 import { PaneBack, PaneHeader } from "../ui/pane-header";
@@ -283,13 +283,13 @@ function ThreadRow({
   const entries: MenuEntry[] = [
     {
       label: ASK_THREADS_COPY.rename,
-      icon: <Symbol name="edit" />,
+      icon: "edit",
       onSelect: onRename,
     },
     "separator",
     {
       label: ASK_THREADS_COPY.delete,
-      icon: <Symbol name="delete" />,
+      icon: "delete",
       onSelect: onDelete,
       danger: true,
     },

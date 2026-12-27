@@ -28,6 +28,7 @@
 @import "./field/field.css";
 @import "./figures/figures.css";
 @import "./file-tile/file-tile.css";
+@import "./float/float.css";
 @import "./glyph/glyph.css";
 @import "./history/history.css";
 @import "./hover-word/hover-word.css";
@@ -36,6 +37,7 @@
 @import "./label/label.css";
 @import "./link-button/link-button.css";
 @import "./locked/locked.css";
+@import "./menu-row/menu-row.css";
 @import "./name-card/name-card.css";
 @import "./note/note.css";
 @import "./now/now.css";

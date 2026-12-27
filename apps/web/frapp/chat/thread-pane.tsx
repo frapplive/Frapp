@@ -38,7 +38,7 @@ import { useNetwork } from "@/lib/providers/network-provider";
 import { useThreadBlockList } from "@/lib/chat/use-thread-block-list";
 import { Button } from "@repo/ui/web/button";
 import { EmptyPlace } from "@repo/ui/web/empty-place";
-import type { MenuEntry } from "../ui/menu";
+import type { MenuEntry } from "@repo/ui/web/menu";
 import { cn } from "../ui/cn";
 import { Pane, paneEdgeClass } from "../ui/pane";
 import { paneEscape } from "../ui/pane-escape";
@@ -51,7 +51,6 @@ import { threadTitle } from "@repo/hooks/chat-row-facts";
 import { useThreadMessages } from "@repo/hooks/thread-messages";
 import { useRosterCatchUp } from "@repo/hooks/use-members";
 import { useComposerSendLater } from "@repo/hooks/use-scheduled-messages";
-import { Symbol } from "@repo/ui/web/symbol";
 import { useAtNewest } from "./at-newest";
 import { Composer } from "./composer";
 import { ComposerClosed, ComposerHeld } from "./composer-held";
@@ -495,7 +494,7 @@ export function ThreadPane({
   const more: MenuEntry[] = [
     {
       label: following ? SIDE_PANE_WORDS.unfollow : SIDE_PANE_WORDS.follow,
-      icon: following ? <Symbol name="unfollow" /> : <Symbol name="follow" />,
+      icon: following ? "unfollow" : "follow",
       onSelect: () =>
         void thread
           .setFollow(following ? "none" : "following")

@@ -13,7 +13,7 @@ import {
   View,
 } from "react-native";
 import { color, composerAnatomy, radius } from "@repo/theme/phone";
-import type { MenuPoint } from "./menu";
+import type { MenuPoint } from "@repo/ui/phone/menu";
 import { Symbol } from "@repo/ui/phone/symbol";
 import { touchReach } from "@repo/ui/phone/touch";
 

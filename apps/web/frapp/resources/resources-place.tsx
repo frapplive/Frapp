@@ -24,10 +24,9 @@ import { EmptyPlace } from "@repo/ui/web/empty-place";
 import { FOCUS_CLASS } from "@repo/ui/web/focus";
 import { Button } from "@repo/ui/web/button";
 import { Checkbox } from "@repo/ui/web/checkbox";
-import { MoreMenu, type MenuEntry } from "../ui/menu";
+import { MoreMenu, type MenuEntry } from "@repo/ui/web/menu";
 import { Group, Row } from "../ui/row";
 import { LinkButton } from "@repo/ui/web/link-button";
-import { Symbol } from "@repo/ui/web/symbol";
 import type { useResourceMenu } from "./resource-menu";
 import { placePath, uploadPath } from "./resource-paths";
 import {
@@ -124,7 +123,7 @@ export function ResourcesPlaceHead({
   if (onSelect && movableFiles(place, data).length > 1) {
     entries.push("separator", {
       label: RESOURCES_WORDS.select,
-      icon: <Symbol name="select" />,
+      icon: "select",
       onSelect,
     });
   }

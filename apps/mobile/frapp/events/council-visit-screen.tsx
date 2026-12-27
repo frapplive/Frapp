@@ -33,7 +33,7 @@ import { WhoFinder } from "../calendar/who-finder";
 import { EventHead, Headline } from "../council/event-rows";
 import { MemberMark } from "../council/recruitment-rows";
 import { color, radius, size, space, text } from "@repo/theme/phone";
-import { Beside, openBeside, type Box } from "../ui/beside";
+import { Popover, openBeside, type Box } from "@repo/ui/phone/popover";
 import { Button } from "@repo/ui/phone/button";
 import { IconButton } from "@repo/ui/phone/icon-button";
 import { Face } from "@repo/ui/phone/face";
@@ -243,7 +243,7 @@ function Going({
           }
         />
       </View>
-      <Beside
+      <Popover
         wide
         at={at}
         label={WORDS.addPeople}
@@ -269,7 +269,7 @@ function Going({
             },
           }}
         />
-      </Beside>
+      </Popover>
       {visit.going_people.length > 0 ? (
         <Group>
           {visit.going_people.map((person) => (
@@ -384,7 +384,7 @@ function RoleRow({
           ) : undefined
         }
       />
-      <Beside wide at={at} label={label} onClose={() => setAt(null)}>
+      <Popover wide at={at} label={label} onClose={() => setAt(null)}>
         <WhoFinder
           peopleOnly
           label={label}
@@ -396,7 +396,7 @@ function RoleRow({
             onChoose?.(on ? choice.id : null);
           }}
         />
-      </Beside>
+      </Popover>
     </View>
   );
 }

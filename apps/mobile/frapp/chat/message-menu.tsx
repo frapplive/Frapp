@@ -37,18 +37,17 @@ import {
   space,
   text,
 } from "@repo/theme/phone";
-import { Around } from "../ui/around";
-import type { Box } from "../ui/beside";
+import { Held } from "@repo/ui/phone/held";
+import type { Box } from "@repo/ui/phone/popover";
 import { Emoji } from "@repo/ui/phone/emoji";
-import { useGrow } from "../ui/grow";
+import { floatPanel, useGrow } from "@repo/ui/phone/float";
 import { Layer } from "@repo/ui/phone/layer";
-import { useMenuInset } from "../ui/menu";
+import { useMenuInset } from "@repo/ui/phone/menu";
 import {
   type MenuEntry,
-  menuParts,
   MenuRows,
   type MenuTile,
-} from "../ui/menu-rows";
+} from "@repo/ui/phone/menu";
 import { pressTag } from "@repo/ui/phone/press-name";
 import { useAccent, useUi } from "@repo/ui/phone/around";
 import { Symbol, type SymbolName } from "@repo/ui/phone/symbol";
@@ -276,7 +275,7 @@ export function MessageMenu({
         style={[StyleSheet.absoluteFill, follows]}
         pointerEvents="none"
       >
-        <Around
+        <Held
           thing={
             menu === null
               ? message
@@ -301,7 +300,7 @@ export function MessageMenu({
           <Animated.View
             exiting={FadeOut.duration(motion.micro.duration)}
             style={[
-              menuParts.surface,
+              floatPanel({ casts: false, rows: false }).style,
               styles.reactions,
               side,
               { top: place.top - HELD_GAP - REACTIONS },
@@ -325,7 +324,7 @@ export function MessageMenu({
         <Animated.View
           exiting={FadeOut.duration(motion.micro.duration)}
           style={[
-            menuParts.surface,
+            floatPanel({ casts: false }).style,
             styles.menu,
             side,
             {
@@ -432,7 +431,6 @@ const styles = StyleSheet.create({
     position: "absolute",
     height: REACTIONS,
     justifyContent: "center",
-    padding: 0,
     paddingHorizontal: space[1.5],
     borderRadius: radius.full,
   },

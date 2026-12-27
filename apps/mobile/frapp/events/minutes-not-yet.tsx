@@ -27,7 +27,7 @@ import { Button } from "@repo/ui/phone/button";
 import { useFailureToast } from "../ui/failure-toast";
 import { TextArea } from "@repo/ui/phone/field";
 import { WhoFinder } from "../calendar/who-finder";
-import { Beside, type Box, openBeside } from "../ui/beside";
+import { Popover, type Box, openBeside } from "@repo/ui/phone/popover";
 import { EdgeTaken } from "@repo/ui/phone/edge";
 import { Group, Row } from "../ui/row";
 import { LinkButton } from "@repo/ui/phone/link-button";
@@ -466,7 +466,7 @@ function NoteTakerFinder({
   onPick: (userId: string) => void;
 }) {
   return (
-    <Beside
+    <Popover
       wide
       at={at}
       label={MINUTES_NOT_YET_COPY.addNoteTaker}
@@ -482,7 +482,7 @@ function NoteTakerFinder({
           if (on) onPick(choice.id);
         }}
       />
-    </Beside>
+    </Popover>
   );
 }
 

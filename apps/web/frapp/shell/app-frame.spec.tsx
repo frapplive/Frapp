@@ -11,7 +11,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { size } from "@repo/theme/tokens";
 import { ConversationFrame } from "../chat/conversation-frame";
 import { pressAttributes } from "@repo/ui/web/press-name";
-import { PanelBesideContext, windowFormFor } from "./use-window-form";
+import { windowFormFor } from "@repo/ui/web/window-form";
+import { PanelBesideContext } from "./use-window-form";
 
 const state = vi.hoisted(() => ({ pathname: "/chat" }));
 vi.mock("next/navigation", () => ({

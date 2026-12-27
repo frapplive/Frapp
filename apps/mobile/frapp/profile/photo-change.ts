@@ -8,7 +8,7 @@ import {
 import { failureLine } from "@repo/hooks/error-copy";
 import { OWN_PROFILE_WORDS as WORDS } from "@repo/hooks/own-profile";
 import { pickAndSetProfilePhoto } from "@/lib/more/profile-photo";
-import type { MenuEntry } from "../ui/menu";
+import type { MenuEntry } from "@repo/ui/phone/menu";
 import { errorToast, toast, toastLine } from "../ui/toast";
 
 /**

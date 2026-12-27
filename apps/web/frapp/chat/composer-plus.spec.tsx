@@ -4,7 +4,7 @@ import { isValidElement } from "react";
 import { describe, expect, it, vi } from "vitest";
 import type { ComposerCard } from "@repo/chat-core/composer-card";
 import { COMPOSER_WORDS, CREATE_CARD_WORDS } from "@repo/validation";
-import type { MenuEntry } from "../ui/menu";
+import type { MenuEntry } from "@repo/ui/web/menu";
 import { useComposerPlusButton } from "./composer-plus";
 
 /** What the plus offers beside each thing waiting in the box. */

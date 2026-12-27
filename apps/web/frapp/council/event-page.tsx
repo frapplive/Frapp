@@ -36,7 +36,7 @@ import { ReadOnlyRow } from "../shell/read-only-row";
 import { Button } from "@repo/ui/web/button";
 import { cn } from "../ui/cn";
 import { Face } from "@repo/ui/web/face";
-import { MoreMenu, type MenuEntry } from "../ui/menu";
+import { MoreMenu, type MenuEntry } from "@repo/ui/web/menu";
 import { Pane, PaneBody } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
 import { ProgressBar } from "@repo/ui/web/progress";
@@ -46,7 +46,6 @@ import { EmptyLine } from "@repo/ui/web/empty-line";
 import { ErrorCard } from "@repo/ui/web/error-card";
 import { Skeleton, SkeletonRow } from "@repo/ui/web/skeleton";
 import { StatusSymbol } from "@repo/ui/web/word-mark";
-import { Symbol } from "@repo/ui/web/symbol";
 import { errorToast, tellAs } from "../ui/toast";
 import { CouncilCheckInButton } from "./event-check-in";
 import { MemberMark } from "./recruitment-tables";
@@ -123,19 +122,19 @@ export function CouncilEventPane({
       ? [
           {
             label: WORDS.download,
-            icon: <Symbol name="download" />,
+            icon: "download",
             onSelect: download,
           },
         ]
       : [];
   const more: MenuEntry[] = manage
     ? [
-        { label: WORDS.edit, icon: <Symbol name="edit" />, onSelect: onEdit },
+        { label: WORDS.edit, icon: "edit", onSelect: onEdit },
         ...downloads,
         "separator",
         {
           label: WORDS.delete,
-          icon: <Symbol name="delete" />,
+          icon: "delete",
           danger: true,
           onSelect: () => setDeleting(true),
         },
@@ -478,7 +477,7 @@ function PersonRow({
     ? [
         {
           label: WORDS.removeName,
-          icon: <Symbol name="close" />,
+          icon: "close",
           danger: true,
           onSelect: onRemove,
         },

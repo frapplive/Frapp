@@ -115,7 +115,7 @@ function draw(
     forwardOf: () => null,
     nameOf: () => "Jordan Hale",
     reactionsOf: (from) => from.reactions,
-    menuOf: () => [{ label: "Copy text", icon: null, onSelect: vi.fn() }],
+    menuOf: () => [{ label: "Copy text", icon: "copy" as const, onSelect: vi.fn() }],
     canReply: true,
     startReply: vi.fn(),
     toggleReaction: vi.fn(),

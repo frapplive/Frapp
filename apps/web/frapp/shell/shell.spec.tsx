@@ -31,7 +31,7 @@ import {
   shellPage,
   shellPageFor,
 } from "./pages";
-import { windowFormFor } from "./use-window-form";
+import { windowFormFor } from "@repo/ui/web/window-form";
 
 /** A menu's rows by their words, a row with a second list as [word, [...]]. */
 function words(entries: ReturnType<typeof chapterMenuEntries>) {

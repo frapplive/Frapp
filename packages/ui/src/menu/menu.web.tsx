@@ -2,6 +2,8 @@
 
 import * as RadixContext from "@radix-ui/react-context-menu";
 import * as RadixDropdown from "@radix-ui/react-dropdown-menu";
+import { float } from "@repo/theme/tokens";
+import { CONTROL_WORDS, menuBackLabel } from "@repo/validation";
 import {
   useImperativeHandle,
   useRef,
@@ -13,142 +15,40 @@ import {
   type Ref,
 } from "react";
 import { flushSync } from "react-dom";
-import { float } from "@repo/theme/tokens";
-import { CONTROL_WORDS, menuBackLabel, menuOrder } from "@repo/validation";
-import { cn } from "./cn";
-import type { ControlSize } from "@repo/ui/control-size";
-import { IconButton } from "@repo/ui/web/icon-button";
-import { pressAttributes } from "@repo/ui/web/press-name";
-import { useFloatLayerClass, useLayerHost } from "@repo/ui/web/layer";
+import type { ControlSize } from "../control-size/control-size";
 import {
   FLOAT_ENTER_CLASS,
   FLOAT_ROOM_CLASS,
-  FLOAT_SURFACE_CLASS,
-  Popover,
-} from "./popover";
-import { Symbol } from "@repo/ui/web/symbol";
-import { useWholeWindowForm } from "../shell/use-window-form";
+  floatPanelClass,
+} from "../float/float.web";
+import { IconButton } from "../icon-button/icon-button.web";
+import { useFloatLayerClass, useLayerHost } from "../layer/layer.web";
+import { menuLine, menuRowClass, MenuRowBody } from "../menu-row/menu-row.web";
+import { Popover } from "../popover/popover.web";
+import { pressAttributes } from "../press-name/press-name.web";
+import { useWholeWindowForm } from "../window-form/window-form.web";
+import {
+  listAt,
+  type MenuAction,
+  type MenuEntries,
+  type MenuEntry,
+} from "./menu.model";
+
+export type { MenuAction, MenuEntries, MenuEntry };
+
+const MENU_CLASS = `fr:block fr:w-menu ${FLOAT_ENTER_CLASS} ${FLOAT_ROOM_CLASS}`;
+
+/** The surface of a menu, in the layer it takes where it opens. */
+const useMenuClass = () =>
+  floatPanelClass(`${MENU_CLASS} ${useFloatLayerClass()}`, { holds: "rows" });
 
 /**
- * The one action menu: a short list on a solid floating
- * layer, never glass. A thing's menu is written once, as a list of entries,
- * and drawn twice: under its "..." button (`Menu`) and on right click
- * (`ContextMenu`), so the right click always opens the same menu and is
- * never the only way in.
- *
- * How to write one: the actions done most come first; every row has a
- * symbol; rare rows come last, after a line; the destructive row is red, last
- * of all and confirmed by a dialog. Only what the person may do is listed:
- * nothing is greyed for lack of permission (R4Menus). `disabled` is for a row
- * that can't be done right now.
+ * A row that opens a list stays a plain `menuitem` (it has a popup), so it
+ * can't say it is ticked the way a choice does: it says so after its name (Do
+ * Not Disturb, chosen, opening its lengths).
  */
-export type MenuEntry =
-  | "separator"
-  | {
-      /** What it does. Sentence case, no ellipsis. */
-      label: string;
-      /**
-       * The name its presses are recorded under (#8313), when the label is
-       * built at runtime. Fixed wording needs none (`press-name`).
-       */
-      track?: string;
-      /** Its symbol. Required: a symbol on every row. */
-      icon: ReactNode;
-      onSelect: () => void;
-      /**
-       * What it does puts the focus somewhere of its own: the message box, a
-       * dialog, a picker. It runs once the menu has closed, and the focus
-       * stays where it put it (#8755). Run while the menu is open, the menu
-       * holds the focus and then takes it back to its button.
-       */
-      movesFocus?: boolean;
-      /** The address it opens, so its reads start as it is pointed at (`WarmAhead`). */
-      opens?: string;
-      /** A second, quieter line under the label. */
-      detail?: string;
-      /** At the trailing edge: a shortcut, or an arrow for "opens elsewhere". */
-      trailing?: ReactNode;
-      /** Destroys something: red, and last. */
-      danger?: boolean;
-      /** Can't be done right now. */
-      disabled?: boolean;
-      /**
-       * A row that is a choice or a toggle: `true` for the one chosen (or a
-       * toggle that is on), `false` for one that isn't. Either way it is
-       * announced as ticked or not; leave it out for a plain action.
-       */
-      checked?: boolean;
-      /**
-       * The row opens a second, short list instead of doing something: the
-       * chapters to switch to, the statuses to set. The list opens beside the
-       * menu, or in its place in a window too narrow for both (#9039). It
-       * draws its own arrow, and `onSelect` is not called.
-       */
-      submenu?: readonly MenuEntry[];
-    };
-
-/**
- * A menu's entries, either already built or produced lazily when the menu
- * opens so closed rows don't allocate entries on every render.
- */
-export type MenuEntries = readonly MenuEntry[] | (() => readonly MenuEntry[]);
-
-const MENU_CLASS = cn(
-  FLOAT_SURFACE_CLASS,
-  FLOAT_ENTER_CLASS,
-  FLOAT_ROOM_CLASS,
-  "fr:w-menu fr:p-1.5",
-);
-
-/** A menu row's look, which the composer's `@` list draws its rows in too. */
-export const MENU_ITEM_CLASS =
-  "fr:flex fr:min-h-menu-row fr:cursor-pointer fr:items-center fr:gap-2.5 fr:rounded-tile fr:px-2.5 fr:py-1.5 fr:text-label fr:font-medium fr:outline-none fr:select-none fr:data-[highlighted]:bg-fill-active fr:data-[disabled]:cursor-default fr:data-[disabled]:text-text-off";
-
-export const MENU_SEPARATOR_CLASS = "fr:mx-1 fr:my-1.5 fr:h-px fr:bg-line";
-
-/** What is inside a row, the same in both menus. */
-function EntryBody({ entry }: { entry: Exclude<MenuEntry, "separator"> }) {
-  return (
-    <>
-      <span
-        aria-hidden="true"
-        className={cn(
-          "fr:grid fr:size-icon fr:shrink-0 fr:place-items-center fr:[&>svg]:size-icon",
-          entry.disabled
-            ? "fr:text-text-off"
-            : entry.danger
-              ? "fr:text-bad"
-              : "fr:text-text-muted",
-        )}
-      >
-        {entry.icon}
-      </span>
-      <span className="fr:min-w-0 fr:flex-1">
-        <span className="fr:block fr:truncate">{entry.label}</span>
-        {entry.detail ? (
-          <span className="fr:block fr:truncate fr:text-small fr:font-regular fr:text-text-faint">
-            {entry.detail}
-          </span>
-        ) : null}
-      </span>
-      {entry.checked ? <Symbol name="check" size="regular" /> : null}
-      {/* A row that opens a list stays a plain `menuitem` (it has a popup),
-          so it can't say it is ticked the way a choice does: it says so in
-          words (Do Not Disturb, chosen, opening its lengths). */}
-      {entry.checked && entry.submenu ? (
-        <span className="fr:sr-only">{MENU_CHOSEN}</span>
-      ) : null}
-      {entry.trailing ? (
-        <span className="fr:flex fr:shrink-0 fr:text-small fr:text-text-faint fr:[&>svg]:size-icon-small">
-          {entry.trailing}
-        </span>
-      ) : null}
-    </>
-  );
-}
-
-/** What a ticked row that opens a list says after its name. */
-const MENU_CHOSEN = ", chosen";
+const chosenWord = ({ checked }: MenuAction) =>
+  checked ? ", chosen" : undefined;
 
 /**
  * A choice says whether it is ticked, since the check itself is a picture. A
@@ -158,9 +58,6 @@ const choiceProps = (checked: boolean | undefined) =>
   checked === undefined
     ? {}
     : ({ role: "menuitemcheckbox", "aria-checked": checked } as const);
-
-const entryKey = (entry: MenuEntry, index: number) =>
-  entry === "separator" ? `separator-${index}` : entry.label;
 
 /**
  * The two Radix families a menu is drawn with: under a button, and on right
@@ -221,101 +118,74 @@ function MenuRows({
   step?: (label: string) => void;
 }) {
   const host = useLayerHost();
-  const menuClass = cn(MENU_CLASS, useFloatLayerClass());
+  const menuClass = useMenuClass();
   // Both families' parts take the same props; one set of names keeps the
   // rows below written once.
   const Parts = MENU_PARTS[kind] as typeof RadixDropdown;
-  const resolved = typeof entries === "function" ? entries() : entries;
-  // Destructive rows last under a line, whatever order they came in: one
-  // list draws in one order on web and on the phone (#6446, #6681).
-  return menuOrder(resolved).map((entry, index) =>
-    entry === "separator" ? (
-      <Parts.Separator
-        key={entryKey(entry, index)}
-        className={MENU_SEPARATOR_CLASS}
-      />
-    ) : entry.submenu && step ? (
-      <Parts.Item
-        key={entryKey(entry, index)}
-        {...pressAttributes(entry.track ?? entry.label)}
-        disabled={entry.disabled}
-        aria-haspopup="menu"
-        data-steps={entry.label}
-        onSelect={(event) => {
-          event.preventDefault();
-          step(entry.label);
-        }}
-        onKeyDown={(event) => {
-          if (event.key === "ArrowRight" && !entry.disabled) step(entry.label);
-        }}
-        className={cn(MENU_ITEM_CLASS, "fr:text-text")}
-      >
-        <EntryBody entry={{ ...entry, trailing: <Symbol name="open" /> }} />
-      </Parts.Item>
-    ) : entry.submenu ? (
-      <Parts.Sub key={entryKey(entry, index)}>
-        <Parts.SubTrigger
-          {...pressAttributes(entry.track ?? entry.label)}
-          disabled={entry.disabled}
-          className={cn(
-            MENU_ITEM_CLASS,
-            "fr:text-text fr:data-[state=open]:bg-fill-active",
-          )}
-        >
-          <EntryBody
-            entry={{
-              ...entry,
-              trailing: <Symbol name="open" />,
-            }}
-          />
-        </Parts.SubTrigger>
-        <Parts.Portal container={host}>
-          <Parts.SubContent
-            sideOffset={float.submenuOffset}
-            collisionPadding={float.edge}
-            className={menuClass}
-          >
-            <MenuRows entries={entry.submenu} after={after} kind={kind} />
-          </Parts.SubContent>
-        </Parts.Portal>
-      </Parts.Sub>
-    ) : (
-      <Parts.Item
-        key={entryKey(entry, index)}
-        {...pressAttributes(
-          entry.track ?? entry.label,
-          entry.disabled ? "greyed" : undefined,
-        )}
-        disabled={entry.disabled}
-        data-warm={entry.opens}
-        onSelect={
-          entry.movesFocus ? () => after(entry.onSelect) : entry.onSelect
-        }
-        {...choiceProps(entry.checked)}
-        className={cn(
-          MENU_ITEM_CLASS,
-          entry.danger ? "fr:text-bad" : "fr:text-text",
-        )}
-      >
-        <EntryBody entry={entry} />
-      </Parts.Item>
-    ),
+  const { shown } = listAt(
+    typeof entries === "function" ? entries() : entries,
+    [],
   );
-}
-
-/** The list open at the end of `path`, and as much of the path as is there. */
-function listAt(entries: MenuEntries, path: readonly string[]) {
-  let shown = typeof entries === "function" ? entries() : entries;
-  const open: string[] = [];
-  for (const label of path) {
-    const row = shown.find(
-      (entry) => entry !== "separator" && entry.label === label,
+  return shown.map((entry, index) => {
+    if (entry === "separator")
+      return <Parts.Separator key={`separator-${index}`} {...menuLine} />;
+    const { onSelect, track, submenu, movesFocus, warms, ...said } = entry;
+    const row = {
+      ...pressAttributes(
+        track ?? entry.label,
+        entry.disabled ? "greyed" : undefined,
+      ),
+      disabled: entry.disabled,
+      className: menuRowClass(entry),
+    };
+    if (submenu && step)
+      return (
+        <Parts.Item
+          key={entry.label}
+          {...row}
+          aria-haspopup="menu"
+          data-steps={entry.label}
+          onSelect={(event) => {
+            event.preventDefault();
+            step(entry.label);
+          }}
+          onKeyDown={(event) => {
+            if (event.key === "ArrowRight" && !entry.disabled)
+              step(entry.label);
+          }}
+        >
+          <MenuRowBody {...said} steps="in" spoken={chosenWord(entry)} />
+        </Parts.Item>
+      );
+    if (submenu)
+      return (
+        <Parts.Sub key={entry.label}>
+          <Parts.SubTrigger {...row}>
+            <MenuRowBody {...said} steps="in" spoken={chosenWord(entry)} />
+          </Parts.SubTrigger>
+          <Parts.Portal container={host}>
+            <Parts.SubContent
+              sideOffset={float.submenuOffset}
+              collisionPadding={float.edge}
+              className={menuClass}
+            >
+              <MenuRows entries={submenu} after={after} kind={kind} />
+            </Parts.SubContent>
+          </Parts.Portal>
+        </Parts.Sub>
+      );
+    return (
+      <Parts.Item
+        key={entry.label}
+        {...row}
+        data-warm={warms}
+        onSelect={movesFocus ? () => after(onSelect) : onSelect}
+        {...choiceProps(entry.checked)}
+      >
+        <MenuRowBody {...said} />
+      </Parts.Item>
     );
-    if (!row || row === "separator" || !row.submenu) break;
-    shown = row.submenu;
-    open.push(label);
-  }
-  return { shown, open };
+  });
 }
 
 /** Leaves the list a menu shows in its place; false when it shows its own. */
@@ -337,8 +207,13 @@ function SteppedRows({
   const Parts = MENU_PARTS[kind] as typeof RadixDropdown;
   const [path, setPath] = useState<readonly string[]>([]);
   const list = useRef<HTMLDivElement>(null);
-  const { shown, open } = listAt(entries, path);
-  const from = open.at(-1);
+  const { shown, open } = listAt(
+    typeof entries === "function" ? entries() : entries,
+    path,
+  );
+  const from = open.at(-1)?.label;
+
+  const labels = open.map(({ label }) => label);
 
   const go = (next: readonly string[], row: string) => {
     // Drawn at once, so the row to focus is there by the next line.
@@ -350,7 +225,7 @@ function SteppedRows({
   };
   const back = () => {
     if (from === undefined) return false;
-    go(open.slice(0, -1), `[data-steps="${CSS.escape(from)}"]`);
+    go(labels.slice(0, -1), `[data-steps="${CSS.escape(from)}"]`);
     return true;
   };
   // The keys that lead back are heard by the menu around these rows, which
@@ -380,25 +255,18 @@ function SteppedRows({
               event.preventDefault();
               back();
             }}
-            className={cn(MENU_ITEM_CLASS, "fr:text-text")}
+            className={menuRowClass()}
           >
-            <EntryBody
-              entry={{
-                label: from,
-                track: "Menu back",
-                icon: <Symbol name="back" />,
-                onSelect: back,
-              }}
-            />
+            <MenuRowBody icon="back" label={from} steps="back" />
           </Parts.Item>
-          <Parts.Separator className={MENU_SEPARATOR_CLASS} />
+          <Parts.Separator {...menuLine} />
         </>
       )}
       <MenuRows
         entries={shown}
         after={after}
         kind={kind}
-        step={(label) => go([...open, label], FIRST_CHOICE)}
+        step={(label) => go([...labels, label], FIRST_CHOICE)}
       />
     </div>
   );
@@ -478,7 +346,7 @@ export function Menu({
   onOpenChange?: (open: boolean) => void;
 }) {
   const host = useLayerHost();
-  const menuClass = cn(MENU_CLASS, useFloatLayerClass());
+  const menuClass = useMenuClass();
   const moved = useFocusMoved();
   const { stepBackRef, keys } = useStepBack();
   return (
@@ -505,7 +373,7 @@ export function Menu({
               head ? (
                 <>
                   <div className="fr:px-2.5 fr:pt-1.5 fr:pb-1">{head}</div>
-                  <RadixDropdown.Separator className={MENU_SEPARATOR_CLASS} />
+                  <RadixDropdown.Separator {...menuLine} />
                 </>
               ) : null
             }
@@ -551,7 +419,7 @@ export function ContextMenu({
   children: ReactNode;
 }) {
   const host = useLayerHost();
-  const menuClass = cn(MENU_CLASS, useFloatLayerClass());
+  const menuClass = useMenuClass();
   const moved = useFocusMoved();
   const { stepBackRef, keys } = useStepBack();
   return (
@@ -581,10 +449,10 @@ export function ContextMenu({
  * symbol, opening them. Written here because this file is the only
  * one that draws the "..." (lint, `moreMenu`).
  */
-export function moreEntry(entries: readonly MenuEntry[]): MenuEntry {
+export function moreEntry(entries: readonly MenuEntry[]): MenuAction {
   return {
     label: CONTROL_WORDS.more,
-    icon: <Symbol name="more" />,
+    icon: "more",
     onSelect: () => undefined,
     submenu: entries,
   };

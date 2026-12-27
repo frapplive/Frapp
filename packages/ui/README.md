@@ -20,7 +20,7 @@ This is where a shared component goes from now on. Most still have a file in eac
 - Both drawings export the same name and take the same props, except what a press does (`href` on web, `onPress` on the phone).
 - A drawing holds no `if` about the data that the other would have to repeat. That goes in the model.
 - The phone's file is `.phone.tsx`, never `.native.tsx`. Metro picks `.web` and `.native` files by itself, and for `expo export --platform web` it would pick web's drawing for the phone app.
-- What every control shares and nothing draws is a folder too, with only the files it needs: a press's recorded name (`press-name`), the keyboard's ring (`focus`), a finger's reach (`touch`), what a control stands on (`stands-on`), whether a box has already given its screen's inset (`edge`), the words for a control's height (`control-size`), what every field is filled and edged with (`field-control`), what floats over a page (`layer`).
+- What every control shares and nothing draws is a folder too, with only the files it needs: a press's recorded name (`press-name`), the keyboard's ring (`focus`), a finger's reach (`touch`), what a control stands on (`stands-on`), whether a box has already given its screen's inset (`edge`), the words for a control's height (`control-size`), what every field is filled and edged with (`field-control`), what floats over a page (`layer`), what a floating panel is made of (`float`), the dark round a thing held down (`held`), how much room the window has (`window-form`).
 - Nothing here reads data. A screen passes it in; hooks stay in `@repo/hooks`. A part calls only the ones about the page itself: what it records, and the one main button it takes.
 
 ## A drawing

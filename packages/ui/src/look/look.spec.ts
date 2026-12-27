@@ -5,6 +5,7 @@ import {
   entryText,
   eventTypeColor,
   font,
+  lifted,
   opacity,
   radius,
   size,
@@ -272,6 +273,7 @@ describe("a part cut from paper", () => {
       colored: { base: { paper: "ticket.sky" } },
       theirs: { base: { paper: "person.blue" } },
       lying: { base: { shadow: "paper" } },
+      lifted: { base: { shadow: "lift.onPage" } },
       edge: { base: { fill: "ticketStub.sky" } },
       line: { base: { stroke: "paper.ink" } },
     },
@@ -306,6 +308,11 @@ describe("a part cut from paper", () => {
   it("casts a shadow", () => {
     expect(css).toContain("box-shadow: var(--fr-shadow-paper)");
     expect(phone("lying").style[0]).toEqual(elevation("paper"));
+    // A lifted layer's has the light along its top edge.
+    expect(css).toContain("box-shadow: var(--fr-shadow-lift-on-page)");
+    expect(phone("lifted").style[0]).toEqual({
+      boxShadow: lifted("onPage").boxShadow,
+    });
   });
 
   it("paints a drawing's shapes, which lay out nothing", () => {
@@ -478,12 +485,18 @@ it("refuses a value that isn't a token's name", () => {
 describe("a control while it is used", () => {
   const control = look({
     name: "probe",
-    variants: { hover: ["quiet"], press: ["quiet"], open: ["quiet"] },
+    variants: {
+      hover: ["quiet"],
+      lit: ["quiet"],
+      press: ["quiet"],
+      open: ["quiet"],
+    },
     parts: {
       box: {
         base: { backgroundColor: "fillControl" },
         when: {
           hover: { quiet: { backgroundColor: "fillControlHover" } },
+          lit: { quiet: { backgroundColor: "fillHover" } },
           press: { quiet: { backgroundColor: "fillControlPressed" } },
           open: { quiet: { backgroundColor: "fillActive" } },
         },
@@ -496,6 +509,10 @@ describe("a control while it is used", () => {
     const can = ':not(:disabled, [aria-disabled="true"])';
     expect(css).toContain(
       `  @media (hover: hover) {\n    .ui-probe-box:where(.ui-probe-box--hover-quiet:hover${can}) {`,
+    );
+    // The one row of a list that the arrows or the pointer are on.
+    expect(css).toContain(
+      '.ui-probe-box:where(.ui-probe-box--lit-quiet:is([data-highlighted], [data-selected="true"])) {',
     );
     expect(css).toContain(
       `.ui-probe-box:where(.ui-probe-box--press-quiet:active${can}) {`,

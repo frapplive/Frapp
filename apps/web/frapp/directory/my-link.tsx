@@ -3,7 +3,6 @@
 import { DIRECTORY_WORDS as WORDS, useMyChapterLinkShare } from "@repo/hooks";
 import { mintJoinUrl } from "@repo/validation";
 import { copyText } from "../ui/copy";
-import { Symbol } from "@repo/ui/web/symbol";
 import { errorToast } from "../ui/toast";
 
 /**
@@ -32,7 +31,7 @@ export function useMyLinkItem(canInvite: boolean) {
   const url = joinUrlFor(token);
   return {
     label: WORDS.copyLink,
-    icon: <Symbol name="link" />,
+    icon: "link" as const,
     /** The address, for the header's own button when this is all it holds. */
     url,
     onSelect: () => {

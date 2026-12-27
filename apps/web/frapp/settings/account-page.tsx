@@ -27,7 +27,7 @@ import { useConfirmDropUploads } from "../shell/confirm-drop-uploads";
 import { BrandMark } from "@repo/ui/web/brand-mark";
 import { Button } from "@repo/ui/web/button";
 import { Dialog } from "../ui/dialog";
-import { MoreMenu } from "../ui/menu";
+import { MoreMenu } from "@repo/ui/web/menu";
 import { Group, Row } from "../ui/row";
 import { SectionHeader } from "@repo/ui/web/section-header";
 import { ErrorCard } from "@repo/ui/web/error-card";
@@ -219,7 +219,7 @@ function SignInMethods() {
                     entries={[
                       {
                         label: SIGN_IN_LINK_COPY.unlink,
-                        icon: <Symbol name="unlink" />,
+                        icon: "unlink",
                         danger: true,
                         disabled: busy !== null,
                         onSelect: () => {

@@ -43,7 +43,7 @@ import { ActiveFilterChips } from "../ui/active-filter-chips";
 import { ReadOnlyRow } from "../shell/read-only-row";
 import { EmptyPlace, NothingFound } from "@repo/ui/phone/empty-place";
 import { Header } from "../ui/header";
-import type { MenuEntry } from "../ui/menu";
+import type { MenuEntry } from "@repo/ui/phone/menu";
 import { Group } from "../ui/row";
 import { Screen } from "../ui/screen";
 import { SectionHeader } from "@repo/ui/phone/section-header";

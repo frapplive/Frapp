@@ -83,7 +83,7 @@ import { useChannelRowMenus } from "../shell/channel-menu";
 import { albumAddress } from "../shell/pages";
 import { EmptyPlace } from "@repo/ui/web/empty-place";
 import { useFailureToast } from "../ui/failure-toast";
-import type { MenuEntry } from "../ui/menu";
+import type { MenuEntry } from "@repo/ui/web/menu";
 import { Pane } from "../ui/pane";
 import { ErrorCard } from "@repo/ui/web/error-card";
 import { ConversationSkeleton } from "./conversation-skeleton";

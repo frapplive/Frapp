@@ -35,7 +35,7 @@ import { Button } from "@repo/ui/phone/button";
 import { Dialog } from "../ui/dialog";
 import { Face } from "@repo/ui/phone/face";
 import { TextField } from "@repo/ui/phone/field";
-import type { MenuEntry } from "../ui/menu";
+import type { MenuEntry } from "@repo/ui/phone/menu";
 import { AddLine, Sortable, type SortableRow } from "../ui/sortable";
 import { Skeleton, SkeletonRow } from "@repo/ui/phone/skeleton";
 import { errorToast, toast } from "../ui/toast";

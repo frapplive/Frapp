@@ -10,7 +10,7 @@ import {
 } from "@repo/hooks/use-contact-email";
 import { failureLine } from "@repo/hooks/error-copy";
 import { EmailCodeDialog } from "../ui/email-code-dialog";
-import { MoreMenu } from "../ui/menu";
+import { MoreMenu } from "@repo/ui/web/menu";
 import { Group, Row } from "../ui/row";
 import { SectionHeader } from "@repo/ui/web/section-header";
 import { LinkButton } from "@repo/ui/web/link-button";
@@ -125,7 +125,7 @@ export function ContactEmails() {
                           ? [
                               {
                                 label: WORDS.contactEmailPrefer,
-                                icon: <Symbol name="check" />,
+                                icon: "check" as const,
                                 disabled: busy,
                                 onSelect: () => preferIt(row.email),
                               },
@@ -135,7 +135,7 @@ export function ContactEmails() {
                           ? [
                               {
                                 label: WORDS.contactEmailRemove,
-                                icon: <Symbol name="delete" />,
+                                icon: "delete" as const,
                                 danger: true,
                                 disabled: busy,
                                 onSelect: () => {

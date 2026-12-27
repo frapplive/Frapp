@@ -27,7 +27,7 @@ import { Dialog, DialogCancel } from "../ui/dialog";
 import { EmptyPlace } from "@repo/ui/web/empty-place";
 import { useFailureToast } from "../ui/failure-toast";
 import { Field, TextField } from "@repo/ui/web/field";
-import { MoreMenu, type MenuEntry } from "../ui/menu";
+import { MoreMenu, type MenuEntry } from "@repo/ui/web/menu";
 import { Group, Row } from "../ui/row";
 import { SectionHeader } from "@repo/ui/web/section-header";
 import { LinkButton } from "@repo/ui/web/link-button";
@@ -77,13 +77,13 @@ export function SchoolSection() {
       : [
           {
             label: WORDS.change,
-            icon: <Symbol name="edit" />,
+            icon: "edit" as const,
             onSelect: () => setEditing(share),
           },
         ]),
     {
       label: WORDS.stop,
-      icon: <Symbol name="close" />,
+      icon: "close",
       danger: true,
       onSelect: () => stop.ask(share),
     },

@@ -12,7 +12,7 @@ import {
 } from "@repo/validation";
 import { cn } from "../ui/cn";
 import { EmojiText } from "@repo/ui/web/emoji";
-import type { MenuEntry } from "../ui/menu";
+import type { MenuEntry } from "@repo/ui/web/menu";
 import { Row } from "../ui/row";
 import { Symbol } from "@repo/ui/web/symbol";
 import { FrappFace, StateSymbol, UpvoterFaces, UpvoteTile } from "./parts";

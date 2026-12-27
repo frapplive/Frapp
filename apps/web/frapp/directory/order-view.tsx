@@ -40,7 +40,7 @@ import { cn } from "../ui/cn";
 import { Dialog } from "../ui/dialog";
 import { Field, TextField } from "@repo/ui/web/field";
 import { FOCUS_CLASS } from "@repo/ui/web/focus";
-import { MoreMenu, type MenuEntry } from "../ui/menu";
+import { MoreMenu, type MenuEntry } from "@repo/ui/web/menu";
 import { Group } from "../ui/row";
 import { SectionHeader } from "@repo/ui/web/section-header";
 import { AddLine } from "../ui/sortable";
@@ -393,14 +393,14 @@ function classMenu(
   return [
     {
       label: PLEDGE_CLASS_SETTINGS_COPY.rename,
-      icon: <Symbol name="edit" />,
+      icon: "edit",
       disabled: isOffline,
       onSelect: () => on.rename(entry),
     },
     {
       label: ORDER_VIEW_WORDS.delete(entry.name),
       track: "order-view: delete",
-      icon: <Symbol name="delete" />,
+      icon: "delete",
       danger: true,
       disabled: isOffline,
       onSelect: () => on.remove(entry),

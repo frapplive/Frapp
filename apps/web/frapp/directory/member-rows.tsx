@@ -19,7 +19,7 @@ import { Face } from "@repo/ui/web/face";
 import { FOCUS_CLASS, REACH_CLASS } from "@repo/ui/web/focus";
 import { HoverWord } from "@repo/ui/web/hover-word";
 import { IconButton } from "@repo/ui/web/icon-button";
-import { ContextMenu, type MenuEntry } from "../ui/menu";
+import { ContextMenu, type MenuEntry } from "@repo/ui/web/menu";
 import { Group, Row } from "../ui/row";
 import { SkeletonLine, SkeletonWords } from "@repo/ui/web/skeleton";
 import { StatusSymbol } from "@repo/ui/web/word-mark";

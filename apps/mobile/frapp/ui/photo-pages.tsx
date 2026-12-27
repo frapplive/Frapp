@@ -37,7 +37,7 @@ import { Round } from "./bar-middle";
 import { BAR_EDGE } from "@repo/ui/phone/stands-on";
 import { EdgeBlur, Glass } from "@repo/ui/phone/glass";
 import { Layer } from "@repo/ui/phone/layer";
-import { Menu, type MenuEntry, type MenuPoint } from "./menu";
+import { Menu, type MenuEntry, type MenuPoint } from "@repo/ui/phone/menu";
 import type { SymbolName } from "@repo/ui/phone/symbol";
 import { TopName } from "./top-name";
 import { BACK_TOP, WayBackPlace } from "./way-back";

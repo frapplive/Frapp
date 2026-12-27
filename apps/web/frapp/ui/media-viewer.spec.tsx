@@ -13,7 +13,6 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { timing } from "@repo/theme/tokens";
 import { CONTROL_WORDS, MESSAGE_WORDS } from "@repo/validation";
 import { MediaViewer, swipeStep, type MediaAction } from "./media-viewer";
-import { Symbol } from "@repo/ui/web/symbol";
 
 /**
  * Photos opened large on web (#8280): a click off the photo closes, a click
@@ -157,11 +156,7 @@ describe("MediaViewer", () => {
     const focusAtRun: (Element | null)[] = [];
     const reply = vi.fn(() => focusAtRun.push(document.activeElement));
     const user = userEvent.setup();
-    render(
-      <Harness
-        more={[{ label: "Reply", icon: <Symbol name="reply" />, run: reply }]}
-      />,
-    );
+    render(<Harness more={[{ label: "Reply", icon: "reply", run: reply }]} />);
     await user.click(
       screen.getByRole("button", { name: MESSAGE_WORDS.photoMore }),
     );

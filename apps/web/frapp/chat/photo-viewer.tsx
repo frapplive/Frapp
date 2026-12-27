@@ -14,7 +14,6 @@ import { Face } from "@repo/ui/web/face";
 import { HoverWord } from "@repo/ui/web/hover-word";
 import { IconLink } from "@repo/ui/web/icon-button";
 import { MediaViewer, type MediaAction } from "../ui/media-viewer";
-import { Symbol } from "@repo/ui/web/symbol";
 import type { RowKit } from "./row-kit";
 
 /** Marks a message's photo tile with its id, so closing can find it. */
@@ -91,14 +90,14 @@ export function PhotoViewer({
   if (onReply) {
     more.push({
       label: MESSAGE_MENU_WORDS.reply,
-      icon: <Symbol name="reply" />,
+      icon: "reply",
       run: onReply,
     });
   }
   if (onGoTo) {
     more.push({
       label: MESSAGE_WORDS.photoGoTo,
-      icon: <Symbol name="goTo" />,
+      icon: "goTo",
       run: onGoTo,
     });
   }

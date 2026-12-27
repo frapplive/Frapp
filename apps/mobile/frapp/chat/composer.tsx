@@ -26,7 +26,7 @@ import {
 } from "@repo/validation";
 import { useSettle } from "../ui/one-press";
 import { dismissToast, errorToast } from "../ui/toast";
-import type { Box } from "../ui/beside";
+import type { Box } from "@repo/ui/phone/popover";
 import { WhenMenu, type WhenStep } from "../ui/when-menu";
 import { SEND_LATER_TIMES } from "./when-times";
 import { useFocusWhenPicked } from "@/lib/photo-pick";

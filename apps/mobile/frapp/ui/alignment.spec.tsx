@@ -23,7 +23,7 @@ import { DateField, TimeField } from "@/frapp/ui/date-field";
 import { AtInset } from "@repo/ui/phone/edge";
 import { Field, SearchField, TextArea, TextField } from "@repo/ui/phone/field";
 import { Header } from "@/frapp/ui/header";
-import { MoreMenu, type MenuEntry } from "@/frapp/ui/menu";
+import { MoreMenu, type MenuEntry } from "@repo/ui/phone/menu";
 import { Picker } from "@/frapp/ui/picker";
 import { FrappUi } from "@/frapp/ui/provider";
 import { Group, Row } from "@/frapp/ui/row";

@@ -6,8 +6,7 @@ import {
   exportReportRows,
   type ReportExportFormat,
 } from "../settings/reports-export";
-import type { MenuEntry } from "../ui/menu";
-import { Symbol } from "@repo/ui/web/symbol";
+import type { MenuEntry } from "@repo/ui/web/menu";
 import { errorToast, toast } from "../ui/toast";
 
 /**
@@ -49,17 +48,17 @@ export function exportEntries(
   return [
     {
       label: REPORTS_PAGE_WORDS.csv,
-      icon: <Symbol name="document" />,
+      icon: "document",
       onSelect: () => run("csv"),
     },
     {
       label: REPORTS_PAGE_WORDS.xlsx,
-      icon: <Symbol name="sheet" />,
+      icon: "sheet",
       onSelect: () => run("xlsx"),
     },
     {
       label: REPORTS_PAGE_WORDS.sheets,
-      icon: <Symbol name="copyForSheets" />,
+      icon: "copyForSheets",
       onSelect: () => run("sheets"),
     },
   ];

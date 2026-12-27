@@ -7,7 +7,7 @@ import {
   useRef,
   useState,
   type KeyboardEvent,
-  type ReactNode,
+  type ReactElement,
 } from "react";
 import {
   GroupedVirtuoso,
@@ -55,7 +55,7 @@ import { chooseSkinTone, useFrequentEmoji, useSkinTone } from "./emoji-choices";
 const HAND = String.fromCodePoint(0x270b);
 
 /** Each section's symbol, a line glyph, never an emoji (#6735). */
-const SECTION_GLYPHS: Record<string, ReactNode> = {
+const SECTION_GLYPHS: Record<string, ReactElement> = {
   [FREQUENT_EMOJI_HEADING]: <Symbol name="frequent" />,
   "Smileys & emotion": <Symbol name="status" />,
   "People & body": <Symbol name="bodies" />,

@@ -95,7 +95,7 @@ flip, so never import, copy or cite them (the few root pieces still live are lis
 | ---------------------------- | ----------------------------------------------------------------- | ---------------------------------------------------------------- |
 | A page's header and actions  | `pane-header.tsx` `PaneHeader`, `NewButton`, `FilterButton`      | `header.tsx` `Header`, `view-word.tsx` `ViewWord` for its views and filters; the main action and search: `screen.tsx` `Screen`'s `bar`; Back: `Screen` draws it (`way-back.tsx`) |
 | A record or a create form    | `form-pane.tsx` `FormPane` (a side pane), `pane.tsx` `Pane`       | a pushed screen (`screen.tsx` `Screen`); a short form in `sheet.tsx` `Sheet` |
-| Row and action menu          | `menu.tsx` `Menu`, `MoreMenu`, `ContextMenu`                      | `menu.tsx` `Menu`, `MoreMenu`, `LongPress`                       |
+| Row and action menu          | `@repo/ui` `Menu`, `MoreMenu`, `ContextMenu`                      | `@repo/ui` `Menu`, `MoreMenu`, `LongPress`                       |
 | A pick from options          | `picker.tsx` `Picker`                                             | `picker.tsx` `Picker`, `PickerList`                              |
 | Date and time                | `date-field.tsx` `DateField`, `time-field.tsx` `TimeField`        | `date-field.tsx` `DateField`, `TimeField`                        |
 | Grouped list                 | `row.tsx` `Group`, `Row`; `@repo/ui` `SectionHeader`              | `row.tsx` `Group`, `Row`; `@repo/ui` `SectionHeader`             |
@@ -166,8 +166,8 @@ this PR when small ([`AGENTS.md` § Tech debt protocol](../../../AGENTS.md#tech-
 
 ## Web (`apps/web`)
 
-- The kit is `frapp/ui/`. It wraps Radix itself where a behaviour needs it (`dialog.tsx`, `menu.tsx`,
-  `popover.tsx`); a feature uses the kit. Two windows still use Radix's dialog directly
+- The kit is `frapp/ui/`. It wraps Radix itself where a behaviour needs it (`dialog.tsx`), as
+  `@repo/ui`'s menu and popover do; a feature uses those. Two windows still use Radix's dialog directly
   (`settings/settings-window.tsx`, `shell/find-dialog.tsx`), which is debt, not precedent. There is
   no ShadCN in the new tree.
 - `cn` (`frapp/ui/cn.ts`) joins classes and never merges them. A caller's `className` is for where a

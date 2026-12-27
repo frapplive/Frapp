@@ -54,7 +54,7 @@ import {
 import { pressByLabel } from "@/test/press-by-label";
 import { screenText } from "@/test/screen-text";
 import { FrappUi } from "../../ui/provider";
-import { MoreMenu } from "../../ui/menu";
+import { MoreMenu } from "@repo/ui/phone/menu";
 import { TermsStep } from "./terms-step";
 
 /**

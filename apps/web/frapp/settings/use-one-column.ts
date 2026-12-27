@@ -12,7 +12,7 @@ import {
   goWithinPage,
   pushAddressHref,
 } from "@/lib/address/address";
-import { useWholeWindowForm } from "../shell/use-window-form";
+import { useWholeWindowForm } from "@repo/ui/web/window-form";
 import { scrollWithin } from "../ui/scroll-within";
 
 /** The list's own address in each group, where no page is picked. */

@@ -19,10 +19,9 @@ import {
 import { NewEventPane } from "../events/event-form";
 import { SuggestionTaskPane } from "../tasks/task-form";
 import { lastYearFormPath } from "../tasks/task-paths";
-import type { MenuEntry } from "../ui/menu";
+import type { MenuEntry } from "@repo/ui/web/menu";
 import { Pane, PaneBody } from "../ui/pane";
 import { Skeleton, SkeletonLine, SkeletonRow } from "@repo/ui/web/skeleton";
-import { Symbol } from "@repo/ui/web/symbol";
 import { PressedTask } from "../ui/task-card";
 import { errorToast, toast } from "../ui/toast";
 
@@ -59,24 +58,20 @@ export function LastYearCard({
                 ? LAST_YEAR_COPY.addEvent
                 : LAST_YEAR_COPY.createTask,
             icon:
-              row.what === "event" ? (
-                <Symbol name="calendar" />
-              ) : (
-                <Symbol name="plus" />
-              ),
+              row.what === "event" ? ("calendar" as const) : ("plus" as const),
             onSelect: () => router.push(form),
           },
         ]
       : []),
     {
       label: LAST_YEAR_COPY.alreadyDoing,
-      icon: <Symbol name="check" />,
+      icon: "check",
       disabled: decide.pending !== null,
       onSelect: () => void say(decide.alreadyPlanned(row.suggestionId)),
     },
     {
       label: LAST_YEAR_COPY.dismiss,
-      icon: <Symbol name="close" />,
+      icon: "close",
       disabled: decide.pending !== null,
       onSelect: () => void say(decide.notThisYear(row.suggestionId)),
     },

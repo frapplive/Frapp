@@ -40,7 +40,7 @@ import { Button } from "@repo/ui/web/button";
 import { Dialog } from "../ui/dialog";
 import { EmptyPlace } from "@repo/ui/web/empty-place";
 import { Face } from "@repo/ui/web/face";
-import type { MenuEntry } from "../ui/menu";
+import type { MenuEntry } from "@repo/ui/web/menu";
 import { Pane, PaneBody } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
 import { Plate, PLATE_PRESS_CLASS, PlateRow } from "../ui/plate";
@@ -289,7 +289,7 @@ function useEntryActions(
   if (entry.proofPath) {
     entries.push({
       label: WORDS.viewProof,
-      icon: <Symbol name="document" />,
+      icon: "document",
       onSelect: viewProof,
     });
   }
@@ -297,7 +297,7 @@ function useEntryActions(
     if (entries.length > 0) entries.push("separator");
     entries.push({
       label: WORDS.withdraw,
-      icon: <Symbol name="delete" />,
+      icon: "delete",
       danger: true,
       onSelect: () => setAsking(true),
     });

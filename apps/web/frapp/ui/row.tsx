@@ -12,7 +12,7 @@ import {
 } from "react";
 import { cn } from "./cn";
 import { FOCUS_CLASS } from "@repo/ui/web/focus";
-import { ContextMenu, type MenuEntries } from "./menu";
+import { ContextMenu, type MenuEntries } from "@repo/ui/web/menu";
 import { pressAttributes } from "@repo/ui/web/press-name";
 import { movedToRadio } from "./roving";
 import { Symbol } from "@repo/ui/web/symbol";

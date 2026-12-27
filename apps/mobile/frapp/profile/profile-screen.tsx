@@ -47,7 +47,7 @@ import { useAndroidBack } from "@repo/ui/phone/android-back";
 import { Header } from "../ui/header";
 import { Face } from "@repo/ui/phone/face";
 import { FactRow } from "../ui/fact-row";
-import { Menu, useMenu } from "../ui/menu";
+import { Menu, useMenu } from "@repo/ui/phone/menu";
 import { pressTag } from "@repo/ui/phone/press-name";
 import { Group } from "../ui/row";
 import { Screen } from "../ui/screen";

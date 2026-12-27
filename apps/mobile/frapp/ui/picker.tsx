@@ -22,7 +22,7 @@ import type { PhoneControlSize } from "@repo/ui/control-size";
 import { BAR_WORD_LEAST } from "./bar-words";
 import { useOwnInset } from "@repo/ui/phone/edge";
 import { emojiText } from "@repo/ui/phone/emoji";
-import { Rows } from "./menu-rows";
+import { MenuRowList } from "@repo/ui/phone/menu-row";
 import { useFieldControl } from "@repo/ui/phone/field-control";
 import { PLATE_INK, useOnPlate } from "@repo/ui/phone/stands-on";
 import { pressTag } from "@repo/ui/phone/press-name";
@@ -502,7 +502,7 @@ export function PickerList<T extends string>({
         accessibilityRole="radiogroup"
         accessibilityLabel={label}
       >
-        {beside ? <Rows>{rows}</Rows> : <Group>{rows}</Group>}
+        {beside ? <MenuRowList>{rows}</MenuRowList> : <Group>{rows}</Group>}
       </View>
     );
   }

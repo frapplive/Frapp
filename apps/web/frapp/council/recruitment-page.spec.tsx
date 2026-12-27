@@ -82,9 +82,12 @@ vi.mock("next/navigation", () => ({
   usePathname: () => "/recruitment",
 }));
 
+vi.mock("@repo/ui/web/window-form", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/ui/web/window-form")>()),
+  useWholeWindowForm: () => state.windowForm,
+}));
 vi.mock("../shell/use-window-form", () => ({
   useWindowForm: () => state.windowForm,
-  useWholeWindowForm: () => state.windowForm,
 }));
 
 vi.mock("../shell/use-shell-access", () => ({

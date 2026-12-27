@@ -1,18 +1,17 @@
-import type { ReactNode } from "react";
 import type { channelNotificationState } from "@repo/hooks";
 import {
   END_MUTE_LABEL,
   MUTE_FOR_A_WHILE_LABEL,
   type ChannelNotificationPick,
 } from "@repo/validation";
-import type { MenuEntry } from "../ui/menu";
-import { Symbol } from "@repo/ui/web/symbol";
+import type { MenuEntry } from "@repo/ui/web/menu";
+import type { SymbolName } from "@repo/ui/web/symbol";
 
-const LEVEL_ICONS: Record<ChannelNotificationPick, ReactNode> = {
-  follow: <Symbol name="adjust" />,
-  all: <Symbol name="notifications" />,
-  mentions: <Symbol name="mention" />,
-  off: <Symbol name="unfollow" />,
+const LEVEL_ICONS: Record<ChannelNotificationPick, SymbolName> = {
+  follow: "adjust",
+  all: "notifications",
+  mentions: "mention",
+  off: "unfollow",
 };
 
 /**
@@ -45,18 +44,18 @@ export function notificationEntries(
     entries.push("separator", {
       label: END_MUTE_LABEL,
       detail: notify.mutedLabel ?? undefined,
-      icon: <Symbol name="notifications" />,
+      icon: "notifications",
       onSelect: writes.unmute,
     });
   } else if (notify.muteLengths.length > 0) {
     entries.push("separator", {
       label: MUTE_FOR_A_WHILE_LABEL,
-      icon: <Symbol name="time" />,
+      icon: "time",
       onSelect: () => undefined,
       submenu: notify.muteLengths.map((length) => ({
         label: length.label,
         track: "notification-entries: length label",
-        icon: <Symbol name="time" />,
+        icon: "time",
         onSelect: () => writes.muteFor(length.ms),
       })),
     });

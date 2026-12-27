@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState, type ReactNode } from "react";
+import { useState } from "react";
 import { taskProofRefusal, useMemberDisplayNames, useNow } from "@repo/hooks";
 import { useTaskSteps } from "@repo/hooks/task-steps";
 import { failureLine } from "@repo/hooks/error-copy";
@@ -48,7 +48,7 @@ import { CHAT_PATH, PLACE_PATHS, shellPage } from "../shell/pages";
 import { Button } from "@repo/ui/web/button";
 import { Face } from "@repo/ui/web/face";
 import { IconButton } from "@repo/ui/web/icon-button";
-import { MoreMenu, type MenuEntry } from "../ui/menu";
+import { MoreMenu, type MenuEntry } from "@repo/ui/web/menu";
 import { RecordBars } from "../ui/record-bars";
 import { PaneHeader } from "../ui/pane-header";
 import { Pane, PaneBody, usePaneWidth } from "../ui/pane";
@@ -58,7 +58,7 @@ import { LinkButton } from "@repo/ui/web/link-button";
 import { EmptyLine } from "@repo/ui/web/empty-line";
 import { ErrorCard } from "@repo/ui/web/error-card";
 import { StatusSymbol } from "@repo/ui/web/word-mark";
-import { Symbol } from "@repo/ui/web/symbol";
+import { Symbol, type SymbolName } from "@repo/ui/web/symbol";
 import { BoxPress, TaskFace } from "../ui/task-card";
 import { actionFailure, useFailureToast } from "../ui/failure-toast";
 import { errorToast, toast } from "../ui/toast";
@@ -196,13 +196,12 @@ export function TaskPage({
               ) : null}
               {lone ? (
                 <IconButton
+                  symbol={lone.icon}
                   track="task-page: lone label"
                   label={lone.label}
                   disabled={lone.disabled}
                   onClick={lone.onSelect}
-                >
-                  {lone.icon}
-                </IconButton>
+                />
               ) : null}
               {ready?.controls.edit ? (
                 <Button
@@ -671,11 +670,11 @@ function People({
   );
 }
 
-const PERSON_ICONS: Record<TaskPersonMenuKey, ReactNode> = {
-  nudge: <Symbol name="nudge" />,
-  sendBack: <Symbol name="undo" />,
-  decline: <Symbol name="close" />,
-  takeOff: <Symbol name="removeMember" />,
+const PERSON_ICONS: Record<TaskPersonMenuKey, SymbolName> = {
+  nudge: "nudge",
+  sendBack: "undo",
+  decline: "close",
+  takeOff: "removeMember",
 };
 
 /** A person row's ⋯, by `taskPersonMenuEntries`; nothing when it is empty. */

@@ -11,7 +11,7 @@ import type { MeetingMinutes } from "@repo/hooks/use-meetings";
 import { MINUTES_LINK_COPY, TOAST_UNDO_WORD } from "@repo/validation";
 import { WhoFinder } from "../calendar/who-finder";
 import { color, opacity, size, space, text } from "@repo/theme/phone";
-import { Beside, type Box, openBeside } from "../ui/beside";
+import { Popover, type Box, openBeside } from "@repo/ui/phone/popover";
 import { Button } from "@repo/ui/phone/button";
 import { MeetingStack, PressedMeeting } from "../ui/day-ticket";
 import { DateField, TimeField } from "../ui/date-field";
@@ -222,7 +222,7 @@ function InvitedPill({ form }: { form: LinkMinutesForm }) {
           onPress={() => openBeside(pill.current, setAt)}
         />
       </View>
-      <Beside wide at={at} label={C.invited} onClose={() => setAt(null)}>
+      <Popover wide at={at} label={C.invited} onClose={() => setAt(null)}>
         <WhoFinder
           label={C.invited}
           choices={form.choices}
@@ -231,7 +231,7 @@ function InvitedPill({ form }: { form: LinkMinutesForm }) {
           onToggle={form.toggleRole}
           everyone={form.everyone}
         />
-      </Beside>
+      </Popover>
     </>
   );
 }

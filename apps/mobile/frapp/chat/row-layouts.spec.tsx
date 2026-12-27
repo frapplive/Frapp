@@ -322,7 +322,7 @@ describe("press and hold", () => {
     expect(texts("Jordan Ellis")[0]!.props.onLongPress).toBeUndefined();
   });
 
-  // The dark around it says which one is held (`Around`).
+  // The dark around it says which one is held (`Held`).
   it("draws a held row as it was", () => {
     draw({}, { heldId: "m1" });
     expect(styleOf(row()).backgroundColor).toBeUndefined();

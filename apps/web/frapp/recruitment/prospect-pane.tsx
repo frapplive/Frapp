@@ -32,7 +32,7 @@ import { InviteDialog } from "../directory/invite-dialog";
 import { Button } from "@repo/ui/web/button";
 import { cn } from "../ui/cn";
 import { FOCUS_CLASS } from "@repo/ui/web/focus";
-import { Menu } from "../ui/menu";
+import { Menu } from "@repo/ui/web/menu";
 import { Pane, PaneBody } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
 import { PAPER_CLASS } from "../ui/paper";
@@ -156,7 +156,7 @@ export function ProspectPane({
           page.more.length > 0
             ? page.more.map(({ icon, ...entry }) => ({
                 ...entry,
-                icon: <Symbol name={icon} />,
+                icon: icon,
               }))
             : undefined
         }
@@ -219,7 +219,7 @@ function ProspectOnTop({
                   align="start"
                   entries={stageOptions.map(({ value, label, color }) => ({
                     label,
-                    icon: <StageDot color={color} />,
+                    mark: <StageDot color={color} />,
                     track: "prospect: move to a stage",
                     checked: value === candidate.stage,
                     onSelect: () =>

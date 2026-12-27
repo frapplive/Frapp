@@ -12,7 +12,7 @@ import {
 import { color, size, space, text } from "@repo/theme/phone";
 import { Face } from "@repo/ui/phone/face";
 import { HoverWord } from "@repo/ui/phone/hover-word";
-import type { MenuEntry } from "../ui/menu";
+import type { MenuEntry } from "@repo/ui/phone/menu";
 import { Group, Row } from "../ui/row";
 import { StatusSymbol } from "@repo/ui/phone/word-mark";
 import { Symbol } from "@repo/ui/phone/symbol";

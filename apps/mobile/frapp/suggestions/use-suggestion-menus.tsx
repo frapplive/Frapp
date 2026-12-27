@@ -9,7 +9,7 @@ import { webAppOrigin } from "@/lib/onboarding/chapter-wizard/invite-link";
 import { AskFirst } from "../chat/moderation-sheets";
 import { ReportForm } from "../chat/report-sheet";
 import { copyText } from "../ui/copy";
-import type { MenuEntry } from "../ui/menu";
+import type { MenuEntry } from "@repo/ui/phone/menu";
 import type { SymbolName } from "@repo/ui/phone/symbol";
 import { tellAs } from "../ui/toast";
 import { MergeSheet } from "./merge-sheet";

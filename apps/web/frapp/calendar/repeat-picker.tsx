@@ -21,7 +21,7 @@ import { DateField } from "../ui/date-field";
 import { NumberField } from "@repo/ui/web/number-field";
 import { OPTION_ROW_CLASS, Picker, PickerPill } from "../ui/picker";
 import { Symbol } from "@repo/ui/web/symbol";
-import { Popover } from "../ui/popover";
+import { Popover } from "@repo/ui/web/popover";
 import { LinkButton } from "@repo/ui/web/link-button";
 import { Choice } from "../ui/segments";
 

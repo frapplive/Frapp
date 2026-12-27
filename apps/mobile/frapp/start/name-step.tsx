@@ -13,7 +13,7 @@ import { Button } from "@repo/ui/phone/button";
 import { Checkbox } from "@repo/ui/phone/checkbox";
 import { useFailureToast } from "../ui/failure-toast";
 import { Field, TextField } from "@repo/ui/phone/field";
-import type { MenuEntry } from "../ui/menu";
+import type { MenuEntry } from "@repo/ui/phone/menu";
 import type { HeldPhoto } from "./held-photo";
 import { Aside, Stage } from "./stage";
 import { Later, Says, TermsLine } from "./words";

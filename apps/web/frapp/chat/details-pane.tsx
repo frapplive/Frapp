@@ -46,7 +46,7 @@ import { FaceStack } from "@repo/ui/web/face-stack";
 import { cn } from "../ui/cn";
 import { Pane, paneEdgeClass } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
-import { Menu } from "../ui/menu";
+import { Menu } from "@repo/ui/web/menu";
 import { Picker, PickerPill } from "../ui/picker";
 import { Group, Row } from "../ui/row";
 import { LinkButton } from "@repo/ui/web/link-button";

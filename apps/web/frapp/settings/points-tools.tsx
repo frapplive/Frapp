@@ -40,7 +40,7 @@ import {
 import { EmptyPlace } from "@repo/ui/web/empty-place";
 import { Field, TextArea, TextField } from "@repo/ui/web/field";
 import { Picker } from "../ui/picker";
-import { MoreMenu } from "../ui/menu";
+import { MoreMenu } from "@repo/ui/web/menu";
 import { Group, Row } from "../ui/row";
 import { ReasonDialog } from "../tasks/task-dialogs";
 import { Choice } from "../ui/segments";
@@ -520,7 +520,7 @@ export function ServiceReviewView() {
                 ? [
                     {
                       label: SERVICE_HISTORY_WORDS.viewProof,
-                      icon: <Symbol name="attachment" />,
+                      icon: "attachment" as const,
                       onSelect: () => void queue.viewProof(entry.id),
                     },
                     ...(queue.canDecide ? ["separator" as const] : []),
@@ -530,7 +530,7 @@ export function ServiceReviewView() {
                 ? [
                     {
                       label: SERVICE_REVIEW_WORDS.reject,
-                      icon: <Symbol name="close" />,
+                      icon: "close" as const,
                       danger: true,
                       onSelect: () => setRejecting(entry),
                     },

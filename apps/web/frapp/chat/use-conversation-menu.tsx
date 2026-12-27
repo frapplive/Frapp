@@ -11,7 +11,7 @@ import { useRemindMe } from "@repo/hooks";
 import type { ChannelMeetingEvent } from "@repo/hooks/channel-meeting";
 import type { ForwardDestination } from "@repo/hooks/forward-destinations";
 import type { useChatChannel } from "@/lib/chat/use-chat-channel";
-import type { MenuEntry } from "../ui/menu";
+import type { MenuEntry } from "@repo/ui/web/menu";
 import { tellNoticeAs } from "../ui/toast";
 import { ForwardPicker } from "./forward-picker";
 import type { useMessageExtras } from "./message-extras";

@@ -39,7 +39,7 @@ import { DateField } from "../ui/date-field";
 import { TimeField } from "../ui/time-field";
 import { HoverWord } from "@repo/ui/web/hover-word";
 import { IconButton } from "@repo/ui/web/icon-button";
-import { MoreMenu, type MenuEntry } from "../ui/menu";
+import { MoreMenu, type MenuEntry } from "@repo/ui/web/menu";
 import { Choice } from "../ui/segments";
 import { Symbol } from "@repo/ui/web/symbol";
 import { PressedTask, TaskFace } from "../ui/task-card";
@@ -441,7 +441,7 @@ function CardMenu({
       ? [
           {
             label: COPY.change,
-            icon: <Symbol name="edit" />,
+            icon: "edit",
             onSelect: () =>
               onOpen({
                 kind: "task",
@@ -462,7 +462,7 @@ function CardMenu({
       ? [
           {
             label: COPY.toAgenda,
-            icon: <Symbol name="addToAgenda" />,
+            icon: "addToAgenda",
             onSelect: async () => {
               const outcome = await card.toAgenda();
               if (!outcome.ok) return say(outcome);
@@ -482,7 +482,7 @@ function CardMenu({
       : []),
     {
       label: COPY.dismiss,
-      icon: <Symbol name="close" />,
+      icon: "close",
       onSelect: async () => say(await card.dismiss()),
     },
     ...(can("ai:use", permissions) && !reported.has(id)
@@ -490,7 +490,7 @@ function CardMenu({
           "separator" as const,
           {
             label: AI_REPORT_COPY.action,
-            icon: <Symbol name="report" />,
+            icon: "report",
             onSelect: () => setReporting(true),
           } satisfies MenuEntry,
         ]

@@ -17,7 +17,7 @@ import { useFieldControl } from "@repo/ui/web/field-control";
 import { LIST_SEARCH_CLASS } from "@repo/ui/web/field";
 import { FOCUS_CLASS, REACH_CLASS } from "@repo/ui/web/focus";
 import { PLATE_FOCUS_CLASSES, useOnPlate } from "@repo/ui/web/stands-on";
-import { Popover } from "./popover";
+import { Popover } from "@repo/ui/web/popover";
 import { Symbol } from "@repo/ui/web/symbol";
 
 /**
@@ -144,7 +144,7 @@ export function PickerPill({
 
 /**
  * A row in a picker's list: a menu's row, drawn for cmdk's attributes.
- * `./menu.tsx` holds the same look for Radix's.
+ * `@repo/ui/web/menu-row` holds the same look for Radix's.
  */
 const OPTION_ROW_SHAPE_CLASS =
   "fr:flex fr:min-h-menu-row fr:cursor-pointer fr:items-center fr:gap-2.5 fr:rounded-tile fr:px-2.5 fr:py-1.5 fr:text-label fr:font-medium fr:text-text fr:outline-none fr:select-none fr:data-[disabled=true]:cursor-default fr:data-[disabled=true]:text-text-off";

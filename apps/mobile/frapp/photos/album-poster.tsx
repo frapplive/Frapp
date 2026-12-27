@@ -13,7 +13,7 @@ import { emojiText } from "@repo/ui/phone/emoji";
 import { Face } from "@repo/ui/phone/face";
 import { FaceStack } from "@repo/ui/phone/face-stack";
 import { HeaderMenu } from "../ui/header-menu";
-import type { MenuEntry } from "../ui/menu";
+import type { MenuEntry } from "@repo/ui/phone/menu";
 import { Poster } from "../ui/poster";
 import { useTopName } from "../ui/way-back";
 import { CoverDrag } from "./cover-drag";

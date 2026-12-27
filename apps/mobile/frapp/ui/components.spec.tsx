@@ -47,14 +47,13 @@ import {
   radius,
   scrollbar,
   size,
-  space,
   text,
 } from "@repo/theme/phone";
 import { AnswerPills } from "@/frapp/ui/answer-pills";
 import { Button } from "@repo/ui/phone/button";
 import { IconButton } from "@repo/ui/phone/icon-button";
 import { Chip } from "@repo/ui/phone/chip";
-import { Beside, besidePosition } from "@/frapp/ui/beside";
+import { Popover } from "@repo/ui/phone/popover";
 import { DateField, formatTimeLabel, TimeField } from "@/frapp/ui/date-field";
 import { Dialog } from "@/frapp/ui/dialog";
 import { Face } from "@repo/ui/phone/face";
@@ -65,7 +64,7 @@ import { Glass } from "@repo/ui/phone/glass";
 import { Picture } from "@repo/ui/phone/drawing";
 import { Header } from "@/frapp/ui/header";
 import { HeaderMarks } from "@/frapp/ui/header-marks";
-import { LongPress, Menu, MoreMenu } from "@/frapp/ui/menu";
+import { LongPress, Menu, MoreMenu } from "@repo/ui/phone/menu";
 import {
   matchingOptions,
   MultiPicker,
@@ -308,9 +307,7 @@ describe("a row", () => {
         (node) =>
           (node.type as unknown) === "Pressable" ||
           ((node.type as unknown) === "View" &&
-            node.props.style !== undefined &&
-            flatStyle(node.props.style).height !== undefined &&
-            node.children.length === 0),
+            node.props.testID === "menu-row.line"),
       )
       .map((node) =>
         (node.type as unknown) === "Pressable"
@@ -1212,30 +1209,6 @@ describe("a date and a time", () => {
     expect(onChange).not.toHaveBeenCalled();
     act(() => picker.props.onValueChange({}, new Date(2023, 0, 1, 17, 30)));
     expect(onChange).toHaveBeenCalledWith("17:30");
-  });
-
-  it("stands the bubble under its pill, lined up with the pill's end, and over it when there is no room under", () => {
-    const frame = { width: 390, height: 844 };
-    const inset = { top: 54, bottom: 42, side: 16 };
-    const bubble = { width: 320, height: 220 };
-    // A time pill at the right of the Starts row.
-    const pill = { x: 260, y: 400, width: 110, height: 26 };
-    expect(besidePosition(pill, bubble, frame, inset)).toEqual({
-      left: 50,
-      top: 400 + 26 + space[2],
-    });
-    // Near the foot of the screen: over the pill instead.
-    const low = { ...pill, y: 700 };
-    expect(besidePosition(low, bubble, frame, inset)).toEqual({
-      left: 50,
-      top: 700 - space[2] - 220,
-    });
-    // A pill at the left edge never pushes the bubble off the screen.
-    const leftPill = { x: 16, y: 400, width: 80, height: 26 };
-    expect(besidePosition(leftPill, bubble, frame, inset).left).toBe(16);
-    // A header's title has its panel centred under it.
-    const title = { x: 95, y: 60, width: 200, height: 44 };
-    expect(besidePosition(title, bubble, frame, inset, "middle").left).toBe(35);
   });
 
   it("on Android it is the system's own dialog", async () => {
@@ -2604,13 +2577,13 @@ describe("the overlay kit's lift", () => {
           entries={[{ label: "Message", icon: "message", onSelect: vi.fn() }]}
           onClose={vi.fn()}
         />
-        <Beside
+        <Popover
           at={{ x: 20, y: 40, width: 80, height: 32 }}
           label="Time"
           onClose={vi.fn()}
         >
           <Text>6:00 PM</Text>
-        </Beside>
+        </Popover>
       </>,
     );
     const styles = modal();

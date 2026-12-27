@@ -45,7 +45,7 @@ import { EmptyPlace } from "@repo/ui/phone/empty-place";
 import { Field, TextField } from "@repo/ui/phone/field";
 import { Header } from "../ui/header";
 import { LockedValue } from "@repo/ui/phone/locked";
-import { MoreMenu, type MenuEntry } from "../ui/menu";
+import { MoreMenu, type MenuEntry } from "@repo/ui/phone/menu";
 import { Picker } from "../ui/picker";
 import { Group, Row, GroupNote } from "../ui/row";
 import { Screen } from "../ui/screen";

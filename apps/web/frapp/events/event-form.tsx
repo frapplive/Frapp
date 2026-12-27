@@ -73,7 +73,7 @@ import { RepeatPicker } from "../calendar/repeat-picker";
 import { EventWhenControls } from "./event-when";
 import type { ActionFailure } from "../ui/failure-toast";
 import { IconButton } from "@repo/ui/web/icon-button";
-import { Menu } from "../ui/menu";
+import { Menu } from "@repo/ui/web/menu";
 import { Picker } from "../ui/picker";
 import { SeriesQuestion } from "../calendar/series-question";
 import { WhoFinder } from "../calendar/who-finder";
@@ -100,7 +100,6 @@ import { toast } from "../ui/toast";
 import { useUnsavedGuard } from "../ui/unsaved-guard";
 import { usePointWords } from "@repo/hooks/use-point-words";
 import { formProblemText } from "@repo/chat-core/points-input";
-import { Symbol } from "@repo/ui/web/symbol";
 
 /** Where a new event's card goes, when New event opens from a conversation. */
 export type EventFormChat = {
@@ -778,11 +777,7 @@ function RequiredControl({
             label: nameOf(entry.kind, entry.id),
             track: "event-form: name of",
             icon:
-              entry.kind === "person" ? (
-                <Symbol name="profile" />
-              ) : (
-                <Symbol name="people" />
-              ),
+              entry.kind === "person" ? ("profile" as const) : ("people" as const),
             checked: entry.required,
             onSelect: () =>
               update(withEventFormEntryRequired(draft, entry, !entry.required)),

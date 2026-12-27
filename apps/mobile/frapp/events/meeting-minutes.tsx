@@ -15,7 +15,7 @@ import { MinutesTicket } from "../minutes/minutes-ticket";
 import { minutesOpeningRoute } from "../resources/open-file";
 import { changeSuggestionPath, meetingMinutesPartPath } from "../shell/places";
 import { Header } from "../ui/header";
-import type { MenuEntry } from "../ui/menu";
+import type { MenuEntry } from "@repo/ui/phone/menu";
 import { Screen } from "../ui/screen";
 import { EmptyLine } from "@repo/ui/phone/empty-line";
 import { ErrorCard } from "@repo/ui/phone/error-card";

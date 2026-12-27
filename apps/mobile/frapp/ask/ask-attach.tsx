@@ -14,7 +14,7 @@ import { ComposerUploads } from "../chat/composer-uploads";
 import { color, composerAnatomy, radius, space } from "@repo/theme/phone";
 import { Chip } from "@repo/ui/phone/chip";
 import { FieldPlus, useMenuOverKeyboard } from "../ui/field-plus";
-import { Menu, type MenuEntry } from "../ui/menu";
+import { Menu, type MenuEntry } from "@repo/ui/phone/menu";
 import { DICTATION_COPY } from "@/lib/dictation/dictation-words";
 import { PickerList } from "../ui/picker";
 import { Sheet } from "../ui/sheet";

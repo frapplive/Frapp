@@ -8,7 +8,7 @@ import {
   type BackworkCleanupRow,
 } from "@repo/hooks";
 import { Face } from "@repo/ui/web/face";
-import type { MenuEntry } from "../../ui/menu";
+import type { MenuEntry } from "@repo/ui/web/menu";
 import { Pane, PaneBody } from "../../ui/pane";
 import { PaneHeader } from "../../ui/pane-header";
 import { Group } from "../../ui/row";
@@ -16,7 +16,7 @@ import { SectionHeader } from "@repo/ui/web/section-header";
 import { EmptyLine } from "@repo/ui/web/empty-line";
 import { ErrorCard } from "@repo/ui/web/error-card";
 import { Skeleton, SkeletonRow } from "@repo/ui/web/skeleton";
-import { Symbol, type SymbolName } from "@repo/ui/web/symbol";
+import { type SymbolName } from "@repo/ui/web/symbol";
 import { MenuRow } from "../resource-rows";
 import {
   TaxonomyDeleteDialog,
@@ -71,7 +71,7 @@ export function BackworkCleanupPane({
     };
     const remove: MenuEntry = {
       label: BACKWORK_WORDS.delete,
-      icon: <Symbol name="delete" />,
+      icon: "delete",
       danger: true,
       onSelect: () =>
         setOpen({
@@ -91,7 +91,7 @@ export function BackworkCleanupPane({
       return [
         {
           label: BACKWORK_WORDS.rename,
-          icon: <Symbol name="edit" />,
+          icon: "edit",
           onSelect: () => {
             if (course) courseName.open({ ...course, label: row.label });
           },
@@ -108,7 +108,7 @@ export function BackworkCleanupPane({
           row.entity === "department"
             ? BACKWORK_WORDS.nameIt
             : BACKWORK_WORDS.rename,
-        icon: <Symbol name="edit" />,
+        icon: "edit",
         onSelect: () =>
           setOpen({
             kind: "rename",
@@ -118,7 +118,7 @@ export function BackworkCleanupPane({
       },
       {
         label: BACKWORK_WORDS.mergeEntry,
-        icon: <Symbol name="merge" />,
+        icon: "merge",
         onSelect: () => setOpen({ kind: "merge", target }),
         ...write,
       },

@@ -24,11 +24,10 @@ import { Button } from "@repo/ui/web/button";
 import { Checkbox } from "@repo/ui/web/checkbox";
 import { Chip } from "@repo/ui/web/chip";
 import { IconButton } from "@repo/ui/web/icon-button";
-import type { MenuEntry } from "../ui/menu";
+import type { MenuEntry } from "@repo/ui/web/menu";
 import { SectionHeader } from "@repo/ui/web/section-header";
 import { LinkButton } from "@repo/ui/web/link-button";
 import { AddLine, Sortable, type SortableRow } from "../ui/sortable";
-import { Symbol } from "@repo/ui/web/symbol";
 import { errorToast } from "../ui/toast";
 
 type Ready = Extract<EventPage, { status: "ready" }>;
@@ -193,10 +192,10 @@ function AgendaPart({
 
 /** The symbol each of the agenda menu's entries draws on web. */
 const MENU_ICONS = {
-  indent: <Symbol name="indent" />,
-  outdent: <Symbol name="outdent" />,
-  tabled: <Symbol name="tabled" />,
-  remove: <Symbol name="delete" />,
+  indent: "indent",
+  outdent: "outdent",
+  tabled: "tabled",
+  remove: "delete",
 } as const;
 
 /** One item as the kit's sortable row: its lead, its words, its menu. */

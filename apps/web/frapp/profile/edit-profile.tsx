@@ -22,7 +22,7 @@ import { cn } from "../ui/cn";
 import { Face } from "@repo/ui/web/face";
 import { FOCUS_CLASS } from "@repo/ui/web/focus";
 import { LockMark } from "@repo/ui/web/word-mark";
-import { Menu } from "../ui/menu";
+import { Menu } from "@repo/ui/web/menu";
 import { NumberField } from "@repo/ui/web/number-field";
 import { Pane, PaneBody } from "../ui/pane";
 import { PaperField } from "@repo/ui/web/paper-field";

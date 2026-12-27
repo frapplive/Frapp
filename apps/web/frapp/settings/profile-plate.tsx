@@ -23,7 +23,7 @@ import { FOCUS_ON_END_CLASS } from "@repo/ui/web/focus";
 import { LockedValue } from "@repo/ui/web/locked";
 import { PickerPill } from "../ui/picker";
 import { Plate, PlateRow } from "../ui/plate";
-import { Popover } from "../ui/popover";
+import { Popover } from "@repo/ui/web/popover";
 import { SectionHeader } from "@repo/ui/web/section-header";
 import { Symbol } from "@repo/ui/web/symbol";
 import { tellAs } from "../ui/toast";

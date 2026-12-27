@@ -50,7 +50,7 @@ import { color, size, space, text } from "@repo/theme/phone";
 import { copyText } from "../ui/copy";
 import { Face } from "@repo/ui/phone/face";
 import { Header } from "../ui/header";
-import type { MenuEntry } from "../ui/menu";
+import type { MenuEntry } from "@repo/ui/phone/menu";
 import { Group, GroupNote, Row } from "../ui/row";
 import { Screen } from "../ui/screen";
 import { SectionHeader } from "@repo/ui/phone/section-header";

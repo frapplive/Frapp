@@ -9,14 +9,15 @@ import { TaskCard } from "@repo/ui/phone/task-card";
 import { emojiText } from "@repo/ui/phone/emoji";
 import { Face } from "@repo/ui/phone/face";
 import { useHoverWord } from "@repo/ui/phone/hover-word";
-import { type MenuEntry, MoreMenu, useThingMenu } from "./menu";
+import { type MenuEntry, MoreMenu, useThingMenu } from "@repo/ui/phone/menu";
 import { pressState, pressTag } from "@repo/ui/phone/press-name";
 import { Symbol, type SymbolName } from "@repo/ui/phone/symbol";
 
 /** A row of a card's menu, told the card: what it opens is beside it. */
-export type CardAction = Omit<Exclude<MenuEntry, "separator">, "onSelect"> & {
-  onSelect: (card: View | null) => void;
-};
+type ToldCard<Row> = Row extends MenuEntry
+  ? Omit<Row, "onSelect"> & { onSelect: (card: View | null) => void }
+  : never;
+export type CardAction = ToldCard<Exclude<MenuEntry, "separator">>;
 
 /** A card's gold button. */
 export type CardTake = {

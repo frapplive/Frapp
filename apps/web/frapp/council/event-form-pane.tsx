@@ -47,7 +47,7 @@ import {
   OptionSearch,
   type PickerOption,
 } from "../ui/picker";
-import { Popover } from "../ui/popover";
+import { Popover } from "@repo/ui/web/popover";
 import { Choice } from "../ui/segments";
 import { toast } from "../ui/toast";
 import { useUnsavedGuard } from "../ui/unsaved-guard";

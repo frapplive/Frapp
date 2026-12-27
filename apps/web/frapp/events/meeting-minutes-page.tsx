@@ -17,7 +17,7 @@ import { MinutesFoot } from "../minutes/minutes-readers";
 import { MinutesTicket } from "../minutes/minutes-ticket";
 import { CHAT_PATH, PLACE_PATHS, shellPage } from "../shell/pages";
 import { useOpenedFrom } from "../shell/place-address";
-import type { MenuEntry } from "../ui/menu";
+import type { MenuEntry } from "@repo/ui/web/menu";
 import { PaneHeader } from "../ui/pane-header";
 import { Pane, PaneBody } from "../ui/pane";
 import { EmptyLine } from "@repo/ui/web/empty-line";

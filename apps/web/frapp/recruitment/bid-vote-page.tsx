@@ -27,7 +27,7 @@ import { useChapterModules, usePaidWriteHold } from "../chat/chapter-modules";
 import { CHAT_PATH, PLACE_PATHS, shellPage } from "../shell/pages";
 import { useOpenedFrom } from "../shell/place-address";
 import { attachBidVote } from "../shell/use-bid-vote-live";
-import { useWholeWindowForm } from "../shell/use-window-form";
+import { useWholeWindowForm } from "@repo/ui/web/window-form";
 import { Button } from "@repo/ui/web/button";
 import { cn } from "../ui/cn";
 import { Dialog } from "../ui/dialog";
@@ -41,7 +41,6 @@ import { SectionHeader } from "@repo/ui/web/section-header";
 import { EmptyLine } from "@repo/ui/web/empty-line";
 import { ErrorCard } from "@repo/ui/web/error-card";
 import { Skeleton, SkeletonTicket } from "@repo/ui/web/skeleton";
-import { Symbol } from "@repo/ui/web/symbol";
 import { clearFailure, tellAs } from "../ui/toast";
 import { BidVoteList } from "./bid-vote-list";
 import { BidVoteActionButton, BidVoteStage } from "./bid-vote-stage";
@@ -181,7 +180,7 @@ function Vote({
                 {
                   label: headerAction.label,
                   track: `Bid vote: ${headerAction.key}`,
-                  icon: <Symbol name="vote" />,
+                  icon: "vote",
                   disabled: hold !== null || headerAction.disabled,
                   onSelect: () => ask(headerAction),
                 },

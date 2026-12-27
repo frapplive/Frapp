@@ -22,7 +22,7 @@ import {
 import { MESSAGE_MENU_WORDS } from "@repo/validation";
 import { chatDeepLink } from "@/lib/chat/chat-links";
 import { copyText as copyWords } from "../ui/copy";
-import type { MenuEntry } from "../ui/menu";
+import type { MenuEntry } from "@repo/ui/web/menu";
 import { useChapterModules } from "./chapter-modules";
 import {
   CloseCardDialog,

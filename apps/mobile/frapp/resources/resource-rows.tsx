@@ -24,7 +24,7 @@ import { resourcesPath } from "../shell/places";
 import { IconButton } from "@repo/ui/phone/icon-button";
 import { emojiText } from "@repo/ui/phone/emoji";
 import { Face } from "@repo/ui/phone/face";
-import { type MenuEntry, useThingMenu } from "../ui/menu";
+import { type MenuEntry, useThingMenu } from "@repo/ui/phone/menu";
 import { pressTag } from "@repo/ui/phone/press-name";
 import { Row } from "../ui/row";
 import { Symbol, type SymbolName } from "@repo/ui/phone/symbol";
