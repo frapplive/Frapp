@@ -50,7 +50,7 @@ export function Notes({
         <LinkButton
           track="prospect: all notes"
           className="fr:self-start"
-          onClick={shown.showAll.onPress}
+          onClick={shown.showAll.show}
         >
           {shown.showAll.label}
         </LinkButton>

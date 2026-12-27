@@ -371,7 +371,7 @@ export function useRushNewest<T>(
   newest: "first" | "last",
 ): {
   items: readonly T[];
-  showAll: { label: string; onPress: () => void } | null;
+  showAll: { label: string; show: () => void } | null;
 } {
   const [held, setHeld] = useState(
     items.length > RECORD_SHOWN + 1 ? items.length - RECORD_SHOWN : 0,
@@ -381,7 +381,7 @@ export function useRushNewest<T>(
     items: newest === "first" ? items.slice(0, -held) : items.slice(held),
     showAll: {
       label: showAllLabel(items.length),
-      onPress: () => setHeld(0),
+      show: () => setHeld(0),
     },
   };
 }

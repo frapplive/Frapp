@@ -110,7 +110,7 @@ export function ProspectHistory({
         <LinkButton
           track="prospect: all history"
           className="fr:self-start"
-          onClick={shown.showAll.onPress}
+          onClick={shown.showAll.show}
         >
           {shown.showAll.label}
         </LinkButton>

@@ -57,7 +57,7 @@ export function Notes({
         <LinkButton
           track="Prospect: all notes"
           label={shown.showAll.label}
-          onPress={shown.showAll.onPress}
+          onPress={shown.showAll.show}
         />
       ) : null}
       {shown.items.map((note) => (

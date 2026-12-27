@@ -90,7 +90,7 @@ export function ProspectHistory({
         <LinkButton
           track="Prospect: all history"
           label={shown.showAll.label}
-          onPress={shown.showAll.onPress}
+          onPress={shown.showAll.show}
         />
       ) : null}
       <BidVoteNamesSheet

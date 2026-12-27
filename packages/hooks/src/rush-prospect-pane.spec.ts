@@ -109,7 +109,7 @@ describe("useRushNewest", () => {
     const { result } = renderHook(() => useRushNewest(seven, "last"));
     expect(result.current.items).toEqual([3, 4, 5, 6, 7]);
     expect(result.current.showAll?.label).toBe("Show all 7");
-    act(() => result.current.showAll?.onPress());
+    act(() => result.current.showAll?.show());
     expect(result.current).toEqual({ items: seven, showAll: null });
   });
 
