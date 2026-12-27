@@ -8,7 +8,7 @@ import { ChatCard } from "@repo/ui/phone/chat-card";
 import { prospectPath } from "../shell/places";
 import { color, size, space } from "@repo/theme/phone";
 import { Button } from "@repo/ui/phone/button";
-import { Face } from "../ui/face";
+import { Face } from "@repo/ui/phone/face";
 import { CardLine, CardTitle } from "../ui/message-card";
 import { Row } from "../ui/row";
 import { LinkButton } from "../ui/section-header";

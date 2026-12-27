@@ -12,7 +12,7 @@ import { Emoji, EmojiText } from "@repo/ui/web/emoji";
 import { cn } from "../ui/cn";
 import { DateField } from "../ui/date-field";
 import { EmptyPlace } from "../ui/empty-place";
-import { Face } from "../ui/face";
+import { Face } from "@repo/ui/web/face";
 import { SearchField } from "../ui/field";
 import { FOCUS_CLASS } from "@repo/ui/web/focus";
 import { HoverWord } from "@repo/ui/web/hover-word";
@@ -165,13 +165,14 @@ export function SearchPane({
                       FOCUS_CLASS,
                     )}
                   >
-                    <Face
-                      name={hit.author}
-                      src={hit.avatar}
-                      tint={hit.tint}
-                      size="medium"
-                      className="fr:mt-0.5"
-                    />
+                    <span className="fr:mt-0.5">
+                      <Face
+                        name={hit.author}
+                        src={hit.avatar}
+                        tint={hit.tint}
+                        size="medium"
+                      />
+                    </span>
                     <span className="fr:min-w-0 fr:flex-1">
                       <span className="fr:flex fr:items-baseline fr:gap-2">
                         <span className="fr:min-w-0 fr:flex-1 fr:truncate fr:text-label fr:font-semibold">

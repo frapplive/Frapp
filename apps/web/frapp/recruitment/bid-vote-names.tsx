@@ -8,7 +8,7 @@ import { useRushBidVoteNames } from "@repo/hooks/use-rush-bid-vote";
 import { space } from "@repo/theme/tokens";
 import type { RushBidVoteAnswer } from "@repo/validation";
 import { cn } from "../ui/cn";
-import { Face } from "../ui/face";
+import { Face } from "@repo/ui/web/face";
 import { Popover } from "../ui/popover";
 import { Tabs } from "../ui/segments";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";

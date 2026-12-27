@@ -10,7 +10,7 @@ import { asRoute } from "@/lib/href";
 import { eventPath } from "../shell/places";
 import { color, size, space, text } from "@repo/theme/phone";
 import { Chip } from "@repo/ui/phone/chip";
-import { Face } from "../ui/face";
+import { Face } from "@repo/ui/phone/face";
 import { LinkButton } from "../ui/section-header";
 import { Skeleton, SkeletonLine } from "../ui/states";
 

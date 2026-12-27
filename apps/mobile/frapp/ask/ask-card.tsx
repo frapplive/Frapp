@@ -48,7 +48,7 @@ import { AnswerPills } from "../ui/answer-pills";
 import { Button } from "@repo/ui/phone/button";
 import { Chip } from "@repo/ui/phone/chip";
 import { emojiText } from "@repo/ui/phone/emoji";
-import { Face } from "../ui/face";
+import { Face } from "@repo/ui/phone/face";
 import { useFailureToast } from "../ui/failure-toast";
 import { Field, TextField } from "../ui/field";
 import { MoreMenu } from "../ui/menu";

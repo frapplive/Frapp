@@ -17,7 +17,7 @@ import {
   text,
 } from "@repo/theme/phone";
 import { emojiText } from "@repo/ui/phone/emoji";
-import { Face } from "../ui/face";
+import { Face } from "@repo/ui/phone/face";
 import { CONVERSATION_QUIET_INK } from "../ui/on-wash";
 import { touchReach } from "@repo/ui/phone/touch";
 

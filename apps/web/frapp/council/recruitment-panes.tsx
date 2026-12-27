@@ -16,7 +16,7 @@ import {
 import { useCouncilCandidatePhone } from "@repo/hooks/use-council-recruitment";
 import { Button } from "@repo/ui/web/button";
 import { CopyButton } from "../ui/copy-button";
-import { Face } from "../ui/face";
+import { Face } from "@repo/ui/web/face";
 import { Pane, PaneBody } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
 import { Group, Row } from "../ui/row";

@@ -49,7 +49,7 @@ import {
 } from "@repo/validation";
 import { FrappIntelligenceMark } from "../ask/wordmark";
 import { cn } from "../ui/cn";
-import { Face } from "../ui/face";
+import { Face } from "@repo/ui/web/face";
 import { Symbol } from "@repo/ui/web/symbol";
 import { FloatList } from "./float-list";
 

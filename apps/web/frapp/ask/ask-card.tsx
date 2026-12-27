@@ -60,7 +60,7 @@ import { Button } from "@repo/ui/web/button";
 import { Chip } from "@repo/ui/web/chip";
 import { cn } from "../ui/cn";
 import { EmojiText } from "@repo/ui/web/emoji";
-import { Face } from "../ui/face";
+import { Face } from "@repo/ui/web/face";
 import { useFailureToast } from "../ui/failure-toast";
 import { Field, TextField } from "../ui/field";
 import { MoreMenu } from "../ui/menu";

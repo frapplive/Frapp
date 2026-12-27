@@ -3,7 +3,7 @@ import { useMemberDisplayNames } from "@repo/hooks";
 import type { RushCompareCell } from "@repo/hooks/rush-duplicate";
 import { RUSH_PROSPECT_WORDS as WORDS } from "@repo/hooks/rush-prospect";
 import { color, scrollbar, size, space, text } from "@repo/theme/phone";
-import { Face } from "../ui/face";
+import { Face } from "@repo/ui/phone/face";
 
 /**
  * Two records that may be one person, side by side: what each holds, with

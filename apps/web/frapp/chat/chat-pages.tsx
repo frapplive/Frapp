@@ -71,7 +71,7 @@ import { EmptyPlace, NothingFound } from "../ui/empty-place";
 import { ContextMenu } from "../ui/menu";
 import { EmojiText } from "@repo/ui/web/emoji";
 import { SearchField } from "../ui/field";
-import { Face } from "../ui/face";
+import { Face } from "@repo/ui/web/face";
 import { FOCUS_CLASS } from "@repo/ui/web/focus";
 import { IconButton } from "@repo/ui/web/icon-button";
 import { Pane, PaneBody } from "../ui/pane";

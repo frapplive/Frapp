@@ -510,7 +510,7 @@ describe("the phone's notifications", () => {
       }),
     ]);
     const badges = tree!.root.findAll(
-      (node) => node.props.testID === "face-badge",
+      (node) => node.props.testID === "face.badge",
     );
     expect(badges).toHaveLength(1);
     expect(screenText({ root: badges[0] } as ReactTestRenderer)).toBe("@");
@@ -534,7 +534,7 @@ describe("the phone's notifications", () => {
     ]);
     const badgeGlyph = (title: string) => {
       const found = rowOf(title)!.findAll(
-        (node) => node.props.testID === "face-badge",
+        (node) => node.props.testID === "face.badge",
       );
       expect(found).toHaveLength(1);
       return drawnSymbols(found[0]!)[0]?.name;
@@ -543,7 +543,7 @@ describe("the phone's notifications", () => {
     expect(badgeGlyph("Jordan group")).toBe("chat");
     expect(badgeGlyph("Jordan news")).toBe("announcement");
     const tile = rowOf("System news")!;
-    expect(tile.findAll((node) => node.props.testID === "face-badge")).toEqual(
+    expect(tile.findAll((node) => node.props.testID === "face.badge")).toEqual(
       [],
     );
     expect(

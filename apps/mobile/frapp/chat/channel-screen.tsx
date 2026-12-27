@@ -107,7 +107,7 @@ import {
 import { color, size, space, text } from "@repo/theme/phone";
 import type { WayBack } from "../ui/way-back";
 import { EmptyPlace } from "../ui/empty-place";
-import { Face } from "../ui/face";
+import { Face } from "@repo/ui/phone/face";
 import { useFailureToast } from "../ui/failure-toast";
 import { Symbol } from "@repo/ui/phone/symbol";
 import { TopName } from "../ui/top-name";

@@ -181,6 +181,6 @@ describe("every control in the new web tree answers a finger across 44 (#6940)",
     expect(controls(read("icon-button.web.tsx"))).toHaveLength(2);
     expect(controls(read("switch.web.tsx"))).toHaveLength(1);
     // The checkbox and the radio are one input (#8315).
-    expect(controls(read("checkbox.tsx"))).toHaveLength(1);
+    expect(controls(read("checkbox.web.tsx"))).toHaveLength(1);
   });
 });

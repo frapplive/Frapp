@@ -21,7 +21,7 @@ import {
 import { useShellAccess } from "../shell/use-shell-access";
 import { useWindowForm } from "../shell/use-window-form";
 import { Button } from "@repo/ui/web/button";
-import { Checkbox } from "../ui/checkbox";
+import { Checkbox } from "@repo/ui/web/checkbox";
 import { cn } from "../ui/cn";
 import { Dialog, DialogCancel } from "../ui/dialog";
 import { EmptyPlace } from "../ui/empty-place";
@@ -268,18 +268,21 @@ function ShareDialog({
               </legend>
               <Group>
                 {group.pieces.map(({ piece, label, column }) => (
-                  <Checkbox
+                  <div
                     key={piece}
-                    track={`Share with school: ${piece}`}
-                    checked={form.isTicked(piece)}
-                    onCheckedChange={(on) => form.toggle(piece, on)}
                     className={cn(
                       "fr:border-t fr:border-line fr:py-2.5 fr:pr-control-inset fr:first:border-t-0",
                       column ? "fr:pl-10" : "fr:pl-control-inset",
                     )}
                   >
-                    {label}
-                  </Checkbox>
+                    <Checkbox
+                      track={`Share with school: ${piece}`}
+                      checked={form.isTicked(piece)}
+                      onCheckedChange={(on) => form.toggle(piece, on)}
+                    >
+                      {label}
+                    </Checkbox>
+                  </div>
                 ))}
               </Group>
             </fieldset>

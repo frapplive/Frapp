@@ -1577,6 +1577,8 @@ export const timing = {
    * swipe's, when no next touch says otherwise (`packages/ui/src/swipe-claim`).
    */
   swipeKept: 1000,
+  /** How long a face's photo may take before its letters stand in for it. */
+  photoSlow: 300,
   /** How long typing rests before a search goes out. */
   searchDebounce: 200,
   /** How long a search may take before the page says it isn't working. */

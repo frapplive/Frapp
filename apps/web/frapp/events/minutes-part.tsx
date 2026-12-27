@@ -41,7 +41,7 @@ import { CHAT_PATH, PLACE_PATHS, shellPage } from "../shell/pages";
 import { ActionItemTaskPane } from "../tasks/task-form";
 import { Chip } from "@repo/ui/web/chip";
 import { cn } from "../ui/cn";
-import { Face } from "../ui/face";
+import { Face } from "@repo/ui/web/face";
 import { SearchField } from "../ui/field";
 import { PageName } from "../ui/page-name";
 import { PaneHeader } from "../ui/pane-header";

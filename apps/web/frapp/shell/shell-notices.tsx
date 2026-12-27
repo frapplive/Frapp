@@ -34,7 +34,7 @@ import { usePhonePlatform } from "@/lib/use-phone-platform";
 import { CouncilNoticeBar } from "../council/council-notice-bar";
 import { Button, ButtonLink } from "@repo/ui/web/button";
 import { Dialog } from "../ui/dialog";
-import { Face } from "../ui/face";
+import { Face } from "@repo/ui/web/face";
 import { Glass } from "../ui/glass";
 import { IconButton } from "@repo/ui/web/icon-button";
 import { Group, Row } from "../ui/row";
@@ -289,9 +289,7 @@ function GetTheAppBar() {
       <Group>
         <Row
           lead={
-            <Face name="Frapp" shape="thing" size="medium">
-              <Symbol name="phoneApp" size="small" />
-            </Face>
+            <Face name="Frapp" shape="thing" size="medium" symbol="phoneApp" />
           }
           title={SHELL_NOTICE_WORDS.appTitle}
           trailing={

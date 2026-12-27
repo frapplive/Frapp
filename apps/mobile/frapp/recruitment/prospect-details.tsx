@@ -26,7 +26,7 @@ import { Fact } from "@repo/ui/phone/fact";
 import { Button } from "@repo/ui/phone/button";
 import { IconButton } from "@repo/ui/phone/icon-button";
 import { Chip } from "@repo/ui/phone/chip";
-import { Face } from "../ui/face";
+import { Face } from "@repo/ui/phone/face";
 import { FactRow } from "../ui/fact-row";
 import { useFailureToast } from "../ui/failure-toast";
 import { SearchField } from "../ui/field";

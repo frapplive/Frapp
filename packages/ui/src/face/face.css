@@ -1,0 +1,162 @@
+/* GENERATED from face.look.ts. Don't edit: npm run looks:write -w packages/ui */
+@layer components {
+  .ui-face-frame {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-face-frame {
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    border-radius: var(--fr-radius-full);
+    color: var(--fr-color-text-muted);
+  }
+  .ui-face-frame:where(.ui-face-frame--size-tiny) {
+    width: var(--fr-spacing-face-tiny);
+    height: var(--fr-spacing-face-tiny);
+  }
+  .ui-face-frame:where(.ui-face-frame--size-small) {
+    width: var(--fr-spacing-face-small);
+    height: var(--fr-spacing-face-small);
+  }
+  .ui-face-frame:where(.ui-face-frame--size-base) {
+    width: var(--fr-spacing-face);
+    height: var(--fr-spacing-face);
+  }
+  .ui-face-frame:where(.ui-face-frame--size-medium) {
+    width: var(--fr-spacing-face-medium);
+    height: var(--fr-spacing-face-medium);
+  }
+  .ui-face-frame:where(.ui-face-frame--size-large) {
+    width: var(--fr-spacing-face-large);
+    height: var(--fr-spacing-face-large);
+  }
+  .ui-face-frame:where(.ui-face-frame--size-strip) {
+    width: var(--fr-spacing-face-strip);
+    height: var(--fr-spacing-face-strip);
+  }
+  .ui-face-frame:where(.ui-face-frame--size-card) {
+    width: var(--fr-spacing-face-card);
+    height: var(--fr-spacing-face-card);
+  }
+  .ui-face-frame:where(.ui-face-frame--shape-thing) {
+    border-radius: var(--fr-radius-tile);
+  }
+  .ui-face-frame:where(.ui-face-frame--now-here) {
+    background-color: var(--fr-color-fill-active);
+  }
+  .ui-face-fill {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-face-fill {
+    position: absolute;
+    top: var(--fr-spacing-0);
+    bottom: var(--fr-spacing-0);
+    left: var(--fr-spacing-0);
+    right: var(--fr-spacing-0);
+    background-color: var(--fr-color-fill-active);
+    opacity: var(--fr-opacity-away);
+  }
+  .ui-face-photo {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-face-photo {
+    position: absolute;
+    top: var(--fr-spacing-0);
+    left: var(--fr-spacing-0);
+    width: 100%;
+    height: 100%;
+  }
+  .ui-face-photo:where(.ui-face-photo--now-away) {
+    opacity: var(--fr-opacity-away);
+  }
+  .ui-face-letters {
+    position: relative;
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-face-letters {
+    font-size: var(--fr-text-caption);
+    line-height: var(--fr-text-caption--line-height);
+    letter-spacing: var(--fr-text-caption--letter-spacing);
+    font-weight: var(--fr-text-caption--font-weight);
+    font-weight: var(--fr-font-weight-bold);
+    color: var(--fr-color-text-muted);
+  }
+  .ui-face-letters:where(.ui-face-letters--size-medium) {
+    font-size: var(--fr-text-meta);
+    line-height: var(--fr-text-meta--line-height);
+    letter-spacing: var(--fr-text-meta--letter-spacing);
+    font-weight: var(--fr-text-meta--font-weight);
+    font-weight: var(--fr-font-weight-bold);
+  }
+  .ui-face-letters:where(.ui-face-letters--size-large) {
+    font-size: var(--fr-text-label);
+    line-height: var(--fr-text-label--line-height);
+    letter-spacing: var(--fr-text-label--letter-spacing);
+    font-weight: var(--fr-text-label--font-weight);
+    font-weight: var(--fr-font-weight-bold);
+  }
+  .ui-face-letters:where(.ui-face-letters--size-strip) {
+    font-size: var(--fr-text-title);
+    line-height: var(--fr-text-title--line-height);
+    letter-spacing: var(--fr-text-title--letter-spacing);
+    font-weight: var(--fr-text-title--font-weight);
+    font-weight: var(--fr-font-weight-semibold);
+  }
+  .ui-face-letters:where(.ui-face-letters--size-card) {
+    font-size: var(--fr-text-display-small);
+    line-height: var(--fr-text-display-small--line-height);
+    letter-spacing: var(--fr-text-display-small--letter-spacing);
+    font-weight: var(--fr-text-display-small--font-weight);
+    font-weight: var(--fr-font-weight-semibold);
+  }
+  .ui-face-badge {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-face-badge {
+    position: absolute;
+    width: var(--fr-spacing-count);
+    height: var(--fr-spacing-count);
+    align-items: center;
+    justify-content: center;
+    border-radius: var(--fr-radius-full);
+    border-width: 2px;
+    border-color: var(--fr-color-pane);
+    background-color: var(--fr-color-face-badge);
+    color: var(--fr-color-text);
+  }
+  .ui-face-badge:where(.ui-face-badge--on-float) {
+    border-color: var(--fr-color-float);
+  }
+  .ui-face-mark {
+    position: relative;
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-face-mark {
+    font-size: var(--fr-text-caption);
+    line-height: var(--fr-text-caption--line-height);
+    letter-spacing: var(--fr-text-caption--letter-spacing);
+    font-weight: var(--fr-text-caption--font-weight);
+    font-weight: var(--fr-font-weight-bold);
+    color: var(--fr-color-text);
+  }
+}

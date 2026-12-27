@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { nothingMatchesLine } from "@repo/validation";
-import { Face } from "../ui/face";
+import { Face } from "@repo/ui/web/face";
 import { Pane, PaneBody } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
 import { SectionHeader } from "../ui/section-header";

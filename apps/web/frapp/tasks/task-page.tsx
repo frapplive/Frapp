@@ -46,7 +46,7 @@ import { WhoFinder } from "../calendar/who-finder";
 import { usePaidWriteHold } from "../chat/chapter-modules";
 import { CHAT_PATH, PLACE_PATHS, shellPage } from "../shell/pages";
 import { Button } from "@repo/ui/web/button";
-import { Face } from "../ui/face";
+import { Face } from "@repo/ui/web/face";
 import { IconButton } from "@repo/ui/web/icon-button";
 import { MoreMenu, type MenuEntry } from "../ui/menu";
 import { RecordBars } from "../ui/record-bars";

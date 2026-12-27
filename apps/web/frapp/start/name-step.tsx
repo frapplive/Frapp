@@ -10,7 +10,7 @@ import {
   START_WORDS,
 } from "@repo/validation";
 import { Button } from "@repo/ui/web/button";
-import { Checkbox } from "../ui/checkbox";
+import { Checkbox } from "@repo/ui/web/checkbox";
 import { cn } from "../ui/cn";
 import { useFailureToast } from "../ui/failure-toast";
 import { Field, TextField } from "../ui/field";
@@ -169,15 +169,16 @@ export function NameStep({
         ) : null}
         {keepOld ? (
           <Aside>
-            <Checkbox
-              className={cn(!keepOld.offered && "fr:invisible")}
-              track="name-step: keep old name"
-              checked={keepOld.checked}
-              onCheckedChange={keepOld.set}
-              disabled={doing}
-            >
-              {keepOld.label}
-            </Checkbox>
+            <div className={cn(!keepOld.offered && "fr:invisible")}>
+              <Checkbox
+                track="name-step: keep old name"
+                checked={keepOld.checked}
+                onCheckedChange={keepOld.set}
+                disabled={doing}
+              >
+                {keepOld.label}
+              </Checkbox>
+            </div>
           </Aside>
         ) : null}
         {more}

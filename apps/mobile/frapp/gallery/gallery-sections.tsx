@@ -61,6 +61,9 @@ import { ratingStates } from "@repo/ui/states/rating";
 import { addingStates } from "@repo/ui/states/adding";
 import { dayTicketStates, openedDayStates } from "@repo/ui/states/day-ticket";
 import { eventTicketStates } from "@repo/ui/states/event-ticket";
+import { checkboxStates } from "@repo/ui/states/checkbox";
+import { faceStackStates } from "@repo/ui/states/face-stack";
+import { faceStates } from "@repo/ui/states/face";
 import { fileTileStates } from "@repo/ui/states/file-tile";
 import { densityPictureStates } from "@repo/ui/states/density-picture";
 import { kindMarkStates } from "@repo/ui/states/kind-mark";
@@ -84,10 +87,12 @@ import { BulletBox } from "../ui/bullet-box";
 import { AtInset } from "../ui/edge";
 import { Button } from "@repo/ui/phone/button";
 import { IconButton } from "@repo/ui/phone/icon-button";
+import { Checkbox, Radio } from "@repo/ui/phone/checkbox";
 import { Chip } from "@repo/ui/phone/chip";
 import { DateField, TimeField } from "../ui/date-field";
 import { Dialog } from "../ui/dialog";
-import { Face } from "../ui/face";
+import { Face } from "@repo/ui/phone/face";
+import { FaceStack } from "@repo/ui/phone/face-stack";
 import { Field, SearchField, TextArea, TextField } from "../ui/field";
 import { NumberField } from "../ui/number-field";
 import { FilterButton } from "../ui/filter-button";
@@ -293,6 +298,7 @@ export function Controls({
   onLinked: (linked: boolean) => void;
 }) {
   const [following, setFollowing] = useState(true);
+  const [going, setGoing] = useState("Yes");
   const [people, setPeople] = useState(["Jordan Ellis", "Devin Okafor"]);
   return (
     <>
@@ -401,53 +407,56 @@ export function Controls({
 
       <Section title="Faces">
         <Line>
-          <Face name="Maya Kim" tint={tintOf(3)} size="small" />
-          <Face name="Cole Hartman" tint={tintOf(1)} />
-          <Face name="Jordan Ellis" tint={tintOf(2)} size="medium" />
-          <Face name="Devin Okafor" tint={tintOf(4)} size="large" />
-          <Face name="Marcus Hale" tint={tintOf(0)} size="large" />
-        </Line>
-        <Note>
-          Away: the fill fades, the letters stay readable, the word is read out
-        </Note>
-        <Line>
-          <Face name="Devin Okafor" tint={tintOf(4)} size="large" away="Idle" />
-          <Face
-            name="Cole Hartman"
-            tint={tintOf(1)}
-            size="medium"
-            away="Offline"
-          />
-          <Face name="Jordan Ellis" size="medium" away="Do Not Disturb" />
-        </Line>
-        <Note>A thing is a rounded square; no name draws the bare shape</Note>
-        <Line>
-          <Face name="general" shape="thing" symbol="channel" size="medium" />
-          <Face name="Bylaws" shape="thing" symbol="folder" size="medium" />
-          <Face name="Minutes" shape="thing" symbol="minutes" size="large" />
-          <Face name={null} size="medium" />
-          <Face name={null} shape="thing" size="medium" />
-        </Line>
-        <Note>
-          A notification: its kind as a badge on a face, a notice as a round
-          tile
-        </Note>
-        <Line>
-          <Face name="Maya Kim" tint={tintOf(3)} size="medium" badge="@" />
+          {Object.entries(faceStates).map(([state, { props }]) => (
+            <Face key={state} {...props} />
+          ))}
           <Face
             name="Tess Vaughn"
             tint={tintOf(1)}
             size="medium"
             badge={<Symbol name="messages" size="badge" />}
           />
-          <Face
-            name="Cole Hartman"
-            tint={tintOf(2)}
-            size="medium"
-            badge={<Symbol name="announcement" size="badge" />}
-          />
-          <Face name="Chapter" shape="notice" symbol="event" size="medium" />
         </Line>
+        <Note>Several, and several over a photo</Note>
+        <Line>
+          {Object.entries(faceStackStates).map(([state, stack]) => (
+            <FaceStack key={state} {...stack}>
+              {["Maya Kim", "Cole Hartman", "Jordan Ellis"].map((name, at) => (
+                <Face key={name} name={name} tint={tintOf(at)} size="small" />
+              ))}
+            </FaceStack>
+          ))}
+        </Line>
+      </Section>
+
+      <Section title="Checkboxes and radios">
+        <Stack>
+          {Object.entries(checkboxStates).map(([state, box]) => (
+            <Checkbox
+              key={state}
+              {...box}
+              track="Gallery checkbox"
+              onCheckedChange={() => say(state)}
+            >
+              {state}
+            </Checkbox>
+          ))}
+        </Stack>
+        <Note>One of a few</Note>
+        <Stack>
+          <View accessibilityRole="radiogroup" accessibilityLabel="Going">
+            {["Yes", "No"].map((words) => (
+              <Radio
+                key={words}
+                checked={going === words}
+                track="Gallery radio"
+                onPick={() => setGoing(words)}
+              >
+                {words}
+              </Radio>
+            ))}
+          </View>
+        </Stack>
       </Section>
 
       <Section title="Chips">

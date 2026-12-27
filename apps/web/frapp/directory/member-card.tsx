@@ -58,7 +58,7 @@ import { Button } from "@repo/ui/web/button";
 import { copyText } from "../ui/copy";
 import { Dialog } from "../ui/dialog";
 import { EmptyPlace } from "../ui/empty-place";
-import { Face } from "../ui/face";
+import { Face } from "@repo/ui/web/face";
 import { FactRow } from "../ui/fact-row";
 import { Field, TextField } from "../ui/field";
 import { Group } from "../ui/row";

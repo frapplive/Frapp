@@ -43,7 +43,7 @@ import { Switch } from "@repo/ui/web/switch";
 import { Symbol } from "@repo/ui/web/symbol";
 import { errorToast } from "../ui/toast";
 import { RowValue } from "./notifications-page";
-import { Face } from "../ui/face";
+import { Face } from "@repo/ui/web/face";
 
 /**
  * Settings › Chat in the new Frapp (3F2, #7444; R12You): how the thread
@@ -253,9 +253,7 @@ function BlockedMembers({ onBack }: { onBack: () => void }) {
                     tint={avatarTintFor(person.userId)}
                   />
                 ) : (
-                  <Face size="small" name={person.name}>
-                    <Symbol name="person" />
-                  </Face>
+                  <Face size="small" name={person.name} symbol="person" />
                 )
               }
               title={person.name}

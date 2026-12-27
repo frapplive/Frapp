@@ -13,7 +13,7 @@ import type { NotificationItem } from "@repo/hooks/use-notification-list";
 import { getRecorder } from "@repo/observability/identified-posthog";
 import { color, radius, size, space, text } from "@repo/theme/phone";
 import { FrappFace } from "../suggestions/parts";
-import { Face } from "../ui/face";
+import { Face } from "@repo/ui/phone/face";
 import { Row } from "../ui/row";
 import { Symbol, type SymbolName } from "@repo/ui/phone/symbol";
 import { notificationPath, screensOf } from "./notification-path";

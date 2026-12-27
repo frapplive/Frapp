@@ -11,7 +11,7 @@ import {
 } from "@repo/hooks/event-who-choices";
 import { Button } from "@repo/ui/web/button";
 import { cn } from "../ui/cn";
-import { Face } from "../ui/face";
+import { Face } from "@repo/ui/web/face";
 import { SearchField } from "../ui/field";
 import { MENU_ITEM_CLASS } from "../ui/menu";
 import { Popover } from "../ui/popover";
@@ -377,12 +377,6 @@ function WhoLine({
   );
 }
 
-const MARKS = {
-  everyone: "everyone",
-  tier: "tier",
-  people: "people",
-} as const;
-
 /** A person's photo or initials, or a set's mark in its role's colour. */
 function WhoLead({ choice }: { choice: WhoChoice }) {
   if (choice.kind === "person") {
@@ -395,17 +389,14 @@ function WhoLead({ choice }: { choice: WhoChoice }) {
       />
     );
   }
-  const mark = MARKS[whoChoiceSymbol(choice)];
   return (
-    <Face name={choice.name} shape="thing" size="small">
-      <span
-        className="fr:grid fr:place-items-center fr:[&>svg]:size-icon-small"
-        // A role's own colour, by its chip's rule, as the `@` list's role
-        // rows wear it (#7614).
-        style={choice.color ? { color: choice.color } : undefined}
-      >
-        <Symbol name={mark} />
-      </span>
-    </Face>
+    <Face
+      name={choice.name}
+      shape="thing"
+      size="small"
+      symbol={whoChoiceSymbol(choice)}
+      // A role's own color, as its chip and the `@` list wear it.
+      symbolTint={choice.color ?? null}
+    />
   );
 }

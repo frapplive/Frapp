@@ -40,7 +40,7 @@ import { chatAddress } from "../shell/open-channel";
 import { ConfirmDialog } from "../tasks/task-dialogs";
 import { Button } from "@repo/ui/web/button";
 import { EmptyPlace } from "../ui/empty-place";
-import { Face, type FaceSize } from "../ui/face";
+import { Face, type FaceSize } from "@repo/ui/web/face";
 import { IconButton } from "@repo/ui/web/icon-button";
 import { MoreMenu, type MenuEntry } from "../ui/menu";
 import { ProgressBar } from "@repo/ui/web/progress";

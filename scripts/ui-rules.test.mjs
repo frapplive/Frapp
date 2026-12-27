@@ -997,11 +997,7 @@ test("web new tree: controls side by side in a row share one height (#8315)", as
 test("new tree: a file held back for #6911 is excused from its one rule only", async () => {
   // Each excused file keeps every other new-tree rule, the token rules first.
   const RAW = 'export const s = { color: "#0b0a0d" };';
-  for (const file of [
-    "frapp/ui/face.tsx",
-    "frapp/ui/field.tsx",
-    "frapp/ui/date-field.tsx",
-  ]) {
+  for (const file of ["frapp/ui/field.tsx", "frapp/ui/date-field.tsx"]) {
     assert.ok(
       has(await fenceHits("web", file, RAW), COLOUR),
       `web ${file} lost the token rules`,
@@ -1017,15 +1013,6 @@ test("new tree: a file held back for #6911 is excused from its one rule only", a
       NUMBER_PROP,
     ),
   );
-  assert.ok(
-    has(
-      await fenceHits("web", "frapp/ui/face.tsx", div("fr:size-4.5")),
-      WEB_SIZE_STEP,
-    ),
-  );
-  await expectNone("web", "frapp/ui/face.tsx", [
-    "export const A = (s?: string) => <F delayMs={s ? 300 : 0} />;",
-  ]);
   await expectNone("web", "frapp/ui/field.tsx", [div("fr:size-4.5")]);
   for (const file of [
     "frapp/ui/toast.tsx",

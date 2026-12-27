@@ -7,7 +7,7 @@ import {
   type EventPage,
 } from "@repo/hooks/event-page";
 import { useEventPeopleList } from "@repo/hooks/event-people-view";
-import { Face } from "../ui/face";
+import { Face } from "@repo/ui/web/face";
 import { Group, Row } from "../ui/row";
 import { LinkButton, SectionHeader } from "../ui/section-header";
 import { Choice } from "../ui/segments";

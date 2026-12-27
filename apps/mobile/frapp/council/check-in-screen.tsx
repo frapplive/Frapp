@@ -22,7 +22,7 @@ import { SIGN_IN_FLOW_PATH } from "../start/paths";
 import { councilCheckInPath, HOME_PATH } from "../shell/places";
 import { color, size, space, text } from "@repo/theme/phone";
 import { Button } from "@repo/ui/phone/button";
-import { Face } from "../ui/face";
+import { Face } from "@repo/ui/phone/face";
 import { useFailureToast } from "../ui/failure-toast";
 import { Field, TextField } from "../ui/field";
 import { Picker } from "../ui/picker";

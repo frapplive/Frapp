@@ -73,6 +73,8 @@ export type Style = {
   justifyContent?: "center" | "flex-start" | "flex-end";
   gap?: Space;
   marginTop?: Space;
+  /** How far it lies over the one before it in a row. */
+  overlap?: Space;
   paddingVertical?: Space;
   paddingTop?: Space;
   paddingBottom?: Space;

@@ -14,7 +14,7 @@ import {
 } from "@repo/hooks/rush-invite";
 import { mintJoinUrl, splitAddresses } from "@repo/validation";
 import { Button } from "@repo/ui/web/button";
-import { Radio } from "../ui/checkbox";
+import { Radio } from "@repo/ui/web/checkbox";
 import { Chip } from "@repo/ui/web/chip";
 import { ChipField } from "../ui/chip-field";
 import { useCopying } from "../ui/copy";
@@ -253,6 +253,7 @@ function JoinsAsList({
           {roles.bases.map((choice) => (
             <Radio
               key={choice.id}
+              track="Invite: base role"
               name={group}
               checked={joinsAs.base === choice.name}
               onPick={() => joinsAs.setBase(choice.name)}

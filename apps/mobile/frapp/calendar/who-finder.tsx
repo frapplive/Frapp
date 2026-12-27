@@ -11,7 +11,7 @@ import {
 } from "@repo/hooks/event-who-choices";
 import { color, opacity, radius, size, space, text } from "@repo/theme/phone";
 import { Button } from "@repo/ui/phone/button";
-import { Face } from "../ui/face";
+import { Face } from "@repo/ui/phone/face";
 import { SearchField } from "../ui/field";
 import { EmptyLine } from "../ui/states";
 import { Symbol } from "@repo/ui/phone/symbol";

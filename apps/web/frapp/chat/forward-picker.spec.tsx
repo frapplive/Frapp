@@ -92,7 +92,8 @@ const offered = () =>
 describe("Forward to (#6524)", () => {
   it("lists where the member can post, channels then people, and asks for nothing else", () => {
     open();
-    expect(offered()).toEqual(["general", "rides", "Maya Kim"]);
+    // A person's has their face's letters before their name.
+    expect(offered()).toEqual(["general", "rides", "MKMaya Kim"]);
     // Only the search to type in: the note is written in the composer.
     expect(within(dialog()).getAllByRole("combobox")).toHaveLength(1);
     expect(within(dialog()).queryByRole("textbox")).toBeNull();

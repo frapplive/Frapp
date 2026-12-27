@@ -6,6 +6,7 @@
 @import "./brand-mark/brand-mark.css";
 @import "./button/button.css";
 @import "./chat-card/chat-card.css";
+@import "./checkbox/checkbox.css";
 @import "./chip/chip.css";
 @import "./choice-mark/choice-mark.css";
 @import "./class-card/class-card.css";
@@ -17,6 +18,8 @@
 @import "./density-picture/density-picture.css";
 @import "./detail/detail.css";
 @import "./event-ticket/event-ticket.css";
+@import "./face-stack/face-stack.css";
+@import "./face/face.css";
 @import "./fact/fact.css";
 @import "./figures/figures.css";
 @import "./file-tile/file-tile.css";

@@ -20,7 +20,7 @@ import { can } from "@repo/validation";
 import { selectCategories, selectChannels } from "@/lib/chat/channel-list";
 import { useConnection } from "@/lib/connection/use-connection";
 import { size } from "@repo/theme/phone";
-import { Face } from "../ui/face";
+import { Face } from "@repo/ui/phone/face";
 import { Header } from "../ui/header";
 import { Screen } from "../ui/screen";
 import { Sortable, type SortableRow } from "../ui/sortable";

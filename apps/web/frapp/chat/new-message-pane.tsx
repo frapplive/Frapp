@@ -29,7 +29,7 @@ import { Chip } from "@repo/ui/web/chip";
 import { ChipField } from "../ui/chip-field";
 import { cn } from "../ui/cn";
 import { EmojiText } from "@repo/ui/web/emoji";
-import { Face } from "../ui/face";
+import { Face } from "@repo/ui/web/face";
 import { Pane, paneEdgeClass } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
 import { scrollWithin } from "../ui/scroll-within";
@@ -185,7 +185,6 @@ export function NewMessagePane({
                   src={avatarFor(userId)}
                   tint={avatarTintFor(userId)}
                   size="small"
-                  className="fr:-ml-1.5"
                 />
               }
               onRemove={() => remove(userId)}

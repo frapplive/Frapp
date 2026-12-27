@@ -49,7 +49,7 @@ import { useChapterStore } from "@/lib/stores/chapter-store";
 import { usePaidWriteHold } from "../chat/chapter-modules";
 import { ProgressBar } from "@repo/ui/web/progress";
 import { Button } from "@repo/ui/web/button";
-import { Checkbox } from "../ui/checkbox";
+import { Checkbox } from "@repo/ui/web/checkbox";
 import { TextField } from "../ui/field";
 import { IconButton } from "@repo/ui/web/icon-button";
 import { Pane, PaneBody } from "../ui/pane";

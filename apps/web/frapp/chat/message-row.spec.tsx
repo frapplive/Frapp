@@ -1652,7 +1652,7 @@ describe("a reply's quote, in every state both apps draw (#8205)", () => {
         expect((name as HTMLElement | null)?.style.color ?? null).toBe(
           state.quote.author?.roleColor ? "rgb(240, 115, 154)" : null,
         );
-        expect(!!quote?.querySelector(`[class~="fr:size-face-tiny"]`)).toBe(
+        expect(!!quote?.querySelector(".ui-face-frame--size-tiny")).toBe(
           state.shows.name !== null,
         );
         const words = quote?.querySelector('[data-slot="quote-words"]');

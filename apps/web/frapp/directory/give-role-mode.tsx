@@ -9,7 +9,7 @@ import {
 import { errorCopy } from "@repo/hooks/error-copy";
 import { useGiveRoleMode as useSharedGiveRoleMode } from "@repo/hooks/give-role-mode";
 import { Button } from "@repo/ui/web/button";
-import { Checkbox } from "../ui/checkbox";
+import { Checkbox } from "@repo/ui/web/checkbox";
 import { Picker } from "../ui/picker";
 import { tellAs } from "../ui/toast";
 

@@ -48,7 +48,7 @@ import { ReadOnlyRow } from "../shell/read-only-row";
 import { useShellNav } from "../shell/use-shell-nav";
 import { color, size, space, text } from "@repo/theme/phone";
 import { copyText } from "../ui/copy";
-import { Face } from "../ui/face";
+import { Face } from "@repo/ui/phone/face";
 import { Header } from "../ui/header";
 import type { MenuEntry } from "../ui/menu";
 import { Group, GroupNote, Row } from "../ui/row";

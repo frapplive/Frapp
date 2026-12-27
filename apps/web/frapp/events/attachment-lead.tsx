@@ -1,18 +1,8 @@
-import type { ReactNode } from "react";
+import { LINK_KIND_SYMBOLS } from "@repo/hooks";
 import type { FileKind } from "@repo/hooks/document-library";
 import type { FrappLinkKind } from "@repo/validation";
 import { FileLead } from "../resources/resource-rows";
-import { Face } from "../ui/face";
-import { Symbol } from "@repo/ui/web/symbol";
-
-/** Each kind's symbol; the phone's `attachment-lead.tsx` draws the same. */
-const KIND_ICONS: Record<FrappLinkKind, ReactNode> = {
-  link: <Symbol name="link" />,
-  document: <Symbol name="document" />,
-  minutes: <Symbol name="minutes" />,
-  event: <Symbol name="event" />,
-  message: <Symbol name="message" />,
-};
+import { Face } from "@repo/ui/web/face";
 
 /** What an attachment is, on a tile: a file by its own kind, as Resources. */
 export function AttachmentLead({
@@ -29,11 +19,12 @@ export function AttachmentLead({
     <FileLead kind={file} />
   ) : (
     <span aria-hidden="true" className="fr:flex fr:shrink-0">
-      <Face name={null} shape="thing" size={size}>
-        <span className="fr:grid fr:place-items-center fr:[&>svg]:size-icon-small">
-          {KIND_ICONS[kind]}
-        </span>
-      </Face>
+      <Face
+        name={null}
+        shape="thing"
+        size={size}
+        symbol={LINK_KIND_SYMBOLS[kind]}
+      />
     </span>
   );
 }

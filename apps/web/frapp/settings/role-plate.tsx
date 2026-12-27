@@ -17,7 +17,7 @@ import {
   roleColorOrNull,
 } from "@repo/validation";
 import { UNCOLORED } from "@repo/theme/paper";
-import { Face } from "../ui/face";
+import { Face } from "@repo/ui/web/face";
 import { IconButton } from "@repo/ui/web/icon-button";
 import { LockedValue } from "@repo/ui/web/locked";
 import { Picker } from "../ui/picker";

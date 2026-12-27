@@ -34,7 +34,7 @@ import {
 } from "@repo/hooks/channel-access";
 import { color, size, space, text } from "@repo/theme/phone";
 import type { BarMain } from "../ui/bar-main";
-import { Checkbox } from "../ui/checkbox";
+import { Checkbox } from "@repo/ui/phone/checkbox";
 import { useFailureToast } from "../ui/failure-toast";
 import { Header } from "../ui/header";
 import { Picker } from "../ui/picker";

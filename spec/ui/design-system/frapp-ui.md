@@ -254,13 +254,13 @@ On web it shows under the pointer and on keyboard focus, and a control can also 
 
 ### Face
 
-Who or what a row is about.
+[`packages/ui/src/face`](../../../packages/ui/src/face), and several side by side, [`FaceStack`](../../../packages/ui/src/face-stack): who or what a row is about.
 A circle is a person; a rounded square is a thing or a place; a notice (a notification no person is behind) is a thing drawn round, as R10Bell's and R10Phones' `.fk` tiles are (#6672).
-A notification's row puts its kind on the person's face as a `badge` (R10Bell's `.kb2`): a small round at the lower right, outside the face's clip, ringed in the colour of the surface under it (`float` in web's bell panel, `pane` in a phone group); its fill is the `faceBadge` colour and its round is the `count` size, ring inside.
+A notification's row puts its kind on the person's face as a `badge` (R10Bell's `.kb2`): a small round at the lower right, outside the face's clip, ringed in what the face stands on (`pane`, or `float` in the bell's panel); its fill is the `faceBadge` colour and its round is the `count` size, ring inside.
 Which kind wears which mark or symbol is `notificationBadgeLook` and `notificationNoticeGlyph` in `@repo/hooks/notification-rows`, read by both apps.
 The badge is decorative: the row says the kind in words.
 The boards draw every tile neutral, so the legacy hues in `NOTIFICATION_TILE_HUE` are not drawn.
-It draws a photo, else the person's initials on their own tint, else a thing's symbol.
+It draws a photo, else the person's initials on their own tint, else a thing's symbol. A photo that is slow, or can't be read, has the initials or the symbol stand in for it.
 With neither a name nor a picture it draws the bare shape, never a made-up identity.
 At `tiny` (16, `faceTiny`), the size a reply's quote, sent or waiting in the composer, draws beside a name (#8205), it draws the photo or the tint without initials, which can't be read that small; the name beside it says who.
 A person who is not around is away (#6680): `away` takes the shared word (`awayWordFor`: Idle, Do Not Disturb, Invisible or Offline; Online and presence not yet loaded are not away).
@@ -702,12 +702,12 @@ An emailed code typed one box a digit (`apps/web/frapp/ui/code-boxes.tsx`, `apps
 
 ### Checkbox
 
-`Checkbox`, the boards' `.ck.sq`, first needed by the new tree's Terms page (#6447).
+[`packages/ui/src/checkbox`](../../../packages/ui/src/checkbox): `Checkbox`, one thing agreed to or picked, and `Radio`, one answer of several where only one is.
 
-- Its words are its label, and a link among them still opens.
-- Empty is a ring in `control-mark`; ticked is the main button's white with a dark tick, never the chapter's colour.
-- It is the browser's own checkbox drawn by hand, so a keyboard and a screen reader get it for free.
-- On the phone it is the same look on a pressable row, words and all.
+- Its words are its label, and a link among them still opens on web.
+- Empty is a ring in `control-mark`; ticked is the main button's white with a dark tick, never the chapter's colour, because a tick is an answer given and not a thing that is on.
+- On web it is the browser's own control drawn by hand, so a keyboard and a screen reader get it for free. On the phone the whole row takes the press, words and all.
+- One that can't change now has a faded mark, and its words stay as they are to read.
 
 ### Switch
 

@@ -2,7 +2,7 @@ import { useEffect } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { formatTimeOfDay } from "@repo/formatting";
 import { color, space, text } from "@repo/theme/phone";
-import { Face } from "../ui/face";
+import { Face } from "@repo/ui/phone/face";
 import { FaceHat, NameFlair } from "./flair";
 import { rowStyles } from "./row-styles";
 import type { RowParts } from "./use-row-parts";

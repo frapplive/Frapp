@@ -4,7 +4,7 @@ import { MEMBER_ROLES_WORDS } from "@repo/hooks/member-roles";
 import { nothingMatchesLine } from "@repo/validation";
 import { color, size, space, text } from "@repo/theme/phone";
 import { AboutMark } from "@repo/ui/phone/word-mark";
-import { Checkbox } from "../ui/checkbox";
+import { Checkbox } from "@repo/ui/phone/checkbox";
 import { matchingOptions, PICKER_SEARCH_PAST } from "../ui/picker";
 import { EmptyLine } from "../ui/states";
 import { SheetSearch } from "../ui/sheet";

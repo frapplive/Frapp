@@ -7,7 +7,7 @@ import {
 } from "@repo/hooks/event-page";
 import { useEventPeopleList } from "@repo/hooks/event-people-view";
 import { size, space } from "@repo/theme/phone";
-import { Face } from "../ui/face";
+import { Face } from "@repo/ui/phone/face";
 import { Group, Row } from "../ui/row";
 import { LinkButton, SectionHeader } from "../ui/section-header";
 import { ViewWord } from "../ui/view-word";

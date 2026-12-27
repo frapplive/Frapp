@@ -15,7 +15,7 @@ import { MINUTES_READERS_COPY } from "@repo/validation";
 import { AudienceMark } from "../resources/resource-rows";
 import { MoveResourceDialog } from "../resources/resource-move";
 import { accessPath } from "../resources/resource-paths";
-import { Checkbox } from "../ui/checkbox";
+import { Checkbox } from "@repo/ui/web/checkbox";
 import { cn } from "../ui/cn";
 import { FOCUS_CLASS, REACH_CLASS } from "@repo/ui/web/focus";
 import { Popover } from "../ui/popover";

@@ -44,6 +44,7 @@ const DECLARE: {
   justifyContent: (value) => `justify-content: ${value}`,
   gap: (value) => `gap: ${space(value)}`,
   marginTop: (value) => `margin-top: ${space(value)}`,
+  overlap: (value) => `margin-left: calc(${space(value)} * -1)`,
   paddingVertical: (value) => `padding-block: ${space(value)}`,
   paddingTop: (value) => `padding-top: ${space(value)}`,
   paddingBottom: (value) => `padding-bottom: ${space(value)}`,

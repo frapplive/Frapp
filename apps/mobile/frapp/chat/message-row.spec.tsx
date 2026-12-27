@@ -73,7 +73,7 @@ import {
   space,
   text,
 } from "@repo/theme/phone";
-import { Face } from "@/frapp/ui/face";
+import { Face } from "@repo/ui/phone/face";
 import { emojiImageUrl } from "@/test/emoji";
 import { drawnText, screenText } from "@/test/screen-text";
 // The hint's own drawing is covered in `chat-hint-line.spec.tsx`; here,

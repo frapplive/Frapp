@@ -14,6 +14,9 @@ import { codeStageStates } from "@repo/ui/states/code-stage";
 import { dayTicketStates, openedDayStates } from "@repo/ui/states/day-ticket";
 import { decisionStates } from "@repo/ui/states/decision";
 import { eventTicketStates } from "@repo/ui/states/event-ticket";
+import { checkboxStates } from "@repo/ui/states/checkbox";
+import { faceStackStates } from "@repo/ui/states/face-stack";
+import { faceStates } from "@repo/ui/states/face";
 import { fileTileStates } from "@repo/ui/states/file-tile";
 import { densityPictureStates } from "@repo/ui/states/density-picture";
 import { kindMarkStates } from "@repo/ui/states/kind-mark";
@@ -84,11 +87,12 @@ import { Ticket } from "@repo/ui/web/ticket";
 import { Wall, WallDay, WallWeek } from "@repo/ui/web/wall";
 import { AnswerPills } from "../ui/answer-pills";
 import { Button } from "@repo/ui/web/button";
-import { Checkbox } from "../ui/checkbox";
+import { Checkbox, Radio } from "@repo/ui/web/checkbox";
 import { Chip } from "@repo/ui/web/chip";
 import { Emoji, EmojiText } from "@repo/ui/web/emoji";
 import { Dialog } from "../ui/dialog";
-import { Face } from "../ui/face";
+import { Face } from "@repo/ui/web/face";
+import { FaceStack } from "@repo/ui/web/face-stack";
 import { FactRow, Facts } from "../ui/fact-row";
 import { CardLine, CardLink, CardTitle, CardType } from "../ui/message-card";
 import { Glass } from "../ui/glass";
@@ -895,65 +899,33 @@ function Progress() {
 function Faces() {
   return (
     <Samples>
-      <Sample label="a person: small, base, medium, large">
-        <Face name="Elias Brandt" size="small" tint={PEOPLE[0].tint} />
-        <Face name="Devin Okafor" tint={PEOPLE[1].tint} />
-        <Face name="Sam Whitlock" size="medium" tint={PEOPLE[2].tint} />
-        <Face name="Tess Vaughn" size="large" tint={PEOPLE[3].tint} />
-      </Sample>
-      <Sample label="the six tints">
-        {PEOPLE.map((person) => (
-          <Face
-            key={person.name}
-            name={person.name}
-            size="medium"
-            tint={person.tint}
-          />
-        ))}
-      </Sample>
-      <Sample label="a thing or a place">
-        <Face name="Minutes" shape="thing" size="medium">
-          <Symbol name="folder" />
-        </Face>
-        <Face name="Bylaws" shape="thing" size="medium">
-          <Symbol name="document" />
-        </Face>
-        <Face name="announcements" shape="thing" size="medium">
-          <Symbol name="channel" />
-        </Face>
-      </Sample>
-      <Sample label="away: the fill fades, the letters stay readable, the word is read out">
-        <Face name="Maya Kim" size="medium" tint={PEOPLE[5].tint} away="Idle" />
-        <Face
-          name="Tess Vaughn"
-          size="medium"
-          tint={PEOPLE[1].tint}
-          away="Offline"
-        />
-        <Face name="Elias Brandt" size="medium" away="Do Not Disturb" />
-      </Sample>
-      <Sample label="not loaded yet">
-        <Face name={null} size="medium" />
-        <Face name={null} size="medium" shape="thing" />
-      </Sample>
-      <Sample label="a notification: the kind's badge on a face, a notice as a round tile">
-        <Face name="Maya Kim" size="medium" tint={PEOPLE[5].tint} badge="@" />
+      {Object.entries(faceStates).map(([state, { props }]) => (
+        <Sample key={state} label={state}>
+          <Face {...props} />
+        </Sample>
+      ))}
+      <Sample label="a notification's kind, as a symbol">
         <Face
           name="Tess Vaughn"
           size="medium"
           tint={PEOPLE[1].tint}
           badge={<Symbol name="messages" size="badge" />}
         />
-        <Face
-          name="Sam Whitlock"
-          size="medium"
-          tint={PEOPLE[2].tint}
-          badge={<Symbol name="announcement" size="badge" />}
-        />
-        <Face name="Chapter" shape="notice" size="medium">
-          <Symbol name="calendar" />
-        </Face>
       </Sample>
+      {Object.entries(faceStackStates).map(([state, stack]) => (
+        <Sample key={state} label={state}>
+          <FaceStack {...stack}>
+            {PEOPLE.slice(0, 3).map((person) => (
+              <Face
+                key={person.name}
+                name={person.name}
+                size="small"
+                tint={person.tint}
+              />
+            ))}
+          </FaceStack>
+        </Sample>
+      ))}
     </Samples>
   );
 }
@@ -1085,9 +1057,12 @@ function Rows() {
                 <Row
                   size="compact"
                   lead={
-                    <Face name={name} shape="thing" size="base">
-                      <Symbol name="document" />
-                    </Face>
+                    <Face
+                      name={name}
+                      shape="thing"
+                      size="base"
+                      symbol="document"
+                    />
                   }
                   title={name}
                   onOpen={noop}
@@ -1577,9 +1552,7 @@ function Menus() {
               <Row
                 size="compact"
                 lead={
-                  <Face name="Spring budget" shape="thing">
-                    <Symbol name="document" />
-                  </Face>
+                  <Face name="Spring budget" shape="thing" symbol="document" />
                 }
                 title="Spring budget"
                 onOpen={noop}
@@ -2164,24 +2137,36 @@ function Contrast() {
 }
 
 function Checkboxes() {
-  const [agreed, setAgreed] = useState(false);
-  const [reminded, setReminded] = useState(true);
+  const [ticked, setTicked] = useState(true);
+  const [answer, setAnswer] = useState("Yes");
   return (
     <Samples>
-      <Sample label="Checkbox, empty: a ring">
-        <Checkbox checked={agreed} onCheckedChange={setAgreed}>
-          I agree to the Terms of Service and the Privacy Policy
-        </Checkbox>
-      </Sample>
-      <Sample label="Checkbox, ticked: the main button's white, never the chapter's colour">
-        <Checkbox checked={reminded} onCheckedChange={setReminded}>
+      {Object.entries(checkboxStates).map(([state, box]) => (
+        <Sample key={state} label={state}>
+          <Checkbox {...box} onCheckedChange={noop}>
+            Required by your chapter
+          </Checkbox>
+        </Sample>
+      ))}
+      <Sample label="to press">
+        <Checkbox checked={ticked} onCheckedChange={setTicked}>
           Remind me the day before
         </Checkbox>
       </Sample>
-      <Sample label="Checkbox that can't be changed">
-        <Checkbox checked disabled onCheckedChange={noop}>
-          Required by your chapter
-        </Checkbox>
+      <Sample label="one of a few">
+        <div role="radiogroup" aria-label="Going">
+          {["Yes", "No"].map((words) => (
+            <Radio
+              key={words}
+              track="Gallery radio"
+              name="gallery-going"
+              checked={answer === words}
+              onPick={() => setAnswer(words)}
+            >
+              {words}
+            </Radio>
+          ))}
+        </div>
       </Sample>
     </Samples>
   );
@@ -2247,7 +2232,7 @@ export const GALLERY_SECTIONS: readonly GallerySection[] = [
   { name: "Dialog", body: <Dialogs /> },
   { name: "Viewer", body: <Viewers /> },
   { name: "Popover and Filter button", body: <Popovers /> },
-  { name: "Checkbox", body: <Checkboxes /> },
+  { name: "Checkbox and Radio", body: <Checkboxes /> },
   { name: "Switch", body: <OnOffSwitches /> },
   { name: "Chip", body: <Chips /> },
   { name: "Emoji", body: <Emojis /> },

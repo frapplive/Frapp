@@ -16,11 +16,11 @@ import { STUDY_REQUIREMENT_MINUTES_MAX } from "@repo/validation";
 import { usePaidWriteHold } from "../chat/chapter-modules";
 import { AboutMark } from "@repo/ui/web/word-mark";
 import { Button } from "@repo/ui/web/button";
-import { Checkbox } from "../ui/checkbox";
+import { Checkbox } from "@repo/ui/web/checkbox";
 import { Chip } from "@repo/ui/web/chip";
 import { DateField } from "../ui/date-field";
 import { Dialog, DialogCancel } from "../ui/dialog";
-import { Face } from "../ui/face";
+import { Face } from "@repo/ui/web/face";
 import { SearchField } from "../ui/field";
 import { NumberField } from "../ui/number-field";
 import { Group } from "../ui/row";
@@ -153,31 +153,34 @@ function Who({ form }: { form: Form }) {
         ) : (
           <Group role="group" aria-label={WORDS.formTitle}>
             {found.map((person) => (
-              <Checkbox
+              <div
                 key={person.userId}
-                boxAt="end"
-                track="Study hours pick: person"
-                checked={draft.userIds.has(person.userId)}
-                onCheckedChange={() => form.toggle(person.userId)}
-                className="fr:min-h-row-compact fr:border-t fr:border-line fr:px-control-inset fr:first:border-t-0"
+                className="fr:flex fr:min-h-row-compact fr:flex-col fr:justify-center fr:border-t fr:border-line fr:px-control-inset fr:first:border-t-0"
               >
-                <span className="fr:flex fr:items-center fr:gap-3 fr:py-1">
-                  <Face
-                    size="small"
-                    name={person.name}
-                    src={person.avatarUrl}
-                    tint={avatarTintFor(person.userId)}
-                  />
-                  <span className="fr:min-w-0 fr:flex-1 fr:truncate">
-                    {person.name}
-                  </span>
-                  {person.owes ? (
-                    <span className="fr:shrink-0 fr:text-meta fr:text-text-muted">
-                      {person.owes}
+                <Checkbox
+                  boxAt="end"
+                  track="Study hours pick: person"
+                  checked={draft.userIds.has(person.userId)}
+                  onCheckedChange={() => form.toggle(person.userId)}
+                >
+                  <span className="fr:flex fr:items-center fr:gap-3 fr:py-1">
+                    <Face
+                      size="small"
+                      name={person.name}
+                      src={person.avatarUrl}
+                      tint={avatarTintFor(person.userId)}
+                    />
+                    <span className="fr:min-w-0 fr:flex-1 fr:truncate">
+                      {person.name}
                     </span>
-                  ) : null}
-                </span>
-              </Checkbox>
+                    {person.owes ? (
+                      <span className="fr:shrink-0 fr:text-meta fr:text-text-muted">
+                        {person.owes}
+                      </span>
+                    ) : null}
+                  </span>
+                </Checkbox>
+              </div>
             ))}
           </Group>
         )}

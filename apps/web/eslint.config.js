@@ -131,8 +131,6 @@ export default [
   // it here. Every other rule still applies. This list only shrinks.
   ...Object.entries(
     groupByFile({
-      // #6911 (after #6907): the face's fallback wait.
-      numberProp: ["frapp/ui/face.tsx"],
       // #6911 (after #6908, #6901): a field's glyphs and target, the date
       // field's day cell.
       sizeStep: ["frapp/ui/field.tsx", "frapp/ui/date-field.tsx"],
