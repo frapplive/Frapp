@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import { Pressable, StyleSheet, useWindowDimensions, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
 import {
   FORM_CODE_WORDS as WORDS,
   interestFormUrl,
@@ -8,7 +8,7 @@ import {
 } from "@repo/hooks/form-code";
 import { failureLine } from "@repo/hooks/error-copy";
 import { useSignUpPage } from "@repo/hooks/use-interest-form";
-import { size } from "@repo/theme/phone";
+import { size, useNarrowPhone } from "@repo/theme/phone";
 import { CodeCard } from "@repo/ui/phone/code-card";
 import { webAppOrigin } from "@/lib/onboarding/chapter-wizard/invite-link";
 import { safeFileStem, shareRemoteFile } from "@/lib/share-remote-file";
@@ -19,9 +19,6 @@ import { pressTag } from "../ui/press-name";
 import { shareLink } from "../ui/share-link";
 import { errorToast } from "../ui/toast";
 import { CodeFullScreen, markOf } from "./code-full-screen";
-
-/** At or under this width a phone is a narrow one, and its code smaller. */
-const NARROW = 350;
 
 /** A form's link in full. */
 export const formUrl = (path: string) => interestFormUrl(webAppOrigin(), path);
@@ -57,7 +54,7 @@ export function FormCodeCard({
   above?: ReactNode;
 }) {
   const code = useAppFormCode(path, name);
-  const narrow = useWindowDimensions().width <= NARROW;
+  const narrow = useNarrowPhone();
   const [full, setFull] = useState(false);
   return (
     <View style={styles.inset}>
@@ -90,11 +87,11 @@ export function FormCodeCard({
           />
         }
         actions={
+          // On a narrow phone the words take the symbols' room.
           <>
             <View style={styles.action}>
               <Button
                 wide
-                // On a narrow phone the words take the symbol's room.
                 symbol={narrow ? undefined : "fullScreen"}
                 label={WORDS.fullScreen}
                 onPress={() => setFull(true)}
@@ -102,7 +99,12 @@ export function FormCodeCard({
             </View>
             {labelId === undefined ? null : (
               <View style={styles.action}>
-                <PrintButton code={code} name={name} labelId={labelId} />
+                <PrintButton
+                  symbol={narrow ? undefined : "print"}
+                  code={code}
+                  name={name}
+                  labelId={labelId}
+                />
               </View>
             )}
           </>
@@ -117,10 +119,12 @@ export function FormCodeCard({
 
 /** Hands the page to print to the phone's own sheet, which prints or sends it. */
 function PrintButton({
+  symbol,
   code,
   name,
   labelId,
 }: {
+  symbol?: "print";
   code: FormCode;
   name: string;
   labelId: string | null;
@@ -149,7 +153,7 @@ function PrintButton({
   return (
     <Button
       wide
-      symbol="print"
+      symbol={symbol}
       label={WORDS.print}
       pending={sharing}
       onPress={() => void print()}

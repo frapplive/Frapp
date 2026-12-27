@@ -299,7 +299,7 @@ function FormScreen() {
               {manage && !editor.codesFull ? (
                 <AddLine
                   label={WORDS.form.addLabel}
-                  placeholder={WORDS.form.labelPlaceholder}
+                  placeholder={WORDS.form.addLabel}
                   maxLength={INTEREST_FORM_LABEL_MAX_LENGTH}
                   disabled={isOffline || editor.adding}
                   ruled={editor.settings.labels.length > 0}

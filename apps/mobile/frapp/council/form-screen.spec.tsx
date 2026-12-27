@@ -79,12 +79,14 @@ vi.mock("@repo/hooks/use-council-recruitment", async (importOriginal) => ({
   useCouncilKnownSeasons: () => [],
 }));
 
+import { drawQr } from "@repo/formatting/qr";
 import { COUNCIL_FORM_WORDS as WORDS } from "@repo/hooks/council-form";
 import { COUNCIL_RECRUITMENT_WORDS } from "@repo/hooks/council-recruitment";
 import { FORM_CODE_WORDS } from "@repo/hooks/form-code";
 import { FrappClientProvider } from "@repo/hooks";
 import { CouncilFormScreen } from "@/frapp/council/form-screen";
 import { FrappUi } from "@/frapp/ui/provider";
+import { webAppOrigin } from "@/lib/onboarding/chapter-wizard/invite-link";
 import { screenText } from "@/test/screen-text";
 
 const SETTINGS = {
@@ -164,9 +166,12 @@ describe("a council's sign-up form on the phone", () => {
     expect(
       tree!.root.findAll(
         (node) =>
-          node.props.accessibilityLabel === FORM_CODE_WORDS.qrFor("Quad table"),
+          node.props.d ===
+          drawQr(`${webAppOrigin()}/f/abc?src=quad-table`, { mark: true }).path,
       ),
     ).not.toHaveLength(0);
+    // The council's form has no page to print yet.
+    expect(screenText(tree!)).not.toContain(FORM_CODE_WORDS.print);
   });
 
   it("takes sign-ups again from the strip", async () => {

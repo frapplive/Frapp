@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { Injectable, Logger } from '@nestjs/common';
 import fontkit from '@pdf-lib/fontkit';
 import { drawQr, type QrDrawing } from '@repo/formatting/qr';
+import { CHAPTER_MARK_LETTERS } from '@repo/validation';
 import {
   appendBezierCurve,
   clip,
@@ -54,15 +55,13 @@ const LINE = { size: 33, leading: 1.1 };
 const LINK = { size: 16.5, above: 5, leading: 1.25 };
 const PLACE = { size: 9 };
 
-/** The letters in the code's mark, and the room beside them, as shares of it. */
-const MARK = { letters: 0.42, inset: 0.12 };
-
 const INK = rgb(0.09, 0.082, 0.11);
 const LINK_INK = rgb(0.294, 0.278, 0.329);
 const PLACE_INK = rgb(0.43, 0.41, 0.463);
 
 /** Where the baseline falls in a line's box, for Figtree: its capitals centered. */
-const baseline = (box: number, size: number) => box / 2 + size * 0.35;
+const baseline = (box: number, size: number) =>
+  box / 2 + size * CHAPTER_MARK_LETTERS.baseline;
 
 /** The fonts beside this file; `nest build` copies them (`nest-cli.json`). */
 const font = (name: string) =>
@@ -397,8 +396,8 @@ export class SignUpPageRenderer implements ISignUpPageRenderer {
       }
       const letters = type.settable(sign.mark.letters);
       if (!letters) return;
-      const room = size * (1 - MARK.inset * 2);
-      const asked = size * MARK.letters;
+      const room = size * CHAPTER_MARK_LETTERS.room;
+      const asked = size * CHAPTER_MARK_LETTERS.size;
       const set = Math.min(asked, (asked * room) / type.width(letters, asked));
       type.draw(page, letters, {
         x: x + (size - type.width(letters, set)) / 2,

@@ -106,13 +106,16 @@ export const RUSH_SIGNUPS_WORDS = {
   form: "Sign-up form",
   open: "Open",
   closed: "Closed",
+  /** Over a code the form behind it would turn people away from. */
+  shut: "The form is closed",
+  openForm: "Open",
   openSwitch: "Take sign-ups",
   questions: "Questions",
   codes: "Codes",
   newCode: "New code",
   newCodeField: "Where it's for",
   newCodeHint:
-    "One code per place you share the form, such as quad-table. Each sign-up records the code it came from.",
+    "One code per place you share the form, such as Quad table. Each sign-up records the code it came from.",
   addCode: "Add code",
   noCode: "Main link",
   today: "Signed up today",

@@ -1,23 +1,21 @@
 import type { ReactNode } from "react";
-import { StyleSheet, Text, useWindowDimensions, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 import type { InviteCardWords, InviteFlow } from "@repo/hooks/use-invite-flow";
 import { START_WORDS } from "@repo/validation";
-import { color, size, space, text } from "@repo/theme/phone";
+import { color, size, space, text, useNarrowPhone } from "@repo/theme/phone";
 import { Button } from "../../ui/button";
 import { Face } from "../../ui/face";
 import { LinkField } from "../find/asks";
 import { Stage } from "../stage";
 import { Later, Says } from "../words";
 
-/** The narrowest phones, where the ways in need the room under the words. */
-const NARROW = 350;
-
 /**
  * An invite, said over the ways in or the way through the door: whose it is,
  * with their face, and what is inside.
  */
 export function Invited({ card }: { card: InviteCardWords }) {
-  const narrow = useWindowDimensions().width <= NARROW;
+  // The ways in need the room under the words.
+  const narrow = useNarrowPhone();
   const { sharer, school } = card;
   return (
     <View style={[styles.invited, narrow && styles.invitedClose]}>

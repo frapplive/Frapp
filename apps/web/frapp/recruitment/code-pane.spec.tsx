@@ -90,14 +90,24 @@ describe("CodePane", () => {
   });
 
   it("gives the code the window, named for the chapter, and closes it", async () => {
+    const release = vi.fn();
+    const request = vi.fn(() => Promise.resolve({ release }));
+    vi.stubGlobal("navigator", { ...navigator, wakeLock: { request } });
     render(<CodePane code={CODE} onClose={vi.fn()} />);
     await press(WORDS.fullScreen);
     const full = screen.getByRole("dialog");
     expect(full).toHaveTextContent("Theta Delta");
+    // The laptop stays lit while people queue, and sleeps again after.
+    expect(request).toHaveBeenCalledWith("screen");
+    // A press on the code or its link leaves it up; people are scanning it.
+    await userEvent.click(full.querySelector('[role="img"] path')!);
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
     await userEvent.click(
       full.querySelector(`[aria-label="${CONTROL_WORDS.close}"]`)!,
     );
     expect(screen.queryByRole("dialog")).toBeNull();
+    expect(release).toHaveBeenCalled();
+    vi.unstubAllGlobals();
   });
 
   it("opens the page to print, or says it couldn't be made", async () => {

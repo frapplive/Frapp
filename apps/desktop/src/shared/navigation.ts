@@ -34,7 +34,8 @@ export function decideNavigation(target: string, appOrigin: string): NavigationD
 /**
  * The browser permissions the app may ask for, and only from its own origin:
  * notifications (#4842), the microphone for recording a meeting (#712),
- * clipboard writes for Copy, and full screen for a photo or video.
+ * clipboard writes for Copy, full screen for a photo or video, and keeping the
+ * screen on while a code is held up to scan.
  * Everything else (camera, screen capture, location, MIDI, USB, …) is refused.
  * `mediaTypes` lists the devices a `media` request or check names.
  */
@@ -43,6 +44,7 @@ const ALLOWED_PERMISSIONS = new Set([
   "media",
   "clipboard-sanitized-write",
   "fullscreen",
+  "screen-wake-lock",
 ]);
 
 export function isPermissionAllowed(

@@ -4,6 +4,7 @@ import {
   RUSH_CONTACT_KINDS,
   STATUS_WORDS,
   firstNameOf,
+  interestFormLabelName,
   isRushFollowUpDue,
   sortRushStages,
   type RushContactKind,
@@ -208,7 +209,9 @@ export function rushProspectOriginLine(
   sourceLabel?: string | null,
 ): string {
   if (candidate.origin !== "pnm") return rushAddedByLine(candidate);
-  return sourceLabel ? `Signed up at ${sourceLabel}` : "Signed up";
+  return sourceLabel
+    ? `Signed up at ${interestFormLabelName(sourceLabel)}`
+    : "Signed up";
 }
 
 /** What a line in the thread says a mark, an invite or a vote recorded. */

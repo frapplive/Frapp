@@ -1,5 +1,6 @@
 import { accent } from "@repo/theme/tokens";
 import { paper } from "@repo/theme/paper";
+import { exportFileName } from "@repo/formatting";
 import type { QrDrawing } from "@repo/formatting/qr";
 import { markLetterPlace } from "@repo/hooks/chapter-identity";
 import type { FormCode } from "@repo/hooks/form-code";
@@ -12,7 +13,7 @@ type Mark = Pick<FormCode["chapter"], "logoUrl" | "letters"> & {
   colors: { primary: string; onPrimary: string } | null;
 };
 
-/** Saves a code as a picture, `<name>-qr.png`. Rejects when it can't. */
+/** Saves a code as a picture named for it. Rejects when it can't. */
 export async function saveCodePicture(
   drawing: QrDrawing,
   name: string,
@@ -34,7 +35,7 @@ export async function saveCodePicture(
   if (mark && spot) await drawMark(pen, spot, mark);
   const link = document.createElement("a");
   link.href = canvas.toDataURL("image/png");
-  link.download = `${name.replace(/[^\w-]+/g, "-").toLowerCase()}-qr.png`;
+  link.download = exportFileName(name, "png");
   link.click();
 }
 

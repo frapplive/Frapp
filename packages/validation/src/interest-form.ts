@@ -403,9 +403,8 @@ export const INTEREST_FORM_SETTINGS_COPY = {
   askReferrer: "Ask “Who referred you?”",
   labels: "QR codes",
   labelsHint:
-    "One code per place you share it, such as tabling-quad. Each submission records which code it came from.",
+    "One code per place you share it, such as Quad table. Each submission records which code it came from.",
   addLabel: "Add a code",
-  labelPlaceholder: "tabling-quad",
   downloadQr: "Download QR",
   defaultQr: "Main link",
   replace: "Replace form",

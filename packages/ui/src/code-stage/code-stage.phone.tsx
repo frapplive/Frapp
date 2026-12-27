@@ -1,4 +1,5 @@
 import { Text, useWindowDimensions, View } from "react-native";
+import { useNarrowPhone } from "@repo/theme/phone";
 import { phoneLook } from "../look/phone";
 import { ScanCode } from "../scan-code/scan-code.phone";
 import { codeStageLook } from "./code-stage.look";
@@ -6,21 +7,27 @@ import type { CodeStageProps } from "./code-stage.model";
 
 const ui = phoneLook(codeStageLook);
 
-/** At or under this width a phone is a narrow one, and its words smaller. */
-const NARROW = 350;
 /** On its side, or on a tablet: how much of the height the code may take. */
 const TALLEST = 0.68;
+/** Its words are a sign's, large already: past this they'd push the code off. */
+const WORDS_MAX_SCALE = 1.3;
 
 /** A sign-up form's code with the whole phone to itself. */
 export function CodeStage({ name, line, code, link, close }: CodeStageProps) {
   const { width, height } = useWindowDimensions();
-  const size = width <= NARROW ? "small" : undefined;
+  const size = useNarrowPhone() ? "small" : undefined;
   const spot = ui("code");
   return (
     <View {...ui("frame", { size })}>
       <View {...ui("words")}>
-        <Text {...ui("name", { size })}>{name}</Text>
-        <Text {...ui("line", { size })} accessibilityRole="header">
+        <Text {...ui("name", { size })} maxFontSizeMultiplier={WORDS_MAX_SCALE}>
+          {name}
+        </Text>
+        <Text
+          {...ui("line", { size })}
+          maxFontSizeMultiplier={WORDS_MAX_SCALE}
+          accessibilityRole="header"
+        >
           {line}
         </Text>
       </View>
@@ -30,7 +37,11 @@ export function CodeStage({ name, line, code, link, close }: CodeStageProps) {
       >
         <ScanCode {...code} />
       </View>
-      <Text {...ui("link", { size })} selectable>
+      <Text
+        {...ui("link", { size })}
+        maxFontSizeMultiplier={WORDS_MAX_SCALE}
+        selectable
+      >
         {link}
       </Text>
       {close}

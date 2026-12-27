@@ -15,7 +15,11 @@ import {
   type OrgMarkFields,
 } from "@repo/org-archetypes";
 import { HOUSE_SEED } from "@repo/chapter-theme/accent-vars";
-import { FOUNDED_YEAR_MIN, resolveChapterMark } from "@repo/validation";
+import {
+  CHAPTER_MARK_LETTERS,
+  FOUNDED_YEAR_MIN,
+  resolveChapterMark,
+} from "@repo/validation";
 
 /**
  * The accent a chapter starts with when the directory has none and the founder
@@ -267,26 +271,19 @@ export function chapterMarkFor(chapter: {
   });
 }
 
-/** How tall a mark's letters are, and the room they have, as shares of it. */
-const MARK_LETTERS = { size: 0.42, room: 0.76 };
 /** About how wide a bold capital is, as a share of its size. */
 const CAPITAL = 0.72;
-
-/** How far under the middle a capital's baseline is, as a share of its size. */
-const BASELINE = 0.35;
 
 /**
  * A mark's letters drawn in a square `across` wide: how big they fit, and
  * where they stand to be in its middle.
  */
 export function markLetterPlace(letters: string, across: number) {
+  const { size: tallest, room, baseline } = CHAPTER_MARK_LETTERS;
   const size =
     across *
-    Math.min(
-      MARK_LETTERS.size,
-      MARK_LETTERS.room / (Math.max(1, [...letters].length) * CAPITAL),
-    );
-  return { size, x: across / 2, y: across / 2 + size * BASELINE };
+    Math.min(tallest, room / (Math.max(1, [...letters].length) * CAPITAL));
+  return { size, x: across / 2, y: across / 2 + size * baseline };
 }
 
 /**

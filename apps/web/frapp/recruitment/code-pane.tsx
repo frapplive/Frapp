@@ -1,6 +1,7 @@
 "use client";
 
 import type { RushSignupCode } from "@repo/hooks/rush-signups";
+import { cn } from "../ui/cn";
 import { Pane, PaneBody } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
 import { FormCodeCard } from "./form-code";
@@ -24,7 +25,12 @@ export function CodePane({
         onClose={back ? undefined : onClose}
       />
       <PaneBody>
-        <div className="fr:mx-auto fr:max-w-side-pane fr:pt-1 fr:pb-6">
+        <div
+          className={cn(
+            "fr:pt-1 fr:pb-6",
+            back && "fr:mx-auto fr:max-w-side-pane",
+          )}
+        >
           <FormCodeCard name={code.name} path={code.path} labelId={code.id} />
         </div>
       </PaneBody>

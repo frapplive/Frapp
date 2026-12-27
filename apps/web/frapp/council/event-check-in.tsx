@@ -10,7 +10,6 @@ import {
   type useCouncilEventActions,
 } from "@repo/hooks/use-council-events";
 import { drawQr } from "@repo/formatting/qr";
-import { FORM_CODE_WORDS } from "@repo/hooks/form-code";
 import { saveCodePicture } from "../recruitment/code-picture";
 import { Button } from "../ui/button";
 import { cn } from "../ui/cn";
@@ -115,7 +114,7 @@ export function CouncilCheckInButton({
               setOpen(false);
               const drawing = drawQr(picture, { mark: false });
               void saveCodePicture(drawing, event.name).catch(() =>
-                errorToast({ line: FORM_CODE_WORDS.saveFailed }),
+                errorToast({ line: WORDS.pictureFailed }),
               );
             }}
             className={LINE_CLASS}

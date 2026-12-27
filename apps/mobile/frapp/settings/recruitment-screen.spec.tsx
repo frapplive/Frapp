@@ -171,6 +171,10 @@ vi.mock("@repo/hooks/use-rush-pipeline", async (importOriginal) => ({
   useRenameRushTag: () => mutation(vi.fn()),
   useDeleteRushTag: () => mutation(vi.fn()),
 }));
+vi.mock("@repo/hooks/use-chapters", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  useCurrentChapter: () => ({ data: { name: "Theta Delta", logo_url: null } }),
+}));
 vi.mock("@repo/hooks/use-interest-form", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   useInterestFormSettings: () =>
@@ -219,6 +223,7 @@ vi.mock("@repo/hooks/use-chat", async (importOriginal) => ({
   useChannels: () => query([{ id: "ch1", name: "recruitment" }]),
 }));
 
+import { drawQr } from "@repo/formatting/qr";
 import { RECRUITMENT_WORDS } from "@repo/hooks/recruitment-settings";
 import { InterestFormScreen } from "@/frapp/settings/recruitment-form";
 import { StagesScreen, TagsScreen } from "@/frapp/settings/recruitment-lists";
@@ -228,6 +233,7 @@ import { tellOpenedAgain } from "@/frapp/ui/opened-again";
 import { FrappUi } from "@/frapp/ui/provider";
 import { Row } from "@/frapp/ui/row";
 import { SkeletonControl } from "@/frapp/ui/states";
+import { webAppOrigin } from "@/lib/onboarding/chapter-wizard/invite-link";
 import { pressByLabel } from "@/test/press-by-label";
 import { drawnText, screenText } from "@/test/screen-text";
 
@@ -526,6 +532,22 @@ describe("the phone's Chapter › Recruitment", () => {
     expect(state.nav).toHaveBeenCalledWith(
       "/settings-page?page=recruitment&view=stages",
     );
+  });
+
+  it("shows the form's code with the whole phone to itself", async () => {
+    await draw(<InterestFormScreen />);
+    const code = () =>
+      tree!.root.findAll(
+        (node) =>
+          node.props.d ===
+          drawQr(`${webAppOrigin()}/f/abc`, { mark: true }).path,
+      ).length > 0;
+    expect(code()).toBe(false);
+    const { form, moreFor, showQr } = RECRUITMENT_WORDS;
+    const { press } = pressByLabel(() => tree!);
+    await press(moreFor(form.defaultQr));
+    await press(showQr);
+    expect(code()).toBe(true);
   });
 
   it("closes the interest form", async () => {

@@ -110,7 +110,11 @@ const ROSTER = {
     'CouncilController',
     'CouncilSchoolSharesController.stop',
   ],
-  readsSentAsAPost: ['ReportController', 'SearchController'],
+  readsSentAsAPost: [
+    'InterestFormController.makePage',
+    'ReportController',
+    'SearchController',
+  ],
   theCallersOwnAccount: [
     'MemberDeviceController',
     'MemberReleaseRingController',

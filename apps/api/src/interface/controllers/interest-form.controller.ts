@@ -29,6 +29,7 @@ import { PermissionsGuard } from '../guards/permissions.guard';
 import { clientAddress } from '../guards/custom-throttler.guard';
 import { RequirePermissions } from '../decorators/permissions.decorator';
 import { RequireModule } from '../decorators/module.decorator';
+import { FreeTier } from '../decorators/subscription.decorator';
 import { TenantKinds } from '../decorators/tenant-kinds.decorator';
 import {
   CurrentChapterId,
@@ -150,7 +151,9 @@ export class InterestFormController {
     return this.forms.replace(chapterId, userId);
   }
 
+  /** Reads the chapter and draws it: a POST that changes nothing. */
   @Post('interest-form/page')
+  @FreeTier()
   @RequirePermissions(SystemPermissions.RUSH_VIEW)
   @ThrottleExpensiveWrite()
   @HttpCode(HttpStatus.OK)

@@ -1,7 +1,14 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { Logger } from '@nestjs/common';
-import { PDFDocument, PDFName, PDFRawStream } from 'pdf-lib';
+import {
+  decodePDFRawStream,
+  PDFArray,
+  PDFDocument,
+  PDFName,
+  PDFRawStream,
+} from 'pdf-lib';
+import { drawQr } from '@repo/formatting/qr';
 import { extractText, getDocumentProxy } from 'unpdf';
 import type { SignUpPage } from '#domain/adapters/pdf.interface';
 import { SignUpPageRenderer } from './sign-up-page.renderer';
@@ -49,6 +56,31 @@ async function pictures(bytes: Uint8Array): Promise<number> {
     ).length;
 }
 
+/** What the page draws, as the file writes it: one operator to a line. */
+async function drawn(bytes: Uint8Array): Promise<string> {
+  const pdf = await PDFDocument.load(bytes);
+  const contents = pdf.getPage(0).node.Contents();
+  const streams = contents instanceof PDFArray ? contents.asArray() : [];
+  return streams
+    .map((each) => pdf.context.lookup(each) as PDFRawStream)
+    .map((each) => Buffer.from(decodePDFRawStream(each).decode()))
+    .join('\n');
+}
+
+/** A code's outline as a PDF writes it. */
+function outline(url: string): string {
+  let [x, y] = ['0', '0'];
+  return [...drawQr(url, { mark: true }).path.matchAll(/([MHVZ])([\d ]*)/g)]
+    .map(([, step, to]) => {
+      if (step === 'Z') return 'h';
+      if (step === 'M') [x, y] = to.split(' ');
+      else if (step === 'H') x = to;
+      else y = to;
+      return `${x} ${y} ${step === 'M' ? 'm' : 'l'}`;
+    })
+    .join('\n');
+}
+
 describe('the page a chapter prints for its sign-up form', () => {
   it('is one letter sheet', async () => {
     const pdf = await PDFDocument.load(await render());
@@ -61,6 +93,13 @@ describe('the page a chapter prints for its sign-up form', () => {
     expect(await words(await render())).toBe(
       'Beta Theta Omega Westfield University ΒΘΩ Scan to sign up for rush app.example.com/f/94vqd4wd9a Quad table',
     );
+  });
+
+  it('carries the code for its own link', async () => {
+    const quad = page().url;
+    const fair = quad.replace('quad-table', 'fair-booth');
+    expect(await drawn(await render())).toContain(outline(quad));
+    expect(await drawn(await render({ url: fair }))).toContain(outline(fair));
   });
 
   it('puts the photo in the code in place of the letters', async () => {

@@ -17,9 +17,12 @@ const state = vi.hoisted(() => ({
   } as Record<string, unknown>,
   settings: {} as Record<string, unknown>,
   pipeline: {} as Record<string, unknown>,
+  update: vi.fn(),
+  hold: { hold: null as string | null, chatOnly: false },
   print: vi.fn(),
   shared: vi.fn(),
   toast: vi.fn(),
+  awake: vi.fn(),
 }));
 
 vi.mock("react-native", async () => {
@@ -38,7 +41,7 @@ vi.mock("@/lib/share-remote-file", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   shareRemoteFile: state.shared,
 }));
-vi.mock("expo-keep-awake", () => ({ useKeepAwake: vi.fn() }));
+vi.mock("expo-keep-awake", () => ({ useKeepAwake: state.awake }));
 vi.mock("@repo/hooks/use-chapters", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   useCurrentChapter: () => ({ data: { name: "Theta Delta", logo_url: null } }),
@@ -50,6 +53,10 @@ vi.mock("@repo/hooks/use-interest-form", () => ({
   useInterestFormSettings: (options: { enabled: boolean }) =>
     options.enabled ? state.settings : {},
   useSignUpPage: () => ({ mutateAsync: state.print }),
+  useUpdateInterestForm: () => ({ mutate: state.update, isPending: false }),
+}));
+vi.mock("@/frapp/chat/chapter-modules", () => ({
+  usePaidWriteHold: () => state.hold,
 }));
 vi.mock("@repo/hooks/use-rush-pipeline", () => ({
   useRushPipeline: () => state.pipeline,
@@ -226,6 +233,32 @@ describe("Recruitment's code at the table on the phone", () => {
     expect(carries(SRC)).toBe(true);
   });
 
+  it("says a closed form is closed, and opens it for a role that may", async () => {
+    await draw();
+    expect(text()).not.toContain(WORDS.shut);
+    state.settings = {
+      ...state.settings,
+      data: { ...FORM, form: { ...FORM.form, is_open: false } },
+    };
+    await draw();
+    expect(text()).toContain(WORDS.shut);
+    expect(labels()).not.toContain(WORDS.openForm);
+    state.entry = { ...state.entry, access: { manage: true } };
+    await draw();
+    await press(WORDS.openForm);
+    expect(state.update).toHaveBeenCalledWith(
+      { is_open: true },
+      expect.anything(),
+    );
+    act(() => state.update.mock.lastCall![1].onError(new Error("boom")));
+    expect(state.toast).toHaveBeenCalled();
+    // A chat-only chapter has nothing to press.
+    state.hold = { hold: null, chatOnly: true };
+    await draw();
+    expect(labels()).not.toContain(WORDS.openForm);
+    state.hold = { hold: null, chatOnly: false };
+  });
+
   it("draws no picker when the form has only the link with no code", async () => {
     state.settings = { ...state.settings, data: { ...FORM, labels: [] } };
     await draw();
@@ -292,8 +325,10 @@ describe("Recruitment's code at the table on the phone", () => {
   it("gives the code the whole phone, named for the chapter, and back", async () => {
     await draw();
     expect(text()).not.toContain("Theta Delta");
+    expect(state.awake).not.toHaveBeenCalled();
     await press(FORM_CODE_WORDS.fullScreen);
     expect(text()).toContain("Theta Delta");
+    expect(state.awake).toHaveBeenCalledWith("form-code", expect.anything());
     await press(CONTROL_WORDS.close);
     expect(text()).not.toContain("Theta Delta");
   });

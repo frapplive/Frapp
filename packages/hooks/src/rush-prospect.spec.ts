@@ -124,6 +124,12 @@ describe("rushProspectOriginLine", () => {
       ),
     ).toBe("Signed up at Quad table");
     expect(
+      rushProspectOriginLine(
+        { origin: "pnm", created_by_name: null },
+        "quad-table",
+      ),
+    ).toBe("Signed up at Quad table");
+    expect(
       rushProspectOriginLine({ origin: "pnm", created_by_name: null }),
     ).toBe("Signed up");
     expect(

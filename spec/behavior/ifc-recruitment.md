@@ -296,6 +296,7 @@ A chapter's sign-up code and the council's are the same drawing on both apps (Pa
 
 - **In the middle** is the chapter's photo, or its letters when it has none. The code is drawn with the most error correction there is, so it scans with the middle covered.
 - **Full screen** shows the chapter's name, what a scan does and the link, and keeps the screen awake.
+- **On the phone,** Sign-ups says over the code when the form is closed, and a member who manages recruitment opens it there.
 - **Print** makes one letter page for the code on show, with the chapter's name, school and color. It is made each time it is asked for, so it never carries an old name, photo or link. Anyone with `rush:view` can print one. It is stored as an export ([`reports.md` § Retention](reports.md#retention)) and reached through a link that lasts an hour. The council's form has no printed page yet.
 - **The link beside it** leaves off the place the code is for, so it is short enough to type. A scan or a copied link carries it.
 

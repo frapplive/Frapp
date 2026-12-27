@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { StyleSheet, View } from "react-native";
 import { useRouter } from "expo-router";
 import { localIsoDate } from "@repo/formatting";
+import { failureLine } from "@repo/hooks/error-copy";
 import { useRushEntry } from "@repo/hooks/rush-entry";
 import {
   RUSH_SIGNUPS_WORDS as WORDS,
@@ -12,10 +13,15 @@ import {
   type RushSignupCode,
 } from "@repo/hooks/rush-signups";
 import { RUSH_BOARD_WORDS } from "@repo/hooks/rush-work";
-import { useInterestFormSettings } from "@repo/hooks/use-interest-form";
+import {
+  useInterestFormSettings,
+  useUpdateInterestForm,
+} from "@repo/hooks/use-interest-form";
 import { useRushPipeline } from "@repo/hooks/use-rush-pipeline";
+import { usePaidWriteHold } from "../chat/chapter-modules";
 import { HOME_PATH, prospectPath } from "../shell/places";
-import { size, space } from "@repo/theme/phone";
+import { color, size, space } from "@repo/theme/phone";
+import { Button } from "../ui/button";
 import { EmptyPlace } from "../ui/empty-place";
 import { Face } from "../ui/face";
 import { Header } from "../ui/header";
@@ -24,7 +30,10 @@ import { Group, Row } from "../ui/row";
 import { Screen } from "../ui/screen";
 import { LinkButton, SectionHeader } from "../ui/section-header";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
+import { Symbol } from "../ui/symbol";
+import { errorToast } from "../ui/toast";
 import { FormCodeCard, shareCode } from "./form-code";
+import { WarnStrip } from "./warn-strip";
 
 /** A code's key for the picker: its label's id, `""` for the link with no code. */
 const keyOf = (code: RushSignupCode) => code.id ?? "";
@@ -41,8 +50,8 @@ const keyOf = (code: RushSignupCode) => code.id ?? "";
  * - **Today:** who signed up on the form today, newest first; a row opens
  *   the prospect.
  *
- * Opening or closing the form and adding a code are `rush:manage`'s and stay
- * in Settings on the phone. Per-code counts aren't drawn, as on web (#7509).
+ * A closed form says so over its code, with Open for `rush:manage`; closing it
+ * and adding a code stay in Settings on the phone. Per-code counts aren't drawn, as on web (#7509).
  */
 export function SignupsScreen() {
   const router = useRouter();
@@ -69,21 +78,26 @@ export function SignupsScreen() {
   } else if (code) {
     body = (
       <View style={styles.body}>
+        {settings.data?.form?.is_open === false ? (
+          <ShutForm canOpen={entry.access.manage} />
+        ) : null}
         <FormCodeCard
           name={code.name}
           path={code.path}
           labelId={code.id}
           above={
             codes.length > 1 ? (
-              <Picker<string>
-                label={WORDS.codes}
-                value={keyOf(code)}
-                options={codes.map((each) => ({
-                  value: keyOf(each),
-                  label: each.name,
-                }))}
-                onChange={setPicked}
-              />
+              <View style={styles.pick}>
+                <Picker<string>
+                  label={WORDS.codes}
+                  value={keyOf(code)}
+                  options={codes.map((each) => ({
+                    value: keyOf(each),
+                    label: each.name,
+                  }))}
+                  onChange={setPicked}
+                />
+              </View>
             ) : null
           }
         />
@@ -121,6 +135,42 @@ export function SignupsScreen() {
     >
       {body}
     </Screen>
+  );
+}
+
+/** Says the codes lead to a closed form, and opens it for a role that may. */
+function ShutForm({ canOpen }: { canOpen: boolean }) {
+  const update = useUpdateInterestForm();
+  const { chatOnly, hold } = usePaidWriteHold();
+  return (
+    <View style={styles.inset}>
+      <WarnStrip
+        symbol="pause"
+        lead={WORDS.shut}
+        action={
+          canOpen && !chatOnly ? (
+            <Button
+              size="small"
+              label={WORDS.openForm}
+              track="Open sign-up form"
+              pending={update.isPending}
+              unmet={hold}
+              onPress={() =>
+                update.mutate(
+                  { is_open: true },
+                  {
+                    onError: (error) =>
+                      errorToast({
+                        line: failureLine(error, WORDS.failed.open),
+                      }),
+                  },
+                )
+              }
+            />
+          ) : undefined
+        }
+      />
+    </View>
   );
 }
 
@@ -170,6 +220,9 @@ function TodaySignups({ onOpen }: { onOpen: (candidateId: string) => void }) {
               lead={<Face size="medium" name={candidate.display_name} />}
               title={candidate.display_name}
               meta={rushSignupLine(candidate)}
+              trailing={
+                <Symbol name="open" size="small" tint={color.textFaint} />
+              }
               onOpen={() => onOpen(candidate.id)}
             />
           ))}
@@ -191,6 +244,7 @@ function TodaySignups({ onOpen }: { onOpen: (candidateId: string) => void }) {
 const styles = StyleSheet.create({
   body: { gap: space[6], paddingBottom: space[6] },
   inset: { paddingHorizontal: size.screenInset },
+  pick: { alignItems: "center" },
   section: { gap: space[1] },
   showAll: {
     paddingHorizontal: size.screenInset,
