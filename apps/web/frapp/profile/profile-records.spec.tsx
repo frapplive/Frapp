@@ -33,6 +33,7 @@ const state = vi.hoisted(() => ({
   permissions: [] as string[],
   workflows: undefined as { key: string; enabled: boolean }[] | undefined,
   entries: [] as Record<string, unknown>[],
+  standingComing: false,
   create: vi.fn(),
   requestUpload: vi.fn(),
   put: vi.fn(),
@@ -106,7 +107,7 @@ vi.mock("@repo/hooks/use-study-hours", async (importOriginal) => ({
     data: { can_start: true, running: null, sessions: [] },
     isError: false,
   }),
-  useNextStudySessions: () => [],
+  useNextStudySessions: () => ({ sessions: [], coming: false }),
   useRefreshStudyHours: () => vi.fn(),
   useStartStudyTimer: () => ({ mutate: vi.fn(), isPending: false }),
   useStopStudyTimer: () => ({ mutate: vi.fn(), isPending: false }),
@@ -156,6 +157,7 @@ beforeEach(() => {
   state.permissions = ["service:log"];
   state.workflows = undefined;
   state.entries = serviceEntriesFixture();
+  state.standingComing = false;
   state.create.mockReset().mockResolvedValue({});
   state.requestUpload.mockReset().mockResolvedValue({
     upload_url: "https://upload.test/x",
@@ -183,6 +185,9 @@ const figures = () =>
 const onPage = (name: string) =>
   screen.queryByRole("heading", { level: 1, name }) !== null;
 
+/** Hours' word over its list, which names the one shown. */
+const VIEW_WORD = /^Service or study, /;
+
 describe("the three numbers (Paul, 2026-12-14; #8758)", () => {
   it("show points, service and study hours where the chapter uses both, and no tabs", () => {
     open();
@@ -197,15 +202,14 @@ describe("the three numbers (Paul, 2026-12-14; #8758)", () => {
 
   it("open Hours on the one pressed: service hours or study hours", async () => {
     const user = userEvent.setup();
-    const selected = () =>
-      screen.getByRole("tab", { selected: true }).textContent;
+    const shown = () => screen.getByRole("button", { name: VIEW_WORD });
     open();
     await user.click(screen.getByRole("button", { name: STUDY }));
     expect(onPage("Hours")).toBe(true);
-    expect(selected()).toMatch(/^Study/);
+    expect(shown()).toHaveTextContent(/^Study$/);
     await user.click(screen.getByRole("button", { name: /Profile/ }));
     await user.click(screen.getByRole("button", { name: HOURS }));
-    expect(selected()).toMatch(/^Service/);
+    expect(shown()).toHaveTextContent(/^Service$/);
   });
 
   it("leave out a number whose module is off, and draw none with both off", () => {
@@ -239,9 +243,9 @@ describe("a page from the address (3D7, #7439)", () => {
     unmount();
     render(pane(profileOpening("study")));
     expect(onPage("Hours")).toBe(true);
-    expect(
-      screen.getByRole("tab", { name: /^Study/ }).getAttribute("aria-selected"),
-    ).toBe("true");
+    expect(screen.getByRole("button", { name: VIEW_WORD })).toHaveTextContent(
+      /^Study$/,
+    );
   });
 
   it("falls back to your Profile when the chapter turned the module off", () => {
@@ -282,6 +286,38 @@ describe("a page from the address (3D7, #7439)", () => {
     ).toBeNull();
     expect(onLogOpened).not.toHaveBeenCalled();
   });
+
+  it("draws nothing under Hours' two numbers until they are here, so nothing moves", () => {
+    state.standingComing = true;
+    render(pane(profileOpening("service")));
+    expect(
+      screen.getByRole("status", { name: "Loading your hours" }),
+    ).toBeTruthy();
+    expect(screen.queryByRole("button", { name: VIEW_WORD })).toBeNull();
+  });
+
+  it("keeps an open Log hours as the numbers arrive under it", () => {
+    state.standingComing = true;
+    const { rerender } = render(pane(profileOpening("service", "1")));
+    const dialog = screen.getByRole("dialog", { name: "Log service hours" });
+    state.standingComing = false;
+    rerender(pane(profileOpening("service", "1")));
+    expect(screen.getByRole("dialog", { name: "Log service hours" })).toBe(
+      dialog,
+    );
+    expect(
+      screen.queryByRole("status", { name: "Loading your hours" }),
+    ).toBeNull();
+  });
+
+  it("draws no Points until your place is known, so its card doesn't change", () => {
+    state.standingComing = true;
+    render(pane(profileOpening("points")));
+    expect(
+      screen.getByRole("status", { name: "Loading your points" }),
+    ).toBeTruthy();
+    expect(screen.queryByRole("list", { name: "History" })).toBeNull();
+  });
 });
 
 describe("Points", () => {
@@ -289,17 +325,23 @@ describe("Points", () => {
     const user = userEvent.setup();
     open();
     await user.click(screen.getByRole("button", { name: POINTS }));
-    expect(screen.getByText("164")).toBeTruthy();
-    expect(screen.getByText(/This semester/)).toBeTruthy();
-    expect(screen.getByText("· #3 of 23")).toBeTruthy();
+    expect(
+      screen.getByRole("group", {
+        name: "164 points this semester, ranked 3 of 23",
+      }),
+    ).toBeTruthy();
     const history = screen.getByRole("list", { name: "History" });
     const rows = within(history).getAllByRole("listitem");
     expect(rows).toHaveLength(2);
     expect(within(rows[0]!).getByText("Chapter meeting")).toBeTruthy();
-    expect(
-      within(rows[0]!).getByText(/^Attendance · Sunday, November 29/),
-    ).toBeTruthy();
+    expect(within(rows[0]!).getByText("Attendance")).toBeTruthy();
+    expect(within(rows[0]!).getByText("29")).toBeTruthy();
     expect(within(rows[0]!).getByText("+10")).toBeTruthy();
+    expect(
+      within(rows[0]!).getByText(
+        "Chapter meeting, Attendance · Sunday, November 29, plus 10 points",
+      ),
+    ).toBeTruthy();
     expect(within(rows[1]!).getByText("-5")).toBeTruthy();
   });
 });
@@ -319,32 +361,27 @@ describe("the chapter's word for points (#7551)", () => {
 });
 
 describe("Hours", () => {
-  it("draws its two numbers and each entry's state as a symbol with its word", async () => {
+  it("draws its two numbers and says where each entry stands", async () => {
     const user = userEvent.setup();
     open();
     await user.click(screen.getByRole("button", { name: HOURS }));
     expect(
-      screen.getByRole("group", { name: "3 of 5 service hours" }),
+      screen.getByRole("group", { name: "3 of 5 service hours this semester" }),
     ).toBeTruthy();
     expect(
       screen.getByRole("group", { name: "6.5 study hours this semester" }),
     ).toBeTruthy();
     expect(screen.getByText("1 hour waiting for approval")).toBeTruthy();
-    expect(screen.getByRole("tab", { name: /^Service\s*3$/ })).toBeTruthy();
     const list = screen.getByRole("list", { name: "Service" });
     expect(
-      within(list).getByRole("button", {
-        name: /^Waiting for approval\. Sent /,
-      }),
-    ).toBeTruthy();
-    expect(
-      within(list).getByRole("button", { name: "Approved. Luke Anders" }),
-    ).toBeTruthy();
-    expect(
-      within(list).getByRole("button", { name: "Not approved. Luke Anders" }),
-    ).toBeTruthy();
-    // No word pill: the symbols carry the state.
-    expect(within(list).queryByText("Not approved")).toBeNull();
+      within(list)
+        .getAllByRole("button")
+        .map((row) => row.getAttribute("aria-label")),
+    ).toEqual([
+      "Campus cleanup, Sunday, November 22, 1 hour, Waiting for approval",
+      "Food bank shift, Saturday, November 14, 2 hours, Approved",
+      "Tabling for the toy drive, Sunday, November 1, 1 hour, Not approved",
+    ]);
   });
 
   it("a not-approved entry opens to who said no and their words, with View and Log it again", async () => {
@@ -352,7 +389,7 @@ describe("Hours", () => {
     open();
     await user.click(screen.getByRole("button", { name: HOURS }));
     await user.click(
-      screen.getByRole("button", { name: "Tabling for the toy drive" }),
+      screen.getByRole("button", { name: /^Tabling for the toy drive, / }),
     );
     expect(
       screen.getByRole("heading", { name: "Tabling for the toy drive" }),
@@ -361,7 +398,7 @@ describe("Hours", () => {
     expect(
       screen.getByText("The toy drive table was a chapter event."),
     ).toBeTruthy();
-    await user.click(screen.getByRole("button", { name: "View" }));
+    await user.click(screen.getByRole("button", { name: "View proof" }));
     expect(state.proofUrl).toHaveBeenCalledWith("no", expect.anything());
     await user.click(screen.getByRole("button", { name: "Log it again" }));
     expect(
@@ -376,7 +413,7 @@ describe("Hours", () => {
     const user = userEvent.setup();
     open();
     await user.click(screen.getByRole("button", { name: HOURS }));
-    await user.click(screen.getByRole("button", { name: "Campus cleanup" }));
+    await user.click(screen.getByRole("button", { name: /^Campus cleanup, / }));
     await user.click(screen.getByRole("button", { name: /More/ }));
     const items = within(screen.getByRole("menu")).getAllByRole("menuitem");
     expect(items.map((item) => item.textContent)).toEqual([
@@ -410,11 +447,11 @@ describe("who may log and withdraw", () => {
     await user.click(screen.getByRole("button", { name: HOURS }));
     expect(screen.queryByRole("button", { name: "Log hours" })).toBeNull();
     await user.click(
-      screen.getByRole("button", { name: "Tabling for the toy drive" }),
+      screen.getByRole("button", { name: /^Tabling for the toy drive, / }),
     );
     expect(screen.queryByRole("button", { name: "Log it again" })).toBeNull();
     await user.click(screen.getByRole("button", { name: /^Back/ }));
-    await user.click(screen.getByRole("button", { name: "Campus cleanup" }));
+    await user.click(screen.getByRole("button", { name: /^Campus cleanup, / }));
     await user.click(screen.getByRole("button", { name: /More/ }));
     const items = within(screen.getByRole("menu")).getAllByRole("menuitem");
     expect(items.map((item) => item.textContent)).toEqual(["View proof"]);
@@ -426,7 +463,7 @@ describe("who may log and withdraw", () => {
     open();
     await user.click(screen.getByRole("button", { name: HOURS }));
     expect(screen.queryByRole("button", { name: "Log hours" })).toBeNull();
-    await user.click(screen.getByRole("button", { name: "Campus cleanup" }));
+    await user.click(screen.getByRole("button", { name: /^Campus cleanup, / }));
     await user.click(screen.getByRole("button", { name: /More/ }));
     const items = within(screen.getByRole("menu")).getAllByRole("menuitem");
     expect(items.map((item) => item.textContent)).toEqual([
@@ -680,7 +717,7 @@ describe("Log hours", () => {
     const remove = { name: PROFILE_RECORDS_WORDS.removeProof };
     expect(within(form()).getByRole("button", remove)).toBeTruthy();
     await user.click(sendIn(form));
-    expect(within(form()).queryByRole("button", remove)).toBeNull();
+    expect(within(form()).getByRole("button", remove)).toBeDisabled();
     // Every field too, so what goes is what was read (#8900).
     for (const field of [
       within(form()).getByRole("textbox"),

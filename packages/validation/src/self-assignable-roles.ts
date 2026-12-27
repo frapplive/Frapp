@@ -97,34 +97,11 @@ export const SELF_ASSIGNABLE_REFUSAL_COPY: Record<
 };
 
 /**
- * What the role page's Non-chapter business switch says under its label, on
- * web and the phone, while the role can be marked. One short line (#6029,
- * settings rows): what it opens and what turning it off keeps are the
- * behaviour spec's, not the switch's.
- */
-export const SELF_ASSIGNABLE_SWITCH_DESCRIPTION =
-  "Members add and remove this role themselves.";
-
-/**
  * The footnote under the Roles overview's Non-chapter business group, on web
  * and the phone (#6029: one muted line under a group).
  */
 export const SELF_ASSIGNABLE_SECTION_CAPTION =
   "Members add and remove these themselves, like intramurals or a study group.";
-
-/**
- * The section's Add role (#5736), on web and the phone: it creates a role
- * already outside the tiers, holding nothing, and marked for members to pick
- * (`POST /v1/roles` with `self_assignable: true`), then opens its page.
- */
-export const NEW_PICKABLE_ROLE_COPY = {
-  add: "Add role",
-  title: "New Non-chapter business role",
-  placeholder: "Intramural soccer",
-  hint: "Members can join it as soon as it's added.",
-  failed: "Couldn't add the role",
-  failedBody: "Check the name isn't already used, then try again.",
-} as const;
 
 /**
  * A role picker in chat (`kind: "role_picker"`, #4958): a card an officer

@@ -47,9 +47,6 @@ export const EVENT_TYPES_WORDS = {
   ...TYPES_LIST_WORDS,
   title: "Event types",
   /** Each word that counts points takes the chapter's own (#7551). */
-  /** One line (#5581): events already made keep their own. */
-  line: (words: PointWords) =>
-    `New events take a type's ${words.points} and attendance.`,
   failed: "Couldn't load the event types.",
   points: (words: PointWords) => raised(words.points),
   attendance: "Attendance",

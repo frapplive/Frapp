@@ -134,12 +134,12 @@ describe("the phone's Semester settings", () => {
     const text = said();
     const order = [
       "This semester",
-      "Current semester",
       "Since Sunday, May 10",
-      "Start a new semester",
       "Archived semesters",
       "Spring 2026",
       "Fall 2025",
+      // In the bar, at the foot.
+      "New semester",
     ].map((word) => text.indexOf(word));
     expect(order.every((at) => at >= 0)).toBe(true);
     expect([...order].sort((a, b) => a - b)).toEqual(order);
@@ -172,10 +172,10 @@ describe("the phone's Semester settings", () => {
     expect(said()).toContain(EMPTY_PLACES.records.line);
   });
 
-  it("shows the Start row only to who can start one", async () => {
+  it("offers New semester only to who can start one", async () => {
     state.permissions = ["members:view"];
     await draw();
-    expect(said()).not.toContain("Start a new semester");
+    expect(said()).not.toContain("New semester");
     await act(async () => tree!.unmount());
     await draw("new-semester");
     expect(said()).toContain("Archived semesters");
@@ -183,18 +183,22 @@ describe("the phone's Semester settings", () => {
 
   it("opens Start a new semester as its own screen", async () => {
     await draw();
-    await press("Start a new semester");
+    await press("New semester");
     expect(router.push).toHaveBeenCalledWith(
       "/settings-page?page=semester&view=new-semester",
     );
   });
 
-  it("keeps the draft when the screen goes, and marks the row Draft", async () => {
+  it("keeps the draft when the screen goes, and the bar opens it", async () => {
     await draw("new-semester");
     await type("Fall 2026");
     await act(async () => tree!.unmount());
     await draw();
-    expect(said()).toContain("Draft");
+    expect(said()).not.toContain("New semester");
+    await press("Open draft");
+    expect(router.push).toHaveBeenCalledWith(
+      "/settings-page?page=semester&view=new-semester",
+    );
     await act(async () => tree!.unmount());
     await draw("new-semester");
     expect(nameValue()).toBe("Fall 2026");
@@ -204,7 +208,7 @@ describe("the phone's Semester settings", () => {
     await draw("new-semester");
     await type("Fall 2026");
     await act(async () => promoteSwitch()!.props.onValueChange(true));
-    await press("Start new semester");
+    await press("Start");
     expect(said()).toContain("End Fall 2026 and start a new semester?");
     const buttons = pressables().filter(
       (node) => node.props.accessibilityLabel === "Start new semester",
@@ -236,7 +240,7 @@ describe("the phone's Semester settings", () => {
     );
     await draw("new-semester");
     await type("Fall 2026");
-    await press("Start new semester");
+    await press("Start");
     const buttons = pressables().filter(
       (node) => node.props.accessibilityLabel === "Start new semester",
     );
@@ -255,7 +259,7 @@ describe("the phone's Semester settings", () => {
     await act(async () => tree!.unmount());
     state.permissions = ["members:view", "semester:rollover"];
     await draw("new-semester");
-    await press("Start new semester");
+    await press("Start");
     expect(said()).not.toMatch(/full member/);
     const buttons = pressables().filter(
       (node) => node.props.accessibilityLabel === "Start new semester",
@@ -275,7 +279,7 @@ describe("the phone's Semester settings", () => {
     state.rollover.mockRejectedValue(new Error("boom"));
     await draw("new-semester");
     await type("Fall 2026");
-    await press("Start new semester");
+    await press("Start");
     const buttons = pressables().filter(
       (node) => node.props.accessibilityLabel === "Start new semester",
     );
@@ -291,7 +295,7 @@ describe("the phone's Semester settings", () => {
   it("holds Start until it has a name, and the switch offline", async () => {
     state.hold = "You're offline";
     await draw("new-semester");
-    await press("Start new semester");
+    await press("Start");
     expect(said()).not.toMatch(/End .* and start a new semester\?/);
     expect(promoteSwitch()!.props.disabled).toBe(true);
   });

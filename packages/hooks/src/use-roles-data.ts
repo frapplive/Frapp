@@ -55,15 +55,16 @@ export function useRolesDataFrom({
   // `null` until the members read lands, so a row shows no count rather than
   // "0 members" for a role that may well have some.
   const memberCounts = useMemo(() => {
-    if (!membersQuery.isSuccess) return null;
+    // A failed refresh keeps the members it had.
+    if (!membersQuery.data) return null;
     const counts = new Map<string, number>();
-    for (const member of membersQuery.data ?? []) {
+    for (const member of membersQuery.data) {
       for (const roleId of member.role_ids ?? []) {
         counts.set(roleId, (counts.get(roleId) ?? 0) + 1);
       }
     }
     return counts;
-  }, [membersQuery.data, membersQuery.isSuccess]);
+  }, [membersQuery.data]);
 
   const myRoleIds = useMemo(() => {
     if (!viewerUserId || !membersQuery.isSuccess) return null;

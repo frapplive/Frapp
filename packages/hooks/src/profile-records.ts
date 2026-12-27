@@ -11,16 +11,25 @@
  * `study-hours.ts`.
  */
 import { codeOf, statusOf } from "@repo/api-sdk";
-import { formatDay, formatWeekdayDay, localIsoDate } from "@repo/formatting";
+import type { TicketColour } from "@repo/theme/paper";
+import {
+  formatDay,
+  formatDayStub,
+  formatStubYear,
+  formatWeekdayDay,
+  localIsoDate,
+} from "@repo/formatting";
 import {
   DEFAULT_POINT_WORDS,
   meetingRecordingLengthLabel,
+  pointCategoryColor,
   pointRowText,
   pointWord,
   POINTS_PERIOD_LABELS,
   pointsTitle,
   SERVICE_RECEIPT_REQUIRED_CODE,
   signedPoints,
+  type PointCategoryColor,
   type PointWords,
   type StatusSymbolName,
 } from "@repo/validation";
@@ -59,7 +68,6 @@ export const PROFILE_RECORDS_WORDS = {
   // One service entry, opened (R15Profile).
   entryTitle: "Service entry",
   proof: "Proof",
-  view: "View",
   viewProof: "View proof",
   logAgain: "Log it again",
   withdraw: "Withdraw",
@@ -72,7 +80,6 @@ export const PROFILE_RECORDS_WORDS = {
   // Log hours (R15Profile, "Logging hours").
   logTitle: "Log service hours",
   what: "What you did",
-  whatPlaceholder: "Sorted donations at the food bank",
   day: "Day",
   howLong: "How long",
   hours: "Hours",
@@ -96,6 +103,13 @@ export const PROFILE_RECORDS_WORDS = {
 } as const;
 
 const WORDS = PROFILE_RECORDS_WORDS;
+
+/** The card each of your records is cut from: points, service and study. */
+export const RECORD_COLORS = {
+  points: "amber",
+  service: "coral",
+  study: "teal",
+} as const satisfies Record<string, TicketColour>;
 
 // ── The numbers under your name (Paul, 2026-12-14) ─────────────────────
 
@@ -321,8 +335,11 @@ export interface PointLine {
   id: string;
   /** The reason, or the category when there is none. */
   title: string;
-  /** "Attendance · Sunday, November 29". */
+  /** "Attendance", with the year of one from long ago. */
   meta: string;
+  /** The day it was given, on its kind's color. */
+  day: { month: string; date: string };
+  color: PointCategoryColor;
   /** "+10", "-5". */
   amount: string;
   /** Taken away, for the amount's colour. */
@@ -354,7 +371,7 @@ export function pointsRecord(
       category: str(row, "category"),
     });
     const createdAt = str(row, "created_at");
-    const meta = [
+    const said = [
       metaCategory,
       createdAt ? formatWeekdayDay(createdAt, now) : null,
     ]
@@ -366,15 +383,46 @@ export function pointsRecord(
       line: {
         id,
         title,
-        meta,
+        meta: [metaCategory, formatStubYear(createdAt, now)]
+          .filter(Boolean)
+          .join(" · "),
+        day: formatDayStub(createdAt),
+        color: pointCategoryColor(str(row, "category")),
         amount: signedPoints(amount),
         negative: amount < 0,
-        spoken: `${title}${meta ? `, ${meta}` : ""}, ${amount < 0 ? "minus" : "plus"} ${size} ${WORDS.pointsUnit(size, words)}`,
+        spoken: `${title}${said ? `, ${said}` : ""}, ${amount < 0 ? "minus" : "plus"} ${size} ${WORDS.pointsUnit(size, words)}`,
       },
     });
   }
   dated.sort((a, b) => b.at.localeCompare(a.at));
   return { balance, lines: dated.map((entry) => entry.line) };
+}
+
+/**
+ * The card at the top of Points: your number, and beside it your place where
+ * the standing gives you one, or what the number covers.
+ */
+export function pointsTally(
+  balance: number,
+  place: { text: string; spoken: string } | null,
+  words: PointWords = DEFAULT_POINT_WORDS,
+): {
+  figure: string;
+  unit: string;
+  name: string;
+  line: string | null;
+  spoken: string;
+} {
+  const figure = balance.toLocaleString("en-US");
+  const unit = WORDS.pointsUnit(balance, words);
+  const covers = WORDS.thisSemester;
+  return {
+    figure,
+    unit,
+    name: place?.text ?? covers,
+    line: place ? covers : null,
+    spoken: `${figure} ${unit} ${covers.toLowerCase()}${place ? `, ${place.spoken}` : ""}`,
+  };
 }
 
 // ── Service entries (R9bHours, R15Profile) ──────────────────────────────
@@ -450,22 +498,41 @@ export function serviceEntryTitle(entry: ServiceEntryModel): string {
   return entry.description || WORDS.service;
 }
 
-/** A service row's meta line: "Sunday, November 22 · 1 hour". */
+/** Beside its day: "1 hour · Approved", with the year of one from long ago. */
 export function serviceEntryMeta(
   entry: ServiceEntryModel,
   now: Date = new Date(),
 ): string {
-  return [formatWeekdayDay(entry.date, now), durationWords(entry.minutes)]
+  return [
+    durationWords(entry.minutes),
+    serviceSymbol(entry.status).word,
+    formatStubYear(entry.date, now),
+  ]
     .filter(Boolean)
     .join(" · ");
 }
 
+/** The whole row for a screen reader: "Campus cleanup, Sunday, November 22, 1 hour, Approved". */
+export function serviceEntrySpoken(
+  entry: ServiceEntryModel,
+  now: Date = new Date(),
+): string {
+  return [
+    serviceEntryTitle(entry),
+    formatWeekdayDay(entry.date, now),
+    durationWords(entry.minutes),
+    serviceSymbol(entry.status).word,
+  ]
+    .filter(Boolean)
+    .join(", ");
+}
+
 /**
- * The quieter line under a symbol's word: who said no or yes, or when a
+ * What an opened entry says beside its state: who said no or yes, or when a
  * waiting entry was sent ("Sent Sunday, November 22"). The API keeps no
  * time of the review, so a review names its reviewer only.
  */
-export function serviceSymbolDetail(
+export function serviceStateDetail(
   entry: ServiceEntryModel,
   reviewerName: string | null,
   now: Date = new Date(),
@@ -484,30 +551,45 @@ export function serviceSymbolDetail(
 export interface HoursHeadline {
   /** "3". */
   figure: string;
-  /** "of 5", only where the chapter set a goal (no "0 of" without one). */
-  of: string | null;
-  /** "service hours". */
-  label: string;
+  /** "Service hours this semester", or "of 5 service hours this semester". */
+  says: string;
+  /** How much of the goal is done, 0 to 1, where there is one. */
+  share: number | null;
   /** "3 of 5 service hours". */
   spoken: string;
 }
 
+/** `what` is "service hours this semester", counting what the figure counts. */
 function headline(
-  minutes: number,
-  goalMinutes: number | null | undefined,
-  label: string,
+  figure: string,
+  goal: { figure: string; share: number } | null,
+  what: string,
 ): HoursHeadline {
-  const figure = hoursFigure(minutes);
-  const of =
-    goalMinutes != null && goalMinutes > 0
-      ? `of ${hoursFigure(goalMinutes)}`
-      : null;
+  const says = goal
+    ? `of ${goal.figure} ${what}`
+    : `${what.charAt(0).toUpperCase()}${what.slice(1)}`;
   return {
     figure,
-    of,
-    label,
-    spoken: [figure, of, label].filter(Boolean).join(" "),
+    says,
+    share: goal ? Math.min(1, Math.max(0, goal.share)) : null,
+    spoken: `${figure} ${goal ? says : what}`,
   };
+}
+
+/** Approved service hours this semester, against the chapter's goal if it set one. */
+function serviceHeadline(
+  service: NonNullable<ActivityStanding["service"]>,
+): HoursHeadline {
+  const { approved_minutes: done, goal_minutes: goal } = service;
+  const figure = hoursFigure(done);
+  const whole = goal != null && goal > 0 ? hoursFigure(goal) : null;
+  const unit =
+    (whole ?? figure) === "1" ? WORDS.serviceHour : WORDS.serviceHours;
+  return headline(
+    figure,
+    whole !== null ? { figure: whole, share: done / goal! } : null,
+    `${unit} this semester`,
+  );
 }
 
 /** Half a year of days: past it, a day needs its year to be read right. */
@@ -542,20 +624,19 @@ function studyHeadline(
     ? studyDoneFigure(owed.done_minutes, owed.minutes)
     : studyFigure(study.semester_minutes);
   const whole = owed ? studyOwedFigure(owed.minutes) : null;
-  const of = whole === null ? null : `of ${whole}`;
   const due = owed?.due_on ? studyDueDay(owed.due_on, now, formatDay) : null;
   const when = !owed
     ? "this semester"
     : owed.kind === "once" && due
       ? `by ${due}`
       : "this week";
-  const label = `${(whole ?? figure) === "1" ? WORDS.studyHour : WORDS.studyHours} ${when}`;
-  return {
+  return headline(
     figure,
-    of,
-    label,
-    spoken: [figure, of, label].filter(Boolean).join(" "),
-  };
+    owed && whole
+      ? { figure: whole, share: owed.done_minutes / owed.minutes }
+      : null,
+    `${(whole ?? figure) === "1" ? WORDS.studyHour : WORDS.studyHours} ${when}`,
+  );
 }
 
 /**
@@ -578,13 +659,7 @@ export function hoursHeadlines(
   const service = standing?.service ?? null;
   const study = standing?.study ?? null;
   return {
-    service: service
-      ? headline(
-          service.approved_minutes,
-          service.goal_minutes,
-          WORDS.serviceHours,
-        )
-      : null,
+    service: service ? serviceHeadline(service) : null,
     study: study ? studyHeadline(study, now) : null,
     waiting:
       service && service.pending_minutes > 0

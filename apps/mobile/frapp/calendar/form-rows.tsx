@@ -5,6 +5,7 @@ import {
   StyleSheet,
   Text,
   TextInput,
+  type TextInputProps,
   View,
 } from "react-native";
 import {
@@ -318,11 +319,14 @@ export function TypeRow({
   onChange,
   maxLength,
   numeric = false,
+  keyboardType = numeric ? "number-pad" : "default",
   long = false,
   autoFocus = false,
   names = false,
   fieldRef,
   onNext,
+  autoComplete,
+  onBlur,
 }: {
   title: string;
   value: string;
@@ -331,6 +335,11 @@ export function TypeRow({
   onChange: (value: string) => void;
   maxLength?: number;
   numeric?: boolean;
+  /** The keyboard, where neither words nor digits is right: a phone's. */
+  keyboardType?: TextInputProps["keyboardType"];
+  autoComplete?: TextInputProps["autoComplete"];
+  /** Leaving it: a phone number is written out. */
+  onBlur?: () => void;
   /** Several lines: the details. */
   long?: boolean;
   autoFocus?: boolean;
@@ -365,7 +374,9 @@ export function TypeRow({
           placeholderTextColor={color.textFaint}
           selectionColor={accent.text}
           keyboardAppearance="dark"
-          keyboardType={numeric ? "number-pad" : "default"}
+          keyboardType={keyboardType}
+          autoComplete={autoComplete}
+          onBlur={onBlur}
           returnKeyType={long ? "default" : onNext ? "next" : "done"}
           submitBehavior={onNext && !long ? "submit" : undefined}
           onSubmitEditing={onNext}

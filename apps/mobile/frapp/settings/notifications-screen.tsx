@@ -4,7 +4,7 @@ import {
   NOTIFICATION_PAGE_WORDS,
   conversationsChangedSummary,
   notificationCategoryRows,
-  quietHoursValue,
+  notificationGroups,
   useChangedConversations,
   useChapterChatLevel,
   useCurrentChapter,
@@ -12,13 +12,13 @@ import {
   usePermissionList,
   useSetChapterChatLevel,
   type ChangedConversation,
+  type NotificationCategoryRow,
 } from "@repo/hooks";
 import { canTryAgain, failureLine } from "@repo/hooks/error-copy";
-import { settingTestId } from "@repo/hooks/settings-search";
+import { settingId, settingTestId } from "@repo/hooks/settings-search";
 import { usePointWords } from "@repo/hooks/use-point-words";
 import {
   CHAT_CHAPTER_LEVEL_OPTIONS,
-  chapterAlertsFootnote,
   chatChapterLevelLabel,
   type ChatChapterLevel,
   timeZoneCity,
@@ -65,8 +65,9 @@ import { appAlert } from "@/lib/ask";
  * Settings › Notifications on the phone (3F2, #7444; R12Phones): the same
  * rows in the same order and words as web's page
  * (`apps/web/frapp/settings/notifications-page.tsx`), with the phone's own
- * Push switch on top, as iOS puts an app's allow switch on top of its
- * notification page. Every row shows what it is set to and saves at once.
+ * Push row on top, as iOS puts an app's allow switch on top of its
+ * notification page, then chat's, then the chapter's. Every row shows what it
+ * is set to and saves at once.
  *
  * Quiet hours and the category switches go through the phone's sync
  * (`useNotificationPreferencesSync`), which keeps a copy on the device so
@@ -158,62 +159,68 @@ export function NotificationsScreen() {
     sync.persistenceFailed ||
     sync.categorySync === "unread" ||
     sync.quietHoursSync === "unread";
+  const groups = notificationGroups(rows);
+  const switchRow = (row: NotificationCategoryRow) => (
+    <Row
+      key={row.key}
+      // The rest are one entry, their section's.
+      setting={
+        row.key === "reactions"
+          ? settingId("reaction-notifications")
+          : undefined
+      }
+      size="compact"
+      title={row.label}
+      value={row.note}
+      trailing={
+        <Switch
+          track="notifications-screen: row label"
+          label={row.label}
+          checked={sync.categories[row.key]}
+          disabled={loading || !sync.categoriesEditable}
+          onCheckedChange={(on) => sync.setCategory(row.key, on)}
+        />
+      }
+    />
+  );
   return (
     <Screen header={<Header title={NOTIFICATION_PAGE_WORDS.phoneTitle} />}>
       <View style={styles.groups}>
-        <Group setting="push">
+        <Group>
           <PushRow />
+          <Row
+            size="compact"
+            setting="quiet-hours"
+            title={NOTIFICATION_PAGE_WORDS.quietHours}
+            trailing={
+              <Switch
+                label={NOTIFICATION_PAGE_WORDS.quietHours}
+                checked={sync.quietHoursEnabled}
+                disabled={loading}
+                onCheckedChange={sync.setQuietHoursEnabled}
+              />
+            }
+          />
+          {sync.quietHoursEnabled ? (
+            <QuietWindowRows
+              window={sync.quietHoursWindow}
+              onChange={sync.setQuietHoursWindow}
+              editable={!loading}
+              zoneMissing={sync.storedZoneMissing}
+            />
+          ) : null}
         </Group>
 
-        <View>
-          <Group>
-            <Row
-              size="compact"
-              setting="quiet-hours"
-              title={NOTIFICATION_PAGE_WORDS.quietHours}
-              meta={
-                loading
-                  ? undefined
-                  : sync.quietHoursEnabled
-                    ? quietHoursValue(
-                        sync.quietHoursWindow.start,
-                        sync.quietHoursWindow.end,
-                      )
-                    : NOTIFICATION_PAGE_WORDS.quietHoursOff
-              }
-              trailing={
-                <Switch
-                  label={NOTIFICATION_PAGE_WORDS.quietHours}
-                  checked={sync.quietHoursEnabled}
-                  disabled={loading}
-                  onCheckedChange={sync.setQuietHoursEnabled}
-                />
-              }
-            />
-            {sync.quietHoursEnabled ? (
-              <QuietWindowRows
-                window={sync.quietHoursWindow}
-                onChange={sync.setQuietHoursWindow}
-                editable={!loading}
-                zoneMissing={sync.storedZoneMissing}
-              />
-            ) : null}
-          </Group>
-          <GroupNote>{NOTIFICATION_PAGE_WORDS.quietHoursLine}</GroupNote>
-        </View>
-
-        <View testID={settingTestId("chapter-alerts")}>
-          <SectionHeader title={chapterName} />
-          {!sync.chapterId ? (
-            <EmptyLine line={NOTIFICATION_PAGE_WORDS.pickChapter} />
-          ) : (
+        {sync.chapterId ? (
+          <View>
+            <SectionHeader title={NOTIFICATION_PAGE_WORDS.chat} />
             <Group>
               {level.data ? (
                 <PickerRow
                   size="compact"
                   setting="chat-notifications"
                   title={NOTIFICATION_PAGE_WORDS.chatMessages}
-                  meta={shownLevel && chatChapterLevelLabel(shownLevel)}
+                  shown={shownLevel && chatChapterLevelLabel(shownLevel)}
                   track="Chat level"
                   disabled={setLevel.isPending}
                   value={shownLevel ?? null}
@@ -247,7 +254,8 @@ export function NotificationsScreen() {
                 meta={
                   conversations.known
                     ? conversationsChangedSummary(conversations.changed)
-                    : undefined
+                    : // Its line is kept while they load, so the rows under it stay.
+                      " "
                 }
                 trailing={opens}
                 onOpen={() =>
@@ -259,25 +267,18 @@ export function NotificationsScreen() {
                   )
                 }
               />
-              {rows.map((row) => (
-                <Row
-                  key={row.key}
-                  size="compact"
-                  title={row.label}
-                  trailing={
-                    <Switch
-                      track="notifications-screen: row label"
-                      label={row.label}
-                      checked={sync.categories[row.key]}
-                      disabled={loading || !sync.categoriesEditable}
-                      onCheckedChange={(on) => sync.setCategory(row.key, on)}
-                    />
-                  }
-                />
-              ))}
+              {groups.chat.map(switchRow)}
             </Group>
+          </View>
+        ) : null}
+
+        <View testID={settingTestId("chapter-alerts")}>
+          <SectionHeader title={chapterName} />
+          {sync.chapterId ? (
+            <Group>{groups.chapter.map(switchRow)}</Group>
+          ) : (
+            <EmptyLine line={NOTIFICATION_PAGE_WORDS.pickChapter} />
           )}
-          <GroupNote>{chapterAlertsFootnote()}</GroupNote>
           {note ? (
             <GroupNote tone={noteIsBad ? "bad" : "muted"}>{note}</GroupNote>
           ) : null}
@@ -288,10 +289,11 @@ export function NotificationsScreen() {
 }
 
 /**
- * The phone's own switch: on only when the OS will show a push. A tap asks
- * the OS while a prompt can still help, and otherwise opens the phone's
- * settings, since an app can't revoke its own permission. A build that
- * can't push says why. The same rules as today's row.
+ * Whether this phone shows Frapp's notifications: On only when the OS will
+ * show a push. A tap asks the OS while a prompt can still help, and otherwise
+ * opens the phone's settings, since an app can't change its own permission:
+ * so it is a word and a way there, never a switch that wouldn't move. A build
+ * that can't push says why.
  */
 function PushRow() {
   const [push, setPush] = usePushState();
@@ -324,36 +326,23 @@ function PushRow() {
   };
 
   if (reason) {
-    return <Row title={NOTIFICATION_PAGE_WORDS.push} meta={reason} />;
-  }
-  if (!push) {
     return (
-      <Row
-        size="compact"
-        title={NOTIFICATION_PAGE_WORDS.push}
-        trailing={opens}
-        onOpen={() => void tap()}
-      />
+      <Row setting="push" title={NOTIFICATION_PAGE_WORDS.push} meta={reason} />
     );
   }
-  const on = pushIsOn(push);
-  const handOff = on
-    ? "Turn off in your phone's settings."
-    : pushTapAsks(push)
-      ? undefined
-      : "Turn on in your phone's settings.";
   return (
     <Row
-      size={handOff ? "base" : "compact"}
+      size="compact"
+      setting="push"
       title={NOTIFICATION_PAGE_WORDS.push}
-      meta={handOff}
-      trailing={
-        <Switch
-          label={NOTIFICATION_PAGE_WORDS.push}
-          checked={on}
-          onCheckedChange={() => void tap()}
-        />
+      value={
+        !push
+          ? ""
+          : pushIsOn(push)
+            ? NOTIFICATION_PAGE_WORDS.pushOn
+            : NOTIFICATION_PAGE_WORDS.pushOff
       }
+      onOpen={() => void tap()}
     />
   );
 }
@@ -482,7 +471,6 @@ export function ConversationsYouChangedScreen() {
   return (
     <Screen
       bar={{ backTo: NOTIFICATION_PAGE_WORDS.phoneTitle }}
-
       header={<Header title={NOTIFICATION_PAGE_WORDS.conversations} />}
     >
       {failed ? (

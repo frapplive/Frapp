@@ -51,6 +51,7 @@ import {
   MuteDialog,
   TimeOutDialog,
 } from "../chat/moderation-dialogs";
+import { PointLines } from "../profile/point-lines";
 import { AdjustForm } from "../settings/points-tools";
 import { chatAddress } from "../shell/open-channel";
 import { Button } from "../ui/button";
@@ -60,7 +61,7 @@ import { EmptyPlace } from "../ui/empty-place";
 import { Face } from "../ui/face";
 import { FactRow } from "../ui/fact-row";
 import { Field, TextField } from "../ui/field";
-import { Group, Row } from "../ui/row";
+import { Group } from "../ui/row";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { S } from "../ui/symbol";
 import { tellAs } from "../ui/toast";
@@ -553,30 +554,14 @@ function PointsHistory({
         />
       ) : read.data === undefined ? (
         <Skeleton label={PROFILE_RECORDS_WORDS.theirPointsLoading(words)}>
-          <SkeletonRow lead="none" />
+          <SkeletonRow lead="thing" />
         </Skeleton>
       ) : lines.length === 0 ? (
         <Group>
           <EmptyPlace place="pointsHistory" />
         </Group>
       ) : (
-        <Group aria-label={PROFILE_RECORDS_WORDS.history}>
-          {lines.map((line) => (
-            <Row
-              key={line.id}
-              title={line.title}
-              meta={line.meta || undefined}
-              trailing={
-                <span
-                  aria-label={line.spoken}
-                  className="fr:text-label fr:font-semibold fr:tabular-nums fr:text-text"
-                >
-                  {line.amount}
-                </span>
-              }
-            />
-          ))}
-        </Group>
+        <PointLines lines={lines} />
       )}
     </Section>
   );

@@ -1,6 +1,7 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { CHAPTER_PROFILE_WORDS } from "@repo/hooks/settings-chapter-profile";
 import {
   CHAPTER_PROFILE_OVERVIEW_WORDS,
   chapterProfileSettingsFixture,
@@ -228,35 +229,32 @@ describe("Chapter profile", () => {
     render(<ChapterProfilePage />);
     expect(field("Name")).toBeDisabled();
     expect(field("Donation link")).toBeDisabled();
+    expect(field("Name").parentElement).toHaveClass("fr:opacity-disabled");
+    expect(screen.getByRole("button", { name: /^Color/ })).toBeDisabled();
   });
 
-  it("shows each field as a fact, under View only, for a role that can't change it", () => {
+  it("shows each field as a fact for a role that can't change it", () => {
     state.settings = settings({ canManage: false, canEditProfile: false });
     render(<ChapterProfilePage />);
     // Facts with a lock, never greyed fields or a sentence under them.
     expect(screen.queryByRole("textbox", { name: "Name" })).toBeNull();
     expect(screen.getAllByText("Northfield").length).toBeGreaterThan(0);
-    const viewOnly = screen.getByRole("button", {
-      name: "View only. Locked for your role",
-    });
-    expect(viewOnly).toHaveAttribute("data-view-only");
-    expect(viewOnly).toHaveTextContent("View only");
+    expect(screen.queryByRole("button", { name: /^Color/ })).toBeNull();
     // A blank field says so in words.
     expect(screen.getByText("Not set")).toBeInTheDocument();
     expect(
-      screen.getAllByRole("button", { name: "Locked for your role" }).length,
-    ).toBeGreaterThanOrEqual(3);
+      screen.getAllByRole("button", { name: "Locked for your role" }),
+    ).toHaveLength(4);
     expect(screen.queryByText(/Your role can't/)).toBeNull();
   });
 
   it.each([
-    ["Chapter mark", "Short name"],
-    ["Accent color", "Custom color"],
+    [/^Chapter mark, /, "Short name"],
     ["Chat background", "Holiday background this season"],
     ["Identity and founding", "Founded year"],
     ["School and council", "IFC Fraternity"],
     ["Vocabulary", "Points term"],
-  ])("opens %s from its row, and goes back", async (row, inside) => {
+  ])("opens %s, and goes back", async (row, inside) => {
     render(<ChapterProfilePage />);
     await userEvent.click(screen.getByRole("button", { name: row }));
     expect(screen.getAllByText(inside).length).toBeGreaterThan(0);
@@ -264,6 +262,58 @@ describe("Chapter profile", () => {
       screen.getByRole("button", { name: "Chapter profile" }),
     );
     expect(field("Name")).toBeInTheDocument();
+  });
+
+  it("picks its color beside the pill, without leaving the page", async () => {
+    render(<ChapterProfilePage />);
+    expect(screen.queryByRole("textbox", { name: "Custom color" })).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: /^Color/ }));
+    await userEvent.click(screen.getByRole("button", { name: "Crimson" }));
+    expect(state.update).toHaveBeenCalledWith({ accent_color: "#A6192E" });
+    expect(field("Custom color")).toBeInTheDocument();
+  });
+
+  it("says why a typed color didn't save, though its colors have closed", async () => {
+    render(<ChapterProfilePage view="accent" />);
+    await userEvent.clear(field("Custom color"));
+    await userEvent.type(field("Custom color"), "#12");
+    await userEvent.click(document.body);
+    expect(screen.queryByRole("textbox", { name: "Custom color" })).toBeNull();
+    expect(state.update).not.toHaveBeenCalled();
+    expect(toast).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        tone: "error",
+        line: CHAPTER_PROFILE_WORDS.customColorProblem,
+      }),
+    );
+  });
+
+  it("opens the colors for a search once, not on every way back", async () => {
+    render(<ChapterProfilePage view="accent" />);
+    expect(field("Custom color")).toBeInTheDocument();
+    await userEvent.keyboard("{Escape}");
+    await userEvent.click(screen.getByRole("button", { name: "Vocabulary" }));
+    await userEvent.click(
+      screen.getByRole("button", { name: "Chapter profile" }),
+    );
+    expect(field("Name")).toBeInTheDocument();
+    expect(screen.queryByRole("textbox", { name: "Custom color" })).toBeNull();
+  });
+
+  it("puts a cleared donation link back, since nothing can clear one", async () => {
+    state.settings = settings({
+      profile: {
+        name: "Northfield",
+        university: "Westfield University",
+        donation_url: "https://give.example.test",
+      },
+    });
+    render(<ChapterProfilePage />);
+    await userEvent.clear(field("Donation link"));
+    await userEvent.tab();
+    expect(field("Donation link")).toHaveValue("https://give.example.test");
+    expect(state.update).not.toHaveBeenCalled();
+    expect(screen.queryByRole("img", { name: "Saved" })).toBeNull();
   });
 
   it("removes the logo only after asking (#7900)", async () => {
@@ -335,15 +385,7 @@ describe("Chapter profile", () => {
     expect(screen.queryByRole("textbox", { name: "Custom color" })).toBeNull();
     // A reader sees the color by its swatch's name, not its hex.
     expect(screen.getByText("Color")).toBeInTheDocument();
-    const lock = screen.getByRole("button", {
-      name: "Locked for your role",
-    });
-    expect(lock.parentElement).toHaveTextContent(/^Purple$/);
-    expect(
-      screen.getByRole("button", {
-        name: "View only. Locked for your role",
-      }),
-    ).toBeInTheDocument();
+    expect(screen.getByText("Purple")).toBeInTheDocument();
   });
 
   it("holds every Accent swatch offline", async () => {
@@ -497,20 +539,19 @@ describe("Council profile", () => {
     permissions: ["*"],
   };
 
-  it("draws the name, the council's facts, Logo and Accent, and no config rows", () => {
+  it("draws the name, the council's facts and its color, and no config rows", () => {
     const { container } = render(<ChapterProfilePage context={context} />);
     expect(field("Name")).toHaveValue("Northfield");
     const said = container.textContent ?? "";
     expect(said).toContain("Interfraternity Council");
     expect(said).toContain("Rensselaer Polytechnic Institute");
     expect(said).toContain("Pending approval");
-    expect(said).toContain("Logo");
-    expect(said).toContain("Accent color");
+    expect(said).toContain("Color");
     for (const chapterOnly of [
       "University",
       "Donation link",
       "Chat background",
-      "About the chapter",
+      "Identity and founding",
     ]) {
       expect(said).not.toContain(chapterOnly);
     }
@@ -526,9 +567,20 @@ describe("Council profile", () => {
     expect(state.update).toHaveBeenCalledWith({ name: "RPI IFC" });
   });
 
-  it("opens Accent color and comes back to Council profile", async () => {
+  it("lands a search for the logo on it, and comes back to the card", async () => {
+    render(<ChapterProfilePage context={context} view="mark" />);
+    expect(screen.getByText("Logo")).toBeInTheDocument();
+    await userEvent.click(
+      screen.getByRole("button", { name: /Council profile/ }),
+    );
+    expect(field("Name")).toBeInTheDocument();
+  });
+
+  it("opens its logo from its mark, with no letters, and comes back", async () => {
     render(<ChapterProfilePage context={context} />);
-    await userEvent.click(screen.getByRole("button", { name: /Accent color/ }));
+    await userEvent.click(screen.getByRole("button", { name: /Chapter mark/ }));
+    expect(screen.getByText("Logo")).toBeInTheDocument();
+    expect(screen.queryByRole("textbox", { name: "Short name" })).toBeNull();
     await userEvent.click(
       screen.getByRole("button", { name: /Council profile/ }),
     );

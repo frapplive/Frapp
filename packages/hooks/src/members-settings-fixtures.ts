@@ -76,6 +76,9 @@ export function membersHookMocks(
     patch: Fn;
     pendingKeys?: Set<string>;
     joinOn: boolean | null;
+    /** The links' read failed: pair it with a `joinOn` of null. */
+    joinFailed?: boolean;
+    refetchLinks?: Fn;
     joinLinks?: unknown[];
     turn: Fn;
     fields: Record<string, unknown>[] | undefined;
@@ -119,7 +122,11 @@ export function membersHookMocks(
       },
     }),
     useJoinLink: () => ({
-      read: { isError: false, refetch: fn() },
+      read: {
+        isError: state.joinFailed ?? false,
+        error: { status: 500 },
+        refetch: state.refetchLinks ?? fn(),
+      },
       links: state.joinLinks ?? [],
       on: state.joinOn,
       canMake: true,
@@ -127,6 +134,7 @@ export function membersHookMocks(
       turn: state.turn,
     }),
     useInviteRoleChoices: () => ({ choices: [], defaultRole: undefined }),
+    useChapterColor: () => "#5C2A9D",
     useCustomFields: () => ({ data: state.fields }),
     useClassWords: () => ({
       classTerm: "Pledge class",

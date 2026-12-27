@@ -17,6 +17,10 @@ import { DayTicket, OpenedDay } from "@repo/ui/phone/day-ticket";
 import { Decision } from "@repo/ui/phone/decision";
 import { EventTicket } from "@repo/ui/phone/event-ticket";
 import { FileTile } from "@repo/ui/phone/file-tile";
+import { DensityPicture } from "@repo/ui/phone/density-picture";
+import type { ShapeSetName } from "@repo/theme/tokens";
+import { KindBar, KindDay, KindTicket } from "@repo/ui/phone/kind-mark";
+import { Tally, TallyTile } from "@repo/ui/phone/tally";
 import { History } from "@repo/ui/phone/history";
 import { Note as WrittenNote } from "@repo/ui/phone/note";
 import { PaperChip } from "@repo/ui/phone/paper-chip";
@@ -54,6 +58,9 @@ import { addingStates } from "@repo/ui/states/adding";
 import { dayTicketStates, openedDayStates } from "@repo/ui/states/day-ticket";
 import { eventTicketStates } from "@repo/ui/states/event-ticket";
 import { fileTileStates } from "@repo/ui/states/file-tile";
+import { densityPictureStates } from "@repo/ui/states/density-picture";
+import { kindMarkStates } from "@repo/ui/states/kind-mark";
+import { tallyStates, tallyTileStates } from "@repo/ui/states/tally";
 import { paperChipStates } from "@repo/ui/states/paper-chip";
 import {
   openedTaskStates,
@@ -61,6 +68,11 @@ import {
   taskStepStates,
   writtenTaskStates,
 } from "@repo/ui/states/task-card";
+import {
+  plateTileStates,
+  plateStates,
+  smallPlateStates,
+} from "@repo/ui/states/plate";
 import { ticketStates } from "@repo/ui/states/ticket";
 import { wallDayStates } from "@repo/ui/states/wall";
 import { AnswerPills } from "../ui/answer-pills";
@@ -81,8 +93,15 @@ import { useFloatingBarRoom } from "../ui/bar-foot";
 import { Header } from "../ui/header";
 import { LongPress, type MenuEntry, MoreMenu } from "../ui/menu";
 import { MultiPicker, Picker } from "../ui/picker";
+import {
+  Plate,
+  PlatePicks,
+  PlateRow,
+  PlateTile,
+  SmallPlate,
+} from "../ui/plate";
 import { ProgressBar } from "../ui/progress";
-import { Group, RadioGroup, RadioRow, Row } from "../ui/row";
+import { Group, RadioGroup, RadioPicture, RadioRow, Row } from "../ui/row";
 import { LinkButton, SectionHeader } from "../ui/section-header";
 import { Choice } from "../ui/segments";
 import { AddLine, ShowAllLine, Sortable } from "../ui/sortable";
@@ -131,12 +150,128 @@ const ANSWERS: readonly { answer: Answer; label: string }[] = [
   { answer: "abstain", label: "Abstain" },
 ];
 
+/** The day the gallery's day marks are for. */
+const SAMPLE_DAY = { date: "19", month: "Dec" };
+
 /** Who votes, and how many hold each role. */
 const VOTERS = [
   { role: "Actives", people: 47 },
   { role: "New Member", people: 12 },
   { role: "Alumni", people: 31 },
 ] as const;
+
+/** The colors its states are drawn in: a bright one, a dark one, and none of its own. */
+const PLATE_COLOURS = [
+  ...new Set(Object.values(plateStates).map(({ props }) => props.color)),
+];
+
+function Plates() {
+  const [on, setOn] = useState(true);
+  const [role, setRole] = useState("new");
+  // The samples' leads and ends are words, which the phone puts in a `Text`.
+  const words = (said: unknown) =>
+    typeof said === "string" ? <Text>{said}</Text> : null;
+  return (
+    <Stack>
+      {Object.entries(plateStates).map(
+        ([
+          state,
+          {
+            props: { lead, end, ...plate },
+            rows,
+          },
+        ]) => (
+          <View key={state} style={styles.ticket}>
+            <Plate {...plate} lead={words(lead)} end={words(end)}>
+              {rows.map(({ children, ...row }) => (
+                <PlateRow key={row.label} {...row}>
+                  {words(children)}
+                </PlateRow>
+              ))}
+            </Plate>
+            <Note>{state}</Note>
+          </View>
+        ),
+      )}
+      {PLATE_COLOURS.map((colour) => (
+        <View key={colour} style={styles.ticket}>
+          <Plate
+            color={colour}
+            name="Join link"
+            end={
+              <Switch
+                label={`Join link on ${colour}`}
+                track="gallery: plate"
+                checked={on}
+                onCheckedChange={setOn}
+              />
+            }
+          >
+            {Object.entries(plateTileStates).map(
+              ([
+                state,
+                {
+                  props: { end, ...address },
+                },
+              ]) => (
+                <PlateTile key={state} {...address} end={words(end)} />
+              ),
+            )}
+            <PlatePicks>
+              <Picker<string>
+                size="small"
+                label="How long"
+                value={role}
+                options={[
+                  { value: "new", label: "1 hour" },
+                  { value: "alum", label: "2 hours" },
+                ]}
+                onChange={setRole}
+              />
+            </PlatePicks>
+            <PlateRow label="They join as">
+              <Picker<string>
+                size="small"
+                label="They join as"
+                value={role}
+                options={[
+                  { value: "new", label: "New Member" },
+                  { value: "alum", label: "Alumni" },
+                ]}
+                onChange={setRole}
+              />
+            </PlateRow>
+            <PlateRow label="Ends on its own">
+              <Switch
+                label={`Ends on its own on ${colour}`}
+                track="gallery: plate ends"
+                checked={!on}
+                onCheckedChange={(off) => setOn(!off)}
+              />
+            </PlateRow>
+            <PlateRow label="School">
+              <LockedValue>Westfield University</LockedValue>
+            </PlateRow>
+          </Plate>
+          <Note>{`controls on ${colour}`}</Note>
+        </View>
+      ))}
+      {Object.entries(smallPlateStates).map(
+        ([
+          state,
+          {
+            props: { lead, end, ...plate },
+          },
+        ]) => (
+          <View key={state} style={styles.ticket}>
+            <SmallPlate {...plate} lead={words(lead)} end={words(end)} />
+            <Note>{state}</Note>
+          </View>
+        ),
+      )}
+    </Stack>
+  );
+}
 
 /** Samples of how far along something is. */
 const PROGRESS = { some: 0.6, then: { share: 0.2, fill: color.warn } };
@@ -619,6 +754,14 @@ export function Lists({ say }: { say: Say }) {
               <Note>{state}</Note>
             </View>
           ))}
+          {Object.entries(kindMarkStates).map(([state, props]) => (
+            <Line key={state}>
+              <KindTicket {...props} />
+              <KindBar {...props} />
+              <KindDay {...props} day={SAMPLE_DAY} />
+              <Note>{state}</Note>
+            </Line>
+          ))}
         </Stack>
       </Section>
       <Section title="Event ticket">
@@ -873,6 +1016,25 @@ export function Lists({ say }: { say: Say }) {
                   <WallDay {...props} />
                 </WallWeek>
               </Wall>
+              <Note>{state}</Note>
+            </View>
+          ))}
+        </Stack>
+      </Section>
+      <Section title="Plate">
+        <Plates />
+      </Section>
+      <Section title="Tally">
+        <Stack>
+          {Object.entries(tallyStates).map(([state, { props }]) => (
+            <View key={state} style={styles.ticket}>
+              <Tally {...props} />
+              <Note>{state}</Note>
+            </View>
+          ))}
+          {Object.entries(tallyTileStates).map(([state, { props }]) => (
+            <View key={state} style={styles.ticket}>
+              <TallyTile {...props} />
               <Note>{state}</Note>
             </View>
           ))}
@@ -1206,6 +1368,7 @@ export function Forms({ say }: { say: Say }) {
   const [endDay, setEndDay] = useState<string | null>("2026-12-11");
   const [endAt, setEndAt] = useState<string | null>("17:00");
   const [which, setWhich] = useState<"this" | "upcoming">("this");
+  const [density, setDensity] = useState<ShapeSetName>("balanced");
   const [proof, setProof] = useState<"none" | "photo" | "link">("none");
   const [mark, setMark] = useState<"here" | "late" | "excused" | null>(null);
   const [draft, setDraft] = useState(true);
@@ -1480,6 +1643,21 @@ export function Forms({ say }: { say: Say }) {
             title="All upcoming events"
             meta="Events already past stay as they were"
           />
+        </RadioGroup>
+        <RadioGroup
+          label="Density"
+          value={density}
+          onChange={setDensity}
+          pictures
+        >
+          {Object.entries(densityPictureStates).map(([state, sample]) => (
+            <RadioPicture
+              key={state}
+              value={sample.density}
+              title={state}
+              picture={<DensityPicture {...sample} />}
+            />
+          ))}
         </RadioGroup>
       </Section>
 

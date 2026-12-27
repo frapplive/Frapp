@@ -6,6 +6,7 @@ import { cn } from "./cn";
 import { useFieldControl } from "./field";
 import { FOCUS_CLASS, REACH_CLASS } from "./focus";
 import { HoverWord } from "./hover-word";
+import { PLATE_FOCUS_CLASSES, PLATE_INK_CLASSES, useOnPlate } from "./on-plate";
 import { S } from "./symbol";
 
 /**
@@ -47,6 +48,7 @@ export function LockMark({
   className?: string;
 }) {
   const word = why || LOCKED_WORDS.why;
+  const plate = useOnPlate();
   return (
     <HoverWord word={word}>
       <button
@@ -54,8 +56,9 @@ export function LockMark({
         aria-label={word}
         data-locked=""
         className={cn(
-          "fr:grid fr:size-status-button fr:shrink-0 fr:cursor-default fr:place-items-center fr:rounded-full fr:border-0 fr:bg-transparent fr:p-0 fr:text-text-faint",
-          FOCUS_CLASS,
+          "fr:grid fr:size-status-button fr:shrink-0 fr:cursor-default fr:place-items-center fr:rounded-full fr:border-0 fr:bg-transparent fr:p-0",
+          plate ? PLATE_INK_CLASSES[plate] : "fr:text-text-faint",
+          plate ? PLATE_FOCUS_CLASSES[plate] : FOCUS_CLASS,
           REACH_CLASS,
           className,
         )}
@@ -124,6 +127,7 @@ export function LockedValue({
   // Inside a `Field`, the label names the fact for a screen reader: the
   // label element can't point at a value that isn't a control.
   const field = useFieldControl();
+  const plate = useOnPlate();
   return (
     <span
       role={field ? "group" : undefined}
@@ -131,9 +135,11 @@ export function LockedValue({
       data-locked-value=""
       className={cn(
         "fr:inline-flex fr:min-w-0 fr:items-center fr:gap-1",
-        tone === "body"
-          ? "fr:text-body fr:text-text"
-          : "fr:text-label fr:text-text-muted",
+        plate
+          ? cn("fr:text-body", PLATE_INK_CLASSES[plate])
+          : tone === "body"
+            ? "fr:text-body fr:text-text"
+            : "fr:text-label fr:text-text-muted",
         className,
       )}
     >

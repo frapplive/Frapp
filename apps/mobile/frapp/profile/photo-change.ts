@@ -8,6 +8,7 @@ import {
 import { failureLine } from "@repo/hooks/error-copy";
 import { OWN_PROFILE_WORDS as WORDS } from "@repo/hooks/own-profile";
 import { pickAndSetProfilePhoto } from "@/lib/more/profile-photo";
+import type { MenuEntry } from "../ui/menu";
 import { errorToast, toast, toastLine } from "../ui/toast";
 
 /**
@@ -52,5 +53,33 @@ export function usePhotoChange() {
       onSettled: () => setBusy(false),
     });
   };
-  return { busy, pick, drop };
+  /** What a press on your photo opens: take one, choose one, or remove it. */
+  const entries = (hasPhoto: boolean): MenuEntry[] => [
+    {
+      label: WORDS.takePhoto,
+      icon: "camera",
+      disabled: busy,
+      onSelect: () => pick("camera"),
+    },
+    {
+      label: WORDS.choosePhoto,
+      icon: "photo",
+      disabled: busy,
+      onSelect: () => pick("library"),
+    },
+    // Destroys something: red, and last (the menu's rule).
+    ...(hasPhoto
+      ? [
+          "separator" as const,
+          {
+            label: WORDS.removePhoto,
+            icon: "delete" as const,
+            danger: true,
+            disabled: busy,
+            onSelect: drop,
+          },
+        ]
+      : []),
+  ];
+  return { entries };
 }

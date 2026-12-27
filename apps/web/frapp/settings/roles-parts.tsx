@@ -11,7 +11,6 @@ import { type TieredRole } from "@repo/hooks/role-tiers";
 import {
   permissionSwitchRow,
   roleRowValue,
-  useNameEntry,
   type PermissionSwitchesProps,
   type RolesMenuItem,
 } from "@repo/hooks/roles-view-model";
@@ -20,7 +19,6 @@ import { CONTROL_WORDS, roleColorOrNull } from "@repo/validation";
 import { Button } from "../ui/button";
 import { cn } from "../ui/cn";
 import { Dialog } from "../ui/dialog";
-import { Field, TextField } from "../ui/field";
 import { MoreMenu, type MenuEntry } from "../ui/menu";
 import { Group, Row } from "../ui/row";
 import { LinkButton, SectionHeader } from "../ui/section-header";
@@ -32,7 +30,7 @@ import { RowValue } from "./notifications-page";
 
 /*
  * The pieces Settings › Roles and permissions' views share on web (3F5,
- * #7447): the way back and the view's own header, the name dialog Add role and Add a tier open, and the
+ * #7447): the way back and the view's own header, a role's row, and the
  * switches a tier or an outside role is edited with. The phone's are in
  * `apps/mobile/frapp/settings/roles-parts.tsx`.
  */
@@ -78,12 +76,20 @@ export function menuEntries(items: readonly RolesMenuItem[]): MenuEntry[] {
   });
 }
 
+/** What says a row opens a page. */
+export const opens = (
+  <S.open
+    aria-hidden="true"
+    className="fr:size-icon-small fr:text-text-faint"
+  />
+);
+
 /**
  * A role's row, on the page's tiers and a tier's Roles in this tier: its
- * colour, its name, who holds it, and for a role the caller can change its
- * ⋯ (Move up, Move down, Move to, Delete role; `useRoleRowMenus`), which a
- * right click on the row opens too. The phone's is `RoleRow` in
- * `apps/mobile/frapp/settings/roles-parts.tsx`.
+ * colour, its name and who holds it. A right click opens a menu for a role
+ * the caller can change (Move up, Move down, Move to, Delete role;
+ * `useRoleRowMenus`), whose actions the role's own page has too. The phone's is
+ * `RoleRow` in `apps/mobile/frapp/settings/roles-parts.tsx`.
  */
 export function RoleRow({
   data,
@@ -97,23 +103,18 @@ export function RoleRow({
   onOpen: () => void;
 }) {
   const value = roleRowValue(data, role.id);
-  const label = ROLES_PAGE_WORDS.moreFor(role.name);
   return (
     <Row
-      size="compact"
+      size="base"
       lead={<ColorDot hex={data.hues.get(role.id)} />}
       title={role.name}
       onOpen={onOpen}
       menu={menu}
-      menuLabel={label}
+      menuLabel={ROLES_PAGE_WORDS.moreFor(role.name)}
       trailing={
         <>
           {value ? <RowValue>{value}</RowValue> : null}
-          <MoreMenu size="small" label={label} entries={menu} />
-          <S.open
-            aria-hidden="true"
-            className="fr:size-icon-small fr:text-text-faint"
-          />
+          {opens}
         </>
       }
     />
@@ -320,80 +321,6 @@ export function ConfirmDelete({
         </>
       }
     />
-  );
-}
-
-/** One muted line: why nothing on this view can change, said once at the top. */
-export function LockedLine({ children }: { children: ReactNode }) {
-  return (
-    <p className="fr:m-0 fr:px-1 fr:text-label fr:text-text-muted">
-      {children}
-    </p>
-  );
-}
-
-/**
- * Add role and Add a tier: a short question with one field, Add greyed
- * until it has a name. The thing is made at the bottom of its group, and
- * everything else is set on its own page after.
- */
-export function NameDialog({
-  open,
-  onOpenChange,
-  title,
-  placeholder,
-  maxLength,
-  onAdd,
-}: {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-  title: string;
-  placeholder: string;
-  maxLength: number;
-  /** Resolves true once made, which closes the dialog. */
-  onAdd: (name: string) => Promise<boolean>;
-}) {
-  const entry = useNameEntry(onAdd, () => onOpenChange(false));
-  const close = (next: boolean) => {
-    if (next) onOpenChange(true);
-    else entry.close();
-  };
-  return (
-    <Dialog
-      track="roles-parts: title"
-      open={open}
-      onOpenChange={close}
-      title={title}
-      actions={
-        <>
-          <Button variant="quiet" onClick={() => close(false)}>
-            {CONTROL_WORDS.cancel}
-          </Button>
-          <Button
-            variant="main"
-            pending={entry.pending}
-            unmet={entry.unmet}
-            onClick={entry.submit}
-          >
-            {ROLES_PAGE_WORDS.add}
-          </Button>
-        </>
-      }
-    >
-      <Field label={ROLES_PAGE_WORDS.name}>
-        <TextField
-          size="base"
-          autoFocus
-          value={entry.name}
-          maxLength={maxLength}
-          placeholder={placeholder}
-          onChange={(event) => entry.setName(event.target.value)}
-          onKeyDown={(event) => {
-            if (event.key === "Enter") entry.submit();
-          }}
-        />
-      </Field>
-    </Dialog>
   );
 }
 

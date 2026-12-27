@@ -15,6 +15,7 @@ const state = vi.hoisted(() => ({
   permissions: [] as string[],
   workflows: undefined as { key: string; enabled: boolean }[] | undefined,
   entries: [] as Record<string, unknown>[],
+  standingComing: false,
   create: vi.fn(),
   remove: vi.fn(),
   proofUrl: vi.fn(),
@@ -244,6 +245,7 @@ beforeEach(() => {
   state.permissions = ["service:log"];
   state.workflows = undefined;
   state.entries = serviceEntriesFixture();
+  state.standingComing = false;
   state.create.mockResolvedValue({});
   state.pick.mockResolvedValue({
     status: "picked",
@@ -305,9 +307,9 @@ describe("Points", () => {
     const shown = text();
     expect(shown).toContain("164");
     expect(shown).toContain("This semester");
-    expect(shown).toContain(" · #3 of 23");
+    expect(shown).toContain("#3 of 23");
     expect(shown).toContain("Chapter meeting");
-    expect(shown).toContain("Attendance · Sunday, November 29");
+    expect(shown).toContain("Nov\n29\nChapter meeting\nAttendance");
     expect(shown).toContain("+10");
     expect(shown).toContain("-5");
   });
@@ -322,25 +324,32 @@ describe("the chapter's word for points (#7551)", () => {
     expect(text()).toContain("Merits");
     const shown = text();
     expect(shown).toContain("164");
-    expect(shown).toContain(" merits");
-    expect(shown).not.toContain(" points");
+    expect(shown).toContain("\nmerits");
+    expect(shown).not.toContain("\npoints");
   });
 });
 
 describe("Hours", () => {
-  it("draws the two numbers and each entry's state as a symbol with its word", async () => {
+  it("draws the two numbers and says where each entry stands", async () => {
     await draw(<ProfileScreen />);
     await press(HOURS);
     expect(
       tree!.root.findAll(
-        (node) => node.props.accessibilityLabel === "3 of 5 service hours",
+        (node) =>
+          node.props.accessibilityLabel ===
+          "3 of 5 service hours this semester",
       ).length,
     ).toBeGreaterThan(0);
     expect(text()).toContain("1 hour waiting for approval");
-    expect(find(/^Waiting for approval\. Sent /)).toBeTruthy();
-    expect(find("Approved. Luke Anders")).toBeTruthy();
-    expect(find("Not approved. Luke Anders")).toBeTruthy();
-    await press("Campus cleanup, Sunday, November 22 · 1 hour");
+    for (const row of [
+      "Food bank shift, Saturday, November 14, 2 hours, Approved",
+      "Tabling for the toy drive, Sunday, November 1, 1 hour, Not approved",
+    ]) {
+      expect(find(row)).toBeTruthy();
+    }
+    await press(
+      "Campus cleanup, Sunday, November 22, 1 hour, Waiting for approval",
+    );
     expect(vi.mocked(useRouter().push)).toHaveBeenCalledWith(
       "/service-entry?entry=wait",
     );
@@ -365,6 +374,13 @@ describe("a page from the route (3D7, #7439)", () => {
     act(() => tree!.unmount());
     await draw(<ProfileScreen opening={profileOpening("study")} />);
     expect(text()).toContain("The study list");
+  });
+
+  it("draws no Points until your place is known, so its card doesn't change", async () => {
+    state.standingComing = true;
+    await draw(<ProfileScreen opening={profileOpening("points")} />);
+    expect(text()).not.toContain("164");
+    expect(text()).not.toContain("Chapter meeting");
   });
 
   it("falls back to your page when the chapter turned that module off", async () => {
@@ -427,7 +443,7 @@ describe("a service entry", () => {
     expect(shown).toContain("Tabling for the toy drive");
     expect(shown).toContain("Luke Anders");
     expect(shown).toContain("The toy drive table was a chapter event.");
-    await press("View");
+    await press("View proof");
     expect(state.proofUrl).toHaveBeenCalledWith("no", expect.anything());
     await press("Log it again");
     expect(field("What you did").props.value).toBe("Tabling for the toy drive");
@@ -513,7 +529,7 @@ describe("Log hours", () => {
     );
     await press("Send for approval");
     expect(state.create).not.toHaveBeenCalled();
-    await press("Add a photo");
+    await press("Add a photo, Required");
     expect(text()).toContain("slip.jpg");
     expect(find("Send for approval").props.accessibilityState.disabled).toBe(
       false,
@@ -643,11 +659,13 @@ describe("Log hours", () => {
     expect(labels()).toContain(PROFILE_RECORDS_WORDS.removeProof);
     await press("Send for approval");
     expect(find("Send for approval").props.accessibilityState.busy).toBe(true);
-    expect(labels()).not.toContain(PROFILE_RECORDS_WORDS.removeProof);
+    expect(
+      find(PROFILE_RECORDS_WORDS.removeProof).props.accessibilityState.disabled,
+    ).toBe(true);
     // Cancel is greyed, not a press that does nothing.
     expect(find("Cancel").props.accessibilityState.disabled).toBe(true);
     // Every field too, so what goes is what was read (#8900).
-    expect(field("What you did").props.disabled).toBe(true);
+    expect(field("What you did").props.editable).toBe(false);
     for (const label of [/^Day/, /^Hours/, /^Minutes/]) {
       expect(find(label).props.accessibilityState.disabled).toBe(true);
     }

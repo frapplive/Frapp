@@ -18,7 +18,6 @@ import {
   addQuestionUnmet,
   useInterestQuestionDraft,
 } from "@repo/hooks/recruitment-form-model";
-import { typedAdder } from "@repo/hooks/recruitment-lists-model";
 import {
   CONTROL_WORDS,
   FORM_OPTION_LABEL_MAX_LENGTH,
@@ -303,7 +302,7 @@ function FormScreen() {
                   maxLength={INTEREST_FORM_LABEL_MAX_LENGTH}
                   disabled={isOffline || editor.adding}
                   ruled={editor.settings.labels.length > 0}
-                  onAdd={typedAdder(editor.addCode)}
+                  onAdd={editor.addCode}
                 />
               ) : null}
             </Group>

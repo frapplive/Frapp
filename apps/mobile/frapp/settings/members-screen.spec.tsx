@@ -18,6 +18,8 @@ const state = vi.hoisted(() => ({
   refetchConfig: vi.fn(),
   patch: vi.fn(),
   joinOn: true as boolean | null,
+  joinFailed: false,
+  refetchLinks: vi.fn(),
   joinLinks: [] as Record<string, unknown>[],
   turn: vi.fn(),
   fields: undefined as Record<string, unknown>[] | undefined,
@@ -157,7 +159,17 @@ describe("the phone's Members and invites", () => {
     };
     state.configFailed = false;
     state.joinOn = true;
-    state.joinLinks = [];
+    state.joinFailed = false;
+    state.joinLinks = [
+      {
+        id: "l1",
+        role: "Alumni",
+        extraRoles: [],
+        token: "tok-alumni",
+        status: "pending",
+        expires_at: "2026-12-28T17:00:00",
+      },
+    ];
     state.invited = { waiting: [{ id: "a" }, { id: "b" }, { id: "c" }] };
     ({ fields: state.fields, classes: state.classes } = membersSeedFixture());
     state.fieldsFailed = false;
@@ -211,16 +223,18 @@ describe("the phone's Members and invites", () => {
     await draw(<MembersPageScreen />);
     const said = screenText(tree!);
     const order = [
-      "Invites",
-      "Invited",
-      "3",
       "Join link",
-      "On",
+      "/join?token=tok-alumni",
+      "Works until Monday, December 28",
+      "They join as",
+      "Alumni",
+      "\nInvited\n",
+      "3",
       "Role for new invites",
       // The group's title, not the screen's "Members and invites".
       "\nMembers\n",
       "Member fields",
-      "2",
+      "\n2\n",
       "Pledge class",
       "Fall 2026",
     ].map((word) => said.indexOf(word));
@@ -268,14 +282,13 @@ describe("the phone's Members and invites", () => {
     const invitedRow = () =>
       tree!.root
         .findAll((each) => (each.type as unknown) === "Pressable")
-        .find((each) =>
-          String(each.props.accessibilityLabel).startsWith("Invited"),
-        )!;
-    expect(screenText({ root: invitedRow() } as never)).toContain("0");
+        .map((each) => String(each.props.accessibilityLabel))
+        .find((name) => name.startsWith("Invited"));
+    expect(invitedRow()).toBe("Invited, 0");
     act(() => tree!.unmount());
     state.invited = undefined;
     await draw(<MembersPageScreen />);
-    expect(screenText({ root: invitedRow() } as never)).not.toMatch(/\d/);
+    expect(invitedRow()).toBe("Invited");
   });
 
   it("says so when the viewer can change nothing here", async () => {
@@ -315,32 +328,57 @@ describe("the phone's Members and invites", () => {
   });
 
   it("copies a link, and its own button says how it went (#8554)", async () => {
-    state.joinLinks = [
-      {
-        id: "l1",
-        role: "Alumni",
-        extraRoles: [],
-        token: "tok-alumni",
-        status: "pending",
-        expires_at: "2026-12-28T17:00:00Z",
-      },
-    ];
     await draw(<MembersPageScreen />);
-    await press("Join link");
     vi.mocked(Clipboard.setStringAsync).mockResolvedValueOnce(false);
     await press("Copy link");
-    await press("Couldn't copy");
+    expect(toast).toHaveBeenCalledWith(
+      expect.objectContaining({
+        tone: "error",
+        line: "Couldn't copy the link",
+      }),
+    );
+    await press("Copy link");
     expect(Clipboard.setStringAsync).toHaveBeenLastCalledWith(
       expect.stringMatching(/\/join\?token=tok-alumni$/),
     );
-    expect(screenText(tree!)).toContain("Copied");
+    expect(
+      tree!.root.findAll((node) => node.props.accessibilityLabel === "Copied")
+        .length,
+    ).toBeGreaterThan(0);
   });
 
-  it("turns the join link off from its sheet", async () => {
+  it("draws the join link as a switch while none works, and turns it on", async () => {
+    state.joinOn = false;
+    state.joinLinks = [];
     await draw(<MembersPageScreen />);
-    await press("Join link");
+    expect(screenText(tree!)).not.toContain("They join as");
+    await act(async () => toggle("Join link").props.onValueChange(true));
+    expect(state.turn).toHaveBeenCalledWith(true);
+  });
+
+  it("turns the join link off from its card, only after asking", async () => {
+    await draw(<MembersPageScreen />);
     await act(async () => toggle("Join link").props.onValueChange(false));
+    expect(screenText(tree!)).toContain("Turn off the join link?");
+    await press("Cancel");
+    expect(state.turn).not.toHaveBeenCalled();
+    await act(async () => toggle("Join link").props.onValueChange(false));
+    await press("Turn off");
     expect(state.turn).toHaveBeenCalledWith(false);
+  });
+
+  it("holds the join link's place until it is read, and says when it couldn't be", async () => {
+    state.joinOn = null;
+    state.joinLinks = [];
+    await draw(<MembersPageScreen />);
+    expect(screenText(tree!)).not.toContain("Join link");
+    expect(screenText(tree!)).not.toContain("Couldn't load the join link");
+    act(() => tree?.unmount());
+    state.joinFailed = true;
+    await draw(<MembersPageScreen />);
+    expect(screenText(tree!)).toContain("Couldn't load the join link");
+    await press("Try again");
+    expect(state.refetchLinks).toHaveBeenCalled();
   });
 
   it("turns nicknames off for the chapter from their switch (#8231)", async () => {

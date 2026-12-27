@@ -2,6 +2,7 @@ import { Image } from "expo-image";
 import { StyleSheet, Text, View } from "react-native";
 import Svg, { Text as SvgText } from "react-native-svg";
 import { chapterMarkFor, markLetterPlace } from "@repo/hooks/chapter-identity";
+import { paper, plateOf } from "@repo/theme/paper";
 import { color, font, radius, size, space, text } from "@repo/theme/phone";
 import { useAccent } from "../ui/provider";
 
@@ -17,6 +18,7 @@ export function ChapterMark({
   branding,
   text: letters,
   tone = "accent",
+  on,
   size: step = "base",
 }: {
   name: string | null | undefined;
@@ -35,6 +37,8 @@ export function ChapterMark({
    * colour marks only its own mark and what is selected.
    */
   tone?: "accent" | "neutral";
+  /** It stands on a plate of this color, where its own tile would be lost. */
+  on?: string;
   /**
    * `base` (30) in a row, `wide` (44 by 30 at least) for another chapter's
    * in a list, its letters never cut, as web's, `house` (40, web's `large`) in the house of
@@ -46,6 +50,16 @@ export function ChapterMark({
 }) {
   const accent = useAccent();
   const mark = chapterMarkFor({ name, logo_url: logoUrl, branding });
+  const plate = on ? plateOf(on) : null;
+  const tile = plate
+    ? plate.ink === "dark"
+      ? paper.ink
+      : paper.inkLight
+    : tone === "neutral"
+      ? color.fillActive
+      : accent.primary;
+  const tint =
+    plate?.stub ?? (tone === "neutral" ? color.text : accent.onPrimary);
   return (
     <View
       accessibilityElementsHidden
@@ -56,19 +70,13 @@ export function ChapterMark({
         step === "house" && styles.house,
         step === "wide" && styles.wide,
         step === "fill" && styles.fill,
-        {
-          backgroundColor:
-            tone === "neutral" ? color.fillActive : accent.primary,
-        },
+        { backgroundColor: tile },
       ]}
     >
       {mark.logoUrl ? (
         <Image source={{ uri: mark.logoUrl }} style={styles.picture} />
       ) : step === "fill" ? (
-        <FilledLetters
-          letters={letters ?? mark.text}
-          tint={tone === "neutral" ? color.text : accent.onPrimary}
-        />
+        <FilledLetters letters={letters ?? mark.text} tint={tint} />
       ) : (
         <Text
           style={[
@@ -79,7 +87,7 @@ export function ChapterMark({
                 : step === "wide"
                   ? styles.lettersWide
                   : styles.letters,
-            { color: tone === "neutral" ? color.text : accent.onPrimary },
+            { color: tint },
           ]}
           numberOfLines={1}
         >

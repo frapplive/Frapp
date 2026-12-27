@@ -29,9 +29,6 @@ vi.mock("@repo/hooks", async () => {
     ...pages,
     ...search,
     useChapterAccent: () => null,
-    useCurrentUser: () => ({
-      data: { display_name: "Jordan Reyes", avatar_url: null },
-    }),
   };
 });
 vi.mock("@repo/hooks/signed-in-devices", async () => {
@@ -138,18 +135,15 @@ describe("the phone's Signed-in devices", () => {
     );
   };
 
-  it("heads the page with your room, then each device with its line", async () => {
+  it("draws this phone on its own, then the others under the day each was used", async () => {
     await draw();
     const said = screenText(tree!);
     const order = [
       "Signed-in devices",
-      "Jordan Reyes",
-      "Your room is open on 3 devices",
-      "iPhone 17",
       "This phone",
-      "Here",
+      "iPhone 17",
+      "November 2",
       "iPhone 13",
-      "Last used November 2",
       "Chrome on Windows",
       "Sign out everywhere else",
     ];
@@ -196,7 +190,7 @@ describe("the phone's Signed-in devices", () => {
     state.devices.data = [HERE];
     await draw();
     const said = screenText(tree!);
-    expect(said).toContain("Your room is open on 1 device");
+    expect(said).toContain("iPhone 17");
     expect(said).not.toContain("Sign out everywhere else");
   });
 
@@ -205,7 +199,7 @@ describe("the phone's Signed-in devices", () => {
     await draw();
     let said = screenText(tree!);
     expect(said).toContain("Signed-in devices");
-    expect(said).not.toContain("Jordan Reyes");
+    expect(said).not.toContain("This phone");
     expect(said).not.toContain("Sign out");
     act(() => tree?.unmount());
     state.devices = { ...state.devices, isError: true, error: new Error("x") };

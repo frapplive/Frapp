@@ -1,4 +1,3 @@
-import { useState } from "react";
 import {
   ROLES_PAGE_WORDS,
   roleHoldersValue,
@@ -86,6 +85,8 @@ export function rolesViewState(
 
 /** A role's value on any row that lists it: its one holder, how many, or None. */
 export function roleRowValue(data: RolesPageData, roleId: string): string {
+  if (!data.memberCounts && data.membersQuery.isError)
+    return ROLES_PAGE_WORDS.unknown;
   return roleHoldersValue(
     data.memberCounts ? (data.memberCounts.get(roleId) ?? 0) : null,
     data.holders.get(roleId) ?? [],
@@ -134,40 +135,5 @@ export function permissionSwitchRow(
     on,
     locked: props.lockedReason ?? props.rowLockedReason(permission, on),
     disabled: props.disabled || props.pendingPermission === permission,
-  };
-}
-
-/**
- * Add role and Add a tier's one field: Add stays greyed until there is a
- * name, a second press while one is being made does nothing, and closing
- * clears the name. `onAdd` resolves true once made, which closes the dialog
- * (`onClose`, the app's own).
- */
-export function useNameEntry(
-  onAdd: (name: string) => Promise<boolean>,
-  onClose: () => void,
-) {
-  const [name, setName] = useState("");
-  const [pending, setPending] = useState(false);
-  const close = () => {
-    setName("");
-    onClose();
-  };
-  const submit = () => {
-    const trimmed = name.trim();
-    if (!trimmed || pending) return;
-    setPending(true);
-    void onAdd(trimmed).then((ok) => {
-      setPending(false);
-      if (ok) close();
-    });
-  };
-  return {
-    name,
-    setName,
-    pending,
-    submit,
-    close,
-    unmet: name.trim() ? null : ROLES_PAGE_WORDS.needsName,
   };
 }

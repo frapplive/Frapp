@@ -21,6 +21,8 @@ const state = vi.hoisted(() => ({
   invitedWaiting: 4,
   invitedLoaded: true,
   joinOn: true as boolean | null,
+  joinFailed: false,
+  refetchLinks: vi.fn(),
   joinLinks: [] as {
     id: string;
     role: string;
@@ -130,6 +132,14 @@ const context = (permissions: string[] = OFFICER): SettingsPagesContext => ({
 });
 
 const member = classMemberFixture;
+const ALUMNI_LINK = {
+  id: "l1",
+  role: "Alumni",
+  extraRoles: [],
+  token: "tok-alumni",
+  status: "pending",
+  expires_at: "2026-12-28T17:00:00",
+};
 
 /** The Invited row: its link and the count beside it. */
 const invitedRow = () => {
@@ -154,7 +164,8 @@ describe("Members and invites", () => {
     state.invitedWaiting = 4;
     state.invitedLoaded = true;
     state.joinOn = true;
-    state.joinLinks = [];
+    state.joinFailed = false;
+    state.joinLinks = [ALUMNI_LINK];
     ({ fields: state.fields, classes: state.classes } = membersSeedFixture());
     state.fieldsFailed = false;
     state.members = [
@@ -183,9 +194,11 @@ describe("Members and invites", () => {
     render(<MembersPage context={context()} />);
     const text = document.body.textContent ?? "";
     const order = [
-      "Invites",
-      "Invited",
       "Join link",
+      "/join?token=tok-alumni",
+      "Works until Monday, December 28",
+      "They join as",
+      "Invited",
       "Role for new invites",
       "Members",
       "Member fields",
@@ -198,7 +211,7 @@ describe("Members and invites", () => {
       "/members?tab=invited",
     );
     expect(screen.getByText("4")).toBeInTheDocument();
-    expect(screen.getByText("On")).toBeInTheDocument();
+    expect(screen.getByRole("switch", { name: "Join link" })).toBeChecked();
     expect(screen.getByText("2")).toBeInTheDocument();
     // The newest class: the list is oldest first.
     expect(screen.getByText("Fall 2026")).toBeInTheDocument();
@@ -276,7 +289,9 @@ describe("Members and invites", () => {
   it("draws the config rows' shape while the config loads", () => {
     state.config = undefined;
     render(<MembersPage context={context()} />);
-    expect(screen.queryByRole("switch")).toBeNull();
+    expect(
+      screen.queryByRole("switch", { name: "Members can pick nicknames" }),
+    ).toBeNull();
     expect(screen.getByText("Member fields")).toBeInTheDocument();
   });
 
@@ -288,64 +303,79 @@ describe("Members and invites", () => {
     expect(state.refetchConfig).toHaveBeenCalled();
   });
 
-  it("turns the join link off from its dialog", async () => {
+  it("turns the join link off from its card, only after asking", async () => {
     render(<MembersPage context={context()} />);
-    await userEvent.click(screen.getByRole("button", { name: "Join link" }));
-    const dialog = await screen.findByRole("dialog");
-    await userEvent.click(
-      within(dialog).getByRole("switch", { name: "Join link" }),
-    );
+    const off = async (answer: string) => {
+      await userEvent.click(screen.getByRole("switch", { name: "Join link" }));
+      const dialog = await screen.findByRole("dialog", {
+        name: "Turn off the join link?",
+      });
+      await userEvent.click(
+        within(dialog).getByRole("button", { name: answer }),
+      );
+    };
+    await off("Cancel");
+    expect(state.turn).not.toHaveBeenCalled();
+    await off("Turn off");
     expect(state.turn).toHaveBeenCalledWith(false);
+  });
+
+  it("holds the join link's place until it is read, and says when it couldn't be", async () => {
+    state.joinOn = null;
+    state.joinLinks = [];
+    const { unmount } = render(<MembersPage context={context()} />);
+    expect(screen.queryByText("Join link")).toBeNull();
+    expect(screen.queryByText("Couldn't load the join link")).toBeNull();
+    unmount();
+    state.joinFailed = true;
+    render(<MembersPage context={context()} />);
+    expect(screen.getByText("Couldn't load the join link")).toBeInTheDocument();
+    expect(screen.queryByRole("switch", { name: "Join link" })).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(state.refetchLinks).toHaveBeenCalled();
   });
 
   it("copies one link, and that link's own button says how it went (#8554)", async () => {
     state.joinLinks = [
-      {
-        id: "l1",
-        role: "Alumni",
-        extraRoles: [],
-        token: "tok-alumni",
-        status: "pending",
-        expires_at: "2026-12-28T17:00:00Z",
-      },
+      ALUMNI_LINK,
       {
         id: "l2",
         role: "New Member",
         extraRoles: [],
         token: "tok-new",
         status: "pending",
-        expires_at: "2026-12-28T17:00:00Z",
+        expires_at: "2026-12-28T17:00:00",
       },
     ];
     const user = userEvent.setup();
     const write = vi.spyOn(navigator.clipboard, "writeText");
     render(<MembersPage context={context()} />);
-    await user.click(screen.getByRole("button", { name: "Join link" }));
-    const dialog = within(await screen.findByRole("dialog"));
-    const second = dialog.getAllByRole("button", { name: "Copy link" })[1]!;
+    const second = screen.getAllByRole("button", { name: "Copy link" })[1]!;
     await user.click(second);
     expect(write).toHaveBeenCalledWith(
       `${window.location.origin}/join?token=tok-new`,
     );
-    await vi.waitFor(() => expect(second).toHaveTextContent("Copied"));
-    expect(dialog.getAllByRole("button", { name: "Copy link" })).toHaveLength(
+    await vi.waitFor(() => expect(second).toHaveAccessibleName("Copied"));
+    expect(screen.getAllByRole("button", { name: "Copy link" })).toHaveLength(
       1,
     );
 
     write.mockRejectedValueOnce(new Error("refused"));
     await user.click(second);
-    await vi.waitFor(() => expect(second).toHaveTextContent("Couldn't copy"));
+    await vi.waitFor(() =>
+      expect(toast).toHaveBeenCalledWith(
+        expect.objectContaining({ line: "Couldn't copy the link" }),
+      ),
+    );
   });
 
   it("says a join link that couldn't turn on", async () => {
     state.joinOn = false;
+    state.joinLinks = [];
     state.turn.mockRejectedValueOnce(new Error("nope"));
     render(<MembersPage context={context()} />);
-    await userEvent.click(screen.getByRole("button", { name: "Join link" }));
-    const dialog = await screen.findByRole("dialog");
-    await userEvent.click(
-      within(dialog).getByRole("switch", { name: "Join link" }),
-    );
+    expect(screen.queryByText("They join as")).toBeNull();
+    await userEvent.click(screen.getByRole("switch", { name: "Join link" }));
     await vi.waitFor(() =>
       expect(toast).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -367,7 +397,7 @@ describe("Members and invites", () => {
       await userEvent.click(
         screen.getByRole("button", { name: "Members and invites" }),
       );
-      expect(screen.getByText("Invites")).toBeInTheDocument();
+      expect(screen.getByText("Invited")).toBeInTheDocument();
     });
 
     it("opens on its list from the address", () => {

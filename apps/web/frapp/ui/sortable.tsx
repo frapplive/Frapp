@@ -6,11 +6,12 @@ import {
   useId,
   useRef,
   useState,
-  type FormEvent,
   type KeyboardEvent,
   type ReactNode,
   type RefObject,
 } from "react";
+import { settingMark } from "@repo/hooks/settings-search";
+import { useAddLine } from "@repo/hooks/use-add-line";
 import { moreLabel } from "@repo/validation";
 import { cn } from "./cn";
 import { FOCUS_CLASS, REACH_CLASS } from "./focus";
@@ -51,10 +52,19 @@ export interface SortableRow {
   /** Done or put off: grey, and struck through when `struck`. */
   quiet?: boolean;
   struck?: boolean;
+  /** The name of a thing, in a list row's own weight: a stage, not a line of text. */
+  strong?: boolean;
   /** The row's menu, by its "..." and a right click. */
   menu?: readonly MenuEntry[];
   /** At the trailing edge: the one action done most (Suggested's Add). */
   trailing?: ReactNode;
+  /** Stays where it is, with no grip, among rows that move. */
+  fixed?: boolean;
+  /**
+   * The one-place moves its arrow keys make, for a list whose rows move only
+   * among some of the others; without it, all but past the ends.
+   */
+  steps?: { up: boolean; down: boolean };
   /** Ctrl/⌘ `]` on its grip; left out where it can't be nested. Answers what to say. */
   onIndent?: () => string | null;
   /** Ctrl/⌘ `[` on its grip. Answers what to say. */
@@ -95,8 +105,11 @@ export function Sortable({
    * lines up with one beside it that can.
    */
   gripSpace?: boolean;
-  /** A drop: the row at `from` onto `to`'s place. */
-  onMove: (from: number, to: number) => void;
+  /**
+   * A drop: the row at `from` onto `to`'s place. A list that may put it
+   * elsewhere answers what to say; otherwise it says where `to` is.
+   */
+  onMove: (from: number, to: number) => string | void;
   /**
    * The arrow keys, in place of a one-place move: for a list whose rows
    * move in groups (a parent with its sub-items). Answers what to say.
@@ -111,8 +124,7 @@ export function Sortable({
     count: rows.length,
     disabled: waiting || !movable,
     onMove: (from, to) => {
-      setSaid("");
-      onMove(from, to);
+      setSaid(onMove(from, to) ?? "");
     },
   });
   const refocus = useRefocusGrip(group);
@@ -125,9 +137,17 @@ export function Sortable({
     fallback: (event: KeyboardEvent<HTMLElement>) => void,
   ) {
     if (waiting) return;
-    if ((event.key === "ArrowUp" || event.key === "ArrowDown") && onStep) {
+    const way =
+      event.key === "ArrowUp"
+        ? "up"
+        : event.key === "ArrowDown"
+          ? "down"
+          : null;
+    // Nowhere to go: the caret stays on this row's grip.
+    if (way && row.steps && !row.steps[way]) return event.preventDefault();
+    if (way && onStep) {
       event.preventDefault();
-      const words = onStep(index, event.key === "ArrowUp" ? "up" : "down");
+      const words = onStep(index, way);
       if (words) setSaid(words);
       refocus(row.key);
       return;
@@ -172,7 +192,7 @@ export function Sortable({
                 dragging ? HELD_ROW_CLASS : SLIDING_ROW_CLASS,
               )}
             >
-              {movable ? (
+              {movable && !row.fixed ? (
                 <button
                   type="button"
                   {...handle}
@@ -206,12 +226,13 @@ export function Sortable({
                     {row.lead}
                   </div>
                 ) : null}
-                <div className="fr:min-w-0 fr:flex-1">
+                <div className="fr:flex fr:min-w-0 fr:flex-1 fr:flex-col fr:justify-center fr:self-stretch">
                   <div
                     className={cn(
                       "fr:text-body fr:break-words",
                       row.quiet ? "fr:text-text-muted" : "fr:text-text",
                       row.struck && "fr:line-through",
+                      row.strong && "fr:font-semibold",
                     )}
                   >
                     {row.title}
@@ -323,7 +344,7 @@ function useRefocusGrip(
  * "Add an item", 15Five's "Add another talking point"). Enter adds and keeps
  * the caret here for the next one, as a checklist in Notion or Reminders
  * does: no Add button to aim for between rows. A line that isn't taken
- * (`onAdd` answers false) stays in the field.
+ * (`onAdd` answers false, or its save fails) stays in the field.
  */
 export function AddLine({
   label,
@@ -332,6 +353,7 @@ export function AddLine({
   disabled = false,
   autoFocus = false,
   gripSpace = false,
+  setting,
   onAdd,
 }: {
   /** What the field is for, for a screen reader: "Add an agenda item". */
@@ -344,17 +366,20 @@ export function AddLine({
   autoFocus?: boolean;
   /** Line the plus up under the titles of a list with grips. */
   gripSpace?: boolean;
-  onAdd: (text: string) => boolean;
+  /** The Settings entry it draws, as a row's (`settingMark`). */
+  setting?: string;
+  /** Whether it was taken: a promise for one that waits on the save. */
+  onAdd: (text: string) => boolean | Promise<boolean>;
 }) {
   const id = useId();
-  const [value, setValue] = useState("");
-  function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (onAdd(value)) setValue("");
-  }
+  const { value, setValue, submit } = useAddLine(onAdd);
   return (
     <form
-      onSubmit={submit}
+      {...(setting ? settingMark(setting) : null)}
+      onSubmit={(event) => {
+        event.preventDefault();
+        submit();
+      }}
       className={cn(
         "fr:flex fr:min-h-row fr:items-center fr:gap-3 fr:border-t fr:border-line fr:pr-control-inset fr:first:border-t-0",
         gripSpace ? "fr:pl-8" : "fr:pl-control-inset",

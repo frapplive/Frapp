@@ -20,6 +20,7 @@ import {
   FIELD_REST_CLASS,
 } from "./filled-field";
 import { FOCUS_CLASS, REACH_CLASS } from "./focus";
+import { PLATE_FOCUS_CLASSES, useOnPlate } from "./on-plate";
 import { Popover } from "./popover";
 import { S } from "./symbol";
 
@@ -47,6 +48,24 @@ const PILL_LOOK_CLASSES = {
     "fr:border-transparent fr:bg-fill-control fr:text-text fr:hover:bg-fill-control-hover fr:active:bg-fill-control-pressed fr:disabled:hover:bg-fill-control fr:data-[state=open]:bg-fill-control-pressed",
   empty:
     "fr:border-dashed fr:border-control-edge fr:bg-transparent fr:text-text-muted fr:hover:bg-fill-hover fr:active:bg-fill-active fr:disabled:hover:bg-transparent fr:data-[state=open]:bg-fill-active",
+} as const;
+
+/** On a plate the pill is a shade of the card, its words in the card's ink. */
+const PILL_NIGHT_CLASSES = {
+  picked:
+    "fr:border-transparent fr:bg-paper-label-night fr:text-paper-ink-light fr:hover:bg-paper-label-task fr:disabled:hover:bg-paper-label-night fr:data-[state=open]:bg-paper-label-task",
+  empty:
+    "fr:border-dashed fr:border-paper-ink-light-muted fr:bg-transparent fr:text-paper-ink-light fr:hover:bg-paper-label-task fr:disabled:hover:bg-transparent fr:data-[state=open]:bg-paper-label-task",
+} as const;
+const PILL_ON_PLATE_CLASSES = {
+  rest: PILL_NIGHT_CLASSES,
+  night: PILL_NIGHT_CLASSES,
+  day: {
+    picked:
+      "fr:border-transparent fr:bg-paper-label fr:text-paper-ink fr:data-[state=open]:border-paper-ink",
+    empty:
+      "fr:border-dashed fr:border-paper-ink fr:bg-transparent fr:text-paper-ink fr:data-[state=open]:bg-paper-label",
+  },
 } as const;
 
 const PILL_SIZE_CLASSES = {
@@ -85,6 +104,8 @@ export function PickerPill({
   ...props
 }: PickerPillProps) {
   const field = useFieldControl();
+  const plate = useOnPlate();
+  const lookClasses = plate ? PILL_ON_PLATE_CLASSES[plate] : PILL_LOOK_CLASSES;
   const empty = shown === null || shown === "";
   const words = empty ? placeholder : shown;
   const pillId = id ?? field?.id;
@@ -102,8 +123,8 @@ export function PickerPill({
       className={cn(
         PILL_CLASS,
         PILL_SIZE_CLASSES[size],
-        empty ? PILL_LOOK_CLASSES.empty : PILL_LOOK_CLASSES.picked,
-        FOCUS_CLASS,
+        empty ? lookClasses.empty : lookClasses.picked,
+        plate ? PLATE_FOCUS_CLASSES[plate] : FOCUS_CLASS,
         REACH_CLASS,
         className,
       )}
@@ -118,7 +139,10 @@ export function PickerPill({
       </span>
       <S.expand
         aria-hidden="true"
-        className="fr:size-icon-small fr:shrink-0 fr:text-text-muted"
+        className={cn(
+          "fr:size-icon-small fr:shrink-0",
+          !plate && "fr:text-text-muted",
+        )}
       />
     </button>
   );

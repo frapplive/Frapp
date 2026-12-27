@@ -27,7 +27,7 @@ import { RowValue } from "./notifications-page";
  * opens the type's form; New type adds one; the form's Delete asks first; a
  * role that can't change them reads them as facts. Each kind hands it a
  * small model: its list and gate, its words, its form, and what its rows
- * and form add (a colour dot, a describe line, more fields).
+ * and form add (a ticket, a describe line, more fields).
  *
  * The phone's is `apps/mobile/frapp/settings/types-list.tsx`. The words the
  * kinds share are `@repo/hooks`' `types-list-words.ts`.
@@ -126,16 +126,13 @@ export function TypesListView<T extends ListedType>({
   settings,
   words,
   useForm,
-  line,
   lead,
   meta,
 }: {
   settings: TypesListSettings<T>;
   words: TypesListWords;
   useForm: UseTypeForm<T>;
-  /** A line above the list. */
-  line?: string;
-  /** A row's lead (Event types' colour dot). */
+  /** A row's lead (Event types' ticket). */
   lead?: (type: T) => ReactNode;
   /** A row's meta line (what an Event type sets). */
   meta?: (type: T) => ReactNode;
@@ -167,9 +164,6 @@ export function TypesListView<T extends ListedType>({
 
   return (
     <div className="fr:flex fr:flex-col fr:gap-3">
-      {line ? (
-        <p className="fr:m-0 fr:px-1 fr:text-meta fr:text-text-muted">{line}</p>
-      ) : null}
       {canManage ? (
         types.length === 0 ? null : (
           <div>

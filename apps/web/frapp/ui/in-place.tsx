@@ -57,6 +57,12 @@ const EDIT_ON_CLASSES = {
   end: "fr:bg-paper-label",
   ticket: "fr:bg-paper-label-night",
 } as const satisfies Record<InPlaceOn, string>;
+/** For words that are always a field: the fill for a hover, and both while typing. */
+const FIELD_ON_CLASSES = {
+  end: "fr:hover:bg-paper-label fr:focus-within:bg-paper-label fr:focus-within:ring-paper-ink-muted",
+  ticket:
+    "fr:hover:bg-paper-label-night fr:focus-within:bg-paper-label-night fr:focus-within:ring-paper-ink-light",
+} as const satisfies Record<InPlaceOn, string>;
 const RING_CLASSES = {
   end: "fr:ring-paper-ink-muted",
   ticket: "fr:ring-paper-ink-light",
@@ -83,6 +89,30 @@ const WORDS_CLASS = "fr:min-w-0 fr:shrink";
 /** The box hangs out past its words, so they stay in line with the ticket's. */
 function Hung({ children }: { children: ReactNode }) {
   return <div className="fr:-mx-2 fr:-my-1">{children}</div>;
+}
+
+/**
+ * The same box round words that are always a field, as a settings page's
+ * are: they read as themselves until pointed at or typed in.
+ */
+export function InPlaceField({
+  on,
+  children,
+}: {
+  on: InPlaceOn;
+  children: ReactNode;
+}) {
+  return (
+    <span
+      className={cn(
+        BOX_CLASS,
+        "fr:-mx-2 fr:-my-1 fr:min-w-0 fr:flex-1 fr:cursor-text fr:ring-transparent fr:transition-colors",
+        FIELD_ON_CLASSES[on],
+      )}
+    >
+      {children}
+    </span>
+  );
 }
 
 /** The pencil at a line's end, on the first of its words by a zero-width space. */

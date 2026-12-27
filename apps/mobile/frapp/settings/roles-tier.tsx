@@ -12,24 +12,20 @@ import { useTierView } from "@repo/hooks/use-tier-view";
 import { ROLE_TIER_NAME_MAX_LENGTH } from "@repo/validation";
 import { settingsPageRoute } from "../shell/places";
 import { useShellNav } from "../shell/use-shell-nav";
-import { color } from "@repo/theme/phone";
 import { Header } from "../ui/header";
 import { Group, Row } from "../ui/row";
 import { Screen } from "../ui/screen";
 import { Switch } from "../ui/switch";
-import { Symbol } from "../ui/symbol";
 import {
   ConfirmDelete,
   PermissionSwitches,
   RoleRow,
-  RowValue,
   ScreenFallback,
   failed,
   menuEntries,
   rolesStyles,
   useOffline,
 } from "./roles-parts";
-import { ReadOnlyLine } from "./chapter-profile-field";
 import { SavedField } from "./saved-field";
 
 /**
@@ -76,7 +72,6 @@ function TierBody({ data, tier }: { data: RolesPageData; tier: TierRow }) {
       header={<Header title={tier.name} more={menuEntries(view.menu)} />}
     >
       <View style={rolesStyles.groups}>
-        {view.lockedReason ? <ReadOnlyLine why={view.lockedReason} /> : null}
         <SavedField
           label={ROLES_PAGE_WORDS.name}
           value={tier.name}
@@ -108,18 +103,8 @@ function TierBody({ data, tier }: { data: RolesPageData; tier: TierRow }) {
                 ? () => view.setRolesOpen(!rolesOpen)
                 : undefined
             }
-            trailing={
-              <>
-                <RowValue>{tierRoles.length}</RowValue>
-                {tierRoles.length > 0 ? (
-                  <Symbol
-                    name={rolesOpen ? "expand" : "open"}
-                    size="small"
-                    tint={color.textFaint}
-                  />
-                ) : null}
-              </>
-            }
+            value={String(tierRoles.length)}
+            unfolded={rolesOpen}
           />
           {rolesOpen
             ? tierRoles.map((role) => (

@@ -2,12 +2,12 @@
 
 import { failureLine } from "@repo/hooks/error-copy";
 import { useState } from "react";
-import { settingsPageById, useCurrentUser } from "@repo/hooks";
+import { settingsPageById } from "@repo/hooks";
 import { settingMark } from "@repo/hooks/settings-search";
 import {
   DEVICES_PAGE_WORDS,
   deviceKind,
-  deviceLine,
+  devicesByDay,
   hasOtherDevices,
   useSignOutDevice,
   useSignOutOtherDevices,
@@ -18,13 +18,18 @@ import {
 import { CONTROL_WORDS } from "@repo/validation";
 import { Button } from "../ui/button";
 import { Dialog } from "../ui/dialog";
-import { Face } from "../ui/face";
 import { Group, Row } from "../ui/row";
-import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
+import { SectionHeader } from "../ui/section-header";
+import {
+  EmptyLine,
+  ErrorCard,
+  Skeleton,
+  SkeletonHeading,
+  SkeletonRow,
+} from "../ui/states";
 import { S } from "../ui/symbol";
 import { errorToast, toast } from "../ui/toast";
-
-type Me = { display_name?: string | null; avatar_url?: string | null };
+import { RowValue } from "./notifications-page";
 
 /** Each kind of device's symbol: a phone, a laptop, a globe (`N-PhoneStates`). */
 const KIND_SYMBOL = {
@@ -34,13 +39,12 @@ const KIND_SYMBOL = {
 } as const satisfies Record<DeviceKind, unknown>;
 
 /**
- * Settings › Signed-in devices (Cutover 4.6, #6564; `N-PhoneStates`' last
- * frame): where a lost phone gets signed out. Your room heads the page with
- * how many devices it is open on, then one row per device, the one in your
- * hand first with "Here" and no way to sign itself out, the others each
- * with when it was last used and a plain Sign out. No red: signing a device
- * out loses nothing but a sign-in. "Sign out everywhere else" asks first,
- * and is there only while another device is.
+ * Settings › Signed-in devices (Cutover 4.6, #6564): where a lost phone gets
+ * signed out. This browser on its own, with no way to sign itself out; then
+ * the others under the day each was last used, each with a plain Sign out. No
+ * red: signing a device out loses nothing but a sign-in. "Sign out everywhere
+ * else" is at the foot of them, asks first, and is there only while
+ * another device is.
  *
  * No place is shown, only when (location is Paul's call, not made yet).
  * The phone's page is `apps/mobile/frapp/settings/devices-screen.tsx`.
@@ -56,12 +60,15 @@ export function DevicesPage() {
       <Skeleton label={settingsPageById("devices").title}>
         <div className="fr:flex fr:flex-col fr:gap-6">
           <Group>
-            <SkeletonRow lead="person" />
+            <SkeletonRow lead="none" size="compact" />
           </Group>
-          <Group>
-            <SkeletonRow lead="thing" />
-            <SkeletonRow lead="thing" />
-          </Group>
+          <div className="fr:flex fr:flex-col fr:gap-1">
+            <SkeletonHeading />
+            <Group>
+              <SkeletonRow lead="none" size="compact" />
+              <SkeletonRow lead="none" size="compact" />
+            </Group>
+          </div>
         </div>
       </Skeleton>
     );
@@ -78,6 +85,7 @@ export function DevicesPage() {
   }
 
   const list = devices.data;
+  const { here, days } = devicesByDay(list);
   const signOutOne = (device: SignedInDevice) =>
     signOut.mutate(device.session_id, {
       // The hook has put the row back; say why, plainly.
@@ -107,44 +115,32 @@ export function DevicesPage() {
   };
 
   return (
-    <div className="fr:flex fr:flex-col fr:gap-6">
-      <RoomTile count={list.length} />
+    <div
+      {...settingMark("signed-in-devices")}
+      className="fr:flex fr:flex-col fr:gap-6"
+    >
       {list.length === 0 ? (
         <EmptyLine>{DEVICES_PAGE_WORDS.none}</EmptyLine>
-      ) : (
-        <Group {...settingMark("signed-in-devices")}>
-          {list.map((device) => {
-            const Glyph = KIND_SYMBOL[deviceKind(device)];
-            return (
-              <Row
-                key={device.session_id}
-                lead={
-                  <span className="fr:grid fr:size-face-medium fr:shrink-0 fr:place-items-center fr:rounded-tile fr:bg-fill-active fr:text-text">
-                    <Glyph aria-hidden="true" className="fr:size-icon" />
-                  </span>
-                }
-                title={device.label}
-                meta={deviceLine(device)}
-                trailing={
-                  device.current ? (
-                    <span className="fr:text-meta fr:text-accent-text">
-                      {DEVICES_PAGE_WORDS.here}
-                    </span>
-                  ) : (
-                    <Button
-                      size="small"
-                      aria-label={DEVICES_PAGE_WORDS.signOutLabel(device.label)}
-                      onClick={() => signOutOne(device)}
-                    >
-                      {DEVICES_PAGE_WORDS.signOut}
-                    </Button>
-                  )
-                }
-              />
-            );
-          })}
+      ) : null}
+      {here ? (
+        <Group>
+          <DeviceRow device={here} />
         </Group>
-      )}
+      ) : null}
+      {days.map((day) => (
+        <section key={day.title} className="fr:flex fr:flex-col fr:gap-1">
+          <SectionHeader title={day.title} count={day.devices.length} />
+          <Group>
+            {day.devices.map((device) => (
+              <DeviceRow
+                key={device.session_id}
+                device={device}
+                onSignOut={() => signOutOne(device)}
+              />
+            ))}
+          </Group>
+        </section>
+      ))}
       {hasOtherDevices(list) ? (
         <div className="fr:flex fr:justify-center">
           <Button
@@ -176,23 +172,35 @@ export function DevicesPage() {
   );
 }
 
-/** Your room, lit, with your face in it: whose devices these are, and how many. */
-function RoomTile({ count }: { count: number }) {
-  const me = useCurrentUser().data as Me | undefined;
-  const name = me?.display_name ?? null;
+/** A device, and how to sign it out unless it is the one in your hand. */
+function DeviceRow({
+  device,
+  onSignOut,
+}: {
+  device: SignedInDevice;
+  onSignOut?: () => void;
+}) {
+  const kind = deviceKind(device);
+  const Glyph = KIND_SYMBOL[kind];
   return (
-    <div className="fr:flex fr:items-center fr:gap-3.5 fr:rounded-group fr:border fr:border-line fr:bg-raised fr:p-3.5">
-      <span className="fr:grid fr:shrink-0 fr:place-items-center fr:rounded-group fr:border fr:border-accent-primary fr:bg-radial fr:from-house-lit-core fr:to-house-lit fr:p-2">
-        <Face name={name} src={me?.avatar_url} size="large" />
-      </span>
-      <span className="fr:flex fr:min-w-0 fr:flex-col fr:gap-0.5">
-        <span className="fr:truncate fr:text-body fr:font-semibold fr:text-text">
-          {name}
-        </span>
-        <span className="fr:text-meta fr:text-text-muted">
-          {DEVICES_PAGE_WORDS.openOn(count)}
-        </span>
-      </span>
-    </div>
+    <Row
+      size="compact"
+      lead={<Glyph aria-hidden="true" className="fr:size-icon" />}
+      title={onSignOut ? device.label : DEVICES_PAGE_WORDS.thisDevice[kind]}
+      trailing={
+        onSignOut ? (
+          <Button
+            size="small"
+            variant="plain"
+            aria-label={DEVICES_PAGE_WORDS.signOutLabel(device.label)}
+            onClick={onSignOut}
+          >
+            {DEVICES_PAGE_WORDS.signOut}
+          </Button>
+        ) : (
+          <RowValue>{device.label}</RowValue>
+        )
+      }
+    />
   );
 }

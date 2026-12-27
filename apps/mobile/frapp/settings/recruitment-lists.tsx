@@ -1,12 +1,13 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { StyleSheet, View } from "react-native";
 import { featurePage } from "@repo/hooks/settings-feature-page";
 import {
+  NEW_STAGE_AFTER,
   stageListEdits,
   renameStageLabel,
-  stageRow,
+  stagePlaces,
+  stageRows,
   tagMenuEntries,
-  typedAdder,
   useStageRename,
   useTagEditing,
   type NameEditorProps,
@@ -19,22 +20,21 @@ import {
 import {
   CONTROL_WORDS,
   OFFLINE_WORD,
-  RUSH_STAGE_CATEGORIES,
-  RUSH_STAGE_CATEGORY_LABELS,
   RUSH_STAGE_LABEL_MAX,
   RUSH_TAG_LABEL_MAX,
   type RushStageCategory,
 } from "@repo/validation";
 import { useConnection } from "@/lib/connection/use-connection";
 import { space } from "@repo/theme/phone";
+import { KindBar } from "@repo/ui/phone/kind-mark";
 import { Button, IconButton } from "../ui/button";
 import { Dialog } from "../ui/dialog";
 import { EmptyPlace } from "../ui/empty-place";
 import { Field, TextField } from "../ui/field";
 import { Header } from "../ui/header";
+import { Picker } from "../ui/picker";
 import { Group, Row, GroupNote } from "../ui/row";
 import { Screen } from "../ui/screen";
-import { SectionHeader } from "../ui/section-header";
 import { Sheet } from "../ui/sheet";
 import { AddLine, Sortable } from "../ui/sortable";
 import { ErrorCard } from "../ui/states";
@@ -58,21 +58,33 @@ const tell = tellAs("recruitment-lists: line");
 export function StagesScreen() {
   const { isOffline } = useConnection();
   const stages = useRecruitmentStages({ tell });
-  const edits = stageListEdits(stages.drafts, stages.change);
+  const edits = stageListEdits(stages.drafts, stages.change, tell);
   const { setRenaming, nameEditor } = useStageRename(edits.replace);
+  const [adding, setAdding] = useState(false);
+  const loaded = !stages.pipeline.isPending && !stages.pipeline.isError;
   const manage = stages.access.manage && !isOffline;
-  const category = (key: RushStageCategory) => {
-    const own = edits.inCategory(key);
-    const label = RUSH_STAGE_CATEGORY_LABELS[key];
-    return (
-      <View key={key}>
-        <SectionHeader title={label} />
+  const rows = stageRows(stages.drafts);
+
+  let body = null;
+  if (stages.pipeline.isError) {
+    body = (
+      <ErrorCard
+        title={WORDS.stages.loadFailed}
+        error={stages.pipeline.error}
+        onRetry={() => void stages.pipeline.refetch()}
+      />
+    );
+  } else if (loaded) {
+    body = (
+      <View style={styles.stack}>
+        {stages.access.manage ? null : <ReadOnlyLine why={WORDS.cantChange} />}
         <Sortable
-          label={WORDS.stagesLabel(label)}
-          movable={manage && own.length > 1}
-          onMove={(from, to) => edits.move(key, from, to)}
-          rows={own.map((draft) => ({
-            ...stageRow(draft),
+          label={WORDS.stages.title}
+          movable={manage && rows.some(({ row }) => !row.fixed)}
+          onMove={edits.move}
+          rows={rows.map(({ draft, colour, row }) => ({
+            ...row,
+            lead: <KindBar color={colour} />,
             trailing: manage ? (
               <View style={styles.stageTools}>
                 <IconButton
@@ -93,38 +105,7 @@ export function StagesScreen() {
               </View>
             ) : undefined,
           }))}
-        >
-          {manage ? (
-            <AddLine
-              label={WORDS.stages.newStage(label)}
-              placeholder={WORDS.stages.newStage(label)}
-              maxLength={RUSH_STAGE_LABEL_MAX}
-              ruled={own.length > 0}
-              onAdd={(typed) => edits.add(key, typed)}
-            />
-          ) : null}
-        </Sortable>
-      </View>
-    );
-  };
-
-  let body = null;
-  if (stages.pipeline.isError) {
-    body = (
-      <ErrorCard
-        title={WORDS.stages.loadFailed}
-        error={stages.pipeline.error}
-        onRetry={() => void stages.pipeline.refetch()}
-      />
-    );
-  } else if (!stages.pipeline.isPending) {
-    body = (
-      <View style={styles.stack}>
-        {stages.access.manage ? null : <ReadOnlyLine why={WORDS.cantChange} />}
-        <GroupNote>
-          {stages.access.manage ? WORDS.stages.editHint : WORDS.stages.hint}
-        </GroupNote>
-        {RUSH_STAGE_CATEGORIES.map(category)}
+        />
         {stages.problem ? (
           <GroupNote tone="bad" alert>
             {stages.problem}
@@ -135,13 +116,71 @@ export function StagesScreen() {
   }
   return (
     <Screen
-      bar={{ backTo: RECRUITMENT_TITLE }}
-
+      bar={{
+        backTo: RECRUITMENT_TITLE,
+        main:
+          loaded && stages.access.manage
+            ? {
+                label: WORDS.stages.newStage,
+                symbol: "plus",
+                unmet: isOffline ? OFFLINE_WORD : null,
+                onPress: () => setAdding(true),
+              }
+            : undefined,
+      }}
       header={<Header title={WORDS.stages.title} />}
     >
       {body}
       <NameSheet {...nameEditor} />
+      {adding ? (
+        <NewStage
+          places={stagePlaces(stages.drafts)}
+          onClose={() => setAdding(false)}
+          onAdd={edits.add}
+        />
+      ) : null}
     </Screen>
+  );
+}
+
+/** A new stage: its name, and the one it goes after. */
+function NewStage({
+  places,
+  onClose,
+  onAdd,
+}: {
+  places: ReturnType<typeof stagePlaces>;
+  onClose: () => void;
+  onAdd: (category: RushStageCategory, name: string) => void;
+}) {
+  const [after, setAfter] = useState(NEW_STAGE_AFTER);
+  return (
+    <NameForm
+      title={WORDS.stages.newStage}
+      value=""
+      maxLength={RUSH_STAGE_LABEL_MAX}
+      onClose={onClose}
+      onSave={(name) => {
+        onAdd(after, name);
+        onClose();
+      }}
+    >
+      <Group>
+        <Row
+          size="base"
+          title={WORDS.stages.goesAfter}
+          trailing={
+            <Picker<RushStageCategory>
+              size="small"
+              label={WORDS.stages.goesAfter}
+              value={after}
+              options={places}
+              onChange={setAfter}
+            />
+          }
+        />
+      </Group>
+    </NameForm>
   );
 }
 
@@ -168,7 +207,6 @@ export function TagsScreen() {
     body = (
       <View style={styles.stack}>
         {manage ? null : <ReadOnlyLine why={WORDS.cantChange} />}
-        <GroupNote>{WORDS.tags.hint}</GroupNote>
         {none ? (
           <Group>
             <EmptyPlace
@@ -206,8 +244,8 @@ export function TagsScreen() {
                 placeholder={WORDS.tags.add}
                 maxLength={RUSH_TAG_LABEL_MAX}
                 disabled={isOffline}
-                ruled={tags.tags.length > 0}
-                onAdd={typedAdder(tags.add)}
+                ruled={false}
+                onAdd={tags.add}
               />
             ) : null}
           </Group>
@@ -219,7 +257,6 @@ export function TagsScreen() {
   return (
     <Screen
       bar={{ backTo: RECRUITMENT_TITLE }}
-
       header={<Header title={WORDS.tags.title} />}
     >
       {body}
@@ -265,7 +302,11 @@ function NameForm({
   maxLength,
   onClose,
   onSave,
-}: Omit<NameEditorProps, "open">) {
+  children,
+}: Omit<NameEditorProps, "open"> & {
+  /** What else there is to say of it, under its name. */
+  children?: ReactNode;
+}) {
   const [name, setName] = useState(value);
   const trimmed = name.trim();
   const save = () => {
@@ -284,21 +325,30 @@ function NameForm({
         onPress: save,
       }}
     >
-      <Field label={WORDS.name}>
-        <TextField
-          autoFocus
-          value={name}
-          maxLength={maxLength}
-          onChangeText={setName}
-          onSubmitEditing={save}
-          returnKeyType="done"
-        />
-      </Field>
+      <View style={styles.stack}>
+        <Field label={WORDS.name}>
+          <TextField
+            autoFocus
+            value={name}
+            maxLength={maxLength}
+            onChangeText={setName}
+            onSubmitEditing={save}
+            returnKeyType="done"
+          />
+        </Field>
+        {children}
+      </View>
     </Sheet>
   );
 }
 
 const styles = StyleSheet.create({
   stack: { gap: space[4] },
-  stageTools: { flexDirection: "row", alignItems: "center", gap: space[2] },
+  stageTools: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: space[2],
+    // With the list's own, the inset a row's switch has everywhere.
+    paddingRight: space[2.5],
+  },
 });

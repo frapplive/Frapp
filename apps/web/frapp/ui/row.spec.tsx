@@ -2,7 +2,7 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
-import { Group, RadioGroup, RadioRow, Row } from "./row";
+import { Group, RadioGroup, RadioPicture, RadioRow, Row } from "./row";
 
 type Which = "this" | "upcoming";
 
@@ -265,5 +265,44 @@ describe("Row's wrap", () => {
     expect(
       screen.getByRole("link", { name: "Short name" }).className,
     ).toContain("truncate");
+  });
+});
+
+describe("RadioGroup of pictures", () => {
+  const Density = ({ onChange }: { onChange: (value: string) => void }) => (
+    <RadioGroup label="Density" value="soft" onChange={onChange} pictures>
+      <RadioPicture value="soft" title="Comfortable" picture={<i />} />
+      <RadioPicture value="crisp" title="Compact" picture={<i />} />
+    </RadioGroup>
+  );
+
+  it("is one named group, each choice read by its name, with one Tab stop", () => {
+    render(<Density onChange={vi.fn()} />);
+    const group = screen.getByRole("radiogroup", { name: "Density" });
+    expect(
+      within(group)
+        .getAllByRole("radio")
+        .map((radio) => [
+          radio.textContent,
+          radio.getAttribute("aria-checked"),
+          radio.tabIndex,
+        ]),
+    ).toEqual([
+      ["Comfortable", "true", 0],
+      ["Compact", "false", -1],
+    ]);
+  });
+
+  it("picks on a press or an arrow, and not the one already picked", async () => {
+    const onChange = vi.fn();
+    render(<Density onChange={onChange} />);
+    await userEvent.click(screen.getByRole("radio", { name: "Comfortable" }));
+    expect(onChange).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole("radio", { name: "Compact" }));
+    expect(onChange).toHaveBeenLastCalledWith("crisp");
+    screen.getByRole("radio", { name: "Comfortable" }).focus();
+    await userEvent.keyboard("{ArrowRight}");
+    expect(onChange).toHaveBeenCalledTimes(2);
+    expect(screen.getByRole("radio", { name: "Compact" })).toHaveFocus();
   });
 });

@@ -42,14 +42,12 @@ export const CHAPTER_PROFILE_WORDS = {
   name: "Name",
   university: "University",
   donationLink: "Donation link",
-  donationPlaceholder: "https://give.youruniversity.edu",
+  addDonationLink: "Add a link",
   /** The quiet mark a field shows once what was typed is stored. */
   saved: "Saved",
-  look: "Look",
   mark: "Chapter mark",
   accent: "Accent color",
   background: "Chat background",
-  about: "About the chapter",
   identity: "Identity and founding",
   /** The page the school, its councils and the type share. */
   type: "School and council",
@@ -79,10 +77,9 @@ export const CHAPTER_PROFILE_WORDS = {
   foundedYearPlaceholder: "e.g. 1901",
   organization: "Your organization",
   moreColors: "More colors",
-  colors: "Colors",
   customColor: "Custom color",
-  /** A reader's fact: the chapter's color by its swatch name, or its hex. */
-  accentColor: "Color",
+  /** The chapter's color on its plate, and what picks another. */
+  color: "Color",
   customColorProblem: "Enter a color as #RRGGBB.",
   photo: "Photo",
   replacePhoto: "Replace photo",
@@ -100,12 +97,12 @@ export const CHAPTER_PROFILE_WORDS = {
 } as const;
 
 /**
- * The pages the rows open, in the page's order, then the one only Needs you
+ * The pages this one opens, in its order, then the one only Needs you
  * opens: the matching School and council draws last, on its own (#8921).
+ * The color has none: it is picked on its plate (`?view=accent` opens that).
  */
 export type ChapterProfileView =
   | "mark"
-  | "accent"
   | "background"
   | "identity"
   | "type"
@@ -117,13 +114,16 @@ export const CHAPTER_PROFILE_VIEW_TITLES: Readonly<
   Record<ChapterProfileView, string>
 > = {
   mark: CHAPTER_PROFILE_WORDS.mark,
-  accent: CHAPTER_PROFILE_WORDS.accent,
   background: CHAPTER_PROFILE_WORDS.background,
   identity: CHAPTER_PROFILE_WORDS.identity,
   type: CHAPTER_PROFILE_WORDS.type,
   vocabulary: CHAPTER_PROFILE_WORDS.vocabulary,
   "council-officers": COUNCIL_OFFICERS_WORDS.matchPage,
 };
+
+/** An address that opens the page with its colors to pick from. */
+export const opensColor = (view: string | null | undefined) =>
+  view === "accent";
 
 /** Whether an address's `?view=` names one of this page's own pages. */
 export function chapterProfileView(
@@ -181,8 +181,13 @@ export function storedChapterAccent(
   );
 }
 
+/** The chapter's own color as stored, for a plate cut from it. */
+export function useChapterColor(): string {
+  return storedChapterAccent(useCurrentChapter().data);
+}
+
 /**
- * The Accent color row's value: the swatch's name when the accent is one
+ * What the color is called: the swatch's name when the accent is one
  * of the swatches the picker offers ("Crimson", the organization's
  * "Royal Purple"), else the color as stored.
  */

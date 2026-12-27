@@ -21,7 +21,6 @@ import {
   failed,
   menuEntries,
 } from "./roles-parts";
-import { ReadOnlyLine } from "./chapter-profile-field";
 import { SavedField } from "./saved-field";
 
 /**
@@ -31,8 +30,7 @@ import { SavedField } from "./saved-field";
  * at once; a role set apart from its tier keeps that difference (the API
  * rewrites each role "with its own overrides applied"). Move up, Move down
  * and Delete sit in the ⋯; Delete waits until the tier is empty, as the API
- * does. Each role in Roles in this tier has its own ⋯, the page's
- * (`RoleRow`).
+ * does.
  *
  * Reads take `members:view` (`GET /v1/roles`, `GET /v1/role-tiers`); every
  * write here takes `roles:manage` and the rank rules, so a viewer without
@@ -111,7 +109,6 @@ function TierBody({
   return (
     <div className="fr:flex fr:flex-col fr:gap-5">
       {head(tier.name, menuEntries(view.menu))}
-      {view.lockedReason ? <ReadOnlyLine why={view.lockedReason} /> : null}
       <SavedField
         label={ROLES_PAGE_WORDS.name}
         value={tier.name}

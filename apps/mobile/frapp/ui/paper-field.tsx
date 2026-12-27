@@ -24,7 +24,7 @@ export function PaperField({
   ...rest
 }: {
   at: { testID: string; style?: unknown };
-  /** An event's bright end, a task's dark card, or the page itself. */
+  /** An event's bright end, its dark rest, a task's card, or the page itself. */
   on?: keyof typeof PEN;
   role: TypeRoleName;
   /** Return starts a new line; else it closes the keyboard. */
@@ -34,8 +34,11 @@ export function PaperField({
   label: string;
 } & Pick<
   TextInputProps,
+  | "autoCapitalize"
+  | "autoComplete"
   | "autoFocus"
   | "editable"
+  | "keyboardType"
   | "maxLength"
   | "onBlur"
   | "onSubmitEditing"
@@ -70,6 +73,7 @@ export function PaperField({
 /** The ink on each, and the quieter one of what isn't typed yet. */
 const PEN = {
   end: { ink: paper.ink, quiet: paper.inkMuted },
+  ticket: { ink: paper.inkLight, quiet: paper.inkLight },
   task: { ink: paper.inkLight, quiet: paper.inkLightMuted },
   page: { ink: color.text, quiet: color.textMuted },
 } as const;

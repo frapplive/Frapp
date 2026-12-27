@@ -1,11 +1,11 @@
 import { failureLine } from "@repo/hooks/error-copy";
 import { useState } from "react";
-import { StyleSheet, Text, View } from "react-native";
-import { settingsPageById, settingTestId, useCurrentUser } from "@repo/hooks";
+import { StyleSheet, View } from "react-native";
+import { settingsPageById, settingTestId } from "@repo/hooks";
 import {
   DEVICES_PAGE_WORDS,
   deviceKind,
-  deviceLine,
+  devicesByDay,
   hasOtherDevices,
   useSignOutDevice,
   useSignOutOtherDevices,
@@ -15,20 +15,23 @@ import {
 } from "@repo/hooks/signed-in-devices";
 import { CONTROL_WORDS } from "@repo/validation";
 import type { SymbolName } from "@repo/theme/symbols";
-import { color, radius, size, space, text } from "@repo/theme/phone";
+import { space } from "@repo/theme/phone";
 import { Button } from "../ui/button";
 import { Dialog } from "../ui/dialog";
-import { Face } from "../ui/face";
 import { Header } from "../ui/header";
-import { useAccent } from "../ui/provider";
 import { Group, Row } from "../ui/row";
 import { Screen } from "../ui/screen";
-import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
+import { SectionHeader } from "../ui/section-header";
+import {
+  EmptyLine,
+  ErrorCard,
+  Skeleton,
+  SkeletonHeading,
+  SkeletonRow,
+} from "../ui/states";
 import { Symbol } from "../ui/symbol";
 import { errorToast, toast } from "../ui/toast";
 import { SETTINGS_LIST_TITLES } from "./settings-list";
-
-type Me = { display_name?: string | null; avatar_url?: string | null };
 
 /** Each kind of device's symbol: a phone, a laptop, a globe (`N-PhoneStates`). */
 const KIND_SYMBOL: Readonly<Record<DeviceKind, SymbolName>> = {
@@ -38,14 +41,13 @@ const KIND_SYMBOL: Readonly<Record<DeviceKind, SymbolName>> = {
 };
 
 /**
- * Settings › Signed-in devices on the phone (Cutover 4.6, #6564;
- * `N-PhoneStates`' last frame), the same rows in the same order and words
- * as web's page (`apps/web/frapp/settings/devices-page.tsx`): your room
- * heads it with how many devices it is open on; then one row per device,
- * this phone first with "Here" and no way to sign itself out, the others
- * with when each was last used and a plain Sign out; then "Sign out
- * everywhere else", which asks first and is there only while another
- * device is. No place is shown, only when.
+ * Settings › Signed-in devices on the phone (Cutover 4.6, #6564), the same
+ * rows in the same order and words as web's page
+ * (`apps/web/frapp/settings/devices-page.tsx`): this phone on its own, with no
+ * way to sign itself out; then the others under the day each was last used,
+ * each with a plain Sign out; and at the foot "Sign out everywhere else",
+ * which asks first and is there only while another device is. No place is
+ * shown, only when.
  *
  * It decides nothing by the viewer's grants, so it waits only on its own
  * read, holding its shape until then.
@@ -54,7 +56,6 @@ export function DevicesScreen() {
   const devices = useSignedInDevices();
   const signOut = useSignOutDevice();
   const signOutOthers = useSignOutOtherDevices();
-  const accent = useAccent();
   const [asking, setAsking] = useState(false);
   const title = settingsPageById("devices").title;
 
@@ -87,11 +88,25 @@ export function DevicesScreen() {
   };
 
   const list = devices.data;
+  const { here, days } = devicesByDay(list ?? []);
   return (
     <Screen
       bar={{ backTo: SETTINGS_LIST_TITLES.personal }}
-
       refreshable
+      foot={
+        hasOtherDevices(list) ? (
+          <View
+            style={styles.everywhere}
+            testID={settingTestId("sign-out-everywhere")}
+          >
+            <Button
+              label={DEVICES_PAGE_WORDS.everywhereElse}
+              pending={signOutOthers.isPending}
+              onPress={() => setAsking(true)}
+            />
+          </View>
+        ) : undefined
+      }
       header={<Header title={title} />}
     >
       {list === undefined ? (
@@ -106,65 +121,42 @@ export function DevicesScreen() {
           <Skeleton label={title}>
             <View style={styles.groups}>
               <Group>
-                <SkeletonRow lead="person" />
+                <SkeletonRow lead="none" size="compact" />
               </Group>
-              <Group>
-                <SkeletonRow lead="thing" size="base" />
-                <SkeletonRow lead="thing" size="base" />
-              </Group>
+              <View>
+                <SkeletonHeading over="section" />
+                <Group>
+                  <SkeletonRow lead="none" size="compact" />
+                  <SkeletonRow lead="none" size="compact" />
+                </Group>
+              </View>
             </View>
           </Skeleton>
         )
       ) : (
-        <View style={styles.groups}>
-          <RoomTile count={list.length} />
+        <View style={styles.groups} testID={settingTestId("signed-in-devices")}>
           {list.length === 0 ? (
             <EmptyLine line={DEVICES_PAGE_WORDS.none} />
-          ) : (
-            <Group setting="signed-in-devices">
-              {list.map((device) => (
-                <Row
-                  key={device.session_id}
-                  size="base"
-                  lead={
-                    <View style={styles.kind}>
-                      <Symbol name={KIND_SYMBOL[deviceKind(device)]} />
-                    </View>
-                  }
-                  title={device.label}
-                  meta={deviceLine(device)}
-                  trailing={
-                    device.current ? (
-                      <Text style={[styles.here, { color: accent.text }]}>
-                        {DEVICES_PAGE_WORDS.here}
-                      </Text>
-                    ) : (
-                      <Button
-                        size="small"
-                        label={DEVICES_PAGE_WORDS.signOut}
-                        accessibilityLabel={DEVICES_PAGE_WORDS.signOutLabel(
-                          device.label,
-                        )}
-                        onPress={() => signOutOne(device)}
-                      />
-                    )
-                  }
-                />
-              ))}
-            </Group>
-          )}
-          {hasOtherDevices(list) ? (
-            <View
-              style={styles.everywhere}
-              testID={settingTestId("sign-out-everywhere")}
-            >
-              <Button
-                label={DEVICES_PAGE_WORDS.everywhereElse}
-                pending={signOutOthers.isPending}
-                onPress={() => setAsking(true)}
-              />
-            </View>
           ) : null}
+          {here ? (
+            <Group>
+              <DeviceRow device={here} />
+            </Group>
+          ) : null}
+          {days.map((day) => (
+            <View key={day.title}>
+              <SectionHeader title={day.title} count={day.devices.length} />
+              <Group>
+                {day.devices.map((device) => (
+                  <DeviceRow
+                    key={device.session_id}
+                    device={device}
+                    onSignOut={() => signOutOne(device)}
+                  />
+                ))}
+              </Group>
+            </View>
+          ))}
         </View>
       )}
       <Dialog
@@ -190,56 +182,37 @@ export function DevicesScreen() {
   );
 }
 
-/** Your room, lit, with your face in it: whose devices these are, and how many. */
-function RoomTile({ count }: { count: number }) {
-  const me = useCurrentUser().data as Me | undefined;
-  const accent = useAccent();
-  const name = me?.display_name ?? null;
+/** A device, and how to sign it out unless it is the one in your hand. */
+function DeviceRow({
+  device,
+  onSignOut,
+}: {
+  device: SignedInDevice;
+  onSignOut?: () => void;
+}) {
+  const kind = deviceKind(device);
   return (
-    <View style={styles.tile}>
-      <View style={[styles.room, { borderColor: accent.primary }]}>
-        <Face name={name} src={me?.avatar_url} size="large" />
-      </View>
-      <View style={styles.words}>
-        <Text style={styles.name} numberOfLines={1}>
-          {name}
-        </Text>
-        <Text style={styles.line}>{DEVICES_PAGE_WORDS.openOn(count)}</Text>
-      </View>
-    </View>
+    <Row
+      size="compact"
+      lead={<Symbol name={KIND_SYMBOL[kind]} />}
+      title={onSignOut ? device.label : DEVICES_PAGE_WORDS.thisDevice[kind]}
+      value={onSignOut ? undefined : device.label}
+      trailing={
+        onSignOut ? (
+          <Button
+            size="small"
+            variant="plain"
+            label={DEVICES_PAGE_WORDS.signOut}
+            accessibilityLabel={DEVICES_PAGE_WORDS.signOutLabel(device.label)}
+            onPress={onSignOut}
+          />
+        ) : undefined
+      }
+    />
   );
 }
 
 const styles = StyleSheet.create({
   groups: { gap: space[4] },
-  tile: {
-    marginHorizontal: size.screenInset,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: space[3],
-    padding: space[3],
-    borderRadius: radius.pane,
-    borderWidth: 1,
-    borderColor: color.line,
-    backgroundColor: color.pane,
-  },
-  room: {
-    padding: space[2],
-    borderRadius: radius.group,
-    borderWidth: 1,
-    backgroundColor: color.houseLit,
-  },
-  words: { flex: 1, gap: space[1] },
-  name: { ...text("body", "semibold"), color: color.text },
-  line: { ...text("meta"), color: color.textMuted },
-  kind: {
-    width: size.faceMedium,
-    height: size.faceMedium,
-    alignItems: "center",
-    justifyContent: "center",
-    borderRadius: radius.tile,
-    backgroundColor: color.fillActive,
-  },
-  here: { ...text("meta") },
   everywhere: { alignItems: "center" },
 });

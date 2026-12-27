@@ -24,7 +24,6 @@ import {
   usePresidencyTransfer,
   useRolesOverview,
   type PresidencyCandidate,
-  type RolesAdding,
 } from "@repo/hooks/use-roles-overview";
 import {
   CLASS_MENTION_COPY,
@@ -35,7 +34,6 @@ import {
   SELF_ASSIGNABLE_SECTION_CAPTION,
   can,
   memberCountLabel,
-  outsideTiersFootnote,
   outsideTiersHeading,
   transferPresidencyConfirm,
 } from "@repo/validation";
@@ -53,18 +51,18 @@ import { Picker } from "../ui/picker";
 import { Group, Row } from "../ui/row";
 import { LinkButton, SectionHeader } from "../ui/section-header";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
+import { AddLine } from "../ui/sortable";
 import { Switch } from "../ui/switch";
-import { S } from "../ui/symbol";
 import { toast } from "../ui/toast";
 import { RowValue } from "./notifications-page";
 import {
   ConfirmDelete,
-  NameDialog,
   RoleRow,
   RolesLoadFailed,
   ViewHead,
   failed,
   menuEntries,
+  opens,
 } from "./roles-parts";
 import { ROLES_PATH, rolesViewAddress } from "./roles-address";
 import { RoleView } from "./roles-role";
@@ -118,19 +116,13 @@ function usePlaces() {
   return { open, back };
 }
 
-const opens = (
-  <S.open
-    aria-hidden="true"
-    className="fr:size-icon-small fr:text-text-faint"
-  />
-);
-
 /**
  * Settings › Chapter › Roles and permissions in the new Frapp (3F5, #7447;
  * R15Settings "Roles and permissions"): a group per tier, headed by its name
- * with Add role, leading with its Permissions row ("41 on") and then its
- * roles with how many hold each (the holder's name when one does), a long
- * tier folding under "4 more"; then Add a tier; then the roles outside the
+ * and what it can do ("23 permissions", which opens the tier), then its roles
+ * with how many hold each (the holder's name when one does) and a line to
+ * type one more, a long tier folding under "4 more"; then a line for a tier;
+ * then the roles outside the
  * tiers and Non-chapter business; then Groups and Transfer presidency.
  * While the presidency is vacant, the page opens on who can claim it
  * (`PresidencyStatus`); the claim itself is the shell's bar.
@@ -239,14 +231,16 @@ function Overview({
     return <RolesLoadFailed data={data} />;
   }
 
-  const addRoleLink = (place: RolesAdding) => (
-    <LinkButton
-      {...settingMark("new-role")}
+  /** The line that types a role into its place, as its group's last row. */
+  const addRole = (name: string, tierId: string | null, pickable = false) => (
+    <AddLine
+      setting="new-role"
+      label={ROLES_PAGE_WORDS.addRole(name)}
+      placeholder={ROLES_PAGE_WORDS.role}
+      maxLength={ROLE_NAME_MAX_LENGTH}
       disabled={isOffline}
-      onClick={() => list.setAdding(place)}
-    >
-      {ROLES_PAGE_WORDS.addRole}
-    </LinkButton>
+      onAdd={(typed) => list.addRole(typed, { tierId, pickable })}
+    />
   );
   const roleRow = (role: TieredRole) => (
     <RoleRow
@@ -261,77 +255,67 @@ function Overview({
   return (
     <div {...settingMark("roles")} className="fr:flex fr:flex-col fr:gap-5">
       <PresidencyStatus />
-      {list.tiers.map(({ tier, fold, fewer, adds, permissionsValue }) => (
+      {list.tiers.map(({ tier, fold, fewer, adds, permissions }) => (
         <section key={tier.id} className="fr:flex fr:flex-col fr:gap-1">
           <SectionHeader
             title={tier.name}
             action={
-              adds
-                ? addRoleLink({ tierId: tier.id, pickable: false })
-                : undefined
+              <LinkButton
+                opens
+                track="roles-page: open tier"
+                onClick={() => open({ view: "tier", item: tier.id })}
+              >
+                {permissions}
+              </LinkButton>
             }
           />
           <Group>
-            <Row
-              size="compact"
-              title={ROLES_PAGE_WORDS.permissions}
-              onOpen={() => open({ view: "tier", item: tier.id })}
-              trailing={
-                <>
-                  <RowValue>{permissionsValue}</RowValue>
-                  {opens}
-                </>
-              }
-            />
             {fold.shown.map(roleRow)}
             {fold.hidden > 0 ? (
               <Row
-                size="compact"
+                size="base"
                 title={ROLES_PAGE_WORDS.more(fold.hidden)}
                 onOpen={() => list.toggleFold(tier.id)}
-                trailing={opens}
               />
             ) : fewer ? (
               <Row
-                size="compact"
+                size="base"
                 title={ROLES_PAGE_WORDS.fewer}
                 onOpen={() => list.toggleFold(tier.id)}
               />
+            ) : null}
+            {adds ? (
+              addRole(tier.name, tier.id)
+            ) : fold.shown.length === 0 ? (
+              <EmptyLine>{ROLES_PAGE_WORDS.noneYet}</EmptyLine>
             ) : null}
           </Group>
         </section>
       ))}
 
       {list.addsTier ? (
-        <div className="fr:px-1">
-          <LinkButton
-            track="roles-page: add tier"
+        <Group>
+          <AddLine
+            label={ROLES_PAGE_WORDS.addTier(words.singular)}
+            placeholder={words.Singular}
+            maxLength={ROLE_TIER_NAME_MAX_LENGTH}
             disabled={isOffline}
-            onClick={() => list.setAddingTier(true)}
-          >
-            {ROLES_PAGE_WORDS.addTier(words.singular)}
-          </LinkButton>
-        </div>
+            onAdd={list.addTier}
+          />
+        </Group>
       ) : null}
 
       {list.showsOutside ? (
         <section className="fr:flex fr:flex-col fr:gap-1">
-          <SectionHeader
-            title={outsideTiersHeading(words.plural)}
-            action={
-              list.addsOutside
-                ? addRoleLink({ tierId: null, pickable: false })
-                : undefined
-            }
-          />
+          <SectionHeader title={outsideTiersHeading(words.plural)} />
           <Group>
-            {list.outside.length > 0 ? (
-              list.outside.map(roleRow)
-            ) : (
+            {list.outside.map(roleRow)}
+            {list.addsOutside ? (
+              addRole(outsideTiersHeading(words.plural), null)
+            ) : list.outside.length === 0 ? (
               <EmptyLine>{ROLES_PAGE_WORDS.noneYet}</EmptyLine>
-            )}
+            ) : null}
           </Group>
-          <Footnote>{outsideTiersFootnote(words.singular)}</Footnote>
         </section>
       ) : null}
 
@@ -339,21 +323,15 @@ function Overview({
         <section className="fr:flex fr:flex-col fr:gap-1">
           <SectionHeader
             title={ROLES_PAGE_WORDS.nonChapterBusiness}
-            action={
-              <>
-                <AboutMark word={SELF_ASSIGNABLE_SECTION_CAPTION} />
-                {list.addsOutside
-                  ? addRoleLink({ tierId: null, pickable: true })
-                  : null}
-              </>
-            }
+            action={<AboutMark word={SELF_ASSIGNABLE_SECTION_CAPTION} />}
           />
           <Group>
-            {list.pickable.length > 0 ? (
-              list.pickable.map(roleRow)
-            ) : (
+            {list.pickable.map(roleRow)}
+            {list.addsOutside ? (
+              addRole(ROLES_PAGE_WORDS.nonChapterBusiness, null, true)
+            ) : list.pickable.length === 0 ? (
               <EmptyLine>{ROLES_PAGE_WORDS.noneYet}</EmptyLine>
-            )}
+            ) : null}
           </Group>
         </section>
       ) : null}
@@ -383,24 +361,6 @@ function Overview({
         ) : null}
       </Group>
 
-      <NameDialog
-        open={list.adding !== null}
-        onOpenChange={(next) => {
-          if (!next) list.setAdding(null);
-        }}
-        title={list.addRoleWords.title}
-        placeholder={list.addRoleWords.placeholder}
-        maxLength={ROLE_NAME_MAX_LENGTH}
-        onAdd={list.addRole}
-      />
-      <NameDialog
-        open={list.addingTier}
-        onOpenChange={list.setAddingTier}
-        title={ROLES_PAGE_WORDS.newTier(words.singular)}
-        placeholder={ROLES_PAGE_WORDS.newTierPlaceholder}
-        maxLength={ROLE_TIER_NAME_MAX_LENGTH}
-        onAdd={list.addTier}
-      />
       <ConfirmDelete
         open={rowMenus.deleting !== null}
         onOpenChange={(next) => {

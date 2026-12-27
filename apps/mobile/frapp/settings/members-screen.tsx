@@ -5,6 +5,7 @@ import {
   SETTINGS_WINDOW_WORDS,
   membersPageRows,
   newestPledgeClass,
+  useChapterColor,
   useClassWords,
   useCustomFields,
   useDefaultInviteRole,
@@ -30,24 +31,21 @@ import { useConnection } from "@/lib/connection/use-connection";
 import { webJoinUrl } from "@/lib/onboarding/chapter-wizard/invite-link";
 import { directoryPath, settingsPageRoute } from "../shell/places";
 import { useShellNav } from "../shell/use-shell-nav";
-import { useCopying } from "../ui/copy";
-import { CopyWordsButton } from "../ui/copy-button";
+import { CopyButton } from "../ui/copy-button";
+import { AtInset } from "../ui/edge";
 import { Header } from "../ui/header";
 import { Picker } from "../ui/picker";
-import { Group, Row, GroupNote } from "../ui/row";
+import { Plate, PlateRow, PlateTile } from "../ui/plate";
+import { Group, Row } from "../ui/row";
 import { Screen } from "../ui/screen";
 import { SectionHeader } from "../ui/section-header";
-import { Sheet } from "../ui/sheet";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { Switch } from "../ui/switch";
 import { tellAs } from "../ui/toast";
 import { PledgeClassesScreen } from "./members-classes";
 import { MemberFieldsScreen } from "./members-fields";
-import {
-  membersStyles as styles,
-  opens,
-  useRefuseOffline,
-} from "./members-parts";
+import { membersStyles as styles, useRefuseOffline } from "./members-parts";
+import { ConfirmDelete } from "./roles-parts";
 import { SETTINGS_LIST_TITLES } from "./settings-list";
 
 const say = tellAs("members-screen: line");
@@ -99,41 +97,46 @@ function MembersScreen({
   const open = useShellNav();
   const read = useOrgConfig({ enabled: rows.defaultRole });
   const config = read.data as MembersConfigRead | undefined;
+  const link = useJoinLink({ enabled: rows.joinLink });
   const configFailed = !config && read.isError;
   const invites = rows.invited || rows.joinLink || rows.defaultRole;
   const members = rows.fields || rows.classes || rows.nicknames;
   return (
     <Screen
       bar={{ backTo: straight ? undefined : SETTINGS_LIST_TITLES.chapter }}
-
       header={<Header title={WORDS.title} picture="lanyard" />}
     >
       {invites || members ? null : (
         <EmptyLine line={SETTINGS_WINDOW_WORDS.notYours} />
       )}
       <View style={styles.groups}>
+        {rows.joinLink && link.on ? <JoinLink link={link} /> : null}
         {invites ? (
-          <View style={styles.section}>
-            <SectionHeader title={WORDS.invites} />
-            <Group>
-              {rows.invited ? (
-                <InvitedRow onOpen={() => open(directoryPath("invited"))} />
-              ) : null}
-              {rows.joinLink ? <JoinLinkRow /> : null}
-              {rows.defaultRole ? (
-                config ? (
-                  <DefaultRoleRow
-                    configuredId={config.default_invite_role_id ?? null}
-                    mayInvite={rows.invited}
-                  />
-                ) : configFailed ? null : (
-                  <Skeleton label={WORDS.defaultRole}>
-                    <SkeletonRow lead="none" size="compact" />
-                  </Skeleton>
-                )
-              ) : null}
-            </Group>
-          </View>
+          <Group>
+            {rows.joinLink && !link.on ? <JoinRow link={link} /> : null}
+            {rows.invited ? (
+              <InvitedRow onOpen={() => open(directoryPath("invited"))} />
+            ) : null}
+            {rows.defaultRole ? (
+              config ? (
+                <DefaultRoleRow
+                  configuredId={config.default_invite_role_id ?? null}
+                  mayInvite={rows.invited}
+                />
+              ) : configFailed ? null : (
+                <Skeleton label={WORDS.defaultRole}>
+                  <SkeletonRow lead="none" size="base" />
+                </Skeleton>
+              )
+            ) : null}
+          </Group>
+        ) : null}
+        {rows.joinLink && link.on === null && link.read.isError ? (
+          <ErrorCard
+            title={WORDS.joinLinkLoadFailed}
+            error={link.read.error}
+            onRetry={() => void link.read.refetch()}
+          />
         ) : null}
         {members ? (
           <View style={styles.section}>
@@ -177,90 +180,106 @@ function InvitedRow({ onOpen }: { onOpen: () => void }) {
   const invited = useInvitedList();
   return (
     <Row
-      size="compact"
+      size="base"
       title={WORDS.invited}
-      meta={invited.data ? String(invited.data.waiting.length) : undefined}
-      trailing={opens}
+      value={invited.data ? String(invited.data.waiting.length) : ""}
       onOpen={onOpen}
     />
   );
 }
 
 /**
- * The join link: On while any link works, opening a short sheet with its
- * switch and, while on, each live link with Copy link (web's dialog).
+ * The join link: while any works, a card in the chapter's color with each
+ * one's address to copy; else its switch, first in the group.
  */
-function JoinLinkRow() {
-  const [open, setOpen] = useState(false);
-  const link = useJoinLink({ enabled: true });
-  const controls = joinLinkControls({
+function JoinLink({ link }: { link: ReturnType<typeof useJoinLink> }) {
+  const color = useChapterColor();
+  const controls = useJoinControls(link);
+  return (
+    <AtInset>
+      <Plate
+        color={color}
+        name={WORDS.joinLink}
+        end={<JoinSwitch link={link} />}
+      >
+        {controls.links.flatMap(({ id, url, address, until, roles }) => [
+          <PlateTile
+            key={id}
+            words={address}
+            line={until}
+            end={
+              <CopyButton
+                surface="card"
+                size="large"
+                value={url}
+                label={WORDS.copyLink}
+                failed={WORDS.copyFailed}
+              />
+            }
+          />,
+          <PlateRow key={`${id} role`} label={WORDS.joinAs} value={roles} />,
+        ])}
+      </Plate>
+    </AtInset>
+  );
+}
+
+function useJoinControls(link: ReturnType<typeof useJoinLink>) {
+  return joinLinkControls({
     link,
     choices: useInviteRoleChoices().choices,
     refuseOffline: useRefuseOffline(),
     say,
     mint: webJoinUrl,
-    copying: useCopying(open),
   });
+}
+
+function JoinSwitch({ link }: { link: ReturnType<typeof useJoinLink> }) {
+  const controls = useJoinControls(link);
+  const refuseOffline = useRefuseOffline();
+  const [asking, setAsking] = useState(false);
   return (
     <>
-      <Row
-        size="compact"
-        title={WORDS.joinLink}
-        meta={link.on === null ? undefined : link.on ? WORDS.on : WORDS.off}
-        trailing={opens}
-        onOpen={() => setOpen(true)}
+      <Switch
+        label={WORDS.joinLink}
+        checked={link.on === true}
+        disabled={controls.switchDisabled}
+        onCheckedChange={(next) => {
+          if (next) controls.turn(true);
+          else if (!refuseOffline()) setAsking(true);
+        }}
       />
-      <Sheet open={open} onClose={() => setOpen(false)} title={WORDS.joinLink}>
-        {link.on === null ? (
-          link.read.isError ? (
-            <ErrorCard
-              title={WORDS.joinLinkLoadFailed}
-              error={link.read.error}
-              onRetry={() => void link.read.refetch()}
-            />
-          ) : (
-            <Skeleton label={WORDS.joinLink}>
-              <SkeletonRow lead="none" size="compact" />
-            </Skeleton>
-          )
-        ) : (
-          <View style={styles.section}>
-            <Group>
-              <Row
-                size="compact"
-                title={WORDS.joinLink}
-                meta={controls.switchMeta}
-                trailing={
-                  <Switch
-                    label={WORDS.joinLink}
-                    checked={link.on}
-                    disabled={controls.switchDisabled}
-                    onCheckedChange={controls.turn}
-                  />
-                }
-              />
-              {link.links.map((entry) => (
-                <Row
-                  key={entry.id}
-                  size="compact"
-                  wrap
-                  title={controls.rowTitle(entry)}
-                  meta={controls.rowMeta(entry)}
-                  trailing={
-                    <CopyWordsButton
-                      label={WORDS.copyLink}
-                      shown={controls.copyShown(entry)}
-                      onCopy={() => controls.copyLink(entry)}
-                    />
-                  }
-                />
-              ))}
-            </Group>
-            <GroupNote>{WORDS.joinLinkLine}</GroupNote>
-          </View>
-        )}
-      </Sheet>
+      <ConfirmDelete
+        track="members-screen: join link off"
+        open={asking}
+        onClose={() => setAsking(false)}
+        words={WORDS.joinLinkOffAsk}
+        onConfirm={() => {
+          setAsking(false);
+          controls.turn(false);
+        }}
+      />
     </>
+  );
+}
+
+/** The link while none works, and while that isn't known. */
+function JoinRow({ link }: { link: ReturnType<typeof useJoinLink> }) {
+  const { switchMeta } = useJoinControls(link);
+  if (link.on === null) {
+    return link.read.isError ? null : (
+      <Skeleton label={WORDS.joinLink}>
+        <SkeletonRow lead="none" size="base" />
+      </Skeleton>
+    );
+  }
+  return (
+    <Row
+      size="base"
+      title={WORDS.joinLink}
+      meta={switchMeta}
+      trailing={<JoinSwitch link={link} />}
+    />
   );
 }
 
@@ -282,7 +301,7 @@ function DefaultRoleRow({
   });
   return (
     <Row
-      size="compact"
+      size="base"
       setting="default-invite-role"
       title={WORDS.defaultRole}
       meta={picker.meta}
@@ -305,11 +324,11 @@ function NicknamesRow() {
   const { isOffline } = useConnection();
   const nicknames = useNicknamesSetting({ enabled: true, tell: say });
   if (nicknames.status === "loading") {
-    return <SkeletonRow lead="none" size="compact" />;
+    return <SkeletonRow lead="none" size="base" />;
   }
   return (
     <Row
-      size="compact"
+      size="base"
       setting="nicknames"
       title={WORDS.nicknames}
       trailing={
@@ -330,11 +349,10 @@ function FieldsRow({ onOpen }: { onOpen: () => void }) {
   const fields = useCustomFields();
   return (
     <Row
-      size="compact"
+      size="base"
       setting="member-fields"
       title={WORDS.fields}
-      meta={fields.data ? String(fields.data.length) : undefined}
-      trailing={opens}
+      value={fields.data ? String(fields.data.length) : ""}
       onOpen={onOpen}
     />
   );
@@ -346,11 +364,10 @@ function ClassRow({ onOpen }: { onOpen: () => void }) {
   const newest = newestPledgeClass(classes.data);
   return (
     <Row
-      size="compact"
+      size="base"
       setting="pledge-class"
       title={classTerm}
-      meta={classes.data ? (newest?.name ?? WORDS.noClass) : undefined}
-      trailing={opens}
+      value={classes.data ? (newest?.name ?? WORDS.noClass) : ""}
       onOpen={onOpen}
     />
   );

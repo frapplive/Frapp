@@ -5,6 +5,7 @@ import { LOCKED_WORDS } from "@repo/validation";
 import { cn } from "./cn";
 import { FOCUS_CLASS, REACH_CLASS } from "./focus";
 import { LockedValue, useLock } from "./locked";
+import { PLATE_FOCUS_CLASSES, useOnPlate } from "./on-plate";
 import { pressAttributes } from "./press-name";
 
 /**
@@ -42,6 +43,27 @@ const KNOB_STATE_CLASSES = {
   off: "fr:translate-x-0 fr:bg-text-muted",
 } as const;
 
+/** On a plate: on is its ink, where the chapter's color would be lost. */
+const TRACK_ON_PLATE_CLASSES = {
+  rest: { on: "fr:bg-accent-primary", off: "fr:bg-paper-label-night" },
+  night: { on: "fr:bg-paper-ink-light", off: "fr:bg-paper-label-night" },
+  day: { on: "fr:bg-paper-ink", off: "fr:bg-paper-label" },
+} as const;
+const KNOB_ON_PLATE_CLASSES = {
+  rest: {
+    on: "fr:translate-x-4 fr:bg-accent-on-primary",
+    off: "fr:translate-x-0 fr:bg-paper-ink-light-muted",
+  },
+  night: {
+    on: "fr:translate-x-4 fr:bg-paper-ink",
+    off: "fr:translate-x-0 fr:bg-paper-ink-light",
+  },
+  day: {
+    on: "fr:translate-x-4 fr:bg-paper-ink-light",
+    off: "fr:translate-x-0 fr:bg-paper-ink",
+  },
+} as const;
+
 export function Switch({
   checked,
   onCheckedChange,
@@ -61,6 +83,7 @@ export function Switch({
   locked?: string | boolean | null;
 }) {
   const lock = useLock(locked);
+  const plate = useOnPlate();
   if (lock) {
     return (
       <LockedValue
@@ -72,6 +95,12 @@ export function Switch({
     );
   }
   const state = checked ? "on" : "off";
+  const trackClass = (
+    plate ? TRACK_ON_PLATE_CLASSES[plate] : TRACK_STATE_CLASSES
+  )[state];
+  const knobClass = (plate ? KNOB_ON_PLATE_CLASSES[plate] : KNOB_STATE_CLASSES)[
+    state
+  ];
   return (
     <button
       {...pressAttributes(track ?? label)}
@@ -82,17 +111,14 @@ export function Switch({
       onClick={() => onCheckedChange(!checked)}
       className={cn(
         TRACK_CLASS,
-        TRACK_STATE_CLASSES[state],
-        FOCUS_CLASS,
+        trackClass,
+        plate ? PLATE_FOCUS_CLASSES[plate] : FOCUS_CLASS,
         REACH_CLASS,
         className,
       )}
       {...props}
     >
-      <span
-        aria-hidden="true"
-        className={cn(KNOB_CLASS, KNOB_STATE_CLASSES[state])}
-      />
+      <span aria-hidden="true" className={cn(KNOB_CLASS, knobClass)} />
     </button>
   );
 }

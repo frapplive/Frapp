@@ -13,10 +13,16 @@ import { LOCKED_WORDS } from "@repo/validation";
 import { cn } from "../ui/cn";
 import { useFailureToast } from "../ui/failure-toast";
 import { Field, TextField } from "../ui/field";
-import { LockedValue, useLock } from "../ui/locked";
+import { InPlaceField } from "../ui/in-place";
+import { LockedValue, LockMark, useLock } from "../ui/locked";
 import { NumberField } from "../ui/number-field";
+import { PLATE_INK_CLASSES, useOnPlate } from "../ui/on-plate";
+import { PaperField } from "../ui/paper-field";
 import { Row, type RowSize } from "../ui/row";
 import { S } from "../ui/symbol";
+import { errorToast } from "../ui/toast";
+
+const NOT_SAVED = "saved-field: not saved";
 
 type SavedTextOptions = {
   /** What is stored. The control follows it until something is typed. */
@@ -35,7 +41,7 @@ type SavedTextOptions = {
  * two can't fork): what is shown, what went wrong, the quiet check once it
  * landed, and the commit and revert the control's keys call.
  */
-function useSavedText({
+function useSavedText<Box extends HTMLElement = HTMLInputElement>({
   value,
   onSave,
   check,
@@ -54,12 +60,17 @@ function useSavedText({
   const [landed, setLanded] = useState<{ text: string; over: string } | null>(
     null,
   );
-  const [problem, setProblem] = useState<string | null>(null);
+  const [problem, setProblemState] = useState<string | null>(null);
+  const problemRef = useRef<string | null>(null);
+  const setProblem = (next: string | null) => {
+    problemRef.current = next;
+    setProblemState(next);
+  };
   const [failure, setFailure] = useState<string | null>(null);
-  useFailureToast(failure, { track: "saved-field: not saved" });
+  useFailureToast(failure, { track: NOT_SAVED });
   const [saved, setSaved] = useState(false);
   const saving = useRef(false);
-  const input = useRef<HTMLInputElement | null>(null);
+  const input = useRef<Box | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const live = useRef(true);
   useEffect(() => {
@@ -67,6 +78,10 @@ function useSavedText({
     return () => {
       live.current = false;
       if (timer.current) clearTimeout(timer.current);
+      // Closed on what couldn't be sent: its reason goes with the control.
+      if (problemRef.current) {
+        errorToast({ line: problemRef.current, track: NOT_SAVED });
+      }
     };
   }, []);
 
@@ -93,7 +108,10 @@ function useSavedText({
     const over = value;
     const result = await onSave(next);
     saving.current = false;
-    if (!live.current) return;
+    if (!live.current) {
+      if (result !== true) errorToast({ line: result, track: NOT_SAVED });
+      return;
+    }
     // Whatever was typed while the save was out is kept.
     const untouched = draftRef.current === typed;
     if (result === true) {
@@ -134,11 +152,16 @@ function useSavedText({
 
 /** The quiet check a control shows once its save landed. */
 function SavedMark({ className }: { className?: string }) {
+  const plate = useOnPlate();
   return (
     <span
       role="img"
       aria-label={WORDS.saved}
-      className={cn("fr:flex fr:text-ok", className)}
+      className={cn(
+        "fr:flex",
+        plate ? PLATE_INK_CLASSES[plate] : "fr:text-ok",
+        className,
+      )}
     >
       <S.done aria-hidden="true" className="fr:size-icon" />
     </span>
@@ -156,7 +179,8 @@ function SavedMark({ className }: { className?: string }) {
  * What is sent is trimmed, and text typed back to what is stored sends
  * nothing. A problem `check` finds is said under the field before anything
  * is sent, and what was typed stays so it can be fixed. A save that fails
- * puts the stored text back and says why in an error toast. Text typed while
+ * puts the stored text back and says why in an error toast, also when the
+ * field has closed since, as a popover's does. Text typed while
  * a save is out is kept, and saved too: at once when the field has already
  * been left, else on the next Enter or leave.
  *
@@ -249,6 +273,91 @@ export function SavedField({
         {saved ? <SavedMark className="fr:absolute fr:right-3" /> : null}
       </div>
     </Field>
+  );
+}
+
+/**
+ * `SavedField` on a plate: the words are typed over where they stand, in
+ * their own dress (`at`). The check's room is held at the end `checkAt`
+ * names, so the words never move for it.
+ */
+export function SavedOnPlate({
+  at: atClass,
+  checkAt = "start",
+  label,
+  value,
+  onSave,
+  required = false,
+  disabled = false,
+  locked,
+  placeholder,
+  maxLength,
+  inputMode,
+}: Omit<SavedTextOptions, "check"> & {
+  at: string;
+  /** The side its words don't stand at. */
+  checkAt?: "start" | "end";
+  label: string;
+  disabled?: boolean;
+  locked?: string | boolean | null;
+  /** What to add while there is nothing: "Add a link". */
+  placeholder?: string;
+  maxLength?: number;
+  inputMode?: "url" | "text";
+}) {
+  const { input, shown, saved, change, commit, revert } =
+    useSavedText<HTMLTextAreaElement>({ value, onSave, required });
+  const on = useOnPlate() === "day" ? "end" : "ticket";
+  const lock = useLock(locked);
+  if (lock) {
+    return (
+      <span className="fr:flex fr:min-w-0 fr:flex-1 fr:items-center fr:gap-2">
+        <span className={cn(atClass, "fr:flex-1")}>
+          {value.trim() || LOCKED_WORDS.notSet}
+        </span>
+        <LockMark why={typeof lock === "string" ? lock : null} />
+      </span>
+    );
+  }
+  const check = (
+    <span className="fr:size-icon fr:shrink-0 fr:self-center">
+      {saved ? <SavedMark /> : null}
+    </span>
+  );
+  return (
+    <InPlaceField on={on}>
+      {checkAt === "start" ? check : null}
+      <span
+        className={cn(
+          "fr:min-w-0 fr:flex-1",
+          disabled ? "fr:opacity-disabled" : "",
+        )}
+      >
+        <PaperField
+          ref={input}
+          at={atClass}
+          on={on}
+          label={label}
+          placeholder={placeholder}
+          value={shown}
+          maxLength={maxLength}
+          inputMode={inputMode}
+          disabled={disabled}
+          onChange={change}
+          onBlur={commit}
+          onKeyDown={(event) => {
+            if (event.key === "Enter" && !event.nativeEvent.isComposing) {
+              commit();
+            } else if (event.key === "Escape" && revert()) {
+              // Kept from the window, as `SavedField`'s is.
+              event.preventDefault();
+              event.stopPropagation();
+            }
+          }}
+        />
+      </span>
+      {checkAt === "end" ? check : null}
+    </InPlaceField>
   );
 }
 

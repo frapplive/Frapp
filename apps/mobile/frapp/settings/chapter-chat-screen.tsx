@@ -447,7 +447,7 @@ function BirthdayPosts() {
               setting="birthday-posts"
               title={BIRTHDAY_POSTS_COPY.label}
               label={BIRTHDAY_POSTS_COPY.title}
-              meta={value ?? undefined}
+              shown={value ?? undefined}
               disabled={!loaded || pending}
               value={channelId ?? BIRTHDAY_POSTS_OFF}
               options={[
