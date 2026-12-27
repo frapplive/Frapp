@@ -71,6 +71,9 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
       "In Settings, each role is a card in its own color, and you add one by typing its name.",
       "Your points and hours now lead with your total, and each line shows its day.",
     ],
+    web: [
+      "Settings rows open wherever you press them, the words at their end included.",
+    ],
     phone: [
       "A part of a page that didn't load now lines up with the rest of the page.",
     ],
