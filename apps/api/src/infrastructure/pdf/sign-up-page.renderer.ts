@@ -54,8 +54,8 @@ const LINE = { size: 33, leading: 1.1 };
 const LINK = { size: 16.5, above: 5, leading: 1.25 };
 const PLACE = { size: 9 };
 
-/** The mark in the code: its white edge in squares, its corner and letters as shares. */
-const MARK = { edge: 0.8, radius: 0.24, letters: 0.42, inset: 0.12 };
+/** The letters in the code's mark, and the room beside them, as shares of it. */
+const MARK = { letters: 0.42, inset: 0.12 };
 
 const INK = rgb(0.09, 0.082, 0.11);
 const LINK_INK = rgb(0.294, 0.278, 0.329);
@@ -372,16 +372,15 @@ export class SignUpPageRenderer implements ISignUpPageRenderer {
     logo: PDFImage | null,
     at: { x: number; top: number; size: number },
   ): void {
-    const { side, path, hole }: QrDrawing = drawQr(sign.url, { mark: true });
+    const { side, path, mark }: QrDrawing = drawQr(sign.url, { mark: true });
     const square = at.size / side;
     page.drawSvgPath(path, { x: at.x, y: at.top, scale: square, color: INK });
 
-    const { at: from, size: across } = hole!;
-    const size = (across - MARK.edge * 2) * square;
-    const x = at.x + (from + MARK.edge) * square;
-    const y = at.top - (from + across - MARK.edge) * square;
+    const size = mark!.size * square;
+    const x = at.x + mark!.at * square;
+    const y = at.top - (mark!.at + mark!.size) * square;
     const box = { x, y, width: size, height: size };
-    within(page, { ...box, radius: size * MARK.radius }, () => {
+    within(page, { ...box, radius: mark!.corner * square }, () => {
       page.drawRectangle({ ...box, color: paint(sign.accent.primary) });
       if (logo) {
         // Fills the square, as the mark does in the apps.

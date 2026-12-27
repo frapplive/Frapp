@@ -7,17 +7,25 @@ import { create } from "qrcode";
  */
 export interface QrDrawing {
   side: number;
+  /** The white a camera needs round it. */
+  quiet: number;
   /**
    * SVG path data round the dark squares, holes wound the other way, so it
    * fills right under either fill rule and leaves no seams between squares.
    */
   path: string;
-  /** The square left empty in the middle for a mark, or null for none. */
-  hole: { at: number; size: number } | null;
+  /**
+   * Where a mark goes, in the middle: `at` from the top and the left, `size`
+   * across, its `corner` rounded. Null for a code with none.
+   */
+  mark: { at: number; size: number; corner: number } | null;
 }
 
-/** The white a camera needs round a code, in its own squares. */
-export const QR_QUIET_SQUARES = 4;
+/** The white round a code, in its own squares: what every scanner asks for. */
+const QUIET = 4;
+/** The white between a mark and the squares round it, and the mark's corner. */
+const MARK_EDGE = 0.8;
+const MARK_CORNER = 0.24;
 
 /** How far across the middle a mark may cover and the code still scan. */
 const HOLE_SHARE = 0.3;
@@ -41,7 +49,17 @@ export function drawQr(value: string, { mark }: { mark: boolean }): QrDrawing {
     y < side &&
     !(covered(x) && covered(y)) &&
     modules.get(y, x) === 1;
-  return { side, path: outline(side, dark), hole };
+  const across = size - MARK_EDGE * 2;
+  return {
+    side,
+    quiet: QUIET,
+    path: outline(side, dark),
+    mark: hole && {
+      at: hole.at + MARK_EDGE,
+      size: across,
+      corner: across * MARK_CORNER,
+    },
+  };
 }
 
 type Corner = readonly [x: number, y: number];

@@ -136,8 +136,8 @@ vi.mock("./prospect-pane", () => ({
     </section>
   ),
 }));
-vi.mock("./code-card", () => ({
-  CodeCard: (props: { code: { name: string; path: string } }) => (
+vi.mock("./code-pane", () => ({
+  CodePane: (props: { code: { name: string; path: string } }) => (
     <section aria-label={`Code ${props.code.name}`}>{props.code.path}</section>
   ),
 }));
@@ -659,7 +659,7 @@ describe("Recruitment's board (R14Board)", () => {
     render(<RecruitmentPage />);
     await userEvent.click(screen.getByRole("tab", { name: "Sign-ups" }));
     expect(
-      screen.getByRole("button", { name: "quad-table" }),
+      screen.getByRole("button", { name: "Quad table" }),
     ).toBeInTheDocument();
     expect(screen.queryByRole("switch", { name: "Take sign-ups" })).toBeNull();
     expect(screen.queryByRole("button", { name: "New code" })).toBeNull();
@@ -759,15 +759,15 @@ describe("Recruitment's Summary and Sign-ups (3G6, #7499)", () => {
       screen.getByRole("button", { name: "Owen Tran" }),
     ).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Old Signup" })).toBeNull();
-    await userEvent.click(screen.getByRole("button", { name: "quad-table" }));
+    await userEvent.click(screen.getByRole("button", { name: "Quad table" }));
     expect(
-      screen.getByRole("region", { name: "Code quad-table" }),
+      screen.getByRole("region", { name: "Code Quad table" }),
     ).toHaveTextContent("/f/k3mz8qpt2a?src=quad-table");
     await userEvent.click(
-      screen.getByRole("button", { name: "Link with no code" }),
+      screen.getByRole("button", { name: "Main link" }),
     );
     expect(
-      screen.getByRole("region", { name: "Code Link with no code" }),
+      screen.getByRole("region", { name: "Code Main link" }),
     ).toHaveTextContent("/f/k3mz8qpt2a");
     await userEvent.click(
       screen.getByRole("switch", { name: "Take sign-ups" }),
@@ -1178,9 +1178,9 @@ describe("A prospect beside the list (3G3 and 3G4, #7474 and #7475)", () => {
     state.permissions = [...EXEC, "rush:manage"];
     const { container } = render(<RecruitmentPage />);
     await userEvent.click(screen.getByRole("tab", { name: "Sign-ups" }));
-    await userEvent.click(screen.getByRole("button", { name: "quad-table" }));
+    await userEvent.click(screen.getByRole("button", { name: "Quad table" }));
     expect(
-      screen.getByRole("region", { name: "Code quad-table" }),
+      screen.getByRole("region", { name: "Code Quad table" }),
     ).toBeInTheDocument();
     expect(container.children[0]).toHaveClass("fr:flex-1");
     expect(container.children[0]).not.toHaveClass("fr:max-w-pane-narrow");

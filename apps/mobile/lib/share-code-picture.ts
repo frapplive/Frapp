@@ -2,8 +2,8 @@ import { File, Paths } from "expo-file-system";
 import * as Sharing from "expo-sharing";
 import { exportFileName } from "@repo/formatting";
 
-/** What `react-native-qrcode-svg`'s `getRef` hands back. */
-export interface QrDrawing {
+/** A code on screen, which hands back its picture (react-native-svg's `Svg`). */
+export interface DrawnCode {
   toDataURL: (done: (base64: string) => void, options?: object) => void;
 }
 
@@ -16,8 +16,8 @@ const PICTURE_SIZE = 1200;
  * are on. False when it couldn't be written or shared; putting the sheet
  * away is not a failure.
  */
-export async function shareQrPicture(
-  drawing: QrDrawing,
+export async function shareCodePicture(
+  drawing: DrawnCode,
   name: string,
 ): Promise<boolean> {
   try {

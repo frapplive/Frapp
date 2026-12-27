@@ -21,8 +21,12 @@ vi.mock("react-native", async () => {
     await import("@/test/react-native-stub");
   return { ...reactNativeStub, FlatList: RenderingFlatList };
 });
-vi.mock("react-native-qrcode-svg", () => ({
-  default: ({ value }: { value: string }) => `qr:${value}`,
+vi.mock("expo-keep-awake", () => ({ useKeepAwake: vi.fn() }));
+vi.mock("@repo/hooks/use-chapters", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  useCurrentChapter: () => ({
+    data: { id: "council-1", name: "Interfraternity Council" },
+  }),
 }));
 vi.mock("@/frapp/shell/use-shell-nav", () => ({
   useShellNav: () => vi.fn(),
@@ -77,6 +81,7 @@ vi.mock("@repo/hooks/use-council-recruitment", async (importOriginal) => ({
 
 import { COUNCIL_FORM_WORDS as WORDS } from "@repo/hooks/council-form";
 import { COUNCIL_RECRUITMENT_WORDS } from "@repo/hooks/council-recruitment";
+import { FORM_CODE_WORDS } from "@repo/hooks/form-code";
 import { FrappClientProvider } from "@repo/hooks";
 import { CouncilFormScreen } from "@/frapp/council/form-screen";
 import { FrappUi } from "@/frapp/ui/provider";
@@ -131,6 +136,12 @@ const press = async (label: RegExp) => {
   await settle();
 };
 
+/** Share is the bar's own button. */
+const sharesFromTheBar = () =>
+  tree!.root.findAll(
+    (node) => node.props.bar?.main?.label === FORM_CODE_WORDS.share,
+  ).length > 0;
+
 beforeEach(() => {
   vi.clearAllMocks();
   h.chatOnly = false;
@@ -150,7 +161,12 @@ describe("a council's sign-up form on the phone", () => {
     expect(said).not.toContain("src=quad-table");
     expect(said).toContain(WORDS.chapterForms);
     await press(/^Quad table/);
-    expect(screenText(tree!)).toContain("/f/abc?src=quad-table");
+    expect(
+      tree!.root.findAll(
+        (node) =>
+          node.props.accessibilityLabel === FORM_CODE_WORDS.qrFor("Quad table"),
+      ),
+    ).not.toHaveLength(0);
   });
 
   it("takes sign-ups again from the strip", async () => {
@@ -169,7 +185,8 @@ describe("a council's sign-up form on the phone", () => {
   it("only shares for someone who can't run recruitment", async () => {
     h.permissions = ["council:recruitment_view"];
     const said = await draw();
-    expect(said).toContain(WORDS.share);
+    expect(said).toContain(FORM_CODE_WORDS.fullScreen);
+    expect(sharesFromTheBar()).toBe(true);
     expect(said).not.toContain(WORDS.newCode);
   });
 
@@ -177,7 +194,7 @@ describe("a council's sign-up form on the phone", () => {
     h.chatOnly = true;
     const said = await draw();
     expect(said).toContain("Read only");
-    expect(said).toContain(WORDS.share);
+    expect(sharesFromTheBar()).toBe(true);
     expect(said).not.toContain(WORDS.newCode);
   });
 

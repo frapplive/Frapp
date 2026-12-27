@@ -1,6 +1,6 @@
 import jsQR from "jsqr";
 import { describe, expect, it } from "vitest";
-import { drawQr, QR_QUIET_SQUARES, type QrDrawing } from "./qr";
+import { drawQr, type QrDrawing } from "./qr";
 
 const LINK = "https://app.example.com/f/94vqd4wd9a";
 /** The longest a code's link gets: the longest label there is. */
@@ -41,21 +41,21 @@ function winding(path: string, x: number, y: number): number {
 }
 
 /** What a camera reads off the drawing, a mark over its middle and all. */
-function scan({ side, path, hole }: QrDrawing): string | null {
-  const across = side + QR_QUIET_SQUARES * 2;
+function scan({ side, quiet, path, mark }: QrDrawing): string | null {
+  const across = side + quiet * 2;
   const pixels = new Uint8ClampedArray((across * PIXELS) ** 2 * 4).fill(255);
   for (let row = 0; row < side; row += 1) {
     for (let column = 0; column < side; column += 1) {
-      const inHole = (at: number) =>
-        hole !== null && at >= hole.at && at < hole.at + hole.size;
+      const inMark = (at: number) =>
+        mark !== null && at + 1 > mark.at && at < mark.at + mark.size;
       // A dark mark is the hardest one to read past.
-      const mark = inHole(row) && inHole(column);
-      if (!mark && winding(path, column + 0.5, row + 0.5) === 0) continue;
+      const marked = inMark(row) && inMark(column);
+      if (!marked && winding(path, column + 0.5, row + 0.5) === 0) continue;
       for (let y = 0; y < PIXELS; y += 1) {
         for (let x = 0; x < PIXELS; x += 1) {
           const at =
-            (((row + QR_QUIET_SQUARES) * PIXELS + y) * across * PIXELS +
-              (column + QR_QUIET_SQUARES) * PIXELS +
+            (((row + quiet) * PIXELS + y) * across * PIXELS +
+              (column + quiet) * PIXELS +
               x) *
             4;
           pixels.fill(0, at, at + 3);
@@ -76,15 +76,15 @@ describe("a QR code's drawing", () => {
 
   it("scans with none, and leaves nothing out for one", () => {
     const plain = drawQr(LINK, { mark: false });
-    expect(plain.hole).toBeNull();
+    expect(plain.mark).toBeNull();
     expect(scan(plain)).toBe(LINK);
   });
 
-  it("leaves a square in the very middle for the mark, and draws nothing in it", () => {
-    const { side, path, hole } = drawQr(LINK, { mark: true });
-    expect(hole!.at * 2 + hole!.size).toBe(side);
-    expect(hole!.size / side).toBeLessThan(0.31);
-    for (let at = hole!.at; at < hole!.at + hole!.size; at += 1)
+  it("leaves the very middle for the mark, and draws nothing under it", () => {
+    const { side, path, mark } = drawQr(LINK, { mark: true });
+    expect(mark!.at * 2 + mark!.size).toBeCloseTo(side);
+    expect(mark!.size / side).toBeLessThan(0.31);
+    for (let at = Math.floor(mark!.at); at < mark!.at + mark!.size; at += 1)
       expect(winding(path, at + 0.5, side / 2)).toBe(0);
   });
 

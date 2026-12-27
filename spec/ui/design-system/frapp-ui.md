@@ -423,6 +423,10 @@ The last line of a list being written, a plus and what it adds ("Add a decision"
 
 A class in Backwork: `ClassCard` in [`packages/ui/src/class-card`](../../../packages/ui/src/class-card). Its code is on a band in its department's colour, then its name and how many files it has. At the top of the class's own page (`open`) it is wide and says who teaches it too. Two departments share a colour only once there are more of them than colours.
 
+### ScanCode, CodeCard and CodeStage
+
+A code someone scans is drawn one way everywhere: `ScanCode` in [`packages/ui/src/scan-code`](../../../packages/ui/src/scan-code), its squares from `drawQr` in `@repo/formatting/qr`, dark on white whatever it stands on. A sign-up form's has the chapter's photo or letters in its middle. `CodeCard` in [`packages/ui/src/code-card`](../../../packages/ui/src/code-card) is that code on a violet card with what a scan does and its link, and `CodeStage` in [`packages/ui/src/code-stage`](../../../packages/ui/src/code-stage) gives it the whole screen: words over it on a phone, beside it on a laptop. A check-in code has no mark, because it changes every few seconds and has to be read from the back of a room.
+
 ### FileTile
 
 What kind of file a row is, in the letters people know it by (PDF, DOC, XLS), or its symbol: `FileTile` in [`packages/ui/src/file-tile`](../../../packages/ui/src/file-tile). Each kind has its own colour everywhere files are listed, except a file of Backwork's, which wears its class's.
@@ -576,7 +580,7 @@ A form dialog passes `changed` (or its child calls `useDialogChanged`), so Escap
 
 ### Viewer
 
-One thing opened large over the whole window, bare on the ground with no dim or frame around it: a recruitment QR code (`recruitment/code-card.tsx`), and photos, through `MediaViewer` (`ui/media-viewer.tsx`, #8280): a message's photos and videos (`chat/photo-viewer.tsx`, R15Messages "A photo opened large", #6770), an album's (`photos/album-viewer.tsx`, #7694) and a task's proof photo (`tasks/task-photo-viewer.tsx`, #6770).
+One thing opened large over the whole window, bare on the ground with no dim or frame around it: a sign-up form's code (`recruitment/form-code.tsx`), and photos, through `MediaViewer` (`ui/media-viewer.tsx`, #8280): a message's photos and videos (`chat/photo-viewer.tsx`, R15Messages "A photo opened large", #6770), an album's (`photos/album-viewer.tsx`, #7694) and a task's proof photo (`tasks/task-photo-viewer.tsx`, #6770).
 The screen draws what is open and its top bar inside it; the viewer owns the surface, the focus and closing.
 
 - It takes the focus itself on opening, so the arrow keys work at once and the first Escape closes it, not a hover word.

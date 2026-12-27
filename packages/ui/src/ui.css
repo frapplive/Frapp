@@ -4,6 +4,8 @@
 @import "./box/box.css";
 @import "./chat-card/chat-card.css";
 @import "./class-card/class-card.css";
+@import "./code-card/code-card.css";
+@import "./code-stage/code-stage.css";
 @import "./crest/crest.css";
 @import "./day-ticket/day-ticket.css";
 @import "./decision/decision.css";
@@ -19,6 +21,7 @@
 @import "./paper-chip/paper-chip.css";
 @import "./person/person.css";
 @import "./points/points.css";
+@import "./scan-code/scan-code.css";
 @import "./take/take.css";
 @import "./task-card/task-card.css";
 @import "./tear/tear.css";

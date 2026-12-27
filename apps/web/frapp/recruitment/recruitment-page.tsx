@@ -68,7 +68,7 @@ import { EmptyLine, ErrorCard } from "../ui/states";
 import { BidVotePage } from "./bid-vote-page";
 import { BidVoteBanner, BidVoteLink } from "./bid-vote-start";
 import { Board } from "./board";
-import { CodeCard } from "./code-card";
+import { CodePane } from "./code-pane";
 import { AddProspectDialog, ClosedReasonDialog } from "./dialogs";
 import { failed, MARK_SAYS } from "./failed";
 import { ProspectList } from "./list";
@@ -388,7 +388,7 @@ function Pipeline() {
 
   const codePane =
     !prospect && openCode && view === "signups" && working ? (
-      <CodeCard
+      <CodePane
         key={openCode.id ?? ""}
         code={openCode}
         onClose={() => setOpenCode(null)}

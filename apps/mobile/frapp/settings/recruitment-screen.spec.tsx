@@ -36,7 +36,6 @@ vi.mock("@/frapp/ui/screen", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/frapp/ui/screen")>()),
   useScrollToView: () => state.scrollTo,
 }));
-vi.mock("react-native-qrcode-svg", () => ({ default: () => null }));
 vi.mock("@/frapp/face-paint", () => ({
   FacePaint: ({ children }: { children: React.ReactNode }) => children,
 }));
@@ -50,6 +49,7 @@ vi.mock("@/frapp/shell/use-shell-nav", () => ({
 vi.mock("@/lib/connection/use-connection", () => ({
   useConnection: () => ({ isOffline: state.offline }),
 }));
+vi.mock("expo-keep-awake", () => ({ useKeepAwake: vi.fn() }));
 vi.mock("@repo/hooks/chapter-gates", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   useChatOnly: () => false,

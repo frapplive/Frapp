@@ -101,6 +101,7 @@ const RESOLVE: {
   width: length,
   maxWidth: length,
   height: length,
+  aspectRatio: asIs,
   minHeight: length,
   backgroundColor: colour,
   fill: colour,

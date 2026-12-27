@@ -9,7 +9,9 @@ import {
   useCouncilEventLinks,
   type useCouncilEventActions,
 } from "@repo/hooks/use-council-events";
-import { downloadQr, useQr } from "../recruitment/qr-code";
+import { drawQr } from "@repo/formatting/qr";
+import { FORM_CODE_WORDS } from "@repo/hooks/form-code";
+import { saveCodePicture } from "../recruitment/code-picture";
 import { Button } from "../ui/button";
 import { cn } from "../ui/cn";
 import { copyText } from "../ui/copy";
@@ -19,6 +21,7 @@ import { Popover } from "../ui/popover";
 import { pressAttributes } from "../ui/press-name";
 import { Switch } from "../ui/switch";
 import { S } from "../ui/symbol";
+import { errorToast } from "../ui/toast";
 
 const LINE_CLASS = cn(
   MENU_ITEM_CLASS,
@@ -41,7 +44,7 @@ export function CouncilCheckInButton({
 }) {
   const [open, setOpen] = useState(false);
   const links = useCouncilEventLinks(event.id, open);
-  const picture = useQr(links.data?.picture ?? null);
+  const picture = links.data?.picture;
   const checkInOpen = actions.checkInAsked ?? event.check_in_open;
   const screen = links.data?.screen;
   return (
@@ -106,10 +109,14 @@ export function CouncilCheckInButton({
           <button
             {...pressAttributes("Download council code picture")}
             type="button"
-            disabled={!picture.data}
+            disabled={!picture}
             onClick={() => {
-              if (picture.data) downloadQr(picture.data, event.name);
+              if (!picture) return;
               setOpen(false);
+              const drawing = drawQr(picture, { mark: false });
+              void saveCodePicture(drawing, event.name).catch(() =>
+                errorToast({ line: FORM_CODE_WORDS.saveFailed }),
+              );
             }}
             className={LINE_CLASS}
           >

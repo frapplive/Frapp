@@ -1,0 +1,39 @@
+import { Text, useWindowDimensions, View } from "react-native";
+import { phoneLook } from "../look/phone";
+import { ScanCode } from "../scan-code/scan-code.phone";
+import { codeStageLook } from "./code-stage.look";
+import type { CodeStageProps } from "./code-stage.model";
+
+const ui = phoneLook(codeStageLook);
+
+/** At or under this width a phone is a narrow one, and its words smaller. */
+const NARROW = 350;
+/** On its side, or on a tablet: how much of the height the code may take. */
+const TALLEST = 0.68;
+
+/** A sign-up form's code with the whole phone to itself. */
+export function CodeStage({ name, line, code, link, close }: CodeStageProps) {
+  const { width, height } = useWindowDimensions();
+  const size = width <= NARROW ? "small" : undefined;
+  const spot = ui("code");
+  return (
+    <View {...ui("frame", { size })}>
+      <View {...ui("words")}>
+        <Text {...ui("name", { size })}>{name}</Text>
+        <Text {...ui("line", { size })} accessibilityRole="header">
+          {line}
+        </Text>
+      </View>
+      <View
+        testID={spot.testID}
+        style={[spot.style, { width: Math.min(width, height * TALLEST) }]}
+      >
+        <ScanCode {...code} />
+      </View>
+      <Text {...ui("link", { size })} selectable>
+        {link}
+      </Text>
+      {close}
+    </View>
+  );
+}

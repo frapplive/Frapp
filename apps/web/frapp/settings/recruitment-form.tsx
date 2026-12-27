@@ -1,6 +1,5 @@
 "use client";
 
-import QRCode from "qrcode";
 import { useState } from "react";
 import {
   withQuestionType,
@@ -9,9 +8,7 @@ import {
 import {
   NEW_QUESTION,
   RECRUITMENT_WORDS as WORDS,
-  interestFormUrl,
   questionSummary,
-  shownFormUrl,
   useInterestFormEditor,
 } from "@repo/hooks/recruitment-settings";
 import type { InterestFormQuestion } from "@repo/hooks/use-interest-form";
@@ -20,6 +17,7 @@ import {
   addQuestionUnmet,
   useInterestQuestionDraft,
 } from "@repo/hooks/recruitment-form-model";
+import { FORM_CODE_WORDS } from "@repo/hooks/form-code";
 import { typedAdder } from "@repo/hooks/recruitment-lists-model";
 import {
   CONTROL_WORDS,
@@ -27,10 +25,13 @@ import {
   FORM_QUESTION_TITLE_MAX_LENGTH,
   INTEREST_FORM_BLURB_MAX_LENGTH,
   INTEREST_FORM_LABEL_MAX_LENGTH,
+  interestFormLabelName,
+  interestFormShownLink,
   LOCKED_WORDS,
   OFFLINE_WORD,
 } from "@repo/validation";
 import { useNetwork } from "@/lib/providers/network-provider";
+import { formUrl, useAppFormCode, useSaveCode } from "../recruitment/form-code";
 import { Button } from "../ui/button";
 import { CopyButton } from "../ui/copy-button";
 import { Dialog } from "../ui/dialog";
@@ -63,27 +64,6 @@ import { SavedField } from "./saved-field";
  */
 const tell = tellAs("recruitment-form: line");
 
-/** A form link in full, on this app's own origin. */
-function fullUrl(path: string): string {
-  return interestFormUrl(
-    typeof window === "undefined" ? "" : window.location.origin,
-    path,
-  );
-}
-
-/** A link's QR code, saved as a PNG large enough to print on a table tent. */
-async function downloadQr(path: string, name: string): Promise<void> {
-  const data = await QRCode.toDataURL(fullUrl(path), {
-    width: 1024,
-    margin: 2,
-    errorCorrectionLevel: "M",
-  });
-  const link = document.createElement("a");
-  link.href = data;
-  link.download = `${name}-qr.png`;
-  link.click();
-}
-
 /**
  * A link's Copy, and its QR code: a button of its own, or, for a code its
  * manager can remove, in the code's ⋯ with Remove last behind a separator
@@ -98,15 +78,16 @@ function LinkTools({
   name: string;
   onRemove?: { run: () => void; disabled: boolean };
 }) {
-  const qr = () =>
-    void downloadQr(path, name).catch(() => tell(WORDS.qrFailed, "failed"));
+  const code = useAppFormCode(path, name);
+  const save = useSaveCode();
+  const qr = () => save(code, name);
   return (
     <span className="fr:inline-flex fr:items-center fr:gap-1">
       <CopyButton
-        value={fullUrl(path)}
+        value={formUrl(path)}
         label={`${WORDS.form.copyLink}: ${name}`}
         word={WORDS.form.copyLink}
-        failed={WORDS.copyFailed}
+        failed={FORM_CODE_WORDS.copyFailed}
       />
       {onRemove ? (
         <MoreMenu
@@ -211,7 +192,7 @@ export function InterestFormView({ item }: { item?: string }) {
         />
         <Row
           title={WORDS.form.link}
-          meta={shownFormUrl(fullUrl(form.path))}
+          meta={interestFormShownLink(formUrl(form.path))}
           trailing={<LinkTools path={form.path} name={WORDS.form.defaultQr} />}
         />
         <Row
@@ -294,16 +275,19 @@ export function InterestFormView({ item }: { item?: string }) {
           {editor.settings.labels.map((code) => (
             <Row
               key={code.id}
-              title={code.label}
+              title={interestFormLabelName(code.label)}
               trailing={
                 <LinkTools
                   path={code.path}
-                  name={code.label}
+                  name={interestFormLabelName(code.label)}
                   onRemove={
                     manage
                       ? {
                           run: () =>
-                            setRemoving({ id: code.id, name: code.label }),
+                            setRemoving({
+                              id: code.id,
+                              name: interestFormLabelName(code.label),
+                            }),
                           disabled: isOffline,
                         }
                       : undefined

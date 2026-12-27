@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useRouter } from "expo-router";
-import { Share, StyleSheet, Text, View } from "react-native";
-import QRCode from "react-native-qrcode-svg";
+import { StyleSheet, View } from "react-native";
+import { FORM_CODE_WORDS } from "@repo/hooks/form-code";
 import {
   isChoiceQuestion,
   withQuestionType,
@@ -9,9 +9,7 @@ import {
 import {
   NEW_QUESTION,
   RECRUITMENT_WORDS as WORDS,
-  interestFormUrl,
   questionSummary,
-  shownFormUrl,
   useInterestFormEditor,
 } from "@repo/hooks/recruitment-settings";
 import type { InterestFormQuestion } from "@repo/hooks/use-interest-form";
@@ -27,14 +25,17 @@ import {
   FORM_QUESTION_TITLE_MAX_LENGTH,
   INTEREST_FORM_BLURB_MAX_LENGTH,
   INTEREST_FORM_LABEL_MAX_LENGTH,
+  interestFormLabelName,
+  interestFormShownLink,
   LOCKED_WORDS,
   OFFLINE_WORD,
 } from "@repo/validation";
 import { useConnection } from "@/lib/connection/use-connection";
-import { webAppOrigin } from "@/lib/onboarding/chapter-wizard/invite-link";
+import { CodeFullScreen } from "../recruitment/code-full-screen";
+import { formUrl, useAppFormCode } from "../recruitment/form-code";
 import { settingsPageRoute } from "../shell/places";
 import { useShellNav } from "../shell/use-shell-nav";
-import { color, radius, space, text } from "@repo/theme/phone";
+import { color, space } from "@repo/theme/phone";
 import { Button, IconButton } from "../ui/button";
 import { CopyButton } from "../ui/copy-button";
 import { Dialog } from "../ui/dialog";
@@ -49,7 +50,7 @@ import { Picker } from "../ui/picker";
 import { Group, Row, GroupNote } from "../ui/row";
 import { Screen } from "../ui/screen";
 import { SectionHeader } from "../ui/section-header";
-import { Sheet } from "../ui/sheet";
+import { shareLink } from "../ui/share-link";
 import { AddLine } from "../ui/sortable";
 import { EmptyLine, ErrorCard } from "../ui/states";
 import { Switch } from "../ui/switch";
@@ -63,17 +64,10 @@ import { SavedField } from "./saved-field";
  * Settings › Chapter › Recruitment › Interest form on the phone (3F9,
  * #7451): the same settings, words and order as web's
  * `apps/web/frapp/settings/recruitment-form.tsx`. A link's "..." shares it
- * or shows its QR code, large and dark on light so a phone held up at a
- * table scans it. One question is its own screen (`&item=<id>`, or `new`).
+ * or shows its code full screen. One question is its own screen
+ * (`&item=<id>`, or `new`).
  */
-/** A QR code's side: large enough to scan held up across a table. */
-const QR_SIDE = 240;
-
 const tell = tellAs("recruitment-form: line");
-
-function fullUrl(path: string): string {
-  return interestFormUrl(webAppOrigin(), path);
-}
 
 type QrTarget = { name: string; path: string };
 
@@ -89,11 +83,12 @@ function LinkTools({
 }) {
   const entries: MenuEntry[] = [
     {
-      label: WORDS.shareLink,
+      label: FORM_CODE_WORDS.share,
       icon: "share",
-      onSelect: () => void Share.share({ message: fullUrl(target.path) }),
+      onSelect: () =>
+        shareLink(formUrl(target.path), FORM_CODE_WORDS.shareFailed),
     },
-    { label: WORDS.showQr, icon: "sheet", onSelect: () => onQr(target) },
+    { label: WORDS.showQr, icon: "qrCode", onSelect: () => onQr(target) },
     ...(onRemove
       ? [
           "separator" as const,
@@ -111,9 +106,9 @@ function LinkTools({
     <View style={styles.tools}>
       <CopyButton
         track="recruitment-form: copy link"
-        value={fullUrl(target.path)}
+        value={formUrl(target.path)}
         label={`${WORDS.form.copyLink}: ${target.name}`}
-        failed={WORDS.copyFailed}
+        failed={FORM_CODE_WORDS.copyFailed}
       />
       <MoreMenu
         size="small"
@@ -194,7 +189,7 @@ function FormScreen() {
           <Row
             size="large"
             title={WORDS.form.link}
-            meta={shownFormUrl(fullUrl(form.path))}
+            meta={interestFormShownLink(formUrl(form.path))}
             trailing={
               <LinkTools
                 target={{ name: WORDS.form.defaultQr, path: form.path }}
@@ -277,16 +272,22 @@ function FormScreen() {
                 <Row
                   key={code.id}
                   size="base"
-                  title={code.label}
+                  title={interestFormLabelName(code.label)}
                   trailing={
                     <LinkTools
-                      target={{ name: code.label, path: code.path }}
+                      target={{
+                        name: interestFormLabelName(code.label),
+                        path: code.path,
+                      }}
                       onQr={setQr}
                       onRemove={
                         manage
                           ? {
                               run: () =>
-                                setRemoving({ id: code.id, name: code.label }),
+                                setRemoving({
+                                  id: code.id,
+                                  name: interestFormLabelName(code.label),
+                                }),
                               disabled: isOffline,
                             }
                           : undefined
@@ -325,31 +326,7 @@ function FormScreen() {
   return (
     <Screen {...top}>
       {body}
-      <Sheet
-        track="recruitment-form: qr name"
-        open={qr !== null}
-        onClose={() => setQr(null)}
-        title={qr?.name ?? WORDS.form.defaultQr}
-      >
-        {qr ? (
-          <View style={styles.qrSheet}>
-            <View
-              style={styles.qr}
-              accessible
-              accessibilityLabel={`QR code for ${shownFormUrl(fullUrl(qr.path))}`}
-            >
-              <QRCode
-                value={fullUrl(qr.path)}
-                size={QR_SIDE}
-                // A code scans dark on light, whatever the theme.
-                color={color.onMainButton}
-                backgroundColor={color.mainButton}
-              />
-            </View>
-            <Text style={styles.qrUrl}>{shownFormUrl(fullUrl(qr.path))}</Text>
-          </View>
-        ) : null}
-      </Sheet>
+      {qr ? <ShownCode target={qr} onClose={() => setQr(null)} /> : null}
       <ConfirmDelete
         open={removing !== null}
         onClose={() => setRemoving(null)}
@@ -389,6 +366,22 @@ function FormScreen() {
         }
       />
     </Screen>
+  );
+}
+
+/** One code with the whole phone to itself, from its "...". */
+function ShownCode({
+  target,
+  onClose,
+}: {
+  target: QrTarget;
+  onClose: () => void;
+}) {
+  return (
+    <CodeFullScreen
+      code={useAppFormCode(target.path, target.name)}
+      onClose={onClose}
+    />
   );
 }
 
@@ -587,11 +580,4 @@ const styles = StyleSheet.create({
   options: { gap: space[2] },
   option: { flexDirection: "row", alignItems: "center", gap: space[2] },
   optionField: { flex: 1 },
-  qrSheet: { alignItems: "center", gap: space[3], paddingBottom: space[4] },
-  qr: {
-    padding: space[4],
-    borderRadius: radius.group,
-    backgroundColor: color.mainButton,
-  },
-  qrUrl: { ...text("meta"), color: color.textMuted },
 });

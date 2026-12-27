@@ -18,7 +18,6 @@ import { notificationHref, resolveNotificationTarget } from "./targets";
 vi.mock("expo-crypto", () => ({}));
 vi.mock("expo-keep-awake", () => ({}));
 vi.mock("expo-updates", () => ({}));
-vi.mock("react-native-qrcode-svg", () => ({ default: () => null }));
 vi.mock("@/lib/auth-session", () => ({}));
 
 /**

@@ -1,7 +1,8 @@
 import { Image } from "expo-image";
 import { StyleSheet, Text, View } from "react-native";
-import { chapterMarkFor } from "@repo/hooks/chapter-identity";
-import { color, radius, size, space, text } from "@repo/theme/phone";
+import Svg, { Text as SvgText } from "react-native-svg";
+import { chapterMarkFor, markLetterPlace } from "@repo/hooks/chapter-identity";
+import { color, font, radius, size, space, text } from "@repo/theme/phone";
 import { useAccent } from "../ui/provider";
 
 /**
@@ -37,9 +38,11 @@ export function ChapterMark({
   /**
    * `base` (30) in a row, `wide` (44 by 30 at least) for another chapter's
    * in a list, its letters never cut, as web's, `house` (40, web's `large`) in the house of
-   * rooms' gable (#6559), `large` (56) on a page of its own.
+   * rooms' gable (#6559), `large` (56) on a page of its own. `fill`:
+   * whatever holds it says its size and its corners (a code to scan), and its
+   * letters grow with it.
    */
-  size?: "base" | "wide" | "house" | "large";
+  size?: "base" | "wide" | "house" | "large" | "fill";
 }) {
   const accent = useAccent();
   const mark = chapterMarkFor({ name, logo_url: logoUrl, branding });
@@ -52,6 +55,7 @@ export function ChapterMark({
         step === "large" && styles.large,
         step === "house" && styles.house,
         step === "wide" && styles.wide,
+        step === "fill" && styles.fill,
         {
           backgroundColor:
             tone === "neutral" ? color.fillActive : accent.primary,
@@ -60,6 +64,11 @@ export function ChapterMark({
     >
       {mark.logoUrl ? (
         <Image source={{ uri: mark.logoUrl }} style={styles.picture} />
+      ) : step === "fill" ? (
+        <FilledLetters
+          letters={letters ?? mark.text}
+          tint={tone === "neutral" ? color.text : accent.onPrimary}
+        />
       ) : (
         <Text
           style={[
@@ -78,6 +87,28 @@ export function ChapterMark({
         </Text>
       )}
     </View>
+  );
+}
+
+/** A square to set letters in, a hundred across. */
+const ACROSS = 100;
+
+/** Letters set in shares of the mark, for one of no fixed size. */
+function FilledLetters({ letters, tint }: { letters: string; tint: string }) {
+  const { size, x, y } = markLetterPlace(letters, ACROSS);
+  return (
+    <Svg viewBox={`0 0 ${ACROSS} ${ACROSS}`} style={styles.picture}>
+      <SvgText
+        x={x}
+        y={y}
+        fontSize={size}
+        fontFamily={font.bold}
+        textAnchor="middle"
+        fill={tint}
+      >
+        {letters}
+      </SvgText>
+    </Svg>
   );
 }
 
@@ -107,6 +138,7 @@ const styles = StyleSheet.create({
     minHeight: size.mark,
     paddingHorizontal: space[1],
   },
+  fill: { width: "100%", height: "100%", borderRadius: 0 },
   picture: { width: "100%", height: "100%" },
   letters: { ...text("label", "bold") },
   lettersWide: { ...text("meta", "bold") },

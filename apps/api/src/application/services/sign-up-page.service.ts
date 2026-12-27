@@ -40,7 +40,7 @@ export interface SignUpPageLink {
 
 /**
  * The letter page a chapter prints for its sign-up form
- * (`spec/behavior/ifc-recruitment.md` § The code on paper): one code, the
+ * (`spec/behavior/ifc-recruitment.md` § The code to scan): one code, the
  * chapter's photo in its middle. Made when it is asked for, so it always
  * carries the name, color, photo and link the chapter has now.
  */

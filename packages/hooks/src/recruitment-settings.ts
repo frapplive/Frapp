@@ -101,15 +101,12 @@ export const RECRUITMENT_WORDS = {
     card: "the card channel",
   },
   /** The form's own words past today's copy. */
-  qrFailed: "Couldn't make the QR code.",
-  copyFailed: "Couldn't copy the link.",
   replaceTitle: "Replace the interest form?",
   removeCode: "Remove code",
   /** Asked before a code goes (#7900): a removal used to run at once. */
   removeCodeTitle: (name: string) => `Remove ${name}?`,
   moreFor: (name: string) => `More for ${name}`,
   showQr: "Show QR code",
-  shareLink: "Share link",
   question: "Question",
   newQuestion: "New question",
   questionTitle: "Question",
@@ -560,16 +557,6 @@ export function sortedTags(tags: readonly RushTag[]): RushTag[] {
 }
 
 // ── The interest form ───────────────────────────────────────────────────────
-
-/** A form link in full, from the app's own origin. */
-export function interestFormUrl(origin: string, path: string): string {
-  return `${origin.replace(/\/$/, "")}${path}`;
-}
-
-/** A link as a row shows it: without its scheme. */
-export function shownFormUrl(url: string): string {
-  return url.replace(/^https?:\/\//, "");
-}
 
 /** A question's row: its kind, and Required when it is. */
 export function questionSummary(question: InterestFormQuestion): string {

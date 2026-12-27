@@ -27,6 +27,8 @@ const NOT_QUIET: Record<string, string> = {
   "Copy email": "The same words as on a member's card.",
   "Copy link": "The same words as on any link.",
   "Couldn't export.": "A chat form's answers, and who signed up on a card.",
+  "Couldn't make the page to print":
+    "The sign-up form's code, which names no one.",
   Details: "The same word as on any record.",
   "Pick your school": "The chapter's own school, on its profile.",
   "council-flow: school search failed":
