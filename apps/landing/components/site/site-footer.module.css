@@ -1,12 +1,10 @@
-/* The glass footer card, and the faint word under it. */
+/* The footer card, and the faint word under it. */
 
 .footer {
   padding: 44px 48px 34px;
   border: 1px solid rgba(255, 255, 255, 0.1);
   border-radius: 28px;
   background: rgba(11, 10, 13, 0.82);
-  -webkit-backdrop-filter: blur(26px);
-  backdrop-filter: blur(26px);
 }
 .columns {
   display: grid;

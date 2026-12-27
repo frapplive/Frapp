@@ -269,32 +269,32 @@ export function AppsGlows() {
   return (
     <>
       <Glow
+        colour="#4b3b86"
         style={{
           width: 760,
           height: 760,
           left: -220,
           top: -340,
-          background: "#4b3b86",
           opacity: 0.85,
         }}
       />
       <Glow
+        colour="#8f4e3d"
         style={{
           width: 520,
           height: 520,
           left: 420,
           bottom: -340,
-          background: "#8f4e3d",
           opacity: 0.55,
         }}
       />
       <Glow
+        colour="#23636e"
         style={{
           width: 620,
           height: 620,
           right: -220,
           top: -200,
-          background: "#23636e",
           opacity: 0.8,
         }}
       />

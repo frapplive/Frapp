@@ -71,7 +71,11 @@
   fill: var(--site-gold);
 }
 
-@media (prefers-reduced-motion: no-preference) and (scripting: enabled) {
+/*
+ * The lamp comes on when you reach the room. On a phone it's on already: a light as big as the room
+ * can't fade in while the page scrolls without an iPhone drawing the whole room again.
+ */
+@media (prefers-reduced-motion: no-preference) and (scripting: enabled) and (hover: hover) and (min-width: 900px) {
   .room::before {
     opacity: 0;
     transition: opacity 1.1s 0.15s;
@@ -79,6 +83,9 @@
   .room[data-lit]::before {
     opacity: 1;
   }
+}
+
+@media (prefers-reduced-motion: no-preference) and (scripting: enabled) {
   .drawn {
     stroke-dasharray: 1;
     stroke-dashoffset: 1;
