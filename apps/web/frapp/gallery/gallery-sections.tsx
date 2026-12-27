@@ -12,10 +12,17 @@ import { decisionStates } from "@repo/ui/states/decision";
 import { eventTicketStates } from "@repo/ui/states/event-ticket";
 import { fileTileStates } from "@repo/ui/states/file-tile";
 import { figuresStates } from "@repo/ui/states/figures";
+import { historyStates } from "@repo/ui/states/history";
 import { nameCardStates } from "@repo/ui/states/name-card";
+import { noteStates } from "@repo/ui/states/note";
 import { paperChipStates } from "@repo/ui/states/paper-chip";
 import { personStates } from "@repo/ui/states/person";
 import { pointStates } from "@repo/ui/states/points";
+import {
+  openedProspectStates,
+  prospectCardStates,
+} from "@repo/ui/states/prospect";
+import { ratingStates } from "@repo/ui/states/rating";
 import {
   openedTaskStates,
   taskCardStates,
@@ -35,10 +42,19 @@ import { Decision } from "@repo/ui/web/decision";
 import { EventTicket } from "@repo/ui/web/event-ticket";
 import { FileTile } from "@repo/ui/web/file-tile";
 import { Figures } from "@repo/ui/web/figures";
+import { History } from "@repo/ui/web/history";
 import { NameCard } from "@repo/ui/web/name-card";
+import { Note } from "@repo/ui/web/note";
 import { PaperChip } from "@repo/ui/web/paper-chip";
 import { Person } from "@repo/ui/web/person";
 import { Point, Points } from "@repo/ui/web/points";
+import {
+  OpenedProspect,
+  ProspectCard,
+  ProspectFace,
+  StageDot,
+} from "@repo/ui/web/prospect";
+import { Rating } from "@repo/ui/web/rating";
 import {
   OpenedTask,
   TaskCard,
@@ -540,6 +556,71 @@ function OpenedTasks() {
         ))}
       </div>
     </div>
+  );
+}
+
+const SOMEBODY = prospectCardStates["one to reach out to"]!.props;
+
+/** Somebody the chapter is getting to know: on a list or a board, and opened. */
+function Prospects() {
+  return (
+    <div className="fr:@container">
+      <div className="fr:grid fr:grid-cols-1 fr:gap-5 fr:@two-up:grid-cols-2">
+        {Object.entries(prospectCardStates).map(([state, { props }]) => (
+          <Sample key={state} stack label={state}>
+            <ProspectCard {...props} />
+          </Sample>
+        ))}
+        {Object.entries(openedProspectStates).map(([state, drawn]) => (
+          <Sample key={state} stack label={`${state}, opened`}>
+            <OpenedProspect
+              {...drawn.props}
+              menu={drawn.props.menu && <CornerButton />}
+            />
+          </Sample>
+        ))}
+        <Sample label="in a row, in a table, and a stage's own dot">
+          <ProspectFace {...SOMEBODY} />
+          <ProspectFace {...SOMEBODY} small />
+          <StageDot {...SOMEBODY} />
+        </Sample>
+        {Object.entries(ratingStates).map(([state, { props }]) => (
+          <Sample key={state} label={`a rating: ${state}`}>
+            <Rating {...props} />
+          </Sample>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** What members say about somebody, and what has happened with them. */
+function NotesAndHistory() {
+  return (
+    <Samples>
+      {Object.entries(noteStates).map(([state, drawn]) => (
+        <Sample key={state} stack label={state}>
+          <Note
+            {...drawn.props}
+            face={<Face name="Devin Okafor" size="medium" />}
+            menu={drawn.props.menu && <CornerButton />}
+          />
+        </Sample>
+      ))}
+      {Object.entries(historyStates).map(([state, drawn]) => (
+        <Sample key={state} stack label={state}>
+          <History
+            items={drawn.props.items.map((item) => ({
+              ...item,
+              symbol: <S.people aria-hidden="true" className="fr:size-icon" />,
+              end: item.end && (
+                <S.lock aria-hidden="true" className="fr:size-icon-small" />
+              ),
+            }))}
+          />
+        </Sample>
+      ))}
+    </Samples>
   );
 }
 
@@ -2027,6 +2108,8 @@ export const GALLERY_SECTIONS: readonly GallerySection[] = [
   { name: "Event ticket", body: <EventTickets /> },
   { name: "Minutes", body: <MinutesParts /> },
   { name: "Opened task", body: <OpenedTasks /> },
+  { name: "Prospect and rating", body: <Prospects /> },
+  { name: "Notes and history", body: <NotesAndHistory /> },
   { name: "Chip on paper", body: <PaperChips /> },
   { name: "Wall", body: <Walls /> },
   { name: "Name card", body: <NameCards /> },

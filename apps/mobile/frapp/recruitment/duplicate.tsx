@@ -7,45 +7,52 @@ import {
   type RushCompareProps,
 } from "@repo/hooks/rush-duplicate";
 import { RUSH_PROSPECT_WORDS as WORDS } from "@repo/hooks/rush-prospect";
-import type { RushProspectThreadProps } from "@repo/hooks/rush-prospect-pane";
+import type { RushProspectBodyProps } from "@repo/hooks/rush-prospect-pane";
 import { prospectPath } from "../shell/places";
 import { color, text } from "@repo/theme/phone";
 import { Button } from "../ui/button";
 import { Sheet } from "../ui/sheet";
 import { ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
+import { PressedTask, TaskStack } from "../ui/task-card";
 import { CompareTable } from "./compare-table";
 import { failed } from "./failed";
-import { WarnStrip } from "./warn-strip";
 
 /**
- * "Possible duplicate" on top of a prospect's thread (#5985), web's
+ * "Possible duplicate" on a prospect's page (#5985), web's
  * `apps/web/frapp/recruitment/duplicate.tsx` on the phone: someone added by
  * hand and a sign-up of the same name, on both of their screens, with
  * Compare for a role that adds prospects.
  */
-export function DuplicateStrip({
+export function DuplicateCard({
   stages,
   ...props
-}: Omit<RushProspectThreadProps, "viewerName">) {
+}: Omit<RushProspectBodyProps, "viewerName">) {
   const duplicate = useRushDuplicate(props);
   if (!duplicate) return null;
+  const { lead, note, canCompare, compare } = duplicate;
   return (
     <>
-      <WarnStrip
-        testID="duplicate-strip"
-        symbol="possibleDuplicate"
-        lead={duplicate.lead}
-        note={duplicate.note}
-        action={
-          duplicate.canCompare ? (
-            <Button
-              size="small"
-              label={WORDS.compare}
-              onPress={duplicate.compare}
-            />
-          ) : null
-        }
-      />
+      <TaskStack>
+        <PressedTask
+          track="Prospect: possible duplicate"
+          symbol="possibleDuplicate"
+          title={lead}
+          line={note}
+          take={
+            canCompare
+              ? {
+                  word: WORDS.compare,
+                  label: `${WORDS.compare}, ${lead}`,
+                  track: "Prospect: compare",
+                  unmet: null,
+                  pending: false,
+                  onPress: compare,
+                }
+              : null
+          }
+          onOpen={canCompare ? compare : undefined}
+        />
+      </TaskStack>
       {duplicate.canCompare && duplicate.comparing ? (
         <CompareSheet
           pair={duplicate.pair}

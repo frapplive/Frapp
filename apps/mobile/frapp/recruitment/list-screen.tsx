@@ -5,8 +5,8 @@ import { useRouter } from "expo-router";
 import { localIsoDate } from "@repo/formatting";
 import {
   RUSH_BOARD_WORDS,
+  RUSH_MOVE_WORDS,
   rushProspectCounts,
-  rushWorkSections,
   useNowDate,
   useQueryOnline,
   useRushPipeline,
@@ -14,11 +14,14 @@ import {
   type RushPipelineCandidate,
 } from "@repo/hooks";
 import { onFirstTry } from "@repo/hooks/first-try";
+import { matchesWordStarts } from "@repo/hooks/fuzzy-match";
 import { useKeptView } from "@repo/hooks/kept-view";
 import { bidVoteBanner, bidVoteLink } from "@repo/hooks/rush-bid-vote";
 import { bidReadyCandidates } from "@repo/hooks/rush-bid-vote-start";
 import { useRushEntry } from "@repo/hooks/rush-entry";
 import { useRushMarks } from "@repo/hooks/rush-marks";
+import { rushCardMoves } from "@repo/hooks/rush-move";
+import { rushPeopleByStage, rushToDo } from "@repo/hooks/rush-people";
 import { rushCanMarkJoined } from "@repo/hooks/rush-prospect-actions";
 import {
   RUSH_NO_FILTERS,
@@ -34,15 +37,16 @@ import { createStoredPreference } from "@/lib/stored-preference";
 import { usePaidWriteHold } from "../chat/chapter-modules";
 import { bidVotePath, prospectPath, SHELL_PATHS, TABS } from "../shell/places";
 import { useShellNav } from "../shell/use-shell-nav";
-import { color, size, space } from "@repo/theme/phone";
+import { size, space } from "@repo/theme/phone";
+import { StageDot } from "@repo/ui/phone/prospect";
 import { ActiveFilterChips } from "../ui/active-filter-chips";
 import { ReadOnlyRow } from "../shell/read-only-row";
 import { EmptyPlace, NothingFound } from "../ui/empty-place";
 import { Header } from "../ui/header";
 import type { MenuEntry } from "../ui/menu";
-import { Group, Row } from "../ui/row";
+import { Group } from "../ui/row";
 import { Screen } from "../ui/screen";
-import { SectionHeader } from "../ui/section-header";
+import { LinkButton, SectionHeader } from "../ui/section-header";
 import {
   EmptyLine,
   ErrorCard,
@@ -50,30 +54,26 @@ import {
   SkeletonHeading,
   SkeletonRow,
 } from "../ui/states";
-import { Symbol } from "../ui/symbol";
+import { PressedTask, TaskStack } from "../ui/task-card";
 import { AddProspectSheet } from "./add-prospect-sheet";
 import { BidVoteStartSheet } from "./bid-vote-start-sheet";
 import { MARK_SAYS } from "./failed";
 import { MoveQuestion, useRecruitmentMover } from "./move-sheet";
-import { ProspectRows } from "./prospect-rows";
-import { StageBoard } from "./stage-board";
+import { PeopleCards, PeopleRows } from "./people";
 import { ViewWord, ViewWordComing } from "../ui/view-word";
 import { RECRUITMENT_LIST_WORDS as WORDS } from "./words";
 
-type ListView = "yours" | "everyone" | "board";
+type ListView = "yours" | "everyone";
 
-/**
- * Which view this phone last showed, per device (as web keeps Board or List
- * per browser with `@repo/hooks/list-layout`, which reads the browser's
- * storage and holds List or Grid, so it can't serve the phone). The phone's
- * own per-device store is `createStoredPreference`, which keeps chat
- * density too.
- */
+/** Which view this phone last showed. */
 const VIEW_PREFERENCE = createStoredPreference<ListView>({
   key: "frapp.rush.view",
-  parse: (raw) => (raw === "everyone" || raw === "board" ? raw : "yours"),
+  parse: (raw) => (raw === "everyone" ? raw : "yours"),
   fallback: "yours",
 });
+
+/** Who joined and who was closed start folded away. */
+const NONE_OPENED: readonly string[] = [];
 
 /** Test seam: back to a fresh process. */
 export function resetRecruitmentViewForTests(): void {
@@ -81,26 +81,19 @@ export function resetRecruitmentViewForTests(): void {
 }
 
 /**
- * Recruitment on the phone (#7500, step 3G7 of #6457; R14Phones phone 1 and
- * R15Recruit's chair's phone board), pushed from the Chapter tab. Web's
- * `frapp/recruitment/recruitment-page.tsx` for the header's words and
- * order, and its `list.tsx` and `board.tsx` for what the list holds.
+ * Recruitment on the phone, opened from the Chapter tab: who to reach out to
+ * today and who is going quiet, a card each (`rushToDo`), then everyone under
+ * the stage they are in, the furthest along first (`rushPeopleByStage`). Who
+ * joined and who was closed are folded at the foot. A search lists the people
+ * it finds, whatever stage they are in.
  *
- * The header is the chapter's own word for it (`useRushEntry().term`), then
- * Filter (the same rows as web's, `rushFilterRows`), New prospect for who
- * may add one (greyed while the chapter's plan holds writes), and "..."
- * with Sign-ups. Under the title, **Yours** and **Everyone** with how many
- * open prospects each holds; Yours only for a role that can own prospects
- * (`rush:add`), as the Summary's "Yours" is. The chair (`rush:manage`) gets
- * a third view, **Board** (`StageBoard`).
+ * The word under the title is **Yours** or **Everyone**, each with how many
+ * open prospects it holds, kept on this phone; Yours is only for a role that
+ * can own prospects (`rush:add`). The filters are web's (`rushFilterRows`).
  *
- * While the chapter votes on bids (#7674) one row over every view opens the
- * vote, for whoever answers in it or runs votes. Whoever runs votes also has
- * "Start a vote" in the "..." menu and at Bid ready's heading on the Board.
- *
- * The list is three sections in the order to work them (`rushWorkSections`):
- * Due, Going quiet and On track, each saying it is empty in its own line.
- * The view picked is kept on this phone.
+ * While the chapter votes on bids (#7674) a card over the list opens the vote,
+ * for whoever answers in it or runs votes. Whoever runs votes also has "Start
+ * a vote" in the "..." menu and at Bid ready's heading.
  *
  * Opened by a link by someone whose role or chapter can't use it, the
  * screen goes back once `useRushEntry` has settled.
@@ -118,6 +111,10 @@ export function RecruitmentListScreen() {
     "recruitment:filters",
     RUSH_NO_FILTERS,
   );
+  const [opened, setOpened] = useKeptView<readonly string[]>(
+    "recruitment:opened",
+    NONE_OPENED,
+  );
   const [adding, setAdding] = useState(false);
   const [starting, setStarting] = useState(false);
   const mover = useRecruitmentMover();
@@ -131,14 +128,9 @@ export function RecruitmentListScreen() {
   }, [leave, router]);
 
   // A stored view this viewer can't have falls back to one they can.
-  const view: ListView =
-    stored === "board" && !access.manage
-      ? access.add
-        ? "yours"
-        : "everyone"
-      : stored === "yours" && !access.add
-        ? "everyone"
-        : stored;
+  const view: ListView = access.add ? stored : "everyone";
+  const [typed, setTyped] = useKeptView("recruitment:search", "");
+  const query = typed.trim();
 
   const data = pipeline.data;
   const candidates: readonly RushPipelineCandidate[] = data?.candidates ?? [];
@@ -192,9 +184,6 @@ export function RecruitmentListScreen() {
       label: WORDS.everyone,
       count: data ? openOf(filtered) : undefined,
     },
-    ...(access.manage
-      ? [{ value: "board" as const, label: RUSH_BOARD_WORDS.board }]
-      : []),
   ];
 
   const now = useNowDate();
@@ -215,45 +204,63 @@ export function RecruitmentListScreen() {
       })
     : null;
   const openVote = (voteId: string) => nav(bidVotePath(voteId));
-  const startWhy =
-    voteLink?.opens === "start" ? (hold.hold ?? voteLink.why) : null;
-  const vote = voteLink && {
-    label: voteLink.label,
-    disabled:
-      voteLink.opens === "start" && (voteLink.disabled || startWhy !== null),
-    why: startWhy,
-    open: () =>
-      voteLink.opens === "vote" ? openVote(voteLink.voteId) : setStarting(true),
-  };
+  const startWhy = hold.hold ?? voteLink?.why ?? null;
 
   const openProspect = (candidate: RushPipelineCandidate) =>
     nav(prospectPath(candidate.id));
   const more: MenuEntry[] = access.view
     ? [
-        ...(vote
+        ...(voteLink
           ? [
               {
-                label: vote.label,
-                track: "Bid vote: open from the menu",
+                label: voteLink.label,
+                track: "Bid vote: start from the menu",
                 icon: "vote" as const,
-                detail: vote.why ?? undefined,
-                disabled: vote.disabled,
-                onSelect: vote.open,
+                detail: startWhy ?? undefined,
+                disabled: voteLink.disabled || startWhy !== null,
+                onSelect: () => setStarting(true),
               },
             ]
           : []),
         {
           label: RUSH_BOARD_WORDS.signups,
-          icon: "checkIn",
+          icon: "qrCode",
           onSelect: () => nav(SHELL_PATHS.recruitmentSignups),
         },
       ]
     : [];
-  const canMove = access.move && hold.hold === null;
+  const canWrite = hold.hold === null;
+  const stages = data?.stages ?? [];
+  const presses = {
+    stages,
+    onOpen: openProspect,
+    menuFor:
+      access.move && canWrite
+        ? (candidate: RushPipelineCandidate): MenuEntry[] =>
+            rushCardMoves(candidate, stages).map((stage) => ({
+              label: `${RUSH_MOVE_WORDS.moveTo} ${stage.label}`,
+              track: "Recruitment: move to",
+              icon: "goTo",
+              onSelect: () => mover.request(candidate, [stage]),
+            }))
+        : undefined,
+  };
+  const rowsOf = (list: readonly RushPipelineCandidate[]) => (
+    <PeopleRows
+      {...presses}
+      candidates={list}
+      today={today}
+      onMarkJoined={(candidate) =>
+        canWrite && rushCanMarkJoined(candidate, stages, access, viewerId)
+          ? () => marks.mark("joined", candidate)
+          : null
+      }
+    />
+  );
 
   let body;
   if (!entry.settled || leave) {
-    body = <ListSkeleton board={view === "board"} />;
+    body = <ListSkeleton />;
   } else if (!data) {
     body = pipeline.isError ? (
       <View style={styles.inset}>
@@ -265,7 +272,7 @@ export function RecruitmentListScreen() {
         />
       </View>
     ) : (
-      <ListSkeleton board={view === "board"} />
+      <ListSkeleton />
     );
   } else if (candidates.length === 0) {
     body = (
@@ -275,52 +282,68 @@ export function RecruitmentListScreen() {
         unmet={hold.hold}
       />
     );
+  } else if (query) {
+    const found = filtered.filter((each) =>
+      matchesWordStarts(each.display_name, query),
+    );
+    body = found.length ? (
+      rowsOf(found)
+    ) : (
+      <NothingFound query={query} line={RUSH_BOARD_WORDS.noMatch} />
+    );
   } else if (filterCount > 0 && filtered.length === 0) {
     body = <NothingFound query="" line={RUSH_BOARD_WORDS.noMatch} />;
-  } else if (view === "board") {
-    body = (
-      <StageBoard
-        stages={data.stages}
-        all={candidates}
-        shown={filtered}
-        canMove={canMove}
-        staleDays={data.stale_days}
-        today={today}
-        vote={vote}
-        onOpen={openProspect}
-        onMove={mover.request}
-        onMarkJoined={(candidate) =>
-          hold.hold === null &&
-          rushCanMarkJoined(candidate, data.stages, access, viewerId)
-            ? () => marks.mark("joined", candidate)
-            : null
-        }
-      />
-    );
   } else {
-    const sections = rushWorkSections(
-      view === "yours" ? yours : filtered,
-      data.stale_days,
-      today,
-    );
-    body = sections.map((section) => (
-      <View key={section.key}>
-        <SectionHeader
-          title={section.title}
-          count={section.candidates.length}
-        />
-        {section.candidates.length === 0 ? (
-          <EmptyLine line={WORDS.sectionEmpty[section.key]} />
-        ) : (
-          <ProspectRows
-            candidates={section.candidates}
-            staleDays={data.stale_days}
-            today={today}
-            onOpen={openProspect}
-          />
-        )}
-      </View>
-    ));
+    const people = view === "yours" ? yours : filtered;
+    body =
+      people.length === 0 ? (
+        <EmptyLine line={WORDS.noneYours} />
+      ) : (
+        <>
+          {rushToDo(people, data.stale_days, today).map((group) => (
+            <View key={group.key} style={styles.section}>
+              <SectionHeader title={group.title} count={group.people.length} />
+              <PeopleCards {...presses} people={group.people} />
+            </View>
+          ))}
+          {rushPeopleByStage(stages, candidates, people).map((stage) => {
+            const folded = stage.over && !opened.includes(stage.id);
+            return (
+              <View key={stage.id} style={styles.section}>
+                <SectionHeader
+                  track="Recruitment: fold a stage"
+                  lead={<StageDot color={stage.color} />}
+                  title={stage.title}
+                  count={stage.candidates.length}
+                  folded={folded}
+                  onFoldedChange={
+                    stage.over
+                      ? (fold) =>
+                          setOpened((held) =>
+                            fold
+                              ? held.filter((id) => id !== stage.id)
+                              : [...held, stage.id],
+                          )
+                      : undefined
+                  }
+                  action={
+                    voteLink && stage.bidReady ? (
+                      <LinkButton
+                        label={voteLink.label}
+                        track="Bid vote: start from its stage"
+                        disabled={voteLink.disabled && startWhy === null}
+                        unmet={startWhy}
+                        onPress={() => setStarting(true)}
+                      />
+                    ) : null
+                  }
+                />
+                {folded ? null : rowsOf(stage.candidates)}
+              </View>
+            );
+          })}
+        </>
+      );
   }
 
   const working = data !== undefined && entry.show && candidates.length > 0;
@@ -339,6 +362,13 @@ export function RecruitmentListScreen() {
                 onPress: () => setAdding(true),
               }
             : null,
+        search: working
+          ? {
+              value: typed,
+              onChange: setTyped,
+              placeholder: RUSH_BOARD_WORDS.search,
+            }
+          : null,
       }}
       header={
         <Header
@@ -367,18 +397,23 @@ export function RecruitmentListScreen() {
         {banner || filterCount > 0 ? (
           <View style={styles.top}>
             {banner ? (
-              <Group>
-                <Row
-                  track="Bid vote: open from the top row"
-                  lead={<Symbol name="vote" tint={color.textMuted} />}
+              <TaskStack>
+                <PressedTask
+                  track="Bid vote: open from its card"
+                  symbol="vote"
                   title={banner.title}
-                  meta={banner.detail}
-                  trailing={
-                    <Symbol name="open" size="small" tint={color.textMuted} />
-                  }
+                  line={banner.detail}
+                  take={{
+                    word: banner.take,
+                    label: `${banner.take}, ${banner.title}`,
+                    track: "Bid vote: open from its card",
+                    unmet: null,
+                    pending: false,
+                    onPress: () => openVote(banner.voteId),
+                  }}
                   onOpen={() => openVote(banner.voteId)}
                 />
-              </Group>
+              </TaskStack>
             ) : null}
             <ActiveFilterChips filters={filters} />
           </View>
@@ -403,29 +438,24 @@ export function RecruitmentListScreen() {
   );
 }
 
-/** The list's first section, or the board's word over its stage. */
-function ListSkeleton({ board }: { board: boolean }) {
+/** Who to reach out to, over the first stage. */
+function ListSkeleton() {
   return (
     <Skeleton label={RUSH_BOARD_WORDS.loading}>
-      {board ? (
-        <View style={styles.inset}>
-          <ViewWordComing />
-        </View>
-      ) : (
-        <SkeletonHeading over="section" />
-      )}
+      <SkeletonHeading over="section" />
       <Group>
-        <SkeletonRow />
-        <SkeletonRow width="short" />
-        <SkeletonRow />
-        <SkeletonRow width="short" />
+        <SkeletonRow lead="person" />
+        <SkeletonRow lead="person" width="short" />
+        <SkeletonRow lead="person" />
+        <SkeletonRow lead="person" width="short" />
       </Group>
     </Skeleton>
   );
 }
 
 const styles = StyleSheet.create({
-  body: { gap: space[4] },
+  body: { gap: space[5] },
   top: { gap: space[4] },
+  section: { gap: space[1.5] },
   inset: { paddingHorizontal: size.screenInset },
 });

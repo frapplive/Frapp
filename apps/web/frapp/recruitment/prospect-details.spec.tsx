@@ -13,18 +13,15 @@ import {
   RUSH_STAGE_STAMP,
   rushStageFixture,
 } from "@repo/hooks/rush-fixtures";
-import { ProspectSide } from "./prospect-side";
+import { ProspectDetails } from "./prospect-details";
 
 /**
- * A prospect's side column in the new look (R14Prospect, #6457 step 3G4):
- * each row's write, the results a role without `rush:view_results` doesn't
- * see, the bid read only, and every write gone under a paid-write hold.
+ * A prospect's details, at the foot of their page: each row's write, the
+ * sign-up form's answers, and every write gone under a paid-write hold.
  */
 
 const state = vi.hoisted(() => ({
   setOwner: vi.fn(),
-  setFollowUp: vi.fn(),
-  clearFollowUp: vi.fn(),
   rate: vi.fn(),
   changeTags: vi.fn(),
   createTag: vi.fn(),
@@ -52,11 +49,6 @@ vi.mock("@repo/hooks/use-members", async (importOriginal) => ({
 vi.mock("@repo/hooks/use-rush-pipeline", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/use-rush-pipeline")>()),
   useSetRushOwner: () => ({ mutate: state.setOwner, isPending: false }),
-  useSetRushFollowUp: () => ({ mutate: state.setFollowUp, isPending: false }),
-  useClearRushFollowUp: () => ({
-    mutate: state.clearFollowUp,
-    isPending: false,
-  }),
   useRateRushCandidate: () => ({ mutate: state.rate, isPending: false }),
   useCreateRushTag: () => ({ mutate: state.createTag, isPending: false }),
   useSetRushCandidateTags: () => ({
@@ -137,7 +129,7 @@ const MEMBERS = [
   { user_id: "u2", display_name: "Cole Hartman" },
 ];
 
-function renderSide({
+function renderDetails({
   permissions = MEMBER,
   candidate = prospect(),
   writable = true,
@@ -147,13 +139,11 @@ function renderSide({
   writable?: boolean;
 } = {}) {
   return render(
-    <ProspectSide
+    <ProspectDetails
       candidate={candidate}
       stages={STAGES}
       tags={TAGS}
       access={rushPipelineAccess(permissions)}
-      staleDays={7}
-      today={TODAY}
       viewerId="me"
       members={MEMBERS}
       writable={writable}
@@ -169,33 +159,10 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-describe("ProspectSide", () => {
-  it("moves the stage from its picker", async () => {
-    const user = userEvent.setup();
-    renderSide();
-    await user.click(
-      screen.getByRole("button", { name: /Stage of Owen Bradley/ }),
-    );
-    await user.click(await screen.findByRole("option", { name: "Met" }));
-    expect(onMove).toHaveBeenCalledWith(expect.objectContaining({ id: "p1" }), [
-      expect.objectContaining({ key: "met" }),
-    ]);
-  });
-
-  it("reads the bid as where they stand, with no stage to pick and no row of its own", () => {
-    renderSide({
-      permissions: CHAIR,
-      candidate: prospect({ stage: "bid_ready", bid_state: "extended" }),
-    });
-    // The day and who gave it are the header's.
-    expect(screen.getByText(/^Bid given/)).toHaveTextContent(/^Bid given$/);
-    expect(screen.queryByText("Bid")).toBeNull();
-    expect(screen.queryByRole("button", { name: /Stage of/ })).toBeNull();
-  });
-
+describe("ProspectDetails", () => {
   it("claims an unowned prospect, and a chair assigns anyone", async () => {
     const user = userEvent.setup();
-    const { unmount } = renderSide();
+    const { unmount } = renderDetails();
     await user.click(screen.getByRole("button", { name: "Claim" }));
     expect(state.setOwner).toHaveBeenCalledWith(
       {
@@ -208,7 +175,7 @@ describe("ProspectSide", () => {
     );
     unmount();
 
-    renderSide({ permissions: CHAIR });
+    renderDetails({ permissions: CHAIR });
     await user.click(
       screen.getByRole("button", { name: /Owner of Owen Bradley/ }),
     );
@@ -228,13 +195,11 @@ describe("ProspectSide", () => {
 
   it("offers no Claim when the viewer isn't a member the roster names", () => {
     render(
-      <ProspectSide
+      <ProspectDetails
         candidate={prospect()}
         stages={STAGES}
         tags={TAGS}
         access={rushPipelineAccess(MEMBER)}
-        staleDays={7}
-        today={TODAY}
         viewerId="me"
         members={MEMBERS.filter((member) => member.user_id !== "me")}
         writable
@@ -245,7 +210,7 @@ describe("ProspectSide", () => {
   });
 
   it("names a former member who still owns them in the chair's picker", () => {
-    renderSide({
+    renderDetails({
       permissions: CHAIR,
       candidate: prospect({ owner_id: "gone", owner_name: "Sam Reyes" }),
     });
@@ -254,21 +219,16 @@ describe("ProspectSide", () => {
     ).toHaveTextContent("Sam Reyes");
   });
 
-  it("offers no Claim and no follow-up editing on a prospect linked to the viewer", () => {
-    renderSide({ candidate: prospect({ user_id: "me" }) });
+  it("offers no Claim on a prospect linked to the viewer", () => {
+    renderDetails({ candidate: prospect({ user_id: "me" }) });
     expect(screen.queryByRole("button", { name: "Claim" })).toBeNull();
-    expect(screen.queryByRole("button", { name: /Follow-up/ })).toBeNull();
-    expect(screen.queryByRole("textbox", { name: "What to do" })).toBeNull();
   });
 
-  it("draws no Stage picker without rush:add, and no tag Add without rush:notes", () => {
-    renderSide({
-      permissions: MEMBER.filter(
-        (key) => key !== "rush:add" && key !== "rush:notes",
-      ),
+  it("draws no tag Add without rush:notes", () => {
+    renderDetails({
+      permissions: MEMBER.filter((key) => key !== "rush:notes"),
     });
-    expect(screen.queryByRole("button", { name: /Stage of/ })).toBeNull();
-    expect(screen.getByText("Engaged")).toBeInTheDocument();
+    expect(screen.getByText("Soccer")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Add a tag/ })).toBeNull();
     expect(screen.queryByRole("button", { name: "Remove Soccer" })).toBeNull();
   });
@@ -279,7 +239,7 @@ describe("ProspectSide", () => {
       (_input: unknown, options: { onError: (error: unknown) => void }) =>
         options.onError({ status: 409 }),
     );
-    renderSide();
+    renderDetails();
     await user.click(screen.getByRole("button", { name: "Claim" }));
     await vi.waitFor(() =>
       expect(said.toast).toHaveBeenCalledWith(
@@ -288,47 +248,19 @@ describe("ProspectSide", () => {
     );
   });
 
-  it("saves the follow-up's note on Enter and clears it with the X", async () => {
+  it("rates with a star", async () => {
     const user = userEvent.setup();
-    renderSide({
-      candidate: prospect({ follow_up_on: TODAY, follow_up_note: "Dinner" }),
-    });
-    const note = screen.getByRole("textbox", { name: "What to do" });
-    await user.clear(note);
-    await user.type(note, "House tour{Enter}");
-    expect(state.setFollowUp).toHaveBeenCalledWith(
-      expect.objectContaining({
-        candidateId: "p1",
-        dueOn: TODAY,
-        note: "House tour",
-      }),
-      expect.anything(),
-    );
-    await user.click(screen.getByRole("button", { name: "Clear follow-up" }));
-    expect(state.clearFollowUp).toHaveBeenCalledWith("p1", expect.anything());
-  });
-
-  it("rates with a star, and shows everyone's rating to view results", async () => {
-    const user = userEvent.setup();
-    renderSide({ permissions: RESULTS });
+    renderDetails({ permissions: RESULTS });
     await user.click(screen.getByRole("button", { name: "5 of 5" }));
     expect(state.rate).toHaveBeenCalledWith(
       { candidateId: "p1", rating: 5 },
       expect.anything(),
     );
-    expect(screen.getByText("★ 4.4 · 12 ratings")).toBeInTheDocument();
-  });
-
-  it("hides everyone's rating without view results", () => {
-    renderSide({ permissions: MEMBER });
-    expect(screen.getByRole("button", { name: "5 of 5" })).toBeInTheDocument();
-    expect(screen.queryByText("Everyone")).toBeNull();
-    expect(screen.queryByText(/4\.4/)).toBeNull();
   });
 
   it("adds and removes tags, and a chair creates one", async () => {
     const user = userEvent.setup();
-    renderSide({ permissions: CHAIR });
+    renderDetails({ permissions: CHAIR });
     await user.click(screen.getByRole("button", { name: "Remove Soccer" }));
     expect(state.changeTags).toHaveBeenCalledWith(
       { candidateId: "p1", remove: "t1" },
@@ -369,7 +301,7 @@ describe("ProspectSide", () => {
       referrer_suggestion: null,
       answers: [{ question: "Major", answer: "Finance" }],
     };
-    renderSide({
+    renderDetails({
       candidate: prospect({ origin: "pnm", created_by_name: null }),
     });
     const form = screen.getByRole("heading", { name: "From the sign-up form" })
@@ -395,7 +327,7 @@ describe("ProspectSide", () => {
   it("asks whether the member the form matched referred them (#5985)", async () => {
     const user = userEvent.setup();
     state.form = matched();
-    renderSide({ candidate: prospect({ origin: "pnm" }) });
+    renderDetails({ candidate: prospect({ origin: "pnm" }) });
     expect(screen.getByText("Cole Hartman")).toBeInTheDocument();
     expect(screen.getByText("“Colby H”")).toBeInTheDocument();
     await user.click(
@@ -411,7 +343,7 @@ describe("ProspectSide", () => {
   it("says a confirmed referrer with the check, and lets a wrong yes be taken back", async () => {
     const user = userEvent.setup();
     state.form = matched({ referrer_confirmed: true });
-    renderSide({ candidate: prospect({ origin: "pnm" }) });
+    renderDetails({ candidate: prospect({ origin: "pnm" }) });
     expect(
       screen.getByRole("button", { name: "Confirmed" }),
     ).toBeInTheDocument();
@@ -423,26 +355,26 @@ describe("ProspectSide", () => {
 
   it("only names the matched member to a role that can't answer, or under a hold", () => {
     state.form = matched();
-    const { unmount } = renderSide({
+    const { unmount } = renderDetails({
       permissions: ["members:view", "rush:view"],
       candidate: prospect({ origin: "pnm" }),
     });
     expect(screen.getByText("Cole Hartman")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /referred them/ })).toBeNull();
     unmount();
-    renderSide({ writable: false, candidate: prospect({ origin: "pnm" }) });
+    renderDetails({ writable: false, candidate: prospect({ origin: "pnm" }) });
     expect(screen.queryByRole("button", { name: /referred them/ })).toBeNull();
   });
 
   it("shows the form of someone added by hand once a sign-up is merged into them", () => {
     state.form = null;
-    const { unmount } = renderSide();
+    const { unmount } = renderDetails();
     expect(
       screen.queryByRole("heading", { name: "From the sign-up form" }),
     ).toBeNull();
     unmount();
     state.form = matched({ class_year: 2029 });
-    renderSide();
+    renderDetails();
     expect(
       screen.getByRole("heading", { name: "From the sign-up form" }),
     ).toBeInTheDocument();
@@ -452,28 +384,22 @@ describe("ProspectSide", () => {
   it("says a form that didn't load only for a prospect who signed up", () => {
     state.form = undefined;
     state.formError = new Error("offline");
-    const { unmount } = renderSide();
+    const { unmount } = renderDetails();
     expect(screen.queryByText("Couldn't load the sign-up form")).toBeNull();
     unmount();
-    renderSide({ candidate: prospect({ origin: "pnm" }) });
+    renderDetails({ candidate: prospect({ origin: "pnm" }) });
     expect(
       screen.getByText("Couldn't load the sign-up form"),
     ).toBeInTheDocument();
   });
 
   it("takes every write away under a paid-write hold", () => {
-    renderSide({
+    renderDetails({
       permissions: CHAIR,
       writable: false,
-      candidate: prospect({ follow_up_on: TODAY, follow_up_note: "Dinner" }),
     });
-    expect(screen.queryByRole("button", { name: /Stage of/ })).toBeNull();
     expect(screen.queryByRole("button", { name: /Owner of/ })).toBeNull();
     expect(screen.queryByRole("button", { name: "Claim" })).toBeNull();
-    expect(screen.queryByRole("textbox", { name: "What to do" })).toBeNull();
-    expect(
-      screen.queryByRole("button", { name: "Clear follow-up" }),
-    ).toBeNull();
     expect(screen.queryByRole("button", { name: "5 of 5" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Remove Soccer" })).toBeNull();
     expect(screen.queryByRole("button", { name: /Add a tag/ })).toBeNull();

@@ -72,7 +72,7 @@ import { CodePane } from "./code-pane";
 import { AddProspectDialog, ClosedReasonDialog } from "./dialogs";
 import { failed, MARK_SAYS } from "./failed";
 import { ProspectList } from "./list";
-import { ProspectPane } from "./prospect-pane";
+import { PROSPECT_WIDTH_CLASS, ProspectPane } from "./prospect-pane";
 import { RecruitmentSignups } from "./signups";
 import { RecruitmentSummary } from "./summary";
 
@@ -126,11 +126,11 @@ export function RecruitmentPage() {
  * and Back closes it: opening pushes the address and closing goes Back over
  * it (`@/lib/address/address`, as the new chat's thread does), so Back never
  * reopens what was closed. An address the read in hand doesn't hold is read
- * again once before it is called gone (#4084's rule, `useGoneAfterRecheck`). Beside it the board or list shares the room with the
- * prospect until it reaches the narrow width (576), and the prospect takes
- * the rest (#7636), so in a window under ~1,300 px the list is narrower than
- * 576 and its columns fold; in a narrow window the prospect takes the page,
- * with a back crumb to the list (R15Shell's one column).
+ * again once before it is called gone (#4084's rule, `useGoneAfterRecheck`).
+ * Beside it the board or list shares the room with the prospect until that is
+ * as wide as one column reads well (576), and takes the rest; in a narrow
+ * window the prospect takes the page, with a back crumb to the list
+ * (R15Shell's one column).
  *
  * Board and List are remembered on each device, as today
  * (`@repo/hooks/list-layout`), and Board is where a member lands the first
@@ -368,7 +368,10 @@ function Pipeline() {
       ) : (
         // Fills like the prospect it stands in for, so nothing jumps when
         // the prospect arrives.
-        <Pane width="fill">
+        <Pane
+          width="fill"
+          className={single ? undefined : PROSPECT_WIDTH_CLASS}
+        >
           <PaneHeader
             title={term}
             compact
@@ -468,12 +471,10 @@ function Pipeline() {
       <Pane
         onClickCapture={settle}
         // The list fills, so the row reaches the window's right edge beside
-        // the code card, a fixed side pane (#7636). Beside the prospect, which
-        // fills too, the two share the room until the list reaches the narrow
-        // width, and the prospect takes the rest: a narrow window never
-        // squeezes the prospect behind a fixed list.
+        // the code card, a fixed side pane (#7636). Beside the prospect, the
+        // two share the room until the prospect is as wide as it reads well,
+        // and the board or list takes the rest.
         width="fill"
-        className={prospect ? "fr:max-w-pane-narrow" : undefined}
       >
         <PaneHeader
           title={term}
@@ -532,6 +533,7 @@ function Pipeline() {
               />
             ) : data && view === "signups" ? (
               <RecruitmentSignups
+                stages={data.stages}
                 candidates={candidates}
                 today={today}
                 openCode={openCode ? (openCode.id ?? "") : null}
@@ -596,9 +598,9 @@ function Pipeline() {
                     all={candidates}
                     shown={shown}
                     canMove={access.move && writable}
-                    viewResults={access.viewResults}
                     staleDays={data.stale_days}
                     today={today}
+                    openId={openId}
                     onOpen={openProspect}
                     onMove={mover.request}
                     canMarkJoined={(candidate) =>

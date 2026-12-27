@@ -30,7 +30,6 @@ const NOT_QUIET: Record<string, string> = {
   "Couldn't make the page to print":
     "The sign-up form's code, which names no one.",
   "Couldn't open the form": "The sign-up form's switch, which names no one.",
-  Details: "The same word as on any record.",
   "Pick your school": "The chapter's own school, on its profile.",
   "council-flow: school search failed":
     "The council's school, not a candidate search.",

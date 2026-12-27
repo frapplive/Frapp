@@ -15,12 +15,16 @@
 @import "./figures/figures.css";
 @import "./file-tile/file-tile.css";
 @import "./glyph/glyph.css";
+@import "./history/history.css";
 @import "./label/label.css";
 @import "./name-card/name-card.css";
+@import "./note/note.css";
 @import "./now/now.css";
 @import "./paper-chip/paper-chip.css";
 @import "./person/person.css";
 @import "./points/points.css";
+@import "./prospect/prospect.css";
+@import "./rating/rating.css";
 @import "./scan-code/scan-code.css";
 @import "./take/take.css";
 @import "./task-card/task-card.css";

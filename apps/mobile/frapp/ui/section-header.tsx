@@ -39,6 +39,8 @@ const LINK_REACH = {
 type SectionHeaderProps = {
   /** Sentence case, never bold capitals. */
   title: string;
+  /** Before the title: the dot of a stage's color. */
+  lead?: ReactNode;
   /** "4 people · 1 done", or a number, in the fainter grey after the title. */
   count?: string | number;
   /**
@@ -85,6 +87,7 @@ type SectionHeaderProps = {
  */
 export function SectionHeader({
   title,
+  lead,
   count,
   countTone,
   action,
@@ -105,6 +108,7 @@ export function SectionHeader({
   const drawn = emojiText(title, quiet ? "label" : "title");
   return (
     <View style={[styles.header, { paddingHorizontal: inset }]}>
+      {lead}
       {onFoldedChange ? (
         // As the page header's title door is built (`header.tsx`): one
         // press for a finger, two things for a screen reader, so a section

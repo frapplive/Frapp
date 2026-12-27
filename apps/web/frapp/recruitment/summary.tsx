@@ -7,8 +7,9 @@ import {
   type RushPipelineCandidate,
   type RushStage,
 } from "@repo/hooks";
-import { formatRushRatingAverage } from "@repo/validation";
-import { Face } from "../ui/face";
+import { rushProspectColour } from "@repo/hooks/rush-people";
+import { ProspectFace, StageDot } from "@repo/ui/web/prospect";
+import { faceInitials, formatRushRatingAverage } from "@repo/validation";
 import { Group, Row } from "../ui/row";
 import { SectionHeader } from "../ui/section-header";
 import { StarFigure } from "../ui/stars";
@@ -89,8 +90,9 @@ export function RecruitmentSummary({
               aria-label={`${row.label}: ${row.count}`}
               className="fr:flex fr:min-h-row-compact fr:items-center fr:gap-4 fr:border-b fr:border-line fr:px-4 fr:py-2 fr:last:border-b-0"
             >
-              <span className="fr:w-board-column fr:min-w-0 fr:truncate fr:text-label fr:text-text">
-                {row.label}
+              <span className="fr:flex fr:w-board-column fr:min-w-0 fr:items-center fr:gap-2 fr:text-label fr:text-text">
+                <StageDot color={row.color} />
+                <span className="fr:truncate">{row.label}</span>
               </span>
               <span
                 aria-hidden="true"
@@ -118,7 +120,15 @@ export function RecruitmentSummary({
               return (
                 <Row
                   key={row.id}
-                  lead={<Face size="small" name={row.display_name} />}
+                  lead={
+                    candidate ? (
+                      <ProspectFace
+                        small
+                        initials={faceInitials(row.display_name)}
+                        color={rushProspectColour(candidate, stages)}
+                      />
+                    ) : undefined
+                  }
                   title={row.display_name}
                   onOpen={candidate ? () => onOpen(candidate) : undefined}
                   trailing={

@@ -42,7 +42,7 @@ Two things follow from where the keys were given:
 
 ## Pipeline
 
-The recruitment page (#5924, slice 1 of the IFC recruitment work, #5833): web's page in the dashboard sidebar and the phone's screen under More, both named with the chapter's vocabulary term. It needs the `rush` module on, `members:view` and `rush:view`. Web shows a **board** (a column per stage) and a **list** of the same prospects; the phone shows a list in the order to work it, and the chair's board one stage at a time under the word that names it. A prospect opens a panel on web and a screen on the phone, with their stage, rating, tags and notes.
+The recruitment page (#5924, slice 1 of the IFC recruitment work, #5833): web's page in the dashboard sidebar and the phone's screen under More, both named with the chapter's vocabulary term. It needs the `rush` module on, `members:view` and `rush:view`. Web shows a **board** (a column per stage) and a **list** of the same prospects. The phone shows who to reach out to, then everyone under their stage. A prospect opens a panel on web and a screen on the phone: how far they have come, their follow-up, what members say, what has happened, and their details.
 
 ### Stages
 
@@ -63,7 +63,7 @@ Stage, fit rating and bid are three separate things, because a chapter acts on e
 
 - **A holder of `rush:manage` renames, adds, reorders and hides stages within a category,** on the Recruitment page of Chapter settings. A stage never changes category and is never deleted, because prospects point at it; hiding takes it off the board and the stage pickers. **New** and **Closed** must each keep at least one visible stage. A hidden stage that still holds prospects keeps its board column, so nobody goes missing.
 - **Anything automatic goes by category, never by name.** An automatic move lands in the first visible stage of its category, and is skipped when every stage there is hidden. Adding a prospect lands them in the first visible New stage, whatever the chapter calls it. The first logged contact moves a prospect still in a New stage to the first visible Contacted stage (#5934); a prospect already past New stays where they are. The move on attendance at an event comes with a later slice ([`ifc-recruitment.md` § Stages](ifc-recruitment.md#stages)).
-- **Moving a prospect needs `rush:add`.** Any visible stage can be chosen; the board also takes a drag.
+- **Moving a prospect needs `rush:add`.** Any visible stage can be chosen, from their page, from a hold on their row on the phone, or from their card's menu on web's board, which also takes a drag.
 - **A Closed stage needs a reason.** A member picks one of: Not interested, Not eligible, Chapter passed, No response. Leaving Closed clears it. Three more reasons (Accepted elsewhere, Withdrew, Deleted their information) are set only by the system, in later slices.
 - **On the board, every Closed stage folds into one Closed column** at the end, so the board fits a laptop window. Dropping a card there asks for the reason, and for which Closed stage when there is more than one.
 - **A bid is not a stage, but it can place a prospect.** An open prospect given a bid is under **Bid given** whatever their stage, one who joined is under **Joined**, and each group shows only while someone is in it. Those cards don't drag. Closing a prospect given a bid moves them to Closed. No stage move changes the bid; which marks move the stage is in [§ Bids](#bids).
@@ -95,7 +95,7 @@ Stage, fit rating and bid are three separate things, because a chapter acts on e
 
 Built in #5934 (slice 2 of #5833). The reasoning and the recruitment week they're checked against: [`ifc-recruitment.md` § Contact tracking and follow-ups](ifc-recruitment.md#contact-tracking-and-follow-ups).
 
-- **Log a contact** (`rush:add`): the kind (text, call, in person, social DM, email, at an event), the day (today by default; any day back to 120 days, never a later one), and an optional note of up to 500 characters. Who logged it is recorded. On the phone it is two taps from the prospect: Log contact, then the kind.
+- **Log a contact** (`rush:add`): the kind (text, call, in person, social DM, email, at an event), the day (today by default; any day back to 120 days, never a later one), and an optional note of up to 500 characters. Who logged it is recorded. Texted, Called and Met log one for today in one tap on their page. More has the other kinds, another day and the note.
   - The prospect's **last contact** is the newest logged day ("Contacted November 18"); the history says who logged it. A contact dated earlier than the last one doesn't move it back.
   - Logging any contact **clears the follow-up**.
   - A contact's note reads like a recruitment note: only with `rush:read_notes`, and never on a prospect linked to the reader. Everyone with `rush:view` sees that the contact happened. Nobody logs a contact with themself.
@@ -106,7 +106,7 @@ Built in #5934 (slice 2 of #5833). The reasoning and the recruitment week they'r
   - **The push:** that member gets a push and an inbox item on the morning it's due (9 AM to noon in their own time zone, as task and dues reminders go out), once per follow-up day, while recruitment is on and they still hold `rush:add`. It opens the prospect.
 - **The stale alert:** an open prospect with no logged contact for the chapter's **stale days** (default 7, from 1 to 60, set on the Recruitment settings page with `rush:manage`) **needs a follow-up**: counted from the last contact, or from the day they were added when nobody has logged one. The screens flag it. Its owner is told once, on their morning, per stretch without contact; a prospect with no owner is only flagged.
 - **The pushes have no switch** in notification settings (category `rush`): each is a follow-up someone set for the member or a prospect they own, so muting it would drop the work rather than the noise. Neither push carries a note or the follow-up's own words: the title names the prospect, and the prospect's screen says what to do.
-- **Where they show:** web's page header says "N follow-ups due today" (the viewer's own, due today or earlier). The phone's list has them first, under **Due**, then the stale prospects under **Going quiet**.
+- **Where they show:** web's page header says "N follow-ups due today" (the viewer's own, due today or earlier). The phone's list has a follow-up due today or earlier first, under **Reach out today**, then the stale prospects under **Going quiet**, and both are under their stage below as well. On both apps a prospect's follow-up is a task on their page: its box clears it and a press changes it.
 
 ## Voting on bids
 
@@ -136,7 +136,7 @@ A chapter votes in Frapp on who gets a bid, by its own rules (Paul, 2026-12-22, 
 - **A member's answer goes nowhere else:** no address, log, error, event, notice, chat message, council screen or live signal carries it, and the three buttons are recorded under one name.
 - **A result only informs.** It marks no bid, moves no stage, and is posted and sent nowhere ([§ Bids](#bids)). The prospect's history says "The chapter voted to give Oscar a bid", or "voted not to".
 - **Notices.** Every voter but the starter is told when a vote starts. When a vote closes at its time, whoever started it is told, and how many names were short of quorum. Neither notice names a prospect or says how a vote went.
-- **Getting to it.** A runner starts a vote from Bid ready, and the same link opens it while it runs. A voter opens it from the notice, from Needs you until they have answered every open name ([`activity.md` § Needs you](activity.md#needs-you)), or from a row at the top of Recruitment.
+- **Getting to it.** A runner starts a vote from Bid ready. While it runs, a card at the top of Recruitment opens it, for whoever answers in it or runs votes. A voter also opens it from the notice, or from Needs you until they have answered every open name ([`activity.md` § Needs you](activity.md#needs-you)).
 - **On a wide web page a runner sees no answer buttons of their own in the room,** because that page may be on a projector. They answer on their phone or in a narrower window.
 - **Shipped phones.** The Vote button that phones up to 0.20 still draw answers 410 with words to update the app, and `viewer_has_voted` is always false for them. `rush_candidate_votes` keeps its old rows, and no vote is added to it.
 
@@ -157,9 +157,9 @@ A chapter votes in Frapp on who gets a bid, by its own rules (Paul, 2026-12-22, 
   | **Not joined** | Joined | Goes back to Bid given when a bid had been marked, else to no bid |
 
   A mark already made answers the same again and writes nothing. Any other state answers 409 in words ("They already joined."), and when two people make different marks at once, one is told someone else just did.
-- **While a mark places someone,** their details read Bid given or Joined as the stage, with no stage to pick.
+- **While a mark places someone,** their page reads Bid given or Joined as the stage, with no stage to pick.
 - **Nobody marks their own prospect record.**
-- **Invite to Frapp** (`members:invite` and `rush:bid`) on a prospect given a bid or joined opens the chapter's normal invite with their sign-up address and the new member role ([§ Settings](#settings)) filled in. It isn't offered for someone closed, already in the chapter, or who withdrew. An invite sent from a prospect goes to one address, or is a link made for them alone, never the chapter's own link. Once one is out their thread says who sent it, and until it is used or runs out the action reads **Invite again** and waits behind the dots.
+- **Invite to Frapp** (`members:invite` and `rush:bid`) on a prospect given a bid or joined opens the chapter's normal invite with their sign-up address and the new member role ([§ Settings](#settings)) filled in. It isn't offered for someone closed, already in the chapter, or who withdrew. An invite sent from a prospect goes to one address, or is a link made for them alone, never the chapter's own link. Once one is out their history says who sent it, and until it is used or runs out the action reads **Invite again** and waits behind the dots.
 - **Someone who withdrew** (`rush_candidates.withdrew_at`: they withdrew or had their information deleted) is sent no invite from their prospect, even after a member reopened them, until they sign up again.
 - **Joining marks itself.** When an invite sent from a prospect is redeemed, that prospect is marked joined and linked to the account. Only that invite does it: nothing matches by email or name, and sending the same address a new invite from the Members screens drops the link. A mark that fails never fails the join. One already marked joined by hand keeps who marked them. Merging two prospects keeps the invites sent from either.
 - **Joined closes the work.** Someone who joined is out of the open count and is not counted as closed, never goes stale, has no follow-up due and offers no Log a contact ([§ Contacts, owner and follow-ups](#contacts-owner-and-follow-ups)); the morning pushes skip them.
@@ -168,7 +168,7 @@ A chapter votes in Frapp on who gets a bid, by its own rules (Paul, 2026-12-22, 
 
 ## Funnel
 
-Built in #5973 (slice 3 of #5833) as the page's **Summary**, on web beside Board and List and on the phone beside List.
+Built in #5973 (slice 3 of #5833) as web's **Summary**, beside Board and List.
 
 - **It counts the board's own cards.** It is worked out from the same pipeline read the board draws (`rushDashboard` in `@repo/hooks`), so no number can disagree with the board, and it counts the whole pipeline whatever a view or search narrows.
 - **The numbers:** open prospects (everyone neither closed nor joined, so a bid given counts); the viewer's own open prospects, for a role that can own them (`rush:add`); how many need a follow-up ([§ Contacts, owner and follow-ups](#contacts-owner-and-follow-ups)); follow-ups due today or earlier, whoever they are for; bids given, which counts everyone given one, whatever came after; and joined.

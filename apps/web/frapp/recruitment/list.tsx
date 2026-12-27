@@ -30,8 +30,14 @@ import {
   type RushListSort,
   type RushListSortKey,
 } from "@repo/hooks/rush-list";
+import { rushProspectColour } from "@repo/hooks/rush-people";
 import { size } from "@repo/theme/tokens";
-import { formatRushDay, formatRushRatingAverage } from "@repo/validation";
+import { ProspectFace } from "@repo/ui/web/prospect";
+import {
+  faceInitials,
+  formatRushDay,
+  formatRushRatingAverage,
+} from "@repo/validation";
 import { StarFigure } from "../ui/stars";
 import { StatusSymbol } from "../ui/status-symbol";
 import { S } from "../ui/symbol";
@@ -267,7 +273,11 @@ export function ProspectList({
               >
                 <TableCell wide>
                   <span className="fr:flex fr:min-w-0 fr:items-center fr:gap-3">
-                    <Face size="medium" name={candidate.display_name} />
+                    <ProspectFace
+                      small
+                      initials={faceInitials(candidate.display_name)}
+                      color={rushProspectColour(candidate, stages)}
+                    />
                     <TableName onOpen={() => onOpen(candidate)}>
                       {candidate.display_name}
                     </TableName>

@@ -265,33 +265,27 @@ describe("a row a link named", () => {
 describe("Screen's foot", () => {
   /** The room under the content: the bar's own place, and a gap over it. */
   const under = (bar: number) => size.floatingBarFoot + bar + space[4];
-  const foot = (fills: boolean, place: string | null = null) => {
+  const foot = (place: string | null = null) => {
     act(() => {
       tree = create(
         <BarPlaceContext value={place}>
-          <Screen fills={fills}>{null}</Screen>
+          <Screen>{null}</Screen>
         </BarPlaceContext>,
       );
     });
-    return flatStyle(list().contentContainerStyle as ViewStyle[]) as ViewStyle;
+    return flatStyle(list().contentContainerStyle as ViewStyle) as ViewStyle;
   };
 
   it("is as tall as its content, over the room the bar takes", () => {
-    const { flexGrow, paddingBottom } = foot(false);
+    const { flexGrow, paddingBottom } = foot();
     expect(flexGrow).toBeUndefined();
     expect(paddingBottom).toBe(under(size.barRow));
   });
 
   it("leaves room for the bar's places too on a tab's own screen", () => {
-    expect(foot(false, "calendar").paddingBottom).toBe(
+    expect(foot("calendar").paddingBottom).toBe(
       under(size.barRow + size.barPlaces),
     );
-  });
-
-  it("with fills, short content reaches down to the bar, never under it", () => {
-    const { flexGrow, paddingBottom } = foot(true);
-    expect(flexGrow).toBe(1);
-    expect(paddingBottom).toBe(under(size.barRow));
   });
 
   it("is an opened page's on a tab's own screen that has a way back", () => {

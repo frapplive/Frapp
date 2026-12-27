@@ -4,7 +4,9 @@ import {
   RUSH_CONTACT_KIND_LABELS,
   RUSH_CONTACT_KINDS,
   RUSH_CONTACT_LOOKBACK_DAYS,
+  formatRushPastDay,
   isRushWorkOpen,
+  showAllLabel,
   shiftRushDayKey,
 } from "@repo/validation";
 import {
@@ -20,12 +22,9 @@ import { useRushMarks, type RushMarkSays } from "./rush-marks";
 import { rushNotesMode, type RushPipelineAccess } from "./rush-pipeline";
 import {
   RUSH_PROSPECT_WORDS as WORDS,
-  rushFollowUpStrip,
-  rushProspectMeta,
-  rushProspectOriginLine,
-  rushProspectThread,
-  type RushThreadDay,
-  type RushThreadItem,
+  rushProspectHead,
+  rushProspectHistory,
+  type RushHistoryItem,
 } from "./rush-prospect";
 import {
   rushProspectActions,
@@ -39,7 +38,6 @@ import { useCandidateForm } from "./use-interest-form";
 import { useChapterRoster, useMemberDisplayNames } from "./use-members";
 import {
   useAddRushNote,
-  useClearRushFollowUp,
   useDeleteRushNote,
   useEditRushNote,
   useLogRushContact,
@@ -61,8 +59,8 @@ import { useViewerUserId } from "./use-user";
  * its rendering, and passes in how it says a refused write (`failed`).
  */
 
-/** The thread column's props, on both apps. */
-export type RushProspectThreadProps = {
+/** What a page's writes work from, on both apps. */
+export type RushProspectBodyProps = {
   candidate: RushPipelineCandidate;
   stages: readonly RushStage[];
   access: RushPipelineAccess;
@@ -72,27 +70,6 @@ export type RushProspectThreadProps = {
   viewerName: string | null;
   /** Why a paid write is held, or null when writes are open. */
   hold: string | null;
-};
-
-/** What has happened's props, on both apps. */
-export type RushThreadItemsProps = {
-  candidate: RushPipelineCandidate;
-  access: RushPipelineAccess;
-  viewerId: string | null;
-  readNotes: boolean;
-  writable: boolean;
-};
-
-/** One line of what has happened, on both apps. */
-export type RushThreadLineProps = {
-  item: RushThreadItem;
-  candidate: RushPipelineCandidate;
-  origin: string;
-  viewerId: string | null;
-  canWrite: boolean;
-  canManage: boolean;
-  writable: boolean;
-  faces: RushProspectFaces;
 };
 
 /** A note's props, on both apps (each adds the face it draws). */
@@ -130,8 +107,6 @@ type RushProspectMain<Icon> = {
   label: string;
   track: string;
   icon: Icon;
-  /** Reopen isn't the step to take next, so it is drawn quiet. */
-  quiet: boolean;
   /**
    * A mark is on its way, so a double press doesn't also take the button
    * that follows it, or the invite is reading what to fill in.
@@ -164,18 +139,17 @@ function useOncePerTap(): (label: string) => boolean {
 }
 
 /**
- * A prospect's page above its drawing, on both apps: the header's name and
- * line (`meta`), its main button and "..." rows (`rushProspectActions`), each
- * with the app's symbol for its kind, and the invite the page opens
- * (`useRushInvite`). `sideProps` and `threadProps` are what the details and
- * the thread are drawn from.
+ * A prospect's page above its drawing, on both apps: who they are
+ * (`rushProspectHead`), its main button and "..." rows
+ * (`rushProspectActions`), each with the app's symbol for its kind, and the
+ * invite the page opens (`useRushInvite`). `sideProps` and `bodyProps` are
+ * what the details and the rest of the page are drawn from.
  */
 export function useRushProspectPage<Icon>({
   candidate,
   stages,
   tags,
   access,
-  staleDays,
   today,
   hold,
   onMove,
@@ -183,8 +157,10 @@ export function useRushProspectPage<Icon>({
   icons,
 }: Pick<
   RushProspectSideProps,
-  "candidate" | "stages" | "tags" | "access" | "staleDays" | "today" | "onMove"
+  "candidate" | "stages" | "tags" | "access" | "onMove"
 > & {
+  /** `YYYY-MM-DD` on this device. */
+  today: string;
   /** Why a paid write is held, or `null` when writes are open. */
   hold: string | null;
   /** How the app says a mark (`useRushMarks`). */
@@ -207,6 +183,8 @@ export function useRushProspectPage<Icon>({
       (action) => action?.kind === "invite",
     ),
   });
+  // Its read is shared with the details' sign-up form.
+  const form = useCandidateForm(candidate.id);
   const once = useOncePerTap();
   const run = ({ kind, stages: into }: RushProspectAction<RushStage>) => {
     switch (kind) {
@@ -225,7 +203,6 @@ export function useRushProspectPage<Icon>({
     label: actions.main.label,
     track: actions.main.track,
     icon: icons[actions.main.kind],
-    quiet: actions.main.kind === "reopen",
     pending: marks.pending || invite.pending,
     unmet: hold,
     onSelect: () => {
@@ -238,14 +215,12 @@ export function useRushProspectPage<Icon>({
     stages,
     tags,
     access,
-    staleDays,
-    today,
     viewerId,
     members,
     writable,
     onMove,
   };
-  const threadProps: RushProspectThreadProps = {
+  const bodyProps: RushProspectBodyProps = {
     candidate,
     stages,
     access,
@@ -256,7 +231,14 @@ export function useRushProspectPage<Icon>({
   };
   return {
     name: candidate.display_name,
-    meta: rushProspectMeta(candidate, stages, today),
+    head: rushProspectHead({
+      candidate,
+      stages,
+      viewResults: access.viewResults,
+      classYear: form.data?.class_year ?? null,
+      viewerId,
+      today,
+    }),
     main,
     more: actions.more.map((action) => ({
       label: action.label,
@@ -271,76 +253,70 @@ export function useRushProspectPage<Icon>({
       prospect: invite.prospect,
     },
     sideProps,
-    threadProps,
+    bodyProps,
   };
 }
 
 /**
- * The thread column's gates and its follow-up strip. Every write keeps
- * today's gates: the role's key (`access`), and a paid write that is open
- * (`hold`). Under a hold the writes give way to that one line (`holdLine`).
+ * What a page may write. Every write keeps today's gates: the role's key
+ * (`access`), and a paid write that is open (`hold`). Under a hold the writes
+ * give way to that one line (`holdLine`).
  */
-export function useRushProspectThread({
+export function rushProspectGates({
   candidate,
   access,
-  today,
   viewerId,
   hold,
-  failed,
-}: Omit<RushProspectThreadProps, "stages" | "viewerName"> & {
-  failed: RushWriteFailed;
-}) {
+}: Pick<RushProspectBodyProps, "candidate" | "access" | "viewerId" | "hold">) {
   const writable = hold === null;
   const self = viewerId !== null && candidate.user_id === viewerId;
   const mode = rushNotesMode(access, candidate.user_id, viewerId);
   const canWork = access.add && !self;
   const canWrite = !!mode?.write;
-  const clear = useClearRushFollowUp();
+  // Nothing is left to do once they joined or were closed; notes stay.
+  const work = writable && canWork && isRushWorkOpen(candidate);
   return {
     writable,
-    strip: rushFollowUpStrip(candidate, today),
-    /** The strip's Done. */
-    canClear: canWork && writable,
-    clearing: clear.isPending,
-    clearFollowUp: () =>
-      clear.mutate(candidate.id, {
-        onError: failed(WORDS.failed.clearFollowUp),
-      }),
     readNotes: !!mode?.read,
     /** The role writes notes it can't read. */
     notesHidden: !!mode && !mode.read && mode.write,
     holdLine: !writable && (canWork || canWrite) ? hold : null,
-    // Nothing is left to log once they joined or were closed; notes stay.
-    logContact: writable && canWork && isRushWorkOpen(candidate),
+    logContact: work,
+    /** Set, change and clear their follow-up. */
+    followUp: work,
     composer: writable && canWrite,
   };
 }
 
-/** The members' faces a thread's notes wear. */
+/** The members' faces a page's notes wear. */
 export type RushProspectFaces = ReturnType<typeof useMemberDisplayNames>;
 
-/** What has happened, merged by time and split by day (`rushProspectThread`). */
-export function useRushProspectThreadItems({
+/**
+ * What members wrote about them, oldest first, so the newest is by the field
+ * that writes the next; and what has happened, newest first.
+ */
+export function useRushProspectRecord({
   candidate,
   readNotes,
+  viewerId,
+  today,
 }: {
   candidate: RushPipelineCandidate;
   readNotes: boolean;
+  viewerId: string | null;
+  today: string;
 }):
   | { status: "error"; error: unknown; retry: () => void }
   | { status: "pending" }
   | {
       status: "ready";
-      days: RushThreadDay[];
-      origin: string;
+      notes: RushNote[];
+      history: RushHistoryItem[];
       faces: RushProspectFaces;
     } {
   const contacts = useRushContacts(candidate.id);
   const notes = useRushNotes(candidate.id, { enabled: readNotes });
-  // Shares its read with the side column's (the phone's details') sign-up form.
-  const form = useCandidateForm(candidate.id, {
-    enabled: candidate.origin === "pnm",
-  });
+  const form = useCandidateForm(candidate.id);
   const faces = useMemberDisplayNames();
 
   if (contacts.isError || (readNotes && notes.isError)) {
@@ -358,14 +334,52 @@ export function useRushProspectThreadItems({
   }
   return {
     status: "ready",
-    days: rushProspectThread({
+    notes: readNotes
+      ? [...(notes.data ?? [])].sort((a, b) =>
+          a.created_at.localeCompare(b.created_at),
+        )
+      : [],
+    history: rushProspectHistory({
       candidate,
       contacts: contacts.data,
-      notes: readNotes ? (notes.data ?? []) : [],
+      sourceLabel: form.data?.source_label ?? null,
+      viewerId,
+      today,
     }),
-    origin: rushProspectOriginLine(candidate, form.data?.source_label ?? null),
     faces,
   };
+}
+
+/** How much of a long record shows until the rest is asked for. */
+const RECORD_SHOWN = 5;
+
+/**
+ * The newest of a list, and what shows all of it: `null` when it does, or when
+ * it would only be hiding one.
+ */
+export function rushNewest<T>(
+  items: readonly T[],
+  all: boolean,
+  /** Which end of the list the newest is at. */
+  newest: "first" | "last",
+): { items: readonly T[]; showAll: string | null } {
+  if (all || items.length <= RECORD_SHOWN + 1) return { items, showAll: null };
+  return {
+    items:
+      newest === "first"
+        ? items.slice(0, RECORD_SHOWN)
+        : items.slice(-RECORD_SHOWN),
+    showAll: showAllLabel(items.length),
+  };
+}
+
+/** What a note says of its day: "Yesterday", "December 6, edited". */
+export function rushNoteDay(
+  note: Pick<RushNote, "created_at" | "updated_at">,
+  today: string,
+): string {
+  const day = formatRushPastDay(localIsoDate(new Date(note.created_at)), today);
+  return note.updated_at === note.created_at ? day : `${day}, edited`;
 }
 
 /** A note's "..." entries, without the icon each app draws. */
@@ -436,7 +450,6 @@ export function useRushNoteLine({
     : [];
 
   return {
-    edited: note.updated_at !== note.created_at,
     editing,
     setEditing,
     saving: edit.isPending,

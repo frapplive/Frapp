@@ -191,12 +191,6 @@ type ScreenProps = {
    * a record leaves it out.
    */
   keep?: string;
-  /**
-   * Short content still reaches the screen's foot, down to the bar: a
-   * thread whose composer waits there, as a conversation's does (a
-   * prospect's, R14Phones).
-   */
-  fills?: boolean;
   /** Drawn over the content, outside its scroll view: it never moves a row. */
   overlay?: ReactNode;
   /**
@@ -232,7 +226,6 @@ export function Screen({
   scrollRef,
   onScroll,
   keep,
-  fills = false,
   overlay,
   refreshable = false,
   children,
@@ -316,10 +309,10 @@ export function Screen({
       onScrollBeginDrag={keep === undefined ? undefined : kept.letGo}
       scrollEventThrottle={16}
       style={styles.fill}
-      contentContainerStyle={[
-        fills && styles.fills,
-        { paddingTop: bleed ? 0 : insets.top, paddingBottom: barRoom },
-      ]}
+      contentContainerStyle={{
+        paddingTop: bleed ? 0 : insets.top,
+        paddingBottom: barRoom,
+      }}
       scrollEnabled={!locked}
       refreshControl={
         refreshable ? (
@@ -404,7 +397,6 @@ const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: color.ground },
   fill: { flex: 1 },
   underHeader: { height: space[2] },
-  fills: { flexGrow: 1 },
   notice: { paddingBottom: space[4] },
   overlay: { position: "absolute", left: 0, right: 0, bottom: 0 },
 });

@@ -6,13 +6,13 @@ import type { RushPipelineCandidate } from "@repo/hooks";
 import type { RushPipelineAccess } from "@repo/hooks/rush-pipeline";
 
 /**
- * One prospect on the phone (#7501, 3G8; R14Prospect, R15Recruit), web's
- * `prospect-pane.spec.tsx` and `prospect-side.spec.tsx` as a screen: the
- * one main button for each place a prospect can be, the marks made by hand,
- * the invite it opens, the quick-log chips and the Log a contact sheet, the
- * note composer and its gate, Close and Reopen, the paid-write hold, the
- * Details sheet's gates, and the recheck before "gone". The reads are
- * stand-ins; the rules are `@repo/hooks`' own.
+ * One prospect on the phone (#7501, #9148), web's `prospect-pane.spec.tsx` and
+ * `prospect-details.spec.tsx` as a screen: their card, with how far they have
+ * come, the one main button for each place a prospect can be, the marks made
+ * by hand, the invite it opens, their follow-up, the quick contacts and the
+ * Log a contact sheet, the note field and its gate, Close and Reopen, the
+ * paid-write hold, their details' gates, and the recheck before "gone". The
+ * reads are stand-ins; the rules are `@repo/hooks`' own.
  */
 const { state, mutation } = vi.hoisted(() => {
   const state = {
@@ -194,15 +194,12 @@ import {
   RUSH_MARK_FAILED,
 } from "@repo/hooks/rush-prospect-actions";
 import { RUSH_CONTACT_KIND_PAST, TOAST_UNDO_WORD } from "@repo/validation";
-import {
-  PROSPECT_PHONE_WORDS,
-  ProspectScreen,
-} from "@/frapp/recruitment/prospect-screen";
+import { ProspectScreen } from "@/frapp/recruitment/prospect-screen";
 import { FrappUi } from "@/frapp/ui/provider";
 import { Sheet } from "@/frapp/ui/sheet";
 import { Symbol } from "@/frapp/ui/symbol";
 import { pressByLabel } from "@/test/press-by-label";
-import { drawnText, screenText } from "@/test/screen-text";
+import { screenText } from "@/test/screen-text";
 
 /** Today on this phone, in whatever time zone the run is in. */
 const TODAY = "2026-12-10";
@@ -264,14 +261,6 @@ const text = () => screenText(tree!);
 const { find, press } = pressByLabel(() => tree!);
 const labels = () =>
   find(/./).map((node) => node.props.accessibilityLabel as string);
-/** The closed strip's words, or `null` when there is none. */
-const strip = () => {
-  const [node] = tree!.root.findAll(
-    (each) =>
-      typeof each.type === "string" && each.props.testID === "closed-strip",
-  );
-  return node ? drawnText(node) : null;
-};
 const type = async (label: string, value: string) => {
   const [node] = find(label, "onChangeText");
   if (!node) throw new Error(`No field named ${label}`);
@@ -301,11 +290,13 @@ afterEach(() => {
 });
 
 describe("a prospect on the phone", () => {
-  it("names them with their stage, and moves them to the next stage", async () => {
+  it("names them on their card with how far they have come, and moves them on", async () => {
     await draw();
-    expect(text()).toContain("Owen Bradley");
-    expect(text()).toContain("New ·");
-    expect(labels()).toContain(PROSPECT_PHONE_WORDS.details);
+    const shown = text();
+    expect(shown).toContain("Owen Bradley");
+    expect(shown).toContain("Added by Finn");
+    expect(shown).toContain("Next: Met");
+    expect(labels()).toContain(`${WORDS.stageOf("Owen Bradley")}, New`);
     await press(WORDS.moveTo("Met"));
     expect(state.calls.move).toHaveBeenCalledWith(
       { candidateId: "p1", stage: "met", closedReason: undefined },
@@ -313,7 +304,20 @@ describe("a prospect on the phone", () => {
     );
   });
 
-  it("logs Texted, Called and Met in person today with one press", async () => {
+  it("rates them on the card only for rush:view_results", async () => {
+    state.pipeline = pipeline([
+      candidate({ rating_average: 4.25, rating_count: 5 }),
+    ]);
+    await draw();
+    expect(text()).not.toContain("from 5 ratings");
+    act(() => tree?.unmount());
+    state.entry = entry([...MEMBER, "rush:view_results"]);
+    await draw();
+    expect(text()).toContain("4.3");
+    expect(text()).toContain("from 5 ratings");
+  });
+
+  it("logs Texted, Called and Met today with one press", async () => {
     await draw();
     await press(RUSH_CONTACT_KIND_PAST.call);
     expect(state.calls.log).toHaveBeenCalledWith(
@@ -328,12 +332,13 @@ describe("a prospect on the phone", () => {
     expect(labels()).toEqual(
       expect.arrayContaining([
         RUSH_CONTACT_KIND_PAST.text,
-        RUSH_CONTACT_KIND_PAST.in_person,
+        "Met",
+        WORDS.moreKinds,
       ]),
     );
   });
 
-  it("opens the Log a contact sheet from More ways: another kind, or another day with a note", async () => {
+  it("opens the Log a contact sheet from More: another kind, or another day with a note", async () => {
     await draw();
     await press(WORDS.moreKinds);
     expect(text()).toContain(WORDS.logTitle("Owen Bradley"));
@@ -425,17 +430,44 @@ describe("a prospect on the phone", () => {
     expect(text()).toContain(WORDS.notesHidden);
   });
 
-  it("shows a due follow-up with Done", async () => {
+  it("shows a follow-up as a task, and ticks it off", async () => {
     state.pipeline = pipeline([
       candidate({ follow_up_on: TODAY, follow_up_note: "Ask about Friday" }),
     ]);
     await draw();
     expect(text()).toContain("Ask about Friday");
-    await press(WORDS.done);
+    expect(text()).toContain("Follow up today");
+    await press(`${WORDS.done}, Ask about Friday`);
     expect(state.calls.clearFollowUp).toHaveBeenCalledWith(
       "p1",
       expect.anything(),
     );
+  });
+
+  it("sets a follow-up from the plus, for tomorrow until another day is picked", async () => {
+    await draw();
+    await press(WORDS.addFollowUp);
+    await type(WORDS.whatToDo, "Ask him to dinner");
+    await press(WORDS.save);
+    expect(state.calls.setFollowUp).toHaveBeenCalledWith(
+      {
+        candidateId: "p1",
+        dueOn: "2026-12-11",
+        note: "Ask him to dinner",
+      },
+      expect.anything(),
+    );
+  });
+
+  it("reads a follow-up to a role that can't change one", async () => {
+    state.entry = entry(["members:view", "rush:view"]);
+    state.pipeline = pipeline([
+      candidate({ follow_up_on: TODAY, follow_up_note: "Ask about Friday" }),
+    ]);
+    await draw();
+    expect(text()).toContain("Ask about Friday");
+    expect(find(`${WORDS.done}, Ask about Friday`)).toHaveLength(0);
+    expect(find(WORDS.addFollowUp)).toHaveLength(0);
   });
 
   it("holds every write while paid writes are held, and says why", async () => {
@@ -465,7 +497,9 @@ describe("a prospect on the phone", () => {
       candidate({ stage: "passed", closed_reason: "not_interested" }),
     ]);
     await draw();
-    expect(strip()).toContain("Passed · Not interested");
+    expect(text()).toContain("Passed, not interested");
+    // Their stages give way to why.
+    expect(text()).not.toContain("Next: ");
     // Notes still work; no logged contact (R15Recruit).
     expect(labels()).not.toContain(RUSH_CONTACT_KIND_PAST.call);
     expect(labels()).not.toContain(WORDS.moreKinds);
@@ -524,11 +558,10 @@ describe("a prospect's bid, marked by hand", () => {
     await draw();
   };
 
-  it("reads Bid given in the details, with no stage to pick", async () => {
+  it("says a bid was given in place of the stage, with no stage to pick", async () => {
     await show(given);
-    await press(PROSPECT_PHONE_WORDS.details);
+    expect(text()).toContain("Bid given yesterday");
     expect(labels().filter((label) => /^Stage of/.test(label))).toEqual([]);
-    expect(text()).toMatch(/Stage\W*Bid given/);
   });
   const openMore = () => press("More for Owen Bradley");
   const byMe = { candidateId: "p1", byName: "Cole Hartman" };
@@ -539,11 +572,9 @@ describe("a prospect's bid, marked by hand", () => {
     expect(state.calls.bidGivenAsync).toHaveBeenCalledWith(byMe);
   });
 
-  it("says a bid was given in the header, not in a strip, and marks them joined", async () => {
+  it("says who gave them a bid, and marks them joined", async () => {
     await show(given);
-    expect(text()).toContain("Bid given yesterday");
-    expect(text()).toContain("gave Owen a bid");
-    expect(strip()).toBeNull();
+    expect(text()).toContain("Dana gave Owen a bid");
     await press(ACTIONS.joined);
     expect(state.calls.joinedAsync).toHaveBeenCalledWith(byMe);
   });
@@ -625,7 +656,7 @@ describe("a prospect's bid, marked by hand", () => {
       bid_answered_by_name: "Dana Reyes",
       bid_answered_via: "member",
     });
-    expect(strip()).toContain("Passed · Said no to a bid");
+    expect(text()).toContain("Passed, said no to a bid");
     expect(text()).toContain("marked that Owen said no");
     await openMore();
     await press(ACTIONS.bidGiven);
@@ -695,8 +726,9 @@ describe("how the chapter voted on a prospect (#7674)", () => {
       names_seen_by: "runner",
     });
     expect(text().replace(/\u00a0/g, " ")).toContain(
-      `${LINE} · 12 yes, 31 no, 2 abstained`,
+      "Yesterday · 12 yes, 31 no, 2 abstained",
     );
+    expect(text()).toContain(LINE);
     expect(marks()).toEqual(["lock", "people"]);
     expect(state.namesOf).toBeNull();
     state.names = [
@@ -736,6 +768,7 @@ describe("how the chapter voted on a prospect (#7674)", () => {
 });
 
 describe("a possible duplicate on the phone (#5985)", () => {
+  const COMPARE = `${WORDS.compare}, ${WORDS.duplicate}`;
   /** Added by hand and claimed: the screen's own prospect. */
   const added = candidate({
     stage: "met",
@@ -759,13 +792,13 @@ describe("a possible duplicate on the phone (#5985)", () => {
   it("says so on top, with Compare for a role that adds prospects", async () => {
     await draw();
     expect(text()).toContain(WORDS.duplicate);
-    expect(find(WORDS.compare)).toHaveLength(1);
+    expect(find(COMPARE)).toHaveLength(1);
     act(() => tree?.unmount());
 
     state.entry = entry(["members:view", "rush:view"]);
     await draw();
     expect(text()).toContain(WORDS.duplicate);
-    expect(find(WORDS.compare)).toHaveLength(0);
+    expect(find(COMPARE)).toHaveLength(0);
     act(() => tree?.unmount());
 
     state.pipeline = pipeline([candidate()]);
@@ -775,7 +808,7 @@ describe("a possible duplicate on the phone (#5985)", () => {
 
   it("compares the two and merges the sign-up", async () => {
     await draw();
-    await press(WORDS.compare);
+    await press(COMPARE);
     const shown = text();
     expect(shown).toContain(WORDS.samePerson);
     expect(shown).toContain("2029");
@@ -802,7 +835,7 @@ describe("a possible duplicate on the phone (#5985)", () => {
       candidate({ id: "p2", possible_duplicate_id: "p1" }),
     ]);
     await draw();
-    await press(WORDS.compare);
+    await press(COMPARE);
     await press(WORDS.merge);
     expect(state.calls.merge).toHaveBeenCalledWith("p1");
     await act(async () => state.onLinked?.("p2"));
@@ -813,14 +846,14 @@ describe("a possible duplicate on the phone (#5985)", () => {
 
   it("drops the question with Different people", async () => {
     await draw();
-    await press(WORDS.compare);
+    await press(COMPARE);
     await press(WORDS.differentPeople);
     expect(state.calls.different).toHaveBeenCalledWith("p2", expect.anything());
     expect(state.calls.merge).not.toHaveBeenCalled();
   });
 });
 
-describe("the Details sheet", () => {
+describe("their details", () => {
   it("asks whether the member the form matched referred them, then says Confirmed", async () => {
     state.form = {
       answers: [],
@@ -830,7 +863,6 @@ describe("the Details sheet", () => {
       referrer_confirmed: false,
     };
     await draw();
-    await press(PROSPECT_PHONE_WORDS.details);
     expect(text()).toContain(WORDS.typedReferrer("Colby H"));
     await press(WORDS.confirmReferrer("Cole Hartman"));
     expect(state.calls.confirmReferrer).toHaveBeenCalledWith("p1");
@@ -840,7 +872,6 @@ describe("the Details sheet", () => {
 
     state.form = { ...(state.form as object), referrer_confirmed: true };
     await draw();
-    await press(PROSPECT_PHONE_WORDS.details);
     expect(labels()).toContain(WORDS.referrerConfirmed);
     expect(find(WORDS.confirmReferrer("Cole Hartman"))).toHaveLength(0);
     // A wrong yes can be taken back.
@@ -851,34 +882,30 @@ describe("the Details sheet", () => {
     state.form = undefined;
     state.formError = new Error("offline");
     await draw();
-    await press(PROSPECT_PHONE_WORDS.details);
     expect(text()).not.toContain(WORDS.cantLoadForm);
     act(() => tree?.unmount());
 
     state.pipeline = pipeline([candidate({ origin: "pnm" })]);
     await draw();
-    await press(PROSPECT_PHONE_WORDS.details);
     expect(text()).toContain(WORDS.cantLoadForm);
   });
 
   it("reads the stage and owner as words to a role that can't change them", async () => {
     state.entry = entry(["members:view", "rush:view"]);
     await draw();
-    await press(PROSPECT_PHONE_WORDS.details);
     const shown = text();
-    expect(shown).toContain(WORDS.stage);
+    expect(shown).toContain("New");
     expect(shown).toContain(WORDS.noOwner);
     expect(
       labels().some((l) => l.startsWith(WORDS.stageOf("Owen Bradley"))),
     ).toBe(false);
     expect(labels()).not.toContain(WORDS.claim);
-    expect(shown).not.toContain(WORDS.thinks);
+    expect(shown).not.toContain(WORDS.yourRating);
     expect(shown).not.toContain(WORDS.tags);
   });
 
   it("lets rush:add pick the stage and claim an unowned prospect", async () => {
     await draw();
-    await press(PROSPECT_PHONE_WORDS.details);
     expect(
       labels().some((l) => l.startsWith(WORDS.stageOf("Owen Bradley"))),
     ).toBe(true);
@@ -894,12 +921,10 @@ describe("the Details sheet", () => {
     );
   });
 
-  it("rates for rush:vote, and shows results only to rush:view_results", async () => {
+  it("rates for rush:vote", async () => {
     state.entry = entry([...MEMBER, "rush:vote"]);
     await draw();
-    await press(PROSPECT_PHONE_WORDS.details);
     expect(text()).toContain(WORDS.yourRating);
-    expect(text()).not.toContain(WORDS.everyone);
     await press(WORDS.rateStep(4, 5));
     expect(state.calls.rate).toHaveBeenCalledWith(
       { candidateId: "p1", rating: 4 },
@@ -922,7 +947,6 @@ describe("the Details sheet", () => {
       },
     };
     await draw();
-    await press(PROSPECT_PHONE_WORDS.details);
     expect(text()).toContain("Legacy");
     expect(labels()).toContain("Remove Legacy");
     expect(labels()).toContain(`${WORDS.addTag} a tag to Owen Bradley`);

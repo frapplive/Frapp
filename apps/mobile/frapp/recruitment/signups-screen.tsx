@@ -12,6 +12,7 @@ import {
   rushSignupsToday,
   type RushSignupCode,
 } from "@repo/hooks/rush-signups";
+import { rushProspectColour } from "@repo/hooks/rush-people";
 import { RUSH_BOARD_WORDS } from "@repo/hooks/rush-work";
 import {
   useInterestFormSettings,
@@ -21,9 +22,10 @@ import { useRushPipeline } from "@repo/hooks/use-rush-pipeline";
 import { usePaidWriteHold } from "../chat/chapter-modules";
 import { HOME_PATH, prospectPath } from "../shell/places";
 import { color, size, space } from "@repo/theme/phone";
+import { ProspectFace } from "@repo/ui/phone/prospect";
+import { faceInitials } from "@repo/validation";
 import { Button } from "../ui/button";
 import { EmptyPlace } from "../ui/empty-place";
-import { Face } from "../ui/face";
 import { Header } from "../ui/header";
 import { Picker } from "../ui/picker";
 import { Group, Row } from "../ui/row";
@@ -217,7 +219,12 @@ function TodaySignups({ onOpen }: { onOpen: (candidateId: string) => void }) {
           {shown.map((candidate) => (
             <Row
               key={candidate.id}
-              lead={<Face size="medium" name={candidate.display_name} />}
+              lead={
+                <ProspectFace
+                  initials={faceInitials(candidate.display_name)}
+                  color={rushProspectColour(candidate, pipeline.data.stages)}
+                />
+              }
               title={candidate.display_name}
               meta={rushSignupLine(candidate)}
               trailing={
