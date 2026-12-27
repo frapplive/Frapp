@@ -51,8 +51,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
+        # The machines Desktop release signs on (`RUNNERS` in
+        # scripts/ci/plan-desktop-release.mjs, which says why the Mac is Intel).
         include:
-          - os: macos-latest
+          - os: macos-26-intel
             ext: dmg
           - os: windows-latest
             ext: exe
