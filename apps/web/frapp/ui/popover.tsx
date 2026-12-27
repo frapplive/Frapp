@@ -6,6 +6,7 @@ import { type SheetCloseHow, SheetRecord } from "@repo/hooks/sheet-record";
 import { float } from "@repo/theme/tokens";
 import { cn } from "./cn";
 import { useFloatLayerClass, useLayerHost } from "./layer-host";
+import { OnPlateProvider } from "./on-plate";
 
 /**
  * A popover: a small solid panel that floats under the button that opened
@@ -237,7 +238,7 @@ export function Popover({
             name={track ?? label ?? "Popover"}
             closeHowRef={closeHowRef}
           />
-          {children}
+          <OnPlateProvider value={null}>{children}</OnPlateProvider>
         </RadixPopover.Content>
       </RadixPopover.Portal>
     </RadixPopover.Root>

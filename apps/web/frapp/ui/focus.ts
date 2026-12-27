@@ -25,6 +25,10 @@ export const FOCUS_INSIDE_CLASS =
 export const FOCUS_ON_PAPER_CLASS =
   "fr:outline-none fr:focus-visible:outline-3 fr:focus-visible:-outline-offset-3 fr:focus-visible:outline-paper-ink fr:focus-visible:outline-solid";
 
+/** That ring clear of the control, for one with an ink fill of its own. */
+export const FOCUS_ON_END_CLASS =
+  "fr:outline-none fr:focus-visible:outline-3 fr:focus-visible:outline-offset-2 fr:focus-visible:outline-paper-ink fr:focus-visible:outline-solid";
+
 /**
  * The reach every small control in the new tree takes (#6940): where the
  * pointer is a finger (`pointer: coarse`), a box that draws nothing,

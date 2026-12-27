@@ -23,8 +23,9 @@ import { BAR_WORD_LEAST } from "./bar-words";
 import { useOwnInset } from "./edge";
 import { emojiText } from "./emoji";
 import { Rows } from "./menu-rows";
-import { pressTag } from "./press-name";
 import { useFieldControl } from "./field";
+import { PLATE_INK, useOnPlate } from "./on-plate";
+import { pressTag } from "./press-name";
 import { usePickerList } from "./picker-opens";
 import { Group } from "./row";
 import { SheetSearch } from "./sheet";
@@ -94,6 +95,8 @@ export function PickerPill({
   onPress,
 }: PickerPillProps) {
   const field = useFieldControl();
+  const plate = useOnPlate();
+  const ink = plate && PLATE_INK[plate];
   const empty = shown === null;
   const words = shown ?? placeholder ?? "";
   const name = label ?? field?.label;
@@ -109,10 +112,12 @@ export function PickerPill({
       style={({ pressed }) => [
         styles.pill,
         step === "small" && styles.pillSmall,
+        ink && { backgroundColor: ink.under },
         (empty || dashed) && styles.pillEmpty,
         warn && styles.pillWarn,
         field?.invalid && styles.pillInvalid,
         (pressed || held) && styles.pillHeld,
+        ink && empty && { borderColor: ink.quiet },
         disabled && styles.disabled,
       ]}
     >
@@ -125,12 +130,17 @@ export function PickerPill({
         style={[
           step === "small" ? styles.valueSmall : styles.value,
           empty && styles.placeholder,
+          ink && { color: ink.words },
         ]}
       >
         {words}
       </Text>
       <View style={styles.chevron}>
-        <Symbol name="expand" size="small" tint={color.textMuted} />
+        <Symbol
+          name="expand"
+          size="small"
+          tint={ink?.quiet ?? color.textMuted}
+        />
       </View>
     </Pressable>
   );

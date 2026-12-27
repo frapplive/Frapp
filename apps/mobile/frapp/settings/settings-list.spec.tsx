@@ -13,12 +13,20 @@ const state = vi.hoisted(() => ({
   warm: vi.fn(),
   ring: undefined as string | undefined,
   chatOnly: false,
+  chapterRead: true,
+  chapterFailed: false,
 }));
 
 vi.mock("@/frapp/face-paint", () => ({
   FacePaint: ({ children }: { children: React.ReactNode }) => children,
 }));
 vi.mock("@repo/hooks", async () => {
+  const chapter = {
+    name: "Northfield",
+    university: "Westfield University",
+    logo_url: null,
+    branding: null,
+  };
   const search = await vi.importActual<
     typeof import("@repo/hooks/settings-search")
   >("@repo/hooks/settings-search");
@@ -36,6 +44,11 @@ vi.mock("@repo/hooks", async () => {
     ...pages,
     ...report,
     useChapterAccent: () => null,
+    useCurrentChapter: () => ({
+      data: state.chapterRead ? chapter : undefined,
+      isError: state.chapterFailed,
+    }),
+    useChapterColor: () => "#5C2A9D",
     useWarmSettingsPages: () => state.warm,
     useChatOnly: () => state.chatOnly,
     useMyReleaseRing: () => ({ data: state.ring }),
@@ -145,6 +158,8 @@ describe("Chapter settings on the phone", () => {
     state.permissions = ["members:view"];
     state.council = false;
     state.chatOnly = false;
+    state.chapterRead = true;
+    state.chapterFailed = false;
     state.aiKnown = true;
     state.failed = undefined;
     state.retrying = false;
@@ -218,7 +233,7 @@ describe("Chapter settings on the phone", () => {
     state.permissions = ["*"];
     await draw(<ChapterSettingsScreen />);
     const said = screenText(tree!);
-    expect(said).toContain("Chapter profile");
+    expect(names()).toContain("Chapter profile, Northfield");
     expect(said).toContain("Reports and data");
     expect(said.indexOf("Plan and billing")).toBeLessThan(
       said.indexOf("Roles and permissions"),
@@ -226,14 +241,47 @@ describe("Chapter settings on the phone", () => {
     expect(router.replace).not.toHaveBeenCalled();
   });
 
+  it("opens Chapter profile from the chapter's own card", async () => {
+    state.permissions = ["*"];
+    await draw(<ChapterSettingsScreen />);
+    expect(screenText(tree!)).toContain("Northfield\nWestfield University");
+    await press("Chapter profile");
+    expect(router.push).toHaveBeenCalledWith(
+      "/settings-page?page=chapter-profile",
+    );
+    act(() => tree!.unmount());
+    state.chapterRead = false;
+    await draw(<ChapterSettingsScreen />);
+    expect(
+      tree!.root.findAll(
+        (node) =>
+          node.props.accessibilityRole === "progressbar" &&
+          node.props.accessibilityLabel === "Chapter profile",
+      ).length,
+    ).toBeGreaterThan(0);
+  });
+
+  it("keeps Chapter profile a row to open when the chapter didn't load", async () => {
+    state.permissions = ["*"];
+    state.chapterRead = false;
+    state.chapterFailed = true;
+    await draw(<ChapterSettingsScreen />);
+    await press("Chapter profile");
+    expect(router.push).toHaveBeenCalledWith(
+      "/settings-page?page=chapter-profile",
+    );
+  });
+
   // #7573: the clusters are named, as on web, and no two pages share a name.
   it("names the Chapter clusters, and the chapter's own Chat and Intelligence", async () => {
     state.permissions = ["*"];
     await draw(<ChapterSettingsScreen />);
     const said = screenText(tree!);
-    const order = ["General", "People", "Features", "Records"].map((word) =>
+    const order = ["People", "Features", "Records"].map((word) =>
       said.indexOf(word),
     );
+    // The first is the chapter's own, under its card: it needs no name.
+    expect(said).not.toContain("General");
     expect(order.every((at) => at >= 0)).toBe(true);
     expect([...order].sort((a, b) => a - b)).toEqual(order);
     expect(said).toContain("Chapter chat");

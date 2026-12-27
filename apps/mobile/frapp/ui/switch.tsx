@@ -1,9 +1,11 @@
 import { Platform, StyleSheet, Switch as NativeSwitch } from "react-native";
+import { paper } from "@repo/theme/paper";
 import { LOCKED_WORDS } from "@repo/validation";
 import { selectionHaptic } from "@/lib/haptics";
 import { color, opacity } from "@repo/theme/phone";
 import { LockedValue, useLock } from "./locked";
 import { pressTag } from "./press-name";
+import { PLATE_INK, useOnPlate } from "./on-plate";
 import { useAccent } from "./provider";
 
 /**
@@ -42,6 +44,10 @@ export function Switch({
   locked?: string | boolean | null;
 }) {
   const accent = useAccent();
+  const plate = useOnPlate();
+  // On a plate's bright end the chapter's color would be lost on itself.
+  const ink = plate && plate !== "rest" ? PLATE_INK[plate] : null;
+  const off = plate ? PLATE_INK[plate].under : color.fillActive;
   const lock = useLock(locked);
   if (lock) {
     return (
@@ -62,10 +68,20 @@ export function Switch({
         selectionHaptic();
         onCheckedChange(next);
       }}
-      trackColor={{ true: accent.primary, false: color.fillActive }}
+      trackColor={{ true: ink?.words ?? accent.primary, false: off }}
       // iOS paints the off track from this, not from `trackColor.false`.
-      ios_backgroundColor={color.fillActive}
-      thumbColor={checked ? accent.onPrimary : color.textMuted}
+      ios_backgroundColor={off}
+      thumbColor={
+        checked
+          ? plate === "day"
+            ? paper.inkLight
+            : ink
+              ? paper.ink
+              : accent.onPrimary
+          : plate
+            ? PLATE_INK[plate].quiet
+            : color.textMuted
+      }
       // iOS dims its own; Android keeps the colours it was given.
       style={disabled && Platform.OS !== "ios" ? styles.off : undefined}
     />

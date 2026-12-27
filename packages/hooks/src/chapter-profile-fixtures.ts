@@ -53,16 +53,12 @@ export function failedChapterRead(refetch: Fn) {
 
 /** The page's fields and rows, each with its value, in the board's order. */
 export const CHAPTER_PROFILE_OVERVIEW_WORDS = [
-  "Name",
   "University",
   "Donation link",
-  "Look",
-  "Chapter mark",
-  "Accent color",
+  "Color",
   "Purple",
   "Chat background",
   "Plain",
-  "About the chapter",
   "Identity and founding",
   "California Eta",
   "School and council",
