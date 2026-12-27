@@ -83,7 +83,9 @@ export function TableName({
       )}
     >
       {/* Cut here, so the button's own touch area isn't. */}
-      <span className="fr:min-w-0 fr:truncate">{children}</span>
+      <span className="fr:line-clamp-2 fr:min-w-0 fr:break-words fr:whitespace-normal">
+        {children}
+      </span>
     </button>
   );
 }

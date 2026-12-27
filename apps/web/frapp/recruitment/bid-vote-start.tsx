@@ -34,14 +34,15 @@ import { Group, RadioGroup, RadioRow, Row } from "../ui/row";
 import { LinkButton } from "../ui/section-header";
 import { Choice } from "../ui/segments";
 import { S } from "../ui/symbol";
+import { PressedTask } from "../ui/task-card";
 import { tellAs } from "../ui/toast";
 
 const tell = tellAs("bid-vote-start: line");
 
 /**
  * Bid ready's link on the board (#7674): "Start a vote", for whoever runs
- * votes, with a popover that asks where it is held; while a vote runs, "Bid
- * vote", which opens it, for its voters too.
+ * votes, with a popover that asks where it is held. While a vote runs it is the
+ * task on top instead (`BidVoteBanner`).
  */
 export function BidVoteLink({
   runs,
@@ -77,16 +78,6 @@ export function BidVoteLink({
     offline: isOffline,
   });
   if (!link) return null;
-  if (link.opens === "vote") {
-    return (
-      <LinkButton
-        track="Bid vote: open from the board"
-        onClick={() => onOpen(link.voteId)}
-      >
-        {link.label}
-      </LinkButton>
-    );
-  }
   return (
     <>
       <Popover
@@ -129,7 +120,7 @@ export function BidVoteLink({
   );
 }
 
-/** The row at the top of Recruitment while a vote runs, on every view. */
+/** The task at the top of Recruitment while a vote runs, on every view. */
 export function BidVoteBanner({
   vote,
   onOpen,
@@ -138,23 +129,23 @@ export function BidVoteBanner({
   onOpen: (voteId: string) => void;
 }) {
   const banner = bidVoteBanner(vote, useNowDate());
+  const open = () => onOpen(banner.voteId);
   return (
-    <Group>
-      <Row
-        lead={<S.vote aria-hidden="true" className="fr:size-icon" />}
-        title={banner.title}
-        meta={banner.detail}
-        wrap
-        track="Bid vote: open from the top row"
-        trailing={
-          <S.open
-            aria-hidden="true"
-            className="fr:size-icon-small fr:text-text-faint"
-          />
-        }
-        onOpen={() => onOpen(banner.voteId)}
-      />
-    </Group>
+    <PressedTask
+      track="Bid vote: open from the top row"
+      icon={S.vote}
+      title={banner.title}
+      line={banner.detail}
+      take={{
+        word: banner.take,
+        label: `${banner.take}, ${banner.title}`,
+        track: "Bid vote: vote from the top row",
+        unmet: null,
+        pending: false,
+        onPress: open,
+      }}
+      onOpen={open}
+    />
   );
 }
 

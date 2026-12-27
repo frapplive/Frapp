@@ -16,7 +16,7 @@ import {
 
 const uiClass = webLook<TaskCardLook>("task-card");
 const WORDS_CLASS = "fr:max-w-full fr:break-words";
-const CLAMP_CLASS = "fr:line-clamp-3";
+const CLAMP_CLASS = "fr:line-clamp-4";
 const TITLE_CLASS = "fr:line-clamp-3 fr:text-balance";
 
 /** What waits on somebody, as a card. What a press does is the caller's. */

@@ -215,6 +215,7 @@ describe("every field in the new tree", () => {
     const files = new Set(fields.map((field) => field.file));
     expect([...files].sort()).toEqual([
       "calendar/form-rows.tsx",
+      "recruitment/prospect-notes.tsx",
       "ui/bar-middle.tsx",
       "ui/bar-panel.tsx",
       "ui/bullet-box.tsx",

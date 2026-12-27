@@ -7,7 +7,7 @@ const uiClass = webLook<FactLook>("fact");
 /** One fact about a person. What a press does is the caller's. */
 export function Fact({
   label,
-  value,
+  value = "",
   is = "known",
   place = "box",
   mark,

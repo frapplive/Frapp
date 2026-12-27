@@ -1,12 +1,12 @@
 "use client";
 
 import { useState } from "react";
-import { formatTimeOfDay } from "@repo/formatting";
 import {
   useAddInterestFormLabel,
   useInterestFormSettings,
   useUpdateInterestForm,
   type RushPipelineCandidate,
+  type RushStage,
 } from "@repo/hooks";
 import { errorCopy, failureLine } from "@repo/hooks/error-copy";
 import { featurePage } from "@repo/hooks/settings-feature-page";
@@ -15,26 +15,24 @@ import { useFieldFailure } from "@repo/hooks/use-failure-line";
 import {
   RUSH_SIGNUPS_WORDS as WORDS,
   rushSignupCodes,
-  rushSignedUpAt,
+  rushSignupLine,
+  rushSignupsShown,
   rushSignupsToday,
   type RushSignupCode,
 } from "@repo/hooks/rush-signups";
-import { rushMayBeDuplicate } from "@repo/hooks/rush-work";
-import { INTEREST_FORM_LABELS_MAX } from "@repo/validation";
+import { rushProspectColour } from "@repo/hooks/rush-people";
+import { ProspectFace } from "@repo/ui/web/prospect";
+import { faceInitials, INTEREST_FORM_LABELS_MAX } from "@repo/validation";
 import { EmptyPlace } from "../ui/empty-place";
-import { Face } from "../ui/face";
 import { useFailureToast } from "../ui/failure-toast";
 import { Group, Row } from "../ui/row";
 import { LinkButton, SectionHeader } from "../ui/section-header";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
-import { StatusSymbol } from "../ui/status-symbol";
 import { Switch } from "../ui/switch";
 import { S } from "../ui/symbol";
+import { cn } from "../ui/cn";
 import { errorToast } from "../ui/toast";
 import { CodeNameDialog } from "./code-name-dialog";
-
-/** How many of today's sign-ups show before "Show all". */
-const TODAY_SHOWN = 3;
 
 /** The sign-up form's view in Settings › Recruitment (`?view=interest-form`). */
 const FORM_SETTINGS_PATH = `${settingsPagePath(featurePage("recruitment"))}?view=interest-form`;
@@ -53,13 +51,14 @@ const FORM_SETTINGS_PATH = `${settingsPagePath(featurePage("recruitment"))}?view
  *   "Who hears about a sign-up" isn't drawn: the settings read doesn't
  *   carry it.
  * - **Codes:** each code, then the link with no code; New code adds one.
- *   Picking one opens its QR code beside (`CodeCard`). The board's counts
+ *   Picking one opens its code beside (`CodePane`). The board's counts
  *   per code wait on the pipeline read carrying each prospect's code (B0).
  * - **Today:** who signed up on the form today, newest first; a row opens
  *   the prospect. Give to recruiters opens the List on prospects with no
  *   owner, where Give to works one at a time (giving many is #7477).
  */
 export function RecruitmentSignups({
+  stages,
   candidates,
   today,
   openCode,
@@ -69,6 +68,7 @@ export function RecruitmentSignups({
   canManage,
   writable,
 }: {
+  stages: readonly RushStage[];
   candidates: readonly RushPipelineCandidate[];
   /** `YYYY-MM-DD` on this device. */
   today: string;
@@ -87,7 +87,7 @@ export function RecruitmentSignups({
   const [adding, setAdding] = useState(false);
   const [showAll, setShowAll] = useState(false);
   const signups = rushSignupsToday(candidates, today);
-  const shown = showAll ? signups : signups.slice(0, TODAY_SHOWN);
+  const shown = rushSignupsShown(signups, showAll);
 
   if (!settings.data) {
     return settings.isError ? (
@@ -120,7 +120,12 @@ export function RecruitmentSignups({
           title={WORDS.form}
           trailing={
             <span className="fr:flex fr:items-center fr:gap-3">
-              <span className="fr:text-meta fr:text-text-muted">
+              <span
+                className={cn(
+                  "fr:text-meta",
+                  form.is_open ? "fr:text-ok" : "fr:text-text-muted",
+                )}
+              >
                 {form.is_open ? WORDS.open : WORDS.closed}
               </span>
               {canChange ? (
@@ -169,7 +174,7 @@ export function RecruitmentSignups({
       <section className="fr:flex fr:flex-col fr:gap-1">
         <SectionHeader
           title={WORDS.codes}
-          count={settings.data.labels.length}
+          count={codes.length}
           action={
             canAddCode ? (
               <LinkButton onClick={() => setAdding(true)}>
@@ -216,13 +221,19 @@ export function RecruitmentSignups({
             {shown.map((candidate) => (
               <Row
                 key={candidate.id}
-                lead={<Face size="medium" name={candidate.display_name} />}
+                lead={
+                  <ProspectFace
+                    initials={faceInitials(candidate.display_name)}
+                    color={rushProspectColour(candidate, stages)}
+                  />
+                }
                 title={candidate.display_name}
-                meta={formatTimeOfDay(rushSignedUpAt(candidate))}
+                meta={rushSignupLine(candidate)}
                 trailing={
-                  rushMayBeDuplicate(candidate) ? (
-                    <StatusSymbol status="duplicate" />
-                  ) : undefined
+                  <S.open
+                    aria-hidden="true"
+                    className="fr:size-icon-small fr:text-text-faint"
+                  />
                 }
                 onOpen={() => onOpen(candidate)}
               />

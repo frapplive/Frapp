@@ -5,15 +5,24 @@ import { anyFilterRow, filtersOn } from "@repo/hooks/filter-rows";
 import { moreLabel, STATUS_SYMBOLS } from "@repo/validation";
 import { addingStates } from "@repo/ui/states/adding";
 import { classCardStates } from "@repo/ui/states/class-card";
+import { codeCardStates } from "@repo/ui/states/code-card";
+import { codeStageStates } from "@repo/ui/states/code-stage";
 import { dayTicketStates, openedDayStates } from "@repo/ui/states/day-ticket";
 import { decisionStates } from "@repo/ui/states/decision";
 import { eventTicketStates } from "@repo/ui/states/event-ticket";
 import { fileTileStates } from "@repo/ui/states/file-tile";
 import { figuresStates } from "@repo/ui/states/figures";
+import { historyStates } from "@repo/ui/states/history";
 import { nameCardStates } from "@repo/ui/states/name-card";
+import { noteStates } from "@repo/ui/states/note";
 import { paperChipStates } from "@repo/ui/states/paper-chip";
 import { personStates } from "@repo/ui/states/person";
 import { pointStates } from "@repo/ui/states/points";
+import {
+  openedProspectStates,
+  prospectCardStates,
+} from "@repo/ui/states/prospect";
+import { ratingStates } from "@repo/ui/states/rating";
 import {
   openedTaskStates,
   taskCardStates,
@@ -26,15 +35,26 @@ import { Adding } from "@repo/ui/web/adding";
 import { TickBox } from "@repo/ui/web/box";
 import { ChatCard } from "@repo/ui/web/chat-card";
 import { ClassCard } from "@repo/ui/web/class-card";
+import { CodeCard } from "@repo/ui/web/code-card";
+import { CodeStage } from "@repo/ui/web/code-stage";
 import { DayTicket, OpenedDay } from "@repo/ui/web/day-ticket";
 import { Decision } from "@repo/ui/web/decision";
 import { EventTicket } from "@repo/ui/web/event-ticket";
 import { FileTile } from "@repo/ui/web/file-tile";
 import { Figures } from "@repo/ui/web/figures";
+import { History } from "@repo/ui/web/history";
 import { NameCard } from "@repo/ui/web/name-card";
+import { Note } from "@repo/ui/web/note";
 import { PaperChip } from "@repo/ui/web/paper-chip";
 import { Person } from "@repo/ui/web/person";
 import { Point, Points } from "@repo/ui/web/points";
+import {
+  OpenedProspect,
+  ProspectCard,
+  ProspectFace,
+  StageDot,
+} from "@repo/ui/web/prospect";
+import { Rating } from "@repo/ui/web/rating";
 import {
   OpenedTask,
   TaskCard,
@@ -73,7 +93,7 @@ import {
   SkeletonRow,
 } from "../ui/states";
 import { ProgressBar } from "../ui/progress";
-import { StarFigure, Stars } from "../ui/stars";
+import { Stars } from "../ui/stars";
 import { StatusGlyph, StatusSymbol } from "../ui/status-symbol";
 import { Switch } from "../ui/switch";
 import { LockedValue, ViewOnly } from "../ui/locked";
@@ -375,6 +395,24 @@ function TaskCards() {
   );
 }
 
+/** A sign-up form's code, on its card and with the window to itself. */
+function Codes() {
+  return (
+    <div className="fr:flex fr:flex-col fr:gap-5">
+      {Object.entries(codeCardStates).map(([state, { props }]) => (
+        <Sample key={state} stack label={state}>
+          <CodeCard {...props} />
+        </Sample>
+      ))}
+      {Object.entries(codeStageStates).map(([state, { props }]) => (
+        <Sample key={state} stack label={`${state}, full screen`}>
+          <CodeStage {...props} />
+        </Sample>
+      ))}
+    </div>
+  );
+}
+
 /** A meeting by its day, a class, and a file, as Resources draws them. */
 function ResourceCards() {
   return (
@@ -518,6 +556,71 @@ function OpenedTasks() {
         ))}
       </div>
     </div>
+  );
+}
+
+const SOMEBODY = prospectCardStates["one to reach out to"]!.props;
+
+/** Somebody the chapter is getting to know: on a list or a board, and opened. */
+function Prospects() {
+  return (
+    <div className="fr:@container">
+      <div className="fr:grid fr:grid-cols-1 fr:gap-5 fr:@two-up:grid-cols-2">
+        {Object.entries(prospectCardStates).map(([state, { props }]) => (
+          <Sample key={state} stack label={state}>
+            <ProspectCard {...props} />
+          </Sample>
+        ))}
+        {Object.entries(openedProspectStates).map(([state, drawn]) => (
+          <Sample key={state} stack label={`${state}, opened`}>
+            <OpenedProspect
+              {...drawn.props}
+              menu={drawn.props.menu && <CornerButton />}
+            />
+          </Sample>
+        ))}
+        <Sample label="in a row, in a table, and a stage's own dot">
+          <ProspectFace {...SOMEBODY} />
+          <ProspectFace {...SOMEBODY} small />
+          <StageDot {...SOMEBODY} />
+        </Sample>
+        {Object.entries(ratingStates).map(([state, { props }]) => (
+          <Sample key={state} label={`a rating: ${state}`}>
+            <Rating {...props} />
+          </Sample>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** What members say about somebody, and what has happened with them. */
+function NotesAndHistory() {
+  return (
+    <Samples>
+      {Object.entries(noteStates).map(([state, drawn]) => (
+        <Sample key={state} stack label={state}>
+          <Note
+            {...drawn.props}
+            face={<Face name="Devin Okafor" size="medium" />}
+            menu={drawn.props.menu && <CornerButton />}
+          />
+        </Sample>
+      ))}
+      {Object.entries(historyStates).map(([state, drawn]) => (
+        <Sample key={state} stack label={state}>
+          <History
+            items={drawn.props.items.map((item) => ({
+              ...item,
+              symbol: <S.people aria-hidden="true" className="fr:size-icon" />,
+              end: item.end && (
+                <S.lock aria-hidden="true" className="fr:size-icon-small" />
+              ),
+            }))}
+          />
+        </Sample>
+      ))}
+    </Samples>
   );
 }
 
@@ -683,7 +786,6 @@ function ProgressAndStars() {
       <Sample label="Stars: a rating to read, whole stars lit">
         <Stars {...RATING.counted} />
         <Stars {...RATING.plain} />
-        <StarFigure average="4.5" label="Rated 4.5 of 5" />
       </Sample>
     </Samples>
   );
@@ -2000,10 +2102,13 @@ export const GALLERY_SECTIONS: readonly GallerySection[] = [
   { name: "Message card", body: <MessageCards /> },
   { name: "Ticket", body: <Tickets /> },
   { name: "Task card", body: <TaskCards /> },
+  { name: "A code to scan", body: <Codes /> },
   { name: "Meeting, class and file", body: <ResourceCards /> },
   { name: "Event ticket", body: <EventTickets /> },
   { name: "Minutes", body: <MinutesParts /> },
   { name: "Opened task", body: <OpenedTasks /> },
+  { name: "Prospect and rating", body: <Prospects /> },
+  { name: "Notes and history", body: <NotesAndHistory /> },
   { name: "Chip on paper", body: <PaperChips /> },
   { name: "Wall", body: <Walls /> },
   { name: "Name card", body: <NameCards /> },

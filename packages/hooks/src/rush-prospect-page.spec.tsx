@@ -68,7 +68,6 @@ function page(
         stages: STAGES,
         tags: [],
         access: rushPipelineAccess(["*"]),
-        staleDays: 7,
         today: "2026-11-24",
         hold,
         onMove,
@@ -107,7 +106,6 @@ describe("useRushProspectPage", () => {
       label: "Mark joined",
       icon: "joined",
       track: "rush-prospect-pane: mark joined",
-      quiet: false,
       unmet: null,
     });
     expect(result.current.more.map((entry) => entry.icon)).toEqual([
@@ -176,7 +174,6 @@ describe("useRushProspectPage", () => {
     const closed = page({ stage: "closed", closed_reason: "no_response" });
     expect(closed.result.current.main).toMatchObject({
       label: "Reopen",
-      quiet: true,
     });
     closed.press("Reopen");
     expect(closed.onMove).toHaveBeenLastCalledWith(closed.candidate, [

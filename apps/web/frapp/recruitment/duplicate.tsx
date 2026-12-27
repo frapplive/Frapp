@@ -3,7 +3,7 @@
 import type { ReactNode } from "react";
 import { WEB_ADDRESS_PARAMS } from "@repo/validation";
 import { RUSH_PROSPECT_WORDS as WORDS } from "@repo/hooks/rush-prospect";
-import type { RushProspectThreadProps } from "@repo/hooks/rush-prospect-pane";
+import type { RushProspectBodyProps } from "@repo/hooks/rush-prospect-pane";
 import {
   useRushCompare,
   useRushDuplicate,
@@ -14,37 +14,45 @@ import { Button } from "../ui/button";
 import { Dialog, DialogCancel } from "../ui/dialog";
 import { ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { S } from "../ui/symbol";
+import { PressedTask } from "../ui/task-card";
 import { CompareTable } from "./compare-table";
 import { failed } from "./failed";
-import { WarnStrip } from "./warn-strip";
 
 /**
- * "Possible duplicate" on top of a prospect's thread (#5985): someone added
+ * "Possible duplicate" on a prospect's page (#5985): someone added
  * by hand and a sign-up of the same name, on both of their pages, with
  * Compare for a role that adds prospects. Pipedrive and HubSpot ask the same
  * way: say it on the record, then show the two side by side before a merge.
  */
-export function DuplicateStrip({
+export function DuplicateCard({
   stages,
   ...props
-}: Omit<RushProspectThreadProps, "viewerName">) {
+}: Omit<RushProspectBodyProps, "viewerName">) {
   const duplicate = useRushDuplicate(props);
   if (!duplicate) return null;
+  const { lead, note, canCompare, compare } = duplicate;
   return (
     <>
-      <WarnStrip
-        symbol={<S.possibleDuplicate />}
-        lead={duplicate.lead}
-        note={duplicate.note}
-        action={
-          duplicate.canCompare ? (
-            <Button size="small" onClick={duplicate.compare}>
-              {WORDS.compare}
-            </Button>
-          ) : null
+      <PressedTask
+        track="prospect: possible duplicate"
+        icon={S.possibleDuplicate}
+        title={lead}
+        line={note}
+        take={
+          canCompare
+            ? {
+                word: WORDS.compare,
+                label: `${WORDS.compare}, ${lead}`,
+                track: "prospect: compare",
+                unmet: null,
+                pending: false,
+                onPress: compare,
+              }
+            : null
         }
+        onOpen={canCompare ? compare : undefined}
       />
-      {duplicate.canCompare && duplicate.comparing ? (
+      {canCompare && duplicate.comparing ? (
         <CompareDialog
           pair={duplicate.pair}
           openId={props.candidate.id}

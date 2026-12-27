@@ -77,6 +77,8 @@ export type Style = {
   width?: Length;
   maxWidth?: Length;
   height?: Length;
+  /** As tall as it is wide. */
+  aspectRatio?: 1;
   minHeight?: Length;
   backgroundColor?: Colour;
   paper?: Paper;

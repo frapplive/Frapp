@@ -34,6 +34,8 @@ export const SYMBOLS = {
   arrowDown: "arrow-down",
   expandPane: "maximize-2",
   collapsePane: "minimize-2",
+  // The whole screen, for one thing held up to be read across a table.
+  fullScreen: "maximize",
   wide: "move-horizontal",
   // The way an album's cover can be dragged.
   dragAcross: "move-horizontal",
@@ -185,6 +187,7 @@ export const SYMBOLS = {
   upload: "upload",
   download: "download",
   exportPdf: "file-down",
+  print: "printer",
   sheet: "file-spreadsheet",
   copyForSheets: "clipboard-copy",
   spreadsheet: "sheet",

@@ -36,7 +36,7 @@ The old text is in Git history at `d12b766`.
   - nothing starts by itself: no open channel takes live messages, no What's new, and on web no other Realtime or presence. The phone's own connection and presence start with the app, above the gate.
 - When the check says the member has lost the chapter, everything kept is deleted, chat's copy included. On the phone, whatever was kept of another chapter or member also goes each time a chapter opens, because a renewed sign-in no longer names the chapter that was lost.
 - A check that failed (a server error, a timeout) deletes nothing and takes nothing off the screen. A toast says so with Try again, and the check runs again by itself.
-- A kept row is read by the screen that draws it, and only while its live read is out. It is never put into the query cache, because a redirect, a module gate or an editor would act on a week-old answer as if it were live.
+- A kept row is read by the screen that draws it, and only while its live read is out. It is never put into the query cache, because a redirect, a module gate or an editor would act on a week-old answer as if it were live. The one exception is whether the space is a chapter or a council: that never changes, so the kept answer decides which reads go out, even when the live read fails (#9215).
 - It never covers a failed read once the check has passed, and no editor opens from it. A menu may list what the kept permissions allow, because what it opens waits for the check.
 - What is left out, and why:
   - the member's whole profile, because the profile form would start from it;

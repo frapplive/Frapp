@@ -1,9 +1,8 @@
 import { formatWeekdayDay } from "@repo/formatting";
 import type { components } from "@repo/api-sdk";
-import { joinNames } from "@repo/validation";
+import { interestFormLabelName, joinNames } from "@repo/validation";
 import {
   COUNCIL_RECRUITMENT_WORDS,
-  councilCodeName,
   type CouncilCandidate,
 } from "./council-recruitment";
 
@@ -22,16 +21,8 @@ export const COUNCIL_FORM_WORDS = {
   shareForm: "Share form",
   loading: "Loading the sign-up form",
   cantLoad: "The sign-up form didn't load",
-  // The link and its code
-  share: "Share",
-  fullScreen: "Show full screen",
-  download: "Download QR code",
-  copyLink: "Copy link",
+  // A place's own link, from its row
   copied: "Link copied",
-  copyFailed: "Couldn't copy the link",
-  shareFailed: "Couldn't share the link",
-  qrFor: (place: string) => `QR code for ${place}`,
-  qrFailed: "Couldn't make the QR code",
   // Where they signed up
   places: "Where they signed up",
   noCode: "Main link",
@@ -102,7 +93,7 @@ export function councilFormPlaces(
   }
   const codes = settings.labels.map((code) => ({
     key: code.id,
-    name: councilCodeName(code.label) ?? code.label,
+    name: interestFormLabelName(code.label),
     count: byCode.get(code.label) ?? 0,
     path: code.path,
     codeId: code.id,
@@ -112,7 +103,7 @@ export function councilFormPlaces(
     .filter(([label]) => !live.has(label))
     .map(([label, count]) => ({
       key: `removed:${label}`,
-      name: words.removed(councilCodeName(label) ?? label),
+      name: words.removed(interestFormLabelName(label)),
       count,
       path: null,
       codeId: null,

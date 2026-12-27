@@ -1,21 +1,20 @@
 import { type ReactNode, useState } from "react";
-import {
-  Pressable,
-  StyleSheet,
-  Text,
-  useWindowDimensions,
-  View,
-} from "react-native";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 import * as WebBrowser from "expo-web-browser";
 import { START_WORDS } from "@repo/validation";
 import { PRIVACY_LINK, TERMS_LINK } from "@/lib/more/legal";
-import { color, opacity, radius, size, space, text } from "@repo/theme/phone";
+import {
+  color,
+  opacity,
+  radius,
+  size,
+  space,
+  text,
+  useNarrowPhone,
+} from "@repo/theme/phone";
 import { pressState, pressTag } from "../ui/press-name";
 import { useSays } from "../ui/says";
 import { Aside } from "./stage";
-
-/** The narrowest phones, where the words over a field are what gives way. */
-const NARROW = 350;
 
 /**
  * What a step says: its title and the line under it. They step aside for the
@@ -42,7 +41,8 @@ export function Says({
   stays?: boolean;
   said?: boolean;
 }) {
-  const narrow = useWindowDimensions().width <= NARROW;
+  // The words over a field are what gives way.
+  const narrow = useNarrowPhone();
   const type = [styles.title, (stays || narrow) && styles.titleSmall];
   const heading = you ? (
     <View

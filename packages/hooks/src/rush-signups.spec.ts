@@ -6,7 +6,6 @@ import {
   RUSH_SIGNUPS_WORDS,
   rushSignupCodes,
   rushSignupsToday,
-  rushSignupUrl,
 } from "./rush-signups";
 
 /** A local time `days` from today, so the day holds in Tokyo and in UTC. */
@@ -29,7 +28,7 @@ describe("rushSignupCodes", () => {
     expect(codes).toEqual([
       {
         id: "l1",
-        name: "quad-table",
+        name: "Quad table",
         path: interestFormPath("k3mz8qpt2a", "quad-table"),
       },
       {
@@ -86,13 +85,5 @@ describe("rushSignupsToday", () => {
   it("reads a list kept from before the field as nobody", () => {
     const kept = { ...signedUp("a", at(0, 9)), sign_up: undefined };
     expect(rushSignupsToday([kept as never], TODAY)).toEqual([]);
-  });
-});
-
-describe("rushSignupUrl", () => {
-  it("puts the path on the origin", () => {
-    expect(rushSignupUrl("https://frapp.live", "/f/x?src=y")).toBe(
-      "https://frapp.live/f/x?src=y",
-    );
   });
 });

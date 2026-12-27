@@ -123,6 +123,7 @@ vi.mock("./list", () => ({
   ),
 }));
 vi.mock("./prospect-pane", () => ({
+  PROSPECT_WIDTH_CLASS: "fr:max-w-pane-narrow",
   ProspectPane: (props: {
     candidate: { display_name: string };
     onClose: () => void;
@@ -136,8 +137,8 @@ vi.mock("./prospect-pane", () => ({
     </section>
   ),
 }));
-vi.mock("./code-card", () => ({
-  CodeCard: (props: { code: { name: string; path: string } }) => (
+vi.mock("./code-pane", () => ({
+  CodePane: (props: { code: { name: string; path: string } }) => (
     <section aria-label={`Code ${props.code.name}`}>{props.code.path}</section>
   ),
 }));
@@ -373,15 +374,13 @@ describe("Recruitment's board (R14Board)", () => {
     );
   });
 
-  it("gives a card one symbol, due before quiet, and stars only with results", () => {
+  it("says one thing on a card, due before quiet", () => {
     state.pipeline = {
       ...bigPipeline(),
       candidates: [
         prospect("due", {
           display_name: "Owen Tran",
           follow_up_on: TODAY,
-          rating_average: 4.25,
-          rating_count: 4,
         }),
         prospect("quiet", {
           display_name: "Marcus Lin",
@@ -391,21 +390,15 @@ describe("Recruitment's board (R14Board)", () => {
     };
     render(<RecruitmentPage />);
     const owen = screen.getByText("Owen Tran").closest("li")!;
-    const symbols = within(owen).getAllByRole("button", {
-      name: /Follow-up|Needs/,
-    });
-    expect(symbols).toHaveLength(1);
-    expect(symbols[0]).toHaveAccessibleName("Follow-up today");
-    expect(within(owen).getByLabelText("Rated 4.3 of 5")).toBeInTheDocument();
+    expect(
+      within(owen).getByRole("button", { name: "Owen Tran, Follow up today" }),
+    ).toBeInTheDocument();
     const marcus = screen.getByText("Marcus Lin").closest("li")!;
     expect(
-      within(marcus).getByRole("button", { name: "Needs follow-up" }),
+      within(marcus).getByRole("button", {
+        name: "Marcus Lin, No contact logged yet",
+      }),
     ).toBeInTheDocument();
-    cleanup();
-
-    state.permissions = EXEC.filter((key) => key !== "rush:view_results");
-    render(<RecruitmentPage />);
-    expect(screen.queryByLabelText(/^Rated/)).not.toBeInTheDocument();
   });
 
   it("marks a card whose prospect may be a duplicate", () => {
@@ -422,10 +415,10 @@ describe("Recruitment's board (R14Board)", () => {
     render(<RecruitmentPage />);
     const owen = screen.getByText("Owen Tran").closest("li")!;
     expect(
-      within(owen).getByRole("button", { name: "Possible duplicate" }),
+      within(owen).getByRole("button", { name: /, Possible duplicate$/ }),
     ).toBeInTheDocument();
     expect(
-      screen.getAllByRole("button", { name: "Possible duplicate" }),
+      screen.getAllByRole("button", { name: /, Possible duplicate$/ }),
     ).toHaveLength(1);
   });
 
@@ -659,7 +652,7 @@ describe("Recruitment's board (R14Board)", () => {
     render(<RecruitmentPage />);
     await userEvent.click(screen.getByRole("tab", { name: "Sign-ups" }));
     expect(
-      screen.getByRole("button", { name: "quad-table" }),
+      screen.getByRole("button", { name: "Quad table" }),
     ).toBeInTheDocument();
     expect(screen.queryByRole("switch", { name: "Take sign-ups" })).toBeNull();
     expect(screen.queryByRole("button", { name: "New code" })).toBeNull();
@@ -759,15 +752,13 @@ describe("Recruitment's Summary and Sign-ups (3G6, #7499)", () => {
       screen.getByRole("button", { name: "Owen Tran" }),
     ).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Old Signup" })).toBeNull();
-    await userEvent.click(screen.getByRole("button", { name: "quad-table" }));
+    await userEvent.click(screen.getByRole("button", { name: "Quad table" }));
     expect(
-      screen.getByRole("region", { name: "Code quad-table" }),
+      screen.getByRole("region", { name: "Code Quad table" }),
     ).toHaveTextContent("/f/k3mz8qpt2a?src=quad-table");
-    await userEvent.click(
-      screen.getByRole("button", { name: "Link with no code" }),
-    );
+    await userEvent.click(screen.getByRole("button", { name: "Main link" }));
     expect(
-      screen.getByRole("region", { name: "Code Link with no code" }),
+      screen.getByRole("region", { name: "Code Main link" }),
     ).toHaveTextContent("/f/k3mz8qpt2a");
     await userEvent.click(
       screen.getByRole("switch", { name: "Take sign-ups" }),
@@ -1114,7 +1105,9 @@ describe("A prospect beside the list (3G3 and 3G4, #7474 and #7475)", () => {
   it("opens from a board card's name", async () => {
     render(<RecruitmentPage />);
     await userEvent.click(
-      within(column("Met")).getByRole("button", { name: "Prospect met-0" }),
+      within(column("Met")).getByRole("button", {
+        name: /^Prospect met-0, /,
+      }),
     );
     expect(state.pushAddress).toHaveBeenCalledWith({ prospect: "met-0" });
   });
@@ -1155,32 +1148,30 @@ describe("A prospect beside the list (3G3 and 3G4, #7474 and #7475)", () => {
     ).not.toBeInTheDocument();
   });
 
-  it("shares the room with the prospect up to the narrow width, and its stand-in fills too", () => {
+  it("fills beside the prospect, whose stand-in is as wide as they are", () => {
     state.params = new URLSearchParams("prospect=new-0");
     const { container, unmount } = render(<RecruitmentPage />);
-    expect(container.children[0]).toHaveClass(
-      "fr:flex-1",
-      "fr:max-w-pane-narrow",
-    );
-    expect(container.children[0]).not.toHaveClass("fr:w-pane-narrow");
+    expect(container.children[0]).toHaveClass("fr:flex-1");
+    expect(container.children[0]).not.toHaveClass("fr:max-w-pane-narrow");
     unmount();
 
     // Before the list can say whether it holds them, the stand-in takes
     // the prospect's width, so nothing jumps when they arrive.
     state.params = new URLSearchParams("prospect=nobody");
     const loading = render(<RecruitmentPage />).container;
-    expect(loading.children[0]).toHaveClass("fr:max-w-pane-narrow");
-    expect(loading.children[1]).toHaveClass("fr:flex-1");
-    expect(loading.children[1]).not.toHaveClass("fr:w-side-pane");
+    expect(loading.children[1]).toHaveClass(
+      "fr:flex-1",
+      "fr:max-w-pane-narrow",
+    );
   });
 
   it("lets the list fill beside a code, so no band is left on the right", async () => {
     state.permissions = [...EXEC, "rush:manage"];
     const { container } = render(<RecruitmentPage />);
     await userEvent.click(screen.getByRole("tab", { name: "Sign-ups" }));
-    await userEvent.click(screen.getByRole("button", { name: "quad-table" }));
+    await userEvent.click(screen.getByRole("button", { name: "Quad table" }));
     expect(
-      screen.getByRole("region", { name: "Code quad-table" }),
+      screen.getByRole("region", { name: "Code Quad table" }),
     ).toBeInTheDocument();
     expect(container.children[0]).toHaveClass("fr:flex-1");
     expect(container.children[0]).not.toHaveClass("fr:max-w-pane-narrow");
@@ -1228,25 +1219,19 @@ describe("The vote on bids' ways in (#7674)", () => {
     expect(screen.queryByRole("button", { name: "Start a vote" })).toBeNull();
   });
 
-  it("has two ways to a vote that is running: the row over the page, and Bid ready's link", async () => {
+  it("opens a vote that is running from the card over the page", async () => {
     state.running = rushBidVoteFixture();
     render(<RecruitmentPage />);
     expect(screen.queryByRole("button", { name: "Start a vote" })).toBeNull();
-    await userEvent.click(ready().getByRole("button", { name: "Bid vote" }));
+    await userEvent.click(screen.getByRole("button", { name: /^Bid vote/ }));
     // The prospect beside the list doesn't stay in the vote's address.
-    const address = { vote: "v1", prospect: null };
-    expect(state.pushAddress).toHaveBeenCalledWith(address);
-
-    state.pushAddress.mockClear();
-    await userEvent.click(
-      screen
-        .getAllByRole("button", { name: /^Bid vote/ })
-        .find((button) => !column("Bid ready").contains(button))!,
-    );
-    expect(state.pushAddress).toHaveBeenCalledWith(address);
+    expect(state.pushAddress).toHaveBeenCalledWith({
+      vote: "v1",
+      prospect: null,
+    });
   });
 
-  it("keeps the row over the List too", () => {
+  it("keeps the card over the List too", () => {
     state.running = rushBidVoteFixture();
     state.layout = "list";
     render(<RecruitmentPage />);

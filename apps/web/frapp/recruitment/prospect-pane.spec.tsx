@@ -13,12 +13,13 @@ import {
   RUSH_STAGE_STAMP,
   rushStageFixture,
 } from "@repo/hooks/rush-fixtures";
+import { RUSH_PROSPECT_WORDS as WORDS } from "@repo/hooks/rush-prospect";
 import { ProspectPane } from "./prospect-pane";
 
 /**
- * A prospect's pane in the new look (R14Prospect, #6457 step 3G3): the
- * thread merged by time across days, logging a contact, the note composer,
- * what each notes mode shows, and the writes a paid-write hold takes away.
+ * A prospect's pane: their card and the stages it opens, their follow-up,
+ * what members say, what has happened and logging a contact, what each notes
+ * mode shows, and the writes a paid-write hold takes away.
  */
 
 const state = vi.hoisted(() => ({
@@ -31,6 +32,9 @@ const state = vi.hoisted(() => ({
   addNote: vi.fn(),
   toast: vi.fn(),
   kept: { hold: vi.fn(), drop: vi.fn(), release: vi.fn(), rebase: vi.fn() },
+  setFollowUp: vi.fn(),
+  notesRead: null as unknown,
+  contactsRead: null as unknown,
   clearFollowUp: vi.fn(),
   editNote: vi.fn(),
   deleteNote: vi.fn(),
@@ -77,12 +81,12 @@ vi.mock("@repo/hooks/use-members", async (importOriginal) => ({
 vi.mock("@repo/hooks/use-rush-pipeline", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/use-rush-pipeline")>()),
   useRushPipeline: () => query({ candidates: state.candidates }),
-  useRushContacts: () => query(state.contacts),
+  useRushContacts: () => state.contactsRead ?? query(state.contacts),
   useRushNotes: (_id: string, options?: { enabled?: boolean }) => {
     state.notesEnabled.push(options?.enabled ?? true);
     return options?.enabled === false
       ? { ...query(undefined), isPending: true }
-      : query(state.notes);
+      : (state.notesRead ?? query(state.notes));
   },
   useLogRushContact: () => ({
     mutate: state.log,
@@ -93,11 +97,11 @@ vi.mock("@repo/hooks/use-rush-pipeline", async (importOriginal) => ({
   useEditRushNote: () => ({ mutate: state.editNote, isPending: false }),
   useDeleteRushNote: () => ({ mutate: state.deleteNote, isPending: false }),
   useClearRushFollowUp: () => ({
-    mutate: state.clearFollowUp,
+    mutateAsync: async (id: string) => state.clearFollowUp(id),
     isPending: false,
   }),
   useSetRushFollowUp: () => ({
-    mutate: vi.fn(),
+    mutate: state.setFollowUp,
     mutateAsync: async (input: unknown) => state.followUp(input),
     isPending: false,
   }),
@@ -284,6 +288,8 @@ beforeEach(() => {
   state.hold = null;
   state.contacts = [];
   state.notes = [];
+  state.notesRead = null;
+  state.contactsRead = null;
   state.notesEnabled = [];
   state.candidates = [];
   state.form = null;
@@ -311,8 +317,9 @@ describe("ProspectPane", () => {
       });
     const line = /The chapter voted to give Owen a bid/;
     const { unmount } = renderPane(ALL, voted({}));
-    // Its pictures: a lock on the count, people where it opens who voted.
-    const drawn = () => screen.getByText(line).querySelectorAll("svg").length;
+    // Its pictures, past its own symbol: a lock on the count, people where it opens who voted.
+    const drawn = () =>
+      screen.getByText(line).closest("li")!.querySelectorAll("svg").length - 1;
     expect(drawn()).toBe(0);
     expect(screen.queryByRole("button", { name: line })).toBeNull();
     unmount();
@@ -341,31 +348,53 @@ describe("ProspectPane", () => {
     ).toBeInTheDocument();
   });
 
-  it("merges the thread by time, oldest first, under a divider per day", () => {
+  it("lists what has happened, newest first, apart from what members say", () => {
     state.contacts = [
       contact("c2", daysAgo(1, 15, 30), "in_person"),
-      contact("c1", daysAgo(6, 18, 40), "text", "u2"),
+      contact("c1", daysAgo(3, 18, 40), "text", "u2"),
     ];
-    state.notes = [
-      note("n2", daysAgo(1, 16, 5), "u2", "Wants to live in the house"),
-      note("n1", daysAgo(4, 21, 48), "u2", "Plays club soccer"),
-    ];
+    state.notes = [note("n1", daysAgo(4, 21, 48), "u2", "Plays club soccer")];
     renderPane();
-    const thread = screen.getByRole("list", {
+    const history = screen.getByRole("region", {
       name: "What has happened with Owen Bradley",
     });
-    const days = within(thread).getAllByRole("heading", { level: 3 });
-    expect(days).toHaveLength(3);
-    const text = thread.textContent ?? "";
-    const order = [
-      "Added by Cole Hartman",
-      "Cole Hartman texted",
-      "Plays club soccer",
-      "You met in person",
-      "Wants to live in the house",
-    ].map((line) => text.indexOf(line));
-    expect(order.every((at) => at >= 0)).toBe(true);
-    expect([...order].sort((a, b) => a - b)).toEqual(order);
+    expect(
+      within(history)
+        .getAllByRole("listitem")
+        .map((item) => item.textContent),
+    ).toEqual([
+      expect.stringMatching(/^You met them in person/),
+      expect.stringMatching(/^Cole texted/),
+      expect.stringMatching(/^Cole added them/),
+    ]);
+    expect(within(history).queryByText("Plays club soccer")).toBeNull();
+    expect(screen.getByText("Plays club soccer")).toBeInTheDocument();
+  });
+
+  it("moves them to any stage from their card", async () => {
+    const user = userEvent.setup();
+    renderPane();
+    await user.click(
+      screen.getByRole("button", { name: "Stage of Owen Bradley, Engaged" }),
+    );
+    await user.click(
+      await screen.findByRole("menuitemcheckbox", { name: "Met" }),
+    );
+    expect(onMove).toHaveBeenCalledWith(expect.objectContaining({ id: "p1" }), [
+      expect.objectContaining({ key: "met" }),
+    ]);
+  });
+
+  it("rates them on their card only for a role that sees results", () => {
+    const rated = prospect({ rating_average: 4.4, rating_count: 12 });
+    const { unmount } = renderPane(ALL, rated);
+    expect(screen.getByText("from 12 ratings")).toBeInTheDocument();
+    unmount();
+    renderPane(
+      ALL.filter((key) => key !== "rush:view_results"),
+      rated,
+    );
+    expect(screen.queryByText("from 12 ratings")).toBeNull();
   });
 
   it("logs a contact today with one press, and another kind from More", async () => {
@@ -382,7 +411,7 @@ describe("ProspectPane", () => {
       }),
       expect.anything(),
     );
-    await user.click(within(log).getByRole("button", { name: "More ways" }));
+    await user.click(within(log).getByRole("button", { name: "More" }));
     await user.click(await screen.findByRole("menuitem", { name: "Emailed" }));
     expect(state.log).toHaveBeenLastCalledWith(
       expect.objectContaining({ kind: "email" }),
@@ -472,7 +501,7 @@ describe("ProspectPane", () => {
     );
     renderPane();
     const log = screen.getByRole("group", { name: "Log a contact" });
-    await user.click(within(log).getByRole("button", { name: "More ways" }));
+    await user.click(within(log).getByRole("button", { name: "More" }));
     await user.click(
       await screen.findByRole("menuitem", { name: "Another day or a note" }),
     );
@@ -541,15 +570,137 @@ describe("ProspectPane", () => {
     ]);
   });
 
-  it("shows a due follow-up's strip, and Done clears it", async () => {
+  it("shows a follow-up as a task, ticks it off, and changes it from a press", async () => {
     const user = userEvent.setup();
     renderPane(
       ALL,
       prospect({ follow_up_on: TODAY, follow_up_note: "Invite to dinner" }),
     );
     expect(screen.getByText("Follow up today")).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Done" }));
-    expect(state.clearFollowUp).toHaveBeenCalledWith("p1", expect.anything());
+    await user.click(
+      screen.getByRole("checkbox", { name: "Done, Invite to dinner" }),
+    );
+    expect(state.clearFollowUp).toHaveBeenCalledWith("p1");
+    await vi.waitFor(() => expect(state.toast).toHaveBeenCalledOnce());
+    const [said] = state.toast.mock.calls[0]!;
+    expect(said.line).toBe("Follow-up done");
+    act(() => said.action.onAction());
+    expect(state.followUp).toHaveBeenCalledWith({
+      candidateId: "p1",
+      dueOn: TODAY,
+      note: "Invite to dinner",
+    });
+
+    await user.click(screen.getByRole("button", { name: /^Invite to dinner/ }));
+    const what = screen.getByRole("textbox", { name: "What to do" });
+    await user.clear(what);
+    await user.type(what, "House tour");
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    expect(state.setFollowUp).toHaveBeenCalledWith(
+      { candidateId: "p1", dueOn: TODAY, note: "House tour" },
+      expect.anything(),
+    );
+  });
+
+  it("opens an overdue follow-up on today, which can be saved", async () => {
+    const user = userEvent.setup();
+    renderPane(
+      ALL,
+      prospect({
+        follow_up_on: localIsoDate(daysAgo(4, 12)),
+        follow_up_note: "Invite to dinner",
+      }),
+    );
+    await user.click(screen.getByRole("button", { name: /^Invite to dinner/ }));
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    expect(state.setFollowUp).toHaveBeenCalledWith(
+      expect.objectContaining({ dueOn: TODAY }),
+      expect.anything(),
+    );
+  });
+
+  it("keeps the note field, the contacts and Log a contact when the notes don't load", async () => {
+    state.notesRead = { ...query(undefined), isError: true };
+    renderPane();
+    expect(
+      screen.getByText("Couldn't load what members say"),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("textbox", { name: "Note on Owen Bradley" }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Texted" })).toBeInTheDocument();
+    expect(screen.getByText("Cole added them")).toBeInTheDocument();
+  });
+
+  it("holds the notes' place while they load, with everything else in reach", () => {
+    state.notesRead = { ...query(undefined), isPending: true };
+    renderPane();
+    expect(screen.getByLabelText(WORDS.loadingNotes)).toBeInTheDocument();
+    expect(
+      screen.getByRole("textbox", { name: "Note on Owen Bradley" }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Texted" })).toBeInTheDocument();
+  });
+
+  it("keeps Log a contact when what has happened doesn't load, and tries again", async () => {
+    const user = userEvent.setup();
+    const failed = {
+      ...query(undefined),
+      isError: true,
+      error: new TypeError("Failed to fetch"),
+    };
+    state.contactsRead = failed;
+    renderPane();
+    expect(screen.getByText(WORDS.cantLoadHistory)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Texted" })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /Try again/ }));
+    expect(failed.refetch).toHaveBeenCalledOnce();
+  });
+
+  it("keeps who a follow-up is for when it is changed", async () => {
+    const user = userEvent.setup();
+    renderPane(
+      ALL,
+      prospect({
+        follow_up_on: TODAY,
+        follow_up_note: "Invite to dinner",
+        follow_up_user_id: "u7",
+      }),
+    );
+    await user.click(screen.getByRole("button", { name: /^Invite to dinner/ }));
+    await user.type(screen.getByRole("textbox", { name: "What to do" }), "s");
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    expect(state.setFollowUp).toHaveBeenCalledWith(
+      {
+        candidateId: "p1",
+        dueOn: TODAY,
+        note: "Invite to dinners",
+        forUserId: "u7",
+      },
+      expect.anything(),
+    );
+  });
+
+  it("keeps the notes on screen when a later read of them fails", () => {
+    state.notesRead = {
+      ...query([note("n1", daysAgo(1, 12))]),
+      isError: true,
+    };
+    renderPane();
+    expect(screen.getByText("Plays club soccer")).toBeInTheDocument();
+    expect(screen.queryByText("Couldn't load what members say")).toBeNull();
+  });
+
+  it("adds a follow-up from the plus, for whoever may", async () => {
+    const user = userEvent.setup();
+    const { unmount } = renderPane();
+    await user.click(screen.getByRole("button", { name: "Follow-up" }));
+    expect(
+      screen.getByRole("dialog", { name: "Follow-up" }),
+    ).toBeInTheDocument();
+    unmount();
+    renderPane(["members:view", "rush:view"]);
+    expect(screen.queryByRole("button", { name: "Follow-up" })).toBeNull();
   });
 
   it("takes the writes away under a paid-write hold, and says why", () => {
@@ -566,7 +717,7 @@ describe("ProspectPane", () => {
     expect(
       screen.queryByRole("textbox", { name: "Note on Owen Bradley" }),
     ).toBeNull();
-    expect(screen.queryByRole("button", { name: "Done" })).toBeNull();
+    expect(screen.queryByRole("checkbox")).toBeNull();
     expect(
       screen.queryByRole("button", { name: "More for Finn Gallagher's note" }),
     ).toBeNull();
@@ -607,16 +758,13 @@ async function openMore(user: ReturnType<typeof userEvent.setup>) {
     .getAllByRole("menuitem")
     .map((item) => item.textContent);
 }
-/** A line of the thread, whose member's name is its own element. */
-const threadLine = (words: string) =>
-  screen.getByText((_, el) => el?.tagName === "P" && el.textContent === words);
 
 describe("ProspectPane's bid, marked by hand (#8823)", () => {
   it.each([
     [
       "ready for a bid",
       { stage: "bid_ready" },
-      "Bid ready · No contact logged yet",
+      "Bid ready",
       "Mark bid given",
       "bidGiven",
     ],
@@ -686,12 +834,13 @@ describe("ProspectPane's bid, marked by hand (#8823)", () => {
     expect((await openMore(user))[0]).toBe("Mark bid given");
   });
 
-  it("draws no strip for a bid, only for a closed prospect", () => {
+  it("says why someone is closed where their stages were", () => {
     renderPane(CHAIR, prospect(GIVEN));
     expect(screen.queryByText(/^Closed/)).toBeNull();
+    expect(screen.getByText("Bid given yesterday")).toBeInTheDocument();
     cleanup();
     renderPane(CHAIR, prospect(SAID_NO));
-    expect(screen.getByText("Closed · Said no to a bid")).toBeInTheDocument();
+    expect(screen.getByText("Closed, said no to a bid")).toBeInTheDocument();
     // Offered another, from More: Reopen is the button.
     expect(screen.getByRole("button", { name: "Reopen" })).toBeInTheDocument();
   });
@@ -704,23 +853,21 @@ describe("ProspectPane's bid, marked by hand (#8823)", () => {
       pending: true,
     };
     renderPane(CHAIR, prospect({ ...JOINED, invite }));
-    expect(
-      threadLine("Cole Hartman invited Owen to Frapp"),
-    ).toBeInTheDocument();
+    expect(screen.getByText("Cole invited Owen to Frapp")).toBeInTheDocument();
     expect(
       screen.queryByRole("button", { name: "Invite to Frapp" }),
     ).toBeNull();
     expect(await openMore(user)).toEqual(["Invite again", "Not joined"]);
   });
 
-  it("says each mark in the thread, with who made it", () => {
+  it("says each mark in what has happened, with who made it", () => {
     renderPane(CHAIR, prospect(JOINED));
-    expect(threadLine("Adrian Soto gave Owen a bid")).toBeInTheDocument();
-    expect(threadLine("Adrian Soto marked Owen joined")).toBeInTheDocument();
+    expect(screen.getByText("Adrian gave Owen a bid")).toBeInTheDocument();
+    expect(screen.getByText("Adrian marked Owen joined")).toBeInTheDocument();
     cleanup();
     renderPane(CHAIR, prospect(SAID_NO));
     expect(
-      threadLine("Adrian Soto marked that Owen said no"),
+      screen.getByText("Adrian marked that Owen said no"),
     ).toBeInTheDocument();
     cleanup();
     // Joined from their invite: nobody marked it.
@@ -733,7 +880,7 @@ describe("ProspectPane's bid, marked by hand (#8823)", () => {
         bid_answered_via: "pnm",
       }),
     );
-    expect(threadLine("Owen joined Frapp")).toBeInTheDocument();
+    expect(screen.getByText("Owen joined Frapp")).toBeInTheDocument();
   });
 
   it("invites someone who joined with their address, the new-member role and their id", async () => {
@@ -838,7 +985,7 @@ describe("ProspectPane's closing (R15Recruit, 3G5)", () => {
       ALL,
       prospect({ stage: "closed", closed_reason: "no_response" }),
     );
-    expect(screen.getByText("Closed · No response")).toBeInTheDocument();
+    expect(screen.getByText("Closed, no response")).toBeInTheDocument();
     // A closed prospect keeps notes but takes no logged contact (R15Recruit).
     expect(screen.queryByRole("group", { name: "Log a contact" })).toBeNull();
     await user.click(screen.getByRole("button", { name: "Reopen" }));
@@ -904,7 +1051,8 @@ describe("ProspectPane's possible duplicate (#5985)", () => {
     };
   });
 
-  const compare = () => screen.queryByRole("button", { name: "Compare" });
+  const compare = () =>
+    screen.queryByRole("button", { name: "Compare, Possible duplicate" });
 
   it("says so on top of both prospects, and nothing on anyone else", () => {
     const { unmount } = renderPane(ALL, added);
@@ -914,7 +1062,7 @@ describe("ProspectPane's possible duplicate (#5985)", () => {
 
     const form = renderPane(ALL, signedUp);
     expect(screen.getByText("Possible duplicate")).toBeInTheDocument();
-    expect(screen.getByText(/· Added by Cole Hartman/)).toBeInTheDocument();
+    expect(screen.getByText("Added by Cole Hartman")).toBeInTheDocument();
     form.unmount();
 
     renderPane(ALL, prospect({ id: "p3" }));

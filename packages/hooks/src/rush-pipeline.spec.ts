@@ -1,6 +1,7 @@
 import { RUSH_CLOSED_REASON_LABELS } from "@repo/validation";
 import { describe, expect, it } from "vitest";
 import {
+  rushAppliedTags,
   rushBoardColumns,
   rushCandidatesByColumn,
   rushClosedReasonLabel,
@@ -348,20 +349,42 @@ describe("rushRatingSummary", () => {
   });
 
   it("says no ratings yet at zero", () => {
-    expect(rushRatingSummary({ rating_average: null, rating_count: 0 })).toBe(
-      "No ratings yet",
-    );
+    expect(
+      rushRatingSummary({ rating_average: null, rating_count: 0 }),
+    ).toEqual({
+      average: null,
+      from: "No ratings yet",
+    });
   });
 
   it("is singular for one rating", () => {
-    expect(rushRatingSummary({ rating_average: 4, rating_count: 1 })).toBe(
-      "★ 4 · 1 rating",
-    );
+    expect(rushRatingSummary({ rating_average: 4, rating_count: 1 })).toEqual({
+      average: "4",
+      from: "from 1 rating",
+    });
   });
 
   it("rounds the average and pluralises", () => {
-    expect(rushRatingSummary({ rating_average: 3.66, rating_count: 6 })).toBe(
-      "★ 3.7 · 6 ratings",
-    );
+    expect(
+      rushRatingSummary({ rating_average: 3.66, rating_count: 6 }),
+    ).toEqual({
+      average: "3.7",
+      from: "from 6 ratings",
+    });
+  });
+});
+
+describe("a row's tags", () => {
+  const tags = ["t1", "t2", "t3"].map((id, index) => ({
+    id,
+    chapter_id: "c",
+    label: `Tag ${index + 1}`,
+    created_at: "",
+  }));
+
+  it("names them in the chapter's order and skips an unknown id", () => {
+    expect(
+      rushAppliedTags(["t3", "gone", "t1"], tags).map((t) => t.label),
+    ).toEqual(["Tag 1", "Tag 3"]);
   });
 });

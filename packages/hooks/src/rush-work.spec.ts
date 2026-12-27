@@ -3,9 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { RushPipelineCandidate } from "./use-rush-pipeline";
 import {
   rushAddProspectProblem,
-  rushWorkSections,
   rushCardLine,
-  rushCardMark,
   rushFollowUpFor,
   rushLastContactLine,
   rushOwnerProblem,
@@ -13,9 +11,9 @@ import {
 } from "./rush-work";
 
 /**
- * The phone's words for a prospect's work (#5934): the list's header, a
- * row's follow-up mark, the prospect screen's lines, and the plain-word
- * refusals for an owner change and a name already on the list.
+ * The words for a prospect's work (#5934): a row's follow-up mark, how they
+ * stand, and the plain-word refusals for an owner change and a name already on
+ * the list.
  */
 
 // A Tuesday.
@@ -124,57 +122,14 @@ describe("plain-word refusals", () => {
   });
 });
 
-describe("a board card's symbol and line (R14Board, #7360)", () => {
+describe("a card's line (R14Board, #7360)", () => {
   const CARD = {
     ...OPEN,
     bid_extended_at: null,
     bid_answered_at: null,
     created_by_name: "Finn Gallagher",
     origin: "manual" as const,
-    possible_duplicate_id: null,
   };
-
-  it("shows the more pressing of due and gone quiet", () => {
-    // Added November 1, nobody has reached them in 7 days.
-    const quiet = { ...CARD, created_at: "2026-11-01T18:00:00.000Z" };
-    expect(rushCardMark(quiet, 7, TODAY)).toEqual({
-      kind: "stale",
-      status: "waiting",
-      word: "Needs follow-up",
-    });
-    expect(
-      rushCardMark({ ...quiet, follow_up_on: "2026-11-23" }, 7, TODAY)?.kind,
-    ).toBe("due");
-    expect(rushCardMark(CARD, 7, TODAY)).toBeNull();
-    // A follow-up not yet due is no symbol.
-    expect(
-      rushCardMark({ ...CARD, follow_up_on: "2026-11-27" }, 7, TODAY),
-    ).toBeNull();
-  });
-
-  it("says someone else may be them, after a follow-up due and before going quiet", () => {
-    const quiet = {
-      ...CARD,
-      created_at: "2026-11-01T18:00:00.000Z",
-      possible_duplicate_id: "other",
-    };
-    expect(rushCardMark(quiet, 7, TODAY)).toEqual({
-      kind: "duplicate",
-      status: "duplicate",
-      word: "Possible duplicate",
-    });
-    expect(
-      rushCardMark({ ...quiet, follow_up_on: TODAY }, 7, TODAY)?.kind,
-    ).toBe("due");
-  });
-
-  it("marks nothing once the work is over, or in a Closed stage", () => {
-    const pair = { ...CARD, possible_duplicate_id: "other" };
-    expect(
-      rushCardMark({ ...pair, closed_reason: "no_response" }, 7, TODAY),
-    ).toBeNull();
-    expect(rushCardMark(pair, 7, TODAY, true)).toBeNull();
-  });
 
   it("says when they joined or were given a bid, else the last contact, else who added them", () => {
     // Noon on the day, so the day holds in any time zone CI runs in.
@@ -185,9 +140,12 @@ describe("a board card's symbol and line (R14Board, #7360)", () => {
       bid_extended_at: "2026-11-23T12:00:00",
     };
     expect(rushCardLine(CARD, TODAY)).toBe("Added by Finn Gallagher");
-    expect(rushCardLine({ ...CARD, origin: "pnm" }, TODAY)).toBe(
-      "From the interest form",
-    );
+    expect(
+      rushCardLine(
+        { ...CARD, origin: "pnm", created_at: "2026-11-22T12:00:00" },
+        TODAY,
+      ),
+    ).toBe("Signed up Sunday");
     expect(
       rushCardLine({ ...CARD, last_contact_on: "2026-11-23" }, TODAY),
     ).toBe("Contacted yesterday");
@@ -227,56 +185,5 @@ describe("a board card's symbol and line (R14Board, #7360)", () => {
         TODAY,
       ),
     ).toBe(RUSH_CLOSED_REASON_LABELS.withdrew);
-  });
-});
-
-describe("the phone list's sections", () => {
-  const row = (id: string, extra: Partial<RushPipelineCandidate>) =>
-    ({ ...OPEN, id, ...extra }) as unknown as RushPipelineCandidate;
-
-  it("sorts each prospect into Due, Going quiet or On track, closed and joined in none", () => {
-    const sections = rushWorkSections(
-      [
-        row("fresh-old", {
-          created_at: "2026-11-20T09:00:00.000Z",
-          last_contact_on: "2026-11-23",
-        }),
-        row("due-later", { follow_up_on: TODAY }),
-        row("quiet", { created_at: "2026-11-01T09:00:00.000Z" }),
-        row("due-first", { follow_up_on: "2026-11-20" }),
-        row("closed", {
-          closed_reason: "withdrew",
-          follow_up_on: "2026-11-20",
-        }),
-        row("joined", { bid_state: "accepted", follow_up_on: "2026-11-20" }),
-        row("given", {
-          bid_state: "extended",
-          created_at: "2026-11-21T09:00:00.000Z",
-        }),
-        row("fresh-new", { created_at: "2026-11-23T09:00:00.000Z" }),
-        row("quieter", { created_at: "2026-10-01T09:00:00.000Z" }),
-        row("planned", {
-          follow_up_on: "2026-11-30",
-          created_at: "2026-11-01T09:00:00.000Z",
-        }),
-      ],
-      7,
-      TODAY,
-    );
-    expect(
-      sections.map((s) => [s.title, s.candidates.map((c) => c.id)]),
-    ).toEqual([
-      ["Due", ["due-first", "due-later"]],
-      ["Going quiet", ["quieter", "quiet", "planned"]],
-      ["On track", ["fresh-new", "given", "fresh-old"]],
-    ]);
-  });
-
-  it("returns every section even when it is empty", () => {
-    expect(rushWorkSections([], 7, TODAY).map((s) => s.key)).toEqual([
-      "due",
-      "quiet",
-      "onTrack",
-    ]);
   });
 });

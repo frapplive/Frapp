@@ -1,0 +1,92 @@
+/* GENERATED from note.look.ts. Don't edit: npm run looks:write -w packages/ui */
+@layer components {
+  .ui-note-frame {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-note-frame {
+    width: 100%;
+    flex-direction: row;
+    align-items: flex-start;
+    gap: var(--fr-spacing-3);
+  }
+  .ui-note-main {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-note-main {
+    flex: 1 1 0%;
+    gap: var(--fr-spacing-0_5);
+  }
+  .ui-note-head {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-note-head {
+    width: 100%;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--fr-spacing-2);
+  }
+  .ui-note-name {
+    position: relative;
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-note-name {
+    font-size: var(--fr-text-body);
+    line-height: var(--fr-text-body--line-height);
+    letter-spacing: var(--fr-text-body--letter-spacing);
+    font-weight: var(--fr-text-body--font-weight);
+    font-weight: var(--fr-font-weight-bold);
+    color: var(--fr-color-text);
+  }
+  .ui-note-day {
+    position: relative;
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-note-day {
+    font-size: var(--fr-text-label);
+    line-height: var(--fr-text-label--line-height);
+    letter-spacing: var(--fr-text-label--letter-spacing);
+    font-weight: var(--fr-text-label--font-weight);
+    color: var(--fr-color-text-muted);
+  }
+  .ui-note-words {
+    position: relative;
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-note-words {
+    font-size: var(--fr-text-answer);
+    line-height: var(--fr-text-answer--line-height);
+    letter-spacing: var(--fr-text-answer--letter-spacing);
+    font-weight: var(--fr-text-answer--font-weight);
+    color: var(--fr-color-text);
+  }
+  .ui-note-menu {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-note-menu {
+    align-items: center;
+    justify-content: center;
+  }
+}

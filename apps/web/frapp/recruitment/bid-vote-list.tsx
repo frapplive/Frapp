@@ -11,12 +11,12 @@ import {
   RUSH_BID_VOTE_WORDS as WORDS,
 } from "@repo/hooks/rush-bid-vote-words";
 import type { RushBidVoteAnswer } from "@repo/validation";
+import { Rating } from "@repo/ui/web/rating";
 import { AnswerPills } from "../ui/answer-pills";
 import { cn } from "../ui/cn";
 import { Face } from "../ui/face";
 import { IconButton } from "../ui/icon-button";
 import { Group, Row } from "../ui/row";
-import { StarFigure } from "../ui/stars";
 import { EmptyLine } from "../ui/states";
 import { StatusGlyph } from "../ui/status-symbol";
 import { S } from "../ui/symbol";
@@ -67,7 +67,8 @@ export function BidVoteList({
         {view.names.map((name) => {
           const rating = name.rating ? (
             <span className="fr:text-meta fr:text-text-muted">
-              <StarFigure
+              <Rating
+                on="row"
                 average={name.rating.average}
                 label={RUSH_BOARD_WORDS.rating(name.rating.average)}
               />

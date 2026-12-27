@@ -1,0 +1,54 @@
+/* GENERATED from scan-code.look.ts. Don't edit: npm run looks:write -w packages/ui */
+@layer components {
+  .ui-scan-code-tile {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-scan-code-tile {
+    width: 100%;
+    aspect-ratio: 1;
+    overflow: hidden;
+    background-color: var(--fr-color-main-button);
+    border-radius: var(--fr-radius-pane);
+  }
+  .ui-scan-code-tile:where(.ui-scan-code-tile--size-phone) {
+    max-width: var(--fr-spacing-qr-code-phone);
+    border-radius: var(--fr-radius-group);
+  }
+  .ui-scan-code-tile:where(.ui-scan-code-tile--size-small) {
+    max-width: var(--fr-spacing-qr-code-small);
+    border-radius: var(--fr-radius-group);
+  }
+  .ui-scan-code-tile:where(.ui-scan-code-tile--size-web) {
+    max-width: var(--fr-spacing-qr-code);
+    border-radius: var(--fr-radius-group);
+  }
+  .ui-scan-code-squares {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-scan-code-squares {
+    width: 100%;
+    height: 100%;
+  }
+  .ui-scan-code-dark {
+    fill: var(--fr-color-paper-ink);
+  }
+  .ui-scan-code-mark {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-scan-code-mark {
+    position: absolute;
+    overflow: hidden;
+  }
+}

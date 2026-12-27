@@ -25,8 +25,9 @@ const QUALITY = 0.85;
  *
  * - A GIF is always re-encoded, which keeps its first frame: an animated avatar
  *   was unbounded in bytes, and no surface animates one.
- * - `keepAlpha` (logos) encodes PNG, which keeps transparency. Not WebP: the
- *   PDF report embeds the logo, and its renderer reads only PNG and JPEG. A
+ * - `keepAlpha` (logos) encodes PNG, which keeps transparency. Never WebP, a
+ *   picked one included: the pages the API prints carry the logo, and they take
+ *   only PNG and JPEG. A
  *   photo encodes JPEG over white, the smallest for a photograph; every
  *   surface draws it in a filled circle.
  * - The original is kept when it is already within the bound and small, or
@@ -58,11 +59,10 @@ export async function downscaleImage(
   }
   try {
     const edge = Math.max(bitmap.width, bitmap.height);
-    if (
-      edge <= maxEdge &&
+    const keepable =
       image.contentType !== "image/gif" &&
-      image.body.size <= KEEP_AS_IS_BYTES
-    ) {
+      !(keepAlpha && image.contentType === "image/webp");
+    if (edge <= maxEdge && keepable && image.body.size <= KEEP_AS_IS_BYTES) {
       return image;
     }
     const scale = Math.min(1, maxEdge / edge);
@@ -84,7 +84,7 @@ export async function downscaleImage(
     const blob = await toBlob(canvas, type);
     if (!blob || blob.type !== type) return image;
     // Never trade a small original for a larger re-encode.
-    if (blob.size >= image.body.size && image.contentType !== "image/gif") {
+    if (blob.size >= image.body.size && keepable) {
       return image;
     }
     return {

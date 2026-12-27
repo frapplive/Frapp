@@ -1,0 +1,105 @@
+/* GENERATED from code-stage.look.ts. Don't edit: npm run looks:write -w packages/ui */
+@layer components {
+  .ui-code-stage-frame {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-code-stage-frame {
+    flex: 1 1 0%;
+    align-items: center;
+    justify-content: center;
+    gap: var(--fr-spacing-6);
+    padding-left: var(--fr-spacing-3_5);
+    padding-right: var(--fr-spacing-3_5);
+    background-image: var(--fr-background-image-paper-violet);
+  }
+  .ui-code-stage-frame:where(.ui-code-stage-frame--size-small) {
+    gap: var(--fr-spacing-4);
+  }
+  .ui-code-stage-words {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-code-stage-words {
+    max-width: 100%;
+    gap: var(--fr-spacing-0_5);
+  }
+  .ui-code-stage-name {
+    position: relative;
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-code-stage-name {
+    font-size: var(--fr-text-heading);
+    line-height: var(--fr-text-heading--line-height);
+    letter-spacing: var(--fr-text-heading--letter-spacing);
+    font-weight: var(--fr-text-heading--font-weight);
+    text-align: center;
+    color: var(--fr-color-paper-ink-light-muted);
+  }
+  .ui-code-stage-name:where(.ui-code-stage-name--size-small) {
+    font-size: var(--fr-text-title);
+    line-height: var(--fr-text-title--line-height);
+    letter-spacing: var(--fr-text-title--letter-spacing);
+    font-weight: var(--fr-text-title--font-weight);
+  }
+  .ui-code-stage-line {
+    position: relative;
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-code-stage-line {
+    font-size: var(--fr-text-page-name);
+    line-height: var(--fr-text-page-name--line-height);
+    letter-spacing: var(--fr-text-page-name--letter-spacing);
+    font-weight: var(--fr-text-page-name--font-weight);
+    text-align: center;
+    color: var(--fr-color-paper-ink-light);
+  }
+  .ui-code-stage-line:where(.ui-code-stage-line--size-small) {
+    font-size: var(--fr-text-display-small);
+    line-height: var(--fr-text-display-small--line-height);
+    letter-spacing: var(--fr-text-display-small--letter-spacing);
+    font-weight: var(--fr-text-display-small--font-weight);
+    font-weight: var(--fr-font-weight-bold);
+  }
+  .ui-code-stage-code {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-code-stage-code {
+    max-width: 100%;
+  }
+  .ui-code-stage-link {
+    position: relative;
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-code-stage-link {
+    font-size: var(--fr-text-heading);
+    line-height: var(--fr-text-heading--line-height);
+    letter-spacing: var(--fr-text-heading--letter-spacing);
+    font-weight: var(--fr-text-heading--font-weight);
+    max-width: 100%;
+    text-align: center;
+    color: var(--fr-color-paper-ink-light);
+  }
+  .ui-code-stage-link:where(.ui-code-stage-link--size-small) {
+    font-size: var(--fr-text-title);
+    line-height: var(--fr-text-title--line-height);
+    letter-spacing: var(--fr-text-title--letter-spacing);
+    font-weight: var(--fr-text-title--font-weight);
+  }
+}

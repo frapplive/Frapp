@@ -38,6 +38,7 @@ vi.mock("@repo/hooks", async (importOriginal) => {
     ...(await importOriginal<typeof import("@repo/hooks")>()),
     ...(await channelListHooks()),
     ...(await settingsPagesHooks(() => chatList.permissions)),
+    useServesChapterFeatures: () => true,
     useCurrentChapter: () => ({
       data: {
         id: "c1",

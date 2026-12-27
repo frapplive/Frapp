@@ -35,6 +35,9 @@ export const RUSH_BID_VOTE_WORDS = {
   place: (at: number, of: number) => `${at} of ${of}`,
   /** Names a member hasn't answered: "3 left". */
   left: (count: number) => `${count} left`,
+  /** What a card's button says: to answer, or only to look. */
+  vote: "Vote",
+  look: "Open",
   votingNow: "Voting now",
   voting: "Voting",
   votingClosed: "Voting closed",

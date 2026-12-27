@@ -6,7 +6,10 @@ import {
   INTEREST_FORM_CONSENT_VERSIONS,
   interestFormConsentPlain,
   interestFormConsentText,
+  interestFormLabelName,
+  interestFormScanLine,
   interestFormSensitiveTopic,
+  interestFormShownLink,
   normalizeInterestFormLabel,
 } from "./interest-form";
 
@@ -117,5 +120,21 @@ describe("the question guard", () => {
 describe("a QR label", () => {
   it("folds what an officer types to its stored shape", () => {
     expect(normalizeInterestFormLabel("  Tabling Quad! ")).toBe("tabling-quad");
+  });
+
+  it("reads as words again", () => {
+    expect(interestFormLabelName("tabling-quad")).toBe("Tabling quad");
+  });
+});
+
+describe("what stands beside a form's QR code", () => {
+  it("says what a scan does in the chapter's own word", () => {
+    expect(interestFormScanLine("Rush")).toBe("Scan to sign up for rush");
+  });
+
+  it("shows the link short enough to type, without the place it came from", () => {
+    expect(
+      interestFormShownLink("https://app.frapp.live/f/abc?src=quad-table"),
+    ).toBe("app.frapp.live/f/abc");
   });
 });

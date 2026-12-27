@@ -9,13 +9,15 @@ import {
   councilCheckInIsGone,
   useCouncilScreen,
 } from "@repo/hooks/use-council-check-in";
+import { drawQr } from "@repo/formatting/qr";
+import { ScanCode } from "@repo/ui/web/scan-code";
 import { cn } from "../../ui/cn";
 import { IconButton } from "../../ui/icon-button";
 import { ErrorCard, Skeleton } from "../../ui/states";
+import { useScreenAwake } from "../../ui/screen-awake";
 import { S } from "../../ui/symbol";
 import { Window } from "../../ui/window";
 import { MemberMark } from "../recruitment-tables";
-import { QrSvg } from "./qr-svg";
 
 /**
  * The page behind the link on a council's slide (#8909; boards ce-4, ce-9):
@@ -96,9 +98,10 @@ function Stage({
         </div>
         {code ? (
           <div className="fr:relative fr:aspect-square fr:min-h-qr-code fr:max-w-full fr:flex-1 fr:rail:h-full fr:rail:max-w-1/2 fr:rail:flex-none">
-            <div className="fr:size-full fr:overflow-hidden fr:rounded-pane">
-              <QrSvg value={code.url} label={WORDS.codeLabel} />
-            </div>
+            <ScanCode
+              drawing={drawQr(code.url, { mark: false })}
+              label={WORDS.codeLabel}
+            />
             <TimeLeft
               key={code.url}
               left={code.rotates_in_ms}
@@ -177,31 +180,4 @@ function FullScreenButton() {
       {full ? <S.collapsePane /> : <S.expandPane />}
     </IconButton>
   );
-}
-
-/** Keeps the laptop from dimming while people queue, where the browser can. */
-function useScreenAwake() {
-  useEffect(() => {
-    let lock: WakeLockSentinel | null = null;
-    let live = true;
-    const hold = () => {
-      if (document.visibilityState !== "visible") return;
-      void navigator.wakeLock
-        ?.request("screen")
-        .then((held) => {
-          if (live) lock = held;
-          else void held.release();
-        })
-        // Refused on a low battery: the screen dims as it would have.
-        .catch(() => undefined);
-    };
-    hold();
-    // The browser lets go whenever the tab is hidden.
-    document.addEventListener("visibilitychange", hold);
-    return () => {
-      live = false;
-      document.removeEventListener("visibilitychange", hold);
-      void lock?.release();
-    };
-  }, []);
 }

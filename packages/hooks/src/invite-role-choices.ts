@@ -5,8 +5,8 @@ import {
   isBaseRole,
 } from "@repo/validation";
 import { parseChapterRoles, toRoleOptions } from "./chapter-roles";
+import { useServesChapterFeatures } from "./tenant-kind";
 import { useInvitableRoleIds } from "./use-invites";
-import { useCurrentChapter } from "./use-chapters";
 import { useOrgConfig } from "./use-org-config";
 import { useRoles } from "./use-roles";
 
@@ -70,10 +70,7 @@ export function useInviteRoleChoices(): {
   const invitableQuery = useInvitableRoleIds();
   // A council has no chapter config to read (`/chapters/:id/config` serves
   // chapters only, #5933), so its default is Everyone, as the API's is.
-  const kind = useCurrentChapter().data?.kind;
-  const configQuery = useOrgConfig({
-    enabled: kind !== undefined && kind !== "council",
-  });
+  const configQuery = useOrgConfig({ enabled: useServesChapterFeatures() });
   const configuredId = configQuery.data?.default_invite_role_id;
 
   const value = useMemo(() => {

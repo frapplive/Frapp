@@ -1,18 +1,12 @@
-import {
-  rushBoardColumns,
-  rushCandidatesByColumn,
-  rushPipelineAccess,
-  type RushPipelineAccess,
-} from "./rush-pipeline";
+import { rushPipelineAccess, type RushPipelineAccess } from "./rush-pipeline";
 import { useCurrentChapter } from "./use-chapters";
 import { useMyPermissions } from "./use-user";
-import type { RushPipelineCandidate, RushStage } from "./use-rush-pipeline";
 import { memberViewVocabulary, vocab } from "@repo/org-archetypes";
-import { isModuleEnabled, sortRushStages } from "@repo/validation";
+import { isModuleEnabled } from "@repo/validation";
 
 /**
  * The phone's recruitment pipeline (#5924): who may open it, what the chapter
- * calls it, and the stage board's chips. Moved here from `apps/mobile/lib/rush` so
+ * calls it. Moved here from `apps/mobile/lib/rush` so
  * the new tree's screens (#6457, 3G7) read it without crossing the fence. The rules are `@repo/hooks`'
  * `rush-pipeline.ts`, which web's page applies too; this only reads them the
  * way the phone's two screens and the You row need them.
@@ -50,35 +44,4 @@ export function useRushEntry(): RushEntry {
     show: settled && moduleOn && access.view,
     settled,
   };
-}
-
-/** One chip on the stage board, and the prospects it holds, newest first. */
-export type RushStageTab = {
-  /** The board column's own id (`rushBoardColumns`). */
-  id: string;
-  label: string;
-  /** True for the one chip that folds every Closed stage. */
-  closed: boolean;
-  candidates: RushPipelineCandidate[];
-};
-
-/**
- * The stage board's chips, in the board's order: each visible stage, Bid
- * given and Joined while anyone is in them, then one Closed chip for every
- * Closed stage, so a chapter that closes prospects four ways still has one
- * place to look. A hidden stage that still holds prospects keeps its chip, as
- * it keeps its board column, so nobody goes missing.
- */
-export function rushStageTabs(
-  stages: readonly RushStage[],
-  candidates: readonly RushPipelineCandidate[],
-): RushStageTab[] {
-  const columns = rushBoardColumns(sortRushStages(stages), candidates);
-  const byColumn = rushCandidatesByColumn(columns, candidates);
-  return columns.map((column) => ({
-    id: column.id,
-    label: column.label,
-    closed: column.kind === "closed",
-    candidates: byColumn.get(column.id) ?? [],
-  }));
 }

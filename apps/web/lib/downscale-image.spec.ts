@@ -123,6 +123,24 @@ describe("downscaleImage", () => {
     );
   });
 
+  it("turns a small WebP logo into a PNG, which a printed page can carry", async () => {
+    stubBitmap(200, 200);
+    encodedBytes = 4096;
+    const webp = {
+      body: new Blob(["webp"], { type: "image/webp" }),
+      filename: "crest.webp",
+      contentType: "image/webp",
+    };
+
+    const logo = await downscaleImage(webp, { keepAlpha: true });
+    expect(logo.contentType).toBe("image/png");
+    expect(logo.filename).toBe("crest.png");
+    // A profile photo is on no printed page, so its WebP goes up as it is.
+    await expect(downscaleImage(webp, { keepAlpha: false })).resolves.toBe(
+      webp,
+    );
+  });
+
   it("flattens a GIF even when it is already small in pixels", async () => {
     stubBitmap(200, 200);
 

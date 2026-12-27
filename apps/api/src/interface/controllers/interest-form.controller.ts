@@ -22,12 +22,14 @@ import {
   ApiTags,
 } from '@nestjs/swagger';
 import { InterestFormService } from '../../application/services/interest-form.service';
+import { SignUpPageService } from '../../application/services/sign-up-page.service';
 import { SupabaseAuthGuard } from '../guards/supabase-auth.guard';
 import { ChapterGuard } from '../guards/chapter.guard';
 import { PermissionsGuard } from '../guards/permissions.guard';
 import { clientAddress } from '../guards/custom-throttler.guard';
 import { RequirePermissions } from '../decorators/permissions.decorator';
 import { RequireModule } from '../decorators/module.decorator';
+import { FreeTier } from '../decorators/subscription.decorator';
 import { TenantKinds } from '../decorators/tenant-kinds.decorator';
 import {
   CurrentChapterId,
@@ -39,6 +41,8 @@ import {
   CouncilFormSettingsDto,
   ConfirmInterestFormCodeDto,
   LinkedCandidateDto,
+  MakeSignUpPageDto,
+  SignUpPageDto,
   InterestFormCodeSentDto,
   InterestFormSettingsDto,
   InterestFormSubmittedDto,
@@ -72,7 +76,10 @@ import type { RequestContext } from '../types/request-context.types';
 @RequireModule('rush')
 @Controller('rush')
 export class InterestFormController {
-  constructor(private readonly forms: InterestFormService) {}
+  constructor(
+    private readonly forms: InterestFormService,
+    private readonly pages: SignUpPageService,
+  ) {}
 
   @Get('interest-form')
   @RequirePermissions(SystemPermissions.RUSH_VIEW)
@@ -142,6 +149,26 @@ export class InterestFormController {
     @CurrentUser('id') userId: string,
   ): Promise<InterestFormSettingsDto> {
     return this.forms.replace(chapterId, userId);
+  }
+
+  /** Reads the chapter and draws it: a POST that changes nothing. */
+  @Post('interest-form/page')
+  @FreeTier()
+  @RequirePermissions(SystemPermissions.RUSH_VIEW)
+  @ThrottleExpensiveWrite()
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: "A page to print: one code, the chapter's photo in its middle",
+    description:
+      '404 for a code that was removed; 409 `interest_form.not_offered` for a chapter with no form.',
+  })
+  @ApiOkResponse({ type: SignUpPageDto })
+  makePage(
+    @CurrentChapterId() chapterId: string,
+    @CurrentUser('id') userId: string,
+    @Body() body: MakeSignUpPageDto,
+  ): Promise<SignUpPageDto> {
+    return this.pages.make(chapterId, userId, body.label_id ?? null);
   }
 
   @Get('candidates/:id/form')

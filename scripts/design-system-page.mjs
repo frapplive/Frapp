@@ -355,8 +355,8 @@ const PHONE_SIZES = new Set([
   "tileShort",
   "tileEmpty",
 ]);
-/** The `size` keys the page lists as Paper: a ticket's, a card's and a tile's sizes. */
-const isPaperSize = (key) => /^(ticket|task|wall|classCard|fileTile)/.test(key);
+/** The `size` keys the page lists as Paper: a ticket's, a card's, a tile's and a code's sizes. */
+const isPaperSize = (key) => /^(ticket|task|wall|classCard|fileTile|qrCode)/.test(key);
 /**
  * The `size` keys the page lists as Layout: the window, its panes, the
  * floating layers' and a row's picker's widths, the photo viewer's side zones,

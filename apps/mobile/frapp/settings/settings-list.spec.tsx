@@ -15,8 +15,6 @@ const state = vi.hoisted(() => ({
   chatOnly: false,
 }));
 
-// Recruitment's interest form draws a QR code (a JSX package vitest won't parse).
-vi.mock("react-native-qrcode-svg", () => ({ default: () => null }));
 vi.mock("@/frapp/face-paint", () => ({
   FacePaint: ({ children }: { children: React.ReactNode }) => children,
 }));
@@ -499,5 +497,4 @@ describe("Chapter settings on the phone", () => {
       "/settings-page?page=chat&view=blocked",
     );
   });
-
 });

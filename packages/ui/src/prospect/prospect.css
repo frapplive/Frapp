@@ -1,0 +1,618 @@
+/* GENERATED from prospect.look.ts. Don't edit: npm run looks:write -w packages/ui */
+@layer components {
+  .ui-prospect-face {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-prospect-face {
+    width: var(--fr-spacing-10);
+    height: var(--fr-spacing-10);
+    align-items: center;
+    justify-content: center;
+    border-radius: var(--fr-radius-full);
+  }
+  .ui-prospect-face:where(.ui-prospect-face--color-plain) {
+    background-color: var(--fr-color-ticket-stub-plain);
+  }
+  .ui-prospect-face:where(.ui-prospect-face--color-amber) {
+    background-color: var(--fr-color-ticket-stub-amber);
+  }
+  .ui-prospect-face:where(.ui-prospect-face--color-coral) {
+    background-color: var(--fr-color-ticket-stub-coral);
+  }
+  .ui-prospect-face:where(.ui-prospect-face--color-sky) {
+    background-color: var(--fr-color-ticket-stub-sky);
+  }
+  .ui-prospect-face:where(.ui-prospect-face--color-pink) {
+    background-color: var(--fr-color-ticket-stub-pink);
+  }
+  .ui-prospect-face:where(.ui-prospect-face--color-sand) {
+    background-color: var(--fr-color-ticket-stub-sand);
+  }
+  .ui-prospect-face:where(.ui-prospect-face--color-lime) {
+    background-color: var(--fr-color-ticket-stub-lime);
+  }
+  .ui-prospect-face:where(.ui-prospect-face--color-teal) {
+    background-color: var(--fr-color-ticket-stub-teal);
+  }
+  .ui-prospect-face:where(.ui-prospect-face--color-green) {
+    background-color: var(--fr-color-ticket-stub-green);
+  }
+  .ui-prospect-face:where(.ui-prospect-face--size-small) {
+    width: var(--fr-spacing-7);
+    height: var(--fr-spacing-7);
+  }
+  .ui-prospect-face-words {
+    position: relative;
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-prospect-face-words {
+    font-size: var(--fr-text-body);
+    line-height: var(--fr-text-body--line-height);
+    letter-spacing: var(--fr-text-body--letter-spacing);
+    font-weight: var(--fr-text-body--font-weight);
+    font-weight: var(--fr-font-weight-bold);
+    color: var(--fr-color-paper-ink);
+  }
+  .ui-prospect-face-words:where(.ui-prospect-face-words--size-small) {
+    font-size: var(--fr-text-small);
+    line-height: var(--fr-text-small--line-height);
+    letter-spacing: var(--fr-text-small--letter-spacing);
+    font-weight: var(--fr-text-small--font-weight);
+    font-weight: var(--fr-font-weight-bold);
+  }
+  .ui-prospect-dot {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-prospect-dot {
+    width: var(--fr-spacing-2_5);
+    height: var(--fr-spacing-2_5);
+    border-radius: var(--fr-radius-full);
+  }
+  .ui-prospect-dot:where(.ui-prospect-dot--color-plain) {
+    background-color: var(--fr-color-ticket-stub-plain);
+  }
+  .ui-prospect-dot:where(.ui-prospect-dot--color-amber) {
+    background-color: var(--fr-color-ticket-stub-amber);
+  }
+  .ui-prospect-dot:where(.ui-prospect-dot--color-coral) {
+    background-color: var(--fr-color-ticket-stub-coral);
+  }
+  .ui-prospect-dot:where(.ui-prospect-dot--color-sky) {
+    background-color: var(--fr-color-ticket-stub-sky);
+  }
+  .ui-prospect-dot:where(.ui-prospect-dot--color-pink) {
+    background-color: var(--fr-color-ticket-stub-pink);
+  }
+  .ui-prospect-dot:where(.ui-prospect-dot--color-sand) {
+    background-color: var(--fr-color-ticket-stub-sand);
+  }
+  .ui-prospect-dot:where(.ui-prospect-dot--color-lime) {
+    background-color: var(--fr-color-ticket-stub-lime);
+  }
+  .ui-prospect-dot:where(.ui-prospect-dot--color-teal) {
+    background-color: var(--fr-color-ticket-stub-teal);
+  }
+  .ui-prospect-dot:where(.ui-prospect-dot--color-green) {
+    background-color: var(--fr-color-ticket-stub-green);
+  }
+  .ui-prospect-frame {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-prospect-frame {
+    width: 100%;
+    flex-direction: row;
+    min-height: var(--fr-spacing-task-card);
+    border-radius: var(--fr-radius-group);
+    box-shadow: var(--fr-shadow-paper);
+  }
+  .ui-prospect-frame:where(.ui-prospect-frame--size-small) {
+    min-height: var(--fr-spacing-task-card-small);
+    border-radius: var(--fr-radius-control);
+  }
+  .ui-prospect-stub {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-prospect-stub {
+    width: var(--fr-spacing-task-stub);
+    align-items: center;
+    justify-content: center;
+    border-top-left-radius: var(--fr-radius-group);
+    border-bottom-left-radius: var(--fr-radius-group);
+  }
+  .ui-prospect-stub:where(.ui-prospect-stub--color-plain) {
+    background-color: var(--fr-color-ticket-stub-plain);
+  }
+  .ui-prospect-stub:where(.ui-prospect-stub--color-amber) {
+    background-color: var(--fr-color-ticket-stub-amber);
+  }
+  .ui-prospect-stub:where(.ui-prospect-stub--color-coral) {
+    background-color: var(--fr-color-ticket-stub-coral);
+  }
+  .ui-prospect-stub:where(.ui-prospect-stub--color-sky) {
+    background-color: var(--fr-color-ticket-stub-sky);
+  }
+  .ui-prospect-stub:where(.ui-prospect-stub--color-pink) {
+    background-color: var(--fr-color-ticket-stub-pink);
+  }
+  .ui-prospect-stub:where(.ui-prospect-stub--color-sand) {
+    background-color: var(--fr-color-ticket-stub-sand);
+  }
+  .ui-prospect-stub:where(.ui-prospect-stub--color-lime) {
+    background-color: var(--fr-color-ticket-stub-lime);
+  }
+  .ui-prospect-stub:where(.ui-prospect-stub--color-teal) {
+    background-color: var(--fr-color-ticket-stub-teal);
+  }
+  .ui-prospect-stub:where(.ui-prospect-stub--color-green) {
+    background-color: var(--fr-color-ticket-stub-green);
+  }
+  .ui-prospect-stub:where(.ui-prospect-stub--size-small) {
+    width: var(--fr-spacing-10);
+    border-top-left-radius: var(--fr-radius-control);
+    border-bottom-left-radius: var(--fr-radius-control);
+  }
+  .ui-prospect-initials {
+    position: relative;
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-prospect-initials {
+    font-size: var(--fr-text-title);
+    line-height: var(--fr-text-title--line-height);
+    letter-spacing: var(--fr-text-title--letter-spacing);
+    font-weight: var(--fr-text-title--font-weight);
+    font-weight: var(--fr-font-weight-bold);
+    color: var(--fr-color-paper-ink);
+  }
+  .ui-prospect-initials:where(.ui-prospect-initials--size-small) {
+    font-size: var(--fr-text-label);
+    line-height: var(--fr-text-label--line-height);
+    letter-spacing: var(--fr-text-label--letter-spacing);
+    font-weight: var(--fr-text-label--font-weight);
+    font-weight: var(--fr-font-weight-bold);
+  }
+  .ui-prospect-body {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-prospect-body {
+    flex: 1 1 0%;
+    flex-direction: row;
+    align-items: center;
+    gap: var(--fr-spacing-2);
+    padding-block: var(--fr-spacing-2_5);
+    padding-left: var(--fr-spacing-3_5);
+    padding-right: var(--fr-spacing-3_5);
+    border-top-right-radius: var(--fr-radius-group);
+    border-bottom-right-radius: var(--fr-radius-group);
+  }
+  .ui-prospect-body:where(.ui-prospect-body--color-plain) {
+    background-image: var(--fr-background-image-paper-ticket-plain);
+  }
+  .ui-prospect-body:where(.ui-prospect-body--color-amber) {
+    background-image: var(--fr-background-image-paper-ticket-amber);
+  }
+  .ui-prospect-body:where(.ui-prospect-body--color-coral) {
+    background-image: var(--fr-background-image-paper-ticket-coral);
+  }
+  .ui-prospect-body:where(.ui-prospect-body--color-sky) {
+    background-image: var(--fr-background-image-paper-ticket-sky);
+  }
+  .ui-prospect-body:where(.ui-prospect-body--color-pink) {
+    background-image: var(--fr-background-image-paper-ticket-pink);
+  }
+  .ui-prospect-body:where(.ui-prospect-body--color-sand) {
+    background-image: var(--fr-background-image-paper-ticket-sand);
+  }
+  .ui-prospect-body:where(.ui-prospect-body--color-lime) {
+    background-image: var(--fr-background-image-paper-ticket-lime);
+  }
+  .ui-prospect-body:where(.ui-prospect-body--color-teal) {
+    background-image: var(--fr-background-image-paper-ticket-teal);
+  }
+  .ui-prospect-body:where(.ui-prospect-body--color-green) {
+    background-image: var(--fr-background-image-paper-ticket-green);
+  }
+  .ui-prospect-body:where(.ui-prospect-body--size-small) {
+    padding-block: var(--fr-spacing-1_5);
+    padding-left: var(--fr-spacing-2_5);
+    padding-right: var(--fr-spacing-2);
+    border-top-right-radius: var(--fr-radius-control);
+    border-bottom-right-radius: var(--fr-radius-control);
+  }
+  .ui-prospect-words {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-prospect-words {
+    flex: 1 1 0%;
+  }
+  .ui-prospect-name {
+    position: relative;
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-prospect-name {
+    font-size: var(--fr-text-title);
+    line-height: var(--fr-text-title--line-height);
+    letter-spacing: var(--fr-text-title--letter-spacing);
+    font-weight: var(--fr-text-title--font-weight);
+    font-weight: var(--fr-font-weight-bold);
+    color: var(--fr-color-paper-ink-light);
+  }
+  .ui-prospect-name:where(.ui-prospect-name--size-small) {
+    font-size: var(--fr-text-label);
+    line-height: var(--fr-text-label--line-height);
+    letter-spacing: var(--fr-text-label--letter-spacing);
+    font-weight: var(--fr-text-label--font-weight);
+    font-weight: var(--fr-font-weight-bold);
+  }
+  .ui-prospect-line {
+    position: relative;
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-prospect-line {
+    font-size: var(--fr-text-body);
+    line-height: var(--fr-text-body--line-height);
+    letter-spacing: var(--fr-text-body--letter-spacing);
+    font-weight: var(--fr-text-body--font-weight);
+    color: var(--fr-color-paper-ink-light);
+  }
+  .ui-prospect-line:where(.ui-prospect-line--size-small) {
+    font-size: var(--fr-text-meta);
+    line-height: var(--fr-text-meta--line-height);
+    letter-spacing: var(--fr-text-meta--letter-spacing);
+    font-weight: var(--fr-text-meta--font-weight);
+  }
+  .ui-prospect-line:where(.ui-prospect-line--line-late) {
+    color: var(--fr-color-paper-ink-rust-light);
+    font-weight: var(--fr-font-weight-bold);
+  }
+  .ui-prospect-end {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-prospect-end {
+    flex-direction: row;
+    align-items: center;
+    gap: var(--fr-spacing-1_5);
+  }
+  .ui-prospect-sheet {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-prospect-sheet {
+    width: 100%;
+    flex-direction: row;
+    border-radius: var(--fr-radius-pane);
+    box-shadow: var(--fr-shadow-paper);
+  }
+  .ui-prospect-side {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-prospect-side {
+    width: var(--fr-spacing-ticket-stub);
+    align-items: center;
+    padding-top: var(--fr-spacing-4);
+    border-top-left-radius: var(--fr-radius-pane);
+    border-bottom-left-radius: var(--fr-radius-pane);
+  }
+  .ui-prospect-side:where(.ui-prospect-side--color-plain) {
+    background-color: var(--fr-color-ticket-stub-plain);
+  }
+  .ui-prospect-side:where(.ui-prospect-side--color-amber) {
+    background-color: var(--fr-color-ticket-stub-amber);
+  }
+  .ui-prospect-side:where(.ui-prospect-side--color-coral) {
+    background-color: var(--fr-color-ticket-stub-coral);
+  }
+  .ui-prospect-side:where(.ui-prospect-side--color-sky) {
+    background-color: var(--fr-color-ticket-stub-sky);
+  }
+  .ui-prospect-side:where(.ui-prospect-side--color-pink) {
+    background-color: var(--fr-color-ticket-stub-pink);
+  }
+  .ui-prospect-side:where(.ui-prospect-side--color-sand) {
+    background-color: var(--fr-color-ticket-stub-sand);
+  }
+  .ui-prospect-side:where(.ui-prospect-side--color-lime) {
+    background-color: var(--fr-color-ticket-stub-lime);
+  }
+  .ui-prospect-side:where(.ui-prospect-side--color-teal) {
+    background-color: var(--fr-color-ticket-stub-teal);
+  }
+  .ui-prospect-side:where(.ui-prospect-side--color-green) {
+    background-color: var(--fr-color-ticket-stub-green);
+  }
+  .ui-prospect-side:where(.ui-prospect-side--size-small) {
+    width: var(--fr-spacing-ticket-stub-small);
+  }
+  .ui-prospect-side-words {
+    position: relative;
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-prospect-side-words {
+    font-size: var(--fr-text-display);
+    line-height: var(--fr-text-display--line-height);
+    letter-spacing: var(--fr-text-display--letter-spacing);
+    font-weight: var(--fr-text-display--font-weight);
+    font-weight: var(--fr-font-weight-bold);
+    color: var(--fr-color-paper-ink);
+  }
+  .ui-prospect-side-words:where(.ui-prospect-side-words--size-small) {
+    font-size: var(--fr-text-heading);
+    line-height: var(--fr-text-heading--line-height);
+    letter-spacing: var(--fr-text-heading--letter-spacing);
+    font-weight: var(--fr-text-heading--font-weight);
+    font-weight: var(--fr-font-weight-bold);
+  }
+  .ui-prospect-main {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-prospect-main {
+    flex: 1 1 0%;
+    gap: var(--fr-spacing-2_5);
+    padding-top: var(--fr-spacing-4);
+    padding-bottom: var(--fr-spacing-4);
+    padding-left: var(--fr-spacing-4);
+    padding-right: var(--fr-spacing-4);
+    border-top-right-radius: var(--fr-radius-pane);
+    border-bottom-right-radius: var(--fr-radius-pane);
+  }
+  .ui-prospect-main:where(.ui-prospect-main--color-plain) {
+    background-image: var(--fr-background-image-paper-ticket-plain);
+  }
+  .ui-prospect-main:where(.ui-prospect-main--color-amber) {
+    background-image: var(--fr-background-image-paper-ticket-amber);
+  }
+  .ui-prospect-main:where(.ui-prospect-main--color-coral) {
+    background-image: var(--fr-background-image-paper-ticket-coral);
+  }
+  .ui-prospect-main:where(.ui-prospect-main--color-sky) {
+    background-image: var(--fr-background-image-paper-ticket-sky);
+  }
+  .ui-prospect-main:where(.ui-prospect-main--color-pink) {
+    background-image: var(--fr-background-image-paper-ticket-pink);
+  }
+  .ui-prospect-main:where(.ui-prospect-main--color-sand) {
+    background-image: var(--fr-background-image-paper-ticket-sand);
+  }
+  .ui-prospect-main:where(.ui-prospect-main--color-lime) {
+    background-image: var(--fr-background-image-paper-ticket-lime);
+  }
+  .ui-prospect-main:where(.ui-prospect-main--color-teal) {
+    background-image: var(--fr-background-image-paper-ticket-teal);
+  }
+  .ui-prospect-main:where(.ui-prospect-main--color-green) {
+    background-image: var(--fr-background-image-paper-ticket-green);
+  }
+  .ui-prospect-head {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-prospect-head {
+    width: 100%;
+  }
+  .ui-prospect-head:where(.ui-prospect-head--corner-menu) {
+    padding-right: var(--fr-spacing-8);
+  }
+  .ui-prospect-title {
+    position: relative;
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-prospect-title {
+    font-size: var(--fr-text-display-small);
+    line-height: var(--fr-text-display-small--line-height);
+    letter-spacing: var(--fr-text-display-small--letter-spacing);
+    font-weight: var(--fr-text-display-small--font-weight);
+    font-weight: var(--fr-font-weight-bold);
+    color: var(--fr-color-paper-ink-light);
+  }
+  .ui-prospect-by {
+    position: relative;
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-prospect-by {
+    font-size: var(--fr-text-body);
+    line-height: var(--fr-text-body--line-height);
+    letter-spacing: var(--fr-text-body--letter-spacing);
+    font-weight: var(--fr-text-body--font-weight);
+    color: var(--fr-color-paper-ink-light);
+  }
+  .ui-prospect-menu {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-prospect-menu {
+    position: absolute;
+    top: var(--fr-spacing-2_5);
+    right: var(--fr-spacing-1);
+  }
+  .ui-prospect-track {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-prospect-track {
+    width: 100%;
+    gap: var(--fr-spacing-1_5);
+    margin-top: var(--fr-spacing-1);
+  }
+  .ui-prospect-steps {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-prospect-steps {
+    width: 100%;
+    flex-direction: row;
+    gap: var(--fr-spacing-1);
+  }
+  .ui-prospect-step {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-prospect-step {
+    flex: 1 1 0%;
+    height: var(--fr-spacing-1_5);
+    border-radius: var(--fr-radius-bar);
+  }
+  .ui-prospect-step:where(.ui-prospect-step--color-plain) {
+    background-color: var(--fr-color-ticket-stub-plain);
+  }
+  .ui-prospect-step:where(.ui-prospect-step--color-amber) {
+    background-color: var(--fr-color-ticket-stub-amber);
+  }
+  .ui-prospect-step:where(.ui-prospect-step--color-coral) {
+    background-color: var(--fr-color-ticket-stub-coral);
+  }
+  .ui-prospect-step:where(.ui-prospect-step--color-sky) {
+    background-color: var(--fr-color-ticket-stub-sky);
+  }
+  .ui-prospect-step:where(.ui-prospect-step--color-pink) {
+    background-color: var(--fr-color-ticket-stub-pink);
+  }
+  .ui-prospect-step:where(.ui-prospect-step--color-sand) {
+    background-color: var(--fr-color-ticket-stub-sand);
+  }
+  .ui-prospect-step:where(.ui-prospect-step--color-lime) {
+    background-color: var(--fr-color-ticket-stub-lime);
+  }
+  .ui-prospect-step:where(.ui-prospect-step--color-teal) {
+    background-color: var(--fr-color-ticket-stub-teal);
+  }
+  .ui-prospect-step:where(.ui-prospect-step--color-green) {
+    background-color: var(--fr-color-ticket-stub-green);
+  }
+  .ui-prospect-step:where(.ui-prospect-step--step-ahead) {
+    background-color: var(--fr-color-paper-rule-night);
+  }
+  .ui-prospect-stages {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-prospect-stages {
+    width: 100%;
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: var(--fr-spacing-2);
+  }
+  .ui-prospect-stage-now {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-prospect-stage-now {
+    flex-grow: 1;
+    flex-direction: row;
+    align-items: center;
+    gap: var(--fr-spacing-1);
+  }
+  .ui-prospect-stage {
+    position: relative;
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-prospect-stage {
+    font-size: var(--fr-text-body);
+    line-height: var(--fr-text-body--line-height);
+    letter-spacing: var(--fr-text-body--letter-spacing);
+    font-weight: var(--fr-text-body--font-weight);
+    font-weight: var(--fr-font-weight-bold);
+    color: var(--fr-color-paper-ink-light);
+  }
+  .ui-prospect-next {
+    position: relative;
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-prospect-next {
+    font-size: var(--fr-text-body);
+    line-height: var(--fr-text-body--line-height);
+    letter-spacing: var(--fr-text-body--letter-spacing);
+    font-weight: var(--fr-text-body--font-weight);
+    color: var(--fr-color-paper-ink-light);
+  }
+  .ui-prospect-stands {
+    position: relative;
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-prospect-stands {
+    font-size: var(--fr-text-body-large);
+    line-height: var(--fr-text-body-large--line-height);
+    letter-spacing: var(--fr-text-body-large--letter-spacing);
+    font-weight: var(--fr-text-body-large--font-weight);
+    font-weight: var(--fr-font-weight-bold);
+    color: var(--fr-color-paper-ink-light);
+  }
+}

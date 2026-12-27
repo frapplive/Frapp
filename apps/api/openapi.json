@@ -20614,6 +20614,54 @@
         ]
       }
     },
+    "/v1/rush/interest-form/page": {
+      "post": {
+        "description": "404 for a code that was removed; 409 `interest_form.not_offered` for a chapter with no form.",
+        "operationId": "InterestFormController_makePage_v1",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MakeSignUpPageDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignUpPageDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "A page to print: one code, the chapter's photo in its middle",
+        "tags": [
+          "Rush"
+        ]
+      }
+    },
     "/v1/rush/candidates/{id}/form": {
       "get": {
         "operationId": "InterestFormController_candidateForm_v1",
@@ -53749,6 +53797,34 @@
         },
         "required": [
           "label"
+        ]
+      },
+      "MakeSignUpPageDto": {
+        "type": "object",
+        "properties": {
+          "label_id": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "The QR code the page carries, by its label's id. Without it, the form's own link."
+          }
+        }
+      },
+      "SignUpPageDto": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string",
+            "description": "Signed link to the page, one letter sheet as a PDF. Works for an hour."
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "url",
+          "expires_at"
         ]
       },
       "CandidateFormReferrerDto": {
