@@ -35,6 +35,11 @@ import { expect, test, type Page } from "@playwright/test";
  *     the upvotes on Chapters and the switch between the Compare pages.
  * 11. What moves once waits until it's on screen, and pressing something moves
  *     nothing else.
+ * 12. On a phone the stylesheet blurs nothing big and moves nothing big without
+ *     end, from the top of a page to its bottom. WebKit draws that again for
+ *     every frame, and holds whatever lies over it apart, until the page goes
+ *     black under a thumb that scrolls (#9224). The houses on Chapters are
+ *     drawn by a script, and `live-house.spec.tsx` has them stand still then.
  */
 
 const ROUTES = [
@@ -87,6 +92,57 @@ test.describe("no horizontal scroll", () => {
           `${route} at ${width}px scrolls sideways`,
         ).toBeLessThanOrEqual(0);
       }
+    });
+  }
+});
+
+test.describe("an iPhone keeps up with a scroll", () => {
+  // The nav's glass, a bonfire's flame and a dot that pulses are under this.
+  const BIG = 200 * 200;
+  for (const route of ROUTES) {
+    test(`${route} has nothing big to draw over and over`, async ({ page }) => {
+      await open(page, route, 390, 844);
+      const heavy = await page.evaluate(async (big) => {
+        const size = (el: Element) => {
+          const { width, height } = el.getBoundingClientRect();
+          return width * height;
+        };
+        const named = (el: Element) =>
+          `${el.tagName.toLowerCase()}.${el.getAttribute("class")}`;
+        const blurred = [...document.querySelectorAll("*")].flatMap((el) => {
+          const { filter, backdropFilter, willChange } = getComputedStyle(el);
+          const why = [
+            filter.includes("blur(") && "a blur",
+            backdropFilter.includes("blur(") && "a blur of what is behind it",
+            willChange !== "auto" && "will-change",
+          ].filter(Boolean);
+          return why.length && size(el) > big
+            ? [`${named(el)} has ${why.join(" and ")}`]
+            : [];
+        });
+        // Much of what moves only starts once it is on screen.
+        const endless = new Set<string>();
+        const end = document.documentElement.scrollHeight;
+        for (let y = 0; y < end; y += window.innerHeight / 2) {
+          window.scrollTo(0, y);
+          await new Promise(requestAnimationFrame);
+          await new Promise(requestAnimationFrame);
+          for (const { effect } of document.getAnimations()) {
+            const el = effect instanceof KeyframeEffect && effect.target;
+            if (
+              el &&
+              effect.getTiming().iterations === Infinity &&
+              size(el) > big
+            )
+              endless.add(`${named(el)} never stops moving`);
+          }
+        }
+        return [...blurred, ...endless];
+      }, BIG);
+      expect(
+        heavy,
+        "Draw it as a gradient, or let it stand still: see .field in app/site.css",
+      ).toEqual([]);
     });
   }
 });

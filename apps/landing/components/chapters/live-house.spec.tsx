@@ -32,6 +32,13 @@ const paused = () => house().last("pause")?.paused;
 const pole = () => canvases()[0]!.style.getPropertyValue("--pole");
 /** The next picture on the screen. */
 const frame = () => act(() => new Promise(requestAnimationFrame));
+/** The page goes this far in 60 ms. */
+const scrollBy = (far: number) =>
+  act(async () => {
+    await new Promise((go) => setTimeout(go, 60));
+    vi.stubGlobal("scrollY", window.scrollY + far);
+    window.dispatchEvent(new Event("scroll"));
+  });
 
 /** A page with this many houses on it, which says once a visit when one can't be drawn. */
 async function open(houses = 1, options?: Parameters<typeof stubBrowser>[0]) {
@@ -69,6 +76,44 @@ describe("a house on the page", () => {
     await scrollTo(canvases()[0]!, "near");
     await scrollTo(canvases()[0]!, "on screen");
     expect(StubbedHouse.all).toHaveLength(1);
+  });
+
+  it("draws nothing for as long as the page flies past, and goes on when it lands", async () => {
+    await open();
+    await scrollBy(3000);
+    await scrollTo(canvases()[0]!, "near");
+    for (let flicks = 0; flicks < 4; flicks++) await scrollBy(3000);
+    const pauses = house().told.filter(({ type }) => type === "pause");
+    expect(pauses).not.toContainEqual({ type: "pause", paused: false });
+    expect(paused()).toBe(true);
+    await vi.waitFor(() => expect(paused()).toBe(false));
+    await house().says(DRAWN);
+    await scrollTo(canvases()[0]!, "on screen");
+    await scrollBy(-3000);
+    expect(paused()).toBe(true);
+    await vi.waitFor(() => expect(paused()).toBe(false));
+  });
+
+  it("is there for somebody who reads their way down without stopping", async () => {
+    await open();
+    await scrollTo(canvases()[0]!, "near");
+    for (let lines = 0; lines < 4; lines++) {
+      await scrollBy(10);
+      expect(paused()).toBe(false);
+    }
+  });
+
+  it("isn't drawn after the page flew right past it, until it is near again", async () => {
+    await open();
+    await scrollBy(3000);
+    await scrollTo(canvases()[0]!, "near");
+    await scrollTo(canvases()[0]!, "far");
+    await scrollBy(0);
+    await scrollBy(0);
+    await scrollBy(0);
+    expect(paused()).toBe(true);
+    await scrollTo(canvases()[0]!, "near");
+    expect(paused()).toBe(false);
   });
 
   it("hears where it stands before what it shows, and comes up with its first picture", async () => {
