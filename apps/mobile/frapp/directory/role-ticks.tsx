@@ -6,7 +6,7 @@ import { color, size, space, text } from "@repo/theme/phone";
 import { AboutMark } from "@repo/ui/phone/word-mark";
 import { Checkbox } from "@repo/ui/phone/checkbox";
 import { matchingOptions, PICKER_SEARCH_PAST } from "../ui/picker";
-import { EmptyLine } from "../ui/states";
+import { EmptyLine } from "@repo/ui/phone/empty-line";
 import { SheetSearch } from "../ui/sheet";
 
 /** One role in the list: ticked when held, each tick saved at once. */

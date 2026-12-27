@@ -5,7 +5,7 @@ import { MESSAGES_PAGE_WORDS } from "@repo/validation";
 import { PanelBesideContext } from "../shell/use-window-form";
 import { Pane, PaneBody } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
-import { Skeleton, SkeletonRow } from "../ui/states";
+import { Skeleton, SkeletonRow } from "@repo/ui/web/skeleton";
 
 const WIDTHS = ["medium", "long", "short", "medium", "long", "medium"] as const;
 

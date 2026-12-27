@@ -10,7 +10,9 @@ import { Face } from "@repo/ui/phone/face";
 import { Row } from "../ui/row";
 import { SectionHeader } from "@repo/ui/phone/section-header";
 import { Sheet } from "../ui/sheet";
-import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
+import { EmptyLine } from "@repo/ui/phone/empty-line";
+import { ErrorCard } from "@repo/ui/phone/error-card";
+import { Skeleton, SkeletonRow } from "@repo/ui/phone/skeleton";
 
 /**
  * Who gave each answer on a name the chapter has voted on (#7674), over the

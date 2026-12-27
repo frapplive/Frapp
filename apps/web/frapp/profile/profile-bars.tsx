@@ -3,7 +3,7 @@
 import { OWN_PROFILE_WORDS } from "@repo/hooks/own-profile";
 import { FactBars } from "../ui/fact-row";
 import { NameCardBars } from "../ui/name-card-bars";
-import { Skeleton, SkeletonWords } from "../ui/states";
+import { Skeleton, SkeletonWords } from "@repo/ui/web/skeleton";
 
 /** Your numbers, on their way: the strip they stand in. */
 export function FigureBars() {
@@ -14,7 +14,7 @@ export function FigureBars() {
     >
       {[0, 1, 2].map((figure) => (
         <div key={figure} className="fr:flex-1 fr:px-4">
-          <SkeletonWords size="heading" width="short" />
+          <SkeletonWords size="title" width="short" />
           <SkeletonWords size="label" width="medium" />
         </div>
       ))}

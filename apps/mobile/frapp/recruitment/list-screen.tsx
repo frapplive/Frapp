@@ -41,20 +41,20 @@ import { size, space } from "@repo/theme/phone";
 import { StageDot } from "@repo/ui/phone/prospect";
 import { ActiveFilterChips } from "../ui/active-filter-chips";
 import { ReadOnlyRow } from "../shell/read-only-row";
-import { EmptyPlace, NothingFound } from "../ui/empty-place";
+import { EmptyPlace, NothingFound } from "@repo/ui/phone/empty-place";
 import { Header } from "../ui/header";
 import type { MenuEntry } from "../ui/menu";
 import { Group } from "../ui/row";
 import { Screen } from "../ui/screen";
 import { SectionHeader } from "@repo/ui/phone/section-header";
 import { LinkButton } from "@repo/ui/phone/link-button";
+import { EmptyLine } from "@repo/ui/phone/empty-line";
+import { ErrorCard } from "@repo/ui/phone/error-card";
 import {
-  EmptyLine,
-  ErrorCard,
   Skeleton,
   SkeletonHeading,
   SkeletonRow,
-} from "../ui/states";
+} from "@repo/ui/phone/skeleton";
 import { PressedTask, TaskStack } from "../ui/task-card";
 import { AddProspectSheet } from "./add-prospect-sheet";
 import { BidVoteStartSheet } from "./bid-vote-start-sheet";
@@ -444,7 +444,7 @@ export function RecruitmentListScreen() {
 function ListSkeleton() {
   return (
     <Skeleton label={RUSH_BOARD_WORDS.loading}>
-      <SkeletonHeading over="section" />
+      <SkeletonHeading />
       <Group>
         <SkeletonRow lead="person" />
         <SkeletonRow lead="person" width="short" />

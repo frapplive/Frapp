@@ -15,6 +15,18 @@ import { dayTicketStates, openedDayStates } from "@repo/ui/states/day-ticket";
 import { decisionStates } from "@repo/ui/states/decision";
 import { eventTicketStates } from "@repo/ui/states/event-ticket";
 import { linkButtonStates } from "@repo/ui/states/link-button";
+import { emptyLineStates } from "@repo/ui/states/empty-line";
+import { emptyPlaceStates } from "@repo/ui/states/empty-place";
+import { errorCardStates } from "@repo/ui/states/error-card";
+import {
+  skeletonControlStates,
+  skeletonFaceStates,
+  skeletonHeadingStates,
+  skeletonLineStates,
+  skeletonRowStates,
+  skeletonTicketStates,
+  skeletonWordsStates,
+} from "@repo/ui/states/skeleton";
 import { sectionHeaderStates } from "@repo/ui/states/section-header";
 import { unreadStates } from "@repo/ui/states/unread";
 import { checkboxStates } from "@repo/ui/states/checkbox";
@@ -113,13 +125,21 @@ import { LinkButton } from "@repo/ui/web/link-button";
 import { UnreadCount, UnreadDot } from "@repo/ui/web/unread";
 import { AddLine, Sortable, type SortableRow } from "../ui/sortable";
 import { Choice, Tabs, ViewSwitch } from "../ui/segments";
+import { EmptyLine } from "@repo/ui/web/empty-line";
+import { EmptyPlace } from "@repo/ui/web/empty-place";
+import { ErrorCard } from "@repo/ui/web/error-card";
 import {
-  EmptyLine,
-  ErrorCard,
   Skeleton,
+  SkeletonClassCards,
+  SkeletonControl,
+  SkeletonFace,
+  SkeletonHeading,
   SkeletonLine,
   SkeletonRow,
-} from "../ui/states";
+  SkeletonTasks,
+  SkeletonTicket,
+  SkeletonWords,
+} from "@repo/ui/web/skeleton";
 import { ProgressBar } from "@repo/ui/web/progress";
 import { lockedStates } from "@repo/ui/states/locked";
 import { wordMarkStates } from "@repo/ui/states/word-mark";
@@ -146,7 +166,6 @@ const noop = () => {};
 
 /** Two failures as the API client reports them, for the error card to read. */
 const NO_ANSWER = Object.assign(new Error("Server error"), { status: 503 });
-const REFUSED = Object.assign(new Error("Forbidden"), { status: 403 });
 
 /** What a sample file's tile says: its letters, or the app's own mark. */
 function tileSays({ says }: ComponentProps<typeof FileTile>) {
@@ -1444,7 +1463,7 @@ function Switches() {
             {
               value: "about",
               label: "About",
-              content: <EmptyLine>Sophomore from Rochester.</EmptyLine>,
+              content: <EmptyLine line="Sophomore from Rochester." />,
             },
             {
               value: "points",
@@ -1475,7 +1494,7 @@ function Switches() {
             {
               value: "hours",
               label: "Hours",
-              content: <EmptyLine>No service logged yet.</EmptyLine>,
+              content: <EmptyLine line="No service logged yet." />,
             },
           ]}
         />
@@ -1490,12 +1509,12 @@ function Switches() {
             {
               value: "yes",
               label: "Yes 2",
-              content: <EmptyLine>Tess Vaughn, Jordan Ellis</EmptyLine>,
+              content: <EmptyLine line="Tess Vaughn, Jordan Ellis" />,
             },
             {
               value: "no",
               label: "No 1",
-              content: <EmptyLine>Maya Kim</EmptyLine>,
+              content: <EmptyLine line="Maya Kim" />,
             },
           ]}
         />
@@ -1804,23 +1823,34 @@ function States() {
   const [retrying, setRetrying] = useState(false);
   return (
     <div className="fr:flex fr:flex-col fr:gap-5">
-      <Sample
-        stack
-        label="Empty line: one line where the rows would be, with the first action"
-      >
+      {Object.entries(emptyPlaceStates).map(([state, { props }]) => (
+        <Sample key={state} stack label={state}>
+          <Group>
+            <EmptyPlace {...props} />
+          </Group>
+        </Sample>
+      ))}
+      <Sample stack label="a line, with the first action">
         <Group>
-          <EmptyLine action={<LinkButton label="Give a task" />}>
-            No tasks yet.
-          </EmptyLine>
+          <EmptyLine
+            line="No tasks yet."
+            action={<LinkButton label="Give a task" />}
+          />
         </Group>
       </Sample>
-      <Sample stack label="Empty line: a search that matched nothing">
-        <EmptyLine>Nothing for &quot;banquet&quot;</EmptyLine>
-      </Sample>
-      <Sample
-        stack
-        label="Error card: a failure that trying again can fix. The line is the failure's own shared words; the retry dims in place (press it)."
-      >
+      {Object.entries(emptyLineStates).map(([state, { props }]) => (
+        <Sample key={state} stack label={`a line: ${state}`}>
+          <Group>
+            <EmptyLine {...props} />
+          </Group>
+        </Sample>
+      ))}
+      {Object.entries(errorCardStates).map(([state, { props }]) => (
+        <Sample key={state} stack label={state}>
+          <ErrorCard {...props} />
+        </Sample>
+      ))}
+      <Sample stack label="its retry dims in place: press it">
         <ErrorCard
           title="The directory didn't load"
           error={NO_ANSWER}
@@ -1831,50 +1861,43 @@ function States() {
           }}
         />
       </Sample>
-      <Sample
-        stack
-        label="Error card: a refusal. No retry is offered, because it would be refused again."
-      >
-        <ErrorCard
-          title="Recruitment didn't load"
-          error={REFUSED}
-          onRetry={noop}
-        />
-      </Sample>
-      <Sample stack label="Error card: a screen's better words">
-        <ErrorCard
-          title="Google Drive stopped syncing"
-          body="Northfield's link to Google expired on Tuesday."
-        />
-      </Sample>
-      <Sample stack label="Skeleton: the loaded shape, here a directory's rows">
+      <Sample stack label="rows that are loading">
         <Skeleton label="Loading the directory">
           <Group>
-            <SkeletonRow width="medium" />
-            <SkeletonRow width="long" />
-            <SkeletonRow width="short" />
+            {Object.entries(skeletonRowStates).map(([state, { props }]) => (
+              <SkeletonRow key={state} {...props} />
+            ))}
+            <SkeletonRow lead="thing" size="compact" width="long" />
           </Group>
         </Skeleton>
       </Sample>
-      <Sample
-        stack
-        label="Skeleton: lines of text that are loading, by SkeletonLine"
-      >
+      <Sample stack label="and what else can be">
         <Skeleton
-          label="Loading the description"
+          label="Loading a page"
           className="fr:flex fr:flex-col fr:gap-2.5"
         >
-          <SkeletonLine width="full" />
-          <SkeletonLine width="long" />
-          <SkeletonLine width="short" size="meta" />
-        </Skeleton>
-      </Sample>
-      <Sample stack label="Skeleton: compact rows with a thing's face">
-        <Skeleton label="Loading documents">
-          <Group>
-            <SkeletonRow lead="thing" size="compact" width="long" />
-            <SkeletonRow lead="thing" size="compact" width="medium" />
-          </Group>
+          {Object.entries(skeletonHeadingStates).map(([state, { props }]) => (
+            <SkeletonHeading key={state} {...props} />
+          ))}
+          {Object.entries(skeletonLineStates).map(([state, { props }]) => (
+            <SkeletonLine key={state} {...props} />
+          ))}
+          {Object.entries(skeletonWordsStates).map(([state, { props }]) => (
+            <SkeletonWords key={state} {...props} />
+          ))}
+          <div className="fr:flex fr:items-center fr:gap-2.5">
+            {Object.entries(skeletonFaceStates).map(([state, { props }]) => (
+              <SkeletonFace key={state} {...props} />
+            ))}
+          </div>
+          {Object.entries(skeletonControlStates).map(([state, { props }]) => (
+            <SkeletonControl key={state} {...props} />
+          ))}
+          {Object.entries(skeletonTicketStates).map(([state, { props }]) => (
+            <SkeletonTicket key={state} {...props} />
+          ))}
+          <SkeletonTasks />
+          <SkeletonClassCards />
         </Skeleton>
       </Sample>
     </div>
@@ -2273,7 +2296,7 @@ export const GALLERY_SECTIONS: readonly GallerySection[] = [
   { name: "Status symbol", body: <StatusSymbols /> },
   { name: "Progress", body: <Progress /> },
   { name: "Face", body: <Faces /> },
-  { name: "Empty line, Error card and Skeleton", body: <States /> },
+  { name: "Empty places, Error cards and Skeletons", body: <States /> },
   { name: "Toast", body: <Toasts /> },
   { name: "Unsaved-changes guard", body: <UnsavedGuard /> },
   { name: "Contrast", body: <Contrast /> },

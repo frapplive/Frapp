@@ -51,7 +51,7 @@ import { Menu, useMenu } from "../ui/menu";
 import { pressTag } from "@repo/ui/phone/press-name";
 import { Group } from "../ui/row";
 import { Screen } from "../ui/screen";
-import { EmptyLine } from "../ui/states";
+import { EmptyLine } from "@repo/ui/phone/empty-line";
 import { SectionHeader } from "@repo/ui/phone/section-header";
 import { Symbol } from "@repo/ui/phone/symbol";
 import { touchReach } from "@repo/ui/phone/touch";

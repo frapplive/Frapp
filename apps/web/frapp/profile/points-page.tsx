@@ -8,9 +8,10 @@ import {
   pointsRecord,
   pointsTally,
 } from "@repo/hooks/profile-records";
-import { EmptyPlace } from "../ui/empty-place";
+import { EmptyPlace } from "@repo/ui/web/empty-place";
 import { SectionHeader } from "@repo/ui/web/section-header";
-import { ErrorCard, Skeleton, SkeletonRow, SkeletonTicket } from "../ui/states";
+import { ErrorCard } from "@repo/ui/web/error-card";
+import { Skeleton, SkeletonRow, SkeletonTicket } from "@repo/ui/web/skeleton";
 import { usePointWords } from "@repo/hooks/use-point-words";
 import { Tally } from "@repo/ui/web/tally";
 import { PointLines } from "./point-lines";

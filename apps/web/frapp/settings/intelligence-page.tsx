@@ -29,7 +29,9 @@ import { Dialog } from "../ui/dialog";
 import { FOCUS_CLASS } from "@repo/ui/web/focus";
 import { Group, Row } from "../ui/row";
 import { SectionHeader } from "@repo/ui/web/section-header";
-import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
+import { EmptyLine } from "@repo/ui/web/empty-line";
+import { ErrorCard } from "@repo/ui/web/error-card";
+import { Skeleton, SkeletonRow } from "@repo/ui/web/skeleton";
 import { Switch } from "@repo/ui/web/switch";
 import { Symbol } from "@repo/ui/web/symbol";
 import { errorToast, toast } from "../ui/toast";
@@ -83,7 +85,7 @@ export function IntelligencePage({
   }
   if (consentQuery.isError && consent === undefined) {
     return isOffline ? (
-      <EmptyLine>{FRAPP_AI_COPY.offlineDescription}</EmptyLine>
+      <EmptyLine line={FRAPP_AI_COPY.offlineDescription} />
     ) : (
       <ErrorCard
         title={FRAPP_AI_COPY.loadFailed}

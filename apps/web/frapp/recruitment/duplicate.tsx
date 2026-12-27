@@ -12,7 +12,8 @@ import {
 import { replaceAddress } from "@/lib/address/address";
 import { Button } from "@repo/ui/web/button";
 import { Dialog, DialogCancel } from "../ui/dialog";
-import { ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
+import { ErrorCard } from "@repo/ui/web/error-card";
+import { Skeleton, SkeletonRow } from "@repo/ui/web/skeleton";
 import { PressedTask } from "../ui/task-card";
 import { CompareTable } from "./compare-table";
 import { failed } from "./failed";

@@ -16,7 +16,7 @@ import { SearchField } from "../ui/field";
 import { MENU_ITEM_CLASS } from "../ui/menu";
 import { Popover } from "../ui/popover";
 import { scrollWithin } from "../ui/scroll-within";
-import { EmptyLine } from "../ui/states";
+import { EmptyLine } from "@repo/ui/web/empty-line";
 import { Symbol } from "@repo/ui/web/symbol";
 
 /**
@@ -213,9 +213,9 @@ export function WhoFinder({
           />
         ) : null}
         {loading && choices.length === 0 ? (
-          <EmptyLine>{WHO_FINDER_WORDS.loading}</EmptyLine>
+          <EmptyLine line={WHO_FINDER_WORDS.loading} />
         ) : found.length === 0 ? (
-          <EmptyLine>{none}</EmptyLine>
+          <EmptyLine line={none} />
         ) : (
           <ul
             id={listId}

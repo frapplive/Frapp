@@ -23,7 +23,9 @@ import { CopyButton } from "../ui/copy-button";
 import { Face } from "@repo/ui/phone/face";
 import { Header } from "../ui/header";
 import { Screen } from "../ui/screen";
-import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
+import { EmptyLine } from "@repo/ui/phone/empty-line";
+import { ErrorCard } from "@repo/ui/phone/error-card";
+import { Skeleton, SkeletonRow } from "@repo/ui/phone/skeleton";
 import { errorToast } from "../ui/toast";
 import { useDrawnRows } from "./drawn-rows";
 import {

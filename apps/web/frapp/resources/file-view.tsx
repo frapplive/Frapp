@@ -1,6 +1,6 @@
 "use client";
 
-import { HoldContent } from "../ui/content-ready";
+import { HoldContent } from "@repo/ui/web/hold-content";
 import {
   useCallback,
   useEffect,
@@ -27,7 +27,7 @@ import {
   type PdfDrawing,
   type PdfPageSize,
 } from "../ui/pdf";
-import { ErrorCard } from "../ui/states";
+import { ErrorCard } from "@repo/ui/web/error-card";
 import {
   PDF_PX_PER_POINT,
   canStep,

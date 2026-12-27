@@ -41,7 +41,8 @@ import {
   useFailureToast,
 } from "../../ui/failure-toast";
 import { Field, TextField } from "../../ui/field";
-import { ErrorCard, SkeletonLine, Skeleton } from "../../ui/states";
+import { ErrorCard } from "@repo/ui/web/error-card";
+import { SkeletonLine, Skeleton } from "@repo/ui/web/skeleton";
 import { CodeBoxes } from "../../ui/code-boxes";
 import { ChapterPicks } from "./chapter-picks";
 import { PublicHeader, PublicNotice } from "./public-header";

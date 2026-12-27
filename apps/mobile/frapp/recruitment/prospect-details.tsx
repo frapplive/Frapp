@@ -34,7 +34,8 @@ import { Picker, type PickerOption } from "../ui/picker";
 import { Group, Row } from "../ui/row";
 import { SectionHeader } from "@repo/ui/phone/section-header";
 import { Sheet } from "../ui/sheet";
-import { ErrorCard, Skeleton, SkeletonLine } from "../ui/states";
+import { ErrorCard } from "@repo/ui/phone/error-card";
+import { Skeleton, SkeletonLine } from "@repo/ui/phone/skeleton";
 import { StatusSymbol } from "@repo/ui/phone/word-mark";
 import { failed } from "./failed";
 

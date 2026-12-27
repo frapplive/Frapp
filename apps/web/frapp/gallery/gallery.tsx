@@ -7,7 +7,7 @@ import { Pane, PaneBody } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
 import { SectionHeader } from "@repo/ui/web/section-header";
 import { ViewSwitch } from "../ui/segments";
-import { EmptyLine } from "../ui/states";
+import { EmptyLine } from "@repo/ui/web/empty-line";
 import { GALLERY_DEFAULT_SECTIONS } from "./gallery-defaults";
 import { GALLERY_FIELD_SECTIONS } from "./gallery-fields";
 import { PEOPLE } from "./gallery-kit";
@@ -64,7 +64,7 @@ export function Gallery() {
         />
         <PaneBody>
           {shown.length === 0 ? (
-            <EmptyLine>{nothingMatchesLine(query)}</EmptyLine>
+            <EmptyLine line={nothingMatchesLine(query)} />
           ) : null}
           {shown.map((section) => (
             <section

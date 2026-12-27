@@ -1,6 +1,6 @@
 "use client";
 
-import { EmptyPlace, NothingFound } from "../ui/empty-place";
+import { EmptyPlace, NothingFound } from "@repo/ui/web/empty-place";
 import { RecordBars } from "../ui/record-bars";
 import { RecruitmentBars } from "./recruitment-bars";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -64,7 +64,8 @@ import { FilterButton, NewButton, PaneHeader } from "../ui/pane-header";
 import { LinkButton } from "@repo/ui/web/link-button";
 import { Pane, PaneBody } from "../ui/pane";
 import { ViewSwitch } from "../ui/segments";
-import { EmptyLine, ErrorCard } from "../ui/states";
+import { EmptyLine } from "@repo/ui/web/empty-line";
+import { ErrorCard } from "@repo/ui/web/error-card";
 import { BidVotePage } from "./bid-vote-page";
 import { BidVoteBanner, BidVoteLink } from "./bid-vote-start";
 import { Board } from "./board";
@@ -249,9 +250,9 @@ function Pipeline() {
   } else if (!ready) {
     body = <RecruitmentBars list={view === "list"} />;
   } else if (!moduleOn) {
-    body = <EmptyLine>{RUSH_BOARD_WORDS.off(term)}</EmptyLine>;
+    body = <EmptyLine line={RUSH_BOARD_WORDS.off(term)} />;
   } else if (!access.view) {
-    body = <EmptyLine>{RUSH_BOARD_WORDS.cantSee(term)}</EmptyLine>;
+    body = <EmptyLine line={RUSH_BOARD_WORDS.cantSee(term)} />;
   } else if (!data) {
     body = pipeline.isError ? (
       <ErrorCard
@@ -380,7 +381,7 @@ function Pipeline() {
           />
           <PaneBody>
             {gone ? (
-              <EmptyLine>{RUSH_BOARD_WORDS.gone}</EmptyLine>
+              <EmptyLine line={RUSH_BOARD_WORDS.gone} />
             ) : (
               <RecordBars label={RUSH_BOARD_WORDS.loading} />
             )}
@@ -562,6 +563,7 @@ function Pipeline() {
                   ) : shown.length === 0 ? (
                     // Everyone joined or is closed: the list holds the open ones.
                     <EmptyLine
+                      line={RUSH_BOARD_WORDS.noneOpen}
                       action={
                         counts.closed > 0 ? (
                           <LinkButton
@@ -571,9 +573,7 @@ function Pipeline() {
                           />
                         ) : undefined
                       }
-                    >
-                      {RUSH_BOARD_WORDS.noneOpen}
-                    </EmptyLine>
+                    />
                   ) : (
                     <ProspectList
                       stages={data.stages}

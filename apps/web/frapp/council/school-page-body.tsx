@@ -26,7 +26,7 @@ import { useElementWidth } from "../ui/element-width";
 import { Face } from "@repo/ui/web/face";
 import { Group, Row } from "../ui/row";
 import { ViewSwitch } from "../ui/segments";
-import { EmptyLine } from "../ui/states";
+import { EmptyLine } from "@repo/ui/web/empty-line";
 import {
   TABLE_BODY_CLASS,
   TABLE_CLASS,
@@ -54,8 +54,7 @@ export function SchoolPageBody({
 }) {
   const { views, view, setView } = shown;
   const stats = schoolPageStats(page);
-  if (stats.length === 0 && !view)
-    return <EmptyLine>{WORDS.nothing}</EmptyLine>;
+  if (stats.length === 0 && !view) return <EmptyLine line={WORDS.nothing} />;
   return (
     <div className="fr:flex fr:min-w-0 fr:flex-col fr:gap-4">
       {stats.length > 0 || views.length > 1 ? (
@@ -110,7 +109,7 @@ function Short<T>({
   label: string;
   children: (row: T, at: number) => ReactNode;
 }) {
-  if (rows.length === 0) return <EmptyLine>{empty}</EmptyLine>;
+  if (rows.length === 0) return <EmptyLine line={empty} />;
   return (
     <>
       <Group aria-label={label}>{rows.slice(0, most).map(children)}</Group>
@@ -260,7 +259,7 @@ function Candidates({ page, most }: { page: SchoolPage; most?: number }) {
   if (people.length === 0) {
     return (
       <div ref={ref}>
-        <EmptyLine>{RECRUITMENT.noneYet}</EmptyLine>
+        <EmptyLine line={RECRUITMENT.noneYet} />
       </div>
     );
   }

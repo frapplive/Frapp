@@ -32,7 +32,7 @@ import { pressTag } from "@repo/ui/phone/press-name";
 import { Group, Row } from "../ui/row";
 import { SectionHeader } from "@repo/ui/phone/section-header";
 import { LinkButton } from "@repo/ui/phone/link-button";
-import { Skeleton, SkeletonRow } from "../ui/states";
+import { Skeleton, SkeletonRow } from "@repo/ui/phone/skeleton";
 import { Symbol, type SymbolName } from "@repo/ui/phone/symbol";
 import { useChapterDoors } from "./chapter-doors";
 import { FindResults } from "./find-results";

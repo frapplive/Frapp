@@ -25,7 +25,6 @@ function files(dir: string): string[] {
 
 /** Busy shapes that are not a page loading, and why. */
 const NOT_A_PAGE: Record<string, string> = {
-  "ui/states.tsx": "the shared Skeleton itself",
   "ui/code-boxes.tsx": "a typed code being checked",
   "shell/away-card.tsx":
     "what a member missed being summarized, over a channel list that is there",

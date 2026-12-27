@@ -12,7 +12,9 @@ import { Group, Row } from "../ui/row";
 import { SectionHeader } from "@repo/ui/web/section-header";
 import { LinkButton } from "@repo/ui/web/link-button";
 import { Choice } from "../ui/segments";
-import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
+import { EmptyLine } from "@repo/ui/web/empty-line";
+import { ErrorCard } from "@repo/ui/web/error-card";
+import { Skeleton, SkeletonRow } from "@repo/ui/web/skeleton";
 import { StatusSymbol } from "@repo/ui/web/word-mark";
 
 type Ready = Extract<EventPage, { status: "ready" }>;
@@ -62,7 +64,7 @@ export function EventPeople({ page }: { page: Ready }) {
         ) : null}
       </div>
       {list.shown.length === 0 ? (
-        <EmptyLine>{list.emptyLine}</EmptyLine>
+        <EmptyLine line={list.emptyLine} />
       ) : (
         <Group>
           {list.visible.map((person) => {

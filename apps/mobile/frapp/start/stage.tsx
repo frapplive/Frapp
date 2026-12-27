@@ -38,7 +38,7 @@ import { useHouse } from "../house/house";
 import { layer, motion, opacity, size, space, timing } from "@repo/theme/phone";
 import { useAndroidBack } from "@repo/ui/phone/android-back";
 import { IconButton } from "@repo/ui/phone/icon-button";
-import { useHoldContent } from "../ui/content-ready";
+import { useHoldContent } from "@repo/ui/phone/hold-content";
 import { MoreMenu, type MenuEntry } from "../ui/menu";
 import { OnHouseProvider } from "@repo/ui/phone/stands-on";
 import { useUi } from "@repo/ui/phone/around";

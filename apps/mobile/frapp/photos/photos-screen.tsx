@@ -18,11 +18,12 @@ import { albumPath } from "../shell/places";
 import { useShellAccess } from "../shell/use-shell-access";
 import { useShellNav } from "../shell/use-shell-nav";
 import { size, space } from "@repo/theme/phone";
-import { EmptyPlace } from "../ui/empty-place";
+import { EmptyPlace } from "@repo/ui/phone/empty-place";
 import { Header } from "../ui/header";
 import type { MenuEntry } from "../ui/menu";
 import { Screen } from "../ui/screen";
-import { ErrorCard, Skeleton } from "../ui/states";
+import { ErrorCard } from "@repo/ui/phone/error-card";
+import { Skeleton } from "@repo/ui/phone/skeleton";
 import { errorToast } from "../ui/toast";
 import {
   AlbumTitleDialog,

@@ -13,7 +13,9 @@ import { Pane, PaneBody } from "../../ui/pane";
 import { PaneHeader } from "../../ui/pane-header";
 import { Group } from "../../ui/row";
 import { SectionHeader } from "@repo/ui/web/section-header";
-import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../../ui/states";
+import { EmptyLine } from "@repo/ui/web/empty-line";
+import { ErrorCard } from "@repo/ui/web/error-card";
+import { Skeleton, SkeletonRow } from "@repo/ui/web/skeleton";
 import { Symbol, type SymbolName } from "@repo/ui/web/symbol";
 import { MenuRow } from "../resource-rows";
 import {
@@ -134,7 +136,7 @@ export function BackworkCleanupPane({
       <SectionHeader title={title} count={rows.length || undefined} />
       <Group>
         {rows.length === 0 ? (
-          <EmptyLine>{BACKWORK_WORDS.noneYet}</EmptyLine>
+          <EmptyLine line={BACKWORK_WORDS.noneYet} />
         ) : (
           rows.map((row) => (
             <MenuRow

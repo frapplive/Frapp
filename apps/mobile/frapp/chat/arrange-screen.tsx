@@ -24,7 +24,8 @@ import { Face } from "@repo/ui/phone/face";
 import { Header } from "../ui/header";
 import { Screen } from "../ui/screen";
 import { Sortable, type SortableRow } from "../ui/sortable";
-import { EmptyLine, ErrorCard } from "../ui/states";
+import { EmptyLine } from "@repo/ui/phone/empty-line";
+import { ErrorCard } from "@repo/ui/phone/error-card";
 import { errorToast } from "../ui/toast";
 
 /**

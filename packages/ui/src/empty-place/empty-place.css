@@ -1,0 +1,62 @@
+/* GENERATED from empty-place.look.ts. Don't edit: npm run looks:write -w packages/ui */
+@layer components {
+  .ui-empty-place-frame {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-empty-place-frame {
+    align-items: center;
+    row-gap: var(--fr-spacing-4);
+    padding-block: var(--fr-spacing-12);
+  }
+  .ui-empty-place-frame:where(.ui-empty-place-frame--kind-row) {
+    flex-direction: row;
+    flex-wrap: wrap;
+    column-gap: var(--fr-spacing-3);
+    row-gap: var(--fr-spacing-2);
+    padding-block: var(--fr-spacing-2);
+  }
+  .ui-empty-place-title {
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-empty-place-title {
+    font-size: var(--fr-text-heading);
+    line-height: var(--fr-text-heading--line-height);
+    letter-spacing: var(--fr-text-heading--letter-spacing);
+    font-weight: var(--fr-text-heading--font-weight);
+    max-width: 100%;
+    text-align: center;
+    color: var(--fr-color-text);
+  }
+  .ui-empty-place-line {
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-empty-place-line {
+    font-size: var(--fr-text-body);
+    line-height: var(--fr-text-body--line-height);
+    letter-spacing: var(--fr-text-body--letter-spacing);
+    font-weight: var(--fr-text-body--font-weight);
+    flex: 1 1 0%;
+    min-width: var(--fr-spacing-empty-line);
+    color: var(--fr-color-text);
+  }
+  .ui-empty-place-buttons {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-empty-place-buttons {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: var(--fr-spacing-2);
+  }
+}

@@ -3,7 +3,7 @@ import { CONVERSATION_SKELETON_SHAPES } from "@repo/chat-core/conversation-skele
 import type { ChatDensity } from "@repo/chat-core/density";
 import { CHANNEL_VIEW_WORDS } from "@repo/validation";
 import { color, radius, size, space } from "@repo/theme/phone";
-import { Skeleton, SkeletonLine } from "../ui/states";
+import { Skeleton, SkeletonLine } from "@repo/ui/phone/skeleton";
 
 /**
  * A conversation while its messages load: the whole message area, filled

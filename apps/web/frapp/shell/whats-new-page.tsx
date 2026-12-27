@@ -18,7 +18,7 @@ import {
 import { markWhatsNewSeen } from "@/lib/whats-new";
 import { useFreshReleaseLines } from "@/lib/whats-new-fresh";
 import { cn } from "../ui/cn";
-import { NothingFound } from "../ui/empty-place";
+import { NothingFound } from "@repo/ui/web/empty-place";
 import { Pane, PaneBody } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
 import { Group } from "../ui/row";

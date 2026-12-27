@@ -21,7 +21,7 @@ import { SuggestionTaskPane } from "../tasks/task-form";
 import { lastYearFormPath } from "../tasks/task-paths";
 import type { MenuEntry } from "../ui/menu";
 import { Pane, PaneBody } from "../ui/pane";
-import { Skeleton, SkeletonLine, SkeletonRow } from "../ui/states";
+import { Skeleton, SkeletonLine, SkeletonRow } from "@repo/ui/web/skeleton";
 import { Symbol } from "@repo/ui/web/symbol";
 import { PressedTask } from "../ui/task-card";
 import { errorToast, toast } from "../ui/toast";

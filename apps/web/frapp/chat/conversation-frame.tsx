@@ -8,7 +8,7 @@ import { PanelBesideContext } from "../shell/use-window-form";
 import { cn } from "../ui/cn";
 import { Pane, paneEdgeClass } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
-import { SkeletonLine } from "../ui/states";
+import { SkeletonLine } from "@repo/ui/web/skeleton";
 import { ChatBackground } from "./chat-background";
 import { COMPOSER_BOX_CLASS, COMPOSER_PLACE_CLASS } from "./composer-look";
 import { ConversationSkeleton } from "./conversation-skeleton";

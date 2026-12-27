@@ -36,14 +36,14 @@ import { SectionHeader } from "@repo/ui/phone/section-header";
 import { LinkButton } from "@repo/ui/phone/link-button";
 import { Choice } from "../ui/segments";
 import { ViewWord, ViewWordComing } from "../ui/view-word";
+import { EmptyLine } from "@repo/ui/phone/empty-line";
+import { ErrorCard } from "@repo/ui/phone/error-card";
 import {
-  EmptyLine,
-  ErrorCard,
   Skeleton,
   SkeletonControl,
   SkeletonRow,
   SkeletonWords,
-} from "../ui/states";
+} from "@repo/ui/phone/skeleton";
 import { tellAs } from "../ui/toast";
 
 const tell = tellAs("take-attendance: line");

@@ -55,7 +55,8 @@ import { Pane, PaneBody, usePaneWidth } from "../ui/pane";
 import { Group, Row } from "../ui/row";
 import { SectionHeader } from "@repo/ui/web/section-header";
 import { LinkButton } from "@repo/ui/web/link-button";
-import { EmptyLine, ErrorCard } from "../ui/states";
+import { EmptyLine } from "@repo/ui/web/empty-line";
+import { ErrorCard } from "@repo/ui/web/error-card";
 import { StatusSymbol } from "@repo/ui/web/word-mark";
 import { Symbol } from "@repo/ui/web/symbol";
 import { BoxPress, TaskFace } from "../ui/task-card";
@@ -280,7 +281,7 @@ function TaskPageBody({
     case "loading":
       return <RecordBars label={TASK_PAGE_WORDS.loading} />;
     case "gone":
-      return <EmptyLine>{TASK_PAGE_WORDS.gone}</EmptyLine>;
+      return <EmptyLine line={TASK_PAGE_WORDS.gone} />;
     case "error":
       return (
         <ErrorCard

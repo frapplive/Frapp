@@ -43,7 +43,9 @@ import { Group, Row } from "../ui/row";
 import { SectionHeader } from "@repo/ui/web/section-header";
 import { LinkButton } from "@repo/ui/web/link-button";
 import { Choice } from "../ui/segments";
-import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
+import { EmptyLine } from "@repo/ui/web/empty-line";
+import { ErrorCard } from "@repo/ui/web/error-card";
+import { Skeleton, SkeletonRow } from "@repo/ui/web/skeleton";
 import { StatusSymbol } from "@repo/ui/web/word-mark";
 import { errorToast } from "../ui/toast";
 import { CancelPlanDialog } from "./cancel-plan-dialog";
@@ -202,6 +204,7 @@ function FreeMonthsSection() {
         </Group>
       ) : read.isError ? (
         <EmptyLine
+          line={FREE_WORDS.loadFailed}
           action={
             <LinkButton
               label={WORDS.retry}
@@ -209,9 +212,7 @@ function FreeMonthsSection() {
               onClick={() => void read.refetch()}
             />
           }
-        >
-          {FREE_WORDS.loadFailed}
-        </EmptyLine>
+        />
       ) : (
         <Skeleton label={FREE_WORDS.loading}>
           <Group>
@@ -392,6 +393,7 @@ function PlanRow({
       <StripeReturnLine stripeReturn={stripeReturn} />
       {plan.statusReadFailed ? (
         <EmptyLine
+          line={WORDS.statusReadFailed}
           action={
             <LinkButton
               label={WORDS.retry}
@@ -399,9 +401,7 @@ function PlanRow({
               onClick={plan.retryStatus}
             />
           }
-        >
-          {WORDS.statusReadFailed}
-        </EmptyLine>
+        />
       ) : null}
     </>
   );
@@ -417,20 +417,21 @@ function PlanRow({
 function StripeReturnLine({ stripeReturn }: { stripeReturn: StripeReturn }) {
   if (stripeReturn.awaiting) {
     return stripeReturn.exhausted ? (
-      <EmptyLine
-        action={
-          <LinkButton
-            label={CHECKOUT_RETURN_WORDS.notPaid}
-            onClick={stripeReturn.clear}
-          />
-        }
-      >
-        <span role="status">{CHECKOUT_RETURN_WORDS.notConfirmed}</span>
-      </EmptyLine>
+      <div role="status">
+        <EmptyLine
+          line={CHECKOUT_RETURN_WORDS.notConfirmed}
+          action={
+            <LinkButton
+              label={CHECKOUT_RETURN_WORDS.notPaid}
+              onClick={stripeReturn.clear}
+            />
+          }
+        />
+      </div>
     ) : (
-      <EmptyLine>
-        <span role="status">{stripeReturn.waitLine}</span>
-      </EmptyLine>
+      <div role="status">
+        <EmptyLine line={stripeReturn.waitLine} />
+      </div>
     );
   }
   if (stripeReturn.cleared) {
@@ -445,7 +446,7 @@ function StripeReturnLine({ stripeReturn }: { stripeReturn: StripeReturn }) {
     );
   }
   return stripeReturn.cancelled ? (
-    <EmptyLine>{CHECKOUT_RETURN_WORDS.cancelled}</EmptyLine>
+    <EmptyLine line={CHECKOUT_RETURN_WORDS.cancelled} />
   ) : null;
 }
 

@@ -22,7 +22,10 @@ import {
 import { StyleSheet, type TextStyle, type ViewStyle } from "react-native";
 import { type Accent, useAccent } from "../around/around.phone";
 import {
+  isShare,
+  roleOf,
   rulesOf,
+  SHARES,
   type Colour,
   type Length,
   type Look,
@@ -35,8 +38,12 @@ import {
 
 const isStep = (key: Length): key is keyof typeof space => key in space;
 const step = (key: keyof typeof space) => space[key];
-const length = (key: Length) =>
-  key === "full" ? "100%" : isStep(key) ? space[key] : size[key];
+const length = (key: Length) => {
+  const role = roleOf(key);
+  if (role) return text(role).lineHeight;
+  if (isShare(key)) return SHARES[key];
+  return isStep(key) ? space[key] : size[key as keyof typeof size];
+};
 type Cut = keyof typeof ticket;
 /** The families a color's name can open with; one with no family is `color`. */
 const FAMILY: Record<string, (name: string) => string> = {
@@ -102,6 +109,8 @@ const RESOLVE: {
   alignSelf: asIs,
   justifyContent: asIs,
   gap: step,
+  rowGap: step,
+  columnGap: step,
   marginTop: step,
   paddingVertical: step,
   paddingTop: step,

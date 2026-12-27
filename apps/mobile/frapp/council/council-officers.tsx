@@ -8,11 +8,12 @@ import {
 import { ChapterMark } from "../shell/chapter-mark";
 import { size, space } from "@repo/theme/phone";
 import { copyText } from "../ui/copy";
-import { EmptyPlace } from "../ui/empty-place";
+import { EmptyPlace } from "@repo/ui/phone/empty-place";
 import type { MenuEntry } from "../ui/menu";
 import { Group, Row } from "../ui/row";
 import { SectionHeader } from "@repo/ui/phone/section-header";
-import { ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
+import { ErrorCard } from "@repo/ui/phone/error-card";
+import { Skeleton, SkeletonRow } from "@repo/ui/phone/skeleton";
 import { ViewWord } from "../ui/view-word";
 
 const JOBS = COUNCIL_JOBS.map((job) => ({ value: job, label: job }));

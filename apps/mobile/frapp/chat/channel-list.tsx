@@ -61,13 +61,13 @@ import { Menu, type MenuEntry, useMenu, useThingMenu } from "../ui/menu";
 import { Group, Row, type SpokenAction } from "../ui/row";
 import { SectionHeader } from "@repo/ui/phone/section-header";
 import { LinkButton } from "@repo/ui/phone/link-button";
+import { EmptyLine } from "@repo/ui/phone/empty-line";
+import { ErrorCard } from "@repo/ui/phone/error-card";
 import {
-  EmptyLine,
-  ErrorCard,
   Skeleton,
   SkeletonHeading,
   SkeletonRow,
-} from "../ui/states";
+} from "@repo/ui/phone/skeleton";
 import { Symbol, type SymbolName } from "@repo/ui/phone/symbol";
 import { errorToast } from "../ui/toast";
 import { channelPinnedPath } from "../shell/places";
@@ -417,13 +417,13 @@ export function useChannelList({
     ) : (
       <Skeleton label={CHANNEL_LIST_WORDS.loading}>
         {aboveComing}
-        <SkeletonHeading over="section" />
+        <SkeletonHeading />
         <Group look="ground">
           <SkeletonRow lead="none" size="compact" />
           <SkeletonRow lead="none" size="compact" width="short" />
           <SkeletonRow lead="none" size="compact" />
         </Group>
-        <SkeletonHeading over="section" />
+        <SkeletonHeading />
         <Group look="ground">
           <SkeletonRow lead="none" size="compact" />
           <SkeletonRow lead="none" size="compact" width="long" />

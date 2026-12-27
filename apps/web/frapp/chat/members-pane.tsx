@@ -12,8 +12,9 @@ import { cn } from "../ui/cn";
 import { FOCUS_CLASS } from "@repo/ui/web/focus";
 import { Pane, paneEdgeClass } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
+import { EmptyLine } from "@repo/ui/web/empty-line";
+import { ErrorCard } from "@repo/ui/web/error-card";
 import { SectionHeader } from "@repo/ui/web/section-header";
-import { EmptyLine, ErrorCard } from "../ui/states";
 import { MEMBER_ROW_CLASS, MembersSkeleton } from "./members-skeleton";
 
 /**
@@ -102,7 +103,7 @@ export function MembersPane({
               />
             ) : null}
             {groups.length === 0 ? (
-              <EmptyLine>{SIDE_PANE_WORDS.noMemberMatch}</EmptyLine>
+              <EmptyLine line={SIDE_PANE_WORDS.noMemberMatch} />
             ) : (
               groups.map((group) => (
                 <section key={group.key} aria-label={group.label}>

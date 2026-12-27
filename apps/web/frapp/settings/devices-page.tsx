@@ -20,13 +20,9 @@ import { Button } from "@repo/ui/web/button";
 import { Dialog } from "../ui/dialog";
 import { Group, Row } from "../ui/row";
 import { SectionHeader } from "@repo/ui/web/section-header";
-import {
-  EmptyLine,
-  ErrorCard,
-  Skeleton,
-  SkeletonHeading,
-  SkeletonRow,
-} from "../ui/states";
+import { EmptyLine } from "@repo/ui/web/empty-line";
+import { ErrorCard } from "@repo/ui/web/error-card";
+import { Skeleton, SkeletonHeading, SkeletonRow } from "@repo/ui/web/skeleton";
 import { errorToast, toast } from "../ui/toast";
 import { RowValue } from "./notifications-page";
 import { Symbol } from "@repo/ui/web/symbol";
@@ -119,9 +115,7 @@ export function DevicesPage() {
       {...settingMark("signed-in-devices")}
       className="fr:flex fr:flex-col fr:gap-6"
     >
-      {list.length === 0 ? (
-        <EmptyLine>{DEVICES_PAGE_WORDS.none}</EmptyLine>
-      ) : null}
+      {list.length === 0 ? <EmptyLine line={DEVICES_PAGE_WORDS.none} /> : null}
       {here ? (
         <Group>
           <DeviceRow device={here} />

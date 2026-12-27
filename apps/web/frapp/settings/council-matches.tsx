@@ -7,7 +7,9 @@ import { ViewOnly } from "@repo/ui/web/locked";
 import { MultiPicker } from "../ui/picker";
 import { Group, Row } from "../ui/row";
 import { SectionHeader } from "@repo/ui/web/section-header";
-import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
+import { EmptyLine } from "@repo/ui/web/empty-line";
+import { ErrorCard } from "@repo/ui/web/error-card";
+import { Skeleton, SkeletonRow } from "@repo/ui/web/skeleton";
 import { tellAs } from "../ui/toast";
 import { RowValue } from "./notifications-page";
 
@@ -39,7 +41,7 @@ export function CouncilMatches({
     );
   }
   if (query.data && !read)
-    return alone ? <EmptyLine>{WORDS.noCouncil}</EmptyLine> : null;
+    return alone ? <EmptyLine line={WORDS.noCouncil} /> : null;
   return (
     <section className="fr:flex fr:flex-col fr:gap-1">
       <SectionHeader

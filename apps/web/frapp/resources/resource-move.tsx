@@ -16,7 +16,7 @@ import { Face } from "@repo/ui/web/face";
 import { useFailureToast } from "../ui/failure-toast";
 import { SearchField } from "../ui/field";
 import { Group, Row } from "../ui/row";
-import { EmptyLine } from "../ui/states";
+import { EmptyLine } from "@repo/ui/web/empty-line";
 import { RESOURCE_TOASTS } from "./resource-dialogs";
 
 /**
@@ -87,7 +87,7 @@ function MoveList({
   useFailureToast(failure, { track: "resource-move: move failed", retry });
 
   if (nowhere) {
-    return <EmptyLine>{RESOURCES_WORDS.nowhereToMove}</EmptyLine>;
+    return <EmptyLine line={RESOURCES_WORDS.nowhereToMove} />;
   }
   return (
     <div className="fr:flex fr:flex-col fr:gap-3">
@@ -104,7 +104,7 @@ function MoveList({
         className="fr:max-h-picker-list fr:overflow-y-auto"
       >
         {shown.length === 0 ? (
-          <EmptyLine>{RESOURCES_WORDS.noFolderMatches}</EmptyLine>
+          <EmptyLine line={RESOURCES_WORDS.noFolderMatches} />
         ) : (
           <Group>
             {shown.map((choice) => (

@@ -34,7 +34,7 @@ import { formUrl, useAppFormCode, useSaveCode } from "../recruitment/form-code";
 import { Button } from "@repo/ui/web/button";
 import { CopyButton } from "../ui/copy-button";
 import { Dialog } from "../ui/dialog";
-import { EmptyPlace } from "../ui/empty-place";
+import { EmptyPlace } from "@repo/ui/web/empty-place";
 import { Symbol } from "@repo/ui/web/symbol";
 import { ConfirmDelete } from "./roles-parts";
 import { Field, TextField } from "../ui/field";
@@ -46,7 +46,9 @@ import { LockedValue, ViewOnly } from "@repo/ui/web/locked";
 import { SectionHeader } from "@repo/ui/web/section-header";
 import { LinkButton } from "@repo/ui/web/link-button";
 import { AddLine } from "../ui/sortable";
-import { EmptyLine, ErrorCard, SkeletonRow } from "../ui/states";
+import { EmptyLine } from "@repo/ui/web/empty-line";
+import { ErrorCard } from "@repo/ui/web/error-card";
+import { SkeletonRow } from "@repo/ui/web/skeleton";
 import { Switch } from "@repo/ui/web/switch";
 import { tellAs } from "../ui/toast";
 import { ReadOnlyLine } from "./chapter-profile-field";
@@ -152,7 +154,7 @@ export function InterestFormView({ item }: { item?: string }) {
     );
   }
   const form = editor.form;
-  if (!form) return <EmptyLine>{WORDS.form.nphc}</EmptyLine>;
+  if (!form) return <EmptyLine line={WORDS.form.nphc} />;
 
   if (step) {
     return (
@@ -269,7 +271,7 @@ export function InterestFormView({ item }: { item?: string }) {
         <SectionHeader title={WORDS.form.labels} />
         <Group>
           {editor.settings.labels.length === 0 && !manage ? (
-            <EmptyLine>{WORDS.noCodes}</EmptyLine>
+            <EmptyLine line={WORDS.noCodes} />
           ) : null}
           {editor.settings.labels.map((code) => (
             <Row
@@ -396,7 +398,7 @@ function QuestionStep({
     return (
       <div>
         {back}
-        <EmptyLine>{WORDS.questionGone}</EmptyLine>
+        <EmptyLine line={WORDS.questionGone} />
       </div>
     );
   }

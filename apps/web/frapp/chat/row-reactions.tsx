@@ -18,7 +18,7 @@ import { Emoji } from "@repo/ui/web/emoji";
 import { FOCUS_CLASS } from "@repo/ui/web/focus";
 import { HoverWord } from "@repo/ui/web/hover-word";
 import { IconButton } from "@repo/ui/web/icon-button";
-import { SkeletonControl } from "../ui/states";
+import { SkeletonControl } from "@repo/ui/web/skeleton";
 import { recordEmojiUse, useQuickReactions } from "./emoji-choices";
 import { EmojiPicker } from "./emoji-picker";
 import type { RowKit } from "./row-kit";
@@ -207,11 +207,7 @@ export function Reactions({
       {Array.from({ length: coming }, (_, chip) =>
         onBase(
           `coming:${chip}`,
-          <SkeletonControl
-            key={`coming:${chip}`}
-            size="chip"
-            className="fr:w-control fr:rounded-full"
-          />,
+          <SkeletonControl key={`coming:${chip}`} size="chip" width="mark" />,
         ),
       )}
       {kit.canReact

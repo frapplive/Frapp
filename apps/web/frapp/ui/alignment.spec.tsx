@@ -13,7 +13,6 @@ import { Picker } from "./picker";
 import { Row } from "./row";
 import { SectionHeader } from "@repo/ui/web/section-header";
 import { Choice, Tabs, ViewSwitch } from "./segments";
-import { EmptyLine } from "./states";
 import { TimeField } from "./time-field";
 
 /**
@@ -94,17 +93,9 @@ describe("one inset inside a box", () => {
     ).toContain("fr:pl-control-inset");
   });
 
-  it("a row's words start at it, and so does the line that stands in for rows", () => {
-    render(
-      <>
-        <Row title="Maya Kim" />
-        <EmptyLine>No one yet</EmptyLine>
-      </>,
-    );
+  it("a row's words start at it", () => {
+    render(<Row title="Maya Kim" />);
     expect(leftInsets(screen.getByRole("listitem"))).toEqual([
-      "fr:px-control-inset",
-    ]);
-    expect(leftInsets(screen.getByText("No one yet"))).toEqual([
       "fr:px-control-inset",
     ]);
   });

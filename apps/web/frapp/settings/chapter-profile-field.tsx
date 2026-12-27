@@ -7,7 +7,8 @@ import {
 } from "@repo/hooks";
 import { ViewOnly } from "@repo/ui/web/locked";
 import { Group, RadioGroup, RadioRow, Row } from "../ui/row";
-import { ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
+import { ErrorCard } from "@repo/ui/web/error-card";
+import { Skeleton, SkeletonRow } from "@repo/ui/web/skeleton";
 import { Symbol } from "@repo/ui/web/symbol";
 
 /**

@@ -26,7 +26,8 @@ import { SearchField } from "../ui/field";
 import { FOCUS_CLASS } from "@repo/ui/web/focus";
 import { Popover } from "../ui/popover";
 import { Tabs } from "../ui/segments";
-import { EmptyLine, ErrorCard } from "../ui/states";
+import { EmptyLine } from "@repo/ui/web/empty-line";
+import { ErrorCard } from "@repo/ui/web/error-card";
 import { Symbol } from "@repo/ui/web/symbol";
 import { errorToast } from "../ui/toast";
 import { GifStill, useGifHover } from "./gif-image";
@@ -179,9 +180,7 @@ function GifPanel({
                 ) : search.isLoading ? (
                   <GifSkeleton />
                 ) : search.results.length === 0 ? (
-                  <EmptyLine>
-                    {GIF_PICKER_WORDS.noMatch(query.trim())}
-                  </EmptyLine>
+                  <EmptyLine line={GIF_PICKER_WORDS.noMatch(query.trim())} />
                 ) : (
                   grid(search.results)
                 )}
@@ -202,7 +201,7 @@ function GifPanel({
               ) : favorites.isLoading ? (
                 <GifSkeleton />
               ) : favorites.favorites.length === 0 ? (
-                <EmptyLine>{GIF_PICKER_WORDS.noFavorites}</EmptyLine>
+                <EmptyLine line={GIF_PICKER_WORDS.noFavorites} />
               ) : (
                 grid(favorites.favorites)
               )}

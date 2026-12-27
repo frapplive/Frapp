@@ -43,7 +43,8 @@ import { PaneHeader } from "../ui/pane-header";
 import { Picker } from "../ui/picker";
 import { Choice } from "../ui/segments";
 import { MoreSentinel } from "../ui/more-sentinel";
-import { EmptyLine, Skeleton, SkeletonLine } from "../ui/states";
+import { EmptyLine } from "@repo/ui/web/empty-line";
+import { Skeleton, SkeletonLine } from "@repo/ui/web/skeleton";
 import { Symbol } from "@repo/ui/web/symbol";
 import { AudienceLine } from "./audience-line";
 import {
@@ -367,7 +368,7 @@ function ChannelPicks({
   audience: string | null;
 }) {
   if (channels.isError && !channels.data) {
-    return <EmptyLine>{describeLoadFailure(channels.error)}</EmptyLine>;
+    return <EmptyLine line={describeLoadFailure(channels.error)} />;
   }
   if (!channels.data) {
     return (
@@ -377,8 +378,7 @@ function ChannelPicks({
     );
   }
   const listed = channels.data;
-  if (listed.length === 0)
-    return <EmptyLine>{PHOTOS_COPY.noChannels}</EmptyLine>;
+  if (listed.length === 0) return <EmptyLine line={PHOTOS_COPY.noChannels} />;
   const channel = listed.find((each) => each.id === channelId);
   const options = [...listed]
     .sort((a, b) => a.name.localeCompare(b.name))
@@ -432,17 +432,17 @@ function ChannelPhotoGrid({
   if (photosQuery.isPending) return <SquaresSkeleton />;
   if (photosQuery.isError && !photosQuery.data) {
     return (
-      <EmptyLine>
-        {photosFailure(
+      <EmptyLine
+        line={photosFailure(
           PHOTOS_COPY.channelPhotosLoadFailed,
           errorCopy(photosQuery.error),
         )}
-      </EmptyLine>
+      />
     );
   }
   const photos = photosQuery.data.pages.flatMap((page) => page.photos);
   if (photos.length === 0)
-    return <EmptyLine>{PHOTOS_COPY.noChannelPhotos}</EmptyLine>;
+    return <EmptyLine line={PHOTOS_COPY.noChannelPhotos} />;
   const more = () => {
     if (hasNextPage && !isFetchingNextPage) void fetchNextPage();
   };

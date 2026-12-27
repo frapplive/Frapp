@@ -1,8 +1,9 @@
 "use client";
 
 import { failureLine } from "@repo/hooks/error-copy";
-import { HoldContent } from "../ui/content-ready";
-import { ErrorCard, SkeletonLine } from "../ui/states";
+import { HoldContent } from "@repo/ui/web/hold-content";
+import { ErrorCard } from "@repo/ui/web/error-card";
+import { SkeletonLine } from "@repo/ui/web/skeleton";
 import {
   useEffect,
   useLayoutEffect,

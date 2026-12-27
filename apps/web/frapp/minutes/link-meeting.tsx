@@ -21,7 +21,9 @@ import { PickerPill } from "../ui/picker";
 import { Popover } from "../ui/popover";
 import { pressAttributes } from "@repo/ui/web/press-name";
 import { LinkButton } from "@repo/ui/web/link-button";
-import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
+import { EmptyLine } from "@repo/ui/web/empty-line";
+import { ErrorCard } from "@repo/ui/web/error-card";
+import { Skeleton, SkeletonRow } from "@repo/ui/web/skeleton";
 import { Symbol } from "@repo/ui/web/symbol";
 import { TimeField } from "../ui/time-field";
 import { errorToast, toast } from "../ui/toast";
@@ -106,7 +108,9 @@ function PickStep({ link }: { link: LinkMinutes }) {
           <SkeletonRow lead="none" size="compact" />
         </Skeleton>
       ) : link.rows.length === 0 ? (
-        <EmptyLine className="fr:px-1.5">{C.none}</EmptyLine>
+        <div className="fr:px-1.5">
+          <EmptyLine line={C.none} flush />
+        </div>
       ) : (
         <ul
           aria-label={C.link}

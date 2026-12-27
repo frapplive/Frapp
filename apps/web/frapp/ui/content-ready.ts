@@ -1,7 +1,7 @@
 "use client";
 
 import * as Sentry from "@sentry/nextjs";
-import { useEffect, useLayoutEffect } from "react";
+import { useEffect } from "react";
 import {
   MOVE_SPAN_OP,
   createContentGate,
@@ -12,12 +12,13 @@ import {
   type MoveRecord,
   type StallRecord,
 } from "@repo/observability";
+import { setContentGate } from "@repo/ui/web/hold-content";
 
 /**
  * Click to content on web (#7604, `spec/behavior/observability.md` § Speed
  * budget). One timer for the new look: a press starts it
  * (`shell/move-timer.tsx`), the screen's marker (`useContentReady`) and the
- * shared skeleton (`useHoldContent`, in `Skeleton`) end it. Each finished
+ * shared skeleton (`@repo/ui/web/hold-content`, in `Skeleton`) end it. Each finished
  * move goes to Sentry as one `ui.move` span, and to `window.__frappMoves`
  * for the request-budget walk (`tests/visual/request-budget.spec.ts`), so CI and
  * staging count the same thing. A screen still loading 5 s after a press
@@ -141,6 +142,9 @@ const gate = createContentGate(
   },
 );
 
+// What is loading holds it, wherever in the page it is drawn.
+setContentGate(() => gate.hold());
+
 /** The tab was hidden: nobody is waiting on a screen now. */
 export function contentAway(): void {
   gate.away();
@@ -167,36 +171,4 @@ export function useContentReady(
   useEffect(() => {
     gate.arm(screen, of, unmarked);
   }, [screen, of, unmarked]);
-}
-
-/** How many skeletons show now. */
-let skeletons = 0;
-
-/** Whether what is on screen is still a skeleton, in any part of it. */
-export const contentIsLoading = (): boolean => skeletons > 0;
-
-/**
- * Held by the shared skeleton while it shows (#7604): a screen's content is
- * not there while any skeleton is. A layout effect, so a skeleton drawn in
- * the same commit as its screen's marker holds before the marker arms.
- */
-export function useHoldContent(showing = true): void {
-  useLayoutEffect(() => {
-    if (!showing) return;
-    const release = gate.hold();
-    skeletons += 1;
-    return () => {
-      skeletons -= 1;
-      release();
-    };
-  }, [showing]);
-}
-
-/**
- * `useHoldContent` for a loading shape that is not the shared `Skeleton`
- * (a file's page, a card's placeholder row): drawn beside it while it shows.
- */
-export function HoldContent(): null {
-  useHoldContent();
-  return null;
 }

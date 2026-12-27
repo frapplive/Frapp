@@ -29,7 +29,7 @@ import { emojiText } from "@repo/ui/phone/emoji";
 import { LitWords } from "./lit";
 import { type MenuEntry, useThingMenu } from "./menu";
 import { pressTag } from "@repo/ui/phone/press-name";
-import { SkeletonWords } from "./states";
+import { SkeletonWords } from "@repo/ui/phone/skeleton";
 import { Symbol, type SymbolName } from "@repo/ui/phone/symbol";
 
 /** Which group a row sits in: a bare one rounds its own fills. */

@@ -46,12 +46,14 @@ import { useNetwork } from "@/lib/providers/network-provider";
 import { AboutMark } from "@repo/ui/web/word-mark";
 import { Button } from "@repo/ui/web/button";
 import { Dialog } from "../ui/dialog";
-import { EmptyPlace } from "../ui/empty-place";
+import { EmptyPlace } from "@repo/ui/web/empty-place";
 import { Picker } from "../ui/picker";
 import { Group, Row } from "../ui/row";
 import { SectionHeader } from "@repo/ui/web/section-header";
 import { LinkButton } from "@repo/ui/web/link-button";
-import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
+import { EmptyLine } from "@repo/ui/web/empty-line";
+import { ErrorCard } from "@repo/ui/web/error-card";
+import { Skeleton, SkeletonRow } from "@repo/ui/web/skeleton";
 import { AddLine } from "../ui/sortable";
 import { Switch } from "@repo/ui/web/switch";
 import { toast } from "../ui/toast";
@@ -159,7 +161,7 @@ export function RolesPage({
     return <OverviewSkeleton />;
   }
   if (!can("members:view", context.permissions)) {
-    return <EmptyLine>{ROLES_PAGE_WORDS.notYours}</EmptyLine>;
+    return <EmptyLine line={ROLES_PAGE_WORDS.notYours} />;
   }
   switch (place.view) {
     case "tier":
@@ -287,7 +289,7 @@ function Overview({
             {adds ? (
               addRole(tier.name, tier.id)
             ) : fold.shown.length === 0 ? (
-              <EmptyLine>{ROLES_PAGE_WORDS.noneYet}</EmptyLine>
+              <EmptyLine line={ROLES_PAGE_WORDS.noneYet} />
             ) : null}
           </Group>
         </section>
@@ -313,7 +315,7 @@ function Overview({
             {list.addsOutside ? (
               addRole(outsideTiersHeading(words.plural), null)
             ) : list.outside.length === 0 ? (
-              <EmptyLine>{ROLES_PAGE_WORDS.noneYet}</EmptyLine>
+              <EmptyLine line={ROLES_PAGE_WORDS.noneYet} />
             ) : null}
           </Group>
         </section>
@@ -330,7 +332,7 @@ function Overview({
             {list.addsOutside ? (
               addRole(ROLES_PAGE_WORDS.nonChapterBusiness, null, true)
             ) : list.pickable.length === 0 ? (
-              <EmptyLine>{ROLES_PAGE_WORDS.noneYet}</EmptyLine>
+              <EmptyLine line={ROLES_PAGE_WORDS.noneYet} />
             ) : null}
           </Group>
         </section>
@@ -504,7 +506,7 @@ function TransferView({
       {president ? (
         <TransferBody data={data} onDone={onBack} />
       ) : (
-        <EmptyLine>{ROLES_PAGE_WORDS.presidentOnly}</EmptyLine>
+        <EmptyLine line={ROLES_PAGE_WORDS.presidentOnly} />
       )}
     </div>
   );

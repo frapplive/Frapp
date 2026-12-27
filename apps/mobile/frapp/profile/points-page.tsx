@@ -12,9 +12,10 @@ import { pointsTitle } from "@repo/validation";
 import { Tally } from "@repo/ui/phone/tally";
 import { StyleSheet, View } from "react-native";
 import { AtInset } from "@repo/ui/phone/edge";
-import { EmptyPlace } from "../ui/empty-place";
+import { EmptyPlace } from "@repo/ui/phone/empty-place";
 import { SectionHeader } from "@repo/ui/phone/section-header";
-import { ErrorCard, Skeleton, SkeletonRow, SkeletonTicket } from "../ui/states";
+import { ErrorCard } from "@repo/ui/phone/error-card";
+import { Skeleton, SkeletonRow, SkeletonTicket } from "@repo/ui/phone/skeleton";
 import { PointLines } from "./point-lines";
 import { RecordPage } from "./record-page";
 

@@ -11,7 +11,9 @@ import { cn } from "../ui/cn";
 import { Face } from "@repo/ui/web/face";
 import { Popover } from "../ui/popover";
 import { Tabs } from "../ui/segments";
-import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
+import { EmptyLine } from "@repo/ui/web/empty-line";
+import { ErrorCard } from "@repo/ui/web/error-card";
+import { Skeleton, SkeletonRow } from "@repo/ui/web/skeleton";
 
 /** As many people as the panel shows before it scrolls. */
 const PEOPLE_SHOWN = 6;
@@ -36,11 +38,9 @@ export function BidVoteNames({
   const [answer, setAnswer] = useState<RushBidVoteAnswer>("yes");
   if (names.failed) {
     return (
-      <ErrorCard
-        title={WORDS.namesFailed}
-        onRetry={names.tryAgain}
-        className="fr:w-full"
-      />
+      <div className="fr:w-full">
+        <ErrorCard title={WORDS.namesFailed} onRetry={names.tryAgain} />
+      </div>
     );
   }
   const { tabs } = names;
@@ -94,7 +94,7 @@ function People({
       )}
     >
       {people.length === 0 ? (
-        <EmptyLine>{WORDS.nobody}</EmptyLine>
+        <EmptyLine line={WORDS.nobody} />
       ) : (
         <ul className="fr:m-0 fr:list-none fr:p-0">
           {people.map(({ user_id: id, display_name: name }) => (

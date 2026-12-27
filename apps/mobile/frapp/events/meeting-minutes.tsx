@@ -17,7 +17,8 @@ import { changeSuggestionPath, meetingMinutesPartPath } from "../shell/places";
 import { Header } from "../ui/header";
 import type { MenuEntry } from "../ui/menu";
 import { Screen } from "../ui/screen";
-import { EmptyLine, ErrorCard } from "../ui/states";
+import { EmptyLine } from "@repo/ui/phone/empty-line";
+import { ErrorCard } from "@repo/ui/phone/error-card";
 import { SuggestedTaskCard } from "./suggested-task-card";
 import { handSuggestionChange } from "./suggestion-change";
 

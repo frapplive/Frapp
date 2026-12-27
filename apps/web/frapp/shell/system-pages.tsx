@@ -7,7 +7,8 @@ import { Pane, PaneBody } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
 import { Group } from "../ui/row";
 import { LinkButton } from "@repo/ui/web/link-button";
-import { EmptyLine, Skeleton, SkeletonLine, SkeletonRow } from "../ui/states";
+import { EmptyLine } from "@repo/ui/web/empty-line";
+import { Skeleton, SkeletonLine, SkeletonRow } from "@repo/ui/web/skeleton";
 import { PAGE_FRAMES } from "./page-frames";
 import { shellPageFor } from "./pages";
 
@@ -32,15 +33,14 @@ export function FrappNotFound() {
       <PaneHeader title={NOT_FOUND_WORDS.title} />
       <PaneBody>
         <EmptyLine
+          line={NOT_FOUND_WORDS.line}
           action={
             <LinkButton
               label={NOT_FOUND_WORDS.goHome}
               onClick={() => router.push(HOME_PATH)}
             />
           }
-        >
-          {NOT_FOUND_WORDS.line}
-        </EmptyLine>
+        />
       </PaneBody>
     </Pane>
   );

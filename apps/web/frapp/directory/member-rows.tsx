@@ -21,7 +21,7 @@ import { HoverWord } from "@repo/ui/web/hover-word";
 import { IconButton } from "@repo/ui/web/icon-button";
 import { ContextMenu, type MenuEntry } from "../ui/menu";
 import { Group, Row } from "../ui/row";
-import { SkeletonLine, SkeletonWords } from "../ui/states";
+import { SkeletonLine, SkeletonWords } from "@repo/ui/web/skeleton";
 import { StatusSymbol } from "@repo/ui/web/word-mark";
 import { Symbol } from "@repo/ui/web/symbol";
 import type { GiveRoleMode } from "./give-role-mode";

@@ -7,13 +7,14 @@ import {
 import { NOTIFICATIONS_WORDS, SHELL_WORDS } from "@repo/validation";
 import { space } from "@repo/theme/phone";
 import { Button } from "@repo/ui/phone/button";
-import { EmptyPlace } from "../ui/empty-place";
+import { EmptyPlace } from "@repo/ui/phone/empty-place";
 import { Header } from "../ui/header";
 import { Group } from "../ui/row";
 import { Screen } from "../ui/screen";
 import { SectionHeader } from "@repo/ui/phone/section-header";
 import { LinkButton } from "@repo/ui/phone/link-button";
-import { ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
+import { ErrorCard } from "@repo/ui/phone/error-card";
+import { Skeleton, SkeletonRow } from "@repo/ui/phone/skeleton";
 import { errorToast } from "../ui/toast";
 import { ViewWord } from "../ui/view-word";
 import { NotificationRow, useOpenNotification } from "./notification-row";

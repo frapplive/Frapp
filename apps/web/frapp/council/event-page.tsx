@@ -42,7 +42,9 @@ import { PaneHeader } from "../ui/pane-header";
 import { ProgressBar } from "@repo/ui/web/progress";
 import { Group, Row } from "../ui/row";
 import { SectionHeader } from "@repo/ui/web/section-header";
-import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
+import { EmptyLine } from "@repo/ui/web/empty-line";
+import { ErrorCard } from "@repo/ui/web/error-card";
+import { Skeleton, SkeletonRow } from "@repo/ui/web/skeleton";
 import { StatusSymbol } from "@repo/ui/web/word-mark";
 import { Symbol } from "@repo/ui/web/symbol";
 import { errorToast, tellAs } from "../ui/toast";
@@ -362,7 +364,7 @@ export function CouncilEventChapterPane({
     body = (
       <>
         {people.length === 0 ? (
-          <EmptyLine>{over ? WORDS.nobodyCame : WORDS.nobodyYet}</EmptyLine>
+          <EmptyLine line={over ? WORDS.nobodyCame : WORDS.nobodyYet} />
         ) : (
           <Group>
             {people.map((person) => (

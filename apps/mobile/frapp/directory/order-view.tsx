@@ -37,7 +37,7 @@ import { Face } from "@repo/ui/phone/face";
 import { TextField } from "../ui/field";
 import type { MenuEntry } from "../ui/menu";
 import { AddLine, Sortable, type SortableRow } from "../ui/sortable";
-import { Skeleton, SkeletonRow } from "../ui/states";
+import { Skeleton, SkeletonRow } from "@repo/ui/phone/skeleton";
 import { errorToast, toast } from "../ui/toast";
 
 /**

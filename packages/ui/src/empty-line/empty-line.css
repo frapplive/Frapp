@@ -1,0 +1,29 @@
+/* GENERATED from empty-line.look.ts. Don't edit: npm run looks:write -w packages/ui */
+@layer components {
+  .ui-empty-line-frame {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-empty-line-frame {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    column-gap: var(--fr-spacing-2);
+    padding-block: var(--fr-spacing-3_5);
+  }
+  .ui-empty-line-line {
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-empty-line-line {
+    font-size: var(--fr-text-label);
+    line-height: var(--fr-text-label--line-height);
+    letter-spacing: var(--fr-text-label--letter-spacing);
+    font-weight: var(--fr-text-label--font-weight);
+    flex-shrink: 1;
+    color: var(--fr-color-text-muted);
+  }
+}

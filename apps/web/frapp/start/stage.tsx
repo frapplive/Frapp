@@ -19,7 +19,7 @@ import { START_WORDS } from "@repo/validation";
 import type { HouseFrame, HouseView } from "@repo/house-scene/view";
 import { useHouse, useHouseStage, useWordsBefore } from "../house/house";
 import { cn } from "../ui/cn";
-import { useHoldContent } from "../ui/content-ready";
+import { useHoldContent } from "@repo/ui/web/hold-content";
 import { IconButton } from "@repo/ui/web/icon-button";
 import { MoreMenu, type MenuEntry } from "../ui/menu";
 import { OnHouseProvider } from "@repo/ui/web/stands-on";

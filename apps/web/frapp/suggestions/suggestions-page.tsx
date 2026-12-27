@@ -24,7 +24,7 @@ import { useReturnTo } from "../shell/place-address";
 import { useWindowForm } from "../shell/use-window-form";
 import { cn } from "../ui/cn";
 import { useElementWidth } from "../ui/element-width";
-import { EmptyPlace, NothingFound } from "../ui/empty-place";
+import { EmptyPlace, NothingFound } from "@repo/ui/web/empty-place";
 import { SearchField } from "../ui/field";
 import { MoreSentinel } from "../ui/more-sentinel";
 import { PaneHeaderFoldContext } from "@repo/ui/web/pane-fold";
@@ -32,7 +32,9 @@ import { Pane, PaneBody, usePaneEdge } from "../ui/pane";
 import { NewButton, PANE_TIGHT_WIDTH, PaneHeader } from "../ui/pane-header";
 import { Group } from "../ui/row";
 import { ViewSwitch } from "../ui/segments";
-import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
+import { EmptyLine } from "@repo/ui/web/empty-line";
+import { ErrorCard } from "@repo/ui/web/error-card";
+import { Skeleton, SkeletonRow } from "@repo/ui/web/skeleton";
 import { tellAs } from "../ui/toast";
 import { SuggestionFormPane } from "./suggestion-form";
 import { SuggestionPane } from "./suggestion-pane";
@@ -259,7 +261,7 @@ function Board({
           query ? (
             <NothingFound query={query} onClear={() => onType("")} />
           ) : view === "unanswered" && !bare ? (
-            <EmptyLine>{WORDS.noneUnanswered}</EmptyLine>
+            <EmptyLine line={WORDS.noneUnanswered} />
           ) : (
             <EmptyPlace place="suggestions" onAdd={onAdd} />
           )

@@ -23,7 +23,7 @@ import { FOCUS_CLASS } from "@repo/ui/web/focus";
 import { Glass } from "../ui/glass";
 import { IconButton } from "@repo/ui/web/icon-button";
 import { pressAttributes } from "@repo/ui/web/press-name";
-import { SkeletonFace, SkeletonLine } from "../ui/states";
+import { SkeletonFace, SkeletonLine } from "@repo/ui/web/skeleton";
 import { Symbol } from "@repo/ui/web/symbol";
 import { Window } from "../ui/window";
 import { ChannelListSkeleton } from "./channel-list-skeleton";

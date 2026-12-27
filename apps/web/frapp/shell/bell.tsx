@@ -34,13 +34,14 @@ import { FrappFace } from "../suggestions/parts";
 import { Button } from "@repo/ui/web/button";
 import { cn } from "../ui/cn";
 import { EmojiText } from "@repo/ui/web/emoji";
-import { EmptyPlace } from "../ui/empty-place";
+import { EmptyPlace } from "@repo/ui/web/empty-place";
 import { Face } from "@repo/ui/web/face";
 import { FOCUS_CLASS } from "@repo/ui/web/focus";
 import { IconButton } from "@repo/ui/web/icon-button";
 import { Popover } from "../ui/popover";
 import { LinkButton } from "@repo/ui/web/link-button";
-import { ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
+import { ErrorCard } from "@repo/ui/web/error-card";
+import { Skeleton, SkeletonRow } from "@repo/ui/web/skeleton";
 import { errorToast } from "../ui/toast";
 import { countLabel } from "@repo/validation";
 import { UnreadDot } from "@repo/ui/web/unread";
@@ -518,13 +519,14 @@ export function Bell({ onNavigate }: { onNavigate: (path: string) => void }) {
         >
           {notifications.data === undefined ? (
             notifications.isError ? (
-              <ErrorCard
-                title={NOTIFICATIONS_WORDS.failed}
-                error={notifications.error}
-                retrying={notifications.isFetching}
-                onRetry={() => void notifications.refetch()}
-                className="fr:m-2"
-              />
+              <div className="fr:m-2">
+                <ErrorCard
+                  title={NOTIFICATIONS_WORDS.failed}
+                  error={notifications.error}
+                  retrying={notifications.isFetching}
+                  onRetry={() => void notifications.refetch()}
+                />
+              </div>
             ) : (
               <Skeleton label={NOTIFICATIONS_WORDS.loading}>
                 <SkeletonRow />

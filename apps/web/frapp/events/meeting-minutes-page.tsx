@@ -20,7 +20,8 @@ import { useOpenedFrom } from "../shell/place-address";
 import type { MenuEntry } from "../ui/menu";
 import { PaneHeader } from "../ui/pane-header";
 import { Pane, PaneBody } from "../ui/pane";
-import { EmptyLine, ErrorCard } from "../ui/states";
+import { EmptyLine } from "@repo/ui/web/empty-line";
+import { ErrorCard } from "@repo/ui/web/error-card";
 import {
   SuggestedTaskCard,
   SuggestionFormPane,
@@ -111,7 +112,7 @@ export function MeetingMinutesPage({ meetingId }: { meetingId: string }) {
             onChangeSuggestion={setChanging}
           />
         ) : minutes.status === "none" ? (
-          <EmptyLine>{MINUTES_PAGE_COPY.gone}</EmptyLine>
+          <EmptyLine line={MINUTES_PAGE_COPY.gone} />
         ) : minutes.status === "error" ? (
           <ErrorCard
             title={MINUTES_PAGE_COPY.cantLoad}

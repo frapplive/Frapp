@@ -54,7 +54,9 @@ import { Picker } from "../../ui/picker";
 import { Group, Row } from "../../ui/row";
 import { SectionHeader } from "@repo/ui/web/section-header";
 import { LinkButton } from "@repo/ui/web/link-button";
-import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../../ui/states";
+import { EmptyLine } from "@repo/ui/web/empty-line";
+import { ErrorCard } from "@repo/ui/web/error-card";
+import { Skeleton, SkeletonRow } from "@repo/ui/web/skeleton";
 import { StatusSymbol } from "@repo/ui/web/word-mark";
 import { Symbol } from "@repo/ui/web/symbol";
 import { BACKWORK_UPLOAD_PATH, BACKWORK_VIEW_PATH } from "./backwork-paths";
@@ -101,7 +103,7 @@ export function BackworkUploadPage() {
   const back = () => router.push(BACKWORK_VIEW_PATH);
 
   let body: ReactNode = null;
-  if (!chapterId) body = <EmptyLine>{W.noChapter}</EmptyLine>;
+  if (!chapterId) body = <EmptyLine line={W.noChapter} />;
   else if (!access.permissions && permissionsRead.isError) {
     // Offline or refused: say so with Try again, never an endless skeleton.
     body = (
@@ -119,7 +121,7 @@ export function BackworkUploadPage() {
         <SkeletonRow lead="thing" />
       </Skeleton>
     );
-  } else if (!viewer.uploads) body = <EmptyLine>{W.noRole}</EmptyLine>;
+  } else if (!viewer.uploads) body = <EmptyLine line={W.noRole} />;
   if (body || !chapterId || !userId) {
     return (
       <Pane>
@@ -660,6 +662,7 @@ function InHand({ ws, hold }: { ws: Workspace; hold: string | null }) {
         <SectionHeader title={W.pages} />
         {ws.savingStopped ? (
           <EmptyLine
+            line={`${W.stoppedAt(current.file.name)}. ${current.error ?? ""}`}
             action={
               <>
                 <LinkButton
@@ -673,13 +676,11 @@ function InHand({ ws, hold }: { ws: Workspace; hold: string | null }) {
                 />
               </>
             }
-          >
-            {`${W.stoppedAt(current.file.name)}. ${current.error ?? ""}`}
-          </EmptyLine>
+          />
         ) : (
-          <EmptyLine>
-            {W.savingTheRest(left)}. {W.savingTheRestLine}
-          </EmptyLine>
+          <EmptyLine
+            line={`${W.savingTheRest(left)}. ${W.savingTheRestLine}`}
+          />
         )}
         <div>
           <Button
@@ -693,11 +694,13 @@ function InHand({ ws, hold }: { ws: Workspace; hold: string | null }) {
   }
   if (!current) {
     return (
-      <EmptyLine>
-        {ws.pending
-          ? `${W.finishing}. ${W.finishingLine}`
-          : `${W.allCaughtUp}. ${W.allCaughtUpLine}`}
-      </EmptyLine>
+      <EmptyLine
+        line={
+          ws.pending
+            ? `${W.finishing}. ${W.finishingLine}`
+            : `${W.allCaughtUp}. ${W.allCaughtUpLine}`
+        }
+      />
     );
   }
   return (
@@ -708,6 +711,7 @@ function InHand({ ws, hold }: { ws: Workspace; hold: string | null }) {
       <SectionHeader title={W.pages} count={current.file.name} />
       {current.status === "failed" ? (
         <EmptyLine
+          line={current.error ?? W.couldntOpen}
           action={
             <>
               <LinkButton
@@ -721,9 +725,7 @@ function InHand({ ws, hold }: { ws: Workspace; hold: string | null }) {
               />
             </>
           }
-        >
-          {current.error ?? W.couldntOpen}
-        </EmptyLine>
+        />
       ) : current.prepared ? (
         <>
           <p
@@ -1074,7 +1076,7 @@ function CheckPagesSection({
           onChange={check.setBoxes}
         />
       ) : check.loaded.status === "failed" ? (
-        <EmptyLine>{check.loaded.message || W.cantOpenDraft}</EmptyLine>
+        <EmptyLine line={check.loaded.message || W.cantOpenDraft} />
       ) : (
         <PageWaiting label={W.loadingPdf} />
       )}

@@ -22,7 +22,8 @@ import { Note } from "@repo/ui/web/note";
 import { AnswerPills } from "../ui/answer-pills";
 import { Button } from "@repo/ui/web/button";
 import { Face } from "@repo/ui/web/face";
-import { ErrorCard, Skeleton, SkeletonWords } from "../ui/states";
+import { ErrorCard } from "@repo/ui/web/error-card";
+import { Skeleton, SkeletonWords } from "@repo/ui/web/skeleton";
 import { Symbol, type SymbolName } from "@repo/ui/web/symbol";
 import { BidVoteNames, BidVoteNamesPopover } from "./bid-vote-names";
 

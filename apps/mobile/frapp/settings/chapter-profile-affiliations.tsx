@@ -33,7 +33,9 @@ import { ViewOnly } from "@repo/ui/phone/locked";
 import { Group, Row } from "../ui/row";
 import { SectionHeader } from "@repo/ui/phone/section-header";
 import { Sheet } from "../ui/sheet";
-import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
+import { EmptyLine } from "@repo/ui/phone/empty-line";
+import { ErrorCard } from "@repo/ui/phone/error-card";
+import { Skeleton, SkeletonRow } from "@repo/ui/phone/skeleton";
 import { tellAs, tellNoticeAs } from "../ui/toast";
 import { CouncilMatches } from "./council-matches";
 

@@ -30,7 +30,8 @@ import { LockedValue } from "@repo/ui/web/locked";
 import { MultiPicker, Picker } from "../ui/picker";
 import { Group, Row } from "../ui/row";
 import { SectionHeader } from "@repo/ui/web/section-header";
-import { ErrorCard, SkeletonRow } from "../ui/states";
+import { ErrorCard } from "@repo/ui/web/error-card";
+import { SkeletonRow } from "@repo/ui/web/skeleton";
 import { Switch } from "@repo/ui/web/switch";
 import { tellAs } from "../ui/toast";
 import {

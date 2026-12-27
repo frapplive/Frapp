@@ -15,7 +15,7 @@ import { Face } from "@repo/ui/phone/face";
 import { useFailureToast } from "../ui/failure-toast";
 import { Group, Row } from "../ui/row";
 import { Sheet, SheetSearch } from "../ui/sheet";
-import { EmptyLine } from "../ui/states";
+import { EmptyLine } from "@repo/ui/phone/empty-line";
 import { RESOURCE_TOASTS } from "./resource-dialogs";
 
 /**

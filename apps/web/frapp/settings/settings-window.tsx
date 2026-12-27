@@ -61,7 +61,9 @@ import { IconButton } from "@repo/ui/web/icon-button";
 import { LayerHost, useLayerHost } from "@repo/ui/web/layer";
 import { Group, Row } from "../ui/row";
 import { SectionHeader } from "@repo/ui/web/section-header";
-import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
+import { EmptyLine } from "@repo/ui/web/empty-line";
+import { ErrorCard } from "@repo/ui/web/error-card";
+import { Skeleton, SkeletonRow } from "@repo/ui/web/skeleton";
 import { Symbol } from "@repo/ui/web/symbol";
 import { AccountPage } from "./account-page";
 import { AppearanceSettings } from "./appearance";
@@ -511,7 +513,7 @@ export function SettingsWindow(props: {
                         item={item}
                       />
                     ) : (
-                      <EmptyLine>{SETTINGS_WINDOW_WORDS.notYours}</EmptyLine>
+                      <EmptyLine line={SETTINGS_WINDOW_WORDS.notYours} />
                     ))}
                 </div>
               </section>
@@ -702,7 +704,7 @@ function SearchResults({
   onOpen: (href: string, opened: SettingsSearchOpened) => void;
 }) {
   if (found.length === 0) {
-    return <EmptyLine>{SETTINGS_WINDOW_WORDS.none}</EmptyLine>;
+    return <EmptyLine line={SETTINGS_WINDOW_WORDS.none} />;
   }
   return (
     <div className="fr:flex fr:flex-col fr:gap-3">

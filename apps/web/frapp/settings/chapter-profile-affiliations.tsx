@@ -40,7 +40,9 @@ import {
 import { Popover } from "../ui/popover";
 import { Group, Row } from "../ui/row";
 import { SectionHeader } from "@repo/ui/web/section-header";
-import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
+import { EmptyLine } from "@repo/ui/web/empty-line";
+import { ErrorCard } from "@repo/ui/web/error-card";
+import { Skeleton, SkeletonRow } from "@repo/ui/web/skeleton";
 import { tellAs, tellNoticeAs } from "../ui/toast";
 import { CouncilMatches } from "./council-matches";
 
@@ -104,6 +106,7 @@ export function SchoolAndCouncil() {
         <SectionHeader title={COPY.school} action={readOnly} />
         {schools.length === 0 ? (
           <EmptyLine
+            line={COPY.noSchool}
             action={
               manages ? (
                 <SchoolPicker
@@ -113,9 +116,7 @@ export function SchoolAndCouncil() {
                 />
               ) : undefined
             }
-          >
-            {COPY.noSchool}
-          </EmptyLine>
+          />
         ) : (
           <Group>
             {schools.map((link) => {
@@ -176,9 +177,9 @@ export function SchoolAndCouncil() {
       <section className="fr:flex fr:flex-col fr:gap-1">
         <SectionHeader title={COPY.councils} action={readOnly} />
         {!activeSchool ? (
-          <EmptyLine>{COPY.confirmSchoolFirst}</EmptyLine>
+          <EmptyLine line={COPY.confirmSchoolFirst} />
         ) : councils.length === 0 ? (
-          <EmptyLine>{COPY.noCouncils}</EmptyLine>
+          <EmptyLine line={COPY.noCouncils} />
         ) : (
           <Group>
             {councils.map((row) => (

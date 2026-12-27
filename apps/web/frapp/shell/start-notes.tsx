@@ -15,7 +15,7 @@ import {
 } from "../root/watch-start";
 import { Button } from "@repo/ui/web/button";
 import { Pane } from "../ui/pane";
-import { StateCard } from "../ui/states";
+import { StateCard } from "@repo/ui/web/error-card";
 
 /** On what a note takes the place of: the page's loading shape. */
 const SHAPE_ATTRIBUTE = "data-start-shape";

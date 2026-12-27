@@ -15,7 +15,7 @@ import { ProspectCard } from "@repo/ui/web/prospect";
 import { AnswerPills } from "../ui/answer-pills";
 import { Button } from "@repo/ui/web/button";
 import { IconButton } from "@repo/ui/web/icon-button";
-import { EmptyLine } from "../ui/states";
+import { EmptyLine } from "@repo/ui/web/empty-line";
 import { BidVoteNamesPopover } from "./bid-vote-names";
 import { BidVoteActionButton, type TakeBidVoteAction } from "./bid-vote-stage";
 
@@ -39,7 +39,7 @@ export function BidVoteList({
   onTake: TakeBidVoteAction;
 }) {
   const [asked, setAsked] = useState(false);
-  if (names.length === 0) return <EmptyLine>{WORDS.noNames}</EmptyLine>;
+  if (names.length === 0) return <EmptyLine line={WORDS.noNames} />;
   const counted = names.some((name) => name.split && name.hushed);
   return (
     <div className="fr:mx-auto fr:flex fr:w-full fr:max-w-ask-column fr:flex-col fr:gap-4">

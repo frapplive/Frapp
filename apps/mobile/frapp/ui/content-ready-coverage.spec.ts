@@ -24,7 +24,6 @@ function files(dir: string): string[] {
 
 /** Busy shapes that are not a screen loading, and why. */
 const NOT_A_SCREEN: Record<string, string> = {
-  "ui/states.tsx": "the shared Skeleton itself",
   "ui/bar-main.tsx": "the bar's button in flight",
   "ui/bar-middle.tsx": "the bar's quiet choice in flight",
   "ask/ask-card.tsx": "an answer streaming in after the screen is there",

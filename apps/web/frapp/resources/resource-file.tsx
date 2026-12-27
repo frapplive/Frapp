@@ -32,7 +32,8 @@ import { Pane } from "../ui/pane";
 import { Popover } from "../ui/popover";
 import { pressAttributes } from "@repo/ui/web/press-name";
 import { LinkButton } from "@repo/ui/web/link-button";
-import { EmptyLine, ErrorCard } from "../ui/states";
+import { EmptyLine } from "@repo/ui/web/empty-line";
+import { ErrorCard } from "@repo/ui/web/error-card";
 import { FileFacts } from "./file-facts";
 import { FileSkeleton, ImageFile, PdfFile } from "./file-view";
 import { previewKind, previewLabel } from "@repo/hooks/preview-kind";
@@ -133,17 +134,18 @@ export function ResourceFile({
     body = <FileSkeleton />;
   } else if (!doc) {
     body = (
-      <EmptyLine
-        className="fr:px-pane-pad"
-        action={
-          <LinkButton
-            label={RESOURCES_WORDS.backToResources}
-            onClick={() => router.push(folderPath(null))}
-          />
-        }
-      >
-        {RESOURCES_WORDS.noSuchFile}
-      </EmptyLine>
+      <div className="fr:px-pane-pad">
+        <EmptyLine
+          line={RESOURCES_WORDS.noSuchFile}
+          action={
+            <LinkButton
+              label={RESOURCES_WORDS.backToResources}
+              onClick={() => router.push(folderPath(null))}
+            />
+          }
+          flush
+        />
+      </div>
     );
   } else {
     // Keyed by the file, so opening another (Back, Find, a link) starts its

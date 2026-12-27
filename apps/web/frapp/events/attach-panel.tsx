@@ -24,7 +24,7 @@ import { Field, SearchField, TextField } from "../ui/field";
 import { MENU_ITEM_CLASS, MENU_SEPARATOR_CLASS } from "../ui/menu";
 import { pressAttributes } from "@repo/ui/web/press-name";
 import { scrollWithin } from "../ui/scroll-within";
-import { EmptyLine } from "../ui/states";
+import { EmptyLine } from "@repo/ui/web/empty-line";
 import { Symbol } from "@repo/ui/web/symbol";
 import { AttachmentLead } from "./attachment-lead";
 import type { EventFile } from "./send-event-file";
@@ -154,7 +154,7 @@ export function AttachPanel({
           }}
         />
       ) : picker.kind === "problem" ? (
-        <EmptyLine>{picker.line}</EmptyLine>
+        <EmptyLine line={picker.line} />
       ) : (
         <>
           {lines.length > 0 ? (
@@ -179,7 +179,7 @@ export function AttachPanel({
               {records.map((one, index) => line(one, uploads.length + index))}
             </div>
           ) : null}
-          {picker.line ? <EmptyLine>{picker.line}</EmptyLine> : null}
+          {picker.line ? <EmptyLine line={picker.line} /> : null}
         </>
       )}
     </div>

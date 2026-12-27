@@ -37,7 +37,8 @@ import { LockedValue, ViewOnly } from "@repo/ui/web/locked";
 import { LockMark } from "@repo/ui/web/word-mark";
 import { Group, Row } from "../ui/row";
 import { SectionHeader } from "@repo/ui/web/section-header";
-import { EmptyLine, ErrorCard } from "../ui/states";
+import { EmptyLine } from "@repo/ui/web/empty-line";
+import { ErrorCard } from "@repo/ui/web/error-card";
 import { Switch } from "@repo/ui/web/switch";
 import { Symbol } from "@repo/ui/web/symbol";
 import { tellAs } from "../ui/toast";
@@ -266,9 +267,9 @@ function RoleChannels({
       />
       <Group>
         {wildcard ? (
-          <EmptyLine>{ROLE_CHANNELS_WORDS.everyChannel}</EmptyLine>
+          <EmptyLine line={ROLE_CHANNELS_WORDS.everyChannel} />
         ) : rows.length === 0 ? (
-          <EmptyLine>{channels.none}</EmptyLine>
+          <EmptyLine line={channels.none} />
         ) : (
           rows.map((row) => (
             <Row

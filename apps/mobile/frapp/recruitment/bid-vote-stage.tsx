@@ -34,7 +34,8 @@ import { useHeaderMarks } from "../ui/header-marks";
 import { HeaderMenu } from "../ui/header-menu";
 import type { MenuEntry } from "../ui/menu";
 import { pressTag } from "@repo/ui/phone/press-name";
-import { ErrorCard, Skeleton, SkeletonWords } from "../ui/states";
+import { ErrorCard } from "@repo/ui/phone/error-card";
+import { Skeleton, SkeletonWords } from "@repo/ui/phone/skeleton";
 import { Symbol, type SymbolName } from "@repo/ui/phone/symbol";
 import { useTopName } from "../ui/way-back";
 

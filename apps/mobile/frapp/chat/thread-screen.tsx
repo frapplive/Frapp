@@ -55,12 +55,13 @@ import { KeyboardAvoidingArea } from "@/lib/keyboard";
 import { useTapLeft, useTapTiming } from "@/lib/notifications/tap-timing";
 import { color, size, space, text } from "@repo/theme/phone";
 import { AskCardForms } from "../ask/ask-card-forms";
-import { EmptyPlace } from "../ui/empty-place";
+import { EmptyPlace } from "@repo/ui/phone/empty-place";
 import { CONVERSATION_QUIET_INK } from "../ui/on-wash";
 import { Button } from "@repo/ui/phone/button";
 import { TopPlace } from "../ui/top-name";
 import type { MenuEntry } from "../ui/menu";
-import { ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
+import { ErrorCard } from "@repo/ui/phone/error-card";
+import { Skeleton, SkeletonRow } from "@repo/ui/phone/skeleton";
 import { errorToast } from "../ui/toast";
 import {
   ChannelMissing,

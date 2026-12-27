@@ -50,8 +50,8 @@ const WITHOUT_REACH: { file: string; marker: string; why: string }[] = [
     why: "the back line's words, hidden from a screen reader; the back arrow beside it is an IconButton with the reach",
   },
   {
-    file: "empty-place.tsx",
-    marker: "Empty place picture",
+    file: "empty-place.web.tsx",
+    marker: "PICTURE_TRACK",
     why: "an empty place's picture, 82 tall or more and hidden from a screen reader; the button beside it does the same",
   },
   {

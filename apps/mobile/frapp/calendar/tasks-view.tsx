@@ -34,14 +34,14 @@ import { useTaskRowMenu } from "../tasks/task-menu";
 import { ConfirmStep } from "../tasks/task-sheets";
 import { space } from "@repo/theme/phone";
 import { TasksBars } from "./calendar-bars";
-import { EmptyPlace } from "../ui/empty-place";
+import { EmptyPlace } from "@repo/ui/phone/empty-place";
 import { Face } from "@repo/ui/phone/face";
 import { FaceStack } from "@repo/ui/phone/face-stack";
 import { useInFront } from "@repo/ui/phone/in-front";
 import { SectionHeader } from "@repo/ui/phone/section-header";
 import { LinkButton } from "@repo/ui/phone/link-button";
 import { ScrolledTo } from "../ui/scrolled-to";
-import { ErrorCard } from "../ui/states";
+import { ErrorCard } from "@repo/ui/phone/error-card";
 import { PressedTask, TaskFace, TaskStack } from "../ui/task-card";
 import { dismissToast, errorToast, tellNoticeAs, toast } from "../ui/toast";
 

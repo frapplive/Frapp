@@ -6,12 +6,14 @@ import { PROFILE_RECORDS_WORDS } from "@repo/hooks/profile-records";
 import { usePointWords } from "@repo/hooks/use-point-words";
 import { useChapterModules } from "../chat/chapter-modules";
 import { PointLines } from "../profile/point-lines";
-import { EmptyPlace } from "../ui/empty-place";
+import { EmptyPlace } from "@repo/ui/phone/empty-place";
 import { Header } from "../ui/header";
 import { Group } from "../ui/row";
 import { Screen } from "../ui/screen";
 import { SectionHeader } from "@repo/ui/phone/section-header";
-import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
+import { EmptyLine } from "@repo/ui/phone/empty-line";
+import { ErrorCard } from "@repo/ui/phone/error-card";
+import { Skeleton, SkeletonRow } from "@repo/ui/phone/skeleton";
 
 /**
  * Another member's points this semester, every line behind their number
