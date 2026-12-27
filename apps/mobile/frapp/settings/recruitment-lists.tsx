@@ -8,7 +8,6 @@ import {
   stagePlaces,
   stageRows,
   tagMenuEntries,
-  typedAdder,
   useStageRename,
   useTagEditing,
   type NameEditorProps,
@@ -59,7 +58,7 @@ const tell = tellAs("recruitment-lists: line");
 export function StagesScreen() {
   const { isOffline } = useConnection();
   const stages = useRecruitmentStages({ tell });
-  const edits = stageListEdits(stages.drafts, stages.change);
+  const edits = stageListEdits(stages.drafts, stages.change, tell);
   const { setRenaming, nameEditor } = useStageRename(edits.replace);
   const [adding, setAdding] = useState(false);
   const loaded = !stages.pipeline.isPending && !stages.pipeline.isError;
@@ -246,7 +245,7 @@ export function TagsScreen() {
                 maxLength={RUSH_TAG_LABEL_MAX}
                 disabled={isOffline}
                 ruled={false}
-                onAdd={typedAdder(tags.add)}
+                onAdd={tags.add}
               />
             ) : null}
           </Group>

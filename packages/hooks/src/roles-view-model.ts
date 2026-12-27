@@ -1,4 +1,8 @@
-import { roleHoldersValue, type RolesPageData } from "./roles-page";
+import {
+  ROLES_PAGE_WORDS,
+  roleHoldersValue,
+  type RolesPageData,
+} from "./roles-page";
 
 /*
  * Settings › Roles and permissions (3F5, #7447): the logic web's views
@@ -81,6 +85,8 @@ export function rolesViewState(
 
 /** A role's value on any row that lists it: its one holder, how many, or None. */
 export function roleRowValue(data: RolesPageData, roleId: string): string {
+  if (!data.memberCounts && data.membersQuery.isError)
+    return ROLES_PAGE_WORDS.unknown;
   return roleHoldersValue(
     data.memberCounts ? (data.memberCounts.get(roleId) ?? 0) : null,
     data.holders.get(roleId) ?? [],

@@ -190,6 +190,8 @@ export const RUSH_SETTINGS_COPY = {
   stages: {
     title: "Stages",
     newStage: "New stage",
+    /** A stage dropped past its kind: "Moves only among Met stages". */
+    among: (kind: string) => `Moves only among ${kind} stages`,
     goesAfter: "Goes after",
     hidden: "Hidden",
     show: (label: string) => `Show ${label} on the board`,

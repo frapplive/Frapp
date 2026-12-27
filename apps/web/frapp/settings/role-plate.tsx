@@ -6,7 +6,7 @@ import { ROLES_PAGE_WORDS, type RolesPageData } from "@repo/hooks/roles-page";
 import { type TieredRole } from "@repo/hooks/role-tiers";
 import { useRoleHolders, type RoleHolder } from "@repo/hooks/use-role-holders";
 import {
-  roleTierChoices,
+  type RoleTierChoices,
   type RoleView as RoleModel,
 } from "@repo/hooks/use-role-view";
 import {
@@ -82,8 +82,8 @@ export function RolePlate({
       <HeldBy data={data} role={role} writable={view.writable} />
       <PlateRow label={data.words.Singular}>
         <TierPicker
-          data={data}
-          role={role}
+          label={data.words.Singular}
+          choices={view.tierChoices}
           disabled={isOffline}
           locked={view.tierLocked}
           onPick={(tierId) => view.saveQuietly({ tier_id: tierId })}
@@ -154,6 +154,7 @@ function HeldBy({
             open={open}
             onOpenChange={setOpen}
             align="end"
+            focusPanel
             padded={false}
             label={ROLES_PAGE_WORDS.heldBy}
             trigger={
@@ -214,22 +215,22 @@ function HolderFace({ holder }: { holder: RoleHolder }) {
   );
 }
 
-/** The role's tier (`roleTierChoices`), or the only one it can be in. */
+/** The role's tier, or as a fact where it can't be another. */
 function TierPicker({
-  data,
-  role,
+  label,
+  choices,
   disabled,
   locked,
   onPick,
 }: {
-  data: RolesPageData;
-  role: TieredRole;
+  label: string;
+  choices: RoleTierChoices;
   disabled: boolean;
   locked: string | null;
   onPick: (tierId: string | null) => void;
 }) {
-  const { value, options, tierIdOf } = roleTierChoices(data, role);
-  if (locked || options.length < 2) {
+  const { value, options, tierIdOf } = choices;
+  if (locked) {
     return (
       <LockedValue why={locked}>
         {options.find((option) => option.value === value)?.label ??
@@ -240,7 +241,7 @@ function TierPicker({
   return (
     <Picker<string>
       align="end"
-      label={data.words.Singular}
+      label={label}
       value={value}
       options={options}
       disabled={disabled}

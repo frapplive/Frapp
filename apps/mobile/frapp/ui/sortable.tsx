@@ -5,7 +5,6 @@ import {
   useLayoutEffect,
   useMemo,
   useRef,
-  useState,
 } from "react";
 import {
   type AccessibilityActionEvent,
@@ -25,6 +24,7 @@ import Animated, {
   withTiming,
 } from "react-native-reanimated";
 import { settingTestId } from "@repo/hooks/settings-search";
+import { useAddLine } from "@repo/hooks/use-add-line";
 import { moreLabel, SORTABLE_WORDS } from "@repo/validation";
 import { pressHaptic, selectionHaptic } from "@/lib/haptics";
 import {
@@ -501,21 +501,8 @@ export function AddLine({
   /** Whether it was taken: a promise for one that waits on the save. */
   onAdd: (text: string) => boolean | Promise<boolean>;
 }) {
-  const [value, setValue] = useState("");
-  const [saving, setSaving] = useState(false);
+  const { value, setValue, submit } = useAddLine(onAdd);
   const accent = useAccent();
-  const submit = () => {
-    if (saving) return;
-    const done = (taken: boolean) => {
-      // What is typed while it saves is the next one.
-      if (taken) setValue((now) => (now === value ? "" : now));
-      setSaving(false);
-    };
-    const taken = onAdd(value);
-    if (typeof taken === "boolean") return done(taken);
-    setSaving(true);
-    void taken.then(done);
-  };
   return (
     <View
       testID={setting ? settingTestId(setting) : undefined}

@@ -1,6 +1,7 @@
 import { useMemo, useRef, useState } from "react";
 import { hsvToHex, type Hsv } from "@repo/color";
 import {
+  LOCKED_WORDS,
   ROLE_AREAS,
   ROLE_AREA_FIELDS,
   ROLE_COLOR_PICKER_COPY,
@@ -175,6 +176,7 @@ export function useRoleView(
     ask: () => setConfirming(true),
   });
 
+  const tierChoices = roleTierChoices(data, { ...role, ...shown });
   const pickRefusal = role.system_key
     ? null
     : selfAssignableRefusal({ ...shown, tier_id: tier?.id ?? null });
@@ -185,7 +187,8 @@ export function useRoleView(
     [SELF_ASSIGNABLE_TIERED_CODE]: ROLES_PAGE_WORDS.notPickable.tier(
       words.plural,
     ),
-    [SELF_ASSIGNABLE_PERMISSIONS_CODE]: ROLES_PAGE_WORDS.notPickable.permissions,
+    [SELF_ASSIGNABLE_PERMISSIONS_CODE]:
+      ROLES_PAGE_WORDS.notPickable.permissions,
     [SELF_ASSIGNABLE_LEAVES_OUT_CODE]: ROLES_PAGE_WORDS.notPickable.leavesOut,
   };
 
@@ -212,11 +215,22 @@ export function useRoleView(
     wildcard,
     editable,
     lockedReason,
-    /** Everyone keeps its name, and it and Actives keep their tier. */
+    /**
+     * Everyone keeps its name, and it and Actives keep their tier. A role
+     * with only one place to be says why.
+     */
     nameLocked: lockedReason ?? (everyone ? ROLES_PAGE_WORDS.builtIn : null),
     tierLocked:
       lockedReason ??
-      (everyone || isActiveRole(role) ? ROLES_PAGE_WORDS.builtIn : null),
+      (everyone || isActiveRole(role) ? ROLES_PAGE_WORDS.builtIn : null) ??
+      (tierChoices.options.length > 1
+        ? null
+        : shown.self_assignable
+          ? ROLES_PAGE_WORDS.nonChapterBusiness
+          : data.tiers.length === 0
+            ? ROLES_PAGE_WORDS.noTiers(words.plural)
+            : LOCKED_WORDS.why),
+    tierChoices,
     writable,
     /** Offline, or a pick being saved: Color holds. */
     colorHeld: isOffline || updateRole.isPending,
@@ -256,6 +270,9 @@ export function useRoleView(
 
 /** A role's page, as both apps draw it. */
 export type RoleView = ReturnType<typeof useRoleView>;
+
+/** The Tier picker's choices. */
+export type RoleTierChoices = ReturnType<typeof roleTierChoices>;
 
 /** The Tier picker's value for "outside the tiers". */
 const ROLE_TIER_OUTSIDE = "outside";

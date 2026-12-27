@@ -59,6 +59,8 @@ export const ROLES_PAGE_WORDS = {
   everyone: "Everyone",
   nonChapterBusiness: "Non-chapter business",
   noneYet: "None yet",
+  /** Who holds a role, when the members couldn't be read. */
+  unknown: "—",
   /** A role nobody holds, on its row. */
   nobody: "None",
   /** The fold under a long tier: "4 more". */
@@ -74,6 +76,8 @@ export const ROLES_PAGE_WORDS = {
   wildcardLocked: "Changes with Transfer presidency",
   /** The locks on what Frapp keeps as it is: the Everyone role's name. */
   builtIn: "Built-in role",
+  /** The lock on a role's tier where the chapter has none. */
+  noTiers: (tiers: string) => `No ${tiers} yet`,
   /** Why a role can't be Non-chapter business yet: the lock's word. */
   notPickable: {
     tier: (tiers: string) => `Outside the ${tiers} only`,

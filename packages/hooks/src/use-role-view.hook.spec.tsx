@@ -19,13 +19,16 @@ vi.mock("./role-menu-steps", () => ({
 }));
 vi.mock("./use-who-can", () => ({ useRolePermissionToggle: vi.fn() }));
 
+const TIERS = [{ id: "t1", name: "Chairs", position: 1, permissions: [] }];
+
 /** The role's page, from the row as `GET /v1/roles` sends it. */
 function view(
   extra: Record<string, unknown> = {},
   {
     canManage = true,
     isOffline = false,
-  }: { canManage?: boolean; isOffline?: boolean } = {},
+    tiers = TIERS,
+  }: { canManage?: boolean; isOffline?: boolean; tiers?: object[] } = {},
 ) {
   const failed = vi.fn();
   const [role] = normalizeTieredRoles([
@@ -33,7 +36,7 @@ function view(
   ]);
   const data = {
     roles: [role],
-    tiers: [],
+    tiers,
     canManage,
     reach: { wildcard: true, known: true, rank: 0, held: new Set(["*"]) },
     memberCounts: null,
@@ -167,6 +170,12 @@ describe("useRoleView's Non-chapter business", () => {
     );
   });
 
+  it("is locked while it is in a tier", () => {
+    expect(view({ tier_id: "t1" }).page.pickableLocked).toBe(
+      "Outside the tiers only",
+    );
+  });
+
   it("is offered to a role with nothing in the way, and turned off once on", () => {
     expect(view().page.pickableLocked).toBeNull();
     expect(view({ self_assignable: true }).page.pickableLocked).toBeNull();
@@ -183,6 +192,19 @@ describe("what a role page can't change", () => {
     const { page } = view({ system_key: "EVERYONE" });
     expect(page.nameLocked).toBe("Built-in role");
     expect(page.tierLocked).toBe("Built-in role");
+  });
+
+  it("keeps the tier of Actives, but not its name", () => {
+    const { page } = view({ system_key: "MEMBER" });
+    expect(page.nameLocked).toBeNull();
+    expect(page.tierLocked).toBe("Built-in role");
+  });
+
+  it("says why a role has only one place to be", () => {
+    expect(view({ self_assignable: true }).page.tierLocked).toBe(
+      "Non-chapter business",
+    );
+    expect(view({}, { tiers: [] }).page.tierLocked).toBe("No tiers yet");
   });
 
   it("locks neither on a role of the chapter's own", () => {

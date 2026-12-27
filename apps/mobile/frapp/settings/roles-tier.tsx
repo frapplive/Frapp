@@ -104,6 +104,7 @@ function TierBody({ data, tier }: { data: RolesPageData; tier: TierRow }) {
                 : undefined
             }
             value={String(tierRoles.length)}
+            unfolded={rolesOpen}
           />
           {rolesOpen
             ? tierRoles.map((role) => (

@@ -356,6 +356,17 @@ describe("the phone's Roles and permissions", () => {
     expect(lineNamed("Add a role to Chairs").props.value).toBe("Song Leader");
   });
 
+  it("makes one typed under Non-chapter business one members can pick", async () => {
+    await draw(<RolesPageScreen />);
+    await type("Add a role to Non-chapter business", "Intramural soccer");
+    expect(state.createRole).toHaveBeenCalledWith(
+      expect.objectContaining({
+        name: "Intramural soccer",
+        self_assignable: true,
+      }),
+    );
+  });
+
   it("types a tier", async () => {
     await draw(<RolesPageScreen />);
     await type("Add a tier", "Committees");
@@ -379,6 +390,15 @@ describe("the phone's Roles and permissions", () => {
         id: "t-chairs",
         body: { permissions: ["events:create", "roles:manage"] },
       });
+    });
+
+    it("unfolds its roles under the row, and says so", async () => {
+      await draw(<RolesPageScreen view="tier" item="t-chairs" />);
+      const row = () => named("Roles in this tier")[0]!;
+      expect(row().props.accessibilityState.expanded).toBe(false);
+      await press("Roles in this tier");
+      expect(row().props.accessibilityState.expanded).toBe(true);
+      expect(screenText(tree!)).toContain("Recruitment Chair");
     });
 
     it("says a failed save and snaps back", async () => {
@@ -572,6 +592,16 @@ describe("the phone's Roles and permissions", () => {
       await draw(<RolesPageScreen view="role" item="r-stew" />);
       expect(screenText(tree!)).toContain("Held by");
       expect(named("Held by")).toHaveLength(0);
+    });
+
+    it("says when who holds it couldn't be read, with a retry", async () => {
+      state.membersFailed = true;
+      await draw(<RolesPageScreen view="role" item="r-rec" />);
+      const said = screenText(tree!);
+      expect(said).toContain("—");
+      expect(said).toContain("Couldn't load members");
+      await press("Try again");
+      expect(state.refetch).toHaveBeenCalled();
     });
 
     it("takes the role from one holder at once, and says so (#7898)", async () => {

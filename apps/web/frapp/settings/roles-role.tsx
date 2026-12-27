@@ -36,7 +36,7 @@ import { Picker, type PickerOption } from "../ui/picker";
 import { LockMark, LockedValue, ViewOnly } from "../ui/locked";
 import { Group, Row } from "../ui/row";
 import { SectionHeader } from "../ui/section-header";
-import { EmptyLine } from "../ui/states";
+import { EmptyLine, ErrorCard } from "../ui/states";
 import { Switch } from "../ui/switch";
 import { S } from "../ui/symbol";
 import { tellAs } from "../ui/toast";
@@ -130,6 +130,13 @@ function RoleBody({
         menu={menuEntries(view.menu)}
       />
       <RolePlate data={data} role={role} view={view} isOffline={isOffline} />
+      {data.membersQuery.isError && !data.membersQuery.data ? (
+        <ErrorCard
+          title={ROLES_PAGE_WORDS.membersFailed}
+          error={data.membersQuery.error}
+          onRetry={() => void data.membersQuery.refetch()}
+        />
+      ) : null}
       {view.inclusions.length > 0 ? (
         <section className="fr:flex fr:flex-col fr:gap-1">
           <SectionHeader title={ROLE_INCLUSION_COPY.heading} />

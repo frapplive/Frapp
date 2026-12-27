@@ -182,6 +182,7 @@ export * from "./unsaved-guard";
 export * from "./use-act";
 export * from "./use-activity";
 export * from "./use-activity-links";
+export * from "./use-add-line";
 export * from "./use-agenda-suggestions";
 export * from "./use-ai";
 export * from "./use-ai-report";

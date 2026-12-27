@@ -28,6 +28,8 @@ let added = 0;
 export function stageListEdits(
   drafts: readonly StageDraft[],
   change: (next: StageDraft[]) => void,
+  /** Says why a stage dropped past its kind came back. */
+  stopped: (line: string) => void,
 ) {
   return {
     /** Changes one stage: its name, or whether the board shows it. */
@@ -51,6 +53,9 @@ export function stageListEdits(
         first < 0 ? from : Math.min(Math.max(to, first), first + own.length);
       rows.splice(at, 0, row);
       if (at !== from) change(rows);
+      if (at !== to) {
+        stopped(WORDS.stages.among(RUSH_STAGE_CATEGORY_LABELS[row.category]));
+      }
       return SORTABLE_WORDS.movedTo(row.label, at + 1, rows.length);
     },
     /** Adds a stage after the ones of a kind. */
@@ -75,7 +80,9 @@ const inBoardOrder = (drafts: readonly StageDraft[]) =>
 
 /**
  * The stages' rows, in the board's order. A stage moves among the ones of its
- * kind, so one that is alone in its kind has no grip.
+ * kind, so one that is alone in its kind has no grip. One that goes by a
+ * name of its own says its kind under it: a stage never changes kind, and
+ * the list's refusals name one.
  *
  * Its Rename is a button beside its Show switch, drawn by each app, not a
  * one-item menu (#7900).
@@ -93,7 +100,10 @@ export function stageRows(drafts: readonly StageDraft[]) {
         label: draft.label,
         title: draft.label,
         strong: true,
-        meta: draft.hidden ? WORDS.stages.hidden : undefined,
+        meta:
+          [stageKind(draft), draft.hidden ? WORDS.stages.hidden : null]
+            .filter(Boolean)
+            .join(" · ") || undefined,
         quiet: draft.hidden,
         fixed: !up && !down,
         steps: { up, down },
@@ -102,14 +112,22 @@ export function stageRows(drafts: readonly StageDraft[]) {
   });
 }
 
-/** The stage a new one can go after: the last of each kind. */
+/** A stage's kind, where its own name isn't already it. */
+const stageKind = ({ label, category }: StageDraft): string | undefined => {
+  const kind = RUSH_STAGE_CATEGORY_LABELS[category];
+  return label.trim().toLowerCase() === kind.toLowerCase() ? undefined : kind;
+};
+
+/** The stage a new one can go after: the last of each kind, and its kind. */
 export function stagePlaces(drafts: readonly StageDraft[]) {
-  return RUSH_STAGE_CATEGORIES.map((value) => ({
-    value,
-    label:
-      drafts.filter(({ category }) => category === value).at(-1)?.label ??
-      RUSH_STAGE_CATEGORY_LABELS[value],
-  }));
+  return RUSH_STAGE_CATEGORIES.map((value) => {
+    const last = drafts.filter(({ category }) => category === value).at(-1);
+    return {
+      value,
+      label: last?.label ?? RUSH_STAGE_CATEGORY_LABELS[value],
+      detail: last && stageKind(last),
+    };
+  });
 }
 
 /** Where a new stage starts: with the ones the chapter has met. */
@@ -148,18 +166,6 @@ export function tagMenuEntries<Icon>(
       onSelect: () => onDelete(tag),
     },
   ];
-}
-
-/**
- * An add line's handler (a tag, a QR code's label): false when nothing was
- * typed, else adds it and clears the line; a refusal is said by `add`.
- */
-export function typedAdder(add: (typed: string) => Promise<unknown>) {
-  return (typed: string): boolean => {
-    if (!typed.trim()) return false;
-    void add(typed);
-    return true;
-  };
 }
 
 /** The dialog (web) or sheet (phone) a stage's or a tag's new name is typed in. */

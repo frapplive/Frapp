@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -434,16 +434,30 @@ describe("Settings › Chapter › Recruitment", () => {
         .map((row) => row.textContent),
     ).toEqual([
       "New",
-      "Reached out",
+      "Reached outContacted",
       "Met",
-      "Coffee",
+      "CoffeeMet",
       "Engaged",
       "Bid ready",
       "Closed",
-      "OldHidden",
+      "OldClosed · Hidden",
     ]);
     // Met and Coffee are one kind, Closed and Old another.
     expect(list.querySelectorAll("[data-sortable-grip]")).toHaveLength(4);
+  });
+
+  it("moves a stage by its grip's arrows, among the ones of its kind only", async () => {
+    render(<RecruitmentPage view="stages" />);
+    const grip = screen.getByRole("button", { name: /^Reorder Coffee/ });
+    act(() => grip.focus());
+    // Engaged is another kind: the caret stays on Coffee's grip.
+    await userEvent.keyboard("{ArrowDown}");
+    expect(grip).toHaveFocus();
+    expect(state.stagesSave).not.toHaveBeenCalled();
+    await userEvent.keyboard("{ArrowUp}");
+    const sent = state.stagesSave.mock.calls[0]![0] as { label: string }[];
+    const labels = sent.map((row) => row.label);
+    expect(labels.indexOf("Coffee")).toBe(labels.indexOf("Met") - 1);
   });
 
   it("adds a stage after the one picked, once it has a name", async () => {
@@ -480,6 +494,7 @@ describe("Settings › Chapter › Recruitment", () => {
         line: expect.stringContaining("Couldn't add athlete"),
       }),
     );
+    expect(screen.getByLabelText("Add a tag")).toHaveValue("athlete");
   });
 
   it("reads the tags under View only to a role that can't change them", () => {

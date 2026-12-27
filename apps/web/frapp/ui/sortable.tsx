@@ -6,12 +6,12 @@ import {
   useId,
   useRef,
   useState,
-  type FormEvent,
   type KeyboardEvent,
   type ReactNode,
   type RefObject,
 } from "react";
 import { settingMark } from "@repo/hooks/settings-search";
+import { useAddLine } from "@repo/hooks/use-add-line";
 import { moreLabel } from "@repo/validation";
 import { cn } from "./cn";
 import { FOCUS_CLASS, REACH_CLASS } from "./focus";
@@ -60,6 +60,11 @@ export interface SortableRow {
   trailing?: ReactNode;
   /** Stays where it is, with no grip, among rows that move. */
   fixed?: boolean;
+  /**
+   * The one-place moves its arrow keys make, for a list whose rows move only
+   * among some of the others; without it, all but past the ends.
+   */
+  steps?: { up: boolean; down: boolean };
   /** Ctrl/⌘ `]` on its grip; left out where it can't be nested. Answers what to say. */
   onIndent?: () => string | null;
   /** Ctrl/⌘ `[` on its grip. Answers what to say. */
@@ -132,9 +137,17 @@ export function Sortable({
     fallback: (event: KeyboardEvent<HTMLElement>) => void,
   ) {
     if (waiting) return;
-    if ((event.key === "ArrowUp" || event.key === "ArrowDown") && onStep) {
+    const way =
+      event.key === "ArrowUp"
+        ? "up"
+        : event.key === "ArrowDown"
+          ? "down"
+          : null;
+    // Nowhere to go: the caret stays on this row's grip.
+    if (way && row.steps && !row.steps[way]) return event.preventDefault();
+    if (way && onStep) {
       event.preventDefault();
-      const words = onStep(index, event.key === "ArrowUp" ? "up" : "down");
+      const words = onStep(index, way);
       if (words) setSaid(words);
       refocus(row.key);
       return;
@@ -359,25 +372,14 @@ export function AddLine({
   onAdd: (text: string) => boolean | Promise<boolean>;
 }) {
   const id = useId();
-  const [value, setValue] = useState("");
-  const [saving, setSaving] = useState(false);
-  function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (saving) return;
-    const done = (taken: boolean) => {
-      // What is typed while it saves is the next one.
-      if (taken) setValue((now) => (now === value ? "" : now));
-      setSaving(false);
-    };
-    const taken = onAdd(value);
-    if (typeof taken === "boolean") return done(taken);
-    setSaving(true);
-    void taken.then(done);
-  }
+  const { value, setValue, submit } = useAddLine(onAdd);
   return (
     <form
       {...(setting ? settingMark(setting) : null)}
-      onSubmit={submit}
+      onSubmit={(event) => {
+        event.preventDefault();
+        submit();
+      }}
       className={cn(
         "fr:flex fr:min-h-row fr:items-center fr:gap-3 fr:border-t fr:border-line fr:pr-control-inset fr:first:border-t-0",
         gripSpace ? "fr:pl-8" : "fr:pl-control-inset",

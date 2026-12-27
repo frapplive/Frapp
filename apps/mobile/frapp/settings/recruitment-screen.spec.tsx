@@ -639,6 +639,7 @@ describe("the phone's Chapter › Recruitment", () => {
         line: expect.stringContaining("Couldn't add athlete"),
       }),
     );
+    expect(named("Add a tag", "onSubmitEditing").props.value).toBe("athlete");
   });
 
   it("reads the tags to a role that can't change them", async () => {

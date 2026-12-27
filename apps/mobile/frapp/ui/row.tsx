@@ -200,6 +200,11 @@ type RowProps = {
    */
   value?: string;
   /**
+   * The row unfolds more under it instead of opening a page, and whether it
+   * has: its arrow points down while it is.
+   */
+  unfolded?: boolean;
+  /**
    * Controls or a line of their own under the words, on the words' edge: a
    * vote's answers (#7674). The lead and the trailing thing then stand at the
    * row's top. Only for a row that opens nothing and has no menu.
@@ -312,6 +317,7 @@ function RowView({
   wrap = false,
   trailing,
   value,
+  unfolded,
   under,
   size: step = "large",
   emphasis = "normal",
@@ -401,10 +407,15 @@ function RowView({
       ) : null}
     </>
   );
+  // A name beside a value takes the width it needs. A second line under it
+  // may run to any length, so there the value takes its own width instead.
+  const nameFirst = valued && !metaLine && !detail;
   const words = (
     <>
       {leading}
-      <View style={[styles.words, valued && styles.wordsValued]}>{lines}</View>
+      <View style={[styles.words, nameFirst && styles.wordsValued]}>
+        {lines}
+      </View>
     </>
   );
   const box = useRef<View>(null);
@@ -430,7 +441,11 @@ function RowView({
               {value}
             </Text>
             {onOpen ? (
-              <Symbol name="open" size="small" tint={color.textFaint} />
+              <Symbol
+                name={unfolded ? "expand" : "open"}
+                size="small"
+                tint={color.textFaint}
+              />
             ) : null}
           </>
         ) : null}
@@ -499,10 +514,12 @@ function RowView({
           accessibilityRole={radio ? "radio" : "button"}
           accessibilityLabel={named}
           accessibilityState={
-            radio ? { checked: current } : { selected: current || undefined }
+            radio
+              ? { checked: current }
+              : { selected: current || undefined, expanded: unfolded }
           }
           {...withSpoken(thing.actions, spokenActions)}
-          style={[styles.main, valued && styles.mainValued]}
+          style={[styles.main, nameFirst && styles.mainValued]}
           {...press}
         >
           {words}
@@ -521,7 +538,7 @@ function RowView({
                 ? { selected: true }
                 : undefined
           }
-          style={[styles.main, valued && styles.mainValued]}
+          style={[styles.main, nameFirst && styles.mainValued]}
         >
           {words}
         </View>
@@ -533,13 +550,23 @@ function RowView({
           <Pressable
             {...pressTag(recorded)}
             accessible={false}
-            style={[styles.trailing, valued && styles.trailingValued]}
+            style={[
+              styles.trailing,
+              valued &&
+                (nameFirst ? styles.trailingValued : styles.trailingBeside),
+            ]}
             {...press}
           >
             <View style={styles.trailingLine}>{end}</View>
           </Pressable>
         ) : (
-          <View style={[styles.trailing, valued && styles.trailingValued]}>
+          <View
+            style={[
+              styles.trailing,
+              valued &&
+                (nameFirst ? styles.trailingValued : styles.trailingBeside),
+            ]}
+          >
             <View style={styles.trailingLine}>{end}</View>
           </View>
         )
@@ -768,6 +795,7 @@ const styles = StyleSheet.create({
   // name's basis at 0 on the phone whatever `flexBasis` says.)
   mainValued: { flexGrow: 0, flexShrink: 1, flexBasis: "auto" },
   wordsValued: { flexBasis: "auto" },
+  trailingBeside: { maxWidth: "50%" },
   trailingValued: {
     flexGrow: 1,
     flexShrink: 0,

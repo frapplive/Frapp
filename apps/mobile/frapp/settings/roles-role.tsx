@@ -21,10 +21,7 @@ import {
   useRoleOwnSwitches,
   useRoleView,
 } from "@repo/hooks/use-role-view";
-import {
-  ROLE_INCLUSION_COPY,
-  ROLE_PREVIEW_WORDS,
-} from "@repo/validation";
+import { ROLE_INCLUSION_COPY, ROLE_PREVIEW_WORDS } from "@repo/validation";
 import { rolePreviewStore } from "@/lib/role-preview-store";
 import { HOME_PATH, settingsPageRoute } from "../shell/places";
 import { color, size } from "@repo/theme/phone";
@@ -36,7 +33,7 @@ import { useAccent } from "../ui/provider";
 import { Group, Row } from "../ui/row";
 import { Screen } from "../ui/screen";
 import { SectionHeader } from "../ui/section-header";
-import { EmptyLine } from "../ui/states";
+import { EmptyLine, ErrorCard } from "../ui/states";
 import { Switch } from "../ui/switch";
 import { Symbol } from "../ui/symbol";
 import { tellAs } from "../ui/toast";
@@ -87,12 +84,14 @@ function RoleBody({ data, role }: { data: RolesPageData; role: TieredRole }) {
       header={<Header title={role.name} more={menuEntries(view.menu)} />}
     >
       <View style={rolesStyles.groups}>
-        <RolePlate
-          data={data}
-          role={role}
-          view={view}
-          isOffline={isOffline}
-        />
+        <RolePlate data={data} role={role} view={view} isOffline={isOffline} />
+        {data.membersQuery.isError && !data.membersQuery.data ? (
+          <ErrorCard
+            title={ROLES_PAGE_WORDS.membersFailed}
+            error={data.membersQuery.error}
+            onRetry={() => void data.membersQuery.refetch()}
+          />
+        ) : null}
         {view.inclusions.length > 0 ? (
           <View>
             <SectionHeader title={ROLE_INCLUSION_COPY.heading} />

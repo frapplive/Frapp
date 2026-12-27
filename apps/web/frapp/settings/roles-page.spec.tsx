@@ -351,6 +351,20 @@ describe("Roles and permissions", () => {
       expect(state.createRole).not.toHaveBeenCalled();
     });
 
+    it("makes one typed under Non-chapter business one members can pick", async () => {
+      render(<RolesPage context={context()} />);
+      await userEvent.type(
+        line("Add a role to Non-chapter business"),
+        "Intramural soccer{Enter}",
+      );
+      expect(state.createRole).toHaveBeenCalledWith(
+        expect.objectContaining({
+          name: "Intramural soccer",
+          self_assignable: true,
+        }),
+      );
+    });
+
     it("types a tier", async () => {
       render(<RolesPage context={context()} />);
       await userEvent.type(line("Add a tier"), "Committees{Enter}");
@@ -595,6 +609,8 @@ describe("Roles and permissions", () => {
       });
       render(<RolesPage context={context()} view="role" item="r-rec" />);
       await userEvent.click(screen.getByRole("button", { name: "Held by, 2" }));
+      // Enter again mustn't take it from the first of them.
+      expect(screen.getByRole("dialog", { name: "Held by" })).toHaveFocus();
       await userEvent.click(
         screen.getByRole("button", {
           name: "Remove Jordan Lee from Recruitment Chair",
@@ -612,6 +628,15 @@ describe("Roles and permissions", () => {
           line: "Jordan Lee no longer holds Recruitment Chair",
         }),
       );
+    });
+
+    it("says when who holds it couldn't be read, with a retry", async () => {
+      state.membersFailed = true;
+      render(<RolesPage context={context()} view="role" item="r-rec" />);
+      expect(screen.getByText("—")).toBeInTheDocument();
+      expect(screen.getByText("Couldn't load members")).toBeInTheDocument();
+      await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+      expect(state.refetch).toHaveBeenCalled();
     });
 
     it("offers no Remove to a viewer who can't manage roles", async () => {

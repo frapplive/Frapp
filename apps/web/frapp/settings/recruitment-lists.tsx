@@ -8,7 +8,6 @@ import {
   stagePlaces,
   stageRows,
   tagMenuEntries,
-  typedAdder,
   useStageRename,
   useTagEditing,
   type NameEditorProps,
@@ -73,7 +72,7 @@ function Loading() {
 export function StagesView() {
   const { isOffline } = useNetwork();
   const stages = useRecruitmentStages({ tell });
-  const edits = stageListEdits(stages.drafts, stages.change);
+  const edits = stageListEdits(stages.drafts, stages.change, tell);
   const { setRenaming, nameEditor } = useStageRename(edits.replace);
   const [adding, setAdding] = useState(false);
   if (stages.pipeline.isPending) return <Loading />;
@@ -254,7 +253,7 @@ export function TagsView() {
             placeholder={WORDS.tags.add}
             maxLength={RUSH_TAG_LABEL_MAX}
             disabled={isOffline}
-            onAdd={typedAdder(tags.add)}
+            onAdd={tags.add}
           />
         ) : null}
       </Group>
