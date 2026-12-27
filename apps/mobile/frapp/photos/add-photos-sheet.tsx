@@ -20,7 +20,7 @@ import {
 import { offerCameraSettings } from "@/lib/camera-settings";
 import type { PickedImage } from "@/lib/chat/attachment-upload";
 import { useConnection } from "@/lib/connection/use-connection";
-import { selectionHaptic, successHaptic } from "@/lib/haptics";
+import { selectionHaptic, successHaptic } from "@repo/ui/phone/haptics";
 import {
   addRoom,
   pickAlbumPhotos,

@@ -40,7 +40,7 @@ import { LinkButton } from "../ui/section-header";
 import { Picker, type PickerOption } from "../ui/picker";
 import { Symbol } from "@repo/ui/web/symbol";
 import { cn } from "../ui/cn";
-import { FOCUS_CLASS, REACH_CLASS } from "../ui/focus";
+import { FOCUS_CLASS, REACH_CLASS } from "@repo/ui/web/focus";
 import { errorToast, toast } from "../ui/toast";
 import { useLeaveWarning } from "../ui/unsaved-guard";
 import { StatusRow } from "../minutes/recorder-parts";

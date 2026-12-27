@@ -2,9 +2,9 @@
 
 import { composerAnatomy } from "@repo/theme/tokens";
 import { cn } from "./cn";
-import { FOCUS_CLASS, REACH_CLASS } from "./focus";
-import { HoverWord } from "./hover-word";
-import { pressAttributes } from "./press-name";
+import { FOCUS_CLASS, REACH_CLASS } from "@repo/ui/web/focus";
+import { HoverWord } from "@repo/ui/web/hover-word";
+import { pressAttributes } from "@repo/ui/web/press-name";
 import { useGreyedReason } from "./use-greyed-reason";
 import { Symbol } from "@repo/ui/web/symbol";
 
@@ -32,7 +32,7 @@ export function SendButton({
   onClick,
 }: {
   label: string;
-  /** Its recorded name when its words are built at runtime (`press-name.ts`). */
+  /** Its recorded name when its words are built at runtime (`press-name`). */
   track?: string;
   blocked: boolean;
   /**

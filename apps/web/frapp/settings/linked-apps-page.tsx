@@ -25,7 +25,7 @@ import { MoreMenu, type MenuEntry } from "../ui/menu";
 import { Group, Row } from "../ui/row";
 import { SectionHeader } from "../ui/section-header";
 import { Skeleton, SkeletonRow } from "../ui/states";
-import { StatusSymbol } from "../ui/status-symbol";
+import { StatusSymbol } from "@repo/ui/web/word-mark";
 import { Symbol } from "@repo/ui/web/symbol";
 import {
   useCalendarLinkRow,

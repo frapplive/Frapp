@@ -3,7 +3,7 @@
 import { ASK_POST_COPY, type AskPostedAnswer } from "@repo/validation";
 import type { ChatMessage } from "@repo/chat-core/types";
 import { AskPostedBody } from "../ask/ask-posted-body";
-import { EmojiText } from "../ui/emoji";
+import { EmojiText } from "@repo/ui/web/emoji";
 import type { RowKit } from "./row-kit";
 
 /**

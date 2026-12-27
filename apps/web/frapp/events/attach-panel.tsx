@@ -22,7 +22,7 @@ import { Button } from "../ui/button";
 import { cn } from "../ui/cn";
 import { Field, SearchField, TextField } from "../ui/field";
 import { MENU_ITEM_CLASS, MENU_SEPARATOR_CLASS } from "../ui/menu";
-import { pressAttributes } from "../ui/press-name";
+import { pressAttributes } from "@repo/ui/web/press-name";
 import { scrollWithin } from "../ui/scroll-within";
 import { EmptyLine } from "../ui/states";
 import { Symbol } from "@repo/ui/web/symbol";

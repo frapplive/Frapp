@@ -33,7 +33,7 @@ export const UPDATE_REQUIRED_COPY = {
  *
  * It wraps the app rather than being a route, for two reasons. A route can be
  * left by a deep link or a push tap, and this must not be leavable. And
- * everything that floats (the new tree's layer, `frapp/ui/layer.tsx`) is
+ * everything that floats (the new tree's layer, `@repo/ui/phone/layer`) is
  * drawn inside what it wraps, so no open sheet or menu can paint over it.
  * While it blocks, the app underneath stays mounted (so push and auth keep
  * their state) but takes no touches and is hidden from screen readers.

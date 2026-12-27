@@ -7,7 +7,7 @@ import {
   type FilterRow,
 } from "@repo/hooks/filter-rows";
 import { FILTER_CHIP_WORDS } from "@repo/validation";
-import { Chip } from "./chip";
+import { Chip } from "@repo/ui/web/chip";
 import { Field } from "./field";
 import { Picker } from "./picker";
 import { LinkButton } from "./section-header";
@@ -102,19 +102,12 @@ export function ActiveFilterChips({
         const value = filterValueLabel(filter);
         return (
           <Chip
+            about={filter.chip ? undefined : filter.label}
+            label={filter.chip ?? value}
             key={filter.key}
             onRemove={() => filter.onChange(filter.anyValue)}
             removeLabel={FILTER_CHIP_WORDS.remove(filter.label, value)}
-          >
-            {filter.chip ?? (
-              <>
-                <span className="fr:font-regular fr:text-text-muted">
-                  {filter.label}
-                </span>
-                {value}
-              </>
-            )}
-          </Chip>
+          />
         );
       })}
       {on.length > 1 ? (

@@ -59,7 +59,7 @@ import { Picker } from "../ui/picker";
 import { Group, Row } from "../ui/row";
 import { Screen } from "../ui/screen";
 import { LinkButton } from "../ui/section-header";
-import { Switch } from "../ui/switch";
+import { Switch } from "@repo/ui/phone/switch";
 import { toast } from "../ui/toast";
 import { DraftRestored, useUnsavedGuard } from "../ui/unsaved-guard";
 import { usePlusCreateContext } from "./plus-create-context";

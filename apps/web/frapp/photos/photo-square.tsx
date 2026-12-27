@@ -5,7 +5,7 @@ import type { CoverFocus } from "@repo/hooks";
 import { coverPosition } from "@repo/hooks/album-look";
 import { blurStyle, smallCopyStyle, usePhotoSource } from "@/lib/photo-image";
 import { cn } from "../ui/cn";
-import { FOCUS_CLASS } from "../ui/focus";
+import { FOCUS_CLASS } from "@repo/ui/web/focus";
 import { Symbol } from "@repo/ui/web/symbol";
 
 /** What is drawn of a stored photo: its URLs and its ThumbHash. */

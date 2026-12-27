@@ -3,7 +3,7 @@ import type { ChatDensity } from "@repo/chat-core/density";
 import { formatTimeOfDay, formatTimestampFull } from "@repo/formatting";
 import { replyAnatomy, size, space } from "@repo/theme/tokens";
 import { cn } from "../ui/cn";
-import { HoverWord } from "../ui/hover-word";
+import { HoverWord } from "@repo/ui/web/hover-word";
 import { MessageBody } from "./message-body";
 import { MessageCard } from "./message-card";
 import { ReplyLine } from "./reply-quote";

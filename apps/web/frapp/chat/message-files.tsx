@@ -8,7 +8,7 @@ import { useMessageAttachments, type MessageAttachment } from "@repo/hooks";
 import { size } from "@repo/theme/tokens";
 import { MESSAGE_WORDS } from "@repo/validation";
 import { cn } from "../ui/cn";
-import { FOCUS_CLASS } from "../ui/focus";
+import { FOCUS_CLASS } from "@repo/ui/web/focus";
 import { PlayMark } from "../ui/play-mark";
 import { VideoLength } from "../ui/video-length";
 import { Symbol } from "@repo/ui/web/symbol";

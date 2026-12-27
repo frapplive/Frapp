@@ -57,9 +57,9 @@ import { AskTaskPane } from "../tasks/task-form";
 import { calendarPostingPath, taskPagePath } from "../tasks/task-paths";
 import { AnswerPills } from "../ui/answer-pills";
 import { Button } from "../ui/button";
-import { Chip } from "../ui/chip";
+import { Chip } from "@repo/ui/web/chip";
 import { cn } from "../ui/cn";
-import { EmojiText } from "../ui/emoji";
+import { EmojiText } from "@repo/ui/web/emoji";
 import { Face } from "../ui/face";
 import { useFailureToast } from "../ui/failure-toast";
 import { Field, TextField } from "../ui/field";
@@ -499,6 +499,7 @@ function PointsCard({ nameOf, ...state }: AskCardState) {
           const name = nameOf(userId);
           return (
             <Chip
+              label={name}
               key={userId}
               lead={
                 <Face
@@ -511,9 +512,7 @@ function PointsCard({ nameOf, ...state }: AskCardState) {
               fixed={card.busy}
               onRemove={card.busy ? undefined : () => view.remove(userId)}
               removeLabel={`${ACT_COPY.remove_member} ${name}`}
-            >
-              {name}
-            </Chip>
+            />
           );
         })}
         {addable.length > 0 ? (

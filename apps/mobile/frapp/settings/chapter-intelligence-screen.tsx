@@ -10,7 +10,7 @@ import { Header } from "../ui/header";
 import { Group, Row, GroupNote } from "../ui/row";
 import { Screen } from "../ui/screen";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
-import { Switch } from "../ui/switch";
+import { Switch } from "@repo/ui/phone/switch";
 import { tellAs } from "../ui/toast";
 import { SETTINGS_LIST_TITLES } from "./settings-list";
 

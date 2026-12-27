@@ -24,7 +24,7 @@ import { useFailureToast } from "../ui/failure-toast";
 import { TextArea } from "../ui/field";
 import { Group, Row } from "../ui/row";
 import { SectionHeader } from "../ui/section-header";
-import { StatusSymbol } from "../ui/status-symbol";
+import { StatusSymbol } from "@repo/ui/phone/word-mark";
 import { Sheet } from "../ui/sheet";
 import { tellAs } from "../ui/toast";
 import { DraftRestored } from "../ui/unsaved-guard";

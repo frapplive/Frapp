@@ -19,7 +19,7 @@ import { rosterQueryKey } from "@repo/hooks/use-members";
 import { setRecorder } from "@repo/observability/identified-posthog";
 import { memberFallbackLabel, UNKNOWN_MEMBER_LABEL } from "@repo/validation";
 import { recordRows } from "@repo/observability/testing/recorded-rows";
-import { Layer } from "../ui/layer";
+import { Layer } from "@repo/ui/phone/layer";
 import { FrappUi } from "../ui/provider";
 import {
   useConversationChecks,

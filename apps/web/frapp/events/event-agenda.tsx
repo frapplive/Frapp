@@ -22,7 +22,7 @@ import { EVENT_AGENDA_ITEM_MAX, frappLinkWebHref } from "@repo/validation";
 import { usePaidWriteHold } from "../chat/chapter-modules";
 import { Button } from "../ui/button";
 import { Checkbox } from "../ui/checkbox";
-import { Chip } from "../ui/chip";
+import { Chip } from "@repo/ui/web/chip";
 import { IconButton } from "../ui/icon-button";
 import type { MenuEntry } from "../ui/menu";
 import { LinkButton, SectionHeader } from "../ui/section-header";
@@ -217,7 +217,7 @@ function agendaRow(agenda: EventAgenda, row: AgendaRowView): SortableRow {
   );
   let title: ReactNode = item.text;
   if (item.tabled) {
-    lead = <Chip>{AGENDA_WORDS.tabled}</Chip>;
+    lead = <Chip label={AGENDA_WORDS.tabled} />;
   } else if (agenda.checking) {
     lead = undefined;
     title = (

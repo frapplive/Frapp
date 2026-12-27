@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import { MEMBERS_PAGE_WORDS } from "@repo/hooks";
 import { useNetwork } from "@/lib/providers/network-provider";
 import { cn } from "../ui/cn";
-import { FOCUS_CLASS } from "../ui/focus";
+import { FOCUS_CLASS } from "@repo/ui/web/focus";
 import { LinkButton } from "../ui/section-header";
 import { Symbol } from "@repo/ui/web/symbol";
 import { errorToast } from "../ui/toast";

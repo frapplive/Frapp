@@ -9,7 +9,7 @@ import {
 } from "@repo/hooks";
 import { frappLinkWebHref } from "@repo/validation";
 import { cn } from "../ui/cn";
-import { FOCUS_CLASS } from "../ui/focus";
+import { FOCUS_CLASS } from "@repo/ui/web/focus";
 import { useOpaqueFill } from "./on-accent";
 import { Symbol } from "@repo/ui/web/symbol";
 

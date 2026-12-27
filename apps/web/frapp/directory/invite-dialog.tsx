@@ -15,7 +15,7 @@ import {
 import { mintJoinUrl, splitAddresses } from "@repo/validation";
 import { Button } from "../ui/button";
 import { Radio } from "../ui/checkbox";
-import { Chip } from "../ui/chip";
+import { Chip } from "@repo/ui/web/chip";
 import { ChipField } from "../ui/chip-field";
 import { useCopying } from "../ui/copy";
 import { CopyWordsButton } from "../ui/copy-button";
@@ -173,13 +173,12 @@ export function InviteDialog({
             <ChipField inputRef={address}>
               {draft.emails.map((email) => (
                 <Chip
+                  label={email}
                   key={email}
                   wrong={draft.wrong(email)}
                   onRemove={() => draft.remove(email)}
                   removeLabel={WORDS.removeAddress(email)}
-                >
-                  {email}
-                </Chip>
+                />
               ))}
               <input
                 ref={address}

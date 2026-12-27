@@ -54,7 +54,7 @@ const TOKENS_TS = "packages/theme/src/tokens.ts";
 const FRAPP_CSS = "packages/theme/src/frapp.css";
 const BRAND = "spec/ui/brand-identity.md";
 const COMPONENTS_DOC = "spec/ui/design-system/frapp-ui.md";
-const UI_DIRS = ["apps/web/frapp/ui", "apps/mobile/frapp/ui"];
+const UI_DIRS = ["packages/ui/src", "apps/web/frapp/ui", "apps/mobile/frapp/ui"];
 const TITLE = "Frapp design system";
 const NAME = "Frapp";
 
@@ -1017,7 +1017,7 @@ const pascal = (file) =>
     .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
     .join("");
 
-/** Component files by name, from the two `frapp/ui/` folders that exist. */
+/** Component files by name, from the shared folder and the two `frapp/ui/` ones that exist. */
 function readCode() {
   const byName = new Map();
   for (const dir of UI_DIRS) {

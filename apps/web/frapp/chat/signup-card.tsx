@@ -35,9 +35,9 @@ import {
 import { ChatCard } from "@repo/ui/web/chat-card";
 import { Button } from "../ui/button";
 import { cn } from "../ui/cn";
-import { EmojiText } from "../ui/emoji";
+import { EmojiText } from "@repo/ui/web/emoji";
 import { TextField } from "../ui/field";
-import { FOCUS_CLASS } from "../ui/focus";
+import { FOCUS_CLASS } from "@repo/ui/web/focus";
 import { Menu } from "../ui/menu";
 import { LinkButton } from "../ui/section-header";
 import { CardLine, CardTitle, CardType } from "../ui/message-card";

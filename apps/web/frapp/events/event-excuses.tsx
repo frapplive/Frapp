@@ -25,7 +25,7 @@ import { Face } from "../ui/face";
 import { useFailureToast } from "../ui/failure-toast";
 import { Field, TextArea } from "../ui/field";
 import { Group, Row } from "../ui/row";
-import { StatusSymbol } from "../ui/status-symbol";
+import { StatusSymbol } from "@repo/ui/web/word-mark";
 import { SectionHeader } from "../ui/section-header";
 import { tellAs } from "../ui/toast";
 import { DraftRestored } from "../ui/unsaved-guard";

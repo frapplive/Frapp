@@ -12,12 +12,12 @@ import { type as typeRole } from "@repo/theme/tokens";
 import type { PictureName } from "@repo/theme/pictures";
 import { color, opacity, size, space, text } from "@repo/theme/phone";
 import { Picture } from "@repo/ui/phone/drawing";
-import { emojiText } from "./emoji";
+import { emojiText } from "@repo/ui/phone/emoji";
 import { useHeaderMarks } from "./header-marks";
 import { HeaderMenu } from "./header-menu";
 import type { MenuEntry } from "./menu";
 import { Symbol } from "@repo/ui/phone/symbol";
-import { SMALL_SYMBOL_REACH, touchReach } from "./touch";
+import { SMALL_SYMBOL_REACH, touchReach } from "@repo/ui/phone/touch";
 import { useBackRoom, useTopName } from "./way-back";
 
 type HeaderProps = {

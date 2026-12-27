@@ -12,7 +12,7 @@ import { Group, Row } from "../ui/row";
 import { LinkButton, SectionHeader } from "../ui/section-header";
 import { ViewWord } from "../ui/view-word";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
-import { StatusSymbol } from "../ui/status-symbol";
+import { StatusSymbol } from "@repo/ui/phone/word-mark";
 
 type Ready = Extract<EventPage, { status: "ready" }>;
 

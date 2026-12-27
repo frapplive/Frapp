@@ -14,7 +14,7 @@ import { CHAT_ONLY_HOLD_WORD } from "@repo/validation";
 import { Header } from "../ui/header";
 import { Group } from "../ui/row";
 import { ReadOnlyRow } from "../shell/read-only-row";
-import { LockedHere } from "../ui/locked";
+import { LockedHere } from "@repo/ui/phone/locked";
 import { Screen, ScreenNotice } from "../ui/screen";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { AccountScreen } from "./account-screen";

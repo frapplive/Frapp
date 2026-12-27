@@ -19,7 +19,7 @@ import { isFirebaseTestLab } from "@/lib/test-lab";
 import { landInApp } from "../../shell/land-in-app";
 import { HOME_PATH } from "../../shell/places";
 import { timing } from "@repo/theme/phone";
-import { useAndroidBack } from "../../ui/android-back";
+import { useAndroidBack } from "@repo/ui/phone/android-back";
 import { useCopying } from "../../ui/copy";
 import { useFailureToast } from "../../ui/failure-toast";
 import { useUi } from "@repo/ui/phone/around";

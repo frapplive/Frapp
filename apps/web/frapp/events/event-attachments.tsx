@@ -35,12 +35,12 @@ import { FileDetails } from "../resources/resource-details";
 import { Button } from "../ui/button";
 import { cn } from "../ui/cn";
 import { Dialog, DialogCancel } from "../ui/dialog";
-import { FactSymbol } from "../ui/fact-symbol";
+import { FactSymbol } from "@repo/ui/web/word-mark";
 import { Field, TextField } from "../ui/field";
-import { FOCUS_CLASS } from "../ui/focus";
+import { FOCUS_CLASS } from "@repo/ui/web/focus";
 import { MoreMenu, type MenuEntry } from "../ui/menu";
 import { Popover } from "../ui/popover";
-import { pressAttributes } from "../ui/press-name";
+import { pressAttributes } from "@repo/ui/web/press-name";
 import { Group, Row } from "../ui/row";
 import { LinkButton, SectionHeader } from "../ui/section-header";
 import { Spinner } from "@repo/ui/web/spinner";
@@ -304,7 +304,7 @@ function AttachedRow({
           <>
             {row.locked && link.kind !== "link" ? (
               <FactSymbol
-                icon={<Symbol name="lock" />}
+                symbol="lock"
                 word={FRAPP_LINK_COPY.locked(link.kind)}
               />
             ) : null}

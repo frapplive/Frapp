@@ -24,7 +24,7 @@ import { color, size, space, text } from "@repo/theme/phone";
 import { Button } from "../ui/button";
 import { useFailureToast } from "../ui/failure-toast";
 import { Symbol } from "@repo/ui/phone/symbol";
-import { touchReach } from "../ui/touch";
+import { touchReach } from "@repo/ui/phone/touch";
 import { Dialog } from "../ui/dialog";
 import { Field, TextField } from "../ui/field";
 import { Sheet } from "../ui/sheet";

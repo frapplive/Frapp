@@ -31,7 +31,7 @@ import { useHoldSwipeBack } from "@/lib/back-target";
 import { useConnection } from "@/lib/connection/use-connection";
 import { CAMERA_ROLL_NAME } from "@/lib/save-photos";
 import { color, opacity, radius, size, space } from "@repo/theme/phone";
-import { useAndroidBack } from "../ui/android-back";
+import { useAndroidBack } from "@repo/ui/phone/android-back";
 import type { BarAsks } from "../ui/bar-asks";
 import { copyImage, useCopyImageAction } from "../ui/copy-image";
 import { EmptyPlace } from "../ui/empty-place";

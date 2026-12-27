@@ -1,7 +1,7 @@
 import { StyleSheet, Text, View } from "react-native";
 import { SETTINGS_WINDOW_WORDS, useMyReleaseRing } from "@repo/hooks";
 import { color, space, text } from "@repo/theme/phone";
-import { Chip } from "../ui/chip";
+import { Chip } from "@repo/ui/phone/chip";
 
 /**
  * The last line of Settings, as web's (`version-line.tsx` in

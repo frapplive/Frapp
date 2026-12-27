@@ -19,16 +19,16 @@ import {
 } from "react-native";
 import { settingTestId } from "@repo/hooks/settings-search";
 import { moreLabel } from "@repo/validation";
-import { selectionHaptic } from "@/lib/haptics";
+import { selectionHaptic } from "@repo/ui/phone/haptics";
 import { useGuardedBySwipe } from "@/lib/swipe-claim";
 import { useAccent } from "@repo/ui/phone/around";
 import { color, radius, size, space, text } from "@repo/theme/phone";
 import { IconButton } from "./button";
 import { EdgeTaken, useOwnInset } from "./edge";
-import { emojiText } from "./emoji";
+import { emojiText } from "@repo/ui/phone/emoji";
 import { LitWords } from "./lit";
 import { type MenuEntry, useThingMenu } from "./menu";
-import { pressTag } from "./press-name";
+import { pressTag } from "@repo/ui/phone/press-name";
 import { SkeletonWords } from "./states";
 import { Symbol, type SymbolName } from "@repo/ui/phone/symbol";
 

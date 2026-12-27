@@ -34,15 +34,14 @@ import {
 } from "@/lib/chat/chat-density";
 import { useConnection } from "@/lib/connection/use-connection";
 import { color, size, space, text } from "@repo/theme/phone";
-import { AboutMark } from "../ui/about-mark";
+import { AboutMark, StatusSymbol } from "@repo/ui/phone/word-mark";
 import { Button } from "../ui/button";
-import { emojiText } from "../ui/emoji";
+import { emojiText } from "@repo/ui/phone/emoji";
 import { Picker } from "../ui/picker";
 import { Group, Row } from "../ui/row";
 import { LinkButton, SectionHeader } from "../ui/section-header";
 import { Skeleton, SkeletonControl } from "../ui/states";
-import { StatusSymbol } from "../ui/status-symbol";
-import { Switch } from "../ui/switch";
+import { Switch } from "@repo/ui/phone/switch";
 import { Symbol } from "@repo/ui/phone/symbol";
 import { dismissToast, errorToast, toast } from "../ui/toast";
 import { SavedField } from "../settings/saved-field";

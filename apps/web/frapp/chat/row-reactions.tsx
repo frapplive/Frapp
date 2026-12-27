@@ -14,9 +14,9 @@ import {
   MESSAGE_WORDS,
 } from "@repo/validation";
 import { cn } from "../ui/cn";
-import { Emoji } from "../ui/emoji";
-import { FOCUS_CLASS } from "../ui/focus";
-import { HoverWord } from "../ui/hover-word";
+import { Emoji } from "@repo/ui/web/emoji";
+import { FOCUS_CLASS } from "@repo/ui/web/focus";
+import { HoverWord } from "@repo/ui/web/hover-word";
 import { IconButton } from "../ui/icon-button";
 import { SkeletonControl } from "../ui/states";
 import { Symbol } from "@repo/ui/web/symbol";

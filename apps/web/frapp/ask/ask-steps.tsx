@@ -13,7 +13,7 @@ import {
   type AskWorkStep,
 } from "@repo/validation";
 import { cn } from "../ui/cn";
-import { FOCUS_CLASS } from "../ui/focus";
+import { FOCUS_CLASS } from "@repo/ui/web/focus";
 import { Symbol } from "@repo/ui/web/symbol";
 
 /** One line tall, whatever it says, so nothing under it moves. */

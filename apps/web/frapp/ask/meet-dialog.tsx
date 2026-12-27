@@ -13,7 +13,7 @@ import {
   useFailureToast,
   type ActionFailure,
 } from "../ui/failure-toast";
-import { FOCUS_CLASS } from "../ui/focus";
+import { FOCUS_CLASS } from "@repo/ui/web/focus";
 import { Symbol } from "@repo/ui/web/symbol";
 
 /**

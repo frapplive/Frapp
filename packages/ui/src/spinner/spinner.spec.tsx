@@ -29,6 +29,7 @@ it("stands still for someone who asked for less motion", () => {
     reduceTransparency: false,
     reduceMotion: true,
     screenReader: false,
+    webOrigin: "",
   };
   const Still = () =>
     createElement(UiContext, { value: around }, createElement(PhoneSpinner));

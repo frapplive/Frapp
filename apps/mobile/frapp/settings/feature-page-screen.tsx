@@ -22,7 +22,7 @@ import { Header } from "../ui/header";
 import { Group, Row } from "../ui/row";
 import { Screen } from "../ui/screen";
 import { SectionHeader } from "../ui/section-header";
-import { Switch } from "../ui/switch";
+import { Switch } from "@repo/ui/phone/switch";
 import { errorToast } from "../ui/toast";
 import { SETTINGS_LIST_TITLES } from "./settings-list";
 import { ViewWord } from "../ui/view-word";

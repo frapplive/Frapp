@@ -59,8 +59,8 @@ import {
 } from "@repo/validation";
 import { useKeepHomeHeights } from "@/lib/shell-cache/use-kept-copy";
 import { cn } from "../ui/cn";
-import { EmojiText } from "../ui/emoji";
-import { FOCUS_CLASS, FOCUS_INSIDE_CLASS } from "../ui/focus";
+import { EmojiText } from "@repo/ui/web/emoji";
+import { FOCUS_CLASS, FOCUS_INSIDE_CLASS } from "@repo/ui/web/focus";
 import { IconButton } from "../ui/icon-button";
 import { ContextMenu, Menu, type MenuEntry } from "../ui/menu";
 import { scrollWithin } from "../ui/scroll-within";

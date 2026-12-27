@@ -1,3 +1,4 @@
+import { createContext } from "react";
 import { vi } from "vitest";
 
 // `react-native-svg` ships as source no test runner loads. A shape is an
@@ -24,6 +25,9 @@ vi.mock("react-native-svg", () => ({
 // is where it ends.
 vi.mock("react-native-reanimated", () => ({
   default: { View: "Animated.View" },
+  ...Object.fromEntries(
+    ["FadeIn", "FadeOut"].map((name) => [name, { duration: () => name }]),
+  ),
   cancelAnimation: vi.fn(),
   Easing: { linear: "linear" },
   useAnimatedStyle: (styleOf: () => object) => styleOf(),
@@ -34,3 +38,21 @@ vi.mock("react-native-reanimated", () => ({
   withRepeat: vi.fn((value: unknown) => value),
   withTiming: vi.fn((value: unknown) => value),
 }));
+
+// A screen with no notch.
+vi.mock("react-native-safe-area-context", () => ({
+  useSafeAreaInsets: () => ({ top: 0, right: 0, bottom: 0, left: 0 }),
+}));
+
+// Its real module graph doesn't parse here. No screen is around a part drawn
+// alone, as in a sheet on a phone.
+vi.mock("expo-router/react-navigation", () => ({
+  NavigationContainerRefContext: createContext(undefined),
+  NavigationContext: createContext(undefined),
+}));
+
+// What a dialog leaves behind it, out of focus.
+vi.mock("expo-blur", () => ({ BlurView: "BlurView" }));
+
+// A picture is an element of its name, as on the phone's own suite.
+vi.mock("expo-image", () => ({ Image: "ExpoImage" }));

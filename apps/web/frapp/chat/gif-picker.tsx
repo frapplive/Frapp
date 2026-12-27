@@ -23,7 +23,7 @@ import { GIF_PICKER_WORDS } from "@repo/validation";
 import { Button } from "../ui/button";
 import { cn } from "../ui/cn";
 import { SearchField } from "../ui/field";
-import { FOCUS_CLASS } from "../ui/focus";
+import { FOCUS_CLASS } from "@repo/ui/web/focus";
 import { Popover } from "../ui/popover";
 import { Tabs } from "../ui/segments";
 import { EmptyLine, ErrorCard } from "../ui/states";

@@ -34,7 +34,7 @@ import {
 } from "../ui/dialog";
 import { useFailureToast } from "../ui/failure-toast";
 import { Field, TextArea } from "../ui/field";
-import { FOCUS_CLASS } from "../ui/focus";
+import { FOCUS_CLASS } from "@repo/ui/web/focus";
 import { MoreMenu, type MenuEntry } from "../ui/menu";
 import { Popover } from "../ui/popover";
 import { Symbol } from "@repo/ui/web/symbol";

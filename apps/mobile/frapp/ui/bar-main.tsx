@@ -11,11 +11,11 @@ import Animated, {
   useAnimatedStyle,
 } from "react-native-reanimated";
 import { color, radius, size, space, text } from "@repo/theme/phone";
-import { commitHaptic } from "@/lib/haptics";
+import { commitHaptic } from "@repo/ui/phone/haptics";
 import { BAR_EDGE, useFade, useMove } from "./bar-move";
 import { BAR_WORD_LEAST, BAR_WORD_MAX_SCALE, Unseen } from "./bar-words";
-import { useHoverWord } from "./hover-word";
-import { pressState, pressTag } from "./press-name";
+import { useHoverWord } from "@repo/ui/phone/hover-word";
+import { pressState, pressTag } from "@repo/ui/phone/press-name";
 import { useAccent } from "@repo/ui/phone/around";
 import { Symbol, type SymbolName } from "@repo/ui/phone/symbol";
 
@@ -25,7 +25,7 @@ export type BarMain = {
   /** Always given on a tab's own screen, whose folded bar draws it alone. */
   symbol?: SymbolName;
   onPress: (event: GestureResponderEvent) => void;
-  /** Its recorded name when the label is built at runtime (`press-name.ts`). */
+  /** Its recorded name when the label is built at runtime (`press-name`). */
   track?: string;
   /** Why it can't be done yet; the button is greyed and a press says so. */
   unmet?: string | null;

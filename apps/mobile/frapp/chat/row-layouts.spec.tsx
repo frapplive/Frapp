@@ -20,7 +20,7 @@ vi.mock("react-native", async () => {
   const { reactNativeStub } = await import("@/test/react-native-stub");
   return reactNativeStub;
 });
-vi.mock("@/lib/haptics", () => ({ pressHaptic: vi.fn() }));
+vi.mock("@repo/ui/phone/haptics", () => ({ pressHaptic: vi.fn() }));
 vi.mock("./open-link", () => ({ openBodyLink: vi.fn() }));
 /** Draws `name`, and counts how often it is put on the screen afresh. */
 const counted = vi.hoisted(() => {
@@ -65,7 +65,7 @@ import { FORWARDED_ORIGINAL_DELETED } from "@repo/chat-core/forwarded";
 import { formatMessageTime } from "@repo/formatting";
 import { REPLY_QUOTE_STATES } from "@repo/hooks/reply-quote-states";
 import { MESSAGE_WORDS } from "@repo/validation";
-import { pressHaptic } from "@/lib/haptics";
+import { pressHaptic } from "@repo/ui/phone/haptics";
 import { PickReactionContext } from "@/lib/chat/pick-reaction";
 import { accent, color, opacity } from "@repo/theme/phone";
 import { openChatFile } from "./message-files";

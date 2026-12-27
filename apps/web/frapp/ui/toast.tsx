@@ -20,9 +20,9 @@ import {
   toastSpokenLine,
 } from "@repo/validation";
 import { cn } from "./cn";
-import { FOCUS_CLASS } from "./focus";
+import { FOCUS_CLASS } from "@repo/ui/web/focus";
 import { IconButton } from "./icon-button";
-import { pressAttributes } from "./press-name";
+import { pressAttributes } from "@repo/ui/web/press-name";
 import { Symbol } from "@repo/ui/web/symbol";
 import { isTextEntry } from "./text-entry";
 
@@ -60,7 +60,7 @@ export type ToastMessage = {
   /**
    * The name it is recorded under when it shows (#8313), when the line is
    * built at runtime (a member's name, a reason). Fixed wording needs none:
-   * the line is the name (`press-name.ts`).
+   * the line is the name (`press-name`).
    */
   track?: string;
   /** The one action it offers, and what pressing it does. */

@@ -156,7 +156,6 @@ export const color = {
   warn: "#f2c063",
   bad: "#ff9c9c",
   okWash: "rgba(75, 194, 98, 0.14)",
-  okEdge: "rgba(75, 194, 98, 0.42)",
   warnWash: "rgba(242, 192, 99, 0.1)",
   warnEdge: "rgba(242, 192, 99, 0.34)",
   badWash: "rgba(255, 156, 156, 0.1)",

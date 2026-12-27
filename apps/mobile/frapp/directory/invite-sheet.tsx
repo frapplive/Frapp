@@ -15,7 +15,7 @@ import { webJoinUrl } from "@/lib/onboarding/chapter-wizard/invite-link";
 import { color, space, text } from "@repo/theme/phone";
 import { IconButton } from "../ui/button";
 import { Radio } from "../ui/checkbox";
-import { Chip } from "../ui/chip";
+import { Chip } from "@repo/ui/phone/chip";
 import { Group, Row } from "../ui/row";
 import { SectionHeader } from "../ui/section-header";
 import { Sheet } from "../ui/sheet";

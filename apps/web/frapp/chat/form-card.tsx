@@ -17,7 +17,7 @@ import { useNow } from "@repo/hooks";
 import { useOwnFormResponse } from "@repo/hooks/own-form-response";
 import { ChatCard } from "@repo/ui/web/chat-card";
 import { Button } from "../ui/button";
-import { EmojiText } from "../ui/emoji";
+import { EmojiText } from "@repo/ui/web/emoji";
 import { CardLine, CardTitle, CardType } from "../ui/message-card";
 import { Symbol } from "@repo/ui/web/symbol";
 import type { RowKit } from "./row-kit";

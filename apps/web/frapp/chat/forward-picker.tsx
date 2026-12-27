@@ -13,7 +13,7 @@ import { useForwardDestinations } from "@repo/hooks/use-forward-destinations";
 import { useMemberDisplayNames } from "@repo/hooks/use-members";
 import { cn } from "../ui/cn";
 import { Dialog } from "../ui/dialog";
-import { EmojiText } from "../ui/emoji";
+import { EmojiText } from "@repo/ui/web/emoji";
 import { Face } from "../ui/face";
 import { ErrorCard } from "../ui/states";
 import {

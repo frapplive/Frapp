@@ -54,7 +54,7 @@ import { SeriesQuestion } from "../calendar/series-question";
 import { WhoFinder } from "../calendar/who-finder";
 import { usePaidWriteHold } from "../chat/chapter-modules";
 import { Button } from "../ui/button";
-import { Chip } from "../ui/chip";
+import { Chip } from "@repo/ui/web/chip";
 import { DateField } from "../ui/date-field";
 import { NumberField } from "../ui/number-field";
 import { Face } from "../ui/face";
@@ -63,7 +63,7 @@ import { IconButton } from "../ui/icon-button";
 import { PaperField } from "../ui/paper-field";
 import { Picker } from "../ui/picker";
 import { Choice } from "../ui/segments";
-import { Switch } from "../ui/switch";
+import { Switch } from "@repo/ui/web/switch";
 import { TimeField } from "../ui/time-field";
 import { toast } from "../ui/toast";
 import { useUnsavedGuard } from "../ui/unsaved-guard";
@@ -348,19 +348,19 @@ function TaskFormFrame({
           {draft.audience === "invited" ? (
             // A suggested task's meeting invitees, kept until a pick (#7533).
             <Chip
+              label={TASK_FORM_LABELS.everyoneInvited}
               onRemove={() => update(withoutTaskFormAudience(draft))}
               removeLabel={TASK_FORM_LABELS.removePerson(
                 TASK_FORM_LABELS.everyoneInvited,
               )}
-            >
-              {TASK_FORM_LABELS.everyoneInvited}
-            </Chip>
+            />
           ) : null}
           {set ? (
             // A set in place of people: the chapter, a tier, a role or a class.
             // Up for grabs, the chapter is who may claim it with nobody
             // picked, so it has no ×.
             <Chip
+              label={taskWhoSetLabel(set, who.directory, rows.grabs)}
               fixed={!setRemovable}
               onRemove={
                 setRemovable
@@ -370,13 +370,12 @@ function TaskFormFrame({
               removeLabel={TASK_FORM_LABELS.removePerson(
                 taskWhoSetLabel(set, who.directory, rows.grabs),
               )}
-            >
-              {taskWhoSetLabel(set, who.directory, rows.grabs)}
-            </Chip>
+            />
           ) : null}
           {leftOut?.added.map((each) => (
             // Someone Everyone leaves out, added to this task (#8816).
             <Chip
+              label={each.name}
               key={each.entry}
               track="task-form: left out"
               count={each.memberIds.length || null}
@@ -384,14 +383,13 @@ function TaskFormFrame({
                 update(withTaskFormLeftOut(draft, each.entry, false))
               }
               removeLabel={TASK_FORM_LABELS.removePerson(each.name)}
-            >
-              {each.name}
-            </Chip>
+            />
           ))}
           {draft.assigneeIds.map((id) => {
             const name = who.personName(id);
             return (
               <Chip
+                label={name}
                 key={id}
                 lead={
                   <Face
@@ -403,9 +401,7 @@ function TaskFormFrame({
                 }
                 onRemove={() => update(withoutTaskFormPerson(draft, id))}
                 removeLabel={TASK_FORM_LABELS.removePerson(name)}
-              >
-                {name}
-              </Chip>
+              />
             );
           })}
           <WhoFinder
@@ -444,6 +440,7 @@ function TaskFormFrame({
         <PropertyRow folds label={TASK_FORM_LABELS.leftOut}>
           {leftOut.out.map((each) => (
             <Chip
+              label={each.name}
               key={each.entry}
               track="task-form: add left out"
               count={each.memberIds.length || null}
@@ -451,9 +448,7 @@ function TaskFormFrame({
               onPress={() =>
                 update(withTaskFormLeftOut(draft, each.entry, true))
               }
-            >
-              {each.name}
-            </Chip>
+            />
           ))}
         </PropertyRow>
       ) : null}
@@ -557,7 +552,6 @@ function TaskFormFrame({
         <PropertyRow label={TASK_FORM_LABELS.fixedDeadline}>
           <Switch
             label={TASK_FORM_LABELS.fixedDeadline}
-            title={TASK_FORM_LABELS.fixedDeadlineHint}
             checked={draft.fixedDeadline}
             onCheckedChange={(fixedDeadline) =>
               update({ ...draft, fixedDeadline })

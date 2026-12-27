@@ -12,7 +12,7 @@ import { START_WORDS } from "@repo/validation";
 import { useAuthSession } from "@/lib/auth-session";
 import { useHoldSwipeBack } from "@/lib/back-target";
 import { useConnection } from "@/lib/connection/use-connection";
-import { successHaptic } from "@/lib/haptics";
+import { successHaptic } from "@repo/ui/phone/haptics";
 import { usePushPrimer } from "@/lib/notifications/use-push-primer";
 import {
   consumeRememberedInviteToken,
@@ -26,7 +26,7 @@ import { useSelectChapter } from "@/lib/select-chapter";
 import { useLatestTrack } from "@/lib/use-latest-track";
 import { landInApp } from "../../shell/land-in-app";
 import { HOME_PATH } from "../../shell/places";
-import { useAndroidBack } from "../../ui/android-back";
+import { useAndroidBack } from "@repo/ui/phone/android-back";
 import { Button } from "../../ui/button";
 import { useFailureToast } from "../../ui/failure-toast";
 import { useHeldPhoto } from "../held-photo";

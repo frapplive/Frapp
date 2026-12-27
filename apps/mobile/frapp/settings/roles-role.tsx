@@ -27,14 +27,15 @@ import { HOME_PATH, settingsPageRoute } from "../shell/places";
 import { color, size } from "@repo/theme/phone";
 import { IconButton } from "../ui/button";
 import { Header } from "../ui/header";
-import { LockMark, LockedValue, ViewOnly } from "../ui/locked";
+import { LockedValue, ViewOnly } from "@repo/ui/phone/locked";
+import { LockMark } from "@repo/ui/phone/word-mark";
 import { Picker } from "../ui/picker";
 import { useAccent } from "@repo/ui/phone/around";
 import { Group, Row } from "../ui/row";
 import { Screen } from "../ui/screen";
 import { SectionHeader } from "../ui/section-header";
 import { EmptyLine, ErrorCard } from "../ui/states";
-import { Switch } from "../ui/switch";
+import { Switch } from "@repo/ui/phone/switch";
 import { Symbol } from "@repo/ui/phone/symbol";
 import { tellAs } from "../ui/toast";
 import {

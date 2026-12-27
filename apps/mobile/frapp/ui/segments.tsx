@@ -1,9 +1,9 @@
 import { Pressable, StyleSheet, Text, View } from "react-native";
-import { selectionHaptic } from "@/lib/haptics";
+import { selectionHaptic } from "@repo/ui/phone/haptics";
 import { color, radius, size, space, text } from "@repo/theme/phone";
 import type { ControlSize } from "./control-size";
-import { pressTag } from "./press-name";
-import { touchReach } from "./touch";
+import { pressTag } from "@repo/ui/phone/press-name";
+import { touchReach } from "@repo/ui/phone/touch";
 
 type SegmentTone = "plain" | "ok" | "warn";
 /** The track is a button's height: `large` (44), or `small` (32) in a row. */
@@ -59,7 +59,7 @@ export function Choice<T extends string>({
   onChange: (value: T) => void;
   /** What is being answered, for a screen reader: "Proof". */
   label: string;
-  /** Its recorded name when the label is built at runtime (`press-name.ts`). */
+  /** Its recorded name when the label is built at runtime (`press-name`). */
   track?: string;
   size?: SegmentSize;
   /**

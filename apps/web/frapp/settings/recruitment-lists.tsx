@@ -36,7 +36,7 @@ import { Picker } from "../ui/picker";
 import { Group, Row } from "../ui/row";
 import { AddLine, Sortable } from "../ui/sortable";
 import { ErrorCard, SkeletonRow } from "../ui/states";
-import { Switch } from "../ui/switch";
+import { Switch } from "@repo/ui/web/switch";
 import { Symbol } from "@repo/ui/web/symbol";
 import { tellAs } from "../ui/toast";
 import { ReadOnlyLine } from "./chapter-profile-field";

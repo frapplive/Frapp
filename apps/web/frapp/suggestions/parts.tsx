@@ -13,10 +13,10 @@ import { SYSTEM_AVATAR_SRC } from "../chat/row-people";
 import { Button } from "../ui/button";
 import { cn } from "../ui/cn";
 import { Face, FaceStack, type FaceSize } from "../ui/face";
-import { FactSymbol } from "../ui/fact-symbol";
-import { FOCUS_CLASS } from "../ui/focus";
-import { HoverWord } from "../ui/hover-word";
-import { pressAttributes } from "../ui/press-name";
+import { FactSymbol } from "@repo/ui/web/word-mark";
+import { FOCUS_CLASS } from "@repo/ui/web/focus";
+import { HoverWord } from "@repo/ui/web/hover-word";
+import { pressAttributes } from "@repo/ui/web/press-name";
 import { Symbol } from "@repo/ui/web/symbol";
 
 /** What a press on an upvote is recorded as, wherever it is drawn. */
@@ -165,9 +165,9 @@ export function UpvoterFaces({
 }
 
 const STATE_SYMBOLS = {
-  building: <Symbol name="building" />,
-  built: <Symbol name="done" />,
-  closed: <Symbol name="excused" />,
+  building: "building",
+  built: "done",
+  closed: "excused",
 } as const;
 
 /** What Frapp has done with it: gold for the two that came of it. */
@@ -182,11 +182,10 @@ export function StateSymbol({
   if (state === "open") return null;
   return (
     <FactSymbol
-      icon={STATE_SYMBOLS[state]}
+      symbol={STATE_SYMBOLS[state]}
       word={WORDS.states[state]}
       label={worded ? WORDS.states[state] : undefined}
       tone={state === "closed" ? "quiet" : "gold"}
-      className="fr:pointer-events-auto"
     />
   );
 }

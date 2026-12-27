@@ -21,10 +21,10 @@ import { faceInitials, STATUS_WORDS } from "@repo/validation";
 import { Symbol } from "@repo/ui/web/symbol";
 import { cn } from "../ui/cn";
 import { CircleButton } from "../ui/day-list";
-import { FOCUS_CLASS } from "../ui/focus";
+import { FOCUS_CLASS } from "@repo/ui/web/focus";
 import { ContextMenu, MoreMenu, type MenuEntry } from "../ui/menu";
 import { PAPER_CLASS, PAPER_CURRENT_CLASS } from "../ui/paper";
-import { pressAttributes } from "../ui/press-name";
+import { pressAttributes } from "@repo/ui/web/press-name";
 import { useKeptScroll } from "../ui/use-kept-scroll";
 
 export type BoardProps = {

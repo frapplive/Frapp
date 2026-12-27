@@ -47,7 +47,7 @@ import {
   SkeletonControl,
   SkeletonRow,
 } from "../ui/states";
-import { Switch } from "../ui/switch";
+import { Switch } from "@repo/ui/web/switch";
 import { Symbol } from "@repo/ui/web/symbol";
 import { TimeField } from "../ui/time-field";
 import { clearFailure, errorToast } from "../ui/toast";

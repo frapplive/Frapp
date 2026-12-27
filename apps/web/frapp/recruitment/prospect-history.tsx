@@ -10,9 +10,9 @@ import type {
 import { useRushNewest } from "@repo/hooks/rush-prospect-pane";
 import { History } from "@repo/ui/web/history";
 import { cn } from "../ui/cn";
-import { FOCUS_CLASS } from "../ui/focus";
+import { FOCUS_CLASS } from "@repo/ui/web/focus";
 import { PAPER_CLASS } from "../ui/paper";
-import { pressAttributes } from "../ui/press-name";
+import { pressAttributes } from "@repo/ui/web/press-name";
 import { LinkButton } from "../ui/section-header";
 import { Symbol, type SymbolName } from "@repo/ui/web/symbol";
 import { BidVoteNamesPopover } from "./bid-vote-names";

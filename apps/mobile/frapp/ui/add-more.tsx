@@ -1,7 +1,7 @@
 import { Pressable, StyleSheet } from "react-native";
 import { opacity, size, space } from "@repo/theme/phone";
 import { Adding } from "@repo/ui/phone/adding";
-import { pressTag } from "./press-name";
+import { pressTag } from "@repo/ui/phone/press-name";
 
 /** What adds one more to a list being written, under it: "+ Add a decision". */
 export function AddMore({

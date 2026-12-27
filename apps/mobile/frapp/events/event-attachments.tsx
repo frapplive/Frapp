@@ -44,7 +44,7 @@ import { channelPath, eventPath, resourceFilePath } from "../shell/places";
 import { color } from "@repo/theme/phone";
 import { Button } from "../ui/button";
 import { Dialog } from "../ui/dialog";
-import { FactSymbol } from "../ui/fact-symbol";
+import { FactSymbol } from "@repo/ui/phone/word-mark";
 import { Field, TextField } from "../ui/field";
 import type { MenuEntry } from "../ui/menu";
 import { Group, Row } from "../ui/row";
@@ -232,7 +232,7 @@ export function EventAttachments({
                   trailing={
                     one.locked && one.link.kind !== "link" ? (
                       <FactSymbol
-                        icon="lock"
+                        symbol="lock"
                         word={FRAPP_LINK_COPY.locked(one.link.kind)}
                       />
                     ) : undefined

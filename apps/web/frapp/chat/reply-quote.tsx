@@ -4,9 +4,9 @@ import type { ReplyQuote as Quote } from "@repo/hooks/reply-quotes";
 import { replyElbow } from "@repo/theme/tokens";
 import { MESSAGE_WORDS } from "@repo/validation";
 import { cn } from "../ui/cn";
-import { EmojiText } from "../ui/emoji";
+import { EmojiText } from "@repo/ui/web/emoji";
 import { Face } from "../ui/face";
-import { FOCUS_CLASS } from "../ui/focus";
+import { FOCUS_CLASS } from "@repo/ui/web/focus";
 
 /**
  * A reply's quote of the message it answers (#8205; Paul's pick on

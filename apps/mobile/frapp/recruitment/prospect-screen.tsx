@@ -41,7 +41,7 @@ import { HeaderMenu } from "../ui/header-menu";
 import type { MenuEntry } from "../ui/menu";
 import { PickOne } from "../ui/picker";
 import { usePickerList } from "../ui/picker-opens";
-import { pressTag } from "../ui/press-name";
+import { pressTag } from "@repo/ui/phone/press-name";
 import { RecordBars } from "../ui/record-bars";
 import { Group } from "../ui/row";
 import { Screen } from "../ui/screen";

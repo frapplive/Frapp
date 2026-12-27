@@ -25,13 +25,13 @@ import {
 } from "@repo/validation";
 import { useNetwork } from "@/lib/providers/network-provider";
 import { ReadNotices } from "../shell/read-notices";
-import { AboutMark } from "../ui/about-mark";
-import { LockedValue } from "../ui/locked";
+import { AboutMark } from "@repo/ui/web/word-mark";
+import { LockedValue } from "@repo/ui/web/locked";
 import { MultiPicker, Picker } from "../ui/picker";
 import { Group, Row } from "../ui/row";
 import { SectionHeader } from "../ui/section-header";
 import { ErrorCard, SkeletonRow } from "../ui/states";
-import { Switch } from "../ui/switch";
+import { Switch } from "@repo/ui/web/switch";
 import { tellAs } from "../ui/toast";
 import {
   FeaturePage,

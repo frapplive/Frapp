@@ -11,8 +11,8 @@ import { CHANNEL_LIST_WORDS } from "@repo/validation";
 import type { ChatView } from "@/lib/chat/chat-links";
 import { withThread } from "../chat/side-pane";
 import { cn } from "../ui/cn";
-import { EmojiText } from "../ui/emoji";
-import { FOCUS_INSIDE_CLASS } from "../ui/focus";
+import { EmojiText } from "@repo/ui/web/emoji";
+import { FOCUS_INSIDE_CLASS } from "@repo/ui/web/focus";
 import { UnreadDot } from "./count";
 import {
   chatAddress,

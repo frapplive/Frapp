@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
-import { Emoji, EmojiText } from "./emoji";
+import { Emoji, EmojiText } from "@repo/ui/web/emoji";
 
 /** One emoji drawn as its Noto image, over its own characters (#6735). */
 afterEach(cleanup);

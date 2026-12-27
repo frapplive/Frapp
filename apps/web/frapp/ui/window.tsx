@@ -1,7 +1,7 @@
 import type { CSSProperties, ReactNode } from "react";
 import { cn } from "./cn";
-import { HoverWords } from "./hover-word";
-import { LayerHost } from "./layer-host";
+import { HoverWords } from "@repo/ui/web/hover-word";
+import { LayerHost } from "@repo/ui/web/layer";
 import { Toaster } from "./toast";
 import { Wash } from "./wash";
 

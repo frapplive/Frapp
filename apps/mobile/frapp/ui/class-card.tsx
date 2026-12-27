@@ -8,7 +8,7 @@ import {
 } from "react-native";
 import { opacity, size, space } from "@repo/theme/phone";
 import { ClassCard } from "@repo/ui/phone/class-card";
-import { pressTag } from "./press-name";
+import { pressTag } from "@repo/ui/phone/press-name";
 
 /** A class under a finger (`@repo/ui`'s `ClassCard`). */
 export function PressedClassCard({

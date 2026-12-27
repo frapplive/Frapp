@@ -11,7 +11,7 @@ import {
   type SuggestionCard,
 } from "@repo/validation";
 import { cn } from "../ui/cn";
-import { EmojiText } from "../ui/emoji";
+import { EmojiText } from "@repo/ui/web/emoji";
 import type { MenuEntry } from "../ui/menu";
 import { Row } from "../ui/row";
 import { Symbol } from "@repo/ui/web/symbol";
@@ -74,7 +74,7 @@ export function SuggestionRow({
       onOpen={onOpen}
       trailing={
         tight ? undefined : (
-          <div data-marks="" className="fr:flex fr:items-center fr:gap-3">
+          <div className="fr:flex fr:items-center fr:gap-3">
             <StateSymbol state={card.state} />
             {card.upvote_chapters === null ? (
               <UpvoterFaces card={card} counted />

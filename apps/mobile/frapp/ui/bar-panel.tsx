@@ -23,7 +23,7 @@ import { BarRow } from "./bar-row";
 import { BAR_WORD_MAX_SCALE } from "./bar-words";
 import { EdgeTaken } from "./edge";
 import { ClearButton, entryPaint, onKeyboardButton } from "./field";
-import { pressTag } from "./press-name";
+import { pressTag } from "@repo/ui/phone/press-name";
 import { useAccent } from "@repo/ui/phone/around";
 import { Symbol, type SymbolName } from "@repo/ui/phone/symbol";
 

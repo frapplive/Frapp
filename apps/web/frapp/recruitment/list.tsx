@@ -39,7 +39,7 @@ import {
   formatRushRatingAverage,
 } from "@repo/validation";
 import { Rating } from "@repo/ui/web/rating";
-import { StatusSymbol } from "../ui/status-symbol";
+import { StatusSymbol } from "@repo/ui/web/word-mark";
 import { Symbol } from "@repo/ui/web/symbol";
 import { cn } from "../ui/cn";
 import { Face } from "../ui/face";
@@ -282,7 +282,9 @@ export function ProspectList({
                       {candidate.display_name}
                     </TableName>
                     {rushMayBeDuplicate(candidate) ? (
-                      <StatusSymbol status="duplicate" className="fr:-ml-2" />
+                      <span className="fr:-ml-2 fr:flex">
+                        <StatusSymbol status="duplicate" />
+                      </span>
                     ) : null}
                   </span>
                 </TableCell>

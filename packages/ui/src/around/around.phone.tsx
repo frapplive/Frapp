@@ -1,5 +1,6 @@
 import { accent as houseAccent } from "@repo/theme/phone";
 import type { AccentRole } from "@repo/theme/tokens";
+import { PRODUCTION_APP_ORIGIN } from "@repo/validation";
 import { createContext, type ReactNode, useContext, useMemo } from "react";
 
 export type Accent = Readonly<Record<AccentRole, string>>;
@@ -17,12 +18,14 @@ export type Accent = Readonly<Record<AccentRole, string>>;
  *   the second.
  * - `screenReader`: VoiceOver or TalkBack is on. Something that would leave by
  *   itself while offering an action (a toast's Undo) waits instead.
+ * - `webOrigin`: where the web app is, which serves the emoji pictures.
  */
 export type Ui = {
   accent: Accent;
   reduceTransparency: boolean;
   reduceMotion: boolean;
   screenReader: boolean;
+  webOrigin: string;
 };
 
 /** Handed down by the app's `FrappUi`. Outside it: the house gold, nothing reduced. */
@@ -31,6 +34,7 @@ export const UiContext = createContext<Ui>({
   reduceTransparency: false,
   reduceMotion: false,
   screenReader: false,
+  webOrigin: PRODUCTION_APP_ORIGIN,
 });
 
 export const useUi = (): Ui => useContext(UiContext);

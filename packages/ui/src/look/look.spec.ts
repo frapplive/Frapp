@@ -150,16 +150,18 @@ describe("a mark in a row that is one link", () => {
   });
 });
 
-describe("a line drawn to write on", () => {
-  const pen = look({
-    name: "pen",
-    variants: {},
-    parts: { box: { base: { borderWidth: "pen" } } },
-  });
-
-  it("is as thick on both", () => {
-    expect(cssOf(pen)).toContain("border-width: 2px");
-    expect(phoneLook(pen)("box").style).toEqual([{ borderWidth: 2 }]);
+describe("a line thicker than a hair", () => {
+  it.each([
+    ["line", 1],
+    ["pen", 2],
+  ] as const)("is as thick on both: %s", (borderWidth, points) => {
+    const it = look({
+      name: "edge",
+      variants: {},
+      parts: { box: { base: { borderWidth } } },
+    });
+    expect(cssOf(it)).toContain(`border-width: ${points}px`);
+    expect(phoneLook(it)("box").style).toEqual([{ borderWidth: points }]);
   });
 });
 

@@ -7,7 +7,7 @@ import {
 } from "@repo/hooks/council-events";
 import { color, size, space, text } from "@repo/theme/phone";
 import { ProgressBar } from "@repo/ui/phone/progress";
-import { StatusSymbol } from "../ui/status-symbol";
+import { StatusSymbol } from "@repo/ui/phone/word-mark";
 
 /** When and where a council event is, under its name. */
 export function EventHead({

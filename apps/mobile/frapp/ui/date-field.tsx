@@ -10,7 +10,7 @@ import {
   localIsoDate,
   parseBareDateLocalNoon,
 } from "@repo/formatting";
-import { selectionHaptic } from "@/lib/haptics";
+import { selectionHaptic } from "@repo/ui/phone/haptics";
 import { Beside, type Box, openBeside } from "./beside";
 import { useFieldControl } from "./field";
 import { PickerPill, type PickerSize } from "./picker";

@@ -19,10 +19,10 @@ import {
 import { START_ATTRIBUTE } from "../root/watch-start";
 import { Button } from "../ui/button";
 import { cn } from "../ui/cn";
-import { FOCUS_CLASS } from "../ui/focus";
+import { FOCUS_CLASS } from "@repo/ui/web/focus";
 import { Glass } from "../ui/glass";
 import { IconButton } from "../ui/icon-button";
-import { pressAttributes } from "../ui/press-name";
+import { pressAttributes } from "@repo/ui/web/press-name";
 import { SkeletonFace, SkeletonLine } from "../ui/states";
 import { Symbol } from "@repo/ui/web/symbol";
 import { Window } from "../ui/window";

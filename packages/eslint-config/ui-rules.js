@@ -610,7 +610,7 @@ const newTreeWebRules = {
       selector:
         "JSXOpeningElement:matches([name.name=/^[a-z]/], [name.type='JSXMemberExpression']) > JSXAttribute[name.name='title']",
       message:
-        "No browser tooltip in the new tree (#6721): a title attribute draws the system's own grey box. Wrap the control in HoverWord from @/frapp/ui/hover-word for a word on hover, and name it with aria-label.",
+        "No browser tooltip in the new tree (#6721): a title attribute draws the system's own grey box. Wrap the control in HoverWord from @repo/ui/web/hover-word for a word on hover, and name it with aria-label.",
     },
   ],
   // `scrollIntoView` scrolls every scrollable ancestor, `overflow: hidden`

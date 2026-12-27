@@ -21,8 +21,10 @@ const state = vi.hoisted(() => ({
 vi.mock("@/frapp/face-paint", () => ({
   FacePaint: ({ children }: { children: React.ReactNode }) => children,
 }));
-vi.mock("@/lib/haptics", async () => ({
-  ...(await vi.importActual<typeof import("@/lib/haptics")>("@/lib/haptics")),
+vi.mock("@repo/ui/phone/haptics", async () => ({
+  ...(await vi.importActual<typeof import("@repo/ui/phone/haptics")>(
+    "@repo/ui/phone/haptics",
+  )),
   pressHaptic: () => {
     state.haptics += 1;
   },

@@ -2,7 +2,7 @@ import { useSyncExternalStore } from "react";
 import { currentAsk, hostAsks, settleAsk } from "@/lib/ask";
 import { Button } from "./button";
 import { Dialog } from "./dialog";
-import { useInFront } from "./in-front";
+import { useInFront } from "@repo/ui/phone/in-front";
 
 /**
  * Draws Frapp's questions (`appAlert`, `ask` in `lib/ask.ts`) in the app's

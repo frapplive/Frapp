@@ -883,7 +883,7 @@ describe("Roles and permissions", () => {
       ).toBeNull();
       const locks = screen
         .getAllByRole("button", { name: why })
-        .filter((node) => node.hasAttribute("data-locked"));
+        .filter((node) => node.querySelector("[data-symbol=lock]"));
       expect(locks.length).toBeGreaterThan(3);
       expect(screen.getAllByText("President").length).toBeGreaterThan(0);
       expect(screen.getByText("No color")).toBeInTheDocument();
@@ -1002,7 +1002,7 @@ describe("Roles and permissions", () => {
         "Study hoursOff",
         "PointsOn",
       ]);
-      expect(group().querySelectorAll("[data-locked]")).toHaveLength(4);
+      expect(group().querySelectorAll("[data-symbol=lock]")).toHaveLength(4);
     });
 
     it("isn't on the Everyone role", () => {
@@ -1021,8 +1021,10 @@ describe("Roles and permissions", () => {
         screen.queryByRole("switch", { name: "Non-chapter business" }),
       ).toBeNull();
       expect(
-        screen.getByRole("button", { name: "Only when fully included" }),
-      ).toHaveAttribute("data-locked");
+        screen
+          .getByRole("button", { name: "Only when fully included" })
+          .querySelector("[data-symbol=lock]"),
+      ).not.toBeNull();
     });
   });
 

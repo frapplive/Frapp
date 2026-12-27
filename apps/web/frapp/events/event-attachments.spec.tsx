@@ -16,7 +16,7 @@ import {
   useAttachedEvent,
 } from "@repo/hooks/event-attachments-fixtures";
 import type { FrappLink } from "@repo/validation";
-import { HoverWords } from "../ui/hover-word";
+import { HoverWords } from "@repo/ui/web/hover-word";
 import { EventAttachments } from "./event-attachments";
 
 /**

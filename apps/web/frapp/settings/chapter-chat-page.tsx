@@ -60,7 +60,7 @@ import { Button } from "../ui/button";
 import { Dialog } from "../ui/dialog";
 import { EmptyPlace } from "../ui/empty-place";
 import { Picker } from "../ui/picker";
-import { LockedValue, ViewOnly } from "../ui/locked";
+import { LockedValue, ViewOnly } from "@repo/ui/web/locked";
 import { Group, Row } from "../ui/row";
 import { Choice } from "../ui/segments";
 import { SectionHeader } from "../ui/section-header";

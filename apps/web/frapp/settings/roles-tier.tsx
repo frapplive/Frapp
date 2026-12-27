@@ -9,7 +9,7 @@ import { ROLE_TIER_NAME_MAX_LENGTH } from "@repo/validation";
 import { useNetwork } from "@/lib/providers/network-provider";
 import type { MenuEntry } from "../ui/menu";
 import { Group, Row } from "../ui/row";
-import { Switch } from "../ui/switch";
+import { Switch } from "@repo/ui/web/switch";
 import { Symbol } from "@repo/ui/web/symbol";
 import { RowValue } from "./notifications-page";
 import {

@@ -15,7 +15,7 @@ import { space, timing } from "@repo/theme/tokens";
 import { useShellWide } from "../shell/shell-wide";
 import { cn } from "../ui/cn";
 import { useElementWidth } from "../ui/element-width";
-import { FOCUS_CLASS } from "../ui/focus";
+import { FOCUS_CLASS } from "@repo/ui/web/focus";
 import { IconButton } from "../ui/icon-button";
 import {
   destroyPdf,

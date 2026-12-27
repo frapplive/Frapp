@@ -140,7 +140,7 @@ import {
   SettingsPageScreen,
 } from "@/frapp/settings/settings-page-screen";
 import { BUILT_SETTINGS_PAGES } from "@repo/hooks";
-import { useLock } from "@/frapp/ui/locked";
+import { useLock } from "@repo/ui/phone/locked";
 import { FrappUi } from "@/frapp/ui/provider";
 import { Screen } from "@/frapp/ui/screen";
 import { screenText } from "@/test/screen-text";

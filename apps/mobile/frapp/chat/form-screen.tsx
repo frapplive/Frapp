@@ -34,7 +34,7 @@ import { shareCsv } from "@/lib/chat/share-csv";
 import { useHeldChannelMessage } from "@/lib/chat/use-message-thread";
 import { color, radius, size, space, text } from "@repo/theme/phone";
 import { Checkbox } from "../ui/checkbox";
-import { emojiText } from "../ui/emoji";
+import { emojiText } from "@repo/ui/phone/emoji";
 import { EmptyPlace } from "../ui/empty-place";
 import { useFailureToast } from "../ui/failure-toast";
 import { TextArea, TextField } from "../ui/field";

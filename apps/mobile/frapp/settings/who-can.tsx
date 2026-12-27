@@ -13,13 +13,13 @@ import { color, space, text } from "@repo/theme/phone";
 import { IconButton } from "../ui/button";
 import { AtInset } from "../ui/edge";
 import { Header } from "../ui/header";
-import { ViewOnly } from "../ui/locked";
+import { ViewOnly } from "@repo/ui/phone/locked";
 import { PickerRow } from "../ui/picker-row";
 import { Group, Row, GroupNote } from "../ui/row";
 import { Screen } from "../ui/screen";
 import { SectionHeader } from "../ui/section-header";
 import { ErrorCard } from "../ui/states";
-import { Switch } from "../ui/switch";
+import { Switch } from "@repo/ui/phone/switch";
 import { Symbol } from "@repo/ui/phone/symbol";
 import { errorToast } from "../ui/toast";
 

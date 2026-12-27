@@ -36,7 +36,7 @@ import {
 import { FactRow } from "../ui/fact-row";
 import { Field, TextField } from "../ui/field";
 import { Picker } from "../ui/picker";
-import { Switch } from "../ui/switch";
+import { Switch } from "@repo/ui/web/switch";
 import { clearFailure, errorToast, toast } from "../ui/toast";
 
 /** The name its error toast goes by: a new save takes the last one down. */

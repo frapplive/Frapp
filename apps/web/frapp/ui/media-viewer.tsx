@@ -13,7 +13,7 @@ import {
 import { gesture, timing, zoom } from "@repo/theme/tokens";
 import { CONTROL_WORDS, MESSAGE_WORDS } from "@repo/validation";
 import { cn } from "./cn";
-import { FOCUS_CLASS, REACH_CLASS } from "./focus";
+import { FOCUS_CLASS, REACH_CLASS } from "@repo/ui/web/focus";
 import { IconButton } from "./icon-button";
 import { MoreMenu, type MenuEntry } from "./menu";
 import { PlayMark } from "./play-mark";

@@ -4,6 +4,7 @@ import { useState, type ComponentProps, type ReactNode } from "react";
 import { anyFilterRow, filtersOn } from "@repo/hooks/filter-rows";
 import { moreLabel, STATUS_SYMBOLS } from "@repo/validation";
 import { addingStates } from "@repo/ui/states/adding";
+import { chipStates } from "@repo/ui/states/chip";
 import { classCardStates } from "@repo/ui/states/class-card";
 import { codeCardStates } from "@repo/ui/states/code-card";
 import { codeStageStates } from "@repo/ui/states/code-stage";
@@ -81,8 +82,8 @@ import { Wall, WallDay, WallWeek } from "@repo/ui/web/wall";
 import { AnswerPills } from "../ui/answer-pills";
 import { Button } from "../ui/button";
 import { Checkbox } from "../ui/checkbox";
-import { Chip } from "../ui/chip";
-import { Emoji, EmojiText } from "../ui/emoji";
+import { Chip } from "@repo/ui/web/chip";
+import { Emoji, EmojiText } from "@repo/ui/web/emoji";
 import { Dialog } from "../ui/dialog";
 import { Face } from "../ui/face";
 import { FactRow, Facts } from "../ui/fact-row";
@@ -108,12 +109,14 @@ import {
   SkeletonRow,
 } from "../ui/states";
 import { ProgressBar } from "@repo/ui/web/progress";
-import { StatusSymbol } from "../ui/status-symbol";
+import { lockedStates } from "@repo/ui/states/locked";
+import { wordMarkStates } from "@repo/ui/states/word-mark";
+import { StatusSymbol, WordMark } from "@repo/ui/web/word-mark";
 import { StatusGlyph } from "@repo/ui/web/status";
-import { Switch } from "../ui/switch";
+import { Switch } from "@repo/ui/web/switch";
 import { Picker } from "../ui/picker";
 import { Plate, PlatePicks, PlateRow, PlateTile } from "../ui/plate";
-import { LockedValue, ViewOnly } from "../ui/locked";
+import { LockedValue, ViewOnly } from "@repo/ui/web/locked";
 import { errorToast, toast } from "../ui/toast";
 import { DraftRestored, useUnsavedGuard } from "../ui/unsaved-guard";
 import { CONTRAST_EXEMPT, CONTRAST_PAIRS, pairRatio } from "./contrast-pairs";
@@ -267,19 +270,22 @@ function Chips() {
   const [people, setPeople] = useState(["Jordan Ellis", "Tess Vaughn"]);
   return (
     <Samples>
-      <Sample label="state: plain, on, ok">
-        <Chip>Recruitment Committee</Chip>
-        <Chip tone="on">Social</Chip>
-        <Chip tone="ok">Linked</Chip>
-      </Sample>
+      {Object.entries(chipStates).map(([state, { props }]) => (
+        <Sample key={state} label={state}>
+          <Chip {...props} />
+        </Sample>
+      ))}
       <Sample label="a toggle: press it">
-        <Chip onPress={() => setFilter(!filter)} pressed={filter}>
-          Unread
-        </Chip>
+        <Chip
+          label="Unread"
+          onPress={() => setFilter(!filter)}
+          pressed={filter}
+        />
       </Sample>
       <Sample label="picked: the X takes it away">
         {people.map((name) => (
           <Chip
+            label={name}
             key={name}
             lead={
               <Face
@@ -290,9 +296,7 @@ function Chips() {
             }
             onRemove={() => setPeople(people.filter((p) => p !== name))}
             removeLabel={`Remove ${name}`}
-          >
-            {name}
-          </Chip>
+          />
         ))}
         {people.length === 0 ? (
           <LinkButton
@@ -906,6 +910,11 @@ function StatusSymbols() {
           detail="Luke Anders · Monday, November 2"
         />
       </Sample>
+      {Object.entries(wordMarkStates).map(([state, { is }]) => (
+        <Sample key={state} label={state}>
+          <WordMark is={is} />
+        </Sample>
+      ))}
       <Sample label="StatusGlyph: the picture alone, beside its own word">
         <span className="fr:flex fr:items-center fr:gap-2.5 fr:text-heading">
           <StatusGlyph status="done" size="large" />
@@ -1762,9 +1771,11 @@ function Popovers() {
               "Friday",
               "Saturday",
             ].map((day) => (
-              <Chip key={day} tone={day === "Sunday" ? "on" : "plain"}>
-                {day}
-              </Chip>
+              <Chip
+                label={day}
+                key={day}
+                tone={day === "Sunday" ? "on" : undefined}
+              />
             ))}
           </div>
         </Popover>
@@ -1777,12 +1788,16 @@ function Popovers() {
         </FilterButton>
         <FilterButton count={2}>
           <div className="fr:flex fr:flex-wrap fr:gap-2">
-            <Chip onRemove={noop} removeLabel="Remove Required">
-              Required
-            </Chip>
-            <Chip onRemove={noop} removeLabel="Remove Brotherhood">
-              Brotherhood
-            </Chip>
+            <Chip
+              label="Required"
+              onRemove={noop}
+              removeLabel="Remove Required"
+            />
+            <Chip
+              label="Brotherhood"
+              onRemove={noop}
+              removeLabel="Remove Brotherhood"
+            />
           </div>
         </FilterButton>
       </Sample>
@@ -2059,9 +2074,11 @@ function Headers() {
             }
             filter={
               <FilterButton count={1}>
-                <Chip onRemove={noop} removeLabel="Remove Required">
-                  Required
-                </Chip>
+                <Chip
+                  label="Required"
+                  onRemove={noop}
+                  removeLabel="Remove Required"
+                />
               </FilterButton>
             }
             action={<NewButton thing="event" />}
@@ -2244,9 +2261,11 @@ function OnOffSwitches() {
           onCheckedChange={noop}
         />
       </Sample>
-      <Sample label="A value the viewer can't change">
-        <LockedValue why="Your rank or higher">Founders</LockedValue>
-      </Sample>
+      {Object.entries(lockedStates).map(([state, { props }]) => (
+        <Sample key={state} label={`A value they can't change, ${state}`}>
+          <LockedValue {...props} />
+        </Sample>
+      ))}
       <Sample label="View only, for a part of a page">
         <ViewOnly why="Locked for your role" />
       </Sample>

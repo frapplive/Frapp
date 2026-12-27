@@ -2,7 +2,7 @@
 
 import type { ComposerQuote as Quote } from "@repo/chat-core/composer-quote";
 import { composerAnatomy } from "@repo/theme/tokens";
-import { EmojiText } from "../ui/emoji";
+import { EmojiText } from "@repo/ui/web/emoji";
 import { Face } from "../ui/face";
 import { IconButton } from "../ui/icon-button";
 import { Symbol } from "@repo/ui/web/symbol";

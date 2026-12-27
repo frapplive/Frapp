@@ -21,13 +21,13 @@ import {
 import { paper } from "@repo/theme/paper";
 import { curve, motion, opacity, radius, size, space } from "@repo/theme/phone";
 import { Wall, WallDay, WallWeek } from "@repo/ui/phone/wall";
-import { selectionHaptic } from "@/lib/haptics";
+import { selectionHaptic } from "@repo/ui/phone/haptics";
 import {
   createSwipeClaim,
   SwipeClaimProvider,
   useGuardedBySwipe,
 } from "@/lib/swipe-claim";
-import { pressTag } from "../ui/press-name";
+import { pressTag } from "@repo/ui/phone/press-name";
 import { useUi } from "@repo/ui/phone/around";
 
 const WEEKDAY_LETTERS = weekdayColumns().map(({ letter }) => letter);

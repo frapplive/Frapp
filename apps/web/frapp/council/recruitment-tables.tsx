@@ -22,8 +22,8 @@ import { ProgressBar } from "@repo/ui/web/progress";
 import { cn } from "../ui/cn";
 import { useElementWidth } from "../ui/element-width";
 import { Face } from "../ui/face";
-import { FOCUS_CLASS } from "../ui/focus";
-import { pressAttributes } from "../ui/press-name";
+import { FOCUS_CLASS } from "@repo/ui/web/focus";
+import { pressAttributes } from "@repo/ui/web/press-name";
 import { Symbol } from "@repo/ui/web/symbol";
 import {
   TABLE_BODY_CLASS,

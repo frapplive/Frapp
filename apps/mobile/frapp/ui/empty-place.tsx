@@ -10,7 +10,7 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import { color, size, space, text } from "@repo/theme/phone";
 import { Button } from "./button";
 import { EmptyArt } from "./empty-art";
-import { pressTag } from "./press-name";
+import { pressTag } from "@repo/ui/phone/press-name";
 
 /**
  * An empty place (#9088): its own picture with the missing piece outlined in

@@ -26,13 +26,13 @@ import {
   nothingMatchesLine,
   searchPlaceholder,
 } from "@repo/validation";
-import { Chip } from "../ui/chip";
+import { Chip } from "@repo/ui/web/chip";
 import { cn } from "../ui/cn";
-import { EmojiText } from "../ui/emoji";
-import { useLayerHost } from "../ui/layer-host";
+import { EmojiText } from "@repo/ui/web/emoji";
+import { useLayerHost } from "@repo/ui/web/layer";
 import { OPTION_ROW_CLASS } from "../ui/picker";
 import { FLOAT_ENTER_CLASS } from "../ui/popover";
-import { pressAttributes } from "../ui/press-name";
+import { pressAttributes } from "@repo/ui/web/press-name";
 import { ErrorCard } from "../ui/states";
 import { useAskHost } from "../ask/ask-host";
 import { WithMark } from "../ask/wordmark";
@@ -233,17 +233,18 @@ export function FindDialog({
             </div>
             {find.kinds.length > 1 ? (
               <div className="fr:flex fr:flex-wrap fr:gap-2 fr:pointer-coarse:gap-y-4.5 fr:px-4 fr:pt-3">
-                <Chip pressed={find.filter === "All"} onPress={find.showAll}>
-                  {SEARCH_WORDS.all}
-                </Chip>
+                <Chip
+                  label={SEARCH_WORDS.all}
+                  pressed={find.filter === "All"}
+                  onPress={find.showAll}
+                />
                 {find.kinds.map((kind) => (
                   <Chip
+                    label={kind.label}
                     key={kind.group}
                     pressed={find.filter === kind.group}
                     onPress={() => find.toggle(kind.group)}
-                  >
-                    {kind.label}
-                  </Chip>
+                  />
                 ))}
               </div>
             ) : null}

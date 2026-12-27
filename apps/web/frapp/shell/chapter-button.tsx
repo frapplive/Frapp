@@ -20,7 +20,7 @@ import {
 } from "@repo/validation";
 import { useSelectChapter } from "@/lib/auth/select-chapter";
 import { cn } from "../ui/cn";
-import { FOCUS_CLASS } from "../ui/focus";
+import { FOCUS_CLASS } from "@repo/ui/web/focus";
 import { Menu, type MenuEntry } from "../ui/menu";
 import { Symbol } from "@repo/ui/web/symbol";
 import { errorToast } from "../ui/toast";

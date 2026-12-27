@@ -10,13 +10,13 @@ import {
 import { useGuardedBySwipe } from "@/lib/swipe-claim";
 import { color, opacity, size, space, text } from "@repo/theme/phone";
 import { useOwnInset } from "./edge";
-import { emojiText } from "./emoji";
-import { holdHoverWord, useHoverWord } from "./hover-word";
+import { emojiText } from "@repo/ui/phone/emoji";
+import { holdHoverWord, useHoverWord } from "@repo/ui/phone/hover-word";
 import { SECTION_HEADER_INK } from "./on-wash";
-import { pressTag } from "./press-name";
+import { pressTag } from "@repo/ui/phone/press-name";
 import { useAccent } from "@repo/ui/phone/around";
 import { Symbol } from "@repo/ui/phone/symbol";
-import { SMALL_SYMBOL_REACH, touchReach } from "./touch";
+import { SMALL_SYMBOL_REACH, touchReach } from "@repo/ui/phone/touch";
 import { UnreadCount } from "./unread-marks";
 
 const TITLE = text("title", "bold");
@@ -60,7 +60,7 @@ type SectionHeaderProps = {
   onFoldedChange?: (folded: boolean) => void;
   /** The name of a shelf of rows, not of what is on the page: small and grey. */
   quiet?: boolean;
-  /** The fold's recorded name (`press-name.ts`); a title can be a member's words. */
+  /** The fold's recorded name (`press-name`); a title can be a member's words. */
   track?: string;
   /**
    * With `onFoldedChange`: the section's menu, from `useThingMenu` (a chat
@@ -177,7 +177,7 @@ export function SectionHeader({
 
 type LinkButtonProps = {
   label: string;
-  /** Its recorded name when the label is built at runtime (`press-name.ts`). */
+  /** Its recorded name when the label is built at runtime (`press-name`). */
   track?: string;
   onPress: () => void;
   /** The type role of the line it sits in. */

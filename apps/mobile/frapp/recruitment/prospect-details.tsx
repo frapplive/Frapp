@@ -24,7 +24,7 @@ import { RUSH_RATING_MAX } from "@repo/validation";
 import { color, size, space, text } from "@repo/theme/phone";
 import { Fact } from "@repo/ui/phone/fact";
 import { Button, IconButton } from "../ui/button";
-import { Chip } from "../ui/chip";
+import { Chip } from "@repo/ui/phone/chip";
 import { Face } from "../ui/face";
 import { FactRow } from "../ui/fact-row";
 import { useFailureToast } from "../ui/failure-toast";
@@ -34,7 +34,7 @@ import { Group, Row } from "../ui/row";
 import { SectionHeader } from "../ui/section-header";
 import { Sheet } from "../ui/sheet";
 import { ErrorCard, Skeleton, SkeletonLine } from "../ui/states";
-import { StatusSymbol } from "../ui/status-symbol";
+import { StatusSymbol } from "@repo/ui/phone/word-mark";
 import { failed } from "./failed";
 
 /**

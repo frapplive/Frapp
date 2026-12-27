@@ -17,7 +17,7 @@ import {
 } from "@repo/validation";
 import { ChatCard } from "@repo/ui/web/chat-card";
 import { PLACE_PATHS } from "../shell/pages";
-import { EmojiText } from "../ui/emoji";
+import { EmojiText } from "@repo/ui/web/emoji";
 import { CardLine, CardLink, CardTitle, CardType } from "../ui/message-card";
 import { useChapterModules } from "./chapter-modules";
 

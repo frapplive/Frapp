@@ -1,7 +1,7 @@
 import { Pressable, StyleSheet, View } from "react-native";
 import { useSettledPress } from "@/lib/use-settled-press";
 import { color, composerAnatomy, radius, size } from "@repo/theme/phone";
-import { pressTag } from "./press-name";
+import { pressTag } from "@repo/ui/phone/press-name";
 import { useAccent } from "@repo/ui/phone/around";
 import { Symbol } from "@repo/ui/phone/symbol";
 
@@ -32,7 +32,7 @@ export function SendButton({
   testID = "send-button",
 }: {
   label: string;
-  /** Its recorded name when the label is built at runtime (`press-name.ts`). */
+  /** Its recorded name when the label is built at runtime (`press-name`). */
   track?: string;
   ready: boolean;
   /** Why it is grey, read with it; null when it isn't. */

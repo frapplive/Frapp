@@ -38,9 +38,9 @@ import {
 } from "@/lib/chat/chat-density";
 import { useNetwork } from "@/lib/providers/network-provider";
 import { SavedField } from "../settings/saved-field";
-import { AboutMark } from "../ui/about-mark";
+import { AboutMark, StatusSymbol } from "@repo/ui/web/word-mark";
 import { Button } from "../ui/button";
-import { EmojiText } from "../ui/emoji";
+import { EmojiText } from "@repo/ui/web/emoji";
 import { Face } from "../ui/face";
 import { cn } from "../ui/cn";
 import { Pane, paneEdgeClass } from "../ui/pane";
@@ -55,8 +55,7 @@ import {
   SkeletonFace,
   SkeletonWords,
 } from "../ui/states";
-import { StatusSymbol } from "../ui/status-symbol";
-import { Switch } from "../ui/switch";
+import { Switch } from "@repo/ui/web/switch";
 import { Symbol } from "@repo/ui/web/symbol";
 import { errorToast, dismissToast, toast } from "../ui/toast";
 import { useBackgroundPick } from "./background-photo-pick";

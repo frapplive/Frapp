@@ -3,9 +3,9 @@
 import type { ReactNode } from "react";
 import { ChoiceMark } from "@repo/ui/web/choice-mark";
 import { cn } from "./cn";
-import { FOCUS_CLASS, REACH_CLASS } from "./focus";
-import { HoverWord } from "./hover-word";
-import { pressAttributes } from "./press-name";
+import { FOCUS_CLASS, REACH_CLASS } from "@repo/ui/web/focus";
+import { HoverWord } from "@repo/ui/web/hover-word";
+import { pressAttributes } from "@repo/ui/web/press-name";
 
 /**
  * A name over what is under it, in a list of days or beside one: a day's with

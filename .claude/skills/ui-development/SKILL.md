@@ -193,7 +193,7 @@ These are the constraints web habits most often break:
   the fence's token lint catches them ([`spec/ui/cutover.md` § Tokens](../../../spec/ui/cutover.md#tokens)).
   The theme is dark-only.
 - Anything that floats over a screen (a sheet, a menu, a dialog) draws through `Layer`
-  (`frapp/ui/layer.tsx`), which hands it to the `LayerHost` inside `FrappUi`
+  (`@repo/ui/phone/layer`), which hands it to the `LayerHost` inside `FrappUi`
   (`frapp/ui/provider.tsx`, mounted by `app/(app)/_layout.tsx` and by `StartLayout` for `(auth)`).
   Never React Native's `Modal`: it is its own native window and draws over the update prompt (lint).
 - The root, `app/_layout.tsx`, still mounts legacy pieces until they are moved or rebuilt;

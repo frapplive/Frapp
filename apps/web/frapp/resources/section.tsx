@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { cn } from "../ui/cn";
-import { FOCUS_CLASS, REACH_CLASS } from "../ui/focus";
+import { FOCUS_CLASS, REACH_CLASS } from "@repo/ui/web/focus";
 import { SectionHeader } from "../ui/section-header";
 import { Symbol } from "@repo/ui/web/symbol";
 

@@ -41,7 +41,7 @@ import { PaneHeader } from "../ui/pane-header";
 import { Picker } from "../ui/picker";
 import { Group, RadioGroup, RadioRow, Row } from "../ui/row";
 import { ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
-import { Switch } from "../ui/switch";
+import { Switch } from "@repo/ui/web/switch";
 import { toast } from "../ui/toast";
 
 function AccessFrame({

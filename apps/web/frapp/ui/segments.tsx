@@ -4,10 +4,10 @@ import * as RadixTabs from "@radix-ui/react-tabs";
 import { useRef, type KeyboardEvent, type ReactNode } from "react";
 import { cn } from "./cn";
 import type { ControlSize } from "./control-size";
-import { FOCUS_CLASS, REACH_CLASS } from "./focus";
+import { FOCUS_CLASS, REACH_CLASS } from "@repo/ui/web/focus";
 import { usePaneHeaderFold } from "./narrow";
 import { Picker } from "./picker";
-import { pressAttributes } from "./press-name";
+import { pressAttributes } from "@repo/ui/web/press-name";
 import { rovingTarget } from "./roving";
 
 /**
@@ -126,7 +126,7 @@ function Segments<T extends string>({
   value: T | null;
   onChange: (value: T) => void;
   label: string;
-  /** Its recorded name when the label is built at runtime (`press-name.ts`). */
+  /** Its recorded name when the label is built at runtime (`press-name`). */
   track?: string;
   size: SegmentSize;
   /** Share the width of what holds it, instead of sizing to its words. */
@@ -217,7 +217,7 @@ export function ViewSwitch<T extends string>({
   label: string;
   /** What the folded switch says while none is held: "All suggestions". */
   none?: string;
-  /** Its recorded name when the label is built at runtime (`press-name.ts`). */
+  /** Its recorded name when the label is built at runtime (`press-name`). */
   track?: string;
   size?: SegmentSize;
   className?: string;
@@ -274,7 +274,7 @@ export function Choice<T extends string>({
   onChange: (value: T) => void;
   /** What is being answered, for a screen reader: "Proof". */
   label: string;
-  /** Its recorded name when the label is built at runtime (`press-name.ts`). */
+  /** Its recorded name when the label is built at runtime (`press-name`). */
   track?: string;
   size?: SegmentSize;
   /**
@@ -321,7 +321,7 @@ export function Tabs<T extends string>({
   onChange: (value: T) => void;
   /** What the sections are of, for a screen reader: "Maya Kim". */
   label: string;
-  /** Its recorded name when the label is built at runtime (`press-name.ts`). */
+  /** Its recorded name when the label is built at runtime (`press-name`). */
   track?: string;
   /**
    * Off in a small card or a popover: the track is as wide as its words and

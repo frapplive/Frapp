@@ -25,7 +25,7 @@ export function CopyButton({
   value: string;
   /** "Copy email". */
   label: string;
-  /** Its recorded name when the label is built at runtime (`press-name.ts`). */
+  /** Its recorded name when the label is built at runtime (`press-name`). */
   track?: string;
   /** The toast's line when the clipboard refuses. */
   failed: string;
@@ -78,7 +78,7 @@ export function CopyWordsButton({
 }: {
   /** "Copy the link". */
   label: string;
-  /** Its recorded name when the label is built at runtime (`press-name.ts`). */
+  /** Its recorded name when the label is built at runtime (`press-name`). */
   track?: string;
   /** `small` in a row; the size of the button it stands beside elsewhere. */
   size?: ButtonProps["size"];

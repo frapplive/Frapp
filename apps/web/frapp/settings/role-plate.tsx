@@ -19,13 +19,13 @@ import {
 import { UNCOLORED } from "@repo/theme/paper";
 import { Face } from "../ui/face";
 import { IconButton } from "../ui/icon-button";
-import { LockedValue } from "../ui/locked";
+import { LockedValue } from "@repo/ui/web/locked";
 import { Picker } from "../ui/picker";
 import { Plate, PLATE_PRESS_CLASS, PlateRow } from "../ui/plate";
 import { Popover } from "../ui/popover";
-import { pressAttributes } from "../ui/press-name";
+import { pressAttributes } from "@repo/ui/web/press-name";
 import { Row } from "../ui/row";
-import { Switch } from "../ui/switch";
+import { Switch } from "@repo/ui/web/switch";
 import { Symbol } from "@repo/ui/web/symbol";
 import { toast } from "../ui/toast";
 import { RoleColorPicker } from "./role-color";

@@ -71,7 +71,7 @@ import { cn } from "../ui/cn";
 import { MoreMenu } from "../ui/menu";
 import { NameCardBars } from "../ui/name-card-bars";
 import { PAPER_PART_CLASS } from "../ui/paper";
-import { pressAttributes } from "../ui/press-name";
+import { pressAttributes } from "@repo/ui/web/press-name";
 import { CONTROL_WORDS, MEMBER_CONTACT_COPY } from "@repo/validation";
 
 /** The way back from a step inside the card, for whoever holds its Escape. */

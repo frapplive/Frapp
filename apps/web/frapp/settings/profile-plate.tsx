@@ -19,8 +19,8 @@ import {
 import { settingMark } from "@repo/hooks/settings-search";
 import { useNetwork } from "@/lib/providers/network-provider";
 import { ChapterMark } from "../shell/chapter-mark";
-import { FOCUS_ON_END_CLASS } from "../ui/focus";
-import { LockedValue } from "../ui/locked";
+import { FOCUS_ON_END_CLASS } from "@repo/ui/web/focus";
+import { LockedValue } from "@repo/ui/web/locked";
 import { PickerPill } from "../ui/picker";
 import { Plate, PlateRow } from "../ui/plate";
 import { Popover } from "../ui/popover";

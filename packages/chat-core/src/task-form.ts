@@ -820,7 +820,6 @@ export const TASK_FORM_LABELS = {
   justYou: TASK_FOLLOWER_COPY.justYou,
   fromHint: TASK_FOLLOWER_COPY.hint,
   fixedDeadline: TASK_EXTENSION_COPY.fixedDeadline,
-  fixedDeadlineHint: TASK_EXTENSION_COPY.fixedDeadlineHint,
   upForGrabs: "Up for grabs",
   posted: (title: string) => `${title} is up for grabs`,
   none: "None",

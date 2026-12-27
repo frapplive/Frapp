@@ -7,7 +7,7 @@ import { MESSAGE_WORDS } from "@repo/validation";
 import { color, radius, size, space, text } from "@repo/theme/phone";
 import { Face } from "../ui/face";
 import { useAccent } from "@repo/ui/phone/around";
-import { touchReach } from "../ui/touch";
+import { touchReach } from "@repo/ui/phone/touch";
 import { AlbumOfferLine, type AlbumOfferKit } from "./album-offer";
 import { ChatHintLine } from "./chat-hint-line";
 import { ForwardedCard } from "./forwarded-card";

@@ -1,0 +1,67 @@
+/* GENERATED from switch.look.ts. Don't edit: npm run looks:write -w packages/ui */
+@layer components {
+  .ui-switch-track {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-switch-track {
+    width: var(--fr-spacing-control);
+    height: var(--fr-spacing-icon);
+    flex-direction: row;
+    align-items: center;
+    padding-left: var(--fr-spacing-0_5);
+    padding-right: var(--fr-spacing-0_5);
+    border-radius: var(--fr-radius-full);
+    background-color: var(--fr-color-fill-active);
+  }
+  .ui-switch-track:where(.ui-switch-track--ink-on) {
+    background-color: var(--fr-color-accent-primary);
+  }
+  .ui-switch-track:where(.ui-switch-track--ink-on-night) {
+    background-color: var(--fr-color-paper-ink-light);
+  }
+  .ui-switch-track:where(.ui-switch-track--ink-on-day) {
+    background-color: var(--fr-color-paper-ink);
+  }
+  .ui-switch-track:where(.ui-switch-track--ink-off-rest) {
+    background-color: var(--fr-color-paper-label-night);
+  }
+  .ui-switch-track:where(.ui-switch-track--ink-off-night) {
+    background-color: var(--fr-color-paper-label-night);
+  }
+  .ui-switch-track:where(.ui-switch-track--ink-off-day) {
+    background-color: var(--fr-color-paper-label);
+  }
+  .ui-switch-knob {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-switch-knob {
+    width: var(--fr-spacing-icon-small);
+    height: var(--fr-spacing-icon-small);
+    border-radius: var(--fr-radius-full);
+    background-color: var(--fr-color-text-muted);
+  }
+  .ui-switch-knob:where(.ui-switch-knob--ink-on) {
+    background-color: var(--fr-color-accent-on-primary);
+  }
+  .ui-switch-knob:where(.ui-switch-knob--ink-on-night) {
+    background-color: var(--fr-color-paper-ink);
+  }
+  .ui-switch-knob:where(.ui-switch-knob--ink-on-day) {
+    background-color: var(--fr-color-paper-ink-light);
+  }
+  .ui-switch-knob:where(.ui-switch-knob--ink-off-rest) {
+    background-color: var(--fr-color-paper-ink-light-muted);
+  }
+  .ui-switch-knob:where(.ui-switch-knob--ink-off-night) {
+    background-color: var(--fr-color-paper-ink-light);
+  }
+  .ui-switch-knob:where(.ui-switch-knob--ink-off-day) {
+    background-color: var(--fr-color-paper-ink);
+  }
+}

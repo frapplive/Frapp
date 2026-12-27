@@ -23,9 +23,9 @@ import {
 } from "@repo/validation";
 import { Button, type ButtonProps } from "./button";
 import { cn } from "./cn";
-import { EmojiText } from "./emoji";
+import { EmojiText } from "@repo/ui/web/emoji";
 import { SearchField } from "./field";
-import { FOCUS_CLASS, REACH_CLASS } from "./focus";
+import { FOCUS_CLASS, REACH_CLASS } from "@repo/ui/web/focus";
 import { IconButton } from "./icon-button";
 import { MoreMenu, MoreTray, type MenuEntry } from "./menu";
 import {

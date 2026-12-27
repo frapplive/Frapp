@@ -16,7 +16,7 @@ import { ChatCard } from "@repo/ui/phone/chat-card";
 import { useConnection } from "@/lib/connection/use-connection";
 import { color, space, text } from "@repo/theme/phone";
 import { Button } from "../ui/button";
-import { emojiText } from "../ui/emoji";
+import { emojiText } from "@repo/ui/phone/emoji";
 import { CardLine, CardTitle, CardType } from "../ui/message-card";
 import { LinkButton } from "../ui/section-header";
 import { usePickRole } from "../profile/use-pick-role";

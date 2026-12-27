@@ -44,7 +44,7 @@ import type { BarAsks } from "@/frapp/ui/bar-asks";
 import { MainButton, type BarMain } from "@/frapp/ui/bar-main";
 import type { BarSearch } from "@/frapp/ui/bar-middle";
 import { BarPanel } from "@/frapp/ui/bar-panel";
-import { Layer } from "@/frapp/ui/layer";
+import { Layer } from "@repo/ui/phone/layer";
 import { FrappUi } from "@/frapp/ui/provider";
 import { Screen } from "@/frapp/ui/screen";
 import { PHONE_WORDS } from "@/frapp/ui/words";

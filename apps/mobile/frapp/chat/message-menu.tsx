@@ -39,9 +39,9 @@ import {
 } from "@repo/theme/phone";
 import { Around } from "../ui/around";
 import type { Box } from "../ui/beside";
-import { Emoji } from "../ui/emoji";
+import { Emoji } from "@repo/ui/phone/emoji";
 import { useGrow } from "../ui/grow";
-import { Layer } from "../ui/layer";
+import { Layer } from "@repo/ui/phone/layer";
 import { useMenuInset } from "../ui/menu";
 import {
   type MenuEntry,
@@ -49,7 +49,7 @@ import {
   MenuRows,
   type MenuTile,
 } from "../ui/menu-rows";
-import { pressTag } from "../ui/press-name";
+import { pressTag } from "@repo/ui/phone/press-name";
 import { useAccent, useUi } from "@repo/ui/phone/around";
 import { Symbol, type SymbolName } from "@repo/ui/phone/symbol";
 import { HELD_AIR, HELD_GAP, heldPlace } from "./held-place";

@@ -13,14 +13,14 @@ import { optionMatchesSearch } from "@repo/hooks/fuzzy-match";
 import { CONTROL_WORDS, nothingMatchesLine } from "@repo/validation";
 import { cn } from "./cn";
 import type { ControlSize } from "./control-size";
-import { useFieldControl } from "./field";
+import { useFieldControl } from "@repo/ui/web/field-control";
 import {
   FIELD_FOCUS_CLASS,
   FIELD_LINE_CLASS,
   FIELD_REST_CLASS,
 } from "./filled-field";
-import { FOCUS_CLASS, REACH_CLASS } from "./focus";
-import { PLATE_FOCUS_CLASSES, useOnPlate } from "./on-plate";
+import { FOCUS_CLASS, REACH_CLASS } from "@repo/ui/web/focus";
+import { PLATE_FOCUS_CLASSES, useOnPlate } from "@repo/ui/web/stands-on";
 import { Popover } from "./popover";
 import { Symbol } from "@repo/ui/web/symbol";
 

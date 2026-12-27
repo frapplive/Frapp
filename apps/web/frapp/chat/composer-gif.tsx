@@ -10,9 +10,9 @@ import { useAutoplayGifs } from "@repo/hooks";
 import { composerAnatomy } from "@repo/theme/tokens";
 import { COMPOSER_CARD_WORDS } from "@repo/validation";
 import { cn } from "../ui/cn";
-import { FOCUS_CLASS } from "../ui/focus";
-import { HoverWord } from "../ui/hover-word";
-import { pressAttributes } from "../ui/press-name";
+import { FOCUS_CLASS } from "@repo/ui/web/focus";
+import { HoverWord } from "@repo/ui/web/hover-word";
+import { pressAttributes } from "@repo/ui/web/press-name";
 import { LandingRing, useCardLanding } from "./card-landing";
 import {
   PictureRemove,

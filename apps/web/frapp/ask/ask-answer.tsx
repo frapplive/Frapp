@@ -42,11 +42,11 @@ import {
 import { Question } from "@repo/ui/web/turn";
 import { ownOrigins } from "../chat/own-link";
 import { Button } from "../ui/button";
-import { Chip } from "../ui/chip";
+import { Chip } from "@repo/ui/web/chip";
 import { cn } from "../ui/cn";
 import { CopyButton } from "../ui/copy-button";
 import { useFailureToast } from "../ui/failure-toast";
-import { FOCUS_CLASS } from "../ui/focus";
+import { FOCUS_CLASS } from "@repo/ui/web/focus";
 import { IconButton } from "../ui/icon-button";
 import { MoreMenu, type MenuEntry } from "../ui/menu";
 import { Symbol } from "@repo/ui/web/symbol";
@@ -643,12 +643,11 @@ function AnswerActions({
           <div className="fr:flex fr:flex-wrap fr:gap-1.5 fr:pointer-coarse:gap-x-2 fr:pointer-coarse:gap-y-4.5">
             {ASK_FEEDBACK_REASONS.map((reason) => (
               <Chip
+                label={ASK_FEEDBACK_COPY.reasons[reason]}
                 key={reason}
                 pressed={row.reason === reason}
                 onPress={() => row.giveReason(reason)}
-              >
-                {ASK_FEEDBACK_COPY.reasons[reason]}
-              </Chip>
+              />
             ))}
           </div>
           {/* Only when a report would keep the answer (it came with its

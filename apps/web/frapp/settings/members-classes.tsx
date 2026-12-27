@@ -28,7 +28,7 @@ import { Group, Row } from "../ui/row";
 import { SectionHeader } from "../ui/section-header";
 import { AddLine } from "../ui/sortable";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
-import { Switch } from "../ui/switch";
+import { Switch } from "@repo/ui/web/switch";
 import { errorToast, tellAs } from "../ui/toast";
 import { BackLink, Footnote, opens, useRefuseOffline } from "./members-parts";
 

@@ -19,7 +19,7 @@ import {
 } from "@repo/hooks";
 import { failureLine } from "@repo/hooks/error-copy";
 import { GIF_PICKER_WORDS } from "@repo/validation";
-import { pressHaptic } from "@/lib/haptics";
+import { pressHaptic } from "@repo/ui/phone/haptics";
 import {
   color,
   opacity,

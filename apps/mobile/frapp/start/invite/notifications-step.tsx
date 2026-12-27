@@ -4,7 +4,7 @@ import type { HouseView } from "@repo/house-scene/view";
 import { START_WORDS } from "@repo/validation";
 import type { usePushPrimer } from "@/lib/notifications/use-push-primer";
 import { timing } from "@repo/theme/phone";
-import { useAndroidBack } from "../../ui/android-back";
+import { useAndroidBack } from "@repo/ui/phone/android-back";
 import { Button } from "../../ui/button";
 import { useFailureToast } from "../../ui/failure-toast";
 import { AppAhead } from "../app-ahead";

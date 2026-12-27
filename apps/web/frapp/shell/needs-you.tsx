@@ -31,7 +31,7 @@ import { remindEntry } from "../chat/remind-entry";
 import { CouncilAnswerDialog } from "../council/council-answer-dialog";
 import { taskPagePath } from "../tasks/task-paths";
 import type { MenuEntry } from "../ui/menu";
-import { pressAttributes } from "../ui/press-name";
+import { pressAttributes } from "@repo/ui/web/press-name";
 import { Symbol, type SymbolName } from "@repo/ui/web/symbol";
 import { PressedTask } from "../ui/task-card";
 import { errorToast, tellNoticeAs } from "../ui/toast";

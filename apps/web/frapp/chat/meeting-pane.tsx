@@ -12,7 +12,7 @@ import { EVENT_PAGE_WORDS, useEventPage } from "@repo/hooks/event-page";
 import { eventWebHref } from "@repo/validation";
 import { EventAgenda } from "../events/event-agenda";
 import { cn } from "../ui/cn";
-import { FOCUS_CLASS } from "../ui/focus";
+import { FOCUS_CLASS } from "@repo/ui/web/focus";
 import { usePaneHeaderNarrow } from "../ui/narrow";
 import { IconButton } from "../ui/icon-button";
 import { Pane, PaneBody } from "../ui/pane";

@@ -12,7 +12,7 @@ import { SEARCH_WORDS, newCountLabel } from "@repo/validation";
 import { openNewSetting } from "../settings/settings-list";
 import { settingsLinkPress } from "../settings/settings-rows";
 import { color, space, text } from "@repo/theme/phone";
-import { Chip } from "../ui/chip";
+import { Chip } from "@repo/ui/phone/chip";
 import { NothingFound } from "../ui/empty-place";
 import { Group, Row } from "../ui/row";
 import { SectionHeader } from "../ui/section-header";
