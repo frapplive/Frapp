@@ -13,8 +13,6 @@ export type PaperChipProps = {
   /** After the word: the mark of one that opens a pick. */
   end?: ReactNode;
   size?: "small";
-  /** On a ticket's dark, not on a sheet. */
-  on?: "ticket";
 };
 
 /** What decides how a chip is drawn, worked out once for both drawings. */
@@ -24,12 +22,10 @@ export function chipPicks({
   roleColor,
   lead,
   size,
-  on,
 }: PaperChipProps) {
   return {
     size,
-    // One that is picked has its type's own bright color behind its word.
-    on: picked ? undefined : on,
+    state: picked ? "picked" : undefined,
     color,
     fill: picked ? (color ?? "plain") : undefined,
     dotted:
@@ -37,7 +33,7 @@ export function chipPicks({
   } as const;
 }
 
-/** A role's dot on paper; `undefined` leaves the look's own. */
+/** A role's dot; `undefined` leaves the look's own. */
 export const roleDot = (color: string | null | undefined) =>
   color ? { backgroundColor: dotOf(color) } : undefined;
 

@@ -437,11 +437,21 @@ describe("the new Frapp's status marks", () => {
     expect(over().findAllByType(StatusMark)).toHaveLength(0);
   });
 
-  it("has its own line over a form's paper, never floating over the name being typed", () => {
+  it("stands over a form's paper and takes no room, so what is being written never moves", () => {
     draw(<SpokenTitle title="New event" />);
     expect(marks()).toHaveLength(0);
     act(() => connection.set("OFFLINE"));
     expect(marks()).toHaveLength(1);
+    const drawn = tree!.root
+      .findByType(SpokenTitle)
+      .findAll(
+        (node) =>
+          (node.type as unknown) === "View" &&
+          node.parent?.type === SpokenTitle,
+      );
+    expect(drawn).toHaveLength(2);
+    for (const view of drawn)
+      expect(view.props.style.position).toBe("absolute");
     expect(over().findAllByType(StatusMark)).toHaveLength(0);
   });
 

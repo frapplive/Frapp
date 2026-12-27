@@ -9,7 +9,7 @@ import {
   space,
   text,
 } from "@repo/theme/phone";
-import { paper, ticket as ticketPaper } from "@repo/theme/paper";
+import { paper, person, ticket as ticketPaper } from "@repo/theme/paper";
 import { StyleSheet } from "react-native";
 import { describe, expect, it } from "vitest";
 import { look, type Style } from "./look";
@@ -127,8 +127,9 @@ describe("a part cut from paper", () => {
     name: "slip",
     variants: {},
     parts: {
-      sheet: { base: { paper: "sheet" } },
+      band: { base: { paper: "coral" } },
       colored: { base: { paper: "ticket.sky" } },
+      theirs: { base: { paper: "person.blue" } },
       lying: { base: { shadow: "paper" } },
       edge: { base: { fill: "ticketStub.sky" } },
       line: { base: { stroke: "paper.ink" } },
@@ -137,22 +138,28 @@ describe("a part cut from paper", () => {
   const css = cssOf(slip);
   const phone = phoneLook(slip);
 
-  it("is lit from the top, and a ticket from its stub, over a flat color the phone can fall back on", () => {
+  it("is lit from the top, and a ticket or a person's card from its near side, over a flat color the phone can fall back on", () => {
     expect(css).toContain(
-      "background-image: var(--fr-background-image-paper-sheet)",
+      "background-image: var(--fr-background-image-paper-coral)",
     );
     expect(css).toContain(
       "background-image: var(--fr-background-image-paper-ticket-sky)",
     );
-    expect(phone("sheet").style[0]).toMatchObject({
-      backgroundColor: paper.sheet,
-      experimental_backgroundImage: `linear-gradient(180deg, ${paper.sheet}, ${paper.sheetEnd})`,
+    expect(css).toContain(
+      "background-image: var(--fr-background-image-paper-person-blue)",
+    );
+    expect(phone("band").style[0]).toMatchObject({
+      backgroundColor: paper.coral,
+      experimental_backgroundImage: `linear-gradient(180deg, ${paper.coral}, ${paper.coralEnd})`,
     });
-    const { near, far } = ticketPaper.sky;
-    expect(phone("colored").style[0]).toMatchObject({
-      backgroundColor: near,
-      experimental_backgroundImage: `linear-gradient(90deg, ${near}, ${far})`,
-    });
+    for (const [part, { near, far }] of [
+      ["colored", ticketPaper.sky],
+      ["theirs", person.blue],
+    ] as const)
+      expect(phone(part).style[0]).toMatchObject({
+        backgroundColor: near,
+        experimental_backgroundImage: `linear-gradient(90deg, ${near}, ${far})`,
+      });
   });
 
   it("casts a shadow", () => {

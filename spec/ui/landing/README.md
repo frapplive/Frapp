@@ -204,7 +204,7 @@ It never says "we read every message" (Paul, 2026-11-27).
 
 Every page in Home's look, the nav and the endings are one markup that reflows, with their styles beside each component. Only Apps is still drawn twice: a wide composition at 1024 and up on a 1440 frame that scales in steps, and a phone one below 1024 (`.only-wide`, `.only-narrow` in [`app/site.css`](../../../apps/landing/app/site.css)).
 
-[`tests/visual/fold.spec.ts`](../../../apps/landing/tests/visual/fold.spec.ts) checks the built site: no sideways scroll on any page from 320 to 1920 wide, the headline and button of every page in Home's look in the first screen on a laptop and a phone (on Compare, the headline and the switch), every room lit under reduced motion, the nav out of the way at the end of a page, the logo arriving at once every time it's pressed, the number of people by touch, and the menu, the questions, the number of people, what a council shares, the poll, the steps a scene goes through, who can open a folder, an answer's sources, an upvote on the scoreboard, the other Compare page and the start form from the keyboard. The couch on Compare waits until it is on screen, and an upvote moves nothing on the scoreboard.
+[`tests/visual/fold.spec.ts`](../../../apps/landing/tests/visual/fold.spec.ts) checks the built site: no sideways scroll on any page from 320 to 1920 wide, the headline and button of every page in Home's look in the first screen on a laptop and a phone (on Compare, the headline and the switch), every room lit under reduced motion, the nav out of the way at the end of a page, the logo arriving at once every time it's pressed, the number of people by touch, and the menu, the questions, the number of people, what a council shares, the poll, the steps a scene goes through, who can open a folder, an answer's sources, an upvote on the scoreboard, the other Compare page and the start form from the keyboard. The couch on Compare waits until it is on screen, and an upvote moves nothing on the scoreboard. On a phone's screen, from the top of a page to its bottom, the stylesheet blurs nothing big, moves nothing big without end and fades in nothing bigger than half the screen.
 
 ### What the frames may draw
 
@@ -213,7 +213,8 @@ What a drawn screen may show is bounded by `spec/behavior/`, not by what would s
 - Only what the app does. No RSVP, no dues card, no read marker on a message (`app/pages.spec.ts` checks the first two). Nothing says Frapp sends or accepts bids.
 - An @Frapp question and its answer are seen by the asker alone until they post it, so the viewer is the one who asks.
 - Made-up demo people and chapters only. The repo is public: no real member's name, ever.
-- Scrolling is the browser's own, and a link to a part of a page arrives there at once. A room's lamp comes on once when you reach it, and under reduced motion everything is already on.
+- Scrolling is the browser's own, and a link to a part of a page arrives there at once. On a laptop a room's lamp comes on once when you reach it. On a phone it's already on, and under reduced motion everything is.
+- Nothing big is blurred or moves without end, the colour behind a hero included, and on a phone nothing big fades in as you reach it. An iPhone's browser draws that again for every frame, and while the page scrolls it shows black instead (Paul, 2026-12-26). The houses on Chapters are the exception, and they stand still while the page flies past.
 
 ## Marketing copy rules
 

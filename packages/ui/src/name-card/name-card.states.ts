@@ -13,6 +13,7 @@ export const nameCardStates: Record<
 > = {
   "a member with everything": {
     props: {
+      color: "green",
       face: "SA",
       name: "Sam Abernathy",
       line: "Economics, 2028",
@@ -39,6 +40,7 @@ export const nameCardStates: Record<
   },
   "one an officer timed out": {
     props: {
+      color: "orange",
       face: "GM",
       name: "Grant Mackenzie",
       line: "Finance, 2028",
@@ -56,15 +58,16 @@ export const nameCardStates: Record<
     ],
   },
   "one with a menu in its corner": {
-    props: { face: "DO", name: "Devin Okafor", menu: "More" },
+    props: { color: "purple", face: "DO", name: "Devin Okafor", menu: "More" },
     draws: ["frame", "head", "who", "name", "menu"],
   },
   "one who has said nothing about themselves": {
-    props: { face: "MF", name: "Maximilian Featherstonehaugh" },
+    props: { color: "blue", face: "MF", name: "Maximilian Featherstonehaugh" },
     draws: ["frame", "head", "who", "name"],
   },
   "one with no role yet, for an officer who can give one": {
     props: {
+      color: "pink",
       face: "TV",
       name: "Theo Vance",
       roles: [{ id: "none", name: "No base role yet", color: null }],

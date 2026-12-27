@@ -32,7 +32,7 @@ import { WaitingCard } from "./waiting-card";
 import { postingPath, taskPath } from "../shell/places";
 import { useTaskRowMenu } from "../tasks/task-menu";
 import { ConfirmStep } from "../tasks/task-sheets";
-import { size, space } from "@repo/theme/phone";
+import { space } from "@repo/theme/phone";
 import { TasksBars } from "./calendar-bars";
 import { EmptyPlace } from "../ui/empty-place";
 import { Face, FaceStack } from "../ui/face";
@@ -91,13 +91,11 @@ export function TasksView({
   const sections = lingerInView(view.sections, ticks.lingering);
   if (view.failed) {
     return (
-      <View style={styles.inset}>
-        <ErrorCard
-          title={TASK_VIEW_WORDS.cantLoad}
-          retrying={view.retrying}
-          onRetry={view.retry}
-        />
-      </View>
+      <ErrorCard
+        title={TASK_VIEW_WORDS.cantLoad}
+        retrying={view.retrying}
+        onRetry={view.retry}
+      />
     );
   }
   if (view.loading) return <TasksBars />;
@@ -380,6 +378,5 @@ function SuggestedCard({ row }: { row: RowOf<"suggested"> }) {
 
 const styles = StyleSheet.create({
   sections: { gap: space[5] },
-  inset: { paddingHorizontal: size.screenInset },
   headerActions: { flexDirection: "row", alignItems: "center", gap: space[4] },
 });

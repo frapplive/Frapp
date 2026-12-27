@@ -13,7 +13,6 @@ import {
   RUSH_BID_VOTE_START_WORDS,
   RUSH_BID_VOTE_WORDS,
   bidVoteClosesWords,
-  bidVoteUntilWords,
 } from "./rush-bid-vote-words";
 import { rushCandidateFixture, rushStageFixture } from "./rush-fixtures";
 
@@ -218,10 +217,6 @@ describe("entering a result", () => {
 describe("the words", () => {
   it("says a closing time by its day", () => {
     const at = (day: number, month = 10) => new Date(2026, month, day, 20, 0);
-    expect(bidVoteUntilWords(at(4), new Date(2026, 10, 4, 9))).toBe(
-      "Until 8:00 PM",
-    );
-    expect(bidVoteUntilWords(at(5), now)).toBe("Until 8:00 PM tomorrow");
     expect(bidVoteClosesWords(at(4), new Date(2026, 10, 4, 9))).toBe(
       "Closes today at 8:00 PM",
     );

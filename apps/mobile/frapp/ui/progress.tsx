@@ -1,6 +1,6 @@
-import { StyleSheet, Text, View } from "react-native";
+import { StyleSheet, View } from "react-native";
 import Svg, { Circle } from "react-native-svg";
-import { color, radius, size, space, text } from "@repo/theme/phone";
+import { color, radius, size, space } from "@repo/theme/phone";
 
 /**
  * How far along something is, as a ring: a faint track and the share done
@@ -79,29 +79,21 @@ const along = (share: number) =>
  *
  * `then` is a second share after the first, in its own colour, with a thin
  * gap between the two (a time's yes, then its if needed).
- *
- * `mark` is a point it has to reach (a vote's quorum): a tick across the bar
- * with its words over it.
  */
 export function ProgressBar({
   share,
-  size: step = "thin",
   fill = color.text,
   then,
-  mark,
   testID,
 }: {
   /** From 0 to 1. */
   share: number;
-  /** `thin` in a row; `thick` where a screen is about it. */
-  size?: "thin" | "thick";
   fill?: string;
   then?: { share: number; fill: string };
-  mark?: { share: number; label: string };
   testID?: string;
 }) {
-  const bar = (
-    <View style={[styles.bar, step === "thick" && styles.barThick]}>
+  return (
+    <View style={styles.bar}>
       <View
         testID={testID}
         style={[styles.barFill, { width: along(share), backgroundColor: fill }]}
@@ -117,30 +109,7 @@ export function ProgressBar({
       ) : null}
     </View>
   );
-  if (!mark) return bar;
-  const left = along(mark.share);
-  return (
-    <View
-      accessibilityElementsHidden
-      importantForAccessibility="no-hide-descendants"
-    >
-      <View style={[styles.markWords, { left }]}>
-        <Text style={styles.markLabel} numberOfLines={1}>
-          {mark.label}
-        </Text>
-      </View>
-      <View style={styles.marked}>
-        {bar}
-        <View testID="progress-mark" style={[styles.mark, { left }]} />
-      </View>
-    </View>
-  );
 }
-
-/** The room a mark's words are centred in, half to each side of it. */
-const MARK_WORDS = size.progressFigure;
-const HALF_MARK_WORDS = MARK_WORDS / 2;
-const HALF_TICK = space[0.5] / 2;
 
 const styles = StyleSheet.create({
   bar: {
@@ -150,27 +119,8 @@ const styles = StyleSheet.create({
     borderRadius: radius.bar,
     backgroundColor: color.fillActive,
   },
-  barThick: { height: space[2] },
   barFill: { height: "100%", borderRadius: radius.bar },
   barNext: { marginLeft: StyleSheet.hairlineWidth },
-  // In flow, so it grows with the phone's text size and pushes the bar down.
-  markWords: {
-    width: MARK_WORDS,
-    marginLeft: -HALF_MARK_WORDS,
-    alignItems: "center",
-  },
-  markLabel: { ...text("meta"), color: color.textMuted },
-  // The tick stands past the bar at both edges.
-  marked: { paddingVertical: space[1.5] },
-  mark: {
-    position: "absolute",
-    top: 0,
-    bottom: 0,
-    width: space[0.5],
-    marginLeft: -HALF_TICK,
-    borderRadius: radius.full,
-    backgroundColor: color.text,
-  },
   parts: { flexDirection: "row", gap: space[1] },
   part: {
     flex: 1,

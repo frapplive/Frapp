@@ -25,7 +25,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { KeyboardAvoidingArea } from "@/lib/keyboard";
 import { color, scrollbar, size, space } from "@repo/theme/phone";
 import { BlurTarget, GlassBackdrop, useBlurTarget } from "./glass";
-import { useFloatingBarRoom } from "./bar-foot";
+import { useFloatingBarBottom, useFloatingBarRoom } from "./bar-foot";
 import { BarTeller, useBarScroll, useBarTab, useWayBack } from "./bar-host";
 import { type BarAsks, leavesItself } from "./bar-asks";
 import { useClearOfBar } from "./clear-of-bar";
@@ -170,9 +170,15 @@ type ScreenProps = {
   /**
    * What the phone's one bar holds for it (`BarAsks`): its main button, its
    * search, Cancel. An opened page has its way back, at its top left,
-   * without asking.
+   * without asking. `null` is a page that leaves the bar out, as a story
+   * does: what there is to press is in its `foot`.
    */
-  bar?: BarAsks;
+  bar?: BarAsks | null;
+  /**
+   * What the page is answered with, at a thumb and in sight however far its
+   * content is read: a vote's Yes and No. It is over the bar, or in its place.
+   */
+  foot?: ReactNode;
   /**
    * The content starts at the screen's very top, under the clock: an album's
    * cover (`Poster`).
@@ -221,7 +227,8 @@ const NOTHING: BarAsks = {};
  */
 export function Screen({
   header,
-  bar = NOTHING,
+  bar: asks = NOTHING,
+  foot,
   bleed = false,
   scrollRef,
   onScroll,
@@ -231,12 +238,15 @@ export function Screen({
   children,
 }: ScreenProps) {
   const insets = useSafeAreaInsets();
+  const bar = asks ?? NOTHING;
   const poster = usePosterSize();
   const notice = useContext(ScreenNoticeContext);
   // One to come back from has the opened page's bar, on a tab too.
   const isPlace = useBarTab() !== null && !leavesItself(bar);
   const back = useWayBack(bar);
-  const barRoom = useFloatingBarRoom(isPlace);
+  const underBar = useFloatingBarRoom(isPlace);
+  const noBar = useFloatingBarBottom();
+  const barRoom = asks ? underBar : noBar;
   const scrolled = useBarScroll();
   const barScroll = isPlace ? scrolled : null;
   const target = useBlurTarget();
@@ -311,7 +321,7 @@ export function Screen({
       style={styles.fill}
       contentContainerStyle={{
         paddingTop: bleed ? 0 : insets.top,
-        paddingBottom: barRoom,
+        paddingBottom: foot ? space[4] : barRoom,
       }}
       scrollEnabled={!locked}
       refreshControl={
@@ -364,6 +374,7 @@ export function Screen({
         style={styles.fill}
       >
         {lifted}
+        {foot ? <View style={{ paddingBottom: barRoom }}>{foot}</View> : null}
         <TopShade
           y={down}
           back={back !== null}
@@ -379,7 +390,7 @@ export function Screen({
           </View>
         ) : null}
       </BlurTarget>
-      <BarTeller bar={bar} />
+      {asks ? <BarTeller bar={asks} /> : null}
     </>
   );
   return (

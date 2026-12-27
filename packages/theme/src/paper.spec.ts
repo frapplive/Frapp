@@ -1,21 +1,12 @@
 import { AA_NORMAL, contrastRatio, mixHex, parseHex } from "@repo/color";
 import { describe, expect, it } from "vitest";
-import { CARDS, paper, PAPERS, ticket } from "./paper";
+import { CARDS, paper, person, PERSON_COLOURS, ticket } from "./paper";
+import { faceTint } from "./tokens";
 
 const ratio = (a: string, b: string) =>
   contrastRatio(parseHex(a)!, parseHex(b)!);
 
 describe("ink reads on every paper", () => {
-  it.each(PAPERS.flatMap((name) => [name, `${name}End`] as const))(
-    "on the %s",
-    (sheet) => {
-      for (const ink of ["ink", "inkMuted", "inkRust", "inkGreen"] as const)
-        expect(ratio(paper[ink], paper[sheet]), ink).toBeGreaterThanOrEqual(
-          AA_NORMAL,
-        );
-    },
-  );
-
   it.each(CARDS.flatMap((name) => [name, `${name}End`] as const))(
     "in light words on the %s card",
     (card) => {
@@ -37,16 +28,24 @@ describe("ink reads on every paper", () => {
     },
   );
 
-  it("on a small label, over a sheet and over a ticket", () => {
-    // Each label is ink, or black, laid thinly over what is under it.
+  it.each(Object.entries(person))("on a %s name card", (_, { near, far }) => {
+    for (const side of [near, far])
+      expect(ratio(paper.inkLight, side)).toBeGreaterThanOrEqual(AA_NORMAL);
+  });
+
+  it("on the wall calendar: its days, those outside the month, and today", () => {
+    for (const side of [ticket.coral.near, ticket.coral.far])
+      for (const ink of ["inkLight", "inkLightMuted", "inkLate"] as const)
+        expect(ratio(paper[ink], side), ink).toBeGreaterThanOrEqual(AA_NORMAL);
+  });
+
+  it("on a small label, over a ticket and over a name card", () => {
+    // A label is black, laid thinly over what is under it.
     const alpha = (rgba: string) => Number(/([\d.]+)\)$/.exec(rgba)![1]);
-    for (const sheet of [paper.sheet, paper.sheetEnd])
-      for (const ink of ["inkMuted", "inkRust", "inkGreen"] as const)
-        expect(
-          ratio(paper[ink], mixHex(sheet, paper.ink, alpha(paper.label))),
-          ink,
-        ).toBeGreaterThanOrEqual(AA_NORMAL);
-    for (const { near, far } of Object.values(ticket))
+    for (const { near, far } of [
+      ...Object.values(ticket),
+      ...Object.values(person),
+    ])
       for (const side of [near, far])
         for (const ink of [
           "inkLight",
@@ -58,4 +57,9 @@ describe("ink reads on every paper", () => {
             ink,
           ).toBeGreaterThanOrEqual(AA_NORMAL);
   });
+});
+
+it("has a color for a person for each tint behind their letters, in its order", () => {
+  expect(PERSON_COLOURS).toHaveLength(faceTint.length);
+  expect(Object.keys(person)).toEqual([...PERSON_COLOURS]);
 });

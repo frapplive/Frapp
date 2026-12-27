@@ -197,6 +197,8 @@ import { DIRECTORY_WORDS as WORDS } from "@repo/hooks";
 import { REMOVE_CONFIRM_BODY } from "@repo/hooks/member-removal-copy";
 import { POINTS_LEDGER_WORDS } from "@repo/hooks/points-tools";
 import { MEMBER_ROLES_WORDS } from "@repo/hooks/member-roles";
+import { nameCardColour } from "@repo/hooks/name-card";
+import { person } from "@repo/theme/paper";
 import {
   DEFAULT_POINT_WORDS,
   MEMBER_CONTACT_COPY,
@@ -380,6 +382,18 @@ describe("a member's page on the phone", () => {
     expect(shown).toContain("212");
     expect(shown).not.toContain(WORDS.placeOf(3, 47));
     expect(labels()).toContain(WORDS.placeOf(3, 47));
+  });
+
+  it("cuts their card from the color behind their letters", async () => {
+    await draw();
+    const card = tree!.root.findAll(
+      ({ props: { testID } }) => testID === "name-card.frame",
+    )[0]!;
+    expect(card.props.style).toContainEqual(
+      expect.objectContaining({
+        backgroundColor: person[nameCardColour(COLE.user_id)].near,
+      }),
+    );
   });
 
   it("keeps their real name on the card, the nickname in the line under it (#8231)", async () => {

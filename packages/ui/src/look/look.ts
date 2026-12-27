@@ -1,7 +1,7 @@
 import type {
   CARDS,
   paper,
-  PAPERS,
+  PersonColour,
   ticket,
   TicketColour,
 } from "@repo/theme/paper";
@@ -44,7 +44,9 @@ export type Colour =
   | `ticketStub.${keyof typeof ticket}`;
 /** What a part is cut from: a color that falls away from its lit side. */
 export type Paper =
-  (typeof PAPERS | typeof CARDS)[number] | `ticket.${keyof typeof ticket}`;
+  | (typeof CARDS)[number]
+  | `ticket.${keyof typeof ticket}`
+  | `person.${PersonColour}`;
 export type Space = keyof typeof space;
 /** A size by name, a step of the spacing scale, or the whole width there is. */
 export type Length = keyof typeof size | Space | "full";

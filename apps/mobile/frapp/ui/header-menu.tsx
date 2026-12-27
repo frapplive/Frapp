@@ -12,7 +12,7 @@ export function loneEntry(entries: readonly MenuEntry[] | undefined) {
 /**
  * A page's menu at the top of it: a ···, or, where it would hold one row, that
  * row's own button, never a ··· of one (`loneMenuRow`). It is on glass only
- * over something that scrolls under it, and in ink on a name card.
+ * over something that scrolls under it, and in a card's own ink on one.
  */
 export function HeaderMenu({
   label,
@@ -21,7 +21,7 @@ export function HeaderMenu({
 }: {
   label: string;
   entries: readonly MenuEntry[];
-  surface?: "glass" | "paper";
+  surface?: "glass" | "paper" | "card";
 }) {
   const lone = loneEntry(entries);
   return lone ? (

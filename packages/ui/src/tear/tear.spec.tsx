@@ -1,4 +1,4 @@
-import { paper, ticket } from "@repo/theme/paper";
+import { ticket } from "@repo/theme/paper";
 import { describe, expect, it } from "vitest";
 import {
   draw,
@@ -38,6 +38,5 @@ describe("what a tear looks like", () => {
     expect(seen("a ticket's", "stub")).toBe(ticket.amber.stub);
     expect(seen("a ticket's", "body")).toBe(ticket.amber.near);
     expect(seen("one that is over", "stub")).toBe(ticket.sky.near);
-    expect(seen("a white one's", "body")).toBe(paper.sheet);
   });
 });

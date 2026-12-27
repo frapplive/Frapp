@@ -71,14 +71,12 @@ function Waiting({ read }: { read: ReturnType<typeof useCouncilEvent> }) {
     body = <EmptyLine line={WORDS.gone} />;
   } else if (read.isError) {
     body = (
-      <View style={styles.inset}>
-        <ErrorCard
-          title={WORDS.eventCantLoad}
-          error={read.error}
-          retrying={read.isFetching}
-          onRetry={() => void read.refetch()}
-        />
-      </View>
+      <ErrorCard
+        title={WORDS.eventCantLoad}
+        error={read.error}
+        retrying={read.isFetching}
+        onRetry={() => void read.refetch()}
+      />
     );
   } else {
     body = (
@@ -454,14 +452,12 @@ function ChapterBody({
     );
   } else if (read.isError) {
     body = (
-      <View style={styles.inset}>
-        <ErrorCard
-          title={WORDS.chapterCantLoad}
-          error={read.error}
-          retrying={read.isFetching}
-          onRetry={() => void read.refetch()}
-        />
-      </View>
+      <ErrorCard
+        title={WORDS.chapterCantLoad}
+        error={read.error}
+        retrying={read.isFetching}
+        onRetry={() => void read.refetch()}
+      />
     );
   } else {
     body = (

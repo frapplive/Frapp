@@ -1,8 +1,8 @@
 import { look } from "../look/look";
 
 /**
- * A calendar on the wall: the month's name on a coral band, its days on a
- * white sheet, and the months to come showing under it. The day picked has a
+ * A calendar on the wall: the month's name on a coral band, its days on the
+ * same coral with the lights down, and the months to come showing under it. The day picked has a
  * ring drawn round it, and each day a dot for what is on it.
  */
 export const wallLook = look({
@@ -44,7 +44,7 @@ export const wallLook = look({
         width: "full",
         borderRadius: "group",
         overflow: "hidden",
-        paper: "sheet",
+        paper: "ticket.coral",
       },
     },
     band: {
@@ -73,7 +73,7 @@ export const wallLook = look({
       base: {
         flex: 1,
         text: "small",
-        color: "paper.inkMuted",
+        color: "paper.inkLightMuted",
         textAlign: "center",
       },
     },
@@ -106,11 +106,11 @@ export const wallLook = look({
     },
     ringLine: { base: { stroke: "paper.ring" } },
     digits: {
-      base: { text: "title", textWeight: "bold", color: "paper.ink" },
+      base: { text: "title", textWeight: "bold", color: "paper.inkLight" },
       when: {
         tone: {
-          outside: { color: "paper.inkMuted", textWeight: "regular" },
-          today: { color: "paper.inkRust" },
+          outside: { color: "paper.inkLightMuted", textWeight: "regular" },
+          today: { color: "paper.inkLate" },
         },
       },
     },

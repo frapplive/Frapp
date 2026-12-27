@@ -35,6 +35,12 @@ import { expect, test, type Page } from "@playwright/test";
  *     the upvotes on Chapters and the switch between the Compare pages.
  * 11. What moves once waits until it's on screen, and pressing something moves
  *     nothing else.
+ * 12. On a phone the stylesheet blurs nothing big, moves nothing big without end
+ *     and fades in nothing bigger than half the screen, from the top of a page to
+ *     its bottom. WebKit draws that again for every frame, and holds whatever lies
+ *     over it apart, until the page goes black under a thumb that scrolls (#9224).
+ *     The houses on Chapters are drawn by a script, and `live-house.spec.tsx` has
+ *     them stand still then.
  */
 
 const ROUTES = [
@@ -87,6 +93,66 @@ test.describe("no horizontal scroll", () => {
           `${route} at ${width}px scrolls sideways`,
         ).toBeLessThanOrEqual(0);
       }
+    });
+  }
+});
+
+test.describe("an iPhone keeps up with a scroll", () => {
+  // The nav's glass, a bonfire's flame and a dot that pulses are under this.
+  const BIG = 200 * 200;
+  // Something that fades or moves in once may be bigger, up to this: a bus, an open drawer.
+  const HALF_A_SCREEN = (390 * 844) / 2;
+  for (const route of ROUTES) {
+    test(`${route} has nothing big to draw over and over`, async ({ page }) => {
+      await open(page, route, 390, 844);
+      const heavy = await page.evaluate(
+        async ([big, half]) => {
+          const size = (el: Element, pseudo?: string | null) => {
+            const { width, height } = pseudo
+              ? getComputedStyle(el, pseudo)
+              : el.getBoundingClientRect();
+            return parseFloat(`${width}`) * parseFloat(`${height}`);
+          };
+          const named = (el: Element) =>
+            `${el.tagName.toLowerCase()}.${el.getAttribute("class")}`;
+          const blurred = [...document.querySelectorAll("*")].flatMap((el) => {
+            const { filter, backdropFilter, willChange } = getComputedStyle(el);
+            const why = [
+              filter.includes("blur(") && "a blur",
+              backdropFilter.includes("blur(") && "a blur of what is behind it",
+              willChange !== "auto" && "will-change",
+            ].filter(Boolean);
+            return why.length && size(el) > big
+              ? [`${named(el)} has ${why.join(" and ")}`]
+              : [];
+          });
+          // Much of what moves only starts once it is on screen.
+          const moving = new Set<string>();
+          const end = document.documentElement.scrollHeight;
+          for (let y = 0; y < end; y += window.innerHeight / 2) {
+            window.scrollTo(0, y);
+            await new Promise(requestAnimationFrame);
+            await new Promise(requestAnimationFrame);
+            for (const { effect } of document.getAnimations()) {
+              if (!(effect instanceof KeyframeEffect) || !effect.target)
+                continue;
+              const { target, pseudoElement } = effect;
+              const across = size(target, pseudoElement);
+              const what = `${named(target)}${pseudoElement ?? ""}`;
+              if (effect.getTiming().iterations === Infinity) {
+                if (across > big) moving.add(`${what} never stops moving`);
+              } else if (across > half)
+                moving.add(`${what} fades or moves in as you reach it`);
+            }
+          }
+          return [...blurred, ...moving];
+        },
+        [BIG, HALF_A_SCREEN] as const,
+      );
+      expect(
+        heavy,
+        "Draw it as a gradient, or let it stand still: see .field in app/site.css and .room in components/building/room.module.css",
+      ).toEqual([]);
     });
   }
 });

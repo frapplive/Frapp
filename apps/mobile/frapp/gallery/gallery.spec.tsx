@@ -52,7 +52,7 @@ describe("the gallery", () => {
         "Section header",
         "Rows",
         "Sections",
-        "Progress and stars",
+        "Progress",
         "Empty, loading, and a part that failed",
       ],
     ],

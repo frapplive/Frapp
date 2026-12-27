@@ -3,8 +3,8 @@ import type { TicketColour } from "@repo/theme/paper";
 export type TearProps = {
   /** What it tears off: a stub in that color, or in the same with the lights down. */
   stub: { color: TicketColour } | { worn: TicketColour };
-  /** What is left: a ticket's color, or a white sheet. */
-  body: TicketColour | "sheet";
+  /** What is left, in the same with the lights down. */
+  body: TicketColour;
   size?: "next" | "small";
 };
 

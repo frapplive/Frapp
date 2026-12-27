@@ -2,7 +2,8 @@ import {
   CARDS,
   dot,
   paper,
-  PAPERS,
+  person,
+  type PersonColour,
   ticket,
   type TicketColour,
 } from "@repo/theme/paper";
@@ -49,11 +50,14 @@ const colour = (key: Colour) => {
 };
 /** The flat color under the light on it, which is what shows without it. */
 const cutFrom = (key: Paper): PartStyle => {
-  const plain = [...PAPERS, ...CARDS].find((name) => name === key);
+  const plain = CARDS.find((name) => name === key);
+  const [family, name] = key.split(".") as [string, string];
   const { near, far } = plain
     ? { near: paper[plain], far: paper[`${plain}End`] }
-    : ticket[key.slice("ticket.".length) as Cut];
-  // A sheet is lit from the top; a ticket gets darker toward its picture.
+    : family === "person"
+      ? person[name as PersonColour]
+      : ticket[name as Cut];
+  // A band is lit from the top; a colored card gets darker toward its far side.
   const angle = plain ? 180 : 90;
   return {
     backgroundColor: near,

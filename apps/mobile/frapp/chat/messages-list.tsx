@@ -318,14 +318,12 @@ export function MessagesList({
 
   if (missing) {
     return missing.isError ? (
-      <View style={styles.inset}>
-        <ErrorCard
-          title={MESSAGES_PAGE_WORDS.failed}
-          error={missing.error}
-          retrying={missing.isFetching}
-          onRetry={() => void missing.refetch()}
-        />
-      </View>
+      <ErrorCard
+        title={MESSAGES_PAGE_WORDS.failed}
+        error={missing.error}
+        retrying={missing.isFetching}
+        onRetry={() => void missing.refetch()}
+      />
     ) : (
       <Skeleton label={MESSAGES_PAGE_WORDS.loading}>
         <Group>
@@ -495,7 +493,6 @@ const NO_CATEGORIES: readonly never[] = [];
 const styles = StyleSheet.create({
   list: { gap: space[2] },
   section: { gap: space[1] },
-  inset: { paddingHorizontal: size.screenInset },
   row: {
     flexDirection: "row",
     alignItems: "center",

@@ -106,14 +106,12 @@ function TakeAttendanceBody({ page }: { page: TakeAttendancePage }) {
       return <EmptyLine line={TAKE_ATTENDANCE_WORDS.closed[page.reason]} />;
     case "error":
       return (
-        <View style={styles.inset}>
-          <ErrorCard
-            title={TAKE_ATTENDANCE_WORDS.cantLoad}
-            error={page.error}
-            retrying={page.retrying}
-            onRetry={page.retry}
-          />
-        </View>
+        <ErrorCard
+          title={TAKE_ATTENDANCE_WORDS.cantLoad}
+          error={page.error}
+          retrying={page.retrying}
+          onRetry={page.retry}
+        />
       );
     default:
       return <RollCall page={page} />;

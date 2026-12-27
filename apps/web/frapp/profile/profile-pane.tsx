@@ -57,7 +57,7 @@ import { S } from "../ui/symbol";
  * Your own Profile (#9149), opened beside the Directory at `/profile`, where
  * anyone else's opens at `/members?member=<id>`.
  *
- * It leads with the paper name card every member's page leads with: your
+ * It leads with the name card every member's page leads with: your
  * photo, which opens Change photo, your name, your status, which opens the
  * four statuses and your own line, your bio, and your roles, which open the
  * whole list and, for an officer who may give roles, Add role. Under it your

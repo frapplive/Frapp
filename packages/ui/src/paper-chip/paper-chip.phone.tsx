@@ -11,13 +11,13 @@ import {
 
 const ui = phoneLook(paperChipLook);
 
-/** A pill on a sheet or a ticket. What a press does is the caller's, around it. */
+/** A pill on a colored card. What a press does is the caller's, around it. */
 export function PaperChip(props: PaperChipProps) {
-  const { size, on, color, fill, dotted } = chipPicks(props);
+  const { size, state, color, fill, dotted } = chipPicks(props);
   const dot = ui("dot", { color });
-  const word = ui("word", { on });
+  const word = ui("word", { state });
   return (
-    <View {...ui("frame", { size, on, picked: fill })}>
+    <View {...ui("frame", { size, picked: fill })}>
       {props.picked ? (
         <Svg viewBox={CHECK.view} {...ui("check")}>
           <Path

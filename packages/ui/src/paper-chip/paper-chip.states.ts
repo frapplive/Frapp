@@ -4,7 +4,7 @@ import type { PaperChipProps } from "./paper-chip.model";
 type Part = keyof typeof paperChipLook.parts;
 
 /**
- * Every state a chip on paper can be in, and the parts either drawing must
+ * Every state a chip can be in, and the parts either drawing must
  * show in it, in order. Written out, not worked out from the model.
  */
 export const paperChipStates: Record<
@@ -12,19 +12,19 @@ export const paperChipStates: Record<
   { props: PaperChipProps; draws: Part[] }
 > = {
   "a type to pick": {
-    props: { word: "Social", color: "pink", on: "ticket" },
+    props: { word: "Social", color: "pink" },
     draws: ["frame", "dot", "word"],
   },
   "the type picked": {
-    props: { word: "Social", color: "pink", picked: true, on: "ticket" },
+    props: { word: "Social", color: "pink", picked: true },
     draws: ["frame", "check", "tick", "word"],
   },
   "a type with no color, picked": {
-    props: { word: "Other", color: "plain", picked: true, on: "ticket" },
+    props: { word: "Other", color: "plain", picked: true },
     draws: ["frame", "check", "tick", "word"],
   },
   "who may read something": {
-    props: { word: "Everyone in the chapter", size: "small", on: "ticket" },
+    props: { word: "Everyone in the chapter", size: "small" },
     draws: ["frame", "word"],
   },
   "a role": {

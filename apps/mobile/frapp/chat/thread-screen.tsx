@@ -626,13 +626,11 @@ function Thread({
                       </View>
                     ) : null}
                     {thread.repliesError && rows.length === 0 ? (
-                      <View style={styles.inset}>
-                        <ErrorCard
-                          title={SIDE_PANE_WORDS.threadFailed}
-                          error={thread.repliesError}
-                          onRetry={thread.retryLoad}
-                        />
-                      </View>
+                      <ErrorCard
+                        title={SIDE_PANE_WORDS.threadFailed}
+                        error={thread.repliesError}
+                        onRetry={thread.retryLoad}
+                      />
                     ) : thread.isLoading && rows.length === 0 ? (
                       <Skeleton label={SIDE_PANE_WORDS.threadLoading}>
                         <SkeletonRow />
@@ -771,11 +769,7 @@ function ReplyLine({ count }: { count: number }) {
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  center: {
-    justifyContent: "center",
-    paddingHorizontal: size.screenInset,
-  },
-  inset: { paddingHorizontal: size.screenInset },
+  center: { justifyContent: "center" },
   replyLine: {
     flexDirection: "row",
     alignItems: "center",

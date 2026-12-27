@@ -177,7 +177,7 @@ export function FileFailed({
   body?: string;
 }) {
   return (
-    <View style={styles.inset}>
+    <View style={styles.failed}>
       <ErrorCard
         title={RESOURCES_WORDS.cantShowFile}
         body={body}
@@ -198,5 +198,5 @@ const styles = StyleSheet.create({
     gap: space[3],
     padding: size.screenInset,
   },
-  inset: { paddingHorizontal: size.screenInset, paddingTop: size.screenInset },
+  failed: { paddingTop: size.screenInset },
 });

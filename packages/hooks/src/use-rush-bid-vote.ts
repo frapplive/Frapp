@@ -589,7 +589,8 @@ export type RushBidVotePage = {
    */
   state: "loading" | "missing" | "failed" | "ready";
   view: RushBidVoteView | null;
-  answer: ReturnType<typeof useAnswerRushBidVote>;
+  /** The same answer again changes nothing, and still goes on to the next. */
+  answer: (name: RushBidVoteNameView, choice: RushBidVoteAnswer) => void;
   /** Takes a runner's action: asks its question first, or does it at once. */
   ask: (action: RushBidVoteAction) => void;
   /**
@@ -601,10 +602,13 @@ export type RushBidVotePage = {
   cancel: () => void;
   /** Does what was asked about. */
   confirm: () => void;
-  /** Looks at a name in the list beside the stage. */
+  /** Puts somebody on the stage. */
   look: (nameId: string) => void;
   tryAgain: () => void;
 };
+
+/** How long an answer is seen on the card before the next person is up. */
+export const BID_VOTE_ANSWER_SEEN_MS = 600;
 
 /** An address that names no vote: gone or not theirs, or not an id at all. */
 const NO_VOTE: readonly (number | undefined)[] = [400, 404];
@@ -672,11 +676,22 @@ export function useRushBidVotePage({
     [vote, now, viewerId, pick, opened, offline, busy, bigScreen],
   );
 
-  const stageKey = view?.stage?.key;
+  // Only in the room does somebody else move the vote on: through a vote open
+  // for a while, the next person is up because of this answer, and what failed
+  // is still about it.
+  const roomKey = view?.mode === "room" ? view.stage?.key : undefined;
   const onNextName = useEffectEvent(untell);
   useEffect(() => {
-    if (stageKey) onNextName();
-  }, [stageKey]);
+    if (roomKey) onNextName();
+  }, [roomKey]);
+
+  // Somebody just answered stays up for a moment, then the next is.
+  const seen = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => clearTimeout(seen.current), []);
+  const lookAt = (nameId: string) => {
+    clearTimeout(seen.current);
+    if (vote) setPick(pickBidVoteName(vote, nameId));
+  };
 
   const [asking, setAsking] = useState<string | null>(null);
   const asked =
@@ -697,7 +712,20 @@ export function useRushBidVotePage({
     view,
     answer: (name, choice) => {
       untell();
-      answer(name, choice);
+      const same = name.pills?.some(
+        (pill) => pill.picked && pill.answer === choice,
+      );
+      if (!same) answer(name, choice);
+      if (!same && offline) return;
+      if (!view || view.mode === "room" || view.layout === "list") return;
+      const next = view.upNext;
+      lookAt(name.nameId);
+      // Chosen, not only next in line: an answer that fails to save puts its
+      // person back in front, and never under a press meant for this one.
+      seen.current = setTimeout(
+        () => setPick(next && vote ? pickBidVoteName(vote, next.nameId) : null),
+        BID_VOTE_ANSWER_SEEN_MS,
+      );
     },
     ask: (action) => {
       if (action.disabled) return;
@@ -712,9 +740,7 @@ export function useRushBidVotePage({
       setAsking(null);
       void run(asked.step);
     },
-    look: (nameId) => {
-      if (vote) setPick(pickBidVoteName(vote, nameId));
-    },
+    look: lookAt,
     tryAgain: () => void query.refetch(),
   };
 }

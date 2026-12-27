@@ -635,14 +635,6 @@ export const size = {
   /** A fact's label, beside its value, and on a small phone (`packages/ui/src/fact`). */
   factLabel: 108,
   factLabelSmall: 84,
-  /** Whose name a page is showing a whole room, over it (`displayStage`). */
-  faceStage: 84,
-  /**
-   * What is kept under that name for the vote on it: as tall as a runner's
-   * settled result, the tallest of its usual states, so the face and the
-   * name stay where they are when a vote closes and the next one opens.
-   */
-  stageFoot: 200,
   /** The chapter's mark in the sidebar. */
   mark: 30,
   /**

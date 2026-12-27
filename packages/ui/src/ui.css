@@ -1,6 +1,7 @@
 /* GENERATED. Don't edit: npm run looks:write -w packages/ui */
 @import "./adding/adding.css";
 @import "./answer-mark/answer-mark.css";
+@import "./ballot/ballot.css";
 @import "./box/box.css";
 @import "./chat-card/chat-card.css";
 @import "./class-card/class-card.css";

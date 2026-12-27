@@ -9,11 +9,11 @@ import {
 
 const uiClass = webLook<PaperChipLook>("paper-chip");
 
-/** A pill on a sheet or a ticket. What a press does is the caller's, around it. */
+/** A pill on a colored card. What a press does is the caller's, around it. */
 export function PaperChip(props: PaperChipProps) {
-  const { size, on, color, fill, dotted } = chipPicks(props);
+  const { size, state, color, fill, dotted } = chipPicks(props);
   return (
-    <span className={uiClass("frame", { size, on, picked: fill })}>
+    <span className={uiClass("frame", { size, picked: fill })}>
       {props.picked ? (
         <svg
           aria-hidden="true"
@@ -38,7 +38,9 @@ export function PaperChip(props: PaperChipProps) {
         />
       ) : null}
       {props.lead}
-      <span className={uiClass("word", { on }, "fr:shrink")}>{props.word}</span>
+      <span className={uiClass("word", { state }, "fr:shrink")}>
+        {props.word}
+      </span>
       {props.end}
     </span>
   );

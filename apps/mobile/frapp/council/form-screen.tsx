@@ -81,14 +81,12 @@ export function CouncilFormScreen() {
     body = <EmptyLine line={COUNCIL_RECRUITMENT_WORDS.noAccess} />;
   } else if (!settings || !shown) {
     body = page.query.isError ? (
-      <View style={styles.inset}>
-        <ErrorCard
-          title={WORDS.cantLoad}
-          error={page.query.error}
-          retrying={page.query.isFetching}
-          onRetry={() => void page.query.refetch()}
-        />
-      </View>
+      <ErrorCard
+        title={WORDS.cantLoad}
+        error={page.query.error}
+        retrying={page.query.isFetching}
+        onRetry={() => void page.query.refetch()}
+      />
     ) : (
       <Skeleton label={WORDS.loading}>
         <SkeletonRow lead="none" />

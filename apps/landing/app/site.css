@@ -144,35 +144,85 @@ button {
   overflow: hidden;
   background: var(--background-image-wash);
 }
-.field span {
-  position: absolute;
-  border-radius: 50%;
-  filter: blur(90px);
-  will-change: transform;
-}
 .field .v {
+  --colour: var(--color-wash-1);
   width: 54%;
   aspect-ratio: 1;
   left: -12%;
   top: -38%;
-  background: var(--color-wash-1);
   opacity: 0.62;
 }
 .field .w {
+  --colour: var(--color-wash-2);
   width: 46%;
   aspect-ratio: 1;
   left: 30%;
   top: 24%;
-  background: var(--color-wash-2);
   opacity: 0.5;
 }
 .field .t {
+  --colour: var(--color-wash-3);
   width: 52%;
   aspect-ratio: 1;
   right: -14%;
   bottom: -46%;
-  background: var(--color-wash-3);
   opacity: 0.66;
+}
+/*
+ * A disc of --colour under a 90px blur, drawn as the gradient that comes to the
+ * same thing: 180px more all round, fading either side of the disc's own edge.
+ * A real blur is worked out again for every frame, which an iPhone can't keep up
+ * with while the page scrolls.
+ */
+.field span,
+.pn .g {
+  position: absolute;
+  box-sizing: content-box;
+  margin: -180px;
+  padding: 180px;
+  background: radial-gradient(
+    closest-side,
+    color-mix(in srgb, var(--colour) 97%, transparent) calc(100% - 360px),
+    color-mix(in srgb, var(--colour) 91%, transparent) calc(100% - 315px),
+    color-mix(in srgb, var(--colour) 81%, transparent) calc(100% - 270px),
+    color-mix(in srgb, var(--colour) 65%, transparent) calc(100% - 225px),
+    color-mix(in srgb, var(--colour) 45%, transparent) calc(100% - 180px),
+    color-mix(in srgb, var(--colour) 27%, transparent) calc(100% - 135px),
+    color-mix(in srgb, var(--colour) 13%, transparent) calc(100% - 90px),
+    color-mix(in srgb, var(--colour) 5%, transparent) calc(100% - 45px),
+    transparent
+  );
+}
+/* On a narrow page a disc is too small to reach its full colour: --full is how far it gets. */
+@media (max-width: 767.98px) {
+  .field span {
+    --full: 86%;
+    --lit: color-mix(in srgb, var(--colour) var(--full), transparent);
+    background: radial-gradient(
+      closest-side,
+      var(--lit),
+      color-mix(in srgb, var(--lit) 86%, transparent) 22%,
+      color-mix(in srgb, var(--lit) 53%, transparent) 43%,
+      color-mix(in srgb, var(--lit) 23%, transparent) 65%,
+      color-mix(in srgb, var(--lit) 6%, transparent) 86%,
+      transparent
+    );
+  }
+}
+@media (max-width: 639.98px) {
+  .field span {
+    --full: 74%;
+  }
+}
+@media (max-width: 519.98px) {
+  .field span {
+    --full: 59%;
+  }
+}
+@media (max-width: 429.98px) {
+  .field span {
+    --full: 46%;
+  }
 }
 .field.fade-in {
   -webkit-mask-image: linear-gradient(180deg, transparent 0, #000 30%);
@@ -230,41 +280,6 @@ button {
       linear-gradient(#0f0d22, #211c40 40%, #3f2c52);
   }
 }
-@media (prefers-reduced-motion: no-preference) {
-  .field .v {
-    animation: fa 26s ease-in-out infinite alternate;
-  }
-  .field .w {
-    animation: fb 34s ease-in-out infinite alternate;
-  }
-  .field .t {
-    animation: fc 30s ease-in-out infinite alternate;
-  }
-}
-@keyframes fa {
-  from {
-    transform: translate3d(0, 0, 0) scale(1);
-  }
-  to {
-    transform: translate3d(16%, 12%, 0) scale(1.18);
-  }
-}
-@keyframes fb {
-  from {
-    transform: translate3d(0, 0, 0) scale(1);
-  }
-  to {
-    transform: translate3d(-18%, -10%, 0) scale(1.25);
-  }
-}
-@keyframes fc {
-  from {
-    transform: translate3d(0, 0, 0) scale(1.1);
-  }
-  to {
-    transform: translate3d(-14%, -14%, 0) scale(0.95);
-  }
-}
 
 /* ── Type and links ───────────────────────────────────────────────────── */
 
@@ -303,9 +318,6 @@ button {
   background: #121116;
 }
 .pn .g {
-  position: absolute;
-  border-radius: 50%;
-  filter: blur(90px);
   z-index: -1;
 }
 
