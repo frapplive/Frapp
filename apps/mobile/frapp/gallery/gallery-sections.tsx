@@ -1,11 +1,6 @@
 import { useState, type ComponentProps } from "react";
 import { StyleSheet, Text, View } from "react-native";
-import {
-  CONTROL_WORDS,
-  moreLabel,
-  nothingMatchesLine,
-  TOAST_UNDO_WORD,
-} from "@repo/validation";
+import { CONTROL_WORDS, moreLabel, TOAST_UNDO_WORD } from "@repo/validation";
 import { paper } from "@repo/theme/paper";
 import { color, radius, size, space, text } from "@repo/theme/phone";
 import { Adding } from "@repo/ui/phone/adding";
@@ -62,6 +57,18 @@ import { addingStates } from "@repo/ui/states/adding";
 import { dayTicketStates, openedDayStates } from "@repo/ui/states/day-ticket";
 import { eventTicketStates } from "@repo/ui/states/event-ticket";
 import { linkButtonStates } from "@repo/ui/states/link-button";
+import { emptyLineStates } from "@repo/ui/states/empty-line";
+import { emptyPlaceStates } from "@repo/ui/states/empty-place";
+import { errorCardStates } from "@repo/ui/states/error-card";
+import {
+  skeletonControlStates,
+  skeletonFaceStates,
+  skeletonHeadingStates,
+  skeletonLineStates,
+  skeletonRowStates,
+  skeletonTicketStates,
+  skeletonWordsStates,
+} from "@repo/ui/states/skeleton";
 import { sectionHeaderStates } from "@repo/ui/states/section-header";
 import { unreadStates } from "@repo/ui/states/unread";
 import { checkboxStates } from "@repo/ui/states/checkbox";
@@ -121,13 +128,21 @@ import { UnreadCount, UnreadDot } from "@repo/ui/phone/unread";
 import { Choice } from "../ui/segments";
 import { AddLine, ShowAllLine, Sortable } from "../ui/sortable";
 import { Sheet } from "../ui/sheet";
+import { EmptyLine } from "@repo/ui/phone/empty-line";
+import { EmptyPlace } from "@repo/ui/phone/empty-place";
+import { ErrorCard } from "@repo/ui/phone/error-card";
 import {
-  EmptyLine,
-  ErrorCard,
   Skeleton,
+  SkeletonClassCards,
+  SkeletonControl,
+  SkeletonFace,
+  SkeletonHeading,
   SkeletonLine,
   SkeletonRow,
-} from "../ui/states";
+  SkeletonTasks,
+  SkeletonTicket,
+  SkeletonWords,
+} from "@repo/ui/phone/skeleton";
 import { Switch } from "@repo/ui/phone/switch";
 import { LockedValue, ViewOnly } from "@repo/ui/phone/locked";
 import { wordMarkStates } from "@repo/ui/states/word-mark";
@@ -512,7 +527,6 @@ type Loading = "loaded" | "loading" | "failed" | "empty";
 
 /** A failure that trying again can fix, and one that would be refused again. */
 const NO_ANSWER = Object.assign(new Error("Server error"), { status: 503 });
-const REFUSED = Object.assign(new Error("Forbidden"), { status: 403 });
 
 /** Section headers, groups and rows, tabs, and the three states of a list. */
 /** The boards' agenda (R15Meetings), for the sortable list. */
@@ -1263,28 +1277,55 @@ export function Lists({ say }: { say: Say }) {
             )}
           </Group>
         )}
-        <Note>
-          A refusal offers no retry, because it would be refused again
-        </Note>
-        <ErrorCard
-          title="Recruitment didn't load"
-          error={REFUSED}
-          onRetry={() => say("Try again")}
-        />
-        <Note>{"A screen's better words"}</Note>
-        <ErrorCard
-          title="Google Drive stopped syncing"
-          body="Northfield's link to Google expired on Tuesday."
-        />
-        <Note>A search that matched nothing, and a line that is loading</Note>
+        <Note>What a failure can be</Note>
+        {Object.entries(errorCardStates).map(([state, { props }]) => (
+          <ErrorCard key={state} {...props} />
+        ))}
+        <Note>Nothing there, and not known yet</Note>
         <Group>
-          <EmptyLine line={nothingMatchesLine("bylaws 2019")} />
+          {Object.entries(emptyLineStates).map(([state, { props }]) => (
+            <EmptyLine key={state} {...props} />
+          ))}
         </Group>
-        <Stack>
-          <Skeleton label="Loading">
-            <SkeletonLine width="long" />
-          </Skeleton>
-        </Stack>
+        {Object.entries(emptyPlaceStates).map(([state, { props }]) => (
+          <EmptyPlace key={state} {...props} />
+        ))}
+        <Note>Every shape that loads</Note>
+        <Skeleton label="Loading">
+          <View style={styles.loading}>
+            <Group>
+              {Object.entries(skeletonRowStates).map(([state, { props }]) => (
+                <SkeletonRow key={state} {...props} />
+              ))}
+            </Group>
+            {Object.entries(skeletonHeadingStates).map(([state, { props }]) => (
+              <SkeletonHeading key={state} {...props} />
+            ))}
+            {Object.entries(skeletonTicketStates).map(([state, { props }]) => (
+              <SkeletonTicket key={state} {...props} />
+            ))}
+            <SkeletonTasks />
+            <SkeletonClassCards />
+            <Stack>
+              {Object.entries(skeletonLineStates).map(([state, { props }]) => (
+                <SkeletonLine key={state} {...props} />
+              ))}
+              {Object.entries(skeletonWordsStates).map(([state, { props }]) => (
+                <SkeletonWords key={state} {...props} />
+              ))}
+              {Object.entries(skeletonControlStates).map(
+                ([state, { props }]) => (
+                  <SkeletonControl key={state} {...props} />
+                ),
+              )}
+            </Stack>
+            <Line>
+              {Object.entries(skeletonFaceStates).map(([state, { props }]) => (
+                <SkeletonFace key={state} {...props} />
+              ))}
+            </Line>
+          </View>
+        </Skeleton>
       </Section>
     </>
   );
@@ -1917,6 +1958,7 @@ export function Layers({ say }: { say: Say }) {
 }
 
 const styles = StyleSheet.create({
+  loading: { gap: space[2.5] },
   glassRow: {
     flexDirection: "row",
     gap: space[2],

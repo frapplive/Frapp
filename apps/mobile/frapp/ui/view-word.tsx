@@ -19,7 +19,7 @@ import { PickerList, type PickerOption } from "./picker";
 import { emojiText } from "@repo/ui/phone/emoji";
 import { pressTag } from "@repo/ui/phone/press-name";
 import { useAccent } from "@repo/ui/phone/around";
-import { SkeletonLine } from "./states";
+import { SkeletonLine } from "@repo/ui/phone/skeleton";
 import { Symbol } from "@repo/ui/phone/symbol";
 
 /**

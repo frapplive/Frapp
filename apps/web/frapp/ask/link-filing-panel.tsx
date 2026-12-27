@@ -28,7 +28,8 @@ import {
 } from "../ui/picker";
 import { pressAttributes } from "@repo/ui/web/press-name";
 import { Group, RadioGroup, RadioRow } from "../ui/row";
-import { ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
+import { ErrorCard } from "@repo/ui/web/error-card";
+import { Skeleton, SkeletonRow } from "@repo/ui/web/skeleton";
 import { Symbol } from "@repo/ui/web/symbol";
 
 /**
@@ -49,11 +50,9 @@ export function LinkFilingPanel(
 
   if (picker.state === "failed") {
     return (
-      <ErrorCard
-        title={RESOURCES_WORDS.cantLoad}
-        onRetry={picker.retry}
-        className="fr:m-2"
-      />
+      <div className="fr:m-2">
+        <ErrorCard title={RESOURCES_WORDS.cantLoad} onRetry={picker.retry} />
+      </div>
     );
   }
   if (picker.state === "loading") {

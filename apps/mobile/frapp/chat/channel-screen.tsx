@@ -106,7 +106,7 @@ import {
 } from "../shell/places";
 import { color, size, space, text } from "@repo/theme/phone";
 import type { WayBack } from "../ui/way-back";
-import { EmptyPlace } from "../ui/empty-place";
+import { EmptyPlace } from "@repo/ui/phone/empty-place";
 import { Face } from "@repo/ui/phone/face";
 import { useFailureToast } from "../ui/failure-toast";
 import { Symbol } from "@repo/ui/phone/symbol";
@@ -115,7 +115,7 @@ import type { MenuEntry } from "../ui/menu";
 import { AskCardForms } from "../ask/ask-card-forms";
 import { useAskAboutRow } from "../ask/ask-from";
 import { useChapterModules } from "./chapter-modules";
-import { ErrorCard } from "../ui/states";
+import { ErrorCard } from "@repo/ui/phone/error-card";
 import { errorToast, tellAs, toast } from "../ui/toast";
 import { useConversationBackground } from "@repo/hooks/conversation-background";
 import { ChatBackground } from "./chat-background";

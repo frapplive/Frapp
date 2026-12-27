@@ -9,7 +9,7 @@ import {
   type ResourceViewer,
 } from "@repo/hooks";
 import { Button } from "@repo/ui/web/button";
-import { EmptyPlace } from "../ui/empty-place";
+import { EmptyPlace } from "@repo/ui/web/empty-place";
 import { ConnectDriveDialog } from "./drive-connect";
 import { uploadPath } from "./resource-paths";
 

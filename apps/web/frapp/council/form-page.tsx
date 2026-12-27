@@ -27,7 +27,8 @@ import { PaneHeader } from "../ui/pane-header";
 import { Group, Row } from "../ui/row";
 import { SectionHeader } from "@repo/ui/web/section-header";
 import { LinkButton } from "@repo/ui/web/link-button";
-import { ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
+import { ErrorCard } from "@repo/ui/web/error-card";
+import { Skeleton, SkeletonRow } from "@repo/ui/web/skeleton";
 import { Symbol } from "@repo/ui/web/symbol";
 import { tellAs } from "../ui/toast";
 

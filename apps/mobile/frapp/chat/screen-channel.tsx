@@ -35,7 +35,8 @@ import {
   type WayBack,
   WayBackPlace,
 } from "../ui/way-back";
-import { EmptyLine, ErrorCard } from "../ui/states";
+import { EmptyLine } from "@repo/ui/phone/empty-line";
+import { ErrorCard } from "@repo/ui/phone/error-card";
 import { ChatBackground } from "./chat-background";
 import { ConversationSkeleton } from "./conversation-skeleton";
 import { OverBackgroundContext } from "./over-background";

@@ -12,10 +12,11 @@ import {
   useDialogBusy,
   useDialogChanged,
 } from "../ui/dialog";
-import { EmptyPlace } from "../ui/empty-place";
+import { EmptyPlace } from "@repo/ui/web/empty-place";
 import { Field, TextField } from "../ui/field";
 import { Group, Row } from "../ui/row";
-import { ErrorCard, SkeletonRow } from "../ui/states";
+import { ErrorCard } from "@repo/ui/web/error-card";
+import { SkeletonRow } from "@repo/ui/web/skeleton";
 import { Symbol } from "@repo/ui/web/symbol";
 import { tellAs } from "../ui/toast";
 import { ReadOnlyLine } from "./chapter-profile-field";

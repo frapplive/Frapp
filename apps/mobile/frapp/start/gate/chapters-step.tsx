@@ -14,7 +14,7 @@ import { accent, color, opacity, text, timing } from "@repo/theme/phone";
 import { Button } from "@repo/ui/phone/button";
 import { useFailureToast } from "../../ui/failure-toast";
 import { AccentPreview } from "@repo/ui/phone/around";
-import { Skeleton, SkeletonRow } from "../../ui/states";
+import { Skeleton, SkeletonRow } from "@repo/ui/phone/skeleton";
 import { Symbol } from "@repo/ui/phone/symbol";
 import { errorToast } from "../../ui/toast";
 import { AwayProvider, useAway } from "../away";

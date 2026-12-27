@@ -15,7 +15,7 @@ import { EmojiText } from "@repo/ui/web/emoji";
 import { Face } from "@repo/ui/web/face";
 import { FaceStack } from "@repo/ui/web/face-stack";
 import { PhotoFade } from "../ui/photo-fade";
-import { SkeletonWords } from "../ui/states";
+import { SkeletonWords } from "@repo/ui/web/skeleton";
 import { AlbumImage } from "./photo-square";
 
 /** Faces of who added the photos, before "+30", and in a narrow pane. */

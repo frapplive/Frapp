@@ -29,7 +29,7 @@ import { pressTag } from "@repo/ui/phone/press-name";
 import { usePickerList } from "./picker-opens";
 import { Group } from "./row";
 import { SheetSearch } from "./sheet";
-import { EmptyLine } from "./states";
+import { EmptyLine } from "@repo/ui/phone/empty-line";
 import { Symbol } from "@repo/ui/phone/symbol";
 import { touchReach } from "@repo/ui/phone/touch";
 

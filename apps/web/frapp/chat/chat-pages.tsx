@@ -67,7 +67,7 @@ import { UnreadDot } from "@repo/ui/web/unread";
 import { useWindowForm } from "../shell/use-window-form";
 import { warmsAddress } from "../shell/warms-address";
 import { cn } from "../ui/cn";
-import { EmptyPlace, NothingFound } from "../ui/empty-place";
+import { EmptyPlace, NothingFound } from "@repo/ui/web/empty-place";
 import { ContextMenu } from "../ui/menu";
 import { EmojiText } from "@repo/ui/web/emoji";
 import { SearchField } from "../ui/field";
@@ -78,7 +78,8 @@ import { Pane, PaneBody } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
 import { SectionHeader } from "@repo/ui/web/section-header";
 import { errorToast } from "../ui/toast";
-import { EmptyLine, ErrorCard } from "../ui/states";
+import { EmptyLine } from "@repo/ui/web/empty-line";
+import { ErrorCard } from "@repo/ui/web/error-card";
 import { ConversationFrame } from "./conversation-frame";
 import { Conversation } from "./conversation";
 import { useNewMessageDraftKept } from "@repo/hooks/use-new-message";
@@ -460,11 +461,11 @@ export function MessagesPage() {
           <PaneBody className="fr:items-center fr:justify-center">
             {/* Nothing is said while the list is read again for a name. */}
             {state.kind === "checking" ? null : state.kind === "gone" ? (
-              <EmptyLine>{CHANNEL_VIEW_WORDS.gone}</EmptyLine>
+              <EmptyLine line={CHANNEL_VIEW_WORDS.gone} />
             ) : none ? (
               nothingYet
             ) : query.data ? (
-              <EmptyLine>{MESSAGES_PAGE_WORDS.pick}</EmptyLine>
+              <EmptyLine line={MESSAGES_PAGE_WORDS.pick} />
             ) : null}
           </PaneBody>
         </Pane>
@@ -732,7 +733,7 @@ function ConversationWaiting({
   return (
     <Pane>
       <PaneBody className="fr:items-center fr:justify-center">
-        <EmptyLine>{said}</EmptyLine>
+        <EmptyLine line={said} />
       </PaneBody>
     </Pane>
   );

@@ -37,14 +37,16 @@ import {
   useDialogBusy,
   useDialogChanged,
 } from "../ui/dialog";
-import { EmptyPlace } from "../ui/empty-place";
+import { EmptyPlace } from "@repo/ui/web/empty-place";
 import { Field, TextArea, TextField } from "../ui/field";
 import { Picker } from "../ui/picker";
 import { MoreMenu } from "../ui/menu";
 import { Group, Row } from "../ui/row";
 import { ReasonDialog } from "../tasks/task-dialogs";
 import { Choice } from "../ui/segments";
-import { EmptyLine, ErrorCard, SkeletonRow } from "../ui/states";
+import { EmptyLine } from "@repo/ui/web/empty-line";
+import { ErrorCard } from "@repo/ui/web/error-card";
+import { SkeletonRow } from "@repo/ui/web/skeleton";
 import { StatusSymbol } from "@repo/ui/web/word-mark";
 import { Symbol } from "@repo/ui/web/symbol";
 import { tellAs } from "../ui/toast";
@@ -204,6 +206,7 @@ export function PointsLedgerView() {
         </Group>
       ) : (
         <EmptyLine
+          line={ledger.empty.line}
           action={
             ledger.empty.clears ? (
               <Button
@@ -213,9 +216,7 @@ export function PointsLedgerView() {
               />
             ) : undefined
           }
-        >
-          {ledger.empty.line}
-        </EmptyLine>
+        />
       )}
       {ledger.canGoNewer || ledger.canGoOlder ? (
         <div className="fr:flex fr:items-center fr:justify-between fr:gap-2">
@@ -398,6 +399,7 @@ export function ServiceHistoryView() {
         </Group>
       ) : history.shown.length === 0 ? (
         <EmptyLine
+          line={SERVICE_HISTORY_WORDS.noneMatch}
           action={
             <Button
               label={SERVICE_HISTORY_WORDS.clearFilters}
@@ -405,9 +407,7 @@ export function ServiceHistoryView() {
               onClick={history.clear}
             />
           }
-        >
-          {SERVICE_HISTORY_WORDS.noneMatch}
-        </EmptyLine>
+        />
       ) : (
         <Group aria-label={SERVICE_HISTORY_WORDS.title}>
           {history.shown.map((entry) => {

@@ -31,19 +31,19 @@ import {
 } from "../../ui/active-filter-chips";
 import { Button } from "@repo/ui/web/button";
 import { ClassGrid } from "../../ui/class-card";
-import { EmptyPlace, NothingFound } from "../../ui/empty-place";
+import { EmptyPlace, NothingFound } from "@repo/ui/web/empty-place";
 import { SearchField } from "../../ui/field";
 import { IconButton } from "@repo/ui/web/icon-button";
 import { Pane, PaneBody } from "../../ui/pane";
 import { FilterButton, PaneHeader } from "../../ui/pane-header";
 import { Group } from "../../ui/row";
-import { LinkButton } from "@repo/ui/web/link-button";
+import { LinkButton, pageLink } from "@repo/ui/web/link-button";
+import { EmptyLine } from "@repo/ui/web/empty-line";
 import {
-  EmptyLine,
   Skeleton,
   SkeletonClassCards,
   SkeletonRow,
-} from "../../ui/states";
+} from "@repo/ui/web/skeleton";
 import { ResourcesPath } from "../resources-place";
 import { Section } from "../section";
 import { BackworkFailed } from "./backwork-failed";
@@ -315,12 +315,14 @@ function ClassPage({
   if (!entry || !found) {
     return (
       <EmptyLine
+        line={WORDS.noSuchClass}
         action={
-          <Link href={BACKWORK_VIEW_PATH}>{RESOURCES_WORDS.allClasses}</Link>
+          <Link
+            href={BACKWORK_VIEW_PATH}
+            {...pageLink(RESOURCES_WORDS.allClasses)}
+          />
         }
-      >
-        {WORDS.noSuchClass}
-      </EmptyLine>
+      />
     );
   }
   return (

@@ -18,7 +18,8 @@ import { IconButton } from "@repo/ui/web/icon-button";
 import { Pane, PaneBody } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
 import { RecordBars } from "../ui/record-bars";
-import { EmptyLine, ErrorCard } from "../ui/states";
+import { EmptyLine } from "@repo/ui/web/empty-line";
+import { ErrorCard } from "@repo/ui/web/error-card";
 import { Symbol } from "@repo/ui/web/symbol";
 
 /**
@@ -80,7 +81,7 @@ export function MeetingPane({
         {page.status === "loading" ? (
           <RecordBars label={EVENT_PAGE_WORDS.loading} />
         ) : page.status === "gone" ? (
-          <EmptyLine>{EVENT_PAGE_WORDS.gone}</EmptyLine>
+          <EmptyLine line={EVENT_PAGE_WORDS.gone} />
         ) : page.status === "error" ? (
           <ErrorCard
             title={EVENT_PAGE_WORDS.cantLoad}

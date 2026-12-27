@@ -2,9 +2,12 @@ import { tokenName } from "@repo/theme/frapp-css";
 import { partClass, pickClass } from "./class-name";
 import {
   isLive,
+  isShare,
   kindOf,
   type Live,
+  roleOf,
   rulesOf,
+  SHARES,
   type Colour,
   type Length,
   type Look,
@@ -21,7 +24,11 @@ const token = (family: string, key: string | number) =>
   `var(--fr-${family}-${tokenName(key)})`;
 const space = (key: string | number) => token("spacing", key);
 // A named size and a step of the scale are one family of variables.
-const length = (key: Length) => (key === "full" ? "100%" : space(key));
+const length = (key: Length) => {
+  const role = roleOf(key);
+  if (role) return `var(--fr-text-${tokenName(role)}--line-height)`;
+  return isShare(key) ? SHARES[key] : space(key);
+};
 const colour = (key: Colour) => token("color", key.replace(".", "-"));
 
 const line = (key: "hair" | "line" | "pen") => (key === "pen" ? "2px" : "1px");
@@ -43,6 +50,8 @@ const DECLARE: {
   alignSelf: (value) => `align-self: ${value}`,
   justifyContent: (value) => `justify-content: ${value}`,
   gap: (value) => `gap: ${space(value)}`,
+  rowGap: (value) => `row-gap: ${space(value)}`,
+  columnGap: (value) => `column-gap: ${space(value)}`,
   marginTop: (value) => `margin-top: ${space(value)}`,
   overlap: (value) => `margin-left: calc(${space(value)} * -1)`,
   paddingVertical: (value) => `padding-block: ${space(value)}`,

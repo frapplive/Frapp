@@ -9,7 +9,7 @@ import type {
 import { START_WORDS } from "@repo/validation";
 import { cn } from "../../ui/cn";
 import { SearchField } from "../../ui/field";
-import { Skeleton, SkeletonWords } from "../../ui/states";
+import { Skeleton, SkeletonWords } from "@repo/ui/web/skeleton";
 import { Symbol } from "@repo/ui/web/symbol";
 import { useAround, WithResults } from "../stage";
 import { Card, CardRow, LinkWords, Opens, RowWords } from "./cards";

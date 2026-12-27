@@ -37,7 +37,9 @@ import { Picker } from "../ui/picker";
 import { Group, Row } from "../ui/row";
 import { SectionHeader } from "@repo/ui/web/section-header";
 import { AddLine, Sortable } from "../ui/sortable";
-import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
+import { EmptyLine } from "@repo/ui/web/empty-line";
+import { ErrorCard } from "@repo/ui/web/error-card";
+import { Skeleton, SkeletonRow } from "@repo/ui/web/skeleton";
 import { Switch } from "@repo/ui/web/switch";
 import { Symbol } from "@repo/ui/web/symbol";
 import { errorToast } from "../ui/toast";
@@ -86,7 +88,7 @@ export function MemberFieldsView({
     return (
       <section className="fr:flex fr:flex-col fr:gap-1">
         <BackLink to={WORDS.title} onBack={onBack} />
-        <EmptyLine>{SETTINGS_WINDOW_WORDS.notYours}</EmptyLine>
+        <EmptyLine line={SETTINGS_WINDOW_WORDS.notYours} />
       </section>
     );
   }
@@ -116,9 +118,9 @@ export function MemberFieldsView({
             onDelete={() => remove.ask(field)}
           />
         ) : (
-          <EmptyLine>
-            {MEMBER_FIELDS_COPY.gone} {MEMBER_FIELDS_COPY.goneDetail}
-          </EmptyLine>
+          <EmptyLine
+            line={`${MEMBER_FIELDS_COPY.gone} ${MEMBER_FIELDS_COPY.goneDetail}`}
+          />
         )}
         {remove.dialog}
       </section>

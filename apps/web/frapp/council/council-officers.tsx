@@ -8,10 +8,11 @@ import {
 import { ChapterMark } from "../shell/chapter-mark";
 import { Chip } from "@repo/ui/web/chip";
 import { cn } from "../ui/cn";
-import { EmptyPlace } from "../ui/empty-place";
+import { EmptyPlace } from "@repo/ui/web/empty-place";
 import { Group, Row } from "../ui/row";
 import { SectionHeader } from "@repo/ui/web/section-header";
-import { ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
+import { ErrorCard } from "@repo/ui/web/error-card";
+import { Skeleton, SkeletonRow } from "@repo/ui/web/skeleton";
 
 /**
  * A council's Officers (#8921, `spec/behavior/council-officers.md`): who does

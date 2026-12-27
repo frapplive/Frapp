@@ -119,9 +119,9 @@ export function drawnAlike(
       ({ part, style }) => {
         // A drawing may add a width of its own, which is no look's to say.
         const said = new Set(
-          options.flatMap(([variant, option]) =>
-            Object.keys(styleOf(part, { [variant]: option })),
-          ),
+          [{}, ...options.map(([variant, option]) => ({ [variant]: option }))]
+            .map((picks) => styleOf(part, picks))
+            .flatMap(Object.keys),
         );
         return [
           part,

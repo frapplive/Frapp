@@ -65,7 +65,8 @@ import { IconButton } from "@repo/ui/web/icon-button";
 import { ContextMenu, Menu, type MenuEntry } from "../ui/menu";
 import { scrollWithin } from "../ui/scroll-within";
 import { LinkButton } from "@repo/ui/web/link-button";
-import { EmptyLine, ErrorCard } from "../ui/states";
+import { EmptyLine } from "@repo/ui/web/empty-line";
+import { ErrorCard } from "@repo/ui/web/error-card";
 import { Symbol } from "@repo/ui/web/symbol";
 import { errorToast } from "../ui/toast";
 import { useChannelRowMenus } from "./channel-menu";
@@ -365,13 +366,14 @@ export function ChannelList({
   ) {
     return listOver(
       channelsQuery.isError ? (
-        <ErrorCard
-          title={CHANNEL_LIST_WORDS.failed}
-          error={channelsQuery.error}
-          retrying={channelsQuery.isFetching}
-          onRetry={() => void channelsQuery.refetch()}
-          className="fr:mx-1 fr:mt-2"
-        />
+        <div className="fr:mx-1 fr:mt-2">
+          <ErrorCard
+            title={CHANNEL_LIST_WORDS.failed}
+            error={channelsQuery.error}
+            retrying={channelsQuery.isFetching}
+            onRetry={() => void channelsQuery.refetch()}
+          />
+        </div>
       ) : (
         <ChannelListSkeleton />
       ),
@@ -506,9 +508,9 @@ export function ChannelList({
       {rows}
       {drag.live}
       {listed.length === 0 ? (
-        <EmptyLine>{CHANNEL_LIST_WORDS.none}</EmptyLine>
+        <EmptyLine line={CHANNEL_LIST_WORDS.none} />
       ) : arranged.emptiedByFilters ? (
-        <EmptyLine>{NO_MATCHING_CHANNELS}</EmptyLine>
+        <EmptyLine line={NO_MATCHING_CHANNELS} />
       ) : null}
     </>,
   );

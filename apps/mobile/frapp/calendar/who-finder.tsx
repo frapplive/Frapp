@@ -13,7 +13,7 @@ import { color, opacity, radius, size, space, text } from "@repo/theme/phone";
 import { Button } from "@repo/ui/phone/button";
 import { Face } from "@repo/ui/phone/face";
 import { SearchField } from "../ui/field";
-import { EmptyLine } from "../ui/states";
+import { EmptyLine } from "@repo/ui/phone/empty-line";
 import { Symbol } from "@repo/ui/phone/symbol";
 
 /** How tall the list stands before it scrolls, so the bubble stays small. */

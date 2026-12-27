@@ -19,7 +19,11 @@ import { cn } from "../ui/cn";
 import { Face } from "@repo/ui/web/face";
 import { IconButton } from "@repo/ui/web/icon-button";
 import { LinkButton } from "@repo/ui/web/link-button";
-import { Skeleton, SkeletonControl, SkeletonWords } from "../ui/states";
+import {
+  Skeleton,
+  SkeletonControl,
+  SkeletonWords,
+} from "@repo/ui/web/skeleton";
 
 /**
  * Who can see a channel, or post in it, as pills in each role's own colour
@@ -81,11 +85,7 @@ export function RolePills({
             className="fr:flex fr:flex-wrap fr:gap-1.5"
           >
             {shown.map((pill) => (
-              <SkeletonControl
-                key={pill.entry}
-                size="chip"
-                className="fr:w-time-column"
-              />
+              <SkeletonControl key={pill.entry} size="chip" width="pill" />
             ))}
           </Skeleton>
         ) : (

@@ -24,7 +24,9 @@ import { pressTag } from "@repo/ui/phone/press-name";
 import { Group } from "../ui/row";
 import { Choice } from "../ui/segments";
 import { Sheet, SheetSearch } from "../ui/sheet";
-import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
+import { EmptyLine } from "@repo/ui/phone/empty-line";
+import { ErrorCard } from "@repo/ui/phone/error-card";
+import { Skeleton, SkeletonRow } from "@repo/ui/phone/skeleton";
 import { tellAs } from "../ui/toast";
 
 const tell = tellAs("study-hours-form: line");

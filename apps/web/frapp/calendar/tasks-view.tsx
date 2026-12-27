@@ -40,12 +40,12 @@ import { taskPagePath } from "../tasks/task-paths";
 import { cn } from "../ui/cn";
 import { DayHeading } from "../ui/day-list";
 import { useElementWidth } from "../ui/element-width";
-import { EmptyPlace } from "../ui/empty-place";
+import { EmptyPlace } from "@repo/ui/web/empty-place";
 import { Face } from "@repo/ui/web/face";
 import { FaceStack } from "@repo/ui/web/face-stack";
 import { LinkButton } from "@repo/ui/web/link-button";
 import { scrollWithin } from "../ui/scroll-within";
-import { ErrorCard } from "../ui/states";
+import { ErrorCard } from "@repo/ui/web/error-card";
 import { PressedTask, TaskFace, TaskStack } from "../ui/task-card";
 import { dismissToast, errorToast, tellNoticeAs, toast } from "../ui/toast";
 

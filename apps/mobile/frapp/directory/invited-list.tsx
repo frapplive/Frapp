@@ -18,16 +18,16 @@ import { JOIN_REQUEST_WORDS } from "@repo/validation";
 import { webJoinUrl } from "@/lib/onboarding/chapter-wizard/invite-link";
 import { Button } from "@repo/ui/phone/button";
 import { Dialog } from "../ui/dialog";
-import { EmptyPlace } from "../ui/empty-place";
+import { EmptyPlace } from "@repo/ui/phone/empty-place";
 import { type MenuEntry, MoreMenu } from "../ui/menu";
 import { Group, Row } from "../ui/row";
 import { SectionHeader } from "@repo/ui/phone/section-header";
+import { ErrorCard } from "@repo/ui/phone/error-card";
 import {
-  ErrorCard,
   Skeleton,
   SkeletonHeading,
   SkeletonRow,
-} from "../ui/states";
+} from "@repo/ui/phone/skeleton";
 import { StatusSymbol } from "@repo/ui/phone/word-mark";
 import { tellAs, toastLine } from "../ui/toast";
 import { copyText } from "../ui/copy";
@@ -75,7 +75,7 @@ export function InvitedList({
   if (invited.status === "loading" || asks.loading) {
     return (
       <Skeleton label={WORDS.loading}>
-        <SkeletonHeading over="section" />
+        <SkeletonHeading />
         <Group>
           <SkeletonRow lead="none" />
           <SkeletonRow lead="none" width="long" />

@@ -43,7 +43,7 @@ import {
 } from "@repo/validation";
 import { InviteDialog } from "../directory/invite-dialog";
 import { ChapterMark } from "../shell/chapter-mark";
-import { EmptyPlace } from "../ui/empty-place";
+import { EmptyPlace } from "@repo/ui/web/empty-place";
 import { Symbol } from "@repo/ui/web/symbol";
 import { CHAT_PATH, PAGE_PATHS, PLACE_PATHS, shellPage } from "../shell/pages";
 import { useShellAccess } from "../shell/use-shell-access";
@@ -64,7 +64,9 @@ import { Popover } from "../ui/popover";
 import { Group, Row } from "../ui/row";
 import { SectionHeader } from "@repo/ui/web/section-header";
 import { ViewSwitch } from "../ui/segments";
-import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
+import { EmptyLine } from "@repo/ui/web/empty-line";
+import { ErrorCard } from "@repo/ui/web/error-card";
+import { Skeleton, SkeletonRow } from "@repo/ui/web/skeleton";
 import { tellAs } from "../ui/toast";
 import { ChapterEmailDialog } from "./chapter-email-dialog";
 import { CouncilOfficers } from "./council-officers";
@@ -194,7 +196,7 @@ export function ChaptersPage() {
   if (onOfficers) {
     body = <CouncilOfficers list={officers} />;
   } else if (isCouncil && !view.read) {
-    body = <EmptyLine>{COPY.noAccess}</EmptyLine>;
+    body = <EmptyLine line={COPY.noAccess} />;
   } else if (chaptersQuery.isPending) {
     body = (
       <Skeleton label={COPY.candidatesLoading}>

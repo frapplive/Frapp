@@ -14,7 +14,7 @@ import { Pane, PaneBody } from "../ui/pane";
 import { paneEscape } from "../ui/pane-escape";
 import { PaneBack, PaneHeader } from "../ui/pane-header";
 import { Group, Row } from "../ui/row";
-import { EmptyLine } from "../ui/states";
+import { EmptyLine } from "@repo/ui/web/empty-line";
 import { Symbol, type SymbolName } from "@repo/ui/web/symbol";
 import { newIntentPath, PAGE_PATHS, PLACE_PATHS, profilePath } from "./pages";
 import { useShellAccess } from "./use-shell-access";
@@ -104,7 +104,7 @@ export function NewPane({
       <PaneBody>
         <Group>
           {actions.length === 0 ? (
-            <EmptyLine>{SHELL_WORDS.nothingToStart}</EmptyLine>
+            <EmptyLine line={SHELL_WORDS.nothingToStart} />
           ) : (
             actions.map((key) => {
               const action = ACTIONS[key]!;

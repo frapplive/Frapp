@@ -21,7 +21,9 @@ import { Group, Row, GroupNote } from "../ui/row";
 import { Screen } from "../ui/screen";
 import { shareLink } from "../ui/share-link";
 import { SectionHeader } from "@repo/ui/phone/section-header";
-import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
+import { EmptyLine } from "@repo/ui/phone/empty-line";
+import { ErrorCard } from "@repo/ui/phone/error-card";
+import { Skeleton, SkeletonRow } from "@repo/ui/phone/skeleton";
 import { StatusSymbol } from "@repo/ui/phone/word-mark";
 import { SETTINGS_LIST_TITLES } from "./settings-list";
 

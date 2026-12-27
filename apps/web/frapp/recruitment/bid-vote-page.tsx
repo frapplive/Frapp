@@ -38,7 +38,9 @@ import { PANE_TIGHT_WIDTH, PaneHeader } from "../ui/pane-header";
 import { pressAttributes } from "@repo/ui/web/press-name";
 import { scrollWithin } from "../ui/scroll-within";
 import { SectionHeader } from "@repo/ui/web/section-header";
-import { EmptyLine, ErrorCard, Skeleton, SkeletonTicket } from "../ui/states";
+import { EmptyLine } from "@repo/ui/web/empty-line";
+import { ErrorCard } from "@repo/ui/web/error-card";
+import { Skeleton, SkeletonTicket } from "@repo/ui/web/skeleton";
 import { Symbol } from "@repo/ui/web/symbol";
 import { clearFailure, tellAs } from "../ui/toast";
 import { BidVoteList } from "./bid-vote-list";
@@ -96,11 +98,11 @@ export function BidVotePage({ voteId }: { voteId: string }) {
             onRetry={modules.retry}
           />
         ) : moduleOff ? (
-          <EmptyLine>{RUSH_BOARD_WORDS.off(term)}</EmptyLine>
+          <EmptyLine line={RUSH_BOARD_WORDS.off(term)} />
         ) : page.state === "failed" ? (
           <ErrorCard title={WORDS.failed.load} onRetry={page.tryAgain} />
         ) : page.state === "missing" ? (
-          <EmptyLine>{WORDS.unavailable}</EmptyLine>
+          <EmptyLine line={WORDS.unavailable} />
         ) : (
           <Skeleton label={WORDS.title}>
             <div className="fr:mx-auto fr:max-w-ask-column">

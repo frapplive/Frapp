@@ -16,9 +16,9 @@ import Animated, {
   withTiming,
 } from "react-native-reanimated";
 import Svg from "react-native-svg";
-import { Drawing } from "@repo/ui/phone/drawing";
 import { curve, emptyPiece, motion } from "@repo/theme/phone";
-import { useUi } from "@repo/ui/phone/around";
+import { useUi } from "../around/around.phone";
+import { Drawing } from "../drawing/drawing.phone";
 
 const POP = Easing.bezier(...curve.pop);
 
@@ -28,8 +28,7 @@ const landed = new Set<EmptyArtName>();
 /**
  * An empty place's picture (`EMPTY_ART`), `width` points wide. Its missing
  * piece drops in the first time it is seen, then holds still. The + in the
- * piece is drawn only with `plus`, for someone who can add it. Web's twin:
- * `apps/web/frapp/ui/empty-art.tsx`.
+ * piece is drawn only with `plus`, for someone who can add it.
  *
  * The piece is a drawing of its own laid over the rest, so it moves as a view
  * does, off the JavaScript thread.

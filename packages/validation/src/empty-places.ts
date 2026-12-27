@@ -1,7 +1,7 @@
 /**
  * What each empty place shows (#9088): its picture, one short line, and the
  * button that adds the first one. Both apps draw it with `EmptyPlace`
- * (`frapp/ui/empty-place.tsx`), so a place reads the same on each. The
+ * (`@repo/ui`), so a place reads the same on each. The
  * pictures are `EMPTY_ART` in `@repo/theme/empty-art`, by the names here.
  *
  * A line is a joke about the place, never an explanation of it: not what the

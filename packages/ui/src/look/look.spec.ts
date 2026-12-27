@@ -48,13 +48,15 @@ const KEYS: {
   alignSelf: ["flex-start", "align-self: flex-start", "flex-start"],
   justifyContent: ["center", "justify-content: center", "center"],
   gap: [2, "gap: var(--fr-spacing-2)", space[2]],
+  rowGap: [2, "row-gap: var(--fr-spacing-2)", space[2]],
+  columnGap: [3, "column-gap: var(--fr-spacing-3)", space[3]],
   marginTop: [1.5, "margin-top: var(--fr-spacing-1_5)", space[1.5]],
   paddingVertical: [3, "padding-block: var(--fr-spacing-3)", space[3]],
   paddingTop: [1.5, "padding-top: var(--fr-spacing-1_5)", space[1.5]],
   paddingBottom: [2, "padding-bottom: var(--fr-spacing-2)", space[2]],
   paddingLeft: [6, "padding-left: var(--fr-spacing-6)", space[6]],
   paddingRight: [3.5, "padding-right: var(--fr-spacing-3_5)", space[3.5]],
-  width: ["full", "width: 100%", "100%"],
+  width: ["quarter", "width: 25%", "25%"],
   height: ["ticket", "height: var(--fr-spacing-ticket)", size.ticket],
   aspectRatio: [1, "aspect-ratio: 1", 1],
   minHeight: ["ticket", "min-height: var(--fr-spacing-ticket)", size.ticket],
@@ -395,6 +397,20 @@ describe("which style wins", () => {
     expect(phone("stub", { state: "used" })).toBe(
       phone("stub", { state: "used" }),
     );
+  });
+});
+
+it("is as tall as a line of a role's words", () => {
+  const bar = look({
+    name: "bar",
+    variants: {},
+    parts: { box: { base: { height: "line.pageName" } } },
+  });
+  expect(cssOf(bar)).toContain(
+    "height: var(--fr-text-page-name--line-height);",
+  );
+  expect(StyleSheet.flatten(phoneLook(bar)("box").style)).toEqual({
+    height: text("pageName").lineHeight,
   });
 });
 

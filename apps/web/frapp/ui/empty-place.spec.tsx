@@ -3,60 +3,12 @@ import userEvent from "@testing-library/user-event";
 import { EMPTY_PLACES } from "@repo/validation";
 import { describe, expect, it, vi } from "vitest";
 import { Button } from "@repo/ui/web/button";
-import { EmptyPlace, NothingFound } from "./empty-place";
+import { EmptyPlace, NothingFound } from "@repo/ui/web/empty-place";
 import { Pane, PaneBody } from "./pane";
 import { PaneHeader } from "./pane-header";
 
-/**
- * An empty place (#9088): its line, a button and a + only for someone who can
- * add, and one main button on the page.
- */
+/** A page draws one main button, the header's or the empty place's (#9088). */
 const { photos, tags } = EMPTY_PLACES;
-
-/** The +'s disc: the only filled gold circle a picture draws. */
-const plus = (root: HTMLElement) =>
-  root.querySelectorAll('svg[viewBox="0 0 280 200"] g circle + path').length;
-const picture = (root: HTMLElement) =>
-  root.querySelector<HTMLElement>('button[aria-hidden="true"]');
-
-describe("EmptyPlace", () => {
-  it("adds from the button and from the picture", async () => {
-    const add = vi.fn();
-    const { container } = render(<EmptyPlace place="photos" onAdd={add} />);
-    expect(screen.getByText(photos.line)).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: photos.add }));
-    await userEvent.click(picture(container)!);
-    // Never with the press itself, which a page would take for its day.
-    expect(add.mock.calls).toEqual([[], []]);
-  });
-
-  it("keeps the picture out of the keyboard's way and a screen reader's", () => {
-    const { container } = render(<EmptyPlace place="photos" onAdd={vi.fn()} />);
-    expect(picture(container)).toHaveAttribute("tabindex", "-1");
-    expect(screen.getAllByRole("button")).toHaveLength(1);
-  });
-
-  it("offers nothing, and draws no +, to someone who can't add", () => {
-    const { container, rerender } = render(<EmptyPlace place="photos" />);
-    expect(screen.getByText(photos.line)).toBeInTheDocument();
-    expect(screen.queryByRole("button")).toBeNull();
-    expect(picture(container)).toBeNull();
-    const without = plus(container);
-    rerender(<EmptyPlace place="photos" onAdd={vi.fn()} />);
-    expect(plus(container)).toBe(without + 1);
-  });
-
-  it("greys the button while it can't be pressed, and stills the picture", () => {
-    const { container } = render(
-      <EmptyPlace place="photos" onAdd={vi.fn()} unmet="Your plan is Late" />,
-    );
-    expect(screen.getByRole("button", { name: photos.add })).toHaveAttribute(
-      "aria-disabled",
-      "true",
-    );
-    expect(picture(container)).toBeNull();
-  });
-});
 
 describe("the page's one main button", () => {
   const page = (body: React.ReactNode) => (

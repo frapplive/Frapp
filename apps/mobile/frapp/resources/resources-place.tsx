@@ -19,7 +19,7 @@ import { asRoute } from "@/lib/href";
 import { color, size, space, text } from "@repo/theme/phone";
 import { Button } from "@repo/ui/phone/button";
 import { Checkbox } from "@repo/ui/phone/checkbox";
-import { EmptyPlace } from "../ui/empty-place";
+import { EmptyPlace } from "@repo/ui/phone/empty-place";
 import { Group } from "../ui/row";
 import { LinkButton } from "@repo/ui/phone/link-button";
 import { resourceUploadPath, resourcesPath } from "../shell/places";

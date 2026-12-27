@@ -2,7 +2,7 @@ import { StyleSheet, View } from "react-native";
 import { DIRECTORY_WORDS as WORDS } from "@repo/hooks";
 import { size } from "@repo/theme/phone";
 import { NameCardBars } from "../ui/name-card-bars";
-import { Skeleton } from "../ui/states";
+import { Skeleton } from "@repo/ui/phone/skeleton";
 
 /** A member's page while they load. */
 export function MemberBars() {

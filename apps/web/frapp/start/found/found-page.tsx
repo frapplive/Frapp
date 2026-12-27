@@ -20,7 +20,7 @@ import { FOUND_PATH, HOME_PATH, JOIN_PATH } from "../../routes";
 import { chatAddress } from "../../shell/open-channel";
 import { useCopying } from "../../ui/copy";
 import { useFailureToast } from "../../ui/failure-toast";
-import { usePrefersReducedMotion } from "../../ui/reduced-motion";
+import { usePrefersReducedMotion } from "@repo/ui/web/reduced-motion";
 import { errorToast } from "../../ui/toast";
 import { AwayProvider } from "../away";
 import { useHeldPhoto } from "../held-photo";

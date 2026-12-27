@@ -25,12 +25,14 @@ import { useShellNav } from "../shell/use-shell-nav";
 import { color, size, space, text } from "@repo/theme/phone";
 import { ActiveFilterChips } from "../ui/active-filter-chips";
 import { Button } from "@repo/ui/phone/button";
-import { EmptyPlace, NothingFound } from "../ui/empty-place";
+import { EmptyPlace, NothingFound } from "@repo/ui/phone/empty-place";
 import { Header } from "../ui/header";
 import type { MenuEntry } from "../ui/menu";
 import { Screen } from "../ui/screen";
 
-import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
+import { EmptyLine } from "@repo/ui/phone/empty-line";
+import { ErrorCard } from "@repo/ui/phone/error-card";
+import { Skeleton, SkeletonRow } from "@repo/ui/phone/skeleton";
 import { CouncilNotice } from "./council-notice";
 import { useDrawnRows } from "./drawn-rows";
 import { CandidateRows, ChapterRows, Stats } from "./recruitment-rows";

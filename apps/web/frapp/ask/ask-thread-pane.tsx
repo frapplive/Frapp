@@ -42,7 +42,9 @@ import { IconButton } from "@repo/ui/web/icon-button";
 import { Pane, paneEdgeClass } from "../ui/pane";
 import { paneEscape } from "../ui/pane-escape";
 import { PaneBack, PaneHeader } from "../ui/pane-header";
-import { EmptyLine, ErrorCard, Skeleton, SkeletonWords } from "../ui/states";
+import { EmptyLine } from "@repo/ui/web/empty-line";
+import { ErrorCard } from "@repo/ui/web/error-card";
+import { Skeleton, SkeletonWords } from "@repo/ui/web/skeleton";
 import { AskTurn } from "./ask-answer";
 import { FORM_IN_CARD } from "./ask-card";
 import { ASK_COLUMN_CLASS } from "./ask-column";
@@ -236,9 +238,9 @@ export function AskThreadPane({
             />
           </div>
         ) : gone ? (
-          <EmptyLine className={ASK_COLUMN_CLASS}>
-            {ASK_THREADS_COPY.gone}
-          </EmptyLine>
+          <div className={ASK_COLUMN_CLASS}>
+            <EmptyLine line={ASK_THREADS_COPY.gone} flush />
+          </div>
         ) : starting ? (
           <div className={cn(ASK_COLUMN_CLASS, "fr:flex fr:grow fr:flex-col")}>
             <AskStart

@@ -30,7 +30,9 @@ import { Group, Row } from "@/frapp/ui/row";
 import { SectionHeader } from "@repo/ui/phone/section-header";
 import { Choice } from "@/frapp/ui/segments";
 import { Sheet, SHEET_FLUSH } from "@/frapp/ui/sheet";
-import { EmptyLine, ErrorCard, SkeletonRow } from "@/frapp/ui/states";
+import { EmptyLine } from "@repo/ui/phone/empty-line";
+import { ErrorCard } from "@repo/ui/phone/error-card";
+import { SkeletonRow } from "@repo/ui/phone/skeleton";
 
 /**
  * One left edge, one inset inside a box, and one height per size (Paul,
@@ -307,7 +309,7 @@ describe("one inset inside a box", () => {
     ]);
     // The card's own inset is the first drawn; its button's comes after.
     await draw(<ErrorCard onRetry={() => {}} />);
-    expect(drawnValues("paddingHorizontal")[0]).toBe(size.controlInset);
+    expect(drawnValues("paddingLeft")[0]).toBe(size.controlInset);
   });
 });
 

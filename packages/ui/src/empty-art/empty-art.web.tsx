@@ -9,9 +9,8 @@ import {
 import { drawArt } from "@repo/theme/drawing";
 import { curve, emptyPiece, motion } from "@repo/theme/tokens";
 import { useEffect, useId, useMemo, useRef } from "react";
-import { Drawing } from "@repo/ui/web/drawing";
-import { cn } from "./cn";
-import { usePrefersReducedMotion } from "./reduced-motion";
+import { Drawing } from "../drawing/drawing.web";
+import { usePrefersReducedMotion } from "../reduced-motion/reduced-motion.web";
 
 const POP = `cubic-bezier(${curve.pop.join(", ")})`;
 
@@ -21,17 +20,14 @@ const landed = new Set<EmptyArtName>();
 /**
  * An empty place's picture (`EMPTY_ART`), as wide as its box. Its missing
  * piece drops in the first time it is seen, then holds still. The + in the
- * piece is drawn only with `plus`, for someone who can add it. The phone's
- * twin: `apps/mobile/frapp/ui/empty-art.tsx`.
+ * piece is drawn only with `plus`, for someone who can add it.
  */
 export function EmptyArt({
   name,
   plus,
-  className,
 }: {
   name: EmptyArtName;
   plus: boolean;
-  className?: string;
 }) {
   const id = useId();
   const piece = useRef<SVGGElement>(null);
@@ -80,7 +76,7 @@ export function EmptyArt({
       fill="none"
       aria-hidden="true"
       focusable="false"
-      className={cn("fr:block fr:h-auto fr:max-w-full", className)}
+      className="fr:block fr:h-auto fr:w-full"
     >
       <Drawing art={drawn.back} />
       {drawn.piece ? (

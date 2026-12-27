@@ -34,14 +34,16 @@ import { color, opacity, radius, size, space } from "@repo/theme/phone";
 import { useAndroidBack } from "@repo/ui/phone/android-back";
 import type { BarAsks } from "../ui/bar-asks";
 import { copyImage, useCopyImageAction } from "../ui/copy-image";
-import { EmptyPlace } from "../ui/empty-place";
+import { EmptyPlace } from "@repo/ui/phone/empty-place";
 import { Header } from "../ui/header";
 import { LongPress, type MenuEntry } from "../ui/menu";
 import { PhotoPages, type PhotoPage } from "../ui/photo-pages";
 import { Poster } from "../ui/poster";
 import { savePhotoAction, usePhotoSaver } from "../ui/photo-save";
 import { Screen } from "../ui/screen";
-import { EmptyLine, ErrorCard, Skeleton, SkeletonWords } from "../ui/states";
+import { EmptyLine } from "@repo/ui/phone/empty-line";
+import { ErrorCard } from "@repo/ui/phone/error-card";
+import { Skeleton, SkeletonWords } from "@repo/ui/phone/skeleton";
 import { errorToast } from "../ui/toast";
 import { AddPhotosSheet } from "./add-photos-sheet";
 import {

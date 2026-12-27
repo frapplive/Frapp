@@ -27,7 +27,9 @@ import { Picker } from "../ui/picker";
 import { Group, Row } from "../ui/row";
 import { SectionHeader } from "@repo/ui/web/section-header";
 import { LinkButton } from "@repo/ui/web/link-button";
-import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
+import { EmptyLine } from "@repo/ui/web/empty-line";
+import { ErrorCard } from "@repo/ui/web/error-card";
+import { Skeleton, SkeletonRow } from "@repo/ui/web/skeleton";
 import { Symbol } from "@repo/ui/web/symbol";
 import { tellAs } from "../ui/toast";
 import {
@@ -182,7 +184,7 @@ function Preview({ report, hold }: { report: ReportRun; hold: string | null }) {
       />
     );
   } else if (state.kind === "empty") {
-    body = <EmptyLine>{state.line}</EmptyLine>;
+    body = <EmptyLine line={state.line} />;
   } else {
     body = <PreviewTable rows={state.rows} columns={report.columns} />;
   }

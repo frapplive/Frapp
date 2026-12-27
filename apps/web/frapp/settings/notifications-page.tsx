@@ -41,13 +41,9 @@ import { Popover } from "../ui/popover";
 import { Group, Row } from "../ui/row";
 import { SectionHeader } from "@repo/ui/web/section-header";
 import { LinkButton } from "@repo/ui/web/link-button";
-import {
-  EmptyLine,
-  ErrorCard,
-  Skeleton,
-  SkeletonControl,
-  SkeletonRow,
-} from "../ui/states";
+import { EmptyLine } from "@repo/ui/web/empty-line";
+import { ErrorCard } from "@repo/ui/web/error-card";
+import { Skeleton, SkeletonControl, SkeletonRow } from "@repo/ui/web/skeleton";
 import { Switch } from "@repo/ui/web/switch";
 import { Symbol } from "@repo/ui/web/symbol";
 import { TimeField } from "../ui/time-field";
@@ -193,7 +189,7 @@ function QuietHours() {
           trailing={
             !settings.data ? (
               <Skeleton label={NOTIFICATION_PAGE_WORDS.quietHours}>
-                <SkeletonControl size="small" className="fr:w-12" />
+                <SkeletonControl size="small" width="time" />
               </Skeleton>
             ) : (
               <Popover
@@ -305,7 +301,7 @@ function ChapterGroups({
   const refuseOffline = useRefuseOffline();
 
   if (!chapterId) {
-    return <EmptyLine>{NOTIFICATION_PAGE_WORDS.pickChapter}</EmptyLine>;
+    return <EmptyLine line={NOTIFICATION_PAGE_WORDS.pickChapter} />;
   }
 
   const categories = rowsToNotificationCategoryState(preferences.data);
@@ -371,7 +367,7 @@ function ChapterGroups({
             />
           ) : (
             <Skeleton label={row.label}>
-              <SkeletonControl size="switch" className="fr:w-control" />
+              <SkeletonControl size="switch" width="mark" />
             </Skeleton>
           )}
         </>
@@ -478,7 +474,7 @@ function ConversationsYouChanged({ onBack }: { onBack: () => void }) {
           </Group>
         </Skeleton>
       ) : changed.length === 0 ? (
-        <EmptyLine>{NOTIFICATION_PAGE_WORDS.conversationsEmpty}</EmptyLine>
+        <EmptyLine line={NOTIFICATION_PAGE_WORDS.conversationsEmpty} />
       ) : (
         <Group>
           {changed.map((row) => (

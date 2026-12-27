@@ -3,7 +3,7 @@
 import { useLayoutEffect, useRef, type ReactNode } from "react";
 import { useHomePlaces, type HomePart } from "@repo/hooks/home-places";
 import type { ReadsState } from "@repo/hooks/first-try";
-import { SkeletonLine } from "../ui/states";
+import { SkeletonLine } from "@repo/ui/web/skeleton";
 import { LIST_HEADING_CLASS } from "./list-heading";
 
 /**

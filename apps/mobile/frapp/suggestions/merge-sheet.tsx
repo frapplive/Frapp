@@ -10,7 +10,9 @@ import {
 import { space } from "@repo/theme/phone";
 import { Group, Row } from "../ui/row";
 import { Sheet, SheetSearch } from "../ui/sheet";
-import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
+import { EmptyLine } from "@repo/ui/phone/empty-line";
+import { ErrorCard } from "@repo/ui/phone/error-card";
+import { Skeleton, SkeletonRow } from "@repo/ui/phone/skeleton";
 
 /** Which suggestion this one is folded into: Frapp's team only. */
 export function MergeSheet({

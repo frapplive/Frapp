@@ -58,13 +58,15 @@ import {
 import { ReadNotices } from "../shell/read-notices";
 import { Button } from "@repo/ui/web/button";
 import { Dialog } from "../ui/dialog";
-import { EmptyPlace } from "../ui/empty-place";
+import { EmptyPlace } from "@repo/ui/web/empty-place";
 import { Picker } from "../ui/picker";
 import { LockedValue, ViewOnly } from "@repo/ui/web/locked";
 import { Group, Row } from "../ui/row";
 import { Choice } from "../ui/segments";
 import { SectionHeader } from "@repo/ui/web/section-header";
-import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
+import { EmptyLine } from "@repo/ui/web/empty-line";
+import { ErrorCard } from "@repo/ui/web/error-card";
+import { Skeleton, SkeletonRow } from "@repo/ui/web/skeleton";
 import { Symbol } from "@repo/ui/web/symbol";
 import { errorToast, tellAs } from "../ui/toast";
 import {
@@ -302,7 +304,7 @@ function ReportList({
       );
     }
     if (isOffline || query.isPaused) {
-      return <EmptyLine>{chatReportCopy.offlineDescription}</EmptyLine>;
+      return <EmptyLine line={chatReportCopy.offlineDescription} />;
     }
     return (
       <Skeleton label={chatReportCopy.loading}>

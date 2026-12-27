@@ -4,7 +4,7 @@ import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MoveTimerHost } from "../shell/move-timer";
 import { contentAway, useContentReady } from "./content-ready";
-import { Skeleton } from "./states";
+import { Skeleton } from "@repo/ui/web/skeleton";
 
 vi.mock("@sentry/nextjs", () => ({
   captureMessage: vi.fn(),

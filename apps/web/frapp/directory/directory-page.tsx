@@ -45,7 +45,7 @@ import {
 import { useWindowForm } from "../shell/use-window-form";
 import { ActiveFilterChips, FilterRowsBody } from "../ui/active-filter-chips";
 import { Button } from "@repo/ui/web/button";
-import { EmptyPlace, NothingFound } from "../ui/empty-place";
+import { EmptyPlace, NothingFound } from "@repo/ui/web/empty-place";
 import { SearchField } from "../ui/field";
 import { CopyButton } from "../ui/copy-button";
 import { IconButton } from "@repo/ui/web/icon-button";
@@ -57,7 +57,7 @@ import { Picker } from "../ui/picker";
 import { SectionHeader } from "@repo/ui/web/section-header";
 import { LinkButton } from "@repo/ui/web/link-button";
 import { ViewSwitch } from "../ui/segments";
-import { ErrorCard } from "../ui/states";
+import { ErrorCard } from "@repo/ui/web/error-card";
 import { Symbol } from "@repo/ui/web/symbol";
 import { CopyEmailsButton } from "../ui/copy-emails-button";
 import { DirectoryBars } from "./directory-bars";

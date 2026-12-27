@@ -8,7 +8,9 @@ const OWN_INSET_PARTS = new Set([
   "Group",
   "GroupNote",
   "SectionHeader",
+  "SkeletonClassCards",
   "SkeletonHeading",
+  "SkeletonTasks",
   "SkeletonTicket",
 ]);
 

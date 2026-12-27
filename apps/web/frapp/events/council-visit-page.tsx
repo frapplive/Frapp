@@ -45,7 +45,8 @@ import { RecordBars } from "../ui/record-bars";
 import { Group, Row } from "../ui/row";
 import { SectionHeader } from "@repo/ui/web/section-header";
 import { LinkButton } from "@repo/ui/web/link-button";
-import { EmptyLine, ErrorCard } from "../ui/states";
+import { EmptyLine } from "@repo/ui/web/empty-line";
+import { ErrorCard } from "@repo/ui/web/error-card";
 import { tellAs } from "../ui/toast";
 
 type Actions = ReturnType<typeof useCouncilVisitActions>;
@@ -74,7 +75,7 @@ export function CouncilVisitPage({
   if (visit) {
     body = <VisitBody visit={visit} />;
   } else if (councilVisitIsGone(read.error)) {
-    body = <EmptyLine>{WORDS.gone}</EmptyLine>;
+    body = <EmptyLine line={WORDS.gone} />;
   } else if (read.isError) {
     body = (
       <ErrorCard
@@ -262,7 +263,7 @@ function Going({
           ))}
         </Group>
       ) : (
-        <EmptyLine>{WORDS.nobodyPicked}</EmptyLine>
+        <EmptyLine line={WORDS.nobodyPicked} />
       )}
     </section>
   );

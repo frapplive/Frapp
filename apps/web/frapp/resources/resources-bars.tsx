@@ -8,13 +8,13 @@ import {
   SkeletonHeading,
   SkeletonRow,
   SkeletonTicket,
-} from "../ui/states";
+} from "@repo/ui/web/skeleton";
 
 /** Resources while it loads: its search over what is under it. */
 export function ResourcesBars({ folder = false }: { folder?: boolean }) {
   return (
     <>
-      <SkeletonControl size="large" className="fr:w-full" />
+      <SkeletonControl />
       {folder ? (
         <Skeleton label={RESOURCES_WORDS.loading} className="fr:shrink-0">
           <FileBars />

@@ -1,5 +1,5 @@
 import { BACKWORK_WORDS, type BackworkLibrary } from "@repo/hooks";
-import { ErrorCard } from "../ui/states";
+import { ErrorCard } from "@repo/ui/phone/error-card";
 
 /** Backwork's card for a read that failed, wherever Resources lists it. */
 export function BackworkFailed({ library }: { library: BackworkLibrary }) {

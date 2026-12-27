@@ -1,7 +1,7 @@
 import { CONVERSATION_SKELETON_SHAPES } from "@repo/chat-core/conversation-skeleton";
 import { CHANNEL_VIEW_WORDS } from "@repo/validation";
 import { cn } from "../ui/cn";
-import { Skeleton, SkeletonLine } from "../ui/states";
+import { Skeleton, SkeletonLine } from "@repo/ui/web/skeleton";
 import { RUN_START_FACE_CLASS, RUN_START_ROW_CLASS } from "./row-lead";
 
 /**

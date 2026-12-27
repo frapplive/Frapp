@@ -20,7 +20,7 @@ import { Face } from "@repo/ui/web/face";
 import { Pane, PaneBody } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
 import { Group, Row } from "../ui/row";
-import { EmptyLine } from "../ui/states";
+import { EmptyLine } from "@repo/ui/web/empty-line";
 import { errorToast } from "../ui/toast";
 import {
   FormMark,
@@ -264,7 +264,7 @@ export function ChapterPane({
         ) : null}
         <StatLine stats={councilChapterStats(chapter, ended)} />
         {candidates.length === 0 ? (
-          <EmptyLine>{WORDS.nobodyPicked}</EmptyLine>
+          <EmptyLine line={WORDS.nobodyPicked} />
         ) : (
           <Group>
             {candidates.map((candidate) => {

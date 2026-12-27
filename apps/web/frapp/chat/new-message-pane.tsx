@@ -34,7 +34,8 @@ import { Pane, paneEdgeClass } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
 import { scrollWithin } from "../ui/scroll-within";
 import { LinkButton } from "@repo/ui/web/link-button";
-import { EmptyLine, Skeleton, SkeletonRow } from "../ui/states";
+import { EmptyLine } from "@repo/ui/web/empty-line";
+import { Skeleton, SkeletonRow } from "@repo/ui/web/skeleton";
 import { errorToast } from "../ui/toast";
 import { Composer } from "./composer";
 import { lit } from "./search-pane";
@@ -326,27 +327,28 @@ export function NewMessagePane({
               <SkeletonRow lead="person" width="short" />
             </Skeleton>
           ) : note ? (
-            <EmptyLine
-              className="fr:px-2.5"
-              action={
-                note.retry ? (
-                  <LinkButton
-                    label={CHANNEL_VIEW_WORDS.tryAgain}
-                    onClick={note.retry}
-                  />
-                ) : undefined
-              }
-            >
-              {note.line}
-            </EmptyLine>
+            <div className="fr:px-2.5">
+              <EmptyLine
+                line={note.line}
+                action={
+                  note.retry ? (
+                    <LinkButton
+                      label={CHANNEL_VIEW_WORDS.tryAgain}
+                      onClick={note.retry}
+                    />
+                  ) : undefined
+                }
+                flush
+              />
+            </div>
           ) : form.full ? (
-            <EmptyLine className="fr:px-2.5">
-              {NEW_MESSAGE_WORDS.full}
-            </EmptyLine>
+            <div className="fr:px-2.5">
+              <EmptyLine line={NEW_MESSAGE_WORDS.full} flush />
+            </div>
           ) : searching && options.length === 0 ? (
-            <EmptyLine className="fr:px-2.5">
-              {dmSearchNoMatches(query)}
-            </EmptyLine>
+            <div className="fr:px-2.5">
+              <EmptyLine line={dmSearchNoMatches(query)} flush />
+            </div>
           ) : null}
         </div>
       </div>

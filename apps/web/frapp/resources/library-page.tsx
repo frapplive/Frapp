@@ -42,7 +42,8 @@ import type { MenuEntry } from "../ui/menu";
 import { Pane, PaneBody } from "../ui/pane";
 import { FilterButton, PaneHeader } from "../ui/pane-header";
 import { LinkButton } from "@repo/ui/web/link-button";
-import { EmptyLine, ErrorCard } from "../ui/states";
+import { EmptyLine } from "@repo/ui/web/empty-line";
+import { ErrorCard } from "@repo/ui/web/error-card";
 import { Symbol } from "@repo/ui/web/symbol";
 import { useBackworkMenu } from "./backwork/backwork-menu";
 import { DrivePane } from "./drive-settings";
@@ -276,15 +277,14 @@ export function LibraryPage({
   } else if (place === null) {
     body = (
       <EmptyLine
+        line={RESOURCES_WORDS.noSuchFolder}
         action={
           <LinkButton
             label={RESOURCES_WORDS.backToResources}
             onClick={() => router.push(PLACE_PATHS.resources)}
           />
         }
-      >
-        {RESOURCES_WORDS.noSuchFolder}
-      </EmptyLine>
+      />
     );
   } else {
     const list =

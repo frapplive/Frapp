@@ -22,7 +22,7 @@ import { AtInset } from "@repo/ui/phone/edge";
 import { Header } from "../ui/header";
 import { Group, Row, GroupNote } from "../ui/row";
 import { Screen } from "../ui/screen";
-import { ErrorCard } from "../ui/states";
+import { ErrorCard } from "@repo/ui/phone/error-card";
 import { Symbol } from "@repo/ui/phone/symbol";
 import { errorToast, tellAs } from "../ui/toast";
 import { DocumentTypesScreen } from "./document-types";

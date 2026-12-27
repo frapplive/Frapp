@@ -57,13 +57,15 @@ import { chatAddress } from "../shell/open-channel";
 import { Button } from "@repo/ui/web/button";
 import { copyText } from "../ui/copy";
 import { Dialog } from "../ui/dialog";
-import { EmptyPlace } from "../ui/empty-place";
+import { EmptyPlace } from "@repo/ui/web/empty-place";
 import { Face } from "@repo/ui/web/face";
 import { FactRow } from "../ui/fact-row";
 import { Field, TextField } from "../ui/field";
 import { Group } from "../ui/row";
+import { EmptyLine } from "@repo/ui/web/empty-line";
+import { ErrorCard } from "@repo/ui/web/error-card";
+import { Skeleton, SkeletonRow } from "@repo/ui/web/skeleton";
 import { SectionHeader } from "@repo/ui/web/section-header";
-import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { Symbol } from "@repo/ui/web/symbol";
 import { tellAs } from "../ui/toast";
 import { MemberRolesDialog } from "./member-roles";
@@ -175,7 +177,7 @@ export function MemberCard({
           <>
             <CardTop onClose={onClose} />
             {page.missing === "gone" ? (
-              <EmptyLine>{WORDS.memberGone}</EmptyLine>
+              <EmptyLine line={WORDS.memberGone} />
             ) : (
               <ErrorCard
                 title={WORDS.memberFailed}

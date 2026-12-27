@@ -1,6 +1,6 @@
 import { useRouter } from "expo-router";
 import { Screen } from "../ui/screen";
-import { EmptyLine } from "../ui/states";
+import { EmptyLine } from "@repo/ui/phone/empty-line";
 import { HOME_PATH } from "./places";
 
 /**

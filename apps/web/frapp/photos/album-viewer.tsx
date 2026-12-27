@@ -7,7 +7,7 @@ import { cn } from "../ui/cn";
 import { CopyImageButton } from "../ui/copy-image-button";
 import { IconLink } from "@repo/ui/web/icon-button";
 import { MediaViewer, type MediaItem } from "../ui/media-viewer";
-import { ErrorCard } from "../ui/states";
+import { ErrorCard } from "@repo/ui/web/error-card";
 import { PHOTO_CORNER_CLASS } from "./photo-square";
 
 /** Marks an album's photo tile with its id, so closing can find it. */

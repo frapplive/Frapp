@@ -32,7 +32,8 @@ import { Header } from "../ui/header";
 import { Group, Row } from "../ui/row";
 import { SectionHeader } from "@repo/ui/phone/section-header";
 import { LinkButton } from "@repo/ui/phone/link-button";
-import { EmptyLine, Skeleton, SkeletonRow } from "../ui/states";
+import { EmptyLine } from "@repo/ui/phone/empty-line";
+import { Skeleton, SkeletonRow } from "@repo/ui/phone/skeleton";
 import { errorToast } from "../ui/toast";
 import { Composer } from "./composer";
 import {

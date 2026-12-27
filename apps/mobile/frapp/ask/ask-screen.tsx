@@ -68,7 +68,9 @@ import {
 import { useShellNav } from "../shell/use-shell-nav";
 import { color, scrollbar, size, space, text } from "@repo/theme/phone";
 import { Crest } from "@repo/ui/phone/crest";
-import { EmptyLine, ErrorCard, Skeleton, SkeletonLine } from "../ui/states";
+import { EmptyLine } from "@repo/ui/phone/empty-line";
+import { ErrorCard } from "@repo/ui/phone/error-card";
+import { Skeleton, SkeletonLine } from "@repo/ui/phone/skeleton";
 import { TopName } from "../ui/top-name";
 import { useMayAsk } from "./ask-access";
 import { AskTurn } from "./ask-answer";

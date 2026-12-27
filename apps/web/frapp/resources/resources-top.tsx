@@ -24,7 +24,8 @@ import { ClassGrid } from "../ui/class-card";
 import { MeetingStack } from "../ui/day-ticket";
 import { Group } from "../ui/row";
 import { LinkButton } from "@repo/ui/web/link-button";
-import { EmptyLine, SkeletonClassCards } from "../ui/states";
+import { EmptyLine } from "@repo/ui/web/empty-line";
+import { SkeletonClassCards } from "@repo/ui/web/skeleton";
 import { BackworkFailed } from "./backwork/backwork-failed";
 import { ClassLink } from "./backwork/class-link";
 import { BACKWORK_VIEW_PATH } from "./backwork/backwork-paths";
@@ -117,7 +118,7 @@ export function TopBackwork({ backwork }: { backwork: BackworkLibrary }) {
       ) : !backwork.rows ? (
         <SkeletonClassCards />
       ) : classes.length === 0 ? (
-        <EmptyLine>{EMPTY_PLACES.backwork.line}</EmptyLine>
+        <EmptyLine line={EMPTY_PLACES.backwork.line} />
       ) : (
         <ClassGrid>
           {recentClasses(classes, TOP_CLASSES_SHOWN).map((entry) => (

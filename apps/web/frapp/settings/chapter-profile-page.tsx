@@ -33,7 +33,8 @@ import { PlateRow } from "../ui/plate";
 import { Group, Row } from "../ui/row";
 import { SectionHeader } from "@repo/ui/web/section-header";
 import { LinkButton } from "@repo/ui/web/link-button";
-import { ErrorCard, Skeleton, SkeletonTicket } from "../ui/states";
+import { ErrorCard } from "@repo/ui/web/error-card";
+import { Skeleton, SkeletonTicket } from "@repo/ui/web/skeleton";
 import {
   IdentityView,
   TypeView,

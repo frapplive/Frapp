@@ -16,7 +16,7 @@ import {
 import { markWhatsNewRead } from "@/lib/whats-new";
 import { useFreshReleaseLines } from "@/lib/whats-new-fresh";
 import { color, size, space, text } from "@repo/theme/phone";
-import { NothingFound } from "../ui/empty-place";
+import { NothingFound } from "@repo/ui/phone/empty-place";
 import { Header } from "../ui/header";
 import { Group } from "../ui/row";
 import { Screen } from "../ui/screen";

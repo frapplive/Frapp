@@ -33,7 +33,7 @@ import { useLayerHost } from "@repo/ui/web/layer";
 import { OPTION_ROW_CLASS } from "../ui/picker";
 import { FLOAT_ENTER_CLASS } from "../ui/popover";
 import { pressAttributes } from "@repo/ui/web/press-name";
-import { ErrorCard } from "../ui/states";
+import { ErrorCard } from "@repo/ui/web/error-card";
 import { useAskHost } from "../ask/ask-host";
 import { WithMark } from "../ask/wordmark";
 import { Symbol, type SymbolName } from "@repo/ui/web/symbol";
@@ -290,23 +290,25 @@ export function FindDialog({
               ) : null}
               {/* Over what was found, so a long list can't hide it. */}
               {find.failure ? (
-                <ErrorCard
-                  title={SEARCH_WORDS.failed}
-                  error={find.failure.error}
-                  body={find.failure.line}
-                  retrying={find.failure.retrying}
-                  onRetry={find.failure.retry}
-                  className="fr:m-2"
-                />
+                <div className="fr:m-2">
+                  <ErrorCard
+                    title={SEARCH_WORDS.failed}
+                    error={find.failure.error}
+                    body={find.failure.line}
+                    retrying={find.failure.retrying}
+                    onRetry={find.failure.retry}
+                  />
+                </div>
               ) : null}
               {find.filesFailure ? (
-                <ErrorCard
-                  title={RESOURCES_WORDS.cantLoad}
-                  error={find.filesFailure.error}
-                  retrying={find.filesFailure.retrying}
-                  onRetry={find.filesFailure.retry}
-                  className="fr:m-2"
-                />
+                <div className="fr:m-2">
+                  <ErrorCard
+                    title={RESOURCES_WORDS.cantLoad}
+                    error={find.filesFailure.error}
+                    retrying={find.filesFailure.retrying}
+                    onRetry={find.filesFailure.retry}
+                  />
+                </div>
               ) : null}
               {find.lettersMatches.map((channel) => (
                 <ResultRow

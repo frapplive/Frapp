@@ -8,7 +8,7 @@ import {
   SkeletonHeading,
   SkeletonRow,
   SkeletonWords,
-} from "../ui/states";
+} from "@repo/ui/phone/skeleton";
 
 const NAMES = ["medium", "short", "medium", "long", "short", "medium"] as const;
 
@@ -19,19 +19,19 @@ export function DirectoryBars({ led = false }: { led?: boolean }) {
       <View style={styles.page}>
         {led ? (
           <View>
-            <SkeletonHeading over="section" />
+            <SkeletonHeading />
             <View style={styles.strip}>
               {NAMES.slice(0, 5).map((_, at) => (
                 <View key={at} style={styles.person}>
                   <SkeletonFace size="strip" />
-                  <SkeletonWords size="label" width="medium" />
+                  <SkeletonWords size="label" width="medium" centered />
                 </View>
               ))}
             </View>
           </View>
         ) : null}
         <View>
-          {led ? <SkeletonHeading over="section" /> : null}
+          {led ? <SkeletonHeading /> : null}
           <Group>
             {NAMES.map((width, row) => (
               <SkeletonRow key={row} lead="member" width={width} />

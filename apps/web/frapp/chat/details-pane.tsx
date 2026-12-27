@@ -56,7 +56,7 @@ import {
   SkeletonFace,
   SkeletonHeading,
   SkeletonWords,
-} from "../ui/states";
+} from "@repo/ui/web/skeleton";
 import { SectionHeader } from "@repo/ui/web/section-header";
 import { Switch } from "@repo/ui/web/switch";
 import { Symbol } from "@repo/ui/web/symbol";
@@ -297,10 +297,7 @@ export function DetailsPane({
                 {category.coming ? (
                   <Skeleton label={CHANNEL_EDIT_WORDS.categoryLoading}>
                     {editing ? (
-                      <SkeletonControl
-                        size="chip"
-                        className="fr:w-time-column"
-                      />
+                      <SkeletonControl size="chip" width="pill" />
                     ) : (
                       <SkeletonWords size="label" width="medium" />
                     )}
@@ -475,7 +472,7 @@ function ChannelSettingsGroup({
             about={album.about ?? undefined}
           >
             {album.coming ? (
-              <SkeletonControl size="chip" className="fr:w-control" />
+              <SkeletonControl size="chip" width="mark" />
             ) : (
               <Switch
                 label={CHANNEL_EDIT_WORDS.keepPhotoAlbum}
@@ -580,7 +577,7 @@ function BackgroundRow({ channelId }: { channelId: string }) {
     <>
       <SettingRow title={CHANNEL_LOOK_WORDS.background}>
         {coming ? (
-          <SkeletonControl size="chip" className="fr:w-time-column" />
+          <SkeletonControl size="chip" width="pill" />
         ) : (
           <Picker<string>
             size="chip"

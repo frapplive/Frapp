@@ -4,7 +4,7 @@ import { Header } from "../ui/header";
 import { Group } from "../ui/row";
 import { Screen } from "../ui/screen";
 import { LinkButton } from "@repo/ui/phone/link-button";
-import { EmptyLine } from "../ui/states";
+import { EmptyLine } from "@repo/ui/phone/empty-line";
 import { HOME_PATH } from "./places";
 
 /**

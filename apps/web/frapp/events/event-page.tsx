@@ -44,7 +44,8 @@ import { RecordBars } from "../ui/record-bars";
 import { PaneHeader } from "../ui/pane-header";
 import { useElementWidth } from "../ui/element-width";
 import { Pane, PaneBody, paneEdgeClass } from "../ui/pane";
-import { EmptyLine, ErrorCard } from "../ui/states";
+import { EmptyLine } from "@repo/ui/web/empty-line";
+import { ErrorCard } from "@repo/ui/web/error-card";
 import { useEventAgendaHere } from "./event-agenda";
 import { EventAttachments } from "./event-attachments";
 import { AskExcuseDialog, EventExcuses, MyExcuse } from "./event-excuses";
@@ -540,7 +541,7 @@ function EventPageBody({
       return (
         <>
           {recorder.status}
-          <EmptyLine>{EVENT_PAGE_WORDS.gone}</EmptyLine>
+          <EmptyLine line={EVENT_PAGE_WORDS.gone} />
         </>
       );
     case "error":

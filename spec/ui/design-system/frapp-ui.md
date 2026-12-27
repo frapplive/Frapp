@@ -739,7 +739,7 @@ A form dialog passes `changed`; a dialog that keeps its draft passes none and sh
 
 ### EmptyPlace
 
-A page, a list or a section with nothing in it yet: a picture of its own, one line, and the button that adds the first one (Paul, 2026-12-24, #9088).
+A page, a list or a section with nothing in it yet: a picture of its own, one line, and the button that adds the first one (Paul, 2026-12-24, #9088). It is [`packages/ui/src/empty-place`](../../../packages/ui/src/empty-place).
 
 - Its picture is a small night scene with the missing thing outlined in gold. The outline holds a + for someone who can add it, and pressing the picture does what the button does.
 - Someone who can't add gets the picture and the line, with no button and no +.
@@ -751,7 +751,7 @@ A page, a list or a section with nothing in it yet: a picture of its own, one li
 
 ### EmptyLine
 
-One muted line where the rows would be, with at most one link after it, for what a picture would make light of or crowd:
+[`packages/ui/src/empty-line`](../../../packages/ui/src/empty-line). One muted line where the rows would be, with at most one link after it, for what a picture would make light of or crowd:
 
 - something gone, off, offline, or not this person's to open;
 - a picker, a menu or a dialog with nothing to pick;
@@ -759,13 +759,13 @@ One muted line where the rows would be, with at most one link after it, for what
 
 ### ErrorCard
 
-The only state that is a card. A start that drags borrows it, without the symbol and with nothing to press ([`connection-state.md`](../resilience/connection-state.md#starting-on-a-bad-network)).
+[`packages/ui/src/error-card`](../../../packages/ui/src/error-card). The only state that is a card. A start that drags borrows it, without the symbol and with nothing to press ([`connection-state.md`](../resilience/connection-state.md#starting-on-a-bad-network)).
 It says what happened and what to do in plain words, with one way to try again.
 A part that failed to load never reads as empty.
 
 ### Skeleton
 
-Loading draws the shape of what is loading: the same groups and row heights.
+[`packages/ui/src/skeleton`](../../../packages/ui/src/skeleton). Loading draws the shape of what is loading: the same groups and row heights.
 It is still, with no shimmer, and nothing jumps when the content lands.
 
 ### Toast

@@ -29,12 +29,15 @@ vi.mock("react-native-reanimated", () => ({
     ["FadeIn", "FadeOut"].map((name) => [name, { duration: () => name }]),
   ),
   cancelAnimation: vi.fn(),
-  Easing: { linear: "linear" },
+  Easing: { linear: "linear", bezier: () => "bezier" },
+  interpolate: (at: number, from: number[], to: number[]) =>
+    to[from.indexOf(at)],
   useAnimatedStyle: (styleOf: () => object) => styleOf(),
   useSharedValue: (first: unknown) => {
     let held = first;
     return { get: () => held, set: (next: unknown) => void (held = next) };
   },
+  withDelay: (_: number, value: unknown) => value,
   withRepeat: vi.fn((value: unknown) => value),
   withTiming: vi.fn((value: unknown) => value),
 }));

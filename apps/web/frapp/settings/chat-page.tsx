@@ -34,12 +34,14 @@ import { setChatDensity, useChatDensity } from "@/lib/chat/chat-density";
 import { useNetwork } from "@/lib/providers/network-provider";
 import { AskFirst } from "../chat/moderation-dialogs";
 import { Button } from "@repo/ui/web/button";
-import { EmptyPlace } from "../ui/empty-place";
+import { EmptyPlace } from "@repo/ui/web/empty-place";
 import { Picker } from "../ui/picker";
 import { Group, Row } from "../ui/row";
 import { SectionHeader } from "@repo/ui/web/section-header";
 import { LinkButton } from "@repo/ui/web/link-button";
-import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
+import { EmptyLine } from "@repo/ui/web/empty-line";
+import { ErrorCard } from "@repo/ui/web/error-card";
+import { Skeleton, SkeletonRow } from "@repo/ui/web/skeleton";
 import { Switch } from "@repo/ui/web/switch";
 import { Symbol } from "@repo/ui/web/symbol";
 import { errorToast } from "../ui/toast";
@@ -228,7 +230,7 @@ function BlockedMembers({ onBack }: { onBack: () => void }) {
         </Skeleton>
       ) : blocked.isPaused && people.length === 0 ? (
         // The first read waits for the network: a retry can't help.
-        <EmptyLine>{BLOCKED_MEMBERS_OFFLINE_BODY}</EmptyLine>
+        <EmptyLine line={BLOCKED_MEMBERS_OFFLINE_BODY} />
       ) : blocked.status === "unavailable" && people.length === 0 ? (
         <ErrorCard
           title={BLOCKED_MEMBERS_ERROR_TITLE}

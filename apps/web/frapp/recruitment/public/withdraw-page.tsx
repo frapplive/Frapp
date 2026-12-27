@@ -18,7 +18,8 @@ import {
   useFailureToast,
 } from "../../ui/failure-toast";
 import { Group } from "../../ui/row";
-import { ErrorCard, Skeleton, SkeletonLine } from "../../ui/states";
+import { ErrorCard } from "@repo/ui/web/error-card";
+import { Skeleton, SkeletonLine } from "@repo/ui/web/skeleton";
 import { useFragmentToken } from "./fragment-token";
 import { PublicNotice } from "./public-header";
 

@@ -6,7 +6,7 @@ import { useMyPermissions } from "@repo/hooks";
 import { BILLING_SETTINGS_PATH } from "@repo/hooks/billing-paths";
 import { oldSettingsAddressTarget } from "@repo/hooks/settings-old-links";
 import { can } from "@repo/validation";
-import { Skeleton, SkeletonRow } from "../ui/states";
+import { Skeleton, SkeletonRow } from "@repo/ui/web/skeleton";
 
 /**
  * Where `/billing` sends a viewer in the new Frapp (#7918), as today's

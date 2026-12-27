@@ -15,7 +15,7 @@ import { CardLine, CardTitle } from "../ui/message-card";
 import { Row } from "../ui/row";
 import { scrollWithin } from "../ui/scroll-within";
 import { LinkButton } from "@repo/ui/web/link-button";
-import { Skeleton, SkeletonRow } from "../ui/states";
+import { Skeleton, SkeletonRow } from "@repo/ui/web/skeleton";
 import { StatusSymbol } from "@repo/ui/web/word-mark";
 import { Symbol } from "@repo/ui/web/symbol";
 import { errorToast } from "../ui/toast";

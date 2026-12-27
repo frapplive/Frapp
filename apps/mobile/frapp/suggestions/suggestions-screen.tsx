@@ -10,11 +10,13 @@ import {
 import type { ScreenScroll } from "@/lib/screen-scroll";
 import { editSuggestionPath, suggestionScreenPath } from "../shell/places";
 import { useShellNav } from "../shell/use-shell-nav";
-import { EmptyPlace, NothingFound } from "../ui/empty-place";
+import { EmptyPlace, NothingFound } from "@repo/ui/phone/empty-place";
 import { Header } from "../ui/header";
 import { Group } from "../ui/row";
 import { Screen } from "../ui/screen";
-import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
+import { EmptyLine } from "@repo/ui/phone/empty-line";
+import { ErrorCard } from "@repo/ui/phone/error-card";
+import { Skeleton, SkeletonRow } from "@repo/ui/phone/skeleton";
 import { tellAs } from "../ui/toast";
 import { SuggestionFormSheet } from "./suggestion-form-sheet";
 import { SuggestionRow } from "./suggestion-row";

@@ -10,7 +10,9 @@ import { Button } from "@repo/ui/web/button";
 import { FilterButton } from "../ui/pane-header";
 import { Group, Row } from "../ui/row";
 import { SectionHeader } from "@repo/ui/web/section-header";
-import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
+import { EmptyLine } from "@repo/ui/web/empty-line";
+import { ErrorCard } from "@repo/ui/web/error-card";
+import { Skeleton, SkeletonRow } from "@repo/ui/web/skeleton";
 import { settingMark } from "@repo/hooks/settings-search";
 
 /**
@@ -28,7 +30,7 @@ import { settingMark } from "@repo/hooks/settings-search";
  */
 export function LogsPage() {
   const logs = useChapterLogsSettings();
-  if (!logs.access.reads) return <EmptyLine>{WORDS.cantOpen}</EmptyLine>;
+  if (!logs.access.reads) return <EmptyLine line={WORDS.cantOpen} />;
 
   let body;
   if (logs.status === "loading") {
@@ -52,7 +54,7 @@ export function LogsPage() {
       />
     );
   } else if (logs.status === "empty") {
-    body = <EmptyLine>{logs.emptyLine}</EmptyLine>;
+    body = <EmptyLine line={logs.emptyLine} />;
   } else {
     body = (
       <div className="fr:flex fr:flex-col fr:gap-6">

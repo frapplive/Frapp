@@ -1,5 +1,5 @@
 import { CHANNEL_LIST_WORDS } from "@repo/validation";
-import { Skeleton, SkeletonLine } from "../ui/states";
+import { Skeleton, SkeletonLine } from "@repo/ui/web/skeleton";
 import { LIST_HEADING_CLASS } from "./list-heading";
 
 /** A channel's row in the sidebar's list, loading or not. */

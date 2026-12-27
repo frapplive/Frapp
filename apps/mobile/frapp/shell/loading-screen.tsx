@@ -6,7 +6,7 @@ import { size, space } from "@repo/theme/phone";
 import { Header } from "../ui/header";
 import { Group } from "../ui/row";
 import { Screen } from "../ui/screen";
-import { Skeleton, SkeletonLine, SkeletonRow } from "../ui/states";
+import { Skeleton, SkeletonLine, SkeletonRow } from "@repo/ui/phone/skeleton";
 
 /**
  * The new Frapp on its way (3H, #7693; board P3HPhoneLoading): while the

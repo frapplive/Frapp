@@ -6,7 +6,7 @@ import {
   SkeletonFace,
   SkeletonHeading,
   SkeletonLine,
-} from "../ui/states";
+} from "@repo/ui/web/skeleton";
 
 /** A member's row: their face, then their name over their title. */
 export const MEMBER_ROW_CLASS =
@@ -40,7 +40,7 @@ export function MembersSkeleton({
         className,
       )}
     >
-      {searchable ? <SkeletonControl className="fr:w-full" /> : null}
+      {searchable ? <SkeletonControl size="base" /> : null}
       <div aria-hidden="true" className="fr:-mx-2">
         <div className="fr:px-2">
           <SkeletonHeading />

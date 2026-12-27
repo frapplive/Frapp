@@ -15,7 +15,7 @@ import { cn } from "../ui/cn";
 import { Dialog } from "../ui/dialog";
 import { EmojiText } from "@repo/ui/web/emoji";
 import { Face } from "@repo/ui/web/face";
-import { ErrorCard } from "../ui/states";
+import { ErrorCard } from "@repo/ui/web/error-card";
 import {
   OPTION_EMPTY_CLASS,
   OPTION_LIST_CLASS,
@@ -152,12 +152,13 @@ function Destinations({
           doesn't jump under the pointer. */}
       <Command.List className={cn(OPTION_LIST_CLASS, "fr:h-picker-list")}>
         {failed ? (
-          <ErrorCard
-            error={failed.error}
-            retrying={failed.retrying}
-            onRetry={failed.retry}
-            className="fr:m-2"
-          />
+          <div className="fr:m-2">
+            <ErrorCard
+              error={failed.error}
+              retrying={failed.retrying}
+              onRetry={failed.retry}
+            />
+          </div>
         ) : null}
         {empty ? (
           <p role="status" className={OPTION_EMPTY_CLASS}>

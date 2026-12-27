@@ -24,6 +24,7 @@
   "dependencies": {
     "@radix-ui/react-tooltip": "^1.5.1",
     "@repo/chat-core": "*",
+    "@repo/hooks": "*",
     "@repo/observability": "*",
     "@repo/theme": "*",
     "@repo/validation": "*",

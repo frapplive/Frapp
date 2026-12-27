@@ -9,7 +9,9 @@ import {
 } from "@repo/hooks";
 import { Button } from "@repo/ui/web/button";
 import { Dialog } from "../ui/dialog";
-import { EmptyLine, ErrorCard, Skeleton, SkeletonLine } from "../ui/states";
+import { EmptyLine } from "@repo/ui/web/empty-line";
+import { ErrorCard } from "@repo/ui/web/error-card";
+import { Skeleton, SkeletonLine } from "@repo/ui/web/skeleton";
 import { FileFacts } from "./file-facts";
 
 /**
@@ -77,7 +79,7 @@ export function FileDetails({
       ) : doc ? (
         <FileFacts doc={doc} index={data.index} onLeave={onClose} />
       ) : (
-        <EmptyLine>{RESOURCES_WORDS.noSuchFile}</EmptyLine>
+        <EmptyLine line={RESOURCES_WORDS.noSuchFile} />
       )}
     </DetailsDialog>
   );

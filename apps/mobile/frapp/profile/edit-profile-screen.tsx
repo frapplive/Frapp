@@ -32,7 +32,7 @@ import { pressTag } from "@repo/ui/phone/press-name";
 import { useAccent } from "@repo/ui/phone/around";
 import { Group } from "../ui/row";
 import { Screen } from "../ui/screen";
-import { Skeleton, SkeletonRow, SkeletonTicket } from "../ui/states";
+import { Skeleton, SkeletonRow, SkeletonTicket } from "@repo/ui/phone/skeleton";
 import { Symbol } from "@repo/ui/phone/symbol";
 import { clearFailure, errorToast, toast } from "../ui/toast";
 import { DraftRestored, useUnsavedGuard } from "../ui/unsaved-guard";

@@ -12,7 +12,7 @@ import {
 } from "react";
 import { CHAT_PICKER_WORDS } from "@repo/validation";
 import { Popover } from "../ui/popover";
-import { ErrorCard } from "../ui/states";
+import { ErrorCard } from "@repo/ui/web/error-card";
 import { recordEmojiUse } from "./emoji-choices";
 
 /**

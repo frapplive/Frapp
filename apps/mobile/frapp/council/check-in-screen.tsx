@@ -30,7 +30,7 @@ import { RecordBars } from "../ui/record-bars";
 import { Group, Row } from "../ui/row";
 import { Screen } from "../ui/screen";
 import { SectionHeader } from "@repo/ui/phone/section-header";
-import { ErrorCard } from "../ui/states";
+import { ErrorCard } from "@repo/ui/phone/error-card";
 import { Symbol } from "@repo/ui/phone/symbol";
 import { keepScan, keptScan, returnToScan } from "./kept-scan";
 import { MemberMark } from "./recruitment-rows";

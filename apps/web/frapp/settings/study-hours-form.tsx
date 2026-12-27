@@ -25,7 +25,9 @@ import { SearchField } from "../ui/field";
 import { NumberField } from "../ui/number-field";
 import { Group } from "../ui/row";
 import { Choice } from "../ui/segments";
-import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
+import { EmptyLine } from "@repo/ui/web/empty-line";
+import { ErrorCard } from "@repo/ui/web/error-card";
+import { Skeleton, SkeletonRow } from "@repo/ui/web/skeleton";
 import { tellAs } from "../ui/toast";
 
 const tell = tellAs("study-hours-form: line");
@@ -149,7 +151,7 @@ function Who({ form }: { form: Form }) {
       </div>
       <div className={PEOPLE_CLASS}>
         {found.length === 0 ? (
-          <EmptyLine>{WORDS.nobodyFound}</EmptyLine>
+          <EmptyLine line={WORDS.nobodyFound} />
         ) : (
           <Group role="group" aria-label={WORDS.formTitle}>
             {found.map((person) => (

@@ -8,7 +8,7 @@ import {
 import { composerAnatomy, curve, motion } from "@repo/theme/tokens";
 import { useEffect, useRef, type Ref } from "react";
 import { cn } from "../ui/cn";
-import { usePrefersReducedMotion } from "../ui/reduced-motion";
+import { usePrefersReducedMotion } from "@repo/ui/web/reduced-motion";
 
 const SETTLE = `cubic-bezier(${curve[motion.signature.curve].join(", ")})`;
 const OUT = `cubic-bezier(${curve[motion.micro.curve].join(", ")})`;

@@ -11,7 +11,9 @@ import {
 import { Dialog, DialogCancel } from "../ui/dialog";
 import { SearchField } from "../ui/field";
 import { Group, Row } from "../ui/row";
-import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
+import { EmptyLine } from "@repo/ui/web/empty-line";
+import { ErrorCard } from "@repo/ui/web/error-card";
+import { Skeleton, SkeletonRow } from "@repo/ui/web/skeleton";
 
 /** Which suggestion this one is folded into: Frapp's team only. */
 export function MergeDialog({
@@ -61,9 +63,9 @@ export function MergeDialog({
               </Group>
             </Skeleton>
           ) : others.length === 0 ? (
-            <EmptyLine>
-              {board.query ? nothingMatchesLine(board.query) : WORDS.none}
-            </EmptyLine>
+            <EmptyLine
+              line={board.query ? nothingMatchesLine(board.query) : WORDS.none}
+            />
           ) : (
             <Group>
               {others.map((card) => (

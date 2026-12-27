@@ -31,13 +31,13 @@ import { useTaskRowMenu } from "../tasks/task-menu";
 import { CALENDAR_TASKS_PATH, calendarTasksPath } from "../tasks/task-paths";
 import { cn } from "../ui/cn";
 import { DayHeading, DaySection } from "../ui/day-list";
-import { EmptyPlace, NothingFound } from "../ui/empty-place";
+import { EmptyPlace, NothingFound } from "@repo/ui/web/empty-place";
 import { FOCUS_CLASS } from "@repo/ui/web/focus";
 import { ContextMenu } from "../ui/menu";
 import { PAPER_CLASS, PAPER_CURRENT_CLASS } from "../ui/paper";
 import { SectionHeader } from "@repo/ui/web/section-header";
 import { LinkButton } from "@repo/ui/web/link-button";
-import { EmptyLine } from "../ui/states";
+import { EmptyLine } from "@repo/ui/web/empty-line";
 import { PressedTask, TaskFace, TaskStack } from "../ui/task-card";
 import { tellNoticeAs } from "../ui/toast";
 import { useCalendarMoves } from "./calendar-moves";
@@ -261,7 +261,7 @@ export function CalendarDays({
     );
   }
   const quiet = (
-    <EmptyLine waiting={waiting}>{CALENDAR_WORDS.nothingToday}</EmptyLine>
+    <EmptyLine line={waiting ? null : CALENDAR_WORDS.nothingToday} />
   );
   return (
     <>

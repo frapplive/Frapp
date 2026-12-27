@@ -25,7 +25,7 @@ import { FOCUS_INSIDE_CLASS } from "@repo/ui/web/focus";
 import { IconButton } from "@repo/ui/web/icon-button";
 import { ContextMenu, type MenuEntry } from "../ui/menu";
 import { pressAttributes } from "@repo/ui/web/press-name";
-import { SkeletonLine } from "../ui/states";
+import { SkeletonLine } from "@repo/ui/web/skeleton";
 import { Symbol, type SymbolName } from "@repo/ui/web/symbol";
 import { useAway } from "./away-host";
 import { UnreadCount } from "@repo/ui/web/unread";

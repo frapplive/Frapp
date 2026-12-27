@@ -31,7 +31,8 @@ import { MultiPicker, Picker } from "../ui/picker";
 import { Group, Row } from "../ui/row";
 import { ScrolledTo } from "../ui/scrolled-to";
 import { SectionHeader } from "@repo/ui/phone/section-header";
-import { ErrorCard, SkeletonControl } from "../ui/states";
+import { ErrorCard } from "@repo/ui/phone/error-card";
+import { SkeletonControl } from "@repo/ui/phone/skeleton";
 import { Switch } from "@repo/ui/phone/switch";
 import { Symbol } from "@repo/ui/phone/symbol";
 import { tellAs } from "../ui/toast";
@@ -220,7 +221,7 @@ function VotingOnBids() {
           wrap
           {...place(
             roles.isPending ? (
-              <SkeletonControl size="picker" />
+              <SkeletonControl size="small" width="picker" />
             ) : locked ? (
               <LockedValue why={locked}>
                 {who.value ??
@@ -369,7 +370,7 @@ function PickRow<T extends string>({
       wrap
       {...place(
         coming ? (
-          <SkeletonControl size="picker" />
+          <SkeletonControl size="small" width="picker" />
         ) : locked ? (
           <LockedValue why={locked}>
             {options.find((option) => option.value === value)?.label ??

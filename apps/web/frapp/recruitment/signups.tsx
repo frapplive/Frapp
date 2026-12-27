@@ -23,12 +23,14 @@ import {
 import { rushProspectColour } from "@repo/hooks/rush-people";
 import { ProspectFace } from "@repo/ui/web/prospect";
 import { faceInitials, INTEREST_FORM_LABELS_MAX } from "@repo/validation";
-import { EmptyPlace } from "../ui/empty-place";
+import { EmptyPlace } from "@repo/ui/web/empty-place";
 import { useFailureToast } from "../ui/failure-toast";
 import { Group, Row } from "../ui/row";
 import { SectionHeader } from "@repo/ui/web/section-header";
 import { LinkButton } from "@repo/ui/web/link-button";
-import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
+import { EmptyLine } from "@repo/ui/web/empty-line";
+import { ErrorCard } from "@repo/ui/web/error-card";
+import { Skeleton, SkeletonRow } from "@repo/ui/web/skeleton";
 import { Switch } from "@repo/ui/web/switch";
 import { Symbol } from "@repo/ui/web/symbol";
 import { cn } from "../ui/cn";
@@ -106,7 +108,7 @@ export function RecruitmentSignups({
     );
   }
   if (!settings.data.offered || !settings.data.form) {
-    return <EmptyLine>{WORDS.notOffered}</EmptyLine>;
+    return <EmptyLine line={WORDS.notOffered} />;
   }
   const form = settings.data.form;
   const codes = rushSignupCodes(settings.data);

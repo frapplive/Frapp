@@ -39,7 +39,7 @@ import { SessionMore, TakeOffStudyDialog } from "../profile/study-list";
 import { chatAddress } from "../shell/open-channel";
 import { ConfirmDialog } from "../tasks/task-dialogs";
 import { Button } from "@repo/ui/web/button";
-import { EmptyPlace } from "../ui/empty-place";
+import { EmptyPlace } from "@repo/ui/web/empty-place";
 import { Face, type FaceSize } from "@repo/ui/web/face";
 import { IconButton } from "@repo/ui/web/icon-button";
 import { MoreMenu, type MenuEntry } from "../ui/menu";
@@ -47,7 +47,9 @@ import { ProgressBar } from "@repo/ui/web/progress";
 import { Group, Row } from "../ui/row";
 import { SectionHeader } from "@repo/ui/web/section-header";
 import { ViewSwitch } from "../ui/segments";
-import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
+import { EmptyLine } from "@repo/ui/web/empty-line";
+import { ErrorCard } from "@repo/ui/web/error-card";
+import { Skeleton, SkeletonRow } from "@repo/ui/web/skeleton";
 import { StatusSymbol } from "@repo/ui/web/word-mark";
 import { Symbol } from "@repo/ui/web/symbol";
 import { tellAs } from "../ui/toast";
@@ -91,7 +93,7 @@ export function StudyHoursView({ item }: { item?: string }) {
     return (
       <div className="fr:flex fr:flex-col fr:gap-4">
         <ViewHead backTo={back.to} onBack={back.onBack} title={WORDS.title} />
-        <EmptyLine>{SETTINGS_WINDOW_WORDS.notYours}</EmptyLine>
+        <EmptyLine line={SETTINGS_WINDOW_WORDS.notYours} />
       </div>
     );
   }
@@ -345,7 +347,7 @@ function OwedWeek({
         />
       </Group>
     ) : (
-      <EmptyLine>{WORDS.nobodyOwed}</EmptyLine>
+      <EmptyLine line={WORDS.nobodyOwed} />
     );
   }
   // An earlier week is a record: only this week's list can be changed.
@@ -615,7 +617,7 @@ function StudyPerson({
             ) : null}
           </div>
           {weeks.length === 0 ? (
-            <EmptyLine>{nothing}</EmptyLine>
+            <EmptyLine line={nothing} />
           ) : (
             weeks.map((week) => (
               <PersonWeek key={week.week} week={week} onTakeOff={off.ask} />
@@ -647,7 +649,7 @@ function PersonWeek({
     <section>
       <SectionHeader title={week.label} action={total} />
       {week.rows.length === 0 ? (
-        <EmptyLine>{WORDS.nothingYet}</EmptyLine>
+        <EmptyLine line={WORDS.nothingYet} />
       ) : (
         <Group aria-label={week.label}>
           {week.rows.map((row) => (

@@ -14,7 +14,7 @@ import {
 import { HoverWord } from "@repo/ui/web/hover-word";
 import { pressAttributes } from "@repo/ui/web/press-name";
 import { Group } from "./row";
-import { SkeletonWords } from "./states";
+import { SkeletonWords } from "@repo/ui/web/skeleton";
 import { Symbol } from "@repo/ui/web/symbol";
 
 /** Facts in a box of their own, ruled apart: your Profile's. */
