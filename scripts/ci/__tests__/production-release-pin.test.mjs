@@ -1,6 +1,6 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -8,20 +8,23 @@ import {
   ALERT,
   DEFAULT_HEALTH_URL,
   HEALTH_FETCH_TIMEOUT_MS,
+  MOVE_TIMEOUT_MS,
   SHA_PATTERN,
-  V_TAG_REF,
   collectLiveShas,
   evaluatePin,
   isFullSha,
-  peelVTags,
+  moveUnderWay,
   readHealthCommitField,
+  releaseTags,
   runWatchdog,
-  tagNameFromRef,
+  settledVerdict,
   tagsMatchingSha,
 } from "../production-release-pin.mjs";
 import { ALERT_ASSIGNEE, ALERT_LOOKUP_LABEL } from "../lib/alert-issue.mjs";
+import { ghCaller } from "../lib/github.mjs";
+import { createClock } from "../lib/polling.mjs";
 
-import { makeFetchMock } from "./helpers.mjs";
+import { makeFetchMock, quiet } from "./helpers.mjs";
 import { installsDependenciesIn } from "./helpers/workflow-yaml.mjs";
 
 const REPO_ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
@@ -84,19 +87,11 @@ function uncommented(text) {
     .join("\n");
 }
 
-describe("isFullSha / V_TAG_REF", () => {
+describe("isFullSha", () => {
   it("accepts a 40-hex SHA and rejects an abbreviation", () => {
     assert.equal(isFullSha(LIVE_SHA), true);
     assert.equal(SHA_PATTERN.test(LIVE_SHA.slice(0, 8)), false);
     assert.equal(isFullSha("0ca478e9"), false);
-  });
-
-  it("matches vX.Y.Z refs and not very-old", () => {
-    assert.equal(V_TAG_REF.test("refs/tags/v1.0.0"), true);
-    assert.equal(V_TAG_REF.test("refs/tags/v0.1.0"), true);
-    assert.equal(V_TAG_REF.test("refs/tags/very-old"), false);
-    assert.equal(V_TAG_REF.test("refs/tags/v1.0.0-rc.1"), false);
-    assert.equal(tagNameFromRef("refs/tags/v1.0.0"), "v1.0.0");
   });
 });
 
@@ -166,95 +161,116 @@ describe("evaluatePin", () => {
   });
 });
 
-describe("peelVTags", () => {
-  it("peels an annotated vX.Y.Z and skips very-old", async () => {
-    const { fetchImpl, calls } = dualFetch([
-      {
-        method: "GET",
-        path: "/git/matching-refs/tags/v",
-        body: [
-          {
-            ref: "refs/tags/v1.0.0",
-            object: { type: "tag", sha: TAG_OBJECT_SHA },
-          },
-          {
-            ref: "refs/tags/very-old",
-            object: { type: "commit", sha: OTHER_SHA },
-          },
-          {
-            ref: "refs/tags/v0.1.0",
-            object: { type: "commit", sha: OTHER_SHA },
-          },
-        ],
-      },
-      {
-        method: "GET",
-        path: `/git/tags/${TAG_OBJECT_SHA}`,
-        body: { object: { type: "commit", sha: LIVE_SHA } },
-      },
-    ]);
-    const result = await peelVTags({
-      token: "t",
-      repo: "pdcarlson/Frapp",
-      fetchImpl,
-    });
-    assert.equal(result.ok, true);
-    assert.deepEqual(result.tags, [
-      { name: "v1.0.0", sha: LIVE_SHA },
-      { name: "v0.1.0", sha: OTHER_SHA },
-    ]);
-    assert.equal(
-      calls.filter((c) => c.url.includes("/git/tags/")).length,
-      1,
-      "very-old and lightweight tags must not be peeled",
+describe("releaseTags", () => {
+  const lsRemote = (...rows) => () => rows.map(([sha, ref]) => `${sha}\t${ref}\n`).join("");
+
+  it("names the commit of an annotated tag and of a plain one, and skips what isn't vX.Y.Z", () => {
+    const git = lsRemote(
+      [DECOY_SHA, "refs/tags/v1.0.0-rc.1"],
+      [TAG_OBJECT_SHA, "refs/tags/v1.0.0"],
+      [LIVE_SHA, "refs/tags/v1.0.0^{}"],
+      [OTHER_SHA, "refs/tags/v0.1.0"],
+      [DECOY_SHA, "refs/tags/very-old"],
     );
+    assert.deepEqual(releaseTags({ git }), {
+      ok: true,
+      tags: [{ name: "v1.0.0", sha: LIVE_SHA }, { name: "v0.1.0", sha: OTHER_SHA }],
+    });
   });
 
-  it("fails closed when matching-refs is unreadable", async () => {
-    const { fetchImpl } = dualFetch([
-      { method: "GET", path: "/git/matching-refs/tags/v", status: 500, body: {} },
-    ]);
-    const result = await peelVTags({ token: "t", repo: "pdcarlson/Frapp", fetchImpl });
-    assert.equal(result.ok, false);
-    assert.match(result.reason, /HTTP 500/);
+  it("asks once, however many tags there are", () => {
+    const calls = [];
+    releaseTags({ git: (args) => (calls.push(args), "") });
+    assert.deepEqual(calls, [["ls-remote", "origin", "refs/tags/v*"]]);
   });
 
-  it("fails closed when an annotated-tag peel is unreadable", async () => {
-    const { fetchImpl, calls } = dualFetch([
-      {
-        method: "GET",
-        path: "/git/matching-refs/tags/v",
-        body: [
-          {
-            ref: "refs/tags/v0.1.0",
-            object: { type: "commit", sha: OTHER_SHA },
-          },
-          {
-            ref: "refs/tags/v1.0.0",
-            object: { type: "tag", sha: TAG_OBJECT_SHA },
-          },
-        ],
-      },
-      {
-        method: "GET",
-        path: `/git/tags/${TAG_OBJECT_SHA}`,
-        status: 500,
-        body: {},
-      },
-    ]);
-    const result = await peelVTags({
-      token: "t",
-      repo: "pdcarlson/Frapp",
-      fetchImpl,
-    });
+  it("fails when git can't read them, which is not a missing tag", () => {
+    const result = releaseTags({ git: () => { throw new Error("exit 128"); } });
     assert.equal(result.ok, false);
-    assert.match(result.reason, /v1\.0\.0/);
-    assert.match(result.reason, /HTTP 500/);
-    assert.deepEqual(result.tags, []);
-    assert.equal(
-      calls.filter((c) => String(c.url).includes("/git/tags/")).length,
-      1,
+    assert.match(evaluatePin({ hosts: HEALTHY_HOSTS, tagsResult: result }).reason, /unreadable: exit 128/);
+  });
+});
+
+describe("moveUnderWay", () => {
+  /** `byWorkflow` is each workflow's run statuses, newest first. */
+  const ask = async (byWorkflow) => {
+    const { fetchImpl } = makeFetchMock(
+      Object.entries(byWorkflow).map(([workflow, statuses]) => ({
+        method: "GET",
+        path: `/actions/workflows/${workflow}/runs`,
+        body: { workflow_runs: statuses.map((status) => ({ status, html_url: `${workflow}#${status}` })) },
+      })),
     );
+    return moveUnderWay({ gh: ghCaller({ token: "t", fetchImpl }), repo: "o/r" });
+  };
+  const quietRuns = { "deploy-production.yml": ["completed"], "promote.yml": [], "roll-back.yml": ["completed"] };
+
+  for (const workflow of Object.keys(quietRuns)) {
+    it(`names a ${workflow} run that is going, behind a finished one too`, async () => {
+      assert.equal(await ask({ ...quietRuns, [workflow]: ["completed", "in_progress"] }), `${workflow}#in_progress`);
+      assert.ok(existsSync(join(REPO_ROOT, ".github", "workflows", workflow)));
+    });
+  }
+
+  it("a job waiting for a machine is still a run that is going", async () => {
+    assert.equal(await ask({ ...quietRuns, "deploy-production.yml": ["queued"] }), "deploy-production.yml#queued");
+  });
+
+  it("a run waiting for the owner's approval has moved nothing", async () => {
+    assert.equal(await ask({ ...quietRuns, "deploy-production.yml": ["waiting"], "promote.yml": ["waiting"] }), null);
+  });
+
+  it("throws when GitHub's answer isn't a list of runs", async () => {
+    const { fetchImpl } = makeFetchMock([{ method: "GET", path: "/actions/workflows/", body: {} }]);
+    await assert.rejects(moveUnderWay({ gh: ghCaller({ token: "t", fetchImpl }), repo: "o/r" }), /no workflow_runs/);
+  });
+});
+
+describe("settledVerdict", () => {
+  const untagged = { ok: false, reason: `api serves ${LIVE_SHA}, which has no vX.Y.Z tag` };
+  const tagged = { ok: true, reason: "api v1.1.0" };
+  /** Each look takes the next answer of `runs` and `verdicts`, and the last one from then on. */
+  const settle = async ({ runs, verdicts }) => {
+    let time = 0;
+    const order = [];
+    const next = (list, name) => async () => {
+      order.push(name);
+      return list.length > 1 ? list.shift() : list[0];
+    };
+    const clock = createClock({ now: () => time, sleep: async (ms) => { time += ms; } });
+    const verdict = await settledVerdict({ moving: next([...runs], "moving"), read: next([...verdicts], "read"), clock, ...quiet });
+    return { verdict, waited: time, order };
+  };
+
+  it("a deploy that has yet to mint its tag is read again, and passes (#9242)", async () => {
+    const { verdict, waited } = await settle({ runs: ["run"], verdicts: [untagged, untagged, tagged] });
+    assert.deepEqual(verdict, tagged);
+    assert.equal(waited, 2 * 60_000);
+  });
+
+  it("answers at once when production passes, whatever is running", async () => {
+    assert.deepEqual(await settle({ runs: ["run"], verdicts: [tagged] }), { verdict: tagged, waited: 0, order: ["moving", "read"] });
+  });
+
+  it("an untagged commit with nothing running fails at once", async () => {
+    assert.deepEqual(await settle({ runs: [null], verdicts: [untagged] }), { verdict: untagged, waited: 0, order: ["moving", "read"] });
+  });
+
+  it("a deploy that ends without a tag fails", async () => {
+    const { verdict, waited } = await settle({ runs: ["run", null], verdicts: [untagged] });
+    assert.deepEqual(verdict, untagged);
+    assert.equal(waited, 60_000);
+  });
+
+  it("a deploy that tags and ends between the two reads passes", async () => {
+    const { verdict } = await settle({ runs: ["run", null], verdicts: [untagged, tagged] });
+    assert.deepEqual(verdict, tagged);
+  });
+
+  it("a run that never ends doesn't hold the alert back for good", async () => {
+    const { verdict, waited } = await settle({ runs: ["run"], verdicts: [untagged] });
+    assert.deepEqual(verdict, untagged);
+    assert.equal(waited, MOVE_TIMEOUT_MS);
   });
 });
 
@@ -450,7 +466,13 @@ describe("workflow wiring", () => {
   it("requires GitHub credentials before collect", () => {
     const main = script.slice(script.indexOf("async function main()"));
     const tokenIdx = main.indexOf('requireEnv("GITHUB_TOKEN")');
-    assert.ok(tokenIdx !== -1 && tokenIdx < main.indexOf("await collectLiveShas"), "a missing token must not look like a successful watch of production");
+    assert.ok(tokenIdx !== -1 && tokenIdx < main.indexOf("await settledVerdict"), "a missing token must not look like a successful watch of production");
+  });
+
+  it("may read the runs, and has time to wait for one", () => {
+    assert.match(liveYaml, /^\s*actions: read$/m);
+    const minutes = Number(/timeout-minutes: (\d+)/.exec(liveYaml)[1]);
+    assert.ok(minutes * 60_000 >= MOVE_TIMEOUT_MS + 5 * 60_000, "GitHub would kill the job before it could raise its alert");
   });
 
   it("runs the pin script with no npm ci", () => {

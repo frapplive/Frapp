@@ -45,9 +45,12 @@ jobs:
     environment:
       name: automation
       deployment: false
-    timeout-minutes: 10
+    # It looks again for up to 20 minutes while a deploy is running.
+    timeout-minutes: 30
     permissions:
       contents: read
+      # Whether a deploy, a Promote or a Roll back is running.
+      actions: read
       # The only write scope in this workflow, job-scoped: the alert issue.
       issues: write
     steps:
