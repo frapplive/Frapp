@@ -25,7 +25,7 @@ import { toastLine } from "../root/toast-bridge";
 import { taskPagePath } from "../tasks/task-paths";
 import { IconButton } from "../ui/icon-button";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonTasks } from "../ui/states";
-import { S } from "../ui/symbol";
+import { Symbol } from "@repo/ui/web/symbol";
 import { PressedTask, TaskFace, TaskStack } from "../ui/task-card";
 import { errorToast, tellNoticeAs, toast } from "../ui/toast";
 import { ViewWord } from "../ui/view-word";
@@ -155,7 +155,7 @@ function MadeTask({
       line={meta}
       late={status === "overdue"}
       box={event ? null : (box ?? (status === null ? "free" : null))}
-      icon={event ? S.calendar : who ? undefined : S.people}
+      icon={event ? "calendar" : who ? undefined : "people"}
       {...(!event && who ? { lead: <TaskFace userId={who} /> } : {})}
       href={
         event
@@ -210,7 +210,7 @@ function MakeableTask({
           word={copy.makeTask}
           onClick={onMakeTask}
         >
-          <S.task aria-hidden="true" />
+          <Symbol name="task" />
         </IconButton>
       }
     >

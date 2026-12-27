@@ -49,7 +49,7 @@ import {
 } from "../ui/picker";
 import { Popover } from "../ui/popover";
 import { Choice } from "../ui/segments";
-import { S } from "../ui/symbol";
+import { Symbol } from "@repo/ui/web/symbol";
 import { toast } from "../ui/toast";
 import { useUnsavedGuard } from "../ui/unsaved-guard";
 import { MemberMark } from "./recruitment-tables";
@@ -246,7 +246,7 @@ function Roles({
             <Button
               size="small"
               track="Add council event role"
-              glyph={<S.plus aria-hidden="true" />}
+              glyph={<Symbol name="plus" />}
             >
               {WORDS.addRole}
             </Button>

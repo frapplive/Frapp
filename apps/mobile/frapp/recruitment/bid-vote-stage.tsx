@@ -35,7 +35,7 @@ import { HeaderMenu } from "../ui/header-menu";
 import type { MenuEntry } from "../ui/menu";
 import { pressTag } from "../ui/press-name";
 import { ErrorCard, Skeleton, SkeletonWords } from "../ui/states";
-import { Symbol, type SymbolName } from "../ui/symbol";
+import { Symbol, type SymbolName } from "@repo/ui/phone/symbol";
 import { useTopName } from "../ui/way-back";
 
 /** Presses a runner's control: the screen asks first where the step says so. */

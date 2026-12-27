@@ -53,7 +53,7 @@ import { shareLink } from "../ui/share-link";
 import { AddLine } from "../ui/sortable";
 import { EmptyLine, ErrorCard } from "../ui/states";
 import { Switch } from "../ui/switch";
-import { Symbol } from "../ui/symbol";
+import { Symbol } from "@repo/ui/phone/symbol";
 import { tellAs } from "../ui/toast";
 import { ReadOnlyLine } from "./chapter-profile-field";
 import { RECRUITMENT_TITLE } from "./recruitment-lists";

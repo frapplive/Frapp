@@ -18,7 +18,7 @@ import { Menu, type MenuEntry } from "../ui/menu";
 import { DICTATION_COPY } from "@/lib/dictation/dictation-words";
 import { PickerList } from "../ui/picker";
 import { Sheet } from "../ui/sheet";
-import { Symbol, type SymbolName } from "../ui/symbol";
+import { Symbol, type SymbolName } from "@repo/ui/phone/symbol";
 
 /** What Ask's field carries with a question (`useAskAttachments`). */
 export type AskAttachments = ReturnType<typeof useAskAttachments>;

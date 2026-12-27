@@ -35,7 +35,7 @@ import { CHANNEL_VIEW_WORDS, MESSAGE_WORDS } from "@repo/validation";
 import { Button } from "../ui/button";
 import { cn } from "../ui/cn";
 import { FOCUS_CLASS } from "../ui/focus";
-import { S } from "../ui/symbol";
+import { Symbol } from "@repo/ui/web/symbol";
 import type { JumpLanding } from "./message-jump";
 import { scrollWithin } from "../ui/scroll-within";
 import type { AlbumOfferKit } from "./album-offer";
@@ -635,7 +635,7 @@ export function Timeline({
               variant="quiet"
               onClick={toLatest}
             >
-              <S.arrowDown aria-hidden="true" className="fr:size-icon-small" />
+              <Symbol name="arrowDown" size="small" />
               {jumpToLatestLabel(false)}
             </Button>
           </span>
@@ -719,7 +719,7 @@ function NewPill({
   onJump: () => void;
   onMarkRead: () => void;
 }) {
-  const Arrow = direction === "up" ? S.arrowUp : S.arrowDown;
+  const arrow = direction === "up" ? "arrowUp" : "arrowDown";
   return (
     <div
       className={cn(
@@ -738,7 +738,7 @@ function NewPill({
         className={cn(PILL_PART_CLASS, "fr:text-text")}
       >
         {newMessagesCountLabel(count)}
-        <Arrow aria-hidden="true" className="fr:size-icon-small" />
+        <Symbol name={arrow} size="small" />
       </button>
       <span aria-hidden="true" className="fr:h-4 fr:w-px fr:bg-line" />
       <button

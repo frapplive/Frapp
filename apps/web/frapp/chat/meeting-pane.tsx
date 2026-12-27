@@ -19,7 +19,7 @@ import { Pane, PaneBody } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
 import { RecordBars } from "../ui/record-bars";
 import { EmptyLine, ErrorCard } from "../ui/states";
-import { S } from "../ui/symbol";
+import { Symbol } from "@repo/ui/web/symbol";
 
 /**
  * A channel's next meeting beside its conversation (#7689): what it is,
@@ -72,7 +72,7 @@ export function MeetingPane({
             label={CHANNEL_MEETING_WORDS.openInCalendar}
             onClick={() => router.push(eventWebHref(eventId))}
           >
-            <S.calendar aria-hidden="true" />
+            <Symbol name="calendar" />
           </IconButton>
         }
         onClose={back ? undefined : onClose}
@@ -143,7 +143,7 @@ export function MeetingHeaderCard({
         aria-pressed={pressed}
         onClick={onPress}
       >
-        <S.calendar aria-hidden="true" />
+        <Symbol name="calendar" />
       </IconButton>
     );
   }
@@ -161,12 +161,10 @@ export function MeetingHeaderCard({
         FOCUS_CLASS,
       )}
     >
-      <S.calendar
-        aria-hidden="true"
-        className={cn(
-          "fr:size-icon-small fr:shrink-0",
-          live ? "fr:text-ok" : "fr:text-text-muted",
-        )}
+      <Symbol
+        name="calendar"
+        size="small"
+        className={cn(live ? "fr:text-ok" : "fr:text-text-muted")}
       />
       <span className="fr:flex fr:min-w-0 fr:flex-col">
         <span className="fr:truncate fr:text-label fr:font-semibold fr:text-text">

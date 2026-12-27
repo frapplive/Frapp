@@ -17,7 +17,7 @@ import { can } from "@repo/validation";
 import { failureLine } from "@repo/hooks/error-copy";
 import { featurePage } from "@repo/hooks/settings-feature-page";
 import { settingsPagePath } from "@repo/hooks/settings-pages";
-import { S } from "../ui/symbol";
+import { Symbol } from "@repo/ui/web/symbol";
 import { drivePanelPath } from "./resource-paths";
 import { Button } from "../ui/button";
 import { cn } from "../ui/cn";
@@ -82,7 +82,9 @@ function DriveMark({ state }: { state: DriveSyncState }) {
         STATE_TONE_CLASSES[state],
       )}
     >
-      <S.drive className="fr:size-icon" style={{ maskImage: MARK_GAP }} />
+      <span style={{ maskImage: MARK_GAP }}>
+        <Symbol name="drive" size="regular" />
+      </span>
       <svg
         viewBox={`0 0 ${box} ${box}`}
         className="fr:absolute fr:top-0 fr:left-0"
@@ -187,7 +189,7 @@ export function DriveStatusButton({ enabled }: { enabled: boolean }) {
               rel="noopener noreferrer"
             >
               {DRIVE_STATUS_WORDS.openFolder}
-              <S.opens aria-hidden="true" />
+              <Symbol name="opens" />
             </a>
           </Button>
           {/* Drive's own settings: Settings › Chapter › Resources (3F8). */}

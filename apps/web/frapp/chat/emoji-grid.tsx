@@ -32,7 +32,7 @@ import { Emoji } from "../ui/emoji";
 import { SearchField } from "../ui/field";
 import { FOCUS_CLASS } from "../ui/focus";
 import { IconButton } from "../ui/icon-button";
-import { S } from "../ui/symbol";
+import { Symbol } from "@repo/ui/web/symbol";
 import { chooseSkinTone, useFrequentEmoji, useSkinTone } from "./emoji-choices";
 
 /**
@@ -56,16 +56,16 @@ const HAND = String.fromCodePoint(0x270b);
 
 /** Each section's symbol, a line glyph, never an emoji (#6735). */
 const SECTION_GLYPHS: Record<string, ReactNode> = {
-  [FREQUENT_EMOJI_HEADING]: <S.frequent aria-hidden="true" />,
-  "Smileys & emotion": <S.status aria-hidden="true" />,
-  "People & body": <S.bodies aria-hidden="true" />,
-  "Animals & nature": <S.nature aria-hidden="true" />,
-  "Food & drink": <S.food aria-hidden="true" />,
-  "Travel & places": <S.travel aria-hidden="true" />,
-  Activities: <S.activities aria-hidden="true" />,
-  Objects: <S.thinkHarder aria-hidden="true" />,
-  Symbols: <S.symbols aria-hidden="true" />,
-  Flags: <S.report aria-hidden="true" />,
+  [FREQUENT_EMOJI_HEADING]: <Symbol name="frequent" />,
+  "Smileys & emotion": <Symbol name="status" />,
+  "People & body": <Symbol name="bodies" />,
+  "Animals & nature": <Symbol name="nature" />,
+  "Food & drink": <Symbol name="food" />,
+  "Travel & places": <Symbol name="travel" />,
+  Activities: <Symbol name="activities" />,
+  Objects: <Symbol name="thinkHarder" />,
+  Symbols: <Symbol name="symbols" />,
+  Flags: <Symbol name="report" />,
 };
 
 const CELL_CLASS = cn(
@@ -393,9 +393,7 @@ export function EmojiGrid({ onPick }: { onPick: (emoji: string) => void }) {
             aria-current={!search && index === topSection ? "true" : undefined}
             onClick={() => jump(index)}
           >
-            {SECTION_GLYPHS[section.name] ?? (
-              <S.otherEmoji aria-hidden="true" />
-            )}
+            {SECTION_GLYPHS[section.name] ?? <Symbol name="otherEmoji" />}
           </IconButton>
         ))}
       </div>

@@ -22,7 +22,7 @@ import { IconButton } from "../ui/icon-button";
 import { Menu } from "../ui/menu";
 import { Popover } from "../ui/popover";
 import { pressAttributes } from "../ui/press-name";
-import { S } from "../ui/symbol";
+import { Symbol } from "@repo/ui/web/symbol";
 import { AccountMenu } from "./account-menu";
 import { ChannelList } from "./channel-list";
 import { useOpenChannel } from "./open-channel";
@@ -129,10 +129,10 @@ export const Sidebar = memo(function Sidebar({
   const goToPlace = useGoToPlace();
   const prefetch = usePrefetchPages();
   const moreEntries = more.map((place) => {
-    const Icon = PLACES[place].icon;
+    const icon = PLACES[place].icon;
     return {
       label: SHELL_PLACE_NAMES[place],
-      icon: <Icon aria-hidden="true" />,
+      icon: <Symbol name={icon} />,
       opens: PLACES[place].href,
       onSelect: () => onNavigate(goToPlace(PLACES[place].href)),
     };
@@ -162,10 +162,10 @@ export const Sidebar = memo(function Sidebar({
             aria-pressed={newOpen}
             onClick={onNew}
           >
-            <S.plus aria-hidden="true" />
+            <Symbol name="plus" />
           </IconButton>
           <IconButton label={SHELL_WORDS.search} onClick={onSearch}>
-            <S.search aria-hidden="true" />
+            <Symbol name="search" />
           </IconButton>
           <span aria-hidden="true" className={RAIL_LINE_CLASS} />
         </>
@@ -188,7 +188,7 @@ export const Sidebar = memo(function Sidebar({
               className="fr:flex-1"
               onClick={onNew}
             >
-              <S.plus aria-hidden="true" className="fr:size-icon-small" />
+              <Symbol name="plus" size="small" />
               {SHELL_WORDS.new}
             </Button>
             <IconButton
@@ -196,13 +196,13 @@ export const Sidebar = memo(function Sidebar({
               onClick={onSearch}
               surface="filled"
             >
-              <S.search aria-hidden="true" />
+              <Symbol name="search" />
             </IconButton>
           </div>
         </>
       )}
 
-      {rows.map(({ key, href, icon: Icon, row, name }) => {
+      {rows.map(({ key, href, icon, row, name }) => {
         const current = currentRow === row;
         const state = current ? "current" : "rest";
         const count =
@@ -228,7 +228,7 @@ export const Sidebar = memo(function Sidebar({
                 FOCUS_CLASS,
               )}
             >
-              <Icon aria-hidden="true" className="fr:size-icon" />
+              <Symbol name={icon} size="regular" />
               {count > 0 ? (
                 <Count
                   count={count}
@@ -250,7 +250,7 @@ export const Sidebar = memo(function Sidebar({
               FOCUS_CLASS,
             )}
           >
-            <Icon aria-hidden="true" className="fr:size-icon fr:shrink-0" />
+            <Symbol name={icon} size="regular" />
             <span className="fr:min-w-0 fr:flex-1 fr:truncate">{name}</span>
             {count > 0 ? (
               <>
@@ -283,7 +283,7 @@ export const Sidebar = memo(function Sidebar({
                   FOCUS_CLASS,
                 )}
               >
-                <S.grid aria-hidden="true" className="fr:size-icon" />
+                <Symbol name="grid" size="regular" />
               </button>
             ) : (
               <button
@@ -294,17 +294,11 @@ export const Sidebar = memo(function Sidebar({
                   FOCUS_CLASS,
                 )}
               >
-                <S.grid
-                  aria-hidden="true"
-                  className="fr:size-icon fr:shrink-0"
-                />
+                <Symbol name="grid" size="regular" />
                 <span className="fr:min-w-0 fr:flex-1 fr:truncate">
                   {SHELL_WORDS.more}
                 </span>
-                <S.expand
-                  aria-hidden="true"
-                  className="fr:size-icon-small fr:shrink-0"
-                />
+                <Symbol name="expand" size="small" />
               </button>
             )
           }
@@ -335,7 +329,7 @@ export const Sidebar = memo(function Sidebar({
                 word={CHANNEL_LIST_WORDS.list}
                 className="fr:relative"
               >
-                <S.channel aria-hidden="true" />
+                <Symbol name="channel" />
                 {eventOn ? <OnDot /> : null}
               </IconButton>
             }

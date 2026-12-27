@@ -36,8 +36,8 @@ import { CardLine, CardLink, CardTitle, CardType } from "../ui/message-card";
 import { pressAttributes } from "../ui/press-name";
 import { ProgressBar } from "@repo/ui/web/progress";
 import { LinkButton } from "../ui/section-header";
-import { S } from "../ui/symbol";
 import type { RowKit } from "./row-kit";
+import { Symbol } from "@repo/ui/web/symbol";
 
 /** The three answers' columns, the same under their headings and on a row. */
 const ANSWERS_CLASS = "fr:flex fr:shrink-0 fr:gap-2";
@@ -178,7 +178,7 @@ function TimeRow({
 }) {
   const [open, setOpen] = useState(false);
   const saidId = useId();
-  const Chevron = open ? S.collapse : S.expand;
+  const symbol = open ? "collapse" : "expand";
   const lastWord = row.counts.lastIndexOf(" ") + 1;
   return (
     <li className="fr:flex fr:flex-col fr:py-1">
@@ -204,9 +204,10 @@ function TimeRow({
             {/* Kept with the last word, never on a line of its own. */}
             <span className="fr:whitespace-nowrap">
               {row.counts.slice(lastWord)}
-              <Chevron
-                aria-hidden="true"
-                className="fr:ml-1 fr:inline fr:size-icon-small fr:align-text-bottom fr:text-text-faint"
+              <Symbol
+                name={symbol}
+                size="small"
+                className="fr:ml-1 fr:inline fr:align-text-bottom fr:text-text-faint"
               />
             </span>
           </span>

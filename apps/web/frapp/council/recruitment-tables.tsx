@@ -24,7 +24,7 @@ import { useElementWidth } from "../ui/element-width";
 import { Face } from "../ui/face";
 import { FOCUS_CLASS } from "../ui/focus";
 import { pressAttributes } from "../ui/press-name";
-import { S } from "../ui/symbol";
+import { Symbol } from "@repo/ui/web/symbol";
 import {
   TABLE_BODY_CLASS,
   TABLE_CLASS,
@@ -78,7 +78,7 @@ export function FormMark({
 export function JoinedMark() {
   return (
     <span className="fr:flex fr:shrink-0 fr:items-center fr:gap-1.5 fr:text-label fr:text-text">
-      <S.done aria-hidden="true" className="fr:size-icon-small fr:text-ok" />
+      <Symbol name="done" size="small" className="fr:text-ok" />
       {WORDS.joined}
     </span>
   );

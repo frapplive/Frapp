@@ -47,7 +47,7 @@ import { RadioGroup, RadioRow } from "../ui/row";
 import { LinkButton, SectionHeader } from "../ui/section-header";
 import { Choice, ViewSwitch } from "../ui/segments";
 import { ErrorCard, Skeleton, SkeletonLine } from "../ui/states";
-import { S } from "../ui/symbol";
+import { Symbol } from "@repo/ui/web/symbol";
 import { toast } from "../ui/toast";
 import { useUnsavedGuard } from "../ui/unsaved-guard";
 import { exportEntries } from "./export-entries";
@@ -236,15 +236,9 @@ function FormFillPane({
                 className="fr:m-0 fr:flex fr:items-start fr:gap-2 fr:text-meta fr:text-text"
               >
                 {fill.read === "offline" ? (
-                  <S.offline
-                    aria-hidden="true"
-                    className="fr:size-icon-small fr:shrink-0 fr:text-bad"
-                  />
+                  <Symbol name="offline" size="small" className="fr:text-bad" />
                 ) : (
-                  <S.problem
-                    aria-hidden="true"
-                    className="fr:size-icon-small fr:shrink-0 fr:text-bad"
-                  />
+                  <Symbol name="problem" size="small" className="fr:text-bad" />
                 )}
                 <span>{fill.note}</span>
               </p>

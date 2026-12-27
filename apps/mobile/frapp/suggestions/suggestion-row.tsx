@@ -7,7 +7,7 @@ import {
 import { color, space, text } from "@repo/theme/phone";
 import type { MenuEntry } from "../ui/menu";
 import { Row } from "../ui/row";
-import { Symbol } from "../ui/symbol";
+import { Symbol } from "@repo/ui/phone/symbol";
 import { FrappFace, StateSymbol, UpvoterFaces, UpvoteTile } from "./parts";
 
 /**

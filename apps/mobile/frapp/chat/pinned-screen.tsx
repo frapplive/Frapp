@@ -39,7 +39,7 @@ import { Header } from "../ui/header";
 import { type MenuEntry, MoreMenu } from "../ui/menu";
 import { Screen } from "../ui/screen";
 import { ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
-import { Symbol } from "../ui/symbol";
+import { Symbol } from "@repo/ui/phone/symbol";
 import { errorToast, toast } from "../ui/toast";
 import { useMentionTargets } from "@repo/hooks/use-chat-row-people";
 import { requestJump } from "./jump-request";

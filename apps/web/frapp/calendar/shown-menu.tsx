@@ -17,7 +17,7 @@ import { PickerList } from "../ui/picker";
 import { Popover } from "../ui/popover";
 import { pressAttributes } from "../ui/press-name";
 import { Switch } from "../ui/switch";
-import { S } from "../ui/symbol";
+import { Symbol } from "@repo/ui/web/symbol";
 import { ShownWord } from "../ui/view-word";
 
 const SCOPES = [
@@ -131,10 +131,7 @@ export function ShownMenu({
         <span className="fr:flex-1 fr:text-left">
           {CALENDAR_WORDS.goToTasks}
         </span>
-        <S.open
-          aria-hidden="true"
-          className="fr:size-icon-small fr:text-text-muted"
-        />
+        <Symbol name="open" size="small" className="fr:text-text-muted" />
       </button>
     </Popover>
   );

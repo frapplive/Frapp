@@ -44,7 +44,7 @@ import { Picker } from "../ui/picker";
 import { Choice } from "../ui/segments";
 import { MoreSentinel } from "../ui/more-sentinel";
 import { EmptyLine, Skeleton, SkeletonLine } from "../ui/states";
-import { S } from "../ui/symbol";
+import { Symbol } from "@repo/ui/web/symbol";
 import { AudienceLine } from "./audience-line";
 import {
   AddPhotoSquare,
@@ -341,7 +341,7 @@ function UploadPicks({
                 disabled={busy}
                 onClick={() => onRemove(upload.key)}
               >
-                <S.close aria-hidden="true" />
+                <Symbol name="close" />
               </IconButton>
             </span>
           </PhotoSquare>
@@ -385,15 +385,12 @@ function ChannelPicks({
   const options = [...listed]
     .sort((a, b) => a.name.localeCompare(b.name))
     .map((each) => {
-      const Mark = each.locked ? S.lock : S.channel;
+      const mark = each.locked ? "lock" : "channel";
       return {
         value: each.id,
         label: each.name,
         lead: (
-          <Mark
-            aria-hidden="true"
-            className="fr:size-icon-small fr:shrink-0 fr:text-text-muted"
-          />
+          <Symbol name={mark} size="small" className="fr:text-text-muted" />
         ),
       };
     });
@@ -502,7 +499,7 @@ function PickMark({ picked }: { picked: boolean }) {
           : "fr:border-line-strong fr:bg-scrim",
       )}
     >
-      {picked ? <S.check className="fr:size-icon-small" /> : null}
+      {picked ? <Symbol name="check" size="small" /> : null}
     </span>
   );
 }

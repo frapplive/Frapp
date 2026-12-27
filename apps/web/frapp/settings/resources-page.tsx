@@ -9,7 +9,7 @@ import {
 import { DOCUMENT_TYPES_WORDS } from "@repo/hooks/document-types-settings";
 import { DriveSettingsView } from "../resources/drive-settings";
 import { Group, Row } from "../ui/row";
-import { S } from "../ui/symbol";
+import { Symbol } from "@repo/ui/web/symbol";
 import { tellAs } from "../ui/toast";
 import {
   FeaturePage,
@@ -75,10 +75,7 @@ function DriveRow({ open }: { open: OpenFeatureView }) {
       trailing={
         <>
           {drive.value ? <RowValue>{drive.value}</RowValue> : null}
-          <S.open
-            aria-hidden="true"
-            className="fr:size-icon-small fr:text-text-faint"
-          />
+          <Symbol name="open" size="small" className="fr:text-text-faint" />
         </>
       }
     />

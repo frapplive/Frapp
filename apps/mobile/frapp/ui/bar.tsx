@@ -26,7 +26,7 @@ import { BAR_WORD_MAX_SCALE } from "./bar-words";
 import { Glass } from "./glass";
 import { useScreenTaken } from "./layer";
 import { pressTag } from "./press-name";
-import { Symbol, type SymbolName } from "./symbol";
+import { Symbol, type SymbolName } from "@repo/ui/phone/symbol";
 import { UnreadCount } from "./unread-marks";
 import { PHONE_WORDS } from "./words";
 

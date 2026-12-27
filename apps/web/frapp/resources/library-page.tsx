@@ -43,7 +43,7 @@ import { Pane, PaneBody } from "../ui/pane";
 import { FilterButton, PaneHeader } from "../ui/pane-header";
 import { LinkButton } from "../ui/section-header";
 import { EmptyLine, ErrorCard } from "../ui/states";
-import { S } from "../ui/symbol";
+import { Symbol } from "@repo/ui/web/symbol";
 import { useBackworkMenu } from "./backwork/backwork-menu";
 import { DrivePane } from "./drive-settings";
 import { DriveStatusButton } from "./drive-status";
@@ -73,8 +73,8 @@ import { ResourcesTopView, TopBackwork } from "./resources-top";
 
 /** Each header action's symbol, as the phone's (`resources-screen.tsx`). */
 const HEADER_ICONS: Record<ResourcesHeaderAction, ReactNode> = {
-  "new-folder": <S.newFolder />,
-  "new-minutes": <S.minutes />,
+  "new-folder": <Symbol name="newFolder" />,
+  "new-minutes": <Symbol name="minutes" />,
 };
 
 /**

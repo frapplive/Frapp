@@ -20,7 +20,7 @@ import { cn } from "../ui/cn";
 import { FOCUS_CLASS } from "../ui/focus";
 import { GRIP_CLASS, HELD_ROW_CLASS, SLIDING_ROW_CLASS } from "../ui/sortable";
 import { useSortableList } from "../ui/sortable-list";
-import { S } from "../ui/symbol";
+import { Symbol } from "@repo/ui/web/symbol";
 import { errorToast } from "../ui/toast";
 
 /** The rows a drawn section gives the rail, in order: its heading, then its channels. */
@@ -186,7 +186,7 @@ export function useRailDrag({
               FOCUS_CLASS,
             )}
           >
-            <S.grip aria-hidden="true" className="fr:size-icon-small" />
+            <Symbol name="grip" size="small" />
           </button>
         ) : null}
         {after}

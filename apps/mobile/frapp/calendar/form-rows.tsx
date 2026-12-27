@@ -21,7 +21,7 @@ import { PickOne, type PickerOption } from "../ui/picker";
 import { useAccent } from "@repo/ui/phone/around";
 import { Row } from "../ui/row";
 import { Switch } from "../ui/switch";
-import { Symbol } from "../ui/symbol";
+import { Symbol } from "@repo/ui/phone/symbol";
 
 /**
  * The rows every form on the phone is made of (New task, Edit task, Change

@@ -23,7 +23,7 @@ import { pressTag } from "../ui/press-name";
 import { Group, Row } from "../ui/row";
 import { Sheet } from "../ui/sheet";
 import { Switch } from "../ui/switch";
-import { Symbol } from "../ui/symbol";
+import { Symbol } from "@repo/ui/phone/symbol";
 import { toast } from "../ui/toast";
 import { RoleColorPicker } from "./role-color";
 import { failed } from "./roles-parts";

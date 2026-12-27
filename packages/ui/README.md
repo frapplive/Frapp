@@ -26,6 +26,8 @@ This is where a shared component goes from now on. Most still have a file in eac
 
 Pictures are data, in `packages/theme/src/art/`: whole scenes for empty places in `empty/`, single things in `pictures/`. `src/drawing/` turns either into SVG on both sides, so a picture is drawn once and never exported per app.
 
+A symbol is `Symbol`, named for what it means: `<Symbol name="edit" />`. The names are in `packages/theme/src/symbols.ts`. To add one, name its Lucide icon there and run `npm run symbols:write -w packages/theme`, which copies the icon's line.
+
 ## A look
 
 - The keys are React Native's style names, and `text` and `textWeight` for a type role and its weight, from the closed list in [`src/look/look.ts`](src/look/look.ts). The values are names of tokens in `packages/theme/src/tokens.ts`. Anything else is a type error.

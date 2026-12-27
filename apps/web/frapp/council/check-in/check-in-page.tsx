@@ -31,7 +31,7 @@ import { Picker } from "../../ui/picker";
 import { Group, Row } from "../../ui/row";
 import { SectionHeader } from "../../ui/section-header";
 import { ErrorCard, Skeleton, SkeletonLine } from "../../ui/states";
-import { S } from "../../ui/symbol";
+import { Symbol } from "@repo/ui/web/symbol";
 import { MemberMark } from "../recruitment-tables";
 import { keepScan, keptScan } from "./kept-scan";
 
@@ -149,7 +149,7 @@ function Refused({
 }) {
   return (
     <Answer
-      mark={<S.time aria-hidden="true" className="fr:text-warn" />}
+      mark={<Symbol name="time" className="fr:text-warn" />}
       title={WORDS[why]}
       line={why === "changed" && !again ? WORDS.changedLine : undefined}
     >
@@ -171,7 +171,7 @@ function Here({ here }: { here: CouncilCheckInHere }) {
   return (
     <div className="fr:flex fr:flex-col fr:gap-8">
       <Answer
-        mark={<S.done aria-hidden="true" className="fr:text-ok" />}
+        mark={<Symbol name="done" className="fr:text-ok" />}
         title={WORDS.youreHere}
         strong={here.event.name}
         line={`${formatTimeOfDay(here.checked_in_at)} · ${WORDS.shared(here.council.name)}`}
@@ -228,7 +228,7 @@ function ShortForm({
     const { name, done } = form.done;
     return (
       <Answer
-        mark={<S.done aria-hidden="true" className="fr:text-ok" />}
+        mark={<Symbol name="done" className="fr:text-ok" />}
         title={WORDS.youreHere}
         strong={done.event.name}
         line={`${name} · ${formatTimeOfDay(done.checked_in_at)}`}

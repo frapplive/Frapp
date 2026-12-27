@@ -19,7 +19,7 @@ import { PHOTOS_COPY } from "@repo/validation";
 import { cn } from "../ui/cn";
 import { useElementWidth } from "../ui/element-width";
 import { FOCUS_INSIDE_CLASS } from "../ui/focus";
-import { S } from "../ui/symbol";
+import { Symbol } from "@repo/ui/web/symbol";
 import { AlbumImage, heldAt } from "./photo-square";
 
 /** How far an arrow key moves the cover, of all it can move. */
@@ -152,9 +152,9 @@ export function CoverDrag({
         >
           <span className="fr:flex fr:h-touch fr:items-center fr:gap-2 fr:rounded-full fr:bg-scrim fr:px-4.5 fr:text-label fr:font-semibold fr:text-text">
             {axis === "x" ? (
-              <S.dragAcross className="fr:size-icon" />
+              <Symbol name="dragAcross" size="regular" />
             ) : (
-              <S.dragUpDown className="fr:size-icon" />
+              <Symbol name="dragUpDown" size="regular" />
             )}
             {PHOTOS_COPY.dragCover}
           </span>

@@ -28,7 +28,7 @@ import { Button } from "../ui/button";
 import { MoreMenu } from "../ui/menu";
 import { Picker } from "../ui/picker";
 import { ErrorCard, Skeleton, SkeletonLine, SkeletonRow } from "../ui/states";
-import { S } from "../ui/symbol";
+import { Symbol } from "@repo/ui/web/symbol";
 import { errorToast } from "../ui/toast";
 import { Window } from "../ui/window";
 import { Heading } from "./heading";
@@ -211,7 +211,7 @@ function AccountMenu() {
         entries={[
           {
             label: DELETE_ACCOUNT_WORDS.action,
-            icon: <S.delete aria-hidden="true" />,
+            icon: <Symbol name="delete" />,
             danger: true,
             disabled: leave.leaving !== null,
             onSelect: leave.askToDelete,
@@ -287,7 +287,7 @@ function OnePage({ page }: { page: SchoolPage }) {
               )
             }
           >
-            <S.download aria-hidden="true" />
+            <Symbol name="download" />
             {WORDS.download}
           </Button>
         ) : null}

@@ -36,7 +36,7 @@ import { EmptyLine, ErrorCard } from "../ui/states";
 import { FileFacts } from "./file-facts";
 import { FileSkeleton, ImageFile, PdfFile } from "./file-view";
 import { previewKind, previewLabel } from "@repo/hooks/preview-kind";
-import { S } from "../ui/symbol";
+import { Symbol } from "@repo/ui/web/symbol";
 import { BACKWORK_VIEW } from "./backwork/backwork-paths";
 import type { useResourceMenu } from "./resource-menu";
 import { folderPath } from "./resource-paths";
@@ -170,7 +170,7 @@ export function ResourceFile({
           label={backLabel(back.to)}
           onClick={back.onBack}
         >
-          <S.back aria-hidden="true" />
+          <Symbol name="back" />
         </IconButton>
         <h1 className="fr:m-0 fr:flex fr:min-w-16 fr:flex-1 fr:text-title">
           {doc && index && !minutes ? (
@@ -186,7 +186,7 @@ export function ResourceFile({
             word={CONTROL_WORDS.close}
             onClick={close}
           >
-            <S.close aria-hidden="true" />
+            <Symbol name="close" />
           </IconButton>
         ) : null}
       </header>
@@ -208,7 +208,7 @@ function FileTitle({
   index: ResourcesIndex;
 }) {
   const [open, setOpen] = useState(false);
-  const Mark = isDriveCopy(doc) ? S.drive : S.document;
+  const mark = isDriveCopy(doc) ? "drive" : "document";
   return (
     <Popover
       track="resource-file: title"
@@ -224,19 +224,14 @@ function FileTitle({
             FOCUS_CLASS,
           )}
         >
-          <Mark
-            role={isDriveCopy(doc) ? "img" : undefined}
-            aria-label={
-              isDriveCopy(doc) ? RESOURCES_WORDS.fromDriveMark : undefined
-            }
-            aria-hidden={isDriveCopy(doc) ? undefined : true}
-            className="fr:size-icon-small fr:shrink-0 fr:text-text-muted"
+          <Symbol
+            name={mark}
+            size="small"
+            label={isDriveCopy(doc) ? RESOURCES_WORDS.fromDriveMark : undefined}
+            className="fr:text-text-muted"
           />
           <span className="fr:min-w-0 fr:truncate">{doc.title}</span>
-          <S.expand
-            aria-hidden="true"
-            className="fr:size-icon-small fr:shrink-0 fr:text-text-faint"
-          />
+          <Symbol name="expand" size="small" className="fr:text-text-faint" />
         </button>
       }
     >
@@ -277,9 +272,10 @@ function FilePreview({
     return (
       <div className="fr:flex fr:flex-1 fr:flex-col fr:items-center fr:justify-center fr:gap-1.5 fr:px-pane-pad fr:pb-16 fr:text-center">
         {drive ? (
-          <S.drive
-            aria-hidden="true"
-            className="fr:mb-2 fr:size-icon-large fr:text-text-faint"
+          <Symbol
+            name="drive"
+            size="large"
+            className="fr:mb-2 fr:text-text-faint"
           />
         ) : null}
         <p className="fr:m-0 fr:text-body fr:font-medium fr:text-text">

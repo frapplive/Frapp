@@ -33,7 +33,7 @@ import { ScrolledTo } from "../ui/scrolled-to";
 import { SectionHeader } from "../ui/section-header";
 import { ErrorCard, SkeletonControl } from "../ui/states";
 import { Switch } from "../ui/switch";
-import { Symbol } from "../ui/symbol";
+import { Symbol } from "@repo/ui/phone/symbol";
 import { tellAs } from "../ui/toast";
 import { FeaturePageScreen } from "./feature-page-screen";
 import { InterestFormScreen } from "./recruitment-form";

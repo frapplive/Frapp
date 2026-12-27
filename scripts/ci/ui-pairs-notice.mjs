@@ -34,7 +34,6 @@ export function pairNotices(changed, pairs = UI_PAIRS) {
       pair.states,
       pair.web.contract,
       pair.phone.contract,
-      pair.web.glyphMap,
     ]);
     if (web === phone || shared) return [];
     const [changedSide, otherSide, other] = web

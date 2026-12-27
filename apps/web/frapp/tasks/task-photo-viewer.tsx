@@ -9,7 +9,7 @@ import { downloadBlob } from "../download";
 import { CopyImageButton } from "../ui/copy-image-button";
 import { IconButton } from "../ui/icon-button";
 import { MediaViewer } from "../ui/media-viewer";
-import { S } from "../ui/symbol";
+import { Symbol } from "@repo/ui/web/symbol";
 import { errorToast } from "../ui/toast";
 
 /** Marks a task photo's thumbnail with its id, so closing can find it. */
@@ -109,7 +109,7 @@ export function TaskPhotoViewer({
             disabled={!link || saving}
             onClick={() => void download()}
           >
-            <S.download aria-hidden="true" />
+            <Symbol name="download" />
           </IconButton>
         </>
       }

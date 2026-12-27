@@ -35,7 +35,7 @@ import { CardLine, CardLink, CardTitle, CardType } from "../ui/message-card";
 import { pressTag } from "../ui/press-name";
 import { ProgressBar } from "@repo/ui/phone/progress";
 import { LinkButton } from "../ui/section-header";
-import { Symbol } from "../ui/symbol";
+import { Symbol } from "@repo/ui/phone/symbol";
 import { touchReach } from "../ui/touch";
 import { openBodyLink } from "./open-link";
 import type { RowKit } from "./row-kit";

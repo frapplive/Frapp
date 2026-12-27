@@ -70,7 +70,7 @@ import { Screen } from "../ui/screen";
 import { ViewWord } from "../ui/view-word";
 import { SectionHeader } from "../ui/section-header";
 import { EmptyLine, ErrorCard } from "../ui/states";
-import { Symbol } from "../ui/symbol";
+import { Symbol } from "@repo/ui/phone/symbol";
 import { errorToast, tellAs } from "../ui/toast";
 import { FeaturePageScreen, type FeatureTabParts } from "./feature-page-screen";
 import { appAlert } from "@/lib/ask";

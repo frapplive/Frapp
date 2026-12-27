@@ -40,7 +40,7 @@ import { Group, Row } from "../ui/row";
 import { LinkButton, SectionHeader } from "../ui/section-header";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { Switch } from "../ui/switch";
-import { S } from "../ui/symbol";
+import { Symbol } from "@repo/ui/web/symbol";
 import { errorToast } from "../ui/toast";
 import { RowValue } from "./notifications-page";
 import { Face } from "../ui/face";
@@ -186,10 +186,7 @@ function BlockedRow({ onOpen }: { onOpen: () => void }) {
           {blocked.status === "ready" ? (
             <RowValue>{blockedMembersValue(blocked.people.length)}</RowValue>
           ) : null}
-          <S.open
-            aria-hidden="true"
-            className="fr:size-icon-small fr:text-text-faint"
-          />
+          <Symbol name="open" size="small" className="fr:text-text-faint" />
         </>
       }
     />
@@ -216,7 +213,7 @@ function BlockedMembers({ onBack }: { onBack: () => void }) {
     <section className="fr:flex fr:flex-col fr:gap-1">
       <div className="fr:mb-2">
         <LinkButton onClick={onBack} className="fr:inline-flex fr:items-center">
-          <S.back aria-hidden="true" className="fr:size-icon-small" />
+          <Symbol name="back" size="small" />
           {CHAT_PAGE_WORDS.back}
         </LinkButton>
       </div>
@@ -257,7 +254,7 @@ function BlockedMembers({ onBack }: { onBack: () => void }) {
                   />
                 ) : (
                   <Face size="small" name={person.name}>
-                    <S.person aria-hidden="true" />
+                    <Symbol name="person" />
                   </Face>
                 )
               }

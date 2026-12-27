@@ -19,7 +19,7 @@ import { Face } from "../ui/face";
 import { Menu, type MenuEntry } from "../ui/menu";
 import { PAPER_PART_CLASS } from "../ui/paper";
 import { pressAttributes } from "../ui/press-name";
-import { S } from "../ui/symbol";
+import { Symbol } from "@repo/ui/web/symbol";
 
 /** Your own name card: your photo opens its menu, your status its menu, and your roles the whole list. */
 export function OwnNameCard({
@@ -50,7 +50,7 @@ export function OwnNameCard({
     "separator",
     {
       label: WORDS.customStatus,
-      icon: <S.edit aria-hidden="true" />,
+      icon: <Symbol name="edit" />,
       onSelect: onCustomStatus,
     },
   ];
@@ -89,9 +89,10 @@ export function OwnNameCard({
         status && {
           ...status,
           mark: (
-            <S.expand
-              aria-hidden="true"
-              className="fr:size-icon-small fr:shrink-0 fr:text-paper-ink-light"
+            <Symbol
+              name="expand"
+              size="small"
+              className="fr:text-paper-ink-light"
             />
           ),
         }

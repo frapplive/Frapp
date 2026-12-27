@@ -14,7 +14,7 @@ import { Face, FaceStack, type FaceSize } from "../ui/face";
 import { FactSymbol } from "../ui/fact-symbol";
 import { pressTag } from "../ui/press-name";
 import { useAccent } from "@repo/ui/phone/around";
-import { Symbol, type SymbolName } from "../ui/symbol";
+import { Symbol, type SymbolName } from "@repo/ui/phone/symbol";
 
 /** What a press on an upvote is recorded as, wherever it is drawn. */
 const UPVOTE_TRACK = "Upvote";

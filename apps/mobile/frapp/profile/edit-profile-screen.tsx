@@ -33,7 +33,7 @@ import { useAccent } from "@repo/ui/phone/around";
 import { Group } from "../ui/row";
 import { Screen } from "../ui/screen";
 import { Skeleton, SkeletonRow, SkeletonTicket } from "../ui/states";
-import { Symbol } from "../ui/symbol";
+import { Symbol } from "@repo/ui/phone/symbol";
 import { clearFailure, errorToast, toast } from "../ui/toast";
 import { DraftRestored, useUnsavedGuard } from "../ui/unsaved-guard";
 import { usePhotoChange } from "./photo-change";

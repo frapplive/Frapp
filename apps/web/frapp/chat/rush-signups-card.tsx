@@ -17,7 +17,7 @@ import { scrollWithin } from "../ui/scroll-within";
 import { LinkButton } from "../ui/section-header";
 import { Skeleton, SkeletonRow } from "../ui/states";
 import { StatusSymbol } from "../ui/status-symbol";
-import { S } from "../ui/symbol";
+import { Symbol } from "@repo/ui/web/symbol";
 import { errorToast } from "../ui/toast";
 import { useChapterModules, usePaidWriteHold } from "./chapter-modules";
 
@@ -63,10 +63,7 @@ export function RushSignupsCard({
         ref={head}
         className="fr:flex fr:items-center fr:gap-2.5 fr:px-control-inset fr:py-3"
       >
-        <S.qrCode
-          aria-hidden="true"
-          className="fr:size-icon fr:shrink-0 fr:text-text-muted"
-        />
+        <Symbol name="qrCode" size="regular" className="fr:text-text-muted" />
         <CardTitle text={card.title} />
         {card.state === "ready" ? (
           <CardLine className="fr:tabular-nums">{card.count}</CardLine>

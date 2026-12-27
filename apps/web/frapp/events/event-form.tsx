@@ -99,7 +99,7 @@ import { toast } from "../ui/toast";
 import { useUnsavedGuard } from "../ui/unsaved-guard";
 import { usePointWords } from "@repo/hooks/use-point-words";
 import { formProblemText } from "@repo/chat-core/points-input";
-import { S } from "../ui/symbol";
+import { Symbol } from "@repo/ui/web/symbol";
 
 /** Where a new event's card goes, when New event opens from a conversation. */
 export type EventFormChat = {
@@ -779,7 +779,12 @@ function RequiredControl({
           entries={entries.map((entry) => ({
             label: nameOf(entry.kind, entry.id),
             track: "event-form: name of",
-            icon: entry.kind === "person" ? <S.profile /> : <S.people />,
+            icon:
+              entry.kind === "person" ? (
+                <Symbol name="profile" />
+              ) : (
+                <Symbol name="people" />
+              ),
             checked: entry.required,
             onSelect: () =>
               update(withEventFormEntryRequired(draft, entry, !entry.required)),
@@ -879,7 +884,7 @@ function CheckInRows({
                 })
               }
             >
-              <S.close aria-hidden="true" />
+              <Symbol name="close" />
             </IconButton>
           </div>
         ))}
@@ -889,7 +894,7 @@ function CheckInRows({
             update({ ...draft, zone: [...draft.zone, { lat: "", lng: "" }] })
           }
         >
-          <S.plus aria-hidden="true" className="fr:size-icon" />
+          <Symbol name="plus" size="regular" />
           {EVENT_FORM_LABELS.addZonePoint}
         </LinkButton>
       </div>

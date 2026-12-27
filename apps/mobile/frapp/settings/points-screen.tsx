@@ -19,7 +19,7 @@ import { Group, Row, GroupNote } from "../ui/row";
 import { SectionHeader } from "../ui/section-header";
 import { ErrorCard, SkeletonRow } from "../ui/states";
 import { Switch } from "../ui/switch";
-import { Symbol } from "../ui/symbol";
+import { Symbol } from "@repo/ui/phone/symbol";
 import { errorToast } from "../ui/toast";
 import { FeaturePageScreen } from "./feature-page-screen";
 import { SavedNumberRow } from "./saved-field";

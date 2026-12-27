@@ -4,7 +4,7 @@ import { LOCKED_WORDS } from "@repo/validation";
 import { color, radius, size, space, text } from "@repo/theme/phone";
 import { HoverWord } from "./hover-word";
 import { PLATE_INK, useOnPlate } from "./on-plate";
-import { Symbol } from "./symbol";
+import { Symbol } from "@repo/ui/phone/symbol";
 
 /**
  * Facts and things you change look different (Paul, 2026-12-14).

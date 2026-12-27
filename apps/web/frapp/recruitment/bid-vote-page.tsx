@@ -39,7 +39,7 @@ import { pressAttributes } from "../ui/press-name";
 import { scrollWithin } from "../ui/scroll-within";
 import { SectionHeader } from "../ui/section-header";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonTicket } from "../ui/states";
-import { S } from "../ui/symbol";
+import { Symbol } from "@repo/ui/web/symbol";
 import { clearFailure, tellAs } from "../ui/toast";
 import { BidVoteList } from "./bid-vote-list";
 import { BidVoteActionButton, BidVoteStage } from "./bid-vote-stage";
@@ -179,7 +179,7 @@ function Vote({
                 {
                   label: headerAction.label,
                   track: `Bid vote: ${headerAction.key}`,
-                  icon: <S.vote aria-hidden="true" />,
+                  icon: <Symbol name="vote" />,
                   disabled: hold !== null || headerAction.disabled,
                   onSelect: () => ask(headerAction),
                 },

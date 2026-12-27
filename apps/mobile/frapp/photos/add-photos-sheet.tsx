@@ -37,7 +37,7 @@ import { PickerList, type PickerOption } from "../ui/picker";
 import { Group, Row } from "../ui/row";
 import { Sheet } from "../ui/sheet";
 import { EmptyLine, ErrorCard } from "../ui/states";
-import { Symbol } from "../ui/symbol";
+import { Symbol } from "@repo/ui/phone/symbol";
 import { AudienceLine } from "./audience-line";
 import { gridRows, LocalSquare, PhotoSquare } from "./photo-square";
 

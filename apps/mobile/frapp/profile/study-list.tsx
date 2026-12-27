@@ -19,7 +19,7 @@ import { Plate, PlateRow } from "../ui/plate";
 import { Group, Row } from "../ui/row";
 import { SectionHeader } from "../ui/section-header";
 import { ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
-import { Symbol } from "../ui/symbol";
+import { Symbol } from "@repo/ui/phone/symbol";
 import { tellAs } from "../ui/toast";
 import { TakeOffStudyDialog } from "./take-off-study";
 

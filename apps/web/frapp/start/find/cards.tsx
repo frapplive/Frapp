@@ -6,7 +6,7 @@ import { START_WORDS } from "@repo/validation";
 import { cn } from "../../ui/cn";
 import { FOCUS_CLASS, FOCUS_INSIDE_CLASS, REACH_CLASS } from "../../ui/focus";
 import { pressAttributes } from "../../ui/press-name";
-import { S } from "../../ui/symbol";
+import { Symbol } from "@repo/ui/web/symbol";
 import type { Leaving } from "../leaving";
 import { useAround } from "../stage";
 
@@ -113,12 +113,7 @@ export function RowWords({
 
 /** The mark at the end of a row that opens something. */
 export function Opens() {
-  return (
-    <S.open
-      aria-hidden="true"
-      className="fr:size-icon fr:shrink-0 fr:text-text-muted"
-    />
-  );
+  return <Symbol name="open" size="regular" className="fr:text-text-muted" />;
 }
 
 /** The invites sent to this account's own address. */

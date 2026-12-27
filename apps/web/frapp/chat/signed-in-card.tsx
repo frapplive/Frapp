@@ -7,7 +7,7 @@ import { useFailureToast } from "../ui/failure-toast";
 import { FOCUS_CLASS } from "../ui/focus";
 import { IconButton } from "../ui/icon-button";
 import { pressAttributes } from "../ui/press-name";
-import { S } from "../ui/symbol";
+import { Symbol } from "@repo/ui/web/symbol";
 import { toast } from "../ui/toast";
 import { useSettledAccounts } from "./signed-in-memory";
 
@@ -43,7 +43,7 @@ export function SignedInCard() {
       className="fr:mx-pane-pad fr:mt-2 fr:flex fr:min-h-touch fr:flex-wrap fr:items-center fr:gap-x-2.5 fr:rounded-group fr:bg-raised fr:pr-1.5 fr:pl-3.5 fr:text-meta fr:text-text-muted"
     >
       <p className="fr:m-0 fr:flex fr:min-w-0 fr:flex-auto fr:items-center fr:gap-2.5 fr:py-1.5 fr:[&>svg]:size-icon-small fr:[&>svg]:shrink-0">
-        <S.phoneApp aria-hidden="true" />
+        <Symbol name="phoneApp" />
         {SIGNED_IN_CARD_WORDS.stillSignedIn(card.other.label)}
       </p>
       {/* Under the words in a narrow pane, in one piece. */}
@@ -68,7 +68,7 @@ export function SignedInCard() {
           label={SIGNED_IN_CARD_WORDS.dismiss}
           onClick={card.close}
         >
-          <S.close aria-hidden="true" />
+          <Symbol name="close" />
         </IconButton>
       </div>
     </section>

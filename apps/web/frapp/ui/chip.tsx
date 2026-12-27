@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import { cn } from "./cn";
 import { FOCUS_CLASS, goThenKeepFocus, REACH_CLASS } from "./focus";
 import { pressAttributes } from "./press-name";
-import { S } from "./symbol";
+import { Symbol } from "@repo/ui/web/symbol";
 
 /**
  * A chip. States are squared and controls are round:
@@ -209,7 +209,7 @@ export function Chip({
           onClick={(event) => goThenKeepFocus(event.currentTarget, onRemove)}
           className={cn(CHIP_REMOVE_CLASS, REACH_CLASS, FOCUS_CLASS)}
         >
-          <S.close aria-hidden="true" className="fr:size-icon-small" />
+          <Symbol name="close" size="small" />
         </button>
       ) : null}
     </span>

@@ -7,7 +7,7 @@ import { useFieldControl } from "./field";
 import { FOCUS_CLASS, REACH_CLASS } from "./focus";
 import { HoverWord } from "./hover-word";
 import { PLATE_FOCUS_CLASSES, PLATE_INK_CLASSES, useOnPlate } from "./on-plate";
-import { S } from "./symbol";
+import { Symbol } from "@repo/ui/web/symbol";
 
 /**
  * Facts and things you change look different (Paul, 2026-12-14).
@@ -63,7 +63,7 @@ export function LockMark({
           className,
         )}
       >
-        <S.lock aria-hidden="true" className="fr:size-icon-small" />
+        <Symbol name="lock" size="small" />
       </button>
     </HoverWord>
   );
@@ -97,7 +97,7 @@ export function ViewOnly({
           className,
         )}
       >
-        <S.lock aria-hidden="true" className="fr:size-icon-small" />
+        <Symbol name="lock" size="small" />
         {LOCKED_WORDS.viewOnly}
       </button>
     </HoverWord>

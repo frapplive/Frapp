@@ -23,7 +23,7 @@ import { ASK_COPY, ASK_POST_COPY, type AskAccess } from "@repo/validation";
 import { Crest } from "@repo/ui/web/crest";
 import { Button } from "../ui/button";
 import { IconButton } from "../ui/icon-button";
-import { S } from "../ui/symbol";
+import { Symbol } from "@repo/ui/web/symbol";
 import { AskTurn } from "./ask-answer";
 import { useMeetGate } from "./meet-dialog";
 import { FrappIntelligenceMark } from "./wordmark";
@@ -168,10 +168,7 @@ export const ChannelAskTurn = memo(function ChannelAskTurn({
             <FrappIntelligenceMark size="body" />
           </p>
           <p className="fr:m-0 fr:flex fr:items-center fr:gap-1.5 fr:text-meta fr:text-text-muted">
-            <S.lock
-              aria-hidden="true"
-              className="fr:size-icon-small fr:shrink-0"
-            />
+            <Symbol name="lock" size="small" />
             {ASK_COPY.only_you}
           </p>
         </div>
@@ -181,7 +178,7 @@ export const ChannelAskTurn = memo(function ChannelAskTurn({
             label={ASK_COPY.dismiss}
             onClick={() => channel.conversation.dismissFromChannel(exchange.id)}
           >
-            <S.close aria-hidden="true" />
+            <Symbol name="close" />
           </IconButton>
         )}
       </header>

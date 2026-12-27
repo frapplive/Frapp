@@ -4,7 +4,7 @@ import { useGuardedBySwipe } from "@/lib/swipe-claim";
 import { color, opacity, radius, size, space } from "@repo/theme/phone";
 import { Glass } from "./glass";
 import { MarkInHeader } from "./header-marks";
-import { Symbol, type SymbolName } from "./symbol";
+import { Symbol, type SymbolName } from "@repo/ui/phone/symbol";
 
 type StatusMarkProps = {
   symbol: SymbolName;

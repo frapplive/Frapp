@@ -5,7 +5,7 @@ import { cn } from "./cn";
 import { FOCUS_CLASS, REACH_CLASS } from "./focus";
 import { HoverWord } from "./hover-word";
 import { pressAttributes, wordsOf } from "./press-name";
-import { S } from "./symbol";
+import { Symbol } from "@repo/ui/web/symbol";
 import { useGreyedReason } from "./use-greyed-reason";
 
 /**
@@ -38,7 +38,7 @@ export function SectionHeader({
   onFoldedChange?: (folded: boolean) => void;
   className?: string;
 }) {
-  const Chevron = folded ? S.open : S.expand;
+  const chevron = folded ? "open" : "expand";
   return (
     <div
       className={cn(
@@ -59,7 +59,7 @@ export function SectionHeader({
             )}
           >
             {title}
-            <Chevron aria-hidden="true" className="fr:size-icon-small" />
+            <Symbol name={chevron} size="small" />
           </button>
         </h2>
       ) : (
@@ -165,9 +165,7 @@ export function LinkButton({
           {...props}
         >
           {children}
-          {opens ? (
-            <S.open aria-hidden="true" className="fr:size-icon-small" />
-          ) : null}
+          {opens ? <Symbol name="open" size="small" /> : null}
         </button>
       </HoverWord>
       {unmet ? (

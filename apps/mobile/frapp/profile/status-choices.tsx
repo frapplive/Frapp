@@ -7,7 +7,7 @@ import {
 import { color, opacity, radius, size, space, text } from "@repo/theme/phone";
 import { selectionHaptic } from "@/lib/haptics";
 import { pressTag } from "../ui/press-name";
-import { Symbol, type SymbolName } from "../ui/symbol";
+import { Symbol, type SymbolName } from "@repo/ui/phone/symbol";
 import { OWN_STATUSES } from "./own-status";
 import { statusColor } from "./status-color";
 

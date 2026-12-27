@@ -38,7 +38,7 @@ import { BAR_EDGE } from "./bar-move";
 import { EdgeBlur, Glass } from "./glass";
 import { Layer } from "./layer";
 import { Menu, type MenuEntry, type MenuPoint } from "./menu";
-import type { SymbolName } from "./symbol";
+import type { SymbolName } from "@repo/ui/phone/symbol";
 import { TopName } from "./top-name";
 import { BACK_TOP, WayBackPlace } from "./way-back";
 import { ZoomPhoto, type PhotoDismiss } from "./zoom-photo";

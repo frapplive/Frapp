@@ -17,7 +17,7 @@ import { useFailureToast } from "../ui/failure-toast";
 import { SearchField } from "../ui/field";
 import { Group, Row } from "../ui/row";
 import { EmptyLine } from "../ui/states";
-import { S } from "../ui/symbol";
+import { Symbol } from "@repo/ui/web/symbol";
 import { RESOURCE_TOASTS } from "./resource-dialogs";
 
 /**
@@ -117,9 +117,9 @@ function MoveList({
                   lead={
                     <Face name={choice.label} shape="thing" size="medium">
                       {choice.name === null ? (
-                        <S.home aria-hidden="true" />
+                        <Symbol name="home" />
                       ) : (
-                        <S.folder aria-hidden="true" />
+                        <Symbol name="folder" />
                       )}
                     </Face>
                   }

@@ -19,7 +19,7 @@ import { DropFoot, dropParts } from "../ui/drop-foot";
 import { DropWords } from "../ui/drop-words";
 import { Layer } from "../ui/layer";
 import { SendButton } from "../ui/send-button";
-import { Symbol } from "../ui/symbol";
+import { Symbol } from "@repo/ui/phone/symbol";
 import { Level, LiveDot, StillLevel } from "./recorder-parts";
 
 type RecorderProps = {

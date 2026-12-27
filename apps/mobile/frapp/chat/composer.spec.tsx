@@ -259,7 +259,7 @@ import {
 } from "@repo/chat-core/composer-card";
 import { SCHEDULE_COPY } from "@repo/hooks/scheduled-message-times";
 import { type ComponentProps, type ReactElement, useState } from "react";
-import { Symbol } from "@/frapp/ui/symbol";
+import { Symbol } from "@repo/ui/phone/symbol";
 import {
   COMPOSER_SIZED_PARTS,
   statesFor,

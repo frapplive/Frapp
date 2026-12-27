@@ -116,7 +116,7 @@ import {
 import { Switch } from "../ui/switch";
 import { LockedValue, ViewOnly } from "../ui/locked";
 import { StatusSymbol } from "../ui/status-symbol";
-import { Symbol } from "../ui/symbol";
+import { Symbol } from "@repo/ui/phone/symbol";
 import { toast } from "../ui/toast";
 import { DraftRestored, useUnsavedGuard } from "../ui/unsaved-guard";
 import { ViewSections } from "../ui/view-word";

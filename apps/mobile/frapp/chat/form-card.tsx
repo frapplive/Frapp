@@ -20,7 +20,7 @@ import { color, space } from "@repo/theme/phone";
 import { Button } from "../ui/button";
 import { emojiText } from "../ui/emoji";
 import { CardLine, CardTitle, CardType } from "../ui/message-card";
-import { Symbol } from "../ui/symbol";
+import { Symbol } from "@repo/ui/phone/symbol";
 import { rememberFormRow } from "./form-rows";
 import type { RowKit } from "./row-kit";
 

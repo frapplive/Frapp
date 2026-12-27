@@ -20,7 +20,7 @@ import { Face } from "../ui/face";
 import { IconButton } from "../ui/icon-button";
 import { LinkButton } from "../ui/section-header";
 import { Skeleton, SkeletonControl, SkeletonWords } from "../ui/states";
-import { S } from "../ui/symbol";
+import { Symbol } from "@repo/ui/web/symbol";
 
 /**
  * Who can see a channel, or post in it, as pills in each role's own colour
@@ -131,7 +131,7 @@ export function RolePills({
                 label={label}
                 disabled={disabled}
               >
-                <S.plus aria-hidden="true" />
+                <Symbol name="plus" />
               </IconButton>
             }
           />

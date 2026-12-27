@@ -24,7 +24,7 @@ import { Group, Row } from "../ui/row";
 import { LinkButton, SectionHeader } from "../ui/section-header";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { Switch } from "../ui/switch";
-import { S } from "../ui/symbol";
+import { Symbol } from "@repo/ui/web/symbol";
 import { errorToast } from "../ui/toast";
 import { RowValue } from "./notifications-page";
 
@@ -44,9 +44,9 @@ export function failed(title: string, error: unknown): void {
 }
 
 const MENU_ICONS = {
-  moveUp: <S.arrowUp />,
-  moveDown: <S.arrowDown />,
-  delete: <S.delete />,
+  moveUp: <Symbol name="arrowUp" />,
+  moveDown: <Symbol name="arrowDown" />,
+  delete: <Symbol name="delete" />,
 } as const;
 
 /**
@@ -60,13 +60,13 @@ export function menuEntries(items: readonly RolesMenuItem[]): MenuEntry[] {
       return {
         label: item.label,
         track: "roles-parts: item label",
-        icon: <S.tier />,
+        icon: <Symbol name="tier" />,
         disabled: item.disabled,
         onSelect: () => undefined,
         submenu: item.choices.map((choice) => ({
           label: choice.label,
           track: "roles-parts: choice label",
-          icon: <S.tier />,
+          icon: <Symbol name="tier" />,
           onSelect: choice.onSelect,
         })),
       };
@@ -78,10 +78,7 @@ export function menuEntries(items: readonly RolesMenuItem[]): MenuEntry[] {
 
 /** What says a row opens a page. */
 export const opens = (
-  <S.open
-    aria-hidden="true"
-    className="fr:size-icon-small fr:text-text-faint"
-  />
+  <Symbol name="open" size="small" className="fr:text-text-faint" />
 );
 
 /**
@@ -165,7 +162,7 @@ export function ViewHead({
           onClick={onBack}
           className="fr:inline-flex fr:items-center"
         >
-          <S.back aria-hidden="true" className="fr:size-icon-small" />
+          <Symbol name="back" size="small" />
           {backTo}
         </LinkButton>
       </div>

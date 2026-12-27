@@ -48,7 +48,7 @@ import {
   SkeletonRow,
 } from "../ui/states";
 import { Switch } from "../ui/switch";
-import { S } from "../ui/symbol";
+import { Symbol } from "@repo/ui/web/symbol";
 import { TimeField } from "../ui/time-field";
 import { clearFailure, errorToast } from "../ui/toast";
 import { canTryAgain, failureLine } from "@repo/hooks/error-copy";
@@ -100,10 +100,7 @@ export function RowValue({ children }: { children: ReactNode }) {
 }
 
 const opens = (
-  <S.open
-    aria-hidden="true"
-    className="fr:size-icon-small fr:text-text-faint"
-  />
+  <Symbol name="open" size="small" className="fr:text-text-faint" />
 );
 
 /** Says a change can't be made offline, and is true when it can't. */
@@ -462,7 +459,7 @@ function ConversationsYouChanged({ onBack }: { onBack: () => void }) {
     <section className="fr:flex fr:flex-col fr:gap-1">
       <div className="fr:mb-2">
         <LinkButton onClick={onBack} className="fr:inline-flex fr:items-center">
-          <S.back aria-hidden="true" className="fr:size-icon-small" />
+          <Symbol name="back" size="small" />
           {NOTIFICATION_PAGE_WORDS.back}
         </LinkButton>
       </div>

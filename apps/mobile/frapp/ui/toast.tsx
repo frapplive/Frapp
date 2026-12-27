@@ -31,7 +31,7 @@ import { IconButton } from "./button";
 import { Layer } from "./layer";
 import { useUi } from "@repo/ui/phone/around";
 import { LinkButton } from "./section-header";
-import { Symbol } from "./symbol";
+import { Symbol } from "@repo/ui/phone/symbol";
 
 /**
  * A toast: one solid floating line that comes down from the top of the

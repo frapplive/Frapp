@@ -36,7 +36,7 @@ import type { MenuEntry } from "../ui/menu";
 import { Pane, PaneBody } from "../ui/pane";
 import { NewButton, PaneHeader } from "../ui/pane-header";
 import { ErrorCard } from "../ui/states";
-import { S } from "../ui/symbol";
+import { Symbol } from "@repo/ui/web/symbol";
 import { errorToast } from "../ui/toast";
 import { AddPhotosPane } from "./add-photos";
 import {
@@ -164,13 +164,13 @@ export function PhotosPage() {
       ? [
           {
             label: PHOTOS_COPY.rename,
-            icon: <S.edit aria-hidden="true" />,
+            icon: <Symbol name="edit" />,
             onSelect: () => rename(album),
           },
           "separator",
           {
             label: PHOTOS_COPY.deleteAlbum,
-            icon: <S.delete aria-hidden="true" />,
+            icon: <Symbol name="delete" />,
             danger: true,
             onSelect: () => setDeleting({ id: album.id, title: album.title }),
           },

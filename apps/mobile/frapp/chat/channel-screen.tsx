@@ -109,7 +109,7 @@ import type { WayBack } from "../ui/way-back";
 import { EmptyPlace } from "../ui/empty-place";
 import { Face } from "../ui/face";
 import { useFailureToast } from "../ui/failure-toast";
-import { Symbol } from "../ui/symbol";
+import { Symbol } from "@repo/ui/phone/symbol";
 import { TopName } from "../ui/top-name";
 import type { MenuEntry } from "../ui/menu";
 import { AskCardForms } from "../ask/ask-card-forms";

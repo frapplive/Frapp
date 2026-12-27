@@ -15,7 +15,7 @@ import { HoverWord } from "../ui/hover-word";
 import type { MenuEntry } from "../ui/menu";
 import { Group, Row } from "../ui/row";
 import { StatusSymbol } from "../ui/status-symbol";
-import { Symbol } from "../ui/symbol";
+import { Symbol } from "@repo/ui/phone/symbol";
 import type { GiveRoleMode } from "./give-role-mode";
 
 /**

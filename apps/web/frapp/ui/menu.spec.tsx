@@ -17,29 +17,38 @@ import {
   moreEntry,
   type MenuEntry,
 } from "./menu";
-import { S } from "./symbol";
+import { Symbol } from "@repo/ui/web/symbol";
 
 /**
  * One list draws in one order on web and on the phone (#6446's contract,
  * #6681): destructive rows last under a line, whatever order they came in.
  */
 const GIVEN: MenuEntry[] = [
-  { label: "Delete", icon: <S.delete />, danger: true, onSelect: vi.fn() },
-  { label: "Rename", icon: <S.edit />, onSelect: vi.fn() },
-  { label: "Copy", icon: <S.copy />, onSelect: vi.fn() },
+  {
+    label: "Delete",
+    icon: <Symbol name="delete" />,
+    danger: true,
+    onSelect: vi.fn(),
+  },
+  { label: "Rename", icon: <Symbol name="edit" />, onSelect: vi.fn() },
+  { label: "Copy", icon: <Symbol name="copy" />, onSelect: vi.fn() },
 ];
 
 /** The menu's rows and lines, top to bottom. */
 const drawn = (menu: HTMLElement) =>
-  Array.from(menu.querySelectorAll('[role="menuitem"], [role="separator"]')).map(
-    (node) => (node.getAttribute("role") === "separator" ? "line" : node.textContent),
+  Array.from(
+    menu.querySelectorAll('[role="menuitem"], [role="separator"]'),
+  ).map((node) =>
+    node.getAttribute("role") === "separator" ? "line" : node.textContent,
   );
 
 describe("a menu's order", () => {
   it("under its button, the destructive row comes last under a line", async () => {
     const user = userEvent.setup();
     render(<MoreMenu label="More for Spring budget" entries={GIVEN} />);
-    await user.click(screen.getByRole("button", { name: "More for Spring budget" }));
+    await user.click(
+      screen.getByRole("button", { name: "More for Spring budget" }),
+    );
     expect(drawn(await screen.findByRole("menu"))).toEqual([
       "Rename",
       "Copy",
@@ -55,7 +64,10 @@ describe("a menu's order", () => {
         <div>Spring budget</div>
       </ContextMenu>,
     );
-    await user.pointer({ keys: "[MouseRight]", target: screen.getByText("Spring budget") });
+    await user.pointer({
+      keys: "[MouseRight]",
+      target: screen.getByText("Spring budget"),
+    });
     expect(drawn(await screen.findByRole("menu"))).toEqual([
       "Rename",
       "Copy",
@@ -70,19 +82,23 @@ describe("a menu's order", () => {
       <MoreMenu
         label="More for Spring budget"
         entries={[
-          { label: "Pin", icon: <S.edit />, onSelect: vi.fn() },
+          { label: "Pin", icon: <Symbol name="edit" />, onSelect: vi.fn() },
           moreEntry(GIVEN),
         ]}
       />,
     );
-    await user.click(screen.getByRole("button", { name: "More for Spring budget" }));
+    await user.click(
+      screen.getByRole("button", { name: "More for Spring budget" }),
+    );
     const more = await screen.findByRole("menuitem", { name: "More" });
     act(() => more.focus());
     await user.keyboard("{ArrowRight}");
     await waitFor(() => expect(screen.getAllByRole("menu")).toHaveLength(2));
     const second = screen.getAllByRole("menu")[1]!;
     expect(drawn(second)).toEqual(["Rename", "Copy", "line", "Delete"]);
-    expect(within(second).getByRole("menuitem", { name: "Delete" })).toBeInTheDocument();
+    expect(
+      within(second).getByRole("menuitem", { name: "Delete" }),
+    ).toBeInTheDocument();
   });
 });
 
@@ -93,11 +109,16 @@ describe("a menu row's symbol", () => {
       <MoreMenu
         label="More for your account"
         entries={[
-          { label: "Rename", icon: <S.edit />, onSelect: vi.fn() },
-          { label: "Leave", icon: <S.copy />, danger: true, onSelect: vi.fn() },
+          { label: "Rename", icon: <Symbol name="edit" />, onSelect: vi.fn() },
+          {
+            label: "Leave",
+            icon: <Symbol name="copy" />,
+            danger: true,
+            onSelect: vi.fn(),
+          },
           {
             label: "Delete account",
-            icon: <S.delete />,
+            icon: <Symbol name="delete" />,
             danger: true,
             disabled: true,
             onSelect: vi.fn(),
@@ -105,10 +126,14 @@ describe("a menu row's symbol", () => {
         ]}
       />,
     );
-    await user.click(screen.getByRole("button", { name: "More for your account" }));
+    await user.click(
+      screen.getByRole("button", { name: "More for your account" }),
+    );
     const menu = await screen.findByRole("menu");
     const symbol = (name: string) =>
-      within(menu).getByRole("menuitem", { name }).querySelector('[aria-hidden="true"]');
+      within(menu)
+        .getByRole("menuitem", { name })
+        .querySelector('[aria-hidden="true"]');
     expect(symbol("Rename")).toHaveClass("fr:text-text-muted");
     expect(symbol("Leave")).toHaveClass("fr:text-bad");
     expect(symbol("Delete account")).toHaveClass("fr:text-text-off");
@@ -166,14 +191,14 @@ describe("a row that puts the focus somewhere", () => {
   const entries = (movesFocus: boolean): MenuEntry[] => [
     {
       label: "Edit",
-      icon: <S.edit />,
+      icon: <Symbol name="edit" />,
       onSelect: () => field().focus(),
       movesFocus,
     },
     moreEntry([
       {
         label: "Quote",
-        icon: <S.reply />,
+        icon: <Symbol name="reply" />,
         onSelect: () => field().focus(),
         movesFocus,
       },
@@ -221,7 +246,7 @@ describe("a row that puts the focus somewhere", () => {
         entries={[
           {
             label: "Ask",
-            icon: <S.reply />,
+            icon: <Symbol name="reply" />,
             movesFocus: true,
             onSelect: () => {
               from = document.activeElement;
@@ -279,7 +304,7 @@ describe("a row that puts the focus somewhere", () => {
         entries={[
           {
             label: "Reply in a thread",
-            icon: <S.reply />,
+            icon: <Symbol name="reply" />,
             movesFocus: true,
             onSelect: vi.fn(),
           },
@@ -309,25 +334,29 @@ describe("a list a row opens, in a window too narrow for it beside the menu (#90
 
   const picked = vi.fn();
   const STATUS: MenuEntry[] = [
-    { label: "Copy", icon: <S.copy />, onSelect: vi.fn() },
+    { label: "Copy", icon: <Symbol name="copy" />, onSelect: vi.fn() },
     {
       label: "Online",
-      icon: <S.edit />,
+      icon: <Symbol name="edit" />,
       onSelect: vi.fn(),
       submenu: [
         {
           label: "Away",
-          icon: <S.edit />,
+          icon: <Symbol name="edit" />,
           onSelect: vi.fn(),
           disabled: true,
         },
-        { label: "Idle", icon: <S.edit />, onSelect: picked },
+        { label: "Idle", icon: <Symbol name="edit" />, onSelect: picked },
         {
           label: "Do Not Disturb",
-          icon: <S.edit />,
+          icon: <Symbol name="edit" />,
           onSelect: vi.fn(),
           submenu: [
-            { label: "For 1 hour", icon: <S.edit />, onSelect: picked },
+            {
+              label: "For 1 hour",
+              icon: <Symbol name="edit" />,
+              onSelect: picked,
+            },
           ],
         },
       ],
@@ -416,7 +445,10 @@ describe("a list a row opens, in a window too narrow for it beside the menu (#90
         <div>You</div>
       </ContextMenu>,
     );
-    await user.pointer({ keys: "[MouseRight]", target: screen.getByText("You") });
+    await user.pointer({
+      keys: "[MouseRight]",
+      target: screen.getByText("You"),
+    });
     await user.click(await screen.findByRole("menuitem", { name: "Online" }));
     expect(screen.getAllByRole("menu")).toHaveLength(1);
     expect(row("Idle")).toHaveFocus();
@@ -430,7 +462,7 @@ describe("a list a row opens, in a window too narrow for it beside the menu (#90
       <MoreTray label="More controls for Rush">
         <MoreMenu label="Your menu" entries={STATUS} />
         <IconButton label="Search">
-          <S.search />
+          <Symbol name="search" />
         </IconButton>
       </MoreTray>,
     );

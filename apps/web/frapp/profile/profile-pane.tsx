@@ -51,7 +51,7 @@ import { StatusDialog } from "./status-dialog";
 import { usePointWords } from "@repo/hooks/use-point-words";
 import { useHasOwnProfileDraft } from "@repo/hooks/use-own-profile-form";
 import { pointsTitle } from "@repo/validation";
-import { S } from "../ui/symbol";
+import { Symbol } from "@repo/ui/web/symbol";
 
 /**
  * Your own Profile (#9149), opened beside the Directory at `/profile`, where
@@ -223,19 +223,19 @@ export function ProfilePane({
   const settings: MenuEntry[] = [
     {
       label: WORDS.editProfile,
-      icon: <S.edit />,
+      icon: <Symbol name="edit" />,
       onSelect: () => setEditing({ focus: null }),
     },
     {
       label: WORDS.setStatus,
-      icon: <S.status />,
+      icon: <Symbol name="status" />,
       onSelect: () => setAsking("status"),
     },
     ...(pickable.roles.length > 0
       ? [
           {
             label: WORDS.pickRoles,
-            icon: <S.roles />,
+            icon: <Symbol name="roles" />,
             onSelect: () => setAsking("pick"),
           },
         ]

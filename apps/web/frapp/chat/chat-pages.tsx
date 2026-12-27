@@ -82,7 +82,7 @@ import { EmptyLine, ErrorCard } from "../ui/states";
 import { ConversationFrame } from "./conversation-frame";
 import { Conversation } from "./conversation";
 import { useNewMessageDraftKept } from "@repo/hooks/use-new-message";
-import { S } from "../ui/symbol";
+import { Symbol } from "@repo/ui/web/symbol";
 import { MessagesListSkeleton } from "./messages-frame";
 import { NewMessagePane } from "./new-message-pane";
 import {
@@ -387,7 +387,7 @@ export function MessagesPage() {
               aria-pressed={writing}
               onClick={writing ? stopNew : startNew}
             >
-              <S.compose aria-hidden="true" />
+              <Symbol name="compose" />
             </IconButton>
           }
         />

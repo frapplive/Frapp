@@ -14,7 +14,7 @@ import { Button } from "../ui/button";
 import { Face } from "../ui/face";
 import { SearchField } from "../ui/field";
 import { EmptyLine } from "../ui/states";
-import { Symbol } from "../ui/symbol";
+import { Symbol } from "@repo/ui/phone/symbol";
 
 /** How tall the list stands before it scrolls, so the bubble stays small. */
 const LIST_HEIGHT = space[16] * 4;

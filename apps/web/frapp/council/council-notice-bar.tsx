@@ -23,7 +23,7 @@ import {
 } from "../ui/dialog";
 import { Field, TextField } from "../ui/field";
 import { Glass } from "../ui/glass";
-import { S } from "../ui/symbol";
+import { Symbol } from "@repo/ui/web/symbol";
 import { errorToast, toast } from "../ui/toast";
 
 /**
@@ -55,15 +55,9 @@ export function CouncilNoticeBar({ className }: { className: string }) {
         className={cn(className, !approved && "fr:border-warn-edge")}
       >
         {approved ? (
-          <S.done
-            aria-hidden="true"
-            className="fr:size-icon fr:shrink-0 fr:text-ok"
-          />
+          <Symbol name="done" size="regular" className="fr:text-ok" />
         ) : (
-          <S.waiting
-            aria-hidden="true"
-            className="fr:size-icon fr:shrink-0 fr:text-warn"
-          />
+          <Symbol name="waiting" size="regular" className="fr:text-warn" />
         )}
         <p className="fr:m-0 fr:min-w-0 fr:flex-1 fr:text-label">
           <span className="fr:font-semibold fr:text-text">{notice.title}</span>

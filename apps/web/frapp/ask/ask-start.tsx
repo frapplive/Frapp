@@ -7,8 +7,8 @@ import { Crest } from "@repo/ui/web/crest";
 import { ASK_STARTER, askGreeting, type AskSuggestion } from "@repo/validation";
 import { cn } from "../ui/cn";
 import { FOCUS_CLASS } from "../ui/focus";
-import { S } from "../ui/symbol";
 import { AskQuestionBubble } from "./ask-answer";
+import { Symbol } from "@repo/ui/web/symbol";
 
 const HELLO_CLASS =
   "fr:m-0 fr:text-center fr:text-display fr:font-regular fr:text-balance fr:text-text";
@@ -54,7 +54,6 @@ function AskSuggestions({
   return (
     <ul className="fr:-mx-2 fr:my-0 fr:list-none fr:p-0">
       {suggestions.map((suggestion) => {
-        const Icon = S[askSuggestionSymbol(suggestion)];
         return (
           <li key={suggestion.text}>
             <button
@@ -65,9 +64,10 @@ function AskSuggestions({
                 FOCUS_CLASS,
               )}
             >
-              <Icon
-                aria-hidden="true"
-                className="fr:size-icon fr:shrink-0 fr:text-house-gold"
+              <Symbol
+                name={askSuggestionSymbol(suggestion)}
+                size="regular"
+                className="fr:text-house-gold"
               />
               <span className="fr:min-w-0 fr:flex-1">{suggestion.text}</span>
             </button>

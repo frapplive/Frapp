@@ -44,7 +44,7 @@ import { pressAttributes } from "../ui/press-name";
 import { Group, Row } from "../ui/row";
 import { LinkButton, SectionHeader } from "../ui/section-header";
 import { Spinner } from "@repo/ui/web/spinner";
-import { S } from "../ui/symbol";
+import { Symbol } from "@repo/ui/web/symbol";
 import { errorToast, toast } from "../ui/toast";
 import { AttachPanel } from "./attach-panel";
 import { AttachmentLead } from "./attachment-lead";
@@ -53,12 +53,12 @@ import { useSendEventFile, type EventFile } from "./send-event-file";
 type Ready = Extract<EventPage, { status: "ready" }>;
 
 const ACTION_ICONS: Record<AttachmentAction, ReactNode> = {
-  download: <S.download />,
-  "send-in-chat": <S.message />,
-  "copy-link": <S.link />,
-  details: <S.details />,
-  rename: <S.edit />,
-  remove: <S.close />,
+  download: <Symbol name="download" />,
+  "send-in-chat": <Symbol name="message" />,
+  "copy-link": <Symbol name="link" />,
+  details: <Symbol name="details" />,
+  rename: <Symbol name="edit" />,
+  remove: <Symbol name="close" />,
 };
 
 const SAY = {
@@ -184,9 +184,10 @@ export function EventAttachments({
                 FOCUS_CLASS,
               )}
             >
-              <S.attachment
-                aria-hidden="true"
-                className="fr:size-icon fr:shrink-0 fr:text-text-muted"
+              <Symbol
+                name="attachment"
+                size="regular"
+                className="fr:text-text-muted"
               />
               {FRAPP_LINK_COPY.attach}
             </button>,
@@ -303,7 +304,7 @@ function AttachedRow({
           <>
             {row.locked && link.kind !== "link" ? (
               <FactSymbol
-                icon={<S.lock />}
+                icon={<Symbol name="lock" />}
                 word={FRAPP_LINK_COPY.locked(link.kind)}
               />
             ) : null}

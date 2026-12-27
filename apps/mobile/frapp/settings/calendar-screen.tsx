@@ -8,7 +8,7 @@ import { settingsPageRoute } from "../shell/places";
 import { useShellNav } from "../shell/use-shell-nav";
 import { color } from "@repo/theme/phone";
 import { Group, Row } from "../ui/row";
-import { Symbol } from "../ui/symbol";
+import { Symbol } from "@repo/ui/phone/symbol";
 import { EventTypesScreen } from "./event-types";
 import { FeaturePageScreen, type FeatureTabParts } from "./feature-page-screen";
 

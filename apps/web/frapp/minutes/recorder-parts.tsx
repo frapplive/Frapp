@@ -10,7 +10,7 @@ import { Button } from "../ui/button";
 import { cn } from "../ui/cn";
 import { Dialog } from "../ui/dialog";
 import { IconButton } from "../ui/icon-button";
-import { S } from "../ui/symbol";
+import { Symbol } from "@repo/ui/web/symbol";
 
 /**
  * The recorder's pieces on the web (#8011), the phone's under the same names
@@ -143,11 +143,7 @@ export function RecorderCapsule({
               aria-disabled={waits}
               onClick={waits ? undefined : live ? onPause : onResume}
             >
-              {running ? (
-                <S.pause aria-hidden="true" />
-              ) : (
-                <S.play aria-hidden="true" />
-              )}
+              {running ? <Symbol name="pause" /> : <Symbol name="play" />}
             </IconButton>
           )}
         </>
@@ -262,10 +258,7 @@ function Trouble({ children }: { children: string }) {
       role="status"
       className="fr:flex fr:min-w-0 fr:items-center fr:gap-1.5 fr:text-label fr:font-semibold fr:text-warn"
     >
-      <S.problem
-        aria-hidden="true"
-        className="fr:size-icon-small fr:shrink-0"
-      />
+      <Symbol name="problem" size="small" />
       <span className="fr:min-w-0 fr:truncate">{children}</span>
     </span>
   );
@@ -306,7 +299,7 @@ export function RecordAsk({
               start();
             }}
           >
-            <S.mic aria-hidden="true" className="fr:size-icon-small" />
+            <Symbol name="mic" size="small" />
             {RECORDING_SCREEN_WORDS.record}
           </Button>
         </>
@@ -316,9 +309,9 @@ export function RecordAsk({
 }
 
 const STATUS_ICONS = {
-  sending: S.upload,
-  drafting: S.minutes,
-  offline: S.offline,
+  sending: "upload",
+  drafting: "minutes",
+  offline: "offline",
 } as const satisfies Record<RecordingStatus["kind"], unknown>;
 
 /**
@@ -335,16 +328,13 @@ export function StatusRow({
   status: RecordingStatus;
 }) {
   const words = WEB_MEETING_RECORDER_COPY.status;
-  const Icon = STATUS_ICONS[status.kind];
+  const icon = STATUS_ICONS[status.kind];
   return (
     <section
       aria-label={label}
       className="fr:flex fr:min-h-row fr:items-center fr:gap-3 fr:rounded-group fr:border fr:border-line fr:bg-raised fr:px-control-inset fr:py-2"
     >
-      <Icon
-        aria-hidden="true"
-        className="fr:size-icon fr:shrink-0 fr:text-text-muted"
-      />
+      <Symbol name={icon} size="regular" className="fr:text-text-muted" />
       <div className="fr:min-w-0 fr:flex-1">
         <p className="fr:m-0 fr:text-body fr:font-semibold fr:text-text fr:tabular-nums">
           {status.kind === "sending"

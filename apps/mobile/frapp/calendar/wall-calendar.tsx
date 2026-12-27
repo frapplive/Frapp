@@ -32,7 +32,7 @@ import { useUi } from "@repo/ui/phone/around";
 
 const WEEKDAY_LETTERS = weekdayColumns().map(({ letter }) => letter);
 import { useScrollLock } from "../ui/screen";
-import { Symbol } from "../ui/symbol";
+import { Symbol } from "@repo/ui/phone/symbol";
 
 /** A day's height until one has been measured. */
 const DAY = space[12];

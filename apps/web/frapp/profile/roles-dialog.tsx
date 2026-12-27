@@ -4,7 +4,7 @@ import { OWN_PROFILE_WORDS as WORDS } from "@repo/hooks/own-profile";
 import { Button } from "../ui/button";
 import { Dialog } from "../ui/dialog";
 import { Group, Row } from "../ui/row";
-import { S } from "../ui/symbol";
+import { Symbol } from "@repo/ui/web/symbol";
 
 /**
  * Your roles, every one, opened from the Roles row on your Profile's card
@@ -41,7 +41,7 @@ export function RolesDialog({
         ))}
         {onAddRole ? (
           <Row
-            lead={<S.plus aria-hidden="true" className="fr:size-icon" />}
+            lead={<Symbol name="plus" size="regular" />}
             title={WORDS.addRole}
             onOpen={onAddRole}
           />

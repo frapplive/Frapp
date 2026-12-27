@@ -39,7 +39,7 @@ import { SectionHeader } from "../ui/section-header";
 import { AddLine, Sortable } from "../ui/sortable";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { Switch } from "../ui/switch";
-import { S } from "../ui/symbol";
+import { Symbol } from "@repo/ui/web/symbol";
 import { errorToast } from "../ui/toast";
 import { useUnsavedGuard } from "../ui/unsaved-guard";
 import {
@@ -203,7 +203,7 @@ function FieldList({
             disabled={isOffline}
             onClick={() => onDelete(field)}
           >
-            <S.delete aria-hidden="true" />
+            <Symbol name="delete" />
           </IconButton>
         ),
       }))}
@@ -212,10 +212,7 @@ function FieldList({
         <Row
           size="compact"
           lead={
-            <S.plus
-              aria-hidden="true"
-              className="fr:size-icon-small fr:text-text-muted"
-            />
+            <Symbol name="plus" size="small" className="fr:text-text-muted" />
           }
           title={MEMBER_FIELDS_COPY.addField}
           onOpen={() => onOpen(NEW_FIELD)}
@@ -294,7 +291,7 @@ function FieldEditor({
               label={MEMBER_FIELDS_COPY.deleteField}
               onClick={onDelete}
             >
-              <S.delete aria-hidden="true" />
+              <Symbol name="delete" />
             </IconButton>
           )
         }
@@ -461,7 +458,7 @@ function OptionsList({
               word={CONTROL_WORDS.remove}
               onClick={() => list.remove(choice)}
             >
-              <S.close aria-hidden="true" />
+              <Symbol name="close" />
             </IconButton>
           ) : undefined,
         }))}

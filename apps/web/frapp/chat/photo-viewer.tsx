@@ -14,7 +14,7 @@ import { Face } from "../ui/face";
 import { HoverWord } from "../ui/hover-word";
 import { IconLink } from "../ui/icon-button";
 import { MediaViewer, type MediaAction } from "../ui/media-viewer";
-import { S } from "../ui/symbol";
+import { Symbol } from "@repo/ui/web/symbol";
 import type { RowKit } from "./row-kit";
 
 /** Marks a message's photo tile with its id, so closing can find it. */
@@ -91,14 +91,14 @@ export function PhotoViewer({
   if (onReply) {
     more.push({
       label: MESSAGE_MENU_WORDS.reply,
-      icon: <S.reply />,
+      icon: <Symbol name="reply" />,
       run: onReply,
     });
   }
   if (onGoTo) {
     more.push({
       label: MESSAGE_WORDS.photoGoTo,
-      icon: <S.goTo />,
+      icon: <Symbol name="goTo" />,
       run: onGoTo,
     });
   }
@@ -154,7 +154,7 @@ export function PhotoViewer({
               href={photo.download_url}
               download={photo.filename}
             >
-              <S.download aria-hidden="true" />
+              <Symbol name="download" />
             </IconLink>
           </>
         ) : null

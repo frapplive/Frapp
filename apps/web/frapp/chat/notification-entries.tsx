@@ -6,13 +6,13 @@ import {
   type ChannelNotificationPick,
 } from "@repo/validation";
 import type { MenuEntry } from "../ui/menu";
-import { S } from "../ui/symbol";
+import { Symbol } from "@repo/ui/web/symbol";
 
 const LEVEL_ICONS: Record<ChannelNotificationPick, ReactNode> = {
-  follow: <S.adjust />,
-  all: <S.notifications />,
-  mentions: <S.mention />,
-  off: <S.unfollow />,
+  follow: <Symbol name="adjust" />,
+  all: <Symbol name="notifications" />,
+  mentions: <Symbol name="mention" />,
+  off: <Symbol name="unfollow" />,
 };
 
 /**
@@ -45,18 +45,18 @@ export function notificationEntries(
     entries.push("separator", {
       label: END_MUTE_LABEL,
       detail: notify.mutedLabel ?? undefined,
-      icon: <S.notifications />,
+      icon: <Symbol name="notifications" />,
       onSelect: writes.unmute,
     });
   } else if (notify.muteLengths.length > 0) {
     entries.push("separator", {
       label: MUTE_FOR_A_WHILE_LABEL,
-      icon: <S.time />,
+      icon: <Symbol name="time" />,
       onSelect: () => undefined,
       submenu: notify.muteLengths.map((length) => ({
         label: length.label,
         track: "notification-entries: length label",
-        icon: <S.time />,
+        icon: <Symbol name="time" />,
         onSelect: () => writes.muteFor(length.ms),
       })),
     });

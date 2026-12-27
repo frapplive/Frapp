@@ -20,7 +20,7 @@ import { emojiText } from "./emoji";
 import { pressTag } from "./press-name";
 import { useAccent } from "@repo/ui/phone/around";
 import { SkeletonLine } from "./states";
-import { Symbol } from "./symbol";
+import { Symbol } from "@repo/ui/phone/symbol";
 
 /**
  * One of a page's views: how many are in it, whether they wait on someone

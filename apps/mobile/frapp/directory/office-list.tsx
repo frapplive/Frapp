@@ -9,7 +9,7 @@ import { color, size, space } from "@repo/theme/phone";
 import { Face } from "../ui/face";
 import { Group, Row } from "../ui/row";
 import { LinkButton, SectionHeader } from "../ui/section-header";
-import { Symbol } from "../ui/symbol";
+import { Symbol } from "@repo/ui/phone/symbol";
 
 /**
  * "Sorted by office" on the phone (R8Phones' third screen), web's

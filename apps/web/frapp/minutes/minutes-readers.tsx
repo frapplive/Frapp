@@ -22,7 +22,7 @@ import { Popover } from "../ui/popover";
 import { pressAttributes } from "../ui/press-name";
 import { LinkButton } from "../ui/section-header";
 import { ErrorCard, Skeleton, SkeletonLine } from "../ui/states";
-import { S } from "../ui/symbol";
+import { Symbol } from "@repo/ui/web/symbol";
 import { errorToast } from "../ui/toast";
 
 const C = MINUTES_READERS_COPY;
@@ -86,9 +86,10 @@ function TicketPill({
         word={word}
         lead={lead}
         end={
-          <S.expand
-            aria-hidden="true"
-            className="fr:size-icon-small fr:shrink-0 fr:text-paper-ink-light"
+          <Symbol
+            name="expand"
+            size="small"
+            className="fr:text-paper-ink-light"
           />
         }
       />
@@ -255,9 +256,10 @@ function ReaderRow({
           <div className="fr:flex fr:items-start fr:gap-3">
             <span className="fr:mt-px fr:flex fr:size-icon fr:shrink-0 fr:items-center fr:justify-center">
               {row.ticked ? (
-                <S.check
-                  aria-hidden="true"
-                  className="fr:size-icon-small fr:text-text-muted"
+                <Symbol
+                  name="check"
+                  size="small"
+                  className="fr:text-text-muted"
                 />
               ) : null}
             </span>
@@ -284,9 +286,10 @@ function FiledIn({ picker }: { picker: MinutesReadersPicker }) {
         label={C.filedIn}
         word={minutesFiledIn(view)}
         lead={
-          <S.folder
-            aria-hidden="true"
-            className="fr:size-icon-small fr:text-paper-ink-light"
+          <Symbol
+            name="folder"
+            size="small"
+            className="fr:text-paper-ink-light"
           />
         }
         onClick={() => setMoving(true)}

@@ -24,7 +24,7 @@ import { Pane, PaneBody } from "../ui/pane";
 import { Group, Row } from "../ui/row";
 import { LinkButton, SectionHeader } from "../ui/section-header";
 import { EmptyLine, ErrorCard } from "../ui/states";
-import { S } from "../ui/symbol";
+import { Symbol } from "@repo/ui/web/symbol";
 import { tellAs } from "../ui/toast";
 import { ConfirmDialog } from "./task-dialogs";
 import { useCalendarMoves } from "../calendar/calendar-moves";
@@ -78,7 +78,7 @@ export function PostingPage({
     ? [
         {
           label: POSTING_PAGE_WORDS.takeDown,
-          icon: <S.delete />,
+          icon: <Symbol name="delete" />,
           danger: true,
           disabled: hold.hold !== null,
           onSelect: moves.askTakeDown,
@@ -277,9 +277,10 @@ function WhoCanClaim({
         <Row
           wrap
           lead={
-            <S.people
-              aria-hidden="true"
-              className="fr:size-icon fr:shrink-0 fr:text-text-muted"
+            <Symbol
+              name="people"
+              size="regular"
+              className="fr:text-text-muted"
             />
           }
           title={page.who}

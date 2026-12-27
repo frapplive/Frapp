@@ -16,7 +16,7 @@ import { emojiText } from "./emoji";
 import { useHeaderMarks } from "./header-marks";
 import { HeaderMenu } from "./header-menu";
 import type { MenuEntry } from "./menu";
-import { Symbol } from "./symbol";
+import { Symbol } from "@repo/ui/phone/symbol";
 import { SMALL_SYMBOL_REACH, touchReach } from "./touch";
 import { useBackRoom, useTopName } from "./way-back";
 

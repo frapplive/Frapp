@@ -63,7 +63,7 @@ import { FactRow } from "../ui/fact-row";
 import { Field, TextField } from "../ui/field";
 import { Group } from "../ui/row";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
-import { S } from "../ui/symbol";
+import { Symbol } from "@repo/ui/web/symbol";
 import { tellAs } from "../ui/toast";
 import { MemberRolesDialog } from "./member-roles";
 import { IconButton } from "../ui/icon-button";
@@ -276,17 +276,17 @@ export function MemberCard({
 const CARD_CLASS = "fr:flex fr:flex-col fr:gap-3 fr:p-3";
 
 const MENU_ICONS: Record<MemberMenuIcon, ReactNode> = {
-  edit: <S.edit />,
-  role: <S.tag />,
-  adjust: <S.adjustPoints />,
-  restore: <S.retry />,
-  ring: <S.phoneApp />,
-  message: <S.thread />,
-  copy: <S.copy />,
-  remove: <S.delete />,
-  timeOut: <S.timeOut />,
-  mute: <S.mute />,
-  block: <S.block />,
+  edit: <Symbol name="edit" />,
+  role: <Symbol name="tag" />,
+  adjust: <Symbol name="adjustPoints" />,
+  restore: <Symbol name="retry" />,
+  ring: <Symbol name="phoneApp" />,
+  message: <Symbol name="thread" />,
+  copy: <Symbol name="copy" />,
+  remove: <Symbol name="delete" />,
+  timeOut: <Symbol name="timeOut" />,
+  mute: <Symbol name="mute" />,
+  block: <Symbol name="block" />,
 };
 
 /** Web's toasts: the title, then why. */
@@ -364,7 +364,7 @@ function MemberBody({
             size="small"
             onClick={() => swapTo(false)}
           >
-            <S.back aria-hidden="true" />
+            <Symbol name="back" />
           </IconButton>
           <h2 className="fr:m-0 fr:min-w-0 fr:truncate fr:text-label fr:font-semibold fr:text-text">
             {name}
@@ -418,7 +418,7 @@ function MemberBody({
             <Button
               variant="main"
               size="small"
-              glyph={<S.thread aria-hidden="true" />}
+              glyph={<Symbol name="thread" />}
               pending={messagePending || messageState.kind === "checking"}
               unmet={
                 messageState.kind === "waitingForNetwork"
@@ -504,7 +504,7 @@ function CloseCard({
       surface={surface}
       onClick={onClose}
     >
-      <S.close aria-hidden="true" />
+      <Symbol name="close" />
     </IconButton>
   );
 }

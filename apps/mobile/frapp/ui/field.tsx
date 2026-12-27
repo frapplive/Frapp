@@ -32,7 +32,7 @@ import { useOnHouse } from "./on-house";
 import { SEARCH_FLOOR_ON_WASH } from "./on-wash";
 import { useAccent } from "@repo/ui/phone/around";
 import { useSays } from "./says";
-import { Symbol } from "./symbol";
+import { Symbol } from "@repo/ui/phone/symbol";
 import { touchReach } from "./touch";
 
 /**

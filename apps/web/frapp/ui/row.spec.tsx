@@ -163,7 +163,7 @@ describe("RadioGroup and RadioRow", () => {
 
   it("draws one check, on the checked row", () => {
     const { container } = render(<Which initial="upcoming" />);
-    const checks = container.querySelectorAll("[data-checked]");
+    const checks = container.querySelectorAll("[data-symbol=check]");
     expect(checks).toHaveLength(1);
     expect(checks[0]!.closest('[role="listitem"]')!.textContent).toContain(
       "All upcoming events",

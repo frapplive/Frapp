@@ -44,6 +44,6 @@ it("is as big as a row's symbol unless it is told", () => {
 it("draws each its own picture, but late: that is waiting's clock", () => {
   const { late, waiting, ...rest } = STATUSES;
   expect(late).toEqual(waiting);
-  const lines = [waiting, ...Object.values(rest)].map(({ d }) => d);
+  const lines = [waiting, ...Object.values(rest)].map(({ symbol }) => symbol);
   expect(new Set(lines).size).toBe(lines.length);
 });

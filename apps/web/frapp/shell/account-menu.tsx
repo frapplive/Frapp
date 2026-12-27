@@ -18,7 +18,7 @@ import { cn } from "../ui/cn";
 import { Face } from "../ui/face";
 import { FOCUS_CLASS } from "../ui/focus";
 import { Menu, type MenuEntry } from "../ui/menu";
-import { S } from "../ui/symbol";
+import { Symbol } from "@repo/ui/web/symbol";
 import { errorToast } from "../ui/toast";
 import { useConfirmDropUploads } from "./confirm-drop-uploads";
 import { UnreadDot } from "./count";
@@ -94,38 +94,38 @@ export function AccountMenu({
       ? [
           {
             label: MEMBER_STATUS_LABEL[status],
-            icon: <S.presence aria-hidden="true" />,
+            icon: <Symbol name="presence" />,
             onSelect: () => undefined,
             submenu: ownStatusEntries(status, setStatus),
           } satisfies MenuEntry,
           {
             label: OWN_PROFILE_WORDS.customStatus,
-            icon: <S.status aria-hidden="true" />,
+            icon: <Symbol name="status" />,
             onSelect: () => setEditingLine(true),
           } satisfies MenuEntry,
         ]
       : []),
     {
       label: SHELL_WORDS.profile,
-      icon: <S.profile aria-hidden="true" />,
+      icon: <Symbol name="profile" />,
       onSelect: () => onOpen(PAGE_PATHS.profile),
     },
     {
       label: SHELL_WORDS.settings,
-      icon: <S.settings aria-hidden="true" />,
+      icon: <Symbol name="settings" />,
       onSelect: () => onOpen(PAGE_PATHS.settings),
     },
     // Your density (#7947; #6720). A row of its own until Settings'
     // window is built and holds the page (#6456).
     {
       label: SHELL_WORDS.appearance,
-      icon: <S.appearance aria-hidden="true" />,
+      icon: <Symbol name="appearance" />,
       onSelect: () => onOpen(PAGE_PATHS.appearance),
     },
     "separator",
     {
       label: SHELL_WORDS.whatsNew,
-      icon: <S.news aria-hidden="true" />,
+      icon: <Symbol name="news" />,
       // Entries this browser stood down from showing (`WhatsNewHost`).
       detail: whatsNewUnread ? ACCOUNT_MENU_WORDS.whatsNewUnread : undefined,
       trailing: whatsNewUnread ? <UnreadDot /> : undefined,
@@ -137,13 +137,13 @@ export function AccountMenu({
       : [
           {
             label: SUGGESTION_WORDS.door,
-            icon: <S.suggestions aria-hidden="true" />,
+            icon: <Symbol name="suggestions" />,
             onSelect: () => onOpen(PAGE_PATHS.suggestions),
           } satisfies MenuEntry,
         ]),
     {
       label: SHELL_WORDS.signOut,
-      icon: <S.leave aria-hidden="true" />,
+      icon: <Symbol name="leave" />,
       onSelect: signOut,
     },
   ];

@@ -14,7 +14,7 @@ import { PaneHeader } from "../../ui/pane-header";
 import { Group } from "../../ui/row";
 import { SectionHeader } from "../../ui/section-header";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../../ui/states";
-import { S } from "../../ui/symbol";
+import { Symbol } from "@repo/ui/web/symbol";
 import { MenuRow } from "../resource-rows";
 import {
   TaxonomyDeleteDialog,
@@ -69,7 +69,7 @@ export function BackworkCleanupPane({
     };
     const remove: MenuEntry = {
       label: BACKWORK_WORDS.delete,
-      icon: <S.delete />,
+      icon: <Symbol name="delete" />,
       danger: true,
       onSelect: () =>
         setOpen({
@@ -89,7 +89,7 @@ export function BackworkCleanupPane({
       return [
         {
           label: BACKWORK_WORDS.rename,
-          icon: <S.edit />,
+          icon: <Symbol name="edit" />,
           onSelect: () => {
             if (course) courseName.open({ ...course, label: row.label });
           },
@@ -106,7 +106,7 @@ export function BackworkCleanupPane({
           row.entity === "department"
             ? BACKWORK_WORDS.nameIt
             : BACKWORK_WORDS.rename,
-        icon: <S.edit />,
+        icon: <Symbol name="edit" />,
         onSelect: () =>
           setOpen({
             kind: "rename",
@@ -116,7 +116,7 @@ export function BackworkCleanupPane({
       },
       {
         label: BACKWORK_WORDS.mergeEntry,
-        icon: <S.merge />,
+        icon: <Symbol name="merge" />,
         onSelect: () => setOpen({ kind: "merge", target }),
         ...write,
       },
@@ -184,18 +184,18 @@ export function BackworkCleanupPane({
           ? section(
               BACKWORK_WORDS.courses,
               lists.courses,
-              <S.study aria-hidden="true" />,
+              <Symbol name="study" />,
             )
           : null}
         {section(
           BACKWORK_WORDS.departments,
           lists.departments,
-          <S.study aria-hidden="true" />,
+          <Symbol name="study" />,
         )}
         {section(
           BACKWORK_WORDS.professors,
           lists.professors,
-          <S.profile aria-hidden="true" />,
+          <Symbol name="profile" />,
         )}
       </>
     );

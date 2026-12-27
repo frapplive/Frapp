@@ -625,13 +625,12 @@ const newTreeWebRules = {
   ],
   // One symbol per meaning, the same on web and the phone (Paul,
   // 2026-12-14: Appearance drew a palette on web and a pencil on the
-  // phone). A screen draws `<S.appearance />` from frapp/ui/symbol.tsx,
-  // which maps `@repo/theme/symbols`' names to Lucide; only that file (and
-  // the composer's registered glyph map) imports the icon set.
+  // phone). A screen draws `<Symbol name="appearance" />` from `@repo/ui`,
+  // and no new-tree file imports an icon set.
   iconSet: [
     {
       selector: "ImportDeclaration[source.value=/^lucide-react($|\\/)/]",
-      message: `Draw a symbol by its meaning in the new tree ${FENCE}: <S.edit /> from frapp/ui/symbol.tsx, never an icon imported here, so web and the phone draw one icon per meaning. A meaning that has no name yet goes into packages/theme/src/symbols.ts first.`,
+      message: `Draw a symbol by its meaning in the new tree ${FENCE}: <Symbol name="edit" /> from @repo/ui/web/symbol, never an icon imported here, so web and the phone draw one icon per meaning. A meaning that has no name yet goes into packages/theme/src/symbols.ts first (then npm run symbols:write -w packages/theme).`,
     },
   ],
   // The new tree's one action menu. The current app's rule of
@@ -675,19 +674,6 @@ export const GLASS_PRIMITIVE_FILES = ["frapp/ui/glass.tsx"];
  * that may draw a ⋯ (`moreMenu`).
  */
 export const MENU_HOME_FILES = ["frapp/ui/menu.tsx"];
-
-/**
- * The files in the web app's new tree that may import the icon set
- * (`iconSet`): the symbol map, and the composer's registered glyph map
- * (#7629), which `frapp/ui/symbol.spec.tsx` holds to the same icons.
- */
-export const SYMBOL_HOME_FILES = [
-  "frapp/ui/symbol.tsx",
-  "frapp/ui/composer-glyphs.ts",
-];
-
-/** The phone's symbol map, the one new-tree file that imports an icon set. */
-export const MOBILE_SYMBOL_HOME_FILES = ["frapp/ui/symbol.tsx"];
 
 // ---- Phone --------------------------------------------------------------
 
@@ -999,13 +985,12 @@ const newTreeMobileRules = {
   numberProp,
   numberConstant,
   // One symbol per meaning, the same as web's (see `newTreeWebRules`):
-  // `<Symbol name="appearance" />` from frapp/ui/symbol.tsx, the one file
-  // that imports an icon set.
+  // `<Symbol name="appearance" />` from `@repo/ui`, never an icon set.
   iconSet: [
     {
       selector:
         "ImportDeclaration[source.value=/^(lucide-react-native|@expo\\/vector-icons|react-native-vector-icons)($|\\/)/]",
-      message: `Draw a symbol by its meaning in the new tree ${FENCE}: <Symbol name="edit" /> from frapp/ui/symbol.tsx, never an icon set imported here, so the phone and web draw one icon per meaning. A meaning that has no name yet goes into packages/theme/src/symbols.ts first.`,
+      message: `Draw a symbol by its meaning in the new tree ${FENCE}: <Symbol name="edit" /> from @repo/ui/phone/symbol, never an icon set imported here, so the phone and web draw one icon per meaning. A meaning that has no name yet goes into packages/theme/src/symbols.ts first (then npm run symbols:write -w packages/theme).`,
     },
   ],
   sizeStep: [
@@ -1016,9 +1001,8 @@ const newTreeMobileRules = {
 
 /**
  * The new tree's phone rules minus the named ones (`"numberProp"`,
- * `"numberConstant"`, `"sizeStep"`, `"iconSet"`), for a grandfathered file
- * or the symbol home. The token
- * rules (`newTreeMobileSyntax`'s first part) are never excused.
+ * `"numberConstant"`, `"sizeStep"`, `"iconSet"`), for a grandfathered file.
+ * The token rules (`newTreeMobileSyntax`'s first part) are never excused.
  *
  * @param {(keyof typeof newTreeMobileRules)[]} except
  */

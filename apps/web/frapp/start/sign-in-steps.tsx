@@ -26,7 +26,7 @@ import { Button } from "../ui/button";
 import { CodeBoxes } from "../ui/code-boxes";
 import { useFailureToast } from "../ui/failure-toast";
 import { Field, TextField } from "../ui/field";
-import { S } from "../ui/symbol";
+import { Symbol } from "@repo/ui/web/symbol";
 import { clearFailure, errorToast, toast } from "../ui/toast";
 import { FieldRelay, Stage, useAround } from "./stage";
 import { leaveForProvider } from "./walk-in";
@@ -233,7 +233,7 @@ function WaysIn({ flow }: { flow: SignInFlow }) {
           </Button>
         ))}
         <Button className="fr:w-full" pending={held} onClick={flow.withEmail}>
-          <S.email aria-hidden="true" />
+          <Symbol name="email" />
           {START_WORDS.email}
         </Button>
       </div>

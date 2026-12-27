@@ -7,7 +7,7 @@ import { tint } from "@/lib/theme";
  * (`control-glyphs.tsx`): a 1.6px stroke on a 24px grid, the silhouette at 16%
  * of the stroke hue (6% white when neutral), and secondary strokes unfilled.
  * One definition, so a glyph can't drift off it while looking like it complies
- * (#3428). The new screens draw `apps/mobile/frapp/ui/symbol.tsx` instead.
+ * (#3428). The new screens draw `@repo/ui`'s `Symbol` instead.
  */
 
 const STROKE_WIDTH = 1.6;

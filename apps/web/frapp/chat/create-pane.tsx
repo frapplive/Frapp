@@ -33,7 +33,7 @@ import { pollFormComposerCard } from "@repo/hooks/composer-form-cards";
 import type { PostFindTime } from "@repo/hooks/use-find-time-form";
 import type { TaskFormChat } from "@repo/hooks/use-task-form";
 import { NewEventPane, type EventFormChat } from "../events/event-form";
-import { S } from "../ui/symbol";
+import { Symbol } from "@repo/ui/web/symbol";
 import { FindTimePane } from "./find-time-pane";
 import { NewTaskPane } from "../tasks/task-form";
 import { TextField } from "../ui/field";
@@ -294,7 +294,7 @@ function PollForm({
                     kept.update(removePollOption(draft, option.key))
                   }
                 >
-                  <S.close aria-hidden="true" />
+                  <Symbol name="close" />
                 </IconButton>
               ) : null}
             </li>

@@ -1,7 +1,7 @@
 import { StyleSheet, Text } from "react-native";
 import { color, size, space, text } from "@repo/theme/phone";
 import { HoverWord } from "./hover-word";
-import { Symbol, type SymbolName } from "./symbol";
+import { Symbol, type SymbolName } from "@repo/ui/phone/symbol";
 
 /**
  * A fact drawn as a symbol, its word on a tap (#7897), web's

@@ -24,7 +24,7 @@ import { ConfirmDialog } from "../tasks/task-dialogs";
 import { duplicateEventPath } from "../tasks/task-paths";
 import { copyText } from "../ui/copy";
 import type { MenuEntry } from "../ui/menu";
-import { S } from "../ui/symbol";
+import { Symbol } from "@repo/ui/web/symbol";
 import { tellAs } from "../ui/toast";
 
 export type { EventMenuEvent } from "@repo/hooks/event-menu-model";
@@ -43,11 +43,11 @@ export function eventFullPagePath(eventId: string): string {
 }
 
 const ICONS: Record<EventMenuKey, ReactNode> = {
-  edit: <S.edit />,
-  duplicate: <S.duplicate />,
-  copyLink: <S.link />,
-  sendInChat: <S.message />,
-  delete: <S.delete />,
+  edit: <Symbol name="edit" />,
+  duplicate: <Symbol name="duplicate" />,
+  copyLink: <Symbol name="link" />,
+  sendInChat: <Symbol name="message" />,
+  delete: <Symbol name="delete" />,
 };
 
 /**

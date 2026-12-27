@@ -13,7 +13,7 @@ import {
 import { askSourceOpening } from "@/lib/ask/source-route";
 import { color, opacity, radius, size, space, text } from "@repo/theme/phone";
 import { Source } from "@repo/ui/phone/turn";
-import { Symbol } from "../ui/symbol";
+import { Symbol } from "@repo/ui/phone/symbol";
 import { touchReach } from "../ui/touch";
 import { askSourceSymbol } from "@repo/hooks/ask-symbols";
 import { usePointWords } from "@repo/hooks/use-point-words";

@@ -2,7 +2,7 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import { unreadJumpLabel } from "@repo/hooks/unread-jump";
 import { UNREAD_JUMP_WORDS } from "@repo/validation";
 import { color, elevation, radius, size, space, text } from "@repo/theme/phone";
-import { Symbol } from "../ui/symbol";
+import { Symbol } from "@repo/ui/phone/symbol";
 
 /**
  * Chat home's pill while an unread channel is scrolled out of view that way

@@ -58,7 +58,7 @@ import { Picker } from "../ui/picker";
 import { Group, Row } from "../ui/row";
 import { LinkButton, SectionHeader } from "../ui/section-header";
 import { StatusSymbol } from "../ui/status-symbol";
-import { S } from "../ui/symbol";
+import { Symbol } from "@repo/ui/web/symbol";
 
 /** Import a folder's words, web only: the phone has no folder picker. */
 const FOLDER_IMPORT_WORDS = {
@@ -324,7 +324,7 @@ export function FolderImportPane({
                 unmet={hold}
                 onClick={() => pickFolder.current?.click()}
               >
-                <S.upFolder aria-hidden="true" />
+                <Symbol name="upFolder" />
                 {W.chooseFolder}
               </Button>
               <Button unmet={hold} onClick={() => pickFiles.current?.click()}>
@@ -716,7 +716,7 @@ function ImportProgress({
                     word={W.tryAgain}
                     onClick={() => run.retry(item.id)}
                   >
-                    <S.retry aria-hidden="true" />
+                    <Symbol name="retry" />
                   </IconButton>
                 }
               />

@@ -38,7 +38,7 @@ import { Group, Row } from "../ui/row";
 import { SectionHeader } from "../ui/section-header";
 import { EmptyLine, ErrorCard } from "../ui/states";
 import { Switch } from "../ui/switch";
-import { S } from "../ui/symbol";
+import { Symbol } from "@repo/ui/web/symbol";
 import { tellAs } from "../ui/toast";
 import { RolePlate } from "./role-plate";
 import {
@@ -142,15 +142,15 @@ function RoleBody({
           <SectionHeader title={ROLE_INCLUSION_COPY.heading} />
           <Group>
             {view.inclusions.map(({ area, symbol, title, label, on, set }) => {
-              const Glyph = S[symbol];
               return (
                 <Row
                   key={area}
                   size="compact"
                   lead={
-                    <Glyph
-                      aria-hidden="true"
-                      className="fr:size-icon-small fr:text-text-faint"
+                    <Symbol
+                      name={symbol}
+                      size="small"
+                      className="fr:text-text-faint"
                     />
                   }
                   title={title}
@@ -274,9 +274,10 @@ function RoleChannels({
               key={row.id}
               size="compact"
               lead={
-                <S.channel
-                  aria-hidden="true"
-                  className="fr:size-icon-small fr:text-text-faint"
+                <Symbol
+                  name="channel"
+                  size="small"
+                  className="fr:text-text-faint"
                 />
               }
               title={row.name}
@@ -294,7 +295,7 @@ function RoleChannels({
                     disabled={!writable || pending.has(row.id)}
                     onClick={() => void channels.remove(row.id)}
                   >
-                    <S.close aria-hidden="true" />
+                    <Symbol name="close" />
                   </IconButton>
                 )
               }
@@ -327,10 +328,7 @@ function ViewAsRow({
       <Row
         size="compact"
         lead={
-          <S.viewAs
-            aria-hidden="true"
-            className="fr:size-icon-small fr:text-text-muted"
-          />
+          <Symbol name="viewAs" size="small" className="fr:text-text-muted" />
         }
         title={title}
         onOpen={() => {

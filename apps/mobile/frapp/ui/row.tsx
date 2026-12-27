@@ -30,7 +30,7 @@ import { LitWords } from "./lit";
 import { type MenuEntry, useThingMenu } from "./menu";
 import { pressTag } from "./press-name";
 import { SkeletonWords } from "./states";
-import { Symbol, type SymbolName } from "./symbol";
+import { Symbol, type SymbolName } from "@repo/ui/phone/symbol";
 
 /** Which group a row sits in: a bare one rounds its own fills. */
 type GroupLookName = "pane" | "bare" | "ground";

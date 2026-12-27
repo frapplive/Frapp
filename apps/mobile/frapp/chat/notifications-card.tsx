@@ -2,7 +2,7 @@ import { StyleSheet, Text, View } from "react-native";
 import { usePushReminder } from "@/lib/notifications/use-push-primer";
 import { color, radius, size, space, text } from "@repo/theme/phone";
 import { Button, IconButton } from "../ui/button";
-import { Symbol } from "../ui/symbol";
+import { Symbol } from "@repo/ui/phone/symbol";
 
 export const NOTIFICATIONS_CARD_WORDS = {
   title: "Notifications are off",

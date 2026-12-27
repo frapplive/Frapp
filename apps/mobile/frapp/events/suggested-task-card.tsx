@@ -35,7 +35,7 @@ import { HoverWord } from "../ui/hover-word";
 import { MoreMenu } from "../ui/menu";
 import { SectionHeader } from "../ui/section-header";
 import { Choice } from "../ui/segments";
-import { Symbol } from "../ui/symbol";
+import { Symbol } from "@repo/ui/phone/symbol";
 import { PressedTask, TaskFace } from "../ui/task-card";
 import { errorToast, toast, toastLine } from "../ui/toast";
 import { ActionItemWhoChip } from "./action-item-who";

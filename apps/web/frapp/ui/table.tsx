@@ -4,8 +4,7 @@ import type { ReactNode } from "react";
 import { cn } from "./cn";
 import { FOCUS_CLASS, REACH_CLASS } from "./focus";
 import { pressAttributes } from "./press-name";
-import { S } from "./symbol";
-
+import { Symbol } from "@repo/ui/web/symbol";
 /**
  * A table of things (Recruitment's List and a council's Recruitment): a real
  * `<table>`, so a screen reader reads each cell with its column's name and
@@ -114,7 +113,7 @@ export function TableHeader({
   onSort?: () => void;
   end?: boolean;
 }) {
-  const Arrow = sort === "asc" ? S.arrowUp : S.arrowDown;
+  const symbol = sort === "asc" ? "arrowUp" : "arrowDown";
   return (
     <th
       scope="col"
@@ -145,9 +144,7 @@ export function TableHeader({
           )}
         >
           {label}
-          {sort ? (
-            <Arrow aria-hidden="true" className="fr:size-icon-small" />
-          ) : null}
+          {sort ? <Symbol name={symbol} size="small" /> : null}
         </button>
       ) : (
         <span className="fr:text-meta fr:whitespace-nowrap fr:text-text-muted">

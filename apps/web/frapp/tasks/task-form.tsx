@@ -67,7 +67,7 @@ import { Switch } from "../ui/switch";
 import { TimeField } from "../ui/time-field";
 import { toast } from "../ui/toast";
 import { useUnsavedGuard } from "../ui/unsaved-guard";
-import { S } from "../ui/symbol";
+import { Symbol } from "@repo/ui/web/symbol";
 import { TaskFace } from "../ui/task-card";
 import { TaskSteps } from "./task-steps";
 
@@ -295,7 +295,7 @@ function TaskFormFrame({
               whose.kind === "face" ? (
                 <TaskFace userId={whose.userId} />
               ) : (
-                <S.people aria-hidden="true" className="fr:size-icon" />
+                <Symbol name="people" size="regular" />
               )
             }
             writing
@@ -490,7 +490,7 @@ function TaskFormFrame({
                   )
                 }
               >
-                <S.close aria-hidden="true" />
+                <Symbol name="close" />
               </IconButton>
             ) : null}
           </>

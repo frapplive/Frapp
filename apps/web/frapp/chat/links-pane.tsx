@@ -15,7 +15,7 @@ import { Pane, paneEdgeClass } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
 import { Group, Row } from "../ui/row";
 import { ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
-import { S } from "../ui/symbol";
+import { Symbol } from "@repo/ui/web/symbol";
 
 /**
  * A channel's Links beside its conversation, from its details (#7590 part
@@ -127,7 +127,7 @@ export function LinksPane({
       {rows.map((row) => (
         <Row
           key={row.key}
-          lead={<S.opens aria-hidden="true" className="fr:size-icon-small" />}
+          lead={<Symbol name="opens" size="small" />}
           emphasis={row.done ? "read" : "normal"}
           title={row.title}
           meta={row.meta}
@@ -141,7 +141,7 @@ export function LinksPane({
                 row.done ? clear.mutate(row.id) : markDone.mutate(row.id)
               }
             >
-              <S.check aria-hidden="true" />
+              <Symbol name="check" />
             </IconButton>
           }
         />

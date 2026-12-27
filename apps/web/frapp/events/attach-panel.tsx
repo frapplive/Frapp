@@ -25,7 +25,7 @@ import { MENU_ITEM_CLASS, MENU_SEPARATOR_CLASS } from "../ui/menu";
 import { pressAttributes } from "../ui/press-name";
 import { scrollWithin } from "../ui/scroll-within";
 import { EmptyLine } from "../ui/states";
-import { S } from "../ui/symbol";
+import { Symbol } from "@repo/ui/web/symbol";
 import { AttachmentLead } from "./attachment-lead";
 import type { EventFile } from "./send-event-file";
 
@@ -72,7 +72,7 @@ export function AttachPanel({
     key: "upload",
     lead: (
       <span className="fr:grid fr:size-face-small fr:place-items-center fr:[&>svg]:size-icon">
-        <S.upload aria-hidden="true" />
+        <Symbol name="upload" />
       </span>
     ),
     title: EVENT_ATTACHMENT_WORDS.uploadFile,

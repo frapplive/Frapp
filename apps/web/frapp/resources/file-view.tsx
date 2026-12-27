@@ -28,7 +28,7 @@ import {
   type PdfPageSize,
 } from "../ui/pdf";
 import { ErrorCard } from "../ui/states";
-import { S } from "../ui/symbol";
+import { Symbol } from "@repo/ui/web/symbol";
 import {
   PDF_PX_PER_POINT,
   canStep,
@@ -186,7 +186,7 @@ function FileControls({
           if (canStep(zoom, fit, -1)) onStep(-1);
         }}
       >
-        <S.minus aria-hidden="true" />
+        <Symbol name="minus" />
       </IconButton>
       <button
         type="button"
@@ -211,7 +211,7 @@ function FileControls({
           if (canStep(zoom, fit, 1)) onStep(1);
         }}
       >
-        <S.plus aria-hidden="true" />
+        <Symbol name="plus" />
       </IconButton>
       <ControlRule />
       <IconButton
@@ -220,7 +220,7 @@ function FileControls({
         aria-pressed={zoom === "fit"}
         onClick={() => onZoom("fit")}
       >
-        <S.wide aria-hidden="true" />
+        <Symbol name="wide" />
       </IconButton>
       <IconButton
         label={wide ? RESOURCES_WORDS.leaveFullWidth : RESOURCES_WORDS.fullWidth}
@@ -228,7 +228,7 @@ function FileControls({
         aria-pressed={wide}
         onClick={() => setWide(!wide)}
       >
-        {wide ? <S.collapsePane aria-hidden="true" /> : <S.expandPane aria-hidden="true" />}
+        {wide ? <Symbol name="collapsePane" /> : <Symbol name="expandPane" />}
       </IconButton>
     </div>
   );

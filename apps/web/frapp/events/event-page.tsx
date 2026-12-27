@@ -63,7 +63,7 @@ import { useMinutesStartButton } from "./minutes-start";
 import { StartNow } from "./start-now";
 import { useMinutesMenu } from "../minutes/minutes-menu";
 import { scrollWithin } from "../ui/scroll-within";
-import { S } from "../ui/symbol";
+import { Symbol } from "@repo/ui/web/symbol";
 import { EventPeople } from "./event-people";
 import { eventFullPagePath, loneEntry, useEventMenu } from "./event-menu";
 import { IconButton } from "../ui/icon-button";
@@ -361,7 +361,7 @@ export function EventPage({
       label={EVENT_PAGE_WORDS.fullPage}
       onClick={() => guard.attempt(() => go.open(eventFullPagePath(eventId)))}
     >
-      <S.expandPane />
+      <Symbol name="expandPane" />
     </IconButton>
   ) : null;
   const capsule = recorderRow ? null : recorder.capsule?.(false);

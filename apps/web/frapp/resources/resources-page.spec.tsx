@@ -410,14 +410,12 @@ describe("Resources' own page", () => {
     // A folder not everyone sees says who does, beside the lock.
     const committees = screen.getByRole("link", { name: /^Committees/ });
     expect(committees).toHaveTextContent("Officers");
-    expect(
-      committees.querySelector("[data-audience='limited']"),
-    ).not.toBeNull();
+    expect(committees.querySelector("[data-symbol=lock]")).not.toBeNull();
     // One everyone can see has the open mark alone, and says so aloud.
     const house = screen.getByRole("link", {
       name: "House, 2 files · Everyone in the chapter",
     });
-    expect(house.querySelector("[data-audience='open']")).not.toBeNull();
+    expect(house.querySelector("[data-symbol=everyone]")).not.toBeNull();
     expect(house).not.toHaveTextContent("Everyone");
   });
 
@@ -545,7 +543,7 @@ describe("inside a folder (R4Folder, R4Inside)", () => {
     expect(path).toHaveTextContent("Resources/Committees");
     const who = screen.getByText("Officers");
     expect(
-      who.parentElement!.querySelector("[data-audience='limited']"),
+      who.parentElement!.querySelector("[data-symbol=lock]"),
     ).not.toBeNull();
     expect(
       screen.getByPlaceholderText("Search in Committees"),

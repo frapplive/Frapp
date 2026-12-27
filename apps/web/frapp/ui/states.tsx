@@ -7,7 +7,7 @@ import { canTryAgain, errorCopy } from "@repo/hooks/error-copy";
 import { ERROR_CARD_WORDS } from "@repo/validation";
 import { Button } from "./button";
 import { cn } from "./cn";
-import { S } from "./symbol";
+import { Symbol } from "@repo/ui/web/symbol";
 
 /**
  * The empty line: one muted line where the rows would be, and at most one
@@ -141,10 +141,7 @@ export function StateCard({
       )}
     >
       {problem ? (
-        <S.problem
-          aria-hidden="true"
-          className="fr:size-icon fr:shrink-0 fr:text-bad"
-        />
+        <Symbol name="problem" size="regular" className="fr:text-bad" />
       ) : null}
       <div className="fr:min-w-0 fr:flex-1">
         <div className="fr:text-body fr:font-medium fr:text-text">{title}</div>

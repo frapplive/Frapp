@@ -28,7 +28,7 @@ import { Button } from "../ui/button";
 import { pressAttributes } from "../ui/press-name";
 import { Group } from "../ui/row";
 import { ErrorCard, Skeleton, SkeletonLine } from "../ui/states";
-import { S } from "../ui/symbol";
+import { Symbol } from "@repo/ui/web/symbol";
 import { errorToast } from "../ui/toast";
 import { Window } from "../ui/window";
 import { Heading } from "./heading";
@@ -225,12 +225,9 @@ function Facts({ token, review }: { token: string; review: CouncilReview }) {
           className="fr:m-0 fr:flex fr:items-center fr:gap-2 fr:text-body"
         >
           {review.status === "approved" ? (
-            <S.done aria-hidden="true" className="fr:size-icon fr:text-ok" />
+            <Symbol name="done" size="regular" className="fr:text-ok" />
           ) : (
-            <S.waiting
-              aria-hidden="true"
-              className="fr:size-icon fr:text-warn"
-            />
+            <Symbol name="waiting" size="regular" className="fr:text-warn" />
           )}
           <span>
             {review.status === "approved" ? WORDS.approved : WORDS.asked}

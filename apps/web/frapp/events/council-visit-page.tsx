@@ -45,7 +45,7 @@ import { RecordBars } from "../ui/record-bars";
 import { Group, Row } from "../ui/row";
 import { LinkButton, SectionHeader } from "../ui/section-header";
 import { EmptyLine, ErrorCard } from "../ui/states";
-import { S } from "../ui/symbol";
+import { Symbol } from "@repo/ui/web/symbol";
 import { tellAs } from "../ui/toast";
 
 type Actions = ReturnType<typeof useCouncilVisitActions>;
@@ -307,7 +307,7 @@ function GoingRow({
               disabled={removing}
               onClick={onRemove}
             >
-              <S.close />
+              <Symbol name="close" />
             </IconButton>
           ) : null}
         </>

@@ -8,7 +8,7 @@ import {
 import { ViewOnly } from "../ui/locked";
 import { Group, RadioGroup, RadioRow, Row } from "../ui/row";
 import { ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
-import { S } from "../ui/symbol";
+import { Symbol } from "@repo/ui/web/symbol";
 
 /**
  * Chapter profile's own parts, shared by its pages: the config read's
@@ -96,7 +96,7 @@ export function Choices<T extends string>({
             current={option.value === value}
             trailing={
               option.value === value ? (
-                <S.check aria-hidden="true" className="fr:size-icon" />
+                <Symbol name="check" size="regular" />
               ) : null
             }
           />
@@ -120,10 +120,5 @@ export function Choices<T extends string>({
 
 /** A row's chevron: it opens a page of its own. */
 export function Opens() {
-  return (
-    <S.open
-      aria-hidden="true"
-      className="fr:size-icon-small fr:text-text-faint"
-    />
-  );
+  return <Symbol name="open" size="small" className="fr:text-text-faint" />;
 }

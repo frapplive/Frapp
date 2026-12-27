@@ -9,11 +9,7 @@ import {
   type ReactNode,
   type RefObject,
 } from "react";
-import {
-  GIF_GLYPH,
-  gifColumns,
-  gifTileHeight,
-} from "@repo/chat-core/gif-layout";
+import { gifColumns, gifTileHeight } from "@repo/chat-core/gif-layout";
 import {
   useAutoplayGifs,
   useGifFavorites,
@@ -31,7 +27,7 @@ import { FOCUS_CLASS } from "../ui/focus";
 import { Popover } from "../ui/popover";
 import { Tabs } from "../ui/segments";
 import { EmptyLine, ErrorCard } from "../ui/states";
-import { S } from "../ui/symbol";
+import { Symbol } from "@repo/ui/web/symbol";
 import { errorToast } from "../ui/toast";
 import { GifStill, useGifHover } from "./gif-image";
 
@@ -98,29 +94,6 @@ export function GifPicker({
         />
       ) : null}
     </Popover>
-  );
-}
-
-/**
- * The board's GIF symbol: the letters in a frame, as no picture says "GIF".
- * Its shape is `@repo/chat-core/gif-layout`'s, which the phone draws too.
- */
-export function GifSymbol({ className }: { className?: string }) {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth={GIF_GLYPH.strokeWidth}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-      className={className}
-    >
-      {GIF_GLYPH.paths.map((d) => (
-        <path key={d} d={d} />
-      ))}
-    </svg>
   );
 }
 
@@ -436,12 +409,10 @@ function StarButton({
         FOCUS_CLASS,
       )}
     >
-      <S.star
-        aria-hidden="true"
-        className={cn(
-          "fr:size-icon-small",
-          starred && "fr:fill-current fr:text-warn",
-        )}
+      <Symbol
+        name={starred ? "starred" : "star"}
+        size="small"
+        className={starred ? "fr:text-warn" : undefined}
       />
     </button>
   );

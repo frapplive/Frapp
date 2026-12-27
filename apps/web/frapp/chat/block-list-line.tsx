@@ -6,7 +6,7 @@ import {
 } from "@repo/chat-core/block-copy";
 import { CONTROL_WORDS, type BlockListStatus } from "@repo/validation";
 import { Button } from "../ui/button";
-import { S } from "../ui/symbol";
+import { Symbol } from "@repo/ui/web/symbol";
 
 /**
  * What the conversation says while it can't confirm the member's block list
@@ -41,10 +41,7 @@ export function BlockListLine({
           data-slot="block-list-line"
           className="fr:flex fr:items-center fr:gap-2.5 fr:border-b fr:border-line fr:px-pane-pad fr:py-1.5 fr:text-meta"
         >
-          <S.problem
-            aria-hidden="true"
-            className="fr:size-icon-small fr:shrink-0 fr:text-warn"
-          />
+          <Symbol name="problem" size="small" className="fr:text-warn" />
           <p className="fr:m-0 fr:min-w-0 fr:flex-1">
             <span className="fr:font-semibold fr:text-text">
               {notice.title}.{" "}

@@ -27,7 +27,7 @@ import { PaneHeader } from "../ui/pane-header";
 import { Group, Row } from "../ui/row";
 import { LinkButton, SectionHeader } from "../ui/section-header";
 import { ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
-import { S } from "../ui/symbol";
+import { Symbol } from "@repo/ui/web/symbol";
 import { tellAs } from "../ui/toast";
 
 const copyLink = (path: string) =>
@@ -73,14 +73,14 @@ export function CouncilFormPage({
             ? [
                 {
                   label: WORDS.stop,
-                  icon: <S.pause />,
+                  icon: <Symbol name="pause" />,
                   onSelect: () => page.setOpen(false),
                 },
               ]
             : []),
           {
             label: WORDS.replace,
-            icon: <S.link />,
+            icon: <Symbol name="link" />,
             danger: true,
             onSelect: () => setReplacing(true),
           },
@@ -207,7 +207,9 @@ function Standing({
     <div className="fr:mb-5 fr:flex fr:flex-col fr:gap-2">
       {standing ? (
         <WarnStrip
-          symbol={stopped ? <S.pause /> : <S.calendar />}
+          symbol={
+            stopped ? <Symbol name="pause" /> : <Symbol name="calendar" />
+          }
           lead={standing}
           action={
             stopped && page.manage ? (
@@ -222,7 +224,9 @@ function Standing({
           }
         />
       ) : null}
-      {leftOff ? <WarnStrip symbol={<S.home />} lead={leftOff} /> : null}
+      {leftOff ? (
+        <WarnStrip symbol={<Symbol name="home" />} lead={leftOff} />
+      ) : null}
     </div>
   );
 }
@@ -248,14 +252,14 @@ function PlaceRow({
   if (path) {
     entries.push({
       label: FORM_CODE_WORDS.copyLink,
-      icon: <S.link />,
+      icon: <Symbol name="link" />,
       onSelect: () => copyLink(path),
     });
   }
   if (onRemove) {
     entries.push({
       label: WORDS.removeCode,
-      icon: <S.delete />,
+      icon: <Symbol name="delete" />,
       danger: true,
       onSelect: onRemove,
     });

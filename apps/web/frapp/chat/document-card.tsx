@@ -6,8 +6,7 @@ import { COMPOSER_CARD_WORDS, documentWebHref } from "@repo/validation";
 import { ChatCard } from "@repo/ui/web/chat-card";
 import { cn } from "../ui/cn";
 import { CardLine, CardLink, CardTitle, CardType } from "../ui/message-card";
-import { S } from "../ui/symbol";
-
+import { Symbol } from "@repo/ui/web/symbol";
 /**
  * A document sent with Send in chat (#8187; the Send in chat design, Paul
  * 2026-12-17, board "The document card"). Each reader asks for its name
@@ -21,7 +20,7 @@ export function DocumentCard({ payload }: { payload: SharedRecordPayload }) {
   const read = useRecordMention({ kind: "document", id: payload.record_id });
   const shown = sharedRecordShown("document", read.data);
   const ok = shown.state === "ok";
-  const Mark = shown.state === "hidden" ? S.lock : S.document;
+  const symbol = shown.state === "hidden" ? "lock" : "document";
   return (
     <ChatCard>
       <div
@@ -30,9 +29,10 @@ export function DocumentCard({ payload }: { payload: SharedRecordPayload }) {
       >
         {/* The mark the waiting card wore (`WaitingCard`), a lock in its
             place for a reader who can't open it. */}
-        <Mark
-          aria-hidden="true"
-          className="fr:mt-0.5 fr:size-icon fr:shrink-0 fr:text-text-muted"
+        <Symbol
+          name={symbol}
+          size="regular"
+          className="fr:mt-0.5 fr:text-text-muted"
         />
         <div className="fr:min-w-0 fr:flex-1">
           {ok ? <CardType>{COMPOSER_CARD_WORDS.document}</CardType> : null}

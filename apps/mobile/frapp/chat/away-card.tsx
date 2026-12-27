@@ -27,7 +27,7 @@ import { LongPress } from "../ui/menu";
 import { pressTag } from "../ui/press-name";
 import { Row } from "../ui/row";
 import { SkeletonLine } from "../ui/states";
-import { Symbol, type SymbolName } from "../ui/symbol";
+import { Symbol, type SymbolName } from "@repo/ui/phone/symbol";
 import { UnreadCount } from "../ui/unread-marks";
 
 const ROW_SYMBOL: Record<AwayRow["kind"], SymbolName> = {

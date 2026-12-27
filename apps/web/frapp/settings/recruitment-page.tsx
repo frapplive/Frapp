@@ -45,7 +45,7 @@ import { StagesView, TagsView } from "./recruitment-lists";
 import { SavedNumberRow } from "./saved-field";
 import { ScrollToSetting } from "./scroll-to-setting";
 import { settingId } from "@repo/hooks/settings-search";
-import { S } from "../ui/symbol";
+import { Symbol } from "@repo/ui/web/symbol";
 
 /**
  * Settings › Chapter › Recruitment (3F9, #7451; R12Chapter): today's
@@ -456,10 +456,7 @@ function ToolRow({
       trailing={
         <>
           {value ? <RowValue>{value}</RowValue> : null}
-          <S.open
-            aria-hidden="true"
-            className="fr:size-icon-small fr:text-text-faint"
-          />
+          <Symbol name="open" size="small" className="fr:text-text-faint" />
         </>
       }
     />

@@ -15,7 +15,7 @@ import {
 } from "@repo/hooks/use-important-messages";
 import { color, elevation, radius, size, space, text } from "@repo/theme/phone";
 import { IconButton } from "../ui/button";
-import { Symbol } from "../ui/symbol";
+import { Symbol } from "@repo/ui/phone/symbol";
 import { useConversationRoom } from "./screen-channel";
 
 /**

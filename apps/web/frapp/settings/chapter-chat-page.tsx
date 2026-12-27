@@ -65,7 +65,7 @@ import { Group, Row } from "../ui/row";
 import { Choice } from "../ui/segments";
 import { SectionHeader } from "../ui/section-header";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
-import { S } from "../ui/symbol";
+import { Symbol } from "@repo/ui/web/symbol";
 import { errorToast, tellAs } from "../ui/toast";
 import {
   FeaturePage,
@@ -192,12 +192,7 @@ function ChatTools({ open }: { open: OpenFeatureView }) {
 }
 
 function Opens() {
-  return (
-    <S.open
-      aria-hidden="true"
-      className="fr:size-icon-small fr:text-text-faint"
-    />
-  );
+  return <Symbol name="open" size="small" className="fr:text-text-faint" />;
 }
 
 function ChannelsRow({ onOpen }: { onOpen: () => void }) {
@@ -512,10 +507,7 @@ function ReportAttachments({
   const words = chatReportCopy.attachments;
   const fileRow = (name: string | null | undefined, bytes?: number | null) => (
     <>
-      <S.attachment
-        aria-hidden="true"
-        className="fr:size-icon-small fr:shrink-0 fr:text-text-faint"
-      />
+      <Symbol name="attachment" size="small" className="fr:text-text-faint" />
       <span className="fr:truncate">{name || words.unnamed}</span>
       {bytes != null ? (
         <span className="fr:shrink-0 fr:text-text-faint">

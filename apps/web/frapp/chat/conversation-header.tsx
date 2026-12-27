@@ -17,7 +17,7 @@ import { Face } from "../ui/face";
 import { IconButton } from "../ui/icon-button";
 import { MoreMenu, type MenuEntry } from "../ui/menu";
 import { PaneHeader } from "../ui/pane-header";
-import { S } from "../ui/symbol";
+import { Symbol } from "@repo/ui/web/symbol";
 import { MeetingHeaderCard } from "./meeting-pane";
 import type { ConversationPanes } from "./use-conversation-panes";
 
@@ -73,7 +73,7 @@ export function ConversationHeader({
                 onClick={back.onBack}
                 className="fr:-ml-2.5"
               >
-                <S.back aria-hidden="true" />
+                <Symbol name="back" />
               </IconButton>
             ) : null}
             {other ? (
@@ -135,7 +135,7 @@ export function ConversationHeader({
             aria-pressed={open === "search"}
             onClick={() => panes.toggle("search")}
           >
-            <S.search aria-hidden="true" />
+            <Symbol name="search" />
           </IconButton>
           {direct ? null : (
             <IconButton
@@ -143,7 +143,7 @@ export function ConversationHeader({
               aria-pressed={open === "pinned"}
               onClick={() => panes.toggle("pinned")}
             >
-              <S.pin aria-hidden="true" />
+              <Symbol name="pin" />
             </IconButton>
           )}
           {!direct ? (
@@ -154,7 +154,7 @@ export function ConversationHeader({
                 open === "members" ? panes.closeMembers() : panes.showMembers()
               }
             >
-              <S.people aria-hidden="true" />
+              <Symbol name="people" />
             </IconButton>
           ) : null}
           <MoreMenu

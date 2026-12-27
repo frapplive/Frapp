@@ -28,16 +28,16 @@ import { paneEscape } from "../ui/pane-escape";
 import { PaneBack, PaneHeader } from "../ui/pane-header";
 import { Group, Row } from "../ui/row";
 import { ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
-import { S, type SymbolIcon } from "../ui/symbol";
+import { Symbol, type SymbolName } from "@repo/ui/web/symbol";
 import { errorToast } from "../ui/toast";
 import { ASK_COLUMN_CLASS } from "./ask-column";
 import { NewThreadButton } from "./ask-thread-pane";
 
 /** The symbol each kind of thing a thread made shows as (R11History). */
-const MADE_ICONS: Record<AskHistoryMade, SymbolIcon> = {
-  event: S.calendar,
-  task: S.done,
-  points: S.star,
+const MADE_ICONS: Record<AskHistoryMade, SymbolName> = {
+  event: "calendar",
+  task: "done",
+  points: "star",
 };
 
 /**
@@ -285,13 +285,13 @@ function ThreadRow({
   const entries: MenuEntry[] = [
     {
       label: ASK_THREADS_COPY.rename,
-      icon: <S.edit aria-hidden="true" />,
+      icon: <Symbol name="edit" />,
       onSelect: onRename,
     },
     "separator",
     {
       label: ASK_THREADS_COPY.delete,
-      icon: <S.delete aria-hidden="true" />,
+      icon: <Symbol name="delete" />,
       onSelect: onDelete,
       danger: true,
     },
@@ -306,10 +306,10 @@ function ThreadRow({
       trailing={
         <>
           {row.made.map((kind) => {
-            const Icon = MADE_ICONS[kind];
+            const icon = MADE_ICONS[kind];
             return (
               <span key={kind} className="fr:flex fr:text-text-muted">
-                <Icon aria-hidden="true" className="fr:size-icon-small" />
+                <Symbol name={icon} size="small" />
                 <span className="fr:sr-only">
                   {ASK_THREADS_COPY.made[kind]}
                 </span>

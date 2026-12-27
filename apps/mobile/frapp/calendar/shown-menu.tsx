@@ -23,7 +23,7 @@ import { Beside, type Box, openBeside } from "../ui/beside";
 import { PickerList, type PickerOption } from "../ui/picker";
 import { pressTag } from "../ui/press-name";
 import { Switch } from "../ui/switch";
-import { Symbol } from "../ui/symbol";
+import { Symbol } from "@repo/ui/phone/symbol";
 import { ShownWord } from "../ui/view-word";
 
 const SCOPES: readonly PickerOption<CalendarScope>[] = [

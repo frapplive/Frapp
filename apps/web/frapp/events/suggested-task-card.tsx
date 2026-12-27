@@ -41,7 +41,7 @@ import { HoverWord } from "../ui/hover-word";
 import { IconButton } from "../ui/icon-button";
 import { MoreMenu, type MenuEntry } from "../ui/menu";
 import { Choice } from "../ui/segments";
-import { S } from "../ui/symbol";
+import { Symbol } from "@repo/ui/web/symbol";
 import { PressedTask, TaskFace } from "../ui/task-card";
 import { ActionItemWhoChip } from "./action-item-who";
 import { NewEventPane } from "./event-form";
@@ -175,7 +175,7 @@ export function SuggestedTaskCard({
                 disabled={!card.previous}
                 onClick={() => card.previous?.()}
               >
-                <S.back aria-hidden="true" />
+                <Symbol name="back" />
               </IconButton>
               <IconButton
                 size="small"
@@ -183,7 +183,7 @@ export function SuggestedTaskCard({
                 disabled={!card.next}
                 onClick={() => card.next?.()}
               >
-                <S.open aria-hidden="true" />
+                <Symbol name="open" />
               </IconButton>
             </span>
           ) : undefined
@@ -224,9 +224,10 @@ function CardBody({
         <WrittenTask
           lead={
             event ? (
-              <S.calendar
-                aria-hidden="true"
-                className="fr:size-icon-large fr:text-paper-ink"
+              <Symbol
+                name="calendar"
+                size="large"
+                className="fr:text-paper-ink"
               />
             ) : (
               <SuggestedWho card={card} />
@@ -329,7 +330,7 @@ function Match({
               ? existingTaskLine(match.task)
               : meetingDayLabel(match.event.start_time)) ?? undefined
           }
-          icon={task ? S.task : S.calendar}
+          icon={task ? "task" : "calendar"}
           href={
             task ? taskPagePath(match.task.id) : eventWebHref(match.event.id)
           }
@@ -411,7 +412,7 @@ function EventPills({ card }: { card: Card }) {
       {/* Who's coming is the form's own to set: its default, said here. */}
       <HoverWord word={KIND.whoComing}>
         <span tabIndex={0} aria-label={`${KIND.whoComing}: ${KIND.everyone}`}>
-          <Chip lead={<S.people aria-hidden="true" className="fr:size-icon" />}>
+          <Chip lead={<Symbol name="people" size="regular" />}>
             {KIND.everyone}
           </Chip>
         </span>
@@ -440,7 +441,7 @@ function CardMenu({
       ? [
           {
             label: COPY.change,
-            icon: <S.edit />,
+            icon: <Symbol name="edit" />,
             onSelect: () =>
               onOpen({
                 kind: "task",
@@ -461,7 +462,7 @@ function CardMenu({
       ? [
           {
             label: COPY.toAgenda,
-            icon: <S.addToAgenda />,
+            icon: <Symbol name="addToAgenda" />,
             onSelect: async () => {
               const outcome = await card.toAgenda();
               if (!outcome.ok) return say(outcome);
@@ -481,7 +482,7 @@ function CardMenu({
       : []),
     {
       label: COPY.dismiss,
-      icon: <S.close />,
+      icon: <Symbol name="close" />,
       onSelect: async () => say(await card.dismiss()),
     },
     ...(can("ai:use", permissions) && !reported.has(id)
@@ -489,7 +490,7 @@ function CardMenu({
           "separator" as const,
           {
             label: AI_REPORT_COPY.action,
-            icon: <S.report />,
+            icon: <Symbol name="report" />,
             onSelect: () => setReporting(true),
           } satisfies MenuEntry,
         ]

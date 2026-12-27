@@ -42,7 +42,7 @@ import { Menu } from "../ui/menu";
 import { LinkButton } from "../ui/section-header";
 import { CardLine, CardTitle, CardType } from "../ui/message-card";
 import { ProgressBar } from "@repo/ui/web/progress";
-import { S } from "../ui/symbol";
+import { Symbol } from "@repo/ui/web/symbol";
 import { exportEntries } from "./export-entries";
 import type { RowKit } from "./row-kit";
 
@@ -179,12 +179,7 @@ export function SignupCard({
                     )}
                   >
                     <EmojiText text={slot.label} />
-                    {action.held ? (
-                      <S.check
-                        aria-hidden="true"
-                        className="fr:size-icon-small fr:shrink-0"
-                      />
-                    ) : null}
+                    {action.held ? <Symbol name="check" size="small" /> : null}
                   </span>
                   <span className="fr:shrink-0 fr:text-text-muted fr:tabular-nums">
                     {signupSlotStatus(slot, tally)}

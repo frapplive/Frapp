@@ -15,7 +15,7 @@ import {
   zipEntryNames,
 } from "@/lib/backwork-zip";
 import { LinkButton } from "../../ui/section-header";
-import { S } from "../../ui/symbol";
+import { Symbol } from "@repo/ui/web/symbol";
 import { errorToast, toast } from "../../ui/toast";
 
 /**
@@ -54,7 +54,7 @@ export function BackworkZip({
       onClick={() => make(rows)}
       className="fr:flex fr:items-center fr:gap-1"
     >
-      <S.archive aria-hidden="true" className="fr:size-icon-small" />
+      <Symbol name="archive" size="small" />
       {BACKWORK_WORDS.zip(count)}
     </LinkButton>
   );

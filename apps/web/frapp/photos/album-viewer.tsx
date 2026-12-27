@@ -8,7 +8,7 @@ import { CopyImageButton } from "../ui/copy-image-button";
 import { IconLink } from "../ui/icon-button";
 import { MediaViewer, type MediaItem } from "../ui/media-viewer";
 import { ErrorCard } from "../ui/states";
-import { S } from "../ui/symbol";
+import { Symbol } from "@repo/ui/web/symbol";
 import { PHOTO_CORNER_CLASS } from "./photo-square";
 
 /** Marks an album's photo tile with its id, so closing can find it. */
@@ -136,7 +136,7 @@ export function AlbumViewer({
           <>
             <CopyImageButton url={photo.url} />
             <IconLink label={PHOTOS_COPY.download} href={photo.url}>
-              <S.download aria-hidden="true" />
+              <Symbol name="download" />
             </IconLink>
           </>
         ) : null
