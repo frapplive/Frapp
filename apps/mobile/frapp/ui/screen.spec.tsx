@@ -17,7 +17,8 @@ vi.mock("react-native-safe-area-context", () => ({
   useSafeAreaInsets: () => INSETS,
 }));
 
-import { type ViewStyle } from "react-native";
+import type { ReactElement } from "react";
+import { Text, type ViewStyle } from "react-native";
 import { dropAllKeptDrafts } from "@repo/hooks/kept-drafts";
 import type { ScreenScroll } from "@/lib/screen-scroll";
 import { color, size, space } from "@repo/theme/phone";
@@ -300,6 +301,42 @@ describe("Screen's foot", () => {
       list().contentContainerStyle as ViewStyle[],
     ) as ViewStyle;
     expect(paddingBottom).toBe(under(size.barRow));
+  });
+});
+
+describe("what a page is answered with (#7674)", () => {
+  const answers = <Text>Yes</Text>;
+  const draw = (screen: ReactElement) =>
+    act(() => {
+      tree = create(screen);
+    });
+  const under = () =>
+    (flatStyle(list().contentContainerStyle as ViewStyle) as ViewStyle)
+      .paddingBottom;
+  /** The room the bar takes from under it. */
+  const room = () => {
+    const foot = tree!.root.findByType("Text" as never).parent!;
+    return (flatStyle(foot.props.style) as ViewStyle).paddingBottom;
+  };
+
+  it("stays in sight under the page, over the bar", () => {
+    draw(<Screen foot={answers}>{null}</Screen>);
+    expect(
+      tree!.root
+        .findByType("ScrollView" as never)
+        .findAllByType("Text" as never),
+    ).toHaveLength(0);
+    expect(under()).toBe(space[4]);
+    expect(room()).toBe(size.floatingBarFoot + size.barRow + space[4]);
+  });
+
+  it("goes down to the screen's foot on a page with no bar", () => {
+    draw(
+      <Screen bar={null} foot={answers}>
+        {null}
+      </Screen>,
+    );
+    expect(room()).toBe(size.floatingBarFoot);
   });
 });
 

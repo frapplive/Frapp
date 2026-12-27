@@ -360,7 +360,7 @@ const isPaperSize = (key) => /^(ticket|task|wall|classCard|fileTile|qrCode)/.tes
 /**
  * The `size` keys the page lists as Layout: the window, its panes, the
  * floating layers' and a row's picker's widths, the photo viewer's side zones,
- * what a stage keeps under its name, and an empty place's picture and words.
+ * and an empty place's picture and words.
  * Every other size is a control's, a row's or a mark's, and stays in Size.
  */
 const LAYOUT_SIZES = new Set([
@@ -404,7 +404,6 @@ const LAYOUT_SIZES = new Set([
   "sidePane",
   "pickerList",
   "viewerSide",
-  "stageFoot",
   "emptyArt",
   "emptyArtPhone",
   "emptyArtRow",

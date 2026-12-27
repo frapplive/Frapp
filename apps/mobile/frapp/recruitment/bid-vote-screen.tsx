@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { StyleSheet, Text } from "react-native";
+import { useEffect, useRef, useState } from "react";
+import { ScrollView, StyleSheet, Text } from "react-native";
 import { useIsFocused } from "expo-router";
 import { useKeepAwake } from "expo-keep-awake";
 import { RUSH_BOARD_WORDS, useCurrentChapter } from "@repo/hooks";
@@ -17,20 +17,28 @@ import { memberViewVocabulary, vocab } from "@repo/org-archetypes";
 import { CONTROL_WORDS } from "@repo/validation";
 import { attachBidVote } from "@/lib/notifications/use-bid-vote-live";
 import { useChapterModules, usePaidWriteHold } from "../chat/chapter-modules";
-import { color, size, text } from "@repo/theme/phone";
+import { color, size, space, text } from "@repo/theme/phone";
+import type { BarAsks } from "../ui/bar-asks";
 import { Button } from "../ui/button";
 import { Dialog } from "../ui/dialog";
+import { AtInset } from "../ui/edge";
 import { Header } from "../ui/header";
 import type { MenuEntry } from "../ui/menu";
-import { Group, Row } from "../ui/row";
+import { Row } from "../ui/row";
+import { useSays } from "../ui/says";
 import { Screen } from "../ui/screen";
 import { Sheet, SheetList } from "../ui/sheet";
-import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
+import { EmptyLine, ErrorCard, Skeleton, SkeletonTicket } from "../ui/states";
 import { Symbol, type SymbolName } from "../ui/symbol";
 import { clearFailure, tellAs } from "../ui/toast";
 import { BidVoteList } from "./bid-vote-list";
 import { BidVoteNamesSheet } from "./bid-vote-names-sheet";
-import { BidVoteStage, bidVoteBarActions } from "./bid-vote-stage";
+import {
+  BidVoteFoot,
+  BidVoteStage,
+  BidVoteTop,
+  bidVoteBarActions,
+} from "./bid-vote-stage";
 
 const FAILURE = "bid-vote-screen: line";
 const tell = tellAs(FAILURE);
@@ -38,15 +46,15 @@ const untell = () => clearFailure(FAILURE);
 
 /**
  * The chapter's vote on bids (#7674, `spec/behavior/rush.md` § Voting on
- * bids), at `/bid-vote?vote=<id>`: one name filling the screen in the room,
- * or every name in a list for a vote that stays open. Whoever may answer or
- * runs votes can open it, from a push, Needs you, or the row at the top of
+ * bids), at `/bid-vote?vote=<id>`: one person at a time, in the room or for a
+ * vote that stays open, then everybody in a list. Whoever may answer or
+ * runs votes can open it, from a push, Needs you, or the card at the top of
  * Recruitment; it needs no way into Recruitment itself. An address with no
  * vote in it (`voteId` is `null`) reads as a vote that is gone.
  *
  * What it draws is `rushBidVoteView`'s, the same as web's page. A runner's
- * actions are here in the phone's places: the bar for what the moment
- * is for, the header's menu for ending it.
+ * actions are here in the phone's places: the bar while voting is open, the
+ * answers' own place once it is over, and the top's menu for ending it.
  */
 export function BidVoteScreen({ voteId }: { voteId: string | null }) {
   const focused = useIsFocused();
@@ -78,11 +86,7 @@ export function BidVoteScreen({ voteId }: { voteId: string | null }) {
           <EmptyLine line={WORDS.unavailable} />
         ) : (
           <Skeleton label={WORDS.title}>
-            <Group>
-              <SkeletonRow />
-              <SkeletonRow width="short" />
-              <SkeletonRow />
-            </Group>
+            <SkeletonTicket next />
           </Skeleton>
         )}
       </Screen>
@@ -127,13 +131,23 @@ function Vote({
 
   const { stage } = view;
   const { answer, ask: take, asked } = page;
-  const bar = bidVoteBarActions(view);
-  const [main, ...options] = bar;
-  // Ending is the menu's, on a list as in the room.
-  const inMenu = [
-    view.headerAction,
-    ...(view.layout === "list" ? view.actions.slice(1) : []),
-  ].filter((action) => action !== null);
+  useSays(
+    stage
+      ? [view.title, stage.name, stage.outcome?.word].filter(Boolean).join(", ")
+      : view.heading.title,
+  );
+  const scrollRef = useRef<ScrollView>(null);
+  const stageKey = stage?.key;
+  // Whoever is up next is read from their name down.
+  useEffect(() => {
+    scrollRef.current?.scrollTo({ y: 0, animated: false });
+  }, [stageKey]);
+  const inBar = bidVoteBarActions(view);
+  const [main, ...options] = inBar;
+  // A list's lesser action is under it: the two are one question's answers.
+  const under = view.layout === "list" ? view.actions.slice(1) : [];
+  // Ending is the menu's.
+  const inMenu = view.headerAction ? [view.headerAction] : [];
   const more: MenuEntry[] = inMenu.map((action) => ({
     label: action.label,
     track: `Bid vote: ${action.key}`,
@@ -142,63 +156,92 @@ function Vote({
     disabled: action.disabled,
     onSelect: () => take(action),
   }));
-  const body =
-    view.layout === "list" ? (
-      <BidVoteList view={view} onAnswer={answer} onNames={setNamesOf} />
-    ) : stage ? (
-      <BidVoteStage
-        key={stage.key}
-        view={view}
-        name={stage}
-        onAnswer={(choice) => answer(stage, choice)}
-        onAction={take}
-        onNames={() => setNamesOf(stage.nameId)}
-      />
-    ) : (
-      <EmptyLine line={WORDS.noNames} />
-    );
+  const bar: BarAsks = {
+    main: main
+      ? {
+          label: main.label,
+          track: `Bid vote: ${main.key}`,
+          unmet: main.why,
+          pending: main.disabled && main.why === null,
+          onPress: () => take(main),
+        }
+      : null,
+    options: options.map((action) => ({
+      label: action.label,
+      symbol: BID_VOTE_SYMBOLS[action.key],
+      track: `Bid vote: ${action.key}`,
+      unmet: action.why,
+      pending: action.disabled && action.why === null,
+      onPress: () => take(action),
+    })),
+  };
 
   return (
     <>
       <Screen
         refreshable
+        scrollRef={scrollRef}
         header={
-          <Header
-            title={view.titleLine}
-            thing={WORDS.title}
-            onTitle={
-              view.layout !== "list" && view.rail
-                ? () => setListing(true)
-                : undefined
-            }
-            titleLabel={WORDS.bidReady}
-            more={more}
-          />
+          stage ? (
+            <BidVoteTop
+              view={view}
+              more={more}
+              onNames={() => setListing(true)}
+            />
+          ) : (
+            <Header
+              title={view.heading.title}
+              line={view.heading.line ?? undefined}
+              thing={WORDS.title}
+              more={more}
+            />
+          )
         }
-        bar={{
-          main: main
-            ? {
-                label: main.label,
-                track: `Bid vote: ${main.key}`,
-                unmet: main.why,
-                pending: main.disabled && main.why === null,
-                onPress: () => take(main),
-              }
-            : null,
-          options: options.map((action) => ({
-            label: action.label,
-            symbol: BID_VOTE_SYMBOLS[action.key],
-            track: `Bid vote: ${action.key}`,
-            unmet: action.why,
-            pending: action.disabled && action.why === null,
-            onPress: () => take(action),
-          })),
-        }}
+        // Voting takes the whole screen, until a runner has something to do.
+        bar={stage && view.running && inBar.length === 0 ? null : bar}
+        foot={
+          stage ? (
+            <BidVoteFoot
+              view={view}
+              name={stage}
+              onAnswer={(choice) => answer(stage, choice)}
+              onAction={take}
+            />
+          ) : null
+        }
       >
-        {body}
+        {stage ? (
+          <BidVoteStage
+            view={view}
+            name={stage}
+            onNames={() => setNamesOf(stage.nameId)}
+          />
+        ) : (
+          <>
+            <BidVoteList
+              names={view.names}
+              onAnswer={answer}
+              onNames={setNamesOf}
+            />
+            {under.length > 0 ? (
+              <AtInset style={styles.under}>
+                {under.map((action) => (
+                  <Button
+                    key={action.key}
+                    label={action.label}
+                    track={`Bid vote: ${action.key}`}
+                    unmet={action.why}
+                    pending={action.disabled && action.why === null}
+                    onPress={() => take(action)}
+                  />
+                ))}
+              </AtInset>
+            ) : null}
+          </>
+        )}
       </Screen>
       <NameList
-        open={listing && view.rail}
+        open={listing && view.steps !== null}
         onClose={() => setListing(false)}
         names={view.names}
         shown={stage?.nameId ?? null}
@@ -254,8 +297,8 @@ function heldBack(view: RushBidVoteView, why: string): RushBidVoteView {
 }
 
 /**
- * Everybody in a vote in the room, from its title: where each name stands,
- * and the way to one that was passed over, as web's list beside the stage.
+ * Everybody in the vote, from its title: where each name stands, and the way
+ * to one passed over or answered already, as web's list beside the stage.
  * It opens with the name on the stage in view.
  */
 function NameList({
@@ -277,7 +320,7 @@ function NameList({
       scrolls={false}
       open={open}
       onClose={onClose}
-      title={WORDS.bidReady}
+      title={WORDS.everybody}
       edge="flush"
     >
       <SheetList opensAt={names.findIndex(({ nameId }) => nameId === shown)}>
@@ -285,12 +328,13 @@ function NameList({
           <Row
             key={name.nameId}
             size="compact"
+            wrap
             lead={<Text style={styles.number}>{name.number}</Text>}
             title={name.name}
-            label={name.rail.spoken}
+            label={name.standing.spoken}
             track="Bid vote: name"
             current={name.nameId === shown}
-            trailing={standing(name.rail)}
+            trailing={standing(name.standing)}
             onOpen={() => onLook(name.nameId)}
           />
         ))}
@@ -300,7 +344,7 @@ function NameList({
 }
 
 /** At the end of a name's row: a check, a dash, or a word ("Voting"). */
-function standing({ mark, word }: RushBidVoteNameView["rail"]) {
+function standing({ mark, word }: RushBidVoteNameView["standing"]) {
   if (mark) {
     return mark === "passed" ? (
       <Symbol name="check" size="small" tint={color.ok} />
@@ -312,6 +356,7 @@ function standing({ mark, word }: RushBidVoteNameView["rail"]) {
 }
 
 const styles = StyleSheet.create({
+  under: { alignItems: "flex-end", paddingTop: space[3] },
   number: {
     ...text("label"),
     color: color.textMuted,

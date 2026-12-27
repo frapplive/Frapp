@@ -83,7 +83,6 @@ import { Choice } from "@/frapp/ui/segments";
 import { ViewSections, ViewWord } from "@/frapp/ui/view-word";
 import { Sheet } from "@/frapp/ui/sheet";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "@/frapp/ui/states";
-import { Stars } from "@/frapp/ui/stars";
 import { StatusSymbol } from "@/frapp/ui/status-symbol";
 import { Switch } from "@/frapp/ui/switch";
 import { dismissToast, errorToast, toast, Toaster } from "@/frapp/ui/toast";
@@ -1065,8 +1064,9 @@ describe("a picker of several (#7674)", () => {
 });
 
 describe("an answer in pills (#7674)", () => {
-  const pills = (onPick = vi.fn()) => (
+  const pills = (onPick = vi.fn(), size: "stage" | "reply" = "reply") => (
     <AnswerPills
+      size={size}
       label="Your vote on Owen Bradley"
       track="Bid vote: answer"
       options={[
@@ -1092,6 +1092,25 @@ describe("an answer in pills (#7674)", () => {
     expect(onPick).toHaveBeenCalledWith("no");
     // An answer given is felt, once.
     expect(Haptics.selectionAsync).toHaveBeenCalledTimes(1);
+  });
+
+  it("fills a screen's width with a vote's, and says which was picked with a check", async () => {
+    const onPick = vi.fn();
+    await draw(pills(onPick, "stage"));
+    for (const label of ["Yes", "No"]) {
+      expect(drawnStyle(pressable(label))).toMatchObject({
+        flexGrow: 1,
+        flexBasis: 0,
+        minHeight: size.barRow,
+      });
+    }
+    expect(drawnSymbols(pressable("Yes")).map(({ name }) => name)).toEqual([
+      "check",
+    ]);
+    expect(drawnSymbols(pressable("No"))).toHaveLength(0);
+    // Pressed again, it goes on with the answer given.
+    act(() => pressable("Yes").props.onPress());
+    expect(onPick).toHaveBeenCalledExactlyOnceWith("yes");
   });
 
   it("records every answer under one name", async () => {
@@ -1141,37 +1160,6 @@ describe("a bar", () => {
     };
     expect(await widths(0.5, 0.25)).toEqual(["50%", "25%"]);
     expect(await widths(0.5, 0)).toEqual(["50%"]);
-  });
-
-  it("marks the point it has to reach, in words over the tick (#7674)", async () => {
-    await draw(
-      <ProgressBar
-        share={0.4}
-        size="thick"
-        mark={{ share: 0.5, label: "24 needed" }}
-      />,
-    );
-    expect(texts()).toContain("24 needed");
-    const [tick] = tree!.root.findAllByProps({ testID: "progress-mark" });
-    expect(flatStyle(tick!.props.style).left).toBe("50%");
-  });
-});
-
-describe("a rating to read (#7674)", () => {
-  it("lights as many stars as it is given, and says the rest in figures", async () => {
-    await draw(
-      <Stars lit={4} average="4.5" count="14 ratings" label="Rated 4.5 of 5" />,
-    );
-    expect(drawnSymbols(tree!.root).map((star) => star.color)).toEqual([
-      ...Array.from({ length: 4 }, () => color.text),
-      color.textOff,
-    ]);
-    expect(texts()).toEqual(["4.5", "14 ratings"]);
-    expect(
-      tree!.root.findAllByProps({
-        accessibilityLabel: "Rated 4.5 of 5, 14 ratings",
-      }).length,
-    ).toBeGreaterThan(0);
   });
 });
 

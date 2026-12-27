@@ -3,7 +3,7 @@ import { look } from "../look/look";
 /** What somebody wrote about a person, on the page itself. */
 export const noteLook = look({
   name: "note",
-  variants: {},
+  variants: { on: ["card"] },
   parts: {
     frame: {
       base: {
@@ -24,7 +24,10 @@ export const noteLook = look({
       },
     },
     name: { base: { text: "body", textWeight: "bold", color: "text" } },
-    day: { base: { text: "label", color: "textMuted" } },
+    day: {
+      base: { text: "label", color: "textMuted" },
+      when: { on: { card: { color: "paper.inkLight" } } },
+    },
     words: { base: { text: "answer", color: "text" } },
     menu: { base: { alignItems: "center", justifyContent: "center" } },
   },

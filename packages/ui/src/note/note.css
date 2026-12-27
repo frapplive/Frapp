@@ -65,6 +65,9 @@
     font-weight: var(--fr-text-label--font-weight);
     color: var(--fr-color-text-muted);
   }
+  .ui-note-day:where(.ui-note-day--on-card) {
+    color: var(--fr-color-paper-ink-light);
+  }
   .ui-note-words {
     position: relative;
     margin: 0;

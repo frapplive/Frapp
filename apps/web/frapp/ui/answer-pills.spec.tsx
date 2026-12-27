@@ -10,9 +10,10 @@ const OPTIONS = [
   { answer: "abstain", label: "Abstain", picked: false },
 ] as const;
 
-function draw(onPick = vi.fn()) {
+function draw(onPick = vi.fn(), size?: "stage") {
   render(
     <AnswerPills
+      size={size}
       label="Your vote on Owen Bradley"
       track="Bid vote answer"
       options={OPTIONS}
@@ -60,5 +61,14 @@ describe("AnswerPills", () => {
     expect(onPick).not.toHaveBeenCalled();
     await user.click(screen.getByRole("button", { name: "Abstain" }));
     expect(onPick.mock.calls).toEqual([["abstain"]]);
+  });
+
+  it("marks the one picked with a check on a page's stage, where pressing it again goes on", async () => {
+    const onPick = draw(vi.fn(), "stage");
+    const [yes, no] = screen.getAllByRole("button");
+    expect(yes!.querySelector("svg")).not.toBeNull();
+    expect(no!.querySelector("svg")).toBeNull();
+    await userEvent.click(yes!);
+    expect(onPick.mock.calls).toEqual([["yes"]]);
   });
 });

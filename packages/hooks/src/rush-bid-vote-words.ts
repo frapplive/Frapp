@@ -29,8 +29,16 @@ const closing = (what: string, short: string | null) =>
 
 export const RUSH_BID_VOTE_WORDS = {
   title: "Bid vote",
-  /** Over the names beside the stage. */
-  bidReady: "Bid ready",
+  /** Everybody in the vote, beside the one shown. */
+  everybody: "In this vote",
+  /** A vote open for a while: who the viewer has yet to answer, and hasn't. */
+  toAnswer: "Still to answer",
+  answered: "Answered",
+  /** Beside those two: settled already, or not the viewer's to answer. */
+  rest: "The rest",
+  /** Once the viewer has answered on everybody. */
+  everyone: "That's everyone",
+  canChange: (until: string) => `You can change an answer until ${until}.`,
   /** A name's place: "3 of 6". */
   place: (at: number, of: number) => `${at} of ${of}`,
   /** Names a member hasn't answered: "3 left". */
@@ -52,22 +60,30 @@ export const RUSH_BID_VOTE_WORDS = {
   /** The three answers as a group, for a screen reader. */
   yourVoteOn: (name: string) => `Your vote on ${name}`,
 
-  classOf: (year: number) => `Class of ${year}`,
-  prospectOf: (owner: string) => `${owner}'s prospect`,
-  yourProspect: "Your prospect",
+  metInPerson: (day: string) => `Met in person ${day}`,
 
+  /** Beside the count: what it had to be. */
   toPass: (percent: number) => `${percent}% to pass`,
   /** Not only who took part: once a name closes, each person's answer shows. */
   seenBy: {
-    nobody: "Anonymous",
-    runner: "Whoever runs it sees each vote",
-    everyone: "Everyone sees each vote",
-  } satisfies Record<RushBidVoteNamesSeenBy, string>,
+    nobody: { yours: "Your vote is anonymous.", all: "Votes are anonymous." },
+    runner: {
+      yours: "Whoever runs it will see your vote.",
+      all: "Whoever runs it will see each vote.",
+    },
+    everyone: {
+      yours: "Everyone will see your vote.",
+      all: "Everyone will see each vote.",
+    },
+  } satisfies Record<RushBidVoteNamesSeenBy, { yours: string; all: string }>,
 
-  quorum: (needed: number) => `Quorum ${needed}`,
+  /** Beside how many have voted: how many must. */
+  needed: (needed: number) => `${needed} needed`,
   haveVoted: (voted: number, of: number) =>
     voted === 1 ? `1 of ${of} has voted` : `${voted} of ${of} have voted`,
   voted: (voted: number, of: number) => `${voted} of ${of} voted`,
+  tooFewOf: (voted: number, needed: number) =>
+    `Too few voted, ${voted} of the ${needed} needed`,
 
   passed: "Passed",
   notPassed: "Not passed",
@@ -83,6 +99,7 @@ export const RUSH_BID_VOTE_WORDS = {
       `${no}\u00a0no`,
       ...(abstained > 0 ? [`${abstained}\u00a0abstained`] : []),
     ].join(", "),
+  hushed: "Only whoever runs votes sees the count.",
   showCount: "Show the count",
   hideCount: "Hide the count",
   whoVoted: "Who voted",
@@ -99,7 +116,7 @@ export const RUSH_BID_VOTE_WORDS = {
   close: "Close voting",
   skip: "Skip",
   open: "Open voting",
-  next: (name: string) => `Next, ${name}`,
+  next: "Next person",
   again: "Vote again",
   end: "End the vote",
   extend: "Keep open another day",
@@ -136,6 +153,7 @@ export const RUSH_BID_VOTE_WORDS = {
 
   failed: {
     load: "Couldn't load the vote",
+    about: "Couldn't load what is known of them",
     answer: "Couldn't save your vote",
     start: "Couldn't start the vote",
     results: "Couldn't save the result",
@@ -163,14 +181,12 @@ export const RUSH_BID_VOTE_START_WORDS = {
   resultOf: (name: string) => `Result for ${name}`,
 } as const;
 
-/** "Until 8:00 PM", "Until 8:00 PM tomorrow", "Until 8:00 PM January 3". */
-export function bidVoteUntilWords(at: Date, now: Date): string {
-  const day = dayInLine(at, now);
-  const time = `Until ${formatScheduleTime(at)}`;
-  return day === "today" ? time : `${time} ${day}`;
+/** "tomorrow at 8:00 PM": when a vote closes, in a sentence. */
+export function bidVoteTimeWords(at: Date, now: Date): string {
+  return `${dayInLine(at, now)} at ${formatScheduleTime(at)}`;
 }
 
 /** "Closes tomorrow at 8:00 PM", as the notice says it. */
 export function bidVoteClosesWords(at: Date, now: Date): string {
-  return `Closes ${dayInLine(at, now)} at ${formatScheduleTime(at)}`;
+  return `Closes ${bidVoteTimeWords(at, now)}`;
 }

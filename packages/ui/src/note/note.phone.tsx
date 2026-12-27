@@ -6,14 +6,14 @@ import type { NoteProps } from "./note.model";
 const ui = phoneLook(noteLook);
 
 /** What somebody wrote about a person. */
-export function Note({ face, name, day, words, writing, menu }: NoteProps) {
+export function Note({ face, name, day, words, writing, on, menu }: NoteProps) {
   return (
     <View {...ui("frame")}>
       {face}
       <View {...ui("main")}>
         <View {...ui("head")}>
           <Text {...ui("name")}>{name}</Text>
-          <Text {...ui("day")}>{day}</Text>
+          <Text {...ui("day", { on })}>{day}</Text>
         </View>
         {writing ? words : <Text {...ui("words")}>{words}</Text>}
       </View>

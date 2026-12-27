@@ -1,13 +1,8 @@
-import {
-  cleanup,
-  render,
-  screen,
-  waitFor,
-  within,
-} from "@testing-library/react";
+import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { RUSH_BOARD_WORDS } from "@repo/hooks";
+import { RUSH_PROSPECT_WORDS } from "@repo/hooks/rush-prospect";
 import {
   RUSH_BID_VOTE_NAME_AT as AT,
   rushBidVoteFixture,
@@ -20,7 +15,11 @@ import {
   type RushBidVoteName,
   type RushBidVotePick,
 } from "@repo/hooks/rush-bid-vote";
-import { RUSH_BID_VOTE_ANSWER_TRACK } from "@repo/hooks/rush-bid-vote-words";
+import type { useRushBidVoteAbout } from "@repo/hooks/rush-bid-vote-about";
+import {
+  RUSH_BID_VOTE_ANSWER_TRACK,
+  RUSH_BID_VOTE_WORDS as WORDS,
+} from "@repo/hooks/rush-bid-vote-words";
 import { openedFrom } from "@/tests/opened-from";
 import { attachBidVote } from "../shell/use-bid-vote-live";
 import { BidVotePage } from "./bid-vote-page";
@@ -56,6 +55,9 @@ const state = vi.hoisted(() => ({
   replace: vi.fn(),
   closeAddress: vi.fn(),
   params: new URLSearchParams("vote=v1"),
+  /** What `useRushBidVoteAbout` reads of whoever is up. */
+  about: {} as ReturnType<typeof useRushBidVoteAbout>,
+  aboutAsked: {} as Parameters<typeof useRushBidVoteAbout>[0],
 }));
 
 vi.mock("next/navigation", () => ({
@@ -93,6 +95,12 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
     avatarFor: () => null,
     avatarTintFor: () => null,
   }),
+}));
+vi.mock("@repo/hooks/rush-bid-vote-about", () => ({
+  useRushBidVoteAbout: (asked: Parameters<typeof useRushBidVoteAbout>[0]) => {
+    state.aboutAsked = asked;
+    return state.about;
+  },
 }));
 vi.mock("@repo/hooks/use-rush-bid-vote", async () => {
   const { useState } = await import("react");
@@ -222,6 +230,15 @@ beforeEach(() => {
     windowForm: "wide",
     width: null,
     params: new URLSearchParams("vote=v1"),
+    about: {
+      notes: [],
+      showAll: null,
+      facts: [],
+      loading: false,
+      loadingNotes: false,
+      failed: null,
+      tryAgain: vi.fn(),
+    },
   });
   for (const fn of [
     state.answer,
@@ -242,11 +259,12 @@ describe("A vote in the room", () => {
     expect(
       screen.getByRole("heading", { level: 2, name: "Owen Bradley" }),
     ).toBeInTheDocument();
-    expect(screen.getByText("67% to pass")).toBeInTheDocument();
-    expect(screen.getByText("Anonymous")).toBeInTheDocument();
-    expect(screen.getByText("1 of 2")).toBeInTheDocument();
+    expect(screen.getByText("Your vote is anonymous.")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(
+      "Bid vote · 1 of 2",
+    );
     expect(screen.getByText("31 of 47 have voted")).toBeInTheDocument();
-    expect(answers("Owen Bradley")).toEqual(["Yes", "No", "Abstain"]);
+    expect(answers("Owen Bradley")).toEqual(["No", "Abstain", "Yes"]);
     for (const control of ["Close voting", "Skip", "End the vote"]) {
       noButton(control);
     }
@@ -267,7 +285,7 @@ describe("A vote in the room", () => {
 
     state.windowForm = "narrow";
     draw(vote);
-    expect(answers("Owen Bradley")).toEqual(["Yes", "No", "Abstain"]);
+    expect(answers("Owen Bradley")).toEqual(["No", "Abstain", "Yes"]);
     expect(button("Close voting")).toBeInTheDocument();
   });
 
@@ -309,8 +327,14 @@ describe("A vote in the room", () => {
     const count = /39 yes, 4 no, 1 abstained/;
     expect(screen.queryByText(count)).toBeNull();
     await press("Show the count");
-    expect(screen.getByText(count)).toBeInTheDocument();
-    await press("Next, Nico Ferrara");
+    // It opens under its button, which stays where it was pressed.
+    expect(
+      button("Hide the count").compareDocumentPosition(
+        screen.getByText(count),
+      ) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(screen.queryByText(WORDS.hushed)).toBeNull();
+    await press("Next person");
     expect(state.run).toHaveBeenCalledWith({ do: "open", nameId: "n2" });
 
     state.vote = inRoom({
@@ -385,7 +409,7 @@ describe("A vote in the room", () => {
       screen.getByRole("heading", { level: 2, name: "Owen Bradley" }),
     ).toBeInTheDocument();
     expect(screen.getByRole("status")).toHaveTextContent("No result");
-    await press("Next, Nico Ferrara");
+    await press("Next person");
     expect(state.run).toHaveBeenCalledWith({ do: "open", nameId: "n2" });
   });
 
@@ -393,7 +417,7 @@ describe("A vote in the room", () => {
     draw(inRoom({ names: [owen(AT.closed), nico(AT.waiting)] }));
     expect(screen.getByRole("status")).toHaveTextContent("Passed");
     noButton("Show the count");
-    noButton(/^Next/);
+    noButton("Next person");
   });
 
   it("draws who gave each answer once every member may see it", async () => {
@@ -410,10 +434,28 @@ describe("A vote in the room", () => {
         ],
       }),
     );
-    expect(screen.getByText("Everyone sees each vote")).toBeInTheDocument();
+    expect(screen.queryByText(WORDS.hushed)).toBeNull();
     expect(screen.getByText("Finn Gallagher")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("tab", { name: "No 0" }));
     expect(screen.getByText("Nobody")).toBeInTheDocument();
+  });
+
+  it("opens the next person's answers on Yes again", async () => {
+    const seen = {
+      ...AT.closed,
+      ...COUNTS,
+      names_seen_by: "everyone",
+      viewer_sees_names: true,
+    } as const;
+    draw(inRoom({ names: [owen(seen), nico(seen)] }));
+    const yes = () => screen.getByRole("tab", { name: /^Yes/ });
+    const other = screen
+      .getAllByRole("button", { name: /, Passed$/ })
+      .find((row) => row.getAttribute("aria-current") !== "true");
+    await userEvent.click(screen.getByRole("tab", { name: "No 0" }));
+    expect(yes()).toHaveAttribute("aria-selected", "false");
+    await userEvent.click(other!);
+    expect(yes()).toHaveAttribute("aria-selected", "true");
   });
 
   it("keeps names only the runner may see behind the lock", async () => {
@@ -467,7 +509,7 @@ describe("A vote in the room", () => {
     expect(screen.getByRole("status")).toHaveTextContent("Not open yet");
   });
 
-  it("says a result's word under the pointer, and as a key reaches its row", async () => {
+  it("says what came of each beside the stage, and rings the one on it", () => {
     draw(
       inRoom({
         names: [
@@ -482,28 +524,25 @@ describe("A vote in the room", () => {
         ],
       }),
     );
-    const list = screen.getByRole("list");
-    const row = (name: string) => within(list).getByRole("button", { name });
-    // Drawn for the eye: each row's own name already says its result.
-    const said = () => screen.queryByRole("tooltip")?.textContent ?? null;
+    const rows = within(screen.getByRole("list")).getAllByRole("button");
+    expect(rows.map((row) => row.textContent)).toEqual([
+      "OBOwen BradleyPassed",
+      "NFNico FerraraNot passed",
+      "KNKai Nakamura",
+    ]);
+    expect(
+      rows.filter((row) => row.getAttribute("aria-current") === "true"),
+    ).toHaveLength(1);
+  });
 
-    row("Owen Bradley, Passed").focus();
-    expect(said()).toBeNull();
-
-    await userEvent.tab({ shift: true });
-    await userEvent.tab();
-    expect(row("Owen Bradley, Passed")).toHaveFocus();
-    await waitFor(() => expect(said()).toBe("Passed"));
-    await userEvent.tab();
-    await waitFor(() => expect(said()).toBe("Not passed"));
-    await userEvent.tab();
-    expect(row("Kai Nakamura, Not open yet")).toHaveFocus();
-    await waitFor(() => expect(said()).toBeNull());
-
-    await userEvent.hover(
-      row("Nico Ferrara, Not passed").querySelector("svg")!.parentElement!,
-    );
-    await waitFor(() => expect(said()).toBe("Not passed"));
+  it("keeps what members wrote off a page the room is looking at", () => {
+    const vote = inRoom({ viewer_runs: true });
+    const { unmount } = draw(vote);
+    expect(state.aboutAsked.hidden).toBe(true);
+    unmount();
+    state.windowForm = "narrow";
+    draw(vote);
+    expect(state.aboutAsked.hidden).toBe(false);
   });
 
   it("keeps the name on the stage in view in the list beside it", async () => {
@@ -552,6 +591,31 @@ describe("A vote in the room", () => {
     ).toBeInTheDocument();
   });
 
+  it.each([
+    ["one column", 390],
+    ["two", 1200],
+  ])("reads the next person from their name down, in %s", (_, width) => {
+    state.windowForm = "rail";
+    state.width = width;
+    const { rerender } = draw(forADay({ names: [owen(), nico()] }));
+    const scrollers = () => {
+      const found: HTMLElement[] = [];
+      let node = document.querySelector("h2")!.parentElement;
+      for (; node; node = node.parentElement) {
+        if (node.className.includes("overflow-y-auto")) found.push(node);
+      }
+      return found;
+    };
+    expect(scrollers()).not.toHaveLength(0);
+    for (const box of scrollers()) box.scrollTop = 300;
+    state.vote = forADay({ names: [owen({ viewer_answer: "yes" }), nico()] });
+    rerender(<BidVotePage voteId="v1" />);
+    expect(
+      screen.getByRole("heading", { level: 2, name: "Nico Ferrara" }),
+    ).toBeInTheDocument();
+    expect(scrollers().map((box) => box.scrollTop)).toEqual([0]);
+  });
+
   it("joins the vote's live count with the app's own adapter", () => {
     draw(inRoom());
     expect(state.attach).toBe(attachBidVote);
@@ -597,23 +661,11 @@ describe("A vote in the room", () => {
     }
   });
 
-  it("puts the names under the stage, then the header's action behind its menu, as it narrows", async () => {
-    const vote = inRoom({ viewer_runs: true });
-    const follows = () =>
-      Boolean(
-        screen
-          .getByRole("heading", { level: 2, name: "Owen Bradley" })
-          .compareDocumentPosition(screen.getByRole("list")) &
-        Node.DOCUMENT_POSITION_FOLLOWING,
-      );
-    const { rerender } = draw(vote);
-    expect(follows()).toBe(false);
-
+  it("puts the header's action behind its menu as it narrows, and keeps the names", async () => {
     state.windowForm = "rail";
     state.width = 390;
-    rerender(<BidVotePage voteId="v1" />);
-    expect(follows()).toBe(true);
-    // The rules leave the header, whose title says the place.
+    draw(inRoom({ viewer_runs: true }));
+    expect(screen.getAllByRole("listitem")).toHaveLength(2);
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(
       "Bid vote · 1 of 2",
     );
@@ -629,17 +681,45 @@ describe("A vote in the room", () => {
 });
 
 describe("A vote that stays open", () => {
-  it("is a list, with the answers on each name and what is left in the title", async () => {
+  const answered = (over: Partial<RushBidVote> = {}) =>
+    forADay({
+      names: [owen({ viewer_answer: "yes" }), nico({ viewer_answer: "no" })],
+      ...over,
+    });
+
+  it("asks about whoever is left, one at a time, with the others beside them", async () => {
     draw(forADay({ names: [owen({ viewer_answer: "yes" }), nico()] }));
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(
       "Bid vote · 1 left",
     );
-    expect(screen.getByText(/^Until /)).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { level: 2, name: "Nico Ferrara" }),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/Closes .*Your vote is/)).toBeInTheDocument();
+    expect(answers("Nico Ferrara")).toEqual(["No", "Abstain", "Yes"]);
+    await press("Abstain");
+    expect(state.answer).toHaveBeenCalledWith(
+      expect.objectContaining({ nameId: "n2" }),
+      "abstain",
+    );
+    noButton("Close voting");
+
+    // Somebody answered already is one press away, with their answer.
+    await press("Owen Bradley, Yes");
+    expect(button("Yes")).toHaveAttribute("aria-pressed", "true");
+  });
+
+  it("lists everybody once each is answered, where any can be changed", async () => {
+    draw(answered());
+    expect(
+      screen.getByRole("heading", { level: 2, name: "That's everyone" }),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/^You can change an answer until /)).toBeVisible();
     expect(
       screen
         .getAllByRole("button", { pressed: true })
         .map((pill) => pill.textContent),
-    ).toEqual(["Yes"]);
+    ).toEqual(["Yes", "No"]);
     await userEvent.click(
       within(
         screen.getByRole("group", { name: "Your vote on Nico Ferrara" }),
@@ -649,19 +729,25 @@ describe("A vote that stays open", () => {
       expect.objectContaining({ nameId: "n2" }),
       "abstain",
     );
-    noButton("Close voting");
   });
 
   it("leaves Abstain out where members can't", () => {
-    draw(forADay({ names: [owen({ can_abstain: false }), nico()] }));
-    expect(answers("Owen Bradley")).toEqual(["Yes", "No"]);
-    expect(answers("Nico Ferrara")).toEqual(["Yes", "No", "Abstain"]);
+    draw(
+      answered({
+        names: [
+          owen({ can_abstain: false, viewer_answer: "yes" }),
+          nico({ viewer_answer: "no" }),
+        ],
+      }),
+    );
+    expect(answers("Owen Bradley")).toEqual(["No", "Yes"]);
+    expect(answers("Nico Ferrara")).toEqual(["No", "Abstain", "Yes"]);
   });
 
   it("closes from the header, asking first", async () => {
     draw(forADay({ viewer_runs: true }));
     // Each member's own page, so a runner answers here at any width.
-    expect(answers("Owen Bradley")).toEqual(["Yes", "No", "Abstain"]);
+    expect(answers("Owen Bradley")).toEqual(["No", "Abstain", "Yes"]);
     await press("Close voting");
     const dialog = screen.getByRole("dialog", { name: "Close voting?" });
     expect(dialog).toHaveTextContent("Voting closes on 2 names now.");
@@ -682,7 +768,7 @@ describe("A vote that stays open", () => {
       }),
     );
     const [owens] = screen.getAllByRole("listitem");
-    expect(owens).toHaveTextContent(/12 of 47 voted.*Too few voted/);
+    expect(owens).toHaveTextContent("Too few voted, 12 of the 24 needed");
     await press("Keep open another day");
     expect(state.run).toHaveBeenCalledWith({ do: "extend", voteId: "v1" });
     await press("End without a result");
@@ -692,18 +778,21 @@ describe("A vote that stays open", () => {
   });
 
   it("tells whoever runs it how many have voted on each name", () => {
-    const names = [owen({ voted: 31 }), nico({ voted: 12 })];
-    const { unmount } = draw(forADay({ viewer_runs: true, names }));
+    const names = [
+      owen({ voted: 31, viewer_answer: "yes" }),
+      nico({ voted: 12, viewer_answer: "no" }),
+    ];
+    const { unmount } = draw(answered({ viewer_runs: true, names }));
     const row = (name: string) =>
       screen
         .getAllByRole("listitem")
         .find((item) => item.textContent?.includes(name));
     expect(row("Owen Bradley")).toHaveTextContent("31 of 47 voted");
     expect(row("Nico Ferrara")).toHaveTextContent("12 of 47 voted");
-    expect(answers("Owen Bradley")).toEqual(["Yes", "No", "Abstain"]);
+    expect(answers("Owen Bradley")).toEqual(["No", "Abstain", "Yes"]);
     unmount();
 
-    draw(forADay({ names }));
+    draw(answered({ names }));
     expect(screen.queryByText(/of 47 voted/)).toBeNull();
   });
 
@@ -720,8 +809,8 @@ describe("A vote that stays open", () => {
     expect(
       screen.getByRole("heading", { level: 2, name: "Owen Bradley" }),
     ).toBeInTheDocument();
-    expect(screen.getByText(/^Until /)).toBeInTheDocument();
-    expect(answers("Owen Bradley")).toEqual(["Yes", "No", "Abstain"]);
+    expect(screen.getByText(/Closes .*anonymous/)).toBeInTheDocument();
+    expect(answers("Owen Bradley")).toEqual(["No", "Abstain", "Yes"]);
   });
 });
 
@@ -751,7 +840,7 @@ describe("A vote that is over", () => {
     draw(over(true));
     expect(screen.queryByText(/39 yes/)).toBeNull();
     await press("Show the count");
-    expect(screen.getAllByText("39 yes, 4 no, 1 abstained")).toHaveLength(2);
+    expect(screen.getAllByText(/39 yes, 4 no, 1 abstained/)).toHaveLength(2);
   });
 
   it("opens who voted from a name's row", async () => {
@@ -782,7 +871,16 @@ describe("A vote that is over", () => {
 describe("What is recorded of an answer", () => {
   it.each([
     ["the stage", (name: RushBidVoteName) => inRoom({ names: [name] })],
-    ["the list", (name: RushBidVoteName) => forADay({ names: [name, nico()] })],
+    [
+      "the list",
+      ({ viewer_answer, ...name }: RushBidVoteName) =>
+        forADay({
+          names: [
+            { ...name, viewer_answer: viewer_answer ?? "yes" },
+            nico({ viewer_answer: "no" }),
+          ],
+        }),
+    ],
   ])("is one name on %s, whatever is picked", (_where, vote) => {
     const all = new Set<string>();
     for (const viewer_answer of [null, "yes", "no", "abstain"] as const) {
@@ -847,5 +945,55 @@ describe("The way back", () => {
     draw(inRoom());
     await userEvent.click(back());
     expect(state.replace).toHaveBeenCalledWith("/chat?channel=c1");
+  });
+});
+
+describe("What the chapter knows of whoever is up", () => {
+  const said = (id: string) => ({
+    id,
+    name: "Cole Hartman",
+    src: null,
+    tint: { fill: "transparent", text: "inherit" },
+    day: "November 1",
+    words: `Note ${id}`,
+  });
+
+  it("shows what members say and how lately anyone was in touch", async () => {
+    const show = vi.fn();
+    state.about = {
+      ...state.about,
+      notes: [said("a"), said("b")],
+      showAll: { label: "Show all 5", show },
+      facts: [{ key: "last", words: "Last contact November 1" }],
+    };
+    draw(forADay());
+    for (const words of ["Note a", "Note b", "Last contact November 1"]) {
+      expect(screen.getByText(words)).toBeInTheDocument();
+    }
+    expect(state.aboutAsked.name?.candidateId).toBe("p1");
+    expect(state.aboutAsked.upNext?.candidateId).toBe("p2");
+    await press("Show all 5");
+    expect(show).toHaveBeenCalledTimes(1);
+  });
+
+  it("holds the answers until the card has its height", () => {
+    state.about = { ...state.about, loading: true, loadingNotes: true };
+    const { rerender } = draw(forADay());
+    expect(
+      screen.getByLabelText(RUSH_PROSPECT_WORDS.loadingNotes),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("group", { name: /^Your vote/ })).toBeNull();
+    state.about = { ...state.about, loading: false, loadingNotes: false };
+    rerender(<BidVotePage voteId="v1" />);
+    expect(answers("Owen Bradley")).toHaveLength(3);
+  });
+
+  it("says what couldn't be read, and still takes an answer", async () => {
+    state.about = { ...state.about, failed: WORDS.failed.about };
+    draw(forADay());
+    expect(screen.getByText(WORDS.failed.about)).toBeInTheDocument();
+    await press("Try again");
+    expect(state.about.tryAgain).toHaveBeenCalledTimes(1);
+    expect(answers("Owen Bradley")).toHaveLength(3);
   });
 });

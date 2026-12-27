@@ -72,41 +72,39 @@ describe("a vote in the room, while a name is open", () => {
     const view = see(room(names));
     expect(view).toMatchObject({
       layout: "stage",
-      rail: true,
-      place: "2 of 3",
-      left: null,
+      steps: { at: 2, of: 3 },
+      title: "Bid vote, 2 of 3",
       titleLine: "Bid vote · 2 of 3",
+      onWall: false,
+      rules: "Your vote is anonymous.",
       headerAction: null,
       actions: [],
       stage: {
         name: "Oscar Lindgren",
         phase: "voting",
         outcome: null,
-        count: null,
+        split: null,
         turnout: {
           line: "31 of 47 have voted",
-          quorum: "Quorum 24",
+          needed: "24 needed",
           fill: 31 / 47,
           mark: 24 / 47,
-          tone: "accent",
+          short: false,
         },
       },
     });
     expect(view.stage?.pills).toEqual([
-      { answer: "yes", label: "Yes", picked: false },
       { answer: "no", label: "No", picked: false },
       { answer: "abstain", label: "Abstain", picked: false },
+      { answer: "yes", label: "Yes", picked: false },
     ]);
-    expect(view.chips).toEqual({
-      pass: { label: "67% to pass", symbol: null },
-      seenBy: { label: "Anonymous", symbol: "lock" },
-      until: null,
-    });
+    // In the room everybody is listed, whoever is on the stage among them.
+    expect(view.groups).toEqual([{ title: "In this vote", names: view.names }]);
   });
 
   it("marks the list beside the stage: settled, open, still to come", () => {
-    expect(see(room(names)).names.map((name) => name.rail)).toEqual([
-      { mark: "passed", word: null, spoken: "Owen Bradley, Passed" },
+    expect(see(room(names)).names.map((name) => name.standing)).toEqual([
+      { mark: "passed", word: "Passed", spoken: "Owen Bradley, Passed" },
       { mark: null, word: "Voting", spoken: "Oscar Lindgren, Voting" },
       { mark: null, word: null, spoken: "Kai Nakamura, Not open yet" },
     ]);
@@ -117,7 +115,7 @@ describe("a vote in the room, while a name is open", () => {
     ["ended", "No result"],
   ] as const)("says what a name that was %s came to", (status, word) => {
     const passedOver = { status, viewer_can_answer: false };
-    expect(see(room(namesOf(passedOver, {}))).names[0]?.rail).toEqual({
+    expect(see(room(namesOf(passedOver, {}))).names[0]?.standing).toEqual({
       mark: null,
       word,
       spoken: `Owen Bradley, ${word}`,
@@ -175,12 +173,31 @@ describe("a vote in the room, while a name is open", () => {
     const vote = room(names, RUNS);
     expect(see(vote).stage?.pills).toHaveLength(3);
     expect(see(vote, { bigScreen: true }).stage?.pills).toBeNull();
+    expect(see(vote, { bigScreen: true })).toMatchObject({
+      onWall: true,
+      rules: "Votes are anonymous.",
+    });
     expect(see(vote, { bigScreen: true }).actions).toHaveLength(2);
     // Anybody else's screen is their own, and so is a day vote's page.
     expect(see(room(names), { bigScreen: true }).stage?.pills).toHaveLength(3);
-    expect(
-      see(day(namesOf({}, {}), RUNS), { bigScreen: true }).names[0]?.pills,
-    ).toHaveLength(3);
+    expect(see(day(namesOf({}, {}), RUNS), { bigScreen: true })).toMatchObject({
+      onWall: false,
+      stage: { pills: { length: 3 } },
+    });
+  });
+
+  it("keeps what only the runner reads off a big screen, once it has ended too", () => {
+    const rated = { ...AT.closed, rating_average: 4.5, rating_count: 14 };
+    const one = (over: Partial<RushBidVote>) =>
+      see(room(namesOf(rated), { ...RUNS, ...over }), { bigScreen: true });
+    for (const view of [one({}), one({ status: "ended" })]) {
+      expect(view).toMatchObject({ onWall: true, stage: { rating: null } });
+    }
+  });
+
+  it("reads ahead whoever the room goes to next", () => {
+    expect(see(room(names)).upNext?.nameId).toBe("n3");
+    expect(see(room(namesOf(AT.closed, {}))).upNext).toBeNull();
   });
 
   it("draws someone who neither votes nor runs it nothing to press", () => {
@@ -195,8 +212,8 @@ describe("a vote in the room, while a name is open", () => {
       room(namesOf({ viewer_answer: "no", can_abstain: false }, AT.waiting)),
     );
     expect(view.stage?.pills).toEqual([
-      { answer: "yes", label: "Yes", picked: false },
       { answer: "no", label: "No", picked: true },
+      { answer: "yes", label: "Yes", picked: false },
     ]);
   });
 
@@ -228,16 +245,15 @@ describe("a vote in the room, while a name is open", () => {
   });
 
   it("says who is looking when the names may be seen", () => {
-    const seenBy = (names_seen_by: RushBidVoteName["names_seen_by"]) =>
-      see(room(namesOf({ names_seen_by }))).chips.seenBy;
-    expect(seenBy("runner")).toEqual({
-      label: "Whoever runs it sees each vote",
-      symbol: "people",
-    });
-    expect(seenBy("everyone")).toEqual({
-      label: "Everyone sees each vote",
-      symbol: "people",
-    });
+    const rules = (
+      names_seen_by: RushBidVoteName["names_seen_by"],
+      votes = {},
+    ) => see(room(namesOf({ names_seen_by, ...votes }))).rules;
+    expect(rules("runner")).toMatch(/^Whoever runs it will see your vote\./);
+    expect(rules("everyone")).toMatch(/^Everyone will see your vote\./);
+    expect(rules("everyone", NO_BALLOT)).toMatch(
+      /^Everyone will see each vote\./,
+    );
   });
 });
 
@@ -259,16 +275,23 @@ describe("a vote in the room, between names", () => {
     const view = see(room(settled, RUNS));
     expect(view.stage).toMatchObject({
       name: "Owen Bradley",
-      outcome: "Passed",
+      outcome: { word: "Passed", went: "passed" },
       turnout: null,
       pills: null,
-      count: { line: "39\u00a0yes, 4\u00a0no, 1\u00a0abstained" },
+      split: {
+        yes: 39,
+        no: 4,
+        abstain: 1,
+        line: "39\u00a0yes, 4\u00a0no, 1\u00a0abstained",
+        toPass: "67% to pass",
+      },
       hushed: true,
     });
+    expect(view.rules).toBe("Only whoever runs votes sees the count.");
     expect(view.actions).toMatchObject([
       {
         key: "next",
-        label: "Next, Oscar Lindgren",
+        label: "Next person",
         step: { do: "open", nameId: "n2" },
         disabled: false,
       },
@@ -301,8 +324,8 @@ describe("a vote in the room, between names", () => {
     );
     expect(view.stage).toMatchObject({
       name: "Oscar Lindgren",
-      outcome: "Not passed",
-      rail: { mark: "notPassed", word: null },
+      outcome: { word: "Not passed", went: "failed" },
+      standing: { mark: "notPassed", word: "Not passed" },
     });
     expect(view.headerAction).toBeNull();
     expect(labels(view.actions)).toEqual(["End the vote", "Vote again"]);
@@ -333,10 +356,11 @@ describe("a vote in the room, between names", () => {
       room(namesOf({ ...AT.closed, closed_at: closedAt(10) }, AT.waiting)),
     );
     expect(view.stage).toMatchObject({
-      outcome: "Passed",
-      count: null,
+      outcome: { word: "Passed" },
+      split: null,
       opensNames: false,
     });
+    expect(view.rules).toBeNull();
     expect(view.actions).toEqual([]);
   });
 
@@ -358,7 +382,7 @@ describe("a vote in the room, between names", () => {
     expect(seen("runner")).toMatchObject({
       opensNames: true,
       hushed: true,
-      count: { line: "39\u00a0yes, 4\u00a0no" },
+      split: { line: "39\u00a0yes, 4\u00a0no" },
     });
     expect(seen("everyone")).toMatchObject({ opensNames: true, hushed: false });
   });
@@ -367,10 +391,10 @@ describe("a vote in the room, between names", () => {
     const view = see(room(namesOf(AT.waiting, AT.waiting), RUNS));
     expect(view.stage).toMatchObject({
       name: "Owen Bradley",
-      outcome: "Not open yet",
+      outcome: { word: "Not open yet", went: null },
       turnout: null,
     });
-    expect(view.chips).toEqual({ pass: null, seenBy: null, until: null });
+    expect(view.rules).toBeNull();
     expect(labels(view.actions)).toEqual(["Open voting"]);
     expect(view.headerAction?.confirm?.body).toBe(
       "2 names end without a result. This can't be undone.",
@@ -391,12 +415,12 @@ describe("a name that ends without a result while it is open", () => {
     const view = see(vote, { opened: seen });
     expect(view.stage).toMatchObject({
       name: "Oscar Lindgren",
-      outcome: "No result",
+      outcome: { word: "No result" },
       turnout: null,
       pills: null,
     });
-    expect(view.place).toBe("2 of 3");
-    expect(labels(view.actions)).toEqual(["Next, Kai Nakamura"]);
+    expect(view.steps).toEqual({ at: 2, of: 3 });
+    expect(labels(view.actions)).toEqual(["Next person"]);
     expect(labels([view.headerAction!])).toEqual(["End the vote"]);
     // Someone who opens the page after it ended sees the last result.
     expect(see(vote).stage?.name).toBe("Owen Bradley");
@@ -408,7 +432,7 @@ describe("a name that ends without a result while it is open", () => {
     });
     expect(view.stage).toMatchObject({
       name: "Owen Bradley",
-      outcome: "No result",
+      outcome: { word: "No result" },
     });
   });
 
@@ -438,7 +462,7 @@ describe("a name that ends without a result while it is open", () => {
     });
     expect(view.stage).toMatchObject({
       name: "Oscar Lindgren",
-      outcome: "Skipped",
+      outcome: { word: "Skipped" },
     });
     expect(view.headerAction).toBeNull();
     expect(labels(view.actions)).toEqual(["Open voting", "End the vote"]);
@@ -463,8 +487,8 @@ describe("looking at another name", () => {
     const look = (nameId: string) =>
       see(vote, { pick: pickBidVoteName(vote, nameId) });
     expect(look("n3").stage?.name).toBe("Kai Nakamura");
-    expect(look("n3").stage?.outcome).toBe("Not open yet");
-    expect(look("n3").place).toBe("3 of 4");
+    expect(look("n3").stage?.outcome?.word).toBe("Not open yet");
+    expect(look("n3").steps).toEqual({ at: 3, of: 4 });
     expect(look("n3").actions).toMatchObject([
       {
         key: "open",
@@ -520,48 +544,108 @@ describe("a vote over a day", () => {
     { voted: 0, ...NO_BALLOT },
   );
 
-  it("lists every name for a voter, with what is left and when it closes", () => {
+  it("takes a voter through whoever waits on them, one at a time", () => {
     const view = see(day(names));
     expect(view).toMatchObject({
-      layout: "list",
-      rail: false,
-      stage: null,
-      place: null,
-      left: "1 left",
+      layout: "stage",
+      stage: { name: "Oscar Lindgren", turnout: null, line: null },
+      steps: { at: 2, of: 3 },
+      title: "Bid vote, 2 of 3",
       titleLine: "Bid vote · 1 left",
+      rules:
+        "12 of 47 have voted. Closes tomorrow at\u00a08:00\u00a0PM. Your vote is anonymous.",
+      upNext: null,
       headerAction: null,
       actions: [],
     });
-    expect(view.chips).toEqual({
-      pass: { label: "67% to pass", symbol: null },
-      seenBy: { label: "Anonymous", symbol: "lock" },
-      until: { label: "Until 8:00 PM tomorrow", symbol: "clock" },
-    });
-    expect(view.names[0]).toMatchObject({ line: null, turnout: {} });
-    expect(view.names[0]?.pills?.[0]?.picked).toBe(true);
-    // No answers to press, so the row says how far it is.
-    expect(view.names[2]).toMatchObject({
-      pills: null,
-      line: "0 of 47 voted",
-    });
+    expect(view.stage?.pills).toHaveLength(3);
+    // Nobody else waits, and the third has no answer to give.
+    expect(
+      view.groups.map(({ title, names: people }) => [
+        title,
+        ...people.map((name) => name.standing.word),
+      ]),
+    ).toEqual([
+      ["Answered", "Yes"],
+      ["The rest", null],
+    ]);
   });
 
-  it("gives the runner how many have voted on each row, beside their answers", () => {
-    const view = see(day(names, RUNS));
+  it("keeps whoever is settled in the list beside the one shown", () => {
+    // Kept open another day: only who fell short is open again.
+    const view = see(day(namesOf({}, AT.closed, {})));
+    expect(
+      view.groups.map(({ title, names: people }) => [
+        title,
+        ...people.map((name) => name.name),
+      ]),
+    ).toEqual([
+      ["Still to answer", "Kai Nakamura"],
+      ["The rest", "Oscar Lindgren"],
+    ]);
+  });
+
+  it("lists who is still to answer beside the one shown, and reads ahead", () => {
+    const rated = { rating_average: 4.2, rating_count: 6 };
+    const view = see(day(namesOf({}, rated, {})));
+    expect(view.stage?.name).toBe("Owen Bradley");
+    expect(view.upNext?.name).toBe("Oscar Lindgren");
+    expect(view.titleLine).toBe("Bid vote · 3 left");
+    expect(view.groups.map((group) => group.title)).toEqual([
+      "Still to answer",
+    ]);
+    expect(view.groups[0]?.names.map((name) => name.line)).toEqual([
+      "4.2 from 6 ratings",
+      null,
+    ]);
+  });
+
+  it("keeps up somebody looked at again, with their answer to change", () => {
+    const vote = day(names);
+    const view = see(vote, { pick: pickBidVoteName(vote, "n1") });
+    expect(view.stage).toMatchObject({ name: "Owen Bradley", answer: "Yes" });
+    expect(view.titleLine).toBe("Bid vote · 1 left");
+  });
+
+  it("lists everybody once each is answered, until when it can change", () => {
+    const vote = day(
+      namesOf({ viewer_answer: "yes" }, { viewer_answer: "abstain" }),
+    );
+    const view = see(vote);
+    expect(view).toMatchObject({
+      layout: "list",
+      stage: null,
+      steps: null,
+      groups: [],
+      titleLine: "Bid vote",
+      heading: {
+        title: "That's everyone",
+        line: "You can change an answer until tomorrow at 8:00 PM.",
+      },
+    });
+    expect(view.names.map((name) => name.answer)).toEqual(["Yes", "Abstain"]);
+    // Answering the last one shows it for a moment, still on the stage.
+    expect(see(vote, { pick: pickBidVoteName(vote, "n2") }).stage?.name).toBe(
+      "Oscar Lindgren",
+    );
+  });
+
+  it("lists everybody for whoever has no answer to give, with how far each is", () => {
+    const view = see(
+      day(
+        names.map((name) => ({ ...name, ...NO_BALLOT })),
+        RUNS,
+      ),
+    );
     expect(view.names.map((name) => name.line)).toEqual([
       "31 of 47 voted",
       "12 of 47 voted",
       "0 of 47 voted",
     ]);
-    expect(view.names[0]?.pills).toHaveLength(3);
-  });
-
-  it("says nothing is left once every name is answered", () => {
-    const view = see(
-      day(namesOf({ viewer_answer: "yes" }, { viewer_answer: "abstain" })),
-    );
-    expect(view.left).toBeNull();
-    expect(view.titleLine).toBe("Bid vote");
+    expect(view.heading).toEqual({
+      title: "Bid vote",
+      line: "Closes tomorrow at\u00a08:00\u00a0PM. Votes are anonymous.",
+    });
   });
 
   it("lets a runner close it, asked once", () => {
@@ -603,10 +687,11 @@ describe("a vote over a day", () => {
       pills: null,
       line: "Voting closed",
       turnout: null,
-      count: null,
+      split: null,
     });
-    expect(late.left).toBeNull();
-    expect(late.chips.until).toBeNull();
+    expect(late.layout).toBe("list");
+    expect(late.titleLine).toBe("Bid vote");
+    expect(late.heading.line).toBeNull();
     expect(late.headerAction).toBeNull();
     expect(late.actions).toEqual([]);
   });
@@ -615,9 +700,9 @@ describe("a vote over a day", () => {
     const view = see(day(namesOf({ voted: 5 }), RUNS));
     expect(view).toMatchObject({
       layout: "stage",
-      rail: false,
-      place: null,
-      left: null,
+      steps: null,
+      groups: [],
+      title: "Bid vote",
       titleLine: "Bid vote",
     });
     expect(view.stage?.pills).toHaveLength(3);
@@ -635,10 +720,10 @@ describe("a vote over a day", () => {
     expect(runner.names[0]).toMatchObject({ line: "Passed", turnout: null });
     expect(runner.names[1]).toMatchObject({
       phase: "short",
-      outcome: "Too few voted",
-      line: "Too few voted",
+      outcome: { word: "Too few voted", went: "short" },
+      line: "Too few voted, 19 of the 24 needed",
       pills: null,
-      turnout: { tone: "warn", quorum: "Quorum 24", line: "19 of 47 voted" },
+      turnout: { short: true, needed: "24 needed", line: "19 of 47 voted" },
     });
     expect(runner.headerAction).toBeNull();
     expect(runner.actions).toMatchObject([
@@ -654,7 +739,7 @@ describe("a vote over a day", () => {
     ]);
     const voter = see(day(short));
     expect(voter.names[1]).toMatchObject({
-      line: "Too few voted",
+      line: "Too few voted, 19 of the 24 needed",
       turnout: { line: "19 of 47 voted" },
     });
     expect(voter.actions).toEqual([]);
@@ -675,7 +760,7 @@ describe("a vote that has ended", () => {
       running: false,
       layout: "list",
       stage: null,
-      place: null,
+      steps: null,
       titleLine: "Bid vote",
       headerAction: null,
       actions: [],
@@ -691,7 +776,7 @@ describe("a vote that has ended", () => {
   it("draws one name on the stage", () => {
     const view = see(room(names.slice(0, 1), { status: "ended" }));
     expect(view.layout).toBe("stage");
-    expect(view.stage?.outcome).toBe("Passed");
+    expect(view.stage?.outcome?.word).toBe("Passed");
   });
 
   it("says a result entered from a vote held elsewhere, with no rules or count", () => {
@@ -706,10 +791,10 @@ describe("a vote that has ended", () => {
     const view = see(
       room(entered, { mode: "outside", status: "ended", ...RUNS }),
     );
-    expect(view.chips).toEqual({ pass: null, seenBy: null, until: null });
+    expect(view.rules).toBeNull();
     expect(view.stage).toMatchObject({
-      outcome: "Passed",
-      count: null,
+      outcome: { word: "Passed" },
+      split: null,
       turnout: null,
     });
   });
@@ -722,25 +807,22 @@ describe("what a name says of the prospect", () => {
   it("gives their class and whose prospect they are", () => {
     expect(
       about({ class_year: 2029, owner_id: "u2", owner_name: "Brandon Yee" })
-        ?.meta,
-    ).toEqual(["Class of 2029", "Brandon Yee's prospect"]);
-    expect(about({ owner_id: "me", owner_name: "Brandon Yee" })?.meta).toEqual([
+        ?.by,
+    ).toBe("Brandon's prospect · Class of 2029");
+    expect(about({ owner_id: "me", owner_name: "Brandon Yee" })?.by).toBe(
       "Your prospect",
-    ]);
-    expect(about({})?.meta).toEqual([]);
+    );
+    expect(about({})?.by).toBeNull();
   });
 
-  it("gives stars to whoever was sent them", () => {
+  it("gives the rating to whoever was sent it", () => {
     expect(about({ rating_average: 4.5, rating_count: 14 })?.rating).toEqual({
-      lit: 4,
       average: "4.5",
-      count: "14 ratings",
+      from: "from 14 ratings",
     });
-    // The stars follow the figure beside them, not the average behind it.
     expect(about({ rating_average: 4.96, rating_count: 1 })?.rating).toEqual({
-      lit: 5,
       average: "5",
-      count: "1 rating",
+      from: "from 1 rating",
     });
     expect(about({ rating_average: null, rating_count: 0 })?.rating).toBeNull();
     expect(about({})?.rating).toBeNull();
@@ -751,7 +833,7 @@ describe("a name's number", () => {
   it("counts the names the viewer was given, in the vote's order", () => {
     // The API leaves a viewer's own name out, and nothing here shows a gap.
     const view = see(room(namesOf(AT.closed, {})));
-    expect(view.place).toBe("2 of 2");
+    expect(view.steps).toEqual({ at: 2, of: 2 });
     expect(view.names.map((name) => name.number)).toEqual([1, 2]);
   });
 });
@@ -783,7 +865,7 @@ describe("a name that isn't settled gives up no count", () => {
             const view = see(make(names, vote), { now: at });
             expect(JSON.stringify(view)).not.toMatch(/733|755|777/);
             for (const each of view.names) {
-              expect(each.count).toBeNull();
+              expect(each.split).toBeNull();
               expect(each.opensNames).toBe(false);
             }
           }
