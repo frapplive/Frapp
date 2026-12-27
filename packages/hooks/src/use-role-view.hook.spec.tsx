@@ -1,9 +1,4 @@
 import { act, renderHook } from "@testing-library/react";
-import {
-  SELF_ASSIGNABLE_LEAVES_OUT_CODE,
-  SELF_ASSIGNABLE_REFUSAL_COPY,
-  SELF_ASSIGNABLE_SWITCH_DESCRIPTION,
-} from "@repo/validation";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { RolesPageData } from "./roles-page";
 import { roleFixture } from "./roles-page-fixtures";
@@ -43,6 +38,7 @@ function view(
     reach: { wildcard: true, known: true, rank: 0, held: new Set(["*"]) },
     memberCounts: null,
     holders: new Map(),
+    words: { singular: "tier", plural: "tiers", Singular: "Tier" },
   } as unknown as RolesPageData;
   const { result } = renderHook(() =>
     useRoleView(data, role!, { isOffline, failed, onDeleted: vi.fn() }),
@@ -105,7 +101,7 @@ describe("useRoleView's Included in", () => {
     });
     expect(on()).toEqual([false, false, true, true]);
     expect(now().mentionable).toBe(true);
-    expect(now().pickableDisabled).toBe(true);
+    expect(now().pickableLocked).toBe("Only when fully included");
     expect(save.mutateAsync).toHaveBeenCalledTimes(1);
     await act(async () => landed[0]!());
     await act(async () => landed[1]!());
@@ -159,23 +155,39 @@ describe("useRoleView's Non-chapter business", () => {
     "included_in_tasks",
     "included_in_study_hours",
     "included_in_points",
-  ])("is greyed, with the API's words, while %s is off", (field) => {
-    const { page } = view({ [field]: false });
-    expect(page.pickableDisabled).toBe(true);
-    expect(page.pickableMeta).toBe(
-      SELF_ASSIGNABLE_REFUSAL_COPY[SELF_ASSIGNABLE_LEAVES_OUT_CODE],
+  ])("is locked, with what is in the way, while %s is off", (field) => {
+    expect(view({ [field]: false }).page.pickableLocked).toBe(
+      "Only when fully included",
     );
   });
 
-  it("is offered with all four on, and held offline", () => {
-    const { page } = view();
-    expect(page.pickableDisabled).toBe(false);
-    expect(page.pickableMeta).toBe(SELF_ASSIGNABLE_SWITCH_DESCRIPTION);
-    expect(view({}, { isOffline: true }).page.pickableDisabled).toBe(true);
+  it("is locked while it can do something", () => {
+    expect(view({ permissions: ["events:create"] }).page.pickableLocked).toBe(
+      "Only with no permissions",
+    );
   });
 
-  it("can still be turned off once it is on", () => {
-    const { page } = view({ self_assignable: true });
-    expect(page.pickableDisabled).toBe(false);
+  it("is offered to a role with nothing in the way, and turned off once on", () => {
+    expect(view().page.pickableLocked).toBeNull();
+    expect(view({ self_assignable: true }).page.pickableLocked).toBeNull();
+  });
+
+  it("is locked for a viewer who can't change the role", () => {
+    const { page } = view({}, { canManage: false });
+    expect(page.pickableLocked).toBe(page.lockedReason);
+  });
+});
+
+describe("what a role page can't change", () => {
+  it("keeps Everyone's name and tier", () => {
+    const { page } = view({ system_key: "EVERYONE" });
+    expect(page.nameLocked).toBe("Built-in role");
+    expect(page.tierLocked).toBe("Built-in role");
+  });
+
+  it("locks neither on a role of the chapter's own", () => {
+    const { page } = view();
+    expect(page.nameLocked).toBeNull();
+    expect(page.tierLocked).toBeNull();
   });
 });

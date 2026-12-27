@@ -9,7 +9,6 @@ import { Group, Row } from "../ui/row";
 import { SectionHeader } from "../ui/section-header";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { tellAs } from "../ui/toast";
-import { RowValue } from "./roles-parts";
 
 /**
  * Which of the chapter's roles do each job its council looks for (#8921),
@@ -55,6 +54,7 @@ export function CouncilMatches({
               title={row.job}
               wrap
               meta={row.people}
+              value={answers ? undefined : (row.shown ?? WORDS.states.open)}
               trailing={
                 answers ? (
                   <View style={styles.picker}>
@@ -73,9 +73,7 @@ export function CouncilMatches({
                       onToggle={(value) => toggle(row.job, value)}
                     />
                   </View>
-                ) : (
-                  <RowValue>{row.shown ?? WORDS.states.open}</RowValue>
-                )
+                ) : undefined
               }
             />
           ))}

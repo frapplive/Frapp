@@ -24,6 +24,7 @@ import Animated, {
   useSharedValue,
   withTiming,
 } from "react-native-reanimated";
+import { settingTestId } from "@repo/hooks/settings-search";
 import { moreLabel, SORTABLE_WORDS } from "@repo/validation";
 import { pressHaptic, selectionHaptic } from "@/lib/haptics";
 import {
@@ -97,6 +98,8 @@ export interface SortableRow {
   /** Done or put off: grey, and struck through when `struck`. */
   quiet?: boolean;
   struck?: boolean;
+  /** The name of a thing, in a list row's own weight: a stage, not a line of text. */
+  strong?: boolean;
   /** The row's menu, by its "..." and a long press. */
   menu?: readonly MenuEntry[];
   /** At the trailing edge: the one action done most (Suggested's Add). */
@@ -104,6 +107,7 @@ export interface SortableRow {
   /**
    * Stays where it is and draws no grip, though the list moves: a heading
    * that is not itself a thing to order (the Directory's "No pledge class").
+   * Beside rows with the dots it keeps their room, so the titles line up.
    */
   fixed?: boolean;
 }
@@ -253,6 +257,7 @@ export function Sortable({
           index={index}
           count={rows.length}
           movable={movable && !row.fixed}
+          gripSpace={movable && !!row.fixed && grip === "dots"}
           waiting={waiting}
           grip={grip}
           boxes={boxes}
@@ -274,6 +279,7 @@ function SortableRowView({
   index,
   count,
   movable,
+  gripSpace,
   waiting,
   grip,
   boxes,
@@ -288,6 +294,7 @@ function SortableRowView({
   index: number;
   count: number;
   movable: boolean;
+  gripSpace: boolean;
   waiting: boolean;
   grip: "dots" | "handle";
   boxes: SharedValue<AgendaRowBox[]>;
@@ -386,6 +393,7 @@ function SortableRowView({
             row.heading ? styles.heading : styles.title,
             row.quiet && styles.quiet,
             row.struck && styles.struck,
+            row.strong && styles.strong,
           ]}
         >
           {row.title}
@@ -411,6 +419,8 @@ function SortableRowView({
         />
       </View>
     </GestureDetector>
+  ) : gripSpace ? (
+    <View style={styles.grip} />
   ) : null;
 
   return (
@@ -435,7 +445,7 @@ function SortableRowView({
         {...actions}
         style={[
           styles.main,
-          (!movable || trailingGrip) && styles.mainInset,
+          ((!movable && !gripSpace) || trailingGrip) && styles.mainInset,
           row.depth === 1 && styles.sub,
         ]}
       >
@@ -464,7 +474,7 @@ function SortableRowView({
  * The list's last row: a plus and a line to type a new row into
  * (R15Meetings' "Add an item"), web's `AddLine`. Return adds and keeps the
  * keyboard up for the next one. A line that isn't taken (`onAdd` answers
- * false) stays in the field.
+ * false, or its save fails) stays in the field.
  */
 export function AddLine({
   label,
@@ -473,6 +483,7 @@ export function AddLine({
   disabled = false,
   autoFocus = false,
   ruled = true,
+  setting,
   onAdd,
 }: {
   /** What the field is for, for a screen reader: "Add an agenda item". */
@@ -485,12 +496,31 @@ export function AddLine({
   autoFocus?: boolean;
   /** A line above it, when rows are above it in the group. */
   ruled?: boolean;
-  onAdd: (text: string) => boolean;
+  /** The Settings entry it draws, as a row's (`settingTestId`). */
+  setting?: string;
+  /** Whether it was taken: a promise for one that waits on the save. */
+  onAdd: (text: string) => boolean | Promise<boolean>;
 }) {
   const [value, setValue] = useState("");
+  const [saving, setSaving] = useState(false);
   const accent = useAccent();
+  const submit = () => {
+    if (saving) return;
+    const done = (taken: boolean) => {
+      // What is typed while it saves is the next one.
+      if (taken) setValue((now) => (now === value ? "" : now));
+      setSaving(false);
+    };
+    const taken = onAdd(value);
+    if (typeof taken === "boolean") return done(taken);
+    setSaving(true);
+    void taken.then(done);
+  };
   return (
-    <View style={[styles.add, ruled && styles.ruled]}>
+    <View
+      testID={setting ? settingTestId(setting) : undefined}
+      style={[styles.add, ruled && styles.ruled]}
+    >
       <Symbol name="plus" size="small" tint={color.textMuted} />
       <TextInput
         accessibilityLabel={label}
@@ -505,9 +535,7 @@ export function AddLine({
         maxLength={maxLength}
         returnKeyType="done"
         submitBehavior="submit"
-        onSubmitEditing={() => {
-          if (onAdd(value)) setValue("");
-        }}
+        onSubmitEditing={submit}
         style={styles.addField}
       />
     </View>
@@ -584,10 +612,18 @@ const styles = StyleSheet.create({
   },
   sub: { marginLeft: space[6] },
   lead: { minHeight: text("bodyLarge").lineHeight, justifyContent: "center" },
-  words: { flex: 1, gap: space[0.5] },
+  // Level with a taller lead (a face, a stage's bar); a line that wraps
+  // starts beside it.
+  words: {
+    flex: 1,
+    alignSelf: "stretch",
+    justifyContent: "center",
+    gap: space[0.5],
+  },
   title: { ...text("bodyLarge"), color: color.text },
   heading: { ...text("label", "semibold"), color: color.textMuted },
   quiet: { color: color.textMuted },
+  strong: text("bodyLarge", "semibold"),
   struck: { textDecorationLine: "line-through" },
   meta: { ...text("meta"), color: color.textMuted },
   trailing: {

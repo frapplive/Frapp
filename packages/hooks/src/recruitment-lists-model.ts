@@ -1,10 +1,14 @@
 import { useState } from "react";
 import {
+  RUSH_STAGE_CATEGORIES,
+  RUSH_STAGE_CATEGORY_LABELS,
   RUSH_STAGE_LABEL_MAX,
   RUSH_TAG_LABEL_MAX,
+  SORTABLE_WORDS,
   type RushStageCategory,
 } from "@repo/validation";
 import { RECRUITMENT_WORDS as WORDS } from "./recruitment-settings";
+import { rushStageColour } from "./rush-people";
 import type { StageDraft } from "./rush-stage-drafts";
 import type { RushTag } from "./use-rush-pipeline";
 
@@ -26,9 +30,6 @@ export function stageListEdits(
   change: (next: StageDraft[]) => void,
 ) {
   return {
-    /** The stages in one category, in their order. */
-    inCategory: (key: RushStageCategory) =>
-      drafts.filter((draft) => draft.category === key),
     /** Changes one stage: its name, or whether the board shows it. */
     replace: (rowKey: string, patch: Partial<StageDraft>) =>
       change(
@@ -36,45 +37,83 @@ export function stageListEdits(
           draft.rowKey === rowKey ? { ...draft, ...patch } : draft,
         ),
       ),
-    /** Drags a stage within its category; the others keep their places. */
-    move: (key: RushStageCategory, from: number, to: number) => {
-      const moved = drafts.filter((draft) => draft.category === key);
-      const [row] = moved.splice(from, 1);
-      if (!row) return;
-      moved.splice(to, 0, row);
-      change([...drafts.filter((draft) => draft.category !== key), ...moved]);
+    /**
+     * Drags a stage among the ones of its kind: dropped past them, it stops
+     * beside the nearest. Answers what to say of where it landed.
+     */
+    move: (from: number, to: number): string => {
+      const rows = inBoardOrder(drafts);
+      const [row] = rows.splice(from, 1);
+      if (!row) return "";
+      const first = rows.findIndex(({ category }) => category === row.category);
+      const own = rows.filter(({ category }) => category === row.category);
+      const at =
+        first < 0 ? from : Math.min(Math.max(to, first), first + own.length);
+      rows.splice(at, 0, row);
+      if (at !== from) change(rows);
+      return SORTABLE_WORDS.movedTo(row.label, at + 1, rows.length);
     },
-    /** Adds a stage at the foot of a category; false when nothing was typed. */
-    add: (key: RushStageCategory, typed: string): boolean => {
-      const name = typed.trim();
-      if (!name) return false;
+    /** Adds a stage after the ones of a kind. */
+    add: (category: RushStageCategory, typed: string) =>
       change([
         ...drafts,
         {
           rowKey: `new-${(added += 1)}`,
-          label: name,
-          category: key,
+          label: typed.trim(),
+          category,
           hidden: false,
         },
-      ]);
-      return true;
-    },
+      ]),
   };
 }
 
+/** The stages as the board has them: by kind, then in the chapter's order. */
+const inBoardOrder = (drafts: readonly StageDraft[]) =>
+  RUSH_STAGE_CATEGORIES.flatMap((key) =>
+    drafts.filter((draft) => draft.category === key),
+  );
+
 /**
- * A stage's row. Its Rename is a button beside its Show switch, drawn by
- * each app, not a one-item menu (#7900).
+ * The stages' rows, in the board's order. A stage moves among the ones of its
+ * kind, so one that is alone in its kind has no grip.
+ *
+ * Its Rename is a button beside its Show switch, drawn by each app, not a
+ * one-item menu (#7900).
  */
-export function stageRow(draft: StageDraft) {
-  return {
-    key: draft.rowKey,
-    label: draft.label,
-    title: draft.label,
-    meta: draft.hidden ? WORDS.stages.hidden : undefined,
-    quiet: draft.hidden,
-  };
+export function stageRows(drafts: readonly StageDraft[]) {
+  const rows = inBoardOrder(drafts);
+  return rows.map((draft, at) => {
+    const up = rows[at - 1]?.category === draft.category;
+    const down = rows[at + 1]?.category === draft.category;
+    return {
+      draft,
+      colour: rushStageColour(draft.category),
+      row: {
+        key: draft.rowKey,
+        label: draft.label,
+        title: draft.label,
+        strong: true,
+        meta: draft.hidden ? WORDS.stages.hidden : undefined,
+        quiet: draft.hidden,
+        fixed: !up && !down,
+        steps: { up, down },
+      },
+    };
+  });
 }
+
+/** The stage a new one can go after: the last of each kind. */
+export function stagePlaces(drafts: readonly StageDraft[]) {
+  return RUSH_STAGE_CATEGORIES.map((value) => ({
+    value,
+    label:
+      drafts.filter(({ category }) => category === value).at(-1)?.label ??
+      RUSH_STAGE_CATEGORY_LABELS[value],
+  }));
+}
+
+/** Where a new stage starts: with the ones the chapter has met. */
+export const NEW_STAGE_AFTER: RushStageCategory = "met";
 
 /** A stage's Rename button's words: "Rename Contacted". */
 export const renameStageLabel = (label: string) => `${WORDS.rename} ${label}`;

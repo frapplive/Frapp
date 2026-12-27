@@ -334,6 +334,7 @@ function RowView({
   const named =
     label ?? [title, value, metaLive, meta, detail].filter(Boolean).join(", ");
   const recorded = track ?? setting;
+  const valued = value !== undefined;
   const metaLine =
     metaComing && !meta && !metaLive ? (
       <SkeletonWords size="meta" width="short" />
@@ -403,7 +404,7 @@ function RowView({
   const words = (
     <>
       {leading}
-      <View style={styles.words}>{lines}</View>
+      <View style={[styles.words, valued && styles.wordsValued]}>{lines}</View>
     </>
   );
   const box = useRef<View>(null);
@@ -421,9 +422,9 @@ function RowView({
       />
     ) : null;
   const end =
-    trailing || moreButton || value !== undefined ? (
+    trailing || moreButton || valued ? (
       <>
-        {value !== undefined ? (
+        {valued ? (
           <>
             <Text style={styles.value} numberOfLines={1}>
               {value}
@@ -501,7 +502,7 @@ function RowView({
             radio ? { checked: current } : { selected: current || undefined }
           }
           {...withSpoken(thing.actions, spokenActions)}
-          style={styles.main}
+          style={[styles.main, valued && styles.mainValued]}
           {...press}
         >
           {words}
@@ -520,7 +521,7 @@ function RowView({
                 ? { selected: true }
                 : undefined
           }
-          style={styles.main}
+          style={[styles.main, valued && styles.mainValued]}
         >
           {words}
         </View>
@@ -532,13 +533,13 @@ function RowView({
           <Pressable
             {...pressTag(recorded)}
             accessible={false}
-            style={styles.trailing}
+            style={[styles.trailing, valued && styles.trailingValued]}
             {...press}
           >
             <View style={styles.trailingLine}>{end}</View>
           </Pressable>
         ) : (
-          <View style={styles.trailing}>
+          <View style={[styles.trailing, valued && styles.trailingValued]}>
             <View style={styles.trailingLine}>{end}</View>
           </View>
         )
@@ -709,7 +710,9 @@ const styles = StyleSheet.create({
   current: { backgroundColor: color.held },
   pressed: { backgroundColor: color.fillHover },
   main: {
-    flex: 1,
+    flexGrow: 1,
+    flexShrink: 1,
+    flexBasis: 0,
     flexDirection: "row",
     alignItems: "center",
     gap: space[3],
@@ -739,7 +742,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     paddingLeft: size.controlInset,
   },
-  words: { flex: 1 },
+  words: { flexGrow: 1, flexShrink: 1, flexBasis: 0 },
   title: { ...text("bodyLarge", "semibold"), color: color.text },
   titleUnread: { ...text("bodyLarge", "bold") },
   titleRead: { ...text("bodyLarge", "regular"), color: color.textMuted },
@@ -758,11 +761,29 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     paddingRight: size.controlInset,
   },
-  // The row's name gives way last, so a long value is cut first.
+  // The row's name gives way last: beside a value it takes the width it needs,
+  // and the value is cut to what is left. The value's side starts at nothing
+  // and grows, rather than shrinking beside the name: a name asked to shrink
+  // by a fraction of a point loses its last letters. (`flex: 1` would hold the
+  // name's basis at 0 on the phone whatever `flexBasis` says.)
+  mainValued: { flexGrow: 0, flexShrink: 1, flexBasis: "auto" },
+  wordsValued: { flexBasis: "auto" },
+  trailingValued: {
+    flexGrow: 1,
+    flexShrink: 0,
+    flexBasis: 0,
+    minWidth: size.rowValue,
+  },
   value: {
     ...text("body"),
-    maxWidth: size.rowPicker,
+    flexShrink: 1,
+    textAlign: "right",
     color: color.textMuted,
   },
-  trailingLine: { flexDirection: "row", alignItems: "center", gap: space[2] },
+  trailingLine: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "flex-end",
+    gap: space[2],
+  },
 });

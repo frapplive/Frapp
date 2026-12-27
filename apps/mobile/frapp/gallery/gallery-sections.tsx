@@ -17,6 +17,7 @@ import { DayTicket, OpenedDay } from "@repo/ui/phone/day-ticket";
 import { Decision } from "@repo/ui/phone/decision";
 import { EventTicket } from "@repo/ui/phone/event-ticket";
 import { FileTile } from "@repo/ui/phone/file-tile";
+import { KindBar, KindTicket } from "@repo/ui/phone/kind-mark";
 import { History } from "@repo/ui/phone/history";
 import { Note as WrittenNote } from "@repo/ui/phone/note";
 import { PaperChip } from "@repo/ui/phone/paper-chip";
@@ -54,6 +55,7 @@ import { addingStates } from "@repo/ui/states/adding";
 import { dayTicketStates, openedDayStates } from "@repo/ui/states/day-ticket";
 import { eventTicketStates } from "@repo/ui/states/event-ticket";
 import { fileTileStates } from "@repo/ui/states/file-tile";
+import { kindMarkStates } from "@repo/ui/states/kind-mark";
 import { paperChipStates } from "@repo/ui/states/paper-chip";
 import {
   openedTaskStates,
@@ -725,6 +727,13 @@ export function Lists({ say }: { say: Say }) {
               <FileTile {...props} says={tileSays(props)} />
               <Note>{state}</Note>
             </View>
+          ))}
+          {Object.entries(kindMarkStates).map(([state, props]) => (
+            <Line key={state}>
+              <KindTicket {...props} />
+              <KindBar {...props} />
+              <Note>{state}</Note>
+            </Line>
           ))}
         </Stack>
       </Section>

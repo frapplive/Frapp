@@ -90,6 +90,7 @@ const LINK_TONE_CLASSES = {
   plain: "fr:text-accent-text fr:hover:underline",
   quiet: "fr:text-text-muted fr:hover:text-text",
 } as const;
+const LINK_OPENS_CLASS = "fr:inline-flex fr:items-center fr:gap-0.5";
 
 /**
  * The quiet worded action a section header or an empty line carries: a link
@@ -102,16 +103,20 @@ const LINK_TONE_CLASSES = {
 export function LinkButton({
   size = "label",
   tone = "plain",
+  opens = false,
   unmet,
   track,
   className,
   onClick,
   onPointerDown,
+  children,
   ...props
 }: ComponentPropsWithRef<"button"> & {
   /** The type role of the line it sits in. */
   size?: "label" | "meta";
   tone?: keyof typeof LINK_TONE_CLASSES;
+  /** It goes to a page of its own: quiet, with a row's chevron. */
+  opens?: boolean;
   /** Why it can't be pressed yet. */
   unmet?: string | null;
   /** Its recorded name when its words are built at runtime (`press-name.ts`). */
@@ -119,6 +124,7 @@ export function LinkButton({
 }) {
   const reasonId = useId();
   const saying = useGreyedReason(unmet);
+  const look = opens ? "quiet" : tone;
   return (
     <>
       <HoverWord
@@ -129,7 +135,7 @@ export function LinkButton({
       >
         <button
           {...pressAttributes(
-            track ?? wordsOf(props.children),
+            track ?? wordsOf(children),
             unmet ? "greyed" : undefined,
           )}
           type="button"
@@ -137,7 +143,8 @@ export function LinkButton({
           aria-describedby={unmet && !saying.open ? reasonId : undefined}
           className={cn(
             "fr:cursor-pointer fr:rounded-chip fr:border-0 fr:bg-transparent fr:p-0 fr:font-semibold fr:disabled:cursor-default fr:disabled:text-text-off fr:disabled:no-underline fr:aria-disabled:cursor-default fr:aria-disabled:text-text-off fr:aria-disabled:no-underline",
-            LINK_TONE_CLASSES[tone],
+            LINK_TONE_CLASSES[look],
+            opens && LINK_OPENS_CLASS,
             size === "label" ? "fr:text-label" : "fr:text-meta",
             FOCUS_CLASS,
             REACH_CLASS,
@@ -156,7 +163,12 @@ export function LinkButton({
             onClick?.(event);
           }}
           {...props}
-        />
+        >
+          {children}
+          {opens ? (
+            <S.open aria-hidden="true" className="fr:size-icon-small" />
+          ) : null}
+        </button>
       </HoverWord>
       {unmet ? (
         // Hidden, and still read as the description it is named by.

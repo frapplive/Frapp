@@ -5,7 +5,6 @@ import { useMemo, useRef, useState } from "react";
 import {
   MEMBER_FIELDS_COPY,
   NICKNAME_COPY,
-  PEOPLE_SETTINGS_COPY,
   canAll,
   memberFieldSortPatches,
   type ChapterCustomField,
@@ -74,14 +73,14 @@ export const MEMBERS_PAGE_WORDS = {
   copyLink: "Copy link",
   copyFailed: "Couldn't copy the link",
   defaultRole: "Role for new invites",
-  noDefaultRole: PEOPLE_SETTINGS_COPY.noDefaultInviteRole,
+  noDefaultRole: "No role",
   /** The configured role is no longer one of the chapter's. */
   defaultRoleGone: "That role is gone. Pick another.",
   rolesFailed: "Roles couldn't load, so this can't change right now.",
   defaultRoleFailed: "Couldn't change the role for new invites",
   fields: MEMBER_FIELDS_COPY.pageTitle,
   /** Under the Pledge class row while the chapter has none. */
-  noClass: PEOPLE_SETTINGS_COPY.noneYet,
+  noClass: "None yet",
   configFailed: "Couldn't load these settings",
   /** A change refused while offline. */
   offline: "You're offline. Reconnect to change this.",

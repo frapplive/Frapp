@@ -4,28 +4,28 @@ import { TYPES_LIST_WORDS as SHARED } from "@repo/hooks";
 import type { Tell } from "@repo/hooks/use-failure-line";
 import { CONTROL_WORDS, OFFLINE_WORD } from "@repo/validation";
 import { useConnection } from "@/lib/connection/use-connection";
-import { color, space } from "@repo/theme/phone";
+import { space } from "@repo/theme/phone";
 import { Button } from "../ui/button";
 import { Dialog } from "../ui/dialog";
 import { AtInset } from "../ui/edge";
 import { EmptyPlace } from "../ui/empty-place";
 import { Field, TextField } from "../ui/field";
 import { Header } from "../ui/header";
-import { Group, Row, GroupNote } from "../ui/row";
+import { Group, Row } from "../ui/row";
 import { Screen } from "../ui/screen";
 import { Sheet } from "../ui/sheet";
 import { ErrorCard } from "../ui/states";
-import { Symbol } from "../ui/symbol";
 import { tellAs } from "../ui/toast";
 import { ReadOnlyLine } from "./chapter-profile-field";
+import { opens } from "./members-parts";
 
 /**
  * One screen for a settings list of a chapter's kinds of thing on the phone
  * (#7922): Event types (`event-types.tsx`) and Document types
- * (`document-types.tsx`). New type and a row open a sheet; Delete type asks
+ * (`document-types.tsx`). New type, in the bar, and a row open a sheet; Delete type asks
  * first; a role that can't change them reads them as facts. Each kind hands
  * it a small model: its list and gate, its words, its form, and what its
- * rows and form add (a colour dot, a describe line, more fields).
+ * rows and form add (a ticket, a describe line, more fields).
  *
  * Web's is `apps/web/frapp/settings/types-list.tsx`. The words the kinds
  * share are `@repo/hooks`' `types-list-words.ts`.
@@ -96,7 +96,6 @@ export function TypesListScreen<T extends ListedType>({
   settings,
   words,
   useForm,
-  line,
   lead,
   meta,
 }: {
@@ -104,9 +103,7 @@ export function TypesListScreen<T extends ListedType>({
   settings: TypesListSettings<T>;
   words: TypesListWords;
   useForm: UseTypeForm<T>;
-  /** A footnote above the list. */
-  line?: string;
-  /** A row's lead (Event types' colour dot). */
+  /** A row's lead (Event types' ticket). */
   lead?: (type: T) => ReactNode;
   /** A row's meta line (what an Event type sets). */
   meta?: (type: T) => string;
@@ -115,7 +112,6 @@ export function TypesListScreen<T extends ListedType>({
   const { isOffline } = useConnection();
   const [editing, setEditing] = useState<T | "new" | null>(null);
   const unmet = full ? words.full : isOffline ? OFFLINE_WORD : null;
-  const opens = <Symbol name="open" size="small" tint={color.textFaint} />;
 
   let body;
   if (query.isError) {
@@ -131,17 +127,7 @@ export function TypesListScreen<T extends ListedType>({
   } else {
     body = (
       <AtInset style={styles.stack}>
-        {line ? <GroupNote>{line}</GroupNote> : null}
-        {canManage ? (
-          types.length === 0 ? null : (
-            <Button
-              variant="quiet"
-              label={SHARED.newType}
-              unmet={unmet}
-              onPress={() => setEditing("new")}
-            />
-          )
-        ) : (
+        {canManage ? null : (
           // A role that can't change them reads them as facts.
           <ReadOnlyLine why={SHARED.cantChange} />
         )}
@@ -162,8 +148,8 @@ export function TypesListScreen<T extends ListedType>({
                 lead={lead?.(type)}
                 title={type.name}
                 meta={meta?.(type)}
-                trailing={canManage ? opens : undefined}
                 onOpen={canManage ? () => setEditing(type) : undefined}
+                trailing={canManage ? opens : undefined}
               />
             ))}
           </Group>
@@ -173,7 +159,22 @@ export function TypesListScreen<T extends ListedType>({
   }
 
   return (
-    <Screen bar={{ backTo: backTo }} header={<Header title={words.title} />}>
+    <Screen
+      bar={{
+        backTo,
+        // An empty list has its own.
+        main:
+          canManage && !query.isError && types.length > 0
+            ? {
+                label: SHARED.newType,
+                symbol: "plus",
+                unmet,
+                onPress: () => setEditing("new"),
+              }
+            : undefined,
+      }}
+      header={<Header title={words.title} />}
+    >
       {body}
       {editing !== null ? (
         <TypeForm
