@@ -6,7 +6,7 @@ import { color, opacity, radius, size, space, text } from "@repo/theme/phone";
 import { Symbol, type SymbolName } from "./symbol";
 
 export type FaceSize =
-  "tiny" | "small" | "base" | "medium" | "large" | "strip" | "card" | "stage";
+  "tiny" | "small" | "base" | "medium" | "large" | "strip" | "card";
 type FaceShape = "person" | "thing" | "notice";
 
 type FaceProps = {
@@ -30,8 +30,7 @@ type FaceProps = {
    * 16, 24, 28, 36 or 40, as web's (`tiny`, in a reply's quote, draws the
    * photo or the tint and no letters, #8205); `strip`, 56, is a person in the
    * row of them atop Chat (#9142) or the Directory; `card`, 76, is the face
-   * a name card leads with, yours or a member's; `stage`, 84, stands
-   * over the one name a vote is on (#7674).
+   * a name card leads with, yours or a member's.
    */
   size?: FaceSize;
   /**
@@ -215,13 +214,11 @@ const styles = StyleSheet.create({
   large: { width: size.faceLarge, height: size.faceLarge },
   strip: { width: size.faceStrip, height: size.faceStrip },
   card: { width: size.faceCard, height: size.faceCard },
-  stage: { width: size.faceStage, height: size.faceStage },
   lettersSmall: { ...text("caption", "bold"), color: color.textMuted },
   lettersMedium: { ...text("meta", "bold"), color: color.textMuted },
   lettersLarge: { ...text("label", "bold"), color: color.textMuted },
   lettersStrip: { ...text("title", "semibold"), color: color.textMuted },
   lettersCard: { ...text("displaySmall", "semibold"), color: color.textMuted },
-  lettersStage: { ...text("display", "bold"), color: color.textMuted },
 });
 
 const SIZE = {
@@ -232,7 +229,6 @@ const SIZE = {
   large: styles.large,
   strip: styles.strip,
   card: styles.card,
-  stage: styles.stage,
 } as const;
 
 const LETTERS = {
@@ -244,5 +240,4 @@ const LETTERS = {
   large: styles.lettersLarge,
   strip: styles.lettersStrip,
   card: styles.lettersCard,
-  stage: styles.lettersStage,
 } as const;

@@ -288,8 +288,8 @@ type MoreMenuProps = {
   /** Named for its thing: `moreLabel("Calendar")` is "More for Calendar". */
   label: string;
   entries: readonly MenuEntry[];
-  /** `glass` over a photo or the first screens, `paper` on a name card. */
-  surface?: "glass" | "plain" | "paper";
+  /** `glass` over a photo or the first screens, `paper` and `card` on a card. */
+  surface?: "glass" | "plain" | "paper" | "card";
   /** `large` (44) on its own; `small` (32) at the end of a row. */
   size?: ControlSize;
   /**

@@ -4,7 +4,6 @@ import {
   CONTROL_WORDS,
   moreLabel,
   nothingMatchesLine,
-  rushRatingStars,
   TOAST_UNDO_WORD,
 } from "@repo/validation";
 import { paper } from "@repo/theme/paper";
@@ -28,6 +27,7 @@ import {
   ProspectFace,
   StageDot,
 } from "@repo/ui/phone/prospect";
+import { Ballot, BallotSteps } from "@repo/ui/phone/ballot";
 import { Rating } from "@repo/ui/phone/rating";
 import {
   OpenedTask,
@@ -48,6 +48,7 @@ import {
   openedProspectStates,
   prospectCardStates,
 } from "@repo/ui/states/prospect";
+import { ballotStates, ballotStepsStates } from "@repo/ui/states/ballot";
 import { ratingStates } from "@repo/ui/states/rating";
 import { addingStates } from "@repo/ui/states/adding";
 import { dayTicketStates, openedDayStates } from "@repo/ui/states/day-ticket";
@@ -81,7 +82,6 @@ import { Header } from "../ui/header";
 import { LongPress, type MenuEntry, MoreMenu } from "../ui/menu";
 import { MultiPicker, Picker } from "../ui/picker";
 import { ProgressBar } from "../ui/progress";
-import { useAccent } from "../ui/provider";
 import { Group, RadioGroup, RadioRow, Row } from "../ui/row";
 import { LinkButton, SectionHeader } from "../ui/section-header";
 import { Choice } from "../ui/segments";
@@ -96,7 +96,6 @@ import {
 } from "../ui/states";
 import { Switch } from "../ui/switch";
 import { LockedValue, ViewOnly } from "../ui/locked";
-import { Stars } from "../ui/stars";
 import { StatusSymbol } from "../ui/status-symbol";
 import { Symbol } from "../ui/symbol";
 import { toast } from "../ui/toast";
@@ -139,11 +138,8 @@ const VOTERS = [
   { role: "Alumni", people: 31 },
 ] as const;
 
-/** A turnout past its quorum and one short of it. */
-const TURNOUT = {
-  met: { share: 31 / 47, mark: { share: 24 / 47, label: "Quorum 24" } },
-  short: { share: 19 / 47, mark: { share: 24 / 47, label: "Quorum 24" } },
-};
+/** Samples of how far along something is. */
+const PROGRESS = { some: 0.6, then: { share: 0.2, fill: color.warn } };
 
 /** Glass, buttons, symbols, faces and chips. */
 export function Controls({
@@ -213,6 +209,20 @@ export function Controls({
             symbol="edit"
             label="Edit"
             onPress={() => say("Edit")}
+          />
+        </Line>
+        <Note>Stage (56), what a page asks, side by side</Note>
+        <Line>
+          <Button
+            size="stage"
+            label="Vote again"
+            onPress={() => say("Vote again")}
+          />
+          <Button
+            variant="accent"
+            size="stage"
+            label="Next person"
+            onPress={() => say("Next person")}
           />
         </Line>
         <Note>Work in flight: dimmed in place</Note>
@@ -322,9 +332,6 @@ export function Controls({
           <Face name="Jordan Ellis" tint={tintOf(2)} size="medium" />
           <Face name="Devin Okafor" tint={tintOf(4)} size="large" />
           <Face name="Marcus Hale" tint={tintOf(0)} size="large" />
-        </Line>
-        <Line>
-          <Face name="Maya Kim" tint={tintOf(3)} size="stage" />
         </Line>
         <Note>
           Away: the fill fades, the letters stay readable, the word is read out
@@ -505,15 +512,10 @@ function GallerySortable({ say }: { say: Say }) {
 }
 
 const TYPE_CHIP = paperChipStates["a type to pick"]!.props;
-/** The chips that go on a ticket: the rest are a name card's. */
-const TICKET_CHIPS = Object.entries(paperChipStates).filter(
-  ([, drawn]) => drawn.props.on === "ticket",
-);
 const SOMEBODY = prospectCardStates["one to reach out to"]!.props;
 const NEW_EVENT = eventTicketStates["a new one, with no type yet"]!.props;
 
 export function Lists({ say }: { say: Say }) {
-  const accent = useAccent();
   const [folded, setFolded] = useState(false);
   const [state, setState] = useState<Loading>("loaded");
   const [tab, setTab] = useState<"about" | "points" | "hours">("about");
@@ -533,9 +535,9 @@ export function Lists({ say }: { say: Say }) {
       onSelect: () => say(`Remove ${name}`),
     },
   ];
-  const corner = (
+  const corner = (surface: "paper" | "card") => (
     <IconButton
-      surface="paper"
+      surface={surface}
       label="Close"
       symbol="close"
       onPress={() => say("Close")}
@@ -629,7 +631,7 @@ export function Lists({ say }: { say: Say }) {
               },
             ]) => (
               <View key={state} style={styles.ticket}>
-                <EventTicket {...props} menu={menu && corner}>
+                <EventTicket {...props} menu={menu && corner("paper")}>
                   {children && <PaperChip {...TYPE_CHIP} />}
                 </EventTicket>
                 <Note>{state}</Note>
@@ -656,7 +658,7 @@ export function Lists({ say }: { say: Say }) {
                       : day
                   }
                   faces={faces && <Face name="Aaron Whitfield" size="small" />}
-                  menu={menu && corner}
+                  menu={menu && corner("card")}
                 >
                   {children && <PaperChip {...TYPE_CHIP} />}
                 </OpenedDay>
@@ -698,7 +700,7 @@ export function Lists({ say }: { say: Say }) {
                 <WrittenTask
                   {...props}
                   lead={<TickBox state="free" />}
-                  menu={menu && corner}
+                  menu={menu && corner("card")}
                 >
                   {children && <PaperChip {...TYPE_CHIP} />}
                 </WrittenTask>
@@ -786,6 +788,28 @@ export function Lists({ say }: { say: Say }) {
           ))}
         </Stack>
       </Section>
+      <Section title="Ballot">
+        <Stack>
+          {Object.entries(ballotStates).map(([state, drawn]) => (
+            <View key={state} style={styles.ticket}>
+              <Ballot
+                {...drawn.props}
+                facts={drawn.props.facts?.map((fact) => ({
+                  ...fact,
+                  symbol: <Symbol name="people" />,
+                }))}
+              />
+              <Note>{state}</Note>
+            </View>
+          ))}
+          {Object.entries(ballotStepsStates).map(([state, { props }]) => (
+            <View key={state} style={styles.ticket}>
+              <BallotSteps {...props} />
+              <Note>{state}</Note>
+            </View>
+          ))}
+        </Stack>
+      </Section>
       <Section title="Notes and history">
         <Stack>
           {Object.entries(noteStates).map(
@@ -829,11 +853,11 @@ export function Lists({ say }: { say: Say }) {
           ))}
         </Stack>
       </Section>
-      <Section title="Chip on paper">
+      <Section title="Chip on a card">
         <Stack>
           <EventTicket {...NEW_EVENT}>
             <View style={styles.chips}>
-              {TICKET_CHIPS.map(([state, { props }]) => (
+              {Object.entries(paperChipStates).map(([state, { props }]) => (
                 <PaperChip key={state} {...props} />
               ))}
             </View>
@@ -1042,20 +1066,11 @@ export function Lists({ say }: { say: Say }) {
         />
       </Section>
 
-      <Section title="Progress and stars">
+      <Section title="Progress">
         <Stack>
-          <ProgressBar share={TURNOUT.met.share} />
-          <ProgressBar size="thick" fill={accent.primary} {...TURNOUT.met} />
-          <ProgressBar size="thick" fill={color.warn} {...TURNOUT.short} />
+          <ProgressBar share={PROGRESS.some} />
+          <ProgressBar share={PROGRESS.some} then={PROGRESS.then} />
         </Stack>
-        <Line>
-          <Stars
-            lit={rushRatingStars(4.5)}
-            average="4.5"
-            count="14 ratings"
-            label="Rated 4.5 of 5"
-          />
-        </Line>
       </Section>
 
       <Section title="Empty, loading, and a part that failed">
@@ -1447,23 +1462,6 @@ export function Forms({ say }: { say: Say }) {
             onPick={setAnswer}
           />
         </Line>
-        <Group>
-          <Row
-            title="Maya Kim"
-            meta="Sophomore"
-            under={
-              <AnswerPills
-                label="Your vote on Maya Kim"
-                track="gallery: answer"
-                options={ANSWERS.map((each) => ({
-                  ...each,
-                  picked: each.answer === answer,
-                }))}
-                onPick={setAnswer}
-              />
-            }
-          />
-        </Group>
       </Section>
 
       <Section title="Radio rows">

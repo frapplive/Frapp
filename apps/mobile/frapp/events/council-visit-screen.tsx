@@ -62,14 +62,12 @@ export function CouncilVisitScreen({ eventId }: { eventId: string }) {
     body = <EmptyLine line={WORDS.gone} />;
   } else if (read.isError) {
     body = (
-      <View style={styles.inset}>
-        <ErrorCard
-          title={WORDS.cantLoad}
-          error={read.error}
-          retrying={read.isFetching}
-          onRetry={() => void read.refetch()}
-        />
-      </View>
+      <ErrorCard
+        title={WORDS.cantLoad}
+        error={read.error}
+        retrying={read.isFetching}
+        onRetry={() => void read.refetch()}
+      />
     );
   } else {
     body = <RecordBars label={WORDS.loading} />;

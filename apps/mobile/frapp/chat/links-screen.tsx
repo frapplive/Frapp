@@ -1,5 +1,4 @@
 import type { ReactNode } from "react";
-import { StyleSheet, View } from "react-native";
 import * as WebBrowser from "expo-web-browser";
 import {
   useChannelLinks,
@@ -8,7 +7,7 @@ import {
 } from "@repo/hooks";
 import { linkListRows } from "@repo/hooks/chat-lists";
 import { LINKS_PANE_WORDS } from "@repo/validation";
-import { color, size } from "@repo/theme/phone";
+import { color } from "@repo/theme/phone";
 import { IconButton } from "../ui/button";
 import { EmptyPlace } from "../ui/empty-place";
 import { Header } from "../ui/header";
@@ -48,14 +47,12 @@ function ListScreen({
   let body: ReactNode;
   if (failed) {
     body = (
-      <View style={styles.inset}>
-        <ErrorCard
-          title={failed}
-          error={error}
-          retrying={retrying}
-          onRetry={onRetry}
-        />
-      </View>
+      <ErrorCard
+        title={failed}
+        error={error}
+        retrying={retrying}
+        onRetry={onRetry}
+      />
     );
   } else if (loading) {
     body = (
@@ -134,7 +131,3 @@ export function LinksScreen({
     </ListScreen>
   );
 }
-
-const styles = StyleSheet.create({
-  inset: { paddingHorizontal: size.screenInset },
-});

@@ -3,7 +3,7 @@ import type { LabelWord } from "./label.model";
 
 type Part = keyof typeof labelLook.parts;
 
-/** What a sheet can have printed on it, and the parts either drawing shows. */
+/** What a ticket can have printed on it, and the parts either drawing shows. */
 export const labelStates: Record<
   string,
   { props: { labels: LabelWord[] }; draws: Part[] }

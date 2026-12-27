@@ -17,7 +17,7 @@ export type TicketProps = {
   color: TicketColour;
   /** What is drawn on it; none where it is one line of a conversation. */
   picture?: PictureName;
-  /** The one coming up, or on now: a white ticket, and a bigger one. */
+  /** The one coming up, or on now: a bigger ticket. */
   next?: boolean;
   /** One in a sidebar: too narrow for the picture. */
   small?: boolean;
@@ -52,7 +52,7 @@ export function ticketPicks({
     size: next ? "next" : small ? "small" : undefined,
     // A ticket that is over is dark all through; the rest have a bright stub.
     stub: over ? { worn: color } : { color },
-    cut: next ? "sheet" : color,
+    cut: color,
     state: over ? "over" : undefined,
     name: next && title.length > ONE_LINE ? "long" : undefined,
   } as const;

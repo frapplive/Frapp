@@ -144,9 +144,6 @@
   .ui-tear-body:where(.ui-tear-body--cut-green) {
     fill: var(--fr-color-ticket-green);
   }
-  .ui-tear-body:where(.ui-tear-body--cut-sheet) {
-    fill: var(--fr-color-paper-sheet);
-  }
   .ui-tear-holes {
     stroke: var(--fr-color-paper-ink-muted);
     opacity: var(--fr-opacity-disabled);

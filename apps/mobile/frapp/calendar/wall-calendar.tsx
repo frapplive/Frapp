@@ -280,7 +280,7 @@ function Arrow({
       onPress={onPress}
       style={({ pressed }) => [styles.arrow, pressed && styles.pressed]}
     >
-      <Symbol name={symbol} tint={paper.inkMuted} />
+      <Symbol name={symbol} tint={paper.inkLight} />
     </Pressable>
   );
 }
@@ -308,6 +308,6 @@ const styles = StyleSheet.create({
     width: space[8],
     height: space[1],
     borderRadius: radius.full,
-    backgroundColor: paper.underFar,
+    backgroundColor: paper.inkLightMuted,
   },
 });

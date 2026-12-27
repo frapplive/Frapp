@@ -17,6 +17,16 @@ export const noteStates: Record<string, { props: NoteProps; draws: Part[] }> = {
     },
     draws: ["frame", "main", "head", "name", "day", "words"],
   },
+  "on a colored card": {
+    props: {
+      face: null,
+      name: "Sam",
+      day: "December 14",
+      words: "Knows half the pledge class already.",
+      on: "card",
+    },
+    draws: ["frame", "main", "head", "name", "day", "words"],
+  },
   "one you can change": {
     props: {
       face: null,

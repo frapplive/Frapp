@@ -1,4 +1,4 @@
-import { StyleSheet, View } from "react-native";
+import { View } from "react-native";
 import {
   DIRECTORY_WORDS as WORDS,
   invitedRowLine,
@@ -16,7 +16,6 @@ import {
 } from "@repo/hooks/use-join-requests";
 import { JOIN_REQUEST_WORDS } from "@repo/validation";
 import { webJoinUrl } from "@/lib/onboarding/chapter-wizard/invite-link";
-import { size } from "@repo/theme/phone";
 import { Button } from "../ui/button";
 import { Dialog } from "../ui/dialog";
 import { EmptyPlace } from "../ui/empty-place";
@@ -66,13 +65,11 @@ export function InvitedList({
 
   if (invited.status === "error") {
     return (
-      <View style={styles.inset}>
-        <ErrorCard
-          title={WORDS.cantLoadInvited}
-          error={invited.error}
-          onRetry={invited.retry}
-        />
-      </View>
+      <ErrorCard
+        title={WORDS.cantLoadInvited}
+        error={invited.error}
+        onRetry={invited.retry}
+      />
     );
   }
   if (invited.status === "loading" || asks.loading) {
@@ -139,14 +136,12 @@ export function InvitedList({
   return (
     <>
       {asks.failed ? (
-        <View style={styles.inset}>
-          <ErrorCard
-            title={JOIN_REQUEST_WORDS.loadFailed}
-            error={asks.error}
-            onRetry={asks.retry}
-            retrying={asks.retrying}
-          />
-        </View>
+        <ErrorCard
+          title={JOIN_REQUEST_WORDS.loadFailed}
+          error={asks.error}
+          onRetry={asks.retry}
+          retrying={asks.retrying}
+        />
       ) : null}
       {asks.rows.length > 0 ? (
         <View>
@@ -225,7 +220,3 @@ const ICONS = {
   again: "message",
   revoke: "delete",
 } as const;
-
-const styles = StyleSheet.create({
-  inset: { paddingHorizontal: size.screenInset },
-});

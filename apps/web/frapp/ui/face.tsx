@@ -41,8 +41,6 @@ const FACE_SIZE_CLASSES = {
   strip: "fr:size-face-strip fr:text-title",
   /** On a name card. */
   card: "fr:size-face-card fr:text-display-small",
-  /** Whose name a page is showing a whole room (the bid vote's stage). */
-  stage: "fr:size-face-stage fr:text-display",
 } as const;
 
 const FACE_SHAPE_CLASSES = {

@@ -19,6 +19,10 @@ type OnThePage = {
 const EDGES: HouseFrame = { top: 0, right: 0, bottom: 0, left: 0 };
 /** The drawing is fetched, and its first picture made, a screen before anybody gets to it. */
 const AHEAD = "100% 0px";
+/** How fast the page goes, in points a ms, when it's flying past under a thumb. */
+const FLYING = 1;
+/** How long it has gone slower than that, in ms, for the flight to be over. */
+const LANDS = 150;
 /** The least the shared pole of two houses moves by, in points, for the page to move them after it. */
 const MOVED = 0.1;
 
@@ -38,9 +42,39 @@ function placePole(canvas: HTMLCanvasElement, scene: HouseScene) {
 }
 
 /**
- * Runs the app's house on a canvas, and gives back what ends it. After its
- * first picture it only draws while somebody can see it. `link` says what to
- * show, and holds on to it until there is a drawing to tell.
+ * Gives back whether the page is flying past, and says when that changes.
+ * A picture of the house keeps the browser busy for long enough that a page
+ * flying past goes black. Somebody who reads their way down never gets there.
+ */
+function watchFlight(over: AbortSignal, changed: () => void) {
+  let [y, at] = [window.scrollY, performance.now()];
+  let landing = 0;
+  window.addEventListener(
+    "scroll",
+    () => {
+      const now = performance.now();
+      const fast = Math.abs(window.scrollY - y) > FLYING * (now - at);
+      [y, at] = [window.scrollY, now];
+      if (!fast) return;
+      const tookOff = !landing;
+      window.clearTimeout(landing);
+      landing = window.setTimeout(() => {
+        landing = 0;
+        changed();
+      }, LANDS);
+      if (tookOff) changed();
+    },
+    { passive: true, signal: over },
+  );
+  over.addEventListener("abort", () => window.clearTimeout(landing));
+  return () => landing !== 0;
+}
+
+/**
+ * Runs the app's house on a canvas, and gives back what ends it. It draws its
+ * first picture when somebody is near, and after that only while they can see
+ * it, and nothing while the page flies past. `link` says what to show, and
+ * holds on to it until there is a drawing to tell.
  *
  * The canvas has three properties for its stylesheet: how big the page shows
  * it (`--shown`), and for one of a pair, where in it their shared pole is
@@ -55,6 +89,15 @@ export function runHouse(
     return () => undefined;
   const run = new AbortController();
   const over = run.signal;
+  const still = window.matchMedia("(prefers-reduced-motion: reduce)");
+  let [opened, close, onScreen, drawn] = [false, false, false, false];
+  let rest = () => {};
+  const flying = watchFlight(over, () => rest());
+  const away = () => {
+    const seen = drawn ? onScreen && !document.hidden : close;
+    // With motion reduced it only draws what has changed, which is there before anybody is.
+    return flying() || !(seen || still.matches);
+  };
   const lose = (reason: string) => {
     if (over.aborted) return;
     run.abort();
@@ -66,8 +109,6 @@ export function runHouse(
     const { HouseScene } = await import("@repo/house-scene");
     if (over.aborted) return;
     const section = canvas.parentElement!;
-    const still = window.matchMedia("(prefers-reduced-motion: reduce)");
-    let [drawn, onScreen] = [false, false];
     let next = 0;
 
     const measure = () => {
@@ -77,6 +118,7 @@ export function runHouse(
       link.leaveFree({ ...EDGES, ...frame });
     };
     link.move(still.matches);
+    link.pause(away());
     measure();
     const scene = new HouseScene(
       canvas,
@@ -100,12 +142,10 @@ export function runHouse(
     const follow = () => {
       if (place() && !still.matches) next = requestAnimationFrame(follow);
     };
-    const rest = () => {
-      // With motion reduced it only draws what has changed, which is there before anybody is.
-      const away = drawn && !still.matches && (!onScreen || document.hidden);
-      link.pause(away);
+    rest = () => {
+      link.pause(away());
       cancelAnimationFrame(next);
-      if (!away) follow();
+      if (!away()) follow();
     };
 
     // Made after the drawing's own, so it comes once the canvas has been drawn at its new size.
@@ -139,8 +179,9 @@ export function runHouse(
 
   const near = new IntersectionObserver(
     (seen) => {
-      if (!seen.some(({ isIntersecting }) => isIntersecting)) return;
-      near.disconnect();
+      close = seen.at(-1)!.isIntersecting;
+      if (opened || !close) return rest();
+      opened = true;
       open().catch((error: unknown) => lose(String(error)));
     },
     { rootMargin: AHEAD },

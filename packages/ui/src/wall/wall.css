@@ -54,7 +54,7 @@
     width: 100%;
     border-radius: var(--fr-radius-group);
     overflow: hidden;
-    background-image: var(--fr-background-image-paper-sheet);
+    background-image: var(--fr-background-image-paper-ticket-coral);
   }
   .ui-wall-band {
     position: relative;
@@ -129,7 +129,7 @@
     letter-spacing: var(--fr-text-small--letter-spacing);
     font-weight: var(--fr-text-small--font-weight);
     flex: 1 1 0%;
-    color: var(--fr-color-paper-ink-muted);
+    color: var(--fr-color-paper-ink-light-muted);
     text-align: center;
   }
   .ui-wall-week {
@@ -198,14 +198,14 @@
     letter-spacing: var(--fr-text-title--letter-spacing);
     font-weight: var(--fr-text-title--font-weight);
     font-weight: var(--fr-font-weight-bold);
-    color: var(--fr-color-paper-ink);
+    color: var(--fr-color-paper-ink-light);
   }
   .ui-wall-digits:where(.ui-wall-digits--tone-outside) {
-    color: var(--fr-color-paper-ink-muted);
+    color: var(--fr-color-paper-ink-light-muted);
     font-weight: var(--fr-font-weight-regular);
   }
   .ui-wall-digits:where(.ui-wall-digits--tone-today) {
-    color: var(--fr-color-paper-ink-rust);
+    color: var(--fr-color-paper-ink-late);
   }
   .ui-wall-dots {
     position: relative;

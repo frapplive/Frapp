@@ -2,12 +2,21 @@
  * What a name card says (`@repo/ui`'s `name-card`), yours and a member's, on
  * both apps: the line under the name, how they are right now, and their roles.
  */
+import { PERSON_COLOURS, type PersonColour } from "@repo/theme/paper";
 import { NEW_MEMBER_ROLE_SYSTEM_KEY, isBaseRole } from "@repo/validation";
 import { DIRECTORY_WORDS as WORDS } from "./directory-page";
 import { cutChips } from "./member-assignments";
+import { memberHashIndex } from "./member-avatar-color";
 import { MEMBER_STATUS_TONE, type MemberStatus } from "./member-status";
 import { OWN_PROFILE_WORDS } from "./own-profile";
 import { presenceLabel, type PresenceStatus } from "./presence-status";
+
+/**
+ * The color someone's card is cut from: the one behind their letters
+ * everywhere else, so a photo doesn't change it.
+ */
+export const nameCardColour = (userId: string): PersonColour =>
+  PERSON_COLOURS[memberHashIndex(userId, PERSON_COLOURS.length)]!;
 
 /**
  * The line under a name on its card, yours or a member's: the nickname the

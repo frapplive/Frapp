@@ -1,5 +1,5 @@
 /**
- * What words on paper are written in: on a light sheet, and on a dark one. A
+ * What words on paper are written in: on a bright color, and on a dark one. A
  * file of its own because the house before the app (`packages/house-scene`) is
  * drawn in them too, and its page carries every module it imports.
  */

@@ -2,17 +2,16 @@ import type { components } from "@repo/api-sdk";
 import { parseInstant } from "@repo/formatting";
 import {
   RUSH_BID_VOTE_ANSWERS,
-  formatRushRatingAverage,
-  formatRushRatingCount,
-  rushRatingStars,
+  faceInitials,
   type RushBidVoteAnswer,
-  type RushBidVoteNamesSeenBy,
 } from "@repo/validation";
 import {
   RUSH_BID_VOTE_WORDS as WORDS,
   bidVoteClosesWords,
-  bidVoteUntilWords,
+  bidVoteTimeWords,
 } from "./rush-bid-vote-words";
+import { rushCardBy, rushWhose } from "./rush-people";
+import { rushRatingSummary } from "./rush-pipeline";
 
 /**
  * The vote page's rules (#7674, `spec/behavior/rush.md` § Voting on bids):
@@ -32,7 +31,7 @@ export type RushBidVoteAnswerNames =
   components["schemas"]["RushBidVoteAnswersDto"];
 
 /** Where a name stands on this device's clock. */
-export type RushBidVotePhase =
+type RushBidVotePhase =
   | "waiting"
   | "voting"
   /** Past its closing time, its result not read yet. */
@@ -74,21 +73,17 @@ interface RushBidVotePill {
   picked: boolean;
 }
 
+/** How many have voted, against how many must (`Ballot`'s `turnout`). */
 interface RushBidVoteTurnout {
   /** "31 of 47 have voted"; "19 of 47 voted" once closed. */
   line: string;
-  /** "Quorum 24", over the bar's mark. */
-  quorum: string;
+  /** "24 needed". */
+  needed: string;
   /** How much of the bar is filled, and where its mark is: 0 to 1. */
   fill: number;
   mark: number;
-  /** `warn` once voting closed under the mark. */
-  tone: "accent" | "warn";
-}
-
-interface RushBidVoteCount {
-  /** "39 yes, 4 no, 1 abstained". */
-  line: string;
+  /** Voting closed under the mark. */
+  short: boolean;
 }
 
 export interface RushBidVoteNameView {
@@ -97,73 +92,93 @@ export interface RushBidVoteNameView {
   nameId: string;
   round: number;
   candidateId: string;
-  /** Its place in the list, from 1. */
+  /** Its place in the vote, from 1. */
   number: number;
   name: string;
-  /** "Class of 2029", "Brandon Yee's prospect": one line on web, two on the phone. */
-  meta: string[];
-  /** `lit` of the five stars, `average` "4.5", `count` "14 ratings". */
-  rating: { lit: number; average: string; count: string } | null;
+  initials: string;
+  /** "Devin's prospect · Class of 2029". */
+  by: string | null;
+  /** "4.5" and "from 14 ratings", to whoever was sent them; never on a wall. */
+  rating: { average: string; from: string } | null;
   phase: RushBidVotePhase;
   /** Where it stands, unless it is open: "Passed", "Not open yet". */
-  outcome: string | null;
+  outcome: {
+    word: string;
+    went: "passed" | "failed" | "short" | null;
+  } | null;
   /**
-   * At the end of its row in the list beside the stage: a mark, or a word
-   * ("Voting", "Skipped", "No result"). `spoken` is all of the row.
+   * Its line among everybody: "Voting", "Skipped", the viewer's own answer, or
+   * what came of it, with a mark. `spoken` is all of the line.
    */
-  rail: {
+  standing: {
     mark: "passed" | "notPassed" | null;
     word: string | null;
     spoken: string;
   };
   /** The viewer's three answers (two when nobody may abstain). */
   pills: RushBidVotePill[] | null;
+  /** The one they gave, in words. */
+  answer: string | null;
   /**
-   * What its row in a list says: "31 of 47 voted" while voting is open, then
-   * what came of it, "Too few voted" with the `turnout` it had. A row with
-   * `pills` has it too when the viewer runs the vote, so draw both.
+   * What its card in a list says under the name: "31 of 47 voted" while voting
+   * is open, to whoever runs it or has no answer to give, and the rating to a
+   * voter; then what came of it, "Too few voted, 19 of the 24 needed".
    */
   line: string | null;
-  /** The quorum bar: while voting is open, and when too few voted. */
   turnout: RushBidVoteTurnout | null;
-  /** Yes and no, to whoever may see them. */
-  count: RushBidVoteCount | null;
+  /** How the answers split, to whoever may see it. */
+  split: {
+    yes: number;
+    no: number;
+    abstain: number;
+    line: string;
+    /** "67% to pass". */
+    toPass: string | null;
+  } | null;
   /** The viewer may read who gave each answer (`useRushBidVoteNames`). */
   opensNames: boolean;
   /**
-   * Its count and names are for whoever runs votes alone. Draw them with a
-   * lock, and on a page others may be looking at only once they are asked for.
+   * Its count and names are for whoever runs votes alone. On a page others may
+   * be looking at, draw them only once they are asked for.
    */
   hushed: boolean;
 }
 
-export interface RushBidVoteChip {
-  label: string;
-  symbol: "lock" | "people" | "clock" | null;
+/** Everybody in the vote but the one shown, beside them on web. */
+export interface RushBidVoteGroup {
+  title: string;
+  names: RushBidVoteNameView[];
 }
 
 export interface RushBidVoteView {
   voteId: string;
   mode: RushBidVote["mode"];
   running: boolean;
-  /** One name at a time, or every name in a list. */
+  /** A runner's own page, up where the whole room reads it. */
+  onWall: boolean;
+  /**
+   * One name at a time: a vote in the room, one name alone, and a vote open
+   * for a while until the viewer has answered on everybody. Else every name in
+   * a list.
+   */
   layout: "stage" | "list";
-  /** The names are listed beside the stage: a vote in the room with several. */
-  rail: boolean;
   names: RushBidVoteNameView[];
   /** The name on the stage; `null` in a list. */
   stage: RushBidVoteNameView | null;
-  /** "3 of 6" while a vote in the room runs. */
-  place: string | null;
-  /** "3 left": names in a day vote waiting on the viewer. */
-  left: string | null;
-  /** The phone's title: "Bid vote · 3 left". */
+  /** The one to answer after it, so their page can be read ahead. */
+  upNext: RushBidVoteNameView | null;
+  /** Which of several is on the stage. */
+  steps: { at: number; of: number } | null;
+  /** The others, where a wide page lists them beside the stage. */
+  groups: RushBidVoteGroup[];
+  /** The stage's name: "Bid vote, 1 of 3". */
+  title: string;
+  /** Web's: "Bid vote · 3 left", what waits on the viewer. */
   titleLine: string;
-  chips: {
-    pass: RushBidVoteChip | null;
-    seenBy: RushBidVoteChip | null;
-    until: RushBidVoteChip | null;
-  };
+  /** The vote's rules, and what the stage doesn't draw of how it stands. */
+  rules: string | null;
+  /** Over a list. */
+  heading: { title: string; line: string | null };
   /** The runner's one action in the header. */
   headerAction: RushBidVoteAction | null;
   /** The runner's actions on the name shown, or a list's; the main one first. */
@@ -223,23 +238,19 @@ function phaseOf(name: RushBidVoteName, timeUp: boolean): RushBidVotePhase {
 }
 
 /** What each phase says of a name nobody can answer. */
-const OUTCOMES: Record<RushBidVotePhase, string | null> = {
-  waiting: WORDS.notOpenYet,
+const OUTCOMES: Record<RushBidVotePhase, RushBidVoteNameView["outcome"]> = {
+  waiting: { word: WORDS.notOpenYet, went: null },
   voting: null,
-  counting: WORDS.votingClosed,
-  short: WORDS.tooFew,
-  passed: WORDS.passed,
-  notPassed: WORDS.notPassed,
-  skipped: WORDS.skipped,
-  none: WORDS.noResult,
+  counting: { word: WORDS.votingClosed, went: null },
+  short: { word: WORDS.tooFew, went: "short" },
+  passed: { word: WORDS.passed, went: "passed" },
+  notPassed: { word: WORDS.notPassed, went: "failed" },
+  skipped: { word: WORDS.skipped, went: null },
+  none: { word: WORDS.noResult, went: null },
 };
 
-/** What each phase says in the list beside the stage. A result is a mark there, and a name still to come says nothing. */
-const RAIL_WORDS: Partial<Record<RushBidVotePhase, string>> = {
-  voting: WORDS.voting,
-  skipped: WORDS.skipped,
-  none: WORDS.noResult,
-};
+/** The answers in the order they are drawn: Yes is under a right thumb. */
+const DRAWN: readonly RushBidVoteAnswer[] = ["no", "abstain", "yes"];
 
 /** Names left without a result if the vote ends now. */
 const UNSETTLED: ReadonlySet<RushBidVoteName["status"]> = new Set([
@@ -306,10 +317,10 @@ function lastOpen(
 }
 
 /**
- * Where every name stands. It never comes back to what it was: a name opened
+ * Where the vote stands. It never comes back to what it was: a name opened
  * again is in its next round.
  */
-function standingOf(vote: RushBidVote): string {
+function stateOf(vote: RushBidVote): string {
   return vote.names
     .map((name) => `${bidVoteNameKey(name)}:${name.status}`)
     .join("/");
@@ -320,11 +331,21 @@ export function pickBidVoteName(
   vote: RushBidVote,
   nameId: string,
 ): RushBidVotePick {
-  return { nameId, during: standingOf(vote) };
+  return { nameId, during: stateOf(vote) };
 }
 
+/** The one chosen to look at, while the vote stands where it did. */
+const chosenName = (
+  vote: RushBidVote,
+  pick: RushBidVotePick | null | undefined,
+): RushBidVoteName | null =>
+  (pick &&
+    pick.during === stateOf(vote) &&
+    vote.names.find((name) => name.id === pick.nameId)) ||
+  null;
+
 /**
- * The name on the stage: the one chosen, while the vote stands where it did;
+ * The name on the stage in the room, or of a vote on one name: the one chosen;
  * else the open one; else the last to be open, which stays up until the next
  * name opens; else the first name still to come.
  */
@@ -333,12 +354,8 @@ function shownName(
   { pick, opened }: RushBidVoteViewOptions,
 ): RushBidVoteName | null {
   const { names } = vote;
-  const chosen =
-    pick && pick.during === standingOf(vote)
-      ? names.find((name) => name.id === pick.nameId)
-      : undefined;
   return (
-    chosen ??
+    chosenName(vote, pick) ??
     names.find(isOpen) ??
     lastOpen(vote, opened) ??
     names.find((name) => name.status === "waiting") ??
@@ -376,32 +393,34 @@ function timeIsUp(vote: RushBidVote, now: Date): boolean {
   return closes !== null && closes.getTime() <= now.getTime();
 }
 
-function metaOf(name: RushBidVoteName, viewerId: string | null): string[] {
-  const meta: string[] = [];
-  if (name.class_year !== null) meta.push(WORDS.classOf(name.class_year));
-  if (name.owner_id !== null && name.owner_id === viewerId) {
-    meta.push(WORDS.yourProspect);
-  } else if (name.owner_name) meta.push(WORDS.prospectOf(name.owner_name));
-  return meta;
-}
+/**
+ * A room vote on its runner's wide page: a room is reading it, and still is
+ * once the vote has ended.
+ */
+const isOnWall = (
+  vote: RushBidVote,
+  { bigScreen = false }: RushBidVoteViewOptions,
+): boolean => bigScreen && vote.mode === "room" && vote.viewer_runs;
 
+/** Nothing for somebody nobody has rated: the card has better to say. */
 function ratingOf(name: RushBidVoteName): RushBidVoteNameView["rating"] {
-  if (!name.rating_count || name.rating_average == null) return null;
-  return {
-    lit: rushRatingStars(name.rating_average),
-    average: formatRushRatingAverage(name.rating_average),
-    count: formatRushRatingCount(name.rating_count),
-  };
+  const rating = rushRatingSummary(name);
+  return rating?.average
+    ? { average: rating.average, from: rating.from }
+    : null;
 }
 
 const share = (part: number, whole: number) =>
   whole > 0 ? Math.min(1, Math.max(0, part / whole)) : 0;
 
+/**
+ * How many have voted against how many must: to a whole room, to whoever only
+ * runs the vote, and to everybody once too few did.
+ */
 function turnoutOf(
-  name: RushBidVoteName,
+  { eligible, quorum_needed: needed, voted }: RushBidVoteName,
   phase: RushBidVotePhase,
 ): RushBidVoteTurnout | null {
-  const { eligible, quorum_needed: needed, voted } = name;
   if (phase !== "voting" && phase !== "short") return null;
   if (eligible === null || needed === null) return null;
   return {
@@ -409,33 +428,55 @@ function turnoutOf(
       phase === "voting"
         ? WORDS.haveVoted(voted, eligible)
         : WORDS.voted(voted, eligible),
-    quorum: WORDS.quorum(needed),
+    needed: WORDS.needed(needed),
     fill: share(voted, eligible),
     mark: share(needed, eligible),
-    tone: phase === "short" ? "warn" : "accent",
+    short: phase === "short",
   };
+}
+
+/** Its line among everybody: one still to come says nothing. */
+function standingOf(
+  name: string,
+  phase: RushBidVotePhase,
+  answer: string | null,
+  mode: RushBidVote["mode"],
+): RushBidVoteNameView["standing"] {
+  const outcome = OUTCOMES[phase]?.word ?? null;
+  if (phase === "passed" || phase === "notPassed") {
+    return { mark: phase, word: outcome, spoken: `${name}, ${outcome}` };
+  }
+  // One name is open at a time in the room; open for a while, they all are.
+  const word =
+    phase === "voting"
+      ? mode === "room"
+        ? WORDS.voting
+        : answer
+      : phase === "skipped" || phase === "none"
+        ? outcome
+        : null;
+  const spoken = [name, word ?? outcome].filter(Boolean).join(", ");
+  return { mark: null, word, spoken };
 }
 
 function nameView(
   name: RushBidVoteName,
   at: number,
   vote: RushBidVote,
-  { now, viewerId, bigScreen = false }: RushBidVoteViewOptions,
+  options: RushBidVoteViewOptions,
 ): RushBidVoteNameView {
+  const { now, viewerId } = options;
   const phase = phaseOf(name, timeIsUp(vote, now));
   const settled = phase === "passed" || phase === "notPassed";
   const outcome = OUTCOMES[phase];
-  const turnout = turnoutOf(name, phase);
   const counts = settled ? bidVoteCounts(name) : null;
-  const row =
-    phase === "voting" && name.eligible !== null
-      ? WORDS.voted(name.voted, name.eligible)
-      : outcome;
   const answers =
-    phase === "voting" &&
-    name.viewer_can_answer &&
-    !(bigScreen && vote.mode === "room" && vote.viewer_runs);
-  const railWord = RAIL_WORDS[phase] ?? null;
+    phase === "voting" && name.viewer_can_answer && !isOnWall(vote, options);
+  const answer =
+    answers && name.viewer_answer ? WORDS.answers[name.viewer_answer] : null;
+  // The room may not read it, as it may not read what members say.
+  const rating = isOnWall(vote, options) ? null : ratingOf(name);
+  const { eligible, voted, quorum_needed: needed } = name;
   return {
     key: bidVoteNameKey(name),
     nameId: name.id,
@@ -443,31 +484,39 @@ function nameView(
     candidateId: name.candidate_id,
     number: at + 1,
     name: name.display_name,
-    meta: metaOf(name, viewerId),
-    rating: ratingOf(name),
+    initials: faceInitials(name.display_name),
+    by: rushCardBy(rushWhose(name, viewerId), name.class_year),
+    rating,
     phase,
     outcome,
-    rail: {
-      mark: settled ? phase : null,
-      word: railWord,
-      spoken: [name.display_name, railWord ?? outcome]
-        .filter(Boolean)
-        .join(", "),
-    },
+    standing: standingOf(name.display_name, phase, answer, vote.mode),
     pills: answers
-      ? RUSH_BID_VOTE_ANSWERS.filter(
-          (answer) => answer !== "abstain" || name.can_abstain === true,
-        ).map((answer) => ({
-          answer,
-          label: WORDS.answers[answer],
-          picked: name.viewer_answer === answer,
+      ? DRAWN.filter(
+          (each) => each !== "abstain" || name.can_abstain === true,
+        ).map((each) => ({
+          answer: each,
+          label: WORDS.answers[each],
+          picked: name.viewer_answer === each,
         }))
       : null,
-    line: answers && !vote.viewer_runs ? null : row,
-    turnout,
-    count: counts
-      ? { line: WORDS.count(counts.yes, counts.no, counts.abstain) }
-      : null,
+    answer,
+    line:
+      phase === "voting"
+        ? answers && !vote.viewer_runs
+          ? rating && `${rating.average} ${rating.from}`
+          : eligible === null
+            ? null
+            : WORDS.voted(voted, eligible)
+        : phase === "short" && needed !== null
+          ? WORDS.tooFewOf(voted, needed)
+          : (outcome?.word ?? null),
+    turnout: vote.mode === "room" || !answers ? turnoutOf(name, phase) : null,
+    split: counts && {
+      ...counts,
+      line: WORDS.count(counts.yes, counts.no, counts.abstain),
+      toPass:
+        name.pass_percent === null ? null : WORDS.toPass(name.pass_percent),
+    },
     opensNames: settled && name.viewer_sees_names,
     hushed: name.names_seen_by !== "everyone",
   };
@@ -484,30 +533,69 @@ function agreed<T>(
   return values.size === 1 ? [...values][0]! : null;
 }
 
-function chipsOf(
+/**
+ * What an answer is given under: until when, and who sees who voted, on one
+ * name or as every name agrees on them.
+ */
+function rulesOf(
   vote: RushBidVote,
-  shown: RushBidVoteName | null,
-  voting: boolean,
+  names: readonly RushBidVoteName[],
+  yours: boolean,
   now: Date,
-): RushBidVoteView["chips"] {
-  const percent =
-    shown?.pass_percent ?? agreed(vote.names, (name) => name.pass_percent);
-  const seenBy: RushBidVoteNamesSeenBy | null =
-    shown?.names_seen_by ?? agreed(vote.names, (name) => name.names_seen_by);
+): (string | null)[] {
+  const seenBy = agreed(names, (name) => name.names_seen_by);
   const closes = parseInstant(vote.closes_at);
-  return {
-    pass:
-      percent === null ? null : { label: WORDS.toPass(percent), symbol: null },
-    seenBy:
-      seenBy === null
+  return [
+    closes && `${timeKept(bidVoteClosesWords(closes, now))}.`,
+    seenBy && WORDS.seenBy[seenBy][yours ? "yours" : "all"],
+  ];
+}
+
+/** A line breaks before "at 8:00 PM", never inside it. */
+const timeKept = (words: string) =>
+  words.replace(/ at (\S+) (\S+)$/, " at\u00a0$1\u00a0$2");
+
+const sentences = (each: (string | null)[]) =>
+  each.filter(Boolean).join(" ") || null;
+
+/** Under the stage's name: the rules while it is open, then who sees the count. */
+function stageRules(
+  vote: RushBidVote,
+  raw: RushBidVoteName,
+  { phase, pills, turnout, split, hushed }: RushBidVoteNameView,
+  now: Date,
+): string | null {
+  if (phase === "voting") {
+    return sentences([
+      turnout || raw.eligible === null
         ? null
-        : {
-            label: WORDS.seenBy[seenBy],
-            symbol: seenBy === "nobody" ? "lock" : "people",
-          },
-    until:
-      voting && closes
-        ? { label: bidVoteUntilWords(closes, now), symbol: "clock" }
+        : `${WORDS.haveVoted(raw.voted, raw.eligible)}.`,
+      ...rulesOf(vote, [raw], pills !== null, now),
+    ]);
+  }
+  return split && hushed ? WORDS.hushed : null;
+}
+
+/** Over a list of everybody. */
+function headingOf(
+  vote: RushBidVote,
+  names: readonly RushBidVoteNameView[],
+  now: Date,
+): RushBidVoteView["heading"] {
+  const open = names.some((name) => name.phase === "voting");
+  const closes = parseInstant(vote.closes_at);
+  if (open && closes && names.some((name) => name.pills)) {
+    return {
+      title: WORDS.everyone,
+      line: WORDS.canChange(bidVoteTimeWords(closes, now)),
+    };
+  }
+  return {
+    title: WORDS.title,
+    line: open
+      ? sentences(rulesOf(vote, vote.names, false, now))
+      : names.some((name) => name.split && name.hushed)
+        ? WORDS.hushed
         : null,
   };
 }
@@ -655,7 +743,7 @@ function runnerActions(
   const opens = own[0]?.key === "open";
   if (live || (opens && next)) return { headerAction, actions: own };
   const on = next
-    ? action("next", WORDS.next(next.display_name), {
+    ? action("next", WORDS.next, {
         do: "open",
         nameId: next.id,
       })
@@ -671,31 +759,75 @@ export function rushBidVoteView(
   vote: RushBidVote,
   options: RushBidVoteViewOptions,
 ): RushBidVoteView {
+  const { now, pick } = options;
   const running = vote.status === "open";
   const inRoom = running && vote.mode === "room";
-  const layout = inRoom || vote.names.length === 1 ? "stage" : "list";
-  const shown = layout === "stage" ? shownName(vote, options) : null;
   const names = vote.names.map((name, at) => nameView(name, at, vote, options));
-  const stage = names.find((name) => name.nameId === shown?.id) ?? null;
   const several = names.length > 1;
-  const place =
-    inRoom && several && stage ? WORDS.place(stage.number, names.length) : null;
-  const waiting = layout === "list" ? bidVoteLeft(vote, options.now) : 0;
-  const left = waiting > 0 ? WORDS.left(waiting) : null;
-  const voting = names.some((name) => name.phase === "voting");
+  // Open for a while, whoever has answers to give is taken through everybody.
+  const toAnswer = names.filter((name) => name.pills && name.answer === null);
+  const oneByOne = !inRoom && several;
+  const raw = oneByOne
+    ? names.some((name) => name.pills)
+      ? (chosenName(vote, pick) ??
+        vote.names.find((name) => name.id === toAnswer[0]?.nameId) ??
+        null)
+      : null
+    : shownName(vote, options);
+  const stage = names.find((name) => name.nameId === raw?.id) ?? null;
+  const others = names.filter((name) => name !== stage);
+  const steps =
+    stage && several && running ? { at: stage.number, of: names.length } : null;
+  const left = oneByOne && toAnswer.length > 0 ? toAnswer.length : null;
   return {
     voteId: vote.id,
     mode: vote.mode,
     running,
-    layout,
-    rail: inRoom && several,
+    onWall: isOnWall(vote, options),
+    layout: stage ? "stage" : "list",
     names,
     stage,
-    place,
-    left,
-    titleLine: [WORDS.title, left ?? place].filter(Boolean).join(" · "),
-    chips: chipsOf(vote, shown, voting, options.now),
-    ...runnerActions(vote, shown, options),
+    upNext:
+      (inRoom && raw
+        ? names.find(
+            (name) => name.nameId === nextBidVoteName(vote.names, raw.id)?.id,
+          )
+        : toAnswer.find((name) => name !== stage)) ?? null,
+    steps,
+    groups: !steps
+      ? []
+      : inRoom
+        ? [{ title: WORDS.everybody, names }]
+        : [
+            {
+              title: WORDS.toAnswer,
+              names: others.filter((name) => toAnswer.includes(name)),
+            },
+            {
+              title: WORDS.answered,
+              names: others.filter((name) => name.answer !== null),
+            },
+            {
+              title: WORDS.rest,
+              names: others.filter((name) => !name.pills),
+            },
+          ].filter((group) => group.names.length > 0),
+    title: steps
+      ? `${WORDS.title}, ${WORDS.place(steps.at, steps.of)}`
+      : WORDS.title,
+    titleLine: [
+      WORDS.title,
+      left !== null
+        ? WORDS.left(left)
+        : inRoom && steps
+          ? WORDS.place(steps.at, steps.of)
+          : null,
+    ]
+      .filter(Boolean)
+      .join(" · "),
+    rules: raw && stage ? stageRules(vote, raw, stage, now) : null,
+    heading: headingOf(vote, names, now),
+    ...runnerActions(vote, raw, options),
   };
 }
 

@@ -1,18 +1,15 @@
 import { inEachColour, TICKET_COLOURS } from "../look/colours";
 import { look } from "../look/look";
 
-/** The line round a type's dot, so a pale one still shows on paper. */
-const EDGE = { borderWidth: "hair", borderColor: "paper.inkMuted" } as const;
-
 /**
- * A pill on a sheet of paper or a ticket: a role somebody holds, a type an
+ * A pill on a colored card: a role somebody holds, a type an
  * event can be, who may read something. One that is picked is filled with its own color.
  */
 export const paperChipLook = look({
   name: "paper-chip",
   variants: {
     size: ["small"],
-    on: ["ticket"],
+    state: ["picked"],
     color: TICKET_COLOURS,
     picked: TICKET_COLOURS,
   },
@@ -30,11 +27,10 @@ export const paperChipLook = look({
         paddingTop: 1,
         paddingBottom: 1,
         borderRadius: "full",
-        backgroundColor: "paper.label",
+        backgroundColor: "paper.labelNight",
       },
       when: {
         size: { small: { minHeight: 7, paddingLeft: 2.5 } },
-        on: { ticket: { backgroundColor: "paper.labelNight" } },
         picked: inEachColour("backgroundColor", "ticketStub"),
       },
     },
@@ -45,18 +41,19 @@ export const paperChipLook = look({
         width: "dot",
         height: "dot",
         borderRadius: "full",
-        backgroundColor: "paper.underFar",
+        backgroundColor: "paper.inkLightMuted",
       },
       when: {
-        color: inEachColour("backgroundColor", "ticketStub", EDGE),
+        color: inEachColour("backgroundColor", "ticketStub"),
       },
     },
     check: { base: { width: 3.5, height: 3.5 } },
     tick: { base: { stroke: "paper.ink" } },
     // It gives way to its own length, never what is before it.
     word: {
-      base: { text: "label", textWeight: "semibold", color: "paper.ink" },
-      when: { on: { ticket: { color: "paper.inkLight" } } },
+      base: { text: "label", textWeight: "semibold", color: "paper.inkLight" },
+      // One that is picked has its own bright color behind its word.
+      when: { state: { picked: { color: "paper.ink" } } },
     },
   },
 });

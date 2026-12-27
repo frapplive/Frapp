@@ -4,10 +4,11 @@ import type { ReactNode } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { FrappClientProvider } from "@repo/hooks";
+import { nameCardColour } from "@repo/hooks/name-card";
 import { MemberCard } from "./member-card";
 
 /**
- * A member's card (#6454, #9146): who they are on the paper name card, then a
+ * A member's card (#6454, #9146): who they are on their name card, then a
  * short contact's facts; an alumnus leads with where they are now, the
  * officer's "..." holds only what they may do, and Remove asks first.
  */
@@ -308,6 +309,13 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("MemberCard", () => {
+  it("is cut from the color behind their letters", () => {
+    const { container } = open();
+    expect(container.querySelector(".ui-name-card-frame")).toHaveClass(
+      `ui-name-card-frame--color-${nameCardColour(COLE.user_id)}`,
+    );
+  });
+
   it("reads like a short contact: Message, bio, facts, roles, points", () => {
     open();
     expect(

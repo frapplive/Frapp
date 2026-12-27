@@ -115,6 +115,7 @@ const QUIET_WORDING: ReadonlySet<string> = new Set(
     "Edit dates",
     "Enter a result",
     "Follow-up",
+    "In this vote",
     "Mute: failed",
     "New code",
     "New season",

@@ -137,9 +137,7 @@ export function EventTicket(props: EventTicketProps<string>) {
             ) : null}
           </div>
         ) : null}
-        {labels && labels.length > 0 ? (
-          <Labels labels={labels} on="ticket" />
-        ) : null}
+        {labels && labels.length > 0 ? <Labels labels={labels} /> : null}
         {typeof about === "string" ? (
           <p className={aboutClass}>{about}</p>
         ) : (

@@ -360,6 +360,9 @@ export function useRushProspectRecord({
 /** How much of a long record shows until the rest is asked for. */
 const RECORD_SHOWN = 5;
 
+const heldBack = (count: number, shown: number) =>
+  count > shown + 1 ? count - shown : 0;
+
 /**
  * The newest of a list, and what shows all of it: `null` when it does, or when
  * it would only be hiding one. How many are held back is settled as it opens,
@@ -369,19 +372,28 @@ export function useRushNewest<T>(
   items: readonly T[],
   /** Which end of the list the newest is at. */
   newest: "first" | "last",
+  {
+    shown = RECORD_SHOWN,
+    opened = "",
+  }: {
+    shown?: number;
+    /** Another list opened in the same place is another string. */
+    opened?: string;
+  } = {},
 ): {
   items: readonly T[];
   showAll: { label: string; show: () => void } | null;
 } {
-  const [held, setHeld] = useState(
-    items.length > RECORD_SHOWN + 1 ? items.length - RECORD_SHOWN : 0,
-  );
+  const opening = { opened, count: heldBack(items.length, shown) };
+  const [kept, setKept] = useState(opening);
+  const { count: held } = kept.opened === opened ? kept : opening;
+  if (kept.opened !== opened) setKept(opening);
   if (held === 0 || held >= items.length) return { items, showAll: null };
   return {
     items: newest === "first" ? items.slice(0, -held) : items.slice(held),
     showAll: {
       label: showAllLabel(items.length),
-      show: () => setHeld(0),
+      show: () => setKept({ opened, count: 0 }),
     },
   };
 }

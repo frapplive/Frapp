@@ -22,6 +22,7 @@ import {
   openedProspectStates,
   prospectCardStates,
 } from "@repo/ui/states/prospect";
+import { ballotStates, ballotStepsStates } from "@repo/ui/states/ballot";
 import { ratingStates } from "@repo/ui/states/rating";
 import {
   openedTaskStates,
@@ -54,6 +55,7 @@ import {
   ProspectFace,
   StageDot,
 } from "@repo/ui/web/prospect";
+import { Ballot, BallotSteps } from "@repo/ui/web/ballot";
 import { Rating } from "@repo/ui/web/rating";
 import {
   OpenedTask,
@@ -93,7 +95,6 @@ import {
   SkeletonRow,
 } from "../ui/states";
 import { ProgressBar } from "../ui/progress";
-import { Stars } from "../ui/stars";
 import { StatusGlyph, StatusSymbol } from "../ui/status-symbol";
 import { Switch } from "../ui/switch";
 import { LockedValue, ViewOnly } from "../ui/locked";
@@ -142,6 +143,12 @@ function Buttons() {
       <Sample label="quiet">
         <Button>Cancel</Button>
         <Button size="small">Send back</Button>
+      </Sample>
+      <Sample label="stage, what a page asks, side by side">
+        <Button size="stage">Vote again</Button>
+        <Button size="stage" variant="accent">
+          Next person
+        </Button>
       </Sample>
       <Sample label="danger, only in the dialog that asked">
         <Button variant="danger">Delete</Button>
@@ -363,10 +370,6 @@ function Tickets() {
   );
 }
 
-/** The chips that go on a ticket: the rest are a name card's. */
-const TICKET_CHIPS = Object.entries(paperChipStates).filter(
-  ([, drawn]) => drawn.props.on === "ticket",
-);
 const NEW_EVENT = eventTicketStates["a new one, with no type yet"]!.props;
 
 /** What waits on somebody, in every state. */
@@ -457,7 +460,7 @@ function MinutesParts() {
               }
               menu={opened.menu && <CornerButton />}
             >
-              {opened.children && <PaperChip word="Everyone" on="ticket" />}
+              {opened.children && <PaperChip word="Everyone" />}
             </OpenedDay>
           </Sample>
         ))}
@@ -476,9 +479,7 @@ function MinutesParts() {
                 lead={<TickBox state="free" />}
                 menu={written.menu && <CornerButton />}
               >
-                {written.children && (
-                  <PaperChip word="Devin Okafor" on="ticket" />
-                )}
+                {written.children && <PaperChip word="Devin Okafor" />}
               </WrittenTask>
             </Sample>
           ),
@@ -500,10 +501,10 @@ function MinutesParts() {
   );
 }
 
-/** The button a sheet of paper has at its corner. */
+/** The button a colored card has at its corner. */
 function CornerButton() {
   return (
-    <IconButton surface="paper" label="Close" onClick={noop}>
+    <IconButton surface="card" label="Close" onClick={noop}>
       <S.close aria-hidden="true" />
     </IconButton>
   );
@@ -518,7 +519,14 @@ function EventTickets() {
           <Sample key={state} stack label={state}>
             <EventTicket
               {...drawn.props}
-              menu={drawn.props.menu && <CornerButton />}
+              menu={
+                drawn.props.menu && (
+                  <S.more
+                    aria-hidden="true"
+                    className="fr:size-icon fr:text-paper-ink"
+                  />
+                )
+              }
             />
           </Sample>
         ))}
@@ -594,6 +602,30 @@ function Prospects() {
   );
 }
 
+/** Somebody the chapter is voting on, and how far through them it is. */
+function Ballots() {
+  return (
+    <Samples>
+      {Object.entries(ballotStates).map(([state, drawn]) => (
+        <Sample key={state} stack label={state}>
+          <Ballot
+            {...drawn.props}
+            facts={drawn.props.facts?.map((fact) => ({
+              ...fact,
+              symbol: <S.people aria-hidden="true" className="fr:size-icon" />,
+            }))}
+          />
+        </Sample>
+      ))}
+      {Object.entries(ballotStepsStates).map(([state, { props }]) => (
+        <Sample key={state} stack label={state}>
+          <BallotSteps {...props} />
+        </Sample>
+      ))}
+    </Samples>
+  );
+}
+
 /** What members say about somebody, and what has happened with them. */
 function NotesAndHistory() {
   return (
@@ -631,7 +663,7 @@ function PaperChips() {
       <Sample stack label="a type, or who may read it, on a ticket">
         <EventTicket {...NEW_EVENT}>
           <div className="fr:flex fr:flex-wrap fr:gap-2">
-            {TICKET_CHIPS.map(([state, { props }]) => (
+            {Object.entries(paperChipStates).map(([state, { props }]) => (
               <PaperChip key={state} {...props} />
             ))}
           </div>
@@ -759,33 +791,18 @@ function StatusSymbols() {
   );
 }
 
-const RATING = {
-  counted: { lit: 4, average: "4.5", count: "14 ratings" },
-  plain: { lit: 3, average: "3" },
-};
+/** Samples of how far along something is. */
+const PROGRESS = { some: 0.6, then: { share: 0.2, fillClass: "fr:bg-warn" } };
 
-/** Samples of a turnout: the bar's fill and the quorum it is held to. */
-const TURNOUT = {
-  plain: 0.6,
-  met: { share: 31 / 47, mark: { share: 24 / 47, label: "Quorum 24" } },
-  short: { share: 19 / 47, mark: { share: 1, label: "Quorum 47" } },
-};
-
-function ProgressAndStars() {
+function Progress() {
   return (
     <Samples>
-      <Sample stack label="ProgressBar: thin, and with a mark to reach">
-        <ProgressBar share={TURNOUT.plain} />
-        <ProgressBar
-          size="thick"
-          fillClass="fr:bg-accent-primary"
-          {...TURNOUT.met}
-        />
-        <ProgressBar size="thick" fillClass="fr:bg-warn" {...TURNOUT.short} />
-      </Sample>
-      <Sample label="Stars: a rating to read, whole stars lit">
-        <Stars {...RATING.counted} />
-        <Stars {...RATING.plain} />
+      <Sample
+        stack
+        label="ProgressBar, and with a second share after the first"
+      >
+        <ProgressBar share={PROGRESS.some} />
+        <ProgressBar share={PROGRESS.some} then={PROGRESS.then} />
       </Sample>
     </Samples>
   );
@@ -794,9 +811,6 @@ function ProgressAndStars() {
 function Faces() {
   return (
     <Samples>
-      <Sample label="a page's one name (stage)">
-        <Face name="Joel Bergstrom" size="stage" />
-      </Sample>
       <Sample label="a person: small, base, medium, large">
         <Face name="Elias Brandt" size="small" tint={PEOPLE[0].tint} />
         <Face name="Devin Okafor" tint={PEOPLE[1].tint} />
@@ -2108,14 +2122,15 @@ export const GALLERY_SECTIONS: readonly GallerySection[] = [
   { name: "Minutes", body: <MinutesParts /> },
   { name: "Opened task", body: <OpenedTasks /> },
   { name: "Prospect and rating", body: <Prospects /> },
+  { name: "Ballot", body: <Ballots /> },
   { name: "Notes and history", body: <NotesAndHistory /> },
-  { name: "Chip on paper", body: <PaperChips /> },
+  { name: "Chip on a card", body: <PaperChips /> },
   { name: "Wall", body: <Walls /> },
   { name: "Name card", body: <NameCards /> },
   { name: "Figures and people", body: <FiguresAndPeople /> },
   { name: "Fact row", body: <FactRows /> },
   { name: "Status symbol", body: <StatusSymbols /> },
-  { name: "Progress and Stars", body: <ProgressAndStars /> },
+  { name: "Progress", body: <Progress /> },
   { name: "Face", body: <Faces /> },
   { name: "Empty line, Error card and Skeleton", body: <States /> },
   { name: "Toast", body: <Toasts /> },

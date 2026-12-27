@@ -88,7 +88,6 @@ function TicketPill({
     >
       <PaperChip
         size="small"
-        on="ticket"
         word={word}
         lead={lead}
         end={<Symbol name="expand" size="small" tint={paper.inkLight} />}

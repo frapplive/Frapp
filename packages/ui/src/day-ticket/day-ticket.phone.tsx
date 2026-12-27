@@ -105,9 +105,7 @@ export function OpenedDay(props: OpenedDayProps<ReturnType<typeof ui>>) {
             {now ? <Now word={now} /> : null}
           </View>
         ) : null}
-        {labels && labels.length > 0 ? (
-          <Labels labels={labels} on="ticket" />
-        ) : null}
+        {labels && labels.length > 0 ? <Labels labels={labels} /> : null}
         {typeof about === "function" ? (
           about(ui("about"))
         ) : about ? (

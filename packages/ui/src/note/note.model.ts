@@ -10,6 +10,8 @@ export type NoteProps = {
   words: ReactNode;
   /** The words are a field: they are drawn as the caller drew them. */
   writing?: boolean;
+  /** It stands on a colored card, where muted words can't be read. */
+  on?: "card";
   /** What can be done with it. */
   menu?: ReactNode;
 };

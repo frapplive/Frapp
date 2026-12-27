@@ -8,8 +8,9 @@ const uiClass = webLook<NameCardLook>("name-card");
 /** Words beside a dot wrap inside the card. */
 const SHRINKS_CLASS = "fr:shrink";
 
-/** Who someone is, on paper. What a press does is the caller's. */
+/** Who someone is, in their own color. What a press does is the caller's. */
 export function NameCard({
+  color,
   face,
   name,
   line,
@@ -21,7 +22,7 @@ export function NameCard({
   around = {},
 }: NameCardProps) {
   return (
-    <div className={uiClass("frame")}>
+    <div className={uiClass("frame", { color })}>
       <div className={uiClass("head")}>
         {face}
         <div className={uiClass("who", { beside: menu ? "menu" : "nothing" })}>

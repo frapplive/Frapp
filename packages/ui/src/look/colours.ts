@@ -1,4 +1,8 @@
-import type { TicketColour } from "@repo/theme/paper";
+import {
+  PERSON_COLOURS,
+  type PersonColour,
+  type TicketColour,
+} from "@repo/theme/paper";
 import type { Style } from "./look";
 
 /** Every color a ticket comes in: the event types', and none. */
@@ -21,15 +25,17 @@ export const TICKET_COLOURS = [
 export const inEachColour = (
   key: "backgroundColor" | "fill",
   family: "ticket" | "ticketStub",
-  /** What else the part wears in every color. */
-  also: Style = {},
-): Record<TicketColour, Style> =>
-  each((it) => ({ [key]: `${family}.${it}`, ...also }));
+): Record<TicketColour, Style> => each((it) => ({ [key]: `${family}.${it}` }));
 
 /** The dark color again, cut as paper: light falls across it. */
 export const cutInEachColour: Record<TicketColour, Style> = each((it) => ({
   paper: `ticket.${it}`,
 }));
+
+/** A person's own color, cut as paper: their name card. */
+export const cutInEachPerson = Object.fromEntries(
+  PERSON_COLOURS.map((it) => [it, { paper: `person.${it}` }]),
+) as Record<PersonColour, Style>;
 
 function each(styleOf: (it: TicketColour) => Style) {
   return Object.fromEntries(

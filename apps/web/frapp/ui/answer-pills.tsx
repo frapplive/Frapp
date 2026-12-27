@@ -2,6 +2,7 @@
 
 import { Button } from "./button";
 import { cn } from "./cn";
+import { S } from "./symbol";
 
 /**
  * A question's answers as separate pills, the one picked in white: a vote's
@@ -18,7 +19,6 @@ export function AnswerPills<T extends string>({
   label,
   track,
   size = "row",
-  className,
 }: {
   options: readonly { answer: T; label: string; picked: boolean }[];
   onPick: (answer: T) => void;
@@ -27,11 +27,11 @@ export function AnswerPills<T extends string>({
   /** The one name every pill's press is recorded under. */
   track: string;
   /**
-   * `row` in a list; `stage` where a page is about the question; `reply` to a
-   * question Frapp asks in a conversation.
+   * `row` in a list; `stage` where a page is about the question: the answers
+   * fill its line between them, and the one already picked is pressed again to
+   * go on with it; `reply` to a question Frapp asks in a conversation.
    */
   size?: "row" | "stage" | "reply";
-  className?: string;
 }) {
   const stage = size === "stage";
   const small = size === "row";
@@ -39,32 +39,31 @@ export function AnswerPills<T extends string>({
     <div
       role="group"
       aria-label={label}
-      className={cn(
-        "fr:flex fr:flex-wrap",
-        small ? "fr:gap-1.5" : "fr:gap-2",
-        stage && "fr:w-full fr:justify-center",
-        className,
-      )}
+      className={cn("fr:flex fr:flex-wrap", GAP_CLASSES[size])}
     >
       {options.map(({ answer, label: words, picked }) => (
         <Button
           key={answer}
           track={track}
           variant={picked ? "main" : "quiet"}
-          size={small ? "small" : "base"}
+          size={stage ? "stage" : small ? "small" : "base"}
           snug={small}
           aria-pressed={picked}
           onClick={() => {
-            if (!picked) onPick(answer);
+            if (!picked || stage) onPick(answer);
           }}
-          // One width where there is room for it, else each its own words'.
-          className={
-            stage ? "fr:max-w-pane-title-floor fr:grow fr:basis-0" : undefined
-          }
+          className={stage ? "fr:grow fr:basis-0" : undefined}
         >
+          {stage && picked ? <S.check aria-hidden="true" /> : null}
           {words}
         </Button>
       ))}
     </div>
   );
 }
+
+const GAP_CLASSES = {
+  row: "fr:gap-1.5",
+  stage: "fr:gap-2.5",
+  reply: "fr:gap-2",
+} as const;

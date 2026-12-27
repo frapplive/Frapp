@@ -4,12 +4,12 @@ type LabelInk = "good" | "bad" | "plain";
 export type LabelWord = { word: string; ink: LabelInk };
 
 export type LabelProps = LabelWord & {
-  /** Printed on dark paper, not on a sheet: a ticket's color, or a task's card. */
-  on?: "ticket" | "card";
+  /** Printed on a task's charcoal, not on a ticket's color. */
+  on?: "card";
 };
 
 export const labelPicks = ({ ink, on }: LabelProps) =>
-  on ? { [on]: ink } : { ink };
+  on ? { card: ink } : { ink };
 
 export type LabelsProps = Pick<LabelProps, "on"> & {
   labels: readonly LabelWord[];

@@ -43,7 +43,8 @@ export type ButtonProps = {
    *
    * - `main`: the screen's one main action, white.
    * - `accent`: the same in the chapter's colour, where the page has no bar
-   *   to hold it: what Frapp Intelligence offers to make.
+   *   to hold it: what Frapp Intelligence offers to make, and a bid vote's
+   *   next step.
    * - `quiet`: everything worded beside it.
    * - `danger`: the confirming press of something that destroys, filled.
    * - `quietOn`: a quiet button whose thing is on, in the chapter's colour
@@ -59,8 +60,9 @@ export type ButtonProps = {
   /**
    * `large` is 44, for a button that stands on its own; `small` is 32, only
    * inside a row or a line of chips, and still answers a touch across 44.
+   * `stage` is 56, one of the two or three a page asks its question with.
    */
-  size?: ControlSize;
+  size?: ControlSize | "stage";
   symbol?: SymbolName;
   /**
    * An outside account's mark before the words, in its owner's colours: the
@@ -214,6 +216,7 @@ export function Button({
         style={({ pressed }) => [
           styles.button,
           step === "small" && styles.buttonSmall,
+          step === "stage" && styles.buttonStage,
           bar && styles.inBar,
           !filled && styles.quiet,
           variant === "plain" && styles.plain,
@@ -244,10 +247,7 @@ export function Button({
         {symbol ? <Symbol name={symbol} size="small" tint={ink} /> : null}
         {brand ? <BrandMark name={brand} tint={ink} /> : null}
         <Text
-          style={[
-            step === "small" ? styles.labelSmall : styles.label,
-            { color: ink },
-          ]}
+          style={[WORDS_AT[step], { color: ink }]}
           numberOfLines={1}
           // The bar's row is one height.
           maxFontSizeMultiplier={bar ? BAR_WORD_MAX_SCALE : undefined}
@@ -255,13 +255,7 @@ export function Button({
           {label}
         </Text>
         {count === undefined ? null : (
-          <Text
-            style={[
-              step === "small" ? styles.labelSmall : styles.label,
-              styles.count,
-              { color: ink },
-            ]}
-          >
+          <Text style={[WORDS_AT[step], styles.count, { color: ink }]}>
             {count}
           </Text>
         )}
@@ -288,9 +282,10 @@ type IconButtonProps = {
    * and Share, #8315). `plain` sits inside a row
    * or a bar, with no fill until pressed. The one thing a row does in
    * place (a due reminder's tick, #8301) is `filled`: a control never wears
-   * an outline (#8315). `paper` is `plain` in ink, on a name card.
+   * an outline (#8315). `paper` is `plain` in ink, on a ticket's
+   * bright end, and `card` in light ink, on the dark of a colored card.
    */
-  surface?: "glass" | "filled" | "plain" | "paper";
+  surface?: "glass" | "filled" | "plain" | "paper" | "card";
   /** `on`: its thing is on, so it wears the chapter's colour. */
   tone?: "plain" | "on";
   /** Its menu or panel is open. */
@@ -337,9 +332,11 @@ export function IconButton({
       ? accent.text
       : surface === "paper"
         ? paper.ink
-        : surface !== "plain" || held || busy
-          ? color.text
-          : color.textMuted;
+        : surface === "card"
+          ? paper.inkLight
+          : surface !== "plain" || held || busy
+            ? color.text
+            : color.textMuted;
   const face = (
     <Pressable
       {...pressTag(track ?? label)}
@@ -385,6 +382,7 @@ const styles = StyleSheet.create({
   // under the form's title.
   plainInBar: { paddingHorizontal: space[5] - BAR_EDGE },
   buttonSmall: { height: size.controlSmall, paddingHorizontal: space[3] },
+  buttonStage: { height: size.barRow },
   main: { backgroundColor: color.mainButton },
   mainPressed: { backgroundColor: color.mainButtonPressed },
   danger: { backgroundColor: color.bad },
@@ -404,6 +402,7 @@ const styles = StyleSheet.create({
   filledHeld: { backgroundColor: color.mainButtonOff },
   label: { ...text("body", "bold") },
   labelSmall: { ...text("label", "bold") },
+  labelStage: { ...text("title", "bold") },
   count: { fontVariant: ["tabular-nums"] },
   icon: { width: size.touch, height: size.touch, borderRadius: radius.button },
   iconSmall: {
@@ -416,6 +415,7 @@ const styles = StyleSheet.create({
   iconFilled: { backgroundColor: color.fillControl },
   iconFilledHeld: { backgroundColor: color.fillControlPressed },
   iconPaperHeld: { backgroundColor: paper.label },
+  iconCardHeld: { backgroundColor: paper.labelNight },
 });
 
 const HELD = {
@@ -423,4 +423,11 @@ const HELD = {
   glass: styles.iconHeld,
   filled: styles.iconFilledHeld,
   paper: styles.iconPaperHeld,
+  card: styles.iconCardHeld,
+} as const;
+
+const WORDS_AT = {
+  small: styles.labelSmall,
+  large: styles.label,
+  stage: styles.labelStage,
 } as const;

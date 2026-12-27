@@ -30,6 +30,7 @@ import {
   nameCardLine,
   ownCardRoles,
   ownCardStatus,
+  nameCardColour,
 } from "@repo/hooks/name-card";
 import { formatPhone } from "@repo/formatting";
 import { pointsTitle } from "@repo/validation";
@@ -274,6 +275,7 @@ export function ProfileScreen({
         ) : (
           <View style={styles.top}>
             <NameCard
+              color={nameCardColour(profile.id)}
               face={
                 <Pressable
                   {...pressTag(WORDS.changePhoto)}
@@ -299,7 +301,7 @@ export function ProfileScreen({
                 status && {
                   ...status,
                   mark: (
-                    <Symbol name="expand" size="small" tint={paper.inkMuted} />
+                    <Symbol name="expand" size="small" tint={paper.inkLight} />
                   ),
                 }
               }

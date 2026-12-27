@@ -1,11 +1,10 @@
 import { look } from "../look/look";
 
-/** A word printed small on paper: "Required", "10 points", "Attended". */
+/** A word printed small on dark card: "Required", "10 points", "Attended". */
 export const labelLook = look({
   name: "label",
   variants: {
     ink: ["good", "bad", "plain"],
-    ticket: ["good", "bad", "plain"],
     card: ["good", "bad", "plain"],
   },
   parts: {
@@ -16,14 +15,9 @@ export const labelLook = look({
         paddingLeft: 1.5,
         paddingRight: 1.5,
         borderRadius: "mark",
-        backgroundColor: "paper.label",
+        backgroundColor: "paper.labelNight",
       },
       when: {
-        ticket: {
-          good: { backgroundColor: "paper.labelNight" },
-          bad: { backgroundColor: "paper.labelNight" },
-          plain: { backgroundColor: "paper.labelNight" },
-        },
         card: {
           good: { backgroundColor: "paper.labelTask" },
           bad: { backgroundColor: "paper.labelTask" },
@@ -32,14 +26,9 @@ export const labelLook = look({
       },
     },
     word: {
-      base: { text: "meta", textWeight: "bold", color: "paper.inkMuted" },
+      base: { text: "meta", textWeight: "bold", color: "paper.inkLight" },
       when: {
         ink: {
-          good: { color: "paper.inkGreen" },
-          bad: { color: "paper.inkRust" },
-          plain: { color: "paper.inkMuted" },
-        },
-        ticket: {
           good: { color: "paper.inkGreenLight" },
           bad: { color: "paper.inkRustLight" },
           plain: { color: "paper.inkLight" },
