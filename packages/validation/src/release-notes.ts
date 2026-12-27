@@ -69,6 +69,7 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
       "A profile's card takes the person's own color, and the calendar's month and next event are in color, not white.",
       "Chapter settings has a new look: the chapter's profile and join link are cards in its own color.",
       "In Settings, each role is a card in its own color, and you add one by typing its name.",
+      "Your points and hours now lead with your total, and each line shows its day.",
     ],
     phone: [
       "A part of a page that didn't load now lines up with the rest of the page.",
