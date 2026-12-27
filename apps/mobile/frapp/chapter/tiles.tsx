@@ -301,7 +301,7 @@ const styles = StyleSheet.create({
     padding: space[1],
     paddingBottom: space[3],
     borderRadius: radius.mark,
-    backgroundColor: paper.sheet,
+    backgroundColor: paper.print,
     ...elevation("paper"),
   },
   under: { transform: [{ rotate: "-8deg" }] },

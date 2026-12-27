@@ -31,7 +31,7 @@ import {
   type MemberPageSay,
   type MemberPlainActions,
 } from "@repo/hooks/member-page";
-import { memberCardStatus } from "@repo/hooks/name-card";
+import { memberCardStatus, nameCardColour } from "@repo/hooks/name-card";
 import { NameCard } from "@repo/ui/web/name-card";
 import { messageRowDescription } from "@repo/chat-core/message-member";
 import {
@@ -80,7 +80,7 @@ export type MemberCardStepBack = RefObject<(() => void) | null>;
  * A member's card: the one place another member is read on web. A name in
  * chat, a row of a channel's members and a row of the Directory all float it
  * beside what was pressed (`chat/member-popout.tsx`), as Discord's member
- * card. Who they are is the paper name card the phone's member page and your
+ * card. Who they are is the name card the phone's member page and your
  * own Profile lead with (#9146), with Close in its corner; then Message, and
  * "..." beside it; then what they share as one short list (each email and
  * number with Copy), Points last with their place as its hover word. For an
@@ -377,6 +377,7 @@ function MemberBody({
   return (
     <>
       <NameCard
+        color={nameCardColour(userId)}
         face={
           <Face
             size="card"
@@ -408,7 +409,7 @@ function MemberBody({
             </button>
           ),
         }}
-        menu={<CloseCard surface="paper" onClose={onClose} />}
+        menu={<CloseCard surface="card" onClose={onClose} />}
       />
       {messageState.kind !== "hidden" || page.entries.length > 0 ? (
         <div className="fr:flex fr:items-center fr:gap-1 fr:px-1">
@@ -492,7 +493,7 @@ function CloseCard({
   surface,
   onClose,
 }: {
-  surface?: "paper";
+  surface?: "card";
   onClose: () => void;
 }) {
   return (

@@ -282,9 +282,10 @@ type IconButtonProps = {
    * and Share, #8315). `plain` sits inside a row
    * or a bar, with no fill until pressed. The one thing a row does in
    * place (a due reminder's tick, #8301) is `filled`: a control never wears
-   * an outline (#8315). `paper` is `plain` in ink, on a name card.
+   * an outline (#8315). `paper` is `plain` in ink, on a ticket's
+   * bright end, and `card` in light ink, on the dark of a colored card.
    */
-  surface?: "glass" | "filled" | "plain" | "paper";
+  surface?: "glass" | "filled" | "plain" | "paper" | "card";
   /** `on`: its thing is on, so it wears the chapter's colour. */
   tone?: "plain" | "on";
   /** Its menu or panel is open. */
@@ -331,9 +332,11 @@ export function IconButton({
       ? accent.text
       : surface === "paper"
         ? paper.ink
-        : surface !== "plain" || held || busy
-          ? color.text
-          : color.textMuted;
+        : surface === "card"
+          ? paper.inkLight
+          : surface !== "plain" || held || busy
+            ? color.text
+            : color.textMuted;
   const face = (
     <Pressable
       {...pressTag(track ?? label)}
@@ -412,6 +415,7 @@ const styles = StyleSheet.create({
   iconFilled: { backgroundColor: color.fillControl },
   iconFilledHeld: { backgroundColor: color.fillControlPressed },
   iconPaperHeld: { backgroundColor: paper.label },
+  iconCardHeld: { backgroundColor: paper.labelNight },
 });
 
 const HELD = {
@@ -419,6 +423,7 @@ const HELD = {
   glass: styles.iconHeld,
   filled: styles.iconFilledHeld,
   paper: styles.iconPaperHeld,
+  card: styles.iconCardHeld,
 } as const;
 
 const WORDS_AT = {

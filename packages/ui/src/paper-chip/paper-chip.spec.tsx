@@ -40,20 +40,20 @@ it("has its type's color as a dot, and all through once it is picked", () => {
   );
 });
 
-it("darkens a role's color, so a pale one still shows on paper", () => {
+it("lightens a role's color, so a deep one still shows on dark card", () => {
   expect(seen("a role", "dot").backgroundColor).toBe(
     roleDot("#7ac29a")!.backgroundColor,
   );
   expect(seen("a role", "dot").backgroundColor).not.toBe("#7ac29a");
   expect(seen("a role with no color", "dot").backgroundColor).toBe(
-    paper.underFar,
+    paper.inkLightMuted,
   );
 });
 
-it("has light words on a ticket's dark, and dark ones on a sheet or once picked", () => {
+it("has light words, and dark ones once it is picked", () => {
   expect(seen("a type to pick", "word").color).toBe(paper.inkLight);
   expect(seen("the type picked", "word").color).toBe(paper.ink);
-  expect(seen("a role", "word").color).toBe(paper.ink);
+  expect(seen("a role", "word").color).toBe(paper.inkLight);
 });
 
 it("reads on every type's color", () => {

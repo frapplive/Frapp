@@ -24,15 +24,6 @@
     padding-left: var(--fr-spacing-1_5);
     padding-right: var(--fr-spacing-1_5);
     border-radius: var(--fr-radius-mark);
-    background-color: var(--fr-color-paper-label);
-  }
-  .ui-label-frame:where(.ui-label-frame--ticket-good) {
-    background-color: var(--fr-color-paper-label-night);
-  }
-  .ui-label-frame:where(.ui-label-frame--ticket-bad) {
-    background-color: var(--fr-color-paper-label-night);
-  }
-  .ui-label-frame:where(.ui-label-frame--ticket-plain) {
     background-color: var(--fr-color-paper-label-night);
   }
   .ui-label-frame:where(.ui-label-frame--card-good) {
@@ -56,24 +47,15 @@
     letter-spacing: var(--fr-text-meta--letter-spacing);
     font-weight: var(--fr-text-meta--font-weight);
     font-weight: var(--fr-font-weight-bold);
-    color: var(--fr-color-paper-ink-muted);
+    color: var(--fr-color-paper-ink-light);
   }
   .ui-label-word:where(.ui-label-word--ink-good) {
-    color: var(--fr-color-paper-ink-green);
-  }
-  .ui-label-word:where(.ui-label-word--ink-bad) {
-    color: var(--fr-color-paper-ink-rust);
-  }
-  .ui-label-word:where(.ui-label-word--ink-plain) {
-    color: var(--fr-color-paper-ink-muted);
-  }
-  .ui-label-word:where(.ui-label-word--ticket-good) {
     color: var(--fr-color-paper-ink-green-light);
   }
-  .ui-label-word:where(.ui-label-word--ticket-bad) {
+  .ui-label-word:where(.ui-label-word--ink-bad) {
     color: var(--fr-color-paper-ink-rust-light);
   }
-  .ui-label-word:where(.ui-label-word--ticket-plain) {
+  .ui-label-word:where(.ui-label-word--ink-plain) {
     color: var(--fr-color-paper-ink-light);
   }
   .ui-label-word:where(.ui-label-word--card-good) {

@@ -4,7 +4,7 @@ import { labelPicks, type LabelProps, type LabelsProps } from "./label.model";
 
 const uiClass = webLook<LabelLook>("label");
 
-/** A word printed small on paper. */
+/** A word printed small on dark card. */
 export function Label(props: LabelProps) {
   const picks = labelPicks(props);
   return (

@@ -3,7 +3,7 @@ import {
   type ContrastPair as ColorContrastPair,
   type Paint,
 } from "@repo/color";
-import { paper, ticket } from "@repo/theme/paper";
+import { paper, person, ticket } from "@repo/theme/paper";
 import {
   accent,
   color,
@@ -93,15 +93,25 @@ for (const [on, paint] of [
   add("Today, on the calendar", "paper-ink-light", paper.inkLight, on, [paint]);
 }
 
-// Someone's name card: its words, its corner button, and the arrow of a status
-// that opens, on the sheet from end to end and on a role's label.
-for (const [on, stack] of [
-  ["a sheet, lit", [paper.sheet]],
-  ["a sheet, far end", [paper.sheetEnd]],
-  ["a label on a sheet's far end", [paper.sheetEnd, paper.label]],
+// Its days, and the ones either side of the month, on the coral under it.
+for (const [on, paint] of [
+  ["the month, near", ticket.coral.near],
+  ["the month, far end", ticket.coral.far],
 ] as const) {
-  add("A name card's words", "paper-ink", paper.ink, on, stack);
-  add("A name card's quieter words", "paper-ink-muted", paper.inkMuted, on, stack);
+  add("A day of the month", "paper-ink-light", paper.inkLight, on, [paint]);
+  add("A day either side of it", "paper-ink-light-muted", paper.inkLightMuted, on, [paint]);
+}
+
+// Someone's name card: its words, its corner button, and the arrow of a status
+// that opens, from end to end of each person's color and on a role's label.
+for (const [whose, { near, far }] of Object.entries(person)) {
+  for (const [on, stack] of [
+    [`a ${whose} name card, near`, [near]],
+    [`a ${whose} name card, far end`, [far]],
+    [`a label on a ${whose} name card`, [near, paper.labelNight]],
+  ] as const) {
+    add("A name card's words", "paper-ink-light", paper.inkLight, on, stack);
+  }
 }
 
 // An event's name, and what is wrong with one being typed, on its ticket.

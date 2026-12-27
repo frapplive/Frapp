@@ -739,7 +739,6 @@ function TypeChips({
             word={type.name}
             color={eventTypeColorKeyOrNull(type.color_key) ?? "plain"}
             picked={picked === type.id}
-            on="ticket"
           />
         </button>
       ))}

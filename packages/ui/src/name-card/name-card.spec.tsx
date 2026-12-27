@@ -1,5 +1,6 @@
 import { createElement } from "react";
-import { paper } from "@repo/theme/paper";
+import { AA_NORMAL, contrastRatio, parseHex } from "@repo/color";
+import { person, PERSON_COLOURS } from "@repo/theme/paper";
 import { describe, expect, it } from "vitest";
 import {
   draw,
@@ -30,9 +31,22 @@ describe.each(Object.entries(nameCardStates))("%s", (_, { props, draws }) => {
 describe("what a name card looks like", () => {
   const FULL = nameCardStates["a member with everything"]!.props;
 
-  it("is a white sheet, whoever's it is", () => {
-    const frame = styleOnPhone(nameCardLook, draw(PhoneCard, FULL), "frame");
-    expect(frame.backgroundColor).toBe(paper.sheet);
+  it.each(PERSON_COLOURS)("is cut from the color of who it is: %s", (color) => {
+    const card = draw(PhoneCard, { ...FULL, color });
+    const frame = styleOnPhone(nameCardLook, card, "frame");
+    expect(frame.backgroundColor).toBe(person[color].near);
+  });
+
+  it.each(PERSON_COLOURS)("reads on a %s one, from end to end", (color) => {
+    const card = draw(PhoneCard, { ...FULL, color });
+    for (const part of ["name", "line", "statusWord", "bio"]) {
+      const ink = styleOnPhone(nameCardLook, card, part).color as string;
+      for (const side of [person[color].near, person[color].far])
+        expect(
+          contrastRatio(parseHex(ink)!, parseHex(side)!),
+          part,
+        ).toBeGreaterThanOrEqual(AA_NORMAL);
+    }
   });
 
   it("puts a caller's press around the status alone, its chevron with it", () => {

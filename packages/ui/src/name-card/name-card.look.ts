@@ -1,13 +1,16 @@
+import { PERSON_COLOURS } from "@repo/theme/paper";
+import { cutInEachPerson } from "../look/colours";
 import { look } from "../look/look";
 
 /**
- * Who someone is, on a sheet of paper: their face beside their name, what they
+ * Who someone is, on a card in their own color: their face beside their name, what they
  * study or go by, how they are right now, what they say about themselves, and
  * the roles they hold. Your own Profile and everyone else's lead with it.
  */
 export const nameCardLook = look({
   name: "name-card",
   variants: {
+    color: PERSON_COLOURS,
     tone: ["ok", "warn", "bad", "faint"],
     beside: ["menu", "nothing"],
   },
@@ -20,9 +23,9 @@ export const nameCardLook = look({
         paddingLeft: 4,
         paddingRight: 4,
         borderRadius: "pane",
-        paper: "sheet",
         shadow: "paper",
       },
+      when: { color: cutInEachPerson },
     },
     head: { base: { flexDirection: "row", alignItems: "center", gap: 3.5 } },
     who: {
@@ -32,9 +35,13 @@ export const nameCardLook = look({
     // In the card's own corner, level with the name however tall the head is.
     menu: { base: { position: "absolute", top: 1, right: 1 } },
     name: {
-      base: { text: "displaySmall", textWeight: "bold", color: "paper.ink" },
+      base: {
+        text: "displaySmall",
+        textWeight: "bold",
+        color: "paper.inkLight",
+      },
     },
-    line: { base: { text: "body", color: "paper.inkMuted" } },
+    line: { base: { text: "body", color: "paper.inkLight" } },
     status: {
       base: {
         maxWidth: "full",
@@ -51,15 +58,15 @@ export const nameCardLook = look({
           ok: { backgroundColor: "dot.green" },
           warn: { backgroundColor: "dot.amber" },
           bad: { backgroundColor: "paper.ring" },
-          faint: { backgroundColor: "paper.underFar" },
+          faint: { backgroundColor: "paper.inkLightMuted" },
         },
       },
     },
     // It gives way to its own length, never the dot before it.
     statusWord: {
-      base: { text: "body", textWeight: "semibold", color: "paper.ink" },
+      base: { text: "body", textWeight: "semibold", color: "paper.inkLight" },
     },
-    bio: { base: { text: "bodyLarge", color: "paper.ink" } },
+    bio: { base: { text: "bodyLarge", color: "paper.inkLight" } },
     roles: { base: { flexDirection: "row", flexWrap: "wrap", gap: 1.5 } },
   },
 });

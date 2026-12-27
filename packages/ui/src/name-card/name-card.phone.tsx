@@ -7,8 +7,9 @@ import { PaperChip } from "../paper-chip/paper-chip.phone";
 
 const ui = phoneLook(nameCardLook);
 
-/** Who someone is, on paper. What a press does is the caller's. */
+/** Who someone is, in their own color. What a press does is the caller's. */
 export function NameCard({
+  color,
   face,
   name,
   line,
@@ -20,7 +21,7 @@ export function NameCard({
   around = {},
 }: NameCardProps) {
   return (
-    <View {...ui("frame")}>
+    <View {...ui("frame", { color })}>
       <View {...ui("head")}>
         {face}
         <View {...ui("who", { beside: menu ? "menu" : "nothing" })}>

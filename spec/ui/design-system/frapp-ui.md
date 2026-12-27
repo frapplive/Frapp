@@ -117,7 +117,7 @@ A component that draws its own (a field's placeholder, a control's focus ring) w
 - **Scroll bars.** Thin and neutral, clear at rest, shown while the pointer is over the region or the focus is in it, never in the chapter's colour (`scrollbar` tokens). A composer that grows with its words (`data-grows`: the chat composer, Frapp Intelligence's field) shows its bar only under the pointer, since it holds the focus the whole time it is typed in. Chromium, Electron and Safari draw them from the `::-webkit-scrollbar` parts and Firefox from `scrollbar-width` and `scrollbar-color`. On the phone the iPhone's indicator is light (`Screen`, `Menu`, `Picker`); Android's follows the dark system theme.
 - **The page is dark** (`color-scheme: dark`), so whatever the browser still draws (a check, a popup, autofill) is dark.
 - **Selected text and the caret** take the chapter's colour, as the phone's fields do: the highlight is `accent-border`, a step brighter than the tint a selected row or a mention wears, with the words turned white, and the caret `accent-text`. On the phone every field shares one paint (`Field`): the caret and the selection handles in the chapter's colour, and a dark keyboard on iPhone (Android's keyboard follows its own theme). No field adds a bar above the keyboard.
-- **Focus.** Every control draws its own ring (`FOCUS_CLASS`; the gallery's keyboard spec holds it). The base layer draws the same white ring on anything that slips through, in every engine, so the browser's outline never shows. It is the keyboard's alone: while a mouse or a finger was the last thing used, nothing draws it (`LastInput`, `ui/last-input.ts`), because the browser counts a control a closing menu hands the focus back to as the keyboard's. A control that fills a box which cuts off what leaves it draws the ring just inside its edge (`FOCUS_INSIDE_CLASS`), and one on paper, where a white ring can't be seen, draws it in the paper's ink (`FOCUS_ON_PAPER_CLASS`).
+- **Focus.** Every control draws its own ring (`FOCUS_CLASS`; the gallery's keyboard spec holds it). The base layer draws the same white ring on anything that slips through, in every engine, so the browser's outline never shows. It is the keyboard's alone: while a mouse or a finger was the last thing used, nothing draws it (`LastInput`, `ui/last-input.ts`), because the browser counts a control a closing menu hands the focus back to as the keyboard's. A control that fills a box which cuts off what leaves it draws the ring just inside its edge (`FOCUS_INSIDE_CLASS`), and one on a card's bright end, where a white ring can't be seen, draws it in the ink written there (`FOCUS_ON_PAPER_CLASS`).
 - **Autofill** keeps the field's words, with no yellow or blue behind them in Chromium, Electron or Safari (the field keeps its own fill, drawn from inside while it stays autofilled). Firefox paints its autofill colour with `!important`, which no page can override, so there it shows, drawn dark.
 - **Native controls never show.** No number spinner, search-field cross or resize handle; a check or a radio the browser still draws takes the chapter's colour. Lint rejects a native date, time or `<select>`: `DateField` and `Picker` do those jobs.
 - **No browser tooltip.** Lint rejects a `title` attribute on an element or a primitive's part (`Popover.Trigger`); a component's own `title` is its heading, so one that forwards its props to the DOM (`Button`, `TextField`) is caught in review. A word on hover is `HoverWord`.
@@ -337,10 +337,10 @@ A row shows the first one or two of a set, such as a member's roles, and then a 
 
 ### Ticket
 
-An event as paper: `Ticket` in [`packages/ui/src/ticket`](../../../packages/ui/src/ticket), drawn from one look on web and the phone. It replaced the event row, and with it the outlines around what is on now and what starts soon.
+An event as a ticket: `Ticket` in [`packages/ui/src/ticket`](../../../packages/ui/src/ticket), drawn from one look on web and the phone. It replaced the event row, and with it the outlines around what is on now and what starts soon.
 
 - The hour stands on a stub in the event type's colour, black on it. The rest is the same colour with the lights down, or grey for an event with no type (`ticket` in `@repo/theme/paper`). Opened, it is the [`EventTicket`](#eventticket).
-- One ticket on Calendar, never two, is white and bigger: the first event on now (`eventOnAt`, the rule every Now surface reads), or else the first timed one still to start. It says "Now, until 4:00 PM" or "Until 4:00 PM". An all-day event is never it.
+- One ticket on Calendar, never two, is bigger, in its own colour like the rest: the first event on now (`eventOnAt`, the rule every Now surface reads), or else the first timed one still to start. It says "Now, until 4:00 PM" or "Until 4:00 PM". An all-day event is never it.
 - The other tickets leave out when they end, except one that is on now ("Now, until 4:00 PM" leads its line). One that lasts for days says it on any ticket, by its day: "Until Sunday, December 6".
 - One that is over is dark all through, its picture faded.
 - What a row said with a symbol is a small label on it: Required, or how a required event went (Attended, Missed, Excused). A label's color is never the only thing that says it.
@@ -458,15 +458,15 @@ A word printed on a ticket or a task's card: `Label` and `Labels` in [`packages/
 
 ### PaperChip
 
-A pick made on paper or on a ticket (`on="ticket"`): `PaperChip` in [`packages/ui/src/paper-chip`](../../../packages/ui/src/paper-chip). A new event's types are a row of them on its ticket, each with its colour, and the one picked has a tick and colours the ticket. Who may read minutes being written is one on their ticket too. A [`NameCard`](#namecard)'s roles are the `small` one.
+A pick made on a colored card: `PaperChip` in [`packages/ui/src/paper-chip`](../../../packages/ui/src/paper-chip). A new event's types are a row of them on its ticket, each with its colour, and the one picked has a tick and colours the ticket. Who may read minutes being written is one on their ticket too. A [`NameCard`](#namecard)'s roles are the `small` one.
 
 ### Wall
 
-The calendar on the wall: `Wall` in [`packages/ui/src/wall`](../../../packages/ui/src/wall), a month on paper under a band with its name ([#9143](https://github.com/frapplive/Frapp/issues/9143)). It is on top of Calendar, and there is no Month view beside it. What a page of it holds is `useWallCalendar`, for both apps.
+The calendar on the wall: `Wall` in [`packages/ui/src/wall`](../../../packages/ui/src/wall), a month in coral with the lights down, under a bright band with its name ([#9143](https://github.com/frapplive/Frapp/issues/9143)). It is on top of Calendar, and there is no Month view beside it. What a page of it holds is `useWallCalendar`, for both apps.
 
 - It shows a week, and the month once its foot is pulled or pressed. On web, where the days have room beside it, it is always the month (`small`).
 - A day has a dot for each event in its type's color, and one plain dot for its tasks and birthdays, three at most (`WallDay`). A screen reader hears what is on it.
-- Today's number is in rust, and the day picked has a ring drawn by hand. The list starts from the day picked. Turning a page picks nothing, so the list stays put.
+- Today's number is in peach, and the day picked has a ring drawn by hand. The list starts from the day picked. Turning a page picks nothing, so the list stays put.
 - The days are one Tab stop on web, which the arrows move about in.
 
 ### Box
@@ -475,8 +475,9 @@ The calendar on the wall: `Wall` in [`packages/ui/src/wall`](../../../packages/u
 
 ### NameCard
 
-Who someone is, on one sheet of paper: `NameCard` in [`packages/ui/src/name-card`](../../../packages/ui/src/name-card), drawn from one look on web and the phone ([#9146](https://github.com/frapplive/Frapp/issues/9146), [#9149](https://github.com/frapplive/Frapp/issues/9149)). It leads a member's page and your own Profile, and nothing else on either is paper.
+Who someone is, on a card in their own color: `NameCard` in [`packages/ui/src/name-card`](../../../packages/ui/src/name-card), drawn from one look on web and the phone ([#9146](https://github.com/frapplive/Frapp/issues/9146), [#9149](https://github.com/frapplive/Frapp/issues/9149)). It leads a member's page and your own Profile, and nothing else on either is a card like it.
 
+- Its color is the one behind their letters (`nameCardColour`), darker than a ticket's, with light words. A photo doesn't change it.
 - Their face, their name, then one line: what they go by, else what they study, and the year they graduate ("Economics, 2028"). A year alone says whose it is ("Class of 2028").
 - Under it, how they are right now, as a dot and a word. A time out says so there, before anything else would.
 - Then their bio, and their first three roles, highest first, each with its color as a dot, and a count of the rest (one more is shown, not counted). Actives and Alumni get no chip, because they say nothing there. The dot is the only color a role brings.

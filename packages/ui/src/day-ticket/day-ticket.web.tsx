@@ -129,9 +129,7 @@ export function OpenedDay(props: OpenedDayProps<string>) {
             {now ? <Now word={now} /> : null}
           </div>
         ) : null}
-        {labels && labels.length > 0 ? (
-          <Labels labels={labels} on="ticket" />
-        ) : null}
+        {labels && labels.length > 0 ? <Labels labels={labels} /> : null}
         {typeof about === "function" ? (
           about(aboutClass)
         ) : about ? (

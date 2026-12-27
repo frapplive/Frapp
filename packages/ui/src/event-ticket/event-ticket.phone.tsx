@@ -106,9 +106,7 @@ export function EventTicket(props: EventTicketProps<At>) {
             ) : null}
           </View>
         ) : null}
-        {labels && labels.length > 0 ? (
-          <Labels labels={labels} on="ticket" />
-        ) : null}
+        {labels && labels.length > 0 ? <Labels labels={labels} /> : null}
         {typeof about === "string" ? (
           <Text {...ui("about")}>{about}</Text>
         ) : (

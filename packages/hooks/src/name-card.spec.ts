@@ -1,14 +1,37 @@
+import { person } from "@repo/theme/paper";
+import { faceTint } from "@repo/theme/tokens";
 import { BASE_ROLE_SYSTEM_KEYS } from "@repo/validation";
 import { describe, expect, it } from "vitest";
 import { DIRECTORY_WORDS as WORDS } from "./directory-page";
 import {
   memberCardRoles,
   memberCardStatus,
+  nameCardColour,
   nameCardLine,
   ownCardRoles,
   ownCardStatus,
 } from "./name-card";
+import { memberAvatarPaintBySlot } from "./member-avatar-color";
 import { OWN_PROFILE_WORDS } from "./own-profile";
+
+describe("nameCardColour", () => {
+  it("is the color behind their letters, for anyone", () => {
+    const letters = memberAvatarPaintBySlot(faceTint);
+    const colours = Object.keys(person);
+    for (let n = 0; n < 40; n += 1) {
+      const id = `c0ffee00-0000-4000-8000-${String(n).padStart(12, "0")}`;
+      const slot = faceTint.findIndex(
+        ({ text }) => text === letters(id, null).text,
+      );
+      expect(nameCardColour(id)).toBe(colours[slot]);
+    }
+  });
+
+  it("is the same color however their id is cased", () => {
+    const id = "C0FFEE00-0000-4000-8000-1000000000AB";
+    expect(nameCardColour(id)).toBe(nameCardColour(id.toLowerCase()));
+  });
+});
 
 describe("nameCardLine", () => {
   it("says what they study, or go by, and when they graduate", () => {

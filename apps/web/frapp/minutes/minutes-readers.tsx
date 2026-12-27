@@ -83,7 +83,6 @@ function TicketPill({
     >
       <PaperChip
         size="small"
-        on="ticket"
         word={word}
         lead={lead}
         end={

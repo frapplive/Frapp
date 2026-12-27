@@ -7,7 +7,7 @@ export const tearLook = look({
   variants: {
     color: TICKET_COLOURS,
     worn: TICKET_COLOURS,
-    cut: [...TICKET_COLOURS, "sheet"],
+    cut: TICKET_COLOURS,
     size: ["next", "small"],
   },
   parts: {
@@ -45,12 +45,7 @@ export const tearLook = look({
     },
     body: {
       base: { fill: "ticket.plain" },
-      when: {
-        cut: {
-          ...inEachColour("fill", "ticket"),
-          sheet: { fill: "paper.sheet" },
-        },
-      },
+      when: { cut: inEachColour("fill", "ticket") },
     },
     holes: { base: { stroke: "paper.inkMuted", opacity: "disabled" } },
   },
