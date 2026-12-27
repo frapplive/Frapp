@@ -7,7 +7,7 @@ import {
 } from "@repo/hooks/filter-rows";
 import { FILTER_CHIP_WORDS } from "@repo/validation";
 import { size, space } from "@repo/theme/phone";
-import { Chip } from "./chip";
+import { Chip } from "@repo/ui/phone/chip";
 import { useOwnInset } from "./edge";
 import { LinkButton } from "./section-header";
 
@@ -38,7 +38,8 @@ export function ActiveFilterChips({
         return (
           <Chip
             key={filter.key}
-            label={`${filter.label}: ${value}`}
+            about={filter.chip ? undefined : filter.label}
+            label={filter.chip ?? value}
             onRemove={() => filter.onChange(filter.anyValue)}
             removeLabel={FILTER_CHIP_WORDS.remove(filter.label, value)}
           />

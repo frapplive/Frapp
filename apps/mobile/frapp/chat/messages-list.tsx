@@ -40,7 +40,7 @@ import {
 } from "@repo/validation";
 import { useRouter } from "expo-router";
 import { color, size, space, text } from "@repo/theme/phone";
-import { emojiText } from "../ui/emoji";
+import { emojiText } from "@repo/ui/phone/emoji";
 import { EmptyPlace, NothingFound } from "../ui/empty-place";
 import { Face } from "../ui/face";
 import { Header } from "../ui/header";

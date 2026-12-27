@@ -9,8 +9,12 @@ import {
   type ReactNode,
 } from "react";
 import { cn } from "./cn";
-import { FOCUS_INSIDE_CLASS, FOCUS_ON_PAPER_CLASS, REACH_CLASS } from "./focus";
-import { HoverWord } from "./hover-word";
+import {
+  FOCUS_INSIDE_CLASS,
+  FOCUS_ON_PAPER_CLASS,
+  REACH_CLASS,
+} from "@repo/ui/web/focus";
+import { HoverWord } from "@repo/ui/web/hover-word";
 import { PaperField } from "./paper-field";
 import { Symbol } from "@repo/ui/web/symbol";
 

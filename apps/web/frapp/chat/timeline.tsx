@@ -34,7 +34,7 @@ import {
 import { CHANNEL_VIEW_WORDS, MESSAGE_WORDS } from "@repo/validation";
 import { Button } from "../ui/button";
 import { cn } from "../ui/cn";
-import { FOCUS_CLASS } from "../ui/focus";
+import { FOCUS_CLASS } from "@repo/ui/web/focus";
 import { Symbol } from "@repo/ui/web/symbol";
 import type { JumpLanding } from "./message-jump";
 import { scrollWithin } from "../ui/scroll-within";

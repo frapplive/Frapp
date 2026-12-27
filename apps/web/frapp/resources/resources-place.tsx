@@ -21,7 +21,7 @@ import { moreLabel } from "@repo/validation";
 import { PLACE_PATHS } from "../shell/pages";
 import { cn } from "../ui/cn";
 import { EmptyPlace } from "../ui/empty-place";
-import { FOCUS_CLASS } from "../ui/focus";
+import { FOCUS_CLASS } from "@repo/ui/web/focus";
 import { Button } from "../ui/button";
 import { Checkbox } from "../ui/checkbox";
 import { MoreMenu, type MenuEntry } from "../ui/menu";

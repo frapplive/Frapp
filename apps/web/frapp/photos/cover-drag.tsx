@@ -18,7 +18,7 @@ import { size } from "@repo/theme/tokens";
 import { PHOTOS_COPY } from "@repo/validation";
 import { cn } from "../ui/cn";
 import { useElementWidth } from "../ui/element-width";
-import { FOCUS_INSIDE_CLASS } from "../ui/focus";
+import { FOCUS_INSIDE_CLASS } from "@repo/ui/web/focus";
 import { Symbol } from "@repo/ui/web/symbol";
 import { AlbumImage, heldAt } from "./photo-square";
 

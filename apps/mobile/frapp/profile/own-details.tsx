@@ -31,7 +31,7 @@ import { Dialog } from "../ui/dialog";
 import { Field, TextField } from "../ui/field";
 import { PickerList } from "../ui/picker";
 import { Sheet } from "../ui/sheet";
-import { Switch } from "../ui/switch";
+import { Switch } from "@repo/ui/phone/switch";
 import { clearFailure, errorToast, toast } from "../ui/toast";
 import { FactRow } from "../ui/fact-row";
 import { useFailureToast } from "../ui/failure-toast";

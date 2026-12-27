@@ -10,8 +10,8 @@ import {
 import { ownPath } from "../chat/own-link";
 import { BrandMark } from "../ui/brand-marks";
 import { cn } from "../ui/cn";
-import { FOCUS_CLASS } from "../ui/focus";
-import { pressAttributes } from "../ui/press-name";
+import { FOCUS_CLASS } from "@repo/ui/web/focus";
+import { pressAttributes } from "@repo/ui/web/press-name";
 import { Symbol, type SymbolName } from "@repo/ui/web/symbol";
 
 const MARK_SYMBOLS: Record<Exclude<AskLinkMark, "drive">, SymbolName> = {

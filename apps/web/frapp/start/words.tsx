@@ -4,8 +4,8 @@ import type { ReactNode } from "react";
 import { START_WORDS } from "@repo/validation";
 import { PRIVACY_URL, TERMS_URL } from "../legal-links";
 import { cn } from "../ui/cn";
-import { FOCUS_CLASS } from "../ui/focus";
-import { pressAttributes } from "../ui/press-name";
+import { FOCUS_CLASS } from "@repo/ui/web/focus";
+import { pressAttributes } from "@repo/ui/web/press-name";
 import { Aside, useAround } from "./stage";
 
 const TITLE_CLASS = "fr:m-0 fr:font-semibold fr:text-balance fr:text-text";

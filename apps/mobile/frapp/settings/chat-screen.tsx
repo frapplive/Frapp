@@ -39,7 +39,7 @@ import { PickerRow } from "../ui/picker-row";
 import { Group, Row, GroupNote } from "../ui/row";
 import { Screen } from "../ui/screen";
 import { EmptyLine, ErrorCard } from "../ui/states";
-import { Switch } from "../ui/switch";
+import { Switch } from "@repo/ui/phone/switch";
 import { Symbol } from "@repo/ui/phone/symbol";
 import { errorToast } from "../ui/toast";
 import { SETTINGS_LIST_TITLES } from "./settings-list";

@@ -14,11 +14,11 @@ import { saveCodePicture } from "../recruitment/code-picture";
 import { Button } from "../ui/button";
 import { cn } from "../ui/cn";
 import { copyText } from "../ui/copy";
-import { FOCUS_CLASS } from "../ui/focus";
+import { FOCUS_CLASS } from "@repo/ui/web/focus";
 import { MENU_ITEM_CLASS } from "../ui/menu";
 import { Popover } from "../ui/popover";
-import { pressAttributes } from "../ui/press-name";
-import { Switch } from "../ui/switch";
+import { pressAttributes } from "@repo/ui/web/press-name";
+import { Switch } from "@repo/ui/web/switch";
 import { Symbol } from "@repo/ui/web/symbol";
 import { errorToast } from "../ui/toast";
 

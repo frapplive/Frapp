@@ -10,7 +10,7 @@ import { MESSAGE_WORDS } from "@repo/validation";
 import { Button } from "../ui/button";
 import { cn } from "../ui/cn";
 import { Face } from "../ui/face";
-import { FOCUS_CLASS } from "../ui/focus";
+import { FOCUS_CLASS } from "@repo/ui/web/focus";
 import { MessageAgendaOffer } from "./agenda-offer";
 import { AlbumOfferLine, type AlbumOfferKit } from "./album-offer";
 import { ChatHintLine } from "./chat-hint-line";

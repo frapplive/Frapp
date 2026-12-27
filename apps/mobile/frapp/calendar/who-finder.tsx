@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
-import { selectionHaptic } from "@/lib/haptics";
+import { selectionHaptic } from "@repo/ui/phone/haptics";
 import {
   WHO_FINDER_WORDS,
   whoChoiceDetail,

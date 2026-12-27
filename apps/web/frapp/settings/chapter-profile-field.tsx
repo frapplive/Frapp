@@ -5,7 +5,7 @@ import {
   CHAPTER_PROFILE_WORDS as WORDS,
   type ChapterProfileSettings,
 } from "@repo/hooks";
-import { ViewOnly } from "../ui/locked";
+import { ViewOnly } from "@repo/ui/web/locked";
 import { Group, RadioGroup, RadioRow, Row } from "../ui/row";
 import { ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { Symbol } from "@repo/ui/web/symbol";

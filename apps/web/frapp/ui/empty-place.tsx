@@ -11,7 +11,7 @@ import type { ReactNode } from "react";
 import { Button } from "./button";
 import { cn } from "./cn";
 import { EmptyArt } from "./empty-art";
-import { pressAttributes } from "./press-name";
+import { pressAttributes } from "@repo/ui/web/press-name";
 import { Symbol } from "@repo/ui/web/symbol";
 
 /**

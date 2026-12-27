@@ -237,7 +237,7 @@ vi.mock("expo-clipboard", () => ({
 }));
 
 // Chapter setup marks the chapter going live with a tap (#3351), and a
-// reaction ticks, and a channel row's long press taps (`lib/haptics.ts`).
+// reaction ticks, and a channel row's long press taps (`packages/ui/src/haptics`).
 vi.mock("expo-haptics", () => ({
   notificationAsync: vi.fn().mockResolvedValue(undefined),
   selectionAsync: vi.fn().mockResolvedValue(undefined),

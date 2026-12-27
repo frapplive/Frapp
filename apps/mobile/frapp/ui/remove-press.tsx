@@ -1,8 +1,8 @@
 import type { ReactNode } from "react";
 import { Pressable, StyleSheet } from "react-native";
 import { opacity, size, space } from "@repo/theme/phone";
-import { pressTag } from "./press-name";
-import { touchReach } from "./touch";
+import { pressTag } from "@repo/ui/phone/press-name";
+import { touchReach } from "@repo/ui/phone/touch";
 
 /** The press that takes a line off, around the cross it is drawn with. */
 export function RemovePress({

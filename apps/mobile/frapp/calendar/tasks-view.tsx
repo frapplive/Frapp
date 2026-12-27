@@ -36,7 +36,7 @@ import { space } from "@repo/theme/phone";
 import { TasksBars } from "./calendar-bars";
 import { EmptyPlace } from "../ui/empty-place";
 import { Face, FaceStack } from "../ui/face";
-import { useInFront } from "../ui/in-front";
+import { useInFront } from "@repo/ui/phone/in-front";
 import { LinkButton, SectionHeader } from "../ui/section-header";
 import { ScrolledTo } from "../ui/scrolled-to";
 import { ErrorCard } from "../ui/states";

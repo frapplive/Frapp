@@ -8,7 +8,7 @@ import {
   TIME_OF_DAY,
 } from "@repo/formatting";
 import { nothingMatchesLine } from "@repo/validation";
-import { useFieldControl } from "./field";
+import { useFieldControl } from "@repo/ui/web/field-control";
 import { PickerPill, type PickerSize } from "./picker";
 import {
   OPTION_EMPTY_CLASS,

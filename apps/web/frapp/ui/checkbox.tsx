@@ -3,8 +3,8 @@
 import { useId, type ComponentProps, type ReactNode } from "react";
 import { ChoiceMark } from "@repo/ui/web/choice-mark";
 import { cn } from "./cn";
-import { FOCUS_CLASS, REACH_CLASS } from "./focus";
-import { pressAttributes, wordsOf } from "./press-name";
+import { FOCUS_CLASS, REACH_CLASS } from "@repo/ui/web/focus";
+import { pressAttributes, wordsOf } from "@repo/ui/web/press-name";
 
 /**
  * A checkbox: one thing agreed to or picked, with its words beside it (the
@@ -78,7 +78,7 @@ export function Checkbox({
    * row, a face before a name, and the box sits at the row's end.
    */
   boxAt?: "start" | "end";
-  /** Its recorded name when its words are built at runtime (`press-name.ts`). */
+  /** Its recorded name when its words are built at runtime (`press-name`). */
   track?: string;
   className?: string;
 }) {

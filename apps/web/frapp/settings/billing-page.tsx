@@ -43,7 +43,7 @@ import { Group, Row } from "../ui/row";
 import { LinkButton, SectionHeader } from "../ui/section-header";
 import { Choice } from "../ui/segments";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
-import { StatusSymbol } from "../ui/status-symbol";
+import { StatusSymbol } from "@repo/ui/web/word-mark";
 import { errorToast } from "../ui/toast";
 import { CancelPlanDialog } from "./cancel-plan-dialog";
 import { BillingPlanTable } from "./billing-plan-table";

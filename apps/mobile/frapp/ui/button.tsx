@@ -6,7 +6,7 @@ import {
   View,
 } from "react-native";
 import type { BrandMarkName } from "@repo/hooks";
-import { commitHaptic } from "@/lib/haptics";
+import { commitHaptic } from "@repo/ui/phone/haptics";
 import { useGuardedBySwipe } from "@/lib/swipe-claim";
 import { paper } from "@repo/theme/paper";
 import { color, radius, size, space, text } from "@repo/theme/phone";
@@ -16,12 +16,12 @@ import { BAR_WORD_MAX_SCALE } from "./bar-words";
 import { BrandMark } from "./brand-marks";
 import type { ControlSize } from "./control-size";
 import { Glass } from "./glass";
-import { holdHoverWord, useHoverWord } from "./hover-word";
-import { useOnHouse } from "./on-house";
-import { pressState, pressTag } from "./press-name";
+import { holdHoverWord, useHoverWord } from "@repo/ui/phone/hover-word";
+import { useOnHouse } from "@repo/ui/phone/stands-on";
+import { pressState, pressTag } from "@repo/ui/phone/press-name";
 import { useAccent } from "@repo/ui/phone/around";
 import { Symbol, type SymbolName } from "@repo/ui/phone/symbol";
-import { touchReach } from "./touch";
+import { touchReach } from "@repo/ui/phone/touch";
 
 type ButtonVariant =
   | "main"
@@ -80,7 +80,7 @@ export type ButtonProps = {
   /**
    * The name its presses are recorded under (#8313), when the label is built
    * at runtime and could carry a member's name or a title. Fixed wording
-   * needs none: the label is the name (`press-name.ts`).
+   * needs none: the label is the name (`press-name`).
    */
   track?: string;
   /**

@@ -30,7 +30,7 @@ import {
 } from "@repo/validation";
 import { EventTimes } from "../events/event-when";
 import { Button } from "../ui/button";
-import { Chip } from "../ui/chip";
+import { Chip } from "@repo/ui/web/chip";
 import { DateField } from "../ui/date-field";
 import { TextArea, TextField } from "../ui/field";
 import {
@@ -224,12 +224,11 @@ function Roles({
     <div className="fr:flex fr:flex-wrap fr:items-center fr:gap-1.5">
       {roles.map((role) => (
         <Chip
+          label={role}
           key={role}
           removeLabel={WORDS.removeRole(role)}
           onRemove={() => onChange(roles.filter((each) => each !== role))}
-        >
-          {role}
-        </Chip>
+        />
       ))}
       {roles.length < COUNCIL_EVENT_ROLES_MAX ? (
         <Popover

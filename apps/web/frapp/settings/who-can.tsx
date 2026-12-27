@@ -10,12 +10,12 @@ import {
 } from "@repo/hooks";
 import { WHO_CAN_FOOTNOTE, WHO_CAN_ROLES_FOOTNOTE } from "@repo/validation";
 import { IconButton } from "../ui/icon-button";
-import { ViewOnly } from "../ui/locked";
+import { ViewOnly } from "@repo/ui/web/locked";
 import { Picker } from "../ui/picker";
 import { Group, Row } from "../ui/row";
 import { SectionHeader } from "../ui/section-header";
 import { ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
-import { Switch } from "../ui/switch";
+import { Switch } from "@repo/ui/web/switch";
 import { Symbol } from "@repo/ui/web/symbol";
 import { errorToast } from "../ui/toast";
 import { RowValue } from "./notifications-page";

@@ -15,9 +15,9 @@ import { ProspectCard, ProspectFace } from "@repo/ui/phone/prospect";
 import { Rating } from "@repo/ui/phone/rating";
 import { CircleButton } from "../ui/day-list";
 import { type MenuEntry, useThingMenu } from "../ui/menu";
-import { pressTag } from "../ui/press-name";
+import { pressTag } from "@repo/ui/phone/press-name";
 import { Group, Row } from "../ui/row";
-import { StatusSymbol } from "../ui/status-symbol";
+import { StatusSymbol } from "@repo/ui/phone/word-mark";
 
 /** What a person on the list can do, on a card or in a row. */
 export type PeoplePresses = {

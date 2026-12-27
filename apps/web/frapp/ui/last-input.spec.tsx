@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
-import { HoverWord, HoverWords } from "./hover-word";
-import { LastInput, lastInputWasPointer } from "./last-input";
+import { HoverWord, HoverWords } from "@repo/ui/web/hover-word";
+import { LastInput, lastInputWasPointer } from "@repo/ui/web/last-input";
 
 const press = (key: string, held = {}) =>
   fireEvent.keyDown(document.body, { key, ...held });

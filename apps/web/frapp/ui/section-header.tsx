@@ -2,9 +2,9 @@
 
 import { useId, type ComponentPropsWithRef, type ReactNode } from "react";
 import { cn } from "./cn";
-import { FOCUS_CLASS, REACH_CLASS } from "./focus";
-import { HoverWord } from "./hover-word";
-import { pressAttributes, wordsOf } from "./press-name";
+import { FOCUS_CLASS, REACH_CLASS } from "@repo/ui/web/focus";
+import { HoverWord } from "@repo/ui/web/hover-word";
+import { pressAttributes, wordsOf } from "@repo/ui/web/press-name";
 import { Symbol } from "@repo/ui/web/symbol";
 import { useGreyedReason } from "./use-greyed-reason";
 
@@ -119,7 +119,7 @@ export function LinkButton({
   opens?: boolean;
   /** Why it can't be pressed yet. */
   unmet?: string | null;
-  /** Its recorded name when its words are built at runtime (`press-name.ts`). */
+  /** Its recorded name when its words are built at runtime (`press-name`). */
   track?: string;
 }) {
   const reasonId = useId();

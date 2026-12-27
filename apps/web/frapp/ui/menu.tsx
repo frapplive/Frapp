@@ -18,8 +18,8 @@ import { CONTROL_WORDS, menuBackLabel, menuOrder } from "@repo/validation";
 import { cn } from "./cn";
 import type { ControlSize } from "./control-size";
 import { IconButton } from "./icon-button";
-import { pressAttributes } from "./press-name";
-import { useFloatLayerClass, useLayerHost } from "./layer-host";
+import { pressAttributes } from "@repo/ui/web/press-name";
+import { useFloatLayerClass, useLayerHost } from "@repo/ui/web/layer";
 import {
   FLOAT_ENTER_CLASS,
   FLOAT_ROOM_CLASS,
@@ -49,7 +49,7 @@ export type MenuEntry =
       label: string;
       /**
        * The name its presses are recorded under (#8313), when the label is
-       * built at runtime. Fixed wording needs none (`press-name.ts`).
+       * built at runtime. Fixed wording needs none (`press-name`).
        */
       track?: string;
       /** Its symbol. Required: a symbol on every row. */

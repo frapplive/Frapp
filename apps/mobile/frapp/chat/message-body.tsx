@@ -31,7 +31,7 @@ import {
   recordMentionToken,
 } from "@repo/validation";
 import { color, font, italicFont, monoFont, text } from "@repo/theme/phone";
-import { Emoji } from "../ui/emoji";
+import { Emoji } from "@repo/ui/phone/emoji";
 import { useAccent } from "@repo/ui/phone/around";
 import { OnAccentContext } from "./on-accent";
 import { OverBackgroundContext } from "./over-background";

@@ -6,7 +6,7 @@ import { askSuggestionSymbol } from "@repo/hooks/ask-symbols";
 import { Crest } from "@repo/ui/web/crest";
 import { ASK_STARTER, askGreeting, type AskSuggestion } from "@repo/validation";
 import { cn } from "../ui/cn";
-import { FOCUS_CLASS } from "../ui/focus";
+import { FOCUS_CLASS } from "@repo/ui/web/focus";
 import { AskQuestionBubble } from "./ask-answer";
 import { Symbol } from "@repo/ui/web/symbol";
 

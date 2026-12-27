@@ -15,7 +15,7 @@ import { parseChapterRoles } from "@repo/hooks/chapter-roles";
 import { failureLine } from "@repo/hooks/error-copy";
 import { ChatCard } from "@repo/ui/web/chat-card";
 import { Button } from "../ui/button";
-import { EmojiText } from "../ui/emoji";
+import { EmojiText } from "@repo/ui/web/emoji";
 import {
   actionFailure,
   useFailureToast,

@@ -17,7 +17,7 @@ import {
   space,
   text,
 } from "@repo/theme/phone";
-import { pressTag } from "./press-name";
+import { pressTag } from "@repo/ui/phone/press-name";
 import { Symbol, type SymbolName } from "@repo/ui/phone/symbol";
 
 /**
@@ -36,7 +36,7 @@ export type MenuEntry =
       label: string;
       /**
        * The name its presses are recorded under (#8313), when the label is
-       * built at runtime. Fixed wording needs none (`press-name.ts`).
+       * built at runtime. Fixed wording needs none (`press-name`).
        */
       track?: string;
       /** Its symbol. Required: a symbol on every row. */

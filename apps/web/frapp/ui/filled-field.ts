@@ -36,7 +36,7 @@ export const FIELD_REST_CLASS =
   "fr:border-transparent fr:bg-fill-control fr:transition-colors fr:autofill:shadow-field-autofill";
 
 /**
- * At rest over the house (`on-house.ts`): a floor that holds the words over a
+ * At rest over the house (`stands-on`): a floor that holds the words over a
  * picture that moves, and a light edge round it.
  */
 export const FIELD_ON_HOUSE_CLASS =

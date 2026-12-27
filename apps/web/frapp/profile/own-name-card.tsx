@@ -18,7 +18,7 @@ import { cn } from "../ui/cn";
 import { Face } from "../ui/face";
 import { Menu, type MenuEntry } from "../ui/menu";
 import { PAPER_PART_CLASS } from "../ui/paper";
-import { pressAttributes } from "../ui/press-name";
+import { pressAttributes } from "@repo/ui/web/press-name";
 import { Symbol } from "@repo/ui/web/symbol";
 
 /** Your own name card: your photo opens its menu, your status its menu, and your roles the whole list. */

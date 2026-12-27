@@ -33,7 +33,7 @@ import { size, space } from "@repo/theme/phone";
 import { Button, IconButton } from "../ui/button";
 import { Group, Row } from "../ui/row";
 import { ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
-import { Switch } from "../ui/switch";
+import { Switch } from "@repo/ui/phone/switch";
 import { errorToast, tellAs } from "../ui/toast";
 import { Choices, ConfigGate, ReadOnlyLine } from "./chapter-profile-field";
 import { ConfirmDelete } from "./roles-parts";

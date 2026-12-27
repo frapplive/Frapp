@@ -18,7 +18,7 @@ import { ColorDot } from "../settings/roles-parts";
 import { color, space, text } from "@repo/theme/phone";
 import { Beside, openBeside, type Box } from "../ui/beside";
 import { IconButton } from "../ui/button";
-import { Chip } from "../ui/chip";
+import { Chip } from "@repo/ui/phone/chip";
 import { Face } from "../ui/face";
 import { LinkButton } from "../ui/section-header";
 import { Skeleton, SkeletonControl, SkeletonWords } from "../ui/states";
@@ -101,6 +101,9 @@ export function RolePills({
                     <ColorDot hex={pill.color} />
                   )
                 }
+                // Still a pill while its cross is away: one is being saved,
+                // or it is the last.
+                fixed={onChange !== undefined}
                 onRemove={
                   onChange && pills.length > 1 && !disabled
                     ? () => onChange(withoutAccessEntry(list ?? [], pill.entry))

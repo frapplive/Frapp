@@ -306,3 +306,31 @@ describe("RadioGroup of pictures", () => {
     expect(screen.getByRole("radio", { name: "Compact" })).toHaveFocus();
   });
 });
+
+/**
+ * A row's title stretches its press over the whole row, and the trailing slot
+ * lies over that: a press on "Plain ›" did nothing. jsdom lays nothing out, so
+ * this holds the classes that let it through.
+ */
+describe("what trails a row", () => {
+  const slot = (value: string) => screen.getByText(value).parentElement!;
+
+  it("passes a press on, unless something there can be pressed", () => {
+    render(
+      <Row title="Chat background" trailing={<i>Plain</i>} onOpen={vi.fn()} />,
+    );
+    // No rule turns presses back on: an open menu takes them from the whole
+    // page, and a button here must not take one through it.
+    const passes = slot("Plain")
+      .className.split(" ")
+      .filter((name) => name.includes("pointer-events"));
+    expect(passes).toEqual([
+      "fr:[&:not(:has(a,button,input,label,[tabindex]))]:pointer-events-none",
+    ]);
+  });
+
+  it("keeps its words selectable on a row that opens nothing", () => {
+    render(<Row title="Email" trailing={<i>sam@example.com</i>} />);
+    expect(slot("sam@example.com").className).not.toContain("pointer-events");
+  });
+});

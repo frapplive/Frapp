@@ -15,7 +15,7 @@ import { useNowDate } from "@repo/hooks/use-now";
 import { CHAT_HINT_COPY, eventWebHref } from "@repo/validation";
 import { AskAnswerCards } from "../ask/ask-card";
 import { cn } from "../ui/cn";
-import { FOCUS_CLASS } from "../ui/focus";
+import { FOCUS_CLASS } from "@repo/ui/web/focus";
 import { IconButton } from "../ui/icon-button";
 import { Symbol } from "@repo/ui/web/symbol";
 

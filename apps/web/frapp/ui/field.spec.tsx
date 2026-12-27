@@ -7,7 +7,7 @@ import { ChipField } from "./chip-field";
 import { CodeBoxes } from "./code-boxes";
 import { Field, SearchField, TextArea, TextField } from "./field";
 import { NumberField } from "./number-field";
-import { OnHouseProvider } from "./on-house";
+import { OnHouseProvider } from "@repo/ui/web/stands-on";
 import { Picker, PICKER_SEARCH_PAST } from "./picker";
 
 /**

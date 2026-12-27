@@ -62,7 +62,7 @@ import { useChannelList } from "@/frapp/chat/channel-list";
 import { channelPath, threadPath } from "@/frapp/shell/places";
 import { Symbol } from "@repo/ui/phone/symbol";
 import { ShownWord } from "@/frapp/ui/view-word";
-import { emojiImageUrl } from "@/frapp/ui/emoji";
+import { emojiImageUrl } from "@/test/emoji";
 import { FrappUi } from "@/frapp/ui/provider";
 import {
   chatList,

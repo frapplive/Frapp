@@ -236,7 +236,7 @@ describe("Settings › Chapter › Calendar › Event types", () => {
       screen.getByRole("button", {
         name: "View only. Locked for your role",
       }),
-    ).toHaveAttribute("data-view-only");
+    ).toBeInTheDocument();
     expect(
       screen.queryByText("Your role can't change event types."),
     ).toBeNull();

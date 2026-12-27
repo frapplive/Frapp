@@ -24,11 +24,11 @@ import {
   space,
   text,
 } from "@repo/theme/phone";
-import { useAndroidBack } from "./android-back";
+import { useAndroidBack } from "@repo/ui/phone/android-back";
 import { BAR_WORD_MAX_SCALE, FitWords, LineWords, Unseen } from "./bar-words";
 import { entryPaint } from "./field";
-import { useHoverWord } from "./hover-word";
-import { pressState, pressTag } from "./press-name";
+import { useHoverWord } from "@repo/ui/phone/hover-word";
+import { pressState, pressTag } from "@repo/ui/phone/press-name";
 import { useAccent } from "@repo/ui/phone/around";
 import { Symbol, type SymbolName } from "@repo/ui/phone/symbol";
 

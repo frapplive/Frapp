@@ -56,7 +56,7 @@ describe("ActiveFilterChips", () => {
   it("says each filter's row and its short value, with no Clear all for one", () => {
     render(<Harness start={{ owner: null, tag: "t1" }} />);
     const group = screen.getByRole("group", { name: "Filters on" });
-    expect(group).toHaveTextContent("TagSoccer");
+    expect(group).toHaveTextContent("Tag Soccer");
     expect(
       screen.getByRole("button", { name: "Remove filter Tag: Soccer" }),
     ).toBeInTheDocument();

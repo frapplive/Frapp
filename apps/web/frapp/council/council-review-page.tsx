@@ -25,7 +25,7 @@ import {
 import { SignInHere } from "../start/sign-in-here";
 import { useStartSession } from "../start/use-start-session";
 import { Button } from "../ui/button";
-import { pressAttributes } from "../ui/press-name";
+import { pressAttributes } from "@repo/ui/web/press-name";
 import { Group } from "../ui/row";
 import { ErrorCard, Skeleton, SkeletonLine } from "../ui/states";
 import { Symbol } from "@repo/ui/web/symbol";

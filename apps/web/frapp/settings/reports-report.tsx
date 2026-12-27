@@ -20,7 +20,7 @@ import {
 } from "@repo/validation";
 import { useNetwork } from "@/lib/providers/network-provider";
 import { Button } from "../ui/button";
-import { Chip } from "../ui/chip";
+import { Chip } from "@repo/ui/web/chip";
 import { DateField } from "../ui/date-field";
 import { Menu, type MenuEntry } from "../ui/menu";
 import { Picker } from "../ui/picker";
@@ -200,7 +200,7 @@ function Preview({ report, hold }: { report: ReportRun; hold: string | null }) {
       <SectionHeader
         title={reportPreviewHeading(report.total)}
         count={
-          truncation?.truncated ? <Chip>{WORDS.incomplete}</Chip> : undefined
+          truncation?.truncated ? <Chip label={WORDS.incomplete} /> : undefined
         }
         action={
           <Menu

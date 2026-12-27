@@ -41,6 +41,7 @@ import {
 } from "@repo/ui/phone/task-card";
 import { Ticket } from "@repo/ui/phone/ticket";
 import { Wall, WallDay, WallWeek } from "@repo/ui/phone/wall";
+import { chipStates } from "@repo/ui/states/chip";
 import { classCardStates } from "@repo/ui/states/class-card";
 import { codeCardStates } from "@repo/ui/states/code-card";
 import { codeStageStates } from "@repo/ui/states/code-stage";
@@ -79,7 +80,7 @@ import { AnswerPills } from "../ui/answer-pills";
 import { BulletBox } from "../ui/bullet-box";
 import { AtInset } from "../ui/edge";
 import { Button, IconButton } from "../ui/button";
-import { Chip } from "../ui/chip";
+import { Chip } from "@repo/ui/phone/chip";
 import { DateField, TimeField } from "../ui/date-field";
 import { Dialog } from "../ui/dialog";
 import { Face } from "../ui/face";
@@ -113,9 +114,10 @@ import {
   SkeletonLine,
   SkeletonRow,
 } from "../ui/states";
-import { Switch } from "../ui/switch";
-import { LockedValue, ViewOnly } from "../ui/locked";
-import { StatusSymbol } from "../ui/status-symbol";
+import { Switch } from "@repo/ui/phone/switch";
+import { LockedValue, ViewOnly } from "@repo/ui/phone/locked";
+import { wordMarkStates } from "@repo/ui/states/word-mark";
+import { StatusSymbol, WordMark } from "@repo/ui/phone/word-mark";
 import { Symbol } from "@repo/ui/phone/symbol";
 import { toast } from "../ui/toast";
 import { DraftRestored, useUnsavedGuard } from "../ui/unsaved-guard";
@@ -458,6 +460,12 @@ export function Controls({
           />
           <StatusSymbol status="absent" word="Not approved" />
         </Line>
+        <Note>Facts and locks</Note>
+        <Line>
+          {Object.entries(wordMarkStates).map(([state, { is }]) => (
+            <WordMark key={state} is={is} />
+          ))}
+        </Line>
       </Section>
 
       <Section title="Faces">
@@ -513,11 +521,9 @@ export function Controls({
 
       <Section title="Chips">
         <Line>
-          <Chip label="Required" />
-          <Chip label="Chapter meeting" />
-          <Chip label="Recruitment Committee" />
-          <Chip label="Picked" tone="on" />
-          <Chip label="Happening now" tone="ok" />
+          {Object.entries(chipStates).map(([state, { props }]) => (
+            <Chip key={state} {...props} />
+          ))}
         </Line>
         <Note>A chip that turns on and off</Note>
         <Line>

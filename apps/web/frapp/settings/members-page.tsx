@@ -35,7 +35,7 @@ import { Plate, PlateRow, PlateTile } from "../ui/plate";
 import { Group, Row } from "../ui/row";
 import { SectionHeader } from "../ui/section-header";
 import { ErrorCard, SkeletonRow } from "../ui/states";
-import { Switch } from "../ui/switch";
+import { Switch } from "@repo/ui/web/switch";
 import { tellAs } from "../ui/toast";
 import { PledgeClassesView } from "./members-classes";
 import { MemberFieldsView } from "./members-fields";

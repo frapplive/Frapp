@@ -10,9 +10,9 @@ import { Person } from "@repo/ui/web/person";
 import { firstNameOf } from "@repo/validation";
 import { cn } from "../ui/cn";
 import { Face } from "../ui/face";
-import { FOCUS_CLASS } from "../ui/focus";
+import { FOCUS_CLASS } from "@repo/ui/web/focus";
 import { ContextMenu, type MenuEntry } from "../ui/menu";
-import { pressAttributes } from "../ui/press-name";
+import { pressAttributes } from "@repo/ui/web/press-name";
 import { StatusGlyph } from "@repo/ui/web/status";
 
 /**

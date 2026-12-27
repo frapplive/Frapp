@@ -139,6 +139,25 @@ describe("RolePills (#8451)", () => {
     expect(screen.getByRole("img", { name: "Alice Chen" })).toBeInTheDocument();
   });
 
+  it("leaves a pill a pill while its cross is away", () => {
+    const at = (disabled: boolean) => (
+      <RolePills
+        question="see"
+        everyone={false}
+        pills={channelAccessPills(["tier:t1", "role:r1"], OPTIONS)}
+        options={OPTIONS}
+        onChange={vi.fn()}
+        disabled={disabled}
+      />
+    );
+    const isPill = () =>
+      screen.getByText("Treasurer").closest(".ui-chip-frame--kind-pill");
+    const { rerender } = render(at(false));
+    expect(isPill()).not.toBeNull();
+    rerender(at(true));
+    expect(isPill()).not.toBeNull();
+  });
+
   it("opens the channel back to everyone via the first row by click and by keyboard", async () => {
     const onChange = vi.fn();
     const { rerender } = render(

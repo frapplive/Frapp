@@ -36,7 +36,7 @@ import {
   type ActionFailure,
   useFailureToast,
 } from "../ui/failure-toast";
-import { FOCUS_CLASS } from "../ui/focus";
+import { FOCUS_CLASS } from "@repo/ui/web/focus";
 import { IconButton } from "../ui/icon-button";
 import { PaneBody } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";

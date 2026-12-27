@@ -46,7 +46,7 @@ import {
 import { IconButton } from "../ui/icon-button";
 import { Picker } from "../ui/picker";
 import { LinkButton } from "../ui/section-header";
-import { Switch } from "../ui/switch";
+import { Switch } from "@repo/ui/web/switch";
 import { toast } from "../ui/toast";
 import { useUnsavedGuard } from "../ui/unsaved-guard";
 

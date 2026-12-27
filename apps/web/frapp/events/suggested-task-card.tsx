@@ -33,11 +33,11 @@ import {
   type SuggestionFormSeed,
 } from "../tasks/task-form";
 import { Button } from "../ui/button";
-import { Chip } from "../ui/chip";
+import { Chip } from "@repo/ui/web/chip";
 import { cn } from "../ui/cn";
 import { DateField } from "../ui/date-field";
 import { TimeField } from "../ui/time-field";
-import { HoverWord } from "../ui/hover-word";
+import { HoverWord } from "@repo/ui/web/hover-word";
 import { IconButton } from "../ui/icon-button";
 import { MoreMenu, type MenuEntry } from "../ui/menu";
 import { Choice } from "../ui/segments";
@@ -412,9 +412,10 @@ function EventPills({ card }: { card: Card }) {
       {/* Who's coming is the form's own to set: its default, said here. */}
       <HoverWord word={KIND.whoComing}>
         <span tabIndex={0} aria-label={`${KIND.whoComing}: ${KIND.everyone}`}>
-          <Chip lead={<Symbol name="people" size="regular" />}>
-            {KIND.everyone}
-          </Chip>
+          <Chip
+            label={KIND.everyone}
+            lead={<Symbol name="people" size="regular" />}
+          />
         </span>
       </HoverWord>
     </>

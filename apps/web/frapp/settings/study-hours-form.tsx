@@ -14,10 +14,10 @@ import {
 import { localIsoDate } from "@repo/formatting";
 import { STUDY_REQUIREMENT_MINUTES_MAX } from "@repo/validation";
 import { usePaidWriteHold } from "../chat/chapter-modules";
-import { AboutMark } from "../ui/about-mark";
+import { AboutMark } from "@repo/ui/web/word-mark";
 import { Button } from "../ui/button";
 import { Checkbox } from "../ui/checkbox";
-import { Chip } from "../ui/chip";
+import { Chip } from "@repo/ui/web/chip";
 import { DateField } from "../ui/date-field";
 import { Dialog, DialogCancel } from "../ui/dialog";
 import { Face } from "../ui/face";
@@ -138,13 +138,12 @@ function Who({ form }: { form: Form }) {
       <div className="fr:flex fr:flex-wrap fr:gap-2">
         {groups.map((group) => (
           <Chip
+            label={`${group.label} ${group.count}`}
             key={group.key}
             track={`Study hours pick: ${group.key}`}
             pressed={group.on}
             onPress={() => form.toggleGroup(group.key)}
-          >
-            {`${group.label} ${group.count}`}
-          </Chip>
+          />
         ))}
       </div>
       <div className={PEOPLE_CLASS}>

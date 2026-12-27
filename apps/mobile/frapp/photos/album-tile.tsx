@@ -9,7 +9,7 @@ import {
   space,
   text,
 } from "@repo/theme/phone";
-import { emojiText } from "../ui/emoji";
+import { emojiText } from "@repo/ui/phone/emoji";
 import { LongPress, type MenuEntry } from "../ui/menu";
 import { PhotoFade } from "../ui/photo-fade";
 import { Symbol } from "@repo/ui/phone/symbol";

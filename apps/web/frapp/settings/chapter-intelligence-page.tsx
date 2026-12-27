@@ -9,7 +9,7 @@ import { AI_SETTINGS_COPY } from "@repo/validation";
 import { useNetwork } from "@/lib/providers/network-provider";
 import { Group, Row } from "../ui/row";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
-import { Switch } from "../ui/switch";
+import { Switch } from "@repo/ui/web/switch";
 import { tellAs } from "../ui/toast";
 
 /**

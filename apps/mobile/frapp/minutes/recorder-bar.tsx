@@ -17,7 +17,7 @@ import { Option, Round } from "../ui/bar-middle";
 import { BAR_WORD_MAX_SCALE } from "../ui/bar-words";
 import { DropFoot, dropParts } from "../ui/drop-foot";
 import { DropWords } from "../ui/drop-words";
-import { Layer } from "../ui/layer";
+import { Layer } from "@repo/ui/phone/layer";
 import { SendButton } from "../ui/send-button";
 import { Symbol } from "@repo/ui/phone/symbol";
 import { Level, LiveDot, StillLevel } from "./recorder-parts";

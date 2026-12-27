@@ -8,7 +8,7 @@ import {
   type SyntheticEvent,
 } from "react";
 import { gesture } from "@repo/theme/tokens";
-import { FloatsOverDialog, useLayerHost } from "./layer-host";
+import { FloatsOverDialog, useLayerHost } from "@repo/ui/web/layer";
 
 /**
  * What a press may land on and still not close a viewer: the thing it holds

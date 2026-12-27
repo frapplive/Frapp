@@ -1,11 +1,12 @@
 import { type ReactNode, useEffect, useMemo, useState } from "react";
 import { AccessibilityInfo } from "react-native";
 import { useChapterAccent } from "@repo/hooks";
+import { webAppOrigin } from "@/lib/onboarding/chapter-wizard/invite-link";
 import { useReduceMotion } from "@/lib/use-reduce-motion";
 import { FacePaint } from "../face-paint";
 import { accent as houseAccent } from "@repo/theme/phone";
 import { type Ui, UiContext } from "@repo/ui/phone/around";
-import { LayerHost } from "./layer";
+import { LayerHost } from "@repo/ui/phone/layer";
 import { oneAtATime, OnePressContext } from "./one-press";
 
 /** The two settings the provider follows itself, each with the event that reports its changes. */
@@ -83,6 +84,7 @@ export function FrappUi({
       reduceTransparency,
       reduceMotion,
       screenReader,
+      webOrigin: webAppOrigin(),
     }),
     [stored, reduceTransparency, reduceMotion, screenReader],
   );

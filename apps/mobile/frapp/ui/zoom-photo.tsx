@@ -1,4 +1,10 @@
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+  type ReactNode,
+} from "react";
 import { StyleSheet, View } from "react-native";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import Animated, {
@@ -18,7 +24,7 @@ import {
   type Size,
   type ZoomState,
 } from "@/lib/chat/image-zoom";
-import { selectionHaptic } from "@/lib/haptics";
+import { selectionHaptic } from "@repo/ui/phone/haptics";
 import { motion } from "@repo/theme/phone";
 
 /**
@@ -282,7 +288,9 @@ export function ZoomPhoto({
           stageHeight.set(event.nativeEvent.layout.height);
         }}
       >
-        <Animated.View style={[styles.fill, zoomStyle]}>{children}</Animated.View>
+        <Animated.View style={[styles.fill, zoomStyle]}>
+          {children}
+        </Animated.View>
       </View>
     </GestureDetector>
   );

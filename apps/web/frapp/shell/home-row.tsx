@@ -2,8 +2,8 @@
 
 import type { ReactNode } from "react";
 import { cn } from "../ui/cn";
-import { FOCUS_INSIDE_CLASS } from "../ui/focus";
-import { pressAttributes } from "../ui/press-name";
+import { FOCUS_INSIDE_CLASS } from "@repo/ui/web/focus";
+import { pressAttributes } from "@repo/ui/web/press-name";
 import { Symbol, type SymbolName } from "@repo/ui/web/symbol";
 
 /**

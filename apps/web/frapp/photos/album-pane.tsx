@@ -24,7 +24,7 @@ import { toastLine } from "../root/toast-bridge";
 import { Button } from "../ui/button";
 import { cn } from "../ui/cn";
 import { EmptyPlace } from "../ui/empty-place";
-import { FOCUS_CLASS } from "../ui/focus";
+import { FOCUS_CLASS } from "@repo/ui/web/focus";
 import { canCopyImages, copyImage } from "../ui/copy-image";
 import type { MenuEntry } from "../ui/menu";
 import { PaneBody } from "../ui/pane";

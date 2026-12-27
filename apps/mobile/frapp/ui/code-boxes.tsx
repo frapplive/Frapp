@@ -24,7 +24,7 @@ import {
   text,
 } from "@repo/theme/phone";
 import { phoneMoveTimer } from "./content-ready";
-import { useOnHouse } from "./on-house";
+import { useOnHouse } from "@repo/ui/phone/stands-on";
 import { useAccent, useUi } from "@repo/ui/phone/around";
 
 /**

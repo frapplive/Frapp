@@ -11,10 +11,10 @@ import {
 } from "@repo/hooks/directory-views";
 import { color, size, space, text } from "@repo/theme/phone";
 import { Face } from "../ui/face";
-import { HoverWord } from "../ui/hover-word";
+import { HoverWord } from "@repo/ui/phone/hover-word";
 import type { MenuEntry } from "../ui/menu";
 import { Group, Row } from "../ui/row";
-import { StatusSymbol } from "../ui/status-symbol";
+import { StatusSymbol } from "@repo/ui/phone/word-mark";
 import { Symbol } from "@repo/ui/phone/symbol";
 import type { GiveRoleMode } from "./give-role-mode";
 

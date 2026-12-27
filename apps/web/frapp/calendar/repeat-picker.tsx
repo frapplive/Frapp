@@ -14,7 +14,7 @@ import {
   type RepeatOwner,
 } from "@repo/chat-core/repeat-panel";
 import type { RepeatDraft, RepeatEditSeries } from "@repo/validation";
-import { Chip } from "../ui/chip";
+import { Chip } from "@repo/ui/web/chip";
 import { cn } from "../ui/cn";
 import { DateField } from "../ui/date-field";
 import { TextField } from "../ui/field";
@@ -144,14 +144,13 @@ export function RepeatPicker({
             >
               {repeatDayChips(draft, start).map((chip) => (
                 <Chip
+                  label={chip.label}
                   key={chip.day}
                   pressed={chip.on}
                   onPress={() =>
                     onChange(repeatPanel.day(draft, chip.day, start))
                   }
-                >
-                  {chip.label}
-                </Chip>
+                />
               ))}
             </div>
           ) : null}

@@ -8,7 +8,7 @@ import {
   type Placed,
 } from "@repo/hooks/chat-checks";
 import { getRecorder } from "@repo/observability/identified-posthog";
-import { useScreenTaken } from "../ui/layer";
+import { useScreenTaken } from "@repo/ui/phone/layer";
 import { useUi } from "@repo/ui/phone/around";
 import type { Frame } from "./list-frame";
 

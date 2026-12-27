@@ -29,7 +29,7 @@ import {
   space,
   text,
 } from "@repo/theme/phone";
-import { touchReach } from "../ui/touch";
+import { touchReach } from "@repo/ui/phone/touch";
 
 /**
  * The glass test (#3545, for #6444): can this phone blur what scrolls under

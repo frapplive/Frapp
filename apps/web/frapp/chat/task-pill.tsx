@@ -6,7 +6,7 @@ import { taskPagePath } from "../tasks/task-paths";
 import { Symbol } from "@repo/ui/web/symbol";
 import { useOpaqueFill } from "./on-accent";
 import { cn } from "../ui/cn";
-import { FOCUS_CLASS } from "../ui/focus";
+import { FOCUS_CLASS } from "@repo/ui/web/focus";
 
 /**
  * A task a message links, as a pill in its words (R6Composer, "Linking an

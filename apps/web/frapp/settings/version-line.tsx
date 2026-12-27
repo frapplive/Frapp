@@ -1,7 +1,7 @@
 "use client";
 
 import { SETTINGS_WINDOW_WORDS, useMyReleaseRing } from "@repo/hooks";
-import { Chip } from "../ui/chip";
+import { Chip } from "@repo/ui/web/chip";
 
 /**
  * The foot of the Settings list: the version this browser runs, and Beta for
@@ -17,7 +17,7 @@ export function VersionLine() {
       <span className="fr:text-meta fr:text-text-faint fr:tabular-nums">
         {SETTINGS_WINDOW_WORDS.version(version)}
       </span>
-      {beta ? <Chip>{SETTINGS_WINDOW_WORDS.beta}</Chip> : null}
+      {beta ? <Chip label={SETTINGS_WINDOW_WORDS.beta} /> : null}
     </div>
   );
 }

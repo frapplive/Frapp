@@ -228,7 +228,7 @@ import { RECRUITMENT_WORDS } from "@repo/hooks/recruitment-settings";
 import { InterestFormScreen } from "@/frapp/settings/recruitment-form";
 import { StagesScreen, TagsScreen } from "@/frapp/settings/recruitment-lists";
 import { RecruitmentScreen } from "@/frapp/settings/recruitment-screen";
-import { AboutMark } from "@/frapp/ui/about-mark";
+import { AboutMark } from "@repo/ui/phone/word-mark";
 import { tellOpenedAgain } from "@/frapp/ui/opened-again";
 import { FrappUi } from "@/frapp/ui/provider";
 import { Row } from "@/frapp/ui/row";

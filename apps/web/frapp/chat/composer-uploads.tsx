@@ -4,8 +4,8 @@ import { formatTimer } from "@repo/formatting";
 import { COMPOSER_WORDS } from "@repo/validation";
 import { composerAnatomy } from "@repo/theme/tokens";
 import { cn } from "../ui/cn";
-import { FOCUS_CLASS, REACH_CLASS } from "../ui/focus";
-import { pressAttributes } from "../ui/press-name";
+import { FOCUS_CLASS, REACH_CLASS } from "@repo/ui/web/focus";
+import { pressAttributes } from "@repo/ui/web/press-name";
 import { ProgressRing } from "@repo/ui/web/progress";
 import { Symbol } from "@repo/ui/web/symbol";
 import { VideoLength } from "../ui/video-length";
@@ -167,7 +167,7 @@ export function PictureRemove({
   onClick,
 }: {
   label: string;
-  /** Its recorded name (`press-name.ts`): the label names the picture. */
+  /** Its recorded name (`press-name`): the label names the picture. */
   track: string;
   /** While it is on its way with Send: a press does nothing. */
   disabled?: boolean;

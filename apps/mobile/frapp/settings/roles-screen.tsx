@@ -38,7 +38,7 @@ import {
 } from "@repo/hooks/use-roles-overview";
 import { settingsPageRoute } from "../shell/places";
 import { useShellNav } from "../shell/use-shell-nav";
-import { AboutMark } from "../ui/about-mark";
+import { AboutMark } from "@repo/ui/phone/word-mark";
 import { Button } from "../ui/button";
 import { Dialog } from "../ui/dialog";
 import { EmptyPlace } from "../ui/empty-place";
@@ -49,7 +49,7 @@ import { Screen } from "../ui/screen";
 import { LinkButton, SectionHeader } from "../ui/section-header";
 import { EmptyLine, ErrorCard } from "../ui/states";
 import { AddLine } from "../ui/sortable";
-import { Switch } from "../ui/switch";
+import { Switch } from "@repo/ui/phone/switch";
 import { toast } from "../ui/toast";
 import {
   ConfirmDelete,

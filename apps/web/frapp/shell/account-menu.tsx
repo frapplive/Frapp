@@ -16,7 +16,7 @@ import { StatusDialog } from "../profile/status-dialog";
 import { SIGN_IN_PATH } from "../routes";
 import { cn } from "../ui/cn";
 import { Face } from "../ui/face";
-import { FOCUS_CLASS } from "../ui/focus";
+import { FOCUS_CLASS } from "@repo/ui/web/focus";
 import { Menu, type MenuEntry } from "../ui/menu";
 import { Symbol } from "@repo/ui/web/symbol";
 import { errorToast } from "../ui/toast";

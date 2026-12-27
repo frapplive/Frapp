@@ -4,7 +4,7 @@ import { create, type ReactTestRenderer } from "react-test-renderer";
 import { BackHandler, Platform } from "react-native";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NavigationContext } from "expo-router/react-navigation";
-import { useAndroidBack } from "@/frapp/ui/android-back";
+import { useAndroidBack } from "@repo/ui/phone/android-back";
 import { fakeScreen } from "@/test/fake-screen";
 
 /** Android's back, for a layer or a step of a flow (the founding flow's). */

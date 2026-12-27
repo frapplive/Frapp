@@ -23,19 +23,19 @@ import {
 } from "@repo/hooks/rush-prospect-side";
 import { RUSH_RATING_MAX } from "@repo/validation";
 import { Button } from "../ui/button";
-import { Chip } from "../ui/chip";
+import { Chip } from "@repo/ui/web/chip";
 import { cn } from "../ui/cn";
 import { Face } from "../ui/face";
 import { FactRow, Facts } from "../ui/fact-row";
 import { useFailureToast } from "../ui/failure-toast";
 import { TextField } from "../ui/field";
-import { FOCUS_CLASS } from "../ui/focus";
+import { FOCUS_CLASS } from "@repo/ui/web/focus";
 import { IconButton } from "../ui/icon-button";
 import { Picker, type PickerOption } from "../ui/picker";
 import { Popover } from "../ui/popover";
 import { SectionHeader } from "../ui/section-header";
 import { ErrorCard, Skeleton, SkeletonLine } from "../ui/states";
-import { StatusSymbol } from "../ui/status-symbol";
+import { StatusSymbol } from "@repo/ui/web/word-mark";
 import { Symbol } from "@repo/ui/web/symbol";
 import { failed } from "./failed";
 
@@ -234,12 +234,11 @@ function Tags({
       <div className="fr:flex fr:flex-wrap fr:items-center fr:gap-1.5">
         {applied.map((tag) => (
           <Chip
+            label={tag.label}
             key={tag.id}
             onRemove={canTag ? () => remove(tag.id) : undefined}
             removeLabel={canTag ? `Remove ${tag.label}` : undefined}
-          >
-            {tag.label}
-          </Chip>
+          />
         ))}
         {shows.canAdd ? (
           <TagAdder

@@ -20,10 +20,10 @@ import {
   SIDE_PANE_WORDS,
 } from "@repo/validation";
 import { cn } from "../ui/cn";
-import { EmojiText } from "../ui/emoji";
+import { EmojiText } from "@repo/ui/web/emoji";
 import { EmptyPlace } from "../ui/empty-place";
 import { Face } from "../ui/face";
-import { HoverWord } from "../ui/hover-word";
+import { HoverWord } from "@repo/ui/web/hover-word";
 import { IconButton } from "../ui/icon-button";
 import { MoreMenu, type MenuEntry } from "../ui/menu";
 import { Pane, paneEdgeClass } from "../ui/pane";

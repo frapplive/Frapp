@@ -10,7 +10,7 @@ import {
   type MoveRecord,
   type StallRecord,
 } from "@repo/observability";
-import { useInFront } from "./in-front";
+import { useInFront } from "@repo/ui/phone/in-front";
 
 /**
  * Click to content on the phone (#7604, `spec/behavior/observability.md`

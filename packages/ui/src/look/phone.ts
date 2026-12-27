@@ -74,8 +74,8 @@ const cutFrom = (key: Paper): PartStyle => {
 type PartStyle = ViewStyle & TextStyle & { fill?: string; stroke?: string };
 /** A line drawn to write on, as thick on web (`web-css.ts`). */
 const PEN = 2;
-const line = (key: "hair" | "pen") =>
-  key === "pen" ? PEN : StyleSheet.hairlineWidth;
+const line = (key: "hair" | "line" | "pen") =>
+  key === "pen" ? PEN : key === "line" ? 1 : StyleSheet.hairlineWidth;
 const asIs = <T>(value: T) => value;
 const corner = (key: Radius) => radius[key];
 
@@ -196,6 +196,13 @@ export function phoneLook<
     return props;
   };
 }
+
+/**
+ * A part's colors by themselves, for what takes a color and no style: a
+ * symbol's `tint`, the phone's own switch.
+ */
+export const colorsOf = ({ style }: { style: PartStyle[] }) =>
+  StyleSheet.flatten(style) as { color: string; backgroundColor: string };
 
 /**
  * A look with the chapter's color in it, as a hook: `useLook()` gives what

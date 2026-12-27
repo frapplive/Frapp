@@ -21,7 +21,7 @@ import { type BarAsks, leavesItself } from "./bar-asks";
 import { BarInPlace } from "./bar-in-place";
 import type { BarMain } from "./bar-main";
 import type { BarFact, BarOption, BarSearch } from "./bar-middle";
-import { useInFront } from "./in-front";
+import { useInFront } from "@repo/ui/phone/in-front";
 import { useOnePress } from "./one-press";
 import type { WayBack } from "./way-back";
 

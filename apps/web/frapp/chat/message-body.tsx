@@ -28,8 +28,8 @@ import { isSafeHref } from "@repo/validation";
 import { OnAccentContext, useOpaqueFill } from "./on-accent";
 import { ownOrigins, ownPath } from "./own-link";
 import { cn } from "../ui/cn";
-import { Emoji } from "../ui/emoji";
-import { FOCUS_CLASS } from "../ui/focus";
+import { Emoji } from "@repo/ui/web/emoji";
+import { FOCUS_CLASS } from "@repo/ui/web/focus";
 import { RecordPill } from "./record-pill";
 import { TaskPill } from "./task-pill";
 

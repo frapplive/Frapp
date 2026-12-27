@@ -1,6 +1,6 @@
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { color, radius, size, space, text } from "@repo/theme/phone";
-import { pressTag } from "../ui/press-name";
+import { pressTag } from "@repo/ui/phone/press-name";
 
 /** A few answers over the house, each a press: the one picked is in white. */
 export function Picks<T extends string>({

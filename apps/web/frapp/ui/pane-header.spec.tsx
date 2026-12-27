@@ -11,7 +11,7 @@ import { useState, type ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { emojiSources, notoPath } from "@/tests/emoji";
 import { Button } from "./button";
-import { HoverWords } from "./hover-word";
+import { HoverWords } from "@repo/ui/web/hover-word";
 import { Pane, PaneBody } from "./pane";
 import { IconButton } from "./icon-button";
 import { FilterButton, NewButton, PaneHeader } from "./pane-header";

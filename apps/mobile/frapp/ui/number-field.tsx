@@ -9,7 +9,7 @@ import {
   text,
 } from "@repo/theme/phone";
 import { entryPaint, useControl } from "./field";
-import { touchReach } from "./touch";
+import { touchReach } from "@repo/ui/phone/touch";
 
 /**
  * A whole number typed in place, at the end of its row (#7573), as web's

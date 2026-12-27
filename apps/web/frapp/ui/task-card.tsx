@@ -7,13 +7,17 @@ import type { PaperBox } from "@repo/hooks/paper-box";
 import { TaskCard } from "@repo/ui/web/task-card";
 import { moreLabel } from "@repo/validation";
 import { cn } from "./cn";
-import { EmojiText } from "./emoji";
+import { EmojiText } from "@repo/ui/web/emoji";
 import { Face } from "./face";
-import { FOCUS_CLASS, FOCUS_INSIDE_CLASS, FOCUS_ON_PAPER_CLASS } from "./focus";
-import { HoverWord } from "./hover-word";
+import {
+  FOCUS_CLASS,
+  FOCUS_INSIDE_CLASS,
+  FOCUS_ON_PAPER_CLASS,
+} from "@repo/ui/web/focus";
+import { HoverWord } from "@repo/ui/web/hover-word";
 import { ContextMenu, type MenuEntries, MoreMenu } from "./menu";
 import { PAPER_CLASS, PAPER_CURRENT_CLASS } from "./paper";
-import { pressAttributes } from "./press-name";
+import { pressAttributes } from "@repo/ui/web/press-name";
 import { Symbol, type SymbolName } from "@repo/ui/web/symbol";
 import { useGreyedReason } from "./use-greyed-reason";
 

@@ -10,7 +10,7 @@ import {
 import { COMPOSER_CARD_WORDS } from "@repo/validation";
 import { useGifPlayback } from "@/lib/chat/gif-animation";
 import { composerAnatomy as anatomy, opacity } from "@repo/theme/phone";
-import { pressTag } from "../ui/press-name";
+import { pressTag } from "@repo/ui/phone/press-name";
 import { LandingRing, useCardLanding } from "./card-landing";
 import { PictureRemove, waitingPicture } from "./composer-uploads";
 import { GifBadge } from "./message-files";

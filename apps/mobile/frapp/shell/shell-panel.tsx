@@ -28,7 +28,7 @@ import {
 import { ASK_SUGGESTION, AskSuggestions } from "../ask/ask-start";
 import { FrappIntelligenceMark, WithMark } from "../ask/wordmark";
 import { BarPanel } from "../ui/bar-panel";
-import { pressTag } from "../ui/press-name";
+import { pressTag } from "@repo/ui/phone/press-name";
 import { Group, Row } from "../ui/row";
 import { LinkButton, SectionHeader } from "../ui/section-header";
 import { Skeleton, SkeletonRow } from "../ui/states";

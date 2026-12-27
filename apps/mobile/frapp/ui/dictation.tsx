@@ -18,9 +18,9 @@ import {
 import { type as typeRole } from "@repo/theme/tokens";
 import { DROP_QUIET_INK, DROP_QUIET_MARK } from "./on-wash";
 import { dropParts } from "./drop-foot";
-import { pressTag } from "./press-name";
+import { pressTag } from "@repo/ui/phone/press-name";
 import { Symbol } from "@repo/ui/phone/symbol";
-import { touchReach } from "./touch";
+import { touchReach } from "@repo/ui/phone/touch";
 
 /** The mic answers a touch across 44, as the plus does. */
 const CONTROL_REACH = touchReach(anatomy.control, { width: anatomy.control });

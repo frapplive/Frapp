@@ -16,14 +16,14 @@ import { CONTROL_WORDS } from "@repo/validation";
 import { Gallery } from "@/frapp/gallery/gallery";
 import { size } from "@repo/theme/phone";
 import { Button, IconButton } from "@/frapp/ui/button";
-import { Chip } from "@/frapp/ui/chip";
+import { Chip } from "@repo/ui/phone/chip";
 import { SearchField } from "@/frapp/ui/field";
 import { Header } from "@/frapp/ui/header";
 import { PickerPill } from "@/frapp/ui/picker";
 import { FrappUi } from "@/frapp/ui/provider";
 import { LinkButton, SectionHeader } from "@/frapp/ui/section-header";
 import { Choice } from "@/frapp/ui/segments";
-import { touchReach } from "@/frapp/ui/touch";
+import { touchReach } from "@repo/ui/phone/touch";
 import { flatStyle } from "@/test/flat-style";
 
 /**

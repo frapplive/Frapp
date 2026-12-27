@@ -8,9 +8,9 @@ import {
 } from "@repo/chat-core/reactors";
 import type { ChatMessage } from "@repo/chat-core/types";
 import { REACTORS_WORDS } from "@repo/validation";
-import { selectionHaptic } from "@/lib/haptics";
+import { selectionHaptic } from "@repo/ui/phone/haptics";
 import { color, scrollbar, size, text } from "@repo/theme/phone";
-import { emojiText } from "../ui/emoji";
+import { emojiText } from "@repo/ui/phone/emoji";
 import { Face } from "../ui/face";
 import { Row } from "../ui/row";
 import { Sheet } from "../ui/sheet";

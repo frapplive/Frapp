@@ -14,7 +14,7 @@ import { Popover } from "./popover";
 import { Group, Row } from "./row";
 import { Choice, Tabs, ViewSwitch } from "./segments";
 import { ErrorCard } from "./states";
-import { StatusSymbol } from "./status-symbol";
+import { StatusSymbol } from "@repo/ui/web/word-mark";
 import { Symbol } from "@repo/ui/web/symbol";
 import {
   dismissToast,

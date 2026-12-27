@@ -15,13 +15,13 @@ import {
 } from "@repo/validation";
 import { Button } from "../ui/button";
 import { cn } from "../ui/cn";
-import { FOCUS_CLASS } from "../ui/focus";
+import { FOCUS_CLASS } from "@repo/ui/web/focus";
 import { Glass } from "../ui/glass";
-import { HoverWord } from "../ui/hover-word";
+import { HoverWord } from "@repo/ui/web/hover-word";
 import { IconButton } from "../ui/icon-button";
 import { Menu } from "../ui/menu";
 import { Popover } from "../ui/popover";
-import { pressAttributes } from "../ui/press-name";
+import { pressAttributes } from "@repo/ui/web/press-name";
 import { Symbol } from "@repo/ui/web/symbol";
 import { AccountMenu } from "./account-menu";
 import { ChannelList } from "./channel-list";

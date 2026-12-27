@@ -20,7 +20,7 @@ import { CouncilNotice } from "../council/council-notice";
 import { useShellNav } from "../shell/use-shell-nav";
 import { color, radius, size, space, text } from "@repo/theme/phone";
 import { Header } from "../ui/header";
-import { useInFront } from "../ui/in-front";
+import { useInFront } from "@repo/ui/phone/in-front";
 import { ProgressSteps } from "@repo/ui/phone/progress";
 import { Group, Row } from "../ui/row";
 import { Screen } from "../ui/screen";

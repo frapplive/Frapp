@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { composerAnatomy, size } from "@repo/theme/tokens";
-import { HoverWords } from "./hover-word";
+import { HoverWords } from "@repo/ui/web/hover-word";
 import { SendButton } from "./send-button";
 
 afterEach(cleanup);

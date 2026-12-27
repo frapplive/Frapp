@@ -22,7 +22,7 @@ const space = (key: string | number) => token("spacing", key);
 const length = (key: Length) => (key === "full" ? "100%" : space(key));
 const colour = (key: Colour) => token("color", key.replace(".", "-"));
 
-const line = (key: "hair" | "pen") => (key === "pen" ? "2px" : "1px");
+const line = (key: "hair" | "line" | "pen") => (key === "pen" ? "2px" : "1px");
 
 const DECLARE: {
   [K in keyof Style]-?: (value: NonNullable<Style[K]>) => string;

@@ -22,7 +22,7 @@ import { useNetwork } from "@/lib/providers/network-provider";
 import { Group, Row } from "../ui/row";
 import { LinkButton, SectionHeader } from "../ui/section-header";
 import { SkeletonRow } from "../ui/states";
-import { Switch } from "../ui/switch";
+import { Switch } from "@repo/ui/web/switch";
 import { Tabs } from "../ui/segments";
 import { Symbol } from "@repo/ui/web/symbol";
 import { errorToast } from "../ui/toast";

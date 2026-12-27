@@ -394,7 +394,7 @@ describe("how the channel looks (#7590)", () => {
     pane();
     expect(screen.getByRole("button", { name: /^Display/ })).toBeDisabled();
     const why = screen.getByRole("button", { name: "Always formal" });
-    expect(why).toHaveAttribute("data-mark", "lock");
+    expect(why.querySelector("[data-symbol=lock]")).not.toBeNull();
   });
 
   it("offers Always formal only to whoever may set it, and saves it", async () => {

@@ -32,7 +32,7 @@ import { CALENDAR_TASKS_PATH, calendarTasksPath } from "../tasks/task-paths";
 import { cn } from "../ui/cn";
 import { DayHeading, DaySection } from "../ui/day-list";
 import { EmptyPlace, NothingFound } from "../ui/empty-place";
-import { FOCUS_CLASS } from "../ui/focus";
+import { FOCUS_CLASS } from "@repo/ui/web/focus";
 import { ContextMenu } from "../ui/menu";
 import { PAPER_CLASS, PAPER_CURRENT_CLASS } from "../ui/paper";
 import { LinkButton, SectionHeader } from "../ui/section-header";

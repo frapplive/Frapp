@@ -2,8 +2,8 @@
 
 import type { ReactNode } from "react";
 import { cn } from "./cn";
-import { FOCUS_CLASS, REACH_CLASS } from "./focus";
-import { pressAttributes } from "./press-name";
+import { FOCUS_CLASS, REACH_CLASS } from "@repo/ui/web/focus";
+import { pressAttributes } from "@repo/ui/web/press-name";
 import { Symbol } from "@repo/ui/web/symbol";
 /**
  * A table of things (Recruitment's List and a council's Recruitment): a real

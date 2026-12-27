@@ -8,7 +8,7 @@ import {
   type ImportantStrip,
 } from "@repo/hooks";
 import { IconButton } from "../ui/icon-button";
-import { FOCUS_CLASS } from "../ui/focus";
+import { FOCUS_CLASS } from "@repo/ui/web/focus";
 import { cn } from "../ui/cn";
 import { Symbol } from "@repo/ui/web/symbol";
 

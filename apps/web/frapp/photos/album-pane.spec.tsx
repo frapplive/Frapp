@@ -144,7 +144,9 @@ describe("an album's cover and the words on it", () => {
 
   it("puts a lock by the name of one only a locked channel's people see", () => {
     open({ limited_to: { id: "c9", name: "exec" } });
-    expect(button("Only people in exec")).toHaveAttribute("data-mark", "lock");
+    expect(
+      button("Only people in exec").querySelector("[data-symbol=lock]"),
+    ).not.toBeNull();
     cleanup();
     open();
     expect(

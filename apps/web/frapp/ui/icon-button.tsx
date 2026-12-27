@@ -3,11 +3,11 @@
 import type { ComponentPropsWithRef, ReactNode } from "react";
 import { cn } from "./cn";
 import type { ControlSize } from "./control-size";
-import { FOCUS_CLASS, REACH_CLASS } from "./focus";
-import { HoverWord } from "./hover-word";
-import { pressAttributes } from "./press-name";
+import { FOCUS_CLASS, REACH_CLASS } from "@repo/ui/web/focus";
+import { HoverWord } from "@repo/ui/web/hover-word";
+import { pressAttributes } from "@repo/ui/web/press-name";
 import { usePaneHeaderFold } from "./narrow";
-import { useOnHouse } from "./on-house";
+import { useOnHouse } from "@repo/ui/web/stands-on";
 
 /**
  * A round button that is only a symbol. Its `label` is required: it is the
@@ -45,7 +45,7 @@ const ICON_BUTTON_SURFACE_CLASSES = {
   card: "fr:bg-transparent fr:hover:bg-paper-label-night fr:active:bg-paper-label-night fr:data-[state=open]:bg-paper-label-night",
 } as const;
 
-/** Over the house (`on-house.ts`): the quiet button's floor and edge, and its height. */
+/** Over the house (`stands-on`): the quiet button's floor and edge, and its height. */
 const ICON_BUTTON_ON_HOUSE_CLASS =
   "fr:size-control-large fr:border fr:border-control-edge fr:bg-on-house-button fr:hover:bg-fill-control-hover fr:active:bg-fill-control-pressed fr:data-[state=open]:bg-fill-control-pressed";
 
@@ -182,7 +182,7 @@ export function IconLink({
   label: string;
   /** The word on hover, when `label` names its thing too (`IconButton`). */
   word?: string;
-  /** Its recorded name when its words are built at runtime (`press-name.ts`). */
+  /** Its recorded name when its words are built at runtime (`press-name`). */
   track?: string;
   href: string;
   /** The name the saved file takes, where the browser honours it. */

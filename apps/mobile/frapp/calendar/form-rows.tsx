@@ -20,7 +20,7 @@ import { Beside, type Box, openBeside } from "../ui/beside";
 import { PickOne, type PickerOption } from "../ui/picker";
 import { useAccent } from "@repo/ui/phone/around";
 import { Row } from "../ui/row";
-import { Switch } from "../ui/switch";
+import { Switch } from "@repo/ui/phone/switch";
 import { Symbol } from "@repo/ui/phone/symbol";
 
 /**

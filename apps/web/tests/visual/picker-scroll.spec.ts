@@ -9,7 +9,7 @@ import { dismissNewAppDialogs, signInAsDemoPresident } from "./demo-sign-in";
  * inside a dialog (Remind's time, a task dialog's date) drew dimmed under
  * the scrim, and every press and wheel over it went to the scrim, which
  * Radix's scroll lock cancels. `useFloatLayerClass` in
- * `frapp/ui/layer-host.tsx` now lifts a float opened inside a dialog above
+ * `@repo/ui/web/layer` now lifts a float opened inside a dialog above
  * it. jsdom has no layout and no wheel default action, so only a browser
  * can measure this; `ui/layer-host.spec.tsx` pins the class in CI.
  *

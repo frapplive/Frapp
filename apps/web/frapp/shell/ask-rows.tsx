@@ -6,9 +6,9 @@ import { ASK_THREADS_COPY } from "@repo/validation";
 import { useAskHost } from "../ask/ask-host";
 import { FrappIntelligenceMark } from "../ask/wordmark";
 import { cn } from "../ui/cn";
-import { EmojiText } from "../ui/emoji";
-import { FOCUS_INSIDE_CLASS } from "../ui/focus";
-import { pressAttributes } from "../ui/press-name";
+import { EmojiText } from "@repo/ui/web/emoji";
+import { FOCUS_INSIDE_CLASS } from "@repo/ui/web/focus";
+import { pressAttributes } from "@repo/ui/web/press-name";
 import { HomePlace } from "./home-place";
 import {
   useShellPanel,

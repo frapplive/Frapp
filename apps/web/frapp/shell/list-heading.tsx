@@ -1,8 +1,8 @@
 import type { ComponentPropsWithRef } from "react";
 import { foldSectionLabel } from "@repo/hooks";
 import { cn } from "../ui/cn";
-import { EmojiText } from "../ui/emoji";
-import { FOCUS_CLASS } from "../ui/focus";
+import { EmojiText } from "@repo/ui/web/emoji";
+import { FOCUS_CLASS } from "@repo/ui/web/focus";
 import { Symbol } from "@repo/ui/web/symbol";
 /** A heading's line in the sidebar's list, whether or not it folds. */
 export const LIST_HEADING_CLASS =

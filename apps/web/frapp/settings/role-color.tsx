@@ -17,7 +17,7 @@ import {
 } from "@repo/validation";
 import { cn } from "../ui/cn";
 import { Field, TextField } from "../ui/field";
-import { FOCUS_CLASS } from "../ui/focus";
+import { FOCUS_CLASS } from "@repo/ui/web/focus";
 import { PickerPill } from "../ui/picker";
 import { Popover } from "../ui/popover";
 import { Symbol } from "@repo/ui/web/symbol";

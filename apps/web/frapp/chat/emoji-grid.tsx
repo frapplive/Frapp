@@ -28,9 +28,9 @@ import {
 } from "@repo/chat-core/emoji-skin";
 import { CHAT_PICKER_WORDS } from "@repo/validation";
 import { cn } from "../ui/cn";
-import { Emoji } from "../ui/emoji";
+import { Emoji } from "@repo/ui/web/emoji";
 import { SearchField } from "../ui/field";
-import { FOCUS_CLASS } from "../ui/focus";
+import { FOCUS_CLASS } from "@repo/ui/web/focus";
 import { IconButton } from "../ui/icon-button";
 import { Symbol } from "@repo/ui/web/symbol";
 import { chooseSkinTone, useFrequentEmoji, useSkinTone } from "./emoji-choices";

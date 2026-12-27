@@ -7,9 +7,9 @@ import { useChatEventCard } from "@repo/hooks/use-chat-event-card";
 import { Ticket } from "@repo/ui/web/ticket";
 import { eventWebHref } from "@repo/validation";
 import { cn } from "../ui/cn";
-import { FOCUS_CLASS } from "../ui/focus";
+import { FOCUS_CLASS } from "@repo/ui/web/focus";
 import { PAPER_CLASS } from "../ui/paper";
-import { pressAttributes } from "../ui/press-name";
+import { pressAttributes } from "@repo/ui/web/press-name";
 import { Symbol } from "@repo/ui/web/symbol";
 /**
  * An event as its ticket, read as it is now (`useChatEventCard`, which the

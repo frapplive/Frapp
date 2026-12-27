@@ -13,7 +13,7 @@ import { COMPOSER_CARD_WORDS } from "@repo/validation";
 import { eventTypeColorKeyOrNull } from "@repo/validation";
 import { cn } from "../ui/cn";
 import { Button } from "../ui/button";
-import { EmojiText } from "../ui/emoji";
+import { EmojiText } from "@repo/ui/web/emoji";
 import { IconButton } from "../ui/icon-button";
 import { Symbol } from "@repo/ui/web/symbol";
 import { LandingRing, useCardLanding } from "./card-landing";

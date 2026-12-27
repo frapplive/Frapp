@@ -13,7 +13,7 @@ import {
   markComposerCardLanded,
   type ComposerCard,
 } from "@repo/chat-core/composer-card";
-import { selectionHaptic } from "@/lib/haptics";
+import { selectionHaptic } from "@repo/ui/phone/haptics";
 import {
   composerAnatomy,
   curve,

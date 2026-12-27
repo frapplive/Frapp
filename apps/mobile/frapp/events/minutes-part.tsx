@@ -34,7 +34,7 @@ import { MinutesTasks } from "../minutes/minutes-tasks";
 import { minutesOpeningRoute } from "../resources/open-file";
 import { GoneScreen } from "../shell/gone-screen";
 import { minutesPartPath } from "../shell/places";
-import { Chip } from "../ui/chip";
+import { Chip } from "@repo/ui/phone/chip";
 import { AtInset } from "../ui/edge";
 import { Face } from "../ui/face";
 import { Header } from "../ui/header";

@@ -14,7 +14,7 @@ import { settingMark } from "@repo/hooks/settings-search";
 import { useAddLine } from "@repo/hooks/use-add-line";
 import { moreLabel } from "@repo/validation";
 import { cn } from "./cn";
-import { FOCUS_CLASS, REACH_CLASS } from "./focus";
+import { FOCUS_CLASS, REACH_CLASS } from "@repo/ui/web/focus";
 import { ContextMenu, MoreMenu, type MenuEntry } from "./menu";
 import { useSortableList } from "./sortable-list";
 import { Symbol } from "@repo/ui/web/symbol";

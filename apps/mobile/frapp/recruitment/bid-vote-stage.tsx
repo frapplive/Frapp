@@ -33,7 +33,7 @@ import { Face } from "../ui/face";
 import { useHeaderMarks } from "../ui/header-marks";
 import { HeaderMenu } from "../ui/header-menu";
 import type { MenuEntry } from "../ui/menu";
-import { pressTag } from "../ui/press-name";
+import { pressTag } from "@repo/ui/phone/press-name";
 import { ErrorCard, Skeleton, SkeletonWords } from "../ui/states";
 import { Symbol, type SymbolName } from "@repo/ui/phone/symbol";
 import { useTopName } from "../ui/way-back";

@@ -10,8 +10,8 @@ import { CHANNEL_LIST_WORDS } from "@repo/validation";
 import { useGuardedBySwipe } from "@/lib/swipe-claim";
 import { openArrival } from "@/lib/notifications/open-arrival";
 import { color, radius, size, space, text } from "@repo/theme/phone";
-import { emojiText } from "../ui/emoji";
-import { pressTag } from "../ui/press-name";
+import { emojiText } from "@repo/ui/phone/emoji";
+import { pressTag } from "@repo/ui/phone/press-name";
 import { channelPath, threadPath } from "../shell/places";
 import { UnreadDot } from "../ui/unread-marks";
 

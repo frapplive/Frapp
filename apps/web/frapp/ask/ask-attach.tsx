@@ -12,7 +12,7 @@ import {
   type AskAttachedShown,
 } from "@repo/validation";
 import { ComposerUploads } from "../chat/composer-uploads";
-import { Chip } from "../ui/chip";
+import { Chip } from "@repo/ui/web/chip";
 import { cn } from "../ui/cn";
 import { IconButton } from "../ui/icon-button";
 import { Menu, type MenuEntry } from "../ui/menu";
@@ -57,6 +57,7 @@ export function AskAttachedChips({
         return (
           <li key={`${chip.kind}:${chip.id}`} className="fr:flex fr:min-w-0">
             <Chip
+              label={chip.name}
               lead={<Symbol name={symbol} size="small" />}
               {...(onRemove
                 ? {
@@ -64,10 +65,7 @@ export function AskAttachedChips({
                     removeLabel: ASK_ATTACH_COPY.remove(chip.name),
                   }
                 : {})}
-              className="fr:max-w-full fr:min-w-0"
-            >
-              <span className="fr:truncate">{chip.name}</span>
-            </Chip>
+            />
           </li>
         );
       })}

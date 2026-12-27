@@ -33,7 +33,7 @@ import {
 import { ChatCard } from "@repo/ui/phone/chat-card";
 import { shareCsv } from "@/lib/chat/share-csv";
 import { color, radius, space, text } from "@repo/theme/phone";
-import { emojiText } from "../ui/emoji";
+import { emojiText } from "@repo/ui/phone/emoji";
 import { TextField } from "../ui/field";
 import { CardLine, CardLink, CardTitle, CardType } from "../ui/message-card";
 import { ProgressBar } from "@repo/ui/phone/progress";

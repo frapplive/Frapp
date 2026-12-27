@@ -27,7 +27,7 @@ import {
 } from "../chat/screen-channel";
 import { SUGGESTION_ID_PARAM, suggestionScreenPath } from "../shell/places";
 import { color, radius, scrollbar, size, space, text } from "@repo/theme/phone";
-import { emojiText } from "../ui/emoji";
+import { emojiText } from "@repo/ui/phone/emoji";
 import { LongPress, type MenuEntry } from "../ui/menu";
 import { ProgressBar } from "@repo/ui/phone/progress";
 import { TopPlace } from "../ui/top-name";

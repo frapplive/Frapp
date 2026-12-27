@@ -18,7 +18,7 @@ import {
 import { Button } from "../ui/button";
 import { Field, TextArea, TextField } from "../ui/field";
 import { cn } from "../ui/cn";
-import { FOCUS_CLASS } from "../ui/focus";
+import { FOCUS_CLASS } from "@repo/ui/web/focus";
 import { IconButton } from "../ui/icon-button";
 import { Symbol } from "@repo/ui/web/symbol";
 import { errorToast, clearFailure } from "../ui/toast";

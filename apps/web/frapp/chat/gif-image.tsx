@@ -15,7 +15,7 @@ import type { ChatMessage } from "@repo/chat-core/types";
 import { size } from "@repo/theme/tokens";
 import { MESSAGE_WORDS } from "@repo/validation";
 import { cn } from "../ui/cn";
-import { FOCUS_CLASS } from "../ui/focus";
+import { FOCUS_CLASS } from "@repo/ui/web/focus";
 
 /**
  * A still GIF's play: while the pointer is over it or the keyboard's focus

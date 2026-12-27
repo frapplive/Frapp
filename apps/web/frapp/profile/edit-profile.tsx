@@ -20,16 +20,16 @@ import {
 import { Button } from "../ui/button";
 import { cn } from "../ui/cn";
 import { Face } from "../ui/face";
-import { FOCUS_CLASS } from "../ui/focus";
-import { LockMark } from "../ui/locked";
+import { FOCUS_CLASS } from "@repo/ui/web/focus";
+import { LockMark } from "@repo/ui/web/word-mark";
 import { Menu } from "../ui/menu";
 import { NumberField } from "../ui/number-field";
 import { Pane, PaneBody } from "../ui/pane";
 import { PaperField } from "../ui/paper-field";
 import { Picker } from "../ui/picker";
-import { pressAttributes } from "../ui/press-name";
+import { pressAttributes } from "@repo/ui/web/press-name";
 import { Group, Row } from "../ui/row";
-import { Switch } from "../ui/switch";
+import { Switch } from "@repo/ui/web/switch";
 import { Symbol } from "@repo/ui/web/symbol";
 import {
   actionFailure,

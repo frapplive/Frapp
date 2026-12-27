@@ -63,7 +63,7 @@ import { AtInset } from "../ui/edge";
 import { EmptyPlace } from "../ui/empty-place";
 import { Header } from "../ui/header";
 import { PickerRow } from "../ui/picker-row";
-import { LockedValue, ViewOnly } from "../ui/locked";
+import { LockedValue, ViewOnly } from "@repo/ui/phone/locked";
 import { Group, Row, GroupNote } from "../ui/row";
 import { useOpenedAgain } from "../ui/opened-again";
 import { Screen } from "../ui/screen";

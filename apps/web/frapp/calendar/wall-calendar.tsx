@@ -10,9 +10,13 @@ import {
 } from "@repo/hooks";
 import { Wall, WallDay, WallWeek } from "@repo/ui/web/wall";
 import { cn } from "../ui/cn";
-import { FOCUS_CLASS, FOCUS_INSIDE_CLASS, REACH_CLASS } from "../ui/focus";
-import { HoverWord } from "../ui/hover-word";
-import { pressAttributes } from "../ui/press-name";
+import {
+  FOCUS_CLASS,
+  FOCUS_INSIDE_CLASS,
+  REACH_CLASS,
+} from "@repo/ui/web/focus";
+import { HoverWord } from "@repo/ui/web/hover-word";
+import { pressAttributes } from "@repo/ui/web/press-name";
 import { Symbol, type SymbolName } from "@repo/ui/web/symbol";
 
 const WEEKDAY_LETTERS = weekdayColumns().map(({ letter }) => letter);

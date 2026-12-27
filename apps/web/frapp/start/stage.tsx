@@ -22,7 +22,7 @@ import { cn } from "../ui/cn";
 import { useHoldContent } from "../ui/content-ready";
 import { IconButton } from "../ui/icon-button";
 import { MoreMenu, type MenuEntry } from "../ui/menu";
-import { OnHouseProvider } from "../ui/on-house";
+import { OnHouseProvider } from "@repo/ui/web/stands-on";
 import { Symbol } from "@repo/ui/web/symbol";
 import { Window } from "../ui/window";
 import { useAway } from "./away";

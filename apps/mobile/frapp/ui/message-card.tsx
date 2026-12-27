@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { StyleSheet, Text, type StyleProp, type TextStyle } from "react-native";
 import { color, text } from "@repo/theme/phone";
-import { emojiText } from "./emoji";
+import { emojiText } from "@repo/ui/phone/emoji";
 import { LinkButton } from "./section-header";
 
 /** The type line a card leads with: "Event · Brotherhood", "Poll", "Task". */

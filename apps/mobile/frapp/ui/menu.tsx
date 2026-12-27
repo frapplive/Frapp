@@ -20,7 +20,7 @@ import {
 import Animated, { FadeOut } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { CONTROL_WORDS, menuOrder } from "@repo/validation";
-import { pressHaptic } from "@/lib/haptics";
+import { pressHaptic } from "@repo/ui/phone/haptics";
 import { color, motion, size, space } from "@repo/theme/phone";
 import { Around } from "./around";
 import {
@@ -33,14 +33,14 @@ import {
 import { IconButton } from "./button";
 import type { ControlSize } from "./control-size";
 import { useGrow } from "./grow";
-import { Layer } from "./layer";
+import { Layer } from "@repo/ui/phone/layer";
 import {
   type MenuAction,
   type MenuEntry,
   menuParts,
   MenuRows,
 } from "./menu-rows";
-import { pressTag } from "./press-name";
+import { pressTag } from "@repo/ui/phone/press-name";
 import type { SymbolName } from "@repo/ui/phone/symbol";
 
 export type { MenuAction, MenuEntry };

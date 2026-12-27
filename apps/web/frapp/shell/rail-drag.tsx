@@ -17,7 +17,7 @@ import {
 } from "@repo/hooks/rail-arrange";
 import { useNetwork } from "@/lib/providers/network-provider";
 import { cn } from "../ui/cn";
-import { FOCUS_CLASS } from "../ui/focus";
+import { FOCUS_CLASS } from "@repo/ui/web/focus";
 import { GRIP_CLASS, HELD_ROW_CLASS, SLIDING_ROW_CLASS } from "../ui/sortable";
 import { useSortableList } from "../ui/sortable-list";
 import { Symbol } from "@repo/ui/web/symbol";

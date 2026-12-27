@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { color, size, space, text } from "@repo/theme/phone";
 import { ChoiceMark } from "@repo/ui/phone/choice-mark";
-import { pressTag } from "./press-name";
+import { pressTag } from "@repo/ui/phone/press-name";
 
 /**
  * A list of days (R2Phones, R15Required), web's `ui/day-list.tsx` on the

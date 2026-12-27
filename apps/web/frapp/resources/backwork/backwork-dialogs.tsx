@@ -25,7 +25,7 @@ import {
   MAX_COURSE_NICKNAME_LENGTH,
 } from "@repo/validation";
 import { Button } from "../../ui/button";
-import { Chip } from "../../ui/chip";
+import { Chip } from "@repo/ui/web/chip";
 import { Dialog } from "../../ui/dialog";
 import { Field, TextField } from "../../ui/field";
 import { Picker } from "../../ui/picker";
@@ -220,13 +220,12 @@ export function useCourseNameDialog(
                 <li key={chip.key}>
                   {edit.removable(chip) ? (
                     <Chip
+                      label={chip.text}
                       onRemove={() => edit.removeNickname(chip)}
                       removeLabel={BACKWORK_WORDS.removeNickname(chip.text)}
-                    >
-                      {chip.text}
-                    </Chip>
+                    />
                   ) : (
-                    <Chip>{chip.text}</Chip>
+                    <Chip label={chip.text} />
                   )}
                 </li>
               ))}

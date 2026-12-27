@@ -25,8 +25,8 @@ export type FilterRow = {
   ends?: readonly [FilterRow, FilterRow];
   /**
    * The applied chip's whole words, where the value alone doesn't say what
-   * it is ("Class of 2018 to 2022"). Left out, web's chip reads the label
-   * and the value, and the phone's the value.
+   * it is ("Class of 2018 to 2022"). Left out, the chip reads the label
+   * and the value.
    */
   chip?: string;
 };

@@ -28,12 +28,12 @@ import {
 } from "@repo/theme/phone";
 import { phoneMoveTimer } from "./content-ready";
 import type { ControlSize } from "./control-size";
-import { useOnHouse } from "./on-house";
+import { useOnHouse } from "@repo/ui/phone/stands-on";
 import { SEARCH_FLOOR_ON_WASH } from "./on-wash";
 import { useAccent } from "@repo/ui/phone/around";
 import { useSays } from "./says";
 import { Symbol } from "@repo/ui/phone/symbol";
-import { touchReach } from "./touch";
+import { touchReach } from "@repo/ui/phone/touch";
 
 /**
  * The search line's clear button is drawn 28 across. A touch answers across

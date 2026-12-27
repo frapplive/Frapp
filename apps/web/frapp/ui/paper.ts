@@ -1,5 +1,5 @@
 import { cn } from "./cn";
-import { FOCUS_CLASS, REACH_CLASS } from "./focus";
+import { FOCUS_CLASS, REACH_CLASS } from "@repo/ui/web/focus";
 
 /** A thing cut from paper that is pressed: the paper is the button. */
 export const PAPER_CLASS =

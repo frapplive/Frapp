@@ -26,7 +26,7 @@ export function draw<P extends object>(
 /** Every line of words a drawing puts on the screen, in order. */
 export const words = (root: ReactTestInstance) =>
   root
-    .findAll(({ type }) => typeof type === "string")
+    .findAll(() => true)
     .flatMap(({ children }) =>
       children.filter((child) => typeof child === "string" && child.trim()),
     );
@@ -49,6 +49,12 @@ function drawnOnWeb(it: Look, root: ReactTestInstance) {
 export const partsOnWeb = (it: Look, root: ReactTestInstance) =>
   drawnOnWeb(it, root).map(({ part }) => part);
 
+/** What a style draws, all as one: a control's at rest, where a press changes it. */
+const flat = (style: unknown) =>
+  StyleSheet.flatten(
+    typeof style === "function" ? style({ pressed: false }) : style,
+  ) as Record<string, unknown>;
+
 /** Each part a phone drawing shows, in order, by its test ids. */
 function drawnOnPhone(it: Look, root: ReactTestInstance) {
   const seen = new Set<ReactTestInstance>();
@@ -68,7 +74,7 @@ function drawnOnPhone(it: Look, root: ReactTestInstance) {
       })
       .map((at) => ({
         part: (at.props.testID as string).slice(it.name.length + 1),
-        style: StyleSheet.flatten(at.props.style) as Record<string, unknown>,
+        style: flat(at.props.style),
       }))
   );
 }
@@ -127,7 +133,7 @@ export const styleOnPhone = (
   root: ReactTestInstance,
   part: string,
 ): ViewStyle & TextStyle =>
-  StyleSheet.flatten(
+  flat(
     root.findAll(({ props: { testID } }) => testID === `${it.name}.${part}`)[0]!
       .props.style,
   );

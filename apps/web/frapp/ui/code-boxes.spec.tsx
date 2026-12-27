@@ -10,7 +10,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { CodeBoxes } from "./code-boxes";
 import { webMoveTimer } from "./content-ready";
-import { OnHouseProvider } from "./on-house";
+import { OnHouseProvider } from "@repo/ui/web/stands-on";
 
 /**
  * The emailed code: one field a phone can fill from Mail, drawn as boxes

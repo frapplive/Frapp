@@ -11,7 +11,7 @@ import {
 } from "@repo/validation";
 import { CopyImageButton } from "../ui/copy-image-button";
 import { Face } from "../ui/face";
-import { HoverWord } from "../ui/hover-word";
+import { HoverWord } from "@repo/ui/web/hover-word";
 import { IconLink } from "../ui/icon-button";
 import { MediaViewer, type MediaAction } from "../ui/media-viewer";
 import { Symbol } from "@repo/ui/web/symbol";

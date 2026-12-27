@@ -91,8 +91,11 @@ export type Style = {
   fill?: Colour;
   stroke?: Colour;
   borderColor?: Colour;
-  /** "hair": the thinnest line a screen draws. "pen": one drawn to write on. */
-  borderWidth?: "hair" | "pen";
+  /**
+   * "hair": the thinnest line a screen draws. "line": the edge that is all
+   * there is of a thing. "pen": one drawn to write on.
+   */
+  borderWidth?: "hair" | "line" | "pen";
   /** One side's line alone: a rule under a row, or between two tabs. */
   borderTopWidth?: "hair";
   borderLeftWidth?: "hair";

@@ -4,8 +4,12 @@ import type { ReactNode } from "react";
 import type { FindFlow } from "@repo/hooks/use-find-flow";
 import { START_WORDS } from "@repo/validation";
 import { cn } from "../../ui/cn";
-import { FOCUS_CLASS, FOCUS_INSIDE_CLASS, REACH_CLASS } from "../../ui/focus";
-import { pressAttributes } from "../../ui/press-name";
+import {
+  FOCUS_CLASS,
+  FOCUS_INSIDE_CLASS,
+  REACH_CLASS,
+} from "@repo/ui/web/focus";
+import { pressAttributes } from "@repo/ui/web/press-name";
 import { Symbol } from "@repo/ui/web/symbol";
 import type { Leaving } from "../leaving";
 import { useAround } from "../stage";

@@ -30,7 +30,7 @@ import { ReadNotices } from "../shell/read-notices";
 import { Button } from "../ui/button";
 import { Dialog } from "../ui/dialog";
 import { IconButton } from "../ui/icon-button";
-import { ViewOnly } from "../ui/locked";
+import { ViewOnly } from "@repo/ui/web/locked";
 import {
   OPTION_EMPTY_CLASS,
   OPTION_LIST_CLASS,

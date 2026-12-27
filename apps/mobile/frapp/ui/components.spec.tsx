@@ -53,7 +53,7 @@ import {
 } from "@repo/theme/phone";
 import { AnswerPills } from "@/frapp/ui/answer-pills";
 import { Button, IconButton } from "@/frapp/ui/button";
-import { Chip } from "@/frapp/ui/chip";
+import { Chip } from "@repo/ui/phone/chip";
 import { Beside, besidePosition } from "@/frapp/ui/beside";
 import { DateField, formatTimeLabel, TimeField } from "@/frapp/ui/date-field";
 import { Dialog } from "@/frapp/ui/dialog";
@@ -65,7 +65,6 @@ import { Glass } from "@/frapp/ui/glass";
 import { Picture } from "@repo/ui/phone/drawing";
 import { Header } from "@/frapp/ui/header";
 import { HeaderMarks } from "@/frapp/ui/header-marks";
-import { wordPosition } from "@/frapp/ui/hover-word";
 import { LongPress, Menu, MoreMenu } from "@/frapp/ui/menu";
 import {
   matchingOptions,
@@ -82,8 +81,8 @@ import { Choice } from "@/frapp/ui/segments";
 import { ViewSections, ViewWord } from "@/frapp/ui/view-word";
 import { Sheet } from "@/frapp/ui/sheet";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "@/frapp/ui/states";
-import { StatusSymbol } from "@/frapp/ui/status-symbol";
-import { Switch } from "@/frapp/ui/switch";
+import { StatusSymbol } from "@repo/ui/phone/word-mark";
+import { Switch } from "@repo/ui/phone/switch";
 import { dismissToast, errorToast, toast, Toaster } from "@/frapp/ui/toast";
 import { DraftRestored } from "@/frapp/ui/unsaved-guard";
 import { drawnSymbol, drawnSymbols } from "@/test/symbols";
@@ -180,34 +179,6 @@ describe("a status symbol", () => {
       vi.advanceTimersByTime(6000);
     });
     expect(texts()).not.toContain("Waiting for approval");
-  });
-
-  it("puts its word over the control, or under it when there is no room above", () => {
-    const frame = { width: 402, height: 874 };
-    const inset = { top: 60, side: 14, gap: 8 };
-    const bubble = { width: 160, height: 40 };
-    expect(
-      wordPosition(
-        { x: 300, y: 400, width: 28, height: 28 },
-        bubble,
-        frame,
-        inset,
-      ),
-    ).toEqual({
-      left: 402 - 14 - 160,
-      top: 400 - 8 - 40,
-      below: false,
-      // The control's centre, measured from the label's left edge.
-      arrow: 314 - (402 - 14 - 160),
-    });
-    expect(
-      wordPosition(
-        { x: 20, y: 70, width: 28, height: 28 },
-        bubble,
-        frame,
-        inset,
-      ),
-    ).toEqual({ left: 14, top: 70 + 28 + 8, below: true, arrow: 34 - 14 });
   });
 });
 
