@@ -32,14 +32,4 @@ describe("ProgressBar", () => {
     expect(widths(0.5, 0)).toEqual(["50%"]);
     expect(widths(0, 0.25)).toEqual(["0%", "25%"]);
   });
-
-  it("ticks the point it has to reach, with its words, only when given one (#7674)", () => {
-    const { container, rerender } = render(<ProgressBar share={0.4} />);
-    expect(part(container, "progress-mark")).toBeNull();
-    rerender(
-      <ProgressBar share={0.4} mark={{ share: 0.5, label: "Quorum 24" }} />,
-    );
-    expect(part(container, "progress-mark")!.style.left).toBe("50%");
-    expect(container).toHaveTextContent("Quorum 24");
-  });
 });

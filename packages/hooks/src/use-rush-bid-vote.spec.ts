@@ -14,6 +14,7 @@ import {
 } from "./rush-fixtures";
 import { createHookWrapper, createTestQueryClient } from "./test-utils";
 import {
+  BID_VOTE_ANSWER_SEEN_MS,
   rushBidVoteKeys,
   useAnswerRushBidVote,
   useRunningRushBidVote,
@@ -612,7 +613,7 @@ describe("useRushBidVotePage", () => {
     );
     expect(result.current.state).toBe("loading");
     await waitFor(() => expect(result.current.state).toBe("ready"));
-    expect(result.current.view?.place).toBe("1 of 2");
+    expect(result.current.view?.steps).toEqual({ at: 1, of: 2 });
     act(() => result.current.look("n2"));
     expect(result.current.view?.stage?.nameId).toBe("n2");
   });
@@ -670,7 +671,7 @@ describe("useRushBidVotePage", () => {
     await moved(vote({ names: [first, skipped], ...RUNS }));
     expect(result.current.view?.stage).toMatchObject({
       nameId: "n2",
-      outcome: "Skipped",
+      outcome: { word: "Skipped" },
     });
   });
 
@@ -687,7 +688,7 @@ describe("useRushBidVotePage", () => {
     );
     expect(result.current.view?.stage).toMatchObject({
       nameId: "n2",
-      outcome: "No result",
+      outcome: { word: "No result" },
     });
     expect(result.current.view?.actions[0]?.key).toBe("next");
     await moved(
@@ -697,6 +698,75 @@ describe("useRushBidVotePage", () => {
       }),
     );
     expect(result.current.view?.stage?.nameId).toBe("n3");
+  });
+
+  describe("through a vote open for a while, one person at a time", () => {
+    const people = (...answers: RushBidVoteName["viewer_answer"][]) =>
+      vote({
+        mode: "until",
+        closes_at: new Date(Date.now() + 86_400_000).toISOString(),
+        names: answers.map((viewer_answer, at) =>
+          name({ id: `n${at + 1}`, viewer_answer }),
+        ),
+      });
+    const on = ({ result }: Awaited<ReturnType<typeof ready>>) =>
+      result.current.view?.stage?.nameId ?? null;
+    const say = (
+      { result }: Awaited<ReturnType<typeof ready>>,
+      answer: "yes" | "no",
+    ) =>
+      act(async () =>
+        result.current.answer(result.current.view!.stage!, answer),
+      );
+    const PUT = () =>
+      vi.fn().mockResolvedValue({ data: { voted: 1, mode: "until" } });
+
+    it("shows an answer for a moment, then the next person, then everybody", async () => {
+      const opened = await ready(people(null, null), { PUT: PUT() });
+      await say(opened, "yes");
+      expect(on(opened)).toBe("n1");
+      expect(opened.result.current.view?.stage?.answer).toBe("Yes");
+      await waitFor(() => expect(on(opened)).toBe("n2"));
+      await say(opened, "no");
+      expect(on(opened)).toBe("n2");
+      await waitFor(() =>
+        expect(opened.result.current.view?.layout).toBe("list"),
+      );
+    });
+
+    it("moves on from an answer pressed again, and sends nothing", async () => {
+      const put = PUT();
+      const opened = await ready(people("yes", null), { PUT: put });
+      act(() => opened.result.current.look("n1"));
+      expect(on(opened)).toBe("n1");
+      await say(opened, "yes");
+      await waitFor(() => expect(on(opened)).toBe("n2"));
+      expect(put).not.toHaveBeenCalled();
+    });
+
+    it("comes back to whoever's answer couldn't be saved, and still says so", async () => {
+      const sent = later<unknown>();
+      const opened = await ready(people(null, null), {
+        PUT: vi.fn(() => sent.promise),
+      });
+      await say(opened, "yes");
+      await waitFor(() => expect(on(opened)).toBe("n2"));
+      opened.untell.mockClear();
+      await act(async () => sent.settle({ error: { statusCode: 500 } }));
+      await waitFor(() => expect(on(opened)).toBe("n1"));
+      expect(opened.tell).toHaveBeenCalledTimes(1);
+      expect(opened.untell).not.toHaveBeenCalled();
+    });
+
+    it("stays on somebody looked at while an answer was being shown", async () => {
+      const opened = await ready(people(null, null, null), { PUT: PUT() });
+      await say(opened, "yes");
+      act(() => opened.result.current.look("n3"));
+      await new Promise((done) =>
+        setTimeout(done, BID_VOTE_ANSWER_SEEN_MS + 100),
+      );
+      expect(on(opened)).toBe("n3");
+    });
   });
 
   describe("the count", () => {

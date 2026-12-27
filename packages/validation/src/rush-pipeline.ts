@@ -205,14 +205,6 @@ export function formatRushRatingAverage(average: number): string {
   return Number.isInteger(shown) ? String(shown) : shown.toFixed(1);
 }
 
-/**
- * How many whole stars are lit beside that figure. It goes by the figure, not
- * the average behind it: 4.96 reads "5", so all five are.
- */
-export function rushRatingStars(average: number): number {
-  return Math.floor(shownAverage(average));
-}
-
 /** "1 rating", "6 ratings": how many an average is from. */
 export function formatRushRatingCount(count: number): string {
   return count === 1 ? "1 rating" : `${count} ratings`;

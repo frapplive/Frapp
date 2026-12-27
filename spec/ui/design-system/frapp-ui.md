@@ -179,6 +179,7 @@ A section that folds shows a chevron after its name.
 - **Plain** is muted words with no fill, for the quiet way on under a stack of buttons; it replaces any screen's own transparent override of a quiet button.
 - **Danger** is only the confirming press inside a dialog. A destructive entry anywhere else is a menu row.
 - A button is sized to its words, never stretched across a page.
+- **`size="stage"`** (56) is one of the two or three a page asks its question with, side by side at a thumb: Vote again and Next person, under a [`Ballot`](#ballot).
 - **Pending** dims the button where it is. No spinner, and nothing moves.
 - **A main action that can't be done yet is greyed, not hidden**: it stays focusable, a press does nothing, and it gives its reason ("Add a title first") under the pointer, on keyboard focus and on a click or tap on web, on a tap on the phone, and to a screen reader as its description whether or not the reason is showing (#6678).
 
@@ -278,14 +279,9 @@ The phone's is `apps/mobile/frapp/ui/status-mark.tsx`, gathered by `apps/mobile/
 
 ### ProgressBar
 
-How far along something is, as one bar: `thin` in a row, `thick` where a page is about it.
-`mark` is a point it has to reach (a bid vote's quorum, #7674): a tick across the bar with its words over it.
+How far along something is, as one bar: `thin` in a row.
 `then` is a second share drawn after the first in its own colour: a Find a time's "if needed" after its yeses (#9181).
 The bar is a drawing; the figure beside it says the progress in words.
-
-### Stars
-
-`Stars` is a rating to read, never to press: the average in figures, as many stars lit as that figure's whole number ("4.6" lights four), and how many ratings it is from. `StarFigure` is the same rating in a list: one star and the average.
 
 ### AboutMark
 
@@ -439,6 +435,15 @@ Somebody the chapter is getting to know: `ProspectCard` and `OpenedProspect` in 
 - A card says one thing under the name: a follow-up that is due, else how long they have been quiet, else how they stand (`rushBoardLine`). `small` is one on web's board. The phone has the bigger one for whoever needs reaching out to, and a row led by `ProspectFace` for everyone.
 - `OpenedProspect` is the top of their page: whose they are and their class, what the chapter rates them for a role that sees results ([`packages/ui/src/rating`](../../../packages/ui/src/rating)), and a step for each stage up to their own with what comes next. A press on the steps opens the stages. Once they are closed, why stands there instead.
 
+### Ballot
+
+One person the chapter is voting on, on a card in their stage's color: `Ballot` in [`packages/ui/src/ballot`](../../../packages/ui/src/ballot), drawn from one look on web and the phone ([#9148](https://github.com/frapplive/Frapp/issues/9148); the vote's own rules are in [`rush.md` § Voting on bids](../../behavior/rush.md#voting-on-bids)). A vote shows one person at a time, with the answers under them; everybody in it is beside them on web and a press on the title away on the phone.
+
+- It holds what a member needs to decide: the name, their rating, whose they are, what members say and what the chapter knows. Notes past the second fold, unless only one would.
+- In the room it is `large`, with how many have voted against how many must and nothing about how it is going.
+- Once it's over it says how it went in words with a mark (Passed, Not passed, No result), and for whoever may see the count, how the answers split. The parts are told apart by shade and by the line under them, never by color alone.
+- `BallotSteps` is how far through the names someone is, a part each up to twelve and one bar past that.
+
 ### Note and History
 
 What members say about somebody, and what has happened with them: `Note` in [`packages/ui/src/note`](../../../packages/ui/src/note) and `History` in [`packages/ui/src/history`](../../../packages/ui/src/history), on a prospect's page. The two are apart, so what someone said is never lost between logged calls.
@@ -540,7 +545,7 @@ It never changes a page's view, or what a list shows.
 
 ### AnswerPills
 
-A question's answers as separate pills, the one picked in white: Yes, No and Abstain on a bid vote (#7674), or the answers to something Frapp Intelligence asks. Another press changes the answer.
+A question's answers as separate pills, the one picked in white (`stage` where the page is about the question, `row` in a list, `reply` in a conversation): Yes, No and Abstain on a bid vote (#7674), or the answers to something Frapp Intelligence asks. Another press changes the answer.
 Every pill records its press under one name, never its answer, so nothing that leaves the page tells a secret vote's answers apart. Each is its own Tab stop, so no key answers by moving. A choice that isn't secret is a `Choice`.
 
 ### RadioGroup
@@ -800,6 +805,7 @@ A screen reads the chapter's colour from it, never from the chapter's record.
 
 The frame of one phone screen: its header, its content, and what it asks of the bar at its foot (`bar`, § Bar).
 Content never sits under the notch, the home indicator or the bar.
+`foot` is what a page is answered with, held at a thumb however far its content is read (a bid vote's answers); `bar={null}` leaves the bar out, for a page that has only that to press.
 A screen people read and browse (the four tabs, a record's page, a list, the loading screen) is `refreshable`: a pull at the top fetches every read showing again and starts over one that hangs, which is how a member gets past a stuck load on a weak signal. Forms and editors aren't, and a conversation isn't, because its messages arrive live (`PullToRefresh`, #8305).
 
 ### Header

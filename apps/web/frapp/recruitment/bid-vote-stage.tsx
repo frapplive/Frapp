@@ -1,79 +1,51 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import type {
   RushBidVoteAction,
-  RushBidVoteChip,
   RushBidVoteNameView,
-  RushBidVotePhase,
   RushBidVoteView,
 } from "@repo/hooks/rush-bid-vote";
+import {
+  useRushBidVoteAbout,
+  type RushBidVoteFact,
+} from "@repo/hooks/rush-bid-vote-about";
 import {
   RUSH_BID_VOTE_ANSWER_TRACK,
   RUSH_BID_VOTE_WORDS as WORDS,
 } from "@repo/hooks/rush-bid-vote-words";
-import type { RushBidVoteAnswer, StatusSymbolName } from "@repo/validation";
+import { RUSH_BID_COLOUR } from "@repo/hooks/rush-people";
+import { RUSH_PROSPECT_WORDS } from "@repo/hooks/rush-prospect";
+import type { RushBidVoteAnswer } from "@repo/validation";
+import { Ballot, BallotSteps } from "@repo/ui/web/ballot";
+import { Note } from "@repo/ui/web/note";
 import { AnswerPills } from "../ui/answer-pills";
 import { Button } from "../ui/button";
-import { Chip } from "../ui/chip";
-import { cn } from "../ui/cn";
 import { Face } from "../ui/face";
-import { ProgressBar } from "../ui/progress";
-import { LinkButton } from "../ui/section-header";
-import { Stars } from "../ui/stars";
-import { StatusGlyph } from "../ui/status-symbol";
+import { ErrorCard, Skeleton, SkeletonWords } from "../ui/states";
 import { S, type SymbolIcon } from "../ui/symbol";
 import { BidVoteNames, BidVoteNamesPopover } from "./bid-vote-names";
-
-/** In a narrow page a name longer than this is drawn a step smaller. */
-const LONG_NAME = 32;
 
 /** Presses a runner's control: the page asks first where the step says so. */
 export type TakeBidVoteAction = (action: RushBidVoteAction) => void;
 
-/** The picture beside an outcome's word; the word alone where it has none. */
-export const BID_VOTE_GLYPHS: Partial<
-  Record<RushBidVotePhase, StatusSymbolName>
-> = {
-  short: "waiting",
-  passed: "done",
-  notPassed: "excused",
+const FACT_SYMBOLS: Record<RushBidVoteFact["key"], SymbolIcon> = {
+  met: S.people,
+  last: S.phone,
 };
-
-const CHIP_SYMBOLS: Record<
-  NonNullable<RushBidVoteChip["symbol"]>,
-  SymbolIcon
-> = { lock: S.lock, people: S.people, clock: S.time };
-
-/** The vote's rules: what it takes to pass, who sees who voted, until when. */
-export function BidVoteChips({ chips }: { chips: RushBidVoteView["chips"] }) {
-  return [chips.pass, chips.seenBy, chips.until].map((chip) => {
-    if (!chip) return null;
-    const Symbol = chip.symbol ? CHIP_SYMBOLS[chip.symbol] : null;
-    return (
-      <Chip
-        key={chip.label}
-        lead={
-          Symbol ? (
-            <Symbol aria-hidden="true" className="fr:size-icon-small" />
-          ) : undefined
-        }
-      >
-        {chip.label}
-      </Chip>
-    );
-  });
-}
 
 /** One of a runner's controls. */
 export function BidVoteActionButton({
   action,
   main = false,
+  stage = false,
   hold,
   onTake,
 }: {
   action: RushBidVoteAction;
   main?: boolean;
+  /** Where the answers were, as large as they. */
+  stage?: boolean;
   /** Why nothing can be changed in this chapter now, when it can't. */
   hold: string | null;
   onTake: TakeBidVoteAction;
@@ -83,7 +55,9 @@ export function BidVoteActionButton({
     <Button
       // Its words can hold a prospect's name.
       track={`Bid vote: ${action.key}`}
-      variant={main ? "main" : "quiet"}
+      variant={main ? "accent" : "quiet"}
+      size={stage ? "stage" : "base"}
+      className={stage ? "fr:grow" : undefined}
       unmet={why}
       pending={action.disabled && why === null}
       onClick={() => onTake(action)}
@@ -94,44 +68,15 @@ export function BidVoteActionButton({
 }
 
 /**
- * Shows or hides what only a runner may read, on a page the room may be
- * looking at: quiet, with a lock.
- */
-export function HushedToggle({
-  shown,
-  onChange,
-}: {
-  shown: boolean;
-  onChange: (shown: boolean) => void;
-}) {
-  return (
-    <LinkButton
-      tone="quiet"
-      track="Bid vote: show the count"
-      aria-expanded={shown}
-      onClick={() => onChange(!shown)}
-      className={HUSHED_CLASS}
-    >
-      <S.lock aria-hidden="true" className="fr:size-icon-small" />
-      {shown ? WORDS.hideCount : WORDS.showCount}
-    </LinkButton>
-  );
-}
-
-const HUSHED_CLASS = "fr:inline-flex fr:items-center fr:gap-2";
-
-/**
- * One name, on the page's own (#7674): the face, the name large, what they
- * are known by and their rating. While it is voted on, how many have voted
- * against the quorum, then the viewer's answers or the runner's controls;
- * once it is over, what came of it and what a runner may do next.
+ * Somebody the chapter is voting on, on one card (#7674): what the viewer's
+ * role reads of them on their own page, how many have voted in the room, and
+ * what came of it. Under it is what the page asks: the viewer's answer, or a
+ * runner's next step.
  */
 export function BidVoteStage({
   view,
   name,
   large,
-  chips,
-  steady,
   hold,
   onAnswer,
   onTake,
@@ -140,162 +85,181 @@ export function BidVoteStage({
   name: RushBidVoteNameView;
   /** Its name at the size a room reads. */
   large: boolean;
-  /** The rules are drawn here, where the header has no room for them. */
-  chips: boolean;
-  /** Centred in the pane: as tall while they vote as once it is over, so nobody on the page moves. */
-  steady: boolean;
   hold: string | null;
   onAnswer: (answer: RushBidVoteAnswer) => void;
   onTake: TakeBidVoteAction;
 }) {
-  const { turnout } = name;
-  const glyph = BID_VOTE_GLYPHS[name.phase];
+  const about = useRushBidVoteAbout({
+    name,
+    upNext: view.upNext,
+    // What members wrote is for whoever reads it, not for a wall.
+    hidden: view.onWall,
+  });
+  const count = useCount(name);
+  const { showAll } = about;
+  const asking = name.phase === "voting";
   return (
-    <div className="fr:m-auto fr:flex fr:w-full fr:flex-col fr:items-center fr:text-center">
-      <Face size="stage" name={name.name} />
-      <h2
-        className={cn(
-          "fr:mx-0 fr:mt-5 fr:mb-0 fr:max-w-full fr:text-balance fr:wrap-break-word",
-          large
-            ? "fr:text-display-stage"
-            : name.name.length > LONG_NAME
-              ? "fr:text-display-small"
-              : "fr:text-display-large",
-        )}
-      >
-        {name.name}
-      </h2>
-      {name.meta.length > 0 ? (
-        <p className="fr:mx-0 fr:mt-2 fr:mb-0 fr:text-body fr:text-text-muted">
-          {name.meta.join(" · ")}
-        </p>
+    <div className="fr:flex fr:flex-col fr:gap-4">
+      {view.steps ? <BallotSteps {...view.steps} /> : null}
+      {/* Always here, so a screen reader hears who is up and what came of it. */}
+      <div role="status" className="fr:sr-only">
+        {[name.name, name.outcome?.word].filter(Boolean).join(", ")}
+      </div>
+      <Ballot
+        large={large}
+        name={name.name}
+        color={RUSH_BID_COLOUR}
+        rating={name.rating}
+        by={name.by}
+        notes={
+          about.loadingNotes ? (
+            <Skeleton label={RUSH_PROSPECT_WORDS.loadingNotes}>
+              <SkeletonWords width="long" />
+              <SkeletonWords />
+            </Skeleton>
+          ) : about.notes.length > 0 ? (
+            <>
+              {about.notes.map((note) => (
+                <Note
+                  key={note.id}
+                  face={
+                    <Face
+                      size="medium"
+                      name={note.name}
+                      src={note.src}
+                      tint={note.tint}
+                    />
+                  }
+                  name={note.name}
+                  day={note.day}
+                  words={note.words}
+                />
+              ))}
+              {showAll ? (
+                <span>
+                  <Button
+                    size="small"
+                    track="Bid vote: all notes"
+                    onClick={showAll.show}
+                  >
+                    {showAll.label}
+                  </Button>
+                </span>
+              ) : null}
+            </>
+          ) : null
+        }
+        facts={about.facts.map(({ key, words }) => {
+          const Symbol = FACT_SYMBOLS[key];
+          return { key, words, symbol: <Symbol aria-hidden="true" /> };
+        })}
+        turnout={name.turnout}
+        outcome={name.outcome}
+        split={count.split}
+        foot={count.foot}
+      />
+      {about.failed ? (
+        <ErrorCard
+          title={RUSH_PROSPECT_WORDS.cantLoadNotes}
+          onRetry={about.tryAgain}
+        />
       ) : null}
-      {name.rating ? (
-        <Stars {...name.rating} className="fr:mt-2 fr:text-body" />
-      ) : null}
-      {chips ? (
-        <div className="fr:mt-4 fr:flex fr:flex-wrap fr:justify-center fr:gap-2">
-          <BidVoteChips chips={view.chips} />
-        </div>
-      ) : null}
-
-      <div
-        className={cn(
-          "fr:flex fr:w-full fr:flex-col fr:items-center",
-          steady && "fr:min-h-stage-foot",
-        )}
-      >
-        {/* Always here, so a screen reader hears the outcome as it lands. */}
-        <div role="status">
-          {name.outcome ? (
-            <p className="fr:mx-0 fr:mt-8 fr:mb-0 fr:flex fr:items-center fr:gap-3 fr:text-heading">
-              {glyph ? <StatusGlyph status={glyph} size="large" /> : null}
-              {name.outcome}
+      {/* The card grows as what is known of them comes, so what is pressed
+          waits for it, and never moves from under a pointer. */}
+      {about.loading ? null : (
+        <>
+          {name.pills ? (
+            <AnswerPills
+              size="stage"
+              label={WORDS.yourVoteOn(name.name)}
+              track={RUSH_BID_VOTE_ANSWER_TRACK}
+              options={name.pills}
+              onPick={onAnswer}
+            />
+          ) : null}
+          {view.actions.length > 0 ? (
+            // The main one at the right, and on top where they don't fit.
+            <div className="fr:flex fr:flex-row-reverse fr:flex-wrap fr:justify-center fr:gap-2.5">
+              {view.actions.map((action, at) => (
+                <BidVoteActionButton
+                  key={action.key}
+                  action={action}
+                  main={at === 0 && action.key !== "again"}
+                  stage={!asking}
+                  hold={hold}
+                  onTake={onTake}
+                />
+              ))}
+            </div>
+          ) : null}
+          {view.rules ? (
+            <p className="fr:m-0 fr:px-6 fr:text-center fr:text-label fr:text-balance fr:text-text-muted">
+              {view.rules}
             </p>
           ) : null}
-        </div>
-        {turnout ? (
-          <div
-            className={cn(
-              "fr:w-member-card fr:max-w-full",
-              name.outcome ? "fr:mt-4" : "fr:mt-7",
-            )}
-          >
-            <ProgressBar
-              size="thick"
-              share={turnout.fill}
-              fillClass={
-                turnout.tone === "warn" ? "fr:bg-warn" : "fr:bg-accent-primary"
-              }
-              mark={{ share: turnout.mark, label: turnout.quorum }}
+          {name.opensNames && !name.hushed ? (
+            // Each tab has its count.
+            <BidVoteNames
+              nameId={name.nameId}
+              className="fr:overflow-hidden fr:rounded-group fr:border fr:border-line fr:bg-raised"
             />
-            <p className="fr:mx-0 fr:mt-1.5 fr:mb-0 fr:text-body fr:font-semibold">
-              <span className="fr:sr-only">{turnout.quorum}. </span>
-              {turnout.line}
-            </p>
-          </div>
-        ) : null}
-
-        {name.pills ? (
-          <AnswerPills
-            size="stage"
-            className="fr:mt-7"
-            label={WORDS.yourVoteOn(name.name)}
-            track={RUSH_BID_VOTE_ANSWER_TRACK}
-            options={name.pills}
-            onPick={onAnswer}
-          />
-        ) : null}
-        {view.actions.length > 0 ? (
-          <div
-            className={cn(
-              "fr:flex fr:flex-wrap fr:justify-center fr:gap-2",
-              name.pills ? "fr:mt-4" : "fr:mt-7",
-            )}
-          >
-            {view.actions.map((action, at) => (
-              <BidVoteActionButton
-                key={action.key}
-                action={action}
-                // Beside the viewer's own answers no control is the main one.
-                main={at === 0 && !name.pills && action.key !== "again"}
-                hold={hold}
-                onTake={onTake}
-              />
-            ))}
-          </div>
-        ) : null}
-        <Count name={name} />
-      </div>
+          ) : null}
+        </>
+      )}
     </div>
   );
 }
 
 /**
- * How a settled name was voted on, for whoever may read it: who gave each
- * answer, or the count alone. What the room may not read opens from a link,
- * and nothing on the page moves as it does.
+ * How a settled name was voted on, for whoever may read it. What the room may
+ * not read is asked for, on a page the room may be looking at.
  */
-function Count({ name }: { name: RushBidVoteNameView }) {
-  const [asked, setAsked] = useState(false);
-  if (name.opensNames) {
-    return name.hushed ? (
-      <div className="fr:mt-5">
-        <BidVoteNamesPopover
-          nameId={name.nameId}
-          align="center"
-          trigger={
-            <LinkButton
-              tone="quiet"
-              track="Bid vote: show who voted"
-              className={HUSHED_CLASS}
-            >
-              <S.lock aria-hidden="true" className="fr:size-icon-small" />
-              {WORDS.showWhoVoted}
-            </LinkButton>
-          }
-        />
-      </div>
-    ) : (
-      // Each tab has its count.
-      <BidVoteNames
-        nameId={name.nameId}
-        className="fr:mt-8 fr:w-member-card fr:max-w-full fr:overflow-hidden fr:rounded-group fr:border fr:border-line fr:bg-raised"
-      />
-    );
+function useCount({
+  key,
+  nameId,
+  split,
+  opensNames,
+  hushed,
+}: RushBidVoteNameView): {
+  split: RushBidVoteNameView["split"];
+  foot: ReactNode;
+} {
+  const [asked, setAsked] = useState<string | null>(null);
+  if (!split || !hushed) return { split, foot: null };
+  if (opensNames) {
+    return {
+      split: null,
+      foot: (
+        <span>
+          <BidVoteNamesPopover
+            nameId={nameId}
+            align="start"
+            trigger={
+              <Button size="small" track="Bid vote: show who voted">
+                <S.lock aria-hidden="true" className="fr:size-icon-small" />
+                {WORDS.showWhoVoted}
+              </Button>
+            }
+          />
+        </span>
+      ),
+    };
   }
-  if (!name.count) return null;
-  return (
-    <>
-      {name.hushed ? (
-        <div className="fr:mt-5">
-          <HushedToggle shown={asked} onChange={setAsked} />
-        </div>
-      ) : null}
-      {/* Its line's room is kept, so showing it moves nothing on the page. */}
-      <p className="fr:mx-0 fr:mt-2 fr:mb-0 fr:min-h-6 fr:text-body fr:tabular-nums">
-        {asked || !name.hushed ? name.count.line : null}
-      </p>
-    </>
-  );
+  const shown = asked === key;
+  return {
+    split: shown ? split : null,
+    foot: (
+      <span>
+        <Button
+          size="small"
+          track="Bid vote: show the count"
+          aria-expanded={shown}
+          onClick={() => setAsked(shown ? null : key)}
+        >
+          <S.lock aria-hidden="true" className="fr:size-icon-small" />
+          {shown ? WORDS.hideCount : WORDS.showCount}
+        </Button>
+      </span>
+    ),
+  };
 }

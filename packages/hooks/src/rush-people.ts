@@ -33,13 +33,16 @@ const STAGE_COLOURS: Record<RushStageCategory, TicketColour> = {
   closed: "plain",
 };
 
+/** Everybody the chapter votes on is ready for a bid. */
+export const RUSH_BID_COLOUR = STAGE_COLOURS.bid_ready;
+
 /** A column's color, and the color of everyone in it. */
 export function rushColumnColour(
   column: Pick<RushBoardColumn, "kind"> & {
     stages: readonly { category: RushStageCategory }[];
   },
 ): TicketColour {
-  if (column.kind === "given") return STAGE_COLOURS.bid_ready;
+  if (column.kind === "given") return RUSH_BID_COLOUR;
   if (column.kind === "joined") return "green";
   return STAGE_COLOURS[column.stages[0]?.category ?? "new"];
 }

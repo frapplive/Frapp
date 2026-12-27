@@ -1,0 +1,430 @@
+/* GENERATED from ballot.look.ts. Don't edit: npm run looks:write -w packages/ui */
+@layer components {
+  .ui-ballot-frame {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-ballot-frame {
+    width: 100%;
+    border-radius: var(--fr-radius-pane);
+    box-shadow: var(--fr-shadow-paper);
+  }
+  .ui-ballot-top {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-ballot-top {
+    gap: var(--fr-spacing-1);
+    padding-top: var(--fr-spacing-4);
+    padding-bottom: var(--fr-spacing-3_5);
+    padding-left: var(--fr-spacing-5);
+    padding-right: var(--fr-spacing-5);
+    border-top-left-radius: var(--fr-radius-pane);
+    border-top-right-radius: var(--fr-radius-pane);
+  }
+  .ui-ballot-top:where(.ui-ballot-top--color-plain) {
+    background-color: var(--fr-color-ticket-stub-plain);
+  }
+  .ui-ballot-top:where(.ui-ballot-top--color-amber) {
+    background-color: var(--fr-color-ticket-stub-amber);
+  }
+  .ui-ballot-top:where(.ui-ballot-top--color-coral) {
+    background-color: var(--fr-color-ticket-stub-coral);
+  }
+  .ui-ballot-top:where(.ui-ballot-top--color-sky) {
+    background-color: var(--fr-color-ticket-stub-sky);
+  }
+  .ui-ballot-top:where(.ui-ballot-top--color-pink) {
+    background-color: var(--fr-color-ticket-stub-pink);
+  }
+  .ui-ballot-top:where(.ui-ballot-top--color-sand) {
+    background-color: var(--fr-color-ticket-stub-sand);
+  }
+  .ui-ballot-top:where(.ui-ballot-top--color-lime) {
+    background-color: var(--fr-color-ticket-stub-lime);
+  }
+  .ui-ballot-top:where(.ui-ballot-top--color-teal) {
+    background-color: var(--fr-color-ticket-stub-teal);
+  }
+  .ui-ballot-top:where(.ui-ballot-top--color-green) {
+    background-color: var(--fr-color-ticket-stub-green);
+  }
+  .ui-ballot-name {
+    position: relative;
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-ballot-name {
+    font-size: var(--fr-text-display-large);
+    line-height: var(--fr-text-display-large--line-height);
+    letter-spacing: var(--fr-text-display-large--letter-spacing);
+    font-weight: var(--fr-text-display-large--font-weight);
+    font-weight: var(--fr-font-weight-bold);
+    color: var(--fr-color-paper-ink);
+  }
+  .ui-ballot-name:where(.ui-ballot-name--size-large) {
+    font-size: var(--fr-text-display-stage);
+    line-height: var(--fr-text-display-stage--line-height);
+    letter-spacing: var(--fr-text-display-stage--letter-spacing);
+    font-weight: var(--fr-text-display-stage--font-weight);
+    font-weight: var(--fr-font-weight-bold);
+  }
+  .ui-ballot-body {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-ballot-body {
+    gap: var(--fr-spacing-4);
+    padding-top: var(--fr-spacing-4);
+    padding-bottom: var(--fr-spacing-5);
+    padding-left: var(--fr-spacing-5);
+    padding-right: var(--fr-spacing-5);
+    border-bottom-left-radius: var(--fr-radius-pane);
+    border-bottom-right-radius: var(--fr-radius-pane);
+  }
+  .ui-ballot-body:where(.ui-ballot-body--color-plain) {
+    background-image: var(--fr-background-image-paper-ticket-plain);
+  }
+  .ui-ballot-body:where(.ui-ballot-body--color-amber) {
+    background-image: var(--fr-background-image-paper-ticket-amber);
+  }
+  .ui-ballot-body:where(.ui-ballot-body--color-coral) {
+    background-image: var(--fr-background-image-paper-ticket-coral);
+  }
+  .ui-ballot-body:where(.ui-ballot-body--color-sky) {
+    background-image: var(--fr-background-image-paper-ticket-sky);
+  }
+  .ui-ballot-body:where(.ui-ballot-body--color-pink) {
+    background-image: var(--fr-background-image-paper-ticket-pink);
+  }
+  .ui-ballot-body:where(.ui-ballot-body--color-sand) {
+    background-image: var(--fr-background-image-paper-ticket-sand);
+  }
+  .ui-ballot-body:where(.ui-ballot-body--color-lime) {
+    background-image: var(--fr-background-image-paper-ticket-lime);
+  }
+  .ui-ballot-body:where(.ui-ballot-body--color-teal) {
+    background-image: var(--fr-background-image-paper-ticket-teal);
+  }
+  .ui-ballot-body:where(.ui-ballot-body--color-green) {
+    background-image: var(--fr-background-image-paper-ticket-green);
+  }
+  .ui-ballot-by {
+    position: relative;
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-ballot-by {
+    font-size: var(--fr-text-body);
+    line-height: var(--fr-text-body--line-height);
+    letter-spacing: var(--fr-text-body--letter-spacing);
+    font-weight: var(--fr-text-body--font-weight);
+    color: var(--fr-color-paper-ink-light);
+  }
+  .ui-ballot-facts {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-ballot-facts {
+    width: 100%;
+    gap: var(--fr-spacing-2_5);
+    padding-top: var(--fr-spacing-4);
+    border-top-width: 1px;
+    border-color: var(--fr-color-paper-rule-night);
+  }
+  .ui-ballot-fact {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-ballot-fact {
+    width: 100%;
+    flex-direction: row;
+    align-items: center;
+    gap: var(--fr-spacing-3);
+  }
+  .ui-ballot-mark {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-ballot-mark {
+    width: var(--fr-spacing-face-medium);
+    align-items: center;
+  }
+  .ui-ballot-words {
+    position: relative;
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-ballot-words {
+    font-size: var(--fr-text-body-large);
+    line-height: var(--fr-text-body-large--line-height);
+    letter-spacing: var(--fr-text-body-large--letter-spacing);
+    font-weight: var(--fr-text-body-large--font-weight);
+    flex: 1 1 0%;
+    color: var(--fr-color-paper-ink-light);
+  }
+  .ui-ballot-turnout {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-ballot-turnout {
+    width: 100%;
+    gap: var(--fr-spacing-2);
+  }
+  .ui-ballot-bar {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-ballot-bar {
+    width: 100%;
+    height: var(--fr-spacing-2);
+    border-radius: var(--fr-radius-bar);
+    background-color: var(--fr-color-paper-rule-night);
+  }
+  .ui-ballot-fill {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-ballot-fill {
+    height: var(--fr-spacing-2);
+    border-radius: var(--fr-radius-bar);
+  }
+  .ui-ballot-fill:where(.ui-ballot-fill--color-plain) {
+    background-color: var(--fr-color-ticket-stub-plain);
+  }
+  .ui-ballot-fill:where(.ui-ballot-fill--color-amber) {
+    background-color: var(--fr-color-ticket-stub-amber);
+  }
+  .ui-ballot-fill:where(.ui-ballot-fill--color-coral) {
+    background-color: var(--fr-color-ticket-stub-coral);
+  }
+  .ui-ballot-fill:where(.ui-ballot-fill--color-sky) {
+    background-color: var(--fr-color-ticket-stub-sky);
+  }
+  .ui-ballot-fill:where(.ui-ballot-fill--color-pink) {
+    background-color: var(--fr-color-ticket-stub-pink);
+  }
+  .ui-ballot-fill:where(.ui-ballot-fill--color-sand) {
+    background-color: var(--fr-color-ticket-stub-sand);
+  }
+  .ui-ballot-fill:where(.ui-ballot-fill--color-lime) {
+    background-color: var(--fr-color-ticket-stub-lime);
+  }
+  .ui-ballot-fill:where(.ui-ballot-fill--color-teal) {
+    background-color: var(--fr-color-ticket-stub-teal);
+  }
+  .ui-ballot-fill:where(.ui-ballot-fill--color-green) {
+    background-color: var(--fr-color-ticket-stub-green);
+  }
+  .ui-ballot-fill:where(.ui-ballot-fill--tone-short) {
+    background-color: var(--fr-color-paper-ink-rust-light);
+  }
+  .ui-ballot-least {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-ballot-least {
+    position: absolute;
+    top: var(--fr-spacing-0);
+    width: var(--fr-spacing-0_5);
+    height: var(--fr-spacing-2);
+    background-color: var(--fr-color-text);
+  }
+  .ui-ballot-counts {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-ballot-counts {
+    width: 100%;
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: var(--fr-spacing-2);
+  }
+  .ui-ballot-voted {
+    position: relative;
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-ballot-voted {
+    font-size: var(--fr-text-body);
+    line-height: var(--fr-text-body--line-height);
+    letter-spacing: var(--fr-text-body--letter-spacing);
+    font-weight: var(--fr-text-body--font-weight);
+    flex-grow: 1;
+    font-weight: var(--fr-font-weight-bold);
+    color: var(--fr-color-paper-ink-light);
+  }
+  .ui-ballot-needed {
+    position: relative;
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-ballot-needed {
+    font-size: var(--fr-text-body);
+    line-height: var(--fr-text-body--line-height);
+    letter-spacing: var(--fr-text-body--letter-spacing);
+    font-weight: var(--fr-text-body--font-weight);
+    color: var(--fr-color-paper-ink-light);
+  }
+  .ui-ballot-outcome {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-ballot-outcome {
+    width: 100%;
+    flex-direction: row;
+    align-items: center;
+    gap: var(--fr-spacing-3);
+  }
+  .ui-ballot-disc {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-ballot-disc {
+    width: var(--fr-spacing-touch);
+    height: var(--fr-spacing-touch);
+    align-items: center;
+    justify-content: center;
+    border-radius: var(--fr-radius-full);
+    background-color: var(--fr-color-paper-rule-night);
+  }
+  .ui-ballot-word {
+    position: relative;
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-ballot-word {
+    font-size: var(--fr-text-display-small);
+    line-height: var(--fr-text-display-small--line-height);
+    letter-spacing: var(--fr-text-display-small--letter-spacing);
+    font-weight: var(--fr-text-display-small--font-weight);
+    flex: 1 1 0%;
+    font-weight: var(--fr-font-weight-bold);
+    color: var(--fr-color-paper-ink-light);
+  }
+  .ui-ballot-split {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-ballot-split {
+    width: 100%;
+    gap: var(--fr-spacing-2);
+  }
+  .ui-ballot-shares {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-ballot-shares {
+    width: 100%;
+    flex-direction: row;
+    gap: var(--fr-spacing-1);
+  }
+  .ui-ballot-share {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-ballot-share {
+    height: var(--fr-spacing-2);
+    border-radius: var(--fr-radius-bar);
+  }
+  .ui-ballot-share:where(.ui-ballot-share--answer-yes) {
+    background-color: var(--fr-color-ok);
+  }
+  .ui-ballot-share:where(.ui-ballot-share--answer-no) {
+    background-color: var(--fr-color-paper-ink-light-muted);
+  }
+  .ui-ballot-share:where(.ui-ballot-share--answer-abstain) {
+    background-color: var(--fr-color-paper-rule-night);
+  }
+  .ui-ballot-steps {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-ballot-steps {
+    width: 100%;
+    flex-direction: row;
+    gap: var(--fr-spacing-1);
+  }
+  .ui-ballot-step {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-ballot-step {
+    flex: 1 1 0%;
+    height: var(--fr-spacing-1_5);
+    border-radius: var(--fr-radius-bar);
+    background-color: var(--fr-color-fill-control);
+  }
+  .ui-ballot-come {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-ballot-come {
+    height: var(--fr-spacing-1_5);
+    border-radius: var(--fr-radius-bar);
+    background-color: var(--fr-color-text);
+  }
+}

@@ -2,18 +2,13 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import { selectionHaptic } from "@/lib/haptics";
 import { color, radius, size, space, text } from "@repo/theme/phone";
 import { pressTag } from "./press-name";
-import { touchReach } from "./touch";
+import { Symbol } from "./symbol";
 
 /**
- * `row` is 32 tall, under a name in a list; `stage` is 44, what a screen is
- * for; `reply` is 44 too, to a question Frapp asks in a conversation.
+ * `stage` is what a screen is for: the answers fill its width between them.
+ * `reply` is 44, to a question Frapp asks in a conversation.
  */
-type AnswerPillsSize = "row" | "stage" | "reply";
-
-const ROW_REACH = touchReach(size.controlSmall);
-
-/** One answer's room on a stage: three and their gaps fill a narrow phone. */
-const STAGE_WIDTH = 2 * size.touch + space[3];
+type AnswerPillsSize = "stage" | "reply";
 
 /**
  * A question's answers as separate pills, each a quiet button until it is the
@@ -21,14 +16,15 @@ const STAGE_WIDTH = 2 * size.touch + space[3];
  *
  * Every pill records its press under the same `track`, never its answer, so
  * nothing that leaves the phone tells a secret vote's answers apart. That is
- * what sets it apart from `Choice`, which records the value picked.
+ * what sets it apart from `Choice`, which records the value picked. The one
+ * already picked is pressed again to go on with it.
  */
 export function AnswerPills<T extends string>({
   options,
   onPick,
   label,
   track,
-  size: step = "row",
+  size: step,
 }: {
   options: readonly { answer: T; label: string; picked: boolean }[];
   onPick: (answer: T) => void;
@@ -36,19 +32,14 @@ export function AnswerPills<T extends string>({
   label: string;
   /** The one name every pill's press is recorded under. */
   track: string;
-  size?: AnswerPillsSize;
+  size: AnswerPillsSize;
 }) {
   const stage = step === "stage";
-  const small = step === "row";
   return (
     <View
       accessibilityRole="radiogroup"
       accessibilityLabel={label}
-      style={[
-        styles.pills,
-        !small && styles.pillsLarge,
-        stage && styles.pillsStage,
-      ]}
+      style={styles.pills}
     >
       {options.map(({ answer, label: words, picked }) => (
         <Pressable
@@ -57,24 +48,26 @@ export function AnswerPills<T extends string>({
           accessibilityRole="radio"
           accessibilityLabel={words}
           accessibilityState={{ checked: picked }}
-          hitSlop={small ? ROW_REACH : undefined}
           onPress={() => {
-            if (picked) return;
+            if (picked && !stage) return;
             selectionHaptic();
             onPick(answer);
           }}
           style={({ pressed }) => [
             styles.pill,
-            !small && styles.pillLarge,
             stage && styles.pillStage,
             pressed && !picked && styles.pressed,
             picked && styles.picked,
           ]}
         >
+          {stage && picked ? (
+            <Symbol name="check" size="small" tint={color.onMainButton} />
+          ) : null}
           <Text
             numberOfLines={1}
             style={[
-              small ? styles.label : styles.labelLarge,
+              styles.label,
+              stage && styles.labelStage,
               picked && styles.labelPicked,
             ]}
           >
@@ -87,23 +80,28 @@ export function AnswerPills<T extends string>({
 }
 
 const styles = StyleSheet.create({
-  pills: { flexDirection: "row", flexWrap: "wrap", gap: space[1.5] },
-  pillsLarge: { gap: space[2.5] },
-  pillsStage: { justifyContent: "center" },
+  pills: { flexDirection: "row", flexWrap: "wrap", gap: space[2.5] },
   // At least its height, never fixed: the words grow with the text size.
   pill: {
-    minHeight: size.controlSmall,
+    minHeight: size.controlLarge,
+    flexDirection: "row",
     justifyContent: "center",
     alignItems: "center",
-    paddingHorizontal: space[3],
+    gap: space[2],
+    paddingHorizontal: space[4],
     borderRadius: radius.button,
     backgroundColor: color.fillControl,
   },
-  pillLarge: { minHeight: size.controlLarge, paddingHorizontal: space[4] },
-  pillStage: { minWidth: STAGE_WIDTH },
+  // Each a third of the line, or half of it, whatever its word.
+  pillStage: {
+    flexGrow: 1,
+    flexBasis: 0,
+    minHeight: size.barRow,
+    paddingHorizontal: space[2],
+  },
   pressed: { backgroundColor: color.fillControlPressed },
   picked: { backgroundColor: color.mainButton },
-  label: { ...text("label", "bold"), color: color.text },
-  labelLarge: { ...text("body", "bold"), color: color.text },
+  label: { ...text("body", "bold"), color: color.text },
+  labelStage: text("title", "bold"),
   labelPicked: { color: color.onMainButton },
 });

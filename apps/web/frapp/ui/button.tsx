@@ -22,7 +22,7 @@ import { useGreyedReason } from "./use-greyed-reason";
  *
  * - `main`: the one white filled action on a surface.
  * - `accent`: the same in the chapter's colour: what Frapp Intelligence offers
- *   to make.
+ *   to make, and a bid vote's next step.
  * - `quiet`: everything else that is worded: Cancel, Edit, Send back.
  *   `aria-pressed` holds it in grey while what it opens is open.
  * - `danger`: the confirming press of something that destroys ("Delete",
@@ -100,6 +100,7 @@ const BUTTON_HELD_CLASSES = {
 const BUTTON_SIZE_CLASSES = {
   base: "fr:h-control fr:px-4 fr:text-label",
   small: "fr:h-control-small fr:px-3.5 fr:text-label",
+  stage: "fr:h-bar-row fr:px-4 fr:text-title",
 } as const satisfies Record<ButtonSize, string>;
 const BUTTON_SNUG_CLASS = "fr:h-control-small fr:px-2.5 fr:text-label";
 
@@ -117,8 +118,11 @@ const BUTTON_QUIET_ON_HOUSE_CLASSES = {
 } as const;
 
 type ButtonVariant = keyof typeof BUTTON_VARIANT_CLASSES;
-/** A button is `base` (36), or `small` (32). */
-type ButtonSize = Extract<ControlSize, "base" | "small">;
+/**
+ * A button is `base` (36), or `small` (32), or `stage` (56): one of the two or
+ * three a page asks its one question with, a vote's.
+ */
+type ButtonSize = Extract<ControlSize, "base" | "small"> | "stage";
 
 export type ButtonProps = ComponentPropsWithRef<"button"> & {
   variant?: ButtonVariant;
@@ -159,10 +163,8 @@ export type ButtonProps = ComponentPropsWithRef<"button"> & {
 };
 
 /** In a tight header: the glyph alone, a square as tall as the button. */
-const BUTTON_GLYPH_SIZE_CLASSES = {
-  base: "fr:size-control fr:px-0 fr:text-label fr:[&>svg]:size-icon",
-  small: "fr:size-control-small fr:px-0 fr:text-label fr:[&>svg]:size-icon",
-} as const satisfies Record<ButtonSize, string>;
+const BUTTON_GLYPH_SIZE_CLASS =
+  "fr:size-control-small fr:px-0 fr:text-label fr:[&>svg]:size-icon";
 
 export function Button({
   variant = "quiet",
@@ -239,7 +241,7 @@ export function Button({
             // Folded tight, the glyph is the small square, as a tight
             // header's icon buttons are (#7817); a finger still gets 44.
             folded
-              ? BUTTON_GLYPH_SIZE_CLASSES.small
+              ? BUTTON_GLYPH_SIZE_CLASS
               : snug
                 ? BUTTON_SNUG_CLASS
                 : onHouse && size === "base"

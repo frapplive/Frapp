@@ -8,6 +8,7 @@ import {
   type RushBidVoteName,
   type RushBidVotePick,
 } from "@repo/hooks/rush-bid-vote";
+import type { useRushBidVoteAbout } from "@repo/hooks/rush-bid-vote-about";
 import type {
   RushBidVoteAsked,
   RushBidVotePage,
@@ -17,8 +18,8 @@ import type {
 
 /**
  * The vote on bids on the phone (#7674, web's `bid-vote-page.spec.tsx` as a
- * screen): the stage a vote in the room draws, the list a day vote does, what
- * a voter and a runner may each press, who gave each answer, and the phone
+ * screen): one person at a time, in the room and through a vote open for a
+ * while, then everybody in a list, what a voter and a runner may each press, who gave each answer, and the phone
  * kept awake. What each of them may see is `rushBidVoteView`'s, which runs for
  * real here; the reads and writes are stand-ins, and so is which question is
  * up (`useRushBidVotePage` has its own spec).
@@ -38,6 +39,9 @@ const state = vi.hoisted(() => ({
   run: vi.fn(),
   tryAgain: vi.fn(),
   awake: vi.fn(),
+  /** What `useRushBidVoteAbout` reads of whoever is up. */
+  about: {} as ReturnType<typeof useRushBidVoteAbout>,
+  aboutAsked: {} as Parameters<typeof useRushBidVoteAbout>[0],
 }));
 
 vi.mock("react-native", async () => {
@@ -77,6 +81,12 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
     avatarFor: () => null,
     avatarTintFor: () => null,
   }),
+}));
+vi.mock("@repo/hooks/rush-bid-vote-about", () => ({
+  useRushBidVoteAbout: (asked: Parameters<typeof useRushBidVoteAbout>[0]) => {
+    state.aboutAsked = asked;
+    return state.about;
+  },
 }));
 vi.mock("@repo/hooks/use-rush-bid-vote", async (importOriginal) => {
   const { useState } = await import("react");
@@ -131,6 +141,7 @@ vi.mock("@repo/hooks/use-rush-bid-vote", async (importOriginal) => {
 
 import { PHONE_PRESS_NAME_PROP } from "@repo/observability";
 import { RUSH_BOARD_WORDS } from "@repo/hooks";
+import { RUSH_PROSPECT_WORDS } from "@repo/hooks/rush-prospect";
 import { CONTROL_WORDS } from "@repo/validation";
 import {
   RUSH_BID_VOTE_NAME_AT as AT,
@@ -143,12 +154,12 @@ import {
 } from "@repo/hooks/rush-bid-vote-words";
 import { attachBidVote } from "@/lib/notifications/use-bid-vote-live";
 import { FrappUi } from "@/frapp/ui/provider";
+import { Screen } from "@/frapp/ui/screen";
 import { Sheet, SheetList } from "@/frapp/ui/sheet";
 import { dismissToast, Toaster } from "@/frapp/ui/toast";
+import { color } from "@repo/theme/phone";
 import { pressByLabel } from "@/test/press-by-label";
-import { flatStyle } from "@/test/flat-style";
-import { drawnText, screenText } from "@/test/screen-text";
-import { drawnSymbols } from "@/test/symbols";
+import { screenText } from "@/test/screen-text";
 import { BidVoteNamesSheet } from "./bid-vote-names-sheet";
 import { BidVoteScreen } from "./bid-vote-screen";
 
@@ -222,7 +233,8 @@ const again = async (vote: RushBidVote) => {
 };
 const text = () => screenText(tree!);
 const { find, press } = pressByLabel(() => tree!);
-const symbols = () => drawnSymbols(tree!.root).map(({ name }) => name);
+/** What the screen asks of the bar; `null` when it leaves it out. */
+const bar = () => tree!.root.findByType(Screen).props.bar;
 /** What a pressed control says it's waiting on, or a menu's row reads. */
 const heldBecause = async (label: string | RegExp, why: string) => {
   await press(label);
@@ -251,6 +263,15 @@ beforeEach(() => {
   state.recruitment = true;
   state.onScreen = [];
   state.names = { tabs: null, failed: false, tryAgain: vi.fn() };
+  state.about = {
+    notes: [],
+    showAll: null,
+    facts: [],
+    loading: false,
+    loadingNotes: false,
+    failed: false,
+    tryAgain: vi.fn(),
+  };
 });
 afterEach(() => {
   act(() => {
@@ -264,16 +285,14 @@ describe("a vote in the room", () => {
   it("fills the screen with the name being voted on", async () => {
     await draw(inTheRoom());
     const shown = text();
-    expect(shown).toContain(`${WORDS.title} · ${WORDS.place(2, 3)}`);
     for (const words of [
+      "Bid vote, 2 of 3",
       "Joel Bergstrom",
-      WORDS.classOf(2029),
-      WORDS.prospectOf("Brandon Yee"),
+      "Brandon's prospect · Class of 2029",
       "4.5",
-      "14 ratings",
-      WORDS.seenBy.nobody,
-      WORDS.toPass(67),
-      WORDS.quorum(24),
+      "from 14 ratings",
+      "Your vote is anonymous. 67% yes to pass.",
+      "24 needed",
       WORDS.haveVoted(31, 47),
     ]) {
       expect(shown).toContain(words);
@@ -283,11 +302,11 @@ describe("a vote in the room", () => {
 
   it("gives a voter the three answers and none of a runner's controls", async () => {
     await draw(inTheRoom());
-    expect(pills().map(({ label }) => label)).toEqual(["Yes", "No", "Abstain"]);
+    expect(pills().map(({ label }) => label)).toEqual(["No", "Abstain", "Yes"]);
     for (const label of [WORDS.close, WORDS.skip, /^More for/]) {
       expect(find(label)).toHaveLength(0);
     }
-    await act(async () => pills()[1]!.node.props.onPress());
+    await act(async () => pills()[0]!.node.props.onPress());
     expect(state.answer).toHaveBeenCalledTimes(1);
     const [stage, answer] = state.answer.mock.calls[0]!;
     expect(stage.nameId).toBe("n2");
@@ -357,7 +376,7 @@ describe("a vote in the room", () => {
     expect(text()).toContain(WORDS.quorumIs(24));
   });
 
-  it("says what came of a name, with its count behind a lock, and goes on to the next", async () => {
+  it("says what came of a name, and who reads its count, and goes on to the next", async () => {
     const vote = inTheRoom({ viewer_runs: true });
     const [passed, open, waiting] = vote.names;
     await draw({
@@ -377,9 +396,9 @@ describe("a vote in the room", () => {
     });
     expect(text()).toContain(WORDS.notPassed);
     expect(text()).toContain(WORDS.count(9, 30));
-    expect(symbols()).toContain("lock");
+    expect(text()).toContain("Only officers see the count.");
     expect(find(WORDS.whoVoted)).toHaveLength(0);
-    await press(WORDS.next("Kai Nakamura"));
+    await press(WORDS.next);
     expect(state.run).toHaveBeenLastCalledWith({ do: "open", nameId: "n3" });
     // A second vote throws the result away, so it asks.
     state.run.mockClear();
@@ -393,7 +412,7 @@ describe("a vote in the room", () => {
     });
   });
 
-  it("draws no lock on a count every member reads", async () => {
+  it("says nothing of who reads a count every member does", async () => {
     await draw(
       inTheRoom({
         names: [
@@ -409,7 +428,7 @@ describe("a vote in the room", () => {
       }),
     );
     expect(text()).toContain(WORDS.count(39, 4, 1));
-    expect(symbols()).not.toContain("lock");
+    expect(text()).not.toContain("Only officers");
   });
 
   it("says a name is still to come before it is opened", async () => {
@@ -432,13 +451,12 @@ describe("a vote in the room", () => {
         { ...vote.names[2]!, ...name("n3", { display_name: "Kai Nakamura" }) },
       ],
     });
-    expect(text()).toContain(WORDS.place(3, 3));
-    await press(WORDS.bidReady);
+    await press("Bid vote, 3 of 3");
     expect(find(`Graham Tse, ${WORDS.passed}`)).not.toHaveLength(0);
     expect(find(`Kai Nakamura, ${WORDS.voting}`)).not.toHaveLength(0);
     expect(find(`Joel Bergstrom, ${WORDS.skipped}`)).not.toHaveLength(0);
     await press(/^Joel Bergstrom/);
-    expect(text()).toContain(WORDS.place(2, 3));
+    expect(text()).toContain("Bid vote, 2 of 3");
     // Another name is open, so this one waits.
     await press(WORDS.open);
     expect(state.run).not.toHaveBeenCalled();
@@ -456,7 +474,7 @@ describe("a vote in the room", () => {
         }),
       ),
     });
-    await press(WORDS.bidReady);
+    await press("Bid vote, 20 of 24");
     expect(tree!.root.findByType(SheetList).props.opensAt).toBe(19);
   });
 
@@ -476,31 +494,66 @@ describe("a vote in the room", () => {
 });
 
 describe("a vote open for a day", () => {
-  it("answers down the list, changing any answer", async () => {
+  const answered = (over: Partial<RushBidVote> = {}) => {
+    const vote = forADay(over);
+    return {
+      ...vote,
+      names: vote.names.map((each) => ({
+        ...each,
+        voted: 31,
+        viewer_answer: each.viewer_answer ?? ("abstain" as const),
+      })),
+    };
+  };
+
+  it("takes a voter through whoever is left, with the bar out of the way", async () => {
     await draw(forADay());
-    expect(text()).toContain(`${WORDS.title} · ${WORDS.left(2)}`);
-    expect(text()).toContain("Until 8:00 PM tomorrow");
-    const drawn = pills();
-    expect(drawn).toHaveLength(9);
-    expect(drawn.filter((pill) => pill.picked)).toHaveLength(1);
-    expect(drawn[0]!.picked).toBe(true);
-    await act(async () => drawn[1]!.node.props.onPress());
-    await act(async () => drawn[8]!.node.props.onPress());
-    expect(
-      state.answer.mock.calls.map(([row, answer]) => [row.nameId, answer]),
-    ).toEqual([
-      ["n1", "no"],
-      ["n3", "abstain"],
-    ]);
+    for (const words of [
+      "Bid vote, 2 of 3",
+      "Joel Bergstrom",
+      "Closes tomorrow at 8:00 PM.",
+    ]) {
+      expect(text()).toContain(words);
+    }
+    expect(text()).not.toContain("Graham Tse");
+    expect(bar()).toBeNull();
+    expect(pills().map(({ picked }) => picked)).toEqual([false, false, false]);
+    await act(async () => pills()[2]!.node.props.onPress());
+    const [on, answer] = state.answer.mock.calls[0]!;
+    expect([on.nameId, answer]).toEqual(["n2", "yes"]);
+  });
+
+  it("goes back to somebody answered, who can be answered again or moved on from", async () => {
+    await draw(forADay());
+    await press("Bid vote, 2 of 3");
+    await press(/^Graham Tse/);
+    expect(pills().map(({ picked }) => picked)).toEqual([false, false, true]);
+    await act(async () => pills()[2]!.node.props.onPress());
+    expect(state.answer).toHaveBeenCalledTimes(1);
+  });
+
+  it("lists everybody once each is answered, and changes one from its card", async () => {
+    await draw(answered());
+    expect(text()).toContain(WORDS.everyone);
+    expect(text()).toContain(
+      "You can change an answer until tomorrow at 8:00 PM.",
+    );
+    // How many have voted is a runner's to read here.
+    expect(text()).not.toContain(WORDS.voted(31, 47));
+    await act(async () =>
+      find("Graham Tse, Yes")
+        .at(-1)!
+        .props.onPress({
+          nativeEvent: { pageX: 0, pageY: 0 },
+        }),
+    );
+    await press("No");
+    const [on, answer] = state.answer.mock.calls[0]!;
+    expect([on.nameId, answer]).toEqual(["n1", "no"]);
   });
 
   it("shows a runner how many have voted beside their own answers", async () => {
-    const running = forADay({ viewer_runs: true });
-    await draw({
-      ...running,
-      names: running.names.map((each) => ({ ...each, voted: 31 })),
-    });
-    expect(pills()).toHaveLength(9);
+    await draw(answered({ viewer_runs: true }));
     expect(text().split(WORDS.voted(31, 47))).toHaveLength(4);
   });
 
@@ -540,7 +593,7 @@ describe("a vote open for a day", () => {
       ],
     });
     await draw(short);
-    expect(text()).toContain(WORDS.voted(19, 47));
+    expect(text()).toContain(WORDS.tooFewOf(19, 47));
     expect(text()).toContain(WORDS.count(30, 2));
     expect(find(WORDS.extend)).toHaveLength(0);
     expect(find(WORDS.endWithout)).toHaveLength(0);
@@ -567,7 +620,7 @@ describe("a vote open for a day", () => {
       }),
     );
     expect(text()).toContain(WORDS.tooFew);
-    expect(text()).toContain(WORDS.quorum(24));
+    expect(text()).toContain("24 needed");
     expect(find(WORDS.extend)).not.toHaveLength(0);
     expect(find(WORDS.endWithout)).not.toHaveLength(0);
   });
@@ -594,8 +647,7 @@ describe("a vote open for a day", () => {
     );
     expect(text()).toContain(WORDS.passed);
     expect(text()).toContain(WORDS.notPassed);
-    expect(text()).not.toContain(WORDS.seenBy.nobody);
-    expect(text()).not.toMatch(/\d+ yes|% to pass/);
+    expect(text()).not.toMatch(/anonymous|\d+ yes|to pass/);
   });
 });
 
@@ -616,7 +668,7 @@ describe("a chapter whose plan holds paid writes", () => {
   it("greys what comes after a result too", async () => {
     const vote = inTheRoom({ viewer_runs: true });
     await draw({ ...vote, names: [vote.names[0]!, vote.names[2]!] });
-    await heldBecause(WORDS.next("Kai Nakamura"), "Payment past due");
+    await heldBecause(WORDS.next, "Payment past due");
     expect(state.run).not.toHaveBeenCalled();
   });
 
@@ -679,7 +731,7 @@ describe("who voted", () => {
           abstain_count: 0,
           ...over,
         }),
-        name("n2", { display_name: "Joel Bergstrom" }),
+        name("n2", { ...AT.closed, display_name: "Joel Bergstrom" }),
       ],
     });
 
@@ -697,7 +749,7 @@ describe("who voted", () => {
     ];
     await draw(seen());
     expect(text()).not.toContain("Cole Bennett");
-    await press(WORDS.whoVoted);
+    await press(/^Owen Bradley/);
     expect(text()).toContain("Cole Bennett");
     expect(text()).toContain("Theo Lang");
     // Every answer is there at once, one under the other.
@@ -710,40 +762,92 @@ describe("who voted", () => {
     await draw(seen({ display_name: "Graham Tse" }));
     const sheet = () => tree!.root.findByType(BidVoteNamesSheet);
     expect(sheet().findAllByType("Text" as never)).toHaveLength(0);
-    await press(WORDS.whoVoted);
+    await press(/^Graham Tse/);
     expect(sheet().findByType(Sheet).props).toMatchObject({
       title: WORDS.whoVoted,
       meta: "Graham Tse",
     });
   });
 
-  it("has a line of its own in the list, under the count", async () => {
+  it("opens from the card of somebody whose names the viewer reads", async () => {
     await draw(seen());
-    const [line] = tree!.root.findAll(
-      (node) =>
-        (node.type as unknown) === "View" &&
-        flatStyle(node.props.style).flexWrap === "wrap" &&
-        drawnText(node).includes(WORDS.count(2, 0)),
-    );
-    expect(drawnText(line!)).toBe(`${WORDS.passed}${WORDS.count(2, 0)}`);
+    expect(
+      find(`Owen Bradley, ${WORDS.passed}. ${WORDS.count(2, 0)}`),
+    ).not.toHaveLength(0);
+    expect(find(/^Joel Bergstrom/)).toHaveLength(0);
+  });
+
+  it("opens from the stage too, for one voted on alone", async () => {
+    const vote = seen();
+    await draw({ ...vote, names: [vote.names[0]!] });
     expect(find(WORDS.whoVoted)).not.toHaveLength(0);
   });
 
-  it("locks a count only a runner reads, in the list too", async () => {
+  it("says who reads a count only officers do, over the list", async () => {
     await draw(seen());
-    expect(symbols()).not.toContain("lock");
+    expect(text()).not.toContain(WORDS.hushed);
     await again({ ...seen({ names_seen_by: "runner" }), viewer_runs: true });
     expect(text()).toContain(WORDS.count(2, 0));
-    expect(symbols()).toContain("lock");
+    expect(text()).toContain(WORDS.hushed);
   });
 
   it("says when they couldn't be read, and tries again", async () => {
     state.names = { tabs: null, failed: true, tryAgain: vi.fn() };
     await draw(seen());
-    await press(WORDS.whoVoted);
+    await press(/^Owen Bradley/);
     expect(text()).toContain(WORDS.namesFailed);
     await press(/^Try again/);
     expect(state.names.tryAgain).toHaveBeenCalled();
+  });
+});
+
+describe("what the chapter knows of whoever is up", () => {
+  const said = (id: string) => ({
+    id,
+    name: "Cole Bennett",
+    src: null,
+    tint: { fill: color.fillControl, text: color.text },
+    day: "November 30",
+    words: `Note ${id}`,
+  });
+
+  it("shows what members say and how lately anyone was in touch", async () => {
+    const show = vi.fn();
+    state.about = {
+      ...state.about,
+      notes: [said("a"), said("b")],
+      showAll: { label: "Show all 5", show },
+      facts: [{ key: "last", words: "Last contact November 30" }],
+    };
+    await draw(forADay());
+    for (const words of ["Note a", "Note b", "Last contact November 30"]) {
+      expect(text()).toContain(words);
+    }
+    expect(state.aboutAsked.name?.candidateId).toBe("c-n2");
+    // Whoever comes after is read ahead.
+    expect(state.aboutAsked.upNext?.candidateId).toBe("c-n3");
+    await press("Show all 5");
+    expect(show).toHaveBeenCalledTimes(1);
+  });
+
+  it("says the notes are on their way, and still takes an answer", async () => {
+    state.about = { ...state.about, loadingNotes: true };
+    await draw(forADay());
+    expect(
+      tree!.root.findAll(
+        (node) =>
+          node.props.accessibilityLabel === RUSH_PROSPECT_WORDS.loadingNotes,
+      ),
+    ).not.toHaveLength(0);
+    expect(find("Yes")).not.toHaveLength(0);
+  });
+
+  it("says the notes couldn't be read, and still takes an answer", async () => {
+    state.about = { ...state.about, failed: true };
+    await draw(forADay());
+    await press(/^Try again/);
+    expect(state.about.tryAgain).toHaveBeenCalledTimes(1);
+    expect(pills()).toHaveLength(3);
   });
 });
 
