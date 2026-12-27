@@ -1,5 +1,4 @@
-import type { ReactNode } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { StyleSheet, View } from "react-native";
 import { failureLine } from "@repo/hooks/error-copy";
 import {
   ROLES_PAGE_WORDS,
@@ -10,33 +9,29 @@ import { type TieredRole } from "@repo/hooks/role-tiers";
 import {
   permissionSwitchRow,
   roleRowValue,
-  useNameEntry,
   type PermissionSwitchesProps,
   type RolesMenuItem,
 } from "@repo/hooks/roles-view-model";
 import { useIsPermissionHidden } from "@repo/hooks";
 import { CONTROL_WORDS, roleColorOrNull } from "@repo/validation";
 import { useConnection } from "@/lib/connection/use-connection";
-import { color, size, space, text } from "@repo/theme/phone";
+import { color, size, space } from "@repo/theme/phone";
 import { Button } from "../ui/button";
 import { Dialog } from "../ui/dialog";
-import { Field, TextField } from "../ui/field";
-import { MoreMenu, type MenuEntry } from "../ui/menu";
+import { type MenuEntry } from "../ui/menu";
 import { Group, Row } from "../ui/row";
 import { Header } from "../ui/header";
 import { Screen } from "../ui/screen";
 import { SectionHeader } from "../ui/section-header";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { Switch } from "../ui/switch";
-import { Symbol } from "../ui/symbol";
 import { errorToast } from "../ui/toast";
 
 /*
  * The pieces Settings › Roles and permissions' screens share on the phone
  * (3F5, #7447), mirroring web's `apps/web/frapp/settings/roles-parts.tsx`:
- * the name dialog Add role and Add a tier open, and the switches a tier or
- * an outside role is edited with. A name saves through `SavedField`
- * (`./saved-field`).
+ * a role's row, and the switches a tier or an outside role is edited with. A
+ * name saves through `SavedField` (`./saved-field`).
  */
 
 /** "What failed. Why.", one toast line. */
@@ -90,9 +85,9 @@ export function menuEntries(items: readonly RolesMenuItem[]): MenuEntry[] {
 /**
  * A role's row, on the screen's tiers and a tier's Roles in this tier,
  * mirroring web's `RoleRow` (`apps/web/frapp/settings/roles-parts.tsx`):
- * its colour, its name, who holds it, and for a role the caller can change
- * its ⋯ (Move up, Move down, Move to, Delete role; `useRoleRowMenus`),
- * which a long press on the row opens too.
+ * its colour, its name and who holds it. A long press opens a menu for a role
+ * the caller can change (Move up, Move down, Move to, Delete role;
+ * `useRoleRowMenus`), whose actions the role's own page has too.
  */
 export function RoleRow({
   data,
@@ -105,48 +100,15 @@ export function RoleRow({
   items: readonly RolesMenuItem[];
   onOpen: () => void;
 }) {
-  const entries = menuEntries(items);
-  const value = roleRowValue(data, role.id);
   return (
     <Row
-      size="compact"
+      size="base"
       lead={<ColorDot hex={data.hues.get(role.id)} />}
       title={role.name}
       onOpen={onOpen}
-      menu={entries}
-      trailing={
-        <>
-          {value ? <RowValue>{value}</RowValue> : null}
-          <MoreMenu
-            size="small"
-            label={ROLES_PAGE_WORDS.moreFor(role.name)}
-            entries={entries}
-          />
-          {opens}
-        </>
-      }
+      menu={menuEntries(items)}
+      value={roleRowValue(data, role.id)}
     />
-  );
-}
-
-export const opens = <Symbol name="open" size="small" tint={color.textFaint} />;
-
-/** A row's value, quiet before its chevron. */
-export function RowValue({ children }: { children: ReactNode }) {
-  return (
-    <Text numberOfLines={1} style={styles.value}>
-      {children}
-    </Text>
-  );
-}
-
-/** A row's value, then its chevron. */
-export function RoleValueTrailing({ value }: { value: string }) {
-  return (
-    <>
-      {value ? <RowValue>{value}</RowValue> : null}
-      {opens}
-    </>
   );
 }
 
@@ -280,62 +242,6 @@ export function ConfirmDelete({
   );
 }
 
-/** Add role and Add a tier, as web's: one field, Add greyed until named. */
-export function NameDialog({
-  open,
-  onClose,
-  title,
-  placeholder,
-  maxLength,
-  onAdd,
-}: {
-  open: boolean;
-  onClose: () => void;
-  title: string;
-  placeholder: string;
-  maxLength: number;
-  onAdd: (name: string) => Promise<boolean>;
-}) {
-  const entry = useNameEntry(onAdd, onClose);
-  const close = entry.close;
-  return (
-    <Dialog
-      track="roles-parts: title"
-      open={open}
-      title={title}
-      onClose={close}
-      actions={
-        <>
-          <Button
-            label={CONTROL_WORDS.cancel}
-            variant="quiet"
-            onPress={close}
-          />
-          <Button
-            label={ROLES_PAGE_WORDS.add}
-            variant="main"
-            pending={entry.pending}
-            unmet={entry.unmet}
-            onPress={entry.submit}
-          />
-        </>
-      }
-    >
-      <Field label={ROLES_PAGE_WORDS.name}>
-        <TextField
-          autoFocus
-          value={entry.name}
-          maxLength={maxLength}
-          placeholder={placeholder}
-          returnKeyType="done"
-          onChangeText={entry.setName}
-          onSubmitEditing={entry.submit}
-        />
-      </Field>
-    </Dialog>
-  );
-}
-
 /**
  * One switch per permission, grouped by place in the app, as web's
  * `PermissionSwitches`. A switch the viewer can't change is a fact, "On" or
@@ -386,7 +292,6 @@ export const rolesStyles = StyleSheet.create({
 });
 
 const styles = StyleSheet.create({
-  value: { ...text("label"), color: color.textMuted, flexShrink: 1 },
   dot: { width: size.dot, height: size.dot, borderRadius: size.dot },
   dotNone: { borderWidth: StyleSheet.hairlineWidth, borderColor: color.line },
 });

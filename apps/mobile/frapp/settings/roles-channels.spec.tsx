@@ -68,6 +68,10 @@ vi.mock("@repo/hooks", async () => ({
   useIsPermissionHidden: () => () => false,
   useMyPermissions: () => ({ data: { permissions: state.permissions } }),
   useChapterRoleColors: () => [],
+  useMemberDisplayNames: () => ({
+    avatarFor: () => null,
+    avatarTintFor: () => null,
+  }),
   useViewerDisplayName: () => "Alex Rivera",
   useGroups: hooks["use-groups"].useGroups,
 }));

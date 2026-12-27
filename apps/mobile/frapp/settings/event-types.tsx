@@ -5,8 +5,8 @@ import {
   type EventType,
 } from "@repo/hooks";
 import { usePointWords } from "@repo/hooks/use-point-words";
+import { KindTicket } from "@repo/ui/phone/kind-mark";
 import { eventTypeColorKeyOrNull } from "@repo/validation";
-import { EventDot } from "../ui/chip";
 import { Field } from "../ui/field";
 import { NumberField } from "../ui/number-field";
 import { Group, Row } from "../ui/row";
@@ -18,7 +18,7 @@ import { TypesListScreen, type UseTypeForm } from "./types-list";
  * Settings › Chapter › Calendar › Events › Event types on the phone (3F8,
  * #7450): the same list, form, words and order as web's
  * `apps/web/frapp/settings/event-types.tsx`. Drawn by the shared types list
- * (`types-list.tsx`, #7922), which this kind feeds its colour dot, its
+ * (`types-list.tsx`, #7922), which this kind feeds a ticket in its color, its
  * describe line and its Points, Attendance and study hours (#8758) fields.
  * The model is `@repo/hooks`' `event-types-settings.ts`.
  */
@@ -31,11 +31,11 @@ export function EventTypesScreen({ backTo }: { backTo: string }) {
       settings={settings}
       words={WORDS}
       useForm={useEventTypeFormView}
-      line={WORDS.line(words)}
-      lead={(type) => {
-        const colour = eventTypeColorKeyOrNull(type.color_key);
-        return colour ? <EventDot type={colour} /> : undefined;
-      }}
+      lead={(type) => (
+        <KindTicket
+          color={eventTypeColorKeyOrNull(type.color_key) ?? "plain"}
+        />
+      )}
       meta={(type) => WORDS.describe(type, words)}
     />
   );

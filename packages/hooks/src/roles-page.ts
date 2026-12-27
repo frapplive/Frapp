@@ -37,8 +37,16 @@ import { useChapterRolesData } from "./use-who-can";
 /** The page's words, in the board's. `tier` is the chapter's own word. */
 export const ROLES_PAGE_WORDS = {
   title: "Roles and permissions",
-  permissions: "Permissions",
-  addRole: "Add role",
+  /** On a tier's heading, and what opens it: "23 permissions". */
+  permissions: (count: number) =>
+    count === 0
+      ? "No permissions"
+      : count === 1
+        ? "1 permission"
+        : `${count} permissions`,
+  /** The line a role is typed on, and what it is read out as. */
+  role: "Role",
+  addRole: (place: string) => `Add a role to ${place}`,
   addTier: (tier: string) => `Add a ${tier}`,
   groups: "Groups",
   transferPresidency: "Transfer presidency",
@@ -47,9 +55,12 @@ export const ROLES_PAGE_WORDS = {
   everyoneMention: "Anyone can use @everyone and @here",
   rolesInTier: (tier: string) => `Roles in this ${tier}`,
   color: "Color",
-  members: "Members",
+  heldBy: "Held by",
+  everyone: "Everyone",
   nonChapterBusiness: "Non-chapter business",
   noneYet: "None yet",
+  /** Who holds a role, when the members couldn't be read. */
+  unknown: "—",
   /** A role nobody holds, on its row. */
   nobody: "None",
   /** The fold under a long tier: "4 more". */
@@ -63,7 +74,16 @@ export const ROLES_PAGE_WORDS = {
   lockedOwn: "Not in your role",
   /** The lock's hover word on the role that holds everything. */
   wildcardLocked: "Changes with Transfer presidency",
-  everyoneLine: "Every member holds it.",
+  /** The locks on what Frapp keeps as it is: the Everyone role's name. */
+  builtIn: "Built-in role",
+  /** The lock on a role's tier where the chapter has none. */
+  noTiers: (tiers: string) => `No ${tiers} yet`,
+  /** Why a role can't be Non-chapter business yet: the lock's word. */
+  notPickable: {
+    tier: (tiers: string) => `Outside the ${tiers} only`,
+    permissions: "Only with no permissions",
+    leavesOut: "Only when fully included",
+  },
   moveUp: "Move up",
   moveDown: "Move down",
   /** A role row's ⋯: the tiers it can go to, beside it (web) or in a sheet (phone). */
@@ -73,12 +93,6 @@ export const ROLES_PAGE_WORDS = {
   /** Why a tier with roles can't go yet, beside its Delete. */
   deleteTierHasRoles: "Move its roles out first",
   moreFor: (name: string) => `More for ${name}`,
-  newRole: "New role",
-  newRolePlaceholder: "Philanthropy chair",
-  newTier: (tier: string) => `New ${tier}`,
-  newTierPlaceholder: "Committee chairs",
-  add: "Add",
-  needsName: "Add a name first",
   loadFailed: "Couldn't load roles",
   gone: (what: string) => `This ${what} was deleted`,
   goneLine: "Someone may have deleted it.",
@@ -120,7 +134,7 @@ export function roleHoldersValue(
   return String(count);
 }
 
-/** Who holds each role, by name, A to Z: the Members row and its list. */
+/** Who holds each role, by name, A to Z. */
 export function roleHolderNames(
   members: readonly Pick<
     MemberProfile,
@@ -169,12 +183,9 @@ export function rolesOverview(
 }
 
 /** A tier with more roles than this folds the rest under "N more" (the board). */
-export const TIER_ROLES_SHOWN = 3;
+export const TIER_ROLES_SHOWN = 6;
 
-/**
- * A tier's roles, folded: at most three rows of roles, so a long tier shows
- * two and "4 more" in the third (R15Settings); open, all of them.
- */
+/** A tier's roles, folded: a long tier's last row says how many more. */
 export function foldTierRoles<T>(
   roles: readonly T[],
   open: boolean,

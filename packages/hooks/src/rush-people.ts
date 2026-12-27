@@ -42,6 +42,10 @@ const STAGE_COLOURS: Record<RushStageCategory, TicketColour> = {
 /** Everybody the chapter votes on is ready for a bid. */
 export const RUSH_BID_COLOUR = STAGE_COLOURS.bid_ready;
 
+/** A stage's color, in the list an officer sets the stages in. */
+export const rushStageColour = (category: RushStageCategory) =>
+  STAGE_COLOURS[category];
+
 /** A column's color, and the color of everyone in it. */
 export function rushColumnColour(
   column: Pick<RushBoardColumn, "kind"> & {

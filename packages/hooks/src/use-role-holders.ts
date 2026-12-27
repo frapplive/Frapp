@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { memberLabel } from "@repo/validation";
+import { isEveryoneRole, memberLabel } from "@repo/validation";
 import { parseChapterRoles } from "./chapter-roles";
 import {
   MEMBER_ROLES_WORDS,
@@ -8,11 +8,11 @@ import {
   useTakeRole,
 } from "./member-roles";
 import type { TieredRole } from "./role-tiers";
-import type { RolesPageData } from "./roles-page";
-import type { RolesFailed } from "./roles-view-model";
+import { ROLES_PAGE_WORDS, type RolesPageData } from "./roles-page";
+import { roleRowValue, type RolesFailed } from "./roles-view-model";
 import type { SaysToasts } from "./use-failure-line";
 
-/** One member who holds the role, as its Members list shows them. */
+/** One member who holds the role, as the list of them shows them. */
 export type RoleHolder = {
   userId: string;
   name: string;
@@ -25,13 +25,14 @@ export type RoleHolder = {
 };
 
 /**
- * Who holds a role, A to Z, under an opened role's Members row, on web
- * (`HolderRows`) and the phone (`Holders`), each with Remove for an officer
- * who may take it from them (#7898 row 1): the role is theirs to change
+ * Who holds a role: what its Held by row says, on web and the phone
+ * (`role-plate.tsx`), and the members it opens on, A to Z, each with Remove
+ * for an officer who may take it from them (#7898 row 1): the role is theirs to change
  * (`writable`), isn't Everyone or the President's, and the member sits
  * within their reach by the rank rules (`holderTakeable`; the API checks
  * both again). It is taken from a fresh read of their roles (`useTakeRole`).
  * Giving it back undoes it, so it isn't asked first; a toast says it's done.
+ * The Everyone role is every member's, so it lists nobody.
  */
 export function useRoleHolders(
   data: RolesPageData,
@@ -46,7 +47,7 @@ export function useRoleHolders(
     failed: RolesFailed;
     toast: SaysToasts["toast"];
   },
-): RoleHolder[] {
+): { value: string; list: RoleHolder[] } {
   const { reach, roles, tiers, canManage, rolesQuery, membersQuery } = data;
   const takeRole = useTakeRole();
   const [taking, setTaking] = useState<ReadonlySet<string>>(new Set());
@@ -87,7 +88,8 @@ export function useRoleHolders(
         }),
       );
   };
-  return holders.map(({ member, name }) => ({
+  const everyone = isEveryoneRole(role);
+  const list = holders.map(({ member, name }) => ({
     userId: member.user_id,
     name,
     removeLabel: ROLE_HOLDER_WORDS.remove(name, role.name),
@@ -104,4 +106,8 @@ export function useRoleHolders(
       : null,
     taking: taking.has(member.id),
   }));
+  return {
+    value: everyone ? ROLES_PAGE_WORDS.everyone : roleRowValue(data, role.id),
+    list: everyone ? [] : list,
+  };
 }

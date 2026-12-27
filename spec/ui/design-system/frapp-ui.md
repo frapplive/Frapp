@@ -245,7 +245,8 @@ On web it shows under the pointer and on keyboard focus, and a control can also 
 - The keyboard and a screen reader never need the drag: on web the focused grip's up and down arrows move the row, and Ctrl or ⌘ with `]` and `[` nest it under the row above and bring it out; on the phone each row offers Move up and Move down. Each move says where the row landed ("Spring housing forms, 2 of 4").
 - A row's title wraps rather than truncating, since what is ordered is read whole, and its one meta line says where it came from. Its menu is its "..." (on web shown under the pointer and on focus) and a right click or a long press, as `Menu` says.
 - On the phone, two more options serve Arrange channels (#7696), which web's `Sortable` doesn't have yet: `grip="handle"` draws the three-line handle at each row's end in place of the grip before it (Paul picked the drawn handle, 2026-12-11), and a `heading` row is drawn in the label type and heard as a header, still with its moves. A list whose rows move in groups says which moves each row offers (`steps`), and a drop that doesn't land the row at its place says where it went.
-- `AddLine` is the list's last row: a plus and a line to type into, Enter adds and keeps the caret there. No Add button.
+- `AddLine` is the list's last row: a plus and a line to type into, Enter adds and keeps the caret there. No Add button. What couldn't be added stays on the line. It also ends a `Group` whose rows aren't in an order (a tier's roles, the tags).
+- A row that is alone in its kind (a recruitment stage) stays where it is, with no grip, and keeps the room of one.
 - Unmovable, it is a list of wrapping rows: with a trailing action (Suggested's Add), or a lead (a recording's timed notes, each led by its time).
 
 ### Face
@@ -428,6 +429,10 @@ A code someone scans is drawn one way everywhere: `ScanCode` in [`packages/ui/sr
 
 What kind of file a row is, in the letters people know it by (PDF, DOC, XLS), or its symbol: `FileTile` in [`packages/ui/src/file-tile`](../../../packages/ui/src/file-tile). Each kind has its own colour everywhere files are listed, except a file of Backwork's, which wears its class's.
 
+### KindTicket and KindBar
+
+A kind of thing in a list of kinds, by its color: `KindTicket` and `KindBar` in [`packages/ui/src/kind-mark`](../../../packages/ui/src/kind-mark), on Settings' Event types and Stages. An event type leads with a small ticket in the color its events have, a stage with a bar in the color its prospects have.
+
 ### ProspectCard and OpenedProspect
 
 Somebody the chapter is getting to know: `ProspectCard` and `OpenedProspect` in [`packages/ui/src/prospect`](../../../packages/ui/src/prospect), drawn from one look on web and the phone ([#9148](https://github.com/frapplive/Frapp/issues/9148)). They are a ticket's shape with a person's initials on the stub, since a prospect has no photo.
@@ -490,7 +495,7 @@ Under the card: on your Profile, `Figures` ([`packages/ui/src/figures`](../../..
 
 ### Plate
 
-Something officers set up, on a card in its own color: `Plate` in [`packages/ui/src/plate`](../../../packages/ui/src/plate), drawn from one look on web and the phone ([#9150](https://github.com/frapplive/Frapp/issues/9150); Paul, 2026-12-27). It is an event's ticket without the line to tear along: a bright end with the name, over what is set about it on the same color in the dark, a `PlateRow` each. Chapter profile is one, and a council's; so is the join link while it is on, and a semester being ended.
+Something officers set up, on a card in its own color: `Plate` in [`packages/ui/src/plate`](../../../packages/ui/src/plate), drawn from one look on web and the phone ([#9150](https://github.com/frapplive/Frapp/issues/9150); Paul, 2026-12-27). It is an event's ticket without the line to tear along: a bright end with the name, over what is set about it on the same color in the dark, a `PlateRow` each. Chapter profile is one, and a council's; so is a role, the join link while it is on, and a semester being ended.
 
 - It takes any color, a chapter's or a role's, and keeps to it as nearly as words on it can be read (`plateOf` in `@repo/theme/paper`). What has no color of its own is `UNCOLORED`.
 - What can be changed is changed where it stands: a name is typed over on its line (`SavedOnPlate`), a color is picked beside its pill, and a switch or a pick stands at its row's end. A `Picker`, a `Switch` and a `LockedValue` take the plate's ink by themselves (`frapp/ui/on-plate.ts` on both apps), so a screen puts them on it as they are.
@@ -579,7 +584,7 @@ A row is a lead, a title and one meta line; the picked one sits on the held grey
 - A destructive entry is red, last, and under a line.
 - Right click and long press are shortcuts, never the only way to an action.
 - On web, the list a row opens stands beside the menu. In a window narrower than `windowRail`, which has no room beside it, the list takes the menu's place under a row that names it and leads back, as Slack's and Linear's do on a phone; Escape and the left arrow lead back too (Paul, 2026-12-25, [#9039](https://github.com/frapplive/Frapp/issues/9039)).
-- A row with a menu takes it as `Row`'s `menu` on both apps: on the phone a long press opens it, on web a right click anywhere on the row; the row's "..." (`MoreMenu` in its trailing slot) is the visible way in (#7900).
+- A row with a menu takes it as `Row`'s `menu` on both apps: on the phone a long press opens it, on web a right click anywhere on the row; the row's "..." (`MoreMenu` in its trailing slot) is the visible way in (#7900). A row whose page has every one of those actions needs none: a role's.
 - A header whose rest is too much for a menu opens its thing's details beside it with the same "..." (`MoreButton`, pressed while they are open): a channel's (R6Chat, R15Messages). The menu's file stays the only one that draws the "...".
 
 ### Picker

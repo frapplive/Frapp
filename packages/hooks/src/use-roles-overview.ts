@@ -1,10 +1,5 @@
-import { useState } from "react";
 import { useKeptView } from "./kept-view";
-import {
-  CLASS_MENTION_COPY,
-  NEW_PICKABLE_ROLE_COPY,
-  permissionsOnLabel,
-} from "@repo/validation";
+import { CLASS_MENTION_COPY } from "@repo/validation";
 import {
   addsTiers,
   reachesOutside,
@@ -30,13 +25,13 @@ import { useCreateRole, useTransferPresidency } from "./use-roles";
  * Settings › Chapter › Roles and permissions' list, Groups and Transfer
  * presidency (3F5, #7447), on web (`apps/web/frapp/settings/roles-page.tsx`)
  * and the phone (`apps/mobile/frapp/settings/roles-screen.tsx`): what each
- * group shows, the folds, Add role and Add a tier, the @mention switches and
+ * group shows, the folds, the roles and tiers typed in, the @mention switches and
  * the hand-over. Each app draws them and goes where a new role opens its
  * own way.
  */
 
-/** Where an Add role makes its role. */
-export type RolesAdding = { tierId: string | null; pickable: boolean } | null;
+/** Where a typed role is made: a tier, outside them, or the ones members pick. */
+type RolePlace = { tierId: string | null; pickable?: boolean };
 
 const ALL_FOLDED: ReadonlySet<string> = new Set();
 
@@ -58,8 +53,6 @@ export function useRolesOverview(
   const createRole = useCreateRole();
   const createTier = useCreateRoleTier();
   const [unfolded, setUnfolded] = useKeptView("roles:unfolded", ALL_FOLDED);
-  const [adding, setAdding] = useState<RolesAdding>(null);
-  const [addingTier, setAddingTier] = useState(false);
 
   const overview = rolesOverview(roles, tiers);
   const toggleFold = (id: string) => {
@@ -69,16 +62,21 @@ export function useRolesOverview(
     setUnfolded(next);
   };
 
-  const addRole = async (name: string): Promise<boolean> => {
-    if (!adding) return false;
+  /** Makes the typed role and opens its page; one that fails stays typed. */
+  const addRole = async (
+    typed: string,
+    { tierId, pickable = false }: RolePlace,
+  ): Promise<boolean> => {
+    const name = typed.trim();
+    if (!name) return false;
     try {
       // `permissions: []` takes the tier's (`createAsMember`); outside the
       // tiers that is nothing, which a Non-chapter business role must hold.
       const created = await createRole.mutateAsync({
         name,
         permissions: [],
-        tier_id: adding.tierId,
-        ...(adding.pickable ? { self_assignable: true } : {}),
+        tier_id: tierId,
+        ...(pickable ? { self_assignable: true } : {}),
       });
       if (created.id) onCreated(created.id);
       return true;
@@ -88,19 +86,22 @@ export function useRolesOverview(
     }
   };
 
-  const addTier = (name: string): Promise<boolean> =>
-    createTier.mutateAsync({ name, permissions: [] }).then(
-      () => true,
-      (error: unknown) => {
-        failed(ROLES_PAGE_WORDS.addTierFailed(words.singular), error);
-        return false;
-      },
-    );
+  const addTier = async (typed: string): Promise<boolean> => {
+    const name = typed.trim();
+    if (!name) return false;
+    try {
+      await createTier.mutateAsync({ name, permissions: [] });
+      return true;
+    } catch (error) {
+      failed(ROLES_PAGE_WORDS.addTierFailed(words.singular), error);
+      return false;
+    }
+  };
 
   const addsOutside = canManage && reachesOutside(reach);
 
   return {
-    /** A group per tier: its fold, and whether Add role is offered on it. */
+    /** A group per tier: its fold, and whether a role can be typed into it. */
     tiers: overview.tiers.map(({ tier, roles: tierRoles }) => {
       const open = unfolded.has(tier.id);
       return {
@@ -109,7 +110,7 @@ export function useRolesOverview(
         /** Unfolded past the fold: Show fewer closes it again. */
         fewer: open && tierRoles.length > TIER_ROLES_SHOWN,
         adds: canManage && reachesTier(reach, tier),
-        permissionsValue: permissionsOnLabel(
+        permissions: ROLES_PAGE_WORDS.permissions(
           shownPermissionCount(tier.permissions, isHidden),
         ),
       };
@@ -122,22 +123,8 @@ export function useRolesOverview(
     showsPickable: overview.pickable.length > 0 || canManage,
     addsOutside,
     addsTier: canManage && addsTiers(reach),
-    adding,
-    setAdding,
-    addingTier,
-    setAddingTier,
     addRole,
     addTier,
-    /** Add role's dialog: a Non-chapter business role is asked for in its words. */
-    addRoleWords: adding?.pickable
-      ? {
-          title: NEW_PICKABLE_ROLE_COPY.title,
-          placeholder: NEW_PICKABLE_ROLE_COPY.placeholder,
-        }
-      : {
-          title: ROLES_PAGE_WORDS.newRole,
-          placeholder: ROLES_PAGE_WORDS.newRolePlaceholder,
-        },
   };
 }
 

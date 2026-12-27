@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -425,6 +425,64 @@ describe("Settings › Chapter › Recruitment", () => {
     expect(sent.find((row) => row.label === "Coffee")?.hidden).toBe(true);
   });
 
+  it("lists every stage in the board's order, with a grip only where one can move", () => {
+    render(<RecruitmentPage view="stages" />);
+    const list = screen.getByRole("list", { name: "Stages" });
+    expect(
+      within(list)
+        .getAllByRole("listitem")
+        .map((row) => row.textContent),
+    ).toEqual([
+      "New",
+      "Reached outContacted",
+      "Met",
+      "CoffeeMet",
+      "Engaged",
+      "Bid ready",
+      "Closed",
+      "OldClosed · Hidden",
+    ]);
+    // Met and Coffee are one kind, Closed and Old another.
+    expect(list.querySelectorAll("[data-sortable-grip]")).toHaveLength(4);
+  });
+
+  it("moves a stage by its grip's arrows, among the ones of its kind only", async () => {
+    render(<RecruitmentPage view="stages" />);
+    const grip = screen.getByRole("button", { name: /^Reorder Coffee/ });
+    act(() => grip.focus());
+    // Engaged is another kind: the caret stays on Coffee's grip.
+    await userEvent.keyboard("{ArrowDown}");
+    expect(grip).toHaveFocus();
+    expect(state.stagesSave).not.toHaveBeenCalled();
+    await userEvent.keyboard("{ArrowUp}");
+    const sent = state.stagesSave.mock.calls[0]![0] as { label: string }[];
+    const labels = sent.map((row) => row.label);
+    expect(labels.indexOf("Coffee")).toBe(labels.indexOf("Met") - 1);
+  });
+
+  it("adds a stage after the one picked, once it has a name", async () => {
+    render(<RecruitmentPage view="stages" />);
+    await userEvent.click(screen.getByRole("button", { name: "New stage" }));
+    const dialog = await screen.findByRole("dialog", { name: "New stage" });
+    expect(
+      within(dialog).getByRole("button", { name: "Goes after, Coffee" }),
+    ).toBeInTheDocument();
+    await userEvent.click(within(dialog).getByRole("button", { name: "Save" }));
+    expect(state.stagesSave).not.toHaveBeenCalled();
+    await userEvent.type(within(dialog).getByRole("textbox"), "Dinner");
+    await userEvent.click(
+      within(dialog).getByRole("button", { name: "Goes after, Coffee" }),
+    );
+    await userEvent.click(
+      await screen.findByRole("option", { name: "Engaged" }),
+    );
+    await userEvent.click(within(dialog).getByRole("button", { name: "Save" }));
+    const sent = state.stagesSave.mock.calls[0]![0] as { label: string }[];
+    const labels = sent.map((row) => row.label);
+    expect(labels.indexOf("Dinner")).toBe(labels.indexOf("Engaged") + 1);
+    expect(screen.queryByRole("dialog", { name: "New stage" })).toBeNull();
+  });
+
   it("adds a tag, and says a failed add", async () => {
     state.createTag.mockRejectedValue(new Error("boom"));
     render(<RecruitmentPage view="tags" />);
@@ -436,6 +494,7 @@ describe("Settings › Chapter › Recruitment", () => {
         line: expect.stringContaining("Couldn't add athlete"),
       }),
     );
+    expect(screen.getByLabelText("Add a tag")).toHaveValue("athlete");
   });
 
   it("reads the tags under View only to a role that can't change them", () => {

@@ -200,6 +200,11 @@ type RowProps = {
    */
   value?: string;
   /**
+   * The row unfolds more under it instead of opening a page, and whether it
+   * has: its arrow points down while it is.
+   */
+  unfolded?: boolean;
+  /**
    * Controls or a line of their own under the words, on the words' edge: a
    * vote's answers (#7674). The lead and the trailing thing then stand at the
    * row's top. Only for a row that opens nothing and has no menu.
@@ -312,6 +317,7 @@ function RowView({
   wrap = false,
   trailing,
   value,
+  unfolded,
   under,
   size: step = "large",
   emphasis = "normal",
@@ -334,6 +340,7 @@ function RowView({
   const named =
     label ?? [title, value, metaLive, meta, detail].filter(Boolean).join(", ");
   const recorded = track ?? setting;
+  const valued = value !== undefined;
   const metaLine =
     metaComing && !meta && !metaLive ? (
       <SkeletonWords size="meta" width="short" />
@@ -400,10 +407,15 @@ function RowView({
       ) : null}
     </>
   );
+  // A name beside a value takes the width it needs. A second line under it
+  // may run to any length, so there the value takes its own width instead.
+  const nameFirst = valued && !metaLine && !detail;
   const words = (
     <>
       {leading}
-      <View style={styles.words}>{lines}</View>
+      <View style={[styles.words, nameFirst && styles.wordsValued]}>
+        {lines}
+      </View>
     </>
   );
   const box = useRef<View>(null);
@@ -421,15 +433,19 @@ function RowView({
       />
     ) : null;
   const end =
-    trailing || moreButton || value !== undefined ? (
+    trailing || moreButton || valued ? (
       <>
-        {value !== undefined ? (
+        {valued ? (
           <>
             <Text style={styles.value} numberOfLines={1}>
               {value}
             </Text>
             {onOpen ? (
-              <Symbol name="open" size="small" tint={color.textFaint} />
+              <Symbol
+                name={unfolded ? "expand" : "open"}
+                size="small"
+                tint={color.textFaint}
+              />
             ) : null}
           </>
         ) : null}
@@ -498,10 +514,12 @@ function RowView({
           accessibilityRole={radio ? "radio" : "button"}
           accessibilityLabel={named}
           accessibilityState={
-            radio ? { checked: current } : { selected: current || undefined }
+            radio
+              ? { checked: current }
+              : { selected: current || undefined, expanded: unfolded }
           }
           {...withSpoken(thing.actions, spokenActions)}
-          style={styles.main}
+          style={[styles.main, nameFirst && styles.mainValued]}
           {...press}
         >
           {words}
@@ -520,7 +538,7 @@ function RowView({
                 ? { selected: true }
                 : undefined
           }
-          style={styles.main}
+          style={[styles.main, nameFirst && styles.mainValued]}
         >
           {words}
         </View>
@@ -532,13 +550,23 @@ function RowView({
           <Pressable
             {...pressTag(recorded)}
             accessible={false}
-            style={styles.trailing}
+            style={[
+              styles.trailing,
+              valued &&
+                (nameFirst ? styles.trailingValued : styles.trailingBeside),
+            ]}
             {...press}
           >
             <View style={styles.trailingLine}>{end}</View>
           </Pressable>
         ) : (
-          <View style={styles.trailing}>
+          <View
+            style={[
+              styles.trailing,
+              valued &&
+                (nameFirst ? styles.trailingValued : styles.trailingBeside),
+            ]}
+          >
             <View style={styles.trailingLine}>{end}</View>
           </View>
         )
@@ -709,7 +737,9 @@ const styles = StyleSheet.create({
   current: { backgroundColor: color.held },
   pressed: { backgroundColor: color.fillHover },
   main: {
-    flex: 1,
+    flexGrow: 1,
+    flexShrink: 1,
+    flexBasis: 0,
     flexDirection: "row",
     alignItems: "center",
     gap: space[3],
@@ -739,7 +769,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     paddingLeft: size.controlInset,
   },
-  words: { flex: 1 },
+  words: { flexGrow: 1, flexShrink: 1, flexBasis: 0 },
   title: { ...text("bodyLarge", "semibold"), color: color.text },
   titleUnread: { ...text("bodyLarge", "bold") },
   titleRead: { ...text("bodyLarge", "regular"), color: color.textMuted },
@@ -758,11 +788,30 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     paddingRight: size.controlInset,
   },
-  // The row's name gives way last, so a long value is cut first.
+  // The row's name gives way last: beside a value it takes the width it needs,
+  // and the value is cut to what is left. The value's side starts at nothing
+  // and grows, rather than shrinking beside the name: a name asked to shrink
+  // by a fraction of a point loses its last letters. (`flex: 1` would hold the
+  // name's basis at 0 on the phone whatever `flexBasis` says.)
+  mainValued: { flexGrow: 0, flexShrink: 1, flexBasis: "auto" },
+  wordsValued: { flexBasis: "auto" },
+  trailingBeside: { maxWidth: "50%" },
+  trailingValued: {
+    flexGrow: 1,
+    flexShrink: 0,
+    flexBasis: 0,
+    minWidth: size.rowValue,
+  },
   value: {
     ...text("body"),
-    maxWidth: size.rowPicker,
+    flexShrink: 1,
+    textAlign: "right",
     color: color.textMuted,
   },
-  trailingLine: { flexDirection: "row", alignItems: "center", gap: space[2] },
+  trailingLine: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "flex-end",
+    gap: space[2],
+  },
 });

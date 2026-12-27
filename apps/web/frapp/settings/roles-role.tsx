@@ -1,17 +1,9 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import {
-  useId,
-  type KeyboardEvent,
-  type PointerEvent,
-  type ReactNode,
-} from "react";
-import { hsvToHex, type Hsv } from "@repo/color";
-import { useChapterRoleColors, useIsPermissionHidden } from "@repo/hooks";
+import { useIsPermissionHidden } from "@repo/hooks";
 import {
   ROLES_PAGE_WORDS,
-  roleHoldersValue,
   type OverrideChoice,
   type RolesPageData,
 } from "@repo/hooks/roles-page";
@@ -25,49 +17,33 @@ import {
   useRoleChannels,
 } from "@repo/hooks/role-channels";
 import { rolesViewState } from "@repo/hooks/roles-view-model";
-import { useRoleHolders } from "@repo/hooks/use-role-holders";
 import {
-  roleTierChoices,
-  useRoleColorPicker,
   useRoleOverrides,
   useRoleOwnSwitches,
   useRoleView,
 } from "@repo/hooks/use-role-view";
 import {
   CONTROL_WORDS,
-  ROLE_COLOR_HUE_STOPS,
-  ROLE_COLOR_PICKER_COPY,
   ROLE_INCLUSION_COPY,
-  ROLE_NAME_MAX_LENGTH,
   ROLE_PREVIEW_WORDS,
-  LOCKED_WORDS,
-  isActiveRole,
-  roleColorLabel,
-  roleColorOrNull,
 } from "@repo/validation";
 import { useNetwork } from "@/lib/providers/network-provider";
 import { useChapterStore } from "@/lib/stores/chapter-store";
 import { useRolePreviewStore } from "@/lib/stores/role-preview-store";
 import { CHAT_PATH } from "../shell/pages";
-import { cn } from "../ui/cn";
-import { FOCUS_CLASS } from "../ui/focus";
 import { IconButton } from "../ui/icon-button";
-import { Picker, PickerPill, type PickerOption } from "../ui/picker";
-import { Field, TextField } from "../ui/field";
+import { Picker, type PickerOption } from "../ui/picker";
 import { LockMark, LockedValue, ViewOnly } from "../ui/locked";
-import { Popover } from "../ui/popover";
 import { Group, Row } from "../ui/row";
 import { SectionHeader } from "../ui/section-header";
-import { EmptyLine } from "../ui/states";
+import { EmptyLine, ErrorCard } from "../ui/states";
 import { Switch } from "../ui/switch";
 import { S } from "../ui/symbol";
-import { tellAs, toast } from "../ui/toast";
-import { ReadOnlyLine } from "./chapter-profile-field";
-import { RowValue } from "./notifications-page";
+import { tellAs } from "../ui/toast";
+import { RolePlate } from "./role-plate";
 import {
   ColorDot,
   ConfirmDelete,
-  LockedLine,
   PermissionSwitches,
   ViewFallback,
   ViewHead,
@@ -75,13 +51,11 @@ import {
   menuEntries,
 } from "./roles-parts";
 import { rolesViewAddress } from "./roles-address";
-import { SavedField } from "./saved-field";
 
 /**
- * A role, opened (R15Settings "A role, opened"; `?view=role&item=<id>`):
- * its name, then Tier, Color, Members and Can be @mentioned, each saved the
- * moment it changes, then what its holders are Included in (#8816), then the
- * channels it sees (#5764), then its permissions. A role in a tier
+ * A role, opened (`?view=role&item=<id>`): its card (`role-plate.tsx`), what
+ * its holders are included in (#8816), the channels it sees (#5764), View as
+ * it, then its permissions. A role in a tier
  * lists each permission with what it ends up with, On or Off, and a menu of
  * three answers: the same as the tier, On, Off (Discord's per-role override:
  * inherit, allow, deny). One set apart from its tier takes the chapter's
@@ -137,14 +111,14 @@ function RoleBody({
   role: TieredRole;
   onBack: () => void;
 }) {
-  const { reach, words, hues } = data;
+  const { reach, hues } = data;
   const { isOffline } = useNetwork();
   const view = useRoleView(data, role, {
     isOffline,
     failed,
     onDeleted: onBack,
   });
-  const { everyone, lockedReason, writable, names, membersOpen } = view;
+  const { everyone, lockedReason } = view;
 
   return (
     <div className="fr:flex fr:flex-col fr:gap-5">
@@ -155,107 +129,14 @@ function RoleBody({
         lead={<ColorDot hex={hues.get(role.id)} />}
         menu={menuEntries(view.menu)}
       />
-      {everyone ? (
-        <LockedLine>{ROLES_PAGE_WORDS.everyoneLine}</LockedLine>
+      <RolePlate data={data} role={role} view={view} isOffline={isOffline} />
+      {data.membersQuery.isError && !data.membersQuery.data ? (
+        <ErrorCard
+          title={ROLES_PAGE_WORDS.membersFailed}
+          error={data.membersQuery.error}
+          onRetry={() => void data.membersQuery.refetch()}
+        />
       ) : null}
-      {lockedReason ? <ReadOnlyLine why={lockedReason} /> : null}
-      <SavedField
-        label={ROLES_PAGE_WORDS.name}
-        value={role.name}
-        maxLength={ROLE_NAME_MAX_LENGTH}
-        required
-        disabled={isOffline || everyone}
-        locked={lockedReason}
-        onSave={view.rename}
-      />
-      <Group>
-        <Row
-          size="compact"
-          title={words.Singular}
-          trailing={
-            <TierPicker
-              data={data}
-              role={role}
-              disabled={isOffline || everyone || isActiveRole(role)}
-              locked={lockedReason}
-              onPick={(tierId) => view.saveQuietly({ tier_id: tierId })}
-            />
-          }
-        />
-        <Row
-          size="compact"
-          title={ROLES_PAGE_WORDS.color}
-          trailing={
-            <ColorPicker
-              value={roleColorOrNull(role.color)}
-              disabled={view.colorHeld}
-              locked={lockedReason}
-              onPick={(color) => view.saveQuietly({ color })}
-            />
-          }
-        />
-        <Row
-          size="compact"
-          title={ROLES_PAGE_WORDS.members}
-          onOpen={
-            names.length > 0
-              ? () => view.setMembersOpen(!membersOpen)
-              : undefined
-          }
-          trailing={
-            <>
-              <RowValue>{roleHoldersValue(view.count, names)}</RowValue>
-              {names.length > 0 ? (
-                membersOpen ? (
-                  <S.expand
-                    aria-hidden="true"
-                    className="fr:size-icon-small fr:text-text-faint"
-                  />
-                ) : (
-                  <S.open
-                    aria-hidden="true"
-                    className="fr:size-icon-small fr:text-text-faint"
-                  />
-                )
-              ) : null}
-            </>
-          }
-        />
-        {membersOpen ? (
-          <HolderRows data={data} role={role} writable={writable} />
-        ) : null}
-        <Row
-          size="compact"
-          title={view.mentionWords}
-          trailing={
-            <Switch
-              track="roles-role: mention words"
-              label={view.mentionWords}
-              checked={view.mentionable}
-              disabled={isOffline}
-              locked={lockedReason}
-              onCheckedChange={view.setMentionable}
-            />
-          }
-        />
-        {role.system_key ? null : (
-          <Row
-            size="compact"
-            title={ROLES_PAGE_WORDS.nonChapterBusiness}
-            wrap
-            meta={view.pickableMeta}
-            trailing={
-              <Switch
-                label={ROLES_PAGE_WORDS.nonChapterBusiness}
-                checked={view.pickable}
-                disabled={view.pickableDisabled}
-                locked={lockedReason}
-                onCheckedChange={view.setPickable}
-              />
-            }
-          />
-        )}
-      </Group>
       {view.inclusions.length > 0 ? (
         <section className="fr:flex fr:flex-col fr:gap-1">
           <SectionHeader title={ROLE_INCLUSION_COPY.heading} />
@@ -324,40 +205,6 @@ function RoleBody({
       />
     </div>
   );
-}
-
-/** Who holds the role, each with Remove where it is theirs (`useRoleHolders`). */
-function HolderRows({
-  data,
-  role,
-  writable,
-}: {
-  data: RolesPageData;
-  role: TieredRole;
-  /** The viewer may change this role, and is online (`useRoleView`). */
-  writable: boolean;
-}) {
-  const holders = useRoleHolders(data, role, { writable, failed, toast });
-  return holders.map(({ userId, name, removeLabel, take, taking }) => (
-    <Row
-      key={userId}
-      size="compact"
-      title={name}
-      trailing={
-        take ? (
-          <IconButton
-            size="small"
-            label={removeLabel}
-            word={CONTROL_WORDS.remove}
-            disabled={taking}
-            onClick={take}
-          >
-            <S.close aria-hidden="true" />
-          </IconButton>
-        ) : undefined
-      }
-    />
-  ));
 }
 
 /**
@@ -459,43 +306,6 @@ function RoleChannels({
   );
 }
 
-/** The role's tier, as a picker (`roleTierChoices`). */
-function TierPicker({
-  data,
-  role,
-  disabled,
-  locked,
-  onPick,
-}: {
-  data: RolesPageData;
-  role: TieredRole;
-  disabled: boolean;
-  /** The viewer's role can't change it: the tier as a fact, with a lock. */
-  locked: string | null;
-  onPick: (tierId: string | null) => void;
-}) {
-  const choices = roleTierChoices(data, role);
-  if (locked) {
-    return (
-      <LockedValue why={locked}>
-        {choices.options.find((option) => option.value === choices.value)
-          ?.label ?? LOCKED_WORDS.notSet}
-      </LockedValue>
-    );
-  }
-  return (
-    <Picker<string>
-      size="chip"
-      align="end"
-      label={data.words.Singular}
-      value={choices.value}
-      options={choices.options}
-      disabled={disabled || choices.options.length < 2}
-      onChange={(next) => onPick(choices.tierIdOf(next))}
-    />
-  );
-}
-
 /**
  * View as <role>: starts the preview with Exit coming back to this role's
  * page, then opens Chat, where every member lands, with the shell as the
@@ -523,7 +333,6 @@ function ViewAsRow({
           />
         }
         title={title}
-        meta={ROLE_PREVIEW_WORDS.viewAsLine}
         onOpen={() => {
           if (!activeChapterId) return;
           start({
@@ -539,318 +348,6 @@ function ViewAsRow({
       />
     </Group>
   );
-}
-
-/**
- * Color: the value and its dot, opening No color and Custom, then the
- * thirty readable swatches by hue and the chapter's own colours (the role
- * colour control's set, `ROLE_COLOR_SWATCHES`). A swatch saves at once;
- * Custom's square, hue bar and hex field show the colour as it's set and
- * save it once, when the chooser closes (`useRoleColorPicker`).
- */
-function ColorPicker({
-  value,
-  disabled,
-  locked,
-  onPick,
-}: {
-  value: string | null;
-  disabled: boolean;
-  /** The viewer's role can't change it: the color as a fact, with a lock. */
-  locked: string | null;
-  onPick: (color: string | null) => void;
-}) {
-  const picker = useRoleColorPicker(value, onPick, useChapterRoleColors());
-  const { open, setOpen, swatches, pick, same, shown, custom } = picker;
-  if (locked) {
-    return (
-      <span className="fr:inline-flex fr:items-center fr:gap-2">
-        <ColorDot hex={value} />
-        <LockedValue why={locked}>{roleColorLabel(value)}</LockedValue>
-      </span>
-    );
-  }
-  return (
-    <Popover
-      open={open}
-      onOpenChange={setOpen}
-      align="end"
-      width="content"
-      label={ROLES_PAGE_WORDS.color}
-      trigger={
-        <PickerPill
-          size="chip"
-          label={ROLES_PAGE_WORDS.color}
-          shown={roleColorLabel(value)}
-          lead={<ColorDot hex={value} />}
-          disabled={disabled}
-        />
-      }
-    >
-      <div className="fr:flex fr:w-min fr:flex-col fr:gap-2">
-        <div className="fr:flex fr:flex-col">
-          <ColorTile
-            pressed={shown === null}
-            lead={
-              <S.block
-                aria-hidden="true"
-                className="fr:size-icon-small fr:text-text-muted"
-              />
-            }
-            onClick={() => pick(null)}
-          >
-            {ROLE_COLOR_PICKER_COPY.none}
-          </ColorTile>
-          <ColorTile
-            pressed={picker.customPressed}
-            expanded={custom.open}
-            lead={
-              picker.customPressed ? (
-                <ColorDot hex={shown} />
-              ) : (
-                <S.customTint
-                  aria-hidden="true"
-                  className="fr:size-icon-small fr:text-text-muted"
-                />
-              )
-            }
-            onClick={custom.toggle}
-          >
-            {ROLE_COLOR_PICKER_COPY.custom}
-          </ColorTile>
-        </div>
-        {custom.open ? <CustomColor custom={custom} /> : null}
-        <div
-          role="group"
-          aria-label={ROLES_PAGE_WORDS.color}
-          className="fr:grid fr:grid-cols-10 fr:gap-1.5"
-        >
-          {swatches.map((swatch) => (
-            <button
-              key={swatch.hex}
-              type="button"
-              aria-label={swatch.label}
-              aria-pressed={same(swatch.hex)}
-              onClick={() => pick(swatch.hex)}
-              className={cn(
-                "fr:size-icon fr:cursor-pointer fr:rounded-full fr:border-2 fr:p-0",
-                same(swatch.hex) ? "fr:border-text" : "fr:border-transparent",
-                FOCUS_CLASS,
-              )}
-              style={{ backgroundColor: swatch.hex }}
-            />
-          ))}
-        </div>
-      </div>
-    </Popover>
-  );
-}
-
-/** No color or Custom: a short row at the chooser's head, held when it's the colour. */
-function ColorTile({
-  pressed,
-  expanded,
-  lead,
-  onClick,
-  children,
-}: {
-  pressed: boolean;
-  expanded?: boolean;
-  lead: ReactNode;
-  onClick: () => void;
-  children: ReactNode;
-}) {
-  return (
-    <button
-      type="button"
-      aria-pressed={pressed}
-      aria-expanded={expanded}
-      onClick={onClick}
-      className={cn(
-        "fr:flex fr:h-control-small fr:cursor-pointer fr:items-center fr:gap-2 fr:rounded-tile fr:border-0 fr:bg-transparent fr:px-2 fr:text-label fr:text-text fr:hover:bg-fill-hover",
-        pressed && "fr:bg-held",
-        FOCUS_CLASS,
-      )}
-    >
-      {lead}
-      {children}
-    </button>
-  );
-}
-
-type CustomState = ReturnType<typeof useRoleColorPicker>["custom"];
-
-/** The hue bar's track: pure hues every 60 degrees, as every HSV picker draws it. */
-const HUE_TRACK = `linear-gradient(to right, ${ROLE_COLOR_HUE_STOPS.map((h) =>
-  hsvToHex({ h, s: 1, v: 1 }),
-).join(", ")})`;
-
-/** The square's two ends: no saturation at full brightness, and no brightness. */
-const SQUARE_LIGHT = hsvToHex({ h: 0, s: 0, v: 1 });
-const SQUARE_DARK = hsvToHex({ h: 0, s: 0, v: 0 });
-
-const KEY_STEP = 0.02;
-const KEY_STEP_BIG = 0.1;
-const clamp = (n: number) => Math.max(0, Math.min(1, n));
-
-/**
- * Custom: the square picks saturation (across) and brightness (up) for the
- * hue the bar sets, the way Discord's, Figma's and iOS's pickers draw it,
- * and the hex field takes an exact brand colour on Enter or on leaving it.
- * The line under the field says when the colour was made lighter or moved
- * off red or gold.
- */
-function CustomColor({ custom }: { custom: CustomState }) {
-  const { hsv, move } = custom;
-  const noteId = useId();
-  const noteHidden = custom.hexInvalid || !custom.note;
-  const pure = hsvToHex({ h: hsv.h, s: 1, v: 1 });
-  const percent = (n: number) => Math.round(n * 100);
-  const square = useDrag(({ x, y }) => move({ ...hsv, s: x, v: 1 - y }));
-  const bar = useDrag(({ x }) => move({ ...hsv, h: Math.min(x * 360, 359) }));
-
-  const squareKeys = (event: KeyboardEvent<HTMLDivElement>) => {
-    const step = event.shiftKey ? KEY_STEP_BIG : KEY_STEP;
-    const moves: Record<string, Partial<Hsv>> = {
-      ArrowLeft: { s: clamp(hsv.s - step) },
-      ArrowRight: { s: clamp(hsv.s + step) },
-      ArrowUp: { v: clamp(hsv.v + step) },
-      ArrowDown: { v: clamp(hsv.v - step) },
-    };
-    const change = moves[event.key];
-    if (!change) return;
-    event.preventDefault();
-    move({ ...hsv, ...change });
-  };
-  const barKeys = (event: KeyboardEvent<HTMLDivElement>) => {
-    const step = event.shiftKey ? 10 : 1;
-    const delta =
-      event.key === "ArrowRight" || event.key === "ArrowUp"
-        ? step
-        : event.key === "ArrowLeft" || event.key === "ArrowDown"
-          ? -step
-          : 0;
-    if (!delta) return;
-    event.preventDefault();
-    move({ ...hsv, h: (hsv.h + delta + 360) % 360 });
-  };
-
-  return (
-    <div className="fr:flex fr:flex-col fr:gap-3">
-      <div
-        role="slider"
-        tabIndex={0}
-        aria-label={ROLE_COLOR_PICKER_COPY.square}
-        aria-describedby={noteId}
-        aria-valuemin={0}
-        aria-valuemax={100}
-        aria-valuenow={percent(hsv.s)}
-        aria-valuetext={`Saturation ${percent(hsv.s)}%, brightness ${percent(hsv.v)}%`}
-        onKeyDown={squareKeys}
-        {...square}
-        className={cn(
-          "fr:relative fr:aspect-3/2 fr:w-full fr:cursor-crosshair fr:touch-none fr:rounded-tile",
-          FOCUS_CLASS,
-        )}
-        // The hue is the member's pick, so the square paints it as a raw
-        // gradient: white to that hue across, clear to black upward.
-        style={{
-          backgroundImage: `linear-gradient(to top, ${SQUARE_DARK}, transparent), linear-gradient(to right, ${SQUARE_LIGHT}, ${pure})`,
-        }}
-      >
-        <Thumb
-          hex={hsvToHex(hsv)}
-          left={`${hsv.s * 100}%`}
-          top={`${(1 - hsv.v) * 100}%`}
-        />
-      </div>
-      <div
-        role="slider"
-        tabIndex={0}
-        aria-label={ROLE_COLOR_PICKER_COPY.hue}
-        aria-valuemin={0}
-        aria-valuemax={359}
-        aria-valuenow={Math.round(hsv.h)}
-        aria-valuetext={`${Math.round(hsv.h)} degrees`}
-        onKeyDown={barKeys}
-        {...bar}
-        className={cn(
-          "fr:relative fr:h-3 fr:w-full fr:cursor-pointer fr:touch-none fr:rounded-full",
-          FOCUS_CLASS,
-        )}
-        style={{ backgroundImage: HUE_TRACK }}
-      >
-        <Thumb hex={pure} left={`${(hsv.h / 360) * 100}%`} top="50%" />
-      </div>
-      <Field
-        label={ROLE_COLOR_PICKER_COPY.hex}
-        error={custom.hexInvalid ? custom.note : null}
-      >
-        <TextField
-          size="base"
-          value={custom.hexText}
-          spellCheck={false}
-          autoComplete="off"
-          aria-describedby={noteId}
-          onChange={(event) => custom.setHexText(event.target.value)}
-          onBlur={custom.commitHex}
-          onKeyDown={(event) => {
-            if (event.key === "Enter") {
-              event.preventDefault();
-              custom.commitHex();
-            }
-          }}
-          className="fr:font-mono fr:uppercase"
-        />
-      </Field>
-      <p
-        id={noteId}
-        aria-live="polite"
-        className={cn(
-          "fr:m-0 fr:text-meta fr:text-text-muted",
-          noteHidden && "fr:sr-only",
-        )}
-      >
-        {custom.hexInvalid ? null : custom.note}
-      </p>
-    </div>
-  );
-}
-
-/** A square's or a bar's thumb, in the colour it sits on. */
-function Thumb({ hex, left, top }: { hex: string; left: string; top: string }) {
-  return (
-    <span
-      aria-hidden="true"
-      className="fr:pointer-events-none fr:absolute fr:size-icon-small fr:-translate-x-1/2 fr:-translate-y-1/2 fr:rounded-full fr:border-2 fr:border-text fr:shadow-float"
-      style={{ left, top, backgroundColor: hex }}
-    />
-  );
-}
-
-/** Where a pointer sits inside an element, as 0 to 1 across and down. */
-function pointerFraction(event: PointerEvent<HTMLElement>) {
-  const box = event.currentTarget.getBoundingClientRect();
-  return {
-    x: clamp((event.clientX - box.left) / Math.max(box.width, 1)),
-    y: clamp((event.clientY - box.top) / Math.max(box.height, 1)),
-  };
-}
-
-/** Pointer handlers that follow a press and a drag, captured so a drag can leave the box. */
-function useDrag(onAt: (at: { x: number; y: number }) => void) {
-  return {
-    onPointerDown: (event: PointerEvent<HTMLElement>) => {
-      event.currentTarget.setPointerCapture?.(event.pointerId);
-      event.currentTarget.focus();
-      onAt(pointerFraction(event));
-    },
-    onPointerMove: (event: PointerEvent<HTMLElement>) => {
-      if (event.currentTarget.hasPointerCapture?.(event.pointerId)) {
-        onAt(pointerFraction(event));
-      }
-    },
-  };
 }
 
 /**

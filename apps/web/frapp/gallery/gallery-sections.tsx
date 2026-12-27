@@ -11,6 +11,7 @@ import { dayTicketStates, openedDayStates } from "@repo/ui/states/day-ticket";
 import { decisionStates } from "@repo/ui/states/decision";
 import { eventTicketStates } from "@repo/ui/states/event-ticket";
 import { fileTileStates } from "@repo/ui/states/file-tile";
+import { kindMarkStates } from "@repo/ui/states/kind-mark";
 import { figuresStates } from "@repo/ui/states/figures";
 import { historyStates } from "@repo/ui/states/history";
 import { nameCardStates } from "@repo/ui/states/name-card";
@@ -47,6 +48,7 @@ import { DayTicket, OpenedDay } from "@repo/ui/web/day-ticket";
 import { Decision } from "@repo/ui/web/decision";
 import { EventTicket } from "@repo/ui/web/event-ticket";
 import { FileTile } from "@repo/ui/web/file-tile";
+import { KindBar, KindTicket } from "@repo/ui/web/kind-mark";
 import { Figures } from "@repo/ui/web/figures";
 import { History } from "@repo/ui/web/history";
 import { NameCard } from "@repo/ui/web/name-card";
@@ -442,6 +444,12 @@ function ResourceCards() {
         {Object.entries(fileTileStates).map(([state, { props }]) => (
           <Sample key={state} label={state}>
             <FileTile {...props} says={tileSays(props)} />
+          </Sample>
+        ))}
+        {Object.entries(kindMarkStates).map(([state, props]) => (
+          <Sample key={state} label={state}>
+            <KindTicket {...props} />
+            <KindBar {...props} />
           </Sample>
         ))}
       </div>
