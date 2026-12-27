@@ -67,6 +67,9 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
     changes: [
       "A bid vote goes one prospect at a time.",
     ],
+    phone: [
+      "A part of a page that didn't load now lines up with the rest of the page.",
+    ],
   },
   {
     date: "2026-12-26",
