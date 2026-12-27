@@ -21,7 +21,7 @@ import { Row } from "../ui/row";
 import { LinkButton } from "../ui/section-header";
 import { Sheet } from "../ui/sheet";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonTicket } from "../ui/states";
-import { Symbol } from "../ui/symbol";
+import { Symbol } from "@repo/ui/phone/symbol";
 import { errorToast, toast } from "../ui/toast";
 
 const C = MINUTES_LINK_COPY;

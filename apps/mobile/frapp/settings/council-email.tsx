@@ -3,7 +3,7 @@ import { COUNCIL_OFFICERS_WORDS as WORDS } from "@repo/validation";
 import { useConnection } from "@/lib/connection/use-connection";
 import { Group, Row } from "../ui/row";
 import { ErrorCard } from "../ui/states";
-import { Switch } from "../ui/switch";
+import { Switch } from "@repo/ui/phone/switch";
 import { tellAs } from "../ui/toast";
 
 /**

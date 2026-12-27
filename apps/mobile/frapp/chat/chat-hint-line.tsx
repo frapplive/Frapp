@@ -16,7 +16,7 @@ import { AskAnswerCards } from "../ask/ask-card";
 import { eventPath } from "../shell/places";
 import { color, space, text } from "@repo/theme/phone";
 import { IconButton } from "../ui/button";
-import { Symbol } from "../ui/symbol";
+import { Symbol } from "@repo/ui/phone/symbol";
 
 /**
  * The hint under a message its sender just sent (#6299, #7870;

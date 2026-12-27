@@ -25,7 +25,7 @@ import {
 } from "../shell/places";
 import { useHomeReads } from "../shell/use-home-reads";
 import { type Box, openBeside } from "../ui/beside";
-import type { SymbolName } from "../ui/symbol";
+import type { SymbolName } from "@repo/ui/phone/symbol";
 import { type CardAction, PressedTask } from "../ui/task-card";
 import { tellNoticeAs } from "../ui/toast";
 import { WhenMenu, type WhenStep } from "../ui/when-menu";

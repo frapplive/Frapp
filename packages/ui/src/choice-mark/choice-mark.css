@@ -1,0 +1,33 @@
+/* GENERATED from choice-mark.look.ts. Don't edit: npm run looks:write -w packages/ui */
+@layer components {
+  .ui-choice-mark-frame {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-choice-mark-frame {
+    width: var(--fr-spacing-icon);
+    height: var(--fr-spacing-icon);
+    align-items: center;
+    justify-content: center;
+    border-width: 2px;
+    border-color: var(--fr-color-control-mark);
+  }
+  .ui-choice-mark-frame:where(.ui-choice-mark-frame--shape-round) {
+    border-radius: var(--fr-radius-full);
+  }
+  .ui-choice-mark-frame:where(.ui-choice-mark-frame--shape-square) {
+    border-radius: var(--fr-radius-mark);
+  }
+  .ui-choice-mark-frame:where(.ui-choice-mark-frame--state-checked) {
+    border-color: var(--fr-color-main-button);
+    background-color: var(--fr-color-main-button);
+  }
+  .ui-choice-mark-frame:where(.ui-choice-mark-frame--state-late) {
+    border-color: var(--fr-color-bad);
+  }
+  .ui-choice-mark-frame:where(.ui-choice-mark-frame--now-held) {
+    opacity: var(--fr-opacity-disabled);
+  }
+}

@@ -3,7 +3,6 @@ import {
   controlsShareASizeConfig,
   mobileUiSyntaxExcept,
   NEW_TREE_FILES,
-  MOBILE_SYMBOL_HOME_FILES,
   newTreeMobileSyntax,
   newTreeMobileSyntaxExcept,
   systemAlert,
@@ -102,7 +101,7 @@ export default [
               name: "react-native",
               importNames: ["Modal"],
               message:
-                "Draw a sheet, menu or dialog through Layer (frapp/ui/layer.tsx), or use the kit's Sheet, Menu or Dialog. A Modal is its own native window and draws over the update prompt.",
+                "Draw a sheet, menu or dialog through Layer (@repo/ui/phone/layer), or use the kit's Sheet, Menu or Dialog. A Modal is its own native window and draws over the update prompt.",
             },
           ],
           patterns: [
@@ -198,8 +197,6 @@ export default [
     { files: ["frapp/ui/toast.tsx"], except: ["numberConstant"] },
     // #6911 (after #6908): the field's target moves to a size token.
     { files: ["frapp/ui/field.tsx"], except: ["sizeStep"] },
-    // The symbol map: the one new-tree file that imports an icon set.
-    { files: MOBILE_SYMBOL_HOME_FILES, except: ["iconSet"] },
   ].map(({ files, except }) => ({
     files,
     rules: {

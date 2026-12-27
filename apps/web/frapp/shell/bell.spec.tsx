@@ -385,8 +385,8 @@ describe("the bell", () => {
       },
     ];
     const { panel } = await openBell();
-    expect(panel.querySelector(".lucide-credit-card")).not.toBeNull();
-    expect(panel.querySelector(".lucide-bell")).toBeNull();
+    expect(panel.querySelector("[data-symbol=billing]")).not.toBeNull();
+    expect(panel.querySelector("[data-symbol=notifications]")).toBeNull();
     expect(panel.querySelector('[role="img"]')?.className).toContain(
       "fr:rounded-full",
     );
@@ -446,12 +446,14 @@ describe("the bell", () => {
       within(panel)
         .getByRole("button", { name: new RegExp(`, ${title}, `) })
         .querySelector("[data-face-badge] svg")
-        ?.getAttribute("class");
-    expect(badgeOf("Sam")).toContain("lucide-send");
-    expect(badgeOf("Sam in #general")).toContain("lucide-message-circle");
-    expect(badgeOf("Sam in #news")).toContain("lucide-megaphone");
+        ?.getAttribute("data-symbol");
+    expect(badgeOf("Sam")).toBe("messages");
+    expect(badgeOf("Sam in #general")).toBe("chat");
+    expect(badgeOf("Sam in #news")).toBe("announcement");
     expect(
-      panel.querySelectorAll('[role="img"] > span > .lucide-megaphone'),
+      panel.querySelectorAll(
+        '[role="img"] > span > [data-symbol=announcement]',
+      ),
     ).toHaveLength(1);
   });
 

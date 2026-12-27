@@ -8,7 +8,7 @@ import {
 import { FlatList, Pressable, StyleSheet, Text, View } from "react-native";
 import { optionMatchesSearch } from "@repo/hooks/fuzzy-match";
 import { CONTROL_WORDS, nothingMatchesLine } from "@repo/validation";
-import { selectionHaptic } from "@/lib/haptics";
+import { selectionHaptic } from "@repo/ui/phone/haptics";
 import {
   color,
   opacity,
@@ -21,17 +21,17 @@ import {
 import type { ControlSize } from "./control-size";
 import { BAR_WORD_LEAST } from "./bar-words";
 import { useOwnInset } from "./edge";
-import { emojiText } from "./emoji";
+import { emojiText } from "@repo/ui/phone/emoji";
 import { Rows } from "./menu-rows";
 import { useFieldControl } from "./field";
-import { PLATE_INK, useOnPlate } from "./on-plate";
-import { pressTag } from "./press-name";
+import { PLATE_INK, useOnPlate } from "@repo/ui/phone/stands-on";
+import { pressTag } from "@repo/ui/phone/press-name";
 import { usePickerList } from "./picker-opens";
 import { Group } from "./row";
 import { SheetSearch } from "./sheet";
 import { EmptyLine } from "./states";
-import { Symbol } from "./symbol";
-import { touchReach } from "./touch";
+import { Symbol } from "@repo/ui/phone/symbol";
+import { touchReach } from "@repo/ui/phone/touch";
 
 /**
  * A picker's pill is a button with a chevron (#8315): `large` (44) standing

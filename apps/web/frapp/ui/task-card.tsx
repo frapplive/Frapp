@@ -7,14 +7,18 @@ import type { PaperBox } from "@repo/hooks/paper-box";
 import { TaskCard } from "@repo/ui/web/task-card";
 import { moreLabel } from "@repo/validation";
 import { cn } from "./cn";
-import { EmojiText } from "./emoji";
+import { EmojiText } from "@repo/ui/web/emoji";
 import { Face } from "./face";
-import { FOCUS_CLASS, FOCUS_INSIDE_CLASS, FOCUS_ON_PAPER_CLASS } from "./focus";
-import { HoverWord } from "./hover-word";
+import {
+  FOCUS_CLASS,
+  FOCUS_INSIDE_CLASS,
+  FOCUS_ON_PAPER_CLASS,
+} from "@repo/ui/web/focus";
+import { HoverWord } from "@repo/ui/web/hover-word";
 import { ContextMenu, type MenuEntries, MoreMenu } from "./menu";
 import { PAPER_CLASS, PAPER_CURRENT_CLASS } from "./paper";
-import { pressAttributes } from "./press-name";
-import type { SymbolIcon } from "./symbol";
+import { pressAttributes } from "@repo/ui/web/press-name";
+import { Symbol, type SymbolName } from "@repo/ui/web/symbol";
 import { useGreyedReason } from "./use-greyed-reason";
 
 /** A card's gold button. */
@@ -45,13 +49,10 @@ export function PressedTask({
   label = [title, line].filter(Boolean).join(", "),
   late,
   box,
-  icon: Icon,
+  icon,
   small = false,
-  lead = Icon ? (
-    <Icon
-      aria-hidden="true"
-      className={small ? "fr:size-icon-small" : "fr:size-icon"}
-    />
+  lead = icon ? (
+    <Symbol name={icon} size={small ? "small" : "regular"} />
   ) : undefined,
   take,
   end,
@@ -72,7 +73,7 @@ export function PressedTask({
   /** Its box, with the press that ticks it, or only drawn. */
   box?: PaperBox | "open" | "done" | "free" | null;
   /** What it is, or whose (`lead`), where there is no box. */
-  icon?: SymbolIcon;
+  icon?: SymbolName;
   lead?: ReactNode;
   take?: CardTake | null;
   end?: ReactNode;

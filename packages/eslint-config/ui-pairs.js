@@ -33,6 +33,8 @@ export const UI_PAIRS = [
     model: "packages/chat-core/src/composer-model.ts",
     states: "packages/chat-core/src/composer-states.ts",
     anatomy: "composerAnatomy",
+    /** The anatomy's glyphs as `Symbol` names them (`composerAnatomy.glyph`). */
+    glyphs: ["check", "close", "mic", "plus", "send"],
     web: {
       shells: [
         "apps/web/frapp/chat/composer.tsx",
@@ -43,12 +45,6 @@ export const UI_PAIRS = [
         "apps/web/frapp/chat/composer-quote.tsx",
       ],
       contract: "apps/web/frapp/chat/composer-files.spec.tsx",
-      /** The one web file that imports the anatomy's glyphs from the icon set. */
-      glyphMap: "apps/web/frapp/ui/composer-glyphs.ts",
-      /** What the glyph map exports, for the rule's message. */
-      glyphMapName: "COMPOSER_GLYPH",
-      /** The icon set's names for the anatomy's glyphs (`COMPOSER_GLYPH`). */
-      icons: ["ArrowUp", "Check", "Mic", "Plus", "X"],
     },
     phone: {
       shells: [
@@ -64,8 +60,6 @@ export const UI_PAIRS = [
         "apps/mobile/frapp/chat/composer-quote.tsx",
       ],
       contract: "apps/mobile/frapp/chat/composer.spec.tsx",
-      /** The anatomy's glyphs as the phone's `Symbol` names them (`composerAnatomy.glyph`). */
-      glyphs: ["check", "close", "mic", "plus", "send"],
     },
   },
 ];
@@ -85,29 +79,11 @@ export function pairedShells(app) {
   );
 }
 
-const either = (names) => names.join("|");
-
-/** A registered web shell imports no icon its anatomy names, under any alias, and no whole icon set. */
-function webRules(pair) {
-  const message = `${pair.name} is a registered web and phone pair (#7629, packages/eslint-config/ui-pairs.js): a glyph its anatomy names is read from the anatomy (${pair.web.glyphMapName}[${pair.anatomy}.glyph.<part>] from ${pair.web.glyphMap.slice(APP_DIR.web.length)}), never imported here, so web and the phone draw the same one. A glyph the anatomy lacks goes into ${pair.anatomy}.glyph first.`;
-  return [
-    {
-      // lucide-react exports each icon as `X`, `XIcon` and `LucideX`.
-      selector: `ImportDeclaration[source.value='lucide-react'] > ImportSpecifier[imported.name=/^(Lucide)?(${either(pair.web.icons)})(Icon)?$/]`,
-      message,
-    },
-    {
-      selector: `ImportDeclaration[source.value=/^lucide-react($|\\/)/] > ImportNamespaceSpecifier, ImportDeclaration[source.value=/^lucide-react\\/./]`,
-      message,
-    },
-  ];
-}
-
-/** A registered phone shell writes no glyph its anatomy names as a literal. */
-function phoneRules(pair) {
-  const message = `${pair.name} is a registered web and phone pair (#7629, packages/eslint-config/ui-pairs.js): a glyph its anatomy names is read from it (${pair.anatomy}.glyph.<part>), never written here, so the phone and web draw the same one. A glyph the anatomy lacks goes into ${pair.anatomy}.glyph first.`;
+/** A registered shell writes no glyph its anatomy names as a literal. */
+function glyphRules(pair) {
+  const message = `${pair.name} is a registered web and phone pair (#7629, packages/eslint-config/ui-pairs.js): a glyph its anatomy names is read from it (${pair.anatomy}.glyph.<part>), never written here, so web and the phone draw the same one. A glyph the anatomy lacks goes into ${pair.anatomy}.glyph first.`;
   const attribute = `JSXAttribute[name.name=/^(name|symbol|glyph)$/]`;
-  const literal = `Literal[value=/^(${either(pair.phone.glyphs)})$/]`;
+  const literal = `Literal[value=/^(${pair.glyphs.join("|")})$/]`;
   return [
     { selector: `${attribute} > ${literal}`, message },
     { selector: `${attribute} > JSXExpressionContainer > ${literal}`, message },
@@ -135,7 +111,7 @@ export function pairedConfigs(app, base) {
       "no-restricted-syntax": [
         "error",
         ...base,
-        ...pairs.flatMap(app === "web" ? webRules : phoneRules),
+        ...pairs.flatMap(glyphRules),
       ],
     },
   }));

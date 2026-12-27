@@ -124,7 +124,7 @@ import {
   MORE_CARD_WORDS,
 } from "@repo/validation";
 import { color } from "@repo/theme/phone";
-import { ProgressBar } from "@/frapp/ui/progress";
+import { ProgressBar } from "@repo/ui/phone/progress";
 import { drawnText, screenText } from "@/test/screen-text";
 import { MessageRow, type RowKit } from "./message-row";
 
@@ -300,10 +300,10 @@ describe("the sign-up card", () => {
     );
     const bars = tree!.root
       .findAllByType(ProgressBar)
-      .map(({ props }) => [props.share, props.fill]);
+      .map(({ props }) => [props.share, props.tone]);
     expect(bars).toEqual([
-      [0.5, color.text],
-      [1, color.controlMark],
+      [0.5, undefined],
+      [1, "others"],
     ]);
   });
 
@@ -516,8 +516,8 @@ describe("the Find a time card", () => {
     const [bar] = tree!.root.findAllByType(ProgressBar);
     expect(bar!.props).toMatchObject({
       share: 0.25,
-      fill: color.ok,
-      then: { share: 0.25, fill: color.warn },
+      tone: "good",
+      then: { share: 0.25, tone: "late" },
     });
     // Who said what waits for a tap.
     expect(text()).not.toContain("Person b");

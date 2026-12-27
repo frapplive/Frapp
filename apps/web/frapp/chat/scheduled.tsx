@@ -34,10 +34,10 @@ import {
 } from "../ui/dialog";
 import { useFailureToast } from "../ui/failure-toast";
 import { Field, TextArea } from "../ui/field";
-import { FOCUS_CLASS } from "../ui/focus";
+import { FOCUS_CLASS } from "@repo/ui/web/focus";
 import { MoreMenu, type MenuEntry } from "../ui/menu";
 import { Popover } from "../ui/popover";
-import { S } from "../ui/symbol";
+import { Symbol } from "@repo/ui/web/symbol";
 import { dismissToast, errorToast, toast } from "../ui/toast";
 import { useComposerMentions } from "./composer-mentions";
 import { FieldChips, fieldChipsStyle } from "./field-chips";
@@ -75,7 +75,7 @@ export function ScheduledLine({
   const entriesFor = (row: ScheduledMessage): MenuEntry[] => [
     {
       label: SCHEDULE_COPY.edit,
-      icon: <S.edit />,
+      icon: <Symbol name="edit" />,
       onSelect: () => {
         setOpen(false);
         setEditing(row);
@@ -88,7 +88,7 @@ export function ScheduledLine({
       : [
           {
             label: SCHEDULE_COPY.sendNow,
-            icon: <S.messages />,
+            icon: <Symbol name="messages" />,
             disabled: sending,
             onSelect: () => sendNow(row.id),
           },
@@ -96,7 +96,7 @@ export function ScheduledLine({
     "separator",
     {
       label: SCHEDULE_COPY.delete,
-      icon: <S.delete />,
+      icon: <Symbol name="delete" />,
       danger: true,
       onSelect: () => {
         setOpen(false);
@@ -123,14 +123,14 @@ export function ScheduledLine({
                 FOCUS_CLASS,
               )}
             >
-              <S.time aria-hidden="true" />
+              <Symbol name="time" />
               <span>{line.label}</span>
               {line.failed > 0 ? (
                 <span className="fr:text-bad">
                   · {SCHEDULE_COPY.notSent(line.failed)}
                 </span>
               ) : null}
-              <S.open aria-hidden="true" />
+              <Symbol name="open" />
             </button>
           }
         >

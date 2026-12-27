@@ -17,7 +17,7 @@ import { MENU_ITEM_CLASS } from "../ui/menu";
 import { Popover } from "../ui/popover";
 import { scrollWithin } from "../ui/scroll-within";
 import { EmptyLine } from "../ui/states";
-import { S } from "../ui/symbol";
+import { Symbol } from "@repo/ui/web/symbol";
 
 /**
  * The people and roles finder (R15Calendar, "Finding a name"): a search
@@ -371,16 +371,16 @@ function WhoLine({
         aria-hidden="true"
         className="fr:grid fr:size-icon fr:shrink-0 fr:place-items-center fr:[&>svg]:size-icon-small"
       >
-        {on ? <S.check /> : null}
+        {on ? <Symbol name="check" /> : null}
       </span>
     </button>
   );
 }
 
 const MARKS = {
-  everyone: S.everyone,
-  tier: S.tier,
-  people: S.people,
+  everyone: "everyone",
+  tier: "tier",
+  people: "people",
 } as const;
 
 /** A person's photo or initials, or a set's mark in its role's colour. */
@@ -395,7 +395,7 @@ function WhoLead({ choice }: { choice: WhoChoice }) {
       />
     );
   }
-  const Mark = MARKS[whoChoiceSymbol(choice)];
+  const mark = MARKS[whoChoiceSymbol(choice)];
   return (
     <Face name={choice.name} shape="thing" size="small">
       <span
@@ -404,7 +404,7 @@ function WhoLead({ choice }: { choice: WhoChoice }) {
         // rows wear it (#7614).
         style={choice.color ? { color: choice.color } : undefined}
       >
-        <Mark />
+        <Symbol name={mark} />
       </span>
     </Face>
   );

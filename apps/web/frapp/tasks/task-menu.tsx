@@ -17,7 +17,7 @@ import { useCalendarMoves } from "../calendar/calendar-moves";
 import { SendInChatPicker } from "../chat/send-in-chat-picker";
 import { copyText } from "../ui/copy";
 import { type MenuEntry } from "../ui/menu";
-import { S } from "../ui/symbol";
+import { Symbol } from "@repo/ui/web/symbol";
 import { errorToast, tellNoticeAs, toast } from "../ui/toast";
 import { AskMoreTimeDialog, ConfirmDialog } from "./task-dialogs";
 import {
@@ -34,21 +34,21 @@ const COPY = { text: copyText, origin: () => window.location.origin };
 
 /** Each row's symbol; the phone's are in its own `task-menu.tsx`. */
 const ICONS: Record<TaskActionKey, ReactNode> = {
-  markDone: <S.check />,
-  markDoneForThem: <S.check />,
-  confirm: <S.done />,
-  start: <S.start />,
-  askForMoreTime: <S.time />,
-  nudge: <S.nudge />,
-  dueDate: <S.calendar />,
-  reassign: <S.profile />,
-  edit: <S.edit />,
-  release: <S.undo />,
-  duplicate: <S.duplicate />,
-  copyLink: <S.link />,
-  sendInChat: <S.message />,
-  delete: <S.delete />,
-  deleteForEveryone: <S.delete />,
+  markDone: <Symbol name="check" />,
+  markDoneForThem: <Symbol name="check" />,
+  confirm: <Symbol name="done" />,
+  start: <Symbol name="start" />,
+  askForMoreTime: <Symbol name="time" />,
+  nudge: <Symbol name="nudge" />,
+  dueDate: <Symbol name="calendar" />,
+  reassign: <Symbol name="profile" />,
+  edit: <Symbol name="edit" />,
+  release: <Symbol name="undo" />,
+  duplicate: <Symbol name="duplicate" />,
+  copyLink: <Symbol name="link" />,
+  sendInChat: <Symbol name="message" />,
+  delete: <Symbol name="delete" />,
+  deleteForEveryone: <Symbol name="delete" />,
 };
 
 /**
@@ -99,9 +99,9 @@ export function useTaskMenu({ onGone }: { onGone?: () => void } = {}): {
     return {
       ...entry,
       submenu: [
-        ...days.map((day) => ({ ...day, icon: <S.calendar /> })),
+        ...days.map((day) => ({ ...day, icon: <Symbol name="calendar" /> })),
         "separator",
-        { ...pick, icon: <S.calendar /> },
+        { ...pick, icon: <Symbol name="calendar" /> },
       ],
     };
   };

@@ -30,14 +30,14 @@ import { AnswerMark } from "@repo/ui/web/answer-mark";
 import { ChatCard } from "@repo/ui/web/chat-card";
 import { Button } from "../ui/button";
 import { cn } from "../ui/cn";
-import { EmojiText } from "../ui/emoji";
-import { FOCUS_CLASS, REACH_CLASS } from "../ui/focus";
+import { EmojiText } from "@repo/ui/web/emoji";
+import { FOCUS_CLASS, REACH_CLASS } from "@repo/ui/web/focus";
 import { CardLine, CardLink, CardTitle, CardType } from "../ui/message-card";
-import { pressAttributes } from "../ui/press-name";
-import { ProgressBar } from "../ui/progress";
+import { pressAttributes } from "@repo/ui/web/press-name";
+import { ProgressBar } from "@repo/ui/web/progress";
 import { LinkButton } from "../ui/section-header";
-import { S } from "../ui/symbol";
 import type { RowKit } from "./row-kit";
+import { Symbol } from "@repo/ui/web/symbol";
 
 /** The three answers' columns, the same under their headings and on a row. */
 const ANSWERS_CLASS = "fr:flex fr:shrink-0 fr:gap-2";
@@ -178,7 +178,7 @@ function TimeRow({
 }) {
   const [open, setOpen] = useState(false);
   const saidId = useId();
-  const Chevron = open ? S.collapse : S.expand;
+  const symbol = open ? "collapse" : "expand";
   const lastWord = row.counts.lastIndexOf(" ") + 1;
   return (
     <li className="fr:flex fr:flex-col fr:py-1">
@@ -204,18 +204,20 @@ function TimeRow({
             {/* Kept with the last word, never on a line of its own. */}
             <span className="fr:whitespace-nowrap">
               {row.counts.slice(lastWord)}
-              <Chevron
-                aria-hidden="true"
-                className="fr:ml-1 fr:inline fr:size-icon-small fr:align-text-bottom fr:text-text-faint"
+              <Symbol
+                name={symbol}
+                size="small"
+                className="fr:ml-1 fr:inline fr:align-text-bottom fr:text-text-faint"
               />
             </span>
           </span>
-          <ProgressBar
-            share={row.yesShare}
-            fillClass="fr:bg-ok"
-            then={{ share: row.maybeShare, fillClass: "fr:bg-warn" }}
-            className="fr:mt-1 fr:self-stretch"
-          />
+          <span className="fr:mt-1 fr:block fr:self-stretch">
+            <ProgressBar
+              share={row.yesShare}
+              tone="good"
+              then={{ share: row.maybeShare, tone: "late" }}
+            />
+          </span>
         </button>
         <div role="group" aria-label={row.label} className={ANSWERS_CLASS}>
           {FIND_TIME_ANSWERS.map((answer) => (

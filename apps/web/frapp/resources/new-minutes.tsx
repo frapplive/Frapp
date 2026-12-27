@@ -20,7 +20,7 @@ import { PaneHeader } from "../ui/pane-header";
 import { Group, Row } from "../ui/row";
 import { LinkButton, SectionHeader } from "../ui/section-header";
 import { ErrorCard, Skeleton, SkeletonTicket } from "../ui/states";
-import { S } from "../ui/symbol";
+import { Symbol } from "@repo/ui/web/symbol";
 import { errorToast } from "../ui/toast";
 
 /**
@@ -67,7 +67,7 @@ export function NewMinutesPane({ onBack }: { onBack: () => void }) {
             unmet={unmet}
             onClick={() => void write()}
           >
-            <S.edit aria-hidden="true" className="fr:size-icon-small" />
+            <Symbol name="edit" size="small" />
             {WORDS.write}
           </Button>
         }
@@ -154,9 +154,10 @@ export function NewMinutesPane({ onBack }: { onBack: () => void }) {
               title={WORDS.noMeeting}
               onOpen={() => void write(NO_MEETING)}
               trailing={
-                <S.open
-                  aria-hidden="true"
-                  className="fr:size-icon fr:text-text-faint"
+                <Symbol
+                  name="open"
+                  size="regular"
+                  className="fr:text-text-faint"
                 />
               }
             />

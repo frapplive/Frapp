@@ -43,13 +43,13 @@ import { EmptyPlace } from "../ui/empty-place";
 import { Face, type FaceSize } from "../ui/face";
 import { IconButton } from "../ui/icon-button";
 import { MoreMenu, type MenuEntry } from "../ui/menu";
-import { ProgressBar } from "../ui/progress";
+import { ProgressBar } from "@repo/ui/web/progress";
 import { Group, Row } from "../ui/row";
 import { SectionHeader } from "../ui/section-header";
 import { ViewSwitch } from "../ui/segments";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
-import { StatusSymbol } from "../ui/status-symbol";
-import { S } from "../ui/symbol";
+import { StatusSymbol } from "@repo/ui/web/word-mark";
+import { Symbol } from "@repo/ui/web/symbol";
 import { tellAs } from "../ui/toast";
 import { useFeatureViewBack } from "./feature-page";
 import { ViewHead } from "./roles-parts";
@@ -162,12 +162,7 @@ interface StudyPersonOpened {
 }
 
 function Opens() {
-  return (
-    <S.open
-      aria-hidden="true"
-      className="fr:size-icon-small fr:text-text-faint"
-    />
-  );
+  return <Symbol name="open" size="small" className="fr:text-text-faint" />;
 }
 
 type Page = ReturnType<typeof useStudyHoursPage>;
@@ -198,7 +193,7 @@ function StudyLists({
         action={
           chatOnly ? null : (
             <Button variant="main" unmet={hold} onClick={add}>
-              <S.plus aria-hidden="true" className="fr:size-icon-small" />
+              <Symbol name="plus" size="small" />
               {WORDS.add}
             </Button>
           )
@@ -272,7 +267,7 @@ function Stepper({
         aria-disabled={onPrevious ? undefined : true}
         onClick={onPrevious}
       >
-        <S.back />
+        <Symbol name="back" />
       </IconButton>
       <span
         aria-live="polite"
@@ -287,7 +282,7 @@ function Stepper({
         aria-disabled={onNext ? undefined : true}
         onClick={onNext}
       >
-        <S.open />
+        <Symbol name="open" />
       </IconButton>
     </div>
   );
@@ -358,14 +353,14 @@ function OwedWeek({
       ? [
           {
             label: WORDS.change,
-            icon: <S.edit />,
+            icon: <Symbol name="edit" />,
             disabled: hold !== null,
             onSelect: () => onChange(row),
           },
           "separator",
           {
             label: WORDS.offList,
-            icon: <S.removeMember />,
+            icon: <Symbol name="removeMember" />,
             danger: true,
             disabled: hold !== null,
             onSelect: () => off.ask(row),
@@ -433,7 +428,7 @@ function OwedRow({
       ? [
           {
             label: WORDS.message,
-            icon: <S.thread />,
+            icon: <Symbol name="thread" />,
             onSelect: messaging.message,
           },
         ]
@@ -458,10 +453,9 @@ function OwedRow({
             <StatusSymbol status="done" word={WORDS.done} />
           ) : (
             // The figure says it again, so a narrow window drops the bar.
-            <ProgressBar
-              share={progress.share}
-              className="fr:w-progress-bar fr:max-rail:hidden"
-            />
+            <span className="fr:block fr:w-progress-bar fr:max-rail:hidden">
+              <ProgressBar share={progress.share} />
+            </span>
           )}
           <Figure
             progress={progress}
@@ -678,13 +672,13 @@ function PersonSession({
 }) {
   const router = useRouter();
   const { eventId } = row;
-  const Lead = row.alone ? S.hours : S.people;
+  const lead = row.alone ? "hours" : "people";
   const label = moreLabel(row.title);
   const entries: MenuEntry[] = eventId
     ? [
         {
           label: WORDS.openSession,
-          icon: <S.calendar />,
+          icon: <Symbol name="calendar" />,
           onSelect: () => router.push(eventWebHref(eventId)),
         },
       ]
@@ -693,7 +687,7 @@ function PersonSession({
           {
             label: WORDS.takeOffThese(row.length),
             track: WORDS.takeOff,
-            icon: <S.delete />,
+            icon: <Symbol name="delete" />,
             danger: true,
             onSelect: () => onTakeOff(row),
           },
@@ -702,7 +696,7 @@ function PersonSession({
   return (
     <Row
       lead={
-        <Lead aria-hidden="true" className="fr:size-icon fr:text-text-muted" />
+        <Symbol name={lead} size="regular" className="fr:text-text-muted" />
       }
       title={row.title}
       meta={row.meta}

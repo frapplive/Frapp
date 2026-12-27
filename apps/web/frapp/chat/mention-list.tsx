@@ -50,7 +50,7 @@ import {
 import { FrappIntelligenceMark } from "../ask/wordmark";
 import { cn } from "../ui/cn";
 import { Face } from "../ui/face";
-import { S } from "../ui/symbol";
+import { Symbol } from "@repo/ui/web/symbol";
 import { FloatList } from "./float-list";
 
 /**
@@ -564,7 +564,7 @@ function MentionRowBody({
   if (row.kind === "event") {
     return (
       <RecordRowBody
-        symbol={<S.calendar />}
+        symbol={<Symbol name="calendar" />}
         name={row.event.name}
         when={row.event.start_time}
         kind="event"
@@ -574,7 +574,7 @@ function MentionRowBody({
   if (row.kind === "document") {
     return (
       <RecordRowBody
-        symbol={<S.document />}
+        symbol={<Symbol name="document" />}
         name={row.document.title}
         when={null}
         kind="document"
@@ -636,7 +636,7 @@ function MentionRowBody({
           // the chip it writes agree; the name says which role either way.
           style={paint ? { color: paint } : undefined}
         >
-          <S.people />
+          <Symbol name="people" />
         </span>
         <span className="fr:min-w-0 fr:flex-1 fr:truncate">{role.name}</span>
         <Trailing words={reach} />
@@ -660,7 +660,7 @@ function TaskRowBody({ task }: { task: TaskMentionOption }) {
         aria-hidden="true"
         className="fr:grid fr:size-face-small fr:shrink-0 fr:place-items-center fr:text-text-muted fr:[&>svg]:size-icon-small"
       >
-        <S.done />
+        <Symbol name="done" />
       </span>
       <span
         className={cn(

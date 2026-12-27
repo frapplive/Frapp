@@ -1,8 +1,8 @@
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { color, radius, size, space, text } from "@repo/theme/phone";
 import type { MenuAction } from "./menu";
-import { pressTag } from "./press-name";
-import { Symbol } from "./symbol";
+import { pressTag } from "@repo/ui/phone/press-name";
+import { Symbol } from "@repo/ui/phone/symbol";
 
 /**
  * A few things to do with one thing, side by side in equal shares: Call, Text

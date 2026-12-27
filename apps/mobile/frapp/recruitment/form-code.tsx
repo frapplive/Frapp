@@ -15,7 +15,7 @@ import { safeFileStem, shareRemoteFile } from "@/lib/share-remote-file";
 import type { BarMain } from "../ui/bar-main";
 import { Button } from "../ui/button";
 import { CopyButton } from "../ui/copy-button";
-import { pressTag } from "../ui/press-name";
+import { pressTag } from "@repo/ui/phone/press-name";
 import { shareLink } from "../ui/share-link";
 import { errorToast } from "../ui/toast";
 import { CodeFullScreen, markOf } from "./code-full-screen";

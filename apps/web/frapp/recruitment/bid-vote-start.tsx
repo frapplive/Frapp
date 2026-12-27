@@ -33,7 +33,7 @@ import { Popover } from "../ui/popover";
 import { Group, RadioGroup, RadioRow, Row } from "../ui/row";
 import { LinkButton } from "../ui/section-header";
 import { Choice } from "../ui/segments";
-import { S } from "../ui/symbol";
+import { Symbol } from "@repo/ui/web/symbol";
 import { PressedTask } from "../ui/task-card";
 import { tellAs } from "../ui/toast";
 
@@ -133,7 +133,7 @@ export function BidVoteBanner({
   return (
     <PressedTask
       track="Bid vote: open from the top row"
-      icon={S.vote}
+      icon={"vote"}
       title={banner.title}
       line={banner.detail}
       take={{
@@ -210,13 +210,13 @@ function StartVote({
         <RadioRow
           value="room"
           size="compact"
-          lead={<S.people aria-hidden="true" className="fr:size-icon" />}
+          lead={<Symbol name="people" size="regular" />}
           title={WORDS.room}
         />
         <RadioRow
           value="until"
           size="compact"
-          lead={<S.time aria-hidden="true" className="fr:size-icon" />}
+          lead={<Symbol name="time" size="regular" />}
           title={WORDS.until}
           {...(tight ? { under: closes } : { control: closes })}
         />

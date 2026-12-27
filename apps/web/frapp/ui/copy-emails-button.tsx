@@ -11,7 +11,7 @@ import { useCopying } from "./copy";
 import { CopyWordsButton } from "./copy-button";
 import { IconButton } from "./icon-button";
 import { usePaneHeaderFold } from "./narrow";
-import { S } from "./symbol";
+import { Symbol } from "@repo/ui/web/symbol";
 import { errorToast, toast } from "./toast";
 
 /**
@@ -58,11 +58,7 @@ export function CopyEmailsButton({
           disabled={emails.coming || emails.count === 0}
           onClick={() => void copy()}
         >
-          {copied ? (
-            <S.check aria-hidden="true" />
-          ) : (
-            <S.copy aria-hidden="true" />
-          )}
+          {copied ? <Symbol name="check" /> : <Symbol name="copy" />}
         </IconButton>
         <span role="status" className="fr:sr-only">
           {shown ? COPY_STATE_WORDS[shown] : ""}

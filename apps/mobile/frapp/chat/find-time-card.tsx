@@ -28,15 +28,15 @@ import {
 import { AnswerMark } from "@repo/ui/phone/answer-mark";
 import { ChatCard } from "@repo/ui/phone/chat-card";
 import { color, radius, size, space, text } from "@repo/theme/phone";
-import { selectionHaptic } from "@/lib/haptics";
+import { selectionHaptic } from "@repo/ui/phone/haptics";
 import { Button } from "../ui/button";
-import { emojiText } from "../ui/emoji";
+import { emojiText } from "@repo/ui/phone/emoji";
 import { CardLine, CardLink, CardTitle, CardType } from "../ui/message-card";
-import { pressTag } from "../ui/press-name";
-import { ProgressBar } from "../ui/progress";
+import { pressTag } from "@repo/ui/phone/press-name";
+import { ProgressBar } from "@repo/ui/phone/progress";
 import { LinkButton } from "../ui/section-header";
-import { Symbol } from "../ui/symbol";
-import { touchReach } from "../ui/touch";
+import { Symbol } from "@repo/ui/phone/symbol";
+import { touchReach } from "@repo/ui/phone/touch";
 import { openBodyLink } from "./open-link";
 import type { RowKit } from "./row-kit";
 
@@ -208,8 +208,8 @@ function TimeRow({
           <View style={styles.bar}>
             <ProgressBar
               share={row.yesShare}
-              fill={color.ok}
-              then={{ share: row.maybeShare, fill: color.warn }}
+              tone="good"
+              then={{ share: row.maybeShare, tone: "late" }}
             />
           </View>
         </Pressable>

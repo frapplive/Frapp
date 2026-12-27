@@ -3,7 +3,7 @@ import { fileURLToPath } from "node:url";
 import type { AcceptedPlugin, Rule } from "postcss";
 import { describe, expect, it } from "vitest";
 import { TOOLBAR_HIDDEN_CLASS } from "../chat/row-toolbar";
-import { FOCUS_CLASS, FOCUS_INSIDE_CLASS } from "./focus";
+import { FOCUS_CLASS, FOCUS_INSIDE_CLASS } from "@repo/ui/web/focus";
 
 /**
  * The ring is made by classes that depend on each other in the stylesheet: a

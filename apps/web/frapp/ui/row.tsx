@@ -11,11 +11,11 @@ import {
   type ReactNode,
 } from "react";
 import { cn } from "./cn";
-import { FOCUS_CLASS } from "./focus";
+import { FOCUS_CLASS } from "@repo/ui/web/focus";
 import { ContextMenu, type MenuEntries } from "./menu";
-import { pressAttributes } from "./press-name";
+import { pressAttributes } from "@repo/ui/web/press-name";
 import { movedToRadio } from "./roving";
-import { S } from "./symbol";
+import { Symbol } from "@repo/ui/web/symbol";
 
 /**
  * A group: rows on one raised, edged surface, ruled apart by a line. A list
@@ -174,11 +174,14 @@ function RowFrame({
         ) : null}
       </div>
       {trailing ? (
-        // A mark alone is part of the row, as marks and counts in one
-        // `data-marks` are: a press on them opens the row.
+        // A press on a value or a mark is the row's. Beside something that can
+        // be pressed the slot keeps its own, so a press just off a button, or a
+        // drag over an address, doesn't open the row.
         <div
           className={cn(
-            "fr:relative fr:ml-auto fr:flex fr:items-center fr:gap-2 fr:has-[>[data-marks]:only-child]:pointer-events-none fr:has-[>svg:only-child]:pointer-events-none",
+            "fr:relative fr:ml-auto fr:flex fr:items-center fr:gap-2",
+            pressable &&
+              "fr:[&:not(:has(a,button,input,label,[tabindex]))]:pointer-events-none",
             trailingGives ? "fr:min-w-0" : "fr:max-w-full fr:shrink-0",
           )}
         >
@@ -569,11 +572,7 @@ export function RadioRow({
               <span className="fr:flex fr:min-w-0">{control}</span>
             ) : null}
             {checked ? (
-              <S.check
-                aria-hidden="true"
-                data-checked=""
-                className="fr:size-icon fr:shrink-0"
-              />
+              <Symbol name="check" size="regular" />
             ) : (
               // The check's room, so picking the row moves nothing in it.
               <span className="fr:size-icon fr:shrink-0" />

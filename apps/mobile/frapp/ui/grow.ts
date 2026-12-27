@@ -7,7 +7,7 @@ import {
   withTiming,
 } from "react-native-reanimated";
 import { curve, motion } from "@repo/theme/phone";
-import { useUi } from "./provider";
+import { useUi } from "@repo/ui/phone/around";
 
 /** How far under its size a menu or a bubble starts before it grows. */
 const GROW_FROM = 0.92;

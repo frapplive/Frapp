@@ -65,7 +65,7 @@ import { PaperField } from "../ui/paper-field";
 import { Group } from "../ui/row";
 import { Screen } from "../ui/screen";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
-import { Symbol } from "../ui/symbol";
+import { Symbol } from "@repo/ui/phone/symbol";
 import { TaskFace } from "../ui/task-card";
 import { toast } from "../ui/toast";
 import { DraftRestored, useUnsavedGuard } from "../ui/unsaved-guard";

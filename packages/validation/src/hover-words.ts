@@ -11,7 +11,7 @@
  *
  * What a rule means belongs in Settings or help, where a person goes to
  * read it, not under the pointer. Both apps' `HoverWord` hold every word
- * they draw to this in tests (`frapp/ui/hover-word.tsx`), so a word that
+ * they draw to this in tests (`packages/ui/src/hover-word`), so a word that
  * breaks it fails the spec of whatever screen draws it.
  *
  * A word that is the thing's own text and not Frapp's label (a full time, a

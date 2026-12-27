@@ -20,10 +20,10 @@ import {
   toastSpokenLine,
 } from "@repo/validation";
 import { cn } from "./cn";
-import { FOCUS_CLASS } from "./focus";
+import { FOCUS_CLASS } from "@repo/ui/web/focus";
 import { IconButton } from "./icon-button";
-import { pressAttributes } from "./press-name";
-import { S } from "./symbol";
+import { pressAttributes } from "@repo/ui/web/press-name";
+import { Symbol } from "@repo/ui/web/symbol";
 import { isTextEntry } from "./text-entry";
 
 /**
@@ -60,7 +60,7 @@ export type ToastMessage = {
   /**
    * The name it is recorded under when it shows (#8313), when the line is
    * built at runtime (a member's name, a reason). Fixed wording needs none:
-   * the line is the name (`press-name.ts`).
+   * the line is the name (`press-name`).
    */
   track?: string;
   /** The one action it offers, and what pressing it does. */
@@ -282,10 +282,7 @@ export function Toaster() {
           className="fr:pointer-events-auto fr:flex fr:max-w-toast fr:items-center fr:gap-4 fr:rounded-group fr:border fr:border-lift-on-page-edge fr:bg-lift-on-page fr:py-2.5 fr:pr-3 fr:pl-4 fr:font-sans fr:text-label fr:font-medium fr:text-text fr:shadow-lift-on-page fr:transition-opacity fr:duration-standard fr:starting:opacity-hidden fr:motion-reduce:transition-none"
         >
           {error ? (
-            <S.problem
-              aria-hidden="true"
-              className="fr:size-icon fr:shrink-0 fr:text-bad"
-            />
+            <Symbol name="problem" size="regular" className="fr:text-bad" />
           ) : null}
           <RadixToast.Description
             className="fr:min-w-0 fr:flex-1"
@@ -318,7 +315,7 @@ export function Toaster() {
                   error ? `${shown.track ?? shown.line}: close` : undefined
                 }
               >
-                <S.close aria-hidden="true" />
+                <Symbol name="close" />
               </IconButton>
             </RadixToast.Close>
           ) : null}

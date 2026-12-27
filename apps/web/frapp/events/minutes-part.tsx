@@ -39,7 +39,7 @@ import { closeAddress } from "@/lib/address/address";
 import { MinutesTasks } from "../minutes/minutes-tasks";
 import { CHAT_PATH, PLACE_PATHS, shellPage } from "../shell/pages";
 import { ActionItemTaskPane } from "../tasks/task-form";
-import { Chip } from "../ui/chip";
+import { Chip } from "@repo/ui/web/chip";
 import { cn } from "../ui/cn";
 import { Face } from "../ui/face";
 import { SearchField } from "../ui/field";
@@ -430,7 +430,12 @@ function Speaker({
   member: TranscriptSpeaker | null;
 }) {
   const { avatarTintFor } = useMemberDisplayNames();
-  if (!member) return <Chip className="fr:self-start">{name}</Chip>;
+  if (!member)
+    return (
+      <div className="fr:self-start">
+        <Chip label={name} />
+      </div>
+    );
   return (
     <span className="fr:flex fr:items-center fr:gap-2 fr:text-label fr:font-semibold fr:text-text">
       <Face

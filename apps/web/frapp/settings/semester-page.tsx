@@ -28,8 +28,8 @@ import { Plate, PlateRow } from "../ui/plate";
 import { Group, Row } from "../ui/row";
 import { LinkButton, SectionHeader } from "../ui/section-header";
 import { ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
-import { Switch } from "../ui/switch";
-import { S } from "../ui/symbol";
+import { Switch } from "@repo/ui/web/switch";
+import { Symbol } from "@repo/ui/web/symbol";
 import { tellAs } from "../ui/toast";
 import { RowValue } from "./notifications-page";
 
@@ -194,7 +194,7 @@ function NewSemester({
     <section className="fr:flex fr:flex-col fr:gap-4">
       <div>
         <LinkButton onClick={onBack} className="fr:inline-flex fr:items-center">
-          <S.back aria-hidden="true" className="fr:size-icon-small" />
+          <Symbol name="back" size="small" />
           {COPY.title}
         </LinkButton>
       </div>

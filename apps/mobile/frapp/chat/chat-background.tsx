@@ -29,7 +29,7 @@ import {
 } from "@repo/chat-core/chat-backgrounds";
 import { useChapterLetters } from "@repo/hooks/conversation-background";
 import { color } from "@repo/theme/phone";
-import { useUi } from "../ui/provider";
+import { useUi } from "@repo/ui/phone/around";
 
 /**
  * The built-in paints in the new look: the shared ones, with Plain as this

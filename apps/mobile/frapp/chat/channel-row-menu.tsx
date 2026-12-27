@@ -21,7 +21,7 @@ import {
 import { webAppOrigin } from "@/lib/onboarding/chapter-wizard/invite-link";
 import { copyText } from "../ui/copy";
 import type { MenuEntry } from "../ui/menu";
-import type { SymbolName } from "../ui/symbol";
+import type { SymbolName } from "@repo/ui/phone/symbol";
 import { errorToast, tellAs } from "../ui/toast";
 import { albumPath, channelDetailsPath } from "../shell/places";
 import { useShellNav } from "../shell/use-shell-nav";

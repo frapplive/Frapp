@@ -8,8 +8,8 @@ import {
   type Placed,
 } from "@repo/hooks/chat-checks";
 import { getRecorder } from "@repo/observability/identified-posthog";
-import { useScreenTaken } from "../ui/layer";
-import { useUi } from "../ui/provider";
+import { useScreenTaken } from "@repo/ui/phone/layer";
+import { useUi } from "@repo/ui/phone/around";
 import type { Frame } from "./list-frame";
 
 /** What the list says of itself when it is asked (`Timeline`). */

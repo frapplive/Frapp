@@ -15,7 +15,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { CONTROL_WORDS } from "@repo/validation";
 import { lifted, motion, radius, size, space, timing } from "@repo/theme/phone";
 import { useGrow } from "./grow";
-import { Layer } from "./layer";
+import { Layer } from "@repo/ui/phone/layer";
 
 /** A box on the screen, in window coordinates. */
 export type Box = { x: number; y: number; width: number; height: number };

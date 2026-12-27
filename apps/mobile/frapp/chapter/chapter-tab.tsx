@@ -34,7 +34,7 @@ import { Header } from "../ui/header";
 import { Group, Row } from "../ui/row";
 import { Screen } from "../ui/screen";
 import { ErrorCard, Skeleton, SkeletonTasks } from "../ui/states";
-import { Symbol } from "../ui/symbol";
+import { Symbol } from "@repo/ui/phone/symbol";
 import { TaskStack } from "../ui/task-card";
 import { useFirstStepsCard } from "./first-steps";
 import { useNeedsCards } from "./needs-cards";

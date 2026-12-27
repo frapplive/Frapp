@@ -5,8 +5,7 @@ import { useOpenChatTransport } from "@repo/hooks/open-chat-transport";
 import { useNetwork } from "@/lib/providers/network-provider";
 import { IconButton } from "../ui/icon-button";
 import { Popover } from "../ui/popover";
-import { S } from "../ui/symbol";
-
+import { Symbol } from "@repo/ui/web/symbol";
 /** A whole list per tone: `cn` joins and never merges. */
 const MARK_TONE_CLASSES = {
   danger: "fr:text-bad",
@@ -38,7 +37,6 @@ export function ConnectionMark() {
   const transport = useOpenChatTransport();
   const indicator = connectionIndicator(state, transport);
   if (!indicator) return null;
-  const Icon = S[CONNECTION_SYMBOLS[indicator.tone]];
   const toneClass = MARK_TONE_CLASSES[indicator.tone];
   return (
     <>
@@ -55,7 +53,10 @@ export function ConnectionMark() {
             label={indicator.description}
             quietLabel
           >
-            <Icon aria-hidden="true" className={toneClass} />
+            <Symbol
+              name={CONNECTION_SYMBOLS[indicator.tone]}
+              className={toneClass}
+            />
           </IconButton>
         }
       >

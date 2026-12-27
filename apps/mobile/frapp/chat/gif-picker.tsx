@@ -19,7 +19,7 @@ import {
 } from "@repo/hooks";
 import { failureLine } from "@repo/hooks/error-copy";
 import { GIF_PICKER_WORDS } from "@repo/validation";
-import { pressHaptic } from "@/lib/haptics";
+import { pressHaptic } from "@repo/ui/phone/haptics";
 import {
   color,
   opacity,
@@ -31,7 +31,7 @@ import {
 import { Button } from "../ui/button";
 import { Sheet, SHEET_SIDES, SheetSearch } from "../ui/sheet";
 import { EmptyLine, ErrorCard } from "../ui/states";
-import { Symbol } from "../ui/symbol";
+import { Symbol } from "@repo/ui/phone/symbol";
 import { ViewWord } from "../ui/view-word";
 import { errorToast } from "../ui/toast";
 

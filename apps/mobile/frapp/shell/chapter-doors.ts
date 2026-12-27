@@ -9,7 +9,7 @@ import {
   hasCouncilRecruitment,
   type ShellPlace,
 } from "@repo/validation";
-import type { SymbolName } from "../ui/symbol";
+import type { SymbolName } from "@repo/ui/phone/symbol";
 import { PLACE_PATHS, PLACE_SYMBOLS, SHELL_PATHS } from "./places";
 
 /** One of the chapter's places that has no tab of its own. */

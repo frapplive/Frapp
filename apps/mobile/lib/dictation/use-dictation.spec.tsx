@@ -27,7 +27,7 @@ vi.mock("./speech", () => ({
   },
 }));
 
-vi.mock("../haptics", () => ({ selectionHaptic: vi.fn() }));
+vi.mock("@repo/ui/phone/haptics", () => ({ selectionHaptic: vi.fn() }));
 
 import {
   DICTATION_LEVEL_SAMPLES,

@@ -20,30 +20,30 @@ import { chatDeepLink } from "@/lib/chat/chat-links";
 import { AnalyticsContext } from "@/lib/providers/analytics-provider";
 import { useIsRolePreviewActive } from "@/lib/stores/role-preview-store";
 import { cn } from "../ui/cn";
-import { EmojiText } from "../ui/emoji";
-import { FOCUS_INSIDE_CLASS } from "../ui/focus";
+import { EmojiText } from "@repo/ui/web/emoji";
+import { FOCUS_INSIDE_CLASS } from "@repo/ui/web/focus";
 import { IconButton } from "../ui/icon-button";
 import { ContextMenu, type MenuEntry } from "../ui/menu";
-import { pressAttributes } from "../ui/press-name";
+import { pressAttributes } from "@repo/ui/web/press-name";
 import { SkeletonLine } from "../ui/states";
-import { S, type SymbolIcon } from "../ui/symbol";
+import { Symbol, type SymbolName } from "@repo/ui/web/symbol";
 import { useAway } from "./away-host";
 import { Count } from "./count";
 import { HOME_ROW_CLASS, QuietLine } from "./home-row";
 import { useGoToConversation } from "./open-channel";
 import { useShellAccess } from "./use-shell-access";
 
-const ROW_SYMBOL: Record<AwayRow["kind"], SymbolIcon> = {
-  mention: S.mention,
-  announcement: S.announcement,
-  busy: S.channel,
+const ROW_SYMBOL: Record<AwayRow["kind"], SymbolName> = {
+  mention: "mention",
+  announcement: "announcement",
+  busy: "channel",
 };
 
-const LINE_SYMBOL: Record<AwaySummaryPointKind, SymbolIcon> = {
-  for_you: S.mention,
-  decision: S.done,
-  date: S.event,
-  topic: S.chat,
+const LINE_SYMBOL: Record<AwaySummaryPointKind, SymbolName> = {
+  for_you: "mention",
+  decision: "done",
+  date: "event",
+  topic: "chat",
 };
 
 const LINE_CLASS =
@@ -94,7 +94,7 @@ function StretchCard({ stretch }: { stretch: AwayStretch }) {
           word={CONTROL_WORDS.close}
           onClick={card.close}
         >
-          <S.close aria-hidden="true" />
+          <Symbol name="close" />
         </IconButton>
       </div>
       {shows.kind === "loading" ? (
@@ -135,14 +135,14 @@ function Lines({
   const menuOf = (line: AwayLine): MenuEntry[] => [
     {
       label: CHANNELS_HOME_WORDS.openMessage,
-      icon: <S.goTo />,
+      icon: <Symbol name="goTo" />,
       onSelect: () => onOpen(line),
     },
     ...(report
       ? [
           {
             label: AWAY_CARD_WORDS.report,
-            icon: <S.report />,
+            icon: <Symbol name="report" />,
             onSelect: () => onReport(report),
           },
         ]
@@ -151,7 +151,6 @@ function Lines({
   return (
     <>
       {lines.map((line) => {
-        const Icon = LINE_SYMBOL[line.kind];
         return (
           <ContextMenu key={line.key} entries={menuOf(line)} label={line.text}>
             <button
@@ -160,7 +159,10 @@ function Lines({
               onClick={() => onOpen(line)}
               className={cn(HOME_ROW_CLASS, LINE_CLASS, FOCUS_INSIDE_CLASS)}
             >
-              <LineSymbol icon={Icon} forYou={line.kind === "for_you"} />
+              <LineSymbol
+                icon={LINE_SYMBOL[line.kind]}
+                forYou={line.kind === "for_you"}
+              />
               <span className="fr:flex fr:min-w-0 fr:flex-1 fr:flex-col">
                 <span className="fr:text-label fr:font-medium fr:wrap-break-word fr:text-text">
                   <EmojiText text={line.text} />
@@ -179,7 +181,7 @@ function Lines({
                 ? "While you were away show less"
                 : "While you were away show more"
             }
-            icon={all ? S.collapse : S.expand}
+            icon={all ? "collapse" : "expand"}
             expanded={all}
             onClick={() => setAll(!all)}
             className="fr:flex-1 fr:px-2"
@@ -231,21 +233,13 @@ function Channels({
 }
 
 /** A line's symbol, on its first line of words. */
-function LineSymbol({
-  icon: Icon,
-  forYou,
-}: {
-  icon: SymbolIcon;
-  forYou: boolean;
-}) {
+function LineSymbol({ icon, forYou }: { icon: SymbolName; forYou: boolean }) {
   return (
     <span className="fr:flex fr:h-lh fr:shrink-0 fr:items-center fr:text-label">
-      <Icon
-        aria-hidden="true"
-        className={cn(
-          "fr:size-icon-small",
-          forYou ? "fr:text-bad" : "fr:text-text-muted",
-        )}
+      <Symbol
+        name={icon}
+        size="small"
+        className={forYou ? "fr:text-bad" : "fr:text-text-muted"}
       />
     </span>
   );

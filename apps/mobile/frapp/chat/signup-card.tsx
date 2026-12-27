@@ -33,11 +33,11 @@ import {
 import { ChatCard } from "@repo/ui/phone/chat-card";
 import { shareCsv } from "@/lib/chat/share-csv";
 import { color, radius, space, text } from "@repo/theme/phone";
-import { emojiText } from "../ui/emoji";
+import { emojiText } from "@repo/ui/phone/emoji";
 import { TextField } from "../ui/field";
 import { CardLine, CardLink, CardTitle, CardType } from "../ui/message-card";
-import { ProgressBar } from "../ui/progress";
-import { Symbol } from "../ui/symbol";
+import { ProgressBar } from "@repo/ui/phone/progress";
+import { Symbol } from "@repo/ui/phone/symbol";
 import { errorToast } from "../ui/toast";
 import type { RowKit } from "./row-kit";
 
@@ -184,9 +184,8 @@ export function SignupCard({
               </View>
               {percent !== null ? (
                 <ProgressBar
-                  testID={action.held ? "signup-bar-mine" : "signup-bar"}
                   share={percent / 100}
-                  fill={action.held ? color.text : color.controlMark}
+                  tone={action.held ? undefined : "others"}
                 />
               ) : null}
               {holders ? (

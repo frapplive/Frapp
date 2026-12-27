@@ -4,7 +4,7 @@ import type { AlbumPhotoImage, CoverFocus } from "@repo/hooks";
 import { coverPosition } from "@repo/hooks/album-look";
 import { PhotoImage } from "@/lib/photo-image";
 import { color, radius } from "@repo/theme/phone";
-import { Symbol } from "../ui/symbol";
+import { Symbol } from "@repo/ui/phone/symbol";
 
 /**
  * The disk-cache key of an album photo's smaller copy and its original. The

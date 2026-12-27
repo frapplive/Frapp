@@ -19,8 +19,10 @@ vi.mock("@repo/hooks", () => ({ useChapterAccent: () => null }));
 import { PRODUCTION_APP_ORIGIN } from "@repo/validation";
 import { type as typeRoles } from "@repo/theme/tokens";
 import { emoji as emojiSize, text } from "@repo/theme/phone";
-import { Emoji, emojiImageUrl, emojiText } from "@/frapp/ui/emoji";
+import { emojiImageUrl } from "@/test/emoji";
+import { Emoji, emojiText } from "@repo/ui/phone/emoji";
 import { Header } from "@/frapp/ui/header";
+import { FrappUi } from "@/frapp/ui/provider";
 import { Row } from "@/frapp/ui/row";
 import { SectionHeader } from "@/frapp/ui/section-header";
 import { screenText } from "@/test/screen-text";
@@ -49,11 +51,19 @@ describe("Emoji on the phone", () => {
   });
 
   it("asks Frapp's own web address for the image web draws", () => {
-    expect(emojiImageUrl("🎉")).toBe(
-      `${PRODUCTION_APP_ORIGIN}/emoji/16.0.0/1f389.png`,
-    );
+    const from = (emoji: string) =>
+      images(
+        draw(
+          <FrappUi>
+            <Text>
+              <Emoji emoji={emoji} />
+            </Text>
+          </FrappUi>,
+        ),
+      )[0]!.props.source as string;
+    expect(from("🎉")).toBe(`${PRODUCTION_APP_ORIGIN}/emoji/16.0.0/1f389.png`);
     vi.stubEnv("EXPO_PUBLIC_APP_URL", "https://app.staging.frapp.live/");
-    expect(emojiImageUrl("👍🏽")).toBe(
+    expect(from("👍🏽")).toBe(
       "https://app.staging.frapp.live/emoji/16.0.0/1f44d-1f3fd.png",
     );
   });

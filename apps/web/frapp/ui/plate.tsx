@@ -3,7 +3,7 @@
 import type { ComponentProps, ReactNode } from "react";
 import { plateOf } from "@repo/theme/paper";
 import { Plate as Drawn } from "@repo/ui/web/plate";
-import { OnPlateProvider, PLATE_FOCUS_CLASSES } from "./on-plate";
+import { OnPlateProvider, PLATE_FOCUS_CLASSES } from "@repo/ui/web/stands-on";
 
 export { PlatePicks, PlateRow, PlateTile } from "@repo/ui/web/plate";
 

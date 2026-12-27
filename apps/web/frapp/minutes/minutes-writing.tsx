@@ -34,7 +34,7 @@ import { PickerPill } from "../ui/picker";
 import { Popover } from "../ui/popover";
 import { Group, Row } from "../ui/row";
 import { LinkButton } from "../ui/section-header";
-import { S } from "../ui/symbol";
+import { Symbol } from "@repo/ui/web/symbol";
 import { TaskFace } from "../ui/task-card";
 import { MinutesColumns } from "./minutes-columns";
 import { ComingUp, MinutesSection } from "./minutes-read";
@@ -413,14 +413,14 @@ function WrittenItem({
               ? [
                   {
                     label: MINUTES_DRAFT_COPY.removeDate,
-                    icon: <S.removeDate />,
+                    icon: <Symbol name="removeDate" />,
                     onSelect: () => item.setDue(index, null),
                   },
                 ]
               : []),
             {
               label: MINUTES_DRAFT_COPY.remove,
-              icon: <S.delete />,
+              icon: <Symbol name="delete" />,
               danger: true,
               onSelect: () => item.remove(index),
             },

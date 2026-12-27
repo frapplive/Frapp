@@ -48,6 +48,7 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
 
 import { CHANNEL_EDIT_WORDS, type ChannelAccessPill } from "@repo/hooks";
 import type { ChannelAccessOption } from "@repo/hooks/channel-access";
+import { Chip } from "@repo/ui/phone/chip";
 import { RolePills } from "@/frapp/chat/role-pills";
 import { Face } from "@/frapp/ui/face";
 import { FrappUi } from "@/frapp/ui/provider";
@@ -127,6 +128,35 @@ describe("RolePills on the phone (#8451)", () => {
     expect(pressable("Bob Diaz")).toBeTruthy();
     await act(async () => pressable("Bob Diaz").props.onPress());
     expect(onChange).toHaveBeenCalledWith(["role:r1", "user:u2"]);
+  });
+
+  it("leaves a pill a pill while its cross is away", async () => {
+    const at = (disabled: boolean) => (
+      <FrappUi>
+        <RolePills
+          question="see"
+          pills={[
+            { entry: "role:r1", kind: "role", name: "Cabinet", color: null },
+            { entry: "role:r2", kind: "role", name: "Treasurer", color: null },
+          ]}
+          options={OPTIONS}
+          everyone={false}
+          onChange={vi.fn()}
+          disabled={disabled}
+        />
+      </FrappUi>
+    );
+    const cabinet = () =>
+      tree!.root
+        .findAllByType(Chip)
+        .find((chip) => chip.props.label === "Cabinet")!.props;
+    await act(async () => {
+      tree = create(at(false));
+    });
+    expect(cabinet().onRemove).toBeDefined();
+    await act(async () => tree!.update(at(true)));
+    expect(cabinet().onRemove).toBeUndefined();
+    expect(cabinet().fixed).toBe(true);
   });
 
   it("hides people when allowPeople is false (categories)", async () => {

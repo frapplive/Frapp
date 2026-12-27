@@ -155,7 +155,7 @@ import { openArrival } from "./open-arrival";
 import { arrivalOf, minutesIdOf } from "@/frapp/flip-map";
 import { moveScreenFor } from "@/frapp/shell/move-screen";
 import { screensOf } from "@/frapp/shell/notification-path";
-import { isLayerOpen } from "@/frapp/ui/layer";
+import { isLayerOpen } from "@repo/ui/phone/layer";
 import { tellOpenedAgain } from "@/frapp/ui/opened-again";
 import {
   HOME_PATH,
@@ -607,7 +607,7 @@ export function usePushRuntime(): void {
     // With a sheet, a menu or a photo over the page in front, the screen is
     // pushed over both, even where it is that page. Staying would leave it
     // hidden, and swapping the page would close the sheet and lose what was
-    // typed there. Back returns to the sheet as it was left (`ui/layer.tsx`).
+    // typed there. Back returns to the sheet as it was left (`@repo/ui/phone/layer`).
     // No tab is pushed, so one that is in front stays under its sheet.
     const overLayer = !switched && isLayerOpen() && !isTabPath(arrival.path);
     const rootId = target.params?.threadRootId;

@@ -8,7 +8,7 @@ import {
   TIME_OF_DAY,
 } from "@repo/formatting";
 import { nothingMatchesLine } from "@repo/validation";
-import { useFieldControl } from "./field";
+import { useFieldControl } from "@repo/ui/web/field-control";
 import { PickerPill, type PickerSize } from "./picker";
 import {
   OPTION_EMPTY_CLASS,
@@ -18,7 +18,7 @@ import {
 } from "./picker";
 import { Popover } from "./popover";
 import { scrollWithin } from "./scroll-within";
-import { S } from "./symbol";
+import { Symbol } from "@repo/ui/web/symbol";
 
 /**
  * A time is picked, never typed into a native input.
@@ -212,12 +212,7 @@ function TimeList({
             <span className="fr:flex-1 fr:tabular-nums">
               {formatTimeLabel(time)}
             </span>
-            {time === value ? (
-              <S.check
-                aria-hidden="true"
-                className="fr:size-icon-small fr:shrink-0"
-              />
-            ) : null}
+            {time === value ? <Symbol name="check" size="small" /> : null}
           </Command.Item>
         ))}
       </Command.List>

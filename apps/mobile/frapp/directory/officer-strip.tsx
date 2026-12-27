@@ -11,8 +11,8 @@ import { Person } from "@repo/ui/phone/person";
 import { firstNameOf } from "@repo/validation";
 import { Face } from "../ui/face";
 import { type MenuEntry, useThingMenu } from "../ui/menu";
-import { pressTag } from "../ui/press-name";
-import { StatusGlyph } from "../ui/status-symbol";
+import { pressTag } from "@repo/ui/phone/press-name";
+import { StatusGlyph } from "@repo/ui/phone/status";
 
 /**
  * Who leads the chapter, over the Directory's list: a face, a first name and

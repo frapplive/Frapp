@@ -77,7 +77,7 @@ So the phone has two heights, controls side by side share one, and every control
   `frapp/controls-share-a-size` (`packages/eslint-config/ui-rules.js`, tested in `scripts/ui-rules.test.mjs`) fails two sized controls under one parent at two sizes, reading a control with no `size` at its default.
   On the phone it reads any parent; on web only an element whose class lays a flex row, and never the gallery, which lays the sizes side by side on purpose.
   A `size` written as an expression is left to review.
-  On the phone a shared component (`apps/mobile/frapp/ui/`) drawn under 44 still answers a touch across `touch` 44: it takes its reach from `touchReach` (`touch.ts` there), not a hand-written `hitSlop`, and `touch.spec.tsx` fails any control in the gallery that answers a touch across less than 44 up and down, or side to side where it is a narrow one. On web a control drawn under 44 takes `REACH_CLASS` (`apps/web/frapp/ui/focus.ts`, beside `FOCUS_CLASS`): under a coarse pointer an invisible `::before` box centred on it answers across `touch` 44, so nothing moves or looks different (GitHub Primer's coarse-pointer target; Apple's 44 and Material's 48 minimums). `Button`, `IconButton`, `Segments`, the picker's pill, a chip (its toggle and a picked chip's X, which also answers across `controlSmall` 32 for a mouse), `Switch`, `Checkbox` and a field's own buttons take it. A row of small controls opens its gaps under a coarse pointer so no reach covers its neighbour: a wrapping row of chips takes `pointer-coarse:gap-x-2` and `pointer-coarse:gap-y-4.5` (the New message "To" line, active filters, invites, a form's Who, the weekday picker), and the quick reactions open to `gap-3`. A control whose words truncate keeps the clip off itself, on a span inside it or beside it, because `overflow: hidden` would cut its reach. `reach.spec.ts` fails any control in `apps/web/frapp/ui/` with neither the reach nor a 44 size, unless its list names it with a reason (a row's full-width target, the month grid's 36 days) (#6940; first on the chip's X, #6674).
+  On the phone a control drawn under 44 still answers a touch across `touch` 44: it takes its reach from `touchReach` (`packages/ui/src/touch`), not a hand-written `hitSlop`, and `touch.spec.tsx` fails any control in the gallery that answers a touch across less than 44 up and down, or side to side where it is a narrow one. On web a control drawn under 44 takes `REACH_CLASS` (`packages/ui/src/focus`, beside `FOCUS_CLASS`): under a coarse pointer an invisible `::before` box centred on it answers across `touch` 44, so nothing moves or looks different (GitHub Primer's coarse-pointer target; Apple's 44 and Material's 48 minimums). `Button`, `IconButton`, `Segments`, the picker's pill, a chip (its toggle and a picked chip's X, which also answers across `controlSmall` 32 for a mouse), `Switch`, `Checkbox` and a field's own buttons take it. A row of small controls opens its gaps under a coarse pointer so no reach covers its neighbour: a wrapping row of chips takes `pointer-coarse:gap-x-2` and `pointer-coarse:gap-y-4.5` (the New message "To" line, active filters, invites, a form's Who, the weekday picker), and the quick reactions open to `gap-3`. A control whose words truncate keeps the clip off itself, on a span inside it or beside it, because `overflow: hidden` would cut its reach. `reach.spec.ts` fails any control in `apps/web/frapp/ui/` or `packages/ui` with neither the reach nor a 44 size, unless its list names it with a reason (a row's full-width target, the month grid's 36 days) (#6940; first on the chip's X, #6674).
   One word names each height: every sized control on both apps takes its `size` from one vocabulary (`ControlSize` in each app's `frapp/ui/control-size.ts`), so the same word is the same height in every component ([#6825](https://github.com/frapplive/Frapp/issues/6825), 2026-12-06).
   Each component takes only the words it draws, and its default is in bold.
   On the phone the vocabulary is `small` and `large` alone (#8315), every component takes both, and every default is `large`:
@@ -117,7 +117,7 @@ A component that draws its own (a field's placeholder, a control's focus ring) w
 - **Scroll bars.** Thin and neutral, clear at rest, shown while the pointer is over the region or the focus is in it, never in the chapter's colour (`scrollbar` tokens). A composer that grows with its words (`data-grows`: the chat composer, Frapp Intelligence's field) shows its bar only under the pointer, since it holds the focus the whole time it is typed in. Chromium, Electron and Safari draw them from the `::-webkit-scrollbar` parts and Firefox from `scrollbar-width` and `scrollbar-color`. On the phone the iPhone's indicator is light (`Screen`, `Menu`, `Picker`); Android's follows the dark system theme.
 - **The page is dark** (`color-scheme: dark`), so whatever the browser still draws (a check, a popup, autofill) is dark.
 - **Selected text and the caret** take the chapter's colour, as the phone's fields do: the highlight is `accent-border`, a step brighter than the tint a selected row or a mention wears, with the words turned white, and the caret `accent-text`. On the phone every field shares one paint (`Field`): the caret and the selection handles in the chapter's colour, and a dark keyboard on iPhone (Android's keyboard follows its own theme). No field adds a bar above the keyboard.
-- **Focus.** Every control draws its own ring (`FOCUS_CLASS`; the gallery's keyboard spec holds it). The base layer draws the same white ring on anything that slips through, in every engine, so the browser's outline never shows. It is the keyboard's alone: while a mouse or a finger was the last thing used, nothing draws it (`LastInput`, `ui/last-input.ts`), because the browser counts a control a closing menu hands the focus back to as the keyboard's. A control that fills a box which cuts off what leaves it draws the ring just inside its edge (`FOCUS_INSIDE_CLASS`), and one on a card's bright end, where a white ring can't be seen, draws it in the ink written there (`FOCUS_ON_PAPER_CLASS`).
+- **Focus.** Every control draws its own ring (`FOCUS_CLASS`; the gallery's keyboard spec holds it). The base layer draws the same white ring on anything that slips through, in every engine, so the browser's outline never shows. It is the keyboard's alone: while a mouse or a finger was the last thing used, nothing draws it (`LastInput`, `packages/ui/src/last-input`), because the browser counts a control a closing menu hands the focus back to as the keyboard's. A control that fills a box which cuts off what leaves it draws the ring just inside its edge (`FOCUS_INSIDE_CLASS`), and one on a card's bright end, where a white ring can't be seen, draws it in the ink written there (`FOCUS_ON_PAPER_CLASS`).
 - **Autofill** keeps the field's words, with no yellow or blue behind them in Chromium, Electron or Safari (the field keeps its own fill, drawn from inside while it stays autofilled). Firefox paints its autofill colour with `!important`, which no page can override, so there it shows, drawn dark.
 - **Native controls never show.** No number spinner, search-field cross or resize handle; a check or a radio the browser still draws takes the chapter's colour. Lint rejects a native date, time or `<select>`: `DateField` and `Picker` do those jobs.
 - **No browser tooltip.** Lint rejects a `title` attribute on an element or a primitive's part (`Popover.Trigger`); a component's own `title` is its heading, so one that forwards its props to the DOM (`Button`, `TextField`) is caught in review. A word on hover is `HoverWord`.
@@ -214,7 +214,7 @@ A list people switch between all day is a view, not a filter.
 
 ### HoverWord
 
-The word behind a symbol or a control: a small ink label.
+The word behind a symbol or a control: a small ink label ([`packages/ui/src/hover-word`](../../../packages/ui/src/hover-word)).
 On web it shows under the pointer and on keyboard focus, and a control can also show it on a press (a greyed main action, § Button); on the phone, on a tap.
 
 - **The look (Paul, 2026-12-14).** Inverted: `text` as its fill and `ground` as its words, so it reads as printed on the screen, not as a pane. The `small` type at medium weight, `radius.hoverWord` (4) in every corner set, tight padding (2 and 8), and an arrow (`size.hoverWordArrow`, 8 wide and half as tall) pointing at what it names. No edge and no shadow. The look it replaced, a bordered `float` box with bold 13px words and a pane's padding, drew the same shape as a button, so a label read as something to press. A `detail` line (who and when) sits under the word at regular weight.
@@ -282,7 +282,7 @@ The phone's is `apps/mobile/frapp/ui/status-mark.tsx`, gathered by `apps/mobile/
 
 ### ProgressBar
 
-How far along something is, as one bar: `thin` in a row.
+How far along something is, as one bar (`packages/ui/src/progress`). `ProgressSteps` is the same bar in parts, one for each thing to do, and `ProgressRing` a ring.
 `then` is a second share drawn after the first in its own colour: a Find a time's "if needed" after its yeses (#9181).
 The bar is a drawing; the figure beside it says the progress in words.
 
@@ -290,14 +290,14 @@ The bar is a drawing; the figure beside it says the progress in words.
 
 What a setting means, or why it can't be changed right now, as a small faint symbol beside it whose words show under the pointer, on focus or on a tap, in place of a caption line under the row (#7899; Paul, 2026-12-14: "Maybe it's an icon, that you hover over and you see something").
 `about` is an i in a circle, `lock` a setting held for now, a value the viewer can't change (a name the chapter set, a role out of their reach; its words say why) or, larger beside an album's name, whose album it is, `hidden` an eye struck through saying who else sees a value (a birthday only you see, a field only officers see; #7898), and on the phone `web` a tool that runs on the web only. The value beside a lock is plain text: never a greyed field and never a "Your role can't…" sentence.
-It is a button, as `StatusSymbol` is, so the words are its name for a screen reader. Web's is `apps/web/frapp/ui/about-mark.tsx`, the phone's `apps/mobile/frapp/ui/about-mark.tsx`.
+It is a button, as `StatusSymbol` is, so the words are its name for a screen reader. It, `LockMark`, `StatusSymbol` and `FactSymbol` are one mark ([`packages/ui/src/word-mark`](../../../packages/ui/src/word-mark)), so they reach, focus and speak alike.
 
 ### Emoji
 
 An emoji anyone wrote, drawn as Google's Noto image from Frapp's own server, so it looks the same on every device (#6735).
 It is sized to its text (`size-emoji`, 1.25em), keeps the emoji's characters under the image for copying and screen readers, and falls back to the system's glyph when the image can't load.
 `EmojiText` draws a string with each emoji in it as one. Frapp's own words and controls still carry no emoji; this is for members' emoji only.
-The phone has its twin (`apps/mobile/frapp/ui/emoji.tsx`), from the same rules in `@repo/chat-core/emoji-image`. Its images are not shipped in the app: each is fetched once from Frapp's own web address (`EXPO_PUBLIC_APP_URL` and web's `/emoji/<version>/` path) and kept on the phone's disk, so an emoji never seen before draws as the system's glyph while offline (Paul picked fetching over shipping about 21 MB of images, 2026-12-05). React Native has no em, so the phone's `Emoji` is told the type role of its text and sizes itself by `emoji.inText`; while an image loads its place is empty. Unlike web's, the phone's image has no characters under it and is hidden from a screen reader: whatever draws one names itself with the real characters (`accessibilityLabel`), as `Row`, `Header` and a message's row do. The phone's `Row`, `Header` and `SectionHeader` draw an emoji in their title this way (`emojiText`), and `Chip` in its label (a reaction's tab in who reacted, #6627), so every list row, screen title, section title and chip in the new look does (a chat category's name too), not only chat's.
+The phone draws its own (`packages/ui/src/emoji`), from the same rules in `@repo/chat-core/emoji-image`. Its images are not shipped in the app: each is fetched once from Frapp's own web address (`EXPO_PUBLIC_APP_URL` and web's `/emoji/<version>/` path) and kept on the phone's disk, so an emoji never seen before draws as the system's glyph while offline (Paul picked fetching over shipping about 21 MB of images, 2026-12-05). React Native has no em, so the phone's `Emoji` is told the type role of its text and sizes itself by `emoji.inText`; while an image loads its place is empty. Unlike web's, the phone's image has no characters under it and is hidden from a screen reader: whatever draws one names itself with the real characters (`accessibilityLabel`), as `Row`, `Header` and a message's row do. The phone's `Row`, `Header` and `SectionHeader` draw an emoji in their title this way (`emojiText`), and `Chip` in its label (a reaction's tab in who reacted, #6627), so every list row, screen title, section title and chip in the new look does (a chat category's name too), not only chat's.
 
 ### Emoji picker
 
@@ -323,11 +323,10 @@ A press and hold on a message opens its menu (#6978, § MessageMenu) with, over 
 
 ### Chip
 
-A small labelled fact.
+A small labelled fact ([`packages/ui/src/chip`](../../../packages/ui/src/chip)).
 A chip that states something is squared; one the person picked and can remove is a pill with an X.
 A chip that toggles, and a picked chip, is a control: it takes the grey fill with no edge ([§ Three looks](#three-looks)), and on the phone it is `controlSmall` 32 tall, where a chip that only states something stays `chip` 26 (#8315).
 The chapter's colour marks a chip that is on.
-`EventDot` is the dot in an event type's colour.
 A row shows the first one or two of a set, such as a member's roles, and then a count.
 
 ### DayList
@@ -499,7 +498,7 @@ Under the card: on your Profile, `Figures` ([`packages/ui/src/figures`](../../..
 Something officers set up, on a card in its own color: `Plate` in [`packages/ui/src/plate`](../../../packages/ui/src/plate), drawn from one look on web and the phone ([#9150](https://github.com/frapplive/Frapp/issues/9150); Paul, 2026-12-27). It is an event's ticket without the line to tear along: a bright end with the name, over what is set about it on the same color in the dark, a `PlateRow` each. Chapter profile is one, and a council's; so is a role, the join link while it is on, and a semester being ended.
 
 - It takes any color, a chapter's or a role's, and keeps to it as nearly as words on it can be read (`plateOf` in `@repo/theme/paper`). What has no color of its own is `UNCOLORED`.
-- What can be changed is changed where it stands: a name is typed over on its line (`SavedOnPlate`), a color is picked beside its pill, and a switch or a pick stands at its row's end. A `Picker`, a `Switch` and a `LockedValue` take the plate's ink by themselves (`frapp/ui/on-plate.ts` on both apps), so a screen puts them on it as they are.
+- What can be changed is changed where it stands: a name is typed over on its line (`SavedOnPlate`), a color is picked beside its pill, and a switch or a pick stands at its row's end. A `Picker`, a `Switch` and a `LockedValue` take the plate's ink by themselves (`packages/ui/src/stands-on`), so a screen puts them on it as they are.
 - For whoever can't change it, each value is a fact with its lock, and the name loses its line.
 - One plate leads a page, and the rest of the page is rows. A page of settings with no one thing to it has none. Log hours is one too, in service's color, typed and picked where it stands.
 - `PlateTile` is something set into it: an address to copy, cut short where it is long, with how long it works under it, or a photo to add.
@@ -715,12 +714,12 @@ An emailed code typed one box a digit (`apps/web/frapp/ui/code-boxes.tsx`, `apps
 - One setting that is on or off, and saves the moment it is pressed: no Save beside it.
 - On wears the chapter's colour, since a switch that is on is a thing that is on; off is a quiet track.
 - It has no words of its own: the row it sits in names it, and `label` says the same to a screen reader.
-- On the phone it is the system's own switch in the same colours, first needed by a channel's details at the top of Members (#7038).
+- On the phone it is the system's own switch in the same colours, read from one look ([`packages/ui/src/switch`](../../../packages/ui/src/switch)), first needed by a channel's details at the top of Members (#7038).
 - A viewer who can't change it sees `locked` instead: "On" or "Off" as a `LockedValue`, never a greyed switch. `disabled` is only offline or a save on its way.
 
 ### Locked
 
-`LockMark`, `ViewOnly` and `LockedValue` (`frapp/ui/locked.tsx` on both apps): what the viewer can't change, drawn as a fact (Paul, 2026-12-14).
+`LockMark`, `ViewOnly` and `LockedValue` ([`packages/ui/src/locked`](../../../packages/ui/src/locked)): what the viewer can't change, drawn as a fact (Paul, 2026-12-14).
 
 - `LockMark` is the lock alone, a status-size button whose word (`HoverWord`: hover and focus on web, a tap on the phone) says why. Its default word is "Locked for your role" (a hover word: § HoverWord).
 - `LockedValue` is a value in words with the lock after it, in a row's trailing place or a field's place. `Switch`, `SavedField` and `SavedNumberRow` draw it through their `locked` prop (a string is the reason); a picker draws it with the picked option's label, or "Not set".

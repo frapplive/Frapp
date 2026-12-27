@@ -6,8 +6,8 @@ import {
   type CouncilEventStanding,
 } from "@repo/hooks/council-events";
 import { color, size, space, text } from "@repo/theme/phone";
-import { ProgressBar } from "../ui/progress";
-import { StatusSymbol } from "../ui/status-symbol";
+import { ProgressBar } from "@repo/ui/phone/progress";
+import { StatusSymbol } from "@repo/ui/phone/word-mark";
 
 /** When and where a council event is, under its name. */
 export function EventHead({
@@ -32,16 +32,19 @@ export function EventHead({
 export function Headline({
   words,
   share = null,
-  fill,
+  late,
 }: {
   words: string;
   share?: number | null;
-  fill?: string;
+  /** Short of what was asked, with the event near. */
+  late?: boolean;
 }) {
   return (
     <View style={styles.headline}>
       <Text style={styles.figure}>{words}</Text>
-      {share === null ? null : <ProgressBar share={share} fill={fill} />}
+      {share === null ? null : (
+        <ProgressBar share={share} tone={late ? "late" : undefined} />
+      )}
     </View>
   );
 }

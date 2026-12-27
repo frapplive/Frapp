@@ -20,7 +20,7 @@ import { useLeaveGuard } from "@repo/hooks/unsaved-guard";
 import { CONTROL_WORDS, UNSAVED_CHANGES_WORDS } from "@repo/validation";
 import { Button, type ButtonProps } from "./button";
 import { cn } from "./cn";
-import { FloatsOverDialog, useLayerHost } from "./layer-host";
+import { FloatsOverDialog, useLayerHost } from "@repo/ui/web/layer";
 
 /** The dimmed, softly blurred window under a dialog. */
 export const SCRIM_CLASS =

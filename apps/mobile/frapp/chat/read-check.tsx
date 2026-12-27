@@ -4,8 +4,8 @@ import {
   type ConversationReadStatus,
 } from "@repo/chat-core/channel-preview";
 import { color } from "@repo/theme/phone";
-import { useAccent } from "../ui/provider";
-import { Symbol } from "../ui/symbol";
+import { useAccent } from "@repo/ui/phone/around";
+import { Symbol } from "@repo/ui/phone/symbol";
 
 /**
  * Whether your last direct message was read (#5519, R6DMs), on a row of

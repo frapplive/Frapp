@@ -10,37 +10,37 @@ import type {
 import { useRushNewest } from "@repo/hooks/rush-prospect-pane";
 import { History } from "@repo/ui/web/history";
 import { cn } from "../ui/cn";
-import { FOCUS_CLASS } from "../ui/focus";
+import { FOCUS_CLASS } from "@repo/ui/web/focus";
 import { PAPER_CLASS } from "../ui/paper";
-import { pressAttributes } from "../ui/press-name";
+import { pressAttributes } from "@repo/ui/web/press-name";
 import { LinkButton } from "../ui/section-header";
-import { S, type SymbolIcon } from "../ui/symbol";
+import { Symbol, type SymbolName } from "@repo/ui/web/symbol";
 import { BidVoteNamesPopover } from "./bid-vote-names";
 
-export const KIND_SYMBOLS: Record<RushContactKind, SymbolIcon> = {
-  text: S.thread,
-  call: S.phone,
-  in_person: S.people,
-  social_dm: S.mention,
-  email: S.email,
-  event: S.remindAt,
+export const KIND_SYMBOLS: Record<RushContactKind, SymbolName> = {
+  text: "thread",
+  call: "phone",
+  in_person: "people",
+  social_dm: "mention",
+  email: "email",
+  event: "remindAt",
 };
 
-const BID_SYMBOLS: Record<RushBidEvent, SymbolIcon> = {
-  given: S.recruitment,
-  joined: S.done,
-  saidNo: S.close,
-  invited: S.invite,
-  voted: S.thumbsUp,
-  votedAgainst: S.thumbsDown,
+const BID_SYMBOLS: Record<RushBidEvent, SymbolName> = {
+  given: "recruitment",
+  joined: "done",
+  saidNo: "close",
+  invited: "invite",
+  voted: "thumbsUp",
+  votedAgainst: "thumbsDown",
 };
 
-const symbolOf = (mark: RushHistoryMark): SymbolIcon => {
+const symbolOf = (mark: RushHistoryMark): SymbolName => {
   switch (mark.kind) {
     case "signedUp":
-      return S.qrCode;
+      return "qrCode";
     case "added":
-      return S.invite;
+      return "invite";
     case "contact":
       return KIND_SYMBOLS[mark.contact];
     default:
@@ -63,20 +63,27 @@ export function ProspectHistory({
     <>
       <History
         items={shown.items.map(({ id, mark, title, line, vote }) => {
-          const Mark = symbolOf(mark);
           return {
             id,
-            symbol: <Mark aria-hidden="true" className={QUIET_CLASS} />,
+            symbol: <Symbol name={symbolOf(mark)} className={QUIET_CLASS} />,
             title,
             line,
             end:
               vote && (vote.locked || vote.opensNames) ? (
                 <span className="fr:flex fr:gap-1.5">
                   {vote.locked ? (
-                    <S.lock aria-hidden="true" className={END_CLASS} />
+                    <Symbol
+                      name="lock"
+                      size="small"
+                      className="fr:text-text-muted"
+                    />
                   ) : null}
                   {vote.opensNames ? (
-                    <S.people aria-hidden="true" className={END_CLASS} />
+                    <Symbol
+                      name="people"
+                      size="small"
+                      className="fr:text-text-muted"
+                    />
                   ) : null}
                 </span>
               ) : null,
@@ -120,4 +127,3 @@ export function ProspectHistory({
 }
 
 const QUIET_CLASS = "fr:size-icon fr:text-text-muted";
-const END_CLASS = "fr:size-icon-small fr:text-text-muted";

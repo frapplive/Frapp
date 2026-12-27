@@ -207,7 +207,7 @@ import { RUSH_CONTACT_KIND_PAST, TOAST_UNDO_WORD } from "@repo/validation";
 import { ProspectScreen } from "@/frapp/recruitment/prospect-screen";
 import { FrappUi } from "@/frapp/ui/provider";
 import { Sheet } from "@/frapp/ui/sheet";
-import { Symbol } from "@/frapp/ui/symbol";
+import { Symbol } from "@repo/ui/phone/symbol";
 import { pressByLabel } from "@/test/press-by-label";
 import { screenText } from "@/test/screen-text";
 

@@ -2,7 +2,6 @@
 
 import type { WaitingOnYou } from "@repo/hooks/calendar-task-view";
 import { useTaskRowMenu } from "../tasks/task-menu";
-import { S } from "../ui/symbol";
 import { PressedTask, TaskFace } from "../ui/task-card";
 import { useTaskPanel, useTaskPanelHref } from "./calendar-panel";
 
@@ -21,7 +20,7 @@ export function WaitingCard({
       track="Waiting on you"
       title={title}
       line={line}
-      icon={S.task}
+      icon={"task"}
       lead={from ? <TaskFace userId={from} /> : undefined}
       href={useTaskPanelHref()(taskId)}
       current={taskId === useTaskPanel()}

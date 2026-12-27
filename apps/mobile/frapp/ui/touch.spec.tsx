@@ -16,14 +16,14 @@ import { CONTROL_WORDS } from "@repo/validation";
 import { Gallery } from "@/frapp/gallery/gallery";
 import { size } from "@repo/theme/phone";
 import { Button, IconButton } from "@/frapp/ui/button";
-import { Chip } from "@/frapp/ui/chip";
+import { Chip } from "@repo/ui/phone/chip";
 import { SearchField } from "@/frapp/ui/field";
 import { Header } from "@/frapp/ui/header";
 import { PickerPill } from "@/frapp/ui/picker";
 import { FrappUi } from "@/frapp/ui/provider";
 import { LinkButton, SectionHeader } from "@/frapp/ui/section-header";
 import { Choice } from "@/frapp/ui/segments";
-import { touchReach } from "@/frapp/ui/touch";
+import { touchReach } from "@repo/ui/phone/touch";
 import { flatStyle } from "@/test/flat-style";
 
 /**
@@ -62,6 +62,10 @@ const frame = (box: Record<string, unknown>) =>
   num(box.paddingTop ?? box.paddingVertical ?? box.padding) +
   num(box.paddingBottom ?? box.paddingVertical ?? box.padding);
 
+/** A drawing's side: a symbol's is in its style, a scene's is a prop. */
+const drawingSide = (node: Node, side: "width" | "height") =>
+  num(style(node)[side] ?? node.props[side]) || null;
+
 /**
  * How tall a node is drawn, read from its rendered style the way the layout
  * would settle it, or `null` when the style doesn't say:
@@ -74,7 +78,7 @@ const frame = (box: Record<string, unknown>) =>
  *    padding and edge, and never under its `minHeight`.
  */
 function drawnHeight(node: Node): number | null {
-  if (isHost(node, "Svg")) return num(node.props.height) || null;
+  if (isHost(node, "Svg")) return drawingSide(node, "height");
   const own = style(node);
   if (isHost(node, "Text")) {
     return typeof own.lineHeight === "number" ? own.lineHeight : null;
@@ -138,7 +142,7 @@ function drawnWidth(node: Node): number | null {
   if (typeof own.minWidth === "number") return own.minWidth;
   const inside = hostChildren(node);
   if (inside.length === 1 && isHost(inside[0], "Svg")) {
-    return num(inside[0].props.width) || null;
+    return drawingSide(inside[0], "width");
   }
   return null;
 }

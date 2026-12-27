@@ -24,7 +24,7 @@ import {
 } from "../ui/dictation";
 import { DropFoot, dropParts } from "../ui/drop-foot";
 import { DropWords } from "../ui/drop-words";
-import { holdHoverWord, useHoverWord } from "../ui/hover-word";
+import { holdHoverWord, useHoverWord } from "@repo/ui/phone/hover-word";
 import { SendButton } from "../ui/send-button";
 import {
   AskAttachedChips,

@@ -176,7 +176,7 @@ describe("Chapter › Reports and data", () => {
     ).toBeNull();
     const lock = screen
       .getAllByRole("button", { name: "Locked for your role" })
-      .find((mark) => mark.hasAttribute("data-locked"))!;
+      .find((mark) => mark.querySelector("[data-symbol=lock]"))!;
     expect(lock).toBeDefined();
     expect(lock.parentElement).toHaveTextContent(/^(On|Off)$/);
     expect(screen.queryByText(/Your role can't/)).toBeNull();

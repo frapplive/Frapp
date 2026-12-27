@@ -20,7 +20,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { gesture } from "@repo/theme/tokens";
 import { closeLabel, MESSAGE_WORDS, PHOTO_LOAD_FAILED } from "@repo/validation";
 import type { Size } from "@/lib/chat/image-zoom";
-import { pressHaptic } from "@/lib/haptics";
+import { pressHaptic } from "@repo/ui/phone/haptics";
 import { PhotoImage, type PhotoSource } from "@/lib/photo-image";
 import {
   color,
@@ -36,9 +36,9 @@ import { MainButton } from "./bar-main";
 import { Round } from "./bar-middle";
 import { BAR_EDGE } from "./bar-move";
 import { EdgeBlur, Glass } from "./glass";
-import { Layer } from "./layer";
+import { Layer } from "@repo/ui/phone/layer";
 import { Menu, type MenuEntry, type MenuPoint } from "./menu";
-import type { SymbolName } from "./symbol";
+import type { SymbolName } from "@repo/ui/phone/symbol";
 import { TopName } from "./top-name";
 import { BACK_TOP, WayBackPlace } from "./way-back";
 import { ZoomPhoto, type PhotoDismiss } from "./zoom-photo";

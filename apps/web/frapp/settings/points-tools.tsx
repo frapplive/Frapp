@@ -45,8 +45,8 @@ import { Group, Row } from "../ui/row";
 import { ReasonDialog } from "../tasks/task-dialogs";
 import { Choice } from "../ui/segments";
 import { EmptyLine, ErrorCard, SkeletonRow } from "../ui/states";
-import { StatusSymbol } from "../ui/status-symbol";
-import { S } from "../ui/symbol";
+import { StatusSymbol } from "@repo/ui/web/word-mark";
+import { Symbol } from "@repo/ui/web/symbol";
 import { tellAs } from "../ui/toast";
 import { RowValue } from "./notifications-page";
 
@@ -64,12 +64,7 @@ import { RowValue } from "./notifications-page";
 const tell = tellAs("points-tools: line");
 
 function Opens() {
-  return (
-    <S.open
-      aria-hidden="true"
-      className="fr:size-icon-small fr:text-text-faint"
-    />
-  );
+  return <Symbol name="open" size="small" className="fr:text-text-faint" />;
 }
 
 function Line({ children }: { children: ReactNode }) {
@@ -156,7 +151,7 @@ export function PointsLedgerView() {
             )
           }
         >
-          <S.download aria-hidden="true" className="fr:size-icon-small" />
+          <Symbol name="download" size="small" />
           {POINTS_LEDGER_WORDS.exportCsv}
         </Button>
         {ledger.canAdjust && !chatOnly ? (
@@ -166,7 +161,7 @@ export function PointsLedgerView() {
             unmet={hold}
             onClick={() => setAdjusting(true)}
           >
-            <S.plus aria-hidden="true" className="fr:size-icon-small" />
+            <Symbol name="plus" size="small" />
             {POINTS_LEDGER_WORDS.adjust(words)}
           </Button>
         ) : null}
@@ -440,10 +435,7 @@ export function ServiceHistoryView() {
                         pending={history.opening}
                         onClick={() => void history.viewProof(entry.id)}
                       >
-                        <S.attachment
-                          aria-hidden="true"
-                          className="fr:size-icon-small"
-                        />
+                        <Symbol name="attachment" size="small" />
                         {SERVICE_HISTORY_WORDS.viewProof}
                       </Button>
                     ) : null}
@@ -530,7 +522,7 @@ export function ServiceReviewView() {
                 ? [
                     {
                       label: SERVICE_HISTORY_WORDS.viewProof,
-                      icon: <S.attachment />,
+                      icon: <Symbol name="attachment" />,
                       onSelect: () => void queue.viewProof(entry.id),
                     },
                     ...(queue.canDecide ? ["separator" as const] : []),
@@ -540,7 +532,7 @@ export function ServiceReviewView() {
                 ? [
                     {
                       label: SERVICE_REVIEW_WORDS.reject,
-                      icon: <S.close />,
+                      icon: <Symbol name="close" />,
                       danger: true,
                       onSelect: () => setRejecting(entry),
                     },

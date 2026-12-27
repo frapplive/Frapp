@@ -19,13 +19,13 @@ import {
 import { settingMark } from "@repo/hooks/settings-search";
 import { useNetwork } from "@/lib/providers/network-provider";
 import { ChapterMark } from "../shell/chapter-mark";
-import { FOCUS_ON_END_CLASS } from "../ui/focus";
-import { LockedValue } from "../ui/locked";
+import { FOCUS_ON_END_CLASS } from "@repo/ui/web/focus";
+import { LockedValue } from "@repo/ui/web/locked";
 import { PickerPill } from "../ui/picker";
 import { Plate, PlateRow } from "../ui/plate";
 import { Popover } from "../ui/popover";
 import { SectionHeader } from "../ui/section-header";
-import { S } from "../ui/symbol";
+import { Symbol } from "@repo/ui/web/symbol";
 import { tellAs } from "../ui/toast";
 import { SavedField, SavedOnPlate } from "./saved-field";
 
@@ -157,7 +157,7 @@ function MarkButton({
       />
       {settings.canManage || settings.canEditProfile ? (
         <span className="fr:absolute fr:-right-1.5 fr:-bottom-1.5 fr:grid fr:size-icon fr:place-items-center fr:rounded-full fr:bg-paper-print fr:text-paper-ink">
-          <S.edit aria-hidden="true" className="fr:size-icon-small" />
+          <Symbol name="edit" size="small" />
         </span>
       ) : null}
     </button>
@@ -230,9 +230,10 @@ function Swatch({
         style={{ backgroundColor: swatch.hex }}
       >
         {picked ? (
-          <S.check
-            aria-hidden="true"
-            className="fr:size-icon-small fr:text-text fr:mix-blend-difference"
+          <Symbol
+            name="check"
+            size="small"
+            className="fr:text-text fr:mix-blend-difference"
           />
         ) : null}
       </span>

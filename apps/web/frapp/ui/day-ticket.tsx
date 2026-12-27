@@ -5,11 +5,11 @@ import { Children, type ComponentProps, type ReactNode } from "react";
 import { DayTicket } from "@repo/ui/web/day-ticket";
 import { moreLabel } from "@repo/validation";
 import { cn } from "./cn";
-import { EmojiText } from "./emoji";
-import { FOCUS_CLASS } from "./focus";
+import { EmojiText } from "@repo/ui/web/emoji";
+import { FOCUS_CLASS } from "@repo/ui/web/focus";
 import { ContextMenu, type MenuEntry, MoreMenu } from "./menu";
 import { PAPER_CLASS } from "./paper";
-import { pressAttributes } from "./press-name";
+import { pressAttributes } from "@repo/ui/web/press-name";
 import { movedToRadio } from "./roving";
 import { type CardTake, TakePress } from "./task-card";
 

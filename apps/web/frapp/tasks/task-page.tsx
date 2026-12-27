@@ -55,8 +55,8 @@ import { Pane, PaneBody, usePaneWidth } from "../ui/pane";
 import { Group, Row } from "../ui/row";
 import { LinkButton, SectionHeader } from "../ui/section-header";
 import { EmptyLine, ErrorCard } from "../ui/states";
-import { StatusSymbol } from "../ui/status-symbol";
-import { S } from "../ui/symbol";
+import { StatusSymbol } from "@repo/ui/web/word-mark";
+import { Symbol } from "@repo/ui/web/symbol";
 import { BoxPress, TaskFace } from "../ui/task-card";
 import { actionFailure, useFailureToast } from "../ui/failure-toast";
 import { errorToast, toast } from "../ui/toast";
@@ -190,7 +190,7 @@ export function TaskPage({
                   label={TASK_PAGE_WORDS.fullPage}
                   onClick={() => go.open(taskFullPagePath(taskId))}
                 >
-                  <S.expandPane />
+                  <Symbol name="expandPane" />
                 </IconButton>
               ) : null}
               {lone ? (
@@ -401,7 +401,7 @@ function TaskOnTop({ page, tick }: { page: Ready; tick: PaperBox | null }) {
       box={openedTaskBox(page)}
       lead={
         task.groupId || !task.assigneeId ? (
-          <S.people aria-hidden="true" className="fr:size-icon" />
+          <Symbol name="people" size="regular" />
         ) : (
           <TaskFace userId={task.assigneeId} />
         )
@@ -502,7 +502,7 @@ function MyMoves({
             unmet={hold}
             onClick={() => void proof.reopen()}
           >
-            <S.retry aria-hidden="true" />
+            <Symbol name="retry" />
             {TASK_PAGE_WORDS.reopen}
           </Button>
         ) : null}
@@ -530,7 +530,7 @@ function NudgeMove({ task }: { task: TaskRowModel }) {
         unmet={hold.hold ?? (waits ? TASK_NUDGE_WORDS.already : null)}
         onClick={() => nudge(task)}
       >
-        <S.nudge aria-hidden="true" />
+        <Symbol name="nudge" />
         {waits ? TASK_NUDGE_WORDS.nudged : TASK_NUDGE_WORDS.nudge}
       </Button>
     </div>
@@ -675,10 +675,10 @@ function People({
 }
 
 const PERSON_ICONS: Record<TaskPersonMenuKey, ReactNode> = {
-  nudge: <S.nudge />,
-  sendBack: <S.undo />,
-  decline: <S.close />,
-  takeOff: <S.removeMember />,
+  nudge: <Symbol name="nudge" />,
+  sendBack: <Symbol name="undo" />,
+  decline: <Symbol name="close" />,
+  takeOff: <Symbol name="removeMember" />,
 };
 
 /** A person row's ⋯, by `taskPersonMenuEntries`; nothing when it is empty. */

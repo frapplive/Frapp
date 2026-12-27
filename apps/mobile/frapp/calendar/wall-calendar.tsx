@@ -21,18 +21,18 @@ import {
 import { paper } from "@repo/theme/paper";
 import { curve, motion, opacity, radius, size, space } from "@repo/theme/phone";
 import { Wall, WallDay, WallWeek } from "@repo/ui/phone/wall";
-import { selectionHaptic } from "@/lib/haptics";
+import { selectionHaptic } from "@repo/ui/phone/haptics";
 import {
   createSwipeClaim,
   SwipeClaimProvider,
   useGuardedBySwipe,
 } from "@/lib/swipe-claim";
-import { pressTag } from "../ui/press-name";
-import { useUi } from "../ui/provider";
+import { pressTag } from "@repo/ui/phone/press-name";
+import { useUi } from "@repo/ui/phone/around";
 
 const WEEKDAY_LETTERS = weekdayColumns().map(({ letter }) => letter);
 import { useScrollLock } from "../ui/screen";
-import { Symbol } from "../ui/symbol";
+import { Symbol } from "@repo/ui/phone/symbol";
 
 /** A day's height until one has been measured. */
 const DAY = space[12];

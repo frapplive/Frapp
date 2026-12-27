@@ -32,14 +32,14 @@ import { Button } from "../ui/button";
 import { cn } from "../ui/cn";
 import { Dialog } from "../ui/dialog";
 import { useElementWidth } from "../ui/element-width";
-import { FOCUS_CLASS } from "../ui/focus";
+import { FOCUS_CLASS } from "@repo/ui/web/focus";
 import { Pane, PaneBody } from "../ui/pane";
 import { PANE_TIGHT_WIDTH, PaneHeader } from "../ui/pane-header";
-import { pressAttributes } from "../ui/press-name";
+import { pressAttributes } from "@repo/ui/web/press-name";
 import { scrollWithin } from "../ui/scroll-within";
 import { SectionHeader } from "../ui/section-header";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonTicket } from "../ui/states";
-import { S } from "../ui/symbol";
+import { Symbol } from "@repo/ui/web/symbol";
 import { clearFailure, tellAs } from "../ui/toast";
 import { BidVoteList } from "./bid-vote-list";
 import { BidVoteActionButton, BidVoteStage } from "./bid-vote-stage";
@@ -179,7 +179,7 @@ function Vote({
                 {
                   label: headerAction.label,
                   track: `Bid vote: ${headerAction.key}`,
-                  icon: <S.vote aria-hidden="true" />,
+                  icon: <Symbol name="vote" />,
                   disabled: hold !== null || headerAction.disabled,
                   onSelect: () => ask(headerAction),
                 },

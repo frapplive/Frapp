@@ -34,7 +34,7 @@ export function emojiImageName(emoji: string): string {
 /**
  * Where an emoji's image is served: a path on the web app's origin. Web
  * reads it as it is; the phone has no origin and puts the web app's address
- * before it (`emojiImageUrl` in `apps/mobile/frapp/ui/emoji.tsx`).
+ * before it (`emojiImageUrl` in `packages/ui/src/emoji`).
  */
 export function emojiImagePath(emoji: string): string {
   return `/emoji/${NOTO_EMOJI_VERSION}/${emojiImageName(emoji)}.png`;

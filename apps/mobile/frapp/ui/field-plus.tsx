@@ -14,8 +14,8 @@ import {
 } from "react-native";
 import { color, composerAnatomy, radius } from "@repo/theme/phone";
 import type { MenuPoint } from "./menu";
-import { Symbol } from "./symbol";
-import { touchReach } from "./touch";
+import { Symbol } from "@repo/ui/phone/symbol";
+import { touchReach } from "@repo/ui/phone/touch";
 
 /**
  * Where a field's plus opens its menu: upward from the plus's top left

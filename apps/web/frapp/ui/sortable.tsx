@@ -14,10 +14,10 @@ import { settingMark } from "@repo/hooks/settings-search";
 import { useAddLine } from "@repo/hooks/use-add-line";
 import { moreLabel } from "@repo/validation";
 import { cn } from "./cn";
-import { FOCUS_CLASS, REACH_CLASS } from "./focus";
+import { FOCUS_CLASS, REACH_CLASS } from "@repo/ui/web/focus";
 import { ContextMenu, MoreMenu, type MenuEntry } from "./menu";
 import { useSortableList } from "./sortable-list";
-import { S } from "./symbol";
+import { Symbol } from "@repo/ui/web/symbol";
 
 /**
  * A list a person puts in order (cutover 3B9, #7283; R15Meetings' agenda):
@@ -207,7 +207,7 @@ export function Sortable({
                     REACH_CLASS,
                   )}
                 >
-                  <S.grip aria-hidden="true" className="fr:size-icon-small" />
+                  <Symbol name="grip" size="small" />
                 </button>
               ) : gripSpace ? (
                 <span
@@ -388,10 +388,7 @@ export function AddLine({
       <label htmlFor={id} className="fr:sr-only">
         {label}
       </label>
-      <S.plus
-        aria-hidden="true"
-        className="fr:size-icon-small fr:shrink-0 fr:text-text-muted"
-      />
+      <Symbol name="plus" size="small" className="fr:text-text-muted" />
       <input
         id={id}
         autoFocus={autoFocus}

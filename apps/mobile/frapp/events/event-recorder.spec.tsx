@@ -190,8 +190,8 @@ const connection = vi.hoisted(() => ({ offline: false }));
 vi.mock("@/lib/connection/use-connection", () => ({
   useConnection: () => ({ isOffline: connection.offline }),
 }));
-vi.mock("../ui/provider", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("../ui/provider")>();
+vi.mock("@repo/ui/phone/around", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@repo/ui/phone/around")>();
   return {
     ...actual,
     useUi: () => ({ ...actual.useUi(), screenReader: state.screenReader }),

@@ -6,10 +6,10 @@ import {
 } from "@repo/hooks";
 import { color, size } from "@repo/theme/phone";
 import { useOwnInset } from "../ui/edge";
-import { ViewOnly } from "../ui/locked";
+import { ViewOnly } from "@repo/ui/phone/locked";
 import { Group, RadioGroup, RadioRow, Row } from "../ui/row";
 import { ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
-import { Symbol } from "../ui/symbol";
+import { Symbol } from "@repo/ui/phone/symbol";
 
 /**
  * Chapter profile's own parts on the phone, shared by its screens: the

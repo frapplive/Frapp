@@ -3,7 +3,7 @@ import { COUNCIL_OFFICERS_WORDS as WORDS } from "@repo/validation";
 import { StyleSheet, View } from "react-native";
 import { useConnection } from "@/lib/connection/use-connection";
 import { size, space } from "@repo/theme/phone";
-import { ViewOnly } from "../ui/locked";
+import { ViewOnly } from "@repo/ui/phone/locked";
 import { MultiPicker } from "../ui/picker";
 import { Group, Row } from "../ui/row";
 import { SectionHeader } from "../ui/section-header";

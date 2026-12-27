@@ -56,13 +56,13 @@ import { usePrefetchPages } from "../shell/use-prefetch-pages";
 import { cn } from "../ui/cn";
 import { SCRIM_CLASS } from "../ui/dialog";
 import { SearchField } from "../ui/field";
-import { FOCUS_CLASS } from "../ui/focus";
+import { FOCUS_CLASS } from "@repo/ui/web/focus";
 import { IconButton } from "../ui/icon-button";
-import { LayerHost, useLayerHost } from "../ui/layer-host";
+import { LayerHost, useLayerHost } from "@repo/ui/web/layer";
 import { Group, Row } from "../ui/row";
 import { SectionHeader } from "../ui/section-header";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
-import { S } from "../ui/symbol";
+import { Symbol } from "@repo/ui/web/symbol";
 import { AccountPage } from "./account-page";
 import { AppearanceSettings } from "./appearance";
 import { ChapterProfilePage } from "./chapter-profile-page";
@@ -364,7 +364,7 @@ export function SettingsWindow(props: {
 
   const closeButton = (
     <IconButton label={SETTINGS_WINDOW_WORDS.close} onClick={close}>
-      <S.close aria-hidden="true" />
+      <Symbol name="close" />
     </IconButton>
   );
   const results = found ? (
@@ -482,7 +482,7 @@ export function SettingsWindow(props: {
                       word={CONTROL_WORDS.back}
                       onClick={backToList}
                     >
-                      <S.back aria-hidden="true" />
+                      <Symbol name="back" />
                     </IconButton>
                   ) : null}
                   <h1 className="fr:m-0 fr:min-w-0 fr:flex-1 fr:truncate fr:text-display fr:font-light fr:max-rail:whitespace-normal">
@@ -617,8 +617,7 @@ function PageList({
  * phone's lists lead theirs (2026-12-19; Outlook's and Discord's settings).
  */
 function PageSymbol({ page }: { page: Pick<SettingsPage, "symbol"> }) {
-  const Icon = S[page.symbol];
-  return <Icon aria-hidden="true" className="fr:size-icon fr:shrink-0" />;
+  return <Symbol name={page.symbol} size="regular" />;
 }
 
 /** A setting as a row that opens where it lives, led by its page's symbol. */
@@ -654,10 +653,7 @@ function SettingRow({
 }
 
 const OPENS = (
-  <S.open
-    aria-hidden="true"
-    className="fr:size-icon-small fr:text-text-faint"
-  />
+  <Symbol name="open" size="small" className="fr:text-text-faint" />
 );
 
 /** The open page, in its new look (every page is built since 3F10, #7452). */

@@ -43,7 +43,7 @@ import {
   pushAddressHref,
 } from "@/lib/address/address";
 import { useNetwork } from "@/lib/providers/network-provider";
-import { AboutMark } from "../ui/about-mark";
+import { AboutMark } from "@repo/ui/web/word-mark";
 import { Button } from "../ui/button";
 import { Dialog } from "../ui/dialog";
 import { EmptyPlace } from "../ui/empty-place";
@@ -52,7 +52,7 @@ import { Group, Row } from "../ui/row";
 import { LinkButton, SectionHeader } from "../ui/section-header";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { AddLine } from "../ui/sortable";
-import { Switch } from "../ui/switch";
+import { Switch } from "@repo/ui/web/switch";
 import { toast } from "../ui/toast";
 import { RowValue } from "./notifications-page";
 import {

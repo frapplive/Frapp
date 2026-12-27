@@ -20,12 +20,12 @@ import { CouncilNotice } from "../council/council-notice";
 import { useShellNav } from "../shell/use-shell-nav";
 import { color, radius, size, space, text } from "@repo/theme/phone";
 import { Header } from "../ui/header";
-import { useInFront } from "../ui/in-front";
-import { ProgressParts } from "../ui/progress";
+import { useInFront } from "@repo/ui/phone/in-front";
+import { ProgressSteps } from "@repo/ui/phone/progress";
 import { Group, Row } from "../ui/row";
 import { Screen } from "../ui/screen";
 import { ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
-import { Symbol } from "../ui/symbol";
+import { Symbol } from "@repo/ui/phone/symbol";
 import { useHideSetupEntry } from "../chapter/first-steps";
 
 /** The real screen each line's work is done on. */
@@ -67,7 +67,7 @@ export function SetupScreen() {
         {setup.list ? (
           <View style={styles.head}>
             <Text style={styles.progress}>{setup.list.progress}</Text>
-            <ProgressParts done={setup.list.done} total={setup.list.total} />
+            <ProgressSteps done={setup.list.done} total={setup.list.total} />
           </View>
         ) : null}
         {setup.list ? (

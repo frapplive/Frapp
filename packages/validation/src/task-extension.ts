@@ -124,7 +124,6 @@ export const TASK_EXTENSION_COPY = {
   send: "Send",
   /** The switch on a task's form. */
   fixedDeadline: "Fixed deadline",
-  fixedDeadlineHint: "No extensions.",
   /** In the action's place on a task with a fixed deadline. */
   fixedNoExtensions: "Fixed deadline · no extensions",
   /** What the assignee sees while their request waits. */

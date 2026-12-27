@@ -17,9 +17,9 @@ import {
 import { cn } from "../ui/cn";
 import { Face, FaceStack } from "../ui/face";
 import { useFailureToast } from "../ui/failure-toast";
-import { FOCUS_CLASS, REACH_CLASS } from "../ui/focus";
+import { FOCUS_CLASS, REACH_CLASS } from "@repo/ui/web/focus";
 import { InPlaceSoon, InPlaceText } from "../ui/in-place";
-import { pressAttributes } from "../ui/press-name";
+import { pressAttributes } from "@repo/ui/web/press-name";
 import { WhenInPlace, type EventHeadEditing } from "./event-head-edit";
 
 /**

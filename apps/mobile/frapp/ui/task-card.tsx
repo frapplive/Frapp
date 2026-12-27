@@ -6,12 +6,12 @@ import { moreLabel } from "@repo/validation";
 import { paper } from "@repo/theme/paper";
 import { color, opacity, radius, size, space } from "@repo/theme/phone";
 import { TaskCard } from "@repo/ui/phone/task-card";
-import { emojiText } from "./emoji";
+import { emojiText } from "@repo/ui/phone/emoji";
 import { Face } from "./face";
-import { useHoverWord } from "./hover-word";
+import { useHoverWord } from "@repo/ui/phone/hover-word";
 import { type MenuEntry, MoreMenu, useThingMenu } from "./menu";
-import { pressState, pressTag } from "./press-name";
-import { Symbol, type SymbolName } from "./symbol";
+import { pressState, pressTag } from "@repo/ui/phone/press-name";
+import { Symbol, type SymbolName } from "@repo/ui/phone/symbol";
 
 /** A row of a card's menu, told the card: what it opens is beside it. */
 export type CardAction = Omit<Exclude<MenuEntry, "separator">, "onSelect"> & {

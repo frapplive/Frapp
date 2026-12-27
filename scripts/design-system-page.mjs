@@ -54,7 +54,7 @@ const TOKENS_TS = "packages/theme/src/tokens.ts";
 const FRAPP_CSS = "packages/theme/src/frapp.css";
 const BRAND = "spec/ui/brand-identity.md";
 const COMPONENTS_DOC = "spec/ui/design-system/frapp-ui.md";
-const UI_DIRS = ["apps/web/frapp/ui", "apps/mobile/frapp/ui"];
+const UI_DIRS = ["packages/ui/src", "apps/web/frapp/ui", "apps/mobile/frapp/ui"];
 const TITLE = "Frapp design system";
 const NAME = "Frapp";
 
@@ -414,6 +414,8 @@ const LAYOUT_SIZES = new Set([
   "startWords",
   "startColumn",
 ]);
+/** How large a symbol is drawn. */
+const isSymbolSize = (key) => /^icon/.test(key);
 
 /** The glass keys that are colours, and the name `frapp.css` gives each. */
 const GLASS_COLOURS = {
@@ -654,7 +656,7 @@ function buildTokens({ tokens, comments, cssVars, uncommented }) {
     },
     // Sizes outgrew one family (the type shows at most 60 tokens in one), so
     // the window's, panes' and floating layers' widths are their own, and so
-    // are the phone's bar and the things cut from paper.
+    // are the phone's bar, the things cut from paper and a symbol's sizes.
     size: {
       tokens: family(
         "size",
@@ -663,8 +665,14 @@ function buildTokens({ tokens, comments, cssVars, uncommented }) {
         px,
         "size",
         (key) =>
-          !LAYOUT_SIZES.has(key) && !PHONE_SIZES.has(key) && !isPaperSize(key),
+          !LAYOUT_SIZES.has(key) &&
+          !PHONE_SIZES.has(key) &&
+          !isPaperSize(key) &&
+          !isSymbolSize(key),
       ),
+    },
+    symbol: {
+      tokens: family("size", "size", "--spacing", px, "size", isSymbolSize),
     },
     phone: {
       tokens: family("size", "size", "--spacing", px, "size", (key) =>
@@ -1009,7 +1017,7 @@ const pascal = (file) =>
     .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
     .join("");
 
-/** Component files by name, from the two `frapp/ui/` folders that exist. */
+/** Component files by name, from the shared folder and the two `frapp/ui/` ones that exist. */
 function readCode() {
   const byName = new Map();
   for (const dir of UI_DIRS) {

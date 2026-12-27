@@ -1,6 +1,6 @@
 import { StyleSheet, Text, View } from "react-native";
 import { color, space, text } from "@repo/theme/phone";
-import { emojiText } from "../ui/emoji";
+import { emojiText } from "@repo/ui/phone/emoji";
 
 /**
  * A member's own words on a card, behind a rule so they read as quoted: why

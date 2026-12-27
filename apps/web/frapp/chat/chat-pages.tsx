@@ -69,10 +69,10 @@ import { warmsAddress } from "../shell/warms-address";
 import { cn } from "../ui/cn";
 import { EmptyPlace, NothingFound } from "../ui/empty-place";
 import { ContextMenu } from "../ui/menu";
-import { EmojiText } from "../ui/emoji";
+import { EmojiText } from "@repo/ui/web/emoji";
 import { SearchField } from "../ui/field";
 import { Face } from "../ui/face";
-import { FOCUS_CLASS } from "../ui/focus";
+import { FOCUS_CLASS } from "@repo/ui/web/focus";
 import { IconButton } from "../ui/icon-button";
 import { Pane, PaneBody } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
@@ -82,7 +82,7 @@ import { EmptyLine, ErrorCard } from "../ui/states";
 import { ConversationFrame } from "./conversation-frame";
 import { Conversation } from "./conversation";
 import { useNewMessageDraftKept } from "@repo/hooks/use-new-message";
-import { S } from "../ui/symbol";
+import { Symbol } from "@repo/ui/web/symbol";
 import { MessagesListSkeleton } from "./messages-frame";
 import { NewMessagePane } from "./new-message-pane";
 import {
@@ -387,7 +387,7 @@ export function MessagesPage() {
               aria-pressed={writing}
               onClick={writing ? stopNew : startNew}
             >
-              <S.compose aria-hidden="true" />
+              <Symbol name="compose" />
             </IconButton>
           }
         />

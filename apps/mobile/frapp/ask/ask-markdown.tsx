@@ -25,7 +25,7 @@ import { remarkDepthCap, skipsMarkdownParse } from "@repo/chat-core/markdown";
 import type { AskCitation, AskEntity, AskLink } from "@repo/validation";
 import { WORD_COMPONENTS } from "../chat/message-body";
 import { color, font, space, text } from "@repo/theme/phone";
-import { useAccent } from "../ui/provider";
+import { useAccent } from "@repo/ui/phone/around";
 import { AskLinkPill } from "./ask-link";
 
 /**

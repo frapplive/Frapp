@@ -13,8 +13,8 @@ import {
   useFailureToast,
   type ActionFailure,
 } from "../ui/failure-toast";
-import { FOCUS_CLASS } from "../ui/focus";
-import { S } from "../ui/symbol";
+import { FOCUS_CLASS } from "@repo/ui/web/focus";
+import { Symbol } from "@repo/ui/web/symbol";
 
 /**
  * Meet Frapp Intelligence in the new app (R15Ask, "The first time"): the one
@@ -105,9 +105,10 @@ function MeetDialog({
               key={point.key}
               className="fr:flex fr:items-start fr:gap-2.5 fr:text-label fr:text-text"
             >
-              <S.check
-                aria-hidden="true"
-                className="fr:mt-0.5 fr:size-icon-small fr:shrink-0 fr:text-accent-text"
+              <Symbol
+                name="check"
+                size="small"
+                className="fr:mt-0.5 fr:text-accent-text"
               />
               {point.text}
             </li>

@@ -29,8 +29,8 @@ import {
   SkeletonHeading,
   SkeletonRow,
 } from "../ui/states";
-import { StatusSymbol } from "../ui/status-symbol";
-import { S } from "../ui/symbol";
+import { StatusSymbol } from "@repo/ui/web/word-mark";
+import { Symbol } from "@repo/ui/web/symbol";
 import { errorToast, tellAs } from "../ui/toast";
 
 /**
@@ -186,7 +186,7 @@ export function InvitedList({
                         entries={[
                           {
                             label: JOIN_REQUEST_WORDS.dismiss,
-                            icon: <S.close />,
+                            icon: <Symbol name="close" />,
                             onSelect: () => asks.dismiss(row),
                           },
                         ]}
@@ -230,7 +230,7 @@ export function InvitedList({
 }
 
 const ICONS = {
-  link: <S.link />,
-  again: <S.email />,
-  revoke: <S.delete />,
+  link: <Symbol name="link" />,
+  again: <Symbol name="email" />,
+  revoke: <Symbol name="delete" />,
 };

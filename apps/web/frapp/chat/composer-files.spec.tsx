@@ -38,7 +38,7 @@ import {
 import { Composer } from "./composer";
 import type { ComposerCreate } from "./composer-plus";
 import { resetStagedFilesForTests } from "./staged-files";
-import { REACH_CLASS } from "../ui/focus";
+import { REACH_CLASS } from "@repo/ui/web/focus";
 import { emojiSources, notoPath } from "@/tests/emoji";
 
 /**

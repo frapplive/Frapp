@@ -15,7 +15,7 @@ import { AudioRow } from "../ui/audio-row";
 import type { BarAsks } from "../ui/bar-asks";
 import { Button } from "../ui/button";
 import { LinkButton } from "../ui/section-header";
-import { useUi } from "../ui/provider";
+import { useUi } from "@repo/ui/phone/around";
 import {
   actionToastMillis,
   dismissToast,

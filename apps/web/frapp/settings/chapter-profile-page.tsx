@@ -33,7 +33,7 @@ import { PlateRow } from "../ui/plate";
 import { Group, Row } from "../ui/row";
 import { LinkButton, SectionHeader } from "../ui/section-header";
 import { ErrorCard, Skeleton, SkeletonTicket } from "../ui/states";
-import { S } from "../ui/symbol";
+import { Symbol } from "@repo/ui/web/symbol";
 import {
   IdentityView,
   TypeView,
@@ -236,7 +236,7 @@ function Subpage({
           onClick={onBack}
           className="fr:inline-flex fr:items-center"
         >
-          <S.back aria-hidden="true" className="fr:size-icon-small" />
+          <Symbol name="back" size="small" />
           {backTo}
         </LinkButton>
       </div>

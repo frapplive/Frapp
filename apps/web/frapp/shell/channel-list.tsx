@@ -59,14 +59,14 @@ import {
 } from "@repo/validation";
 import { useKeepHomeHeights } from "@/lib/shell-cache/use-kept-copy";
 import { cn } from "../ui/cn";
-import { EmojiText } from "../ui/emoji";
-import { FOCUS_CLASS, FOCUS_INSIDE_CLASS } from "../ui/focus";
+import { EmojiText } from "@repo/ui/web/emoji";
+import { FOCUS_CLASS, FOCUS_INSIDE_CLASS } from "@repo/ui/web/focus";
 import { IconButton } from "../ui/icon-button";
 import { ContextMenu, Menu, type MenuEntry } from "../ui/menu";
 import { scrollWithin } from "../ui/scroll-within";
 import { LinkButton } from "../ui/section-header";
 import { EmptyLine, ErrorCard } from "../ui/states";
-import { S } from "../ui/symbol";
+import { Symbol } from "@repo/ui/web/symbol";
 import { errorToast } from "../ui/toast";
 import { useChannelRowMenus } from "./channel-menu";
 import {
@@ -104,9 +104,9 @@ const SAVE_FAILED = {
 /** Each filter entry's glyph (the entries are `channelListFilterMenu`'s). */
 const FILTER_ICON: Record<ChannelListFilterKind, ReactNode> = {
   unread_only: <UnreadDot />,
-  hide_muted: <S.channel aria-hidden="true" />,
-  fold_all: <S.open aria-hidden="true" />,
-  unfold_all: <S.expand aria-hidden="true" />,
+  hide_muted: <Symbol name="channel" />,
+  fold_all: <Symbol name="open" />,
+  unfold_all: <Symbol name="expand" />,
 };
 
 /** A channel, as far as the list reads it. */
@@ -326,7 +326,7 @@ export function ChannelList({
           label={CHAPTER_CHANNELS_WORDS.newChannel}
           onClick={menus.newChannel}
         >
-          <S.plus aria-hidden="true" />
+          <Symbol name="plus" />
         </IconButton>
       ) : null}
       <Menu
@@ -338,7 +338,7 @@ export function ChannelList({
             label={filtersOn ? FILTER_CHANNELS_ON_LABEL : FILTER_CHANNELS_LABEL}
             tone={filtersOn ? "on" : "plain"}
           >
-            <S.filter aria-hidden="true" />
+            <Symbol name="filter" />
           </IconButton>
         }
       />
@@ -471,10 +471,10 @@ export function ChannelList({
                 FOCUS_INSIDE_CLASS,
               )}
             >
-              <S.channel
-                aria-hidden="true"
+              <Symbol
+                name="channel"
+                size="small"
                 className={cn(
-                  "fr:size-icon-small fr:shrink-0",
                   current ? "fr:text-accent-text" : "fr:text-text-faint",
                   drag.grips(index) && RAIL_LEAD_UNDER_GRIP_CLASS,
                 )}
@@ -610,7 +610,7 @@ function UnreadPill({
   side: "above" | "below";
   onPress: () => void;
 }) {
-  const Arrow = side === "above" ? S.arrowUp : S.arrowDown;
+  const arrow = side === "above" ? "arrowUp" : "arrowDown";
   return (
     <button
       type="button"
@@ -621,7 +621,7 @@ function UnreadPill({
         FOCUS_CLASS,
       )}
     >
-      <Arrow aria-hidden="true" className="fr:size-icon-small" />
+      <Symbol name={arrow} size="small" />
       {UNREAD_JUMP_WORDS[side]}
     </button>
   );

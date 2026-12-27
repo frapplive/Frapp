@@ -81,25 +81,25 @@ import type { PostFindTime } from "@repo/hooks/use-find-time-form";
 import { FindTimePane } from "../chat/find-time-pane";
 import { usePaidWriteHold } from "../chat/chapter-modules";
 import { Button } from "../ui/button";
-import { Chip } from "../ui/chip";
+import { Chip } from "@repo/ui/web/chip";
 import { cn } from "../ui/cn";
 import { TextArea, TextField } from "../ui/field";
-import { goThenKeepFocus } from "../ui/focus";
+import { goThenKeepFocus } from "@repo/ui/web/focus";
 import { NumberField } from "../ui/number-field";
 import { FormPane, PropertyRow, useFocusFirst } from "../ui/form-pane";
 import { Pane, PaneBody } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
 import { PAPER_PART_CLASS } from "../ui/paper";
 import { PaperField } from "../ui/paper-field";
-import { pressAttributes } from "../ui/press-name";
+import { pressAttributes } from "@repo/ui/web/press-name";
 import { LinkButton } from "../ui/section-header";
 import { ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
-import { Switch } from "../ui/switch";
+import { Switch } from "@repo/ui/web/switch";
 import { toast } from "../ui/toast";
 import { useUnsavedGuard } from "../ui/unsaved-guard";
 import { usePointWords } from "@repo/hooks/use-point-words";
 import { formProblemText } from "@repo/chat-core/points-input";
-import { S } from "../ui/symbol";
+import { Symbol } from "@repo/ui/web/symbol";
 
 /** Where a new event's card goes, when New event opens from a conversation. */
 export type EventFormChat = {
@@ -606,6 +606,7 @@ function EventFormFrame({
           <>
             {listed.everyone ? (
               <Chip
+                label={EVENT_FORM_LABELS.everyone(null)}
                 count={reach.everyone}
                 onRemove={() =>
                   update(withEventFormWhoRemoved(draft, "everyone"))
@@ -613,9 +614,7 @@ function EventFormFrame({
                 removeLabel={EVENT_FORM_LABELS.removeWho(
                   EVENT_FORM_LABELS.everyone(null),
                 )}
-              >
-                {EVENT_FORM_LABELS.everyone(null)}
-              </Chip>
+              />
             ) : (
               <LinkButton
                 size="meta"
@@ -634,15 +633,14 @@ function EventFormFrame({
                 chip.kind === "role" ? reach.countOf(chip.id) : null;
               return (
                 <Chip
+                  label={name}
                   key={`${chip.kind}:${chip.id}`}
                   count={count}
                   onRemove={() =>
                     update(withEventFormWhoRemoved(draft, chip.kind, chip.id))
                   }
                   removeLabel={EVENT_FORM_LABELS.removeWho(name)}
-                >
-                  {name}
-                </Chip>
+                />
               );
             })}
             <WhoFinder
@@ -666,14 +664,13 @@ function EventFormFrame({
         <PropertyRow folds label={EVENT_FORM_LABELS.notInvited}>
           {notInvited.map(({ id, count }) => (
             <Chip
+              label={who.nameOf("role", id)}
               key={id}
               track="event-form: invite"
               count={count}
               offer={EVENT_FORM_LABELS.invite}
               onPress={() => update(withEventFormInvited(draft, id))}
-            >
-              {who.nameOf("role", id)}
-            </Chip>
+            />
           ))}
         </PropertyRow>
       ) : null}
@@ -779,7 +776,12 @@ function RequiredControl({
           entries={entries.map((entry) => ({
             label: nameOf(entry.kind, entry.id),
             track: "event-form: name of",
-            icon: entry.kind === "person" ? <S.profile /> : <S.people />,
+            icon:
+              entry.kind === "person" ? (
+                <Symbol name="profile" />
+              ) : (
+                <Symbol name="people" />
+              ),
             checked: entry.required,
             onSelect: () =>
               update(withEventFormEntryRequired(draft, entry, !entry.required)),
@@ -879,7 +881,7 @@ function CheckInRows({
                 })
               }
             >
-              <S.close aria-hidden="true" />
+              <Symbol name="close" />
             </IconButton>
           </div>
         ))}
@@ -889,7 +891,7 @@ function CheckInRows({
             update({ ...draft, zone: [...draft.zone, { lat: "", lng: "" }] })
           }
         >
-          <S.plus aria-hidden="true" className="fr:size-icon" />
+          <Symbol name="plus" size="regular" />
           {EVENT_FORM_LABELS.addZonePoint}
         </LinkButton>
       </div>

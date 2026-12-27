@@ -41,6 +41,7 @@ import {
 } from "@repo/ui/phone/task-card";
 import { Ticket } from "@repo/ui/phone/ticket";
 import { Wall, WallDay, WallWeek } from "@repo/ui/phone/wall";
+import { chipStates } from "@repo/ui/states/chip";
 import { classCardStates } from "@repo/ui/states/class-card";
 import { codeCardStates } from "@repo/ui/states/code-card";
 import { codeStageStates } from "@repo/ui/states/code-stage";
@@ -79,7 +80,7 @@ import { AnswerPills } from "../ui/answer-pills";
 import { BulletBox } from "../ui/bullet-box";
 import { AtInset } from "../ui/edge";
 import { Button, IconButton } from "../ui/button";
-import { Chip, EventDot } from "../ui/chip";
+import { Chip } from "@repo/ui/phone/chip";
 import { DateField, TimeField } from "../ui/date-field";
 import { Dialog } from "../ui/dialog";
 import { Face } from "../ui/face";
@@ -100,7 +101,7 @@ import {
   PlateTile,
   SmallPlate,
 } from "../ui/plate";
-import { ProgressBar } from "../ui/progress";
+import { ProgressBar } from "@repo/ui/phone/progress";
 import { Group, RadioGroup, RadioPicture, RadioRow, Row } from "../ui/row";
 import { LinkButton, SectionHeader } from "../ui/section-header";
 import { Choice } from "../ui/segments";
@@ -113,10 +114,11 @@ import {
   SkeletonLine,
   SkeletonRow,
 } from "../ui/states";
-import { Switch } from "../ui/switch";
-import { LockedValue, ViewOnly } from "../ui/locked";
-import { StatusSymbol } from "../ui/status-symbol";
-import { Symbol } from "../ui/symbol";
+import { Switch } from "@repo/ui/phone/switch";
+import { LockedValue, ViewOnly } from "@repo/ui/phone/locked";
+import { wordMarkStates } from "@repo/ui/states/word-mark";
+import { StatusSymbol, WordMark } from "@repo/ui/phone/word-mark";
+import { Symbol } from "@repo/ui/phone/symbol";
 import { toast } from "../ui/toast";
 import { DraftRestored, useUnsavedGuard } from "../ui/unsaved-guard";
 import { ViewSections } from "../ui/view-word";
@@ -274,7 +276,7 @@ function Plates() {
 }
 
 /** Samples of how far along something is. */
-const PROGRESS = { some: 0.6, then: { share: 0.2, fill: color.warn } };
+const PROGRESS = { some: 0.6, then: { share: 0.2, tone: "late" } } as const;
 
 /** Glass, buttons, symbols, faces and chips. */
 export function Controls({
@@ -458,6 +460,12 @@ export function Controls({
           />
           <StatusSymbol status="absent" word="Not approved" />
         </Line>
+        <Note>Facts and locks</Note>
+        <Line>
+          {Object.entries(wordMarkStates).map(([state, { is }]) => (
+            <WordMark key={state} is={is} />
+          ))}
+        </Line>
       </Section>
 
       <Section title="Faces">
@@ -513,11 +521,9 @@ export function Controls({
 
       <Section title="Chips">
         <Line>
-          <Chip label="Required" />
-          <Chip label="Chapter meeting" lead={<EventDot type="amber" />} />
-          <Chip label="Recruitment Committee" lead={<EventDot type="pink" />} />
-          <Chip label="Picked" tone="on" />
-          <Chip label="Happening now" tone="ok" />
+          {Object.entries(chipStates).map(([state, { props }]) => (
+            <Chip key={state} {...props} />
+          ))}
         </Line>
         <Note>A chip that turns on and off</Note>
         <Line>

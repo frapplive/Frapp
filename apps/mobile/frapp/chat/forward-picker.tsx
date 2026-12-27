@@ -9,13 +9,13 @@ import {
 } from "@repo/hooks/forward-destinations";
 import { useForwardDestinations } from "@repo/hooks/use-forward-destinations";
 import { useMemberDisplayNames } from "@repo/hooks/use-members";
-import { selectionHaptic } from "@/lib/haptics";
+import { selectionHaptic } from "@repo/ui/phone/haptics";
 import { color, scrollbar, size, space, text } from "@repo/theme/phone";
-import { emojiText } from "../ui/emoji";
+import { emojiText } from "@repo/ui/phone/emoji";
 import { Face } from "../ui/face";
 import { Sheet, SheetSearch } from "../ui/sheet";
 import { EmptyLine, ErrorCard } from "../ui/states";
-import { Symbol } from "../ui/symbol";
+import { Symbol } from "@repo/ui/phone/symbol";
 
 /**
  * Forward to, on the phone (#7028; web's `forward-picker.tsx`, #6524;

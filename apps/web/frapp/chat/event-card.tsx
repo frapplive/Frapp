@@ -7,11 +7,10 @@ import { useChatEventCard } from "@repo/hooks/use-chat-event-card";
 import { Ticket } from "@repo/ui/web/ticket";
 import { eventWebHref } from "@repo/validation";
 import { cn } from "../ui/cn";
-import { FOCUS_CLASS } from "../ui/focus";
+import { FOCUS_CLASS } from "@repo/ui/web/focus";
 import { PAPER_CLASS } from "../ui/paper";
-import { pressAttributes } from "../ui/press-name";
-import { S } from "../ui/symbol";
-
+import { pressAttributes } from "@repo/ui/web/press-name";
+import { Symbol } from "@repo/ui/web/symbol";
 /**
  * An event as its ticket, read as it is now (`useChatEventCard`, which the
  * phone shares): posted in a conversation, or just made by Frapp
@@ -23,12 +22,9 @@ export function PostedEvent({ payload }: { payload: EventPayload }) {
   const drawn = (
     <Ticket
       {...ticket}
-      details={askDrawnDetails(details, (name) => {
-        const Icon = S[name];
-        return (
-          <Icon aria-hidden="true" className="fr:size-icon-small fr:shrink-0" />
-        );
-      })}
+      details={askDrawnDetails(details, (name) => (
+        <Symbol name={name} size="small" />
+      ))}
     />
   );
   return gone ? (

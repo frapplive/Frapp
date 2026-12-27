@@ -25,7 +25,7 @@ import { useFloatingBarRoom } from "../ui/bar-foot";
 import { BarTeller, useWayBack } from "../ui/bar-host";
 import { Header } from "../ui/header";
 import { EmptyLine, ErrorCard } from "../ui/states";
-import { Symbol } from "../ui/symbol";
+import { Symbol } from "@repo/ui/phone/symbol";
 import { Wash } from "../ui/wash";
 import { type WayBack, WayBackPlace } from "../ui/way-back";
 import { ImageFile } from "./image-file";

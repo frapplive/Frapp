@@ -13,12 +13,12 @@ import {
 import { gesture, timing, zoom } from "@repo/theme/tokens";
 import { CONTROL_WORDS, MESSAGE_WORDS } from "@repo/validation";
 import { cn } from "./cn";
-import { FOCUS_CLASS, REACH_CLASS } from "./focus";
+import { FOCUS_CLASS, REACH_CLASS } from "@repo/ui/web/focus";
 import { IconButton } from "./icon-button";
 import { MoreMenu, type MenuEntry } from "./menu";
 import { PlayMark } from "./play-mark";
 import { FLOAT_SURFACE_CLASS } from "./popover";
-import { S } from "./symbol";
+import { Symbol } from "@repo/ui/web/symbol";
 import { Viewer, ViewerClose } from "./viewer";
 
 /** One photo or video a media viewer steps through. */
@@ -524,7 +524,7 @@ export function MediaViewer({
             />
             <ViewerClose asChild>
               <IconButton label={CONTROL_WORDS.close}>
-                <S.close aria-hidden="true" />
+                <Symbol name="close" />
               </IconButton>
             </ViewerClose>
           </header>
@@ -640,14 +640,14 @@ export function MediaViewer({
                   label={CONTROL_WORDS.zoomOut}
                   onClick={() => zoomBy(1 / zoom.key)}
                 >
-                  <S.minus aria-hidden="true" />
+                  <Symbol name="minus" />
                 </IconButton>
                 <IconButton
                   label={CONTROL_WORDS.zoomIn}
                   disabled={scale.scale >= zoom.max}
                   onClick={() => zoomBy(zoom.key)}
                 >
-                  <S.plus aria-hidden="true" />
+                  <Symbol name="plus" />
                 </IconButton>
               </div>
             ) : null}
@@ -829,7 +829,7 @@ function SideStep({
           "fr:group-focus-visible:outline-3 fr:group-focus-visible:outline-offset-2 fr:group-focus-visible:outline-focus",
         )}
       >
-        {side === "start" ? <S.back /> : <S.open />}
+        {side === "start" ? <Symbol name="back" /> : <Symbol name="open" />}
       </span>
     </button>
   );

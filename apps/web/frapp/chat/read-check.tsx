@@ -2,9 +2,7 @@ import {
   CONVERSATION_READ_STATUS_LABEL,
   type ConversationReadStatus,
 } from "@repo/chat-core/channel-preview";
-import { cn } from "../ui/cn";
-import { S } from "../ui/symbol";
-
+import { Symbol } from "@repo/ui/web/symbol";
 const READ_CHECK_CLASSES: Record<ConversationReadStatus, string> = {
   sent: "fr:text-text-faint",
   read: "fr:text-accent-text",
@@ -16,15 +14,12 @@ const READ_CHECK_CLASSES: Record<ConversationReadStatus, string> = {
  * member's Read receipts switch (`conversationReadStatus`).
  */
 export function ReadCheck({ status }: { status: ConversationReadStatus }) {
-  const Mark = status === "read" ? S.readAll : S.check;
   return (
-    <Mark
-      role="img"
-      aria-label={CONVERSATION_READ_STATUS_LABEL[status]}
-      className={cn(
-        "fr:size-icon-small fr:shrink-0",
-        READ_CHECK_CLASSES[status],
-      )}
+    <Symbol
+      name={status === "read" ? "readAll" : "check"}
+      size="small"
+      label={CONVERSATION_READ_STATUS_LABEL[status]}
+      className={READ_CHECK_CLASSES[status]}
     />
   );
 }

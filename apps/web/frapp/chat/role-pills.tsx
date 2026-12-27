@@ -14,13 +14,13 @@ import {
 } from "@repo/hooks/channel-access";
 import { roleColorOrNull } from "@repo/validation";
 import { WhoFinder } from "../calendar/who-finder";
-import { Chip } from "../ui/chip";
+import { Chip } from "@repo/ui/web/chip";
 import { cn } from "../ui/cn";
 import { Face } from "../ui/face";
 import { IconButton } from "../ui/icon-button";
 import { LinkButton } from "../ui/section-header";
 import { Skeleton, SkeletonControl, SkeletonWords } from "../ui/states";
-import { S } from "../ui/symbol";
+import { Symbol } from "@repo/ui/web/symbol";
 
 /**
  * Who can see a channel, or post in it, as pills in each role's own colour
@@ -95,6 +95,7 @@ export function RolePills({
               <RolePill
                 key={pill.entry}
                 pill={pill}
+                edits={onChange !== undefined}
                 onRemove={
                   onChange && pills.length > 1 && !disabled
                     ? () => onChange(withoutAccessEntry(list ?? [], pill.entry))
@@ -131,7 +132,7 @@ export function RolePills({
                 label={label}
                 disabled={disabled}
               >
-                <S.plus aria-hidden="true" />
+                <Symbol name="plus" />
               </IconButton>
             }
           />
@@ -164,9 +165,12 @@ function UserPillFace({ userId, name }: { userId: string; name: string }) {
 /** One tier, role, pledge class, or person as a chip. */
 function RolePill({
   pill,
+  edits,
   onRemove,
 }: {
   pill: ChannelAccessPill;
+  /** They are being picked, so each stays a pill while its cross is away. */
+  edits: boolean;
   onRemove?: () => void;
 }) {
   const paint = roleColorOrNull(pill.color);
@@ -185,13 +189,12 @@ function RolePill({
     );
   return (
     <Chip
+      label={pill.name}
       tint={paint}
       lead={lead}
+      fixed={edits}
       onRemove={onRemove}
       removeLabel={CHANNEL_EDIT_WORDS.remove(pill.name)}
-      className="fr:max-w-full"
-    >
-      <span className="fr:truncate">{pill.name}</span>
-    </Chip>
+    />
   );
 }

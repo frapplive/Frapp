@@ -17,10 +17,10 @@ import {
 } from "@repo/validation";
 import { cn } from "../ui/cn";
 import { Field, TextField } from "../ui/field";
-import { FOCUS_CLASS } from "../ui/focus";
+import { FOCUS_CLASS } from "@repo/ui/web/focus";
 import { PickerPill } from "../ui/picker";
 import { Popover } from "../ui/popover";
-import { S } from "../ui/symbol";
+import { Symbol } from "@repo/ui/web/symbol";
 import { ColorDot } from "./roles-parts";
 
 /**
@@ -60,9 +60,10 @@ export function RoleColorPicker({
           <ColorTile
             pressed={shown === null}
             lead={
-              <S.block
-                aria-hidden="true"
-                className="fr:size-icon-small fr:text-text-muted"
+              <Symbol
+                name="block"
+                size="small"
+                className="fr:text-text-muted"
               />
             }
             onClick={() => pick(null)}
@@ -76,9 +77,10 @@ export function RoleColorPicker({
               picker.customPressed ? (
                 <ColorDot hex={shown} />
               ) : (
-                <S.customTint
-                  aria-hidden="true"
-                  className="fr:size-icon-small fr:text-text-muted"
+                <Symbol
+                  name="customTint"
+                  size="small"
+                  className="fr:text-text-muted"
                 />
               )
             }

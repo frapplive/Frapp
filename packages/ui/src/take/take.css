@@ -1,7 +1,6 @@
 /* GENERATED from take.look.ts. Don't edit: npm run looks:write -w packages/ui */
 @layer components {
   .ui-take-frame {
-    position: relative;
     display: flex;
     flex-direction: column;
     flex-shrink: 0;
@@ -24,7 +23,6 @@
     opacity: var(--fr-opacity-disabled);
   }
   .ui-take-word {
-    position: relative;
     margin: 0;
     flex-shrink: 0;
     min-width: 0;

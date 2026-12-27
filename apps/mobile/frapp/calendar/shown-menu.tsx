@@ -18,12 +18,12 @@ import {
 import { dot, paper } from "@repo/theme/paper";
 import { color, opacity, radius, size, space, text } from "@repo/theme/phone";
 import { Picture } from "@repo/ui/phone/drawing";
-import { selectionHaptic } from "@/lib/haptics";
+import { selectionHaptic } from "@repo/ui/phone/haptics";
 import { Beside, type Box, openBeside } from "../ui/beside";
 import { PickerList, type PickerOption } from "../ui/picker";
-import { pressTag } from "../ui/press-name";
-import { Switch } from "../ui/switch";
-import { Symbol } from "../ui/symbol";
+import { pressTag } from "@repo/ui/phone/press-name";
+import { Switch } from "@repo/ui/phone/switch";
+import { Symbol } from "@repo/ui/phone/symbol";
 import { ShownWord } from "../ui/view-word";
 
 const SCOPES: readonly PickerOption<CalendarScope>[] = [

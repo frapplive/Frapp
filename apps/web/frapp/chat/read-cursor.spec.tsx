@@ -100,10 +100,10 @@ describe("ReadCheck", () => {
 
   it("draws one check for sent and two for read", () => {
     const { container, rerender } = render(<ReadCheck status="sent" />);
-    expect(container.querySelector(".lucide-check")).toBeTruthy();
-    expect(container.querySelector(".lucide-check-check")).toBeNull();
+    expect(container.querySelector("[data-symbol=check]")).toBeTruthy();
+    expect(container.querySelector("[data-symbol=readAll]")).toBeNull();
     rerender(<ReadCheck status="read" />);
-    expect(container.querySelector(".lucide-check-check")).toBeTruthy();
+    expect(container.querySelector("[data-symbol=readAll]")).toBeTruthy();
   });
 
   it("writes the word beside the check under your message, read once", () => {

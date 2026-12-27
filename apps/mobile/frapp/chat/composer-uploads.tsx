@@ -11,11 +11,11 @@ import {
   size,
   space,
 } from "@repo/theme/phone";
-import { pressTag } from "../ui/press-name";
-import { ProgressRing } from "../ui/progress";
-import { useUi } from "../ui/provider";
-import { Symbol } from "../ui/symbol";
-import { touchReach } from "../ui/touch";
+import { pressTag } from "@repo/ui/phone/press-name";
+import { ProgressRing } from "@repo/ui/phone/progress";
+import { useUi } from "@repo/ui/phone/around";
+import { Symbol } from "@repo/ui/phone/symbol";
+import { touchReach } from "@repo/ui/phone/touch";
 
 const REMOVE_REACH = touchReach(size.icon, { width: size.icon });
 
@@ -155,7 +155,7 @@ export function PictureRemove({
   onPress,
 }: {
   label: string;
-  /** Its recorded name (`press-name.ts`): the label names the picture. */
+  /** Its recorded name (`press-name`): the label names the picture. */
   track: string;
   /** While it is on its way with Send. */
   disabled?: boolean;
@@ -183,9 +183,7 @@ function UploadRing({ progress }: { progress: number }) {
       share={Math.max(anatomy.uploadRingLeast, progress)}
       size={anatomy.uploadRing}
       line={anatomy.uploadRingLine}
-      track={color.textOff}
-      fill={color.text}
-      testID="composer-upload-ring"
+      on="photo"
     />
   );
 }

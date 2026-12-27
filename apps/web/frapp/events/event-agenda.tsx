@@ -22,12 +22,12 @@ import { EVENT_AGENDA_ITEM_MAX, frappLinkWebHref } from "@repo/validation";
 import { usePaidWriteHold } from "../chat/chapter-modules";
 import { Button } from "../ui/button";
 import { Checkbox } from "../ui/checkbox";
-import { Chip } from "../ui/chip";
+import { Chip } from "@repo/ui/web/chip";
 import { IconButton } from "../ui/icon-button";
 import type { MenuEntry } from "../ui/menu";
 import { LinkButton, SectionHeader } from "../ui/section-header";
 import { AddLine, Sortable, type SortableRow } from "../ui/sortable";
-import { S } from "../ui/symbol";
+import { Symbol } from "@repo/ui/web/symbol";
 import { errorToast } from "../ui/toast";
 
 type Ready = Extract<EventPage, { status: "ready" }>;
@@ -192,10 +192,10 @@ function AgendaPart({
 
 /** The symbol each of the agenda menu's entries draws on web. */
 const MENU_ICONS = {
-  indent: <S.indent />,
-  outdent: <S.outdent />,
-  tabled: <S.tabled />,
-  remove: <S.delete />,
+  indent: <Symbol name="indent" />,
+  outdent: <Symbol name="outdent" />,
+  tabled: <Symbol name="tabled" />,
+  remove: <Symbol name="delete" />,
 } as const;
 
 /** One item as the kit's sortable row: its lead, its words, its menu. */
@@ -217,7 +217,7 @@ function agendaRow(agenda: EventAgenda, row: AgendaRowView): SortableRow {
   );
   let title: ReactNode = item.text;
   if (item.tabled) {
-    lead = <Chip>{AGENDA_WORDS.tabled}</Chip>;
+    lead = <Chip label={AGENDA_WORDS.tabled} />;
   } else if (agenda.checking) {
     lead = undefined;
     title = (
@@ -324,7 +324,7 @@ function AgendaSuggestions({ agenda }: { agenda: EventAgenda }) {
                     disabled={list.busy !== null}
                     onClick={() => list.dismiss(suggestion.id)}
                   >
-                    <S.close aria-hidden="true" />
+                    <Symbol name="close" />
                   </IconButton>
                 </>
               ),

@@ -13,7 +13,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { timing } from "@repo/theme/tokens";
 import { CONTROL_WORDS, MESSAGE_WORDS } from "@repo/validation";
 import { MediaViewer, swipeStep, type MediaAction } from "./media-viewer";
-import { S } from "./symbol";
+import { Symbol } from "@repo/ui/web/symbol";
 
 /**
  * Photos opened large on web (#8280): a click off the photo closes, a click
@@ -152,12 +152,16 @@ describe("MediaViewer", () => {
     ).toContain("scale(1)");
   });
 
-  it("runs a \"...\" row once it has closed and given the focus back", async () => {
+  it('runs a "..." row once it has closed and given the focus back', async () => {
     const tile = () => screen.getByRole("button", { name: "Tile A" });
     const focusAtRun: (Element | null)[] = [];
     const reply = vi.fn(() => focusAtRun.push(document.activeElement));
     const user = userEvent.setup();
-    render(<Harness more={[{ label: "Reply", icon: <S.reply />, run: reply }]} />);
+    render(
+      <Harness
+        more={[{ label: "Reply", icon: <Symbol name="reply" />, run: reply }]}
+      />,
+    );
     await user.click(
       screen.getByRole("button", { name: MESSAGE_WORDS.photoMore }),
     );
@@ -222,12 +226,14 @@ describe("MediaViewer", () => {
     expect(onClose).not.toHaveBeenCalled();
   });
 
-  it("draws no \"...\" with nothing in it", () => {
+  it('draws no "..." with nothing in it', () => {
     render(<Harness />);
     expect(
       screen.queryByRole("button", { name: MESSAGE_WORDS.photoMore }),
     ).toBeNull();
-    expect(screen.getByRole("button", { name: CONTROL_WORDS.close })).toBeTruthy();
+    expect(
+      screen.getByRole("button", { name: CONTROL_WORDS.close }),
+    ).toBeTruthy();
   });
 
   it("rests its controls once the mouse rests, and a move brings them back", () => {
@@ -292,7 +298,9 @@ describe("MediaViewer", () => {
       expect(player.tagName).toBe("VIDEO");
       expect(player.controls).toBe(true);
       expect(player.autoplay).toBe(true);
-      expect(player.getAttribute("poster")).toBe("https://signed.test/v-poster");
+      expect(player.getAttribute("poster")).toBe(
+        "https://signed.test/v-poster",
+      );
     });
 
     it("waits for its play button, loading nothing, when stepped to", () => {

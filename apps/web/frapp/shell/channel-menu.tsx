@@ -32,7 +32,7 @@ import { NewChannelDialog } from "../chat/new-channel-dialog";
 import { notificationEntries } from "../chat/notification-entries";
 import type { MenuEntry } from "../ui/menu";
 import { copyText } from "../ui/copy";
-import { S } from "../ui/symbol";
+import { Symbol } from "@repo/ui/web/symbol";
 import { errorToast, tellAs } from "../ui/toast";
 import { chatAddress, useOpenChannelDesk } from "./open-channel";
 import { albumAddress } from "./pages";
@@ -41,36 +41,36 @@ import { albumAddress } from "./pages";
 function rowIcon(key: ChannelRowMenuKey, on: boolean | undefined) {
   switch (key) {
     case "mark-read":
-      return <S.readAll />;
+      return <Symbol name="readAll" />;
     case "notifications":
-      return on ? <S.unfollow /> : <S.notifications />;
+      return on ? <Symbol name="unfollow" /> : <Symbol name="notifications" />;
     case "pinned-messages":
-      return <S.pin />;
+      return <Symbol name="pin" />;
     case "photo-album":
-      return <S.photos />;
+      return <Symbol name="photos" />;
     case "toggle-pin":
-      return on ? <S.unpinFromTop /> : <S.pinToTop />;
+      return on ? <Symbol name="unpinFromTop" /> : <Symbol name="pinToTop" />;
     case "details":
-      return <S.details />;
+      return <Symbol name="details" />;
     case "copy-link":
-      return <S.link />;
+      return <Symbol name="link" />;
     case "people":
-      return <S.people />;
+      return <Symbol name="people" />;
     case "edit":
     case "name":
     case "rename-category":
-      return <S.edit />;
+      return <Symbol name="edit" />;
     case "new-channel":
-      return <S.plus />;
+      return <Symbol name="plus" />;
     case "category-access":
-      return <S.verified />;
+      return <Symbol name="verified" />;
     case "hide":
-      return <S.hide />;
+      return <Symbol name="hide" />;
     case "leave":
-      return <S.leave />;
+      return <Symbol name="leave" />;
     case "delete":
     case "delete-category":
-      return <S.delete />;
+      return <Symbol name="delete" />;
     default:
       return null;
   }

@@ -28,10 +28,10 @@ import {
   text,
 } from "@repo/theme/phone";
 import { IconButton } from "./button";
-import { Layer } from "./layer";
-import { useUi } from "./provider";
+import { Layer } from "@repo/ui/phone/layer";
+import { useUi } from "@repo/ui/phone/around";
 import { LinkButton } from "./section-header";
-import { Symbol } from "./symbol";
+import { Symbol } from "@repo/ui/phone/symbol";
 
 /**
  * A toast: one solid floating line that comes down from the top of the
@@ -76,7 +76,7 @@ export type ToastMessage = {
   /**
    * The name it is recorded under when it shows (#8313), when the line is
    * built at runtime (a member's name, a reason). Fixed wording needs none:
-   * the line is the name (`press-name.ts`).
+   * the line is the name (`press-name`).
    */
   track?: string;
   /** The one action it offers, and what pressing it does. */

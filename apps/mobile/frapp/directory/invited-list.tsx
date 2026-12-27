@@ -28,7 +28,7 @@ import {
   SkeletonHeading,
   SkeletonRow,
 } from "../ui/states";
-import { StatusSymbol } from "../ui/status-symbol";
+import { StatusSymbol } from "@repo/ui/phone/word-mark";
 import { tellAs, toastLine } from "../ui/toast";
 import { copyText } from "../ui/copy";
 

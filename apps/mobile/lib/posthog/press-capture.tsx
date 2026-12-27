@@ -12,7 +12,7 @@ import { mobilePostHogClient } from "./client";
 /**
  * PostHog's touch capture, as the app runs it (#8313). Every lifted finger
  * becomes a press event named by the control it landed on: the kit puts the
- * control's name on it (`frapp/ui/press-name.ts`), and the press keeps only
+ * control's name on it (`@repo/ui/phone/press-name`), and the press keeps only
  * that (`foldPressTarget` in `@repo/observability`).
  *
  * Only the name and held-back state props are read. The SDK's defaults also

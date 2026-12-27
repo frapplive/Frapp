@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import "@/frapp/frapp.css";
 import { HouseProvider } from "@/frapp/house/house";
 import { watchStartScript } from "@/frapp/root/watch-start";
-import { LastInput } from "@/frapp/ui/last-input";
+import { LastInput } from "@repo/ui/web/last-input";
 
 /**
  * Every page of the new Frapp, before each route group's own root. The house

@@ -14,13 +14,13 @@ import { useNetwork } from "@/lib/providers/network-provider";
 import { Group, Row } from "../ui/row";
 import { SectionHeader } from "../ui/section-header";
 import { EmptyLine, ErrorCard, SkeletonRow } from "../ui/states";
-import { Switch } from "../ui/switch";
+import { Switch } from "@repo/ui/web/switch";
 import { tellAs } from "../ui/toast";
 import { ModuleSwitchSection } from "./feature-page";
 import { ReportView } from "./reports-report";
 import { MODULE_SETTINGS } from "@repo/hooks/module-settings";
 import { settingMark } from "@repo/hooks/settings-search";
-import { S } from "../ui/symbol";
+import { Symbol } from "@repo/ui/web/symbol";
 
 /** Reports' own switch, which no feature page draws (#7900). */
 const REPORTS_MODULE = MODULE_SETTINGS.find(
@@ -82,9 +82,10 @@ export function ReportsPage({
                 meta={WORDS.holds[kind]}
                 onOpen={() => setOpen(kind)}
                 trailing={
-                  <S.open
-                    aria-hidden="true"
-                    className="fr:size-icon-small fr:text-text-faint"
+                  <Symbol
+                    name="open"
+                    size="small"
+                    className="fr:text-text-faint"
                   />
                 }
               />

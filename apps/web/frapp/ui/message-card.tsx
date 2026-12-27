@@ -1,8 +1,8 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { cn } from "./cn";
-import { EmojiText } from "./emoji";
-import { FOCUS_CLASS } from "./focus";
+import { EmojiText } from "@repo/ui/web/emoji";
+import { FOCUS_CLASS } from "@repo/ui/web/focus";
 
 /** The type line a card leads with: "Event · Brotherhood", "Poll", "Task". */
 export function CardType({ children }: { children: ReactNode }) {

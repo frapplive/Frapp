@@ -18,7 +18,7 @@ import { Dialog } from "../ui/dialog";
 import { useFailureToast } from "../ui/failure-toast";
 import { Field, TextField } from "../ui/field";
 import { IconButton } from "../ui/icon-button";
-import { S } from "../ui/symbol";
+import { Symbol } from "@repo/ui/web/symbol";
 import { AudienceLine } from "../photos/audience-line";
 
 /**
@@ -54,7 +54,7 @@ export function AlbumOfferLine({ offer }: { offer: AlbumOfferKit }) {
         label={ALBUM_OFFER_WORDS.dismiss}
         onClick={offer.onDismiss}
       >
-        <S.close aria-hidden="true" />
+        <Symbol name="close" />
       </IconButton>
     </div>
   );

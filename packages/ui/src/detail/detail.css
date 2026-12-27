@@ -1,7 +1,6 @@
 /* GENERATED from detail.look.ts. Don't edit: npm run looks:write -w packages/ui */
 @layer components {
   .ui-detail-row {
-    position: relative;
     display: flex;
     flex-direction: column;
     flex-shrink: 0;
@@ -15,7 +14,6 @@
     margin-top: var(--fr-spacing-1_5);
   }
   .ui-detail-item {
-    position: relative;
     display: flex;
     flex-direction: column;
     flex-shrink: 0;
@@ -34,7 +32,6 @@
     align-items: flex-start;
   }
   .ui-detail-words {
-    position: relative;
     margin: 0;
     flex-shrink: 0;
     min-width: 0;
@@ -52,7 +49,6 @@
     color: var(--fr-color-paper-ink-light);
   }
   .ui-detail-was {
-    position: relative;
     margin: 0;
     flex-shrink: 0;
     min-width: 0;
@@ -70,7 +66,6 @@
     color: var(--fr-color-paper-ink-light);
   }
   .ui-detail-now {
-    position: relative;
     margin: 0;
     flex-shrink: 0;
     min-width: 0;

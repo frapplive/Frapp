@@ -12,8 +12,8 @@ import { AtInset } from "../ui/edge";
 import { Face, FaceStack } from "../ui/face";
 import { HeaderMenu } from "../ui/header-menu";
 import type { MenuEntry } from "../ui/menu";
-import { pressTag } from "../ui/press-name";
-import { touchReach } from "../ui/touch";
+import { pressTag } from "@repo/ui/phone/press-name";
+import { touchReach } from "@repo/ui/phone/touch";
 
 /**
  * The event as its ticket, opened: when, where, who is here or how many

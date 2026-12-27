@@ -7,7 +7,7 @@ import {
   type LinkFilingPlace,
 } from "@repo/hooks/link-filing";
 import { ASK_LINK_WORDS, LINK_FILING_WORDS } from "@repo/validation";
-import { selectionHaptic } from "@/lib/haptics";
+import { selectionHaptic } from "@repo/ui/phone/haptics";
 import { color, scrollbar, size, space, text } from "@repo/theme/phone";
 import { Button } from "../ui/button";
 import { Checkbox } from "../ui/checkbox";
@@ -15,7 +15,7 @@ import { Group, RadioGroup, RadioRow, Row } from "../ui/row";
 import { SectionHeader } from "../ui/section-header";
 import { Sheet, SheetSearch } from "../ui/sheet";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
-import { Symbol } from "../ui/symbol";
+import { Symbol } from "@repo/ui/phone/symbol";
 
 type Filing = Parameters<typeof useLinkFilingPicker>[0];
 

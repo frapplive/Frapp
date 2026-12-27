@@ -42,14 +42,14 @@ import {
 import { Question } from "@repo/ui/web/turn";
 import { ownOrigins } from "../chat/own-link";
 import { Button } from "../ui/button";
-import { Chip } from "../ui/chip";
+import { Chip } from "@repo/ui/web/chip";
 import { cn } from "../ui/cn";
 import { CopyButton } from "../ui/copy-button";
 import { useFailureToast } from "../ui/failure-toast";
-import { FOCUS_CLASS } from "../ui/focus";
+import { FOCUS_CLASS } from "@repo/ui/web/focus";
 import { IconButton } from "../ui/icon-button";
 import { MoreMenu, type MenuEntry } from "../ui/menu";
-import { S } from "../ui/symbol";
+import { Symbol } from "@repo/ui/web/symbol";
 import { AskAnswerCards, AskEndedCard, AskProposalCard } from "./ask-card";
 import { AskLinksCard } from "./ask-links-card";
 import { AskMarkdown, AskPreviewMarkdown } from "./ask-markdown";
@@ -562,7 +562,7 @@ function AnswerActions({
       ? [
           {
             label: ASK_EFFORT_COPY.action,
-            icon: <S.thinkHarder />,
+            icon: <Symbol name="thinkHarder" />,
             disabled: busy,
             onSelect: onThinkHarder,
           },
@@ -570,7 +570,7 @@ function AnswerActions({
       : []),
     {
       label: reported ? AI_REPORT_COPY.reported : AI_REPORT_COPY.action,
-      icon: <S.report />,
+      icon: <Symbol name="report" />,
       disabled: reported,
       onSelect: row.report,
     },
@@ -593,10 +593,7 @@ function AnswerActions({
               aria-pressed={rating === "up"}
               onClick={row.rateUp}
             >
-              <S.thumbsUp
-                aria-hidden="true"
-                fill={rating === "up" ? "currentColor" : "none"}
-              />
+              <Symbol name="thumbsUp" filled={rating === "up"} />
             </IconButton>
             <IconButton
               size="small"
@@ -604,10 +601,7 @@ function AnswerActions({
               aria-pressed={rating === "down"}
               onClick={row.rateDown}
             >
-              <S.thumbsDown
-                aria-hidden="true"
-                fill={rating === "down" ? "currentColor" : "none"}
-              />
+              <Symbol name="thumbsDown" filled={rating === "down"} />
             </IconButton>
           </>
         ) : null}
@@ -649,12 +643,11 @@ function AnswerActions({
           <div className="fr:flex fr:flex-wrap fr:gap-1.5 fr:pointer-coarse:gap-x-2 fr:pointer-coarse:gap-y-4.5">
             {ASK_FEEDBACK_REASONS.map((reason) => (
               <Chip
+                label={ASK_FEEDBACK_COPY.reasons[reason]}
                 key={reason}
                 pressed={row.reason === reason}
                 onPress={() => row.giveReason(reason)}
-              >
-                {ASK_FEEDBACK_COPY.reasons[reason]}
-              </Chip>
+              />
             ))}
           </div>
           {/* Only when a report would keep the answer (it came with its

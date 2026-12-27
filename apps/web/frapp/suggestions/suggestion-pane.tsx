@@ -19,11 +19,11 @@ import {
   type SuggestionComment,
 } from "@repo/validation";
 import { cn } from "../ui/cn";
-import { EmojiText } from "../ui/emoji";
+import { EmojiText } from "@repo/ui/web/emoji";
 import { ContextMenu, MoreMenu, type MenuEntry } from "../ui/menu";
 import { Pane, PaneBody } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
-import { ProgressBar } from "../ui/progress";
+import { ProgressBar } from "@repo/ui/web/progress";
 import { scrollWithin } from "../ui/scroll-within";
 import { LinkButton } from "../ui/section-header";
 import {
@@ -200,11 +200,9 @@ function ChapterUpvotes({ suggestion }: { suggestion: Suggestion }) {
               <span className="fr:min-w-0 fr:flex-1 fr:truncate">
                 {chapter.name}
               </span>
-              <ProgressBar
-                share={chapter.share}
-                fillClass="fr:bg-text-muted"
-                className="fr:flex-1"
-              />
+              <span className="fr:flex-1">
+                <ProgressBar share={chapter.share} tone="others" />
+              </span>
               <span className="fr:w-7 fr:shrink-0 fr:text-right fr:font-semibold">
                 {chapter.upvotes.toLocaleString("en-US")}
               </span>

@@ -5,7 +5,7 @@ import { color } from "@repo/theme/phone";
 import { LEGAL_LINKS } from "@/lib/more/legal";
 import { SHELL_PATHS } from "../shell/places";
 import { Row } from "../ui/row";
-import { Symbol, type SymbolName } from "../ui/symbol";
+import { Symbol, type SymbolName } from "@repo/ui/phone/symbol";
 import { errorToast } from "../ui/toast";
 
 /**

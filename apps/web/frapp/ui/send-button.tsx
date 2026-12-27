@@ -1,12 +1,12 @@
 "use client";
 
 import { composerAnatomy } from "@repo/theme/tokens";
-import { COMPOSER_GLYPH } from "./composer-glyphs";
 import { cn } from "./cn";
-import { FOCUS_CLASS, REACH_CLASS } from "./focus";
-import { HoverWord } from "./hover-word";
-import { pressAttributes } from "./press-name";
+import { FOCUS_CLASS, REACH_CLASS } from "@repo/ui/web/focus";
+import { HoverWord } from "@repo/ui/web/hover-word";
+import { pressAttributes } from "@repo/ui/web/press-name";
 import { useGreyedReason } from "./use-greyed-reason";
+import { Symbol } from "@repo/ui/web/symbol";
 
 /**
  * Send, in the composer and in Ask's field: one shape wherever it is drawn,
@@ -32,7 +32,7 @@ export function SendButton({
   onClick,
 }: {
   label: string;
-  /** Its recorded name when its words are built at runtime (`press-name.ts`). */
+  /** Its recorded name when its words are built at runtime (`press-name`). */
   track?: string;
   blocked: boolean;
   /**
@@ -54,7 +54,6 @@ export function SendButton({
   glyph?: "send" | "save" | "stop";
   onClick: () => void;
 }) {
-  const Glyph = COMPOSER_GLYPH[composerAnatomy.glyph[glyph]];
   const word = reasonShown ? null : reason;
   // Ours, not the tooltip's, so a tap can open it: Safari on a phone sends
   // a tap as a bare click, with no hover and no focus (#6972).
@@ -97,7 +96,7 @@ export function SendButton({
             className="fr:size-stop-mark fr:rounded-bar fr:bg-current"
           />
         ) : (
-          <Glyph aria-hidden="true" className="fr:size-icon-small" />
+          <Symbol name={composerAnatomy.glyph[glyph]} size="small" />
         )}
       </button>
     </HoverWord>

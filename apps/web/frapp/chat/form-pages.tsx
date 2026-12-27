@@ -31,10 +31,11 @@ import {
   FORM_SHORT_ANSWER_MAX_LENGTH,
   MORE_CARD_WORDS,
 } from "@repo/validation";
+import { ProgressBar } from "@repo/ui/web/progress";
 import { Button } from "../ui/button";
 import { Checkbox } from "../ui/checkbox";
 import { cn } from "../ui/cn";
-import { EmojiText } from "../ui/emoji";
+import { EmojiText } from "@repo/ui/web/emoji";
 import { EmptyPlace } from "../ui/empty-place";
 import { useFailureToast } from "../ui/failure-toast";
 import { TextArea, TextField } from "../ui/field";
@@ -46,7 +47,7 @@ import { RadioGroup, RadioRow } from "../ui/row";
 import { LinkButton, SectionHeader } from "../ui/section-header";
 import { Choice, ViewSwitch } from "../ui/segments";
 import { ErrorCard, Skeleton, SkeletonLine } from "../ui/states";
-import { S } from "../ui/symbol";
+import { Symbol } from "@repo/ui/web/symbol";
 import { toast } from "../ui/toast";
 import { useUnsavedGuard } from "../ui/unsaved-guard";
 import { exportEntries } from "./export-entries";
@@ -235,15 +236,9 @@ function FormFillPane({
                 className="fr:m-0 fr:flex fr:items-start fr:gap-2 fr:text-meta fr:text-text"
               >
                 {fill.read === "offline" ? (
-                  <S.offline
-                    aria-hidden="true"
-                    className="fr:size-icon-small fr:shrink-0 fr:text-bad"
-                  />
+                  <Symbol name="offline" size="small" className="fr:text-bad" />
                 ) : (
-                  <S.problem
-                    aria-hidden="true"
-                    className="fr:size-icon-small fr:shrink-0 fr:text-bad"
-                  />
+                  <Symbol name="problem" size="small" className="fr:text-bad" />
                 )}
                 <span>{fill.note}</span>
               </p>
@@ -538,15 +533,7 @@ function FormResponsesPane({
                                 {choice.count} · {percent}%
                               </span>
                             </span>
-                            <span
-                              aria-hidden="true"
-                              className="fr:block fr:h-1 fr:overflow-hidden fr:rounded-bar fr:bg-fill-active"
-                            >
-                              <span
-                                className="fr:block fr:h-full fr:rounded-bar fr:bg-control-mark"
-                                style={{ width: `${percent}%` }}
-                              />
-                            </span>
+                            <ProgressBar tone="others" share={percent / 100} />
                           </li>
                         );
                       })}

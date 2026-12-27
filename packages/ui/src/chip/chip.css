@@ -1,0 +1,157 @@
+/* GENERATED from chip.look.ts. Don't edit: npm run looks:write -w packages/ui */
+@layer components {
+  .ui-chip-frame {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-chip-frame {
+    max-width: 100%;
+    height: var(--fr-spacing-chip);
+    flex-direction: row;
+    align-items: center;
+    gap: var(--fr-spacing-1_5);
+    padding-left: var(--fr-spacing-2_5);
+    padding-right: var(--fr-spacing-2_5);
+    border-width: 1px;
+    border-color: var(--fr-color-line-strong);
+    border-radius: var(--fr-radius-chip);
+  }
+  .ui-chip-frame:where(.ui-chip-frame--kind-toggle) {
+    border-color: var(--fr-color-clear);
+    background-color: var(--fr-color-fill-control);
+  }
+  .ui-chip-frame:where(.ui-chip-frame--kind-pill) {
+    border-color: var(--fr-color-clear);
+    border-radius: var(--fr-radius-full);
+    background-color: var(--fr-color-fill-control);
+  }
+  .ui-chip-frame:where(.ui-chip-frame--hand-finger) {
+    height: var(--fr-spacing-control-small);
+    padding-left: var(--fr-spacing-3);
+    padding-right: var(--fr-spacing-3);
+    border-radius: var(--fr-radius-full);
+  }
+  .ui-chip-frame:where(.ui-chip-frame--end-cross) {
+    padding-right: var(--fr-spacing-1_5);
+  }
+  .ui-chip-frame:where(.ui-chip-frame--tone-on) {
+    border-color: var(--fr-color-accent-border);
+    background-color: var(--fr-color-accent-subtle-bg);
+  }
+  .ui-chip-frame:where(.ui-chip-frame--tone-held) {
+    background-color: var(--fr-color-accent-subtle-bg);
+  }
+  .ui-chip-frame:where(.ui-chip-frame--tone-wrong) {
+    border-color: var(--fr-color-bad);
+  }
+  .ui-chip-frame:where(.ui-chip-frame--press-down) {
+    background-color: var(--fr-color-fill-control-pressed);
+  }
+  .ui-chip-about {
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-chip-about {
+    font-size: var(--fr-text-meta);
+    line-height: var(--fr-text-meta--line-height);
+    letter-spacing: var(--fr-text-meta--letter-spacing);
+    font-weight: var(--fr-text-meta--font-weight);
+    color: var(--fr-color-text-muted);
+  }
+  .ui-chip-about:where(.ui-chip-about--hand-finger) {
+    font-size: var(--fr-text-label);
+    line-height: var(--fr-text-label--line-height);
+    letter-spacing: var(--fr-text-label--letter-spacing);
+    font-weight: var(--fr-text-label--font-weight);
+    font-weight: var(--fr-font-weight-regular);
+  }
+  .ui-chip-label {
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-chip-label {
+    font-size: var(--fr-text-meta);
+    line-height: var(--fr-text-meta--line-height);
+    letter-spacing: var(--fr-text-meta--letter-spacing);
+    font-weight: var(--fr-text-meta--font-weight);
+    font-weight: var(--fr-font-weight-semibold);
+    flex-shrink: 1;
+    color: var(--fr-color-text);
+  }
+  .ui-chip-label:where(.ui-chip-label--hand-finger) {
+    font-size: var(--fr-text-label);
+    line-height: var(--fr-text-label--line-height);
+    letter-spacing: var(--fr-text-label--letter-spacing);
+    font-weight: var(--fr-text-label--font-weight);
+    font-weight: var(--fr-font-weight-semibold);
+  }
+  .ui-chip-label:where(.ui-chip-label--tone-on) {
+    color: var(--fr-color-accent-text);
+  }
+  .ui-chip-label:where(.ui-chip-label--tone-held) {
+    color: var(--fr-color-accent-text);
+  }
+  .ui-chip-label:where(.ui-chip-label--tone-wrong) {
+    color: var(--fr-color-bad);
+  }
+  .ui-chip-count {
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-chip-count {
+    font-size: var(--fr-text-meta);
+    line-height: var(--fr-text-meta--line-height);
+    letter-spacing: var(--fr-text-meta--letter-spacing);
+    font-weight: var(--fr-text-meta--font-weight);
+    font-weight: var(--fr-font-weight-semibold);
+    color: var(--fr-color-text);
+  }
+  .ui-chip-count:where(.ui-chip-count--hand-finger) {
+    font-size: var(--fr-text-label);
+    line-height: var(--fr-text-label--line-height);
+    letter-spacing: var(--fr-text-label--letter-spacing);
+    font-weight: var(--fr-text-label--font-weight);
+    font-weight: var(--fr-font-weight-semibold);
+  }
+  .ui-chip-offer {
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-chip-offer {
+    font-size: var(--fr-text-meta);
+    line-height: var(--fr-text-meta--line-height);
+    letter-spacing: var(--fr-text-meta--letter-spacing);
+    font-weight: var(--fr-text-meta--font-weight);
+    font-weight: var(--fr-font-weight-semibold);
+    color: var(--fr-color-accent-text);
+  }
+  .ui-chip-offer:where(.ui-chip-offer--hand-finger) {
+    font-size: var(--fr-text-label);
+    line-height: var(--fr-text-label--line-height);
+    letter-spacing: var(--fr-text-label--letter-spacing);
+    font-weight: var(--fr-text-label--font-weight);
+    font-weight: var(--fr-font-weight-semibold);
+  }
+  .ui-chip-remove {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-chip-remove {
+    width: var(--fr-spacing-icon);
+    height: var(--fr-spacing-icon);
+    align-items: center;
+    justify-content: center;
+    border-radius: var(--fr-radius-full);
+  }
+  .ui-chip-remove:where(.ui-chip-remove--press-down) {
+    background-color: var(--fr-color-fill-control-pressed);
+  }
+}

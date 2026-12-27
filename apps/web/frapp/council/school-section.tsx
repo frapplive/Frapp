@@ -36,7 +36,7 @@ import {
   SkeletonHeading,
   SkeletonRow,
 } from "../ui/states";
-import { S } from "../ui/symbol";
+import { Symbol } from "@repo/ui/web/symbol";
 import { tellAs } from "../ui/toast";
 import { SchoolPageBody } from "./school-page-body";
 
@@ -80,13 +80,13 @@ export function SchoolSection() {
       : [
           {
             label: WORDS.change,
-            icon: <S.edit />,
+            icon: <Symbol name="edit" />,
             onSelect: () => setEditing(share),
           },
         ]),
     {
       label: WORDS.stop,
-      icon: <S.close />,
+      icon: <Symbol name="close" />,
       danger: true,
       onSelect: () => stop.ask(share),
     },
@@ -124,7 +124,7 @@ export function SchoolSection() {
                     aria-hidden="true"
                     className="fr:grid fr:size-face-medium fr:place-items-center fr:rounded-full fr:bg-fill-active fr:text-text"
                   >
-                    <S.school className="fr:size-icon" />
+                    <Symbol name="school" size="regular" />
                   </span>
                 }
                 title={name}

@@ -15,7 +15,7 @@ import { Pane, PaneBody } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
 import { Group, Row } from "../ui/row";
 import { ErrorCard, SkeletonRow } from "../ui/states";
-import { S } from "../ui/symbol";
+import { Symbol } from "@repo/ui/web/symbol";
 import { tellAs } from "../ui/toast";
 import { ConnectDriveDialog } from "./drive-connect";
 import { accessPath } from "./resource-paths";
@@ -99,8 +99,8 @@ export function DriveSettingsView() {
               entries={[
                 {
                   label: WORDS.openFolder,
-                  icon: <S.drive />,
-                  trailing: <S.opens aria-hidden />,
+                  icon: <Symbol name="drive" />,
+                  trailing: <Symbol name="opens" />,
                   onSelect: () =>
                     window.open(
                       connection.folder_url,
@@ -111,7 +111,7 @@ export function DriveSettingsView() {
                 "separator",
                 {
                   label: WORDS.disconnect,
-                  icon: <S.disconnect />,
+                  icon: <Symbol name="disconnect" />,
                   danger: true,
                   disabled: isOffline,
                   detail: isOffline ? WORDS.offline : undefined,
@@ -128,10 +128,7 @@ export function DriveSettingsView() {
             meta={WORDS.accessLine}
             href={accessPath(root.id, root.name)}
             trailing={
-              <S.open
-                aria-hidden="true"
-                className="fr:size-icon-small fr:text-text-faint"
-              />
+              <Symbol name="open" size="small" className="fr:text-text-faint" />
             }
           />
         ) : null}
@@ -144,7 +141,7 @@ export function DriveSettingsView() {
             rel="noopener noreferrer"
           >
             {WORDS.openFolder}
-            <S.opens aria-hidden="true" />
+            <Symbol name="opens" />
           </a>
         </Button>
       </div>

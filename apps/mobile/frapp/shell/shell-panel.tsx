@@ -28,11 +28,11 @@ import {
 import { ASK_SUGGESTION, AskSuggestions } from "../ask/ask-start";
 import { FrappIntelligenceMark, WithMark } from "../ask/wordmark";
 import { BarPanel } from "../ui/bar-panel";
-import { pressTag } from "../ui/press-name";
+import { pressTag } from "@repo/ui/phone/press-name";
 import { Group, Row } from "../ui/row";
 import { LinkButton, SectionHeader } from "../ui/section-header";
 import { Skeleton, SkeletonRow } from "../ui/states";
-import { Symbol, type SymbolName } from "../ui/symbol";
+import { Symbol, type SymbolName } from "@repo/ui/phone/symbol";
 import { useChapterDoors } from "./chapter-doors";
 import { FindResults } from "./find-results";
 import { newActionPath, useNewActionKeys } from "./new-actions";

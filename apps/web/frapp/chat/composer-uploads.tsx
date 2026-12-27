@@ -4,15 +4,12 @@ import { formatTimer } from "@repo/formatting";
 import { COMPOSER_WORDS } from "@repo/validation";
 import { composerAnatomy } from "@repo/theme/tokens";
 import { cn } from "../ui/cn";
-import { COMPOSER_GLYPH } from "../ui/composer-glyphs";
-import { FOCUS_CLASS, REACH_CLASS } from "../ui/focus";
-import { pressAttributes } from "../ui/press-name";
-import { ProgressRing } from "../ui/progress";
-import { S } from "../ui/symbol";
+import { FOCUS_CLASS, REACH_CLASS } from "@repo/ui/web/focus";
+import { pressAttributes } from "@repo/ui/web/press-name";
+import { ProgressRing } from "@repo/ui/web/progress";
+import { Symbol } from "@repo/ui/web/symbol";
 import { VideoLength } from "../ui/video-length";
 import type { StagedFile } from "./staged-files";
-
-const RemoveGlyph = COMPOSER_GLYPH[composerAnatomy.glyph.remove];
 
 /**
  * What a tile draws: a photo or file staged in a chat's composer, or a
@@ -115,10 +112,7 @@ function UploadTile({
           />
         ) : (
           <span className="fr:flex fr:size-full fr:flex-col fr:items-center fr:justify-center fr:gap-1 fr:px-1.5 fr:text-small fr:text-text-muted">
-            <S.attachment
-              aria-hidden="true"
-              className="fr:size-icon-small fr:shrink-0"
-            />
+            <Symbol name="attachment" size="small" />
             <span className="fr:w-full fr:truncate fr:text-center">
               {uploading
                 ? COMPOSER_WORDS.uploading(file.filename)
@@ -150,7 +144,7 @@ function UploadTile({
                 FOCUS_CLASS,
               )}
             >
-              <S.retry aria-hidden="true" className="fr:size-icon" />
+              <Symbol name="retry" size="regular" />
             </button>
           ) : null}
         </span>
@@ -173,7 +167,7 @@ export function PictureRemove({
   onClick,
 }: {
   label: string;
-  /** Its recorded name (`press-name.ts`): the label names the picture. */
+  /** Its recorded name (`press-name`): the label names the picture. */
   track: string;
   /** While it is on its way with Send: a press does nothing. */
   disabled?: boolean;
@@ -194,7 +188,7 @@ export function PictureRemove({
         FOCUS_CLASS,
       )}
     >
-      <RemoveGlyph aria-hidden="true" className="fr:size-icon-small" />
+      <Symbol name={composerAnatomy.glyph.remove} size="small" />
     </button>
   );
 }
@@ -208,18 +202,20 @@ function UploadRing({
   percent: number;
 }) {
   return (
-    <ProgressRing
+    <span
       role="progressbar"
       aria-valuemin={0}
       aria-valuemax={100}
       aria-valuenow={percent}
       aria-label={COMPOSER_WORDS.uploadProgress}
       data-part="upload-ring"
-      share={Math.max(composerAnatomy.uploadRingLeast, progress)}
-      size={composerAnatomy.uploadRing}
-      line={composerAnatomy.uploadRingLine}
-      trackClass="fr:stroke-text-off"
-      fillClass="fr:stroke-text"
-    />
+    >
+      <ProgressRing
+        share={Math.max(composerAnatomy.uploadRingLeast, progress)}
+        size={composerAnatomy.uploadRing}
+        line={composerAnatomy.uploadRingLine}
+        on="photo"
+      />
+    </span>
   );
 }

@@ -3,8 +3,8 @@ import "@/frapp/frapp.css";
 import { PRIVACY_URL, TERMS_URL } from "@/frapp/legal-links";
 import { FrappRoot } from "@/frapp/root/frapp-root";
 import { MoveTiming } from "@/frapp/shell/content-marker";
-import { HoverWords } from "@/frapp/ui/hover-word";
-import { LayerHost } from "@/frapp/ui/layer-host";
+import { HoverWords } from "@repo/ui/web/hover-word";
+import { LayerHost } from "@repo/ui/web/layer";
 import { Toaster } from "@/frapp/ui/toast";
 
 /**

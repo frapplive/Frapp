@@ -4,9 +4,9 @@ import type { ReactNode } from "react";
 import { MEMBERS_PAGE_WORDS } from "@repo/hooks";
 import { useNetwork } from "@/lib/providers/network-provider";
 import { cn } from "../ui/cn";
-import { FOCUS_CLASS } from "../ui/focus";
+import { FOCUS_CLASS } from "@repo/ui/web/focus";
 import { LinkButton } from "../ui/section-header";
-import { S } from "../ui/symbol";
+import { Symbol } from "@repo/ui/web/symbol";
 import { errorToast } from "../ui/toast";
 
 /**
@@ -32,7 +32,7 @@ export function BackLink({
         onClick={onBack}
         className="fr:inline-flex fr:items-center"
       >
-        <S.back aria-hidden="true" className="fr:size-icon-small" />
+        <Symbol name="back" size="small" />
         {to}
       </LinkButton>
     </div>
@@ -41,10 +41,7 @@ export function BackLink({
 
 /** A row that opens a page or a list draws this at its trailing edge. */
 export const opens = (
-  <S.open
-    aria-hidden="true"
-    className="fr:size-icon-small fr:text-text-faint"
-  />
+  <Symbol name="open" size="small" className="fr:text-text-faint" />
 );
 
 /**

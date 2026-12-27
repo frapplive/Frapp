@@ -14,12 +14,12 @@ import {
   MESSAGE_WORDS,
 } from "@repo/validation";
 import { cn } from "../ui/cn";
-import { Emoji } from "../ui/emoji";
-import { FOCUS_CLASS } from "../ui/focus";
-import { HoverWord } from "../ui/hover-word";
+import { Emoji } from "@repo/ui/web/emoji";
+import { FOCUS_CLASS } from "@repo/ui/web/focus";
+import { HoverWord } from "@repo/ui/web/hover-word";
 import { IconButton } from "../ui/icon-button";
 import { SkeletonControl } from "../ui/states";
-import { S } from "../ui/symbol";
+import { Symbol } from "@repo/ui/web/symbol";
 import { recordEmojiUse, useQuickReactions } from "./emoji-choices";
 import { EmojiPicker } from "./emoji-picker";
 import type { RowKit } from "./row-kit";
@@ -226,7 +226,7 @@ export function Reactions({
               onPick={(emoji) => reactWith(kit, message, emoji)}
               trigger={
                 <IconButton label={MESSAGE_MENU_WORDS.react} size="small">
-                  <S.react aria-hidden="true" />
+                  <Symbol name="react" />
                 </IconButton>
               }
             />,

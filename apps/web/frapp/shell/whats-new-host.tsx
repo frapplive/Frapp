@@ -15,7 +15,7 @@ import { useFreshReleaseLines } from "@/lib/whats-new-fresh";
 import { useHouseOverApp } from "../house/house";
 import { cn } from "../ui/cn";
 import { Dialog } from "../ui/dialog";
-import { FOCUS_CLASS } from "../ui/focus";
+import { FOCUS_CLASS } from "@repo/ui/web/focus";
 import { PAGE_PATHS } from "./pages";
 
 /** The notes themselves: never opened over. */

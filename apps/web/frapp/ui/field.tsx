@@ -1,8 +1,6 @@
 "use client";
 
 import {
-  createContext,
-  useContext,
   useEffect,
   useId,
   useRef,
@@ -23,9 +21,14 @@ import {
   FIELD_ON_HOUSE_CLASS,
   FIELD_REST_CLASS,
 } from "./filled-field";
-import { FOCUS_CLASS, REACH_CLASS } from "./focus";
-import { useOnHouse } from "./on-house";
-import { S } from "./symbol";
+import {
+  type FieldControl,
+  FieldControlProvider,
+  useFieldControl,
+} from "@repo/ui/web/field-control";
+import { FOCUS_CLASS, REACH_CLASS } from "@repo/ui/web/focus";
+import { useOnHouse } from "@repo/ui/web/stands-on";
+import { Symbol } from "@repo/ui/web/symbol";
 
 /**
  * The field set: what a person types into. A text field, a text area and a
@@ -44,30 +47,6 @@ import { S } from "./symbol";
  * with no outline, and its edge in the chapter's colour while it is typed in,
  * not the white ring a button draws.
  */
-type FieldControl = {
-  /** The control's id, which the label points at. */
-  id: string;
-  labelId: string;
-  /**
-   * The label's words, for what the control opens and names itself (a
-   * date's month, a time's list), which the label element can't point at.
-   */
-  label: string;
-  /** The error line's id, when there is one. */
-  describedBy: string | undefined;
-  invalid: boolean;
-};
-
-const FieldContext = createContext<FieldControl | null>(null);
-
-/**
- * What the `Field` around a control wired for it: its id, its label and its
- * error. `null` outside a `Field`, where the control names itself.
- */
-export function useFieldControl(): FieldControl | null {
-  return useContext(FieldContext);
-}
-
 export function Field({
   label,
   labelHidden = false,
@@ -104,7 +83,7 @@ export function Field({
   };
   const labelAway = labelHidden || Boolean(wrong);
   return (
-    <FieldContext value={control}>
+    <FieldControlProvider value={control}>
       {/*
         No `gap` here: the error's live region is always in the flow, and a
         gap would open under every field that has no error. The label and
@@ -157,7 +136,7 @@ export function Field({
           ) : null}
         </div>
       </div>
-    </FieldContext>
+    </FieldControlProvider>
   );
 }
 
@@ -353,8 +332,8 @@ export function SearchField({
         className,
       )}
     >
-      <S.search
-        aria-hidden="true"
+      <Symbol
+        name="search"
         className={cn(
           "fr:size-4.5 fr:shrink-0",
           value ? "fr:text-text-muted" : "fr:text-text-faint",
@@ -392,7 +371,7 @@ export function SearchField({
             REACH_CLASS,
           )}
         >
-          <S.close aria-hidden="true" className="fr:size-4.5" />
+          <Symbol name="close" className="fr:size-4.5" />
         </button>
       ) : null}
     </div>

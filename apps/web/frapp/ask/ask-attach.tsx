@@ -12,22 +12,22 @@ import {
   type AskAttachedShown,
 } from "@repo/validation";
 import { ComposerUploads } from "../chat/composer-uploads";
-import { Chip } from "../ui/chip";
+import { Chip } from "@repo/ui/web/chip";
 import { cn } from "../ui/cn";
 import { IconButton } from "../ui/icon-button";
 import { Menu, type MenuEntry } from "../ui/menu";
 import { PickerList } from "../ui/picker";
 import { Popover } from "../ui/popover";
-import { S } from "../ui/symbol";
+import { Symbol } from "@repo/ui/web/symbol";
 
 /** What Ask's field carries with a question (`useAskAttachments`). */
 export type AskAttachments = ReturnType<typeof useAskAttachments>;
 
 /** Each kind's symbol: on its menu row, its chip and its question's chip. */
 const ATTACH_SYMBOL = {
-  channel: S.channel,
-  event: S.calendar,
-  task: S.task,
+  channel: "channel",
+  event: "calendar",
+  task: "task",
 } as const satisfies Record<AskAttachedKind, unknown>;
 
 /**
@@ -53,23 +53,19 @@ export function AskAttachedChips({
       )}
     >
       {chips.map((chip) => {
-        const Symbol = ATTACH_SYMBOL[chip.kind];
+        const symbol = ATTACH_SYMBOL[chip.kind];
         return (
           <li key={`${chip.kind}:${chip.id}`} className="fr:flex fr:min-w-0">
             <Chip
-              lead={
-                <Symbol aria-hidden="true" className="fr:size-icon-small" />
-              }
+              label={chip.name}
+              lead={<Symbol name={symbol} size="small" />}
               {...(onRemove
                 ? {
                     onRemove: () => onRemove(chip),
                     removeLabel: ASK_ATTACH_COPY.remove(chip.name),
                   }
                 : {})}
-              className="fr:max-w-full fr:min-w-0"
-            >
-              <span className="fr:truncate">{chip.name}</span>
-            </Chip>
+            />
           </li>
         );
       })}
@@ -165,7 +161,7 @@ export function AskAttachPlus({
 }) {
   const photo: MenuEntry = {
     label: ASK_ATTACH_COPY.photo,
-    icon: <S.photo />,
+    icon: <Symbol name="photo" />,
     disabled: photosFull,
     ...(photosFull ? { detail: ASK_ATTACH_COPY.photosFull } : {}),
     onSelect: onPhoto,
@@ -173,10 +169,9 @@ export function AskAttachPlus({
   const entries: MenuEntry[] = [
     photo,
     ...kinds.map((kind) => {
-      const Symbol = ATTACH_SYMBOL[kind];
       return {
         label: ASK_ATTACH_COPY.kind[kind],
-        icon: <Symbol />,
+        icon: <Symbol name={ATTACH_SYMBOL[kind]} />,
         disabled: full,
         ...(full ? { detail: ASK_ATTACH_COPY.full } : {}),
         // The list opens over the field and takes the focus.
@@ -193,7 +188,7 @@ export function AskAttachPlus({
       entries={entries}
       trigger={
         <IconButton label={ASK_ATTACH_COPY.attach} corner="flush">
-          <S.plus aria-hidden="true" />
+          <Symbol name="plus" />
         </IconButton>
       }
     />

@@ -35,14 +35,14 @@ import {
 import { ChatCard } from "@repo/ui/web/chat-card";
 import { Button } from "../ui/button";
 import { cn } from "../ui/cn";
-import { EmojiText } from "../ui/emoji";
+import { EmojiText } from "@repo/ui/web/emoji";
 import { TextField } from "../ui/field";
-import { FOCUS_CLASS } from "../ui/focus";
+import { FOCUS_CLASS } from "@repo/ui/web/focus";
 import { Menu } from "../ui/menu";
 import { LinkButton } from "../ui/section-header";
 import { CardLine, CardTitle, CardType } from "../ui/message-card";
-import { ProgressBar } from "../ui/progress";
-import { S } from "../ui/symbol";
+import { ProgressBar } from "@repo/ui/web/progress";
+import { Symbol } from "@repo/ui/web/symbol";
 import { exportEntries } from "./export-entries";
 import type { RowKit } from "./row-kit";
 
@@ -179,12 +179,7 @@ export function SignupCard({
                     )}
                   >
                     <EmojiText text={slot.label} />
-                    {action.held ? (
-                      <S.check
-                        aria-hidden="true"
-                        className="fr:size-icon-small fr:shrink-0"
-                      />
-                    ) : null}
+                    {action.held ? <Symbol name="check" size="small" /> : null}
                   </span>
                   <span className="fr:shrink-0 fr:text-text-muted fr:tabular-nums">
                     {signupSlotStatus(slot, tally)}
@@ -193,7 +188,7 @@ export function SignupCard({
                 {percent !== null ? (
                   <ProgressBar
                     share={percent / 100}
-                    fillClass={action.held ? undefined : "fr:bg-control-mark"}
+                    tone={action.held ? undefined : "others"}
                   />
                 ) : null}
               </button>

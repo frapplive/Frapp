@@ -24,8 +24,8 @@ import {
   text,
 } from "@repo/theme/phone";
 import { phoneMoveTimer } from "./content-ready";
-import { useOnHouse } from "./on-house";
-import { useAccent, useUi } from "./provider";
+import { useOnHouse } from "@repo/ui/phone/stands-on";
+import { useAccent, useUi } from "@repo/ui/phone/around";
 
 /**
  * What the phone's keyboard offers the code from: iOS reads Mail

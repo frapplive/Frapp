@@ -46,16 +46,16 @@ import { useShellNav } from "../shell/use-shell-nav";
 import { SuggestionTaskScreen } from "../tasks/task-form-screen";
 import { AnswerPills } from "../ui/answer-pills";
 import { Button } from "../ui/button";
-import { Chip } from "../ui/chip";
-import { emojiText } from "../ui/emoji";
+import { Chip } from "@repo/ui/phone/chip";
+import { emojiText } from "@repo/ui/phone/emoji";
 import { Face } from "../ui/face";
 import { useFailureToast } from "../ui/failure-toast";
 import { Field, TextField } from "../ui/field";
 import { MoreMenu } from "../ui/menu";
 import { Picker } from "../ui/picker";
-import { useAccent } from "../ui/provider";
+import { useAccent } from "@repo/ui/phone/around";
 import { Choice } from "../ui/segments";
-import { Symbol, type SymbolName } from "../ui/symbol";
+import { Symbol, type SymbolName } from "@repo/ui/phone/symbol";
 import { TaskFace } from "../ui/task-card";
 import { useAskCardForms } from "./ask-card-forms";
 import { ReportAnswerSheet } from "./report-answer-sheet";
@@ -448,6 +448,7 @@ function PointsCard({ nameOf, ...state }: AskCardState) {
                 tint={avatarTintFor(userId)}
               />
             }
+            fixed={card.busy}
             onRemove={card.busy ? undefined : () => view.remove(userId)}
             removeLabel={`${ACT_COPY.remove_member} ${nameOf(userId)}`}
           />

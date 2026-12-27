@@ -27,15 +27,15 @@ import {
   SkeletonHeading,
   SkeletonRow,
 } from "../ui/states";
-import { S } from "../ui/symbol";
 import { errorToast, toast } from "../ui/toast";
 import { RowValue } from "./notifications-page";
+import { Symbol } from "@repo/ui/web/symbol";
 
 /** Each kind of device's symbol: a phone, a laptop, a globe (`N-PhoneStates`). */
 const KIND_SYMBOL = {
-  phone: S.phoneApp,
-  desktop: S.desktopApp,
-  browser: S.browser,
+  phone: "phoneApp",
+  desktop: "desktopApp",
+  browser: "browser",
 } as const satisfies Record<DeviceKind, unknown>;
 
 /**
@@ -181,11 +181,11 @@ function DeviceRow({
   onSignOut?: () => void;
 }) {
   const kind = deviceKind(device);
-  const Glyph = KIND_SYMBOL[kind];
+  const glyph = KIND_SYMBOL[kind];
   return (
     <Row
       size="compact"
-      lead={<Glyph aria-hidden="true" className="fr:size-icon" />}
+      lead={<Symbol name={glyph} size="regular" />}
       title={onSignOut ? device.label : DEVICES_PAGE_WORDS.thisDevice[kind]}
       trailing={
         onSignOut ? (

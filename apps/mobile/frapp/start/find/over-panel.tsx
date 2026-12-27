@@ -23,11 +23,11 @@ import {
   space,
   text,
 } from "@repo/theme/phone";
-import { pressState, pressTag } from "../../ui/press-name";
-import { useUi } from "../../ui/provider";
+import { pressState, pressTag } from "@repo/ui/phone/press-name";
+import { useUi } from "@repo/ui/phone/around";
 import { Skeleton, SkeletonWords } from "../../ui/states";
-import { Symbol } from "../../ui/symbol";
-import { touchReach } from "../../ui/touch";
+import { Symbol } from "@repo/ui/phone/symbol";
+import { touchReach } from "@repo/ui/phone/touch";
 import type { Leaving } from "../leaving";
 
 /**

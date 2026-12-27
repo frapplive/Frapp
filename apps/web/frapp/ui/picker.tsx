@@ -13,16 +13,16 @@ import { optionMatchesSearch } from "@repo/hooks/fuzzy-match";
 import { CONTROL_WORDS, nothingMatchesLine } from "@repo/validation";
 import { cn } from "./cn";
 import type { ControlSize } from "./control-size";
-import { useFieldControl } from "./field";
+import { useFieldControl } from "@repo/ui/web/field-control";
 import {
   FIELD_FOCUS_CLASS,
   FIELD_LINE_CLASS,
   FIELD_REST_CLASS,
 } from "./filled-field";
-import { FOCUS_CLASS, REACH_CLASS } from "./focus";
-import { PLATE_FOCUS_CLASSES, useOnPlate } from "./on-plate";
+import { FOCUS_CLASS, REACH_CLASS } from "@repo/ui/web/focus";
+import { PLATE_FOCUS_CLASSES, useOnPlate } from "@repo/ui/web/stands-on";
 import { Popover } from "./popover";
-import { S } from "./symbol";
+import { Symbol } from "@repo/ui/web/symbol";
 
 /**
  * The pill a picked value sits in (the boards' `.chip.pk`): the value in
@@ -137,12 +137,10 @@ export function PickerPill({
       >
         {words}
       </span>
-      <S.expand
-        aria-hidden="true"
-        className={cn(
-          "fr:size-icon-small fr:shrink-0",
-          !plate && "fr:text-text-muted",
-        )}
+      <Symbol
+        name="expand"
+        size="small"
+        className={cn(!plate && "fr:text-text-muted")}
       />
     </button>
   );
@@ -442,10 +440,7 @@ export function PickerList<T extends string>({
           </span>
         )}
         {isChecked(option.value) ? (
-          <S.check
-            aria-hidden="true"
-            className="fr:size-icon-small fr:shrink-0"
-          />
+          <Symbol name="check" size="small" />
         ) : counts ? (
           <span className="fr:size-icon-small fr:shrink-0" />
         ) : null}

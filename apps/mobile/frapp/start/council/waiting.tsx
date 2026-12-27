@@ -3,7 +3,7 @@ import type { CouncilFlow } from "@repo/hooks/use-council-flow";
 import { START_WORDS } from "@repo/validation";
 import { color, space } from "@repo/theme/phone";
 import { Button } from "../../ui/button";
-import { Symbol } from "../../ui/symbol";
+import { Symbol } from "@repo/ui/phone/symbol";
 import { AppAhead } from "../app-ahead";
 import { Card, RowWords } from "../find/over-panel";
 

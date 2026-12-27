@@ -116,7 +116,7 @@ describe("the phone's Chapter › Logs", () => {
     await act(async () => pressable("Person")!.props.onPress());
     await act(async () => pressable("Sam Rivera")!.props.onPress());
     expect(state.filters.at(-1)).toMatchObject({ person: "u2" });
-    expect(screenText(tree!)).toContain("Person: Sam Rivera");
+    expect(screenText(tree!)).toContain("Person\nSam Rivera");
   });
 
   it("shows older entries on asking", async () => {

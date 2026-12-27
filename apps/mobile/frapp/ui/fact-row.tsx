@@ -6,10 +6,10 @@ import {
 import { OWN_PROFILE_WORDS as WORDS } from "@repo/hooks/own-profile";
 import { color } from "@repo/theme/phone";
 import { Fact } from "@repo/ui/phone/fact";
-import { AboutMark } from "./about-mark";
-import { HoverWord } from "./hover-word";
-import { pressTag } from "./press-name";
-import { Symbol } from "./symbol";
+import { AboutMark } from "@repo/ui/phone/word-mark";
+import { HoverWord } from "@repo/ui/phone/hover-word";
+import { pressTag } from "@repo/ui/phone/press-name";
+import { Symbol } from "@repo/ui/phone/symbol";
 
 /**
  * A fact (`@repo/ui`'s `fact`) and what its press does, on your Profile or a

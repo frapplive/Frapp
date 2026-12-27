@@ -20,7 +20,7 @@ import {
 import { offerCameraSettings } from "@/lib/camera-settings";
 import type { PickedImage } from "@/lib/chat/attachment-upload";
 import { useConnection } from "@/lib/connection/use-connection";
-import { selectionHaptic, successHaptic } from "@/lib/haptics";
+import { selectionHaptic, successHaptic } from "@repo/ui/phone/haptics";
 import {
   addRoom,
   pickAlbumPhotos,
@@ -37,7 +37,7 @@ import { PickerList, type PickerOption } from "../ui/picker";
 import { Group, Row } from "../ui/row";
 import { Sheet } from "../ui/sheet";
 import { EmptyLine, ErrorCard } from "../ui/states";
-import { Symbol } from "../ui/symbol";
+import { Symbol } from "@repo/ui/phone/symbol";
 import { AudienceLine } from "./audience-line";
 import { gridRows, LocalSquare, PhotoSquare } from "./photo-square";
 

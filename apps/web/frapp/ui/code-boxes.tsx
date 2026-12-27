@@ -6,7 +6,7 @@ import { typedCode } from "@repo/validation";
 import { cn } from "./cn";
 import { webMoveTimer } from "./content-ready";
 import { FIELD_BOX_CLASS } from "./filled-field";
-import { useOnHouse } from "./on-house";
+import { useOnHouse } from "@repo/ui/web/stands-on";
 import { usePrefersReducedMotion } from "./reduced-motion";
 
 /** How far the boxes go each way when a code is wrong. */

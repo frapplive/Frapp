@@ -18,13 +18,13 @@ import { rushMayBeDuplicate } from "@repo/hooks/rush-work";
 import type { TicketColour } from "@repo/theme/paper";
 import { ProspectCard, StageDot } from "@repo/ui/web/prospect";
 import { faceInitials, STATUS_WORDS } from "@repo/validation";
-import { S } from "../ui/symbol";
+import { Symbol } from "@repo/ui/web/symbol";
 import { cn } from "../ui/cn";
 import { CircleButton } from "../ui/day-list";
-import { FOCUS_CLASS } from "../ui/focus";
+import { FOCUS_CLASS } from "@repo/ui/web/focus";
 import { ContextMenu, MoreMenu, type MenuEntry } from "../ui/menu";
 import { PAPER_CLASS, PAPER_CURRENT_CLASS } from "../ui/paper";
-import { pressAttributes } from "../ui/press-name";
+import { pressAttributes } from "@repo/ui/web/press-name";
 import { useKeptScroll } from "../ui/use-kept-scroll";
 
 export type BoardProps = {
@@ -198,7 +198,7 @@ export function Board({
                 const entries: MenuEntry[] = [
                   {
                     label: RUSH_BOARD_WORDS.open,
-                    icon: <S.opens />,
+                    icon: <Symbol name="opens" />,
                     onSelect: () => onOpen(candidate),
                   },
                   ...(canMove
@@ -206,7 +206,7 @@ export function Board({
                         (stage): MenuEntry => ({
                           label: `${RUSH_MOVE_WORDS.moveTo} ${stage.label}`,
                           track: "board: move to",
-                          icon: <S.goTo />,
+                          icon: <Symbol name="goTo" />,
                           onSelect: () => onMove(candidate, [stage]),
                         }),
                       )
@@ -359,7 +359,11 @@ function Card({
           twin ? (
             <>
               {name}{" "}
-              <S.possibleDuplicate className="fr:inline fr:size-icon-small fr:align-text-bottom" />
+              <Symbol
+                name="possibleDuplicate"
+                size="small"
+                className="fr:inline fr:align-text-bottom"
+              />
             </>
           ) : (
             name

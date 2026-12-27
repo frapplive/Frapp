@@ -36,7 +36,7 @@ import {
 } from "../ui/failure-toast";
 import { Field, TextField } from "../ui/field";
 import { Group, Row } from "../ui/row";
-import { S } from "../ui/symbol";
+import { Symbol } from "@repo/ui/web/symbol";
 import { toast } from "../ui/toast";
 
 function refusal(caught: unknown): string {
@@ -289,9 +289,10 @@ function PickView({
         <Group>
           <Row
             lead={
-              <S.folder
-                aria-hidden="true"
-                className="fr:size-icon-small fr:text-text-muted"
+              <Symbol
+                name="folder"
+                size="small"
+                className="fr:text-text-muted"
               />
             }
             title={
@@ -300,10 +301,7 @@ function PickView({
             meta={folder ? WORDS.pickAgain : undefined}
             onOpen={flow.picking || connecting ? undefined : flow.choose}
             trailing={
-              <S.open
-                aria-hidden="true"
-                className="fr:size-icon-small fr:text-text-faint"
-              />
+              <Symbol name="open" size="small" className="fr:text-text-faint" />
             }
           />
         </Group>
@@ -361,7 +359,7 @@ function ShareByHand({
             rel="noopener noreferrer"
           >
             {WORDS.openFolder}
-            <S.opens aria-hidden="true" />
+            <Symbol name="opens" />
           </a>
         </Button>
         {waiting ? (

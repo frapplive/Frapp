@@ -2,9 +2,9 @@
 
 import type { ReactNode } from "react";
 import { cn } from "../ui/cn";
-import { FOCUS_INSIDE_CLASS } from "../ui/focus";
-import { pressAttributes } from "../ui/press-name";
-import type { SymbolIcon } from "../ui/symbol";
+import { FOCUS_INSIDE_CLASS } from "@repo/ui/web/focus";
+import { pressAttributes } from "@repo/ui/web/press-name";
+import { Symbol, type SymbolName } from "@repo/ui/web/symbol";
 
 /**
  * A row over the sidebar's channels: the press is its whole width. Each
@@ -18,14 +18,14 @@ const HOME_ROW_SYMBOL_CLASS =
 /** A quiet line that shows or hides rows: Show 3 more, 2 reminders set. */
 export function QuietLine({
   track,
-  icon: Icon,
+  icon,
   expanded,
   onClick,
   className,
   children,
 }: {
   track: string;
-  icon: SymbolIcon;
+  icon: SymbolName;
   expanded: boolean;
   onClick: () => void;
   /** Its side padding, and a flex share. */
@@ -45,7 +45,7 @@ export function QuietLine({
         className,
       )}
     >
-      <Icon aria-hidden="true" className={HOME_ROW_SYMBOL_CLASS} />
+      <Symbol name={icon} className={HOME_ROW_SYMBOL_CLASS} />
       {children}
     </button>
   );

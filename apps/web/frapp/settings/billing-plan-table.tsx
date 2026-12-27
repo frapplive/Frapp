@@ -5,7 +5,7 @@ import {
   planMatrixRows,
   planMatrixTitle,
 } from "@repo/hooks/plan-billing-settings";
-import { Chip } from "../ui/chip";
+import { Chip } from "@repo/ui/web/chip";
 import { Group, Row } from "../ui/row";
 import { SectionHeader } from "../ui/section-header";
 
@@ -34,7 +34,7 @@ export function BillingPlanTable({ onPaidPlan }: { onPaidPlan: boolean }) {
                 ? `${WORDS.notIncluded(WORDS.free)} · ${WORDS.included(WORDS.pro)}`
                 : `${WORDS.included(WORDS.free)} · ${WORDS.included(WORDS.pro)}`
             }
-            trailing={row.pro ? <Chip tone="on">{WORDS.pro}</Chip> : null}
+            trailing={row.pro ? <Chip label={WORDS.pro} tone="on" /> : null}
           />
         ))}
       </Group>

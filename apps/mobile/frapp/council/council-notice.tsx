@@ -21,7 +21,7 @@ import {
 } from "../ui/failure-toast";
 import { Field, TextField } from "../ui/field";
 import { Sheet } from "../ui/sheet";
-import { Symbol } from "../ui/symbol";
+import { Symbol } from "@repo/ui/phone/symbol";
 import { toast } from "../ui/toast";
 
 /**

@@ -3,7 +3,7 @@ import { MEETING_RECORDER_COPY, meetingRecorderClock } from "@repo/validation";
 import { usePlayback } from "@/lib/minutes/playback/use-playback";
 import { color, radius, space, text } from "@repo/theme/phone";
 import { IconButton } from "./button";
-import { useAccent } from "./provider";
+import { useAccent } from "@repo/ui/phone/around";
 
 /**
  * A recording to play back in the new look (#7569): one play / pause, a
@@ -101,6 +101,10 @@ const styles = StyleSheet.create({
     backgroundColor: color.line,
   },
   fill: { height: space[1] },
-  time: { ...text("meta"), color: color.textMuted, fontVariant: ["tabular-nums"] },
+  time: {
+    ...text("meta"),
+    color: color.textMuted,
+    fontVariant: ["tabular-nums"],
+  },
   problem: { color: color.bad },
 });

@@ -12,13 +12,13 @@ import {
 } from "@repo/validation";
 import { ComposerUploads } from "../chat/composer-uploads";
 import { color, composerAnatomy, radius, space } from "@repo/theme/phone";
-import { Chip } from "../ui/chip";
+import { Chip } from "@repo/ui/phone/chip";
 import { FieldPlus, useMenuOverKeyboard } from "../ui/field-plus";
 import { Menu, type MenuEntry } from "../ui/menu";
 import { DICTATION_COPY } from "@/lib/dictation/dictation-words";
 import { PickerList } from "../ui/picker";
 import { Sheet } from "../ui/sheet";
-import { Symbol, type SymbolName } from "../ui/symbol";
+import { Symbol, type SymbolName } from "@repo/ui/phone/symbol";
 
 /** What Ask's field carries with a question (`useAskAttachments`). */
 export type AskAttachments = ReturnType<typeof useAskAttachments>;

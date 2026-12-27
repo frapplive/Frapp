@@ -15,13 +15,13 @@ import type { ChatMessage } from "@repo/chat-core/types";
 import { useNow } from "@repo/hooks";
 import { CHAT_CARD_WORDS } from "@repo/validation";
 import { ChatCard } from "@repo/ui/web/chat-card";
-import { ChoiceMark } from "../ui/choice-mark";
+import { ChoiceMark } from "@repo/ui/web/choice-mark";
 import { cn } from "../ui/cn";
-import { EmojiText } from "../ui/emoji";
-import { FOCUS_CLASS } from "../ui/focus";
+import { EmojiText } from "@repo/ui/web/emoji";
+import { FOCUS_CLASS } from "@repo/ui/web/focus";
 import { LinkButton } from "../ui/section-header";
 import { CardLine, CardTitle, CardType } from "../ui/message-card";
-import { ProgressBar } from "../ui/progress";
+import { ProgressBar } from "@repo/ui/web/progress";
 import { useChapterModules } from "./chapter-modules";
 import type { RowKit } from "./row-kit";
 
@@ -44,8 +44,6 @@ const OPTION_OPEN_CLASS =
   "fr:cursor-pointer fr:hover:bg-fill-hover fr:active:bg-fill-active";
 const OPTION_SHUT_CLASS = "fr:cursor-default";
 /** Your pick fills solid, the rest at half strength (R6Cards). */
-const FILL_MINE_CLASS = "fr:bg-text";
-const FILL_OTHER_CLASS = "fr:bg-control-mark";
 
 /**
  * A poll in a conversation (R6Cards): the question, one row per option with
@@ -155,7 +153,7 @@ export function PollCard({
               </span>
               <ProgressBar
                 share={share / 100}
-                fillClass={picked ? FILL_MINE_CLASS : FILL_OTHER_CLASS}
+                tone={picked ? undefined : "others"}
               />
             </button>
           );

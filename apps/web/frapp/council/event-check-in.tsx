@@ -14,12 +14,12 @@ import { saveCodePicture } from "../recruitment/code-picture";
 import { Button } from "../ui/button";
 import { cn } from "../ui/cn";
 import { copyText } from "../ui/copy";
-import { FOCUS_CLASS } from "../ui/focus";
+import { FOCUS_CLASS } from "@repo/ui/web/focus";
 import { MENU_ITEM_CLASS } from "../ui/menu";
 import { Popover } from "../ui/popover";
-import { pressAttributes } from "../ui/press-name";
-import { Switch } from "../ui/switch";
-import { S } from "../ui/symbol";
+import { pressAttributes } from "@repo/ui/web/press-name";
+import { Switch } from "@repo/ui/web/switch";
+import { Symbol } from "@repo/ui/web/symbol";
 import { errorToast } from "../ui/toast";
 
 const LINE_CLASS = cn(
@@ -54,7 +54,7 @@ export function CouncilCheckInButton({
       padded={false}
       label={WORDS.checkIn}
       trigger={
-        <Button variant="main" glyph={<S.qrCode aria-hidden="true" />}>
+        <Button variant="main" glyph={<Symbol name="qrCode" />}>
           {WORDS.checkIn}
         </Button>
       }
@@ -83,7 +83,7 @@ export function CouncilCheckInButton({
             onClick={() => setOpen(false)}
             className={LINE_CLASS}
           >
-            <Line icon={<S.expandPane />}>{WORDS.showCode}</Line>
+            <Line icon={<Symbol name="expandPane" />}>{WORDS.showCode}</Line>
           </a>
           <button
             {...pressAttributes("Copy council code link")}
@@ -101,7 +101,7 @@ export function CouncilCheckInButton({
             }}
             className={LINE_CLASS}
           >
-            <Line icon={<S.link />} aside={WORDS.forSlide}>
+            <Line icon={<Symbol name="link" />} aside={WORDS.forSlide}>
               {WORDS.copyLink}
             </Line>
           </button>
@@ -119,7 +119,7 @@ export function CouncilCheckInButton({
             }}
             className={LINE_CLASS}
           >
-            <Line icon={<S.photo />} aside={WORDS.noInternet}>
+            <Line icon={<Symbol name="photo" />} aside={WORDS.noInternet}>
               {WORDS.picture}
             </Line>
           </button>

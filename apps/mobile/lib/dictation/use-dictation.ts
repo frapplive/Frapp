@@ -6,7 +6,7 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
-import { selectionHaptic } from "../haptics";
+import { selectionHaptic } from "@repo/ui/phone/haptics";
 import {
   isDictationAvailable,
   requestDictationPermission,

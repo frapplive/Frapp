@@ -16,11 +16,11 @@ import { color, opacity, radius, size, space, text } from "@repo/theme/phone";
 import { Beside, type Box, openBeside } from "./beside";
 import { FilterSheet, type PageFilter } from "./filter-sheet";
 import { PickerList, type PickerOption } from "./picker";
-import { emojiText } from "./emoji";
-import { pressTag } from "./press-name";
-import { useAccent } from "./provider";
+import { emojiText } from "@repo/ui/phone/emoji";
+import { pressTag } from "@repo/ui/phone/press-name";
+import { useAccent } from "@repo/ui/phone/around";
 import { SkeletonLine } from "./states";
-import { Symbol } from "./symbol";
+import { Symbol } from "@repo/ui/phone/symbol";
 
 /**
  * One of a page's views: how many are in it, whether they wait on someone
@@ -41,7 +41,7 @@ type ViewWordProps<T extends string> = {
   onAgain?: () => void;
   /** What the views are of, for a screen reader: "Calendar views". */
   label: string;
-  /** Its recorded name when the label is built at runtime (`press-name.ts`). */
+  /** Its recorded name when the label is built at runtime (`press-name`). */
   track?: string;
   /** The page's filters, the last row of the same list. */
   filter?: PageFilter;

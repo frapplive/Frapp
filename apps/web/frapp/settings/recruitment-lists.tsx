@@ -36,8 +36,8 @@ import { Picker } from "../ui/picker";
 import { Group, Row } from "../ui/row";
 import { AddLine, Sortable } from "../ui/sortable";
 import { ErrorCard, SkeletonRow } from "../ui/states";
-import { Switch } from "../ui/switch";
-import { S } from "../ui/symbol";
+import { Switch } from "@repo/ui/web/switch";
+import { Symbol } from "@repo/ui/web/symbol";
 import { tellAs } from "../ui/toast";
 import { ReadOnlyLine } from "./chapter-profile-field";
 
@@ -96,7 +96,7 @@ export function StagesView() {
             onClick={() => setAdding(true)}
             unmet={isOffline ? OFFLINE_WORD : undefined}
           >
-            <S.plus aria-hidden="true" className="fr:size-icon-small" />
+            <Symbol name="plus" size="small" />
             {WORDS.stages.newStage}
           </Button>
         </div>
@@ -118,7 +118,7 @@ export function StagesView() {
                 label={renameStageLabel(draft.label)}
                 onClick={() => setRenaming(draft)}
               >
-                <S.edit aria-hidden="true" />
+                <Symbol name="edit" />
               </IconButton>
               <Switch
                 track="recruitment-lists: show"
@@ -237,7 +237,10 @@ export function TagsView() {
                   label={WORDS.moreFor(tag.label)}
                   entries={tagMenuEntries(tag, {
                     offline: isOffline,
-                    icons: { rename: <S.edit />, delete: <S.delete /> },
+                    icons: {
+                      rename: <Symbol name="edit" />,
+                      delete: <Symbol name="delete" />,
+                    },
                     onRename: setRenaming,
                     onDelete: setDeleting,
                   })}

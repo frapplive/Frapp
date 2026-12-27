@@ -14,7 +14,7 @@ import {
   type VideoEmbed,
 } from "@repo/validation";
 import { cn } from "../ui/cn";
-import { FOCUS_CLASS } from "../ui/focus";
+import { FOCUS_CLASS } from "@repo/ui/web/focus";
 import { PlayMark } from "../ui/play-mark";
 
 /** The Open Graph image's shape, held before it loads so the row never jumps. */

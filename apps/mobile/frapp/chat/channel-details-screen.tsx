@@ -12,7 +12,7 @@ import { color } from "@repo/theme/phone";
 import { Header } from "../ui/header";
 import { Group, Row } from "../ui/row";
 import { Screen } from "../ui/screen";
-import { Symbol } from "../ui/symbol";
+import { Symbol } from "@repo/ui/phone/symbol";
 import { ChannelDetails } from "./channel-details";
 import { ChannelMissing, useScreenChannel } from "./screen-channel";
 

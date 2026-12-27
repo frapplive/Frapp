@@ -10,7 +10,7 @@ import { renderToString } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { size } from "@repo/theme/tokens";
 import { ConversationFrame } from "../chat/conversation-frame";
-import { pressAttributes } from "../ui/press-name";
+import { pressAttributes } from "@repo/ui/web/press-name";
 import { PanelBesideContext, windowFormFor } from "./use-window-form";
 
 const state = vi.hoisted(() => ({ pathname: "/chat" }));

@@ -32,7 +32,7 @@ import {
 } from "@repo/theme/phone";
 import { usePosterSize } from "../ui/poster";
 import { useScrollLock } from "../ui/screen";
-import { Symbol } from "../ui/symbol";
+import { Symbol } from "@repo/ui/phone/symbol";
 import { AlbumImage } from "./photo-square";
 
 /** How far a screen reader's step moves the cover, of all it can move. */

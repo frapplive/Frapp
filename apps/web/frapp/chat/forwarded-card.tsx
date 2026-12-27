@@ -9,7 +9,7 @@ import type { ForwardedFrom } from "@repo/chat-core/types";
 import type { ReactNode } from "react";
 import { formatMessageTime } from "@repo/formatting";
 import type { ForwardedFacts } from "@repo/hooks/chat-row-facts";
-import { EmojiText } from "../ui/emoji";
+import { EmojiText } from "@repo/ui/web/emoji";
 import { MessageBody } from "./message-body";
 
 export type { ForwardedFacts };

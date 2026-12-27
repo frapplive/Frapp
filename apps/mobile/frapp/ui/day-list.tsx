@@ -1,8 +1,8 @@
 import type { ReactNode } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
-import { color, radius, size, space, text } from "@repo/theme/phone";
-import { pressTag } from "./press-name";
-import { Symbol } from "./symbol";
+import { color, size, space, text } from "@repo/theme/phone";
+import { ChoiceMark } from "@repo/ui/phone/choice-mark";
+import { pressTag } from "@repo/ui/phone/press-name";
 
 /**
  * A list of days (R2Phones, R15Required), web's `ui/day-list.tsx` on the
@@ -37,43 +37,6 @@ export function DaySection({
 }
 
 /**
- * A task's circle: empty while it is open (R2Phones). Red once it is
- * late.
- * Ticked once it is done, in a checkbox's ticked look (`ui/checkbox.tsx`).
- */
-export function TaskCircle({
-  overdue = false,
-  done = false,
-}: {
-  overdue?: boolean;
-  done?: boolean;
-}) {
-  if (done) {
-    return (
-      <View
-        style={[styles.circle, styles.circleDone]}
-        accessibilityElementsHidden
-        importantForAccessibility="no"
-      >
-        <Symbol name="check" size="small" tint={color.onMainButton} />
-      </View>
-    );
-  }
-  return (
-    <View
-      style={[
-        styles.circle,
-        {
-          borderColor: overdue ? color.bad : color.controlMark,
-        },
-      ]}
-      accessibilityElementsHidden
-      importantForAccessibility="no"
-    />
-  );
-}
-
-/**
  * The circle as a press, web's `CircleButton`: Mark done on one's own task,
  * Mark joined on the board's row.
  */
@@ -81,7 +44,7 @@ export function CircleButton({
   label,
   track,
   overdue,
-  done,
+  done = false,
   disabled = false,
   onPress,
 }: {
@@ -104,7 +67,7 @@ export function CircleButton({
       hitSlop={space[2]}
       onPress={onPress}
     >
-      <TaskCircle overdue={overdue} done={done} />
+      <ChoiceMark shape="round" checked={done} late={overdue} />
     </Pressable>
   );
 }
@@ -115,16 +78,4 @@ const styles = StyleSheet.create({
   heading: { paddingHorizontal: size.screenInset },
   headingText: { ...text("title", "bold"), color: color.text },
   date: { ...text("label"), color: color.textMuted },
-  circle: {
-    width: size.icon,
-    height: size.icon,
-    borderRadius: radius.full,
-    borderWidth: 2,
-  },
-  circleDone: {
-    alignItems: "center",
-    justifyContent: "center",
-    borderColor: color.mainButton,
-    backgroundColor: color.mainButton,
-  },
 });

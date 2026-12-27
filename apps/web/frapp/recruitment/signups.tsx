@@ -28,8 +28,8 @@ import { useFailureToast } from "../ui/failure-toast";
 import { Group, Row } from "../ui/row";
 import { LinkButton, SectionHeader } from "../ui/section-header";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
-import { Switch } from "../ui/switch";
-import { S } from "../ui/symbol";
+import { Switch } from "@repo/ui/web/switch";
+import { Symbol } from "@repo/ui/web/symbol";
 import { cn } from "../ui/cn";
 import { errorToast } from "../ui/toast";
 import { CodeNameDialog } from "./code-name-dialog";
@@ -161,9 +161,10 @@ export function RecruitmentSignups({
             <span className="fr:flex fr:items-center fr:gap-2 fr:text-meta fr:text-text-muted fr:tabular-nums">
               {form.questions.length}
               {canManage ? (
-                <S.open
-                  aria-hidden="true"
-                  className="fr:size-icon-small fr:text-text-faint"
+                <Symbol
+                  name="open"
+                  size="small"
+                  className="fr:text-text-faint"
                 />
               ) : null}
             </span>
@@ -187,14 +188,15 @@ export function RecruitmentSignups({
           {codes.map((code) => (
             <Row
               key={code.id ?? ""}
-              lead={<S.qrCode aria-hidden="true" className="fr:size-icon" />}
+              lead={<Symbol name="qrCode" size="regular" />}
               title={code.name}
               current={openCode === (code.id ?? "")}
               onOpen={() => onOpenCode(code)}
               trailing={
-                <S.open
-                  aria-hidden="true"
-                  className="fr:size-icon-small fr:text-text-faint"
+                <Symbol
+                  name="open"
+                  size="small"
+                  className="fr:text-text-faint"
                 />
               }
             />
@@ -230,9 +232,10 @@ export function RecruitmentSignups({
                 title={candidate.display_name}
                 meta={rushSignupLine(candidate)}
                 trailing={
-                  <S.open
-                    aria-hidden="true"
-                    className="fr:size-icon-small fr:text-text-faint"
+                  <Symbol
+                    name="open"
+                    size="small"
+                    className="fr:text-text-faint"
                   />
                 }
                 onOpen={() => onOpen(candidate)}

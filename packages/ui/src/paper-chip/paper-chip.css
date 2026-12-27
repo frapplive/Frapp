@@ -1,7 +1,6 @@
 /* GENERATED from paper-chip.look.ts. Don't edit: npm run looks:write -w packages/ui */
 @layer components {
   .ui-paper-chip-frame {
-    position: relative;
     display: flex;
     flex-direction: column;
     flex-shrink: 0;
@@ -52,7 +51,6 @@
     background-color: var(--fr-color-ticket-stub-green);
   }
   .ui-paper-chip-dot {
-    position: relative;
     display: flex;
     flex-direction: column;
     flex-shrink: 0;
@@ -92,7 +90,6 @@
     background-color: var(--fr-color-ticket-stub-green);
   }
   .ui-paper-chip-check {
-    position: relative;
     display: flex;
     flex-direction: column;
     flex-shrink: 0;
@@ -106,7 +103,6 @@
     stroke: var(--fr-color-paper-ink);
   }
   .ui-paper-chip-word {
-    position: relative;
     margin: 0;
     flex-shrink: 0;
     min-width: 0;

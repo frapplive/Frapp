@@ -1,7 +1,7 @@
 import type { ComponentProps, ReactNode } from "react";
 import { plateOf } from "@repo/theme/paper";
 import { Plate as Drawn } from "@repo/ui/phone/plate";
-import { OnPlateProvider } from "./on-plate";
+import { OnPlateProvider } from "@repo/ui/phone/stands-on";
 
 export {
   PlatePicks,
