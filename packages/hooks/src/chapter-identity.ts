@@ -15,7 +15,11 @@ import {
   type OrgMarkFields,
 } from "@repo/org-archetypes";
 import { HOUSE_SEED } from "@repo/chapter-theme/accent-vars";
-import { FOUNDED_YEAR_MIN, resolveChapterMark } from "@repo/validation";
+import {
+  CHAPTER_MARK_LETTERS,
+  FOUNDED_YEAR_MIN,
+  resolveChapterMark,
+} from "@repo/validation";
 
 /**
  * The accent a chapter starts with when the directory has none and the founder
@@ -265,6 +269,21 @@ export function chapterMarkFor(chapter: {
     branding,
     name: chapter.name,
   });
+}
+
+/** About how wide a bold capital is, as a share of its size. */
+const CAPITAL = 0.72;
+
+/**
+ * A mark's letters drawn in a square `across` wide: how big they fit, and
+ * where they stand to be in its middle.
+ */
+export function markLetterPlace(letters: string, across: number) {
+  const { size: tallest, room, baseline } = CHAPTER_MARK_LETTERS;
+  const size =
+    across *
+    Math.min(tallest, room / (Math.max(1, [...letters].length) * CAPITAL));
+  return { size, x: across / 2, y: across / 2 + size * baseline };
 }
 
 /**

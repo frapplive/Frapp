@@ -9,12 +9,12 @@ import {
   RUSH_BID_VOTE_WORDS as WORDS,
 } from "@repo/hooks/rush-bid-vote-words";
 import type { RushBidVoteAnswer } from "@repo/validation";
+import { Rating } from "@repo/ui/phone/rating";
 import { color, size, space, text } from "@repo/theme/phone";
 import { AnswerPills } from "../ui/answer-pills";
 import { Face } from "../ui/face";
 import { Group, Row } from "../ui/row";
 import { LinkButton } from "../ui/section-header";
-import { StarFigure } from "../ui/stars";
 import { EmptyLine } from "../ui/states";
 import {
   BidVoteChips,
@@ -57,7 +57,8 @@ export function BidVoteList({
             meta={(voting(name) && name.line) || undefined}
             trailing={
               name.rating ? (
-                <StarFigure
+                <Rating
+                  on="row"
                   average={name.rating.average}
                   label={RUSH_BOARD_WORDS.rating(name.rating.average)}
                 />

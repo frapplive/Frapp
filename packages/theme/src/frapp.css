@@ -91,6 +91,8 @@
   --color-paper-sheet-end: #e9dfcf;
   --color-paper-coral: #a85a43;
   --color-paper-coral-end: #8f4936;
+  --color-paper-violet: #5a4d76;
+  --color-paper-violet-end: #463c59;
   --color-paper-under: #b8ae9f;
   --color-paper-under-far: #8f8679;
   --color-paper-ring: #c4553a;
@@ -110,6 +112,7 @@
   --color-paper-ink-late: #ffb9a3;
   --background-image-paper-sheet: linear-gradient(180deg, #fdf8ee, #e9dfcf);
   --background-image-paper-coral: linear-gradient(180deg, #a85a43, #8f4936);
+  --background-image-paper-violet: linear-gradient(180deg, #5a4d76, #463c59);
   --color-dot-plain: #999083;
   --color-dot-amber: #B28C49;
   --color-dot-coral: #BB6759;
@@ -288,6 +291,7 @@
   --spacing-strip-person: 72px;
   --spacing-person: 88px;
   --spacing-fact-label: 108px;
+  --spacing-fact-label-small: 84px;
   --spacing-face-stage: 5.25rem;
   --spacing-stage-foot: 12.5rem;
   --spacing-mark: 1.875rem;
@@ -314,6 +318,8 @@
   --spacing-photo-alone: 320px;
   --spacing-viewer-side: 120px;
   --spacing-qr-code: 264px;
+  --spacing-qr-code-phone: 230px;
+  --spacing-qr-code-small: 190px;
   --spacing-empty-art: 300px;
   --spacing-empty-art-phone: 264px;
   --spacing-empty-art-row: 104px;

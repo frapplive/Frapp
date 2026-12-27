@@ -21,6 +21,7 @@ import {
 } from "@repo/validation";
 import type { components } from "@repo/api-sdk";
 import type { TicketColour } from "@repo/theme/paper";
+import { useServesChapterFeatures } from "./tenant-kind";
 import {
   useActiveChapterId,
   useFrappClient,
@@ -62,14 +63,16 @@ export function eventTypesQuery(client: FrappClient, chapterId: string | null) {
 /**
  * The chapter's event types, in its own order (`spec/behavior/events.md`
  * § Event types). The New event form's Type menu lists them; picking one fills
- * in points and attendance. Needs `members:view`.
+ * in points and attendance. Needs `members:view`. A council has none, so it
+ * never asks.
  */
 export function useEventTypes(options?: { enabled?: boolean }) {
   const client = useFrappClient();
   const chapterId = useActiveChapterId();
+  const servesChapter = useServesChapterFeatures();
   return useQuery({
     ...eventTypesQuery(client, chapterId),
-    enabled: (options?.enabled ?? true) && !!chapterId,
+    enabled: (options?.enabled ?? true) && !!chapterId && servesChapter,
   });
 }
 

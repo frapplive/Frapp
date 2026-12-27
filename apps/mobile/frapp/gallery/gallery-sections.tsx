@@ -12,12 +12,23 @@ import { color, radius, size, space, text } from "@repo/theme/phone";
 import { Adding } from "@repo/ui/phone/adding";
 import { TickBox } from "@repo/ui/phone/box";
 import { ClassCard } from "@repo/ui/phone/class-card";
+import { CodeCard } from "@repo/ui/phone/code-card";
+import { CodeStage } from "@repo/ui/phone/code-stage";
 import { DayTicket, OpenedDay } from "@repo/ui/phone/day-ticket";
 import { Decision } from "@repo/ui/phone/decision";
 import { EventTicket } from "@repo/ui/phone/event-ticket";
 import { FileTile } from "@repo/ui/phone/file-tile";
+import { History } from "@repo/ui/phone/history";
+import { Note as WrittenNote } from "@repo/ui/phone/note";
 import { PaperChip } from "@repo/ui/phone/paper-chip";
 import { Point, Points } from "@repo/ui/phone/points";
+import {
+  OpenedProspect,
+  ProspectCard,
+  ProspectFace,
+  StageDot,
+} from "@repo/ui/phone/prospect";
+import { Rating } from "@repo/ui/phone/rating";
 import {
   OpenedTask,
   TaskCard,
@@ -27,8 +38,17 @@ import {
 import { Ticket } from "@repo/ui/phone/ticket";
 import { Wall, WallDay, WallWeek } from "@repo/ui/phone/wall";
 import { classCardStates } from "@repo/ui/states/class-card";
+import { codeCardStates } from "@repo/ui/states/code-card";
+import { codeStageStates } from "@repo/ui/states/code-stage";
 import { decisionStates } from "@repo/ui/states/decision";
+import { historyStates } from "@repo/ui/states/history";
+import { noteStates } from "@repo/ui/states/note";
 import { pointStates } from "@repo/ui/states/points";
+import {
+  openedProspectStates,
+  prospectCardStates,
+} from "@repo/ui/states/prospect";
+import { ratingStates } from "@repo/ui/states/rating";
 import { addingStates } from "@repo/ui/states/adding";
 import { dayTicketStates, openedDayStates } from "@repo/ui/states/day-ticket";
 import { eventTicketStates } from "@repo/ui/states/event-ticket";
@@ -76,7 +96,7 @@ import {
 } from "../ui/states";
 import { Switch } from "../ui/switch";
 import { LockedValue, ViewOnly } from "../ui/locked";
-import { StarFigure, Stars } from "../ui/stars";
+import { Stars } from "../ui/stars";
 import { StatusSymbol } from "../ui/status-symbol";
 import { Symbol } from "../ui/symbol";
 import { toast } from "../ui/toast";
@@ -489,6 +509,7 @@ const TYPE_CHIP = paperChipStates["a type to pick"]!.props;
 const TICKET_CHIPS = Object.entries(paperChipStates).filter(
   ([, drawn]) => drawn.props.on === "ticket",
 );
+const SOMEBODY = prospectCardStates["one to reach out to"]!.props;
 const NEW_EVENT = eventTicketStates["a new one, with no type yet"]!.props;
 
 export function Lists({ say }: { say: Say }) {
@@ -558,6 +579,22 @@ export function Lists({ say }: { say: Say }) {
               </View>
             ),
           )}
+        </Stack>
+      </Section>
+      <Section title="A code to scan">
+        <Stack>
+          {Object.entries(codeCardStates).map(([state, { props }]) => (
+            <View key={state} style={styles.ticket}>
+              <CodeCard {...props} />
+              <Note>{state}</Note>
+            </View>
+          ))}
+          {Object.entries(codeStageStates).map(([state, { props }]) => (
+            <View key={state} style={styles.wholeCode}>
+              <CodeStage {...props} />
+              <Note>{`${state}, full screen`}</Note>
+            </View>
+          ))}
         </Stack>
       </Section>
       <Section title="Meeting, class and file">
@@ -703,6 +740,93 @@ export function Lists({ say }: { say: Say }) {
               </View>
             ),
           )}
+        </Stack>
+      </Section>
+      <Section title="Prospect and rating">
+        <Stack>
+          {Object.entries(prospectCardStates).map(([state, { props }]) => (
+            <View key={state} style={styles.ticket}>
+              <ProspectCard {...props} />
+              <Note>{state}</Note>
+            </View>
+          ))}
+          {Object.entries(openedProspectStates).map(
+            ([
+              state,
+              {
+                props: { menu, ...props },
+              },
+            ]) => (
+              <View key={state} style={styles.ticket}>
+                <OpenedProspect
+                  {...props}
+                  menu={
+                    menu && (
+                      <IconButton
+                        label="Close"
+                        symbol="close"
+                        onPress={() => say("Close")}
+                      />
+                    )
+                  }
+                />
+                <Note>{state}</Note>
+              </View>
+            ),
+          )}
+          <View style={styles.chips}>
+            <ProspectFace {...SOMEBODY} />
+            <StageDot {...SOMEBODY} />
+          </View>
+          {Object.entries(ratingStates).map(([state, { props }]) => (
+            <View key={state} style={styles.ticket}>
+              <Rating {...props} />
+              <Note>{state}</Note>
+            </View>
+          ))}
+        </Stack>
+      </Section>
+      <Section title="Notes and history">
+        <Stack>
+          {Object.entries(noteStates).map(
+            ([
+              state,
+              {
+                props: { menu, ...props },
+              },
+            ]) => (
+              <View key={state} style={styles.ticket}>
+                <WrittenNote
+                  {...props}
+                  face={<Face name="Devin Okafor" size="medium" />}
+                  menu={
+                    menu && (
+                      <IconButton
+                        label="Close"
+                        symbol="close"
+                        onPress={() => say("Close")}
+                      />
+                    )
+                  }
+                />
+                <Note>{state}</Note>
+              </View>
+            ),
+          )}
+          {Object.entries(historyStates).map(([state, drawn]) => (
+            <View key={state} style={styles.ticket}>
+              <History
+                items={drawn.props.items.map((item) => ({
+                  ...item,
+                  symbol: <Symbol name="people" tint={color.textMuted} />,
+                  end: item.end && (
+                    <Symbol name="lock" size="small" tint={color.textMuted} />
+                  ),
+                }))}
+              />
+              <Note>{state}</Note>
+            </View>
+          ))}
         </Stack>
       </Section>
       <Section title="Chip on paper">
@@ -931,7 +1055,6 @@ export function Lists({ say }: { say: Say }) {
             count="14 ratings"
             label="Rated 4.5 of 5"
           />
-          <StarFigure average="4.5" label="Rated 4.5 of 5" />
         </Line>
       </Section>
 
@@ -1659,6 +1782,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: size.screenInset,
   },
   ticket: { gap: space[1] },
+  wholeCode: { height: size.notificationsTall, gap: space[1] },
   chips: { flexDirection: "row", flexWrap: "wrap", gap: space[2] },
   glassCell: { flex: 1, gap: space[1] },
   glassSample: {

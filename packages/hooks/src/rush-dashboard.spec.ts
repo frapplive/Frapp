@@ -6,6 +6,7 @@ import {
   rushOpenColumns,
   type RushStageView,
 } from "./rush-pipeline";
+import { rushColumnColour } from "./rush-people";
 import type { RushPipelineCandidate } from "./use-rush-pipeline";
 
 const stage = (
@@ -124,6 +125,7 @@ describe("rushDashboard (#5973)", () => {
       rushOpenColumns(columns).map((column) => ({
         id: column.id,
         label: column.label,
+        color: rushColumnColour(column),
         count: byColumn.get(column.id)!.length,
       })),
     );

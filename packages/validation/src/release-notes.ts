@@ -70,6 +70,7 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
       "Frapp Intelligence has a new look, and you can stop an answer partway.",
       "Resources is one page now: your last meeting, your classes in Backwork and every file.",
       "A meeting's minutes are one page now: what happened, what's yours, what's next and what was decided.",
+      "Recruitment's sign-up code can fill the screen or print as a page, with your chapter's photo in it.",
     ],
     phone: [
       "Settings pages like Event types and Start a new semester no longer run to the edge of your phone's screen.",

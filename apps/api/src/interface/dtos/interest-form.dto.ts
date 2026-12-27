@@ -93,6 +93,30 @@ export class AddInterestFormLabelDto {
   label: string;
 }
 
+export class MakeSignUpPageDto {
+  @ApiPropertyOptional({
+    type: String,
+    format: 'uuid',
+    nullable: true,
+    description:
+      "The QR code the page carries, by its label's id. Without it, the form's own link.",
+  })
+  @IsOptional()
+  @IsUUID()
+  label_id?: string | null;
+}
+
+export class SignUpPageDto {
+  @ApiProperty({
+    description:
+      'Signed link to the page, one letter sheet as a PDF. Works for an hour.',
+  })
+  url: string;
+
+  @ApiProperty({ format: 'date-time' })
+  expires_at: string;
+}
+
 export class StartInterestFormCodeDto {
   @ApiProperty({
     description:

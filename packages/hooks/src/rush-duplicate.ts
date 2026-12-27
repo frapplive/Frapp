@@ -4,7 +4,7 @@ import {
   formatWeekdayDay,
   parseBareDateLocalNoon,
 } from "@repo/formatting";
-import { RUSH_RATING_MAX } from "@repo/validation";
+import { RUSH_RATING_MAX, formatRushDay } from "@repo/validation";
 import { rushInstantInSentence } from "./rush-dates";
 import {
   RUSH_BID_STATE_WORDS,
@@ -15,13 +15,12 @@ import {
 } from "./rush-pipeline";
 import { RUSH_PROSPECT_WORDS as WORDS } from "./rush-prospect";
 import {
-  rushFollowUpDayLine,
   rushFormReferrer,
   type RushSignUpSubmission,
 } from "./rush-prospect-side";
 import {
   useCarryRushDrafts,
-  type RushProspectThreadProps,
+  type RushProspectBodyProps,
 } from "./rush-prospect-pane";
 import { RUSH_FIELD_WORDS, type RushWriteFailed } from "./rush-work";
 import {
@@ -39,8 +38,8 @@ import {
 
 /**
  * Two prospects who may be one person (#5985): someone a member added by
- * hand, and a sign-up of the same name. The strip on top of either one's
- * thread and Compare, the two side by side with Merge and Different people,
+ * hand, and a sign-up of the same name. The card on either one's page and
+ * Compare, the two side by side with Merge and Different people,
  * for web's pane (`apps/web/frapp/recruitment/duplicate.tsx`) and the phone's
  * screen (`apps/mobile/frapp/recruitment/duplicate.tsx`).
  */
@@ -177,7 +176,9 @@ export function rushCompareRows({
       ...pick(
         (c) => ({
           text: c.follow_up_on
-            ? rushFollowUpDayLine(c.follow_up_on, today, c.follow_up_note)
+            ? [formatRushDay(c.follow_up_on, today), c.follow_up_note]
+                .filter(Boolean)
+                .join(" · ")
             : null,
         }),
         first(
@@ -287,7 +288,7 @@ export function useRushDuplicate({
   viewerId,
   hold,
 }: Pick<
-  RushProspectThreadProps,
+  RushProspectBodyProps,
   "candidate" | "access" | "today" | "viewerId" | "hold"
 >) {
   const pipeline = useRushPipeline();

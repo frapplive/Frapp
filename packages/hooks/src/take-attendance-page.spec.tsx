@@ -554,7 +554,10 @@ describe("useTakeAttendancePage", () => {
     const stub = client();
     const { result } = render(stub);
     expect(result.current.status).toBe("closed");
-    expect(stub.GET).not.toHaveBeenCalled();
+    // The space's own read says whether it is a chapter; nothing else goes out.
+    expect(stub.GET.mock.calls.map(([path]) => path)).toEqual([
+      "/v1/chapters/current",
+    ]);
   });
 
   it("is closed before check-in opens", () => {

@@ -2,7 +2,7 @@ import { useRef, useState, type ReactNode } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import * as WebBrowser from "expo-web-browser";
 import { useRouter } from "expo-router";
-import QRCode from "react-native-qrcode-svg";
+import type Svg from "react-native-svg";
 import { formatTimeOfDay } from "@repo/formatting";
 import {
   COUNCIL_EVENT_WORDS as WORDS,
@@ -36,7 +36,7 @@ import { useNowDate } from "@repo/hooks/use-now";
 import { SHELL_PLACE_NAMES } from "@repo/validation";
 import { shareCsv } from "@/lib/chat/share-csv";
 import { asRoute } from "@/lib/href";
-import { shareQrPicture, type QrDrawing } from "@/lib/share-qr";
+import { shareCodePicture } from "@/lib/share-code-picture";
 import { ConfirmDelete } from "../settings/roles-parts";
 import {
   councilEventChapterPath,
@@ -58,6 +58,7 @@ import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { Switch } from "../ui/switch";
 import { Symbol } from "../ui/symbol";
 import { errorToast, tellAs } from "../ui/toast";
+import { CodePicture } from "./code-picture";
 import { CouncilCount, EventHead, Headline } from "./event-rows";
 import { MemberMark } from "./recruitment-rows";
 
@@ -256,7 +257,7 @@ function CheckIn({
   actions: ReturnType<typeof useCouncilEventActions>;
 }) {
   const links = useCouncilEventLinks(event.id, true);
-  const drawing = useRef<QrDrawing | null>(null);
+  const drawing = useRef<Svg | null>(null);
   const open = actions.checkInAsked ?? event.check_in_open;
   const screen = links.data?.screen;
   const picture = links.data?.picture;
@@ -311,7 +312,7 @@ function CheckIn({
             trailing={<Text style={styles.aside}>{WORDS.noInternet}</Text>}
             onOpen={() => {
               if (!drawing.current) return;
-              void shareQrPicture(drawing.current, event.name).then(
+              void shareCodePicture(drawing.current, event.name).then(
                 (shared) => {
                   if (!shared) tell(WORDS.pictureFailed, "failed");
                 },
@@ -323,25 +324,7 @@ function CheckIn({
       {links.isError ? (
         <GroupNote tone="bad">{WORDS.linksFailed}</GroupNote>
       ) : null}
-      {/* Drawn out of sight: the picture is made from a code on screen. */}
-      {picture ? (
-        <View
-          style={styles.unseen}
-          accessibilityElementsHidden
-          importantForAccessibility="no-hide-descendants"
-          pointerEvents="none"
-        >
-          <QRCode
-            value={picture}
-            size={size.qrCode}
-            quietZone={space[3]}
-            ecl="M"
-            getRef={(ref: QrDrawing | null) => {
-              drawing.current = ref;
-            }}
-          />
-        </View>
-      ) : null}
+      {picture ? <CodePicture value={picture} drawnRef={drawing} /> : null}
     </View>
   );
 }
@@ -533,5 +516,4 @@ const styles = StyleSheet.create({
     color: color.textMuted,
     fontVariant: ["tabular-nums"],
   },
-  unseen: { position: "absolute", opacity: 0 },
 });

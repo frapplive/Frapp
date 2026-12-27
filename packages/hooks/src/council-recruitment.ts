@@ -8,7 +8,11 @@ import {
   parseBareDateLocalMidnight,
 } from "@repo/formatting";
 import type { components } from "@repo/api-sdk";
-import { preferredFirstName, RECRUITMENT_TERM_MAX } from "@repo/validation";
+import {
+  interestFormLabelName,
+  preferredFirstName,
+  RECRUITMENT_TERM_MAX,
+} from "@repo/validation";
 import { anyFilterRow, type FilterRow } from "./filter-rows";
 import { matchesWordStarts } from "./fuzzy-match";
 
@@ -196,14 +200,8 @@ export function councilFormWhen(
   const when = formatMessageTime(form.filled_at, now);
   const today = dayDelta(now, new Date(form.filled_at)) >= 0;
   const said = today ? `Today at ${when}` : when;
-  const label = councilCodeName(form.label);
+  const label = form.label && interestFormLabelName(form.label);
   return label ? `${label} · ${said}` : said;
-}
-
-/** A code's stored label, "quad-table", as words: "Quad table". */
-export function councilCodeName(label: string | null): string | null {
-  const words = label?.replace(/[-_]+/g, " ").trim();
-  return words ? words.charAt(0).toUpperCase() + words.slice(1) : null;
 }
 
 /** The day they signed up, as the list's last column. */

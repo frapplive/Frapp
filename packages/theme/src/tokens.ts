@@ -632,8 +632,9 @@ export const size = {
   faceStrip: 56,
   stripPerson: 72,
   person: 88,
-  /** A fact's label, beside its value (`packages/ui/src/fact`). */
+  /** A fact's label, beside its value, and on a small phone (`packages/ui/src/fact`). */
   factLabel: 108,
+  factLabelSmall: 84,
   /** Whose name a page is showing a whole room, over it (`displayStage`). */
   faceStage: 84,
   /**
@@ -721,6 +722,9 @@ export const size = {
    * enough for a phone across a table to read.
    */
   qrCode: 264,
+  /** The same on a phone, and on a narrow one, over who signed up today. */
+  qrCodePhone: 230,
+  qrCodeSmall: 190,
   /**
    * An empty place's picture (`EmptyPlace`, #9088), as wide as it draws where
    * there is room: on a web page, on a phone's screen, and in one row of a

@@ -63,7 +63,7 @@ type RushBidFields = Pick<
 >;
 
 /** A prospect's bid fields with no bid out. */
-export const RUSH_NO_BID: RushBidFields = {
+const RUSH_NO_BID: RushBidFields = {
   bid_state: "none",
   bid_extended_at: null,
   bid_extended_by_name: null,

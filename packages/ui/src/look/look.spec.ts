@@ -48,6 +48,7 @@ const KEYS: {
   paddingRight: [3.5, "padding-right: var(--fr-spacing-3_5)", space[3.5]],
   width: ["full", "width: 100%", "100%"],
   height: ["ticket", "height: var(--fr-spacing-ticket)", size.ticket],
+  aspectRatio: [1, "aspect-ratio: 1", 1],
   minHeight: ["ticket", "min-height: var(--fr-spacing-ticket)", size.ticket],
   maxWidth: ["dialog", "max-width: var(--fr-spacing-dialog)", size.dialog],
   backgroundColor: [

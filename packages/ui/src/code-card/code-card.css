@@ -1,0 +1,75 @@
+/* GENERATED from code-card.look.ts. Don't edit: npm run looks:write -w packages/ui */
+@layer components {
+  .ui-code-card-frame {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-code-card-frame {
+    width: 100%;
+    align-items: center;
+    gap: var(--fr-spacing-3);
+    padding-top: var(--fr-spacing-5);
+    padding-bottom: var(--fr-spacing-4);
+    padding-left: var(--fr-spacing-4);
+    padding-right: var(--fr-spacing-4);
+    background-image: var(--fr-background-image-paper-violet);
+    border-radius: var(--fr-radius-pane);
+  }
+  .ui-code-card-title {
+    position: relative;
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-code-card-title {
+    font-size: var(--fr-text-heading);
+    line-height: var(--fr-text-heading--line-height);
+    letter-spacing: var(--fr-text-heading--letter-spacing);
+    font-weight: var(--fr-text-heading--font-weight);
+    font-weight: var(--fr-font-weight-bold);
+    text-align: center;
+    color: var(--fr-color-paper-ink-light);
+  }
+  .ui-code-card-link {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-code-card-link {
+    max-width: 100%;
+    flex-direction: row;
+    align-items: center;
+    gap: var(--fr-spacing-1);
+  }
+  .ui-code-card-address {
+    position: relative;
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-code-card-address {
+    font-size: var(--fr-text-body);
+    line-height: var(--fr-text-body--line-height);
+    letter-spacing: var(--fr-text-body--letter-spacing);
+    font-weight: var(--fr-text-body--font-weight);
+    flex-shrink: 1;
+    color: var(--fr-color-paper-ink-light-muted);
+  }
+  .ui-code-card-actions {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-code-card-actions {
+    width: 100%;
+    flex-direction: row;
+    gap: var(--fr-spacing-2_5);
+  }
+}

@@ -48,6 +48,18 @@ describe("PLACE_READS", () => {
     ]);
   });
 
+  it("starts no pledge classes for a council's Directory (#9215)", () => {
+    const access = {
+      permissions: [],
+      enabledModules: null,
+      kind: "council" as const,
+    };
+    expect(warm("directory").paths()).toContain("/v1/pledge-classes");
+    expect(warm("directory", { access }).paths()).not.toContain(
+      "/v1/pledge-classes",
+    );
+  });
+
   it("asks for the invited list only for someone who can invite", () => {
     const officer = warm("directory", { permissions: ["members:invite"] });
     expect(officer.paths()).toHaveLength(warm("directory").paths().length + 1);

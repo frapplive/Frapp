@@ -5,7 +5,6 @@ import {
   RECRUITMENT_WORDS,
   bidVoteSettings,
   interestFormStatus,
-  interestFormUrl,
   pickedId,
   questionProblem,
   questionSummary,
@@ -13,7 +12,6 @@ import {
   questionsWithout,
   recruitmentAccess,
   recruitmentPicks,
-  shownFormUrl,
   shownStageCount,
   sortedTags,
   staleDaysProblem,
@@ -487,12 +485,6 @@ describe("the tools' rows", () => {
     expect(
       sortedTags([tag("legacy"), tag("athlete")]).map((t) => t.label),
     ).toEqual(["athlete", "legacy"]);
-  });
-
-  it("writes a link in full and shows it without its scheme", () => {
-    const url = interestFormUrl("https://app.example.com/", "/f/abc");
-    expect(url).toBe("https://app.example.com/f/abc");
-    expect(shownFormUrl(url)).toBe("app.example.com/f/abc");
   });
 });
 

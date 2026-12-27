@@ -99,6 +99,7 @@ import Lock from "lucide-react-native/icons/lock";
 import LogOut from "lucide-react-native/icons/log-out";
 import Mail from "lucide-react-native/icons/mail";
 import MapPin from "lucide-react-native/icons/map-pin";
+import Maximize from "lucide-react-native/icons/maximize";
 import Maximize2 from "lucide-react-native/icons/maximize-2";
 import Megaphone from "lucide-react-native/icons/megaphone";
 import Menu from "lucide-react-native/icons/menu";
@@ -129,6 +130,7 @@ import Plane from "lucide-react-native/icons/plane";
 import Play from "lucide-react-native/icons/play";
 import Plus from "lucide-react-native/icons/plus";
 import Presentation from "lucide-react-native/icons/presentation";
+import Printer from "lucide-react-native/icons/printer";
 import QrCode from "lucide-react-native/icons/qr-code";
 import Repeat from "lucide-react-native/icons/repeat";
 import Reply from "lucide-react-native/icons/reply";
@@ -210,6 +212,7 @@ const ICON: Record<IconName, LucideIcon> = {
   arrowDown: ArrowDown,
   expandPane: Maximize2,
   collapsePane: Minimize2,
+  fullScreen: Maximize,
   wide: MoveHorizontal,
   dragAcross: MoveHorizontal,
   dragUpDown: MoveVertical,
@@ -346,6 +349,7 @@ const ICON: Record<IconName, LucideIcon> = {
   upload: Upload,
   download: Download,
   exportPdf: FileDown,
+  print: Printer,
   sheet: FileSpreadsheet,
   copyForSheets: ClipboardCopy,
   spreadsheet: Sheet,

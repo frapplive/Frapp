@@ -67,6 +67,10 @@ vi.mock("@repo/hooks", async () => {
     useMarkNotificationScreensSeen: state.seen,
   };
 });
+vi.mock("@repo/hooks/use-chapters", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  useCurrentChapter: () => ({ data: { name: "Theta Delta", logo_url: null } }),
+}));
 vi.mock("@repo/hooks/use-user", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   useMyPermissions: () => ({ data: { permissions: state.permissions } }),
@@ -329,20 +333,20 @@ describe("Settings › Chapter › Recruitment", () => {
       screen.getByRole("switch", { name: "Taking interest" }),
     );
     expect(state.formUpdate).toHaveBeenCalledWith({ is_open: false });
-    expect(screen.getByText("tabling-quad")).toBeInTheDocument();
+    expect(screen.getByText("Tabling quad")).toBeInTheDocument();
   });
 
   it("removes a code from its ⋯ only after asking (#7900)", async () => {
     render(<RecruitmentPage view="interest-form" />);
     await userEvent.click(
-      screen.getByRole("button", { name: "More for tabling-quad" }),
+      screen.getByRole("button", { name: "More for Tabling quad" }),
     );
     await userEvent.click(
       await screen.findByRole("menuitem", { name: /Remove code/ }),
     );
     expect(state.removeLabel).not.toHaveBeenCalled();
     const dialog = await screen.findByRole("dialog", {
-      name: "Remove tabling-quad?",
+      name: "Remove Tabling quad?",
     });
     await userEvent.click(
       within(dialog).getByRole("button", { name: "Remove code" }),
@@ -354,10 +358,10 @@ describe("Settings › Chapter › Recruitment", () => {
     state.permissions = ["members:view", "rush:view"];
     render(<RecruitmentPage view="interest-form" />);
     expect(
-      screen.queryByRole("button", { name: "More for tabling-quad" }),
+      screen.queryByRole("button", { name: "More for Tabling quad" }),
     ).toBeNull();
     expect(
-      screen.getByRole("button", { name: "Download QR: tabling-quad" }),
+      screen.getByRole("button", { name: "Download QR: Tabling quad" }),
     ).toBeInTheDocument();
   });
 

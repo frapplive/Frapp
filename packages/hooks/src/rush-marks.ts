@@ -2,24 +2,16 @@ import { useRef } from "react";
 import { TOAST_UNDO_WORD, firstNameOf } from "@repo/validation";
 import { rushStanding, type RushPipelineAccess } from "./rush-pipeline";
 import { RUSH_MARK_FAILED } from "./rush-prospect-actions";
-import type { RushWriteFailed } from "./rush-work";
-import type { Notice } from "./use-failure-line";
+import { usePutBackRushFollowUp } from "./rush-prospect-side";
+import type { RushWriteSays } from "./rush-work";
 import { useMemberDisplayNames } from "./use-members";
 import {
   useRushMark,
-  useSetRushFollowUp,
   type RushMark,
   type RushPipelineCandidate,
   type RushStage,
 } from "./use-rush-pipeline";
 import { useViewerUserId } from "./use-user";
-
-/** How a screen says a mark: a refused one, and one that offers an Undo. */
-export type RushMarkSays = {
-  failed: RushWriteFailed;
-  /** The app's `tellNoticeAs`. */
-  tell: (notice: Notice) => void;
-};
 
 /**
  * The marks that take a prospect off the board, so off the screen they were
@@ -53,7 +45,7 @@ export function useRushMarks({
 }: {
   stages: readonly RushStage[];
   access: Pick<RushPipelineAccess, "add">;
-  says: RushMarkSays;
+  says: RushWriteSays;
 }): {
   mark: (mark: RushMark, candidate: RushPipelineCandidate) => void;
   pending: boolean;
@@ -66,7 +58,7 @@ export function useRushMarks({
     joined: useRushMark("joined"),
     notJoined: useRushMark("notJoined"),
   } satisfies Record<RushMark, unknown>;
-  const followUp = useSetRushFollowUp();
+  const putBackFollowUp = usePutBackRushFollowUp(failed);
   const viewerId = useViewerUserId();
   const { nameFor } = useMemberDisplayNames();
   const marking = useRef(new Set<string>());
@@ -90,15 +82,7 @@ export function useRushMarks({
       failed(RUSH_MARK_FAILED[back])(error);
       return;
     }
-    if (mark !== "saidNo" || !was.follow_up_on || !access.add) return;
-    await followUp
-      .mutateAsync({
-        candidateId: was.id,
-        dueOn: was.follow_up_on,
-        note: was.follow_up_note ?? undefined,
-        forUserId: was.follow_up_user_id ?? undefined,
-      })
-      .catch(failed("Couldn't put their follow-up back"));
+    if (mark === "saidNo" && access.add) await putBackFollowUp(was);
   };
 
   const mark = (mark: RushMark, candidate: RushPipelineCandidate) => {

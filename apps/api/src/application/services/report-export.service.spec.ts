@@ -1,10 +1,8 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { Logger } from '@nestjs/common';
-import {
-  REPORTS_BUCKET,
-  REPORT_URL_TTL_SECONDS,
-  ReportExportService,
-} from './report-export.service';
+import { ReportExportService } from './report-export.service';
+import { REPORT_URL_TTL_SECONDS } from './chapter-pdf';
+import { REPORTS_BUCKET } from '#domain/constants/storage';
 import { CHAPTER_REPOSITORY } from '#domain/repositories/chapter.repository.interface';
 import { STORAGE_PROVIDER } from '#domain/adapters/storage.interface';
 import { REPORT_PDF_RENDERER } from '#domain/adapters/pdf.interface';

@@ -1689,3 +1689,30 @@ describe("uploadChatPick (one request per pick, #8530)", () => {
     for (const task of tasks) expect(task.cancelAsync).toHaveBeenCalledOnce();
   });
 });
+
+describe("a chapter's logo", () => {
+  const pickLogo = async (mimeType: string) => {
+    grantedLibrary();
+    picked({
+      uri: "file:///crest.webp",
+      fileName: "crest.webp",
+      mimeType,
+      width: 200,
+      height: 200,
+      fileSize: 900,
+    });
+    const result = await pickImage({
+      kind: "image",
+      avatar: "logo",
+      copy: { askAccess: "", settingsAccess: "", type: "", size: "" },
+    });
+    return result.status === "picked" ? result.image : null;
+  };
+
+  it("goes as a PNG when it is a WebP, however small: a printed page takes none", async () => {
+    expect(await pickLogo("image/webp")).toMatchObject({
+      filename: "crest.png",
+      contentType: "image/png",
+    });
+  });
+});

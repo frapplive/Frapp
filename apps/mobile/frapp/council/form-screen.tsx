@@ -16,7 +16,7 @@ import {
   CONTROL_WORDS,
   INTEREST_FORM_LABEL_MAX_LENGTH,
 } from "@repo/validation";
-import { FormCode } from "../recruitment/form-code";
+import { FormCodeCard, shareCode } from "../recruitment/form-code";
 import { WarnStrip } from "../recruitment/warn-strip";
 import { ConfirmDelete } from "../settings/roles-parts";
 import { ReadOnlyRow } from "../shell/read-only-row";
@@ -38,8 +38,8 @@ import { CouncilNotice } from "./council-notice";
 /**
  * The council's own sign-up form on the phone (#8802; board rp-4), web's
  * `form-page.tsx` on the same page state (`useCouncilFormPage`), pushed from
- * its Recruitment: the code to hold up, Share, and how many people each place
- * brought in. A place shows its own code.
+ * its Recruitment: its code to scan (`FormCodeCard`), Share in the bar, and
+ * how many people each place brought in. A place shows its own code.
  */
 export function CouncilFormScreen() {
   const { access } = useShellAccess();
@@ -123,7 +123,7 @@ export function CouncilFormScreen() {
             {leftOff ? <WarnStrip symbol="home" lead={leftOff} /> : null}
           </View>
         ) : null}
-        <FormCode name={shown.name} path={shown.path} />
+        <FormCodeCard name={shown.name} path={shown.path} />
         <View style={styles.section}>
           <SectionHeader
             title={WORDS.places}
@@ -189,8 +189,10 @@ export function CouncilFormScreen() {
 
   return (
     <Screen
-      bar={{ backTo: COUNCIL_RECRUITMENT_WORDS.title }}
-
+      bar={{
+        backTo: COUNCIL_RECRUITMENT_WORDS.title,
+        main: shown ? shareCode(shown.path) : null,
+      }}
       refreshable
       keep="council-recruitment:form"
       header={<Header title={WORDS.title} more={more} />}

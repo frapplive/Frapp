@@ -6,7 +6,7 @@ import { Symbol } from "./symbol";
 /**
  * A rating to read, never to press: its stars, then the average in figures
  * and how many ratings it is from. The stars are a drawing; the figures say
- * it. Web's `ui/stars.tsx` draws the same two.
+ * it. Web's `ui/stars.tsx` draws the same.
  */
 export function Stars({
   lit,
@@ -45,33 +45,9 @@ export function Stars({
   );
 }
 
-/** A rating in a list: one star and its average. */
-export function StarFigure({
-  average,
-  label,
-}: {
-  /** "4.5". */
-  average: string;
-  /** The rating in words, for a screen reader. */
-  label: string;
-}) {
-  return (
-    <View accessible accessibilityLabel={label} style={styles.figure}>
-      <Symbol name="starred" size="small" tint={color.textMuted} />
-      <Text style={styles.figureWords}>{average}</Text>
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
   stars: { flexDirection: "row", alignItems: "center", gap: space[2] },
   row: { flexDirection: "row", gap: space[0.5] },
   average: { ...text("body", "bold"), color: color.text },
   ratings: { ...text("body"), color: color.textMuted },
-  figure: { flexDirection: "row", alignItems: "center", gap: space[1] },
-  figureWords: {
-    ...text("meta"),
-    color: color.textMuted,
-    fontVariant: ["tabular-nums"],
-  },
 });

@@ -831,13 +831,17 @@ describe("the way in", () => {
       voteId: "v1",
       title: "Bid vote",
       detail: "Voting now",
+      take: "Vote",
     });
     expect(detail(day(namesOf({}, {}, {})))).toBe(
-      "3 left · Until 8:00 PM tomorrow",
+      "3 left. Closes tomorrow at 8:00 PM",
     );
     expect(detail(day(namesOf({ viewer_answer: "yes" })))).toBe(
-      "Until 8:00 PM tomorrow",
+      "Closes tomorrow at 8:00 PM",
     );
+    expect(
+      bidVoteBanner(day(namesOf({ viewer_answer: "yes" })), now).take,
+    ).toBe("Open");
     expect(detail(day(namesOf({})), new Date(2026, 10, 5, 20, 1))).toBe(
       "Voting closed",
     );
@@ -850,7 +854,7 @@ describe("the way in", () => {
     expect(bidVoteLeft(day(names, { status: "ended" }), now)).toBe(0);
   });
 
-  it("starts a vote or opens the one running, from the board", () => {
+  it("starts a vote from the board, while none runs", () => {
     const link = (over: Partial<Parameters<typeof bidVoteLink>[0]> = {}) =>
       bidVoteLink({
         runs: true,
@@ -861,7 +865,6 @@ describe("the way in", () => {
         ...over,
       });
     expect(link()).toEqual({
-      opens: "start",
       label: "Start a vote",
       disabled: false,
       why: null,
@@ -880,18 +883,10 @@ describe("the way in", () => {
     });
     // A read that failed holds nothing.
     expect(link({ running: undefined })).toMatchObject({
-      opens: "start",
       disabled: false,
     });
     expect(link({ runs: false })).toBeNull();
-    // A voter opens it too, and so does a runner with nobody ready.
-    const vote = room(namesOf({}));
-    for (const runs of [true, false]) {
-      expect(link({ runs, running: vote, ready: 0 })).toEqual({
-        opens: "vote",
-        label: "Bid vote",
-        voteId: "v1",
-      });
-    }
+    // The one running is the task on top of the page.
+    expect(link({ running: room(namesOf({})) })).toBeNull();
   });
 });
