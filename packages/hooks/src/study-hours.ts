@@ -10,7 +10,9 @@ import type { components } from "@repo/api-sdk";
 import {
   addIsoDays,
   formatDaySpan,
+  formatDayStub,
   formatDayWords,
+  formatStubYear,
   formatTimeOfDay,
   formatTimeRange,
   formatWeekdayDay,
@@ -226,18 +228,30 @@ function sessionPlace(entry: StudySessionEntry): string {
   return entry.location?.trim() || entry.name?.trim() || WORDS.title;
 }
 
+/** One of your own, beside its day: its line is "52 minutes". */
+export interface MyStudyRow extends StudyRow {
+  day: { month: string; date: string };
+}
+
 /** The member's own semester, newest first, as the server sends it. */
 export function myStudyRows(
   mine: Pick<MyStudyHours, "sessions">,
   now: Date = new Date(),
-): StudyRow[] {
-  return mine.sessions.map((entry) =>
-    studyRow(
+): MyStudyRow[] {
+  return mine.sessions.map((entry) => {
+    const row = studyRow(
       entry,
       entry.kind === "alone" ? WORDS.ownTime : sessionPlace(entry),
       [formatWeekdayDay(entry.starts_at, now)],
-    ),
-  );
+    );
+    return {
+      ...row,
+      meta: [row.length, formatStubYear(entry.starts_at, now)]
+        .filter(Boolean)
+        .join(" · "),
+      day: formatDayStub(entry.starts_at),
+    };
+  });
 }
 
 /**

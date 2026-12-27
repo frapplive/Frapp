@@ -204,7 +204,7 @@ function Colors({ accent }: { accent: ReturnType<typeof useAccentPicker> }) {
  * One color, named for a screen reader and on hover, with a check when
  * picked. The founder's colour step offers the same swatches (#6562).
  */
-export function Swatch({
+function Swatch({
   swatch,
   picked,
   disabled,

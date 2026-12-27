@@ -18,6 +18,7 @@ const state = vi.hoisted(() => ({
     recap: true,
   } as Record<string, boolean>,
   setQuietOn: vi.fn(),
+  openSettings: vi.fn(async () => undefined),
   setWindow: vi.fn(),
   setCategory: vi.fn(),
   saveLevel: vi.fn(),
@@ -39,6 +40,13 @@ const state = vi.hoisted(() => ({
 const pointWords = vi.hoisted(() => ({
   current: { point: "point", points: "points" },
 }));
+vi.mock("react-native", async () => {
+  const { reactNativeStub } = await import("@/test/react-native-stub");
+  return {
+    ...reactNativeStub,
+    Linking: { openSettings: state.openSettings },
+  };
+});
 vi.mock("@repo/hooks/use-point-words", () => ({
   usePointWords: () => pointWords.current,
   pointWordsOf: () => pointWords.current,
@@ -205,43 +213,50 @@ describe("the phone's Notifications", () => {
     await act(async () => node.props.onPress());
   };
 
-  it("puts the phone's own switch on top, then web's rows in web's order", async () => {
+  it("puts the phone's own permission on top, then web's rows in web's order", async () => {
     await draw(<NotificationsScreen />);
     const said = screenText(tree!);
     const order = [
-      "Push notifications on this phone",
+      "Push notifications",
+      "On",
       "Quiet hours",
-      "11:00 PM to 8:00 AM",
-      "Northfield",
-      "Chat messages",
+      "From",
+      "Chat",
+      "Messages",
       "Every message",
       "Conversations you changed",
       "1 muted",
-      "Event reminders and changes",
-      "Weekly recap on Sunday morning",
+      "Reactions",
+      "Northfield",
+      "Events",
+      "Weekly recap",
+      "Sunday morning",
     ].map((word) => said.indexOf(word));
     expect(order.every((at) => at >= 0)).toBe(true);
     expect([...order].sort((a, b) => a - b)).toEqual(order);
-    expect(switchNamed("Push notifications on this phone").props.value).toBe(
-      true,
-    );
     // Member nudges were taken out (#8258): no switch for them.
     expect(said).not.toContain("Nudges on Activity");
+  });
+
+  it("opens the phone's settings from Push notifications, which Frapp can't change itself", async () => {
+    state.push = { granted: false };
+    await draw(<NotificationsScreen />);
+    expect(screenText(tree!)).toContain("Push notifications\nOff");
+    await press("Push notifications");
+    expect(state.openSettings).toHaveBeenCalledOnce();
   });
 
   it("reads Off and hides the times while quiet hours are off", async () => {
     state.quietOn = false;
     await draw(<NotificationsScreen />);
     const said = screenText(tree!);
-    expect(said).toContain("Off");
+    expect(switchNamed("Quiet hours").props.value).toBe(false);
     expect(said).not.toContain("From");
   });
 
   it("saves a switch at once", async () => {
     await draw(<NotificationsScreen />);
-    await act(async () =>
-      switchNamed("Points you earn or lose").props.onValueChange(true),
-    );
+    await act(async () => switchNamed("Points").props.onValueChange(true));
     expect(state.setCategory).toHaveBeenCalledWith("points", true);
     await act(async () =>
       switchNamed("Quiet hours").props.onValueChange(false),
@@ -261,7 +276,7 @@ describe("the phone's Notifications", () => {
     const said = state.toast.mock.calls[0]![0];
     expect(said).toMatchObject({
       tone: "error",
-      line: "Couldn't turn on points you earn or lose. No connection.",
+      line: "Couldn't turn on points notifications. No connection.",
     });
     said.retry();
     expect(again).toHaveBeenCalledOnce();
@@ -293,8 +308,8 @@ describe("the phone's Notifications", () => {
     state.council = true;
     await draw(<NotificationsScreen />);
     const said = screenText(tree!);
-    expect(said).toContain("Someone joins the chapter");
-    expect(said).not.toContain("Event reminders and changes");
+    expect(said).toContain("New members");
+    expect(said).not.toContain("Events");
   });
 
   it("opens Conversations you changed as its own screen", async () => {
@@ -332,19 +347,18 @@ describe("the phone's Notifications", () => {
     await draw(<NotificationsScreen />);
     expect(screenText(tree!)).toContain("Loading your saved preferences…");
     expect(switchNamed("Quiet hours").props.disabled).toBe(true);
-    expect(switchNamed("Points you earn or lose").props.disabled).toBe(true);
-    expect(screenText(tree!)).not.toContain("Off");
+    expect(switchNamed("Points").props.disabled).toBe(true);
   });
 
   it("leaves out a switch only an officer gets, for a member", async () => {
     state.permissions = [];
     await draw(<NotificationsScreen />);
-    expect(screenText(tree!)).not.toContain("Someone joins the chapter");
+    expect(screenText(tree!)).not.toContain("New members");
   });
 
   it("picks a chat level from its sheet, and shows the pick while it saves", async () => {
     await draw(<NotificationsScreen />);
-    await press("Chat messages");
+    await press("Messages");
     await press("Mentions and DMs only");
     expect(state.saveLevel).toHaveBeenCalledWith("mentions");
     act(() => tree!.unmount());

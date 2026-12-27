@@ -82,7 +82,7 @@ const KEY_ENTRY: Readonly<Record<string, string>> = {
   "alerts.tasks": "chapter-alerts",
   "alerts.service": "chapter-alerts",
   "alerts.members": "chapter-alerts",
-  "alerts.reactions": "chapter-alerts",
+  "alerts.reactions": "reaction-notifications",
   "alerts.recap": "chapter-alerts",
   // ChapterDuesConfigSchema: Dues' amounts and plan (off for the beta).
 };

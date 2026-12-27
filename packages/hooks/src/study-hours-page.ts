@@ -151,7 +151,9 @@ export function useMyStudyPage({
     stop: stopTimer,
     /** The timer filled up, so the server has stopped it. */
     refresh,
-    next,
+    next: next.sessions,
+    /** What stands over this semester's is still out: the list waits for it. */
+    nextComing: next.coming,
     rows,
   };
 }

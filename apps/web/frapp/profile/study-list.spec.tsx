@@ -15,6 +15,7 @@ const state = vi.hoisted(() => ({
   refetch: vi.fn(),
   refresh: vi.fn(),
   next: [] as Record<string, unknown>[],
+  nextComing: false,
   start: vi.fn(),
   stop: vi.fn(),
   takeOff: vi.fn(),
@@ -44,7 +45,10 @@ vi.mock("@repo/hooks/use-study-hours", async (importOriginal) => {
       error: new TypeError("Failed to fetch"),
       refetch: state.refetch,
     }),
-    useNextStudySessions: () => state.next,
+    useNextStudySessions: () => ({
+      sessions: state.next,
+      coming: state.nextComing,
+    }),
     useRefreshStudyHours: () => state.refresh,
     useStartStudyTimer: write(state.start),
     useStopStudyTimer: write(state.stop),
@@ -118,6 +122,7 @@ describe("your Study list", () => {
     state.mine = { can_start: true, running: null, sessions: [ALONE, HOSTED] };
     state.failed = false;
     state.next = [];
+    state.nextComing = false;
     state.hold = null;
     for (const mock of [state.start, state.stop, state.takeOff]) {
       mock.mockReset().mockImplementation(answers());
@@ -230,15 +235,17 @@ describe("your Study list", () => {
         id: "event-9",
         when: "Tomorrow · 8:00 PM",
         place: "Room 204",
+        day: { date: "20", month: "Jan" },
         color: "coral",
       },
     ];
     render(<Study />);
     const next = within(screen.getByRole("list", { name: "Next sessions" }));
-    expect(next.getByText("Room 204")).toBeInTheDocument();
-    expect(
-      next.getByRole("link", { name: "Tomorrow · 8:00 PM" }),
-    ).toHaveAttribute("href", eventWebHref("event-9"));
+    expect(next.getByText("Tomorrow · 8:00 PM")).toBeInTheDocument();
+    expect(next.getByRole("link", { name: "Room 204" })).toHaveAttribute(
+      "href",
+      eventWebHref("event-9"),
+    );
   });
 
   it("leaves Next sessions out when nothing is coming", () => {
@@ -246,7 +253,22 @@ describe("your Study list", () => {
     expect(screen.queryByText("Next sessions")).toBeNull();
   });
 
+  it("waits for the next sessions too, which stand over what's drawn", () => {
+    state.nextComing = true;
+    render(<Study />);
+    expect(screen.getByRole("status")).toBeInTheDocument();
+    expect(screen.queryByText("This semester")).toBeNull();
+  });
+
   describe("this semester's", () => {
+    it("says the day of your own time, which only the eye gets from its tile", () => {
+      render(<Study />);
+      const list = within(screen.getByRole("list", { name: "This semester" }));
+      expect(
+        list.getByText("Your own time, Tuesday, January 19, 52 minutes"),
+      ).toBeInTheDocument();
+    });
+
     it("opens a hosted one on its event, with nothing to take off", () => {
       render(<Study />);
       const list = within(screen.getByRole("list", { name: "This semester" }));

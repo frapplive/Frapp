@@ -8,10 +8,14 @@ import {
 } from "@repo/hooks/study-hours-page";
 import { usePaidWriteHold } from "../chat/chapter-modules";
 import { eventPath } from "../shell/places";
-import { color, radius, size, space, text } from "@repo/theme/phone";
+import { RECORD_COLORS } from "@repo/hooks/profile-records";
+import { ticket } from "@repo/theme/paper";
+import { color, space } from "@repo/theme/phone";
+import { KindDay } from "@repo/ui/phone/kind-mark";
 import { Button } from "../ui/button";
-import { EventDot } from "../ui/chip";
+import { AtInset } from "../ui/edge";
 import { EmptyPlace } from "../ui/empty-place";
+import { Plate, PlateRow } from "../ui/plate";
 import { Group, Row } from "../ui/row";
 import { SectionHeader } from "../ui/section-header";
 import { ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
@@ -34,8 +38,8 @@ export function StudyList({ page }: { page: MyStudyPage }) {
   const off = useTakeOffStudy({ tell });
   const { query, running, next, rows } = page;
 
-  if (query.data === undefined) {
-    return query.isError ? (
+  if (query.data === undefined || page.nextComing) {
+    return query.isError && query.data === undefined ? (
       <ErrorCard
         title={WORDS.failed}
         error={query.error}
@@ -44,9 +48,9 @@ export function StudyList({ page }: { page: MyStudyPage }) {
       />
     ) : (
       <Skeleton label={WORDS.loading}>
-        <SkeletonRow lead="none" />
-        <SkeletonRow lead="none" />
-        <SkeletonRow lead="none" />
+        <SkeletonRow lead="thing" />
+        <SkeletonRow lead="thing" />
+        <SkeletonRow lead="thing" />
       </Skeleton>
     );
   }
@@ -73,10 +77,11 @@ export function StudyList({ page }: { page: MyStudyPage }) {
                 key={session.id}
                 track="Next study session"
                 lead={
-                  session.color ? <EventDot type={session.color} /> : undefined
+                  <KindDay color={session.color ?? "plain"} day={session.day} />
                 }
-                title={session.when}
-                meta={session.place}
+                wrap
+                title={session.place}
+                meta={session.when}
                 trailing={
                   <Symbol name="open" size="small" tint={color.textFaint} />
                 }
@@ -97,25 +102,15 @@ export function StudyList({ page }: { page: MyStudyPage }) {
               <Row
                 key={row.id}
                 track="Study session"
+                lead={<KindDay color={RECORD_COLORS.study} day={row.day} />}
                 title={row.title}
                 meta={row.meta}
                 label={row.spoken}
                 wrap
                 trailing={
-                  <>
-                    <Text style={styles.length}>{row.length}</Text>
-                    {row.eventId ? (
-                      // As wide as the "..." of the rows beside it, so the
-                      // lengths line up.
-                      <View style={styles.opens}>
-                        <Symbol
-                          name="open"
-                          size="small"
-                          tint={color.textFaint}
-                        />
-                      </View>
-                    ) : null}
-                  </>
+                  row.eventId ? (
+                    <Symbol name="open" size="small" tint={color.textFaint} />
+                  ) : undefined
                 }
                 onOpen={
                   row.eventId
@@ -185,49 +180,38 @@ function RunningTimer({
 }) {
   const { clock, since } = useStudyClock(startedAt, page.refresh);
   return (
-    <View style={styles.running}>
-      <View
-        accessible
-        accessibilityRole="timer"
-        accessibilityLabel={`${WORDS.alone}, ${clock}, ${since}`}
+    <AtInset>
+      <Plate
+        color={ticket[RECORD_COLORS.study].stub}
+        over={WORDS.alone}
+        name={(at) => (
+          <Text
+            {...at}
+            accessibilityRole="timer"
+            accessibilityLabel={`${WORDS.alone}, ${clock}, ${since}`}
+            // Its digits keep their places as the seconds pass.
+            style={[at.style, styles.clock]}
+          >
+            {clock}
+          </Text>
+        )}
       >
-        <Text style={styles.clock}>{clock}</Text>
-        <Text style={styles.since}>{since}</Text>
-      </View>
-      <Button
-        variant="main"
-        size="large"
-        label={WORDS.stop}
-        track="Stop study timer"
-        pending={page.busy}
-        onPress={page.stop}
-      />
-    </View>
+        <PlateRow label={since}>
+          <Button
+            variant="main"
+            size="small"
+            label={WORDS.stop}
+            track="Stop study timer"
+            pending={page.busy}
+            onPress={page.stop}
+          />
+        </PlateRow>
+      </Plate>
+    </AtInset>
   );
 }
 
 const styles = StyleSheet.create({
   list: { gap: space[4] },
-  running: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    gap: space[3],
-    marginHorizontal: size.screenInset,
-    paddingHorizontal: size.controlInset,
-    paddingVertical: space[3],
-    borderRadius: radius.group,
-    borderWidth: 1,
-    borderColor: color.line,
-    backgroundColor: color.raised,
-  },
-  clock: {
-    ...text("displayLarge"),
-    color: color.text,
-    // Its digits keep their places as the seconds pass.
-    fontVariant: ["tabular-nums"],
-  },
-  since: { ...text("meta"), color: color.textMuted },
-  length: { ...text("label"), color: color.textMuted },
-  opens: { width: size.control, alignItems: "center" },
+  clock: { fontVariant: ["tabular-nums"] },
 });

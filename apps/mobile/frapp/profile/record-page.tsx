@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import type { ComponentProps, ReactNode } from "react";
 import { OWN_PROFILE_WORDS as WORDS } from "@repo/hooks/own-profile";
 import { Header } from "../ui/header";
 import { Screen } from "../ui/screen";
@@ -12,16 +12,18 @@ import { Screen } from "../ui/screen";
 export function RecordPage({
   title,
   onBack,
+  main,
   children,
 }: {
   title: string;
   onBack: () => void;
+  /** What the page's own button in the bar does: Log hours. */
+  main?: NonNullable<ComponentProps<typeof Screen>["bar"]>["main"];
   children: ReactNode;
 }) {
   return (
     <Screen
-      bar={{ backTo: WORDS.title, onBack: onBack }}
-
+      bar={{ backTo: WORDS.title, onBack, main }}
       refreshable
       header={<Header title={title} />}
     >

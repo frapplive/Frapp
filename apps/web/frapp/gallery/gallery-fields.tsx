@@ -8,6 +8,7 @@ import { DayAndTime } from "../ui/day-and-time";
 import { Dialog } from "../ui/dialog";
 import { Field, SearchField, TextArea, TextField } from "../ui/field";
 import { NumberField } from "../ui/number-field";
+import { TypeRow } from "../ui/type-row";
 import { Group, Row } from "../ui/row";
 import { MultiPicker, Picker } from "../ui/picker";
 import { TimeField } from "../ui/time-field";
@@ -88,6 +89,16 @@ function Fields() {
           </Field>
         </Sample>
       </div>
+      <Sample stack label="TypeRow: typed where it stands, its error under it">
+        <Group>
+          <TypeRow title="Major" defaultValue="Economics" />
+          <TypeRow
+            title="Graduating"
+            defaultValue="28"
+            error="Enter a year like 2028."
+          />
+        </Group>
+      </Sample>
       <Sample stack label="TextArea">
         <Field label="Bio">
           <TextArea

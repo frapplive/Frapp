@@ -13,6 +13,8 @@ type PickerRowProps<T extends string> = Pick<
   value: T | null;
   options: readonly PickerOption<T>[];
   onChange: (value: T) => void;
+  /** The pick, in a word at the row's end. A long one goes in `meta`. */
+  shown?: string;
   /** What is being picked, when the row's title doesn't say it. */
   label?: string;
   /** Records each pick by its value, where the values are written in code. */
@@ -34,7 +36,10 @@ export function PickerRow<T extends string>({
   label = title,
   track,
   disabled = false,
-  trailing = <Symbol name="open" size="small" tint={color.textFaint} />,
+  shown,
+  trailing = shown === undefined ? (
+    <Symbol name="open" size="small" tint={color.textFaint} />
+  ) : undefined,
   ...row
 }: PickerRowProps<T>) {
   const box = useRef<View>(null);
@@ -60,6 +65,8 @@ export function PickerRow<T extends string>({
     <View ref={box} collapsable={false}>
       <Row
         title={title}
+        value={shown}
+        picks={shown !== undefined}
         trailing={trailing}
         {...row}
         onOpen={disabled ? undefined : picker.open}

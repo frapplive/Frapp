@@ -10,11 +10,7 @@ import {
 } from "../../testing/parts";
 import { plateLook } from "./plate.look";
 import * as Phone from "./plate.phone";
-import {
-  plateAddressStates,
-  plateStates,
-  smallPlateStates,
-} from "./plate.states";
+import { plateTileStates, plateStates, smallPlateStates } from "./plate.states";
 import * as Web from "./plate.web";
 
 const opened = (
@@ -51,11 +47,11 @@ describe.each([
     web: () => draw(Web.SmallPlate, props),
     phone: () => draw(Phone.SmallPlate, props),
   })),
-  ...Object.entries(plateAddressStates).map(([said, { props, draws }]) => ({
+  ...Object.entries(plateTileStates).map(([said, { props, draws }]) => ({
     said,
     draws,
-    web: () => draw(Web.PlateAddress, props),
-    phone: () => draw(Phone.PlateAddress, props),
+    web: () => draw(Web.PlateTile, props),
+    phone: () => draw(Phone.PlateTile, props),
   })),
 ])("$said", ({ draws, ...drawn }) => {
   it("draws its parts and its words on both", () => {
@@ -124,4 +120,13 @@ it("puts a caller's press around the whole row", () => {
       "Devin Okafor",
     ]);
   }
+});
+
+it("keeps the lines a row was written in, on web as on the phone", () => {
+  const drawn = draw(Web.PlateRow, { label: "Wrong date.\nLog it again." });
+  const label = drawn.find(
+    ({ type, props }) =>
+      typeof type === "string" && String(props.className).includes("label"),
+  );
+  expect(label.props.className).toContain("fr:whitespace-pre-line");
 });

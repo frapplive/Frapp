@@ -35,6 +35,7 @@ export function PaperField({
 } & Pick<
   TextInputProps,
   | "autoCapitalize"
+  | "autoComplete"
   | "autoFocus"
   | "editable"
   | "keyboardType"

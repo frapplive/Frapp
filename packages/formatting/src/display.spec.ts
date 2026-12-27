@@ -1,6 +1,7 @@
 // Runs under TZ=America/Los_Angeles (package.json), in the en-US locale.
 import { describe, expect, it } from "vitest";
 import {
+  formatStubYear,
   formatDay,
   formatDaySpan,
   formatDayHeading,
@@ -575,5 +576,20 @@ describe("formatMessageTime (#8536)", () => {
     expect(formatListTime(at(25, 14), now)).toBe("Friday");
     expect(formatListTime(at(21, 14), now)).toBe("September 21");
     expect(formatListTime("nope", now)).toBe("");
+  });
+});
+
+describe("formatStubYear", () => {
+  const now = new Date(2026, 11, 27);
+
+  it("says the year only where the month on the stub doesn't", () => {
+    expect(formatStubYear(new Date(2026, 0, 3), now)).toBeNull();
+    // Another year, but close enough that its month can only be the next one.
+    expect(formatStubYear(new Date(2027, 1, 3), now)).toBeNull();
+    expect(formatStubYear(new Date(2025, 11, 3), now)).toBe("2025");
+  });
+
+  it("says nothing for a day that isn't one", () => {
+    expect(formatStubYear("soon", now)).toBeNull();
   });
 });

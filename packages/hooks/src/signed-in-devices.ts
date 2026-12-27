@@ -7,6 +7,7 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 import type { components } from "@repo/api-sdk";
+import { formatDay } from "@repo/formatting";
 import { useFrappClient, type FrappClient } from "./use-frapp-client";
 
 /**
@@ -99,24 +100,41 @@ export function useSignOutOtherDevices() {
   });
 }
 
+/** The viewer's devices as the page lists them: this one, then the rest by day. */
+export type DevicesByDay = {
+  here: SignedInDevice | null;
+  days: { title: string; devices: SignedInDevice[] }[];
+};
+
 /**
- * "Last used November 2", "Used today", or "Signed in" when nothing says,
- * in the viewer's own time zone. `now` is for specs.
+ * This device on its own, then the others under the day each was last used:
+ * "Today", "November 2", or "Signed in" when nothing says, in the viewer's
+ * own time zone. They keep the list's order, the most recently used first.
+ * `now` is for specs.
  */
-export function lastUsedLine(
-  device: Pick<SignedInDevice, "last_seen_at">,
+export function devicesByDay(
+  devices: readonly SignedInDevice[],
   now: Date = new Date(),
-): string {
-  if (!device.last_seen_at) return "Signed in";
-  const seen = new Date(device.last_seen_at);
-  if (Number.isNaN(seen.getTime())) return "Signed in";
-  if (seen.toDateString() === now.toDateString()) return "Used today";
-  const sameYear = seen.getFullYear() === now.getFullYear();
-  return `Last used ${seen.toLocaleDateString("en-US", {
-    month: "long",
-    day: "numeric",
-    ...(sameYear ? {} : { year: "numeric" }),
-  })}`;
+): DevicesByDay {
+  const days = new Map<string, SignedInDevice[]>();
+  for (const device of devices) {
+    if (device.current) continue;
+    const title = lastUsedDay(device, now);
+    days.set(title, [...(days.get(title) ?? []), device]);
+  }
+  return {
+    here: devices.find((device) => device.current) ?? null,
+    days: [...days].map(([title, list]) => ({ title, devices: list })),
+  };
+}
+
+function lastUsedDay(device: SignedInDevice, now: Date): string {
+  const seen = new Date(device.last_seen_at ?? "");
+  if (Number.isNaN(seen.getTime())) return DEVICES_PAGE_WORDS.dayUnknown;
+  if (seen.toDateString() === now.toDateString()) {
+    return DEVICES_PAGE_WORDS.today;
+  }
+  return formatDay(seen, now) ?? DEVICES_PAGE_WORDS.dayUnknown;
 }
 
 /** What kind of thing a device is, for its symbol: a phone, a computer, a browser. */
@@ -154,17 +172,15 @@ export function deviceKind(
  * was used, not where (location is not shown until Paul says so).
  */
 export const DEVICES_PAGE_WORDS = {
-  /** Under your name on the room tile that heads the page. */
-  openOn: (count: number) =>
-    `Your room is open on ${count} ${count === 1 ? "device" : "devices"}`,
-  /** The device in your hand's second line, by what it is. */
+  /** The device in your hand, by what it is. */
   thisDevice: {
     phone: "This phone",
     desktop: "This computer",
     browser: "This browser",
   } satisfies Record<DeviceKind, string>,
-  /** On the right of the device in your hand, which can't sign itself out here. */
-  here: "Here",
+  today: "Today",
+  /** Over the devices nothing says a day for. */
+  dayUnknown: "Signed in",
   signOut: "Sign out",
   signOutLabel: (label: string) => `Sign out ${label}`,
   signOutFailed: (label: string) => `Couldn't sign out ${label}.`,
@@ -179,16 +195,6 @@ export const DEVICES_PAGE_WORDS = {
   loadFailed: "Couldn't load your devices",
   none: "No signed-in devices to show.",
 } as const;
-
-/** A device's second line: "This phone" for the one in your hand, else when it was last used. */
-export function deviceLine(
-  device: Pick<SignedInDevice, "app" | "platform" | "current" | "last_seen_at">,
-  now: Date = new Date(),
-): string {
-  return device.current
-    ? DEVICES_PAGE_WORDS.thisDevice[deviceKind(device)]
-    : lastUsedLine(device, now);
-}
 
 /** Whether "Sign out everywhere else" has anything to sign out. */
 export function hasOtherDevices(

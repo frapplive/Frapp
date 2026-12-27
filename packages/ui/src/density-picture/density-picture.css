@@ -1,0 +1,91 @@
+/* GENERATED from density-picture.look.ts. Don't edit: npm run looks:write -w packages/ui */
+@layer components {
+  .ui-density-picture-page {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-density-picture-page {
+    width: 100%;
+    aspect-ratio: 1;
+    overflow: hidden;
+    border-radius: var(--fr-radius-group);
+    border-width: 1px;
+    border-color: var(--fr-color-line);
+    background-color: var(--fr-color-ground);
+  }
+  .ui-density-picture-pane {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-density-picture-pane {
+    flex: 1 1 0%;
+    justify-content: center;
+    gap: var(--fr-spacing-1_5);
+    padding-left: var(--fr-spacing-1_5);
+    padding-right: var(--fr-spacing-1_5);
+    overflow: hidden;
+    border-radius: var(--fr-radius-chip);
+    background-color: var(--fr-color-raised);
+  }
+  .ui-density-picture-row {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-density-picture-row {
+    flex-direction: row;
+    align-items: center;
+    gap: var(--fr-spacing-1_5);
+  }
+  .ui-density-picture-face {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-density-picture-face {
+    width: var(--fr-spacing-2);
+    height: var(--fr-spacing-2);
+    border-radius: var(--fr-radius-full);
+    background-color: var(--fr-color-fill-active);
+  }
+  .ui-density-picture-lines {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-density-picture-lines {
+    flex: 1 1 0%;
+    gap: var(--fr-spacing-1);
+  }
+  .ui-density-picture-line {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-density-picture-line {
+    height: var(--fr-spacing-0_5);
+    border-radius: var(--fr-radius-bar);
+  }
+  .ui-density-picture-line:where(.ui-density-picture-line--of-name) {
+    width: var(--fr-spacing-7);
+    background-color: var(--fr-color-text-muted);
+  }
+  .ui-density-picture-line:where(.ui-density-picture-line--of-words) {
+    width: 100%;
+    background-color: var(--fr-color-fill-active);
+  }
+}

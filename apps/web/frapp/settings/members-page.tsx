@@ -31,7 +31,7 @@ import { useNetwork } from "@/lib/providers/network-provider";
 import { INVITED_PATH } from "../shell/pages";
 import { CopyButton } from "../ui/copy-button";
 import { Picker } from "../ui/picker";
-import { Plate, PlateAddress, PlateRow } from "../ui/plate";
+import { Plate, PlateRow, PlateTile } from "../ui/plate";
 import { Group, Row } from "../ui/row";
 import { SectionHeader } from "../ui/section-header";
 import { ErrorCard, SkeletonRow } from "../ui/states";
@@ -202,9 +202,9 @@ function JoinLink({ link }: { link: ReturnType<typeof useJoinLink> }) {
       end={<JoinSwitch link={link} />}
     >
       {controls.links.flatMap(({ id, url, address, until, roles }) => [
-        <PlateAddress
+        <PlateTile
           key={id}
-          address={address}
+          words={address}
           line={until}
           end={
             <CopyButton

@@ -1,3 +1,7 @@
+import {
+  notificationCategoryRows,
+  notificationGroups,
+} from "./settings-notifications";
 import { describe, expect, it } from "vitest";
 import {
   SETTINGS_INDEX,
@@ -104,6 +108,19 @@ describe("settings search", () => {
     expect(ids("adjust", as(["points:view_all", "points:adjust"]))).toContain(
       "adjust-points",
     );
+  });
+
+  it("finds each notification switch by the name its row has", () => {
+    const member = { ...MEMBER, newSettings: true };
+    expect(ids("reactions", member)[0]).toBe("reaction-notifications");
+    expect(ids("messages", member)[0]).toBe("chat-notifications");
+    expect(ids("chat messages", member)[0]).toBe("chat-notifications");
+    const { chapter } = notificationGroups(notificationCategoryRows(["*"]));
+    for (const row of chapter) {
+      // Dues has no front end, so search never says the word.
+      if (row.key === "billing") continue;
+      expect(ids(row.label, member), row.label).toContain("chapter-alerts");
+    }
   });
 
   it("finds the five rows of Voting on bids by the card's own name", () => {

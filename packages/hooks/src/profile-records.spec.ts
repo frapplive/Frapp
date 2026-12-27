@@ -12,6 +12,7 @@ import {
   logHoursBody,
   logHoursUnmet,
   pointsRecord,
+  pointsTally,
   ownProfileComing,
   profileFigures,
   profileDoorFor,
@@ -24,9 +25,10 @@ import {
   receiptRequiredOf,
   serviceEntries,
   serviceEntryMeta,
+  serviceEntrySpoken,
   serviceEntryTitle,
   serviceSymbol,
-  serviceSymbolDetail,
+  serviceStateDetail,
   studyFigure,
   studyOwedFigure,
   PROFILE_RECORDS_WORDS as WORDS,
@@ -119,14 +121,54 @@ describe("points", () => {
     expect(record.lines.map((line) => line.id)).toEqual(["t1", "t2", "t3"]);
     expect(record.lines[0]).toMatchObject({
       title: "Chapter meeting",
-      meta: "Attendance · Sunday, November 29",
+      meta: "Attendance",
+      day: { month: "Nov", date: "29" },
+      color: "amber",
       amount: "+10",
       negative: false,
     });
     expect(record.lines[1]).toMatchObject({ amount: "-5", negative: true });
-    expect(record.lines[1]!.spoken).toContain("minus 5 points");
+    expect(record.lines[1]!.spoken).toBe(
+      "Missed house cleanup, Fine · Saturday, November 21, minus 5 points",
+    );
     // No reason: titled by its category, which the meta then leaves out.
     expect(record.lines[2]).toMatchObject({ title: "Study", meta: "" });
+  });
+
+  it("says a line's year where its day alone would name the wrong one", () => {
+    const at = (created_at: string) =>
+      pointsRecord(
+        {
+          transactions: [
+            {
+              id: "t",
+              amount: 1,
+              category: "SERVICE",
+              description: "x",
+              created_at,
+            },
+          ],
+        },
+        NOW,
+      ).lines[0]!.meta;
+    expect(at("2025-11-20T12:00:00")).toBe("Service · 2025");
+    expect(at("2026-01-20T12:00:00")).toBe("Service");
+  });
+
+  it("leads with your place, or with what the number covers", () => {
+    const place = { text: "#2 of 23", spoken: "ranked 2 of 23" };
+    expect(pointsTally(1240, place)).toEqual({
+      figure: "1,240",
+      unit: "points",
+      name: "#2 of 23",
+      line: "This semester",
+      spoken: "1,240 points this semester, ranked 2 of 23",
+    });
+    expect(pointsTally(1, null)).toMatchObject({
+      unit: "point",
+      name: "This semester",
+      line: null,
+    });
   });
 
   it("knows no balance before the read answers", () => {
@@ -163,8 +205,16 @@ describe("service entries", () => {
   it("reads a row's title, meta line and the symbol's detail", () => {
     const waiting = readServiceEntry(entry())!;
     expect(serviceEntryTitle(waiting)).toBe("Campus cleanup");
-    expect(serviceEntryMeta(waiting, NOW)).toBe("Sunday, November 22 · 1 hour");
-    expect(serviceSymbolDetail(waiting, null, NOW)).toBe(
+    expect(serviceEntryMeta(waiting, NOW)).toBe(
+      "1 hour · Waiting for approval",
+    );
+    expect(serviceEntrySpoken(waiting, NOW)).toBe(
+      "Campus cleanup, Sunday, November 22, 1 hour, Waiting for approval",
+    );
+    expect(serviceEntryMeta({ ...waiting, date: "2025-11-22" }, NOW)).toBe(
+      "1 hour · Waiting for approval · 2025",
+    );
+    expect(serviceStateDetail(waiting, null, NOW)).toBe(
       "Sent Sunday, November 22",
     );
     const no = readServiceEntry(
@@ -175,7 +225,7 @@ describe("service entries", () => {
       }),
     )!;
     expect(no.reviewComment).toBe("Not service");
-    expect(serviceSymbolDetail(no, "Luke Anders", NOW)).toBe("Luke Anders");
+    expect(serviceStateDetail(no, "Luke Anders", NOW)).toBe("Luke Anders");
     expect(serviceEntryTitle({ ...no, description: "" })).toBe("Service");
   });
 });
@@ -212,13 +262,22 @@ describe("the two numbers", () => {
       goal_minutes: 300,
     };
     const withGoal = hoursHeadlines(standing({ service }));
-    expect(withGoal.service).toMatchObject({ figure: "3", of: "of 5" });
-    expect(withGoal.service!.spoken).toBe("3 of 5 service hours");
+    expect(withGoal.service).toEqual({
+      figure: "3",
+      says: "of 5 service hours this semester",
+      share: 0.6,
+      spoken: "3 of 5 service hours this semester",
+    });
     expect(withGoal.waiting).toBe("1 hour waiting for approval");
     expect(
       hoursHeadlines(standing({ service: { ...service, goal_minutes: null } }))
-        .service!.spoken,
-    ).toBe("3 service hours");
+        .service,
+    ).toEqual({
+      figure: "3",
+      says: "Service hours this semester",
+      share: null,
+      spoken: "3 service hours this semester",
+    });
   });
 
   it("says this week's study hours against what you owe every week (#8758)", () => {
@@ -247,8 +306,8 @@ describe("the two numbers", () => {
   it("says the semester's study hours when you owe none", () => {
     expect(studied({ minutes: 60 })).toEqual({
       figure: "12.5",
-      of: null,
-      label: "study hours this semester",
+      says: "Study hours this semester",
+      share: null,
       spoken: "12.5 study hours this semester",
     });
     expect(studied({ semester_minutes: 60 }).spoken).toBe(

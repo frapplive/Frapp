@@ -3,7 +3,12 @@ import { plateOf } from "@repo/theme/paper";
 import { Plate as Drawn } from "@repo/ui/phone/plate";
 import { OnPlateProvider } from "./on-plate";
 
-export { PlateAddress, PlateRow, SmallPlate } from "@repo/ui/phone/plate";
+export {
+  PlatePicks,
+  PlateRow,
+  PlateTile,
+  SmallPlate,
+} from "@repo/ui/phone/plate";
 
 /** `@repo/ui`'s plate, with the app's controls told what they stand on. */
 export function Plate({

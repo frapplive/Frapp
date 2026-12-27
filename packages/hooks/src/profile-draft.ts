@@ -84,9 +84,7 @@ export type ProfilePatchResult =
   | { ok: true; patch: ProfilePatch }
   | { ok: false; field: ProfileDraftField; message: string };
 
-export const NAME_REQUIRED_MESSAGE = "Your name can't be empty.";
-// The year refusal is `@repo/validation`'s, shared with an officer's correction.
-export { GRADUATION_YEAR_MESSAGE };
+const NAME_REQUIRED_MESSAGE = "Your name can't be empty.";
 const MAJOR_TOO_LONG_MESSAGE = `Keep your major under ${MAJOR_MAX_LENGTH} characters.`;
 
 /** What the sheet opens on: the profile as it stands, blanks for unset. */

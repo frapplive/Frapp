@@ -20,9 +20,8 @@ import { UNCOLORED } from "@repo/theme/paper";
 import { Face } from "../ui/face";
 import { IconButton } from "../ui/icon-button";
 import { LockedValue } from "../ui/locked";
-import { PLATE_FOCUS_CLASSES } from "../ui/on-plate";
 import { Picker } from "../ui/picker";
-import { Plate, PlateRow } from "../ui/plate";
+import { Plate, PLATE_PRESS_CLASS, PlateRow } from "../ui/plate";
 import { Popover } from "../ui/popover";
 import { pressAttributes } from "../ui/press-name";
 import { Row } from "../ui/row";
@@ -119,8 +118,6 @@ export function RolePlate({
   );
 }
 
-const HELD_BY_CLASS = `fr:block fr:w-full fr:cursor-pointer fr:rounded-tile fr:border-0 fr:bg-transparent fr:p-0 fr:text-left ${PLATE_FOCUS_CLASSES.rest}`;
-
 /** Who holds it: the one by name, or how many, opening the list of them. */
 function HeldBy({
   data,
@@ -163,7 +160,7 @@ function HeldBy({
                 type="button"
                 aria-label={`${ROLES_PAGE_WORDS.heldBy}, ${value}`}
                 aria-haspopup="dialog"
-                className={HELD_BY_CLASS}
+                className={PLATE_PRESS_CLASS}
               >
                 {row}
               </button>

@@ -1,7 +1,7 @@
-import { View } from "react-native";
+import { Text, View } from "react-native";
 import { phoneLook } from "../look/phone";
 import { kindMarkLook } from "./kind-mark.look";
-import type { KindMarkProps } from "./kind-mark.model";
+import type { KindDayProps, KindMarkProps } from "./kind-mark.model";
 
 const ui = phoneLook(kindMarkLook);
 
@@ -21,6 +21,16 @@ export function KindTicket({ color }: KindMarkProps) {
 /** A recruitment stage, in the color everyone in it wears. */
 export function KindBar({ color }: KindMarkProps) {
   return <View {...ui("bar", { color })} {...UNSAID} />;
+}
+
+/** The day something happened, on its kind's color. */
+export function KindDay({ color, day }: KindDayProps) {
+  return (
+    <View {...ui("day", { color })} {...UNSAID}>
+      <Text {...ui("month")}>{day.month}</Text>
+      <Text {...ui("date")}>{day.date}</Text>
+    </View>
+  );
 }
 
 /** The row beside it says what it is in words. */

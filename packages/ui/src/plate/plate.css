@@ -206,6 +206,21 @@
     text-align: right;
     color: var(--fr-color-paper-ink-light);
   }
+  .ui-plate-picks {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-plate-picks {
+    width: 100%;
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: var(--fr-spacing-2);
+    padding-top: var(--fr-spacing-3);
+    padding-bottom: var(--fr-spacing-1);
+  }
   .ui-plate-held {
     position: relative;
     display: flex;
@@ -236,13 +251,13 @@
     border-radius: var(--fr-radius-control);
     background-color: var(--fr-color-paper-label-night);
   }
-  .ui-plate-address {
+  .ui-plate-tile-words {
     position: relative;
     margin: 0;
     flex-shrink: 0;
     min-width: 0;
   }
-  .ui-plate-address {
+  .ui-plate-tile-words {
     font-size: var(--fr-text-body-large);
     line-height: var(--fr-text-body-large--line-height);
     letter-spacing: var(--fr-text-body-large--letter-spacing);

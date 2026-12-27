@@ -11,11 +11,13 @@ import { TICKET_COLOURS } from "../look/colours";
 import { kindMarkLook } from "./kind-mark.look";
 import {
   KindBar as PhoneKindBar,
+  KindDay as PhoneKindDay,
   KindTicket as PhoneKindTicket,
 } from "./kind-mark.phone";
 import { KIND_TICKET_DRAWS, kindMarkStates } from "./kind-mark.states";
 import {
   KindBar as WebKindBar,
+  KindDay as WebKindDay,
   KindTicket as WebKindTicket,
 } from "./kind-mark.web";
 
@@ -36,6 +38,24 @@ describe.each(Object.entries(kindMarkStates))("%s", (_, props) => {
       "bar",
     ]);
   });
+
+  it("draws a day on its color on both", () => {
+    const day = { ...props, day: { month: "Dec", date: "16" } };
+    const web = draw(WebKindDay, day);
+    const phone = draw(PhoneKindDay, day);
+    expect(partsOnWeb(kindMarkLook, web)).toEqual(["day", "month", "date"]);
+    expect(partsOnPhone(kindMarkLook, phone)).toEqual(["day", "month", "date"]);
+    expect(words(web)).toEqual(["Dec", "16"]);
+    expect(words(phone)).toEqual(["Dec", "16"]);
+  });
+});
+
+it("grows a day with the reader's text size, so its words stay on it", () => {
+  const { height, minHeight } = kindMarkLook.parts.day.base as {
+    height?: unknown;
+    minHeight?: unknown;
+  };
+  expect([height, minHeight]).toEqual([undefined, "controlLarge"]);
 });
 
 it.each(TICKET_COLOURS)("wears %s as its ticket does", (color) => {

@@ -11,23 +11,30 @@ import {
   useServiceEntries,
   useViewerUserId,
 } from "@repo/hooks";
+import { onFirstTry } from "@repo/hooks/first-try";
 import { failureLine } from "@repo/hooks/error-copy";
 import {
+  durationWords,
   hoursHeadlines,
   logAgainDraft,
   PROFILE_RECORDS_WORDS as WORDS,
+  RECORD_COLORS,
   serviceEntries,
   serviceEntryMeta,
+  serviceEntrySpoken,
   serviceEntryTitle,
   serviceSymbol,
-  serviceSymbolDetail,
-  type HoursHeadline,
+  serviceStateDetail,
   type HoursView,
   type ServiceEntryModel,
 } from "@repo/hooks/profile-records";
 import { OWN_PROFILE_WORDS } from "@repo/hooks/own-profile";
 import { useOpenWhenAsked } from "@repo/hooks/use-open-when-asked";
 import { useMyStudyPage } from "@repo/hooks/study-hours-page";
+import { formatDayStub, formatWeekdayDay } from "@repo/formatting";
+import { ticket } from "@repo/theme/paper";
+import { KindDay } from "@repo/ui/web/kind-mark";
+import { TallyTile } from "@repo/ui/web/tally";
 import { can, moreLabel } from "@repo/validation";
 import { Button } from "../ui/button";
 import { Dialog } from "../ui/dialog";
@@ -36,36 +43,34 @@ import { Face } from "../ui/face";
 import type { MenuEntry } from "../ui/menu";
 import { Pane, PaneBody } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
+import { Plate, PLATE_PRESS_CLASS, PlateRow } from "../ui/plate";
 import { Group, Row } from "../ui/row";
-import { ViewSwitch } from "../ui/segments";
-import { ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
-import { StatusSymbol } from "../ui/status-symbol";
+import { ErrorCard, Skeleton, SkeletonRow, SkeletonTicket } from "../ui/states";
 import { errorToast, tellAs, toast } from "../ui/toast";
+import { ViewWord } from "../ui/view-word";
 import { useLogHours } from "./log-hours-dialog";
 import { StudyList } from "./study-list";
 import { S } from "../ui/symbol";
 
-const tell = tellAs("hours-tab: study line");
+const tell = tellAs("hours-page: study line");
 
 /**
- * Your Profile's Hours tab (#6454 step 3D6, #7438; R9bHours, R15Profile):
- * two numbers, approved service hours this semester (against the chapter's
- * goal, only where it set one) and study hours (against what you owe, or
- * this semester's when you owe none), then one list at a time under a
- * Service / Study switch.
+ * Your hours: approved service hours this semester (against the chapter's
+ * goal, only where it set one) and study hours (against what you owe, or this
+ * semester's when you owe none), each on a card in its color, then your
+ * entries or your sessions, one list at a time, each by its day.
  *
- * Service entries wear their state as a symbol, the word on hover (a green
- * check, a yellow clock, a red cross), and open to the entry's own page in
- * this pane (`ServiceEntryPane`). Study is the solo timer and your sessions
- * (`study-list.tsx`, #8758).
+ * An entry says how long it was and where it stands, and opens to its own
+ * page in this pane (`ServiceEntryPane`). Study is the solo timer and your
+ * sessions (`study-list.tsx`, #8758).
  *
- * The switch's place is the pane's, so an address opens Hours on Service
+ * The list's place is the pane's, so an address opens Hours on Service
  * or Study (`?open=service|study`, 3D7 #7439), and New's Log hours
  * (`logRequested`) opens the form once the member may file one.
  *
- * The phone's `frapp/profile/hours-tab.tsx` draws the same, in this order.
+ * The phone's `frapp/profile/hours-page.tsx` draws the same, in this order.
  */
-export function HoursTab({
+export function HoursPage({
   onOpenEntry,
   view,
   onView,
@@ -98,77 +103,100 @@ export function HoursTab({
 
   return (
     <div className="fr:flex fr:flex-col fr:gap-4">
-      {heads.service || heads.study ? (
-        <div className="fr:flex fr:flex-col fr:gap-2">
-          <div className="fr:flex fr:gap-2">
-            {heads.service ? <Tile head={heads.service} /> : null}
-            {heads.study ? <Tile head={heads.study} /> : null}
-          </div>
-          {heads.waiting ? (
-            <p className="fr:m-0 fr:text-meta fr:text-text-muted">
-              {heads.waiting}
-            </p>
-          ) : null}
-        </div>
-      ) : null}
-
-      <div className="fr:flex fr:items-center fr:gap-2">
-        <ViewSwitch
-          size="small"
-          label={WORDS.hoursViews}
-          value={view}
-          onChange={onView}
-          views={[
-            {
-              value: "service",
-              label: WORDS.service,
-              count:
-                entriesQuery.data === undefined ? undefined : entries.length,
-            },
-            {
-              value: "study",
-              label: WORDS.study,
-              count:
-                study.query.data === undefined ? undefined : study.rows.length,
-            },
-          ]}
-        />
-        {view === "service" && mayLog && !none ? (
-          <Button
-            variant="main"
-            size="small"
-            className="fr:ml-auto"
-            onClick={() => log.open()}
-          >
-            {WORDS.logHours}
-          </Button>
-        ) : null}
-      </div>
-
-      {view === "service" ? (
-        entriesQuery.isError && entriesQuery.data === undefined ? (
-          <ErrorCard
-            title={WORDS.hoursFailed}
-            error={entriesQuery.error}
-            onRetry={() => void entriesQuery.refetch()}
-            retrying={entriesQuery.isFetching}
-          />
-        ) : entriesQuery.data === undefined ? (
-          <Loading />
-        ) : entries.length === 0 ? (
-          <EmptyPlace
-            place="serviceHours"
-            onAdd={mayLog ? () => log.open() : undefined}
-          />
-        ) : (
-          <Group aria-label={WORDS.service}>
-            {entries.map((entry) => (
-              <ServiceRow key={entry.id} entry={entry} onOpen={onOpenEntry} />
-            ))}
-          </Group>
-        )
+      {/* The two numbers stand over everything else, so the page waits for
+          them. The form keeps its one place while it does. */}
+      {onFirstTry(standing) ? (
+        <Skeleton label={WORDS.loadingHours}>
+          <SkeletonTicket />
+          <SkeletonRow lead="thing" />
+          <SkeletonRow lead="thing" />
+        </Skeleton>
       ) : (
-        <StudyList page={study} />
+        <>
+          {heads.service || heads.study ? (
+            <div className="fr:flex fr:flex-col fr:gap-2">
+              <div className="fr:flex fr:gap-3">
+                {heads.service ? (
+                  <TallyTile color={RECORD_COLORS.service} {...heads.service} />
+                ) : null}
+                {heads.study ? (
+                  <TallyTile color={RECORD_COLORS.study} {...heads.study} />
+                ) : null}
+              </div>
+              {heads.waiting ? (
+                <p className="fr:m-0 fr:text-meta fr:text-text-muted">
+                  {heads.waiting}
+                </p>
+              ) : null}
+            </div>
+          ) : null}
+
+          <div className="fr:flex fr:items-center fr:gap-2">
+            <ViewWord
+              label={WORDS.hoursViews}
+              value={view}
+              onChange={onView}
+              views={[
+                {
+                  value: "service",
+                  label: WORDS.service,
+                  count:
+                    entriesQuery.data === undefined
+                      ? undefined
+                      : entries.length,
+                },
+                {
+                  value: "study",
+                  label: WORDS.study,
+                  count:
+                    study.query.data === undefined
+                      ? undefined
+                      : study.rows.length,
+                },
+              ]}
+            />
+            {view === "service" && mayLog && !none ? (
+              <Button
+                variant="main"
+                size="small"
+                className="fr:ml-auto"
+                onClick={() => log.open()}
+              >
+                {WORDS.logHours}
+              </Button>
+            ) : null}
+          </div>
+
+          {view === "service" ? (
+            entriesQuery.isError && entriesQuery.data === undefined ? (
+              <ErrorCard
+                title={WORDS.hoursFailed}
+                error={entriesQuery.error}
+                onRetry={() => void entriesQuery.refetch()}
+                retrying={entriesQuery.isFetching}
+              />
+            ) : entriesQuery.data === undefined ? (
+              <Loading />
+            ) : entries.length === 0 ? (
+              <EmptyPlace
+                place="serviceHours"
+                onAdd={mayLog ? () => log.open() : undefined}
+              />
+            ) : (
+              <Group aria-label={WORDS.service}>
+                {entries.map((entry) => (
+                  <ServiceRow
+                    key={entry.id}
+                    entry={entry}
+                    onOpen={onOpenEntry}
+                  />
+                ))}
+              </Group>
+            )
+          ) : (
+            <StudyList page={study} />
+          )}
+        </>
       )}
       {log.dialog}
     </div>
@@ -178,39 +206,13 @@ export function HoursTab({
 function Loading() {
   return (
     <Skeleton label={WORDS.loadingHours}>
-      <SkeletonRow lead="none" />
-      <SkeletonRow lead="none" />
+      <SkeletonRow lead="thing" />
+      <SkeletonRow lead="thing" />
     </Skeleton>
   );
 }
 
-/** One of the two numbers: "3 of 5 service hours". */
-function Tile({ head }: { head: HoursHeadline }) {
-  return (
-    <div
-      aria-label={head.spoken}
-      role="group"
-      className="fr:min-w-0 fr:flex-1 fr:rounded-group fr:border fr:border-line fr:bg-raised fr:px-control-inset fr:py-3"
-    >
-      <p
-        aria-hidden="true"
-        className="fr:m-0 fr:flex fr:items-baseline fr:gap-1.5"
-      >
-        <span className="fr:text-display fr:tabular-nums fr:text-text">
-          {head.figure}
-        </span>
-        {head.of ? (
-          <span className="fr:text-meta fr:text-text-muted">{head.of}</span>
-        ) : null}
-      </p>
-      <p aria-hidden="true" className="fr:m-0 fr:text-meta fr:text-text-muted">
-        {head.label}
-      </p>
-    </div>
-  );
-}
-
-/** A service row: what you did, the day and how long, and its symbol. */
+/** What you did, how long and where it stands, by its day. */
 function ServiceRow({
   entry,
   onOpen,
@@ -218,30 +220,26 @@ function ServiceRow({
   entry: ServiceEntryModel;
   onOpen: (entry: ServiceEntryModel) => void;
 }) {
-  const faces = useMemberDisplayNames();
   const actions = useEntryActions(entry);
-  const symbol = serviceSymbol(entry.status);
   const title = serviceEntryTitle(entry);
   return (
     <>
       {/* The row's own menu (right click), so it stays its group's child
           and keeps its separator (#7919). */}
       <Row
+        wrap
+        lead={
+          <KindDay
+            color={RECORD_COLORS.service}
+            day={formatDayStub(entry.date)}
+          />
+        }
         title={title}
         meta={serviceEntryMeta(entry)}
+        label={serviceEntrySpoken(entry)}
         onOpen={() => onOpen(entry)}
         menu={actions.entries.length > 0 ? actions.entries : undefined}
         menuLabel={moreLabel(title)}
-        trailing={
-          <StatusSymbol
-            status={symbol.status}
-            word={symbol.word}
-            detail={serviceSymbolDetail(
-              entry,
-              entry.reviewedBy ? faces.nameFor(entry.reviewedBy) : null,
-            )}
-          />
-        }
       />
       {actions.dialog}
     </>
@@ -281,7 +279,7 @@ function useEntryActions(
       onError: (error) =>
         errorToast({
           line: failureLine(error, WORDS.proofFailed),
-          track: "hours-tab: proof failed",
+          track: "hours-page: proof failed",
         }),
     });
   };
@@ -349,11 +347,11 @@ function useEntryActions(
 }
 
 /**
- * One service entry, opened in the Profile's pane (R15Profile, "An entry
- * that was not approved, opened"): what you did, the day and how long, its
- * state, and for one that was not approved who said no and their words,
- * then its proof and "Log it again". An entry can't be edited, so that is
- * the way forward. Its "..." holds View proof and, while it waits, Withdraw.
+ * One service entry, opened in the Profile's pane: what you did on a card,
+ * with the day, how long, where it stands and who said so, their words and
+ * the proof on it. One that was not approved can be logged again: an entry
+ * can't be edited, so that is the way forward. Its "..." holds View proof
+ * and, while it waits, Withdraw.
  */
 export function ServiceEntryPane({
   entry,
@@ -369,7 +367,6 @@ export function ServiceEntryPane({
   const log = useLogHours();
   const chatOnly = useChatOnly();
   const mayLog = can("service:log", usePermissionList()) && !chatOnly;
-  const symbol = serviceSymbol(entry.status);
   const reviewer = entry.reviewedBy ? faces.nameFor(entry.reviewedBy) : null;
   return (
     <Pane width={width}>
@@ -381,50 +378,56 @@ export function ServiceEntryPane({
       />
       <PaneBody>
         <div className="fr:flex fr:flex-col fr:gap-4">
-          <div>
-            <h2 className="fr:m-0 fr:text-heading">
-              {serviceEntryTitle(entry)}
-            </h2>
-            <p className="fr:m-0 fr:text-meta fr:text-text-muted">
-              {serviceEntryMeta(entry)}
-            </p>
-          </div>
-          <div className="fr:flex fr:items-center fr:gap-1.5 fr:text-label fr:text-text">
-            <StatusSymbol status={symbol.status} word={symbol.word} />
-            <span aria-hidden="true">{symbol.word}</span>
-          </div>
-          {entry.status === "REJECTED" && (reviewer || entry.reviewComment) ? (
-            <figure className="fr:m-0 fr:flex fr:flex-col fr:gap-2 fr:rounded-group fr:border fr:border-line fr:bg-raised fr:px-control-inset fr:py-3">
-              {reviewer && entry.reviewedBy ? (
-                <figcaption className="fr:flex fr:items-center fr:gap-2 fr:text-label fr:font-semibold fr:text-text">
-                  <Face
-                    size="small"
-                    name={reviewer}
-                    src={faces.avatarFor(entry.reviewedBy)}
-                    tint={faces.avatarTintFor(entry.reviewedBy)}
-                  />
-                  {reviewer}
-                </figcaption>
-              ) : null}
-              {entry.reviewComment ? (
-                <blockquote className="fr:m-0 fr:whitespace-pre-line fr:text-body fr:text-text">
-                  {entry.reviewComment}
-                </blockquote>
-              ) : null}
-            </figure>
-          ) : null}
-          {entry.proofPath ? (
-            <Group aria-label={WORDS.proof}>
-              <Row
-                title={WORDS.proof}
-                trailing={
-                  <Button size="small" onClick={actions.viewProof}>
-                    {WORDS.view}
-                  </Button>
-                }
-              />
-            </Group>
-          ) : null}
+          <Plate
+            color={ticket[RECORD_COLORS.service].stub}
+            name={serviceEntryTitle(entry)}
+          >
+            <PlateRow
+              label={WORDS.day}
+              value={formatWeekdayDay(entry.date) ?? undefined}
+            />
+            <PlateRow
+              label={WORDS.howLong}
+              value={durationWords(entry.minutes)}
+            />
+            <PlateRow
+              label={serviceSymbol(entry.status).word}
+              value={(atClass) => (
+                <span className="fr:flex fr:min-w-0 fr:items-center fr:gap-2">
+                  {reviewer && entry.reviewedBy ? (
+                    <Face
+                      size="small"
+                      name={reviewer}
+                      src={faces.avatarFor(entry.reviewedBy)}
+                      tint={faces.avatarTintFor(entry.reviewedBy)}
+                    />
+                  ) : null}
+                  <span className={atClass}>
+                    {serviceStateDetail(entry, reviewer)}
+                  </span>
+                </span>
+              )}
+            />
+            {entry.status === "REJECTED" && entry.reviewComment ? (
+              <PlateRow label={entry.reviewComment} />
+            ) : null}
+            {entry.proofPath ? (
+              <PlateRow
+                label={WORDS.viewProof}
+                around={(row) => (
+                  <button
+                    type="button"
+                    className={PLATE_PRESS_CLASS}
+                    onClick={actions.viewProof}
+                  >
+                    {row}
+                  </button>
+                )}
+              >
+                <S.open aria-hidden="true" className="fr:size-icon-small" />
+              </PlateRow>
+            ) : null}
+          </Plate>
           {entry.status === "REJECTED" && mayLog ? (
             <div>
               <Button

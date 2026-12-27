@@ -25,26 +25,28 @@ export const NOTIFICATION_PAGE_WORDS = {
   phoneTitle: "Notification settings",
   quietHours: "Quiet hours",
   quietHoursOff: "Off",
-  quietHoursLine: "Non-urgent notifications stay silent between these times.",
   from: "From",
   to: "To",
   timeZone: "Time zone",
-  /** The phone's own switch, at the top of its page (R12Phones). */
-  push: "Push notifications on this phone",
-  chatMessages: "Chat messages",
+  /** The phone's own, at the top of its page (R12Phones). */
+  push: "Push notifications",
+  pushOn: "On",
+  pushOff: "Off",
+  chat: "Chat",
+  chatMessages: "Messages",
   conversations: "Conversations you changed",
   /** Nothing changed: a row still says what it holds. */
   conversationsNone: "None",
   conversationsEmpty: "You haven't changed any.",
   conversationsLoadFailed: "Your conversations didn't load",
-  chatLevelLoadFailed: "Chat messages didn't load",
+  chatLevelLoadFailed: "Your chat setting didn't load",
   conversationFailed: "Couldn't change that conversation.",
   pickChapter: "Pick a chapter to set its notifications.",
   offline: "You're offline. Reconnect to change this.",
   quietHoursFailed: "Couldn't save quiet hours.",
   chatLevelFailed: "Couldn't change chat messages.",
   categoryFailed: (label: string, on: boolean) =>
-    `Couldn't turn ${on ? "on" : "off"} ${label.toLowerCase()}.`,
+    `Couldn't turn ${on ? "on" : "off"} ${label.toLowerCase()} notifications.`,
   loadFailed: "Your notification settings didn't load",
   quietHoursLoadFailed: "Quiet hours didn't load",
   back: "Notifications",
@@ -64,23 +66,16 @@ export const CHAT_PAGE_WORDS = {
   back: "Chat",
 } as const;
 
-/**
- * Each category's row in the board's words (R12You), so no row needs a
- * line under it. Billing and "Someone joins the chapter" aren't drawn there
- * but exist today, so they stay, reworded the same way: leaving one out
- * would take a setting away.
- */
+/** Each category's row, by what it is about: its page says the rest. */
 const CATEGORY_ROW_LABELS: Readonly<Record<NotificationCategoryKey, string>> = {
-  events: "Event reminders and changes",
-  tasks: "Tasks given to you and due soon",
-  points: "Points you earn or lose",
-  service: "Service hours approved or sent back",
-  billing: "Invoices, dues and payments",
-  // Named for what sets it off: "New members" didn't say what the switch
-  // does (#4008).
-  members: "Someone joins the chapter",
-  reactions: "Reactions to your messages",
-  recap: "Weekly recap on Sunday morning",
+  events: "Events",
+  tasks: "Tasks",
+  points: "Points",
+  service: "Service hours",
+  billing: "Dues and payments",
+  members: "New members",
+  reactions: "Reactions",
+  recap: "Weekly recap",
 };
 
 /** The board's order: events, tasks, points, service hours, then the rest. */
@@ -98,6 +93,8 @@ const CATEGORY_ROW_ORDER: readonly NotificationCategoryKey[] = [
 export type NotificationCategoryRow = {
   key: NotificationCategoryKey;
   label: string;
+  /** When it comes, where the name doesn't say. */
+  note?: string;
 };
 
 /**
@@ -109,7 +106,7 @@ export function notificationCategoryRows(
   permissions: readonly string[] | null | undefined,
   options: {
     only?: ReadonlySet<NotificationCategoryKey>;
-    /** The chapter's word for points (#7551): "Merits you earn or lose". */
+    /** The chapter's word for points (#7551): "Merits". */
     words?: PointWords;
   } = {},
 ): NotificationCategoryRow[] {
@@ -122,9 +119,24 @@ export function notificationCategoryRows(
     key,
     label:
       key === "points" && options.words
-        ? `${raised(options.words.points)} you earn or lose`
+        ? raised(options.words.points)
         : CATEGORY_ROW_LABELS[key],
+    ...(key === "recap" ? { note: "Sunday morning" } : null),
   }));
+}
+
+/**
+ * The switches in the page's two groups: what comes from chat sits with
+ * chat's own settings, and the rest is the chapter's.
+ */
+export function notificationGroups(rows: readonly NotificationCategoryRow[]): {
+  chat: NotificationCategoryRow[];
+  chapter: NotificationCategoryRow[];
+} {
+  return {
+    chat: rows.filter((row) => row.key === "reactions"),
+    chapter: rows.filter((row) => row.key !== "reactions"),
+  };
 }
 
 /** `HH:mm` or `HH:mm:ss` as the time field writes it: "11:00 PM". */

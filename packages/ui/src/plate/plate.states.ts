@@ -1,6 +1,6 @@
 import type { plateLook } from "./plate.look";
 import type {
-  PlateAddressProps,
+  PlateTileProps,
   PlateProps,
   PlateRowProps,
   SmallPlateProps,
@@ -120,20 +120,24 @@ export const smallPlateStates: Record<
   },
 };
 
-export const plateAddressStates: Record<
+export const plateTileStates: Record<
   string,
-  { props: PlateAddressProps; draws: Part[] }
+  { props: PlateTileProps; draws: Part[] }
 > = {
   "a link that stops working": {
     props: {
-      address: "app.frapp.live/join?token=7kq2",
+      words: "app.frapp.live/join?token=7kq2",
       line: "Works until Saturday, January 2",
       end: "Copy",
     },
-    draws: ["held", "tile", "address", "until"],
+    draws: ["held", "tile", "tileWords", "until"],
+  },
+  "a photo to add": {
+    props: { words: "Add a photo", lead: "Camera", end: "Required" },
+    draws: ["held", "tile", "tileWords"],
   },
   "one that doesn't": {
-    props: { address: "app.frapp.live/join?token=7kq2" },
-    draws: ["held", "tile", "address"],
+    props: { words: "app.frapp.live/join?token=7kq2" },
+    draws: ["held", "tile", "tileWords"],
   },
 };

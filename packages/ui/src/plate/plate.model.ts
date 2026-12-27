@@ -30,13 +30,17 @@ export type PlateRowProps<At> = {
   around?: Around;
 };
 
-/** An address set in the plate, to be copied. */
-export type PlateAddressProps = {
-  address: string;
-  /** How long it holds: "Works until Saturday, January 2". */
+/** Something set into the plate: an address to copy, a photo to add. */
+export type PlateTileProps = {
+  words: string;
+  /** Before them: what kind of thing it is. */
+  lead?: ReactNode;
+  /** Under it, how long it holds: "Works until Saturday, January 2". */
   line?: string;
-  /** What copies it. */
+  /** What copies it or takes it off, or that it is required. */
   end?: ReactNode;
+  /** Wraps the tile in what a press on it does. */
+  around?: Around;
 };
 
 /** One line of a list that opens the plate. */

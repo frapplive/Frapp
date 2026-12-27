@@ -231,7 +231,8 @@ On web it shows under the pointer and on keyboard focus, and a control can also 
 - The whole row opens its thing. It keeps at most the one action done most, in the trailing slot.
 - Unread is bold and white, read is grey.
 - The title and the meta line each stay on one line and truncate. A row with `wrap`, such as a settings row, gives each up to two.
-- What a row's thing is set to ("Fall 2026", a count) is at its end, before the arrow: `value` on the phone, a `RowValue` on web's settings. It is never the line under the title.
+- What a row's thing is set to ("Fall 2026", a count) is at its end, before the arrow: `value` on the phone, a `RowValue` on web's settings. It is never the line under the title. The arrow points down where a press picks it beside the row (`PickerRow`'s `shown` on the phone).
+- A row of a form is typed where it stands: `TypeRow`, its name first and what is typed at its end, its error under it. Edit profile is a page of them.
 - A row is never wrapped in a card; a `Group` is the edge around a set of rows.
 - A row with a menu opens it by right click or long press. On the phone, `more` also draws its "..." at the row's end, opening the same menu, so a person can see the menu is there; Resources' files and folders and Frapp Intelligence's All threads carry it (#7900).
 - A `Group` with `look="bare"` has no edge: its rows sit on the screen's background, unruled, and a pressed or current row fills a rounded patch of its own.
@@ -429,9 +430,9 @@ A code someone scans is drawn one way everywhere: `ScanCode` in [`packages/ui/sr
 
 What kind of file a row is, in the letters people know it by (PDF, DOC, XLS), or its symbol: `FileTile` in [`packages/ui/src/file-tile`](../../../packages/ui/src/file-tile). Each kind has its own colour everywhere files are listed, except a file of Backwork's, which wears its class's.
 
-### KindTicket and KindBar
+### KindTicket, KindBar and KindDay
 
-A kind of thing in a list of kinds, by its color: `KindTicket` and `KindBar` in [`packages/ui/src/kind-mark`](../../../packages/ui/src/kind-mark), on Settings' Event types and Stages. An event type leads with a small ticket in the color its events have, a stage with a bar in the color its prospects have.
+A kind of thing in a list of kinds, by its color: `KindTicket`, `KindBar` and `KindDay` in [`packages/ui/src/kind-mark`](../../../packages/ui/src/kind-mark), on Settings' Event types and Stages and in your own points and hours. An event type leads with a small ticket in the color its events have, a stage with a bar in the color its prospects have, and a line of points or hours with the day it was, on its kind's color (`pointCategoryColor`).
 
 ### ProspectCard and OpenedProspect
 
@@ -500,9 +501,17 @@ Something officers set up, on a card in its own color: `Plate` in [`packages/ui/
 - It takes any color, a chapter's or a role's, and keeps to it as nearly as words on it can be read (`plateOf` in `@repo/theme/paper`). What has no color of its own is `UNCOLORED`.
 - What can be changed is changed where it stands: a name is typed over on its line (`SavedOnPlate`), a color is picked beside its pill, and a switch or a pick stands at its row's end. A `Picker`, a `Switch` and a `LockedValue` take the plate's ink by themselves (`frapp/ui/on-plate.ts` on both apps), so a screen puts them on it as they are.
 - For whoever can't change it, each value is a fact with its lock, and the name loses its line.
-- One plate leads a page, and the rest of the page is rows. A page of settings with no one thing to it has none.
-- `PlateAddress` is an address set in it to be copied, cut short where it is long, with how long it works under it.
+- One plate leads a page, and the rest of the page is rows. A page of settings with no one thing to it has none. Log hours is one too, in service's color, typed and picked where it stands.
+- `PlateTile` is something set into it: an address to copy, cut short where it is long, with how long it works under it, or a photo to add.
+- `PlatePicks` is a line of picks under the name, for what is mostly picked: Log hours' how long and when.
 - `SmallPlate` is the plate as one line of a list, which opens it: the chapter, at the top of the phone's Chapter settings.
+
+### Tally
+
+A number of your own, on its kind's color: `Tally` and `TallyTile` in [`packages/ui/src/tally`](../../../packages/ui/src/tally), drawn from one look on web and the phone ([#9149](https://github.com/frapplive/Frapp/issues/9149); Paul, 2026-12-27). `Tally` leads your Points: the total on its bright end, your place beside it. `TallyTile` is one of two side by side atop your Hours, with a bar under it only where hours are owed.
+
+- Each is read whole, in a sentence ("60 points this semester, 2nd of 23").
+- Under them is what they are made of, newest first, each line led by its day ([`KindDay`](#kindticket-kindbar-and-kindday)).
 
 ### MessageCard
 
@@ -568,11 +577,12 @@ Every pill records its press under one name, never its answer, so nothing that l
 
 ### RadioGroup
 
-`RadioGroup` and `RadioRow`: one of a few, each with a line under it, as rows in one `Group` (Appearance's density; "This event" or "All upcoming events") ([#6987](https://github.com/frapplive/Frapp/issues/6987)).
+`RadioGroup` and `RadioRow`: one of a few, each with a line under it, as rows in one `Group` ("This event" or "All upcoming events") ([#6987](https://github.com/frapplive/Frapp/issues/6987)).
 A row is a lead, a title and one meta line; the picked one sits on the held grey with a check at its trailing edge, and the whole row takes the press.
 
 - A screen reader hears one named radio group, and each row as a radio, checked or not, with its line; on the phone a press on a row not yet picked gives the selection tick.
 - On web it is one Tab stop: the arrow keys, Home and End move between the rows, and an arrow picks the row it lands on, as a radio group does. Where a pick saves and redraws as it lands (Appearance), the arrows only move and Space or Enter picks (`arrowsPick={false}`).
+- Where what a pick looks like says more than words, they are pictures side by side: `pictures`, with a `RadioPicture` each, its name under it and a ring in the chapter's color on the picked one. Appearance's density is (`DensityPicture` in [`packages/ui/src/density-picture`](../../../packages/ui/src/density-picture)).
 - Short answers that fit one line beside each other are a `Choice`; a long list is a `Picker`.
 
 ### Menu
