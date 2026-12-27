@@ -1704,6 +1704,52 @@ describe('InviteService', () => {
       });
     });
 
+    it('matches a verified address on an email the member added', async () => {
+      mockUserRepo.findById.mockResolvedValue(
+        userFixture({ id: 'user-2', display_name: 'Member', email: '' }),
+      );
+      mockUserRepo.findContactsByIds.mockResolvedValue([
+        {
+          id: 'user-9',
+          display_name: 'Kamryn Gavin',
+          email: 'kg@gmail.com',
+          contact_email: null,
+          contact_emails: ['kamryn@home.dev'],
+        },
+      ]);
+
+      await expect(
+        service.redeem('test-uuid', 'user-2', true, {
+          verifiedEmail: 'kamryn@home.dev',
+        }),
+      ).rejects.toMatchObject({
+        body: {
+          code: 'invite.possible_existing_member',
+          message: 'Kamryn Gavin is already a member of Sigma Chi.',
+        },
+      });
+      expect(mockMemberRepo.create).not.toHaveBeenCalled();
+    });
+
+    it('asks a joiner whose name is the long form of a member’s', async () => {
+      mockUserRepo.findById.mockResolvedValue(
+        userFixture({ id: 'user-2', display_name: 'Matthew Reyes' }),
+      );
+      mockMemberRepo.findChapterMemberIdentities.mockResolvedValue([
+        { user_id: 'user-9', display_name: 'Matt Reyes', role_ids: [] },
+      ]);
+
+      await expect(
+        service.redeem('test-uuid', 'user-2', true, { verifiedEmail: null }),
+      ).rejects.toMatchObject({
+        body: {
+          code: 'invite.possible_existing_member',
+          message: 'Matt Reyes is already a member of Sigma Chi.',
+        },
+      });
+      expect(mockMemberRepo.create).not.toHaveBeenCalled();
+    });
+
     it('joins a true namesake who chose to (no check sent)', async () => {
       await expect(
         service.redeem('test-uuid', 'user-2', true, null),

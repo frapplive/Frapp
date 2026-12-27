@@ -15,8 +15,12 @@ import { needsName } from '@repo/validation';
  *   name alone ("Evan") would warn every second Evan, and a name the person
  *   never gave (the API's `Member` stand-in, or the email before the `@`,
  *   `needsName`) matches nothing.
+ * - **A short first name.** "Matt Reyes" and "Matthew Reyes": Apple or Google
+ *   often gives the long form to someone the chapter knows by the short one
+ *   ({@link isShortForm}).
  * - **The same verified address.** The joiner's verified sign-in address
- *   against a member's sign-in address or the school address they verified.
+ *   against a member's sign-in address, or one they proved with a code: a
+ *   school address, or an email they added in Settings.
  *   Only a verified address counts on the joiner's side, so nobody can fish
  *   for whether an address belongs to a member by signing up with it unread.
  */
@@ -34,6 +38,8 @@ export interface ExistingMemberCandidate {
   email: string | null;
   /** The school addresses they verified and still hold, any case. */
   school_emails: string[];
+  /** The emails they added in Settings, each proved by a code, any case. */
+  contact_emails: string[];
 }
 
 /** A member's name as they gave it, or null for a stand-in (`needsName`). */
@@ -71,14 +77,44 @@ export function normalizedFullName(
   return words.length >= 2 ? words.join(' ') : null;
 }
 
+/**
+ * Whether one first name is short for the other, both already normalized: the
+ * same first three letters, and the shorter one at most five ("matt" and
+ * "matthew", "dave" and "david", "steve" and "stephen"). Two long names
+ * ("christian", "christopher") and two of one length ("mark", "mary") are
+ * different people. A short form spelled another way ("mike", "bill") is
+ * missed, which costs a warning and nothing else.
+ */
+function isShortForm(a: string, b: string): boolean {
+  const [short, long] = a.length < b.length ? [a, b] : [b, a];
+  return (
+    short.length >= 3 &&
+    short.length <= 5 &&
+    short.length < long.length &&
+    long.startsWith(short.slice(0, 3))
+  );
+}
+
+/**
+ * Whether two normalized full names differ only by a short first name. All
+ * that follows the first word has to be the same, so "matt reyes jr" is not
+ * "matthew reyes".
+ */
+function sameButForShortForm(a: string, b: string): boolean {
+  const [firstA, ...restA] = a.split(' ');
+  const [firstB, ...restB] = b.split(' ');
+  return restA.join(' ') === restB.join(' ') && isShortForm(firstA, firstB);
+}
+
 function normalizedEmail(email: string | null | undefined): string | null {
   const trimmed = (email ?? '').trim().toLowerCase();
   return trimmed.includes('@') ? trimmed : null;
 }
 
 /**
- * The first member who matches the joiner, or null. An address match beats a
- * name match, since it is the stronger sign the two accounts are one person.
+ * The member who matches the joiner best, or null. An address match beats a
+ * name match, since it is the stronger sign the two accounts are one person,
+ * and the same name beats a short form of it.
  */
 export function findPossibleExistingMember(
   joiner: Joiner,
@@ -87,7 +123,9 @@ export function findPossibleExistingMember(
   const address = normalizedEmail(joiner.verified_email);
   if (address) {
     const byAddress = members.find((m) =>
-      [m.email, ...m.school_emails].some((e) => normalizedEmail(e) === address),
+      [m.email, ...m.school_emails, ...m.contact_emails].some(
+        (e) => normalizedEmail(e) === address,
+      ),
     );
     if (byAddress) return byAddress;
   }
@@ -97,7 +135,14 @@ export function findPossibleExistingMember(
   if (!name) return null;
   // A member's stand-in never matches either, so an address's first half
   // (`kamryn_gavin`) is never read as their name.
-  return members.find((m) => normalizedFullName(givenName(m)) === name) ?? null;
+  const named = members.flatMap((member) => {
+    const theirs = normalizedFullName(givenName(member));
+    return theirs ? [{ member, theirs }] : [];
+  });
+  const match =
+    named.find(({ theirs }) => theirs === name) ??
+    named.find(({ theirs }) => sameButForShortForm(theirs, name));
+  return match?.member ?? null;
 }
 
 /**
