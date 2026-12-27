@@ -6,21 +6,21 @@ export type StatusGlyphProps = {
   size?: "badge" | "large";
 };
 
-const CLOCK = "M12 7.5V12l3 2";
-const RING = "M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18";
+const RING = "M2 12a10 10 0 1 0 20 0a10 10 0 1 0 -20 0z";
+const CLOCK = "M12 6v6l4 2";
 const TWO_RINGS =
-  "M9 2a7 7 0 1 0 0 14a7 7 0 1 0 0-14M15 8a7 7 0 1 0 0 14a7 7 0 1 0 0-14";
+  "M8 9a7 7 0 1 0 14 0a7 7 0 1 0 -14 0zM2 15a7 7 0 1 0 14 0a7 7 0 1 0 -14 0z";
 
 /**
  * Late is the same clock as waiting: the word beside or under it tells them
  * apart. Two of one thing has no ring round it; its circles are the picture.
  */
 export const STATUSES = {
-  done: { tone: "good", d: `${RING}M8 12.4l2.8 2.8L16 9.6` },
+  done: { tone: "good", d: `${RING}M16 9l-5.5 5.5L8 12` },
   waiting: { tone: "late", d: `${RING}${CLOCK}` },
   late: { tone: "late", d: `${RING}${CLOCK}` },
   excused: { tone: undefined, d: `${RING}M8 12h8` },
-  absent: { tone: "bad", d: `${RING}M9 9l6 6M15 9l-6 6` },
+  absent: { tone: "bad", d: `${RING}M15 9l-6 6M9 9l6 6` },
   duplicate: { tone: "late", d: TWO_RINGS },
 } as const satisfies Record<
   Status,

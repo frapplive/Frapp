@@ -7,7 +7,11 @@ import { look } from "../look/look";
  */
 export const choiceMarkLook = look({
   name: "choice-mark",
-  variants: { shape: ["round", "square"], state: ["checked"], now: ["held"] },
+  variants: {
+    shape: ["round", "square"],
+    state: ["checked", "late"],
+    now: ["held"],
+  },
   parts: {
     frame: {
       base: {
@@ -25,6 +29,7 @@ export const choiceMarkLook = look({
         },
         state: {
           checked: { borderColor: "mainButton", backgroundColor: "mainButton" },
+          late: { borderColor: "bad" },
         },
         now: { held: { opacity: "disabled" } },
       },

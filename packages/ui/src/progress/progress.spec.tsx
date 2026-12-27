@@ -3,6 +3,7 @@ import { color } from "@repo/theme/phone";
 import { describe, expect, it } from "vitest";
 import {
   draw,
+  drawnAlike,
   partsOnPhone,
   partsOnWeb,
   styleOnPhone,
@@ -22,12 +23,16 @@ function drawsTheSame<P extends object>(
   Phone: ComponentType<P>,
 ) {
   it.each(Object.entries(states))("%s", (_, { props, draws }) => {
-    expect(partsOnWeb(progressLook, draw(Web, props))).toEqual(draws);
-    expect(partsOnPhone(progressLook, draw(Phone, props))).toEqual(draws);
+    const onOne = draw(Web, props);
+    const onOther = draw(Phone, props);
+    expect(partsOnWeb(progressLook, onOne)).toEqual(draws);
+    expect(partsOnPhone(progressLook, onOther)).toEqual(draws);
+    const { onWeb, onPhone } = drawnAlike(progressLook, onOne, onOther);
+    expect(onWeb).toEqual(onPhone);
   });
 }
 
-describe("draws the same parts on both", () => {
+describe("draws the same parts in the same colors on both", () => {
   drawsTheSame(progressBarStates, web.ProgressBar, phone.ProgressBar);
   drawsTheSame(progressStepsStates, web.ProgressSteps, phone.ProgressSteps);
   drawsTheSame(progressRingStates, web.ProgressRing, phone.ProgressRing);
@@ -64,4 +69,23 @@ it("draws over a picture in colors that show on one", () => {
   expect(
     styleOnPhone(progressLook, draw(phone.ProgressRing, props), "track"),
   ).toMatchObject({ stroke: color.textOff });
+});
+
+it("says what each share means in its color", () => {
+  const fills = (name: string) =>
+    drawnAlike(
+      progressLook,
+      draw(web.ProgressBar, progressBarStates[name]!.props),
+      draw(phone.ProgressBar, progressBarStates[name]!.props),
+    )
+      .onPhone.filter(([part]) => part === "fill")
+      .map(
+        ([, style]) => (style as { backgroundColor: string }).backgroundColor,
+      );
+  expect(fills("some done")).toEqual([color.text]);
+  expect(fills("others' picks")).toEqual([color.controlMark]);
+  expect(fills("a time's yes, then its if needed")).toEqual([
+    color.ok,
+    color.warn,
+  ]);
 });

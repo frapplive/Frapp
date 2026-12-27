@@ -2,6 +2,7 @@ import { color, size } from "@repo/theme/phone";
 import { describe, expect, it } from "vitest";
 import {
   draw,
+  drawnAlike,
   partsOnPhone,
   partsOnWeb,
   styleOnPhone,
@@ -18,6 +19,8 @@ describe.each(Object.entries(statusStates))("%s", (_, { props, stroke }) => {
     const phone = draw(PhoneGlyph, props);
     expect(partsOnWeb(statusLook, web)).toEqual(["frame", "line"]);
     expect(partsOnPhone(statusLook, phone)).toEqual(["frame", "line"]);
+    const { onWeb, onPhone } = drawnAlike(statusLook, web, phone);
+    expect(onWeb).toEqual(onPhone);
     const line = (root: typeof web) =>
       root.findAll(({ props: { d } }) => d)[0]!.props.d;
     expect(line(phone)).toBe(line(web));

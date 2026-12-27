@@ -18,18 +18,28 @@ import { pressAttributes, wordsOf } from "./press-name";
  * press on them ticks it, and a link among them still opens.
  */
 const CONTROL_CLASS =
-  "fr:absolute fr:inset-0 fr:m-0 fr:cursor-pointer fr:appearance-none fr:border-0 fr:bg-transparent fr:disabled:cursor-default";
+  // Its own size: Firefox gives a drawn-over control none from its insets.
+  "fr:absolute fr:inset-0 fr:m-0 fr:size-full fr:cursor-pointer fr:appearance-none fr:border-0 fr:bg-transparent fr:disabled:cursor-default";
+
+type MarkedInputProps = Omit<
+  ComponentProps<"input">,
+  "className" | "checked" | "type"
+> & {
+  checked: boolean;
+  /** Where it sits beside its words. */
+  className?: string;
+};
 
 /** The browser's own control, clear, over the mark that shows its answer. */
 function MarkedInput({
   shape,
+  className,
   ...input
-}: Omit<ComponentProps<"input">, "className" | "checked"> & {
-  shape: "round" | "square";
-  checked: boolean;
-}) {
+}: MarkedInputProps & { shape: "round" | "square" }) {
   return (
-    <>
+    <span
+      className={cn("fr:relative fr:flex fr:size-icon fr:shrink-0", className)}
+    >
       <ChoiceMark
         shape={shape}
         checked={input.checked}
@@ -45,7 +55,7 @@ function MarkedInput({
           REACH_CLASS,
         )}
       />
-    </>
+    </span>
   );
 }
 
@@ -86,20 +96,14 @@ export function Checkbox({
       )}
     >
       {/* The box sits on the first line of its words, whatever they wrap to. */}
-      <span
-        className={cn(
-          "fr:relative fr:flex fr:size-icon fr:shrink-0",
-          boxAt === "start" && "fr:mt-px",
-        )}
-      >
-        <MarkedInput
-          id={id}
-          shape="square"
-          checked={checked}
-          disabled={disabled}
-          onChange={(event) => onCheckedChange(event.target.checked)}
-        />
-      </span>
+      <MarkedInput
+        id={id}
+        shape="square"
+        checked={checked}
+        disabled={disabled}
+        onChange={(event) => onCheckedChange(event.target.checked)}
+        className={boxAt === "start" ? "fr:mt-px" : undefined}
+      />
       <label
         htmlFor={id}
         className={cn(
@@ -111,6 +115,14 @@ export function Checkbox({
       </label>
     </div>
   );
+}
+
+/**
+ * A radio without its words, on their first line, for a label that holds more
+ * than they do. `Radio` is the two together.
+ */
+export function RadioInput(props: Omit<MarkedInputProps, "className">) {
+  return <MarkedInput {...props} shape="round" className="fr:mt-px" />;
 }
 
 /**
@@ -136,17 +148,14 @@ export function Radio({
   const id = useId();
   return (
     <div className={cn("fr:flex fr:items-start fr:gap-3", className)}>
-      <span className="fr:relative fr:mt-px fr:flex fr:size-icon fr:shrink-0">
-        <MarkedInput
-          id={id}
-          shape="round"
-          name={name}
-          checked={checked}
-          onChange={(event) => {
-            if (event.target.checked) onPick();
-          }}
-        />
-      </span>
+      <RadioInput
+        id={id}
+        name={name}
+        checked={checked}
+        onChange={(event) => {
+          if (event.target.checked) onPick();
+        }}
+      />
       <label htmlFor={id} className="fr:cursor-pointer fr:text-body">
         {children}
       </label>

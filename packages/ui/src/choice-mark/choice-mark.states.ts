@@ -21,6 +21,10 @@ export const choiceMarkStates: Record<
     props: { shape: "square", checked: true },
     ticked: true,
   },
+  "a task still open past its time": {
+    props: { shape: "round", checked: false, late: true },
+    ticked: false,
+  },
   "picked, and it can't be changed": {
     props: { shape: "square", checked: true, disabled: true },
     ticked: true,

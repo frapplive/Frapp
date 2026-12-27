@@ -7,10 +7,9 @@ import {
   FORM_SHORT_ANSWER_MAX_LENGTH,
 } from "@repo/validation";
 import { Button } from "../../ui/button";
-import { Checkbox } from "../../ui/checkbox";
+import { Checkbox, Radio } from "../../ui/checkbox";
 import { TextArea, TextField } from "../../ui/field";
 import { Picker } from "../../ui/picker";
-import { Radio } from "./radio";
 
 export type QuestionAnswer = string | string[] | undefined;
 
@@ -134,23 +133,16 @@ export function QuestionField({
           className="fr:flex fr:flex-col fr:gap-3"
         >
           {options.map((option) => {
-            const optionId = `${id}-${option.id}`;
             return (
-              <div key={option.id} className="fr:flex fr:items-start fr:gap-3">
-                <Radio
-                  id={optionId}
-                  name={id}
-                  value={option.id}
-                  checked={text === option.id}
-                  onChange={() => onChange(option.id)}
-                />
-                <label
-                  htmlFor={optionId}
-                  className="fr:cursor-pointer fr:text-body fr:break-words"
-                >
-                  {option.label}
-                </label>
-              </div>
+              <Radio
+                key={option.id}
+                name={id}
+                checked={text === option.id}
+                onPick={() => onChange(option.id)}
+                className="fr:break-words"
+              >
+                {option.label}
+              </Radio>
             );
           })}
           {/* An optional question answered by mistake can be left blank again. */}

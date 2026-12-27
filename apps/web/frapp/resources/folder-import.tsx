@@ -47,6 +47,7 @@ import { reportRateLimitGaveUp } from "@/lib/sentry/query-errors";
 import { useChapterStore } from "@/lib/stores/chapter-store";
 
 import { usePaidWriteHold } from "../chat/chapter-modules";
+import { ProgressBar } from "@repo/ui/web/progress";
 import { Button } from "../ui/button";
 import { Checkbox } from "../ui/checkbox";
 import { TextField } from "../ui/field";
@@ -667,7 +668,6 @@ function ImportProgress({
   const total = items.length;
   const finished = done + failed.length === total;
   const pathOf = new Map(view.rows.map((row) => [row.id, row.path]));
-  const percent = total ? Math.round((done / total) * 100) : 0;
   return (
     <>
       <div className="fr:flex fr:flex-col fr:gap-2">
@@ -680,12 +680,8 @@ function ImportProgress({
           aria-valuemin={0}
           aria-valuemax={total}
           aria-valuenow={done}
-          className="fr:h-1 fr:overflow-hidden fr:rounded-full fr:bg-fill-active"
         >
-          <div
-            className="fr:h-full fr:bg-text-muted fr:transition-all"
-            style={{ width: `${percent}%` }}
-          />
+          <ProgressBar share={total ? done / total : 0} />
         </div>
         {!finished ? (
           <p className="fr:m-0 fr:text-meta fr:text-text-muted">{W.keepOpen}</p>

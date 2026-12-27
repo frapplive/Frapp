@@ -2,6 +2,7 @@ import { color, opacity, radius } from "@repo/theme/phone";
 import { describe, expect, it } from "vitest";
 import {
   draw,
+  drawnAlike,
   partsOnPhone,
   partsOnWeb,
   styleOnPhone,
@@ -19,6 +20,8 @@ describe.each(Object.entries(choiceMarkStates))("%s", (_, state) => {
     const phone = draw(PhoneMark, state.props);
     expect(partsOnWeb(choiceMarkLook, web)).toEqual(["frame"]);
     expect(partsOnPhone(choiceMarkLook, phone)).toEqual(["frame"]);
+    const { onWeb, onPhone } = drawnAlike(choiceMarkLook, web, phone);
+    expect(onWeb).toEqual(onPhone);
     expect(partsOnWeb(glyphLook, web)).toEqual(tick);
     expect(partsOnPhone(glyphLook, phone)).toEqual(tick);
   });
@@ -39,6 +42,9 @@ it("tells one from any by its shape, and a picked one by its fill", () => {
   expect(styleOf("any of several, picked")).toMatchObject({
     borderRadius: radius.mark,
     backgroundColor: color.mainButton,
+  });
+  expect(styleOf("a task still open past its time")).toMatchObject({
+    borderColor: color.bad,
   });
   expect(styleOf("picked, and it can't be changed").opacity).toBe(
     opacity.disabled,
