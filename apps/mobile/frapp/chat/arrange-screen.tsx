@@ -61,14 +61,12 @@ export function ArrangeChannelsScreen() {
   if (permissions === null) {
     // Nothing while the permissions are read; a failed read can be retried.
     body = mine.isError ? (
-      <View style={styles.inset}>
-        <ErrorCard
-          title={WORDS.loadFailed}
-          error={mine.error}
-          retrying={mine.isFetching}
-          onRetry={() => void mine.refetch()}
-        />
-      </View>
+      <ErrorCard
+        title={WORDS.loadFailed}
+        error={mine.error}
+        retrying={mine.isFetching}
+        onRetry={() => void mine.refetch()}
+      />
     ) : null;
   } else if (!allowed) {
     body = <EmptyLine line={WORDS.cantArrange} />;
@@ -192,14 +190,12 @@ function ArrangeList() {
         : null;
     if (!failed) return null;
     return (
-      <View style={styles.inset}>
-        <ErrorCard
-          title={WORDS.loadFailed}
-          error={failed.error}
-          retrying={failed.isFetching}
-          onRetry={() => void failed.refetch()}
-        />
-      </View>
+      <ErrorCard
+        title={WORDS.loadFailed}
+        error={failed.error}
+        retrying={failed.isFetching}
+        onRetry={() => void failed.refetch()}
+      />
     );
   }
 
@@ -250,5 +246,4 @@ function ArrangeList() {
 
 const styles = StyleSheet.create({
   body: { paddingTop: size.screenInset },
-  inset: { paddingHorizontal: size.screenInset },
 });

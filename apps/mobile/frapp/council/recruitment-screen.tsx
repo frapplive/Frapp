@@ -121,14 +121,12 @@ export function CouncilRecruitmentScreen() {
     body = isCouncilRecruitmentOff(page.list.error) ? (
       <EmptyLine line={WORDS.off} />
     ) : page.list.isError ? (
-      <View style={styles.inset}>
-        <ErrorCard
-          title={WORDS.cantLoad}
-          error={page.list.error}
-          retrying={page.list.isFetching}
-          onRetry={() => void page.list.refetch()}
-        />
-      </View>
+      <ErrorCard
+        title={WORDS.cantLoad}
+        error={page.list.error}
+        retrying={page.list.isFetching}
+        onRetry={() => void page.list.refetch()}
+      />
     ) : (
       <Skeleton label={WORDS.loading}>
         <SkeletonRow lead="person" />

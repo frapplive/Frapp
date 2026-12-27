@@ -85,14 +85,12 @@ export function SearchScreen({ channelId }: { channelId: string }) {
     );
   } else if (search.shows === "failed") {
     results = (
-      <View style={styles.inset}>
-        <ErrorCard
-          title={SIDE_PANE_WORDS.searchFailed}
-          error={search.error}
-          retrying={search.retrying}
-          onRetry={search.retry}
-        />
-      </View>
+      <ErrorCard
+        title={SIDE_PANE_WORDS.searchFailed}
+        error={search.error}
+        retrying={search.retrying}
+        onRetry={search.retry}
+      />
     );
   } else {
     results = (

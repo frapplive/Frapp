@@ -21,6 +21,7 @@ import { SHELL_PATHS, postingEditPath, taskPath } from "../shell/places";
 import { color, size, space, text } from "@repo/theme/phone";
 import { RecordBars } from "../ui/record-bars";
 import { HeaderMenu } from "../ui/header-menu";
+import { AtInset } from "../ui/edge";
 import { useInFront } from "../ui/in-front";
 import type { MenuEntry } from "../ui/menu";
 import { Group } from "../ui/row";
@@ -159,10 +160,10 @@ function PostingScreenBody({
       return <RecordBars label={POSTING_PAGE_WORDS.loading} />;
     case "gone":
       return (
-        <View style={[styles.inset, styles.gone]}>
+        <AtInset style={styles.gone}>
           <EmptyLine line={POSTING_PAGE_WORDS.gone} />
           <LinkButton label={POSTING_PAGE_WORDS.backToTasks} onPress={onBack} />
-        </View>
+        </AtInset>
       );
     case "error":
       return (

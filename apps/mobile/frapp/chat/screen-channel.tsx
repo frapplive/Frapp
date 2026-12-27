@@ -19,7 +19,7 @@ import { useChannels } from "@repo/hooks";
 import { useGoneAfterRecheck } from "@repo/hooks/gone-after-recheck";
 import { useWaitingBackground } from "@repo/hooks/kept-chat-backgrounds";
 import { CHANNEL_LIST_WORDS, CHANNEL_VIEW_WORDS } from "@repo/validation";
-import { color, size, space } from "@repo/theme/phone";
+import { color, space } from "@repo/theme/phone";
 import {
   BlurTarget,
   EdgeBlur,
@@ -130,7 +130,7 @@ export function ChannelMissing({
   const gone = useGoneAfterRecheck(channelId ?? "", channels, () => false);
   if (channels.isError) {
     return (
-      <InRoom style={styles.inset}>
+      <InRoom>
         <ErrorCard
           title={CHANNEL_LIST_WORDS.failed}
           error={channels.error}
@@ -405,5 +405,4 @@ const styles = StyleSheet.create({
   head: { position: "absolute", top: 0, left: 0, right: 0, zIndex: 1 },
   // Over the blur under it (`EdgeBlur` draws at zIndex 1), as the header is.
   foot: { position: "absolute", left: 0, right: 0, bottom: 0, zIndex: 1 },
-  inset: { paddingHorizontal: size.screenInset },
 });

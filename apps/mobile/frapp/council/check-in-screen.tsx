@@ -67,14 +67,12 @@ export function CouncilCheckInScreen({
       break;
     case "failed":
       body = (
-        <View style={styles.inset}>
-          <ErrorCard
-            title={WORDS.failed}
-            error={scan.error}
-            retrying={scan.retrying}
-            onRetry={scan.retry}
-          />
-        </View>
+        <ErrorCard
+          title={WORDS.failed}
+          error={scan.error}
+          retrying={scan.retrying}
+          onRetry={scan.retry}
+        />
       );
       break;
     case "here":

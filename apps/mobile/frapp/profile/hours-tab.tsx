@@ -130,14 +130,12 @@ export function HoursTab({
       {view === "study" ? (
         <StudyList page={study} />
       ) : entriesQuery.isError && entriesQuery.data === undefined ? (
-        <View style={styles.inset}>
-          <ErrorCard
-            title={WORDS.hoursFailed}
-            error={entriesQuery.error}
-            onRetry={() => void entriesQuery.refetch()}
-            retrying={entriesQuery.isFetching}
-          />
-        </View>
+        <ErrorCard
+          title={WORDS.hoursFailed}
+          error={entriesQuery.error}
+          onRetry={() => void entriesQuery.refetch()}
+          retrying={entriesQuery.isFetching}
+        />
       ) : entriesQuery.data === undefined ? (
         <Skeleton label={WORDS.loadingHours}>
           <SkeletonRow lead="none" />

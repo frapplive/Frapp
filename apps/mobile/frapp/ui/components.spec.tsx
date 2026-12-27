@@ -66,6 +66,7 @@ import { FilterButton } from "@/frapp/ui/filter-button";
 import { Glass } from "@/frapp/ui/glass";
 import { Picture } from "@repo/ui/phone/drawing";
 import { Header } from "@/frapp/ui/header";
+import { HeaderMarks } from "@/frapp/ui/header-marks";
 import { wordPosition } from "@/frapp/ui/hover-word";
 import { LongPress, Menu, MoreMenu } from "@/frapp/ui/menu";
 import {
@@ -2488,6 +2489,50 @@ describe("the header", () => {
     } finally {
       Object.assign(phone, { width: 402, fontScale: 1 });
     }
+  });
+
+  it("puts a status mark in the picture's place, and moves nothing as it comes and goes", async () => {
+    const top = () =>
+      flatStyle(
+        tree!.root
+          .findByType(Header)
+          .findAll((node) => (node.type as unknown) === "View")[0]!.props.style,
+      );
+    const pictures = () => tree!.root.findAllByType(Picture).length;
+    const photos = <Header title="Photos" picture="camera" />;
+    await draw(photos);
+    const online = top();
+    expect(pictures()).toBe(1);
+    await draw(
+      <HeaderMarks value={<Text>Offline</Text>}>{photos}</HeaderMarks>,
+    );
+    expect(pictures()).toBe(0);
+    expect(texts()).toContain("Offline");
+    expect(top()).toEqual(online);
+  });
+
+  it("stands a page's own symbol before its picture, never on it", async () => {
+    await draw(
+      <Header
+        title="Resources"
+        picture="library"
+        aside={<Text>Drive</Text>}
+        more={[link]}
+      />,
+    );
+    expect(tree!.root.findAllByType(Picture)).toHaveLength(1);
+    // What is over the picture's corner is the menu alone.
+    const over = tree!.root.findAll(
+      (node) =>
+        (node.type as unknown) === "View" &&
+        flatStyle(node.props.style).position === "absolute" &&
+        node.findAllByProps({ accessibilityLabel: "Copy link" }).length > 0,
+    );
+    expect(over).toHaveLength(1);
+    expect(
+      over[0]!.findAll((node) => node.props.children === "Drive"),
+    ).toHaveLength(0);
+    expect(texts()).toContain("Drive");
   });
 
   it("keeps the name of a pictured page where it is when its word goes", async () => {

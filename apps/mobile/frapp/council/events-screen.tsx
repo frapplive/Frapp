@@ -22,7 +22,7 @@ import { councilEventPath, SHELL_PATHS } from "../shell/places";
 import { ReadOnlyRow } from "../shell/read-only-row";
 import { useShellAccess } from "../shell/use-shell-access";
 import { useShellNav } from "../shell/use-shell-nav";
-import { color, size, space, text } from "@repo/theme/phone";
+import { color, space, text } from "@repo/theme/phone";
 import { EmptyPlace } from "../ui/empty-place";
 import { Header } from "../ui/header";
 import { Group, Row } from "../ui/row";
@@ -55,14 +55,12 @@ export function CouncilEventsScreen() {
     body = <EmptyLine line={WORDS.noAccess} />;
   } else if (!events.data) {
     body = events.isError ? (
-      <View style={styles.inset}>
-        <ErrorCard
-          title={WORDS.cantLoad}
-          error={events.error}
-          retrying={events.isFetching}
-          onRetry={() => void events.refetch()}
-        />
-      </View>
+      <ErrorCard
+        title={WORDS.cantLoad}
+        error={events.error}
+        retrying={events.isFetching}
+        onRetry={() => void events.refetch()}
+      />
     ) : (
       <Skeleton label={WORDS.loading}>
         <SkeletonRow lead="thing" />
@@ -146,6 +144,5 @@ export function CouncilEventsScreen() {
 
 const styles = StyleSheet.create({
   body: { gap: space[4] },
-  inset: { paddingHorizontal: size.screenInset },
   ask: { ...text("label"), color: color.textMuted },
 });

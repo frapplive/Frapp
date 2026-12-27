@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { StyleSheet, View } from "react-native";
+import { View } from "react-native";
 import {
   channelMemberTitle,
   conversationTitle,
@@ -11,7 +11,6 @@ import { awayWordFor } from "@repo/hooks/presence-status";
 import { SIDE_PANE_WORDS, isDirectChannel } from "@repo/validation";
 import { usePresenceOf } from "@/lib/presence/presence-store";
 import { useOpenMember } from "../directory/use-open-member";
-import { size, space } from "@repo/theme/phone";
 import { Face } from "../ui/face";
 import { Header } from "../ui/header";
 import { Group, Row } from "../ui/row";
@@ -56,14 +55,12 @@ export function MembersScreen({ channelId }: { channelId: string }) {
   let body;
   if (members.isError && !members.data) {
     body = (
-      <View style={styles.inset}>
-        <ErrorCard
-          title={SIDE_PANE_WORDS.membersFailed}
-          error={members.error}
-          retrying={members.isFetching}
-          onRetry={() => void members.refetch()}
-        />
-      </View>
+      <ErrorCard
+        title={SIDE_PANE_WORDS.membersFailed}
+        error={members.error}
+        retrying={members.isFetching}
+        onRetry={() => void members.refetch()}
+      />
     );
   } else if (!members.data) {
     body = (
@@ -182,8 +179,3 @@ function MemberLine({
     />
   );
 }
-
-const styles = StyleSheet.create({
-  inset: { paddingHorizontal: size.screenInset },
-  search: { paddingHorizontal: size.screenInset, paddingBottom: space[2] },
-});

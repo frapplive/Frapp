@@ -77,7 +77,7 @@ export function ResourceFileScreen({
   let body: ReactNode;
   if (data.failed) {
     body = (
-      <View style={styles.inset}>
+      <View style={styles.failed}>
         <ErrorCard
           title={RESOURCES_WORDS.cantLoad}
           error={data.error}
@@ -226,7 +226,7 @@ function FilePreview({
   if (!draws) return <NoPreview doc={doc} />;
   if (query.isError && !url) {
     return (
-      <View style={styles.inset}>
+      <View style={styles.failed}>
         <ErrorCard
           title={RESOURCES_WORDS.cantShowFile}
           error={query.error}
@@ -270,7 +270,7 @@ function NoPreview({ doc }: { doc: ResourceDocumentRow }) {
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: color.ground },
   header: { paddingBottom: space[1.5] },
-  inset: { paddingHorizontal: size.screenInset, paddingTop: size.screenInset },
+  failed: { paddingTop: size.screenInset },
   card: {
     flex: 1,
     alignItems: "center",

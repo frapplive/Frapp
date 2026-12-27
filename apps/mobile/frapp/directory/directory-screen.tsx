@@ -425,13 +425,7 @@ function ListBody({
   let body: ReactNode;
   if (dir.status === "error") {
     body = (
-      <View style={styles.inset}>
-        <ErrorCard
-          title={WORDS.cantLoad}
-          error={dir.error}
-          onRetry={dir.retry}
-        />
-      </View>
+      <ErrorCard title={WORDS.cantLoad} error={dir.error} onRetry={dir.retry} />
     );
   } else if (dir.status === "loading") {
     body = <DirectoryBars led={list !== "alumni"} />;
@@ -456,11 +450,7 @@ function ListBody({
   } else if (mode.on) {
     body = <MemberRows rows={dir.rows} onOpen={onOpen} mode={mode} />;
   } else if (dir.standing?.isError) {
-    body = (
-      <View style={styles.inset}>
-        <ErrorCard title={WORDS.cantLoad} onRetry={dir.standing.retry} />
-      </View>
-    );
+    body = <ErrorCard title={WORDS.cantLoad} onRetry={dir.standing.retry} />;
   } else if (dir.standing?.isLoading) {
     body = <DirectoryBars />;
   } else if (ordering) {
@@ -552,11 +542,7 @@ function SearchResults({
 }) {
   const { search } = dir;
   if (search.isError) {
-    return (
-      <View style={styles.inset}>
-        <ErrorCard title={WORDS.cantLoad} onRetry={search.retry} />
-      </View>
-    );
+    return <ErrorCard title={WORDS.cantLoad} onRetry={search.retry} />;
   }
   if (search.loading && search.actives.length + search.alumni.length === 0) {
     return <DirectoryBars />;
@@ -607,7 +593,6 @@ function SearchResults({
 
 const styles = StyleSheet.create({
   body: { gap: space[4] },
-  inset: { paddingHorizontal: size.screenInset },
   chips: {
     paddingHorizontal: size.screenInset,
     flexDirection: "row",

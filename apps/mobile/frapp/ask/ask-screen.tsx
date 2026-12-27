@@ -345,7 +345,7 @@ function AskThread({ threadKey }: { threadKey: string }) {
           <KeyboardAvoidingArea style={styles.fill} atScreenBottom>
             {reading === "gone" || reading === "failed" ? (
               // Nothing can be asked in it, so there is no field.
-              <InRoom style={styles.waiting}>
+              <InRoom>
                 {reading === "gone" ? (
                   <EmptyLine line={ASK_THREADS_COPY.gone} />
                 ) : (

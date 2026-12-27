@@ -888,7 +888,7 @@ function Conversation({
   const body =
     rows.length === 0 && thread.heldCount === 0 ? (
       chat.loadError ? (
-        <InRoom style={styles.inset}>
+        <InRoom>
           <ErrorCard
             title={CHANNEL_VIEW_WORDS.failed}
             error={chat.loadError}
@@ -1096,7 +1096,6 @@ function Conversation({
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  inset: { paddingHorizontal: size.screenInset },
   // As tall as the picture, so who is typing sits under it, as on web.
   emptyPlace: { flexGrow: 0 },
   unavailable: {
