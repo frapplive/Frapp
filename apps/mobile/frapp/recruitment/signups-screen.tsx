@@ -110,14 +110,12 @@ export function SignupsScreen() {
     body = <EmptyLine line={WORDS.notOffered} />;
   } else if (settings.isError) {
     body = (
-      <View style={styles.inset}>
-        <ErrorCard
-          title={WORDS.cantLoad}
-          error={settings.error}
-          retrying={settings.isFetching}
-          onRetry={() => void settings.refetch()}
-        />
-      </View>
+      <ErrorCard
+        title={WORDS.cantLoad}
+        error={settings.error}
+        retrying={settings.isFetching}
+        onRetry={() => void settings.refetch()}
+      />
     );
   } else {
     body = (
@@ -186,13 +184,11 @@ function TodaySignups({ onOpen }: { onOpen: (candidateId: string) => void }) {
       <View style={styles.section}>
         <SectionHeader title={WORDS.today} />
         {pipeline.isError ? (
-          <View style={styles.inset}>
-            <ErrorCard
-              error={pipeline.error}
-              retrying={pipeline.isFetching}
-              onRetry={() => void pipeline.refetch()}
-            />
-          </View>
+          <ErrorCard
+            error={pipeline.error}
+            retrying={pipeline.isFetching}
+            onRetry={() => void pipeline.refetch()}
+          />
         ) : (
           <Skeleton label={WORDS.today}>
             <SkeletonRow lead="person" />

@@ -263,14 +263,12 @@ export function RecruitmentListScreen() {
     body = <ListSkeleton />;
   } else if (!data) {
     body = pipeline.isError ? (
-      <View style={styles.inset}>
-        <ErrorCard
-          title={RUSH_BOARD_WORDS.cantLoad}
-          error={pipeline.error}
-          retrying={pipeline.isFetching}
-          onRetry={() => void pipeline.refetch()}
-        />
-      </View>
+      <ErrorCard
+        title={RUSH_BOARD_WORDS.cantLoad}
+        error={pipeline.error}
+        retrying={pipeline.isFetching}
+        onRetry={() => void pipeline.refetch()}
+      />
     ) : (
       <ListSkeleton />
     );
