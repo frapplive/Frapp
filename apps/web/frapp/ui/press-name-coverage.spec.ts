@@ -15,7 +15,8 @@ import { describe, expect, it } from "vitest";
  */
 const WEB_PRESS_NAME_RULES: PressNameRules = {
   elements: {
-    Button: ["children"],
+    Button: ["label"],
+    ButtonLink: ["label"],
     NewButton: ["thing"],
     // Named by the hover word where it has one, else the label.
     IconButton: ["word", "label"],

@@ -21,7 +21,7 @@ import {
   useEntryPad,
 } from "@repo/theme/phone";
 import { Note } from "@repo/ui/phone/note";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/phone/button";
 import { Dialog } from "../ui/dialog";
 import { Face } from "../ui/face";
 import { entryPaint, TextArea } from "../ui/field";

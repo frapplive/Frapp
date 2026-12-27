@@ -72,7 +72,7 @@ import { PaperChip } from "@repo/ui/web/paper-chip";
 import { RepeatPicker } from "../calendar/repeat-picker";
 import { EventWhenControls } from "./event-when";
 import type { ActionFailure } from "../ui/failure-toast";
-import { IconButton } from "../ui/icon-button";
+import { IconButton } from "@repo/ui/web/icon-button";
 import { Menu } from "../ui/menu";
 import { Picker } from "../ui/picker";
 import { SeriesQuestion } from "../calendar/series-question";
@@ -80,7 +80,7 @@ import { WhoFinder } from "../calendar/who-finder";
 import type { PostFindTime } from "@repo/hooks/use-find-time-form";
 import { FindTimePane } from "../chat/find-time-pane";
 import { usePaidWriteHold } from "../chat/chapter-modules";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/web/button";
 import { Chip } from "@repo/ui/web/chip";
 import { cn } from "../ui/cn";
 import { TextArea, TextField } from "../ui/field";
@@ -655,7 +655,7 @@ function EventFormFrame({
                     : withEventFormWhoRemoved(draft, choice.kind, choice.id),
                 )
               }
-              trigger={<Button size="small">{EVENT_FORM_LABELS.addWho}</Button>}
+              trigger={<Button label={EVENT_FORM_LABELS.addWho} size="small" />}
             />
           </>
         )}
@@ -787,7 +787,7 @@ function RequiredControl({
               update(withEventFormEntryRequired(draft, entry, !entry.required)),
           }))}
           trigger={
-            <Button size="small">{EVENT_FORM_LABELS.chooseRequired}</Button>
+            <Button label={EVENT_FORM_LABELS.chooseRequired} size="small" />
           }
         />
       ) : null}
@@ -872,6 +872,7 @@ function CheckInRows({
               className="fr:min-w-0 fr:flex-1"
             />
             <IconButton
+              symbol="close"
               track="event-form: remove zone point"
               label={EVENT_FORM_LABELS.removeZonePoint(index + 1)}
               onClick={() =>
@@ -880,9 +881,7 @@ function CheckInRows({
                   zone: draft.zone.filter((_, at) => at !== index),
                 })
               }
-            >
-              <Symbol name="close" />
-            </IconButton>
+            />
           </div>
         ))}
         <LinkButton

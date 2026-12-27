@@ -6,7 +6,7 @@ import { DELETE_ACCOUNT_WORDS } from "@repo/validation";
 import { bulkDropNotice } from "@/lib/backwork-bulk/session";
 import { signOutCurrentSession } from "@/lib/auth/session";
 import { SIGN_IN_PATH } from "../routes";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/web/button";
 import { Dialog } from "../ui/dialog";
 
 /**
@@ -78,20 +78,18 @@ export function useLeaveAccount({
       actions={
         <>
           <Button
+            label={DELETE_ACCOUNT_WORDS.cancel}
             size="small"
             disabled={leaving === "delete"}
             onClick={() => setAsking(false)}
-          >
-            {DELETE_ACCOUNT_WORDS.cancel}
-          </Button>
+          />
           <Button
+            label={DELETE_ACCOUNT_WORDS.confirm}
             size="small"
             variant="danger"
             pending={leaving === "delete"}
             onClick={() => void deleteForGood()}
-          >
-            {DELETE_ACCOUNT_WORDS.confirm}
-          </Button>
+          />
         </>
       }
     />

@@ -7,7 +7,7 @@ import {
   type AccessibilityActionEvent,
   type GestureResponderEvent,
 } from "react-native";
-import { useGuardedBySwipe } from "@/lib/swipe-claim";
+import { useGuardedBySwipe } from "@repo/ui/phone/swipe-claim";
 import { color, opacity, size, space, text } from "@repo/theme/phone";
 import { useOwnInset } from "./edge";
 import { emojiText } from "@repo/ui/phone/emoji";
@@ -98,7 +98,7 @@ export function SectionHeader({
   menu,
 }: SectionHeaderProps) {
   // Inside a screen-wide swipe (the Chat list's), a slide that starts on
-  // the heading is the swipe's, never a fold (`lib/swipe-claim.ts`).
+  // the heading is the swipe's, never a fold (`packages/ui/src/swipe-claim`).
   const fold =
     useGuardedBySwipe(
       onFoldedChange ? () => onFoldedChange(!folded) : undefined,
@@ -221,7 +221,7 @@ export function LinkButton({
   const greyed = disabled || unmet !== null;
   const ink = opens ? color.textMuted : plain ? color.text : accent.text;
   // Inside a screen-wide swipe, a slide that starts on the link is the
-  // swipe's, never a press (`lib/swipe-claim.ts`).
+  // swipe's, never a press (`packages/ui/src/swipe-claim`).
   const press =
     useGuardedBySwipe(unmet === null ? onPress : () => say(unmet)) ?? undefined;
   return (

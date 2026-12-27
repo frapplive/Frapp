@@ -38,10 +38,10 @@ import { usePaidWriteHold } from "../chat/chapter-modules";
 import { SessionMore, TakeOffStudyDialog } from "../profile/study-list";
 import { chatAddress } from "../shell/open-channel";
 import { ConfirmDialog } from "../tasks/task-dialogs";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/web/button";
 import { EmptyPlace } from "../ui/empty-place";
 import { Face, type FaceSize } from "../ui/face";
-import { IconButton } from "../ui/icon-button";
+import { IconButton } from "@repo/ui/web/icon-button";
 import { MoreMenu, type MenuEntry } from "../ui/menu";
 import { ProgressBar } from "@repo/ui/web/progress";
 import { Group, Row } from "../ui/row";
@@ -192,10 +192,13 @@ function StudyLists({
         title={WORDS.title}
         action={
           chatOnly ? null : (
-            <Button variant="main" unmet={hold} onClick={add}>
-              <Symbol name="plus" size="small" />
-              {WORDS.add}
-            </Button>
+            <Button
+              label={WORDS.add}
+              symbol="plus"
+              variant="main"
+              unmet={hold}
+              onClick={add}
+            />
           )
         }
       />
@@ -261,14 +264,13 @@ function Stepper({
   return (
     <div className="fr:flex fr:items-center fr:gap-1">
       <IconButton
+        symbol="back"
         size="small"
         track="study-hours: previous"
         label={names.previous}
         aria-disabled={onPrevious ? undefined : true}
         onClick={onPrevious}
-      >
-        <Symbol name="back" />
-      </IconButton>
+      />
       <span
         aria-live="polite"
         className="fr:text-label fr:font-semibold fr:text-text"
@@ -276,14 +278,13 @@ function Stepper({
         {label}
       </span>
       <IconButton
+        symbol="open"
         size="small"
         track="study-hours: next"
         label={names.next}
         aria-disabled={onNext ? undefined : true}
         onClick={onNext}
-      >
-        <Symbol name="open" />
-      </IconButton>
+      />
     </div>
   );
 }
@@ -601,6 +602,7 @@ function StudyPerson({
             </div>
             {person.can_owe ? (
               <Button
+                label={WORDS.change}
                 unmet={hold ?? null}
                 onClick={() =>
                   setForm({
@@ -609,9 +611,7 @@ function StudyPerson({
                     owed: person.owed,
                   })
                 }
-              >
-                {WORDS.change}
-              </Button>
+              />
             ) : null}
           </div>
           {weeks.length === 0 ? (

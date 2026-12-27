@@ -23,7 +23,7 @@ import {
 } from "@repo/validation";
 import { minutesPath } from "../shell/places";
 import { color, radius, size, space, text } from "@repo/theme/phone";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/phone/button";
 import { useFailureToast } from "../ui/failure-toast";
 import { TextArea } from "../ui/field";
 import { WhoFinder } from "../calendar/who-finder";
@@ -203,7 +203,7 @@ function AskRow({
             <Button
               size="small"
               label={MINUTES_NOT_YET_COPY.asked}
-              accessibilityLabel={MINUTES_NOT_YET_COPY.askedLabel}
+              says={MINUTES_NOT_YET_COPY.askedLabel}
               unmet={MINUTES_NOT_YET_COPY.askedWord}
               onPress={() => undefined}
             />

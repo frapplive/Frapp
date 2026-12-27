@@ -9,7 +9,7 @@ import {
   type WhoChoice,
   type WhoSubmit,
 } from "@repo/hooks/event-who-choices";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/web/button";
 import { cn } from "../ui/cn";
 import { Face } from "../ui/face";
 import { SearchField } from "../ui/field";
@@ -264,6 +264,7 @@ export function WhoFinder({
         {submit ? (
           <div className="fr:flex fr:items-center fr:justify-end fr:gap-3">
             <Button
+              label={submit.label}
               variant="main"
               size="small"
               track={submit.track}
@@ -274,23 +275,22 @@ export function WhoFinder({
                 setOpen(false);
                 typed("");
               }}
-            >
-              {submit.label}
-            </Button>
+            />
           </div>
         ) : once ? null : (
-          <Button
-            variant="main"
-            size="small"
-            className="fr:shrink-0 fr:self-end"
-            onClick={() => {
-              setOpen(false);
-              typed("");
-              onDone?.();
-            }}
-          >
-            {WHO_FINDER_WORDS.done}
-          </Button>
+          <div className="fr:shrink-0 fr:self-end">
+            <Button
+              label={WHO_FINDER_WORDS.done}
+              variant="main"
+              size="small"
+
+              onClick={() => {
+                setOpen(false);
+                typed("");
+                onDone?.();
+              }}
+            />
+          </div>
         )}
       </div>
     </Popover>

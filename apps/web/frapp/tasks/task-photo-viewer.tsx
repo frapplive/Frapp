@@ -7,9 +7,8 @@ import { TASK_PAGE_WORDS } from "@repo/hooks/use-task-page";
 import { PHOTOS_COPY } from "@repo/validation";
 import { downloadBlob } from "../download";
 import { CopyImageButton } from "../ui/copy-image-button";
-import { IconButton } from "../ui/icon-button";
+import { IconButton } from "@repo/ui/web/icon-button";
 import { MediaViewer } from "../ui/media-viewer";
-import { Symbol } from "@repo/ui/web/symbol";
 import { errorToast } from "../ui/toast";
 
 /** Marks a task photo's thumbnail with its id, so closing can find it. */
@@ -105,12 +104,11 @@ export function TaskPhotoViewer({
         <>
           <CopyImageButton url={link ?? null} />
           <IconButton
+            symbol="download"
             label={PHOTOS_COPY.download}
             disabled={!link || saving}
             onClick={() => void download()}
-          >
-            <Symbol name="download" />
-          </IconButton>
+          />
         </>
       }
     />

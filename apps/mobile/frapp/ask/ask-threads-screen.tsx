@@ -21,7 +21,7 @@ import {
 } from "@repo/validation";
 import { TABS, askThreadPath } from "../shell/places";
 import { color, size, space, text } from "@repo/theme/phone";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/phone/button";
 import { Dialog } from "../ui/dialog";
 import { EmptyPlace, NothingFound } from "../ui/empty-place";
 import { Field, TextField } from "../ui/field";

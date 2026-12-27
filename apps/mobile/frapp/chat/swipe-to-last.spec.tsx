@@ -31,7 +31,7 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   }),
 }));
 
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/phone/button";
 import { Header } from "../ui/header";
 import { Row } from "../ui/row";
 import { LinkButton, SectionHeader } from "../ui/section-header";

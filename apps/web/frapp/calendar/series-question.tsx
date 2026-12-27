@@ -4,7 +4,7 @@ import { useState } from "react";
 import { formatWeekdayDay } from "@repo/formatting";
 import { EVENT_FORM_WORDS } from "@repo/chat-core/event-form";
 import type { EventEditScope } from "@repo/validation";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/web/button";
 import { Dialog } from "../ui/dialog";
 import { RadioGroup, RadioRow } from "../ui/row";
 
@@ -70,15 +70,14 @@ export function SeriesQuestion({
       line={line}
       actions={
         <>
-          <Button onClick={onCancel}>{SERIES_QUESTION_WORDS.cancel}</Button>
+          <Button label={SERIES_QUESTION_WORDS.cancel} onClick={onCancel} />
           <Button
+            label={commit?.label ?? SERIES_QUESTION_WORDS.save}
             track="series-question: commit label"
             variant={commit?.danger ? "danger" : "main"}
             pending={pending}
             onClick={() => onPick(scope)}
-          >
-            {commit?.label ?? SERIES_QUESTION_WORDS.save}
-          </Button>
+          />
         </>
       }
     >

@@ -27,7 +27,7 @@ import { useElementWidth } from "../ui/element-width";
 import { EmptyPlace, NothingFound } from "../ui/empty-place";
 import { SearchField } from "../ui/field";
 import { MoreSentinel } from "../ui/more-sentinel";
-import { PaneHeaderFoldContext } from "../ui/narrow";
+import { PaneHeaderFoldContext } from "@repo/ui/web/pane-fold";
 import { Pane, PaneBody, usePaneEdge } from "../ui/pane";
 import { NewButton, PANE_TIGHT_WIDTH, PaneHeader } from "../ui/pane-header";
 import { Group } from "../ui/row";

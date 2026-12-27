@@ -32,7 +32,7 @@ import {
   notesSaveStatusLine,
 } from "@repo/validation";
 import { pushAddressHref } from "@/lib/address/address";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/web/button";
 import { useFailureToast } from "../ui/failure-toast";
 import { TextArea } from "../ui/field";
 import { growField } from "../ui/grow-field";
@@ -160,11 +160,10 @@ export function MinutesNotYet({
           line={COPY.draftRow}
           trailing={
             <Button
+              label={COPY.open}
               size="small"
               onClick={() => openMinutesEditor(shown.meetingId)}
-            >
-              {COPY.open}
-            </Button>
+            />
           }
         />
       );
@@ -264,11 +263,15 @@ function AskRow({
       line={COPY.notPosted}
       trailing={
         asked ? (
-          <Button size="small" disabled aria-label={COPY.askedLabel}>
-            {COPY.asked}
-          </Button>
+          <Button
+            label={COPY.asked}
+            size="small"
+            disabled
+            says={COPY.askedLabel}
+          />
         ) : (
           <Button
+            label={COPY.ask}
             size="small"
             pending={state.asking}
             onClick={async () => {
@@ -288,9 +291,7 @@ function AskRow({
                 });
               }
             }}
-          >
-            {COPY.ask}
-          </Button>
+          />
         )
       }
     />
@@ -423,6 +424,7 @@ function StartCard({
       {author ? (
         <div className="fr:flex fr:flex-wrap fr:items-center fr:gap-2">
           <Button
+            label={COPY.draft}
             size="small"
             variant="main"
             unmet={
@@ -434,19 +436,17 @@ function StartCard({
             }
             pending={card.drafting}
             onClick={() => void card.draft()}
-          >
-            {COPY.draft}
-          </Button>
+          />
           {onRecord ? (
             <Button
+              label={COPY.record}
               size="small"
               pending={card.starting}
               onClick={() => onRecord(card.byHand())}
-            >
-              {COPY.record}
-            </Button>
+            />
           ) : null}
           <Button
+            label={COPY.uploadTranscript}
             size="small"
             // Held while the notes load or a draft runs; grey with Draft's
             // word when the chapter has drafting off.
@@ -455,9 +455,7 @@ function StartCard({
             }
             unmet={card.transcriptUnmet}
             onClick={transcript.open}
-          >
-            {COPY.uploadTranscript}
-          </Button>
+          />
           <LinkButton
             className="fr:ml-auto"
             disabled={card.starting}

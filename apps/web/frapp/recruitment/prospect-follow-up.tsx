@@ -12,7 +12,7 @@ import {
 } from "@repo/hooks/rush-prospect-side";
 import { RUSH_FOLLOW_UP_NOTE_MAX } from "@repo/validation";
 import { AddMore } from "../ui/add-more";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/web/button";
 import { DateField } from "../ui/date-field";
 import { Dialog, DialogCancel } from "../ui/dialog";
 import { Field, TextField } from "../ui/field";
@@ -104,13 +104,12 @@ function FollowUpDialog({
         <>
           <DialogCancel />
           <Button
+            label={WORDS.save}
             variant="main"
             unmet={form.unmet}
             pending={form.pending}
             onClick={form.submit}
-          >
-            {WORDS.save}
-          </Button>
+          />
         </>
       }
     >

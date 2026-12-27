@@ -29,7 +29,7 @@ import {
   COUNCIL_EVENT_ROLES_MAX,
 } from "@repo/validation";
 import { EventTimes } from "../events/event-when";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/web/button";
 import { Chip } from "@repo/ui/web/chip";
 import { DateField } from "../ui/date-field";
 import { TextArea, TextField } from "../ui/field";
@@ -49,7 +49,6 @@ import {
 } from "../ui/picker";
 import { Popover } from "../ui/popover";
 import { Choice } from "../ui/segments";
-import { Symbol } from "@repo/ui/web/symbol";
 import { toast } from "../ui/toast";
 import { useUnsavedGuard } from "../ui/unsaved-guard";
 import { MemberMark } from "./recruitment-tables";
@@ -243,12 +242,11 @@ function Roles({
           className="fr:min-w-menu"
           trigger={
             <Button
+              label={WORDS.addRole}
               size="small"
               track="Add council event role"
-              glyph={<Symbol name="plus" />}
-            >
-              {WORDS.addRole}
-            </Button>
+              foldsTo="plus"
+            />
           }
         >
           <Command

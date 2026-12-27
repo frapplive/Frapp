@@ -29,7 +29,7 @@ import { useNewActionKeys } from "../shell/new-actions";
 import { useShellNav } from "../shell/use-shell-nav";
 import { START_COUNCIL_FLOW_PATH } from "../start/paths";
 import type { BarMain } from "../ui/bar-main";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/phone/button";
 import { Header } from "../ui/header";
 import { Group, Row } from "../ui/row";
 import { Screen } from "../ui/screen";

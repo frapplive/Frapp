@@ -22,7 +22,7 @@ import {
   StatusRow,
 } from "../minutes/recorder-parts";
 import { useShellAccess } from "../shell/use-shell-access";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/web/button";
 import { Dialog, DialogCancel } from "../ui/dialog";
 import { LinkButton } from "../ui/section-header";
 import { dismissToast, errorToast, toast } from "../ui/toast";
@@ -176,13 +176,12 @@ export function useEventRecorder({
           <div className="fr:flex fr:flex-wrap fr:items-center fr:gap-4">
             {status.button ? (
               <Button
+                label={status.button.label}
                 size="small"
                 track="event-recorder: button label"
                 pending={page.busy}
                 onClick={() => page.run(status.button!.does)}
-              >
-                {status.button.label}
-              </Button>
+              />
             ) : null}
             {status.actions.map((action) => (
               <LinkButton
@@ -262,12 +261,11 @@ function useQuestion(): {
           <>
             <DialogCancel />
             <Button
+              label={asked?.confirmLabel ?? ""}
               track="event-recorder: confirm"
               variant={asked?.destructive ? "danger" : "main"}
               onClick={() => settle(true)}
-            >
-              {asked?.confirmLabel}
-            </Button>
+            />
           </>
         }
       />

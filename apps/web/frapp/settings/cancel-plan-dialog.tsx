@@ -14,7 +14,7 @@ import {
   type PlanCancelReason,
 } from "@repo/validation";
 import { AnswerPills } from "../ui/answer-pills";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/web/button";
 import { Dialog, DialogCancel } from "../ui/dialog";
 import { Field, TextArea } from "../ui/field";
 import { errorToast } from "../ui/toast";
@@ -63,11 +63,10 @@ export function CancelPlanDialog({
       actions={
         <>
           {offer ? null : (
-            <DialogCancel disabled={busy}>
-              {PLAN_BILLING_WORDS.keepPlan}
-            </DialogCancel>
+            <DialogCancel disabled={busy} label={PLAN_BILLING_WORDS.keepPlan} />
           )}
           <Button
+            label={PLAN_BILLING_WORDS.cancelPlan}
             unmet={unmet}
             pending={change.pending === "cancel"}
             onClick={() =>
@@ -77,11 +76,10 @@ export function CancelPlanDialog({
                 comment: typed,
               })
             }
-          >
-            {PLAN_BILLING_WORDS.cancelPlan}
-          </Button>
+          />
           {offer ? (
             <Button
+              label={offer.take}
               variant="main"
               track="cancel-plan-dialog: take offer"
               unmet={unmet}
@@ -95,9 +93,7 @@ export function CancelPlanDialog({
                   comment: typed,
                 })
               }
-            >
-              {offer.take}
-            </Button>
+            />
           ) : null}
         </>
       }

@@ -23,7 +23,7 @@ import {
 } from "@repo/validation";
 import { signInPath } from "@/lib/auth/redirect";
 import { useStartSession } from "../../start/use-start-session";
-import { Button } from "../../ui/button";
+import { Button, ButtonLink } from "@repo/ui/web/button";
 import { Face } from "../../ui/face";
 import { useFailureToast } from "../../ui/failure-toast";
 import { Field, TextField } from "../../ui/field";
@@ -154,14 +154,15 @@ function Refused({
       line={why === "changed" && !again ? WORDS.changedLine : undefined}
     >
       {again ? (
-        <Button
-          className="fr:mt-8"
-          track="council check-in: try again"
-          pending={again.running}
-          onClick={again.run}
-        >
-          {WORDS.tryAgain}
-        </Button>
+        <div className="fr:mt-8">
+          <Button
+            label={WORDS.tryAgain}
+
+            track="council check-in: try again"
+            pending={again.running}
+            onClick={again.run}
+          />
+        </div>
       ) : null}
     </Answer>
   );
@@ -237,13 +238,14 @@ function ShortForm({
           <MemberMark chapter={done.chapter} />
           {done.chapter.name}
         </p>
-        <Button
-          className="fr:mt-8"
-          track="council check-in: someone else"
-          onClick={form.someoneElse}
-        >
-          {WORDS.someoneElse}
-        </Button>
+        <div className="fr:mt-8">
+          <Button
+            label={WORDS.someoneElse}
+
+            track="council check-in: someone else"
+            onClick={form.someoneElse}
+          />
+        </div>
       </Answer>
     );
   }
@@ -306,25 +308,25 @@ function ShortForm({
       ) : null}
       <div className="fr:flex fr:items-center fr:justify-between fr:gap-4">
         {signIn ? (
-          <Button
-            asChild
-            variant="plain"
-            className="fr:-ml-4"
-            track="council check-in: sign in"
-          >
-            <a href={signIn}>{WORDS.signIn}</a>
-          </Button>
+          <div className="fr:-ml-4">
+            <ButtonLink
+              label={WORDS.signIn}
+              href={signIn}
+              variant="plain"
+
+              track="council check-in: sign in"
+            />
+          </div>
         ) : (
           <span />
         )}
         <Button
+          label={WORDS.submit}
           type="submit"
           variant="main"
           pending={form.sending}
           unmet={form.unmet}
-        >
-          {WORDS.submit}
-        </Button>
+        />
       </div>
     </form>
   );

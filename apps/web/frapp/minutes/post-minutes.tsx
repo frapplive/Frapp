@@ -5,8 +5,8 @@ import {
   type MinutesEditor,
 } from "@repo/hooks/minutes-editor";
 import { MINUTES_PAGE_EDITOR_COPY as C } from "@repo/validation";
-import { Button } from "../ui/button";
-import { usePaneHeaderFold } from "../ui/narrow";
+import { Button } from "@repo/ui/web/button";
+import { usePaneHeaderFold } from "@repo/ui/web/pane-fold";
 import { usePaneWidth } from "../ui/pane";
 import { toast } from "../ui/toast";
 
@@ -38,19 +38,18 @@ export function PostMinutes({
         {[C.draftShort, saved].filter(Boolean).join(" · ")}
       </span>
       <Button
+        label={snug ? C.postShort : editor.posting ? C.posting : C.post}
         variant="main"
         unmet={editor.meeting.event_id ? null : C.linkFirst}
         pending={editor.posting}
-        aria-label={snug ? C.post : undefined}
+        says={snug ? C.post : undefined}
         track="post-minutes: post"
         onClick={async () => {
           if (!(await editor.post())) return;
           toast({ line: C.postedToast });
           onPosted?.();
         }}
-      >
-        {snug ? C.postShort : editor.posting ? C.posting : C.post}
-      </Button>
+      />
     </div>
   );
 }

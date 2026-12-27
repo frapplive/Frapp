@@ -27,7 +27,7 @@ import {
 import { settingsPageRoute } from "../shell/places";
 import { useShellNav } from "../shell/use-shell-nav";
 import { color, size, space, text } from "@repo/theme/phone";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/phone/button";
 import { Face } from "../ui/face";
 import { SearchField } from "../ui/field";
 import { Menu, useMenu } from "../ui/menu";
@@ -326,7 +326,7 @@ function StudyMark({
       <Button
         size="small"
         label={STUDY_MARKING_WORDS.here}
-        accessibilityLabel={STUDY_MARKING_WORDS.hereFor(person.fullName)}
+        says={STUDY_MARKING_WORDS.hereFor(person.fullName)}
         track="Study session: here"
         onPress={() => page.give(person.userId, study.minutes)}
       />
@@ -340,7 +340,7 @@ function StudyMark({
         variant={standing.hours ? "quietOk" : "quiet"}
         size="small"
         label={standing.text}
-        accessibilityLabel={spoken}
+        says={spoken}
         track="Study session: hours"
         opensMenu
         menuOpen={menu.at !== null}

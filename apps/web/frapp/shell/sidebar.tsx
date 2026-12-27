@@ -13,12 +13,12 @@ import {
   SHELL_WORDS,
   TAB_COUNT_WORDS,
 } from "@repo/validation";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/web/button";
 import { cn } from "../ui/cn";
 import { FOCUS_CLASS } from "@repo/ui/web/focus";
 import { Glass } from "../ui/glass";
 import { HoverWord } from "@repo/ui/web/hover-word";
-import { IconButton } from "../ui/icon-button";
+import { IconButton } from "@repo/ui/web/icon-button";
 import { Menu } from "../ui/menu";
 import { Popover } from "../ui/popover";
 import { pressAttributes } from "@repo/ui/web/press-name";
@@ -158,15 +158,16 @@ export const Sidebar = memo(function Sidebar({
           <ConnectionMark />
           {bell}
           <IconButton
+            symbol="plus"
             label={SHELL_WORDS.new}
             aria-pressed={newOpen}
             onClick={onNew}
-          >
-            <Symbol name="plus" />
-          </IconButton>
-          <IconButton label={SHELL_WORDS.search} onClick={onSearch}>
-            <Symbol name="search" />
-          </IconButton>
+          />
+          <IconButton
+            symbol="search"
+            label={SHELL_WORDS.search}
+            onClick={onSearch}
+          />
           <span aria-hidden="true" className={RAIL_LINE_CLASS} />
         </>
       ) : (
@@ -182,22 +183,22 @@ export const Sidebar = memo(function Sidebar({
             </span>
           </div>
           <div className={SIDEBAR_ACTIONS_CLASS}>
-            <Button
-              variant="quiet"
-              aria-pressed={newOpen}
-              className="fr:flex-1"
-              onClick={onNew}
-            >
-              <Symbol name="plus" size="small" />
-              {SHELL_WORDS.new}
-            </Button>
+            <div className="fr:flex-1">
+              <Button
+                label={SHELL_WORDS.new}
+                symbol="plus"
+                variant="quiet"
+                aria-pressed={newOpen}
+                wide
+                onClick={onNew}
+              />
+            </div>
             <IconButton
+              symbol="search"
               label={SHELL_WORDS.search}
               onClick={onSearch}
               surface="filled"
-            >
-              <Symbol name="search" />
-            </IconButton>
+            />
           </div>
         </>
       )}
@@ -327,9 +328,8 @@ export const Sidebar = memo(function Sidebar({
                     : CHANNEL_LIST_WORDS.list
                 }
                 word={CHANNEL_LIST_WORDS.list}
-                className="fr:relative"
+                symbol="channel"
               >
-                <Symbol name="channel" />
                 {eventOn ? <OnDot /> : null}
               </IconButton>
             }

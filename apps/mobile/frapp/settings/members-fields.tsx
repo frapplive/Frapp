@@ -29,7 +29,8 @@ import {
 import { useConnection } from "@/lib/connection/use-connection";
 import { settingsPageRoute } from "../shell/places";
 import { useShellNav } from "../shell/use-shell-nav";
-import { Button, IconButton } from "../ui/button";
+import { Button } from "@repo/ui/phone/button";
+import { IconButton } from "@repo/ui/phone/icon-button";
 import { Dialog } from "../ui/dialog";
 import { AtInset } from "../ui/edge";
 import { Field, TextField } from "../ui/field";

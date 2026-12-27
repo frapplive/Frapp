@@ -19,7 +19,7 @@ import { attachBidVote } from "@/lib/notifications/use-bid-vote-live";
 import { useChapterModules, usePaidWriteHold } from "../chat/chapter-modules";
 import { color, size, space, text } from "@repo/theme/phone";
 import type { BarAsks } from "../ui/bar-asks";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/phone/button";
 import { Dialog } from "../ui/dialog";
 import { AtInset } from "../ui/edge";
 import { Header } from "../ui/header";

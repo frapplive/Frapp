@@ -9,9 +9,8 @@ import {
   shellDesktopPlatform,
 } from "@/lib/desktop/desktop-versions";
 import { useDesktopUpdate } from "@/lib/desktop/update-ready";
-import { Button } from "../ui/button";
-import { IconButton } from "../ui/icon-button";
-import { Symbol } from "@repo/ui/web/symbol";
+import { Button, ButtonLink } from "@repo/ui/web/button";
+import { IconButton } from "@repo/ui/web/icon-button";
 
 export const DOWNLOAD_THE_UPDATE_WORD = "Download the update";
 
@@ -43,21 +42,20 @@ export function RestartToUpdate({ form }: { form: "full" | "rail" }) {
     <IconButton
       label={RESTART_TO_UPDATE_WORDS.railLabel(update.version)}
       word={RESTART_TO_UPDATE_WORDS.restart}
+      symbol="restart"
+      tone="on"
       onClick={update.restart}
-    >
-      <Symbol name="restart" className="fr:text-accent-text" />
-    </IconButton>
+    />
   ) : (
     <div className="fr:shrink-0 fr:px-1 fr:pt-2">
       <Button
+        label={RESTART_TO_UPDATE_WORDS.restart}
+        symbol="restart"
         variant="quietOn"
         size="small"
-        className="fr:w-full"
+        wide
         onClick={update.restart}
-      >
-        <Symbol name="restart" size="small" />
-        {RESTART_TO_UPDATE_WORDS.restart}
-      </Button>
+      />
     </div>
   );
 }
@@ -74,18 +72,20 @@ function DownloadTheUpdate({ form }: { form: "full" | "rail" }) {
     // Today's line follows a plain link to the installer; this goes the same way.
     <IconButton
       label={DOWNLOAD_THE_UPDATE_WORD}
+      symbol="download"
+      tone="on"
       onClick={() => window.location.assign(href)}
-    >
-      <Symbol name="download" className="fr:text-accent-text" />
-    </IconButton>
+    />
   ) : (
     <div className="fr:shrink-0 fr:px-1 fr:pt-2">
-      <Button variant="quietOn" size="small" className="fr:w-full" asChild>
-        <a href={href}>
-          <Symbol name="download" size="small" />
-          {DOWNLOAD_THE_UPDATE_WORD}
-        </a>
-      </Button>
+      <ButtonLink
+        label={DOWNLOAD_THE_UPDATE_WORD}
+        symbol="download"
+        variant="quietOn"
+        size="small"
+        wide
+        href={href}
+      />
     </div>
   );
 }

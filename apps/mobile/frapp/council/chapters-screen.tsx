@@ -41,7 +41,8 @@ import { CouncilOfficers } from "./council-officers";
 import { InviteSheet } from "../directory/invite-sheet";
 import { useShellAccess } from "../shell/use-shell-access";
 import { color, size, space, text } from "@repo/theme/phone";
-import { Button, IconButton } from "../ui/button";
+import { Button } from "@repo/ui/phone/button";
+import { IconButton } from "@repo/ui/phone/icon-button";
 import { useCopyEmails } from "../ui/copy-emails";
 import { Dialog } from "../ui/dialog";
 import { EmptyPlace } from "../ui/empty-place";
@@ -205,7 +206,7 @@ export function ChaptersScreen() {
                       <Button
                         size="small"
                         label={COPY.accept}
-                        accessibilityLabel={`${COPY.accept}: ${row.chapter.name}`}
+                        says={`${COPY.accept}: ${row.chapter.name}`}
                         track={COPY.accept}
                         pending={steps.busy(row)}
                         onPress={() => steps.accept(row)}
@@ -495,7 +496,7 @@ function EmailInviteRow({
             <Button
               size="small"
               label={COPY.sendInvite}
-              accessibilityLabel={`${COPY.sendInvite}: ${name}`}
+              says={`${COPY.sendInvite}: ${name}`}
               track={COPY.sendInvite}
               pending={busy}
               onPress={() => steps.inviteNow(invite)}

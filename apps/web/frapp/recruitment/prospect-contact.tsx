@@ -16,7 +16,7 @@ import {
   RUSH_CONTACT_KIND_PAST,
   RUSH_CONTACT_NOTE_MAX,
 } from "@repo/validation";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/web/button";
 import { DateField } from "../ui/date-field";
 import { Dialog } from "../ui/dialog";
 import { Field, TextArea } from "../ui/field";
@@ -69,18 +69,17 @@ export function LogContact({
     >
       {RUSH_QUICK_CONTACTS.map(({ kind, label }) => (
         <Button
+          label={label}
           key={kind}
           track={`prospect: ${label.toLowerCase()}`}
           onClick={() => quick(kind)}
-        >
-          {label}
-        </Button>
+        />
       ))}
       <Menu
         label={WORDS.moreKinds}
         align="start"
         entries={more}
-        trigger={<Button>{WORDS.moreKinds}</Button>}
+        trigger={<Button label={WORDS.moreKinds} />}
       />
       {dialog ? (
         <LogContactDialog
@@ -124,12 +123,13 @@ function LogContactDialog({
       title={WORDS.logTitle(candidate.display_name)}
       actions={
         <>
-          <Button size="small" onClick={onClose}>
-            {WORDS.cancel}
-          </Button>
-          <Button size="small" variant="main" onClick={submit}>
-            {WORDS.logCommit}
-          </Button>
+          <Button label={WORDS.cancel} size="small" onClick={onClose} />
+          <Button
+            label={WORDS.logCommit}
+            size="small"
+            variant="main"
+            onClick={submit}
+          />
         </>
       }
     >

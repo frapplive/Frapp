@@ -9,7 +9,7 @@ import {
 import { ASK_LINK_WORDS, LINK_FILING_WORDS } from "@repo/validation";
 import { selectionHaptic } from "@repo/ui/phone/haptics";
 import { color, scrollbar, size, space, text } from "@repo/theme/phone";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/phone/button";
 import { Checkbox } from "../ui/checkbox";
 import { Group, RadioGroup, RadioRow, Row } from "../ui/row";
 import { SectionHeader } from "../ui/section-header";

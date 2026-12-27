@@ -1,7 +1,8 @@
 import { Text } from "react-native";
 import { CONTROL_WORDS } from "@repo/validation";
 import type { BarAsks } from "./bar-asks";
-import { Button, IconButton } from "./button";
+import { Button } from "@repo/ui/phone/button";
+import { IconButton } from "@repo/ui/phone/icon-button";
 import { SearchField } from "./field";
 
 /**

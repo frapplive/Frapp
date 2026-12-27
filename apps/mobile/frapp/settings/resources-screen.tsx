@@ -16,7 +16,7 @@ import { ConnectDriveDialog } from "../resources/drive-status";
 import { resourceAccessPath, settingsPageRoute } from "../shell/places";
 import { useShellNav } from "../shell/use-shell-nav";
 import { color, space } from "@repo/theme/phone";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/phone/button";
 import { Dialog } from "../ui/dialog";
 import { AtInset } from "../ui/edge";
 import { Header } from "../ui/header";

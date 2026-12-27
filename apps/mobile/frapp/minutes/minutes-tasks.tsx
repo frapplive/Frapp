@@ -22,7 +22,7 @@ import { usePaidWriteHold } from "../chat/chapter-modules";
 import { ActionItemWhoChip } from "../events/action-item-who";
 import { handActionItemTask } from "../events/suggestion-change";
 import { eventPath, makeTaskOfItemPath, taskPath } from "../shell/places";
-import { IconButton } from "../ui/button";
+import { IconButton } from "@repo/ui/phone/icon-button";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { PressedTask, TaskFace, TaskStack } from "../ui/task-card";
 import { errorToast, tellNoticeAs, toast, toastLine } from "../ui/toast";

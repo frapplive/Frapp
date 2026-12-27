@@ -32,13 +32,13 @@ import {
   SuggestionTaskPane,
   type SuggestionFormSeed,
 } from "../tasks/task-form";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/web/button";
 import { Chip } from "@repo/ui/web/chip";
 import { cn } from "../ui/cn";
 import { DateField } from "../ui/date-field";
 import { TimeField } from "../ui/time-field";
 import { HoverWord } from "@repo/ui/web/hover-word";
-import { IconButton } from "../ui/icon-button";
+import { IconButton } from "@repo/ui/web/icon-button";
 import { MoreMenu, type MenuEntry } from "../ui/menu";
 import { Choice } from "../ui/segments";
 import { Symbol } from "@repo/ui/web/symbol";
@@ -170,21 +170,19 @@ export function SuggestedTaskCard({
           card.count > 1 ? (
             <span className="fr:flex fr:items-center fr:gap-1">
               <IconButton
+                symbol="back"
                 size="small"
                 label={COPY.previous}
                 disabled={!card.previous}
                 onClick={() => card.previous?.()}
-              >
-                <Symbol name="back" />
-              </IconButton>
+              />
               <IconButton
+                symbol="open"
                 size="small"
                 label={COPY.next}
                 disabled={!card.next}
                 onClick={() => card.next?.()}
-              >
-                <Symbol name="open" />
-              </IconButton>
+              />
             </span>
           ) : undefined
         }
@@ -247,18 +245,20 @@ function CardBody({
       {card.match ? <Match card={card} open={open} /> : null}
       <div className="fr:flex fr:flex-wrap fr:items-center fr:gap-2">
         {event ? (
-          <Button variant="accent" disabled={card.busy} onClick={createEvent}>
-            {KIND.createEvent}
-          </Button>
+          <Button
+            label={KIND.createEvent}
+            variant="accent"
+            disabled={card.busy}
+            onClick={createEvent}
+          />
         ) : (
           <Button
+            label={card.creating ? COPY.accepting : COPY.accept}
             variant="accent"
             pending={card.creating}
             disabled={card.busy && !card.creating}
             onClick={async () => say(await card.create())}
-          >
-            {card.creating ? COPY.accepting : COPY.accept}
-          </Button>
+          />
         )}
         <span className="fr:flex-1" />
         <KindSwitch card={card} />
@@ -337,13 +337,12 @@ function Match({
         />
       </div>
       <Button
+        label={task ? SIMILAR_TASK_COPY.sameTask : SIMILAR_TASK_COPY.sameEvent}
         size="small"
         pending={card.busy && !card.creating}
         disabled={card.busy}
         onClick={async () => say(await card.sameAsMatch(), open)}
-      >
-        {task ? SIMILAR_TASK_COPY.sameTask : SIMILAR_TASK_COPY.sameEvent}
-      </Button>
+      />
     </div>
   );
 }

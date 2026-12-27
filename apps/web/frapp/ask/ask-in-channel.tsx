@@ -21,8 +21,8 @@ import {
 } from "@repo/hooks";
 import { ASK_COPY, ASK_POST_COPY, type AskAccess } from "@repo/validation";
 import { Crest } from "@repo/ui/web/crest";
-import { Button } from "../ui/button";
-import { IconButton } from "../ui/icon-button";
+import { Button } from "@repo/ui/web/button";
+import { IconButton } from "@repo/ui/web/icon-button";
 import { Symbol } from "@repo/ui/web/symbol";
 import { AskTurn } from "./ask-answer";
 import { useMeetGate } from "./meet-dialog";
@@ -174,12 +174,11 @@ export const ChannelAskTurn = memo(function ChannelAskTurn({
         </div>
         {exchange.phase === "working" ? null : (
           <IconButton
+            symbol="close"
             size="small"
             label={ASK_COPY.dismiss}
             onClick={() => channel.conversation.dismissFromChannel(exchange.id)}
-          >
-            <Symbol name="close" />
-          </IconButton>
+          />
         )}
       </header>
       <AskTurn
@@ -214,9 +213,10 @@ function PostTurn({
   if (state.kind === "post" && stage) {
     return (
       <div>
-        <Button onClick={() => stage.stage(exchange.id)}>
-          {ASK_POST_COPY.action}
-        </Button>
+        <Button
+          label={ASK_POST_COPY.action}
+          onClick={() => stage.stage(exchange.id)}
+        />
       </div>
     );
   }

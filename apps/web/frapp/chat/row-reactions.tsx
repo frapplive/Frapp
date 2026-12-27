@@ -17,9 +17,8 @@ import { cn } from "../ui/cn";
 import { Emoji } from "@repo/ui/web/emoji";
 import { FOCUS_CLASS } from "@repo/ui/web/focus";
 import { HoverWord } from "@repo/ui/web/hover-word";
-import { IconButton } from "../ui/icon-button";
+import { IconButton } from "@repo/ui/web/icon-button";
 import { SkeletonControl } from "../ui/states";
-import { Symbol } from "@repo/ui/web/symbol";
 import { recordEmojiUse, useQuickReactions } from "./emoji-choices";
 import { EmojiPicker } from "./emoji-picker";
 import type { RowKit } from "./row-kit";
@@ -81,9 +80,10 @@ export function QuickReactions({
             setHeld(quick);
             reactWith(kit, message, emoji);
           }}
-          className="fr:text-body"
         >
-          <Emoji emoji={emoji} />
+          <span className="fr:text-body">
+            <Emoji emoji={emoji} />
+          </span>
         </IconButton>
       ))}
     </span>
@@ -225,9 +225,11 @@ export function Reactions({
               countsPick={false}
               onPick={(emoji) => reactWith(kit, message, emoji)}
               trigger={
-                <IconButton label={MESSAGE_MENU_WORDS.react} size="small">
-                  <Symbol name="react" />
-                </IconButton>
+                <IconButton
+                  symbol="react"
+                  label={MESSAGE_MENU_WORDS.react}
+                  size="small"
+                />
               }
             />,
           )

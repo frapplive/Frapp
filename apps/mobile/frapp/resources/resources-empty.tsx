@@ -8,7 +8,7 @@ import {
 } from "@repo/hooks";
 import { asRoute } from "@/lib/href";
 import { resourceUploadPath } from "../shell/places";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/phone/button";
 import { EmptyPlace } from "../ui/empty-place";
 import { ConnectDriveDialog } from "./drive-status";
 

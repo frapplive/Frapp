@@ -35,7 +35,7 @@ import {
 } from "@repo/validation";
 import { useReplaceAddress } from "../shell/use-replace-address";
 import { useNetwork } from "@/lib/providers/network-provider";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/web/button";
 import { useCopying } from "../ui/copy";
 import { CopyWordsButton } from "../ui/copy-button";
 import { Dialog, DialogCancel } from "../ui/dialog";
@@ -318,12 +318,11 @@ function PlanRow({
               stripeReturn.awaiting ? (
                 stripeReturn.exhausted ? (
                   <Button
+                    label={CHECKOUT_RETURN_WORDS.checkAgain}
                     size="small"
                     variant="quiet"
                     onClick={stripeReturn.recheck}
-                  >
-                    {CHECKOUT_RETURN_WORDS.checkAgain}
-                  </Button>
+                  />
                 ) : null
               ) : plan.action ? (
                 <PlanActionSlot
@@ -493,6 +492,7 @@ function PlanActionSlot({
   }
   return (
     <Button
+      label={action.label}
       track="billing-page: action label"
       size="small"
       variant={action.main ? "main" : "quiet"}
@@ -501,9 +501,7 @@ function PlanActionSlot({
       onClick={() =>
         handoff.go(to.to === "checkout" ? { to: "checkout", interval } : to)
       }
-    >
-      {action.label}
-    </Button>
+    />
   );
 }
 
@@ -522,6 +520,7 @@ function PlanChangeButton({
   const save = usePlanChange();
   return (
     <Button
+      label={label}
       track={track}
       size="small"
       unmet={plan.isOffline ? OFFLINE_WORD : null}
@@ -531,9 +530,7 @@ function PlanChangeButton({
           if (line) errorToast({ line, track: "billing-page: change failed" });
         })
       }
-    >
-      {label}
-    </Button>
+    />
   );
 }
 
@@ -550,13 +547,12 @@ function ComeBackButton({ plan, label }: { plan: Plan; label: string }) {
   return (
     <>
       <Button
+        label={label}
         track="billing-page: come back"
         size="small"
         unmet={plan.isOffline ? OFFLINE_WORD : null}
         onClick={() => setAsking(true)}
-      >
-        {label}
-      </Button>
+      />
       <Dialog
         open={asking}
         onOpenChange={setAsking}
@@ -567,13 +563,12 @@ function ComeBackButton({ plan, label }: { plan: Plan; label: string }) {
           <>
             <DialogCancel disabled={busy} />
             <Button
+              label={WORDS.payNow(plan.comeBackPrice)}
               variant="main"
               track="billing-page: come back pay"
               pending={busy}
               onClick={() => void pay()}
-            >
-              {WORDS.payNow(plan.comeBackPrice)}
-            </Button>
+            />
           </>
         }
       />

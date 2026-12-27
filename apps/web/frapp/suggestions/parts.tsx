@@ -10,7 +10,7 @@ import {
   type SuggestionState,
 } from "@repo/validation";
 import { SYSTEM_AVATAR_SRC } from "../chat/row-people";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/web/button";
 import { cn } from "../ui/cn";
 import { Face, FaceStack, type FaceSize } from "../ui/face";
 import { FactSymbol } from "@repo/ui/web/word-mark";
@@ -72,15 +72,13 @@ export function UpvoteButton({
   return (
     <HoverWord word={card.upvoted ? WORDS.upvoted : WORDS.upvote}>
       <Button
+        label={card.upvotes.toLocaleString("en-US")}
+        symbol="arrowUp"
         {...upvoteProps(card)}
         track={UPVOTE_TRACK}
         variant={card.upvoted ? "quietOn" : "quiet"}
         onClick={() => onUpvote(card)}
-        className="fr:shrink-0"
-      >
-        <Symbol name="arrowUp" size="small" />
-        {card.upvotes.toLocaleString("en-US")}
-      </Button>
+      />
     </HoverWord>
   );
 }

@@ -16,7 +16,7 @@ import {
 } from "@repo/hooks/roles-view-model";
 import { useIsPermissionHidden } from "@repo/hooks";
 import { CONTROL_WORDS, roleColorOrNull } from "@repo/validation";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/web/button";
 import { cn } from "../ui/cn";
 import { Dialog } from "../ui/dialog";
 import { MoreMenu, type MenuEntry } from "../ui/menu";
@@ -303,18 +303,19 @@ export function ConfirmDelete({
       line={words.body}
       actions={
         <>
-          <Button variant="quiet" onClick={() => change(false)}>
-            {CONTROL_WORDS.cancel}
-          </Button>
           <Button
+            label={CONTROL_WORDS.cancel}
+            variant="quiet"
+            onClick={() => change(false)}
+          />
+          <Button
+            label={words.action}
             track={track ? `${track}, confirmed` : "roles-parts: words action"}
             variant="danger"
             pending={pending}
             unmet={unmet}
             onClick={onConfirm}
-          >
-            {words.action}
-          </Button>
+          />
         </>
       }
     />

@@ -14,7 +14,7 @@ import {
 import { ComposerUploads } from "../chat/composer-uploads";
 import { Chip } from "@repo/ui/web/chip";
 import { cn } from "../ui/cn";
-import { IconButton } from "../ui/icon-button";
+import { IconButton } from "@repo/ui/web/icon-button";
 import { Menu, type MenuEntry } from "../ui/menu";
 import { PickerList } from "../ui/picker";
 import { Popover } from "../ui/popover";
@@ -187,9 +187,11 @@ export function AskAttachPlus({
       label={ASK_ATTACH_COPY.attach}
       entries={entries}
       trigger={
-        <IconButton label={ASK_ATTACH_COPY.attach} corner="flush">
-          <Symbol name="plus" />
-        </IconButton>
+        <IconButton
+          symbol="plus"
+          label={ASK_ATTACH_COPY.attach}
+          corner="flush"
+        />
       }
     />
   );

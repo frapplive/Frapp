@@ -22,7 +22,7 @@ import {
 } from "@repo/hooks/use-resource-dialogs";
 import { asRoute } from "@/lib/href";
 import { resourceAccessPath } from "../shell/places";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/phone/button";
 import { Dialog } from "../ui/dialog";
 import { useFailureToast } from "../ui/failure-toast";
 import { Field, TextField } from "../ui/field";

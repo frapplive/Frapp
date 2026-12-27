@@ -35,9 +35,9 @@ import { CHAT_PATH, PLACE_PATHS, shellPage } from "../shell/pages";
 import { ReadOnlyRow } from "../shell/read-only-row";
 import { useShellAccess } from "../shell/use-shell-access";
 import { ActiveFilterChips, FilterRowsBody } from "../ui/active-filter-chips";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/web/button";
 import { SearchField } from "../ui/field";
-import { IconButton } from "../ui/icon-button";
+import { IconButton } from "@repo/ui/web/icon-button";
 import type { MenuEntry } from "../ui/menu";
 import { Pane, PaneBody } from "../ui/pane";
 import { FilterButton, PaneHeader } from "../ui/pane-header";
@@ -426,9 +426,11 @@ export function LibraryPage({
         more={headerShape === "menu" ? headerMenu : undefined}
         action={
           mayUpload ? (
-            <Button variant="main" onClick={upload}>
-              {RESOURCES_WORDS.upload}
-            </Button>
+            <Button
+              label={RESOURCES_WORDS.upload}
+              variant="main"
+              onClick={upload}
+            />
           ) : undefined
         }
         onClose={page.closes ? () => router.push(CHAT_PATH) : undefined}

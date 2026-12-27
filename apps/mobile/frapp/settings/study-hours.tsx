@@ -31,7 +31,8 @@ import { TakeOffStudyDialog } from "../profile/take-off-study";
 import { eventPath, settingsPageRoute } from "../shell/places";
 import { useShellNav } from "../shell/use-shell-nav";
 import { color, size, space, text } from "@repo/theme/phone";
-import { Button, IconButton } from "../ui/button";
+import { Button } from "@repo/ui/phone/button";
+import { IconButton } from "@repo/ui/phone/icon-button";
 import { Dialog } from "../ui/dialog";
 import { EmptyPlace } from "../ui/empty-place";
 import { Face } from "../ui/face";
@@ -510,7 +511,7 @@ function StudyPersonScreen({
                 <Button
                   size="small"
                   label={WORDS.changeShort}
-                  accessibilityLabel={WORDS.change}
+                  says={WORDS.change}
                   unmet={hold}
                   onPress={() => setChanging(true)}
                 />

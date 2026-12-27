@@ -16,7 +16,7 @@ import { useShellWide } from "../shell/shell-wide";
 import { cn } from "../ui/cn";
 import { useElementWidth } from "../ui/element-width";
 import { FOCUS_CLASS } from "@repo/ui/web/focus";
-import { IconButton } from "../ui/icon-button";
+import { IconButton } from "@repo/ui/web/icon-button";
 import {
   destroyPdf,
   drawPdfPage,
@@ -28,7 +28,6 @@ import {
   type PdfPageSize,
 } from "../ui/pdf";
 import { ErrorCard } from "../ui/states";
-import { Symbol } from "@repo/ui/web/symbol";
 import {
   PDF_PX_PER_POINT,
   canStep,
@@ -178,16 +177,14 @@ function FileControls({
           <ControlRule />
         </>
       ) : null}
-      <IconButton
+      <IconButton symbol="minus"
         label={RESOURCES_WORDS.zoomOut}
         size="small"
         aria-disabled={!canStep(zoom, fit, -1)}
         onClick={() => {
           if (canStep(zoom, fit, -1)) onStep(-1);
         }}
-      >
-        <Symbol name="minus" />
-      </IconButton>
+      />
       <button
         type="button"
         aria-label={
@@ -203,33 +200,27 @@ function FileControls({
       >
         {word}
       </button>
-      <IconButton
+      <IconButton symbol="plus"
         label={RESOURCES_WORDS.zoomIn}
         size="small"
         aria-disabled={!canStep(zoom, fit, 1)}
         onClick={() => {
           if (canStep(zoom, fit, 1)) onStep(1);
         }}
-      >
-        <Symbol name="plus" />
-      </IconButton>
+      />
       <ControlRule />
-      <IconButton
+      <IconButton symbol="wide"
         label={RESOURCES_WORDS.fitWidth}
         size="small"
         aria-pressed={zoom === "fit"}
         onClick={() => onZoom("fit")}
-      >
-        <Symbol name="wide" />
-      </IconButton>
-      <IconButton
+      />
+      <IconButton symbol={wide ? "collapsePane" : "expandPane"}
         label={wide ? RESOURCES_WORDS.leaveFullWidth : RESOURCES_WORDS.fullWidth}
         size="small"
         aria-pressed={wide}
         onClick={() => setWide(!wide)}
-      >
-        {wide ? <Symbol name="collapsePane" /> : <Symbol name="expandPane" />}
-      </IconButton>
+      />
     </div>
   );
 }

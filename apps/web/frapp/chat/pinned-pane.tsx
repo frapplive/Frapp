@@ -24,7 +24,7 @@ import { EmojiText } from "@repo/ui/web/emoji";
 import { EmptyPlace } from "../ui/empty-place";
 import { Face } from "../ui/face";
 import { HoverWord } from "@repo/ui/web/hover-word";
-import { IconButton } from "../ui/icon-button";
+import { IconButton } from "@repo/ui/web/icon-button";
 import { MoreMenu, type MenuEntry } from "../ui/menu";
 import { Pane, paneEdgeClass } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
@@ -253,13 +253,12 @@ function PinnedMessage({
           />
         ) : (
           <IconButton
+            symbol="goTo"
             size="small"
             label={SIDE_PANE_WORDS.goToPinOf(author)}
             word={SIDE_PANE_WORDS.goToPin}
             onClick={() => onGo(message.id)}
-          >
-            <Symbol name="goTo" />
-          </IconButton>
+          />
         )}
       </header>
       <div className="fr:pt-1 fr:text-label fr:break-words fr:whitespace-pre-wrap">

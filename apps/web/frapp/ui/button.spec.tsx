@@ -9,7 +9,7 @@ import {
 import userEvent from "@testing-library/user-event";
 import { useState, type ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { Button } from "./button";
+import { Button } from "@repo/ui/web/button";
 import { HoverWord, HoverWords } from "@repo/ui/web/hover-word";
 
 afterEach(cleanup);
@@ -31,9 +31,12 @@ describe("a greyed main action", () => {
     const user = userEvent.setup();
     const onClick = vi.fn();
     drawn(
-      <Button variant="main" unmet={REASON} onClick={onClick}>
-        Create event
-      </Button>,
+      <Button
+        label="Create event"
+        variant="main"
+        unmet={REASON}
+        onClick={onClick}
+      />,
     );
     const button = screen.getByRole("button", { name: "Create event" });
     await user.hover(button);
@@ -49,9 +52,12 @@ describe("a greyed main action", () => {
   it("shows its reason on a tap, where there is no hover", async () => {
     const onClick = vi.fn();
     drawn(
-      <Button variant="main" unmet={REASON} onClick={onClick}>
-        Create event
-      </Button>,
+      <Button
+        label="Create event"
+        variant="main"
+        unmet={REASON}
+        onClick={onClick}
+      />,
     );
     // Safari on a phone or tablet sends a tap as a bare click: no hover,
     // and no focus on a button. Only the click can show the word there.
@@ -62,11 +68,7 @@ describe("a greyed main action", () => {
 
   it("is described by its reason, once, whether or not the word shows", async () => {
     const user = userEvent.setup();
-    drawn(
-      <Button variant="main" unmet={REASON}>
-        Create event
-      </Button>,
-    );
+    drawn(<Button label="Create event" variant="main" unmet={REASON} />);
     const button = screen.getByRole("button", { name: "Create event" });
     expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
     expect(button).toHaveAccessibleDescription(REASON);
@@ -82,9 +84,12 @@ describe("a greyed main action", () => {
     drawn(
       <>
         <p id="create-help">Add a title first. Members see it in Events.</p>
-        <Button variant="main" unmet={REASON} aria-describedby="create-help">
-          Create event
-        </Button>
+        <Button
+          label="Create event"
+          variant="main"
+          unmet={REASON}
+          aria-describedby="create-help"
+        />
       </>,
     );
     expect(
@@ -107,12 +112,11 @@ describe("a greyed main action", () => {
             Type a title
           </button>
           <Button
+            label="Create event"
             variant="main"
             unmet={title ? null : REASON}
             onClick={onClick}
-          >
-            Create event
-          </Button>
+          />
         </>
       );
     }
@@ -133,11 +137,7 @@ describe("a greyed main action", () => {
 
   it("met and then unmet again, waits to be asked before showing the new reason", async () => {
     function Create({ unmet }: { unmet: string | null }) {
-      return (
-        <Button variant="main" unmet={unmet}>
-          Create event
-        </Button>
-      );
+      return <Button label="Create event" variant="main" unmet={unmet} />;
     }
     const { rerender } = drawn(<Create unmet={REASON} />);
     fireEvent.click(screen.getByRole("button", { name: "Create event" }));
@@ -158,11 +158,7 @@ describe("a greyed main action", () => {
   it("a pending button says nothing on a press and takes no second press", async () => {
     const user = userEvent.setup();
     const onClick = vi.fn();
-    drawn(
-      <Button variant="main" pending onClick={onClick}>
-        Saving
-      </Button>,
-    );
+    drawn(<Button label="Saving" variant="main" pending onClick={onClick} />);
     const button = screen.getByRole("button", { name: "Saving" });
     await user.click(button);
     expect(onClick).not.toHaveBeenCalled();
@@ -181,9 +177,12 @@ describe("a greyable button whose reason comes or goes", () => {
   function Create({ unmet }: { unmet: string | null }) {
     return (
       <HoverWords>
-        <Button variant="main" unmet={unmet} onClick={onCreate}>
-          Create event
-        </Button>
+        <Button
+          label="Create event"
+          variant="main"
+          unmet={unmet}
+          onClick={onCreate}
+        />
       </HoverWords>
     );
   }
@@ -231,10 +230,8 @@ describe("a greyable button whose reason comes or goes", () => {
   it("met, doesn't close another word that is showing", async () => {
     render(
       <HoverWords>
-        <Button variant="main" unmet={REASON}>
-          Create event
-        </Button>
-        <Button unmet={null}>Save draft</Button>
+        <Button label="Create event" variant="main" unmet={REASON} />
+        <Button label="Save draft" unmet={null} />
       </HoverWords>,
     );
     fireEvent.click(screen.getByRole("button", { name: "Create event" }));
@@ -268,24 +265,10 @@ describe("a greyable button whose reason comes or goes", () => {
   });
 
   it("a button that is never greyed carries no tooltip", () => {
-    drawn(<Button>Cancel</Button>);
+    drawn(<Button label="Cancel" />);
     // A tooltip's trigger marks its state; a bare button has none.
     expect(screen.getByRole("button", { name: "Cancel" })).not.toHaveAttribute(
       "data-state",
     );
-  });
-});
-
-describe("a quiet button held back", () => {
-  it("keeps its words readable, faint rather than off (#6924)", () => {
-    drawn(
-      <Button variant="quiet" pending>
-        Resend
-      </Button>,
-    );
-    const button = screen.getByRole("button", { name: "Resend" });
-    // It keeps the quiet fill (#8315): its faint words set it apart.
-    expect(button).toHaveClass("fr:text-text-faint", "fr:bg-fill-control");
-    expect(button).not.toHaveClass("fr:text-text-off");
   });
 });

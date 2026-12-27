@@ -20,12 +20,12 @@ import {
 } from "@repo/theme/phone";
 import { BarGrown } from "./bar-grown";
 import { BarRow } from "./bar-row";
-import { BAR_WORD_MAX_SCALE } from "./bar-words";
 import { EdgeTaken } from "./edge";
 import { ClearButton, entryPaint, onKeyboardButton } from "./field";
 import { pressTag } from "@repo/ui/phone/press-name";
 import { useAccent } from "@repo/ui/phone/around";
 import { Symbol, type SymbolName } from "@repo/ui/phone/symbol";
+import { BAR_WORD_MAX_SCALE } from "@repo/ui/phone/stands-on";
 
 type BarPanelProps = {
   /** By its X, or left some other way: only the X says they are done with it. */

@@ -15,7 +15,7 @@ import {
 import type { SettingsPageView } from "@repo/hooks";
 import { useConnection } from "@/lib/connection/use-connection";
 import { space } from "@repo/theme/phone";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/phone/button";
 import { Header } from "../ui/header";
 import { Group, Row, GroupNote } from "../ui/row";
 import { Screen } from "../ui/screen";

@@ -27,7 +27,7 @@ import {
 } from "@repo/hooks/take-attendance-view";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef } from "react";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/web/button";
 import { cn } from "../ui/cn";
 import { Face } from "../ui/face";
 import { SearchField } from "../ui/field";
@@ -374,14 +374,13 @@ function StudyMark({
         />
       ) : (
         <Button
+          label={STUDY_MARKING_WORDS.here}
           size="small"
           track="Study session: here"
-          aria-label={STUDY_MARKING_WORDS.hereFor(person.fullName)}
+          says={STUDY_MARKING_WORDS.hereFor(person.fullName)}
           disabled={!person.invited}
           onClick={() => send(study.minutes)}
-        >
-          {STUDY_MARKING_WORDS.here}
-        </Button>
+        />
       )}
     </span>
   );
@@ -421,14 +420,13 @@ function StudyMarkMenu({
       entries={entries}
       trigger={
         <Button
+          label={standing.text}
+          opensMenu
           size="small"
           variant={standing.hours ? "quietOk" : "quiet"}
           track="Study session: hours"
-          aria-label={label}
-        >
-          {standing.text}
-          <Symbol name="expand" size="small" />
-        </Button>
+          says={label}
+        />
       }
     />
   );

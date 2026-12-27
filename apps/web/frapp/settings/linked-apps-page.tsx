@@ -16,11 +16,11 @@ import {
 } from "@repo/hooks";
 import { settingMark } from "@repo/hooks/settings-search";
 import { CONTROL_WORDS, ERROR_CARD_WORDS } from "@repo/validation";
-import { BrandMark } from "../ui/brand-marks";
-import { Button } from "../ui/button";
+import { BrandMark } from "@repo/ui/web/brand-mark";
+import { Button } from "@repo/ui/web/button";
 import { CopyWordsButton } from "../ui/copy-button";
 import { Dialog } from "../ui/dialog";
-import { IconButton } from "../ui/icon-button";
+import { IconButton } from "@repo/ui/web/icon-button";
 import { MoreMenu, type MenuEntry } from "../ui/menu";
 import { Group, Row } from "../ui/row";
 import { SectionHeader } from "../ui/section-header";
@@ -144,12 +144,11 @@ function FailedRow({
         <>
           <RowValue>{line}</RowValue>
           <IconButton
+            symbol="retry"
             label={ERROR_CARD_WORDS.retry}
             size="small"
             onClick={onRetry}
-          >
-            <Symbol name="retry" />
-          </IconButton>
+          />
         </>
       }
     />
@@ -203,14 +202,15 @@ function GoogleCalendarRow({
       <LinkedRow lead={lead} name={name} state={state}>
         {state.tone !== "connected" ? (
           <Button
+            label={
+              state.tone === "expired"
+                ? LINKED_APPS_WORDS.reconnect
+                : LINKED_APPS_WORDS.connect
+            }
             size="small"
             pending={google.connecting}
             onClick={() => void google.connect()}
-          >
-            {state.tone === "expired"
-              ? LINKED_APPS_WORDS.reconnect
-              : LINKED_APPS_WORDS.connect}
-          </Button>
+          />
         ) : null}
         {state.tone !== "off" ? (
           <MoreMenu
@@ -228,19 +228,20 @@ function GoogleCalendarRow({
         line={ask.description}
         actions={
           <>
-            <Button size="small" onClick={() => setAsking(false)}>
-              {CONTROL_WORDS.cancel}
-            </Button>
             <Button
+              label={CONTROL_WORDS.cancel}
+              size="small"
+              onClick={() => setAsking(false)}
+            />
+            <Button
+              label={LINKED_APPS_WORDS.disconnect}
               size="small"
               variant="danger"
               onClick={() => {
                 setAsking(false);
                 void google.disconnect();
               }}
-            >
-              {LINKED_APPS_WORDS.disconnect}
-            </Button>
+            />
           </>
         }
       />
@@ -326,19 +327,20 @@ function CalendarAppsRow({
         line={CALENDAR_LINK_COPY.resetLine}
         actions={
           <>
-            <Button size="small" onClick={() => setAsking(false)}>
-              {CONTROL_WORDS.cancel}
-            </Button>
             <Button
+              label={CONTROL_WORDS.cancel}
+              size="small"
+              onClick={() => setAsking(false)}
+            />
+            <Button
+              label={CALENDAR_LINK_COPY.resetConfirm}
               size="small"
               variant="danger"
               onClick={() => {
                 setAsking(false);
                 void calendar.reset();
               }}
-            >
-              {CALENDAR_LINK_COPY.resetConfirm}
-            </Button>
+            />
           </>
         }
       />
@@ -378,22 +380,20 @@ function DiscordRow({
           // (#7900). Asks first, as the phone's does: it moves every
           // imported message back to the Discord name.
           <IconButton
+            symbol="unlink"
             size="small"
             label={`${LINKED_APPS_WORDS.unlink}: ${name}`}
             word={LINKED_APPS_WORDS.unlink}
             disabled={discord.busy}
             onClick={() => setAsking(true)}
-          >
-            <Symbol name="unlink" />
-          </IconButton>
+          />
         ) : (
           <Button
+            label={LINKED_APPS_WORDS.connect}
             size="small"
             pending={discord.busy}
             onClick={() => void discord.start()}
-          >
-            {LINKED_APPS_WORDS.connect}
-          </Button>
+          />
         )}
       </LinkedRow>
       <Dialog
@@ -403,19 +403,20 @@ function DiscordRow({
         line={DISCORD_UNLINK_COPY.line}
         actions={
           <>
-            <Button size="small" onClick={() => setAsking(false)}>
-              {CONTROL_WORDS.cancel}
-            </Button>
             <Button
+              label={CONTROL_WORDS.cancel}
+              size="small"
+              onClick={() => setAsking(false)}
+            />
+            <Button
+              label={DISCORD_UNLINK_COPY.confirm}
               size="small"
               variant="danger"
               onClick={() => {
                 setAsking(false);
                 void discord.unlink();
               }}
-            >
-              {DISCORD_UNLINK_COPY.confirm}
-            </Button>
+            />
           </>
         }
       />

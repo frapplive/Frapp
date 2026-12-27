@@ -18,7 +18,7 @@ import {
 } from "@repo/hooks/event-page";
 import { EVENT_EXCUSE_REASON_MAX } from "@repo/validation";
 import { color, radius, size, space, text } from "@repo/theme/phone";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/phone/button";
 import { Face } from "../ui/face";
 import { useFailureToast } from "../ui/failure-toast";
 import { TextArea } from "../ui/field";

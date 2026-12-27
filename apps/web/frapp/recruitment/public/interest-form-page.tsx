@@ -33,7 +33,7 @@ import {
   toastLine,
 } from "@repo/validation";
 import { codeOf, statusOf } from "@repo/api-sdk";
-import { Button } from "../../ui/button";
+import { Button } from "@repo/ui/web/button";
 import { Checkbox } from "../../ui/checkbox";
 import {
   actionFailure,
@@ -408,9 +408,12 @@ function VerifyStep({
           {COPY.emailHint}
         </p>
         <div>
-          <Button type="submit" variant="main" pending={start.isPending}>
-            {COPY.sendCode}
-          </Button>
+          <Button
+            label={COPY.sendCode}
+            type="submit"
+            variant="main"
+            pending={start.isPending}
+          />
         </div>
       </form>
     );
@@ -450,29 +453,30 @@ function VerifyStep({
         ) : null}
       </div>
       <div className="fr:flex fr:flex-wrap fr:items-center fr:gap-2">
-        <Button type="submit" variant="main" pending={verify.isPending}>
-          {COPY.verify}
-        </Button>
         <Button
+          label={COPY.verify}
+          type="submit"
+          variant="main"
+          pending={verify.isPending}
+        />
+        <Button
+          label={wait > 0 ? schoolResendWaitLine(wait) : COPY.resend}
           track="interest-form-page: school resend wait line"
           type="button"
           pending={start.isPending}
           // The wait counts down in the button's own words (R15Recruit).
           disabled={wait > 0}
           onClick={() => send()}
-        >
-          {wait > 0 ? schoolResendWaitLine(wait) : COPY.resend}
-        </Button>
+        />
         <Button
+          label={COPY.useAnotherEmail}
           type="button"
           onClick={() => {
             setSentTo(null);
             clear();
             setResendAt(null);
           }}
-        >
-          {COPY.useAnotherEmail}
-        </Button>
+        />
       </div>
     </form>
   );
@@ -753,15 +757,16 @@ function DetailsStep({
 
       <div>
         <Button
+          label={
+            submit.isPending
+              ? (council ? COUNCIL_FORM_COPY : COPY).submitting
+              : (council ? COUNCIL_FORM_COPY : COPY).submit
+          }
           track="interest-form-page: sign up"
           type="submit"
           variant="main"
           pending={submit.isPending}
-        >
-          {submit.isPending
-            ? (council ? COUNCIL_FORM_COPY : COPY).submitting
-            : (council ? COUNCIL_FORM_COPY : COPY).submit}
-        </Button>
+        />
       </div>
     </form>
   );

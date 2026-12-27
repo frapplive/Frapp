@@ -12,7 +12,7 @@ import { MINUTES_LINK_COPY, TOAST_UNDO_WORD } from "@repo/validation";
 import { WhoFinder } from "../calendar/who-finder";
 import { color, opacity, size, space, text } from "@repo/theme/phone";
 import { Beside, type Box, openBeside } from "../ui/beside";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/phone/button";
 import { MeetingStack, PressedMeeting } from "../ui/day-ticket";
 import { DateField, TimeField } from "../ui/date-field";
 import { TextField } from "../ui/field";

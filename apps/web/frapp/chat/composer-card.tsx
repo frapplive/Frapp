@@ -12,9 +12,9 @@ import { ChatCardStripe } from "@repo/ui/web/chat-card";
 import { COMPOSER_CARD_WORDS } from "@repo/validation";
 import { eventTypeColorKeyOrNull } from "@repo/validation";
 import { cn } from "../ui/cn";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/web/button";
 import { EmojiText } from "@repo/ui/web/emoji";
-import { IconButton } from "../ui/icon-button";
+import { IconButton } from "@repo/ui/web/icon-button";
 import { Symbol } from "@repo/ui/web/symbol";
 import { LandingRing, useCardLanding } from "./card-landing";
 
@@ -93,23 +93,21 @@ export function WaitingCard({
             </div>
             <div className="fr:relative fr:flex fr:shrink-0 fr:gap-1 fr:p-1.5">
               <IconButton
+                symbol={card.made ? "edit" : "opens"}
                 track="composer-card: edit label"
                 label={editLabel}
                 size="small"
                 aria-disabled={sending || undefined}
                 onClick={sending ? undefined : onEdit}
-              >
-                {card.made ? <Symbol name="edit" /> : <Symbol name="opens" />}
-              </IconButton>
+              />
               <IconButton
+                symbol={composerAnatomy.glyph.remove}
                 track="composer-card: remove"
                 label={COMPOSER_CARD_WORDS.remove(thing)}
                 size="small"
                 aria-disabled={sending || undefined}
                 onClick={sending ? undefined : onRemove}
-              >
-                <Symbol name={composerAnatomy.glyph.remove} />
-              </IconButton>
+              />
             </div>
           </div>
           {warn ? <WarnRow warn={warn} disabled={sending} /> : null}
@@ -142,13 +140,12 @@ function WarnRow({
       </p>
       {warn.action ? (
         <Button
+          label={warn.action.label}
           track="composer-card: action label"
           size="small"
           disabled={disabled}
           onClick={warn.action.onPress}
-        >
-          {warn.action.label}
-        </Button>
+        />
       ) : null}
     </div>
   );

@@ -13,12 +13,11 @@ import {
   PHOTOS_COPY,
   photoCountLabel,
 } from "@repo/validation";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/web/button";
 import { Dialog } from "../ui/dialog";
 import { useFailureToast } from "../ui/failure-toast";
 import { Field, TextField } from "../ui/field";
-import { IconButton } from "../ui/icon-button";
-import { Symbol } from "@repo/ui/web/symbol";
+import { IconButton } from "@repo/ui/web/icon-button";
 import { AudienceLine } from "../photos/audience-line";
 
 /**
@@ -36,26 +35,27 @@ export type { AlbumOfferKit };
 export function AlbumOfferLine({ offer }: { offer: AlbumOfferKit }) {
   return (
     <div className="fr:mt-1.5 fr:flex fr:flex-wrap fr:items-center fr:gap-2">
-      <Button size="small" variant="quiet" onClick={offer.onMake}>
-        {ALBUM_OFFER_WORDS.make}
-      </Button>
+      <Button
+        label={ALBUM_OFFER_WORDS.make}
+        size="small"
+        variant="quiet"
+        onClick={offer.onMake}
+      />
       {offer.onKeep ? (
         <Button
+          label={ALBUM_OFFER_WORDS.keep}
           size="small"
           variant="quiet"
           pending={offer.keeping}
           onClick={offer.onKeep}
-        >
-          {ALBUM_OFFER_WORDS.keep}
-        </Button>
+        />
       ) : null}
       <IconButton
+        symbol="close"
         size="small"
         label={ALBUM_OFFER_WORDS.dismiss}
         onClick={offer.onDismiss}
-      >
-        <Symbol name="close" />
-      </IconButton>
+      />
     </div>
   );
 }
@@ -158,18 +158,19 @@ function MakeAlbumForm({
         />
       </Field>
       <div className="fr:flex fr:justify-end fr:gap-2">
-        <Button variant="quiet" onClick={onClose}>
-          {CONTROL_WORDS.cancel}
-        </Button>
         <Button
+          label={CONTROL_WORDS.cancel}
+          variant="quiet"
+          onClick={onClose}
+        />
+        <Button
+          label={form.pressWords}
           track="album-offer: press words"
           type="submit"
           variant="main"
           unmet={form.unmet}
           pending={form.pending}
-        >
-          {form.pressWords}
-        </Button>
+        />
       </div>
     </form>
   );

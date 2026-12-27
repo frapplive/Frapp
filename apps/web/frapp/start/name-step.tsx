@@ -9,7 +9,7 @@ import {
   REAL_NAME_COPY,
   START_WORDS,
 } from "@repo/validation";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/web/button";
 import { Checkbox } from "../ui/checkbox";
 import { cn } from "../ui/cn";
 import { useFailureToast } from "../ui/failure-toast";
@@ -182,15 +182,14 @@ export function NameStep({
         ) : null}
         {more}
         <Button
+          label={action}
           type="submit"
           variant="main"
-          className="fr:w-full"
+          wide
           pending={doing}
           unmet={ready ? unmet : REAL_NAME_COPY.unmetWord}
           track="name-step: main action"
-        >
-          {action}
-        </Button>
+        />
       </StepForm>
       {photo ? (
         <Aside>

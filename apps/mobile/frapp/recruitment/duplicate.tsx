@@ -10,7 +10,7 @@ import { RUSH_PROSPECT_WORDS as WORDS } from "@repo/hooks/rush-prospect";
 import type { RushProspectBodyProps } from "@repo/hooks/rush-prospect-pane";
 import { prospectPath } from "../shell/places";
 import { color, text } from "@repo/theme/phone";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/phone/button";
 import { Sheet } from "../ui/sheet";
 import { ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { PressedTask, TaskStack } from "../ui/task-card";

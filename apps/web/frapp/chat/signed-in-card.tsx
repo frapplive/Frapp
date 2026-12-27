@@ -5,7 +5,7 @@ import { SIGNED_IN_CARD_WORDS } from "@repo/validation";
 import { cn } from "../ui/cn";
 import { useFailureToast } from "../ui/failure-toast";
 import { FOCUS_CLASS } from "@repo/ui/web/focus";
-import { IconButton } from "../ui/icon-button";
+import { IconButton } from "@repo/ui/web/icon-button";
 import { pressAttributes } from "@repo/ui/web/press-name";
 import { Symbol } from "@repo/ui/web/symbol";
 import { toast } from "../ui/toast";
@@ -64,12 +64,11 @@ export function SignedInCard() {
           {SIGNED_IN_CARD_WORDS.signOut}
         </button>
         <IconButton
+          symbol="close"
           size="small"
           label={SIGNED_IN_CARD_WORDS.dismiss}
           onClick={card.close}
-        >
-          <Symbol name="close" />
-        </IconButton>
+        />
       </div>
     </section>
   );

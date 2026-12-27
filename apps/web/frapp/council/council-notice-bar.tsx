@@ -13,7 +13,7 @@ import {
   COUNCIL_REFERENCE_MAX,
 } from "@repo/validation";
 import { useShellAccess } from "../shell/use-shell-access";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/web/button";
 import { cn } from "../ui/cn";
 import {
   Dialog,
@@ -67,12 +67,11 @@ export function CouncilNoticeBar({ className }: { className: string }) {
         </p>
         {notice.answers ? (
           <Button
+            label={WORDS.answer}
             size="small"
             variant="main"
             onClick={() => setAnswering(true)}
-          >
-            {WORDS.answer}
-          </Button>
+          />
         ) : null}
       </Glass>
       <Dialog
@@ -124,13 +123,12 @@ function AnswerForm({ onClose }: { onClose: () => void }) {
       <div className="fr:flex fr:items-center fr:justify-end fr:gap-2">
         <DialogCancel onClick={onClose} />
         <Button
+          label={WORDS.send}
           type="submit"
           variant="main"
           unmet={typed ? null : WORDS.needed}
           pending={send.isPending}
-        >
-          {WORDS.send}
-        </Button>
+        />
       </div>
     </form>
   );

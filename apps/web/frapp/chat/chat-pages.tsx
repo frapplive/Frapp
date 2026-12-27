@@ -73,7 +73,7 @@ import { EmojiText } from "@repo/ui/web/emoji";
 import { SearchField } from "../ui/field";
 import { Face } from "../ui/face";
 import { FOCUS_CLASS } from "@repo/ui/web/focus";
-import { IconButton } from "../ui/icon-button";
+import { IconButton } from "@repo/ui/web/icon-button";
 import { Pane, PaneBody } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
 import { SectionHeader } from "../ui/section-header";
@@ -82,7 +82,6 @@ import { EmptyLine, ErrorCard } from "../ui/states";
 import { ConversationFrame } from "./conversation-frame";
 import { Conversation } from "./conversation";
 import { useNewMessageDraftKept } from "@repo/hooks/use-new-message";
-import { Symbol } from "@repo/ui/web/symbol";
 import { MessagesListSkeleton } from "./messages-frame";
 import { NewMessagePane } from "./new-message-pane";
 import {
@@ -380,15 +379,14 @@ export function MessagesPage() {
           title={MESSAGES_PAGE_WORDS.title}
           panes={
             <IconButton
+              symbol="compose"
               label={
                 draftKept ? NEW_MESSAGE_WORDS.draftKept : NEW_MESSAGE_TITLE
               }
               tone={draftKept ? "on" : "plain"}
               aria-pressed={writing}
               onClick={writing ? stopNew : startNew}
-            >
-              <Symbol name="compose" />
-            </IconButton>
+            />
           }
         />
         <div className="fr:px-3.5 fr:pb-2">

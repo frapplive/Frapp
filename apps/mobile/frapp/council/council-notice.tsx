@@ -13,7 +13,7 @@ import {
 } from "@repo/validation";
 import { useShellAccess } from "../shell/use-shell-access";
 import { color, radius, size, space, text } from "@repo/theme/phone";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/phone/button";
 import {
   actionFailure,
   type ActionFailure,

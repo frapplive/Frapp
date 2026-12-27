@@ -22,7 +22,7 @@ import { useIsRolePreviewActive } from "@/lib/stores/role-preview-store";
 import { cn } from "../ui/cn";
 import { EmojiText } from "@repo/ui/web/emoji";
 import { FOCUS_INSIDE_CLASS } from "@repo/ui/web/focus";
-import { IconButton } from "../ui/icon-button";
+import { IconButton } from "@repo/ui/web/icon-button";
 import { ContextMenu, type MenuEntry } from "../ui/menu";
 import { pressAttributes } from "@repo/ui/web/press-name";
 import { SkeletonLine } from "../ui/states";
@@ -89,13 +89,12 @@ function StretchCard({ stretch }: { stretch: AwayStretch }) {
           <div className={FROM_CLASS}>{card.since}</div>
         </div>
         <IconButton
+          symbol="close"
           size="small"
           label={AWAY_CARD_WORDS.close}
           word={CONTROL_WORDS.close}
           onClick={card.close}
-        >
-          <Symbol name="close" />
-        </IconButton>
+        />
       </div>
       {shows.kind === "loading" ? (
         <Loading />

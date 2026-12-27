@@ -13,13 +13,12 @@ import {
 } from "@repo/hooks/use-council-recruitment";
 import { CONTROL_WORDS, RECRUITMENT_TERM_MAX } from "@repo/validation";
 import { CompareTable } from "../recruitment/compare-table";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/web/button";
 import { DateField } from "../ui/date-field";
 import { Dialog, DialogCancel } from "../ui/dialog";
 import { useFailureToast } from "../ui/failure-toast";
 import { Field, TextField } from "../ui/field";
-import { IconButton } from "../ui/icon-button";
-import { Symbol } from "@repo/ui/web/symbol";
+import { IconButton } from "@repo/ui/web/icon-button";
 import { errorToast } from "../ui/toast";
 
 /**
@@ -59,14 +58,13 @@ export function SeasonDialog({
         />
         {clears && draft[key] ? (
           <IconButton
+            symbol="close"
             size="small"
             label={`${CONTROL_WORDS.remove}: ${label}`}
             track="Clear season date"
             word={CONTROL_WORDS.remove}
             onClick={() => set({ [key]: null })}
-          >
-            <Symbol name="close" />
-          </IconButton>
+          />
         ) : null}
       </span>
     </Field>
@@ -85,14 +83,13 @@ export function SeasonDialog({
         <>
           <DialogCancel />
           <Button
+            label={season ? WORDS.save : WORDS.create}
             type="submit"
             form="council-season"
             variant="main"
             pending={form.pending}
             unmet={form.unmet}
-          >
-            {season ? WORDS.save : WORDS.create}
-          </Button>
+          />
         </>
       }
     >
@@ -167,18 +164,16 @@ export function CouncilCompareDialog({
           </span>
           <DialogCancel />
           <Button
+            label={WORDS.differentPeople}
             pending={compare.different.pending}
             onClick={compare.different.run}
-          >
-            {WORDS.differentPeople}
-          </Button>
+          />
           <Button
+            label={WORDS.merge}
             variant="main"
             pending={compare.merge.pending}
             onClick={compare.merge.run}
-          >
-            {WORDS.merge}
-          </Button>
+          />
         </>
       }
     >

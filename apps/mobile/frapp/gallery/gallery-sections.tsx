@@ -41,7 +41,10 @@ import {
 } from "@repo/ui/phone/task-card";
 import { Ticket } from "@repo/ui/phone/ticket";
 import { Wall, WallDay, WallWeek } from "@repo/ui/phone/wall";
+import { OnHouseProvider } from "@repo/ui/phone/stands-on";
+import { buttonStates } from "@repo/ui/states/button";
 import { chipStates } from "@repo/ui/states/chip";
+import { iconButtonStates } from "@repo/ui/states/icon-button";
 import { classCardStates } from "@repo/ui/states/class-card";
 import { codeCardStates } from "@repo/ui/states/code-card";
 import { codeStageStates } from "@repo/ui/states/code-stage";
@@ -79,7 +82,8 @@ import { wallDayStates } from "@repo/ui/states/wall";
 import { AnswerPills } from "../ui/answer-pills";
 import { BulletBox } from "../ui/bullet-box";
 import { AtInset } from "../ui/edge";
-import { Button, IconButton } from "../ui/button";
+import { Button } from "@repo/ui/phone/button";
+import { IconButton } from "@repo/ui/phone/icon-button";
 import { Chip } from "@repo/ui/phone/chip";
 import { DateField, TimeField } from "../ui/date-field";
 import { Dialog } from "../ui/dialog";
@@ -88,7 +92,7 @@ import { Field, SearchField, TextArea, TextField } from "../ui/field";
 import { NumberField } from "../ui/number-field";
 import { FilterButton } from "../ui/filter-button";
 import type { PageFilter } from "../ui/filter-sheet";
-import { Glass, type GlassMode } from "../ui/glass";
+import { Glass, type GlassMode } from "@repo/ui/phone/glass";
 import { Bar, type BarPlace } from "../ui/bar";
 import { useFloatingBarRoom } from "../ui/bar-foot";
 import { Header } from "../ui/header";
@@ -307,70 +311,12 @@ export function Controls({
       </Section>
 
       <Section title="Buttons">
-        <Note>Large (44), the default: anything that stands on its own</Note>
         <Line>
-          <Button
-            variant="main"
-            label="Take attendance"
-            onPress={() => say("Take attendance")}
-          />
-          <Button label="More time" onPress={() => say("More time")} />
-        </Line>
-        <Line>
-          <Button
-            variant="danger"
-            label="Remove"
-            onPress={() => say("Remove")}
-          />
-          <Button
-            variant="quietDanger"
-            label="Discard"
-            onPress={() => say("Discard")}
-          />
-          <Button
-            variant="quietOn"
-            label="Following"
-            onPress={() => say("Following")}
-          />
-        </Line>
-        <Note>Small (32), only inside a row or a line of chips</Note>
-        <Line>
-          <Button
-            variant="main"
-            size="small"
-            label="Save"
-            onPress={() => say("Save")}
-          />
-          <Button
-            size="small"
-            symbol="edit"
-            label="Edit"
-            onPress={() => say("Edit")}
-          />
-        </Line>
-        <Note>Stage (56), what a page asks, side by side</Note>
-        <Line>
-          <Button
-            size="stage"
-            label="Vote again"
-            onPress={() => say("Vote again")}
-          />
-          <Button
-            variant="accent"
-            size="stage"
-            label="Next person"
-            onPress={() => say("Next person")}
-          />
-        </Line>
-        <Note>Work in flight: dimmed in place</Note>
-        <Line>
-          <Button
-            variant="main"
-            label="Saving"
-            pending
-            onPress={() => undefined}
-          />
-          <Button label="Sending back" pending onPress={() => undefined} />
+          {Object.entries(buttonStates).map(([state, said]) => (
+            <OnHouseProvider key={state} value={said.stands?.onHouse ?? false}>
+              <Button {...said.props} onPress={() => say(said.props.label)} />
+            </OnHouseProvider>
+          ))}
         </Line>
         <Note>Greyed until it can be done: a press says why</Note>
         <Line>
@@ -389,17 +335,22 @@ export function Controls({
 
       <Section title="Icon buttons">
         <Line>
+          {Object.entries(iconButtonStates).map(([state, said]) => (
+            <IconButton
+              key={state}
+              {...said.props}
+              disabled={said.off}
+              onPress={() => say(said.props.label)}
+            />
+          ))}
+        </Line>
+        <Note>On glass, over a drawn sky, and with its menu open</Note>
+        <Line>
           <IconButton
             surface="glass"
             symbol="search"
             label={CONTROL_WORDS.search}
             onPress={() => say("Search")}
-          />
-          <IconButton
-            surface="glass"
-            symbol="notifications"
-            label="Notifications"
-            onPress={() => say("Notifications")}
           />
           <IconButton
             surface="glass"
@@ -409,30 +360,10 @@ export function Controls({
             onPress={() => say("Filter")}
           />
           <IconButton
-            symbol="compose"
-            label="New message"
-            onPress={() => say("New message")}
-          />
-          <IconButton
             symbol="more"
             label="More"
             held
             onPress={() => say("More")}
-          />
-        </Line>
-        <Note>Small (32), inside a row</Note>
-        <Line>
-          <IconButton
-            size="small"
-            symbol="copy"
-            label="Copy link"
-            onPress={() => say("Copy link")}
-          />
-          <IconButton
-            size="small"
-            symbol="close"
-            label="Remove"
-            onPress={() => say("Remove")}
           />
         </Line>
       </Section>

@@ -1,3 +1,4 @@
+import { buttonHeightToken } from "@/tests/button-height";
 import {
   act,
   cleanup,
@@ -277,13 +278,11 @@ describe("the composer's box", () => {
   // its corner: a circle on Soft, never the button's squarer corner.
   it("draws Send and the plus with the corner concentric with the box", () => {
     render(<Harness onSendGif={vi.fn()} />);
-    for (const button of [
-      send(),
+    expect(send()).toHaveClass("fr:rounded-send");
+    expect(send()).not.toHaveClass("fr:rounded-button");
+    expect(
       screen.getByRole("button", { name: COMPOSER_WORDS.add }),
-    ]) {
-      expect(button.className).toContain("fr:rounded-send");
-      expect(button.className).not.toContain("fr:rounded-button");
-    }
+    ).toHaveClass("ui-icon-button-frame--corner-flush");
   });
 });
 
@@ -459,8 +458,8 @@ describe("the composer's plus", () => {
     render(<Harness uploadTo={null} onSendGif={onSendGif} />);
     // #7599: this plus sits flush in the box's end too.
     expect(
-      screen.getByRole("button", { name: COMPOSER_WORDS.sendGif }).className,
-    ).toContain("fr:rounded-send");
+      screen.getByRole("button", { name: COMPOSER_WORDS.sendGif }),
+    ).toHaveClass("ui-icon-button-frame--corner-flush");
     await user.click(
       screen.getByRole("button", { name: COMPOSER_WORDS.sendGif }),
     );
@@ -1097,11 +1096,13 @@ describe("web's composer against the shared composer states", () => {
    * pixels: the new tree sizes only by token, so the class names the value.
    */
   const drawnSize = (node: Element, prefix: "size" | "min-h") => {
-    const token = node.className
-      .toString()
-      .split(/\s+/)
-      .map((name) => new RegExp(`^fr:${prefix}-([a-z-]+)$`).exec(name)?.[1])
-      .find(Boolean);
+    const token =
+      buttonHeightToken(node) ??
+      node.className
+        .toString()
+        .split(/\s+/)
+        .map((name) => new RegExp(`^fr:${prefix}-([a-z-]+)$`).exec(name)?.[1])
+        .find(Boolean);
     const key = token?.replace(/-([a-z])/g, (_, letter: string) =>
       letter.toUpperCase(),
     );

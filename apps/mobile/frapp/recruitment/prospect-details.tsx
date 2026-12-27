@@ -23,7 +23,8 @@ import {
 import { RUSH_RATING_MAX } from "@repo/validation";
 import { color, size, space, text } from "@repo/theme/phone";
 import { Fact } from "@repo/ui/phone/fact";
-import { Button, IconButton } from "../ui/button";
+import { Button } from "@repo/ui/phone/button";
+import { IconButton } from "@repo/ui/phone/icon-button";
 import { Chip } from "@repo/ui/phone/chip";
 import { Face } from "../ui/face";
 import { FactRow } from "../ui/fact-row";
@@ -228,7 +229,7 @@ function Tags({
             size="small"
             symbol="plus"
             label={WORDS.addTag}
-            accessibilityLabel={`${WORDS.addTag} a tag to ${candidate.display_name}`}
+            says={`${WORDS.addTag} a tag to ${candidate.display_name}`}
             onPress={() => setAdding(true)}
           />
         ) : null}

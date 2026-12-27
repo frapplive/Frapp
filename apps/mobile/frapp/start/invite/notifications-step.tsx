@@ -5,7 +5,7 @@ import { START_WORDS } from "@repo/validation";
 import type { usePushPrimer } from "@/lib/notifications/use-push-primer";
 import { timing } from "@repo/theme/phone";
 import { useAndroidBack } from "@repo/ui/phone/android-back";
-import { Button } from "../../ui/button";
+import { Button } from "@repo/ui/phone/button";
 import { useFailureToast } from "../../ui/failure-toast";
 import { AppAhead } from "../app-ahead";
 import { useLeaving } from "../leaving";

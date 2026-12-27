@@ -33,7 +33,6 @@ import { pollFormComposerCard } from "@repo/hooks/composer-form-cards";
 import type { PostFindTime } from "@repo/hooks/use-find-time-form";
 import type { TaskFormChat } from "@repo/hooks/use-task-form";
 import { NewEventPane, type EventFormChat } from "../events/event-form";
-import { Symbol } from "@repo/ui/web/symbol";
 import { FindTimePane } from "./find-time-pane";
 import { NewTaskPane } from "../tasks/task-form";
 import { TextField } from "../ui/field";
@@ -43,7 +42,7 @@ import {
   PropertyRow,
   useFocusFirst,
 } from "../ui/form-pane";
-import { IconButton } from "../ui/icon-button";
+import { IconButton } from "@repo/ui/web/icon-button";
 import { Picker } from "../ui/picker";
 import { LinkButton } from "../ui/section-header";
 import { Switch } from "@repo/ui/web/switch";
@@ -287,15 +286,14 @@ function PollForm({
               />
               {canRemovePollOption(draft) ? (
                 <IconButton
+                  symbol="close"
                   track="create-pane: remove option"
                   size="small"
                   label={CREATE_CARD_WORDS.removeOption(index + 1)}
                   onClick={() =>
                     kept.update(removePollOption(draft, option.key))
                   }
-                >
-                  <Symbol name="close" />
-                </IconButton>
+                />
               ) : null}
             </li>
           ))}

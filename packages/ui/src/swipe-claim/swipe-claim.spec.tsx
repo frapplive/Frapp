@@ -1,9 +1,6 @@
+import { timing } from "@repo/theme/phone";
 import { describe, expect, it, vi } from "vitest";
-import {
-  createSwipeClaim,
-  guardedBySwipe,
-  SWIPE_CLAIM_MAX_MS,
-} from "./swipe-claim";
+import { createSwipeClaim, guardedBySwipe } from "./swipe-claim.phone";
 
 describe("a swipe's claim on its touch", () => {
   it("lets a plain tap through: the pan never activated", () => {
@@ -24,7 +21,7 @@ describe("a swipe's claim on its touch", () => {
     expect(claim.isClaimed()).toBe(true);
     claim.release();
     // The row's release can reach the JS thread late, after Messages mounts.
-    now += SWIPE_CLAIM_MAX_MS - 1;
+    now += timing.swipeKept - 1;
     expect(claim.isClaimed()).toBe(true);
     claim.begin();
     expect(claim.isClaimed()).toBe(false);
@@ -35,7 +32,7 @@ describe("a swipe's claim on its touch", () => {
     const claim = createSwipeClaim(() => now);
     claim.claim();
     claim.release();
-    now += SWIPE_CLAIM_MAX_MS;
+    now += timing.swipeKept;
     expect(claim.isClaimed()).toBe(false);
     // The next touch's finalize leaves nothing behind.
     claim.release();

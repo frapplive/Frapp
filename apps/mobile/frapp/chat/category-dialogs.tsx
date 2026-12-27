@@ -4,7 +4,7 @@ import {
 } from "@repo/hooks";
 import { useCategoryRename } from "@repo/hooks/chapter-channels-model";
 import { CONTROL_WORDS } from "@repo/validation";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/phone/button";
 import { Dialog } from "../ui/dialog";
 import { Field, TextField } from "../ui/field";
 

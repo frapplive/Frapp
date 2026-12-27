@@ -13,7 +13,7 @@ import { CodeCard } from "@repo/ui/phone/code-card";
 import { webAppOrigin } from "@/lib/onboarding/chapter-wizard/invite-link";
 import { safeFileStem, shareRemoteFile } from "@/lib/share-remote-file";
 import type { BarMain } from "../ui/bar-main";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/phone/button";
 import { CopyButton } from "../ui/copy-button";
 import { pressTag } from "@repo/ui/phone/press-name";
 import { shareLink } from "../ui/share-link";

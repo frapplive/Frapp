@@ -51,8 +51,15 @@ vi.mock("expo-router/react-navigation", () => ({
   NavigationContext: createContext(undefined),
 }));
 
-// What a dialog leaves behind it, out of focus.
-vi.mock("expo-blur", () => ({ BlurView: "BlurView" }));
+// What a dialog leaves behind it, out of focus, and what glass is over.
+vi.mock("expo-blur", () => ({
+  BlurTargetView: "BlurTargetView",
+  BlurView: "BlurView",
+}));
+vi.mock("expo-glass-effect", () => ({
+  GlassView: "GlassView",
+  isLiquidGlassAvailable: () => false,
+}));
 
 // A picture is an element of its name, as on the phone's own suite.
 vi.mock("expo-image", () => ({ Image: "ExpoImage" }));

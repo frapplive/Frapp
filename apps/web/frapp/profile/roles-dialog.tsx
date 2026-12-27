@@ -1,7 +1,7 @@
 "use client";
 
 import { OWN_PROFILE_WORDS as WORDS } from "@repo/hooks/own-profile";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/web/button";
 import { Dialog } from "../ui/dialog";
 import { Group, Row } from "../ui/row";
 import { Symbol } from "@repo/ui/web/symbol";
@@ -30,9 +30,11 @@ export function RolesDialog({
       onOpenChange={onOpenChange}
       title={WORDS.roles}
       actions={
-        <Button size="small" onClick={() => onOpenChange(false)}>
-          {WORDS.done}
-        </Button>
+        <Button
+          label={WORDS.done}
+          size="small"
+          onClick={() => onOpenChange(false)}
+        />
       }
     >
       <Group aria-label={WORDS.roles}>

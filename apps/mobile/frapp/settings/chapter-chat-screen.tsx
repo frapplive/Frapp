@@ -58,7 +58,7 @@ import {
 import { ChannelsView } from "./chapter-channels";
 import { useShellNav } from "../shell/use-shell-nav";
 import { color, radius, space, text } from "@repo/theme/phone";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/phone/button";
 import { AtInset } from "../ui/edge";
 import { EmptyPlace } from "../ui/empty-place";
 import { Header } from "../ui/header";
@@ -384,7 +384,7 @@ function ReportItem({
                   key={action}
                   variant={action === "remove" ? "quietDanger" : undefined}
                   label={label}
-                  accessibilityLabel={accessibilityLabel}
+                  says={accessibilityLabel}
                   pending={busy === action}
                   unmet={held}
                   onPress={() =>
@@ -621,10 +621,7 @@ function ReportAttachments({
           <Button
             track="chapter-chat-screen: show"
             label={words.show}
-            accessibilityLabel={chatReportActionLabel.showAttachments(
-              subject,
-              reason,
-            )}
+            says={chatReportActionLabel.showAttachments(subject, reason)}
             onPress={() => setShown(true)}
           />
         </View>

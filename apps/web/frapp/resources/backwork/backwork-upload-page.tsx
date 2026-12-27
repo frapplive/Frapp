@@ -43,7 +43,7 @@ import { usePaidWriteHold } from "../../chat/chapter-modules";
 import { shellPage } from "../../shell/pages";
 import { useShellAccess } from "../../shell/use-shell-access";
 import { useWindowForm } from "../../shell/use-window-form";
-import { Button } from "../../ui/button";
+import { Button } from "@repo/ui/web/button";
 import { Checkbox } from "../../ui/checkbox";
 import { Face } from "../../ui/face";
 import { TextField } from "../../ui/field";
@@ -278,16 +278,17 @@ function UploadWorkspace({
         back={{ to: W.back, onBack }}
         action={
           <Button
+            label={
+              selected.length > 0
+                ? W.publishSelected(targets.length)
+                : W.publish(targets.length)
+            }
             track="backwork-upload-page: publish selected"
             variant="main"
             pending={review.publishing}
             unmet={hold ?? publishUnmet(review.drafts.length, targets.length)}
             onClick={() => void review.publishIds(targets)}
-          >
-            {selected.length > 0
-              ? W.publishSelected(targets.length)
-              : W.publish(targets.length)}
-          </Button>
+          />
         }
       />
       <PaneBody>
@@ -307,15 +308,16 @@ function UploadWorkspace({
             </p>
             <div className="fr:flex fr:gap-2">
               <Button
+                label={W.chooseFiles}
                 variant="main"
                 unmet={hold}
                 onClick={() => pickFiles.current?.click()}
-              >
-                {W.chooseFiles}
-              </Button>
-              <Button unmet={hold} onClick={() => pickFolder.current?.click()}>
-                {W.addFolder}
-              </Button>
+              />
+              <Button
+                label={W.addFolder}
+                unmet={hold}
+                onClick={() => pickFolder.current?.click()}
+              />
             </div>
           </div>
         ) : (
@@ -685,9 +687,11 @@ function InHand({ ws, hold }: { ws: Workspace; hold: string | null }) {
           </EmptyLine>
         )}
         <div>
-          <Button size="small" onClick={() => ws.setSavingRest(false)}>
-            {W.stop}
-          </Button>
+          <Button
+            label={W.stop}
+            size="small"
+            onClick={() => ws.setSavingRest(false)}
+          />
         </div>
       </section>
     );
@@ -858,20 +862,18 @@ function DocumentPane({
         </p>
         <div className="fr:flex fr:justify-end fr:gap-2">
           <Button
+            label={W.skip}
             type="button"
             size="small"
             onClick={() => ws.queue.remove(current.id)}
-          >
-            {W.skip}
-          </Button>
+          />
           <Button
+            label={W.saveAndNext}
             type="submit"
             size="small"
             variant="main"
             unmet={hold ?? (canSave ? null : W.searching)}
-          >
-            {W.saveAndNext}
-          </Button>
+          />
         </div>
         {!ws.savingRest ? (
           <div className="fr:flex fr:flex-col fr:items-end fr:gap-1 fr:text-right">
@@ -950,13 +952,12 @@ function DraftPane({
       {draft.draft_fields?.pages_unchecked ? (
         <div>
           <Button
+            label={W.checkPages}
+            symbol="scan"
             size="small"
             unmet={hold ?? (review.busy ? W.saving : null)}
             onClick={() => review.setCheckingId(draft.id)}
-          >
-            <Symbol name="scan" size="small" />
-            {W.checkPages}
-          </Button>
+          />
         </div>
       ) : null}
       <DraftFieldsForm
@@ -1040,13 +1041,12 @@ function SelectedPane({
         </div>
         <div className="fr:flex fr:justify-end">
           <Button
+            label={W.apply}
             type="submit"
             size="small"
             pending={review.busy}
             unmet={hold ?? (patch ? null : W.blankClears)}
-          >
-            {W.apply}
-          </Button>
+          />
         </div>
       </form>
     </SidePane>
@@ -1091,18 +1091,20 @@ function CheckPagesSection({
         >
           {W.checkAdded(check.added, draft.is_redacted)}
         </p>
-        <Button size="small" disabled={saving} onClick={onDone}>
-          {W.cancel}
-        </Button>
         <Button
+          label={W.cancel}
+          size="small"
+          disabled={saving}
+          onClick={onDone}
+        />
+        <Button
+          label={check.added === 0 ? W.looksRight : W.saveBoxes}
           size="small"
           variant="main"
           pending={saving}
           unmet={check.doc ? null : W.loadingPdf}
           onClick={() => void check.looksRight()}
-        >
-          {check.added === 0 ? W.looksRight : W.saveBoxes}
-        </Button>
+        />
       </div>
     </section>
   );

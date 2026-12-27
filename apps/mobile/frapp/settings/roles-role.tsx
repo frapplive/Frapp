@@ -25,7 +25,7 @@ import { ROLE_INCLUSION_COPY, ROLE_PREVIEW_WORDS } from "@repo/validation";
 import { rolePreviewStore } from "@/lib/role-preview-store";
 import { HOME_PATH, settingsPageRoute } from "../shell/places";
 import { color, size } from "@repo/theme/phone";
-import { IconButton } from "../ui/button";
+import { IconButton } from "@repo/ui/phone/icon-button";
 import { Header } from "../ui/header";
 import { LockedValue, ViewOnly } from "@repo/ui/phone/locked";
 import { LockMark } from "@repo/ui/phone/word-mark";

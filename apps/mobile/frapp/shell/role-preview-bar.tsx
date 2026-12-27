@@ -3,7 +3,7 @@ import { useRouter } from "expo-router";
 import { ROLE_PREVIEW_WORDS } from "@repo/validation";
 import { rolePreviewStore, useRolePreview } from "@/lib/role-preview-store";
 import { color, radius, size, space, text } from "@repo/theme/phone";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/phone/button";
 import { Symbol } from "@repo/ui/phone/symbol";
 
 /**

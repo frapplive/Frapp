@@ -27,7 +27,7 @@ import { BulletBox } from "../ui/bullet-box";
 import { DateField } from "../ui/date-field";
 import { Field, TextArea, TextField } from "../ui/field";
 import { growField } from "../ui/grow-field";
-import { IconButton } from "../ui/icon-button";
+import { IconButton } from "@repo/ui/web/icon-button";
 import { MoreMenu } from "../ui/menu";
 import { PaperField } from "../ui/paper-field";
 import { PickerPill } from "../ui/picker";
@@ -182,15 +182,17 @@ export function MinutesWriting({
                           />
                         )}
                         remove={(cross) => (
-                          <IconButton
-                            track="minutes: remove tabled"
-                            size="small"
-                            label={C.removeTabled(index + 1)}
-                            className={CROSS_CLASS}
-                            onClick={() => change("tabled", index, null)}
-                          >
-                            {cross}
-                          </IconButton>
+                          <div className="fr:-mr-1.5">
+                            <IconButton
+                              track="minutes: remove tabled"
+                              size="small"
+                              label={C.removeTabled(index + 1)}
+
+                              onClick={() => change("tabled", index, null)}
+                            >
+                              {cross}
+                            </IconButton>
+                          </div>
                         )}
                       />
                     ))}
@@ -249,7 +251,6 @@ export function MinutesWriting({
 }
 
 /** Its glyph, not its button, meets the column's edge. */
-const CROSS_CLASS = "fr:-mr-1.5";
 
 /** A decision: its words, its count as a pill that opens it, and ×. */
 function WrittenDecision({
@@ -294,15 +295,17 @@ function WrittenDecision({
             )
       }
       remove={(cross) => (
-        <IconButton
-          track="minutes: remove decision"
-          size="small"
-          label={C.removeDecision(n)}
-          className={CROSS_CLASS}
-          onClick={() => onChange(null)}
-        >
-          {cross}
-        </IconButton>
+        <div className="fr:-mr-1.5">
+          <IconButton
+            track="minutes: remove decision"
+            size="small"
+            label={C.removeDecision(n)}
+
+            onClick={() => onChange(null)}
+          >
+            {cross}
+          </IconButton>
+        </div>
       )}
     >
       <VotePicker

@@ -25,10 +25,9 @@ import {
   PropertyRow,
   useFocusFirst,
 } from "../ui/form-pane";
-import { IconButton } from "../ui/icon-button";
+import { IconButton } from "@repo/ui/web/icon-button";
 import { Picker } from "../ui/picker";
 import { LinkButton } from "../ui/section-header";
-import { Symbol } from "@repo/ui/web/symbol";
 import { TimeField } from "../ui/time-field";
 import { toast } from "../ui/toast";
 import { useUnsavedGuard } from "../ui/unsaved-guard";
@@ -162,13 +161,12 @@ export function FindTimePane({
                   />
                   {removeTime ? (
                     <IconButton
+                      symbol="close"
                       track="find-time-pane: remove time"
                       size="small"
                       label={FIND_TIME_FORM_WORDS.removeTime(index + 1)}
                       onClick={() => removeTime(row.key)}
-                    >
-                      <Symbol name="close" />
-                    </IconButton>
+                    />
                   ) : null}
                 </span>
               </span>

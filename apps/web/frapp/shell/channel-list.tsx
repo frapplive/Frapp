@@ -61,7 +61,7 @@ import { useKeepHomeHeights } from "@/lib/shell-cache/use-kept-copy";
 import { cn } from "../ui/cn";
 import { EmojiText } from "@repo/ui/web/emoji";
 import { FOCUS_CLASS, FOCUS_INSIDE_CLASS } from "@repo/ui/web/focus";
-import { IconButton } from "../ui/icon-button";
+import { IconButton } from "@repo/ui/web/icon-button";
 import { ContextMenu, Menu, type MenuEntry } from "../ui/menu";
 import { scrollWithin } from "../ui/scroll-within";
 import { LinkButton } from "../ui/section-header";
@@ -322,24 +322,22 @@ export function ChannelList({
       <span aria-hidden="true" className="fr:h-px fr:flex-1 fr:bg-line" />
       {canCreate ? (
         <IconButton
+          symbol="plus"
           size="small"
           label={CHAPTER_CHANNELS_WORDS.newChannel}
           onClick={menus.newChannel}
-        >
-          <Symbol name="plus" />
-        </IconButton>
+        />
       ) : null}
       <Menu
         label={FILTER_CHANNELS_LABEL}
         entries={listMenu}
         trigger={
           <IconButton
+            symbol="filter"
             size="small"
             label={filtersOn ? FILTER_CHANNELS_ON_LABEL : FILTER_CHANNELS_LABEL}
             tone={filtersOn ? "on" : "plain"}
-          >
-            <Symbol name="filter" />
-          </IconButton>
+          />
         }
       />
     </div>

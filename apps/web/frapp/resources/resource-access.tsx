@@ -33,7 +33,7 @@ import {
   selectChannelAccessOptions,
   type ChannelAccessOption,
 } from "@repo/hooks/channel-access";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/web/button";
 import { Checkbox } from "../ui/checkbox";
 import { useFailureToast } from "../ui/failure-toast";
 import { Pane, PaneBody } from "../ui/pane";
@@ -226,13 +226,12 @@ function FolderAccessForm({
       onBack={onBack}
       action={
         <Button
+          label={RESOURCES_WORDS.save}
           variant="main"
           size="small"
           pending={form.pending}
           onClick={form.submit}
-        >
-          {RESOURCES_WORDS.save}
-        </Button>
+        />
       }
     >
       <Group>
@@ -358,14 +357,13 @@ function FileAccessForm({
       onBack={onBack}
       action={
         <Button
+          label={RESOURCES_WORDS.save}
           variant="main"
           size="small"
           pending={form.pending}
           unmet={form.unmet}
           onClick={form.submit}
-        >
-          {RESOURCES_WORDS.save}
-        </Button>
+        />
       }
     >
       <RadioGroup

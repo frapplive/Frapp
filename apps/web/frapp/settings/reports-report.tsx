@@ -19,7 +19,7 @@ import {
   type ReportKindKey,
 } from "@repo/validation";
 import { useNetwork } from "@/lib/providers/network-provider";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/web/button";
 import { Chip } from "@repo/ui/web/chip";
 import { DateField } from "../ui/date-field";
 import { Menu, type MenuEntry } from "../ui/menu";
@@ -72,13 +72,12 @@ export function ReportView({
       </div>
       <div>
         <Button
+          label={WORDS.generate}
           variant="main"
           unmet={reportGenerateUnmet(report, hold)}
           pending={report.generating}
           onClick={() => void report.run()}
-        >
-          {WORDS.generate}
-        </Button>
+        />
       </div>
       <Preview report={report} hold={hold} />
     </section>
@@ -95,9 +94,7 @@ function Filters({ report }: { report: ReportRun }) {
       className={row.indented ? "fr:pl-10" : undefined}
       trailing={
         row.kind === "retry" ? (
-          <Button size="small" onClick={row.retry}>
-            {WORDS.retry}
-          </Button>
+          <Button label={WORDS.retry} size="small" onClick={row.retry} />
         ) : row.kind === "date" ? (
           <DateField size="chip" {...row.field} />
         ) : (
@@ -206,7 +203,7 @@ function Preview({ report, hold }: { report: ReportRun; hold: string | null }) {
           <Menu
             label={WORDS.export}
             entries={entries}
-            trigger={<Button size="small">{WORDS.export}</Button>}
+            trigger={<Button label={WORDS.export} size="small" />}
           />
         }
       />

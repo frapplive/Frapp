@@ -13,7 +13,7 @@ vi.mock("@repo/hooks", () => ({ useChapterAccent: () => null }));
 
 import { motion, size, space } from "@repo/theme/phone";
 import { useFade } from "@/frapp/ui/bar-move";
-import { Button } from "@/frapp/ui/button";
+import { Button } from "@repo/ui/phone/button";
 import { Dialog } from "@/frapp/ui/dialog";
 import { FrappUi } from "@/frapp/ui/provider";
 import { Sheet, SheetSearch } from "@/frapp/ui/sheet";

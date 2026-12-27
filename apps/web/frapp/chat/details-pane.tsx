@@ -39,7 +39,7 @@ import {
 import { useNetwork } from "@/lib/providers/network-provider";
 import { SavedField } from "../settings/saved-field";
 import { AboutMark, StatusSymbol } from "@repo/ui/web/word-mark";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/web/button";
 import { EmojiText } from "@repo/ui/web/emoji";
 import { Face } from "../ui/face";
 import { cn } from "../ui/cn";
@@ -599,13 +599,12 @@ function BackgroundRow({ channelId }: { channelId: string }) {
       {picker.value === "photo" ? (
         <SettingRow title={CHAPTER_PROFILE_WORDS.photo}>
           <Button
+            label={CHAPTER_PROFILE_WORDS.replacePhoto}
             size="small"
             pending={set.isPending}
             disabled={isOffline}
             onClick={replacePhoto}
-          >
-            {CHAPTER_PROFILE_WORDS.replacePhoto}
-          </Button>
+          />
         </SettingRow>
       ) : null}
     </>

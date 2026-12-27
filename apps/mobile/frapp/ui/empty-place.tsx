@@ -8,7 +8,7 @@ import { useTakeMainAction } from "@repo/hooks/main-action";
 import type { ReactNode } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { color, size, space, text } from "@repo/theme/phone";
-import { Button } from "./button";
+import { Button } from "@repo/ui/phone/button";
 import { EmptyArt } from "./empty-art";
 import { pressTag } from "@repo/ui/phone/press-name";
 

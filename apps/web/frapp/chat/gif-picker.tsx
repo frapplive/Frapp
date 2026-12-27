@@ -20,7 +20,7 @@ import {
 import { failureLine } from "@repo/hooks/error-copy";
 import { size, space } from "@repo/theme/tokens";
 import { GIF_PICKER_WORDS } from "@repo/validation";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/web/button";
 import { cn } from "../ui/cn";
 import { SearchField } from "../ui/field";
 import { FOCUS_CLASS } from "@repo/ui/web/focus";
@@ -267,9 +267,12 @@ function GifScroller({
       {children}
       {moreFailed && onMore ? (
         <div className="fr:flex fr:justify-center fr:pt-2">
-          <Button variant="quiet" size="small" onClick={onMore}>
-            {GIF_PICKER_WORDS.moreFailed}
-          </Button>
+          <Button
+            label={GIF_PICKER_WORDS.moreFailed}
+            variant="quiet"
+            size="small"
+            onClick={onMore}
+          />
         </div>
       ) : null}
       <div ref={foot} aria-hidden="true" className="fr:h-px" />

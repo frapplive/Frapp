@@ -13,7 +13,7 @@ import { RecordAsk, StatusRow } from "../minutes/recorder-parts";
 import { eventPath, minutesPath } from "../shell/places";
 import { AudioRow } from "../ui/audio-row";
 import type { BarAsks } from "../ui/bar-asks";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/phone/button";
 import { LinkButton } from "../ui/section-header";
 import { useUi } from "@repo/ui/phone/around";
 import {

@@ -31,7 +31,7 @@ import { useNetwork } from "@/lib/providers/network-provider";
 import { useChapterStore } from "@/lib/stores/chapter-store";
 import { useRolePreviewStore } from "@/lib/stores/role-preview-store";
 import { CHAT_PATH } from "../shell/pages";
-import { IconButton } from "../ui/icon-button";
+import { IconButton } from "@repo/ui/web/icon-button";
 import { Picker, type PickerOption } from "../ui/picker";
 import { LockedValue, ViewOnly } from "@repo/ui/web/locked";
 import { LockMark } from "@repo/ui/web/word-mark";
@@ -290,14 +290,13 @@ function RoleChannels({
                   <LockMark why={ROLE_CHANNELS_WORDS.onlyOne} />
                 ) : (
                   <IconButton
+                    symbol="close"
                     size="small"
                     label={ROLE_CHANNELS_WORDS.remove(row.name, role.name)}
                     word={CONTROL_WORDS.remove}
                     disabled={!writable || pending.has(row.id)}
                     onClick={() => void channels.remove(row.id)}
-                  >
-                    <Symbol name="close" />
-                  </IconButton>
+                  />
                 )
               }
             />

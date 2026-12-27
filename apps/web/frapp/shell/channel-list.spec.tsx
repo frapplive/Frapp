@@ -869,7 +869,7 @@ describe("the channel list", () => {
     render(<ChannelList openChannelId={null} onOpen={vi.fn()} />);
     expect(
       screen.getByRole("button", { name: FILTER_CHANNELS_ON_LABEL }),
-    ).toHaveClass("fr:text-accent-text");
+    ).toHaveClass("ui-icon-button-frame--ink-on");
   });
 
   it("says so when a fold or a filter didn't save", () => {

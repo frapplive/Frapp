@@ -6,7 +6,7 @@ import { failureLine } from "@repo/hooks/error-copy";
 import { OWN_PROFILE_WORDS as WORDS } from "@repo/hooks/own-profile";
 import { MORE_CARD_WORDS } from "@repo/validation";
 import { RoleToggleList } from "../directory/member-roles";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/web/button";
 import { Dialog } from "../ui/dialog";
 import { errorToast } from "../ui/toast";
 
@@ -31,9 +31,11 @@ export function PickRolesDialog({
       onOpenChange={onOpenChange}
       title={WORDS.pickRoles}
       actions={
-        <Button size="small" onClick={() => onOpenChange(false)}>
-          {WORDS.done}
-        </Button>
+        <Button
+          label={WORDS.done}
+          size="small"
+          onClick={() => onOpenChange(false)}
+        />
       }
     >
       {open ? <PickRolesList /> : null}

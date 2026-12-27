@@ -32,7 +32,7 @@ import {
 import { settingsPageRoute } from "../shell/places";
 import { useShellNav } from "../shell/use-shell-nav";
 import { color, space } from "@repo/theme/phone";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/phone/button";
 import { EmptyPlace } from "../ui/empty-place";
 import { Header } from "../ui/header";
 import { PickerRow } from "../ui/picker-row";
@@ -233,7 +233,7 @@ export function BlockedMembersScreen() {
                   <Button
                     size="small"
                     label={CHAT_PAGE_WORDS.unblock}
-                    accessibilityLabel={`${CHAT_PAGE_WORDS.unblock} ${person.name}`}
+                    says={`${CHAT_PAGE_WORDS.unblock} ${person.name}`}
                     onPress={() => setAsking(person)}
                   />
                 }

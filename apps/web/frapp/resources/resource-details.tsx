@@ -7,7 +7,7 @@ import {
   type ResourceDocumentRow,
   type ResourcesIndex,
 } from "@repo/hooks";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/web/button";
 import { Dialog } from "../ui/dialog";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonLine } from "../ui/states";
 import { FileFacts } from "./file-facts";
@@ -101,9 +101,7 @@ function DetailsDialog({
       onOpenChange={(next) => (next ? undefined : onClose())}
       title={title}
       actions={
-        <Button size="small" onClick={onClose}>
-          {RESOURCES_WORDS.close}
-        </Button>
+        <Button label={RESOURCES_WORDS.close} size="small" onClick={onClose} />
       }
     >
       {children}

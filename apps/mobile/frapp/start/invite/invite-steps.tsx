@@ -3,7 +3,7 @@ import { StyleSheet, Text, View } from "react-native";
 import type { InviteCardWords, InviteFlow } from "@repo/hooks/use-invite-flow";
 import { START_WORDS } from "@repo/validation";
 import { color, size, space, text, useNarrowPhone } from "@repo/theme/phone";
-import { Button } from "../../ui/button";
+import { Button } from "@repo/ui/phone/button";
 import { Face } from "../../ui/face";
 import { LinkField } from "../find/asks";
 import { Stage } from "../stage";

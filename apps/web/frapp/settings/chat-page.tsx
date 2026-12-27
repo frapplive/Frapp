@@ -33,7 +33,7 @@ import {
 import { setChatDensity, useChatDensity } from "@/lib/chat/chat-density";
 import { useNetwork } from "@/lib/providers/network-provider";
 import { AskFirst } from "../chat/moderation-dialogs";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/web/button";
 import { EmptyPlace } from "../ui/empty-place";
 import { Picker } from "../ui/picker";
 import { Group, Row } from "../ui/row";
@@ -262,12 +262,11 @@ function BlockedMembers({ onBack }: { onBack: () => void }) {
               meta={person.from === "suggestions" ? person.when : undefined}
               trailing={
                 <Button
+                  label={CHAT_PAGE_WORDS.unblock}
                   size="small"
                   disabled={asking !== null}
                   onClick={() => setAsking(person)}
-                >
-                  {CHAT_PAGE_WORDS.unblock}
-                </Button>
+                />
               }
             />
           ))}

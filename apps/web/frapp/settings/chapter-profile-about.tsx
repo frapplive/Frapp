@@ -22,7 +22,7 @@ import {
 import type { ArchetypeKey } from "@repo/org-archetypes";
 import { CONTROL_WORDS } from "@repo/validation";
 import { useNetwork } from "@/lib/providers/network-provider";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/web/button";
 import { Dialog } from "../ui/dialog";
 import { SectionHeader } from "../ui/section-header";
 import { tellAs } from "../ui/toast";
@@ -163,12 +163,16 @@ export function TypeView({ settings }: { settings: ChapterProfileSettings }) {
           line={CHAPTER_TAB_COPY.typeConfirmBody(next)}
           actions={
             <>
-              <Button variant="quiet" onClick={typeSwitch.close}>
-                {CONTROL_WORDS.cancel}
-              </Button>
-              <Button variant="main" onClick={typeSwitch.confirm}>
-                {CHAPTER_TAB_COPY.typeConfirmAction}
-              </Button>
+              <Button
+                label={CONTROL_WORDS.cancel}
+                variant="quiet"
+                onClick={typeSwitch.close}
+              />
+              <Button
+                label={CHAPTER_TAB_COPY.typeConfirmAction}
+                variant="main"
+                onClick={typeSwitch.confirm}
+              />
             </>
           }
         />

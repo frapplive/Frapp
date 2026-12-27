@@ -21,11 +21,11 @@ import {
   Search,
   type SearchUse,
 } from "./bar-middle";
-import { BAR_EDGE, swapIn, useFade, useMove } from "./bar-move";
-import { BAR_WORD_MAX_SCALE } from "./bar-words";
-import { Glass } from "./glass";
+import { swapIn, useFade, useMove } from "./bar-move";
+import { Glass } from "@repo/ui/phone/glass";
 import { useScreenTaken } from "@repo/ui/phone/layer";
 import { pressTag } from "@repo/ui/phone/press-name";
+import { BAR_EDGE, BAR_WORD_MAX_SCALE } from "@repo/ui/phone/stands-on";
 import { Symbol, type SymbolName } from "@repo/ui/phone/symbol";
 import { UnreadCount } from "./unread-marks";
 import { PHONE_WORDS } from "./words";

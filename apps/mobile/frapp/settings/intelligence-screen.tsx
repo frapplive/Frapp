@@ -25,7 +25,7 @@ import { useMeetGate } from "../ask/meet-sheet";
 import { settingsPageRoute } from "../shell/places";
 import { useShellNav } from "../shell/use-shell-nav";
 import { color, font, space } from "@repo/theme/phone";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/phone/button";
 import { Dialog } from "../ui/dialog";
 import { Header } from "../ui/header";
 import { Group, Row, GroupNote } from "../ui/row";

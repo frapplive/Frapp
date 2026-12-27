@@ -22,7 +22,7 @@ import { settingsPageRoute } from "../shell/places";
 import { useShellNav } from "../shell/use-shell-nav";
 import { UNCOLORED } from "@repo/theme/paper";
 import { color, space } from "@repo/theme/phone";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/phone/button";
 import { DateField } from "../ui/date-field";
 import { Dialog } from "../ui/dialog";
 import { AtInset } from "../ui/edge";

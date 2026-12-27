@@ -4,7 +4,7 @@ import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { CONTROL_WORDS, STATUS_SYMBOLS, STATUS_WORDS } from "@repo/validation";
 import { Gallery } from "../gallery/gallery";
-import { Button } from "./button";
+import { Button } from "@repo/ui/web/button";
 import { Dialog } from "./dialog";
 import { SearchField } from "./field";
 import { ContextMenu, MoreMenu, type MenuEntry } from "./menu";
@@ -126,9 +126,7 @@ describe("every control is reachable and visibly focused", () => {
     const user = userEvent.setup();
     const onClick = vi.fn();
     render(
-      <Button variant="main" unmet="Add a title first" onClick={onClick}>
-        Create event
-      </Button>,
+      <Button label="Create event" variant="main" unmet="Add a title first" onClick={onClick}/>,
     );
     await user.tab();
     const button = screen.getByRole("button", { name: "Create event" });
@@ -143,7 +141,7 @@ describe("every control is reachable and visibly focused", () => {
   it("a pending button takes no second press", async () => {
     const user = userEvent.setup();
     const onClick = vi.fn();
-    render(<Button pending onClick={onClick}>Save</Button>);
+    render(<Button label="Save" pending onClick={onClick}/>);
     await user.click(screen.getByRole("button", { name: "Save" }));
     expect(onClick).not.toHaveBeenCalled();
   });
@@ -405,7 +403,7 @@ describe("menus and dialogs trap focus and give it back", () => {
       const [open, setOpen] = useState(false);
       return (
         <>
-          <Button onClick={() => setOpen(true)}>Delete this message?</Button>
+          <Button label="Delete this message?" onClick={() => setOpen(true)}/>
           <button>Outside</button>
           <Dialog
             open={open}
@@ -413,8 +411,8 @@ describe("menus and dialogs trap focus and give it back", () => {
             title="Delete this message?"
             actions={
               <>
-                <Button onClick={() => setOpen(false)}>Cancel</Button>
-                <Button variant="danger">Delete</Button>
+                <Button label="Cancel" onClick={() => setOpen(false)}/>
+                <Button label="Delete" variant="danger"/>
               </>
             }
           />
@@ -541,7 +539,7 @@ describe("menus and dialogs trap focus and give it back", () => {
     function Filters() {
       const [query, setQuery] = useState("");
       return (
-        <Popover label="Filters" trigger={<Button>Filter</Button>}>
+        <Popover label="Filters" trigger={<Button label="Filter"/>}>
           <SearchField value={query} onChange={setQuery} placeholder="Search roles" />
         </Popover>
       );
@@ -567,7 +565,7 @@ describe("menus and dialogs trap focus and give it back", () => {
     render(
       <>
         <button>Before</button>
-        <Popover label="Filters" trigger={<Button>Filter</Button>}>
+        <Popover label="Filters" trigger={<Button label="Filter"/>}>
           <button>First</button>
           <button>Last</button>
         </Popover>
@@ -593,7 +591,7 @@ describe("menus and dialogs trap focus and give it back", () => {
     render(
       <>
         <button>Before</button>
-        <Popover label="Filters" trigger={<Button>Filter</Button>}>
+        <Popover label="Filters" trigger={<Button label="Filter"/>}>
           <button>First</button>
           <button>Last</button>
           <button hidden>Shown on hover</button>
@@ -618,7 +616,7 @@ describe("menus and dialogs trap focus and give it back", () => {
     function Gifs() {
       const [tab, setTab] = useState<"search" | "starred">("search");
       return (
-        <Popover label="GIFs" trigger={<Button>GIF</Button>}>
+        <Popover label="GIFs" trigger={<Button label="GIF"/>}>
           <Tabs
             label="GIFs"
             value={tab}
@@ -715,7 +713,7 @@ describe("menus and dialogs trap focus and give it back", () => {
           title="Messages"
           filter={
             <FilterButton>
-              <Button size="small">Clear</Button>
+              <Button label="Clear" size="small"/>
               <Picker
                 label="From"
                 placeholder="From"
@@ -948,7 +946,7 @@ describe("the unsaved-changes guard", () => {
     });
     return (
       <>
-        <Button onClick={() => guard.attempt(onLeave)}>Cancel</Button>
+        <Button label="Cancel" onClick={() => guard.attempt(onLeave)}/>
         {guard.dialog}
       </>
     );

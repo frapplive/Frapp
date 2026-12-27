@@ -12,10 +12,9 @@ import {
 import { drawQr } from "@repo/formatting/qr";
 import { ScanCode } from "@repo/ui/web/scan-code";
 import { cn } from "../../ui/cn";
-import { IconButton } from "../../ui/icon-button";
+import { IconButton } from "@repo/ui/web/icon-button";
 import { ErrorCard, Skeleton } from "../../ui/states";
 import { useScreenAwake } from "../../ui/screen-awake";
-import { Symbol } from "@repo/ui/web/symbol";
 import { Window } from "../../ui/window";
 import { MemberMark } from "../recruitment-tables";
 
@@ -167,6 +166,7 @@ function FullScreenButton() {
   }, []);
   return (
     <IconButton
+      symbol={full ? "collapsePane" : "expandPane"}
       label={full ? WORDS.leaveFullScreen : WORDS.fullScreen}
       track="council code: full screen"
       onClick={() => {
@@ -176,8 +176,6 @@ function FullScreenButton() {
           : document.documentElement.requestFullscreen?.();
         asked?.catch(() => undefined);
       }}
-    >
-      {full ? <Symbol name="collapsePane" /> : <Symbol name="expandPane" />}
-    </IconButton>
+    />
   );
 }

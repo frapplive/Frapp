@@ -2,7 +2,7 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { EMPTY_PLACES } from "@repo/validation";
 import { describe, expect, it, vi } from "vitest";
-import { Button } from "./button";
+import { Button } from "@repo/ui/web/button";
 import { EmptyPlace, NothingFound } from "./empty-place";
 import { Pane, PaneBody } from "./pane";
 import { PaneHeader } from "./pane-header";
@@ -61,7 +61,7 @@ describe("EmptyPlace", () => {
 describe("the page's one main button", () => {
   const page = (body: React.ReactNode) => (
     <Pane>
-      <PaneHeader title="Photos" action={<Button>{photos.add}</Button>} />
+      <PaneHeader title="Photos" action={<Button label={photos.add} />} />
       <PaneBody>{body}</PaneBody>
     </Pane>
   );

@@ -33,7 +33,7 @@ import { ReadOnlyRow } from "../shell/read-only-row";
 import { useShellAccess } from "../shell/use-shell-access";
 import { useWindowForm } from "../shell/use-window-form";
 import { ActiveFilterChips, FilterRowsBody } from "../ui/active-filter-chips";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/web/button";
 import { EmptyPlace, NothingFound } from "../ui/empty-place";
 import type { MenuEntry } from "../ui/menu";
 import { Pane, PaneBody } from "../ui/pane";
@@ -460,20 +460,18 @@ export function CouncilRecruitmentPage() {
               <NewButton thing={WORDS.season} onClick={newSeason} />
             ) : ended && canDownload ? (
               <Button
+                label={WORDS.download}
                 variant="main"
-                glyph={<Symbol name="download" />}
+                foldsTo="download"
                 onClick={download}
-              >
-                {WORDS.download}
-              </Button>
+              />
             ) : open ? (
               <Button
+                label={COUNCIL_FORM_WORDS.shareForm}
                 variant="main"
-                glyph={<Symbol name="qrCode" />}
+                foldsTo="qrCode"
                 onClick={openForm}
-              >
-                {COUNCIL_FORM_WORDS.shareForm}
-              </Button>
+              />
             ) : undefined
           }
           more={more.length > 0 ? more : undefined}
@@ -496,12 +494,11 @@ export function CouncilRecruitmentPage() {
               lead={WORDS.cantCheck}
               action={
                 <Button
+                  label={WORDS.retry}
                   size="small"
                   pending={pairsRetrying}
                   onClick={retryPairs}
-                >
-                  {WORDS.retry}
-                </Button>
+                />
               }
             />
           ) : null}
@@ -510,9 +507,11 @@ export function CouncilRecruitmentPage() {
               symbol={<Symbol name="possibleDuplicate" />}
               lead={councilDuplicatesLine(pairs.length)}
               action={
-                <Button size="small" onClick={() => setComparing(true)}>
-                  {WORDS.compare}
-                </Button>
+                <Button
+                  label={WORDS.compare}
+                  size="small"
+                  onClick={() => setComparing(true)}
+                />
               }
             />
           ) : null}

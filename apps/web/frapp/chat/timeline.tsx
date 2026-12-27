@@ -32,7 +32,7 @@ import {
   type NewMessagesRow,
 } from "@repo/hooks";
 import { CHANNEL_VIEW_WORDS, MESSAGE_WORDS } from "@repo/validation";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/web/button";
 import { cn } from "../ui/cn";
 import { FOCUS_CLASS } from "@repo/ui/web/focus";
 import { Symbol } from "@repo/ui/web/symbol";
@@ -547,9 +547,12 @@ export function Timeline({
           {olderError ? (
             <div className="fr:flex fr:items-center fr:justify-center fr:gap-3 fr:py-3 fr:text-meta fr:text-text-muted">
               {CHANNEL_VIEW_WORDS.olderFailed}
-              <Button size="small" variant="quiet" onClick={loadOlder}>
-                {CHANNEL_VIEW_WORDS.tryAgain}
-              </Button>
+              <Button
+                label={CHANNEL_VIEW_WORDS.tryAgain}
+                size="small"
+                variant="quiet"
+                onClick={loadOlder}
+              />
             </div>
           ) : null}
           {heldCount > 0 ? (
@@ -630,14 +633,13 @@ export function Timeline({
               own, and the messages under it showed through its words. */}
           <span className="fr:pointer-events-auto fr:flex fr:rounded-button fr:bg-float fr:shadow-bar">
             <Button
+              label={jumpToLatestLabel(false)}
+              symbol="arrowDown"
               track="timeline: jump to latest label"
               size="small"
               variant="quiet"
               onClick={toLatest}
-            >
-              <Symbol name="arrowDown" size="small" />
-              {jumpToLatestLabel(false)}
-            </Button>
+            />
           </span>
         </div>
       ) : null}

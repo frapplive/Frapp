@@ -7,7 +7,7 @@ import type { RushSignupsCardPayload } from "@repo/validation";
 import { ChatCard } from "@repo/ui/phone/chat-card";
 import { prospectPath } from "../shell/places";
 import { color, size, space } from "@repo/theme/phone";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/phone/button";
 import { Face } from "../ui/face";
 import { CardLine, CardTitle } from "../ui/message-card";
 import { Row } from "../ui/row";
@@ -112,7 +112,7 @@ export function RushSignupsCard({
                         <Button
                           size="small"
                           label={WORDS.claim}
-                          accessibilityLabel={WORDS.claimFor(row.name)}
+                          says={WORDS.claimFor(row.name)}
                           track="rush-signups-card: claim"
                           unmet={hold}
                           pending={loading}

@@ -29,11 +29,11 @@ import {
   ActiveFilterChips,
   FilterRowsBody,
 } from "../../ui/active-filter-chips";
-import { Button } from "../../ui/button";
+import { Button } from "@repo/ui/web/button";
 import { ClassGrid } from "../../ui/class-card";
 import { EmptyPlace, NothingFound } from "../../ui/empty-place";
 import { SearchField } from "../../ui/field";
-import { IconButton } from "../../ui/icon-button";
+import { IconButton } from "@repo/ui/web/icon-button";
 import { Pane, PaneBody } from "../../ui/pane";
 import { FilterButton, PaneHeader } from "../../ui/pane-header";
 import { Group } from "../../ui/row";
@@ -44,7 +44,6 @@ import {
   SkeletonClassCards,
   SkeletonRow,
 } from "../../ui/states";
-import { Symbol } from "@repo/ui/web/symbol";
 import { ResourcesPath } from "../resources-place";
 import { Section } from "../section";
 import { BackworkFailed } from "./backwork-failed";
@@ -111,19 +110,21 @@ export function BackworkPage({
           // paid-write hold, each saying why (`backwork-cleanup.tsx`).
           viewer.admin && !chatOnly ? (
             <IconButton
+              symbol="tool"
               label={WORDS.cleanUp}
               word={WORDS.cleanUpTitle}
               onClick={() => router.push(BACKWORK_CLEANUP_PATH)}
-            >
-              <Symbol name="tool" />
-            </IconButton>
+            />
           ) : undefined
         }
         action={
           upload ? (
-            <Button variant="main" unmet={hold} onClick={upload}>
-              {WORDS.upload}
-            </Button>
+            <Button
+              label={WORDS.upload}
+              variant="main"
+              unmet={hold}
+              onClick={upload}
+            />
           ) : undefined
         }
         onClose={page.closes ? () => router.push(CHAT_PATH) : undefined}

@@ -21,18 +21,18 @@ import {
   moreLabel,
   newThingLabel,
 } from "@repo/validation";
-import { Button, type ButtonProps } from "./button";
+import { Button, type ButtonProps } from "@repo/ui/web/button";
 import { cn } from "./cn";
 import { EmojiText } from "@repo/ui/web/emoji";
 import { SearchField } from "./field";
 import { FOCUS_CLASS, REACH_CLASS } from "@repo/ui/web/focus";
-import { IconButton } from "./icon-button";
+import { IconButton } from "@repo/ui/web/icon-button";
 import { MoreMenu, MoreTray, type MenuEntry } from "./menu";
 import {
   PaneHeaderFoldContext,
   usePaneHeaderNarrow,
   type PaneHeaderFold,
-} from "./narrow";
+} from "@repo/ui/web/pane-fold";
 import { usePaneWidth } from "./pane";
 import { Popover } from "./popover";
 import { LinkButton } from "./section-header";
@@ -477,9 +477,11 @@ export function PaneHeader({
               onLeave={closeSearch}
               className="fr:min-w-0 fr:flex-1"
             />
-            <IconButton label={CONTROL_WORDS.close} onClick={closeSearch}>
-              <Symbol name="close" />
-            </IconButton>
+            <IconButton
+              symbol="close"
+              label={CONTROL_WORDS.close}
+              onClick={closeSearch}
+            />
           </>
         ) : (
           <>
@@ -674,12 +676,11 @@ export function PaneHeader({
             {search ? (
               folded ? (
                 <IconButton
+                  symbol="search"
                   ref={searchSymbol}
                   label={CONTROL_WORDS.search}
                   onClick={() => setSearching(true)}
-                >
-                  <Symbol name="search" />
-                </IconButton>
+                />
               ) : (
                 <SearchField
                   size="base"
@@ -717,12 +718,11 @@ export function PaneHeader({
             )}
             {onClose ? (
               <IconButton
+                symbol="close"
                 label={closeLabel(title)}
                 word={CONTROL_WORDS.close}
                 onClick={onClose}
-              >
-                <Symbol name="close" />
-              </IconButton>
+              />
             ) : null}
           </>
         )}
@@ -737,14 +737,14 @@ export function PaneHeader({
  */
 export function PaneBack({ to, onBack }: { to: string; onBack: () => void }) {
   return (
-    <IconButton
-      label={backLabel(to)}
-      word={CONTROL_WORDS.back}
-      onClick={onBack}
-      className="fr:-ml-2.5"
-    >
-      <Symbol name="back" />
-    </IconButton>
+    <div className="fr:-ml-2.5">
+      <IconButton
+        symbol="back"
+        label={backLabel(to)}
+        word={CONTROL_WORDS.back}
+        onClick={onBack}
+      />
+    </div>
   );
 }
 
@@ -757,20 +757,19 @@ export function PaneBack({ to, onBack }: { to: string; onBack: () => void }) {
 export function NewButton({
   thing,
   ...props
-}: Omit<ButtonProps, "variant" | "children"> & {
+}: Omit<ButtonProps, "variant" | "label"> & {
   /** What it makes, in lower case: "event", "task", "folder". */
   thing: string;
 }) {
   return (
     <Button
+      label={newThingLabel(thing)}
       variant="main"
-      glyph={<Symbol name="plus" />}
+      foldsTo="plus"
       {...props}
       // `thing` is fixed wording at every caller (the coverage spec checks).
       track={props.track ?? newThingLabel(thing)}
-    >
-      {newThingLabel(thing)}
-    </Button>
+    />
   );
 }
 
@@ -807,22 +806,20 @@ export function FilterButton({
       trigger={
         narrow ? (
           <IconButton
+            symbol="filter"
             track="pane-header: filter button label"
             label={filterButtonLabel(count)}
             tone={on ? "on" : "plain"}
-          >
-            <Symbol name="filter" />
-          </IconButton>
+          />
         ) : (
           <Button
             size={size}
             variant={on ? "quietOn" : "quiet"}
-            aria-label={filterButtonLabel(count)}
-          >
-            <Symbol name="filter" size="small" />
-            {CONTROL_WORDS.filter}
-            {on ? <span className="fr:tabular-nums">{count}</span> : null}
-          </Button>
+            says={filterButtonLabel(count)}
+            symbol="filter"
+            label={CONTROL_WORDS.filter}
+            count={on ? count : undefined}
+          />
         )
       }
     >

@@ -1,13 +1,13 @@
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { selectionHaptic } from "@repo/ui/phone/haptics";
 import { color, radius, size, space, text } from "@repo/theme/phone";
-import type { ControlSize } from "./control-size";
+import type { PhoneControlSize } from "@repo/ui/control-size";
 import { pressTag } from "@repo/ui/phone/press-name";
 import { touchReach } from "@repo/ui/phone/touch";
 
 type SegmentTone = "plain" | "ok" | "warn";
 /** The track is a button's height: `large` (44), or `small` (32) in a row. */
-export type SegmentSize = ControlSize;
+export type SegmentSize = PhoneControlSize;
 
 export type SegmentOption<T extends string> = {
   value: T;

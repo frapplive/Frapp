@@ -19,7 +19,7 @@ import { BlurTargetView, BlurView } from "expo-blur";
 import { GlassView, isLiquidGlassAvailable } from "expo-glass-effect";
 import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
 import { color, glass } from "@repo/theme/phone";
-import { useUi } from "@repo/ui/phone/around";
+import { useUi } from "../around/around.phone";
 
 /**
  * How a piece of glass draws on this phone (#6446).

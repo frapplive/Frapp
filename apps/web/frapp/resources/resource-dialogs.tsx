@@ -25,7 +25,7 @@ import {
   type ResourceToasts,
 } from "@repo/hooks/use-resource-dialogs";
 import { toastLine } from "../root/toast-bridge";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/web/button";
 import { Dialog } from "../ui/dialog";
 import { useFailureToast } from "../ui/failure-toast";
 import { Field, TextField } from "../ui/field";
@@ -109,18 +109,15 @@ function RenameForm({
         />
       </Field>
       <div className="fr:flex fr:flex-wrap fr:justify-end fr:gap-2">
-        <Button size="small" onClick={onClose}>
-          {RESOURCES_WORDS.cancel}
-        </Button>
+        <Button label={RESOURCES_WORDS.cancel} size="small" onClick={onClose} />
         <Button
+          label={RESOURCES_WORDS.save}
           size="small"
           variant="main"
           type="submit"
           pending={pending}
           unmet={trimmed ? null : RESOURCES_WORDS.name}
-        >
-          {RESOURCES_WORDS.save}
-        </Button>
+        />
       </div>
     </form>
   );
@@ -164,17 +161,18 @@ export function DeleteResourceDialog({
       line={words.line}
       actions={
         <>
-          <Button size="small" onClick={onClose}>
-            {RESOURCES_WORDS.cancel}
-          </Button>
           <Button
+            label={RESOURCES_WORDS.cancel}
+            size="small"
+            onClick={onClose}
+          />
+          <Button
+            label={RESOURCES_WORDS.delete}
             size="small"
             variant="danger"
             pending={pending}
             onClick={confirm}
-          >
-            {RESOURCES_WORDS.delete}
-          </Button>
+          />
         </>
       }
     />
@@ -263,18 +261,15 @@ function NewFolderForm({
         />
       </Field>
       <div className="fr:flex fr:flex-wrap fr:justify-end fr:gap-2">
-        <Button size="small" onClick={onClose}>
-          {RESOURCES_WORDS.cancel}
-        </Button>
+        <Button label={RESOURCES_WORDS.cancel} size="small" onClick={onClose} />
         <Button
+          label={RESOURCES_WORDS.newFolder}
           size="small"
           variant="main"
           type="submit"
           pending={pending}
           unmet={trimmed ? null : RESOURCES_WORDS.name}
-        >
-          {RESOURCES_WORDS.newFolder}
-        </Button>
+        />
       </div>
     </form>
   );

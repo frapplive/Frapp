@@ -2,7 +2,7 @@
 
 import type { RefObject } from "react";
 import { SHELL_WORDS } from "@repo/validation";
-import { Button } from "../ui/button";
+import { ButtonLink } from "@repo/ui/web/button";
 
 /** The page beside the sidebar, for the skip link and an address's fragment. */
 export const MAIN_ID = "main-content";
@@ -17,27 +17,25 @@ export const MAIN_ID = "main-content";
 export function SkipLink({ to }: { to: RefObject<HTMLElement | null> }) {
   return (
     <span className="fr:fixed fr:top-window-inset fr:left-window-inset fr:z-dialog fr:not-focus-within:sr-only">
-      <Button asChild variant="main">
-        <a
-          href={`#${MAIN_ID}`}
-          onClick={(event) => {
-            const main = to.current;
-            if (!main) return;
-            event.preventDefault();
-            // Only while it holds the focus, so a press on the page's own
-            // ground still leaves the focus with no one.
-            main.setAttribute("tabindex", "-1");
-            main.addEventListener(
-              "blur",
-              () => main.removeAttribute("tabindex"),
-              { once: true },
-            );
-            main.focus();
-          }}
-        >
-          {SHELL_WORDS.skipToContent}
-        </a>
-      </Button>
+      <ButtonLink
+        label={SHELL_WORDS.skipToContent}
+        href={`#${MAIN_ID}`}
+        onClick={(event) => {
+          const main = to.current;
+          if (!main) return;
+          event.preventDefault();
+          // Only while it holds the focus, so a press on the page's own
+          // ground still leaves the focus with no one.
+          main.setAttribute("tabindex", "-1");
+          main.addEventListener(
+            "blur",
+            () => main.removeAttribute("tabindex"),
+            { once: true },
+          );
+          main.focus();
+        }}
+        variant="main"
+      />
     </span>
   );
 }

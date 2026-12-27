@@ -1,8 +1,7 @@
 "use client";
 
-import { Button } from "./button";
+import { Button } from "@repo/ui/web/button";
 import { cn } from "./cn";
-import { Symbol } from "@repo/ui/web/symbol";
 
 /**
  * A question's answers as separate pills, the one picked in white: a vote's
@@ -42,21 +41,20 @@ export function AnswerPills<T extends string>({
       className={cn("fr:flex fr:flex-wrap", GAP_CLASSES[size])}
     >
       {options.map(({ answer, label: words, picked }) => (
-        <Button
-          key={answer}
-          track={track}
-          variant={picked ? "main" : "quiet"}
-          size={stage ? "stage" : small ? "small" : "base"}
-          snug={small}
-          aria-pressed={picked}
-          onClick={() => {
-            if (!picked || stage) onPick(answer);
-          }}
-          className={stage ? "fr:grow fr:basis-0" : undefined}
-        >
-          {stage && picked ? <Symbol name="check" /> : null}
-          {words}
-        </Button>
+        <div key={answer} className={stage ? "fr:grow fr:basis-0" : undefined}>
+          <Button
+            track={track}
+            variant={picked ? "main" : "quiet"}
+            size={stage ? "stage" : small ? "small" : "base"}
+            aria-pressed={picked}
+            onClick={() => {
+              if (!picked || stage) onPick(answer);
+            }}
+            symbol={stage && picked ? "check" : undefined}
+            label={words}
+            wide={stage}
+          />
+        </div>
       ))}
     </div>
   );

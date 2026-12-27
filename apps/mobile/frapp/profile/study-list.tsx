@@ -12,7 +12,7 @@ import { RECORD_COLORS } from "@repo/hooks/profile-records";
 import { ticket } from "@repo/theme/paper";
 import { color, space } from "@repo/theme/phone";
 import { KindDay } from "@repo/ui/phone/kind-mark";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/phone/button";
 import { AtInset } from "../ui/edge";
 import { EmptyPlace } from "../ui/empty-place";
 import { Plate, PlateRow } from "../ui/plate";

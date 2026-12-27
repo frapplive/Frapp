@@ -26,7 +26,7 @@ import {
   PHONE_MAX_LENGTH,
 } from "@repo/validation";
 import { color, size, space, text } from "@repo/theme/phone";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/phone/button";
 import { Dialog } from "../ui/dialog";
 import { Field, TextField } from "../ui/field";
 import { PickerList } from "../ui/picker";

@@ -36,7 +36,7 @@ import { SeriesQuestion } from "../calendar/series-question";
 import { usePaidWriteHold } from "../chat/chapter-modules";
 import { CHAT_PATH, PLACE_PATHS, shellPage } from "../shell/pages";
 import { ReadOnlyRow } from "../shell/read-only-row";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/web/button";
 import { cn } from "../ui/cn";
 import { actionFailure, useFailureToast } from "../ui/failure-toast";
 import type { MenuEntry } from "../ui/menu";
@@ -63,10 +63,9 @@ import { useMinutesStartButton } from "./minutes-start";
 import { StartNow } from "./start-now";
 import { useMinutesMenu } from "../minutes/minutes-menu";
 import { scrollWithin } from "../ui/scroll-within";
-import { Symbol } from "@repo/ui/web/symbol";
 import { EventPeople } from "./event-people";
 import { eventFullPagePath, loneEntry, useEventMenu } from "./event-menu";
-import { IconButton } from "../ui/icon-button";
+import { IconButton } from "@repo/ui/web/icon-button";
 import type { EventHeadEditing } from "./event-head-edit";
 import { OpenedEvent } from "./opened-event";
 import {
@@ -358,11 +357,10 @@ export function EventPage({
   // Docked, the expand to the event's own page leads the header's buttons.
   const expand = docked ? (
     <IconButton
+      symbol="expandPane"
       label={EVENT_PAGE_WORDS.fullPage}
       onClick={() => guard.attempt(() => go.open(eventFullPagePath(eventId)))}
-    >
-      <Symbol name="expandPane" />
-    </IconButton>
+    />
   ) : null;
   const capsule = recorderRow ? null : recorder.capsule?.(false);
   return (
@@ -402,7 +400,7 @@ export function EventPage({
             <div className="fr:flex fr:items-center fr:gap-2">
               {expand}
               {loneButton}
-              <Button unmet={heldEdit}>{EVENT_PAGE_WORDS.edit}</Button>
+              <Button label={EVENT_PAGE_WORDS.edit} unmet={heldEdit} />
             </div>
           ) : capsule || expand || loneButton ? (
             <>
@@ -657,12 +655,11 @@ function ReadyBody({
         <div className={MOVES_CLASS}>
           {live && attendAction ? (
             <Button
+              label={attendAction}
               track="event-page: action"
               variant="main"
               onClick={onAttend}
-            >
-              {attendAction}
-            </Button>
+            />
           ) : null}
           {starts ? start.node : null}
           <StartNow page={page} />

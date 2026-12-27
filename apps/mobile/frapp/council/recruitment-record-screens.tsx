@@ -18,7 +18,7 @@ import { councilCandidatePath } from "../shell/places";
 import { useShellAccess } from "../shell/use-shell-access";
 import { useShellNav } from "../shell/use-shell-nav";
 import { color, radius, size, space, text } from "@repo/theme/phone";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/phone/button";
 import { CopyButton } from "../ui/copy-button";
 import { Face } from "../ui/face";
 import { Header } from "../ui/header";
@@ -215,7 +215,7 @@ function Phone({ candidate }: { candidate: CouncilCandidate }) {
         size="small"
         track="Show phone"
         label={WORDS.show}
-        accessibilityLabel={WORDS.showPhone(councilCandidateName(candidate))}
+        says={WORDS.showPhone(councilCandidateName(candidate))}
         pending={reveal.pending}
         onPress={reveal.show}
       />

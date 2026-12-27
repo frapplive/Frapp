@@ -7,7 +7,7 @@ import {
   SCHOOL_STEP_COPY,
   schoolEmailPlaceholder,
 } from "@repo/validation";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/web/button";
 import { Dialog } from "../ui/dialog";
 import { EmailCodeDialog } from "../ui/email-code-dialog";
 
@@ -32,10 +32,12 @@ export function CouncilAskDialog({
         line={asking?.line}
         actions={
           <>
-            <Button onClick={close}>{CONTROL_WORDS.cancel}</Button>
-            <Button variant="main" onClick={ask}>
-              {COUNCIL_ASK_WORDS.ask}
-            </Button>
+            <Button label={CONTROL_WORDS.cancel} onClick={close} />
+            <Button
+              label={COUNCIL_ASK_WORDS.ask}
+              variant="main"
+              onClick={ask}
+            />
           </>
         }
       />

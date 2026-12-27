@@ -1,6 +1,6 @@
 import { STUDY_HOURS_WORDS as WORDS } from "@repo/hooks/study-hours";
 import type { useTakeOffStudy } from "@repo/hooks/study-hours-page";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/phone/button";
 import { Dialog } from "../ui/dialog";
 
 /**

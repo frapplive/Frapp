@@ -18,7 +18,7 @@ import {
   can,
 } from "@repo/validation";
 import { useNetwork } from "@/lib/providers/network-provider";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/web/button";
 import {
   Dialog,
   DialogCancel,
@@ -191,13 +191,12 @@ function NewChannelForm({
       <div className="fr:flex fr:items-center fr:justify-end fr:gap-2">
         <DialogCancel />
         <Button
+          label={WORDS.create}
           type="submit"
           variant="main"
           unmet={form.unmet ?? (isOffline ? OFFLINE_WORD : null)}
           pending={form.sending}
-        >
-          {WORDS.create}
-        </Button>
+        />
       </div>
     </form>
   );

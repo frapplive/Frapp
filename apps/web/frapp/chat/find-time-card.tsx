@@ -28,7 +28,7 @@ import {
 } from "@repo/validation";
 import { AnswerMark } from "@repo/ui/web/answer-mark";
 import { ChatCard } from "@repo/ui/web/chat-card";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/web/button";
 import { cn } from "../ui/cn";
 import { EmojiText } from "@repo/ui/web/emoji";
 import { FOCUS_CLASS, REACH_CLASS } from "@repo/ui/web/focus";
@@ -286,23 +286,21 @@ function Ask({
     <div className="fr:mt-2.5 fr:flex fr:flex-col fr:items-start fr:gap-2">
       {ask.kind === "make" ? (
         <Button
+          label={FIND_TIME_CARD_WORDS.make}
           variant="main"
           size="small"
           onClick={() => onMake(ask.optionId)}
-        >
-          {FIND_TIME_CARD_WORDS.make}
-        </Button>
+        />
       ) : (
         ask.times.map(({ optionId, label }) => (
           <Button
+            label={label}
             key={optionId}
             size="small"
             track="find-time-card: pick"
-            aria-label={FIND_TIME_CARD_WORDS.makeAt(label)}
+            says={FIND_TIME_CARD_WORDS.makeAt(label)}
             onClick={() => onMake(optionId)}
-          >
-            {label}
-          </Button>
+          />
         ))
       )}
     </div>

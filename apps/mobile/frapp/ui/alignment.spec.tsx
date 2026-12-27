@@ -16,8 +16,9 @@ import { Text } from "react-native";
 import { size, space } from "@repo/theme/phone";
 import { flatStyle } from "@/test/flat-style";
 import { ActiveFilterChips } from "@/frapp/ui/active-filter-chips";
-import { Button, IconButton } from "@/frapp/ui/button";
-import type { ControlSize } from "@/frapp/ui/control-size";
+import { Button } from "@repo/ui/phone/button";
+import { IconButton } from "@repo/ui/phone/icon-button";
+import type { PhoneControlSize } from "@repo/ui/control-size";
 import { DateField, TimeField } from "@/frapp/ui/date-field";
 import { AtInset } from "@/frapp/ui/edge";
 import { Field, SearchField, TextArea, TextField } from "@/frapp/ui/field";
@@ -287,7 +288,7 @@ describe("one inset inside a box", () => {
     );
     expect(drawn(pressable("Sort by, Name")).paddingLeft).toBe(space[5]);
     await draw(<Button label="Save" onPress={() => {}} />);
-    expect(drawn(pressable("Save")).paddingHorizontal).toBe(space[5]);
+    expect(drawn(pressable("Save")).paddingLeft).toBe(space[5]);
   });
 
   it("a row's words start at it, and so do the lines that stand in for rows", async () => {
@@ -370,7 +371,7 @@ describe("one height per size", () => {
  * `large`, the touch size, unless a screen asks for `small`
  * (`frapp-ui.md` § Edges and heights).
  */
-const HEIGHT: Record<ControlSize, number> = {
+const HEIGHT: Record<PhoneControlSize, number> = {
   small: size.controlSmall,
   large: size.controlLarge,
 };
@@ -381,7 +382,7 @@ const ENTRIES: MenuEntry[] = [
 ];
 
 /** Every sized control at one word. */
-function AtSize({ step }: { step: ControlSize }) {
+function AtSize({ step }: { step: PhoneControlSize }) {
   return (
     <>
       <Button label="Button" onPress={() => {}} size={step} />

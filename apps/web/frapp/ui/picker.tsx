@@ -12,7 +12,7 @@ import {
 import { optionMatchesSearch } from "@repo/hooks/fuzzy-match";
 import { CONTROL_WORDS, nothingMatchesLine } from "@repo/validation";
 import { cn } from "./cn";
-import type { ControlSize } from "./control-size";
+import type { ControlSize } from "@repo/ui/control-size";
 import { useFieldControl } from "@repo/ui/web/field-control";
 import {
   FIELD_FOCUS_CLASS,

@@ -71,7 +71,7 @@ import { paper } from "@repo/theme/paper";
 import { color, radius, size, space, text } from "@repo/theme/phone";
 import type { BarAsks } from "../ui/bar-asks";
 import { Beside, openBeside, type Box } from "../ui/beside";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/phone/button";
 import { Face } from "../ui/face";
 import { TextArea, TextField } from "../ui/field";
 import { RecordBars } from "../ui/record-bars";

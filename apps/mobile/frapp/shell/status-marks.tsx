@@ -28,7 +28,7 @@ import { useRolePreview } from "@/lib/role-preview-store";
 import { useRestartToUpdate } from "@/lib/updates/update-ready";
 import { color, layer, opacity, size, space, text } from "@repo/theme/phone";
 import { Beside, type Box, openBeside } from "../ui/beside";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/phone/button";
 import { HeaderMarks, useHeaderHostsMarks } from "../ui/header-marks";
 import { useAccent } from "@repo/ui/phone/around";
 import { StatusMark } from "../ui/status-mark";
@@ -260,7 +260,7 @@ function StatusMarkSlot() {
                 <View style={styles.choices}>
                   <Button
                     label={CONTROL_WORDS.dismiss}
-                    accessibilityLabel={`${CONTROL_WORDS.dismiss}. ${RESTART_TO_UPDATE_WORDS.dismissHint}`}
+                    says={`${CONTROL_WORDS.dismiss}. ${RESTART_TO_UPDATE_WORDS.dismissHint}`}
                     onPress={() => {
                       setAt(null);
                       update.dismiss();
@@ -270,7 +270,7 @@ function StatusMarkSlot() {
                     variant="main"
                     label={RESTART_TO_UPDATE_WORDS.restartButton}
                     track={RESTART_TO_UPDATE_WORDS.restart}
-                    accessibilityLabel={`${RESTART_TO_UPDATE_WORDS.restart}. ${RESTART_TO_UPDATE_WORDS.restartHint}`}
+                    says={`${RESTART_TO_UPDATE_WORDS.restart}. ${RESTART_TO_UPDATE_WORDS.restartHint}`}
                     onPress={update.restart}
                   />
                 </View>

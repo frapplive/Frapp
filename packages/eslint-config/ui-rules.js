@@ -639,7 +639,7 @@ const newTreeWebRules = {
   moreMenu: [
     {
       selector:
-        "JSXOpeningElement[name.name='Symbol'] > JSXAttribute[name.name='name'] Literal[value='more']",
+        ":matches(JSXOpeningElement[name.name='Symbol'] > JSXAttribute[name.name='name'], JSXOpeningElement[name.name=/Button$|Link$/] > JSXAttribute[name.name='symbol']) Literal[value='more']",
       message:
         "One action menu. In the new tree a row's or a header's ⋯ is MoreMenu from @/frapp/ui/menu, and right click is ContextMenu from the same file with the same entries, so both always show the same list.",
     },
@@ -723,7 +723,7 @@ export const systemAlert = [
 ];
 
 /**
- * The phone's sized controls (`apps/mobile/frapp/ui/control-size.ts`): each
+ * The phone's sized controls (`packages/ui/src/control-size`): each
  * is `large` (44) unless its `size` says `small` (32).
  */
 const PHONE_SIZED_CONTROLS = {
@@ -760,7 +760,9 @@ const PHONE_SIZED_CONTROLS = {
  */
 const WEB_SIZED_CONTROLS = {
   Button: "base",
+  ButtonLink: "base",
   IconButton: "base",
+  IconLink: "base",
   MoreMenu: "base",
   Picker: "small",
   PickerPill: "small",

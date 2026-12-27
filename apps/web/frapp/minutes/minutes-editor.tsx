@@ -21,8 +21,8 @@ import { closeToAddress } from "@/lib/address/address";
 import { loneEntry } from "../events/event-menu";
 import { CHAT_PATH, PLACE_PATHS, shellPage } from "../shell/pages";
 import { useOpenedFrom } from "../shell/place-address";
-import { Button } from "../ui/button";
-import { IconButton } from "../ui/icon-button";
+import { Button } from "@repo/ui/web/button";
+import { IconButton } from "@repo/ui/web/icon-button";
 import { PaneHeader } from "../ui/pane-header";
 import { Pane, PaneBody } from "../ui/pane";
 import { EmptyLine, ErrorCard } from "../ui/states";
@@ -227,8 +227,9 @@ function HeaderActions({
   }
   return (
     <div className="fr:flex fr:items-center fr:gap-2">
-      <Button onClick={onCancel}>{COPY.cancel}</Button>
+      <Button label={COPY.cancel} onClick={onCancel} />
       <Button
+        label={COPY.save}
         variant="main"
         pending={editor.saving}
         onClick={async () => {
@@ -238,9 +239,7 @@ function HeaderActions({
           toast({ line: COPY.savedToast });
           onSaved();
         }}
-      >
-        {COPY.save}
-      </Button>
+      />
     </div>
   );
 }

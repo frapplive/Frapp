@@ -6,7 +6,7 @@ import {
 } from "@repo/hooks/chapter-logs-settings";
 import type { ChapterLogRow } from "@repo/hooks/chapter-logs";
 import { ActiveFilterChips, FilterRowsBody } from "../ui/active-filter-chips";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/web/button";
 import { FilterButton } from "../ui/pane-header";
 import { Group, Row } from "../ui/row";
 import { SectionHeader } from "../ui/section-header";
@@ -68,9 +68,12 @@ export function LogsPage() {
         ))}
         {logs.hasMore ? (
           <div>
-            <Button size="small" pending={logs.loadingMore} onClick={logs.more}>
-              {WORDS.more}
-            </Button>
+            <Button
+              label={WORDS.more}
+              size="small"
+              pending={logs.loadingMore}
+              onClick={logs.more}
+            />
           </div>
         ) : null}
       </div>

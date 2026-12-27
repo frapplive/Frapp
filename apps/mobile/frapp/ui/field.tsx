@@ -27,7 +27,7 @@ import {
   useEntryPad,
 } from "@repo/theme/phone";
 import { phoneMoveTimer } from "./content-ready";
-import type { ControlSize } from "./control-size";
+import type { PhoneControlSize } from "@repo/ui/control-size";
 import { useOnHouse } from "@repo/ui/phone/stands-on";
 import { SEARCH_FLOOR_ON_WASH } from "./on-wash";
 import { useAccent } from "@repo/ui/phone/around";
@@ -120,7 +120,7 @@ export function Field({
 }
 
 /** A field is `large` (44), or `small` (32) inside a row. */
-export type FieldSize = ControlSize;
+export type FieldSize = PhoneControlSize;
 
 export type TextFieldProps = Omit<
   TextInputProps,

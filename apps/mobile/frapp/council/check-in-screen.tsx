@@ -21,7 +21,7 @@ import { useAuthSession } from "@/lib/auth-session";
 import { SIGN_IN_FLOW_PATH } from "../start/paths";
 import { councilCheckInPath, HOME_PATH } from "../shell/places";
 import { color, size, space, text } from "@repo/theme/phone";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/phone/button";
 import { Face } from "../ui/face";
 import { useFailureToast } from "../ui/failure-toast";
 import { Field, TextField } from "../ui/field";

@@ -32,7 +32,7 @@ import {
   useDownloadFile,
 } from "../resources/file-jobs";
 import { FileDetails } from "../resources/resource-details";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/web/button";
 import { cn } from "../ui/cn";
 import { Dialog, DialogCancel } from "../ui/dialog";
 import { FactSymbol } from "@repo/ui/web/word-mark";
@@ -406,13 +406,12 @@ function RenameLink({
         <div className="fr:flex fr:flex-wrap fr:justify-end fr:gap-2">
           <DialogCancel size="small" />
           <Button
+            label={EVENT_ATTACHMENT_WORDS.save}
             size="small"
             variant="main"
             type="submit"
             unmet={typed.trim() ? null : EVENT_ATTACHMENT_WORDS.name}
-          >
-            {EVENT_ATTACHMENT_WORDS.save}
-          </Button>
+          />
         </div>
       </form>
     </Dialog>

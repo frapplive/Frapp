@@ -6,7 +6,7 @@ import {
 import type { ChapterLogRow } from "@repo/hooks/chapter-logs";
 import { space } from "@repo/theme/phone";
 import { ActiveFilterChips } from "../ui/active-filter-chips";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/phone/button";
 import { AtInset } from "../ui/edge";
 import { Header } from "../ui/header";
 import { Group, Row } from "../ui/row";

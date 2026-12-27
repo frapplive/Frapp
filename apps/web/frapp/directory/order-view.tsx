@@ -35,7 +35,7 @@ import {
 } from "@repo/validation";
 import { useNetwork } from "@/lib/providers/network-provider";
 import { useRefuseOffline } from "../settings/members-parts";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/web/button";
 import { cn } from "../ui/cn";
 import { Dialog } from "../ui/dialog";
 import { Field, TextField } from "../ui/field";
@@ -516,17 +516,18 @@ function RenameDialog({
           />
         </Field>
         <div className="fr:flex fr:justify-end fr:gap-2">
-          <Button variant="quiet" onClick={onClose}>
-            {CONTROL_WORDS.cancel}
-          </Button>
           <Button
+            label={CONTROL_WORDS.cancel}
+            variant="quiet"
+            onClick={onClose}
+          />
+          <Button
+            label={ORDER_VIEW_WORDS.save}
             variant="main"
             type="submit"
             unmet={trimmed ? null : ORDER_VIEW_WORDS.nameFirst}
             pending={rename.isPending}
-          >
-            {ORDER_VIEW_WORDS.save}
-          </Button>
+          />
         </div>
       </form>
     </Dialog>
@@ -569,16 +570,17 @@ function useClassRemoval(dir: Directory) {
         line={words.body}
         actions={
           <>
-            <Button variant="quiet" onClick={() => setOpen(false)}>
-              {CONTROL_WORDS.cancel}
-            </Button>
             <Button
+              label={CONTROL_WORDS.cancel}
+              variant="quiet"
+              onClick={() => setOpen(false)}
+            />
+            <Button
+              label={words.action}
               track="order-view: words action"
               variant="danger"
               onClick={confirm}
-            >
-              {words.action}
-            </Button>
+            />
           </>
         }
       />

@@ -9,7 +9,7 @@ import {
 import { linkListRows } from "@repo/hooks/chat-lists";
 import { LINKS_PANE_WORDS } from "@repo/validation";
 import { EmptyPlace } from "../ui/empty-place";
-import { IconButton } from "../ui/icon-button";
+import { IconButton } from "@repo/ui/web/icon-button";
 import { cn } from "../ui/cn";
 import { Pane, paneEdgeClass } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
@@ -134,15 +134,14 @@ export function LinksPane({
           onOpen={() => window.open(row.url, "_blank", "noopener")}
           trailing={
             <IconButton
+              symbol="check"
               label={LINKS_PANE_WORDS.markDone}
               size="small"
               aria-pressed={row.done}
               onClick={() =>
                 row.done ? clear.mutate(row.id) : markDone.mutate(row.id)
               }
-            >
-              <Symbol name="check" />
-            </IconButton>
+            />
           }
         />
       ))}

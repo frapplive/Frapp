@@ -78,7 +78,7 @@ So the phone has two heights, controls side by side share one, and every control
   On the phone it reads any parent; on web only an element whose class lays a flex row, and never the gallery, which lays the sizes side by side on purpose.
   A `size` written as an expression is left to review.
   On the phone a control drawn under 44 still answers a touch across `touch` 44: it takes its reach from `touchReach` (`packages/ui/src/touch`), not a hand-written `hitSlop`, and `touch.spec.tsx` fails any control in the gallery that answers a touch across less than 44 up and down, or side to side where it is a narrow one. On web a control drawn under 44 takes `REACH_CLASS` (`packages/ui/src/focus`, beside `FOCUS_CLASS`): under a coarse pointer an invisible `::before` box centred on it answers across `touch` 44, so nothing moves or looks different (GitHub Primer's coarse-pointer target; Apple's 44 and Material's 48 minimums). `Button`, `IconButton`, `Segments`, the picker's pill, a chip (its toggle and a picked chip's X, which also answers across `controlSmall` 32 for a mouse), `Switch`, `Checkbox` and a field's own buttons take it. A row of small controls opens its gaps under a coarse pointer so no reach covers its neighbour: a wrapping row of chips takes `pointer-coarse:gap-x-2` and `pointer-coarse:gap-y-4.5` (the New message "To" line, active filters, invites, a form's Who, the weekday picker), and the quick reactions open to `gap-3`. A control whose words truncate keeps the clip off itself, on a span inside it or beside it, because `overflow: hidden` would cut its reach. `reach.spec.ts` fails any control in `apps/web/frapp/ui/` or `packages/ui` with neither the reach nor a 44 size, unless its list names it with a reason (a row's full-width target, the month grid's 36 days) (#6940; first on the chip's X, #6674).
-  One word names each height: every sized control on both apps takes its `size` from one vocabulary (`ControlSize` in each app's `frapp/ui/control-size.ts`), so the same word is the same height in every component ([#6825](https://github.com/frapplive/Frapp/issues/6825), 2026-12-06).
+  One word names each height: every sized control on both apps takes its `size` from one vocabulary (`ControlSize`, and the phone's two words of it, in `packages/ui/src/control-size`), so the same word is the same height in every component ([#6825](https://github.com/frapplive/Frapp/issues/6825), 2026-12-06).
   Each component takes only the words it draws, and its default is in bold.
   On the phone the vocabulary is `small` and `large` alone (#8315), every component takes both, and every default is `large`:
 
@@ -87,7 +87,7 @@ So the phone has two heights, controls side by side share one, and every control
   | `chip`  | `chip`         | 26     | `Picker`, `DateField`, `TimeField`                                                                                                                          | none                                                                                                                                             |
   | `small` | `controlSmall` | 32     | `Button`, `IconButton`, `MoreMenu`, `ViewSwitch`, **`Choice`**; **`Picker`**, **`DateField`**, **`TimeField`**; `TextField`                                 | `Button`, `IconButton`, `MoreMenu`, `Choice`, `Picker`, `DateField`, `TimeField`, `TextField`, `SearchField`                                     |
   | `base`  | `control`      | 36     | **`Button`**, **`IconButton`**, **`MoreMenu`**, **`ViewSwitch`**, `Choice`, `Tabs` (always); `Picker`, `DateField`, `TimeField`; `TextField`, `SearchField` | none                                                                                                                                             |
-  | `large` | `controlLarge` | 44     | **`TextField`**, **`SearchField`**                                                                                                                          | **`Button`**, **`IconButton`**, **`MoreMenu`**, **`Choice`**, **`Picker`**, **`DateField`**, **`TimeField`**, **`TextField`**, **`SearchField`** |
+  | `large` | `controlLarge` | 44     | **`TextField`**, **`SearchField`**; `Button`, `IconButton`                                                                                                  | **`Button`**, **`IconButton`**, **`MoreMenu`**, **`Choice`**, **`Picker`**, **`DateField`**, **`TimeField`**, **`TextField`**, **`SearchField`** |
 
   A `Chip` has no `size`: on web it is always `chip`, and on the phone a chip that only states something is `chip` and one that is a control is `small`. A `NumberField` sits in a row, so on the phone it is always `small`; on web it is `small` or `chip`. Both `alignment.spec.tsx` files pin this table.
 
@@ -173,6 +173,8 @@ A section that folds shows a chevron after its name.
 
 ### Button
 
+[`packages/ui/src/button`](../../../packages/ui/src/button), and a link drawn as one, `ButtonLink`. Left without a size it is 36 on web and 44 on the phone.
+
 - **Main** is the white button, and a surface has one. It names the thing: "Create event", never "Create".
 - **Quiet** is every other action, on the grey fill with no outline ([§ Three looks](#three-looks)).
 - **Accent** is the main button in the chapter's colour, for making what Frapp Intelligence offers and nothing else.
@@ -192,7 +194,7 @@ A copy from a menu keeps its toast, since the menu closes on the press. `CopyBut
 
 ### IconButton
 
-A button that is only a symbol, for the symbols people already know.
+[`packages/ui/src/icon-button`](../../../packages/ui/src/icon-button). A button that is only a symbol, for the symbols people already know.
 It always has a label: the name a screen reader says and, on web, the word shown under the pointer.
 It is bare, with a fill only under the pointer or a press, except where it stands alone as Copy, Share or Close, or pairs with a worded quiet button: there it takes `surface="filled"`, a circle on the grey fill (#8315). On the phone `surface="glass"` is a round button over a drawn sky ([§ Three looks](#three-looks)).
 On web, `IconLink` is the same control as a link, for a symbol that saves a file: a photo viewer's Download, to the photo's signed URL (#6770). A task photo's Download is an `IconButton` instead, because its signed URL is served inline: it fetches the bytes and saves them (`tasks/task-photo-viewer.tsx`). The phone has no link form; its Save is the bar's main button (§ Viewer).

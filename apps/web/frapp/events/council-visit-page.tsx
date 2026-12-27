@@ -34,10 +34,10 @@ import { useNowDate } from "@repo/hooks/use-now";
 import { PANEL_MARK, usePanelBack } from "../calendar/calendar-panel";
 import { WhoFinder } from "../calendar/who-finder";
 import { MemberMark } from "../council/recruitment-tables";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/web/button";
 import { Face } from "../ui/face";
 import { useFailureToast } from "../ui/failure-toast";
-import { IconButton } from "../ui/icon-button";
+import { IconButton } from "@repo/ui/web/icon-button";
 import { Pane, PaneBody } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
 import { ProgressBar } from "@repo/ui/web/progress";
@@ -45,7 +45,6 @@ import { RecordBars } from "../ui/record-bars";
 import { Group, Row } from "../ui/row";
 import { LinkButton, SectionHeader } from "../ui/section-header";
 import { EmptyLine, ErrorCard } from "../ui/states";
-import { Symbol } from "@repo/ui/web/symbol";
 import { tellAs } from "../ui/toast";
 
 type Actions = ReturnType<typeof useCouncilVisitActions>;
@@ -151,13 +150,12 @@ function VisitBody({ visit }: { visit: CouncilVisitDetail }) {
             trailing={
               mine.answer ? (
                 <Button
+                  label={mine.answer.label}
                   size="small"
                   track="council visit: answer"
                   pending={actions.answering}
                   onClick={() => actions.setCant(mine.answer!.cant)}
-                >
-                  {mine.answer.label}
-                </Button>
+                />
               ) : undefined
             }
           />
@@ -300,15 +298,14 @@ function GoingRow({
           ) : null}
           {onRemove ? (
             <IconButton
+              symbol="close"
               size="small"
               label={WORDS.remove(person.name)}
               word={WORDS.removeWord}
               track="council visit: take off"
               disabled={removing}
               onClick={onRemove}
-            >
-              <Symbol name="close" />
-            </IconButton>
+            />
           ) : null}
         </>
       }
@@ -396,13 +393,12 @@ function RoleRow({
             onToggle={(choice, on) => onChoose(on ? choice.id : null)}
             trigger={
               <Button
+                label={first ? WORDS.change : WORDS.choose}
                 size="small"
                 track="council visit: choose role"
-                aria-label={label}
+                says={label}
                 pending={pending}
-              >
-                {first ? WORDS.change : WORDS.choose}
-              </Button>
+              />
             }
           />
         ) : undefined

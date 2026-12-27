@@ -44,7 +44,7 @@ import {
 } from "@/lib/address/address";
 import { useNetwork } from "@/lib/providers/network-provider";
 import { AboutMark } from "@repo/ui/web/word-mark";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/web/button";
 import { Dialog } from "../ui/dialog";
 import { EmptyPlace } from "../ui/empty-place";
 import { Picker } from "../ui/picker";
@@ -598,16 +598,17 @@ function TransferBody({
         line={confirmWords.body}
         actions={
           <>
-            <Button variant="quiet" onClick={() => setConfirming(false)}>
-              {CONTROL_WORDS.cancel}
-            </Button>
             <Button
+              label={CONTROL_WORDS.cancel}
+              variant="quiet"
+              onClick={() => setConfirming(false)}
+            />
+            <Button
+              label={confirmWords.action}
               track="roles-page: confirm words action"
               variant="danger"
               onClick={confirm}
-            >
-              {confirmWords.action}
-            </Button>
+            />
           </>
         }
       />

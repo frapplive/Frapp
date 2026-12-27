@@ -19,7 +19,7 @@ import { ContextMenu, type MenuEntries, MoreMenu } from "./menu";
 import { PAPER_CLASS, PAPER_CURRENT_CLASS } from "./paper";
 import { pressAttributes } from "@repo/ui/web/press-name";
 import { Symbol, type SymbolName } from "@repo/ui/web/symbol";
-import { useGreyedReason } from "./use-greyed-reason";
+import { useGreyedReason } from "@repo/ui/web/greyed-reason";
 
 /** A card's gold button. */
 export type CardTake = {

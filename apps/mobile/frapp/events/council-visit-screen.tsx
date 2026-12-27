@@ -34,7 +34,8 @@ import { EventHead, Headline } from "../council/event-rows";
 import { MemberMark } from "../council/recruitment-rows";
 import { color, radius, size, space, text } from "@repo/theme/phone";
 import { Beside, openBeside, type Box } from "../ui/beside";
-import { Button, IconButton } from "../ui/button";
+import { Button } from "@repo/ui/phone/button";
+import { IconButton } from "@repo/ui/phone/icon-button";
 import { Face } from "../ui/face";
 import { useFailureToast } from "../ui/failure-toast";
 import { Header } from "../ui/header";
@@ -373,7 +374,7 @@ function RoleRow({
             <Button
               size="small"
               label={first ? WORDS.change : WORDS.choose}
-              accessibilityLabel={label}
+              says={label}
               track="council visit: choose role"
               pending={pending}
               onPress={() => openBeside(row.current, setAt)}

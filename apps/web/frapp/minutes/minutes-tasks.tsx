@@ -23,9 +23,8 @@ import { usePaidWriteHold } from "../chat/chapter-modules";
 import { ActionItemWhoChip } from "../events/action-item-who";
 import { toastLine } from "../root/toast-bridge";
 import { taskPagePath } from "../tasks/task-paths";
-import { IconButton } from "../ui/icon-button";
+import { IconButton } from "@repo/ui/web/icon-button";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonTasks } from "../ui/states";
-import { Symbol } from "@repo/ui/web/symbol";
 import { PressedTask, TaskFace, TaskStack } from "../ui/task-card";
 import { errorToast, tellNoticeAs, toast } from "../ui/toast";
 import { ViewWord } from "../ui/view-word";
@@ -204,14 +203,13 @@ function MakeableTask({
       line={row.meta}
       menu={
         <IconButton
+          symbol="task"
           track="minutes-tasks: make task of"
           size="small"
           label={copy.makeTaskOf(row.title)}
           word={copy.makeTask}
           onClick={onMakeTask}
-        >
-          <Symbol name="task" />
-        </IconButton>
+        />
       }
     >
       <ActionItemWhoChip

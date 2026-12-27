@@ -2,7 +2,7 @@ import { StyleSheet, Text, View } from "react-native";
 import { EMAIL_CODE_WORDS as WORDS, type EmailCodeForm } from "@repo/hooks";
 import { schoolCodeSentLine, schoolResendWaitLine } from "@repo/validation";
 import { color, space, text } from "@repo/theme/phone";
-import { Button } from "./button";
+import { Button } from "@repo/ui/phone/button";
 import { CodeBoxes } from "./code-boxes";
 import { Field, TextField } from "./field";
 import { Sheet } from "./sheet";

@@ -3,9 +3,9 @@
 import * as RadixTabs from "@radix-ui/react-tabs";
 import { useRef, type KeyboardEvent, type ReactNode } from "react";
 import { cn } from "./cn";
-import type { ControlSize } from "./control-size";
+import type { ControlSize } from "@repo/ui/control-size";
 import { FOCUS_CLASS, REACH_CLASS } from "@repo/ui/web/focus";
-import { usePaneHeaderFold } from "./narrow";
+import { usePaneHeaderFold } from "@repo/ui/web/pane-fold";
 import { Picker } from "./picker";
 import { pressAttributes } from "@repo/ui/web/press-name";
 import { rovingTarget } from "./roving";

@@ -3,7 +3,7 @@
 import { type KeyboardEvent, useRef } from "react";
 import type { FoundFlow } from "@repo/hooks/use-found-flow";
 import { START_WORDS } from "@repo/validation";
-import { Button } from "../../ui/button";
+import { Button } from "@repo/ui/web/button";
 import { cn } from "../../ui/cn";
 import { FOCUS_CLASS } from "@repo/ui/web/focus";
 import { HoverWord } from "@repo/ui/web/hover-word";
@@ -45,9 +45,12 @@ export function ColorStep({
         >
           <Says title={START_WORDS.colorTitle} />
           <Dots flow={flow} />
-          <Button variant="main" className="fr:w-full" onClick={flow.toName}>
-            {START_WORDS.continue}
-          </Button>
+          <Button
+            label={START_WORDS.continue}
+            variant="main"
+            wide
+            onClick={flow.toName}
+          />
           <Later
             label={logo.url ? START_WORDS.changeLogo : START_WORDS.addLogo}
             lead={

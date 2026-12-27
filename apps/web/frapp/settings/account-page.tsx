@@ -24,8 +24,8 @@ import { useSignInLinkReturn } from "@/lib/linked-apps/returns";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import { useLeaveAccount } from "../gate/use-leave-account";
 import { useConfirmDropUploads } from "../shell/confirm-drop-uploads";
-import { BrandMark } from "../ui/brand-marks";
-import { Button } from "../ui/button";
+import { BrandMark } from "@repo/ui/web/brand-mark";
+import { Button } from "@repo/ui/web/button";
 import { Dialog } from "../ui/dialog";
 import { MoreMenu } from "../ui/menu";
 import { Group, Row } from "../ui/row";
@@ -196,8 +196,9 @@ function SignInMethods() {
                 ) : null}
                 {method.canLink && isLinkableSignInMethod(method.key) ? (
                   <Button
+                    label={SIGN_IN_LINK_COPY.link}
                     size="small"
-                    aria-label={`${SIGN_IN_LINK_COPY.link} ${method.label}`}
+                    says={`${SIGN_IN_LINK_COPY.link} ${method.label}`}
                     unmet={
                       onDesktop ? SIGN_IN_LINK_COPY.desktopLinkReason : null
                     }
@@ -208,9 +209,7 @@ function SignInMethods() {
                         void link(method.key);
                       }
                     }}
-                  >
-                    {SIGN_IN_LINK_COPY.link}
-                  </Button>
+                  />
                 ) : null}
                 {method.canUnlink ? (
                   <MoreMenu
@@ -243,19 +242,20 @@ function SignInMethods() {
         line={SIGN_IN_LINK_COPY.unlinkBody(asking?.label ?? "")}
         actions={
           <>
-            <Button size="small" onClick={() => setOpen(false)}>
-              {CONTROL_WORDS.cancel}
-            </Button>
             <Button
+              label={CONTROL_WORDS.cancel}
+              size="small"
+              onClick={() => setOpen(false)}
+            />
+            <Button
+              label={SIGN_IN_LINK_COPY.unlink}
               size="small"
               variant="danger"
               onClick={() => {
                 setOpen(false);
                 if (asking) void unlink(asking);
               }}
-            >
-              {SIGN_IN_LINK_COPY.unlink}
-            </Button>
+            />
           </>
         }
       />

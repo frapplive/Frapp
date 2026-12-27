@@ -8,6 +8,7 @@
   ],
   "exports": {
     "./ui.css": "./src/ui.css",
+    "./control-size": "./src/control-size/control-size.ts",
     "./web/*": "./src/*/*.web.tsx",
     "./states/*": "./src/*/*.states.ts",
     "./phone/*": "./src/*/*.phone.tsx"
@@ -29,6 +30,7 @@
   },
   "peerDependencies": {
     "expo-blur": "*",
+    "expo-glass-effect": "*",
     "expo-haptics": "*",
     "expo-image": "*",
     "expo-router": "*",
@@ -39,6 +41,9 @@
   },
   "peerDependenciesMeta": {
     "expo-blur": {
+      "optional": true
+    },
+    "expo-glass-effect": {
       "optional": true
     },
     "expo-haptics": {

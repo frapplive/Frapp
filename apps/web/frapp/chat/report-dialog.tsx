@@ -18,7 +18,7 @@ import {
 import { useReportMessage } from "@repo/hooks";
 import { REPORT_DETAILS_MAX_LENGTH } from "@repo/validation";
 import { toastLine } from "../root/toast-bridge";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/web/button";
 import { Dialog, DialogCancel } from "../ui/dialog";
 import { Field, TextArea } from "../ui/field";
 import { Picker } from "../ui/picker";
@@ -114,15 +114,14 @@ export function ReportForm({
         <>
           <DialogCancel />
           <Button
+            label={REPORT_SEND_LABEL}
             variant="main"
             unmet={reason ? null : REPORT_REASON_NEEDED}
             pending={pending}
             onClick={() => {
               if (reason) onSend(reason, details, close);
             }}
-          >
-            {REPORT_SEND_LABEL}
-          </Button>
+          />
         </>
       }
     >

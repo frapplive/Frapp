@@ -6,7 +6,7 @@ import {
 } from "@repo/hooks/category-access";
 import type { ChapterCategoryRow } from "@repo/hooks";
 import type { ChannelAccessQuestion } from "@repo/hooks/channel-access";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/web/button";
 import { Dialog } from "../ui/dialog";
 import { Group } from "../ui/row";
 import {
@@ -47,11 +47,7 @@ export function CategoryAccessDialog({
       open={category !== null}
       onOpenChange={(open) => (open ? undefined : onClose())}
       title={category ? WORDS.titleFor(category.name) : WORDS.title}
-      actions={
-        <Button variant="main" onClick={onClose}>
-          {WORDS.done}
-        </Button>
-      }
+      actions={<Button label={WORDS.done} variant="main" onClick={onClose} />}
     >
       {category ? (
         <CategoryAccess key={category.id} category={category} />

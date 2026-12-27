@@ -14,7 +14,7 @@ import {
 } from "@repo/hooks/rush-prospect-pane";
 import { Note } from "@repo/ui/web/note";
 import { RUSH_NOTE_MAX } from "@repo/validation";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/web/button";
 import { Dialog } from "../ui/dialog";
 import { Face } from "../ui/face";
 import { TextArea } from "../ui/field";
@@ -125,18 +125,19 @@ function NoteLine({
                 }}
               />
               <div className="fr:flex fr:justify-end fr:gap-2">
-                <Button size="small" onClick={() => setEditing(null)}>
-                  {WORDS.cancel}
-                </Button>
                 <Button
+                  label={WORDS.cancel}
+                  size="small"
+                  onClick={() => setEditing(null)}
+                />
+                <Button
+                  label={WORDS.save}
                   type="submit"
                   size="small"
                   variant="main"
                   pending={line.saving}
                   unmet={line.unmet}
-                >
-                  {WORDS.save}
-                </Button>
+                />
               </div>
             </form>
           )
@@ -158,17 +159,18 @@ function NoteLine({
         line={WORDS.deleteLine(mine, note.author_name)}
         actions={
           <>
-            <Button size="small" onClick={() => setDeleting(false)}>
-              {WORDS.cancel}
-            </Button>
             <Button
+              label={WORDS.cancel}
+              size="small"
+              onClick={() => setDeleting(false)}
+            />
+            <Button
+              label={WORDS.deleteNote}
               size="small"
               variant="danger"
               pending={line.removing}
               onClick={line.remove}
-            >
-              {WORDS.deleteNote}
-            </Button>
+            />
           </>
         }
       />

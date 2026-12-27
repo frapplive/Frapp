@@ -7,7 +7,7 @@ import { type ChatMessage, writeWithoutCard } from "@repo/chat-core/types";
 import { formatLastReplyWhen } from "@repo/formatting";
 import { useLocalDay } from "@repo/hooks/use-now";
 import { MESSAGE_WORDS } from "@repo/validation";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/web/button";
 import { cn } from "../ui/cn";
 import { Face } from "../ui/face";
 import { FOCUS_CLASS } from "@repo/ui/web/focus";
@@ -146,17 +146,19 @@ function NotSentLine({ message, kit }: { message: ChatMessage; kit: RowKit }) {
       </span>
       {/* Refused because its module is off: only Discard (#5448). */}
       {message._final ? null : (
-        <Button size="small" variant="quiet" onClick={() => kit.retry(message)}>
-          {MESSAGE_WORDS.retry}
-        </Button>
+        <Button
+          label={MESSAGE_WORDS.retry}
+          size="small"
+          variant="quiet"
+          onClick={() => kit.retry(message)}
+        />
       )}
       <Button
+        label={MESSAGE_WORDS.discard}
         size="small"
         variant="quietDanger"
         onClick={() => kit.discard(message)}
-      >
-        {MESSAGE_WORDS.discard}
-      </Button>
+      />
     </div>
   );
 }
@@ -174,6 +176,7 @@ function WriteLine({ message, kit }: { message: ChatMessage; kit: RowKit }) {
       <span className="fr:text-meta fr:text-text-muted">{message._error}</span>
       {message._replay && replay ? (
         <Button
+          label={MESSAGE_WORDS.retry}
           size="small"
           variant="quiet"
           pending={trying}
@@ -181,9 +184,7 @@ function WriteLine({ message, kit }: { message: ChatMessage; kit: RowKit }) {
             setTrying(true);
             void replay(message).finally(() => setTrying(false));
           }}
-        >
-          {MESSAGE_WORDS.retry}
-        </Button>
+        />
       ) : null}
     </div>
   );

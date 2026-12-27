@@ -31,14 +31,14 @@ import {
 } from "@repo/validation";
 import { useNetwork } from "@/lib/providers/network-provider";
 import { formUrl, useAppFormCode, useSaveCode } from "../recruitment/form-code";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/web/button";
 import { CopyButton } from "../ui/copy-button";
 import { Dialog } from "../ui/dialog";
 import { EmptyPlace } from "../ui/empty-place";
 import { Symbol } from "@repo/ui/web/symbol";
 import { ConfirmDelete } from "./roles-parts";
 import { Field, TextField } from "../ui/field";
-import { IconButton } from "../ui/icon-button";
+import { IconButton } from "@repo/ui/web/icon-button";
 import { MoreMenu } from "../ui/menu";
 import { Picker } from "../ui/picker";
 import { Group, Row } from "../ui/row";
@@ -110,13 +110,12 @@ function LinkTools({
         />
       ) : (
         <IconButton
+          symbol="download"
           size="small"
           label={`${WORDS.form.downloadQr}: ${name}`}
           word={WORDS.form.downloadQr}
           onClick={qr}
-        >
-          <Symbol name="download" />
-        </IconButton>
+        />
       )}
     </span>
   );
@@ -256,12 +255,11 @@ export function InterestFormView({ item }: { item?: string }) {
         {manage && editor.questions.length > 0 ? (
           <div className="fr:mt-2">
             <Button
+              label={WORDS.form.addQuestion}
+              symbol="plus"
               onClick={() => setStep(NEW_QUESTION)}
               unmet={addQuestionUnmet(editor, isOffline)}
-            >
-              <Symbol name="plus" size="small" />
-              {WORDS.form.addQuestion}
-            </Button>
+            />
           </div>
         ) : null}
       </section>
@@ -314,12 +312,11 @@ export function InterestFormView({ item }: { item?: string }) {
       {manage ? (
         <div>
           <Button
+            label={WORDS.form.replace}
             variant="quiet"
             onClick={() => setReplacing(true)}
             unmet={isOffline ? OFFLINE_WORD : null}
-          >
-            {WORDS.form.replace}
-          </Button>
+          />
         </div>
       ) : null}
       <ConfirmDelete
@@ -345,19 +342,20 @@ export function InterestFormView({ item }: { item?: string }) {
         line={WORDS.form.replaceConfirm}
         actions={
           <>
-            <Button variant="quiet" onClick={() => setReplacing(false)}>
-              {CONTROL_WORDS.cancel}
-            </Button>
             <Button
+              label={CONTROL_WORDS.cancel}
+              variant="quiet"
+              onClick={() => setReplacing(false)}
+            />
+            <Button
+              label={WORDS.form.replace}
               variant="danger"
               pending={editor.replacing}
               unmet={isOffline ? OFFLINE_WORD : null}
               onClick={() =>
                 void editor.replaceForm().then(() => setReplacing(false))
               }
-            >
-              {WORDS.form.replace}
-            </Button>
+            />
           </>
         }
       />
@@ -492,25 +490,23 @@ function QuestionStep({
                 onBlur={() => question.commit(draft)}
               />
               <IconButton
+                symbol="close"
                 track="recruitment-form: remove option"
                 label={WORDS.removeOption(at + 1)}
                 disabled={locked || question.options.length <= 1}
                 onClick={() => question.removeOption(option.id)}
-              >
-                <Symbol name="close" />
-              </IconButton>
+              />
             </div>
           ))}
           {locked ? null : (
             <div>
               <Button
+                label={WORDS.addOption}
+                symbol="plus"
                 variant="quiet"
                 size="small"
                 onClick={() => question.addOption()}
-              >
-                <Symbol name="plus" size="small" />
-                {WORDS.addOption}
-              </Button>
+              />
             </div>
           )}
         </section>
@@ -518,12 +514,11 @@ function QuestionStep({
       {editor.access.manage && question.onForm ? (
         <div>
           <Button
+            label={WORDS.deleteQuestion}
             variant="quiet"
             onClick={() => setDeleting(true)}
             unmet={isOffline ? OFFLINE_WORD : null}
-          >
-            {WORDS.deleteQuestion}
-          </Button>
+          />
         </div>
       ) : null}
       <Dialog
@@ -533,10 +528,13 @@ function QuestionStep({
         line={WORDS.deleteQuestionLine}
         actions={
           <>
-            <Button variant="quiet" onClick={() => setDeleting(false)}>
-              {CONTROL_WORDS.cancel}
-            </Button>
             <Button
+              label={CONTROL_WORDS.cancel}
+              variant="quiet"
+              onClick={() => setDeleting(false)}
+            />
+            <Button
+              label={WORDS.deleteQuestion}
               variant="danger"
               pending={editor.pending}
               onClick={() =>
@@ -545,9 +543,7 @@ function QuestionStep({
                   if (done) onBack();
                 })
               }
-            >
-              {WORDS.deleteQuestion}
-            </Button>
+            />
           </>
         }
       />

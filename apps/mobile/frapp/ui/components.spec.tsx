@@ -52,7 +52,8 @@ import {
   text,
 } from "@repo/theme/phone";
 import { AnswerPills } from "@/frapp/ui/answer-pills";
-import { Button, IconButton } from "@/frapp/ui/button";
+import { Button } from "@repo/ui/phone/button";
+import { IconButton } from "@repo/ui/phone/icon-button";
 import { Chip } from "@repo/ui/phone/chip";
 import { Beside, besidePosition } from "@/frapp/ui/beside";
 import { DateField, formatTimeLabel, TimeField } from "@/frapp/ui/date-field";
@@ -61,7 +62,7 @@ import { Face } from "@/frapp/ui/face";
 import { Field, SearchField, TextArea, TextField } from "@/frapp/ui/field";
 import type { FilterRow } from "@repo/hooks/filter-rows";
 import { FilterButton } from "@/frapp/ui/filter-button";
-import { Glass } from "@/frapp/ui/glass";
+import { Glass } from "@repo/ui/phone/glass";
 import { Picture } from "@repo/ui/phone/drawing";
 import { Header } from "@/frapp/ui/header";
 import { HeaderMarks } from "@/frapp/ui/header-marks";

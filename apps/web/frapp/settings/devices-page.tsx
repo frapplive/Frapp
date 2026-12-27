@@ -16,7 +16,7 @@ import {
   type SignedInDevice,
 } from "@repo/hooks/signed-in-devices";
 import { CONTROL_WORDS } from "@repo/validation";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/web/button";
 import { Dialog } from "../ui/dialog";
 import { Group, Row } from "../ui/row";
 import { SectionHeader } from "../ui/section-header";
@@ -144,12 +144,11 @@ export function DevicesPage() {
       {hasOtherDevices(list) ? (
         <div className="fr:flex fr:justify-center">
           <Button
+            label={DEVICES_PAGE_WORDS.everywhereElse}
             {...settingMark("sign-out-everywhere")}
             pending={signOutOthers.isPending}
             onClick={() => setAsking(true)}
-          >
-            {DEVICES_PAGE_WORDS.everywhereElse}
-          </Button>
+          />
         </div>
       ) : null}
       <Dialog
@@ -159,12 +158,17 @@ export function DevicesPage() {
         line={DEVICES_PAGE_WORDS.everywhereElseLine}
         actions={
           <>
-            <Button size="small" onClick={() => setAsking(false)}>
-              {CONTROL_WORDS.cancel}
-            </Button>
-            <Button size="small" variant="main" onClick={signOutEverywhereElse}>
-              {DEVICES_PAGE_WORDS.signOut}
-            </Button>
+            <Button
+              label={CONTROL_WORDS.cancel}
+              size="small"
+              onClick={() => setAsking(false)}
+            />
+            <Button
+              label={DEVICES_PAGE_WORDS.signOut}
+              size="small"
+              variant="main"
+              onClick={signOutEverywhereElse}
+            />
           </>
         }
       />
@@ -190,13 +194,12 @@ function DeviceRow({
       trailing={
         onSignOut ? (
           <Button
+            label={DEVICES_PAGE_WORDS.signOut}
             size="small"
             variant="plain"
-            aria-label={DEVICES_PAGE_WORDS.signOutLabel(device.label)}
+            says={DEVICES_PAGE_WORDS.signOutLabel(device.label)}
             onClick={onSignOut}
-          >
-            {DEVICES_PAGE_WORDS.signOut}
-          </Button>
+          />
         ) : (
           <RowValue>{device.label}</RowValue>
         )

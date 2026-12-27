@@ -17,7 +17,7 @@ import {
   USER_CITY_MAX_LENGTH,
   USER_COMPANY_MAX_LENGTH,
 } from "@repo/validation";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/web/button";
 import { cn } from "../ui/cn";
 import { Face } from "../ui/face";
 import { FOCUS_CLASS } from "@repo/ui/web/focus";
@@ -130,18 +130,15 @@ export function EditProfile({
         <h1 className="fr:m-0 fr:min-w-0 fr:flex-1 fr:truncate fr:text-title">
           {WORDS.editTitle}
         </h1>
-        <Button size="small" onClick={cancel}>
-          {WORDS.cancel}
-        </Button>
+        <Button label={WORDS.cancel} size="small" onClick={cancel} />
         <Button
+          label={WORDS.save}
           size="small"
           variant="main"
           pending={form.saving}
           onClick={submit}
           disabled={!form.savable}
-        >
-          {WORDS.save}
-        </Button>
+        />
       </header>
       <PaneBody>
         <form

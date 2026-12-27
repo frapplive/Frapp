@@ -11,10 +11,10 @@ import {
   scheduleTimeWord,
   sendLaterPresets,
 } from "@repo/hooks";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/web/button";
 import { DayAndTime } from "../ui/day-and-time";
 import { Dialog } from "../ui/dialog";
-import { IconButton } from "../ui/icon-button";
+import { IconButton } from "@repo/ui/web/icon-button";
 import { Menu, type MenuEntry } from "../ui/menu";
 import { Symbol } from "@repo/ui/web/symbol";
 
@@ -68,11 +68,7 @@ export function SendLater({
           align="end"
           label={SCHEDULE_COPY.sendLater}
           entries={entries}
-          trigger={
-            <IconButton label={SCHEDULE_COPY.sendLater}>
-              <Symbol name="time" />
-            </IconButton>
-          }
+          trigger={<IconButton symbol="time" label={SCHEDULE_COPY.sendLater} />}
         />
       ) : null}
       <Dialog
@@ -134,17 +130,19 @@ function PickTime({
         problem={problem}
       />
       <div className="fr:flex fr:justify-end fr:gap-2">
-        <Button type="button" variant="quiet" onClick={onClose}>
-          {SCHEDULE_COPY.cancel}
-        </Button>
         <Button
+          label={SCHEDULE_COPY.cancel}
+          type="button"
+          variant="quiet"
+          onClick={onClose}
+        />
+        <Button
+          label={SCHEDULE_COPY.schedule}
           type="submit"
           variant="main"
           pending={busy}
           unmet={problem ? scheduleTimeWord(at, new Date()) : null}
-        >
-          {SCHEDULE_COPY.schedule}
-        </Button>
+        />
       </div>
     </form>
   );

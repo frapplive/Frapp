@@ -38,12 +38,11 @@ import { Crest } from "@repo/ui/web/crest";
 import type { ShellPanelView } from "../shell/shell-panel";
 import { cn } from "../ui/cn";
 import { growField } from "../ui/grow-field";
-import { IconButton } from "../ui/icon-button";
+import { IconButton } from "@repo/ui/web/icon-button";
 import { Pane, paneEdgeClass } from "../ui/pane";
 import { paneEscape } from "../ui/pane-escape";
 import { PaneBack, PaneHeader } from "../ui/pane-header";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonWords } from "../ui/states";
-import { Symbol } from "@repo/ui/web/symbol";
 import { AskTurn } from "./ask-answer";
 import { FORM_IN_CARD } from "./ask-card";
 import { ASK_COLUMN_CLASS } from "./ask-column";
@@ -201,9 +200,11 @@ export function AskThreadPane({
         lead={back ? <PaneBack {...back} /> : undefined}
         action={
           <>
-            <IconButton label={ASK_THREADS_COPY.title} onClick={onAllThreads}>
-              <Symbol name="history" />
-            </IconButton>
+            <IconButton
+              symbol="history"
+              label={ASK_THREADS_COPY.title}
+              onClick={onAllThreads}
+            />
             {/* Nothing to start over from before the first question (R11Start). */}
             {starting ? null : <NewThreadButton onClick={onNew} />}
           </>
@@ -334,9 +335,11 @@ const LIGHT_CLASSES: Record<AskLight, string> = {
 /** New thread, the same quiet button wherever threads are shown. */
 export function NewThreadButton({ onClick }: { onClick: () => void }) {
   return (
-    <IconButton label={ASK_COPY.new_thread} onClick={onClick}>
-      <Symbol name="compose" />
-    </IconButton>
+    <IconButton
+      symbol="compose"
+      label={ASK_COPY.new_thread}
+      onClick={onClick}
+    />
   );
 }
 

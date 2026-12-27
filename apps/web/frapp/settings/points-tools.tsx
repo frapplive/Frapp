@@ -30,7 +30,7 @@ import { settingMark } from "@repo/hooks/settings-search";
 import type { PointCategory } from "@repo/validation";
 import { downloadBlob } from "../download";
 import { usePaidWriteHold } from "../chat/chapter-modules";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/web/button";
 import {
   Dialog,
   DialogCancel,
@@ -137,6 +137,8 @@ export function PointsLedgerView() {
         />
         <span className="fr:flex-1" />
         <Button
+          label={POINTS_LEDGER_WORDS.exportCsv}
+          symbol="download"
           unmet={
             ledger.lines.length === 0
               ? POINTS_LEDGER_WORDS.nothingToExport
@@ -150,20 +152,16 @@ export function PointsLedgerView() {
               exportFileName(POINTS_LEDGER_WORDS.exportFile, "csv"),
             )
           }
-        >
-          <Symbol name="download" size="small" />
-          {POINTS_LEDGER_WORDS.exportCsv}
-        </Button>
+        />
         {ledger.canAdjust && !chatOnly ? (
           <Button
+            label={POINTS_LEDGER_WORDS.adjust(words)}
+            symbol="plus"
             {...settingMark("adjust-points")}
             track="Adjust points"
             unmet={hold}
             onClick={() => setAdjusting(true)}
-          >
-            <Symbol name="plus" size="small" />
-            {POINTS_LEDGER_WORDS.adjust(words)}
-          </Button>
+          />
         ) : null}
       </div>
       {query.isPending ? (
@@ -208,9 +206,11 @@ export function PointsLedgerView() {
         <EmptyLine
           action={
             ledger.empty.clears ? (
-              <Button size="small" onClick={ledger.clear}>
-                {POINTS_LEDGER_WORDS.clearFilters}
-              </Button>
+              <Button
+                label={POINTS_LEDGER_WORDS.clearFilters}
+                size="small"
+                onClick={ledger.clear}
+              />
             ) : undefined
           }
         >
@@ -220,21 +220,19 @@ export function PointsLedgerView() {
       {ledger.canGoNewer || ledger.canGoOlder ? (
         <div className="fr:flex fr:items-center fr:justify-between fr:gap-2">
           <Button
+            label={POINTS_LEDGER_WORDS.newer}
             size="small"
             unmet={ledger.canGoNewer ? null : POINTS_LEDGER_WORDS.newer}
             pending={query.isFetching}
             onClick={ledger.newer}
-          >
-            {POINTS_LEDGER_WORDS.newer}
-          </Button>
+          />
           <Button
+            label={POINTS_LEDGER_WORDS.older}
             size="small"
             unmet={ledger.canGoOlder ? null : POINTS_LEDGER_WORDS.noneOlder}
             pending={query.isFetching}
             onClick={ledger.older}
-          >
-            {POINTS_LEDGER_WORDS.older}
-          </Button>
+          />
         </div>
       ) : null}
       <Dialog
@@ -319,15 +317,14 @@ export function AdjustForm({
         />
       </Field>
       <div className="fr:flex fr:items-center fr:justify-end fr:gap-2">
-        <DialogCancel>{ADJUST_WORDS.cancel}</DialogCancel>
+        <DialogCancel label={ADJUST_WORDS.cancel} />
         <Button
+          label={ADJUST_WORDS.submit}
           type="submit"
           variant="main"
           unmet={unmet ?? null}
           pending={form.saving}
-        >
-          {ADJUST_WORDS.submit}
-        </Button>
+        />
       </div>
     </form>
   );
@@ -402,9 +399,11 @@ export function ServiceHistoryView() {
       ) : history.shown.length === 0 ? (
         <EmptyLine
           action={
-            <Button size="small" onClick={history.clear}>
-              {SERVICE_HISTORY_WORDS.clearFilters}
-            </Button>
+            <Button
+              label={SERVICE_HISTORY_WORDS.clearFilters}
+              size="small"
+              onClick={history.clear}
+            />
           }
         >
           {SERVICE_HISTORY_WORDS.noneMatch}
@@ -431,13 +430,12 @@ export function ServiceHistoryView() {
                   <>
                     {entry.proofPath ? (
                       <Button
+                        label={SERVICE_HISTORY_WORDS.viewProof}
+                        symbol="attachment"
                         size="small"
                         pending={history.opening}
                         onClick={() => void history.viewProof(entry.id)}
-                      >
-                        <Symbol name="attachment" size="small" />
-                        {SERVICE_HISTORY_WORDS.viewProof}
-                      </Button>
+                      />
                     ) : null}
                     <StatusSymbol status={symbol.status} word={symbol.word} />
                   </>
@@ -551,6 +549,7 @@ export function ServiceReviewView() {
                     <StatusSymbol status={symbol.status} word={symbol.word} />
                     {queue.canDecide ? (
                       <Button
+                        label={SERVICE_REVIEW_WORDS.approve}
                         size="small"
                         pending={approving === entry.id}
                         onClick={async () => {
@@ -558,9 +557,7 @@ export function ServiceReviewView() {
                           await queue.approve(entry);
                           setApproving(null);
                         }}
-                      >
-                        {SERVICE_REVIEW_WORDS.approve}
-                      </Button>
+                      />
                     ) : null}
                     {entries.length > 0 ? (
                       <MoreMenu

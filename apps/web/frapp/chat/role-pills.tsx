@@ -17,10 +17,9 @@ import { WhoFinder } from "../calendar/who-finder";
 import { Chip } from "@repo/ui/web/chip";
 import { cn } from "../ui/cn";
 import { Face } from "../ui/face";
-import { IconButton } from "../ui/icon-button";
+import { IconButton } from "@repo/ui/web/icon-button";
 import { LinkButton } from "../ui/section-header";
 import { Skeleton, SkeletonControl, SkeletonWords } from "../ui/states";
-import { Symbol } from "@repo/ui/web/symbol";
 
 /**
  * Who can see a channel, or post in it, as pills in each role's own colour
@@ -127,13 +126,12 @@ export function RolePills({
             everyone={finder.everyone}
             trigger={
               <IconButton
+                symbol="plus"
                 track="role-pills: label"
                 size="small"
                 label={label}
                 disabled={disabled}
-              >
-                <Symbol name="plus" />
-              </IconButton>
+              />
             }
           />
         ) : null}

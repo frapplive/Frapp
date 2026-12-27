@@ -32,16 +32,15 @@ import { errorCopy } from "@repo/hooks/error-copy";
 import { useFieldFailure } from "@repo/hooks/use-failure-line";
 import { localIsoDate } from "@repo/formatting";
 import { CONTROL_WORDS, acceptAttribute } from "@repo/validation";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/web/button";
 import { useFailureToast } from "../ui/failure-toast";
 import { Field, TextField } from "../ui/field";
-import { IconButton } from "../ui/icon-button";
+import { IconButton } from "@repo/ui/web/icon-button";
 import { Pane, PaneBody } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
 import { Picker } from "../ui/picker";
 import { Group, Row } from "../ui/row";
 import { StatusSymbol } from "@repo/ui/web/word-mark";
-import { Symbol } from "@repo/ui/web/symbol";
 import { toast } from "../ui/toast";
 import { FileLead } from "./resource-rows";
 
@@ -156,15 +155,14 @@ export function ResourceUploadPane({
         compact
         action={
           <Button
+            label={queue.summary.button}
             track="resource-upload: done"
             variant="main"
             size="small"
             unmet={queue.summary.unmet}
             pending={queue.sending}
             onClick={() => void send()}
-          >
-            {queue.summary.button}
-          </Button>
+          />
         }
       />
       <PaneBody className="fr:gap-4">
@@ -218,24 +216,27 @@ export function ResourceUploadPane({
             />
           ))}
           <div className="fr:flex fr:gap-2 fr:border-t fr:border-line fr:px-2 fr:py-1.5 fr:first:border-t-0">
-            <Button size="small" onClick={() => input.current?.click()}>
-              <Symbol name="plus" />
-              {UPLOAD_WORDS.addFiles}
-            </Button>
+            <Button
+              label={UPLOAD_WORDS.addFiles}
+              symbol="plus"
+              size="small"
+              onClick={() => input.current?.click()}
+            />
             {onImportFolder ? (
-              <Button size="small" onClick={onImportFolder}>
-                <Symbol name="upFolder" />
-                {UPLOAD_WORDS.importFolder}
-              </Button>
+              <Button
+                label={UPLOAD_WORDS.importFolder}
+                symbol="upFolder"
+                size="small"
+                onClick={onImportFolder}
+              />
             ) : null}
             {queue.summary.finished && queue.summary.retryable > 0 ? (
               <Button
+                label={UPLOAD_WORDS.tryAgain}
                 size="small"
                 pending={queue.sending}
                 onClick={() => void send(true)}
-              >
-                {UPLOAD_WORDS.tryAgain}
-              </Button>
+              />
             ) : null}
           </div>
         </Group>
@@ -277,13 +278,12 @@ function UploadFileRow({
             />
             {row.state === "waiting" || row.state === "refused" ? (
               <IconButton
+                symbol="close"
                 size="small"
                 label={UPLOAD_WORDS.remove(row.name)}
                 word={CONTROL_WORDS.remove}
                 onClick={onRemove}
-              >
-                <Symbol name="close" />
-              </IconButton>
+              />
             ) : null}
           </>
         }
@@ -356,13 +356,12 @@ function DriveLinkField({ folder }: { folder: string | null }) {
             }}
           />
           <Button
+            label={UPLOAD_WORDS.driveLinkAdd}
             type="submit"
             size="base"
             pending={addLink.isPending}
             unmet={link.trim() ? null : UPLOAD_WORDS.driveLinkPlaceholder}
-          >
-            {UPLOAD_WORDS.driveLinkAdd}
-          </Button>
+          />
         </div>
       </Field>
       {email ? (

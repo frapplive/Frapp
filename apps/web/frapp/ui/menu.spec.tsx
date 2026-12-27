@@ -9,7 +9,7 @@ import {
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { size } from "@repo/theme/tokens";
-import { IconButton } from "./icon-button";
+import { IconButton } from "@repo/ui/web/icon-button";
 import {
   ContextMenu,
   MoreMenu,
@@ -461,9 +461,7 @@ describe("a list a row opens, in a window too narrow for it beside the menu (#90
     render(
       <MoreTray label="More controls for Rush">
         <MoreMenu label="Your menu" entries={STATUS} />
-        <IconButton label="Search">
-          <Symbol name="search" />
-        </IconButton>
+        <IconButton symbol="search" label="Search" />
       </MoreTray>,
     );
     await user.click(

@@ -29,7 +29,7 @@ import {
   WELCOME_FLOW_PATH,
 } from "../start/paths";
 import { size, space } from "@repo/theme/phone";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/phone/button";
 import { ErrorCard } from "../ui/states";
 import { dismissToast, errorToast } from "../ui/toast";
 import { GateFrame } from "./gate-frame";

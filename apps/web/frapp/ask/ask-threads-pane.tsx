@@ -17,7 +17,7 @@ import {
   filterAskHistory,
   type AskHistoryMade,
 } from "@repo/validation";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/web/button";
 import { cn } from "../ui/cn";
 import { Dialog } from "../ui/dialog";
 import { EmptyPlace, NothingFound } from "../ui/empty-place";
@@ -248,20 +248,18 @@ export function AskThreadsPane({
         actions={
           <>
             <Button
+              label={ASK_THREADS_COPY.cancel}
               size="small"
               onClick={() => setDeleting(null)}
               disabled={remove.isPending}
-            >
-              {ASK_THREADS_COPY.cancel}
-            </Button>
+            />
             <Button
+              label={ASK_THREADS_COPY.confirmDelete}
               size="small"
               variant="danger"
               pending={remove.isPending}
               onClick={confirmDelete}
-            >
-              {ASK_THREADS_COPY.confirmDelete}
-            </Button>
+            />
           </>
         }
       />

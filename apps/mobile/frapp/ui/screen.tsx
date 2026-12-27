@@ -24,7 +24,7 @@ import { useSharedValue } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { KeyboardAvoidingArea } from "@/lib/keyboard";
 import { color, scrollbar, size, space } from "@repo/theme/phone";
-import { BlurTarget, GlassBackdrop, useBlurTarget } from "./glass";
+import { BlurTarget, GlassBackdrop, useBlurTarget } from "@repo/ui/phone/glass";
 import { useFloatingBarBottom, useFloatingBarRoom } from "./bar-foot";
 import { BarTeller, useBarScroll, useBarTab, useWayBack } from "./bar-host";
 import { type BarAsks, leavesItself } from "./bar-asks";

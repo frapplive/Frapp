@@ -11,7 +11,7 @@ import { NEW_MINUTES_WORDS } from "@repo/hooks/new-minutes";
 import type { MeetingMinutes } from "@repo/hooks/use-meetings";
 import { MINUTES_LINK_COPY, TOAST_UNDO_WORD } from "@repo/validation";
 import { WhoFinder } from "../calendar/who-finder";
-import { Button } from "../ui/button";
+import { Button } from "@repo/ui/web/button";
 import { cn } from "../ui/cn";
 import { DateField } from "../ui/date-field";
 import { TextField } from "../ui/field";
@@ -65,24 +65,22 @@ export function LinkMeeting({
           }),
   });
   return (
-    <Popover
-      track="link-minutes: popover"
-      open={link.open}
-      onOpenChange={link.setOpen}
-      label={link.step === "add" ? C.add : C.link}
-      padded={false}
-      trigger={
-        <Button variant="accent" className="fr:self-start">
-          {C.link}
-        </Button>
-      }
-    >
-      {link.step === "add" ? (
-        <AddStep form={link.form} linking={link.linking} back={link.toPick} />
-      ) : (
-        <PickStep link={link} />
-      )}
-    </Popover>
+    <div className="fr:self-start">
+      <Popover
+        track="link-minutes: popover"
+        open={link.open}
+        onOpenChange={link.setOpen}
+        label={link.step === "add" ? C.add : C.link}
+        padded={false}
+        trigger={<Button label={C.link} variant="accent" />}
+      >
+        {link.step === "add" ? (
+          <AddStep form={link.form} linking={link.linking} back={link.toPick} />
+        ) : (
+          <PickStep link={link} />
+        )}
+      </Popover>
+    </div>
   );
 }
 
@@ -278,16 +276,17 @@ function AddStep({
           }
         />
       </AddRow>
-      <Button
-        type="submit"
-        variant="main"
-        size="small"
-        className="fr:self-end"
-        unmet={form.unmet}
-        pending={linking}
-      >
-        {C.addAndLink}
-      </Button>
+      <div className="fr:self-end">
+        <Button
+          label={C.addAndLink}
+          type="submit"
+          variant="main"
+          size="small"
+
+          unmet={form.unmet}
+          pending={linking}
+        />
+      </div>
     </form>
   );
 }
