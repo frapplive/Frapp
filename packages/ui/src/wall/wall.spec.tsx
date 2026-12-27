@@ -46,15 +46,17 @@ describe("the wall", () => {
     ).toEqual(said);
   });
 
-  it("marks today in rust and the days outside the month more quietly", () => {
+  it("marks today in peach and the days outside the month more quietly", () => {
     const digits = (state: string) =>
       styleOnPhone(
         wallLook,
         draw(PhoneDay, wallDayStates[state]!.props),
         "digits",
       );
-    expect(digits("today, and picked").color).toBe(paper.inkRust);
-    expect(digits("in the week before the month").color).toBe(paper.inkMuted);
-    expect(digits("nothing on it").color).toBe(paper.ink);
+    expect(digits("today, and picked").color).toBe(paper.inkLate);
+    expect(digits("in the week before the month").color).toBe(
+      paper.inkLightMuted,
+    );
+    expect(digits("nothing on it").color).toBe(paper.inkLight);
   });
 });

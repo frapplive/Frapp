@@ -31,7 +31,7 @@ import {
   type MemberPageSay,
   type MemberPlainActions,
 } from "@repo/hooks/member-page";
-import { memberCardStatus } from "@repo/hooks/name-card";
+import { memberCardStatus, nameCardColour } from "@repo/hooks/name-card";
 import { NameCard } from "@repo/ui/web/name-card";
 import { messageRowDescription } from "@repo/chat-core/message-member";
 import {
@@ -377,6 +377,7 @@ function MemberBody({
   return (
     <>
       <NameCard
+        color={nameCardColour(userId)}
         face={
           <Face
             size="card"
@@ -408,7 +409,7 @@ function MemberBody({
             </button>
           ),
         }}
-        menu={<CloseCard surface="paper" onClose={onClose} />}
+        menu={<CloseCard surface="card" onClose={onClose} />}
       />
       {messageState.kind !== "hidden" || page.entries.length > 0 ? (
         <div className="fr:flex fr:items-center fr:gap-1 fr:px-1">
@@ -492,7 +493,7 @@ function CloseCard({
   surface,
   onClose,
 }: {
-  surface?: "paper";
+  surface?: "card";
   onClose: () => void;
 }) {
   return (

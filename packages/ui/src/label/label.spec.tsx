@@ -26,17 +26,15 @@ describe.each(Object.entries(labelStates))("%s", (_, { props, draws }) => {
   });
 });
 
-it("is printed by the paper it is on: dark ink on a sheet, light on a color", () => {
-  const seen = (part: string, on?: "ticket" | "card") =>
+it("is printed by the card it is on, a ticket's color or a task's charcoal", () => {
+  const seen = (part: string, on?: "card") =>
     styleOnPhone(
       labelLook,
       draw(Label, { word: "Required", ink: "bad" as const, on }),
       part,
     );
-  expect(seen("word").color).toBe(paper.inkRust);
-  expect(seen("frame").backgroundColor).toBe(paper.label);
-  expect(seen("word", "ticket").color).toBe(paper.inkRustLight);
-  expect(seen("frame", "ticket").backgroundColor).toBe(paper.labelNight);
+  expect(seen("word").color).toBe(paper.inkRustLight);
+  expect(seen("frame").backgroundColor).toBe(paper.labelNight);
   expect(seen("word", "card").color).toBe(paper.inkLate);
   expect(seen("frame", "card").backgroundColor).toBe(paper.labelTask);
 });
@@ -45,8 +43,7 @@ it("reads on every paper it is printed on", () => {
   const { task, ...events } = ticket;
   const cuts = Object.values(events).flatMap(({ near, far }) => [near, far]);
   for (const [on, papers] of [
-    [undefined, [paper.sheet, paper.sheetEnd]],
-    ["ticket", cuts],
+    [undefined, cuts],
     ["card", [task.near, task.far]],
   ] as const)
     for (const ink of ["good", "bad", "plain"] as const) {

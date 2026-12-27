@@ -1,3 +1,4 @@
+import type { PersonColour } from "@repo/theme/paper";
 import type { ReactNode } from "react";
 import type { Around } from "../look/slot";
 
@@ -19,6 +20,8 @@ export type NameCardRole = {
 };
 
 export type NameCardProps = {
+  /** Whose it is, so whose color it is cut from: the one behind their letters. */
+  color: PersonColour;
   /** Their face, with its own press where it has one. */
   face: ReactNode;
   name: string;

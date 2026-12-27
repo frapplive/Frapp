@@ -6,6 +6,7 @@ import {
   nameCardLine,
   ownCardRoles,
   ownCardStatus,
+  nameCardColour,
 } from "@repo/hooks/name-card";
 import {
   OWN_PROFILE_WORDS as WORDS,
@@ -55,6 +56,7 @@ export function OwnNameCard({
   ];
   return (
     <NameCard
+      color={nameCardColour(profile.id)}
       face={
         <Menu
           label={WORDS.changePhoto}
@@ -89,7 +91,7 @@ export function OwnNameCard({
           mark: (
             <S.expand
               aria-hidden="true"
-              className="fr:size-icon-small fr:shrink-0 fr:text-paper-ink-muted"
+              className="fr:size-icon-small fr:shrink-0 fr:text-paper-ink-light"
             />
           ),
         }

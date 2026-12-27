@@ -4,14 +4,14 @@ import { look } from "../look/look";
 /**
  * An event as a ticket: its hour on a stub in its type's color, a line to tear
  * along, and the rest in the same color with the lights down. The one coming
- * up is white and bigger; one that is over is dark all through.
+ * up is bigger; one that is over is dark all through.
  */
 export const ticketLook = look({
   name: "ticket",
   variants: {
     color: TICKET_COLOURS,
     worn: TICKET_COLOURS,
-    cut: [...TICKET_COLOURS, "sheet"],
+    cut: TICKET_COLOURS,
     size: ["next", "small"],
     fit: ["narrow"],
     state: ["over"],
@@ -81,11 +81,7 @@ export const ticketLook = look({
         borderBottomRightRadius: "group",
       },
       when: {
-        cut: {
-          ...cutInEachColour,
-          // Flat, as the strip it tears along is drawn.
-          sheet: { backgroundColor: "paper.sheet" },
-        },
+        cut: cutInEachColour,
         // The title stands over the picture's top, and a long one, which takes
         // two lines there, has its ticket grow so it still does.
         size: {
@@ -128,7 +124,6 @@ export const ticketLook = look({
           next: {
             text: "heading",
             textWeight: "bold",
-            color: "paper.ink",
             paddingRight: 2,
           },
           small: { text: "label", textWeight: "bold", paddingRight: 0 },
@@ -148,7 +143,6 @@ export const ticketLook = look({
         size: {
           next: {
             text: "body",
-            color: "paper.inkMuted",
             paddingRight: "ticketPictureNext",
           },
           small: { text: "meta", marginTop: 0, paddingRight: 0 },
@@ -159,7 +153,7 @@ export const ticketLook = look({
     until: {
       base: {
         text: "label",
-        color: "paper.inkMuted",
+        color: "paper.inkLight",
         marginTop: 2,
         paddingRight: "ticketPictureNext",
       },

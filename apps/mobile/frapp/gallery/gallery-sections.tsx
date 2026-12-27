@@ -512,10 +512,6 @@ function GallerySortable({ say }: { say: Say }) {
 }
 
 const TYPE_CHIP = paperChipStates["a type to pick"]!.props;
-/** The chips that go on a ticket: the rest are a name card's. */
-const TICKET_CHIPS = Object.entries(paperChipStates).filter(
-  ([, drawn]) => drawn.props.on === "ticket",
-);
 const SOMEBODY = prospectCardStates["one to reach out to"]!.props;
 const NEW_EVENT = eventTicketStates["a new one, with no type yet"]!.props;
 
@@ -539,9 +535,9 @@ export function Lists({ say }: { say: Say }) {
       onSelect: () => say(`Remove ${name}`),
     },
   ];
-  const corner = (
+  const corner = (surface: "paper" | "card") => (
     <IconButton
-      surface="paper"
+      surface={surface}
       label="Close"
       symbol="close"
       onPress={() => say("Close")}
@@ -635,7 +631,7 @@ export function Lists({ say }: { say: Say }) {
               },
             ]) => (
               <View key={state} style={styles.ticket}>
-                <EventTicket {...props} menu={menu && corner}>
+                <EventTicket {...props} menu={menu && corner("paper")}>
                   {children && <PaperChip {...TYPE_CHIP} />}
                 </EventTicket>
                 <Note>{state}</Note>
@@ -662,7 +658,7 @@ export function Lists({ say }: { say: Say }) {
                       : day
                   }
                   faces={faces && <Face name="Aaron Whitfield" size="small" />}
-                  menu={menu && corner}
+                  menu={menu && corner("card")}
                 >
                   {children && <PaperChip {...TYPE_CHIP} />}
                 </OpenedDay>
@@ -704,7 +700,7 @@ export function Lists({ say }: { say: Say }) {
                 <WrittenTask
                   {...props}
                   lead={<TickBox state="free" />}
-                  menu={menu && corner}
+                  menu={menu && corner("card")}
                 >
                   {children && <PaperChip {...TYPE_CHIP} />}
                 </WrittenTask>
@@ -857,11 +853,11 @@ export function Lists({ say }: { say: Say }) {
           ))}
         </Stack>
       </Section>
-      <Section title="Chip on paper">
+      <Section title="Chip on a card">
         <Stack>
           <EventTicket {...NEW_EVENT}>
             <View style={styles.chips}>
-              {TICKET_CHIPS.map(([state, { props }]) => (
+              {Object.entries(paperChipStates).map(([state, { props }]) => (
                 <PaperChip key={state} {...props} />
               ))}
             </View>

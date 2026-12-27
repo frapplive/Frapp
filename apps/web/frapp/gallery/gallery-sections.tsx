@@ -370,10 +370,6 @@ function Tickets() {
   );
 }
 
-/** The chips that go on a ticket: the rest are a name card's. */
-const TICKET_CHIPS = Object.entries(paperChipStates).filter(
-  ([, drawn]) => drawn.props.on === "ticket",
-);
 const NEW_EVENT = eventTicketStates["a new one, with no type yet"]!.props;
 
 /** What waits on somebody, in every state. */
@@ -464,7 +460,7 @@ function MinutesParts() {
               }
               menu={opened.menu && <CornerButton />}
             >
-              {opened.children && <PaperChip word="Everyone" on="ticket" />}
+              {opened.children && <PaperChip word="Everyone" />}
             </OpenedDay>
           </Sample>
         ))}
@@ -483,9 +479,7 @@ function MinutesParts() {
                 lead={<TickBox state="free" />}
                 menu={written.menu && <CornerButton />}
               >
-                {written.children && (
-                  <PaperChip word="Devin Okafor" on="ticket" />
-                )}
+                {written.children && <PaperChip word="Devin Okafor" />}
               </WrittenTask>
             </Sample>
           ),
@@ -507,10 +501,10 @@ function MinutesParts() {
   );
 }
 
-/** The button a sheet of paper has at its corner. */
+/** The button a colored card has at its corner. */
 function CornerButton() {
   return (
-    <IconButton surface="paper" label="Close" onClick={noop}>
+    <IconButton surface="card" label="Close" onClick={noop}>
       <S.close aria-hidden="true" />
     </IconButton>
   );
@@ -525,7 +519,14 @@ function EventTickets() {
           <Sample key={state} stack label={state}>
             <EventTicket
               {...drawn.props}
-              menu={drawn.props.menu && <CornerButton />}
+              menu={
+                drawn.props.menu && (
+                  <S.more
+                    aria-hidden="true"
+                    className="fr:size-icon fr:text-paper-ink"
+                  />
+                )
+              }
             />
           </Sample>
         ))}
@@ -662,7 +663,7 @@ function PaperChips() {
       <Sample stack label="a type, or who may read it, on a ticket">
         <EventTicket {...NEW_EVENT}>
           <div className="fr:flex fr:flex-wrap fr:gap-2">
-            {TICKET_CHIPS.map(([state, { props }]) => (
+            {Object.entries(paperChipStates).map(([state, { props }]) => (
               <PaperChip key={state} {...props} />
             ))}
           </div>

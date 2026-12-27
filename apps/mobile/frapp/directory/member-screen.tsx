@@ -20,7 +20,7 @@ import {
   type MemberPageMember,
   type MemberPlainActions,
 } from "@repo/hooks/member-page";
-import { memberCardStatus } from "@repo/hooks/name-card";
+import { memberCardStatus, nameCardColour } from "@repo/hooks/name-card";
 import { useMemberByUserId } from "@repo/hooks/use-members";
 import { usePointWords } from "@repo/hooks/use-point-words";
 import { color, size, space, text } from "@repo/theme/phone";
@@ -188,6 +188,7 @@ function Member({
     <View style={styles.page}>
       <View style={styles.card}>
         <NameCard
+          color={nameCardColour(userId)}
           face={
             <Face
               size="card"
@@ -222,7 +223,7 @@ function Member({
           menu={
             page.entries.length > 0 ? (
               <HeaderMenu
-                surface="paper"
+                surface="card"
                 label={WORDS.memberActions(page.name)}
                 entries={page.entries}
               />

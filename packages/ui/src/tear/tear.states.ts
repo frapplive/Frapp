@@ -28,8 +28,8 @@ export const tearStates: Record<string, { props: TearProps; draws: Part[] }> = {
     props: { stub: { worn: "sky" }, body: "sky", size: "small" },
     draws: DRAWS,
   },
-  "a white one's": {
-    props: { stub: { color: "amber" }, body: "sheet", size: "next" },
+  "the one coming up": {
+    props: { stub: { color: "amber" }, body: "amber", size: "next" },
     draws: DRAWS,
   },
 };

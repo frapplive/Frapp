@@ -199,9 +199,6 @@
   .ui-ticket-body:where(.ui-ticket-body--cut-green) {
     background-image: var(--fr-background-image-paper-ticket-green);
   }
-  .ui-ticket-body:where(.ui-ticket-body--cut-sheet) {
-    background-color: var(--fr-color-paper-sheet);
-  }
   .ui-ticket-body:where(.ui-ticket-body--size-next) {
     justify-content: flex-start;
     padding-block: var(--fr-spacing-6);
@@ -268,7 +265,6 @@
     letter-spacing: var(--fr-text-heading--letter-spacing);
     font-weight: var(--fr-text-heading--font-weight);
     font-weight: var(--fr-font-weight-bold);
-    color: var(--fr-color-paper-ink);
     padding-right: var(--fr-spacing-2);
   }
   .ui-ticket-title:where(.ui-ticket-title--size-small) {
@@ -302,7 +298,6 @@
     line-height: var(--fr-text-body--line-height);
     letter-spacing: var(--fr-text-body--letter-spacing);
     font-weight: var(--fr-text-body--font-weight);
-    color: var(--fr-color-paper-ink-muted);
     padding-right: var(--fr-spacing-ticket-picture-next);
   }
   .ui-ticket-place:where(.ui-ticket-place--size-small) {
@@ -327,7 +322,7 @@
     line-height: var(--fr-text-label--line-height);
     letter-spacing: var(--fr-text-label--letter-spacing);
     font-weight: var(--fr-text-label--font-weight);
-    color: var(--fr-color-paper-ink-muted);
+    color: var(--fr-color-paper-ink-light);
     margin-top: var(--fr-spacing-2);
     padding-right: var(--fr-spacing-ticket-picture-next);
   }

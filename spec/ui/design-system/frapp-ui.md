@@ -340,7 +340,7 @@ A row shows the first one or two of a set, such as a member's roles, and then a 
 An event as paper: `Ticket` in [`packages/ui/src/ticket`](../../../packages/ui/src/ticket), drawn from one look on web and the phone. It replaced the event row, and with it the outlines around what is on now and what starts soon.
 
 - The hour stands on a stub in the event type's colour, black on it. The rest is the same colour with the lights down, or grey for an event with no type (`ticket` in `@repo/theme/paper`). Opened, it is the [`EventTicket`](#eventticket).
-- One ticket on Calendar, never two, is white and bigger: the first event on now (`eventOnAt`, the rule every Now surface reads), or else the first timed one still to start. It says "Now, until 4:00 PM" or "Until 4:00 PM". An all-day event is never it.
+- One ticket on Calendar, never two, is bigger, in its own colour like the rest: the first event on now (`eventOnAt`, the rule every Now surface reads), or else the first timed one still to start. It says "Now, until 4:00 PM" or "Until 4:00 PM". An all-day event is never it.
 - The other tickets leave out when they end, except one that is on now ("Now, until 4:00 PM" leads its line). One that lasts for days says it on any ticket, by its day: "Until Sunday, December 6".
 - One that is over is dark all through, its picture faded.
 - What a row said with a symbol is a small label on it: Required, or how a required event went (Attended, Missed, Excused). A label's color is never the only thing that says it.
@@ -458,15 +458,15 @@ A word printed on a ticket or a task's card: `Label` and `Labels` in [`packages/
 
 ### PaperChip
 
-A pick made on paper or on a ticket (`on="ticket"`): `PaperChip` in [`packages/ui/src/paper-chip`](../../../packages/ui/src/paper-chip). A new event's types are a row of them on its ticket, each with its colour, and the one picked has a tick and colours the ticket. Who may read minutes being written is one on their ticket too. A [`NameCard`](#namecard)'s roles are the `small` one.
+A pick made on a colored card: `PaperChip` in [`packages/ui/src/paper-chip`](../../../packages/ui/src/paper-chip). A new event's types are a row of them on its ticket, each with its colour, and the one picked has a tick and colours the ticket. Who may read minutes being written is one on their ticket too. A [`NameCard`](#namecard)'s roles are the `small` one.
 
 ### Wall
 
-The calendar on the wall: `Wall` in [`packages/ui/src/wall`](../../../packages/ui/src/wall), a month on paper under a band with its name ([#9143](https://github.com/frapplive/Frapp/issues/9143)). It is on top of Calendar, and there is no Month view beside it. What a page of it holds is `useWallCalendar`, for both apps.
+The calendar on the wall: `Wall` in [`packages/ui/src/wall`](../../../packages/ui/src/wall), a month in coral with the lights down, under a bright band with its name ([#9143](https://github.com/frapplive/Frapp/issues/9143)). It is on top of Calendar, and there is no Month view beside it. What a page of it holds is `useWallCalendar`, for both apps.
 
 - It shows a week, and the month once its foot is pulled or pressed. On web, where the days have room beside it, it is always the month (`small`).
 - A day has a dot for each event in its type's color, and one plain dot for its tasks and birthdays, three at most (`WallDay`). A screen reader hears what is on it.
-- Today's number is in rust, and the day picked has a ring drawn by hand. The list starts from the day picked. Turning a page picks nothing, so the list stays put.
+- Today's number is in peach, and the day picked has a ring drawn by hand. The list starts from the day picked. Turning a page picks nothing, so the list stays put.
 - The days are one Tab stop on web, which the arrows move about in.
 
 ### Box
@@ -475,8 +475,9 @@ The calendar on the wall: `Wall` in [`packages/ui/src/wall`](../../../packages/u
 
 ### NameCard
 
-Who someone is, on one sheet of paper: `NameCard` in [`packages/ui/src/name-card`](../../../packages/ui/src/name-card), drawn from one look on web and the phone ([#9146](https://github.com/frapplive/Frapp/issues/9146), [#9149](https://github.com/frapplive/Frapp/issues/9149)). It leads a member's page and your own Profile, and nothing else on either is paper.
+Who someone is, on a card in their own color: `NameCard` in [`packages/ui/src/name-card`](../../../packages/ui/src/name-card), drawn from one look on web and the phone ([#9146](https://github.com/frapplive/Frapp/issues/9146), [#9149](https://github.com/frapplive/Frapp/issues/9149)). It leads a member's page and your own Profile, and nothing else on either is a card like it.
 
+- Its color is the one behind their letters (`nameCardColour`), darker than a ticket's, with light words. A photo doesn't change it.
 - Their face, their name, then one line: what they go by, else what they study, and the year they graduate ("Economics, 2028"). A year alone says whose it is ("Class of 2028").
 - Under it, how they are right now, as a dot and a word. A time out says so there, before anything else would.
 - Then their bio, and their first three roles, highest first, each with its color as a dot, and a count of the rest (one more is shown, not counted). Actives and Alumni get no chip, because they say nothing there. The dot is the only color a role brings.

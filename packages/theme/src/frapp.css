@@ -86,42 +86,38 @@
   --color-event-teal: #4fd1c5;
   --color-event-green: #7fdc97;
 
-  /* Paper, and the tickets cut from each event type's color */
-  --color-paper-sheet: #fdf8ee;
-  --color-paper-sheet-end: #e9dfcf;
+  /* Paper: the tickets cut from each event type's color, and a person's card from theirs */
+  --color-paper-print: #fdf8ee;
   --color-paper-coral: #a85a43;
   --color-paper-coral-end: #8f4936;
   --color-paper-violet: #5a4d76;
   --color-paper-violet-end: #463c59;
-  --color-paper-under: #b8ae9f;
-  --color-paper-under-far: #8f8679;
-  --color-paper-ring: #c4553a;
+  --color-paper-under: #483030;
+  --color-paper-under-far: #36262a;
+  --color-paper-ring: #ff9d85;
   --color-paper-label: rgba(28, 27, 33, 0.08);
   --color-paper-label-night: rgba(0, 0, 0, 0.28);
   --color-paper-label-task: rgba(255, 245, 226, 0.11);
-  --color-paper-rule: rgba(28, 27, 33, 0.16);
   --color-paper-rule-night: rgba(255, 245, 226, 0.16);
   --color-paper-ink: #1c140c;
   --color-paper-ink-muted: #454350;
   --color-paper-ink-light: #fff5e2;
   --color-paper-ink-light-muted: #cfc7ba;
   --color-paper-ink-rust: #8f2f1a;
-  --color-paper-ink-green: #1f5f38;
   --color-paper-ink-rust-light: #ffe2d5;
   --color-paper-ink-green-light: #bdf3d0;
   --color-paper-ink-late: #ffb9a3;
-  --background-image-paper-sheet: linear-gradient(180deg, #fdf8ee, #e9dfcf);
   --background-image-paper-coral: linear-gradient(180deg, #a85a43, #8f4936);
   --background-image-paper-violet: linear-gradient(180deg, #5a4d76, #463c59);
-  --color-dot-plain: #999083;
-  --color-dot-amber: #B28C49;
-  --color-dot-coral: #BB6759;
-  --color-dot-sky: #5487B6;
-  --color-dot-pink: #B46A8A;
-  --color-dot-sand: #A08870;
-  --color-dot-lime: #93A54F;
-  --color-dot-teal: #40988E;
-  --color-dot-green: #61A06D;
+  --color-dot-plain: #DFD9CF;
+  --color-dot-amber: #F6D598;
+  --color-dot-coral: #FFB2A7;
+  --color-dot-sky: #9ED0FF;
+  --color-dot-pink: #F8B5D5;
+  --color-dot-sand: #E6D1BD;
+  --color-dot-lime: #D9ED9D;
+  --color-dot-teal: #8BE1D9;
+  --color-dot-green: #ABE8BA;
   --color-ticket-stub-plain: #D4CBBD;
   --color-ticket-plain: #665E5D;
   --background-image-paper-ticket-plain: linear-gradient(90deg, #665E5D, #4D4647);
@@ -152,6 +148,12 @@
   --color-ticket-stub-task: #e9e1d3;
   --color-ticket-task: #38343b;
   --background-image-paper-ticket-task: linear-gradient(90deg, #38343b, #28252c);
+  --background-image-paper-person-orange: linear-gradient(90deg, #68442D, #4A3126);
+  --background-image-paper-person-pink: linear-gradient(90deg, #683B4D, #4A2C3A);
+  --background-image-paper-person-green: linear-gradient(90deg, #3E5C48, #304037);
+  --background-image-paper-person-blue: linear-gradient(90deg, #325568, #293C4B);
+  --background-image-paper-person-purple: linear-gradient(90deg, #53496E, #3D344E);
+  --background-image-paper-person-yellow: linear-gradient(90deg, #655338, #483B2D);
 
   /* Faces without a photo */
   --color-face-1: #3a2a22;

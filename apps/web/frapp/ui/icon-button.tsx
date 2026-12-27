@@ -3,7 +3,7 @@
 import type { ComponentPropsWithRef, ReactNode } from "react";
 import { cn } from "./cn";
 import type { ControlSize } from "./control-size";
-import { FOCUS_CLASS, FOCUS_ON_PAPER_CLASS, REACH_CLASS } from "./focus";
+import { FOCUS_CLASS, REACH_CLASS } from "./focus";
 import { HoverWord } from "./hover-word";
 import { pressAttributes } from "./press-name";
 import { usePaneHeaderFold } from "./narrow";
@@ -35,15 +35,14 @@ const ICON_BUTTON_TONE_CLASSES = {
  * fill: the round button that sits beside a worded quiet button and must
  * read as its pair (the sidebar's Search beside New, R10ChapterWeb), as the
  * phone's `surface="filled"` does (#8315). Each look carries its own whole
- * list of fills, since `cn` doesn't merge. `paper` is on a sheet of paper, a
- * name card's Close: in ink, with the ring that shows there.
+ * list of fills, since `cn` doesn't merge. `card` is on a colored card, a name
+ * card's Close: in the card's own light ink.
  */
 const ICON_BUTTON_SURFACE_CLASSES = {
   bare: "fr:bg-transparent fr:hover:bg-fill-hover fr:active:bg-fill-active fr:disabled:hover:bg-transparent fr:aria-disabled:hover:bg-transparent fr:aria-disabled:active:bg-transparent fr:data-[state=open]:bg-fill-active fr:aria-pressed:bg-fill-active",
   filled:
     "fr:bg-fill-control fr:hover:bg-fill-control-hover fr:active:bg-fill-control-pressed fr:disabled:hover:bg-fill-control fr:aria-disabled:hover:bg-fill-control fr:aria-disabled:active:bg-fill-control fr:data-[state=open]:bg-fill-control-pressed fr:aria-pressed:bg-fill-control-pressed",
-  paper:
-    "fr:bg-transparent fr:hover:bg-paper-label fr:active:bg-paper-label fr:data-[state=open]:bg-paper-label",
+  card: "fr:bg-transparent fr:hover:bg-paper-label-night fr:active:bg-paper-label-night fr:data-[state=open]:bg-paper-label-night",
 } as const;
 
 /** Over the house (`on-house.ts`): the quiet button's floor and edge, and its height. */
@@ -78,8 +77,8 @@ const iconButtonClass = (
   cn(
     ICON_BUTTON_CLASS,
     ICON_BUTTON_CORNER_CLASSES[corner],
-    surface === "paper"
-      ? "fr:text-paper-ink-muted fr:hover:text-paper-ink"
+    surface === "card"
+      ? "fr:text-paper-ink-light"
       : ICON_BUTTON_TONE_CLASSES[tone],
     onHouse
       ? ICON_BUTTON_ON_HOUSE_CLASS
@@ -88,7 +87,7 @@ const iconButtonClass = (
           ICON_BUTTON_SIZE_CLASSES[size],
           ICON_BUTTON_SURFACE_CLASSES[surface],
         ),
-    surface === "paper" ? FOCUS_ON_PAPER_CLASS : FOCUS_CLASS,
+    FOCUS_CLASS,
     REACH_CLASS,
     "fr:[&>svg]:size-icon",
   );

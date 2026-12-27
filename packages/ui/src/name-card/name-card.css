@@ -14,8 +14,25 @@
     padding-left: var(--fr-spacing-4);
     padding-right: var(--fr-spacing-4);
     border-radius: var(--fr-radius-pane);
-    background-image: var(--fr-background-image-paper-sheet);
     box-shadow: var(--fr-shadow-paper);
+  }
+  .ui-name-card-frame:where(.ui-name-card-frame--color-orange) {
+    background-image: var(--fr-background-image-paper-person-orange);
+  }
+  .ui-name-card-frame:where(.ui-name-card-frame--color-pink) {
+    background-image: var(--fr-background-image-paper-person-pink);
+  }
+  .ui-name-card-frame:where(.ui-name-card-frame--color-green) {
+    background-image: var(--fr-background-image-paper-person-green);
+  }
+  .ui-name-card-frame:where(.ui-name-card-frame--color-blue) {
+    background-image: var(--fr-background-image-paper-person-blue);
+  }
+  .ui-name-card-frame:where(.ui-name-card-frame--color-purple) {
+    background-image: var(--fr-background-image-paper-person-purple);
+  }
+  .ui-name-card-frame:where(.ui-name-card-frame--color-yellow) {
+    background-image: var(--fr-background-image-paper-person-yellow);
   }
   .ui-name-card-head {
     position: relative;
@@ -67,7 +84,7 @@
     letter-spacing: var(--fr-text-display-small--letter-spacing);
     font-weight: var(--fr-text-display-small--font-weight);
     font-weight: var(--fr-font-weight-bold);
-    color: var(--fr-color-paper-ink);
+    color: var(--fr-color-paper-ink-light);
   }
   .ui-name-card-line {
     position: relative;
@@ -80,7 +97,7 @@
     line-height: var(--fr-text-body--line-height);
     letter-spacing: var(--fr-text-body--letter-spacing);
     font-weight: var(--fr-text-body--font-weight);
-    color: var(--fr-color-paper-ink-muted);
+    color: var(--fr-color-paper-ink-light);
   }
   .ui-name-card-status {
     position: relative;
@@ -118,7 +135,7 @@
     background-color: var(--fr-color-paper-ring);
   }
   .ui-name-card-tone:where(.ui-name-card-tone--tone-faint) {
-    background-color: var(--fr-color-paper-under-far);
+    background-color: var(--fr-color-paper-ink-light-muted);
   }
   .ui-name-card-status-word {
     position: relative;
@@ -132,7 +149,7 @@
     letter-spacing: var(--fr-text-body--letter-spacing);
     font-weight: var(--fr-text-body--font-weight);
     font-weight: var(--fr-font-weight-semibold);
-    color: var(--fr-color-paper-ink);
+    color: var(--fr-color-paper-ink-light);
   }
   .ui-name-card-bio {
     position: relative;
@@ -145,7 +162,7 @@
     line-height: var(--fr-text-body-large--line-height);
     letter-spacing: var(--fr-text-body-large--letter-spacing);
     font-weight: var(--fr-text-body-large--font-weight);
-    color: var(--fr-color-paper-ink);
+    color: var(--fr-color-paper-ink-light);
   }
   .ui-name-card-roles {
     position: relative;
