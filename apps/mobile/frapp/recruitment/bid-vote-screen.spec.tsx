@@ -269,7 +269,7 @@ beforeEach(() => {
     facts: [],
     loading: false,
     loadingNotes: false,
-    failed: false,
+    failed: null,
     tryAgain: vi.fn(),
   };
 });
@@ -291,7 +291,7 @@ describe("a vote in the room", () => {
       "Brandon's prospect · Class of 2029",
       "4.5",
       "from 14 ratings",
-      "Your vote is anonymous. 67% yes to pass.",
+      "Your vote is anonymous.",
       "24 needed",
       WORDS.haveVoted(31, 47),
     ]) {
@@ -396,7 +396,7 @@ describe("a vote in the room", () => {
     });
     expect(text()).toContain(WORDS.notPassed);
     expect(text()).toContain(WORDS.count(9, 30));
-    expect(text()).toContain("Only officers see the count.");
+    expect(text()).toContain(WORDS.hushed);
     expect(find(WORDS.whoVoted)).toHaveLength(0);
     await press(WORDS.next);
     expect(state.run).toHaveBeenLastCalledWith({ do: "open", nameId: "n3" });
@@ -428,7 +428,7 @@ describe("a vote in the room", () => {
       }),
     );
     expect(text()).toContain(WORDS.count(39, 4, 1));
-    expect(text()).not.toContain("Only officers");
+    expect(text()).not.toContain(WORDS.hushed);
   });
 
   it("says a name is still to come before it is opened", async () => {
@@ -511,7 +511,7 @@ describe("a vote open for a day", () => {
     for (const words of [
       "Bid vote, 2 of 3",
       "Joel Bergstrom",
-      "Closes tomorrow at 8:00 PM.",
+      "Closes tomorrow at\u00a08:00\u00a0PM.",
     ]) {
       expect(text()).toContain(words);
     }
@@ -593,7 +593,7 @@ describe("a vote open for a day", () => {
       ],
     });
     await draw(short);
-    expect(text()).toContain(WORDS.tooFewOf(19, 47));
+    expect(text()).toContain(WORDS.tooFewOf(19, 24));
     expect(text()).toContain(WORDS.count(30, 2));
     expect(find(WORDS.extend)).toHaveLength(0);
     expect(find(WORDS.endWithout)).toHaveLength(0);
@@ -842,9 +842,10 @@ describe("what the chapter knows of whoever is up", () => {
     expect(find("Yes")).not.toHaveLength(0);
   });
 
-  it("says the notes couldn't be read, and still takes an answer", async () => {
-    state.about = { ...state.about, failed: true };
+  it("says what couldn't be read, and still takes an answer", async () => {
+    state.about = { ...state.about, failed: WORDS.failed.about };
     await draw(forADay());
+    expect(text()).toContain(WORDS.failed.about);
     await press(/^Try again/);
     expect(state.about.tryAgain).toHaveBeenCalledTimes(1);
     expect(pills()).toHaveLength(3);

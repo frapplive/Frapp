@@ -1,12 +1,14 @@
-import { useState } from "react";
-import { showAllLabel } from "@repo/validation";
+import { useEffect, useState } from "react";
+import type { UseQueryResult } from "@tanstack/react-query";
+import { statusOf } from "@repo/api-sdk";
 import type { RushBidVoteNameView } from "./rush-bid-vote";
 import { RUSH_BID_VOTE_WORDS as WORDS } from "./rush-bid-vote-words";
 import { rushPastDayInSentence, rushTodayKey } from "./rush-dates";
 import { useRushEntry } from "./rush-entry";
 import { rushLastContactSince } from "./rush-people";
 import { rushNotesMode } from "./rush-pipeline";
-import { rushNoteDay } from "./rush-prospect-pane";
+import { RUSH_PROSPECT_WORDS } from "./rush-prospect";
+import { rushNoteDay, useRushNewest } from "./rush-prospect-pane";
 import { useMemberDisplayNames } from "./use-members";
 import {
   useRushContacts,
@@ -28,6 +30,16 @@ type Of = Pick<RushBidVoteNameView, "candidateId"> | null | undefined;
 
 /** What members say, on the card before the rest is asked for. */
 const NOTES_SHOWN = 2;
+
+/** How long a vote waits for what is known of somebody, at the most. */
+export const BID_VOTE_ABOUT_WAIT_MS = 1500;
+
+/** A read's first try is still out: one that failed is not worth waiting on. */
+const isComing = (read: UseQueryResult<unknown>) =>
+  read.isLoading && read.failureCount === 0;
+/** A 403 is a role that has just lost it, not something to try again. */
+const isLost = (read: UseQueryResult<unknown>) =>
+  read.isError && !read.data && statusOf(read.error) !== 403;
 
 export type RushBidVoteFact = { key: "met" | "last"; words: string };
 
@@ -94,20 +106,33 @@ export function useRushBidVoteAbout({
   useRushContacts(next.candidate?.id);
   useRushNotes(next.candidate?.id, { enabled: next.readNotes });
 
-  const [allFor, setAllFor] = useState<string | null>(null);
   const said = [...((readNotes && notes.data) || [])].sort((a, b) =>
     b.created_at.localeCompare(a.created_at),
   );
   // How the vote stands is what the card is for once there is some of it.
   const counted = Boolean(name?.turnout || name?.split);
   const shown = few || name?.split ? 1 : NOTES_SHOWN;
-  // "Show all" never hides just one.
-  const folded = allFor !== name?.key && said.length > shown + 1;
+  const newest = useRushNewest(said, "first", {
+    shown,
+    opened: `${name?.key}:${shown}:${notes.isSuccess}`,
+  });
+
+  const [waitedFor, setWaitedFor] = useState<string | null>(null);
+  const key = name?.key ?? null;
+  useEffect(() => {
+    const timer = setTimeout(() => setWaitedFor(key), BID_VOTE_ABOUT_WAIT_MS);
+    return () => clearTimeout(timer);
+  }, [key]);
+  const lost = [
+    ...(reads ? [pipeline] : []),
+    ...(candidate && !counted ? [contacts] : []),
+    ...(readNotes ? [notes] : []),
+  ].filter(isLost);
 
   const today = rushTodayKey();
   return {
     /** What members say, newest first. */
-    notes: (folded ? said.slice(0, shown) : said).map((note) => ({
+    notes: newest.items.map((note) => ({
       id: note.id,
       name: note.author_name,
       src: faces.avatarFor(note.author_id),
@@ -115,26 +140,27 @@ export function useRushBidVoteAbout({
       day: rushNoteDay(note, today),
       words: note.body,
     })),
-    showAll: folded
-      ? {
-          label: showAllLabel(said.length),
-          show: () => setAllFor(name?.key ?? null),
-        }
-      : null,
+    showAll: newest.showAll,
     facts:
       candidate && contacts.data && !counted
         ? bidVoteFacts(candidate, contacts.data, today)
         : [],
-    /** The first read is still out, so the card is about to grow. */
+    /** The card is about to grow, and it is worth a moment's wait. */
     loading:
-      !entry.settled ||
-      pipeline.isLoading ||
-      contacts.isLoading ||
-      notes.isLoading,
+      waitedFor !== key &&
+      (!entry.settled ||
+        isComing(pipeline) ||
+        (!counted && isComing(contacts)) ||
+        isComing(notes)),
     /** What members say is for this viewer, and on its way. */
     loadingNotes: notes.isLoading,
-    /** What members say is for this viewer, and couldn't be read. */
-    failed: readNotes && notes.isError && !notes.data,
-    tryAgain: () => void notes.refetch(),
+    /** Some of it is for this viewer, and couldn't be read. */
+    failed:
+      lost.length === 0
+        ? null
+        : lost.every((read) => read === notes)
+          ? RUSH_PROSPECT_WORDS.cantLoadNotes
+          : WORDS.failed.about,
+    tryAgain: () => lost.forEach((read) => void read.refetch()),
   };
 }

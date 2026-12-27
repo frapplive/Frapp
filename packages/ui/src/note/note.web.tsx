@@ -8,14 +8,14 @@ const uiClass = webLook<NoteLook>("note");
 const WORDS_CLASS = "fr:break-words fr:whitespace-pre-wrap";
 
 /** What somebody wrote about a person. */
-export function Note({ face, name, day, words, writing, menu }: NoteProps) {
+export function Note({ face, name, day, words, writing, on, menu }: NoteProps) {
   return (
     <div className={uiClass("frame")}>
       {face}
       <div className={uiClass("main", {}, "fr:min-w-0")}>
         <p className={uiClass("head")}>
           <span className={uiClass("name")}>{name}</span>
-          <span className={uiClass("day")}>{day}</span>
+          <span className={uiClass("day", { on })}>{day}</span>
         </p>
         {writing ? (
           words

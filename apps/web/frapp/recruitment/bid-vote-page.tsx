@@ -147,6 +147,7 @@ function Vote({
   const { hold } = usePaidWriteHold();
   const { ref, width } = useElementWidth<HTMLDivElement>();
   const stageRef = useRef<HTMLDivElement>(null);
+  const scrollerRef = useRef<HTMLDivElement>(null);
   const { stage, headerAction } = view;
   const { ask, asked } = page;
 
@@ -154,8 +155,9 @@ function Vote({
   const stageKey = stage?.key;
   // Whoever is up next is read from their name down.
   useEffect(() => {
-    const box = stageRef.current;
-    if (box) box.scrollTop = 0;
+    for (const { current: box } of [scrollerRef, stageRef]) {
+      if (box) box.scrollTop = 0;
+    }
   }, [stageKey]);
   const stacked = width !== null && width < size.askColumn;
   const tight = width !== null && width < PANE_TIGHT_WIDTH;
@@ -198,6 +200,7 @@ function Vote({
       <div ref={ref} className="fr:flex fr:min-h-0 fr:flex-1 fr:flex-col">
         {stage ? (
           <div
+            ref={scrollerRef}
             className={cn(
               "fr:mx-auto fr:flex fr:min-h-0 fr:w-full fr:flex-1",
               stacked

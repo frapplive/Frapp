@@ -65,6 +65,8 @@ export function AnswerPills<T extends string>({
           ) : null}
           <Text
             numberOfLines={1}
+            // A third of a small phone is narrower than "Abstain" and its check.
+            adjustsFontSizeToFit
             style={[
               styles.label,
               stage && styles.labelStage,
@@ -87,7 +89,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     justifyContent: "center",
     alignItems: "center",
-    gap: space[2],
+    gap: space[1],
     paddingHorizontal: space[4],
     borderRadius: radius.button,
     backgroundColor: color.fillControl,

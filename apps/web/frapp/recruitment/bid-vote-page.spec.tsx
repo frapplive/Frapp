@@ -16,7 +16,10 @@ import {
   type RushBidVotePick,
 } from "@repo/hooks/rush-bid-vote";
 import type { useRushBidVoteAbout } from "@repo/hooks/rush-bid-vote-about";
-import { RUSH_BID_VOTE_ANSWER_TRACK } from "@repo/hooks/rush-bid-vote-words";
+import {
+  RUSH_BID_VOTE_ANSWER_TRACK,
+  RUSH_BID_VOTE_WORDS as WORDS,
+} from "@repo/hooks/rush-bid-vote-words";
 import { openedFrom } from "@/tests/opened-from";
 import { attachBidVote } from "../shell/use-bid-vote-live";
 import { BidVotePage } from "./bid-vote-page";
@@ -233,7 +236,7 @@ beforeEach(() => {
       facts: [],
       loading: false,
       loadingNotes: false,
-      failed: false,
+      failed: null,
       tryAgain: vi.fn(),
     },
   });
@@ -256,9 +259,7 @@ describe("A vote in the room", () => {
     expect(
       screen.getByRole("heading", { level: 2, name: "Owen Bradley" }),
     ).toBeInTheDocument();
-    expect(
-      screen.getByText("Your vote is anonymous. 67% yes to pass."),
-    ).toBeInTheDocument();
+    expect(screen.getByText("Your vote is anonymous.")).toBeInTheDocument();
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(
       "Bid vote · 1 of 2",
     );
@@ -326,7 +327,13 @@ describe("A vote in the room", () => {
     const count = /39 yes, 4 no, 1 abstained/;
     expect(screen.queryByText(count)).toBeNull();
     await press("Show the count");
-    expect(screen.getByText(count)).toBeInTheDocument();
+    // It opens under its button, which stays where it was pressed.
+    expect(
+      button("Hide the count").compareDocumentPosition(
+        screen.getByText(count),
+      ) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(screen.queryByText(WORDS.hushed)).toBeNull();
     await press("Next person");
     expect(state.run).toHaveBeenCalledWith({ do: "open", nameId: "n2" });
 
@@ -427,10 +434,28 @@ describe("A vote in the room", () => {
         ],
       }),
     );
-    expect(screen.queryByText("Only officers see the count.")).toBeNull();
+    expect(screen.queryByText(WORDS.hushed)).toBeNull();
     expect(screen.getByText("Finn Gallagher")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("tab", { name: "No 0" }));
     expect(screen.getByText("Nobody")).toBeInTheDocument();
+  });
+
+  it("opens the next person's answers on Yes again", async () => {
+    const seen = {
+      ...AT.closed,
+      ...COUNTS,
+      names_seen_by: "everyone",
+      viewer_sees_names: true,
+    } as const;
+    draw(inRoom({ names: [owen(seen), nico(seen)] }));
+    const yes = () => screen.getByRole("tab", { name: /^Yes/ });
+    const other = screen
+      .getAllByRole("button", { name: /, Passed$/ })
+      .find((row) => row.getAttribute("aria-current") !== "true");
+    await userEvent.click(screen.getByRole("tab", { name: "No 0" }));
+    expect(yes()).toHaveAttribute("aria-selected", "false");
+    await userEvent.click(other!);
+    expect(yes()).toHaveAttribute("aria-selected", "true");
   });
 
   it("keeps names only the runner may see behind the lock", async () => {
@@ -564,6 +589,31 @@ describe("A vote in the room", () => {
         name: "Nico Ferrara",
       }),
     ).toBeInTheDocument();
+  });
+
+  it.each([
+    ["one column", 390],
+    ["two", 1200],
+  ])("reads the next person from their name down, in %s", (_, width) => {
+    state.windowForm = "rail";
+    state.width = width;
+    const { rerender } = draw(forADay({ names: [owen(), nico()] }));
+    const scrollers = () => {
+      const found: HTMLElement[] = [];
+      let node = document.querySelector("h2")!.parentElement;
+      for (; node; node = node.parentElement) {
+        if (node.className.includes("overflow-y-auto")) found.push(node);
+      }
+      return found;
+    };
+    expect(scrollers()).not.toHaveLength(0);
+    for (const box of scrollers()) box.scrollTop = 300;
+    state.vote = forADay({ names: [owen({ viewer_answer: "yes" }), nico()] });
+    rerender(<BidVotePage voteId="v1" />);
+    expect(
+      screen.getByRole("heading", { level: 2, name: "Nico Ferrara" }),
+    ).toBeInTheDocument();
+    expect(scrollers().map((box) => box.scrollTop)).toEqual([0]);
   });
 
   it("joins the vote's live count with the app's own adapter", () => {
@@ -718,7 +768,7 @@ describe("A vote that stays open", () => {
       }),
     );
     const [owens] = screen.getAllByRole("listitem");
-    expect(owens).toHaveTextContent("Too few voted, 12 of 47");
+    expect(owens).toHaveTextContent("Too few voted, 12 of the 24 needed");
     await press("Keep open another day");
     expect(state.run).toHaveBeenCalledWith({ do: "extend", voteId: "v1" });
     await press("End without a result");
@@ -938,9 +988,10 @@ describe("What the chapter knows of whoever is up", () => {
     expect(answers("Owen Bradley")).toHaveLength(3);
   });
 
-  it("says the notes couldn't be read, and still takes an answer", async () => {
-    state.about = { ...state.about, failed: true };
+  it("says what couldn't be read, and still takes an answer", async () => {
+    state.about = { ...state.about, failed: WORDS.failed.about };
     draw(forADay());
+    expect(screen.getByText(WORDS.failed.about)).toBeInTheDocument();
     await press("Try again");
     expect(state.about.tryAgain).toHaveBeenCalledTimes(1);
     expect(answers("Owen Bradley")).toHaveLength(3);

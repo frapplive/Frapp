@@ -76,7 +76,7 @@ describe("a vote in the room, while a name is open", () => {
       title: "Bid vote, 2 of 3",
       titleLine: "Bid vote · 2 of 3",
       onWall: false,
-      rules: "Your vote is anonymous. 67% yes to pass.",
+      rules: "Your vote is anonymous.",
       headerAction: null,
       actions: [],
       stage: {
@@ -99,7 +99,7 @@ describe("a vote in the room, while a name is open", () => {
       { answer: "yes", label: "Yes", picked: false },
     ]);
     // In the room everybody is listed, whoever is on the stage among them.
-    expect(view.groups).toEqual([{ title: "Bid ready", names: view.names }]);
+    expect(view.groups).toEqual([{ title: "In this vote", names: view.names }]);
   });
 
   it("marks the list beside the stage: settled, open, still to come", () => {
@@ -175,7 +175,7 @@ describe("a vote in the room, while a name is open", () => {
     expect(see(vote, { bigScreen: true }).stage?.pills).toBeNull();
     expect(see(vote, { bigScreen: true })).toMatchObject({
       onWall: true,
-      rules: "Votes are anonymous. 67% yes to pass.",
+      rules: "Votes are anonymous.",
     });
     expect(see(vote, { bigScreen: true }).actions).toHaveLength(2);
     // Anybody else's screen is their own, and so is a day vote's page.
@@ -184,6 +184,20 @@ describe("a vote in the room, while a name is open", () => {
       onWall: false,
       stage: { pills: { length: 3 } },
     });
+  });
+
+  it("keeps what only the runner reads off a big screen, once it has ended too", () => {
+    const rated = { ...AT.closed, rating_average: 4.5, rating_count: 14 };
+    const one = (over: Partial<RushBidVote>) =>
+      see(room(namesOf(rated), { ...RUNS, ...over }), { bigScreen: true });
+    for (const view of [one({}), one({ status: "ended" })]) {
+      expect(view).toMatchObject({ onWall: true, stage: { rating: null } });
+    }
+  });
+
+  it("reads ahead whoever the room goes to next", () => {
+    expect(see(room(names)).upNext?.nameId).toBe("n3");
+    expect(see(room(namesOf(AT.closed, {}))).upNext).toBeNull();
   });
 
   it("draws someone who neither votes nor runs it nothing to press", () => {
@@ -269,10 +283,11 @@ describe("a vote in the room, between names", () => {
         no: 4,
         abstain: 1,
         line: "39\u00a0yes, 4\u00a0no, 1\u00a0abstained",
+        toPass: "67% to pass",
       },
       hushed: true,
     });
-    expect(view.rules).toBe("Only officers see the count.");
+    expect(view.rules).toBe("Only whoever runs votes sees the count.");
     expect(view.actions).toMatchObject([
       {
         key: "next",
@@ -538,7 +553,7 @@ describe("a vote over a day", () => {
       title: "Bid vote, 2 of 3",
       titleLine: "Bid vote · 1 left",
       rules:
-        "12 of 47 have voted. Closes tomorrow at 8:00 PM. Your vote is anonymous. 67% yes to pass.",
+        "12 of 47 have voted. Closes tomorrow at\u00a08:00\u00a0PM. Your vote is anonymous.",
       upNext: null,
       headerAction: null,
       actions: [],
@@ -550,7 +565,24 @@ describe("a vote over a day", () => {
         title,
         ...people.map((name) => name.standing.word),
       ]),
-    ).toEqual([["Answered", "Yes"]]);
+    ).toEqual([
+      ["Answered", "Yes"],
+      ["The rest", null],
+    ]);
+  });
+
+  it("keeps whoever is settled in the list beside the one shown", () => {
+    // Kept open another day: only who fell short is open again.
+    const view = see(day(namesOf({}, AT.closed, {})));
+    expect(
+      view.groups.map(({ title, names: people }) => [
+        title,
+        ...people.map((name) => name.name),
+      ]),
+    ).toEqual([
+      ["Still to answer", "Kai Nakamura"],
+      ["The rest", "Oscar Lindgren"],
+    ]);
   });
 
   it("lists who is still to answer beside the one shown, and reads ahead", () => {
@@ -612,7 +644,7 @@ describe("a vote over a day", () => {
     ]);
     expect(view.heading).toEqual({
       title: "Bid vote",
-      line: "Closes tomorrow at 8:00 PM. Votes are anonymous. 67% yes to pass.",
+      line: "Closes tomorrow at\u00a08:00\u00a0PM. Votes are anonymous.",
     });
   });
 
@@ -689,7 +721,7 @@ describe("a vote over a day", () => {
     expect(runner.names[1]).toMatchObject({
       phase: "short",
       outcome: { word: "Too few voted", went: "short" },
-      line: "Too few voted, 19 of 47",
+      line: "Too few voted, 19 of the 24 needed",
       pills: null,
       turnout: { short: true, needed: "24 needed", line: "19 of 47 voted" },
     });
@@ -707,7 +739,7 @@ describe("a vote over a day", () => {
     ]);
     const voter = see(day(short));
     expect(voter.names[1]).toMatchObject({
-      line: "Too few voted, 19 of 47",
+      line: "Too few voted, 19 of the 24 needed",
       turnout: { line: "19 of 47 voted" },
     });
     expect(voter.actions).toEqual([]);

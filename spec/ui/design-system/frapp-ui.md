@@ -440,8 +440,8 @@ Somebody the chapter is getting to know: `ProspectCard` and `OpenedProspect` in 
 One person the chapter is voting on, on a card in their stage's color: `Ballot` in [`packages/ui/src/ballot`](../../../packages/ui/src/ballot), drawn from one look on web and the phone ([#9148](https://github.com/frapplive/Frapp/issues/9148); the vote's own rules are in [`rush.md` § Voting on bids](../../behavior/rush.md#voting-on-bids)). A vote shows one person at a time, with the answers under them; everybody in it is beside them on web and a press on the title away on the phone.
 
 - It holds what a member needs to decide: the name, their rating, whose they are, what members say and what the chapter knows. Notes past the second fold, unless only one would.
-- In the room it is `large`, with how many have voted against how many must and nothing about how it is going.
-- Once it's over it says how it went in words with a mark (Passed, Not passed, No result), and for whoever may see the count, how the answers split. The parts are told apart by shade and by the line under them, never by color alone.
+- In the room it shows how many have voted against how many must, and nothing about how it is going. On a wall it is `large`: its name, its result and its count are read from across the room.
+- Once it's over it says how it went in words with a mark (Passed, Not passed, No result), and for whoever may see the count, how the answers split and what it took to pass. A count that is asked for opens under its button. The parts are told apart by shade and by the line under them, never by color alone.
 - `BallotSteps` is how far through the names someone is, a part each up to twelve and one bar past that.
 
 ### Note and History

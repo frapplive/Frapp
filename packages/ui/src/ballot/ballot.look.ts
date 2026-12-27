@@ -107,8 +107,12 @@ export const ballotLook = look({
         textWeight: "bold",
         color: "paper.inkLight",
       },
+      when: { size: { large: { text: "heading", textWeight: "bold" } } },
     },
-    needed: { base: { text: "body", color: "paper.inkLight" } },
+    needed: {
+      base: { text: "body", color: "paper.inkLight" },
+      when: { size: { large: { text: "heading" } } },
+    },
     // What came of it.
     outcome: {
       base: {
@@ -135,6 +139,7 @@ export const ballotLook = look({
         textWeight: "bold",
         color: "paper.inkLight",
       },
+      when: { size: { large: { text: "displayLarge", textWeight: "bold" } } },
     },
     split: { base: { width: "full", gap: 2 } },
     shares: { base: { width: "full", flexDirection: "row", gap: 1 } },

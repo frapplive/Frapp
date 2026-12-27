@@ -14,7 +14,12 @@ import {
 } from "@repo/validation";
 import { bidVoteCounts } from "./rush-bid-vote";
 import { RUSH_BID_VOTE_WORDS } from "./rush-bid-vote-words";
-import { followUpWords, rushProspectColour } from "./rush-people";
+import {
+  followUpWords,
+  rushCardBy,
+  rushProspectColour,
+  rushWhose,
+} from "./rush-people";
 import {
   RUSH_CLOSED_LABEL,
   rushClosedReasonLabel,
@@ -470,13 +475,10 @@ export function rushProspectHead({
 }): RushProspectHead {
   const standing = rushStanding(candidate, stages);
   const whose =
-    candidate.owner_id === null
-      ? candidate.origin === "pnm" || candidate.created_by_name === null
-        ? "Signed up"
-        : `Added by ${candidate.created_by === viewerId ? "you" : firstName(candidate.created_by_name)}`
-      : candidate.owner_id === viewerId
-        ? "Your prospect"
-        : `${candidate.owner_name ? firstName(candidate.owner_name) : RUSH_FIELD_WORDS.formerMember}'s prospect`;
+    rushWhose(candidate, viewerId) ??
+    (candidate.origin === "pnm" || candidate.created_by_name === null
+      ? "Signed up"
+      : `Added by ${candidate.created_by === viewerId ? "you" : firstName(candidate.created_by_name)}`);
   const working = rushStageChoices(candidate, stages).filter(
     (stage) => stage.category !== "closed",
   );
@@ -486,9 +488,7 @@ export function rushProspectHead({
   return {
     initials: faceInitials(candidate.display_name),
     color: rushProspectColour(candidate, stages),
-    by: [whose, classYear ? `Class of ${classYear}` : null]
-      .filter(Boolean)
-      .join(" · "),
+    by: rushCardBy(whose, classYear) ?? whose,
     rating: viewResults ? rushRatingSummary(candidate) : null,
     track:
       standing === "closed"

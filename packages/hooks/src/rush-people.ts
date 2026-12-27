@@ -1,5 +1,6 @@
 import type { TicketColour } from "@repo/theme/paper";
 import {
+  firstNameOf,
   isRushFollowUpDue,
   isRushWorkOpen,
   rushStaleOn,
@@ -14,7 +15,12 @@ import {
   rushStanding,
   type RushBoardColumn,
 } from "./rush-pipeline";
-import { isRushQuiet, RUSH_NO_CONTACT_YET, rushCardLine } from "./rush-work";
+import {
+  isRushQuiet,
+  RUSH_FIELD_WORDS,
+  RUSH_NO_CONTACT_YET,
+  rushCardLine,
+} from "./rush-work";
 import type { RushPipelineCandidate, RushStage } from "./use-rush-pipeline";
 
 /**
@@ -199,3 +205,27 @@ export function rushPeopleByStage<C extends RushPipelineCandidate>(
     }))
     .filter((people) => people.candidates.length > 0);
 }
+
+/** "Your prospect", "Devin's prospect", or `null` while nobody has them. */
+export function rushWhose(
+  {
+    owner_id,
+    owner_name,
+  }: Pick<RushPipelineCandidate, "owner_id" | "owner_name">,
+  viewerId: string | null,
+): string | null {
+  if (owner_id === null) return null;
+  if (owner_id === viewerId) return "Your prospect";
+  const owner = owner_name
+    ? (firstNameOf(owner_name) ?? owner_name)
+    : RUSH_FIELD_WORDS.formerMember;
+  return `${owner}'s prospect`;
+}
+
+/** Under their name on a card: "Devin's prospect · Class of 2029". */
+export const rushCardBy = (
+  whose: string | null,
+  classYear: number | null,
+): string | null =>
+  [whose, classYear && `Class of ${classYear}`].filter(Boolean).join(" · ") ||
+  null;

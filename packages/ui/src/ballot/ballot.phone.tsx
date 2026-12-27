@@ -29,13 +29,11 @@ export function Ballot({
   large,
 }: BallotProps) {
   const mark = markOf(outcome?.went);
+  const size = large ? "large" : undefined;
   return (
     <View {...ui("frame")}>
       <View {...ui("top", { color })}>
-        <Text
-          {...ui("name", { size: large ? "large" : undefined })}
-          accessibilityRole="header"
-        >
+        <Text {...ui("name", { size })} accessibilityRole="header">
           {name}
         </Text>
         {rating ? <Rating {...rating} on="stub" /> : null}
@@ -60,9 +58,10 @@ export function Ballot({
                 <Glyph {...mark} />
               </View>
             ) : null}
-            <Text {...ui("word")}>{outcome.word}</Text>
+            <Text {...ui("word", { size })}>{outcome.word}</Text>
           </View>
         ) : null}
+        {foot}
         {split ? (
           <View {...ui("split")}>
             <View {...ui("shares")}>
@@ -77,11 +76,10 @@ export function Ballot({
                 );
               })}
             </View>
-            <Text {...ui("voted")}>{split.line}</Text>
+            <Counts size={size} line={split.line} beside={split.toPass} />
           </View>
         ) : null}
-        {turnout ? <Turnout {...turnout} color={color} /> : null}
-        {foot}
+        {turnout ? <Turnout {...turnout} color={color} size={size} /> : null}
       </View>
     </View>
   );
@@ -94,7 +92,8 @@ function Turnout({
   needed,
   short,
   color,
-}: NonNullable<BallotProps["turnout"]> & Pick<BallotProps, "color">) {
+  size,
+}: NonNullable<BallotProps["turnout"]> & Pick<BallotProps, "color"> & Size) {
   const filled = ui("fill", { color, tone: short ? "short" : undefined });
   const least = ui("least");
   return (
@@ -103,10 +102,23 @@ function Turnout({
         <View {...filled} style={[filled.style, { width: wide(fill) }]} />
         <View {...least} style={[least.style, { left: wide(mark) }]} />
       </View>
-      <View {...ui("counts")}>
-        <Text {...ui("voted")}>{line}</Text>
-        <Text {...ui("needed")}>{needed}</Text>
-      </View>
+      <Counts size={size} line={line} beside={needed} />
+    </View>
+  );
+}
+
+type Size = { size: "large" | undefined };
+
+/** The bar over it, in words, and what it takes. */
+function Counts({
+  size,
+  line,
+  beside,
+}: Size & { line: string; beside?: string | null }) {
+  return (
+    <View {...ui("counts")}>
+      <Text {...ui("voted", { size })}>{line}</Text>
+      {beside ? <Text {...ui("needed", { size })}>{beside}</Text> : null}
     </View>
   );
 }

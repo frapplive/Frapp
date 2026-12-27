@@ -716,9 +716,16 @@ export function useRushBidVotePage({
         (pill) => pill.picked && pill.answer === choice,
       );
       if (!same) answer(name, choice);
-      if (view?.mode === "room" || view?.layout === "list") return;
+      if (!same && offline) return;
+      if (!view || view.mode === "room" || view.layout === "list") return;
+      const next = view.upNext;
       lookAt(name.nameId);
-      seen.current = setTimeout(() => setPick(null), BID_VOTE_ANSWER_SEEN_MS);
+      // Chosen, not only next in line: an answer that fails to save puts its
+      // person back in front, and never under a press meant for this one.
+      seen.current = setTimeout(
+        () => setPick(next && vote ? pickBidVoteName(vote, next.nameId) : null),
+        BID_VOTE_ANSWER_SEEN_MS,
+      );
     },
     ask: (action) => {
       if (action.disabled) return;

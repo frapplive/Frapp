@@ -744,18 +744,30 @@ describe("useRushBidVotePage", () => {
       expect(put).not.toHaveBeenCalled();
     });
 
-    it("comes back to whoever's answer couldn't be saved, and still says so", async () => {
+    it("comes back to whoever's answer couldn't be saved, never under a press", async () => {
       const sent = later<unknown>();
-      const opened = await ready(people(null, null), {
-        PUT: vi.fn(() => sent.promise),
-      });
+      const put = PUT().mockReturnValueOnce(sent.promise);
+      const opened = await ready(people(null, null), { PUT: put });
       await say(opened, "yes");
       await waitFor(() => expect(on(opened)).toBe("n2"));
       opened.untell.mockClear();
       await act(async () => sent.settle({ error: { statusCode: 500 } }));
-      await waitFor(() => expect(on(opened)).toBe("n1"));
-      expect(opened.tell).toHaveBeenCalledTimes(1);
+      await waitFor(() => expect(opened.tell).toHaveBeenCalledTimes(1));
       expect(opened.untell).not.toHaveBeenCalled();
+      // Still the one being answered, and then whoever wasn't saved.
+      expect(on(opened)).toBe("n2");
+      await say(opened, "no");
+      await waitFor(() => expect(on(opened)).toBe("n1"));
+    });
+
+    it("keeps the list up while an answer in it is changed", async () => {
+      const put = PUT();
+      const opened = await ready(people("yes", "yes"), { PUT: put });
+      const { view, answer } = opened.result.current;
+      expect(view?.layout).toBe("list");
+      await act(async () => answer(view!.names[0]!, "no"));
+      expect(opened.result.current.view?.layout).toBe("list");
+      expect(put).toHaveBeenCalledTimes(1);
     });
 
     it("stays on somebody looked at while an answer was being shown", async () => {

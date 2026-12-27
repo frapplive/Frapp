@@ -30,10 +30,12 @@ const closing = (what: string, short: string | null) =>
 export const RUSH_BID_VOTE_WORDS = {
   title: "Bid vote",
   /** Everybody in the vote, beside the one shown. */
-  bidReady: "Bid ready",
+  everybody: "In this vote",
   /** A vote open for a while: who the viewer has yet to answer, and hasn't. */
   toAnswer: "Still to answer",
   answered: "Answered",
+  /** Beside those two: settled already, or not the viewer's to answer. */
+  rest: "The rest",
   /** Once the viewer has answered on everybody. */
   everyone: "That's everyone",
   canChange: (until: string) => `You can change an answer until ${until}.`,
@@ -58,13 +60,10 @@ export const RUSH_BID_VOTE_WORDS = {
   /** The three answers as a group, for a screen reader. */
   yourVoteOn: (name: string) => `Your vote on ${name}`,
 
-  classOf: (year: number) => `Class of ${year}`,
-  prospectOf: (owner: string) => `${owner}'s prospect`,
-  yourProspect: "Your prospect",
   metInPerson: (day: string) => `Met in person ${day}`,
 
-  /** The vote's rules, a sentence each, under the answers. */
-  toPass: (percent: number) => `${percent}% yes to pass.`,
+  /** Beside the count: what it had to be. */
+  toPass: (percent: number) => `${percent}% to pass`,
   /** Not only who took part: once a name closes, each person's answer shows. */
   seenBy: {
     nobody: { yours: "Your vote is anonymous.", all: "Votes are anonymous." },
@@ -83,7 +82,8 @@ export const RUSH_BID_VOTE_WORDS = {
   haveVoted: (voted: number, of: number) =>
     voted === 1 ? `1 of ${of} has voted` : `${voted} of ${of} have voted`,
   voted: (voted: number, of: number) => `${voted} of ${of} voted`,
-  tooFewOf: (voted: number, of: number) => `Too few voted, ${voted} of ${of}`,
+  tooFewOf: (voted: number, needed: number) =>
+    `Too few voted, ${voted} of the ${needed} needed`,
 
   passed: "Passed",
   notPassed: "Not passed",
@@ -99,7 +99,7 @@ export const RUSH_BID_VOTE_WORDS = {
       `${no}\u00a0no`,
       ...(abstained > 0 ? [`${abstained}\u00a0abstained`] : []),
     ].join(", "),
-  hushed: "Only officers see the count.",
+  hushed: "Only whoever runs votes sees the count.",
   showCount: "Show the count",
   hideCount: "Hide the count",
   whoVoted: "Who voted",
@@ -153,6 +153,7 @@ export const RUSH_BID_VOTE_WORDS = {
 
   failed: {
     load: "Couldn't load the vote",
+    about: "Couldn't load what is known of them",
     answer: "Couldn't save your vote",
     start: "Couldn't start the vote",
     results: "Couldn't save the result",

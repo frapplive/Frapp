@@ -17,10 +17,11 @@ import { memberViewVocabulary, vocab } from "@repo/org-archetypes";
 import { CONTROL_WORDS } from "@repo/validation";
 import { attachBidVote } from "@/lib/notifications/use-bid-vote-live";
 import { useChapterModules, usePaidWriteHold } from "../chat/chapter-modules";
-import { color, size, text } from "@repo/theme/phone";
+import { color, size, space, text } from "@repo/theme/phone";
 import type { BarAsks } from "../ui/bar-asks";
 import { Button } from "../ui/button";
 import { Dialog } from "../ui/dialog";
+import { AtInset } from "../ui/edge";
 import { Header } from "../ui/header";
 import type { MenuEntry } from "../ui/menu";
 import { Row } from "../ui/row";
@@ -143,11 +144,10 @@ function Vote({
   }, [stageKey]);
   const inBar = bidVoteBarActions(view);
   const [main, ...options] = inBar;
+  // A list's lesser action is under it: the two are one question's answers.
+  const under = view.layout === "list" ? view.actions.slice(1) : [];
   // Ending is the menu's.
-  const inMenu = [
-    view.headerAction,
-    ...(view.layout === "list" ? view.actions.slice(1) : []),
-  ].filter((action) => action !== null);
+  const inMenu = view.headerAction ? [view.headerAction] : [];
   const more: MenuEntry[] = inMenu.map((action) => ({
     label: action.label,
     track: `Bid vote: ${action.key}`,
@@ -217,11 +217,27 @@ function Vote({
             onNames={() => setNamesOf(stage.nameId)}
           />
         ) : (
-          <BidVoteList
-            names={view.names}
-            onAnswer={answer}
-            onNames={setNamesOf}
-          />
+          <>
+            <BidVoteList
+              names={view.names}
+              onAnswer={answer}
+              onNames={setNamesOf}
+            />
+            {under.length > 0 ? (
+              <AtInset style={styles.under}>
+                {under.map((action) => (
+                  <Button
+                    key={action.key}
+                    label={action.label}
+                    track={`Bid vote: ${action.key}`}
+                    unmet={action.why}
+                    pending={action.disabled && action.why === null}
+                    onPress={() => take(action)}
+                  />
+                ))}
+              </AtInset>
+            ) : null}
+          </>
         )}
       </Screen>
       <NameList
@@ -304,7 +320,7 @@ function NameList({
       scrolls={false}
       open={open}
       onClose={onClose}
-      title={WORDS.bidReady}
+      title={WORDS.everybody}
       edge="flush"
     >
       <SheetList opensAt={names.findIndex(({ nameId }) => nameId === shown)}>
@@ -312,6 +328,7 @@ function NameList({
           <Row
             key={name.nameId}
             size="compact"
+            wrap
             lead={<Text style={styles.number}>{name.number}</Text>}
             title={name.name}
             label={name.standing.spoken}
@@ -339,6 +356,7 @@ function standing({ mark, word }: RushBidVoteNameView["standing"]) {
 }
 
 const styles = StyleSheet.create({
+  under: { alignItems: "flex-end", paddingTop: space[3] },
   number: {
     ...text("label"),
     color: color.textMuted,

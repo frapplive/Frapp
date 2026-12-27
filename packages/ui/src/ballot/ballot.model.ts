@@ -35,8 +35,15 @@ export type BallotProps = {
   /** What came of it, once voting is over. */
   outcome?: { word: string; went?: Went | null } | null;
   /** How the answers split, for whoever may see it. */
-  split?: { yes: number; no: number; abstain: number; line: string } | null;
-  /** Under all of it: the way to who voted, or to the count. */
+  split?: {
+    yes: number;
+    no: number;
+    abstain: number;
+    line: string;
+    /** "67% to pass". */
+    toPass?: string | null;
+  } | null;
+  /** The way to who voted, or to the count, which opens under it. */
   foot?: ReactNode;
   /** Read by a whole room, from a wall. */
   large?: boolean;

@@ -76,7 +76,7 @@ export function BidVoteTop({
             {...pressTag("Bid vote: everybody")}
             accessibilityRole="button"
             accessibilityLabel={view.title}
-            accessibilityHint={WORDS.bidReady}
+            accessibilityHint={WORDS.everybody}
             onPress={onNames}
             style={({ pressed }) => [styles.door, pressed && styles.pressed]}
           >
@@ -149,6 +149,7 @@ export function BidVoteStage({
                   name={note.name}
                   day={note.day}
                   words={note.words}
+                  on="card"
                 />
               ))}
               {showAll ? (
@@ -177,10 +178,7 @@ export function BidVoteStage({
         }
       />
       {about.failed ? (
-        <ErrorCard
-          title={RUSH_PROSPECT_WORDS.cantLoadNotes}
-          onRetry={about.tryAgain}
-        />
+        <ErrorCard title={about.failed} onRetry={about.tryAgain} />
       ) : null}
     </AtInset>
   );

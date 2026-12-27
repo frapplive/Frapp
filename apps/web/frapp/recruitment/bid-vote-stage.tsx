@@ -133,6 +133,7 @@ export function BidVoteStage({
                   name={note.name}
                   day={note.day}
                   words={note.words}
+                  on="card"
                 />
               ))}
               {showAll ? (
@@ -159,10 +160,7 @@ export function BidVoteStage({
         foot={count.foot}
       />
       {about.failed ? (
-        <ErrorCard
-          title={RUSH_PROSPECT_WORDS.cantLoadNotes}
-          onRetry={about.tryAgain}
-        />
+        <ErrorCard title={about.failed} onRetry={about.tryAgain} />
       ) : null}
       {/* The card grows as what is known of them comes, so what is pressed
           waits for it, and never moves from under a pointer. */}
@@ -192,7 +190,8 @@ export function BidVoteStage({
               ))}
             </div>
           ) : null}
-          {view.rules ? (
+          {/* Once the count shows, a room may be reading it too. */}
+          {view.rules && !count.shown ? (
             <p className="fr:m-0 fr:px-6 fr:text-center fr:text-label fr:text-balance fr:text-text-muted">
               {view.rules}
             </p>
@@ -200,6 +199,7 @@ export function BidVoteStage({
           {name.opensNames && !name.hushed ? (
             // Each tab has its count.
             <BidVoteNames
+              key={name.key}
               nameId={name.nameId}
               className="fr:overflow-hidden fr:rounded-group fr:border fr:border-line fr:bg-raised"
             />
@@ -223,12 +223,15 @@ function useCount({
 }: RushBidVoteNameView): {
   split: RushBidVoteNameView["split"];
   foot: ReactNode;
+  /** It is here because somebody asked for it. */
+  shown: boolean;
 } {
   const [asked, setAsked] = useState<string | null>(null);
-  if (!split || !hushed) return { split, foot: null };
+  if (!split || !hushed) return { split, foot: null, shown: false };
   if (opensNames) {
     return {
       split: null,
+      shown: false,
       foot: (
         <span>
           <BidVoteNamesPopover
@@ -248,6 +251,7 @@ function useCount({
   const shown = asked === key;
   return {
     split: shown ? split : null,
+    shown,
     foot: (
       <span>
         <Button

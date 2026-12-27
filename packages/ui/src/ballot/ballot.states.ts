@@ -49,13 +49,20 @@ export const ballotStates: Record<
       name: "Theo Jensen",
       color: "amber",
       outcome: { word: "Passed", went: "passed" },
-      split: { yes: 19, no: 2, abstain: 1, line: "19 yes, 2 no, 1 abstained" },
+      split: {
+        yes: 19,
+        no: 2,
+        abstain: 1,
+        line: "19 yes, 2 no, 1 abstained",
+        toPass: "67% to pass",
+      },
       large: true,
     },
     draws: [
       ...HEAD,
       ...(["outcome", "disc", "word", "split", "shares"] as const),
-      ...(["share", "share", "share", "voted"] as const),
+      ...(["share", "share", "share"] as const),
+      ...(["counts", "voted", "needed"] as const),
     ],
   },
   "one voted down": {

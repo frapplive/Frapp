@@ -3,7 +3,6 @@ import { parseInstant } from "@repo/formatting";
 import {
   RUSH_BID_VOTE_ANSWERS,
   faceInitials,
-  firstNameOf,
   type RushBidVoteAnswer,
 } from "@repo/validation";
 import {
@@ -11,6 +10,7 @@ import {
   bidVoteClosesWords,
   bidVoteTimeWords,
 } from "./rush-bid-vote-words";
+import { rushCardBy, rushWhose } from "./rush-people";
 import { rushRatingSummary } from "./rush-pipeline";
 
 /**
@@ -98,7 +98,7 @@ export interface RushBidVoteNameView {
   initials: string;
   /** "Devin's prospect · Class of 2029". */
   by: string | null;
-  /** "4.5" and "from 14 ratings", to whoever was sent them. */
+  /** "4.5" and "from 14 ratings", to whoever was sent them; never on a wall. */
   rating: { average: string; from: string } | null;
   phase: RushBidVotePhase;
   /** Where it stands, unless it is open: "Passed", "Not open yet". */
@@ -122,12 +122,19 @@ export interface RushBidVoteNameView {
   /**
    * What its card in a list says under the name: "31 of 47 voted" while voting
    * is open, to whoever runs it or has no answer to give, and the rating to a
-   * voter; then what came of it, "Too few voted, 19 of 47".
+   * voter; then what came of it, "Too few voted, 19 of the 24 needed".
    */
   line: string | null;
   turnout: RushBidVoteTurnout | null;
   /** How the answers split, to whoever may see it. */
-  split: { yes: number; no: number; abstain: number; line: string } | null;
+  split: {
+    yes: number;
+    no: number;
+    abstain: number;
+    line: string;
+    /** "67% to pass". */
+    toPass: string | null;
+  } | null;
   /** The viewer may read who gave each answer (`useRushBidVoteNames`). */
   opensNames: boolean;
   /**
@@ -386,26 +393,14 @@ function timeIsUp(vote: RushBidVote, now: Date): boolean {
   return closes !== null && closes.getTime() <= now.getTime();
 }
 
-/** "Devin's prospect · Class of 2029". */
-function byOf(name: RushBidVoteName, viewerId: string | null): string | null {
-  const whose =
-    name.owner_id !== null && name.owner_id === viewerId
-      ? WORDS.yourProspect
-      : name.owner_name
-        ? WORDS.prospectOf(firstNameOf(name.owner_name) ?? name.owner_name)
-        : null;
-  const year = name.class_year === null ? null : WORDS.classOf(name.class_year);
-  return [whose, year].filter(Boolean).join(" · ") || null;
-}
-
+/**
+ * A room vote on its runner's wide page: a room is reading it, and still is
+ * once the vote has ended.
+ */
 const isOnWall = (
   vote: RushBidVote,
   { bigScreen = false }: RushBidVoteViewOptions,
-): boolean =>
-  bigScreen &&
-  vote.status === "open" &&
-  vote.mode === "room" &&
-  vote.viewer_runs;
+): boolean => bigScreen && vote.mode === "room" && vote.viewer_runs;
 
 /** Nothing for somebody nobody has rated: the card has better to say. */
 function ratingOf(name: RushBidVoteName): RushBidVoteNameView["rating"] {
@@ -479,8 +474,9 @@ function nameView(
     phase === "voting" && name.viewer_can_answer && !isOnWall(vote, options);
   const answer =
     answers && name.viewer_answer ? WORDS.answers[name.viewer_answer] : null;
-  const rating = ratingOf(name);
-  const { eligible, voted } = name;
+  // The room may not read it, as it may not read what members say.
+  const rating = isOnWall(vote, options) ? null : ratingOf(name);
+  const { eligible, voted, quorum_needed: needed } = name;
   return {
     key: bidVoteNameKey(name),
     nameId: name.id,
@@ -489,7 +485,7 @@ function nameView(
     number: at + 1,
     name: name.display_name,
     initials: faceInitials(name.display_name),
-    by: byOf(name, viewerId),
+    by: rushCardBy(rushWhose(name, viewerId), name.class_year),
     rating,
     phase,
     outcome,
@@ -511,13 +507,15 @@ function nameView(
           : eligible === null
             ? null
             : WORDS.voted(voted, eligible)
-        : phase === "short" && eligible !== null
-          ? WORDS.tooFewOf(voted, eligible)
+        : phase === "short" && needed !== null
+          ? WORDS.tooFewOf(voted, needed)
           : (outcome?.word ?? null),
     turnout: vote.mode === "room" || !answers ? turnoutOf(name, phase) : null,
     split: counts && {
       ...counts,
       line: WORDS.count(counts.yes, counts.no, counts.abstain),
+      toPass:
+        name.pass_percent === null ? null : WORDS.toPass(name.pass_percent),
     },
     opensNames: settled && name.viewer_sees_names,
     hushed: name.names_seen_by !== "everyone",
@@ -536,8 +534,8 @@ function agreed<T>(
 }
 
 /**
- * The vote's rules as they stand: until when, who sees who voted, and what it
- * takes to pass, on one name or as every name agrees on them.
+ * What an answer is given under: until when, and who sees who voted, on one
+ * name or as every name agrees on them.
  */
 function rulesOf(
   vote: RushBidVote,
@@ -546,14 +544,16 @@ function rulesOf(
   now: Date,
 ): (string | null)[] {
   const seenBy = agreed(names, (name) => name.names_seen_by);
-  const percent = agreed(names, (name) => name.pass_percent);
   const closes = parseInstant(vote.closes_at);
   return [
-    closes && `${bidVoteClosesWords(closes, now)}.`,
+    closes && `${timeKept(bidVoteClosesWords(closes, now))}.`,
     seenBy && WORDS.seenBy[seenBy][yours ? "yours" : "all"],
-    percent === null ? null : WORDS.toPass(percent),
   ];
 }
+
+/** A line breaks before "at 8:00 PM", never inside it. */
+const timeKept = (words: string) =>
+  words.replace(/ at (\S+) (\S+)$/, " at\u00a0$1\u00a0$2");
 
 const sentences = (each: (string | null)[]) =>
   each.filter(Boolean).join(" ") || null;
@@ -787,12 +787,17 @@ export function rushBidVoteView(
     layout: stage ? "stage" : "list",
     names,
     stage,
-    upNext: toAnswer.find((name) => name !== stage) ?? null,
+    upNext:
+      (inRoom && raw
+        ? names.find(
+            (name) => name.nameId === nextBidVoteName(vote.names, raw.id)?.id,
+          )
+        : toAnswer.find((name) => name !== stage)) ?? null,
     steps,
     groups: !steps
       ? []
       : inRoom
-        ? [{ title: WORDS.bidReady, names }]
+        ? [{ title: WORDS.everybody, names }]
         : [
             {
               title: WORDS.toAnswer,
@@ -801,6 +806,10 @@ export function rushBidVoteView(
             {
               title: WORDS.answered,
               names: others.filter((name) => name.answer !== null),
+            },
+            {
+              title: WORDS.rest,
+              names: others.filter((name) => !name.pills),
             },
           ].filter((group) => group.names.length > 0),
     title: steps

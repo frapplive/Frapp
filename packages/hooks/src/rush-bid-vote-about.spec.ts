@@ -1,8 +1,14 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import { bidVoteFacts, useRushBidVoteAbout } from "./rush-bid-vote-about";
+import {
+  BID_VOTE_ABOUT_WAIT_MS,
+  bidVoteFacts,
+  useRushBidVoteAbout,
+} from "./rush-bid-vote-about";
+import { RUSH_BID_VOTE_WORDS as WORDS } from "./rush-bid-vote-words";
+import { RUSH_PROSPECT_WORDS } from "./rush-prospect";
 import { rushCandidateFixture, rushPipelineFixture } from "./rush-fixtures";
-import { createHookWrapper } from "./test-utils";
+import { createHookWrapper, createTestQueryClient } from "./test-utils";
 import type { RushContact, RushNote } from "./use-rush-pipeline";
 
 const TODAY = "2026-11-24";
@@ -57,12 +63,25 @@ describe("useRushBidVoteAbout", () => {
     {
       permissions = ["*"],
       notes = THREE as RushNote[] | "waiting" | null,
-    }: { permissions?: string[]; notes?: RushNote[] | "waiting" | null } = {},
+      lost = null as string | null,
+      status = 500,
+    }: {
+      permissions?: string[];
+      notes?: RushNote[] | "waiting" | null;
+      /** A read that fails until it is asked for again. */
+      lost?: string | null;
+      status?: number;
+    } = {},
   ) {
     /** Whose notes were asked for. */
     const asked: string[] = [];
+    let failing = lost;
     const GET = vi.fn(
       async (path: string, sent?: { params: { path: { id: string } } }) => {
+        if (path === failing) {
+          failing = null;
+          return { error: { statusCode: status } };
+        }
         switch (path) {
           case "/v1/users/me":
             return { data: { id: "me" } };
@@ -84,7 +103,7 @@ describe("useRushBidVoteAbout", () => {
           case "/v1/rush/candidates/{id}/notes":
             asked.push(sent!.params.path.id);
             if (notes === "waiting") return new Promise<never>(() => undefined);
-            return notes ? { data: notes } : { error: { statusCode: 403 } };
+            return notes ? { data: notes } : { error: { statusCode: 500 } };
           default:
             return { data: [] };
         }
@@ -94,8 +113,10 @@ describe("useRushBidVoteAbout", () => {
       name: { candidateId: "p1", key: "n1:1", turnout: null, split: null },
       ...options,
     };
+    const queryClient = createTestQueryClient();
     const view = renderHook((props: Options) => useRushBidVoteAbout(props), {
       wrapper: createHookWrapper({
+        queryClient,
         client: { GET },
         chapterId: "c1",
         userId: "me",
@@ -104,6 +125,7 @@ describe("useRushBidVoteAbout", () => {
     });
     return {
       ...view,
+      queryClient,
       asked,
       reads: () => GET.mock.calls.map(([path]) => path),
       become: (next: Partial<Options>) =>
@@ -150,13 +172,66 @@ describe("useRushBidVoteAbout", () => {
     const small = about({ few: true });
     await small.ready();
     expect(shown(small)).toEqual(["b"]);
-    const split = { yes: 3, no: 1, abstain: 0, line: "3 yes, 1 no" };
+    const split = {
+      yes: 3,
+      no: 1,
+      abstain: 0,
+      line: "3 yes, 1 no",
+      toPass: null,
+    };
     const over = about({
       name: { candidateId: "p1", key: "n1:1", turnout: null, split },
     });
     await over.ready();
     expect(shown(over)).toEqual(["b"]);
     expect(over.result.current.facts).toEqual([]);
+  });
+
+  it("takes no note away when another arrives", async () => {
+    const said = [...THREE];
+    const view = about({}, { notes: said });
+    await view.ready();
+    expect(shown(view)).toEqual(["b", "c", "a"]);
+    said.unshift(note("e", 14));
+    await act(async () => {
+      await view.queryClient.invalidateQueries();
+    });
+    await waitFor(() => expect(shown(view)).toEqual(["e", "b", "c", "a"]));
+    expect(view.result.current.showAll).toBeNull();
+  });
+
+  it.each(["/v1/rush/pipeline", "/v1/rush/candidates/{id}/contacts"])(
+    "says so when %s couldn't be read, and reads it again",
+    async (lost) => {
+      const view = about({}, { lost });
+      await waitFor(() =>
+        expect(view.result.current.failed).toBe(WORDS.failed.about),
+      );
+      expect(view.result.current.loading).toBe(false);
+      act(() => view.result.current.tryAgain());
+      await waitFor(() => expect(view.result.current.failed).toBeNull());
+      await waitFor(() => expect(view.result.current.facts).toHaveLength(1));
+    },
+  );
+
+  it("says nothing of what the viewer's role has just lost", async () => {
+    const view = about({}, { lost: "/v1/rush/pipeline", status: 403 });
+    await waitFor(() => expect(view.reads()).toContain("/v1/rush/pipeline"));
+    await view.ready();
+    expect(view.result.current).toMatchObject({ failed: null, notes: [] });
+  });
+
+  it("holds a vote up for a moment at the most", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const view = about({}, { notes: "waiting" });
+    await act(() => vi.advanceTimersByTimeAsync(BID_VOTE_ABOUT_WAIT_MS - 200));
+    expect(view.result.current.loading).toBe(true);
+    await act(() => vi.advanceTimersByTimeAsync(400));
+    expect(view.result.current).toMatchObject({
+      loading: false,
+      loadingNotes: true,
+    });
+    vi.useRealTimers();
   });
 
   it("reads the next person ahead", async () => {
@@ -172,7 +247,7 @@ describe("useRushBidVoteAbout", () => {
     expect(outside.result.current).toMatchObject({
       notes: [],
       facts: [],
-      failed: false,
+      failed: null,
     });
     // Recruitment without its notes: how lately anyone was in touch.
     const viewer = about({}, { permissions: ["members:view", "rush:view"] });
@@ -191,7 +266,11 @@ describe("useRushBidVoteAbout", () => {
 
   it("says the notes couldn't be read, with another go", async () => {
     const view = about({}, { notes: null });
-    await waitFor(() => expect(view.result.current.failed).toBe(true));
+    await waitFor(() =>
+      expect(view.result.current.failed).toBe(
+        RUSH_PROSPECT_WORDS.cantLoadNotes,
+      ),
+    );
     const before = view.asked.length;
     act(() => view.result.current.tryAgain());
     await waitFor(() => expect(view.asked.length).toBeGreaterThan(before));

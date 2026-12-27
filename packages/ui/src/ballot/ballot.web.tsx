@@ -28,15 +28,12 @@ export function Ballot({
   large,
 }: BallotProps) {
   const mark = markOf(outcome?.went);
+  const size = large ? "large" : undefined;
   return (
     <div className={uiClass("frame")}>
       <div className={uiClass("top", { color })}>
         <h2
-          className={uiClass(
-            "name",
-            { size: large ? "large" : undefined },
-            "fr:max-w-full fr:break-words",
-          )}
+          className={uiClass("name", { size }, "fr:max-w-full fr:break-words")}
         >
           {name}
         </h2>
@@ -64,9 +61,10 @@ export function Ballot({
                 <Glyph {...mark} />
               </span>
             ) : null}
-            <p className={uiClass("word")}>{outcome.word}</p>
+            <p className={uiClass("word", { size })}>{outcome.word}</p>
           </div>
         ) : null}
+        {foot}
         {split ? (
           <div className={uiClass("split")}>
             <span aria-hidden="true" className={uiClass("shares")}>
@@ -78,11 +76,10 @@ export function Ballot({
                 />
               ))}
             </span>
-            <p className={uiClass("voted")}>{split.line}</p>
+            <Counts size={size} line={split.line} beside={split.toPass} />
           </div>
         ) : null}
-        {turnout ? <Turnout {...turnout} color={color} /> : null}
-        {foot}
+        {turnout ? <Turnout {...turnout} color={color} size={size} /> : null}
       </div>
     </div>
   );
@@ -95,7 +92,8 @@ function Turnout({
   needed,
   short,
   color,
-}: NonNullable<BallotProps["turnout"]> & Pick<BallotProps, "color">) {
+  size,
+}: NonNullable<BallotProps["turnout"]> & Pick<BallotProps, "color"> & Size) {
   return (
     <div className={uiClass("turnout")}>
       <span aria-hidden="true" className={uiClass("bar")}>
@@ -108,10 +106,23 @@ function Turnout({
         />
         <span className={uiClass("least")} style={{ left: wide(mark) }} />
       </span>
-      <div className={uiClass("counts")}>
-        <p className={uiClass("voted")}>{line}</p>
-        <p className={uiClass("needed")}>{needed}</p>
-      </div>
+      <Counts size={size} line={line} beside={needed} />
+    </div>
+  );
+}
+
+type Size = { size: "large" | undefined };
+
+/** The bar over it, in words, and what it takes. */
+function Counts({
+  size,
+  line,
+  beside,
+}: Size & { line: string; beside?: string | null }) {
+  return (
+    <div className={uiClass("counts")}>
+      <p className={uiClass("voted", { size })}>{line}</p>
+      {beside ? <p className={uiClass("needed", { size })}>{beside}</p> : null}
     </div>
   );
 }
