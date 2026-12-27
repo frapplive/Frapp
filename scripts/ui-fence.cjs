@@ -44,7 +44,8 @@ const NEW_TREE_TESTS = "\\.(spec|test|e2e-spec)\\.(ts|tsx|js|jsx|mjs)$";
  * tree's tokens live in are the only way through: `tokens.ts` (it imports
  * nothing), the stylesheet generated from it (#6444), `symbols.ts`, the
  * register of which icon draws each meaning on both apps (#7952; it imports
- * nothing either), `ink.ts`, the two colors of words on paper (it imports
+ * nothing either), `symbol-paths.ts`, those icons' lines (it imports nothing;
+ * it is written from Lucide's), `ink.ts`, the two colors of words on paper (it imports
  * nothing), `paper.ts`, what a ticket and a note are cut from (it adds only
  * `ink.ts` to the same two), `crest.ts`, Frapp's own mark as one path (it imports
  * nothing), which the house drawn before the app wears over its door, and
