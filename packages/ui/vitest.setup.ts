@@ -38,13 +38,19 @@ vi.mock("react-native-reanimated", () => ({
     ]),
   ),
   cancelAnimation: vi.fn(),
-  Easing: { linear: "linear", bezier: () => "bezier" },
+  Easing: {
+    linear: "linear",
+    ease: "ease",
+    inOut: () => "inOut",
+    bezier: () => "bezier",
+  },
   ReduceMotion: { Never: "never" },
   interpolate: (at: number, from: number[], to: number[]) =>
     to[from.indexOf(at)],
   // There is one thread here: a call to the other one runs at once.
   runOnJS: (call: unknown) => call,
   useAnimatedStyle: (styleOf: () => object) => styleOf(),
+  useReducedMotion: () => false,
   useSharedValue: (first: unknown) => {
     let held = first;
     return { get: () => held, set: (next: unknown) => void (held = next) };

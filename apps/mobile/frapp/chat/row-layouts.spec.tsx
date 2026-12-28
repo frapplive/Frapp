@@ -63,6 +63,10 @@ import { TOMBSTONE_TEXT } from "@repo/chat-core/block-copy";
 import { CHAT_DENSITIES } from "@repo/chat-core/density";
 import { FORWARDED_ORIGINAL_DELETED } from "@repo/chat-core/forwarded";
 import { formatMessageTime } from "@repo/formatting";
+import {
+  resetChatHintsForTest,
+  seedChatHintForTest,
+} from "@repo/hooks/chat-hints";
 import { REPLY_QUOTE_STATES } from "@repo/hooks/reply-quote-states";
 import { MESSAGE_WORDS } from "@repo/validation";
 import { pressHaptic } from "@repo/ui/phone/haptics";
@@ -72,6 +76,16 @@ import { openChatFile } from "./message-files";
 import { MessageRow, type RowKit } from "./message-row";
 import { flatStyle } from "@/test/flat-style";
 
+/** One Frapp found in the viewer's own message. */
+const HINT = {
+  status: "on_calendar" as const,
+  event: {
+    id: "e1",
+    name: "Dinner",
+    start_time: "2026-12-04T19:00:00Z",
+    end_time: "2026-12-04T20:00:00Z",
+  },
+};
 const THUMBS = String.fromCodePoint(0x1f44d);
 const REACTED = { reactions: { [`reaction:${THUMBS}`]: ["u3"] } };
 const PHOTO = {
@@ -377,7 +391,7 @@ describe("a card's row", () => {
       });
     expect(row().props.accessible).toBe(false);
     expect(actionNames(row())).toEqual([]);
-    expect(actionNames(only("card-row-actions"))).toContain("message-actions");
+    expect(actionNames(only("row-spoken"))).toContain("message-actions");
     draw();
     expect(parentOf(texts("Jordan Ellis")[0]!).props).toMatchObject({
       accessibilityElementsHidden: false,
@@ -545,20 +559,20 @@ describe("what sits under the words", () => {
       last_reply_at: null,
       recent_sender_ids: [],
     };
+    seedChatHintForTest("m1", HINT);
     draw({ ...MINE, thread }, bubbles, {
       hints: true,
       albumOffer: OFFER as never,
     });
-    expect(only("ChatHintLine").props.end).toBe(true);
-    expect(only("AlbumOfferLine").props.end).toBe(true);
-    expect(styleOf(only("thread-summary")).alignSelf).toBe("flex-end");
+    expect(only("ChatHintLine").props.own).toBe(true);
+    resetChatHintsForTest();
+    expect(only("AlbumOfferLine").props.own).toBe(true);
+    expect(styleOf(only("thread-summary.frame")).alignSelf).toBe("flex-end");
     draw({ ...MINE, _status: "failed" }, bubbles);
-    expect(
-      styleOf(parentOf(texts(MESSAGE_WORDS.notSent)[0]!)).justifyContent,
-    ).toBe("flex-end");
+    expect(styleOf(only("message-line.row")).justifyContent).toBe("flex-end");
     draw({ thread }, bubbles, { albumOffer: OFFER as never });
-    expect(only("AlbumOfferLine").props.end).toBe(false);
-    expect(styleOf(only("thread-summary")).alignSelf).toBe("flex-start");
+    expect(only("AlbumOfferLine").props.own).toBe(false);
+    expect(styleOf(only("thread-summary.frame")).alignSelf).toBe("flex-start");
   });
 
   it("shows three of who answered at most, and no thread with no replies", () => {
@@ -571,7 +585,7 @@ describe("what sits under the words", () => {
     draw({ thread }, { nameOf });
     expect(nameOf.mock.calls.map(([id]) => id)).toEqual(["a", "b", "c"]);
     draw({ thread: { ...thread, reply_count: 0 } });
-    expect(drawn("thread-summary")).toHaveLength(0);
+    expect(drawn("thread-summary.frame")).toHaveLength(0);
   });
 });
 
@@ -651,8 +665,36 @@ describe("what a row shows and says of its state", () => {
     expect(styleOf(row()).opacity).toBe(opacity.disabled);
     draw({ _status: "failed" });
     expect(styleOf(texts(MESSAGE_WORDS.notSent)[0]!).color).toBe(color.bad);
-    expect(spoken()).toContain(MESSAGE_WORDS.notSent);
   });
+
+  it("says a direct message was read, or only sent", () => {
+    draw(MINE, {}, { receipt: "read" });
+    expect(spoken()).toMatch(/, Read$/);
+    draw(MINE, {}, { receipt: "sent" });
+    expect(spoken()).toMatch(/, Sent$/);
+    draw(MINE);
+    expect(spoken()).toMatch(/practice moved$/);
+  });
+
+  it.each<[string, Extra, Props]>([
+    ["a failed send", { _status: "failed" }, {}],
+    ["an album offer", {}, { albumOffer: OFFER as never }],
+    ["a hint", {}, { hints: true }],
+  ])(
+    "is read in turn over %s, so its answers can be reached",
+    (what, extra, props) => {
+      if (what === "a hint") seedChatHintForTest("m1", HINT);
+      draw({ ...MINE, ...extra }, {}, props);
+      expect(row().props.accessible).toBe(false);
+      expect(row().props.accessibilityActions).toBeUndefined();
+      const { accessible, accessibilityLabel, accessibilityActions } =
+        only("row-spoken").props;
+      expect(accessible).toBe(true);
+      expect(accessibilityLabel).toMatch(/^Jordan Ellis, /);
+      expect(accessibilityActions).not.toHaveLength(0);
+      resetChatHintsForTest();
+    },
+  );
 
   it("marks a mention with the accent's tint and bar", () => {
     draw({ mentions: ["me"] });
@@ -729,7 +771,7 @@ describe("the row's actions for a screen reader", () => {
       for (const { label } of row().props.accessibilityActions)
         expect(label).not.toBe("");
       draw({ ...reply, ...CARD }, over);
-      const point = only("card-row-actions");
+      const point = only("row-spoken");
       expect(actionNames(point)).toEqual(names);
       expect(point.props.accessibilityLabel).toContain("Jordan Ellis");
     }

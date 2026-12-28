@@ -33,6 +33,10 @@ export const words = (root: ReactTestInstance) =>
       children.filter((child) => typeof child === "string" && child.trim()),
     );
 
+/** All it says, in the order it is read: `words` lists nested runs after. */
+export const said = (at: ReactTestInstance | string): string =>
+  typeof at === "string" ? at : at.children.map(said).join("");
+
 /**
  * A class of its own that says what the look says of that part. A class always
  * wins on web, so the look's own (a hover's fill, a press's fade) never shows.

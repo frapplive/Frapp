@@ -76,6 +76,7 @@ import { FOCUS_CLASS } from "@repo/ui/web/focus";
 import { IconButton } from "@repo/ui/web/icon-button";
 import { Pane, PaneBody } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
+import { ReadMark } from "@repo/ui/web/read-mark";
 import { SectionHeader } from "@repo/ui/web/section-header";
 import { errorToast } from "@repo/ui/web/toast";
 import { EmptyLine } from "@repo/ui/web/empty-line";
@@ -90,7 +91,6 @@ import {
   prefetchConversationMessages,
 } from "./prefetch-conversation";
 import { withMessage, withThread } from "./side-pane";
-import { ReadCheck } from "./read-check";
 
 /**
  * Chat (R6Chat): the channel the address names, `/chat?channel=<id>`, so
@@ -324,7 +324,7 @@ export function MessagesPage() {
                 LINE_CLASSES[weight],
               )}
             >
-              {status ? <ReadCheck status={status} /> : null}
+              {status ? <ReadMark status={status} /> : null}
               <span className="fr:truncate">
                 <EmojiText text={previewOf(channel)} />
               </span>

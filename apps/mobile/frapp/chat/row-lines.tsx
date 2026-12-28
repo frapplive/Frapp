@@ -35,7 +35,7 @@ export function lineLayout({
   parts: RowParts;
   layout: Exclude<ChatDensity, "bubbles">;
   startsRun: boolean;
-  /** A card row's point for a screen reader (`CardSpoken`). */
+  /** The point a row read in turn starts at (`RowSpoken`). */
   spoken: ReactNode;
   under: ReactNode;
 }): ReactNode {

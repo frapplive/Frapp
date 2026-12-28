@@ -41,11 +41,11 @@ export function RowCard({ parts }: { parts: RowParts }) {
 }
 
 /**
- * A card row isn't one element (its options are each a control), so what the
- * row would say and its actions (its press-and-hold menu among them, #7036)
- * ride one point a screen reader lands on before the card.
+ * A row with controls of its own isn't one element, so what the row would say
+ * and its actions (its press-and-hold menu among them, #7036) ride one point a
+ * screen reader lands on first.
  */
-export function CardSpoken({
+export function RowSpoken({
   spoken,
   actions,
 }: {
@@ -54,7 +54,7 @@ export function CardSpoken({
 }) {
   return (
     <View
-      testID="card-row-actions"
+      testID="row-spoken"
       accessible
       accessibilityLabel={spoken}
       {...accessibilityActionProps(actions)}

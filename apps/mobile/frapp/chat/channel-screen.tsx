@@ -63,6 +63,7 @@ import {
 import { useNowDate } from "@repo/hooks/use-now";
 import { MentionChipTargetsContext } from "@repo/hooks/mention-chips";
 import { useReportOpenChatTransport } from "@repo/hooks/open-chat-transport";
+import { useReceipt } from "@repo/hooks/conversation-receipt";
 import { useAlbumOffer } from "@repo/hooks/use-photo-burst-offer";
 import { useShellLook } from "@repo/hooks/shell-look";
 import { useChatTabCounts } from "@repo/hooks/tab-counts";
@@ -154,7 +155,8 @@ import { BlockListLine } from "./block-list-line";
 import { MakeAlbumDialog } from "./album-offer";
 import { ImportantLine } from "./important-line";
 import { SignedInCard } from "./signed-in-card";
-import { JumpLine, Timeline } from "./timeline";
+import { JumpLine } from "./jump-line";
+import { Timeline } from "./timeline";
 
 /**
  * One channel on the phone (#6851, the phone's half of R6Chat), pushed over
@@ -629,6 +631,7 @@ function Conversation({
   // The album offer under a burst of the member's own photos (#6462,
   // #6892): a channel's own conversation only. A thread has its own screen
   // and never gets it; a direct conversation and the audit log ask nothing.
+  const receipt = useReceipt(channel, viewerId);
   // Shared with web's conversation (`useAlbumOffer`).
   const album = useAlbumOffer({
     channelId: channel.id,
@@ -952,6 +955,7 @@ function Conversation({
                 }
                 noticeRoom={blockLineShown ? blockLineHeight : 0}
                 albumOffer={album.offer}
+                receipt={receipt}
                 typing={typing}
                 inFront={focused}
                 checks={checks}

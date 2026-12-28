@@ -7,10 +7,8 @@ import {
   resolveAuthorName,
   type ImportantStrip,
 } from "@repo/hooks";
-import { IconButton } from "@repo/ui/web/icon-button";
-import { FOCUS_CLASS } from "@repo/ui/web/focus";
-import { cn } from "../ui/cn";
-import { Symbol } from "@repo/ui/web/symbol";
+import { MessageNotice } from "@repo/ui/web/message-notice";
+import { OverMessages } from "./over-messages";
 
 /**
  * "1 important message" (#4186), as today's chat shows it over a channel's
@@ -19,10 +17,7 @@ import { Symbol } from "@repo/ui/web/symbol";
  * marks it seen; the X marks every one seen. Both are the server's to
  * decide (`useImportantMessages`), so nothing here counts.
  *
- * It floats over the top of the messages, as the jump's own line does, so
- * the conversation doesn't move when it comes or goes, and it gives way to
- * that line while a jump is under way. The live region is always there, so
- * one that appears mid-visit (someone flags a message) is announced.
+ * It gives way to the jump's own line while a jump is under way.
  */
 export function ImportantLine({
   strip,
@@ -40,45 +35,23 @@ export function ImportantLine({
   const show = !hidden && strip.total > 0 && next !== null;
   const sender = next ? resolveAuthorName(next, nameFor) : null;
   return (
-    <div className="fr:relative fr:z-sticky">
-      <div
-        aria-live="polite"
-        className="fr:pointer-events-none fr:absolute fr:inset-x-0 fr:top-2 fr:flex fr:justify-center fr:px-pane-pad"
-      >
-        {show ? (
-          <div
-            data-slot="important-line"
-            className="fr:pointer-events-auto fr:flex fr:max-w-full fr:items-center fr:gap-1 fr:rounded-group fr:border fr:border-line fr:bg-float fr:py-1 fr:pr-1 fr:pl-1 fr:shadow-bar"
-          >
-            <button
-              type="button"
-              aria-label={importantStripActionLabel(strip.total)}
-              onClick={() => onJump(next.id)}
-              className={cn(
-                "fr:flex fr:min-w-0 fr:items-center fr:gap-2 fr:rounded-bar fr:border-0 fr:bg-transparent fr:px-2.5 fr:py-0.5 fr:text-left fr:text-meta fr:hover:bg-fill-active",
-                FOCUS_CLASS,
-              )}
-            >
-              <Symbol name="problem" size="small" className="fr:text-bad" />
-              <span className="fr:shrink-0 fr:font-semibold fr:text-bad">
-                {importantStripLabel(strip.total)}
-              </span>
-              <span className="fr:min-w-0 fr:truncate fr:text-text-muted">
-                {"· "}
-                {sender ? `${sender}: ` : ""}
-                {next.excerpt}
-              </span>
-              <Symbol name="arrowUp" size="small" className="fr:text-text" />
-            </button>
-            <IconButton
-              symbol="close"
-              size="small"
-              label={IMPORTANT_STRIP_DISMISS_LABEL}
-              onClick={strip.dismiss}
-            />
-          </div>
-        ) : null}
-      </div>
-    </div>
+    <OverMessages>
+      {show ? (
+        <MessageNotice
+          kind="important"
+          title={importantStripLabel(strip.total)}
+          says={`· ${sender ? `${sender}: ` : ""}${next.excerpt}`}
+          goes={{
+            label: importantStripActionLabel(strip.total),
+            track: "Important message: jump",
+            onPress: () => onJump(next.id),
+          }}
+          dismiss={{
+            label: IMPORTANT_STRIP_DISMISS_LABEL,
+            onPress: strip.dismiss,
+          }}
+        />
+      ) : null}
+    </OverMessages>
   );
 }

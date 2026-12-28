@@ -28,14 +28,14 @@ export function rowMarks(parts: RowParts): {
 /** The marks on a line of their own, under a card, a photo or a GIF. */
 export function MarksLine({ parts }: { parts: RowParts }) {
   const { under } = rowMarks(parts);
-  const { card, own } = parts;
+  const { inTurn, own } = parts;
   if (under.length === 0) return null;
   return (
     <Text
       testID="row-marks"
-      // A card row says these from `CardSpoken`, so they're read once.
-      accessibilityElementsHidden={!!card}
-      importantForAccessibility={card ? "no-hide-descendants" : "auto"}
+      // `RowSpoken` says these, so they're read once.
+      accessibilityElementsHidden={inTurn}
+      importantForAccessibility={inTurn ? "no-hide-descendants" : "auto"}
       style={[rowStyles.small, own && styles.own]}
     >
       {under.join(" ")}

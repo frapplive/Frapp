@@ -21,6 +21,24 @@ import {
   messagePhotoStates,
 } from "@repo/ui/states/message-files";
 import { reactionChipStates } from "@repo/ui/states/reaction-chip";
+import { DayFloat, DayLine, NewLine } from "@repo/ui/web/day-line";
+import { dayLineStates } from "@repo/ui/states/day-line";
+import { MessageLine } from "@repo/ui/web/message-line";
+import { messageLineStates } from "@repo/ui/states/message-line";
+import { MessageNotice } from "@repo/ui/web/message-notice";
+import { messageNoticeStates } from "@repo/ui/states/message-notice";
+import { MovedInTile } from "@repo/ui/web/moved-in";
+import { movedInStates } from "@repo/ui/states/moved-in";
+import { NewPill } from "@repo/ui/web/new-pill";
+import { newPillStates } from "@repo/ui/states/new-pill";
+import { ReadLine } from "@repo/ui/web/read-mark";
+import { readMarkStates } from "@repo/ui/states/read-mark";
+import { ThreadSummary } from "@repo/ui/web/thread-summary";
+import { threadSummaryStates } from "@repo/ui/states/thread-summary";
+import { TypingRow } from "@repo/ui/web/typing-row";
+import { typingRowStates } from "@repo/ui/states/typing-row";
+import { UnreadPill } from "@repo/ui/web/unread-pill";
+import { unreadPillStates } from "@repo/ui/states/unread-pill";
 import { replyQuoteStates } from "@repo/ui/states/reply-quote";
 import { useState, type ComponentProps, type ReactNode } from "react";
 import { anyFilterRow, filtersOn } from "@repo/hooks/filter-rows";
@@ -765,6 +783,65 @@ function MessageParts() {
               ) : null
             }
           />
+        </Sample>
+      ))}
+    </div>
+  );
+}
+
+/** The lines between messages and under them, and what floats over them. */
+function MessageLines() {
+  return (
+    <div className="fr:flex fr:flex-col fr:gap-5">
+      {Object.entries(messageLineStates).map(([state, { props: it }]) => (
+        <Sample key={state} stack label={state}>
+          <MessageLine {...it} />
+        </Sample>
+      ))}
+      {Object.entries(threadSummaryStates).map(([state, thread]) => (
+        <Sample key={state} stack label={`a thread, ${state}`}>
+          <ThreadSummary {...thread} onClick={noop} />
+        </Sample>
+      ))}
+      {Object.entries(readMarkStates).map(([state, mark]) => (
+        <Sample key={state} stack label={`a direct message, ${state}`}>
+          <ReadLine {...mark} />
+        </Sample>
+      ))}
+      {Object.entries(typingRowStates).map(([state, { props: it }]) => (
+        <Sample key={state} stack label={`typing: ${state}`}>
+          <TypingRow {...it} />
+        </Sample>
+      ))}
+      {Object.entries(dayLineStates).map(([state, label]) => (
+        <Sample key={state} stack label={state}>
+          <DayLine label={label} />
+          <div className="fr:flex">
+            <DayFloat label={label} />
+          </div>
+        </Sample>
+      ))}
+      <Sample stack label="where what is new starts">
+        <NewLine />
+      </Sample>
+      {Object.entries(messageNoticeStates).map(([state, { props: it }]) => (
+        <Sample key={state} label={state}>
+          <MessageNotice {...it} />
+        </Sample>
+      ))}
+      {Object.entries(newPillStates).map(([state, pill]) => (
+        <Sample key={state} label={`new messages: ${state}`}>
+          <NewPill {...pill} onJump={noop} onMarkRead={noop} />
+        </Sample>
+      ))}
+      {Object.entries(unreadPillStates).map(([state, pill]) => (
+        <Sample key={state} label={`an unread channel: ${state}`}>
+          <UnreadPill {...pill} onClick={noop} />
+        </Sample>
+      ))}
+      {Object.entries(movedInStates).map(([state, member]) => (
+        <Sample key={state} stack label={state}>
+          <MovedInTile {...member} />
         </Sample>
       ))}
     </div>
@@ -2619,6 +2696,7 @@ export const GALLERY_SECTIONS: readonly GallerySection[] = [
   { name: "Emoji", body: <Emojis /> },
   { name: "Cards in a chat", body: <MessageCards /> },
   { name: "In a message", body: <MessageParts /> },
+  { name: "Round a message", body: <MessageLines /> },
   { name: "In the message box", body: <MessageBoxParts /> },
   { name: "Ticket", body: <Tickets /> },
   { name: "Task card", body: <TaskCards /> },

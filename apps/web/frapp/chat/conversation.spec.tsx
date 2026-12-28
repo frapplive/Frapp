@@ -354,6 +354,7 @@ vi.mock(
 // these inside `@repo/hooks`, so they are mocked where they import them from.
 vi.mock("@repo/hooks/use-chat", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/use-chat")>()),
+  useChannelLatestMessages: () => ({ data: undefined }),
   useChannelNotificationPreferences: () => ({
     data: ["c1", "d1", "g1"].map((channel_id) => ({
       channel_id,
@@ -1205,7 +1206,7 @@ describe("the block list line (#7870)", () => {
     page.blockList = { ...page.blockList, status: "unavailable" };
     render(<Conversation channel={CHANNEL} />);
     const line = screen.getByText(/Couldn't load your block list/);
-    expect(line.closest("[data-slot=block-list-line]")).toHaveTextContent(
+    expect(line.closest(".ui-message-notice-frame")).toHaveTextContent(
       "2 new messages are held until it loads",
     );
     // The line says the count, so the timeline doesn't say it again.
@@ -1223,7 +1224,9 @@ describe("the block list line (#7870)", () => {
       isPaused: true,
     };
     render(<Conversation channel={CHANNEL} />);
-    expect(screen.getByText(BLOCK_LIST_WAITING_FOR_NETWORK)).toBeTruthy();
+    expect(
+      screen.getByText(BLOCK_LIST_WAITING_FOR_NETWORK, { exact: false }),
+    ).toBeTruthy();
     expect(
       screen.queryByRole("button", { name: CONTROL_WORDS.retry }),
     ).toBeNull();
@@ -1232,7 +1235,7 @@ describe("the block list line (#7870)", () => {
   it("says nothing once the list is read, and the timeline keeps its count", () => {
     page.held = 1;
     render(<Conversation channel={CHANNEL} />);
-    expect(document.querySelector("[data-slot=block-list-line]")).toBeNull();
+    expect(document.querySelector(".ui-message-notice-frame")).toBeNull();
     expect(page.timeline?.heldCount).toBe(1);
   });
 });
@@ -2223,7 +2226,7 @@ describe("older history (#7421)", () => {
     page.typingUsers = ["u2"];
     const { container } = render(<Conversation channel={CHANNEL} />);
     expect(screen.getByText(EMPTY_PLACES.channel.line)).toBeTruthy();
-    const row = container.querySelector('[data-slot="typing-row"]')!;
+    const row = container.querySelector(".ui-typing-row-row")!;
     expect(row).toHaveTextContent("Maya Kim is typing");
   });
 });
@@ -3932,10 +3935,10 @@ describe("emoji in people's names (#6796)", () => {
     // The mocked name is "Person <id>", so this typist reads "Person 🏈".
     page.typingUsers = ["🏈"];
     const { container } = render(<Conversation channel={CHANNEL} />);
-    const row = container.querySelector('[data-slot="typing-row"]')!;
+    const row = container.querySelector(".ui-typing-row-row")!;
     expect(row).toHaveTextContent("Person 🏈 is typing");
     const name = screen.getByText("Person", {
-      selector: ".fr\\:font-semibold",
+      selector: ".ui-typing-row-name",
     });
     expect(emojiSources(name)).toEqual([notoPath("🏈")]);
   });
@@ -3943,14 +3946,14 @@ describe("emoji in people's names (#6796)", () => {
   it("names two typists by first name, faces stacked", () => {
     page.typingUsers = ["u2", "u3"];
     const { container } = render(<Conversation channel={CHANNEL} />);
-    const row = container.querySelector('[data-slot="typing-row"]')!;
+    const row = container.querySelector(".ui-typing-row-row")!;
     expect(row).toHaveTextContent("Maya and Sam are typing");
   });
 
   it("keeps a typist's nickname whole", () => {
     page.typingUsers = ["u4", "u2"];
     const { container } = render(<Conversation channel={CHANNEL} />);
-    const row = container.querySelector('[data-slot="typing-row"]')!;
+    const row = container.querySelector(".ui-typing-row-row")!;
     expect(row).toHaveTextContent("Big Mike and Maya are typing");
   });
 
@@ -3958,14 +3961,14 @@ describe("emoji in people's names (#6796)", () => {
     page.typingUsers = ["blocked-1"];
     page.blockedIds = ["blocked-1"];
     const { container } = render(<Conversation channel={CHANNEL} />);
-    const row = container.querySelector('[data-slot="typing-row"]')!;
+    const row = container.querySelector(".ui-typing-row-row")!;
     expect(row).toHaveTextContent("");
-    expect(row.querySelectorAll('[data-slot="typing-dot"]')).toHaveLength(0);
+    expect(row.querySelectorAll(".ui-typing-row-dot")).toHaveLength(0);
   });
 
   it("takes a line only while someone types (Paul, 2026-12-22)", () => {
     const row = (container: HTMLElement) =>
-      container.querySelector('[data-slot="typing-row"]')!;
+      container.querySelector(".ui-typing-row-row")!;
     const quiet = render(<Conversation channel={CHANNEL} />);
     expect(row(quiet.container).className).not.toMatch(/fr:(min-)?h-/);
     quiet.unmount();

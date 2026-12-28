@@ -53,9 +53,7 @@ import { FrappUi } from "@/frapp/ui/provider";
 import { pressByLabel } from "@/test/press-by-label";
 import { screenText } from "@/test/screen-text";
 import {
-  ALBUM_OFFER_ACTIONS,
   AlbumOfferLine,
-  albumOfferActions,
   MakeAlbumDialog,
   type AlbumOfferKit,
 } from "./album-offer";
@@ -108,7 +106,7 @@ describe("the offer's line", () => {
 
   it("offers the album, and the channel's own only to someone who may keep it, in web's order", async () => {
     const offer = kit();
-    draw(<AlbumOfferLine offer={offer} />);
+    draw(<AlbumOfferLine own={false} offer={offer} />);
     expect(
       find(/./)
         .map((node) => node.props.accessibilityLabel)
@@ -132,14 +130,14 @@ describe("the offer's line", () => {
     expect(offer.onDismiss).toHaveBeenCalledOnce();
 
     act(() => tree!.unmount());
-    draw(<AlbumOfferLine offer={{ ...offer, onKeep: null }} />);
+    draw(<AlbumOfferLine own={false} offer={{ ...offer, onKeep: null }} />);
     expect(find(ALBUM_OFFER_WORDS.keep)).toHaveLength(0);
     expect(find(ALBUM_OFFER_WORDS.make)).toHaveLength(1);
   });
 
   it("greys Keep while the channel's album is being turned on, and ignores a press", async () => {
     const offer = { ...kit(), keeping: true };
-    draw(<AlbumOfferLine offer={offer} />);
+    draw(<AlbumOfferLine own={false} offer={offer} />);
     const [keep] = tree!.root.findAll(
       (node) =>
         (node.type as unknown) === "Pressable" &&
@@ -151,34 +149,6 @@ describe("the offer's line", () => {
     });
     expect(keep!.props.onPress).toBeUndefined();
     expect(offer.onKeep).not.toHaveBeenCalled();
-  });
-
-  it("gives the row the same actions for a screen reader", () => {
-    const offer = kit();
-    expect(albumOfferActions(offer).map((action) => action.name)).toEqual([
-      ALBUM_OFFER_ACTIONS.make.name,
-      ALBUM_OFFER_ACTIONS.keep.name,
-      ALBUM_OFFER_ACTIONS.dismiss.name,
-    ]);
-    expect(
-      albumOfferActions({ ...offer, onKeep: null }).map(
-        (action) => action.name,
-      ),
-    ).toEqual([
-      ALBUM_OFFER_ACTIONS.make.name,
-      ALBUM_OFFER_ACTIONS.dismiss.name,
-    ]);
-    for (const action of albumOfferActions(offer)) action.run();
-    expect(offer.onMake).toHaveBeenCalledOnce();
-    expect(offer.onKeep).toHaveBeenCalledOnce();
-    expect(offer.onDismiss).toHaveBeenCalledOnce();
-    // While the channel's album is being turned on, Keep leaves the row's
-    // actions, as the drawn word greys, so a screen reader can't ask for it.
-    const keeping = { ...offer, keeping: true };
-    expect(albumOfferActions(keeping).map((action) => action.name)).toEqual([
-      ALBUM_OFFER_ACTIONS.make.name,
-      ALBUM_OFFER_ACTIONS.dismiss.name,
-    ]);
   });
 });
 

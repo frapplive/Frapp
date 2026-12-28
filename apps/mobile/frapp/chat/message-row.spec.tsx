@@ -82,22 +82,30 @@ import { drawnText, screenText } from "@/test/screen-text";
 vi.mock("./chat-hint-line", async () => {
   const { Text } = await import("react-native");
   return {
-    ChatHintLine: ({
-      messageId,
-      stale,
-    }: {
-      messageId: string;
-      stale: boolean;
-    }) => (
-      <Text testID="hint-under">{`${messageId}:${stale ? "stale" : "fresh"}`}</Text>
+    ChatHintLine: ({ messageId }: { messageId: string }) => (
+      <Text testID="hint-under">{messageId}</Text>
     ),
   };
 });
+import {
+  resetChatHintsForTest,
+  seedChatHintForTest,
+} from "@repo/hooks/chat-hints";
 import { MessageRow, type RowKit } from "./message-row";
 import { OverBackgroundContext } from "./over-background";
 import { CONVERSATION_QUIET_INK } from "@/frapp/ui/on-wash";
 import { flatStyle } from "@/test/flat-style";
 
+/** One Frapp found in the viewer's own message. */
+const HINT = {
+  status: "on_calendar" as const,
+  event: {
+    id: "e1",
+    name: "Dinner",
+    start_time: "2026-12-04T19:00:00Z",
+    end_time: "2026-12-04T20:00:00Z",
+  },
+};
 const ROLE_COLOR = "role-colour";
 const READY_NO_BLOCKS: BlockState = {
   status: "ready",
@@ -300,7 +308,8 @@ describe("a message on the phone, in the new look", () => {
         ),
     );
     expect(buttons).toHaveLength(2);
-    const gap = flatStyle(drawnParent(buttons[0]!).props.style).gap as number;
+    const gap = flatStyle(drawnParent(buttons[0]!).props.style)
+      .columnGap as number;
     for (const button of buttons) {
       const words = button.findAll(
         (node) => (node.type as unknown) === "Text",
@@ -468,7 +477,7 @@ describe("a message on the phone, in the new look", () => {
     ).toEqual(["https://cdn.test/u1.png", null]);
     expect(screenText(drawn)).toContain(MESSAGE_WORDS.replies(3));
     const summary = drawn.root.find(
-      (node) => node.props.testID === "thread-summary",
+      (node) => node.props.testID === "thread-summary.frame",
     );
     act(() => summary.props.onPress());
     expect(openThread).toHaveBeenCalledWith(asked);
@@ -546,7 +555,9 @@ describe("a message on the phone, in the new look", () => {
       );
     });
     expect(
-      tree!.root.findAll((node) => node.props.testID === "thread-summary"),
+      tree!.root.findAll(
+        (node) => node.props.testID === "thread-summary.frame",
+      ),
     ).toHaveLength(0);
     const row = tree!.root.findAllByProps({ accessible: true })[0]!;
     expect(row.props.accessibilityLabel).not.toContain(
@@ -560,7 +571,9 @@ describe("a message on the phone, in the new look", () => {
       thread: { reply_count: 2, last_reply_at: null, recent_sender_ids: [] },
     } as Partial<ChatMessage>;
     const none = (drawn: ReactTestRenderer) =>
-      drawn.root.findAll((node) => node.props.testID === "thread-summary");
+      drawn.root.findAll(
+        (node) => node.props.testID === "thread-summary.frame",
+      );
     expect(none(draw(message("Alone"), { openThread: vi.fn() }))).toHaveLength(
       0,
     );
@@ -1475,9 +1488,11 @@ describe("the hint under the viewer's own message (#7870)", () => {
   };
   const hints = (drawn: ReactTestRenderer) =>
     drawn.root.findAll((node) => node.props.testID === "hint-under");
+  beforeEach(() => seedChatHintForTest("m1", HINT));
   afterEach(() => {
     act(() => tree?.unmount());
     tree = undefined;
+    resetChatHintsForTest();
   });
 
   it("goes under the viewer's own row in the channel's timeline", () => {
@@ -1485,21 +1500,16 @@ describe("the hint under the viewer's own message (#7870)", () => {
       draw(message("dinner friday at 7", { sender_id: "u2" }), true),
     );
     expect(under).toHaveLength(1);
-    expect(under[0]!.props.children).toBe("m1:fresh");
+    expect(under[0]!.props.children).toBe("m1");
   });
 
-  it("reads an edited message as stale", () => {
-    const under = hints(
-      draw(
-        message("dinner friday at 8", {
-          sender_id: "u2",
-          edited_at: "2026-12-04T18:05:00Z",
-        }),
-        true,
-      ),
-    );
-    expect(under[0]!.props.children).toBe("m1:stale");
-  });
+  it.each([{ edited_at: "2026-12-04T18:05:00Z" }, { is_deleted: true }])(
+    "goes once the message is no longer what it read: %o",
+    (since) => {
+      const row = message("dinner friday at 8", { sender_id: "u2", ...since });
+      expect(hints(draw(row, true))).toHaveLength(0);
+    },
+  );
 
   it("goes under no one else's row, and not where hints are off", () => {
     expect(hints(draw(message("dinner friday at 7"), true))).toHaveLength(0);

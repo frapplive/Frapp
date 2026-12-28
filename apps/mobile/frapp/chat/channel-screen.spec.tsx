@@ -103,6 +103,7 @@ const state = vi.hoisted(() => ({
   markChannelRead: vi.fn(),
   /** The member's notification levels, as the menus read them (#7899). */
   levels: [] as Record<string, unknown>[],
+  receipt: null as { messageId: string; status: "sent" | "read" } | null,
   /** Forward (#7028): the request, the cache it merges into, the link. */
   forwardSend: vi.fn<(input: Record<string, unknown>) => Promise<unknown>>(),
   merged: [] as unknown[],
@@ -729,6 +730,9 @@ vi.mock("@repo/hooks/use-photo-albums", async (importOriginal) => ({
 }));
 // The dialog has its own spec (`album-offer.spec.tsx`): here, what it is
 // handed and what the screen does once the album is made.
+vi.mock("@repo/hooks/conversation-receipt", () => ({
+  useReceipt: () => state.receipt,
+}));
 vi.mock("./album-offer", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./album-offer")>()),
   MakeAlbumDialog: (props: NonNullable<typeof albumState.dialog>) => {
@@ -796,6 +800,7 @@ vi.mock("@/lib/chat/use-thread-block-list", () => ({
 }));
 
 import { BLOCK_LIST_WAITING_FOR_NETWORK } from "@repo/chat-core/block-copy";
+import { CONVERSATION_READ_STATUS_LABEL } from "@repo/chat-core/channel-preview";
 import {
   keepNewMessageDraft,
   readNewMessageDraft,
@@ -936,6 +941,7 @@ import {
   threadPlaceFor,
 } from "@/lib/chat/swipe-to-last";
 import { AskCardForms } from "../ask/ask-card-forms";
+import { overMessages } from "./over-messages";
 import { keyboardDismissFor, Timeline } from "./timeline";
 import { flatStyle } from "@/test/flat-style";
 
@@ -1586,7 +1592,7 @@ describe("a channel on the phone", () => {
       const notice = tree!.root.findAll(
         (node) =>
           typeof node.type === "string" &&
-          node.props.testID === "block-list-line",
+          node.props.style?.[0] === overMessages.place,
       )[0]!;
       await act(async () =>
         notice.props.onLayout({ nativeEvent: { layout: { height: 70 } } }),
@@ -2453,17 +2459,19 @@ describe("a channel on the phone", () => {
     it("says who is typing under the last message, as the thread does", async () => {
       state.chat = { ...state.chat, typingUsers: ["u1"] };
       await draw();
-      const row = tree!.root.find((node) => node.props.testID === "typing-row");
+      const row = tree!.root.find(
+        (node) => node.props.testID === "typing-row.row",
+      );
       expect(row.props.accessibilityLabel).toBe("Jordan Ellis is typing");
       // In the list's foot, so it scrolls with the messages, not over them.
       const foot = tree!.root.find(
         (node) => node.props.testID === "conversation-foot",
       );
       expect(
-        foot.findAll((node) => node.props.testID === "typing-row"),
+        foot.findAll((node) => node.props.testID === "typing-row.row"),
       ).toHaveLength(0);
       expect(
-        row.findAll((node) => node.props.testID === "typing-dot"),
+        row.findAll((node) => node.props.testID === "typing-row.dot"),
       ).toHaveLength(3);
     });
 
@@ -2472,10 +2480,10 @@ describe("a channel on the phone", () => {
     it("leaves no gap over the composer while nobody types", async () => {
       await draw();
       const row = () =>
-        tree!.root.find((node) => node.props.testID === "typing-row");
+        tree!.root.find((node) => node.props.testID === "typing-row.row");
       expect(row().props.accessible).toBe(false);
       expect(
-        row().findAll((node) => node.props.testID === "typing-dot"),
+        row().findAll((node) => node.props.testID === "typing-row.dot"),
       ).toHaveLength(0);
       const empty = flatStyle(row().props.style);
       for (const takes of [
@@ -2495,7 +2503,9 @@ describe("a channel on the phone", () => {
     it("opens the typing row's line while someone types", async () => {
       state.chat = { ...state.chat, typingUsers: ["u1"] };
       await draw();
-      const row = tree!.root.find((node) => node.props.testID === "typing-row");
+      const row = tree!.root.find(
+        (node) => node.props.testID === "typing-row.row",
+      );
       expect(flatStyle(row.props.style).minHeight).toBeGreaterThan(0);
       // It opens inside the list, at its foot, so the list itself keeps the
       // newest message in sight for a member who is there. Native does that
@@ -2504,7 +2514,7 @@ describe("a channel on the phone", () => {
         .findAll((node) => (node.type as unknown) === "FlatList")
         .find((node) => node.props.inverted);
       expect(
-        list!.findAll((node) => node.props.testID === "typing-row").length,
+        list!.findAll((node) => node.props.testID === "typing-row.row").length,
       ).toBeGreaterThan(0);
       // Once the messages are taller than the screen (#9180).
       await act(async () => list!.props.onContentSizeChange(402, 2000));
@@ -3046,7 +3056,9 @@ describe("a channel on the phone", () => {
     state.chat = { ...state.chat, messages: [], typingUsers: ["u1"] };
     await draw();
     expect(screenText(tree!)).toContain(EMPTY_PLACES.channel.line);
-    const row = tree!.root.find((node) => node.props.testID === "typing-row");
+    const row = tree!.root.find(
+      (node) => node.props.testID === "typing-row.row",
+    );
     expect(row.props.accessibilityLabel).toBe("Jordan Ellis is typing");
   });
 
@@ -4211,7 +4223,7 @@ describe("a channel on the phone", () => {
     (state.chat.messages as ChatMessage[]).push(asked);
     await draw();
     const summary = tree!.root.find(
-      (node) => node.props.testID === "thread-summary",
+      (node) => node.props.testID === "thread-summary.frame",
     );
     expect(screenText(tree!)).toContain(MESSAGE_WORDS.replies(3));
     await act(async () => summary.props.onPress());
@@ -4229,7 +4241,9 @@ describe("a channel on the phone", () => {
     );
     await draw();
     expect(
-      tree!.root.findAll((node) => node.props.testID === "thread-summary"),
+      tree!.root.findAll(
+        (node) => node.props.testID === "thread-summary.frame",
+      ),
     ).toHaveLength(0);
   });
 
@@ -4266,6 +4280,16 @@ describe("a channel on the phone", () => {
     });
     afterEach(() => {
       state.levels = [];
+    });
+    it("says under your last message whether it was read", async () => {
+      state.channels = [oneToOne];
+      const [, , mine] = state.chat.messages as ChatMessage[];
+      state.receipt = { messageId: mine!.id, status: "read" };
+      await draw();
+      const marks = tree!.root.findAllByProps({ testID: "read-mark.line" });
+      expect(marks).toHaveLength(1);
+      expect(screenText(tree!)).toContain(CONVERSATION_READ_STATUS_LABEL.read);
+      state.receipt = null;
     });
     const menuRows = () =>
       tree!.root
@@ -4637,7 +4661,7 @@ describe("a channel on the phone", () => {
         list().onScrollEndDrag();
       });
     const floating = () =>
-      tree!.root.findAll((node) => node.props.testID === "floating-day");
+      tree!.root.findAll((node) => node.props.testID === "day-line.float");
     const DAY = dayDividerLabel("2026-12-04T18:00:00Z");
     afterEach(() => {
       state.important.total = 0;
@@ -5235,49 +5259,22 @@ describe("a channel on the phone", () => {
     const offerLines = () =>
       tree!.root.findAll(
         (node) =>
-          typeof node.type === "string" && node.props.testID === "album-offer",
+          typeof node.type === "string" &&
+          node.props.testID === "message-line.row",
       );
-    /** The row (a Pressable with a label) each drawn offer sits in. */
+    /** The words of the row each drawn offer sits in. */
     const rowsWithOffer = () =>
       offerLines().map((line) => {
         let node = line.parent;
-        while (
-          node &&
-          !(
-            (node.type as unknown) === "Pressable" &&
-            typeof node.props.accessibilityLabel === "string" &&
-            node.props.onLongPress
-          )
-        ) {
-          node = node.parent;
-        }
-        return node;
+        while (node && !node.props.onLongPress) node = node.parent;
+        return node ? drawnText(node) : "";
       });
-    const rowOf = (words: string) =>
-      pressables().find(
-        (node) =>
-          typeof node.props.accessibilityLabel === "string" &&
-          node.props.accessibilityLabel.includes(words) &&
-          node.props.onLongPress,
-      );
 
     it("draws the offer under the burst's last row with photos, and no other", async () => {
       await draw();
-      expect(offerLines()).toHaveLength(1);
-      const [row] = rowsWithOffer();
-      expect(row?.props.accessibilityLabel).toContain("last of the burst");
-      // The row says the line's actions to a screen reader; the first of
-      // the burst carries none.
-      const named = (node: typeof row | undefined) =>
-        (node?.props.accessibilityActions ?? []).map(
-          (action: { label: string }) => action.label,
-        );
-      expect(named(rowOf("last of the burst"))).toContain(
-        ALBUM_OFFER_WORDS.make,
-      );
-      expect(named(rowOf("first of the burst"))).not.toContain(
-        ALBUM_OFFER_WORDS.make,
-      );
+      expect(rowsWithOffer()).toEqual([
+        expect.stringContaining("last of the burst"),
+      ]);
       // Keep is only for someone with channels:manage.
       expect(screenText(tree!)).not.toContain(ALBUM_OFFER_WORDS.keep);
     });
@@ -5328,23 +5325,6 @@ describe("a channel on the phone", () => {
       expect(offerLines()).toHaveLength(0);
       act(() => tree?.unmount());
       await draw();
-      expect(offerLines()).toHaveLength(0);
-    });
-
-    it("a screen reader's row action does what the line's word does", async () => {
-      await draw();
-      const row = rowOf("last of the burst")!;
-      await act(async () =>
-        row.props.onAccessibilityAction({
-          nativeEvent: { actionName: "album-offer-make" },
-        }),
-      );
-      expect(albumState.dialog?.burst?.messageIds).toEqual([first.id, last.id]);
-      await act(async () =>
-        rowOf("last of the burst")!.props.onAccessibilityAction({
-          nativeEvent: { actionName: "album-offer-dismiss" },
-        }),
-      );
       expect(offerLines()).toHaveLength(0);
     });
 

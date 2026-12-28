@@ -31,7 +31,7 @@ describe("ImportantLine", () => {
       name: "1 important message. Jump to it",
     });
     expect(jump).toHaveTextContent(
-      "1 important message· Jordan Hale: Dues are due Friday",
+      "1 important message · Jordan Hale: Dues are due Friday",
     );
   });
 
@@ -67,7 +67,7 @@ describe("ImportantLine", () => {
         onJump={vi.fn()}
       />,
     );
-    expect(container.querySelector('[data-slot="important-line"]')).toBeNull();
+    expect(container.querySelector(".ui-message-notice-frame")).toBeNull();
     rerender(
       <ImportantLine
         strip={{ total: 1, next: NEXT, dismiss: vi.fn() }}
@@ -76,7 +76,7 @@ describe("ImportantLine", () => {
         onJump={vi.fn()}
       />,
     );
-    expect(container.querySelector('[data-slot="important-line"]')).toBeNull();
+    expect(container.querySelector(".ui-message-notice-frame")).toBeNull();
     // The live region stays, so a line that appears later is announced.
     expect(container.querySelector('[aria-live="polite"]')).not.toBeNull();
   });

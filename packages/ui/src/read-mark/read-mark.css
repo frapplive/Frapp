@@ -1,0 +1,39 @@
+/* GENERATED from read-mark.look.ts. Don't edit: npm run looks:write -w packages/ui */
+@layer components {
+  .ui-read-mark-line {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-read-mark-line {
+    flex-direction: row;
+    align-items: center;
+    gap: var(--fr-spacing-1);
+    margin-top: var(--fr-spacing-1);
+  }
+  .ui-read-mark-mark {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-read-mark-mark {
+    color: var(--fr-color-text-faint);
+  }
+  .ui-read-mark-mark:where(.ui-read-mark-mark--status-read) {
+    color: var(--accent-text, #e7c86b);
+  }
+  .ui-read-mark-words {
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-read-mark-words {
+    font-size: var(--fr-text-meta);
+    line-height: var(--fr-text-meta--line-height);
+    letter-spacing: var(--fr-text-meta--letter-spacing);
+    font-weight: var(--fr-text-meta--font-weight);
+    color: var(--fr-color-text-muted);
+  }
+}

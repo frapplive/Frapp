@@ -9,10 +9,8 @@ import {
   useState,
 } from "react";
 import {
-  AccessibilityInfo,
   FlatList,
   Platform,
-  Pressable,
   type NativeScrollEvent,
   type NativeSyntheticEvent,
   ScrollView,
@@ -28,10 +26,6 @@ import { dayDividerLabel, type DecoratedRow } from "@repo/chat-core/grouping";
 import {
   arrivalDays,
   ASK_TURNS_ABOVE_ALL,
-  MARK_AS_READ_LABEL,
-  NEW_MESSAGES_DIVIDER_LABEL,
-  newMessagesCountLabel,
-  newMessagesPillLabel,
   placeMovedIn,
   uncountedMessage,
   useListMoving,
@@ -40,11 +34,7 @@ import {
   type NewMessagesMark,
   type NewMessagesRow,
 } from "@repo/hooks";
-import {
-  CHANNEL_VIEW_WORDS,
-  CONTROL_WORDS,
-  MESSAGE_WORDS,
-} from "@repo/validation";
+import { CHANNEL_VIEW_WORDS, MESSAGE_WORDS } from "@repo/validation";
 import { useThreadPlace } from "@/lib/chat/swipe-to-last";
 import { FOLLOW_ARRIVALS_WITHIN } from "@/lib/chat/use-jump-to-latest";
 import { useKeyboardDrag } from "@/lib/keyboard";
@@ -53,10 +43,7 @@ import {
   useJumpToMessage,
 } from "@/lib/chat/use-jump-to-message";
 import {
-  color,
-  elevation,
   motion,
-  radius,
   scrollbar,
   size,
   space,
@@ -65,17 +52,24 @@ import {
 } from "@repo/theme/phone";
 import { CONVERSATION_QUIET_INK } from "../ui/on-wash";
 import { Button } from "@repo/ui/phone/button";
-import { IconButton } from "@repo/ui/phone/icon-button";
-import { Symbol } from "@repo/ui/phone/symbol";
+import {
+  DAY_FLOAT_HEIGHT,
+  DayFloat,
+  DayLine,
+  NewLine,
+} from "@repo/ui/phone/day-line";
+import { MovedInTile } from "@repo/ui/phone/moved-in";
+import { NewPill } from "@repo/ui/phone/new-pill";
+import type { Receipt } from "@repo/hooks/conversation-receipt";
 import type { ConversationChecks } from "./conversation-checks";
 import { useFloatingDay } from "./floating-day";
 import { frameOf, placedOffset, placeInSeen, seenFrame } from "./list-frame";
 import { MOVING_MS } from "@repo/hooks/chat-checks";
-import type { JumpLanding, JumpNotice } from "@repo/hooks/message-jump";
+import type { JumpLanding } from "@repo/hooks/message-jump";
 import { ShowFromTopProvider } from "./show-from-top";
 import type { AlbumOfferKit } from "./album-offer";
 import { MessageRow, type RowKit } from "./message-row";
-import { MovedInTile } from "./moved-in-tile";
+import { OVER_TOP, overMessages } from "./over-messages";
 import { useConversationRoom } from "./screen-channel";
 import { AskPlacement, AskTurnsUnder } from "../ask/ask-in-channel";
 
@@ -165,6 +159,7 @@ export function Timeline({
   dayHidden = false,
   noticeRoom = 0,
   albumOffer = null,
+  receipt = null,
   typing = null,
   inFront,
   checks,
@@ -242,6 +237,8 @@ export function Timeline({
    * under the row whose message id is `anchorId`, and no other.
    */
   albumOffer?: { anchorId: string; kit: AlbumOfferKit } | null;
+  /** Under the viewer's last message in a one-to-one: sent, or read. */
+  receipt?: Receipt | null;
   /** Under the last message, in the list's foot: who is typing. */
   typing?: ReactNode;
   /** False while another screen is over the conversation: back is a new visit. */
@@ -634,7 +631,11 @@ export function Timeline({
         tiles: drawn.map(({ arrival, dayLine }) => (
           <Fragment key={`moved-in:${arrival.id}`}>
             {dayLine ? <DayLine label={dayLine} /> : null}
-            <MovedInTile arrival={arrival} />
+            {/* Drawn from when they joined, never stored as a message, so
+                nobody can reply to it, react to it or report it (#6560). */}
+            <View style={styles.movedIn}>
+              <MovedInTile name={arrival.name} src={arrival.photo} />
+            </View>
           </Fragment>
         )),
       };
@@ -693,6 +694,11 @@ export function Timeline({
                 ? albumOffer.kit
                 : null
             }
+            receipt={
+              receipt && item.row.message.id === receipt.messageId
+                ? receipt.status
+                : null
+            }
           />
           {/* What this member asked Frapp here, under the message newest
               when it was asked (#7370): in this row's cell, so it stays
@@ -708,6 +714,7 @@ export function Timeline({
       landingId,
       movedInBefore,
       albumOffer,
+      receipt,
       placeAgain,
       placeAtTop,
     ],
@@ -877,53 +884,29 @@ export function Timeline({
         </AskPlacement>
       </ShowFromTopProvider>
       {dayNamed && moving ? (
-        <FloatingDay label={floatingDay.label!} top={chrome.top + space[2]} />
+        <FloatingDay label={floatingDay.label!} top={chrome.top + OVER_TOP} />
       ) : null}
       {unread.direction ? (
-        <NewPill
-          chrome={chrome}
-          count={unread.count}
-          direction={unread.direction}
-          underDay={dayNamed}
-          onJump={unread.jump}
-          onMarkRead={unread.markRead}
-        />
-      ) : null}
-    </View>
-  );
-}
-
-/**
- * What a jump that hasn't landed says (#6993), floating over the top of the
- * messages so nothing moves, as web's `JumpLine`: that it is looking, or why
- * it couldn't get there, with a way to stop. Each new line is said to a
- * screen reader, by hand, since iOS has no live region.
- */
-export function JumpLine({
-  notice,
-  onDismiss,
-}: {
-  notice: JumpNotice | null;
-  onDismiss: () => void;
-}) {
-  const line = notice?.line ?? null;
-  const chrome = useConversationRoom();
-  useEffect(() => {
-    if (line) AccessibilityInfo.announceForAccessibility(line);
-  }, [line]);
-  return (
-    <View
-      pointerEvents="box-none"
-      style={[styles.jump, { top: chrome.top + space[2] }]}
-    >
-      {notice ? (
-        <View style={styles.jumpNotice}>
-          <Text style={styles.jumpWords}>{notice.line}</Text>
-          <IconButton
-            size="small"
-            symbol="close"
-            label={CONTROL_WORDS.dismiss}
-            onPress={onDismiss}
+        <View
+          style={[
+            styles.pill,
+            // Clear of what stands over the list's ends, and under the day
+            // that can float at its top.
+            unread.direction === "down"
+              ? { bottom: chrome.bottom + space[2] }
+              : {
+                  top:
+                    chrome.top +
+                    OVER_TOP +
+                    (dayNamed ? DAY_FLOAT_HEIGHT + space[2] : 0),
+                },
+          ]}
+        >
+          <NewPill
+            count={unread.count}
+            direction={unread.direction}
+            onJump={unread.jump}
+            onMarkRead={unread.markRead}
           />
         </View>
       ) : null}
@@ -931,14 +914,9 @@ export function JumpLine({
   );
 }
 
-/** The floating day's height: one small line and its padding. */
-const FLOATING_DAY_HEIGHT = (text("small").lineHeight ?? 0) + space[1] * 2;
-
 /**
- * The floating day (#6325, #7870): the day line's own words in a small
- * float, centred at the top of the messages while they move. A label, not a
- * control: a press passes through it, and a screen reader reads the day line
- * instead.
+ * The day of the messages going by (#6325, #7870), over their top while they
+ * move. A press passes through it, and a screen reader reads the day line.
  */
 function FloatingDay({ label, top }: { label: string; top: number }) {
   return (
@@ -946,102 +924,12 @@ function FloatingDay({ label, top }: { label: string; top: number }) {
       entering={FadeIn.duration(motion.micro.duration)}
       exiting={FadeOut.duration(motion.micro.duration)}
       pointerEvents="none"
-      style={[styles.jump, { top }]}
+      style={[overMessages.place, { top }]}
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants"
     >
-      <View style={styles.floatingDay} testID="floating-day">
-        <Text style={styles.floatingDayWords} numberOfLines={1}>
-          {label}
-        </Text>
-      </View>
+      <DayFloat label={label} />
     </Animated.View>
-  );
-}
-
-function DayLine({ label }: { label: string }) {
-  if (!label) return null;
-  return (
-    <View style={styles.line} accessibilityRole="header">
-      <View style={styles.rule} />
-      <Text style={styles.lineWords}>{label}</Text>
-      <View style={styles.rule} />
-    </View>
-  );
-}
-
-/** The line over the first message the member hasn't read (R6Chat). */
-function NewLine() {
-  return (
-    <View
-      style={styles.line}
-      accessible
-      accessibilityLabel={NEW_MESSAGES_DIVIDER_LABEL}
-    >
-      <View style={[styles.rule, styles.ruleStrong]} />
-      <Text style={[styles.lineWords, styles.lineNew]}>
-        {MESSAGE_WORDS.newDivider}
-      </Text>
-      <View style={[styles.rule, styles.ruleStrong]} />
-    </View>
-  );
-}
-
-/** Where the "New" line is while it is off screen, and Mark as read. */
-function NewPill({
-  chrome,
-  count,
-  direction,
-  underDay,
-  onJump,
-  onMarkRead,
-}: {
-  /** It sits clear of the chrome over the list's ends. */
-  chrome: { top: number; bottom: number };
-  count: number;
-  direction: "up" | "down";
-  /** A day can float at the top, so a pill pointing up sits under it. */
-  underDay: boolean;
-  onJump: () => void;
-  onMarkRead: () => void;
-}) {
-  return (
-    <View
-      style={[
-        styles.pill,
-        direction === "up"
-          ? {
-              top:
-                chrome.top +
-                space[2] +
-                (underDay ? FLOATING_DAY_HEIGHT + space[2] : 0),
-            }
-          : { bottom: chrome.bottom + space[2] },
-      ]}
-    >
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={newMessagesPillLabel(count, direction)}
-        onPress={onJump}
-        style={({ pressed }) => [styles.pillPart, pressed && styles.pressed]}
-      >
-        <Text style={styles.pillWords}>{newMessagesCountLabel(count)}</Text>
-        <View style={direction === "up" ? styles.arrowUp : undefined}>
-          <Symbol name="expand" size="small" tint={color.text} />
-        </View>
-      </Pressable>
-      <View style={styles.pillRule} />
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={MARK_AS_READ_LABEL}
-        onPress={onMarkRead}
-        style={({ pressed }) => [styles.pillPart, pressed && styles.pressed]}
-      >
-        <Text style={[styles.pillWords, styles.pillMuted]}>
-          {MARK_AS_READ_LABEL}
-        </Text>
-      </Pressable>
-    </View>
   );
 }
 
@@ -1062,81 +950,9 @@ const styles = StyleSheet.create({
   },
   faint: { ...text("meta"), color: CONVERSATION_QUIET_INK },
   centred: { textAlign: "center" },
-  line: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: space[3.5],
+  pill: { position: "absolute", alignSelf: "center" },
+  movedIn: {
+    paddingVertical: space[2],
     paddingHorizontal: size.screenInset,
-    marginTop: space[2.5],
-    marginBottom: space[1.5],
   },
-  rule: {
-    flex: 1,
-    height: StyleSheet.hairlineWidth,
-    backgroundColor: color.line,
-  },
-  ruleStrong: { backgroundColor: color.lineStrong },
-  lineWords: { ...text("small", "semibold"), color: CONVERSATION_QUIET_INK },
-  lineNew: { color: color.text },
-  pill: {
-    position: "absolute",
-    alignSelf: "center",
-    flexDirection: "row",
-    alignItems: "center",
-    overflow: "hidden",
-    borderRadius: radius.button,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: color.line,
-    backgroundColor: color.float,
-    ...elevation("bar"),
-  },
-  pillPart: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: space[1.5],
-    height: size.controlSmall,
-    paddingHorizontal: space[3],
-  },
-  pressed: { backgroundColor: color.fillActive },
-  pillRule: {
-    width: StyleSheet.hairlineWidth,
-    height: space[4],
-    backgroundColor: color.line,
-  },
-  pillWords: { ...text("small", "semibold"), color: color.text },
-  pillMuted: { color: color.textMuted },
-  arrowUp: { transform: [{ rotate: "180deg" }] },
-  jump: {
-    position: "absolute",
-    left: 0,
-    right: 0,
-    alignItems: "center",
-    paddingHorizontal: size.screenInset,
-    zIndex: 1,
-  },
-  jumpNotice: {
-    flexDirection: "row",
-    alignItems: "center",
-    maxWidth: "100%",
-    gap: space[2],
-    paddingVertical: space[1],
-    paddingRight: space[1],
-    paddingLeft: space[3.5],
-    borderRadius: radius.group,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: color.line,
-    backgroundColor: color.float,
-    ...elevation("bar"),
-  },
-  jumpWords: { ...text("meta"), color: color.textMuted, flexShrink: 1 },
-  floatingDay: {
-    paddingVertical: space[1],
-    paddingHorizontal: space[3],
-    borderRadius: radius.group,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: color.line,
-    backgroundColor: color.float,
-    ...elevation("bar"),
-  },
-  floatingDayWords: { ...text("small", "semibold"), color: color.textMuted },
 });

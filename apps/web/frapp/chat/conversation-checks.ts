@@ -80,7 +80,7 @@ export function useConversationChecks({
         row: row?.getBoundingClientRect() ?? null,
         seen,
         // Under the last there is only ever who is typing.
-        last: !under || under.matches('[data-slot="typing-row"]'),
+        last: !under || under.matches(".ui-typing-row-row"),
       });
     },
     scrolling: () => performance.now() - movedAt.current < MOVING_MS,

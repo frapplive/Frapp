@@ -2,7 +2,7 @@ import { act } from "react";
 import { Pressable, StyleSheet } from "react-native";
 import type { ReactTestInstance } from "react-test-renderer";
 import { describe, expect, it, vi } from "vitest";
-import { draw, drawnAlike, words } from "../../testing/parts";
+import { draw, drawnAlike, said, words } from "../../testing/parts";
 import { AnswerMark as PhoneMark } from "../answer-mark/answer-mark.phone";
 import { AnswerMark as WebMark } from "../answer-mark/answer-mark.web";
 import { LinkButton as PhoneLink } from "../link-button/link-button.phone";
@@ -25,9 +25,6 @@ const alike = (web: ReactTestInstance, phone: ReactTestInstance) => {
   expect(onWeb).toEqual(onPhone);
   return onWeb.map(([part]) => part);
 };
-/** All it says, as read: web keeps its chevron with the last word. */
-const said = (at: ReactTestInstance | string): string =>
-  typeof at === "string" ? at : at.children.map(said).join("");
 const covers = (props: Record<string, unknown>, tag: object) =>
   Object.entries(tag).every(([key, value]) => props[key] === value);
 const ROW = [

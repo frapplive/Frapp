@@ -1,14 +1,11 @@
-import { useEffect } from "react";
-import { AccessibilityInfo, StyleSheet, Text, View } from "react-native";
 import {
   BLOCK_LIST_WAITING_FOR_NETWORK,
   blockListNotice,
 } from "@repo/chat-core/block-copy";
 import { CONTROL_WORDS, type BlockListStatus } from "@repo/validation";
-import { color, elevation, radius, size, space, text } from "@repo/theme/phone";
 import { Button } from "@repo/ui/phone/button";
-import { Symbol } from "@repo/ui/phone/symbol";
-import { useConversationRoom } from "./screen-channel";
+import { MessageNotice } from "@repo/ui/phone/message-notice";
+import { OverMessages } from "./over-messages";
 
 /**
  * What the conversation says while it can't confirm the member's block list
@@ -44,69 +41,30 @@ export function BlockListLine({
    */
   onHeight: (height: number) => void;
 }) {
-  const chrome = useConversationRoom();
   const notice = hidden ? null : blockListNotice(status, heldCount);
-  const said = notice ? `${notice.title}. ${notice.body}` : null;
-  useEffect(() => {
-    if (said) AccessibilityInfo.announceForAccessibility(said);
-  }, [said]);
   if (!notice) return null;
+  const title = `${notice.title}.`;
   return (
-    <View
-      pointerEvents="box-none"
-      style={[styles.place, { top: chrome.top + space[2] }]}
-      onLayout={({ nativeEvent }) =>
-        onHeight(space[2] + nativeEvent.layout.height)
-      }
-      testID="block-list-line"
-    >
-      <View style={styles.line}>
-        <Symbol name="problem" size="small" tint={color.warn} />
-        <Text style={styles.words}>
-          <Text style={styles.title}>{notice.title}. </Text>
-          {notice.body}
-        </Text>
-        {notice.canRetry ? (
-          isPaused ? (
-            <Text style={styles.waiting}>{BLOCK_LIST_WAITING_FOR_NETWORK}</Text>
-          ) : (
+    <OverMessages said={`${title} ${notice.body}`} onHeight={onHeight}>
+      <MessageNotice
+        kind="warning"
+        title={title}
+        says={
+          notice.canRetry && isPaused
+            ? `${notice.body} ${BLOCK_LIST_WAITING_FOR_NETWORK}`
+            : notice.body
+        }
+        end={
+          notice.canRetry && !isPaused ? (
             <Button
               size="small"
               label={CONTROL_WORDS.retry}
               pending={isRetrying}
               onPress={onRetry}
             />
-          )
-        ) : null}
-      </View>
-    </View>
+          ) : null
+        }
+      />
+    </OverMessages>
   );
 }
-
-const styles = StyleSheet.create({
-  place: {
-    position: "absolute",
-    left: 0,
-    right: 0,
-    alignItems: "center",
-    paddingHorizontal: size.screenInset,
-    zIndex: 1,
-  },
-  line: {
-    flexDirection: "row",
-    alignItems: "center",
-    maxWidth: "100%",
-    gap: space[2],
-    paddingVertical: space[1.5],
-    paddingLeft: space[3],
-    paddingRight: space[1.5],
-    borderRadius: radius.group,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: color.line,
-    backgroundColor: color.float,
-    ...elevation("bar"),
-  },
-  words: { ...text("meta"), color: color.textMuted, flexShrink: 1 },
-  title: { ...text("meta", "semibold"), color: color.text },
-  waiting: { ...text("meta"), color: color.textMuted, flexShrink: 1 },
-});

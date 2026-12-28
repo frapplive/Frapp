@@ -18,6 +18,24 @@ import {
   messagePhotoStates,
 } from "@repo/ui/states/message-files";
 import { reactionChipStates } from "@repo/ui/states/reaction-chip";
+import { DayFloat, DayLine, NewLine } from "@repo/ui/phone/day-line";
+import { dayLineStates } from "@repo/ui/states/day-line";
+import { MessageLine } from "@repo/ui/phone/message-line";
+import { messageLineStates } from "@repo/ui/states/message-line";
+import { MessageNotice } from "@repo/ui/phone/message-notice";
+import { messageNoticeStates } from "@repo/ui/states/message-notice";
+import { MovedInTile } from "@repo/ui/phone/moved-in";
+import { movedInStates } from "@repo/ui/states/moved-in";
+import { NewPill } from "@repo/ui/phone/new-pill";
+import { newPillStates } from "@repo/ui/states/new-pill";
+import { ReadLine } from "@repo/ui/phone/read-mark";
+import { readMarkStates } from "@repo/ui/states/read-mark";
+import { ThreadSummary } from "@repo/ui/phone/thread-summary";
+import { threadSummaryStates } from "@repo/ui/states/thread-summary";
+import { TypingRow } from "@repo/ui/phone/typing-row";
+import { typingRowStates } from "@repo/ui/states/typing-row";
+import { UnreadPill } from "@repo/ui/phone/unread-pill";
+import { unreadPillStates } from "@repo/ui/states/unread-pill";
 import { replyQuoteStates } from "@repo/ui/states/reply-quote";
 import { useState, type ComponentProps } from "react";
 import { Image } from "expo-image";
@@ -1777,6 +1795,91 @@ export function Forms({ say }: { say: Say }) {
         </AtInset>
       </Section>
 
+      <Section title="Round a message">
+        <AtInset>
+          <Stack>
+            {Object.entries(messageLineStates).map(([state, { props: it }]) => (
+              <View key={state}>
+                <MessageLine {...it} />
+                <Note>{state}</Note>
+              </View>
+            ))}
+            {Object.entries(threadSummaryStates).map(([state, thread]) => (
+              <View key={state}>
+                <ThreadSummary
+                  {...thread}
+                  onPress={() => say("Opens the thread")}
+                />
+                <Note>{`a thread, ${state}`}</Note>
+              </View>
+            ))}
+            {Object.entries(readMarkStates).map(([state, mark]) => (
+              <View key={state}>
+                <ReadLine {...mark} />
+                <Note>{`a direct message, ${state}`}</Note>
+              </View>
+            ))}
+            {Object.entries(messageNoticeStates).map(
+              ([state, { props: it }]) => (
+                <View key={state}>
+                  <View style={styles.floats}>
+                    <MessageNotice {...it} />
+                  </View>
+                  <Note>{state}</Note>
+                </View>
+              ),
+            )}
+            {Object.entries(newPillStates).map(([state, pill]) => (
+              <View key={state}>
+                <View style={styles.floats}>
+                  <NewPill
+                    {...pill}
+                    onJump={() => say("Goes to it")}
+                    onMarkRead={() => say("Marked read")}
+                  />
+                </View>
+                <Note>{`new messages: ${state}`}</Note>
+              </View>
+            ))}
+            {Object.entries(unreadPillStates).map(([state, pill]) => (
+              <View key={state}>
+                <View style={styles.floats}>
+                  <UnreadPill {...pill} onPress={() => say("Goes to it")} />
+                </View>
+                <Note>{`an unread channel: ${state}`}</Note>
+              </View>
+            ))}
+            {Object.entries(movedInStates).map(([state, member]) => (
+              <View key={state}>
+                <MovedInTile {...member} />
+                <Note>{state}</Note>
+              </View>
+            ))}
+          </Stack>
+        </AtInset>
+        <Stack>
+          {Object.entries(typingRowStates).map(([state, { props: it }]) => (
+            <View key={state}>
+              <TypingRow {...it} />
+              <Note>{`typing: ${state}`}</Note>
+            </View>
+          ))}
+          {Object.entries(dayLineStates).map(([state, label]) => (
+            <View key={state}>
+              <DayLine label={label} />
+              <View style={styles.floats}>
+                <DayFloat label={label} />
+              </View>
+              <Note>{state}</Note>
+            </View>
+          ))}
+          <View>
+            <NewLine />
+            <Note>where what is new starts</Note>
+          </View>
+        </Stack>
+      </Section>
+
       <Section title="In the message box">
         <AtInset>
           <Stack>
@@ -2373,6 +2476,8 @@ export function Layers({ say }: { say: Say }) {
 }
 
 const styles = StyleSheet.create({
+  // What floats is as wide as its words.
+  floats: { alignItems: "flex-start" },
   loading: { gap: space[2.5] },
   forwarded: { ...text("body"), color: color.text },
   glassRow: {

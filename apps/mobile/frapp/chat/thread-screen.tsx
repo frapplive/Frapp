@@ -82,7 +82,7 @@ import { useOpenFindTimeSchedule } from "./find-time-schedule";
 import { useMessageActions } from "./message-actions";
 import { HeldConversation } from "./message-menu";
 import { useForwardFromThread } from "./use-forward";
-import { JumpLine } from "./timeline";
+import { JumpLine } from "./jump-line";
 import { TypingRow } from "./typing-row";
 import { useReactorsSheet } from "./reactors-sheet";
 import { useRowPeople } from "./row-people";
