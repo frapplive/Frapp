@@ -54,7 +54,7 @@ import { ForwardedCard } from "./forwarded-card";
 import { requestJump } from "./jump-request";
 import { MessageBody, parseMessageBody } from "./message-body";
 import { MessageAttachments, MessageGifTile } from "./message-files";
-import { PhotoViewer } from "./photo-viewer";
+import { MessagePhotoViewer } from "./photo-viewer";
 import { useScreenChannel } from "./screen-channel";
 
 /**
@@ -303,7 +303,7 @@ function PinnedMessage({
         ) : null}
       </View>
       {files ? (
-        <PhotoViewer
+        <MessagePhotoViewer
           photos={files.filter((file) => isViewableImage(file.content_type))}
           openId={viewing}
           onShow={setViewing}

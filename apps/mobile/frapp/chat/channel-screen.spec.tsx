@@ -687,7 +687,7 @@ vi.mock("@/frapp/ui/copy-image", () => ({
   copyImage: async (photo: { id: string }) => {
     state.copiedPhotos.push(photo.id);
   },
-  useCopyImageAction: () => null,
+  useCopyImage: () => null,
 }));
 vi.mock("@repo/ui/phone/toast", async (importOriginal) => ({
   ...(await importOriginal<object>()),

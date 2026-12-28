@@ -58,7 +58,7 @@ import { AskCardForms } from "../ask/ask-card-forms";
 import { EmptyPlace } from "@repo/ui/phone/empty-place";
 import { CONVERSATION_QUIET_INK } from "../ui/on-wash";
 import { Button } from "@repo/ui/phone/button";
-import { TopPlace } from "../ui/top-name";
+import { TopPlace } from "@repo/ui/phone/top-name";
 import type { MenuEntry } from "@repo/ui/phone/menu";
 import { ErrorCard } from "@repo/ui/phone/error-card";
 import { Skeleton, SkeletonRow } from "@repo/ui/phone/skeleton";

@@ -1541,6 +1541,11 @@ export const timing = {
   swipeKept: 1000,
   /** How long a face's photo may take before its letters stand in for it. */
   photoSlow: 300,
+  /**
+   * A photo's fade over its blur: long enough to read as the blur sharpening,
+   * short enough that one from the phone's own cache simply appears.
+   */
+  photoFade: 150,
   /** How long typing rests before a search goes out. */
   searchDebounce: 200,
   /** How long a search may take before the page says it isn't working. */

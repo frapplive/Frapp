@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
 import type { AlbumPhotoImage, CoverFocus } from "@repo/hooks";
 import { coverPosition } from "@repo/hooks/album-look";
-import { PhotoImage } from "@/lib/photo-image";
+import { PhotoImage } from "@repo/ui/phone/photo-image";
 import { color, radius } from "@repo/theme/phone";
 import { Symbol } from "@repo/ui/phone/symbol";
 

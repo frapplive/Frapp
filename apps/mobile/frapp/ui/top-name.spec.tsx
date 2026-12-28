@@ -4,10 +4,12 @@ import { Text } from "react-native";
 
 vi.mock("@repo/hooks", () => ({ useChapterAccent: () => null }));
 
+import { color } from "@repo/theme/phone";
+import { flatStyle } from "@/test/flat-style";
 import { pressNames } from "@/test/press-names";
 import { screenText } from "@/test/screen-text";
 import { FrappUi } from "./provider";
-import { TopName, TopPlace } from "./top-name";
+import { TopName, TopPlace } from "@repo/ui/phone/top-name";
 
 let tree: ReactTestRenderer | undefined;
 const draw = (ui: React.ReactElement) =>
@@ -66,6 +68,22 @@ describe("the name at the top of a conversation (#9141)", () => {
     expect(glass()).toHaveLength(1);
     act(() => byLabel("Search")[0]!.props.onPress());
     expect(entries[0]!.onSelect).toHaveBeenCalledTimes(1);
+  });
+
+  // It stands on no glass over whatever scrolls under it (WCAG 1.4.3).
+  it("is never faint, nor is its line", () => {
+    draw(
+      <TopName
+        name="general"
+        entries={entries}
+        line={{ words: "Chapter meeting tonight" }}
+      />,
+    );
+    const inks = tree!.root
+      .findAllByType(Text)
+      .map((node) => flatStyle(node.props.style).color);
+    expect(inks.length).toBeGreaterThan(1);
+    expect(inks).not.toContain(color.textFaint);
   });
 
   it("is only a name where there is no menu", () => {

@@ -10,7 +10,12 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { LiveTaskPhoto } from "@repo/hooks";
 import { TASK_PAGE_WORDS } from "@repo/hooks/use-task-page";
-import { CONTROL_WORDS, MESSAGE_WORDS, PHOTOS_COPY } from "@repo/validation";
+import {
+  CONTROL_WORDS,
+  MESSAGE_WORDS,
+  PHOTO_LOAD_FAILED,
+  PHOTOS_COPY,
+} from "@repo/validation";
 import { HandedIn } from "./task-proof";
 
 /**
@@ -21,12 +26,16 @@ import { HandedIn } from "./task-proof";
  */
 const download = vi.hoisted(() => vi.fn());
 const toasts = vi.hoisted(() => [] as string[]);
+const links = vi.hoisted(() => ({ refused: "" }));
 
 vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks")>()),
   useTaskPhotoUrl: (_taskId: string, photo: LiveTaskPhoto | null) => ({
-    data: photo ? `https://signed.test/${photo.id}?token=abc` : undefined,
-    isError: false,
+    data:
+      photo && photo.id !== links.refused
+        ? `https://signed.test/${photo.id}?token=abc`
+        : undefined,
+    isError: photo?.id === links.refused,
   }),
 }));
 vi.mock("../download", () => ({ downloadBlob: download }));
@@ -64,6 +73,7 @@ function renderHandedIn(onContextMenu = vi.fn()) {
 beforeEach(() => {
   download.mockReset();
   toasts.length = 0;
+  links.refused = "";
   vi.stubGlobal("fetch", vi.fn());
   vi.spyOn(window, "open").mockReturnValue({ opener: window } as Window);
 });
@@ -98,6 +108,19 @@ describe("a task's photo viewer on web", () => {
     );
     expect(
       within(dialog).getByRole("button", { name: PHOTOS_COPY.download }),
+    ).toBeTruthy();
+  });
+
+  it("says a photo whose link couldn't be read didn't load", async () => {
+    links.refused = "p2";
+    const user = userEvent.setup();
+    renderHandedIn();
+    await user.click(
+      screen.getByRole("button", { name: TASK_PAGE_WORDS.proofPhoto(1, 3) }),
+    );
+    await user.keyboard("{ArrowRight}");
+    expect(
+      within(screen.getByRole("dialog")).getByText(PHOTO_LOAD_FAILED),
     ).toBeTruthy();
   });
 

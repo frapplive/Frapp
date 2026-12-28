@@ -109,7 +109,7 @@ vi.mock("@/lib/connection/use-connection", () => ({
 }));
 vi.mock("@/frapp/ui/copy-image", () => ({
   copyImage: async (photo: { id: string }) => void h.copied.push(photo.id),
-  useCopyImageAction: () => null,
+  useCopyImage: () => null,
 }));
 vi.mock("@/lib/use-save-photos", () => ({
   useSavePhotos: () => ({

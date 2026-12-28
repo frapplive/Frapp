@@ -17,7 +17,7 @@ vi.mock("@/frapp/face-paint", () => ({
 import { MESSAGE_WORDS, closeLabel, moreLabel } from "@repo/validation";
 import { Round } from "@repo/ui/phone/bar-middle";
 import { useOnePress } from "@repo/ui/phone/one-press";
-import { PhotoPages, type PhotoAction } from "@/frapp/ui/photo-pages";
+import { type PhotoAction, PhotoViewer } from "@repo/ui/phone/photo-viewer";
 import { FrappUi } from "@/frapp/ui/provider";
 import { flatStyle } from "@/test/flat-style";
 import { screenText } from "@/test/screen-text";
@@ -56,7 +56,7 @@ const PAGES = [
   },
 ];
 
-describe("PhotoPages", () => {
+describe("PhotoViewer", () => {
   let tree: ReactTestRenderer | undefined;
   const onClose = vi.fn();
   const reply = vi.fn();
@@ -78,8 +78,8 @@ describe("PhotoPages", () => {
     act(() => {
       tree = create(
         <FrappUi>
-          <PhotoPages
-            pages={PAGES}
+          <PhotoViewer
+            photos={PAGES}
             openId="a"
             onShow={vi.fn()}
             onClose={onClose}
@@ -174,8 +174,8 @@ describe("PhotoPages", () => {
     const at = (openId: string | null) => (
       <FrappUi>
         <Under />
-        <PhotoPages
-          pages={PAGES}
+        <PhotoViewer
+          photos={PAGES}
           openId={openId}
           onShow={vi.fn()}
           onClose={onClose}
@@ -319,8 +319,8 @@ describe("PhotoPages", () => {
   it("pages again on a zoomed photo it left by a screen reader's step and came back to", () => {
     const viewer = (openId: string) => (
       <FrappUi>
-        <PhotoPages
-          pages={PAGES}
+        <PhotoViewer
+          photos={PAGES}
           openId={openId}
           onShow={vi.fn()}
           onClose={onClose}
@@ -361,8 +361,8 @@ describe("PhotoPages", () => {
     }));
     const viewer = (openId: string, total?: number) => (
       <FrappUi>
-        <PhotoPages
-          pages={MANY}
+        <PhotoViewer
+          photos={MANY}
           total={total}
           openId={openId}
           onShow={onShow}

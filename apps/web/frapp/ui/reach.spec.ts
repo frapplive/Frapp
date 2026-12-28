@@ -95,6 +95,11 @@ const WITHOUT_REACH: { file: string; marker: string; why: string }[] = [
     why: "a GIF to pick: the whole picture, 52 tall or more",
   },
   {
+    file: "photo-viewer.web.tsx",
+    marker: "THUMB_CLASS",
+    why: "another photo of the message: 44 square by its look",
+  },
+  {
     file: "message-files.web.tsx",
     marker: 'uiClass("photo"',
     why: "a sent photo or GIF: the whole picture, 132 square among others",

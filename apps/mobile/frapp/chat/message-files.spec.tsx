@@ -34,7 +34,7 @@ vi.mock("@/lib/save-photos", () => ({
 vi.mock("@/frapp/ui/copy-image", async () => {
   const { PHOTOS_COPY: words } = await import("@repo/validation");
   return {
-    useCopyImageAction: (photo: unknown) =>
+    useCopyImage: (photo: unknown) =>
       photo && {
         symbol: "copy",
         label: words.copyImage,

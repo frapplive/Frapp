@@ -19,67 +19,58 @@ import Animated, {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { gesture } from "@repo/theme/tokens";
 import { closeLabel, MESSAGE_WORDS, PHOTO_LOAD_FAILED } from "@repo/validation";
-import type { Size } from "@/lib/chat/image-zoom";
-import { pressHaptic } from "@repo/ui/phone/haptics";
-import { PhotoImage, type PhotoSource } from "@/lib/photo-image";
+import type { Size } from "../zoom-photo/zoom-photo.model";
+import { pressHaptic } from "../haptics/haptics.phone";
+import { PhotoImage, type PhotoSource } from "../photo-image/photo-image.phone";
+import { color, motion, opacity, radius, size, space } from "@repo/theme/phone";
+import { useFloatingBarBottom } from "../bar-foot/bar-foot.phone";
+import { MainButton } from "../bar-main/bar-main.phone";
+import { Round } from "../bar-middle/bar-middle.phone";
+import { BAR_EDGE } from "../stands-on/stands-on.phone";
+import { EdgeBlur, Glass } from "../glass/glass.phone";
+import { phoneLook } from "../look/phone";
+import { Layer } from "../layer/layer.phone";
+import { Menu, type MenuEntry, type MenuPoint } from "../menu/menu.phone";
+import { TopName } from "../top-name/top-name.phone";
+import { BACK_TOP, WayBackPlace } from "../way-back/way-back.phone";
+import { ZoomPhoto, type PhotoDismiss } from "../zoom-photo/zoom-photo.phone";
+import { photoViewerLook } from "./photo-viewer.look";
 import {
-  color,
-  motion,
-  opacity,
-  radius,
-  size,
-  space,
-  text,
-} from "@repo/theme/phone";
-import { useFloatingBarBottom } from "@repo/ui/phone/bar-foot";
-import { MainButton } from "@repo/ui/phone/bar-main";
-import { Round } from "@repo/ui/phone/bar-middle";
-import { BAR_EDGE } from "@repo/ui/phone/stands-on";
-import { EdgeBlur, Glass } from "@repo/ui/phone/glass";
-import { Layer } from "@repo/ui/phone/layer";
-import { Menu, type MenuEntry, type MenuPoint } from "@repo/ui/phone/menu";
-import type { SymbolName } from "@repo/ui/phone/symbol";
-import { TopName } from "./top-name";
-import { BACK_TOP, WayBackPlace } from "@repo/ui/phone/way-back";
-import { ZoomPhoto, type PhotoDismiss } from "./zoom-photo";
+  type PhotoAction,
+  photoPlace,
+  type PhotoViewerProps as Shared,
+  type ViewerPhoto,
+} from "./photo-viewer.model";
+
+export type { PhotoAction } from "./photo-viewer.model";
+
+const ui = phoneLook(photoViewerLook);
+
+/** One it pages to. */
+export type PhonePhoto = ViewerPhoto<PhotoSource>;
+
+export type PhotoViewerProps = Shared<PhotoSource> & {
+  /** How many there are, when `photos` is only those read so far. */
+  total?: number;
+  /** Under the title, after its place: when it was sent. */
+  meta?: string | null;
+  /**
+   * The main one and as many more as fit are buttons in the bar at the foot;
+   * all of them are rows of the menu its name and a long press open.
+   */
+  actions?: readonly PhotoAction[];
+};
+
+/**
+ * What a load that failed is remembered by: the photo and the link it tried,
+ * so one handed a fresh link tries again.
+ */
+const tryOf = ({ id, original }: PhonePhoto) => `${id}\n${original.uri}`;
 
 const STEP_ACTIONS = [
   { name: "previous", label: MESSAGE_WORDS.previousPhoto },
   { name: "next", label: MESSAGE_WORDS.nextPhoto },
 ];
-
-/**
- * What a failed load is remembered by: the page and the link it tried, so a
- * page handed a fresh link (a task photo's, once it is shown) tries again.
- */
-const failureKey = (page: PhotoPage) => `${page.id}\n${page.original.uri}`;
-
-/** One photo the viewer pages to: the original, the preview under it, its name. */
-export type PhotoPage = {
-  id: string;
-  original: PhotoSource;
-  /** Drawn while the original loads: the copy the grid already holds. */
-  preview: PhotoSource | null;
-  /** What a screen reader hears for it: a file's name, "Photo 3". */
-  label: string;
-};
-
-/**
- * Something to do with the photo shown: Share, Save, Reply, Go to message.
- * The main one and as many more as fit are buttons in the bar at the foot;
- * all of them are rows of the menu its name and a long press open.
- */
-export type PhotoAction = {
-  label: string;
-  symbol: SymbolName;
-  onPress: () => void;
-  /** It is running (a save, a share): the button is busy. */
-  busy?: boolean;
-  /** Its recorded name (#8313), where its label is built. */
-  track?: string;
-  /** What most people open a photo to do: the bar's own button. */
-  main?: boolean;
-};
 
 /**
  * How far under the name its blur is gone, and how much of it thins
@@ -120,35 +111,22 @@ const READY = 2;
  * A photo that can't load says so in the words every phone photo viewer
  * uses. How a save went is said in a toast, which draws over the viewer.
  */
-export function PhotoPages({
-  pages,
-  total = pages.length,
+export function PhotoViewer({
+  photos,
+  total = photos.length,
   openId,
   onShow,
   onClose,
   title,
   meta,
   actions = [],
-}: {
-  pages: readonly PhotoPage[];
-  /** How many there are, when `pages` is only those read so far. */
-  total?: number;
-  /** The photo shown, or null while the viewer is closed. */
-  openId: string | null;
-  onShow: (id: string) => void;
-  onClose: () => void;
-  /** What it is from: who sent it, the album's name, the task's. */
-  title: string;
-  /** Under it, before "2 of 3": when it was sent. */
-  meta?: string | null;
-  actions?: readonly PhotoAction[];
-}) {
-  const index = openId ? pages.findIndex((page) => page.id === openId) : -1;
+}: PhotoViewerProps) {
+  const index = openId ? photos.findIndex(({ id }) => id === openId) : -1;
   if (index === -1) return null;
   return (
     <Layer onBack={onClose}>
       <Pages
-        pages={pages}
+        photos={photos}
         total={total}
         index={index}
         onShow={onShow}
@@ -162,7 +140,7 @@ export function PhotoPages({
 }
 
 function Pages({
-  pages,
+  photos,
   total,
   index,
   onShow,
@@ -170,14 +148,9 @@ function Pages({
   title,
   meta,
   actions,
-}: {
-  pages: readonly PhotoPage[];
+}: Omit<PhotoViewerProps, "openId"> & {
   total: number;
   index: number;
-  onShow: (id: string) => void;
-  onClose: () => void;
-  title: string;
-  meta?: string | null;
   actions: readonly PhotoAction[];
 }) {
   const insets = useSafeAreaInsets();
@@ -203,15 +176,17 @@ function Pages({
     setPassing(index);
   }
   const from = Math.max(0, Math.min(index, passing) - READY);
-  const to = Math.min(pages.length, Math.max(index, passing) + READY + 1);
+  const to = Math.min(photos.length, Math.max(index, passing) + READY + 1);
   const [barWidth, setBarWidth] = useState(0);
   const [menuAt, setMenuAt] = useState<MenuPoint | null>(null);
   const drag = useSharedValue(0);
   const top = insets.top + BACK_TOP;
-  const page = pages[index]!;
+  const page = photos[index]!;
   const zoomed = zoomedId === page.id;
   // A photo that couldn't load keeps the glass up: Back is the way out.
-  const chrome = chromeAsked || failed.has(failureKey(page));
+  const isFailed = (one: PhonePhoto) =>
+    Boolean(one.broken) || failed.has(tryOf(one));
+  const chrome = chromeAsked || isFailed(page);
   useEffect(() => {
     Keyboard.dismiss();
   }, []);
@@ -229,26 +204,34 @@ function Pages({
   }, []);
 
   function step(delta: -1 | 1) {
-    const next = pages[index + delta];
+    const next = photos[index + delta];
     if (next) onShow(next.id);
   }
 
   function onSettled(event: NativeSyntheticEvent<NativeScrollEvent>) {
     const place = Math.round(event.nativeEvent.contentOffset.x / width);
-    const landed = pages[place];
+    const landed = photos[place];
     if (landed && place !== index) onShow(landed.id);
   }
 
-  const entries: MenuEntry[] = actions.map((action) => ({
-    label: action.label,
+  const does = actions.map((action) => ({
+    ...action,
     track: action.track ?? action.label,
+    onPress: () => {
+      if (action.leaves) onClose();
+      action.onPress();
+    },
+  }));
+  const entries: MenuEntry[] = does.map((action) => ({
+    label: action.label,
+    track: action.track,
     icon: action.symbol,
     onSelect: action.onPress,
   }));
-  const main = actions.find((action) => action.main) ?? null;
-  const rounds = actions.filter((action) => !action.main).slice(0, ROUNDS);
+  const main = does.find((action) => action.main);
+  const rounds = does.filter((action) => !action.main).slice(0, ROUNDS);
   // Its name opens a menu only for what the bar has no room for.
-  const inBar = rounds.length + (main ? 1 : 0) === actions.length;
+  const inBar = rounds.length + (main ? 1 : 0) === does.length;
   const besideMain =
     barWidth -
     2 * BAR_EDGE -
@@ -256,12 +239,7 @@ function Pages({
     BAR_EDGE;
   // The place leads: a narrow phone cuts the line from its end, and the end
   // of a date is what a member can do without (#8638).
-  const line = [
-    total > 1 ? MESSAGE_WORDS.photoPlace(index + 1, total) : null,
-    meta,
-  ]
-    .filter(Boolean)
-    .join(" · ");
+  const line = [photoPlace(index, total), meta].filter(Boolean).join(" · ");
 
   // The dark thins as the photo is dragged off, and the glass goes with it.
   const ground = useAnimatedStyle(() => ({
@@ -322,7 +300,7 @@ function Pages({
         }}
       >
         <View style={{ width: from * width }} />
-        {pages.slice(from, to).map((one) => (
+        {photos.slice(from, to).map((one) => (
           <View key={one.id} style={{ width, height }}>
             <ZoomPhoto
               natural={natural.get(one.id) ?? null}
@@ -337,8 +315,10 @@ function Pages({
               }
             >
               {/* Inside the photo's gestures, so a drag still closes it. */}
-              {failed.has(failureKey(one)) ? (
-                <Text style={styles.failed}>{PHOTO_LOAD_FAILED}</Text>
+              {isFailed(one) ? (
+                <View style={styles.middle}>
+                  <Text {...ui("failed")}>{PHOTO_LOAD_FAILED}</Text>
+                </View>
               ) : (
                 <PhotoImage
                   source={one.original}
@@ -353,14 +333,14 @@ function Pages({
                     )
                   }
                   onFailed={() =>
-                    setFailed((before) => new Set(before).add(failureKey(one)))
+                    setFailed((before) => new Set(before).add(tryOf(one)))
                   }
                 />
               )}
             </ZoomPhoto>
           </View>
         ))}
-        <View style={{ width: (pages.length - to) * width }} />
+        <View style={{ width: (photos.length - to) * width }} />
       </ScrollView>
       <Animated.View
         testID="photo-viewer-top"
@@ -403,7 +383,7 @@ function Pages({
               key={action.label}
               symbol={action.symbol}
               label={action.label}
-              track={action.track ?? action.label}
+              track={action.track}
               busy={action.busy}
               onPress={action.onPress}
             />
@@ -441,11 +421,5 @@ const styles = StyleSheet.create({
   // `EdgeBlur` draws at zIndex 1.
   overBlur: { zIndex: 1 },
   picture: { flex: 1 },
-  failed: {
-    ...text("body"),
-    color: color.textMuted,
-    textAlign: "center",
-    marginTop: "auto",
-    marginBottom: "auto",
-  },
+  middle: { flex: 1, justifyContent: "center" },
 });

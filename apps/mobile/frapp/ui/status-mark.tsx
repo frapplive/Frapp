@@ -3,7 +3,7 @@ import { Pressable, StyleSheet, View } from "react-native";
 import { useGuardedBySwipe } from "@repo/ui/phone/swipe-claim";
 import { color, opacity, radius, size, space } from "@repo/theme/phone";
 import { Glass } from "@repo/ui/phone/glass";
-import { MarkInHeader } from "./header-marks";
+import { MarkInHeader } from "@repo/ui/phone/header-marks";
 import { Symbol, type SymbolName } from "@repo/ui/phone/symbol";
 
 type StatusMarkProps = {

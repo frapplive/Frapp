@@ -3,13 +3,13 @@ import { formatDayTime, formatMessageTime } from "@repo/formatting";
 import type { MessageAttachment } from "@repo/hooks";
 import { describe, expect, it, vi } from "vitest";
 
-vi.mock("../ui/photo-pages", async () => {
+vi.mock("@repo/ui/phone/photo-viewer", async () => {
   const { createElement } = await import("react");
   return {
-    PhotoPages: (props: object) => createElement("PhotoPages", props),
+    PhotoViewer: (props: object) => createElement("PhotoViewer", props),
   };
 });
-vi.mock("../ui/copy-image", () => ({ useCopyImageAction: () => null }));
+vi.mock("../ui/copy-image", () => ({ useCopyImage: () => null }));
 vi.mock("../ui/photo-save", () => ({
   usePhotoSaver: () => ({}),
   savePhotoAction: () => null,
@@ -19,7 +19,7 @@ vi.mock("@/lib/share-remote-file", () => ({
   shareRemoteFile: vi.fn(),
 }));
 
-import { PhotoViewer } from "./photo-viewer";
+import { MessagePhotoViewer } from "./photo-viewer";
 
 const SENT = "2026-11-06T18:40:00.000Z";
 const photo = (id: string) =>
@@ -35,7 +35,7 @@ function metaFor(ids: string[]) {
   let tree: ReactTestRenderer;
   act(() => {
     tree = create(
-      <PhotoViewer
+      <MessagePhotoViewer
         photos={ids.map(photo)}
         openId={ids[0]!}
         onShow={() => {}}
@@ -45,7 +45,7 @@ function metaFor(ids: string[]) {
       />,
     );
   });
-  return tree!.root.findByType("PhotoPages" as never).props.meta;
+  return tree!.root.findByType("PhotoViewer" as never).props.meta;
 }
 
 describe("the date over a message's photos", () => {

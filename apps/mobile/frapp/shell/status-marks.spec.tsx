@@ -93,7 +93,7 @@ import { Header, SpokenTitle } from "@/frapp/ui/header";
 import { FrappUi } from "@/frapp/ui/provider";
 import { Screen } from "@/frapp/ui/screen";
 import { StatusMark } from "@/frapp/ui/status-mark";
-import { TopName } from "@/frapp/ui/top-name";
+import { TopName } from "@repo/ui/phone/top-name";
 import { fakeScreen } from "@/test/fake-screen";
 import { screenText } from "@/test/screen-text";
 import { flatStyle } from "@/test/flat-style";

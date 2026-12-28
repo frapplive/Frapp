@@ -19,7 +19,7 @@ import { WhoFinder } from "../calendar/who-finder";
 import { usePaidWriteHold } from "../chat/chapter-modules";
 import { SHELL_PATHS, postingEditPath, taskPath } from "../shell/places";
 import { color, size, space, text } from "@repo/theme/phone";
-import { HeaderMenu } from "../ui/header-menu";
+import { HeaderMenu } from "@repo/ui/phone/header-menu";
 import { AtInset } from "@repo/ui/phone/edge";
 import { useInFront } from "@repo/ui/phone/in-front";
 import type { MenuEntry } from "@repo/ui/phone/menu";

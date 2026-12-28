@@ -4,8 +4,8 @@ import { ImageManipulator } from "expo-image-manipulator";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { PHOTO_MAX_EDGE, PHOTOS_COPY } from "@repo/validation";
-import { copyImage, useCopyImageAction } from "./copy-image";
-import type { PhotoAction } from "./photo-pages";
+import { copyImage, useCopyImage } from "./copy-image";
+import type { PhotoAction } from "@repo/ui/phone/photo-viewer";
 import { writeClipboard } from "@repo/ui/phone/copy";
 
 /**
@@ -223,7 +223,7 @@ describe("a copy with something newer after it", () => {
 describe("the viewers' Copy Image", () => {
   let action: PhotoAction | null = null;
   function Probe({ photo }: { photo: typeof PHOTO | null }) {
-    action = useCopyImageAction(photo);
+    action = useCopyImage(photo);
     return null;
   }
 

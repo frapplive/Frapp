@@ -40,7 +40,7 @@ vi.mock("./message-card", async () => ({
   MessageCard: await counted.part("MessageCard")(),
 }));
 vi.mock("./link-preview", stub("LinkPreviewCard"));
-vi.mock("./photo-viewer", stub("PhotoViewer"));
+vi.mock("./photo-viewer", stub("MessagePhotoViewer"));
 vi.mock("./chat-hint-line", stub("ChatHintLine"));
 vi.mock("./forwarded-card", stub("ForwardedCard"));
 vi.mock("@repo/ui/phone/reply-quote", () => ({
@@ -306,7 +306,7 @@ describe("a deleted message", () => {
     redraw({ attachment_count: 1, ...GIF, is_deleted: true });
     expect(actionNames(row())).not.toContain("open-file:0");
     expect(actionNames(row())).not.toContain("toggle-gif");
-    expect(drawn("PhotoViewer")).toHaveLength(0);
+    expect(drawn("MessagePhotoViewer")).toHaveLength(0);
   });
 });
 
@@ -633,7 +633,7 @@ describe("the photo viewer", () => {
   const viewer = (over: Extra = {}) => {
     draw({ attachment_count: 2 }, over);
     send(() => only("MessageAttachments").props.onRead([PHOTO, PDF]));
-    return only("PhotoViewer").props;
+    return only("MessagePhotoViewer").props;
   };
 
   it("holds the photos alone", () => {
@@ -797,9 +797,9 @@ describe("the row's actions for a screen reader", () => {
     send(() => only("MessageAttachments").props.onRead([PHOTO, PDF]));
     fire(row(), "open-file:1");
     expect(openChatFile).toHaveBeenCalledWith(PDF.download_url);
-    expect(only("PhotoViewer").props.openId).toBeNull();
+    expect(only("MessagePhotoViewer").props.openId).toBeNull();
     fire(row(), "open-file:0");
-    expect(only("PhotoViewer").props.openId).toBe(PHOTO.id);
+    expect(only("MessagePhotoViewer").props.openId).toBe(PHOTO.id);
   });
 
   it("are each named, in every layout, on a card's own point too", () => {

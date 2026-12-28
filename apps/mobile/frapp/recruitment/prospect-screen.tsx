@@ -37,7 +37,7 @@ import { OpenedProspect, StageDot } from "@repo/ui/phone/prospect";
 import { usePaidWriteHold } from "../chat/chapter-modules";
 import { InviteSheet } from "../directory/invite-sheet";
 import { AtInset } from "@repo/ui/phone/edge";
-import { HeaderMenu } from "../ui/header-menu";
+import { HeaderMenu } from "@repo/ui/phone/header-menu";
 import type { MenuEntry } from "@repo/ui/phone/menu";
 import { PickOne } from "@repo/ui/phone/picker";
 import { usePickerList } from "@repo/ui/phone/picker-opens";
