@@ -2,7 +2,7 @@ import { useState } from "react";
 
 /**
  * The line a list's next row is typed on, as web's and the phone's `AddLine`
- * (`ui/sortable.tsx`) draw it: what was typed goes once it is taken, and stays
+ * (`@repo/ui`) draw it: what was typed goes once it is taken, and stays
  * when it isn't (`onAdd` answers false, or its save fails). A second Enter
  * while one is being saved adds nothing, and what is typed meanwhile is the
  * next one.

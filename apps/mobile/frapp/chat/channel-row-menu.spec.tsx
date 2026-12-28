@@ -73,7 +73,7 @@ vi.mock("@repo/hooks/chapter-channels", async (importOriginal) => ({
 vi.mock("@/frapp/shell/use-shell-nav", () => ({
   useShellNav: () => state.nav,
 }));
-vi.mock("@/frapp/ui/copy", () => ({
+vi.mock("@repo/ui/phone/copy", () => ({
   copyText: (text: string) => state.copied.push(text),
 }));
 vi.mock("@/lib/onboarding/chapter-wizard/invite-link", () => ({

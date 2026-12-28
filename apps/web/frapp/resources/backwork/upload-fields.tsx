@@ -21,7 +21,7 @@ import {
 } from "@/lib/backwork-bulk/drafts";
 import { Field, TextField } from "@repo/ui/web/field";
 import { Picker } from "@repo/ui/web/picker";
-import { Choice } from "../../ui/segments";
+import { Choice } from "@repo/ui/web/segments";
 
 /** A cleared pick: the kit's options need a value, and none is blank. */
 const NONE = "\u0000none";

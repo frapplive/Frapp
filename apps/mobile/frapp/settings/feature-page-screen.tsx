@@ -26,7 +26,7 @@ import { SectionHeader } from "@repo/ui/phone/section-header";
 import { Switch } from "@repo/ui/phone/switch";
 import { errorToast } from "@repo/ui/phone/toast";
 import { SETTINGS_LIST_TITLES } from "./settings-list";
-import { ViewWord } from "../ui/view-word";
+import { ViewWord } from "@repo/ui/phone/view-word";
 import { PermissionScreen, WhoCanGroup } from "./who-can";
 
 /**

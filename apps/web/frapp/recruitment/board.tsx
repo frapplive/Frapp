@@ -20,12 +20,10 @@ import { ProspectCard, StageDot } from "@repo/ui/web/prospect";
 import { faceInitials, STATUS_WORDS } from "@repo/validation";
 import { Symbol } from "@repo/ui/web/symbol";
 import { cn } from "../ui/cn";
-import { CircleButton } from "../ui/day-list";
-import { FOCUS_CLASS } from "@repo/ui/web/focus";
 import { ContextMenu, MoreMenu, type MenuEntry } from "@repo/ui/web/menu";
-import { PAPER_CLASS, PAPER_CURRENT_CLASS } from "../ui/paper";
-import { pressAttributes } from "@repo/ui/web/press-name";
+import { CardPress } from "@repo/ui/web/card-press";
 import { useKeptScroll } from "../ui/use-kept-scroll";
+import { CircleButton } from "@repo/ui/web/choice-mark";
 
 export type BoardProps = {
   stages: readonly RushStage[];
@@ -336,20 +334,15 @@ function Card({
   const { line, late } = rushBoardLine(candidate, staleDays, today);
   const twin = rushMayBeDuplicate(candidate);
   return (
-    <button
-      type="button"
-      {...pressAttributes("board: a prospect")}
+    <CardPress
+      track="board: a prospect"
       aria-current={current || undefined}
-      aria-label={[name, line, twin ? STATUS_WORDS.duplicate : null]
+      label={[name, line, twin ? STATUS_WORDS.duplicate : null]
         .filter(Boolean)
         .join(", ")}
+      corners="control"
+      ring={current ? "current" : undefined}
       onClick={onOpen}
-      className={cn(
-        PAPER_CLASS,
-        "fr:rounded-control",
-        current && PAPER_CURRENT_CLASS,
-        FOCUS_CLASS,
-      )}
     >
       <ProspectCard
         small
@@ -373,6 +366,6 @@ function Card({
         late={late}
         end={rings ? <span className="fr:size-icon" /> : undefined}
       />
-    </button>
+    </CardPress>
   );
 }

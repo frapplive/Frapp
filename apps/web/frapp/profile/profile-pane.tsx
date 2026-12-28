@@ -29,7 +29,6 @@ import { formatPhone } from "@repo/formatting";
 import { Figures } from "@repo/ui/web/figures";
 import { useChapterModules } from "../chat/chapter-modules";
 import { MemberRolesDialog } from "../directory/member-roles";
-import { FactBars, FactRow, Facts } from "../ui/fact-row";
 import { FOCUS_INSIDE_CLASS } from "@repo/ui/web/focus";
 import { type MenuEntry } from "@repo/ui/web/menu";
 import { Pane, PaneBody } from "../ui/pane";
@@ -52,6 +51,7 @@ import { StatusDialog } from "./status-dialog";
 import { usePointWords } from "@repo/hooks/use-point-words";
 import { useHasOwnProfileDraft } from "@repo/hooks/use-own-profile-form";
 import { pointsTitle } from "@repo/validation";
+import { FactBars, FactRow, Facts } from "@repo/ui/web/fact";
 
 /**
  * Your own Profile (#9149), opened beside the Directory at `/profile`, where
@@ -323,7 +323,11 @@ export function ProfilePane({
                       key={`${fact.key} ${fact.value}`}
                       label={fact.label}
                       value={fact.value}
-                      mark={fact.note}
+                      mark={
+                        fact.note === undefined
+                          ? undefined
+                          : { symbol: "hidden", word: fact.note }
+                      }
                       track="Profile fact"
                       onPress={
                         focus === null ? undefined : () => setEditing({ focus })

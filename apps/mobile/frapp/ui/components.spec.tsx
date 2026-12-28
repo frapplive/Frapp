@@ -38,7 +38,6 @@ import {
   UNSAVED_CHANGES_WORDS,
 } from "@repo/validation";
 import { errorCopy } from "@repo/hooks/error-copy";
-import { PHONE_PRESS_NAME_PROP } from "@repo/observability";
 import {
   accent,
   color,
@@ -49,12 +48,12 @@ import {
   size,
   text,
 } from "@repo/theme/phone";
-import { AnswerPills } from "@/frapp/ui/answer-pills";
 import { Button } from "@repo/ui/phone/button";
 import { IconButton } from "@repo/ui/phone/icon-button";
 import { Chip } from "@repo/ui/phone/chip";
 import { Popover } from "@repo/ui/phone/popover";
-import { DateField, formatTimeLabel, TimeField } from "@/frapp/ui/date-field";
+import { DateField } from "@repo/ui/phone/date-field";
+import { formatTimeLabel, TimeField } from "@repo/ui/phone/time-field";
 import { Dialog } from "@repo/ui/phone/dialog";
 import { Face } from "@repo/ui/phone/face";
 import { Field, SearchField, TextArea, TextField } from "@repo/ui/phone/field";
@@ -74,8 +73,8 @@ import { Row } from "@repo/ui/phone/row";
 import { SectionHeader } from "@repo/ui/phone/section-header";
 import { LinkButton } from "@repo/ui/phone/link-button";
 import { screenText } from "@/test/screen-text";
-import { Choice } from "@/frapp/ui/segments";
-import { ViewSections, ViewWord } from "@/frapp/ui/view-word";
+import { Choice } from "@repo/ui/phone/segments";
+import { ViewSections, ViewWord } from "@repo/ui/phone/view-word";
 import { Sheet } from "@repo/ui/phone/sheet";
 import { EmptyLine } from "@repo/ui/phone/empty-line";
 import { ErrorCard } from "@repo/ui/phone/error-card";
@@ -574,6 +573,8 @@ describe("the segment", () => {
     // The one time the word takes the chapter's color.
     expect(inkOf(says)).toBe(accent.text);
     act(() => pressable("Calendar views, Schedule, 2 filters").props.onPress());
+    // The row says how many are on by itself, too.
+    expect(texts()).toContain("2");
     act(() => pressable("Filter, 2 on").props.onPress());
     expect(texts()).toEqual(expect.arrayContaining(["role", "status"]));
     expect(texts()).not.toContain("Month");
@@ -854,68 +855,6 @@ describe("a picker of several (#7674)", () => {
     expect(onToggle).toHaveBeenCalledWith("alumni");
     expect(texts()).not.toContain("One role has to vote");
     expect(pressables("Alumni, 12 people")).toHaveLength(1);
-  });
-});
-
-describe("an answer in pills (#7674)", () => {
-  const pills = (onPick = vi.fn(), size: "stage" | "reply" = "reply") => (
-    <AnswerPills
-      size={size}
-      label="Your vote on Owen Bradley"
-      track="Bid vote: answer"
-      options={[
-        { answer: "yes", label: "Yes", picked: true },
-        { answer: "no", label: "No", picked: false },
-      ]}
-      onPick={onPick}
-    />
-  );
-
-  it("fills the one picked, and picks another in one press", async () => {
-    const onPick = vi.fn();
-    await draw(pills(onPick));
-    expect(drawnStyle(pressable("Yes")).backgroundColor).toBe(color.mainButton);
-    expect(inkOf("Yes")).toBe(color.onMainButton);
-    expect(pressable("Yes").props.accessibilityState).toEqual({
-      checked: true,
-    });
-    act(() => pressable("Yes").props.onPress());
-    expect(onPick).not.toHaveBeenCalled();
-    expect(Haptics.selectionAsync).not.toHaveBeenCalled();
-    act(() => pressable("No").props.onPress());
-    expect(onPick).toHaveBeenCalledWith("no");
-    // An answer given is felt, once.
-    expect(Haptics.selectionAsync).toHaveBeenCalledTimes(1);
-  });
-
-  it("fills a screen's width with a vote's, and says which was picked with a check", async () => {
-    const onPick = vi.fn();
-    await draw(pills(onPick, "stage"));
-    for (const label of ["Yes", "No"]) {
-      expect(drawnStyle(pressable(label))).toMatchObject({
-        flexGrow: 1,
-        flexBasis: 0,
-        minHeight: size.barRow,
-      });
-    }
-    expect(drawnSymbols(pressable("Yes")).map(({ name }) => name)).toEqual([
-      "check",
-    ]);
-    expect(drawnSymbols(pressable("No"))).toHaveLength(0);
-    // Pressed again, it goes on with the answer given.
-    act(() => pressable("Yes").props.onPress());
-    expect(onPick).toHaveBeenCalledExactlyOnceWith("yes");
-  });
-
-  it("records every answer under one name", async () => {
-    await draw(pills());
-    expect(
-      ["Yes", "No"].map(
-        (label) =>
-          tree!.root.find((node) => node.props.accessibilityLabel === label)
-            .props[PHONE_PRESS_NAME_PROP],
-      ),
-    ).toEqual(["Bid vote: answer", "Bid vote: answer"]);
   });
 });
 

@@ -11,7 +11,7 @@ import {
   type AskAttachedShown,
 } from "@repo/validation";
 import { ComposerUploads } from "../chat/composer-uploads";
-import { color, composerAnatomy, radius, space } from "@repo/theme/phone";
+import { color, radius, space } from "@repo/theme/phone";
 import { Chip } from "@repo/ui/phone/chip";
 import { FieldPlus, useMenuOverKeyboard } from "../ui/field-plus";
 import { Menu, type MenuEntry } from "@repo/ui/phone/menu";
@@ -94,13 +94,9 @@ export function AskFieldPhotos({
       photos={photos.chips.map((chip) => ({
         key: chip.key,
         previewUri: chip.url,
-        width: null,
-        height: null,
         status: chip.status,
         progress: 0,
-        attachment: null,
         reason: chip.status === "failed" ? ASK_ATTACH_COPY.photoFailed : null,
-        retryable: chip.status === "failed",
       }))}
       onRemove={photos.remove}
       onRetry={photos.retry}
@@ -284,8 +280,8 @@ const styles = StyleSheet.create({
   chips: { flexDirection: "row", flexWrap: "wrap", gap: space[1.5] },
   chipsEnd: { justifyContent: "flex-end", alignSelf: "flex-end" },
   photo: {
-    width: composerAnatomy.uploadTile,
-    height: composerAnatomy.uploadTile,
+    width: space[16],
+    height: space[16],
     borderRadius: radius.tile,
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: color.lineStrong,

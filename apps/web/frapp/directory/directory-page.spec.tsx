@@ -136,8 +136,8 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   }),
   useMyChapterLinkShare: () => ({ data: state.myLink }),
 }));
-vi.mock("../ui/copy", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../ui/copy")>()),
+vi.mock("@repo/ui/web/copy", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/ui/web/copy")>()),
   copyText: (...args: unknown[]) => state.copy(...args),
 }));
 vi.mock("@repo/hooks/use-members", async (importOriginal) => ({

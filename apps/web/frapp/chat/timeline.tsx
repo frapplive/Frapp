@@ -37,7 +37,7 @@ import { cn } from "../ui/cn";
 import { FOCUS_CLASS } from "@repo/ui/web/focus";
 import { Symbol } from "@repo/ui/web/symbol";
 import type { JumpLanding } from "./message-jump";
-import { scrollWithin } from "../ui/scroll-within";
+import { scrollWithin } from "@repo/ui/web/scroll-within";
 import type { AlbumOfferKit } from "./album-offer";
 import { useAtNewest } from "./at-newest";
 import type { ConversationChecks } from "./conversation-checks";

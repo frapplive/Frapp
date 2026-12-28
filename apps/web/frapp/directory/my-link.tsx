@@ -2,8 +2,8 @@
 
 import { DIRECTORY_WORDS as WORDS, useMyChapterLinkShare } from "@repo/hooks";
 import { mintJoinUrl } from "@repo/validation";
-import { copyText } from "../ui/copy";
 import { errorToast } from "@repo/ui/web/toast";
+import { copyText } from "@repo/ui/web/copy";
 
 /**
  * A chapter link's address on this site (`mintJoinUrl`), or null when the

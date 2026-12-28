@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { NothingToCopy } from "@repo/hooks/use-copy-state";
-import { writeClipboard } from "./copy";
+import { writeClipboard } from "@repo/ui/web/copy";
 
 const capture = vi.hoisted(() => vi.fn());
 vi.mock("@repo/observability/identified-posthog", () => ({

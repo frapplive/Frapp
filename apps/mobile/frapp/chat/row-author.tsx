@@ -1,8 +1,9 @@
 import { useEffect } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { formatTimeOfDay } from "@repo/formatting";
-import { color, space, text } from "@repo/theme/phone";
+import { color, size, space, text } from "@repo/theme/phone";
 import { Face } from "@repo/ui/phone/face";
+import { touchReach } from "@repo/ui/phone/touch";
 import { FaceHat, NameFlair } from "./flair";
 import { rowStyles } from "./row-styles";
 import type { RowParts } from "./use-row-parts";
@@ -99,6 +100,7 @@ export function RowFace({ parts }: { parts: RowParts }) {
       testID="row-face"
       // The row reads the name; its actions open the page (`openProfileAction`).
       accessible={false}
+      hitSlop={FACE_REACH}
       onPress={openAuthor}
       onLongPress={menu.hold}
     >
@@ -108,6 +110,8 @@ export function RowFace({ parts }: { parts: RowParts }) {
     <View testID="row-face">{face}</View>
   );
 }
+
+const FACE_REACH = touchReach(size.face, { width: size.face });
 
 const styles = StyleSheet.create({
   // A long name and a day's time (#8536) wrap the time under the name

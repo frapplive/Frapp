@@ -1,6 +1,12 @@
+"use client";
+
 import { Children, Fragment, type ReactNode } from "react";
 import { asDrawn } from "../look/slot";
 import { webLook } from "../look/web";
+import {
+  OnPlateProvider,
+  PLATE_FOCUS_CLASSES,
+} from "../stands-on/stands-on.web";
 import type { PlateLook } from "./plate.look";
 import {
   plateCut,
@@ -14,7 +20,13 @@ import {
 const uiClass = webLook<PlateLook>("plate");
 const WORDS_CLASS = "fr:max-w-full fr:break-words";
 
-/** Something officers set up, in its own color, and what is set about it. */
+/** What a press around a whole row or tile of it wears. */
+export const PLATE_PRESS_CLASS = `fr:block fr:w-full fr:cursor-pointer fr:rounded-tile fr:border-0 fr:bg-transparent fr:p-0 fr:text-left fr:disabled:cursor-default ${PLATE_FOCUS_CLASSES.rest}`;
+
+/**
+ * Something officers set up, in its own color, and what is set about it. The
+ * controls on it are told what they stand on: its colored end, or the rest.
+ */
 export function Plate({
   color,
   over,
@@ -24,33 +36,37 @@ export function Plate({
   end,
   children,
 }: PlateProps<string>) {
-  const { stub, light, picks } = plateCut(color, writing);
+  const { stub, side, light, picks } = plateCut(color, writing);
   const nameClass = uiClass("name", picks, WORDS_CLASS);
+  const onEnd = (it: ReactNode) =>
+    it && <OnPlateProvider value={side}>{it}</OnPlateProvider>;
   const rows = Children.toArray(children);
   return (
     <div className={uiClass("frame")}>
       {/* The colors are the chapter's own, so no token names them. */}
       <div className={uiClass("end")} style={{ backgroundColor: stub }}>
-        {lead}
+        {onEnd(lead)}
         <div className={uiClass("named", {}, "fr:min-w-0")}>
           {over ? <p className={uiClass("over", picks)}>{over}</p> : null}
           <div className={uiClass("nameBox", picks)}>
             {typeof name === "string" ? (
               <h2 className={nameClass}>{name}</h2>
             ) : (
-              name(nameClass)
+              onEnd(name(nameClass))
             )}
           </div>
         </div>
-        {end}
+        {onEnd(end)}
       </div>
       <div className={uiClass("rest")} style={{ backgroundImage: light }}>
-        {rows.map((row, at) => (
-          <Fragment key={at}>
-            {at > 0 ? <div className={uiClass("rule")} /> : null}
-            {row}
-          </Fragment>
-        ))}
+        <OnPlateProvider value="rest">
+          {rows.map((row, at) => (
+            <Fragment key={at}>
+              {at > 0 ? <div className={uiClass("rule")} /> : null}
+              {row}
+            </Fragment>
+          ))}
+        </OnPlateProvider>
       </div>
     </div>
   );

@@ -18,7 +18,6 @@ import { WhoFinder } from "../calendar/who-finder";
 import { usePaidWriteHold } from "../chat/chapter-modules";
 import { Button } from "@repo/ui/web/button";
 import { type MenuEntry } from "@repo/ui/web/menu";
-import { RecordBars } from "../ui/record-bars";
 import { PaneHeader } from "../ui/pane-header";
 import { Pane, PaneBody } from "../ui/pane";
 import { Group } from "@repo/ui/web/group";
@@ -37,6 +36,7 @@ import {
   postingPanelAddress,
   usePanelBack,
 } from "../calendar/calendar-panel";
+import { SkeletonRecord } from "@repo/ui/web/skeleton";
 
 type Ready = Extract<PostingPageData, { status: "ready" }>;
 
@@ -166,7 +166,7 @@ function PostingPageBody({
 }) {
   switch (page.status) {
     case "loading":
-      return <RecordBars label={POSTING_PAGE_WORDS.loading} />;
+      return <SkeletonRecord label={POSTING_PAGE_WORDS.loading} />;
     case "gone":
       return (
         <div className="fr:flex fr:flex-col fr:items-start fr:gap-2">

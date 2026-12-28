@@ -15,7 +15,6 @@ import {
 } from "@repo/hooks/council-recruitment";
 import { useCouncilCandidatePhone } from "@repo/hooks/use-council-recruitment";
 import { Button } from "@repo/ui/web/button";
-import { CopyButton } from "../ui/copy-button";
 import { Face } from "@repo/ui/web/face";
 import { Pane, PaneBody } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
@@ -30,6 +29,7 @@ import {
   StatLine,
   type ChaptersById,
 } from "./recruitment-tables";
+import { CopyButton } from "@repo/ui/web/copy-button";
 
 type Beside = {
   onClose: () => void;

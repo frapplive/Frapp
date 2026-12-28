@@ -27,7 +27,8 @@ import { IconButton } from "@repo/ui/web/icon-button";
 import type { MenuEntry } from "@repo/ui/web/menu";
 import { SectionHeader } from "@repo/ui/web/section-header";
 import { LinkButton } from "@repo/ui/web/link-button";
-import { AddLine, Sortable, type SortableRow } from "../ui/sortable";
+import { AddLine } from "@repo/ui/web/add-line";
+import { Sortable, type SortableRow } from "@repo/ui/web/sortable";
 import { errorToast } from "@repo/ui/web/toast";
 
 type Ready = Extract<EventPage, { status: "ready" }>;
@@ -181,7 +182,6 @@ function AgendaPart({
       label={label}
       rows={rows.map((row) => agendaRow(agenda, row))}
       movable={open && rows.length > 1}
-      gripSpace={open && rows.length > 1}
       waiting={agenda.waiting}
       {...agendaPartMoves(agenda, rows)}
     >
@@ -215,12 +215,12 @@ function agendaRow(agenda: EventAgenda, row: AgendaRowView): SortableRow {
       {marker}.
     </span>
   );
-  let title: ReactNode = item.text;
+  let titleControl: ReactNode;
   if (item.tabled) {
     lead = <Chip label={AGENDA_WORDS.tabled} />;
   } else if (agenda.checking) {
     lead = undefined;
-    title = (
+    titleControl = (
       <Checkbox
         track="event-agenda: item text"
         checked={item.done}
@@ -232,7 +232,7 @@ function agendaRow(agenda: EventAgenda, row: AgendaRowView): SortableRow {
       </Checkbox>
     );
   } else if (item.done) {
-    title = (
+    titleControl = (
       <>
         <span className="fr:sr-only">{AGENDA_WORDS.done}: </span>
         {item.text}
@@ -242,7 +242,8 @@ function agendaRow(agenda: EventAgenda, row: AgendaRowView): SortableRow {
   return {
     key: item.id,
     label: item.text,
-    title,
+    title: item.text,
+    titleControl,
     meta: fromMessage ? (
       <>
         {source ? `${source} · ` : null}
@@ -301,7 +302,6 @@ function AgendaSuggestions({ agenda }: { agenda: EventAgenda }) {
         <Sortable
           label={AGENDA_WORDS.suggested}
           movable={false}
-          gripSpace={false}
           onMove={() => {}}
           rows={list.rows.map((view) => {
             const { suggestion } = view;

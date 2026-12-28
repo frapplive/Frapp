@@ -11,9 +11,9 @@ import {
 } from "@repo/theme/phone";
 import { emojiText } from "@repo/ui/phone/emoji";
 import { LongPress, type MenuEntry } from "@repo/ui/phone/menu";
-import { PhotoFade } from "../ui/photo-fade";
 import { Symbol } from "@repo/ui/phone/symbol";
 import { AlbumImage } from "./photo-square";
+import { PhotoFade } from "@repo/ui/phone/photo-fade";
 
 /**
  * One album on Photos: its cover, as tall as its line, with its name, its

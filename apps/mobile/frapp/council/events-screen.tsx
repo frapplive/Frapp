@@ -33,7 +33,7 @@ import { EmptyLine } from "@repo/ui/phone/empty-line";
 import { ErrorCard } from "@repo/ui/phone/error-card";
 import { Skeleton, SkeletonRow } from "@repo/ui/phone/skeleton";
 import { Symbol } from "@repo/ui/phone/symbol";
-import { ViewWord } from "../ui/view-word";
+import { ViewWord } from "@repo/ui/phone/view-word";
 import { CouncilNotice } from "./council-notice";
 
 /**

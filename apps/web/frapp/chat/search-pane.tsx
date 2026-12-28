@@ -10,7 +10,7 @@ import { useChatViewerId } from "@/lib/chat/viewer-id";
 import { Chip } from "@repo/ui/web/chip";
 import { Emoji, EmojiText } from "@repo/ui/web/emoji";
 import { cn } from "../ui/cn";
-import { DateField } from "../ui/date-field";
+import { DateField } from "@repo/ui/web/date-field";
 import { EmptyPlace } from "@repo/ui/web/empty-place";
 import { Face } from "@repo/ui/web/face";
 import { SearchField } from "@repo/ui/web/field";

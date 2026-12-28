@@ -27,7 +27,7 @@ import { Button } from "@repo/ui/phone/button";
 import { Dialog } from "@repo/ui/phone/dialog";
 import { useFailureToast } from "@repo/ui/phone/failure-toast";
 import { Field } from "@repo/ui/phone/field";
-import { Choice } from "../ui/segments";
+import { Choice } from "@repo/ui/phone/segments";
 import { Sheet } from "@repo/ui/phone/sheet";
 import { errorToast, tellAs } from "@repo/ui/phone/toast";
 

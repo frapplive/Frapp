@@ -3,7 +3,7 @@
 import type { ReactNode, Ref } from "react";
 import { useMemberDisplayNames, type PhotoAlbum } from "@repo/hooks";
 import { albumFaces, albumWhen } from "@repo/hooks/album-look";
-import { color, coverShade, size, space } from "@repo/theme/tokens";
+import { coverShade, size, space } from "@repo/theme/tokens";
 import {
   albumLockWord,
   albumPeopleLabel,
@@ -14,9 +14,9 @@ import { cn } from "../ui/cn";
 import { EmojiText } from "@repo/ui/web/emoji";
 import { Face } from "@repo/ui/web/face";
 import { FaceStack } from "@repo/ui/web/face-stack";
-import { PhotoFade } from "../ui/photo-fade";
 import { SkeletonWords } from "@repo/ui/web/skeleton";
 import { AlbumImage } from "./photo-square";
+import { PhotoFade } from "@repo/ui/web/photo-fade";
 
 /** Faces of who added the photos, before "+30", and in a narrow pane. */
 const FACES_SHOWN = 6;
@@ -65,13 +65,13 @@ export function AlbumCover({
         ) : (
           <div className="fr:size-full fr:bg-fill-active" />
         )}
-        <PhotoFade stops={coverShade.poster} into={color.pane} />
+        <PhotoFade stops={coverShade.poster} into="pane" />
       </div>
       <div
         className="fr:pointer-events-none fr:absolute fr:inset-x-0 fr:top-0"
         style={{ height: HEADER_SHADE }}
       >
-        <PhotoFade stops={coverShade.header} into={color.pane} />
+        <PhotoFade stops={coverShade.header} into="pane" />
       </div>
     </>
   );

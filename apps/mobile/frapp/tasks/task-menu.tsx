@@ -14,11 +14,11 @@ import { asRoute } from "@/lib/href";
 import { usePaidWriteHold } from "../chat/chapter-modules";
 import { SendInChatPicker } from "../chat/send-in-chat-picker";
 import { duplicateTaskPath, taskEditPath, taskPath } from "../shell/places";
-import { copyText } from "../ui/copy";
 import type { MenuEntry } from "@repo/ui/phone/menu";
 import type { SymbolName } from "@repo/ui/phone/symbol";
 import { errorToast, tellNoticeAs, toast } from "@repo/ui/phone/toast";
 import { AskMoreTimeSheet, ConfirmStep } from "./task-sheets";
+import { copyText } from "@repo/ui/phone/copy";
 
 const TELL_DONE = tellNoticeAs("task-menu: mark done");
 const TELL_MOVED = tellNoticeAs("task-menu: due moved");

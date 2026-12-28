@@ -26,7 +26,6 @@ import { Face } from "@repo/ui/phone/face";
 import { useFailureToast } from "@repo/ui/phone/failure-toast";
 import { Field, TextField } from "@repo/ui/phone/field";
 import { Picker } from "@repo/ui/phone/picker";
-import { RecordBars } from "../ui/record-bars";
 import { Group } from "@repo/ui/phone/group";
 import { Row } from "@repo/ui/phone/row";
 import { Screen } from "../ui/screen";
@@ -35,6 +34,7 @@ import { ErrorCard } from "@repo/ui/phone/error-card";
 import { Symbol } from "@repo/ui/phone/symbol";
 import { keepScan, keptScan, returnToScan } from "./kept-scan";
 import { MemberMark } from "./recruitment-rows";
+import { SkeletonRecord } from "@repo/ui/phone/skeleton";
 
 /**
  * What a council event's code opens in the app (#8909; boards sc-2 to sc-5):
@@ -61,7 +61,7 @@ export function CouncilCheckInScreen({
   let body: ReactNode;
   switch (scan.at) {
     case "loading":
-      body = <RecordBars label={WORDS.loading} />;
+      body = <SkeletonRecord label={WORDS.loading} />;
       break;
     case "refused":
       body = <Refused why={scan.why} again={scan.again} />;

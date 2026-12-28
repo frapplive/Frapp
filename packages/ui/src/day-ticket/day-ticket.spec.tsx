@@ -1,7 +1,8 @@
 import { createElement, type ReactNode } from "react";
 import { AA_NORMAL, contrastRatio, parseHex } from "@repo/color";
 import { ticket } from "@repo/theme/paper";
-import { describe, expect, it } from "vitest";
+import { Pressable } from "react-native";
+import { describe, expect, it, vi } from "vitest";
 import {
   draw,
   partsOnPhone,
@@ -14,12 +15,29 @@ import { dayTicketLook } from "./day-ticket.look";
 import {
   DayTicket as PhoneDayTicket,
   OpenedDay as PhoneOpenedDay,
+  PressedMeeting as PhonePressed,
 } from "./day-ticket.phone";
 import { dayTicketStates, openedDayStates } from "./day-ticket.states";
 import {
   DayTicket as WebDayTicket,
   OpenedDay as WebOpenedDay,
+  PressedMeeting as WebPressed,
 } from "./day-ticket.web";
+
+vi.mock("next/link", () => ({ default: "a" }));
+vi.mock("../haptics/haptics.phone", () => ({
+  commitHaptic: vi.fn(),
+  selectionHaptic: vi.fn(),
+}));
+// Their menus open over the page, which there is none of here.
+vi.mock("../menu/menu.web", () => ({
+  ContextMenu: ({ children }: { children: ReactNode }) => children,
+  MoreMenu: () => null,
+}));
+vi.mock("../menu/menu.phone", () => ({
+  MoreMenu: () => null,
+  useThingMenu: () => ({ has: false, isOpen: false, node: null }),
+}));
 
 describe.each(Object.entries(dayTicketStates))("%s", (_, { props, draws }) => {
   it("draws its parts on web", () => {
@@ -131,5 +149,62 @@ describe("an opened one", () => {
         [props.when],
         [props.faces, props.count],
       ]);
+  });
+});
+
+describe("a ticket under the pointer or a finger", () => {
+  const ticketOf = {
+    day: { month: "Dec", date: "6" },
+    color: "amber",
+    title: "Chapter meeting",
+    track: "minutes: meeting",
+    named: "Chapter meeting, December 6",
+    label: "Chapter meeting, December 6, 12 points",
+  } as const;
+
+  it("opens, and is read in one line", () => {
+    const onOpen = vi.fn();
+    const link = draw(WebPressed, { ...ticketOf, href: "/events" });
+    expect(link.findByType("a").props).toMatchObject({
+      href: "/events",
+      "aria-label": ticketOf.label,
+    });
+    const press = draw(PhonePressed, { ...ticketOf, onOpen }).findByType(
+      Pressable,
+    ).props;
+    expect(press.accessibilityLabel).toBe(ticketOf.label);
+    expect(press.accessibilityRole).toBe("button");
+    press.onPress();
+    expect(onOpen).toHaveBeenCalledOnce();
+  });
+
+  it.each([true, false])(
+    "is a radio where one of a few is picked: %s",
+    (on) => {
+      const onPick = vi.fn();
+      const pick = { value: "m1", picked: on, stop: true, onPick };
+      const radio = draw(WebPressed, { ...ticketOf, pick }).findByType(
+        "button",
+      );
+      expect(radio.props).toMatchObject({ role: "radio", "aria-checked": on });
+      expect(radio.props.className.includes("--ring-picked")).toBe(on);
+      const press = draw(PhonePressed, {
+        ...ticketOf,
+        picked: on,
+        onOpen: onPick,
+      }).findByType(Pressable).props;
+      expect(press.accessibilityRole).toBe("radio");
+      expect(press.accessibilityState.checked).toBe(on);
+      radio.props.onClick();
+      press.onPress();
+      expect(onPick).toHaveBeenCalledTimes(2);
+    },
+  );
+
+  it("is only read where it opens nothing", () => {
+    expect(draw(WebPressed, ticketOf).findAllByType("button")).toHaveLength(0);
+    const read = draw(PhonePressed, ticketOf).findByType(Pressable).props;
+    expect(read.accessibilityRole).toBeUndefined();
+    expect(read.disabled).toBe(true);
   });
 });

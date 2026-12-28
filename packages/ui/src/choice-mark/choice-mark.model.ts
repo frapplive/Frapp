@@ -8,6 +8,18 @@ export type ChoiceMarkProps = {
   disabled?: boolean;
 };
 
+/** The mark as a press of its own: Mark done on a task, Mark joined on a card. */
+export type CircleButtonProps = {
+  /** What a press does, and to whose or which, for a screen reader. */
+  label: string;
+  /** The name its presses are recorded under. */
+  track: string;
+  overdue?: boolean;
+  done?: boolean;
+  disabled?: boolean;
+  onPress: () => void;
+};
+
 export const choiceMarkPicks = ({
   shape,
   checked,

@@ -19,7 +19,9 @@ const data = vi.hoisted(() => ({
   errorToast: vi.fn(),
   scrollWithin: vi.fn(),
 }));
-vi.mock("../ui/scroll-within", () => ({ scrollWithin: data.scrollWithin }));
+vi.mock("@repo/ui/web/scroll-within", () => ({
+  scrollWithin: data.scrollWithin,
+}));
 vi.mock("@repo/hooks/rush-signups-card", () => ({
   useRushSignupsCard: (_payload: unknown, options: typeof data.options) => {
     data.options = options;

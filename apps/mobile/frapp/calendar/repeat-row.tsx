@@ -16,11 +16,10 @@ import {
 import type { RepeatDraft, RepeatEditSeries } from "@repo/validation";
 import { color, space, text } from "@repo/theme/phone";
 import { Chip } from "@repo/ui/phone/chip";
-import { DateField } from "../ui/date-field";
+import { DateField } from "@repo/ui/phone/date-field";
 import { NumberField } from "@repo/ui/phone/number-field";
 import { Picker, PickerList } from "@repo/ui/phone/picker";
 import { LinkButton } from "@repo/ui/phone/link-button";
-import { Choice } from "../ui/segments";
 import { PickRow } from "./form-rows";
 
 /**
@@ -164,15 +163,19 @@ function RepeatPanel({
         </View>
       ) : null}
       {monthly && monthly.choices.length > 1 ? (
-        <Choice
-          label={REPEAT_PANEL_WORDS.on}
-          value={monthly.picked}
-          options={monthly.choices.map((choice) => ({
-            value: choice.by,
-            label: choice.label,
-          }))}
-          onChange={(by) => onChange(repeatPanel.monthly(draft, by))}
-        />
+        <View style={styles.line}>
+          <Text style={styles.words}>{REPEAT_PANEL_WORDS.on}</Text>
+          <Picker
+            size="small"
+            label={REPEAT_PANEL_WORDS.on}
+            value={monthly.picked}
+            options={monthly.choices.map((choice) => ({
+              value: choice.by,
+              label: choice.label,
+            }))}
+            onChange={(by) => onChange(repeatPanel.monthly(draft, by))}
+          />
+        </View>
       ) : null}
       {repeats ? (
         <View style={styles.line}>

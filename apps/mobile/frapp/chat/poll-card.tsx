@@ -19,11 +19,15 @@ import {
 import type { ChatMessage } from "@repo/chat-core/types";
 import { useNow } from "@repo/hooks";
 import { CHAT_CARD_WORDS } from "@repo/validation";
-import { ChatCard } from "@repo/ui/phone/chat-card";
+import {
+  CardLine,
+  CardTitle,
+  CardType,
+  ChatCard,
+} from "@repo/ui/phone/chat-card";
 import { color, radius, space, text } from "@repo/theme/phone";
 import { ChoiceMark } from "@repo/ui/phone/choice-mark";
 import { emojiText } from "@repo/ui/phone/emoji";
-import { CardLine, CardTitle, CardType } from "../ui/message-card";
 import { ProgressBar } from "@repo/ui/phone/progress";
 import { LinkButton } from "@repo/ui/phone/link-button";
 import { usePollsGate } from "./chapter-modules";
@@ -144,7 +148,7 @@ export function PollCard({
       </CardLine>
       {reason ? (
         <View style={styles.reason}>
-          <CardLine style={styles.reasonLine}>{reason}</CardLine>
+          <CardLine place="gives">{reason}</CardLine>
           {gate === "error" ? (
             <LinkButton
               size="meta"
@@ -199,5 +203,4 @@ const styles = StyleSheet.create({
     alignItems: "baseline",
     gap: space[1.5],
   },
-  reasonLine: { flexShrink: 1 },
 });

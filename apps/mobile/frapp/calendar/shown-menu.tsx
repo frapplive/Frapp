@@ -15,7 +15,7 @@ import {
   type CalendarKind,
   type CalendarScope,
 } from "@repo/hooks";
-import { dot, paper } from "@repo/theme/paper";
+import { dot } from "@repo/theme/paper";
 import { color, opacity, radius, size, space, text } from "@repo/theme/phone";
 import { Picture } from "@repo/ui/phone/drawing";
 import { selectionHaptic } from "@repo/ui/phone/haptics";
@@ -24,7 +24,7 @@ import { PickerList, type PickerOption } from "@repo/ui/phone/picker";
 import { pressTag } from "@repo/ui/phone/press-name";
 import { Switch } from "@repo/ui/phone/switch";
 import { RowArrow } from "@repo/ui/phone/row";
-import { ShownWord } from "../ui/view-word";
+import { ShownWord } from "@repo/ui/phone/view-word";
 
 const SCOPES: readonly PickerOption<CalendarScope>[] = [
   { value: "mine", label: CALENDAR_WORDS.mine },
@@ -60,8 +60,8 @@ export function ShownMenu({
         ref={word}
         words={shown.word}
         lit={shown.lit}
-        ink={paper.inkLight}
-        label={`${CALENDAR_WORDS.shown}, ${shown.word}`}
+        onBand
+        label={CALENDAR_WORDS.shown}
         track="Calendar shown"
         open={at !== null}
         onPress={() => openBeside(word.current, setAt)}

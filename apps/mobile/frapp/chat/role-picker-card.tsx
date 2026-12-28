@@ -12,12 +12,16 @@ import {
   MORE_CARD_WORDS,
   OFFLINE_WORD,
 } from "@repo/validation";
-import { ChatCard } from "@repo/ui/phone/chat-card";
+import {
+  CardLine,
+  CardTitle,
+  CardType,
+  ChatCard,
+} from "@repo/ui/phone/chat-card";
 import { useConnection } from "@/lib/connection/use-connection";
 import { color, space, text } from "@repo/theme/phone";
 import { Button } from "@repo/ui/phone/button";
 import { emojiText } from "@repo/ui/phone/emoji";
-import { CardLine, CardTitle, CardType } from "../ui/message-card";
 import { LinkButton } from "@repo/ui/phone/link-button";
 import { usePickRole } from "../profile/use-pick-role";
 
@@ -63,13 +67,11 @@ export function RolePickerCard({
     (pickable.isLoading && rows.length === 0) ||
     (heldUnknown && !pickable.isError)
   ) {
-    body = (
-      <CardLine style={styles.state}>{MORE_CARD_WORDS.rolesLoading}</CardLine>
-    );
+    body = <CardLine over="far">{MORE_CARD_WORDS.rolesLoading}</CardLine>;
   } else if (pickable.isError && (rows.length === 0 || heldUnknown)) {
     body = (
-      <View style={[styles.state, styles.retry]}>
-        <CardLine style={styles.failed}>{MORE_CARD_WORDS.rolesFailed}</CardLine>
+      <View style={styles.retry}>
+        <CardLine place="gives">{MORE_CARD_WORDS.rolesFailed}</CardLine>
         <LinkButton
           size="meta"
           label={CHAT_CARD_WORDS.retry}
@@ -78,9 +80,7 @@ export function RolePickerCard({
       </View>
     );
   } else if (rows.length === 0) {
-    body = (
-      <CardLine style={styles.state}>{MORE_CARD_WORDS.rolesGone}</CardLine>
-    );
+    body = <CardLine over="far">{MORE_CARD_WORDS.rolesGone}</CardLine>;
   } else {
     body = (
       <View style={styles.rows}>
@@ -128,14 +128,13 @@ export function RolePickerCard({
 }
 
 const styles = StyleSheet.create({
-  state: { marginTop: space[1.5] },
   retry: {
+    marginTop: space[2],
     flexDirection: "row",
     flexWrap: "wrap",
     alignItems: "baseline",
     gap: space[1.5],
   },
-  failed: { flexShrink: 1 },
   rows: { marginTop: space[2], gap: space[2] },
   row: { flexDirection: "row", alignItems: "center", gap: space[3] },
   rowText: { flex: 1, minWidth: 0, gap: space[0.5] },

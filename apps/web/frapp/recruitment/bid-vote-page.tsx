@@ -36,7 +36,7 @@ import { FOCUS_CLASS } from "@repo/ui/web/focus";
 import { Pane, PaneBody } from "../ui/pane";
 import { PANE_TIGHT_WIDTH, PaneHeader } from "../ui/pane-header";
 import { pressAttributes } from "@repo/ui/web/press-name";
-import { scrollWithin } from "../ui/scroll-within";
+import { scrollWithin } from "@repo/ui/web/scroll-within";
 import { SectionHeader } from "@repo/ui/web/section-header";
 import { EmptyLine } from "@repo/ui/web/empty-line";
 import { ErrorCard } from "@repo/ui/web/error-card";

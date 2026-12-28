@@ -19,7 +19,6 @@ import { useShellAccess } from "../shell/use-shell-access";
 import { useShellNav } from "../shell/use-shell-nav";
 import { color, radius, size, space, text } from "@repo/theme/phone";
 import { Button } from "@repo/ui/phone/button";
-import { CopyButton } from "../ui/copy-button";
 import { Face } from "@repo/ui/phone/face";
 import { Header } from "../ui/header";
 import { Screen } from "../ui/screen";
@@ -35,6 +34,7 @@ import {
   Stats,
   type ChaptersById,
 } from "./recruitment-rows";
+import { CopyButton } from "@repo/ui/phone/copy-button";
 
 /** What a record's screen says while it has no record to show. */
 function Waiting({

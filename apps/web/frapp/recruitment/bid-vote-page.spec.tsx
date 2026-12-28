@@ -80,7 +80,9 @@ vi.mock("../shell/use-window-form", () => ({
 vi.mock("../ui/element-width", () => ({
   useElementWidth: () => ({ ref: { current: null }, width: state.width }),
 }));
-vi.mock("../ui/scroll-within", () => ({ scrollWithin: state.scrollWithin }));
+vi.mock("@repo/ui/web/scroll-within", () => ({
+  scrollWithin: state.scrollWithin,
+}));
 vi.mock("../chat/chapter-modules", () => ({
   useChapterModules: () => ({
     status: "ready",

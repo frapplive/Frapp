@@ -5,8 +5,8 @@ import {
   backworkClassLine,
   type BackworkClass,
 } from "@repo/hooks";
-import { PressedClassCard } from "../../ui/class-card";
 import { backworkClassPath } from "./backwork-paths";
+import { PressedClassCard } from "@repo/ui/web/class-card";
 
 /** A class's card, which goes to its files. */
 export function ClassLink({ entry }: { entry: BackworkClass }) {

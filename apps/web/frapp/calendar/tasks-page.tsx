@@ -29,7 +29,7 @@ import { TaskMenuHost } from "../tasks/task-menu";
 import { CALENDAR_POSTING_PARAM, NEW_TASK_INTENT } from "../tasks/task-paths";
 import { Pane, PaneBody } from "../ui/pane";
 import { NewButton, PaneHeader } from "../ui/pane-header";
-import { ViewWord } from "../ui/view-word";
+import { ViewWord } from "@repo/ui/web/view-word";
 import { useCalendarMoves } from "./calendar-moves";
 import { openFromList, PANEL_LIST_MARK } from "./calendar-panel";
 import { TasksView } from "./tasks-view";

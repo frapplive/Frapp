@@ -1,6 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
+import { Group } from "../group/group.web";
 import { useHoldContent } from "../hold-content/hold-content.web";
 import { webLook } from "../look/web";
 import type { SkeletonLook } from "./skeleton.look";
@@ -181,5 +182,42 @@ export function Skeleton({
     >
       {children}
     </div>
+  );
+}
+
+/** A name card that is loading: its face, its name, its line and its status. */
+export function SkeletonNameCard() {
+  return (
+    <div aria-hidden="true" className={uiClass("nameCard")}>
+      <SkeletonFace size="card" />
+      <div className={uiClass("about")}>
+        <SkeletonWords size="display" width="long" />
+        <SkeletonWords width="medium" />
+        <SkeletonWords width="short" />
+      </div>
+    </div>
+  );
+}
+
+/** One record while it loads (an event, a task): its head over its first section. */
+export function SkeletonRecord({ label }: { label: string }) {
+  return (
+    <Skeleton label={label}>
+      <div aria-hidden="true" className={uiClass("record")}>
+        <div className={uiClass("recordPart")}>
+          <SkeletonWords size="pageName" width="long" />
+          <SkeletonWords size="label" width="short" />
+          <SkeletonWords />
+          <SkeletonWords size="meta" width="short" />
+        </div>
+        <div className={uiClass("recordPart")}>
+          <SkeletonHeading />
+          <Group>
+            <SkeletonRow />
+            <SkeletonRow width="short" />
+          </Group>
+        </div>
+      </div>
+    </Skeleton>
   );
 }

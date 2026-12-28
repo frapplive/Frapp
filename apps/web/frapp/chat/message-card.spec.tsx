@@ -139,7 +139,7 @@ vi.mock("next/link", () => ({
     </a>
   ),
 }));
-vi.mock("./message-files", () => ({ MessageFiles: () => null }));
+vi.mock("./message-files", () => ({ MessageAttachments: () => null }));
 vi.mock("@repo/ui/web/toast", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   ...(await import("@repo/hooks/test-toasts")).fakeToasts(data.toast),

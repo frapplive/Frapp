@@ -13,8 +13,8 @@ import { WhoFinder } from "../calendar/who-finder";
 import { color, opacity, size, space, text } from "@repo/theme/phone";
 import { Popover, type Box, openBeside } from "@repo/ui/phone/popover";
 import { Button } from "@repo/ui/phone/button";
-import { MeetingStack, PressedMeeting } from "../ui/day-ticket";
-import { DateField, TimeField } from "../ui/date-field";
+import { DateField } from "@repo/ui/phone/date-field";
+import { TimeField } from "@repo/ui/phone/time-field";
 import { TextField } from "@repo/ui/phone/field";
 import { PickerPill } from "@repo/ui/phone/picker-pill";
 import { Row } from "@repo/ui/phone/row";
@@ -25,6 +25,7 @@ import { ErrorCard } from "@repo/ui/phone/error-card";
 import { Skeleton, SkeletonTicket } from "@repo/ui/phone/skeleton";
 import { Symbol } from "@repo/ui/phone/symbol";
 import { errorToast, toast } from "@repo/ui/phone/toast";
+import { MeetingStack, PressedMeeting } from "@repo/ui/phone/day-ticket";
 
 const C = MINUTES_LINK_COPY;
 

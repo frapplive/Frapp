@@ -2,6 +2,7 @@ import { size as sizes, space } from "@repo/theme/phone";
 import type { ReactNode } from "react";
 import { StyleSheet, View } from "react-native";
 import { useOwnInset } from "../edge/edge.phone";
+import { Group } from "../group/group.phone";
 import { useHoldContent } from "../hold-content/hold-content.phone";
 import { phoneLook } from "../look/phone";
 import { skeletonLook } from "./skeleton.look";
@@ -173,6 +174,45 @@ export function Skeleton({
         {children}
       </View>
     </View>
+  );
+}
+
+/** A name card that is loading: its face, its name, its line and its status. */
+export function SkeletonNameCard() {
+  return (
+    <View {...ui("nameCard")}>
+      <SkeletonFace size="card" />
+      <View {...ui("about")}>
+        <SkeletonWords size="display" width="long" />
+        <SkeletonWords width="medium" />
+        <SkeletonWords width="short" />
+      </View>
+    </View>
+  );
+}
+
+/** One record while it loads (an event, a task): its head over its first section. */
+export function SkeletonRecord({ label }: { label: string }) {
+  const paddingHorizontal = useOwnInset(sizes.screenInset);
+  const part = ui("recordPart");
+  return (
+    <Skeleton label={label}>
+      <View {...ui("record")}>
+        <View {...part} style={[part.style, { paddingHorizontal }]}>
+          <SkeletonWords size="pageName" width="long" />
+          <SkeletonWords size="label" width="short" />
+          <SkeletonWords />
+          <SkeletonWords size="meta" width="short" />
+        </View>
+        <View {...part}>
+          <SkeletonHeading />
+          <Group>
+            <SkeletonRow />
+            <SkeletonRow width="short" />
+          </Group>
+        </View>
+      </View>
+    </Skeleton>
   );
 }
 

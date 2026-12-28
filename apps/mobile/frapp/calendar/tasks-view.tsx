@@ -42,13 +42,14 @@ import { SectionHeader } from "@repo/ui/phone/section-header";
 import { LinkButton } from "@repo/ui/phone/link-button";
 import { ScrolledTo } from "../ui/scrolled-to";
 import { ErrorCard } from "@repo/ui/phone/error-card";
-import { PressedTask, TaskFace, TaskStack } from "../ui/task-card";
 import {
   dismissToast,
   errorToast,
   tellNoticeAs,
   toast,
 } from "@repo/ui/phone/toast";
+import { PressedTask, TaskStack } from "@repo/ui/phone/task-card";
+import { memberFace } from "@repo/hooks/member-face";
 
 const TOASTS = { toast, errorToast, dismissToast };
 const TELL_TICKED = tellNoticeAs("tasks-view: tick");
@@ -344,6 +345,7 @@ function PersonCard({
   onTick: (task: TaskRowModel) => void;
   onUntick: (task: TaskRowModel) => void;
 }) {
+  const names = useMemberDisplayNames();
   const warm = useWarmRecord();
   // No press while a change can't be saved (offline, or the chapter's plan
   // holds it), so a card never moves for a write that fails.
@@ -355,7 +357,9 @@ function PersonCard({
       menu={useTaskRowMenu(row.taskId, false, row.tick ? onTick : undefined)}
       box={taskLeadBox(lead, { held, onTick, onUntick })}
       lead={
-        lead.kind === "face" ? <TaskFace userId={lead.userId} /> : undefined
+        lead.kind === "face" ? (
+          <Face size="medium" {...memberFace(names, lead.userId)} />
+        ) : undefined
       }
       title={row.title}
       line={row.meta}

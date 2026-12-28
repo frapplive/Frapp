@@ -39,7 +39,6 @@ import { IconButton } from "@repo/ui/phone/icon-button";
 import { Face } from "@repo/ui/phone/face";
 import { useFailureToast } from "@repo/ui/phone/failure-toast";
 import { Header } from "../ui/header";
-import { RecordBars } from "../ui/record-bars";
 import { Group } from "@repo/ui/phone/group";
 import { Row } from "@repo/ui/phone/row";
 import { Screen } from "../ui/screen";
@@ -48,6 +47,7 @@ import { LinkButton } from "@repo/ui/phone/link-button";
 import { EmptyLine } from "@repo/ui/phone/empty-line";
 import { ErrorCard } from "@repo/ui/phone/error-card";
 import { tellAs } from "@repo/ui/phone/toast";
+import { SkeletonRecord } from "@repo/ui/phone/skeleton";
 
 type Actions = ReturnType<typeof useCouncilVisitActions>;
 
@@ -74,7 +74,7 @@ export function CouncilVisitScreen({ eventId }: { eventId: string }) {
       />
     );
   } else {
-    body = <RecordBars label={WORDS.loading} />;
+    body = <SkeletonRecord label={WORDS.loading} />;
   }
   return (
     <Screen

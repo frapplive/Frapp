@@ -24,7 +24,6 @@ import { SendInChatPicker } from "../chat/send-in-chat-picker";
 import { taskPagePath } from "../tasks/task-paths";
 import { Button } from "@repo/ui/web/button";
 import { cn } from "../ui/cn";
-import { copyText } from "../ui/copy";
 import { useElementWidth } from "../ui/element-width";
 import { FOCUS_CLASS } from "@repo/ui/web/focus";
 import { MoreMenu, type MenuEntry } from "@repo/ui/web/menu";
@@ -38,6 +37,7 @@ import { AskLinkSymbol } from "./ask-link";
 import { LinkFilingPanel } from "./link-filing-panel";
 import { SourceOpened } from "./ask-sources";
 import { askSourceHref } from "./source-href";
+import { copyText } from "@repo/ui/web/copy";
 
 /** Two buttons and the dots on one line; narrower, the second is in the dots. */
 const TWO_BUTTONS_WIDTH = 392;

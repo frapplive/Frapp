@@ -158,6 +158,7 @@ import { Screen } from "@/frapp/ui/screen";
 import { Sheet, SheetList } from "@repo/ui/phone/sheet";
 import { dismissToast, Toaster } from "@repo/ui/phone/toast";
 import { color } from "@repo/theme/phone";
+import { AnswerPills } from "@repo/ui/phone/answer-pills";
 import { pressByLabel } from "@/test/press-by-label";
 import { screenText } from "@/test/screen-text";
 import { BidVoteNamesSheet } from "./bid-vote-names-sheet";
@@ -243,14 +244,17 @@ const heldBecause = async (label: string | RegExp, why: string) => {
 /** The answers on screen, in order, with what is picked and recorded. */
 const pills = () =>
   tree!.root
-    .findAll(
-      (node) =>
-        node.props.accessibilityRole === "radio" &&
-        typeof node.props.onPress === "function",
+    .findAllByType(AnswerPills)
+    .flatMap((pills) =>
+      pills.findAll(
+        (node) =>
+          node.props.accessibilityRole === "button" &&
+          typeof node.props.onPress === "function",
+      ),
     )
     .map((node) => ({
       label: node.props.accessibilityLabel as string,
-      picked: node.props.accessibilityState?.checked as boolean,
+      picked: node.props.accessibilityState?.selected as boolean,
       node,
     }));
 

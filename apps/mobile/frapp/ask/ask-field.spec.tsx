@@ -64,7 +64,7 @@ const drawnIds = () =>
     .findAll(
       (node) =>
         typeof node.type === "string" &&
-        ["ask-mic", "send-button", "ask-stop"].includes(
+        ["ask-mic", "send-button.frame", "ask-stop"].includes(
           String(node.props.testID),
         ),
     )
@@ -107,10 +107,10 @@ describe("Ask's field on the phone", () => {
 
   it("offers the mic while nothing is written, and always Send", () => {
     draw("");
-    expect(drawnIds()).toEqual(["ask-mic", "send-button"]);
+    expect(drawnIds()).toEqual(["ask-mic", "send-button.frame"]);
     act(() => tree!.unmount());
     draw("When is formal?");
-    expect(drawnIds()).toEqual(["send-button"]);
+    expect(drawnIds()).toEqual(["send-button.frame"]);
   });
 
   it("offers Stop in Send's place while a question is answered, with the mic still there", () => {
@@ -164,7 +164,9 @@ describe("Ask's field with photos on the phone", () => {
       unmet: ASK_ATTACH_COPY.photoUploading,
     });
     expect(
-      tree!.root.findAllByProps({ testID: "composer-upload-going" }),
+      tree!.root.findAll(
+        (node) => node.props.accessibilityState?.busy === true,
+      ),
     ).not.toHaveLength(0);
     expect(send().props.accessibilityState).toMatchObject({ disabled: true });
   });

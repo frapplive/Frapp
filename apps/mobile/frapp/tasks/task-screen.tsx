@@ -9,13 +9,14 @@ import {
   View,
 } from "react-native";
 import {
+  type LiveTaskPhoto,
   taskProofRefusal,
   useApproveTaskExtension,
   useConfirmTask,
+  useMemberDisplayNames,
   useNow,
   useRequestTaskPhotoUploadUrl,
   useTaskPhotoUrl,
-  type LiveTaskPhoto,
 } from "@repo/hooks";
 import { failureLine } from "@repo/hooks/error-copy";
 import { beforeTheLine } from "@repo/hooks/task-row-menu";
@@ -74,7 +75,6 @@ import { Popover, openBeside, type Box } from "@repo/ui/phone/popover";
 import { Button } from "@repo/ui/phone/button";
 import { Face } from "@repo/ui/phone/face";
 import { TextArea, TextField } from "@repo/ui/phone/field";
-import { RecordBars } from "../ui/record-bars";
 import { HeaderMenu } from "../ui/header-menu";
 import type { MenuEntry } from "@repo/ui/phone/menu";
 import { useAskAboutRow } from "../ask/ask-from";
@@ -87,7 +87,6 @@ import { EmptyLine } from "@repo/ui/phone/empty-line";
 import { ErrorCard } from "@repo/ui/phone/error-card";
 import { StatusSymbol } from "@repo/ui/phone/word-mark";
 import { Symbol, type SymbolName } from "@repo/ui/phone/symbol";
-import { BoxPress, TaskFace } from "../ui/task-card";
 import { actionFailure, useFailureToast } from "@repo/ui/phone/failure-toast";
 import { errorToast, toast, clearFailure } from "@repo/ui/phone/toast";
 import { TASK_NAME_AWAY, useTopName } from "@repo/ui/phone/way-back";
@@ -100,6 +99,9 @@ import {
 } from "./task-sheets";
 import { useTaskMenu } from "./task-menu";
 import { TaskPhotoViewer } from "./task-photo-viewer";
+import { BoxPress } from "@repo/ui/phone/box";
+import { memberFace } from "@repo/hooks/member-face";
+import { SkeletonRecord } from "@repo/ui/phone/skeleton";
 
 const PHOTOS_REFUSED = "task-screen: photos refused";
 
@@ -279,7 +281,7 @@ function TaskScreenBody({
 }) {
   switch (page.status) {
     case "loading":
-      return <RecordBars label={TASK_PAGE_WORDS.loading} />;
+      return <SkeletonRecord label={TASK_PAGE_WORDS.loading} />;
     case "gone":
       return <EmptyLine line={TASK_PAGE_WORDS.gone} />;
     case "error":
@@ -362,6 +364,7 @@ function TaskOnTop({
   more: readonly MenuEntry[];
   tick: PaperBox | null;
 }) {
+  const names = useMemberDisplayNames();
   const { task } = page;
   const box = openedTaskBox(page);
   useTopName(task.title, TASK_NAME_AWAY);
@@ -373,7 +376,7 @@ function TaskOnTop({
           task.groupId || !task.assigneeId ? (
             <Symbol name="people" size="large" tint={paper.ink} />
           ) : (
-            <TaskFace userId={task.assigneeId} />
+            <Face size="medium" {...memberFace(names, task.assigneeId)} />
           )
         }
         over={tick ? <BoxPress over="corner" box={tick} /> : null}

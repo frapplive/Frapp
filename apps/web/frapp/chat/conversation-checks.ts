@@ -15,7 +15,7 @@ const ROW_INDEX = "data-row-index";
 
 /** Where a row names an author: over the message, and over the reply that quotes it. */
 const AUTHOR = '[data-slot="author-name"]';
-const QUOTED = '[data-slot="quote-name"]';
+const QUOTED = ".ui-reply-quote-name";
 
 /**
  * What an open conversation checks about itself (`@repo/hooks/chat-checks`),

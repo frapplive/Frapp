@@ -113,38 +113,4 @@ export default [
       "@next/next/no-html-link-for-pages": "off",
     },
   },
-  // New-tree files that predate one of #6685's rules, held back because an
-  // open PR was rewriting them; #6911 moves each onto its token and removes
-  // it here. Every other rule still applies. This list only shrinks.
-  ...Object.entries(
-    groupByFile({
-      // #6911 (after #6901): the date field's day cell.
-      sizeStep: ["frapp/ui/date-field.tsx"],
-    }),
-  ).map(([file, except]) => ({
-    files: [file],
-    rules: {
-      "no-restricted-syntax": [
-        "error",
-        ...webUiSyntaxExcept(["moreMenu"]),
-        ...newTreeWebSyntaxExcept(except),
-      ],
-    },
-  })),
 ];
-
-/**
- * `{ rule: [files] }` to `{ file: [rules] }`, so a file grandfathered from two
- * rules gets one config object (a second would replace the first's options).
- *
- * @param {Record<string, string[]>} byRule
- * @returns {Record<string, string[]>}
- */
-function groupByFile(byRule) {
-  /** @type {Record<string, string[]>} */
-  const byFile = {};
-  for (const [rule, files] of Object.entries(byRule)) {
-    for (const file of files) (byFile[file] ??= []).push(rule);
-  }
-  return byFile;
-}

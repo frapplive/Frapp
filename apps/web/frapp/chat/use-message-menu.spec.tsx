@@ -35,7 +35,7 @@ vi.mock("./close-poll-dialog", () => ({
 vi.mock("./chapter-modules", () => ({
   useChapterModules: () => ({ pollsGate: "on" }),
 }));
-vi.mock("../ui/copy", () => ({ copyText: seen.copied }));
+vi.mock("@repo/ui/web/copy", () => ({ copyText: seen.copied }));
 vi.mock("@repo/chat-core/message-menu", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/chat-core/message-menu")>()),
   closableCardKind: () => "signup",

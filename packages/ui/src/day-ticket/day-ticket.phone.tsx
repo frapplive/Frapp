@@ -1,10 +1,16 @@
-import { Text, View } from "react-native";
+import { size, space } from "@repo/theme/phone";
+import { moreLabel } from "@repo/validation";
+import { type ReactNode, useRef } from "react";
+import { StyleSheet, Text, View } from "react-native";
+import { CardPress } from "../card-press/card-press.phone";
+import { emojiText } from "../emoji/emoji.phone";
 import { Glyph } from "../glyph/glyph.phone";
 import { Labels } from "../label/label.phone";
 import { phoneLook } from "../look/phone";
 import { asDrawn } from "../look/slot";
+import { type MenuEntry, MoreMenu, useThingMenu } from "../menu/menu.phone";
 import { Now } from "../now/now.phone";
-import { Take } from "../take/take.phone";
+import { type CardTake, Take, TakePress } from "../take/take.phone";
 import { Tear } from "../tear/tear.phone";
 import { dayTicketLook } from "./day-ticket.look";
 import {
@@ -130,3 +136,86 @@ function Day({ month, date }: StubDay) {
     </>
   );
 }
+
+/**
+ * A meeting's ticket under a finger: a press opens it, a hold is its menu, and its button is a press of its own beside the
+ * ticket's. One of a few to pick from (`picked`) is a radio, ringed while it
+ * is the one.
+ */
+export function PressedMeeting({
+  track,
+  title,
+  named,
+  label,
+  take,
+  menu,
+  picked,
+  onOpen,
+  ...drawn
+}: {
+  track: string;
+  title: string;
+  /** What its ⋯ is said to be for: a name alone is every week's meeting. */
+  named: string;
+  /** All it says, in one line. */
+  label: string;
+  take?: CardTake | null;
+  /** Its hold's rows, and its ⋯. */
+  menu?: readonly MenuEntry[];
+  picked?: boolean;
+  /** Left out where there is nothing to open: it is only read. */
+  onOpen?: () => void;
+} & Pick<DayTicketProps, "day" | "line" | "points" | "color" | "quiet">) {
+  const box = useRef<View>(null);
+  const thing = useThingMenu(menu, { label: named, box });
+  return (
+    <View ref={box} collapsable={false}>
+      <CardPress
+        track={track}
+        label={label}
+        ring={picked ? "picked" : undefined}
+        held={thing.isOpen}
+        accessibilityRole={
+          picked !== undefined ? "radio" : onOpen ? "button" : undefined
+        }
+        accessibilityState={
+          picked !== undefined ? { checked: picked } : undefined
+        }
+        {...thing.actions}
+        disabled={!onOpen}
+        onPress={onOpen}
+        onLongPress={thing.onLongPress}
+      >
+        <DayTicket
+          {...drawn}
+          title={emojiText(title, "title")}
+          take={take?.word}
+          held={take ? take.unmet !== null || take.pending : undefined}
+          picked={picked}
+          corner={thing.has ? "menu" : undefined}
+        />
+      </CardPress>
+      {take ? <TakePress take={take} onHold={thing.onLongPress} /> : null}
+      {menu && thing.has ? (
+        <View style={styles.more} pointerEvents="box-none">
+          <MoreMenu
+            track={`${track}: more`}
+            label={moreLabel(named)}
+            entries={menu}
+          />
+        </View>
+      ) : null}
+      {thing.node}
+    </View>
+  );
+}
+
+/** Tickets, one under another. */
+export function MeetingStack({ children }: { children: ReactNode }) {
+  return <View style={styles.stack}>{children}</View>;
+}
+
+const styles = StyleSheet.create({
+  more: { position: "absolute", top: 0, right: space[0.5] },
+  stack: { gap: space[2.5], paddingHorizontal: size.screenInset },
+});

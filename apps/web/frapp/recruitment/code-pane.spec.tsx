@@ -37,7 +37,7 @@ vi.mock("@repo/hooks/use-interest-form", async (importOriginal) => ({
 vi.mock("../ui/open-in-tab", () => ({ openInTab: state.opened }));
 vi.mock("@repo/ui/web/toast", () => ({ errorToast: state.toast }));
 vi.mock("./code-picture", () => ({ saveCodePicture: state.saved }));
-vi.mock("../ui/copy", async () => {
+vi.mock("@repo/ui/web/copy", async () => {
   const { useCopyState } = await import("@repo/hooks/use-copy-state");
   return {
     useCopying: () =>

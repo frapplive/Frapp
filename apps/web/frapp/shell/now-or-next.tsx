@@ -11,10 +11,7 @@ import {
   eventWebHref,
 } from "@repo/validation";
 import { Ticket } from "@repo/ui/web/ticket";
-import { cn } from "../ui/cn";
-import { FOCUS_CLASS } from "@repo/ui/web/focus";
-import { PAPER_CLASS } from "../ui/paper";
-import { pressAttributes } from "@repo/ui/web/press-name";
+import { CardPress } from "@repo/ui/web/card-press";
 import { HomePlace } from "./home-place";
 import { warmsAddress } from "./warms-address";
 
@@ -38,17 +35,16 @@ export function NowOrNext() {
               ? councilVisitWebHref(row.eventId)
               : eventWebHref(row.eventId);
             return (
-              <button
+              <CardPress
                 key={row.eventId}
-                type="button"
-                {...pressAttributes(on ? "Now event" : "Up next event")}
+                track={on ? "Now event" : "Up next event"}
                 {...warmsAddress(href)}
-                aria-label={homeEventLabel(row)}
+                label={homeEventLabel(row)}
+                corners="control"
                 onClick={() => router.push(href)}
-                className={cn(PAPER_CLASS, "fr:rounded-control", FOCUS_CLASS)}
               >
                 <Ticket {...homeEventTicket(row)} small />
-              </button>
+              </CardPress>
             );
           })}
         </section>

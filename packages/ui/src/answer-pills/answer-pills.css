@@ -1,0 +1,29 @@
+/* GENERATED from answer-pills.look.ts. Don't edit: npm run looks:write -w packages/ui */
+@layer components {
+  .ui-answer-pills-pills {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-answer-pills-pills {
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: var(--fr-spacing-2);
+  }
+  .ui-answer-pills-pills:where(.ui-answer-pills-pills--size-row) {
+    gap: var(--fr-spacing-1_5);
+  }
+  .ui-answer-pills-pills:where(.ui-answer-pills-pills--size-stage) {
+    gap: var(--fr-spacing-2_5);
+  }
+  .ui-answer-pills-one {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-answer-pills-one:where(.ui-answer-pills-one--size-stage) {
+    flex: 1 1 0%;
+  }
+}

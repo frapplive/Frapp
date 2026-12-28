@@ -5,13 +5,13 @@ import { isPlayableVideo, isViewableImage } from "@repo/chat-core/attachments";
 import type { ChatMessage } from "@repo/chat-core/types";
 import { formatBytes, formatTimer } from "@repo/formatting";
 import { useMessageAttachments, type MessageAttachment } from "@repo/hooks";
-import { size } from "@repo/theme/tokens";
-import { MESSAGE_WORDS } from "@repo/validation";
-import { cn } from "../ui/cn";
-import { FOCUS_CLASS } from "@repo/ui/web/focus";
-import { PlayMark } from "../ui/play-mark";
-import { VideoLength } from "../ui/video-length";
-import { Symbol } from "@repo/ui/web/symbol";
+import {
+  FilesFailed,
+  MessageFile,
+  MessageFiles,
+  MessagePhoto,
+  MessagePhotos,
+} from "@repo/ui/web/message-files";
 import {
   FILE_ROW_ATTRIBUTE,
   PHOTO_TILE_ATTRIBUTE,
@@ -32,14 +32,17 @@ import {
 const isMedia = (file: MessageAttachment) =>
   isViewableImage(file.content_type) || isPlayableVideo(file.content_type);
 
-export function MessageFiles({
+export function MessageAttachments({
   message,
+  own = false,
   confirmed,
   sender,
   onReply,
   onGoTo,
 }: {
   message: ChatMessage;
+  /** The viewer's own bubble: on the right. */
+  own?: boolean;
   /** The outbox has no id for a message it hasn't sent yet. */
   confirmed: boolean;
   /** Who sent it, for the viewer's top bar. */
@@ -58,35 +61,30 @@ export function MessageFiles({
   const close = useCallback(() => setOpenId(null), []);
   if (!confirmed || query.isPending) {
     return (
-      <div className="fr:mt-1.5 fr:flex fr:gap-1.5">
-        {Array.from(
-          { length: Math.min(message.attachment_count, 3) },
-          (_, index) => (
-            <span
-              key={index}
-              className="fr:size-photo fr:rounded-tile fr:bg-fill-active"
-            />
-          ),
-        )}
-      </div>
+      <MessageFiles>
+        <MessagePhotos own={own}>
+          {Array.from(
+            { length: Math.min(message.attachment_count, 3) },
+            (_, index) => (
+              <MessagePhoto key={index} />
+            ),
+          )}
+        </MessagePhotos>
+      </MessageFiles>
     );
   }
   // A background refetch that fails keeps what it had (and the viewer open);
   // only a first read that fails says so.
   if (!query.data) {
-    return (
-      <p className="fr:m-0 fr:mt-1 fr:text-meta fr:text-bad">
-        {MESSAGE_WORDS.filesFailed(message.attachment_count)}
-      </p>
-    );
+    return <FilesFailed own={own} count={message.attachment_count} />;
   }
   const media = query.data.filter(isMedia);
   const files = query.data.filter((file) => !isMedia(file));
   const refetch = query.refetch;
   return (
-    <div className="fr:mt-1.5 fr:flex fr:flex-col fr:gap-1.5">
+    <MessageFiles>
       {media.length > 0 ? (
-        <div className="fr:flex fr:flex-wrap fr:gap-1.5">
+        <MessagePhotos own={own}>
           {media.map((photo) => (
             <Photo
               key={photo.id}
@@ -111,37 +109,19 @@ export function MessageFiles({
             onReply={onReply}
             onGoTo={onGoTo}
           />
-        </div>
+        </MessagePhotos>
       ) : null}
       {files.map((file) => (
-        <a
+        <MessageFile
           key={file.id}
-          {...{ [FILE_ROW_ATTRIBUTE]: file.id }}
+          marks={{ [FILE_ROW_ATTRIBUTE]: file.id }}
+          own={own}
           href={file.download_url}
-          target="_blank"
-          rel="noreferrer"
-          download={file.filename}
-          className={cn(
-            "fr:flex fr:h-row-compact fr:max-w-pane-narrow fr:items-center fr:gap-3 fr:rounded-control fr:border fr:border-line fr:bg-fill-hover fr:px-3 fr:text-label fr:text-text fr:no-underline fr:hover:bg-fill-active",
-            FOCUS_CLASS,
-          )}
-        >
-          <Symbol
-            name="attachment"
-            size="small"
-            className="fr:text-text-muted"
-          />
-          <span className="fr:min-w-0 fr:flex-1 fr:truncate">
-            {file.filename}
-          </span>
-          {file.byte_size ? (
-            <span className="fr:shrink-0 fr:text-small fr:text-text-faint">
-              {formatBytes(file.byte_size)}
-            </span>
-          ) : null}
-        </a>
+          name={file.filename}
+          size={file.byte_size ? formatBytes(file.byte_size) : null}
+        />
       ))}
-    </div>
+    </MessageFiles>
   );
 }
 
@@ -159,32 +139,19 @@ function Photo({
   const src = video
     ? photo.preview_url
     : photo.preview_url || photo.download_url;
-  const length =
-    video && photo.duration_seconds != null
-      ? formatTimer(photo.duration_seconds)
-      : null;
-  // A lone photo keeps its shape inside the lone photo's box; one of several
-  // is a square, as the board draws them.
-  const box =
-    alone && photo.width && photo.height
-      ? fit(photo.width, photo.height, size.photoAlone)
-      : null;
+  const { width, height } = photo;
   return (
-    <button
-      type="button"
-      onClick={onOpen}
-      {...{ [PHOTO_TILE_ATTRIBUTE]: photo.id }}
-      aria-label={
-        video
-          ? MESSAGE_WORDS.playVideo(photo.filename, length)
-          : MESSAGE_WORDS.openPhoto(photo.filename)
+    <MessagePhoto
+      marks={{ [PHOTO_TILE_ATTRIBUTE]: photo.id }}
+      name={photo.filename}
+      whole={alone && width && height ? { width, height } : null}
+      video={video}
+      length={
+        video && photo.duration_seconds != null
+          ? formatTimer(photo.duration_seconds)
+          : null
       }
-      className={cn(
-        "fr:relative fr:block fr:cursor-pointer fr:overflow-hidden fr:p-0 fr:rounded-tile fr:border fr:border-line fr:bg-fill-active",
-        box ? null : "fr:size-photo",
-        FOCUS_CLASS,
-      )}
-      style={box ?? undefined}
+      onOpen={onOpen}
     >
       {src ? (
         // eslint-disable-next-line @next/next/no-img-element -- a signed storage URL that expires within the hour; Next's optimiser would cache it past that.
@@ -195,17 +162,6 @@ function Photo({
           className="fr:block fr:size-full fr:object-cover"
         />
       ) : null}
-      {video ? <PlayMark /> : null}
-      <VideoLength length={length} />
-    </button>
+    </MessagePhoto>
   );
-}
-
-/** The box a photo of this shape takes inside a square of `edge`. */
-function fit(width: number, height: number, edge: number) {
-  const scale = Math.min(1, edge / Math.max(width, height));
-  return {
-    width: Math.round(width * scale),
-    height: Math.round(height * scale),
-  };
 }

@@ -99,7 +99,7 @@ vi.mock("@repo/ui/phone/toast", async () => ({
   errorToast: (message: { line: string }) => state.toasts.push(message.line),
   toast: (message: { line: string }) => state.toasts.push(message.line),
 }));
-vi.mock("@/frapp/ui/copy", async () => {
+vi.mock("@repo/ui/phone/copy", async () => {
   const { useCopyState } = await import("@repo/hooks/use-copy-state");
   return {
     useCopying: () =>

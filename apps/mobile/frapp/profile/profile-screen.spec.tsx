@@ -169,6 +169,7 @@ import { dropAllKeptDrafts } from "@repo/hooks/kept-drafts";
 import { OWN_PROFILE_WORDS } from "@repo/hooks/own-profile";
 import { nameCardColour } from "@repo/hooks/name-card";
 import { person } from "@repo/theme/paper";
+import { size } from "@repo/theme/phone";
 import { birthdayDraftProblem } from "@repo/validation";
 import { EditProfileScreen } from "@/frapp/profile/edit-profile-screen";
 import { ProfileScreen } from "@/frapp/profile/profile-screen";
@@ -537,6 +538,10 @@ describe("your Profile tab", () => {
 
   it("the status under your name opens the four choices and sets one", async () => {
     await draw(<ProfileScreen />);
+    const { top, bottom } = pressables().find(
+      ({ props }) => props.accessibilityLabel === "Status, Online",
+    )!.props.hitSlop;
+    expect(size.chip + top + bottom).toBeGreaterThanOrEqual(size.touch);
     await press("Status, Online");
     expect(text()).toContain("Do Not Disturb");
     await press("Idle");

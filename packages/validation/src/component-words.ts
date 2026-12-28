@@ -116,8 +116,6 @@ export const CONTROL_WORDS = {
  */
 export const SORTABLE_WORDS = {
   reorder: (label: string) => `Reorder ${label}`,
-  /** Said on the grip under the pointer: how else to move it. */
-  hint: "Drag to reorder, or use the arrow keys",
   moveUp: "Move up",
   moveDown: "Move down",
   /** Where a moved row landed: "Spring housing forms, 2 of 4". */

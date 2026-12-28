@@ -31,7 +31,7 @@ import { PaneHeader } from "../ui/pane-header";
 import { ErrorCard } from "@repo/ui/web/error-card";
 import { Skeleton, SkeletonRow } from "@repo/ui/web/skeleton";
 import { Symbol } from "@repo/ui/web/symbol";
-import { MessageFiles } from "./message-files";
+import { MessageAttachments } from "./message-files";
 import { Words } from "./row-words";
 
 /**
@@ -266,7 +266,7 @@ function PinnedMessage({
         <Words message={message} chips={chips} />
       </div>
       {message.attachment_count > 0 ? (
-        <MessageFiles
+        <MessageAttachments
           message={message}
           confirmed
           sender={sender}

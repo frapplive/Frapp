@@ -1,6 +1,6 @@
 import { RESOURCES_WORDS } from "@repo/hooks";
 import { webAppOrigin } from "@/lib/onboarding/chapter-wizard/invite-link";
-import { copyText } from "../ui/copy";
+import { copyText } from "@repo/ui/phone/copy";
 
 /** Copies a web address as it is: an event's web link. */
 export function copyAddress(address: string) {

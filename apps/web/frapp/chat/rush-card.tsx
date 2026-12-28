@@ -15,11 +15,16 @@ import {
   MORE_CARD_WORDS,
   WEB_ADDRESS_PARAMS,
 } from "@repo/validation";
-import { ChatCard } from "@repo/ui/web/chat-card";
+import {
+  CardLine,
+  CardTitle,
+  CardType,
+  ChatCard,
+} from "@repo/ui/web/chat-card";
 import { PLACE_PATHS } from "../shell/pages";
 import { EmojiText } from "@repo/ui/web/emoji";
-import { CardLine, CardLink, CardTitle, CardType } from "../ui/message-card";
 import { useChapterModules } from "./chapter-modules";
+import { WordLink } from "@repo/ui/web/link-button";
 
 /**
  * A recruitment candidate posted in a conversation (#7590): the chapter's
@@ -51,15 +56,14 @@ export function RushCard({ payload }: { payload: RushPayload }) {
       </CardType>
       <CardTitle text={live?.display_name ?? payload.display_name} />
       <div className="fr:flex fr:items-center fr:gap-3">
-        <CardLine className="fr:min-w-0 fr:flex-1">
+        <CardLine place="fills">
           <EmojiText text={MORE_CARD_WORDS.addedBy(payload.added_by_name)} />
         </CardLine>
         {live && !recruitmentOff ? (
-          <CardLink
+          <WordLink
+            label={MORE_CARD_WORDS.openProspect}
             href={`${PLACE_PATHS.recruitment}?${WEB_ADDRESS_PARAMS.rush.prospect}=${encodeURIComponent(live.id)}`}
-          >
-            {MORE_CARD_WORDS.openProspect}
-          </CardLink>
+          />
         ) : null}
       </div>
     </ChatCard>

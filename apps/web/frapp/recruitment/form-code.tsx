@@ -15,13 +15,13 @@ import { CodeCard } from "@repo/ui/web/code-card";
 import { CodeStage } from "@repo/ui/web/code-stage";
 import { ChapterMark } from "../shell/chapter-mark";
 import { Button } from "@repo/ui/web/button";
-import { CopyButton } from "../ui/copy-button";
 import { IconButton } from "@repo/ui/web/icon-button";
 import { openInTab } from "../ui/open-in-tab";
 import { useScreenAwake } from "../ui/screen-awake";
 import { errorToast } from "@repo/ui/web/toast";
 import { Viewer, ViewerClose } from "../ui/viewer";
 import { saveCodePicture } from "./code-picture";
+import { CopyButton } from "@repo/ui/web/copy-button";
 
 /** Where the public form lives: this app's own origin. */
 const origin = () =>

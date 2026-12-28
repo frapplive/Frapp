@@ -20,11 +20,11 @@ import { Group } from "@repo/ui/phone/group";
 import { Row, RowArrow } from "@repo/ui/phone/row";
 import { SectionHeader } from "@repo/ui/phone/section-header";
 import { Sheet } from "@repo/ui/phone/sheet";
-import { useCopying } from "../ui/copy";
-import { CopyWordsButton } from "../ui/copy-button";
 import { errorToast, toast } from "@repo/ui/phone/toast";
 import { ToField } from "@repo/ui/phone/to-field";
 import { RoleTicks } from "./role-ticks";
+import { useCopying } from "@repo/ui/phone/copy";
+import { CopyWordsButton } from "@repo/ui/phone/copy-button";
 
 /**
  * Inviting, on the phone (#8315; web's `frapp/directory/invite-dialog.tsx`

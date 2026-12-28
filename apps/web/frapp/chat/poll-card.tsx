@@ -14,13 +14,17 @@ import {
 import type { ChatMessage } from "@repo/chat-core/types";
 import { useNow } from "@repo/hooks";
 import { CHAT_CARD_WORDS } from "@repo/validation";
-import { ChatCard } from "@repo/ui/web/chat-card";
+import {
+  CardLine,
+  CardTitle,
+  CardType,
+  ChatCard,
+} from "@repo/ui/web/chat-card";
 import { ChoiceMark } from "@repo/ui/web/choice-mark";
 import { cn } from "../ui/cn";
 import { EmojiText } from "@repo/ui/web/emoji";
 import { FOCUS_CLASS } from "@repo/ui/web/focus";
 import { LinkButton } from "@repo/ui/web/link-button";
-import { CardLine, CardTitle, CardType } from "../ui/message-card";
 import { ProgressBar } from "@repo/ui/web/progress";
 import { useChapterModules } from "./chapter-modules";
 import type { RowKit } from "./row-kit";
@@ -163,7 +167,7 @@ export function PollCard({
         {pollCardFacts(payload, tally, kit.readerIds?.length ?? null, now)}
       </CardLine>
       {reason ? (
-        <CardLine className="fr:mt-1">
+        <CardLine over="near">
           <span id={reasonId}>{reason}</span>
           {gate === "error" ? (
             <>

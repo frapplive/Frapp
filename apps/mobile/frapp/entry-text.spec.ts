@@ -213,9 +213,7 @@ describe("every field in the new tree", () => {
     expect([...files].sort()).toEqual([
       "calendar/form-rows.tsx",
       "recruitment/prospect-notes.tsx",
-      "ui/bullet-box.tsx",
       "ui/drop-words.tsx",
-      "ui/sortable.tsx",
     ]);
     for (const field of fields) {
       expect(field.styles.length, named(field)).toBeGreaterThan(0);

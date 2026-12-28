@@ -47,7 +47,7 @@ vi.mock("@repo/ui/web/window-form", async (importOriginal) => ({
 vi.mock("../shell/use-window-form", () => ({
   useWindowForm: () => state.form,
 }));
-vi.mock("../ui/copy", async (importOriginal) => ({
+vi.mock("@repo/ui/web/copy", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   copyText: state.copy,
 }));

@@ -42,7 +42,9 @@ vi.mock("@/lib/address/address", async (original) => ({
   ...(await original<typeof import("@/lib/address/address")>()),
   consumeAddressParam: state.consumed,
 }));
-vi.mock("../ui/scroll-within", () => ({ scrollWithin: state.scrollWithin }));
+vi.mock("@repo/ui/web/scroll-within", () => ({
+  scrollWithin: state.scrollWithin,
+}));
 vi.mock("./who-can", () => ({
   WhoCanGroup: () => <p>Who can</p>,
   PermissionView: () => null,

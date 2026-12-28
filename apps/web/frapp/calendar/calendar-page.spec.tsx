@@ -119,7 +119,7 @@ vi.mock("@repo/ui/web/toast", async (importOriginal) => ({
 vi.mock("../ui/element-width", () => ({
   useElementWidth: () => ({ ref: { current: null }, width: state.width }),
 }));
-vi.mock("../ui/scroll-within", () => ({
+vi.mock("@repo/ui/web/scroll-within", () => ({
   scrollWithin: (node: Element | null) =>
     state.scrolled.push(node ? node.id : null),
 }));

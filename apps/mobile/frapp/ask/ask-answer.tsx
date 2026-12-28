@@ -37,7 +37,6 @@ import { Question } from "@repo/ui/phone/turn";
 import { Button } from "@repo/ui/phone/button";
 import { IconButton } from "@repo/ui/phone/icon-button";
 import { Chip } from "@repo/ui/phone/chip";
-import { CopyButton } from "../ui/copy-button";
 import { useFailureToast } from "@repo/ui/phone/failure-toast";
 import { MoreMenu, type MenuEntry } from "@repo/ui/phone/menu";
 import { useUi } from "@repo/ui/phone/around";
@@ -56,6 +55,7 @@ import {
 import { AskAttachedChips, AskQuestionPhotos } from "./ask-attach";
 import { AskSteps } from "./ask-steps";
 import { ReportAnswerSheet } from "./report-answer-sheet";
+import { CopyButton } from "@repo/ui/phone/copy-button";
 
 /**
  * What the member asked, in its bubble on the right. A long paste folds behind

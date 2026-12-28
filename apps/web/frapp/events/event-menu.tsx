@@ -22,10 +22,10 @@ import { useCalendarMoves } from "../calendar/calendar-moves";
 import { SeriesQuestion } from "../calendar/series-question";
 import { ConfirmDialog } from "../tasks/task-dialogs";
 import { duplicateEventPath } from "../tasks/task-paths";
-import { copyText } from "../ui/copy";
 import type { MenuEntry } from "@repo/ui/web/menu";
 import type { SymbolName } from "@repo/ui/web/symbol";
 import { tellAs } from "@repo/ui/web/toast";
+import { copyText } from "@repo/ui/web/copy";
 
 export type { EventMenuEvent } from "@repo/hooks/event-menu-model";
 

@@ -43,8 +43,13 @@ import { FOCUS_CLASS } from "@repo/ui/web/focus";
 import { MoreMenu, type MenuEntry } from "@repo/ui/web/menu";
 import { Group } from "@repo/ui/web/group";
 import { SectionHeader } from "@repo/ui/web/section-header";
-import { AddLine } from "../ui/sortable";
-import { useSortableList } from "../ui/sortable-list";
+import { AddLine } from "@repo/ui/web/add-line";
+import {
+  GRIP_CLASS,
+  HELD_ROW_CLASS,
+  SLIDING_ROW_CLASS,
+  useDragList,
+} from "@repo/ui/web/drag-list";
 import { Symbol } from "@repo/ui/web/symbol";
 import { errorToast, toast } from "@repo/ui/web/toast";
 import { MemberRow } from "./member-rows";
@@ -85,7 +90,7 @@ type Item =
  * "Add" ends the list. Settings › Pledge class keeps only the @mention
  * switches and points here.
  *
- * Every row is one list for the drag (`useSortableList`), headings
+ * Every row is one list for the drag (`useDragList`), headings
  * included, so a row dropped just under a heading lands first in that
  * class. Empty classes are drawn while the grips are, so a member can be
  * dropped into one.
@@ -199,7 +204,7 @@ export function OrderView({
     refocus(`class:${section.key}`);
   }
 
-  const sortable = useSortableList({
+  const sortable = useDragList({
     count: items.length,
     disabled: !draggable || dir.order.saving || classOrder.saving,
     onMove: (from, to) => {
@@ -259,8 +264,8 @@ export function OrderView({
               className={cn(
                 "fr:flex fr:items-center fr:gap-1",
                 headDragging
-                  ? "fr:rounded-chip fr:bg-held fr:shadow-float"
-                  : "fr:transition-transform fr:duration-micro fr:motion-reduce:transition-none",
+                  ? cn(HELD_ROW_CLASS, "fr:rounded-chip")
+                  : SLIDING_ROW_CLASS,
               )}
             >
               {headGrip ? (
@@ -271,7 +276,7 @@ export function OrderView({
                   onKeyDown={(event) =>
                     headKeys(event, section, headGrip.onKeyDown)
                   }
-                  className={GRIP_CLASS}
+                  className={ORDER_GRIP_CLASS}
                 >
                   <Symbol name="grip" size="small" />
                 </button>
@@ -321,9 +326,7 @@ export function OrderView({
                       style={sortable.rowStyle(at)}
                       className={cn(
                         "fr:border-t fr:border-line fr:first:border-t-0",
-                        dragging
-                          ? "fr:bg-held fr:shadow-float"
-                          : "fr:transition-transform fr:duration-micro fr:motion-reduce:transition-none",
+                        dragging ? HELD_ROW_CLASS : SLIDING_ROW_CLASS,
                       )}
                     >
                       <MemberRow
@@ -339,7 +342,7 @@ export function OrderView({
                               {...handle}
                               data-order-grip={row.member.user_id}
                               className={cn(
-                                GRIP_CLASS,
+                                ORDER_GRIP_CLASS,
                                 "fr:relative fr:z-sticky",
                               )}
                             >
@@ -374,8 +377,9 @@ export function OrderView({
 const ORDER_GROUP_CLASS =
   "fr:rounded-group fr:border fr:border-line fr:bg-raised";
 
-const GRIP_CLASS = cn(
-  "fr:grid fr:h-control fr:w-6 fr:shrink-0 fr:cursor-grab fr:touch-none fr:place-items-center fr:rounded-chip fr:border-0 fr:bg-transparent fr:p-0 fr:text-text-faint fr:hover:text-text-muted fr:active:cursor-grabbing fr:disabled:cursor-default",
+const ORDER_GRIP_CLASS = cn(
+  GRIP_CLASS,
+  "fr:h-control fr:shrink-0 fr:text-text-faint",
   FOCUS_CLASS,
 );
 

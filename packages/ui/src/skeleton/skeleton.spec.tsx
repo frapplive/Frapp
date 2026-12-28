@@ -133,3 +133,19 @@ it("says once what is loading, and holds the page's content", () => {
   });
   expect(phone!.props.accessibilityLabel).toBe(props.label);
 });
+
+describe("shapes made of these", () => {
+  it.each([
+    ["SkeletonNameCard", {}],
+    ["SkeletonRecord", { label: "Loading the event" }],
+  ] as const)("%s has the same parts on both", (shape, props) => {
+    const parts = partsOnWeb(
+      skeletonLook,
+      draw(onWeb[shape] as Drawing, props),
+    );
+    expect(parts.length).toBeGreaterThan(6);
+    expect(
+      partsOnPhone(skeletonLook, draw(onPhone[shape] as Drawing, props)),
+    ).toEqual(parts);
+  });
+});

@@ -2,8 +2,11 @@
 
 import type { WaitingOnYou } from "@repo/hooks/calendar-task-view";
 import { useTaskRowMenu } from "../tasks/task-menu";
-import { PressedTask, TaskFace } from "../ui/task-card";
 import { useTaskPanel, useTaskPanelHref } from "./calendar-panel";
+import { PressedTask } from "@repo/ui/web/task-card";
+import { memberFace } from "@repo/hooks/member-face";
+import { useMemberDisplayNames } from "@repo/hooks";
+import { Face } from "@repo/ui/web/face";
 
 /**
  * One thing waiting on an officer, on Calendar and its Tasks page: whose it is
@@ -15,13 +18,16 @@ export function WaitingCard({
 }: {
   waiting: WaitingOnYou;
 }) {
+  const names = useMemberDisplayNames();
   return (
     <PressedTask
       track="Waiting on you"
       title={title}
       line={line}
       icon={"task"}
-      lead={from ? <TaskFace userId={from} /> : undefined}
+      lead={
+        from ? <Face size="medium" {...memberFace(names, from)} /> : undefined
+      }
       href={useTaskPanelHref()(taskId)}
       current={taskId === useTaskPanel()}
       {...useTaskRowMenu({ taskId, title })}

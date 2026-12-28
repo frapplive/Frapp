@@ -45,14 +45,14 @@ import { RadioGroup, RadioRow } from "@repo/ui/phone/radio";
 import { Screen } from "../ui/screen";
 import { SectionHeader } from "@repo/ui/phone/section-header";
 import { LinkButton } from "@repo/ui/phone/link-button";
-import { Choice } from "../ui/segments";
+import { Choice } from "@repo/ui/phone/segments";
 import { EmptyLine } from "@repo/ui/phone/empty-line";
 import { ErrorCard } from "@repo/ui/phone/error-card";
 import { Skeleton, SkeletonLine } from "@repo/ui/phone/skeleton";
 import { Symbol } from "@repo/ui/phone/symbol";
 import { errorToast, toast } from "@repo/ui/phone/toast";
 import { useUnsavedGuard } from "@repo/ui/phone/unsaved-guard";
-import { ViewWord } from "../ui/view-word";
+import { ViewWord } from "@repo/ui/phone/view-word";
 import { rememberedFormRow } from "./form-rows";
 
 /**

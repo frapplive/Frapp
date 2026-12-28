@@ -25,8 +25,6 @@ import { EMPTY_PLACES } from "@repo/validation";
 import { space } from "@repo/theme/phone";
 import { asRoute } from "@/lib/href";
 import { backworkPath } from "../shell/places";
-import { ClassStrip, PressedClassCard } from "../ui/class-card";
-import { MeetingStack } from "../ui/day-ticket";
 import { Group } from "@repo/ui/phone/group";
 import { LinkButton } from "@repo/ui/phone/link-button";
 import { EmptyLine } from "@repo/ui/phone/empty-line";
@@ -44,6 +42,8 @@ import {
 import { ResourcesBars } from "./resources-bars";
 import { ResourcesEmpty } from "./resources-empty";
 import { Section } from "./section";
+import { MeetingStack } from "@repo/ui/phone/day-ticket";
+import { ClassStrip, PressedClassCard } from "@repo/ui/phone/class-card";
 
 /**
  * Resources' own page on the phone, web's `resources/resources-top.tsx` in

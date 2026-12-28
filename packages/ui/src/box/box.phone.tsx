@@ -1,6 +1,9 @@
-import { View } from "react-native";
+import type { PaperBox } from "@repo/hooks/paper-box";
+import { size } from "@repo/theme/phone";
+import { Pressable, type PressableProps, StyleSheet, View } from "react-native";
 import Svg, { Path } from "react-native-svg";
 import { phoneLook } from "../look/phone";
+import { pressState, pressTag } from "../press-name/press-name.phone";
 import { boxLook } from "./box.look";
 import { DRAWN, type BoxProps } from "./box.model";
 
@@ -33,3 +36,43 @@ export function TickBox({ state, size, on }: BoxProps) {
     </View>
   );
 }
+
+/**
+ * The press over a card's box: all of its cream end, or the corner of an
+ * opened one's; or the whole of a step.
+ */
+export function BoxPress({
+  box,
+  over = "side",
+  onHold,
+}: {
+  box: PaperBox;
+  onHold?: PressableProps["onLongPress"];
+  over?: "side" | "corner" | "row";
+}) {
+  return (
+    <Pressable
+      {...pressTag(box.track, pressState(!!box.held, false))}
+      accessibilityRole="checkbox"
+      accessibilityLabel={box.label}
+      accessibilityState={{ checked: box.done, disabled: box.held }}
+      disabled={box.held}
+      onPress={box.onPress}
+      onLongPress={onHold}
+      style={[styles.box, REACH[over]]}
+    />
+  );
+}
+
+const styles = StyleSheet.create({
+  box: { position: "absolute", top: 0, left: 0 },
+  boxSide: { width: size.taskStub, bottom: 0 },
+  boxCorner: { width: size.taskStub, height: size.taskStub },
+  boxRow: { right: 0, bottom: 0 },
+});
+
+const REACH = {
+  side: styles.boxSide,
+  corner: styles.boxCorner,
+  row: styles.boxRow,
+} as const;

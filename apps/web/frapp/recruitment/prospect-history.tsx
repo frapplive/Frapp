@@ -9,10 +9,7 @@ import type {
 } from "@repo/hooks/rush-prospect";
 import { useRushNewest } from "@repo/hooks/rush-prospect-pane";
 import { History } from "@repo/ui/web/history";
-import { cn } from "../ui/cn";
-import { FOCUS_CLASS } from "@repo/ui/web/focus";
-import { PAPER_CLASS } from "../ui/paper";
-import { pressAttributes } from "@repo/ui/web/press-name";
+import { CardPress } from "@repo/ui/web/card-press";
 import { LinkButton } from "@repo/ui/web/link-button";
 import { Symbol, type SymbolName } from "@repo/ui/web/symbol";
 import { BidVoteNamesPopover } from "./bid-vote-names";
@@ -92,20 +89,16 @@ export function ProspectHistory({
                   <BidVoteNamesPopover
                     nameId={vote.nameId}
                     trigger={
-                      <button
-                        type="button"
-                        {...pressAttributes("Bid vote: who voted")}
-                        className={cn(
-                          PAPER_CLASS,
-                          "fr:rounded-tile fr:hover:bg-fill-hover",
-                          FOCUS_CLASS,
-                        )}
+                      <CardPress
+                        track="Bid vote: who voted"
+                        corners="tile"
+                        lights
                       >
                         {drawn}
                         <span className="fr:sr-only">
                           {RUSH_BID_VOTE_WORDS.showWhoVoted}
                         </span>
-                      </button>
+                      </CardPress>
                     }
                   />
                 )

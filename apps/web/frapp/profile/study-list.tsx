@@ -19,7 +19,7 @@ import { Button } from "@repo/ui/web/button";
 import { cn } from "../ui/cn";
 import { EmptyPlace } from "@repo/ui/web/empty-place";
 import { MoreMenu, type MenuEntry } from "@repo/ui/web/menu";
-import { Plate, PlateRow } from "../ui/plate";
+import { Plate, PlateRow } from "@repo/ui/web/plate";
 import { Group } from "@repo/ui/web/group";
 import { Row, RowArrow } from "@repo/ui/web/row";
 import { SectionHeader } from "@repo/ui/web/section-header";

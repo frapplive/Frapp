@@ -382,19 +382,6 @@
   --spacing-composer-field-max: 9.125rem;
   --spacing-composer-row-gap: 4px;
   --spacing-composer-lines: 8px;
-  --spacing-composer-quote-x: 14px;
-  --spacing-composer-quote-y: 4px;
-  --spacing-composer-upload-tile: 64px;
-  --spacing-composer-upload-gap: 8px;
-  --spacing-composer-upload-ring: 28px;
-
-  /* A reply's quote (#8205): the phone reads the same values */
-  --spacing-reply-gap: 6px;
-  --spacing-reply-line: 20px;
-  --spacing-reply-below: 2px;
-  --spacing-reply-reach: 4px;
-  --spacing-reply-bubble-x: 10px;
-  --spacing-reply-bubble-y: 2px;
 
   /* The window widths the shell folds at */
   --breakpoint-rail: 720px;

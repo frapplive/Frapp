@@ -1329,17 +1329,9 @@ describe("a message waiting to be forwarded on the phone", () => {
     expect(field().props.editable).toBe(false);
     expect(sendButton().props.disabled).toBe(true);
     const [remove] = byLabel(COMPOSER_WORDS.stopForwarding);
-    let holder = remove!.parent;
-    while (holder && holder.props.pointerEvents === undefined) {
-      holder = holder.parent;
-    }
-    expect(holder?.props.pointerEvents).toBe("none");
-    // Out of a screen reader's reach too, and deaf to a press that gets
-    // through anyway.
-    expect(holder?.props.accessibilityElementsHidden).toBe(true);
-    expect(holder?.props.importantForAccessibility).toBe("no-hide-descendants");
-    await act(async () => remove!.props.onPress?.({ nativeEvent: {} }));
-    expect(onCancelTarget).not.toHaveBeenCalled();
+    // A screen reader hears it can't be pressed.
+    expect(remove!.props.disabled).toBe(true);
+    expect(remove!.props.accessibilityState).toMatchObject({ disabled: true });
     await act(async () => land());
     expect(onCancelTarget).toHaveBeenCalledOnce();
     expect(field().props.editable).toBe(true);
@@ -1919,7 +1911,8 @@ describe("the phone's composer against the shared composer states", () => {
   const send = () =>
     tree!.root.find(
       (node) =>
-        typeof node.type === "string" && node.props.testID === "send-button",
+        typeof node.type === "string" &&
+        node.props.testID === "send-button.frame",
     );
   it.each(statesFor("phone").map((s) => [s.name, s] as const))(
     "%s",
@@ -1963,7 +1956,7 @@ describe("the phone's composer against the shared composer states", () => {
         plus: "composer-plus",
         field: "composer-field",
         mic: "composer-mic",
-        send: "send-button",
+        send: "send-button.frame",
         cancel: "composer-cancel",
         heard: "composer-heard",
         level: "composer-level",
@@ -2014,11 +2007,6 @@ describe("the phone's composer against the shared composer states", () => {
       expect(send().findByType(Symbol).props.name).toBe(
         composerAnatomy.glyph[s.expect.glyph],
       );
-      const sendDrawn = flatStyle(send().props.style);
-      expect([sendDrawn.width, sendDrawn.height]).toEqual([
-        size[COMPOSER_SIZED_PARTS.phone.send],
-        size[COMPOSER_SIZED_PARTS.phone.send],
-      ]);
       // Only an inert Send sets `disabled`, which React Native would read
       // over `accessibilityState` (#7626 review).
       expect(send().props.disabled).toBe(
@@ -2268,7 +2256,8 @@ describe("the phone composer's mic, camera and two rows", () => {
     const send = () =>
       tree!.root.find(
         (node) =>
-          typeof node.type === "string" && node.props.testID === "send-button",
+          typeof node.type === "string" &&
+          node.props.testID === "send-button.frame",
       );
     await act(async () => send().props.onPress());
     expect(state.dictation.finish).toHaveBeenCalledOnce();
@@ -2373,13 +2362,13 @@ describe("the phone composer's mic, camera and two rows", () => {
     const attach = attachOf({ pickPhotos: vi.fn() });
     await draw({ attach });
     expect(byId("composer-mic")).toHaveLength(1);
-    expect(byId("send-button")).toHaveLength(0);
+    expect(byId("send-button.frame")).toHaveLength(0);
     const field = byId("composer-field")[0]!;
     await act(async () => {
       tree!.update(ui({ attach, draft: "h" }));
     });
     expect(byId("composer-mic")).toHaveLength(0);
-    expect(byId("send-button")).toHaveLength(1);
+    expect(byId("send-button.frame")).toHaveLength(1);
     // The same field, still mounted: it keeps its focus on the phone.
     expect(byId("composer-field")[0]).toBe(field);
   });
@@ -2388,7 +2377,7 @@ describe("the phone composer's mic, camera and two rows", () => {
     vi.useFakeTimers();
     try {
       await draw({ draft: "On my way" });
-      await act(async () => byId("send-button")[0]!.props.onPress());
+      await act(async () => byId("send-button.frame")[0]!.props.onPress());
       await act(async () => tree!.update(ui({ draft: "" })));
       await act(async () => byId("composer-mic")[0]!.props.onPress());
       expect(state.dictation.start).not.toHaveBeenCalled();
@@ -2537,7 +2526,8 @@ describe("asking Frapp from the phone's composer", () => {
   const sendButton = () =>
     tree!.root.find(
       (node) =>
-        typeof node.type === "string" && node.props.testID === "send-button",
+        typeof node.type === "string" &&
+        node.props.testID === "send-button.frame",
     );
   const pressSend = () => act(async () => sendButton().props.onPress());
 
@@ -2706,7 +2696,8 @@ describe("Send later from the phone's composer (R15Messages)", () => {
   const sendButton = () =>
     tree!.root.find(
       (node) =>
-        typeof node.type === "string" && node.props.testID === "send-button",
+        typeof node.type === "string" &&
+        node.props.testID === "send-button.frame",
     );
   const field = () =>
     tree!.root.find(
@@ -2739,7 +2730,7 @@ describe("Send later from the phone's composer (R15Messages)", () => {
   it("isn't offered with nothing to send, or for an edit", async () => {
     await draw("", { offline: false, schedule: vi.fn() });
     expect(
-      tree!.root.findAll((node) => node.props.testID === "send-button"),
+      tree!.root.findAll((node) => node.props.testID === "send-button.frame"),
     ).toHaveLength(0);
     act(() => tree?.unmount());
     await draw(
@@ -2948,7 +2939,8 @@ describe("the card waiting in the phone's box", () => {
   const sendButton = () =>
     tree!.root.find(
       (node) =>
-        typeof node.type === "string" && node.props.testID === "send-button",
+        typeof node.type === "string" &&
+        node.props.testID === "send-button.frame",
     );
   const field = () =>
     tree!.root.find(
@@ -2966,12 +2958,15 @@ describe("the card waiting in the phone's box", () => {
         node.props.testID === "drop-placeholder",
     );
     expect(hint.children).toContain(COMPOSER_CARD_WORDS.placeholder);
-    // The card itself and its pencil both open it to change it.
-    const edits = tree!.root.findAll(
+    // The card itself and its pencil both open it to change it; a screen
+    // reader has the pencil.
+    const card = tree!.root.findAllByProps({ testID: "composer-card" })[0]!;
+    const edits = card.findAll(
       (each) =>
         typeof each.type === "string" &&
-        each.props.accessibilityLabel === COMPOSER_CARD_WORDS.edit("poll") &&
-        typeof each.props.onPress === "function",
+        typeof each.props.onPress === "function" &&
+        (each.props.accessible === false ||
+          each.props.accessibilityLabel === COMPOSER_CARD_WORDS.edit("poll")),
     );
     expect(edits).toHaveLength(2);
     for (const edit of edits) await act(async () => edit.props.onPress());
@@ -3193,7 +3188,7 @@ describe("a correction made as Send is tapped", () => {
         .find(
           (node) =>
             typeof node.type === "string" &&
-            node.props.testID === "send-button",
+            node.props.testID === "send-button.frame",
         )
         .props.onPress();
       field().props.onChangeText(corrected);

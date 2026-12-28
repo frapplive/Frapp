@@ -43,12 +43,12 @@ vi.mock("./link-preview", stub("LinkPreviewCard"));
 vi.mock("./photo-viewer", stub("PhotoViewer"));
 vi.mock("./chat-hint-line", stub("ChatHintLine"));
 vi.mock("./forwarded-card", stub("ForwardedCard"));
-vi.mock("./reply-quote", () => ({
+vi.mock("@repo/ui/phone/reply-quote", () => ({
   ReplyLine: "ReplyLine",
   ReplyBubble: "ReplyBubble",
 }));
 vi.mock("./message-files", async () => ({
-  MessageFiles: "MessageFiles",
+  MessageAttachments: "MessageAttachments",
   MessageGifTile: await counted.part("MessageGifTile")(),
   openChatFile: vi.fn(),
   spokenFiles: () => "files",
@@ -208,6 +208,8 @@ const only = (name: string) => {
   expect(found, name).toHaveLength(1);
   return found[0]!;
 };
+/** The first reaction there: the "+" comes after it. */
+const reaction = () => drawn("reaction-chip.chip")[0]!;
 const styleOf = (node: ReactTestInstance, pressed = false) =>
   flatStyle(node.props.style, pressed);
 /** What a node is drawn in: its nearest parent on the screen. */
@@ -276,7 +278,7 @@ describe("a deleted message", () => {
 
   it("drops the files and GIF it had read", () => {
     draw({ attachment_count: 1, ...GIF });
-    send(() => only("MessageFiles").props.onRead([PHOTO]));
+    send(() => only("MessageAttachments").props.onRead([PHOTO]));
     send(() =>
       only("MessageGifTile").props.onControl({
         playing: false,
@@ -485,7 +487,7 @@ describe("a reply's line", () => {
 describe("where the reactions sit in Bubbles (#8029)", () => {
   const overlaps = (extra: Extra, props: Props = {}) => {
     draw({ ...REACTED, ...extra }, { density: "bubbles" }, props);
-    return Number(styleOf(only("reaction-chips")).marginTop) < 0;
+    return Number(styleOf(only("reaction-chip.row")).marginTop) < 0;
   };
 
   it("ride a bubble of words, Edited or not", () => {
@@ -521,18 +523,16 @@ describe("the reactions", () => {
         cleared: new Set(),
       },
     });
-    expect(drawn("reaction-chip")).toHaveLength(0);
-    expect(drawn("reaction-coming").length).toBeGreaterThan(0);
+    expect(drawn("reaction-chip.chip")).toHaveLength(0);
+    expect(drawn("skeleton.control").length).toBeGreaterThan(0);
   });
 
   it("don't answer a press where the member can't react", () => {
     draw(REACTED, { canReact: false });
-    const chip = only("reaction-chip");
+    const chip = reaction();
     expect(styleOf(chip, true)).toEqual(styleOf(chip));
     draw(REACTED);
-    expect(styleOf(only("reaction-chip"), true)).not.toEqual(
-      styleOf(only("reaction-chip")),
-    );
+    expect(styleOf(reaction(), true)).not.toEqual(styleOf(reaction()));
   });
 });
 
@@ -578,7 +578,7 @@ describe("what sits under the words", () => {
 describe("the photo viewer", () => {
   const viewer = (over: Extra = {}) => {
     draw({ attachment_count: 2 }, over);
-    send(() => only("MessageFiles").props.onRead([PHOTO, PDF]));
+    send(() => only("MessageAttachments").props.onRead([PHOTO, PDF]));
     return only("PhotoViewer").props;
   };
 
@@ -636,7 +636,7 @@ describe("Bubbles' sides and colours", () => {
 
   it("stand each chip over the bubble on an opaque base, the viewer's in the accent", () => {
     draw({ reactions: { [`reaction:${THUMBS}`]: ["me"] } }, bubbles);
-    const chip = only("reaction-chip");
+    const chip = reaction();
     expect(styleOf(parentOf(chip)).backgroundColor).toBe(color.raised);
     expect(styleOf(chip)).toMatchObject({
       borderColor: accent.border,
@@ -703,7 +703,7 @@ describe("the row's actions for a screen reader", () => {
 
   it("open a photo in the viewer and any other file as a file", () => {
     draw({ attachment_count: 2 });
-    send(() => only("MessageFiles").props.onRead([PHOTO, PDF]));
+    send(() => only("MessageAttachments").props.onRead([PHOTO, PDF]));
     fire(row(), "open-file:1");
     expect(openChatFile).toHaveBeenCalledWith(PDF.download_url);
     expect(only("PhotoViewer").props.openId).toBeNull();

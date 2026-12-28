@@ -26,8 +26,6 @@ import { settingsPageRoute } from "../shell/places";
 import { color, space } from "@repo/theme/phone";
 import { BrandMark } from "@repo/ui/phone/brand-mark";
 import { Button } from "@repo/ui/phone/button";
-import { useCopying } from "../ui/copy";
-import { CopyWordsButton } from "../ui/copy-button";
 import { Dialog } from "@repo/ui/phone/dialog";
 import { Header } from "../ui/header";
 import { MoreMenu, type MenuEntry } from "@repo/ui/phone/menu";
@@ -39,6 +37,8 @@ import { StatusSymbol } from "@repo/ui/phone/word-mark";
 import { Symbol } from "@repo/ui/phone/symbol";
 import { errorToast, toast } from "@repo/ui/phone/toast";
 import { SETTINGS_LIST_TITLES } from "./settings-list";
+import { useCopying } from "@repo/ui/phone/copy";
+import { CopyWordsButton } from "@repo/ui/phone/copy-button";
 
 /**
  * Where Google's sign-in comes back to: this page, so a return the system

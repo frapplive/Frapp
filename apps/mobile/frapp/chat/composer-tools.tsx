@@ -15,7 +15,7 @@ import { Round } from "@repo/ui/phone/bar-middle";
 import { DictationMic } from "../ui/dictation";
 import { FieldPlus, useMenuOverKeyboard } from "../ui/field-plus";
 import { Menu, type MenuEntry } from "@repo/ui/phone/menu";
-import { SendButton } from "../ui/send-button";
+import { SendButton } from "@repo/ui/phone/send-button";
 import type { SymbolName } from "@repo/ui/phone/symbol";
 import { DICTATION_COPY } from "@/lib/dictation/dictation-words";
 import type { ComposerAttach } from "./composer-attach";

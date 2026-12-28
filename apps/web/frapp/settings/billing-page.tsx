@@ -36,14 +36,12 @@ import {
 import { useReplaceAddress } from "../shell/use-replace-address";
 import { useNetwork } from "@/lib/providers/network-provider";
 import { Button } from "@repo/ui/web/button";
-import { useCopying } from "../ui/copy";
-import { CopyWordsButton } from "../ui/copy-button";
 import { Dialog, DialogCancel } from "@repo/ui/web/dialog";
 import { Group } from "@repo/ui/web/group";
 import { Row, RowArrow, RowValue } from "@repo/ui/web/row";
 import { SectionHeader } from "@repo/ui/web/section-header";
 import { LinkButton } from "@repo/ui/web/link-button";
-import { Choice } from "../ui/segments";
+import { Choice } from "@repo/ui/web/segments";
 import { EmptyLine } from "@repo/ui/web/empty-line";
 import { ErrorCard } from "@repo/ui/web/error-card";
 import { Skeleton, SkeletonRow } from "@repo/ui/web/skeleton";
@@ -53,6 +51,8 @@ import { CancelPlanDialog } from "./cancel-plan-dialog";
 import { BillingPlanTable } from "./billing-plan-table";
 import { settingMark } from "@repo/hooks/settings-search";
 import { Symbol } from "@repo/ui/web/symbol";
+import { useCopying } from "@repo/ui/web/copy";
+import { CopyWordsButton } from "@repo/ui/web/copy-button";
 
 /**
  * Settings › Chapter › Plan and billing in the new Frapp (3F10, #7452; Frapp

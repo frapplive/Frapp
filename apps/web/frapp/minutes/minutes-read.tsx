@@ -20,14 +20,14 @@ import {
 } from "@repo/validation";
 import { usePaidWriteHold } from "../chat/chapter-modules";
 import { newEventOnPath, taskPagePath } from "../tasks/task-paths";
-import { MeetingStack, PressedMeeting } from "../ui/day-ticket";
 import { Group } from "@repo/ui/web/group";
 import { Row, RowArrow } from "@repo/ui/web/row";
 import { SectionHeader } from "@repo/ui/web/section-header";
-import { PressedTask, TaskStack } from "../ui/task-card";
 import { tellNoticeAs } from "@repo/ui/web/toast";
 import { CutSection } from "./cut-section";
 import { MinutesColumns } from "./minutes-columns";
+import { PressedTask, TaskStack } from "@repo/ui/web/task-card";
+import { MeetingStack, PressedMeeting } from "@repo/ui/web/day-ticket";
 
 const notify = tellNoticeAs("minutes: line");
 const LINES_CLASS = "fr:flex fr:flex-col fr:gap-4";

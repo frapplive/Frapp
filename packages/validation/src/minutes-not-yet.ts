@@ -195,7 +195,7 @@ export const MINUTES_READERS_COPY = {
   retry: "Try again",
 } as const;
 
-// ── The bullet box (both kits' `ui/bullet-box.tsx`) ─────────────────────────
+// ── The bullet box (`BulletBox` in `@repo/ui`) ─────────────────────────
 
 /** A bullet's marker as people type or paste it, taken off the line. */
 const BULLET_MARK = /^\s*(?:[-*•·]|\d+[.)])\s+/u;

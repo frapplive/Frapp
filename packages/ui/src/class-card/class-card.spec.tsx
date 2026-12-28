@@ -1,6 +1,7 @@
 import { AA_NORMAL, contrastRatio, parseHex } from "@repo/color";
 import { ticket } from "@repo/theme/paper";
-import { describe, expect, it } from "vitest";
+import { Pressable } from "react-native";
+import { describe, expect, it, vi } from "vitest";
 import {
   draw,
   partsOnPhone,
@@ -10,9 +11,17 @@ import {
 } from "../../testing/parts";
 import { TICKET_COLOURS } from "../look/colours";
 import { classCardLook } from "./class-card.look";
-import { ClassCard as PhoneClassCard } from "./class-card.phone";
+import {
+  ClassCard as PhoneClassCard,
+  PressedClassCard as PhonePressed,
+} from "./class-card.phone";
 import { classCardStates } from "./class-card.states";
-import { ClassCard as WebClassCard } from "./class-card.web";
+import {
+  ClassCard as WebClassCard,
+  PressedClassCard as WebPressed,
+} from "./class-card.web";
+
+vi.mock("next/link", () => ({ default: "a" }));
 
 describe.each(Object.entries(classCardStates))("%s", (_, { props, draws }) => {
   it("draws its parts on web", () => {
@@ -49,4 +58,22 @@ describe("what a class card looks like", () => {
           part,
         ).toBeGreaterThanOrEqual(AA_NORMAL);
   });
+});
+
+it("opens from anywhere on it, and is read in one line", () => {
+  const card = {
+    ...classCardStates["a class with files"]!.props,
+    track: "backwork: class",
+    label: "CSCI 1200, 14 files",
+  };
+  const onWeb = draw(WebPressed, { ...card, href: "/documents" });
+  expect(onWeb.findByType("a").props).toMatchObject({
+    href: "/documents",
+    "aria-label": card.label,
+  });
+  const onOpen = vi.fn();
+  const press = draw(PhonePressed, { ...card, onOpen }).findByType(Pressable);
+  expect(press.props.accessibilityLabel).toBe(card.label);
+  press.props.onPress();
+  expect(onOpen).toHaveBeenCalledOnce();
 });

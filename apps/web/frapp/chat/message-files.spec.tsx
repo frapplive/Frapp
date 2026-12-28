@@ -17,7 +17,7 @@ import {
   MESSAGE_WORDS,
   PHOTOS_COPY,
 } from "@repo/validation";
-import { MessageFiles } from "./message-files";
+import { MessageAttachments } from "./message-files";
 import { fileAt } from "./photo-viewer";
 
 /**
@@ -64,7 +64,9 @@ const message = {
 const sender = { name: "Tess Vaughn", src: null, tint: null };
 
 function renderFiles() {
-  return render(<MessageFiles message={message} confirmed sender={sender} />);
+  return render(
+    <MessageAttachments message={message} confirmed sender={sender} />,
+  );
 }
 
 afterEach(() => {
@@ -218,11 +220,15 @@ describe("MessageFiles' photo viewer", () => {
       screen.getByRole("button", { name: MESSAGE_WORDS.openPhoto("two.jpg") }),
     );
     attachments.data = [photo("p1", "one.jpg")];
-    view.rerender(<MessageFiles message={message} confirmed sender={sender} />);
+    view.rerender(
+      <MessageAttachments message={message} confirmed sender={sender} />,
+    );
     expect(screen.queryByRole("dialog")).toBeNull();
 
     attachments.data = [photo("p1", "one.jpg"), photo("p2", "two.jpg")];
-    view.rerender(<MessageFiles message={message} confirmed sender={sender} />);
+    view.rerender(
+      <MessageAttachments message={message} confirmed sender={sender} />,
+    );
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
@@ -233,7 +239,7 @@ describe("MessageFiles' photo viewer", () => {
     const user = userEvent.setup();
     render(
       <div onContextMenu={onRowContextMenu} onKeyDown={onRowKeyDown}>
-        <MessageFiles message={message} confirmed sender={sender} />
+        <MessageAttachments message={message} confirmed sender={sender} />
       </div>,
     );
     await user.click(
@@ -289,7 +295,7 @@ describe("MessageFiles' photo viewer", () => {
     const onGoTo = vi.fn();
     const user = userEvent.setup();
     render(
-      <MessageFiles
+      <MessageAttachments
         message={message}
         confirmed
         sender={sender}

@@ -6,7 +6,7 @@ import {
   reportRowsToXlsx,
 } from "@repo/hooks/reports-settings";
 import { downloadBlob } from "../download";
-import { writeClipboard } from "../ui/copy";
+import { writeClipboard } from "@repo/ui/web/copy";
 
 /**
  * Handing a report's rows over on web (3F10, #7452): a `.csv` download, an

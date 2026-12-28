@@ -11,7 +11,6 @@ import {
 } from "@repo/observability/identified-posthog";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useContentReady } from "@/frapp/ui/content-ready";
-import { writeClipboard } from "@/frapp/ui/copy";
 import { Dialog } from "@repo/ui/web/dialog";
 import { ErrorCard } from "@repo/ui/web/error-card";
 import { Skeleton } from "@repo/ui/web/skeleton";
@@ -22,6 +21,7 @@ import { FrappProvider } from "@/lib/providers/frapp-client-provider";
 import { useChapterStore } from "@/lib/stores/chapter-store";
 import { useRolePreviewStore } from "@/lib/stores/role-preview-store";
 import { startRecorder } from "./recorder";
+import { writeClipboard } from "@repo/ui/web/copy";
 
 /**
  * The app's own providers, API client, kit and recorder. Only the network and

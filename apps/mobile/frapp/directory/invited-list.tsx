@@ -31,7 +31,7 @@ import {
 } from "@repo/ui/phone/skeleton";
 import { StatusSymbol } from "@repo/ui/phone/word-mark";
 import { tellAs } from "@repo/ui/phone/toast";
-import { copyText } from "../ui/copy";
+import { copyText } from "@repo/ui/phone/copy";
 
 /**
  * Who has not joined yet, on the phone (R15Directory's "Who has not joined

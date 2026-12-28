@@ -20,14 +20,14 @@ import { Point, Points } from "@repo/ui/phone/points";
 import { asRoute } from "@/lib/href";
 import { usePaidWriteHold } from "../chat/chapter-modules";
 import { eventPath, newEventPath, taskPath } from "../shell/places";
-import { MeetingStack, PressedMeeting } from "../ui/day-ticket";
 import { AtInset } from "@repo/ui/phone/edge";
 import { Group } from "@repo/ui/phone/group";
 import { Row, RowArrow } from "@repo/ui/phone/row";
 import { SectionHeader } from "@repo/ui/phone/section-header";
-import { PressedTask, TaskStack } from "../ui/task-card";
 import { tellNoticeAs } from "@repo/ui/phone/toast";
 import { CutSection } from "./cut-section";
+import { PressedTask, TaskStack } from "@repo/ui/phone/task-card";
+import { MeetingStack, PressedMeeting } from "@repo/ui/phone/day-ticket";
 
 const notify = tellNoticeAs("minutes: line");
 

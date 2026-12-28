@@ -8,11 +8,11 @@ import type { SuggestionCard, SuggestionComment } from "@repo/validation";
 import { webAppOrigin } from "@/lib/onboarding/chapter-wizard/invite-link";
 import { AskFirst } from "../chat/moderation-sheets";
 import { ReportForm } from "../chat/report-sheet";
-import { copyText } from "../ui/copy";
 import type { MenuEntry } from "@repo/ui/phone/menu";
 import type { SymbolName } from "@repo/ui/phone/symbol";
 import { tellAs } from "@repo/ui/phone/toast";
 import { MergeSheet } from "./merge-sheet";
+import { copyText } from "@repo/ui/phone/copy";
 
 /** Each row's symbol, web's in `use-suggestion-menus.tsx`. */
 const SYMBOLS: Record<SuggestionAction, SymbolName> = {

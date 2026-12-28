@@ -1,4 +1,26 @@
+import { LinkCard } from "@repo/ui/phone/link-card";
+import {
+  FilesFailed,
+  MessageFile,
+  MessageGif,
+  MessagePhoto,
+} from "@repo/ui/phone/message-files";
+import {
+  ReactionAdd,
+  ReactionChip,
+  ReactionRow,
+} from "@repo/ui/phone/reaction-chip";
+import { ReplyBubble, ReplyLine } from "@repo/ui/phone/reply-quote";
+import { linkCardStates } from "@repo/ui/states/link-card";
+import {
+  messageFileStates,
+  messageGifStates,
+  messagePhotoStates,
+} from "@repo/ui/states/message-files";
+import { reactionChipStates } from "@repo/ui/states/reaction-chip";
+import { replyQuoteStates } from "@repo/ui/states/reply-quote";
 import { useState, type ComponentProps } from "react";
+import { Image } from "expo-image";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { CONTROL_WORDS, moreLabel, TOAST_UNDO_WORD } from "@repo/validation";
 import { paper } from "@repo/theme/paper";
@@ -43,6 +65,18 @@ import { iconButtonStates } from "@repo/ui/states/icon-button";
 import { classCardStates } from "@repo/ui/states/class-card";
 import { codeCardStates } from "@repo/ui/states/code-card";
 import { codeStageStates } from "@repo/ui/states/code-stage";
+import { composerQuoteStates } from "@repo/ui/states/composer-quote";
+import { heldLineStates } from "@repo/ui/states/held-line";
+import { waitingCardStates } from "@repo/ui/states/waiting-card";
+import {
+  SAMPLE_PICTURE,
+  waitingGifStates,
+  waitingUploadStates,
+} from "@repo/ui/states/waiting-picture";
+import { ComposerQuote } from "@repo/ui/phone/composer-quote";
+import { HeldLine } from "@repo/ui/phone/held-line";
+import { WaitingCard } from "@repo/ui/phone/waiting-card";
+import { UploadTiles, WaitingGif } from "@repo/ui/phone/waiting-picture";
 import { decisionStates } from "@repo/ui/states/decision";
 import { historyStates } from "@repo/ui/states/history";
 import { noteStates } from "@repo/ui/states/note";
@@ -94,21 +128,21 @@ import {
 } from "@repo/ui/states/plate";
 import { ticketStates } from "@repo/ui/states/ticket";
 import { wallDayStates } from "@repo/ui/states/wall";
-import { AnswerPills } from "../ui/answer-pills";
-import { BulletBox } from "../ui/bullet-box";
+import { BulletBox } from "@repo/ui/phone/bullet-box";
 import { AtInset } from "@repo/ui/phone/edge";
 import { Button } from "@repo/ui/phone/button";
 import { IconButton } from "@repo/ui/phone/icon-button";
 import { Checkbox, Radio } from "@repo/ui/phone/checkbox";
 import { Chip } from "@repo/ui/phone/chip";
-import { DateField, TimeField } from "../ui/date-field";
+import { DateField } from "@repo/ui/phone/date-field";
+import { TimeField } from "@repo/ui/phone/time-field";
 import { Dialog } from "@repo/ui/phone/dialog";
 import { Face } from "@repo/ui/phone/face";
 import { FaceStack } from "@repo/ui/phone/face-stack";
 import { Field, SearchField, TextArea, TextField } from "@repo/ui/phone/field";
 import { NumberField } from "@repo/ui/phone/number-field";
 import { FilterButton } from "../ui/filter-button";
-import type { PageFilter } from "../ui/filter-sheet";
+import type { PageFilter } from "@repo/ui/phone/filters";
 import { Glass, type GlassMode } from "@repo/ui/phone/glass";
 import { Bar, type BarPlace } from "@repo/ui/phone/bar";
 import { useFloatingBarRoom } from "@repo/ui/phone/bar-foot";
@@ -130,7 +164,7 @@ import {
   PlateRow,
   PlateTile,
   SmallPlate,
-} from "../ui/plate";
+} from "@repo/ui/phone/plate";
 import { ProgressBar } from "@repo/ui/phone/progress";
 import { Group } from "@repo/ui/phone/group";
 import { RadioGroup, RadioPicture, RadioRow } from "@repo/ui/phone/radio";
@@ -138,8 +172,9 @@ import { Row } from "@repo/ui/phone/row";
 import { SectionHeader } from "@repo/ui/phone/section-header";
 import { LinkButton } from "@repo/ui/phone/link-button";
 import { UnreadCount, UnreadDot } from "@repo/ui/phone/unread";
-import { Choice } from "../ui/segments";
-import { AddLine, ShowAllLine, Sortable } from "../ui/sortable";
+import { Choice } from "@repo/ui/phone/segments";
+import { AddLine } from "@repo/ui/phone/add-line";
+import { Sortable } from "@repo/ui/phone/sortable";
 import { Sheet } from "@repo/ui/phone/sheet";
 import { EmptyLine } from "@repo/ui/phone/empty-line";
 import { EmptyPlace } from "@repo/ui/phone/empty-place";
@@ -163,8 +198,8 @@ import { StatusSymbol, WordMark } from "@repo/ui/phone/word-mark";
 import { Symbol } from "@repo/ui/phone/symbol";
 import { toast } from "@repo/ui/phone/toast";
 import { DraftRestored, useUnsavedGuard } from "@repo/ui/phone/unsaved-guard";
-import { ViewSections } from "../ui/view-word";
-import { ViewWord } from "../ui/view-word";
+import { ViewSections } from "@repo/ui/phone/view-word";
+import { ViewWord } from "@repo/ui/phone/view-word";
 import {
   Line,
   Note,
@@ -175,6 +210,7 @@ import {
   Stack,
   tintOf,
 } from "./gallery-kit";
+import { AnswerPills } from "@repo/ui/phone/answer-pills";
 
 const GLASS_MODES: readonly {
   mode: GlassMode;
@@ -193,6 +229,15 @@ const ANSWERS: readonly { answer: Answer; label: string }[] = [
   { answer: "no", label: "No" },
   { answer: "abstain", label: "Abstain" },
 ];
+
+/** A picture for the parts of a message that hold one. */
+const SamplePicture = () => (
+  <Image
+    source={{ uri: SAMPLE_PICTURE }}
+    style={StyleSheet.absoluteFill}
+    accessible={false}
+  />
+);
 
 /** The day the gallery's day marks are for. */
 const SAMPLE_DAY = { date: "19", month: "Dec" };
@@ -1123,9 +1168,7 @@ export function Lists({ say }: { say: Say }) {
             meta: row.meta,
             lead: <Text style={styles.count}>{`${index + 1}.`}</Text>,
           }))}
-        >
-          <ShowAllLine label="Show all 5" onPress={() => say("Show all")} />
-        </Sortable>
+        />
       </Section>
 
       <Section title="Sections">
@@ -1407,6 +1450,143 @@ export function Forms({ say }: { say: Say }) {
           />
         </Line>
         <Note>Change the major, then Cancel: it asks first</Note>
+      </Section>
+
+      <Section title="In a message">
+        <AtInset>
+          <Stack>
+            {Object.entries(replyQuoteStates).map(([state, { quote }]) => (
+              <View key={state}>
+                <ReplyLine
+                  from={size.faceLarge / 2}
+                  to={size.faceLarge + space[3]}
+                  quote={quote}
+                  onOpen={() => say("Goes to it")}
+                />
+                <ReplyBubble quote={quote} onOpen={() => say("Goes to it")} />
+                <Note>{`a reply's quote, ${state}`}</Note>
+              </View>
+            ))}
+            <View>
+              <ReactionRow>
+                {Object.entries(reactionChipStates).map(([state, chip]) => (
+                  <ReactionChip
+                    key={state}
+                    {...chip}
+                    onPress={() => say(state)}
+                    onLongPress={() => say("Who reacted")}
+                  />
+                ))}
+                <ReactionAdd
+                  label="Add a reaction"
+                  onPress={() => say("Opens the picker")}
+                />
+              </ReactionRow>
+              <Note>reactions</Note>
+            </View>
+            {Object.entries(messagePhotoStates).map(([state, photo]) => (
+              <View key={state}>
+                <MessagePhoto {...photo} name={state} onOpen={() => say(state)}>
+                  <SamplePicture />
+                </MessagePhoto>
+                <Note>{state}</Note>
+              </View>
+            ))}
+            {Object.entries(messageGifStates).map(([state, gif]) => (
+              <View key={state}>
+                <MessageGif {...gif} onToggle={() => say("Plays")}>
+                  <SamplePicture />
+                </MessageGif>
+                <Note>{state}</Note>
+              </View>
+            ))}
+            {Object.entries(messageFileStates).map(([state, file]) => (
+              <View key={state}>
+                <MessageFile {...file} onOpen={() => say("Opens it")} />
+                <Note>{state}</Note>
+              </View>
+            ))}
+            <View>
+              <FilesFailed count={2} />
+              <Note>files that couldn&apos;t be read</Note>
+            </View>
+            {Object.entries(linkCardStates).map(
+              ([state, { props, picture }]) => (
+                <View key={state}>
+                  <LinkCard
+                    {...props}
+                    onOpen={() => say("Opens the link")}
+                    picture={
+                      picture === "none" ? undefined : picture === "there" ? (
+                        <SamplePicture />
+                      ) : null
+                    }
+                  />
+                  <Note>{state}</Note>
+                </View>
+              ),
+            )}
+          </Stack>
+        </AtInset>
+      </Section>
+
+      <Section title="In the message box">
+        <AtInset>
+          <Stack>
+            {Object.entries(composerQuoteStates).map(([state, { props }]) => (
+              <View key={state}>
+                <ComposerQuote {...props} onRemove={() => say(state)} />
+                <Note>{state}</Note>
+              </View>
+            ))}
+            {Object.entries(waitingCardStates).map(([state, { props }]) => (
+              <View key={state}>
+                <WaitingCard
+                  {...props}
+                  popKey={state}
+                  onEdit={() => say("Opens its form")}
+                  onRemove={() => say("Taken off")}
+                />
+                <Note>{state}</Note>
+              </View>
+            ))}
+            {Object.entries(waitingGifStates).map(([state, gif]) => (
+              <View key={state}>
+                <WaitingGif
+                  {...gif}
+                  popKey={state}
+                  onChange={() => say("Picks another")}
+                  onRemove={() => say("Taken off")}
+                >
+                  <Image
+                    source={{ uri: gif.picture.url }}
+                    style={StyleSheet.absoluteFill}
+                    accessible={false}
+                  />
+                </WaitingGif>
+                <Note>{state}</Note>
+              </View>
+            ))}
+            {Object.entries(waitingUploadStates).map(
+              ([state, { upload, retries }]) => (
+                <View key={state}>
+                  <UploadTiles
+                    uploads={[upload]}
+                    onRemove={() => say("Taken off")}
+                    onRetry={retries ? () => say("Tries again") : undefined}
+                  />
+                  <Note>{state}</Note>
+                </View>
+              ),
+            )}
+            {Object.entries(heldLineStates).map(([state, { props }]) => (
+              <View key={state}>
+                <HeldLine {...props} />
+                <Note>{state}</Note>
+              </View>
+            ))}
+          </Stack>
+        </AtInset>
       </Section>
 
       <Section title="Bullet box">

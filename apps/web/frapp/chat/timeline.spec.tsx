@@ -30,7 +30,7 @@ import {
 } from "@repo/validation";
 import type { ConversationChecks } from "./conversation-checks";
 import type { RowKit } from "./message-row";
-import { scrollWithin } from "../ui/scroll-within";
+import { scrollWithin } from "@repo/ui/web/scroll-within";
 import { Timeline } from "./timeline";
 
 /**
@@ -41,7 +41,7 @@ import { Timeline } from "./timeline";
  */
 
 // Photos and files fetch their own links; not what this list is about.
-vi.mock("./message-files", () => ({ MessageFiles: () => null }));
+vi.mock("./message-files", () => ({ MessageAttachments: () => null }));
 // What this member asked Frapp here (#7370), as the host would hold it.
 const askTurns = vi.hoisted(() => ({ places: [] as object[] }));
 vi.mock("../ask/ask-in-channel", () => ({
@@ -51,7 +51,7 @@ vi.mock("../ask/ask-in-channel", () => ({
   ),
 }));
 // jsdom has no layout: the open's landing scrolls the list with this.
-vi.mock("../ui/scroll-within", () => ({ scrollWithin: vi.fn() }));
+vi.mock("@repo/ui/web/scroll-within", () => ({ scrollWithin: vi.fn() }));
 
 const VIEWER = "viewer-1";
 
@@ -817,7 +817,7 @@ describe("reply quotes", () => {
         names={{ "member-2": "Maya Park" }}
       />,
     );
-    const quote = document.querySelector('[data-slot="reply-quote"]');
+    const quote = document.querySelector(".ui-reply-quote-frame");
     expect(quote).toHaveTextContent(`Maya Park${DELETED_MESSAGE_PLACEHOLDER}`);
     expect(within(quote as HTMLElement).queryByRole("button")).toBeNull();
   });

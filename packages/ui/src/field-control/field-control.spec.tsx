@@ -3,6 +3,7 @@ import { basename, join } from "node:path";
 import type { ReactElement } from "react";
 import { StyleSheet, TextInput } from "react-native";
 import { describe, expect, it, vi } from "vitest";
+import { AddLine } from "../add-line/add-line.phone";
 import { draw } from "../../testing/parts";
 import { codeBoxesLook } from "../code-boxes/code-boxes.look";
 import { fieldLook } from "../field/field.look";
@@ -53,6 +54,9 @@ describe("typed words sit in the middle of their field on an iPhone", () => {
   const paper = { label: "Name", value: "", onChange, at, role: "title" };
   const FIELDS: Record<string, { one?: ReactElement; several?: ReactElement }> =
     {
+      "add-line.phone.tsx": {
+        one: <AddLine label="Add an item" placeholder="" onAdd={() => true} />,
+      },
       "field.phone.tsx": { one: <TextField />, several: <TextArea /> },
       "number-field.phone.tsx": {
         one: <NumberField value="3" onChange={onChange} />,

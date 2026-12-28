@@ -8,10 +8,10 @@ import { cn } from "../ui/cn";
 import { EmojiText } from "@repo/ui/web/emoji";
 import { FOCUS_CLASS } from "@repo/ui/web/focus";
 import type { MenuEntry } from "@repo/ui/web/menu";
-import { PhotoFade } from "../ui/photo-fade";
 import { Symbol } from "@repo/ui/web/symbol";
 import { AlbumImage, PHOTO_CORNER_CLASS } from "./photo-square";
 import { TileMenu } from "./tile-menu";
+import { PhotoFade } from "@repo/ui/web/photo-fade";
 
 /**
  * Albums, four to a line with the newest across two, and two to a line with

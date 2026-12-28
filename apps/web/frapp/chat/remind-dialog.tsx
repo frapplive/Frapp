@@ -10,10 +10,10 @@ import {
 } from "@repo/hooks/use-message-reminders";
 import { CONTROL_WORDS, REMINDER_WORDS } from "@repo/validation";
 import { Button } from "@repo/ui/web/button";
-import { DateField } from "../ui/date-field";
+import { DateField } from "@repo/ui/web/date-field";
 import { Dialog } from "@repo/ui/web/dialog";
 import { Field } from "@repo/ui/web/field";
-import { TimeField } from "../ui/time-field";
+import { TimeField } from "@repo/ui/web/time-field";
 
 /**
  * Remind me, at a day and time of your own (R6Menu's "Pick a day and

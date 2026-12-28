@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import type { EventFormDraft } from "@repo/chat-core/event-form";
-import { useMyPermissions } from "@repo/hooks";
+import { useMemberDisplayNames, useMyPermissions } from "@repo/hooks";
 import { existingTaskLine } from "@repo/hooks/similar-tasks";
 import {
   suggestedTaskFormWho,
@@ -13,7 +13,7 @@ import {
   type SuggestionKind,
 } from "@repo/hooks/suggested-task-card";
 import { TickBox } from "@repo/ui/web/box";
-import { WrittenTask } from "@repo/ui/web/task-card";
+import { PressedTask, WrittenTask } from "@repo/ui/web/task-card";
 import { Offer } from "@repo/ui/web/turn";
 import {
   AI_REPORT_COPY,
@@ -34,18 +34,19 @@ import {
 } from "../tasks/task-form";
 import { Button } from "@repo/ui/web/button";
 import { Chip } from "@repo/ui/web/chip";
-import { DateField } from "../ui/date-field";
-import { TimeField } from "../ui/time-field";
+import { DateField } from "@repo/ui/web/date-field";
+import { TimeField } from "@repo/ui/web/time-field";
 import { HoverWord } from "@repo/ui/web/hover-word";
 import { IconButton } from "@repo/ui/web/icon-button";
 import { MoreMenu, type MenuEntry } from "@repo/ui/web/menu";
-import { Choice } from "../ui/segments";
+import { Choice } from "@repo/ui/web/segments";
 import { Symbol } from "@repo/ui/web/symbol";
-import { PressedTask, TaskFace } from "../ui/task-card";
 import { ActionItemWhoChip } from "./action-item-who";
 import { NewEventPane } from "./event-form";
 import { SectionHeader } from "@repo/ui/web/section-header";
 import { errorToast, toast } from "@repo/ui/web/toast";
+import { memberFace } from "@repo/hooks/member-face";
+import { Face } from "@repo/ui/web/face";
 
 const COPY = AI_SUGGESTION_COPY;
 const KIND = SUGGESTION_KIND_COPY;
@@ -269,8 +270,13 @@ function CardBody({
 
 /** Whose it would be: a face for one named member, else a box of nobody's. */
 function SuggestedWho({ card: { who } }: { card: Card }) {
+  const names = useMemberDisplayNames();
   const first = who?.kind === "people" ? who.userIds[0] : undefined;
-  return first ? <TaskFace userId={first} /> : <TickBox state="free" />;
+  return first ? (
+    <Face size="medium" {...memberFace(names, first)} />
+  ) : (
+    <TickBox state="free" />
+  );
 }
 
 /**
@@ -290,7 +296,6 @@ function KindSwitch({ card }: { card: Card }) {
         { value: "task", label: KIND.task },
         { value: "event", label: KIND.event, disabled: !card.canEvent },
       ]}
-      className="fr:shrink-0"
     />
   );
   return card.canEvent ? (

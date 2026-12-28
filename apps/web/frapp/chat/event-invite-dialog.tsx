@@ -10,7 +10,7 @@ import { failureLine } from "@repo/hooks/error-copy";
 import { EVENT_INVITE_WORDS } from "@repo/validation";
 import { Button } from "@repo/ui/web/button";
 import { Dialog } from "@repo/ui/web/dialog";
-import { Choice } from "../ui/segments";
+import { Choice } from "@repo/ui/web/segments";
 import { errorToast, toast } from "@repo/ui/web/toast";
 
 type InviteAs = "optional" | "required";

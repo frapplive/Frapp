@@ -1,0 +1,102 @@
+/* GENERATED from reply-quote.look.ts. Don't edit: npm run looks:write -w packages/ui */
+@layer components {
+  .ui-reply-quote-frame {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-reply-quote-frame {
+    max-width: 100%;
+  }
+  .ui-reply-quote-frame:where(.ui-reply-quote-frame--as-line) {
+    height: var(--fr-spacing-icon);
+    justify-content: center;
+  }
+  .ui-reply-quote-elbow {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-reply-quote-elbow {
+    position: absolute;
+    border-top-width: 2px;
+    border-left-width: 2px;
+    border-top-left-radius: var(--fr-radius-mark);
+    border-color: var(--fr-color-reply-line);
+  }
+  .ui-reply-quote-quote {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-reply-quote-quote {
+    flex-direction: row;
+    align-items: center;
+    align-self: flex-start;
+    gap: var(--fr-spacing-1_5);
+    max-width: 100%;
+    color: var(--fr-color-text-muted);
+  }
+  .ui-reply-quote-quote:where(.ui-reply-quote-quote--as-line) {
+    min-height: var(--fr-spacing-icon);
+  }
+  .ui-reply-quote-quote:where(.ui-reply-quote-quote--as-bubble) {
+    padding-block: var(--fr-spacing-0_5);
+    padding-left: var(--fr-spacing-2_5);
+    padding-right: var(--fr-spacing-2_5);
+    border-width: 1px;
+    border-color: var(--fr-color-line);
+    border-radius: var(--fr-radius-group);
+    background-color: var(--fr-color-reply-fill);
+  }
+  @media (hover: hover) {
+    .ui-reply-quote-quote:where(.ui-reply-quote-quote--hover-text:hover:not(:disabled, [aria-disabled="true"])) {
+      color: var(--fr-color-text);
+    }
+  }
+  .ui-reply-quote-quote:where(.ui-reply-quote-quote--press-down:active:not(:disabled, [aria-disabled="true"])) {
+    opacity: var(--fr-opacity-pressed);
+  }
+  .ui-reply-quote-name {
+    position: relative;
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-reply-quote-name {
+    font-size: var(--fr-text-meta);
+    line-height: var(--fr-text-meta--line-height);
+    letter-spacing: var(--fr-text-meta--letter-spacing);
+    font-weight: var(--fr-text-meta--font-weight);
+    max-width: 50%;
+    font-weight: var(--fr-font-weight-semibold);
+    color: var(--fr-color-text);
+  }
+  .ui-reply-quote-line {
+    position: relative;
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-reply-quote-line {
+    font-size: var(--fr-text-meta);
+    line-height: var(--fr-text-meta--line-height);
+    letter-spacing: var(--fr-text-meta--letter-spacing);
+    font-weight: var(--fr-text-meta--font-weight);
+    flex-shrink: 1;
+  }
+  .ui-reply-quote-line:where(.ui-reply-quote-line--quiet-pane) {
+    padding-right: var(--fr-spacing-0_5);
+    color: var(--fr-color-text-faint);
+  }
+  .ui-reply-quote-line:where(.ui-reply-quote-line--quiet-wash) {
+    padding-right: var(--fr-spacing-0_5);
+    color: var(--fr-color-text-muted);
+  }
+}

@@ -59,7 +59,7 @@ import { useConversationActions } from "./conversation-menu";
 import { ReadCheck } from "./read-check";
 import { ThreadRows } from "./thread-rows";
 import { UnreadDot } from "@repo/ui/phone/unread";
-import { ViewWord } from "../ui/view-word";
+import { ViewWord } from "@repo/ui/phone/view-word";
 
 /** A direct conversation, as far as Messages reads it. */
 export type ListedConversation = {

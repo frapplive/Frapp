@@ -1,4 +1,4 @@
-import { Pressable, StyleSheet, View } from "react-native";
+import { StyleSheet, View } from "react-native";
 import { useNowOrNext, useNowOrNextState } from "@repo/hooks";
 import {
   type HomeEventRow,
@@ -7,12 +7,12 @@ import {
 } from "@repo/hooks/now-or-next";
 import { useWarmRecord } from "@repo/hooks/place-reads";
 import { Ticket } from "@repo/ui/phone/ticket";
-import { opacity, size, space } from "@repo/theme/phone";
+import { size, space } from "@repo/theme/phone";
 import { useGuardedBySwipe } from "@repo/ui/phone/swipe-claim";
 import { councilVisitPath, eventPath } from "../shell/places";
 import { useHomeReads } from "../shell/use-home-reads";
-import { pressTag } from "@repo/ui/phone/press-name";
 import { HomePlace } from "./home-place";
+import { CardPress } from "@repo/ui/phone/card-press";
 
 /**
  * What is on now, or what is next while nothing is, atop Chat (#8304;
@@ -62,18 +62,17 @@ function HomeTicket({
       onOpenPath(council ? councilVisitPath(eventId) : eventPath(eventId)),
     ) ?? undefined;
   return (
-    <Pressable
-      {...pressTag(on ? "Now event" : "Up next event")}
-      accessibilityRole="button"
-      accessibilityLabel={homeEventLabel(row)}
+    <CardPress
+      track={on ? "Now event" : "Up next event"}
+      label={homeEventLabel(row)}
+      corners="control"
       onPress={open}
       onPressIn={
         council ? undefined : () => warm({ kind: "event", id: eventId })
       }
-      style={({ pressed }) => pressed && { opacity: opacity.pressed }}
     >
       <Ticket {...homeEventTicket(row)} small />
-    </Pressable>
+    </CardPress>
   );
 }
 

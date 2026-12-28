@@ -162,9 +162,6 @@ describe("web text-size scaling (rem units)", () => {
       "fieldPad",
       "rowGap",
       "lines",
-      "uploadTile",
-      "uploadGap",
-      "uploadRing",
     ] as const) {
       const name = `--spacing-composer-${tokenName(key)}`;
       expect(vars.get(name), name).toMatch(/^\d+(?:\.\d+)?px$/);

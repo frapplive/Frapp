@@ -49,7 +49,7 @@ import {
 import { settingsPageRoute } from "../shell/places";
 import { useShellNav } from "../shell/use-shell-nav";
 import { space, timing } from "@repo/theme/phone";
-import { TimeField } from "../ui/date-field";
+import { TimeField } from "@repo/ui/phone/time-field";
 import { Header } from "../ui/header";
 import { PickerRow } from "@repo/ui/phone/picker-row";
 import { Group, GroupNote } from "@repo/ui/phone/group";

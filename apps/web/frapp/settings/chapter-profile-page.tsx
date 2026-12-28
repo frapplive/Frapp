@@ -29,7 +29,7 @@ import {
   COUNCIL_SETTINGS_COPY,
 } from "@repo/validation";
 import { useNetwork } from "@/lib/providers/network-provider";
-import { PlateRow } from "../ui/plate";
+import { PlateRow } from "@repo/ui/web/plate";
 import { Group } from "@repo/ui/web/group";
 import { Row } from "@repo/ui/web/row";
 import { SectionHeader } from "@repo/ui/web/section-header";

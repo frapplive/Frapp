@@ -87,8 +87,8 @@ const DECLARE: {
   // The app's own base rule gives every element a solid border of no width.
   borderWidth: (value) => `border-width: ${line(value)}`,
   borderStyle: (value) => `border-style: ${value}`,
-  borderTopWidth: () => "border-top-width: 1px",
-  borderLeftWidth: () => "border-left-width: 1px",
+  borderTopWidth: (value) => `border-top-width: ${line(value)}`,
+  borderLeftWidth: (value) => `border-left-width: ${line(value)}`,
   borderRightWidth: () => "border-right-width: 1px",
   borderBottomWidth: (value) => `border-bottom-width: ${line(value)}`,
   borderRadius: (value) => `border-radius: ${token("radius", value)}`,
@@ -101,6 +101,9 @@ const DECLARE: {
   borderBottomRightRadius: (value) =>
     `border-bottom-right-radius: ${token("radius", value)}`,
   shadow: (value) => `box-shadow: ${token("shadow", value.replace(".", "-"))}`,
+  // A shadow, so the keyboard's own ring, an outline, is still seen over it.
+  ring: (value) =>
+    `box-shadow: 0 0 0 2px ${token("color", "pane")}, 0 0 0 4px ${colour(value)}`,
   opacity: (value) => `opacity: ${token("opacity", value)}`,
   overflow: (value) => `overflow: ${value}`,
   text: type,

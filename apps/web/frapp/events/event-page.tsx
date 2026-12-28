@@ -40,7 +40,6 @@ import { Button } from "@repo/ui/web/button";
 import { cn } from "../ui/cn";
 import { actionFailure, useFailureToast } from "@repo/ui/web/failure-toast";
 import type { MenuEntry } from "@repo/ui/web/menu";
-import { RecordBars } from "../ui/record-bars";
 import { PaneHeader } from "../ui/pane-header";
 import { useElementWidth } from "../ui/element-width";
 import { Pane, PaneBody, paneEdgeClass } from "../ui/pane";
@@ -63,7 +62,7 @@ import { AttendanceMarking } from "./take-attendance";
 import { useMinutesStartButton } from "./minutes-start";
 import { StartNow } from "./start-now";
 import { useMinutesMenu } from "../minutes/minutes-menu";
-import { scrollWithin } from "../ui/scroll-within";
+import { scrollWithin } from "@repo/ui/web/scroll-within";
 import { EventPeople } from "./event-people";
 import { eventFullPagePath, loneEntry, useEventMenu } from "./event-menu";
 import { IconButton } from "@repo/ui/web/icon-button";
@@ -73,6 +72,7 @@ import {
   SuggestionFormPane,
   type SuggestionOpening,
 } from "./suggested-task-card";
+import { SkeletonRecord } from "@repo/ui/web/skeleton";
 
 /** The one-shot mark a link uses to open Ask to be excused (`?excuse=1`). */
 const EXCUSE_PARAM = WEB_ADDRESS_PARAMS.events.excuse;
@@ -533,7 +533,7 @@ function EventPageBody({
       return (
         <>
           {recorder.status}
-          <RecordBars label={EVENT_PAGE_WORDS.loading} />
+          <SkeletonRecord label={EVENT_PAGE_WORDS.loading} />
         </>
       );
     case "gone":

@@ -8,12 +8,16 @@ import {
 } from "@repo/formatting";
 import { selectionHaptic } from "@repo/ui/phone/haptics";
 import { color, space, text } from "@repo/theme/phone";
-import { DateField, formatTimeLabel, TimeField } from "../ui/date-field";
+import { DateField } from "@repo/ui/phone/date-field";
+import {
+  EVENING,
+  formatTimeLabel,
+  TimeField,
+  timeOnADay,
+} from "@repo/ui/phone/time-field";
 import { useAccent } from "@repo/ui/phone/around";
 import { LinkButton } from "@repo/ui/phone/link-button";
 import { PickRow } from "./form-rows";
-
-const TIME = /^([01]\d|2[0-3]):([0-5]\d)$/;
 
 /**
  * A day and a time as a row says them (#7976): "Today, 9:00 PM",
@@ -31,17 +35,9 @@ export function whenRowWords(
   const shown = dayWords
     ? dayWords.charAt(0).toUpperCase() + dayWords.slice(1)
     : "";
-  const clock = time && TIME.test(time) ? formatTimeLabel(time) : "";
+  const clock = formatTimeLabel(time);
   if (shown && clock) return `${shown}, ${clock}`;
   return shown || clock || null;
-}
-
-/** `HH:mm` on a fixed day, for the time picker. */
-function timeOnADay(time: string | null, anchor: string): Date {
-  const match = TIME.exec(time ?? "") ?? TIME.exec(anchor);
-  return match
-    ? new Date(2023, 0, 1, Number(match[1]), Number(match[2]))
-    : new Date(2023, 0, 1, 19);
 }
 
 /**
@@ -64,7 +60,7 @@ export function WhenRow({
   onTime,
   placeholder,
   min,
-  timeAnchor = "19:00",
+  timeAnchor = EVENING,
   clear,
   clearTime,
   startOpen,
@@ -152,7 +148,7 @@ export function WhenRow({
                 />
               ) : ios ? (
                 <DateTimePicker
-                  value={timeOnADay(time ?? null, timeAnchor)}
+                  value={timeOnADay(time) ?? timeOnADay(timeAnchor) ?? today}
                   mode="time"
                   display="compact"
                   themeVariant="dark"

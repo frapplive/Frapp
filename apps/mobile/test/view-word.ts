@@ -3,7 +3,7 @@ import { CONTROL_WORDS } from "@repo/validation";
 import type { ReactTestInstance, ReactTestRenderer } from "react-test-renderer";
 
 /**
- * Works a screen's `ViewWord` (`frapp/ui/view-word.tsx`) the way a person
+ * Works a screen's `ViewWord` (`@repo/ui/phone/view-word`) the way a person
  * does: opens the word under a page's name, then reads or presses what is in
  * its list. A page can have a second one further down (an event's sections
  * under the calendar's views), so a view is looked for in each.
@@ -18,7 +18,7 @@ export function viewWord(tree: () => ReactTestRenderer) {
   const words = () =>
     root().findAll(
       (node) =>
-        node.props.testID === "view-word" &&
+        node.props.testID === "view-word.word" &&
         (node.type as unknown) === "Pressable",
     );
   const press = (node: ReactTestInstance) =>
@@ -74,7 +74,7 @@ export function viewWord(tree: () => ReactTestRenderer) {
       // On a page of one view the word is the filter's own door.
       const row = listed("button").find(
         (node) =>
-          node.props.testID !== "view-word" &&
+          node.props.testID !== "view-word.word" &&
           spoken(node).startsWith("Filter"),
       );
       if (row) await press(row);

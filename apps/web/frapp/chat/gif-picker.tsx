@@ -25,7 +25,7 @@ import { cn } from "../ui/cn";
 import { SearchField } from "@repo/ui/web/field";
 import { FOCUS_CLASS } from "@repo/ui/web/focus";
 import { Popover } from "@repo/ui/web/popover";
-import { Tabs } from "../ui/segments";
+import { Tabs } from "@repo/ui/web/segments";
 import { EmptyLine } from "@repo/ui/web/empty-line";
 import { ErrorCard } from "@repo/ui/web/error-card";
 import { Symbol } from "@repo/ui/web/symbol";
@@ -145,71 +145,72 @@ function GifPanel({
   );
 
   return (
-    <Tabs
-      label={GIF_PICKER_WORDS.label}
-      value={tab}
-      onChange={setTab}
-      className="fr:gap-2 fr:px-3 fr:pt-3"
-      tabs={[
-        {
-          value: "search",
-          label: GIF_PICKER_WORDS.search,
-          content: (
-            <div className="fr:flex fr:flex-col fr:gap-2">
-              <SearchField
-                value={query}
-                onChange={setQuery}
-                label={GIF_PICKER_WORDS.field(provider)}
-                placeholder={GIF_PICKER_WORDS.field(provider)}
-                size="base"
-                autoFocus
-              />
-              <GifScroller
-                resetKey={query}
-                busy={search.isLoading || search.isSearching}
-                hasMore={search.hasNextPage}
-                loadingMore={search.isFetchingNextPage}
-                moreFailed={search.isFetchNextPageError}
-                onMore={() => void search.fetchNextPage()}
-              >
-                {search.isError && search.results.length === 0 ? (
+    <div className="fr:flex fr:flex-col fr:px-3 fr:pt-3">
+      <Tabs
+        label={GIF_PICKER_WORDS.label}
+        value={tab}
+        onChange={setTab}
+        tabs={[
+          {
+            value: "search",
+            label: GIF_PICKER_WORDS.search,
+            content: (
+              <div className="fr:flex fr:flex-col fr:gap-2">
+                <SearchField
+                  value={query}
+                  onChange={setQuery}
+                  label={GIF_PICKER_WORDS.field(provider)}
+                  placeholder={GIF_PICKER_WORDS.field(provider)}
+                  size="base"
+                  autoFocus
+                />
+                <GifScroller
+                  resetKey={query}
+                  busy={search.isLoading || search.isSearching}
+                  hasMore={search.hasNextPage}
+                  loadingMore={search.isFetchingNextPage}
+                  moreFailed={search.isFetchNextPageError}
+                  onMore={() => void search.fetchNextPage()}
+                >
+                  {search.isError && search.results.length === 0 ? (
+                    <ErrorCard
+                      title={GIF_PICKER_WORDS.failed}
+                      onRetry={() => void search.refetch()}
+                    />
+                  ) : search.isLoading ? (
+                    <GifSkeleton />
+                  ) : search.results.length === 0 ? (
+                    <EmptyLine line={GIF_PICKER_WORDS.noMatch(query.trim())} />
+                  ) : (
+                    grid(search.results)
+                  )}
+                </GifScroller>
+              </div>
+            ),
+          },
+          {
+            value: "favorites",
+            label: GIF_PICKER_WORDS.favorites,
+            content: (
+              <GifScroller resetKey="favorites" busy={favorites.isLoading}>
+                {favorites.isError ? (
                   <ErrorCard
-                    title={GIF_PICKER_WORDS.failed}
-                    onRetry={() => void search.refetch()}
+                    title={GIF_PICKER_WORDS.favoritesFailed}
+                    onRetry={() => void favorites.refetch()}
                   />
-                ) : search.isLoading ? (
+                ) : favorites.isLoading ? (
                   <GifSkeleton />
-                ) : search.results.length === 0 ? (
-                  <EmptyLine line={GIF_PICKER_WORDS.noMatch(query.trim())} />
+                ) : favorites.favorites.length === 0 ? (
+                  <EmptyLine line={GIF_PICKER_WORDS.noFavorites} />
                 ) : (
-                  grid(search.results)
+                  grid(favorites.favorites)
                 )}
               </GifScroller>
-            </div>
-          ),
-        },
-        {
-          value: "favorites",
-          label: GIF_PICKER_WORDS.favorites,
-          content: (
-            <GifScroller resetKey="favorites" busy={favorites.isLoading}>
-              {favorites.isError ? (
-                <ErrorCard
-                  title={GIF_PICKER_WORDS.favoritesFailed}
-                  onRetry={() => void favorites.refetch()}
-                />
-              ) : favorites.isLoading ? (
-                <GifSkeleton />
-              ) : favorites.favorites.length === 0 ? (
-                <EmptyLine line={GIF_PICKER_WORDS.noFavorites} />
-              ) : (
-                grid(favorites.favorites)
-              )}
-            </GifScroller>
-          ),
-        },
-      ]}
-    />
+            ),
+          },
+        ]}
+      />
+    </div>
   );
 }
 

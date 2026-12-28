@@ -10,7 +10,7 @@ import type { RushBidVoteAnswer } from "@repo/validation";
 import { cn } from "../ui/cn";
 import { Face } from "@repo/ui/web/face";
 import { Popover } from "@repo/ui/web/popover";
-import { Tabs } from "../ui/segments";
+import { Tabs } from "@repo/ui/web/segments";
 import { EmptyLine } from "@repo/ui/web/empty-line";
 import { ErrorCard } from "@repo/ui/web/error-card";
 import { Skeleton, SkeletonRow } from "@repo/ui/web/skeleton";

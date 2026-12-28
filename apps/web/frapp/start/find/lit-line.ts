@@ -1,7 +1,7 @@
 "use client";
 
 import { type KeyboardEvent, useId, useState } from "react";
-import { scrollWithin } from "../../ui/scroll-within";
+import { scrollWithin } from "@repo/ui/web/scroll-within";
 
 /**
  * The lines of a card that a field drives: the cursor stays in the field, Up

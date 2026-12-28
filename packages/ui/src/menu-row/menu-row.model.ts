@@ -53,6 +53,8 @@ export type RowSaid = MenuRowWords &
     count?: number;
     /** A count that asks for something. */
     countTone?: "warn";
+    /** The symbol of what it opens, at its end: a page's filters. */
+    end?: SymbolName;
     /** The check's room is kept, so counts line up down the list. */
     keepsRoom?: boolean;
   };
@@ -79,8 +81,10 @@ export function menuRowPicks({
 export const menuRowEnds = ({
   checked,
   opens,
+  end,
   steps,
-}: Pick<MenuRowSaid, "checked" | "opens"> & MenuRowSteps): SymbolName[] => [
+}: Pick<RowSaid, "checked" | "opens" | "end"> & MenuRowSteps): SymbolName[] => [
   ...(checked ? (["check"] as const) : []),
   ...(steps === "in" ? (["open"] as const) : opens ? (["opens"] as const) : []),
+  ...(end ? [end] : []),
 ];

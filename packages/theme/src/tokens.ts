@@ -1140,8 +1140,8 @@ export type TypeRoleName = keyof typeof type;
 
 /**
  * The chat composer's anatomy (#7626), once for web and the phone: how big
- * each part is, how far apart, what type the words are set in, what Send
- * is filled with, and which glyph each control draws. Web's stylesheet
+ * each part is, how far apart, what type the words are set in, and which
+ * glyph each control draws. Web's stylesheet
  * gets its `--spacing-composer-*` variables from here (`frapp-css.ts`) and
  * `./phone` re-exports it, so the two composers can't size or
  * colour a part differently. What shows when is the composer model
@@ -1199,20 +1199,6 @@ export const composerAnatomy = {
   /** Between the lines over the box. */
   lines: space[2],
   /**
-   * What is replied to, changed or forwarded, at the box's top (#8755): from
-   * its edge to its words (the field's own start, where the words have a row
-   * to themselves), and above and below.
-   */
-  quoteX: space[3.5],
-  quoteY: space[1],
-  /**
-   * A photo or file waiting in the box, square, in a row over the words
-   * (Paul, 2026-12-17, after ChatGPT's and Gemini's composers).
-   */
-  uploadTile: space[16],
-  /** Between two waiting photos, and from the row to the words under it. */
-  uploadGap: space[2],
-  /**
    * A GIF waiting in the box, whole and at its own shape: the tallest and the
    * widest it stands, and the least either side is, so it can still be
    * pressed (`waitingGifSize`).
@@ -1220,7 +1206,7 @@ export const composerAnatomy = {
   gif: { height: 96, width: 240, least: space[12] },
   /**
    * How a card or a GIF lands in the box: up from `from` past `past` to rest,
-   * each step this share of the signature beat (`card-landing.tsx`).
+   * each step this share of the signature beat (`useLanding`).
    */
   landing: { from: 0.9, past: 1.03, step: 0.29 },
   /**
@@ -1238,19 +1224,6 @@ export const composerAnatomy = {
    * Web's panes set the space around their composer themselves.
    */
   above: space[2.5],
-  /** The box's corner and Send's, by radius name, so a shape set reaches both. */
-  corner: "composer",
-  sendCorner: "send",
-  /** Send's fill and glyph colour, ready and grey (Paul, 2026-11-28), by colour name. */
-  send: {
-    fill: "mainButton",
-    /** Under a pointer (web) and under a finger (the phone). */
-    fillHover: "mainButtonHover",
-    fillPressed: "mainButtonPressed",
-    on: "onMainButton",
-    fillOff: "fillActive",
-    onOff: "textOff",
-  },
   /** The glyph each control draws, by its semantic name (the phone's `Symbol` names). */
   glyph: {
     plus: "plus",
@@ -1264,39 +1237,23 @@ export const composerAnatomy = {
   },
 } as const satisfies Record<string, unknown> & {
   field: TypeRoleName;
-  corner: keyof typeof radius;
-  sendCorner: keyof typeof radius;
-  send: Record<string, ColorToken>;
 };
 
 /**
- * A reply's quote of the message it answers (#8205; Paul, 2026-12-17, after
- * Discord's and Frapp's own before the new look): one line over the reply,
- * the original author's tiny face, their name and the words, with a line
- * from the reply's face (Compact: from the words' edge) up into it. In
- * Bubbles the quote is a faint bubble of its own over the reply's. Web's and
- * the phone's rows read these, and `replyElbow` places the line.
+ * Where the line into a reply's quote runs (#8205); how the quote is drawn is
+ * its look's (`packages/ui/src/reply-quote`).
  */
 export const replyAnatomy = {
-  /** The original author's face, before their name. */
-  face: size.faceTiny,
-  /** Between the face, the name and the words. */
-  gap: space[1.5],
   /** The quote's line, as tall as an `icon` so the face sits centred in it. */
   line: size.icon,
   /** From the quote's line to the row it sits over. */
   below: space[0.5],
-  /** The line's stroke, and its one rounded corner. */
+  /** The line's stroke. */
   stroke: 2,
-  corner: radius.mark,
   /** Between the line's end and the quote's face. */
   reach: space[1],
   /** Compact's run from the words' edge, where the line drops, to the quote. */
   run: space[4],
-  /** Bubbles' quote bubble: its corner and its inset across and down. */
-  bubbleCorner: radius.group,
-  bubbleX: space[2.5],
-  bubbleY: space[0.5],
 } as const;
 
 /**
@@ -1563,6 +1520,12 @@ export const timing = {
   hoverWordDelay: 400,
   /** Web: inside this long after one word closed, the next shows at once. */
   hoverWordSkip: 200,
+  /**
+   * The phone: how long a press waits for the keyboard's last change. On a
+   * simulator the change was heard up to 11 ms after the press (#9105); this
+   * leaves a busy phone room, and is too short to notice.
+   */
+  keyboardSettle: 50,
   /** The phone: how long a word stays up after the tap that asked for it. */
   hoverWordShown: 2400,
   /** The phone: the same, for a word with a second line to read. */

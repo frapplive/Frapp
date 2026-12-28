@@ -32,7 +32,12 @@ import {
   SIGNUP_ANSWER_NOTE_MAX_LENGTH,
   MORE_CARD_WORDS,
 } from "@repo/validation";
-import { ChatCard } from "@repo/ui/web/chat-card";
+import {
+  CardLine,
+  CardTitle,
+  CardType,
+  ChatCard,
+} from "@repo/ui/web/chat-card";
 import { Button } from "@repo/ui/web/button";
 import { cn } from "../ui/cn";
 import { EmojiText } from "@repo/ui/web/emoji";
@@ -40,7 +45,6 @@ import { TextField } from "@repo/ui/web/field";
 import { FOCUS_CLASS } from "@repo/ui/web/focus";
 import { Menu } from "@repo/ui/web/menu";
 import { LinkButton } from "@repo/ui/web/link-button";
-import { CardLine, CardTitle, CardType } from "../ui/message-card";
 import { ProgressBar } from "@repo/ui/web/progress";
 import { Symbol } from "@repo/ui/web/symbol";
 import { exportEntries } from "./export-entries";
@@ -133,7 +137,7 @@ export function SignupCard({
       <CardType>{signupCardEyebrow(payload, tally, now)}</CardType>
       <CardTitle id={titleId} text={payload.title} />
       {payload.note ? (
-        <CardLine className="fr:mt-1 fr:whitespace-pre-wrap fr:break-words">
+        <CardLine over="near">
           <EmojiText text={payload.note} />
         </CardLine>
       ) : null}
@@ -196,7 +200,7 @@ export function SignupCard({
                 {signupSlotSpoken(slot, tally)}
               </span>
               {names ? (
-                <CardLine className="fr:line-clamp-2">
+                <CardLine lines="two">
                   <EmojiText text={names} />
                 </CardLine>
               ) : null}
@@ -250,7 +254,7 @@ export function SignupCard({
         )
       ) : null}
       <div className="fr:flex fr:items-center fr:gap-3">
-        <CardLine className="fr:min-w-0 fr:flex-1">
+        <CardLine place="fills">
           {cardFacts(
             signupCardFooter(payload, tally),
             signupDeadlineLine(payload, now),

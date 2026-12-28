@@ -6,7 +6,7 @@ import { cn } from "../ui/cn";
 import { HoverWord } from "@repo/ui/web/hover-word";
 import { MessageBody } from "./message-body";
 import { MessageCard } from "./message-card";
-import { ReplyLine } from "./reply-quote";
+import { ReplyLine } from "@repo/ui/web/reply-quote";
 import { CompactName, RowByline, RowFace } from "./row-author";
 import { LEAD_GAP_CLASS } from "./row-lead";
 import { EditedMark, MarksUnderCard, RowMarks } from "./row-marks";

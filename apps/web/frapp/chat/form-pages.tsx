@@ -46,7 +46,7 @@ import { Picker } from "@repo/ui/web/picker";
 import { RadioGroup, RadioRow } from "@repo/ui/web/radio";
 import { SectionHeader } from "@repo/ui/web/section-header";
 import { LinkButton } from "@repo/ui/web/link-button";
-import { Choice, ViewSwitch } from "../ui/segments";
+import { Choice, ViewSwitch } from "@repo/ui/web/segments";
 import { ErrorCard } from "@repo/ui/web/error-card";
 import { Skeleton, SkeletonControl, SkeletonLine } from "@repo/ui/web/skeleton";
 import { Symbol } from "@repo/ui/web/symbol";
@@ -352,22 +352,23 @@ function QuestionField({
       break;
     case "yes_no":
       control = (
-        <Choice<string>
-          track="form-pages: spoken title"
-          label={spokenTitle}
-          size="base"
-          value={text || null}
-          options={FORM_YES_NO_OPTIONS.map((option) => ({
-            value: option.id,
-            label: option.label,
-            disabled: readOnly,
-          }))}
-          onChange={(next) => {
-            if (readOnly || next === text) return;
-            onChange(next);
-          }}
-          className="fr:self-start"
-        />
+        <div className="fr:flex fr:self-start">
+          <Choice<string>
+            track="form-pages: spoken title"
+            label={spokenTitle}
+            size="base"
+            value={text || null}
+            options={FORM_YES_NO_OPTIONS.map((option) => ({
+              value: option.id,
+              label: option.label,
+              disabled: readOnly,
+            }))}
+            onChange={(next) => {
+              if (readOnly || next === text) return;
+              onChange(next);
+            }}
+          />
+        </div>
       );
       break;
     case "multiple_choice":

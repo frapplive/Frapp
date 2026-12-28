@@ -27,15 +27,19 @@ import {
   MORE_CARD_WORDS,
 } from "@repo/validation";
 import { AnswerMark } from "@repo/ui/web/answer-mark";
-import { ChatCard } from "@repo/ui/web/chat-card";
+import {
+  CardLine,
+  CardTitle,
+  CardType,
+  ChatCard,
+} from "@repo/ui/web/chat-card";
 import { Button } from "@repo/ui/web/button";
 import { cn } from "../ui/cn";
 import { EmojiText } from "@repo/ui/web/emoji";
 import { FOCUS_CLASS, REACH_CLASS } from "@repo/ui/web/focus";
-import { CardLine, CardLink, CardTitle, CardType } from "../ui/message-card";
 import { pressAttributes } from "@repo/ui/web/press-name";
 import { ProgressBar } from "@repo/ui/web/progress";
-import { LinkButton } from "@repo/ui/web/link-button";
+import { LinkButton, WordLink } from "@repo/ui/web/link-button";
 import type { RowKit } from "./row-kit";
 import { Symbol } from "@repo/ui/web/symbol";
 
@@ -91,14 +95,15 @@ export function FindTimeCard({
       <ChatCard>
         <CardType>{view.type}</CardType>
         <CardTitle text={payload.title} />
-        <CardLine className="fr:mt-1">
-          <span className="fr:text-text">{view.made.when}</span>
+        <CardLine over="near" ink="words">
+          {view.made.when}
         </CardLine>
         {view.made.counts ? <CardLine>{view.made.counts}</CardLine> : null}
         <div className="fr:mt-2 fr:flex">
-          <CardLink href={eventWebHref(view.made.eventId)}>
-            {FIND_TIME_CARD_WORDS.viewEvent}
-          </CardLink>
+          <WordLink
+            label={FIND_TIME_CARD_WORDS.viewEvent}
+            href={eventWebHref(view.made.eventId)}
+          />
         </div>
       </ChatCard>
     );
@@ -109,13 +114,13 @@ export function FindTimeCard({
       <CardType>{view.type}</CardType>
       <CardTitle text={payload.title} />
       {payload.note ? (
-        <CardLine className="fr:whitespace-pre-wrap fr:break-words">
+        <CardLine>
           <EmojiText text={payload.note} />
         </CardLine>
       ) : null}
       <div className="fr:@container">
         <div className={cn(BESIDE_ANSWERS_CLASS, "fr:items-end fr:gap-2.5")}>
-          <CardLine className="fr:min-w-0 fr:flex-1">{view.facts}</CardLine>
+          <CardLine place="fills">{view.facts}</CardLine>
           {/* Each button says its own answer to a screen reader. */}
           <div aria-hidden="true" className={ANSWERS_CLASS}>
             {FIND_TIME_ANSWERS.map((answer) => (
@@ -253,7 +258,7 @@ function TimeRow({
           className="fr:flex fr:flex-col fr:gap-1 fr:pt-1 fr:pb-1.5"
         >
           {names().map(({ label, names: who }) => (
-            <CardLine key={label} className="fr:break-words">
+            <CardLine key={label}>
               <span className="fr:font-semibold">{label}:</span>{" "}
               <EmojiText text={who} />
             </CardLine>

@@ -19,7 +19,6 @@ import {
   motion,
   opacity,
   radius,
-  replyAnatomy,
   scrollbar,
   shadow,
   type Shadow,
@@ -300,11 +299,6 @@ export function frappThemeVars(): readonly (readonly [
           "fieldMax",
           "rowGap",
           "lines",
-          "quoteX",
-          "quoteY",
-          "uploadTile",
-          "uploadGap",
-          "uploadRing",
         ] as const
       ).map(
         (key) =>
@@ -314,13 +308,6 @@ export function frappThemeVars(): readonly (readonly [
               ? rem(composerAnatomy[key])
               : px(composerAnatomy[key]),
           ] as const,
-      ),
-    ],
-    [
-      "A reply's quote (#8205): the phone reads the same values",
-      (["gap", "line", "below", "reach", "bubbleX", "bubbleY"] as const).map(
-        (key) =>
-          [`--spacing-reply-${tokenName(key)}`, px(replyAnatomy[key])] as const,
       ),
     ],
     [
