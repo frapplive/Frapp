@@ -1128,14 +1128,14 @@ describe("useFindFlow", () => {
 
     it("tells an invite from the Paste button apart, and never what was pasted", () => {
       const page = open();
-      page.do((flow) => flow.openPasted(null));
-      page.do((flow) => flow.openPasted("correct-horse-battery"));
-      expect(page.now.pasteError).toBe(START_WORDS.badLink);
+      page.do((flow) => expect(flow.openPasted(null)).toBe(false));
+      page.do((flow) =>
+        expect(flow.openPasted("correct-horse-battery")).toBe(false),
+      );
       expect(go.toInvite).not.toHaveBeenCalled();
       const token = "00000000-0000-4000-8000-000000000001";
       const link = mintJoinUrl(PRODUCTION_APP_ORIGIN, token);
-      page.do((flow) => flow.openPasted(link));
-      expect(page.now.pasteError).toBeNull();
+      page.do((flow) => expect(flow.openPasted(link)).toBe(true));
       expect(go.toInvite).toHaveBeenCalledExactlyOnceWith(token);
       const sent = funnel.sent();
       expect(sent.match(/wrong_link/g)).toHaveLength(2);

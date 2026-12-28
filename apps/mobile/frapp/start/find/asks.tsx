@@ -9,8 +9,8 @@ import { color, space, text } from "@repo/theme/phone";
 import { Button } from "@repo/ui/phone/button";
 import { Field, SearchField, TextField } from "@repo/ui/phone/field";
 import { Later } from "@repo/ui/phone/start-later";
-import { useSays } from "@repo/ui/phone/says";
 import { LinkButton } from "@repo/ui/phone/link-button";
+import { errorToast } from "@repo/ui/phone/toast";
 import type { Leaving } from "../leaving";
 import { PasteButton } from "../../ui/paste-button";
 import { Picks } from "../picks";
@@ -31,22 +31,22 @@ export function Search({ flow }: { flow: FindFlow }) {
 /**
  * The ways in that aren't searching. Paste stands beside the invite it is for:
  * someone who installed Frapp from an invite has its link on their clipboard
- * (#8844). What it refused is said where those words were, so nothing under it
- * moves.
+ * (#8844).
  */
 export function OtherWays({ flow }: { flow: FindFlow }) {
-  const { pasteError } = flow;
-  useSays(pasteError);
+  const paste = (words: string | null) => {
+    if (!flow.openPasted(words))
+      errorToast({
+        line: START_WORDS.badLink,
+        track: "find-flow: wrong paste",
+      });
+  };
   return (
     <Aside>
       <View>
         <View style={styles.invite}>
-          {pasteError ? (
-            <Text style={styles.refused}>{pasteError}</Text>
-          ) : (
-            <Later strong label={START_WORDS.haveLink} onPress={flow.paste} />
-          )}
-          <PasteButton onPaste={flow.openPasted} />
+          <Later strong label={START_WORDS.haveLink} onPress={flow.paste} />
+          <PasteButton onPaste={paste} />
         </View>
         <Later
           strong
@@ -228,7 +228,6 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     columnGap: space[2],
   },
-  refused: { ...text("label", "medium"), color: color.bad },
   account: { alignItems: "center" },
   another: {
     flexDirection: "row",

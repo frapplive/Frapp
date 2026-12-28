@@ -502,22 +502,18 @@ describe("finding your chapter on the phone", () => {
       );
     });
 
-    it("says beside Paste that something else isn't one, until they search", async () => {
-      clipboard.mockResolvedValue("hunter2-hunter2");
+    it.each([
+      ["something else", async () => "hunter2-hunter2"],
+      ["nothing it can read", () => Promise.reject(new Error("no clipboard"))],
+    ])("says %s isn't one, and leaves the other way there", async (_, held) => {
+      clipboard.mockImplementation(held);
       await draw();
       await press(START_WORDS.paste);
       expect(router.push).not.toHaveBeenCalled();
-      expect(words()).toContain(START_WORDS.badLink);
-      expect(find(START_WORDS.haveLink)).toHaveLength(0);
-      await type(START_WORDS.findTitle, "K");
-      expect(words()).not.toContain(START_WORDS.badLink);
-    });
-
-    it("says the same of a clipboard that can't be read", async () => {
-      clipboard.mockRejectedValue(new Error("no clipboard"));
-      await draw();
-      await press(START_WORDS.paste);
-      expect(words()).toContain(START_WORDS.badLink);
+      expect(state.toast).toHaveBeenCalledWith(
+        expect.objectContaining({ line: START_WORDS.badLink }),
+      );
+      expect(find(START_WORDS.haveLink)).not.toHaveLength(0);
     });
 
     it("refuses anything else under the field", async () => {

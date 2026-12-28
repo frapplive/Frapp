@@ -328,8 +328,6 @@ export function useFindFlow({
     setWrongLink(false);
   };
 
-  // What the clipboard held when Paste was pressed wasn't an invite.
-  const [wrongPaste, setWrongPaste] = useState(false);
   const refuseLink = () =>
     record({
       step: "choose-way-in",
@@ -404,10 +402,8 @@ export function useFindFlow({
     back: member || before ? back : null,
 
     query,
-    typeQuery: (next: string) => {
-      setWrongPaste(false);
-      move({ query: next.slice(0, CHAPTER_NAME_MAX_LENGTH) });
-    },
+    typeQuery: (next: string) =>
+      move({ query: next.slice(0, CHAPTER_NAME_MAX_LENGTH) }),
     /** Whether the results have taken the place of everything at rest. */
     searching,
     results: searching ? resultsOf(answer, { typed, slow, unlisted }) : null,
@@ -492,19 +488,18 @@ export function useFindFlow({
     /**
      * What a Paste button read, the phone's: null for a clipboard with no
      * words on it. The web copies the invite as someone leaves to get the app.
+     * False when there was no invite in it, for the app to say so.
      */
-    openPasted: (words: string | null) => {
+    openPasted: (words: string | null): boolean => {
       const token = pastedInviteToken(words);
-      setWrongPaste(!token);
       if (!token) {
         refuseLink();
-        return;
+        return false;
       }
       funnel.goBy("paste-button");
       go.toInvite(token);
+      return true;
     },
-    /** Beside that button, until something else is done. */
-    pasteError: wrongPaste ? START_WORDS.badLink : null,
 
     /** What is typed at a step that types one thing. */
     typedIn,
