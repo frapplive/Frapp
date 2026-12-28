@@ -304,12 +304,11 @@ export const COUNCIL_ASK_WORDS = {
   title: (council: string) => `Ask to join ${council}?`,
   /**
    * What the officer agrees to: the ask carries the address they confirmed.
-   * Only the owner changes these words, so they still say "interest form"
-   * where the apps say "sign-up form".
+   * Only the owner changes these words.
    */
   sees: (recruits: boolean) =>
     recruits
-      ? "The council will see your school email. Once you join, it sees your officers' names and emails, and everyone on your interest form."
+      ? "The council will see your school email. Once you join, it sees your officers' names and emails, and everyone on your sign-up form."
       : "The council will see your school email. Once you join, it sees your officers' names and emails.",
   ask: "Ask to join",
   asked: "Request sent",
@@ -327,7 +326,7 @@ export const COUNCIL_INVITE_WORDS = {
     by ? `Invited ${day} by ${by}` : `Invited ${day}`,
   sees: (recruits: boolean) =>
     recruits
-      ? "The council sees your officers' names and emails. It also sees everyone on your interest form, how many bids you give and who joins, and can share those with your school."
+      ? "The council sees your officers' names and emails. It also sees everyone on your sign-up form, how many bids you give and who joins, and can share those with your school."
       : "The council sees your officers' names and emails.",
   later: "Not now",
   join: "Join",

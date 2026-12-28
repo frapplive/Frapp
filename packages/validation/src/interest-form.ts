@@ -356,13 +356,12 @@ export function interestFormDoneLine(chapterName: string): string {
 
 /**
  * The withdraw link's page (`/withdraw`). It says what happens to someone's
- * details, so only the owner changes its words: it still says "interest form"
- * where the apps say "sign-up form".
+ * details, so only the owner changes its words.
  */
 export const INTEREST_FORM_WITHDRAW_COPY = {
   title: "Your recruitment information",
   intro: (chapter: string) =>
-    `You filled in ${chapter}'s interest form. Choose what to do with what you shared.`,
+    `You filled in ${chapter}'s sign-up form. Choose what to do with what you shared.`,
   chapter: (chapter: string) => `Withdraw from ${chapter}`,
   chapterLine: (chapter: string) =>
     `${chapter} stops recruiting you and loses the details you gave them.`,

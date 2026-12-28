@@ -1065,10 +1065,10 @@ export class InterestFormService {
     const isNew =
       result.candidate_created === true || result.candidate_reopened === true;
     await this.tellChapter(chapter.id, result.candidate_id, {
-      title: isNew ? 'New interest form' : 'Interest form updated',
+      title: isNew ? 'New sign-up' : 'Sign-up updated',
       body: isNew
-        ? `${name} filled in your interest form.`
-        : `${name} sent your interest form again.`,
+        ? `${name} filled in your sign-up form.`
+        : `${name} sent your sign-up form again.`,
     });
     await this.cardSignUp(
       chapter.id,
