@@ -87,6 +87,7 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
       "Buttons grow with your phone's text size, so their words fit.",
       "Edit profile says what needs fixing right under the line it's about.",
       "Messages brought over from Discord now show their reactions.",
+      "Pressing and holding a message opens its menu sooner.",
     ],
   },
   {
