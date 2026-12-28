@@ -317,6 +317,18 @@ describe("the sign-up card", () => {
     });
   });
 
+  it("claims a slot again when the first tap never showed", () => {
+    const { act: answer } = draw(
+      message({ kind: "signup", payload: SIGNUP } as Partial<ChatMessage>),
+    );
+    press(only("button", "Sign up: Friday"));
+    press(only("button", "Sign up: Friday"));
+    expect(answer).toHaveBeenCalledTimes(2);
+    expect(answer).toHaveBeenLastCalledWith(expect.anything(), "signup", {
+      slot_ids: ["fri"],
+    });
+  });
+
   it("takes no claim on a closed card", () => {
     draw(
       message({
