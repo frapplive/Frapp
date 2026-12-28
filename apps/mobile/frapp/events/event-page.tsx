@@ -260,8 +260,7 @@ export function EventScreen({
     eventName: page.status === "ready" ? page.event.name : "",
     draftId: draft ? draft.meeting.id : null,
     draftingShown: !minuted,
-    startCardShown:
-      !minuted && !(page.status === "ready" && page.phase === "live"),
+    live: page.status === "ready" && page.phase === "live",
     notesShown: () => minuted || shownTab.current === "notes",
     onViewNotes: () => {
       setTab("notes");
@@ -277,7 +276,9 @@ export function EventScreen({
   });
   const recordedElsewhere =
     recordingNow && !recorder.recording && !recorder.holding;
-  const record = recordedElsewhere ? undefined : recorder.record;
+  // Nor while this phone only keeps a recording of it: that one goes first.
+  const keepsOne = recorder.here && !recorder.holding;
+  const record = recordedElsewhere || keepsOne ? undefined : recorder.record;
   // While the meeting is on: Start minutes, which asks Record or Write by
   // hand (3B8, #7282).
   const minutesStart = useMinutesStart(page.status === "ready" ? page : null, {

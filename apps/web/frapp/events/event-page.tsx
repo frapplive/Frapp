@@ -215,8 +215,7 @@ export function EventPage({
     eventName: page.status === "ready" ? page.event.name : "",
     draftId: draft ? draft.meeting.id : null,
     draftingShown: !minuted,
-    startCardShown:
-      !minuted && !(page.status === "ready" && page.phase === "live"),
+    live: page.status === "ready" && page.phase === "live",
     notesShown: () => minuted || shownTab.current === "notes",
     onViewNotes: openNotes,
   });
@@ -225,8 +224,10 @@ export function EventPage({
   // offered here, and writing by hand still is.
   const live = page.status === "ready" && page.phase === "live";
   const recordingNow = useEventRecordingNow(eventId, { enabled: live });
+  // Nor while this window only keeps a recording of it: that one goes first.
   const record =
-    recordingNow && !recorder.recording && !recorder.holding
+    (recordingNow && !recorder.recording && !recorder.holding) ||
+    (recorder.here && !recorder.holding)
       ? undefined
       : recorder.record;
   // While it is on, Start minutes sits beside Take attendance and the start

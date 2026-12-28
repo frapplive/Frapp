@@ -44,6 +44,7 @@ function harness() {
       platformSpentAfterMicroUsd: ESTIMATE.maxCostMicroUsd,
     }),
     refusal: jest.fn().mockResolvedValue(null),
+    isOpen: jest.fn().mockResolvedValue(true),
     settle: jest.fn().mockResolvedValue('settled'),
     expireHolds: jest.fn(),
     chapterUsage: jest.fn().mockResolvedValue([]),

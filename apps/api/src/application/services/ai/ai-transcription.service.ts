@@ -281,10 +281,15 @@ export class AiTranscriptionService {
       };
     }
 
+    // One already spent is no hold: the call would skip the caps, and its
+    // cost would have no row to land on.
+    const unspent =
+      !!input.holdId && (await this.spend.isOpen(call, input.holdId));
     const taken = takeHold();
-    const reservation = taken
-      ? ({ granted: true, reservationId: taken } as const)
-      : await this.spend.reserve(call, estimateOf(entry, maxSeconds));
+    const reservation =
+      taken && unspent
+        ? ({ granted: true, reservationId: taken } as const)
+        : await this.spend.reserve(call, estimateOf(entry, maxSeconds));
     if (!reservation.granted) {
       return {
         status: 'unavailable',

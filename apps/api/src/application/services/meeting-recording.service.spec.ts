@@ -100,8 +100,8 @@ class FakeRecordings implements IMeetingRecordingRepository {
     if (this.row) this.row.attendees_notified_at = null;
     return Promise.resolve();
   }
-  delete(_c: string, _m: string, uploadId?: string): Promise<void> {
-    if (!uploadId || this.row?.upload_id === uploadId) this.row = null;
+  delete(): Promise<void> {
+    this.row = null;
     return Promise.resolve();
   }
   listWithAudio(): Promise<MeetingRecording[]> {
@@ -278,6 +278,13 @@ async function transcribing(harness: ReturnType<typeof setup>) {
   await harness.service.uploaded(CHAPTER, MEETING, SECRETARY, target.upload_id);
   return target;
 }
+
+/** An upload the server turned away: no file, and no word of a deletion. */
+const NOT_TAKEN = {
+  status: 'failed',
+  failure_code: 'upload_incomplete',
+  storage_path: null,
+};
 
 describe('MeetingRecordingService', () => {
   it('registers itself as the meeting_transcription handler', () => {
@@ -528,9 +535,9 @@ describe('MeetingRecordingService', () => {
       ).rejects.toBeInstanceOf(DomainError);
       expect(runs.enqueue).not.toHaveBeenCalled();
       expect(meetings.notifyRecordingUploaded).not.toHaveBeenCalled();
-      // No failed row, whose line would say the recording was deleted: the
-      // device that made it still has it (#8890).
-      expect(recordings.row).toBeNull();
+      // Never a line that says the recording was deleted: the device that made
+      // it still has it (#8890).
+      expect(recordings.row).toMatchObject(NOT_TAKEN);
       expect(files.size).toBe(0);
     });
 
@@ -563,7 +570,7 @@ describe('MeetingRecordingService', () => {
         service.uploaded(CHAPTER, MEETING, SECRETARY, target.upload_id),
       ).rejects.toThrow('queue down');
       expect(files.size).toBe(0);
-      expect(recordings.row).toBeNull();
+      expect(recordings.row).toMatchObject(NOT_TAKEN);
       expect(transcription.release).toHaveBeenCalledWith(
         'meetings.transcribe',
         'hold-1',
@@ -1003,7 +1010,7 @@ describe('MeetingRecordingService', () => {
       await expect(confirm()).rejects.toMatchObject(LIMIT);
       expect(runs.enqueue).not.toHaveBeenCalled();
       expect(files.size).toBe(0);
-      expect(recordings.row).toBeNull();
+      expect(recordings.row).toMatchObject(NOT_TAKEN);
       // Its answer never arrived, so the device asks again: still not a yes.
       await expect(confirm()).rejects.toBeInstanceOf(ConflictError);
     });
@@ -1056,6 +1063,87 @@ describe('MeetingRecordingService', () => {
         holdId: null,
       });
       expect(again.transcription.release).not.toHaveBeenCalled();
+    });
+
+    it('two confirmations at once, room for one: the refused one never takes the recording the other was given', async () => {
+      const { service, upload, transcription, files, recordings } = setup();
+      const target = await upload();
+      transcription.hold.mockImplementation(() => {
+        // The first got here, held the last of the room and moved on.
+        recordings.row!.status = 'transcribing';
+        return Promise.resolve({ granted: false });
+      });
+      await expect(
+        service.uploaded(CHAPTER, MEETING, SECRETARY, target.upload_id),
+      ).resolves.toMatchObject({ status: 'transcribing' });
+      expect(files.size).toBe(1);
+    });
+
+    it.each(['replaced', 'failed'] as const)(
+      'gives the hold back and refuses when the upload was %s while it was confirmed',
+      async (how) => {
+        const { service, upload, transcription, recordings, runs } = setup();
+        const target = await upload();
+        transcription.hold.mockImplementation(() => {
+          if (how === 'replaced') recordings.row!.upload_id = 'another';
+          else recordings.row!.status = 'failed';
+          return Promise.resolve({ granted: true, holdId: 'hold-1' });
+        });
+        await expect(
+          service.uploaded(CHAPTER, MEETING, SECRETARY, target.upload_id),
+        ).rejects.toMatchObject({ body: { code: 'meeting.recording_ended' } });
+        expect(transcription.release).toHaveBeenCalledTimes(1);
+        expect(runs.enqueue).not.toHaveBeenCalled();
+      },
+    );
+
+    it('gives the hold back when the row cannot be written', async () => {
+      const { service, upload, transcription, recordings } = setup();
+      const target = await upload();
+      jest.spyOn(recordings, 'step').mockRejectedValueOnce(new Error('down'));
+      await expect(
+        service.uploaded(CHAPTER, MEETING, SECRETARY, target.upload_id),
+      ).rejects.toThrow('down');
+      expect(transcription.release).toHaveBeenCalledTimes(1);
+    });
+
+    it('refuses, holding nothing, when transcribing went off while the file was uploading', async () => {
+      const { service, upload, transcription, recordings } = setup();
+      const target = await upload();
+      transcription.availability.mockReturnValue({
+        available: false,
+        reason: 'disabled',
+      });
+      await expect(
+        service.uploaded(CHAPTER, MEETING, SECRETARY, target.upload_id),
+      ).rejects.toMatchObject({
+        body: { code: 'meeting.recording_unavailable' },
+      });
+      expect(transcription.hold).not.toHaveBeenCalled();
+      expect(recordings.row).toMatchObject(NOT_TAKEN);
+    });
+
+    it('keeps that the attendees were told when a later upload is turned away', async () => {
+      const { service, upload, transcription, recordings } = setup();
+      const target = await upload();
+      recordings.row!.attendees_notified_at = AT;
+      transcription.hold.mockResolvedValue({ granted: false });
+      await expect(
+        service.uploaded(CHAPTER, MEETING, SECRETARY, target.upload_id),
+      ).rejects.toMatchObject(LIMIT);
+      expect(recordings.row!.attendees_notified_at).toBe(AT);
+    });
+
+    it('refuses a second confirmation whose run has died unsettled', async () => {
+      const harness = setup();
+      const target = await transcribing(harness);
+      harness.runs.getForMember.mockResolvedValue({
+        status: 'failed',
+        failure_reason: 'attempts_exhausted',
+      });
+      await expect(
+        harness.service.uploaded(CHAPTER, MEETING, SECRETARY, target.upload_id),
+      ).rejects.toMatchObject({ body: { code: 'meeting.recording_ended' } });
     });
 
     it('refuses to confirm an upload that already ended, so a device that missed the answer keeps its copy', async () => {

@@ -117,17 +117,12 @@ export class SupabaseMeetingRecordingRepository implements IMeetingRecordingRepo
     if (error) throw new SupabaseQueryError(error);
   }
 
-  async delete(
-    chapterId: string,
-    meetingId: string,
-    uploadId?: string,
-  ): Promise<void> {
-    const mine = this.supabase
+  async delete(chapterId: string, meetingId: string): Promise<void> {
+    const { error } = await this.supabase
       .from('meeting_recordings')
       .delete()
       .eq('meeting_id', meetingId)
       .eq('chapter_id', chapterId);
-    const { error } = await (uploadId ? mine.eq('upload_id', uploadId) : mine);
     if (error) throw new SupabaseQueryError(error);
   }
 

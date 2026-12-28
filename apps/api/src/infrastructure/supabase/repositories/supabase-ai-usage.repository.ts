@@ -113,6 +113,15 @@ export class SupabaseAiUsageRepository implements IAiUsageRepository {
     return data as AiSpendCap;
   }
 
+  async isOpen(chapterId: string, reservationId: string): Promise<boolean> {
+    const { data, error } = await this.supabase.rpc('ai_spend_hold_open', {
+      p_reservation_id: reservationId,
+      p_chapter_id: chapterId,
+    });
+    if (error) throw new SupabaseQueryError(error);
+    return data === true;
+  }
+
   async settle(
     usage: AiUsageRecord,
     billReservation: boolean,

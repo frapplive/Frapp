@@ -39,6 +39,7 @@ const state = vi.hoisted(() => ({
   rowTone: "quiet" as "quiet" | "problem",
   keptFile: null as { uri: string; seconds: number } | null,
   limit: null as string | null,
+  refetchRecording: vi.fn(async () => undefined),
   /** The AI question is on the screen. */
   consentAsking: false,
   /** Whether the row offers the notice (it may record here). */
@@ -94,6 +95,7 @@ vi.mock("@repo/hooks/use-meetings", async (importOriginal) => ({
     data: state.server,
     isSuccess: true,
     isPending: false,
+    refetch: state.refetchRecording,
   }),
   useMeetingDraft: () => ({ data: state.draftRead }),
   useRequestMeetingDraft: () => ({ mutateAsync: state.askDraft }),
@@ -220,7 +222,7 @@ let recorder: EventRecorder;
 const page = {
   notesShown: false,
   draftingShown: false,
-  startCardShown: false,
+  live: false,
   viewNotes: vi.fn(),
 };
 /** The page hands its recorder out as it draws, as the event page reads it. */
@@ -234,7 +236,7 @@ function Page({ draftId }: { draftId: string | null }) {
     eventName: "Chapter",
     draftId,
     draftingShown: page.draftingShown,
-    startCardShown: page.startCardShown,
+    live: page.live,
     notesShown: () => page.notesShown,
     onViewNotes: page.viewNotes,
   });
@@ -318,7 +320,7 @@ beforeEach(() => {
   });
   page.notesShown = false;
   page.draftingShown = false;
-  page.startCardShown = false;
+  page.live = false;
 });
 afterEach(() => {
   act(() => tree?.unmount());
@@ -326,6 +328,22 @@ afterEach(() => {
 });
 
 describe("Record on a meeting's page", () => {
+  it("asks again whether the limit is reached as Record is pressed, since the page may be old (#8890)", async () => {
+    Object.assign(state, {
+      primary: RECORD,
+      meetingNotes: true,
+      server: { available: true, blocked: null, status: "none" },
+    });
+    state.refetchRecording.mockImplementationOnce(async () => {
+      state.limit = MEETING_RECORDER_COPY.limitKeeps;
+      return undefined;
+    });
+    await draw("m1");
+    await act(async () => recorder.record(Promise.resolve("m1")));
+    expect(state.refetchRecording).toHaveBeenCalledTimes(1);
+    expect(screenText(tree!)).toContain(MEETING_RECORDER_COPY.limitKeeps);
+  });
+
   it("at the AI limit, says before Record what becomes of the recording, and still records (#8890)", async () => {
     Object.assign(state, {
       primary: RECORD,
@@ -956,11 +974,43 @@ describe("a recording that has stopped, above the page's tabs", () => {
     });
     // While the meeting is on the page has no start card to say it (#8890).
     page.draftingShown = true;
+    page.live = true;
     await redraw("m1");
     expect(screenText(tree!)).toContain("Frapp couldn't draft these minutes.");
-    page.startCardShown = true;
+    page.live = false;
     await redraw("m1");
     expect(recorder.status).toBeUndefined();
+  });
+
+  it("says what became of a recording the server took and couldn't write out, and nothing of one it never took (#8890)", async () => {
+    state.meetingNotes = true;
+    const failed = (failure: string) =>
+      ({
+        available: true,
+        blocked: null,
+        status: "failed",
+        failure,
+        failure_message: `Said: ${failure}`,
+      }) as unknown as typeof state.server;
+    state.server = failed("spend_limit");
+    await draw("m1");
+    expect(screenText(tree!)).toContain("Said: spend_limit");
+    state.server = failed("upload_incomplete");
+    await redraw("m1");
+    expect(recorder.status).toBeUndefined();
+  });
+
+  it("keeps the refusal's own reason at the AI limit, where a recording could still be kept (#8890)", async () => {
+    Object.assign(state, {
+      limit: MEETING_RECORDER_COPY.limitKeeps,
+      primary: { label: "Open Settings", does: "open_settings" },
+      rowText: "Allow notifications.",
+    });
+    await draw("m1");
+    await act(async () => recorder.record(Promise.resolve("m1")));
+    expect(state.toast).toHaveBeenCalledWith(
+      expect.objectContaining({ line: "Allow notifications." }),
+    );
   });
 
   it("can stop a recording being sent", async () => {

@@ -67,12 +67,7 @@ export interface IMeetingRecordingRepository {
   ): Promise<boolean>;
   /** Gives the claim back when nothing could be sent. */
   releaseAttendeeNotice(chapterId: string, meetingId: string): Promise<void>;
-  /** With `uploadId`, only while that upload is still the meeting's. */
-  delete(
-    chapterId: string,
-    meetingId: string,
-    uploadId?: string,
-  ): Promise<void>;
+  delete(chapterId: string, meetingId: string): Promise<void>;
   /**
    * Every row that still names a file and isn't ready, in every chapter,
    * oldest first: what the audio sweep settles. A ready recording keeps its

@@ -192,6 +192,21 @@ describe('SupabaseAiUsageRepository — tenant scope', () => {
     await expect(ask()).resolves.toBeNull();
   });
 
+  it('isOpen asks about a hold in the caller’s chapter (#8890)', async () => {
+    harness = createTenantHarness({
+      tables: {},
+      rpc: { ai_spend_hold_open: { data: false } },
+    });
+    repo = new SupabaseAiUsageRepository(harness.client);
+    await expect(
+      harness.expectTenantScoped(CHAPTER_A, () => repo.isOpen(CHAPTER_A, HOLD)),
+    ).resolves.toBe(false);
+    expect(harness.rpcCalls[0]?.args).toEqual({
+      p_reservation_id: HOLD,
+      p_chapter_id: CHAPTER_A,
+    });
+  });
+
   it('settle matches the hold inside the caller’s chapter, rounding the latency', async () => {
     await expect(
       harness.expectTenantScoped(CHAPTER_A, () =>

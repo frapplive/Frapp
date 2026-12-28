@@ -60,6 +60,9 @@ export interface IAiSpendReservation {
    */
   hasRoom(call: AiCallDescriptor, estimate: AiSpendEstimate): Promise<boolean>;
 
+  /** Whether a hold is still open: neither spent nor given back. */
+  isOpen(call: AiCallDescriptor, reservationId: string): Promise<boolean>;
+
   /** Gives back a hold whose call was never made, at no cost. */
   release(call: AiCallDescriptor, reservationId: string): Promise<void>;
 }

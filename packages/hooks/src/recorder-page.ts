@@ -1,10 +1,13 @@
 import { useEffect, useRef, useState } from "react";
 import {
   MEETING_DRAFT_FAILURE_COPY,
+  MEETING_RECORDING_FAILURE_COPY,
   MINUTES_NOT_YET_COPY,
   can,
+  isMeetingContentEmpty,
   isMeetingDraftFailure,
   meetingLocalDay,
+  readMeetingContent,
 } from "@repo/validation";
 import {
   RECORDING_SCREEN_WORDS,
@@ -42,6 +45,9 @@ import {
   useRequestMeetingDraft,
 } from "./use-meetings";
 import { useMyPermissions } from "./use-user";
+
+/** How long Record waits to hear whether the AI limit is reached by now. */
+const FRESH_LIMIT_MS = 2000;
 
 /** An app's toasts (`@repo/ui`'s `toast`), as the recorder says things. */
 export type RecorderToasts = FailureToasts & {
@@ -159,7 +165,7 @@ export function useRecorderPage({
   eventName,
   draftId,
   draftingShown,
-  startCardShown,
+  live: meetingOn,
   notesShown,
   onViewNotes,
   ai,
@@ -180,11 +186,8 @@ export function useRecorderPage({
    * is made from (`useMinutesNotYet`), so the recorder's doesn't say it too.
    */
   draftingShown: boolean;
-  /**
-   * The page's start card is on screen, which says itself why a draft failed.
-   * Not while the meeting is on (#8890), so the recorder says it then.
-   */
-  startCardShown: boolean;
+  /** The meeting is on, when the page draws no start card. */
+  live: boolean;
   /** Whether the page is showing the recording's notes now. */
   notesShown: () => boolean;
   /** Shows them: where a note saved from another tab leads. */
@@ -267,12 +270,24 @@ export function useRecorderPage({
   const drafting =
     server?.status === "ready" && draftRead.data?.status === "drafting";
   // A draft that failed under words already in the minutes has no start card
-  // to say so: its line and its way on are here.
+  // to say so, nor has any draft while the meeting is on (#8890): its line and
+  // its way on are here.
   const failedDraft =
     server?.status === "ready" &&
-    !startCardShown &&
+    !(draftingShown && !meetingOn) &&
     draftRead.data?.status === "failed"
       ? draftRead.data
+      : null;
+  // What became of a recording the server took and couldn't write out, until
+  // the minutes have words. One it never took is still on its device, which
+  // says so itself.
+  const lost =
+    server?.status === "failed" &&
+    server.failure !== "upload_incomplete" &&
+    state.phase === "idle" &&
+    !!meeting.data &&
+    isMeetingContentEmpty(readMeetingContent(meeting.data.content))
+      ? (server.failure_message ?? MEETING_RECORDING_FAILURE_COPY.failed)
       : null;
   const askDraft = useRequestMeetingDraft();
   const [redrafting, setRedrafting] = useState(false);
@@ -333,8 +348,11 @@ export function useRecorderPage({
     (permissions !== undefined || permissionsRead.isError) &&
     ai.ready &&
     (!reads || !recordingRead.isPending);
-  // Nothing held and the AI limit reached is why, where no recording is kept.
-  const why = state.phase === "idle" && row.limit ? row.limit : row.view.text;
+  // Where no recording is kept, the AI limit is why there is none to make.
+  const why =
+    state.phase === "idle" && !place.keeps && row.limit
+      ? row.limit
+      : row.view.text;
   // The row as the latest reads make it: the press's own closure is from
   // before the meeting was known.
   const settle = useRef(row.record);
@@ -365,6 +383,15 @@ export function useRecorderPage({
     if (!id) {
       close();
       return;
+    }
+    // The limit may have been reached since the page read it (#8890). Not
+    // waited on for long, and not offline: the notice is already open.
+    if (id === meetingId && server && !isOffline) {
+      await Promise.race([
+        recordingRead.refetch(),
+        new Promise((resolve) => setTimeout(resolve, FRESH_LIMIT_MS)),
+      ]);
+      if (press.current !== mine) return;
     }
     const refusal = await new Promise<string | null>((resolve) => {
       decide.current = resolve;
@@ -490,7 +517,7 @@ export function useRecorderPage({
     coming: holding || steps !== null,
     recording: !!live,
     status:
-      shownSteps || kept || button || quiet.length > 0
+      shownSteps || kept || button || lost || quiet.length > 0
         ? {
             steps: shownSteps,
             line:
@@ -499,7 +526,7 @@ export function useRecorderPage({
                 : failedDraft && isMeetingDraftFailure(failedDraft.failure)
                   ? (failedDraft.failure_message ??
                     MEETING_DRAFT_FAILURE_COPY[failedDraft.failure])
-                  : null,
+                  : lost,
             file: kept ? row.keptFile : null,
             button,
             actions: quiet,

@@ -168,6 +168,10 @@ export class AiSpendLedgerService
     }
   }
 
+  isOpen(call: AiCallDescriptor, reservationId: string): Promise<boolean> {
+    return this.ledger.isOpen(call.chapterId, reservationId);
+  }
+
   async release(call: AiCallDescriptor, reservationId: string): Promise<void> {
     await this.ledger.settle(
       {

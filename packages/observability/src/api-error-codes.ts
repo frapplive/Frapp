@@ -334,10 +334,14 @@ export const MEMBER_CAUSED_ERROR_CODES = [
   "meeting.recording_too_long",
   // No transcription provider is set up on this server.
   "meeting.recording_unavailable",
+  // The AI limit leaves no room to write it out (#8890): the device keeps it.
+  "meeting.recording_limit",
   // The upload was replaced or removed from another tab, or its file never
   // reached storage.
   "meeting.recording_replaced",
   "meeting.recording_incomplete",
+  // Confirmed again after the server had already given up on it.
+  "meeting.recording_ended",
   // Report this (#4315): the draft or suggestion is gone or out of the
   // member's sight since the button was drawn, the answer is past its 7 days,
   // or its receipt no longer opens (a rotated key, another member's answer).

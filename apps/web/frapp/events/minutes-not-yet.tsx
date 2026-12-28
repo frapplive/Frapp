@@ -17,7 +17,6 @@ import {
   useMemberDisplayNames,
   useViewerUserId,
 } from "@repo/hooks";
-import { useMeetingRecording } from "@repo/hooks/use-meetings";
 import {
   useMinutesNotYet,
   useMinutesStartCard,
@@ -29,7 +28,6 @@ import {
   MINUTES_NOT_YET_COPY,
   MINUTES_REQUEST_COPY,
   minutesEditorWebHref,
-  MEETING_RECORDING_FAILURE_COPY,
   notesSaveStatusLine,
 } from "@repo/validation";
 import { pushAddressHref } from "@/lib/address/address";
@@ -343,15 +341,6 @@ function StartCard({
   const transcript = useTranscriptPicker(
     (text) => void card.addTranscript(text),
   );
-  // Why a recording made for these minutes couldn't be written out. While it
-  // is on its way, the page's status row says so (`event-recorder.tsx`).
-  const recording = useMeetingRecording(card.meetingId, {
-    enabled: author,
-  }).data;
-  const recordingFailed =
-    recording?.status === "failed"
-      ? (recording.failure_message ?? MEETING_RECORDING_FAILURE_COPY.failed)
-      : null;
   const box = useRef<HTMLTextAreaElement | null>(null);
   // Notes written elsewhere can arrive under the words being typed (#8475).
   // The browser puts the caret at the end of a value it is handed, so it goes
@@ -475,14 +464,6 @@ function StartCard({
         </p>
       ) : null}
       {author ? <NoteTakers card={card} /> : null}
-      {author && recordingFailed ? (
-        <p
-          aria-live="polite"
-          className="fr:m-0 fr:text-meta fr:text-text-muted"
-        >
-          {recordingFailed}
-        </p>
-      ) : null}
       {author ? transcript.input : null}
     </section>
   );

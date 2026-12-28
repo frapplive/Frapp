@@ -169,7 +169,7 @@ Paul's picks of 2026-12-23 (#8877). A chapter shares its link, and when the chap
 - Every provider call writes one ledger row, settled before the answer goes back, failed calls included. If the ledger write fails the call fails, so there is no unrecorded spend.
 - Costs are in millionths of a dollar, because a cached read costs less than a cent and would round to zero.
 - A transcription is held for the longest recording the feature takes, not the length the upload states, because that length is the uploader's word and an understated one would pass the caps.
-- A meeting recording's hold is taken when its upload is confirmed, before the device deletes its copy (#8890), and its first attempt spends it. A recording removed before that attempt begins keeps its hold counting in full, like any hold nobody settled.
+- A meeting recording's hold is taken when its upload is confirmed, before the device deletes its copy (#8890), and its first attempt spends it. An attempt a restart cut short has spent it, so the next takes its own. A recording removed before that attempt begins keeps its hold counting in full, like any hold nobody settled.
 - A transcription attempt that dies and resumes is counted twice against the caps on purpose, the safe side of the error *(untested)*.
 - Spend is always computed from the ledger. Never add a stored balance column *(untested)*.
 - Caps are enforced on the server only. A client never decides whether a call may go ahead *(untested)*.

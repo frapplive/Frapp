@@ -10,7 +10,10 @@
 -- and days; a hold landing exactly on a cap fits. The PGlite ledger tier asks
 -- both on every hold it makes, so the two can't drift apart.
 --
--- Undo: drop function public.ai_spend_refusal. The API reads a missing one as room to spare.
+-- `ai_spend_hold_open` says whether a hold is still unspent, for a call that was
+-- handed one earlier: a restart can bring back a job whose hold was settled.
+--
+-- Undo: drop both functions, once no API that calls them is running.
 create or replace function public.ai_spend_refusal(
   p_chapter_id uuid,
   p_user_id uuid,
@@ -63,19 +66,45 @@ $$;
 comment on function public.ai_spend_refusal(uuid, uuid, text, bigint, bigint, bigint, bigint, timestamptz) is
   'Which cap an AI spend hold of this size would cross now (platform_cap, chapter_cap, member_cap), or null when it fits. Reads only: reserve_ai_spend still decides. See 20261228201858_ai_spend_refusal.sql.';
 
+create or replace function public.ai_spend_hold_open(
+  p_reservation_id uuid,
+  p_chapter_id uuid
+)
+returns boolean
+language sql
+stable
+security invoker
+set search_path = ''
+as $$
+  select exists (
+    select 1
+      from public.ai_usage_events e
+     where e.id = p_reservation_id
+       and e.chapter_id = p_chapter_id
+       and e.status in ('reserved', 'expired')
+  );
+$$;
+
+comment on function public.ai_spend_hold_open(uuid, uuid) is
+  'Whether settle_ai_spend would still find this chapter''s hold: reserved or expired, not settled. See 20261228201858_ai_spend_refusal.sql.';
+
 -- Service role only, as every RPC the API alone calls.
 revoke execute on function public.ai_spend_refusal(uuid, uuid, text, bigint, bigint, bigint, bigint, timestamptz) from public;
+revoke execute on function public.ai_spend_hold_open(uuid, uuid) from public;
 
 do $$
 begin
   if exists (select 1 from pg_roles where rolname = 'anon') then
     revoke execute on function public.ai_spend_refusal(uuid, uuid, text, bigint, bigint, bigint, bigint, timestamptz) from anon;
+    revoke execute on function public.ai_spend_hold_open(uuid, uuid) from anon;
   end if;
   if exists (select 1 from pg_roles where rolname = 'authenticated') then
     revoke execute on function public.ai_spend_refusal(uuid, uuid, text, bigint, bigint, bigint, bigint, timestamptz) from authenticated;
+    revoke execute on function public.ai_spend_hold_open(uuid, uuid) from authenticated;
   end if;
   if exists (select 1 from pg_roles where rolname = 'service_role') then
     grant execute on function public.ai_spend_refusal(uuid, uuid, text, bigint, bigint, bigint, bigint, timestamptz) to service_role;
+    grant execute on function public.ai_spend_hold_open(uuid, uuid) to service_role;
   end if;
 end
 $$;

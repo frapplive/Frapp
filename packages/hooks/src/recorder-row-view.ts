@@ -127,7 +127,9 @@ export function canWriteOut(
 }
 
 /** `canWriteOut`, the AI limit aside: what the chapter has set up. */
-function couldWriteOut(server: Parameters<typeof canWriteOut>[0]): boolean {
+export function couldWriteOut(
+  server: Parameters<typeof canWriteOut>[0],
+): boolean {
   return !!server && server.available && server.blocked !== "chapter_off";
 }
 

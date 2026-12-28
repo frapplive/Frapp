@@ -679,6 +679,30 @@ export interface Database {
           unsettled_calls: number | string;
         }[];
       };
+      /**
+       * `20261228201858` (#8890) — whether a chapter's hold is still unspent.
+       */
+      ai_spend_hold_open: {
+        Args: { p_reservation_id: string; p_chapter_id: string };
+        Returns: boolean;
+      };
+      /**
+       * `20261228201858` (#8890) — the cap `reserve_ai_spend` would refuse a
+       * hold of this size for now, or null when it fits. Reads only.
+       */
+      ai_spend_refusal: {
+        Args: {
+          p_chapter_id: string;
+          p_user_id: string | null;
+          p_provider: string;
+          p_cost_micro_usd: number;
+          p_chapter_cap_micro_usd: number | null;
+          p_member_cap_micro_usd: number | null;
+          p_platform_cap_micro_usd: number | null;
+          p_now: string;
+        };
+        Returns: string | null;
+      };
       /** `20260803140000` — `returns setof users`. */
       anonymize_user: {
         Args: { p_user_id: string; p_rescan_cards?: boolean };
@@ -2380,23 +2404,6 @@ export interface Database {
       requeue_chat_corpus_by_authors: {
         Args: { p_user_ids: string[]; p_chapter_id: string | null };
         Returns: number;
-      };
-      /**
-       * `20261228201858` (#8890) — the cap `reserve_ai_spend` would refuse a
-       * hold of this size for now, or null when it fits. Reads only.
-       */
-      ai_spend_refusal: {
-        Args: {
-          p_chapter_id: string;
-          p_user_id: string | null;
-          p_provider: string;
-          p_cost_micro_usd: number;
-          p_chapter_cap_micro_usd: number | null;
-          p_member_cap_micro_usd: number | null;
-          p_platform_cap_micro_usd: number | null;
-          p_now: string;
-        };
-        Returns: string | null;
       };
       /**
        * `20261112165020` (#714) — holds an AI call's worst-case cost against

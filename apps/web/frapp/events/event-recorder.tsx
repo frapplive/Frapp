@@ -85,7 +85,7 @@ export function useEventRecorder({
   eventName,
   draftId,
   draftingShown,
-  startCardShown,
+  live,
   notesShown,
   onViewNotes,
 }: {
@@ -95,8 +95,8 @@ export function useEventRecorder({
   draftId: string | null;
   /** The page says Drafting minutes in its own row (`MinutesNotYet`). */
   draftingShown: boolean;
-  /** The start card is on screen: it says why a draft failed. */
-  startCardShown: boolean;
+  /** The meeting is on, when the page draws no start card. */
+  live: boolean;
   /** Whether the page is showing the recording's notes now. */
   notesShown: () => boolean;
   /** Shows them: where a note saved from another tab leads. */
@@ -119,7 +119,7 @@ export function useEventRecorder({
     eventName,
     draftId,
     draftingShown,
-    startCardShown,
+    live,
     notesShown,
     onViewNotes,
     ai,

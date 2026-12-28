@@ -32,7 +32,6 @@ const state = vi.hoisted(() => ({
   card: null as unknown,
   pushHref: vi.fn(),
   toast: vi.fn(),
-  recording: null as null | { status: string; failure_message?: string | null },
 }));
 
 vi.mock("@/lib/address/address", () => ({
@@ -46,9 +45,7 @@ vi.mock("@repo/hooks/minutes-not-yet", () => ({
   useMinutesNotYet: () => state.notYet,
   useMinutesStartCard: () => state.card,
 }));
-vi.mock("@repo/hooks/use-meetings", () => ({
-  useMeetingRecording: () => ({ data: state.recording }),
-}));
+vi.mock("@repo/hooks/use-meetings", () => ({}));
 vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks")>()),
   useViewerUserId: () => "u1",
@@ -104,7 +101,6 @@ beforeEach(() => {
   state.card = card();
   state.pushHref.mockReset();
   state.toast.mockReset();
-  state.recording = null;
 });
 afterEach(cleanup);
 
@@ -377,20 +373,6 @@ describe("the start card", () => {
     await waitFor(() =>
       expect(taking.addTranscript).toHaveBeenCalledWith("Tess: Call to order"),
     );
-  });
-
-  it("says why a recording couldn't be written out, and leaves where it stands to the page's status row (#8045)", () => {
-    state.card = card({ meetingId: "m1" });
-    state.recording = { status: "transcribing" };
-    const { unmount } = showOpened(start);
-    expect(screen.queryByText(/Drafting minutes/)).toBeNull();
-    unmount();
-    state.recording = {
-      status: "failed",
-      failure_message: "The audio couldn't be read.",
-    };
-    showOpened(start);
-    expect(screen.getByText("The audio couldn't be read.")).toBeTruthy();
   });
 
   it("records from the start card, handing over the minutes it starts, where the window can (#8011)", async () => {

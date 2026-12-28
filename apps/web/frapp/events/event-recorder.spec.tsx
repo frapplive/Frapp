@@ -61,6 +61,7 @@ vi.mock("@repo/hooks/use-meetings", async (importOriginal) => ({
     data: state.server,
     isSuccess: true,
     isPending: false,
+    refetch: vi.fn(async () => undefined),
   }),
   useMeetingDraft: () => ({ data: state.draftRead }),
   useRequestMeetingDraft: () => ({ mutateAsync: state.askDraft }),
@@ -166,7 +167,7 @@ function Page() {
     eventName: "Chapter",
     draftId: "m1",
     draftingShown: false,
-    startCardShown: false,
+    live: false,
     notesShown: () => false,
     onViewNotes: vi.fn(),
   });
@@ -224,6 +225,16 @@ describe("recording a meeting from its page on the web", () => {
     );
     expect(screen.queryByRole("dialog", { name: WORDS.askTitle })).toBeNull();
     expect(state.start).not.toHaveBeenCalled();
+  });
+
+  it("says what became of a recording the server took and couldn't write out (#8890)", () => {
+    state.server = {
+      status: "failed",
+      failure: "unreadable",
+      failure_message: "The audio couldn't be read.",
+    } as unknown as typeof state.server;
+    render(<Page />);
+    expect(screen.getByText("The audio couldn't be read.")).toBeTruthy();
   });
 
   // The review of #8011: Record, Pause and End meeting each dropped the

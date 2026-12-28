@@ -433,9 +433,11 @@ export class MeetingRecordingService implements AiRunHandler, OnModuleInit {
           'That upload was replaced or removed. Upload the recording again.',
       });
     }
-    if (recording.status === 'failed') throw this.ended();
     if (recording.status !== 'uploading') {
-      return this.stateFor(chapterId, userId, await this.settled(recording));
+      // Settled first: its run may have just died, which ends it here.
+      const now = await this.settled(recording);
+      if (now.status === 'failed') throw this.ended();
+      return this.stateFor(chapterId, userId, now);
     }
     const path = recording.storage_path;
     const stored = path
@@ -451,20 +453,31 @@ export class MeetingRecordingService implements AiRunHandler, OnModuleInit {
       });
     }
 
-    // No failed row either: its line would say the recording is gone, while
-    // the device that made it has it.
-    const turnAway = async () => {
-      await this.recordings.delete(chapterId, meetingId, uploadId);
-      await this.deleteAudio(path);
+    // Ends as an upload that never arrived, because no line may say the
+    // recording is gone while the device that made it has it. Only while it is
+    // still `from`: a second confirmation that got further keeps its recording,
+    // and this one answers as it stands.
+    const turnAway = async (
+      refusal: Error,
+      from: MeetingRecording['status'] = 'uploading',
+    ): Promise<MeetingRecordingState> => {
+      if (!(await this.fail(recording, [from], 'upload_incomplete'))) {
+        const now = await this.recordings.find(chapterId, meetingId);
+        if (
+          now?.upload_id === uploadId &&
+          (now.status === 'transcribing' || now.status === 'ready')
+        ) {
+          return this.stateFor(chapterId, userId, now);
+        }
+      }
+      throw refusal;
     };
     const consent = await this.consentFor(chapterId, userId);
     if (!consent.allowed) {
-      await turnAway();
-      throw aiConsentRefusal(consent.reason);
+      return turnAway(aiConsentRefusal(consent.reason));
     }
     if (!this.limits().available) {
-      await turnAway();
-      throw this.unavailable();
+      return turnAway(this.unavailable());
     }
     const held = await this.transcription.hold(
       MEETING_TRANSCRIPTION_TASK,
@@ -472,8 +485,7 @@ export class MeetingRecordingService implements AiRunHandler, OnModuleInit {
       { chapterId, actingUserId: userId },
     );
     if (!held.granted) {
-      await turnAway();
-      throw this.limitReached();
+      return turnAway(this.limitReached());
     }
     const release = () => this.releaseHold(held.holdId, chapterId, userId);
 
@@ -521,7 +533,7 @@ export class MeetingRecordingService implements AiRunHandler, OnModuleInit {
     } catch (error) {
       // Nothing will transcribe it, so it is not kept.
       await release();
-      await turnAway();
+      await this.fail(moved, ['transcribing'], 'upload_incomplete');
       throw error;
     }
 
@@ -649,8 +661,9 @@ export class MeetingRecordingService implements AiRunHandler, OnModuleInit {
    */
   async run(context: AiRunContext) {
     const { run, input } = context;
-    // The hold taken when the upload was confirmed is the first try's. A
-    // later try takes its own, as any call does.
+    // The hold taken when the upload was confirmed is the first try's, and a
+    // later try takes its own, as any call does. A try a restart cut short is
+    // not counted, so `transcribe` also checks the hold is still unspent.
     const hold = {
       id:
         run.attempt_count === 1 && typeof input.hold_id === 'string'

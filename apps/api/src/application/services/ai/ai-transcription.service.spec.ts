@@ -45,6 +45,7 @@ function harness(transcriber: Partial<ITranscriber> | null = {}) {
       .fn()
       .mockResolvedValue({ granted: true, reservationId: 'hold-1' }),
     hasRoom: jest.fn().mockResolvedValue(true),
+    isOpen: jest.fn().mockResolvedValue(true),
     release: jest.fn().mockResolvedValue(undefined),
   };
   const recorder = { record: jest.fn().mockResolvedValue(undefined) };
@@ -271,6 +272,17 @@ describe('AiTranscriptionService', () => {
       expect(h.spend.reserve).not.toHaveBeenCalled();
       expect(h.recorder.record).toHaveBeenCalledWith(
         expect.objectContaining({ reservationId: 'hold-0' }),
+      );
+      expect(h.spend.release).not.toHaveBeenCalled();
+    });
+
+    it('already spent, by a try a restart cut short, is no hold: the caps are asked again', async () => {
+      const h = harness();
+      h.spend.isOpen.mockResolvedValue(false);
+      await h.transcribe({ holdId: 'hold-0' });
+      expect(h.spend.reserve).toHaveBeenCalledTimes(1);
+      expect(h.recorder.record).toHaveBeenCalledWith(
+        expect.objectContaining({ reservationId: 'hold-1' }),
       );
       expect(h.spend.release).not.toHaveBeenCalled();
     });

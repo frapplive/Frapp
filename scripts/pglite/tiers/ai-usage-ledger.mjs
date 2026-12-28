@@ -165,6 +165,17 @@ try {
     "settling a hold at its real cost frees what the call did not use",
   ]);
 
+  // Which holds a call handed one earlier may still use (#8890).
+  const isOpen = async (id, chapter = CH) =>
+    (await db.query(`select ai_spend_hold_open($1, $2) as open`, [id, chapter]))
+      .rows[0].open;
+  checks.push([
+    (await isOpen(c.reservation_id)) === true &&
+      (await isOpen(c.reservation_id, CH2)) === false &&
+      (await isOpen(a.reservation_id)) === false,
+    "a hold reads as open until it is settled, and only to its own chapter",
+  ]);
+
   // Settling twice, or from another chapter, matches nothing.
   checks.push([
     (await settle({ id: a.reservation_id, cost: 100_000 })) === "missing" &&
@@ -380,6 +391,7 @@ try {
     "public.settle_ai_spend(uuid, uuid, uuid, uuid, text, text, text, text, text, text, text, integer, integer, integer, bigint, boolean, integer, timestamptz, integer)",
     "public.expire_ai_spend_holds(timestamptz)",
     "public.ai_spend_refusal(uuid, uuid, text, bigint, bigint, bigint, bigint, timestamptz)",
+    "public.ai_spend_hold_open(uuid, uuid)",
     "public.ai_chapter_usage(uuid, timestamptz, timestamptz)",
   ];
   let clientCanCall = false;
