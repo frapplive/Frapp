@@ -44,7 +44,7 @@ import {
 import { scrollWithin } from "@repo/ui/web/scroll-within";
 import { Composer } from "./composer";
 import { ThreadPane, type ThreadTools } from "./thread-pane";
-import type { ComposerMentions } from "./mention-list";
+import type { ComposerMentions } from "@repo/hooks/composer-mentions";
 import { messageMenuButton } from "@/tests/message-rows";
 import { resetStagedFilesForTests, useStagedFiles } from "./staged-files";
 import { emojiSources, notoPath } from "@/tests/emoji";
@@ -138,14 +138,6 @@ vi.mock("@repo/hooks/use-members", async (importOriginal) => {
 vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks")>()),
   useGifAvailability: () => ({ available: gifs.available, provider: "KLIPY" }),
-  // The `+` list's reads (#6450 step 3e), which need a query client.
-  useRecordMentionsOn: () => ({
-    tasks: false,
-    events: false,
-    documents: false,
-    any: false,
-  }),
-  useRecordMentionOptions: () => ({ options: [], isLoading: false }),
   useAutoplayGifs: () => true,
   useGifSearch: () => ({
     results: [
@@ -194,6 +186,14 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
 // An edit's `+` links read as the label a pick writes (#6990).
 vi.mock("@repo/hooks/record-mentions", async (importOriginal) => ({
   ...(await importOriginal<object>()),
+  // The `+` list's reads, which need a query client.
+  useRecordMentionsOn: () => ({
+    tasks: false,
+    events: false,
+    documents: false,
+    any: false,
+  }),
+  useRecordMentionOptions: () => ({ options: [], isLoading: false }),
   useRecordMentionLabelFor: () => taskLabelForStub,
 }));
 // What went out, for the tasks it links (#7062).

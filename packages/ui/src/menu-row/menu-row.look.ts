@@ -11,7 +11,8 @@ export const menuRowLook = look({
     by: ["touch"],
     // As wide as a sheet, and as tall as the other rows in one.
     tall: ["sheet"],
-    tone: ["danger", "off"],
+    // Quiet: behind the reader, as a task that is done.
+    tone: ["danger", "off", "quiet"],
     // The name of the list that took the rows' place, leading back.
     head: ["back"],
     // A count that asks for something.
@@ -47,7 +48,11 @@ export const menuRowLook = look({
           },
         },
         tall: { sheet: { minHeight: "row" } },
-        tone: { danger: { color: "bad" }, off: { color: "textOff" } },
+        tone: {
+          danger: { color: "bad" },
+          off: { color: "textOff" },
+          quiet: { color: "textMuted" },
+        },
         picked: { row: FILL },
         hover: { row: FILL },
         lit: { row: FILL },
@@ -95,6 +100,13 @@ export const menuRowLook = look({
     // At the row's end: the day it lasts until.
     hint: {
       base: { text: "small", color: "textMuted" },
+      when: { by: { touch: { text: "meta" } } },
+    },
+    // At its end, before any words there: its day has passed.
+    late: { base: { color: "bad" } },
+    // Or what tells its name apart: a title, who has it, a day. It gives way.
+    after: {
+      base: { maxWidth: "half", text: "small", color: "textMuted" },
       when: { by: { touch: { text: "meta" } } },
     },
     // And its arrow: to a list of its own, or somewhere else.

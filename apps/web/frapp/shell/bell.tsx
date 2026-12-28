@@ -254,7 +254,7 @@ const NOTICE_SYMBOLS: Record<
   Exclude<NotificationNoticeGlyph, "frapp">,
   SymbolName
 > = {
-  tasks: "done",
+  tasks: "task",
   events: "calendar",
   billing: "billing",
   points: "points",

@@ -76,7 +76,7 @@ import { Composer, type ComposerSend } from "./composer";
 import { ComposerHeld, ComposerRefusal } from "./composer-box";
 import { Scheduled } from "./scheduled";
 import { useThreadAttach } from "./composer-attach";
-import { useComposerMentions } from "./composer-mentions";
+import { useComposerMentions } from "@repo/hooks/composer-mentions";
 import { MessageRow, type RowKit } from "./message-row";
 import { useOpenFindTimeSchedule } from "./find-time-schedule";
 import { useMessageActions } from "./message-actions";

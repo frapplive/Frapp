@@ -30,23 +30,6 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks")>()),
   useChapterAccent: () => null,
   useNowDate: () => new Date(),
-  useRecordMentionsOn: () => ({
-    tasks: hooks.task !== null,
-    events: false,
-    documents: false,
-    any: hooks.task !== null,
-  }),
-  useRecordMentionOptions: (query: string | null, now: Date) => ({
-    options:
-      query === null || !hooks.task
-        ? []
-        : recordMentionSuggestions(
-            { tasks: [hooks.task], events: [], documents: [] },
-            query,
-            now,
-          ),
-    isLoading: false,
-  }),
   useRefreshTaskMentionsAfterSend: () => () => undefined,
 }));
 
@@ -66,13 +49,31 @@ vi.mock("@repo/hooks/use-scheduled-messages", async (importOriginal) => ({
 
 vi.mock("@repo/hooks/record-mentions", async (importOriginal) => ({
   ...(await importOriginal<object>()),
+  // The `+` list's reads, which need a query client.
+  useRecordMentionsOn: () => ({
+    tasks: hooks.task !== null,
+    events: false,
+    documents: false,
+    any: hooks.task !== null,
+  }),
+  useRecordMentionOptions: (query: string | null, now: Date) => ({
+    options:
+      query === null || !hooks.task
+        ? []
+        : recordMentionSuggestions(
+            { tasks: [hooks.task], events: [], documents: [] },
+            query,
+            now,
+          ),
+    isLoading: false,
+  }),
   useRecordMentionLabelFor: () => () => "+Task",
 }));
 
 const ROLE_ID = "6f1c2a40-1d2b-4c3d-8e4f-5a6b7c8d9e0f";
 const TASK_ID = "11111111-1111-4111-8111-111111111111";
 
-vi.mock("@/frapp/chat/composer-mentions", () => ({
+vi.mock("@repo/hooks/composer-mentions", () => ({
   useComposerMentions: () => ({
     members: hooks.named
       ? [{ user_id: "u3", display_name: "Maya Kim", avatar_url: null }]
@@ -111,6 +112,7 @@ import { TimeField } from "@repo/ui/phone/time-field";
 import { FrappUi } from "@/frapp/ui/provider";
 import { Row } from "@repo/ui/phone/row";
 import { flatStyle } from "@/test/flat-style";
+import { suggestRow } from "@/test/suggest-rows";
 import { drawnText, screenText } from "@/test/screen-text";
 
 function row(over: Partial<ScheduledMessage>): ScheduledMessage {
@@ -326,11 +328,7 @@ describe("the scheduled line and its list on the phone", () => {
       );
     await act(async () => field().props.onFocus?.({}));
     await act(async () => field().props.onChangeText("dues close friday @cab"));
-    const role = tree!.root.find(
-      (node) =>
-        node.props.testID === `mention-row-role-${ROLE_ID}` &&
-        (node.type as unknown) === "Pressable",
-    );
+    const role = suggestRow(tree!.root, "Cabinet");
     await act(async () => role.props.onPress());
     // The picked role is drawn as its chip: the field's words are runs then.
     expect(drawnText(field())).toBe("dues close friday @Cabinet ");
@@ -389,11 +387,7 @@ describe("the scheduled line and its list on the phone", () => {
       );
     await act(async () => field().props.onFocus?.({}));
     await act(async () => field().props.onChangeText("see +ri"));
-    const link = tree!.root.find(
-      (node) =>
-        node.props.testID === `mention-row-task-${TASK_ID}` &&
-        (node.type as unknown) === "Pressable",
-    );
+    const link = suggestRow(tree!.root, "Ride list");
     await act(async () => link.props.onPress());
     hooks.named = true;
     // Typing on draws the edit again, now with the names.

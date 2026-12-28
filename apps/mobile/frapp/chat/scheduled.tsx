@@ -35,7 +35,7 @@ import { Symbol } from "@repo/ui/phone/symbol";
 import { WhenFields, whenStyles } from "../ui/when-menu";
 import { dismissToast, errorToast, toast } from "@repo/ui/phone/toast";
 import { webAppOrigin } from "@/lib/onboarding/chapter-wizard/invite-link";
-import { useComposerMentions } from "./composer-mentions";
+import { useComposerMentions } from "@repo/hooks/composer-mentions";
 import { MentionList } from "./mention-list";
 import { useMentionList } from "./use-mention-list";
 import { useFieldChips } from "./field-chips";
@@ -247,7 +247,7 @@ function EditScheduled({
     // The people and roles it already picked stay picks: drawn as chips,
     // kept on save (#8371).
     edit: {
-      key: `scheduled:${row.id}`,
+      of: row.id,
       rostered,
       links: opened.links,
       ...editMentionPicks(opened.text, { people: row.mention_picks }, roster),
@@ -303,11 +303,7 @@ function EditScheduled({
         </Field>
         {list.open ? (
           <View {...floatPanel({ rows: false })}>
-            <MentionList
-              rows={list.rows}
-              mentions={mentions}
-              onPick={list.pick}
-            />
+            <MentionList list={list} />
           </View>
         ) : null}
         <WhenFields

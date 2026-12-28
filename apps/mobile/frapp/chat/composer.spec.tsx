@@ -143,6 +143,11 @@ vi.mock("@repo/hooks", () => ({
   }),
   useToggleGifFavorite: () => ({ mutate: vi.fn() }),
   useNowDate: () => new Date("2026-12-05T12:00:00Z"),
+}));
+// An edit's `+` links read as the label a pick writes (#6990).
+vi.mock("@repo/hooks/record-mentions", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  // The `+` list's reads, which need a query client.
   useRecordMentionsOn: () => ({
     tasks: false,
     events: false,
@@ -150,10 +155,6 @@ vi.mock("@repo/hooks", () => ({
     any: false,
   }),
   useRecordMentionOptions: () => ({ options: [], isLoading: false }),
-}));
-// An edit's `+` links read as the label a pick writes (#6990).
-vi.mock("@repo/hooks/record-mentions", async (importOriginal) => ({
-  ...(await importOriginal<object>()),
   useRecordMentionLabelFor: () => () => "+Ride list",
 }));
 // What went out, for the tasks it links (#7062).

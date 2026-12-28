@@ -60,7 +60,8 @@ import {
   composerCardKey,
   composerCardThing,
 } from "@repo/chat-core/composer-card";
-import { type ComposerMentions, useMentionList } from "./use-mention-list";
+import type { ComposerMentions } from "@repo/hooks/composer-mentions";
+import { useMentionList } from "./use-mention-list";
 import { webAppOrigin } from "@/lib/onboarding/chapter-wizard/invite-link";
 import { ComposerBox } from "./composer-box";
 import { ComposerOver } from "./composer-strips";
@@ -349,13 +350,7 @@ export function Composer({
     mentions,
     draftPicks,
     onDraftPicksChange,
-    edit: edit && {
-      key: edit.of,
-      rostered: edit.rostered,
-      links: edit.links,
-      people: edit.people,
-      roles: edit.roles,
-    },
+    edit,
     // Frapp's row, where Send would ask it (#7370).
     offersAsk:
       Boolean(ask?.send) &&
@@ -688,13 +683,7 @@ export function Composer({
               }
               testID="composer-list-over"
             >
-              {listOpen ? (
-                <MentionList
-                  rows={list.rows}
-                  mentions={mentions}
-                  onPick={list.pick}
-                />
-              ) : null}
+              {listOpen ? <MentionList list={list} /> : null}
             </View>
             {over}
             <ComposerOver

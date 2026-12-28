@@ -163,6 +163,7 @@ vi.mock("@/frapp/face-paint", () => ({
 // module, so it is stubbed there as well as on the barrel.
 vi.mock("@repo/hooks/use-chat", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/use-chat")>()),
+  useChannelMembers: () => ({ data: undefined }),
   useNameGroupConversation: () => ({
     mutate: state.rename,
     isPending: false,
@@ -559,18 +560,6 @@ vi.mock("@repo/hooks", async () => {
     useChapterRoster: () => ({ data: [] }),
     useChannelMembers: () => ({ data: undefined }),
     useConversationReaders: () => state.readers,
-    useMentionPickerSources: () => ({
-      members: state.pickerMembers,
-      roles: [],
-      spacedNames: [],
-    }),
-    useRecordMentionsOn: () => ({
-      tasks: false,
-      events: false,
-      documents: false,
-      any: false,
-    }),
-    useRecordMentionOptions: () => ({ options: [], isLoading: false }),
     useNowDate: () => new Date("2026-12-05T12:00:00Z"),
     useTaskMention: () => ({ data: undefined }),
     useRecordMention: () => ({ data: undefined }),
@@ -601,8 +590,23 @@ vi.mock("@repo/hooks", async () => {
   };
 });
 // An edit's `+` links read as the label a pick writes (#6990).
+vi.mock("@repo/hooks/use-mention-picker-sources", () => ({
+  useMentionPickerSources: () => ({
+    members: state.pickerMembers,
+    roles: [],
+    spacedNames: [],
+  }),
+}));
 vi.mock("@repo/hooks/record-mentions", async (importOriginal) => ({
   ...(await importOriginal<object>()),
+  // The `+` list's reads, which need a query client.
+  useRecordMentionsOn: () => ({
+    tasks: false,
+    events: false,
+    documents: false,
+    any: false,
+  }),
+  useRecordMentionOptions: () => ({ options: [], isLoading: false }),
   useRecordMentionLabelFor: () => (target: { id: string }) => target.id,
 }));
 // What went out, for the tasks it links (#7062).
@@ -945,6 +949,7 @@ import { overMessages } from "./over-messages";
 import { keyboardDismissFor, Timeline } from "./timeline";
 import { bubblesOf } from "@/test/bubbles";
 import { flatStyle } from "@/test/flat-style";
+import { suggestRow } from "@/test/suggest-rows";
 
 const { __blur: blur, __refocus: refocus } = expoRouter as unknown as {
   __blur: () => void;
@@ -2043,11 +2048,7 @@ describe("a channel on the phone", () => {
       tree!.root.find((node) => (node.type as unknown) === "TextInput");
     await act(async () => field().props.onFocus());
     await act(async () => field().props.onChangeText("ride? @jo"));
-    const row = tree!.root.find(
-      (node) =>
-        node.props.testID === "mention-row-member-u1" &&
-        (node.type as unknown) === "Pressable",
-    );
+    const row = suggestRow(tree!.root, "Jordan Ellis");
     await act(async () => row.props.onPress());
     expect(state.chat.draft).toBe("ride? @Jordan Ellis ");
     expect(state.chat.draftPicks).toEqual({

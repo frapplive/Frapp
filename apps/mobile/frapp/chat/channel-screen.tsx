@@ -125,7 +125,7 @@ import { Composer, type ComposerSend } from "./composer";
 import { ComposerHeld, ComposerRefusal } from "./composer-box";
 import { EventInviteSheet } from "./event-invite-sheet";
 import { useComposerAttach } from "./composer-attach";
-import { useComposerMentions } from "./composer-mentions";
+import { useComposerMentions } from "@repo/hooks/composer-mentions";
 import { Scheduled } from "./scheduled";
 import { useConversationChecks } from "./conversation-checks";
 import { useConversationMenu } from "./conversation-menu";
