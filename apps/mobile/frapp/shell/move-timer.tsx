@@ -1,5 +1,5 @@
 import { useEffect, type ReactNode } from "react";
-import { AppState, BackHandler, StyleSheet, View } from "react-native";
+import { AppState, BackHandler } from "react-native";
 import { useGlobalSearchParams, usePathname, useSegments } from "expo-router";
 import { setApiReadListener } from "@repo/api-sdk";
 import {
@@ -13,9 +13,9 @@ import { moveScreenFor } from "./move-screen";
 
 /**
  * Click to content on the phone (#7604), around every new-look screen, in the
- * shell and before the app (`StartLayout`): a touch or Android's Back key starts
- * the timer (seen in the capture phase and never taken, so every press still
- * reaches its control), as do the last digit of a code and the keyboard's own
+ * shell and before the app (`StartLayout`): a touch (`ui/touch-timing.tsx`,
+ * which also sees the menus and sheets over a screen) or Android's Back key
+ * starts the timer, as do the last digit of a code and the keyboard's own
  * button, which are no touches (`pressedByKey` in `packages/ui/src/hold-content`).
  * The route's change is the frame that answered it, and
  * the route's marker, keyed on the route alone (`moveScreenFor`), ends it once
@@ -47,17 +47,11 @@ export function MoveTiming({ children }: { children: ReactNode }) {
     return () => back.remove();
   }, []);
   return (
-    <View
-      style={styles.fill}
-      onStartShouldSetResponderCapture={() => {
-        phoneMoveTimer.press();
-        return false;
-      }}
-    >
+    <>
       {/* Before the screens, so what one records as it first draws is its own. */}
       <RouteMarker />
       {children}
-    </View>
+    </>
   );
 }
 
@@ -69,5 +63,3 @@ function RouteMarker() {
   useContentReady(screen, of, unmarked);
   return null;
 }
-
-const styles = StyleSheet.create({ fill: { flex: 1 } });

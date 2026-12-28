@@ -61,7 +61,7 @@ import {
   frappTabScreenLayout,
 } from "@/frapp/root/frapp-error";
 import AppTabs from "@/app/(app)/(tabs)/_layout";
-import { channelScreenOptions } from "@/frapp/shell/stack";
+import { channelScreenOptions, swipeBackListeners } from "@/frapp/shell/stack";
 import AppLayout, {
   ErrorBoundary,
   unstable_settings,
@@ -150,6 +150,8 @@ describe("the phone's app layout", () => {
     const stack = draw().root.findByType(Stack as never);
     // Each pushed screen in the new look's own error boundary (3H, #7693).
     expect(stack.props.screenLayout).toBe(frappStackScreenLayout);
+    // The click-to-content timer hears of a swipe back only from here (#9300).
+    expect(stack.props.screenListeners).toBe(swipeBackListeners);
     expect(stack.props.screenOptions).toMatchObject({
       headerShown: false,
       gestureEnabled: true,
