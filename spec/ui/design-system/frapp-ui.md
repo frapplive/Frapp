@@ -209,7 +209,7 @@ On the phone it is the bar's own button (§ Bar), on a tab and on an opened page
 
 The one Filter control for a list.
 It shows how many filters are on and opens its filters in a `Popover`.
-On the phone a page's filters are the last row of its `ViewWord`'s list instead, and the word says how many are on (§ ViewWord, [#9141](https://github.com/frapplive/Frapp/issues/9141)); a page with no views has the word Filter alone. The worded button is left for a list that isn't a page's own.
+On the phone a page's filters are the last row of its `ViewWord`'s list instead, and the word says how many are on (§ ViewWord, [#9141](https://github.com/frapplive/Frapp/issues/9141)); a page with no views has the word Filter alone.
 The channel list is the one exception (#6670, 2026-12-05): its filters are two toggles and Fold all, one `Menu` for both apps (`channelListFilterMenu` in `@repo/hooks`). On web it opens from a filter symbol at the right end of the line over the list, and from a right click on the list; the symbol wears the chapter's colour while a filter is on and says so in its name ("Filter channels, filters on"). On the phone it opens from the word beside Messages ([#9142](https://github.com/frapplive/Frapp/issues/9142)): Everything, Unread or Not muted, in the chapter's colour while a filter is on, with New channel last for someone who may make one.
 A list's filter rows (`FilterRow`, `@repo/hooks/filter-rows`) are built once and drawn by both apps, so they match in wording and order. The filters that are on show as chips under the header, each with an X, and Clear all once there are two (`ActiveFilterChips`). Calendar doesn't do this yet.
 A list people switch between all day is a view, not a filter.
@@ -234,7 +234,7 @@ On web it shows under the pointer and on keyboard focus, and a control can also 
 - Unread is bold and white, read is grey.
 - The title and the meta line each stay on one line and truncate. A row with `wrap`, such as a settings row, gives each up to two.
 - What a row's thing is set to ("Fall 2026", a count) is at its end, before the arrow: `value`, and `null` while it has none, when the arrow is there alone. It is never the line under the title. Beside a control of its own it is a `RowValue`. A row that opens a page and has no value says so with a `RowArrow`. The arrow points down where a press picks it beside the row (`PickerRow`'s `shown` on the phone).
-- A row of a form is typed where it stands: `TypeRow`, its name first and what is typed at its end, its error under it. Edit profile is a page of them.
+- A row of a form is typed where it stands: `TypeRow`, its name first and what is typed at its end, its error under it. `FormRow` is the same row around something picked. Edit profile is a page of them.
 - A row is never wrapped in a card; a `Group` is the edge around a set of rows.
 - A row with a menu opens it by right click or long press. On the phone, `more` also draws its "..." at the row's end, opening the same menu, so a person can see the menu is there; Resources' files and folders and Frapp Intelligence's All threads carry it (#7900).
 - A `Group` with `look="bare"` has no edge: its rows sit on the screen's background, unruled, and a pressed or current row fills a rounded patch of its own.
@@ -707,7 +707,7 @@ On the phone (#8280; iOS Photos, WhatsApp and Telegram were the comparables):
 
 ### Create forms
 
-A name with no box, then one row for each property, each opening its choices where it is. The same rows in the same order on both apps.
+A name with no box (`FormTitle`), one line however many it wraps to, then one row for each property, each opening its choices where it is. The same rows in the same order on both apps.
 The commit names the thing ("Create event") and sits in the header on web. On the phone it is in the bar, after a worded Cancel (§ Bar); a sheet's form has it at the sheet's foot.
 An event's and a task's form is the thing it makes: the name is written on the [ticket](#eventticket) or the [task's card](#openedtask), with a new event's type or a new task's details and steps, and the rows are under it. The ticket takes the type's colour and picture as they are picked. The form's name is only for a screen reader.
 On web an event's name, when, where and details change on its page, where they are read. Its whole form, behind the "...", has one Save.
@@ -738,6 +738,7 @@ A whole number typed in place, at the end of its row (`packages/ui/src/number-fi
 An emailed code typed one box a digit (`packages/ui/src/code-boxes`): the interest form's email check (R15Recruit) and every email code a sign-in asks for (`N-PhoneStates` 1, [#6564](https://github.com/frapplive/Frapp/issues/6564)).
 
 - The code fills from the phone's suggestion: `one-time-code` on web and iOS (`textContentType="oneTimeCode"`), `sms-otp` on Android. A paste anywhere fills from the first box, over any digits already there; six digits go at once (`typedCode`, `@repo/validation`). The field over the boxes is faint (`opacity.unseen`), never fully see-through: iOS lets nobody press or paste into a field it can't see ([#9084](https://github.com/frapplive/Frapp/issues/9084)).
+- Settings and a council confirm an address with it too, in one dialog or sheet that asks for the address, then the code (`EmailCode`).
 - Over the house (`OnHouseProvider`) its boxes, like every field there, are darker, so what is typed reads over the drawing.
 
 ### BulletBox
@@ -1027,7 +1028,7 @@ A held message stays where it was being read, with the member's reactions over i
 
 ### WhenMenu
 
-A message's "when", one component for Send later and Remind me (#8284): a few ready times, a line, then "Pick a day and time", which opens a day and a time of the member's own (`WhenFields`, which a scheduled message's edit uses too). Beside its control it is a `Menu` that grows from the control and then a bubble in the same place (Send later, beside Send). In a message's menu the times are Remind me's own choices, and the day and time a form from the bar (`WhenSheet`). Either way, leaving a changed day or time asks first. What each asks (its words, ready times, limits and why a time can't be taken) is one object (`chat/when-times.ts`).
+A message's "when", one component for Send later and Remind me (#8284): a few ready times, a line, then "Pick a day and time", which opens a day and a time of the member's own (`DayAndTime`, which a scheduled message's edit uses too). On web the menu is the control's own and the day and time a dialog (`WhenDialog`). On the phone, beside its control it is a `Menu` that grows from the control and then a bubble in the same place (Send later, beside Send). In a message's menu the times are Remind me's own choices, and the day and time a form from the bar (`WhenSheet`). Either way, leaving a changed day or time asks first. What each asks (its words, ready times, limits and why a time can't be taken) is one object, and the form's own rules one hook, for both apps (`useWhenForm`, `@repo/hooks/when-times`).
 
 ### Symbol
 

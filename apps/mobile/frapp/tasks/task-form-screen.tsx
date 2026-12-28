@@ -49,8 +49,8 @@ import {
   PickRow,
   ProblemLine,
   SwitchRow,
-  TypeRow,
 } from "../calendar/form-rows";
+import { TypeRow } from "@repo/ui/phone/form-row";
 import { LeftOutList } from "../calendar/left-out-list";
 import { RepeatRow } from "../calendar/repeat-row";
 import { SeriesQuestion } from "../calendar/series-question";
@@ -536,7 +536,7 @@ function TaskFormFrame({
             ) : null}
             {rows.points ? (
               <TypeRow
-                numeric
+                kind="number"
                 title={TASK_FORM_LABELS.points(words)}
                 placeholder="0"
                 value={draft.pointsInput}

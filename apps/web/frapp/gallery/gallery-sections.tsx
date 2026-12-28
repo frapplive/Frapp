@@ -233,7 +233,7 @@ import { Emoji, EmojiText } from "@repo/ui/web/emoji";
 import { Dialog } from "@repo/ui/web/dialog";
 import { Face } from "@repo/ui/web/face";
 import { FaceStack } from "@repo/ui/web/face-stack";
-import { Glass } from "../ui/glass";
+import { Glass } from "@repo/ui/web/glass";
 import { Symbol } from "@repo/ui/web/symbol";
 import { Viewer, ViewerClose } from "@repo/ui/web/viewer";
 import { IconButton, IconLink } from "@repo/ui/web/icon-button";

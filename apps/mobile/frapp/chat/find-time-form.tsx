@@ -17,7 +17,9 @@ import {
   useFindTimeForm,
 } from "@repo/hooks/use-find-time-form";
 import { FIND_TIME_ENDINGS } from "@repo/validation";
-import { FormTitle, ProblemLine, TypeRow } from "../calendar/form-rows";
+import { ProblemLine } from "../calendar/form-rows";
+import { TypeRow } from "@repo/ui/phone/form-row";
+import { FormTitle } from "@repo/ui/phone/form-title";
 import { color, size, space, text } from "@repo/theme/phone";
 import { IconButton } from "@repo/ui/phone/icon-button";
 import { DateField } from "@repo/ui/phone/date-field";

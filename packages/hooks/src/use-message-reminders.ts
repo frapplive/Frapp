@@ -37,9 +37,6 @@ export const MESSAGE_REMINDER_MAX_AHEAD_DAYS = 365;
 /** The hour of day "Tomorrow" and "Next week" land on, as Slack's do. */
 const REMINDER_MORNING_HOUR = 9;
 
-/** That hour as a time field holds it: what a picked day opens on. */
-export const REMINDER_MORNING_TIME = `${String(REMINDER_MORNING_HOUR).padStart(2, "0")}:00`;
-
 /**
  * When a preset reminds, in the member's own time zone: "Tomorrow" is 9:00
  * AM tomorrow, "Next week" 9:00 AM next Monday.
@@ -87,18 +84,6 @@ export function reminderSetDescription(
 ): string {
   const said = formatActedLabel("I'll remind you", remindAt, now);
   return said ? `${said}.` : "I'll remind you about this message.";
-}
-
-/**
- * A picked day and time, `YYYY-MM-DDTHH:MM`, as an instant in the member's
- * own time zone, or null while either half is missing or unreadable.
- */
-export function reminderEntryToDate(entry: string): Date | null {
-  const match = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/.exec(entry);
-  if (!match) return null;
-  const [, y, mo, d, h, mi] = match.map(Number) as number[];
-  const at = new Date(y!, mo! - 1, d!, h!, mi!);
-  return Number.isNaN(at.getTime()) ? null : at;
 }
 
 /**

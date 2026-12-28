@@ -2,7 +2,8 @@ import { createRef, useState } from "react";
 import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { FormPane, FormTitle, useFocusFirst } from "./form-pane";
+import { FormPane, useFocusFirst } from "./form-pane";
+import { FormTitle } from "@repo/ui/web/form-title";
 import { Pane, PaneBody } from "./pane";
 import { useUnsavedGuard } from "@repo/ui/web/unsaved-guard";
 
@@ -35,7 +36,15 @@ function NewThing({ onClose }: { onClose: () => void }) {
       failure={null}
       guard={guard}
       width="fill"
-      title={<FormTitle ref={title} aria-label="Title" />}
+      title={
+        <FormTitle
+          ref={title}
+          label="Title"
+          value=""
+          maxLength={80}
+          onChange={vi.fn()}
+        />
+      }
     />
   );
 }

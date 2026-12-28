@@ -211,7 +211,6 @@ describe("every field in the new tree", () => {
   it("is found by this check, with the styles it names", () => {
     const files = new Set(fields.map((field) => field.file));
     expect([...files].sort()).toEqual([
-      "calendar/form-rows.tsx",
       "recruitment/prospect-notes.tsx",
       "ui/drop-words.tsx",
     ]);

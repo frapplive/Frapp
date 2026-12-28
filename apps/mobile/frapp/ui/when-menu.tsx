@@ -1,96 +1,21 @@
 import { type ReactNode, useState } from "react";
 import { StyleSheet, useWindowDimensions, View } from "react-native";
 import {
-  scheduleAtParts,
-  scheduleParts,
-} from "@repo/hooks/scheduled-message-times";
+  type OnWhen,
+  useWhenForm,
+  whenEntries,
+  type WhenTimes,
+} from "@repo/hooks/when-times";
 import { space } from "@repo/theme/phone";
 import { Popover, type Box } from "@repo/ui/phone/popover";
 import { Button } from "@repo/ui/phone/button";
-import { DateField } from "@repo/ui/phone/date-field";
-import { TimeField } from "@repo/ui/phone/time-field";
-import { Field } from "@repo/ui/phone/field";
+import { DayAndTime } from "@repo/ui/phone/day-and-time";
 import { Menu } from "@repo/ui/phone/menu";
-import type { MenuEntry } from "@repo/ui/phone/menu";
 import { Sheet } from "@repo/ui/phone/sheet";
 import { useUnsavedGuard } from "@repo/ui/phone/unsaved-guard";
 
-/**
- * One ready time: "Tomorrow at 9:00 AM". `at` is worked out as the row is
- * pressed, so "In 20 minutes" counts from the press.
- */
-type WhenPreset = { label: string; at: () => Date };
-
 /** Which of the two steps is open, if either. */
 export type WhenStep = "times" | "pick" | null;
-
-export type WhenWords = {
-  /** What is being timed: "Send later", "Remind me". */
-  title: string;
-  /** The day and time's own title, where it differs: "Schedule message". */
-  formTitle?: string;
-  /** The row that opens a day and time of the member's own. */
-  pick: string;
-  day: string;
-  time: string;
-  /** The custom time's commit: "Schedule", "Set". */
-  commit: string;
-};
-
-/** What a "when" asks: its words, its ready times and its limits. */
-export type WhenTimes = {
-  words: WhenWords;
-  /** The ready times, labelled as the menu opens, on the member's clock. */
-  presets: (now: Date) => readonly WhenPreset[];
-  /** Where the day and time open. */
-  start: (now: Date) => Date;
-  /** The first and last day that can be picked, as `YYYY-MM-DD`. */
-  days: (now: Date) => { first: string; last: string };
-  /**
-   * Why a time can't be taken, said under it; null when it can. An empty
-   * day or time arrives as an invalid date.
-   */
-  problem: (at: Date, now: Date) => string | null;
-  /** The same in a few words: the grey commit's hover word. */
-  word: (at: Date, now: Date) => string | null;
-};
-
-/** Takes the time: a promise that rejects keeps the day and time open. */
-type OnPick = (at: Date) => Promise<void> | void;
-
-/**
- * The ready times as a menu's rows, a line, then the row to a day and time of
- * the member's own (`onOwn`). `opened` is when the menu opened, so "In an
- * hour" is an hour from the press.
- */
-export function whenEntries({
-  times: { words, presets },
-  opened,
-  onPick,
-  onOwn,
-}: {
-  times: WhenTimes;
-  opened: Date;
-  onPick: OnPick;
-  onOwn: () => void;
-}): MenuEntry[] {
-  return [
-    ...presets(opened).map((preset): MenuEntry => ({
-      label: preset.label,
-      track: "when-menu: preset label",
-      icon: "remind",
-      onSelect: () =>
-        void Promise.resolve(onPick(preset.at())).catch(() => undefined),
-    })),
-    "separator",
-    {
-      label: words.pick,
-      track: "when-menu: pick",
-      icon: "calendar",
-      onSelect: onOwn,
-    },
-  ];
-}
 
 /**
  * Picking when (#8284), beside the control that asks (the composer's Send): a
@@ -112,7 +37,7 @@ export function WhenMenu({
   /** The control it opens beside, once it is measured. */
   beside: Box | null;
   times: WhenTimes;
-  onPick: OnPick;
+  onPick: OnWhen;
 }) {
   const { words } = times;
   const frame = useWindowDimensions();
@@ -196,7 +121,7 @@ export function WhenSheet({
 }: {
   open: boolean;
   times: WhenTimes;
-  onPick: OnPick;
+  onPick: OnWhen;
   onClose: () => void;
 }) {
   const { words } = times;
@@ -238,121 +163,35 @@ type Commit = {
 
 /** A day and a time of the member's own, and why one can't be taken. */
 function WhenForm({
-  times: { words, start, days, problem, word },
+  times,
   onPick,
   onClose,
   render,
 }: {
   times: WhenTimes;
-  onPick: OnPick;
+  onPick: OnWhen;
   onClose: () => void;
   render: (fields: ReactNode, commit: Commit) => ReactNode;
 }) {
-  const [initial] = useState(() => {
-    const now = new Date();
-    return { parts: scheduleParts(start(now)), ...days(now) };
-  });
-  const [date, setDate] = useState(initial.parts.date);
-  const [time, setTime] = useState(initial.parts.time);
-  const [busy, setBusy] = useState(false);
-  // Drawn again when a press finds the time has passed since the last draw.
-  const [, redraw] = useState(0);
-  const at = scheduleAtParts(date, time);
-  const now = new Date();
-  const found = problem(at, now);
-  const take = () => {
-    if (busy) return;
-    // Counted again as it is pressed: the form may have stood open a while.
-    if (problem(at, new Date())) {
-      redraw((count) => count + 1);
-      return;
-    }
-    setBusy(true);
-    void Promise.resolve(onPick(at))
-      .then(onClose)
-      .catch(() => undefined)
-      .finally(() => setBusy(false));
-  };
-  const fields = (
-    <View style={styles.form}>
-      <WhenFields
-        words={words}
-        date={date}
-        time={time}
-        first={initial.first}
-        last={initial.last}
-        anchor={initial.parts.time}
-        problem={found}
-        onDate={setDate}
-        onTime={setTime}
-      />
-    </View>
-  );
-  const changed = date !== initial.parts.date || time !== initial.parts.time;
+  const form = useWhenForm({ times, onPick, onDone: onClose });
+  const { changed, pending, unmet, take } = form;
   const guard = useUnsavedGuard({ changed });
   return (
     <>
-      {render(fields, {
-        leave: () => guard.attempt(onClose),
-        pending: busy,
-        unmet: found ? word(at, now) : null,
-        changed,
-        onPress: take,
-      })}
+      {render(
+        <View style={styles.form}>
+          <DayAndTime {...form.fields} />
+        </View>,
+        {
+          leave: () => guard.attempt(onClose),
+          pending,
+          unmet,
+          changed,
+          onPress: take,
+        },
+      )}
       {guard.dialog}
     </>
-  );
-}
-
-/**
- * A day and a time side by side, with why that time can't be taken said
- * under the time once both are set: the pair every "when" uses, Send
- * later, Remind me and a scheduled message's edit.
- */
-export function WhenFields({
-  words,
-  date,
-  time,
-  first,
-  last,
-  anchor,
-  problem,
-  onDate,
-  onTime,
-}: {
-  words: Pick<WhenWords, "day" | "time">;
-  /** `YYYY-MM-DD`, or "" for none yet. */
-  date: string;
-  /** `HH:MM`, or "" for none yet. */
-  time: string;
-  first: string;
-  last: string;
-  /** Where the time's wheel opens while there is no time. */
-  anchor: string;
-  problem: string | null;
-  onDate: (date: string) => void;
-  onTime: (time: string) => void;
-}) {
-  return (
-    <View style={styles.fields}>
-      <Field label={words.day}>
-        <DateField
-          label={words.day}
-          value={date || null}
-          min={first}
-          max={last}
-          onChange={onDate}
-        />
-      </Field>
-      <Field label={words.time} error={date && time ? problem : null}>
-        <TimeField
-          label={words.time}
-          value={time || null}
-          anchor={time || anchor}
-          onChange={onTime}
-        />
-      </Field>
-    </View>
   );
 }
 
@@ -365,5 +204,4 @@ const styles = StyleSheet.create({
   bubble: { gap: space[3], padding: space[1.5] },
   commit: { alignItems: "flex-end" },
   form: whenStyles.form,
-  fields: { flexDirection: "row", flexWrap: "wrap", gap: space[4] },
 });

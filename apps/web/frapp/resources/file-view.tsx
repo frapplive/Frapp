@@ -142,7 +142,7 @@ function useFileZoom(
  * The floating control over the file (R4File): page, zoom, fit, full width.
  * A solid floating layer, not glass: it sits over the file itself, mostly a
  * white page, where glass's thin fill left its words without contrast
- * (glass is for chrome over the wash, `ui/glass.tsx`).
+ * (glass is for chrome over the wash, `packages/ui/src/glass`).
  */
 function FileControls({
   page,

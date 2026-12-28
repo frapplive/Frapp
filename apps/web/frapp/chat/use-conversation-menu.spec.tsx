@@ -35,7 +35,7 @@ vi.mock("./close-poll-dialog", () => ({
 }));
 vi.mock("./report-dialog", () => ({ ReportDialog: standIn("report") }));
 vi.mock("./forward-picker", () => ({ ForwardPicker: standIn("forward") }));
-vi.mock("./remind-dialog", () => ({ RemindDialog: standIn("remind") }));
+vi.mock("./when-dialog", () => ({ WhenDialog: standIn("remind") }));
 vi.mock("./chapter-modules", () => ({
   useChapterModules: () => ({ pollsGate: "on" }),
 }));
@@ -226,6 +226,7 @@ describe("a row that asks first", () => {
     expect(remind?.open).toBe(true);
     act(() => (remind?.onPick as (at: Date) => void)(at));
     expect(seen.remind).toHaveBeenCalledWith("m1", at);
+    act(() => (remind?.onClose as () => void)());
     expect(view.press(() => undefined).remind?.open).toBe(false);
   });
 

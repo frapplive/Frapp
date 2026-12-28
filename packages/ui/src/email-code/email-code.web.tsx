@@ -1,47 +1,45 @@
 "use client";
 
-import { EMAIL_CODE_WORDS as WORDS, type EmailCodeForm } from "@repo/hooks";
-import { schoolCodeSentLine, schoolResendWaitLine } from "@repo/validation";
-import { Button } from "@repo/ui/web/button";
-import { CodeBoxes } from "@repo/ui/web/code-boxes";
-import { Dialog, DialogCancel } from "@repo/ui/web/dialog";
-import { Field, TextField } from "@repo/ui/web/field";
+import { EMAIL_CODE_WORDS as WORDS } from "@repo/hooks/email-code-form";
+import { Button } from "../button/button.web";
+import { CodeBoxes } from "../code-boxes/code-boxes.web";
+import { Dialog, DialogCancel } from "../dialog/dialog.web";
+import { Field, TextField } from "../field/field.web";
+import { webLook } from "../look/web";
+import type { EmailCodeLook } from "./email-code.look";
+import { emailCodeDrawn, type EmailCodeProps } from "./email-code.model";
+
+const uiClass = webLook<EmailCodeLook>("email-code");
 
 /**
  * An email address, then the code sent to it (`useEmailCodeForm`): a contact
- * email, and the school email an officer asks to join a council with. The phone's is `apps/mobile/frapp/ui/email-code-sheet.tsx`.
+ * email, and the school email an officer asks to join a council with.
  */
-export function EmailCodeDialog({
+export function EmailCode({
   open,
-  onOpenChange,
+  onClose,
   title,
   line,
   field,
   form,
   track,
-}: {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-  title: string;
-  /** Under the title while the address is typed. */
-  line?: string;
-  field: { label: string; placeholder: string };
-  form: EmailCodeForm;
-  track: string;
-}) {
-  const { sentTo } = form;
+}: EmailCodeProps) {
+  const { step, says, wait } = emailCodeDrawn({ line, form });
+  const waits = wait ? (
+    <p className={uiClass("wait", { step })}>{wait}</p>
+  ) : null;
   return (
     <Dialog
       open={open}
-      onOpenChange={onOpenChange}
+      onOpenChange={(next) => (next ? undefined : onClose())}
       track={track}
       title={title}
-      line={sentTo === null ? line : schoolCodeSentLine(sentTo)}
+      line={says}
       changed={form.changed}
       busy={form.pending}
       actions={
         <>
-          {sentTo === null ? (
+          {step === "address" ? (
             <DialogCancel size="small" />
           ) : (
             <Button
@@ -63,9 +61,10 @@ export function EmailCodeDialog({
         </>
       }
     >
-      {sentTo === null ? (
+      {step === "address" ? (
         <form
           noValidate
+          className={uiClass("frame", { step })}
           onSubmit={(event) => {
             event.preventDefault();
             form.main.press();
@@ -81,15 +80,11 @@ export function EmailCodeDialog({
               onChange={(event) => form.setEmail(event.target.value)}
             />
           </Field>
-          {form.wait > 0 ? (
-            <p className="fr:mt-2 fr:mb-0 fr:text-meta fr:text-text-faint">
-              {schoolResendWaitLine(form.wait)}
-            </p>
-          ) : null}
+          {waits}
         </form>
       ) : (
-        <div className="fr:flex fr:flex-col fr:items-center fr:gap-3">
-          <div className="fr:w-full">
+        <div className={uiClass("frame", { step })}>
+          <div className={uiClass("boxes")}>
             <CodeBoxes
               value={form.code}
               length={form.codeLength}
@@ -102,15 +97,11 @@ export function EmailCodeDialog({
             />
           </div>
           {form.error ? (
-            <p role="alert" className="fr:m-0 fr:text-meta fr:text-bad">
+            <p role="alert" className={uiClass("wrong")}>
               {form.error}
             </p>
           ) : null}
-          {form.wait > 0 ? (
-            <p className="fr:m-0 fr:text-meta fr:text-text-faint">
-              {schoolResendWaitLine(form.wait)}
-            </p>
-          ) : (
+          {waits ?? (
             <Button
               label={WORDS.resend}
               variant="plain"

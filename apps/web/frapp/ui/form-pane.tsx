@@ -1,12 +1,6 @@
 "use client";
 
-import {
-  useEffect,
-  useId,
-  useRef,
-  type ComponentPropsWithRef,
-  type ReactNode,
-} from "react";
+import { useEffect, useId, useRef, type ReactNode } from "react";
 import { CONTROL_WORDS } from "@repo/validation";
 import { Button } from "@repo/ui/web/button";
 import { cn } from "./cn";
@@ -30,26 +24,18 @@ import {
  * (R15Calendar, #7008).
  */
 
-/** The borderless title's look, for one that grows (New suggestion's). */
-export const FORM_TITLE_CLASS =
-  "fr:w-full fr:border-0 fr:bg-transparent fr:p-0 fr:font-sans fr:text-title fr:font-semibold fr:text-text fr:outline-none fr:placeholder:text-text-faint";
-
-/** The borderless title: the form's first and largest field. */
-export function FormTitle({
-  className,
-  ...props
-}: Omit<ComponentPropsWithRef<"input">, "size">) {
-  return <input {...props} className={cn(FORM_TITLE_CLASS, className)} />;
-}
-
-/** Puts the cursor in the form's title as it opens. */
-export function useFocusFirst<T extends HTMLElement = HTMLInputElement>(
+/** Puts the cursor at the end of the form's title as it opens. */
+export function useFocusFirst(
   /** `false` for a form opened to change something already written (#7976). */
   focus = true,
 ) {
-  const ref = useRef<T | null>(null);
+  const ref = useRef<HTMLTextAreaElement | null>(null);
   useEffect(() => {
-    if (focus) ref.current?.focus();
+    const title = ref.current;
+    if (focus && title) {
+      title.focus();
+      title.setSelectionRange(title.value.length, title.value.length);
+    }
     // Once, as the form opens.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);

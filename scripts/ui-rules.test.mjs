@@ -549,21 +549,21 @@ test("web new tree: only the Glass primitive names the chrome-glass tokens", asy
     cases.map((code) => [code, GLASS]),
   );
   // The primitive itself: excused from this rule, held to every other.
-  const GLASS_FILE = "frapp/ui/glass.tsx";
+  const GLASS_FILE = "src/glass/glass.web.tsx";
   for (const code of cases) {
-    const hits = await fenceHits("web", GLASS_FILE, code);
+    const hits = await fenceHits("ui", GLASS_FILE, code);
     assert.ok(
       !has(hits, GLASS),
       `${GLASS_FILE} must be excused for: ${code}\n${hits}`,
     );
   }
-  await expectNone("web", GLASS_FILE, [
+  await expectNone("ui", GLASS_FILE, [
     div(
       "fr:border fr:border-chrome-glass-edge fr:bg-chrome-glass fr:bg-chrome-glass-sheen fr:backdrop-blur-chrome-glass",
     ),
   ]);
   await expectEach(
-    "web",
+    "ui",
     [GLASS_FILE],
     [
       [div("fr:bg-chrome-glass fr:p-[13px]"), ARBITRARY],
@@ -577,8 +577,8 @@ test("web new tree: only the Glass primitive names the chrome-glass tokens", asy
   );
   // A neighbour of the primitive is not the primitive.
   await expectEach(
-    "web",
-    ["frapp/ui/glass-bar.tsx", "frapp/ui/pane.tsx"],
+    "ui",
+    ["src/glass/glass-bar.web.tsx", "src/plate/plate.web.tsx"],
     [[div("fr:bg-chrome-glass"), GLASS]],
   );
   // Solid surfaces stay legal everywhere in the new tree.
@@ -893,7 +893,7 @@ test("mobile new tree: controls side by side share one height (#8315)", async ()
   for (const file of NEW_MOBILE_FILES) {
     for (const code of [
       'export const A = () => <View><Button size="small" label="a" onPress={f} /><Picker label="b" /></View>;',
-      'export const A = () => <><FilterButton>{x}</FilterButton><IconButton size="small" symbol="close" label="c" onPress={f} /></>;',
+      'export const A = () => <><Button label="a" onPress={f} /><IconButton size="small" symbol="close" label="c" onPress={f} /></>;',
       // A number box and a chip that is pressed or taken away are 32 (#8731).
       'export const A = () => <View><NumberField label="a" value={v} onChange={f} /><Choice label="b" /></View>;',
       'export const A = () => <View><Chip label="a" onPress={f} /><Button label="b" onPress={f} /></View>;',

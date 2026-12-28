@@ -252,13 +252,18 @@ import { IconButton } from "@repo/ui/phone/icon-button";
 import { Checkbox, Radio } from "@repo/ui/phone/checkbox";
 import { Chip } from "@repo/ui/phone/chip";
 import { DateField } from "@repo/ui/phone/date-field";
+import { DayAndTime } from "@repo/ui/phone/day-and-time";
+import { TypeRow } from "@repo/ui/phone/form-row";
+import { FormTitle } from "@repo/ui/phone/form-title";
+import { dayAndTimeStates } from "@repo/ui/states/day-and-time";
+import { typeRowStates } from "@repo/ui/states/form-row";
+import { formTitleStates } from "@repo/ui/states/form-title";
 import { TimeField } from "@repo/ui/phone/time-field";
 import { Dialog } from "@repo/ui/phone/dialog";
 import { Face } from "@repo/ui/phone/face";
 import { FaceStack } from "@repo/ui/phone/face-stack";
 import { Field, SearchField, TextArea, TextField } from "@repo/ui/phone/field";
 import { NumberField } from "@repo/ui/phone/number-field";
-import { FilterButton } from "../ui/filter-button";
 import type { PageFilter } from "@repo/ui/phone/filters";
 import { Glass, type GlassMode } from "@repo/ui/phone/glass";
 import { Bar, type BarPlace } from "@repo/ui/phone/bar";
@@ -1515,7 +1520,6 @@ export function Forms({ say }: { say: Say }) {
     changed: major !== "Computer Science",
     line: "You changed your major and have not saved it.",
   });
-  const filters = useSampleFilters();
   return (
     <>
       <Section title="Fields">
@@ -2251,6 +2255,48 @@ export function Forms({ say }: { say: Say }) {
         </Note>
       </Section>
 
+      <Section title="A form's title">
+        <AtInset>
+          <Stack>
+            {Object.entries(formTitleStates).map(([name, state]) => (
+              <View key={name}>
+                <FormTitle {...state} onChange={() => undefined} />
+                <Note>{name}</Note>
+              </View>
+            ))}
+          </Stack>
+        </AtInset>
+      </Section>
+
+      <Section title="Typed rows">
+        <Group>
+          {Object.entries(typeRowStates).map(([name, state]) => (
+            <TypeRow key={name} {...state} onChange={() => undefined} />
+          ))}
+          <TypeRow
+            long
+            title="Details"
+            value="Bring cleats and a dark shirt. We leave from the front steps."
+            onChange={() => undefined}
+          />
+        </Group>
+      </Section>
+
+      <Section title="A day and a time">
+        <AtInset>
+          <Stack>
+            {Object.entries(dayAndTimeStates).map(([name, state]) => (
+              <DayAndTime
+                key={name}
+                {...state}
+                onDate={() => undefined}
+                onTime={() => undefined}
+              />
+            ))}
+          </Stack>
+        </AtInset>
+      </Section>
+
       <Section title="Number">
         <Group>
           <Row
@@ -2511,12 +2557,6 @@ export function Forms({ say }: { say: Say }) {
         </Group>
         <ViewOnly why="Locked for your role" />
         <Note>Saves the moment it is pressed; on is in the chapter colour</Note>
-      </Section>
-
-      <Section title="Filter">
-        <Line>
-          <FilterButton filter={filters} />
-        </Line>
       </Section>
 
       <Section title="What the system draws">

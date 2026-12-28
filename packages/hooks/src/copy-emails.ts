@@ -79,3 +79,41 @@ export const emailsCopyFacts = (emails: EmailsToCopy) => ({
   count: emails.count,
   left_out: emails.hidden + emails.missing + emails.off,
 });
+
+type Said = { line: string; track: string };
+
+/** Copies them, and says how many and who was left out. */
+export async function copyEmails(
+  emails: EmailsToCopy,
+  {
+    copying,
+    toast,
+    errorToast,
+  }: {
+    /** The app's `useCopying`. */
+    copying: {
+      copy: (
+        of: string,
+        text: () => string,
+        label: string,
+        facts: ReturnType<typeof emailsCopyFacts>,
+      ) => Promise<boolean>;
+    };
+    toast: (said: Said) => void;
+    errorToast: (said: Said) => void;
+  },
+): Promise<void> {
+  const { copy, failed } = COPY_EMAILS_WORDS;
+  const took = await copying.copy(
+    // Another list is another copy, so Copied goes with the one it was for.
+    emails.text,
+    () => emails.text,
+    copy,
+    emailsCopyFacts(emails),
+  );
+  if (took) {
+    toast({ line: emailsCopiedLine(emails), track: "copy-emails: done" });
+  } else {
+    errorToast({ line: failed, track: "copy-emails: failed" });
+  }
+}

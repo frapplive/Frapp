@@ -11,8 +11,7 @@ import type { ComposerTarget } from "./composer-target";
 import { buildPollMessage } from "./polls";
 
 /**
- * The composer's state contract (#7626, layer 1 of the drift check; Paul
- * picked "Block the merge", 2026-12-10). One list of states, each with what
+ * The composer's states (#7626). One list, each with what
  * any composer must draw in it. `composer-model.spec.ts` checks the model
  * against it, and each app's composer spec (web's
  * `apps/web/frapp/chat/composer-files.spec.tsx`, the phone's
@@ -35,7 +34,7 @@ import { buildPollMessage } from "./polls";
 export type ComposerSurface = "web" | "phone";
 
 /**
- * The parts each surface's spec measures, and the size each is (#7629): web's
+ * The parts each surface's spec measures, and the size each is: web's
  * by its key in `composerAnatomy`, the phone's by its key in the theme's
  * `size`, because its box is its bar (#9140). Send is one part for both
  * (`send-button` in `@repo/ui`), measured in its own spec.

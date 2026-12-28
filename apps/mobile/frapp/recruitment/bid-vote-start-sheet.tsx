@@ -29,11 +29,9 @@ import { Choice } from "@repo/ui/phone/segments";
 import { Sheet } from "@repo/ui/phone/sheet";
 import { Symbol } from "@repo/ui/phone/symbol";
 import { tellAs } from "@repo/ui/phone/toast";
-import { WhenFields } from "../ui/when-menu";
+import { DayAndTime } from "@repo/ui/phone/day-and-time";
 
 const tell = tellAs("bid-vote-start-sheet: line");
-
-const FIELD_WORDS = { day: WORDS.date, time: WORDS.time };
 
 /**
  * Start a vote on everybody who is Bid ready (#7674), web's popover as a
@@ -157,13 +155,11 @@ function StartVote({
           />
         </RadioGroup>
         {draft.mode === "until" ? (
-          <WhenFields
-            words={FIELD_WORDS}
+          <DayAndTime
+            labels={WORDS}
             date={draft.date}
             time={draft.time}
-            first={start.days.first}
-            last={start.days.last}
-            anchor={draft.time}
+            days={start.days}
             problem={start.timeProblem}
             onDate={(date) => onDraft({ ...draft, date })}
             onTime={(time) => onDraft({ ...draft, time })}

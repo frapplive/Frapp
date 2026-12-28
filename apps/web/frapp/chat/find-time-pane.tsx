@@ -19,12 +19,8 @@ import {
 import { FIND_TIME_ENDINGS } from "@repo/validation";
 import { DateField } from "@repo/ui/web/date-field";
 import { TextArea } from "@repo/ui/web/field";
-import {
-  FormPane,
-  FormTitle,
-  PropertyRow,
-  useFocusFirst,
-} from "../ui/form-pane";
+import { FormPane, PropertyRow, useFocusFirst } from "../ui/form-pane";
+import { FormTitle } from "@repo/ui/web/form-title";
 import { IconButton } from "@repo/ui/web/icon-button";
 import { Picker } from "@repo/ui/web/picker";
 import { LinkButton } from "@repo/ui/web/link-button";
@@ -107,9 +103,8 @@ export function FindTimePane({
             ref={titleRef}
             value={draft.title}
             maxLength={FIND_TIME_TITLE_MAX_LENGTH}
-            aria-label={FIND_TIME_FORM_WORDS.name}
-            placeholder={FIND_TIME_FORM_WORDS.name}
-            onChange={(event) => change({ title: event.target.value })}
+            label={FIND_TIME_FORM_WORDS.name}
+            onChange={(title) => change({ title })}
           />
           {problems.title ? (
             <p role="alert" className="fr:m-0 fr:text-meta fr:text-bad">

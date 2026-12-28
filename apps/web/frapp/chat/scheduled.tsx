@@ -13,7 +13,7 @@ import {
   useScheduledLine,
 } from "@repo/hooks/use-scheduled-line";
 import { Button } from "@repo/ui/web/button";
-import { DayAndTime } from "../ui/day-and-time";
+import { DayAndTime } from "@repo/ui/web/day-and-time";
 import {
   Dialog,
   DialogCancel,

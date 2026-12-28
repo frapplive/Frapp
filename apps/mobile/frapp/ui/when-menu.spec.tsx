@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 /**
  * Picking when on the phone (#8284): Send later (R15Messages: "Press and
  * hold the arrow") beside Send (`WhenMenu`), and a day and time to be
- * reminded at (#7038) from the bar (`WhenSheet`), web's `send-later.spec.tsx` and `remind-dialog.spec.tsx`
+ * reminded at (#7038) from the bar (`WhenSheet`), web's `send-later.spec.tsx` and `when-dialog.spec.tsx`
  * case for case. What a pick then does (the schedule, the reminder's write
  * and toast) is `composer.spec.tsx`'s and `channel-screen.spec.tsx`'s.
  */
@@ -16,28 +16,22 @@ vi.mock("react-native", async () => {
 vi.mock("@repo/hooks", () => ({ useChapterAccent: () => null }));
 
 import { SCHEDULE_COPY } from "@repo/hooks/scheduled-message-times";
-import {
-  MESSAGE_REMINDER_MAX_AHEAD_DAYS,
-  MESSAGE_REMINDER_PRESETS,
-} from "@repo/hooks/use-message-reminders";
+import { MESSAGE_REMINDER_MAX_AHEAD_DAYS } from "@repo/hooks/use-message-reminders";
 import {
   CONTROL_WORDS,
-  MESSAGE_MENU_WORDS,
   REMINDER_WORDS,
   UNSAVED_CHANGES_WORDS,
 } from "@repo/validation";
-import { REMIND_TIMES, SEND_LATER_TIMES } from "@/frapp/chat/when-times";
+import {
+  REMIND_TIMES,
+  SEND_LATER_TIMES,
+  type WhenTimes,
+} from "@repo/hooks/when-times";
 import type { Box } from "@repo/ui/phone/popover";
 import { DateField } from "@repo/ui/phone/date-field";
 import { TimeField } from "@repo/ui/phone/time-field";
 import { FrappUi } from "@/frapp/ui/provider";
-import {
-  whenEntries,
-  WhenMenu,
-  WhenSheet,
-  type WhenStep,
-  type WhenTimes,
-} from "@/frapp/ui/when-menu";
+import { WhenMenu, WhenSheet, type WhenStep } from "@/frapp/ui/when-menu";
 import { screenText } from "@/test/screen-text";
 
 let tree: ReactTestRenderer | undefined;
@@ -222,26 +216,6 @@ describe("a day and time of your own to send at", () => {
     await draw("pick", vi.fn());
     await act(async () => pressable(CONTROL_WORDS.close).props.onPress());
     expect(tree!.root.findAllByType(DateField)).toHaveLength(0);
-  });
-});
-
-describe("the reminder's times", () => {
-  it("are web's, then a day and time of your own, each worked out from when its menu opened", () => {
-    const onPick = vi.fn();
-    const onOwn = vi.fn();
-    const entries = whenEntries({
-      times: REMIND_TIMES,
-      opened: new Date(2026, 10, 14, 15, 0),
-      onPick,
-      onOwn,
-    }).filter((entry) => entry !== "separator");
-    expect(entries.map((entry) => entry.label)).toEqual([
-      ...MESSAGE_REMINDER_PRESETS.map((preset) => preset.label),
-      MESSAGE_MENU_WORDS.remindPick,
-    ]);
-    entries.at(-1)!.onSelect();
-    expect(onOwn).toHaveBeenCalledOnce();
-    expect(onPick).not.toHaveBeenCalled();
   });
 });
 
