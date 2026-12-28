@@ -73,7 +73,14 @@ const SCOPE = "https://www.googleapis.com/auth/webmasters";
 // Submitting a sitemap twice and asking about a page twice both change nothing.
 const RETRY_METHODS = new Set(["GET", "PUT", "POST"]);
 /** Google looks a page up while the request waits, which can take far longer than a plain read. */
-const GOOGLE_TIMEOUT_MS = 60_000;
+const GOOGLE_TIMEOUT_MS = 30_000;
+/**
+ * How long a run spends on pages. When the site or Google stalls, what is left
+ * is reported instead of asked, so the alert goes out before the job's own limit
+ * stops it. That limit is twice this, for the last page, the sign-in, the
+ * sitemaps and the alert, each with its own retries.
+ */
+export const PAGES_LIMIT_MS = 15 * 60_000;
 
 /** How much of a problem's text is kept: Google's reason, without letting a bad day outgrow an issue's body. */
 const PROBLEM_LIMIT = 300;
@@ -210,8 +217,6 @@ export function isListed(seen) {
   return seen.verdict === "PASS" || /^(submitted and )?indexed\b/i.test(seen.coverageState ?? "");
 }
 
-const lastVisitOf = (seen) => seen.lastCrawlTime?.slice(0, 10) ?? "";
-
 // ── The check ───────────────────────────────────────────────────────────────
 
 /**
@@ -219,7 +224,8 @@ const lastVisitOf = (seen) => seen.lastCrawlTime?.slice(0, 10) ?? "";
  * `{ where, what, kind, lastVisit }`; `kind` stands in for `what` when telling
  * whether the list changed, for wording Google varies from week to week.
  */
-async function checkSite({ fetchImpl, signIn, added, now, indexing }) {
+async function checkSite({ fetchImpl, signIn, added, clock, indexing }) {
+  const started = clock();
   const problems = [];
   const waiting = [];
   let listed = 0;
@@ -232,6 +238,16 @@ async function checkSite({ fetchImpl, signIn, added, now, indexing }) {
     } catch (error) {
       report(where, `${failed}: ${error.message}`, { kind: failed });
       return null;
+    }
+  };
+  /** `step` for each page in turn, until the time is up. */
+  const forEachPage = async (list, missed, step) => {
+    for (const [done, page] of list.entries()) {
+      if (clock() - started >= PAGES_LIMIT_MS) {
+        report("This check", `ran out of time, with ${list.length - done} of ${list.length} pages ${missed}`, { kind: missed });
+        return;
+      }
+      await step(page);
     }
   };
 
@@ -248,10 +264,10 @@ async function checkSite({ fetchImpl, signIn, added, now, indexing }) {
       pages.push(...(found ?? []));
     }
   }
-  for (const page of pages) {
+  await forEachPage(pages, "not opened", async (page) => {
     const fault = await attempt(page, () => faultOnThePage(page, fetchImpl));
     if (fault) report(page, fault);
-  }
+  });
 
   // Signing in and the first read fail together when the access is gone, so
   // that is said once, not once per page.
@@ -268,22 +284,21 @@ async function checkSite({ fetchImpl, signIn, added, now, indexing }) {
     const submit = () => google.ask("PUT", `${sitemapsPath}/${encodeURIComponent(sitemap)}`);
     await attempt(sitemap, submit, "Google wouldn't take it");
   }
-  for (const page of pages) {
+  const hidden = indexing.web ? [] : APP_PAGES;
+  await forEachPage([...hidden, ...pages], "not asked about", async (page) => {
     const seen = await attempt(page, () => askAbout(page, google.ask));
-    if (!seen) continue;
-    const lastVisit = lastVisitOf(seen);
+    if (!seen) return;
+    const lastVisit = seen.lastCrawlTime?.slice(0, 10) ?? "";
+    if (hidden.includes(page)) {
+      if (isListed(seen)) report(page, "Google lists it, and the app is meant to stay hidden", { lastVisit });
+      return;
+    }
     const fault = faultGoogleSaw(page, seen);
     if (fault) report(page, fault, { lastVisit });
     else if (isListed(seen)) listed += 1;
-    else if (isDue({ page, added, now })) report(page, `Google left it out: ${seen.coverageState}`, { kind: "left out", lastVisit });
+    else if (isDue({ page, added, now: started })) report(page, `Google left it out: ${seen.coverageState}`, { kind: "left out", lastVisit });
     else waiting.push({ where: page, what: oneLine(seen.coverageState), lastVisit });
-  }
-  for (const page of indexing.web ? [] : APP_PAGES) {
-    const seen = await attempt(page, () => askAbout(page, google.ask));
-    if (seen && isListed(seen)) {
-      report(page, "Google lists it, and the app is meant to stay hidden", { lastVisit: lastVisitOf(seen) });
-    }
-  }
+  });
   return { problems, waiting, listed };
 }
 
@@ -397,13 +412,13 @@ export async function runSearchConsole({
   fetchImpl = fetch,
   signIn = () => signInToGoogle({ env, fetchImpl }),
   added = readAddedDates(),
-  now = new Date(),
+  clock = Date.now,
   indexing = SEARCH_INDEXING,
   runUrl = env.RUN_URL ?? "",
   writeSummary = defaultWriteSummary,
   logger = console,
 } = {}) {
-  const found = await checkSite({ fetchImpl, signIn, added, now, indexing });
+  const found = await checkSite({ fetchImpl, signIn, added, clock, indexing });
   for (const { where, what } of found.problems) logger.log(`::error::${where}: ${what}`);
   for (const { where, what } of found.waiting) logger.log(`[search-console] waiting for Google: ${where}: ${what}`);
 

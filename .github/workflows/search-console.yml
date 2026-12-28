@@ -36,7 +36,8 @@ jobs:
   check:
     if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
-    # One page at a time, and Google can take seconds over each.
+    # One page at a time, and Google can take seconds over each. The script stops
+    # at half of this (PAGES_LIMIT_MS), so a stall still raises the alert.
     timeout-minutes: 30
     # No secret is read from it. Google trusts the job by this name.
     environment:

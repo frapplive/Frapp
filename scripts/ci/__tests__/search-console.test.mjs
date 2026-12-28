@@ -9,6 +9,7 @@ import {
   APP_PAGES,
   LEFT_OUT_AFTER_DAYS,
   LISTED_SINCE,
+  PAGES_LIMIT_MS,
   PROPERTY,
   addedDatesIn,
   exitCodeFor,
@@ -71,7 +72,9 @@ function world({ site = {}, google = {}, sitemaps = [], refuse = () => null, iss
       if (method === "GET") return json(200, issues);
       return json(200, { number: issues[0]?.number ?? 1, assignees: [{ login: "pdcarlson" }] });
     }
-    const page = live[url];
+    const moved = live[url] instanceof Response && live[url].headers.get("location");
+    // As fetch does: a redirect is followed unless the caller said not to.
+    const page = live[moved && init.redirect !== "manual" ? moved : url];
     return typeof page === "string" ? new Response(page) : (page ?? new Response("", { status: 404 }));
   };
   const run = async (options = {}) => {
@@ -83,7 +86,7 @@ function world({ site = {}, google = {}, sitemaps = [], refuse = () => null, iss
       fetchImpl,
       signIn: async () => "google-token",
       added: new Map(),
-      now: new Date("2027-03-01T08:45:00Z"),
+      clock: () => Date.parse("2027-03-01T08:45:00Z"),
       indexing: { landing: true, web: false },
       runUrl: "https://example.test/run/1",
       writeSummary: (markdown) => summary.push(markdown),
@@ -109,7 +112,7 @@ describe("a clean site", () => {
       [SITEMAP, HELP_SITEMAP].map((sitemap) => `${SITEMAPS_PATH}/${encodeURIComponent(sitemap)}`),
     );
     const asked = calls.filter((call) => call.url.endsWith("index:inspect")).map((call) => call.body);
-    assert.deepEqual(asked.map((body) => body.inspectionUrl), [HOME, PRICING, HELP, ...APP_PAGES]);
+    assert.deepEqual(asked.map((body) => body.inspectionUrl), [...APP_PAGES, HOME, PRICING, HELP]);
     assert.ok(asked.every((body) => body.siteUrl === PROPERTY));
     assert.deepEqual(github(), []);
   });
@@ -194,17 +197,17 @@ describe("what Google says", () => {
 });
 
 describe("a page Google hasn't listed", () => {
-  const due = (date) => new Date(new Date(`${date}T00:00:00Z`).getTime() + LEFT_OUT_AFTER_DAYS * 86_400_000);
+  const due = (date) => Date.parse(`${date}T00:00:00Z`) + LEFT_OUT_AFTER_DAYS * 86_400_000;
   const added = new Map([["/pricing", "2027-01-20"]]);
 
   it("is waited for, then reported", async () => {
     const { run } = world({ google: { [PRICING]: LEFT_OUT } });
-    const early = await run({ added, now: new Date(due("2027-01-20") - 1) });
+    const early = await run({ added, clock: () => due("2027-01-20") - 1 });
     assert.deepEqual(early.problems, []);
     assert.deepEqual(early.waiting.map((row) => row.where), [PRICING]);
     assert.match(early.summary, /Not listed yet[\s\S]*Crawled - currently not indexed \| 2027-02-20 \|/);
     assert.equal(exitCodeFor(early), 0);
-    const late = await run({ added, now: due("2027-01-20") });
+    const late = await run({ added, clock: () => due("2027-01-20") });
     assert.deepEqual(said(late), [`${PRICING} Google left it out: Crawled - currently not indexed`]);
     assert.equal(late.action, "created");
     assert.equal(exitCodeFor(late), 1);
@@ -212,7 +215,7 @@ describe("a page Google hasn't listed", () => {
 
   it("is never older than the day the site opened to Google", () => {
     for (const known of [new Map(), new Map([["/pricing", "2026-03-01"]])]) {
-      assert.ok(!isDue({ page: PRICING, added: known, now: new Date(due(LISTED_SINCE) - 1) }));
+      assert.ok(!isDue({ page: PRICING, added: known, now: due(LISTED_SINCE) - 1 }));
       assert.ok(isDue({ page: PRICING, added: known, now: due(LISTED_SINCE) }));
     }
   });
@@ -258,6 +261,18 @@ describe("a check that lost its access", () => {
       `${HELP_SITEMAP} Google wouldn't take it`,
     ]);
     assert.equal(result.listed, 3);
+  });
+
+  it("reports what it had no time for, so a stall still raises the alert", async () => {
+    let minutes = 0;
+    const { run, github } = world();
+    // Every look at the clock is five minutes on: time for two pages, then none.
+    const result = await run({ clock: () => 5 * 60_000 * minutes++ });
+    assert.deepEqual(said(result), [
+      "This check ran out of time, with 1 of 3 pages not opened",
+      "This check ran out of time, with 6 of 6 pages not asked about",
+    ]);
+    assert.equal(github()[0].body.title, ALERT.title);
   });
 
   it("reports a page Google's answer says nothing about", async () => {
@@ -313,12 +328,18 @@ describe("reading the live files", () => {
 describe("search-console.yml", () => {
   const code = readFileSync(WORKFLOW, "utf8");
 
-  it("runs weekly and after a Promote that worked", () => {
+  it("runs weekly, by hand, and after a Promote that worked", () => {
     assert.match(code, /cron: "45 8 \* \* 1"/);
+    assert.match(code, /^ {2}workflow_dispatch:$/m);
     const [, upstream] = code.match(/workflow_run:\n\s+workflows: \["([^"]+)"\]/);
     assert.match(readFileSync(join(WORKFLOWS, "promote.yml"), "utf8"), new RegExp(`^name: ${upstream}$`, "m"));
     const [job] = workflowJobs(WORKFLOW);
     assert.equal(job.keys.get("if"), "github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'");
+  });
+
+  it("leaves the script as long again as its pages take, to raise the alert", () => {
+    const [job] = workflowJobs(WORKFLOW);
+    assert.equal(Number(job.keys.get("timeout-minutes")) * 60_000, 2 * PAGES_LIMIT_MS);
   });
 
   it("signs in from the automation environment, and writes only the alert", () => {
