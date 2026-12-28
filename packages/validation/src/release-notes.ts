@@ -73,6 +73,7 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
       "Settings and the cards in chat hold their place while they load.",
       "You can tap a poll or sign-up choice again if it didn't go through.",
       "Got an invite before you had Frapp? Tap Paste in the app to open it.",
+      "A recording says before you start if it can't be written out because the AI limit is reached.",
     ],
     web: [
       "The emoji picker now highlights the emoji your arrow keys are on.",
