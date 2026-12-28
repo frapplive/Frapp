@@ -9,7 +9,7 @@ import { Menu, type MenuEntry, useMenu } from "@repo/ui/phone/menu";
 import { pressTag } from "@repo/ui/phone/press-name";
 import { Symbol } from "@repo/ui/phone/symbol";
 import { SMALL_SYMBOL_REACH } from "@repo/ui/phone/touch";
-import { useBackRoom } from "./way-back";
+import { useBackRoom } from "@repo/ui/phone/way-back";
 
 type TopLine = {
   words: string;

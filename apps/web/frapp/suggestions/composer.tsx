@@ -6,7 +6,7 @@ import { SUGGESTION_WORDS as WORDS } from "@repo/validation";
 import { cn } from "../ui/cn";
 import { growField } from "@repo/ui/web/grow-field";
 import { SendButton } from "../ui/send-button";
-import { tellAs } from "../ui/toast";
+import { tellAs } from "@repo/ui/web/toast";
 import { FrappFace } from "./parts";
 
 /**

@@ -19,7 +19,7 @@ import { Button } from "@repo/ui/web/button";
 import { Checkbox } from "@repo/ui/web/checkbox";
 import { Chip } from "@repo/ui/web/chip";
 import { DateField } from "../ui/date-field";
-import { Dialog, DialogCancel } from "../ui/dialog";
+import { Dialog, DialogCancel } from "@repo/ui/web/dialog";
 import { Face } from "@repo/ui/web/face";
 import { SearchField } from "@repo/ui/web/field";
 import { NumberField } from "@repo/ui/web/number-field";
@@ -28,7 +28,7 @@ import { Choice } from "../ui/segments";
 import { EmptyLine } from "@repo/ui/web/empty-line";
 import { ErrorCard } from "@repo/ui/web/error-card";
 import { Skeleton, SkeletonRow } from "@repo/ui/web/skeleton";
-import { tellAs } from "../ui/toast";
+import { tellAs } from "@repo/ui/web/toast";
 
 const tell = tellAs("study-hours-form: line");
 

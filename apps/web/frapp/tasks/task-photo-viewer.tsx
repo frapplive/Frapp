@@ -9,7 +9,7 @@ import { downloadBlob } from "../download";
 import { CopyImageButton } from "../ui/copy-image-button";
 import { IconButton } from "@repo/ui/web/icon-button";
 import { MediaViewer } from "../ui/media-viewer";
-import { errorToast } from "../ui/toast";
+import { errorToast } from "@repo/ui/web/toast";
 
 /** Marks a task photo's thumbnail with its id, so closing can find it. */
 export const TASK_PHOTO_ATTRIBUTE = "data-task-photo";

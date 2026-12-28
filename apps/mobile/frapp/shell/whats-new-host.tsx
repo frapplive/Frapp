@@ -16,7 +16,7 @@ import { color, size, space, text } from "@repo/theme/phone";
 import { Group } from "@repo/ui/phone/group";
 import { SectionHeader } from "@repo/ui/phone/section-header";
 import { LinkButton } from "@repo/ui/phone/link-button";
-import { Sheet } from "../ui/sheet";
+import { Sheet } from "@repo/ui/phone/sheet";
 import { SHELL_PATHS } from "./places";
 
 export { WHATS_NEW_OPEN_DELAY_MS } from "@/lib/whats-new-decision";

@@ -11,7 +11,7 @@ import { SectionHeader } from "@repo/ui/phone/section-header";
 import { EmptyLine } from "@repo/ui/phone/empty-line";
 import { ErrorCard } from "@repo/ui/phone/error-card";
 import { Skeleton, SkeletonRow } from "@repo/ui/phone/skeleton";
-import { tellAs } from "../ui/toast";
+import { tellAs } from "@repo/ui/phone/toast";
 
 /**
  * Which of the chapter's roles do each job its council looks for (#8921),

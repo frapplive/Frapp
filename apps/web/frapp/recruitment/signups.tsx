@@ -24,7 +24,7 @@ import { rushProspectColour } from "@repo/hooks/rush-people";
 import { ProspectFace } from "@repo/ui/web/prospect";
 import { faceInitials, INTEREST_FORM_LABELS_MAX } from "@repo/validation";
 import { EmptyPlace } from "@repo/ui/web/empty-place";
-import { useFailureToast } from "../ui/failure-toast";
+import { useFailureToast } from "@repo/ui/web/failure-toast";
 import { Group } from "@repo/ui/web/group";
 import { Row, RowArrow } from "@repo/ui/web/row";
 import { SectionHeader } from "@repo/ui/web/section-header";
@@ -35,7 +35,7 @@ import { Skeleton, SkeletonRow } from "@repo/ui/web/skeleton";
 import { Switch } from "@repo/ui/web/switch";
 import { Symbol } from "@repo/ui/web/symbol";
 import { cn } from "../ui/cn";
-import { errorToast } from "../ui/toast";
+import { errorToast } from "@repo/ui/web/toast";
 import { CodeNameDialog } from "./code-name-dialog";
 
 /** The sign-up form's view in Settings › Recruitment (`?view=interest-form`). */

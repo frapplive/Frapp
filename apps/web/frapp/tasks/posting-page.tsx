@@ -28,7 +28,7 @@ import { LinkButton } from "@repo/ui/web/link-button";
 import { EmptyLine } from "@repo/ui/web/empty-line";
 import { ErrorCard } from "@repo/ui/web/error-card";
 import { Symbol } from "@repo/ui/web/symbol";
-import { tellAs } from "../ui/toast";
+import { tellAs } from "@repo/ui/web/toast";
 import { ConfirmDialog } from "./task-dialogs";
 import { useCalendarMoves } from "../calendar/calendar-moves";
 import {

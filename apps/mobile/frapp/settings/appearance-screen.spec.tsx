@@ -33,7 +33,7 @@ vi.mock("@repo/hooks", () => ({
 vi.mock("@/frapp/face-paint", () => ({
   FacePaint: ({ children }: { children: React.ReactNode }) => children,
 }));
-vi.mock("@/frapp/ui/toast", () => ({
+vi.mock("@repo/ui/phone/toast", () => ({
   toast: state.toast,
   errorToast: (said: object) => state.toast({ ...said, tone: "error" }),
 }));

@@ -37,7 +37,7 @@ import { Row } from "@repo/ui/phone/row";
 import { ErrorCard } from "@repo/ui/phone/error-card";
 import { Skeleton, SkeletonRow } from "@repo/ui/phone/skeleton";
 import { Switch } from "@repo/ui/phone/switch";
-import { errorToast, tellAs } from "../ui/toast";
+import { errorToast, tellAs } from "@repo/ui/phone/toast";
 import { Choices, ConfigGate, ReadOnlyLine } from "./chapter-profile-field";
 import { ConfirmDelete } from "./roles-parts";
 import { SavedField } from "./saved-field";

@@ -27,7 +27,7 @@ import { ErrorCard } from "@repo/ui/phone/error-card";
 import { Skeleton, SkeletonRow } from "@repo/ui/phone/skeleton";
 import { StatusSymbol } from "@repo/ui/phone/word-mark";
 import { Symbol } from "@repo/ui/phone/symbol";
-import { errorToast } from "../ui/toast";
+import { errorToast } from "@repo/ui/phone/toast";
 import { ContactEmailsGroup } from "./contact-email";
 import { CouncilEmailSwitch } from "./council-email";
 import { useDeleteAccountDialog } from "./delete-account-dialog";

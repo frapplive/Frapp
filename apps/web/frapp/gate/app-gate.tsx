@@ -48,7 +48,7 @@ import { ChaptersPage } from "../start/gate/chapters-page";
 import { TermsPage } from "../start/gate/terms-page";
 import { useContentReady } from "../ui/content-ready";
 import { ErrorCard } from "@repo/ui/web/error-card";
-import { dismissToast, errorToast } from "../ui/toast";
+import { dismissToast, errorToast } from "@repo/ui/web/toast";
 import { NoAccessPage } from "./no-access-page";
 import { useSpaceFromLink } from "./use-space-from-link";
 

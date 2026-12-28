@@ -9,7 +9,7 @@ import { FOCUS_INSIDE_CLASS } from "@repo/ui/web/focus";
 import { ContextMenu, type MenuEntry } from "@repo/ui/web/menu";
 import { pressAttributes } from "@repo/ui/web/press-name";
 import { ProgressRing } from "@repo/ui/web/progress";
-import { tellNoticeAs } from "../ui/toast";
+import { tellNoticeAs } from "@repo/ui/web/toast";
 import { HomePlace } from "./home-place";
 import { PAGE_PATHS } from "./pages";
 

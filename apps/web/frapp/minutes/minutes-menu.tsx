@@ -30,7 +30,7 @@ import { ConfirmDialog } from "../tasks/task-dialogs";
 import { copyText } from "../ui/copy";
 import type { MenuEntry } from "@repo/ui/web/menu";
 import type { SymbolName } from "@repo/ui/web/symbol";
-import { tellAs } from "../ui/toast";
+import { tellAs } from "@repo/ui/web/toast";
 import { MinutesDetailsDialog } from "./minutes-details";
 
 const ICONS: Record<MinutesMenuKey, SymbolName> = {

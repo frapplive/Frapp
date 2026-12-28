@@ -19,7 +19,7 @@ import {
 } from "@repo/validation";
 import { Button } from "@repo/ui/web/button";
 import { cn } from "../ui/cn";
-import { Dialog } from "../ui/dialog";
+import { Dialog } from "@repo/ui/web/dialog";
 import { EmptyPlace, NothingFound } from "@repo/ui/web/empty-place";
 import { SearchField, TextField } from "@repo/ui/web/field";
 import { MoreMenu, type MenuEntry } from "@repo/ui/web/menu";
@@ -32,7 +32,7 @@ import { ErrorCard } from "@repo/ui/web/error-card";
 import { Skeleton, SkeletonRow } from "@repo/ui/web/skeleton";
 import { SectionHeader } from "@repo/ui/web/section-header";
 import { Symbol, type SymbolName } from "@repo/ui/web/symbol";
-import { errorToast } from "../ui/toast";
+import { errorToast } from "@repo/ui/web/toast";
 import { ASK_COLUMN_CLASS } from "./ask-column";
 import { NewThreadButton } from "./ask-thread-pane";
 

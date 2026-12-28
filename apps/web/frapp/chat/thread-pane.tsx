@@ -46,7 +46,7 @@ import { PaneHeader } from "../ui/pane-header";
 import { scrollWithin } from "../ui/scroll-within";
 import { ErrorCard } from "@repo/ui/web/error-card";
 import { Skeleton, SkeletonRow } from "@repo/ui/web/skeleton";
-import { errorToast } from "../ui/toast";
+import { errorToast } from "@repo/ui/web/toast";
 import { threadTitle } from "@repo/hooks/chat-row-facts";
 import { useThreadMessages } from "@repo/hooks/thread-messages";
 import { useRosterCatchUp } from "@repo/hooks/use-members";

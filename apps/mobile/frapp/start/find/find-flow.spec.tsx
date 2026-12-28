@@ -83,7 +83,7 @@ vi.mock("@/lib/connection/use-connection", () => ({
   useConnection: () => ({ isOffline: false }),
 }));
 vi.mock("@/lib/test-lab", () => ({ isFirebaseTestLab: () => state.testLab }));
-vi.mock("../../ui/toast", async (importOriginal) => ({
+vi.mock("@repo/ui/phone/toast", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   ...(await import("@repo/hooks/test-toasts")).fakeToasts(state.toast),
 }));

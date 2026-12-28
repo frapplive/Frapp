@@ -547,7 +547,7 @@ export const size = {
    */
   tab: 54,
   /**
-   * The phone's one bar (`frapp/ui/bar.tsx`): the row that holds the line
+   * The phone's one bar (`@repo/ui`'s `bar`): the row that holds the line
    * and the screen's own button, the row of places under it, and a control
    * in the first of them.
    */

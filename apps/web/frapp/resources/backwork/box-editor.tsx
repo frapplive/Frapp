@@ -9,7 +9,7 @@ import {
 import { Button } from "@repo/ui/web/button";
 import { cn } from "../../ui/cn";
 import { IconButton } from "@repo/ui/web/icon-button";
-import { useOwnUndoKey } from "../../ui/toast";
+import { useOwnUndoKey } from "@repo/ui/web/toast";
 
 /** Where each corner's handle sits on a selected box, and its cursor. */
 const CORNER_CLASSES = {

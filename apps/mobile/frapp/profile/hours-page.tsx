@@ -34,7 +34,7 @@ import { Group } from "@repo/ui/phone/group";
 import { Row } from "@repo/ui/phone/row";
 import { ErrorCard } from "@repo/ui/phone/error-card";
 import { Skeleton, SkeletonRow, SkeletonTicket } from "@repo/ui/phone/skeleton";
-import { tellAs } from "../ui/toast";
+import { tellAs } from "@repo/ui/phone/toast";
 import { useLogHoursSheet } from "./log-hours-sheet";
 import { useEntryActions } from "./service-entry-screen";
 import { ViewWord } from "../ui/view-word";

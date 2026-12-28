@@ -13,7 +13,7 @@ import {
 } from "@repo/hooks";
 import { Button } from "@repo/ui/web/button";
 import { DayAndTime } from "../ui/day-and-time";
-import { Dialog } from "../ui/dialog";
+import { Dialog } from "@repo/ui/web/dialog";
 import { IconButton } from "@repo/ui/web/icon-button";
 import { Menu, type MenuEntry } from "@repo/ui/web/menu";
 

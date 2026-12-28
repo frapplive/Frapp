@@ -338,7 +338,7 @@ vi.mock("@repo/hooks/minutes-readers", async (importOriginal) => {
     useMinutesReadersView: () => view,
   };
 });
-vi.mock("../ui/toast", async (importOriginal) => ({
+vi.mock("@repo/ui/web/toast", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   ...(await import("@repo/hooks/test-toasts")).fakeToasts(state.toast),
   Toaster: () => null,

@@ -1,7 +1,7 @@
 import { useRef } from "react";
 import { failureLine } from "@repo/hooks/error-copy";
 import { shareDocumentFile } from "@/lib/more/document-file";
-import { errorToast } from "../ui/toast";
+import { errorToast } from "@repo/ui/phone/toast";
 
 /**
  * Hands a file to the share sheet, saved or opened in an app the member

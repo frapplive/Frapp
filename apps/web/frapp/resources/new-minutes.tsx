@@ -23,7 +23,7 @@ import { SectionHeader } from "@repo/ui/web/section-header";
 import { LinkButton } from "@repo/ui/web/link-button";
 import { ErrorCard } from "@repo/ui/web/error-card";
 import { Skeleton, SkeletonTicket } from "@repo/ui/web/skeleton";
-import { errorToast } from "../ui/toast";
+import { errorToast } from "@repo/ui/web/toast";
 
 /**
  * New minutes over Resources (#7713), at

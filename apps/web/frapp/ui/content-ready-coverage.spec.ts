@@ -66,6 +66,13 @@ describe("click to content covers the new web (#7604)", () => {
     expect(loose).toEqual([]);
   });
 
+  it("excuses only files that are here", () => {
+    const here = new Set(files(FRAPP).map((path) => relative(FRAPP, path)));
+    expect(Object.keys(NOT_A_PAGE).filter((name) => !here.has(name))).toEqual(
+      [],
+    );
+  });
+
   it("each of the new look's roots times its moves", () => {
     const groups = readdirSync(APP).filter((name) => /^\(\w+\)$/.test(name));
     expect(groups).toContain("(shell)");

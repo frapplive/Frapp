@@ -26,7 +26,7 @@ import { useLeaveAccount } from "../gate/use-leave-account";
 import { useConfirmDropUploads } from "../shell/confirm-drop-uploads";
 import { BrandMark } from "@repo/ui/web/brand-mark";
 import { Button } from "@repo/ui/web/button";
-import { Dialog } from "../ui/dialog";
+import { Dialog } from "@repo/ui/web/dialog";
 import { MoreMenu } from "@repo/ui/web/menu";
 import { Group } from "@repo/ui/web/group";
 import { Row, RowValue } from "@repo/ui/web/row";
@@ -35,7 +35,7 @@ import { ErrorCard } from "@repo/ui/web/error-card";
 import { Skeleton, SkeletonRow } from "@repo/ui/web/skeleton";
 import { StatusSymbol } from "@repo/ui/web/word-mark";
 import { Symbol } from "@repo/ui/web/symbol";
-import { errorToast, toast } from "../ui/toast";
+import { errorToast, toast } from "@repo/ui/web/toast";
 import { ContactEmails } from "./contact-email";
 import { CouncilEmailSwitch } from "./council-email";
 

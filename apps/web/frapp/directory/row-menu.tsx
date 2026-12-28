@@ -26,7 +26,7 @@ import { useBlockedUserIds } from "@repo/hooks/use-chat-safety";
 import { AskFirst, BlockDialog } from "../chat/moderation-dialogs";
 import { chatAddress } from "../shell/open-channel";
 import type { MenuEntry } from "@repo/ui/web/menu";
-import { errorToast } from "../ui/toast";
+import { errorToast } from "@repo/ui/web/toast";
 import { MemberRolesDialog } from "./member-roles";
 
 type Asked = {

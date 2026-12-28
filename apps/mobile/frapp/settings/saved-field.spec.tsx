@@ -2,7 +2,7 @@ import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 const said = vi.hoisted(() => ({ toast: vi.fn() }));
-vi.mock("@/frapp/ui/toast", async (importOriginal) => ({
+vi.mock("@repo/ui/phone/toast", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   ...(await import("@repo/hooks/test-toasts")).fakeToasts(said.toast),
 }));

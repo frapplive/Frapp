@@ -48,7 +48,7 @@ import { SuggestionScreen } from "@/frapp/suggestions/suggestion-screen";
 import { SuggestionsScreen } from "@/frapp/suggestions/suggestions-screen";
 import { MoreMenu } from "@repo/ui/phone/menu";
 import { FrappUi } from "@/frapp/ui/provider";
-import { dismissToast, Toaster } from "@/frapp/ui/toast";
+import { dismissToast, Toaster } from "@repo/ui/phone/toast";
 import { TopPlace } from "@/frapp/ui/top-name";
 import { pressByLabel } from "@/test/press-by-label";
 import { screenText } from "@/test/screen-text";

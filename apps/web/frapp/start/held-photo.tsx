@@ -4,7 +4,7 @@ import { useRef, useState } from "react";
 import { OWN_PROFILE_WORDS as WORDS } from "@repo/hooks/own-profile";
 import { acceptAttribute, START_WORDS } from "@repo/validation";
 import { photoToSend, useSendPhoto } from "../profile/photo-change";
-import { errorToast } from "../ui/toast";
+import { errorToast } from "@repo/ui/web/toast";
 
 /** As wide as the largest frame on the wall is drawn, on the sharpest screen. */
 const PRINT = 336;

@@ -22,7 +22,7 @@ import { SectionHeader } from "@repo/ui/phone/section-header";
 import { ErrorCard } from "@repo/ui/phone/error-card";
 import { Skeleton, SkeletonRow } from "@repo/ui/phone/skeleton";
 import { Symbol } from "@repo/ui/phone/symbol";
-import { tellAs } from "../ui/toast";
+import { tellAs } from "@repo/ui/phone/toast";
 import { TakeOffStudyDialog } from "./take-off-study";
 
 const tell = tellAs("study-list: line");

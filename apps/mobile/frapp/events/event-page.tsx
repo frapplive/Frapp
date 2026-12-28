@@ -38,8 +38,8 @@ import {
   minutesPath,
 } from "../shell/places";
 import { ReadOnlyRow } from "../shell/read-only-row";
-import type { BarAsks } from "../ui/bar-asks";
-import { actionFailure, useFailureToast } from "../ui/failure-toast";
+import type { BarAsks } from "@repo/ui/phone/bar-asks";
+import { actionFailure, useFailureToast } from "@repo/ui/phone/failure-toast";
 import type { MenuEntry } from "@repo/ui/phone/menu";
 import { useOpenedAgain } from "../ui/opened-again";
 import { RecordBars } from "../ui/record-bars";
@@ -47,9 +47,13 @@ import { GroupNote } from "@repo/ui/phone/group";
 import { Screen } from "../ui/screen";
 import { EmptyLine } from "@repo/ui/phone/empty-line";
 import { ErrorCard } from "@repo/ui/phone/error-card";
-import { toast } from "../ui/toast";
-import { useUnsavedGuard } from "../ui/unsaved-guard";
-import { BACK_LINE, TICKET_NAME_AWAY, useTopName } from "../ui/way-back";
+import { toast } from "@repo/ui/phone/toast";
+import { useUnsavedGuard } from "@repo/ui/phone/unsaved-guard";
+import {
+  BACK_LINE,
+  TICKET_NAME_AWAY,
+  useTopName,
+} from "@repo/ui/phone/way-back";
 import { useEventAgendaHere } from "./event-agenda";
 import { EventAttachments } from "./event-attachments";
 import { AskExcuseSheet, EventExcuses, MyExcuse } from "./event-excuses";

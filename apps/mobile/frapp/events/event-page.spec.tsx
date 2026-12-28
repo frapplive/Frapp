@@ -12,7 +12,7 @@ import type { MinutesReadersDto } from "@repo/hooks/minutes-readers";
 import type { ReactNode } from "react";
 import { Text } from "react-native";
 import { space } from "@repo/theme/phone";
-import type { BarAsks } from "../ui/bar-asks";
+import type { BarAsks } from "@repo/ui/phone/bar-asks";
 import { EventTabs } from "./event-tabs";
 import { handedSuggestionChange } from "./suggestion-change";
 
@@ -140,8 +140,8 @@ vi.mock("@repo/hooks/meeting-capture", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/meeting-capture")>()),
   useMinutesBar: () => state.minutesBar,
 }));
-vi.mock("../ui/toast", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../ui/toast")>()),
+vi.mock("@repo/ui/phone/toast", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/ui/phone/toast")>()),
   toast: state.toast,
   errorToast: (said: object) => state.toast({ ...said, tone: "error" }),
 }));
@@ -322,7 +322,7 @@ import { EventScreen } from "@/frapp/events/event-page";
 import { HeaderMenu } from "@/frapp/ui/header-menu";
 import { FrappUi } from "@/frapp/ui/provider";
 import { Screen } from "@/frapp/ui/screen";
-import { BACK_LINE } from "@/frapp/ui/way-back";
+import { BACK_LINE } from "@repo/ui/phone/way-back";
 import { drawnText, screenText } from "@/test/screen-text";
 import { viewWord } from "@/test/view-word";
 

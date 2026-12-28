@@ -16,7 +16,7 @@ import {
   useOwnStatusControls,
 } from "@repo/hooks/own-status-controls";
 import type { MenuEntry } from "@repo/ui/web/menu";
-import { clearFailure, tellAs } from "../ui/toast";
+import { clearFailure, tellAs } from "@repo/ui/web/toast";
 
 const TRACK = "own-status: line";
 

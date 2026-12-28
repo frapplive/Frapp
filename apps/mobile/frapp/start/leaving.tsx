@@ -4,7 +4,7 @@ import { useAuthSession } from "@/lib/auth-session";
 import { consumeRememberedInviteToken } from "@/lib/onboarding/invite-token";
 import { useDeleteAccountDialog } from "../settings/delete-account-dialog";
 import type { MenuEntry } from "@repo/ui/phone/menu";
-import { errorToast } from "../ui/toast";
+import { errorToast } from "@repo/ui/phone/toast";
 
 /**
  * Out of this account, from the corner of a screen before the app: Settings

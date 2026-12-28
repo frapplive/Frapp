@@ -14,13 +14,13 @@ import {
 import { failureLine } from "@repo/hooks/error-copy";
 import { color, space, text } from "@repo/theme/phone";
 import { Button } from "@repo/ui/phone/button";
-import { Dialog } from "../ui/dialog";
+import { Dialog } from "@repo/ui/phone/dialog";
 import type { MenuEntry } from "@repo/ui/phone/menu";
 import { Group } from "@repo/ui/phone/group";
 import { Row } from "@repo/ui/phone/row";
-import { Sheet } from "../ui/sheet";
+import { Sheet } from "@repo/ui/phone/sheet";
 import { Symbol, type SymbolName } from "@repo/ui/phone/symbol";
-import { errorToast, toast } from "../ui/toast";
+import { errorToast, toast } from "@repo/ui/phone/toast";
 import { KindTile } from "./resource-rows";
 import { useShareOneSheet } from "./share-one-sheet";
 

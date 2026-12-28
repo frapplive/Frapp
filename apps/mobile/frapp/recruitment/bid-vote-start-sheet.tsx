@@ -26,9 +26,9 @@ import { Group } from "@repo/ui/phone/group";
 import { RadioGroup, RadioRow } from "@repo/ui/phone/radio";
 import { Row } from "@repo/ui/phone/row";
 import { Choice } from "../ui/segments";
-import { Sheet } from "../ui/sheet";
+import { Sheet } from "@repo/ui/phone/sheet";
 import { Symbol } from "@repo/ui/phone/symbol";
-import { tellAs } from "../ui/toast";
+import { tellAs } from "@repo/ui/phone/toast";
 import { WhenFields } from "../ui/when-menu";
 
 const tell = tellAs("bid-vote-start-sheet: line");

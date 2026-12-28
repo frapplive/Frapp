@@ -25,15 +25,23 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { KeyboardAvoidingArea } from "@/lib/keyboard";
 import { color, scrollbar, size, space } from "@repo/theme/phone";
 import { BlurTarget, GlassBackdrop, useBlurTarget } from "@repo/ui/phone/glass";
-import { useFloatingBarBottom, useFloatingBarRoom } from "./bar-foot";
-import { BarTeller, useBarScroll, useBarTab, useWayBack } from "./bar-host";
-import { type BarAsks, leavesItself } from "./bar-asks";
+import {
+  useFloatingBarBottom,
+  useFloatingBarRoom,
+} from "@repo/ui/phone/bar-foot";
+import {
+  BarTeller,
+  useBarScroll,
+  useBarTab,
+  useWayBack,
+} from "@repo/ui/phone/bar-host";
+import { type BarAsks, leavesItself } from "@repo/ui/phone/bar-asks";
 import { useClearOfBar } from "./clear-of-bar";
 import { HeaderAway } from "./header-marks";
 import { PullToRefresh } from "./pull-to-refresh";
 import { TopShade } from "./top-shade";
 import { usePosterSize } from "./poster";
-import { BACK_LINE, BackRow, WayBackPlace } from "./way-back";
+import { BACK_LINE, BackRow, WayBackPlace } from "@repo/ui/phone/way-back";
 import { Wash } from "./wash";
 
 /**

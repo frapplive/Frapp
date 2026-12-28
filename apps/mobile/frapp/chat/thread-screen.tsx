@@ -62,7 +62,7 @@ import { TopPlace } from "../ui/top-name";
 import type { MenuEntry } from "@repo/ui/phone/menu";
 import { ErrorCard } from "@repo/ui/phone/error-card";
 import { Skeleton, SkeletonRow } from "@repo/ui/phone/skeleton";
-import { errorToast } from "../ui/toast";
+import { errorToast } from "@repo/ui/phone/toast";
 import {
   ChannelMissing,
   ConversationFrame,

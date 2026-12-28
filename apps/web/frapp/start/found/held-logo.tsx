@@ -9,7 +9,7 @@ import {
   START_WORDS,
 } from "@repo/validation";
 import { downscaleImage } from "@/lib/downscale-image";
-import { clearFailure, errorToast } from "../../ui/toast";
+import { clearFailure, errorToast } from "@repo/ui/web/toast";
 
 const REFUSED = "found-page: logo refused";
 

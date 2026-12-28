@@ -26,7 +26,7 @@ import { Group } from "@repo/ui/web/group";
 import { LinkButton } from "@repo/ui/web/link-button";
 import { ErrorCard } from "@repo/ui/web/error-card";
 import { Skeleton, SkeletonTicket } from "@repo/ui/web/skeleton";
-import { errorToast } from "../ui/toast";
+import { errorToast } from "@repo/ui/web/toast";
 import { MeetingTicket } from "./meeting-ticket";
 import type { useResourceMenu } from "./resource-menu";
 import { ResourceFileRow, ResourceFolderRow } from "./resource-rows";

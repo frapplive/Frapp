@@ -22,7 +22,7 @@ import { PaneHeader } from "../ui/pane-header";
 import { Group } from "@repo/ui/web/group";
 import { Row } from "@repo/ui/web/row";
 import { EmptyLine } from "@repo/ui/web/empty-line";
-import { errorToast } from "../ui/toast";
+import { errorToast } from "@repo/ui/web/toast";
 import {
   FormMark,
   JoinedMark,

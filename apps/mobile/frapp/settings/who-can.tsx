@@ -21,7 +21,7 @@ import { Screen } from "../ui/screen";
 import { SectionHeader } from "@repo/ui/phone/section-header";
 import { ErrorCard } from "@repo/ui/phone/error-card";
 import { Switch } from "@repo/ui/phone/switch";
-import { errorToast } from "../ui/toast";
+import { errorToast } from "@repo/ui/phone/toast";
 
 /**
  * Who can on a feature page, on the phone (3F7, #7449; R12Phones): the

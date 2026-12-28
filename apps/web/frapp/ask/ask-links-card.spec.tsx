@@ -16,7 +16,7 @@ import { SourceOpened } from "./ask-sources";
 const push = vi.hoisted(() => vi.fn());
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push }) }));
 const toast = vi.hoisted(() => vi.fn());
-vi.mock("../ui/toast", () => ({ toast }));
+vi.mock("@repo/ui/web/toast", () => ({ toast }));
 const picker = vi.hoisted(() => ({ words: null as string | null }));
 vi.mock("../chat/send-in-chat-picker", () => ({
   SendInChatPicker: ({ words }: { words: string }) => {

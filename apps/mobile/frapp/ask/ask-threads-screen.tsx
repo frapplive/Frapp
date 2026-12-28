@@ -22,7 +22,7 @@ import {
 import { TABS, askThreadPath } from "../shell/places";
 import { color, size, space, text } from "@repo/theme/phone";
 import { Button } from "@repo/ui/phone/button";
-import { Dialog } from "../ui/dialog";
+import { Dialog } from "@repo/ui/phone/dialog";
 import { EmptyPlace, NothingFound } from "@repo/ui/phone/empty-place";
 import { Field, TextField } from "@repo/ui/phone/field";
 import { Header } from "../ui/header";
@@ -34,7 +34,7 @@ import { SectionHeader } from "@repo/ui/phone/section-header";
 import { ErrorCard } from "@repo/ui/phone/error-card";
 import { Skeleton, SkeletonRow } from "@repo/ui/phone/skeleton";
 import { Symbol, type SymbolName } from "@repo/ui/phone/symbol";
-import { errorToast } from "../ui/toast";
+import { errorToast } from "@repo/ui/phone/toast";
 import { useMayAsk } from "./ask-access";
 
 /** A thread the server keeps: what Rename and Delete act on. */

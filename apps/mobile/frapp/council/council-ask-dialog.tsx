@@ -6,7 +6,7 @@ import {
   schoolEmailPlaceholder,
 } from "@repo/validation";
 import { Button } from "@repo/ui/phone/button";
-import { Dialog } from "../ui/dialog";
+import { Dialog } from "@repo/ui/phone/dialog";
 import { EmailCodeSheet } from "../ui/email-code-sheet";
 
 /**

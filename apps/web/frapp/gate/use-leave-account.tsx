@@ -7,7 +7,7 @@ import { bulkDropNotice } from "@/lib/backwork-bulk/session";
 import { signOutCurrentSession } from "@/lib/auth/session";
 import { SIGN_IN_PATH } from "../routes";
 import { Button } from "@repo/ui/web/button";
-import { Dialog } from "../ui/dialog";
+import { Dialog } from "@repo/ui/web/dialog";
 
 /**
  * The two ways out of the app for good or for now: signing out, and deleting

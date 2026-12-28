@@ -14,7 +14,7 @@ import {
   errorToast,
   toast,
   Toaster,
-} from "./toast";
+} from "@repo/ui/web/toast";
 
 const route = vi.hoisted(() => ({ path: "/chat/c1" }));
 vi.mock("next/navigation", () => ({ usePathname: () => route.path }));

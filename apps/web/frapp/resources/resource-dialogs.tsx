@@ -26,10 +26,10 @@ import {
 } from "@repo/hooks/use-resource-dialogs";
 import { toastLine } from "../root/toast-bridge";
 import { Button } from "@repo/ui/web/button";
-import { Dialog } from "../ui/dialog";
-import { useFailureToast } from "../ui/failure-toast";
+import { Dialog } from "@repo/ui/web/dialog";
+import { useFailureToast } from "@repo/ui/web/failure-toast";
 import { Field, TextField } from "@repo/ui/web/field";
-import { errorToast, tellAs } from "../ui/toast";
+import { errorToast, tellAs } from "@repo/ui/web/toast";
 
 /** Resources' toasts on web, for the shared dialogs and menu. */
 export const RESOURCE_TOASTS: ResourceToasts = {

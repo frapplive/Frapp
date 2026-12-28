@@ -11,7 +11,7 @@ import {
 import { CHAPTER_PROFILE_WORDS as WORDS } from "@repo/hooks";
 import { LOCKED_WORDS } from "@repo/validation";
 import { cn } from "../ui/cn";
-import { useFailureToast } from "../ui/failure-toast";
+import { useFailureToast } from "@repo/ui/web/failure-toast";
 import { Field, TextField } from "@repo/ui/web/field";
 import { InPlaceField } from "../ui/in-place";
 import { LockedValue, useLock } from "@repo/ui/web/locked";
@@ -21,7 +21,7 @@ import { PLATE_INK_CLASSES, useOnPlate } from "@repo/ui/web/stands-on";
 import { PaperField } from "@repo/ui/web/paper-field";
 import { Row, type RowSize } from "@repo/ui/web/row";
 import { Symbol } from "@repo/ui/web/symbol";
-import { errorToast } from "../ui/toast";
+import { errorToast } from "@repo/ui/web/toast";
 
 const NOT_SAVED = "saved-field: not saved";
 

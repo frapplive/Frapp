@@ -59,7 +59,7 @@ vi.mock("react-native", async () => {
 vi.mock("@/frapp/face-paint", () => ({
   FacePaint: ({ children }: { children: React.ReactNode }) => children,
 }));
-vi.mock("@/frapp/ui/toast", async (importOriginal) => ({
+vi.mock("@repo/ui/phone/toast", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   ...(await import("@repo/hooks/test-toasts")).fakeToasts(state.toast),
 }));
@@ -206,7 +206,7 @@ import {
 import { RUSH_CONTACT_KIND_PAST, TOAST_UNDO_WORD } from "@repo/validation";
 import { ProspectScreen } from "@/frapp/recruitment/prospect-screen";
 import { FrappUi } from "@/frapp/ui/provider";
-import { Sheet } from "@/frapp/ui/sheet";
+import { Sheet } from "@repo/ui/phone/sheet";
 import { Symbol } from "@repo/ui/phone/symbol";
 import { pressByLabel } from "@/test/press-by-label";
 import { screenText } from "@/test/screen-text";

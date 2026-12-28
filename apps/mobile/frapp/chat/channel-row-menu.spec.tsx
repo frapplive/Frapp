@@ -58,7 +58,7 @@ vi.mock("@repo/hooks/use-photo-albums", async (importOriginal) => ({
     isPending: state.makingAlbum,
   }),
 }));
-vi.mock("@/frapp/ui/toast", async (importOriginal) => ({
+vi.mock("@repo/ui/phone/toast", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   ...(await import("@repo/hooks/test-toasts")).fakeToasts(state.toast),
 }));

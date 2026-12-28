@@ -23,8 +23,8 @@ const spies = vi.hoisted(() => ({
 vi.mock("@/frapp/face-paint", () => ({
   FacePaint: ({ children }: { children: React.ReactNode }) => children,
 }));
-vi.mock("@/frapp/ui/toast", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/frapp/ui/toast")>()),
+vi.mock("@repo/ui/phone/toast", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/ui/phone/toast")>()),
   toast: spies.toast,
 }));
 vi.mock("@/frapp/ui/copy", () => ({ copyText: spies.copyText }));

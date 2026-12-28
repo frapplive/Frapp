@@ -41,7 +41,7 @@ import { cn } from "../ui/cn";
 import { COMPOSER_PLACE_CLASS } from "./composer-look";
 import { useElementWidth } from "../ui/element-width";
 import { growField } from "@repo/ui/web/grow-field";
-import { dismissToast, errorToast } from "../ui/toast";
+import { dismissToast, errorToast } from "@repo/ui/web/toast";
 import { IconButton } from "@repo/ui/web/icon-button";
 import { SendButton } from "../ui/send-button";
 import { EmojiPicker } from "./emoji-picker";

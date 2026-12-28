@@ -23,7 +23,7 @@ import { HOME_PATH, JOIN_PATH, SIGN_IN_PATH } from "../../routes";
 import { useConfirmDropUploads } from "../../shell/confirm-drop-uploads";
 import { CHAT_PATH } from "../../shell/pages";
 import { Button } from "@repo/ui/web/button";
-import { useFailureToast } from "../../ui/failure-toast";
+import { useFailureToast } from "@repo/ui/web/failure-toast";
 import { AwayProvider } from "../away";
 import { placeInThisTab } from "../find/kept-place";
 import { useHeldPhoto } from "../held-photo";

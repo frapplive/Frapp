@@ -27,7 +27,7 @@ import { pressAttributes } from "@repo/ui/web/press-name";
 import { Row } from "@repo/ui/web/row";
 import { Switch } from "@repo/ui/web/switch";
 import { Symbol } from "@repo/ui/web/symbol";
-import { toast } from "../ui/toast";
+import { toast } from "@repo/ui/web/toast";
 import { RoleColorPicker } from "./role-color";
 import { failed } from "./roles-parts";
 import { SavedOnPlate } from "./saved-field";

@@ -122,7 +122,7 @@ const toasts = vi.hoisted(() => ({
   errorToast: vi.fn(),
   dismissToast: vi.fn(),
 }));
-vi.mock("../ui/toast", async (importOriginal) => ({
+vi.mock("@repo/ui/web/toast", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   ...(await import("@repo/hooks/test-toasts")).fakeToasts(toasts.toast),
 }));

@@ -10,7 +10,7 @@ import { PickerList, type PickerOption } from "../ui/picker";
 import { Group } from "@repo/ui/phone/group";
 import { Row } from "@repo/ui/phone/row";
 import { SectionHeader } from "@repo/ui/phone/section-header";
-import { Sheet } from "../ui/sheet";
+import { Sheet } from "@repo/ui/phone/sheet";
 import { Symbol } from "@repo/ui/phone/symbol";
 import { color, space } from "@repo/theme/phone";
 

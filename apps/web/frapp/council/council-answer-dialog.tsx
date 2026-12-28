@@ -3,7 +3,7 @@
 import type { useCouncilAnswer } from "@repo/hooks";
 import { ChapterMark } from "../shell/chapter-mark";
 import { Button } from "@repo/ui/web/button";
-import { Dialog } from "../ui/dialog";
+import { Dialog } from "@repo/ui/web/dialog";
 import { Face } from "@repo/ui/web/face";
 import { Group } from "@repo/ui/web/group";
 import { Row } from "@repo/ui/web/row";

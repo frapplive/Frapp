@@ -27,7 +27,7 @@ import {
 } from "@repo/theme/phone";
 import { ASK_SUGGESTION, AskSuggestions } from "../ask/ask-start";
 import { FrappIntelligenceMark, WithMark } from "../ask/wordmark";
-import { BarPanel } from "../ui/bar-panel";
+import { BarPanel } from "@repo/ui/phone/bar-panel";
 import { pressTag } from "@repo/ui/phone/press-name";
 import { Group } from "@repo/ui/phone/group";
 import { Row, RowArrow } from "@repo/ui/phone/row";

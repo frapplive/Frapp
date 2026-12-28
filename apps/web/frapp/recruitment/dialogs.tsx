@@ -19,8 +19,8 @@ import {
   RUSH_MANUAL_CLOSED_REASONS,
 } from "@repo/validation";
 import { Button } from "@repo/ui/web/button";
-import { Dialog } from "../ui/dialog";
-import { useFailureToast } from "../ui/failure-toast";
+import { Dialog } from "@repo/ui/web/dialog";
+import { useFailureToast } from "@repo/ui/web/failure-toast";
 import { Field, TextField } from "@repo/ui/web/field";
 import { Picker } from "../ui/picker";
 

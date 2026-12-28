@@ -13,7 +13,7 @@ import { closeCardQuestion } from "@repo/chat-core/message-menu";
 import type { ChatMessage } from "@repo/chat-core/types";
 import { CONTROL_WORDS } from "@repo/validation";
 import { Button } from "@repo/ui/web/button";
-import { Dialog } from "../ui/dialog";
+import { Dialog } from "@repo/ui/web/dialog";
 
 /**
  * Asks before a poll is closed early (#6804): it can't be undone, and it

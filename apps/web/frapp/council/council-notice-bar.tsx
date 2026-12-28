@@ -20,11 +20,11 @@ import {
   DialogCancel,
   useDialogBusy,
   useDialogChanged,
-} from "../ui/dialog";
+} from "@repo/ui/web/dialog";
 import { Field, TextField } from "@repo/ui/web/field";
 import { Glass } from "../ui/glass";
 import { Symbol } from "@repo/ui/web/symbol";
-import { errorToast, toast } from "../ui/toast";
+import { errorToast, toast } from "@repo/ui/web/toast";
 
 /**
  * Where the Frapp team's check of this council stands, over every one of

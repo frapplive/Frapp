@@ -46,7 +46,7 @@ import { PressedTask, TaskFace } from "../ui/task-card";
 import { ActionItemWhoChip } from "./action-item-who";
 import { NewEventPane } from "./event-form";
 import { SectionHeader } from "@repo/ui/web/section-header";
-import { errorToast, toast } from "../ui/toast";
+import { errorToast, toast } from "@repo/ui/web/toast";
 
 const COPY = AI_SUGGESTION_COPY;
 const KIND = SUGGESTION_KIND_COPY;

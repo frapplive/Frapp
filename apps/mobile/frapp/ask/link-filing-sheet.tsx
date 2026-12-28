@@ -15,7 +15,7 @@ import { Group } from "@repo/ui/phone/group";
 import { RadioGroup, RadioRow } from "@repo/ui/phone/radio";
 import { Row } from "@repo/ui/phone/row";
 import { SectionHeader } from "@repo/ui/phone/section-header";
-import { Sheet, SheetSearch } from "../ui/sheet";
+import { Sheet, SheetSearch } from "@repo/ui/phone/sheet";
 import { EmptyLine } from "@repo/ui/phone/empty-line";
 import { ErrorCard } from "@repo/ui/phone/error-card";
 import { Skeleton, SkeletonRow } from "@repo/ui/phone/skeleton";

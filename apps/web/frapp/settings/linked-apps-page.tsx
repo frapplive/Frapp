@@ -19,7 +19,7 @@ import { CONTROL_WORDS, ERROR_CARD_WORDS } from "@repo/validation";
 import { BrandMark } from "@repo/ui/web/brand-mark";
 import { Button } from "@repo/ui/web/button";
 import { CopyWordsButton } from "../ui/copy-button";
-import { Dialog } from "../ui/dialog";
+import { Dialog } from "@repo/ui/web/dialog";
 import { IconButton } from "@repo/ui/web/icon-button";
 import { MoreMenu, type MenuEntry } from "@repo/ui/web/menu";
 import { Group } from "@repo/ui/web/group";

@@ -27,7 +27,7 @@ import {
   WELCOME_PATH,
 } from "../routes";
 import { usePrefetchPages } from "../shell/use-prefetch-pages";
-import { errorToast, toast } from "../ui/toast";
+import { errorToast, toast } from "@repo/ui/web/toast";
 import { AwayProvider, type Away } from "./away";
 import { SignInSteps, useWebSignIn } from "./sign-in-steps";
 

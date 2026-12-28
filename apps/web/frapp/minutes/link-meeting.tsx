@@ -26,7 +26,7 @@ import { ErrorCard } from "@repo/ui/web/error-card";
 import { Skeleton, SkeletonRow } from "@repo/ui/web/skeleton";
 import { Symbol, type SymbolName } from "@repo/ui/web/symbol";
 import { TimeField } from "../ui/time-field";
-import { errorToast, toast } from "../ui/toast";
+import { errorToast, toast } from "@repo/ui/web/toast";
 
 const C = MINUTES_LINK_COPY;
 

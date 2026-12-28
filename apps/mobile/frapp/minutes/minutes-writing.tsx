@@ -34,7 +34,7 @@ import { Group } from "@repo/ui/phone/group";
 import { Row } from "@repo/ui/phone/row";
 import { SectionHeader } from "@repo/ui/phone/section-header";
 import { LinkButton } from "@repo/ui/phone/link-button";
-import { Sheet } from "../ui/sheet";
+import { Sheet } from "@repo/ui/phone/sheet";
 import { TaskFace } from "../ui/task-card";
 import { ComingUp } from "./minutes-read";
 import { WrittenTell } from "./minutes-tell";

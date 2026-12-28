@@ -18,7 +18,7 @@ import { HeaderMenu } from "./header-menu";
 import type { MenuEntry } from "@repo/ui/phone/menu";
 import { Symbol } from "@repo/ui/phone/symbol";
 import { SMALL_SYMBOL_REACH, touchReach } from "@repo/ui/phone/touch";
-import { useBackRoom, useTopName } from "./way-back";
+import { useBackRoom, useTopName } from "@repo/ui/phone/way-back";
 
 type HeaderProps = {
   /** The page's name: a place's, or a record's own (an event, a task). */

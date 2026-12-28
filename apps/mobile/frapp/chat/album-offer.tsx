@@ -16,11 +16,11 @@ import {
 import { chatPhotoCacheKey } from "@/lib/chat/photo-cache";
 import { PhotoImage } from "@/lib/photo-image";
 import { color, radius, space, text } from "@repo/theme/phone";
-import { useFailureToast } from "../ui/failure-toast";
+import { useFailureToast } from "@repo/ui/phone/failure-toast";
 import { CONVERSATION_QUIET_INK } from "../ui/on-wash";
 import { Button } from "@repo/ui/phone/button";
 import { IconButton } from "@repo/ui/phone/icon-button";
-import { Dialog } from "../ui/dialog";
+import { Dialog } from "@repo/ui/phone/dialog";
 import { Field, TextField } from "@repo/ui/phone/field";
 import { AudienceLine } from "../photos/audience-line";
 import type { RowAction } from "./row-actions";

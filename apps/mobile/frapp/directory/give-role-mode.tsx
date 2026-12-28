@@ -6,11 +6,12 @@ import {
 } from "@repo/hooks";
 import { errorCopy } from "@repo/hooks/error-copy";
 import { useGiveRoleMode as useSharedGiveRoleMode } from "@repo/hooks/give-role-mode";
-import type { BarAsks } from "../ui/bar-asks";
+import type { BarAsks } from "@repo/ui/phone/bar-asks";
 import { Checkbox } from "@repo/ui/phone/checkbox";
 import { PickerList } from "../ui/picker";
-import { Sheet } from "../ui/sheet";
-import { tellAs, toastLine } from "../ui/toast";
+import { Sheet } from "@repo/ui/phone/sheet";
+import { toastLine } from "@repo/validation";
+import { tellAs } from "@repo/ui/phone/toast";
 
 export type GiveRoleMode = ReturnType<typeof useGiveRoleMode>;
 

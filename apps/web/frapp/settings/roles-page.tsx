@@ -45,7 +45,7 @@ import {
 import { useNetwork } from "@/lib/providers/network-provider";
 import { AboutMark } from "@repo/ui/web/word-mark";
 import { Button } from "@repo/ui/web/button";
-import { Dialog } from "../ui/dialog";
+import { Dialog } from "@repo/ui/web/dialog";
 import { EmptyPlace } from "@repo/ui/web/empty-place";
 import { Picker } from "../ui/picker";
 import { Group } from "@repo/ui/web/group";
@@ -57,7 +57,7 @@ import { ErrorCard } from "@repo/ui/web/error-card";
 import { Skeleton, SkeletonRow } from "@repo/ui/web/skeleton";
 import { AddLine } from "../ui/sortable";
 import { Switch } from "@repo/ui/web/switch";
-import { toast } from "../ui/toast";
+import { toast } from "@repo/ui/web/toast";
 import {
   ConfirmDelete,
   RoleRow,

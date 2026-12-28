@@ -1,8 +1,9 @@
 import type { Directory } from "@repo/hooks";
 import { errorCopy } from "@repo/hooks/error-copy";
 import { MEMBER_ROLES_WORDS, useMemberRoles } from "@repo/hooks/member-roles";
-import { Sheet } from "../ui/sheet";
-import { tellAs, toastLine } from "../ui/toast";
+import { Sheet } from "@repo/ui/phone/sheet";
+import { toastLine } from "@repo/validation";
+import { tellAs } from "@repo/ui/phone/toast";
 import { RoleTicks } from "./role-ticks";
 
 /**

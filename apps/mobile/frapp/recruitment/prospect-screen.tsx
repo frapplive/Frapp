@@ -50,7 +50,7 @@ import { EmptyLine } from "@repo/ui/phone/empty-line";
 import { ErrorCard } from "@repo/ui/phone/error-card";
 import { Skeleton, SkeletonRow } from "@repo/ui/phone/skeleton";
 import { Symbol, type SymbolName } from "@repo/ui/phone/symbol";
-import { TASK_NAME_AWAY, useTopName } from "../ui/way-back";
+import { TASK_NAME_AWAY, useTopName } from "@repo/ui/phone/way-back";
 import { DuplicateCard } from "./duplicate";
 import { RUSH_SAYS } from "./failed";
 import { LogContact } from "./log-contact-sheet";

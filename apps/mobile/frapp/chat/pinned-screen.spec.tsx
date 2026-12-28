@@ -79,9 +79,9 @@ vi.mock("@repo/hooks", async () => {
     useBlockedUserIds: () => state.blocks,
   };
 });
-vi.mock("@/frapp/ui/toast", async () => ({
-  ...(await vi.importActual<typeof import("@/frapp/ui/toast")>(
-    "@/frapp/ui/toast",
+vi.mock("@repo/ui/phone/toast", async () => ({
+  ...(await vi.importActual<typeof import("@repo/ui/phone/toast")>(
+    "@repo/ui/phone/toast",
   )),
   errorToast: (message: {
     line: string;

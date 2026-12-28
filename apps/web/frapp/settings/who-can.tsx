@@ -18,7 +18,7 @@ import { SectionHeader } from "@repo/ui/web/section-header";
 import { ErrorCard } from "@repo/ui/web/error-card";
 import { Skeleton, SkeletonRow } from "@repo/ui/web/skeleton";
 import { Switch } from "@repo/ui/web/switch";
-import { errorToast } from "../ui/toast";
+import { errorToast } from "@repo/ui/web/toast";
 
 /**
  * Who can on a feature page (3F7, #7449; R12Chapter): one row per

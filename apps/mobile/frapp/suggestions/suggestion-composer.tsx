@@ -6,7 +6,7 @@ import {
 import { DropFoot } from "../ui/drop-foot";
 import { DropWords } from "../ui/drop-words";
 import { SendButton } from "../ui/send-button";
-import { tellAs } from "../ui/toast";
+import { tellAs } from "@repo/ui/phone/toast";
 
 const TELL = tellAs("suggestions: comment");
 

@@ -23,7 +23,7 @@ import { Field, TextField } from "@repo/ui/phone/field";
 import { PickerPill } from "../ui/picker";
 import { Group } from "@repo/ui/phone/group";
 import { Row, RowArrow } from "@repo/ui/phone/row";
-import { Sheet } from "../ui/sheet";
+import { Sheet } from "@repo/ui/phone/sheet";
 import { Symbol } from "@repo/ui/phone/symbol";
 import { ColorDot } from "./roles-parts";
 

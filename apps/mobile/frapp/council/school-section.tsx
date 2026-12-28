@@ -34,17 +34,17 @@ import { useShellAccess } from "../shell/use-shell-access";
 import { color, radius, size, space, text } from "@repo/theme/phone";
 import { Button } from "@repo/ui/phone/button";
 import { Checkbox } from "@repo/ui/phone/checkbox";
-import { Dialog } from "../ui/dialog";
+import { Dialog } from "@repo/ui/phone/dialog";
 import { EmptyPlace } from "@repo/ui/phone/empty-place";
 import { Face } from "@repo/ui/phone/face";
-import { useFailureToast } from "../ui/failure-toast";
+import { useFailureToast } from "@repo/ui/phone/failure-toast";
 import { Field, TextField } from "@repo/ui/phone/field";
 import { type MenuEntry } from "@repo/ui/phone/menu";
 import { Group, GroupNote } from "@repo/ui/phone/group";
 import { Row } from "@repo/ui/phone/row";
 import { SectionHeader } from "@repo/ui/phone/section-header";
 import { LinkButton } from "@repo/ui/phone/link-button";
-import { Sheet } from "../ui/sheet";
+import { Sheet } from "@repo/ui/phone/sheet";
 import { EmptyLine } from "@repo/ui/phone/empty-line";
 import { ErrorCard } from "@repo/ui/phone/error-card";
 import {
@@ -53,7 +53,7 @@ import {
   SkeletonRow,
 } from "@repo/ui/phone/skeleton";
 import { Symbol } from "@repo/ui/phone/symbol";
-import { tellAs } from "../ui/toast";
+import { tellAs } from "@repo/ui/phone/toast";
 import { ViewWord } from "../ui/view-word";
 import { Stats } from "./recruitment-rows";
 

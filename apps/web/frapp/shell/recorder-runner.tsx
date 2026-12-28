@@ -20,8 +20,8 @@ import {
   loadBrowserDevice,
 } from "@/frapp/recorder/browser-recorder";
 import { holdRecorder, type TabHold } from "@/frapp/recorder/tab-hold";
-import { toast } from "../ui/toast";
-import { useLeaveWarning } from "../ui/unsaved-guard";
+import { toast } from "@repo/ui/web/toast";
+import { useLeaveWarning } from "@repo/ui/web/unsaved-guard";
 
 const noTrack = () => {};
 

@@ -51,7 +51,7 @@ const NATIVE_DATE_TIME_MESSAGE =
   "No native date or time input on web (owner rulings 2026-11-12, 11-16, 11-19). Use DateField and TimeField from the kit (frapp/ui/date-field.tsx, frapp/ui/time-field.tsx).";
 
 const BROWSER_DIALOG_MESSAGE =
-  "No browser confirm/alert/prompt. Use a Dialog from frapp/ui/dialog.tsx for a destructive step, and keep a form's draft (useUnsavedGuard) instead of asking (owner rulings 2026-11-06, 2026-11-13).";
+  "No browser confirm/alert/prompt. Use the Dialog from @repo/ui for a destructive step, and keep a form's draft (useUnsavedGuard) instead of asking (owner rulings 2026-11-06, 2026-11-13).";
 
 /**
  * Tailwind 3 wrapped a bare `--var` in an arbitrary value in `var()`; Tailwind

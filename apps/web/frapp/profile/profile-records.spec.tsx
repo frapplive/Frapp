@@ -14,7 +14,7 @@ import {
   PROFILE_RECORDS_WORDS,
   profileOpening,
 } from "@repo/hooks/profile-records";
-import { Toaster } from "../ui/toast";
+import { Toaster } from "@repo/ui/web/toast";
 import { ProfilePane } from "./profile-pane";
 
 /**

@@ -15,8 +15,8 @@ vi.mock("@/frapp/face-paint", () => ({
 }));
 
 import { MESSAGE_WORDS, closeLabel, moreLabel } from "@repo/validation";
-import { Round } from "@/frapp/ui/bar-middle";
-import { useOnePress } from "@/frapp/ui/one-press";
+import { Round } from "@repo/ui/phone/bar-middle";
+import { useOnePress } from "@repo/ui/phone/one-press";
 import { PhotoPages, type PhotoAction } from "@/frapp/ui/photo-pages";
 import { FrappUi } from "@/frapp/ui/provider";
 import { flatStyle } from "@/test/flat-style";

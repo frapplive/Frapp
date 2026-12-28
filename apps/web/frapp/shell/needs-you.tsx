@@ -34,7 +34,7 @@ import type { MenuEntry } from "@repo/ui/web/menu";
 import { pressAttributes } from "@repo/ui/web/press-name";
 import type { SymbolName } from "@repo/ui/web/symbol";
 import { PressedTask } from "../ui/task-card";
-import { errorToast, tellNoticeAs } from "../ui/toast";
+import { errorToast, tellNoticeAs } from "@repo/ui/web/toast";
 import { HomePlace } from "./home-place";
 import { QuietLine } from "./home-row";
 import { ListHeading } from "./list-heading";

@@ -37,7 +37,7 @@ import { useNetwork } from "@/lib/providers/network-provider";
 import { useRefuseOffline } from "../settings/members-parts";
 import { Button } from "@repo/ui/web/button";
 import { cn } from "../ui/cn";
-import { Dialog } from "../ui/dialog";
+import { Dialog } from "@repo/ui/web/dialog";
 import { Field, TextField } from "@repo/ui/web/field";
 import { FOCUS_CLASS } from "@repo/ui/web/focus";
 import { MoreMenu, type MenuEntry } from "@repo/ui/web/menu";
@@ -46,7 +46,7 @@ import { SectionHeader } from "@repo/ui/web/section-header";
 import { AddLine } from "../ui/sortable";
 import { useSortableList } from "../ui/sortable-list";
 import { Symbol } from "@repo/ui/web/symbol";
-import { errorToast, toast } from "../ui/toast";
+import { errorToast, toast } from "@repo/ui/web/toast";
 import { MemberRow } from "./member-rows";
 
 /** The order view's words, shared with the phone's (`@repo/validation`). */

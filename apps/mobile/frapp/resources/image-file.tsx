@@ -2,7 +2,7 @@ import { useState } from "react";
 import { StyleSheet, View } from "react-native";
 import { Image } from "expo-image";
 import type { Size } from "@/lib/chat/image-zoom";
-import { useFloatingBarRoom } from "../ui/bar-foot";
+import { useFloatingBarRoom } from "@repo/ui/phone/bar-foot";
 import { ZoomPhoto } from "../ui/zoom-photo";
 import { FileFailed } from "./pdf-file";
 

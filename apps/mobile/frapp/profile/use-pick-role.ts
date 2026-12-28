@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useSetPickedRole } from "@repo/hooks";
 import { failureLine } from "@repo/hooks/error-copy";
 import { MORE_CARD_WORDS } from "@repo/validation";
-import { errorToast } from "../ui/toast";
+import { errorToast } from "@repo/ui/phone/toast";
 
 /**
  * Joining or leaving a role members pick themselves (#4958), one write at

@@ -4,7 +4,7 @@ import { useTermsStep } from "@repo/hooks/use-terms-step";
 import { FRAPP_HOUSE } from "@repo/house-scene/view";
 import { START_WORDS } from "@repo/validation";
 import { Button } from "@repo/ui/web/button";
-import { useFailureToast } from "../../ui/failure-toast";
+import { useFailureToast } from "@repo/ui/web/failure-toast";
 import { useLeaving } from "../leaving";
 import { Stage } from "../stage";
 import { Says, TermsLine } from "../words";

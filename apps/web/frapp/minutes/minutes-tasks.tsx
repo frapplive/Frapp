@@ -28,7 +28,7 @@ import { EmptyLine } from "@repo/ui/web/empty-line";
 import { ErrorCard } from "@repo/ui/web/error-card";
 import { Skeleton, SkeletonTasks } from "@repo/ui/web/skeleton";
 import { PressedTask, TaskFace, TaskStack } from "../ui/task-card";
-import { errorToast, tellNoticeAs, toast } from "../ui/toast";
+import { errorToast, tellNoticeAs, toast } from "@repo/ui/web/toast";
 import { ViewWord } from "../ui/view-word";
 import { CutSection } from "./cut-section";
 

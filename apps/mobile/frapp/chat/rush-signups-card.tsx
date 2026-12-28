@@ -15,7 +15,7 @@ import { LinkButton } from "@repo/ui/phone/link-button";
 import { Skeleton, SkeletonRow } from "@repo/ui/phone/skeleton";
 import { StatusSymbol } from "@repo/ui/phone/word-mark";
 import { Symbol } from "@repo/ui/phone/symbol";
-import { errorToast } from "../ui/toast";
+import { errorToast } from "@repo/ui/phone/toast";
 import { useChapterModules, usePaidWriteHold } from "./chapter-modules";
 import { useShowFromTop } from "./show-from-top";
 

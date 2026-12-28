@@ -119,7 +119,7 @@ vi.mock("../held-photo", () => ({
     send: state.sendPhoto,
   }),
 }));
-vi.mock("../../ui/toast", async (importOriginal) => ({
+vi.mock("@repo/ui/phone/toast", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   ...(await import("@repo/hooks/test-toasts")).fakeToasts(said.toast),
 }));

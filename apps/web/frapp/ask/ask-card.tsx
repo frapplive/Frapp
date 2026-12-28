@@ -61,7 +61,7 @@ import { Chip } from "@repo/ui/web/chip";
 import { cn } from "../ui/cn";
 import { EmojiText } from "@repo/ui/web/emoji";
 import { Face } from "@repo/ui/web/face";
-import { useFailureToast } from "../ui/failure-toast";
+import { useFailureToast } from "@repo/ui/web/failure-toast";
 import { Field, TextField } from "@repo/ui/web/field";
 import { MoreMenu } from "@repo/ui/web/menu";
 import { Picker } from "../ui/picker";

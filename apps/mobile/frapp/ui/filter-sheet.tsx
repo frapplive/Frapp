@@ -9,7 +9,7 @@ import { CONTROL_WORDS } from "@repo/validation";
 import { PickerList } from "./picker";
 import { Group } from "@repo/ui/phone/group";
 import { Row } from "@repo/ui/phone/row";
-import { Sheet } from "./sheet";
+import { Sheet } from "@repo/ui/phone/sheet";
 
 /** A page's or a list's filters. */
 export type PageFilter = {

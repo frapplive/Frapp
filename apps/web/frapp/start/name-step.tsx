@@ -12,7 +12,7 @@ import {
 import { Button } from "@repo/ui/web/button";
 import { Checkbox } from "@repo/ui/web/checkbox";
 import { cn } from "../ui/cn";
-import { useFailureToast } from "../ui/failure-toast";
+import { useFailureToast } from "@repo/ui/web/failure-toast";
 import { Field, TextField } from "@repo/ui/web/field";
 import type { MenuEntry } from "@repo/ui/web/menu";
 import type { BrowserBack } from "./browser-back";

@@ -61,8 +61,8 @@ import { ErrorCard } from "@repo/ui/web/error-card";
 import { StatusSymbol } from "@repo/ui/web/word-mark";
 import { Symbol, type SymbolName } from "@repo/ui/web/symbol";
 import { BoxPress, TaskFace } from "../ui/task-card";
-import { actionFailure, useFailureToast } from "../ui/failure-toast";
-import { errorToast, toast } from "../ui/toast";
+import { actionFailure, useFailureToast } from "@repo/ui/web/failure-toast";
+import { errorToast, toast } from "@repo/ui/web/toast";
 import {
   AskMoreTimeDialog,
   ConfirmDialog,

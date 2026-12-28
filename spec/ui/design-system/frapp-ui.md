@@ -795,7 +795,7 @@ It is never also written on the page. These stay where they are:
 - **A failed thing still on screen that can be retried** (a photo's tile) keeps its own mark, and the toast says why once.
 - **A message that didn't send** says so on its own row, with Retry and Discard.
 
-`useFailureToast` (`ui/failure-toast.ts` on both apps) ties the toast to the screen's own failure state, so it leaves as the state clears; `useFieldFailure` splits a one-field form's failures between the field and the toast.
+`useFailureToast` (`@repo/ui`'s `failure-toast`) ties the toast to the screen's own failure state, so it leaves as the state clears; `useFieldFailure` splits a one-field form's failures between the field and the toast.
 
 ## Before the app
 
@@ -896,7 +896,7 @@ With Reduce Motion nothing in it slides or grows: one shape fades into the next.
 
 ### WayBack
 
-Back at the top left of every page opened from another (`ui/way-back.tsx`; Paul, 2026-12-26: "bring back the back button living at the top left consistently"; Messages, Settings and Slack keep theirs there). A plain chevron on no glass, at the page's edge, in the same place whatever the page is: a record, a list, a conversation, an open file, a photo.
+Back at the top left of every page opened from another (`@repo/ui`'s `way-back`; Paul, 2026-12-26: "bring back the back button living at the top left consistently"; Messages, Settings and Slack keep theirs there). A plain chevron on no glass, at the page's edge, in the same place whatever the page is: a record, a list, a conversation, an open file, a photo.
 
 - It does what the swipe does, and asks first when work would be lost. It stays put while the page scrolls under it.
 - The page's name starts beside it. A page with no name to stand beside (a member's, whose card is its top) gives it a line of its own.

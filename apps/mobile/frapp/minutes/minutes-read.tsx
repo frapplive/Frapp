@@ -26,7 +26,7 @@ import { Group } from "@repo/ui/phone/group";
 import { Row, RowArrow } from "@repo/ui/phone/row";
 import { SectionHeader } from "@repo/ui/phone/section-header";
 import { PressedTask, TaskStack } from "../ui/task-card";
-import { tellNoticeAs } from "../ui/toast";
+import { tellNoticeAs } from "@repo/ui/phone/toast";
 import { CutSection } from "./cut-section";
 
 const notify = tellNoticeAs("minutes: line");

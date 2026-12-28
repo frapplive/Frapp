@@ -16,7 +16,7 @@ import {
   useEventAgendaOnPage,
 } from "@repo/hooks/event-agenda-view";
 import type { EventPage } from "@repo/hooks/event-page";
-import { EVENT_AGENDA_ITEM_MAX } from "@repo/validation";
+import { EVENT_AGENDA_ITEM_MAX, toastLine } from "@repo/validation";
 import { usePaidWriteHold } from "../chat/chapter-modules";
 import { color, size, space, text } from "@repo/theme/phone";
 import { Button } from "@repo/ui/phone/button";
@@ -31,7 +31,7 @@ import {
   Sortable,
   type SortableRow,
 } from "../ui/sortable";
-import { errorToast, toastLine } from "../ui/toast";
+import { errorToast } from "@repo/ui/phone/toast";
 
 type Ready = Extract<EventPage, { status: "ready" }>;
 

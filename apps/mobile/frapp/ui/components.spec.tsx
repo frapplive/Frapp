@@ -55,7 +55,7 @@ import { IconButton } from "@repo/ui/phone/icon-button";
 import { Chip } from "@repo/ui/phone/chip";
 import { Popover } from "@repo/ui/phone/popover";
 import { DateField, formatTimeLabel, TimeField } from "@/frapp/ui/date-field";
-import { Dialog } from "@/frapp/ui/dialog";
+import { Dialog } from "@repo/ui/phone/dialog";
 import { Face } from "@repo/ui/phone/face";
 import { Field, SearchField, TextArea, TextField } from "@repo/ui/phone/field";
 import type { FilterRow } from "@repo/hooks/filter-rows";
@@ -81,14 +81,14 @@ import { LinkButton } from "@repo/ui/phone/link-button";
 import { screenText } from "@/test/screen-text";
 import { Choice } from "@/frapp/ui/segments";
 import { ViewSections, ViewWord } from "@/frapp/ui/view-word";
-import { Sheet } from "@/frapp/ui/sheet";
+import { Sheet } from "@repo/ui/phone/sheet";
 import { EmptyLine } from "@repo/ui/phone/empty-line";
 import { ErrorCard } from "@repo/ui/phone/error-card";
 import { Skeleton, SkeletonRow } from "@repo/ui/phone/skeleton";
 import { StatusSymbol } from "@repo/ui/phone/word-mark";
 import { Switch } from "@repo/ui/phone/switch";
-import { dismissToast, errorToast, toast, Toaster } from "@/frapp/ui/toast";
-import { DraftRestored } from "@/frapp/ui/unsaved-guard";
+import { dismissToast, errorToast, toast, Toaster } from "@repo/ui/phone/toast";
+import { DraftRestored } from "@repo/ui/phone/unsaved-guard";
 import { drawnSymbol, drawnSymbols } from "@/test/symbols";
 import { flatStyle } from "@/test/flat-style";
 
@@ -1734,7 +1734,7 @@ describe("a toast", () => {
       });
       act(() =>
         tree!.root
-          .findByProps({ testID: "toast" })
+          .findByProps({ testID: "toast.box" })
           .props.onAccessibilityEscape(),
       );
       expect(texts()).toEqual([]);
@@ -1995,7 +1995,7 @@ describe("where a toast lives", () => {
     act(() => {
       toast({ line: "Note saved" });
     });
-    const shown = tree!.root.findByProps({ testID: "toast" });
+    const shown = tree!.root.findByProps({ testID: "toast.box" });
     const style = flatStyle(shown.props.style);
     expect(style.top).toEqual(expect.any(Number));
     expect(style.bottom).toBeUndefined();

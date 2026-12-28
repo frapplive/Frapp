@@ -11,7 +11,7 @@ import {
 import { CONTROL_WORDS, REMINDER_WORDS } from "@repo/validation";
 import { Button } from "@repo/ui/web/button";
 import { DateField } from "../ui/date-field";
-import { Dialog } from "../ui/dialog";
+import { Dialog } from "@repo/ui/web/dialog";
 import { Field } from "@repo/ui/web/field";
 import { TimeField } from "../ui/time-field";
 

@@ -180,7 +180,7 @@ vi.mock("@repo/hooks/meeting-capture", async (importOriginal) => ({
     remove: vi.fn(),
   }),
 }));
-vi.mock("../ui/toast", async (importOriginal) => ({
+vi.mock("@repo/ui/phone/toast", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   ...(await import("@repo/hooks/test-toasts")).fakeToasts(state.toast),
   dismissToast: state.dismissToast,
@@ -200,7 +200,7 @@ vi.mock("@repo/ui/phone/around", async (importOriginal) => {
 
 import { RECORDING_SCREEN_WORDS } from "@repo/hooks/meeting-capture";
 import { screenText } from "@/test/screen-text";
-import { BarInPlace } from "../ui/bar-in-place";
+import { BarInPlace } from "@repo/ui/phone/bar-in-place";
 import { FrappUi } from "../ui/provider";
 import { type EventRecorder, useEventRecorder } from "./event-recorder";
 

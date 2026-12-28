@@ -3,12 +3,12 @@
 import { useSignedInCard } from "@repo/hooks/signed-in-card";
 import { SIGNED_IN_CARD_WORDS } from "@repo/validation";
 import { cn } from "../ui/cn";
-import { useFailureToast } from "../ui/failure-toast";
+import { useFailureToast } from "@repo/ui/web/failure-toast";
 import { FOCUS_CLASS } from "@repo/ui/web/focus";
 import { IconButton } from "@repo/ui/web/icon-button";
 import { pressAttributes } from "@repo/ui/web/press-name";
 import { Symbol } from "@repo/ui/web/symbol";
-import { toast } from "../ui/toast";
+import { toast } from "@repo/ui/web/toast";
 import { useSettledAccounts } from "./signed-in-memory";
 
 /**

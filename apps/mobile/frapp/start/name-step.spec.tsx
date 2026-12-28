@@ -12,7 +12,7 @@ vi.mock("@repo/hooks", async () => ({
   ...(await vi.importActual<typeof import("@repo/hooks")>("@repo/hooks")),
   useChapterAccent: () => null,
 }));
-vi.mock("../ui/toast", async (importOriginal) => ({
+vi.mock("@repo/ui/phone/toast", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   ...(await import("@repo/hooks/test-toasts")).fakeToasts(said.toast),
 }));
@@ -24,7 +24,8 @@ vi.mock("../house/house", () => ({
 }));
 /** How much of the screen the keyboard has. */
 const keys = vi.hoisted(() => ({ rest: 0 }));
-vi.mock("@/lib/keyboard", () => ({
+vi.mock("@/lib/keyboard", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/keyboard")>()),
   useKeyboardRoom: () => ({
     up: keys.rest > 0,
     rest: keys.rest,

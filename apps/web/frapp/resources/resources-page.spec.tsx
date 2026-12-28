@@ -103,7 +103,7 @@ vi.mock("@repo/hooks/chapter-gates", async (importOriginal) => ({
       ? { title: "Read only", meta: "Northfield's plan ended October 31" }
       : null,
 }));
-vi.mock("../ui/toast", async (importOriginal) => ({
+vi.mock("@repo/ui/web/toast", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   ...(await import("@repo/hooks/test-toasts")).fakeToasts(said.toast),
 }));

@@ -18,7 +18,7 @@ import {
 } from "@/lib/chat/use-chat-channel";
 import { useChatActionContext } from "@/lib/chat/use-chat-runtime";
 import { NewEventScreen } from "../events/event-form-screen";
-import { errorToast } from "../ui/toast";
+import { errorToast } from "@repo/ui/phone/toast";
 
 /**
  * New event as a Find a time card opens it (#7590), web's

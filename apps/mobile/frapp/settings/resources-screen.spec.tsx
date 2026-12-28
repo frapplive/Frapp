@@ -14,7 +14,7 @@ const toast = vi.hoisted(() => vi.fn());
 vi.mock("@/frapp/face-paint", () => ({
   FacePaint: ({ children }: { children: React.ReactNode }) => children,
 }));
-vi.mock("@/frapp/ui/toast", async (importOriginal) => ({
+vi.mock("@repo/ui/phone/toast", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   toast,
   errorToast: (said: object) => toast({ ...said, tone: "error" }),

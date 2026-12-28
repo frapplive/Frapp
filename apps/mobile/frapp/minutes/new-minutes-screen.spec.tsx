@@ -32,7 +32,7 @@ vi.mock("@repo/hooks/start-minutes", async (importOriginal) => ({
   useStartMinutes: () => ({ start: state.start, isPending: false }),
 }));
 const said = vi.hoisted(() => ({ toast: vi.fn() }));
-vi.mock("@/frapp/ui/toast", async (importOriginal) => ({
+vi.mock("@repo/ui/phone/toast", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   ...(await import("@repo/hooks/test-toasts")).fakeToasts(said.toast),
 }));

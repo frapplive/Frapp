@@ -155,8 +155,8 @@ import {
 import { attachBidVote } from "@/lib/notifications/use-bid-vote-live";
 import { FrappUi } from "@/frapp/ui/provider";
 import { Screen } from "@/frapp/ui/screen";
-import { Sheet, SheetList } from "@/frapp/ui/sheet";
-import { dismissToast, Toaster } from "@/frapp/ui/toast";
+import { Sheet, SheetList } from "@repo/ui/phone/sheet";
+import { dismissToast, Toaster } from "@repo/ui/phone/toast";
 import { color } from "@repo/theme/phone";
 import { pressByLabel } from "@/test/press-by-label";
 import { screenText } from "@/test/screen-text";

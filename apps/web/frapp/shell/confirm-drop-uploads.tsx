@@ -4,7 +4,7 @@ import { useCallback, useRef, useState } from "react";
 import { BACKWORK_UPLOAD_WORDS as W } from "@repo/hooks/backwork-upload";
 import { bulkDropNotice } from "@/lib/backwork-bulk/session";
 import { Button } from "@repo/ui/web/button";
-import { Dialog } from "../ui/dialog";
+import { Dialog } from "@repo/ui/web/dialog";
 
 type DropAction = "switch" | "sign-out";
 

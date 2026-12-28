@@ -62,9 +62,9 @@ vi.mock("@/frapp/directory/invite-sheet", () => ({
   InviteSheet: (props: { open: boolean }) =>
     props.open ? "invite stand-in" : null,
 }));
-vi.mock("@/frapp/ui/toast", async () => ({
-  ...(await vi.importActual<typeof import("@/frapp/ui/toast")>(
-    "@/frapp/ui/toast",
+vi.mock("@repo/ui/phone/toast", async () => ({
+  ...(await vi.importActual<typeof import("@repo/ui/phone/toast")>(
+    "@repo/ui/phone/toast",
   )),
   toast,
   errorToast: (said: object) => toast({ ...said, tone: "error" }),

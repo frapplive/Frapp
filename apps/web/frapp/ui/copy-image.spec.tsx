@@ -25,7 +25,7 @@ vi.mock("@repo/observability/identified-posthog", async (importOriginal) => ({
   captureUiEvent: (event: string, properties: Record<string, unknown>) =>
     events.push([event, properties]),
 }));
-vi.mock("./toast", () => ({
+vi.mock("@repo/ui/web/toast", () => ({
   toast: (message: { line: string }) => toasts.push(message.line),
   errorToast: (message: { line: string; retry?: () => void }) => {
     toasts.push(message.line);

@@ -11,7 +11,7 @@ import type { RushProspectBodyProps } from "@repo/hooks/rush-prospect-pane";
 import { prospectPath } from "../shell/places";
 import { color, text } from "@repo/theme/phone";
 import { Button } from "@repo/ui/phone/button";
-import { Sheet } from "../ui/sheet";
+import { Sheet } from "@repo/ui/phone/sheet";
 import { ErrorCard } from "@repo/ui/phone/error-card";
 import { Skeleton, SkeletonRow } from "@repo/ui/phone/skeleton";
 import { PressedTask, TaskStack } from "../ui/task-card";

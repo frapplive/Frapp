@@ -5,7 +5,7 @@ import { formatWeekdayDay } from "@repo/formatting";
 import { EVENT_FORM_WORDS } from "@repo/chat-core/event-form";
 import type { EventEditScope } from "@repo/validation";
 import { Button } from "@repo/ui/web/button";
-import { Dialog } from "../ui/dialog";
+import { Dialog } from "@repo/ui/web/dialog";
 import { RadioGroup, RadioRow } from "@repo/ui/web/radio";
 
 /** The question's own words: Cancel and Save, as the board draws them. */

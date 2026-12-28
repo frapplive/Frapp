@@ -2,8 +2,8 @@ import { StyleSheet, Text, View } from "react-native";
 import { PRESIDENCY_CLAIM_WORDS } from "@repo/validation";
 import type { usePresidencyClaim } from "@repo/hooks/presidency-claim";
 import { color, space, text } from "@repo/theme/phone";
-import { Sheet } from "../ui/sheet";
-import { errorToast, toast } from "../ui/toast";
+import { Sheet } from "@repo/ui/phone/sheet";
+import { errorToast, toast } from "@repo/ui/phone/toast";
 
 type PresidencyClaim = ReturnType<typeof usePresidencyClaim>;
 

@@ -8,7 +8,7 @@ import {
 import { captureUiEvent } from "@repo/observability/identified-posthog";
 import { timing } from "@repo/theme/tokens";
 import { MESSAGE_MENU_WORDS } from "@repo/validation";
-import { errorToast, toast } from "./toast";
+import { errorToast, toast } from "@repo/ui/web/toast";
 
 const TEXT = "text/plain";
 

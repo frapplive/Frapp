@@ -34,7 +34,7 @@ const state = vi.hoisted(() => ({
 // The details' writes come from `@repo/hooks/rush-prospect-side`, which
 // imports them by subpath: each is mocked at its own path.
 const said = vi.hoisted(() => ({ toast: vi.fn() }));
-vi.mock("../ui/toast", async (importOriginal) => ({
+vi.mock("@repo/ui/web/toast", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   ...(await import("@repo/hooks/test-toasts")).fakeToasts(said.toast),
 }));

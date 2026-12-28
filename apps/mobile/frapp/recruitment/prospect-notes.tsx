@@ -22,7 +22,7 @@ import {
 } from "@repo/theme/phone";
 import { Note } from "@repo/ui/phone/note";
 import { Button } from "@repo/ui/phone/button";
-import { Dialog } from "../ui/dialog";
+import { Dialog } from "@repo/ui/phone/dialog";
 import { Face } from "@repo/ui/phone/face";
 import { entryPaint } from "@repo/ui/phone/entry-paint";
 import { TextArea } from "@repo/ui/phone/field";

@@ -69,7 +69,7 @@ import { EmptyLine } from "@repo/ui/web/empty-line";
 import { ErrorCard } from "@repo/ui/web/error-card";
 import type { MenuRowLead } from "@repo/ui/web/menu-row";
 import { Symbol } from "@repo/ui/web/symbol";
-import { errorToast } from "../ui/toast";
+import { errorToast } from "@repo/ui/web/toast";
 import { useChannelRowMenus } from "./channel-menu";
 import {
   CHANNEL_ROW_BASE_CLASS,

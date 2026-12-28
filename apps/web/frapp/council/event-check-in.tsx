@@ -17,7 +17,7 @@ import { MenuRowBody, menuRowClass } from "@repo/ui/web/menu-row";
 import { Popover } from "@repo/ui/web/popover";
 import { pressAttributes } from "@repo/ui/web/press-name";
 import { Switch } from "@repo/ui/web/switch";
-import { errorToast } from "../ui/toast";
+import { errorToast } from "@repo/ui/web/toast";
 
 /** One of the three, greyed until its code has loaded. */
 const lineClass = (ready: boolean) =>

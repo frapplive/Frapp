@@ -27,7 +27,7 @@ import { ConfirmStep } from "../tasks/task-sheets";
 import { copyText } from "../ui/copy";
 import type { MenuEntry } from "@repo/ui/phone/menu";
 import type { SymbolName } from "@repo/ui/phone/symbol";
-import { tellAs } from "../ui/toast";
+import { tellAs } from "@repo/ui/phone/toast";
 import { MinutesDetailsSheet } from "./minutes-details";
 
 const SYMBOLS: Record<MinutesMenuKey, SymbolName> = {

@@ -18,7 +18,7 @@ import { CHAT_MESSAGE_PARAM, CHAT_THREAD_PARAM } from "@/lib/chat/chat-links";
 import { useOpenChannelDesk } from "../shell/open-channel";
 import { useShellPanel } from "../shell/shell-panel";
 import { PanelBesideContext, useWindowForm } from "../shell/use-window-form";
-import { errorToast } from "../ui/toast";
+import { errorToast } from "@repo/ui/web/toast";
 import {
   sidePaneFor,
   useMembersShown,

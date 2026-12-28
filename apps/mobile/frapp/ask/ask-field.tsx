@@ -13,8 +13,8 @@ import { useFieldDictation } from "@/lib/dictation/use-field-dictation";
 import { useSendWhenHeard } from "@/lib/dictation/use-send-when-heard";
 import { useFocusWhenPicked } from "@/lib/photo-pick";
 import { composerAnatomy as anatomy, space } from "@repo/theme/phone";
-import { useSettle } from "../ui/one-press";
-import { Round } from "../ui/bar-middle";
+import { useSettle } from "@repo/ui/phone/one-press";
+import { Round } from "@repo/ui/phone/bar-middle";
 import {
   DictationHeard,
   DictationLevel,
@@ -34,8 +34,8 @@ import {
   type AskAttachments,
 } from "./ask-attach";
 import { useAskPhotoPick } from "./ask-photos";
-import { clearFailure, errorToast } from "../ui/toast";
-import { useFailureToast } from "../ui/failure-toast";
+import { clearFailure, errorToast } from "@repo/ui/phone/toast";
+import { useFailureToast } from "@repo/ui/phone/failure-toast";
 
 const PHOTO_REFUSED = "ask-field: photo refused";
 

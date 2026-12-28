@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 import { RECORDING_SCREEN_WORDS } from "@repo/hooks/meeting-capture";
 import { useMeetingRecorder } from "@repo/hooks/recorder-session";
-import { toast } from "../ui/toast";
+import { toast } from "@repo/ui/phone/toast";
 
 /**
  * "Recording again" when the microphone comes back after a call or another

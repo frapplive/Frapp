@@ -45,7 +45,7 @@ import { EmptyLine } from "@repo/ui/phone/empty-line";
 import { ErrorCard } from "@repo/ui/phone/error-card";
 import { Skeleton, SkeletonTicket } from "@repo/ui/phone/skeleton";
 import { Symbol } from "@repo/ui/phone/symbol";
-import { errorToast } from "../ui/toast";
+import { errorToast } from "@repo/ui/phone/toast";
 import { SettingsRow, settingsLinkPress } from "./settings-rows";
 
 /** What holds each area's pages, which Back from one names: your Profile, or Chapter settings. */

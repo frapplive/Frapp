@@ -29,7 +29,7 @@ import { MoreMenu } from "@repo/ui/web/menu";
 import { Picker } from "../ui/picker";
 import { ErrorCard } from "@repo/ui/web/error-card";
 import { Skeleton, SkeletonLine, SkeletonRow } from "@repo/ui/web/skeleton";
-import { errorToast } from "../ui/toast";
+import { errorToast } from "@repo/ui/web/toast";
 import { Window } from "../ui/window";
 import { Heading } from "./heading";
 import { SchoolPageBody } from "./school-page-body";

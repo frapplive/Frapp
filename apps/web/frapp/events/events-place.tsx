@@ -55,7 +55,7 @@ import {
   taskPagePath,
 } from "../tasks/task-paths";
 import { TaskPage } from "../tasks/task-page";
-import { errorToast } from "../ui/toast";
+import { errorToast } from "@repo/ui/web/toast";
 import { EditEventPane, NewEventPane } from "./event-form";
 import { eventFullPagePath } from "./event-menu";
 import { EventPage } from "./event-page";

@@ -95,7 +95,7 @@ import {
 import { MinutesPartScreen } from "@/frapp/events/minutes-part";
 import { Chip } from "@repo/ui/phone/chip";
 import { Face } from "@repo/ui/phone/face";
-import type { BarAsks } from "@/frapp/ui/bar-asks";
+import type { BarAsks } from "@repo/ui/phone/bar-asks";
 import { FrappUi } from "@/frapp/ui/provider";
 import { Screen } from "@/frapp/ui/screen";
 import { screenText } from "@/test/screen-text";

@@ -20,7 +20,7 @@ import {
 } from "@repo/hooks/create-drafts";
 import { useNetwork } from "@/lib/providers/network-provider";
 import type { useChatChannel } from "@/lib/chat/use-chat-channel";
-import { toast } from "../ui/toast";
+import { toast } from "@repo/ui/web/toast";
 import { useChapterModules } from "./chapter-modules";
 import type { ComposerCreate } from "./composer-plus";
 import type { ComposerSlash } from "./use-composer-slash";

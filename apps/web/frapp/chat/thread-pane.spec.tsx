@@ -86,7 +86,7 @@ const uploads = vi.hoisted(() => ({
   mint: vi.fn(),
   put: vi.fn(),
 }));
-vi.mock("../ui/toast", async (importOriginal) => ({
+vi.mock("@repo/ui/web/toast", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   ...(await import("@repo/hooks/test-toasts")).fakeToasts(
     (message: { line: string }) => toasts.lines.push(message.line),

@@ -28,7 +28,7 @@ import type { MenuEntry } from "@repo/ui/web/menu";
 import { SectionHeader } from "@repo/ui/web/section-header";
 import { LinkButton } from "@repo/ui/web/link-button";
 import { AddLine, Sortable, type SortableRow } from "../ui/sortable";
-import { errorToast } from "../ui/toast";
+import { errorToast } from "@repo/ui/web/toast";
 
 type Ready = Extract<EventPage, { status: "ready" }>;
 

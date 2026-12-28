@@ -9,7 +9,7 @@ import {
 import { CONTROL_WORDS, OFFLINE_WORD, moreLabel } from "@repo/validation";
 import { useNetwork } from "@/lib/providers/network-provider";
 import { Button, ButtonLink } from "@repo/ui/web/button";
-import { Dialog } from "../ui/dialog";
+import { Dialog } from "@repo/ui/web/dialog";
 import { MoreMenu } from "@repo/ui/web/menu";
 import { Pane, PaneBody } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
@@ -17,7 +17,7 @@ import { Group } from "@repo/ui/web/group";
 import { Row, RowArrow } from "@repo/ui/web/row";
 import { ErrorCard } from "@repo/ui/web/error-card";
 import { SkeletonRow } from "@repo/ui/web/skeleton";
-import { tellAs } from "../ui/toast";
+import { tellAs } from "@repo/ui/web/toast";
 import { ConnectDriveDialog } from "./drive-connect";
 import { accessPath } from "./resource-paths";
 

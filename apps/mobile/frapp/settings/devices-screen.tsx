@@ -17,7 +17,7 @@ import { CONTROL_WORDS } from "@repo/validation";
 import type { SymbolName } from "@repo/theme/symbols";
 import { space } from "@repo/theme/phone";
 import { Button } from "@repo/ui/phone/button";
-import { Dialog } from "../ui/dialog";
+import { Dialog } from "@repo/ui/phone/dialog";
 import { Header } from "../ui/header";
 import { Group } from "@repo/ui/phone/group";
 import { Row } from "@repo/ui/phone/row";
@@ -31,7 +31,7 @@ import {
   SkeletonRow,
 } from "@repo/ui/phone/skeleton";
 import { Symbol } from "@repo/ui/phone/symbol";
-import { errorToast, toast } from "../ui/toast";
+import { errorToast, toast } from "@repo/ui/phone/toast";
 import { SETTINGS_LIST_TITLES } from "./settings-list";
 
 /** Each kind of device's symbol: a phone, a laptop, a globe (`N-PhoneStates`). */

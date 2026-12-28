@@ -73,7 +73,7 @@ const held = vi.hoisted(() => ({
   row: undefined as undefined | Record<string, unknown>,
 }));
 const said = vi.hoisted(() => ({ toast: vi.fn() }));
-vi.mock("../ui/toast", async (importOriginal) => ({
+vi.mock("@repo/ui/web/toast", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   ...(await import("@repo/hooks/test-toasts")).fakeToasts(said.toast),
 }));

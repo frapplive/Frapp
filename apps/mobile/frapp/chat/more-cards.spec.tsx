@@ -49,7 +49,7 @@ vi.mock("@repo/hooks/use-point-words", () => ({
 vi.mock("./open-link", () => ({
   openBodyLink: (href: string) => data.opened.push(href),
 }));
-vi.mock("../ui/toast", async (importOriginal) => ({
+vi.mock("@repo/ui/phone/toast", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   ...(await import("@repo/hooks/test-toasts")).fakeToasts(data.toast),
 }));

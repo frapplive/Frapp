@@ -45,7 +45,7 @@ import { LinkButton } from "@repo/ui/phone/link-button";
 import { Skeleton, SkeletonControl } from "@repo/ui/phone/skeleton";
 import { Switch } from "@repo/ui/phone/switch";
 import { Symbol } from "@repo/ui/phone/symbol";
-import { dismissToast, errorToast, toast } from "../ui/toast";
+import { dismissToast, errorToast, toast } from "@repo/ui/phone/toast";
 import { SavedField } from "../settings/saved-field";
 import { channelLinksPath, settingsPageRoute } from "../shell/places";
 import { useShellNav } from "../shell/use-shell-nav";

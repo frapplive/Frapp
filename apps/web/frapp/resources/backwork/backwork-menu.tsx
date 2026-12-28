@@ -16,7 +16,7 @@ import { failureLine } from "@repo/hooks/error-copy";
 import type { MenuEntry } from "@repo/ui/web/menu";
 import { Group } from "@repo/ui/web/group";
 import { Symbol, type SymbolName } from "@repo/ui/web/symbol";
-import { errorToast } from "../../ui/toast";
+import { errorToast } from "@repo/ui/web/toast";
 import { KindTile, MenuRow } from "../resource-rows";
 import { saveBackworkFile } from "./backwork-file";
 import {

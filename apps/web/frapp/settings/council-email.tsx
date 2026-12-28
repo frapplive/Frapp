@@ -7,7 +7,7 @@ import { Group } from "@repo/ui/web/group";
 import { Row } from "@repo/ui/web/row";
 import { ErrorCard } from "@repo/ui/web/error-card";
 import { Switch } from "@repo/ui/web/switch";
-import { tellAs } from "../ui/toast";
+import { tellAs } from "@repo/ui/web/toast";
 
 /**
  * Whether the councils of the chapter open now get this officer's email

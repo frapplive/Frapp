@@ -30,7 +30,7 @@ import { attachBidVote } from "../shell/use-bid-vote-live";
 import { useWholeWindowForm } from "@repo/ui/web/window-form";
 import { Button } from "@repo/ui/web/button";
 import { cn } from "../ui/cn";
-import { Dialog } from "../ui/dialog";
+import { Dialog } from "@repo/ui/web/dialog";
 import { useElementWidth } from "../ui/element-width";
 import { FOCUS_CLASS } from "@repo/ui/web/focus";
 import { Pane, PaneBody } from "../ui/pane";
@@ -41,7 +41,7 @@ import { SectionHeader } from "@repo/ui/web/section-header";
 import { EmptyLine } from "@repo/ui/web/empty-line";
 import { ErrorCard } from "@repo/ui/web/error-card";
 import { Skeleton, SkeletonTicket } from "@repo/ui/web/skeleton";
-import { clearFailure, tellAs } from "../ui/toast";
+import { clearFailure, tellAs } from "@repo/ui/web/toast";
 import { BidVoteList } from "./bid-vote-list";
 import { BidVoteActionButton, BidVoteStage } from "./bid-vote-stage";
 

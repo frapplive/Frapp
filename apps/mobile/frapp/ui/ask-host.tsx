@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from "react";
 import { currentAsk, hostAsks, settleAsk } from "@/lib/ask";
 import { Button } from "@repo/ui/phone/button";
-import { Dialog } from "./dialog";
+import { Dialog } from "@repo/ui/phone/dialog";
 import { useInFront } from "@repo/ui/phone/in-front";
 
 /**

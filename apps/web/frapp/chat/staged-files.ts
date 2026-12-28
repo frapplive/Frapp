@@ -38,7 +38,7 @@ import {
   type StagedUploadResult,
   stagedUploads,
 } from "@repo/chat-core/staged-uploads";
-import { dismissToast, errorToast } from "../ui/toast";
+import { dismissToast, errorToast } from "@repo/ui/web/toast";
 import {
   prepareChatVideo,
   VideoRefusedError,

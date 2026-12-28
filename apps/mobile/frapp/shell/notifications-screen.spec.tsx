@@ -27,7 +27,7 @@ const state = vi.hoisted(() => ({
   permissions: ["members:view"] as string[],
 }));
 
-vi.mock("@/frapp/ui/toast", () => ({
+vi.mock("@repo/ui/phone/toast", () => ({
   errorToast: (...args: unknown[]) => state.toast(...args),
   toast: (...args: unknown[]) => state.toast(...args),
 }));

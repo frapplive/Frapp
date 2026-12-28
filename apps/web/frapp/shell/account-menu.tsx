@@ -18,7 +18,7 @@ import { cn } from "../ui/cn";
 import { Face } from "@repo/ui/web/face";
 import { FOCUS_CLASS } from "@repo/ui/web/focus";
 import { Menu, type MenuEntry } from "@repo/ui/web/menu";
-import { errorToast } from "../ui/toast";
+import { errorToast } from "@repo/ui/web/toast";
 import { useConfirmDropUploads } from "./confirm-drop-uploads";
 import { ownStatusEntries, useOwnStatus } from "./own-status";
 import { PAGE_PATHS } from "./pages";

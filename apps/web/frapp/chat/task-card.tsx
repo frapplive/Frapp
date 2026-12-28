@@ -5,7 +5,7 @@ import { TASK_ACTION_LABELS } from "@repo/hooks";
 import { useChatTaskCard } from "@repo/hooks/use-chat-task-card";
 import { taskPagePath } from "../tasks/task-paths";
 import { PressedTask, TaskFace } from "../ui/task-card";
-import { tellNoticeAs } from "../ui/toast";
+import { tellNoticeAs } from "@repo/ui/web/toast";
 import { usePaidWriteHold } from "./chapter-modules";
 import type { RowKit } from "./row-kit";
 

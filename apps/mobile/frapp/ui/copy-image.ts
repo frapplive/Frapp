@@ -13,7 +13,7 @@ import { PHOTO_MAX_EDGE, PHOTOS_COPY } from "@repo/validation";
 import { withImage } from "@/lib/render-image";
 import { downloadRemoteFile, headerValue } from "@/lib/share-remote-file";
 import type { PhotoAction } from "./photo-pages";
-import { errorToast, toast } from "./toast";
+import { errorToast, toast } from "@repo/ui/phone/toast";
 
 /** A photo to copy: a chat photo, an album's, a task's. */
 export type CopyablePhoto = {

@@ -2,7 +2,7 @@ import { useEffect } from "react";
 import { failedUploadsNotice } from "@repo/chat-core/failed-uploads-notice";
 import { sayFailedUploads } from "@repo/chat-core/staged-uploads";
 import { stagedPhotos } from "@/lib/chat/staged-photos";
-import { dismissToast, errorToast } from "../ui/toast";
+import { dismissToast, errorToast } from "@repo/ui/phone/toast";
 
 /**
  * Says that a chat photo didn't upload, once, in an error toast (#8544):

@@ -991,23 +991,21 @@ test("new tree: a file held back for #6911 is excused from its one rule only", a
     ),
   );
   await expectNone("web", "frapp/ui/date-field.tsx", [div("fr:size-4.5")]);
-  for (const file of ["frapp/ui/toast.tsx", "frapp/dev/glass-test.tsx"]) {
-    assert.ok(
-      has(await fenceHits("mobile", file, RAW), COLOUR),
-      `mobile ${file} lost the token rules`,
-    );
-  }
+  assert.ok(
+    has(await fenceHits("mobile", "frapp/dev/glass-test.tsx", RAW), COLOUR),
+    "mobile frapp/dev/glass-test.tsx lost the token rules",
+  );
   assert.ok(
     has(
       await fenceHits(
         "mobile",
-        "frapp/ui/toast.tsx",
+        "frapp/dev/glass-test.tsx",
         "export const s = { width: space[5], height: space[5] };",
       ),
       PHONE_SIZE_STEP,
     ),
   );
-  await expectNone("mobile", "frapp/ui/toast.tsx", [
+  await expectNone("mobile", "frapp/dev/glass-test.tsx", [
     "export const TOAST_MILLISECONDS = 5000;",
   ]);
 });

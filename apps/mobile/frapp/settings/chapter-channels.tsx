@@ -26,7 +26,7 @@ import { AddLine, Sortable } from "../ui/sortable";
 import { EmptyLine } from "@repo/ui/phone/empty-line";
 import { ErrorCard } from "@repo/ui/phone/error-card";
 import { Symbol } from "@repo/ui/phone/symbol";
-import { tellAs } from "../ui/toast";
+import { tellAs } from "@repo/ui/phone/toast";
 import { CategoryDialogs } from "../chat/category-dialogs";
 import { NewChannelSheet } from "../chat/new-channel-sheet";
 

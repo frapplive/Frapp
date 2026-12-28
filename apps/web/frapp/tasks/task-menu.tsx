@@ -18,7 +18,7 @@ import { SendInChatPicker } from "../chat/send-in-chat-picker";
 import { copyText } from "../ui/copy";
 import { type MenuEntry } from "@repo/ui/web/menu";
 import type { SymbolName } from "@repo/ui/web/symbol";
-import { errorToast, tellNoticeAs, toast } from "../ui/toast";
+import { errorToast, tellNoticeAs, toast } from "@repo/ui/web/toast";
 import { AskMoreTimeDialog, ConfirmDialog } from "./task-dialogs";
 import {
   duplicateTaskPath,

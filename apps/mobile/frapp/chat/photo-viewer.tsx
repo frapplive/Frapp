@@ -12,7 +12,7 @@ import {
 } from "../ui/photo-pages";
 import { useCopyImageAction } from "../ui/copy-image";
 import { savePhotoAction, usePhotoSaver } from "../ui/photo-save";
-import { errorToast } from "../ui/toast";
+import { errorToast } from "@repo/ui/phone/toast";
 
 /**
  * Hands a chat photo to the system's share sheet: downloaded first, named

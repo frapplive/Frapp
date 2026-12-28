@@ -28,7 +28,7 @@ import { BrandMark } from "@repo/ui/phone/brand-mark";
 import { Button } from "@repo/ui/phone/button";
 import { useCopying } from "../ui/copy";
 import { CopyWordsButton } from "../ui/copy-button";
-import { Dialog } from "../ui/dialog";
+import { Dialog } from "@repo/ui/phone/dialog";
 import { Header } from "../ui/header";
 import { MoreMenu, type MenuEntry } from "@repo/ui/phone/menu";
 import { Group } from "@repo/ui/phone/group";
@@ -37,7 +37,7 @@ import { Screen } from "../ui/screen";
 import { SectionHeader } from "@repo/ui/phone/section-header";
 import { StatusSymbol } from "@repo/ui/phone/word-mark";
 import { Symbol } from "@repo/ui/phone/symbol";
-import { errorToast, toast } from "../ui/toast";
+import { errorToast, toast } from "@repo/ui/phone/toast";
 import { SETTINGS_LIST_TITLES } from "./settings-list";
 
 /**

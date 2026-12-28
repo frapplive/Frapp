@@ -23,11 +23,11 @@ import { NumberField } from "@repo/ui/phone/number-field";
 import { pressTag } from "@repo/ui/phone/press-name";
 import { Group } from "@repo/ui/phone/group";
 import { Choice } from "../ui/segments";
-import { Sheet, SheetSearch } from "../ui/sheet";
+import { Sheet, SheetSearch } from "@repo/ui/phone/sheet";
 import { EmptyLine } from "@repo/ui/phone/empty-line";
 import { ErrorCard } from "@repo/ui/phone/error-card";
 import { Skeleton, SkeletonRow } from "@repo/ui/phone/skeleton";
-import { tellAs } from "../ui/toast";
+import { tellAs } from "@repo/ui/phone/toast";
 
 const tell = tellAs("study-hours-form: line");
 

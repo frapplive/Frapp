@@ -53,7 +53,7 @@ import {
   TableNothing,
   tableRowClass,
 } from "../ui/table";
-import { errorToast } from "../ui/toast";
+import { errorToast } from "@repo/ui/web/toast";
 
 export type ProspectListProps = {
   stages: readonly RushStage[];

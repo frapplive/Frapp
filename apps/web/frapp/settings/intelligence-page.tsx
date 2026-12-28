@@ -25,7 +25,7 @@ import { useMeetGate } from "../ask/meet-dialog";
 import { PRIVACY_URL } from "../legal-links";
 import { Button } from "@repo/ui/web/button";
 import { cn } from "../ui/cn";
-import { Dialog } from "../ui/dialog";
+import { Dialog } from "@repo/ui/web/dialog";
 import { FOCUS_CLASS } from "@repo/ui/web/focus";
 import { Group } from "@repo/ui/web/group";
 import { Row } from "@repo/ui/web/row";
@@ -34,7 +34,7 @@ import { EmptyLine } from "@repo/ui/web/empty-line";
 import { ErrorCard } from "@repo/ui/web/error-card";
 import { Skeleton, SkeletonRow } from "@repo/ui/web/skeleton";
 import { Switch } from "@repo/ui/web/switch";
-import { errorToast, toast } from "../ui/toast";
+import { errorToast, toast } from "@repo/ui/web/toast";
 
 /**
  * Your Frapp Intelligence page in the new Frapp (3F3, #7445; R15Settings):

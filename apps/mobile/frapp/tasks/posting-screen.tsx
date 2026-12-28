@@ -30,8 +30,8 @@ import { SectionHeader } from "@repo/ui/phone/section-header";
 import { LinkButton } from "@repo/ui/phone/link-button";
 import { EmptyLine } from "@repo/ui/phone/empty-line";
 import { ErrorCard } from "@repo/ui/phone/error-card";
-import { tellAs, toast } from "../ui/toast";
-import { TASK_NAME_AWAY, useTopName } from "../ui/way-back";
+import { tellAs, toast } from "@repo/ui/phone/toast";
+import { TASK_NAME_AWAY, useTopName } from "@repo/ui/phone/way-back";
 import { ConfirmStep } from "./task-sheets";
 
 type Ready = Extract<PostingPageData, { status: "ready" }>;

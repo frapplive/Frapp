@@ -43,7 +43,7 @@ import {
 } from "./use-meetings";
 import { useMyPermissions } from "./use-user";
 
-/** An app's toasts (its `ui/toast.tsx`), as the recorder says things. */
+/** An app's toasts (`@repo/ui`'s `toast`), as the recorder says things. */
 export type RecorderToasts = FailureToasts & {
   toast: (message: {
     line: string;

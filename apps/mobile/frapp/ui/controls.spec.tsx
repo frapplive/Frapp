@@ -17,7 +17,7 @@ import { color, size, space } from "@repo/theme/phone";
 import { Button } from "@repo/ui/phone/button";
 import { LongPress, type MenuEntry, Menu, MoreMenu } from "@repo/ui/phone/menu";
 import { FrappUi } from "@/frapp/ui/provider";
-import { useUnsavedGuard } from "@/frapp/ui/unsaved-guard";
+import { useUnsavedGuard } from "@repo/ui/phone/unsaved-guard";
 import { flatStyle } from "@/test/flat-style";
 
 const drawnStyle = (node: { props: { style?: unknown } }) => {

@@ -9,7 +9,7 @@ import {
 import { chapterProfileOfflineRefusal } from "@repo/hooks/chapter-profile-model";
 import { acceptAttribute, inspectUploadFile } from "@repo/validation";
 import { useNetwork } from "@/lib/providers/network-provider";
-import { errorToast, tellAs } from "../ui/toast";
+import { errorToast, tellAs } from "@repo/ui/web/toast";
 
 /** The picker's value that asks for a photo first. */
 const PHOTO = "photo";

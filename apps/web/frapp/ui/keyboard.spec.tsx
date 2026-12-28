@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { CONTROL_WORDS, STATUS_SYMBOLS, STATUS_WORDS } from "@repo/validation";
 import { Gallery } from "../gallery/gallery";
 import { Button } from "@repo/ui/web/button";
-import { Dialog } from "./dialog";
+import { Dialog } from "@repo/ui/web/dialog";
 import { SearchField } from "@repo/ui/web/field";
 import { ContextMenu, MoreMenu, type MenuEntry } from "@repo/ui/web/menu";
 import { FilterButton, NewButton, PaneHeader } from "./pane-header";
@@ -23,8 +23,8 @@ import {
   toast,
   UNDO_KEY_MS,
   useOwnUndoKey,
-} from "./toast";
-import { useUnsavedGuard } from "./unsaved-guard";
+} from "@repo/ui/web/toast";
+import { useUnsavedGuard } from "@repo/ui/web/unsaved-guard";
 import { Window } from "./window";
 
 /**
@@ -754,15 +754,6 @@ describe("menus and dialogs trap focus and give it back", () => {
   it("an empty menu draws no ...", () => {
     const { container } = render(<MoreMenu label="More" entries={[]} />);
     expect(container).toBeEmptyDOMElement();
-  });
-});
-
-describe("a dialog's title", () => {
-  it("is set in the heading role, as on the phone (#6677)", async () => {
-    render(<Dialog open onOpenChange={() => {}} title="Rename folder" />);
-    const dialog = await screen.findByRole("dialog", { name: "Rename folder" });
-    const title = within(dialog).getByText("Rename folder");
-    expect(title.className.split(" ")).toContain("fr:text-heading");
   });
 });
 

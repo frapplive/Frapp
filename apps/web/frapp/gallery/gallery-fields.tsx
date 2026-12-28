@@ -5,7 +5,7 @@ import { BulletBox } from "../ui/bullet-box";
 import { Button } from "@repo/ui/web/button";
 import { DateField } from "../ui/date-field";
 import { DayAndTime } from "../ui/day-and-time";
-import { Dialog } from "../ui/dialog";
+import { Dialog } from "@repo/ui/web/dialog";
 import { Field, SearchField, TextArea, TextField } from "@repo/ui/web/field";
 import { NumberField } from "@repo/ui/web/number-field";
 import { TypeRow } from "../ui/type-row";

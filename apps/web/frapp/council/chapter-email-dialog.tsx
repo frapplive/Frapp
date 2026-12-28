@@ -3,7 +3,7 @@
 import type { ChapterEmailForm } from "@repo/hooks";
 import { COUNCIL_CHAPTERS_COPY as COPY } from "@repo/validation";
 import { Button } from "@repo/ui/web/button";
-import { Dialog, DialogCancel } from "../ui/dialog";
+import { Dialog, DialogCancel } from "@repo/ui/web/dialog";
 import { Field, TextField } from "@repo/ui/web/field";
 
 /**

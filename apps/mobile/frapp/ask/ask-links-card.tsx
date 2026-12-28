@@ -28,7 +28,7 @@ import { pressTag } from "@repo/ui/phone/press-name";
 import { Group } from "@repo/ui/phone/group";
 import { Row } from "@repo/ui/phone/row";
 import { Symbol } from "@repo/ui/phone/symbol";
-import { toast } from "../ui/toast";
+import { toast } from "@repo/ui/phone/toast";
 import { touchReach } from "@repo/ui/phone/touch";
 import { AskLinkSymbol } from "./ask-link";
 import { useAskSourceOpened } from "./ask-sources";

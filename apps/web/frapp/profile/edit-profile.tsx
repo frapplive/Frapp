@@ -36,13 +36,13 @@ import {
   actionFailure,
   type ActionFailure,
   useFailureToast,
-} from "../ui/failure-toast";
-import { toast } from "../ui/toast";
+} from "@repo/ui/web/failure-toast";
+import { toast } from "@repo/ui/web/toast";
 import {
   DraftRestored,
   useLeaveWarning,
   useUnsavedGuard,
-} from "../ui/unsaved-guard";
+} from "@repo/ui/web/unsaved-guard";
 import {
   RowProblem,
   TYPE_ROW_CLASS,

@@ -64,6 +64,7 @@ import {
   MESSAGE_MENU_WORDS,
   messageLinkUrl,
   type ChatMessageFlag,
+  toastLine,
 } from "@repo/validation";
 import { DELETE_MESSAGE_FAILED_TITLE } from "@/lib/chat/confirm-delete-message";
 import { webAppOrigin } from "@/lib/onboarding/chapter-wizard/invite-link";
@@ -72,16 +73,10 @@ import { offerPhotosSettings, tellSave } from "@/lib/use-save-photos";
 import { Button } from "@repo/ui/phone/button";
 import { copyText as copyToClipboard } from "../ui/copy";
 import { copyImage } from "../ui/copy-image";
-import { Dialog } from "../ui/dialog";
+import { Dialog } from "@repo/ui/phone/dialog";
 import type { Box } from "@repo/ui/phone/popover";
 import type { MenuEntry } from "@repo/ui/phone/menu";
-import {
-  errorToast,
-  tellAs,
-  tellNoticeAs,
-  toast,
-  toastLine,
-} from "../ui/toast";
+import { errorToast, tellAs, tellNoticeAs, toast } from "@repo/ui/phone/toast";
 import { whenEntries, WhenSheet } from "../ui/when-menu";
 import { REMIND_TIMES } from "./when-times";
 import { ForwardPicker } from "./forward-picker";

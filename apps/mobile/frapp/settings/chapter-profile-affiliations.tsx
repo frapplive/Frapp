@@ -27,17 +27,17 @@ import { ReadNotices } from "../shell/read-notices";
 import { space, timing } from "@repo/theme/phone";
 import { Button } from "@repo/ui/phone/button";
 import { IconButton } from "@repo/ui/phone/icon-button";
-import { Dialog } from "../ui/dialog";
+import { Dialog } from "@repo/ui/phone/dialog";
 import { TextField } from "@repo/ui/phone/field";
 import { ViewOnly } from "@repo/ui/phone/locked";
 import { Group } from "@repo/ui/phone/group";
 import { Row } from "@repo/ui/phone/row";
 import { SectionHeader } from "@repo/ui/phone/section-header";
-import { Sheet } from "../ui/sheet";
+import { Sheet } from "@repo/ui/phone/sheet";
 import { EmptyLine } from "@repo/ui/phone/empty-line";
 import { ErrorCard } from "@repo/ui/phone/error-card";
 import { Skeleton, SkeletonRow } from "@repo/ui/phone/skeleton";
-import { tellAs, tellNoticeAs } from "../ui/toast";
+import { tellAs, tellNoticeAs } from "@repo/ui/phone/toast";
 import { CouncilMatches } from "./council-matches";
 
 /**
