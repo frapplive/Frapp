@@ -39,6 +39,7 @@ import { WithMark } from "../ask/wordmark";
 import { Symbol, type SymbolName } from "@repo/ui/web/symbol";
 import { PLACE_PATHS, memberAddress } from "./pages";
 import { useShellPanel } from "./shell-panel";
+import { RowArrow } from "@repo/ui/web/row";
 import { useShellAccess } from "./use-shell-access";
 
 /** Each kind's icon, on its rows. */
@@ -380,11 +381,7 @@ export function FindDialog({
                       size="label"
                     />
                   </span>
-                  <Symbol
-                    name="open"
-                    size="small"
-                    className="fr:text-text-muted"
-                  />
+                  <RowArrow />
                 </Command.Item>
               ) : null}
             </Command.List>

@@ -11,7 +11,7 @@ import { Face } from "@repo/ui/web/face";
 import type { MenuEntry } from "@repo/ui/web/menu";
 import { Pane, PaneBody } from "../../ui/pane";
 import { PaneHeader } from "../../ui/pane-header";
-import { Group } from "../../ui/row";
+import { Group } from "@repo/ui/web/group";
 import { SectionHeader } from "@repo/ui/web/section-header";
 import { EmptyLine } from "@repo/ui/web/empty-line";
 import { ErrorCard } from "@repo/ui/web/error-card";

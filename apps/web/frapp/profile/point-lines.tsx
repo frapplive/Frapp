@@ -5,7 +5,8 @@ import {
   type PointLine,
 } from "@repo/hooks/profile-records";
 import { KindDay } from "@repo/ui/web/kind-mark";
-import { Group, Row } from "../ui/row";
+import { Group } from "@repo/ui/web/group";
+import { Row } from "@repo/ui/web/row";
 
 /** Every line behind someone's points: its day on its kind's color, and its amount. */
 export function PointLines({ lines }: { lines: readonly PointLine[] }) {

@@ -61,7 +61,8 @@ import { Dialog } from "../ui/dialog";
 import { EmptyPlace } from "@repo/ui/web/empty-place";
 import { Picker } from "../ui/picker";
 import { LockedValue, ViewOnly } from "@repo/ui/web/locked";
-import { Group, Row } from "../ui/row";
+import { Group } from "@repo/ui/web/group";
+import { Row } from "@repo/ui/web/row";
 import { Choice } from "../ui/segments";
 import { SectionHeader } from "@repo/ui/web/section-header";
 import { EmptyLine } from "@repo/ui/web/empty-line";
@@ -75,7 +76,6 @@ import {
   type OpenFeatureView,
 } from "./feature-page";
 import { ChannelsView } from "./chapter-channels";
-import { RowValue } from "./notifications-page";
 
 /**
  * Settings › Chapter › Chat (3F7, #7449; R12Chapter, R12Map): three tabs,
@@ -193,10 +193,6 @@ function ChatTools({ open }: { open: OpenFeatureView }) {
   );
 }
 
-function Opens() {
-  return <Symbol name="open" size="small" className="fr:text-text-faint" />;
-}
-
 function ChannelsRow({ onOpen }: { onOpen: () => void }) {
   const tree = useChannelTree();
   return (
@@ -204,15 +200,10 @@ function ChannelsRow({ onOpen }: { onOpen: () => void }) {
       setting="channels"
       title={CHAPTER_CHAT_WORDS.channels}
       onOpen={onOpen}
-      trailing={
-        <>
-          {tree.loaded ? (
-            <RowValue>
-              {CHAPTER_CHAT_WORDS.channelCount(tree.channels.length)}
-            </RowValue>
-          ) : null}
-          <Opens />
-        </>
+      value={
+        tree.loaded
+          ? CHAPTER_CHAT_WORDS.channelCount(tree.channels.length)
+          : null
       }
     />
   );
@@ -224,15 +215,10 @@ function ReportsRow({ onOpen }: { onOpen: () => void }) {
     <Row
       title={CHAPTER_CHAT_WORDS.reports}
       onOpen={onOpen}
-      trailing={
-        <>
-          {query.data !== undefined ? (
-            <RowValue>
-              {CHAPTER_CHAT_WORDS.openReports(query.data?.length ?? 0)}
-            </RowValue>
-          ) : null}
-          <Opens />
-        </>
+      value={
+        query.data !== undefined
+          ? CHAPTER_CHAT_WORDS.openReports(query.data?.length ?? 0)
+          : null
       }
     />
   );
@@ -729,12 +715,7 @@ function AnnouncementsChannel() {
         <Row
           title={ANNOUNCEMENTS_CHANNEL_COPY.label}
           onOpen={() => openDetails(channel.id)}
-          trailing={
-            <>
-              <RowValue>#{channel.name}</RowValue>
-              <Opens />
-            </>
-          }
+          value={`#${channel.name}`}
         />
       </Group>
     </div>

@@ -44,7 +44,8 @@ import { Face, type FaceSize } from "@repo/ui/web/face";
 import { IconButton } from "@repo/ui/web/icon-button";
 import { MoreMenu, type MenuEntry } from "@repo/ui/web/menu";
 import { ProgressBar } from "@repo/ui/web/progress";
-import { Group, Row } from "../ui/row";
+import { Group } from "@repo/ui/web/group";
+import { Row, RowArrow } from "@repo/ui/web/row";
 import { SectionHeader } from "@repo/ui/web/section-header";
 import { ViewSwitch } from "../ui/segments";
 import { EmptyLine } from "@repo/ui/web/empty-line";
@@ -81,7 +82,7 @@ export function StudyHoursRow() {
       setting="study-hours"
       title={WORDS.title}
       onOpen={() => pushAddressHref(studyHoursAddress())}
-      trailing={<Opens />}
+      trailing={<RowArrow />}
     />
   );
 }
@@ -161,10 +162,6 @@ function StudyHoursPage({ item }: { item?: string }) {
 interface StudyPersonOpened {
   userId: string;
   semester: string | null;
-}
-
-function Opens() {
-  return <Symbol name="open" size="small" className="fr:text-text-faint" />;
 }
 
 type Page = ReturnType<typeof useStudyHoursPage>;

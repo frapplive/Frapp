@@ -10,7 +10,8 @@ import { membersPath } from "../shell/places";
 import { useShellNav } from "../shell/use-shell-nav";
 import { color } from "@repo/theme/phone";
 import { Header } from "../ui/header";
-import { Group, Row } from "../ui/row";
+import { Group } from "@repo/ui/phone/group";
+import { Row, RowArrow } from "@repo/ui/phone/row";
 import { Screen } from "../ui/screen";
 import { Symbol } from "@repo/ui/phone/symbol";
 import { ChannelDetails } from "./channel-details";
@@ -54,9 +55,7 @@ export function ChannelDetailsScreen({ channelId }: { channelId: string }) {
               }
               title={SIDE_PANE_WORDS.members}
               meta={members.data ? String(members.data.length) : undefined}
-              trailing={
-                <Symbol name="open" size="small" tint={color.textFaint} />
-              }
+              trailing={<RowArrow />}
               onOpen={() => nav(membersPath(channelId))}
             />
           </Group>

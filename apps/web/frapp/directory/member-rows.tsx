@@ -20,7 +20,8 @@ import { FOCUS_CLASS, REACH_CLASS } from "@repo/ui/web/focus";
 import { HoverWord } from "@repo/ui/web/hover-word";
 import { IconButton } from "@repo/ui/web/icon-button";
 import { ContextMenu, type MenuEntry } from "@repo/ui/web/menu";
-import { Group, Row } from "../ui/row";
+import { Group } from "@repo/ui/web/group";
+import { Row } from "@repo/ui/web/row";
 import { SkeletonLine, SkeletonWords } from "@repo/ui/web/skeleton";
 import { StatusSymbol } from "@repo/ui/web/word-mark";
 import { Symbol } from "@repo/ui/web/symbol";
@@ -294,7 +295,6 @@ export function MemberRow({
           {spoken ? <span className="fr:sr-only">, {spoken}</span> : null}
         </>
       }
-      className={columns ? "fr:group/member" : undefined}
       meta={
         result ? (
           <span className={OUTCOME_CLASSES[result.outcome]}>{result.line}</span>

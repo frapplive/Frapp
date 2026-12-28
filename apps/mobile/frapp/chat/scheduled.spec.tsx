@@ -108,7 +108,7 @@ import { SCHEDULE_COPY } from "@repo/hooks/scheduled-message-times";
 import { Scheduled } from "@/frapp/chat/scheduled";
 import { DateField, TimeField } from "@/frapp/ui/date-field";
 import { FrappUi } from "@/frapp/ui/provider";
-import { Row } from "@/frapp/ui/row";
+import { Row } from "@repo/ui/phone/row";
 import { flatStyle } from "@/test/flat-style";
 import { drawnText, screenText } from "@/test/screen-text";
 

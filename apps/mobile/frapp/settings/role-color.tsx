@@ -21,7 +21,8 @@ import {
 import { color, radius, scrollbar, size, space, text } from "@repo/theme/phone";
 import { Field, TextField } from "@repo/ui/phone/field";
 import { PickerPill } from "../ui/picker";
-import { Group, Row } from "../ui/row";
+import { Group } from "@repo/ui/phone/group";
+import { Row, RowArrow } from "@repo/ui/phone/row";
 import { Sheet } from "../ui/sheet";
 import { Symbol } from "@repo/ui/phone/symbol";
 import { ColorDot } from "./roles-parts";
@@ -93,13 +94,7 @@ export function RoleColorPicker({
               }
               title={ROLE_COLOR_PICKER_COPY.custom}
               current={picker.customPressed}
-              trailing={
-                <Symbol
-                  name={custom.open ? "expand" : "open"}
-                  size="small"
-                  tint={color.textFaint}
-                />
-              }
+              trailing={<RowArrow unfolded={custom.open} />}
               onOpen={custom.toggle}
             />
           </Group>

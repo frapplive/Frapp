@@ -78,6 +78,7 @@ import { fileTileStates } from "@repo/ui/states/file-tile";
 import { densityPictureStates } from "@repo/ui/states/density-picture";
 import { kindMarkStates } from "@repo/ui/states/kind-mark";
 import { menuRowStates } from "@repo/ui/states/menu-row";
+import { rowStates } from "@repo/ui/states/row";
 import { tallyStates, tallyTileStates } from "@repo/ui/states/tally";
 import { paperChipStates } from "@repo/ui/states/paper-chip";
 import {
@@ -131,7 +132,9 @@ import {
   SmallPlate,
 } from "../ui/plate";
 import { ProgressBar } from "@repo/ui/phone/progress";
-import { Group, RadioGroup, RadioPicture, RadioRow, Row } from "../ui/row";
+import { Group } from "@repo/ui/phone/group";
+import { RadioGroup, RadioPicture, RadioRow } from "@repo/ui/phone/radio";
+import { Row } from "@repo/ui/phone/row";
 import { SectionHeader } from "@repo/ui/phone/section-header";
 import { LinkButton } from "@repo/ui/phone/link-button";
 import { UnreadCount, UnreadDot } from "@repo/ui/phone/unread";
@@ -1093,54 +1096,10 @@ export function Lists({ say }: { say: Say }) {
             />
           ))}
         </Group>
-        <Note>Unread is white and bold, read is grey</Note>
+        <Note>Every way a row reads</Note>
         <Group>
-          <Row
-            size="base"
-            emphasis="unread"
-            lead={<Face name="general" shape="thing" symbol="channel" />}
-            title="general"
-            trailing={<Text style={styles.count}>12</Text>}
-            onOpen={() => say("Opened general")}
-          />
-          <Row
-            size="base"
-            emphasis="read"
-            lead={<Face name="house" shape="thing" symbol="channel" />}
-            title="house"
-            onOpen={() => say("Opened house")}
-          />
-        </Group>
-        <Note>A row that opens a place</Note>
-        <Group>
-          {(
-            [
-              ["Directory", "people"],
-              ["Resources", "folder"],
-              ["Settings", "settings"],
-            ] as const
-          ).map(([title, symbol]) => (
-            <Row
-              key={title}
-              size="base"
-              lead={
-                <Face
-                  name={title}
-                  shape="thing"
-                  symbol={symbol}
-                  size="medium"
-                />
-              }
-              title={title}
-              trailing={<Symbol name="open" tint={color.textMuted} />}
-              onOpen={() => say(`Opened ${title}`)}
-            />
-          ))}
-        </Group>
-        <Note>Compact, for a long plain list</Note>
-        <Group>
-          {ROLES.slice(0, 3).map((role) => (
-            <Row key={role} size="compact" title={role} />
+          {Object.entries(rowStates).map(([state, { props }]) => (
+            <Row key={state} track="Gallery row" {...props} />
           ))}
         </Group>
       </Section>

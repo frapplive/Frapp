@@ -13,7 +13,7 @@ import { IconButton } from "@repo/ui/phone/icon-button";
 import { AtInset } from "@repo/ui/phone/edge";
 import { Header } from "../ui/header";
 import { Picker } from "../ui/picker";
-import { Group, GroupNote } from "../ui/row";
+import { Group, GroupNote } from "@repo/ui/phone/group";
 import { Screen } from "../ui/screen";
 import { ErrorCard } from "@repo/ui/phone/error-card";
 import { SkeletonRow } from "@repo/ui/phone/skeleton";

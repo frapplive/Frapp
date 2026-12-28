@@ -34,7 +34,8 @@ import { LockedValue } from "@repo/ui/web/locked";
 import { NumberField } from "@repo/ui/web/number-field";
 import { IconButton } from "@repo/ui/web/icon-button";
 import { Picker } from "../ui/picker";
-import { Group, Row } from "../ui/row";
+import { Group } from "@repo/ui/web/group";
+import { Row, RowValue } from "@repo/ui/web/row";
 import { SectionHeader } from "@repo/ui/web/section-header";
 import { AddLine, Sortable } from "../ui/sortable";
 import { EmptyLine } from "@repo/ui/web/empty-line";
@@ -50,7 +51,6 @@ import {
   OpenName,
   useRefuseOffline,
 } from "./members-parts";
-import { RowValue } from "./notifications-page";
 import { SavedField, SavedNumberRow } from "./saved-field";
 
 /** `item` for the empty field "Add a field" opens. */

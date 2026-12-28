@@ -27,9 +27,11 @@ import {
   OptionSearch,
 } from "../ui/picker";
 import { pressAttributes } from "@repo/ui/web/press-name";
-import { Group, RadioGroup, RadioRow } from "../ui/row";
+import { Group } from "@repo/ui/web/group";
+import { RadioGroup, RadioRow } from "@repo/ui/web/radio";
 import { ErrorCard } from "@repo/ui/web/error-card";
 import { Skeleton, SkeletonRow } from "@repo/ui/web/skeleton";
+import { RowArrow } from "@repo/ui/web/row";
 import { Symbol } from "@repo/ui/web/symbol";
 
 /**
@@ -165,7 +167,7 @@ export function LinkFilingPanel(
             <span className="fr:min-w-0 fr:flex-1 fr:truncate fr:text-right fr:text-text-muted">
               {picker.whoValue}
             </span>
-            <Symbol name="open" size="small" className="fr:text-text-muted" />
+            <RowArrow />
           </button>
         ) : null}
         {note ? (

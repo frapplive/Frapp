@@ -6,7 +6,6 @@ import { useNetwork } from "@/lib/providers/network-provider";
 import { cn } from "../ui/cn";
 import { FOCUS_CLASS } from "@repo/ui/web/focus";
 import { LinkButton } from "@repo/ui/web/link-button";
-import { Symbol } from "@repo/ui/web/symbol";
 import { errorToast } from "../ui/toast";
 
 /**
@@ -36,11 +35,6 @@ export function BackLink({
     </div>
   );
 }
-
-/** A row that opens a page or a list draws this at its trailing edge. */
-export const opens = (
-  <Symbol name="open" size="small" className="fr:text-text-faint" />
-);
 
 /**
  * A reorderable row's name, which opens its thing: the whole name takes the

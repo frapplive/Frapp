@@ -24,17 +24,17 @@ import { useConnection } from "@/lib/connection/use-connection";
 import { settingsPageRoute } from "../shell/places";
 import { ReadNotices } from "../shell/read-notices";
 import { useShellNav } from "../shell/use-shell-nav";
-import { color, space } from "@repo/theme/phone";
+import { space } from "@repo/theme/phone";
 import { AboutMark } from "@repo/ui/phone/word-mark";
 import { LockedValue } from "@repo/ui/phone/locked";
 import { MultiPicker, Picker } from "../ui/picker";
-import { Group, Row } from "../ui/row";
+import { Group } from "@repo/ui/phone/group";
+import { Row } from "@repo/ui/phone/row";
 import { ScrolledTo } from "../ui/scrolled-to";
 import { SectionHeader } from "@repo/ui/phone/section-header";
 import { ErrorCard } from "@repo/ui/phone/error-card";
 import { SkeletonControl } from "@repo/ui/phone/skeleton";
 import { Switch } from "@repo/ui/phone/switch";
-import { Symbol } from "@repo/ui/phone/symbol";
 import { tellAs } from "../ui/toast";
 import { FeaturePageScreen } from "./feature-page-screen";
 import { InterestFormScreen } from "./recruitment-form";
@@ -397,7 +397,6 @@ function Tools() {
   const open = useShellNav();
   const page = useRecruitmentSettings({ tell });
   const pipeline = page.pipeline.data;
-  const opens = <Symbol name="open" size="small" tint={color.textFaint} />;
   const go = (view: SettingsPageView) =>
     open(settingsPageRoute({ id: "recruitment" }, { view }));
   return (
@@ -406,24 +405,21 @@ function Tools() {
         size="base"
         setting="interest-form"
         title={WORDS.form.title}
-        meta={interestFormStatus(page.form.data) ?? undefined}
-        trailing={opens}
+        value={interestFormStatus(page.form.data)}
         onOpen={() => go("interest-form")}
       />
       <Row
         size="base"
         setting="recruitment-stages"
         title={WORDS.stages.title}
-        meta={pipeline ? shownStageCount(pipeline.stages) : undefined}
-        trailing={opens}
+        value={pipeline ? shownStageCount(pipeline.stages) : null}
         onOpen={() => go("stages")}
       />
       <Row
         size="base"
         setting="recruitment-tags"
         title={WORDS.tags.title}
-        meta={pipeline ? WORDS.tagCount(pipeline.tags.length) : undefined}
-        trailing={opens}
+        value={pipeline ? WORDS.tagCount(pipeline.tags.length) : null}
         onOpen={() => go("tags")}
       />
     </Group>

@@ -28,7 +28,8 @@ import { Pane, PaneBody } from "../ui/pane";
 import { PaperField } from "@repo/ui/web/paper-field";
 import { Picker } from "../ui/picker";
 import { pressAttributes } from "@repo/ui/web/press-name";
-import { Group, Row } from "../ui/row";
+import { Group } from "@repo/ui/web/group";
+import { Row } from "@repo/ui/web/row";
 import { Switch } from "@repo/ui/web/switch";
 import { Symbol } from "@repo/ui/web/symbol";
 import {

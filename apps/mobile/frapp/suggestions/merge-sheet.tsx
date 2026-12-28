@@ -8,7 +8,8 @@ import {
   type SuggestionCard,
 } from "@repo/validation";
 import { space } from "@repo/theme/phone";
-import { Group, Row } from "../ui/row";
+import { Group } from "@repo/ui/phone/group";
+import { Row } from "@repo/ui/phone/row";
 import { Sheet, SheetSearch } from "../ui/sheet";
 import { EmptyLine } from "@repo/ui/phone/empty-line";
 import { ErrorCard } from "@repo/ui/phone/error-card";

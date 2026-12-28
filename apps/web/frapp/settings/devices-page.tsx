@@ -18,13 +18,13 @@ import {
 import { CONTROL_WORDS } from "@repo/validation";
 import { Button } from "@repo/ui/web/button";
 import { Dialog } from "../ui/dialog";
-import { Group, Row } from "../ui/row";
+import { Group } from "@repo/ui/web/group";
+import { Row, RowValue } from "@repo/ui/web/row";
 import { SectionHeader } from "@repo/ui/web/section-header";
 import { EmptyLine } from "@repo/ui/web/empty-line";
 import { ErrorCard } from "@repo/ui/web/error-card";
 import { Skeleton, SkeletonHeading, SkeletonRow } from "@repo/ui/web/skeleton";
 import { errorToast, toast } from "../ui/toast";
-import { RowValue } from "./notifications-page";
 import { Symbol } from "@repo/ui/web/symbol";
 
 /** Each kind of device's symbol: a phone, a laptop, a globe (`N-PhoneStates`). */

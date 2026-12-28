@@ -7,7 +7,8 @@ import {
   type ChannelNotificationPick,
 } from "@repo/validation";
 import { PickerList, type PickerOption } from "../ui/picker";
-import { Group, Row } from "../ui/row";
+import { Group } from "@repo/ui/phone/group";
+import { Row } from "@repo/ui/phone/row";
 import { SectionHeader } from "@repo/ui/phone/section-header";
 import { Sheet } from "../ui/sheet";
 import { Symbol } from "@repo/ui/phone/symbol";

@@ -59,7 +59,8 @@ import { SearchField } from "@repo/ui/web/field";
 import { FOCUS_CLASS } from "@repo/ui/web/focus";
 import { IconButton } from "@repo/ui/web/icon-button";
 import { LayerHost, useLayerHost } from "@repo/ui/web/layer";
-import { Group, Row } from "../ui/row";
+import { Group } from "@repo/ui/web/group";
+import { Row, RowArrow } from "@repo/ui/web/row";
 import { SectionHeader } from "@repo/ui/web/section-header";
 import { EmptyLine } from "@repo/ui/web/empty-line";
 import { ErrorCard } from "@repo/ui/web/error-card";
@@ -651,14 +652,10 @@ function SettingRow({
       meta={meta}
       href={onOpen ? undefined : href}
       onOpen={onOpen && href ? () => onOpen(href) : undefined}
-      trailing={OPENS}
+      trailing={<RowArrow />}
     />
   );
 }
-
-const OPENS = (
-  <Symbol name="open" size="small" className="fr:text-text-faint" />
-);
 
 /** The open page, in its new look (every page is built since 3F10, #7452). */
 function OpenPage({
@@ -726,7 +723,7 @@ function SearchResults({
                 onOpen={() =>
                   onOpen(settingsPagePath(page), { kind: "page", id: page.id })
                 }
-                trailing={OPENS}
+                trailing={<RowArrow />}
               />
             ))}
             {matches.map((match) => (

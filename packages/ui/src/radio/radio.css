@@ -1,0 +1,48 @@
+/* GENERATED from radio.look.ts. Don't edit: npm run looks:write -w packages/ui */
+@layer components {
+  .ui-radio-picture {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-radio-picture {
+    flex: 1 1 0%;
+    align-items: center;
+    gap: var(--fr-spacing-2);
+  }
+  .ui-radio-ring {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-radio-ring {
+    width: 100%;
+    padding-block: var(--fr-spacing-0_5);
+    padding-left: var(--fr-spacing-0_5);
+    padding-right: var(--fr-spacing-0_5);
+    border-width: 2px;
+    border-color: var(--fr-color-clear);
+    border-radius: var(--fr-radius-pane);
+  }
+  .ui-radio-ring:where(.ui-radio-ring--picked-ring) {
+    border-color: var(--fr-color-accent-primary);
+  }
+  .ui-radio-name {
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-radio-name {
+    font-size: var(--fr-text-label);
+    line-height: var(--fr-text-label--line-height);
+    letter-spacing: var(--fr-text-label--letter-spacing);
+    font-weight: var(--fr-text-label--font-weight);
+    color: var(--fr-color-text-muted);
+  }
+  .ui-radio-name:where(.ui-radio-name--picked-name) {
+    font-weight: var(--fr-font-weight-semibold);
+    color: var(--fr-color-text);
+  }
+}

@@ -24,7 +24,7 @@ import { Dialog } from "../ui/dialog";
 import { AtInset } from "@repo/ui/phone/edge";
 import { Header } from "../ui/header";
 import type { MenuEntry } from "@repo/ui/phone/menu";
-import { Row } from "../ui/row";
+import { Row } from "@repo/ui/phone/row";
 import { useSays } from "@repo/ui/phone/says";
 import { Screen } from "../ui/screen";
 import { Sheet, SheetList } from "../ui/sheet";

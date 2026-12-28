@@ -24,7 +24,8 @@ import { Chip } from "@repo/ui/web/chip";
 import { DateField } from "../ui/date-field";
 import { Menu, type MenuEntry } from "@repo/ui/web/menu";
 import { Picker } from "../ui/picker";
-import { Group, Row } from "../ui/row";
+import { Group } from "@repo/ui/web/group";
+import { Row } from "@repo/ui/web/row";
 import { SectionHeader } from "@repo/ui/web/section-header";
 import { LinkButton } from "@repo/ui/web/link-button";
 import { EmptyLine } from "@repo/ui/web/empty-line";
@@ -90,7 +91,7 @@ function Filters({ report }: { report: ReportRun }) {
       size="compact"
       title={row.title}
       meta={row.meta}
-      className={row.indented ? "fr:pl-10" : undefined}
+      nested={row.indented}
       trailing={
         row.kind === "retry" ? (
           <Button label={WORDS.retry} size="small" onClick={row.retry} />

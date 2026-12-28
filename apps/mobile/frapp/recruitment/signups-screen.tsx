@@ -21,21 +21,21 @@ import {
 import { useRushPipeline } from "@repo/hooks/use-rush-pipeline";
 import { usePaidWriteHold } from "../chat/chapter-modules";
 import { HOME_PATH, prospectPath } from "../shell/places";
-import { color, size, space } from "@repo/theme/phone";
+import { size, space } from "@repo/theme/phone";
 import { ProspectFace } from "@repo/ui/phone/prospect";
 import { faceInitials } from "@repo/validation";
 import { Button } from "@repo/ui/phone/button";
 import { EmptyPlace } from "@repo/ui/phone/empty-place";
 import { Header } from "../ui/header";
 import { Picker } from "../ui/picker";
-import { Group, Row } from "../ui/row";
+import { Group } from "@repo/ui/phone/group";
+import { Row, RowArrow } from "@repo/ui/phone/row";
 import { Screen } from "../ui/screen";
 import { SectionHeader } from "@repo/ui/phone/section-header";
 import { LinkButton } from "@repo/ui/phone/link-button";
 import { EmptyLine } from "@repo/ui/phone/empty-line";
 import { ErrorCard } from "@repo/ui/phone/error-card";
 import { Skeleton, SkeletonRow } from "@repo/ui/phone/skeleton";
-import { Symbol } from "@repo/ui/phone/symbol";
 import { errorToast } from "../ui/toast";
 import { FormCodeCard, shareCode } from "./form-code";
 import { WarnStrip } from "./warn-strip";
@@ -226,9 +226,7 @@ function TodaySignups({ onOpen }: { onOpen: (candidateId: string) => void }) {
               }
               title={candidate.display_name}
               meta={rushSignupLine(candidate)}
-              trailing={
-                <Symbol name="open" size="small" tint={color.textFaint} />
-              }
+              trailing={<RowArrow />}
               onOpen={() => onOpen(candidate.id)}
             />
           ))}

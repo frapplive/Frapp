@@ -20,7 +20,8 @@ import { Button } from "@repo/ui/phone/button";
 import { Dialog } from "../ui/dialog";
 import { EmptyPlace } from "@repo/ui/phone/empty-place";
 import { type MenuEntry, MoreMenu } from "@repo/ui/phone/menu";
-import { Group, Row } from "../ui/row";
+import { Group } from "@repo/ui/phone/group";
+import { Row } from "@repo/ui/phone/row";
 import { SectionHeader } from "@repo/ui/phone/section-header";
 import { ErrorCard } from "@repo/ui/phone/error-card";
 import {

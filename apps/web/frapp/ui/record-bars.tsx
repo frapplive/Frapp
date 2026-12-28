@@ -1,6 +1,6 @@
 "use client";
 
-import { Group } from "./row";
+import { Group } from "@repo/ui/web/group";
 import {
   Skeleton,
   SkeletonHeading,

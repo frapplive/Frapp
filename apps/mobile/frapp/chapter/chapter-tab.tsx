@@ -14,7 +14,7 @@ import {
 } from "@repo/validation";
 import { Picture } from "@repo/ui/phone/drawing";
 import type { PictureName } from "@repo/theme/pictures";
-import { color, size, space } from "@repo/theme/phone";
+import { size, space } from "@repo/theme/phone";
 import { tenantRowBody } from "@/lib/tenant-kind";
 import { CouncilNotice } from "../council/council-notice";
 import { ChapterMark } from "../shell/chapter-mark";
@@ -31,11 +31,11 @@ import { START_COUNCIL_FLOW_PATH } from "../start/paths";
 import type { BarMain } from "../ui/bar-main";
 import { Button } from "@repo/ui/phone/button";
 import { Header } from "../ui/header";
-import { Group, Row } from "../ui/row";
+import { Group } from "@repo/ui/phone/group";
+import { Row, RowArrow } from "@repo/ui/phone/row";
 import { Screen } from "../ui/screen";
 import { ErrorCard } from "@repo/ui/phone/error-card";
 import { Skeleton, SkeletonTasks } from "@repo/ui/phone/skeleton";
-import { Symbol } from "@repo/ui/phone/symbol";
 import { TaskStack } from "../ui/task-card";
 import { useFirstStepsCard } from "./first-steps";
 import { useNeedsCards } from "./needs-cards";
@@ -170,7 +170,7 @@ export function ChapterTab() {
                     }
                     title={one.chapter.name}
                     meta={tenantRowBody(one) || undefined}
-                    trailing={<Chevron />}
+                    trailing={<RowArrow />}
                     onOpen={() => void chapters.to(one.chapter_id)}
                   />
                 ))}
@@ -205,10 +205,6 @@ export function ChapterTab() {
   );
 }
 
-const Chevron = () => (
-  <Symbol name="open" size="small" tint={color.textFaint} />
-);
-
 function DoorRow({
   picture,
   title,
@@ -223,7 +219,7 @@ function DoorRow({
       size="large"
       lead={<Picture name={picture} style={styles.picture} />}
       title={title}
-      trailing={<Chevron />}
+      trailing={<RowArrow />}
       onOpen={onOpen}
     />
   );

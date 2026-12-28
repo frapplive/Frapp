@@ -24,7 +24,7 @@ import { Picker } from "../ui/picker";
 import { Plate, PLATE_PRESS_CLASS, PlateRow } from "../ui/plate";
 import { Popover } from "@repo/ui/web/popover";
 import { pressAttributes } from "@repo/ui/web/press-name";
-import { Row } from "../ui/row";
+import { Row } from "@repo/ui/web/row";
 import { Switch } from "@repo/ui/web/switch";
 import { Symbol } from "@repo/ui/web/symbol";
 import { toast } from "../ui/toast";

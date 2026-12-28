@@ -2,7 +2,6 @@ import { Pressable, StyleSheet, Text } from "react-native";
 import { MEMBERS_PAGE_WORDS } from "@repo/hooks";
 import { useConnection } from "@/lib/connection/use-connection";
 import { color, space, text } from "@repo/theme/phone";
-import { Symbol } from "@repo/ui/phone/symbol";
 import { errorToast } from "../ui/toast";
 
 /**
@@ -11,9 +10,6 @@ import { errorToast } from "../ui/toast";
  * under a group. A name saves through `SavedField` (`./saved-field`). Web's are
  * `apps/web/frapp/settings/members-parts.tsx`.
  */
-
-/** A row that opens a screen or a list draws this at its trailing edge. */
-export const opens = <Symbol name="open" size="small" tint={color.textFaint} />;
 
 /**
  * A reorderable row's name, which opens its thing (web's `OpenName`): the

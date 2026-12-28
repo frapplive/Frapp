@@ -36,7 +36,7 @@ import { SearchField } from "@repo/ui/web/field";
 import { IconButton } from "@repo/ui/web/icon-button";
 import { Pane, PaneBody } from "../../ui/pane";
 import { FilterButton, PaneHeader } from "../../ui/pane-header";
-import { Group } from "../../ui/row";
+import { Group } from "@repo/ui/web/group";
 import { LinkButton, pageLink } from "@repo/ui/web/link-button";
 import { EmptyLine } from "@repo/ui/web/empty-line";
 import {

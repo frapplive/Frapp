@@ -28,7 +28,8 @@ import { BrandMark } from "@repo/ui/web/brand-mark";
 import { Button } from "@repo/ui/web/button";
 import { Dialog } from "../ui/dialog";
 import { MoreMenu } from "@repo/ui/web/menu";
-import { Group, Row } from "../ui/row";
+import { Group } from "@repo/ui/web/group";
+import { Row, RowValue } from "@repo/ui/web/row";
 import { SectionHeader } from "@repo/ui/web/section-header";
 import { ErrorCard } from "@repo/ui/web/error-card";
 import { Skeleton, SkeletonRow } from "@repo/ui/web/skeleton";
@@ -37,7 +38,6 @@ import { Symbol } from "@repo/ui/web/symbol";
 import { errorToast, toast } from "../ui/toast";
 import { ContactEmails } from "./contact-email";
 import { CouncilEmailSwitch } from "./council-email";
-import { RowValue } from "./notifications-page";
 
 /**
  * Settings › Account in the new Frapp (3F3, #7445; R15Settings): how you
@@ -298,11 +298,8 @@ function SessionRows() {
         <Row
           size="compact"
           setting="delete-account"
-          title={
-            <span className="fr:text-bad">
-              {ACCOUNT_PAGE_WORDS.deleteAccount}
-            </span>
-          }
+          title={ACCOUNT_PAGE_WORDS.deleteAccount}
+          danger
           onOpen={busy ? undefined : leave.askToDelete}
         />
       </Group>

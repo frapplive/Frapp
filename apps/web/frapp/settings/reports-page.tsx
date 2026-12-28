@@ -11,7 +11,8 @@ import {
 } from "@repo/hooks/reports-settings";
 import type { ReportKindKey } from "@repo/validation";
 import { useNetwork } from "@/lib/providers/network-provider";
-import { Group, Row } from "../ui/row";
+import { Group } from "@repo/ui/web/group";
+import { Row, RowArrow } from "@repo/ui/web/row";
 import { SectionHeader } from "@repo/ui/web/section-header";
 import { EmptyLine } from "@repo/ui/web/empty-line";
 import { ErrorCard } from "@repo/ui/web/error-card";
@@ -22,7 +23,6 @@ import { ModuleSwitchSection } from "./feature-page";
 import { ReportView } from "./reports-report";
 import { MODULE_SETTINGS } from "@repo/hooks/module-settings";
 import { settingMark } from "@repo/hooks/settings-search";
-import { Symbol } from "@repo/ui/web/symbol";
 
 /** Reports' own switch, which no feature page draws (#7900). */
 const REPORTS_MODULE = MODULE_SETTINGS.find(
@@ -83,13 +83,7 @@ export function ReportsPage({
                 title={WORDS.kinds[kind]}
                 meta={WORDS.holds[kind]}
                 onOpen={() => setOpen(kind)}
-                trailing={
-                  <Symbol
-                    name="open"
-                    size="small"
-                    className="fr:text-text-faint"
-                  />
-                }
+                trailing={<RowArrow />}
               />
             ))}
           </Group>

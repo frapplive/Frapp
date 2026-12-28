@@ -23,7 +23,7 @@ import { Dialog, DialogCancel } from "../ui/dialog";
 import { Face } from "@repo/ui/web/face";
 import { SearchField } from "@repo/ui/web/field";
 import { NumberField } from "@repo/ui/web/number-field";
-import { Group } from "../ui/row";
+import { Group } from "@repo/ui/web/group";
 import { Choice } from "../ui/segments";
 import { EmptyLine } from "@repo/ui/web/empty-line";
 import { ErrorCard } from "@repo/ui/web/error-card";

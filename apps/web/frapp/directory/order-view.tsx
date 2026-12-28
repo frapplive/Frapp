@@ -41,7 +41,7 @@ import { Dialog } from "../ui/dialog";
 import { Field, TextField } from "@repo/ui/web/field";
 import { FOCUS_CLASS } from "@repo/ui/web/focus";
 import { MoreMenu, type MenuEntry } from "@repo/ui/web/menu";
-import { Group } from "../ui/row";
+import { Group } from "@repo/ui/web/group";
 import { SectionHeader } from "@repo/ui/web/section-header";
 import { AddLine } from "../ui/sortable";
 import { useSortableList } from "../ui/sortable-list";

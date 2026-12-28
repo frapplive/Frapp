@@ -16,7 +16,8 @@ import {
 } from "@repo/hooks/chapter-channels-model";
 import { canCreateChannel } from "@repo/validation";
 import { useNetwork } from "@/lib/providers/network-provider";
-import { Group, Row } from "../ui/row";
+import { Group } from "@repo/ui/web/group";
+import { Row, RowArrow } from "@repo/ui/web/row";
 import { SectionHeader } from "@repo/ui/web/section-header";
 import { AddLine, Sortable } from "../ui/sortable";
 import { ErrorCard } from "@repo/ui/web/error-card";
@@ -111,13 +112,7 @@ export function ChannelsView({
                     }
                     title={channel.name}
                     onOpen={() => onOpenChannel(channel.id)}
-                    trailing={
-                      <Symbol
-                        name="open"
-                        size="small"
-                        className="fr:text-text-faint"
-                      />
-                    }
+                    trailing={<RowArrow />}
                   />
                 ))}
               </Group>

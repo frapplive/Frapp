@@ -21,9 +21,9 @@ import {
 import { usePaidWriteHold } from "../chat/chapter-modules";
 import { newEventOnPath, taskPagePath } from "../tasks/task-paths";
 import { MeetingStack, PressedMeeting } from "../ui/day-ticket";
-import { Group, Row } from "../ui/row";
+import { Group } from "@repo/ui/web/group";
+import { Row, RowArrow } from "@repo/ui/web/row";
 import { SectionHeader } from "@repo/ui/web/section-header";
-import { Symbol } from "@repo/ui/web/symbol";
 import { PressedTask, TaskStack } from "../ui/task-card";
 import { tellNoticeAs } from "../ui/toast";
 import { CutSection } from "./cut-section";
@@ -229,11 +229,7 @@ export function MinutesRows({
                   {count}
                 </span>
               ) : null}
-              <Symbol
-                name="open"
-                size="regular"
-                className="fr:text-text-faint"
-              />
+              <RowArrow />
             </>
           }
         />

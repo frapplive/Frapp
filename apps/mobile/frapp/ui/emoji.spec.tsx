@@ -23,7 +23,7 @@ import { emojiImageUrl } from "@/test/emoji";
 import { Emoji, emojiText } from "@repo/ui/phone/emoji";
 import { Header } from "@/frapp/ui/header";
 import { FrappUi } from "@/frapp/ui/provider";
-import { Row } from "@/frapp/ui/row";
+import { Row } from "@repo/ui/phone/row";
 import { SectionHeader } from "@repo/ui/phone/section-header";
 import { screenText } from "@/test/screen-text";
 import { flatStyle } from "@/test/flat-style";

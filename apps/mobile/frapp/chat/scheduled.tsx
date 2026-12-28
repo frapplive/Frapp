@@ -28,7 +28,8 @@ import { useFailureToast } from "../ui/failure-toast";
 import { Field, TextArea } from "@repo/ui/phone/field";
 import { floatPanel } from "@repo/ui/phone/float";
 import type { MenuEntry } from "@repo/ui/phone/menu";
-import { Group, Row } from "../ui/row";
+import { Group } from "@repo/ui/phone/group";
+import { Row, RowArrow } from "@repo/ui/phone/row";
 import { Sheet } from "../ui/sheet";
 import { Symbol } from "@repo/ui/phone/symbol";
 import { WhenFields, whenStyles } from "../ui/when-menu";
@@ -127,7 +128,7 @@ export function Scheduled({
                 ? `${line.label} · ${SCHEDULE_COPY.notSent(line.failed)}`
                 : line.label}
             </Text>
-            <Symbol name="open" size="small" tint={color.textMuted} />
+            <RowArrow />
           </Pressable>
         ) : null,
       )}

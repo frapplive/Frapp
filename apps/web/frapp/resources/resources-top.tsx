@@ -22,7 +22,7 @@ import { useKeptView } from "@repo/hooks/kept-view";
 import { EMPTY_PLACES } from "@repo/validation";
 import { ClassGrid } from "../ui/class-card";
 import { MeetingStack } from "../ui/day-ticket";
-import { Group } from "../ui/row";
+import { Group } from "@repo/ui/web/group";
 import { LinkButton } from "@repo/ui/web/link-button";
 import { EmptyLine } from "@repo/ui/web/empty-line";
 import { SkeletonClassCards } from "@repo/ui/web/skeleton";

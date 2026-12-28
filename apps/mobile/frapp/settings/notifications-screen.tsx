@@ -48,17 +48,17 @@ import {
 } from "@/lib/use-notification-preferences-sync";
 import { settingsPageRoute } from "../shell/places";
 import { useShellNav } from "../shell/use-shell-nav";
-import { color, space, timing } from "@repo/theme/phone";
+import { space, timing } from "@repo/theme/phone";
 import { TimeField } from "../ui/date-field";
 import { Header } from "../ui/header";
 import { PickerRow } from "../ui/picker-row";
-import { Group, Row, GroupNote } from "../ui/row";
+import { Group, GroupNote } from "@repo/ui/phone/group";
+import { Row, RowArrow } from "@repo/ui/phone/row";
 import { Screen } from "../ui/screen";
 import { SectionHeader } from "@repo/ui/phone/section-header";
 import { EmptyLine } from "@repo/ui/phone/empty-line";
 import { ErrorCard } from "@repo/ui/phone/error-card";
 import { Switch } from "@repo/ui/phone/switch";
-import { Symbol } from "@repo/ui/phone/symbol";
 import { clearFailure, errorToast } from "../ui/toast";
 import { appAlert } from "@/lib/ask";
 
@@ -78,8 +78,6 @@ import { appAlert } from "@/lib/ask";
 /** The names their error toasts go by: a new try takes the last one down. */
 const SAVE_FAILED = "notifications-screen: save failed";
 const LEVEL_FAILED = "notifications-screen: chat level failed";
-
-const opens = <Symbol name="open" size="small" tint={color.textFaint} />;
 
 export function NotificationsScreen() {
   const open = useShellNav();
@@ -242,7 +240,7 @@ export function NotificationsScreen() {
                       ? NOTIFICATION_PAGE_WORDS.chatLevelLoadFailed
                       : undefined
                   }
-                  trailing={opens}
+                  trailing={<RowArrow />}
                   onOpen={
                     level.isError ? () => void level.refetch() : undefined
                   }
@@ -258,7 +256,7 @@ export function NotificationsScreen() {
                     : // Its line is kept while they load, so the rows under it stay.
                       " "
                 }
-                trailing={opens}
+                trailing={<RowArrow />}
                 onOpen={() =>
                   open(
                     settingsPageRoute(
@@ -438,7 +436,7 @@ function QuietWindowRows({
         <Row
           title={NOTIFICATION_PAGE_WORDS.timeZone}
           meta={`${timeZoneCity(zoneInForce)}. This phone is on ${phoneCity} time.`}
-          trailing={opens}
+          trailing={<RowArrow />}
           onOpen={
             editable
               ? () =>

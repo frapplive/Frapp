@@ -10,7 +10,7 @@ import { FOCUS_CLASS } from "@repo/ui/web/focus";
 import { ContextMenu, type MenuEntry, MoreMenu } from "@repo/ui/web/menu";
 import { PAPER_CLASS } from "./paper";
 import { pressAttributes } from "@repo/ui/web/press-name";
-import { movedToRadio } from "./roving";
+import { movedToRadio } from "@repo/ui/web/roving";
 import { type CardTake, TakePress } from "./task-card";
 
 /** Round the one picked, out of a few. */

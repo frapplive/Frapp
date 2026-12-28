@@ -16,10 +16,10 @@ import { color, space, text } from "@repo/theme/phone";
 import { IconButton } from "@repo/ui/phone/icon-button";
 import { Radio } from "@repo/ui/phone/checkbox";
 import { Chip } from "@repo/ui/phone/chip";
-import { Group, Row } from "../ui/row";
+import { Group } from "@repo/ui/phone/group";
+import { Row, RowArrow } from "@repo/ui/phone/row";
 import { SectionHeader } from "@repo/ui/phone/section-header";
 import { Sheet } from "../ui/sheet";
-import { Symbol } from "@repo/ui/phone/symbol";
 import { useCopying } from "../ui/copy";
 import { CopyWordsButton } from "../ui/copy-button";
 import { errorToast, toast } from "../ui/toast";
@@ -206,9 +206,7 @@ export function InviteSheet({
                 title={joinsAs.summary}
                 wrap
                 onOpen={() => setPickingRoles(true)}
-                trailing={
-                  <Symbol name="open" size="small" tint={color.textFaint} />
-                }
+                trailing={<RowArrow />}
               />
             </Group>
           </View>

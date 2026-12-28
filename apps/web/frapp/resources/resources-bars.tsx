@@ -1,7 +1,7 @@
 "use client";
 
 import { RESOURCES_WORDS } from "@repo/hooks/resources-view";
-import { Group } from "../ui/row";
+import { Group } from "@repo/ui/web/group";
 import {
   Skeleton,
   SkeletonControl,

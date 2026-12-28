@@ -19,14 +19,15 @@ import { useConnection } from "@/lib/connection/use-connection";
 import { directoryOrderPath } from "../directory/order-path";
 import { useShellNav } from "../shell/use-shell-nav";
 import { Header } from "../ui/header";
-import { Group, Row, GroupNote } from "../ui/row";
+import { Group, GroupNote } from "@repo/ui/phone/group";
+import { Row, RowArrow } from "@repo/ui/phone/row";
 import { Screen } from "../ui/screen";
 import { EmptyLine } from "@repo/ui/phone/empty-line";
 import { ErrorCard } from "@repo/ui/phone/error-card";
 import { Skeleton, SkeletonRow } from "@repo/ui/phone/skeleton";
 import { Switch } from "@repo/ui/phone/switch";
 import { tellAs } from "../ui/toast";
-import { membersStyles as styles, opens } from "./members-parts";
+import { membersStyles as styles } from "./members-parts";
 
 /**
  * Members and invites › Pledge class on the phone (3F6, #7448; #6529). The
@@ -90,7 +91,7 @@ function ClassList({
         <Row
           size="compact"
           title={PLEDGE_CLASS_SETTINGS_COPY.inTheDirectory(classTerm)}
-          trailing={opens}
+          trailing={<RowArrow />}
           onOpen={() => open(directoryOrderPath())}
         />
       </Group>

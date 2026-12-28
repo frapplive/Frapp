@@ -7,7 +7,7 @@ import {
 } from "@repo/hooks/category-access";
 import type { ChannelAccessQuestion } from "@repo/hooks/channel-access";
 import { space } from "@repo/theme/phone";
-import { Group } from "../ui/row";
+import { Group } from "@repo/ui/phone/group";
 import { Sheet } from "../ui/sheet";
 import { ErrorCard } from "@repo/ui/phone/error-card";
 import {

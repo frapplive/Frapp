@@ -14,7 +14,7 @@ import { getRecorder } from "@repo/observability/identified-posthog";
 import { color, size, space, text } from "@repo/theme/phone";
 import { FrappFace } from "../suggestions/parts";
 import { Face } from "@repo/ui/phone/face";
-import { Row } from "../ui/row";
+import { Row } from "@repo/ui/phone/row";
 import { Symbol, type SymbolName } from "@repo/ui/phone/symbol";
 import { UnreadDot } from "@repo/ui/phone/unread";
 import { notificationPath, screensOf } from "./notification-path";

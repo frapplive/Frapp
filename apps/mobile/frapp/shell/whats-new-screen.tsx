@@ -18,7 +18,7 @@ import { useFreshReleaseLines } from "@/lib/whats-new-fresh";
 import { color, size, space, text } from "@repo/theme/phone";
 import { NothingFound } from "@repo/ui/phone/empty-place";
 import { Header } from "../ui/header";
-import { Group } from "../ui/row";
+import { Group } from "@repo/ui/phone/group";
 import { Screen } from "../ui/screen";
 import { SectionHeader } from "@repo/ui/phone/section-header";
 

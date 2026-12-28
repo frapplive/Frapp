@@ -30,7 +30,7 @@ import { MoreSentinel } from "../ui/more-sentinel";
 import { PaneHeaderFoldContext } from "@repo/ui/web/pane-fold";
 import { Pane, PaneBody, usePaneEdge } from "../ui/pane";
 import { NewButton, PANE_TIGHT_WIDTH, PaneHeader } from "../ui/pane-header";
-import { Group } from "../ui/row";
+import { Group } from "@repo/ui/web/group";
 import { ViewSwitch } from "../ui/segments";
 import { EmptyLine } from "@repo/ui/web/empty-line";
 import { ErrorCard } from "@repo/ui/web/error-card";

@@ -13,7 +13,7 @@ import { cn } from "./cn";
 import { useFailureToast, type ActionFailure } from "./failure-toast";
 import { Pane, PaneBody } from "./pane";
 import { PaneHeader } from "./pane-header";
-import { Group } from "./row";
+import { Group } from "@repo/ui/web/group";
 import { DraftRestored, type useUnsavedGuard } from "./unsaved-guard";
 
 /**

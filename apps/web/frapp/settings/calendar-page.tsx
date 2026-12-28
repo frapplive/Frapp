@@ -2,7 +2,7 @@
 
 import { type FeatureTab, type SettingsPageView } from "@repo/hooks";
 import { EVENT_TYPES_WORDS } from "@repo/hooks/event-types-settings";
-import { Group } from "../ui/row";
+import { Group } from "@repo/ui/web/group";
 import {
   FeaturePage,
   type FeatureTabParts,

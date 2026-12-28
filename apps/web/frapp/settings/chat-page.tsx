@@ -36,16 +36,15 @@ import { AskFirst } from "../chat/moderation-dialogs";
 import { Button } from "@repo/ui/web/button";
 import { EmptyPlace } from "@repo/ui/web/empty-place";
 import { Picker } from "../ui/picker";
-import { Group, Row } from "../ui/row";
+import { Group } from "@repo/ui/web/group";
+import { Row } from "@repo/ui/web/row";
 import { SectionHeader } from "@repo/ui/web/section-header";
 import { LinkButton } from "@repo/ui/web/link-button";
 import { EmptyLine } from "@repo/ui/web/empty-line";
 import { ErrorCard } from "@repo/ui/web/error-card";
 import { Skeleton, SkeletonRow } from "@repo/ui/web/skeleton";
 import { Switch } from "@repo/ui/web/switch";
-import { Symbol } from "@repo/ui/web/symbol";
 import { errorToast } from "../ui/toast";
-import { RowValue } from "./notifications-page";
 import { Face } from "@repo/ui/web/face";
 
 /**
@@ -184,13 +183,10 @@ function BlockedRow({ onOpen }: { onOpen: () => void }) {
       setting="blocked-members"
       title={BLOCKED_MEMBERS_TITLE}
       onOpen={onOpen}
-      trailing={
-        <>
-          {blocked.status === "ready" ? (
-            <RowValue>{blockedMembersValue(blocked.people.length)}</RowValue>
-          ) : null}
-          <Symbol name="open" size="small" className="fr:text-text-faint" />
-        </>
+      value={
+        blocked.status === "ready"
+          ? blockedMembersValue(blocked.people.length)
+          : null
       }
     />
   );

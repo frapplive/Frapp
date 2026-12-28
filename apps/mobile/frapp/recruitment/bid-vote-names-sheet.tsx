@@ -7,7 +7,7 @@ import type {
 import { RUSH_BID_VOTE_WORDS as WORDS } from "@repo/hooks/rush-bid-vote-words";
 import { useRushBidVoteNames } from "@repo/hooks/use-rush-bid-vote";
 import { Face } from "@repo/ui/phone/face";
-import { Row } from "../ui/row";
+import { Row } from "@repo/ui/phone/row";
 import { SectionHeader } from "@repo/ui/phone/section-header";
 import { Sheet } from "../ui/sheet";
 import { EmptyLine } from "@repo/ui/phone/empty-line";

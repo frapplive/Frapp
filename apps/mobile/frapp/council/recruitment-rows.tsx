@@ -15,7 +15,8 @@ import type { KeptChapter } from "@repo/hooks/kept-shell";
 import { ChapterMark } from "../shell/chapter-mark";
 import { color, size, space, text } from "@repo/theme/phone";
 import { Face } from "@repo/ui/phone/face";
-import { Group, Row } from "../ui/row";
+import { Group } from "@repo/ui/phone/group";
+import { Row } from "@repo/ui/phone/row";
 import { Symbol } from "@repo/ui/phone/symbol";
 
 export type ChaptersById = ReadonlyMap<string, CouncilChapterCounts>;

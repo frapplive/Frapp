@@ -1,6 +1,7 @@
 import { useReadOnlyNotice } from "@repo/hooks";
 import { color } from "@repo/theme/phone";
-import { Group, Row } from "../ui/row";
+import { Group } from "@repo/ui/phone/group";
+import { Row } from "@repo/ui/phone/row";
 import { Symbol } from "@repo/ui/phone/symbol";
 
 /**

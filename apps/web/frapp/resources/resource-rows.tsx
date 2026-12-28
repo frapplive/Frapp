@@ -24,7 +24,7 @@ import { Face } from "@repo/ui/web/face";
 import { FOCUS_CLASS } from "@repo/ui/web/focus";
 import { ContextMenu, MoreMenu, type MenuEntry } from "@repo/ui/web/menu";
 import { pressAttributes } from "@repo/ui/web/press-name";
-import { Row } from "../ui/row";
+import { Row, RowArrow } from "@repo/ui/web/row";
 import { Symbol, type SymbolName } from "@repo/ui/web/symbol";
 import { placePath } from "./resource-paths";
 
@@ -78,11 +78,6 @@ export function AudienceMark({
       )}
     />
   );
-}
-
-/** At the edge of a row that steps into a folder. */
-function RowArrow() {
-  return <Symbol name="open" size="small" className="fr:text-text-muted" />;
 }
 
 /** On what is pinned for the chapter. */

@@ -64,7 +64,8 @@ import { EmptyPlace } from "@repo/ui/phone/empty-place";
 import { Header } from "../ui/header";
 import { PickerRow } from "../ui/picker-row";
 import { LockedValue, ViewOnly } from "@repo/ui/phone/locked";
-import { Group, Row, GroupNote } from "../ui/row";
+import { Group, GroupNote } from "@repo/ui/phone/group";
+import { Row, RowArrow } from "@repo/ui/phone/row";
 import { useOpenedAgain } from "../ui/opened-again";
 import { Screen } from "../ui/screen";
 import { ViewWord } from "../ui/view-word";
@@ -106,8 +107,6 @@ export function ChapterChatScreen({
 /** The page's title, which its screens go back to. */
 const CHAT_TITLE = featurePage("chapter-chat").title;
 
-const opens = <Symbol name="open" size="small" tint={color.textFaint} />;
-
 function chatParts(tab: FeatureTab): FeatureTabParts {
   if (tab.id === "chat") {
     return { tools: <ChatTools />, more: <BirthdayPosts /> };
@@ -140,12 +139,11 @@ function ChatTools() {
           size="base"
           setting="channels"
           title={CHAPTER_CHAT_WORDS.channels}
-          meta={
+          value={
             tree.loaded
               ? CHAPTER_CHAT_WORDS.channelCount(tree.channels.length)
-              : undefined
+              : null
           }
-          trailing={opens}
           onOpen={() =>
             open(
               settingsPageRoute({ id: "chapter-chat" }, { view: "channels" }),
@@ -157,12 +155,11 @@ function ChatTools() {
         <Row
           size="base"
           title={CHAPTER_CHAT_WORDS.reports}
-          meta={
+          value={
             reports.data !== undefined
               ? CHAPTER_CHAT_WORDS.openReports(reports.data?.length ?? 0)
-              : undefined
+              : null
           }
-          trailing={opens}
           onOpen={() =>
             open(settingsPageRoute({ id: "chapter-chat" }, { view: "reports" }))
           }
@@ -495,8 +492,7 @@ function AnnouncementsChannel() {
         <Row
           size="base"
           title={ANNOUNCEMENTS_CHANNEL_COPY.label}
-          meta={`#${channel.name}`}
-          trailing={opens}
+          value={`#${channel.name}`}
           onOpen={() => open(channelDetailsPath(channel.id))}
         />
       </Group>
@@ -600,7 +596,7 @@ function ReportAttachments({
         lead={<Symbol name="document" size="small" tint={color.textFaint} />}
         title={file.filename || words.unnamed}
         meta={file.byte_size != null ? formatBytes(file.byte_size) : undefined}
-        trailing={<Symbol name="open" size="small" tint={color.textFaint} />}
+        trailing={<RowArrow />}
         onOpen={() => share(`${report.id}:${index}`, file)}
       />
     ));

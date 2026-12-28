@@ -228,12 +228,12 @@ On web it shows under the pointer and on keyboard focus, and a control can also 
 
 ### Row
 
-`Group` and `Row`: the compact list row, with a lead, a title, at most one meta line of data (a name, a date, a count; never an explanation) and a trailing slot.
+`Group` and `Row` ([`packages/ui/src/group`](../../../packages/ui/src/group), [`packages/ui/src/row`](../../../packages/ui/src/row)): the compact list row, with a lead, a title, at most one meta line of data (a name, a date, a count; never an explanation) and a trailing slot.
 
 - The whole row opens its thing. It keeps at most the one action done most, in the trailing slot.
 - Unread is bold and white, read is grey.
 - The title and the meta line each stay on one line and truncate. A row with `wrap`, such as a settings row, gives each up to two.
-- What a row's thing is set to ("Fall 2026", a count) is at its end, before the arrow: `value` on the phone, a `RowValue` on web's settings. It is never the line under the title. The arrow points down where a press picks it beside the row (`PickerRow`'s `shown` on the phone).
+- What a row's thing is set to ("Fall 2026", a count) is at its end, before the arrow: `value`, and `null` while it has none, when the arrow is there alone. It is never the line under the title. Beside a control of its own it is a `RowValue`. A row that opens a page and has no value says so with a `RowArrow`. The arrow points down where a press picks it beside the row (`PickerRow`'s `shown` on the phone).
 - A row of a form is typed where it stands: `TypeRow`, its name first and what is typed at its end, its error under it. Edit profile is a page of them.
 - A row is never wrapped in a card; a `Group` is the edge around a set of rows.
 - A row with a menu opens it by right click or long press. On the phone, `more` also draws its "..." at the row's end, opening the same menu, so a person can see the menu is there; Resources' files and folders and Frapp Intelligence's All threads carry it (#7900).
@@ -578,7 +578,7 @@ Every pill records its press under one name, never its answer, so nothing that l
 
 ### RadioGroup
 
-`RadioGroup` and `RadioRow`: one of a few, each with a line under it, as rows in one `Group` ("This event" or "All upcoming events") ([#6987](https://github.com/frapplive/Frapp/issues/6987)).
+`RadioGroup` and `RadioRow` ([`packages/ui/src/radio`](../../../packages/ui/src/radio)): one of a few, each with a line under it, as rows in one `Group` ("This event" or "All upcoming events") ([#6987](https://github.com/frapplive/Frapp/issues/6987)).
 A row is a lead, a title and one meta line; the picked one sits on the held grey with a check at its trailing edge, and the whole row takes the press.
 
 - A screen reader hears one named radio group, and each row as a radio, checked or not, with its line; on the phone a press on a row not yet picked gives the selection tick.

@@ -10,11 +10,11 @@ import { settingsPageRoute } from "../shell/places";
 import { useShellNav } from "../shell/use-shell-nav";
 import { color, space, text } from "@repo/theme/phone";
 import { Header } from "../ui/header";
-import { Group, Row, GroupNote } from "../ui/row";
+import { Group, GroupNote } from "@repo/ui/phone/group";
+import { Row } from "@repo/ui/phone/row";
 import { Screen } from "../ui/screen";
 import { ErrorCard } from "@repo/ui/phone/error-card";
 import { Switch } from "@repo/ui/phone/switch";
-import { Symbol } from "@repo/ui/phone/symbol";
 import { tellAs } from "../ui/toast";
 import { FeaturePageScreen } from "./feature-page-screen";
 
@@ -56,8 +56,7 @@ function SectionsRow() {
         size="base"
         setting="minutes-sections"
         title={WORDS.title}
-        meta={sections.count ?? undefined}
-        trailing={<Symbol name="open" size="small" tint={color.textFaint} />}
+        value={sections.count ?? null}
         onOpen={() =>
           open(settingsPageRoute({ id: "meetings" }, { view: "sections" }))
         }

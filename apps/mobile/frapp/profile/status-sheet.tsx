@@ -20,7 +20,8 @@ import {
 } from "../ui/failure-toast";
 import { Field, TextField } from "@repo/ui/phone/field";
 import { Picker } from "../ui/picker";
-import { Group, Row } from "../ui/row";
+import { Group } from "@repo/ui/phone/group";
+import { Row } from "@repo/ui/phone/row";
 import { Sheet } from "../ui/sheet";
 import { useOwnStatus } from "./own-status";
 import { StatusChoices } from "./status-choices";

@@ -27,12 +27,12 @@ import { STUDY_HOURS_WORDS } from "@repo/hooks/study-hours";
 import { usePointWords } from "@repo/hooks/use-point-words";
 import type { GoalMetric } from "@repo/validation";
 import { useNetwork } from "@/lib/providers/network-provider";
-import { Group, Row } from "../ui/row";
+import { Group } from "@repo/ui/web/group";
+import { Row } from "@repo/ui/web/row";
 import { SectionHeader } from "@repo/ui/web/section-header";
 import { ErrorCard } from "@repo/ui/web/error-card";
 import { SkeletonRow } from "@repo/ui/web/skeleton";
 import { Switch } from "@repo/ui/web/switch";
-import { Symbol } from "@repo/ui/web/symbol";
 import { errorToast } from "../ui/toast";
 import {
   FeaturePage,
@@ -49,7 +49,6 @@ import {
   ServiceReviewRow,
   ServiceReviewView,
 } from "./points-tools";
-import { RowValue } from "./notifications-page";
 import { SavedNumberRow } from "./saved-field";
 import { StudyHoursRow, StudyHoursView } from "./study-hours";
 
@@ -371,12 +370,7 @@ function GoalRow({
             body: <GoalView metric={metric} />,
           })
         }
-        trailing={
-          <>
-            {goal.value ? <RowValue>{goal.value}</RowValue> : null}
-            <Symbol name="open" size="small" className="fr:text-text-faint" />
-          </>
-        }
+        value={goal.value}
       />
     </Group>
   );
