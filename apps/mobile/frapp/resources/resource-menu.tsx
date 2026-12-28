@@ -38,7 +38,8 @@ import {
 import { asRoute } from "@/lib/href";
 import type { MenuEntry } from "@repo/ui/phone/menu";
 import type { SymbolName } from "@repo/ui/phone/symbol";
-import { errorToast, toastLine, toast } from "../ui/toast";
+import { toastLine } from "@repo/validation";
+import { errorToast, toast } from "@repo/ui/phone/toast";
 import {
   resourceAccessPath,
   resourceFilePath,

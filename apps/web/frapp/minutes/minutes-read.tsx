@@ -25,7 +25,7 @@ import { Group } from "@repo/ui/web/group";
 import { Row, RowArrow } from "@repo/ui/web/row";
 import { SectionHeader } from "@repo/ui/web/section-header";
 import { PressedTask, TaskStack } from "../ui/task-card";
-import { tellNoticeAs } from "../ui/toast";
+import { tellNoticeAs } from "@repo/ui/web/toast";
 import { CutSection } from "./cut-section";
 import { MinutesColumns } from "./minutes-columns";
 

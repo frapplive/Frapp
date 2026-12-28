@@ -28,7 +28,7 @@ import { CouncilAnswerDialog } from "../council/council-answer-dialog";
 import { CouncilAskDialog } from "../council/council-ask-dialog";
 import { ReadNotices } from "../shell/read-notices";
 import { Button } from "@repo/ui/web/button";
-import { Dialog } from "../ui/dialog";
+import { Dialog } from "@repo/ui/web/dialog";
 import { IconButton } from "@repo/ui/web/icon-button";
 import { ViewOnly } from "@repo/ui/web/locked";
 import {
@@ -44,7 +44,7 @@ import { SectionHeader } from "@repo/ui/web/section-header";
 import { EmptyLine } from "@repo/ui/web/empty-line";
 import { ErrorCard } from "@repo/ui/web/error-card";
 import { Skeleton, SkeletonRow } from "@repo/ui/web/skeleton";
-import { tellAs, tellNoticeAs } from "../ui/toast";
+import { tellAs, tellNoticeAs } from "@repo/ui/web/toast";
 import { CouncilMatches } from "./council-matches";
 
 /**

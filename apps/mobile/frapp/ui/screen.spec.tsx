@@ -22,7 +22,7 @@ import { Text, type ViewStyle } from "react-native";
 import { dropAllKeptDrafts } from "@repo/hooks/kept-drafts";
 import type { ScreenScroll } from "@/lib/screen-scroll";
 import { color, size, space } from "@repo/theme/phone";
-import { BarPlaceContext } from "./bar-host";
+import { BarPlaceContext } from "@repo/ui/phone/bar-host";
 import { Header } from "./header";
 import { Screen, useScrollToView } from "./screen";
 import { flatStyle } from "@/test/flat-style";

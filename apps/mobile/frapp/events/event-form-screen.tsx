@@ -92,7 +92,10 @@ import { FindTimeScreen } from "../chat/find-time-form";
 import { color, opacity, size, space, text } from "@repo/theme/phone";
 import { SHOWS_IN_AUTO, useShowsInOptions } from "@repo/hooks/channel-meeting";
 import { Checkbox } from "@repo/ui/phone/checkbox";
-import { useFailureToast, type ActionFailure } from "../ui/failure-toast";
+import {
+  useFailureToast,
+  type ActionFailure,
+} from "@repo/ui/phone/failure-toast";
 import { Group } from "@repo/ui/phone/group";
 import { Row } from "@repo/ui/phone/row";
 import { SpokenTitle } from "../ui/header";
@@ -102,9 +105,9 @@ import { Screen } from "../ui/screen";
 import { LinkButton } from "@repo/ui/phone/link-button";
 import { ErrorCard } from "@repo/ui/phone/error-card";
 import { Skeleton, SkeletonRow } from "@repo/ui/phone/skeleton";
-import { toast } from "../ui/toast";
+import { toast } from "@repo/ui/phone/toast";
 import { touchReach } from "@repo/ui/phone/touch";
-import { DraftRestored, useUnsavedGuard } from "../ui/unsaved-guard";
+import { DraftRestored, useUnsavedGuard } from "@repo/ui/phone/unsaved-guard";
 import { usePointWords } from "@repo/hooks/use-point-words";
 import { formProblemText } from "@repo/chat-core/points-input";
 

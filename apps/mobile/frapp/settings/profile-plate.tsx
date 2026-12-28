@@ -29,9 +29,9 @@ import { LockedValue } from "@repo/ui/phone/locked";
 import { PickerPill } from "../ui/picker";
 import { Plate, PlateRow } from "../ui/plate";
 import { SectionHeader } from "@repo/ui/phone/section-header";
-import { Sheet } from "../ui/sheet";
+import { Sheet } from "@repo/ui/phone/sheet";
 import { Symbol } from "@repo/ui/phone/symbol";
-import { tellAs } from "../ui/toast";
+import { tellAs } from "@repo/ui/phone/toast";
 import { SavedField, SavedOnPlate } from "./saved-field";
 
 const say = tellAs("profile-plate: line");

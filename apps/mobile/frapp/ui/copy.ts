@@ -9,7 +9,7 @@ import {
 import { captureUiEvent } from "@repo/observability/identified-posthog";
 import { timing } from "@repo/theme/tokens";
 import { MESSAGE_MENU_WORDS } from "@repo/validation";
-import { errorToast, toast } from "./toast";
+import { errorToast, toast } from "@repo/ui/phone/toast";
 
 /**
  * The phone's one way to put something on the clipboard. Every copy is

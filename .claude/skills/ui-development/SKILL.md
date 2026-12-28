@@ -93,17 +93,17 @@ flip, so never import, copy or cite them (the few root pieces still live are lis
 
 | Job                          | Web (`apps/web/frapp/ui/`)                                        | Phone (`apps/mobile/frapp/ui/`)                                  |
 | ---------------------------- | ----------------------------------------------------------------- | ---------------------------------------------------------------- |
-| A page's header and actions  | `pane-header.tsx` `PaneHeader`, `NewButton`, `FilterButton`      | `header.tsx` `Header`, `view-word.tsx` `ViewWord` for its views and filters; the main action and search: `screen.tsx` `Screen`'s `bar`; Back: `Screen` draws it (`way-back.tsx`) |
-| A record or a create form    | `form-pane.tsx` `FormPane` (a side pane), `pane.tsx` `Pane`       | a pushed screen (`screen.tsx` `Screen`); a short form in `sheet.tsx` `Sheet` |
+| A page's header and actions  | `pane-header.tsx` `PaneHeader`, `NewButton`, `FilterButton`      | `header.tsx` `Header`, `view-word.tsx` `ViewWord` for its views and filters; the main action and search: `screen.tsx` `Screen`'s `bar`; Back: `Screen` draws it |
+| A record or a create form    | `form-pane.tsx` `FormPane` (a side pane), `pane.tsx` `Pane`       | a pushed screen (`screen.tsx` `Screen`); a short form in `@repo/ui` `Sheet` |
 | Row and action menu          | `@repo/ui` `Menu`, `MoreMenu`, `ContextMenu`                      | `@repo/ui` `Menu`, `MoreMenu`, `LongPress`                       |
 | A pick from options          | `picker.tsx` `Picker`                                             | `picker.tsx` `Picker`, `PickerList`                              |
 | Date and time                | `date-field.tsx` `DateField`, `time-field.tsx` `TimeField`        | `date-field.tsx` `DateField`, `TimeField`                        |
 | Grouped list                 | `@repo/ui` `Group`, `Row`, `RadioGroup`, `SectionHeader`          | `@repo/ui` `Group`, `Row`, `RadioGroup`, `SectionHeader`         |
 | Loading, error, a plain line | `@repo/ui` `Skeleton`, `ErrorCard`, `EmptyLine`                   | `@repo/ui` `Skeleton`, `ErrorCard`, `EmptyLine`                  |
 | Nothing here yet, nothing found | `@repo/ui` `EmptyPlace`, `NothingFound`                        | `@repo/ui` `EmptyPlace`, `NothingFound`                          |
-| A failed action              | `failure-toast.ts` `useFailureToast`, `toast.tsx` `errorToast`    | `failure-toast.ts` `useFailureToast`, `toast.tsx` `errorToast`   |
-| A question or a destructive confirm | `dialog.tsx` `Dialog`                                      | `dialog.tsx` `Dialog`                                            |
-| Unsaved work                 | `unsaved-guard.tsx` `useUnsavedGuard`                             | `unsaved-guard.tsx` `useUnsavedGuard`; `Sheet`'s `changed`       |
+| A failed action              | `@repo/ui` `useFailureToast`, `errorToast`                        | `@repo/ui` `useFailureToast`, `errorToast`                       |
+| A question or a destructive confirm | `@repo/ui` `Dialog`                                        | `@repo/ui` `Dialog`                                              |
+| Unsaved work                 | `@repo/ui` `useUnsavedGuard`                                      | `@repo/ui` `useUnsavedGuard`; `Sheet`'s `changed`                |
 | A page's views, a short pick | `segments.tsx` `ViewSwitch`, `Choice`, `Tabs`                     | `view-word.tsx` `ViewWord`, `ViewSections`; `segments.tsx` `Choice` |
 | Filtering a list             | `FilterButton` + `active-filter-chips.tsx` `ActiveFilterChips`    | `ViewWord`'s `filter` + `active-filter-chips.tsx` `ActiveFilterChips` |
 
@@ -166,8 +166,8 @@ this PR when small ([`AGENTS.md` § Tech debt protocol](../../../AGENTS.md#tech-
 
 ## Web (`apps/web`)
 
-- The kit is `frapp/ui/`. It wraps Radix itself where a behaviour needs it (`dialog.tsx`), as
-  `@repo/ui`'s menu and popover do; a feature uses those. Two windows still use Radix's dialog directly
+- The kit is `@repo/ui` and `frapp/ui/`. `@repo/ui` wraps Radix where a behaviour needs it (its
+  dialog, menu, popover and toast); a feature uses those. Two windows still use Radix's dialog directly
   (`settings/settings-window.tsx`, `shell/find-dialog.tsx`), which is debt, not precedent. There is
   no ShadCN in the new tree.
 - `cn` (`frapp/ui/cn.ts`) joins classes and never merges them. A caller's `className` is for where a

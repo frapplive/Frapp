@@ -13,7 +13,7 @@ import { EmptyLine } from "@repo/ui/web/empty-line";
 import { ErrorCard } from "@repo/ui/web/error-card";
 import { Skeleton, SkeletonRow } from "@repo/ui/web/skeleton";
 import { Switch } from "@repo/ui/web/switch";
-import { tellAs } from "../ui/toast";
+import { tellAs } from "@repo/ui/web/toast";
 
 /**
  * Settings › Chapter › Frapp Intelligence (3F9, #7451; R15Settings): the

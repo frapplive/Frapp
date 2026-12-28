@@ -15,7 +15,7 @@ import { FaceStack } from "@repo/ui/phone/face-stack";
 import { HeaderMenu } from "../ui/header-menu";
 import type { MenuEntry } from "@repo/ui/phone/menu";
 import { Poster } from "../ui/poster";
-import { useTopName } from "../ui/way-back";
+import { useTopName } from "@repo/ui/phone/way-back";
 import { CoverDrag } from "./cover-drag";
 import { AlbumImage } from "./photo-square";
 

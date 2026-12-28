@@ -23,8 +23,8 @@ import {
 } from "../../routes";
 import { useConfirmDropUploads } from "../../shell/confirm-drop-uploads";
 import { PAGE_PATHS } from "../../shell/pages";
-import { useFailureToast } from "../../ui/failure-toast";
-import { errorToast } from "../../ui/toast";
+import { useFailureToast } from "@repo/ui/web/failure-toast";
+import { errorToast } from "@repo/ui/web/toast";
 import { AwayProvider } from "../away";
 import { Failed } from "../failed";
 import { WordsField } from "../find/asks";

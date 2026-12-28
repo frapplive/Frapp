@@ -10,11 +10,17 @@ import {
 import { CONTROL_WORDS } from "@repo/validation";
 import { Button } from "@repo/ui/web/button";
 import { cn } from "./cn";
-import { useFailureToast, type ActionFailure } from "./failure-toast";
+import {
+  useFailureToast,
+  type ActionFailure,
+} from "@repo/ui/web/failure-toast";
 import { Pane, PaneBody } from "./pane";
 import { PaneHeader } from "./pane-header";
 import { Group } from "@repo/ui/web/group";
-import { DraftRestored, type useUnsavedGuard } from "./unsaved-guard";
+import {
+  DraftRestored,
+  type useUnsavedGuard,
+} from "@repo/ui/web/unsaved-guard";
 
 /**
  * A create form in a pane (frapp-ui.md § Create forms): the header with its

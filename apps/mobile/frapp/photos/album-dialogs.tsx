@@ -13,8 +13,8 @@ import {
   PHOTOS_WRITE_FAILED,
 } from "@repo/validation";
 import { Button } from "@repo/ui/phone/button";
-import { Dialog } from "../ui/dialog";
-import { useFailureToast } from "../ui/failure-toast";
+import { Dialog } from "@repo/ui/phone/dialog";
+import { useFailureToast } from "@repo/ui/phone/failure-toast";
 import { Field, TextField } from "@repo/ui/phone/field";
 
 /** What the title dialog asks: a new album's title, or an album's new one. */

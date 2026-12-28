@@ -2,12 +2,19 @@ import { type ReactNode, useEffect, useMemo, useState } from "react";
 import { AccessibilityInfo } from "react-native";
 import { useChapterAccent } from "@repo/hooks";
 import { webAppOrigin } from "@/lib/onboarding/chapter-wizard/invite-link";
+import { KeyboardAvoidingArea, useKeyboardRoom } from "@/lib/keyboard";
 import { useReduceMotion } from "@/lib/use-reduce-motion";
 import { FacePaint } from "../face-paint";
 import { accent as houseAccent } from "@repo/theme/phone";
 import { type Ui, UiContext } from "@repo/ui/phone/around";
+import { type Keyboard, KeyboardContext } from "@repo/ui/phone/keyboard";
 import { LayerHost } from "@repo/ui/phone/layer";
-import { oneAtATime, OnePressContext } from "./one-press";
+import { oneAtATime, OnePressContext } from "@repo/ui/phone/one-press";
+
+const KEYBOARD: Keyboard = {
+  useRoom: useKeyboardRoom,
+  Area: KeyboardAvoidingArea,
+};
 
 /** The two settings the provider follows itself, each with the event that reports its changes. */
 const SETTINGS = {
@@ -91,11 +98,13 @@ export function FrappUi({
   return (
     <UiContext value={ui}>
       <OnePressContext value={once}>
-        <FacePaint>
-          <LayerHost over={over} plainDim={reduceTransparency}>
-            {children}
-          </LayerHost>
-        </FacePaint>
+        <KeyboardContext value={KEYBOARD}>
+          <FacePaint>
+            <LayerHost over={over} plainDim={reduceTransparency}>
+              {children}
+            </LayerHost>
+          </FacePaint>
+        </KeyboardContext>
       </OnePressContext>
     </UiContext>
   );

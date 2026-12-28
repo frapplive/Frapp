@@ -32,7 +32,7 @@ vi.mock("../../gate/use-leave-account", () => ({
   }),
 }));
 vi.mock("./own-email", () => ({ useOwnEmail: () => "casey@example.com" }));
-vi.mock("../../ui/toast", async (importOriginal) => ({
+vi.mock("@repo/ui/web/toast", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   ...(await import("@repo/hooks/test-toasts")).fakeToasts(state.toast),
 }));

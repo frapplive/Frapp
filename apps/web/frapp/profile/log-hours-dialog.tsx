@@ -21,16 +21,16 @@ import {
 } from "@repo/validation";
 import { ticket } from "@repo/theme/paper";
 import { Button } from "@repo/ui/web/button";
-import { Dialog } from "../ui/dialog";
-import { useFailureToast } from "../ui/failure-toast";
+import { Dialog } from "@repo/ui/web/dialog";
+import { useFailureToast } from "@repo/ui/web/failure-toast";
 import { DateField } from "../ui/date-field";
 import { IconButton } from "@repo/ui/web/icon-button";
 import { PaperField } from "@repo/ui/web/paper-field";
 import { Picker } from "../ui/picker";
 import { Plate, PLATE_PRESS_CLASS, PlatePicks, PlateTile } from "../ui/plate";
 import { Symbol } from "@repo/ui/web/symbol";
-import { toast } from "../ui/toast";
-import { DraftRestored, useUnsavedGuard } from "../ui/unsaved-guard";
+import { toast } from "@repo/ui/web/toast";
+import { DraftRestored, useUnsavedGuard } from "@repo/ui/web/unsaved-guard";
 
 type ProofFile = { file: File; contentType: string };
 
@@ -128,7 +128,9 @@ function LogHoursDialog({
           disabled={sending}
           className="fr:m-0 fr:flex fr:min-w-0 fr:flex-col fr:gap-4 fr:border-0 fr:p-0"
         >
-          {form.restored ? <DraftRestored onDiscard={form.empty} /> : null}
+          {form.restored ? (
+            <DraftRestored onDiscard={form.empty} disabled={sending} />
+          ) : null}
           <Plate
             color={ticket[RECORD_COLORS.service].stub}
             writing

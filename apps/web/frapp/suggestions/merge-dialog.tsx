@@ -8,7 +8,7 @@ import {
   nothingMatchesLine,
   type SuggestionCard,
 } from "@repo/validation";
-import { Dialog, DialogCancel } from "../ui/dialog";
+import { Dialog, DialogCancel } from "@repo/ui/web/dialog";
 import { SearchField } from "@repo/ui/web/field";
 import { Group } from "@repo/ui/web/group";
 import { Row } from "@repo/ui/web/row";

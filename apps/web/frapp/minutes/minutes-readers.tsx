@@ -24,7 +24,7 @@ import { LinkButton } from "@repo/ui/web/link-button";
 import { ErrorCard } from "@repo/ui/web/error-card";
 import { Skeleton, SkeletonLine } from "@repo/ui/web/skeleton";
 import { Symbol } from "@repo/ui/web/symbol";
-import { errorToast } from "../ui/toast";
+import { errorToast } from "@repo/ui/web/toast";
 
 const C = MINUTES_READERS_COPY;
 

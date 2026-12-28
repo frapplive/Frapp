@@ -38,7 +38,7 @@ import { TextField } from "@repo/ui/phone/field";
 import { CardLine, CardLink, CardTitle, CardType } from "../ui/message-card";
 import { ProgressBar } from "@repo/ui/phone/progress";
 import { Symbol } from "@repo/ui/phone/symbol";
-import { errorToast } from "../ui/toast";
+import { errorToast } from "@repo/ui/phone/toast";
 import type { RowKit } from "./row-kit";
 
 /**

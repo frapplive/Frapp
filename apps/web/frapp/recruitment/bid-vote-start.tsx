@@ -26,7 +26,7 @@ import { useNetwork } from "@/lib/providers/network-provider";
 import { useWindowForm } from "../shell/use-window-form";
 import { Button } from "@repo/ui/web/button";
 import { DayAndTime } from "../ui/day-and-time";
-import { Dialog, DialogCancel } from "../ui/dialog";
+import { Dialog, DialogCancel } from "@repo/ui/web/dialog";
 import { Face } from "@repo/ui/web/face";
 import { PickerPill } from "../ui/picker";
 import { Popover } from "@repo/ui/web/popover";
@@ -37,7 +37,7 @@ import { LinkButton } from "@repo/ui/web/link-button";
 import { Choice } from "../ui/segments";
 import { Symbol } from "@repo/ui/web/symbol";
 import { PressedTask } from "../ui/task-card";
-import { tellAs } from "../ui/toast";
+import { tellAs } from "@repo/ui/web/toast";
 
 const tell = tellAs("bid-vote-start: line");
 

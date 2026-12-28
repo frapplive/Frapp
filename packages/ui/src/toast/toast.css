@@ -1,0 +1,50 @@
+/* GENERATED from toast.look.ts. Don't edit: npm run looks:write -w packages/ui */
+@layer components {
+  .ui-toast-box {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-toast-box {
+    flex-direction: row;
+    align-items: center;
+    gap: var(--fr-spacing-4);
+    flex-shrink: 1;
+    max-width: var(--fr-spacing-toast);
+    padding-block: var(--fr-spacing-2_5);
+    padding-left: var(--fr-spacing-4);
+    padding-right: var(--fr-spacing-4);
+    border-radius: var(--fr-radius-group);
+    border-width: 1px;
+    border-color: var(--fr-color-line-strong);
+    background-color: var(--fr-color-float);
+    box-shadow: var(--fr-shadow-lift-on-page);
+  }
+  .ui-toast-box:where(.ui-toast-box--closes-yes) {
+    padding-right: var(--fr-spacing-2);
+  }
+  .ui-toast-symbol {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-toast-symbol {
+    color: var(--fr-color-bad);
+  }
+  .ui-toast-line {
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-toast-line {
+    font-size: var(--fr-text-label);
+    line-height: var(--fr-text-label--line-height);
+    letter-spacing: var(--fr-text-label--letter-spacing);
+    font-weight: var(--fr-text-label--font-weight);
+    flex-shrink: 1;
+    font-weight: var(--fr-font-weight-semibold);
+    color: var(--fr-color-text);
+  }
+}

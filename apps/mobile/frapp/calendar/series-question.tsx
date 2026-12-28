@@ -6,7 +6,7 @@ import {
 } from "@repo/chat-core/event-form";
 import { CONTROL_WORDS, type EventEditScope } from "@repo/validation";
 import { Button } from "@repo/ui/phone/button";
-import { Dialog } from "../ui/dialog";
+import { Dialog } from "@repo/ui/phone/dialog";
 import { RadioGroup, RadioRow } from "@repo/ui/phone/radio";
 
 /**

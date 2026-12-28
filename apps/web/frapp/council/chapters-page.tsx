@@ -49,7 +49,7 @@ import { CHAT_PATH, PAGE_PATHS, PLACE_PATHS, shellPage } from "../shell/pages";
 import { useShellAccess } from "../shell/use-shell-access";
 import { Button } from "@repo/ui/web/button";
 import { CopyEmailsButton } from "../ui/copy-emails-button";
-import { Dialog } from "../ui/dialog";
+import { Dialog } from "@repo/ui/web/dialog";
 import { IconButton } from "@repo/ui/web/icon-button";
 import { MoreMenu, type MenuEntry } from "@repo/ui/web/menu";
 import { Pane, PaneBody } from "../ui/pane";
@@ -68,7 +68,7 @@ import { ViewSwitch } from "../ui/segments";
 import { EmptyLine } from "@repo/ui/web/empty-line";
 import { ErrorCard } from "@repo/ui/web/error-card";
 import { Skeleton, SkeletonRow } from "@repo/ui/web/skeleton";
-import { tellAs } from "../ui/toast";
+import { tellAs } from "@repo/ui/web/toast";
 import { ChapterEmailDialog } from "./chapter-email-dialog";
 import { CouncilOfficers } from "./council-officers";
 

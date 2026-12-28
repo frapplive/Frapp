@@ -18,7 +18,7 @@ import { LinkButton } from "@repo/ui/web/link-button";
 import { ErrorCard } from "@repo/ui/web/error-card";
 import { Skeleton, SkeletonRow } from "@repo/ui/web/skeleton";
 import { Symbol } from "@repo/ui/web/symbol";
-import { errorToast, toast } from "../ui/toast";
+import { errorToast, toast } from "@repo/ui/web/toast";
 import { ConfirmDelete } from "./roles-parts";
 
 const MARK = <Symbol name="email" size="regular" className="fr:text-text" />;

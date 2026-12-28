@@ -15,11 +15,11 @@ import {
 import { color, space, text } from "@repo/theme/phone";
 import { Button } from "@repo/ui/phone/button";
 import { DateField, TimeField } from "../ui/date-field";
-import { Dialog } from "../ui/dialog";
-import { useFailureToast } from "../ui/failure-toast";
+import { Dialog } from "@repo/ui/phone/dialog";
+import { useFailureToast } from "@repo/ui/phone/failure-toast";
 import { TextArea } from "@repo/ui/phone/field";
-import { Sheet } from "../ui/sheet";
-import { toast } from "../ui/toast";
+import { Sheet } from "@repo/ui/phone/sheet";
+import { toast } from "@repo/ui/phone/toast";
 
 /**
  * The task screen's sheets, web's dialogs (`apps/web/frapp/tasks/

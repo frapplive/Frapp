@@ -17,7 +17,7 @@ import { FieldPlus, useMenuOverKeyboard } from "../ui/field-plus";
 import { Menu, type MenuEntry } from "@repo/ui/phone/menu";
 import { DICTATION_COPY } from "@/lib/dictation/dictation-words";
 import { PickerList } from "../ui/picker";
-import { Sheet } from "../ui/sheet";
+import { Sheet } from "@repo/ui/phone/sheet";
 import { Symbol, type SymbolName } from "@repo/ui/phone/symbol";
 
 /** What Ask's field carries with a question (`useAskAttachments`). */

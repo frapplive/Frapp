@@ -33,7 +33,7 @@ const state = vi.hoisted(() => ({
   permissions: ["members:view"],
 }));
 
-vi.mock("../ui/toast", async (importOriginal) => ({
+vi.mock("@repo/ui/web/toast", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   ...(await import("@repo/hooks/test-toasts")).fakeToasts(
     (...args: unknown[]) => state.toast(...args),

@@ -24,7 +24,7 @@ import {
 import { minutesPath } from "../shell/places";
 import { color, radius, size, space, text } from "@repo/theme/phone";
 import { Button } from "@repo/ui/phone/button";
-import { useFailureToast } from "../ui/failure-toast";
+import { useFailureToast } from "@repo/ui/phone/failure-toast";
 import { TextArea } from "@repo/ui/phone/field";
 import { WhoFinder } from "../calendar/who-finder";
 import { Popover, type Box, openBeside } from "@repo/ui/phone/popover";
@@ -34,7 +34,7 @@ import { Row } from "@repo/ui/phone/row";
 import { LinkButton } from "@repo/ui/phone/link-button";
 import { ErrorCard } from "@repo/ui/phone/error-card";
 import { Skeleton, SkeletonRow } from "@repo/ui/phone/skeleton";
-import { errorToast, toast } from "../ui/toast";
+import { errorToast, toast } from "@repo/ui/phone/toast";
 import { StatusRow } from "../minutes/recorder-parts";
 import { pickTranscriptText } from "../minutes/pick-transcript";
 

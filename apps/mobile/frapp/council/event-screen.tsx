@@ -60,7 +60,7 @@ import { ErrorCard } from "@repo/ui/phone/error-card";
 import { Skeleton, SkeletonRow } from "@repo/ui/phone/skeleton";
 import { Switch } from "@repo/ui/phone/switch";
 import { Symbol } from "@repo/ui/phone/symbol";
-import { errorToast, tellAs } from "../ui/toast";
+import { errorToast, tellAs } from "@repo/ui/phone/toast";
 import { CodePicture } from "./code-picture";
 import { CouncilCount, EventHead, Headline } from "./event-rows";
 import { MemberMark } from "./recruitment-rows";

@@ -14,7 +14,7 @@ import { RUSH_FOLLOW_UP_NOTE_MAX } from "@repo/validation";
 import { AddMore } from "../ui/add-more";
 import { Button } from "@repo/ui/web/button";
 import { DateField } from "../ui/date-field";
-import { Dialog, DialogCancel } from "../ui/dialog";
+import { Dialog, DialogCancel } from "@repo/ui/web/dialog";
 import { Field, TextField } from "@repo/ui/web/field";
 import { PressedTask } from "../ui/task-card";
 import { failed, RUSH_SAYS } from "./failed";

@@ -11,7 +11,7 @@ const said = vi.hoisted(() => ({
   view: null as HouseView | null,
 }));
 vi.mock("next/navigation", () => ({ usePathname: () => null }));
-vi.mock("../ui/toast", async (importOriginal) => ({
+vi.mock("@repo/ui/web/toast", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   ...(await import("@repo/hooks/test-toasts")).fakeToasts(said.toast),
 }));

@@ -7,7 +7,7 @@ import {
   type ReportExportFormat,
 } from "../settings/reports-export";
 import type { MenuEntry } from "@repo/ui/web/menu";
-import { errorToast, toast } from "../ui/toast";
+import { errorToast, toast } from "@repo/ui/web/toast";
 
 /**
  * A card's Export menu (#7590), today's file types: a `.csv`, an `.xlsx`,

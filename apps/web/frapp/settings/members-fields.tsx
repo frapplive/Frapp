@@ -28,7 +28,7 @@ import {
 } from "@repo/validation";
 import { useNetwork } from "@/lib/providers/network-provider";
 import { Button } from "@repo/ui/web/button";
-import { Dialog } from "../ui/dialog";
+import { Dialog } from "@repo/ui/web/dialog";
 import { Field, TextField } from "@repo/ui/web/field";
 import { LockedValue } from "@repo/ui/web/locked";
 import { NumberField } from "@repo/ui/web/number-field";
@@ -43,8 +43,8 @@ import { ErrorCard } from "@repo/ui/web/error-card";
 import { Skeleton, SkeletonRow } from "@repo/ui/web/skeleton";
 import { Switch } from "@repo/ui/web/switch";
 import { Symbol } from "@repo/ui/web/symbol";
-import { errorToast } from "../ui/toast";
-import { useUnsavedGuard } from "../ui/unsaved-guard";
+import { errorToast } from "@repo/ui/web/toast";
+import { useUnsavedGuard } from "@repo/ui/web/unsaved-guard";
 import {
   BackLink,
   Footnote,

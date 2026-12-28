@@ -8,11 +8,11 @@ import { MEMBER_ROLES_WORDS, useMemberRoles } from "@repo/hooks/member-roles";
 import { nothingMatchesLine } from "@repo/validation";
 import { Button } from "@repo/ui/web/button";
 import { Checkbox } from "@repo/ui/web/checkbox";
-import { Dialog } from "../ui/dialog";
+import { Dialog } from "@repo/ui/web/dialog";
 import { SearchField } from "@repo/ui/web/field";
 import { AboutMark } from "@repo/ui/web/word-mark";
 import { PICKER_SEARCH_PAST } from "../ui/picker";
-import { tellAs } from "../ui/toast";
+import { tellAs } from "@repo/ui/web/toast";
 
 /** Web's toasts: the title, then why. */
 const SAY = {

@@ -18,7 +18,7 @@ import { LinkButton } from "@repo/ui/web/link-button";
 import { Skeleton, SkeletonRow } from "@repo/ui/web/skeleton";
 import { StatusSymbol } from "@repo/ui/web/word-mark";
 import { Symbol } from "@repo/ui/web/symbol";
-import { errorToast } from "../ui/toast";
+import { errorToast } from "@repo/ui/web/toast";
 import { useChapterModules, usePaidWriteHold } from "./chapter-modules";
 
 /** A prospect open in Recruitment, as the page addresses it. */

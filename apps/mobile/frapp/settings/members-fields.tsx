@@ -31,7 +31,7 @@ import { settingsPageRoute } from "../shell/places";
 import { useShellNav } from "../shell/use-shell-nav";
 import { Button } from "@repo/ui/phone/button";
 import { IconButton } from "@repo/ui/phone/icon-button";
-import { Dialog } from "../ui/dialog";
+import { Dialog } from "@repo/ui/phone/dialog";
 import { AtInset } from "@repo/ui/phone/edge";
 import { Field, TextField } from "@repo/ui/phone/field";
 import { LockedValue } from "@repo/ui/phone/locked";
@@ -48,8 +48,8 @@ import { ErrorCard } from "@repo/ui/phone/error-card";
 import { Skeleton, SkeletonRow } from "@repo/ui/phone/skeleton";
 import { Switch } from "@repo/ui/phone/switch";
 import { Symbol } from "@repo/ui/phone/symbol";
-import { errorToast } from "../ui/toast";
-import { useUnsavedGuard } from "../ui/unsaved-guard";
+import { errorToast } from "@repo/ui/phone/toast";
+import { useUnsavedGuard } from "@repo/ui/phone/unsaved-guard";
 import { color } from "@repo/theme/phone";
 import {
   OpenName,

@@ -12,11 +12,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("@repo/hooks", () => ({ useChapterAccent: () => null }));
 
 import { motion, size, space } from "@repo/theme/phone";
-import { useFade } from "@/frapp/ui/bar-move";
+import { useFade } from "@repo/ui/phone/motion";
 import { Button } from "@repo/ui/phone/button";
-import { Dialog } from "@/frapp/ui/dialog";
+import { Dialog } from "@repo/ui/phone/dialog";
 import { FrappUi } from "@/frapp/ui/provider";
-import { Sheet, SheetSearch } from "@/frapp/ui/sheet";
+import { Sheet, SheetSearch } from "@repo/ui/phone/sheet";
 import { fakeScreen } from "@/test/fake-screen";
 import { flatStyle } from "@/test/flat-style";
 

@@ -10,7 +10,7 @@ import { DOCUMENT_TYPES_WORDS } from "@repo/hooks/document-types-settings";
 import { DriveSettingsView } from "../resources/drive-settings";
 import { Group } from "@repo/ui/web/group";
 import { Row } from "@repo/ui/web/row";
-import { tellAs } from "../ui/toast";
+import { tellAs } from "@repo/ui/web/toast";
 import {
   FeaturePage,
   type FeatureTabParts,

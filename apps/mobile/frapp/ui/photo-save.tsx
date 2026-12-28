@@ -1,7 +1,7 @@
 import { CAMERA_ROLL_NAME, type SavablePhoto } from "@/lib/save-photos";
 import { useSavePhotos } from "@/lib/use-save-photos";
 import type { PhotoAction } from "./photo-pages";
-import { tellAs } from "./toast";
+import { tellAs } from "@repo/ui/phone/toast";
 
 const tell = tellAs("photo-save: line");
 

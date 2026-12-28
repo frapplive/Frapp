@@ -23,7 +23,7 @@ import { AddLine, Sortable } from "../ui/sortable";
 import { ErrorCard } from "@repo/ui/web/error-card";
 import { Skeleton, SkeletonRow } from "@repo/ui/web/skeleton";
 import { Symbol } from "@repo/ui/web/symbol";
-import { tellAs } from "../ui/toast";
+import { tellAs } from "@repo/ui/web/toast";
 import { CategoryDialogs } from "../chat/category-dialogs";
 import { NewChannelDialog } from "../chat/new-channel-dialog";
 

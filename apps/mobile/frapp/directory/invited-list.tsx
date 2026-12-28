@@ -14,10 +14,10 @@ import {
   joinRequestName,
   useJoinRequests,
 } from "@repo/hooks/use-join-requests";
-import { JOIN_REQUEST_WORDS } from "@repo/validation";
+import { JOIN_REQUEST_WORDS, toastLine } from "@repo/validation";
 import { webJoinUrl } from "@/lib/onboarding/chapter-wizard/invite-link";
 import { Button } from "@repo/ui/phone/button";
-import { Dialog } from "../ui/dialog";
+import { Dialog } from "@repo/ui/phone/dialog";
 import { EmptyPlace } from "@repo/ui/phone/empty-place";
 import { type MenuEntry, MoreMenu } from "@repo/ui/phone/menu";
 import { Group } from "@repo/ui/phone/group";
@@ -30,7 +30,7 @@ import {
   SkeletonRow,
 } from "@repo/ui/phone/skeleton";
 import { StatusSymbol } from "@repo/ui/phone/word-mark";
-import { tellAs, toastLine } from "../ui/toast";
+import { tellAs } from "@repo/ui/phone/toast";
 import { copyText } from "../ui/copy";
 
 /**

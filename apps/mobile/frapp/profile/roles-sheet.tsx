@@ -2,7 +2,7 @@ import { OWN_PROFILE_WORDS as WORDS } from "@repo/hooks/own-profile";
 import { color } from "@repo/theme/phone";
 import { Group } from "@repo/ui/phone/group";
 import { Row } from "@repo/ui/phone/row";
-import { Sheet } from "../ui/sheet";
+import { Sheet } from "@repo/ui/phone/sheet";
 import { Symbol } from "@repo/ui/phone/symbol";
 
 /**

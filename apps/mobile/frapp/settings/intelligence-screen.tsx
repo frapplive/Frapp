@@ -26,7 +26,7 @@ import { settingsPageRoute } from "../shell/places";
 import { useShellNav } from "../shell/use-shell-nav";
 import { color, font, space } from "@repo/theme/phone";
 import { Button } from "@repo/ui/phone/button";
-import { Dialog } from "../ui/dialog";
+import { Dialog } from "@repo/ui/phone/dialog";
 import { Header } from "../ui/header";
 import { Group, GroupNote } from "@repo/ui/phone/group";
 import { Row } from "@repo/ui/phone/row";
@@ -36,7 +36,7 @@ import { EmptyLine } from "@repo/ui/phone/empty-line";
 import { ErrorCard } from "@repo/ui/phone/error-card";
 import { Skeleton, SkeletonRow } from "@repo/ui/phone/skeleton";
 import { Switch } from "@repo/ui/phone/switch";
-import { errorToast, toast } from "../ui/toast";
+import { errorToast, toast } from "@repo/ui/phone/toast";
 import { SETTINGS_LIST_TITLES } from "./settings-list";
 
 /**

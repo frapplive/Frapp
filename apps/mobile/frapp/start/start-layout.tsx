@@ -14,11 +14,11 @@ import { frappStackScreenLayout } from "../root/frapp-error";
 import { MoveTiming } from "../shell/move-timer";
 import { color, timing } from "@repo/theme/phone";
 import { AskHost } from "../ui/ask-host";
-import { Bar } from "../ui/bar";
-import { BarHost } from "../ui/bar-host";
+import { Bar } from "@repo/ui/phone/bar";
+import { BarHost } from "@repo/ui/phone/bar-host";
 import { useHoldContent } from "@repo/ui/phone/hold-content";
 import { FrappUi } from "../ui/provider";
-import { Toaster } from "../ui/toast";
+import { Toaster } from "@repo/ui/phone/toast";
 import { AppAhead } from "./app-ahead";
 import { AwayProvider } from "./away";
 

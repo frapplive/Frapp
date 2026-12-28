@@ -5,7 +5,7 @@ import { Group } from "@repo/ui/phone/group";
 import { Row } from "@repo/ui/phone/row";
 import { ErrorCard } from "@repo/ui/phone/error-card";
 import { Switch } from "@repo/ui/phone/switch";
-import { tellAs } from "../ui/toast";
+import { tellAs } from "@repo/ui/phone/toast";
 
 /**
  * Whether the councils of the chapter open now get this officer's email

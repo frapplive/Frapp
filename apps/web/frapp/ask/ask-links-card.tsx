@@ -33,7 +33,7 @@ import { pressAttributes } from "@repo/ui/web/press-name";
 import { Group } from "@repo/ui/web/group";
 import { Row } from "@repo/ui/web/row";
 import { Symbol } from "@repo/ui/web/symbol";
-import { toast } from "../ui/toast";
+import { toast } from "@repo/ui/web/toast";
 import { AskLinkSymbol } from "./ask-link";
 import { LinkFilingPanel } from "./link-filing-panel";
 import { SourceOpened } from "./ask-sources";

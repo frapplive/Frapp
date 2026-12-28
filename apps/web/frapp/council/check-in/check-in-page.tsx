@@ -25,7 +25,7 @@ import { signInPath } from "@/lib/auth/redirect";
 import { useStartSession } from "../../start/use-start-session";
 import { Button, ButtonLink } from "@repo/ui/web/button";
 import { Face } from "@repo/ui/web/face";
-import { useFailureToast } from "../../ui/failure-toast";
+import { useFailureToast } from "@repo/ui/web/failure-toast";
 import { Field, TextField } from "@repo/ui/web/field";
 import { Picker } from "../../ui/picker";
 import { Group } from "@repo/ui/web/group";

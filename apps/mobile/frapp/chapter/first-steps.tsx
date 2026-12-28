@@ -3,7 +3,7 @@ import { SETUP_CHECKLIST_WORDS } from "@repo/validation";
 import { SHELL_PATHS } from "../shell/places";
 import { useInFront } from "@repo/ui/phone/in-front";
 import type { MenuEntry } from "@repo/ui/phone/menu";
-import { tellNoticeAs } from "../ui/toast";
+import { tellNoticeAs } from "@repo/ui/phone/toast";
 import { PressedTask } from "../ui/task-card";
 
 const sayHide = tellNoticeAs("setup-row: line");

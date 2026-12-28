@@ -14,7 +14,7 @@ import { handedFindTimeSchedule } from "@repo/chat-core/find-time-schedule";
 import { ScheduledNewEventScreen } from "@/frapp/chat/find-time-schedule-screen";
 import { NewEventScreen } from "@/frapp/events/event-form-screen";
 import { LastYearEventScreen } from "@/frapp/calendar/last-year";
-import { errorToast } from "@/frapp/ui/toast";
+import { errorToast } from "@repo/ui/phone/toast";
 import {
   EVENT_DAY_PARAM,
   EVENT_DUPLICATE_PARAM,

@@ -19,10 +19,10 @@ import { Chip } from "@repo/ui/phone/chip";
 import { Group } from "@repo/ui/phone/group";
 import { Row, RowArrow } from "@repo/ui/phone/row";
 import { SectionHeader } from "@repo/ui/phone/section-header";
-import { Sheet } from "../ui/sheet";
+import { Sheet } from "@repo/ui/phone/sheet";
 import { useCopying } from "../ui/copy";
 import { CopyWordsButton } from "../ui/copy-button";
-import { errorToast, toast } from "../ui/toast";
+import { errorToast, toast } from "@repo/ui/phone/toast";
 import { ToField } from "@repo/ui/phone/to-field";
 import { RoleTicks } from "./role-ticks";
 

@@ -25,7 +25,7 @@ import {
   tooLongRefusal,
 } from "@repo/validation";
 import { toastLine } from "../root/toast-bridge";
-import { dismissToast } from "../ui/toast";
+import { dismissToast } from "@repo/ui/web/toast";
 
 const errorToasts = vi.hoisted(() => ({
   errorToast: vi.fn<(message: { line: string; retry?: () => void }) => number>(
@@ -33,8 +33,8 @@ const errorToasts = vi.hoisted(() => ({
   ),
   dismissToast: vi.fn(),
 }));
-vi.mock("../ui/toast", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("../ui/toast")>();
+vi.mock("@repo/ui/web/toast", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@repo/ui/web/toast")>();
   return {
     ...actual,
     errorToast: errorToasts.errorToast,

@@ -18,8 +18,8 @@ import {
 } from "./ask-attach";
 import { filesFromClipboard } from "@/lib/chat/clipboard-files";
 import { imageFilesOf, useAskPhotoUpload } from "./ask-photo-upload";
-import { clearFailure, errorToast } from "../ui/toast";
-import { useFailureToast } from "../ui/failure-toast";
+import { clearFailure, errorToast } from "@repo/ui/web/toast";
+import { useFailureToast } from "@repo/ui/web/failure-toast";
 
 /** A pick or paste that held a file Ask can't take. */
 const PHOTO_REFUSED = "ask-field: photo refused";

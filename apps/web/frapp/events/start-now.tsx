@@ -8,8 +8,8 @@ import {
   type EventPage,
 } from "@repo/hooks/event-page";
 import { Button } from "@repo/ui/web/button";
-import { Dialog } from "../ui/dialog";
-import { errorToast } from "../ui/toast";
+import { Dialog } from "@repo/ui/web/dialog";
+import { errorToast } from "@repo/ui/web/toast";
 
 type Ready = Extract<EventPage, { status: "ready" }>;
 

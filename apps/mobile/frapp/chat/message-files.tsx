@@ -24,7 +24,7 @@ import { PhotoImage, type PhotoSource } from "@/lib/photo-image";
 import { color, radius, size, space, text } from "@repo/theme/phone";
 import { CONVERSATION_QUIET_INK } from "../ui/on-wash";
 import { Symbol } from "@repo/ui/phone/symbol";
-import { errorToast } from "../ui/toast";
+import { errorToast } from "@repo/ui/phone/toast";
 
 /**
  * A message's photos and files on the phone (#7570), the twin of web's

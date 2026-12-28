@@ -33,7 +33,7 @@ import { PaneHeader } from "../ui/pane-header";
 import { EmptyLine } from "@repo/ui/web/empty-line";
 import { ErrorCard } from "@repo/ui/web/error-card";
 import { Skeleton } from "@repo/ui/web/skeleton";
-import { errorToast } from "../ui/toast";
+import { errorToast } from "@repo/ui/web/toast";
 import { ConfirmDialog } from "./album-dialogs";
 import { AlbumGrid } from "./album-grid";
 import {

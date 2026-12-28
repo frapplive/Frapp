@@ -17,7 +17,7 @@ import { Screen } from "../ui/screen";
 import { EmptyLine } from "@repo/ui/phone/empty-line";
 import { ErrorCard } from "@repo/ui/phone/error-card";
 import { Skeleton, SkeletonRow } from "@repo/ui/phone/skeleton";
-import { tellAs } from "../ui/toast";
+import { tellAs } from "@repo/ui/phone/toast";
 import { SuggestionFormSheet } from "./suggestion-form-sheet";
 import { SuggestionRow } from "./suggestion-row";
 import { ViewWord } from "../ui/view-word";

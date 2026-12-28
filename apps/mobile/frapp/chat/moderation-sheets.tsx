@@ -21,15 +21,15 @@ import {
   type ModerationToasts,
   type MuteTarget,
 } from "@repo/hooks/moderation-forms";
-import { CONTROL_WORDS } from "@repo/validation";
+import { CONTROL_WORDS, toastLine } from "@repo/validation";
 import { color, space, text } from "@repo/theme/phone";
 import { Button } from "@repo/ui/phone/button";
-import { Dialog } from "../ui/dialog";
-import { useFailureToast } from "../ui/failure-toast";
+import { Dialog } from "@repo/ui/phone/dialog";
+import { useFailureToast } from "@repo/ui/phone/failure-toast";
 import { Field } from "@repo/ui/phone/field";
 import { Choice } from "../ui/segments";
-import { Sheet } from "../ui/sheet";
-import { errorToast, tellAs, toastLine } from "../ui/toast";
+import { Sheet } from "@repo/ui/phone/sheet";
+import { errorToast, tellAs } from "@repo/ui/phone/toast";
 
 const TOASTS: ModerationToasts = {
   say: tellAs("moderation-sheets: line"),

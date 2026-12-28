@@ -22,7 +22,7 @@ import { webAppOrigin } from "@/lib/onboarding/chapter-wizard/invite-link";
 import { copyText } from "../ui/copy";
 import type { MenuEntry } from "@repo/ui/phone/menu";
 import type { SymbolName } from "@repo/ui/phone/symbol";
-import { errorToast, tellAs } from "../ui/toast";
+import { errorToast, tellAs } from "@repo/ui/phone/toast";
 import { albumPath, channelDetailsPath } from "../shell/places";
 import { useShellNav } from "../shell/use-shell-nav";
 import { CategoryAccessSheet } from "./category-access-sheet";

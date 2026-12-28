@@ -11,7 +11,7 @@ import { useGiveRoleMode as useSharedGiveRoleMode } from "@repo/hooks/give-role-
 import { Button } from "@repo/ui/web/button";
 import { Checkbox } from "@repo/ui/web/checkbox";
 import { Picker } from "../ui/picker";
-import { tellAs } from "../ui/toast";
+import { tellAs } from "@repo/ui/web/toast";
 
 export type GiveRoleMode = ReturnType<typeof useGiveRoleMode>;
 

@@ -25,7 +25,7 @@ import { duplicateEventPath } from "../tasks/task-paths";
 import { copyText } from "../ui/copy";
 import type { MenuEntry } from "@repo/ui/web/menu";
 import type { SymbolName } from "@repo/ui/web/symbol";
-import { tellAs } from "../ui/toast";
+import { tellAs } from "@repo/ui/web/toast";
 
 export type { EventMenuEvent } from "@repo/hooks/event-menu-model";
 

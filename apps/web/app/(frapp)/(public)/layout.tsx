@@ -5,7 +5,7 @@ import { FrappRoot } from "@/frapp/root/frapp-root";
 import { MoveTiming } from "@/frapp/shell/content-marker";
 import { HoverWords } from "@repo/ui/web/hover-word";
 import { LayerHost } from "@repo/ui/web/layer";
-import { Toaster } from "@/frapp/ui/toast";
+import { Toaster } from "@repo/ui/web/toast";
 
 /**
  * The new Frapp's pages anyone opens with no account (3G9, #7422):

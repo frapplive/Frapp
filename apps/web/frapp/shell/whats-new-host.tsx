@@ -14,7 +14,7 @@ import { useWhatsNewDecision } from "@/lib/whats-new-decision";
 import { useFreshReleaseLines } from "@/lib/whats-new-fresh";
 import { useHouseOverApp } from "../house/house";
 import { cn } from "../ui/cn";
-import { Dialog } from "../ui/dialog";
+import { Dialog } from "@repo/ui/web/dialog";
 import { FOCUS_CLASS } from "@repo/ui/web/focus";
 import { PAGE_PATHS } from "./pages";
 

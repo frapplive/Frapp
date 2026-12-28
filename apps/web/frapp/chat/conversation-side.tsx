@@ -11,7 +11,7 @@ import type { ChatChannel } from "@/lib/chat/chat-channel";
 import { chatDeepLink } from "@/lib/chat/chat-links";
 import type { useChatChannel } from "@/lib/chat/use-chat-channel";
 import { useGoToConversation } from "../shell/open-channel";
-import { toast } from "../ui/toast";
+import { toast } from "@repo/ui/web/toast";
 import { CreatePane } from "./create-pane";
 import { DetailsPane } from "./details-pane";
 import { ScheduledNewEventPane } from "./find-time-schedule-pane";

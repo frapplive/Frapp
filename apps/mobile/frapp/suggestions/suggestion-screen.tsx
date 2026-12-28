@@ -36,7 +36,7 @@ import { LinkButton } from "@repo/ui/phone/link-button";
 import { EmptyLine } from "@repo/ui/phone/empty-line";
 import { ErrorCard } from "@repo/ui/phone/error-card";
 import { Skeleton, SkeletonRow, SkeletonWords } from "@repo/ui/phone/skeleton";
-import { tellAs } from "../ui/toast";
+import { tellAs } from "@repo/ui/phone/toast";
 import { StateSymbol, UpvoteButton, UpvoterFaces, WhoFace } from "./parts";
 import { SuggestionComposer } from "./suggestion-composer";
 import { SuggestionFormSheet } from "./suggestion-form-sheet";

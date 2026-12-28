@@ -1,6 +1,6 @@
 import { MEETING_TRANSCRIPT_COPY } from "@repo/validation";
 import { pickFailed } from "@/lib/chat/attachment-upload";
-import { errorToast } from "../ui/toast";
+import { errorToast } from "@repo/ui/phone/toast";
 import { pickMeetingTranscript } from "./transcript-file";
 
 /**

@@ -17,14 +17,14 @@ import { resourceAccessPath, settingsPageRoute } from "../shell/places";
 import { useShellNav } from "../shell/use-shell-nav";
 import { space } from "@repo/theme/phone";
 import { Button } from "@repo/ui/phone/button";
-import { Dialog } from "../ui/dialog";
+import { Dialog } from "@repo/ui/phone/dialog";
 import { AtInset } from "@repo/ui/phone/edge";
 import { Header } from "../ui/header";
 import { Group, GroupNote } from "@repo/ui/phone/group";
 import { Row, RowArrow } from "@repo/ui/phone/row";
 import { Screen } from "../ui/screen";
 import { ErrorCard } from "@repo/ui/phone/error-card";
-import { errorToast, tellAs } from "../ui/toast";
+import { errorToast, tellAs } from "@repo/ui/phone/toast";
 import { DocumentTypesScreen } from "./document-types";
 import { FeaturePageScreen, type FeatureTabParts } from "./feature-page-screen";
 

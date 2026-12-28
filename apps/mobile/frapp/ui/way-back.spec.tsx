@@ -15,12 +15,12 @@ import { flatStyle } from "@/test/flat-style";
 import { pressNames } from "@/test/press-names";
 import { drawnText } from "@/test/screen-text";
 import { ConversationFrame } from "../chat/screen-channel";
-import type { BarAsks } from "./bar-asks";
-import { BarHost, BarPlaceContext, OPENED } from "./bar-host";
+import type { BarAsks } from "@repo/ui/phone/bar-asks";
+import { BarHost, BarPlaceContext, OPENED } from "@repo/ui/phone/bar-host";
 import { Header } from "./header";
 import { FrappUi } from "./provider";
 import { Screen } from "./screen";
-import { WayBackPlace } from "./way-back";
+import { WayBackPlace } from "@repo/ui/phone/way-back";
 
 let tree: ReactTestRenderer | undefined;
 const draw = (ui: React.ReactElement) =>

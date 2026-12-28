@@ -100,7 +100,7 @@ import { CONTROL_WORDS, EMPTY_PLACES } from "@repo/validation";
 import { InviteSheet } from "@/frapp/directory/invite-sheet";
 import { InvitedList } from "@/frapp/directory/invited-list";
 import { FrappUi } from "@/frapp/ui/provider";
-import { Sheet } from "@/frapp/ui/sheet";
+import { Sheet } from "@repo/ui/phone/sheet";
 import { screenText } from "@/test/screen-text";
 
 let tree: ReactTestRenderer | undefined;

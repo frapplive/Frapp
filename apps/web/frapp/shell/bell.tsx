@@ -42,7 +42,7 @@ import { Popover } from "@repo/ui/web/popover";
 import { LinkButton } from "@repo/ui/web/link-button";
 import { ErrorCard } from "@repo/ui/web/error-card";
 import { Skeleton, SkeletonRow } from "@repo/ui/web/skeleton";
-import { errorToast } from "../ui/toast";
+import { errorToast } from "@repo/ui/web/toast";
 import { countLabel } from "@repo/validation";
 import { UnreadDot } from "@repo/ui/web/unread";
 import { moveScreenFor } from "./move-screen";

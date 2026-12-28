@@ -24,7 +24,7 @@ const state = vi.hoisted(() => ({
 const toast = vi.hoisted(() => vi.fn());
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
-vi.mock("../ui/toast", async (importOriginal) => ({
+vi.mock("@repo/ui/web/toast", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   ...(await import("@repo/hooks/test-toasts")).fakeToasts(toast),
 }));
@@ -57,7 +57,7 @@ vi.mock("@repo/hooks/use-study-hours", async (importOriginal) => {
 });
 
 import { useMyStudyPage } from "@repo/hooks/study-hours-page";
-import { tellAs } from "../ui/toast";
+import { tellAs } from "@repo/ui/web/toast";
 import { StudyList } from "./study-list";
 
 /** Wednesday, January 20, 2027, 7:57:10 PM. */

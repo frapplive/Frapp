@@ -10,7 +10,7 @@ import { useAiSurfaces } from "@repo/hooks/use-ai-surfaces";
 import { MEETING_TRANSCRIPT_COPY, MEETING_NOTES_COPY } from "@repo/validation";
 import { Button } from "@repo/ui/web/button";
 import { Menu, type MenuEntry } from "@repo/ui/web/menu";
-import { errorToast, toast } from "../ui/toast";
+import { errorToast, toast } from "@repo/ui/web/toast";
 import { openMinutesEditor } from "./minutes-not-yet";
 import { useShellAccess } from "../shell/use-shell-access";
 import { useTranscriptPicker } from "./transcript-upload";

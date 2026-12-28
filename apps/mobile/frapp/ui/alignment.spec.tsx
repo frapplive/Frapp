@@ -30,7 +30,7 @@ import { Group } from "@repo/ui/phone/group";
 import { Row } from "@repo/ui/phone/row";
 import { SectionHeader } from "@repo/ui/phone/section-header";
 import { Choice } from "@/frapp/ui/segments";
-import { Sheet, SHEET_FLUSH } from "@/frapp/ui/sheet";
+import { Sheet, SHEET_FLUSH } from "@repo/ui/phone/sheet";
 import { EmptyLine } from "@repo/ui/phone/empty-line";
 import { ErrorCard } from "@repo/ui/phone/error-card";
 import { SkeletonRow } from "@repo/ui/phone/skeleton";

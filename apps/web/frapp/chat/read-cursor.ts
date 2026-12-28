@@ -14,7 +14,7 @@ import {
   useConversationReadCursor,
 } from "@repo/hooks";
 import type { ChatChannel } from "@/lib/chat/chat-channel";
-import { errorToast } from "../ui/toast";
+import { errorToast } from "@repo/ui/web/toast";
 
 /**
  * The read cursor of the open conversation: `@repo/hooks`'

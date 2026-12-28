@@ -15,7 +15,7 @@ import { SectionHeader } from "@repo/ui/phone/section-header";
 import { LinkButton } from "@repo/ui/phone/link-button";
 import { ErrorCard } from "@repo/ui/phone/error-card";
 import { Skeleton, SkeletonRow } from "@repo/ui/phone/skeleton";
-import { errorToast } from "../ui/toast";
+import { errorToast } from "@repo/ui/phone/toast";
 import { ViewWord } from "../ui/view-word";
 import { NotificationRow, useOpenNotification } from "./notification-row";
 import { NOTIFICATION_SETTINGS_PATH } from "./places";

@@ -36,7 +36,7 @@ import {
   DialogCancel,
   useDialogBusy,
   useDialogChanged,
-} from "../ui/dialog";
+} from "@repo/ui/web/dialog";
 import { EmptyPlace } from "@repo/ui/web/empty-place";
 import { Field, TextArea, TextField } from "@repo/ui/web/field";
 import { Picker } from "../ui/picker";
@@ -49,7 +49,7 @@ import { EmptyLine } from "@repo/ui/web/empty-line";
 import { ErrorCard } from "@repo/ui/web/error-card";
 import { SkeletonRow } from "@repo/ui/web/skeleton";
 import { StatusSymbol } from "@repo/ui/web/word-mark";
-import { tellAs } from "../ui/toast";
+import { tellAs } from "@repo/ui/web/toast";
 
 /**
  * Two tools of Settings › Chapter › Points and hours (3F9, #7451): the

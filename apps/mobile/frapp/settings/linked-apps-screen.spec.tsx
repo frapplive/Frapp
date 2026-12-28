@@ -99,11 +99,10 @@ vi.mock("@/lib/settings/discord-link-connect", () => ({
     };
   },
 }));
-vi.mock("@/frapp/ui/toast", async () => {
-  const actual =
-    await vi.importActual<typeof import("@/frapp/ui/toast")>(
-      "@/frapp/ui/toast",
-    );
+vi.mock("@repo/ui/phone/toast", async () => {
+  const actual = await vi.importActual<typeof import("@repo/ui/phone/toast")>(
+    "@repo/ui/phone/toast",
+  );
   return {
     ...actual,
     toast: state.toast,

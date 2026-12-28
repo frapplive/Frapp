@@ -11,7 +11,7 @@ import { SCHEDULE_COPY } from "@repo/hooks/scheduled-message-times";
 import { COMPOSER_WORDS, CREATE_CARD_WORDS } from "@repo/validation";
 import { composerAnatomy as anatomy } from "@repo/theme/phone";
 import { type Box, openBeside } from "@repo/ui/phone/popover";
-import { Round } from "../ui/bar-middle";
+import { Round } from "@repo/ui/phone/bar-middle";
 import { DictationMic } from "../ui/dictation";
 import { FieldPlus, useMenuOverKeyboard } from "../ui/field-plus";
 import { Menu, type MenuEntry } from "@repo/ui/phone/menu";

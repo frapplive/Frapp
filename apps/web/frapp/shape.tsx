@@ -9,7 +9,7 @@ import {
   type ShapeSetName,
 } from "@repo/theme/tokens";
 import { SHAPE_WORDS } from "@repo/validation";
-import { errorToast } from "./ui/toast";
+import { errorToast } from "@repo/ui/web/toast";
 import { failureLine } from "@repo/hooks/error-copy";
 
 /**

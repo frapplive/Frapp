@@ -9,8 +9,8 @@ import { failureLine } from "@repo/hooks/error-copy";
 import { EVENT_INVITE_WORDS } from "@repo/validation";
 import { color, space, text } from "@repo/theme/phone";
 import { Choice } from "../ui/segments";
-import { Sheet } from "../ui/sheet";
-import { errorToast, toast } from "../ui/toast";
+import { Sheet } from "@repo/ui/phone/sheet";
+import { errorToast, toast } from "@repo/ui/phone/toast";
 
 type InviteAs = "optional" | "required";
 

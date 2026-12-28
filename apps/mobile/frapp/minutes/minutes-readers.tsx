@@ -23,7 +23,7 @@ import { LinkButton } from "@repo/ui/phone/link-button";
 import { ErrorCard } from "@repo/ui/phone/error-card";
 import { Skeleton, SkeletonLine } from "@repo/ui/phone/skeleton";
 import { Symbol } from "@repo/ui/phone/symbol";
-import { errorToast } from "../ui/toast";
+import { errorToast } from "@repo/ui/phone/toast";
 import { touchReach } from "@repo/ui/phone/touch";
 import { resourceAccessPath } from "../shell/places";
 import { AudienceMark } from "../resources/resource-rows";

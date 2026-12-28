@@ -11,7 +11,7 @@ import { ReportForm } from "../chat/report-dialog";
 import { copyText } from "../ui/copy";
 import type { MenuEntry } from "@repo/ui/web/menu";
 import type { SymbolName } from "@repo/ui/web/symbol";
-import { tellAs } from "../ui/toast";
+import { tellAs } from "@repo/ui/web/toast";
 import { MergeDialog } from "./merge-dialog";
 
 /** Each row's symbol, and whether what it opens takes the focus. */

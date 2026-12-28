@@ -25,11 +25,11 @@ import {
 import { CONTROL_WORDS } from "@repo/validation";
 import { toastLine } from "../root/toast-bridge";
 import { Button } from "@repo/ui/web/button";
-import { Dialog, DialogCancel } from "../ui/dialog";
-import { useFailureToast } from "../ui/failure-toast";
+import { Dialog, DialogCancel } from "@repo/ui/web/dialog";
+import { useFailureToast } from "@repo/ui/web/failure-toast";
 import { Field } from "@repo/ui/web/field";
 import { Choice } from "../ui/segments";
-import { errorToast, tellAs } from "../ui/toast";
+import { errorToast, tellAs } from "@repo/ui/web/toast";
 
 const TOASTS: ModerationToasts = {
   say: tellAs("moderation-dialogs: line"),

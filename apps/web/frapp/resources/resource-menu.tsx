@@ -39,7 +39,7 @@ import { acceptAttribute, documentWebHref } from "@repo/validation";
 import { SendInChatPicker } from "../chat/send-in-chat-picker";
 import type { MenuEntry } from "@repo/ui/web/menu";
 import { toastLine } from "../root/toast-bridge";
-import { errorToast, toast } from "../ui/toast";
+import { errorToast, toast } from "@repo/ui/web/toast";
 import { copyPageLink, useDownloadFile } from "./file-jobs";
 import { ResourceDetails } from "./resource-details";
 import {

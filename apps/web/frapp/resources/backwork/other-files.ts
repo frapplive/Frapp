@@ -21,7 +21,7 @@ import {
   type CollectedFiles,
 } from "@/lib/bulk-upload/collect-files";
 import { sha256Hex } from "@/lib/bulk-upload/hash";
-import { errorToast } from "../../ui/toast";
+import { errorToast } from "@repo/ui/web/toast";
 
 /** A file that isn't a PDF, on its way to being a draft. */
 export type OtherFile = {
@@ -110,19 +110,24 @@ export function useOtherFiles({
     try {
       await assertChapter();
       const hash = await sha256Hex(new Uint8Array(await file.arrayBuffer()));
-      const storagePath = await storeFile(file, file.name, inspected.contentType, {
-        assertChapter,
-        requestUpload: (body) => live.current.requestUpload.mutateAsync(body),
-        put: ({ signedUrl, body, signal }) =>
-          putSignedUpload({
-            signedUrl,
-            body,
-            signal,
-            contentType: inspected.contentType,
-            upsert: true,
-            describeRejection: () => W.couldntUpload,
-          }),
-      });
+      const storagePath = await storeFile(
+        file,
+        file.name,
+        inspected.contentType,
+        {
+          assertChapter,
+          requestUpload: (body) => live.current.requestUpload.mutateAsync(body),
+          put: ({ signedUrl, body, signal }) =>
+            putSignedUpload({
+              signedUrl,
+              body,
+              signal,
+              contentType: inspected.contentType,
+              upsert: true,
+              describeRejection: () => W.couldntUpload,
+            }),
+        },
+      );
       await assertChapter();
       await live.current.confirmUpload.mutateAsync({
         storage_path: storagePath,

@@ -27,7 +27,7 @@ import { SkeletonRow } from "@repo/ui/web/skeleton";
 import { Switch } from "@repo/ui/web/switch";
 import { Tabs } from "../ui/segments";
 import { Symbol } from "@repo/ui/web/symbol";
-import { errorToast } from "../ui/toast";
+import { errorToast } from "@repo/ui/web/toast";
 import { PermissionView, WhoCanGroup } from "./who-can";
 
 /**

@@ -26,7 +26,7 @@ import { Plate, PlateRow } from "../ui/plate";
 import { Popover } from "@repo/ui/web/popover";
 import { SectionHeader } from "@repo/ui/web/section-header";
 import { Symbol } from "@repo/ui/web/symbol";
-import { tellAs } from "../ui/toast";
+import { tellAs } from "@repo/ui/web/toast";
 import { SavedField, SavedOnPlate } from "./saved-field";
 
 const say = tellAs("profile-plate: line");

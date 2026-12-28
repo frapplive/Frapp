@@ -5,7 +5,7 @@ import { useChatTaskCard } from "@repo/hooks/use-chat-task-card";
 import { recordMentionToken } from "@repo/validation";
 import { size, space } from "@repo/theme/phone";
 import { PressedTask, TaskFace } from "../ui/task-card";
-import { tellNoticeAs } from "../ui/toast";
+import { tellNoticeAs } from "@repo/ui/phone/toast";
 import { usePaidWriteHold } from "./chapter-modules";
 import type { RowKit } from "./row-kit";
 import { openBodyLink } from "./open-link";

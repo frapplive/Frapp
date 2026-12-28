@@ -12,10 +12,10 @@ import {
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useContentReady } from "@/frapp/ui/content-ready";
 import { writeClipboard } from "@/frapp/ui/copy";
-import { Dialog } from "@/frapp/ui/dialog";
+import { Dialog } from "@repo/ui/web/dialog";
 import { ErrorCard } from "@repo/ui/web/error-card";
 import { Skeleton } from "@repo/ui/web/skeleton";
-import { toast } from "@/frapp/ui/toast";
+import { toast } from "@repo/ui/web/toast";
 import { signOutCurrentSession } from "@/lib/auth/session";
 import { AnalyticsProvider } from "@/lib/providers/analytics-provider";
 import { FrappProvider } from "@/lib/providers/frapp-client-provider";

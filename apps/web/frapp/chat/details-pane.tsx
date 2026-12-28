@@ -61,7 +61,7 @@ import {
 import { SectionHeader } from "@repo/ui/web/section-header";
 import { Switch } from "@repo/ui/web/switch";
 import { Symbol } from "@repo/ui/web/symbol";
-import { errorToast, dismissToast, toast } from "../ui/toast";
+import { errorToast, dismissToast, toast } from "@repo/ui/web/toast";
 import { useBackgroundPick } from "./background-photo-pick";
 import { RolePills } from "./role-pills";
 import { Fact } from "./fact";

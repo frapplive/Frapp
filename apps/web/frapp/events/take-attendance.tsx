@@ -45,7 +45,7 @@ import {
   SkeletonRow,
   SkeletonWords,
 } from "@repo/ui/web/skeleton";
-import { tellAs } from "../ui/toast";
+import { tellAs } from "@repo/ui/web/toast";
 
 const tell = tellAs("take-attendance: line");
 

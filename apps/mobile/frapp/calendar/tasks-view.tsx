@@ -43,7 +43,12 @@ import { LinkButton } from "@repo/ui/phone/link-button";
 import { ScrolledTo } from "../ui/scrolled-to";
 import { ErrorCard } from "@repo/ui/phone/error-card";
 import { PressedTask, TaskFace, TaskStack } from "../ui/task-card";
-import { dismissToast, errorToast, tellNoticeAs, toast } from "../ui/toast";
+import {
+  dismissToast,
+  errorToast,
+  tellNoticeAs,
+  toast,
+} from "@repo/ui/phone/toast";
 
 const TOASTS = { toast, errorToast, dismissToast };
 const TELL_TICKED = tellNoticeAs("tasks-view: tick");

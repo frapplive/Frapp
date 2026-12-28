@@ -6,7 +6,7 @@ import { useNetwork } from "@/lib/providers/network-provider";
 import { cn } from "../ui/cn";
 import { FOCUS_CLASS } from "@repo/ui/web/focus";
 import { LinkButton } from "@repo/ui/web/link-button";
-import { errorToast } from "../ui/toast";
+import { errorToast } from "@repo/ui/web/toast";
 
 /**
  * The pieces Members and invites' views share on web (3F6, #7448): the back

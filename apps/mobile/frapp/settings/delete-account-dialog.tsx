@@ -2,8 +2,8 @@ import { useState } from "react";
 import { useDeleteAccount } from "@repo/hooks";
 import { DELETE_ACCOUNT_WORDS } from "@repo/validation";
 import { Button } from "@repo/ui/phone/button";
-import { Dialog } from "../ui/dialog";
-import { errorToast } from "../ui/toast";
+import { Dialog } from "@repo/ui/phone/dialog";
+import { errorToast } from "@repo/ui/phone/toast";
 
 /**
  * Delete account, asked first (`DELETE_ACCOUNT_WORDS`): Settings › Account,

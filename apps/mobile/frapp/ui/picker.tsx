@@ -19,16 +19,19 @@ import {
   text,
 } from "@repo/theme/phone";
 import type { PhoneControlSize } from "@repo/ui/control-size";
-import { BAR_WORD_LEAST } from "./bar-words";
 import { useOwnInset } from "@repo/ui/phone/edge";
 import { emojiText } from "@repo/ui/phone/emoji";
 import { MenuRowList } from "@repo/ui/phone/menu-row";
 import { useFieldControl } from "@repo/ui/phone/field-control";
-import { PLATE_INK, useOnPlate } from "@repo/ui/phone/stands-on";
+import {
+  BAR_WORD_LEAST,
+  PLATE_INK,
+  useOnPlate,
+} from "@repo/ui/phone/stands-on";
 import { pressTag } from "@repo/ui/phone/press-name";
 import { usePickerList } from "./picker-opens";
 import { Group } from "@repo/ui/phone/group";
-import { SheetSearch } from "./sheet";
+import { SheetSearch } from "@repo/ui/phone/sheet";
 import { EmptyLine } from "@repo/ui/phone/empty-line";
 import { Symbol } from "@repo/ui/phone/symbol";
 import { touchReach } from "@repo/ui/phone/touch";

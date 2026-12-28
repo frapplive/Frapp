@@ -18,6 +18,7 @@ import {
   SUGGESTION_KIND_COPY,
   can,
   meetingDayLabel,
+  toastLine,
 } from "@repo/validation";
 import { paper } from "@repo/theme/paper";
 import { color, space, text } from "@repo/theme/phone";
@@ -38,7 +39,7 @@ import { SectionHeader } from "@repo/ui/phone/section-header";
 import { Choice } from "../ui/segments";
 import { Symbol } from "@repo/ui/phone/symbol";
 import { PressedTask, TaskFace } from "../ui/task-card";
-import { errorToast, toast, toastLine } from "../ui/toast";
+import { errorToast, toast } from "@repo/ui/phone/toast";
 import { ActionItemWhoChip } from "./action-item-who";
 import {
   handSuggestionEvent,

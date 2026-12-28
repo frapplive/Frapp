@@ -14,6 +14,7 @@ import {
   MINUTES_PAGE_COPY,
   MINUTES_TASKS_SHOWN,
   type ActionItemWho,
+  toastLine,
 } from "@repo/validation";
 import { WrittenTask } from "@repo/ui/phone/task-card";
 import { TickBox } from "@repo/ui/phone/box";
@@ -27,7 +28,7 @@ import { EmptyLine } from "@repo/ui/phone/empty-line";
 import { ErrorCard } from "@repo/ui/phone/error-card";
 import { Skeleton, SkeletonRow } from "@repo/ui/phone/skeleton";
 import { PressedTask, TaskFace, TaskStack } from "../ui/task-card";
-import { errorToast, tellNoticeAs, toast, toastLine } from "../ui/toast";
+import { errorToast, tellNoticeAs, toast } from "@repo/ui/phone/toast";
 import { ViewWord } from "../ui/view-word";
 import { CutSection } from "./cut-section";
 

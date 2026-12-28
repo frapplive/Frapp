@@ -18,7 +18,7 @@ import {
 } from "@repo/validation";
 import { downscaleImage } from "@/lib/downscale-image";
 import { type MenuEntry } from "@repo/ui/web/menu";
-import { clearFailure, errorToast, toast } from "../ui/toast";
+import { clearFailure, errorToast, toast } from "@repo/ui/web/toast";
 
 const REFUSED = "photo-change: photo refused";
 

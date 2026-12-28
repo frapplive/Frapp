@@ -16,7 +16,7 @@ import { CHAPTER_PROFILE_WORDS } from "@repo/hooks/settings-chapter-profile";
 import { LOCKED_WORDS } from "@repo/validation";
 import { color, opacity, size, space } from "@repo/theme/phone";
 import { useOwnInset } from "@repo/ui/phone/edge";
-import { useFailureToast } from "../ui/failure-toast";
+import { useFailureToast } from "@repo/ui/phone/failure-toast";
 import { Field, TextField, type TextFieldProps } from "@repo/ui/phone/field";
 import { LockedValue, useLock } from "@repo/ui/phone/locked";
 import { LockMark } from "@repo/ui/phone/word-mark";
@@ -25,7 +25,7 @@ import { PLATE_INK, useOnPlate } from "@repo/ui/phone/stands-on";
 import { PaperField } from "@repo/ui/phone/paper-field";
 import { Row, type RowSize } from "@repo/ui/phone/row";
 import { Symbol } from "@repo/ui/phone/symbol";
-import { errorToast } from "../ui/toast";
+import { errorToast } from "@repo/ui/phone/toast";
 
 const NOT_SAVED = "saved-field: not saved";
 

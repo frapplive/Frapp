@@ -23,7 +23,7 @@ import {
   scaleRows,
 } from "@repo/hooks/directory-scale-fixtures";
 import { directoryRowFacts } from "@repo/hooks/directory-views";
-import { Toaster } from "../ui/toast";
+import { Toaster } from "@repo/ui/web/toast";
 import { DirectoryPage } from "./directory-page";
 
 /**

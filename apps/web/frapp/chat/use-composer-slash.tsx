@@ -24,7 +24,7 @@ import {
 } from "@repo/chat-core/slash-step";
 import type { useComposerState } from "@repo/hooks/use-composer";
 import { SLASH_WORDS } from "@repo/validation";
-import { errorToast } from "../ui/toast";
+import { errorToast } from "@repo/ui/web/toast";
 import type { useMentionList } from "./mention-list";
 import {
   SlashChoiceList,

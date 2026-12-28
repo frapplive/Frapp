@@ -16,7 +16,7 @@ import { useSwipeToLast } from "../chat/swipe-to-last";
 import { UnreadPill } from "../chat/unread-pill";
 import { CouncilNotice } from "../council/council-notice";
 import { space } from "@repo/theme/phone";
-import { useFloatingBarRoom } from "../ui/bar-foot";
+import { useFloatingBarRoom } from "@repo/ui/phone/bar-foot";
 import { Header } from "../ui/header";
 import { useUi } from "@repo/ui/phone/around";
 import { Screen } from "../ui/screen";

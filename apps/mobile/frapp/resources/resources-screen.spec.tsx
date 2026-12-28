@@ -178,7 +178,7 @@ import {
 } from "@repo/hooks/resources-fixtures";
 import { BACKWORK_WORDS } from "@repo/hooks/backwork-view";
 import { ResourcesScreen } from "@/frapp/resources/resources-screen";
-import type { BarSearch } from "@/frapp/ui/bar-middle";
+import type { BarSearch } from "@repo/ui/phone/bar-middle";
 import { FrappUi } from "@/frapp/ui/provider";
 import { Screen } from "@/frapp/ui/screen";
 import { keptList } from "@/test/kept-list";

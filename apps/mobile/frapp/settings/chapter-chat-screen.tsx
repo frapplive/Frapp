@@ -73,7 +73,7 @@ import { SectionHeader } from "@repo/ui/phone/section-header";
 import { EmptyLine } from "@repo/ui/phone/empty-line";
 import { ErrorCard } from "@repo/ui/phone/error-card";
 import { Symbol } from "@repo/ui/phone/symbol";
-import { errorToast, tellAs } from "../ui/toast";
+import { errorToast, tellAs } from "@repo/ui/phone/toast";
 import { FeaturePageScreen, type FeatureTabParts } from "./feature-page-screen";
 import { appAlert } from "@/lib/ask";
 

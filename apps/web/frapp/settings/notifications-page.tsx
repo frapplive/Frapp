@@ -47,7 +47,7 @@ import { ErrorCard } from "@repo/ui/web/error-card";
 import { Skeleton, SkeletonControl, SkeletonRow } from "@repo/ui/web/skeleton";
 import { Switch } from "@repo/ui/web/switch";
 import { TimeField } from "../ui/time-field";
-import { clearFailure, errorToast } from "../ui/toast";
+import { clearFailure, errorToast } from "@repo/ui/web/toast";
 import { canTryAgain, failureLine } from "@repo/hooks/error-copy";
 
 /** The names their error toasts go by: a new try takes the last one down. */

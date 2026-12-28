@@ -23,9 +23,9 @@ import {
 } from "../minutes/recorder-parts";
 import { useShellAccess } from "../shell/use-shell-access";
 import { Button } from "@repo/ui/web/button";
-import { Dialog, DialogCancel } from "../ui/dialog";
+import { Dialog, DialogCancel } from "@repo/ui/web/dialog";
 import { LinkButton } from "@repo/ui/web/link-button";
-import { dismissToast, errorToast, toast } from "../ui/toast";
+import { dismissToast, errorToast, toast } from "@repo/ui/web/toast";
 
 const toasts = { toast, errorToast, dismissToast };
 

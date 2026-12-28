@@ -45,8 +45,8 @@ vi.mock("../../house/house", () => ({
   },
 }));
 // The real toasts, each heard as it is raised.
-vi.mock("../../ui/toast", async (importOriginal) => {
-  const real = await importOriginal<typeof import("../../ui/toast")>();
+vi.mock("@repo/ui/phone/toast", async (importOriginal) => {
+  const real = await importOriginal<typeof import("@repo/ui/phone/toast")>();
   return {
     ...real,
     errorToast: (message: Parameters<typeof real.errorToast>[0]) => {
@@ -73,7 +73,7 @@ import { HOME_PATH } from "../../shell/places";
 import { timing } from "@repo/theme/phone";
 import { MoreMenu } from "@repo/ui/phone/menu";
 import { FrappUi } from "../../ui/provider";
-import { Toaster } from "../../ui/toast";
+import { Toaster } from "@repo/ui/phone/toast";
 import { ChaptersStep } from "./chapters-step";
 
 const member = (id: string, name: string, university: string) => ({

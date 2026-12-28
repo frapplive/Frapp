@@ -23,7 +23,7 @@ vi.mock("react-native", async () => {
   const { reactNativeStub } = await import("@/test/react-native-stub");
   return reactNativeStub;
 });
-vi.mock("../ui/toast", async (importOriginal) => ({
+vi.mock("@repo/ui/phone/toast", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   ...(await import("@repo/hooks/test-toasts")).fakeToasts(state.toast),
 }));
@@ -45,7 +45,7 @@ import {
   TimeOutSheet,
 } from "@/frapp/chat/moderation-sheets";
 import { FrappUi } from "@/frapp/ui/provider";
-import { Sheet } from "@/frapp/ui/sheet";
+import { Sheet } from "@repo/ui/phone/sheet";
 import { screenText } from "@/test/screen-text";
 
 const SAM = { userId: "sam", name: "Sam" };

@@ -38,7 +38,7 @@ import { SectionHeader } from "@repo/ui/phone/section-header";
 import { LinkButton } from "@repo/ui/phone/link-button";
 import { EmptyLine } from "@repo/ui/phone/empty-line";
 import { PressedTask, TaskFace, TaskStack } from "../ui/task-card";
-import { tellNoticeAs } from "../ui/toast";
+import { tellNoticeAs } from "@repo/ui/phone/toast";
 import { WaitingCard } from "./waiting-card";
 
 const sayTicked = tellNoticeAs("calendar: ticked");

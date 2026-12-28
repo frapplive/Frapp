@@ -8,7 +8,7 @@ import type { RecordingStatus } from "@repo/hooks/recorder-row-view";
 import { WEB_MEETING_RECORDER_COPY } from "@repo/validation";
 import { Button } from "@repo/ui/web/button";
 import { cn } from "../ui/cn";
-import { Dialog } from "../ui/dialog";
+import { Dialog } from "@repo/ui/web/dialog";
 import { IconButton } from "@repo/ui/web/icon-button";
 import { Symbol } from "@repo/ui/web/symbol";
 

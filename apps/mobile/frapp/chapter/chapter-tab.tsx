@@ -28,7 +28,7 @@ import {
 import { useNewActionKeys } from "../shell/new-actions";
 import { useShellNav } from "../shell/use-shell-nav";
 import { START_COUNCIL_FLOW_PATH } from "../start/paths";
-import type { BarMain } from "../ui/bar-main";
+import type { BarMain } from "@repo/ui/phone/bar-main";
 import { Button } from "@repo/ui/phone/button";
 import { Header } from "../ui/header";
 import { Group } from "@repo/ui/phone/group";

@@ -59,7 +59,7 @@ import { SectionHeader } from "@repo/ui/phone/section-header";
 import { EmptyLine } from "@repo/ui/phone/empty-line";
 import { ErrorCard } from "@repo/ui/phone/error-card";
 import { Switch } from "@repo/ui/phone/switch";
-import { clearFailure, errorToast } from "../ui/toast";
+import { clearFailure, errorToast } from "@repo/ui/phone/toast";
 import { appAlert } from "@/lib/ask";
 
 /**

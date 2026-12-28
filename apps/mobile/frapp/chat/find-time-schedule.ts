@@ -6,7 +6,7 @@ import { failureLine } from "@repo/hooks/error-copy";
 import { useMakeFindTimeEvent } from "@repo/hooks/use-find-time-schedule";
 import { asRoute } from "@/lib/href";
 import { scheduleEventPath } from "../shell/places";
-import { errorToast } from "../ui/toast";
+import { errorToast } from "@repo/ui/phone/toast";
 import type { ScreenChannel } from "./screen-channel";
 
 /**

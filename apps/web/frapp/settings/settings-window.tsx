@@ -54,7 +54,7 @@ import { CHAT_PATH, shellPageFor } from "../shell/pages";
 import { useOpenedOver, useReturnTo } from "../shell/place-address";
 import { usePrefetchPages } from "../shell/use-prefetch-pages";
 import { cn } from "../ui/cn";
-import { SCRIM_CLASS } from "../ui/dialog";
+import { SCRIM_CLASS } from "@repo/ui/web/dialog";
 import { SearchField } from "@repo/ui/web/field";
 import { FOCUS_CLASS } from "@repo/ui/web/focus";
 import { IconButton } from "@repo/ui/web/icon-button";

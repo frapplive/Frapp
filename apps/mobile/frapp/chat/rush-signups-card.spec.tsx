@@ -34,7 +34,7 @@ vi.mock("./chapter-modules", () => ({
   }),
   usePaidWriteHold: () => ({ hold: data.hold, loading: false }),
 }));
-vi.mock("../ui/toast", () => ({ errorToast: data.errorToast }));
+vi.mock("@repo/ui/phone/toast", () => ({ errorToast: data.errorToast }));
 
 import { STATUS_WORDS } from "@repo/validation";
 import { pressByLabel } from "@/test/press-by-label";

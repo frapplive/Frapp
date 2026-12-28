@@ -46,8 +46,8 @@ import { IconButton } from "@repo/ui/web/icon-button";
 import { Picker } from "../ui/picker";
 import { LinkButton } from "@repo/ui/web/link-button";
 import { Switch } from "@repo/ui/web/switch";
-import { toast } from "../ui/toast";
-import { useUnsavedGuard } from "../ui/unsaved-guard";
+import { toast } from "@repo/ui/web/toast";
+import { useUnsavedGuard } from "@repo/ui/web/unsaved-guard";
 
 /** What each form posts through: `useChatChannel`'s writes, for this conversation. */
 export type CreatePosts = {

@@ -39,7 +39,7 @@ import { SectionHeader } from "@repo/ui/web/section-header";
 import { LinkButton } from "@repo/ui/web/link-button";
 import { EmptyLine } from "@repo/ui/web/empty-line";
 import { PressedTask, TaskFace, TaskStack } from "../ui/task-card";
-import { tellNoticeAs } from "../ui/toast";
+import { tellNoticeAs } from "@repo/ui/web/toast";
 import { useCalendarMoves } from "./calendar-moves";
 import {
   useEventPanel,

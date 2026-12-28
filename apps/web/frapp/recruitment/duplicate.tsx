@@ -11,7 +11,7 @@ import {
 } from "@repo/hooks/rush-duplicate";
 import { replaceAddress } from "@/lib/address/address";
 import { Button } from "@repo/ui/web/button";
-import { Dialog, DialogCancel } from "../ui/dialog";
+import { Dialog, DialogCancel } from "@repo/ui/web/dialog";
 import { ErrorCard } from "@repo/ui/web/error-card";
 import { Skeleton, SkeletonRow } from "@repo/ui/web/skeleton";
 import { PressedTask } from "../ui/task-card";

@@ -3,7 +3,7 @@ import { useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { coverShade, space } from "@repo/theme/phone";
 import { PhotoFade } from "./photo-fade";
-import { BACK_LINE } from "./way-back";
+import { BACK_LINE } from "@repo/ui/phone/way-back";
 
 /** How dark the poster is under the clock and Back, so both stay readable. */
 const TOP_SHADE = 0.45;

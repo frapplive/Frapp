@@ -14,7 +14,7 @@ import {
   text,
 } from "@repo/theme/phone";
 import { useUi } from "@repo/ui/phone/around";
-import { Sheet } from "../ui/sheet";
+import { Sheet } from "@repo/ui/phone/sheet";
 import { Symbol } from "@repo/ui/phone/symbol";
 
 /**

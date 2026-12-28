@@ -33,7 +33,7 @@ import { notificationEntries } from "../chat/notification-entries";
 import type { MenuEntry } from "@repo/ui/web/menu";
 import { copyText } from "../ui/copy";
 import type { SymbolName } from "@repo/ui/web/symbol";
-import { errorToast, tellAs } from "../ui/toast";
+import { errorToast, tellAs } from "@repo/ui/web/toast";
 import { chatAddress, useOpenChannelDesk } from "./open-channel";
 import { albumAddress } from "./pages";
 

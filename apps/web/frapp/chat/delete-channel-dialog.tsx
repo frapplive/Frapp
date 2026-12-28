@@ -12,9 +12,9 @@ import {
 } from "@repo/hooks";
 import { CHANNEL_SETTINGS_COPY, CONTROL_WORDS } from "@repo/validation";
 import { Button } from "@repo/ui/web/button";
-import { Dialog } from "../ui/dialog";
+import { Dialog } from "@repo/ui/web/dialog";
 import { Field, TextField } from "@repo/ui/web/field";
-import { errorToast } from "../ui/toast";
+import { errorToast } from "@repo/ui/web/toast";
 
 /**
  * Deleting a channel asks for its name, typed exactly (Paul, #3838:

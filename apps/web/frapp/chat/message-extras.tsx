@@ -12,9 +12,7 @@ import {
   messageFlagView,
   type MessageFlagView,
 } from "@repo/chat-core/flags";
-import type {
-  MessageActions,
-} from "@repo/chat-core/message-actions";
+import type { MessageActions } from "@repo/chat-core/message-actions";
 import {
   canMentionSender,
   GIF_FAVORITE_FAILED,
@@ -34,13 +32,9 @@ import type {
 } from "@repo/hooks/moderation-forms";
 import { can, type ChatMessageFlag } from "@repo/validation";
 import { toastLine } from "../root/toast-bridge";
-import { errorToast } from "../ui/toast";
+import { errorToast } from "@repo/ui/web/toast";
 import type { MessageMenuInput } from "./message-menu";
-import {
-  BlockDialog,
-  MuteDialog,
-  TimeOutDialog,
-} from "./moderation-dialogs";
+import { BlockDialog, MuteDialog, TimeOutDialog } from "./moderation-dialogs";
 
 /** The rows `useMessageExtras` adds to a message's menu. */
 export type MessageExtras = Pick<

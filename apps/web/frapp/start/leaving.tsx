@@ -3,7 +3,7 @@
 import { START_WORDS, TERMS_PROMPT_COPY } from "@repo/validation";
 import { useLeaveAccount } from "../gate/use-leave-account";
 import type { MenuEntry } from "@repo/ui/web/menu";
-import { errorToast } from "../ui/toast";
+import { errorToast } from "@repo/ui/web/toast";
 
 /**
  * Out of this account, from the corner of a page before the app, the web's

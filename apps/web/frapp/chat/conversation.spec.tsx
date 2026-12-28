@@ -757,7 +757,7 @@ vi.mock("./read-cursor", () => ({
   useOpenMark: () => page.mark,
   useReceipt: () => null,
 }));
-vi.mock("../ui/toast", async (importOriginal) => ({
+vi.mock("@repo/ui/web/toast", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   ...(await import("@repo/hooks/test-toasts")).fakeToasts((said: unknown) =>
     page.toast(said),

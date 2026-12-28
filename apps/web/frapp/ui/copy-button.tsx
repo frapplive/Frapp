@@ -6,7 +6,7 @@ import { Button, type ButtonProps } from "@repo/ui/web/button";
 import { useCopying } from "./copy";
 import { IconButton } from "@repo/ui/web/icon-button";
 import type { SymbolName } from "@repo/ui/web/symbol";
-import { errorToast } from "./toast";
+import { errorToast } from "@repo/ui/web/toast";
 
 /**
  * Copies one value beside where it shows (a member's email or phone

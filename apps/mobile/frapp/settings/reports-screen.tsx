@@ -23,7 +23,7 @@ import { EmptyLine } from "@repo/ui/phone/empty-line";
 import { ErrorCard } from "@repo/ui/phone/error-card";
 import { SkeletonRow } from "@repo/ui/phone/skeleton";
 import { Switch } from "@repo/ui/phone/switch";
-import { tellAs } from "../ui/toast";
+import { tellAs } from "@repo/ui/phone/toast";
 import { ModuleSwitchGroup } from "./feature-page-screen";
 import { ReportScreen } from "./reports-report";
 import { SETTINGS_LIST_TITLES } from "./settings-list";

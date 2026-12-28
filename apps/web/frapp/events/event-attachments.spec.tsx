@@ -84,7 +84,7 @@ vi.mock("../chat/send-in-chat-picker", () => ({
 vi.mock("../chat/chapter-modules", () => ({
   usePaidWriteHold: () => ({ hold: null, loading: false }),
 }));
-vi.mock("../ui/toast", async () => ({
+vi.mock("@repo/ui/web/toast", async () => ({
   ...(await import("@repo/hooks/test-toasts")).fakeToasts(state.toast),
 }));
 

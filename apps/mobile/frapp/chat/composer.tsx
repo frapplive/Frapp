@@ -24,8 +24,8 @@ import {
   type MentionRolePick,
   COMPOSER_CARD_WORDS,
 } from "@repo/validation";
-import { useSettle } from "../ui/one-press";
-import { dismissToast, errorToast } from "../ui/toast";
+import { useSettle } from "@repo/ui/phone/one-press";
+import { dismissToast, errorToast } from "@repo/ui/phone/toast";
 import type { Box } from "@repo/ui/phone/popover";
 import { WhenMenu, type WhenStep } from "../ui/when-menu";
 import { SEND_LATER_TIMES } from "./when-times";

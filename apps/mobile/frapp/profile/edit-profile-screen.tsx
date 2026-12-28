@@ -34,8 +34,8 @@ import { Group } from "@repo/ui/phone/group";
 import { Screen } from "../ui/screen";
 import { Skeleton, SkeletonRow, SkeletonTicket } from "@repo/ui/phone/skeleton";
 import { Symbol } from "@repo/ui/phone/symbol";
-import { clearFailure, errorToast, toast } from "../ui/toast";
-import { DraftRestored, useUnsavedGuard } from "../ui/unsaved-guard";
+import { clearFailure, errorToast, toast } from "@repo/ui/phone/toast";
+import { DraftRestored, useUnsavedGuard } from "@repo/ui/phone/unsaved-guard";
 import { usePhotoChange } from "./photo-change";
 
 /** The name its error toast goes by: a new save takes the last one down. */

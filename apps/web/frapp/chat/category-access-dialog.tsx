@@ -7,11 +7,11 @@ import {
 import type { ChapterCategoryRow } from "@repo/hooks";
 import type { ChannelAccessQuestion } from "@repo/hooks/channel-access";
 import { Button } from "@repo/ui/web/button";
-import { Dialog } from "../ui/dialog";
+import { Dialog } from "@repo/ui/web/dialog";
 import { Group } from "@repo/ui/web/group";
 import { ErrorCard } from "@repo/ui/web/error-card";
 import { Skeleton, SkeletonControl, SkeletonLine } from "@repo/ui/web/skeleton";
-import { tellNoticeAs } from "../ui/toast";
+import { tellNoticeAs } from "@repo/ui/web/toast";
 import { RolePills } from "./role-pills";
 import { Fact } from "./fact";
 

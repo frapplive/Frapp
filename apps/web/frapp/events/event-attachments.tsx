@@ -34,7 +34,7 @@ import {
 import { FileDetails } from "../resources/resource-details";
 import { Button } from "@repo/ui/web/button";
 import { cn } from "../ui/cn";
-import { Dialog, DialogCancel } from "../ui/dialog";
+import { Dialog, DialogCancel } from "@repo/ui/web/dialog";
 import { FactSymbol } from "@repo/ui/web/word-mark";
 import { Field, TextField } from "@repo/ui/web/field";
 import { FOCUS_CLASS } from "@repo/ui/web/focus";
@@ -47,7 +47,7 @@ import { SectionHeader } from "@repo/ui/web/section-header";
 import { LinkButton } from "@repo/ui/web/link-button";
 import { Spinner } from "@repo/ui/web/spinner";
 import { Symbol, type SymbolName } from "@repo/ui/web/symbol";
-import { errorToast, toast } from "../ui/toast";
+import { errorToast, toast } from "@repo/ui/web/toast";
 import { AttachPanel } from "./attach-panel";
 import { AttachmentLead } from "./attachment-lead";
 import { useSendEventFile, type EventFile } from "./send-event-file";

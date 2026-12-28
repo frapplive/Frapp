@@ -23,7 +23,7 @@ import type { MenuEntry } from "@repo/ui/web/menu";
 import { Pane, PaneBody } from "../ui/pane";
 import { Skeleton, SkeletonLine, SkeletonRow } from "@repo/ui/web/skeleton";
 import { PressedTask } from "../ui/task-card";
-import { errorToast, toast } from "../ui/toast";
+import { errorToast, toast } from "@repo/ui/web/toast";
 
 /**
  * A card of This time last year (#7811) on the Tasks page: last

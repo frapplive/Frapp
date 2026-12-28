@@ -32,7 +32,7 @@ import { resourceUploadPath } from "../shell/places";
 import { ReadOnlyRow } from "../shell/read-only-row";
 import { useShellAccess } from "../shell/use-shell-access";
 import { ActiveFilterChips } from "../ui/active-filter-chips";
-import type { BarSearch } from "../ui/bar-middle";
+import type { BarSearch } from "@repo/ui/phone/bar-middle";
 import { Header } from "../ui/header";
 import type { MenuEntry } from "@repo/ui/phone/menu";
 import { Screen } from "../ui/screen";

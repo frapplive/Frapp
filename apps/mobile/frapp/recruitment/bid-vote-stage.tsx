@@ -37,7 +37,7 @@ import { pressTag } from "@repo/ui/phone/press-name";
 import { ErrorCard } from "@repo/ui/phone/error-card";
 import { Skeleton, SkeletonWords } from "@repo/ui/phone/skeleton";
 import { Symbol, type SymbolName } from "@repo/ui/phone/symbol";
-import { useTopName } from "../ui/way-back";
+import { useTopName } from "@repo/ui/phone/way-back";
 
 /** Presses a runner's control: the screen asks first where the step says so. */
 export type TakeBidVoteAction = (action: RushBidVoteAction) => void;

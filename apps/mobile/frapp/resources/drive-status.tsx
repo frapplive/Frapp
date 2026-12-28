@@ -22,13 +22,13 @@ import { settingsPageRoute } from "../shell/places";
 import { useShellNav } from "../shell/use-shell-nav";
 import { color, size, space, text } from "@repo/theme/phone";
 import { Button } from "@repo/ui/phone/button";
-import { useFailureToast } from "../ui/failure-toast";
+import { useFailureToast } from "@repo/ui/phone/failure-toast";
 import { Symbol } from "@repo/ui/phone/symbol";
 import { touchReach } from "@repo/ui/phone/touch";
-import { Dialog } from "../ui/dialog";
+import { Dialog } from "@repo/ui/phone/dialog";
 import { Field, TextField } from "@repo/ui/phone/field";
-import { Sheet } from "../ui/sheet";
-import { errorToast, toast } from "../ui/toast";
+import { Sheet } from "@repo/ui/phone/sheet";
+import { errorToast, toast } from "@repo/ui/phone/toast";
 
 const STATE_TINT: Record<DriveSyncState, string> = {
   current: color.ok,

@@ -32,13 +32,13 @@ import { useConnection } from "@/lib/connection/use-connection";
 import { useRefuseOffline } from "../settings/members-parts";
 import { color, size, space, text } from "@repo/theme/phone";
 import { Button } from "@repo/ui/phone/button";
-import { Dialog } from "../ui/dialog";
+import { Dialog } from "@repo/ui/phone/dialog";
 import { Face } from "@repo/ui/phone/face";
 import { TextField } from "@repo/ui/phone/field";
 import type { MenuEntry } from "@repo/ui/phone/menu";
 import { AddLine, Sortable, type SortableRow } from "../ui/sortable";
 import { Skeleton, SkeletonRow } from "@repo/ui/phone/skeleton";
-import { errorToast, toast } from "../ui/toast";
+import { errorToast, toast } from "@repo/ui/phone/toast";
 
 /**
  * The Directory's fraternal order, edited on the phone (#6529, Paul's

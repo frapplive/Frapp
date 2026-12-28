@@ -182,7 +182,7 @@ vi.mock("@repo/hooks/event-who-choices", async (importOriginal) => {
     }),
   };
 });
-vi.mock("@/frapp/ui/toast", async (importOriginal) => ({
+vi.mock("@repo/ui/phone/toast", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   ...(await import("@repo/hooks/test-toasts")).fakeToasts(
     (message: { line: string; track?: string; lasting?: boolean }) =>
@@ -200,7 +200,7 @@ import { EVERYONE_IN_CHAPTER } from "@repo/hooks/task-who-picker";
 import { PickRow } from "@/frapp/calendar/form-rows";
 import { WhenRow } from "@/frapp/calendar/when-row";
 import { Popover } from "@repo/ui/phone/popover";
-import { Sheet } from "@/frapp/ui/sheet";
+import { Sheet } from "@repo/ui/phone/sheet";
 import { forgetCreateDrafts } from "@repo/hooks/create-drafts";
 import { toTaskRow } from "@repo/hooks/task-page";
 import { POSTING_PAGE_WORDS } from "@repo/hooks/posting-page";
