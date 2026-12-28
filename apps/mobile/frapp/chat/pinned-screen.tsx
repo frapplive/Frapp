@@ -1,9 +1,12 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useRouter } from "expo-router";
 import { useQueryClient } from "@tanstack/react-query";
+import { blockClearance } from "@repo/chat-core/blocks";
 import { setMessagePinned } from "@repo/chat-core/chat-client";
 import { canChangeMessagePin } from "@repo/chat-core/message-actions";
+import { isViewableImage } from "@repo/chat-core/attachments";
+import { cardLine } from "@repo/chat-core/message-marks";
 import { pinnedByName } from "@repo/chat-core/pins";
 import { normalizeRow, type ChatMessage } from "@repo/chat-core/types";
 import { formatDay } from "@repo/formatting";
@@ -11,11 +14,14 @@ import {
   resolveAuthorAvatar,
   resolveAuthorLabel,
   useBlockedUserIds,
+  useChannels,
   useMemberDisplayNames,
   useMyPermissions,
   usePinnedMessages,
   useViewerUserId,
+  type MessageAttachment,
 } from "@repo/hooks";
+import { forwardedFacts } from "@repo/hooks/chat-row-facts";
 import { failureLine } from "@repo/hooks/error-copy";
 import {
   MentionChipTargetsContext,
@@ -32,6 +38,7 @@ import {
 import { withFailureMessage } from "@/lib/chat/use-chat-channel";
 import { useChatActionContext } from "@/lib/chat/use-chat-runtime";
 import { color, radius, size, space, text } from "@repo/theme/phone";
+import { MessageWords } from "@repo/ui/phone/message-words";
 import { emojiText } from "@repo/ui/phone/emoji";
 import { EmptyPlace } from "@repo/ui/phone/empty-place";
 import { Face } from "@repo/ui/phone/face";
@@ -43,8 +50,11 @@ import { Skeleton, SkeletonRow } from "@repo/ui/phone/skeleton";
 import { Symbol } from "@repo/ui/phone/symbol";
 import { errorToast, toast } from "@repo/ui/phone/toast";
 import { useMentionTargets } from "@repo/hooks/use-chat-row-people";
+import { ForwardedCard } from "./forwarded-card";
 import { requestJump } from "./jump-request";
 import { MessageBody, parseMessageBody } from "./message-body";
+import { MessageAttachments, MessageGifTile } from "./message-files";
+import { PhotoViewer } from "./photo-viewer";
 import { useScreenChannel } from "./screen-channel";
 
 /**
@@ -142,7 +152,6 @@ export function PinnedScreen({ channelId }: { channelId: string }) {
   return (
     <Screen
       bar={{ backTo: name }}
-
       refreshable
       header={<Header title={SIDE_PANE_WORDS.pinned} />}
     >
@@ -212,6 +221,17 @@ function PinnedMessage({
   const author = resolveAuthorLabel(message, nameFor, null);
   const pinner = pinnedByName(message, viewerId, blockList, nameFor);
   const pinnedDay = formatDay(message.pinned_at);
+  const asLine = cardLine(message);
+  const forwarded = message.forwarded_from;
+  const channels = useChannels().data;
+  const facts = forwardedFacts(message, {
+    nameFor,
+    blockState: { ...blockList, cleared: blockClearance.snapshot(viewerId) },
+    viewerId,
+    channels,
+  });
+  const [files, setFiles] = useState<readonly MessageAttachment[] | null>(null);
+  const [viewing, setViewing] = useState<string | null>(null);
   // A menu of Go to message alone would only repeat the press (#7899): who
   // can't unpin gets no More, and a press does it.
   const entries: MenuEntry[] | null = canUnpin
@@ -245,7 +265,7 @@ function PinnedMessage({
         <Text numberOfLines={1} style={styles.author}>
           {emojiText(author, "label")}
         </Text>
-        <Text style={styles.faint}>{formatDay(message.created_at)}</Text>
+        <Text style={styles.quiet}>{formatDay(message.created_at)}</Text>
         <View style={styles.fill} />
         {entries ? (
           <MoreMenu
@@ -255,11 +275,48 @@ function PinnedMessage({
           />
         ) : null}
       </View>
-      <MessageBody parsed={parsed} style={styles.words} />
+      <View style={styles.words}>
+        {asLine === null && parsed.empty ? null : (
+          <MessageWords size="row" quiet={asLine !== null}>
+            {asLine === null ? (
+              <MessageBody parsed={parsed} />
+            ) : (
+              emojiText(asLine, "label")
+            )}
+          </MessageWords>
+        )}
+        {forwarded && facts ? (
+          <ForwardedCard
+            forwarded={forwarded}
+            facts={facts}
+            gif={(gif) => <MessageGifTile gif={gif} own={false} />}
+          />
+        ) : null}
+        {message.gif ? <MessageGifTile gif={message.gif} own={false} /> : null}
+        {message.attachment_count > 0 ? (
+          <MessageAttachments
+            message={message}
+            own={false}
+            onRead={setFiles}
+            onOpenPhoto={setViewing}
+          />
+        ) : null}
+      </View>
+      {files ? (
+        <PhotoViewer
+          photos={files.filter((file) => isViewableImage(file.content_type))}
+          openId={viewing}
+          onShow={setViewing}
+          onClose={() => setViewing(null)}
+          sender={author}
+          sentAt={message.created_at}
+          onGoTo={() => onGo(message.id)}
+        />
+      ) : null}
       {pinnedDay ? (
         <View style={styles.pinnedOn}>
-          <Symbol name="pin" size="small" tint={color.textFaint} />
-          <Text numberOfLines={1} style={[styles.faint, styles.shrink]}>
+          <Symbol name="pin" size="small" tint={color.textMuted} />
+          <Text numberOfLines={1} style={[styles.quiet, styles.shrink]}>
             {emojiText(
               pinner
                 ? SIDE_PANE_WORDS.pinnedByOn(pinner, pinnedDay)
@@ -277,7 +334,7 @@ const styles = StyleSheet.create({
   list: { gap: space[2.5], paddingHorizontal: size.screenInset },
   hidden: {
     ...text("meta"),
-    color: color.textFaint,
+    color: color.textMuted,
     paddingHorizontal: space[1],
   },
   pin: {
@@ -296,10 +353,10 @@ const styles = StyleSheet.create({
     flexShrink: 1,
     color: color.text,
   },
-  faint: { ...text("small"), color: color.textFaint },
+  quiet: { ...text("small"), color: color.textMuted },
   fill: { flex: 1 },
   shrink: { flexShrink: 1 },
-  words: { ...text("label"), paddingTop: space[1] },
+  words: { gap: space[1], paddingTop: space[1] },
   pinnedOn: {
     flexDirection: "row",
     alignItems: "center",

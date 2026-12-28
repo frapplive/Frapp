@@ -21,6 +21,8 @@ import { MESSAGE_MENU_WORDS } from "@repo/validation";
 import { pointAtRows } from "@/tests/message-rows";
 import { MessageRow, type RowKit } from "./message-row";
 import { chipsRideBubble } from "./row-bubbles";
+import { RUN_START_FACE_CLASS } from "./row-lead";
+import { drawsNothing } from "@repo/chat-core/message-marks";
 
 /**
  * What a row hands its layouts and its parts (#8965). The parts are stubbed:
@@ -57,6 +59,7 @@ vi.mock("@repo/ui/web/reply-quote", () => ({
 vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks")>()),
   useMessageAttachments: () => ({ data: undefined }),
+  useAutoplayGifs: () => true,
 }));
 vi.mock("@repo/hooks/mention-chips", () => ({
   useMentionChips: () => () => true,
@@ -160,16 +163,50 @@ function reacted(): ChatMessage {
   return message({ reactions: { [`reaction:${THUMBS}`]: ["member-3"] } });
 }
 
+const CAT = {
+  provider: "klipy",
+  id: "g1",
+  url: "https://static.klipy.com/cat.gif",
+  width: 200,
+  height: 200,
+  title: "Cat",
+} as ChatMessage["gif"];
+
+it.each([
+  ["", "Poll"],
+  ["This poll has closed.", "This poll has closed."],
+])("says a card it can't read in one quiet line: %j", (content, says) => {
+  draw(message({ kind: "poll", content, payload: null }));
+  const words = document.querySelector(".ui-message-words-words--ink-quiet");
+  expect(words?.textContent).toBe(says);
+});
+
+it("draws no bubble for marks alone, and dims a GIF still sending", () => {
+  draw(message({ content: "---", gif: CAT, _status: "pending" }), {
+    density: "bubbles",
+  });
+  expect(document.querySelector(".ui-bubble-frame")).toBeNull();
+  expect(
+    document.querySelector(".ui-message-files-photo--state-sending"),
+  ).not.toBeNull();
+});
+
 describe("chipsRideBubble (#8029)", () => {
   const offers = { albumOffer: false, agendaOffer: false };
   const rides = (
     overrides: Partial<ChatMessage>,
     offered: Partial<typeof offers> = {},
-  ) =>
-    chipsRideBubble(
-      { message: message(overrides), card: null },
+  ) => {
+    const sent = message(overrides);
+    return chipsRideBubble(
+      {
+        message: sent,
+        card: null,
+        drawsWords: sent.is_deleted || !drawsNothing(sent.content),
+      },
       { ...offers, ...offered },
     );
+  };
 
   it("rides a bubble of words alone, and of a deleted message", () => {
     expect(rides({})).toBe(true);
@@ -190,7 +227,8 @@ describe("chipsRideBubble (#8029)", () => {
 
   it("sits below a card", () => {
     const card = { kind: "announcement", payload: { body: "x" } } as const;
-    expect(chipsRideBubble({ message: message(), card }, offers)).toBe(false);
+    const noted = { message: message(), card, drawsWords: true };
+    expect(chipsRideBubble(noted, offers)).toBe(false);
   });
 
   it("rides where the only chips came over with an import", () => {
@@ -273,15 +311,15 @@ describe("a message's day", () => {
 
 describe("a card's note", () => {
   it.each(["cozy", "compact"] as const)(
-    "is grey while sending, and says Edited, in %s",
+    "is dimmed while sending, and says Edited, in %s",
     (density) => {
       const noteOf = () =>
-        screen.getByText("Vote by Friday").closest(".fr\\:text-body");
+        screen.getByText("Vote by Friday").closest(".ui-message-words-words");
       draw(noted({ _status: "pending" }), { density });
-      expect(noteOf()).toHaveClass("fr:text-text-faint");
+      expect(noteOf()).toHaveClass("ui-message-words-words--state-sending");
       cleanup();
       draw(noted({ edited_at: "2026-12-03T11:00:00Z" }), { density });
-      expect(noteOf()).toHaveClass("fr:text-text");
+      expect(noteOf()).not.toHaveClass("ui-message-words-words--state-sending");
       expect(noteOf()).toHaveTextContent("Edited");
       expect(screen.getByText("the card")).toBeInTheDocument();
     },
@@ -349,11 +387,11 @@ it("draws a reply's line from the face in Cozy, and from the words' edge in Comp
 
 it("tops a Cozy run with its face, and foots a Bubbles stack with it", () => {
   const boxOf = (row: HTMLElement) =>
-    row.querySelector('[data-slot="row-face"]')!.parentElement!;
-  expect(boxOf(draw(message()))).toHaveClass("fr:self-start");
+    row.querySelector(".ui-face-frame")!.parentElement!.parentElement!;
+  expect(boxOf(draw(message()))).toHaveClass(RUN_START_FACE_CLASS);
   cleanup();
-  expect(boxOf(draw(message(), { density: "bubbles" }))).not.toHaveClass(
-    "fr:self-start",
+  expect(boxOf(draw(message(), { density: "bubbles" }))).toHaveClass(
+    "fr:items-end",
   );
 });
 
@@ -363,8 +401,8 @@ it("starts a Compact run closer than a Cozy one, with the name a step above the 
   const row = draw(message(), { density: "compact" });
   expect(row).toHaveClass("fr:mt-1");
   expect(
-    screen.getByText("Jordan Hale").closest(".fr\\:text-title"),
-  ).toHaveClass("fr:font-bold");
+    screen.getByText("Jordan Hale").closest(".ui-byline-name"),
+  ).toHaveClass("ui-byline-name--place-lead");
 });
 
 it.each(["cozy", "compact"] as const)(

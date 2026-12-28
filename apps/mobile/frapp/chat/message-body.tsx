@@ -1,11 +1,9 @@
 import {
   createContext,
   useContext,
-  useMemo,
   type ReactElement,
   type ReactNode,
 } from "react";
-import { StyleSheet, Text, type StyleProp, type TextStyle } from "react-native";
 import Markdown, { defaultUrlTransform, type Components } from "react-markdown";
 import remarkBreaks from "remark-breaks";
 import {
@@ -24,37 +22,34 @@ import {
   textOf,
   type HastNode,
 } from "@repo/chat-core/markdown";
-import type { TypeRoleName } from "@repo/theme/tokens";
 import {
   isOpenableHref,
   MESSAGE_WORDS,
   recordMentionToken,
 } from "@repo/validation";
-import { color, font, italicFont, monoFont, text } from "@repo/theme/phone";
-import { Emoji } from "@repo/ui/phone/emoji";
-import { useAccent } from "@repo/ui/phone/around";
-import { OnAccentContext } from "./on-accent";
-import { OverBackgroundContext } from "./over-background";
+import {
+  MessageCode,
+  MessageEmoji,
+  MessageEmphasis,
+  MessageLink,
+  MessageMention,
+  MessageTitle,
+} from "@repo/ui/phone/message-words";
 import { webAppOrigin } from "@/lib/onboarding/chapter-wizard/invite-link";
 import { openBodyLink } from "./open-link";
 import type { RowAction } from "./row-actions";
-import { RecordPill } from "./record-pill";
-import { TaskPill } from "./task-pill";
+import type { LinkedMentionKind } from "@repo/hooks";
+import { LinkedPill, TaskPill } from "./record-pills";
 
 /**
- * A message's words on the phone, in the new look (#6851, step 4a2): the
- * same parse, the same few elements (bold, italic, code, links, a typed
- * title) and the same chips for the people and roles a message really
- * pinged as web's `MessageBody` draws (#6450). The rules all live in
- * `@repo/chat-core/markdown`, which web and today's phone chat read too, so
- * a message reads the same everywhere. Each emoji in the words draws as its
- * Noto image, as on web (#6735), and never inside code.
+ * What a message's words say, for `MessageWords` to hold: the rules live in
+ * `@repo/chat-core/markdown`, which web reads too, so a message reads the same
+ * everywhere.
  *
- * **The whole body is one `Text`.** Bold, italic, code and links are `Text`s
- * nested in it, so "Edited" sits on its last line and a screen reader reads
- * the message as one thing. A paragraph or a code block can't be a block
- * inside a `Text`, so the shared layout (`layOutMessageBody`) lays blocks
- * out as line breaks.
+ * The whole body is one `Text`, with its bold, code and links nested in it, so
+ * "Edited" sits on its last line and a screen reader reads it as one thing. A
+ * paragraph can't be a block inside a `Text`, so the shared layout
+ * (`layOutMessageBody`) lays blocks out as line breaks.
  */
 
 /** A link in a body, in reading order: what it reads as, and where it goes. */
@@ -98,7 +93,7 @@ function drawnLink(node: HastNode): BodyLink | null {
 
 /**
  * A linked event's, document's or task's pill as the link it opens
- * (`RecordPill`, `TaskPill`): the record's own address, named by its kind's
+ * (`LinkedPill`, `TaskPill`): the record's own address, named by its kind's
  * word, never its name, which the body doesn't hold. `null` for any other
  * node.
  */
@@ -202,88 +197,6 @@ export function parseMessageBody(
 }
 
 /**
- * Whether the run being drawn is bold or italic. A nested `Text` takes its
- * parent's family, and a static face carries its own weight and slant, so
- * italic inside bold has to name the bold italic itself.
- */
-const EmphasisContext = createContext({ bold: false, italic: false });
-
-function faceFor({ bold, italic }: { bold: boolean; italic: boolean }) {
-  if (italic) return bold ? italicFont.bold : italicFont.regular;
-  return bold ? font.bold : font.regular;
-}
-
-function Emphasis({
-  bold = false,
-  italic = false,
-  style,
-  children,
-}: {
-  bold?: boolean;
-  italic?: boolean;
-  style?: StyleProp<TextStyle>;
-  children?: ReactNode;
-}) {
-  const around = useContext(EmphasisContext);
-  const value = useMemo(
-    () => ({
-      bold: around.bold || bold,
-      italic: around.italic || italic,
-    }),
-    [around, bold, italic],
-  );
-  return (
-    <EmphasisContext.Provider value={value}>
-      <Text style={[style, { fontFamily: faceFor(value) }]}>{children}</Text>
-    </EmphasisContext.Provider>
-  );
-}
-
-/**
- * A typed title (#6415), at web's three sizes: heading, title, then the
- * body's own size, each semibold. It sits on a line of its own because the
- * shared layout puts the breaks around it. Emphasis inside it reads as
- * bold, so italic in a title takes the bold italic.
- */
-function Title({
-  role,
-  children,
-}: {
-  /** The role the title is set in; the body's own size without one. */
-  role?: "heading" | "title";
-  children?: ReactNode;
-}) {
-  const around = useContext(EmphasisContext);
-  const value = useMemo(
-    () => ({ bold: true, italic: around.italic }),
-    [around],
-  );
-  const title = (
-    <EmphasisContext.Provider value={value}>
-      <Text
-        style={[
-          role && styles[role],
-          { fontFamily: around.italic ? italicFont.bold : font.semibold },
-        ]}
-      >
-        {children}
-      </Text>
-    </EmphasisContext.Provider>
-  );
-  return role ? (
-    <RoleContext.Provider value={role}>{title}</RoleContext.Provider>
-  ) : (
-    title
-  );
-}
-
-/**
- * The type role of the words being drawn, which an emoji in them is sized
- * by: the body's, or a typed title's.
- */
-const RoleContext = createContext<TypeRoleName>("body");
-
-/**
  * What a tap on an `@` chip does, from its words (`@Sam`): open who it
  * names (#3726, `mentionedUserId`), or `null` for one that names no one (a
  * role, someone who left), which stays a plain chip; and the row's press
@@ -295,6 +208,40 @@ export type ChipPress = {
 };
 const ChipPressContext = createContext<ChipPress | null>(null);
 
+/** A linked record's pill, held as a link is. */
+function BodyPill({
+  kind,
+  id,
+}: {
+  kind: "task" | LinkedMentionKind;
+  id: string;
+}) {
+  const onHold = useContext(ChipPressContext)?.hold;
+  return kind === "task" ? (
+    <TaskPill taskId={id} onHold={onHold} />
+  ) : (
+    <LinkedPill kind={kind} id={id} onHold={onHold} />
+  );
+}
+
+/** A link: a tap opens it, and a hold is still the message's. */
+function BodyLinkRun({
+  href,
+  children,
+}: {
+  href: string;
+  children?: ReactNode;
+}) {
+  return (
+    <MessageLink
+      onOpen={() => openBodyLink(href)}
+      onHold={useContext(ChipPressContext)?.hold}
+    >
+      {children}
+    </MessageLink>
+  );
+}
+
 /** Only `rehypeEmojiImages` makes this element: an emoji in the words. */
 function EmojiElement({
   node,
@@ -303,97 +250,55 @@ function EmojiElement({
   node?: unknown;
   children?: ReactNode;
 }) {
-  const role = useContext(RoleContext);
   const emoji = emojiOf(node as HastNode | undefined);
-  return emoji ? <Emoji emoji={emoji} role={role} /> : <>{children}</>;
+  return emoji ? <MessageEmoji emoji={emoji} /> : <>{children}</>;
 }
 
 /**
- * An `@` word that pinged someone: the chapter's colour, semibold as web's
- * chip, and never lighter than a bold run it sits in.
+ * An `@` word that pinged someone. A role someone picked takes its role's
+ * color, and never a press, since a role isn't a person.
  */
 function Mention({ node, children }: { node?: unknown; children?: ReactNode }) {
-  const accent = useAccent();
-  const onAccent = useContext(OnAccentContext);
   const chip = useContext(ChipPressContext);
-  const { bold, italic } = useContext(EmphasisContext);
-  const properties = (node as HastNode | undefined)?.properties;
-  // A saved role pick's chip (#7614): its role's colour when it paints one,
-  // and never a press, since a role isn't a person.
-  const role = properties?.["data-role"] !== undefined;
-  const tint = properties?.["data-role-color"];
-  const open = chip && !role ? chip.open(textOf(node as HastNode)) : null;
+  const { properties } = node as HastNode;
+  if (properties?.["data-role"] !== undefined) {
+    const tint = properties["data-role-color"];
+    return (
+      <MessageMention tint={typeof tint === "string" ? tint : null}>
+        {children}
+      </MessageMention>
+    );
+  }
   return (
-    <Text
-      accessibilityRole={open ? "link" : undefined}
-      onPress={open ?? undefined}
-      onLongPress={open ? chip?.hold : undefined}
-      style={{
-        fontFamily: italic ? italicFont.bold : bold ? font.bold : font.semibold,
-        color: typeof tint === "string" ? tint : accent.text,
-        // On the viewer's own bubble it paints an opaque pair of its own,
-        // never the accent's text on the accent.
-        ...(onAccent ? { backgroundColor: color.raised } : null),
-      }}
+    <MessageMention
+      onOpen={chip?.open(textOf(node as HastNode))}
+      onHold={chip?.hold}
     >
       {children}
-    </Text>
-  );
-}
-
-function Link({ link, children }: { link: BodyLink; children?: ReactNode }) {
-  const accent = useAccent();
-  const onAccent = useContext(OnAccentContext);
-  return (
-    <Text
-      accessibilityRole="link"
-      onPress={() => openBodyLink(link.href)}
-      // On the viewer's own bubble it keeps the words' colour and its underline.
-      style={[styles.link, onAccent ? null : { color: accent.text }]}
-    >
-      {children}
-    </Text>
-  );
-}
-
-/** Code, on its own fill: an opaque one on the viewer's own bubble. */
-function Code({ children }: { children?: ReactNode }) {
-  const onAccent = useContext(OnAccentContext);
-  const overBackground = useContext(OverBackgroundContext);
-  return (
-    <Text
-      style={[
-        styles.code,
-        overBackground && styles.codeOpaque,
-        onAccent && styles.codeOnAccent,
-      ]}
-    >
-      {children}
-    </Text>
+    </MessageMention>
   );
 }
 
 /**
  * The words' own elements (paragraphs, titles, bold, italic, code, an
  * emoji, a pinged name), which an Ask answer draws the same way
- * (`frapp/ask/ask-markdown.tsx`, 3E5), as web's Ask reads chat's
- * `WORD_ELEMENTS`.
+ * (`frapp/ask/ask-markdown.tsx`).
  */
 export const WORD_COMPONENTS: Components = {
   p: ({ children }) => <>{children}</>,
-  h1: ({ children }) => <Title role="heading">{children}</Title>,
-  h2: ({ children }) => <Title role="title">{children}</Title>,
-  h3: ({ children }) => <Title>{children}</Title>,
-  strong: ({ children }) => <Emphasis bold>{children}</Emphasis>,
-  em: ({ children }) => <Emphasis italic>{children}</Emphasis>,
+  h1: ({ children }) => <MessageTitle level={1}>{children}</MessageTitle>,
+  h2: ({ children }) => <MessageTitle level={2}>{children}</MessageTitle>,
+  h3: ({ children }) => <MessageTitle level={3}>{children}</MessageTitle>,
+  strong: ({ children }) => <MessageEmphasis bold>{children}</MessageEmphasis>,
+  em: ({ children }) => <MessageEmphasis italic>{children}</MessageEmphasis>,
   // Inline code only. A code block's `code` sits inside `pre`, which draws
   // the block from its text and never renders its children.
-  code: ({ children }) => <Code>{children}</Code>,
+  code: ({ children }) => <MessageCode>{children}</MessageCode>,
   // hast ends a block's text with a newline; the layout breaks the line itself.
   pre: ({ node }) => (
-    <Code>
+    <MessageCode>
       {textOf((node ?? { type: "root" }) as HastNode).replace(/\n$/, "")}
-    </Code>
+    </MessageCode>
   ),
   br: () => "\n",
   [MESSAGE_EMOJI_ELEMENT]: EmojiElement,
@@ -407,62 +312,47 @@ const COMPONENTS: Components = {
   data: ({ value, children, ...rest }) => {
     const kind = (rest as Record<string, unknown>)["data-record-mention"];
     if (typeof value !== "string" || !value) return <>{children}</>;
-    if (kind === "task") return <TaskPill taskId={value} />;
-    if (kind === "event" || kind === "document") {
-      return <RecordPill kind={kind} id={value} />;
-    }
-    return <>{children}</>;
+    return kind === "task" || kind === "event" || kind === "document" ? (
+      <BodyPill kind={kind} id={value} />
+    ) : (
+      <>{children}</>
+    );
   },
   a: ({ node, children }) => {
     // The same decision `collectLinks` makes, so the row's accessibility
     // actions name exactly the links drawn here.
     const link = node ? drawnLink(node as HastNode) : null;
-    return link ? <Link link={link}>{children}</Link> : <>{children}</>;
+    return link ? (
+      <BodyLinkRun href={link.href}>{children}</BodyLinkRun>
+    ) : (
+      <>{children}</>
+    );
   },
 };
 
 /**
- * Draws a parsed body as one `Text`, with what leads it on its first line
- * and what trails it on its last.
+ * A parsed body, inside `MessageWords`. What leads it (Compact's name) takes a
+ * line of its own over an opening block, and what trails it ("Edited") one
+ * under a last block that isn't a paragraph.
  */
 export function MessageBody({
   parsed,
-  style,
-  leading,
-  trailing,
-  onAccent = false,
+  led = false,
+  trailed = false,
   onChip = null,
 }: {
   /** `parseMessageBody(message.content, chips)`, memoized by the row. */
   parsed: ParsedBody;
-  style?: StyleProp<TextStyle>;
-  /** Compact's time and name, before the words, or over an opening block. */
-  leading?: ReactNode;
-  /** "Edited", after the words, or under a last block that isn't a paragraph. */
-  trailing?: ReactNode;
-  /** Drawn on the viewer's own bubble (`OnAccentContext`). */
-  onAccent?: boolean;
+  led?: boolean;
+  trailed?: boolean;
   /** What a tap on an `@` chip does (`ChipPressContext`). */
   onChip?: ChipPress | null;
 }) {
-  const accent = useAccent();
   return (
     <ChipPressContext.Provider value={onChip}>
-      <OnAccentContext.Provider value={onAccent}>
-        <Text
-          style={[
-            styles.body,
-            onAccent ? { color: accent.onPrimary } : null,
-            style,
-          ]}
-        >
-          {leading}
-          {leading && parsed.leadingOnOwnLine ? "\n" : null}
-          {parsed.body}
-          {trailing && parsed.trailingOnOwnLine ? "\n" : null}
-          {trailing}
-        </Text>
-      </OnAccentContext.Provider>
+      {led && parsed.leadingOnOwnLine ? "\n" : null}
+      {parsed.body}
+      {trailed && parsed.trailingOnOwnLine ? "\n" : null}
     </ChipPressContext.Provider>
   );
 }
@@ -480,23 +370,3 @@ export function linkActions(links: readonly BodyLink[]): RowAction[] {
     run: () => openBodyLink(link.href),
   }));
 }
-
-const styles = StyleSheet.create({
-  body: { ...text("body"), color: color.text },
-  heading: text("heading"),
-  title: text("title"),
-  link: { textDecorationLine: "underline" },
-  // Web's code: the meta size in the platform's monospace, on the fill that
-  // sets it apart.
-  code: {
-    fontFamily: monoFont,
-    fontSize: text("meta").fontSize,
-    backgroundColor: color.fillActive,
-  },
-  // Over a chat background: an opaque fill, never a see-through one over a
-  // paint, where a link inside code measures under AA
-  // (`chat-background-contrast.spec.ts`).
-  codeOpaque: { backgroundColor: color.raised },
-  // An opaque pair, never a see-through fill over the accent.
-  codeOnAccent: { backgroundColor: color.raised, color: color.text },
-});

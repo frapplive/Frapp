@@ -20,6 +20,33 @@ import {
 import { reactionChipStates } from "@repo/ui/states/reaction-chip";
 import { DayFloat, DayLine, NewLine } from "@repo/ui/phone/day-line";
 import { dayLineStates } from "@repo/ui/states/day-line";
+import { AuditLine } from "@repo/ui/phone/audit-line";
+import { Bubble } from "@repo/ui/phone/bubble";
+import { Byline, LeadName } from "@repo/ui/phone/byline";
+import { ChannelFact } from "@repo/ui/phone/channel-fact";
+import {
+  MessageCode,
+  MessageEmphasis,
+  MessageLink,
+  MessageMarks,
+  MessageMention,
+  MessageTitle,
+  MessageWords,
+} from "@repo/ui/phone/message-words";
+import { RecordPill } from "@repo/ui/phone/record-pill";
+import { RoleDot } from "@repo/ui/phone/role-dot";
+import { SenderFace } from "@repo/ui/phone/sender-face";
+import { auditLineStates } from "@repo/ui/states/audit-line";
+import { bubbleStates } from "@repo/ui/states/bubble";
+import { bylineStates } from "@repo/ui/states/byline";
+import { channelFactStates } from "@repo/ui/states/channel-fact";
+import {
+  messageMarksStates,
+  messageWordsStates,
+} from "@repo/ui/states/message-words";
+import { recordPillStates } from "@repo/ui/states/record-pill";
+import { roleDotStates } from "@repo/ui/states/role-dot";
+import { senderFaceStates } from "@repo/ui/states/sender-face";
 import { MessageLine } from "@repo/ui/phone/message-line";
 import { messageLineStates } from "@repo/ui/states/message-line";
 import { MessageNotice } from "@repo/ui/phone/message-notice";
@@ -1793,6 +1820,126 @@ export function Forms({ say }: { say: Say }) {
             )}
           </Stack>
         </AtInset>
+      </Section>
+
+      <Section title="Who sent it, and what it says">
+        <AtInset>
+          <Stack>
+            {Object.entries(senderFaceStates).map(([state, face]) => (
+              <View key={state}>
+                <View style={styles.floats}>
+                  <SenderFace {...face} onOpen={() => say("Opens them")} />
+                </View>
+                <Note>{state}</Note>
+              </View>
+            ))}
+            {Object.entries(bylineStates).map(([state, byline]) => (
+              <View key={state}>
+                <Byline {...byline} onOpen={() => say("Opens them")} />
+                <Note>{state}</Note>
+              </View>
+            ))}
+            {Object.entries(messageWordsStates).map(([state, words]) => (
+              <View key={state}>
+                <MessageWords {...words}>
+                  Practice moved to the lawn
+                </MessageWords>
+                <Note>{state}</Note>
+              </View>
+            ))}
+            <View>
+              <MessageWords
+                lead={<LeadName name="Jordan Hale" time="4:12 PM" />}
+              >
+                Practice moved to the lawn
+              </MessageWords>
+              <Note>a name before the words</Note>
+            </View>
+            <View>
+              <MessageWords>
+                <MessageTitle level={1}>A heading</MessageTitle>
+                {"\n"}
+                <MessageTitle level={2}>A title</MessageTitle>
+                {"\n"}
+                <MessageTitle level={3}>A small title</MessageTitle>
+                {"\n"}
+                <MessageMention onOpen={() => say("Opens them")}>
+                  @Maya Kim
+                </MessageMention>
+                {", see "}
+                <MessageLink onOpen={() => say("Opens the link")}>
+                  the plan
+                </MessageLink>
+                {" and "}
+                <MessageCode>row 4</MessageCode>{" "}
+                <MessageEmphasis bold>
+                  before <MessageEmphasis italic>noon</MessageEmphasis>
+                </MessageEmphasis>
+              </MessageWords>
+              <Note>what can stand in the words</Note>
+            </View>
+            {Object.entries(recordPillStates).map(([state, pill]) => (
+              <View key={state}>
+                <MessageWords>
+                  <RecordPill
+                    {...pill}
+                    onOpen={pill.quiet ? undefined : () => say("Opens it")}
+                  />
+                </MessageWords>
+                <Note>{state}</Note>
+              </View>
+            ))}
+            {Object.entries(messageMarksStates).map(([state, marks]) => (
+              <View key={state}>
+                {marks.under ? (
+                  <MessageMarks {...marks} />
+                ) : (
+                  <MessageWords>
+                    Practice moved to the lawn
+                    <MessageMarks {...marks} />
+                  </MessageWords>
+                )}
+                <Note>{state}</Note>
+              </View>
+            ))}
+            {Object.entries(bubbleStates).map(([state, bubble]) => (
+              <View key={state}>
+                <View style={styles.floats}>
+                  <Bubble {...bubble}>
+                    <MessageWords own={bubble.own}>
+                      Practice moved to the lawn
+                    </MessageWords>
+                  </Bubble>
+                </View>
+                <Note>{`a bubble: ${state}`}</Note>
+              </View>
+            ))}
+            {Object.entries(auditLineStates).map(([state, line]) => (
+              <View key={state}>
+                <AuditLine {...line} />
+                <Note>{state}</Note>
+              </View>
+            ))}
+          </Stack>
+        </AtInset>
+      </Section>
+
+      <Section title="A channel's facts, and a role's color">
+        <Group>
+          {Object.entries(channelFactStates).map(([state, fact]) => (
+            <ChannelFact key={state} {...fact}>
+              {fact.answer === "control" ? <PaperChip word="Yes" /> : null}
+            </ChannelFact>
+          ))}
+          {Object.entries(roleDotStates).map(([state, dot]) => (
+            <Row
+              key={state}
+              size="base"
+              lead={<RoleDot {...dot} />}
+              title={state}
+            />
+          ))}
+        </Group>
       </Section>
 
       <Section title="Round a message">

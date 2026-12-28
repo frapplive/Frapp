@@ -30,7 +30,7 @@ import { Picker } from "@repo/ui/web/picker";
 import { Group } from "@repo/ui/web/group";
 import { Row } from "@repo/ui/web/row";
 import { tellAs } from "@repo/ui/web/toast";
-import { Fact } from "./fact";
+import { ChannelFact } from "@repo/ui/web/channel-fact";
 import { RolePills } from "./role-pills";
 
 const tell = tellAs("new-channel-dialog: line");
@@ -144,7 +144,7 @@ function NewChannelForm({
       {access ? (
         <Group role="group" aria-label={WORDS.newChannel}>
           <dl className="fr:m-0">
-            <Fact label={SIDE_PANE_WORDS.whoCanSee}>
+            <ChannelFact label={SIDE_PANE_WORDS.whoCanSee}>
               <RolePills
                 question="see"
                 everyone={access.see === null}
@@ -164,8 +164,8 @@ function NewChannelForm({
                 )}
                 onChange={access.setSee}
               />
-            </Fact>
-            <Fact label={SIDE_PANE_WORDS.whoCanPost}>
+            </ChannelFact>
+            <ChannelFact label={SIDE_PANE_WORDS.whoCanPost}>
               <RolePills
                 question="post"
                 everyone={access.post === null}
@@ -185,7 +185,7 @@ function NewChannelForm({
                 )}
                 onChange={access.setPost}
               />
-            </Fact>
+            </ChannelFact>
           </dl>
         </Group>
       ) : null}

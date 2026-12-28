@@ -1,0 +1,51 @@
+/* GENERATED from channel-fact.look.ts. Don't edit: npm run looks:write -w packages/ui */
+@layer components {
+  .ui-channel-fact-row {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-channel-fact-row {
+    flex-direction: row;
+    align-items: flex-start;
+    gap: var(--fr-spacing-3);
+    min-height: var(--fr-spacing-row-compact);
+    padding-block: var(--fr-spacing-2_5);
+    padding-left: var(--fr-spacing-control-inset);
+    padding-right: var(--fr-spacing-control-inset);
+  }
+  .ui-channel-fact-row:where(.ui-channel-fact-row--answer-control) {
+    align-items: center;
+  }
+  .ui-channel-fact-label {
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-channel-fact-label {
+    font-size: var(--fr-text-meta);
+    line-height: var(--fr-text-meta--line-height);
+    letter-spacing: var(--fr-text-meta--letter-spacing);
+    font-weight: var(--fr-text-meta--font-weight);
+    width: 33.3333%;
+    padding-top: var(--fr-spacing-1);
+    color: var(--fr-color-text-muted);
+  }
+  .ui-channel-fact-label:where(.ui-channel-fact-label--answer-under) {
+    width: 100%;
+  }
+  .ui-channel-fact-value {
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-channel-fact-value {
+    font-size: var(--fr-text-label);
+    line-height: var(--fr-text-label--line-height);
+    letter-spacing: var(--fr-text-label--letter-spacing);
+    font-weight: var(--fr-text-label--font-weight);
+    flex: 1 1 0%;
+    color: var(--fr-color-text);
+  }
+}

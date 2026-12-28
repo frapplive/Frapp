@@ -60,7 +60,7 @@ export function fieldChipsStyle(
 
 /**
  * A text field's words with each picked `@` drawn as the chip its message
- * will draw (`MENTION_CLASS` in message-body.tsx): the role's colour where it
+ * will draw (`MessageMention`): the role's colour where it
  * paints one (`roleChipsFor`, the message chip's rule), else the chapter's.
  * The phone's field draws the same spans (#8369, #8370).
  *

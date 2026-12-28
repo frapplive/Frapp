@@ -13,9 +13,10 @@ import {
   type RolesMenuItem,
 } from "@repo/hooks/roles-view-model";
 import { useIsPermissionHidden } from "@repo/hooks";
-import { CONTROL_WORDS, roleColorOrNull } from "@repo/validation";
+import { CONTROL_WORDS } from "@repo/validation";
 import { useConnection } from "@/lib/connection/use-connection";
-import { color, size, space } from "@repo/theme/phone";
+import { space } from "@repo/theme/phone";
+import { RoleDot } from "@repo/ui/phone/role-dot";
 import { Button } from "@repo/ui/phone/button";
 import { Dialog } from "@repo/ui/phone/dialog";
 import { type MenuEntry } from "@repo/ui/phone/menu";
@@ -106,21 +107,11 @@ export function RoleRow({
   return (
     <Row
       size="base"
-      lead={<ColorDot hex={data.hues.get(role.id)} />}
+      lead={<RoleDot color={data.hues.get(role.id)} />}
       title={role.name}
       onOpen={onOpen}
       menu={menuEntries(items)}
       value={roleRowValue(data, role.id)}
-    />
-  );
-}
-
-/** A role's colour, as the dot before its name. */
-export function ColorDot({ hex }: { hex: string | null | undefined }) {
-  const paint = roleColorOrNull(hex);
-  return (
-    <View
-      style={[styles.dot, paint ? { backgroundColor: paint } : styles.dotNone]}
     />
   );
 }
@@ -292,9 +283,4 @@ export function PermissionSwitches(props: PermissionSwitchesProps) {
 
 export const rolesStyles = StyleSheet.create({
   groups: { gap: space[4] },
-});
-
-const styles = StyleSheet.create({
-  dot: { width: size.dot, height: size.dot, borderRadius: size.dot },
-  dotNone: { borderWidth: StyleSheet.hairlineWidth, borderColor: color.line },
 });

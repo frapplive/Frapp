@@ -186,7 +186,7 @@ for (const [name, stack] of Object.entries({ pane: SOLID.pane, raised: SOLID.rai
 add("A chip or a filter that is on", "accent-text", accent.text, "the chapter's tint", [accent.subtleBg]);
 add("Today, in the date picker", "accent-on-primary", accent.onPrimary, "the chapter's colour", [accent.primary]);
 // Bubbles: the viewer's own bubble, and the opaque pairs a mention and code
-// paint on it (`chat/on-accent.ts`).
+// paint on it (`packages/ui/src/message-words`).
 add("Your own chat bubble's words", "accent-on-primary", accent.onPrimary, "the chapter's colour", [accent.primary]);
 add("A mention on your own chat bubble", "accent-text", accent.text, "raised, on the chapter's colour", SOLID.raised);
 add("Code on your own chat bubble", "text", color.text, "raised, on the chapter's colour", SOLID.raised);
@@ -299,5 +299,5 @@ export const CONTRAST_EXEMPT: Readonly<Record<string, string>> = {
   "text-off":
     "Only on something that can't be used: a disabled control, a day the date picker won't take (before its min or after its max). A quiet button that is held back is still pressable, so its words are text-faint and measured (issue 6924).",
   inherit:
-    "Takes the colour of the words around it, never a colour of its own: a link on the viewer's own chat bubble (`chat/message-body.tsx`), whose words are measured as \"Your own chat bubble's words\".",
+    "Takes the colour of the words around it, never a colour of its own: a field edited in place (`ui/in-place.tsx`), an answer's sources (`ask/ask-sources.tsx`) and a card that is one press (`packages/ui/src/card-press`), whose words are measured where they stand.",
 };

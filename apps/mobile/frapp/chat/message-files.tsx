@@ -62,6 +62,7 @@ export function MessageAttachments({
 }) {
   const count = message.attachment_count;
   const confirmed = message._status === "confirmed";
+  const sending = message._status === "pending";
   const query = useMessageAttachments(
     message.channel_id,
     message.id,
@@ -76,7 +77,7 @@ export function MessageAttachments({
 
   if (!confirmed || query.isPending) {
     return localPhotos ? (
-      <MessageFiles waiting>
+      <MessageFiles waiting sending={sending}>
         <MessagePhotos own={own}>
           {localPhotos.map((photo, index) => (
             <PhotoTile
@@ -91,7 +92,12 @@ export function MessageAttachments({
         </MessagePhotos>
       </MessageFiles>
     ) : (
-      <Waiting count={count} known={message.attachment_photos} own={own} />
+      <Waiting
+        count={count}
+        known={message.attachment_photos}
+        own={own}
+        sending={sending}
+      />
     );
   }
   // A background refetch that fails keeps what it had; only a first read
@@ -210,14 +216,16 @@ function Waiting({
   count,
   known,
   own,
+  sending,
 }: {
   count: number;
   known: readonly AttachmentPhoto[] | undefined;
   own: boolean;
+  sending: boolean;
 }) {
   const photos = known && known.length <= count ? known : null;
   return (
-    <MessageFiles waiting>
+    <MessageFiles waiting sending={sending}>
       {photos && photos.length === 0 ? null : (
         <MessagePhotos own={own}>
           {photos
@@ -317,11 +325,13 @@ export type GifControl = { playing: boolean; toggle: () => void };
 export function MessageGifTile({
   gif,
   own,
+  sending = false,
   onLongPress,
   onControl,
 }: {
   gif: NonNullable<ChatMessage["gif"]>;
   own: boolean;
+  sending?: boolean;
   onLongPress?: () => void;
   /** Hands the row the GIF's play and pause while it is held still. */
   onControl?: (control: GifControl | null) => void;
@@ -338,6 +348,7 @@ export function MessageGifTile({
       edges={gif}
       title={gif.title}
       own={own}
+      sending={sending}
       still={still}
       playing={playing}
       onToggle={toggle}

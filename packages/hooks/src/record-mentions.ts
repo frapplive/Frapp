@@ -105,10 +105,10 @@ export function useRecordMention(target: LinkedMentionTarget) {
 /** What an event's or a document's pill says for one read, on both apps. */
 export interface RecordMentionShown {
   title: string;
-  /** The quiet word after the name: the event's day, or "Document". */
-  fact: string | null;
-  /** Hidden, removed or still loading: muted, with no fact. */
-  muted: boolean;
+  /** After the name: the event's day, or "Document". */
+  facts: { says: string }[];
+  /** Hidden, removed or still loading, with no facts. */
+  quiet: boolean;
   /** Only a record the reader may open opens. */
   opens: boolean;
 }
@@ -136,8 +136,8 @@ export function recordMentionShown(
 ): RecordMentionShown {
   const quiet = (title: string): RecordMentionShown => ({
     title,
-    fact: null,
-    muted: true,
+    facts: [],
+    quiet: true,
     opens: false,
   });
   if (resolved === undefined) return quiet(RECORD_MENTION_KIND_NAMES[kind]);
@@ -147,10 +147,11 @@ export function recordMentionShown(
   if (resolved.state !== "ok" || !resolved.title) {
     return quiet(RECORD_MENTION_HIDDEN_LABELS[kind]);
   }
+  const says = recordMentionFact(kind, resolved.date, now);
   return {
     title: resolved.title,
-    fact: recordMentionFact(kind, resolved.date, now),
-    muted: false,
+    facts: says ? [{ says }] : [],
+    quiet: false,
     opens: true,
   };
 }

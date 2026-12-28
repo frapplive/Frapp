@@ -15,10 +15,10 @@ import {
 import { roleColorOrNull } from "@repo/validation";
 import { WhoFinder } from "../calendar/who-finder";
 import { Chip } from "@repo/ui/web/chip";
-import { cn } from "../ui/cn";
 import { Face } from "@repo/ui/web/face";
 import { IconButton } from "@repo/ui/web/icon-button";
 import { LinkButton } from "@repo/ui/web/link-button";
+import { RoleDot } from "@repo/ui/web/role-dot";
 import {
   Skeleton,
   SkeletonControl,
@@ -175,14 +175,7 @@ function RolePill({
     pill.kind === "user" && pill.userId ? (
       <UserPillFace userId={pill.userId} name={pill.name} />
     ) : (
-      <span
-        aria-hidden="true"
-        className={cn(
-          "fr:block fr:size-dot fr:shrink-0 fr:rounded-full",
-          paint ? null : "fr:border fr:border-line",
-        )}
-        style={paint ? { backgroundColor: paint } : undefined}
-      />
+      <RoleDot color={pill.color} />
     );
   return (
     <Chip

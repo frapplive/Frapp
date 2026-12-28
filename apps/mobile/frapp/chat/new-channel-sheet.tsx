@@ -18,13 +18,13 @@ import {
 } from "@repo/validation";
 import { useConnection } from "@/lib/connection/use-connection";
 import { space } from "@repo/theme/phone";
+import { ChannelFact } from "@repo/ui/phone/channel-fact";
 import { Field, TextArea, TextField } from "@repo/ui/phone/field";
 import { Picker } from "@repo/ui/phone/picker";
 import { Group } from "@repo/ui/phone/group";
 import { Row } from "@repo/ui/phone/row";
 import { Sheet } from "@repo/ui/phone/sheet";
 import { tellAs } from "@repo/ui/phone/toast";
-import { Fact } from "./fact";
 import { RolePills } from "./role-pills";
 
 const tell = tellAs("new-channel-sheet: line");
@@ -137,7 +137,7 @@ function NewChannelForm({
         </Group>
         {access ? (
           <Group>
-            <Fact stacked label={SIDE_PANE_WORDS.whoCanSee}>
+            <ChannelFact answer="under" label={SIDE_PANE_WORDS.whoCanSee}>
               <RolePills
                 question="see"
                 everyone={access.see === null}
@@ -157,8 +157,8 @@ function NewChannelForm({
                 )}
                 onChange={access.setSee}
               />
-            </Fact>
-            <Fact stacked label={SIDE_PANE_WORDS.whoCanPost}>
+            </ChannelFact>
+            <ChannelFact answer="under" label={SIDE_PANE_WORDS.whoCanPost}>
               <RolePills
                 question="post"
                 everyone={access.post === null}
@@ -178,7 +178,7 @@ function NewChannelForm({
                 )}
                 onChange={access.setPost}
               />
-            </Fact>
+            </ChannelFact>
           </Group>
         ) : null}
       </View>

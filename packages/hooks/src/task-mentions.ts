@@ -208,10 +208,9 @@ export function useTaskMentionOptions(query: string | null): {
 /** What a task mention's chip says for one read of its task, on both apps. */
 export interface TaskMentionShown {
   title: string;
-  facts: { text: string; overdue: boolean }[];
-  /** Hidden, removed or still loading: muted, with no facts. */
-  muted: boolean;
-  done: boolean;
+  facts: { says: string; late: boolean }[];
+  /** Done, or hidden, removed or still loading, with no facts. */
+  quiet: boolean;
   /** Only a task the reader may see opens. */
   opens: boolean;
 }
@@ -221,32 +220,31 @@ export function taskMentionShown(
   mention: TaskMention | null | undefined,
   now: Date,
 ): TaskMentionShown {
-  if (mention === undefined) {
-    return { title: "Task", facts: [], muted: true, done: false, opens: false };
-  }
+  const closed = (title: string): TaskMentionShown => ({
+    title,
+    facts: [],
+    quiet: true,
+    opens: false,
+  });
+  if (mention === undefined) return closed("Task");
   if (mention === null || mention.state === "removed") {
-    return {
-      title: "Removed task",
-      facts: [],
-      muted: true,
-      done: false,
-      opens: false,
-    };
+    return closed("Removed task");
   }
   if (mention.state !== "ok" || !mention.title) {
-    return {
-      title: TASK_MENTION_HIDDEN_LABEL,
-      facts: [],
-      muted: true,
-      done: false,
-      opens: false,
-    };
+    return closed(TASK_MENTION_HIDDEN_LABEL);
   }
-  const done = mention.done === true;
   // The row's facts (`taskMentionFacts`), so a chip and the `+` list's row
   // turn red on the same day on both clients.
-  const facts: TaskMentionShown["facts"] = taskMentionFacts(mention, now);
+  const facts = taskMentionFacts(mention, now).map(({ text, overdue }) => ({
+    says: text,
+    late: overdue,
+  }));
   const reminded = remindedTimesLabel(mention.reminder_count);
-  if (reminded) facts.push({ text: reminded, overdue: false });
-  return { title: mention.title, facts, muted: false, done, opens: true };
+  if (reminded) facts.push({ says: reminded, late: false });
+  return {
+    title: mention.title,
+    facts,
+    quiet: mention.done === true,
+    opens: true,
+  };
 }

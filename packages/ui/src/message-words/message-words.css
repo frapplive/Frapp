@@ -1,0 +1,112 @@
+/* GENERATED from message-words.look.ts. Don't edit: npm run looks:write -w packages/ui */
+@layer components {
+  .ui-message-words-words {
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-message-words-words {
+    font-size: var(--fr-text-body);
+    line-height: var(--fr-text-body--line-height);
+    letter-spacing: var(--fr-text-body--letter-spacing);
+    font-weight: var(--fr-text-body--font-weight);
+    color: var(--fr-color-text);
+  }
+  .ui-message-words-words:where(.ui-message-words-words--size-row) {
+    font-size: var(--fr-text-label);
+    line-height: var(--fr-text-label--line-height);
+    letter-spacing: var(--fr-text-label--letter-spacing);
+    font-weight: var(--fr-text-label--font-weight);
+  }
+  .ui-message-words-words:where(.ui-message-words-words--ink-quiet) {
+    color: var(--fr-color-text-muted);
+  }
+  .ui-message-words-words:where(.ui-message-words-words--state-sending) {
+    opacity: var(--fr-opacity-in-flight);
+  }
+  .ui-message-words-words:where(.ui-message-words-words--on-own) {
+    color: var(--accent-on-primary, #292109);
+  }
+  .ui-message-words-heading {
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-message-words-heading {
+    font-size: var(--fr-text-heading);
+    line-height: var(--fr-text-heading--line-height);
+    letter-spacing: var(--fr-text-heading--letter-spacing);
+    font-weight: var(--fr-text-heading--font-weight);
+  }
+  .ui-message-words-title {
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-message-words-title {
+    font-size: var(--fr-text-title);
+    line-height: var(--fr-text-title--line-height);
+    letter-spacing: var(--fr-text-title--letter-spacing);
+    font-weight: var(--fr-text-title--font-weight);
+  }
+  .ui-message-words-strong {
+    font-weight: var(--fr-font-weight-semibold);
+  }
+  .ui-message-words-link {
+    text-decoration-line: underline;
+    color: var(--accent-text, #e7c86b);
+  }
+  .ui-message-words-link:where(.ui-message-words-link--on-own) {
+    color: var(--accent-on-primary, #292109);
+  }
+  .ui-message-words-mention {
+    font-weight: var(--fr-font-weight-semibold);
+    color: var(--accent-text, #e7c86b);
+  }
+  .ui-message-words-mention:where(.ui-message-words-mention--on-own) {
+    background-color: var(--fr-color-raised);
+  }
+  @media (hover: hover) {
+    .ui-message-words-mention:where(.ui-message-words-mention--hover-line:hover:not(:disabled, [aria-disabled="true"])) {
+      text-decoration-line: underline;
+    }
+  }
+  .ui-message-words-code {
+    background-color: var(--fr-color-fill-active);
+  }
+  .ui-message-words-code:where(.ui-message-words-code--fill-solid) {
+    background-color: var(--fr-color-raised);
+  }
+  .ui-message-words-code:where(.ui-message-words-code--on-own) {
+    color: var(--fr-color-text);
+  }
+  .ui-message-words-mark {
+    font-size: var(--fr-text-small);
+    line-height: var(--fr-text-small--line-height);
+    letter-spacing: var(--fr-text-small--letter-spacing);
+    font-weight: var(--fr-text-small--font-weight);
+    color: var(--fr-color-text-muted);
+  }
+  .ui-message-words-mark:where(.ui-message-words-mark--ink-important) {
+    font-weight: var(--fr-font-weight-semibold);
+    color: var(--fr-color-bad);
+  }
+  .ui-message-words-mark:where(.ui-message-words-mark--on-own) {
+    color: var(--accent-on-primary, #292109);
+  }
+  .ui-message-words-marks {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-message-words-marks {
+    flex-direction: row;
+    flex-wrap: wrap;
+    flex-shrink: 1;
+    column-gap: var(--fr-spacing-1_5);
+  }
+  .ui-message-words-marks:where(.ui-message-words-marks--side-own) {
+    align-self: flex-end;
+  }
+}

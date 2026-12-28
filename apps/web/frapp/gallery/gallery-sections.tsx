@@ -23,6 +23,32 @@ import {
 import { reactionChipStates } from "@repo/ui/states/reaction-chip";
 import { DayFloat, DayLine, NewLine } from "@repo/ui/web/day-line";
 import { dayLineStates } from "@repo/ui/states/day-line";
+import { AuditLine } from "@repo/ui/web/audit-line";
+import { Bubble } from "@repo/ui/web/bubble";
+import { Byline, LeadName } from "@repo/ui/web/byline";
+import { ChannelFact } from "@repo/ui/web/channel-fact";
+import {
+  MessageCode,
+  MessageLink,
+  MessageMarks,
+  MessageMention,
+  MessageTitle,
+  MessageWords,
+} from "@repo/ui/web/message-words";
+import { RecordPill } from "@repo/ui/web/record-pill";
+import { RoleDot } from "@repo/ui/web/role-dot";
+import { SenderFace } from "@repo/ui/web/sender-face";
+import { auditLineStates } from "@repo/ui/states/audit-line";
+import { bubbleStates } from "@repo/ui/states/bubble";
+import { bylineStates } from "@repo/ui/states/byline";
+import { channelFactStates } from "@repo/ui/states/channel-fact";
+import {
+  messageMarksStates,
+  messageWordsStates,
+} from "@repo/ui/states/message-words";
+import { recordPillStates } from "@repo/ui/states/record-pill";
+import { roleDotStates } from "@repo/ui/states/role-dot";
+import { senderFaceStates } from "@repo/ui/states/sender-face";
 import { MessageLine } from "@repo/ui/web/message-line";
 import { messageLineStates } from "@repo/ui/states/message-line";
 import { MessageNotice } from "@repo/ui/web/message-notice";
@@ -783,6 +809,98 @@ function MessageParts() {
               ) : null
             }
           />
+        </Sample>
+      ))}
+    </div>
+  );
+}
+
+const SENT_AT = "2026-12-28T16:12:00Z";
+/** The room a conversation gives a bubble. */
+const STACK_CLASS = "fr:@container fr:flex fr:w-full fr:flex-col";
+
+/** Who sent a message, its words and what stands in them, and its bubble. */
+function SentMessages() {
+  return (
+    <div className="fr:flex fr:flex-col fr:gap-5">
+      {Object.entries(senderFaceStates).map(([state, face]) => (
+        <Sample key={state} label={state}>
+          <SenderFace {...face} onOpen={noop} />
+        </Sample>
+      ))}
+      {Object.entries(bylineStates).map(([state, byline]) => (
+        <Sample key={state} stack label={state}>
+          <Byline {...byline} sentAt={SENT_AT} onOpen={noop} />
+        </Sample>
+      ))}
+      {Object.entries(messageWordsStates).map(([state, words]) => (
+        <Sample key={state} stack label={state}>
+          <MessageWords {...words}>Practice moved to the lawn</MessageWords>
+        </Sample>
+      ))}
+      <Sample stack label="a name before the words">
+        <MessageWords lead={<LeadName name="Jordan Hale" onOpen={noop} />}>
+          Practice moved to the lawn
+        </MessageWords>
+      </Sample>
+      <Sample stack label="what can stand in the words">
+        <MessageWords>
+          <MessageTitle level={1}>A heading</MessageTitle>
+          <MessageTitle level={2}>A title</MessageTitle>
+          <MessageTitle level={3}>A small title</MessageTitle>
+          <MessageMention onOpen={noop}>@Maya Kim</MessageMention>, see{" "}
+          <MessageLink href="https://example.com">the plan</MessageLink> and{" "}
+          <MessageCode>row 4</MessageCode>
+        </MessageWords>
+      </Sample>
+      {Object.entries(recordPillStates).map(([state, pill]) => (
+        <Sample key={state} stack label={state}>
+          <MessageWords>
+            <RecordPill {...pill} href={pill.quiet ? undefined : "#"} />
+          </MessageWords>
+        </Sample>
+      ))}
+      {Object.entries(messageMarksStates).map(([state, marks]) => (
+        <Sample key={state} stack label={state}>
+          <MessageMarks {...marks} />
+        </Sample>
+      ))}
+      {Object.entries(bubbleStates).map(([state, bubble]) => (
+        <Sample key={state} stack label={`a bubble: ${state}`}>
+          <div className={STACK_CLASS}>
+            <Bubble {...bubble}>
+              <MessageWords own={bubble.own}>
+                Practice moved to the lawn
+              </MessageWords>
+            </Bubble>
+          </div>
+        </Sample>
+      ))}
+      {Object.entries(auditLineStates).map(([state, line]) => (
+        <Sample key={state} stack label={state}>
+          <AuditLine {...line} />
+        </Sample>
+      ))}
+    </div>
+  );
+}
+
+/** What a channel is set to, and a role's color before its name. */
+function ChannelFacts() {
+  return (
+    <div className="fr:flex fr:flex-col fr:gap-5">
+      {Object.entries(channelFactStates).map(([state, fact]) => (
+        <Sample key={state} stack label={state}>
+          <dl>
+            <ChannelFact {...fact}>
+              {fact.answer === "control" ? <PaperChip word="Yes" /> : null}
+            </ChannelFact>
+          </dl>
+        </Sample>
+      ))}
+      {Object.entries(roleDotStates).map(([state, dot]) => (
+        <Sample key={state} label={state}>
+          <RoleDot {...dot} />
         </Sample>
       ))}
     </div>
@@ -2696,7 +2814,9 @@ export const GALLERY_SECTIONS: readonly GallerySection[] = [
   { name: "Emoji", body: <Emojis /> },
   { name: "Cards in a chat", body: <MessageCards /> },
   { name: "In a message", body: <MessageParts /> },
+  { name: "Who sent it, and what it says", body: <SentMessages /> },
   { name: "Round a message", body: <MessageLines /> },
+  { name: "A channel's facts, and a role's color", body: <ChannelFacts /> },
   { name: "In the message box", body: <MessageBoxParts /> },
   { name: "Ticket", body: <Tickets /> },
   { name: "Task card", body: <TaskCards /> },

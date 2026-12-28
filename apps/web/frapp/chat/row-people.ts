@@ -13,8 +13,8 @@ const systemAvatar = () => SYSTEM_AVATAR_SRC;
 /**
  * Who wrote each row of one conversation and what its people open, made
  * once by the conversation and handed to a thread beside it. The people
- * are the phone's too (`useChatRowPeople`). Web's own: a forwarded copy read
- * against this conversation's block list.
+ * are the phone's too (`useChatRowPeople`). Web's own: a forwarded copy and a flag,
+ * read against this conversation's block list.
  */
 export function useRowPeople(input: {
   channelId: string;
@@ -23,7 +23,13 @@ export function useRowPeople(input: {
   viewerId: string | null;
 }): Pick<
   RowKit,
-  "authorOf" | "nameOf" | "faceOf" | "mentionedIn" | "forwardOf" | "flair"
+  | "authorOf"
+  | "nameOf"
+  | "faceOf"
+  | "mentionedIn"
+  | "forwardOf"
+  | "flagOf"
+  | "flair"
 > {
   const { channelId, messages, blockState, viewerId } = input;
   const people = useChatRowPeople({
@@ -37,6 +43,7 @@ export function useRowPeople(input: {
       ...people,
       forwardOf: (message: ChatMessage) =>
         people.forwardOf(message, blockState),
+      flagOf: (message: ChatMessage) => people.flagOf(message, blockState),
     }),
     [people, blockState],
   );

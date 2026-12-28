@@ -21,17 +21,12 @@ export const CONVERSATION_QUIET_INK = color.textMuted;
 /**
  * The files whose words are drawn straight on a conversation's wash, from
  * `apps/mobile/frapp`. A file whose words all sit on a solid surface of their
- * own (a card, a sheet) isn't here.
+ * own (a card, a sheet) isn't here. A shared look drawn there
+ * (`byline`, `message-words`, `record-pill`, `audit-line`) says so in its own
+ * spec instead.
  */
 export const CONVERSATION_ON_WASH_FILES = [
   "chat/message-row.tsx",
-  "chat/row-author.tsx",
-  "chat/row-bubbles.tsx",
-  "chat/row-lines.tsx",
-  "chat/row-marks.tsx",
-  "chat/row-quiet.tsx",
-  "chat/row-styles.ts",
-  "chat/row-words.tsx",
   "chat/timeline.tsx",
   "chat/thread-screen.tsx",
 ] as const;

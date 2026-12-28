@@ -3,9 +3,10 @@ import type { ForwardedFacts } from "./forwarded-card";
 import type { DrawnAuthor } from "@repo/hooks/chat-checks";
 import type { ReplyQuotes } from "@repo/hooks/reply-quotes";
 import type { ChatDensity } from "@repo/chat-core/density";
+import type { MessageFlagView } from "@repo/chat-core/flags";
+import type { HolidayFlair } from "@repo/chat-core/holiday-flair";
 import type { ChatMessage } from "@repo/chat-core/types";
 import type { Box } from "@repo/ui/phone/popover";
-import type { Flair } from "./flair";
 
 /** What every row of one conversation shares, made once by the screen. */
 export type RowKit = {
@@ -50,6 +51,11 @@ export type RowKit = {
     message: ChatMessage,
     blockState: BlockState,
   ) => ForwardedFacts | null;
+  /** The flag a member put on a message, and who (#3921). */
+  flagOf?: (
+    message: ChatMessage,
+    blockState: BlockState,
+  ) => MessageFlagView | null;
   /**
    * The quotes of the messages replies answer (`useReplyQuotes`, #8205),
    * each row reading its own; a thread holds none, so it has none.
@@ -67,7 +73,7 @@ export type RowKit = {
    */
   startReply?: ((message: ChatMessage) => void) | null;
   /** The Holiday season's flair, read once for the conversation. */
-  flair: Flair;
+  flair: HolidayFlair;
   /**
    * Whether the member can react here: not where they can't post (a
    * read-only or archived channel, the audit log), as on web.

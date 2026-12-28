@@ -1,8 +1,9 @@
 import { cleanup, render } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("./record-pill", () => ({
-  RecordPill: ({ kind, id }: { kind: string; id: string }) => (
+vi.mock("./record-pills", () => ({
+  TaskPill: () => null,
+  LinkedPill: ({ kind, id }: { kind: string; id: string }) => (
     <span data-pill={kind}>{id}</span>
   ),
 }));
@@ -15,7 +16,7 @@ import { mentionTargets } from "@repo/hooks/chat-row-people";
 import { normalizeRow } from "@repo/chat-core/types";
 import type { MentionChipRole } from "@repo/validation";
 import { MessageBody } from "./message-body";
-import { OverBackgroundContext } from "./over-background";
+import { OnBackground } from "@repo/ui/web/message-words";
 
 /**
  * A message's words in the new look (#6450). Emoji in them draw as Noto's
@@ -52,17 +53,12 @@ describe("MessageBody", () => {
   it("paints code on an opaque fill over a chat background", () => {
     const words = <MessageBody content="run `ls` then" chips={noChips} />;
     const { container, rerender } = render(words);
-    expect(container.querySelector("code")?.className).toContain(
-      "fr:bg-fill-active",
-    );
+    const solid = "ui-message-words-code--fill-solid";
+    expect(container.querySelector("code")).not.toHaveClass(solid);
     rerender(
-      <OverBackgroundContext.Provider value={true}>
-        {words}
-      </OverBackgroundContext.Provider>,
+      <OnBackground.Provider value={true}>{words}</OnBackground.Provider>,
     );
-    const code = container.querySelector("code")?.className ?? "";
-    expect(code).toContain("fr:bg-raised");
-    expect(code).not.toContain("fr:bg-fill-active");
+    expect(container.querySelector("code")).toHaveClass(solid);
   });
 
   it("draws an emoji inside a link", () => {
@@ -156,7 +152,7 @@ describe("role chips", () => {
       { role_picks: [{ kind: "role", id: ROLE_ID, label: "Social Chairs" }] },
       [{ role_id: ROLE_ID, name: "Social Chairs", color: "#8FA8FF" }],
     );
-    const chip = container.querySelector("mark[data-role]");
+    const chip = container.querySelector(".ui-message-words-mention");
     expect(chip?.textContent).toBe("@Social Chairs");
     expect(chip).toHaveStyle({ color: "#8FA8FF" });
     expect(container.querySelector("button")).toBeNull();
@@ -168,7 +164,7 @@ describe("role chips", () => {
       { role_picks: [{ kind: "role", id: ROLE_ID, label: "Social Chairs" }] },
       [{ role_id: ROLE_ID, name: "Events Team", color: null }],
     );
-    const chip = renamed.querySelector("mark[data-role]");
+    const chip = renamed.querySelector(".ui-message-words-mention");
     expect(chip?.textContent).toBe("@Events Team");
     expect(chip?.getAttribute("style")).toBeNull();
     cleanup();
@@ -177,7 +173,7 @@ describe("role chips", () => {
       { role_picks: [{ kind: "role", id: GONE_ID, label: "Social Chairs" }] },
       [],
     );
-    const left = gone.querySelector("mark[data-role]");
+    const left = gone.querySelector(".ui-message-words-mention");
     expect(left?.textContent).toBe("@Social Chairs");
     expect(left?.getAttribute("style")).toBeNull();
   });
@@ -186,7 +182,8 @@ describe("role chips", () => {
     const container = draw("@Social meet at 7", {}, [
       { role_id: ROLE_ID, name: "Social", color: "#8FA8FF" },
     ]);
-    expect(container.querySelector("mark[data-role]")).toBeNull();
-    expect(container.querySelector("mark")?.textContent).toBe("@Social");
+    const chip = container.querySelector(".ui-message-words-mention");
+    expect(chip?.textContent).toBe("@Social");
+    expect(chip?.getAttribute("style")).toBeNull();
   });
 });

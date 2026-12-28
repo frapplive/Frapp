@@ -8,7 +8,7 @@ import type { ChatMessage } from "@repo/chat-core/types";
 import type { ConversationReadStatus } from "@repo/chat-core/channel-preview";
 import { useChatHint } from "@repo/hooks/chat-hints";
 import { threadReplies } from "@repo/hooks/thread-replies";
-import { opacity, space } from "@repo/theme/phone";
+import { space } from "@repo/theme/phone";
 import { useAccent } from "@repo/ui/phone/around";
 import type { AlbumOfferKit } from "./album-offer";
 import { linkActions } from "./message-body";
@@ -56,7 +56,7 @@ export type { RowKit } from "./row-kit";
  *
  * The role mark is today's: the name takes the colour of the sender's
  * highest-ranked coloured role. During the Holiday season a hat sits on the
- * face and a mark follows the name (`./flair`). A message the outbox
+ * face and a mark follows the name. A message the outbox
  * couldn't send stays, with Retry and Delete (realtime-resilience rule 6);
  * one still on its way is dimmed until the server has it. The words are
  * drawn by `MessageBody`, and each link in them is also an action on the
@@ -169,7 +169,7 @@ const SentRow = memo(function SentRow({
   });
   const files = useRowFiles(parts);
   const reactions = useRowReactions(message, kit, parts.quiet);
-  const { inTurn, menu, openQuote, openAuthor, sending } = parts;
+  const { inTurn, menu, openQuote, openAuthor } = parts;
   const { entries, see, pick } = reactions;
   const { density } = kit;
   const bubbles = density === "bubbles";
@@ -239,7 +239,6 @@ const SentRow = memo(function SentRow({
         bubbles && styles.rowBubbles,
         startsRun && RUN_START[density],
         bubbles && !startsRun && styles.stacked,
-        sending && !bubbles && styles.sending,
         !pinged && lit && rowStyles.lit,
       ]}
     >
@@ -293,7 +292,6 @@ const RUN_START = {
 const styles = StyleSheet.create({
   rowBubbles: { paddingVertical: 0 },
   stacked: { marginTop: space[0.5] },
-  sending: { opacity: opacity.disabled },
   // Web's mention row (`fr:border-l-2 fr:bg-accent-subtle-bg`); colours are the accent's.
   pinged: {
     position: "absolute",

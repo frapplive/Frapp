@@ -1,0 +1,25 @@
+/* GENERATED from flair.look.ts. Don't edit: npm run looks:write -w packages/ui */
+@layer components {
+  .ui-flair-hat {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-flair-hat {
+    position: absolute;
+    width: var(--fr-spacing-icon);
+  }
+  .ui-flair-mark {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-flair-mark {
+    height: var(--fr-spacing-icon-small);
+    align-self: center;
+  }
+}
