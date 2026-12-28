@@ -2,6 +2,7 @@
 
 import type { FeatureTab, SettingsPageView } from "@repo/hooks";
 import {
+  RECRUITMENT_RULES_SHAPE,
   RECRUITMENT_WORDS as WORDS,
   interestFormStatus,
   shownStageCount,
@@ -12,6 +13,7 @@ import {
   votePassProblem,
   voteQuorumProblem,
   type RecruitmentOption,
+  useRecruitmentRulesComing,
 } from "@repo/hooks/recruitment-settings";
 import {
   LOCKED_WORDS,
@@ -32,7 +34,7 @@ import { Group } from "@repo/ui/web/group";
 import { Row } from "@repo/ui/web/row";
 import { SectionHeader } from "@repo/ui/web/section-header";
 import { ErrorCard } from "@repo/ui/web/error-card";
-import { SkeletonRow } from "@repo/ui/web/skeleton";
+import { SkeletonHeading, SkeletonRow } from "@repo/ui/web/skeleton";
 import { Switch } from "@repo/ui/web/switch";
 import { tellAs } from "@repo/ui/web/toast";
 import {
@@ -69,12 +71,15 @@ export function RecruitmentPage({
   item?: string;
 }) {
   const access = useRecruitmentAccess();
+  const rulesComing = useRecruitmentRulesComing();
   const opened = access.view ? recruitmentView(view, item) : undefined;
   return (
     <FeaturePage
       id="recruitment"
       opened={opened}
-      parts={(tab, open) => (access.view ? recruitmentParts(tab, open) : {})}
+      parts={(tab, open) =>
+        access.view ? { ...recruitmentParts(tab, open), rulesComing } : {}
+      }
     />
   );
 }
@@ -116,10 +121,18 @@ function Rules() {
   const { access, settings, pipeline, picks } = page;
   if (pipeline.isPending || settings.isPending) {
     return (
-      <Group>
-        <SkeletonRow lead="none" />
-        <SkeletonRow lead="none" />
-      </Group>
+      <div className="fr:flex fr:flex-col fr:gap-4">
+        {RECRUITMENT_RULES_SHAPE.map(({ headed, rows }, group) => (
+          <div key={group} className="fr:flex fr:flex-col fr:gap-1">
+            {headed ? <SkeletonHeading /> : null}
+            <Group>
+              {rows.map((meta, row) => (
+                <SkeletonRow key={row} lead="none" meta={meta} />
+              ))}
+            </Group>
+          </div>
+        ))}
+      </div>
     );
   }
   if (pipeline.isError || settings.isError) {

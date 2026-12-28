@@ -288,7 +288,7 @@ export function PaneHeader({
   title: string;
   /**
    * The title drawn as its own mark, in place of its words: Frapp
-   * Intelligence's (`ask/wordmark.tsx`). `title` still names Close and More.
+   * Intelligence's (`IntelligenceMark`). `title` still names Close and More.
    */
   titleMark?: ReactNode;
   /** A quiet line about the page beside its title: "47 members". */

@@ -10,6 +10,7 @@ import { fieldLook } from "../field/field.look";
 import { SearchField, TextArea, TextField } from "../field/field.phone";
 import type { Style } from "../look/look";
 import { numberFieldLook } from "../number-field/number-field.look";
+import { TypeRow } from "../form-row/form-row.phone";
 import { NumberField } from "../number-field/number-field.phone";
 import { PaperField } from "../paper-field/paper-field.phone";
 import { toFieldLook } from "../to-field/to-field.look";
@@ -58,6 +59,10 @@ describe("typed words sit in the middle of their field on an iPhone", () => {
         one: <AddLine label="Add an item" placeholder="" onAdd={() => true} />,
       },
       "field.phone.tsx": { one: <TextField />, several: <TextArea /> },
+      "form-row.phone.tsx": {
+        one: <TypeRow title="Major" value="" onChange={onChange} />,
+        several: <TypeRow title="About" value="" onChange={onChange} long />,
+      },
       "number-field.phone.tsx": {
         one: <NumberField value="3" onChange={onChange} />,
       },

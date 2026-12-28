@@ -18,8 +18,9 @@ import {
 } from "../shell/places";
 import { CouncilNotice } from "../council/council-notice";
 import { useShellNav } from "../shell/use-shell-nav";
-import { color, radius, size, space, text } from "@repo/theme/phone";
+import { color, size, space, text } from "@repo/theme/phone";
 import { Header } from "../ui/header";
+import { DoneMark } from "@repo/ui/phone/done-mark";
 import { useInFront } from "@repo/ui/phone/in-front";
 import { ProgressSteps } from "@repo/ui/phone/progress";
 import { Group } from "@repo/ui/phone/group";
@@ -27,7 +28,6 @@ import { Row, RowArrow } from "@repo/ui/phone/row";
 import { Screen } from "../ui/screen";
 import { ErrorCard } from "@repo/ui/phone/error-card";
 import { Skeleton, SkeletonRow } from "@repo/ui/phone/skeleton";
-import { Symbol } from "@repo/ui/phone/symbol";
 import { useHideSetupEntry } from "../chapter/first-steps";
 
 /** The real screen each line's work is done on. */
@@ -102,7 +102,7 @@ function SetupLine({ row }: { row: SetupRow }) {
   return (
     <Row
       track={`Setup ${row.key}`}
-      lead={<LineMark done={row.done} />}
+      lead={<DoneMark done={row.done} />}
       emphasis={row.done ? "read" : "normal"}
       title={row.title}
       meta={row.meta}
@@ -117,15 +117,6 @@ function SetupLine({ row }: { row: SetupRow }) {
   );
 }
 
-/** An empty ring, or a green one with a tick. */
-function LineMark({ done }: { done: boolean }) {
-  return (
-    <View style={[styles.mark, done && styles.markDone]}>
-      {done ? <Symbol name="check" size="small" tint={color.ground} /> : null}
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
   page: { gap: space[4] },
   head: { paddingHorizontal: size.screenInset, gap: space[1] },
@@ -134,14 +125,4 @@ const styles = StyleSheet.create({
     color: color.textMuted,
     marginBottom: space[2],
   },
-  mark: {
-    width: size.faceSmall,
-    height: size.faceSmall,
-    alignItems: "center",
-    justifyContent: "center",
-    borderRadius: radius.full,
-    borderWidth: 2,
-    borderColor: color.controlMark,
-  },
-  markDone: { borderColor: color.ok, backgroundColor: color.ok },
 });

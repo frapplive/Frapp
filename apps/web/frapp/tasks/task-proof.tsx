@@ -15,10 +15,12 @@ import {
   TASK_PHOTOS_MAX,
   type TaskProofKind,
 } from "@repo/validation";
+import { SaidCard } from "@repo/ui/web/said-card";
 import { Button } from "@repo/ui/web/button";
 import { Field, TextArea, TextField } from "@repo/ui/web/field";
 import { cn } from "../ui/cn";
 import { FOCUS_CLASS } from "@repo/ui/web/focus";
+import { pressAttributes } from "@repo/ui/web/press-name";
 import { IconButton } from "@repo/ui/web/icon-button";
 import { errorToast, clearFailure } from "@repo/ui/web/toast";
 import { TASK_PHOTO_ATTRIBUTE, TaskPhotoViewer } from "./task-photo-viewer";
@@ -137,22 +139,14 @@ export function HandedIn({
   const [viewing, setViewing] = useState<string | null>(null);
   const total = handedIn.photos.length;
   return (
-    <section
-      aria-label={handedIn.line}
-      className="fr:flex fr:flex-col fr:gap-2 fr:rounded-group fr:border fr:border-line fr:bg-raised fr:px-control-inset fr:py-3"
-    >
-      <p className="fr:m-0 fr:text-body fr:font-semibold fr:text-text">
-        {handedIn.line}
-      </p>
-      {handedIn.note ? (
-        <p className="fr:m-0 fr:text-label fr:text-text">“{handedIn.note}”</p>
-      ) : null}
+    <SaidCard title={handedIn.line} quote={handedIn.note} holds="more">
       {handedIn.link?.opens ? (
         <a
+          {...pressAttributes("task-proof: open link")}
           href={handedIn.link.opens}
           target="_blank"
           rel="noreferrer"
-          className="fr:text-label fr:font-semibold fr:text-accent-text"
+          className={`fr:text-label fr:font-semibold fr:text-accent-text ${FOCUS_CLASS}`}
         >
           {handedIn.link.text}
         </a>
@@ -183,7 +177,7 @@ export function HandedIn({
         onShow={setViewing}
         onClose={() => setViewing(null)}
       />
-    </section>
+    </SaidCard>
   );
 }
 

@@ -1,0 +1,66 @@
+/* GENERATED from invite-card.look.ts. Don't edit: npm run looks:write -w packages/ui */
+@layer components {
+  .ui-invite-card-frame {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-invite-card-frame {
+    flex-direction: row;
+    overflow: hidden;
+    border-radius: var(--fr-radius-pane);
+    border-width: 1px;
+    border-color: var(--fr-color-line);
+    background-color: var(--fr-color-raised);
+  }
+  .ui-invite-card-picture {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-invite-card-picture {
+    width: var(--fr-spacing-link-picture);
+    min-height: var(--fr-spacing-link-picture);
+  }
+  .ui-invite-card-words {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-invite-card-words {
+    flex: 1 1 0%;
+    justify-content: center;
+    gap: var(--fr-spacing-0_5);
+    padding-block: var(--fr-spacing-2_5);
+    padding-left: var(--fr-spacing-3_5);
+    padding-right: var(--fr-spacing-3_5);
+  }
+  .ui-invite-card-invited {
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-invite-card-invited {
+    font-size: var(--fr-text-label);
+    line-height: var(--fr-text-label--line-height);
+    letter-spacing: var(--fr-text-label--letter-spacing);
+    font-weight: var(--fr-text-label--font-weight);
+    font-weight: var(--fr-font-weight-semibold);
+    color: var(--fr-color-text);
+  }
+  .ui-invite-card-site {
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-invite-card-site {
+    font-size: var(--fr-text-small);
+    line-height: var(--fr-text-small--line-height);
+    letter-spacing: var(--fr-text-small--letter-spacing);
+    font-weight: var(--fr-text-small--font-weight);
+    color: var(--fr-color-text-faint);
+  }
+}

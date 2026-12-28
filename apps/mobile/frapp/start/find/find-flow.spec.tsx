@@ -535,6 +535,11 @@ describe("finding your chapter on the phone", () => {
       await press(START_WORDS.next);
       expect(titles()).toEqual([START_WORDS.kindTitle]);
       expect(Keyboard.dismiss).toHaveBeenCalled();
+      // Picked is said, not only drawn, before the flow goes on.
+      const kind = () => find(START_WORDS.kinds.ifc)[0]!;
+      expect(kind().props.accessibilityState).toMatchObject({
+        selected: false,
+      });
       await press(START_WORDS.kinds.ifc);
       expect(heldFoundingChoice()).toMatchObject({
         archetype: "ifc",

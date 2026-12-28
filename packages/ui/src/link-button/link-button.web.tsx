@@ -45,7 +45,9 @@ export function LinkButton({
   size,
   tone,
   opens = false,
+  underlined,
   disabled = false,
+  pending = false,
   unmet,
   track = label,
   onClick,
@@ -58,7 +60,18 @@ export function LinkButton({
   >) {
   const reasonId = useId();
   const saying = useGreyedReason(unmet);
-  const { off, rest: worn, live } = linkPicks({ tone, opens, disabled, unmet });
+  const {
+    off,
+    rest: worn,
+    live,
+  } = linkPicks({
+    tone,
+    opens,
+    underlined,
+    disabled,
+    pending,
+    unmet,
+  });
   const text = size === "meta" ? ({ size } as const) : {};
   return (
     <>
@@ -69,9 +82,12 @@ export function LinkButton({
         steady={unmet !== undefined}
       >
         <button
-          {...pressAttributes(track, unmet ? "greyed" : undefined)}
+          {...pressAttributes(
+            track,
+            unmet ? "greyed" : pending ? "busy" : undefined,
+          )}
           type="button"
-          disabled={disabled}
+          disabled={disabled || pending}
           aria-disabled={unmet ? true : undefined}
           aria-describedby={unmet && !saying.open ? reasonId : undefined}
           className={uiClass(

@@ -32,12 +32,8 @@ import { Button } from "@repo/ui/web/button";
 import { Chip } from "@repo/ui/web/chip";
 import { DateField } from "@repo/ui/web/date-field";
 import { TextArea, TextField } from "@repo/ui/web/field";
-import {
-  FormPane,
-  FormTitle,
-  PropertyRow,
-  useFocusFirst,
-} from "../ui/form-pane";
+import { FormPane, PropertyRow, useFocusFirst } from "../ui/form-pane";
+import { FormTitle } from "@repo/ui/web/form-title";
 import { NumberField } from "@repo/ui/web/number-field";
 import { MultiPicker, type PickerOption } from "@repo/ui/web/picker";
 import { Option, OptionList } from "@repo/ui/web/option-list";
@@ -114,11 +110,10 @@ export function CouncilEventFormPane({
       title={
         <FormTitle
           ref={titleRef}
-          aria-label={WORDS.name}
-          placeholder={WORDS.name}
+          label={WORDS.name}
           maxLength={COUNCIL_EVENT_NAME_MAX}
           value={draft.name}
-          onChange={(event) => set({ name: event.target.value })}
+          onChange={(title) => set({ name: title })}
         />
       }
       after={

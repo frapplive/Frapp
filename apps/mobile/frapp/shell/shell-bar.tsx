@@ -14,7 +14,7 @@ import { BAR_WORDS, TAB_COUNT_WORDS } from "@repo/validation";
 import { useAuthSession } from "@/lib/auth-session";
 import { size } from "@repo/theme/phone";
 import { useMayAsk } from "../ask/ask-access";
-import { WithMark } from "../ask/wordmark";
+import { WithMark } from "@repo/ui/phone/intelligence-mark";
 import { Bar, type BarPlace } from "@repo/ui/phone/bar";
 import { BAR_TALL } from "@repo/ui/phone/bar-foot";
 import type { DrawnBar } from "@repo/ui/phone/bar-host";

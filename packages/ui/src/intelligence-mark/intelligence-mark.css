@@ -1,0 +1,42 @@
+/* GENERATED from intelligence-mark.look.ts. Don't edit: npm run looks:write -w packages/ui */
+@layer components {
+  .ui-intelligence-mark-name {
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-intelligence-mark-name {
+    font-size: var(--fr-text-body);
+    line-height: var(--fr-text-body--line-height);
+    letter-spacing: var(--fr-text-body--letter-spacing);
+    font-weight: var(--fr-text-body--font-weight);
+    flex-shrink: 1;
+    font-weight: var(--fr-font-weight-semibold);
+    color: var(--fr-color-text);
+  }
+  .ui-intelligence-mark-name:where(.ui-intelligence-mark-name--size-label) {
+    font-size: var(--fr-text-label);
+    line-height: var(--fr-text-label--line-height);
+    letter-spacing: var(--fr-text-label--letter-spacing);
+    font-weight: var(--fr-text-label--font-weight);
+    font-weight: var(--fr-font-weight-semibold);
+  }
+  .ui-intelligence-mark-name:where(.ui-intelligence-mark-name--size-body-large) {
+    font-size: var(--fr-text-body-large);
+    line-height: var(--fr-text-body-large--line-height);
+    letter-spacing: var(--fr-text-body-large--letter-spacing);
+    font-weight: var(--fr-text-body-large--font-weight);
+    font-weight: var(--fr-font-weight-semibold);
+  }
+  .ui-intelligence-mark-name:where(.ui-intelligence-mark-name--size-title) {
+    font-size: var(--fr-text-title);
+    line-height: var(--fr-text-title--line-height);
+    letter-spacing: var(--fr-text-title--letter-spacing);
+    font-weight: var(--fr-text-title--font-weight);
+    font-weight: var(--fr-font-weight-semibold);
+  }
+  .ui-intelligence-mark-second {
+    font-weight: var(--fr-font-weight-light);
+    color: var(--fr-color-house-gold);
+  }
+}

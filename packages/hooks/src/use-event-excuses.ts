@@ -412,25 +412,6 @@ export function canDecideExcuse(
   return decider.canUpdateEvents || excuse.user_id !== decider.viewerId;
 }
 
-/**
- * The receiver's summary line for an event: "2 to decide · 12 excused", from
- * the list itself: the pending excuses this viewer can decide, and the
- * approved ones (an officer's own EXCUSED marks show on web's roster beside
- * it).
- */
-export function excuseSummaryLine(
-  excuses: readonly Pick<EventExcuse, "status" | "user_id">[],
-  decider: ExcuseDecider,
-): string | null {
-  const pending = excuses.filter((e) => canDecideExcuse(e, decider)).length;
-  const excused = excuses.filter((e) => e.status === "APPROVED").length;
-  const parts = [
-    pending > 0 ? `${pending} to decide` : null,
-    excused > 0 ? `${excused} excused` : null,
-  ].filter((part): part is string => part !== null);
-  return parts.length > 0 ? parts.join(" · ") : null;
-}
-
 /** The receiver's order: pending first, then decided; oldest first within each. */
 export function sortExcusesForReview<
   T extends Pick<EventExcuse, "status" | "created_at">,

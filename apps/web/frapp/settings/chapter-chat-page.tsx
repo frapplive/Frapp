@@ -61,7 +61,9 @@ import { Dialog } from "@repo/ui/web/dialog";
 import { EmptyPlace } from "@repo/ui/web/empty-place";
 import { Picker } from "@repo/ui/web/picker";
 import { LockedValue, ViewOnly } from "@repo/ui/web/locked";
+import { FOCUS_CLASS } from "@repo/ui/web/focus";
 import { Group } from "@repo/ui/web/group";
+import { pressAttributes } from "@repo/ui/web/press-name";
 import { Row } from "@repo/ui/web/row";
 import { Choice } from "@repo/ui/web/segments";
 import { SectionHeader } from "@repo/ui/web/section-header";
@@ -542,11 +544,12 @@ function ReportAttachments({
           {query.data.map((file, index) => (
             <li key={index} className="fr:max-w-full">
               <a
+                {...pressAttributes("chapter-chat-page: reported file")}
                 href={file.download_url}
                 target="_blank"
                 rel="noreferrer"
                 download={file.filename}
-                className="fr:flex fr:max-w-full fr:items-center fr:gap-2 fr:rounded-control fr:border fr:border-line fr:px-2 fr:py-1.5 fr:text-meta fr:text-text"
+                className={`fr:flex fr:max-w-full fr:items-center fr:gap-2 fr:rounded-control fr:border fr:border-line fr:px-2 fr:py-1.5 fr:text-meta fr:text-text ${FOCUS_CLASS}`}
               >
                 {isViewableImage(file.content_type) ? (
                   /* A plain <img>, as in the chat timeline: the src is a

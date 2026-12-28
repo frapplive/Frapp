@@ -46,13 +46,15 @@ import { MoreSentinel } from "../ui/more-sentinel";
 import { EmptyLine } from "@repo/ui/web/empty-line";
 import { Skeleton, SkeletonLine } from "@repo/ui/web/skeleton";
 import { Symbol } from "@repo/ui/web/symbol";
-import { AudienceLine } from "./audience-line";
+import { AudienceLine } from "@repo/ui/web/audience-line";
+import { ChoiceMark } from "@repo/ui/web/choice-mark";
+import { PhotoSquare } from "@repo/ui/web/photo-square";
 import {
   AddPhotoSquare,
+  AlbumImage,
   PHOTO_CORNER_CLASS,
   PHOTO_GRID_CLASS,
-  PhotoSquare,
-} from "./photo-square";
+} from "./album-image";
 import { useAddToAlbum, type PickedUpload } from "./use-add-to-album";
 import { clearFailure, errorToast } from "@repo/ui/web/toast";
 
@@ -333,7 +335,9 @@ function UploadPicks({
       </li>
       {uploads.map((upload) => (
         <li key={upload.key}>
-          <PhotoSquare photo={{ url: upload.previewUrl }}>
+          <PhotoSquare
+            picture={<AlbumImage photo={{ url: upload.previewUrl }} />}
+          >
             <span className="fr:absolute fr:top-1 fr:right-1 fr:rounded-control fr:bg-scrim">
               <IconButton
                 symbol="close"
@@ -466,14 +470,12 @@ function ChannelPhotoGrid({
                 )}
               >
                 <PhotoSquare
-                  photo={photo}
-                  className={
-                    picked
-                      ? "fr:outline-2 fr:-outline-offset-2 fr:outline-accent-primary fr:outline-solid"
-                      : undefined
-                  }
+                  picture={<AlbumImage photo={photo} />}
+                  picked={picked}
                 >
-                  <PickMark picked={picked} />
+                  <span className="fr:absolute fr:top-1.5 fr:right-1.5">
+                    <ChoiceMark shape="round" on="photo" checked={picked} />
+                  </span>
                 </PhotoSquare>
               </button>
             </li>
@@ -483,23 +485,6 @@ function ChannelPhotoGrid({
       {isFetchingNextPage ? <SquaresSkeleton count={6} /> : null}
       {hasNextPage ? <MoreSentinel key={photos.length} onReach={more} /> : null}
     </>
-  );
-}
-
-/** The pick's mark, as Google Photos' check: filled when picked, a ring when not. */
-function PickMark({ picked }: { picked: boolean }) {
-  return (
-    <span
-      aria-hidden="true"
-      className={cn(
-        "fr:absolute fr:top-1.5 fr:right-1.5 fr:flex fr:size-icon fr:items-center fr:justify-center fr:rounded-full fr:border",
-        picked
-          ? "fr:border-accent-primary fr:bg-accent-primary fr:text-accent-on-primary"
-          : "fr:border-line-strong fr:bg-scrim",
-      )}
-    >
-      {picked ? <Symbol name="check" size="small" /> : null}
-    </span>
   );
 }
 

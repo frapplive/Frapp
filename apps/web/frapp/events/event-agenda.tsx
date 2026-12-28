@@ -20,6 +20,7 @@ import {
 import type { EventPage } from "@repo/hooks/event-page";
 import { EVENT_AGENDA_ITEM_MAX, frappLinkWebHref } from "@repo/validation";
 import { usePaidWriteHold } from "../chat/chapter-modules";
+import { FOCUS_CLASS } from "@repo/ui/web/focus";
 import { Button } from "@repo/ui/web/button";
 import { Checkbox } from "@repo/ui/web/checkbox";
 import { Chip } from "@repo/ui/web/chip";
@@ -27,6 +28,7 @@ import { IconButton } from "@repo/ui/web/icon-button";
 import type { MenuEntry } from "@repo/ui/web/menu";
 import { SectionHeader } from "@repo/ui/web/section-header";
 import { LinkButton } from "@repo/ui/web/link-button";
+import { pressAttributes } from "@repo/ui/web/press-name";
 import { AddLine } from "@repo/ui/web/add-line";
 import { Sortable, type SortableRow } from "@repo/ui/web/sortable";
 import { errorToast } from "@repo/ui/web/toast";
@@ -248,13 +250,14 @@ function agendaRow(agenda: EventAgenda, row: AgendaRowView): SortableRow {
       <>
         {source ? `${source} · ` : null}
         <Link
+          {...pressAttributes("event-agenda: from chat")}
           href={frappLinkWebHref({
             id: item.id,
             kind: "message",
             channel_id: fromMessage.channel_id,
             message_id: fromMessage.message_id,
           })}
-          className="fr:font-semibold fr:text-accent-text fr:hover:underline"
+          className={`fr:font-semibold fr:text-accent-text fr:hover:underline ${FOCUS_CLASS}`}
         >
           {CHANNEL_MEETING_WORDS.fromChat}
         </Link>

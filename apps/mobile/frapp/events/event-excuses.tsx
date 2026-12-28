@@ -1,4 +1,4 @@
-import { StyleSheet, Text, View } from "react-native";
+import { StyleSheet, View } from "react-native";
 import {
   useDecideEventExcuse,
   useEditEventExcuse,
@@ -17,7 +17,8 @@ import {
   type EventPageMyExcuse,
 } from "@repo/hooks/event-page";
 import { EVENT_EXCUSE_REASON_MAX } from "@repo/validation";
-import { color, radius, size, space, text } from "@repo/theme/phone";
+import { size, space } from "@repo/theme/phone";
+import { SaidCard } from "@repo/ui/phone/said-card";
 import { Button } from "@repo/ui/phone/button";
 import { Face } from "@repo/ui/phone/face";
 import { useFailureToast } from "@repo/ui/phone/failure-toast";
@@ -128,11 +129,12 @@ export function MyExcuse({
     );
   }
   return (
-    <View accessibilityLabel={mine.title} style={styles.card}>
-      <Text style={styles.title}>{mine.title}</Text>
-      {mine.reason ? <Text style={styles.reason}>“{mine.reason}”</Text> : null}
-      {mine.meta ? <Text style={styles.meta}>{mine.meta}</Text> : null}
-      {mine.detail ? <Text style={styles.meta}>{mine.detail}</Text> : null}
+    <SaidCard
+      title={mine.title}
+      quote={mine.reason}
+      meta={mine.meta}
+      detail={mine.detail}
+    >
       {mine.canEdit || mine.canWithdraw ? (
         <View style={styles.actions}>
           {mine.canEdit ? (
@@ -152,7 +154,7 @@ export function MyExcuse({
           ) : null}
         </View>
       ) : null}
-    </View>
+    </SaidCard>
   );
 }
 
@@ -250,18 +252,6 @@ const styles = StyleSheet.create({
     paddingBottom: space[3],
   },
   offer: { paddingHorizontal: size.screenInset, alignItems: "flex-start" },
-  card: {
-    marginHorizontal: size.screenInset,
-    borderRadius: radius.pane,
-    borderWidth: 1,
-    borderColor: color.line,
-    backgroundColor: color.pane,
-    padding: space[3],
-    gap: space[1],
-  },
-  title: { ...text("body", "semibold"), color: color.text },
-  reason: { ...text("label"), color: color.text },
-  meta: { ...text("meta"), color: color.textMuted },
   actions: { flexDirection: "row", gap: space[2], marginTop: space[2] },
   sheet: { gap: space[3], paddingBottom: space[2] },
 });

@@ -262,7 +262,7 @@ export function PhotosPage() {
               lead={index === 0 && album.cover !== null}
               busy={busyId === album.id}
               entries={albumEntries(album)}
-              {...warmsAddress(
+              warm={warmsAddress(
                 `${PLACE_PATHS.photos}?${A.album}=${encodeURIComponent(album.id)}`,
               )}
               onClick={() => openAlbum(album.id)}

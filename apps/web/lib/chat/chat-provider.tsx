@@ -5,10 +5,6 @@
  * `/chat` surface. Mounts under the existing `FrappProvider` + `QueryProvider` +
  * `NetworkProvider` in the dashboard tree, so by the time it renders we have
  * a query client, an api-sdk client, and the active chapter id available.
- *
- * Chapter branding is NOT applied here any more: `useChapterTheme()` moved to
- * `DashboardShell` with the #920 reskin, so the accent paints shell-wide
- * instead of only while a chat route is mounted.
  */
 
 import { useContext, useEffect, useMemo } from "react";
@@ -70,7 +66,7 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
 
   /*
     The realtime manager's lifecycle is not this provider's (#3745): it is bound
-    for the whole dashboard by `useChatRealtimeBinding`, from `DashboardShell`,
+    for the whole dashboard by `useChatRealtimeBinding`, from `ShellLive`,
     so the nav's Chat row stays live off `/chat`. This provider mounts and
     unmounts with every trip in and out of `/chat`, and must not configure or
     destroy a manager the shell owns (`realtime-resilience` rule 1).

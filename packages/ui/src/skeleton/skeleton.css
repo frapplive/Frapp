@@ -48,6 +48,9 @@
   .ui-skeleton-words:where(.ui-skeleton-words--role-display) {
     height: var(--fr-text-display--line-height);
   }
+  .ui-skeleton-words:where(.ui-skeleton-words--role-heading) {
+    height: var(--fr-text-heading--line-height);
+  }
   .ui-skeleton-words:where(.ui-skeleton-words--role-title) {
     height: var(--fr-text-title--line-height);
   }

@@ -15,6 +15,8 @@ export type LinkButtonProps = {
    * of a page's own words, for one that stands among them.
    */
   tone?: "quiet" | "words";
+  /** It stands where nothing else says it is a press: a card, a sentence. */
+  underlined?: boolean;
   /** It goes to a page of its own: quiet, with a row's arrow. */
   opens?: boolean;
   /**
@@ -22,6 +24,8 @@ export type LinkButtonProps = {
    * unread): it stays where it is, greyed, and a press does nothing.
    */
   disabled?: boolean;
+  /** What it does is on its way: greyed until it is done. */
+  pending?: boolean;
   /**
    * Why it can't be done yet: greyed, and a press says the reason instead of
    * acting. `null` once it is met, so it keeps its place and its focus.
@@ -38,16 +42,18 @@ export type LinkButtonProps = {
 export function linkPicks({
   tone,
   opens,
+  underlined,
   disabled,
+  pending,
   unmet,
 }: Partial<LinkButtonProps>) {
-  const off = Boolean(disabled || unmet);
+  const off = Boolean(disabled || pending || unmet);
   // None is the chapter's color.
   const ink = off ? "off" : opens ? "quiet" : tone;
-  const hover = ink === "quiet" ? "quiet" : "line";
+  const hover = underlined ? "under" : ink === "quiet" ? "quiet" : "line";
   return {
     off,
-    rest: { ink },
+    rest: { ink, line: underlined ? "under" : undefined },
     /** What it wears while it is used. */
     live: off ? {} : ({ hover, press: "down" } as const),
   } as const;

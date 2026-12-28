@@ -18,9 +18,11 @@ import {
   USER_CITY_MAX_LENGTH,
   USER_COMPANY_MAX_LENGTH,
 } from "@repo/validation";
-import { color, radius, size, space, text } from "@repo/theme/phone";
-import { ProblemLine, SwitchRow, TypeRow } from "../calendar/form-rows";
+import { color, size, space, text } from "@repo/theme/phone";
+import { SwitchRow } from "../calendar/form-rows";
+import { FormRow, RowProblem, TypeRow } from "@repo/ui/phone/form-row";
 import { AtInset } from "@repo/ui/phone/edge";
+import { EditBadge } from "@repo/ui/phone/edit-badge";
 import { Face } from "@repo/ui/phone/face";
 import { Header } from "../ui/header";
 import { LockMark } from "@repo/ui/phone/word-mark";
@@ -29,11 +31,9 @@ import { NumberField } from "@repo/ui/phone/number-field";
 import { PaperField } from "@repo/ui/phone/paper-field";
 import { Picker } from "@repo/ui/phone/picker";
 import { pressTag } from "@repo/ui/phone/press-name";
-import { useAccent } from "@repo/ui/phone/around";
 import { Group } from "@repo/ui/phone/group";
 import { Screen } from "../ui/screen";
 import { Skeleton, SkeletonRow, SkeletonTicket } from "@repo/ui/phone/skeleton";
-import { Symbol } from "@repo/ui/phone/symbol";
 import { clearFailure, errorToast, toast } from "@repo/ui/phone/toast";
 import { DraftRestored, useUnsavedGuard } from "@repo/ui/phone/unsaved-guard";
 import { usePhotoChange } from "./photo-change";
@@ -120,9 +120,6 @@ function EditProfileForm({
     });
 
   const focusOn = (field: ProfileDraftField) => focus === field;
-  /** What is wrong in a group, said under it: Save stops at the first. */
-  const wrong = (...fields: ProfileDraftField[]) =>
-    fields.map(problemOn).find(Boolean) ?? null;
 
   return (
     <Screen
@@ -140,38 +137,43 @@ function EditProfileForm({
         ) : null}
 
         <Group>
-          <View style={styles.you}>
-            <OwnPhoto profile={profile} />
-            <View style={styles.names}>
-              {profile.nameLocked ? (
-                // A name the chapter set is a fact, not a field (#7898 row
-                // 11): plain, with a lock whose word says why.
-                <View style={styles.locked}>
-                  <Text style={[styles.name, styles.shrinks]}>
-                    {profile.displayName ?? ""}
-                  </Text>
-                  <LockMark why={WORDS.nameLocked} />
-                </View>
-              ) : (
-                <>
-                  <NameField
-                    label={WORDS.firstName}
-                    value={draft.firstName}
-                    autoComplete="given-name"
-                    onChange={(value) => set("firstName", value)}
-                  />
-                  <View style={styles.rule} />
-                  <NameField
-                    label={WORDS.lastName}
-                    value={draft.lastName}
-                    autoComplete="family-name"
-                    onChange={(value) => set("lastName", value)}
-                  />
-                </>
-              )}
+          <View>
+            <View style={styles.you}>
+              <OwnPhoto profile={profile} />
+              <View style={styles.names}>
+                {profile.nameLocked ? (
+                  // A name the chapter set is a fact, not a field (#7898 row
+                  // 11): plain, with a lock whose word says why.
+                  <View style={styles.locked}>
+                    <Text style={[styles.name, styles.shrinks]}>
+                      {profile.displayName ?? ""}
+                    </Text>
+                    <LockMark why={WORDS.nameLocked} />
+                  </View>
+                ) : (
+                  <>
+                    <NameField
+                      label={WORDS.firstName}
+                      value={draft.firstName}
+                      autoComplete="given-name"
+                      onChange={(value) => set("firstName", value)}
+                    />
+                    <View style={styles.rule} />
+                    <NameField
+                      label={WORDS.lastName}
+                      value={draft.lastName}
+                      autoComplete="family-name"
+                      onChange={(value) => set("lastName", value)}
+                    />
+                  </>
+                )}
+              </View>
             </View>
+            <RowProblem
+              error={problemOn("firstName") ?? problemOn("lastName")}
+            />
           </View>
-          <View style={styles.bio}>
+          <FormRow error={problemOn("bio")}>
             <PaperField
               at={{ testID: "bio", style: styles.words }}
               on="page"
@@ -183,13 +185,13 @@ function EditProfileForm({
               autoFocus={focusOn("bio")}
               onChange={(value) => set("bio", value)}
             />
-          </View>
+          </FormRow>
         </Group>
-        <ProblemLine problem={wrong("firstName", "lastName", "bio")} />
 
         <Group>
           <TypeRow
             title={WORDS.pronouns}
+            error={problemOn("pronouns")}
             placeholder={WORDS.add}
             value={draft.pronouns}
             maxLength={PRONOUNS_MAX_LENGTH}
@@ -197,45 +199,46 @@ function EditProfileForm({
           />
           <TypeRow
             title={WORDS.phone}
+            error={problemOn("phone")}
             placeholder={WORDS.add}
             value={draft.phone}
-            keyboardType="phone-pad"
-            autoComplete="tel"
+            kind="phone"
             autoFocus={focusOn("phone")}
             onChange={form.typePhone}
             onBlur={form.tidyPhone}
           />
-          <View style={styles.birthday}>
-            <Text style={styles.label}>{WORDS.birthday}</Text>
-            <View style={styles.when}>
-              <Picker
-                size="small"
-                label={WORDS.birthdayMonth}
-                placeholder={WORDS.add}
-                value={draft.birthdayMonth || null}
-                options={BIRTHDAY_MONTH_OPTIONS}
-                onChange={form.setMonth}
-              />
-              {draft.birthdayMonth ? (
-                <>
-                  <NumberField
-                    label={WORDS.birthdayDay}
-                    placeholder={WORDS.birthdayDay}
-                    value={draft.birthdayDay}
-                    max={31}
-                    onChange={(value) => set("birthdayDay", value)}
-                  />
-                  <NumberField
-                    label={`${WORDS.birthdayYear}, optional`}
-                    placeholder={WORDS.birthdayYear}
-                    value={draft.birthdayYear}
-                    max={9999}
-                    onChange={(value) => set("birthdayYear", value)}
-                  />
-                </>
-              ) : null}
-            </View>
-          </View>
+          <FormRow title={WORDS.birthday} error={form.birthdayProblem}>
+            <Picker
+              size="small"
+              label={WORDS.birthdayMonth}
+              placeholder={WORDS.add}
+              value={draft.birthdayMonth || null}
+              options={BIRTHDAY_MONTH_OPTIONS}
+              onChange={form.setMonth}
+            />
+            {draft.birthdayMonth ? (
+              <>
+                <NumberField
+                  label={WORDS.birthdayDay}
+                  placeholder={WORDS.birthdayDay}
+                  value={draft.birthdayDay}
+                  max={31}
+                  invalid={Boolean(problemOn("birthdayDay"))}
+                  error={problemOn("birthdayDay")}
+                  onChange={(value) => set("birthdayDay", value)}
+                />
+                <NumberField
+                  label={`${WORDS.birthdayYear}, optional`}
+                  placeholder={WORDS.birthdayYear}
+                  value={draft.birthdayYear}
+                  max={9999}
+                  invalid={Boolean(problemOn("birthdayYear"))}
+                  error={problemOn("birthdayYear")}
+                  onChange={(value) => set("birthdayYear", value)}
+                />
+              </>
+            ) : null}
+          </FormRow>
           {draft.birthdayMonth ? (
             <SwitchRow
               title={WORDS.shareBirthday}
@@ -246,13 +249,11 @@ function EditProfileForm({
             />
           ) : null}
         </Group>
-        <ProblemLine
-          problem={wrong("pronouns", "phone") ?? form.birthdayProblem}
-        />
 
         <Group>
           <TypeRow
             title={WORDS.major}
+            error={problemOn("major")}
             placeholder={WORDS.add}
             value={draft.major}
             maxLength={MAJOR_MAX_LENGTH}
@@ -261,9 +262,10 @@ function EditProfileForm({
           />
           <TypeRow
             title={WORDS.graduating}
+            error={problemOn("graduationYear")}
             placeholder={WORDS.add}
             value={draft.graduationYear}
-            numeric
+            kind="number"
             maxLength={4}
             autoFocus={focusOn("graduationYear")}
             onChange={(value) => set("graduationYear", value)}
@@ -271,6 +273,7 @@ function EditProfileForm({
           {form.afterGraduation ? (
             <TypeRow
               title={WORDS.city}
+              error={problemOn("city")}
               placeholder={WORDS.add}
               value={draft.city}
               maxLength={USER_CITY_MAX_LENGTH}
@@ -281,6 +284,7 @@ function EditProfileForm({
           {form.afterGraduation ? (
             <TypeRow
               title={WORDS.company}
+              error={problemOn("company")}
               placeholder={WORDS.add}
               value={draft.company}
               maxLength={USER_COMPANY_MAX_LENGTH}
@@ -289,9 +293,6 @@ function EditProfileForm({
             />
           ) : null}
         </Group>
-        <ProblemLine
-          problem={wrong("major", "graduationYear", "city", "company")}
-        />
       </View>
       {guard.dialog}
     </Screen>
@@ -303,7 +304,6 @@ function OwnPhoto({ profile }: { profile: OwnProfile }) {
   const faces = useMemberDisplayNames();
   const photo = usePhotoChange();
   const menu = useMenu();
-  const accent = useAccent();
   return (
     <>
       <Pressable
@@ -318,9 +318,7 @@ function OwnPhoto({ profile }: { profile: OwnProfile }) {
           src={profile.photoUrl ?? faces.avatarFor(profile.id)}
           tint={faces.avatarTintFor(profile.id)}
         />
-        <View style={[styles.pencil, { backgroundColor: accent.primary }]}>
-          <Symbol name="edit" size="small" tint={accent.onPrimary} />
-        </View>
+        <EditBadge as="accent" />
       </Pressable>
       <Menu
         at={menu.at}
@@ -382,37 +380,5 @@ const styles = StyleSheet.create({
     gap: space[1],
     minHeight: size.touch,
   },
-  pencil: {
-    position: "absolute",
-    right: 0,
-    bottom: 0,
-    width: size.mark,
-    height: size.mark,
-    alignItems: "center",
-    justifyContent: "center",
-    borderRadius: radius.full,
-  },
-  bio: {
-    minHeight: size.row,
-    justifyContent: "center",
-    paddingHorizontal: size.controlInset,
-    paddingVertical: space[3],
-  },
   words: { ...text("bodyLarge"), color: color.text },
-  birthday: {
-    minHeight: size.row,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: space[3],
-    paddingHorizontal: size.controlInset,
-    paddingVertical: space[1.5],
-  },
-  label: { ...text("bodyLarge", "semibold"), color: color.text },
-  when: {
-    flex: 1,
-    flexDirection: "row",
-    flexWrap: "wrap",
-    justifyContent: "flex-end",
-    gap: space[2],
-  },
 });

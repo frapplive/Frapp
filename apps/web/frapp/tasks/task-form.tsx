@@ -268,7 +268,7 @@ function TaskFormFrame({
   } = useTaskFormFields(form);
   const guard = useUnsavedGuard({ changed: form.changed });
   const written = useStepsToWrite(form, rows.steps);
-  const titleRef = useFocusFirst<HTMLTextAreaElement>(startsInName);
+  const titleRef = useFocusFirst(startsInName);
   const names = useMemberDisplayNames();
   const { avatarFor, avatarTintFor } = names;
 

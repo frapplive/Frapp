@@ -20,7 +20,6 @@ Advisory today, and what each waits for:
 | oasdiff against the pull request's base | The newest web app ships with the API change. |
 | `nestjs-typed` | It has a backlog and is set to `warn`. |
 | knip (`npm run check:knip`) | Local only until its backlog is cleared ([#4544](https://github.com/frapplive/Frapp/issues/4544)). |
-| Web and phone pairs, one side changed | Flagged, not blocked: a fix to one app is real, and the pair's own specs catch drift (Paul, 2026-12-13). |
 
 Before you add or change a required check:
 
@@ -55,7 +54,7 @@ PLAYWRIGHT_BASE_URL=http://localhost:3000 APP_WALK=1 npx playwright test app-wal
 PLAYWRIGHT_BASE_URL=http://localhost:3000 FLOOR_SIGN_IN=1 npx playwright test responsive-floor document-fit nav-fit composer-width menu-floor holds-still
 ```
 
-`holds-still` opens twelve pages with their API reads landing apart and fails when something already drawn moves (#7607). It names what moved. To fix it, hold the place of what landed above.
+`holds-still` opens pages with their API reads landing apart and fails when something already drawn moves (#7607). It names what moved. To fix it, hold the place of what landed above.
 
 A new screen is walked only once you add it to the lists in `tests/visual/app-walk.spec.ts`. A green walk says nothing about the phone app, wrong content on a screen that loads, a break that needs several steps, or a fault that a retry hides.
 

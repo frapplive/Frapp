@@ -4,18 +4,17 @@ import { useAskThreadRows } from "@repo/hooks";
 import { useShellLook } from "@repo/hooks/shell-look";
 import { ASK_THREADS_COPY } from "@repo/validation";
 import { useAskHost } from "../ask/ask-host";
-import { FrappIntelligenceMark } from "../ask/wordmark";
+import { IntelligenceMark } from "@repo/ui/web/intelligence-mark";
 import { cn } from "../ui/cn";
-import { EmojiText } from "@repo/ui/web/emoji";
 import { FOCUS_INSIDE_CLASS } from "@repo/ui/web/focus";
 import { pressAttributes } from "@repo/ui/web/press-name";
+import { ThreadRow } from "@repo/ui/web/thread-row";
 import { HomePlace } from "./home-place";
 import {
   useShellPanel,
   useShellPanelView,
   type ShellPanel,
 } from "./shell-panel";
-import { ElbowRow } from "./thread-rows";
 
 /** How many of the member's threads sit under the row (#8548). */
 const SHOWN = 3;
@@ -70,7 +69,7 @@ function Rows({ panel }: { panel: ShellPanel }) {
           FOCUS_INSIDE_CLASS,
         )}
       >
-        <FrappIntelligenceMark size="body" />
+        <IntelligenceMark />
       </button>
       {threads.length > 0 ? (
         <ul
@@ -78,19 +77,14 @@ function Rows({ panel }: { panel: ShellPanel }) {
           className="fr:m-0 fr:flex fr:list-none fr:flex-col fr:p-0"
         >
           {threads.map((thread, index) => (
-            <ElbowRow
+            <ThreadRow
               key={thread.key}
-              lead="channel"
+              title={thread.title}
+              track="Frapp Intelligence thread"
               last={index === threads.length - 1}
-              state={thread.key === lit ? "held" : "read"}
-              aria-current={thread.key === lit ? "true" : undefined}
-              {...pressAttributes("Frapp Intelligence thread")}
+              shown={thread.key === lit ? "panel" : undefined}
               onClick={() => panel.openThread(thread)}
-            >
-              <span className="fr:min-w-0 fr:flex-1 fr:truncate">
-                <EmojiText text={thread.title} />
-              </span>
-            </ElbowRow>
+            />
           ))}
         </ul>
       ) : null}

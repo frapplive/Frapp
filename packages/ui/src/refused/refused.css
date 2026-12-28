@@ -1,0 +1,18 @@
+/* GENERATED from refused.look.ts. Don't edit: npm run looks:write -w packages/ui */
+@layer components {
+  .ui-refused-line {
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-refused-line {
+    font-size: var(--fr-text-meta);
+    line-height: var(--fr-text-meta--line-height);
+    letter-spacing: var(--fr-text-meta--letter-spacing);
+    font-weight: var(--fr-text-meta--font-weight);
+    color: var(--fr-color-bad);
+  }
+  .ui-refused-line:where(.ui-refused-line--at-under) {
+    text-align: center;
+  }
+}

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { selectionHaptic } from "@repo/ui/phone/haptics";
 import {
   WHO_FINDER_WORDS,
@@ -9,12 +9,12 @@ import {
   type WhoChoice,
   type WhoSubmit,
 } from "@repo/hooks/event-who-choices";
-import { color, opacity, radius, size, space, text } from "@repo/theme/phone";
+import { space } from "@repo/theme/phone";
 import { Button } from "@repo/ui/phone/button";
 import { Face } from "@repo/ui/phone/face";
 import { SearchField } from "@repo/ui/phone/field";
 import { EmptyLine } from "@repo/ui/phone/empty-line";
-import { Symbol } from "@repo/ui/phone/symbol";
+import { MenuHeading, menuRow, OptionBody } from "@repo/ui/phone/menu-row";
 
 /** How tall the list stands before it scrolls, so the bubble stays small. */
 const LIST_HEIGHT = space[16] * 4;
@@ -124,12 +124,9 @@ export function WhoFinder({
               {/* A heading where the lines change kind: Roles and tiers, People. */}
               {choice.section &&
               choice.section !== found[index - 1]?.section ? (
-                <Text
-                  accessibilityRole="header"
-                  style={[styles.heading, index > 0 && styles.headingAfter]}
-                >
-                  {choice.section}
-                </Text>
+                <View style={index > 0 && styles.headingAfter}>
+                  <MenuHeading>{choice.section}</MenuHeading>
+                </View>
               ) : null}
               <WhoLine
                 choice={choice}
@@ -193,47 +190,40 @@ function WhoLine({
         selectionHaptic();
         onPress(!on);
       }}
-      style={({ pressed }) => [
-        styles.line,
-        on && !held && styles.lineOn,
-        fixed && styles.disabled,
-        !fixed && pressed && styles.pressed,
-      ]}
+      {...menuRow({ disabled: fixed, picked: on && !held })}
     >
-      {choice.kind === "person" ? (
-        <Face
-          name={choice.name}
-          src={look?.src ?? null}
-          tint={look?.tint ?? null}
-          size="base"
-        />
-      ) : (
-        <Face
-          name={choice.name}
-          shape="thing"
-          size="base"
-          symbol={whoChoiceSymbol(choice)}
-          // A role's own colour, as its chip and the `@` list wear it.
-          symbolTint={choice.color ?? null}
-        />
-      )}
-      <View style={styles.words}>
-        <Text
-          numberOfLines={1}
-          style={[styles.name, look?.color ? { color: look.color } : null]}
-        >
-          {choice.name}
-        </Text>
-        {detail ? (
-          <Text numberOfLines={1} style={styles.detail}>
-            {detail}
-          </Text>
-        ) : null}
-      </View>
-      <View style={styles.check}>
-        {on ? <Symbol name="check" size="small" /> : null}
-      </View>
+      <OptionBody
+        lead={<WhoLead choice={choice} />}
+        label={choice.name}
+        tint={look?.color ?? undefined}
+        detail={detail ?? undefined}
+        checked={on}
+        disabled={fixed}
+        keepsRoom
+      />
     </Pressable>
+  );
+}
+
+/** A person's photo or initials, or a set's mark in its role's color. */
+function WhoLead({ choice }: { choice: WhoChoice }) {
+  if (choice.kind === "person")
+    return (
+      <Face
+        name={choice.name}
+        src={choice.look?.src ?? null}
+        tint={choice.look?.tint ?? null}
+        size="base"
+      />
+    );
+  return (
+    <Face
+      name={choice.name}
+      shape="thing"
+      size="base"
+      symbol={whoChoiceSymbol(choice)}
+      symbolTint={choice.color ?? null}
+    />
   );
 }
 
@@ -241,28 +231,8 @@ const styles = StyleSheet.create({
   body: { gap: space[2], padding: space[1.5] },
   scroll: { maxHeight: LIST_HEIGHT },
   list: { gap: space[0.5] },
-  line: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: space[3],
-    minHeight: size.touch,
-    paddingHorizontal: space[2],
-    borderRadius: radius.tile,
-  },
-  lineOn: { backgroundColor: color.fillActive },
-  disabled: { opacity: opacity.disabled },
-  pressed: { opacity: opacity.pressed },
-  words: { flex: 1, minWidth: 0 },
-  name: { ...text("body"), color: color.text },
-  check: { width: size.icon, alignItems: "center" },
-  heading: {
-    ...text("meta"),
-    color: color.textMuted,
-    paddingHorizontal: space[2],
-    paddingBottom: space[1],
-  },
-  headingAfter: { paddingTop: space[2] },
-  detail: { ...text("meta"), color: color.textMuted },
+  // Clear of the lines above it.
+  headingAfter: { paddingTop: space[1] },
   foot: {
     flexDirection: "row",
     alignItems: "center",

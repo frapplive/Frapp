@@ -24,6 +24,7 @@ import {
 } from "../recruitment/public/fragment-token";
 import { SignInHere } from "../start/sign-in-here";
 import { useStartSession } from "../start/use-start-session";
+import { FOCUS_CLASS } from "@repo/ui/web/focus";
 import { Button } from "@repo/ui/web/button";
 import { pressAttributes } from "@repo/ui/web/press-name";
 import { Group } from "@repo/ui/web/group";
@@ -278,7 +279,7 @@ function Reference({ track, text }: { track: string; text: string }) {
       {...(href.startsWith("mailto:")
         ? null
         : { target: "_blank", rel: "noopener noreferrer nofollow" })}
-      className="fr:text-text fr:underline fr:underline-offset-4"
+      className={`fr:text-text fr:underline fr:underline-offset-4 ${FOCUS_CLASS}`}
     >
       {text}
     </a>

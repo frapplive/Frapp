@@ -106,7 +106,6 @@ export * from "./members-settings";
 export * from "./mention-rows";
 export * from "./name-boxes";
 export * from "./name-conversation";
-// The new Frapp preview switch (cutover Stage 0, #6443).
 export * from "./needs-you";
 export * from "./needs-you-writes";
 export * from "./new-messages";
@@ -325,3 +324,4 @@ export * from "./use-who-can";
 export * from "./wall-calendar";
 export * from "./whats-new-seen";
 export * from "./whats-new-seen-query";
+export * from "./when-times";

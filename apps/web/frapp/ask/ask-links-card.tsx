@@ -1,9 +1,7 @@
 "use client";
 
-import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useContext, useRef, useState, type ReactNode } from "react";
-import { useLinkPreviewImage } from "@repo/hooks";
+import { useContext, useRef, useState } from "react";
 import {
   askLinkLines,
   askLinkRows,
@@ -11,6 +9,7 @@ import {
   useAskLinkTask,
   type AskLinkAction,
   type AskLinkRow,
+  useAskLinkPicture,
 } from "@repo/hooks/use-ask-links";
 import {
   ASK_LINK_WORDS,
@@ -25,10 +24,10 @@ import { taskPagePath } from "../tasks/task-paths";
 import { Button } from "@repo/ui/web/button";
 import { cn } from "../ui/cn";
 import { useElementWidth } from "../ui/element-width";
-import { FOCUS_CLASS } from "@repo/ui/web/focus";
 import { MoreMenu, type MenuEntry } from "@repo/ui/web/menu";
+import { DoneLink } from "@repo/ui/web/done-link";
+import { LinkPicture } from "@repo/ui/web/link-picture";
 import { Popover } from "@repo/ui/web/popover";
-import { pressAttributes } from "@repo/ui/web/press-name";
 import { Group } from "@repo/ui/web/group";
 import { Row } from "@repo/ui/web/row";
 import { Symbol } from "@repo/ui/web/symbol";
@@ -222,7 +221,7 @@ function LinkItem({
         href={own ?? row.link.url}
         newTab={!own}
         lead={
-          alone ? <LinkPicture row={row} /> : <AskLinkSymbol mark={row.mark} />
+          alone ? <PictureOf row={row} /> : <AskLinkSymbol mark={row.mark} />
         }
         title={row.name}
         {...askLinkLines(row, alone)}
@@ -279,10 +278,9 @@ function LinkItem({
                     return (
                       <DoneLink
                         key={action}
+                        label={ASK_LINK_WORDS.inDocuments}
                         href={documentWebHref(item.document!.id)}
-                      >
-                        {ASK_LINK_WORDS.inDocuments}
-                      </DoneLink>
+                      />
                     );
                   case "attach":
                     return (
@@ -297,9 +295,11 @@ function LinkItem({
                     );
                   case "on-task":
                     return (
-                      <DoneLink key={action} href={taskPagePath(item.task!.id)}>
-                        {ASK_LINK_WORDS.onYourTask}
-                      </DoneLink>
+                      <DoneLink
+                        key={action}
+                        label={ASK_LINK_WORDS.onYourTask}
+                        href={taskPagePath(item.task!.id)}
+                      />
                     );
                 }
               })}
@@ -321,56 +321,10 @@ function LinkItem({
   );
 }
 
-/** What was done with the link, and the way to where it went. */
-function DoneLink({ href, children }: { href: string; children: string }) {
-  return (
-    <Link
-      {...pressAttributes(children)}
-      href={href}
-      className={cn(
-        // Its press has room round the words, which stand at the card's inset.
-        "fr:-ml-2 fr:inline-flex fr:h-control-small fr:items-center fr:gap-1.5 fr:rounded-button fr:px-2 fr:text-label fr:font-semibold fr:text-text fr:no-underline fr:transition-colors fr:hover:bg-fill-hover",
-        FOCUS_CLASS,
-      )}
-    >
-      <Symbol name="check" size="small" className="fr:text-ok" />
-      {children}
-    </Link>
-  );
-}
-
-/**
- * The link's preview picture, from the message it was posted in and never
- * from the site (`useLinkPreviewImage`), or its mark on a tile.
- */
-function LinkPicture({ row }: { row: AskLinkRow }): ReactNode {
-  const { message, link, mark } = row;
-  const shown = link.has_image && message !== null;
-  const image = useLinkPreviewImage(
-    message?.channelId ?? "",
-    message?.messageId ?? "",
-    link.url,
-    shown,
-  );
-  // Held while its address is on the way, so the words never shift.
-  if (shown && (image.isPending || image.data)) {
-    return (
-      <span className="fr:block fr:h-16 fr:w-12 fr:overflow-hidden fr:rounded-chip fr:bg-fill-active">
-        {image.data ? (
-          // eslint-disable-next-line @next/next/no-img-element -- a signed URL into Chat's private storage; next/image would proxy it through the web host.
-          <img
-            src={image.data}
-            alt=""
-            decoding="async"
-            className="fr:block fr:size-full fr:object-cover fr:object-top"
-          />
-        ) : null}
-      </span>
-    );
-  }
-  return (
-    <span className="fr:grid fr:size-10 fr:place-items-center fr:rounded-tile fr:bg-fill-active fr:text-text">
-      <AskLinkSymbol mark={mark} />
-    </span>
-  );
-}
+/** The link's preview picture, or its mark. */
+const PictureOf = ({ row }: { row: AskLinkRow }) => (
+  <LinkPicture
+    src={useAskLinkPicture(row)}
+    mark={<AskLinkSymbol mark={row.mark} />}
+  />
+);

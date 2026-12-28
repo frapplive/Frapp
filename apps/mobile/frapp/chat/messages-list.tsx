@@ -1,10 +1,9 @@
 import { failureLine } from "@repo/hooks/error-copy";
-import { Fragment, useMemo, useRef, useState } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Fragment, useMemo, useState } from "react";
+import { StyleSheet, View } from "react-native";
 import {
   channelPreviewLine,
   conversationReadStatus,
-  CONVERSATION_READ_STATUS_LABEL,
   NO_MESSAGES_PREVIEW,
   type ChannelLatestMessage,
 } from "@repo/chat-core/channel-preview";
@@ -39,15 +38,12 @@ import {
   SHELL_WORDS,
 } from "@repo/validation";
 import { useRouter } from "expo-router";
-import { color, size, space, text } from "@repo/theme/phone";
-import { emojiText } from "@repo/ui/phone/emoji";
+import { space } from "@repo/theme/phone";
+import { ConversationRow } from "@repo/ui/phone/conversation-row";
 import { EmptyPlace, NothingFound } from "@repo/ui/phone/empty-place";
-import { Face } from "@repo/ui/phone/face";
 import { Header } from "../ui/header";
-import { type MenuEntry, useThingMenu } from "@repo/ui/phone/menu";
 import { Group } from "@repo/ui/phone/group";
 import { Screen } from "../ui/screen";
-import { ReadMark } from "@repo/ui/phone/read-mark";
 import { SectionHeader } from "@repo/ui/phone/section-header";
 import { EmptyLine } from "@repo/ui/phone/empty-line";
 import { ErrorCard } from "@repo/ui/phone/error-card";
@@ -58,7 +54,6 @@ import { useShellNav } from "../shell/use-shell-nav";
 import { useChannelRowMenus } from "./channel-row-menu";
 import { useConversationActions } from "./conversation-menu";
 import { ThreadRows } from "./thread-rows";
-import { UnreadDot } from "@repo/ui/phone/unread";
 import { ViewWord } from "@repo/ui/phone/view-word";
 
 /** A direct conversation, as far as Messages reads it. */
@@ -302,7 +297,7 @@ export function MessagesList({
               ? unreadAnnouncement(channelCounts, true)
               : null
           }
-          onOpen={() => (kept ? reopen(channel) : onOpen(channel.id))}
+          onPress={() => (kept ? reopen(channel) : onOpen(channel.id))}
           menu={kept ? undefined : menus.entriesFor(channel)}
         />
         {/* A group's active threads sit under it, as a channel's do on chat
@@ -413,102 +408,9 @@ export function useConversationMenus({
   };
 }
 
-/**
- * One conversation's row: its face, its name, and under it the read check
- * and its last line. Not `Row`, whose meta line is words only: the check
- * sits before the line, as web's row draws it. Unread is the name in bold
- * and a dot at the trailing edge, as a channel's row is.
- */
-function ConversationRow({
-  title,
-  face,
-  line,
-  status,
-  unread,
-  onOpen,
-  menu,
-}: {
-  title: string;
-  face: { src: string | null; tint: { fill: string; text: string } | null };
-  /** The last line, `null` for a hidden conversation, whose isn't read. */
-  line: string | null;
-  status: ReturnType<typeof conversationReadStatus>;
-  /** What is new in it, in words, `null` when nothing is. */
-  unread: string | null;
-  onOpen: () => void;
-  /** Its own menu, on a long press (#7899). */
-  menu?: readonly MenuEntry[];
-}) {
-  const box = useRef<View>(null);
-  const thing = useThingMenu(menu, { label: title, box });
-  const label = [
-    title,
-    unread,
-    status ? CONVERSATION_READ_STATUS_LABEL[status] : null,
-    line,
-  ]
-    .filter(Boolean)
-    .join(", ");
-  return (
-    <>
-      <Pressable
-        ref={box}
-        accessibilityRole="button"
-        accessibilityLabel={label}
-        {...thing.actions}
-        onPress={onOpen}
-        onLongPress={thing.onLongPress}
-        style={({ pressed }) => [
-          styles.row,
-          (pressed || thing.isOpen) && styles.pressed,
-        ]}
-      >
-        <Face name={title} src={face.src} tint={face.tint} size="medium" />
-        <View style={styles.words}>
-          <Text
-            numberOfLines={1}
-            style={[styles.title, unread ? styles.titleUnread : null]}
-          >
-            {emojiText(title, "bodyLarge")}
-          </Text>
-          {line === null ? null : (
-            <View style={styles.lineRow}>
-              {status ? <ReadMark status={status} /> : null}
-              <Text
-                numberOfLines={1}
-                style={[styles.line, unread ? styles.lineUnread : null]}
-              >
-                {emojiText(line, "meta")}
-              </Text>
-            </View>
-          )}
-        </View>
-        {unread ? <UnreadDot /> : null}
-      </Pressable>
-      {thing.node}
-    </>
-  );
-}
-
 const NO_CATEGORIES: readonly never[] = [];
 
 const styles = StyleSheet.create({
   list: { gap: space[2] },
   section: { gap: space[1] },
-  row: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: space[3],
-    minHeight: size.rowLarge,
-    paddingLeft: size.controlInset,
-    paddingRight: size.controlInset,
-    paddingVertical: space[1.5],
-  },
-  pressed: { backgroundColor: color.fillHover },
-  words: { flex: 1, gap: space[0.5] },
-  title: { ...text("bodyLarge", "regular"), color: color.text },
-  titleUnread: { ...text("bodyLarge", "semibold") },
-  lineRow: { flexDirection: "row", alignItems: "center", gap: space[1.5] },
-  line: { ...text("meta"), color: color.textMuted, flexShrink: 1 },
-  lineUnread: { color: color.text },
 });

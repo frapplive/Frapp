@@ -5,6 +5,7 @@ import {
   Pressable,
   StyleSheet,
   Text,
+  useWindowDimensions,
   View,
 } from "react-native";
 import { BrandMark } from "../brand-mark/brand-mark.phone";
@@ -39,7 +40,16 @@ export type ButtonProps = Said & {
   size?: Exclude<ButtonSize, "base">;
   /** With `opensMenu`: its menu is open. */
   menuOpen?: boolean;
+  /** What it folds open under it is open. Leave it out for any other press. */
+  unfolded?: boolean;
 };
+
+/** A button's own height as the least it takes. */
+const grown = (style: ReturnType<ReturnType<typeof useLook>>["style"]) => ({
+  height: "auto" as const,
+  minHeight: StyleSheet.flatten(style).height,
+  paddingVertical: space[1],
+});
 
 export function Button({ size: step = "large", ...props }: ButtonProps) {
   const {
@@ -52,6 +62,7 @@ export function Button({ size: step = "large", ...props }: ButtonProps) {
     count,
     opensMenu = false,
     menuOpen = false,
+    unfolded,
     track,
     unmet = null,
     pending = false,
@@ -61,6 +72,9 @@ export function Button({ size: step = "large", ...props }: ButtonProps) {
   const ui = useLook();
   const onHouse = useOnHouse();
   const bar = useOnBar();
+  // At a larger system text size the words may take a second line, so the
+  // button grows with them. The bar's row is one height, and keeps its cap.
+  const grows = useWindowDimensions().fontScale > 1 && !bar;
   // Taken apart here: lint reads the whole object as a ref once one part of
   // it is handed to `ref`.
   const { anchor, show: say, node: reason } = useHoverWord();
@@ -75,7 +89,7 @@ export function Button({ size: step = "large", ...props }: ButtonProps) {
       size: step,
       bar: bar ? "own" : undefined,
       press: pressed ? live.press : undefined,
-      open: menuOpen ? live.open : undefined,
+      open: menuOpen || unfolded ? live.open : undefined,
     });
   const { color: ink } = colorsOf(at(false));
   const words = ui("label", { size: step });
@@ -113,12 +127,13 @@ export function Button({ size: step = "large", ...props }: ButtonProps) {
           disabled: held,
           busy: pending,
           selected: picked,
-          expanded: opensMenu ? menuOpen : undefined,
+          expanded: opensMenu ? menuOpen : unfolded,
         }}
         hitSlop={step === "small" ? SMALL_REACH : undefined}
         onPress={guarded}
         style={({ pressed }) => [
           at(pressed).style,
+          grows && grown(at(pressed).style),
           bar === "own" && variant === "plain" && styles.worded,
         ]}
       >
@@ -127,7 +142,7 @@ export function Button({ size: step = "large", ...props }: ButtonProps) {
         <Text
           {...words}
           style={[words.style, { color: ink }]}
-          numberOfLines={1}
+          numberOfLines={grows ? 2 : 1}
           adjustsFontSizeToFit={step === "answer"}
           // The bar's row is one height.
           maxFontSizeMultiplier={bar ? BAR_WORD_MAX_SCALE : undefined}

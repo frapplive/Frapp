@@ -33,7 +33,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { HouseFrame, HouseView } from "@repo/house-scene/view";
 import { START_WORDS } from "@repo/validation";
 import { useKeyboardRoom } from "@/lib/keyboard";
-import { FrappLockup } from "./frapp-lockup";
+import { FrappLockup } from "@repo/ui/phone/frapp-lockup";
 import { useHouse } from "../house/house";
 import { layer, motion, opacity, size, space, timing } from "@repo/theme/phone";
 import { useAndroidBack } from "@repo/ui/phone/android-back";

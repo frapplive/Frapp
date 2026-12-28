@@ -1,4 +1,5 @@
 import { sharedRecordShown, useRecordMention } from "@repo/hooks";
+import { onFirstTry } from "@repo/hooks/first-try";
 import type { SharedRecordPayload } from "@repo/chat-core/card-lines";
 import { COMPOSER_CARD_WORDS, recordMentionToken } from "@repo/validation";
 import { CardThing } from "@repo/ui/phone/chat-card";
@@ -20,11 +21,13 @@ export function DocumentCard({ payload }: { payload: SharedRecordPayload }) {
   const read = useRecordMention({ kind: "document", id: payload.record_id });
   const shown = sharedRecordShown("document", read.data);
   const ok = shown.state === "ok";
+  const coming = onFirstTry(read);
   return (
     <CardThing
       symbol={shown.state === "hidden" ? "lock" : "document"}
       read={shown.state}
-      type={ok ? COMPOSER_CARD_WORDS.document : undefined}
+      type={ok || coming ? COMPOSER_CARD_WORDS.document : undefined}
+      coming={coming}
       title={shown.title}
       line={shown.line}
       end={

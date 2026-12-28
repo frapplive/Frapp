@@ -12,7 +12,8 @@ import {
 } from "@repo/validation";
 import { paper } from "@repo/theme/paper";
 import { color, elevation, radius, size, space, text } from "@repo/theme/phone";
-import { PhotoSquare } from "../photos/photo-square";
+import { AlbumImage } from "../photos/album-image";
+import { PhotoSquare } from "@repo/ui/phone/photo-square";
 import type { ChapterDoor } from "../shell/chapter-doors";
 import { emojiText } from "@repo/ui/phone/emoji";
 import { EmptyArt } from "@repo/ui/phone/empty-art";
@@ -221,7 +222,10 @@ function Prints({ prints }: { prints: Tiles["photos"]["prints"] }) {
           key={id}
           style={[styles.print, at === 0 ? styles.under : styles.over]}
         >
-          <PhotoSquare image={cover} cacheId={id} style={styles.photo} />
+          <PhotoSquare
+            small
+            picture={cover ? <AlbumImage image={cover} cacheId={id} /> : null}
+          />
         </View>
       ))}
     </View>
@@ -306,5 +310,4 @@ const styles = StyleSheet.create({
   },
   under: { transform: [{ rotate: "-8deg" }] },
   over: { transform: [{ rotate: "6deg" }], marginLeft: -space[2] },
-  photo: { borderRadius: radius.bar },
 });

@@ -1,15 +1,16 @@
 "use client";
 
-import { useLayoutEffect, useRef } from "react";
+import { useLayoutEffect, useMemo, useRef } from "react";
+import { linkPicture } from "@repo/house-scene/link-picture";
 import { COPY_STATE_WORDS } from "@repo/hooks/use-copy-state";
 import type { FoundFlow } from "@repo/hooks/use-found-flow";
 import { START_WORDS } from "@repo/validation";
 import { Button } from "@repo/ui/web/button";
 import { Field, TextArea } from "@repo/ui/web/field";
+import { InviteCard } from "@repo/ui/web/invite-card";
 import { growField } from "@repo/ui/web/grow-field";
 import { Aside, Stage, useAround } from "../stage";
 import { Later, Says } from "../words";
-import { LinkPicture } from "./link-picture";
 
 /**
  * Inviting the members: what the founder says, already written, the link as it
@@ -92,24 +93,23 @@ function Message({ flow }: { flow: FoundFlow }) {
 
 /** The link, as a chat shows it, where it doesn't push the sending of it away. */
 function LinkCard({ flow }: { flow: FoundFlow }) {
+  const { accent, letters } = flow.outside;
+  const house = useMemo(
+    () => linkPicture({ accent, letters }),
+    [accent, letters],
+  );
   if (useAround().short) return null;
   return (
     <Aside>
-      <div className="fr:flex fr:overflow-hidden fr:rounded-pane fr:border fr:border-line fr:bg-raised">
-        <div className="fr:relative fr:min-h-link-picture fr:w-link-picture fr:shrink-0">
-          <LinkPicture house={flow.outside} />
-        </div>
-        <div className="fr:flex fr:min-w-0 fr:flex-1 fr:flex-col fr:justify-center fr:gap-0.5 fr:px-3.5 fr:py-2.5">
-          <p className="fr:m-0 fr:text-label fr:font-semibold fr:wrap-anywhere fr:text-text">
-            {flow.from
-              ? START_WORDS.invited(flow.from, flow.name)
-              : START_WORDS.invitedBy(flow.name)}
-          </p>
-          <p className="fr:m-0 fr:text-small fr:text-text-faint">
-            {START_WORDS.site}
-          </p>
-        </div>
-      </div>
+      <InviteCard
+        house={house}
+        invited={
+          flow.from
+            ? START_WORDS.invited(flow.from, flow.name)
+            : START_WORDS.invitedBy(flow.name)
+        }
+        site={START_WORDS.site}
+      />
     </Aside>
   );
 }

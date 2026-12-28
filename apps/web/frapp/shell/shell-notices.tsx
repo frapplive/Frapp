@@ -40,16 +40,10 @@ import { errorToast, toast } from "@repo/ui/web/toast";
 
 /**
  * The shell's notices (3H, #7693; boards P3HShellNotices and
- * P3HGetTheApp, Paul's yes of 2026-12-11), over the page beside the
- * sidebar. Each keeps today's rule for when it shows and how it goes away
- * (`components/layout/get-the-desktop-app-bar.tsx`,
- * `components/layout/get-the-app-card.tsx`,
- * `components/roles/role-preview-banner.tsx`), reading the same browser
- * markers through the same `lib/` modules, so closing one in either app
- * closes it in both. Only the look is new: glass bars, as the shell's other
- * chrome is glass, instead of today's accent strips. Claim presidency
- * (#7517) joined them: today's claim was a banner on the Roles tab, which
- * the new Settings lists only for `roles:manage`.
+ * P3HGetTheApp, Paul's yes of 2026-12-11), each a `NoticeStrip` over the page
+ * beside the sidebar. What closes one is a mark this browser keeps, read
+ * through `lib/`. Claim presidency (#7517) is among them because Settings
+ * lists its Roles page only for `roles:manage`.
  */
 export function ShellNotices() {
   return (

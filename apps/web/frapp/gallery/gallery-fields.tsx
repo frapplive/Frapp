@@ -4,11 +4,14 @@ import { useState } from "react";
 import { BulletBox } from "@repo/ui/web/bullet-box";
 import { Button } from "@repo/ui/web/button";
 import { DateField } from "@repo/ui/web/date-field";
-import { DayAndTime } from "../ui/day-and-time";
+import { DayAndTime } from "@repo/ui/web/day-and-time";
 import { Dialog } from "@repo/ui/web/dialog";
 import { Field, SearchField, TextArea, TextField } from "@repo/ui/web/field";
 import { NumberField } from "@repo/ui/web/number-field";
-import { TypeRow } from "../ui/type-row";
+import { TypeRow } from "@repo/ui/web/form-row";
+import { FormTitle } from "@repo/ui/web/form-title";
+import { typeRowStates } from "@repo/ui/states/form-row";
+import { formTitleStates } from "@repo/ui/states/form-title";
 import { Group } from "@repo/ui/web/group";
 import { Row } from "@repo/ui/web/row";
 import { MultiPicker, Picker } from "@repo/ui/web/picker";
@@ -90,16 +93,20 @@ function Fields() {
           </Field>
         </Sample>
       </div>
-      <Sample stack label="TypeRow: typed where it stands, its error under it">
-        <Group>
-          <TypeRow title="Major" defaultValue="Economics" />
-          <TypeRow
-            title="Graduating"
-            defaultValue="28"
-            error="Enter a year like 2028."
-          />
-        </Group>
-      </Sample>
+      <Samples>
+        {Object.entries(formTitleStates).map(([name, state]) => (
+          <Sample key={name} stack label={`FormTitle: ${name}`}>
+            <FormTitle {...state} onChange={() => undefined} />
+          </Sample>
+        ))}
+        <Sample stack label="TypeRow: typed where it stands">
+          <Group>
+            {Object.entries(typeRowStates).map(([name, state]) => (
+              <TypeRow key={name} {...state} onChange={() => undefined} />
+            ))}
+          </Group>
+        </Sample>
+      </Samples>
       <Sample stack label="TextArea">
         <Field label="Bio">
           <TextArea

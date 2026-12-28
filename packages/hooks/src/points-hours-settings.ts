@@ -29,6 +29,7 @@ import {
 import { useChatOnly } from "./chapter-gates";
 import { toRoleOptions, type RoleOption } from "./chapter-roles";
 import { failureLine } from "./error-copy";
+import { onFirstTry } from "./first-try";
 import { savedOrSaid } from "./saved-or-said";
 import { goalToStored, goalToTyped, goalTypedMax } from "./module-settings";
 import type { SettingsPageView, SettingsTabId } from "./settings-search";
@@ -255,6 +256,10 @@ function usePointsHoursAccess() {
   const access = pointsHoursAccess(granted as string[] | undefined);
   return { ...access, manages: access.manages && !chatOnly };
 }
+
+/** Whether a tab's rules are out for the first time (`rulesComing`). */
+export const usePointsRulesComing = () =>
+  onFirstTry(useOrgConfig({ enabled: usePointsHoursAccess().reads }));
 
 /**
  * The tab's Rules: the config as read, and a save per rule that resolves

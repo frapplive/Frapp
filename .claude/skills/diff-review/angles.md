@@ -83,8 +83,8 @@ an exec would use it, on the phone and on the web:
   in place of another instead of pushed is suspect for Back.
 - **Same control.** Controls doing the same kind of job on one screen that work differently, so a
   member trips on the second one; a menu item whose effect shows nowhere.
-- **Phone and web.** The paired screen
-  ([`ui-development` § Paired screens](../ui-development/SKILL.md#paired-screens-web-and-phone))
+- **Phone and web.** The other app's screen for the same job
+  ([`ui-development` § One part for web and phone](../ui-development/SKILL.md#one-part-for-web-and-phone))
   does the same thing with the same parts, including its guards (a hold, a permission). Where it
   does it with its own copy of the logic, that is group 3's question.
 - **The old app is evidence.** A feature the old screen has that the new one lacks, a new feature

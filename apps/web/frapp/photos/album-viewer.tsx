@@ -7,7 +7,7 @@ import { cn } from "../ui/cn";
 import { useCopyImage } from "../ui/copy-image";
 import { PhotoViewer, type WebViewerPhoto } from "@repo/ui/web/photo-viewer";
 import { ErrorCard } from "@repo/ui/web/error-card";
-import { PHOTO_CORNER_CLASS } from "./photo-square";
+import { PHOTO_CORNER_CLASS } from "./album-image";
 
 /** Marks an album's photo tile with its id, so closing can find it. */
 export const ALBUM_TILE_ATTRIBUTE = "data-album-photo";

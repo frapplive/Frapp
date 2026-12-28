@@ -15,9 +15,8 @@ export interface RecheckableRead<Data> {
  * Whether the record `id` names is gone from `read`: the read in hand
  * doesn't hold it (`holds`), so it is read again once (it can be cached from
  * before the record was added), and only a settled, successful read without
- * it calls it gone. A failed, paused or in-flight read never does. Today's web
- * pages feed the answer to `useDeadAddressParam` (§ Addresses, "A dead or
- * forbidden id"); the new tree says so where the record would be.
+ * it calls it gone. A failed, paused or in-flight read never does. The page
+ * says so where the record would be.
  */
 export function useGoneAfterRecheck<Data>(
   id: string | null,

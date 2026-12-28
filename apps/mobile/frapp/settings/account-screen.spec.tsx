@@ -14,6 +14,7 @@ type Method = {
 const state = vi.hoisted(() => ({
   methods: [] as Method[] | undefined,
   methodsFailed: false,
+  methodsComing: false,
   linking: null as null | "google" | "apple",
   link: vi.fn(),
   confirmUnlink: vi.fn(),
@@ -43,7 +44,11 @@ vi.mock("@tanstack/react-query", async () => {
   return {
     ...actual,
     useQuery: () => ({
-      data: state.methodsFailed ? undefined : state.methods,
+      data:
+        state.methodsFailed || state.methodsComing ? undefined : state.methods,
+      errorUpdateCount: state.methodsFailed ? 1 : 0,
+      failureCount: 0,
+      fetchStatus: state.methodsComing ? "fetching" : "idle",
       isError: state.methodsFailed,
       error: state.methodsFailed ? new Error("offline") : null,
       isFetching: false,
@@ -113,6 +118,7 @@ vi.mock("@repo/ui/phone/toast", async () => {
 
 /** Whether a council gets their email (#8921); null for most people. */
 const council = vi.hoisted(() => ({
+  coming: false,
   share: null as {
     failed: false;
     label: string;
@@ -123,6 +129,7 @@ const council = vi.hoisted(() => ({
 }));
 vi.mock("@repo/hooks/use-council-officers", () => ({
   useCouncilEmailSwitch: () => council.share,
+  useCouncilEmailComing: () => council.coming,
 }));
 
 vi.mock("@repo/hooks/use-contact-email", async (importOriginal) => ({
@@ -191,10 +198,12 @@ describe("the phone's Account settings", () => {
     vi.clearAllMocks();
     state.methods = [EMAIL, APPLE_OFF, GOOGLE_ON];
     state.methodsFailed = false;
+    state.methodsComing = false;
     state.linking = null;
     state.signOut.mockResolvedValue(undefined);
     state.emails = {
       status: "ready",
+      coming: false,
       error: null,
       retry: vi.fn(),
       rows: contactEmailRows(MINE),
@@ -327,6 +336,31 @@ describe("the phone's Account settings", () => {
       line: expect.stringContaining("Deletion didn't finish"),
       tone: "error",
     });
+  });
+
+  it("holds Session back while a council's switch over it is read (#9265)", async () => {
+    council.coming = true;
+    await draw();
+    expect(
+      pressables().filter(
+        (node) => node.props.accessibilityLabel === "Sign out",
+      ),
+    ).toHaveLength(0);
+    council.coming = false;
+  });
+
+  it("holds each part back while one over it is read (#9265)", async () => {
+    const labels = () =>
+      pressables().map((node) => node.props.accessibilityLabel);
+    state.methodsComing = true;
+    await draw();
+    expect(labels()).not.toContain("Add email");
+    expect(labels()).not.toContain("Sign out");
+    state.methodsComing = false;
+    state.emails = { ...state.emails, coming: true };
+    await draw();
+    expect(labels()).toContain("Add email");
+    expect(labels()).not.toContain("Sign out");
   });
 
   it("signs out", async () => {

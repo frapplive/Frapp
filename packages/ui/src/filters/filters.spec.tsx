@@ -73,6 +73,16 @@ describe("the phone's sheet", () => {
     expect(sheet.findAllByType(Row)).toHaveLength(2);
   });
 
+  it("goes back to the rows from a filter's choices, with nothing picked", () => {
+    const sheet = phone(TAG, { ...TAG, key: "other", label: "Other" });
+    act(() => sheet.findAllByType(Row)[0]!.props.onOpen());
+    act(() => sheet.findByType(Sheet).props.onStepBack());
+    expect(sheet.findAllByType(Row)).toHaveLength(2);
+    expect(set).not.toHaveBeenCalled();
+    // How many the list now holds stands under the rows alone.
+    expect(sheet.findByType(Sheet).props.fact).toBe("12 of 41");
+  });
+
   it("is a lone filter's choices at once, and a pick closes it", () => {
     const sheet = phone(TAG);
     act(() => sheet.findByType(PickerList).props.onPick("sports"));

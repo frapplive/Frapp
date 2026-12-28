@@ -21,16 +21,18 @@ import {
   CHAPTER_UNIVERSITY_MAX_LENGTH,
 } from "@repo/validation";
 import { paper } from "@repo/theme/paper";
-import { color, radius, size, space } from "@repo/theme/phone";
+import { opacity, radius, size, space } from "@repo/theme/phone";
 import { useConnection } from "@/lib/connection/use-connection";
-import { ChapterMark } from "../shell/chapter-mark";
+import { ChapterMark } from "@repo/ui/phone/chapter-mark";
 import { AtInset } from "@repo/ui/phone/edge";
 import { LockedValue } from "@repo/ui/phone/locked";
 import { PickerPill } from "@repo/ui/phone/picker-pill";
 import { Plate, PlateRow } from "@repo/ui/phone/plate";
+import { pressTag } from "@repo/ui/phone/press-name";
 import { SectionHeader } from "@repo/ui/phone/section-header";
 import { Sheet } from "@repo/ui/phone/sheet";
-import { Symbol } from "@repo/ui/phone/symbol";
+import { Swatch } from "@repo/ui/phone/swatch";
+import { EditBadge } from "@repo/ui/phone/edit-badge";
 import { tellAs } from "@repo/ui/phone/toast";
 import { SavedField, SavedOnPlate } from "./saved-field";
 
@@ -178,7 +180,7 @@ function MarkButton({
       onPress={onOpen}
     >
       <ChapterMark
-        size="large"
+        size="page"
         on={shown}
         name={name}
         logoUrl={logoUrl}
@@ -187,9 +189,7 @@ function MarkButton({
         text={settings.configQuery.isLoading ? "" : undefined}
       />
       {settings.canManage || settings.canEditProfile ? (
-        <View style={styles.pencil}>
-          <Symbol name="edit" size="small" tint={paper.ink} />
-        </View>
+        <EditBadge as="paper" />
       ) : null}
     </Pressable>
   );
@@ -204,7 +204,7 @@ function Colors({ accent }: { accent: ReturnType<typeof useAccentPicker> }) {
           {title ? <SectionHeader title={title} /> : null}
           <View style={styles.swatches}>
             {swatches.map((swatch) => (
-              <Swatch
+              <ColorPick
                 key={`${swatch.name}-${swatch.hex}`}
                 swatch={swatch}
                 picked={accent.picked(swatch)}
@@ -227,7 +227,7 @@ function Colors({ accent }: { accent: ReturnType<typeof useAccentPicker> }) {
   );
 }
 
-function Swatch({
+function ColorPick({
   swatch,
   picked,
   disabled,
@@ -240,22 +240,22 @@ function Swatch({
 }) {
   return (
     <Pressable
+      {...pressTag("Chapter color")}
       accessibilityRole="button"
       accessibilityLabel={swatch.name}
       accessibilityState={{ selected: picked, disabled }}
       disabled={disabled}
       onPress={onPick}
-      style={[styles.swatchFrame, picked && styles.swatchPicked]}
+      style={disabled && styles.off}
     >
-      <View style={[styles.swatchFill, { backgroundColor: swatch.hex }]}>
-        {picked ? <Symbol name="check" size="small" tint={color.text} /> : null}
-      </View>
+      <Swatch hex={swatch.hex} picked={picked} as="ticked" />
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
   fills: { flex: 1 },
+  off: { opacity: opacity.disabled },
   colour: { flexDirection: "row", alignItems: "center", gap: space[2] },
   swatch: {
     width: size.iconSmall,
@@ -266,31 +266,6 @@ const styles = StyleSheet.create({
     borderColor: paper.print,
   },
   // Over the mark's corner, as a face's status is.
-  pencil: {
-    position: "absolute",
-    right: -space[1.5],
-    bottom: -space[1.5],
-    width: size.icon,
-    height: size.icon,
-    borderRadius: radius.full,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: paper.print,
-  },
   colors: { gap: space[4] },
   swatches: { flexDirection: "row", flexWrap: "wrap", gap: space[2] },
-  swatchFrame: {
-    width: size.controlLarge,
-    height: size.controlLarge,
-    borderRadius: radius.button,
-    padding: space[0.5],
-  },
-  // The ring around the picked one: the frame's fill, showing past its color.
-  swatchPicked: { backgroundColor: color.text },
-  swatchFill: {
-    flex: 1,
-    borderRadius: radius.button,
-    alignItems: "center",
-    justifyContent: "center",
-  },
 });

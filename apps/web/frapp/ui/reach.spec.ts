@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { namesWearing, tagAt } from "./source-classes";
 
 /**
  * Every control the new web tree's components draw answers a finger across
@@ -169,6 +170,51 @@ const WITHOUT_REACH: { file: string; marker: string; why: string }[] = [
     marker: "PRESS_CLASS",
     why: "a notification: the whole row, two lines and its face",
   },
+  {
+    file: "upvote.web.tsx",
+    marker: "UPVOTE_TRACK",
+    why: "a suggestion's upvote: 48 square by its look",
+  },
+  {
+    file: "kind-tile.web.tsx",
+    marker: "KIND_TILE_TRACK",
+    why: "a kind of thing on the calendar: 44 tall or more by its look",
+  },
+  {
+    file: "conversation-row.web.tsx",
+    marker: "PRESS_CLASS",
+    why: "a conversation: the whole row, 52 tall",
+  },
+  {
+    file: "found-message.web.tsx",
+    marker: "PRESS_CLASS",
+    why: "a message a search found: the whole row, two lines or more and its face",
+  },
+  {
+    file: "ask-suggestion.web.tsx",
+    marker: "PRESS_CLASS",
+    why: "a question to start with: the whole row, 48 tall",
+  },
+  {
+    file: "album-tile.web.tsx",
+    marker: "shapeClass",
+    why: "an album: its whole cover",
+  },
+  {
+    file: "find-card.web.tsx",
+    marker: "ROW_CLASS",
+    why: "a line of a card over the house: the whole of it, 48 tall or more",
+  },
+  {
+    file: "start-later.web.tsx",
+    marker: "className={className}",
+    why: "a quiet way on: 44 tall by its look",
+  },
+  {
+    file: "thread-row.web.tsx",
+    marker: "PRESS_CLASS",
+    why: "a thread in the channel list, edge to edge with the next: a 44 box would take the neighbour's press",
+  },
 ];
 
 /** The opening tags of the controls in one file's source. */
@@ -177,61 +223,13 @@ function controls(source: string): string[] {
   const opening =
     /<(button|a|input|Radix\w+\.(?:Trigger|Item|Close|CheckboxItem|RadioItem))\b/g;
   for (let match = opening.exec(source); match; match = opening.exec(source)) {
-    // The tag runs to the first `>` outside braces and quotes.
-    let depth = 0;
-    let quote: string | null = null;
-    let end = match.index + match[0].length;
-    for (; end < source.length; end++) {
-      const char = source[end]!;
-      if (quote) {
-        if (char === quote) quote = null;
-      } else if (char === '"' || char === "'" || char === "`") quote = char;
-      else if (char === "{") depth++;
-      else if (char === "}") depth--;
-      else if (char === ">" && depth === 0 && source[end - 1] !== "=") break;
-    }
-    const tag = source.slice(match.index, end + 1);
+    const tag = tagAt(source, match.index);
     if (match[1] === "input" && !/type=("|\{.*")(checkbox|radio)"/.test(tag))
       continue;
     if (/\basChild\b/.test(tag)) continue;
     found.push(tag);
   }
   return found;
-}
-
-/** What a component takes from a function of its file: `const { a } = use()`. */
-const TAKEN = /\n +const (?:\{([^}]*)\}|(\w+)) = (\w+)\(/g;
-
-/** Names this file defines whose definition carries the reach. */
-function reachNames(source: string): string[] {
-  const names = ["REACH_CLASS"];
-  // A definition runs from its name to the next one or a blank line.
-  const definition =
-    /(?:^|\n)(?:export )?(?:const|function) (\w+)\b([\s\S]*?)(?=\n\n|\n(?:export )?const |$)/g;
-  let grew = true;
-  while (grew) {
-    grew = false;
-    for (
-      let match = definition.exec(source);
-      match;
-      match = definition.exec(source)
-    ) {
-      const [, name, body] = match;
-      if (names.includes(name!)) continue;
-      if (names.some((known) => new RegExp(`\\b${known}\\b`).test(body!))) {
-        names.push(name!);
-        grew = true;
-      }
-    }
-    definition.lastIndex = 0;
-  }
-  for (const [, parts, name, from] of source.matchAll(TAKEN)) {
-    if (!names.includes(from!)) continue;
-    const taken = name ? [name] : parts!.split(",").map((part) => part.trim());
-    // Only what is worn: the rest of what it hands back is no class.
-    names.push(...taken.filter((part) => /class/i.test(part)));
-  }
-  return names;
 }
 
 const paths = [
@@ -253,7 +251,7 @@ describe("every control in the new web tree answers a finger across 44 (#6940)",
     const loose: string[] = [];
     for (const file of paths.map((path) => basename(path))) {
       const source = read(file);
-      const names = reachNames(source);
+      const names = namesWearing(source, ["REACH_CLASS"]);
       for (const tag of controls(source)) {
         const reaches = names.some((name) =>
           new RegExp(`\\b${name}\\b`).test(tag),

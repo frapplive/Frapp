@@ -1,8 +1,8 @@
 /**
  * The web shell's addresses (#6034; `spec/ui/web-dashboard/README.md`
  * § Addresses owns the rules). The pure half: what an address becomes, and
- * the History API calls that move it. `use-address-params.ts` is the hook a
- * page reads them through.
+ * the History API calls that move it. A page reads them through Next's
+ * `useSearchParams`.
  *
  * Next folds `pushState` and `replaceState` into its router, so
  * `useSearchParams` follows these calls with no navigation, no server read

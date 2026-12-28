@@ -18,7 +18,7 @@ import { Dialog } from "@repo/ui/web/dialog";
 import { useFailureToast } from "@repo/ui/web/failure-toast";
 import { Field, TextField } from "@repo/ui/web/field";
 import { MessageLine } from "@repo/ui/web/message-line";
-import { AudienceLine } from "../photos/audience-line";
+import { AudienceLine } from "@repo/ui/web/audience-line";
 
 export type { AlbumOfferKit };
 

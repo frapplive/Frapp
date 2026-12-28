@@ -34,7 +34,7 @@ import {
   hasCouncilChapters,
   moreLabel,
 } from "@repo/validation";
-import { ChapterMark } from "../shell/chapter-mark";
+import { ChapterMark } from "@repo/ui/phone/chapter-mark";
 import { ChapterEmailSheet } from "./chapter-email-sheet";
 import { CouncilNotice } from "./council-notice";
 import { CouncilOfficers } from "./council-officers";

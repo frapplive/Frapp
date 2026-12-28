@@ -23,7 +23,7 @@ import { errorToast } from "@repo/ui/phone/toast";
 import { Failed } from "../failed";
 import { WordsField } from "../find/asks";
 import { Schools } from "../find/over-panel";
-import { MadeRows } from "../made-rows";
+import { MadeRows } from "@repo/ui/phone/made-rows";
 import { NameStep } from "../name-step";
 import { SIGN_IN_FLOW_PATH } from "../paths";
 import { CodeAsked } from "../sign-in-steps";

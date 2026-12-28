@@ -25,6 +25,14 @@ export const choiceMarkStates: Record<
     props: { shape: "round", checked: false, late: true },
     ticked: false,
   },
+  "a photo, not picked": {
+    props: { shape: "round", checked: false, on: "photo" },
+    ticked: false,
+  },
+  "a photo, picked": {
+    props: { shape: "round", checked: true, on: "photo" },
+    ticked: true,
+  },
   "picked, and it can't be changed": {
     props: { shape: "square", checked: true, disabled: true },
     ticked: true,

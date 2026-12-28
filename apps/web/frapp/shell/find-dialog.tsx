@@ -28,6 +28,7 @@ import {
 } from "@repo/validation";
 import { Chip } from "@repo/ui/web/chip";
 import { cn } from "../ui/cn";
+import { SCRIM_CLASS } from "@repo/ui/web/dialog";
 import { useLayerHost } from "@repo/ui/web/layer";
 import { menuRowClass } from "@repo/ui/web/menu-row";
 import { Option, OptionGroup } from "@repo/ui/web/option-list";
@@ -35,7 +36,7 @@ import { FLOAT_ENTER_CLASS } from "@repo/ui/web/float";
 import { pressAttributes } from "@repo/ui/web/press-name";
 import { ErrorCard } from "@repo/ui/web/error-card";
 import { useAskHost } from "../ask/ask-host";
-import { WithMark } from "../ask/wordmark";
+import { WithMark } from "@repo/ui/web/intelligence-mark";
 import { Symbol, type SymbolName } from "@repo/ui/web/symbol";
 import { PLACE_PATHS, memberAddress } from "./pages";
 import { useShellPanel } from "./shell-panel";
@@ -191,7 +192,7 @@ export function FindDialog({
   return (
     <RadixDialog.Root open={open} onOpenChange={onOpenChange}>
       <RadixDialog.Portal container={host}>
-        <RadixDialog.Overlay className="fr:fixed fr:inset-0 fr:z-scrim fr:bg-scrim fr:backdrop-blur-scrim" />
+        <RadixDialog.Overlay className={SCRIM_CLASS} />
         <RadixDialog.Content
           aria-describedby={undefined}
           className={cn(FIND_SURFACE_CLASS, FLOAT_ENTER_CLASS)}

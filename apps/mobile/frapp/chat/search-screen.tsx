@@ -1,13 +1,6 @@
 import { useEffect, type ReactNode } from "react";
-import {
-  AccessibilityInfo,
-  Pressable,
-  StyleSheet,
-  Text,
-  View,
-} from "react-native";
+import { AccessibilityInfo, StyleSheet, Text, View } from "react-native";
 import { useRouter } from "expo-router";
-import { formatDay } from "@repo/formatting";
 import { useViewerUserId } from "@repo/hooks";
 import type { SearchDatePreset } from "@repo/hooks/chat-search-filters";
 import {
@@ -16,19 +9,17 @@ import {
 } from "@repo/hooks/use-conversation-search";
 import { isDirectChannel, SIDE_PANE_WORDS } from "@repo/validation";
 import { channelPath } from "../shell/places";
-import { color, radius, size, space, text } from "@repo/theme/phone";
+import { color, size, space, text } from "@repo/theme/phone";
 import { Chip } from "@repo/ui/phone/chip";
 import { DateField } from "@repo/ui/phone/date-field";
-import { emojiText } from "@repo/ui/phone/emoji";
 import { EmptyPlace } from "@repo/ui/phone/empty-place";
-import { Face } from "@repo/ui/phone/face";
 import { Header } from "../ui/header";
 import { Picker } from "@repo/ui/phone/picker";
 import { Screen } from "../ui/screen";
 import { EmptyLine } from "@repo/ui/phone/empty-line";
 import { ErrorCard } from "@repo/ui/phone/error-card";
 import { Skeleton, SkeletonRow } from "@repo/ui/phone/skeleton";
-import { LitWords } from "@repo/ui/phone/lit";
+import { FoundMessage } from "@repo/ui/phone/found-message";
 import { requestJump } from "./jump-request";
 import { useScreenChannel } from "./screen-channel";
 
@@ -109,35 +100,12 @@ export function SearchScreen({ channelId }: { channelId: string }) {
           {search.line}
         </Text>
         {search.hits.map((hit) => (
-          <Pressable
+          <FoundMessage
             key={hit.id}
-            accessibilityRole="button"
+            hit={hit}
+            words={search.words}
             onPress={() => open(hit)}
-            style={({ pressed }) => [styles.hit, pressed && styles.pressed]}
-          >
-            <Face
-              name={hit.author}
-              src={hit.avatar}
-              tint={hit.tint}
-              size="medium"
-            />
-            <View style={styles.hitText}>
-              <View style={styles.hitHead}>
-                <Text numberOfLines={1} style={styles.author}>
-                  {emojiText(hit.author, "label")}
-                </Text>
-                <Text style={styles.day}>{formatDay(hit.createdAt)}</Text>
-              </View>
-              {hit.place ? (
-                <Text numberOfLines={1} style={styles.place}>
-                  {emojiText(hit.place, "small")}
-                </Text>
-              ) : null}
-              <Text numberOfLines={3} style={styles.words}>
-                <LitWords text={hit.text} words={search.words} />
-              </Text>
-            </View>
-          </Pressable>
+          />
         ))}
       </View>
     );
@@ -215,24 +183,4 @@ const styles = StyleSheet.create({
     paddingHorizontal: space[1],
     paddingBottom: space[2],
   },
-  hit: {
-    flexDirection: "row",
-    alignItems: "flex-start",
-    gap: space[3],
-    paddingHorizontal: space[2],
-    paddingVertical: space[2],
-    borderRadius: radius.control,
-  },
-  pressed: { backgroundColor: color.fillActive },
-  hitText: { flex: 1, minWidth: 0 },
-  hitHead: { flexDirection: "row", alignItems: "baseline", gap: space[2] },
-  author: {
-    ...text("label", "semibold"),
-    flex: 1,
-    minWidth: 0,
-    color: color.text,
-  },
-  day: { ...text("small"), color: color.textFaint },
-  place: { ...text("small"), color: color.textFaint },
-  words: { ...text("label"), color: color.textMuted },
 });

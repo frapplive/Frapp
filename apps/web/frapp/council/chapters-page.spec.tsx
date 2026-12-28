@@ -313,8 +313,9 @@ describe("a council's Chapters", () => {
     expect(within(members).queryByText("SC")).toBeNull();
     expect(within(members).getByText("NO")).toBeTruthy();
     // Another chapter's mark, never in the council's colour.
-    expect(letters.className).toContain("fr:bg-fill-active");
-    expect(letters.className).not.toContain("fr:bg-accent-primary");
+    const { className } = letters.parentElement!;
+    expect(className).toContain("ui-chapter-mark-frame--tone-neutral");
+    expect(className).not.toContain("--tone-accent");
   });
 
   it('opens a member\'s steps on a right click too, as its "..." does (#8570)', async () => {

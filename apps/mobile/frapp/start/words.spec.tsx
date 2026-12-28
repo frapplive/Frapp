@@ -1,7 +1,6 @@
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { AccessibilityInfo, Text } from "react-native";
-import { EMAIL_CODE_COPY } from "@repo/hooks/auth-error-copy";
+import { AccessibilityInfo } from "react-native";
 import { REAL_NAME_COPY, START_WORDS } from "@repo/validation";
 import { flatStyle } from "@/test/flat-style";
 import { screenText } from "@/test/screen-text";
@@ -9,7 +8,8 @@ import { color } from "@repo/theme/phone";
 import { Field, TextField } from "@repo/ui/phone/field";
 import { OnHouseProvider } from "@repo/ui/phone/stands-on";
 import { FrappUi } from "../ui/provider";
-import { Later, LaterPair, Refused } from "./words";
+import { Later } from "@repo/ui/phone/start-later";
+import { LaterPair } from "./words";
 
 vi.mock("@repo/hooks", () => ({ useChapterAccent: () => null }));
 
@@ -29,44 +29,29 @@ describe("the words of a step", () => {
     tree = undefined;
   });
 
-  describe("a refusal", () => {
-    it("of a code has its line before it says anything, so nothing moves for it (#8311)", () => {
-      const line = () => tree!.root.findByType(Refused).findByType(Text).props;
-      draw(<Refused>{null}</Refused>);
-      const before = line();
-      expect(before).toMatchObject({ children: "\u00a0", accessible: false });
-      draw(<Refused>{EMAIL_CODE_COPY.wrongCode}</Refused>);
-      expect(line()).toMatchObject({
-        children: EMAIL_CODE_COPY.wrongCode,
-        accessible: true,
-        style: before.style,
-      });
+  it("says what a field refused in its label's place, once, and marks it", () => {
+    const boxes = (wrong: string | null) => (
+      <OnHouseProvider value>
+        <Field label={REAL_NAME_COPY.firstLabel} wrong={wrong}>
+          <TextField value="Casey 2" />
+        </Field>
+      </OnHouseProvider>
+    );
+    draw(boxes(null));
+    expect(screenText(tree!)).toBe(REAL_NAME_COPY.firstLabel);
+    draw(boxes(REAL_NAME_COPY.notAName));
+    draw(boxes(REAL_NAME_COPY.notAName));
+    expect(screenText(tree!)).toBe(REAL_NAME_COPY.notAName);
+    expect(said).toHaveBeenCalledExactlyOnceWith(REAL_NAME_COPY.notAName, {
+      queue: true,
     });
-
-    it("of a field takes its label's place, is said once, and marks it", () => {
-      const boxes = (wrong: string | null) => (
-        <OnHouseProvider value>
-          <Field label={REAL_NAME_COPY.firstLabel} wrong={wrong}>
-            <TextField value="Casey 2" />
-          </Field>
-        </OnHouseProvider>
-      );
-      draw(boxes(null));
-      expect(screenText(tree!)).toBe(REAL_NAME_COPY.firstLabel);
-      draw(boxes(REAL_NAME_COPY.notAName));
-      draw(boxes(REAL_NAME_COPY.notAName));
-      expect(screenText(tree!)).toBe(REAL_NAME_COPY.notAName);
-      expect(said).toHaveBeenCalledExactlyOnceWith(REAL_NAME_COPY.notAName, {
-        queue: true,
-      });
-      const field = tree!.root.find(
-        (node) => (node.type as unknown) === "TextInput",
-      );
-      expect(field.props.accessibilityLabel).toBe(
-        `${REAL_NAME_COPY.firstLabel}, ${REAL_NAME_COPY.notAName}`,
-      );
-      expect(flatStyle(field.props.style).borderColor).toBe(color.bad);
-    });
+    const field = tree!.root.find(
+      (node) => (node.type as unknown) === "TextInput",
+    );
+    expect(field.props.accessibilityLabel).toBe(
+      `${REAL_NAME_COPY.firstLabel}, ${REAL_NAME_COPY.notAName}`,
+    );
+    expect(flatStyle(field.props.style).borderColor).toBe(color.bad);
   });
 
   it("puts two ways on under each other where the text is too large for both", () => {

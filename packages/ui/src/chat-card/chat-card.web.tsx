@@ -1,6 +1,7 @@
 import { Fragment, type ReactNode, type Ref } from "react";
 import { EmojiText } from "../emoji/emoji.web";
 import { webLook } from "../look/web";
+import { SkeletonWords } from "../skeleton/skeleton.web";
 import { Symbol } from "../symbol/symbol.web";
 import type { ChatCardLook } from "./chat-card.look";
 import {
@@ -156,6 +157,7 @@ export function CardButtons({ children }: { children: ReactNode }) {
 export function CardThing({
   symbol,
   read,
+  coming,
   type,
   title,
   line,
@@ -169,16 +171,25 @@ export function CardThing({
         </span>
         <div className={uiClass("words")}>
           {type ? <CardType>{type}</CardType> : null}
-          <p
-            className={uiClass(
-              "title",
-              { ink: THING_INK[read] },
-              "fr:break-words",
-            )}
-          >
-            <EmojiText text={title} />
-          </p>
-          {line ? <CardLine>{line}</CardLine> : null}
+          {coming ? (
+            <>
+              <SkeletonWords />
+              <SkeletonWords size="meta" width="short" />
+            </>
+          ) : (
+            <>
+              <p
+                className={uiClass(
+                  "title",
+                  { ink: THING_INK[read] },
+                  "fr:break-words",
+                )}
+              >
+                <EmojiText text={title} />
+              </p>
+              {line ? <CardLine>{line}</CardLine> : null}
+            </>
+          )}
         </div>
         {end ? <div className="fr:self-center">{end}</div> : null}
       </div>

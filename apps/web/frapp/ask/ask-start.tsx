@@ -2,13 +2,15 @@
 
 import { useEffect, useState } from "react";
 import type { AskOpeningMode } from "@repo/hooks";
-import { askSuggestionSymbol } from "@repo/hooks/ask-symbols";
+import { AskSuggestion } from "@repo/ui/web/ask-suggestion";
 import { Crest } from "@repo/ui/web/crest";
-import { ASK_STARTER, askGreeting, type AskSuggestion } from "@repo/validation";
+import {
+  ASK_STARTER,
+  askGreeting,
+  type AskSuggestion as Suggestion,
+} from "@repo/validation";
 import { cn } from "../ui/cn";
-import { FOCUS_CLASS } from "@repo/ui/web/focus";
 import { AskQuestionBubble } from "./ask-answer";
-import { Symbol } from "@repo/ui/web/symbol";
 
 const HELLO_CLASS =
   "fr:m-0 fr:text-center fr:text-display fr:font-regular fr:text-balance fr:text-text";
@@ -47,33 +49,20 @@ function AskSuggestions({
   suggestions,
   onPick,
 }: {
-  suggestions: readonly AskSuggestion[];
-  onPick: (suggestion: AskSuggestion) => void;
+  suggestions: readonly Suggestion[];
+  onPick: (suggestion: Suggestion) => void;
 }) {
   if (suggestions.length === 0) return null;
   return (
     <ul className="fr:-mx-2 fr:my-0 fr:list-none fr:p-0">
-      {suggestions.map((suggestion) => {
-        return (
-          <li key={suggestion.text}>
-            <button
-              type="button"
-              onClick={() => onPick(suggestion)}
-              className={cn(
-                "fr:flex fr:min-h-12 fr:w-full fr:cursor-pointer fr:items-center fr:gap-3.5 fr:rounded-tile fr:border-0 fr:bg-transparent fr:px-2 fr:py-2.5 fr:text-left fr:text-body-large fr:text-text fr:transition-colors fr:hover:bg-fill-hover fr:active:bg-fill-active",
-                FOCUS_CLASS,
-              )}
-            >
-              <Symbol
-                name={askSuggestionSymbol(suggestion)}
-                size="regular"
-                className="fr:text-house-gold"
-              />
-              <span className="fr:min-w-0 fr:flex-1">{suggestion.text}</span>
-            </button>
-          </li>
-        );
-      })}
+      {suggestions.map((suggestion) => (
+        <li key={suggestion.text}>
+          <AskSuggestion
+            suggestion={suggestion}
+            onClick={() => onPick(suggestion)}
+          />
+        </li>
+      ))}
     </ul>
   );
 }
@@ -103,8 +92,8 @@ export function AskStart({
   /** The starter is on screen: the record may now say it was seen. */
   onStarterShown: () => void;
   canAct: boolean;
-  suggestions: readonly AskSuggestion[];
-  onPick: (suggestion: AskSuggestion) => void;
+  suggestions: readonly Suggestion[];
+  onPick: (suggestion: Suggestion) => void;
 }) {
   const starter = mode === "starter";
   useEffect(() => {

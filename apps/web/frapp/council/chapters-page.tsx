@@ -41,7 +41,7 @@ import {
   nothingMatchesLine,
 } from "@repo/validation";
 import { InviteDialog } from "../directory/invite-dialog";
-import { ChapterMark } from "../shell/chapter-mark";
+import { ChapterMark } from "@repo/ui/web/chapter-mark";
 import { EmptyPlace } from "@repo/ui/web/empty-place";
 import { Symbol, type SymbolName } from "@repo/ui/web/symbol";
 import { CHAT_PATH, PAGE_PATHS, PLACE_PATHS, shellPage } from "../shell/pages";

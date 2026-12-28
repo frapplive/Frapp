@@ -1,5 +1,6 @@
 import { config as reactInternalConfig } from "@repo/eslint-config/react-internal";
 import {
+  GLASS_PRIMITIVE_FILES,
   mobileUiSyntaxExcept,
   newTreeClassSelectors,
   newTreeMobileSyntax,
@@ -44,6 +45,17 @@ export default [
         "error",
         ...webUiSyntaxExcept(["moreMenu"]),
         ...newTreeWebSyntaxExcept(["moreMenu"]),
+      ],
+    },
+  },
+  {
+    // The one part that may name the `chrome-glass` tokens.
+    files: GLASS_PRIMITIVE_FILES,
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        ...webUiSyntaxExcept(["moreMenu"]),
+        ...newTreeWebSyntaxExcept(["glassOnly"]),
       ],
     },
   },

@@ -7,7 +7,8 @@ import { Button } from "@repo/ui/phone/button";
 import { Face } from "@repo/ui/phone/face";
 import { LinkField } from "../find/asks";
 import { Stage } from "../stage";
-import { Later, Says } from "../words";
+import { Later } from "@repo/ui/phone/start-later";
+import { Says } from "../words";
 
 /**
  * An invite, said over the ways in or the way through the door: whose it is,

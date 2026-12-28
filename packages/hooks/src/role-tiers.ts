@@ -10,10 +10,8 @@ import {
   tierPositionsOf,
   PERMISSION_REGISTRY,
   permissionLabel,
-  permissionsNotGivable,
   chapterRoleHues,
   readRoleInclusion,
-  roleAbilitiesLine,
   type RoleInclusion,
 } from "@repo/validation";
 
@@ -140,24 +138,6 @@ export function tieredRoleHues(
   tiers: readonly TierRow[],
 ): Map<string, string> {
   return chapterRoleHues(roles, tiers);
-}
-
-/**
- * The muted line under a role's name (#6744): what it can do beyond what
- * every member can (`roleAbilitiesLine`), judged against the chapter's
- * Everyone role.
- */
-export function tieredRoleAbilities(
-  role: Pick<TieredRole, "permissions">,
-  roles: readonly TieredRole[],
-  hidden?: (permission: string) => boolean,
-): string {
-  const everyone = roles.find((candidate) => isEveryoneRole(candidate));
-  return roleAbilitiesLine(
-    role.permissions,
-    everyone?.permissions ?? [],
-    hidden,
-  );
 }
 
 export function isWildcardRole(role: Pick<TieredRole, "permissions">): boolean {
@@ -307,18 +287,6 @@ export function reachesOutside(reach: Reach): boolean {
 /** Whether the caller may switch this permission on for someone else. */
 export function mayGrant(reach: Reach, permission: string): boolean {
   return reach.wildcard || reach.held.has(permission);
-}
-
-/**
- * What giving `role` would hand out that the caller doesn't hold: the API's
- * rule (`permissionsNotGivable` in `@repo/validation`, #5730).
- */
-export function permissionsNotHeldFor(
-  reach: Reach,
-  role: Pick<TieredRole, "permissions">,
-  roles: readonly TieredRole[],
-): string[] {
-  return permissionsNotGivable(reach, role.permissions, roles);
 }
 
 /**

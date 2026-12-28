@@ -1,0 +1,105 @@
+/* GENERATED from chapter-mark.look.ts. Don't edit: npm run looks:write -w packages/ui */
+@layer components {
+  .ui-chapter-mark-frame {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-chapter-mark-frame {
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+  }
+  .ui-chapter-mark-frame:where(.ui-chapter-mark-frame--size-base) {
+    width: var(--fr-spacing-mark);
+    height: var(--fr-spacing-mark);
+    border-radius: var(--fr-radius-tile);
+  }
+  .ui-chapter-mark-frame:where(.ui-chapter-mark-frame--size-wide) {
+    min-width: var(--fr-spacing-mark-wide);
+    min-height: var(--fr-spacing-mark);
+    padding-left: var(--fr-spacing-1);
+    padding-right: var(--fr-spacing-1);
+    border-radius: var(--fr-radius-tile);
+  }
+  .ui-chapter-mark-frame:where(.ui-chapter-mark-frame--size-large) {
+    width: var(--fr-spacing-face-large);
+    height: var(--fr-spacing-face-large);
+    border-radius: var(--fr-radius-tile);
+  }
+  .ui-chapter-mark-frame:where(.ui-chapter-mark-frame--size-page) {
+    width: var(--fr-spacing-mark-large);
+    height: var(--fr-spacing-mark-large);
+    border-radius: var(--fr-radius-group);
+  }
+  .ui-chapter-mark-frame:where(.ui-chapter-mark-frame--size-fill) {
+    width: 100%;
+    height: 100%;
+  }
+  .ui-chapter-mark-frame:where(.ui-chapter-mark-frame--tone-accent) {
+    background-color: var(--accent-primary, #ddb844);
+  }
+  .ui-chapter-mark-frame:where(.ui-chapter-mark-frame--tone-neutral) {
+    background-color: var(--fr-color-fill-active);
+  }
+  .ui-chapter-mark-frame:where(.ui-chapter-mark-frame--tone-dark) {
+    background-color: var(--fr-color-paper-ink);
+  }
+  .ui-chapter-mark-frame:where(.ui-chapter-mark-frame--tone-light) {
+    background-color: var(--fr-color-paper-ink-light);
+  }
+  .ui-chapter-mark-picture {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-chapter-mark-picture {
+    width: 100%;
+    height: 100%;
+  }
+  .ui-chapter-mark-letters {
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-chapter-mark-letters {
+    font-size: var(--fr-text-label);
+    line-height: var(--fr-text-label--line-height);
+    letter-spacing: var(--fr-text-label--letter-spacing);
+    font-weight: var(--fr-text-label--font-weight);
+    font-weight: var(--fr-font-weight-bold);
+    color: var(--fr-color-text);
+  }
+  .ui-chapter-mark-letters:where(.ui-chapter-mark-letters--size-wide) {
+    font-size: var(--fr-text-meta);
+    line-height: var(--fr-text-meta--line-height);
+    letter-spacing: var(--fr-text-meta--letter-spacing);
+    font-weight: var(--fr-text-meta--font-weight);
+    font-weight: var(--fr-font-weight-bold);
+  }
+  .ui-chapter-mark-letters:where(.ui-chapter-mark-letters--size-large) {
+    font-size: var(--fr-text-body);
+    line-height: var(--fr-text-body--line-height);
+    letter-spacing: var(--fr-text-body--letter-spacing);
+    font-weight: var(--fr-text-body--font-weight);
+    font-weight: var(--fr-font-weight-bold);
+  }
+  .ui-chapter-mark-letters:where(.ui-chapter-mark-letters--size-page) {
+    font-size: var(--fr-text-heading);
+    line-height: var(--fr-text-heading--line-height);
+    letter-spacing: var(--fr-text-heading--letter-spacing);
+    font-weight: var(--fr-text-heading--font-weight);
+    font-weight: var(--fr-font-weight-bold);
+  }
+  .ui-chapter-mark-letters:where(.ui-chapter-mark-letters--tone-accent) {
+    color: var(--accent-on-primary, #292109);
+  }
+  .ui-chapter-mark-shape {
+    fill: var(--fr-color-text);
+  }
+  .ui-chapter-mark-shape:where(.ui-chapter-mark-shape--tone-accent) {
+    fill: var(--accent-on-primary, #292109);
+  }
+}

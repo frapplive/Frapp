@@ -39,6 +39,7 @@ import {
   type AskSource,
   MESSAGE_MENU_WORDS,
 } from "@repo/validation";
+import { usePointWords } from "@repo/hooks/use-point-words";
 import { Question } from "@repo/ui/web/turn";
 import { ownOrigins } from "../chat/own-link";
 import { Button } from "@repo/ui/web/button";
@@ -51,7 +52,7 @@ import { MoreMenu, type MenuEntry } from "@repo/ui/web/menu";
 import { AskAnswerCards, AskEndedCard, AskProposalCard } from "./ask-card";
 import { AskLinksCard } from "./ask-links-card";
 import { AskMarkdown, AskPreviewMarkdown } from "./ask-markdown";
-import { AskSteps } from "./ask-steps";
+import { AskSteps } from "@repo/ui/web/ask-steps";
 import { ReportAnswerDialog } from "./report-answer-dialog";
 import {
   AskSourceList,
@@ -180,6 +181,7 @@ export function AskTurn({
   /** The channel it is drawn in, which its question's chips leave out. */
   here?: string;
 }) {
+  const pointWords = usePointWords();
   const answer =
     exchange.phase === "done" && !exchange.removed ? exchange.answer : null;
   return (
@@ -215,7 +217,7 @@ export function AskTurn({
             <AskEndedCard headline={null} resolution={{ kind: "gone" }} />
           )
         ) : null}
-        <AskSteps turn={exchange} />
+        <AskSteps turn={exchange} pointWords={pointWords} />
         {exchange.preview ? <StreamingText text={exchange.preview} /> : null}
         {exchange.phase === "failed" && exchange.failure ? (
           <NoAnswer line={exchange.failure.message}>

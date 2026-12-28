@@ -20,6 +20,7 @@ import { Field, TextField } from "@repo/ui/web/field";
 import { FOCUS_CLASS } from "@repo/ui/web/focus";
 import { PickerPill } from "@repo/ui/web/picker-pill";
 import { Popover } from "@repo/ui/web/popover";
+import { Swatch } from "@repo/ui/web/swatch";
 import { Symbol } from "@repo/ui/web/symbol";
 import { RoleDot } from "@repo/ui/web/role-dot";
 
@@ -102,13 +103,10 @@ export function RoleColorPicker({
               aria-label={swatch.label}
               aria-pressed={same(swatch.hex)}
               onClick={() => pick(swatch.hex)}
-              className={cn(
-                "fr:aspect-square fr:cursor-pointer fr:rounded-full fr:border-2 fr:p-0",
-                same(swatch.hex) ? "fr:border-text" : "fr:border-transparent",
-                FOCUS_CLASS,
-              )}
-              style={{ backgroundColor: swatch.hex }}
-            />
+              className={cn("fr:cursor-pointer fr:rounded-full", FOCUS_CLASS)}
+            >
+              <Swatch hex={swatch.hex} picked={same(swatch.hex)} as="whole" />
+            </button>
           ))}
         </div>
       </div>

@@ -1,0 +1,71 @@
+/* GENERATED from email-code.look.ts. Don't edit: npm run looks:write -w packages/ui */
+@layer components {
+  .ui-email-code-frame {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-email-code-frame {
+    gap: var(--fr-spacing-3);
+  }
+  .ui-email-code-frame:where(.ui-email-code-frame--step-code) {
+    align-items: center;
+  }
+  .ui-email-code-says {
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-email-code-says {
+    font-size: var(--fr-text-label);
+    line-height: var(--fr-text-label--line-height);
+    letter-spacing: var(--fr-text-label--letter-spacing);
+    font-weight: var(--fr-text-label--font-weight);
+    color: var(--fr-color-text-muted);
+  }
+  .ui-email-code-says:where(.ui-email-code-says--step-code) {
+    font-size: var(--fr-text-meta);
+    line-height: var(--fr-text-meta--line-height);
+    letter-spacing: var(--fr-text-meta--letter-spacing);
+    font-weight: var(--fr-text-meta--font-weight);
+    text-align: center;
+  }
+  .ui-email-code-boxes {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-email-code-boxes {
+    align-self: stretch;
+  }
+  .ui-email-code-wrong {
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-email-code-wrong {
+    font-size: var(--fr-text-meta);
+    line-height: var(--fr-text-meta--line-height);
+    letter-spacing: var(--fr-text-meta--letter-spacing);
+    font-weight: var(--fr-text-meta--font-weight);
+    color: var(--fr-color-bad);
+    text-align: center;
+  }
+  .ui-email-code-wait {
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-email-code-wait {
+    font-size: var(--fr-text-meta);
+    line-height: var(--fr-text-meta--line-height);
+    letter-spacing: var(--fr-text-meta--letter-spacing);
+    font-weight: var(--fr-text-meta--font-weight);
+    color: var(--fr-color-text-muted);
+  }
+  .ui-email-code-wait:where(.ui-email-code-wait--step-code) {
+    text-align: center;
+  }
+}

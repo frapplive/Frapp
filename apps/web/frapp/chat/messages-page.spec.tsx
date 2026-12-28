@@ -465,6 +465,18 @@ describe("a conversation's right click on Messages (#7899)", () => {
     expect(page.markRead).toHaveBeenCalledWith("group-social");
   });
 
+  it("says how many are unread in the conversation's own name", () => {
+    page.channels = [GROUP];
+    const { unmount } = render(<MessagesPage />);
+    expect(screen.queryByRole("button", { name: /Social.*unread/ })).toBeNull();
+    unmount();
+    page.unread = [{ channel_id: "group-social", unread_count: 2 }];
+    render(<MessagesPage />);
+    expect(
+      screen.getByRole("button", { name: /Social.*2 unread/ }),
+    ).toBeInTheDocument();
+  });
+
   it("opens the conversation's pinned messages beside it", async () => {
     render(<MessagesPage />);
     fireEvent.contextMenu(screen.getByRole("button", { name: /Sam Whitlock/ }));

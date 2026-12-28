@@ -78,8 +78,8 @@ import {
   PickRow,
   ProblemLine,
   SwitchRow,
-  TypeRow,
 } from "../calendar/form-rows";
+import { TypeRow } from "@repo/ui/phone/form-row";
 import { RepeatRow } from "../calendar/repeat-row";
 import { SeriesQuestion } from "../calendar/series-question";
 import { WhenRow } from "../calendar/when-row";
@@ -662,7 +662,7 @@ function EventFormFrame({
             : null}
           {sets ? (
             <TypeRow
-              numeric
+              kind="number"
               title={EVENT_FORM_LABELS.points(words)}
               value={draft.pointsInput}
               placeholder="0"
@@ -846,7 +846,7 @@ function CheckInRows({
     <>
       <Group>
         <TypeRow
-          numeric
+          kind="number"
           title={EVENT_FORM_LABELS.checkInOpens}
           value={draft.checkInOpens}
           onChange={(checkInOpens) => update({ ...draft, checkInOpens })}

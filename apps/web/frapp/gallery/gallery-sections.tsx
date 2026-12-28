@@ -51,6 +51,14 @@ import { foldLineStates } from "@repo/ui/states/fold-line";
 import { recapStates, type RecapState } from "@repo/ui/states/recap";
 import { SYSTEM_AVATAR_SRC } from "../chat/row-people";
 import { NoticeStrip } from "@repo/ui/web/notice-strip";
+import { ConversationRow } from "@repo/ui/web/conversation-row";
+import { conversationRowStates } from "@repo/ui/states/conversation-row";
+import { ThreadRow } from "@repo/ui/web/thread-row";
+import { threadRowStates } from "@repo/ui/states/thread-row";
+import { FoundMessage } from "@repo/ui/web/found-message";
+import { foundMessageStates } from "@repo/ui/states/found-message";
+import { LitWords } from "@repo/ui/web/lit";
+import { litStates } from "@repo/ui/states/lit";
 import { noticeStripStates } from "@repo/ui/states/notice-strip";
 import { Notification } from "@repo/ui/web/notification";
 import { notificationStates } from "@repo/ui/states/notification";
@@ -233,7 +241,7 @@ import { Emoji, EmojiText } from "@repo/ui/web/emoji";
 import { Dialog } from "@repo/ui/web/dialog";
 import { Face } from "@repo/ui/web/face";
 import { FaceStack } from "@repo/ui/web/face-stack";
-import { Glass } from "../ui/glass";
+import { Glass } from "@repo/ui/web/glass";
 import { Symbol } from "@repo/ui/web/symbol";
 import { Viewer, ViewerClose } from "@repo/ui/web/viewer";
 import { IconButton, IconLink } from "@repo/ui/web/icon-button";
@@ -308,6 +316,10 @@ import { errorToast, toast } from "@repo/ui/web/toast";
 import { DraftRestored, useUnsavedGuard } from "@repo/ui/web/unsaved-guard";
 import { CONTRAST_EXEMPT, CONTRAST_PAIRS, pairRatio } from "./contrast-pairs";
 import { LONG_META, LONG_NAME, PEOPLE, Sample, Samples } from "./gallery-kit";
+import { Marks } from "./gallery-marks";
+import { Intelligence } from "./gallery-intelligence";
+import { Photos } from "./gallery-photos";
+import { Start } from "./gallery-start";
 import { AnswerPills } from "@repo/ui/web/answer-pills";
 import { FactRow, Facts } from "@repo/ui/web/fact";
 import { CopyButton } from "@repo/ui/web/copy-button";
@@ -1020,6 +1032,34 @@ function SentMessages() {
       {Object.entries(releaseLineStates).map(([state, change]) => (
         <Sample key={state} stack label={`what's new: ${state}`}>
           <ReleaseLine {...change} />
+        </Sample>
+      ))}
+      {Object.entries(conversationRowStates).map(([state, row]) => (
+        <Sample key={state} stack label={`a conversation: ${state}`}>
+          <div className="fr:w-full">
+            <ConversationRow {...row} onClick={() => {}} />
+          </div>
+        </Sample>
+      ))}
+      {Object.entries(threadRowStates).map(([state, row]) => (
+        <Sample key={state} stack label={`a thread's row: ${state}`}>
+          <ul className="fr:m-0 fr:w-full fr:list-none fr:p-0">
+            <ThreadRow {...row} onClick={() => {}} />
+          </ul>
+        </Sample>
+      ))}
+      {Object.entries(foundMessageStates).map(([state, found]) => (
+        <Sample key={state} stack label={`a message found: ${state}`}>
+          <div className="fr:w-full">
+            <FoundMessage {...found} onClick={() => {}} />
+          </div>
+        </Sample>
+      ))}
+      {Object.entries(litStates).map(([state, found]) => (
+        <Sample key={state} stack label={`searched words: ${state}`}>
+          <p className="fr:m-0 fr:text-label fr:text-text-muted">
+            <LitWords {...found} />
+          </p>
         </Sample>
       ))}
     </div>
@@ -3032,6 +3072,10 @@ export const GALLERY_SECTIONS: readonly GallerySection[] = [
   { name: "Who sent it, and what it says", body: <SentMessages /> },
   { name: "Round a message", body: <MessageLines /> },
   { name: "A channel's facts, and a role's color", body: <ChannelFacts /> },
+  { name: "Small marks", body: <Marks /> },
+  { name: "Frapp Intelligence", body: <Intelligence /> },
+  { name: "Before the app", body: <Start /> },
+  { name: "Photos", body: <Photos /> },
   { name: "In the message box", body: <MessageBoxParts /> },
   { name: "Ticket", body: <Tickets /> },
   { name: "Task card", body: <TaskCards /> },

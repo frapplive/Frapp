@@ -10,6 +10,7 @@ const state = vi.hoisted(() => ({
   on: true,
   offline: false,
   pipelineFailed: false,
+  pipelineComing: false,
   rolesRead: true,
   fontScale: 1,
   voteRoles: ["actives"] as string[],
@@ -138,15 +139,19 @@ const STAGES = [
 vi.mock("@repo/hooks/use-rush-pipeline", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   useRushPipeline: () =>
-    query(
-      {
-        stale_days: 7,
-        stages: STAGES,
-        tags: [{ id: "t1", chapter_id: "c", label: "legacy", created_at: "" }],
-        candidates: [],
-      },
-      state.pipelineFailed,
-    ),
+    state.pipelineComing
+      ? { ...reading(), failureCount: 0, fetchStatus: "fetching" }
+      : query(
+          {
+            stale_days: 7,
+            stages: STAGES,
+            tags: [
+              { id: "t1", chapter_id: "c", label: "legacy", created_at: "" },
+            ],
+            candidates: [],
+          },
+          state.pipelineFailed,
+        ),
   useRushSettings: () =>
     query({
       stale_days: 7,
@@ -246,6 +251,7 @@ describe("the phone's Chapter › Recruitment", () => {
     state.on = true;
     state.offline = false;
     state.pipelineFailed = false;
+    state.pipelineComing = false;
     state.rolesRead = true;
     state.fontScale = 1;
     state.voteRoles = ["actives"];
@@ -270,6 +276,13 @@ describe("the phone's Chapter › Recruitment", () => {
         node.props.accessibilityLabel === label &&
         typeof node.props[handler] === "function",
     );
+
+  it("draws nothing under the rules until they are in (#9265)", async () => {
+    state.pipelineComing = true;
+    await draw(<RecruitmentScreen />);
+    expect(screenText(tree!)).toContain("Rules");
+    expect(screenText(tree!)).not.toContain("Tools");
+  });
 
   it("draws Rules and Tools", async () => {
     await draw(<RecruitmentScreen />);

@@ -21,7 +21,7 @@ import {
 import { container, space } from "@repo/theme/tokens";
 import { cn } from "../ui/cn";
 import { useElementWidth } from "../ui/element-width";
-import { PHOTO_CORNER_CLASS } from "./photo-square";
+import { PHOTO_CORNER_CLASS } from "./album-image";
 
 const GAP = space[1.5];
 

@@ -19,6 +19,7 @@ import {
   type EventPageMyExcuse,
 } from "@repo/hooks/event-page";
 import { CONTROL_WORDS, EVENT_EXCUSE_REASON_MAX } from "@repo/validation";
+import { SaidCard } from "@repo/ui/web/said-card";
 import { Button } from "@repo/ui/web/button";
 import { Dialog } from "@repo/ui/web/dialog";
 import { Face } from "@repo/ui/web/face";
@@ -132,22 +133,12 @@ export function MyExcuse({
     );
   }
   return (
-    <section
-      aria-label={mine.title}
-      className="fr:flex fr:flex-col fr:gap-1 fr:rounded-group fr:border fr:border-line fr:bg-raised fr:px-control-inset fr:py-3"
+    <SaidCard
+      title={mine.title}
+      quote={mine.reason}
+      meta={mine.meta}
+      detail={mine.detail}
     >
-      <p className="fr:m-0 fr:text-body fr:font-semibold fr:text-text">
-        {mine.title}
-      </p>
-      {mine.reason ? (
-        <p className="fr:m-0 fr:text-label fr:text-text">“{mine.reason}”</p>
-      ) : null}
-      {mine.meta ? (
-        <p className="fr:m-0 fr:text-meta fr:text-text-muted">{mine.meta}</p>
-      ) : null}
-      {mine.detail ? (
-        <p className="fr:m-0 fr:text-meta fr:text-text-muted">{mine.detail}</p>
-      ) : null}
       {mine.canEdit || mine.canWithdraw ? (
         <div className="fr:mt-2 fr:flex fr:gap-2">
           {mine.canEdit ? (
@@ -169,7 +160,7 @@ export function MyExcuse({
           ) : null}
         </div>
       ) : null}
-    </section>
+    </SaidCard>
   );
 }
 

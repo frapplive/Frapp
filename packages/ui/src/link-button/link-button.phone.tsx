@@ -1,8 +1,8 @@
 import { space, text } from "@repo/theme/phone";
-import { Pressable, Text, View } from "react-native";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 import { holdHoverWord, useHoverWord } from "../hover-word/hover-word.phone";
 import { chapterLook, colorsOf } from "../look/phone";
-import { pressTag } from "../press-name/press-name.phone";
+import { pressState, pressTag } from "../press-name/press-name.phone";
 import { useGuardedBySwipe } from "../swipe-claim/swipe-claim.phone";
 import { Symbol } from "../symbol/symbol.phone";
 import { touchReach } from "../touch/touch.phone";
@@ -31,7 +31,9 @@ export function LinkButton(
     symbol,
     size = "label",
     opens = false,
+    underlined = false,
     disabled = false,
+    pending = false,
     unmet = null,
     track = label,
     onPress,
@@ -55,13 +57,13 @@ export function LinkButton(
     // keeps it measurable on Android.
     <View ref={anchor} collapsable={false}>
       <Pressable
-        {...pressTag(track, off ? "greyed" : undefined)}
+        {...pressTag(track, pressState(off && !pending, pending))}
         testID={frame.testID}
         accessibilityRole="link"
         accessibilityLabel={label}
         accessibilityHint={unmet ?? hint}
-        accessibilityState={{ disabled: off }}
-        disabled={disabled}
+        accessibilityState={{ disabled: off, busy: pending }}
+        disabled={disabled || pending}
         hitSlop={REACH[size]}
         onPress={press}
         style={({ pressed }) => at(pressed).style}
@@ -69,8 +71,9 @@ export function LinkButton(
         {symbol ? <Symbol name={symbol} size="small" tint={ink} /> : null}
         <Text
           {...words}
-          style={[words.style, { color: ink }]}
-          numberOfLines={1}
+          style={[words.style, { color: ink }, underlined && styles.underlined]}
+          // In a sentence it goes on as the sentence does.
+          numberOfLines={underlined ? undefined : 1}
         >
           {label}
         </Text>
@@ -80,3 +83,8 @@ export function LinkButton(
     </View>
   );
 }
+
+// React Native draws a line under words, never under the box they are in.
+const styles = StyleSheet.create({
+  underlined: { textDecorationLine: "underline" },
+});

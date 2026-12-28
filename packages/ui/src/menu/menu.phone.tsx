@@ -456,6 +456,7 @@ type LongPressProps = {
   label: string;
   /** Its recorded name (#8313): its label is the thing's own words, so never that. */
   track?: string;
+  testID?: string;
   style?: StyleProp<ViewStyle>;
   children: ReactNode;
 };
@@ -471,6 +472,7 @@ export function LongPress({
   onPressIn,
   label,
   track,
+  testID,
   style,
   children,
 }: LongPressProps) {
@@ -482,6 +484,7 @@ export function LongPress({
       <Pressable
         ref={box}
         {...pressTag(track)}
+        testID={testID}
         accessibilityRole="button"
         accessibilityLabel={label}
         {...menu.actions}

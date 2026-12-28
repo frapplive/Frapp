@@ -25,6 +25,7 @@ import {
 import { CHAPTER_CHANNELS_WORDS } from "./chapter-channels";
 import { useChatOnly } from "./chapter-gates";
 import { failureLine } from "./error-copy";
+import { onFirstTry } from "./first-try";
 import { savedOrSaid } from "./saved-or-said";
 import {
   interestQuestionProblem,
@@ -101,7 +102,7 @@ export const RECRUITMENT_WORDS = {
     card: "the card channel",
   },
   /** The form's own words past today's copy. */
-  replaceTitle: "Replace the interest form?",
+  replaceTitle: "Replace the sign-up form?",
   removeCode: "Remove code",
   /** Asked before a code goes (#7900): a removal used to run at once. */
   removeCodeTitle: (name: string) => `Remove ${name}?`,
@@ -543,6 +544,17 @@ export function interestFormStatus(
     : RECRUITMENT_WORDS.formStatus.closed;
 }
 
+/**
+ * The Rules while they load: each group, whether it has a heading, and
+ * which of its rows have a line under their title.
+ */
+export const RECRUITMENT_RULES_SHAPE = [
+  { headed: false, rows: [true] },
+  { headed: true, rows: [false, true, false, false, false] },
+  { headed: true, rows: [false] },
+  { headed: true, rows: [true, true] },
+] as const;
+
 /** How many stages show on the board (a hidden one doesn't count). */
 export function shownStageCount(stages: readonly RushStage[]): string {
   return RECRUITMENT_WORDS.stageCount(
@@ -680,6 +692,14 @@ export function useInterestFormEditor({ tell }: { tell: Tell }) {
 
 function listOf<T>(data: unknown): T[] | undefined {
   return Array.isArray(data) ? (data as T[]) : undefined;
+}
+
+/** Whether Rules are out for the first time (`rulesComing`). */
+export function useRecruitmentRulesComing(): boolean {
+  const { view: enabled } = useRecruitmentAccess();
+  const pipeline = useRushPipeline({ enabled });
+  const settings = useRushSettings({ enabled });
+  return onFirstTry(pipeline) || onFirstTry(settings);
 }
 
 /**

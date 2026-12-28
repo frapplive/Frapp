@@ -44,7 +44,7 @@ const ALLOWED: Record<string, string> = {
   "packages/hooks/src/founding.ts":
     "the founder's path (#6562): fills the identity form's letters from a directory row (identityFromDirectoryRow, shared with both wizards) and builds the onboarding payload, letters off for an organization that hides them; the gable it draws goes through resolveChapterMark",
   "packages/hooks/src/chapter-identity.ts":
-    "the wizards' identity form and the onboarding payload it builds; and chapterMarkFor, which turns show_greek_letters off for an organization that hides its letters (FIJI) before the mark goes through resolveChapterMark: every crest web draws reads it, in the current app (crest-tile.tsx) and the new one (frapp/shell/chapter-mark.tsx), so they never disagree (#6447)",
+    "the wizards' identity form and the onboarding payload it builds; and chapterMarkFor, which turns show_greek_letters off for an organization that hides its letters (FIJI) before the mark goes through resolveChapterMark: every crest web draws reads it, in the current app (crest-tile.tsx) and the new one (packages/ui/src/chapter-mark), so they never disagree (#6447)",
   "packages/hooks/src/use-chapters.ts": "the onboarding request type",
   "apps/api/src/interface/dtos/chapter-config.dto.ts":
     "the DTO validates the field on write",

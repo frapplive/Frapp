@@ -44,7 +44,7 @@ import {
 } from "@repo/validation";
 import { useChatActionContext } from "@/lib/chat/use-chat-runtime";
 import { channelPath } from "../shell/places";
-import { FormTitle } from "../calendar/form-rows";
+import { FormTitle } from "@repo/ui/phone/form-title";
 import {
   NewEventScreen,
   type EventFormChat,
@@ -334,7 +334,6 @@ function PollScreen({
           onChange={(question) => kept.update({ ...draft, question })}
           label={CREATE_CARD_WORDS.question}
           maxLength={POLL_QUESTION_MAX_LENGTH}
-          multiline
           autoFocus={!draft.question.trim()}
         />
       }

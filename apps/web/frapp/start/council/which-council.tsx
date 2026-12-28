@@ -4,8 +4,8 @@ import { type ReactNode, useId } from "react";
 import type { CouncilFlow } from "@repo/hooks/use-council-flow";
 import { START_WORDS } from "@repo/validation";
 import { Button } from "@repo/ui/web/button";
-import { cn } from "../../ui/cn";
-import { Card, CardRow, Opens, RowWords, RULED_CLASS } from "../find/cards";
+import { FindLine, FindRow, FindWords, Opens } from "@repo/ui/web/find-card";
+import { Card } from "../find/cards";
 
 /**
  * The councils a school can have: the ones on Frapp already, each asked to
@@ -16,16 +16,16 @@ export function WhichCouncil({ flow }: { flow: CouncilFlow }) {
   const start = (
     <Card>
       {types.map(({ type, label }, index) => (
-        <CardRow
+        <FindRow
           key={type}
           track="start-council: pick a council"
           label={label}
           ruled={index > 0}
           onClick={() => flow.pickType(type)}
         >
-          <RowWords title={label} />
+          <FindWords title={label} />
           <Opens />
-        </CardRow>
+        </FindRow>
       ))}
     </Card>
   );
@@ -43,14 +43,8 @@ export function WhichCouncil({ flow }: { flow: CouncilFlow }) {
                 ? START_WORDS.asked
                 : START_WORDS.ask;
             return (
-              <div
-                key={id}
-                className={cn(
-                  "fr:flex fr:min-h-composer fr:items-center fr:gap-3 fr:py-2.5 fr:pr-2 fr:pl-3.5 fr:text-text",
-                  index > 0 && RULED_CLASS,
-                )}
-              >
-                <RowWords
+              <FindLine key={id} ruled={index > 0}>
+                <FindWords
                   title={name}
                   detail={by ? START_WORDS.startedBy(by) : null}
                 />
@@ -69,7 +63,7 @@ export function WhichCouncil({ flow }: { flow: CouncilFlow }) {
                     mine ? flow.enterOther(council) : flow.ask(council)
                   }
                 />
-              </div>
+              </FindLine>
             );
           })}
         </Card>

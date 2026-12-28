@@ -1,21 +1,12 @@
-import { type ReactNode, type RefObject, useRef, useState } from "react";
+import { type ReactNode, useRef, useState } from "react";
 import {
   type LayoutChangeEvent,
   Pressable,
   StyleSheet,
   Text,
-  TextInput,
-  type TextInputProps,
   View,
 } from "react-native";
-import {
-  color,
-  entryText,
-  size,
-  space,
-  text,
-  useEntryPad,
-} from "@repo/theme/phone";
+import { color, size, space, text } from "@repo/theme/phone";
 import { Popover, type Box, openBeside } from "@repo/ui/phone/popover";
 import { PickOne, type PickerOption } from "@repo/ui/phone/picker";
 import { useAccent } from "@repo/ui/phone/around";
@@ -32,72 +23,14 @@ import { Symbol } from "@repo/ui/phone/symbol";
  *   form, never a sheet (Paul, 2026-12-11 and 2026-12-14): people search,
  *   a day and a time, a short list, Repeats. Every change in it is the
  *   form's at once, and a tap outside puts it away.
- * - A type row (`TypeRow`) is typed right where it is: Points, Where,
- *   Details.
+ * - A type row (`TypeRow` in `@repo/ui/phone/form-row`) is typed right where
+ *   it is: Points, Where, Details.
  *
  * Plus a switch row, and the line that says what is wrong under a group.
  * When a value is too long to sit beside its name, the name never gives
  * way (the "D" Paul saw for Due on 2026-12-14): the value moves under the
  * name (`fieldRowStacks`). Web's forms hold the same two kinds.
  */
-
-/**
- * The borderless title a form opens on. A poll's question wraps over
- * lines; an event's or a task's name is one line, as web's is, so Return
- * closes the keyboard rather than writing a line break into the name.
- * `display` sets it large and light, as R15Calendar draws New event's and
- * New task's name on the phone. The cursor starts here only on a blank new
- * form (`autoFocus`): a form opened to change one thing opens on that thing.
- */
-export function FormTitle({
-  value,
-  onChange,
-  label,
-  placeholder = label,
-  maxLength,
-  multiline = false,
-  display = false,
-  autoFocus = false,
-}: {
-  value: string;
-  onChange: (value: string) => void;
-  label: string;
-  /** What it says while it is blank, when that isn't its name. */
-  placeholder?: string;
-  maxLength: number;
-  multiline?: boolean;
-  display?: boolean;
-  autoFocus?: boolean;
-}) {
-  const accent = useAccent();
-  const pad = useEntryPad(display ? "displaySmall" : "title");
-  return (
-    <TextInput
-      value={value}
-      onChangeText={onChange}
-      maxLength={maxLength}
-      accessibilityLabel={label}
-      placeholder={placeholder}
-      placeholderTextColor={color.textFaint}
-      selectionColor={accent.text}
-      keyboardAppearance="dark"
-      autoFocus={autoFocus}
-      multiline={multiline}
-      returnKeyType={multiline ? "default" : "done"}
-      style={[
-        styles.title,
-        multiline
-          ? display
-            ? styles.displayLines
-            : styles.titleLines
-          : display
-            ? styles.displayLine
-            : styles.titleLine,
-        multiline && pad,
-      ]}
-    />
-  );
-}
 
 /** The gap between a row's name and its value, and before the ⌄. */
 const FIELD_ROW_GAP = space[3];
@@ -307,89 +240,6 @@ export function ChoiceRow<T extends string>({
   );
 }
 
-/**
- * A type row (see the top of this file): typed where it is, never in a
- * sheet. A short value (Points, Where) is typed at the row's end; a long
- * one (Details) under its name, growing as it is written.
- */
-export function TypeRow({
-  title,
-  value,
-  placeholder,
-  onChange,
-  maxLength,
-  numeric = false,
-  keyboardType = numeric ? "number-pad" : "default",
-  long = false,
-  autoFocus = false,
-  names = false,
-  fieldRef,
-  onNext,
-  autoComplete,
-  onBlur,
-}: {
-  title: string;
-  value: string;
-  /** What the field says while it is blank. */
-  placeholder?: string;
-  onChange: (value: string) => void;
-  maxLength?: number;
-  numeric?: boolean;
-  /** The keyboard, where neither words nor digits is right: a phone's. */
-  keyboardType?: TextInputProps["keyboardType"];
-  autoComplete?: TextInputProps["autoComplete"];
-  /** Leaving it: a phone number is written out. */
-  onBlur?: () => void;
-  /** Several lines: the details. */
-  long?: boolean;
-  autoFocus?: boolean;
-  /** A name is typed: each word starts with a capital. */
-  names?: boolean;
-  /** The field, for a form whose rows hand the cursor down (`onNext`). */
-  fieldRef?: RefObject<TextInput | null>;
-  /** The keyboard's key reads Next and moves on, instead of closing it. */
-  onNext?: () => void;
-}) {
-  const accent = useAccent();
-  const own = useRef<TextInput>(null);
-  const field = fieldRef ?? own;
-  const pad = useEntryPad("label");
-  return (
-    <Pressable
-      accessible={false}
-      onPress={() => field.current?.focus()}
-      style={[styles.row, long && styles.rowLong]}
-    >
-      <View style={long ? undefined : styles.line}>
-        <Text numberOfLines={1} style={styles.name}>
-          {title}
-        </Text>
-        <TextInput
-          ref={field}
-          value={value}
-          onChangeText={onChange}
-          maxLength={maxLength}
-          accessibilityLabel={title}
-          placeholder={placeholder}
-          placeholderTextColor={color.textFaint}
-          selectionColor={accent.text}
-          keyboardAppearance="dark"
-          keyboardType={keyboardType}
-          autoComplete={autoComplete}
-          onBlur={onBlur}
-          returnKeyType={long ? "default" : onNext ? "next" : "done"}
-          submitBehavior={onNext && !long ? "submit" : undefined}
-          onSubmitEditing={onNext}
-          autoCapitalize={names ? "words" : undefined}
-          multiline={long}
-          autoFocus={autoFocus}
-          style={long ? [styles.typedLong, pad] : styles.typed}
-        />
-      </View>
-    </Pressable>
-  );
-}
-
 /** A row whose value is a switch: Required, All day, Might not happen. */
 export function SwitchRow({
   title,
@@ -427,13 +277,6 @@ export function ProblemLine({ problem }: { problem: string | null }) {
 }
 
 const styles = StyleSheet.create({
-  // A title is typed on one line or several, in the row's type or the
-  // page's: one line takes `entryText`, several `text` and `useEntryPad`.
-  title: { color: color.text, paddingHorizontal: 0 },
-  titleLine: { paddingVertical: 0, ...entryText("title", "semibold") },
-  titleLines: { paddingVertical: 0, ...text("title", "semibold") },
-  displayLine: { paddingVertical: 0, ...entryText("displaySmall") },
-  displayLines: { paddingVertical: 0, ...text("displaySmall") },
   row: {
     minHeight: size.row,
     justifyContent: "center",
@@ -442,7 +285,6 @@ const styles = StyleSheet.create({
     paddingVertical: space[1.5],
     overflow: "hidden",
   },
-  rowLong: { justifyContent: "flex-start", paddingVertical: space[3] },
   held: { backgroundColor: color.fillHover },
   line: { flexDirection: "row", alignItems: "center", gap: FIELD_ROW_GAP },
   // The name keeps its whole width: a long value gives way, never it.
@@ -460,21 +302,6 @@ const styles = StyleSheet.create({
     top: 0,
     flexDirection: "row",
     opacity: 0,
-  },
-  typed: {
-    flex: 1,
-    ...entryText("label"),
-    color: color.text,
-    textAlign: "right",
-    padding: 0,
-  },
-  typedLong: {
-    ...text("label"),
-    color: color.text,
-    padding: 0,
-    marginTop: space[1],
-    minHeight: space[12],
-    textAlignVertical: "top",
   },
   problem: {
     ...text("meta"),

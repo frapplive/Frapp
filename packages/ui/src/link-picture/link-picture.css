@@ -1,0 +1,31 @@
+/* GENERATED from link-picture.look.ts. Don't edit: npm run looks:write -w packages/ui */
+@layer components {
+  .ui-link-picture-picture {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-link-picture-picture {
+    width: var(--fr-spacing-12);
+    height: var(--fr-spacing-16);
+    border-radius: var(--fr-radius-chip);
+    overflow: hidden;
+    background-color: var(--fr-color-fill-active);
+  }
+  .ui-link-picture-tile {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-link-picture-tile {
+    width: var(--fr-spacing-10);
+    height: var(--fr-spacing-10);
+    align-items: center;
+    justify-content: center;
+    border-radius: var(--fr-radius-tile);
+    background-color: var(--fr-color-fill-active);
+    color: var(--fr-color-text);
+  }
+}

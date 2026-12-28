@@ -1176,7 +1176,7 @@ describe("web's composer against the shared composer states", () => {
         "data-symbol",
         composerAnatomy.glyph[s.expect.glyph],
       );
-      // The plus and the box are the anatomy's sizes (#7629): another size
+      // The plus and the box are the anatomy's sizes: another size
       // token is legal to lint, so the one each draws is read here.
       if (plus) {
         expect(drawnSize(plus, "size")).toBe(

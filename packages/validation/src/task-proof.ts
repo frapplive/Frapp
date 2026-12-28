@@ -6,13 +6,6 @@
 export const TASK_PROOF_KINDS = ["none", "photo", "link"] as const;
 export type TaskProofKind = (typeof TASK_PROOF_KINDS)[number];
 
-/** The control's words, in the order it shows them. */
-export const TASK_PROOF_KIND_LABELS: Record<TaskProofKind, string> = {
-  none: "None",
-  photo: "Photo",
-  link: "Link",
-};
-
 export const TASK_PHOTOS_MAX = 6;
 
 /**

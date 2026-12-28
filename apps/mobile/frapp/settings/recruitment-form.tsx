@@ -62,7 +62,7 @@ import { SavedField } from "./saved-field";
 import { CopyButton } from "@repo/ui/phone/copy-button";
 
 /**
- * Settings › Chapter › Recruitment › Interest form on the phone (3F9,
+ * Settings › Chapter › Recruitment › Sign-up form on the phone (3F9,
  * #7451): the same settings, words and order as web's
  * `apps/web/frapp/settings/recruitment-form.tsx`. A link's "..." shares it
  * or shows its code full screen. One question is its own screen

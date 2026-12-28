@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   useLayoutEffect,
@@ -37,6 +36,7 @@ import {
   useAskTurnCard,
   useAskWaitingCard,
 } from "@repo/hooks/use-ask-card-views";
+import { WordLink } from "@repo/ui/web/link-button";
 import { TaskCard } from "@repo/ui/web/task-card";
 import { Ticket } from "@repo/ui/web/ticket";
 import { Done, Offer, Source } from "@repo/ui/web/turn";
@@ -262,7 +262,9 @@ export function AskEndedCard(end: AskCardEnd) {
         <span className="fr:min-w-0 fr:break-words">
           {[ended.name, line].filter(Boolean).join(" · ")}
         </span>
-        {link ? <EndLink {...link} /> : null}
+        {link ? (
+          <WordLink {...link} track="ask-card: open what it made" />
+        ) : null}
       </p>
     );
   }
@@ -276,19 +278,8 @@ export function AskEndedCard(end: AskCardEnd) {
       <Done icon={<Symbol name="done" size="regular" className="fr:text-ok" />}>
         {line}
       </Done>
-      {link ? <EndLink {...link} /> : null}
+      {link ? <WordLink {...link} track="ask-card: open what it made" /> : null}
     </div>
-  );
-}
-
-function EndLink({ href, label }: { href: string; label: string }) {
-  return (
-    <Link
-      href={href}
-      className="fr:text-body fr:font-semibold fr:text-accent-text fr:no-underline fr:hover:underline"
-    >
-      {label}
-    </Link>
   );
 }
 

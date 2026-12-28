@@ -170,7 +170,12 @@ import { OWN_PROFILE_WORDS } from "@repo/hooks/own-profile";
 import { nameCardColour } from "@repo/hooks/name-card";
 import { person } from "@repo/theme/paper";
 import { size } from "@repo/theme/phone";
-import { birthdayDraftProblem } from "@repo/validation";
+import {
+  birthdayDraftProblem,
+  GRADUATION_YEAR_MESSAGE,
+  PHONE_INVALID_MESSAGE,
+  REAL_NAME_COPY,
+} from "@repo/validation";
 import { EditProfileScreen } from "@/frapp/profile/edit-profile-screen";
 import { ProfileScreen } from "@/frapp/profile/profile-screen";
 import { OwnNotifications } from "@/frapp/shell/own-notifications";
@@ -795,6 +800,36 @@ describe("Edit profile on the phone", () => {
     expect(state.save).not.toHaveBeenCalled();
     expect(text()).toContain(problem!.message);
   });
+
+  it.each([
+    ["Phone", "555", PHONE_INVALID_MESSAGE],
+    ["Graduating", "28", GRADUATION_YEAR_MESSAGE],
+  ])("says what is wrong with %s under it", async (name, value, message) => {
+    await draw(<EditProfileScreen focus={null} />);
+    await type(name, value);
+    await press("Save");
+    expect(state.save).not.toHaveBeenCalled();
+    expect(text().split("\n")).toContain(message);
+    // Its field is read with it, and no other is.
+    expect(field(`${name}, ${message}`)).toBeTruthy();
+  });
+
+  it.each(["First name", "Last name"])(
+    "says what is wrong with %s over the bio",
+    async (name) => {
+      await draw(<EditProfileScreen focus={null} />);
+      await type(name, "123");
+      await press("Save");
+      const [first] = tree!.root.findAll(
+        ({ type, props }) =>
+          typeof type === "string" &&
+          (props.accessibilityRole === "alert" ||
+            props.accessibilityLabel === OWN_PROFILE_WORDS.bio),
+      );
+      expect(first!.props.accessibilityRole).toBe("alert");
+      expect(text()).toContain(REAL_NAME_COPY.notAName);
+    },
+  );
 
   it("Save with nothing changed just goes back", async () => {
     await draw(<EditProfileScreen focus={null} />);

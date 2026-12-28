@@ -20,10 +20,12 @@ import {
 } from "@repo/validation";
 import { color, radius, scrollbar, size, space, text } from "@repo/theme/phone";
 import { Field, TextField } from "@repo/ui/phone/field";
+import { pressTag } from "@repo/ui/phone/press-name";
 import { PickerPill } from "@repo/ui/phone/picker-pill";
 import { Group } from "@repo/ui/phone/group";
 import { Row, RowArrow } from "@repo/ui/phone/row";
 import { Sheet } from "@repo/ui/phone/sheet";
+import { Swatch } from "@repo/ui/phone/swatch";
 import { Symbol } from "@repo/ui/phone/symbol";
 import { RoleDot } from "@repo/ui/phone/role-dot";
 
@@ -68,13 +70,7 @@ export function RoleColorPicker({
           <Group>
             <Row
               size="compact"
-              lead={
-                <Symbol
-                  name="unavailable"
-                  size="small"
-                  tint={color.textMuted}
-                />
-              }
+              lead={<Symbol name="block" size="small" tint={color.textMuted} />}
               title={ROLE_COLOR_PICKER_COPY.none}
               current={shown === null}
               onOpen={() => pick(null)}
@@ -103,16 +99,14 @@ export function RoleColorPicker({
             {swatches.map((swatch) => (
               <Pressable
                 key={swatch.hex}
+                {...pressTag("Role color")}
                 accessibilityRole="radio"
                 accessibilityLabel={swatch.label}
                 accessibilityState={{ checked: same(swatch.hex) }}
                 onPress={() => pick(swatch.hex)}
-                style={[
-                  styles.swatch,
-                  { backgroundColor: swatch.hex },
-                  same(swatch.hex) && styles.swatchHeld,
-                ]}
-              />
+              >
+                <Swatch hex={swatch.hex} picked={same(swatch.hex)} as="whole" />
+              </Pressable>
             ))}
           </View>
         </ScrollView>
@@ -325,10 +319,4 @@ const styles = StyleSheet.create({
   },
   note: { ...text("small"), color: color.textMuted },
   grid: { flexDirection: "row", flexWrap: "wrap", gap: space[3] },
-  swatch: {
-    width: size.controlLarge,
-    height: size.controlLarge,
-    borderRadius: size.controlLarge,
-  },
-  swatchHeld: { borderWidth: 2, borderColor: color.text },
 });

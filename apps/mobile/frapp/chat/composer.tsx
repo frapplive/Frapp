@@ -34,7 +34,7 @@ import { useSettle } from "@repo/ui/phone/one-press";
 import { dismissToast, errorToast } from "@repo/ui/phone/toast";
 import type { Box } from "@repo/ui/phone/popover";
 import { WhenMenu, type WhenStep } from "../ui/when-menu";
-import { SEND_LATER_TIMES } from "./when-times";
+import { SEND_LATER_TIMES } from "@repo/hooks/when-times";
 import { useFocusWhenPicked } from "@/lib/photo-pick";
 import { DICTATION_COPY } from "@/lib/dictation/dictation-words";
 import {
@@ -194,7 +194,7 @@ export type ComposerCardControls = {
  * Send later (R15Messages: "Press and hold the arrow", #4956), where
  * `sendLater` is given: holding a ready Send, for a new message or a reply,
  * opens three ready times beside it, then a day and time of the member's
- * own in the same place (`when-times.ts`), as web's clock beside Send does. What can't be
+ * own in the same place (`@repo/hooks/when-times`), as web's clock beside Send does. What can't be
  * scheduled is held over the box with why (`sendLaterRefusal`). The words
  * and their picks clear as the request goes and Send waits for the answer;
  * they come back if it fails while the box is still empty, and a failure

@@ -16,6 +16,7 @@ import {
   ruleProblem,
   useGoalRow,
   usePointsHoursRules,
+  usePointsRulesComing,
 } from "@repo/hooks/points-hours-settings";
 import {
   SERVICE_HISTORY_WORDS,
@@ -31,7 +32,7 @@ import { Group } from "@repo/ui/web/group";
 import { Row } from "@repo/ui/web/row";
 import { SectionHeader } from "@repo/ui/web/section-header";
 import { ErrorCard } from "@repo/ui/web/error-card";
-import { SkeletonRow } from "@repo/ui/web/skeleton";
+import { SkeletonRow, SkeletonWords } from "@repo/ui/web/skeleton";
 import { Switch } from "@repo/ui/web/switch";
 import { errorToast } from "@repo/ui/web/toast";
 import {
@@ -76,6 +77,7 @@ export function PointsPage({
 }) {
   const metric = goalOfView(view);
   const words = usePointWords();
+  const rulesComing = usePointsRulesComing();
   const tool = pointsTool(view, words, item);
   const opened = metric
     ? {
@@ -85,7 +87,11 @@ export function PointsPage({
       }
     : tool;
   return (
-    <FeaturePage id="points-and-hours" parts={pointsParts} opened={opened} />
+    <FeaturePage
+      id="points-and-hours"
+      parts={(tab, open) => ({ ...pointsParts(tab, open), rulesComing })}
+      opened={opened}
+    />
   );
 }
 
@@ -191,13 +197,11 @@ function ToolsSection({ children }: { children: ReactNode }) {
   );
 }
 
-/** The rules' states: nothing without the read, a skeleton, a retry. */
+/** The rules before they are read, in either tab's shape, or a retry. */
 function RulesState({
   rules,
-  rows,
 }: {
   rules: ReturnType<typeof usePointsHoursRules>;
-  rows: number;
 }) {
   if (rules.query.isError) {
     return (
@@ -210,11 +214,13 @@ function RulesState({
     );
   }
   return (
-    <Group>
-      {Array.from({ length: rows }, (_, index) => (
-        <SkeletonRow key={index} lead="none" />
-      ))}
-    </Group>
+    <div className="fr:flex fr:flex-col fr:gap-2">
+      <Group>
+        <SkeletonRow lead="none" meta={false} />
+        <SkeletonRow lead="none" />
+      </Group>
+      <SkeletonWords size="meta" />
+    </div>
   );
 }
 
@@ -260,7 +266,7 @@ function PointsRulesGroup() {
   const { isOffline } = useNetwork();
   const rules = usePointsHoursRules();
   if (!rules.access.reads) return null;
-  if (!rules.query.data) return <RulesState rules={rules} rows={2} />;
+  if (!rules.query.data) return <RulesState rules={rules} />;
   const locked = rules.access.manages ? false : WORDS.cantChange;
   return (
     <div
@@ -296,7 +302,7 @@ function ServiceRulesGroup() {
   const { isOffline } = useNetwork();
   const rules = usePointsHoursRules();
   if (!rules.access.reads) return null;
-  if (!rules.query.data) return <RulesState rules={rules} rows={2} />;
+  if (!rules.query.data) return <RulesState rules={rules} />;
   const locked = rules.access.manages ? false : WORDS.cantChange;
   const proof = rules.rules.proof;
   return (

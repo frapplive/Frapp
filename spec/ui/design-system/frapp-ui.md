@@ -3,16 +3,14 @@
 The components every new screen is composed from, on web and the phone.
 The code holds each component's props, sizes and states; this page holds what each one is for and the rules for using it.
 The tokens they draw with are in [`tokens.md`](tokens.md).
-They are Stage 1 of the UI cutover ([#6445](https://github.com/frapplive/Frapp/issues/6445) web, [#6446](https://github.com/frapplive/Frapp/issues/6446) phone, epic [#6440](https://github.com/frapplive/Frapp/issues/6440)), and this page was written from the contract those two briefs build to.
-A component, its words and its gallery entry are in the code once its brief's PR has merged.
-Until both have, a folder may hold fewer components than this page names; the ones not there yet are being built to this page.
 The new tree may not import a legacy component ([`../cutover.md` § The fence](../cutover.md#the-fence)).
 
 ## Where they live
 
 |                                |                                                                                                                       |
 | ------------------------------ | --------------------------------------------------------------------------------------------------------------------- |
-| The components                 | `packages/ui/`; the ones not moved there yet, `apps/web/frapp/ui/` and `apps/mobile/frapp/ui/`                        |
+| The components                 | `packages/ui/`                                                                                                        |
+| Page frames, and what only one app has | `apps/web/frapp/ui/` and `apps/mobile/frapp/ui/`                                                               |
 | The words a component shows    | `@repo/validation`, read by both apps, so a word is written once                                                      |
 | Every component in every state | The gallery, at `/gallery` on both apps (since the flip any signed-in member can open it; #8191 closes it to members) |
 | The values                     | [`tokens.md`](tokens.md) says where                                                                                   |
@@ -209,7 +207,7 @@ On the phone it is the bar's own button (§ Bar), on a tab and on an opened page
 
 The one Filter control for a list.
 It shows how many filters are on and opens its filters in a `Popover`.
-On the phone a page's filters are the last row of its `ViewWord`'s list instead, and the word says how many are on (§ ViewWord, [#9141](https://github.com/frapplive/Frapp/issues/9141)); a page with no views has the word Filter alone. The worded button is left for a list that isn't a page's own.
+On the phone a page's filters are the last row of its `ViewWord`'s list instead, and the word says how many are on (§ ViewWord, [#9141](https://github.com/frapplive/Frapp/issues/9141)); a page with no views has the word Filter alone.
 The channel list is the one exception (#6670, 2026-12-05): its filters are two toggles and Fold all, one `Menu` for both apps (`channelListFilterMenu` in `@repo/hooks`). On web it opens from a filter symbol at the right end of the line over the list, and from a right click on the list; the symbol wears the chapter's colour while a filter is on and says so in its name ("Filter channels, filters on"). On the phone it opens from the word beside Messages ([#9142](https://github.com/frapplive/Frapp/issues/9142)): Everything, Unread or Not muted, in the chapter's colour while a filter is on, with New channel last for someone who may make one.
 A list's filter rows (`FilterRow`, `@repo/hooks/filter-rows`) are built once and drawn by both apps, so they match in wording and order. The filters that are on show as chips under the header, each with an X, and Clear all once there are two (`ActiveFilterChips`). Calendar doesn't do this yet.
 A list people switch between all day is a view, not a filter.
@@ -234,7 +232,7 @@ On web it shows under the pointer and on keyboard focus, and a control can also 
 - Unread is bold and white, read is grey.
 - The title and the meta line each stay on one line and truncate. A row with `wrap`, such as a settings row, gives each up to two.
 - What a row's thing is set to ("Fall 2026", a count) is at its end, before the arrow: `value`, and `null` while it has none, when the arrow is there alone. It is never the line under the title. Beside a control of its own it is a `RowValue`. A row that opens a page and has no value says so with a `RowArrow`. The arrow points down where a press picks it beside the row (`PickerRow`'s `shown` on the phone).
-- A row of a form is typed where it stands: `TypeRow`, its name first and what is typed at its end, its error under it. Edit profile is a page of them.
+- A row of a form is typed where it stands: `TypeRow`, its name first and what is typed at its end, its error under it. `FormRow` is the same row around something picked. Edit profile is a page of them.
 - A row is never wrapped in a card; a `Group` is the edge around a set of rows.
 - A row with a menu opens it by right click or long press. On the phone, `more` also draws its "..." at the row's end, opening the same menu, so a person can see the menu is there; Resources' files and folders and Frapp Intelligence's All threads carry it (#7900).
 - A `Group` with `look="bare"` has no edge: its rows sit on the screen's background, unruled, and a pressed or current row fills a rounded patch of its own.
@@ -259,7 +257,7 @@ A circle is a person; a rounded square is a thing or a place; a notice (a notifi
 A notification's row puts its kind on the person's face as a `badge` (R10Bell's `.kb2`): a small round at the lower right, outside the face's clip, ringed in what the face stands on (`pane`, or `float` in the bell's panel); its fill is the `faceBadge` colour and its round is the `count` size, ring inside.
 Which kind wears which mark or symbol is `notificationBadge` and `notificationSymbol` in `@repo/hooks/notification-rows`, and the row itself is [`packages/ui/src/notification`](../../../packages/ui/src/notification), the same on both apps: a press opens what it is about, or reads it, and one that does neither is not a press. A dot is before what is unread; the phone's list also has it white and bold.
 The badge is decorative: the row says the kind in words.
-The boards draw every tile neutral, so the legacy hues in `NOTIFICATION_TILE_HUE` are not drawn.
+Every tile is neutral.
 It draws a photo, else the person's initials on their own tint, else a thing's symbol. A photo that is slow, or can't be read, has the initials or the symbol stand in for it.
 With neither a name nor a picture it draws the bare shape, never a made-up identity.
 At `tiny` (16, `faceTiny`), the size a reply's quote, sent or waiting in the composer, draws beside a name (#8205), it draws the photo or the tint without initials, which can't be read that small; the name beside it says who.
@@ -492,7 +490,7 @@ Who someone is, on a card in their own color: `NameCard` in [`packages/ui/src/na
 - Then their bio, and their first three roles, highest first, each with its color as a dot, and a count of the rest (one more is shown, not counted). Actives and Alumni get no chip, because they say nothing there. The dot is the only color a role brings.
 - `around` is what a press does: on your own, the face, the status and the roles each open what changes them. The card holds no press itself.
 
-Under the card: on your Profile, `Figures` ([`packages/ui/src/figures`](../../../packages/ui/src/figures)), one box of up to three numbers that each open their page. Then `Fact` ([`packages/ui/src/fact`](../../../packages/ui/src/fact)), a label and its value, whose press each app's `FactRow` gives it. Nothing on a fact says "edit", though pressing one of your own does; an arrow means it opens a page.
+Under the card: on your Profile, `Figures` ([`packages/ui/src/figures`](../../../packages/ui/src/figures)), one box of up to three numbers that each open their page (`FigureBars` while they load, in the same box). Then `Fact` ([`packages/ui/src/fact`](../../../packages/ui/src/fact)), a label and its value, whose press each app's `FactRow` gives it. Nothing on a fact says "edit", though pressing one of your own does; an arrow means it opens a page.
 
 `Person` ([`packages/ui/src/person`](../../../packages/ui/src/person)) is someone in a row of them, a face over a first name and a line: the officers atop the Directory, over the list of everyone else. Someone an officer still has to see to wears the yellow clock on their face, as their row would.
 
@@ -564,6 +562,22 @@ The lines between messages and under them, and what floats over them, each one l
 - [`ReadMark`](../../../packages/ui/src/read-mark) is whether your last direct message was read: one check for sent, two in the chapter's color for read. `ReadLine` has its word too, under the message, and turns to Read while the conversation is open.
 - [`MovedInTile`](../../../packages/ui/src/moved-in) is someone who just joined, their face in a lit room.
 
+### Small marks
+
+Whose something is and how it stands, each one look on web and the phone:
+
+- [`ChapterMark`](../../../packages/ui/src/chapter-mark) is a chapter's picture, or its letters on its color. It is `wide` for another chapter's in a list, where its letters are never cut, and `neutral` there too, because the space's own color marks only its own mark.
+- [`WarnStrip`](../../../packages/ui/src/warn-strip) is an amber strip on top of a page that says what waits, with the one button that answers it: a sign-up form that is closed. On web the button drops under the words where both don't fit.
+- [`SaidCard`](../../../packages/ui/src/said-card) is what someone said about something, in their own words on a group's surface: a task sent back, a task handed in, an excuse and how it stands.
+- [`UpvoteTile`](../../../packages/ui/src/upvote) is a suggestion's upvote before its row's words, an arrow over the count, in the chapter's color once yours is one of them. `UpvoteButton` is the same on the suggestion's own page.
+- [`LiveDot`](../../../packages/ui/src/live-dot) says whether something is being recorded now: red and breathing while it is, gray while paused, amber while it still has to be sent. It holds still under reduced motion.
+- [`DoneMark`](../../../packages/ui/src/done-mark) is before each step of getting set up: an empty ring, or a green one with a tick once it is done.
+- [`EditBadge`](../../../packages/ui/src/edit-badge) is the pencil on the corner of a picture a press changes: in the chapter's color over your own photo, small and pale over the chapter's mark.
+- [`DriveMark`](../../../packages/ui/src/drive-mark) is the Drive symbol in Resources' header with how its copy stands on the corner: a check, a clock or an exclamation mark, each in its own color.
+- [`KindTile`](../../../packages/ui/src/kind-tile) shows or hides one kind of thing on the calendar: its picture, its name and the dot it has on the days, filled while it shows.
+- [`Swatch`](../../../packages/ui/src/swatch) is one color to pick, with a ring round the picked one: `whole` in a role's grid, `ticked` for the chapter's color in Settings, `ringed` in the founder's color step. The check is dark on a pale color and white on a dark one.
+- [`CompareTable`](../../../packages/ui/src/compare-table) is two records that may be one person, side by side, with what merging drops crossed out: a real table on web, rows that scroll under the two names on the phone.
+
 ### Round the page
 
 What the app itself has to say, each one look on web and the phone ([#9152](https://github.com/frapplive/Frapp/issues/9152)):
@@ -572,6 +586,9 @@ What the app itself has to say, each one look on web and the phone ([#9152](http
 - [`Recap`](../../../packages/ui/src/recap) is While you were away: a line for each thing that happened, red where it asks for you, or the channels with something new where there is no summary. `small` is the one in web's sidebar.
 - [`FoldLine`](../../../packages/ui/src/fold-line) is the quiet line that shows the rest of a short list, "Show 3 more", and folds it away.
 - [`ReleaseLine`](../../../packages/ui/src/release-line) is one line of What's new, bold where the reader's last update brought it in.
+- [`ConversationRow`](../../../packages/ui/src/conversation-row) is one conversation in the list, with its last words, and [`ThreadRow`](../../../packages/ui/src/thread-row) a thread hanging from the channel or face it is in.
+- [`FoundMessage`](../../../packages/ui/src/found-message) is a message a search found, and [`LitWords`](../../../packages/ui/src/lit) marks what was typed in it, as it does wherever a search shows its results.
+- [`AlbumTile`](../../../packages/ui/src/album-tile) is an album by its cover, [`PhotoSquare`](../../../packages/ui/src/photo-square) a photo in a grid, and [`AudienceLine`](../../../packages/ui/src/audience-line) who will see photos from a locked channel.
 
 ### Frapp Intelligence
 
@@ -580,6 +597,7 @@ A conversation with Frapp Intelligence, drawn from the same looks in web's panel
 - **Its light is gold.** It rises from the foot of the page, under the field it is asked in (`askLight`): brightest before the first question, a little less while it thinks, and low after that. The field has the same light round it (`askGlow`).
 - **`Crest`** ([`packages/ui/src/crest`](../../../packages/ui/src/crest)) is Frapp's mark on Frapp's own words: large over the greeting, small beside what it is doing, and before the line that says it can be wrong. Its light breathes while Frapp thinks, and holds still under reduced motion. Nothing else on the page moves by itself.
 - **The parts of a turn** are in [`packages/ui/src/turn`](../../../packages/ui/src/turn). `Question` is the member's words in a grey bubble, folded at six lines with Show more. The answer has no frame. `ReadStep` is one thing it read, `Source` one place an answer came from, `Offer` the gold edge round what it would make, and `Done` the line once that is made.
+- [`IntelligenceMark`](../../../packages/ui/src/intelligence-mark) is its name, wherever it is named. [`AskSuggestion`](../../../packages/ui/src/ask-suggestion) is a question to start with, [`AskSteps`](../../../packages/ui/src/ask-steps) how long it thought and what it read, and [`ChannelTurn`](../../../packages/ui/src/channel-turn) the dark card in a channel. [`DoneLink`](../../../packages/ui/src/done-link) opens what it made, and [`LinkPicture`](../../../packages/ui/src/link-picture) stands before a link.
 - While it thinks it says what it is reading, in gold ("Reading your tasks"); then how long it thought, which opens to what it read, a line for each kind of thing.
 - A sentence's source is a small gold number after it. The sources themselves fold into a count at the end of the row under the answer, and open in place.
 - **What it offers to make is the thing itself:** a task's [`TaskCard`](#taskcard) or an event's [`Ticket`](#ticket), in `Offer`, over Create in the chapter's colour, Edit, and a "..." with Dismiss and Report this. What it still needs is asked in words over the card with the answers to press (`AnswerPills` at `reply`), and Create is greyed until then. Edit is New event's or New task's own form: in the card's place on web, over the conversation on the phone. Once it is made the gold goes and the card stays, with who was told under it. A change to an event strikes what was and shows what would be in green.
@@ -707,7 +725,7 @@ On the phone (#8280; iOS Photos, WhatsApp and Telegram were the comparables):
 
 ### Create forms
 
-A name with no box, then one row for each property, each opening its choices where it is. The same rows in the same order on both apps.
+A name with no box (`FormTitle`), one line however many it wraps to, then one row for each property, each opening its choices where it is. The same rows in the same order on both apps.
 The commit names the thing ("Create event") and sits in the header on web. On the phone it is in the bar, after a worded Cancel (§ Bar); a sheet's form has it at the sheet's foot.
 An event's and a task's form is the thing it makes: the name is written on the [ticket](#eventticket) or the [task's card](#openedtask), with a new event's type or a new task's details and steps, and the rows are under it. The ticket takes the type's colour and picture as they are picked. The form's name is only for a screen reader.
 On web an event's name, when, where and details change on its page, where they are read. Its whole form, behind the "...", has one Save.
@@ -738,6 +756,7 @@ A whole number typed in place, at the end of its row (`packages/ui/src/number-fi
 An emailed code typed one box a digit (`packages/ui/src/code-boxes`): the interest form's email check (R15Recruit) and every email code a sign-in asks for (`N-PhoneStates` 1, [#6564](https://github.com/frapplive/Frapp/issues/6564)).
 
 - The code fills from the phone's suggestion: `one-time-code` on web and iOS (`textContentType="oneTimeCode"`), `sms-otp` on Android. A paste anywhere fills from the first box, over any digits already there; six digits go at once (`typedCode`, `@repo/validation`). The field over the boxes is faint (`opacity.unseen`), never fully see-through: iOS lets nobody press or paste into a field it can't see ([#9084](https://github.com/frapplive/Frapp/issues/9084)).
+- Settings and a council confirm an address with it too, in one dialog or sheet that asks for the address, then the code (`EmailCode`).
 - Over the house (`OnHouseProvider`) its boxes, like every field there, are darker, so what is typed reads over the drawing.
 
 ### BulletBox
@@ -753,7 +772,7 @@ An emailed code typed one box a digit (`packages/ui/src/code-boxes`): the intere
 [`packages/ui/src/checkbox`](../../../packages/ui/src/checkbox): `Checkbox`, one thing agreed to or picked, and `Radio`, one answer of several where only one is.
 
 - Its words are its label, and a link among them still opens on web.
-- Empty is a ring in `control-mark`; ticked is the main button's white with a dark tick, never the chapter's colour, because a tick is an answer given and not a thing that is on.
+- Empty is a ring in `control-mark`; ticked is the main button's white with a dark tick, never the chapter's colour, because a tick is an answer given and not a thing that is on. Over a photo the ring is white on a dark ground, so it reads on any picture (`ChoiceMark`, `on`).
 - On web it is the browser's own control drawn by hand, so a keyboard and a screen reader get it for free. On the phone the whole row takes the press, words and all.
 - One that can't change now has a faded mark, and its words stay as they are to read.
 
@@ -863,9 +882,11 @@ Signing in, joining, finding and starting a chapter, agreeing to new Terms and p
 
 `Stage` (`apps/web/frapp/start/stage.tsx`, `apps/mobile/frapp/start/stage.tsx`) is one step over the house: the words at the foot, or on a computer in a column on the left with the house beside them.
 
-- `Says` is a step's title and line, `Later` the quiet way on under its main button, `Refused` what was wrong with a code, on a line that is there before it says anything. A labelled field says it in its label's place (`Field`'s `wrong`), so nothing under the field moves.
+- `Says` is a step's title and line, [`Later`](../../../packages/ui/src/start-later) the quiet way on under its main button, [`Refused`](../../../packages/ui/src/refused) what was wrong with a code, on a line that is there before it says anything. A labelled field says it in its label's place (`Field`'s `wrong`), so nothing under the field moves.
 - With a phone's keyboard up the step stands on it, and what isn't needed to type (`Aside`) steps away. `FieldRelay` hands the keyboard from one step's field to the next, so it never goes down in between.
 - A field and its results never move while someone types: the results lie over the house (`WithResults`).
+- [`FindCard`](../../../packages/ui/src/find-card) is what they lie in: a line for each chapter, school, council or invite, with `LinkWords` for a press in a line of words.
+- [`MadeRows`](../../../packages/ui/src/made-rows) ticks off what a new chapter gets, [`InviteCard`](../../../packages/ui/src/invite-card) is its link as a chat shows it, and [`FrappLockup`](../../../packages/ui/src/frapp-lockup) is Frapp's crest and name.
 
 ## On the phone
 
@@ -976,7 +997,7 @@ With nothing typed its round button is an X; with words typed it becomes the arr
 A tap outside, Android's back and a screen reader's escape close it too, and keep what was typed.
 A page opened over it, from what a search found or by a notification, covers it, and Back finds it as it was left; the line on that page opens another. Going to another tab closes it.
 Questions still being read as it opens have their room held, so nothing under them moves.
-What it holds is in [`surfaces.md`](../../product/surfaces.md#the-new-apps-shell-ui-cutover-behind-the-preview-switch).
+What it holds is in [`surfaces.md`](../../product/surfaces.md#the-apps-shell).
 
 ### Sheet
 
@@ -1027,7 +1048,7 @@ A held message stays where it was being read, with the member's reactions over i
 
 ### WhenMenu
 
-A message's "when", one component for Send later and Remind me (#8284): a few ready times, a line, then "Pick a day and time", which opens a day and a time of the member's own (`WhenFields`, which a scheduled message's edit uses too). Beside its control it is a `Menu` that grows from the control and then a bubble in the same place (Send later, beside Send). In a message's menu the times are Remind me's own choices, and the day and time a form from the bar (`WhenSheet`). Either way, leaving a changed day or time asks first. What each asks (its words, ready times, limits and why a time can't be taken) is one object (`chat/when-times.ts`).
+A message's "when", one component for Send later and Remind me (#8284): a few ready times, a line, then "Pick a day and time", which opens a day and a time of the member's own (`DayAndTime`, which a scheduled message's edit uses too). On web the menu is the control's own and the day and time a dialog (`WhenDialog`). On the phone, beside its control it is a `Menu` that grows from the control and then a bubble in the same place (Send later, beside Send). In a message's menu the times are Remind me's own choices, and the day and time a form from the bar (`WhenSheet`). Either way, leaving a changed day or time asks first. What each asks (its words, ready times, limits and why a time can't be taken) is one object, and the form's own rules one hook, for both apps (`useWhenForm`, `@repo/hooks/when-times`).
 
 ### Symbol
 

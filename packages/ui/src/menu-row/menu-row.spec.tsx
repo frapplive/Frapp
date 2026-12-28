@@ -93,15 +93,33 @@ it("takes a mark of the thing's own in its symbol's place", () => {
 });
 
 it("paints a person's name in their role's color until it is greyed", () => {
-  const tinted = (disabled: boolean) =>
-    draw(onWeb.MenuRowBody, {
-      label: "Cole Hartman",
-      icon: "profile",
-      tint: "tomato",
-      disabled,
-    }).findAll(({ props }) => props.style?.color === "tomato").length > 0;
-  expect(tinted(false)).toBe(true);
-  expect(tinted(true)).toBe(false);
+  const said = {
+    label: "Cole Hartman",
+    icon: "profile",
+    tint: "tomato",
+  } as const;
+  const tinted = (disabled: boolean) => [
+    draw(onWeb.MenuRowBody, { ...said, disabled }).findAll(
+      ({ props }) => props.style?.color === "tomato",
+    ).length > 0,
+    styleOnPhone(
+      menuRowLook,
+      draw(onPhone.MenuRowBody, { ...said, disabled }),
+      "label",
+    ).color === "tomato",
+  ];
+  expect(tinted(false)).toEqual([true, true]);
+  expect(tinted(true)).toEqual([false, false]);
+});
+
+it("stays filled while it is ticked in a list that stays open", () => {
+  const Row = (said: { picked?: boolean }) => (
+    <Pressable {...onPhone.menuRow(said)} />
+  );
+  const fill = (picked?: boolean) =>
+    styleOnPhone(menuRowLook, draw(Row, { picked }), "row").backgroundColor;
+  expect(fill(true)).toBe(color.fillActive);
+  expect(fill()).toBeUndefined();
 });
 
 it("lights under the pointer only where it is a button of its own", () => {

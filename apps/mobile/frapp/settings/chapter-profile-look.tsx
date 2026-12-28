@@ -28,7 +28,7 @@ import {
 import { saveChatBackgroundPick } from "@/lib/chat/chat-background-photo";
 import { useConnection } from "@/lib/connection/use-connection";
 import { pickAndSetChapterLogo } from "@/lib/onboarding/chapter-wizard/chapter-logo";
-import { ChapterMark } from "../shell/chapter-mark";
+import { ChapterMark } from "@repo/ui/phone/chapter-mark";
 import { size, space } from "@repo/theme/phone";
 import { Button } from "@repo/ui/phone/button";
 import { IconButton } from "@repo/ui/phone/icon-button";
@@ -159,7 +159,7 @@ function LogoRow({
               name={settings.name}
               logoUrl={settings.logoUrl}
               branding={branding}
-              size="large"
+              size="page"
             />
           }
         />

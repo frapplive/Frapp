@@ -84,60 +84,46 @@ Before the PR opens:
 
 ### Shared components, by job
 
-Reach for the kit before writing markup: `packages/ui/` for a component with one home for both apps ([its README](../../../packages/ui/README.md) says how a folder is laid out), then web `apps/web/frapp/ui/` and phone `apps/mobile/frapp/ui/`. A
-screen never hand-builds one of these jobs. Each component's job and rules are in
+Reach for these before writing markup. What both apps draw is a folder in `packages/ui/src/`, imported as
+`@repo/ui/web/<folder>` or `@repo/ui/phone/<folder>`; each app's `frapp/ui/` holds page
+frames and what only that app has. A screen never hand-builds one of these jobs. Each component's job and rules are in
 [`spec/ui/design-system/frapp-ui.md`](../../../spec/ui/design-system/frapp-ui.md); the code holds every
 value. `apps/web/components/` and `apps/mobile/components/` are legacy: no page routes to them since the
 flip, so never import, copy or cite them (the few root pieces still live are listed in
 [`spec/ui/cutover.md` § The new tree's own root](../../../spec/ui/cutover.md#the-new-trees-own-root)).
 
-| Job                          | Web (`apps/web/frapp/ui/`)                                        | Phone (`apps/mobile/frapp/ui/`)                                  |
-| ---------------------------- | ----------------------------------------------------------------- | ---------------------------------------------------------------- |
-| A page's header and actions  | `pane-header.tsx` `PaneHeader`, `NewButton`, `FilterButton`      | `header.tsx` `Header`, `@repo/ui` `ViewWord` for its views and filters; the main action and search: `screen.tsx` `Screen`'s `bar`; Back: `Screen` draws it |
-| A record or a create form    | `form-pane.tsx` `FormPane` (a side pane), `pane.tsx` `Pane`       | a pushed screen (`screen.tsx` `Screen`); a short form in `@repo/ui` `Sheet` |
-| Row and action menu          | `@repo/ui` `Menu`, `MoreMenu`, `ContextMenu`                      | `@repo/ui` `Menu`, `MoreMenu`, `LongPress`                       |
-| A pick from options          | `@repo/ui` `Picker`; a list of another kind, `OptionList`         | `@repo/ui` `Picker`, `PickerList`                                |
-| Date and time                | `@repo/ui` `DateField`, `TimeField`                               | `@repo/ui` `DateField`, `TimeField`                              |
-| Grouped list                 | `@repo/ui` `Group`, `Row`, `RadioGroup`, `SectionHeader`          | `@repo/ui` `Group`, `Row`, `RadioGroup`, `SectionHeader`         |
-| Loading, error, a plain line | `@repo/ui` `Skeleton`, `ErrorCard`, `EmptyLine`                   | `@repo/ui` `Skeleton`, `ErrorCard`, `EmptyLine`                  |
-| Nothing here yet, nothing found | `@repo/ui` `EmptyPlace`, `NothingFound`                        | `@repo/ui` `EmptyPlace`, `NothingFound`                          |
-| A failed action              | `@repo/ui` `useFailureToast`, `errorToast`                        | `@repo/ui` `useFailureToast`, `errorToast`                       |
-| A question or a destructive confirm | `@repo/ui` `Dialog`                                        | `@repo/ui` `Dialog`                                              |
-| Unsaved work                 | `@repo/ui` `useUnsavedGuard`                                      | `@repo/ui` `useUnsavedGuard`; `Sheet`'s `changed`                |
-| A page's views, a short pick | `@repo/ui` `ViewSwitch`, `Choice`, `Tabs`                         | `@repo/ui` `ViewWord`, `ViewSections`, `Choice`                  |
-| Filtering a list             | `FilterButton` + `@repo/ui` `ActiveFilterChips`                   | `ViewWord`'s `filter` + `@repo/ui` `ActiveFilterChips`           |
+| Job | In `packages/ui/src/` | Web only, `apps/web/frapp/ui/` | Phone only, `apps/mobile/frapp/ui/` |
+| --- | --- | --- | --- |
+| A page's frame, header and actions | `view-word`: `ViewWord` (the phone's views and filters) | `pane.tsx`: `Pane`; `pane-header.tsx`: `PaneHeader`, `NewButton`, `FilterButton` | `screen.tsx`: `Screen`, which draws Back and, as `bar`, the main action and search; `header.tsx`: `Header` |
+| A record or a create form | `sheet`: `Sheet` (the phone's short form) | `form-pane.tsx`: `FormPane` | `screen.tsx`: `Screen`, pushed |
+| A row's or an action menu | `menu`: `Menu`, `MoreMenu`, `ContextMenu` on web, `LongPress` on the phone | | |
+| A pick from options | `picker`: `Picker`, `MultiPicker`, `PickerList`; `option-list`: `OptionList` (web) | | |
+| Date and time | `date-field`: `DateField`; `time-field`: `TimeField`; `day-and-time`: `DayAndTime` | | |
+| A form's title and rows | `form-title`: `FormTitle`; `form-row`: `FormRow`, `TypeRow` | | |
+| A field on its own | `field`: `Field`, `TextField`, `TextArea`, `SearchField`; `number-field`: `NumberField`; `to-field`: `ToField` | | |
+| A grouped list | `group`: `Group`; `row`: `Row`; `radio`: `RadioGroup`; `section-header`: `SectionHeader` | `table.tsx` a table's cells | |
+| Loading, an error, a plain line | `skeleton`: `Skeleton`; `error-card`: `ErrorCard`; `empty-line`: `EmptyLine` | | |
+| Nothing here yet, nothing found | `empty-place`: `EmptyPlace`, `NothingFound` | | |
+| A failed action | `failure-toast`: `useFailureToast`; `toast`: `errorToast` | | |
+| A question or a destructive confirm | `dialog`: `Dialog` | | |
+| Unsaved work | `unsaved-guard`: `useUnsavedGuard`; `sheet`: `Sheet`'s `changed` (the phone) | | |
+| A page's views, a short pick | `segments`: `ViewSwitch`, `Tabs` (web), `Choice`; `view-word`: `ViewWord`, `ViewSections` (the phone) | | |
+| Filtering a list | `filters` the list of filters; `active-filter-chips`: `ActiveFilterChips` | `pane-header.tsx`: `FilterButton` | |
 
 Where frontend code lives and the conventions that aren't obvious from reading it. For realtime subscriptions, connection
 state, and topic teardown, see [`realtime-resilience`](../realtime-resilience/SKILL.md).
 
-## Paired screens (web and phone)
+## One part for web and phone
 
-A screen both apps draw is built as one shared model (what it shows in each state, in a package), one
-anatomy (its sizes, colours and glyphs, in `@repo/theme/tokens`), two shells (the web and phone files
-that draw it) and a state contract both shells' specs draw every state of. Then it is registered in
-[`packages/eslint-config/ui-pairs.js`](../../../packages/eslint-config/ui-pairs.js) (#7629; Paul,
-2026-12-10: drift between them is "absolutely unacceptable"). The chat composer is the first pair: its
-model is `packages/chat-core/src/composer-model.ts`, its states `composer-states.ts`, its anatomy
-`composerAnatomy`.
+What both apps draw is one folder in `packages/ui/`: what it decides, how it looks, its states and its two
+drawings ([its README](../../../packages/ui/README.md)). Its spec draws every state on both sides, so the two
+can't drift. Never write a second drawing of a part in an app; when you meet one, move it there and delete
+both old files in the same change. Logic both apps need, with nothing to draw, goes in `@repo/hooks`.
 
-What blocks a merge, all in required jobs: each contract spec draws its shell in every shared state and
-checks the parts, Send, the press, the glyph and its surface's sizes (`COMPOSER_SIZED_PARTS`: another
-size token passes the token lint, so the size is measured); a glyph the anatomy names is read from it in
-a registered shell (lint); and `scripts/ui-pairs.test.mjs` (in `npm run check:ui-rules`) holds the
-register to the tree. A PR that changes one shell alone is not blocked (Paul, 2026-12-13): the
-advisory **UI pairs** step in `lint-and-typecheck` names the twin, so check whether it should match.
-
-**To register the next pair:**
-
-1. Move what both shells decide into a shared model, and every size, colour and glyph they draw into an
-   anatomy in `@repo/theme/tokens`. A shell keeps only what its platform needs to draw.
-2. Write the states list beside the model: each state's input and what any shell must draw in it,
-   written out, not computed by the model, with the parts whose size the anatomy sets.
-3. In each app's spec for the screen, draw the shell in every state `statesFor("<side>")` gives and
-   check the parts, their order, the sizes and the glyphs against the list.
-4. Add the entry to `UI_PAIRS`: the shells, the contract specs, the model, the states, the anatomy's
-   name and its glyph names. A shell another pair already names is fine: each file gets the rules of every pair that
-   names it. Run `npm run check:ui-rules`.
+How a page lays its parts out stays in each app. The chat composer is the one large thing laid out twice, a box
+on web and the bar on the phone. Both read `packages/chat-core/src/composer-model.ts`, and each app's composer
+spec draws every state in `composer-states.ts`. Nothing names the other app when you change one of them, so
+look at it yourself.
 
 ## Architecture overview
 
@@ -145,9 +131,9 @@ advisory **UI pairs** step in `lint-and-typecheck` names the twin, so check whet
 | -------------------- | ------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------- |
 | `@repo/ui`           | `packages/ui/src/<component>/`                                           | Components both apps draw, each with one look and a drawing per platform ([README](../../../packages/ui/README.md)) |
 | `@repo/theme`        | `packages/theme/src/tokens.ts`                                           | The one source of every value for both apps and the desktop frame. Web reads it as `./frapp.css` (generated), the phone as `./tokens`. Some exports (`signet*`, `tailwind`, `glass`, `chat-backgrounds`) are read only by legacy code and go with the sweep (#6461); others are live (`symbols`, and `crest` and `nav-glyphs` for the landing), so check an export's callers before using or removing it |
-| Web                  | `apps/web/frapp/` (screens, shell, kit in `frapp/ui/`), routes in `apps/web/app/(frapp)/` | Next.js App Router; Tailwind 4 with every class `fr:`-prefixed                                                                                  |
+| Web                  | `apps/web/frapp/` (screens, shell, page frames in `frapp/ui/`), routes in `apps/web/app/(frapp)/` | Next.js App Router; Tailwind 4 with every class `fr:`-prefixed                                                                                  |
 | Landing              | `apps/landing/app/`, `apps/landing/components/`                          | Separate Next.js app on `@repo/theme/frapp.css` and its own `app/site.css` and CSS modules; no Tailwind utilities                             |
-| Phone                | `apps/mobile/frapp/` (screens, shell, kit in `frapp/ui/`), routes in `apps/mobile/app/(app)/` and `(auth)/` | React Native `StyleSheet` on the tokens through `@repo/theme/phone`; no Tailwind classes                                                     |
+| Phone                | `apps/mobile/frapp/` (screens, shell, page frames in `frapp/ui/`), routes in `apps/mobile/app/(app)/` and `(auth)/` | React Native `StyleSheet` on the tokens through `@repo/theme/phone`; no Tailwind classes                                                     |
 
 Where each page and tab goes, and the shell's tables, are in
 [`spec/ui/cutover.md` § Where the new tree lives](../../../spec/ui/cutover.md#where-the-new-tree-lives).
@@ -158,7 +144,7 @@ Where each page and tab goes, and the shell's tables, are in
 and reuse or extend it. Grep for the concept, not only your name for it, in: `packages/hooks/src/`
 (data hooks), `packages/validation/src/` (schemas, client gates, shared limits),
 `packages/chat-core/src/` (chat state, realtime, outbox), `packages/formatting/src/` (dates, times,
-display strings), the kits in `apps/web/frapp/ui/` and `apps/mobile/frapp/ui/`, and the live parts
+display strings), `packages/ui/src/` and each app's `frapp/ui/` (components), and the live parts
 of `apps/mobile/lib/` and `apps/web/lib/`. Many `lib/` modules are reached only from legacy screens and
 are unrouted, but some are reached only through a live root (the phone's `AppRuntime` hosts push,
 realtime and the recorder), so trace a module to a route or a root before calling it dead. A copy you find is consolidated in

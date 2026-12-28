@@ -54,6 +54,14 @@ import { foldLineStates } from "@repo/ui/states/fold-line";
 import { recapStates, type RecapState } from "@repo/ui/states/recap";
 import { systemAvatar } from "../chat/system-avatar";
 import { NoticeStrip } from "@repo/ui/phone/notice-strip";
+import { ConversationRow } from "@repo/ui/phone/conversation-row";
+import { conversationRowStates } from "@repo/ui/states/conversation-row";
+import { ThreadRow } from "@repo/ui/phone/thread-row";
+import { threadRowStates } from "@repo/ui/states/thread-row";
+import { FoundMessage } from "@repo/ui/phone/found-message";
+import { foundMessageStates } from "@repo/ui/states/found-message";
+import { LitWords } from "@repo/ui/phone/lit";
+import { litStates } from "@repo/ui/states/lit";
 import { noticeStripStates } from "@repo/ui/states/notice-strip";
 import { Notification } from "@repo/ui/phone/notification";
 import { notificationStates } from "@repo/ui/states/notification";
@@ -252,13 +260,18 @@ import { IconButton } from "@repo/ui/phone/icon-button";
 import { Checkbox, Radio } from "@repo/ui/phone/checkbox";
 import { Chip } from "@repo/ui/phone/chip";
 import { DateField } from "@repo/ui/phone/date-field";
+import { DayAndTime } from "@repo/ui/phone/day-and-time";
+import { TypeRow } from "@repo/ui/phone/form-row";
+import { FormTitle } from "@repo/ui/phone/form-title";
+import { dayAndTimeStates } from "@repo/ui/states/day-and-time";
+import { typeRowStates } from "@repo/ui/states/form-row";
+import { formTitleStates } from "@repo/ui/states/form-title";
 import { TimeField } from "@repo/ui/phone/time-field";
 import { Dialog } from "@repo/ui/phone/dialog";
 import { Face } from "@repo/ui/phone/face";
 import { FaceStack } from "@repo/ui/phone/face-stack";
 import { Field, SearchField, TextArea, TextField } from "@repo/ui/phone/field";
 import { NumberField } from "@repo/ui/phone/number-field";
-import { FilterButton } from "../ui/filter-button";
 import type { PageFilter } from "@repo/ui/phone/filters";
 import { Glass, type GlassMode } from "@repo/ui/phone/glass";
 import { Bar, type BarPlace } from "@repo/ui/phone/bar";
@@ -328,6 +341,10 @@ import {
   Stack,
   tintOf,
 } from "./gallery-kit";
+import { Marks } from "./gallery-marks";
+import { Intelligence } from "./gallery-intelligence";
+import { Photos } from "./gallery-photos";
+import { Start } from "./gallery-start";
 import { AnswerPills } from "@repo/ui/phone/answer-pills";
 
 const GLASS_MODES: readonly {
@@ -1515,7 +1532,6 @@ export function Forms({ say }: { say: Say }) {
     changed: major !== "Computer Science",
     line: "You changed your major and have not saved it.",
   });
-  const filters = useSampleFilters();
   return (
     <>
       <Section title="Fields">
@@ -2071,6 +2087,32 @@ export function Forms({ say }: { say: Say }) {
                 <Note>{`what's new: ${state}`}</Note>
               </View>
             ))}
+            {Object.entries(conversationRowStates).map(([state, row]) => (
+              <View key={state}>
+                <ConversationRow {...row} onPress={() => {}} />
+                <Note>{`a conversation: ${state}`}</Note>
+              </View>
+            ))}
+            {Object.entries(threadRowStates).map(([state, row]) => (
+              <View key={state}>
+                <ThreadRow {...row} onPress={() => {}} />
+                <Note>{`a thread's row: ${state}`}</Note>
+              </View>
+            ))}
+            {Object.entries(foundMessageStates).map(([state, found]) => (
+              <View key={state}>
+                <FoundMessage {...found} onPress={() => {}} />
+                <Note>{`a message found: ${state}`}</Note>
+              </View>
+            ))}
+            {Object.entries(litStates).map(([state, found]) => (
+              <View key={state}>
+                <Line>
+                  <LitWords {...found} />
+                </Line>
+                <Note>{`searched words: ${state}`}</Note>
+              </View>
+            ))}
           </Stack>
         </AtInset>
       </Section>
@@ -2092,6 +2134,11 @@ export function Forms({ say }: { say: Say }) {
           ))}
         </Group>
       </Section>
+
+      <Marks />
+      <Intelligence />
+      <Start />
+      <Photos />
 
       <Section title="Round a message">
         <AtInset>
@@ -2249,6 +2296,48 @@ export function Forms({ say }: { say: Say }) {
         <Note>
           Return starts a bullet; Backspace at the start of a line joins it up
         </Note>
+      </Section>
+
+      <Section title="A form's title">
+        <AtInset>
+          <Stack>
+            {Object.entries(formTitleStates).map(([name, state]) => (
+              <View key={name}>
+                <FormTitle {...state} onChange={() => undefined} />
+                <Note>{name}</Note>
+              </View>
+            ))}
+          </Stack>
+        </AtInset>
+      </Section>
+
+      <Section title="Typed rows">
+        <Group>
+          {Object.entries(typeRowStates).map(([name, state]) => (
+            <TypeRow key={name} {...state} onChange={() => undefined} />
+          ))}
+          <TypeRow
+            long
+            title="Details"
+            value="Bring cleats and a dark shirt. We leave from the front steps."
+            onChange={() => undefined}
+          />
+        </Group>
+      </Section>
+
+      <Section title="A day and a time">
+        <AtInset>
+          <Stack>
+            {Object.entries(dayAndTimeStates).map(([name, state]) => (
+              <DayAndTime
+                key={name}
+                {...state}
+                onDate={() => undefined}
+                onTime={() => undefined}
+              />
+            ))}
+          </Stack>
+        </AtInset>
       </Section>
 
       <Section title="Number">
@@ -2511,12 +2600,6 @@ export function Forms({ say }: { say: Say }) {
         </Group>
         <ViewOnly why="Locked for your role" />
         <Note>Saves the moment it is pressed; on is in the chapter colour</Note>
-      </Section>
-
-      <Section title="Filter">
-        <Line>
-          <FilterButton filter={filters} />
-        </Line>
       </Section>
 
       <Section title="What the system draws">

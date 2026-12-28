@@ -10,7 +10,7 @@ import {
 } from "@repo/hooks/use-contact-email";
 import { failureLine } from "@repo/hooks/error-copy";
 import { color } from "@repo/theme/phone";
-import { EmailCodeSheet } from "../ui/email-code-sheet";
+import { EmailCode } from "@repo/ui/phone/email-code";
 import { Group } from "@repo/ui/phone/group";
 import { Row } from "@repo/ui/phone/row";
 import { SectionHeader } from "@repo/ui/phone/section-header";
@@ -162,7 +162,7 @@ export function ContactEmailsGroup() {
         }}
         onConfirm={() => picked && removeIt(picked.email)}
       />
-      <EmailCodeSheet
+      <EmailCode
         open={open}
         onClose={() => setOpen(false)}
         title={WORDS.contactEmailAdd}

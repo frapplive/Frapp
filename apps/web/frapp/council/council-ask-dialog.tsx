@@ -9,7 +9,7 @@ import {
 } from "@repo/validation";
 import { Button } from "@repo/ui/web/button";
 import { Dialog } from "@repo/ui/web/dialog";
-import { EmailCodeDialog } from "../ui/email-code-dialog";
+import { EmailCode } from "@repo/ui/web/email-code";
 
 /**
  * Asking to join a council (#8916): what it will see, and Ask to join; the
@@ -21,12 +21,11 @@ export function CouncilAskDialog({
 }: {
   join: ReturnType<typeof useCouncilAsk>;
 }) {
-  const onOpenChange = (open: boolean) => (open ? undefined : close());
   return (
     <>
       <Dialog
         open={asking !== null && !asking.needsEmail}
-        onOpenChange={onOpenChange}
+        onOpenChange={(open) => (open ? undefined : close())}
         track="Ask to join a council"
         title={asking?.title ?? ""}
         line={asking?.line}
@@ -41,9 +40,9 @@ export function CouncilAskDialog({
           </>
         }
       />
-      <EmailCodeDialog
+      <EmailCode
         open={asking?.needsEmail === true}
-        onOpenChange={onOpenChange}
+        onClose={close}
         title={asking?.title ?? ""}
         line={asking?.line}
         field={{

@@ -48,13 +48,18 @@ vi.mock("@repo/hooks/use-members", async (importOriginal) => ({
   }),
 }));
 
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import {
+  onlineManager,
+  QueryClient,
+  QueryClientProvider,
+} from "@tanstack/react-query";
 import { useRouter } from "expo-router";
 import { FORM_RESPONSES_WORDS } from "@repo/chat-core/form-responses";
 import { FORM_PAGE_WORDS } from "@repo/chat-core/forms";
 import { FrappClientProvider } from "@repo/hooks";
 import { ProgressBar } from "@repo/ui/phone/progress";
 import { screenText } from "@/test/screen-text";
+import { drawnSymbols } from "@/test/symbols";
 import { viewWord } from "@/test/view-word";
 import { rememberFormRow } from "./form-rows";
 import { FormScreen } from "./form-screen";
@@ -189,6 +194,16 @@ afterEach(() => {
 });
 
 describe("the form to answer", () => {
+  it("says it is offline under the no-connection symbol", async () => {
+    onlineManager.setOnline(false);
+    await draw("fill");
+    const [note] = tree!.root.findAll(
+      (node) => node.props.testID === "form-note",
+    );
+    expect(drawnSymbols(note!).map(({ name }) => name)).toEqual(["cloudOff"]);
+    onlineManager.setOnline(true);
+  });
+
   it("reads its questions, and Send asks for the required ones first", async () => {
     await draw("fill");
     expect(text()).toContain("Formal RSVP");
