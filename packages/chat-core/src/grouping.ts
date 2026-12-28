@@ -10,7 +10,6 @@
  * (#6325), and a web message's time carries the full date as its tooltip.
  */
 import { dayDelta, formatWeekdayDay, parseInstant } from "@repo/formatting";
-import { isAuditLine } from "./cards";
 import { isDrawnCard } from "./message-actions";
 
 /**
@@ -66,8 +65,6 @@ export interface GroupableMessage extends MessageAuthorKey {
   is_deleted?: boolean;
   /** A flag a member put on the message (#3921), which rides its author line. */
   flag?: string | null;
-  /** Read only to tell an audit line (`isAuditLine`) from a card. */
-  payload?: unknown;
 }
 
 /** A row as the thread draws it: in full, or as a blocked member's tombstone. */
@@ -126,18 +123,6 @@ function startsRun(
   // So does a forward's card: "Forwarded" over someone else's words needs
   // the forwarder's name above it (#4864).
   if (message.forwarded_from) return true;
-  // Audit lines stack: one under another draws tight, with no gap between
-  // them, however far apart in time (each line carries its own time).
-  // A deleted entry draws as the deleted placeholder, not a line, so it
-  // never joins a stack.
-  if (
-    !message.is_deleted &&
-    isAuditLine(message) &&
-    !prev.message.is_deleted &&
-    isAuditLine(prev.message)
-  ) {
-    return false;
-  }
   // A flag sits on the author line, right of the time (#4288), so a flagged
   // message draws one even inside a run. A deleted message and a tombstone
   // draw no flag, so they don't need one for it.

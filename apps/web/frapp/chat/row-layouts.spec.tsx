@@ -21,7 +21,6 @@ import { MESSAGE_MENU_WORDS } from "@repo/validation";
 import { pointAtRows } from "@/tests/message-rows";
 import { MessageRow, type RowKit } from "./message-row";
 import { chipsRideBubble } from "./row-bubbles";
-import { RUN_START_FACE_CLASS } from "./row-lead";
 import { drawsNothing } from "@repo/chat-core/message-marks";
 
 /**
@@ -259,7 +258,7 @@ describe("the toolbar", () => {
       }),
     );
     expect(toolbarOf(row)).not.toHaveClass("fr:hidden");
-    expect(row).toHaveClass("fr:bg-fill-hover");
+    expect(row).toHaveClass("ui-message-frame-row--fill-held");
   });
 
   it('stays, with its row lit, while its "..." menu is open', async () => {
@@ -271,7 +270,7 @@ describe("the toolbar", () => {
       }),
     );
     expect(toolbarOf(row)).not.toHaveClass("fr:hidden");
-    expect(row).toHaveClass("fr:bg-fill-hover");
+    expect(row).toHaveClass("ui-message-frame-row--fill-held");
   });
 
   it('has no "..." on a message with no menu', () => {
@@ -386,20 +385,24 @@ it("draws a reply's line from the face in Cozy, and from the words' edge in Comp
 });
 
 it("tops a Cozy run with its face, and foots a Bubbles stack with it", () => {
-  const boxOf = (row: HTMLElement) =>
-    row.querySelector(".ui-face-frame")!.parentElement!.parentElement!;
-  expect(boxOf(draw(message()))).toHaveClass(RUN_START_FACE_CLASS);
-  cleanup();
-  expect(boxOf(draw(message(), { density: "bubbles" }))).toHaveClass(
-    "fr:items-end",
-  );
+  const leadOf = (density: "cozy" | "bubbles") => {
+    const lead = draw(message(), { density }).querySelector(".ui-face-frame")!
+      .parentElement!.parentElement!;
+    cleanup();
+    return lead;
+  };
+  for (const density of ["cozy", "bubbles"] as const)
+    expect(leadOf(density)).toHaveClass(
+      "ui-message-frame-lead",
+      `ui-message-frame-lead--density-${density}`,
+    );
 });
 
 it("starts a Compact run closer than a Cozy one, with the name a step above the words", () => {
-  expect(draw(message())).toHaveClass("fr:mt-2");
+  expect(draw(message())).toHaveClass("ui-message-frame-row--space-roomy");
   cleanup();
   const row = draw(message(), { density: "compact" });
-  expect(row).toHaveClass("fr:mt-1");
+  expect(row).toHaveClass("ui-message-frame-row--space-compact");
   expect(
     screen.getByText("Jordan Hale").closest(".ui-byline-name"),
   ).toHaveClass("ui-byline-name--place-lead");

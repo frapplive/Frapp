@@ -124,38 +124,6 @@ describe("channelPreviewLine", () => {
     ).toBe("Jake: Event");
   });
 
-  it("reads an audit line as the thread draws it", () => {
-    const row = latest({
-      sender_id: SYSTEM_SENDER_ID,
-      content: "",
-      kind: "system_audit",
-      payload: {
-        action: "chapter_profile_updated",
-        actor_user_id: "user-paul",
-        diff: { accent_color: {} },
-      },
-    });
-    expect(channelPreviewLine(row, channel)).toBe(
-      "Paul updated the chapter profile",
-    );
-  });
-
-  it("names the viewer as the actor on their own audit line, as the thread does", () => {
-    const row = latest({
-      sender_id: SYSTEM_SENDER_ID,
-      content: "",
-      kind: "system_audit",
-      payload: {
-        action: "chapter_profile_updated",
-        actor_user_id: VIEWER,
-        diff: { accent_color: {} },
-      },
-    });
-    expect(channelPreviewLine(row, channel)).toBe(
-      "Vic updated the chapter profile",
-    );
-  });
-
   it("gives a server notice its text alone, with no sender", () => {
     const welcome = latest({
       sender_id: SYSTEM_SENDER_ID,
@@ -181,8 +149,12 @@ describe("channelPreviewLine", () => {
 describe("conversationReadStatus (#5519)", () => {
   const own = latest({ sender_id: VIEWER });
   it("reads the server's status on the viewer's own message only", () => {
-    expect(conversationReadStatus({ ...own, read_status: "sent" }, VIEWER)).toBe("sent");
-    expect(conversationReadStatus({ ...own, read_status: "read" }, VIEWER)).toBe("read");
+    expect(
+      conversationReadStatus({ ...own, read_status: "sent" }, VIEWER),
+    ).toBe("sent");
+    expect(
+      conversationReadStatus({ ...own, read_status: "read" }, VIEWER),
+    ).toBe("read");
     // Someone else's message never carries a check, whatever the server says.
     expect(
       conversationReadStatus(latest({ read_status: "read" }), VIEWER),
@@ -191,8 +163,12 @@ describe("conversationReadStatus (#5519)", () => {
 
   it("draws none for no status, an unknown word, no message, or no viewer", () => {
     expect(conversationReadStatus(own, VIEWER)).toBeNull();
-    expect(conversationReadStatus({ ...own, read_status: "seen" }, VIEWER)).toBeNull();
+    expect(
+      conversationReadStatus({ ...own, read_status: "seen" }, VIEWER),
+    ).toBeNull();
     expect(conversationReadStatus(undefined, VIEWER)).toBeNull();
-    expect(conversationReadStatus({ ...own, read_status: "read" }, null)).toBeNull();
+    expect(
+      conversationReadStatus({ ...own, read_status: "read" }, null),
+    ).toBeNull();
   });
 });

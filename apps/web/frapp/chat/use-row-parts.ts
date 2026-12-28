@@ -22,8 +22,7 @@ import { useReplyQuote, type ReplyQuote } from "@repo/hooks/reply-quotes";
 import { useLocalDay } from "@repo/hooks/use-now";
 import { MESSAGE_WORDS } from "@repo/validation";
 import type { OpensMention } from "./message-body";
-import type { RowKit } from "./row-kit";
-import { leadOf } from "./row-lead";
+import { densityOf, type RowKit } from "./row-kit";
 
 /** What a sent message says, read once by its row for either layout. */
 export type RowParts = {
@@ -91,7 +90,7 @@ export function useRowParts(message: ChatMessage, kit: RowKit): RowParts {
     : card
       ? null
       : cardLine(message);
-  const lead = leadOf(kit);
+  const lead = densityOf(kit);
   const flag = kit.flagOf?.(message) ?? null;
   const line = messageLine(message, {
     empty: said === null && drawsNothing(note ?? message.content),

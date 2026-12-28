@@ -81,18 +81,18 @@ import {
 } from "../shell/open-channel";
 import { useChannelRowMenus } from "../shell/channel-menu";
 import { albumAddress } from "../shell/pages";
+import { ConversationSkeleton } from "@repo/ui/web/conversation-skeleton";
 import { EmptyPlace } from "@repo/ui/web/empty-place";
 import { OnBackground } from "@repo/ui/web/message-words";
 import { useFailureToast } from "@repo/ui/web/failure-toast";
 import type { MenuEntry } from "@repo/ui/web/menu";
 import { Pane } from "../ui/pane";
 import { ErrorCard } from "@repo/ui/web/error-card";
-import { ConversationSkeleton } from "./conversation-skeleton";
 import { errorToast, tellAs, toast } from "@repo/ui/web/toast";
 import { MakeAlbumDialog } from "./album-offer";
 import { useChapterModules } from "./chapter-modules";
 import { useConversationBackground } from "@repo/hooks/conversation-background";
-import { ChatBackground } from "./chat-background";
+import { ChatBackground } from "@repo/ui/web/chat-background";
 import { Composer } from "./composer";
 import { useConversationChecks } from "./conversation-checks";
 import { ComposerClosed, ComposerHeld } from "./composer-held";
@@ -890,7 +890,7 @@ export function Conversation({
                 </div>
               ) : (chat.isLoading && chat.messages.length === 0) ||
                 (onlyDeletedLoaded && chat.hasOlder && !chat.olderError) ? (
-                <ConversationSkeleton />
+                <ConversationSkeleton density={density} />
               ) : rows.length === 0 && thread.heldCount === 0 ? (
                 <div className="fr:flex fr:min-h-0 fr:flex-1 fr:flex-col fr:gap-3 fr:overflow-y-auto fr:px-pane-pad fr:pb-4">
                   <EmptyPlace place={canPost ? "channel" : "quietChannel"} />

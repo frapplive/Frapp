@@ -48,7 +48,7 @@ import {
   useConversationBackground,
   type BackgroundChannel,
 } from "@repo/hooks/conversation-background";
-import { ChatBackground } from "./chat-background";
+import { ChatBackground } from "@repo/ui/phone/chat-background";
 import { flatStyle } from "@/test/flat-style";
 
 function Behind({ channel }: { channel: BackgroundChannel }) {

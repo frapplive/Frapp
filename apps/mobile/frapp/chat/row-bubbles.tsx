@@ -2,11 +2,11 @@ import { Fragment, type ReactNode } from "react";
 import { StyleSheet, View } from "react-native";
 import { space } from "@repo/theme/phone";
 import { Bubble } from "@repo/ui/phone/bubble";
+import { MessageLead } from "@repo/ui/phone/message-frame";
 import { ReplyBubble } from "@repo/ui/phone/reply-quote";
 import { RowByline, RowFace } from "./row-author";
 import { RowCard } from "./row-card";
 import type { RowFilesState } from "./row-files";
-import { rowStyles } from "./row-styles";
 import { RowWords } from "./row-words";
 import type { RowParts } from "./use-row-parts";
 
@@ -59,11 +59,9 @@ export function bubbleLayout({
   return (
     <>
       {own ? null : (
-        // The face's gutter is held on every row of theirs, so a stack's
-        // bubbles line up; the face itself sits beside the last.
-        <View style={[rowStyles.lead, styles.gutter]}>
+        <MessageLead density="bubbles">
           {endsRun ? <RowFace parts={parts} /> : null}
-        </View>
+        </MessageLead>
       )}
       <View style={[styles.stack, own ? styles.stackOwn : styles.stackTheirs]}>
         {spoken}
@@ -94,7 +92,6 @@ export function bubbleLayout({
 }
 
 const styles = StyleSheet.create({
-  gutter: { justifyContent: "flex-end" },
   stack: { flex: 1, minWidth: 0, gap: space[0.5] },
   stackTheirs: { alignItems: "flex-start" },
   stackOwn: { alignItems: "flex-end" },

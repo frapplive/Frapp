@@ -657,7 +657,7 @@ describe("a jump's landing (#6450)", () => {
     expect(options?.container?.className).toContain("fr:overflow-y-auto");
     expect(options?.container?.contains(row as Node)).toBe(true);
     const lit = [...document.querySelectorAll("[data-message-id]")].filter(
-      (row) => row.className.includes("fr:bg-fill-active"),
+      (row) => row.className.includes("ui-message-frame-row--fill-jump"),
     );
     expect(lit.map((row) => row.getAttribute("data-message-id"))).toEqual([
       "b",
@@ -698,7 +698,7 @@ describe("a jump's landing (#6450)", () => {
     redraw({ landing: null });
     expect(
       [...document.querySelectorAll("[data-message-id]")].some((row) =>
-        row.className.includes("fr:bg-fill-active"),
+        row.className.includes("ui-message-frame-row--fill-jump"),
       ),
     ).toBe(false);
   });

@@ -537,6 +537,7 @@ Web and the phone draw the frame and the lines inside it from that one look, wor
 
 Who sent a message, its words and what can stand in them, each one look on web and the phone ([#9145](https://github.com/frapplive/Frapp/issues/9145)). Cozy leads a run with the face and the byline, Compact puts the name on the words' first line with no face, and Bubbles holds the words in a bubble.
 
+- [`MessageFrame`](../../../packages/ui/src/message-frame) is the row it stands in: the room over it in each density, the room for its face or Compact's time (`MessageLead`), and what marks it. A mention of you is tinted in the chapter's color with a bar, ahead of the light on a message a link just opened. `QuotedMessage` puts the quote a reply answers over the whole row, joined to the face. [`ConversationSkeleton`](../../../packages/ui/src/conversation-skeleton) is the same rows while they load, in the density they will have.
 - [`SenderFace`](../../../packages/ui/src/sender-face) is the face beside it, in the season's hat or not. [`Byline`](../../../packages/ui/src/byline) is the name, in the color of the role that marks it, and when; over your own bubble it is the time alone. `LeadName` is the name where it leads the words themselves, one step above them.
 - [`MessageWords`](../../../packages/ui/src/message-words) is what it says, at the size of a page or (`size="row"`) of a list. In it stand `MessageTitle`, `MessageCode`, `MessageLink` and `MessageMention`, in the chapter's color or a role's. Over a picture, or on your own bubble, a fill in the words is solid, so it can be read.
 - `MessageMarks` is what marks it: Edited, Pinned, then its flag, red where it is important. They follow the last word, or stand under a message with no words. In a bubble the flag is on the byline instead, since red can't be read on the chapter's color.
@@ -544,7 +545,6 @@ Who sent a message, its words and what can stand in them, each one look on web a
 - [`PinnedMessage`](../../../packages/ui/src/pinned-message) is one pin in a conversation's list of them: who wrote it and when, the message whole, and who pinned it. On the phone a press goes to it in the conversation, and whoever can unpin it has a menu on it. On web whoever can unpin it goes there from the menu, and anyone else by a press or the arrow on it.
 - [`ScheduledCount`](../../../packages/ui/src/scheduled-count) is the line over the box for what its author has waiting to go, "2 scheduled messages · next tomorrow at 9:00 AM", with how many didn't send. It opens the list of them, one row each: when it goes, why it didn't where it didn't, and its words.
 - [`RecordPill`](../../../packages/ui/src/record-pill) is an event, a task or a document linked in the words: its name, then a fact or two. Someone who can't open it reads "an event".
-- [`AuditLine`](../../../packages/ui/src/audit-line) is one quiet line for a change to the chapter, in its log.
 
 ### ChannelFact and RoleDot
 
@@ -555,6 +555,7 @@ Who sent a message, its words and what can stand in them, each one look on web a
 The lines between messages and under them, and what floats over them, each one look on web and the phone ([#9145](https://github.com/frapplive/Frapp/issues/9145)):
 
 - [`MessageLine`](../../../packages/ui/src/message-line) is one quiet line under a message: what it says, the few words that do something about it, bold (red where one throws something away), and an X where it can be put away. A message that wasn't sent, a photo album offer, the agenda's offer and a hint are all this line. Under your own bubble it stands at that side.
+- [`NoteBar`](../../../packages/ui/src/note-bar) is what a conversation has to say over the message box, a line each with its one press, and one X: another phone is still signed in, notifications are off.
 - [`ThreadSummary`](../../../packages/ui/src/thread-summary) is the replies a message started: up to three faces, how many, and when the last came.
 - [`TypingRow`](../../../packages/ui/src/typing-row) is who is typing, as a message on its way. It takes room only while someone is. Its dots hold still under reduced motion.
 - [`DayLine`](../../../packages/ui/src/day-line) is the day the messages under it were sent, `NewLine` where what the reader hasn't read starts, and `DayFloat` the day going by while the messages move.

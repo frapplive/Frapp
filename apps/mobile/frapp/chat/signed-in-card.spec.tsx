@@ -28,10 +28,9 @@ vi.mock("@repo/hooks/signed-in-card", async (importOriginal) => ({
   useSignedInCard: (options: { onSignedOut: (label: string) => void }) => {
     state.onSignedOut = options.onSignedOut;
     return {
-      other: null,
+      note: null,
       back: false,
       failed: false,
-      signingOut: false,
       signOutOther: state.signOutOther,
       close: state.close,
       ...state.card,
@@ -55,13 +54,16 @@ vi.mock("@/lib/use-keyboard-up", () => ({
   useKeyboardUp: () => state.keyboard,
 }));
 
+import { signedInNote } from "@repo/hooks/signed-in-card";
 import { SIGNED_IN_CARD_WORDS } from "@repo/validation";
 import { pressByLabel } from "@/test/press-by-label";
 import { screenText } from "@/test/screen-text";
 import { FrappUi } from "../ui/provider";
 import { SignedInCard } from "./signed-in-card";
 
-const OLD = { session_id: "old", label: "iPhone 13" };
+const noteOn = (label: string) =>
+  signedInNote(label, { pending: false, onPress: state.signOutOther });
+const OLD = noteOn("iPhone 13");
 
 describe("just signed in on this phone", () => {
   let tree: ReactTestRenderer | undefined;
@@ -69,7 +71,7 @@ describe("just signed in on this phone", () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
-    state.card = { other: OLD, back: true };
+    state.card = { note: OLD, back: true };
     state.push = {};
     state.keyboard = false;
   });
@@ -100,7 +102,7 @@ describe("just signed in on this phone", () => {
   });
 
   it("says a phone it can't name is another phone", async () => {
-    state.card = { other: { ...OLD, label: "Unknown device" } };
+    state.card = { note: noteOn("Unknown device") };
     expect(await draw()).toContain("Your other phone is still signed in");
   });
 
@@ -124,7 +126,7 @@ describe("just signed in on this phone", () => {
   });
 
   it("asks nothing about notifications of someone who isn't back", async () => {
-    state.card = { other: OLD };
+    state.card = { note: OLD };
     expect(await draw()).not.toContain(SIGNED_IN_CARD_WORDS.notificationsOff);
     act(() => tree?.unmount());
     state.card = {};
@@ -157,7 +159,7 @@ describe("just signed in on this phone", () => {
       expect.objectContaining({ line: "Your iPhone 13 is signed out." }),
     );
     act(() => tree?.unmount());
-    state.card = { other: OLD, failed: true };
+    state.card = { note: OLD, failed: true };
     await draw();
     expect(said.toast).toHaveBeenLastCalledWith(
       expect.objectContaining({

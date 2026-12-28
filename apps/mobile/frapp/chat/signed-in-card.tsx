@@ -1,15 +1,9 @@
-import type { ReactNode } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useSignedInCard } from "@repo/hooks/signed-in-card";
 import { SIGNED_IN_CARD_WORDS } from "@repo/validation";
 import { usePushReminder } from "@/lib/notifications/use-push-primer";
 import { useKeyboardUp } from "@/lib/use-keyboard-up";
-import { color, size, space, text } from "@repo/theme/phone";
-import { BAR_EDGE } from "@repo/ui/phone/stands-on";
-import { IconButton } from "@repo/ui/phone/icon-button";
 import { useFailureToast } from "@repo/ui/phone/failure-toast";
-import { pressState, pressTag } from "@repo/ui/phone/press-name";
-import { Symbol, type SymbolName } from "@repo/ui/phone/symbol";
+import { NoteBar, type NoteBarLine } from "@repo/ui/phone/note-bar";
 import { toast } from "@repo/ui/phone/toast";
 import { useSettledAccounts } from "./signed-in-memory";
 
@@ -37,131 +31,60 @@ export function SignedInCard() {
       : null,
     { track: "signed-in-card: sign out failed", retry: card.signOutOther },
   );
-  const phone = card.other ? (
-    <Row
-      symbol="phoneApp"
-      says={SIGNED_IN_CARD_WORDS.stillSignedIn(card.other.label)}
-      action={SIGNED_IN_CARD_WORDS.signOut}
-      busy={card.signingOut}
-      onPress={card.signOutOther}
-    />
-  ) : null;
+  const phone = card.note;
   // The push reminder is read only for someone who has just come back.
   if (card.back) return <WithNotifications phone={phone} close={card.close} />;
-  return phone ? <Rows close={card.close}>{phone}</Rows> : null;
+  return phone ? <Notes lines={[phone]} close={card.close} /> : null;
 }
 
 function WithNotifications({
   phone,
   close,
 }: {
-  phone: ReactNode;
+  phone: NoteBarLine | null;
   close: () => void;
 }) {
   const reminder = usePushReminder();
-  if (!phone && !reminder.show) return null;
+  const lines: NoteBarLine[] = phone ? [phone] : [];
+  if (reminder.show)
+    lines.push({
+      symbol: "notificationsOff",
+      says: SIGNED_IN_CARD_WORDS.notificationsOff,
+      action: {
+        label:
+          reminder.action === "settings"
+            ? SIGNED_IN_CARD_WORDS.openSettings
+            : SIGNED_IN_CARD_WORDS.turnOn,
+        track: "Turn on notifications",
+        pending: reminder.isRequesting,
+        onPress: () => void reminder.turnOn(),
+      },
+    });
+  if (lines.length === 0) return null;
   return (
-    <Rows
+    <Notes
+      lines={lines}
       close={() => {
         if (reminder.show) reminder.dismiss();
         close();
       }}
-    >
-      {phone}
-      {phone && reminder.show ? <View style={styles.hairline} /> : null}
-      {reminder.show ? (
-        <Row
-          symbol="notificationsOff"
-          says={SIGNED_IN_CARD_WORDS.notificationsOff}
-          action={
-            reminder.action === "settings"
-              ? SIGNED_IN_CARD_WORDS.openSettings
-              : SIGNED_IN_CARD_WORDS.turnOn
-          }
-          track="Turn on notifications"
-          busy={reminder.isRequesting}
-          onPress={() => void reminder.turnOn()}
-        />
-      ) : null}
-    </Rows>
+    />
   );
 }
 
-function Rows({ close, children }: { close: () => void; children: ReactNode }) {
+function Notes({
+  lines,
+  close,
+}: {
+  lines: readonly NoteBarLine[];
+  close: () => void;
+}) {
   if (useKeyboardUp()) return null;
   return (
-    <View testID="signed-in-card" style={styles.card}>
-      <View style={styles.rows}>{children}</View>
-      <IconButton
-        size="small"
-        symbol="close"
-        label={SIGNED_IN_CARD_WORDS.dismiss}
-        onPress={close}
-      />
-    </View>
+    <NoteBar
+      label={SIGNED_IN_CARD_WORDS.label}
+      lines={lines}
+      dismiss={{ label: SIGNED_IN_CARD_WORDS.dismiss, onPress: close }}
+    />
   );
 }
-
-function Row({
-  symbol,
-  says,
-  action,
-  track,
-  busy,
-  onPress,
-}: {
-  symbol: SymbolName;
-  says: string;
-  action: string;
-  track?: string;
-  busy: boolean;
-  onPress: () => void;
-}) {
-  return (
-    <View style={styles.row}>
-      <Symbol name={symbol} size="small" tint={color.textMuted} />
-      <Text style={styles.says}>{says}</Text>
-      <Pressable
-        {...pressTag(track ?? action, pressState(false, busy))}
-        accessibilityRole="button"
-        accessibilityLabel={action}
-        accessibilityState={{ busy }}
-        disabled={busy}
-        onPress={onPress}
-        style={styles.action}
-      >
-        <Text style={[styles.actionWords, busy && styles.busy]}>{action}</Text>
-      </Pressable>
-    </View>
-  );
-}
-
-const styles = StyleSheet.create({
-  // The whole width of the bar it stands in, as the scheduled line under it.
-  card: {
-    flexDirection: "row",
-    alignItems: "center",
-    paddingLeft: BAR_EDGE + size.controlInset,
-    paddingRight: space[2.5],
-  },
-  rows: { flex: 1 },
-  hairline: { borderTopWidth: 1, borderTopColor: color.line },
-  row: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: space[2.5],
-    minHeight: size.touch,
-  },
-  says: { ...text("meta"), flex: 1, color: color.text },
-  action: {
-    minHeight: size.touch,
-    justifyContent: "center",
-    paddingHorizontal: space[1.5],
-  },
-  actionWords: {
-    ...text("meta", "semibold"),
-    color: color.text,
-    textDecorationLine: "underline",
-  },
-  busy: { color: color.textFaint },
-});

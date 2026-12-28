@@ -1,11 +1,6 @@
 import { SYSTEM_SENDER_ID } from "@repo/validation";
-import { auditLineText, readSystemAuditPayload } from "./cards";
 import { replyPreviewText } from "./reply-preview";
-import {
-  forwardedFromOf,
-  type ChatMessage,
-  type ChatMessageKind,
-} from "./types";
+import { forwardedFromOf, type ChatMessageKind } from "./types";
 
 /**
  * One channel's latest message as `GET /v1/channels/latest` serves it: what a
@@ -108,11 +103,8 @@ function shortLabel(author: PreviewAuthor, names: PreviewNames): string {
 /**
  * The line under a channel's name on mobile Chat home (2026-11-06).
  *
- * - An audit line reads as the thread draws it: "Paul updated the chapter
- *   profile" (`auditLineText`). The actor is named even when it is the
- *   viewer, as the thread's audit card does (`actorLabel`).
- * - A server notice (a `system_audit` row with no payload, or anything from
- *   the system sender, like the chapter welcome) is its text alone, the way
+ * - A server notice (a `system_audit` row, or anything from the system
+ *   sender, like the chapter welcome) is its text alone, the way
  *   the thread shows it as a sentence from Frapp.
  * - Anything else is the sender's first name and the message's one-line text
  *   (`replyPreviewText`, which also names a file-only message or a card with
@@ -128,17 +120,6 @@ export function channelPreviewLine(
   options: { isOneToOne: boolean; viewerId: string | null } & PreviewNames,
 ): string {
   const { isOneToOne, viewerId } = options;
-
-  if (latest.kind === "system_audit") {
-    // `readSystemAuditPayload` reads only `payload`; the cast is structural.
-    const payload = readSystemAuditPayload(latest as unknown as ChatMessage);
-    if (payload) {
-      const { phrase } = auditLineText(payload);
-      if (!payload.actor_user_id) return phrase;
-      const actor = { sender_id: payload.actor_user_id, author_name: null };
-      return `${shortLabel(actor, options)} ${phrase}`;
-    }
-  }
 
   const text = replyPreviewText({
     content: latest.content,

@@ -1,11 +1,7 @@
 /**
- * A chat background's paint (`./chat-backgrounds`) as CSS, for every web
- * renderer: legacy web's thread and background picker
- * (`apps/web/lib/chat/chat-background-paint.ts` binds it to that look's
- * paints) and the new look's conversation
- * (`apps/web/frapp/chat/chat-background.tsx`). The phone draws the same
- * layers as SVG. One builder, so a swatch, legacy web and the new look can't
- * drift apart.
+ * A chat background's paint (`./chat-backgrounds`) as CSS, for web's
+ * conversation (`ChatBackground` in `@repo/ui`). The phone draws the same
+ * layers as SVG.
  */
 import { parseHex } from "@repo/color";
 import {
@@ -62,14 +58,12 @@ export function chatBackgroundSnowTile(layer: SnowLayer): string {
 /**
  * The paint as CSS. CSS stacks the first image on top, so the layers go in
  * reversed. `letters` is the chapter's mark for the Letters tile (none is
- * drawn while it is empty). `snow: false` leaves the snow out, for a
- * conversation, which draws it as its own moving layer; a swatch keeps it,
- * still.
+ * drawn while it is empty). Snow is left out: it is a moving layer of its own
+ * ({@link chatBackgroundSnowTile}).
  */
 export function chatBackgroundCss(
   paint: ChatBackgroundPaint,
   letters: string,
-  { snow = true }: { snow?: boolean } = {},
 ): ChatBackgroundCss {
   const images: string[] = [];
   const sizes: string[] = [];
@@ -109,9 +103,6 @@ export function chatBackgroundCss(
         sizes.push(`${layer.width}px ${layer.height}px`);
         break;
       case "snow":
-        if (!snow) break;
-        images.push(chatBackgroundSnowTile(layer));
-        sizes.push(`${layer.tile}px ${layer.tile}px`);
         break;
     }
   }

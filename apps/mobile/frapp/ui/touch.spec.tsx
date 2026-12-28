@@ -428,7 +428,10 @@ describe("the gallery, every control on it", () => {
         );
       press("button", /^Gallery views/);
       press("radio", new RegExp(`^${view}$`));
-      const all = pressables();
+      // A message's row is held anywhere on it, and has no edge to miss.
+      const all = pressables().filter(
+        (node) => node.props.testID !== "message-frame.row",
+      );
       expect(all.length).toBeGreaterThan(0);
       const unread = all.filter((node) => answers(node) === null).map(name);
       const short = all

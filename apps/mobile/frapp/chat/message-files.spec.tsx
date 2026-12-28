@@ -193,9 +193,7 @@ const rowOf = (drawn: ReactTestRenderer) =>
   drawn.root.findAll(
     (node) =>
       typeof node.type === "string" &&
-      node.props.accessible === true &&
-      node.props.onLongPress !== undefined &&
-      node.props.testID === undefined,
+      node.props.testID === "message-frame.row",
   )[0]!;
 
 /** The viewer's Save, by its label. */

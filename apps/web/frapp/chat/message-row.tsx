@@ -2,29 +2,21 @@
 
 import { memo, useCallback, useState, type SyntheticEvent } from "react";
 import { viewerImages, type ViewerImage } from "@repo/chat-core/attachments";
-import { readSystemAuditPayload } from "@repo/chat-core/cards";
 import type { ConversationReadStatus } from "@repo/chat-core/channel-preview";
 import { mentionsViewer } from "@repo/chat-core/mentions-viewer";
 import { canOpenMessageActions } from "@repo/chat-core/message-actions";
 import type { ChatMessage } from "@repo/chat-core/types";
 import { useMessageAttachments } from "@repo/hooks";
 import { MESSAGE_MENU_WORDS } from "@repo/validation";
-import { cn } from "../ui/cn";
 import { ContextMenu } from "@repo/ui/web/menu";
+import { MessageFrame } from "@repo/ui/web/message-frame";
 import { mayShowAgendaOffer } from "./agenda-offer";
 import type { AlbumOfferKit } from "./album-offer";
 import { fileAt } from "./photo-viewer";
 import { BubbleRow, chipsRideBubble } from "./row-bubbles";
 import type { RowKit } from "./row-kit";
-import {
-  LEAD_GAP_CLASS,
-  ROW_CLASS,
-  ROW_INSET_CLASS,
-  RUN_NEXT_CLASS,
-  RUN_START_CLASS,
-} from "./row-lead";
 import { LineRow } from "./row-lines";
-import { AuditRow, TombstoneRow } from "./row-quiet";
+import { TombstoneRow } from "./row-quiet";
 import { hasReactions } from "./row-reactions";
 import { RowToolbar } from "./row-toolbar";
 import { UnderWords } from "./row-under";
@@ -52,18 +44,6 @@ import { useRowParts } from "./use-row-parts";
  */
 
 export type { RowKit } from "./row-kit";
-
-/**
- * A row that pings the viewer (R6Chat): the chapter's colour, and a bar. The
- * bar takes 2 of the row's inset, so nothing in the row moves and a Bubbles
- * stack stays in line, as the phone's overlay bar does.
- */
-const MENTION_ROW_CLASS =
-  "fr:border-l-2 fr:border-accent-primary fr:bg-accent-subtle-bg fr:pl-2";
-const PLAIN_ROW_CLASS = "fr:hover:bg-fill-hover";
-const HELD_ROW_CLASS = "fr:bg-fill-hover";
-/** The row a jump landed on, for a moment: a link, a pin, a search hit. */
-const LIT_ROW_CLASS = "fr:bg-fill-active";
 
 export const MessageRow = memo(function MessageRow({
   message,
@@ -106,8 +86,6 @@ export const MessageRow = memo(function MessageRow({
   kit: RowKit;
 }) {
   if (tombstone) return <TombstoneRow stale={stale} kit={kit} />;
-  const audit = readSystemAuditPayload(message);
-  if (audit) return <AuditRow message={message} audit={audit} kit={kit} />;
   return (
     <SentMessage
       message={message}
@@ -229,24 +207,17 @@ function SentMessageBody({
     />
   );
   const row = (
-    <div
-      role="listitem"
+    <MessageFrame
+      density={lead}
+      startsRun={startsRun}
+      pinged={mentionsViewer(message, kit.viewerId)}
+      lit={lit}
+      held={held}
       data-message-id={message.id}
       onPointerOver={reach}
       onFocusCapture={reach}
       onPointerDownCapture={notePressed}
       onContextMenuCapture={notePressed}
-      className={cn(
-        ROW_CLASS,
-        LEAD_GAP_CLASS[lead],
-        startsRun ? RUN_START_CLASS[lead] : RUN_NEXT_CLASS[lead],
-        mentionsViewer(message, kit.viewerId)
-          ? MENTION_ROW_CLASS
-          : cn(
-              ROW_INSET_CLASS,
-              lit ? LIT_ROW_CLASS : held ? HELD_ROW_CLASS : PLAIN_ROW_CLASS,
-            ),
-      )}
     >
       {lead === "bubbles" ? (
         <BubbleRow
@@ -274,7 +245,7 @@ function SentMessageBody({
           onMenuOpenChange={setMenuOpen}
         />
       ) : null}
-    </div>
+    </MessageFrame>
   );
   return showToolbar && canOpenMenu ? (
     <ContextMenu entries={pressedEntries} label={MESSAGE_MENU_WORDS.menuLabel}>
