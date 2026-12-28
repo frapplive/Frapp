@@ -10,6 +10,12 @@ const uiClass = webLook<TicketLook>("ticket");
 /** With no room for the picture, the words have its place. */
 const NARROW_CLASS = "fr:@max-ticket-narrow/ticket:pr-0";
 
+/** And the one coming up is every other ticket's size. */
+const NARROW_STUB_CLASS = "fr:@max-ticket-narrow/ticket:w-ticket-stub";
+const NARROW_HOUR_CLASS = "fr:@max-ticket-narrow/ticket:text-hour";
+const NARROW_TITLE_CLASS =
+  "fr:@max-ticket-narrow/ticket:line-clamp-3 fr:@max-ticket-narrow/ticket:text-title fr:@max-ticket-narrow/ticket:font-bold";
+
 /** An event as a ticket. What a press does is the caller's, around it. */
 export function Ticket(props: TicketProps) {
   const { title, day, place, until, picture, next, label, details } = props;
@@ -20,9 +26,23 @@ export function Ticket(props: TicketProps) {
     <span className={uiClass("frame", { size }, "fr:@container/ticket")}>
       {/* The stub and the body each run a pixel under the tear, so no line shows
           beside it where the ticket stands between two pixels. */}
-      <span className={uiClass("stub", { ...stub, size }, "fr:-mr-px")}>
+      <span
+        className={uiClass(
+          "stub",
+          { ...stub, size },
+          next ? `fr:-mr-px ${NARROW_STUB_CLASS}` : "fr:-mr-px",
+        )}
+      >
         {hour ? (
-          <span className={uiClass("hour", { size, state })}>{hour}</span>
+          <span
+            className={uiClass(
+              "hour",
+              { size, state },
+              next ? NARROW_HOUR_CLASS : undefined,
+            )}
+          >
+            {hour}
+          </span>
         ) : null}
         {under ? (
           <span className={uiClass("under", { size, state })}>{under}</span>
@@ -51,7 +71,7 @@ export function Ticket(props: TicketProps) {
           className={uiClass(
             "title",
             { size, fit },
-            `fr:line-clamp-2 ${NARROW_CLASS}`,
+            `fr:line-clamp-2 ${NARROW_CLASS} ${next ? NARROW_TITLE_CLASS : ""}`,
           )}
         >
           {title}

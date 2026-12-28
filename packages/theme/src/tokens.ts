@@ -946,8 +946,13 @@ export const container = {
   threeUp: 400,
   /** A ticket: a long name fits on one line from here. */
   ticketWide: 560,
-  /** A ticket too narrow for its picture beside its words. */
+  /** A ticket too narrow for its picture beside its words, or a wide stub. */
   ticketNarrow: 300,
+  /**
+   * A wall calendar's band under this says its month in a card's type:
+   * "September" and Today ran into the arrows.
+   */
+  wallNarrow: 300,
   /**
    * Photos puts four covers to a line and an album six photos from this wide,
    * and the phone's two and three in a narrower pane.

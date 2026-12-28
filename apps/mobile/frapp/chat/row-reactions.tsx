@@ -1,5 +1,10 @@
 import { useMemo } from "react";
 import { reactionChipsComing, visibleReactions } from "@repo/chat-core/blocks";
+import {
+  type ImportedReaction,
+  importedReactionGlyph,
+  selectImportedReactions,
+} from "@repo/chat-core/imported-reactions";
 import { reactionEntries, type ReactionEntry } from "@repo/chat-core/reactors";
 import type { ChatMessage } from "@repo/chat-core/types";
 import { MESSAGE_MENU_WORDS, MESSAGE_WORDS } from "@repo/validation";
@@ -9,6 +14,7 @@ import {
   ReactionAdd,
   ReactionChip,
   ReactionRow,
+  ReactionTotal,
 } from "@repo/ui/phone/reaction-chip";
 import { SkeletonControl } from "@repo/ui/phone/skeleton";
 import { accessibilityActionProps, seeReactionsAction } from "./row-actions";
@@ -17,6 +23,8 @@ import type { RowKit } from "./row-kit";
 /** A message's reactions as its row draws and reads them. */
 export type RowReactions = {
   entries: readonly ReactionEntry[];
+  /** An imported message's (Discord), as totals: who reacted didn't come over. */
+  imported: readonly ImportedReaction[];
   /** Chips that wait for the block list, drawn as bars. */
   coming: number;
   /** Whether a tap on a chip adds the member's or takes it back. */
@@ -48,9 +56,14 @@ export function useRowReactions(
           ),
     [quiet, message.reactions, blockState, viewerId],
   );
+  const imported = useMemo(
+    () => (quiet ? [] : selectImportedReactions(message.kind, message.payload)),
+    [quiet, message.kind, message.payload],
+  );
   const enabled = kit.canReact && message._status === "confirmed";
   return {
     entries,
+    imported,
     coming: quiet
       ? 0
       : reactionChipsComing(message.reactions ?? {}, blockState, viewerId),
@@ -61,13 +74,13 @@ export function useRowReactions(
 }
 
 /** Whether a message has any chips to draw. */
-export const hasReactions = ({ entries, coming }: RowReactions) =>
-  entries.length + coming > 0;
+export const hasReactions = ({ entries, imported, coming }: RowReactions) =>
+  entries.length + imported.length + coming > 0;
 
 /** The reactions under a message, drawn as web draws them (`Reactions`). */
 export function ReactionChips({
   message,
-  reactions: { entries, coming, enabled, see, pick },
+  reactions: { entries, imported, coming, enabled, see, pick },
   kit,
   own,
   overlap = false,
@@ -80,6 +93,17 @@ export function ReactionChips({
 }) {
   return (
     <ReactionRow own={own} overlap={overlap}>
+      {imported.map((reaction) => {
+        const glyph = importedReactionGlyph(reaction);
+        return (
+          <ReactionTotal
+            key={`imported:${reaction.emoji}:${reaction.name ?? ""}`}
+            emoji={glyph}
+            count={reaction.count}
+            label={MESSAGE_WORDS.importedReaction(reaction.count, glyph)}
+          />
+        );
+      })}
       {entries.map(({ emoji, action, users }) => {
         const who = see ? () => see(message.id, action) : undefined;
         return (

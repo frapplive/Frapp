@@ -1162,6 +1162,36 @@ describe("a message on the phone, in the new look", () => {
       ).toEqual(["2", "1"]);
     });
 
+    it("draws a Discord message's reactions as totals, with nothing to press, and reads them", () => {
+      const drawn = draw(
+        message("Dues are in", {
+          kind: "imported",
+          payload: {
+            reactions: [
+              { emoji: "👍", name: null, count: 3 },
+              { emoji: "pepe_laugh", name: "pepe_laugh", count: 2 },
+            ],
+          },
+        } as never),
+      );
+      const said = [
+        MESSAGE_WORDS.importedReaction(3, "👍"),
+        MESSAGE_WORDS.importedReaction(2, ":pepe_laugh:"),
+      ];
+      expect(chipsOf(drawn)).toEqual([]);
+      const totals = drawn.root.findAll(
+        (node) =>
+          (node.type as unknown) === "View" &&
+          node.props.testID === "reaction-chip.chip",
+      );
+      expect(totals.map((total) => total.props.accessibilityLabel)).toEqual(
+        said,
+      );
+      const whole = drawn.root.findAllByProps({ accessible: true })[0]!;
+      for (const words of said)
+        expect(whole.props.accessibilityLabel).toContain(words);
+    });
+
     it("marks the member's own reaction and hands every tap to the screen's toggle", () => {
       const toggleReaction = vi.fn();
       const row = message("Dues are in", { reactions: reacted });
