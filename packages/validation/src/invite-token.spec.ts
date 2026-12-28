@@ -7,6 +7,7 @@ import {
   extractInviteTokenFromQuery,
   assertHttpsJoinOrigin,
   mintJoinUrl,
+  pastedInviteToken,
   PRODUCTION_APP_ORIGIN,
   PRODUCTION_API_ORIGIN,
   PRODUCTION_SUPABASE_PROJECT_REF,
@@ -277,5 +278,30 @@ describe("production app origin", () => {
     } catch (error) {
       expect(String(error)).not.toContain("secret-invite");
     }
+  });
+});
+
+describe("pastedInviteToken", () => {
+  const token = "00000000-0000-4000-8000-000000000001";
+  it.each([
+    mintJoinUrl(PRODUCTION_APP_ORIGIN, token),
+    `frapp://join?token=${token}`,
+    `app.frapp.live/join?token=${token}`,
+    `Join us: <https://app.frapp.live/join?utm=text&token=${token}>.\nSee you Tuesday`,
+  ])("finds the invite in %j", (words) => {
+    expect(pastedInviteToken(words)).toBe(token);
+  });
+
+  it.each([
+    null,
+    "",
+    "correct-horse-battery",
+    // On its own it could be anything's.
+    token,
+    "https://app.frapp.live/join?token=correct-horse-battery",
+    `https://example.com/auth/callback?code=${token}`,
+    `https://app.frapp.live/join?token=${token}0`,
+  ])("takes nothing from %j", (words) => {
+    expect(pastedInviteToken(words)).toBeNull();
   });
 });

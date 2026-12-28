@@ -89,6 +89,8 @@ What someone changing founding, invites, joining or signed-in devices has to kno
 - Someone who was signed in before they opened an invite is asked at its door whether it is the right account, by its address, because Join puts that one in the chapter. Signing out from there keeps the invite.
 - An invite is that chapter's own house: its letters, its color, and a room its people already live in. The room shows only what the invite card may (faces, a count, who sent it).
 - On a phone, an invite link leads only to the app (Paul, 2026-11-21), because a new member once went through both and signed in twice.
+- An invite gets through an app install on the clipboard (Paul, 2026-11-19: "Copy on install, Paste fallback"; built again for the house in #8844). The way to the store copies it, and Find your chapter on the phone has Paste. On Android that is Open in Frapp too, which goes to the store when the app isn't there.
+- The clipboard is read only by a press on Paste, and only a join link with a token like ours is taken from it. A clipboard can hold a password, and what is taken is sent to the server.
 - An invite is never carried through an app install by a third-party link service, because those send device data to someone else (Paul, 2026-11-19).
 - When someone joining looks like a member already there, the app asks before adding a second account. The answer names the member and never an address. Joining anyway is always possible, because two people can share a name.
 - The chapter hears that someone joined only after they finish the last step, so the notice has their real name. Finishing is one-way, because going back would announce them twice. If it can't be saved they stay there with a way to try again, because the app would only send them back.

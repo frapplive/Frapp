@@ -23,6 +23,7 @@ import {
   ERROR_CARD_WORDS,
   extractInviteToken,
   isApplePrivateRelay,
+  pastedInviteToken,
   resolveChapterMark,
   START_WORDS,
   type ClientAnalyticsApp,
@@ -327,6 +328,16 @@ export function useFindFlow({
     setWrongLink(false);
   };
 
+  // What the clipboard held when Paste was pressed wasn't an invite.
+  const [wrongPaste, setWrongPaste] = useState(false);
+  const refuseLink = () =>
+    record({
+      step: "choose-way-in",
+      outcome: "failed",
+      reason: "wrong_link",
+      has_chapter: hasChapter,
+    });
+
   const found = (choice: FoundingChoice) => {
     holdFoundingChoice(choice);
     go.toFounding();
@@ -393,8 +404,10 @@ export function useFindFlow({
     back: member || before ? back : null,
 
     query,
-    typeQuery: (next: string) =>
-      move({ query: next.slice(0, CHAPTER_NAME_MAX_LENGTH) }),
+    typeQuery: (next: string) => {
+      setWrongPaste(false);
+      move({ query: next.slice(0, CHAPTER_NAME_MAX_LENGTH) });
+    },
     /** Whether the results have taken the place of everything at rest. */
     searching,
     results: searching ? resultsOf(answer, { typed, slow, unlisted }) : null,
@@ -470,17 +483,28 @@ export function useFindFlow({
       const token = extractInviteToken(link);
       setWrongLink(!token);
       if (!token) {
-        record({
-          step: "choose-way-in",
-          outcome: "failed",
-          reason: "wrong_link",
-          has_chapter: hasChapter,
-        });
+        refuseLink();
         return;
       }
       funnel.goBy("paste-link");
       go.toInvite(token);
     },
+    /**
+     * What a Paste button read, the phone's: null for a clipboard with no
+     * words on it. The web copies the invite as someone leaves to get the app.
+     */
+    openPasted: (words: string | null) => {
+      const token = pastedInviteToken(words);
+      setWrongPaste(!token);
+      if (!token) {
+        refuseLink();
+        return;
+      }
+      funnel.goBy("paste-button");
+      go.toInvite(token);
+    },
+    /** Beside that button, until something else is done. */
+    pasteError: wrongPaste ? START_WORDS.badLink : null,
 
     /** What is typed at a step that types one thing. */
     typedIn,

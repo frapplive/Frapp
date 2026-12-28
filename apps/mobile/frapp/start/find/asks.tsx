@@ -8,8 +8,11 @@ import { CHAPTER_NAME_MAX_LENGTH, START_WORDS } from "@repo/validation";
 import { color, space, text } from "@repo/theme/phone";
 import { Button } from "@repo/ui/phone/button";
 import { Field, SearchField, TextField } from "@repo/ui/phone/field";
+import { Later } from "@repo/ui/phone/start-later";
+import { useSays } from "@repo/ui/phone/says";
 import { LinkButton } from "@repo/ui/phone/link-button";
 import type { Leaving } from "../leaving";
+import { PasteButton } from "../../ui/paste-button";
 import { Picks } from "../picks";
 import { Aside } from "../stage";
 
@@ -22,6 +25,35 @@ export function Search({ flow }: { flow: FindFlow }) {
       label={START_WORDS.findTitle}
       placeholder={START_WORDS.search}
     />
+  );
+}
+
+/**
+ * The ways in that aren't searching. Paste stands beside the invite it is for:
+ * someone who installed Frapp from an invite has its link on their clipboard
+ * (#8844). What it refused is said where those words were, so nothing moves.
+ */
+export function OtherWays({ flow }: { flow: FindFlow }) {
+  const { pasteError } = flow;
+  useSays(pasteError);
+  return (
+    <Aside>
+      <View>
+        <View style={styles.invite}>
+          {pasteError ? (
+            <Text style={styles.refused}>{pasteError}</Text>
+          ) : (
+            <Later strong label={START_WORDS.haveLink} onPress={flow.paste} />
+          )}
+          <PasteButton onPaste={flow.openPasted} />
+        </View>
+        <Later
+          strong
+          label={START_WORDS.startCouncil}
+          onPress={flow.startCouncil}
+        />
+      </View>
+    </Aside>
   );
 }
 
@@ -188,6 +220,14 @@ export function AnotherSignIn({
 const styles = StyleSheet.create({
   // As far from its field as a button under a line for what was refused.
   next: { marginTop: space[1.5] },
+  invite: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    alignItems: "center",
+    justifyContent: "center",
+    columnGap: space[2],
+  },
+  refused: { ...text("label", "medium"), color: color.bad },
   account: { alignItems: "center" },
   another: {
     flexDirection: "row",

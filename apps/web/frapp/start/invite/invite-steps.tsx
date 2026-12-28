@@ -3,6 +3,7 @@
 import type { ReactNode } from "react";
 import type { InviteCardWords, InviteFlow } from "@repo/hooks/use-invite-flow";
 import {
+  mintJoinUrl,
   openInAppUrl,
   START_WORDS,
   type NativePlatform,
@@ -10,7 +11,9 @@ import {
 import { appInstallUrl } from "@/lib/app-install";
 import { Button, ButtonLink } from "@repo/ui/web/button";
 import { cn } from "../../ui/cn";
+import { writeClipboard } from "@repo/ui/web/copy";
 import { Face } from "@repo/ui/web/face";
+import { errorToast, toast } from "@repo/ui/web/toast";
 import { LinkField } from "../find/asks";
 import { Stage, useAround } from "../stage";
 import { Later, Says } from "../words";
@@ -97,7 +100,9 @@ export function DoorStep({
 
 /**
  * In a phone's browser the app is the way in (Paul, 2026-11-21): it opens on
- * this invite, and it can be got from here first.
+ * this invite, and it can be got from here first. An install keeps nothing of
+ * the link that led to it, so the way to the store copies the invite, and the
+ * app has a Paste button for it (#8844).
  */
 export function AppStep({
   flow,
@@ -112,6 +117,7 @@ export function AppStep({
   phone: NativePlatform;
   brand: boolean;
 }) {
+  const copy = () => void copyInvite(token, flow.record);
   return (
     <Stage
       step="app"
@@ -126,10 +132,36 @@ export function AppStep({
         href={openInAppUrl(phone, token)}
         variant="main"
         wide
+        // An Android phone without the app goes to the store from here too.
+        onClick={phone === "android" ? copy : undefined}
       />
-      <Later label={START_WORDS.getFrapp} href={appInstallUrl(phone)} />
+      <Later
+        label={START_WORDS.getFrapp}
+        href={appInstallUrl(phone)}
+        onClick={copy}
+      />
     </Stage>
   );
+}
+
+/**
+ * Called inside the press, or the browser refuses it. The invite funnel has
+ * it, because nobody has to be signed in here for anything else to be kept.
+ */
+async function copyInvite(token: string, record: InviteFlow["record"]) {
+  try {
+    const link = mintJoinUrl(window.location.origin, token);
+    await writeClipboard(link, "Invite link");
+  } catch {
+    record({ step: "link-copy-failed" });
+    errorToast({
+      line: START_WORDS.inviteNotCopied,
+      track: "invite-flow: copy failed",
+    });
+    return;
+  }
+  record({ step: "link-copied" });
+  toast({ line: START_WORDS.inviteCopied, track: "invite-flow: copied" });
 }
 
 /**

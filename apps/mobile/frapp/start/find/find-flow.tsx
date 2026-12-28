@@ -23,9 +23,15 @@ import {
   START_COUNCIL_FLOW_PATH,
 } from "../paths";
 import { FieldRelay, Stage } from "../stage";
-import { Later } from "@repo/ui/phone/start-later";
-import { LaterPair, Says } from "../words";
-import { AnotherSignIn, Kinds, LinkField, Search, TypedField } from "./asks";
+import { Says } from "../words";
+import {
+  AnotherSignIn,
+  Kinds,
+  LinkField,
+  OtherWays,
+  Search,
+  TypedField,
+} from "./asks";
 import { Invites, RelayCard, Results, Schools } from "./over-panel";
 
 const WAITS = { typing: timing.searchDebounce, slow: timing.searchSlow };
@@ -104,20 +110,7 @@ function Finding({ starts }: { starts: string }) {
             <FieldRelay at={step}>
               {(at) => <Asked at={at as FindStep} flow={flow} />}
             </FieldRelay>
-            {step === "find" ? (
-              <LaterPair>
-                <Later
-                  strong
-                  label={START_WORDS.haveLink}
-                  onPress={flow.paste}
-                />
-                <Later
-                  strong
-                  label={START_WORDS.startCouncil}
-                  onPress={flow.startCouncil}
-                />
-              </LaterPair>
-            ) : null}
+            {step === "find" ? <OtherWays flow={flow} /> : null}
             {otherAccount ? (
               <AnotherSignIn {...otherAccount} leaving={leaving} />
             ) : null}

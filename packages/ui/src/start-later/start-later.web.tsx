@@ -13,7 +13,11 @@ const PLACE_CLASS = `fr:-mt-1 fr:-mb-1.5 fr:rounded-control fr:no-underline ${FO
 /** A press, or somewhere outside Frapp: a tab of its own, or mail. */
 type Goes =
   | { onClick: () => void; href?: undefined }
-  | { href: string; onClick?: undefined };
+  | {
+      href: string;
+      /** Done in the same press, before the browser goes there. */
+      onClick?: () => void;
+    };
 
 /** The quiet way on, under a step's main button: never a second full one. */
 export function Later({
@@ -60,6 +64,7 @@ export function Later({
           ? null
           : { target: "_blank", rel: "noopener noreferrer" })}
         className={className}
+        onClick={onClick}
       >
         {body}
       </a>

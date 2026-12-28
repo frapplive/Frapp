@@ -5,6 +5,7 @@ import {
   type ReactTestRenderer,
 } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import * as Clipboard from "expo-clipboard";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BackHandler, Keyboard } from "react-native";
@@ -188,6 +189,9 @@ const CYPHER = {
   short_name: "Cypher College",
 };
 const CRU_ROW = "Cyprus-Rhodes University, CRU";
+/** As the API mints one, which is all that Paste takes. */
+const INVITED = "00000000-0000-4000-8000-000000000001";
+const clipboard = vi.mocked(Clipboard.getStringAsync);
 const TOKEN = "Abc123Abc123Abc123Abc123Abc12345";
 
 /**
@@ -485,6 +489,35 @@ describe("finding your chapter on the phone", () => {
         `Join us: ${mintJoinUrl(PRODUCTION_APP_ORIGIN, TOKEN)} see you there`,
       );
       expect(router.push).toHaveBeenCalledWith(joinFlowPath(TOKEN));
+    });
+
+    it("opens from the clipboard with one tap on Paste, which is all that reads it", async () => {
+      const link = mintJoinUrl(PRODUCTION_APP_ORIGIN, INVITED);
+      clipboard.mockResolvedValue(link);
+      await draw();
+      expect(clipboard).not.toHaveBeenCalled();
+      await press(START_WORDS.paste);
+      expect(router.push).toHaveBeenCalledExactlyOnceWith(
+        joinFlowPath(INVITED),
+      );
+    });
+
+    it("says beside Paste that something else isn't one, until they search", async () => {
+      clipboard.mockResolvedValue("hunter2-hunter2");
+      await draw();
+      await press(START_WORDS.paste);
+      expect(router.push).not.toHaveBeenCalled();
+      expect(words()).toContain(START_WORDS.badLink);
+      expect(find(START_WORDS.haveLink)).toHaveLength(0);
+      await type(START_WORDS.findTitle, "K");
+      expect(words()).not.toContain(START_WORDS.badLink);
+    });
+
+    it("says the same of a clipboard that can't be read", async () => {
+      clipboard.mockRejectedValue(new Error("no clipboard"));
+      await draw();
+      await press(START_WORDS.paste);
+      expect(words()).toContain(START_WORDS.badLink);
     });
 
     it("refuses anything else under the field", async () => {

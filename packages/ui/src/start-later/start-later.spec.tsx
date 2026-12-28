@@ -66,6 +66,14 @@ it("leads out of Frapp to a tab of its own, and to mail in this one", () => {
   expect(link("mailto:team@example.com").target).toBeUndefined();
 });
 
+it("does its own part of a press that leaves", () => {
+  const go = vi.fn();
+  const way = { label: "Get Frapp", href: "https://example.com", onClick: go };
+  const link = draw(WebLater, way).findByType("a").props;
+  act(() => link.onClick());
+  expect(go).toHaveBeenCalledOnce();
+});
+
 it("starts where the words do beside the house", () => {
   const at = (beside: boolean) =>
     draw(WebLater, { label: "Later", beside, onClick: vi.fn() }).findByType(
