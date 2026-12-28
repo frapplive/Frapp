@@ -566,7 +566,7 @@ export const COMPOSER_WORDS = {
   forwardOffline:
     "You're offline. You can forward this once you're back online.",
   /** Said in place of the field where the member can't post (R15Messages). */
-  readOnly: (name: string) => `Only some roles post in # ${name}`,
+  readOnly: "Only some roles post here.",
   /** The plus at the field's start, and its menu (R6Composer). */
   add: "Add to the message",
   photo: "Photo",

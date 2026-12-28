@@ -1,3 +1,4 @@
+import { importedReactionGlyph } from "@repo/chat-core/imported-reactions";
 import {
   FORWARDED_LABEL,
   FORWARDED_ORIGINAL_DELETED,
@@ -60,6 +61,12 @@ export function spokenRow(
           : null,
         parts.preview?.title,
         ...marked,
+        ...reactions.imported.map((reaction) =>
+          MESSAGE_WORDS.importedReaction(
+            reaction.count,
+            importedReactionGlyph(reaction),
+          ),
+        ),
         ...reactions.entries.map(({ emoji, users }) =>
           MESSAGE_WORDS.reactedWith(users.length, emoji),
         ),

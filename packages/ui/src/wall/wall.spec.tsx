@@ -49,6 +49,14 @@ describe("the wall", () => {
     ).toEqual(said);
   });
 
+  it("puts what turns the month under every name where it is narrow, and never on a small one", () => {
+    const month = (size?: "small") =>
+      draw(WebWall, { ...props, size, children: null }).findByType("h2").props
+        .className as string;
+    expect(month()).toContain("wall:basis-full");
+    expect(month("small")).not.toContain("wall-narrow");
+  });
+
   it("is its band's coral with the lights down, where everything on it shows", () => {
     const wall = draw(PhoneWall, {
       ...props,

@@ -4,6 +4,7 @@ import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { useIsFocused } from "expo-router";
 import { useAiSurfaces } from "@/lib/ai/availability";
 import { classifyMessage } from "@repo/chat-core/blocks";
+import { channelClosedLine } from "@repo/chat-core/channel-closed";
 import {
   type ComposerTarget,
   editTargetFor,
@@ -35,7 +36,6 @@ import { useMentionTargets } from "@repo/hooks/use-chat-row-people";
 import { useRosterLookups } from "@repo/hooks/use-roster-lookups";
 import {
   can,
-  COMPOSER_WORDS,
   isDirectChannel,
   MESSAGE_WORDS,
   SIDE_PANE_WORDS,
@@ -737,7 +737,7 @@ function Thread({
                     <ComposerHeld hold={held} over={scheduled} />
                   ) : (
                     <ComposerRefusal
-                      line={COMPOSER_WORDS.readOnly(where)}
+                      line={channelClosedLine(channel)}
                       over={scheduled}
                     />
                   )

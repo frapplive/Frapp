@@ -257,7 +257,7 @@ function tools(overrides: Partial<ThreadTools> = {}): ThreadTools {
     isMember: () => true,
     canManage: false,
     canReply: true,
-    closedLine: COMPOSER_WORDS.readOnly("Brothers"),
+    closedLine: COMPOSER_WORDS.readOnly,
     canPost: true,
     held: null,
     isAuditLog: false,
@@ -671,9 +671,7 @@ describe("the thread pane", () => {
     expect(
       screen.queryByPlaceholderText(SIDE_PANE_WORDS.threadPlaceholder),
     ).toBeNull();
-    expect(
-      screen.getByText(COMPOSER_WORDS.readOnly("Brothers")),
-    ).toBeInTheDocument();
+    expect(screen.getByText(COMPOSER_WORDS.readOnly)).toBeInTheDocument();
   });
 
   // #8299: a timeout or mute holds the thread's box as it does the channel's.
@@ -693,7 +691,7 @@ describe("the thread pane", () => {
     expect(
       screen.getByRole("status", { name: "Timed out, 42 minutes left" }),
     ).toHaveTextContent("Timed out42 minutes left");
-    expect(screen.queryByText(COMPOSER_WORDS.readOnly("Brothers"))).toBeNull();
+    expect(screen.queryByText(COMPOSER_WORDS.readOnly)).toBeNull();
     expect(
       screen.queryByPlaceholderText(SIDE_PANE_WORDS.threadPlaceholder),
     ).toBeNull();

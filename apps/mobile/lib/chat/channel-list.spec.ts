@@ -3,9 +3,7 @@ import {
   isDirectChannel,
   selectCategories,
   selectChannels,
-  postRefusalHint,
   selectPostCapability,
-  type ChannelPostCapability,
 } from "./channel-list";
 
 /**
@@ -278,8 +276,6 @@ describe("selectPostCapability", () => {
       selectPostCapability({ can_post: false, is_read_only: true }),
     ).toEqual({
       canPost: false,
-      isReadOnly: true,
-      isArchived: false,
       isAuditLog: false,
       takesCardAnswers: true,
     });
@@ -287,8 +283,6 @@ describe("selectPostCapability", () => {
       selectPostCapability({ can_post: true, is_read_only: false }),
     ).toEqual({
       canPost: true,
-      isReadOnly: false,
-      isArchived: false,
       isAuditLog: false,
       takesCardAnswers: true,
     });
@@ -299,8 +293,6 @@ describe("selectPostCapability", () => {
       selectPostCapability({ can_post: false, is_read_only: false }),
     ).toEqual({
       canPost: false,
-      isReadOnly: false,
-      isArchived: false,
       isAuditLog: false,
       takesCardAnswers: true,
     });
@@ -317,8 +309,6 @@ describe("selectPostCapability", () => {
       }),
     ).toEqual({
       canPost: false,
-      isReadOnly: false,
-      isArchived: true,
       isAuditLog: false,
       takesCardAnswers: false,
     });
@@ -330,8 +320,6 @@ describe("selectPostCapability", () => {
       }),
     ).toEqual({
       canPost: true,
-      isReadOnly: false,
-      isArchived: false,
       isAuditLog: false,
       takesCardAnswers: true,
     });
@@ -342,15 +330,11 @@ describe("selectPostCapability", () => {
     // should not flash the composer disabled.
     expect(selectPostCapability(undefined)).toEqual({
       canPost: true,
-      isReadOnly: false,
-      isArchived: false,
       isAuditLog: false,
       takesCardAnswers: true,
     });
     expect(selectPostCapability(null)).toEqual({
       canPost: true,
-      isReadOnly: false,
-      isArchived: false,
       isAuditLog: false,
       takesCardAnswers: true,
     });
@@ -361,8 +345,6 @@ describe("selectPostCapability", () => {
       selectPostCapability({ can_post: "no", is_read_only: true }),
     ).toEqual({
       canPost: true,
-      isReadOnly: true,
-      isArchived: false,
       isAuditLog: false,
       takesCardAnswers: true,
     });
@@ -380,49 +362,9 @@ describe("the audit log", () => {
       }),
     ).toEqual({
       canPost: false,
-      isReadOnly: true,
-      isArchived: false,
       isAuditLog: true,
       takesCardAnswers: true,
     });
-  });
-});
-
-describe("postRefusalHint", () => {
-  const capability = (over: Partial<ChannelPostCapability>) => ({
-    canPost: false,
-    isReadOnly: false,
-    isArchived: false,
-    isAuditLog: false,
-    takesCardAnswers: true,
-    ...over,
-  });
-
-  it("says nothing when the caller may post", () => {
-    expect(postRefusalHint(capability({ canPost: true }))).toBeNull();
-  });
-
-  it("explains an archived Group DM as archived, not as read-only (#2199)", () => {
-    expect(postRefusalHint(capability({ isArchived: true }))).toBe(
-      "Everyone else left, so this conversation is archived.",
-    );
-  });
-
-  it("puts archived ahead of read-only, as canAccessChannel does", () => {
-    expect(
-      postRefusalHint(capability({ isArchived: true, isReadOnly: true })),
-    ).toBe("Everyone else left, so this conversation is archived.");
-  });
-
-  // No alumni sentence since 2026-11-30: alumni have no rule of their own,
-  // so every refusal past archived is a who-can-post list.
-  it("explains every other refusal as read-only", () => {
-    expect(postRefusalHint(capability({ isReadOnly: true }))).toBe(
-      "This channel is read-only for your role.",
-    );
-    expect(postRefusalHint(capability({}))).toBe(
-      "This channel is read-only for your role.",
-    );
   });
 });
 

@@ -2237,7 +2237,7 @@ describe("a channel on the phone", () => {
     expect(
       tree!.root.findAll((node) => (node.type as unknown) === "TextInput"),
     ).toEqual([]);
-    expect(screenText(tree!)).toContain("read-only");
+    expect(screenText(tree!)).toContain("Only some roles post here.");
     // What they scheduled before is still theirs to open and delete.
     expect(screenText(tree!)).toContain("Roses at 5, on Friday");
   });
