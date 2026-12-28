@@ -4,21 +4,18 @@ import { useState } from "react";
 import type { ConversationReadStatus } from "@repo/chat-core/channel-preview";
 import type { ChatDensity } from "@repo/chat-core/density";
 import { type ChatMessage, writeWithoutCard } from "@repo/chat-core/types";
-import { formatLastReplyWhen } from "@repo/formatting";
+import { threadReplies } from "@repo/hooks/thread-replies";
 import { useLocalDay } from "@repo/hooks/use-now";
 import { MESSAGE_WORDS } from "@repo/validation";
-import { Button } from "@repo/ui/web/button";
-import { cn } from "../ui/cn";
-import { Face } from "@repo/ui/web/face";
-import { FaceStack } from "@repo/ui/web/face-stack";
-import { FOCUS_CLASS } from "@repo/ui/web/focus";
+import { MessageLine } from "@repo/ui/web/message-line";
+import { ReadLine } from "@repo/ui/web/read-mark";
+import { ThreadSummary } from "@repo/ui/web/thread-summary";
 import { MessageAgendaOffer } from "./agenda-offer";
 import { AlbumOfferLine, type AlbumOfferKit } from "./album-offer";
 import { ChatHintLine } from "./chat-hint-line";
 import { MessageGifImage } from "./gif-image";
 import { LinkPreviewCard } from "./link-preview";
 import { MessageAttachments } from "./message-files";
-import { ReadLine } from "./read-check";
 import type { RowAuthor } from "./row-author";
 import type { RowKit } from "./row-kit";
 import { Reactions } from "./row-reactions";
@@ -93,13 +90,14 @@ export function UnderWords({
           />
         </div>
       ) : null}
-      {albumOffer ? <AlbumOfferLine offer={albumOffer} /> : null}
+      {albumOffer ? <AlbumOfferLine offer={albumOffer} own={own} /> : null}
       {agendaOffer && kit.agenda ? (
         <MessageAgendaOffer
           message={message}
           viewerId={kit.viewerId}
           meeting={kit.agenda.meeting}
           pending={agendaPending}
+          own={own}
           onAdd={kit.agenda.onAdd}
           onOpen={kit.agenda.onOpen}
         />
@@ -113,23 +111,18 @@ export function UnderWords({
         picking={picking}
         onPickingChange={onPickingChange}
       />
-      {kit.openThread && message.thread && message.thread.reply_count > 0 ? (
-        <ThreadSummary
-          message={message}
-          kit={kit}
-          onOpen={() => kit.openThread?.(message)}
-        />
-      ) : null}
+      <Thread message={message} kit={kit} own={own} />
       {message._status === "failed" ? (
-        <NotSentLine message={message} kit={kit} />
+        <NotSentLine message={message} kit={kit} own={own} />
       ) : null}
       {writeWithoutCard(message) ? (
-        <WriteLine message={message} kit={kit} />
+        <WriteLine message={message} kit={kit} own={own} />
       ) : null}
       {hints && !!kit.viewerId && message.sender_id === kit.viewerId ? (
         <ChatHintLine
           messageId={message.id}
           stale={message.is_deleted || !!message.edited_at}
+          own={own}
         />
       ) : null}
       {receipt ? <ReadLine status={receipt} /> : null}
@@ -138,30 +131,32 @@ export function UnderWords({
 }
 
 /** A message that couldn't be sent: why, Retry and Discard. */
-function NotSentLine({ message, kit }: { message: ChatMessage; kit: RowKit }) {
+function NotSentLine({
+  message,
+  kit,
+  own,
+}: {
+  message: ChatMessage;
+  kit: RowKit;
+  own: boolean;
+}) {
+  const discard = {
+    label: MESSAGE_WORDS.discard,
+    danger: true,
+    onPress: () => kit.discard(message),
+  };
+  const retry = {
+    label: MESSAGE_WORDS.retry,
+    onPress: () => kit.retry(message),
+  };
   return (
-    <div className="fr:mt-1 fr:flex fr:items-center fr:gap-2">
-      <span className="fr:text-meta fr:text-bad">
-        {message._final && message._error
-          ? message._error
-          : MESSAGE_WORDS.notSent}
-      </span>
-      {/* Refused because its module is off: only Discard (#5448). */}
-      {message._final ? null : (
-        <Button
-          label={MESSAGE_WORDS.retry}
-          size="small"
-          variant="quiet"
-          onClick={() => kit.retry(message)}
-        />
-      )}
-      <Button
-        label={MESSAGE_WORDS.discard}
-        size="small"
-        variant="quietDanger"
-        onClick={() => kit.discard(message)}
-      />
-    </div>
+    <MessageLine
+      ink="bad"
+      says={(message._final && message._error) || MESSAGE_WORDS.notSent}
+      // Refused because its module is off: only Discard (#5448).
+      actions={message._final ? [discard] : [retry, discard]}
+      own={own}
+    />
   );
 }
 
@@ -170,73 +165,60 @@ function NotSentLine({ message, kit }: { message: ChatMessage; kit: RowKit }) {
  * knows. Never Delete, since the row can be the only trace of it, and Retry
  * only where the same request can go again (`message-delivery.md`).
  */
-function WriteLine({ message, kit }: { message: ChatMessage; kit: RowKit }) {
-  const [trying, setTrying] = useState(false);
-  const { replay } = kit;
-  return (
-    <div className="fr:mt-1 fr:flex fr:items-center fr:gap-2">
-      <span className="fr:text-meta fr:text-text-muted">{message._error}</span>
-      {message._replay && replay ? (
-        <Button
-          label={MESSAGE_WORDS.retry}
-          size="small"
-          variant="quiet"
-          pending={trying}
-          onClick={() => {
-            setTrying(true);
-            void replay(message).finally(() => setTrying(false));
-          }}
-        />
-      ) : null}
-    </div>
-  );
-}
-
-/**
- * The replies a message started (R6Chat): who answered, how many, and when
- * last. Pressing it opens the thread beside the conversation (R6Thread).
- */
-function ThreadSummary({
+function WriteLine({
   message,
   kit,
-  onOpen,
+  own,
 }: {
   message: ChatMessage;
   kit: RowKit;
-  onOpen: () => void;
+  own: boolean;
 }) {
-  useLocalDay();
-  const thread = message.thread;
-  if (!thread) return null;
-  const last = thread.last_reply_at
-    ? formatLastReplyWhen(thread.last_reply_at)
-    : "";
+  const [trying, setTrying] = useState(false);
+  const { replay } = kit;
+  const again = () => {
+    setTrying(true);
+    void replay?.(message).finally(() => setTrying(false));
+  };
   return (
-    <button
-      type="button"
-      onClick={onOpen}
-      className={cn(
-        "fr:mt-1.5 fr:inline-flex fr:h-control-small fr:cursor-pointer fr:items-center fr:gap-2 fr:rounded-button fr:border fr:border-line fr:bg-fill-hover fr:pr-3 fr:pl-1 fr:text-meta fr:text-text-muted fr:hover:border-line-strong fr:hover:text-text",
-        FOCUS_CLASS,
-      )}
-    >
-      {/* Who answered is shown, not read: the count names the button. */}
-      <span aria-hidden="true">
-        <FaceStack>
-          {thread.recent_sender_ids.slice(0, 3).map((id) => (
-            // Their photo, as their own rows wear it (#7602).
-            <Face
-              key={id}
-              {...(kit.faceOf?.(id) ?? { name: kit.nameOf(id) })}
-              size="small"
-            />
-          ))}
-        </FaceStack>
-      </span>
-      <span className="fr:font-semibold fr:text-accent-text">
-        {MESSAGE_WORDS.replies(thread.reply_count)}
-      </span>
-      {last ? <span>{MESSAGE_WORDS.lastReplyAt(last)}</span> : null}
-    </button>
+    <MessageLine
+      says={message._error}
+      actions={
+        message._replay && replay
+          ? [{ label: MESSAGE_WORDS.retry, pending: trying, onPress: again }]
+          : undefined
+      }
+      own={own}
+    />
+  );
+}
+
+/** The replies a message started: a press opens them beside it (R6Thread). */
+function Thread({
+  message,
+  kit,
+  own,
+}: {
+  message: ChatMessage;
+  kit: RowKit;
+  own: boolean;
+}) {
+  // "Today" is said by the day it is read.
+  useLocalDay();
+  const replies = threadReplies(message);
+  const open = kit.openThread;
+  if (!replies || !open) return null;
+  return (
+    <ThreadSummary
+      faces={replies.senders.map((id) => ({
+        // Their photo, as their own rows wear it (#7602).
+        ...(kit.faceOf?.(id) ?? { name: kit.nameOf(id) }),
+        id,
+      }))}
+      count={replies.words}
+      last={replies.last}
+      own={own}
+      onClick={() => open(message)}
+    />
   );
 }

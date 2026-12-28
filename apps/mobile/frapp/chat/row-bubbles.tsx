@@ -96,7 +96,7 @@ export function bubbleLayout({
   parts: RowParts;
   startsRun: boolean;
   endsRun: boolean;
-  /** A card row's point for a screen reader (`CardSpoken`). */
+  /** The point a row read in turn starts at (`RowSpoken`). */
   spoken: ReactNode;
   chipsOnBubble: boolean;
   under: ReactNode;

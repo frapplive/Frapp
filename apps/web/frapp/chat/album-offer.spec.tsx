@@ -65,7 +65,7 @@ describe("the offer's line", () => {
       keeping: false,
       onDismiss: vi.fn(),
     };
-    const view = render(<AlbumOfferLine offer={offer} />);
+    const view = render(<AlbumOfferLine offer={offer} own={false} />);
     await userEvent.click(button(ALBUM_OFFER_WORDS.make));
     await userEvent.click(button(ALBUM_OFFER_WORDS.keep));
     await userEvent.click(button(ALBUM_OFFER_WORDS.dismiss));
@@ -73,7 +73,9 @@ describe("the offer's line", () => {
     expect(offer.onKeep).toHaveBeenCalledOnce();
     expect(offer.onDismiss).toHaveBeenCalledOnce();
 
-    view.rerender(<AlbumOfferLine offer={{ ...offer, onKeep: null }} />);
+    view.rerender(
+      <AlbumOfferLine offer={{ ...offer, onKeep: null }} own={false} />,
+    );
     expect(
       screen.queryByRole("button", { name: ALBUM_OFFER_WORDS.keep }),
     ).toBeNull();

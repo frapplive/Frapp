@@ -46,6 +46,11 @@ export type RowParts = {
   /** The card it draws in place of its words, and the note typed with it. */
   card: DrawnCard | null;
   note: string | null;
+  /**
+   * Read by a screen reader part by part, not as one element: something under
+   * it is a control of its own (a card's options, Retry, an offer).
+   */
+  inTurn: boolean;
   edited: boolean;
   pinned: boolean;
   /** The quote of what it answers (#8205), and going to it. */
@@ -62,7 +67,14 @@ export type RowParts = {
 export function useRowParts(
   message: ChatMessage,
   kit: RowKit,
-  tombstone: boolean,
+  {
+    tombstone,
+    asks,
+  }: {
+    tombstone: boolean;
+    /** A line under the words asks for an answer. */
+    asks: boolean;
+  },
 ): RowParts {
   const quiet = tombstone || message.is_deleted;
   const author = kit.authorOf(message);
@@ -132,6 +144,7 @@ export function useRowParts(
     parsed,
     card,
     note,
+    inTurn: !!card || asks,
     edited: !quiet && showsEditedMarker(message),
     pinned: !quiet && message.is_pinned,
     quote,

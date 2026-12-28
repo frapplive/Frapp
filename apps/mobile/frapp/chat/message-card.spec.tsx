@@ -893,7 +893,7 @@ describe("a card in the row", () => {
       }),
     });
     const [carrier] = tree!.root.findAllByProps({
-      testID: "card-row-actions",
+      testID: "row-spoken",
     });
     expect(carrier!.props.accessible).toBe(true);
     expect(carrier!.props.accessibilityLabel).toMatch(/^Elias Brandt, /);
@@ -950,7 +950,7 @@ describe("a card in the row", () => {
     // Said once, by the carrier, not again from the line.
     expect(marks!.props.importantForAccessibility).toBe("no-hide-descendants");
     const [carrier] = tree!.root.findAllByProps({
-      testID: "card-row-actions",
+      testID: "row-spoken",
     });
     const label = carrier!.props.accessibilityLabel as string;
     expect(label).toContain(MESSAGE_WORDS.edited);
@@ -974,9 +974,7 @@ describe("a card in the row", () => {
 
   it("draws no carrier on a row that isn't a card", () => {
     draw(message({ content: "plain words" }));
-    expect(tree!.root.findAllByProps({ testID: "card-row-actions" })).toEqual(
-      [],
-    );
+    expect(tree!.root.findAllByProps({ testID: "row-spoken" })).toEqual([]);
   });
 
   it("sits on the speaker's side in Bubbles, not in a bubble", () => {

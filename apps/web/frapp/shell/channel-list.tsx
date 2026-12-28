@@ -54,13 +54,12 @@ import {
   can,
   canCreateChannel,
   isDirectChannel,
-  UNREAD_JUMP_WORDS,
   showAllLabel,
 } from "@repo/validation";
 import { useKeepHomeHeights } from "@/lib/shell-cache/use-kept-copy";
 import { cn } from "../ui/cn";
 import { EmojiText } from "@repo/ui/web/emoji";
-import { FOCUS_CLASS, FOCUS_INSIDE_CLASS } from "@repo/ui/web/focus";
+import { FOCUS_INSIDE_CLASS } from "@repo/ui/web/focus";
 import { IconButton } from "@repo/ui/web/icon-button";
 import { ContextMenu, Menu, type MenuEntry } from "@repo/ui/web/menu";
 import { scrollWithin } from "@repo/ui/web/scroll-within";
@@ -85,6 +84,7 @@ import {
 import { warmsAddress } from "./warms-address";
 import { listsThread, ThreadRows } from "./thread-rows";
 import { UnreadCount, UnreadDot } from "@repo/ui/web/unread";
+import { UnreadPill } from "@repo/ui/web/unread-pill";
 import {
   RAIL_LEAD_UNDER_GRIP_CLASS,
   railItems,
@@ -596,35 +596,18 @@ function ChannelScroller({
         </div>
       </ContextMenu>
       {out.above.length > 0 ? (
-        <UnreadPill side="above" onPress={() => goTo(out.above.at(-1))} />
+        <div className={cn(PILL_CLASS, "fr:top-2")}>
+          <UnreadPill side="above" onClick={() => goTo(out.above.at(-1))} />
+        </div>
       ) : null}
       {out.below.length > 0 ? (
-        <UnreadPill side="below" onPress={() => goTo(out.below[0])} />
+        <div className={cn(PILL_CLASS, "fr:bottom-2")}>
+          <UnreadPill side="below" onClick={() => goTo(out.below[0])} />
+        </div>
       ) : null}
     </div>
   );
 }
 
-function UnreadPill({
-  side,
-  onPress,
-}: {
-  side: "above" | "below";
-  onPress: () => void;
-}) {
-  const arrow = side === "above" ? "arrowUp" : "arrowDown";
-  return (
-    <button
-      type="button"
-      onClick={onPress}
-      className={cn(
-        "fr:absolute fr:left-1/2 fr:z-sticky fr:flex fr:h-control-small fr:-translate-x-1/2 fr:cursor-pointer fr:items-center fr:gap-1.5 fr:rounded-button fr:border-0 fr:bg-main-button fr:px-3 fr:text-small fr:font-bold fr:whitespace-nowrap fr:text-on-main-button fr:shadow-bar fr:hover:bg-main-button-hover",
-        side === "above" ? "fr:top-2" : "fr:bottom-2",
-        FOCUS_CLASS,
-      )}
-    >
-      <Symbol name={arrow} size="small" />
-      {UNREAD_JUMP_WORDS[side]}
-    </button>
-  );
-}
+/** Over the list, in the middle. */
+const PILL_CLASS = "fr:absolute fr:left-1/2 fr:z-sticky fr:-translate-x-1/2";

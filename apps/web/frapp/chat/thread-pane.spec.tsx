@@ -1572,10 +1572,10 @@ it("draws who is typing in the thread in Noto, keeping the characters", () => {
   thread.current = { ...thread.current, typingUsers: ["🏈"] };
   const { container } = pane();
   // The mocked name is "Person <id>", so this typist reads "Person 🏈".
-  const row = container.querySelector('[data-slot="typing-row"]')!;
+  const row = container.querySelector(".ui-typing-row-row")!;
   expect(row).toHaveTextContent("Person 🏈 is typing");
-  expect(row.querySelectorAll('[data-slot="typing-dot"]')).toHaveLength(3);
-  const name = screen.getByText("Person", { selector: ".fr\\:font-semibold" });
+  expect(row.querySelectorAll(".ui-typing-row-dot")).toHaveLength(3);
+  const name = screen.getByText("Person", { selector: ".ui-typing-row-name" });
   expect(emojiSources(name)).toEqual([notoPath("🏈")]);
 });
 
@@ -1613,7 +1613,7 @@ describe("the newest reply, as the rows change height", () => {
         top = Math.max(0, Math.min(to, height - 400));
       },
     });
-    const row = container.querySelector('[data-slot="typing-row"]')!;
+    const row = container.querySelector(".ui-typing-row-row")!;
     const grow = (to: number, told = true) => {
       height = to;
       if (!told) return;
@@ -1691,7 +1691,7 @@ describe("a link to a reply (#7194)", () => {
 
   /** What the thread says over its replies about the link's reply. */
   const jumpLine = () =>
-    document.querySelector('[data-slot="jump-line"]') as HTMLElement;
+    document.querySelector("[role=status][aria-live=polite]") as HTMLElement;
 
   it("pages back for a reply older than the loaded ones, then goes to it", async () => {
     const onSought = vi.fn();

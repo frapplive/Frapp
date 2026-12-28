@@ -68,12 +68,12 @@ export function CompactLead({ parts }: { parts: RowParts }) {
 
 /** The name, its mark and the time, on one line where a run starts. */
 export function RowByline({ parts }: { parts: RowParts }) {
-  const { card, own, kit, flair, time } = parts;
+  const { inTurn, own, kit, flair, time } = parts;
   return (
     <View
-      // A card row reads who and when from `CardSpoken` instead.
-      accessibilityElementsHidden={!!card}
-      importantForAccessibility={card ? "no-hide-descendants" : "auto"}
+      // Read from `RowSpoken` instead where the row is read in turn.
+      accessibilityElementsHidden={inTurn}
+      importantForAccessibility={inTurn ? "no-hide-descendants" : "auto"}
       style={[styles.byline, own && styles.bylineOwn]}
     >
       {own ? null : <AuthorName parts={parts} />}

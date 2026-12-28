@@ -13,12 +13,12 @@ import { NowOrNext } from "../chat/home-cards";
 import { NotificationsCard } from "../chat/notifications-card";
 import { PeopleStrip, PeopleStripComing } from "../chat/people-strip";
 import { useSwipeToLast } from "../chat/swipe-to-last";
-import { UnreadPill } from "../chat/unread-pill";
 import { CouncilNotice } from "../council/council-notice";
 import { space } from "@repo/theme/phone";
 import { useFloatingBarRoom } from "@repo/ui/phone/bar-foot";
 import { Header } from "../ui/header";
 import { useUi } from "@repo/ui/phone/around";
+import { UnreadPill } from "@repo/ui/phone/unread-pill";
 import { Screen } from "../ui/screen";
 import { useLandingThen } from "./land-in-app";
 import { PLACE_PATHS, SHELL_PATHS, channelPath } from "./places";
@@ -83,18 +83,17 @@ function ChatHome({ open }: { open: (path: string) => void }) {
   const pills = (
     <>
       {unread.state.above ? (
-        <UnreadPill
-          side="above"
-          offset={space[2]}
-          onPress={() => unread.jump("above")}
-        />
+        <View pointerEvents="box-none" style={[styles.pill, { top: space[2] }]}>
+          <UnreadPill side="above" onPress={() => unread.jump("above")} />
+        </View>
       ) : null}
       {unread.state.below ? (
-        <UnreadPill
-          side="below"
-          offset={room + space[2]}
-          onPress={() => unread.jump("below")}
-        />
+        <View
+          pointerEvents="box-none"
+          style={[styles.pill, { bottom: room + space[2] }]}
+        >
+          <UnreadPill side="below" onPress={() => unread.jump("below")} />
+        </View>
       ) : null}
     </>
   );
@@ -145,6 +144,14 @@ function ChatHome({ open }: { open: (path: string) => void }) {
 }
 
 const styles = StyleSheet.create({
+  /** Over the list's end, so no row under it moves. */
+  pill: {
+    position: "absolute",
+    left: 0,
+    right: 0,
+    alignItems: "center",
+    zIndex: 1,
+  },
   // Words end at the screen's edge, where a bare symbol's touch area passes it.
   word: { marginRight: space[2.5] },
 });

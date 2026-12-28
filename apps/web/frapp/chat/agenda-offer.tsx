@@ -10,68 +10,7 @@ import {
   useDismissedAgendaOffers,
   type ChannelMeetingEvent,
 } from "@repo/hooks/channel-meeting";
-import { Button } from "@repo/ui/web/button";
-import { IconButton } from "@repo/ui/web/icon-button";
-import { LinkButton } from "@repo/ui/web/link-button";
-import { Symbol } from "@repo/ui/web/symbol";
-
-/**
- * The line under a message about the channel's next meeting (#7689). No
- * board draws it; it is the album offer's line (`album-offer.tsx`): one
- * quiet button at the conversation's density, with a close.
- *
- * Under your own message that reads as meeting business it offers the
- * agenda ("Add to tomorrow's agenda"). It is never automatic and never
- * comes back once closed. Once a message is on the agenda, whoever reads it
- * sees "On tomorrow's agenda", which opens the meeting beside the chat.
- * Rover and Gmail offer the next step under what you just sent the same
- * way, as one line you can ignore.
- */
-type AgendaOfferKit = {
-  state: "offer" | "added";
-  /** "Add to tomorrow's agenda", or "On tomorrow's agenda". */
-  label: string;
-  /** The add is on its way. */
-  pending: boolean;
-  onAdd: () => void;
-  onDismiss: () => void;
-  /** Opens the meeting beside the chat. */
-  onOpen: () => void;
-};
-
-function AgendaOfferLine({ offer }: { offer: AgendaOfferKit }) {
-  if (offer.state === "added") {
-    return (
-      <div className="fr:mt-1.5 fr:flex fr:items-center fr:gap-1.5 fr:text-text-muted">
-        <Symbol name="check" size="small" className="fr:text-ok" />
-        <LinkButton
-          label={offer.label}
-          track="agenda-offer: offer label"
-          size="meta"
-          onClick={offer.onOpen}
-        />
-      </div>
-    );
-  }
-  return (
-    <div className="fr:mt-1.5 fr:flex fr:flex-wrap fr:items-center fr:gap-2">
-      <Button
-        label={offer.label}
-        track="agenda-offer: offer label"
-        size="small"
-        variant="quiet"
-        pending={offer.pending}
-        onClick={offer.onAdd}
-      />
-      <IconButton
-        symbol="close"
-        size="small"
-        label={CHANNEL_MEETING_WORDS.offerDismiss}
-        onClick={offer.onDismiss}
-      />
-    </div>
-  );
-}
+import { MessageLine } from "@repo/ui/web/message-line";
 
 const NEVER_DISMISSED = () => false;
 
@@ -98,23 +37,34 @@ export function mayShowAgendaOffer(
 }
 
 /**
- * Isolates the 30-second clock (`useNowDate`) and dismissed-offer state to
- * rows eligible for an agenda offer or already on the meeting agenda, so
- * unrelated message rows never re-render on 30-second meeting ticks.
+ * The line under a message about the channel's next meeting (#7689). Under
+ * your own that reads as meeting business it offers the agenda ("Add to
+ * tomorrow's agenda"), never by itself, and never again once closed. Under one
+ * that is on the agenda, whoever reads it sees "On tomorrow's agenda", which
+ * opens the meeting beside the chat. Gmail offers the next step under what you
+ * just sent the same way, as one line you can ignore.
+ *
+ * It holds the 30-second clock and what was dismissed, so rows with no offer
+ * don't draw again with it.
  */
 export function MessageAgendaOffer({
   message,
   viewerId,
   meeting,
   pending,
+  own,
   onAdd,
   onOpen,
 }: {
   message: ChatMessage;
   viewerId: string | null;
   meeting: ChannelMeetingEvent;
+  /** The add is on its way. */
   pending: boolean;
+  /** Under the viewer's own bubble. */
+  own: boolean;
   onAdd: (message: ChatMessage) => void;
+  /** Opens the meeting beside the chat. */
   onOpen: () => void;
 }) {
   const now = useNowDate();
@@ -126,15 +76,23 @@ export function MessageAgendaOffer({
     dismissed,
   });
   if (!offer) return null;
-  return (
-    <AgendaOfferLine
-      offer={{
-        ...offer,
-        pending,
-        onAdd: () => onAdd(message),
-        onDismiss: () => dismissAgendaOffer(message.id),
-        onOpen,
+  const { label } = offer;
+  const track = "agenda-offer: offer label";
+  return offer.state === "added" ? (
+    <MessageLine
+      symbol="check"
+      symbolInk="good"
+      actions={[{ label, track, onPress: onOpen }]}
+      own={own}
+    />
+  ) : (
+    <MessageLine
+      actions={[{ label, track, pending, onPress: () => onAdd(message) }]}
+      dismiss={{
+        label: CHANNEL_MEETING_WORDS.offerDismiss,
+        onPress: () => dismissAgendaOffer(message.id),
       }}
+      own={own}
     />
   );
 }

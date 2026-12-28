@@ -1,26 +1,22 @@
-import { cleanup, render, renderHook, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { renderHook } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
 import type { ChannelLatestMessage } from "@repo/chat-core/channel-preview";
-import { ReadCheck, ReadLine } from "./read-check";
-import { receiptFor, useReceipt } from "./read-cursor";
+import { receiptFor, useReceipt } from "./conversation-receipt";
 
 /**
  * The read line, as today's chat has it (`spec/behavior/chat/README.md`
- * § Read Receipts): which message carries "Sent" or "Read". The read
- * cursor itself is `@repo/hooks`' (`conversation-read-cursor.spec.tsx`).
+ * § Read Receipts): which message carries "Sent" or "Read".
  */
 
 const latestRead = vi.hoisted(() =>
-  vi.fn<(options: { enabled: boolean }) => { data: unknown }>(() => ({
-    data: undefined,
-  })),
+  vi.fn<
+    (options: {
+      enabled: boolean;
+      againIn: (rows: unknown) => number | false;
+    }) => { data: unknown }
+  >(() => ({ data: undefined })),
 );
-vi.mock("@repo/hooks", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@repo/hooks")>()),
-  useChannelLatestMessages: latestRead,
-}));
-
-afterEach(() => cleanup());
+vi.mock("./use-chat", () => ({ useChannelLatestMessages: latestRead }));
 
 const VIEWER = "viewer-1";
 
@@ -54,7 +50,19 @@ describe("useReceipt (#8804)", () => {
         VIEWER,
       ),
     );
-    expect(latestRead).toHaveBeenLastCalledWith({ enabled });
+    expect(latestRead).toHaveBeenLastCalledWith(
+      expect.objectContaining({ enabled }),
+    );
+  });
+
+  it("asks again while your last message is unread, and stops once it is read", () => {
+    renderHook(() => useReceipt({ id: "dm-1", type: "DM" }, VIEWER));
+    const { againIn } = latestRead.mock.lastCall![0];
+    expect(againIn([latest({ read_status: "sent" })])).toBe(15_000);
+    expect(againIn([latest({ read_status: "read" })])).toBe(false);
+    expect(againIn([latest({ read_status: null })])).toBe(false);
+    expect(againIn([latest({ sender_id: "other" })])).toBe(false);
+    expect(againIn(undefined)).toBe(false);
   });
 });
 
@@ -86,30 +94,5 @@ describe("receiptFor", () => {
     ).toBeNull();
     expect(receiptFor([latest({ channel_id: "dm-2" })], dm, VIEWER)).toBeNull();
     expect(receiptFor(undefined, dm, VIEWER)).toBeNull();
-  });
-});
-
-describe("ReadCheck", () => {
-  it("says sent or read to a screen reader", () => {
-    render(<ReadCheck status="sent" />);
-    expect(screen.getByRole("img", { name: "Sent" })).toBeTruthy();
-    cleanup();
-    render(<ReadCheck status="read" />);
-    expect(screen.getByRole("img", { name: "Read" })).toBeTruthy();
-  });
-
-  it("draws one check for sent and two for read", () => {
-    const { container, rerender } = render(<ReadCheck status="sent" />);
-    expect(container.querySelector("[data-symbol=check]")).toBeTruthy();
-    expect(container.querySelector("[data-symbol=readAll]")).toBeNull();
-    rerender(<ReadCheck status="read" />);
-    expect(container.querySelector("[data-symbol=readAll]")).toBeTruthy();
-  });
-
-  it("writes the word beside the check under your message, read once", () => {
-    render(<ReadLine status="read" />);
-    // The word is drawn for the eye; the check already says it aloud.
-    expect(screen.getAllByText("Read")).toHaveLength(1);
-    expect(screen.getByRole("img", { name: "Read" })).toBeTruthy();
   });
 });

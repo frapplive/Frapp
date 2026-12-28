@@ -1,0 +1,96 @@
+/* GENERATED from message-notice.look.ts. Don't edit: npm run looks:write -w packages/ui */
+@layer components {
+  .ui-message-notice-frame {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-message-notice-frame {
+    max-width: 100%;
+    flex-direction: row;
+    align-items: center;
+    gap: var(--fr-spacing-2);
+    padding-block: var(--fr-spacing-1_5);
+    padding-left: var(--fr-spacing-3_5);
+    padding-right: var(--fr-spacing-3_5);
+    border-radius: var(--fr-radius-group);
+    border-width: 1px;
+    border-color: var(--fr-color-line);
+    background-color: var(--fr-color-float);
+    box-shadow: var(--fr-shadow-bar);
+  }
+  .ui-message-notice-frame:where(.ui-message-notice-frame--holds-press) {
+    gap: var(--fr-spacing-1);
+    padding-left: var(--fr-spacing-1);
+  }
+  .ui-message-notice-frame:where(.ui-message-notice-frame--ends-round) {
+    padding-block: var(--fr-spacing-1);
+    padding-right: var(--fr-spacing-1);
+  }
+  .ui-message-notice-goes {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-message-notice-goes {
+    flex-shrink: 1;
+    flex-direction: row;
+    align-items: center;
+    gap: var(--fr-spacing-2);
+    padding-block: var(--fr-spacing-1);
+    padding-left: var(--fr-spacing-2_5);
+    padding-right: var(--fr-spacing-2_5);
+    border-radius: var(--fr-radius-bar);
+  }
+  @media (hover: hover) {
+    .ui-message-notice-goes:where(.ui-message-notice-goes--hover-fill:hover:not(:disabled, [aria-disabled="true"])) {
+      background-color: var(--fr-color-fill-active);
+    }
+  }
+  .ui-message-notice-goes:where(.ui-message-notice-goes--press-fill:active:not(:disabled, [aria-disabled="true"])) {
+    background-color: var(--fr-color-fill-active);
+  }
+  .ui-message-notice-words {
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-message-notice-words {
+    font-size: var(--fr-text-meta);
+    line-height: var(--fr-text-meta--line-height);
+    letter-spacing: var(--fr-text-meta--letter-spacing);
+    font-weight: var(--fr-text-meta--font-weight);
+    flex-shrink: 1;
+    color: var(--fr-color-text-muted);
+  }
+  .ui-message-notice-title {
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-message-notice-title {
+    font-size: var(--fr-text-meta);
+    line-height: var(--fr-text-meta--line-height);
+    letter-spacing: var(--fr-text-meta--letter-spacing);
+    font-weight: var(--fr-text-meta--font-weight);
+    font-weight: var(--fr-font-weight-semibold);
+    color: var(--fr-color-text);
+  }
+  .ui-message-notice-title:where(.ui-message-notice-title--kind-important) {
+    color: var(--fr-color-bad);
+  }
+  .ui-message-notice-sign {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-message-notice-sign {
+    color: var(--fr-color-warn);
+  }
+  .ui-message-notice-sign:where(.ui-message-notice-sign--kind-important) {
+    color: var(--fr-color-bad);
+  }
+}

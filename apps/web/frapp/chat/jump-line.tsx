@@ -1,14 +1,13 @@
 "use client";
 
 import type { JumpNotice } from "@repo/hooks/message-jump";
+import { MessageNotice } from "@repo/ui/web/message-notice";
 import { CONTROL_WORDS } from "@repo/validation";
-import { IconButton } from "@repo/ui/web/icon-button";
+import { OverMessages } from "./over-messages";
 
 /**
- * What a jump that hasn't landed says, floating over the top of the
- * messages so nothing moves: that it is looking, or why it couldn't
- * get there. The live region is always there and only its words change,
- * because a region added with its words already in it isn't announced.
+ * What a jump that hasn't landed says: that it is looking, or why it couldn't
+ * get there, with a way to stop.
  */
 export function JumpLine({
   notice,
@@ -18,29 +17,13 @@ export function JumpLine({
   onDismiss: () => void;
 }) {
   return (
-    <div className="fr:relative fr:z-sticky">
-      <div
-        role="status"
-        aria-live="polite"
-        data-slot="jump-line"
-        // Only the notice itself takes the pointer: the row under the rest
-        // of this strip stays pressable.
-        className="fr:pointer-events-none fr:absolute fr:inset-x-0 fr:top-2 fr:flex fr:justify-center fr:px-pane-pad"
-      >
-        {notice ? (
-          <div className="fr:pointer-events-auto fr:flex fr:max-w-full fr:items-center fr:gap-2 fr:rounded-group fr:border fr:border-line fr:bg-float fr:py-1 fr:pr-1 fr:pl-3.5 fr:shadow-bar">
-            <p className="fr:m-0 fr:min-w-0 fr:text-meta fr:text-text-muted">
-              {notice.line}
-            </p>
-            <IconButton
-              symbol="close"
-              size="small"
-              label={CONTROL_WORDS.dismiss}
-              onClick={onDismiss}
-            />
-          </div>
-        ) : null}
-      </div>
-    </div>
+    <OverMessages role="status">
+      {notice ? (
+        <MessageNotice
+          says={notice.line}
+          dismiss={{ label: CONTROL_WORDS.dismiss, onPress: onDismiss }}
+        />
+      ) : null}
+    </OverMessages>
   );
 }

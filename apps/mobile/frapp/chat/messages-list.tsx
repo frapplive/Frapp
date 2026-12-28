@@ -47,6 +47,7 @@ import { Header } from "../ui/header";
 import { type MenuEntry, useThingMenu } from "@repo/ui/phone/menu";
 import { Group } from "@repo/ui/phone/group";
 import { Screen } from "../ui/screen";
+import { ReadMark } from "@repo/ui/phone/read-mark";
 import { SectionHeader } from "@repo/ui/phone/section-header";
 import { EmptyLine } from "@repo/ui/phone/empty-line";
 import { ErrorCard } from "@repo/ui/phone/error-card";
@@ -56,7 +57,6 @@ import { channelPath, channelPinnedPath, SHELL_PATHS } from "../shell/places";
 import { useShellNav } from "../shell/use-shell-nav";
 import { useChannelRowMenus } from "./channel-row-menu";
 import { useConversationActions } from "./conversation-menu";
-import { ReadCheck } from "./read-check";
 import { ThreadRows } from "./thread-rows";
 import { UnreadDot } from "@repo/ui/phone/unread";
 import { ViewWord } from "@repo/ui/phone/view-word";
@@ -206,7 +206,7 @@ export function useListedConversations() {
  * first, then newest first (`orderConversations`, one rule for both apps),
  * each with its face, its name (`conversationTitle`), its last line
  * (`channelPreviewLine`) and, on your own last message, whether it was read
- * (`ReadCheck`). Something new in one is a dot. The bar's search narrows the
+ * (`ReadMark`). Something new in one is a dot. The bar's search narrows the
  * list by name, and Unread to what has something new.
  *
  * Conversations the member hid wait folded at the end, under Hidden
@@ -473,7 +473,7 @@ function ConversationRow({
           </Text>
           {line === null ? null : (
             <View style={styles.lineRow}>
-              {status ? <ReadCheck status={status} /> : null}
+              {status ? <ReadMark status={status} /> : null}
               <Text
                 numberOfLines={1}
                 style={[styles.line, unread ? styles.lineUnread : null]}

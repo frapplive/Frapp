@@ -16,6 +16,4 @@ export const rowStyles = StyleSheet.create({
   lead: { width: size.face },
   /** A time, Edited or Pinned: small and quiet. */
   small: { ...text("small"), color: CONVERSATION_QUIET_INK },
-  /** A chip or a thread's summary under a finger. */
-  down: { backgroundColor: color.fillActive },
 });

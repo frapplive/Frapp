@@ -207,7 +207,7 @@ describe("the hint under the viewer's own message (#7870)", () => {
   it("draws on the viewer's own row in the channel's timeline", () => {
     seedChatHintForTest("m1", hint);
     draw(message({ sender_id: VIEWER }), {}, { hints: true });
-    expect(screen.getByTestId("chat-hint")).toHaveTextContent(
+    expect(document.querySelector(".ui-message-line-row")).toHaveTextContent(
       "Cabinet Meeting is on the calendar",
     );
   });
@@ -215,10 +215,10 @@ describe("the hint under the viewer's own message (#7870)", () => {
   it("draws on no one else's row, and not where hints are off", () => {
     seedChatHintForTest("m1", hint);
     draw(message({ sender_id: "member-2" }), {}, { hints: true });
-    expect(screen.queryByTestId("chat-hint")).toBeNull();
+    expect(document.querySelector(".ui-message-line-row")).toBeNull();
     cleanup();
     draw(message({ sender_id: VIEWER }));
-    expect(screen.queryByTestId("chat-hint")).toBeNull();
+    expect(document.querySelector(".ui-message-line-row")).toBeNull();
   });
 });
 
@@ -513,6 +513,31 @@ describe("what every layout keeps", () => {
     draw(message({ attachment_count: 1 }));
     expect(files.confirmed).toBe(true);
   });
+
+  it.each([VIEWER, "member-2"])(
+    "sits its lines on the speaker's side: %s",
+    (by) => {
+      const thread = {
+        reply_count: 2,
+        last_reply_at: null,
+        recent_sender_ids: [],
+      };
+      const openThread = vi.fn();
+      const own = by === VIEWER;
+      draw(message({ sender_id: by, thread, _status: "failed" }), {
+        density: "bubbles",
+        openThread,
+      });
+      const line = document.querySelector(".ui-message-line-row")!;
+      const summary = document.querySelector(".ui-thread-summary-frame")!;
+      expect(line.classList.contains("ui-message-line-row--side-own")).toBe(
+        own,
+      );
+      expect(
+        summary.classList.contains("ui-thread-summary-frame--side-own"),
+      ).toBe(own);
+    },
+  );
 
   it("draws whether a direct message was read", () => {
     draw(message({ sender_id: VIEWER }), {}, { receipt: "read" });

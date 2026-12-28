@@ -6,7 +6,7 @@ import {
 } from "@repo/chat-core/block-copy";
 import { CONTROL_WORDS, type BlockListStatus } from "@repo/validation";
 import { Button } from "@repo/ui/web/button";
-import { Symbol } from "@repo/ui/web/symbol";
+import { MessageNotice } from "@repo/ui/web/message-notice";
 
 /**
  * What the conversation says while it can't confirm the member's block list
@@ -35,34 +35,32 @@ export function BlockListLine({
 }) {
   const notice = blockListNotice(status, heldCount);
   return (
-    <div aria-live="polite" className="fr:shrink-0">
+    <div
+      aria-live="polite"
+      className="fr:flex fr:shrink-0 fr:justify-center fr:px-pane-pad"
+    >
       {notice ? (
-        <div
-          data-slot="block-list-line"
-          className="fr:flex fr:items-center fr:gap-2.5 fr:border-b fr:border-line fr:px-pane-pad fr:py-1.5 fr:text-meta"
-        >
-          <Symbol name="problem" size="small" className="fr:text-warn" />
-          <p className="fr:m-0 fr:min-w-0 fr:flex-1">
-            <span className="fr:font-semibold fr:text-text">
-              {notice.title}.{" "}
-            </span>
-            <span className="fr:text-text-muted">{notice.body}</span>
-          </p>
-          {notice.canRetry ? (
-            isPaused ? (
-              <span className="fr:shrink-0 fr:text-text-muted">
-                {BLOCK_LIST_WAITING_FOR_NETWORK}
-              </span>
-            ) : (
-              <Button
-                label={CONTROL_WORDS.retry}
-                size="small"
-                variant="quiet"
-                onClick={onRetry}
-                pending={isRetrying}
-              />
-            )
-          ) : null}
+        <div className="fr:flex fr:min-w-0 fr:pt-2">
+          <MessageNotice
+            kind="warning"
+            title={`${notice.title}.`}
+            says={
+              notice.canRetry && isPaused
+                ? `${notice.body} ${BLOCK_LIST_WAITING_FOR_NETWORK}`
+                : notice.body
+            }
+            end={
+              notice.canRetry && !isPaused ? (
+                <Button
+                  label={CONTROL_WORDS.retry}
+                  size="small"
+                  variant="quiet"
+                  onClick={onRetry}
+                  pending={isRetrying}
+                />
+              ) : null
+            }
+          />
         </div>
       ) : null}
     </div>

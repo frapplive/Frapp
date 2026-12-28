@@ -1,4 +1,4 @@
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 import type { PhotoBurst } from "@repo/chat-core/photo-burst";
 import type { MessageAttachment } from "@repo/hooks";
 import {
@@ -17,116 +17,39 @@ import { chatPhotoCacheKey } from "@/lib/chat/photo-cache";
 import { PhotoImage } from "@/lib/photo-image";
 import { color, radius, space, text } from "@repo/theme/phone";
 import { useFailureToast } from "@repo/ui/phone/failure-toast";
-import { CONVERSATION_QUIET_INK } from "../ui/on-wash";
 import { Button } from "@repo/ui/phone/button";
-import { IconButton } from "@repo/ui/phone/icon-button";
+import { MessageLine } from "@repo/ui/phone/message-line";
 import { Dialog } from "@repo/ui/phone/dialog";
 import { Field, TextField } from "@repo/ui/phone/field";
 import { AudienceLine } from "../photos/audience-line";
-import type { RowAction } from "./row-actions";
-
-/**
- * The album offer under a burst of your own photos (#6462, #6892;
- * `spec/behavior/photos.md` § The offer after a burst), web's
- * `apps/web/frapp/chat/album-offer.tsx` on the phone, with the same words in
- * the same order. No board draws it: one quiet line under the message, drawn
- * as the phone's hint under your own message is (`chat-hint-line.tsx`),
- * bold word actions and a close, so the two offers a message can carry look
- * alike and a long action wraps rather than being cut short at a large text
- * size. It is never automatic and never comes back once dismissed. Google
- * Photos offers an album the same way after a share, and GroupMe keeps a
- * chat's photos as albums.
- *
- * Which burst is offered, its actions and the dialog's requests are shared
- * with web (`useAlbumOffer`, `useMakeAlbumForm` in `@repo/hooks`).
- */
 
 export type { AlbumOfferKit };
 
 /**
- * The offer's actions, for a screen reader on the row: the row is one
- * element, so the words drawn inside it are reached as its actions.
+ * The album offer under a burst of your own photos (#6462, #6892;
+ * `spec/behavior/photos.md` § The offer after a burst), as web's. It is never
+ * automatic and never comes back once dismissed.
  */
-export const ALBUM_OFFER_ACTIONS = {
-  make: { name: "album-offer-make", label: ALBUM_OFFER_WORDS.make },
-  keep: { name: "album-offer-keep", label: ALBUM_OFFER_WORDS.keep },
-  dismiss: {
-    name: "album-offer-dismiss",
-    label: `${ALBUM_OFFER_WORDS.dismiss}: ${ALBUM_OFFER_WORDS.make}`,
-  },
-} as const;
-
-/**
- * The offer's actions a row lists, in the line's order. Keep leaves the
- * list while the channel's album is being turned on, as the drawn word
- * greys: offered again, it would do nothing and say nothing.
- */
-export function albumOfferActions(offer: AlbumOfferKit): RowAction[] {
-  const { make, keep, dismiss } = ALBUM_OFFER_ACTIONS;
-  return [
-    { ...make, run: offer.onMake },
-    ...(offer.onKeep && !offer.keeping ? [{ ...keep, run: offer.onKeep }] : []),
-    { ...dismiss, run: offer.onDismiss },
-  ];
-}
-
 export function AlbumOfferLine({
   offer,
-  end = false,
+  own,
 }: {
   offer: AlbumOfferKit;
-  /** Under a bubble of the viewer's own, at the right edge. */
-  end?: boolean;
+  /** Under the viewer's own bubble. */
+  own: boolean;
 }) {
+  const make = { label: ALBUM_OFFER_WORDS.make, onPress: offer.onMake };
+  const keep = offer.onKeep && {
+    label: ALBUM_OFFER_WORDS.keep,
+    pending: offer.keeping,
+    onPress: offer.onKeep,
+  };
   return (
-    <View testID="album-offer" style={[styles.line, end && styles.lineEnd]}>
-      <Action label={ALBUM_OFFER_WORDS.make} onPress={offer.onMake} />
-      {offer.onKeep ? (
-        <Action
-          label={ALBUM_OFFER_WORDS.keep}
-          pending={offer.keeping}
-          onPress={offer.onKeep}
-        />
-      ) : null}
-      <IconButton
-        size="small"
-        symbol="close"
-        label={ALBUM_OFFER_WORDS.dismiss}
-        onPress={offer.onDismiss}
-      />
-    </View>
-  );
-}
-
-/** A word action on the line: the text's own colour, bold, and it wraps. */
-function Action({
-  label,
-  onPress,
-  pending = false,
-}: {
-  label: string;
-  onPress: () => void;
-  /** Its request is under way: greyed, and a press does nothing. */
-  pending?: boolean;
-}) {
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      accessibilityState={{ disabled: pending, busy: pending }}
-      hitSlop={{
-        top: space[3],
-        bottom: space[3],
-        left: space[2],
-        right: space[2],
-      }}
-      style={styles.actionBox}
-      onPress={pending ? undefined : onPress}
-    >
-      <Text style={[styles.action, pending && styles.actionPending]}>
-        {label}
-      </Text>
-    </Pressable>
+    <MessageLine
+      actions={keep ? [make, keep] : [make]}
+      dismiss={{ label: ALBUM_OFFER_WORDS.dismiss, onPress: offer.onDismiss }}
+      own={own}
+    />
   );
 }
 
@@ -297,17 +220,6 @@ function Tile({ photo }: { photo: MessageAttachment }) {
 }
 
 const styles = StyleSheet.create({
-  line: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    alignItems: "center",
-    columnGap: space[3],
-    marginTop: space[1],
-  },
-  lineEnd: { justifyContent: "flex-end" },
-  actionBox: { flexShrink: 1 },
-  action: { ...text("meta", "semibold"), color: color.text },
-  actionPending: { color: CONVERSATION_QUIET_INK },
   body: { gap: space[3] },
   tiles: { flexDirection: "row", gap: space[1.5] },
   tile: {

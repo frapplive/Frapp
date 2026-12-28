@@ -1,0 +1,62 @@
+/* GENERATED from day-line.look.ts. Don't edit: npm run looks:write -w packages/ui */
+@layer components {
+  .ui-day-line-row {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-day-line-row {
+    flex-direction: row;
+    align-items: center;
+    gap: var(--fr-spacing-3_5);
+    margin-top: var(--fr-spacing-2_5);
+    padding-bottom: var(--fr-spacing-1_5);
+  }
+  .ui-day-line-rule {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-day-line-rule {
+    flex: 1 1 0%;
+    border-top-width: 1px;
+    border-color: var(--fr-color-line);
+  }
+  .ui-day-line-rule:where(.ui-day-line-rule--says-new) {
+    border-color: var(--fr-color-line-strong);
+  }
+  .ui-day-line-words {
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-day-line-words {
+    font-size: var(--fr-text-small);
+    line-height: var(--fr-text-small--line-height);
+    letter-spacing: var(--fr-text-small--letter-spacing);
+    font-weight: var(--fr-text-small--font-weight);
+    font-weight: var(--fr-font-weight-semibold);
+    color: var(--fr-color-text-muted);
+  }
+  .ui-day-line-words:where(.ui-day-line-words--says-new) {
+    color: var(--fr-color-text);
+  }
+  .ui-day-line-float {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-day-line-float {
+    padding-block: var(--fr-spacing-1);
+    padding-left: var(--fr-spacing-3);
+    padding-right: var(--fr-spacing-3);
+    border-radius: var(--fr-radius-group);
+    border-width: 1px;
+    border-color: var(--fr-color-line);
+    background-color: var(--fr-color-float);
+    box-shadow: var(--fr-shadow-bar);
+  }
+}

@@ -532,6 +532,19 @@ A poll's options each lead with a `ChoiceMark` (#8070): round on a poll that tak
 A Find a time's times (#9181) each have three `AnswerMark`s ([`packages/ui/src/answer-mark`](../../../packages/ui/src/answer-mark)), Yes, If needed and No, under one set of headings: a small round button that fills in its answer's colour when it holds the viewer's. Its touch target is 44 though it is drawn at 32. The time beside them opens who gave which answer, so names never crowd the card.
 Web and the phone draw the frame and the lines inside it from that one look, worded from `@repo/chat-core/card-lines` and `CHAT_CARD_WORDS`. Where each card goes is in [`spec/behavior/chat/README.md`](../../behavior/chat/README.md).
 
+### Round a message
+
+The lines between messages and under them, and what floats over them, each one look on web and the phone ([#9145](https://github.com/frapplive/Frapp/issues/9145)):
+
+- [`MessageLine`](../../../packages/ui/src/message-line) is one quiet line under a message: what it says, the few words that do something about it, bold (red where one throws something away), and an X where it can be put away. A message that wasn't sent, a photo album offer, the agenda's offer and a hint are all this line. Under your own bubble it stands at that side.
+- [`ThreadSummary`](../../../packages/ui/src/thread-summary) is the replies a message started: up to three faces, how many, and when the last came.
+- [`TypingRow`](../../../packages/ui/src/typing-row) is who is typing, as a message on its way. It takes room only while someone is. Its dots hold still under reduced motion.
+- [`DayLine`](../../../packages/ui/src/day-line) is the day the messages under it were sent, `NewLine` where what the reader hasn't read starts, and `DayFloat` the day going by while the messages move.
+- [`NewPill`](../../../packages/ui/src/new-pill) points to that line while it is out of view, with Mark as read. [`UnreadPill`](../../../packages/ui/src/unread-pill) does the same for an unread channel in the list.
+- [`MessageNotice`](../../../packages/ui/src/message-notice) is one line about the whole conversation at the top of its messages: an important message still unseen, a jump that is looking, messages held back.
+- [`ReadMark`](../../../packages/ui/src/read-mark) is whether your last direct message was read: one check for sent, two in the chapter's color for read. `ReadLine` has its word too, under the message, and turns to Read while the conversation is open.
+- [`MovedInTile`](../../../packages/ui/src/moved-in) is someone who just joined, their face in a lit room.
+
 ### Frapp Intelligence
 
 A conversation with Frapp Intelligence, drawn from the same looks in web's panel, on the phone's page and in a channel ([#9151](https://github.com/frapplive/Frapp/issues/9151); Paul, 2026-12-26: "It should feel like an AI agent, Claude or Google or anything else"). It is dark all through, with no white card on it.
