@@ -357,6 +357,7 @@ describe('SupabaseChatCatchUpRepository — tenant scope', () => {
         'a-deleted',
         'a-card',
         'a-rush-reply',
+        'a-empty',
         'nowhere',
       ],
     });
@@ -726,6 +727,149 @@ describe('SupabaseChatCatchUpRepository — tenant scope', () => {
 
       // Must start at anchorAt (20:00), not other-early's 11-01 timestamp.
       expect(stretch.messages.map((m) => m.id)).toEqual([ROOT_A, 'a-reply']);
+    });
+  });
+
+  describe('files posted in chat (#9330)', () => {
+    /** An attachment with the two rows its read embeds. */
+    const attachment = (
+      posted: ReturnType<typeof message>,
+      filename: string,
+      over: Record<string, unknown> = {},
+    ) => ({
+      id: `${posted.id}-${filename}`,
+      message_id: posted.id,
+      channel_id: posted.channel_id,
+      filename,
+      content_type: 'application/octet-stream',
+      storage_path: `chat/${filename}`,
+      created_at: posted.created_at,
+      chat_channels: posted.chat_channels,
+      message: posted,
+      ...over,
+    });
+    const at = (day: string) => ({
+      created_at: `2026-11-${day}T12:00:00.000Z`,
+    });
+    const file1 = message('f-1', CHANNEL_A, CHAPTER_A, {
+      ...at('01'),
+      content: '',
+    });
+    const file2 = message('f-2', CHANNEL_A, CHAPTER_A, at('02'));
+    const files = () => [
+      attachment(file1, 'Parking roster.xlsx'),
+      attachment(file2, 'soccer_Roster.pdf'),
+      attachment(file2, 'Notes.docx'),
+      // Not files anyone names: a photo, a voice message, an import whose
+      // type was never recorded.
+      attachment(file2, 'roster.jpg', { content_type: 'image/jpeg' }),
+      attachment(file2, 'roster.m4a', { content_type: 'audio/mp4' }),
+      attachment(file2, 'roster.png', { content_type: null }),
+      attachment(file2, 'Old roster.pdf', { content_type: null }),
+      // Out of reach: the other chapter, a direct message, the audit log, a
+      // deleted message, a card.
+      attachment(
+        message('f-b', CHANNEL_B, CHAPTER_B, at('03')),
+        'Parking roster.xlsx',
+      ),
+      ...[
+        { chat_channels: { chapter_id: CHAPTER_A, type: 'DM' } },
+        { chat_channels: { chapter_id: CHAPTER_A, is_audit_log: true } },
+        { is_deleted: true },
+        { kind: 'event' },
+      ].map((over, index) =>
+        attachment(
+          message(`f-out-${index}`, CHANNEL_A, CHAPTER_A, {
+            ...at('04'),
+            ...over,
+            chat_channels: {
+              chapter_id: CHAPTER_A,
+              type: 'PUBLIC',
+              is_audit_log: false,
+              ...over.chat_channels,
+            },
+          }),
+          'Parking roster.xlsx',
+        ),
+      ),
+    ];
+    const withFiles = () =>
+      new SupabaseChatCatchUpRepository(
+        createTenantHarness({
+          tables: {
+            chat_channels: seed().chat_channels,
+            chat_messages: [
+              ...seed().chat_messages,
+              { ...file1, chat_message_attachments: [{ id: 'x' }] },
+            ],
+            chat_message_attachments: files(),
+          },
+          untenantedTables: ['chat_messages', 'chat_message_attachments'],
+          parentTenant: {
+            chat_messages: { column: 'channel_id', table: 'chat_channels' },
+            chat_message_attachments: {
+              column: 'channel_id',
+              table: 'chat_channels',
+            },
+          },
+        }).client,
+      );
+
+    it('findFileMessages finds the messages whose file has one of the words, newest message first', async () => {
+      const found = await withFiles().findFileMessages({
+        chapterId: CHAPTER_A,
+        channelIds: [CHANNEL_A, CHANNEL_B, DM_A],
+        words: ['parking', 'roster'],
+        limit: 60,
+      });
+      expect(found.map(({ id, files: names }) => [id, names])).toEqual([
+        ['f-2', ['soccer_Roster.pdf', 'Old roster.pdf']],
+        ['f-1', ['Parking roster.xlsx']],
+      ]);
+      expect(found[1]).toMatchObject({
+        channel_id: CHANNEL_A,
+        sender_id: USER_SHARED,
+        content: '',
+        kind: 'text',
+      });
+    });
+
+    it('findFileMessages lists the newest files when no word is asked for, and reads no channel it was not given', async () => {
+      const read = (channelIds: string[], limit = 60) =>
+        withFiles().findFileMessages({
+          chapterId: CHAPTER_A,
+          channelIds,
+          words: [],
+          limit,
+        });
+      expect((await read([CHANNEL_A])).map(({ id }) => id)).toEqual([
+        'f-2',
+        'f-1',
+      ]);
+      expect((await read([CHANNEL_A], 1)).map(({ id }) => id)).toEqual(['f-2']);
+      expect(await read([CHANNEL_B])).toEqual([]);
+      expect(await read([])).toEqual([]);
+    });
+
+    it("fileNames gives each message's files by name, photos left out, in this chapter only", async () => {
+      const names = (chapterId: string) =>
+        withFiles().fileNames({
+          chapterId,
+          messageIds: ['f-1', 'f-2', 'f-b', 'f-out-0', 'f-out-2', 'a-1'],
+        });
+      expect([...(await names(CHAPTER_A))].sort()).toEqual([
+        ['f-1', ['Parking roster.xlsx']],
+        ['f-2', ['soccer_Roster.pdf', 'Notes.docx', 'Old roster.pdf']],
+      ]);
+      expect([...(await names(CHAPTER_B)).keys()]).toEqual(['f-b']);
+    });
+
+    it('locateMessages opens a message that is only a file', async () => {
+      const found = await withFiles().locateMessages({
+        chapterId: CHAPTER_A,
+        messageIds: ['f-1', 'a-empty'],
+      });
+      expect([...found.keys()]).toEqual(['f-1']);
     });
   });
 });

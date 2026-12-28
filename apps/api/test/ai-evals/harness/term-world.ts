@@ -104,6 +104,7 @@ import {
   SYNTHETIC_TIERS,
   type SyntheticMember,
 } from '../synthetic-chapter/roster';
+import { chatFileReads } from './chat-files';
 import { createEvalCorpus } from './eval-corpus';
 import type {
   AgentInvocation,
@@ -915,6 +916,7 @@ export function createTermWorld(
         created_at: new Date(document.createdAt).toISOString(),
         thread_root_id: null,
         mentions: null,
+        files: document.chat!.files,
       })),
     ...chapter.directMessages.map((message, index) => ({
       id: termId(`dm-message:${index}`),
@@ -948,6 +950,7 @@ export function createTermWorld(
   const stretches: IChatCatchUpRepository = {
     // The term's chat holds no recruitment candidate's card.
     findRushRootIds: () => quietly(new Set<string>()),
+    ...chatFileReads(chapterId, messageRows),
     readThread: () => quietly(null),
     readChannelWindow: (input) =>
       quietly(
@@ -1361,22 +1364,8 @@ export function createTermWorld(
       minutes: null,
     }));
   const chapterDocuments = {
-    findByChapter: (
-      askedChapter: string,
-      _userId: string,
-      filter?: { search?: string },
-    ) =>
-      Promise.resolve(
-        askedChapter !== chapterId
-          ? []
-          : library.filter(
-              (document) =>
-                !filter?.search ||
-                document.title
-                  .toLowerCase()
-                  .includes(filter.search.toLowerCase()),
-            ),
-      ),
+    findByChapter: (askedChapter: string) =>
+      Promise.resolve(askedChapter === chapterId ? library : []),
   };
 
   // ------------------------------------------------------------ the tools

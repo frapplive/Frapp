@@ -2,10 +2,12 @@ import {
   askAnswerSegments,
   askEntityParts,
   askLinkName,
+  askSourceTarget,
   bareUrls,
   type AskAnswer,
   type AskEntity,
   type AskLink,
+  type AskSource,
 } from "@repo/validation";
 import { MESSAGE_RENDER_ELEMENTS, MESSAGE_TITLE_ELEMENTS } from "./markdown";
 import { layOutAnswerBlocks, type HastNode } from "./markdown-flow";
@@ -32,7 +34,8 @@ import { flattenMessageMarkdown } from "./reply-preview";
  *   token just after a closing `**` kept the bold from closing.
  * - **People and channels.** The names the server listed (`askEntityParts`)
  *   become a `span` the client draws as chat draws a mention, in the same
- *   pass, which never looks inside code or a link's label.
+ *   pass, which never looks inside code or a link's label. A channel opens at
+ *   the message cited from it beside its name (`remarkAskChannelMessages`).
  * - **Lists.** Chat's set has no lists: a message that starts with `- ` stays
  *   a line of text. An answer that lists things should read as a list. The
  *   new app's answer is laid out in blocks (`remarkAskBlocks`,
@@ -457,6 +460,68 @@ export function remarkAskAnswer({
       siblings.splice(siblings.indexOf(node), 1, ...parts);
     }
   };
+}
+
+/** The property naming the cited message a channel's word opens at. */
+export const ASK_WORD_SOURCE = "data-ask-source";
+
+/** The channel each source's message is in, null for any other source. */
+export function askMessageChannels(
+  sources: readonly AskSource[],
+): Array<string | null> {
+  return sources.map((source) => {
+    const target = askSourceTarget(source);
+    return target?.type === "message" ? target.channel_id : null;
+  });
+}
+
+/**
+ * Points a channel's word at the message its sentence cites, so a press on
+ * "#officers" lands on what was said there and not at the channel's newest
+ * message. The message is the first one cited from that channel after the
+ * word, in the same paragraph and before the channel is named again; its
+ * index in the answer's sources goes on `ASK_WORD_SOURCE`. A word with none
+ * opens its channel. Run right after `remarkAskAnswer`, while each marker is
+ * still in its sentence.
+ */
+export function remarkAskChannelMessages({
+  markers,
+  channels,
+}: {
+  markers: readonly AskMarker[];
+  /** From `askMessageChannels`. */
+  channels: readonly (string | null)[];
+}) {
+  const settle = (paragraph: MdastNode): void => {
+    // Each channel's latest word that has no message yet.
+    const waiting = new Map<string, Record<string, string>>();
+    const read = (node: MdastNode): void => {
+      const properties = node.data?.hProperties as
+        Record<string, string> | undefined;
+      if (node.type === "askEntity" && properties) {
+        if (properties["data-ask-entity"] === "channel")
+          waiting.set(properties["data-ask-id"]!, properties);
+        return;
+      }
+      if (node.type === "askMarker" && properties) {
+        const source = markers[Number(properties["data-ask-marker"])]?.source;
+        const channel = source === undefined ? null : channels[source];
+        const word = channel ? waiting.get(channel) : undefined;
+        if (word) {
+          word[ASK_WORD_SOURCE] = String(source);
+          waiting.delete(channel!);
+        }
+        return;
+      }
+      for (const child of node.children ?? []) read(child);
+    };
+    read(paragraph);
+  };
+  const visit = (node: MdastNode): void => {
+    if (node.type === "paragraph" || node.type === "heading") settle(node);
+    else for (const child of node.children ?? []) visit(child);
+  };
+  return visit;
 }
 
 /**

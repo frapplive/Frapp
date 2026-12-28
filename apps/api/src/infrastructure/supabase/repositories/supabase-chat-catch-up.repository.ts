@@ -1,5 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
+import { documentFileKind } from '@repo/validation';
 import type {
+  CatchUpFileMessageRow,
   CatchUpMessagePlace,
   CatchUpMessageRow,
   CatchUpStretch,
@@ -23,6 +25,25 @@ const COLUMNS =
   'id, sender_id, content, created_at, thread_root_id, mentions, kind, chat_channels!chat_messages_channel_id_fkey!inner(chapter_id, type, is_audit_log)';
 
 const WRITTEN_KINDS = WRITTEN_MESSAGE_KINDS;
+
+/** A file, the message it is on, and that message's channel, all required. */
+const FILE_COLUMNS =
+  'filename, content_type, storage_path, message:chat_messages!chat_message_attachments_message_id_fkey!inner(id, channel_id, sender_id, content, created_at, thread_root_id, mentions, kind, is_deleted), chat_channels!inner(chapter_id, type, is_audit_log)';
+
+interface FileRow {
+  filename: string;
+  content_type: string | null;
+  storage_path: string;
+  message: CatchUpMessageRow & { channel_id: string };
+}
+
+/** A photo, a video or a voice message: its name says nothing about it. */
+function isMedia(file: Omit<FileRow, 'message'>): boolean {
+  return (
+    /^(image|video|audio)\//i.test(file.content_type ?? '') ||
+    documentFileKind(file) === 'image'
+  );
+}
 
 interface Row extends CatchUpMessageRow {
   chat_channels?: unknown;
@@ -358,20 +379,29 @@ export class SupabaseChatCatchUpRepository implements IChatCatchUpRepository {
       const { data, error } = await this.supabase
         .from('chat_messages')
         .select(
-          'id, channel_id, created_at, thread_root_id, chat_channels!chat_messages_channel_id_fkey!inner(chapter_id, type, is_audit_log)',
+          'id, channel_id, created_at, thread_root_id, content, chat_message_attachments!chat_message_attachments_message_id_fkey(id), chat_channels!chat_messages_channel_id_fkey!inner(chapter_id, type, is_audit_log)',
         )
         .in('id', chunk)
         .eq('chat_channels.chapter_id', input.chapterId)
         .in('chat_channels.type', CHAPTER_CHANNEL_TYPES)
         .eq('chat_channels.is_audit_log', false)
         .eq('is_deleted', false)
-        .in('kind', WRITTEN_KINDS)
-        .neq('content', '');
+        .in('kind', WRITTEN_KINDS);
       if (error) throw new SupabaseQueryError(error);
       rows.push(
-        ...((data ?? []) as unknown as Array<
-          CatchUpMessagePlace & { id: string }
-        >),
+        ...(
+          (data ?? []) as unknown as Array<
+            CatchUpMessagePlace & {
+              id: string;
+              content: string;
+              chat_message_attachments?: readonly unknown[];
+            }
+          >
+        ).filter(
+          (row) =>
+            row.content !== '' ||
+            (row.chat_message_attachments?.length ?? 0) > 0,
+        ),
       );
     }
     const rush = await this.findRushRootIds([
@@ -395,6 +425,82 @@ export class SupabaseChatCatchUpRepository implements IChatCatchUpRepository {
           },
         ]),
     );
+  }
+
+  /** Files on written, undeleted messages, in a chapter channel only. */
+  private files(chapterId: string) {
+    return this.supabase
+      .from('chat_message_attachments')
+      .select(FILE_COLUMNS)
+      .eq('chat_channels.chapter_id', chapterId)
+      .in('chat_channels.type', CHAPTER_CHANNEL_TYPES)
+      .eq('chat_channels.is_audit_log', false)
+      .eq('message.is_deleted', false)
+      .in('message.kind', WRITTEN_KINDS);
+  }
+
+  async findFileMessages(input: {
+    chapterId: string;
+    channelIds: readonly string[];
+    words: readonly string[];
+    limit: number;
+  }): Promise<CatchUpFileMessageRow[]> {
+    if (input.channelIds.length === 0) return [];
+    let query = this.files(input.chapterId).in('channel_id', [
+      ...input.channelIds,
+    ]);
+    // Photos outnumber files, and would fill the limit. A file imported with
+    // no type stays, and `isMedia` reads its name.
+    for (const media of ['image', 'video', 'audio']) {
+      query = query.or(
+        `content_type.is.null,content_type.not.ilike.${media}/%`,
+      );
+    }
+    if (input.words.length > 0) {
+      query = query.or(
+        input.words.map((word) => `filename.ilike.%${word}%`).join(','),
+      );
+    }
+    const { data, error } = await query
+      // By when it was posted: an imported file's own row is as new as the
+      // import.
+      .order('message(created_at)', { ascending: false })
+      .limit(input.limit);
+    if (error) throw new SupabaseQueryError(error);
+    const byMessage = new Map<string, CatchUpFileMessageRow>();
+    for (const row of (data ?? []) as unknown as FileRow[]) {
+      if (isMedia(row)) continue;
+      const { message } = row;
+      const found = byMessage.get(message.id);
+      if (found) found.files.push(row.filename);
+      else {
+        byMessage.set(message.id, {
+          ...toMessage(message),
+          channel_id: message.channel_id,
+          files: [row.filename],
+        });
+      }
+    }
+    return [...byMessage.values()];
+  }
+
+  async fileNames(input: {
+    chapterId: string;
+    messageIds: readonly string[];
+  }): Promise<Map<string, string[]>> {
+    const names = new Map<string, string[]>();
+    for (const chunk of chunkIds([...new Set(input.messageIds)])) {
+      const { data, error } = await this.files(input.chapterId)
+        .in('message_id', chunk)
+        .order('created_at', { ascending: true });
+      if (error) throw new SupabaseQueryError(error);
+      for (const row of (data ?? []) as unknown as FileRow[]) {
+        if (isMedia(row)) continue;
+        const { id } = row.message;
+        names.set(id, [...(names.get(id) ?? []), row.filename]);
+      }
+    }
+    return names;
   }
 
   async readThread(input: {

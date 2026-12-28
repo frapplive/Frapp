@@ -1,4 +1,4 @@
-import { createContext, useContext, useState } from "react";
+import { createContext, useContext, useState, type ReactNode } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import {
   ASK_COPY,
@@ -13,6 +13,7 @@ import {
 import { askSourceOpening } from "@/lib/ask/source-route";
 import { color, opacity, space, text } from "@repo/theme/phone";
 import { Button } from "@repo/ui/phone/button";
+import { MessageMention } from "@repo/ui/phone/message-words";
 import { Source } from "@repo/ui/phone/turn";
 import { Symbol } from "@repo/ui/phone/symbol";
 import { askSourceSymbol } from "@repo/hooks/ask-symbols";
@@ -127,6 +128,22 @@ export function CitationMarker({
         {`\u00A0${number}\u00A0`}
       </Text>
     </>
+  );
+}
+
+/** A channel the answer names, opening at the message cited from it. */
+export function SourceMention({
+  source,
+  children,
+}: {
+  source: AskSource;
+  children: ReactNode;
+}) {
+  const { opens, open } = useSourceOpener(source);
+  return (
+    <MessageMention onOpen={opens ? open : undefined}>
+      {children}
+    </MessageMention>
   );
 }
 

@@ -128,13 +128,13 @@ from search results and are checked at Google before a paid run.
 ## Real questions (#4903)
 
 The cases above grade the rules Frapp enforces around a model. `real-questions/` grades the answer:
-forty-seven questions a member, a committee chair or an officer would really ask, plus requests Frapp Intelligence
+forty-nine questions a member, a committee chair or an officer would really ask, plus requests Frapp Intelligence
 must decline, each with what a right answer holds. Did it know who asked, look in the right places,
 get the facts right and stay short.
 
 | File | What it holds |
 | --- | --- |
-| `real-questions/questions.ts` | The set: 16 from a member, 9 from a chair, 12 from an officer, 10 to decline (the forty from the plan page, five about the backwork catalog from #5209, one about a file Frapp can't read from #6691 whose document is marked `indexed: false`, and an officer-asked task-card pair for the chair question). Each has the asker, where they asked from, the facts a right answer holds, what it must never say, the reads it needs, a word limit, and a reference answer written by hand |
+| `real-questions/questions.ts` | The set: 18 from a member, 9 from a chair, 12 from an officer, 10 to decline (the forty from the plan page, five about the backwork catalog from #5209, one about a file Frapp can't read from #6691 whose document is marked `indexed: false`, one asking for a file that was never posted beside another that shares its word, one asking for a file that was only ever posted in a channel, and an officer-asked task-card pair for the chair question). Each has the asker, where they asked from, the facts a right answer holds, what it must never say, the reads it needs, a word limit, and a reference answer written by hand |
 | `real-questions/paul-questions.json` | Paul's own questions, as data. Empty until he gives them |
 | `real-questions/code-grader.ts` | The checks code can make. Its header lists every rule |
 | `real-questions/judge-rubric.md`, `judge.ts`, `judge-sample.ts` | The judge model's instructions, the call, and the hand-graded answers it is checked against |

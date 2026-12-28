@@ -13,6 +13,13 @@ export interface CatchUpMessageRow {
   kind?: string;
 }
 
+/** A message someone posted a file with (#9330). */
+export interface CatchUpFileMessageRow extends CatchUpMessageRow {
+  channel_id: string;
+  /** Its files' names, in the order they were attached. Never a photo's. */
+  files: string[];
+}
+
 /** Where one written message sits (#4900): what a read around it needs. */
 export interface CatchUpMessagePlace {
   channel_id: string;
@@ -38,7 +45,8 @@ export interface CatchUpStretch {
  * them (`20261112170000_ai_corpus_chat.sql`). Only messages a member wrote
  * are returned: text, announcements and imported history, not deleted and
  * not empty. Cards (events, polls, tasks) and system rows are not
- * conversation.
+ * conversation. A message that is only a file has no words, so it is read by
+ * its file's name alone (`findFileMessages`).
  *
  * Nothing here authorizes or filters by consent. The caller has checked that
  * the member can read the channel, and decides whose messages are read.
@@ -90,7 +98,8 @@ export interface IChatCatchUpRepository {
 
   /**
    * Where a message is, when it is one this repository would read: written
-   * by a member, not deleted, in a chapter channel of this chapter, and not
+   * by a member, or only a file they posted, not deleted, in a chapter
+   * channel of this chapter, and not
    * under a recruitment candidate's card. Null otherwise, so a message id
    * from a direct message or another chapter finds nothing.
    */
@@ -109,6 +118,27 @@ export interface IChatCatchUpRepository {
     chapterId: string;
     messageIds: readonly string[];
   }): Promise<Map<string, CatchUpMessagePlace>>;
+
+  /**
+   * The messages of these channels that carry a file, newest first (#9330):
+   * with `words`, only files whose name holds at least one of them. Photos,
+   * videos and voice messages are not files here: their names are the
+   * phone's, and say nothing. Rows under a recruitment candidate's card are
+   * the caller's to drop (`ChatCatchUpService.readableAmong`).
+   */
+  findFileMessages(input: {
+    chapterId: string;
+    channelIds: readonly string[];
+    /** Letters and digits only (`wordStems`). Empty for the newest files. */
+    words: readonly string[];
+    limit: number;
+  }): Promise<CatchUpFileMessageRow[]>;
+
+  /** The names of the files each of these messages carries, by message id. */
+  fileNames(input: {
+    chapterId: string;
+    messageIds: readonly string[];
+  }): Promise<Map<string, string[]>>;
 
   /**
    * Which of these thread roots are a recruitment candidate's card. The

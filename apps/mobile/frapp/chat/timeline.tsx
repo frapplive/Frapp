@@ -154,6 +154,7 @@ export function Timeline({
   loadOlder,
   follow,
   landing = null,
+  keepLanding,
   jumping = false,
   endJump,
   resume = false,
@@ -206,6 +207,8 @@ export function Timeline({
    * for each `key`, and lit while it is here.
    */
   landing?: JumpLanding | null;
+  /** The list is still on its way to that message, or just got there. */
+  keepLanding?: () => void;
   /**
    * A jump is under way or has just landed: it owns where the list opens, so
    * the "New" line isn't scrolled to over it.
@@ -397,6 +400,7 @@ export function Timeline({
     useMemo(() => items.map((item) => item.row), [items]),
     channelId,
     offsetOfRow,
+    keepLanding,
   );
   const jumpToMessage = useCallback(
     (messageId: string, placement?: JumpPlacement) => {

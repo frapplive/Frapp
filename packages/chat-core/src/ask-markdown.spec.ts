@@ -9,7 +9,9 @@ import {
   ASK_LIST_LEAD,
   askMarkersOf,
   remarkAskBlocks,
+  remarkAskChannelMessages,
   remarkAskMarkersAtEnd,
+  askMessageChannels,
   rehypeAskBlocks,
 } from "./ask-markdown";
 
@@ -322,6 +324,100 @@ const markersIn = (node: Node) =>
   (node.children ?? [])
     .filter((child) => child.type === "askMarker")
     .map((child) => child.data!.hProperties!);
+
+describe("remarkAskChannelMessages", () => {
+  const entities = ["officers", "exec"].map((name) => ({
+    type: "channel" as const,
+    id: name,
+    name,
+  }));
+  /** What each channel's word opens at: a source's index, or its channel. */
+  const opensAt = (
+    lines: string[],
+    /** The words each marker follows, and the source it cites. */
+    cited: Array<[string, number]>,
+    channels: Array<string | null>,
+  ) => {
+    const source = lines.join("\n\n");
+    const markers = cited.map(([words, from], index) => ({
+      at: source.indexOf(words) + words.length,
+      source: from,
+      index,
+    }));
+    const root: Node = {
+      type: "root",
+      children: lines.map((line) => ({
+        type: "paragraph",
+        children: [at(line, source.indexOf(line))],
+      })),
+    };
+    remarkAskAnswer({ entities, links: [], markers, source })(root as never);
+    remarkAskChannelMessages({ markers, channels })(root as never);
+    return root
+      .children!.flatMap((line) => line.children!)
+      .filter((node) => node.type === "askEntity")
+      .map((node) => node.data!.hProperties!["data-ask-source"] ?? "channel");
+  };
+
+  it("opens a channel at the message its sentence cites, past a file cited first", () => {
+    expect(
+      opensAt(
+        ["It was posted. You said so in #officers that day."],
+        [
+          ["posted.", 0],
+          ["day.", 0],
+          ["day.", 1],
+        ],
+        [null, "officers"],
+      ),
+    ).toEqual(["1"]);
+  });
+
+  it("gives each mention its own message, and never another channel's", () => {
+    expect(
+      opensAt(
+        [
+          "Asked in #officers first. Then in #exec too. Answered in #officers later.",
+        ],
+        [
+          ["first.", 0],
+          ["too.", 0],
+          ["later.", 1],
+        ],
+        ["officers", "officers"],
+      ),
+    ).toEqual(["0", "channel", "1"]);
+  });
+
+  it("opens the channel when its message is cited in another paragraph", () => {
+    expect(
+      opensAt(
+        ["See #officers for more.", "The vote passed."],
+        [["passed.", 0]],
+        ["officers"],
+      ),
+    ).toEqual(["channel"]);
+  });
+
+  it("knows a message's channel, and that a file has none", () => {
+    const from = (target: Record<string, unknown> | null) =>
+      ({
+        id: "s",
+        kind: "k",
+        title: "t",
+        detail: null,
+        date: null,
+        target,
+      }) as Parameters<typeof askMessageChannels>[0][number];
+    expect(
+      askMessageChannels([
+        from({ type: "message", channel_id: "c1", message_id: "m1" }),
+        from({ type: "document", document_id: "d1" }),
+        from(null),
+      ]),
+    ).toEqual(["c1", null, null]);
+  });
+});
 
 describe("remarkAskBlocks", () => {
   it("keeps a list a list: each item one tight paragraph, led by its bullet or number", () => {

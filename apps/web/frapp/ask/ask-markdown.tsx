@@ -6,22 +6,31 @@ import remarkBreaks from "remark-breaks";
 import {
   ASK_BLOCK_ELEMENTS,
   ASK_LIST_LEAD,
+  ASK_WORD_SOURCE,
   askLinkSource,
   askMarkers,
   askMarkersOf,
+  askMessageChannels,
   askPreviewMarkdown,
   rehypeAskBlocks,
   remarkAskAnswer,
   remarkAskBlocks,
+  remarkAskChannelMessages,
   remarkAskMarkersAtEnd,
   type AskMarker,
 } from "@repo/chat-core/ask-markdown";
 import { remarkDepthCap, skipsMarkdownParse } from "@repo/chat-core/markdown";
-import type { AskCitation, AskEntity, AskLink } from "@repo/validation";
+import type {
+  AskCitation,
+  AskEntity,
+  AskLink,
+  AskSource,
+} from "@repo/validation";
 import { WORD_ELEMENTS } from "../chat/message-body";
 import { chatAddress } from "../shell/open-channel";
 import { MessageMention } from "@repo/ui/web/message-words";
 import { AskLinkPill } from "./ask-link";
+import { SourceMention } from "./ask-sources";
 
 /**
  * An answer's words as markdown in the new app: bold, italic and code as chat
@@ -42,6 +51,7 @@ interface AskMarkdownContextValue {
   marker: AskMarkerDraw;
   canOpenChannel: (channelId: string) => boolean;
   links: readonly AskLink[];
+  sources: readonly AskSource[];
 }
 
 const AskMarkdownContext = createContext<AskMarkdownContextValue | null>(null);
@@ -107,6 +117,9 @@ function Entity({ children, ...props }: { children?: ReactNode } & object) {
   const id = propertyOf(props, "data-ask-id");
   if (type === "member") return <MessageMention>{children}</MessageMention>;
   if (type === "channel" && id && context?.canOpenChannel(id)) {
+    const said =
+      context.sources[Number(propertyOf(props, ASK_WORD_SOURCE) ?? -1)];
+    if (said) return <SourceMention source={said}>{children}</SourceMention>;
     return <MessageMention href={chatAddress(id)}>{children}</MessageMention>;
   }
   return <>{children}</>;
@@ -137,11 +150,14 @@ function Words({
   entities,
   links,
   markers,
+  channels,
 }: {
   text: string;
   entities: readonly AskEntity[];
   links: readonly AskLink[];
   markers: readonly AskMarker[];
+  /** The channel each source's message is in (`askMessageChannels`). */
+  channels: readonly (string | null)[];
 }) {
   const source = askLinkSource(text, links);
   const flatten = skipsMarkdownParse(source);
@@ -150,6 +166,7 @@ function Words({
       remarkPlugins={[
         [remarkDepthCap, { content: source, flatten }],
         [remarkAskAnswer, { entities, links, markers, source }],
+        [remarkAskChannelMessages, { markers, channels }],
         remarkAskBlocks,
         [remarkAskMarkersAtEnd, { markers }],
         remarkBreaks,
@@ -166,6 +183,7 @@ function Words({
 
 const NO_CHANNELS = () => false;
 const NO_LINKS: readonly AskLink[] = [];
+const NO_SOURCES: readonly AskSource[] = [];
 
 /** A finished answer's words, each cited line or item ending in its markers. */
 export function AskMarkdown({
@@ -173,6 +191,7 @@ export function AskMarkdown({
   citations,
   entities,
   links = NO_LINKS,
+  sources = NO_SOURCES,
   marker,
   canOpenChannel = NO_CHANNELS,
 }: {
@@ -181,6 +200,8 @@ export function AskMarkdown({
   entities: readonly AskEntity[];
   /** `answer.links`, under the names they read by (`useAskLinks`). */
   links?: readonly AskLink[];
+  /** `answer.sources`: a channel named beside a message cited from it opens there. */
+  sources?: readonly AskSource[];
   marker: AskMarkerDraw;
   canOpenChannel?: (channelId: string) => boolean;
 }) {
@@ -188,6 +209,7 @@ export function AskMarkdown({
   const citationsKey = JSON.stringify(citations);
   const entitiesKey = JSON.stringify(entities);
   const linksKey = JSON.stringify(links);
+  const channelsKey = JSON.stringify(askMessageChannels(sources));
   const markers = useMemo(
     () =>
       askMarkers({
@@ -204,13 +226,14 @@ export function AskMarkdown({
         entities={JSON.parse(entitiesKey) as AskEntity[]}
         links={listed}
         markers={markers}
+        channels={JSON.parse(channelsKey) as Array<string | null>}
       />
     ),
-    [text, entitiesKey, listed, markers],
+    [text, entitiesKey, listed, markers, channelsKey],
   );
   const context = useMemo(
-    () => ({ markers, marker, canOpenChannel, links: listed }),
-    [markers, marker, canOpenChannel, listed],
+    () => ({ markers, marker, canOpenChannel, links: listed, sources }),
+    [markers, marker, canOpenChannel, listed, sources],
   );
   return (
     <AskMarkdownContext value={context}>
@@ -228,6 +251,7 @@ export function AskPreviewMarkdown({ text }: { text: string }) {
         entities={[]}
         links={NO_LINKS}
         markers={[]}
+        channels={[]}
       />
     </div>
   );

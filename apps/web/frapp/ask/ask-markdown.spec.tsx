@@ -1,7 +1,9 @@
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import type { AskMarker } from "@repo/chat-core/ask-markdown";
+import type { AskSource } from "@repo/validation";
 import { AskMarkdown } from "./ask-markdown";
+import { SourceOpened } from "./ask-sources";
 
 const marker = (placed: AskMarker) => (
   <span data-testid="marker">{placed.source + 1}</span>
@@ -23,14 +25,14 @@ describe("AskMarkdown", () => {
   });
 
   it("marks a member it names, and links a channel only when the reader can open it", () => {
-    const text = "Ask @Tess in #cabinet or #exec.";
+    const text = "Ask @Tess in #officers or #exec.";
     const { rerender } = render(
       <AskMarkdown
         text={text}
         citations={[]}
         entities={[
           { type: "member", id: "u1", name: "Tess" },
-          { type: "channel", id: "c1", name: "cabinet" },
+          { type: "channel", id: "c1", name: "officers" },
           { type: "channel", id: "c2", name: "exec" },
         ]}
         marker={marker}
@@ -38,7 +40,7 @@ describe("AskMarkdown", () => {
       />,
     );
     expect(screen.getByText("@Tess")).toHaveClass("ui-message-words-mention");
-    expect(screen.getByRole("link", { name: "#cabinet" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "#officers" })).toHaveAttribute(
       "href",
       "/chat?channel=c1",
     );
@@ -47,6 +49,41 @@ describe("AskMarkdown", () => {
       <AskMarkdown text={text} citations={[]} entities={[]} marker={marker} />,
     );
     expect(screen.queryByRole("link")).toBeNull();
+  });
+
+  it("opens a channel at the message cited from it, and counts the press", () => {
+    const text = "You asked in #officers. Nobody has answered in #officers.";
+    const said = {
+      id: "s1",
+      kind: "chat",
+      title: "#officers",
+      detail: null,
+      date: null,
+      target: { type: "message", channel_id: "c1", message_id: "m1" },
+    } as AskSource;
+    const opened = vi.fn();
+    render(
+      <SourceOpened value={opened}>
+        <AskMarkdown
+          text={text}
+          citations={[{ source: 0, at: text.indexOf(" Nobody"), quote: "" }]}
+          entities={[{ type: "channel", id: "c1", name: "officers" }]}
+          sources={[said]}
+          marker={marker}
+          canOpenChannel={() => true}
+        />
+      </SourceOpened>,
+    );
+    const [asked, unanswered] = screen.getAllByRole("link", {
+      name: "#officers",
+    });
+    expect(asked).toHaveAttribute("href", "/chat?channel=c1&message=m1");
+    // Nothing is cited after this one, so it opens the channel.
+    expect(unanswered).toHaveAttribute("href", "/chat?channel=c1");
+    fireEvent.click(unanswered!);
+    expect(opened).not.toHaveBeenCalled();
+    fireEvent.click(asked!);
+    expect(opened).toHaveBeenCalledTimes(1);
   });
 
   it("draws a listed address as a link by its name, and any other as words (#8555)", () => {

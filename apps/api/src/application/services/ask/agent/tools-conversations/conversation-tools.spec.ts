@@ -73,6 +73,15 @@ const channelRow = (id: string, name: string, over = {}) => ({
   ...over,
 });
 
+/** `ChatCatchUpService.withFiles`, for messages that carry none. */
+const noFiles = () =>
+  jest.fn(
+    async (
+      _reader: unknown,
+      messages: readonly CatchUpMessage[],
+    ): Promise<CatchUpMessage[]> => [...messages],
+  );
+
 let seq = 0;
 const said = (
   senderId: string,
@@ -253,9 +262,11 @@ describe('conversation and record tools', () => {
     // proves nothing: every call a tool makes on something
     // it holds is on this list, and a new one fails until it is read.
     const CALLS = new Set([
+      'catchUp.findFiles',
       'catchUp.readConversation',
       'catchUp.readStretch',
       'catchUp.readableAmong',
+      'catchUp.withFiles',
       'channelReads.list',
       'channelReads.unreadCounts',
       'documents.findByChapter',
@@ -631,7 +642,10 @@ describe('conversation and record tools', () => {
     });
     const build = (stretch: unknown) => {
       const { scope } = scopeWith();
-      const catchUp = { readStretch: jest.fn(async () => stretch) };
+      const catchUp = {
+        readStretch: jest.fn(async () => stretch),
+        withFiles: noFiles(),
+      };
       return { catchUp, tool: new ReadChannelTool(scope, catchUp as never) };
     };
 
@@ -728,6 +742,17 @@ describe('conversation and record tools', () => {
         ),
       );
       expect(third).toMatch(/, in history imported from Discord$/);
+      // A reply opens in its thread, because the channel never lists it.
+      expect(result.sources.map((source) => source.target)).toEqual([
+        { type: 'message', channel_id: GENERAL, message_id: root.id },
+        {
+          type: 'message',
+          channel_id: GENERAL,
+          message_id: reply.id,
+          thread_root_id: root.id,
+        },
+        { type: 'message', channel_id: GENERAL, message_id: imported.id },
+      ]);
       // Past the clock time, the tool's part of each line holds no colon,
       // so the member's words always start after the first ": ".
       for (const source of result.sources) {
@@ -747,7 +772,10 @@ describe('conversation and record tools', () => {
       const notice = said(DANA, 'Dana Reyes', 'Dues are due November 20.', {
         kind: 'announcement',
       });
-      const catchUp = { readStretch: jest.fn(async () => stretchOf([notice])) };
+      const catchUp = {
+        readStretch: jest.fn(async () => stretchOf([notice])),
+        withFiles: noFiles(),
+      };
       const tool = new ReadChannelTool(scope, catchUp as never);
       const result = await tool.run({ ...args, channel: 'general' }, context);
       expect(result.sources).toHaveLength(1);
@@ -990,6 +1018,7 @@ describe('conversation and record tools', () => {
             chatOff: false,
           }),
         ),
+        withFiles: noFiles(),
         readStretch: jest.fn(async () => options.stretch ?? null),
         readConversation: jest.fn(
           async (_reader?: unknown, _req?: { anchorId?: string | null }) =>
@@ -1004,6 +1033,24 @@ describe('conversation and record tools', () => {
       );
       return { tool, search, retrieval, catchUp };
     };
+
+    it('names the files posted with a message (#9330)', async () => {
+      const { tool, catchUp } = build({ hits: [hit()] });
+      catchUp.withFiles.mockImplementationOnce(async (_reader, messages) =>
+        messages.map((message) => ({
+          ...message,
+          files: ['a.pdf', 'b.pdf', 'c.pdf', 'd.pdf', 'e.pdf', 'f.pdf'],
+        })),
+      );
+      const result = await tool.run({ ...args, query: 'formal bus' }, context);
+      expect(catchUp.withFiles).toHaveBeenCalledWith(
+        { chapterId: CHAPTER, userId: ASKER },
+        [expect.objectContaining({ id: MESSAGE })],
+      );
+      expect(result.sources[0].text).toMatch(
+        /: The bus for formal is booked\. \[attached: a\.pdf, b\.pdf, c\.pdf, d\.pdf, e\.pdf, and 1 more\]$/,
+      );
+    });
 
     it('names an announcement and the roles of whoever posted it (#4915, #5170)', async () => {
       const { tool, catchUp } = build({
@@ -1782,30 +1829,77 @@ describe('conversation and record tools', () => {
     const build = (
       files: ReturnType<typeof file>[],
       indexed: string[] = [],
+      chat: {
+        rows?: ReturnType<typeof posted>[];
+        /** Ids of rows whose author has not said yes. */
+        withheld?: string[];
+      } = {},
     ) => {
       const documents = {
         findByChapter: jest.fn(
-          async (
-            _chapterId: string,
-            _userId: string,
-            filter?: { search?: string },
-          ) =>
-            files.filter(
-              (doc) =>
-                !filter?.search ||
-                doc.title.toLowerCase().includes(filter.search),
-            ),
+          async (_chapterId: string, _userId: string) => files,
         ),
       };
       const retrieval = {
         indexedAmong: jest.fn(async () => new Set(indexed)),
       };
+      const rows = chat.rows ?? [];
+      const catchUp = {
+        findFiles: jest.fn(async () => rows),
+        readableAmong: jest.fn(
+          async (_reader: unknown, held: ReturnType<typeof posted>[]) => ({
+            messages: held
+              .filter(({ id }) => !chat.withheld?.includes(id))
+              .map((row) => ({
+                id: row.id,
+                senderId: row.sender_id,
+                senderName: 'Sam Ortiz',
+                content: row.content,
+                createdAt: row.created_at,
+                threadRootId: row.thread_root_id,
+                mentionsReader: false,
+                kind: row.kind,
+              })),
+            withheld: held
+              .filter(({ id }) => chat.withheld?.includes(id))
+              .map((row) => ({
+                id: row.id,
+                senderId: row.sender_id,
+                createdAt: row.created_at,
+              })),
+            leftOut: chat.withheld?.length ?? 0,
+            chatOff: false,
+          }),
+        ),
+      };
       return {
         documents,
         retrieval,
-        tool: new FindDocumentsTool(documents as never, retrieval as never),
+        catchUp,
+        tool: new FindDocumentsTool(
+          documents as never,
+          retrieval as never,
+          scopeWith().scope,
+          catchUp as never,
+        ),
       };
     };
+    /** One message a file was posted with, as the database gives it. */
+    const posted = (
+      files: string[],
+      over: Record<string, unknown> = {},
+    ): Record<string, unknown> & { id: string; files: string[] } => ({
+      id: MESSAGE,
+      channel_id: GENERAL,
+      sender_id: SAM,
+      content: '',
+      created_at: '2026-11-11T15:00:00.000Z',
+      thread_root_id: null,
+      mentions: null,
+      kind: 'text',
+      ...over,
+      files,
+    });
 
     it('finds a file by its name as the asker, and says Frapp cannot read one it has no text for (#6666)', async () => {
       const { tool, documents, retrieval } = build([
@@ -1816,12 +1910,7 @@ describe('conversation and record tools', () => {
         { name: 'housing tasks', kind: 'any' },
         context,
       );
-      expect(documents.findByChapter).toHaveBeenCalledWith(CHAPTER, ASKER, {
-        search: 'housing',
-      });
-      expect(documents.findByChapter).toHaveBeenCalledWith(CHAPTER, ASKER, {
-        search: 'task',
-      });
+      expect(documents.findByChapter).toHaveBeenCalledWith(CHAPTER, ASKER);
       expect(retrieval.indexedAmong).toHaveBeenCalledWith(
         CHAPTER,
         'chapter_document',
@@ -1878,6 +1967,152 @@ describe('conversation and record tools', () => {
       ]);
     });
 
+    it('says which words of the name no file has, so a close one is not taken for it', async () => {
+      const { tool } = build([
+        file(ROSTER, 'Fall roster', { document_type: 'Room roster' }),
+        file(BYLAWS, 'Chapter Bylaws'),
+      ]);
+      const close = await tool.run(
+        { name: 'parking roster', kind: 'any' },
+        context,
+      );
+      expect(close.sources.map((source) => source.title)).toEqual([
+        'Fall roster',
+      ]);
+      expect(close.note).toMatch(
+        /^No file you can open, in Documents or posted in a channel, has every word of that name\./,
+      );
+      expect(close.note).toContain(`document:${ROSTER} lacks parking.`);
+      // A source keeps its first text for the turn: it says nothing of a
+      // name the next lookup won't ask for.
+      expect(close.sources[0].text).not.toMatch(/parking|lacks/);
+
+      // One that has them all is it, and the others still say what they lack.
+      const { tool: both } = build([
+        file(ROSTER, 'Fall roster'),
+        file(HOUSING, 'Parking roster'),
+      ]);
+      const found = await both.run(
+        { name: 'parking roster', kind: 'any' },
+        context,
+      );
+      expect(found.sources.map((source) => source.title)).toEqual([
+        'Parking roster',
+        'Fall roster',
+      ]);
+      expect(found.note).toBe(
+        `Words of that name each file lacks: document:${ROSTER} lacks parking.`,
+      );
+    });
+
+    it('finds a file by what it is filed under, when its title does not say', async () => {
+      const { tool } = build([
+        file(ROSTER, 'Fall 2026', { document_type: 'Parking roster' }),
+        file(HOUSING, 'Roster', { folder: 'Parking' }),
+        file(BYLAWS, 'Parking rules'),
+      ]);
+      const result = await tool.run(
+        { name: 'parking roster', kind: 'any' },
+        context,
+      );
+      expect(result.sources.map((source) => source.title)).toEqual([
+        'Roster',
+        'Fall 2026',
+        'Parking rules',
+      ]);
+      expect(result.note).toBe(
+        `Words of that name each file lacks: document:${BYLAWS} lacks roster.`,
+      );
+    });
+
+    it('finds a file posted in a channel by its name, and opens the message it is on (#9330)', async () => {
+      const { tool, catchUp } = build([file(ROSTER, 'Fall roster')], [], {
+        rows: [posted(['Parking roster: fall.xlsx'])],
+      });
+      const result = await tool.run(
+        { name: 'parking roster', kind: 'any' },
+        context,
+      );
+      // Only the channels the asker can open, never a direct message.
+      expect(catchUp.findFiles).toHaveBeenCalledWith(
+        { chapterId: CHAPTER, userId: ASKER },
+        [GENERAL, EXEC],
+        ['parking', 'roster'],
+        60,
+      );
+      expect(result.sources).toHaveLength(2);
+      expect(result.sources[0]).toMatchObject({
+        id: `message:${MESSAGE}`,
+        title: '#general',
+        chat: true,
+        authorIds: [SAM],
+        target: { type: 'message', channel_id: GENERAL, message_id: MESSAGE },
+      });
+      expect(result.sources[0].text).toMatch(
+        /^Sam Ortiz.* in #general on .+: \[attached: Parking roster: fall\.xlsx\]$/,
+      );
+      expect(result.entities).toEqual([
+        { type: 'member', id: SAM, name: 'Sam Ortiz' },
+        { type: 'channel', id: GENERAL, name: 'general' },
+      ]);
+      expect(result.note).toBe(
+        `Words of that name each file lacks: document:${ROSTER} lacks parking.`,
+      );
+    });
+
+    it('counts what was said with a file as part of its name', async () => {
+      const { tool } = build([], [], {
+        rows: [
+          posted(['Fall roster.xlsx'], { content: 'Parking for next term' }),
+        ],
+      });
+      const result = await tool.run(
+        { name: 'parking roster', kind: 'spreadsheet' },
+        context,
+      );
+      expect(result.note).toBeNull();
+      expect(result.sources[0].text).toContain(
+        'Parking for next term [attached: Fall roster.xlsx]',
+      );
+      const { tool: pdf } = build([], [], {
+        rows: [posted(['Fall roster.xlsx'])],
+      });
+      expect(
+        (await pdf.run({ name: 'roster', kind: 'pdf' }, context)).sources,
+      ).toEqual([]);
+    });
+
+    it('says a file by that name is there when consent keeps its message back, and nothing of a near one', async () => {
+      const near = '99999999-9999-4999-8999-999999999999';
+      const { tool } = build([], [], {
+        rows: [
+          posted(['Parking roster.xlsx']),
+          posted(['Soccer roster.xlsx'], { id: near }),
+        ],
+        withheld: [MESSAGE, near],
+      });
+      const result = await tool.run(
+        { name: 'parking roster', kind: 'any' },
+        context,
+      );
+      expect(result).toMatchObject({
+        sources: [],
+        entities: [],
+        leftOutMessages: 1,
+      });
+      expect(result.note).toMatch(/1 message here cannot be read/);
+      expect(result.note).not.toMatch(/Soccer|Parking/);
+    });
+
+    it('hands the database only letters and digits', async () => {
+      const { tool, catchUp } = build([]);
+      await tool.run({ name: '5', kind: 'any' }, context);
+      expect(catchUp.findFiles.mock.calls[0]).toContainEqual(['5']);
+      catchUp.findFiles.mockClear();
+      await tool.run({ name: '-,)(', kind: 'any' }, context);
+      expect(catchUp.findFiles).not.toHaveBeenCalled();
+    });
+
     it('keeps only the format asked for, and lists the newest when no name is given', async () => {
       const { tool, documents } = build([
         file(HOUSING, 'Housing Tasks'),
@@ -1888,11 +2123,7 @@ describe('conversation and record tools', () => {
         }),
       ]);
       const sheets = await tool.run({ name: '', kind: 'spreadsheet' }, context);
-      expect(documents.findByChapter).toHaveBeenCalledWith(
-        CHAPTER,
-        ASKER,
-        undefined,
-      );
+      expect(documents.findByChapter).toHaveBeenCalledWith(CHAPTER, ASKER);
       expect(sheets.sources.map((source) => source.title)).toEqual([
         'Housing Tasks',
       ]);
@@ -1910,7 +2141,7 @@ describe('conversation and record tools', () => {
       const result = await tool.run({ name: 'housing', kind: 'any' }, context);
       expect(result.sources).toEqual([]);
       expect(result.note).toBe(
-        'No file you can open in Documents has a name with those words. Try fewer or other words from its name.',
+        'No file you can open, in Documents or posted in a channel, has a name with those words. Try fewer or other words from its name, and look for it in the messages.',
       );
       expect(retrieval.indexedAmong).not.toHaveBeenCalled();
     });
@@ -1931,7 +2162,7 @@ describe('conversation and record tools', () => {
     });
 
     it('finds a word anywhere in a name, a plural’s singular, and a name with no word', async () => {
-      const { tool, documents } = build([
+      const { tool } = build([
         file(HOUSING, 'SpringHousingTasks'),
         file(ROSTER, 'Fall Roster'),
         file(BYLAWS, 'W-9 form', { content_type: 'application/pdf' }),
@@ -1944,9 +2175,6 @@ describe('conversation and record tools', () => {
         'SpringHousingTasks',
       ]);
       const plural = await tool.run({ name: 'rosters', kind: 'any' }, context);
-      expect(documents.findByChapter).toHaveBeenCalledWith(CHAPTER, ASKER, {
-        search: 'roster',
-      });
       expect(plural.sources.map((source) => source.title)).toEqual([
         'Fall Roster',
       ]);

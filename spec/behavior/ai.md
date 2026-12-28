@@ -92,6 +92,10 @@ A No isn't a promise that nothing about the member reaches a model, and the priv
 
 - Who is asking, and what they had open or attached, is context and never a source. What was open or attached is looked up as the asker and dropped if they can't open it.
 - A short reply with no source is shown as Frapp's own words, unless the model tried a quote and it failed the check (Paul, 2026-11-16). This looks like a hole in the citation rule and isn't. An answer about the member's own photos may stand the same way at any length, because the photos are theirs.
+- What Ask found has to be the very thing asked about. Something that only shares a word with it, such as another roster or last year's form, is never given as the answer. The answer says first that the one asked for couldn't be found, and may then name the close one as a different thing (Paul, 2026-12-28).
+- A channel an answer names opens at the message cited from it, and at the channel only when none is. A cited reply opens in its thread (Paul, 2026-12-28).
+- A file posted in a channel and never saved to Documents is found by its name, or by what was said with it, and opens at its message. Its name reaches a model only as part of that message, by the same rules, and what is in it never does. A photo, a video or a voice message isn't named (Paul, 2026-12-28).
+- Today, yesterday and tomorrow are called that, not by their dates (Paul, 2026-12-28).
 - A progress line names a read by its channel, never by an author, a message or what was searched for.
 - A link the model writes is drawn as plain words, because text planted in a source could otherwise put a link in Frapp's voice. Only the server makes a link ([Links in an answer](#links-in-an-answer)).
 

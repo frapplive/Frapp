@@ -38,6 +38,7 @@ import {
   sealAskReportReceipt,
   type AskGivenRef,
 } from '#domain/utils/ai-report-receipt';
+import { localDateIn } from '#domain/utils/zoned-time';
 import { placeCitations } from '#domain/utils/citation-placement';
 import { aiStoredTextKeyRing } from '../../../config/ai-stored-text-config';
 import { reportCaughtFailure } from '../../../infrastructure/observability/report-caught-failure';
@@ -71,6 +72,7 @@ import {
   ASK_AGENT_PROMPT_VERSION,
   ASK_FROM_SOURCE_TITLE,
   askAgentSystem,
+  type AskNearDays,
 } from './agent/ask-agent-prompt';
 import { AiSuggestionChangeLogService } from '../ai-suggestion-change-log.service';
 import {
@@ -305,15 +307,46 @@ export function longDate(date: Date, timeZone: string): string {
   }).format(date);
 }
 
+/** The day `days` after the one a clock in `timeZone` shows, `YYYY-MM-DD`. */
+function dayFrom(now: Date, days: number, timeZone: string): string {
+  const day = new Date(`${localDateIn(now, timeZone)}T12:00:00Z`);
+  day.setUTCDate(day.getUTCDate() + days);
+  return day.toISOString().slice(0, 10);
+}
+
+/** The days a member calls by a word, and how far each is from today. */
+const NEAR_DAYS = { yesterday: -1, today: 0, tomorrow: 1 } as const;
+
+/**
+ * What the prompt says of today: its date, and the two beside it, so the
+ * model never has to count.
+ */
+function nearDays(now: Date, timeZone: string): AskNearDays {
+  const date = (days: number) =>
+    longDate(new Date(`${dayFrom(now, days, timeZone)}T12:00:00Z`), 'UTC');
+  return {
+    yesterday: date(NEAR_DAYS.yesterday),
+    today: date(NEAR_DAYS.today),
+    tomorrow: date(NEAR_DAYS.tomorrow),
+  };
+}
+
 /**
  * A source's day as the model reads it, in the asker's zone like the "Today
  * is" line beside it: a message sent Saturday evening in Los Angeles is
- * Saturday's, though its UTC timestamp is already Sunday.
+ * Saturday's, though its UTC timestamp is already Sunday. One from today,
+ * yesterday or tomorrow says so, because a model handed only the date tells
+ * the member what they did "on December 28" on December 28.
  */
-function sourceDay(iso: string | null, timeZone: string): string {
+function sourceDay(iso: string | null, timeZone: string, now: Date): string {
   if (!iso) return '';
   const at = new Date(iso);
-  return Number.isNaN(at.getTime()) ? '' : longDate(at, timeZone);
+  if (Number.isNaN(at.getTime())) return '';
+  const day = localDateIn(at, timeZone);
+  const near = Object.entries(NEAR_DAYS).find(
+    ([, days]) => dayFrom(now, days, timeZone) === day,
+  );
+  return `${longDate(at, timeZone)}${near ? ` (${near[0]})` : ''}`;
 }
 
 /** Before the title of one of Frapp's own help pages, and nothing else's. */
@@ -331,9 +364,13 @@ const INDEXED_KINDS: ReadonlySet<string> = new Set([
  * labelled as chat, with its channel and day, and live data as read just
  * now (C8). Only the asker block may carry its title.
  */
-function agentSourceTitle(source: AgentSource, timeZone: string): string {
+function agentSourceTitle(
+  source: AgentSource,
+  timeZone: string,
+  now: Date,
+): string {
   const title = source.chat
-    ? `Chat message in ${source.title}, ${sourceDay(source.date, timeZone)}`
+    ? `Chat message in ${source.title}, ${sourceDay(source.date, timeZone, now)}`
     : source.kind === 'help'
       ? `${ASK_HELP_SOURCE_TITLE}: ${source.title}`
       : !INDEXED_KINDS.has(source.kind)
@@ -342,7 +379,7 @@ function agentSourceTitle(source: AgentSource, timeZone: string): string {
             source.title,
             source.about,
             source.detail,
-            sourceDay(source.date, timeZone),
+            sourceDay(source.date, timeZone, now),
           ]
             .filter(Boolean)
             .join(', ');
@@ -648,7 +685,7 @@ export class AskService {
       ...(edits ? [edits] : []),
     ];
     const titleOf = (source: AgentSource) =>
-      agentSourceTitle(source, input.timeZone);
+      agentSourceTitle(source, input.timeZone, now);
     // What the turn's trace says of it beside what the loop did (#4902).
     // Every way out below this line records one, and none holds any text.
     const began = Date.now();
@@ -681,7 +718,7 @@ export class AskService {
       task: 'ask.agent',
       promptVersion: ASK_AGENT_PROMPT_VERSION,
       system: askAgentSystem(
-        longDate(now, input.timeZone),
+        nearDays(now, input.timeZone),
         {
           asker: asker !== null,
           from: openAt.length > 0,

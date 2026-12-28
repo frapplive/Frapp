@@ -13,8 +13,18 @@ vi.mock("@repo/hooks", async () => ({
 import { Text } from "react-native";
 import { drawnText, screenText } from "@/test/screen-text";
 import { FrappUi } from "../ui/provider";
-import { SHELL_PATHS, PLACE_PATHS, channelPath } from "../shell/places";
+import {
+  SHELL_PATHS,
+  PLACE_PATHS,
+  channelPath,
+  threadPath,
+} from "../shell/places";
 import { AskMarkdown, AskPreviewMarkdown } from "./ask-markdown";
+import {
+  AskOpenersProvider,
+  AskSourceOpened,
+  AskSourceOwner,
+} from "./ask-sources";
 import { askSourcePath } from "./source-path";
 
 let tree: ReactTestRenderer | undefined;
@@ -86,10 +96,10 @@ describe("AskMarkdown on the phone", () => {
     const open = vi.fn();
     draw(
       <AskMarkdown
-        text="Ask in #cabinet or #exec."
+        text="Ask in #officers or #exec."
         citations={[]}
         entities={[
-          { type: "channel", id: "c1", name: "cabinet" },
+          { type: "channel", id: "c1", name: "officers" },
           { type: "channel", id: "c2", name: "exec" },
         ]}
         marker={marker}
@@ -105,6 +115,46 @@ describe("AskMarkdown on the phone", () => {
     expect(links).toHaveLength(1);
     act(() => links[0]!.props.onPress());
     expect(open).toHaveBeenCalledWith("c1");
+  });
+
+  it("opens a channel at the message cited from it, and counts the press", () => {
+    const text = "You asked in #officers. Nobody has answered.";
+    const said = source({
+      type: "message",
+      channel_id: "c1",
+      message_id: "m1",
+    });
+    const openSource = vi.fn();
+    const openChannel = vi.fn();
+    const opened = vi.fn();
+    draw(
+      <AskOpenersProvider value={{ openSource, openingKey: null, openChannel }}>
+        <AskSourceOwner value="turn">
+          <AskSourceOpened value={opened}>
+            <AskMarkdown
+              text={text}
+              citations={[
+                { source: 0, at: text.indexOf(" Nobody"), quote: "" },
+              ]}
+              entities={[{ type: "channel", id: "c1", name: "officers" }]}
+              sources={[said]}
+              marker={marker}
+              canOpenChannel={() => true}
+              onOpenChannel={openChannel}
+            />
+          </AskSourceOpened>
+        </AskSourceOwner>
+      </AskOpenersProvider>,
+    );
+    const [link] = tree!.root.findAll(
+      (node) =>
+        typeof node.type === "string" &&
+        node.props.accessibilityRole === "link",
+    );
+    act(() => link!.props.onPress());
+    expect(openSource).toHaveBeenCalledWith("turn", said);
+    expect(opened).toHaveBeenCalledTimes(1);
+    expect(openChannel).not.toHaveBeenCalled();
   });
 
   it("holds an unclosed bold back while it streams", () => {
@@ -131,6 +181,17 @@ describe("askSourcePath", () => {
         source({ type: "message", channel_id: "c1", message_id: "m1" }),
       ),
     ).toBe(channelPath("c1", "m1"));
+    // A reply opens in its thread, because the channel never lists it.
+    expect(
+      askSourcePath(
+        source({
+          type: "message",
+          channel_id: "c1",
+          message_id: "m2",
+          thread_root_id: "m1",
+        }),
+      ),
+    ).toBe(threadPath("c1", "m1", "m2"));
   });
 
   it("opens each page's place, and minutes not placed yet on their own screen", () => {
