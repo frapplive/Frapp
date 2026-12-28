@@ -8,7 +8,7 @@ import {
   openChatFile,
   type GifControl,
 } from "./message-files";
-import { PhotoViewer } from "./photo-viewer";
+import { MessagePhotoViewer } from "./photo-viewer";
 import { fileActions, gifAction, type RowAction } from "./row-actions";
 import type { RowParts } from "./use-row-parts";
 
@@ -99,7 +99,7 @@ export function RowPhotoViewer({
 }) {
   if (!files.shown) return null;
   return (
-    <PhotoViewer
+    <MessagePhotoViewer
       photos={files.shown.filter((file) => isViewableImage(file.content_type))}
       openId={files.viewing}
       onShow={files.view}

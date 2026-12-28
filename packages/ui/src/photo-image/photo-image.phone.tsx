@@ -1,23 +1,18 @@
 import { useState } from "react";
 import type { StyleProp, ViewStyle } from "react-native";
 import { Image, type ImageContentPosition, type ImageStyle } from "expo-image";
+import { timing } from "@repo/theme/tokens";
 import { isDecodableThumbhash } from "@repo/validation";
 
 /**
  * Where a photo is drawn from. `cacheKey` names the file, not the URL: a
  * signed URL changes on every fetch, so keyed by URL every scroll back and
- * every reopen downloaded the photo again (`lib/chat/photo-cache.ts`).
+ * every reopen downloaded the photo again (the app's photo cache).
  */
 export interface PhotoSource {
   uri: string;
   cacheKey?: string;
 }
-
-/**
- * The fade of a photo over its blur: long enough to read as the blur
- * sharpening, short enough that a photo from the disk cache simply appears.
- */
-const PHOTO_FADE_MS = 150;
 
 type PhotoStyle = StyleProp<ViewStyle> | StyleProp<ImageStyle>;
 
@@ -80,7 +75,7 @@ export function PhotoImage({
       placeholderContentFit={placeholderContentFit}
       contentFit={contentFit}
       contentPosition={contentPosition}
-      transition={PHOTO_FADE_MS}
+      transition={timing.photoFade}
       cachePolicy="disk"
       recyclingKey={recyclingKey}
       accessibilityIgnoresInvertColors

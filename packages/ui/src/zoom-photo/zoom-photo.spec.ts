@@ -4,17 +4,17 @@ import {
   MAX_SCALE,
   MIN_PINCH_SCALE,
   UNZOOMED,
+  aimAt,
   fittedSize,
   settle,
   toggleZoom,
   zoomAbout,
-} from "./image-zoom";
+} from "./zoom-photo.model";
 
 /**
- * The chat image viewer's pinch-to-zoom (#2874). The gestures themselves need
- * a device, which the sandbox can't run, so this pins the arithmetic they
- * drive: a pinch zooms into the fingers, the zoom stays in range, and the image
- * comes to rest inside the stage.
+ * What a photo's zoom works out, on web and the phone: a pinch zooms into the
+ * fingers, the zoom stays in range, and the photo comes to rest inside its
+ * stage. The phone's gestures themselves need a device.
  */
 const STAGE = { width: 400, height: 800 };
 
@@ -139,5 +139,28 @@ describe("toggleZoom", () => {
     expect(toggleZoom({ scale: 3, x: 10, y: 10 }, 0, 0, STAGE, STAGE)).toEqual(
       UNZOOMED,
     );
+  });
+});
+
+describe("aimAt", () => {
+  const PHOTO = { width: 400, height: 300 };
+
+  it("reaches each edge of the photo as the pointer reaches the stage's", () => {
+    expect(aimAt(2, [0, 0], STAGE, PHOTO)).toEqual({ scale: 2, x: 200, y: 0 });
+    expect(aimAt(4, [1, 1], STAGE, PHOTO)).toEqual({
+      scale: 4,
+      x: -600,
+      y: -200,
+    });
+    expect(aimAt(4, [0.5, 0.5], STAGE, PHOTO)).toEqual({
+      scale: 4,
+      x: 0,
+      y: 0,
+    });
+  });
+
+  it("goes no further in than the most, and fits at its own size", () => {
+    expect(aimAt(9, [0.5, 0.5], STAGE, PHOTO).scale).toBe(MAX_SCALE);
+    expect(aimAt(0.5, [0, 0], STAGE, PHOTO)).toEqual(UNZOOMED);
   });
 });

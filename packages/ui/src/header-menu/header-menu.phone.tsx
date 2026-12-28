@@ -1,6 +1,6 @@
 import { loneMenuRow } from "@repo/hooks/event-menu";
-import { IconButton } from "@repo/ui/phone/icon-button";
-import { type MenuEntry, MoreMenu } from "@repo/ui/phone/menu";
+import { IconButton } from "../icon-button/icon-button.phone";
+import { type MenuEntry, MoreMenu } from "../menu/menu.phone";
 
 /** The one row a page's menu would hold, which is its own button instead. */
 export function loneEntry(entries: readonly MenuEntry[] | undefined) {

@@ -23,9 +23,11 @@ import {
   zoomAbout,
   type Size,
   type ZoomState,
-} from "@/lib/chat/image-zoom";
-import { selectionHaptic } from "@repo/ui/phone/haptics";
+} from "./zoom-photo.model";
+import { selectionHaptic } from "../haptics/haptics.phone";
 import { motion } from "@repo/theme/phone";
+
+export type { Size } from "./zoom-photo.model";
 
 /**
  * How a photo in a viewer of photos is left: the viewer's own drag, which
@@ -40,7 +42,7 @@ export type PhotoDismiss = {
 /**
  * A photo the member can zoom, on the phone: pinch up to `zoom.max`,
  * double-tap to `zoom.step` where they tapped and again to fit, and a drag
- * that looks around once zoomed (`lib/chat/image-zoom.ts`). The one home of
+ * that looks around once zoomed. The one home of
  * those gestures, for Resources' photo (3C8) and every photo viewer's pages
  * (#8280).
  *

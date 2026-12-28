@@ -11,43 +11,57 @@ import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { timing } from "@repo/theme/tokens";
-import { CONTROL_WORDS, MESSAGE_WORDS } from "@repo/validation";
-import { MediaViewer, swipeStep, type MediaAction } from "./media-viewer";
+import {
+  CONTROL_WORDS,
+  MESSAGE_WORDS,
+  PHOTO_LOAD_FAILED,
+} from "@repo/validation";
+import {
+  type PhotoAction,
+  PhotoViewer,
+  swipeStep,
+  type WebViewerPhoto,
+} from "@repo/ui/web/photo-viewer";
 
 /**
  * Photos opened large on web (#8280): a click off the photo closes, a click
  * on it zooms, Escape fits a zoomed photo before it closes, the "..." holds
  * the photo's other actions, and the controls rest once the mouse does.
  */
-const ITEMS = [
-  { id: "a", src: "https://signed.test/a", alt: "Photo A" },
-  { id: "b", src: "https://signed.test/b", alt: "Photo B" },
+const PHOTOS: WebViewerPhoto[] = [
+  { id: "a", original: "https://signed.test/a", label: "Photo A" },
+  { id: "b", original: "https://signed.test/b", label: "Photo B" },
 ];
 
 function Harness({
-  more,
+  photos = PHOTOS,
+  actions,
   onClose = vi.fn(),
+  refresh,
 }: {
-  more?: MediaAction[];
+  photos?: WebViewerPhoto[];
+  refresh?: (id: string) => Promise<string | null>;
+  actions?: PhotoAction[];
   onClose?: () => void;
 }) {
-  const [index, setIndex] = useState<number | null>(0);
+  const [openId, setOpenId] = useState<string | null>("a");
   return (
     <>
-      <button type="button" data-tile="a" onClick={() => setIndex(0)}>
+      <button type="button" data-tile="a" onClick={() => setOpenId("a")}>
         Tile A
       </button>
-      <MediaViewer
-        items={ITEMS}
-        index={index}
-        onIndex={setIndex}
+      <PhotoViewer
+        photos={photos}
+        openId={openId}
+        onShow={setOpenId}
         onClose={() => {
-          setIndex(null);
+          setOpenId(null);
           onClose();
         }}
         label="Spring formal"
-        lead={<span>Spring formal</span>}
-        more={more}
+        title="Spring formal"
+        actions={actions}
+        refresh={refresh}
         tileAttribute="data-tile"
       />
     </>
@@ -69,7 +83,7 @@ describe("swipeStep", () => {
   });
 });
 
-describe("MediaViewer", () => {
+describe("PhotoViewer", () => {
   it("closes on a click in the dark around the photo, not on the photo", async () => {
     const onClose = vi.fn();
     const user = userEvent.setup();
@@ -79,7 +93,7 @@ describe("MediaViewer", () => {
     await user.click(within(dialog).getByRole("img", { name: "Photo A" }));
     expect(onClose).not.toHaveBeenCalled();
 
-    await user.click(within(dialog).getByTestId("media-viewer-stage"));
+    await user.click(within(dialog).getByTestId("photo-viewer-stage"));
     expect(onClose).toHaveBeenCalledTimes(1);
     expect(screen.queryByRole("dialog")).toBeNull();
   });
@@ -87,7 +101,7 @@ describe("MediaViewer", () => {
   it("doesn't close at the end of a swipe in the dark, and steps", () => {
     const onClose = vi.fn();
     render(<Harness onClose={onClose} />);
-    const stage = screen.getByTestId("media-viewer-stage");
+    const stage = screen.getByTestId("photo-viewer-stage");
     fireEvent.pointerDown(stage, { clientX: 300, clientY: 100 });
     fireEvent.pointerMove(stage, { clientX: 150, clientY: 110 });
     fireEvent.pointerUp(stage, { clientX: 150, clientY: 110 });
@@ -156,7 +170,13 @@ describe("MediaViewer", () => {
     const focusAtRun: (Element | null)[] = [];
     const reply = vi.fn(() => focusAtRun.push(document.activeElement));
     const user = userEvent.setup();
-    render(<Harness more={[{ label: "Reply", icon: "reply", run: reply }]} />);
+    render(
+      <Harness
+        actions={[
+          { label: "Reply", symbol: "reply", leaves: true, onPress: reply },
+        ]}
+      />,
+    );
     await user.click(
       screen.getByRole("button", { name: MESSAGE_WORDS.photoMore }),
     );
@@ -170,7 +190,7 @@ describe("MediaViewer", () => {
 
   it("counts a press that moved as a drag, not a click on the photo", () => {
     render(<Harness />);
-    const stage = screen.getByTestId("media-viewer-stage");
+    const stage = screen.getByTestId("photo-viewer-stage");
     const photo = screen.getByRole("img", { name: "Photo A" });
     fireEvent.pointerDown(photo, { clientX: 300, clientY: 100 });
     fireEvent.pointerMove(photo, { clientX: 300, clientY: 160 });
@@ -234,7 +254,7 @@ describe("MediaViewer", () => {
   it("rests its controls once the mouse rests, and a move brings them back", () => {
     vi.useFakeTimers();
     render(<Harness />);
-    const stage = screen.getByTestId("media-viewer-stage");
+    const stage = screen.getByTestId("photo-viewer-stage");
     const bar = screen
       .getByRole("button", { name: CONTROL_WORDS.close })
       .closest("header")!;
@@ -252,14 +272,175 @@ describe("MediaViewer", () => {
     expect(bar.className).not.toContain("fr:opacity-hidden");
   });
 
+  it("says a photo couldn't load, and tries it again with a fresh link", () => {
+    const { rerender } = render(<Harness />);
+    fireEvent.error(screen.getByRole("img", { name: "Photo A" }));
+    expect(screen.queryByRole("img", { name: "Photo A" })).toBeNull();
+    expect(screen.getByRole("status").textContent).toBe(PHOTO_LOAD_FAILED);
+    rerender(
+      <Harness
+        photos={[{ ...PHOTOS[0]!, original: "https://signed.test/a2" }]}
+      />,
+    );
+    expect(
+      screen.getByRole("img", { name: "Photo A" }).getAttribute("src"),
+    ).toBe("https://signed.test/a2");
+  });
+
+  it("tries a photo that couldn't load again once stepped away from", async () => {
+    const user = userEvent.setup();
+    render(<Harness />);
+    fireEvent.error(screen.getByRole("img", { name: "Photo A" }));
+    await user.keyboard("{ArrowRight}");
+    await user.keyboard("{ArrowLeft}");
+    expect(screen.getByRole("img", { name: "Photo A" })).toBeTruthy();
+  });
+
+  it("tries a photo that couldn't load again once reopened", async () => {
+    const user = userEvent.setup();
+    render(<Harness />);
+    fireEvent.error(screen.getByRole("img", { name: "Photo A" }));
+    await user.keyboard("{Escape}");
+    await user.click(screen.getByRole("button", { name: "Tile A" }));
+    expect(screen.getByRole("img", { name: "Photo A" })).toBeTruthy();
+  });
+
+  it("says a photo whose link couldn't be read didn't load", () => {
+    render(
+      <Harness photos={[{ ...PHOTOS[0]!, original: null, broken: true }]} />,
+    );
+    expect(screen.getByRole("status").textContent).toBe(PHOTO_LOAD_FAILED);
+  });
+
+  it("doesn't zoom a photo that isn't there", async () => {
+    const user = userEvent.setup();
+    render(<Harness />);
+    fireEvent.error(screen.getByRole("img", { name: "Photo A" }));
+    await user.keyboard("+");
+    fireEvent.wheel(screen.getByTestId("photo-viewer-stage"), {
+      ctrlKey: true,
+      deltaY: -100,
+    });
+    expect(
+      screen.queryByRole("button", { name: CONTROL_WORDS.zoomOut }),
+    ).toBeNull();
+    // Nothing held back either: the first Escape closes.
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("asks for a fresh link once when a photo fails", async () => {
+    const refresh = vi.fn(async () => "https://signed.test/a2");
+    const { rerender } = render(<Harness refresh={refresh} />);
+    const image = () => screen.queryByRole("img", { name: "Photo A" });
+    fireEvent.error(image()!);
+    expect(refresh).toHaveBeenCalledWith("a");
+    rerender(
+      <Harness
+        refresh={refresh}
+        photos={[{ ...PHOTOS[0]!, original: "https://signed.test/a2" }]}
+      />,
+    );
+    expect(image()!.getAttribute("src")).toBe("https://signed.test/a2");
+    fireEvent.error(image()!);
+    expect(refresh).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole("status").textContent).toBe(PHOTO_LOAD_FAILED);
+  });
+
+  it("says a photo couldn't load when there is no fresh link", async () => {
+    render(<Harness refresh={async () => null} />);
+    fireEvent.error(screen.getByRole("img", { name: "Photo A" }));
+    expect((await screen.findByRole("status")).textContent).toBe(
+      PHOTO_LOAD_FAILED,
+    );
+  });
+
+  describe("zoomed, on a stage and a photo of 400", () => {
+    /** The photo's `transform`, and the ways to move over it. */
+    function drawZoomable() {
+      render(<Harness />);
+      const stage = screen.getByTestId("photo-viewer-stage");
+      const photo = screen.getByRole("img", { name: "Photo A" });
+      stage.getBoundingClientRect = () => new DOMRect(0, 0, 400, 400);
+      for (const [element, names] of [
+        [stage, ["clientWidth", "clientHeight"]],
+        [photo, ["offsetWidth", "offsetHeight"]],
+      ] as const) {
+        for (const name of names) {
+          Object.defineProperty(element, name, { value: 400 });
+        }
+      }
+      return {
+        stage,
+        photo,
+        seen: () => photo.style.transform,
+        move: (pointerType: string, clientX: number, clientY: number) =>
+          fireEvent.pointerMove(stage, { pointerType, clientX, clientY }),
+      };
+    }
+
+    it("shows the part the mouse is at, and + and − keep it there", () => {
+      const { photo, seen, move } = drawZoomable();
+      fireEvent.click(photo, { clientX: 100, clientY: 100 });
+      expect(seen()).toBe("translate(150px, 150px) scale(2.5)");
+      move("mouse", 300, 200);
+      expect(seen()).toBe("translate(-150px) scale(2.5)");
+      fireEvent.keyDown(screen.getByRole("dialog"), { key: "+" });
+      const zoomed = seen();
+      expect(zoomed).toBe("translate(-275px) scale(3.75)");
+      move("mouse", 300, 200);
+      expect(seen()).toBe(zoomed);
+    });
+
+    it("pinches in at the pointer, and back out to fitted", () => {
+      const { stage, seen } = drawZoomable();
+      const pinch = (deltaY: number) =>
+        fireEvent.wheel(stage, {
+          ctrlKey: true,
+          deltaY,
+          clientX: 400,
+          clientY: 200,
+        });
+      pinch(-1000);
+      expect(seen()).toBe("translate(-600px) scale(4)");
+      pinch(1000);
+      expect(seen()).toBe("translate(0px) scale(1)");
+    });
+
+    it("follows a finger, no further than its edge", () => {
+      const { stage, photo, seen, move } = drawZoomable();
+      fireEvent.click(photo, { clientX: 200, clientY: 200 });
+      fireEvent.pointerDown(stage, { clientX: 200, clientY: 200 });
+      move("touch", 240, 190);
+      expect(seen()).toBe("translate(40px, -10px) scale(2.5)");
+      move("touch", 1200, 190);
+      expect(seen()).toBe("translate(300px, -10px) scale(2.5)");
+    });
+
+    it("fits as the window changes size", () => {
+      const { photo, seen } = drawZoomable();
+      fireEvent.click(photo, { clientX: 100, clientY: 100 });
+      fireEvent(window, new Event("resize"));
+      expect(seen()).toBe("translate(0px) scale(1)");
+    });
+  });
+
+  it("closes when the photo it was showing has gone", () => {
+    const onClose = vi.fn();
+    const { rerender } = render(<Harness onClose={onClose} />);
+    rerender(<Harness onClose={onClose} photos={[PHOTOS[1]!]} />);
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
   describe("a video", () => {
     const VIDEOS = [
-      { id: "a", src: "https://signed.test/a", alt: "Photo A" },
+      { id: "a", original: "https://signed.test/a", label: "Photo A" },
       {
         id: "v",
-        src: "https://signed.test/v1",
-        alt: "Clip.mov",
-        thumb: "https://signed.test/v-poster",
+        original: "https://signed.test/v1",
+        label: "Clip.mov",
+        preview: "https://signed.test/v-poster",
         video: true,
       },
     ];
@@ -270,15 +451,15 @@ describe("MediaViewer", () => {
       start: number;
       refresh?: (id: string) => Promise<string | null>;
     }) {
-      const [index, setIndex] = useState<number | null>(start);
+      const [openId, setOpenId] = useState<string | null>(VIDEOS[start]!.id);
       return (
-        <MediaViewer
-          items={VIDEOS}
-          index={index}
-          onIndex={setIndex}
-          onClose={() => setIndex(null)}
+        <PhotoViewer
+          photos={VIDEOS}
+          openId={openId}
+          onShow={setOpenId}
+          onClose={() => setOpenId(null)}
           label="Clip"
-          lead={<span>Clip</span>}
+          title="Clip"
           tileAttribute="data-tile"
           refresh={refresh}
         />

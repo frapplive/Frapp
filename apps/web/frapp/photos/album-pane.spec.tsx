@@ -346,6 +346,19 @@ describe("an album read a page at a time", () => {
     expect(within(viewer()).getByText("3 of 4")).toBeInTheDocument();
   });
 
+  it("closes when the photo that is open has gone from the album", async () => {
+    const view = open({
+      photos: ["p1", "p2", "p3"].map((id) => albumPhoto(id)),
+    });
+    await press("Photo 2 of 3");
+    state.read = {
+      ...state.read,
+      data: openedAlbum({ photos: ["p1", "p3"].map((id) => albumPhoto(id)) }),
+    };
+    view.rerender(pane());
+    expect(screen.queryByRole("dialog", { name: "Spring formal" })).toBeNull();
+  });
+
   it("opens a photo among all of them", async () => {
     open(half);
     await press("Photo 3 of 2,432");

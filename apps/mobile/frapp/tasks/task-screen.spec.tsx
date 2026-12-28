@@ -63,7 +63,7 @@ vi.mock("@/frapp/chat/chapter-modules", () => ({
   usePaidWriteHold: () => ({ hold: state.hold, loading: false }),
 }));
 vi.mock("@/frapp/ui/copy-image", () => ({
-  useCopyImageAction: (photo: unknown) =>
+  useCopyImage: (photo: unknown) =>
     photo && {
       symbol: "copy",
       label: "Copy Image",
@@ -187,7 +187,7 @@ import {
 } from "@repo/validation";
 import { askThreadPath } from "@/frapp/shell/places";
 import { TaskScreen } from "@/frapp/tasks/task-screen";
-import { HeaderMenu } from "@/frapp/ui/header-menu";
+import { HeaderMenu } from "@repo/ui/phone/header-menu";
 import { FrappUi } from "@/frapp/ui/provider";
 import { screenText } from "@/test/screen-text";
 

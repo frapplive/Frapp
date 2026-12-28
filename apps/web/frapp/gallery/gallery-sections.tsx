@@ -214,7 +214,7 @@ import { Face } from "@repo/ui/web/face";
 import { FaceStack } from "@repo/ui/web/face-stack";
 import { Glass } from "../ui/glass";
 import { Symbol } from "@repo/ui/web/symbol";
-import { Viewer, ViewerClose } from "../ui/viewer";
+import { Viewer, ViewerClose } from "@repo/ui/web/viewer";
 import { IconButton, IconLink } from "@repo/ui/web/icon-button";
 import { ContextMenu, Menu, MoreMenu, type MenuEntry } from "@repo/ui/web/menu";
 import { floatPanelClass } from "@repo/ui/web/float";
@@ -2235,7 +2235,7 @@ function Viewers() {
   const [open, setOpen] = useState(false);
   return (
     <Samples>
-      <Sample label="Viewer: one thing opened large over the whole window. Escape, the close or a press anywhere off it closes it; photos open in MediaViewer, built on it.">
+      <Sample label="Viewer: one thing opened large over the whole window. Escape, the close or a press anywhere off it closes it; photos open in PhotoViewer, built on it.">
         <Button
           label="Open a viewer"
           size="small"

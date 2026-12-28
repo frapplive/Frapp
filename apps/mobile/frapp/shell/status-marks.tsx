@@ -29,7 +29,7 @@ import { useRestartToUpdate } from "@/lib/updates/update-ready";
 import { color, layer, opacity, size, space, text } from "@repo/theme/phone";
 import { Popover, type Box, openBeside } from "@repo/ui/phone/popover";
 import { Button } from "@repo/ui/phone/button";
-import { HeaderMarks, useHeaderHostsMarks } from "../ui/header-marks";
+import { HeaderMarks, useHeaderHostsMarks } from "@repo/ui/phone/header-marks";
 import { useAccent } from "@repo/ui/phone/around";
 import { StatusMark } from "../ui/status-mark";
 import { Symbol, type SymbolName } from "@repo/ui/phone/symbol";

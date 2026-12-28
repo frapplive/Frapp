@@ -38,7 +38,7 @@ import {
 import { type BarAsks, leavesItself } from "@repo/ui/phone/bar-asks";
 import { ScrollLockProvider } from "@repo/ui/phone/scroll-lock";
 import { useClearOfBar } from "./clear-of-bar";
-import { HeaderAway } from "./header-marks";
+import { HeaderAway } from "@repo/ui/phone/header-marks";
 import { PullToRefresh } from "./pull-to-refresh";
 import { TopShade } from "./top-shade";
 import { usePosterSize } from "./poster";

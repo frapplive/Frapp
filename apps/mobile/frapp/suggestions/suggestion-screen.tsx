@@ -30,7 +30,7 @@ import { color, radius, scrollbar, size, space, text } from "@repo/theme/phone";
 import { emojiText } from "@repo/ui/phone/emoji";
 import { LongPress, type MenuEntry } from "@repo/ui/phone/menu";
 import { ProgressBar } from "@repo/ui/phone/progress";
-import { TopPlace } from "../ui/top-name";
+import { TopPlace } from "@repo/ui/phone/top-name";
 import { PullToRefresh } from "../ui/pull-to-refresh";
 import { LinkButton } from "@repo/ui/phone/link-button";
 import { EmptyLine } from "@repo/ui/phone/empty-line";

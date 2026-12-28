@@ -19,7 +19,7 @@ import { IconButton } from "@repo/ui/web/icon-button";
 import { openInTab } from "../ui/open-in-tab";
 import { useScreenAwake } from "../ui/screen-awake";
 import { errorToast } from "@repo/ui/web/toast";
-import { Viewer, ViewerClose } from "../ui/viewer";
+import { Viewer, ViewerClose } from "@repo/ui/web/viewer";
 import { saveCodePicture } from "./code-picture";
 import { CopyButton } from "@repo/ui/web/copy-button";
 

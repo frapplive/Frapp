@@ -6,9 +6,8 @@ import { useTaskPhotoUrl, type LiveTaskPhoto } from "@repo/hooks";
 import { TASK_PAGE_WORDS } from "@repo/hooks/use-task-page";
 import { PHOTOS_COPY } from "@repo/validation";
 import { downloadBlob } from "../download";
-import { CopyImageButton } from "../ui/copy-image-button";
-import { IconButton } from "@repo/ui/web/icon-button";
-import { MediaViewer } from "../ui/media-viewer";
+import { useCopyImage } from "../ui/copy-image";
+import { PhotoViewer } from "@repo/ui/web/photo-viewer";
 import { errorToast } from "@repo/ui/web/toast";
 
 /** Marks a task photo's thumbnail with its id, so closing can find it. */
@@ -44,7 +43,7 @@ async function downloadTaskPhoto(link: string): Promise<boolean> {
 }
 
 /**
- * A task's photos opened large (#6770), in the shared `MediaViewer` chat's
+ * A task's photos opened large (#6770), in the shared `PhotoViewer` chat's
  * and an album's photos open in: the task's title, Copy Image (#8634) and
  * Download in the top bar. The photo shown draws `useTaskPhotoUrl`'s link, the one its
  * thumbnail already holds; the others draw as each is shown.
@@ -65,10 +64,10 @@ export function TaskPhotoViewer({
   onShow: (id: string) => void;
   onClose: () => void;
 }) {
-  const index = openId ? photos.findIndex((photo) => photo.id === openId) : -1;
-  const photo = index === -1 ? null : photos[index]!;
+  const photo = photos.find(({ id }) => id === openId) ?? null;
   const total = photos.length;
-  const link = useTaskPhotoUrl(taskId, photo).data;
+  const { data: link, isError } = useTaskPhotoUrl(taskId, photo);
+  const copy = useCopyImage(link ?? null);
   const [saving, setSaving] = useState(false);
 
   async function download() {
@@ -84,33 +83,27 @@ export function TaskPhotoViewer({
   }
 
   return (
-    <MediaViewer
-      items={photos.map((each, place) => ({
+    <PhotoViewer
+      photos={photos.map((each, place) => ({
         id: each.id,
-        src: place === index ? (link ?? null) : null,
-        alt: TASK_PAGE_WORDS.proofPhoto(place + 1, total),
+        label: TASK_PAGE_WORDS.proofPhoto(place + 1, total),
+        original: each.id === openId ? (link ?? null) : null,
+        broken: each.id === openId && !link && isError,
       }))}
-      index={index === -1 ? null : index}
-      onIndex={(place) => onShow(photos[place]!.id)}
+      openId={openId}
+      onShow={onShow}
       onClose={onClose}
-      label={TASK_PAGE_WORDS.proofPhoto(index + 1, total)}
+      title={title}
       tileAttribute={TASK_PHOTO_ATTRIBUTE}
-      lead={
-        <div className="fr:min-w-0 fr:flex-1 fr:truncate fr:text-body fr:font-semibold">
-          {title}
-        </div>
-      }
-      actions={
-        <>
-          <CopyImageButton url={link ?? null} />
-          <IconButton
-            symbol="download"
-            label={PHOTOS_COPY.download}
-            disabled={!link || saving}
-            onClick={() => void download()}
-          />
-        </>
-      }
+      actions={[
+        ...(copy ? [copy] : []),
+        {
+          symbol: "download",
+          label: PHOTOS_COPY.download,
+          busy: !link || saving,
+          onPress: () => void download(),
+        },
+      ]}
     />
   );
 }

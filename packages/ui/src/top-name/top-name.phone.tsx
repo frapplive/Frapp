@@ -2,14 +2,14 @@ import { type ReactNode, useRef } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { CONTROL_WORDS, moreLabel } from "@repo/validation";
 import { color, opacity, size, space, text } from "@repo/theme/phone";
-import { emojiText } from "@repo/ui/phone/emoji";
-import { useHeaderMarks } from "./header-marks";
-import { HeaderMenu, loneEntry } from "./header-menu";
-import { Menu, type MenuEntry, useMenu } from "@repo/ui/phone/menu";
-import { pressTag } from "@repo/ui/phone/press-name";
-import { Symbol } from "@repo/ui/phone/symbol";
-import { SMALL_SYMBOL_REACH } from "@repo/ui/phone/touch";
-import { useBackRoom } from "@repo/ui/phone/way-back";
+import { emojiText } from "../emoji/emoji.phone";
+import { useHeaderMarks } from "../header-marks/header-marks.phone";
+import { HeaderMenu, loneEntry } from "../header-menu/header-menu.phone";
+import { Menu, type MenuEntry, useMenu } from "../menu/menu.phone";
+import { pressTag } from "../press-name/press-name.phone";
+import { Symbol } from "../symbol/symbol.phone";
+import { SMALL_SYMBOL_REACH } from "../touch/touch.phone";
+import { useBackRoom } from "../way-back/way-back.phone";
 
 type TopLine = {
   words: string;

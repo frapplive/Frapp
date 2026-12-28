@@ -58,5 +58,4 @@ export const ON_GLASS_FILES = [
   "ui/dictation.tsx",
   "ui/drop-foot.tsx",
   "ui/drop-words.tsx",
-  "ui/top-name.tsx",
 ] as const;

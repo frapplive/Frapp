@@ -75,7 +75,7 @@ import { Popover, openBeside, type Box } from "@repo/ui/phone/popover";
 import { Button } from "@repo/ui/phone/button";
 import { Face } from "@repo/ui/phone/face";
 import { TextArea, TextField } from "@repo/ui/phone/field";
-import { HeaderMenu } from "../ui/header-menu";
+import { HeaderMenu } from "@repo/ui/phone/header-menu";
 import type { MenuEntry } from "@repo/ui/phone/menu";
 import { useAskAboutRow } from "../ask/ask-from";
 import { Group } from "@repo/ui/phone/group";

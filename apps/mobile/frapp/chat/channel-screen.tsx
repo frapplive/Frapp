@@ -111,7 +111,7 @@ import { EmptyPlace } from "@repo/ui/phone/empty-place";
 import { Face } from "@repo/ui/phone/face";
 import { useFailureToast } from "@repo/ui/phone/failure-toast";
 import { Symbol } from "@repo/ui/phone/symbol";
-import { TopName } from "../ui/top-name";
+import { TopName } from "@repo/ui/phone/top-name";
 import type { MenuEntry } from "@repo/ui/phone/menu";
 import { AskCardForms } from "../ask/ask-card-forms";
 import { useAskAboutRow } from "../ask/ask-from";

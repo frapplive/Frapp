@@ -389,7 +389,7 @@ import { ThreadScreen } from "@/frapp/chat/thread-screen";
 import { AskCardForms } from "@/frapp/ask/ask-card-forms";
 import { JumpLine } from "@/frapp/chat/jump-line";
 import { channelPath } from "@/frapp/shell/places";
-import { TopPlace } from "@/frapp/ui/top-name";
+import { TopPlace } from "@repo/ui/phone/top-name";
 import { FrappUi } from "@/frapp/ui/provider";
 import { suggestRow } from "@/test/suggest-rows";
 import { drawnText, screenText } from "@/test/screen-text";

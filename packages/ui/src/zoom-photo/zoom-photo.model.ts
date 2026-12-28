@@ -1,16 +1,14 @@
 import { zoom } from "@repo/theme/tokens";
 
 /**
- * The zoom arithmetic behind the chat image viewer's pinch, pan and
- * double-tap (#2874), kept pure so it can be tested off the device.
+ * How a photo is zoomed and moved about, on web and the phone.
  *
- * Every function here is a worklet: the gesture callbacks in
- * `frapp/ui/zoom-photo.tsx` call them on the UI thread. Off the
- * device the `"worklet"` directive is an inert string.
+ * Every function here is a worklet: the phone's gestures call them on the UI
+ * thread. Anywhere else the `"worklet"` directive is an inert string.
  *
- * The image is drawn with `translate(x, y) scale(scale)` about the centre of
- * the stage it fills, so `x` and `y` are offsets from that centre, in points,
- * and a focal point is given relative to the centre too.
+ * The photo is drawn with `translate(x, y) scale(scale)` about the middle of
+ * the stage it is in, so `x` and `y` are offsets from that middle, and a focal
+ * point is given from it too.
  */
 export interface ZoomState {
   scale: number;
@@ -20,7 +18,7 @@ export interface ZoomState {
 
 export const UNZOOMED: ZoomState = { scale: 1, x: 0, y: 0 };
 
-/** The closest a pinch can zoom in: web's zoom goes as far (#8280). */
+/** The closest it can be zoomed in. */
 export const MAX_SCALE = zoom.max;
 /**
  * How far a pinch may shrink the image below its fitted size while the
@@ -76,13 +74,21 @@ export function fittedSize(natural: Size, stage: Size): Size {
   return { width: natural.width * fit, height: natural.height * fit };
 }
 
+/** How far a zoomed photo can slide each way before its edge meets the stage's. */
+function room(scale: number, stage: Size, content: Size) {
+  "worklet";
+  return {
+    x: Math.max(0, (scale * content.width - stage.width) / 2),
+    y: Math.max(0, (scale * content.height - stage.height) / 2),
+  };
+}
+
 /**
- * Where the image comes to rest when the fingers lift: back to fitted if it
- * was shrunk, otherwise pulled back until its edges meet the stage's, or
- * centred on an axis where the zoomed image is still smaller than the stage.
- * The bound is the drawn image (`content`, from {@link fittedSize}), not the
- * stage: a letterboxed photo is shorter than the stage, and bounding it by the
- * stage let it be dragged off into empty space.
+ * Where the photo comes to rest: back to fitted if it was shrunk, otherwise
+ * pulled back until its edges meet the stage's, or in the middle on an axis
+ * where it is still smaller than the stage. The bound is the drawn photo
+ * (`content`, from {@link fittedSize}), not the stage: a letterboxed one is
+ * shorter than the stage, and could be dragged off into empty space.
  */
 export function settle(
   state: ZoomState,
@@ -91,12 +97,32 @@ export function settle(
 ): ZoomState {
   "worklet";
   if (state.scale <= 1) return UNZOOMED;
-  const maxX = Math.max(0, (state.scale * content.width - stage.width) / 2);
-  const maxY = Math.max(0, (state.scale * content.height - stage.height) / 2);
+  const most = room(state.scale, stage, content);
   return {
     scale: state.scale,
-    x: clamp(state.x, -maxX, maxX),
-    y: clamp(state.y, -maxY, maxY),
+    x: clamp(state.x, -most.x, most.x),
+    y: clamp(state.y, -most.y, most.y),
+  };
+}
+
+/**
+ * At this scale, showing the part of the photo that is `at` across the stage,
+ * 0 to 1 each way: a mouse's place, which reaches an edge as the pointer does.
+ */
+export function aimAt(
+  scale: number,
+  at: readonly [number, number],
+  stage: Size,
+  content: Size,
+): ZoomState {
+  "worklet";
+  const to = clamp(scale, 1, MAX_SCALE);
+  if (to === 1) return UNZOOMED;
+  const most = room(to, stage, content);
+  return {
+    scale: to,
+    x: (1 - 2 * at[0]) * most.x,
+    y: (1 - 2 * at[1]) * most.y,
   };
 }
 
