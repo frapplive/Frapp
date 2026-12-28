@@ -27,7 +27,7 @@
     border-radius: var(--fr-radius-pane);
   }
   .ui-radio-ring:where(.ui-radio-ring--picked-ring) {
-    border-color: var(--fr-color-accent-primary);
+    border-color: var(--accent-primary, #ddb844);
   }
   .ui-radio-name {
     margin: 0;
