@@ -1,7 +1,9 @@
 import { CopyImageError, runImageCopy } from "@repo/chat-core/copy-image";
+import { useCopyImageAction } from "@repo/hooks/use-copy-image-action";
 import { captureUiEvent } from "@repo/observability/identified-posthog";
 import { PHOTO_MAX_EDGE, PHOTOS_COPY } from "@repo/validation";
 import { drawnAs } from "@/lib/chat/photo-preview";
+import type { PhotoAction } from "@repo/ui/web/photo-viewer";
 import { errorToast, toast } from "@repo/ui/web/toast";
 
 /** The only picture type every browser's clipboard takes. */
@@ -106,4 +108,16 @@ export function copyImage(url: string): Promise<void> {
     record: (result) =>
       captureUiEvent("copied", { target: PHOTOS_COPY.copyImage, ...result }),
   });
+}
+
+/**
+ * Copy Image in a photo viewer's top bar, beside Download (`PhotoViewer`
+ * `actions`): the chat, album and task viewers all have it (#8634). The
+ * desktop app has no right-click menu of its own over a photo, so this is
+ * the way in there. None where the browser can't copy a picture; busy while
+ * a photo is on its way to the clipboard, and until its link is read.
+ */
+export function useCopyImage(url: string | null): PhotoAction | null {
+  const action = useCopyImageAction(url, () => copyImage(url ?? ""));
+  return canCopyImages() ? action : null;
 }

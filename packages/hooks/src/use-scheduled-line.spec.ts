@@ -13,6 +13,8 @@ const hooks = vi.hoisted(() => ({
   send: { mutate: vi.fn(), isPending: false },
   remove: { mutate: vi.fn(), isPending: false },
   update: { mutate: vi.fn(), isPending: false },
+  /** Who the channel's `@` can reach, once it is read. */
+  members: [] as { user_id: string; display_name: string }[],
 }));
 vi.mock("./use-scheduled-messages", () => ({
   useScheduledMessages: (channelId: string, threadRootId: string | null) => {
@@ -22,6 +24,9 @@ vi.mock("./use-scheduled-messages", () => ({
   useSendScheduledMessageNow: () => hooks.send,
   useDeleteScheduledMessage: () => hooks.remove,
   useUpdateScheduledMessage: () => hooks.update,
+}));
+vi.mock("./composer-mentions", () => ({
+  useComposerMentions: () => ({ members: hooks.members, roles: [] }),
 }));
 vi.mock("./record-mentions", () => ({
   useRecordMentionLabelFor: () => () => "+Wash the rags",
@@ -66,6 +71,7 @@ const last = (mutation: { mutate: ReturnType<typeof vi.fn> }) =>
 beforeEach(() => {
   vi.useFakeTimers({ now: NOW, toFake: ["Date"] });
   hooks.rows = [];
+  hooks.members = [];
   hooks.asked.mockReset();
   for (const mutation of [hooks.send, hooks.remove, hooks.update]) {
     mutation.mutate.mockReset();
@@ -169,6 +175,27 @@ describe("what is scheduled here", () => {
 });
 
 describe("editing one", () => {
+  it("keeps who its words already name as picks, once the channel's people are read", () => {
+    const { result, rerender } = renderHook(() =>
+      useScheduledEdit(
+        row({
+          content: "@Sam bring the keys",
+          mention_picks: [{ user_id: "u2", label: "Sam" }],
+        }),
+        [],
+      ),
+    );
+    expect(result.current.reached).toMatchObject({
+      of: "s1",
+      rostered: false,
+      people: [{ user_id: "u2" }],
+      roles: [],
+    });
+    hooks.members = [{ user_id: "u2", display_name: "Sam" }];
+    rerender();
+    expect(result.current.reached.rostered).toBe(true);
+  });
+
   const TASK = "11111111-1111-4111-8111-111111111111";
   const ROLE = { kind: "role" as const, id: "r1", label: "Cabinet" };
   const mentions = {

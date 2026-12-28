@@ -33,11 +33,11 @@ import { CAMERA_ROLL_NAME } from "@/lib/save-photos";
 import { color, opacity, radius, size, space } from "@repo/theme/phone";
 import { useAndroidBack } from "@repo/ui/phone/android-back";
 import type { BarAsks } from "@repo/ui/phone/bar-asks";
-import { copyImage, useCopyImageAction } from "../ui/copy-image";
+import { copyImage, useCopyImage } from "../ui/copy-image";
 import { EmptyPlace } from "@repo/ui/phone/empty-place";
 import { Header } from "../ui/header";
 import { LongPress, type MenuEntry } from "@repo/ui/phone/menu";
-import { PhotoPages, type PhotoPage } from "../ui/photo-pages";
+import { type PhonePhoto, PhotoViewer } from "@repo/ui/phone/photo-viewer";
 import { Poster } from "../ui/poster";
 import { savePhotoAction, usePhotoSaver } from "../ui/photo-save";
 import { Screen } from "../ui/screen";
@@ -69,7 +69,7 @@ function photoName(index: number, total: number): string {
  * pushed from Photos as `/photo-album?id=<id>`: its cover across the top of
  * the screen with its name on it (`AlbumPoster`), and its photos under it,
  * a large one every few lines (`AlbumGrid`), each opening full screen to
- * swipe through (`ui/photo-pages.tsx`, the frame chat's photos open in).
+ * swipe through (`PhotoViewer`, which chat's photos open in too).
  * **Add photos** is in the bar beside the count, for every member. An album
  * with nothing in it has its name in a plain header.
  *
@@ -474,8 +474,8 @@ function AlbumPhotoPages({
     shown ? Math.min(count, at + 1 + READ_AHEAD) : 0,
     onReadFailed,
   );
-  const copy = useCopyImageAction(shown);
-  const pages = useMemo<PhotoPage[]>(
+  const copy = useCopyImage(shown);
+  const pages = useMemo<PhonePhoto[]>(
     () =>
       album.photos.map((photo) => ({
         id: photo.id,
@@ -486,8 +486,8 @@ function AlbumPhotoPages({
     [album.photos, album.title],
   );
   return (
-    <PhotoPages
-      pages={pages}
+    <PhotoViewer
+      photos={pages}
       total={count}
       openId={openId}
       onShow={onShow}

@@ -6,7 +6,7 @@ import { Dialog } from "@repo/ui/web/dialog";
 import { ContextMenu, MoreMenu, moreEntry } from "@repo/ui/web/menu";
 import { Popover } from "@repo/ui/web/popover";
 import { TimeField } from "@repo/ui/web/time-field";
-import { Viewer } from "./viewer";
+import { Viewer } from "@repo/ui/web/viewer";
 
 /**
  * A float opened inside a dialog takes the dialog's layer (#7685). On the

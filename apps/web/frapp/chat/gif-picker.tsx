@@ -2,35 +2,27 @@
 
 import {
   useEffect,
-  useMemo,
   useRef,
-  useState,
   type ReactElement,
   type ReactNode,
   type RefObject,
 } from "react";
-import { gifColumns, gifTileHeight } from "@repo/chat-core/gif-layout";
 import {
-  useAutoplayGifs,
-  useGifFavorites,
-  useGifSearch,
-  useToggleGifFavorite,
-  type GifResult,
-} from "@repo/hooks";
-import { failureLine } from "@repo/hooks/error-copy";
-import { size, space } from "@repo/theme/tokens";
+  GIF_TABS,
+  type GifList,
+  useGifPicker,
+} from "@repo/hooks/use-gif-picker";
+import type { GifResult } from "@repo/hooks/use-gifs";
 import { GIF_PICKER_WORDS } from "@repo/validation";
 import { Button } from "@repo/ui/web/button";
-import { cn } from "../ui/cn";
 import { SearchField } from "@repo/ui/web/field";
-import { FOCUS_CLASS } from "@repo/ui/web/focus";
+import { GifGrid, GifPlaces } from "@repo/ui/web/gif-grid";
 import { Popover } from "@repo/ui/web/popover";
 import { Tabs } from "@repo/ui/web/segments";
 import { EmptyLine } from "@repo/ui/web/empty-line";
 import { ErrorCard } from "@repo/ui/web/error-card";
-import { Symbol } from "@repo/ui/web/symbol";
 import { errorToast } from "@repo/ui/web/toast";
-import { GifStill, useGifHover } from "./gif-image";
+import { MoreSentinel } from "../ui/more-sentinel";
 
 /**
  * The GIF picker (#4631, R6Composer): the composer's plus opens it, as the
@@ -98,11 +90,6 @@ export function GifPicker({
   );
 }
 
-type GifTab = "search" | "favorites";
-
-/** Two columns across the popover, inside its inset, with a gap between. */
-const TILE_WIDTH = (size.popover - space[3] * 2 - space[2]) / 2;
-
 function GifPanel({
   provider,
   onPick,
@@ -110,105 +97,56 @@ function GifPanel({
   provider: string;
   onPick: (gif: GifResult) => void;
 }) {
-  const [tab, setTab] = useState<GifTab>("search");
-  const [query, setQuery] = useState("");
-  const search = useGifSearch(query, tab === "search");
-  const favorites = useGifFavorites();
-  const toggle = useToggleGifFavorite();
-
-  const star = (gif: GifResult) => {
-    const starred = !favorites.isStarred(gif.id);
-    toggle.mutate(
-      { gif, starred },
-      {
-        onError: (error) =>
-          errorToast({
-            line: failureLine(
-              error,
-              starred
-                ? GIF_PICKER_WORDS.starFailed
-                : GIF_PICKER_WORDS.unstarFailed,
-            ),
-          }),
-      },
-    );
-  };
-
-  const grid = (results: readonly GifResult[]) => (
-    <GifColumns
-      results={results}
-      dimmed={tab === "search" && search.isSearching}
-      isStarred={favorites.isStarred}
-      onStar={star}
-      onPick={onPick}
-    />
+  const { tab, setTab, query, setQuery, list, star, ...drawn } = useGifPicker(
+    (line) => errorToast({ line }),
   );
-
+  const { shows } = list;
+  const results = (
+    <GifScroller key={tab} list={list}>
+      {shows.kind === "failed" ? (
+        <ErrorCard title={shows.title} onRetry={shows.retry} />
+      ) : shows.kind === "loading" ? (
+        <GifPlaces />
+      ) : shows.kind === "none" ? (
+        <EmptyLine line={shows.line} />
+      ) : (
+        <GifGrid
+          gifs={shows.gifs}
+          waiting={shows.waiting}
+          autoplay={drawn.autoplay}
+          isStarred={drawn.isStarred}
+          onStar={star}
+          onPick={onPick}
+        />
+      )}
+    </GifScroller>
+  );
+  const field = GIF_PICKER_WORDS.field(provider);
   return (
     <div className="fr:flex fr:flex-col fr:px-3 fr:pt-3">
       <Tabs
         label={GIF_PICKER_WORDS.label}
         value={tab}
         onChange={setTab}
-        tabs={[
-          {
-            value: "search",
-            label: GIF_PICKER_WORDS.search,
-            content: (
+        tabs={GIF_TABS.map((of) => ({
+          ...of,
+          content:
+            of.value === "search" ? (
               <div className="fr:flex fr:flex-col fr:gap-2">
                 <SearchField
                   value={query}
                   onChange={setQuery}
-                  label={GIF_PICKER_WORDS.field(provider)}
-                  placeholder={GIF_PICKER_WORDS.field(provider)}
+                  label={field}
+                  placeholder={field}
                   size="base"
                   autoFocus
                 />
-                <GifScroller
-                  resetKey={query}
-                  busy={search.isLoading || search.isSearching}
-                  hasMore={search.hasNextPage}
-                  loadingMore={search.isFetchingNextPage}
-                  moreFailed={search.isFetchNextPageError}
-                  onMore={() => void search.fetchNextPage()}
-                >
-                  {search.isError && search.results.length === 0 ? (
-                    <ErrorCard
-                      title={GIF_PICKER_WORDS.failed}
-                      onRetry={() => void search.refetch()}
-                    />
-                  ) : search.isLoading ? (
-                    <GifSkeleton />
-                  ) : search.results.length === 0 ? (
-                    <EmptyLine line={GIF_PICKER_WORDS.noMatch(query.trim())} />
-                  ) : (
-                    grid(search.results)
-                  )}
-                </GifScroller>
+                {results}
               </div>
+            ) : (
+              results
             ),
-          },
-          {
-            value: "favorites",
-            label: GIF_PICKER_WORDS.favorites,
-            content: (
-              <GifScroller resetKey="favorites" busy={favorites.isLoading}>
-                {favorites.isError ? (
-                  <ErrorCard
-                    title={GIF_PICKER_WORDS.favoritesFailed}
-                    onRetry={() => void favorites.refetch()}
-                  />
-                ) : favorites.isLoading ? (
-                  <GifSkeleton />
-                ) : favorites.favorites.length === 0 ? (
-                  <EmptyLine line={GIF_PICKER_WORDS.noFavorites} />
-                ) : (
-                  grid(favorites.favorites)
-                )}
-              </GifScroller>
-            ),
-          },
-        ]}
+        }))}
       />
     </div>
   );
@@ -216,48 +154,21 @@ function GifPanel({
 
 /**
  * The list's box, at the emoji list's height so the two panels match, and
- * the next page when its foot comes into view. Not after a failed load: a
- * fresh observer fires at once, so it would retry in a loop; the button at
- * the foot retries instead.
+ * the next page as its foot comes near. A page that failed waits for the
+ * button there.
  */
 function GifScroller({
-  resetKey,
-  busy,
-  hasMore = false,
-  loadingMore = false,
-  moreFailed = false,
-  onMore,
+  list: { busy, startsOver, more },
   children,
 }: {
-  resetKey: string;
-  busy: boolean;
-  hasMore?: boolean;
-  loadingMore?: boolean;
-  moreFailed?: boolean;
-  onMore?: () => void;
+  list: GifList;
   children: ReactNode;
 }) {
   const viewport = useRef<HTMLDivElement>(null);
-  const foot = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const target = foot.current;
-    if (!onMore || !target || !hasMore || moreFailed) return;
-    if (typeof IntersectionObserver === "undefined") return;
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (entries.some((entry) => entry.isIntersecting) && !loadingMore) {
-          onMore();
-        }
-      },
-      { root: viewport.current, rootMargin: "120px" },
-    );
-    observer.observe(target);
-    return () => observer.disconnect();
-  }, [hasMore, loadingMore, moreFailed, onMore]);
   // A new search starts at the top.
   useEffect(() => {
     viewport.current?.scrollTo?.({ top: 0 });
-  }, [resetKey]);
+  }, [startsOver]);
   return (
     <div
       ref={viewport}
@@ -265,178 +176,18 @@ function GifScroller({
       className="fr:-mx-3 fr:h-picker-list fr:overflow-y-auto fr:px-3 fr:pb-3"
     >
       {children}
-      {moreFailed && onMore ? (
+      {more?.failed ? (
         <div className="fr:flex fr:justify-center fr:pt-2">
           <Button
             label={GIF_PICKER_WORDS.moreFailed}
             variant="quiet"
             size="small"
-            onClick={onMore}
+            onClick={more.load}
           />
         </div>
+      ) : more && !more.loading ? (
+        <MoreSentinel onReach={more.load} withinRef={viewport} />
       ) : null}
-      <div ref={foot} aria-hidden="true" className="fr:h-px" />
-    </div>
-  );
-}
-
-/**
- * A tile is held between a row's height and one and a half photos', in
- * the columns both apps lay out (`@repo/chat-core/gif-layout`).
- */
-const TILE_BOUNDS = {
-  min: size.row,
-  max: size.photo * 1.5,
-  gap: space[2],
-};
-
-const tileHeight = (gif: GifResult) =>
-  gifTileHeight(gif, TILE_WIDTH, TILE_BOUNDS);
-
-function GifColumns({
-  results,
-  dimmed,
-  isStarred,
-  onStar,
-  onPick,
-}: {
-  results: readonly GifResult[];
-  dimmed: boolean;
-  isStarred: (id: string) => boolean;
-  onStar: (gif: GifResult) => void;
-  onPick: (gif: GifResult) => void;
-}) {
-  const columns = useMemo(
-    () => gifColumns(results, TILE_WIDTH, TILE_BOUNDS),
-    [results],
-  );
-  return (
-    // The last results stay while the next search loads, dimmed in place,
-    // so the grid never flashes empty.
-    <div
-      className={cn(
-        "fr:flex fr:items-start fr:gap-2 fr:transition-opacity fr:duration-micro",
-        dimmed && "fr:opacity-pressed",
-      )}
-    >
-      {columns.map((column, index) => (
-        <ul
-          key={index}
-          className="fr:m-0 fr:flex fr:min-w-0 fr:flex-1 fr:list-none fr:flex-col fr:gap-2 fr:p-0"
-        >
-          {column.map((gif) => (
-            <li key={gif.id} className="fr:group fr:relative">
-              <GifTile gif={gif} onPick={onPick} />
-              <StarButton
-                starred={isStarred(gif.id)}
-                onPress={() => onStar(gif)}
-              />
-            </li>
-          ))}
-        </ul>
-      ))}
-    </div>
-  );
-}
-
-/**
- * One result. It plays on sight unless Play GIFs automatically is off; then
- * it holds its first frame and plays while hovered or focused, as a GIF in
- * a message does (#6817). A tap sends it, so it carries no "GIF" mark.
- */
-function GifTile({
-  gif,
-  onPick,
-}: {
-  gif: GifResult;
-  onPick: (gif: GifResult) => void;
-}) {
-  const autoplay = useAutoplayGifs();
-  const { playing, on } = useGifHover();
-  const height = tileHeight(gif);
-  return (
-    <button
-      type="button"
-      onClick={() => onPick(gif)}
-      aria-label={GIF_PICKER_WORDS.send(gif.title)}
-      className={cn(
-        "fr:relative fr:block fr:w-full fr:cursor-pointer fr:overflow-hidden fr:rounded-tile fr:border-0 fr:bg-fill-active fr:p-0",
-        FOCUS_CLASS,
-      )}
-      style={{ height }}
-      {...(autoplay ? {} : on)}
-    >
-      {autoplay ? (
-        // eslint-disable-next-line @next/next/no-img-element -- the provider's animated WebP, hotlinked; Next's image optimiser would re-encode it.
-        <img
-          src={gif.preview.url}
-          alt=""
-          loading="lazy"
-          decoding="async"
-          className="fr:block fr:size-full fr:object-cover"
-        />
-      ) : (
-        <GifStill
-          url={gif.preview.url}
-          width={Math.round(TILE_WIDTH)}
-          height={Math.round(height)}
-          playing={playing}
-          className="fr:block fr:size-full fr:object-cover"
-        />
-      )}
-    </button>
-  );
-}
-
-function StarButton({
-  starred,
-  onPress,
-}: {
-  starred: boolean;
-  onPress: () => void;
-}) {
-  const label = starred ? GIF_PICKER_WORDS.unstar : GIF_PICKER_WORDS.star;
-  return (
-    <button
-      type="button"
-      onClick={onPress}
-      aria-pressed={starred}
-      aria-label={label}
-      className={cn(
-        "fr:absolute fr:top-1 fr:right-1 fr:size-control-small fr:cursor-pointer fr:place-items-center fr:rounded-button fr:border-0 fr:bg-float fr:p-0 fr:text-text",
-        // Kept once starred; otherwise while its GIF is under the pointer or
-        // holds the keyboard's focus, as the message toolbar shows.
-        starred
-          ? "fr:grid"
-          : "fr:hidden fr:group-hover:grid fr:group-focus-visible-within:grid",
-        FOCUS_CLASS,
-      )}
-    >
-      <Symbol
-        name={starred ? "starred" : "star"}
-        size="small"
-        className={starred ? "fr:text-warn" : undefined}
-      />
-    </button>
-  );
-}
-
-function GifSkeleton() {
-  return (
-    <div className="fr:flex fr:gap-2" aria-hidden="true">
-      {[0, 1].map((column) => (
-        <div key={column} className="fr:flex fr:flex-1 fr:flex-col fr:gap-2">
-          {[0, 1, 2].map((row) => (
-            <span
-              key={row}
-              className={cn(
-                "fr:block fr:rounded-tile fr:bg-fill-active",
-                (row + column) % 2 ? "fr:h-row-large" : "fr:h-photo",
-              )}
-            />
-          ))}
-        </div>
-      ))}
     </div>
   );
 }

@@ -3,7 +3,6 @@
 import {
   useEffect,
   useId,
-  useMemo,
   useRef,
   useState,
   type ChangeEvent,
@@ -46,14 +45,12 @@ import { IconButton } from "@repo/ui/web/icon-button";
 import { SendButton } from "@repo/ui/web/send-button";
 import { EmojiPicker } from "./emoji-picker";
 import { GifPicker } from "./gif-picker";
-import {
-  DRAFT_SCOPE,
-  MentionList,
-  mentionOptionId,
-  useMentionList,
-  type ComposerMentions,
-  type MentionRoleRow,
-} from "./mention-list";
+import type {
+  ComposerMentions,
+  MentionRoleRow,
+} from "@repo/hooks/composer-mentions";
+import { MentionList } from "./mention-list";
+import { useMentionList } from "./use-mention-list";
 import { FieldChips, fieldChipsStyle } from "./field-chips";
 import {
   type ComposerSent,
@@ -132,7 +129,7 @@ import { useChannelAskAccess } from "../ask/ask-in-channel";
  * message) a question is held with why.
  *
  * Typing `/` in a channel's own box (`slash`, #7873) lists its commands over
- * the field (`slash-list.tsx`); a typed one runs as today's web chat runs it,
+ * the field (`use-composer-slash.tsx`); a typed one runs as today's web chat runs it,
  * or opens the plus's form filled with what was typed (`slash-step` in
  * `@repo/chat-core`). Elsewhere a command is held with why; `/title` is words
  * everywhere.
@@ -369,18 +366,7 @@ export function Composer({
     card?.onRemove();
     field.current?.focus();
   };
-  // The picks an edit's field starts from.
   const { edit } = composer;
-  const editSeed = useMemo(
-    () =>
-      edit && {
-        scope: editScope(edit.of),
-        tasks: [...edit.links],
-        people: edit.people,
-        roles: edit.roles,
-      },
-    [edit],
-  );
   // A forward on its way: the field and the quote wait for its
   // answer, as today's Forward can't be closed while its request is out.
   // Otherwise a remove pressed then would look like a cancel the request
@@ -494,11 +480,11 @@ export function Composer({
     text,
     write,
     mentions,
-    scope: editing ? editScope(editing.messageId) : DRAFT_SCOPE,
+    edit,
     // Frapp's row, where Send would ask it (#7370).
     offersAsk:
       ask !== null && askAccess === "yes" && !editing && !carrying && !answer,
-    seed: editSeed,
+    listId: mentionListId,
     draftPicks,
     onDraftPicksChange,
   });
@@ -517,6 +503,8 @@ export function Composer({
     picks: mention,
     onDraftChange,
   });
+
+  const popup = slashBox.popup ?? mention.popup;
 
   const { send, laterShown, scheduleAt } = useComposerSend(composer, {
     model,
@@ -658,15 +646,7 @@ export function Composer({
       )}
     >
       {slashBox.list}
-      {mention.open ? (
-        <MentionList
-          id={mentionListId}
-          rows={mention.rows}
-          current={mention.current}
-          mentions={mentions}
-          onPick={mention.pick}
-        />
-      ) : null}
+      <MentionList list={mention} />
       {model.quote && target && target.kind !== "card" ? (
         <div data-part="quote">
           <ComposerQuote
@@ -772,16 +752,8 @@ export function Composer({
             }}
             {...mention.fieldProps}
             aria-autocomplete="list"
-            aria-controls={
-              slashBox.popup?.controls ??
-              (mention.open ? mentionListId : undefined)
-            }
-            aria-activedescendant={
-              slashBox.popup?.active ??
-              (mention.activeRow
-                ? mentionOptionId(mentionListId, mention.activeRow)
-                : undefined)
-            }
+            aria-controls={popup?.controls}
+            aria-activedescendant={popup?.active}
             onKeyDown={onKeyDown}
             onPaste={onPaste}
             style={fieldChipsStyle(chips)}
@@ -895,6 +867,3 @@ const COMPOSER_TOASTS: ComposerToasts = {
 const NO_NAMES: readonly string[] = [];
 const NO_ROLES: readonly MentionRoleRow[] = [];
 const NO_CHIPS: readonly PickedMentionSpan[] = [];
-
-/** The scope of an edit's picks. */
-const editScope = (messageId: string) => `edit:${messageId}`;

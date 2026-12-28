@@ -23,7 +23,7 @@ export function TaskPill({ taskId }: { taskId: string }) {
   const { opens, ...shown } = taskMentionShown(data, useNowDate());
   return (
     <RecordPill
-      symbol="done"
+      symbol="task"
       href={opens ? taskPagePath(taskId) : undefined}
       {...shown}
     />

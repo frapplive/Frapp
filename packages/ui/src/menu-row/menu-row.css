@@ -33,6 +33,9 @@
   .ui-menu-row-row:where(.ui-menu-row-row--tone-off) {
     color: var(--fr-color-text-off);
   }
+  .ui-menu-row-row:where(.ui-menu-row-row--tone-quiet) {
+    color: var(--fr-color-text-muted);
+  }
   .ui-menu-row-row:where(.ui-menu-row-row--picked-row) {
     background-color: var(--fr-color-fill-active);
   }
@@ -164,6 +167,34 @@
     color: var(--fr-color-text-muted);
   }
   .ui-menu-row-hint:where(.ui-menu-row-hint--by-touch) {
+    font-size: var(--fr-text-meta);
+    line-height: var(--fr-text-meta--line-height);
+    letter-spacing: var(--fr-text-meta--letter-spacing);
+    font-weight: var(--fr-text-meta--font-weight);
+  }
+  .ui-menu-row-late {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-menu-row-late {
+    color: var(--fr-color-bad);
+  }
+  .ui-menu-row-after {
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-menu-row-after {
+    font-size: var(--fr-text-small);
+    line-height: var(--fr-text-small--line-height);
+    letter-spacing: var(--fr-text-small--letter-spacing);
+    font-weight: var(--fr-text-small--font-weight);
+    max-width: 50%;
+    color: var(--fr-color-text-muted);
+  }
+  .ui-menu-row-after:where(.ui-menu-row-after--by-touch) {
     font-size: var(--fr-text-meta);
     line-height: var(--fr-text-meta--line-height);
     letter-spacing: var(--fr-text-meta--letter-spacing);

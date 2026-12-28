@@ -1,10 +1,10 @@
 "use client";
 
 import { useAutoplayGifs } from "@repo/hooks";
+import { GifStill, useGifHover } from "@repo/ui/web/gif-still";
 import { WaitingGif } from "@repo/ui/web/waiting-picture";
 import type { ComponentProps } from "react";
 import { pictureRowClass, type UnderPictures } from "./composer-uploads";
-import { GifStill, useGifHover } from "./gif-image";
 
 const PICTURE_CLASS = "fr:block fr:size-full fr:object-cover";
 

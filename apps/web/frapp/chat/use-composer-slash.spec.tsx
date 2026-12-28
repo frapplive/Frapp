@@ -88,7 +88,7 @@ const listProps = (on: Box) => {
   const { list } = on.current;
   return isValidElement<{
     id: string;
-    current: number;
+    lit: number;
     onPick: (row: unknown) => void;
   }>(list)
     ? list.props
@@ -128,10 +128,10 @@ describe("the / list", () => {
       active: expect.stringMatching(/-event$/),
     });
     press(result, "ArrowDown");
-    expect(listProps(result)!.current).toBe(1);
+    expect(listProps(result)!.lit).toBe(1);
     expect(result.current.popup!.active).not.toBe(first!.active);
     rerender({ text: "/p" });
-    expect(listProps(result)!.current).toBe(0);
+    expect(listProps(result)!.lit).toBe(0);
   });
 
   it("leaves the keys to a member still composing a letter", () => {

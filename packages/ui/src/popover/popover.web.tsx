@@ -78,8 +78,8 @@ const POPOVER_WIDTH_CLASSES = {
   /** As wide as what is in it. */
   content: "",
   base: "fr:w-popover",
-  /** A member's card, opened from their name (`chat/member-popout.tsx`). */
-  memberCard: "fr:w-member-card fr:max-w-float-room-across",
+  /** For a member's card, and rows whose words are long. */
+  wide: "fr:w-member-card fr:max-w-float-room-across",
 } as const;
 
 /**

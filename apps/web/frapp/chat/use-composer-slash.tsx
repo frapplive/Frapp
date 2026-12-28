@@ -24,14 +24,13 @@ import {
 } from "@repo/chat-core/slash-step";
 import type { useComposerState } from "@repo/hooks/use-composer";
 import { SLASH_WORDS } from "@repo/validation";
-import { errorToast } from "@repo/ui/web/toast";
-import type { useMentionList } from "./mention-list";
 import {
-  SlashChoiceList,
-  slashChoiceId,
-  SlashList,
-  slashOptionId,
-} from "./slash-list";
+  SuggestList,
+  suggestRowId,
+  suggestStep,
+} from "@repo/ui/web/suggest-list";
+import { errorToast } from "@repo/ui/web/toast";
+import type { useMentionList } from "./use-mention-list";
 
 /**
  * A channel's slash commands (#7873): what gates them, who `@member` names,
@@ -204,10 +203,10 @@ export function useComposerSlash({
     // Enter or a click makes one.
     if (choosing) {
       const count = choosing.choices.options.length;
-      if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+      const next = suggestStep(event.key, choosing.at, count);
+      if (next !== null) {
         event.preventDefault();
-        const by = event.key === "ArrowDown" ? 1 : -1;
-        setChoosing({ ...choosing, at: (choosing.at + by + count) % count });
+        setChoosing({ ...choosing, at: next });
         return true;
       }
       if (event.key === "Enter" && !event.shiftKey) {
@@ -228,10 +227,10 @@ export function useComposerSlash({
     }
     // The `/` list, while open, has the arrows, Enter, Tab and Escape.
     if (open) {
-      if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+      const next = suggestStep(event.key, at, rows.length);
+      if (next !== null) {
         event.preventDefault();
-        const by = event.key === "ArrowDown" ? 1 : -1;
-        setCurrent((at + by + rows.length) % rows.length);
+        setCurrent(next);
         return true;
       }
       const row = rows[at];
@@ -258,35 +257,44 @@ export function useComposerSlash({
     return false;
   };
 
-  let list: ReactNode = null;
-  let popup: { controls: string; active: string | undefined } | null = null;
-  if (choosing) {
-    list = (
-      <SlashChoiceList
-        id={choiceListId}
-        choices={choosing.choices}
-        current={choosing.at}
-        onPick={pickChoice}
-      />
-    );
-    popup = {
-      controls: choiceListId,
-      active: slashChoiceId(choiceListId, choosing.at),
-    };
-  } else if (open) {
-    const row = rows[at];
-    list = (
-      <SlashList id={listId} rows={rows} current={at} onPick={pickCommand} />
-    );
-    popup = {
-      controls: listId,
-      active: row && slashOptionId(listId, row),
-    };
-  }
+  const shown = choosing
+    ? {
+        id: choiceListId,
+        label: choosing.choices.title,
+        title: choosing.choices.title,
+        rows: choosing.choices.options.map(({ label, detail }, index) => ({
+          key: `choice-${index}`,
+          label,
+          detail,
+        })),
+        lit: choosing.at,
+      }
+    : open
+      ? {
+          id: listId,
+          label: SLASH_WORDS.list,
+          rows: rows.map(({ name, displayName, description }) => ({
+            key: name,
+            label: `/${displayName ?? name}`,
+            detail: description,
+          })),
+          lit: at,
+        }
+      : null;
+  const row = shown?.rows[shown.lit];
+  const pick = (index: number) => {
+    const choice = choosing?.choices.options[index];
+    const command = rows[index];
+    if (choice) pickChoice(choice);
+    else if (!choosing && command) pickCommand(command);
+  };
 
   return {
-    list,
-    popup,
+    list: shown && <SuggestList {...shown} onPick={pick} />,
+    popup: shown && {
+      controls: shown.id,
+      active: row && suggestRowId(shown.id, row.key),
+    },
     onKeyDown,
     run,
     dropChoices: () => setChoosing(null),

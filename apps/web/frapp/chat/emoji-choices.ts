@@ -2,10 +2,10 @@
 
 import { useSyncExternalStore } from "react";
 import {
+  emojiRanking,
   FREQUENT_EMOJI_STORAGE_KEY,
   parseFrequentEmoji,
   quickReactionsFrom,
-  rankFrequentEmoji,
   seedFromRecentEmoji,
   serializeFrequentEmoji,
   withEmojiUse,
@@ -111,41 +111,15 @@ const uses = localValue<readonly EmojiUse[]>(
 
 const tone = localValue<SkinTone>(SKIN_TONE_STORAGE_KEY, parseSkinTone);
 
-let ranked: { from: readonly EmojiUse[]; list: readonly string[] } | null =
-  null;
-
-/** The ranking, kept while the uses are the same array, for a stable snapshot. */
-function frequentSnapshot(): readonly string[] {
-  const from = uses.get();
-  if (ranked?.from !== from) {
-    ranked = { from, list: rankFrequentEmoji(from, Date.now()) };
-  }
-  return ranked.list;
-}
+const ranking = emojiRanking();
+const frequentSnapshot = () => ranking.frequent(uses.get());
+const quickSnapshot = () => ranking.quick(uses.get());
 
 const NO_EMOJI: readonly string[] = [];
 
 /** Most used first; empty until the first use on this browser. */
 export function useFrequentEmoji(): readonly string[] {
   return useSyncExternalStore(uses.subscribe, frequentSnapshot, () => NO_EMOJI);
-}
-
-let quick: { from: readonly string[]; list: readonly string[] } | null = null;
-
-function sameEmoji(a: readonly string[], b: readonly string[]): boolean {
-  return a.length === b.length && a.every((emoji, at) => emoji === b[at]);
-}
-
-function quickSnapshot(): readonly string[] {
-  const from = frequentSnapshot();
-  if (quick?.from !== from) {
-    const list = quickReactionsFrom(from);
-    // The same four keep the same array: changing conversation reads storage
-    // afresh, and every message's row of reactions would draw again for it.
-    const same = quick && sameEmoji(quick.list, list);
-    quick = { from, list: same ? quick!.list : list };
-  }
-  return quick.list;
 }
 
 const DEFAULT_QUICK = quickReactionsFrom([]);
@@ -179,6 +153,5 @@ export function chooseSkinTone(next: SkinTone): void {
 export function resetEmojiChoicesForTests(): void {
   uses.forget();
   tone.forget();
-  ranked = null;
-  quick = null;
+  ranking.forget();
 }

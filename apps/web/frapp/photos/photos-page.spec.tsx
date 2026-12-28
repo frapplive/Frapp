@@ -588,7 +588,7 @@ describe("an album (#7694)", () => {
     renderPage();
     await userEvent.click(screen.getByRole("button", { name: "Photo 1 of 3" }));
     const viewer = await screen.findByRole("dialog", { name: "Spring formal" });
-    const surface = within(viewer).getByTestId("media-viewer-stage");
+    const surface = within(viewer).getByTestId("photo-viewer-stage");
     fireEvent.pointerDown(surface, { clientX: 300, clientY: 100 });
     fireEvent.pointerUp(surface, { clientX: 150, clientY: 110 });
     expect(within(viewer).getByText("2 of 3")).toBeInTheDocument();

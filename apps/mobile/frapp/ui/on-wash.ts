@@ -54,10 +54,8 @@ export const DROP_QUIET_MARK = color.textFaint;
  */
 export const ON_GLASS_FILES = [
   "chat/composer-strips.tsx",
-  "chat/mention-list.tsx",
   "chat/scheduled.tsx",
   "ui/dictation.tsx",
   "ui/drop-foot.tsx",
   "ui/drop-words.tsx",
-  "ui/top-name.tsx",
 ] as const;

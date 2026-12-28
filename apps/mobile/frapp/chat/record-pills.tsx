@@ -28,7 +28,7 @@ export function TaskPill({
   const { opens, ...shown } = taskMentionShown(data, useNowDate());
   return (
     <RecordPill
-      symbol="done"
+      symbol="task"
       onOpen={opens ? opener("task", taskId) : undefined}
       onHold={onHold}
       {...shown}

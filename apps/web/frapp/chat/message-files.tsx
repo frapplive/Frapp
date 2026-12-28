@@ -15,7 +15,7 @@ import {
 import {
   FILE_ROW_ATTRIBUTE,
   PHOTO_TILE_ATTRIBUTE,
-  PhotoViewer,
+  MessagePhotoViewer,
   type PhotoSender,
 } from "./photo-viewer";
 
@@ -93,7 +93,7 @@ export function MessageAttachments({
               onOpen={() => setOpenId(photo.id)}
             />
           ))}
-          <PhotoViewer
+          <MessagePhotoViewer
             photos={media}
             refresh={async (id) => {
               const read = await refetch();

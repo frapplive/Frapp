@@ -24,6 +24,7 @@ import { AuditLine } from "@repo/ui/phone/audit-line";
 import { Bubble } from "@repo/ui/phone/bubble";
 import { Byline, LeadName } from "@repo/ui/phone/byline";
 import { ChannelFact } from "@repo/ui/phone/channel-fact";
+import { SuggestList } from "@repo/ui/phone/suggest-list";
 import {
   MessageCode,
   MessageEmphasis,
@@ -156,7 +157,25 @@ import { faceStates } from "@repo/ui/states/face";
 import { fileTileStates } from "@repo/ui/states/file-tile";
 import { densityPictureStates } from "@repo/ui/states/density-picture";
 import { kindMarkStates } from "@repo/ui/states/kind-mark";
-import { menuRowStates } from "@repo/ui/states/menu-row";
+import { menuRowStates, optionStates } from "@repo/ui/states/menu-row";
+import { EMOJI_COLUMNS } from "@repo/chat-core/emoji";
+import { suggestListStates } from "@repo/ui/states/suggest-list";
+import {
+  EMOJI_SECTIONS,
+  emojiLineStates,
+  emojiSectionsStates,
+  skinToneStates,
+} from "@repo/ui/states/emoji-grid";
+import { gifGridStates } from "@repo/ui/states/gif-grid";
+import {
+  EmojiLine,
+  EmojiSectionName,
+  EmojiSections,
+  NoEmoji,
+  SkinToneButton,
+  SkinTones,
+} from "@repo/ui/phone/emoji-grid";
+import { GifGrid, GifPlaces } from "@repo/ui/phone/gif-grid";
 import { rowStates } from "@repo/ui/states/row";
 import { tallyStates, tallyTileStates } from "@repo/ui/states/tally";
 import { paperChipStates } from "@repo/ui/states/paper-chip";
@@ -191,6 +210,9 @@ import {
 import { ChatChoice, ChatChoices } from "@repo/ui/phone/chat-choice";
 import { ChatOffers } from "@repo/ui/phone/chat-offer";
 import { ForwardedCard } from "@repo/ui/phone/forwarded-card";
+import { PinnedMessage } from "@repo/ui/phone/pinned-message";
+import { ScheduledCount } from "@repo/ui/phone/scheduled-count";
+import { scheduledCountStates } from "@repo/ui/states/scheduled-count";
 import { TimeAnswers } from "@repo/ui/phone/time-answers";
 import { chatChoiceStates } from "@repo/ui/states/chat-choice";
 import { chatOfferStates } from "@repo/ui/states/chat-offer";
@@ -200,6 +222,7 @@ import {
   cardTypeStates,
 } from "@repo/ui/states/chat-card";
 import { forwardedCardStates } from "@repo/ui/states/forwarded-card";
+import { pinnedMessageStates } from "@repo/ui/states/pinned-message";
 import { timeAnswersStates } from "@repo/ui/states/time-answers";
 import { AtInset } from "@repo/ui/phone/edge";
 import { Button } from "@repo/ui/phone/button";
@@ -226,6 +249,7 @@ import {
   MenuLine,
   menuRow,
   MenuRowBody,
+  OptionBody,
   MenuTile,
   MenuTiles,
 } from "@repo/ui/phone/menu-row";
@@ -1740,6 +1764,33 @@ export function Forms({ say }: { say: Say }) {
                 <Note>{state}</Note>
               </View>
             ))}
+            {Object.entries(pinnedMessageStates).map(
+              ([state, { props, unpins }]) => (
+                <View key={state}>
+                  <PinnedMessage
+                    {...props}
+                    onGo={() => toast({ line: "Go to the message" })}
+                    onUnpin={
+                      unpins ? () => toast({ line: "Unpinned" }) : undefined
+                    }
+                  >
+                    <Text style={styles.forwarded}>
+                      Formal tickets are live.
+                    </Text>
+                  </PinnedMessage>
+                  <Note>{state}</Note>
+                </View>
+              ),
+            )}
+            {Object.entries(scheduledCountStates).map(([state, props]) => (
+              <View key={state}>
+                <ScheduledCount
+                  {...props}
+                  onOpen={() => say("Scheduled messages")}
+                />
+                <Note>{state}</Note>
+              </View>
+            ))}
           </Stack>
         </AtInset>
       </Section>
@@ -2509,7 +2560,75 @@ export function Layers({ say }: { say: Say }) {
                 <MenuRowBody {...props} />
               </Pressable>
             ))}
+            {Object.entries(optionStates).map(([state, { props }]) => (
+              <Pressable key={state} accessible={false} {...menuRow(props)}>
+                <OptionBody {...props} />
+              </Pressable>
+            ))}
           </View>
+        </AtInset>
+        {Object.entries(suggestListStates).map(([state, { label, rows }]) => (
+          <View key={state}>
+            <Note>{`As you type: ${state}`}</Note>
+            <SuggestList
+              label={label}
+              rows={rows}
+              onPick={() => say("Picked")}
+            />
+          </View>
+        ))}
+        <Note>The emoji picker: lines, tones and sections</Note>
+        <View>
+          <EmojiSectionName>Smileys & emotion</EmojiSectionName>
+          {Object.entries(emojiLineStates).map(([state, emojis]) => (
+            <EmojiLine
+              key={state}
+              emojis={emojis}
+              columns={EMOJI_COLUMNS}
+              nameOf={(emoji) => emoji}
+              onPick={() => say("Picked")}
+            />
+          ))}
+          {Object.entries(skinToneStates).map(([state, { tone, open }]) => (
+            <View key={state}>
+              <SkinToneButton
+                tone={tone}
+                open={open}
+                onPress={() => say("Skin tones")}
+              />
+              {open ? (
+                <SkinTones tone={tone} onPick={() => say("Picked")} />
+              ) : null}
+            </View>
+          ))}
+          {Object.entries(emojiSectionsStates).map(([state, { at }]) => (
+            <EmojiSections
+              key={state}
+              sections={EMOJI_SECTIONS}
+              at={at}
+              onJump={() => say("Jumped")}
+            />
+          ))}
+        </View>
+        <View style={styles.none}>
+          <NoEmoji />
+        </View>
+        <Note>GIFs: a tap sends, a press and hold keeps one</Note>
+        <AtInset>
+          {Object.entries(gifGridStates).map(
+            ([state, { starred, ...grid }]) => (
+              <GifGrid
+                key={state}
+                {...grid}
+                width={size.photo}
+                autoplay
+                isStarred={(id) => starred.includes(id)}
+                onStar={() => say("Kept")}
+                onPick={() => say("Sent")}
+              />
+            ),
+          )}
+          <GifPlaces />
         </AtInset>
         <Note>The same rows from the More button and from a long press</Note>
         <View style={styles.pane}>
@@ -2623,6 +2742,7 @@ export function Layers({ say }: { say: Say }) {
 }
 
 const styles = StyleSheet.create({
+  none: { height: size.rowLarge },
   // What floats is as wide as its words.
   floats: { alignItems: "flex-start" },
   loading: { gap: space[2.5] },

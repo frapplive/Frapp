@@ -240,22 +240,3 @@ export function useSendScheduledMessageNow() {
     onSettled: invalidate,
   });
 }
-
-/**
- * What a scheduled message carries besides its text (#4971), as its list row
- * says it: "Reply · 2 photos", "In a thread · 1 file". `null` for plain text.
- */
-export function scheduledMessageExtras(
-  row: Pick<ScheduledMessage, "attachments" | "reply_to_id" | "thread_root_id">,
-): string | null {
-  const parts: string[] = [];
-  if (row.thread_root_id) parts.push("In a thread");
-  else if (row.reply_to_id) parts.push("Reply");
-  const photos = row.attachments.filter((file) =>
-    file.content_type.startsWith("image/"),
-  ).length;
-  const files = row.attachments.length - photos;
-  if (photos > 0) parts.push(photos === 1 ? "1 photo" : `${photos} photos`);
-  if (files > 0) parts.push(files === 1 ? "1 file" : `${files} files`);
-  return parts.length > 0 ? parts.join(" · ") : null;
-}

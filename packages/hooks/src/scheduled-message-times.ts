@@ -17,6 +17,7 @@ import {
   midSentence,
   SCHEDULED_MESSAGE_MAX_AHEAD_DAYS,
 } from "@repo/validation";
+import { countOf } from "./google-drive-line";
 
 /** What the presets send at: 9 AM, Slack's default. */
 const SCHEDULE_PRESET_HOUR = 9;
@@ -209,6 +210,29 @@ export function scheduledFailureCopy(
     default:
       return "Not sent.";
   }
+}
+
+type ScheduledExtras = {
+  attachments: readonly { content_type: string }[];
+  reply_to_id: string | null;
+  thread_root_id: string | null;
+};
+
+/**
+ * What a scheduled message carries besides its text (#4971), as its list row
+ * says it: "Reply · 2 photos", "In a thread · 1 file". `null` for plain text.
+ */
+export function scheduledMessageExtras(row: ScheduledExtras): string | null {
+  const parts: string[] = [];
+  if (row.thread_root_id) parts.push("In a thread");
+  else if (row.reply_to_id) parts.push("Reply");
+  const photos = row.attachments.filter((file) =>
+    file.content_type.startsWith("image/"),
+  ).length;
+  const files = row.attachments.length - photos;
+  if (photos > 0) parts.push(countOf(photos, "photo"));
+  if (files > 0) parts.push(countOf(files, "file"));
+  return parts.length > 0 ? parts.join(" · ") : null;
 }
 
 /**

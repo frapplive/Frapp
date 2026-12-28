@@ -7,7 +7,7 @@ export const recordPillStates: Record<string, RecordPillProps> = {
     facts: [{ says: "Friday, March 6" }],
   },
   "a late task": {
-    symbol: "done",
+    symbol: "task",
     title: "Order shirts",
     facts: [{ says: "Jordan Hale" }, { says: "Due March 2", late: true }],
   },

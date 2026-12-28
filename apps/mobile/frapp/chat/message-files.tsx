@@ -15,7 +15,7 @@ import {
 } from "@/lib/chat/local-photos";
 import { useGifPlayback } from "@/lib/chat/gif-animation";
 import { chatPhotoCacheKey } from "@/lib/chat/photo-cache";
-import { PhotoImage, type PhotoSource } from "@/lib/photo-image";
+import { PhotoImage, type PhotoSource } from "@repo/ui/phone/photo-image";
 import {
   FilesFailed,
   MessageFile,

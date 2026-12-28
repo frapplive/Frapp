@@ -1,4 +1,3 @@
-import { useState } from "react";
 import * as Clipboard from "expo-clipboard";
 import * as FileSystem from "expo-file-system/legacy";
 import { SaveFormat } from "expo-image-manipulator";
@@ -8,11 +7,12 @@ import {
   type CopyImageStep,
   runImageCopy,
 } from "@repo/chat-core/copy-image";
+import { useCopyImageAction } from "@repo/hooks/use-copy-image-action";
 import { captureUiEvent } from "@repo/observability/identified-posthog";
 import { PHOTO_MAX_EDGE, PHOTOS_COPY } from "@repo/validation";
 import { withImage } from "@/lib/render-image";
 import { downloadRemoteFile, headerValue } from "@/lib/share-remote-file";
-import type { PhotoAction } from "./photo-pages";
+import type { PhotoAction } from "@repo/ui/phone/photo-viewer";
 import { errorToast, toast } from "@repo/ui/phone/toast";
 
 /** A photo to copy: a chat photo, an album's, a task's. */
@@ -114,25 +114,14 @@ export function copyImage(photo: CopyablePhoto): Promise<void> {
 }
 
 /**
- * Copy Image, in a photo viewer's bar and menu (`PhotoPages`
+ * Copy Image, in a photo viewer's bar and menu (`PhotoViewer`
  * `actions`), beside Save: the chat, album and task viewers all have it.
  * None while no photo is shown, or while its link is still being read. It
  * is busy while its photo is on the way.
  */
-export function useCopyImageAction(
-  photo: CopyablePhoto | null,
-): PhotoAction | null {
-  const [busyId, setBusyId] = useState<string | null>(null);
-  if (!photo) return null;
-  return {
-    symbol: "copy",
-    label: PHOTOS_COPY.copyImage,
-    busy: busyId === photo.id,
-    onPress: () => {
-      setBusyId(photo.id);
-      void copyImage(photo).finally(() =>
-        setBusyId((now) => (now === photo.id ? null : now)),
-      );
-    },
-  };
+export function useCopyImage(photo: CopyablePhoto | null): PhotoAction | null {
+  const action = useCopyImageAction(photo?.id ?? null, async () => {
+    if (photo) await copyImage(photo);
+  });
+  return photo ? action : null;
 }

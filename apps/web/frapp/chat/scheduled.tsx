@@ -7,24 +7,12 @@ import {
   type ChangeEvent,
   type KeyboardEvent,
 } from "react";
-import {
-  formatScheduledFor,
-  SCHEDULE_COPY,
-  scheduledFailureCopy,
-  scheduledMessageExtras,
-  type ScheduledMessage,
-} from "@repo/hooks";
+import { SCHEDULE_COPY, type ScheduledMessage } from "@repo/hooks";
 import {
   useScheduledEdit,
   useScheduledLine,
 } from "@repo/hooks/use-scheduled-line";
-import {
-  editMentionPicks,
-  type MentionPick,
-  type MentionRolePick,
-} from "@repo/validation";
 import { Button } from "@repo/ui/web/button";
-import { cn } from "../ui/cn";
 import { DayAndTime } from "../ui/day-and-time";
 import {
   Dialog,
@@ -34,14 +22,19 @@ import {
 } from "@repo/ui/web/dialog";
 import { useFailureToast } from "@repo/ui/web/failure-toast";
 import { Field, TextArea } from "@repo/ui/web/field";
-import { FOCUS_CLASS } from "@repo/ui/web/focus";
-import { MoreMenu, type MenuEntry } from "@repo/ui/web/menu";
+import { Group } from "@repo/ui/web/group";
+import { MoreMenu } from "@repo/ui/web/menu";
 import { Popover } from "@repo/ui/web/popover";
-import { Symbol } from "@repo/ui/web/symbol";
+import { Row } from "@repo/ui/web/row";
+import {
+  ScheduledCount,
+  scheduledMenu,
+  scheduledRow,
+} from "@repo/ui/web/scheduled-count";
 import { dismissToast, errorToast, toast } from "@repo/ui/web/toast";
-import { useComposerMentions } from "./composer-mentions";
 import { FieldChips, fieldChipsStyle } from "./field-chips";
-import { MentionList, mentionOptionId, useMentionList } from "./mention-list";
+import { MentionList } from "./mention-list";
+import { useMentionList } from "./use-mention-list";
 import { ownOrigins } from "./own-link";
 
 const TOASTS = { toast, errorToast, dismissToast };
@@ -49,8 +42,8 @@ const TOASTS = { toast, errorToast, dismissToast };
 /**
  * What the member has scheduled here (R15Messages, #4956): a line above the
  * box while there is any, "2 scheduled messages · next tomorrow at 9:00 AM"
- * with how many didn't send, which opens the list. Each row is its time, its
- * words on one line and, for one that didn't send, why, in the bad colour;
+ * with how many didn't send, which opens the list. Each row is its time, why
+ * it didn't send where it didn't, in the bad colour, and its words;
  * its More holds Edit, Send now (not for one that didn't send) and Delete.
  * Only the member sees them, and each posts as them at its time.
  *
@@ -72,85 +65,59 @@ export function ScheduledLine({
   const [editing, setEditing] = useState<ScheduledMessage | null>(null);
   const [deleting, setDeleting] = useState<ScheduledMessage | null>(null);
 
-  const entriesFor = (row: ScheduledMessage): MenuEntry[] => [
-    {
-      label: SCHEDULE_COPY.edit,
-      icon: "edit",
-      onSelect: () => {
+  const entriesFor = (row: ScheduledMessage) =>
+    scheduledMenu({
+      status: row.status,
+      sending,
+      onEdit: () => {
         setOpen(false);
         setEditing(row);
       },
-    },
-    // A message that didn't send goes again through Edit, where an empty
-    // time sends it at once.
-    ...(row.status === "failed"
-      ? []
-      : [
-          {
-            label: SCHEDULE_COPY.sendNow,
-            icon: "messages" as const,
-            disabled: sending,
-            onSelect: () => sendNow(row.id),
-          },
-        ]),
-    "separator",
-    {
-      label: SCHEDULE_COPY.delete,
-      icon: "delete",
-      danger: true,
-      onSelect: () => {
+      onSendNow: () => sendNow(row.id),
+      onDelete: () => {
         setOpen(false);
         setDeleting(row);
       },
-    },
-  ];
+    });
 
   return (
     <>
       {line ? (
-        <Popover
-          open={open}
-          onOpenChange={setOpen}
-          side="top"
-          align="start"
-          label={SCHEDULE_COPY.list}
-          trigger={
-            <button
-              type="button"
-              data-scheduled-line=""
-              className={cn(
-                "fr:mx-pane-pad fr:mt-2 fr:flex fr:cursor-pointer fr:items-center fr:gap-1.5 fr:self-start fr:rounded-bar fr:border-0 fr:bg-transparent fr:p-0 fr:text-meta fr:text-text-muted fr:hover:text-text fr:[&>svg]:size-icon-small",
-                FOCUS_CLASS,
-              )}
-            >
-              <Symbol name="time" />
-              <span>{line.label}</span>
-              {line.failed > 0 ? (
-                <span className="fr:text-bad">
-                  · {SCHEDULE_COPY.notSent(line.failed)}
-                </span>
-              ) : null}
-              <Symbol name="open" />
-            </button>
-          }
-        >
-          <p className="fr:m-0 fr:text-title fr:font-semibold">
-            {SCHEDULE_COPY.list}
-          </p>
-          <ul className="fr:m-0 fr:mt-2 fr:flex fr:max-h-picker-list fr:list-none fr:flex-col fr:overflow-y-auto fr:p-0">
-            {rows.map((row) => (
-              <ScheduledRow
-                key={row.id}
-                row={row}
-                now={now}
-                entries={entriesFor(row)}
-              />
-            ))}
-          </ul>
-          <p className="fr:m-0 fr:mt-2 fr:text-meta fr:text-text-muted">
-            {SCHEDULE_COPY.listNote}
-          </p>
-        </Popover>
+        <div className="fr:mx-pane-pad fr:mt-2 fr:self-start">
+          <Popover
+            open={open}
+            onOpenChange={setOpen}
+            side="top"
+            align="start"
+            width="wide"
+            label={SCHEDULE_COPY.list}
+            trigger={<ScheduledCount {...line} />}
+          >
+            <p className="fr:m-0 fr:text-title fr:font-semibold">
+              {SCHEDULE_COPY.list}
+            </p>
+            <div className="fr:mt-2 fr:max-h-picker-list fr:overflow-y-auto">
+              <Group>
+                {rows.map((row) => (
+                  <Row
+                    key={row.id}
+                    {...scheduledRow(row, now)}
+                    trailing={
+                      <MoreMenu
+                        label={SCHEDULE_COPY.moreFor}
+                        entries={entriesFor(row)}
+                        size="small"
+                      />
+                    }
+                  />
+                ))}
+              </Group>
+            </div>
+            <p className="fr:m-0 fr:mt-2 fr:text-meta fr:text-text-muted">
+              {SCHEDULE_COPY.listNote}
+            </p>
+          </Popover>
+        </div>
       ) : null}
       <Dialog
         open={editing !== null}
@@ -189,47 +156,6 @@ export function ScheduledLine({
   );
 }
 
-/** One scheduled message in the list: when, what, and why it didn't send. */
-function ScheduledRow({
-  row,
-  now,
-  entries,
-}: {
-  row: ScheduledMessage;
-  now: Date;
-  entries: MenuEntry[];
-}) {
-  const extras = scheduledMessageExtras(row);
-  return (
-    <li
-      data-scheduled-row={row.status}
-      className="fr:flex fr:min-h-row fr:items-center fr:gap-2.5 fr:py-1.5"
-    >
-      <div className="fr:min-w-0 fr:flex-1">
-        <p className="fr:m-0 fr:text-label fr:font-medium">
-          {formatScheduledFor(new Date(row.send_at), now)}
-        </p>
-        {row.content.trim() ? (
-          <p className="fr:m-0 fr:truncate fr:text-meta fr:text-text-muted">
-            {row.content}
-          </p>
-        ) : null}
-        {extras ? (
-          <p className="fr:m-0 fr:truncate fr:text-meta fr:text-text-muted">
-            {extras}
-          </p>
-        ) : null}
-        {row.status === "failed" ? (
-          <p className="fr:m-0 fr:text-meta fr:text-bad">
-            {scheduledFailureCopy(row.failure_reason)}
-          </p>
-        ) : null}
-      </div>
-      <MoreMenu label={SCHEDULE_COPY.moreFor} entries={entries} size="small" />
-    </li>
-  );
-}
-
 /**
  * A scheduled message's words and time, changed in a dialog. The field has
  * the composer's `@` list; what it saves is `useScheduledEdit`.
@@ -242,43 +168,16 @@ function EditScheduled({
   onClose: () => void;
 }) {
   const edit = useScheduledEdit(row, ownOrigins());
-  const { opened, text, saving } = edit;
+  const { opened, mentions, text, saving } = edit;
   const field = useRef<HTMLTextAreaElement | null>(null);
   const listId = useMemo(() => `scheduled-${row.id}-mentions`, [row.id]);
-  const mentions = useComposerMentions(row.channel_id);
-  // The people and roles it already reaches stay picks, drawn as chips and
-  // kept on save (#8371): read once the chapter's names are here.
-  const [links] = useState(() => ({
-    scope: scope(row.id),
-    tasks: opened.links,
-  }));
-  const [seed, setSeed] = useState<
-    typeof links & {
-      people?: readonly MentionPick[];
-      roles?: readonly MentionRolePick[];
-    }
-  >(links);
-  if (
-    seed === links &&
-    mentions &&
-    (mentions.members.length > 0 || mentions.roles.length > 0)
-  ) {
-    setSeed({
-      ...links,
-      ...editMentionPicks(
-        opened.text,
-        { people: row.mention_picks },
-        { members: mentions.members, roles: mentions.roles },
-      ),
-    });
-  }
   const mention = useMentionList({
     field,
     text,
     write: edit.write,
     mentions,
-    scope: scope(row.id),
-    seed,
+    listId,
+    edit: edit.reached,
   });
   // Its picked @s drawn as the chips the message draws, as in the composer;
   // while it saves, the field draws its own words, muted.
@@ -329,12 +228,8 @@ function EditScheduled({
             }}
             {...mention.fieldProps}
             aria-autocomplete="list"
-            aria-controls={mention.open ? listId : undefined}
-            aria-activedescendant={
-              mention.activeRow
-                ? mentionOptionId(listId, mention.activeRow)
-                : undefined
-            }
+            aria-controls={mention.popup?.controls}
+            aria-activedescendant={mention.popup?.active}
             onKeyDown={onKeyDown}
             style={fieldChipsStyle(chips)}
           />
@@ -342,18 +237,9 @@ function EditScheduled({
             field={field}
             words={text}
             chips={chips}
-            roles={mentions?.roles ?? []}
+            roles={mentions.roles}
           />
-          {mention.open ? (
-            <MentionList
-              id={listId}
-              rows={mention.rows}
-              current={mention.current}
-              mentions={mentions}
-              onPick={mention.pick}
-              below
-            />
-          ) : null}
+          <MentionList list={mention} below />
         </div>
       </Field>
       <DayAndTime
@@ -383,9 +269,4 @@ function EditScheduled({
       </div>
     </form>
   );
-}
-
-/** A scheduled message's edit holds its own `@` picks. */
-function scope(id: string): string {
-  return `scheduled:${id}`;
 }

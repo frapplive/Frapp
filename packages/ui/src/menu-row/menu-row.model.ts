@@ -49,6 +49,14 @@ export type RowSaid = MenuRowWords &
     mark?: ReactElement;
     /** As wide as it is: a dot, a face, a chapter's mark. */
     lead?: ReactNode;
+    /** The name drawn as a mark of its own, which a reader hears as `label`. */
+    wordmark?: ReactElement;
+    /** Behind the reader: a task that is done. */
+    quiet?: boolean;
+    /** What tells its name apart, at its end: a title, who has it, a day. */
+    after?: string;
+    /** It is past its day, which a mark at its end says, before `after`. */
+    late?: boolean;
     /** How many it holds: a role's members (#8315). */
     count?: number;
     /** A count that asks for something. */
@@ -66,10 +74,11 @@ export function menuRowPicks({
   danger,
   disabled,
   steps,
-}: Pick<MenuRowSaid, "danger" | "disabled"> & MenuRowSteps) {
+  quiet,
+}: Pick<RowSaid, "danger" | "disabled" | "steps" | "quiet">) {
   const tone = disabled ? "off" : danger ? "danger" : undefined;
   return {
-    row: { tone },
+    row: { tone: tone ?? (quiet ? "quiet" : undefined) },
     symbol: { tone },
     label: { head: steps === "back" ? "back" : undefined },
     /** What it wears while it is used. One that can't be done answers nothing. */

@@ -54,6 +54,11 @@ export function LeadName({
   );
 }
 
+/** When it was sent. */
+export const SentTime = ({ time }: { time: string }) => (
+  <Text {...ui("time")}>{time}</Text>
+);
+
 /** Who sent it and when, over a message. The viewer's own is the time alone. */
 export function Byline({
   own = false,
@@ -77,7 +82,7 @@ export function Byline({
     >
       {own ? null : <Name {...who} />}
       {flair && !own ? <NameFlair {...flair} /> : null}
-      <Text {...ui("time")}>{time}</Text>
+      <SentTime time={time} />
       {flag ? <MessageMarks marks={[flag]} under /> : null}
     </View>
   );
