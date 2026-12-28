@@ -30,8 +30,8 @@ import { GateOpenProvider, useGateOpen } from "@repo/hooks/kept-gate";
 import { MainActionPlace, useTakeMainAction } from "@repo/hooks/main-action";
 import { CONTROL_WORDS } from "@repo/validation";
 import { accent, color, motion, size, space } from "@repo/theme/phone";
-import { Bar } from "@/frapp/ui/bar";
-import { BAR_TALL } from "@/frapp/ui/bar-foot";
+import { Bar, showPlaces } from "@repo/ui/phone/bar";
+import { BAR_TALL } from "@repo/ui/phone/bar-foot";
 import {
   BarHost,
   BarPlaceContext,
@@ -39,15 +39,14 @@ import {
   type DrawnBar,
   OPENED,
   useBarScroll,
-} from "@/frapp/ui/bar-host";
-import type { BarAsks } from "@/frapp/ui/bar-asks";
-import { MainButton, type BarMain } from "@/frapp/ui/bar-main";
-import type { BarSearch } from "@/frapp/ui/bar-middle";
-import { BarPanel } from "@/frapp/ui/bar-panel";
+} from "@repo/ui/phone/bar-host";
+import type { BarAsks } from "@repo/ui/phone/bar-asks";
+import { MainButton, type BarMain } from "@repo/ui/phone/bar-main";
+import type { BarSearch } from "@repo/ui/phone/bar-middle";
+import { BarPanel } from "@repo/ui/phone/bar-panel";
 import { Layer } from "@repo/ui/phone/layer";
 import { FrappUi } from "@/frapp/ui/provider";
 import { Screen } from "@/frapp/ui/screen";
-import { PHONE_WORDS } from "@/frapp/ui/words";
 import { androidBack } from "@/test/android-back";
 import { pressNames } from "@/test/press-names";
 import { screenText } from "@/test/screen-text";
@@ -287,14 +286,14 @@ describe("the bar", () => {
     await bar();
     expect(box("bar").height).toBe(BAR_TALL);
     expect(hidden("Calendar")).toBe(false);
-    expect(hidden(PHONE_WORDS.showPlaces("Calendar"))).toBe(true);
+    expect(hidden(showPlaces("Calendar"))).toBe(true);
 
     await bar({ folded: true });
     expect(box("bar").height).toBe(size.barRow);
     expect(hidden("Calendar")).toBe(true);
     expect(hidden("New event")).toBe(false);
-    expect(hidden(PHONE_WORDS.showPlaces("Calendar"))).toBe(false);
-    act(() => pressable(PHONE_WORDS.showPlaces("Calendar")).props.onPress());
+    expect(hidden(showPlaces("Calendar"))).toBe(false);
+    act(() => pressable(showPlaces("Calendar")).props.onPress());
     expect(onUnfold).toHaveBeenCalledTimes(1);
   });
 
@@ -619,7 +618,7 @@ describe("the bar on an opened page", () => {
     await page();
     expect(box("bar").height).toBe(size.barRow);
     expect(hidden("Chat")).toBe(true);
-    expect(pressables(PHONE_WORDS.showPlaces("Calendar"))).toEqual([]);
+    expect(pressables(showPlaces("Calendar"))).toEqual([]);
     expect(pressables(CONTROL_WORDS.cancel)).toEqual([]);
     act(() => pressable("Ask or search").props.onPress());
     expect(onLine).toHaveBeenCalledTimes(1);

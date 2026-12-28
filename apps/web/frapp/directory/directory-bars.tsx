@@ -1,7 +1,7 @@
 "use client";
 
 import { DIRECTORY_WORDS as WORDS } from "@repo/hooks/directory-page";
-import { Group } from "../ui/row";
+import { Group } from "@repo/ui/web/group";
 import {
   Skeleton,
   SkeletonControl,

@@ -7,7 +7,9 @@ import {
 import { color, size } from "@repo/theme/phone";
 import { useOwnInset } from "@repo/ui/phone/edge";
 import { ViewOnly } from "@repo/ui/phone/locked";
-import { Group, RadioGroup, RadioRow, Row } from "../ui/row";
+import { Group } from "@repo/ui/phone/group";
+import { RadioGroup, RadioRow } from "@repo/ui/phone/radio";
+import { Row } from "@repo/ui/phone/row";
 import { ErrorCard } from "@repo/ui/phone/error-card";
 import { Skeleton, SkeletonRow } from "@repo/ui/phone/skeleton";
 import { Symbol } from "@repo/ui/phone/symbol";

@@ -16,7 +16,7 @@ import {
 } from "@/lib/pdf-viewer/viewer-html";
 import { loadWebView, type WebViewHandle } from "@/lib/webview";
 import { color, size, space } from "@repo/theme/phone";
-import { useFloatingBarRoom } from "../ui/bar-foot";
+import { useFloatingBarRoom } from "@repo/ui/phone/bar-foot";
 import { ErrorCard } from "@repo/ui/phone/error-card";
 import { Skeleton, SkeletonLine } from "@repo/ui/phone/skeleton";
 

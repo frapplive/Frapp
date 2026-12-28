@@ -28,7 +28,7 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   useUnmuteMember: () => ({ isPending: false, mutateAsync: vi.fn() }),
   useBlockMember: () => ({ isPending: false, mutate: page.block }),
 }));
-vi.mock("../ui/toast", async (importOriginal) => ({
+vi.mock("@repo/ui/web/toast", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   ...(await import("@repo/hooks/test-toasts")).fakeToasts(page.toast),
 }));

@@ -24,8 +24,9 @@ import { rushProspectColour } from "@repo/hooks/rush-people";
 import { ProspectFace } from "@repo/ui/web/prospect";
 import { faceInitials, INTEREST_FORM_LABELS_MAX } from "@repo/validation";
 import { EmptyPlace } from "@repo/ui/web/empty-place";
-import { useFailureToast } from "../ui/failure-toast";
-import { Group, Row } from "../ui/row";
+import { useFailureToast } from "@repo/ui/web/failure-toast";
+import { Group } from "@repo/ui/web/group";
+import { Row, RowArrow } from "@repo/ui/web/row";
 import { SectionHeader } from "@repo/ui/web/section-header";
 import { LinkButton } from "@repo/ui/web/link-button";
 import { EmptyLine } from "@repo/ui/web/empty-line";
@@ -34,7 +35,7 @@ import { Skeleton, SkeletonRow } from "@repo/ui/web/skeleton";
 import { Switch } from "@repo/ui/web/switch";
 import { Symbol } from "@repo/ui/web/symbol";
 import { cn } from "../ui/cn";
-import { errorToast } from "../ui/toast";
+import { errorToast } from "@repo/ui/web/toast";
 import { CodeNameDialog } from "./code-name-dialog";
 
 /** The sign-up form's view in Settings › Recruitment (`?view=interest-form`). */
@@ -163,13 +164,7 @@ export function RecruitmentSignups({
           trailing={
             <span className="fr:flex fr:items-center fr:gap-2 fr:text-meta fr:text-text-muted fr:tabular-nums">
               {form.questions.length}
-              {canManage ? (
-                <Symbol
-                  name="open"
-                  size="small"
-                  className="fr:text-text-faint"
-                />
-              ) : null}
+              {canManage ? <RowArrow /> : null}
             </span>
           }
         />
@@ -196,13 +191,7 @@ export function RecruitmentSignups({
               title={code.name}
               current={openCode === (code.id ?? "")}
               onOpen={() => onOpenCode(code)}
-              trailing={
-                <Symbol
-                  name="open"
-                  size="small"
-                  className="fr:text-text-faint"
-                />
-              }
+              trailing={<RowArrow />}
             />
           ))}
         </Group>
@@ -235,13 +224,7 @@ export function RecruitmentSignups({
                 }
                 title={candidate.display_name}
                 meta={rushSignupLine(candidate)}
-                trailing={
-                  <Symbol
-                    name="open"
-                    size="small"
-                    className="fr:text-text-faint"
-                  />
-                }
+                trailing={<RowArrow />}
                 onOpen={() => onOpen(candidate)}
               />
             ))}

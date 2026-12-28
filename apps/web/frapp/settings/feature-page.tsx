@@ -19,15 +19,15 @@ import type { ModuleSettings } from "@repo/hooks/module-settings";
 import { moduleSettingId, settingMark } from "@repo/hooks/settings-search";
 import { useReplaceAddress } from "../shell/use-replace-address";
 import { useNetwork } from "@/lib/providers/network-provider";
-import { Group, Row } from "../ui/row";
+import { Group } from "@repo/ui/web/group";
+import { Row, RowValue } from "@repo/ui/web/row";
 import { SectionHeader } from "@repo/ui/web/section-header";
 import { LinkButton } from "@repo/ui/web/link-button";
 import { SkeletonRow } from "@repo/ui/web/skeleton";
 import { Switch } from "@repo/ui/web/switch";
 import { Tabs } from "../ui/segments";
 import { Symbol } from "@repo/ui/web/symbol";
-import { errorToast } from "../ui/toast";
-import { RowValue } from "./notifications-page";
+import { errorToast } from "@repo/ui/web/toast";
 import { PermissionView, WhoCanGroup } from "./who-can";
 
 /**

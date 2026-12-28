@@ -5,7 +5,7 @@ import { paper } from "@repo/theme/paper";
 import { OpenedDay } from "@repo/ui/phone/day-ticket";
 import { AtInset } from "@repo/ui/phone/edge";
 import { Symbol } from "@repo/ui/phone/symbol";
-import { TICKET_NAME_AWAY, useTopName } from "../ui/way-back";
+import { TICKET_NAME_AWAY, useTopName } from "@repo/ui/phone/way-back";
 
 /**
  * Minutes on a page of their own, under their meeting's ticket: its day on

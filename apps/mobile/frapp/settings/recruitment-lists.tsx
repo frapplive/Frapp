@@ -29,18 +29,19 @@ import { space } from "@repo/theme/phone";
 import { KindBar } from "@repo/ui/phone/kind-mark";
 import { Button } from "@repo/ui/phone/button";
 import { IconButton } from "@repo/ui/phone/icon-button";
-import { Dialog } from "../ui/dialog";
+import { Dialog } from "@repo/ui/phone/dialog";
 import { EmptyPlace } from "@repo/ui/phone/empty-place";
 import { Field, TextField } from "@repo/ui/phone/field";
 import { Header } from "../ui/header";
-import { Picker } from "../ui/picker";
-import { Group, Row, GroupNote } from "../ui/row";
+import { Picker } from "@repo/ui/phone/picker";
+import { Group, GroupNote } from "@repo/ui/phone/group";
+import { Row } from "@repo/ui/phone/row";
 import { Screen } from "../ui/screen";
-import { Sheet } from "../ui/sheet";
+import { Sheet } from "@repo/ui/phone/sheet";
 import { AddLine, Sortable } from "../ui/sortable";
 import { ErrorCard } from "@repo/ui/phone/error-card";
 import { Switch } from "@repo/ui/phone/switch";
-import { tellAs } from "../ui/toast";
+import { tellAs } from "@repo/ui/phone/toast";
 import { ReadOnlyLine } from "./chapter-profile-field";
 
 /**

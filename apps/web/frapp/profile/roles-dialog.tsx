@@ -2,8 +2,9 @@
 
 import { OWN_PROFILE_WORDS as WORDS } from "@repo/hooks/own-profile";
 import { Button } from "@repo/ui/web/button";
-import { Dialog } from "../ui/dialog";
-import { Group, Row } from "../ui/row";
+import { Dialog } from "@repo/ui/web/dialog";
+import { Group } from "@repo/ui/web/group";
+import { Row } from "@repo/ui/web/row";
 import { Symbol } from "@repo/ui/web/symbol";
 
 /**

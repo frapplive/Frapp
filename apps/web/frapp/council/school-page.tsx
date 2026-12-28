@@ -25,12 +25,11 @@ import { FrappLockup } from "../start/frapp-lockup";
 import { SignInHere } from "../start/sign-in-here";
 import { useStartSession } from "../start/use-start-session";
 import { Button } from "@repo/ui/web/button";
-import { MoreMenu } from "../ui/menu";
-import { Picker } from "../ui/picker";
+import { MoreMenu } from "@repo/ui/web/menu";
+import { Picker } from "@repo/ui/web/picker";
 import { ErrorCard } from "@repo/ui/web/error-card";
 import { Skeleton, SkeletonLine, SkeletonRow } from "@repo/ui/web/skeleton";
-import { Symbol } from "@repo/ui/web/symbol";
-import { errorToast } from "../ui/toast";
+import { errorToast } from "@repo/ui/web/toast";
 import { Window } from "../ui/window";
 import { Heading } from "./heading";
 import { SchoolPageBody } from "./school-page-body";
@@ -214,7 +213,7 @@ function AccountMenu() {
         entries={[
           {
             label: DELETE_ACCOUNT_WORDS.action,
-            icon: <Symbol name="delete" />,
+            icon: "delete",
             danger: true,
             disabled: leave.leaving !== null,
             onSelect: leave.askToDelete,

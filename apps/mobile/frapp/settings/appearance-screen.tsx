@@ -10,10 +10,11 @@ import { SHAPE_WORDS, SHELL_WORDS } from "@repo/validation";
 import { readShape, SHAPE_IN_FORCE } from "@repo/theme/phone-density";
 import { chooseShape } from "../shape";
 import { Header } from "../ui/header";
-import { GroupNote, RadioGroup, RadioPicture } from "../ui/row";
+import { GroupNote } from "@repo/ui/phone/group";
+import { RadioGroup, RadioPicture } from "@repo/ui/phone/radio";
 import { Screen } from "../ui/screen";
 import { SectionHeader } from "@repo/ui/phone/section-header";
-import { errorToast, toast } from "../ui/toast";
+import { errorToast, toast } from "@repo/ui/phone/toast";
 import { failureLine } from "@repo/hooks/error-copy";
 import { SETTINGS_LIST_TITLES } from "./settings-list";
 

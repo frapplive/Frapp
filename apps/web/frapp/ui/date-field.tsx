@@ -16,8 +16,9 @@ import { cn } from "./cn";
 import { FOCUS_CLASS } from "@repo/ui/web/focus";
 import { useFieldControl } from "@repo/ui/web/field-control";
 import { IconButton } from "@repo/ui/web/icon-button";
-import { PickerPill, type PickerSize } from "./picker";
-import { Popover } from "./popover";
+import { PickerPill } from "@repo/ui/web/picker-pill";
+import { type PickerSize } from "@repo/ui/web/picker";
+import { Popover } from "@repo/ui/web/popover";
 
 /**
  * A date is picked, never typed and never a native input. The pill reads the
@@ -58,7 +59,7 @@ export function DateField({
   size = "small",
   disabled = false,
   now,
-  className,
+  dashed,
 }: {
   /** The picked day, `YYYY-MM-DD`, or `null`. */
   value: string | null;
@@ -74,7 +75,8 @@ export function DateField({
   disabled?: boolean;
   /** Today, for a test or a gallery that must not move. */
   now?: Date;
-  className?: string;
+  /** Frapp's guess at it, not yet anyone's. */
+  dashed?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   // Inside a `Field`, its label names the pill (`PickerPill` reads it) and
@@ -90,7 +92,7 @@ export function DateField({
       width="content"
       label={name}
       padded={false}
-      className="fr:grid fr:gap-2 fr:p-3"
+      className="fr:gap-2 fr:p-3"
       trigger={
         <PickerPill
           shown={value ? formatWeekdayDay(value, today) : null}
@@ -99,7 +101,7 @@ export function DateField({
           size={size}
           disabled={disabled}
           aria-haspopup="dialog"
-          className={className}
+          dashed={dashed}
         />
       }
     >

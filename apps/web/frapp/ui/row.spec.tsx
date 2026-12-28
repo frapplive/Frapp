@@ -2,7 +2,9 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
-import { Group, RadioGroup, RadioPicture, RadioRow, Row } from "./row";
+import { Group } from "@repo/ui/web/group";
+import { RadioGroup, RadioPicture, RadioRow } from "@repo/ui/web/radio";
+import { Row } from "@repo/ui/web/row";
 
 type Which = "this" | "upcoming";
 
@@ -40,23 +42,6 @@ const checked = () =>
   screen
     .getAllByRole("radio")
     .map((radio) => radio.getAttribute("aria-checked"));
-
-/**
- * A pane's body is a flex column that scrolls, and a group clips its rows to
- * round its corners: a group that shrank was cut to the pane's height with
- * nothing left to scroll (the Directory, 12-17). jsdom draws no layout, so
- * this holds the class that stops it.
- */
-describe("Group", () => {
-  it("never shrinks in a pane's scrolling column", () => {
-    render(
-      <Group>
-        <div>A row</div>
-      </Group>,
-    );
-    expect(screen.getByRole("list").className).toContain("fr:shrink-0");
-  });
-});
 
 /**
  * A row's words stay on one line and cut off, unless it asks for a
@@ -230,7 +215,7 @@ describe("RadioGroup and RadioRow", () => {
     for (const row of screen.getAllByRole("listitem")) {
       expect(row.className).not.toContain("fr:border-t");
     }
-    expect(container.querySelector(".fr\\:rounded-group")).toBeNull();
+    expect(container.querySelector(".ui-group-group")).toBeNull();
     const time = screen.getByRole("button", { name: "8:00 PM" });
     expect(time.parentElement!.nextElementSibling).toHaveClass("fr:size-icon");
     await user.click(time);

@@ -14,7 +14,8 @@ import {
 } from "@repo/hooks/task-who-finder";
 import { MINUTES_DRAFT_COPY, type ActionItemWho } from "@repo/validation";
 import { WhoFinder } from "../calendar/who-finder";
-import { PickerPill, type PickerSize } from "../ui/picker";
+import { PickerPill } from "@repo/ui/web/picker-pill";
+import { type PickerSize } from "@repo/ui/web/picker";
 
 /**
  * Who an action item is for, as a chip that opens the people finder
@@ -35,7 +36,8 @@ export function ActionItemWhoChip<W extends TaskPickedWho = ActionItemWho>({
   placeholder = MINUTES_DRAFT_COPY.addSomeone,
   offerInvited = true,
   offerSets = false,
-  className,
+  dashed,
+  warn,
   onDone,
   onDismiss,
 }: {
@@ -56,8 +58,10 @@ export function ActionItemWhoChip<W extends TaskPickedWho = ActionItemWho>({
    * the people, and a person the set.
    */
   offerSets?: boolean;
-  /** The pill's own look: dashed for Frapp's guess, the warning edge. */
-  className?: string;
+  /** Frapp's guess at them, not yet anyone's. */
+  dashed?: boolean;
+  /** Asked for, and still nobody. */
+  warn?: boolean;
   /** Done: a minutes row's Assign sends its picks then (#6062). */
   onDone?: () => void;
   /** Closed without Done: a minutes row's Assign drops its picks. */
@@ -102,7 +106,8 @@ export function ActionItemWhoChip<W extends TaskPickedWho = ActionItemWho>({
           shown={shown}
           placeholder={placeholder}
           aria-haspopup="dialog"
-          className={className}
+          dashed={dashed}
+          warn={warn}
         />
       }
     />

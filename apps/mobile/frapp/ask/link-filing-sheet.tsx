@@ -11,9 +11,11 @@ import { selectionHaptic } from "@repo/ui/phone/haptics";
 import { color, scrollbar, size, space, text } from "@repo/theme/phone";
 import { Button } from "@repo/ui/phone/button";
 import { Checkbox } from "@repo/ui/phone/checkbox";
-import { Group, RadioGroup, RadioRow, Row } from "../ui/row";
+import { Group } from "@repo/ui/phone/group";
+import { RadioGroup, RadioRow } from "@repo/ui/phone/radio";
+import { Row } from "@repo/ui/phone/row";
 import { SectionHeader } from "@repo/ui/phone/section-header";
-import { Sheet, SheetSearch } from "../ui/sheet";
+import { Sheet, SheetSearch } from "@repo/ui/phone/sheet";
 import { EmptyLine } from "@repo/ui/phone/empty-line";
 import { ErrorCard } from "@repo/ui/phone/error-card";
 import { Skeleton, SkeletonRow } from "@repo/ui/phone/skeleton";
@@ -130,14 +132,7 @@ function Folders({ picker, onWho }: { picker: Picker; onWho: () => void }) {
               lead={<Symbol name="viewAs" tint={color.textMuted} />}
               title={ACCESS_WORDS.fileTitle}
               label={`${ACCESS_WORDS.fileTitle}, ${picker.whoValue}`}
-              trailing={
-                <>
-                  <Text style={styles.value} numberOfLines={1}>
-                    {picker.whoValue}
-                  </Text>
-                  <Symbol name="open" size="small" tint={color.textMuted} />
-                </>
-              }
+              value={picker.whoValue}
               onOpen={onWho}
             />
           </Group>
@@ -215,7 +210,6 @@ const styles = StyleSheet.create({
     borderTopColor: color.line,
     paddingTop: space[1.5],
   },
-  value: { ...text("label"), color: color.textMuted, flexShrink: 1 },
   note: { flexDirection: "row", gap: space[2] },
   noteWords: { ...text("meta"), color: color.textMuted, flexShrink: 1 },
   noteWarns: { color: color.warn },

@@ -9,7 +9,7 @@ import { failureLine } from "@repo/hooks/error-copy";
 import { useGetOrCreateDm } from "@repo/hooks/use-chat";
 import { useBlockedUserIds } from "@repo/hooks/use-chat-safety";
 import { channelPath } from "../shell/places";
-import { errorToast } from "../ui/toast";
+import { errorToast } from "@repo/ui/phone/toast";
 
 /**
  * Message, on a row that names a member: the Directory's, and study hours'

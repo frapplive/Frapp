@@ -11,9 +11,10 @@ import {
   parseBareDateLocalNoon,
 } from "@repo/formatting";
 import { selectionHaptic } from "@repo/ui/phone/haptics";
-import { Beside, type Box, openBeside } from "./beside";
+import { Popover, type Box, openBeside } from "@repo/ui/phone/popover";
 import { useFieldControl } from "@repo/ui/phone/field-control";
-import { PickerPill, type PickerSize } from "./picker";
+import { PickerPill } from "@repo/ui/phone/picker-pill";
+import { type PickerSize } from "@repo/ui/phone/picker";
 import { useAccent } from "@repo/ui/phone/around";
 
 const TIME = /^([01]\d|2[0-3]):([0-5]\d)$/;
@@ -128,7 +129,7 @@ export function DateField({
           }}
         />
       </View>
-      <Beside at={beside} label={name} onClose={() => setBeside(null)}>
+      <Popover at={beside} label={name} onClose={() => setBeside(null)}>
         <DateTimePicker
           value={at}
           mode="date"
@@ -142,7 +143,7 @@ export function DateField({
           // its month or year is turned, so a change can't close it.
           onValueChange={(_event, picked) => pick(picked)}
         />
-      </Beside>
+      </Popover>
     </>
   );
 }
@@ -220,7 +221,7 @@ export function TimeField({
           }}
         />
       </View>
-      <Beside at={beside} label={name} onClose={() => setBeside(null)}>
+      <Popover at={beside} label={name} onClose={() => setBeside(null)}>
         <DateTimePicker
           value={at}
           mode="time"
@@ -230,7 +231,7 @@ export function TimeField({
           // bubble stays up until a tap outside.
           onValueChange={(_event, picked) => pick(picked)}
         />
-      </Beside>
+      </Popover>
     </>
   );
 }

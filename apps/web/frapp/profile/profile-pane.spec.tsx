@@ -14,7 +14,7 @@ import { dropAllKeptDrafts } from "@repo/hooks/kept-drafts";
 import { nameCardColour } from "@repo/hooks/name-card";
 import { OWN_PROFILE_WORDS } from "@repo/hooks/own-profile";
 import { birthdayDraftProblem } from "@repo/validation";
-import { Toaster } from "../ui/toast";
+import { Toaster } from "@repo/ui/web/toast";
 import { ProfilePane } from "./profile-pane";
 
 /**

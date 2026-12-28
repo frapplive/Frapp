@@ -30,14 +30,19 @@ const BIG_ENOUGH =
  */
 const WITHOUT_REACH: { file: string; marker: string; why: string }[] = [
   {
-    file: "row.tsx",
+    file: "row.web.tsx",
     marker: "targetClass",
     why: "a row's whole width and height (44 or 52) through its stretched ::after",
   },
   {
-    file: "row.tsx",
-    marker: 'role="radio"',
+    file: "radio.web.tsx",
+    marker: "ROW_TARGET_CLASS",
     why: "a choice row: the row's own target, full width and a row tall",
+  },
+  {
+    file: "radio.web.tsx",
+    marker: '"picture"',
+    why: "a choice made by its picture, far bigger than a finger",
   },
   {
     file: "date-field.tsx",

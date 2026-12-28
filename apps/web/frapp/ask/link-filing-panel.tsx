@@ -1,6 +1,5 @@
 "use client";
 
-import { Command } from "cmdk";
 import { useId, useState } from "react";
 import { RESOURCES_WORDS } from "@repo/hooks";
 import { ACCESS_WORDS } from "@repo/hooks/resource-access";
@@ -16,20 +15,20 @@ import {
 import { Button } from "@repo/ui/web/button";
 import { Checkbox } from "@repo/ui/web/checkbox";
 import { cn } from "../ui/cn";
-import { FOCUS_CLASS } from "@repo/ui/web/focus";
 import { IconButton } from "@repo/ui/web/icon-button";
+import { menuRowClass } from "@repo/ui/web/menu-row";
 import {
-  OPTION_EMPTY_CLASS,
-  OPTION_GROUP_CLASS,
-  OPTION_LIST_CLASS,
-  OPTION_ROW_CLASS,
-  OPTION_ROW_PICKED_CLASS,
-  OptionSearch,
-} from "../ui/picker";
+  Option,
+  OptionGroup,
+  OptionList,
+  OptionNote,
+} from "@repo/ui/web/option-list";
 import { pressAttributes } from "@repo/ui/web/press-name";
-import { Group, RadioGroup, RadioRow } from "../ui/row";
+import { Group } from "@repo/ui/web/group";
+import { RadioGroup, RadioRow } from "@repo/ui/web/radio";
 import { ErrorCard } from "@repo/ui/web/error-card";
 import { Skeleton, SkeletonRow } from "@repo/ui/web/skeleton";
+import { RowArrow } from "@repo/ui/web/row";
 import { Symbol } from "@repo/ui/web/symbol";
 
 /**
@@ -74,31 +73,17 @@ export function LinkFilingPanel(
   const row = (place: LinkFilingPlace) => {
     const picked = picker.isChosen(place);
     return (
-      <Command.Item
+      <Option
         key={place.key}
         value={place.key}
-        onSelect={() => picker.choose(place)}
-        {...pressAttributes("link-filing: folder")}
-        className={picked ? OPTION_ROW_PICKED_CLASS : OPTION_ROW_CLASS}
-      >
-        {place.name === null ? (
-          <Symbol name="home" size="regular" className="fr:text-text-muted" />
-        ) : (
-          <Symbol name="folder" size="regular" className="fr:text-text-muted" />
-        )}
-        <span className="fr:min-w-0 fr:flex-1">
-          <span className="fr:block fr:truncate">{place.label}</span>
-          <span className="fr:block fr:truncate fr:text-small fr:font-regular fr:text-text-muted">
-            {place.meta}
-          </span>
-        </span>
-        {picked ? (
-          <>
-            <Symbol name="check" size="small" />
-            <span className="fr:sr-only">, chosen</span>
-          </>
-        ) : null}
-      </Command.Item>
+        onPick={() => picker.choose(place)}
+        track="link-filing: folder"
+        icon={place.name === null ? "home" : "folder"}
+        label={place.label}
+        detail={place.meta}
+        checked={picked}
+        spoken={picked ? ", chosen" : undefined}
+      />
     );
   };
 
@@ -109,50 +94,34 @@ export function LinkFilingPanel(
       <h3 className="fr:m-0 fr:shrink-0 fr:px-control-inset fr:pt-3 fr:text-label fr:font-bold">
         {ASK_LINK_WORDS.addToDocuments}
       </h3>
-      <Command
-        shouldFilter={false}
-        loop
+      <OptionList
         label={RESOURCES_WORDS.searchFolders}
-        defaultValue={ask.filing?.suggested_folder_id ?? undefined}
-        className="fr:contents"
+        startsAt={ask.filing?.suggested_folder_id ?? undefined}
+        loop
+        height="gives"
+        search={{
+          value: picker.query,
+          onChange: picker.setQuery,
+          placeholder: RESOURCES_WORDS.searchFolders,
+          autoFocus: true,
+        }}
       >
-        <OptionSearch
-          autoFocus
-          value={picker.query}
-          onValueChange={picker.setQuery}
-          placeholder={RESOURCES_WORDS.searchFolders}
-        />
-        <Command.List className={cn("fr:min-h-14", OPTION_LIST_CLASS)}>
-          {picker.noMatch ? (
-            <p role="status" className={cn("fr:m-0", OPTION_EMPTY_CLASS)}>
-              {RESOURCES_WORDS.noFolderMatches}
-            </p>
-          ) : null}
-          {picker.sections.map((section) =>
-            section.title === null ? (
-              section.places.map(row)
-            ) : (
-              <Command.Group
-                key={section.title}
-                heading={section.title}
-                className={OPTION_GROUP_CLASS}
-              >
-                {section.places.map(row)}
-              </Command.Group>
-            ),
-          )}
-        </Command.List>
-      </Command>
+        {picker.noMatch ? (
+          <OptionNote line={RESOURCES_WORDS.noFolderMatches} />
+        ) : null}
+        {picker.sections.map((section) => (
+          <OptionGroup key={section.title ?? ""} heading={section.title}>
+            {section.places.map(row)}
+          </OptionGroup>
+        ))}
+      </OptionList>
       <div className="fr:flex fr:shrink-0 fr:flex-col fr:items-start fr:gap-2.5 fr:border-t fr:border-line fr:px-1.5 fr:pt-1.5 fr:pb-3.5">
         {picker.whoOptions.length > 1 ? (
           <button
             type="button"
             {...pressAttributes("link-filing: who can see")}
             onClick={() => setChoosingWho(true)}
-            className={cn(
-              "fr:flex fr:min-h-menu-row fr:w-full fr:cursor-pointer fr:items-center fr:gap-2.5 fr:rounded-tile fr:border-0 fr:bg-transparent fr:px-2.5 fr:py-1.5 fr:font-sans fr:text-label fr:text-text fr:transition-colors fr:hover:bg-fill-hover",
-              FOCUS_CLASS,
-            )}
+            className={menuRowClass({ hovers: true }, "fr:w-full")}
           >
             <Symbol
               name="viewAs"
@@ -165,7 +134,7 @@ export function LinkFilingPanel(
             <span className="fr:min-w-0 fr:flex-1 fr:truncate fr:text-right fr:text-text-muted">
               {picker.whoValue}
             </span>
-            <Symbol name="open" size="small" className="fr:text-text-muted" />
+            <RowArrow />
           </button>
         ) : null}
         {note ? (

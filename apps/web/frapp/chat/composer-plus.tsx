@@ -15,15 +15,15 @@ import type { CreateKind } from "@repo/hooks/create-drafts";
 import { composerAnatomy } from "@repo/theme/tokens";
 import { COMPOSER_WORDS, CREATE_CARD_WORDS } from "@repo/validation";
 import { IconButton } from "@repo/ui/web/icon-button";
-import { Menu, type MenuEntry } from "../ui/menu";
-import { Symbol } from "@repo/ui/web/symbol";
+import { Menu, type MenuEntry } from "@repo/ui/web/menu";
+import type { SymbolName } from "@repo/ui/web/symbol";
 
 /** The symbol on each of the plus's form rows (R6Composer). */
-const CREATE_ICONS: Record<CreateKind, ReactNode> = {
-  poll: <Symbol name="poll" />,
-  event: <Symbol name="calendar" />,
-  find_time: <Symbol name="findTime" />,
-  task: <Symbol name="done" />,
+const CREATE_ICONS: Record<CreateKind, SymbolName> = {
+  poll: "poll",
+  event: "calendar",
+  find_time: "findTime",
+  task: "done",
 };
 
 /**
@@ -96,7 +96,7 @@ export function useComposerPlusButton({
       ? [
           {
             label: COMPOSER_WORDS.photo,
-            icon: <Symbol name="photo" />,
+            icon: "photo" as const,
             ...media.photo,
             onSelect: onPhoto,
           },
@@ -106,7 +106,7 @@ export function useComposerPlusButton({
       ? [
           {
             label: COMPOSER_WORDS.gif,
-            icon: <Symbol name="gif" />,
+            icon: "gif" as const,
             ...media.gif,
             // The picker's search takes the focus.
             movesFocus: true,

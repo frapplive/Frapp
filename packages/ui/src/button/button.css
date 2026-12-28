@@ -44,16 +44,16 @@
     color: var(--fr-color-on-main-button);
   }
   .ui-button-frame:where(.ui-button-frame--kind-accent) {
-    background-color: var(--fr-color-accent-primary);
-    color: var(--fr-color-accent-on-primary);
+    background-color: var(--accent-primary, #ddb844);
+    color: var(--accent-on-primary, #292109);
   }
   .ui-button-frame:where(.ui-button-frame--kind-danger) {
     background-color: var(--fr-color-bad);
     color: var(--fr-color-on-bad);
   }
   .ui-button-frame:where(.ui-button-frame--kind-quiet-on) {
-    background-color: var(--fr-color-accent-subtle-bg);
-    color: var(--fr-color-accent-text);
+    background-color: var(--accent-subtle-bg, #342b11);
+    color: var(--accent-text, #e7c86b);
   }
   .ui-button-frame:where(.ui-button-frame--kind-quiet-ok) {
     background-color: var(--fr-color-ok-wash);
@@ -93,7 +93,7 @@
   }
   @media (hover: hover) {
     .ui-button-frame:where(.ui-button-frame--hover-accent:hover:not(:disabled, [aria-disabled="true"])) {
-      background-color: var(--fr-color-accent-hover);
+      background-color: var(--accent-hover, #d2ad37);
     }
   }
   @media (hover: hover) {
@@ -116,7 +116,7 @@
     background-color: var(--fr-color-main-button-pressed);
   }
   .ui-button-frame:where(.ui-button-frame--press-accent:active:not(:disabled, [aria-disabled="true"])) {
-    background-color: var(--fr-color-accent-hover);
+    background-color: var(--accent-hover, #d2ad37);
   }
   .ui-button-frame:where(.ui-button-frame--press-danger:active:not(:disabled, [aria-disabled="true"])) {
     background-color: var(--fr-color-bad-pressed);

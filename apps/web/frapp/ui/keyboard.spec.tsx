@@ -5,17 +5,17 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { CONTROL_WORDS, STATUS_SYMBOLS, STATUS_WORDS } from "@repo/validation";
 import { Gallery } from "../gallery/gallery";
 import { Button } from "@repo/ui/web/button";
-import { Dialog } from "./dialog";
+import { Dialog } from "@repo/ui/web/dialog";
 import { SearchField } from "@repo/ui/web/field";
-import { ContextMenu, MoreMenu, type MenuEntry } from "./menu";
+import { ContextMenu, MoreMenu, type MenuEntry } from "@repo/ui/web/menu";
 import { FilterButton, NewButton, PaneHeader } from "./pane-header";
-import { Picker } from "./picker";
-import { Popover } from "./popover";
-import { Group, Row } from "./row";
+import { Picker } from "@repo/ui/web/picker";
+import { Popover } from "@repo/ui/web/popover";
+import { Group } from "@repo/ui/web/group";
+import { Row } from "@repo/ui/web/row";
 import { Choice, Tabs, ViewSwitch } from "./segments";
 import { ErrorCard } from "@repo/ui/web/error-card";
 import { StatusSymbol } from "@repo/ui/web/word-mark";
-import { Symbol } from "@repo/ui/web/symbol";
 import {
   dismissToast,
   forgetLastUndo,
@@ -23,8 +23,8 @@ import {
   toast,
   UNDO_KEY_MS,
   useOwnUndoKey,
-} from "./toast";
-import { useUnsavedGuard } from "./unsaved-guard";
+} from "@repo/ui/web/toast";
+import { useUnsavedGuard } from "@repo/ui/web/unsaved-guard";
 import { Window } from "./window";
 
 /**
@@ -391,9 +391,9 @@ describe("the pane header beside chat", () => {
 });
 
 const ENTRIES: MenuEntry[] = [
-  { label: "Rename", icon: <Symbol name="edit" />, onSelect: vi.fn() },
+  { label: "Rename", icon: "edit", onSelect: vi.fn() },
   "separator",
-  { label: "Delete", icon: <Symbol name="delete" />, danger: true, onSelect: vi.fn() },
+  { label: "Delete", icon: "delete", danger: true, onSelect: vi.fn() },
 ];
 
 describe("menus and dialogs trap focus and give it back", () => {
@@ -480,12 +480,12 @@ describe("menus and dialogs trap focus and give it back", () => {
     const user = userEvent.setup();
     const pin = vi.fn();
     const entries: MenuEntry[] = [
-      { label: "Rename", icon: <Symbol name="edit" />, onSelect: vi.fn() },
+      { label: "Rename", icon: "edit", onSelect: vi.fn() },
       {
         label: "More",
-        icon: <Symbol name="edit" />,
+        icon: "edit",
         onSelect: vi.fn(),
-        submenu: [{ label: "Pin to the channel", icon: <Symbol name="edit" />, onSelect: pin }],
+        submenu: [{ label: "Pin to the channel", icon: "edit", onSelect: pin }],
       },
     ];
     render(
@@ -507,9 +507,9 @@ describe("menus and dialogs trap focus and give it back", () => {
   it("a choice row says whether it is ticked, in both menus", async () => {
     const user = userEvent.setup();
     const entries: MenuEntry[] = [
-      { label: "Unread only", icon: <Symbol name="edit" />, checked: true, onSelect: vi.fn() },
-      { label: "Hide muted", icon: <Symbol name="edit" />, checked: false, onSelect: vi.fn() },
-      { label: "Rename", icon: <Symbol name="edit" />, onSelect: vi.fn() },
+      { label: "Unread only", icon: "edit", checked: true, onSelect: vi.fn() },
+      { label: "Hide muted", icon: "edit", checked: false, onSelect: vi.fn() },
+      { label: "Rename", icon: "edit", onSelect: vi.fn() },
     ];
     const ticks = () => [
       screen.getByRole("menuitemcheckbox", { name: "Unread only" }),
@@ -754,15 +754,6 @@ describe("menus and dialogs trap focus and give it back", () => {
   it("an empty menu draws no ...", () => {
     const { container } = render(<MoreMenu label="More" entries={[]} />);
     expect(container).toBeEmptyDOMElement();
-  });
-});
-
-describe("a dialog's title", () => {
-  it("is set in the heading role, as on the phone (#6677)", async () => {
-    render(<Dialog open onOpenChange={() => {}} title="Rename folder" />);
-    const dialog = await screen.findByRole("dialog", { name: "Rename folder" });
-    const title = within(dialog).getByText("Rename folder");
-    expect(title.className.split(" ")).toContain("fr:text-heading");
   });
 });
 

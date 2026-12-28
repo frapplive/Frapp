@@ -6,9 +6,9 @@ import { cn } from "./cn";
 import type { ControlSize } from "@repo/ui/control-size";
 import { FOCUS_CLASS, REACH_CLASS } from "@repo/ui/web/focus";
 import { usePaneHeaderFold } from "@repo/ui/web/pane-fold";
-import { Picker } from "./picker";
+import { Picker } from "@repo/ui/web/picker";
 import { pressAttributes } from "@repo/ui/web/press-name";
-import { rovingTarget } from "./roving";
+import { rovingTarget } from "@repo/ui/web/roving";
 
 /**
  * The boards' segment (`.seg`), in its three jobs. One drawing: a rounded
@@ -75,7 +75,7 @@ export type SegmentOption<T extends string> = {
 
 /**
  * Arrow keys move along the track and pick, as a radio group does
- * (`rovingTarget`, which `RadioGroup` in `row.tsx` shares).
+ * (`rovingTarget`, which `RadioGroup` shares).
  */
 function useRovingKeys<T extends string>(
   options: readonly SegmentOption<T>[],

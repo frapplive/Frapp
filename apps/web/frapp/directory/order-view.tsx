@@ -37,16 +37,16 @@ import { useNetwork } from "@/lib/providers/network-provider";
 import { useRefuseOffline } from "../settings/members-parts";
 import { Button } from "@repo/ui/web/button";
 import { cn } from "../ui/cn";
-import { Dialog } from "../ui/dialog";
+import { Dialog } from "@repo/ui/web/dialog";
 import { Field, TextField } from "@repo/ui/web/field";
 import { FOCUS_CLASS } from "@repo/ui/web/focus";
-import { MoreMenu, type MenuEntry } from "../ui/menu";
-import { Group } from "../ui/row";
+import { MoreMenu, type MenuEntry } from "@repo/ui/web/menu";
+import { Group } from "@repo/ui/web/group";
 import { SectionHeader } from "@repo/ui/web/section-header";
 import { AddLine } from "../ui/sortable";
 import { useSortableList } from "../ui/sortable-list";
 import { Symbol } from "@repo/ui/web/symbol";
-import { errorToast, toast } from "../ui/toast";
+import { errorToast, toast } from "@repo/ui/web/toast";
 import { MemberRow } from "./member-rows";
 
 /** The order view's words, shared with the phone's (`@repo/validation`). */
@@ -393,14 +393,14 @@ function classMenu(
   return [
     {
       label: PLEDGE_CLASS_SETTINGS_COPY.rename,
-      icon: <Symbol name="edit" />,
+      icon: "edit",
       disabled: isOffline,
       onSelect: () => on.rename(entry),
     },
     {
       label: ORDER_VIEW_WORDS.delete(entry.name),
       track: "order-view: delete",
-      icon: <Symbol name="delete" />,
+      icon: "delete",
       danger: true,
       disabled: isOffline,
       onSelect: () => on.remove(entry),

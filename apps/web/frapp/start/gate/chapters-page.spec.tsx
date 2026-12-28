@@ -43,8 +43,8 @@ vi.mock("../../gate/use-leave-account", () => ({
 }));
 vi.mock("./own-email", () => ({ useOwnEmail: () => "casey@example.com" }));
 // The real toasts, each heard as it is raised.
-vi.mock("../../ui/toast", async (importOriginal) => {
-  const real = await importOriginal<typeof import("../../ui/toast")>();
+vi.mock("@repo/ui/web/toast", async (importOriginal) => {
+  const real = await importOriginal<typeof import("@repo/ui/web/toast")>();
   return {
     ...real,
     errorToast: (message: Parameters<typeof real.errorToast>[0]) => {
@@ -63,7 +63,7 @@ vi.mock("../../house/house", async (importOriginal) => ({
 }));
 
 const { ChaptersPage } = await import("./chapters-page");
-const { dismissToast } = await import("../../ui/toast");
+const { dismissToast } = await import("@repo/ui/web/toast");
 const { Window } = await import("../../ui/window");
 
 const member = (id: string, name: string, university: string) => ({

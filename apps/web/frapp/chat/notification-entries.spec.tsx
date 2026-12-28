@@ -5,7 +5,7 @@ import {
   END_MUTE_LABEL,
   MUTE_FOR_A_WHILE_LABEL,
 } from "@repo/validation";
-import type { MenuEntry } from "../ui/menu";
+import type { MenuEntry } from "@repo/ui/web/menu";
 import { notificationEntries } from "./notification-entries";
 
 const NOW = new Date("2026-12-14T15:00:00Z");

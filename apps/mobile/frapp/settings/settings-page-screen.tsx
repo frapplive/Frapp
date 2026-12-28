@@ -12,7 +12,7 @@ import {
 } from "@repo/hooks";
 import { CHAT_ONLY_HOLD_WORD } from "@repo/validation";
 import { Header } from "../ui/header";
-import { Group } from "../ui/row";
+import { Group } from "@repo/ui/phone/group";
 import { ReadOnlyRow } from "../shell/read-only-row";
 import { LockedHere } from "@repo/ui/phone/locked";
 import { Screen, ScreenNotice } from "../ui/screen";

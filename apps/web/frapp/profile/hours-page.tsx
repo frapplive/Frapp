@@ -37,17 +37,18 @@ import { KindDay } from "@repo/ui/web/kind-mark";
 import { TallyTile } from "@repo/ui/web/tally";
 import { can, moreLabel } from "@repo/validation";
 import { Button } from "@repo/ui/web/button";
-import { Dialog } from "../ui/dialog";
+import { Dialog } from "@repo/ui/web/dialog";
 import { EmptyPlace } from "@repo/ui/web/empty-place";
 import { Face } from "@repo/ui/web/face";
-import type { MenuEntry } from "../ui/menu";
+import type { MenuEntry } from "@repo/ui/web/menu";
 import { Pane, PaneBody } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
 import { Plate, PLATE_PRESS_CLASS, PlateRow } from "../ui/plate";
-import { Group, Row } from "../ui/row";
+import { Group } from "@repo/ui/web/group";
+import { Row } from "@repo/ui/web/row";
 import { ErrorCard } from "@repo/ui/web/error-card";
 import { Skeleton, SkeletonRow, SkeletonTicket } from "@repo/ui/web/skeleton";
-import { errorToast, tellAs, toast } from "../ui/toast";
+import { errorToast, tellAs, toast } from "@repo/ui/web/toast";
 import { ViewWord } from "../ui/view-word";
 import { useLogHours } from "./log-hours-dialog";
 import { StudyList } from "./study-list";
@@ -289,7 +290,7 @@ function useEntryActions(
   if (entry.proofPath) {
     entries.push({
       label: WORDS.viewProof,
-      icon: <Symbol name="document" />,
+      icon: "document",
       onSelect: viewProof,
     });
   }
@@ -297,7 +298,7 @@ function useEntryActions(
     if (entries.length > 0) entries.push("separator");
     entries.push({
       label: WORDS.withdraw,
-      icon: <Symbol name="delete" />,
+      icon: "delete",
       danger: true,
       onSelect: () => setAsking(true),
     });

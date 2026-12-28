@@ -32,12 +32,11 @@ import { useRecordBack } from "../shell/place-address";
 import { useShellAccess } from "../shell/use-shell-access";
 import { warmsAddress } from "../shell/warms-address";
 import { EmptyPlace, NothingFound } from "@repo/ui/web/empty-place";
-import type { MenuEntry } from "../ui/menu";
+import type { MenuEntry } from "@repo/ui/web/menu";
 import { Pane, PaneBody } from "../ui/pane";
 import { NewButton, PaneHeader } from "../ui/pane-header";
 import { ErrorCard } from "@repo/ui/web/error-card";
-import { Symbol } from "@repo/ui/web/symbol";
-import { errorToast } from "../ui/toast";
+import { errorToast } from "@repo/ui/web/toast";
 import { AddPhotosPane } from "./add-photos";
 import {
   AlbumTitleDialog,
@@ -164,13 +163,13 @@ export function PhotosPage() {
       ? [
           {
             label: PHOTOS_COPY.rename,
-            icon: <Symbol name="edit" />,
+            icon: "edit",
             onSelect: () => rename(album),
           },
           "separator",
           {
             label: PHOTOS_COPY.deleteAlbum,
-            icon: <Symbol name="delete" />,
+            icon: "delete",
             danger: true,
             onSelect: () => setDeleting({ id: album.id, title: album.title }),
           },

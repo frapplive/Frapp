@@ -71,10 +71,10 @@ import { EventTicket } from "@repo/ui/web/event-ticket";
 import { PaperChip } from "@repo/ui/web/paper-chip";
 import { RepeatPicker } from "../calendar/repeat-picker";
 import { EventWhenControls } from "./event-when";
-import type { ActionFailure } from "../ui/failure-toast";
+import type { ActionFailure } from "@repo/ui/web/failure-toast";
 import { IconButton } from "@repo/ui/web/icon-button";
-import { Menu } from "../ui/menu";
-import { Picker } from "../ui/picker";
+import { Menu } from "@repo/ui/web/menu";
+import { Picker } from "@repo/ui/web/picker";
 import { SeriesQuestion } from "../calendar/series-question";
 import { WhoFinder } from "../calendar/who-finder";
 import type { PostFindTime } from "@repo/hooks/use-find-time-form";
@@ -96,11 +96,10 @@ import { LinkButton } from "@repo/ui/web/link-button";
 import { ErrorCard } from "@repo/ui/web/error-card";
 import { Skeleton, SkeletonRow } from "@repo/ui/web/skeleton";
 import { Switch } from "@repo/ui/web/switch";
-import { toast } from "../ui/toast";
-import { useUnsavedGuard } from "../ui/unsaved-guard";
+import { toast } from "@repo/ui/web/toast";
+import { useUnsavedGuard } from "@repo/ui/web/unsaved-guard";
 import { usePointWords } from "@repo/hooks/use-point-words";
 import { formProblemText } from "@repo/chat-core/points-input";
-import { Symbol } from "@repo/ui/web/symbol";
 
 /** Where a new event's card goes, when New event opens from a conversation. */
 export type EventFormChat = {
@@ -778,11 +777,9 @@ function RequiredControl({
             label: nameOf(entry.kind, entry.id),
             track: "event-form: name of",
             icon:
-              entry.kind === "person" ? (
-                <Symbol name="profile" />
-              ) : (
-                <Symbol name="people" />
-              ),
+              entry.kind === "person"
+                ? ("profile" as const)
+                : ("people" as const),
             checked: entry.required,
             onSelect: () =>
               update(withEventFormEntryRequired(draft, entry, !entry.required)),

@@ -16,12 +16,13 @@ import { Button } from "@repo/ui/phone/button";
 import { AtInset } from "@repo/ui/phone/edge";
 import { EmptyPlace } from "@repo/ui/phone/empty-place";
 import { Plate, PlateRow } from "../ui/plate";
-import { Group, Row } from "../ui/row";
+import { Group } from "@repo/ui/phone/group";
+import { Row, RowArrow } from "@repo/ui/phone/row";
 import { SectionHeader } from "@repo/ui/phone/section-header";
 import { ErrorCard } from "@repo/ui/phone/error-card";
 import { Skeleton, SkeletonRow } from "@repo/ui/phone/skeleton";
 import { Symbol } from "@repo/ui/phone/symbol";
-import { tellAs } from "../ui/toast";
+import { tellAs } from "@repo/ui/phone/toast";
 import { TakeOffStudyDialog } from "./take-off-study";
 
 const tell = tellAs("study-list: line");
@@ -83,9 +84,7 @@ export function StudyList({ page }: { page: MyStudyPage }) {
                 wrap
                 title={session.place}
                 meta={session.when}
-                trailing={
-                  <Symbol name="open" size="small" tint={color.textFaint} />
-                }
+                trailing={<RowArrow />}
                 onOpen={() => router.push(eventPath(session.id))}
               />
             ))}
@@ -108,11 +107,7 @@ export function StudyList({ page }: { page: MyStudyPage }) {
                 meta={row.meta}
                 label={row.spoken}
                 wrap
-                trailing={
-                  row.eventId ? (
-                    <Symbol name="open" size="small" tint={color.textFaint} />
-                  ) : undefined
-                }
+                trailing={row.eventId ? <RowArrow /> : undefined}
                 onOpen={
                   row.eventId
                     ? () => router.push(eventPath(row.eventId!))

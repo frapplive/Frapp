@@ -22,16 +22,16 @@ import { useNetwork } from "@/lib/providers/network-provider";
 import { Button } from "@repo/ui/web/button";
 import { Chip } from "@repo/ui/web/chip";
 import { DateField } from "../ui/date-field";
-import { Menu, type MenuEntry } from "../ui/menu";
-import { Picker } from "../ui/picker";
-import { Group, Row } from "../ui/row";
+import { Menu, type MenuEntry } from "@repo/ui/web/menu";
+import { Picker } from "@repo/ui/web/picker";
+import { Group } from "@repo/ui/web/group";
+import { Row } from "@repo/ui/web/row";
 import { SectionHeader } from "@repo/ui/web/section-header";
 import { LinkButton } from "@repo/ui/web/link-button";
 import { EmptyLine } from "@repo/ui/web/empty-line";
 import { ErrorCard } from "@repo/ui/web/error-card";
 import { Skeleton, SkeletonRow } from "@repo/ui/web/skeleton";
-import { Symbol } from "@repo/ui/web/symbol";
-import { tellAs } from "../ui/toast";
+import { tellAs } from "@repo/ui/web/toast";
 import {
   downloadLink,
   exportReportRows,
@@ -91,7 +91,7 @@ function Filters({ report }: { report: ReportRun }) {
       size="compact"
       title={row.title}
       meta={row.meta}
-      className={row.indented ? "fr:pl-10" : undefined}
+      nested={row.indented}
       trailing={
         row.kind === "retry" ? (
           <Button label={WORDS.retry} size="small" onClick={row.retry} />
@@ -137,19 +137,19 @@ function Preview({ report, hold }: { report: ReportRun; hold: string | null }) {
   const entries: MenuEntry[] = [
     {
       label: WORDS.csv,
-      icon: <Symbol name="document" />,
+      icon: "document",
       onSelect: () => exportTo("csv"),
       disabled: !hasRows,
     },
     {
       label: WORDS.xlsx,
-      icon: <Symbol name="sheet" />,
+      icon: "sheet",
       onSelect: () => exportTo("xlsx"),
       disabled: !hasRows,
     },
     {
       label: WORDS.sheets,
-      icon: <Symbol name="copyForSheets" />,
+      icon: "copyForSheets",
       onSelect: () => exportTo("sheets"),
       disabled: !hasRows,
     },
@@ -157,7 +157,7 @@ function Preview({ report, hold }: { report: ReportRun; hold: string | null }) {
     {
       // The whole report, rendered by the server: it doesn't need a preview.
       label: WORDS.pdf,
-      icon: <Symbol name="exportPdf" />,
+      icon: "exportPdf",
       onSelect: pdf,
       disabled: reportPdfDisabled(report, hold),
     },

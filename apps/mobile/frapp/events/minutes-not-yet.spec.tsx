@@ -37,7 +37,7 @@ vi.mock("@/frapp/face-paint", () => ({
 vi.mock("expo-router", () => ({
   useRouter: () => ({ back: vi.fn(), push: state.push }),
 }));
-vi.mock("@/frapp/ui/toast", async (importOriginal) => ({
+vi.mock("@repo/ui/phone/toast", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   ...(await import("@repo/hooks/test-toasts")).fakeToasts(state.toast),
 }));

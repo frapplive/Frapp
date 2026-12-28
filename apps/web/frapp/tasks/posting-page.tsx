@@ -17,17 +17,18 @@ import type { TaskWho } from "@repo/validation";
 import { WhoFinder } from "../calendar/who-finder";
 import { usePaidWriteHold } from "../chat/chapter-modules";
 import { Button } from "@repo/ui/web/button";
-import { type MenuEntry } from "../ui/menu";
+import { type MenuEntry } from "@repo/ui/web/menu";
 import { RecordBars } from "../ui/record-bars";
 import { PaneHeader } from "../ui/pane-header";
 import { Pane, PaneBody } from "../ui/pane";
-import { Group, Row } from "../ui/row";
+import { Group } from "@repo/ui/web/group";
+import { Row } from "@repo/ui/web/row";
 import { SectionHeader } from "@repo/ui/web/section-header";
 import { LinkButton } from "@repo/ui/web/link-button";
 import { EmptyLine } from "@repo/ui/web/empty-line";
 import { ErrorCard } from "@repo/ui/web/error-card";
 import { Symbol } from "@repo/ui/web/symbol";
-import { tellAs } from "../ui/toast";
+import { tellAs } from "@repo/ui/web/toast";
 import { ConfirmDialog } from "./task-dialogs";
 import { useCalendarMoves } from "../calendar/calendar-moves";
 import {
@@ -80,7 +81,7 @@ export function PostingPage({
     ? [
         {
           label: POSTING_PAGE_WORDS.takeDown,
-          icon: <Symbol name="delete" />,
+          icon: "delete",
           danger: true,
           disabled: hold.hold !== null,
           onSelect: moves.askTakeDown,

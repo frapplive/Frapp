@@ -47,7 +47,7 @@ vi.mock("@repo/hooks/use-council-review", async (original) => ({
   ...(await original<typeof import("@repo/hooks/use-council-review")>()),
   useAnswerCouncilReview: () => ({ mutate: h.answer, isPending: false }),
 }));
-vi.mock("@/frapp/ui/toast", () => ({
+vi.mock("@repo/ui/phone/toast", () => ({
   toast: h.toast,
   errorToast: h.errorToast,
   tellAs: (track: string) => (line: string, outcome?: "failed") =>

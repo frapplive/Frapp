@@ -1,0 +1,39 @@
+/* GENERATED from dialog.look.ts. Don't edit: npm run looks:write -w packages/ui */
+@layer components {
+  .ui-dialog-title {
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-dialog-title {
+    font-size: var(--fr-text-heading);
+    line-height: var(--fr-text-heading--line-height);
+    letter-spacing: var(--fr-text-heading--letter-spacing);
+    font-weight: var(--fr-text-heading--font-weight);
+    flex-shrink: 1;
+    font-weight: var(--fr-font-weight-bold);
+    color: var(--fr-color-text);
+  }
+  .ui-dialog-line {
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-dialog-line {
+    font-size: var(--fr-text-body);
+    line-height: var(--fr-text-body--line-height);
+    letter-spacing: var(--fr-text-body--letter-spacing);
+    font-weight: var(--fr-text-body--font-weight);
+    margin-top: var(--fr-spacing-1);
+    color: var(--fr-color-text-muted);
+  }
+  .ui-dialog-field {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-dialog-field {
+    margin-top: var(--fr-spacing-3);
+  }
+}

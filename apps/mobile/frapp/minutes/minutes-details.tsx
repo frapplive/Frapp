@@ -12,11 +12,11 @@ import {
 } from "@repo/validation";
 import { color, space, text } from "@repo/theme/phone";
 import { DateField, TimeField } from "../ui/date-field";
-import { useFailureToast } from "../ui/failure-toast";
+import { useFailureToast } from "@repo/ui/phone/failure-toast";
 import { TextField } from "@repo/ui/phone/field";
 import { Choice } from "../ui/segments";
-import { Sheet } from "../ui/sheet";
-import { tellAs } from "../ui/toast";
+import { Sheet } from "@repo/ui/phone/sheet";
+import { tellAs } from "@repo/ui/phone/toast";
 
 const WORDS = MINUTES_READ_COPY.details;
 

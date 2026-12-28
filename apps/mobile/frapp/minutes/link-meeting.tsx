@@ -11,20 +11,20 @@ import type { MeetingMinutes } from "@repo/hooks/use-meetings";
 import { MINUTES_LINK_COPY, TOAST_UNDO_WORD } from "@repo/validation";
 import { WhoFinder } from "../calendar/who-finder";
 import { color, opacity, size, space, text } from "@repo/theme/phone";
-import { Beside, type Box, openBeside } from "../ui/beside";
+import { Popover, type Box, openBeside } from "@repo/ui/phone/popover";
 import { Button } from "@repo/ui/phone/button";
 import { MeetingStack, PressedMeeting } from "../ui/day-ticket";
 import { DateField, TimeField } from "../ui/date-field";
 import { TextField } from "@repo/ui/phone/field";
-import { PickerPill } from "../ui/picker";
-import { Row } from "../ui/row";
+import { PickerPill } from "@repo/ui/phone/picker-pill";
+import { Row } from "@repo/ui/phone/row";
 import { LinkButton } from "@repo/ui/phone/link-button";
-import { Sheet } from "../ui/sheet";
+import { Sheet } from "@repo/ui/phone/sheet";
 import { EmptyLine } from "@repo/ui/phone/empty-line";
 import { ErrorCard } from "@repo/ui/phone/error-card";
 import { Skeleton, SkeletonTicket } from "@repo/ui/phone/skeleton";
 import { Symbol } from "@repo/ui/phone/symbol";
-import { errorToast, toast } from "../ui/toast";
+import { errorToast, toast } from "@repo/ui/phone/toast";
 
 const C = MINUTES_LINK_COPY;
 
@@ -222,7 +222,7 @@ function InvitedPill({ form }: { form: LinkMinutesForm }) {
           onPress={() => openBeside(pill.current, setAt)}
         />
       </View>
-      <Beside wide at={at} label={C.invited} onClose={() => setAt(null)}>
+      <Popover wide at={at} label={C.invited} onClose={() => setAt(null)}>
         <WhoFinder
           label={C.invited}
           choices={form.choices}
@@ -231,7 +231,7 @@ function InvitedPill({ form }: { form: LinkMinutesForm }) {
           onToggle={form.toggleRole}
           everyone={form.everyone}
         />
-      </Beside>
+      </Popover>
     </>
   );
 }

@@ -28,16 +28,17 @@ import {
 } from "@/lib/google-drive-picker";
 import { Button, ButtonLink } from "@repo/ui/web/button";
 import { CopyButton } from "../ui/copy-button";
-import { Dialog } from "../ui/dialog";
+import { Dialog } from "@repo/ui/web/dialog";
 import {
   actionFailure,
   type ActionFailure,
   useFailureToast,
-} from "../ui/failure-toast";
+} from "@repo/ui/web/failure-toast";
 import { Field, TextField } from "@repo/ui/web/field";
-import { Group, Row } from "../ui/row";
+import { Group } from "@repo/ui/web/group";
+import { Row, RowArrow } from "@repo/ui/web/row";
 import { Symbol } from "@repo/ui/web/symbol";
-import { toast } from "../ui/toast";
+import { toast } from "@repo/ui/web/toast";
 
 function refusal(caught: unknown): string {
   return errorCopy(caught, DRIVE_STATUS_WORDS.cantConnect, {
@@ -300,9 +301,7 @@ function PickView({
             }
             meta={folder ? WORDS.pickAgain : undefined}
             onOpen={flow.picking || connecting ? undefined : flow.choose}
-            trailing={
-              <Symbol name="open" size="small" className="fr:text-text-faint" />
-            }
+            trailing={<RowArrow />}
           />
         </Group>
       </div>

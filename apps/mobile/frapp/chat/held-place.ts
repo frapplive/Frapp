@@ -1,5 +1,5 @@
 import { space } from "@repo/theme/phone";
-import type { Box } from "../ui/beside";
+import type { Box } from "@repo/ui/phone/popover";
 
 /** The gap between a held message and what opens over and under it. */
 export const HELD_GAP = space[2];

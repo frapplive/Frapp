@@ -24,16 +24,17 @@ import {
 import { minutesPath } from "../shell/places";
 import { color, radius, size, space, text } from "@repo/theme/phone";
 import { Button } from "@repo/ui/phone/button";
-import { useFailureToast } from "../ui/failure-toast";
+import { useFailureToast } from "@repo/ui/phone/failure-toast";
 import { TextArea } from "@repo/ui/phone/field";
 import { WhoFinder } from "../calendar/who-finder";
-import { Beside, type Box, openBeside } from "../ui/beside";
+import { Popover, type Box, openBeside } from "@repo/ui/phone/popover";
 import { EdgeTaken } from "@repo/ui/phone/edge";
-import { Group, Row } from "../ui/row";
+import { Group } from "@repo/ui/phone/group";
+import { Row } from "@repo/ui/phone/row";
 import { LinkButton } from "@repo/ui/phone/link-button";
 import { ErrorCard } from "@repo/ui/phone/error-card";
 import { Skeleton, SkeletonRow } from "@repo/ui/phone/skeleton";
-import { errorToast, toast } from "../ui/toast";
+import { errorToast, toast } from "@repo/ui/phone/toast";
 import { StatusRow } from "../minutes/recorder-parts";
 import { pickTranscriptText } from "../minutes/pick-transcript";
 
@@ -466,7 +467,7 @@ function NoteTakerFinder({
   onPick: (userId: string) => void;
 }) {
   return (
-    <Beside
+    <Popover
       wide
       at={at}
       label={MINUTES_NOT_YET_COPY.addNoteTaker}
@@ -482,7 +483,7 @@ function NoteTakerFinder({
           if (on) onPick(choice.id);
         }}
       />
-    </Beside>
+    </Popover>
   );
 }
 

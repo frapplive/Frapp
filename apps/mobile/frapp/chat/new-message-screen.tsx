@@ -29,12 +29,13 @@ import { Chip } from "@repo/ui/phone/chip";
 import { ToField } from "@repo/ui/phone/to-field";
 import { Face } from "@repo/ui/phone/face";
 import { Header } from "../ui/header";
-import { Group, Row } from "../ui/row";
+import { Group } from "@repo/ui/phone/group";
+import { Row } from "@repo/ui/phone/row";
 import { SectionHeader } from "@repo/ui/phone/section-header";
 import { LinkButton } from "@repo/ui/phone/link-button";
 import { EmptyLine } from "@repo/ui/phone/empty-line";
 import { Skeleton, SkeletonRow } from "@repo/ui/phone/skeleton";
-import { errorToast } from "../ui/toast";
+import { errorToast } from "@repo/ui/phone/toast";
 import { Composer } from "./composer";
 import {
   type ListedConversation,

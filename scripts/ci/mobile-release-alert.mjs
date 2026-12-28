@@ -20,7 +20,8 @@
 // email, not one per merge. It closes on the first run that proves the release
 // path works again: an `auto` run in which every job that ran succeeded. A run
 // for a named platform, or `none`, can skip a platform that still can't build,
-// so it neither raises on a skip nor closes.
+// so it neither raises on a skip nor closes. An automatic Desktop release that
+// lacked only a machine from GitHub does neither for a day (lib/lost-machine.mjs).
 //
 // Env inputs:
 //   GITHUB_TOKEN       — required (issues: write, actions: read)
@@ -59,6 +60,7 @@ import {
 import { requireEnv } from "./lib/env.mjs";
 import { ghRequest } from "./lib/github.mjs";
 import { isInvokedDirectly } from "./lib/invoked-directly.mjs";
+import { automaticReleases, neverStarted, waitingForMachine } from "./lib/lost-machine.mjs";
 
 const MOBILE_DOC = "frapp-internal/releases/store-build-needs.mdx";
 
@@ -124,8 +126,11 @@ export const DESKTOP_RELEASE_CONFIG = {
   impact:
     "Installed desktop apps stay on the version they have: Deploy production has no signed build of " +
     "this wrapper to publish. The web app itself is unaffected.",
+  // A machine GitHub didn't have is a wait, for a day.
+  waitsForMachine: true,
   howToFix:
-    `A job that never started needs nothing: the next merge signs what is missing. Otherwise open ` +
+    `A job that never started had no machine from GitHub, and the next merge signs what is missing. If it keeps ` +
+    `happening, give that OS another machine in \`RUNNERS\` (\`scripts/ci/plan-desktop-release.mjs\`). Otherwise open ` +
     `the failed step's log from the run link and re-run the run: a re-run of one commit keeps its ` +
     `version, and a channel is always given the version's kept feed, so its checksums match the bucket's files. A Windows sign-in error is ` +
     `usually an expired \`AZURE_CLIENT_SECRET\`; a Mac signing error, the Developer ID certificate (${DESKTOP_SETUP_DOC} § 2. Signing secrets).`,
@@ -231,7 +236,7 @@ export async function readFailedSteps({ token, repo, runId, attempt, fetchImpl =
       name: job.name,
       url: job.html_url ?? "",
       steps: (job.steps ?? []).filter((step) => FAILED_RESULTS.has(step.conclusion)).map((step) => step.name),
-      neverStarted: job.conclusion === "cancelled" && (job.steps ?? []).length === 0,
+      neverStarted: neverStarted(job),
     }));
 }
 
@@ -295,6 +300,18 @@ function defaultWriteSummary(markdown) {
   if (path) appendFileSync(path, `${markdown}\n`);
 }
 
+/** Whether this automatic run lacked only a machine, and the wait isn't over. Unknown reads as no: the alert goes out. */
+async function waitsForMachine({ config, build, token, repo, runId, fetchImpl, now, logger }) {
+  if (!config.waitsForMachine || build !== "auto" || !runId) return false;
+  try {
+    const runs = await automaticReleases({ repo, token, fetchImpl });
+    return (await waitingForMachine({ runs, runId, repo, token, fetchImpl, now })) !== null;
+  } catch (error) {
+    logger.log?.(`::warning::Can't tell whether this run lacked only a machine: ${error.message}.`);
+    return false;
+  }
+}
+
 /** Raise, leave or close the alert for one run. Returns `{ verdict, alert }`. */
 export async function runAlert({
   token,
@@ -308,13 +325,18 @@ export async function runAlert({
   runUrl = "",
   runId = "",
   attempt = "",
+  now,
   fetchImpl = fetch,
   writeSummary = defaultWriteSummary,
   logger = console,
 }) {
   const classified = classify(config, needs, build, held);
-  const { verdict } = classified;
+  let { verdict } = classified;
   let alert = { action: "none", issueNumber: null };
+  if (verdict === "failed" && (await waitsForMachine({ config, build, token, repo, runId, fetchImpl, now, logger }))) {
+    verdict = "waiting";
+    logger.log?.(`::warning::GitHub had no machine for ${classified.failed.join(", ")}. The next merge signs what is missing.`);
+  }
 
   if (verdict === "recovered") {
     alert = await resolveAlert({

@@ -15,14 +15,14 @@ import {
 import { OWN_PROFILE_WORDS as WORDS } from "@repo/hooks/own-profile";
 import { useOwnStatus } from "../shell/own-status";
 import { Button } from "@repo/ui/web/button";
-import { Dialog, DialogCancel } from "../ui/dialog";
+import { Dialog, DialogCancel } from "@repo/ui/web/dialog";
 import { Field, TextField } from "@repo/ui/web/field";
-import { Picker } from "../ui/picker";
+import { Picker } from "@repo/ui/web/picker";
 import {
   actionFailure,
   type ActionFailure,
   useFailureToast,
-} from "../ui/failure-toast";
+} from "@repo/ui/web/failure-toast";
 
 /** "Don't clear" is `null`, which a picker value can't be. */
 const NEVER = "never";

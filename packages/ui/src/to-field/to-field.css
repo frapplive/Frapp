@@ -25,7 +25,7 @@
     background-color: var(--fr-color-on-house-field);
   }
   .ui-to-field-frame:where(.ui-to-field-frame--focus-typing:focus-within) {
-    border-color: var(--fr-color-accent-text);
+    border-color: var(--accent-text, #e7c86b);
   }
   .ui-to-field-frame:where(.ui-to-field-frame--wrong-page) {
     border-color: var(--fr-color-bad-edge);

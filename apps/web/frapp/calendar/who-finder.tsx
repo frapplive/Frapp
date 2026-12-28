@@ -13,11 +13,10 @@ import { Button } from "@repo/ui/web/button";
 import { cn } from "../ui/cn";
 import { Face } from "@repo/ui/web/face";
 import { SearchField } from "@repo/ui/web/field";
-import { MENU_ITEM_CLASS } from "../ui/menu";
-import { Popover } from "../ui/popover";
+import { MenuRowBody, menuRowClass } from "@repo/ui/web/menu-row";
+import { Popover } from "@repo/ui/web/popover";
 import { scrollWithin } from "../ui/scroll-within";
 import { EmptyLine } from "@repo/ui/web/empty-line";
-import { Symbol } from "@repo/ui/web/symbol";
 
 /**
  * The people and roles finder (R15Calendar, "Finding a name"): a search
@@ -183,17 +182,19 @@ export function WhoFinder({
         data-who-finder=""
         className="fr:flex fr:min-h-0 fr:flex-col fr:gap-3"
       >
-        <div className="fr:shrink-0"><SearchField
-          size="base"
-          autoFocus
-          label={search}
-          placeholder={search}
-          value={query}
-          onChange={typed}
-          onKeyDown={keys}
-          controls={listId}
-          activeDescendant={active !== null ? navId(active) : undefined}
-        /></div>
+        <div className="fr:shrink-0">
+          <SearchField
+            size="base"
+            autoFocus
+            label={search}
+            placeholder={search}
+            value={query}
+            onChange={typed}
+            onKeyDown={keys}
+            controls={listId}
+            activeDescendant={active !== null ? navId(active) : undefined}
+          />
+        </div>
         {hasEveryone ? (
           <WhoLine
             id={everyoneId}
@@ -322,56 +323,38 @@ function WhoLine({
 }) {
   const look = choice.kind === "person" ? choice.look : undefined;
   const detail = whoChoiceDetail(choice);
+  const off = disabled || held;
   return (
     <button
       id={id}
       type="button"
       role="checkbox"
       aria-checked={on}
-      aria-disabled={disabled || held || undefined}
-      disabled={disabled || held}
+      aria-disabled={off || undefined}
+      disabled={off}
       tabIndex={-1}
       data-who-line=""
       // A press picks without taking the focus from the search.
       onMouseDown={(event) => event.preventDefault()}
       onClick={onPress}
-      className={cn(
-        MENU_ITEM_CLASS,
-        "fr:w-full fr:border-0 fr:text-left fr:text-text",
-        // A picked line keeps its fill under the pointer; an unpicked one
-        // lights on it.
-        on && !held
-          ? "fr:bg-fill-active"
-          : cn("fr:bg-transparent", !held && "fr:hover:bg-fill-hover"),
-        lit && "fr:ring-2 fr:ring-inset fr:ring-focus",
-        disabled && "fr:cursor-wait fr:opacity-disabled",
-        held && "fr:cursor-default fr:opacity-disabled",
+      className={menuRowClass(
+        { disabled: off, hovers: !held, picked: on && !held },
+        cn(
+          "fr:w-full fr:text-left",
+          lit && "fr:ring-2 fr:ring-inset fr:ring-focus",
+        ),
       )}
     >
-      <span aria-hidden="true" className="fr:flex fr:shrink-0">
-        <WhoLead choice={choice} />
-      </span>
-      <span className="fr:min-w-0 fr:flex-1">
-        <span
-          className="fr:block fr:truncate"
-          // Their name in their role's colour, as a chat row paints it
-          // (`roleColorFor`, contrast-checked); plain without one.
-          style={look?.color ? { color: look.color } : undefined}
-        >
-          {choice.name}
-        </span>
-        {detail ? (
-          <span className="fr:block fr:truncate fr:text-meta fr:font-regular fr:text-text-muted">
-            {detail}
-          </span>
-        ) : null}
-      </span>
-      <span
-        aria-hidden="true"
-        className="fr:grid fr:size-icon fr:shrink-0 fr:place-items-center fr:[&>svg]:size-icon-small"
-      >
-        {on ? <Symbol name="check" /> : null}
-      </span>
+      <MenuRowBody
+        mark={<WhoLead choice={choice} />}
+        label={choice.name}
+        // Their name in their role's colour, as a chat row paints it
+        // (`roleColorFor`, contrast-checked); plain without one.
+        tint={look?.color ?? undefined}
+        detail={detail ?? undefined}
+        checked={on}
+        disabled={off}
+      />
     </button>
   );
 }

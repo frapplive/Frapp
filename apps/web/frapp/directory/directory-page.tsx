@@ -49,16 +49,15 @@ import { EmptyPlace, NothingFound } from "@repo/ui/web/empty-place";
 import { SearchField } from "@repo/ui/web/field";
 import { CopyButton } from "../ui/copy-button";
 import { IconButton } from "@repo/ui/web/icon-button";
-import type { MenuEntry } from "../ui/menu";
+import type { MenuEntry } from "@repo/ui/web/menu";
 import { useElementWidth } from "../ui/element-width";
 import { FilterButton, PANE_TIGHT_WIDTH, PaneHeader } from "../ui/pane-header";
 import { Pane, PaneBody } from "../ui/pane";
-import { Picker } from "../ui/picker";
+import { Picker } from "@repo/ui/web/picker";
 import { SectionHeader } from "@repo/ui/web/section-header";
 import { LinkButton } from "@repo/ui/web/link-button";
 import { ViewSwitch } from "../ui/segments";
 import { ErrorCard } from "@repo/ui/web/error-card";
-import { Symbol } from "@repo/ui/web/symbol";
 import { CopyEmailsButton } from "../ui/copy-emails-button";
 import { DirectoryBars } from "./directory-bars";
 import {
@@ -201,13 +200,13 @@ export function DirectoryPage({ own = false }: { own?: boolean } = {}) {
         return {
           label: WORDS.giveRoleToSeveral,
           word: WORDS.giveRoles,
-          icon: <Symbol name="people" />,
+          icon: "people" as const,
           onSelect: mode.enter,
         };
       case "invite":
         return {
           label: WORDS.invite,
-          icon: <Symbol name="invite" />,
+          icon: "invite" as const,
           onSelect: () => setInviting(true),
         };
     }
@@ -357,10 +356,9 @@ export function DirectoryPage({ own = false }: { own?: boolean } = {}) {
                       track="directory-page: word"
                       label={lone.label}
                       word={"word" in lone ? lone.word : undefined}
+                      symbol={lone.icon}
                       onClick={lone.onSelect}
-                    >
-                      {lone.icon}
-                    </IconButton>
+                    />
                   ) : null}
                 </>
               ) : undefined

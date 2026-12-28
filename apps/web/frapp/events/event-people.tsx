@@ -8,7 +8,8 @@ import {
 } from "@repo/hooks/event-page";
 import { useEventPeopleList } from "@repo/hooks/event-people-view";
 import { Face } from "@repo/ui/web/face";
-import { Group, Row } from "../ui/row";
+import { Group } from "@repo/ui/web/group";
+import { Row } from "@repo/ui/web/row";
 import { SectionHeader } from "@repo/ui/web/section-header";
 import { LinkButton } from "@repo/ui/web/link-button";
 import { Choice } from "../ui/segments";

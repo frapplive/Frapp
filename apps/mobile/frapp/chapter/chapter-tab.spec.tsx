@@ -128,7 +128,7 @@ vi.mock("../chat/chapter-modules", () => ({
 vi.mock("../council/council-notice", () => ({
   CouncilNotice: "CouncilNotice",
 }));
-vi.mock("../ui/toast", async (original) => ({
+vi.mock("@repo/ui/phone/toast", async (original) => ({
   ...(await original<object>()),
   ...(await import("@repo/hooks/test-toasts")).fakeToasts(data.toast),
 }));

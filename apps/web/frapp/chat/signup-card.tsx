@@ -38,7 +38,7 @@ import { cn } from "../ui/cn";
 import { EmojiText } from "@repo/ui/web/emoji";
 import { TextField } from "@repo/ui/web/field";
 import { FOCUS_CLASS } from "@repo/ui/web/focus";
-import { Menu } from "../ui/menu";
+import { Menu } from "@repo/ui/web/menu";
 import { LinkButton } from "@repo/ui/web/link-button";
 import { CardLine, CardTitle, CardType } from "../ui/message-card";
 import { ProgressBar } from "@repo/ui/web/progress";

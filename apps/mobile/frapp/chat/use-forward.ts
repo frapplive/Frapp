@@ -12,7 +12,7 @@ import { useWaitingForward } from "@repo/hooks/use-waiting-forward";
 import type { MentionPick } from "@repo/validation";
 import { asRoute } from "@/lib/href";
 import { channelPath } from "../shell/places";
-import { errorToast, toast } from "../ui/toast";
+import { errorToast, toast } from "@repo/ui/phone/toast";
 import type { ComposerTarget } from "@repo/chat-core/composer-target";
 
 /**

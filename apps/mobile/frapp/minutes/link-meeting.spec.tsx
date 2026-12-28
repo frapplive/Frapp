@@ -23,7 +23,7 @@ vi.mock("react-native", async () => {
 vi.mock("@/frapp/face-paint", () => ({
   FacePaint: ({ children }: { children: React.ReactNode }) => children,
 }));
-vi.mock("@/frapp/ui/toast", async () => ({
+vi.mock("@repo/ui/phone/toast", async () => ({
   ...(await import("@repo/hooks/test-toasts")).fakeToasts(state.toast),
 }));
 vi.mock("@repo/hooks", () => ({

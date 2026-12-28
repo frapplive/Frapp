@@ -27,7 +27,7 @@ import { useMeetingRecorder } from "@repo/hooks/recorder-session";
 import { useRolePreview } from "@/lib/role-preview-store";
 import { useRestartToUpdate } from "@/lib/updates/update-ready";
 import { color, layer, opacity, size, space, text } from "@repo/theme/phone";
-import { Beside, type Box, openBeside } from "../ui/beside";
+import { Popover, type Box, openBeside } from "@repo/ui/phone/popover";
 import { Button } from "@repo/ui/phone/button";
 import { HeaderMarks, useHeaderHostsMarks } from "../ui/header-marks";
 import { useAccent } from "@repo/ui/phone/around";
@@ -247,7 +247,7 @@ function StatusMarkSlot() {
           lone && lead.go ? lead.go : () => openBeside(mark.current, setAt)
         }
       />
-      <Beside
+      <Popover
         at={at}
         label={lone ? lead.words : undefined}
         onClose={() => setAt(null)}
@@ -278,7 +278,7 @@ function StatusMarkSlot() {
             </View>
           ))}
         </View>
-      </Beside>
+      </Popover>
       {sheet}
     </>
   );

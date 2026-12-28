@@ -20,7 +20,7 @@ import {
   type DraftColumn,
 } from "@/lib/backwork-bulk/drafts";
 import { Field, TextField } from "@repo/ui/web/field";
-import { Picker } from "../../ui/picker";
+import { Picker } from "@repo/ui/web/picker";
 import { Choice } from "../../ui/segments";
 
 /** A cleared pick: the kit's options need a value, and none is blank. */

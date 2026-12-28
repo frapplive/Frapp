@@ -16,7 +16,7 @@ import { useChapterPresenceContext } from "@/lib/providers/chapter-presence-prov
 import { Face } from "@repo/ui/web/face";
 import { FaceStack } from "@repo/ui/web/face-stack";
 import { IconButton } from "@repo/ui/web/icon-button";
-import { MoreMenu, type MenuEntry } from "../ui/menu";
+import { MoreMenu, type MenuEntry } from "@repo/ui/web/menu";
 import { PaneHeader } from "../ui/pane-header";
 import { MeetingHeaderCard } from "./meeting-pane";
 import type { ConversationPanes } from "./use-conversation-panes";

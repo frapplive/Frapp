@@ -24,8 +24,6 @@ function files(dir: string): string[] {
 
 /** Busy shapes that are not a screen loading, and why. */
 const NOT_A_SCREEN: Record<string, string> = {
-  "ui/bar-main.tsx": "the bar's button in flight",
-  "ui/bar-middle.tsx": "the bar's quiet choice in flight",
   "ask/ask-card.tsx": "an answer streaming in after the screen is there",
   "ask/ask-sources.tsx": "a source's link resolving under an answer",
   "chat/away-card.tsx":
@@ -53,6 +51,13 @@ describe("click to content covers the new phone (#7604)", () => {
       return loads && !holds;
     });
     expect(loose).toEqual([]);
+  });
+
+  it("excuses only files that are here", () => {
+    const here = new Set(files(FRAPP).map((path) => relative(FRAPP, path)));
+    expect(Object.keys(NOT_A_SCREEN).filter((name) => !here.has(name))).toEqual(
+      [],
+    );
   });
 
   it("the shell and the screens before it are timed", () => {

@@ -32,11 +32,11 @@ import { useConnection } from "@/lib/connection/use-connection";
 import { CAMERA_ROLL_NAME } from "@/lib/save-photos";
 import { color, opacity, radius, size, space } from "@repo/theme/phone";
 import { useAndroidBack } from "@repo/ui/phone/android-back";
-import type { BarAsks } from "../ui/bar-asks";
+import type { BarAsks } from "@repo/ui/phone/bar-asks";
 import { copyImage, useCopyImageAction } from "../ui/copy-image";
 import { EmptyPlace } from "@repo/ui/phone/empty-place";
 import { Header } from "../ui/header";
-import { LongPress, type MenuEntry } from "../ui/menu";
+import { LongPress, type MenuEntry } from "@repo/ui/phone/menu";
 import { PhotoPages, type PhotoPage } from "../ui/photo-pages";
 import { Poster } from "../ui/poster";
 import { savePhotoAction, usePhotoSaver } from "../ui/photo-save";
@@ -44,7 +44,7 @@ import { Screen } from "../ui/screen";
 import { EmptyLine } from "@repo/ui/phone/empty-line";
 import { ErrorCard } from "@repo/ui/phone/error-card";
 import { Skeleton, SkeletonWords } from "@repo/ui/phone/skeleton";
-import { errorToast } from "../ui/toast";
+import { errorToast } from "@repo/ui/phone/toast";
 import { AddPhotosSheet } from "./add-photos-sheet";
 import {
   AlbumTitleDialog,

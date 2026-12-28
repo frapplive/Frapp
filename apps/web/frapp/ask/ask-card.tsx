@@ -61,10 +61,10 @@ import { Chip } from "@repo/ui/web/chip";
 import { cn } from "../ui/cn";
 import { EmojiText } from "@repo/ui/web/emoji";
 import { Face } from "@repo/ui/web/face";
-import { useFailureToast } from "../ui/failure-toast";
+import { useFailureToast } from "@repo/ui/web/failure-toast";
 import { Field, TextField } from "@repo/ui/web/field";
-import { MoreMenu } from "../ui/menu";
-import { Picker } from "../ui/picker";
+import { MoreMenu } from "@repo/ui/web/menu";
+import { Picker } from "@repo/ui/web/picker";
 import { scrollWithin } from "../ui/scroll-within";
 import { Choice } from "../ui/segments";
 import { Symbol, type SymbolName } from "@repo/ui/web/symbol";
@@ -415,7 +415,7 @@ function WaitingCard({
               entries={[
                 {
                   label: ACT_COPY.dismiss,
-                  icon: <Symbol name="close" />,
+                  icon: "close",
                   onSelect: dismiss,
                 },
                 ...(report.offered
@@ -424,7 +424,7 @@ function WaitingCard({
                         label: report.reported
                           ? AI_REPORT_COPY.reported
                           : AI_REPORT_COPY.action,
-                        icon: <Symbol name="report" />,
+                        icon: "report" as const,
                         disabled: report.reported,
                         onSelect: () => report.setOpen(true),
                       },

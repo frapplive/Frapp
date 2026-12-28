@@ -36,7 +36,7 @@ import { scrollWithin } from "../ui/scroll-within";
 import { LinkButton } from "@repo/ui/web/link-button";
 import { EmptyLine } from "@repo/ui/web/empty-line";
 import { Skeleton, SkeletonRow } from "@repo/ui/web/skeleton";
-import { errorToast } from "../ui/toast";
+import { errorToast } from "@repo/ui/web/toast";
 import { Composer } from "./composer";
 import { lit } from "./search-pane";
 

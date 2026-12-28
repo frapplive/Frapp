@@ -22,7 +22,7 @@ const state = vi.hoisted(() => ({
   ways: null as null | { onStart?: () => void; path: string },
 }));
 
-vi.mock("../ui/toast", async (importOriginal) => ({
+vi.mock("@repo/ui/web/toast", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   errorToast: state.toast,
 }));

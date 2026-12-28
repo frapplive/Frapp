@@ -54,7 +54,7 @@ vi.mock("@/frapp/recorder/tab-hold", () => ({
     return { freed: state.freed, stop: state.stopped };
   },
 }));
-vi.mock("../ui/toast", () => ({ toast: state.toast }));
+vi.mock("@repo/ui/web/toast", () => ({ toast: state.toast }));
 
 import { RECORDING_SCREEN_WORDS } from "@repo/hooks/meeting-capture";
 import RecorderRunner from "./recorder-runner";

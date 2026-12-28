@@ -268,7 +268,7 @@ describe("a pane header at a phone's width", () => {
         more={more?.map((entry) => ({
           onSelect: () => {},
           ...entry,
-          icon: <span />,
+          icon: "mute",
         }))}
         onClose={() => {}}
       />
@@ -475,7 +475,7 @@ describe("a pane header at a phone's width", () => {
             <Nothing />
           </>
         }
-        more={[{ label: "Mute", icon: <span />, onSelect: () => {} }]}
+        more={[{ label: "Mute", icon: "mute", onSelect: () => {} }]}
       />,
     );
     expect(
@@ -580,7 +580,7 @@ describe("a pane header at a phone's width", () => {
     render(
       <PaneHeader
         title="Task"
-        more={[{ label: "Mute", icon: <span />, onSelect: () => {} }]}
+        more={[{ label: "Mute", icon: "mute", onSelect: () => {} }]}
       />,
     );
     expect(

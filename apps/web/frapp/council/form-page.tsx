@@ -20,17 +20,18 @@ import { ConfirmDelete } from "../settings/roles-parts";
 import { ReadOnlyRow } from "../shell/read-only-row";
 import { Button } from "@repo/ui/web/button";
 import { copyText } from "../ui/copy";
-import { useFailureToast } from "../ui/failure-toast";
-import { MoreMenu, type MenuEntry } from "../ui/menu";
+import { useFailureToast } from "@repo/ui/web/failure-toast";
+import { MoreMenu, type MenuEntry } from "@repo/ui/web/menu";
 import { Pane, PaneBody } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
-import { Group, Row } from "../ui/row";
+import { Group } from "@repo/ui/web/group";
+import { Row } from "@repo/ui/web/row";
 import { SectionHeader } from "@repo/ui/web/section-header";
 import { LinkButton } from "@repo/ui/web/link-button";
 import { ErrorCard } from "@repo/ui/web/error-card";
 import { Skeleton, SkeletonRow } from "@repo/ui/web/skeleton";
 import { Symbol } from "@repo/ui/web/symbol";
-import { tellAs } from "../ui/toast";
+import { tellAs } from "@repo/ui/web/toast";
 
 const copyLink = (path: string) =>
   copyText(
@@ -75,14 +76,14 @@ export function CouncilFormPage({
             ? [
                 {
                   label: WORDS.stop,
-                  icon: <Symbol name="pause" />,
+                  icon: "pause" as const,
                   onSelect: () => page.setOpen(false),
                 },
               ]
             : []),
           {
             label: WORDS.replace,
-            icon: <Symbol name="link" />,
+            icon: "link",
             danger: true,
             onSelect: () => setReplacing(true),
           },
@@ -254,14 +255,14 @@ function PlaceRow({
   if (path) {
     entries.push({
       label: FORM_CODE_WORDS.copyLink,
-      icon: <Symbol name="link" />,
+      icon: "link",
       onSelect: () => copyLink(path),
     });
   }
   if (onRemove) {
     entries.push({
       label: WORDS.removeCode,
-      icon: <Symbol name="delete" />,
+      icon: "delete",
       danger: true,
       onSelect: onRemove,
     });

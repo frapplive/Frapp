@@ -33,12 +33,12 @@ import { useTaskRowMenu } from "../tasks/task-menu";
 import { DaySection } from "../ui/day-list";
 import { useOwnInset } from "@repo/ui/phone/edge";
 import { EmptyPlace, NothingFound } from "@repo/ui/phone/empty-place";
-import { useThingMenu } from "../ui/menu";
+import { useThingMenu } from "@repo/ui/phone/menu";
 import { SectionHeader } from "@repo/ui/phone/section-header";
 import { LinkButton } from "@repo/ui/phone/link-button";
 import { EmptyLine } from "@repo/ui/phone/empty-line";
 import { PressedTask, TaskFace, TaskStack } from "../ui/task-card";
-import { tellNoticeAs } from "../ui/toast";
+import { tellNoticeAs } from "@repo/ui/phone/toast";
 import { WaitingCard } from "./waiting-card";
 
 const sayTicked = tellNoticeAs("calendar: ticked");

@@ -30,8 +30,9 @@ import { color, size, space, text } from "@repo/theme/phone";
 import { Button } from "@repo/ui/phone/button";
 import { Face } from "@repo/ui/phone/face";
 import { SearchField } from "@repo/ui/phone/field";
-import { Menu, useMenu } from "../ui/menu";
-import { Group, Row } from "../ui/row";
+import { Menu, useMenu } from "@repo/ui/phone/menu";
+import { Group } from "@repo/ui/phone/group";
+import { Row } from "@repo/ui/phone/row";
 import { SectionHeader } from "@repo/ui/phone/section-header";
 import { LinkButton } from "@repo/ui/phone/link-button";
 import { Choice } from "../ui/segments";
@@ -44,7 +45,7 @@ import {
   SkeletonRow,
   SkeletonWords,
 } from "@repo/ui/phone/skeleton";
-import { tellAs } from "../ui/toast";
+import { tellAs } from "@repo/ui/phone/toast";
 
 const tell = tellAs("take-attendance: line");
 

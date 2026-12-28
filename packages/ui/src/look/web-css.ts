@@ -1,5 +1,5 @@
-import { tokenName } from "@repo/theme/frapp-css";
-import type { TypeRoleName } from "@repo/theme/tokens";
+import { chapterColor, tokenName } from "@repo/theme/frapp-css";
+import type { accent, TypeRoleName } from "@repo/theme/tokens";
 import { partClass, pickClass } from "./class-name";
 import {
   isLive,
@@ -30,7 +30,10 @@ const length = (key: Length) => {
   if (role) return `var(--fr-text-${tokenName(role)}--line-height)`;
   return isShare(key) ? SHARES[key] : space(key);
 };
-const colour = (key: Colour) => token("color", key.replace(".", "-"));
+const colour = (key: Colour) =>
+  key.startsWith("accent.")
+    ? chapterColor(key.slice("accent.".length) as keyof typeof accent)
+    : token("color", key.replace(".", "-"));
 
 const line = (key: "hair" | "line" | "pen") => (key === "pen" ? "2px" : "1px");
 
@@ -83,6 +86,7 @@ const DECLARE: {
   borderColor: (value) => `border-color: ${colour(value)}`,
   // The app's own base rule gives every element a solid border of no width.
   borderWidth: (value) => `border-width: ${line(value)}`,
+  borderStyle: (value) => `border-style: ${value}`,
   borderTopWidth: () => "border-top-width: 1px",
   borderLeftWidth: () => "border-left-width: 1px",
   borderRightWidth: () => "border-right-width: 1px",
@@ -96,7 +100,7 @@ const DECLARE: {
     `border-top-right-radius: ${token("radius", value)}`,
   borderBottomRightRadius: (value) =>
     `border-bottom-right-radius: ${token("radius", value)}`,
-  shadow: (value) => `box-shadow: ${token("shadow", value)}`,
+  shadow: (value) => `box-shadow: ${token("shadow", value.replace(".", "-"))}`,
   opacity: (value) => `opacity: ${token("opacity", value)}`,
   overflow: (value) => `overflow: ${value}`,
   text: type,
@@ -154,6 +158,8 @@ const ANSWERS = ':not(:disabled, [aria-disabled="true"])';
 /** The browser's own word for each state a control is in while it is used. */
 const WHILE: Record<Live, string> = {
   hover: `:hover${ANSWERS}`,
+  // The one row a list points at, by the pointer or the arrow keys.
+  lit: ':is([data-highlighted], [data-selected="true"])',
   press: `:active${ANSWERS}`,
   // Typed in: itself, or the field inside it.
   focus: ":focus-within",

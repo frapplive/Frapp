@@ -23,18 +23,19 @@ import { useWindowForm } from "../shell/use-window-form";
 import { Button } from "@repo/ui/web/button";
 import { Checkbox } from "@repo/ui/web/checkbox";
 import { cn } from "../ui/cn";
-import { Dialog, DialogCancel } from "../ui/dialog";
+import { Dialog, DialogCancel } from "@repo/ui/web/dialog";
 import { EmptyPlace } from "@repo/ui/web/empty-place";
-import { useFailureToast } from "../ui/failure-toast";
+import { useFailureToast } from "@repo/ui/web/failure-toast";
 import { Field, TextField } from "@repo/ui/web/field";
-import { MoreMenu, type MenuEntry } from "../ui/menu";
-import { Group, Row } from "../ui/row";
+import { MoreMenu, type MenuEntry } from "@repo/ui/web/menu";
+import { Group } from "@repo/ui/web/group";
+import { Row } from "@repo/ui/web/row";
 import { SectionHeader } from "@repo/ui/web/section-header";
 import { LinkButton } from "@repo/ui/web/link-button";
 import { ErrorCard } from "@repo/ui/web/error-card";
 import { Skeleton, SkeletonHeading, SkeletonRow } from "@repo/ui/web/skeleton";
 import { Symbol } from "@repo/ui/web/symbol";
-import { tellAs } from "../ui/toast";
+import { tellAs } from "@repo/ui/web/toast";
 import { SchoolPageBody } from "./school-page-body";
 
 /**
@@ -77,13 +78,13 @@ export function SchoolSection() {
       : [
           {
             label: WORDS.change,
-            icon: <Symbol name="edit" />,
+            icon: "edit" as const,
             onSelect: () => setEditing(share),
           },
         ]),
     {
       label: WORDS.stop,
-      icon: <Symbol name="close" />,
+      icon: "close",
       danger: true,
       onSelect: () => stop.ask(share),
     },

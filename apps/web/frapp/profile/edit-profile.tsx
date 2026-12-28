@@ -22,26 +22,27 @@ import { cn } from "../ui/cn";
 import { Face } from "@repo/ui/web/face";
 import { FOCUS_CLASS } from "@repo/ui/web/focus";
 import { LockMark } from "@repo/ui/web/word-mark";
-import { Menu } from "../ui/menu";
+import { Menu } from "@repo/ui/web/menu";
 import { NumberField } from "@repo/ui/web/number-field";
 import { Pane, PaneBody } from "../ui/pane";
 import { PaperField } from "@repo/ui/web/paper-field";
-import { Picker } from "../ui/picker";
+import { Picker } from "@repo/ui/web/picker";
 import { pressAttributes } from "@repo/ui/web/press-name";
-import { Group, Row } from "../ui/row";
+import { Group } from "@repo/ui/web/group";
+import { Row } from "@repo/ui/web/row";
 import { Switch } from "@repo/ui/web/switch";
 import { Symbol } from "@repo/ui/web/symbol";
 import {
   actionFailure,
   type ActionFailure,
   useFailureToast,
-} from "../ui/failure-toast";
-import { toast } from "../ui/toast";
+} from "@repo/ui/web/failure-toast";
+import { toast } from "@repo/ui/web/toast";
 import {
   DraftRestored,
   useLeaveWarning,
   useUnsavedGuard,
-} from "../ui/unsaved-guard";
+} from "@repo/ui/web/unsaved-guard";
 import {
   RowProblem,
   TYPE_ROW_CLASS,

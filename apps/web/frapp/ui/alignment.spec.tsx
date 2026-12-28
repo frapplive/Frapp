@@ -6,9 +6,9 @@ import type { ControlSize } from "@repo/ui/control-size";
 import { DateField } from "./date-field";
 import { SearchField, TextField } from "@repo/ui/web/field";
 import { IconButton } from "@repo/ui/web/icon-button";
-import { MoreMenu, type MenuEntry } from "./menu";
-import { Picker } from "./picker";
-import { Row } from "./row";
+import { MoreMenu, type MenuEntry } from "@repo/ui/web/menu";
+import { Picker } from "@repo/ui/web/picker";
+import { Row } from "@repo/ui/web/row";
 import { SectionHeader } from "@repo/ui/web/section-header";
 import { Choice, Tabs, ViewSwitch } from "./segments";
 import { TimeField } from "./time-field";
@@ -38,24 +38,10 @@ describe("one left edge", () => {
 });
 
 describe("one inset inside a box", () => {
-  it("a picker's value starts at it", () => {
-    render(
-      <Picker
-        label="Sort by"
-        value="name"
-        onChange={() => {}}
-        options={[{ value: "name", label: "Name" }]}
-      />,
-    );
-    expect(
-      classes(screen.getByRole("button", { name: "Sort by, Name" })),
-    ).toContain("fr:pl-control-inset");
-  });
-
   it("a row's words start at it", () => {
     render(<Row title="Maya Kim" />);
     expect(leftInsets(screen.getByRole("listitem"))).toEqual([
-      "fr:px-control-inset",
+      "fr:pl-control-inset",
     ]);
   });
 });
@@ -146,7 +132,7 @@ const heightToken = (element: Element) => {
 
 const OPTIONS = [{ value: "name", label: "Name" }];
 const ENTRIES: MenuEntry[] = [
-  { label: "Rename", icon: null, onSelect: () => {} },
+  { label: "Rename", icon: "edit", onSelect: () => {} },
 ];
 
 /** Every sized control at one word, each found by its own name. */

@@ -13,7 +13,8 @@ import { ROLE_TIER_NAME_MAX_LENGTH } from "@repo/validation";
 import { settingsPageRoute } from "../shell/places";
 import { useShellNav } from "../shell/use-shell-nav";
 import { Header } from "../ui/header";
-import { Group, Row } from "../ui/row";
+import { Group } from "@repo/ui/phone/group";
+import { Row } from "@repo/ui/phone/row";
 import { Screen } from "../ui/screen";
 import { Switch } from "@repo/ui/phone/switch";
 import {

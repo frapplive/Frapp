@@ -26,17 +26,17 @@ import { settingsPageRoute } from "../shell/places";
 import { useShellNav } from "../shell/use-shell-nav";
 import { color, font, space } from "@repo/theme/phone";
 import { Button } from "@repo/ui/phone/button";
-import { Dialog } from "../ui/dialog";
+import { Dialog } from "@repo/ui/phone/dialog";
 import { Header } from "../ui/header";
-import { Group, Row, GroupNote } from "../ui/row";
+import { Group, GroupNote } from "@repo/ui/phone/group";
+import { Row } from "@repo/ui/phone/row";
 import { Screen } from "../ui/screen";
 import { SectionHeader } from "@repo/ui/phone/section-header";
 import { EmptyLine } from "@repo/ui/phone/empty-line";
 import { ErrorCard } from "@repo/ui/phone/error-card";
 import { Skeleton, SkeletonRow } from "@repo/ui/phone/skeleton";
 import { Switch } from "@repo/ui/phone/switch";
-import { Symbol } from "@repo/ui/phone/symbol";
-import { errorToast, toast } from "../ui/toast";
+import { errorToast, toast } from "@repo/ui/phone/toast";
 import { SETTINGS_LIST_TITLES } from "./settings-list";
 
 /**
@@ -188,13 +188,10 @@ function IntelligenceRows({
             <Row
               size="compact"
               title={INTELLIGENCE_PAGE_WORDS.chapterRow}
-              meta={INTELLIGENCE_PAGE_WORDS.chapterValue(
+              value={INTELLIGENCE_PAGE_WORDS.chapterValue(
                 aiSwitchesInEffect(chapterAi.data),
                 AI_SWITCHES.length,
               )}
-              trailing={
-                <Symbol name="open" size="small" tint={color.textFaint} />
-              }
               onOpen={() =>
                 open(settingsPageRoute({ id: "chapter-intelligence" }))
               }

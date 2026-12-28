@@ -5,14 +5,14 @@ import {
   scheduleParts,
 } from "@repo/hooks/scheduled-message-times";
 import { space } from "@repo/theme/phone";
-import { Beside, type Box } from "./beside";
+import { Popover, type Box } from "@repo/ui/phone/popover";
 import { Button } from "@repo/ui/phone/button";
 import { DateField, TimeField } from "./date-field";
 import { Field } from "@repo/ui/phone/field";
-import { Menu } from "./menu";
-import type { MenuEntry } from "./menu-rows";
-import { Sheet } from "./sheet";
-import { useUnsavedGuard } from "./unsaved-guard";
+import { Menu } from "@repo/ui/phone/menu";
+import type { MenuEntry } from "@repo/ui/phone/menu";
+import { Sheet } from "@repo/ui/phone/sheet";
+import { useUnsavedGuard } from "@repo/ui/phone/unsaved-guard";
 
 /**
  * One ready time: "Tomorrow at 9:00 AM". `at` is worked out as the row is
@@ -154,7 +154,7 @@ export function WhenMenu({
           onPick={onPick}
           onClose={close}
           render={(fields, commit) => (
-            <Beside
+            <Popover
               at={beside}
               label={words.formTitle ?? words.title}
               // Nothing is taken until the commit, so leaving asks first,
@@ -174,7 +174,7 @@ export function WhenMenu({
                   />
                 </View>
               </View>
-            </Beside>
+            </Popover>
           )}
         />
       ) : null}

@@ -26,16 +26,18 @@ import { useNetwork } from "@/lib/providers/network-provider";
 import { useWindowForm } from "../shell/use-window-form";
 import { Button } from "@repo/ui/web/button";
 import { DayAndTime } from "../ui/day-and-time";
-import { Dialog, DialogCancel } from "../ui/dialog";
+import { Dialog, DialogCancel } from "@repo/ui/web/dialog";
 import { Face } from "@repo/ui/web/face";
-import { PickerPill } from "../ui/picker";
-import { Popover } from "../ui/popover";
-import { Group, RadioGroup, RadioRow, Row } from "../ui/row";
+import { PickerPill } from "@repo/ui/web/picker-pill";
+import { Popover } from "@repo/ui/web/popover";
+import { Group } from "@repo/ui/web/group";
+import { RadioGroup, RadioRow } from "@repo/ui/web/radio";
+import { Row } from "@repo/ui/web/row";
 import { LinkButton } from "@repo/ui/web/link-button";
 import { Choice } from "../ui/segments";
 import { Symbol } from "@repo/ui/web/symbol";
 import { PressedTask } from "../ui/task-card";
-import { tellAs } from "../ui/toast";
+import { tellAs } from "@repo/ui/web/toast";
 
 const tell = tellAs("bid-vote-start: line");
 
@@ -199,27 +201,28 @@ function StartVote({
 
   return (
     <>
-      <RadioGroup<RushBidVoteStartMode>
-        plain
-        label={WORDS.title}
-        value={draft.mode}
-        onChange={(mode) => set({ mode })}
-        className="fr:px-1.5 fr:pt-1.5"
-      >
-        <RadioRow
-          value="room"
-          size="compact"
-          lead={<Symbol name="people" size="regular" />}
-          title={WORDS.room}
-        />
-        <RadioRow
-          value="until"
-          size="compact"
-          lead={<Symbol name="time" size="regular" />}
-          title={WORDS.until}
-          {...(tight ? { under: closes } : { control: closes })}
-        />
-      </RadioGroup>
+      <div className="fr:px-1.5 fr:pt-1.5">
+        <RadioGroup<RushBidVoteStartMode>
+          plain
+          label={WORDS.title}
+          value={draft.mode}
+          onChange={(mode) => set({ mode })}
+        >
+          <RadioRow
+            value="room"
+            size="compact"
+            lead={<Symbol name="people" size="regular" />}
+            title={WORDS.room}
+          />
+          <RadioRow
+            value="until"
+            size="compact"
+            lead={<Symbol name="time" size="regular" />}
+            title={WORDS.until}
+            {...(tight ? { under: closes } : { control: closes })}
+          />
+        </RadioGroup>
+      </div>
       <div className="fr:mx-3.5 fr:mt-1.5 fr:flex fr:items-center fr:justify-between fr:border-t fr:border-line fr:py-3">
         <div className="fr:pl-1.5">
           <LinkButton

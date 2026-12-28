@@ -38,7 +38,8 @@ const keys = vi.hoisted(() => {
   };
   return { rest: 0, height: value(), open: value() };
 });
-vi.mock("@/lib/keyboard", () => ({
+vi.mock("@/lib/keyboard", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/keyboard")>()),
   useKeyboardRoom: () => ({
     up: keys.rest > 0,
     rest: keys.rest,

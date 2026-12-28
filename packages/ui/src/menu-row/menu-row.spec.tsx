@@ -1,0 +1,229 @@
+import { color, size } from "@repo/theme/phone";
+import { Pressable, Text } from "react-native";
+import { act } from "react-test-renderer";
+import { describe, expect, it, vi } from "vitest";
+import {
+  draw,
+  drawnAlike,
+  partsOnPhone,
+  partsOnWeb,
+  styleOnPhone,
+  words,
+} from "../../testing/parts";
+import type { Live } from "../look/look";
+import { FOCUS_CLASS } from "../focus/focus.web";
+import { Symbol as PhoneSymbol } from "../symbol/symbol.phone";
+import { Symbol as WebSymbol } from "../symbol/symbol.web";
+import { unreadLook } from "../unread/unread.look";
+import { menuRowLook } from "./menu-row.look";
+import type { MenuRowSaid, MenuRowSteps, OptionSaid } from "./menu-row.model";
+import * as onPhone from "./menu-row.phone";
+import { menuRowStates } from "./menu-row.states";
+import * as onWeb from "./menu-row.web";
+
+type Said = MenuRowSaid & MenuRowSteps;
+
+const Web = (said: Said) => (
+  <button type="button" className={onWeb.menuRowClass(said)}>
+    <onWeb.MenuRowBody {...said} />
+  </button>
+);
+const Phone = (said: Said) => (
+  <Pressable {...onPhone.menuRow(said)}>
+    <onPhone.MenuRowBody {...said} />
+  </Pressable>
+);
+
+describe.each(Object.entries(menuRowStates))(
+  "%s",
+  (_, { props, draws, symbols, dot }) => {
+    const alike = (live?: Live) =>
+      drawnAlike(menuRowLook, draw(Web, props), draw(Phone, props), live, {
+        by: "touch",
+      });
+
+    it("draws its parts and its symbols, in one look on both", () => {
+      const web = draw(Web, props);
+      const phone = draw(Phone, props);
+      expect(partsOnWeb(menuRowLook, web)).toEqual(draws);
+      expect(partsOnPhone(menuRowLook, phone)).toEqual(draws);
+      expect(alike().onWeb).toEqual(alike().onPhone);
+      expect(words(web)).toEqual(words(phone));
+      const names = (at: { props: { name?: string } }[]) =>
+        at.map(({ props: { name } }) => name);
+      expect(names(web.findAllByType(WebSymbol))).toEqual(symbols);
+      expect(names(phone.findAllByType(PhoneSymbol))).toEqual(symbols);
+      const dots = dot ? ["dot"] : [];
+      expect(partsOnWeb(unreadLook, web)).toEqual(dots);
+      expect(partsOnPhone(unreadLook, phone)).toEqual(dots);
+    });
+
+    it("fills under a press, and where a list points, unless it is greyed", () => {
+      const filled = (live: Live) =>
+        JSON.stringify(alike(live).onWeb).includes(color.fillActive);
+      expect(alike("press").onWeb).toEqual(alike("press").onPhone);
+      for (const live of ["press", "lit", "open"] as const)
+        expect(filled(live)).toBe(!props.disabled);
+    });
+
+    it("is a finger tall on the phone", () => {
+      const row = styleOnPhone(menuRowLook, draw(Phone, props), "row");
+      expect(row.minHeight).toBeGreaterThanOrEqual(size.touch);
+    });
+  },
+);
+
+it("draws its name, and its symbol quieter, in the ink of its row", () => {
+  const inks = (said: Partial<Pick<MenuRowSaid, "danger" | "disabled">>) => {
+    const row = draw(Phone, { label: "Delete", icon: "delete", ...said });
+    const { tint } = row.findByType(PhoneSymbol).props;
+    return [styleOnPhone(menuRowLook, row, "label").color, tint];
+  };
+  expect(inks({})).toEqual([color.text, color.textMuted]);
+  expect(inks({ danger: true })).toEqual([color.bad, color.bad]);
+  const off = [color.textOff, color.textOff];
+  expect(inks({ disabled: true })).toEqual(off);
+  expect(inks({ danger: true, disabled: true })).toEqual(off);
+});
+
+it("takes a mark of the thing's own in its symbol's place", () => {
+  const said = { label: "Omega Tau", mark: <i>crest</i> };
+  expect(words(draw(Web, said))).toEqual(["crest", "Omega Tau"]);
+  expect(draw(Web, said).findAllByType(WebSymbol)).toEqual([]);
+  const phone = draw(Phone, { ...said, mark: <Text>crest</Text> });
+  expect(words(phone)).toEqual(["crest", "Omega Tau"]);
+});
+
+it("paints a person's name in their role's color until it is greyed", () => {
+  const tinted = (disabled: boolean) =>
+    draw(onWeb.MenuRowBody, {
+      label: "Cole Hartman",
+      icon: "profile",
+      tint: "tomato",
+      disabled,
+    }).findAll(({ props }) => props.style?.color === "tomato").length > 0;
+  expect(tinted(false)).toBe(true);
+  expect(tinted(true)).toBe(false);
+});
+
+it("lights under the pointer only where it is a button of its own", () => {
+  expect(onWeb.menuRowClass()).not.toContain("hover-row");
+  expect(onWeb.menuRowClass({ hovers: true })).toContain("hover-row");
+  expect(onWeb.menuRowClass({ hovers: true, disabled: true })).not.toContain(
+    "hover-row",
+  );
+  expect(onWeb.menuRowClass({ picked: true })).toContain("picked-row");
+});
+
+it("shows the keyboard's focus where it is a button of its own", () => {
+  for (const disabled of [false, true])
+    expect(onWeb.menuRowClass({ hovers: true, disabled })).toContain(
+      FOCUS_CLASS,
+    );
+  expect(onWeb.menuRowClass()).not.toContain("focus-visible");
+});
+
+it("draws the line and the heading of a run of rows alike", () => {
+  const webLine = draw(onWeb.MenuLine, {});
+  const phoneLine = draw(onPhone.MenuLine, {});
+  expect(partsOnWeb(menuRowLook, webLine)).toEqual(["line", "rule"]);
+  expect(partsOnPhone(menuRowLook, phoneLine)).toEqual(["line", "rule"]);
+  const said = { children: "Recent" };
+  const alike = drawnAlike(
+    menuRowLook,
+    draw(onWeb.MenuHeading, said),
+    draw(onPhone.MenuHeading, said),
+    undefined,
+    { by: "touch" },
+  );
+  expect(alike.onWeb).toEqual(alike.onPhone);
+});
+
+describe("an option in a list", () => {
+  const inkOf = (said: Partial<OptionSaid>) =>
+    styleOnPhone(
+      menuRowLook,
+      draw(onPhone.OptionBody, { label: "Late", count: 3, ...said }),
+      "count",
+    ).color;
+
+  it("says how many it holds, louder when that asks for something", () => {
+    expect(inkOf({})).toBe(color.textMuted);
+    expect(inkOf({ countTone: "warn" })).toBe(color.warn);
+  });
+
+  it("keeps its check's room until it has one", () => {
+    const parts = (checked: boolean) => {
+      const said = { label: "Actives", count: 42, keepsRoom: true, checked };
+      const web = partsOnWeb(menuRowLook, draw(onWeb.OptionBody, said));
+      const phone = partsOnPhone(menuRowLook, draw(onPhone.OptionBody, said));
+      expect(web).toEqual(phone);
+      return web;
+    };
+    expect(parts(false)).toContain("room");
+    expect(parts(true)).not.toContain("room");
+  });
+
+  it("is as wide as a sheet in one, with square ends", () => {
+    const Row = () => <Pressable {...onPhone.sheetRow(14)} />;
+    const at = styleOnPhone(menuRowLook, draw(Row, {}), "row");
+    expect(at).toMatchObject({
+      minHeight: size.row,
+      borderRadius: 0,
+      paddingLeft: 14,
+      paddingRight: 14,
+    });
+  });
+});
+
+describe("a tile at a menu's head", () => {
+  const tile = (said: Partial<Parameters<typeof onPhone.MenuTile>[0]> = {}) =>
+    draw(onPhone.MenuTile, { icon: "reply", word: "Reply", ...said });
+  const style = (at: ReturnType<typeof tile>, pressed: boolean) =>
+    at.findByType(Pressable).props.style({ pressed });
+
+  it("is its symbol over one word, filled while it is pressed", () => {
+    expect(partsOnPhone(menuRowLook, tile())).toEqual(["tile", "tileWord"]);
+    expect(words(tile())).toEqual(["Reply"]);
+    expect(style(tile(), true)).not.toEqual(style(tile(), false));
+    const off = tile({ disabled: true });
+    expect(style(off, true)).toEqual(style(off, false));
+  });
+
+  it("does what it says", () => {
+    const onPress = vi.fn();
+    const { props } = tile({ onPress }).findByType(Pressable);
+    act(() => props.onPress());
+    expect(onPress).toHaveBeenCalledTimes(1);
+  });
+});
+
+/** A list with more in it than room ends in the middle of a row (#6563). */
+it("cuts a long list through a row, and only a long one", () => {
+  const list = draw(onPhone.MenuRowList, {
+    children: ["a", "b", "c", "d"].map((row) => <Text key={row}>{row}</Text>),
+  });
+  const scroll = () => list.findAllByProps({ testID: "menu-rows" })[0]!;
+  const laid = (y: number, height: number) => ({
+    nativeEvent: { layout: { x: 0, y, width: 200, height } },
+  });
+  const cut = () => styleMax(scroll().props.style);
+  act(() => {
+    list
+      .findAll(
+        ({ props: { onLayout, testID }, type }) =>
+          onLayout && testID === undefined && typeof type !== "string",
+      )
+      .forEach((row, at) => row.props.onLayout(laid(at * 44, 44)));
+    scroll().props.onContentSizeChange(200, 176);
+    scroll().props.onLayout(laid(0, 176));
+  });
+  expect(cut()).toBeUndefined();
+  act(() => scroll().props.onLayout(laid(0, 132)));
+  expect(cut()).toBe(110);
+});
+const styleMax = (style: unknown) =>
+  [style]
+    .flat(2)
+    .map((one) => (one as { maxHeight?: number } | false) || {})
+    .find((one) => "maxHeight" in one)?.maxHeight;

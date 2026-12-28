@@ -14,7 +14,7 @@ const state = vi.hoisted(() => ({
 }));
 const toast = vi.hoisted(() => vi.fn());
 
-vi.mock("../ui/toast", async (importOriginal) => ({
+vi.mock("@repo/ui/web/toast", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   ...(await import("@repo/hooks/test-toasts")).fakeToasts(toast),
 }));
@@ -165,7 +165,7 @@ describe("Frapp Intelligence", () => {
     render(<IntelligencePage />);
     expect(screen.getByText("Northfield")).toBeInTheDocument();
     const door = screen.getByRole("link", { name: "What the chapter has on" });
-    const row = door.closest("[class*='fr:min-h-row']") as HTMLElement;
+    const row = door.closest(".ui-row-row") as HTMLElement;
     expect(aiSwitchesInEffect(state.chapterSettings as never)).toBe(3);
     expect(AI_SWITCHES).toHaveLength(4);
     expect(row).toHaveTextContent("3 of 4");

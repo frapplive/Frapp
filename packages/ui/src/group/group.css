@@ -1,0 +1,52 @@
+/* GENERATED from group.look.ts. Don't edit: npm run looks:write -w packages/ui */
+@layer components {
+  .ui-group-group {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-group-group {
+    overflow: hidden;
+    border-width: 1px;
+    border-color: var(--fr-color-line);
+    border-radius: var(--fr-radius-group);
+    background-color: var(--fr-color-raised);
+  }
+  .ui-group-group:where(.ui-group-group--by-touch) {
+    border-radius: var(--fr-radius-pane);
+    background-color: var(--fr-color-pane);
+  }
+  .ui-group-rule {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-group-rule {
+    border-top-width: 1px;
+    border-color: var(--fr-color-line);
+  }
+  .ui-group-note {
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-group-note {
+    font-size: var(--fr-text-meta);
+    line-height: var(--fr-text-meta--line-height);
+    letter-spacing: var(--fr-text-meta--letter-spacing);
+    font-weight: var(--fr-text-meta--font-weight);
+    margin-top: var(--fr-spacing-1);
+    color: var(--fr-color-text-muted);
+  }
+  .ui-group-note:where(.ui-group-note--as-label) {
+    font-size: var(--fr-text-label);
+    line-height: var(--fr-text-label--line-height);
+    letter-spacing: var(--fr-text-label--letter-spacing);
+    font-weight: var(--fr-text-label--font-weight);
+  }
+  .ui-group-note:where(.ui-group-note--tone-bad) {
+    color: var(--fr-color-bad);
+  }
+}

@@ -10,9 +10,9 @@ import {
   actionFailure,
   useFailureToast,
   type ActionFailure,
-} from "../ui/failure-toast";
+} from "@repo/ui/phone/failure-toast";
 import { useAccent } from "@repo/ui/phone/around";
-import { Sheet } from "../ui/sheet";
+import { Sheet } from "@repo/ui/phone/sheet";
 import { Symbol } from "@repo/ui/phone/symbol";
 
 /**

@@ -62,7 +62,7 @@ vi.mock("@/lib/sentry/auth-failures", () => ({ reportAuthFailure: vi.fn() }));
 vi.mock("@/lib/shell-cache/shell-cache-clear", () => ({
   clearShellCache: state.clearShellCache,
 }));
-vi.mock("../ui/toast", async (importOriginal) => ({
+vi.mock("@repo/ui/web/toast", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   ...(await import("@repo/hooks/test-toasts")).fakeToasts(state.toast),
 }));

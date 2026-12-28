@@ -31,8 +31,9 @@ import { Button } from "@repo/ui/web/button";
 import { cn } from "../ui/cn";
 import { Face } from "@repo/ui/web/face";
 import { SearchField } from "@repo/ui/web/field";
-import { Menu, type MenuEntry } from "../ui/menu";
-import { Group, Row } from "../ui/row";
+import { Menu, type MenuEntry } from "@repo/ui/web/menu";
+import { Group } from "@repo/ui/web/group";
+import { Row } from "@repo/ui/web/row";
 import { SectionHeader } from "@repo/ui/web/section-header";
 import { LinkButton } from "@repo/ui/web/link-button";
 import { Choice } from "../ui/segments";
@@ -44,8 +45,7 @@ import {
   SkeletonRow,
   SkeletonWords,
 } from "@repo/ui/web/skeleton";
-import { Symbol } from "@repo/ui/web/symbol";
-import { tellAs } from "../ui/toast";
+import { tellAs } from "@repo/ui/web/toast";
 
 const tell = tellAs("take-attendance: line");
 
@@ -280,9 +280,8 @@ function MarkRow({
   );
   return (
     <Row
-      // A narrow pane puts the three choices under the name, rather than
-      // squeezing the name away (the choices wrap once the name has less than 4rem).
-      className="fr:flex-wrap fr:gap-y-2 fr:[&>div:nth-child(2)]:basis-16"
+      // A narrow pane puts the three choices under the name.
+      trailingFolds
       // "8 of 10 hours by Saturday, January 9" is two lines in the side pane.
       wrap={study !== null}
       lead={
@@ -405,14 +404,14 @@ function StudyMarkMenu({
     ...amounts.map((choice): MenuEntry => ({
       label: choice.label,
       track: "Study session: change hours",
-      icon: <Symbol name="time" />,
+      icon: "time",
       checked: choice.checked,
       onSelect: () => give(choice.minutes),
     })),
     ...(amounts.length > 0 ? (["separator"] as const) : []),
     {
       label: STUDY_MARKING_WORDS.notHere,
-      icon: <Symbol name="absent" />,
+      icon: "absent",
       onSelect: () => give(null),
     },
   ];

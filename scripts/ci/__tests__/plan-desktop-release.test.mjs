@@ -5,11 +5,11 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { evaluate, evaluateValue, workflowJobs, workflowKeys, workflowSteps } from "./helpers/workflow-yaml.mjs";
-import { assertOnMain, commitCount, main, newestName, plan, signedName, versionFor } from "../plan-desktop-release.mjs";
+import { RUNNERS, assertOnMain, commitCount, main, newestName, plan, signedName, versionFor } from "../plan-desktop-release.mjs";
 
 const FP = "0123456789abcdef";
 const LINUX = { os: "linux", runner: "ubuntu-latest" };
-const MAC = { os: "mac", runner: "macos-latest" };
+const MAC = { os: "mac", runner: "macos-26-intel" };
 const WINDOWS = { os: "windows", runner: "windows-latest" };
 
 /** An automatic plan over kept artifacts, `{ name: run id }`. */
@@ -45,6 +45,12 @@ test("a run by hand builds what it names, every time, and reads nothing", async 
   assert.deepEqual((await plan({ mode: "release", platforms: "windows", fingerprint: FP, runOf })).entries, [WINDOWS]);
   assert.deepEqual((await plan({ mode: "release", platforms: "linux", fingerprint: FP, runOf })).entries, [LINUX]);
   assert.deepEqual((await plan({ mode: "release", platforms: "all", fingerprint: FP, runOf })).entries, [MAC, WINDOWS, LINUX]);
+});
+
+// Signing needs `main`'s secrets, so packaging on the same machines is all a pull request can prove.
+test("a pull request packages the app on the machines a release signs it on", () => {
+  const workflow = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "../../../.github/workflows/desktop-build.yml"), "utf8");
+  assert.deepEqual([...workflow.matchAll(/^ +- os: (\S+)$/gm)].map(([, os]) => os).sort(), Object.values(RUNNERS).sort());
 });
 
 test("the version is package.json's major.minor and the commit count", () => {

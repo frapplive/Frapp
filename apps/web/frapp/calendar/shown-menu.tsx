@@ -13,11 +13,11 @@ import type { TicketColour } from "@repo/theme/paper";
 import { Picture } from "@repo/ui/web/drawing";
 import { cn } from "../ui/cn";
 import { FOCUS_INSIDE_CLASS } from "@repo/ui/web/focus";
-import { PickerList } from "../ui/picker";
-import { Popover } from "../ui/popover";
+import { PickerList } from "@repo/ui/web/picker";
+import { Popover } from "@repo/ui/web/popover";
 import { pressAttributes } from "@repo/ui/web/press-name";
 import { Switch } from "@repo/ui/web/switch";
-import { Symbol } from "@repo/ui/web/symbol";
+import { RowArrow } from "@repo/ui/web/row";
 import { ShownWord } from "../ui/view-word";
 
 const SCOPES = [
@@ -131,7 +131,7 @@ export function ShownMenu({
         <span className="fr:flex-1 fr:text-left">
           {CALENDAR_WORDS.goToTasks}
         </span>
-        <Symbol name="open" size="small" className="fr:text-text-muted" />
+        <RowArrow />
       </button>
     </Popover>
   );

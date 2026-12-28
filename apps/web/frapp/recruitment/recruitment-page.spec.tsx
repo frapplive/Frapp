@@ -63,7 +63,7 @@ const state = vi.hoisted(() => ({
   readsVote: vi.fn(),
 }));
 
-vi.mock("../ui/toast", async (importOriginal) => ({
+vi.mock("@repo/ui/web/toast", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   ...(await import("@repo/hooks/test-toasts")).fakeToasts(state.toast),
 }));
@@ -80,9 +80,12 @@ vi.mock("next/navigation", () => ({
   usePathname: () => "/rush",
   useSearchParams: () => state.params,
 }));
+vi.mock("@repo/ui/web/window-form", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/ui/web/window-form")>()),
+  useWholeWindowForm: () => state.windowForm,
+}));
 vi.mock("../shell/use-window-form", () => ({
   useWindowForm: () => state.windowForm,
-  useWholeWindowForm: () => state.windowForm,
 }));
 vi.mock("./bid-vote-page", () => ({
   BidVotePage: (props: { voteId: string }) => (

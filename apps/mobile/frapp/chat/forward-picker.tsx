@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { FlatList, Pressable, StyleSheet, Text, View } from "react-native";
+import { FlatList, Pressable, StyleSheet, View } from "react-native";
 import {
   FORWARD_SEARCH_PLACEHOLDER,
   FORWARD_SHEET_TITLE,
@@ -10,10 +10,10 @@ import {
 import { useForwardDestinations } from "@repo/hooks/use-forward-destinations";
 import { useMemberDisplayNames } from "@repo/hooks/use-members";
 import { selectionHaptic } from "@repo/ui/phone/haptics";
-import { color, scrollbar, size, space, text } from "@repo/theme/phone";
-import { emojiText } from "@repo/ui/phone/emoji";
+import { color, scrollbar, size, space } from "@repo/theme/phone";
 import { Face } from "@repo/ui/phone/face";
-import { Sheet, SheetSearch } from "../ui/sheet";
+import { OptionBody, sheetRow } from "@repo/ui/phone/menu-row";
+import { Sheet, SheetSearch } from "@repo/ui/phone/sheet";
 import { EmptyLine } from "@repo/ui/phone/empty-line";
 import { ErrorCard } from "@repo/ui/phone/error-card";
 import { Symbol } from "@repo/ui/phone/symbol";
@@ -149,36 +149,35 @@ function Destinations({
                 : item.label.replace(/^#/, "");
               return (
                 <Pressable
+                  {...sheetRow(size.screenInset)}
                   accessibilityRole="button"
                   accessibilityLabel={item.label}
                   onPress={() => {
                     selectionHaptic();
                     onPick(item);
                   }}
-                  style={({ pressed }) => [
-                    styles.row,
-                    pressed && styles.rowHeld,
-                  ]}
                 >
-                  {item.direct ? (
-                    <Face
-                      name={item.label}
-                      src={item.faceId ? avatarFor(item.faceId) : null}
-                      tint={item.faceId ? avatarTintFor(item.faceId) : null}
-                    />
-                  ) : (
-                    // As wide as a face, so every name starts on one line.
-                    <View style={styles.channel}>
-                      <Symbol
-                        name="channel"
-                        size="small"
-                        tint={color.textMuted}
-                      />
-                    </View>
-                  )}
-                  <Text numberOfLines={1} style={styles.name}>
-                    {emojiText(name, "bodyLarge")}
-                  </Text>
+                  <OptionBody
+                    label={name}
+                    lead={
+                      item.direct ? (
+                        <Face
+                          name={item.label}
+                          src={item.faceId ? avatarFor(item.faceId) : null}
+                          tint={item.faceId ? avatarTintFor(item.faceId) : null}
+                        />
+                      ) : (
+                        // As wide as a face, so every name starts on one line.
+                        <View style={styles.channel}>
+                          <Symbol
+                            name="channel"
+                            size="small"
+                            tint={color.textMuted}
+                          />
+                        </View>
+                      )
+                    }
+                  />
                 </Pressable>
               );
             }}
@@ -189,8 +188,6 @@ function Destinations({
   );
 }
 
-// The picker primitive's own measures (`ui/picker.tsx`), so this list sits
-// in its sheet as every other pick does.
 const styles = StyleSheet.create({
   search: {
     paddingHorizontal: size.screenInset,
@@ -198,15 +195,5 @@ const styles = StyleSheet.create({
     paddingBottom: space[2],
   },
   list: { height: size.pickerList },
-  row: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: space[3.5],
-    minHeight: size.row,
-    paddingHorizontal: size.screenInset,
-    paddingVertical: space[1.5],
-  },
   channel: { width: size.face, alignItems: "center" },
-  rowHeld: { backgroundColor: color.fillHover },
-  name: { flex: 1, ...text("bodyLarge", "medium"), color: color.text },
 });

@@ -31,18 +31,18 @@ import {
 } from "@repo/hooks/use-blocked-people";
 import { settingsPageRoute } from "../shell/places";
 import { useShellNav } from "../shell/use-shell-nav";
-import { color, space } from "@repo/theme/phone";
+import { space } from "@repo/theme/phone";
 import { Button } from "@repo/ui/phone/button";
 import { EmptyPlace } from "@repo/ui/phone/empty-place";
 import { Header } from "../ui/header";
-import { PickerRow } from "../ui/picker-row";
-import { Group, Row, GroupNote } from "../ui/row";
+import { PickerRow } from "@repo/ui/phone/picker-row";
+import { Group, GroupNote } from "@repo/ui/phone/group";
+import { Row } from "@repo/ui/phone/row";
 import { Screen } from "../ui/screen";
 import { EmptyLine } from "@repo/ui/phone/empty-line";
 import { ErrorCard } from "@repo/ui/phone/error-card";
 import { Switch } from "@repo/ui/phone/switch";
-import { Symbol } from "@repo/ui/phone/symbol";
-import { errorToast } from "../ui/toast";
+import { errorToast } from "@repo/ui/phone/toast";
 import { SETTINGS_LIST_TITLES } from "./settings-list";
 import { Face } from "@repo/ui/phone/face";
 
@@ -53,8 +53,6 @@ import { Face } from "@repo/ui/phone/face";
  * GIFs and read receipts on the account; Blocked members opens its own
  * screen with Unblock.
  */
-
-const opens = <Symbol name="open" size="small" tint={color.textFaint} />;
 
 export function ChatScreen() {
   const open = useShellNav();
@@ -105,12 +103,11 @@ export function ChatScreen() {
             size="compact"
             setting="blocked-members"
             title={BLOCKED_MEMBERS_TITLE}
-            meta={
+            value={
               blocked.status === "ready"
                 ? blockedMembersValue(blocked.people.length)
-                : undefined
+                : null
             }
-            trailing={opens}
             onOpen={() =>
               open(settingsPageRoute({ id: "chat" }, { view: "blocked" }))
             }

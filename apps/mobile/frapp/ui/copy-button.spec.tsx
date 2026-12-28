@@ -16,10 +16,10 @@ import * as Clipboard from "expo-clipboard";
 import { MEMBER_CONTACT_COPY } from "@repo/validation";
 import { CopyButton } from "@/frapp/ui/copy-button";
 import { FrappUi } from "@/frapp/ui/provider";
-import { errorToast } from "@/frapp/ui/toast";
+import { errorToast } from "@repo/ui/phone/toast";
 
-vi.mock("@/frapp/ui/toast", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/frapp/ui/toast")>()),
+vi.mock("@repo/ui/phone/toast", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/ui/phone/toast")>()),
   errorToast: vi.fn(),
   toast: vi.fn(),
 }));

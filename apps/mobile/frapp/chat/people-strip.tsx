@@ -15,7 +15,7 @@ import { useGuardedBySwipe } from "@repo/ui/phone/swipe-claim";
 import { color, opacity, radius, size, space, text } from "@repo/theme/phone";
 import { emojiText } from "@repo/ui/phone/emoji";
 import { Face } from "@repo/ui/phone/face";
-import { type MenuEntry, useThingMenu } from "../ui/menu";
+import { type MenuEntry, useThingMenu } from "@repo/ui/phone/menu";
 import { pressTag } from "@repo/ui/phone/press-name";
 import { SkeletonFace } from "@repo/ui/phone/skeleton";
 import { UnreadDot } from "@repo/ui/phone/unread";

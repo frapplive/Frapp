@@ -6,11 +6,10 @@ import { SETUP_CHECKLIST_WORDS } from "@repo/validation";
 import { cn } from "../ui/cn";
 import { EmojiText } from "@repo/ui/web/emoji";
 import { FOCUS_INSIDE_CLASS } from "@repo/ui/web/focus";
-import { ContextMenu, type MenuEntry } from "../ui/menu";
+import { ContextMenu, type MenuEntry } from "@repo/ui/web/menu";
 import { pressAttributes } from "@repo/ui/web/press-name";
 import { ProgressRing } from "@repo/ui/web/progress";
-import { Symbol } from "@repo/ui/web/symbol";
-import { tellNoticeAs } from "../ui/toast";
+import { tellNoticeAs } from "@repo/ui/web/toast";
 import { HomePlace } from "./home-place";
 import { PAGE_PATHS } from "./pages";
 
@@ -21,7 +20,7 @@ export function useHideSetupEntry(): MenuEntry {
   const hide = useHideSetup(sayHide);
   return {
     label: SETUP_CHECKLIST_WORDS.hide,
-    icon: <Symbol name="hide" />,
+    icon: "hide",
     onSelect: hide,
   };
 }

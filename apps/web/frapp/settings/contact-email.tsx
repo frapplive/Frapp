@@ -10,14 +10,15 @@ import {
 } from "@repo/hooks/use-contact-email";
 import { failureLine } from "@repo/hooks/error-copy";
 import { EmailCodeDialog } from "../ui/email-code-dialog";
-import { MoreMenu } from "../ui/menu";
-import { Group, Row } from "../ui/row";
+import { MoreMenu } from "@repo/ui/web/menu";
+import { Group } from "@repo/ui/web/group";
+import { Row } from "@repo/ui/web/row";
 import { SectionHeader } from "@repo/ui/web/section-header";
 import { LinkButton } from "@repo/ui/web/link-button";
 import { ErrorCard } from "@repo/ui/web/error-card";
 import { Skeleton, SkeletonRow } from "@repo/ui/web/skeleton";
 import { Symbol } from "@repo/ui/web/symbol";
-import { errorToast, toast } from "../ui/toast";
+import { errorToast, toast } from "@repo/ui/web/toast";
 import { ConfirmDelete } from "./roles-parts";
 
 const MARK = <Symbol name="email" size="regular" className="fr:text-text" />;
@@ -125,7 +126,7 @@ export function ContactEmails() {
                           ? [
                               {
                                 label: WORDS.contactEmailPrefer,
-                                icon: <Symbol name="check" />,
+                                icon: "check" as const,
                                 disabled: busy,
                                 onSelect: () => preferIt(row.email),
                               },
@@ -135,7 +136,7 @@ export function ContactEmails() {
                           ? [
                               {
                                 label: WORDS.contactEmailRemove,
-                                icon: <Symbol name="delete" />,
+                                icon: "delete" as const,
                                 danger: true,
                                 disabled: busy,
                                 onSelect: () => {

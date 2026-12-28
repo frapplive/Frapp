@@ -7,7 +7,10 @@ import {
   TERMS_PROMPT_COPY,
 } from "@repo/validation";
 import { Button } from "@repo/ui/web/button";
-import { type ActionFailure, useFailureToast } from "../ui/failure-toast";
+import {
+  type ActionFailure,
+  useFailureToast,
+} from "@repo/ui/web/failure-toast";
 import { GateFrame } from "./gate-frame";
 import { useLeaveAccount } from "./use-leave-account";
 

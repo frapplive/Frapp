@@ -7,11 +7,11 @@ import { rolesViewState } from "@repo/hooks/roles-view-model";
 import { useTierView } from "@repo/hooks/use-tier-view";
 import { ROLE_TIER_NAME_MAX_LENGTH } from "@repo/validation";
 import { useNetwork } from "@/lib/providers/network-provider";
-import type { MenuEntry } from "../ui/menu";
-import { Group, Row } from "../ui/row";
+import type { MenuEntry } from "@repo/ui/web/menu";
+import { Group } from "@repo/ui/web/group";
+import { Row, RowArrow, RowValue } from "@repo/ui/web/row";
 import { Switch } from "@repo/ui/web/switch";
 import { Symbol } from "@repo/ui/web/symbol";
-import { RowValue } from "./notifications-page";
 import {
   ConfirmDelete,
   PermissionSwitches,
@@ -151,11 +151,7 @@ function TierBody({
                     className="fr:text-text-faint"
                   />
                 ) : (
-                  <Symbol
-                    name="open"
-                    size="small"
-                    className="fr:text-text-faint"
-                  />
+                  <RowArrow />
                 )
               ) : null}
             </>

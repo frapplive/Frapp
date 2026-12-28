@@ -9,7 +9,7 @@ import {
   setPageFetchFlush,
   webMoveTimer,
 } from "../ui/content-ready";
-import { isTextEntry } from "../ui/text-entry";
+import { isTextEntry } from "@repo/ui/web/text-entry";
 
 /**
  * Keys that can move: Enter and Space on a control (not typed into a

@@ -110,7 +110,7 @@ test("a wrapper with no kept build, and nothing left to sign it, fails for that 
 // Production v0.49.0 on 2026-12-22 shipped while the Mac build still waited for a machine.
 test("a build that is still being signed is late, not lost: a warning, and the others ship", async () => {
   const logs = [];
-  const { options, published, outputs } = deps({ find: noMac, underWay: async () => "https://github.com/o/r/actions/runs/9", log: (line) => logs.push(line) });
+  const { options, published, outputs } = deps({ find: noMac, underWay: async () => "https://github.com/o/r/actions/runs/9 hasn't finished", log: (line) => logs.push(line) });
   assert.equal(await ship(options), 0);
   assert.deepEqual(published, [["windows", "beta"], ["linux", "beta"]]);
   assert.match(logs.join("\n"), /::warning::No signed Frapp build .* for mac .*runs\/9 hasn't finished.*next Deploy production publishes/);
@@ -130,7 +130,7 @@ test("not being able to tell whether a build is coming fails for that OS", async
 });
 
 test("signing is under way while an automatic Desktop release is unfinished", async () => {
-  const run = (id, status) => ({ status, html_url: `https://github.com/o/r/actions/runs/${id}` });
+  const run = (id, status) => ({ status, conclusion: status === "completed" ? "success" : null, html_url: `https://github.com/o/r/actions/runs/${id}` });
   const ask = (runs) => {
     const seen = [];
     const fetchImpl = async (url) => {
@@ -140,10 +140,10 @@ test("signing is under way while an automatic Desktop release is unfinished", as
     return signingUnderWay({ repo: "o/r", token: "t", fetchImpl }).then((result) => ({ result, seen }));
   };
   const done = run(1, "completed");
-  assert.equal((await ask([done, run(2, "in_progress")])).result, run(2).html_url);
+  assert.equal((await ask([done, run(2, "in_progress")])).result, `${run(2).html_url} hasn't finished`);
   // `pending` is a run held by its concurrency group, `queued` one waiting for a machine.
-  assert.equal((await ask([run(3, "pending")])).result, run(3).html_url);
-  assert.equal((await ask([run(4, "queued"), done])).result, run(4).html_url);
+  assert.equal((await ask([run(3, "pending")])).result, `${run(3).html_url} hasn't finished`);
+  assert.equal((await ask([run(4, "queued"), done])).result, `${run(4).html_url} hasn't finished`);
   const none = await ask([done]);
   assert.equal(none.result, null);
   // Automatic runs of main only: a run by hand signs just what it was asked for.
@@ -153,6 +153,37 @@ test("signing is under way while an automatic Desktop release is unfinished", as
     signingUnderWay({ repo: "o/r", token: "t", fetchImpl: async () => new Response("no", { status: 404 }) }),
     /GitHub answered 404/,
   );
+});
+
+// Production deploy 51820395988 on 2026-12-25 emailed the owner about a Mac build the next merge signed.
+test("a build GitHub had no machine for is still coming, for a day", async () => {
+  const lost = { name: "package and sign (mac)", conclusion: "cancelled", steps: [] };
+  const signed = { name: "package and sign (linux)", conclusion: "success", steps: [{ name: "Upload", conclusion: "success" }] };
+  const broke = { name: "package and sign (windows)", conclusion: "failure", steps: [{ name: "Sign", conclusion: "failure" }] };
+  const run = (id, conclusion, created_at) => ({ id, status: "completed", conclusion, created_at, html_url: `https://github.com/o/r/actions/runs/${id}` });
+  const ask = (runs, jobs, now) =>
+    signingUnderWay({
+      repo: "o/r",
+      token: "t",
+      now: Date.parse(now),
+      fetchImpl: async (url) => new Response(JSON.stringify(String(url).includes("/runs/8/jobs") ? { jobs } : { workflow_runs: runs })),
+    });
+  const runs = [
+    run(10, "skipped", "2026-12-25T17:20:00Z"),
+    run(9, "cancelled", "2026-12-25T17:10:00Z"),
+    run(8, "failure", "2026-12-25T17:03:43Z"),
+    run(7, "failure", "2026-12-25T16:54:01Z"),
+    run(6, "success", "2026-12-25T16:12:25Z"),
+  ];
+  assert.match(await ask(runs, [signed, lost], "2026-12-25T17:33:00Z"), /no machine for .*runs\/8, so the next merge signs it/);
+  // Counted from the first run since the last that signed everything, not from the newest.
+  assert.match(await ask(runs, [signed, lost], "2026-12-26T16:54:00Z"), /no machine/);
+  assert.equal(await ask(runs, [signed, lost], "2026-12-26T16:55:00Z"), null);
+  // Something else broke as well, or nothing says what failed.
+  assert.equal(await ask(runs, [broke, lost], "2026-12-25T17:33:00Z"), null);
+  assert.equal(await ask(runs, [signed], "2026-12-25T17:33:00Z"), null);
+  // The last run signed everything it was asked to, so nothing is coming.
+  assert.equal(await ask([run(8, "success", "2026-12-25T17:03:43Z"), ...runs.slice(3)], [signed, lost], "2026-12-25T17:33:00Z"), null);
 });
 
 // Production's beta offers 0.1.2900 of another wrapper on every OS.

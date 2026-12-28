@@ -4,7 +4,7 @@ import { FRAPP_HOUSE } from "@repo/house-scene/view";
 import { START_WORDS } from "@repo/validation";
 import { useAuthSession } from "@/lib/auth-session";
 import { Button } from "@repo/ui/phone/button";
-import { useFailureToast } from "../../ui/failure-toast";
+import { useFailureToast } from "@repo/ui/phone/failure-toast";
 import { useLeaving } from "../leaving";
 import { SIGN_IN_FLOW_PATH } from "../paths";
 import { Stage } from "../stage";

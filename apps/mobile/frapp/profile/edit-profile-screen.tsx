@@ -24,18 +24,18 @@ import { AtInset } from "@repo/ui/phone/edge";
 import { Face } from "@repo/ui/phone/face";
 import { Header } from "../ui/header";
 import { LockMark } from "@repo/ui/phone/word-mark";
-import { Menu, useMenu } from "../ui/menu";
+import { Menu, useMenu } from "@repo/ui/phone/menu";
 import { NumberField } from "@repo/ui/phone/number-field";
 import { PaperField } from "@repo/ui/phone/paper-field";
-import { Picker } from "../ui/picker";
+import { Picker } from "@repo/ui/phone/picker";
 import { pressTag } from "@repo/ui/phone/press-name";
 import { useAccent } from "@repo/ui/phone/around";
-import { Group } from "../ui/row";
+import { Group } from "@repo/ui/phone/group";
 import { Screen } from "../ui/screen";
 import { Skeleton, SkeletonRow, SkeletonTicket } from "@repo/ui/phone/skeleton";
 import { Symbol } from "@repo/ui/phone/symbol";
-import { clearFailure, errorToast, toast } from "../ui/toast";
-import { DraftRestored, useUnsavedGuard } from "../ui/unsaved-guard";
+import { clearFailure, errorToast, toast } from "@repo/ui/phone/toast";
+import { DraftRestored, useUnsavedGuard } from "@repo/ui/phone/unsaved-guard";
 import { usePhotoChange } from "./photo-change";
 
 /** The name its error toast goes by: a new save takes the last one down. */

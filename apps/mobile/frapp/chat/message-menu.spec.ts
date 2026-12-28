@@ -10,7 +10,7 @@ import {
   messageMenuRows,
 } from "@repo/chat-core/message-menu";
 import { MESSAGE_MENU_WORDS } from "@repo/validation";
-import type { MenuEntry } from "../ui/menu-rows";
+import type { MenuEntry } from "@repo/ui/phone/menu";
 import { messageMenuEntries } from "./message-menu";
 
 const shape = {

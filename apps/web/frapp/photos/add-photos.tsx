@@ -35,12 +35,12 @@ import {
   actionFailure,
   type ActionFailure,
   useFailureToast,
-} from "../ui/failure-toast";
+} from "@repo/ui/web/failure-toast";
 import { FOCUS_CLASS } from "@repo/ui/web/focus";
 import { IconButton } from "@repo/ui/web/icon-button";
 import { PaneBody } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
-import { Picker } from "../ui/picker";
+import { Picker } from "@repo/ui/web/picker";
 import { Choice } from "../ui/segments";
 import { MoreSentinel } from "../ui/more-sentinel";
 import { EmptyLine } from "@repo/ui/web/empty-line";
@@ -54,7 +54,7 @@ import {
   PhotoSquare,
 } from "./photo-square";
 import { useAddToAlbum, type PickedUpload } from "./use-add-to-album";
-import { clearFailure, errorToast } from "../ui/toast";
+import { clearFailure, errorToast } from "@repo/ui/web/toast";
 
 /** A pick that was turned away, taken down by the next one that isn't. */
 const PICK_REFUSED = "add-photos: pick refused";

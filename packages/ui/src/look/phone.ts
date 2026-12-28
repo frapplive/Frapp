@@ -16,10 +16,12 @@ import {
   radius,
   elevation,
   entryText,
+  lifted,
   size,
   space,
   text,
 } from "@repo/theme/phone";
+import type { LiftLevel } from "@repo/theme/tokens";
 import { StyleSheet, type TextStyle, type ViewStyle } from "react-native";
 import { type Accent, useAccent } from "../around/around.phone";
 import {
@@ -90,6 +92,14 @@ const line = (key: "hair" | "line" | "pen") =>
 const asIs = <T>(value: T) => value;
 const corner = (key: Radius) => radius[key];
 
+/** The shadow a part casts: a lifted layer's comes with its lit top edge. */
+const castBy = (key: NonNullable<Style["shadow"]>) => {
+  const [family, level] = key.split(".") as [string, LiftLevel?];
+  return level
+    ? { boxShadow: lifted(level).boxShadow }
+    : elevation(family as Parameters<typeof elevation>[0]);
+};
+
 /** The keys that become a style of another name, or several. */
 type Spread = "text" | "typed" | "textWeight" | "paper" | "shadow" | "overlap";
 /** What each other key becomes, by its own name. */
@@ -133,6 +143,7 @@ const RESOLVE: {
   stroke: colour,
   borderColor: colour,
   borderWidth: line,
+  borderStyle: asIs,
   borderTopWidth: () => StyleSheet.hairlineWidth,
   borderLeftWidth: () => StyleSheet.hairlineWidth,
   borderRightWidth: () => StyleSheet.hairlineWidth,
@@ -166,7 +177,7 @@ const resolve = (
   // Android picks a static face by its family, never by a weight.
   ...(textWeight && { fontFamily: font[textWeight] }),
   ...(cut && cutFrom(cut)),
-  ...(shadow && elevation(shadow)),
+  ...(shadow && castBy(shadow)),
   ...(overlap && { marginLeft: -space[overlap] }),
   ...Object.fromEntries(
     Object.entries(style).map(([key, value]) => [

@@ -6,7 +6,8 @@ import {
   planMatrixTitle,
 } from "@repo/hooks/plan-billing-settings";
 import { Chip } from "@repo/ui/web/chip";
-import { Group, Row } from "../ui/row";
+import { Group } from "@repo/ui/web/group";
+import { Row } from "@repo/ui/web/row";
 import { SectionHeader } from "@repo/ui/web/section-header";
 
 /**

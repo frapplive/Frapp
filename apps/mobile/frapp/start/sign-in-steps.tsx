@@ -20,9 +20,9 @@ import { useAuthSession } from "@/lib/auth-session";
 import { space } from "@repo/theme/phone";
 import { Button } from "@repo/ui/phone/button";
 import { CodeBoxes } from "@repo/ui/phone/code-boxes";
-import { useFailureToast } from "../ui/failure-toast";
+import { useFailureToast } from "@repo/ui/phone/failure-toast";
 import { Field, TextField } from "@repo/ui/phone/field";
-import { clearFailure, errorToast } from "../ui/toast";
+import { clearFailure, errorToast } from "@repo/ui/phone/toast";
 import { FieldRelay, Stage } from "./stage";
 import { Later, Refused, Says, TermsLine } from "./words";
 

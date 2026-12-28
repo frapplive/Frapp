@@ -45,10 +45,11 @@ import {
 import { useNetwork } from "@/lib/providers/network-provider";
 import { AboutMark } from "@repo/ui/web/word-mark";
 import { Button } from "@repo/ui/web/button";
-import { Dialog } from "../ui/dialog";
+import { Dialog } from "@repo/ui/web/dialog";
 import { EmptyPlace } from "@repo/ui/web/empty-place";
-import { Picker } from "../ui/picker";
-import { Group, Row } from "../ui/row";
+import { Picker } from "@repo/ui/web/picker";
+import { Group } from "@repo/ui/web/group";
+import { Row, RowArrow, RowValue } from "@repo/ui/web/row";
 import { SectionHeader } from "@repo/ui/web/section-header";
 import { LinkButton } from "@repo/ui/web/link-button";
 import { EmptyLine } from "@repo/ui/web/empty-line";
@@ -56,8 +57,7 @@ import { ErrorCard } from "@repo/ui/web/error-card";
 import { Skeleton, SkeletonRow } from "@repo/ui/web/skeleton";
 import { AddLine } from "../ui/sortable";
 import { Switch } from "@repo/ui/web/switch";
-import { toast } from "../ui/toast";
-import { RowValue } from "./notifications-page";
+import { toast } from "@repo/ui/web/toast";
 import {
   ConfirmDelete,
   RoleRow,
@@ -65,7 +65,6 @@ import {
   ViewHead,
   failed,
   menuEntries,
-  opens,
 } from "./roles-parts";
 import { ROLES_PATH, rolesViewAddress } from "./roles-address";
 import { RoleView } from "./roles-role";
@@ -343,14 +342,7 @@ function Overview({
           size="compact"
           title={ROLES_PAGE_WORDS.groups}
           onOpen={() => open({ view: "groups" })}
-          trailing={
-            <>
-              {groups.data ? (
-                <RowValue>{groupsCount(groups.data)}</RowValue>
-              ) : null}
-              {opens}
-            </>
-          }
+          value={groups.data ? String(groupsCount(groups.data)) : null}
         />
         {reach.wildcard ? (
           <Row
@@ -358,7 +350,7 @@ function Overview({
             setting="transfer-presidency"
             title={ROLES_PAGE_WORDS.transferPresidency}
             onOpen={() => open({ view: "transfer" })}
-            trailing={opens}
+            trailing={<RowArrow />}
           />
         ) : null}
       </Group>

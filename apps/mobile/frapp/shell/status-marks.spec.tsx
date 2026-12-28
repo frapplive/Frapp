@@ -75,7 +75,7 @@ vi.mock("@/frapp/shell/role-preview-bar", () => ({
   RolePreviewBar: () => null,
 }));
 const toast = vi.hoisted(() => vi.fn());
-vi.mock("@/frapp/ui/toast", async (importOriginal) => ({
+vi.mock("@repo/ui/phone/toast", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   toast,
   errorToast: (said: object) => toast({ ...said, tone: "error" }),

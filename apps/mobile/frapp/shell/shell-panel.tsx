@@ -27,9 +27,10 @@ import {
 } from "@repo/theme/phone";
 import { ASK_SUGGESTION, AskSuggestions } from "../ask/ask-start";
 import { FrappIntelligenceMark, WithMark } from "../ask/wordmark";
-import { BarPanel } from "../ui/bar-panel";
+import { BarPanel } from "@repo/ui/phone/bar-panel";
 import { pressTag } from "@repo/ui/phone/press-name";
-import { Group, Row } from "../ui/row";
+import { Group } from "@repo/ui/phone/group";
+import { Row, RowArrow } from "@repo/ui/phone/row";
 import { SectionHeader } from "@repo/ui/phone/section-header";
 import { LinkButton } from "@repo/ui/phone/link-button";
 import { Skeleton, SkeletonRow } from "@repo/ui/phone/skeleton";
@@ -220,9 +221,7 @@ export function ShellPanel({
                 title={BAR_WORDS.ask}
                 titleMark={<WithMark words={BAR_WORDS.ask} size="title" />}
                 track="Ask about a search"
-                trailing={
-                  <Symbol name="open" size="small" tint={color.textFaint} />
-                }
+                trailing={<RowArrow />}
                 onOpen={asking}
               />
             </Group>

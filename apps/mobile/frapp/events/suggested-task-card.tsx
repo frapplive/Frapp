@@ -18,6 +18,7 @@ import {
   SUGGESTION_KIND_COPY,
   can,
   meetingDayLabel,
+  toastLine,
 } from "@repo/validation";
 import { paper } from "@repo/theme/paper";
 import { color, space, text } from "@repo/theme/phone";
@@ -33,12 +34,12 @@ import { Chip } from "@repo/ui/phone/chip";
 import { DateField, TimeField } from "../ui/date-field";
 import { AtInset } from "@repo/ui/phone/edge";
 import { HoverWord } from "@repo/ui/phone/hover-word";
-import { MoreMenu } from "../ui/menu";
+import { MoreMenu } from "@repo/ui/phone/menu";
 import { SectionHeader } from "@repo/ui/phone/section-header";
 import { Choice } from "../ui/segments";
 import { Symbol } from "@repo/ui/phone/symbol";
 import { PressedTask, TaskFace } from "../ui/task-card";
-import { errorToast, toast, toastLine } from "../ui/toast";
+import { errorToast, toast } from "@repo/ui/phone/toast";
 import { ActionItemWhoChip } from "./action-item-who";
 import {
   handSuggestionEvent,

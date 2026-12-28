@@ -27,19 +27,19 @@ import {
 import { KindBar } from "@repo/ui/web/kind-mark";
 import { useNetwork } from "@/lib/providers/network-provider";
 import { Button } from "@repo/ui/web/button";
-import { Dialog } from "../ui/dialog";
+import { Dialog } from "@repo/ui/web/dialog";
 import { EmptyPlace } from "@repo/ui/web/empty-place";
 import { Field, TextField } from "@repo/ui/web/field";
 import { IconButton } from "@repo/ui/web/icon-button";
-import { MoreMenu } from "../ui/menu";
-import { Picker } from "../ui/picker";
-import { Group, Row } from "../ui/row";
+import { MoreMenu } from "@repo/ui/web/menu";
+import { Picker } from "@repo/ui/web/picker";
+import { Group } from "@repo/ui/web/group";
+import { Row } from "@repo/ui/web/row";
 import { AddLine, Sortable } from "../ui/sortable";
 import { ErrorCard } from "@repo/ui/web/error-card";
 import { SkeletonRow } from "@repo/ui/web/skeleton";
 import { Switch } from "@repo/ui/web/switch";
-import { Symbol } from "@repo/ui/web/symbol";
-import { tellAs } from "../ui/toast";
+import { tellAs } from "@repo/ui/web/toast";
 import { ReadOnlyLine } from "./chapter-profile-field";
 
 /**
@@ -237,8 +237,8 @@ export function TagsView() {
                   entries={tagMenuEntries(tag, {
                     offline: isOffline,
                     icons: {
-                      rename: <Symbol name="edit" />,
-                      delete: <Symbol name="delete" />,
+                      rename: "edit",
+                      delete: "delete",
                     },
                     onRename: setRenaming,
                     onDelete: setDeleting,

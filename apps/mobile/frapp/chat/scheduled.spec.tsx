@@ -96,7 +96,7 @@ vi.mock("@/frapp/chat/composer-mentions", () => ({
 }));
 
 const toast = vi.hoisted(() => vi.fn());
-vi.mock("@/frapp/ui/toast", async (importOriginal) => ({
+vi.mock("@repo/ui/phone/toast", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   ...(await import("@repo/hooks/test-toasts")).fakeToasts(toast),
 }));
@@ -108,7 +108,7 @@ import { SCHEDULE_COPY } from "@repo/hooks/scheduled-message-times";
 import { Scheduled } from "@/frapp/chat/scheduled";
 import { DateField, TimeField } from "@/frapp/ui/date-field";
 import { FrappUi } from "@/frapp/ui/provider";
-import { Row } from "@/frapp/ui/row";
+import { Row } from "@repo/ui/phone/row";
 import { flatStyle } from "@/test/flat-style";
 import { drawnText, screenText } from "@/test/screen-text";
 

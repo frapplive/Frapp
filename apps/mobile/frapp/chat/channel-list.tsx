@@ -57,8 +57,14 @@ import {
   showAllLabel,
 } from "@repo/validation";
 import { color, radius, size, space, text } from "@repo/theme/phone";
-import { Menu, type MenuEntry, useMenu, useThingMenu } from "../ui/menu";
-import { Group, Row, type SpokenAction } from "../ui/row";
+import {
+  Menu,
+  type MenuEntry,
+  useMenu,
+  useThingMenu,
+} from "@repo/ui/phone/menu";
+import { Group } from "@repo/ui/phone/group";
+import { Row, type SpokenAction } from "@repo/ui/phone/row";
 import { SectionHeader } from "@repo/ui/phone/section-header";
 import { LinkButton } from "@repo/ui/phone/link-button";
 import { EmptyLine } from "@repo/ui/phone/empty-line";
@@ -69,7 +75,7 @@ import {
   SkeletonRow,
 } from "@repo/ui/phone/skeleton";
 import { Symbol, type SymbolName } from "@repo/ui/phone/symbol";
-import { errorToast } from "../ui/toast";
+import { errorToast } from "@repo/ui/phone/toast";
 import { channelPinnedPath } from "../shell/places";
 import { useShellNav } from "../shell/use-shell-nav";
 import { useChannelRowMenus } from "./channel-row-menu";

@@ -13,10 +13,9 @@ import {
 } from "@repo/hooks";
 import { Button } from "@repo/ui/web/button";
 import { DayAndTime } from "../ui/day-and-time";
-import { Dialog } from "../ui/dialog";
+import { Dialog } from "@repo/ui/web/dialog";
 import { IconButton } from "@repo/ui/web/icon-button";
-import { Menu, type MenuEntry } from "../ui/menu";
-import { Symbol } from "@repo/ui/web/symbol";
+import { Menu, type MenuEntry } from "@repo/ui/web/menu";
 
 /**
  * Send later (R15Messages): a clock beside Send once there is something to
@@ -46,13 +45,13 @@ export function SendLater({
     ...sendLaterPresets(new Date()).map((preset): MenuEntry => ({
       label: preset.label,
       track: "send-later: preset label",
-      icon: <Symbol name="time" />,
+      icon: "time",
       onSelect: () => void onPick(preset.at).catch(() => undefined),
     })),
     "separator",
     {
       label: SCHEDULE_COPY.pickDayAndTime,
-      icon: <Symbol name="calendar" />,
+      icon: "calendar",
       // Its dialog takes the focus.
       movesFocus: true,
       onSelect: () => setPicking(true),

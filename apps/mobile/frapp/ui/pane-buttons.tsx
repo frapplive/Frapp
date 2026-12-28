@@ -1,6 +1,6 @@
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { color, radius, size, space, text } from "@repo/theme/phone";
-import type { MenuAction } from "./menu";
+import type { MenuAction } from "@repo/ui/phone/menu";
 import { pressTag } from "@repo/ui/phone/press-name";
 import { Symbol } from "@repo/ui/phone/symbol";
 

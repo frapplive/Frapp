@@ -15,11 +15,11 @@ import { CONTROL_WORDS, RECRUITMENT_TERM_MAX } from "@repo/validation";
 import { CompareTable } from "../recruitment/compare-table";
 import { Button } from "@repo/ui/web/button";
 import { DateField } from "../ui/date-field";
-import { Dialog, DialogCancel } from "../ui/dialog";
-import { useFailureToast } from "../ui/failure-toast";
+import { Dialog, DialogCancel } from "@repo/ui/web/dialog";
+import { useFailureToast } from "@repo/ui/web/failure-toast";
 import { Field, TextField } from "@repo/ui/web/field";
 import { IconButton } from "@repo/ui/web/icon-button";
-import { errorToast } from "../ui/toast";
+import { errorToast } from "@repo/ui/web/toast";
 
 /**
  * New season, and Edit dates on one: its name and its days. The bid days are

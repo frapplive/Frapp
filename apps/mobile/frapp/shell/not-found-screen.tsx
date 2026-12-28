@@ -1,7 +1,7 @@
 import { useRouter } from "expo-router";
 import { NOT_FOUND_WORDS } from "@repo/validation";
 import { Header } from "../ui/header";
-import { Group } from "../ui/row";
+import { Group } from "@repo/ui/phone/group";
 import { Screen } from "../ui/screen";
 import { LinkButton } from "@repo/ui/phone/link-button";
 import { EmptyLine } from "@repo/ui/phone/empty-line";

@@ -30,18 +30,18 @@ import { can, mintJoinUrl } from "@repo/validation";
 import { useNetwork } from "@/lib/providers/network-provider";
 import { INVITED_PATH } from "../shell/pages";
 import { CopyButton } from "../ui/copy-button";
-import { Picker } from "../ui/picker";
+import { Picker } from "@repo/ui/web/picker";
 import { Plate, PlateRow, PlateTile } from "../ui/plate";
-import { Group, Row } from "../ui/row";
+import { Group } from "@repo/ui/web/group";
+import { Row } from "@repo/ui/web/row";
 import { SectionHeader } from "@repo/ui/web/section-header";
 import { ErrorCard } from "@repo/ui/web/error-card";
 import { SkeletonRow } from "@repo/ui/web/skeleton";
 import { Switch } from "@repo/ui/web/switch";
-import { tellAs } from "../ui/toast";
+import { tellAs } from "@repo/ui/web/toast";
 import { PledgeClassesView } from "./members-classes";
 import { MemberFieldsView } from "./members-fields";
-import { opens, useRefuseOffline } from "./members-parts";
-import { RowValue } from "./notifications-page";
+import { useRefuseOffline } from "./members-parts";
 import { PageLock } from "./page-lock";
 import { ConfirmDelete } from "./roles-parts";
 
@@ -177,14 +177,7 @@ function InvitedRow() {
       size="compact"
       title={WORDS.invited}
       href={INVITED_PATH}
-      trailing={
-        <>
-          {invited.data ? (
-            <RowValue>{invited.data.waiting.length}</RowValue>
-          ) : null}
-          {opens}
-        </>
-      }
+      value={invited.data ? String(invited.data.waiting.length) : null}
     />
   );
 }
@@ -373,12 +366,7 @@ function FieldsRow({ onOpen }: { onOpen: () => void }) {
       setting="member-fields"
       title={WORDS.fields}
       onOpen={onOpen}
-      trailing={
-        <>
-          {fields.data ? <RowValue>{fields.data.length}</RowValue> : null}
-          {opens}
-        </>
-      }
+      value={fields.data ? String(fields.data.length) : null}
     />
   );
 }
@@ -393,14 +381,7 @@ function ClassRow({ onOpen }: { onOpen: () => void }) {
       setting="pledge-class"
       title={classTerm}
       onOpen={onOpen}
-      trailing={
-        <>
-          {classes.data ? (
-            <RowValue>{newest?.name ?? WORDS.noClass}</RowValue>
-          ) : null}
-          {opens}
-        </>
-      }
+      value={classes.data ? (newest?.name ?? WORDS.noClass) : null}
     />
   );
 }

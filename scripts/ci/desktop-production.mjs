@@ -25,9 +25,10 @@
 // No signed build of the wrapper has two meanings. While a Desktop release
 // is still going, the build is only late: the OS keeps the version it has, with a warning, and the next Deploy
 // production publishes it. A production deploy soon after a merge always races the
-// signing, and a Mac can take an hour to come (2026-12-22). `late=true` goes to
-// GITHUB_OUTPUT, so the alert job neither raises an alert nor closes one. With no
-// such run (the artifact expired after 90 days, or the signing was lost), the step
+// signing, and a Mac can take an hour to come (2026-12-22). It is late too when GitHub had
+// no machine for the last run's job, for a day (lib/lost-machine.mjs). `late=true` goes to
+// GITHUB_OUTPUT, so the alert job neither raises an alert nor closes one. Otherwise
+// (the artifact expired after 90 days, or the signing failed) the step
 // fails for that OS, which emails the owner. One OS failing never stops the others.
 //
 // Env: SHA (the shipped commit), TREE (a checkout of it, read only), DESKTOP_BUCKET,
@@ -46,8 +47,8 @@ import { fingerprint as fingerprintOf } from "./desktop-fingerprint.mjs";
 import { OS_FEED, gcloudFor, heldWrapper, offeredWrapper, release } from "./desktop-publish.mjs";
 import { requireEnv } from "./lib/env.mjs";
 import { deployerAccessToken } from "./lib/gcp.mjs";
-import { ghRequest } from "./lib/github.mjs";
 import { isInvokedDirectly } from "./lib/invoked-directly.mjs";
+import { automaticReleases, waitingForMachine } from "./lib/lost-machine.mjs";
 import { trustedArtifact } from "./lib/trusted-artifact.mjs";
 import { OSES, commitCount, signedName } from "./plan-desktop-release.mjs";
 
@@ -62,21 +63,17 @@ export async function outdated({ gcloud, bucket, fingerprint }) {
 }
 
 /**
- * The page of an unfinished automatic Desktop release on `main`; null when there is none. A run by hand
- * signs only what it was asked for, so it doesn't count. It may sign a newer commit's wrapper; that is
- * still the build the next Deploy production publishes. A page of 100, because a re-run keeps its place
- * in the list: by its first start, days back.
+ * Why a build is still coming, as words for the log; null when nothing will sign one. Either an automatic
+ * Desktop release is unfinished, or the last one lacked only a machine. It may sign a newer commit's
+ * wrapper; that is still the build the next Deploy production publishes. A page of 100 runs, because a
+ * re-run keeps its place in the list: by its first start, days back.
  */
-export async function signingUnderWay({ repo, token, fetchImpl = fetch, retryOptions }) {
-  const { ok, status, data } = await ghRequest({
-    token,
-    fetchImpl,
-    path: `/repos/${repo}/actions/workflows/desktop-release.yml/runs?branch=main&event=workflow_run&per_page=100`,
-    retry: true,
-    retryOptions,
-  });
-  if (!ok || !Array.isArray(data?.workflow_runs)) throw new Error(`GitHub answered ${status} for Desktop release's runs`);
-  return data.workflow_runs.find((r) => r.status !== "completed")?.html_url ?? null;
+export async function signingUnderWay({ repo, token, fetchImpl = fetch, retryOptions, now }) {
+  const runs = await automaticReleases({ repo, token, fetchImpl, retryOptions });
+  const unfinished = runs.find((r) => r.status !== "completed");
+  if (unfinished) return `${unfinished.html_url} hasn't finished`;
+  const waiting = await waitingForMachine({ runs, repo, token, fetchImpl, retryOptions, now });
+  return waiting && `GitHub had no machine for ${waiting}, so the next merge signs it`;
 }
 
 /** The commit count a version was built at: its patch (plan-desktop-release.mjs `versionFor`). */
@@ -146,7 +143,7 @@ export async function ship({
         const missing = `No signed Frapp build of wrapper ${wrapper} for ${os} is kept (${signedName(os, wrapper)}), so ${os} stays on ${version ?? "nothing"}.`;
         const signing = await underWay({ repo, token, fetchImpl });
         if (signing) {
-          log(`::warning::${missing} One is still coming: ${signing} hasn't finished. The next Deploy production publishes what it signs.`);
+          log(`::warning::${missing} One is still coming: ${signing}. The next Deploy production publishes what it signs.`);
           output("late=true");
           continue;
         }
@@ -167,7 +164,7 @@ export async function ship({
         const old = `The kept build of wrapper ${wrapper} for ${os} is ${result.version}, older than what beta offers, so ${os} stays on ${version}.`;
         const signing = await underWay({ repo, token, fetchImpl });
         if (signing) {
-          log(`::warning::${old} A newer one is still coming: ${signing} hasn't finished. The next Deploy production publishes what it signs.`);
+          log(`::warning::${old} A newer one is still coming: ${signing}. The next Deploy production publishes what it signs.`);
           output("late=true");
           continue;
         }

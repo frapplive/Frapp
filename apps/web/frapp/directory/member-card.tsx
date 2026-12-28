@@ -56,22 +56,22 @@ import { AdjustForm } from "../settings/points-tools";
 import { chatAddress } from "../shell/open-channel";
 import { Button } from "@repo/ui/web/button";
 import { copyText } from "../ui/copy";
-import { Dialog } from "../ui/dialog";
+import { Dialog } from "@repo/ui/web/dialog";
 import { EmptyPlace } from "@repo/ui/web/empty-place";
 import { Face } from "@repo/ui/web/face";
 import { FactRow } from "../ui/fact-row";
 import { Field, TextField } from "@repo/ui/web/field";
-import { Group } from "../ui/row";
+import { Group } from "@repo/ui/web/group";
 import { EmptyLine } from "@repo/ui/web/empty-line";
 import { ErrorCard } from "@repo/ui/web/error-card";
 import { Skeleton, SkeletonRow } from "@repo/ui/web/skeleton";
 import { SectionHeader } from "@repo/ui/web/section-header";
-import { Symbol } from "@repo/ui/web/symbol";
-import { tellAs } from "../ui/toast";
+import type { SymbolName } from "@repo/ui/web/symbol";
+import { tellAs } from "@repo/ui/web/toast";
 import { MemberRolesDialog } from "./member-roles";
 import { IconButton } from "@repo/ui/web/icon-button";
 import { cn } from "../ui/cn";
-import { MoreMenu } from "../ui/menu";
+import { MoreMenu } from "@repo/ui/web/menu";
 import { NameCardBars } from "../ui/name-card-bars";
 import { PAPER_PART_CLASS } from "../ui/paper";
 import { pressAttributes } from "@repo/ui/web/press-name";
@@ -278,18 +278,18 @@ export function MemberCard({
 
 const CARD_CLASS = "fr:flex fr:flex-col fr:gap-3 fr:p-3";
 
-const MENU_ICONS: Record<MemberMenuIcon, ReactNode> = {
-  edit: <Symbol name="edit" />,
-  role: <Symbol name="tag" />,
-  adjust: <Symbol name="adjustPoints" />,
-  restore: <Symbol name="retry" />,
-  ring: <Symbol name="phoneApp" />,
-  message: <Symbol name="thread" />,
-  copy: <Symbol name="copy" />,
-  remove: <Symbol name="delete" />,
-  timeOut: <Symbol name="timeOut" />,
-  mute: <Symbol name="mute" />,
-  block: <Symbol name="block" />,
+const MENU_ICONS: Record<MemberMenuIcon, SymbolName> = {
+  edit: "edit",
+  role: "tag",
+  adjust: "adjustPoints",
+  restore: "retry",
+  ring: "phoneApp",
+  message: "thread",
+  copy: "copy",
+  remove: "delete",
+  timeOut: "timeOut",
+  mute: "mute",
+  block: "block",
 };
 
 /** Web's toasts: the title, then why. */
@@ -310,7 +310,7 @@ function MemberBody({
   onClose,
 }: {
   member: MemberPageMember;
-  page: ReturnType<typeof useMemberPage<ReactNode>>;
+  page: ReturnType<typeof useMemberPage<SymbolName>>;
   dir: Directory;
   messaging: Messaging;
   /** Absent when the viewer may give this member no role. */

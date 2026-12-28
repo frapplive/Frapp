@@ -614,8 +614,8 @@ test("web new tree: no browser tooltip from a title attribute", async () => {
   assert.deepEqual(await uiHits("web", WEB_FILE, cases[0]), []);
 });
 
-test("web new tree: only the menu's own file draws a ⋯, and the message names the new tree's menu", async () => {
-  const MORE = "MoreMenu from @/frapp/ui/menu";
+test("web new tree: only the shared menu draws a ⋯, and the message names it", async () => {
+  const MORE = "MoreMenu from @repo/ui/web/menu";
   const LEGACY_MORE = "@/components/shared/row-menu";
   const code =
     'export const A = ({ on }) => <button aria-label="More"><Symbol name={on ? "settings" : "more"} /></button>;';
@@ -640,27 +640,6 @@ test("web new tree: only the menu's own file draws a ⋯, and the message names 
       `${file} must not point at legacy\n${hits}`,
     );
   }
-  // The menu's own file: excused from this rule, held to every other.
-  const MENU_FILE = "frapp/ui/menu.tsx";
-  const home = await fenceHits("web", MENU_FILE, code);
-  assert.ok(
-    !has(home, MORE) && !has(home, LEGACY_MORE),
-    `${MENU_FILE} must be excused\n${home}`,
-  );
-  await expectEach(
-    "web",
-    [MENU_FILE],
-    [
-      [div("fr:p-[13px]"), ARBITRARY],
-      [div("fr:bg-chrome-glass"), "Only the Glass primitive draws glass"],
-    ],
-  );
-  // A neighbour of the menu is not the menu.
-  const neighbour = await fenceHits("web", "frapp/ui/pane-header.tsx", code);
-  assert.ok(
-    has(neighbour, MORE),
-    `a neighbour must not be excused\n${neighbour}`,
-  );
 });
 
 test("new tree: a symbol is drawn by its meaning, never from an icon set (#7952)", async () => {
@@ -1012,23 +991,21 @@ test("new tree: a file held back for #6911 is excused from its one rule only", a
     ),
   );
   await expectNone("web", "frapp/ui/date-field.tsx", [div("fr:size-4.5")]);
-  for (const file of ["frapp/ui/toast.tsx", "frapp/dev/glass-test.tsx"]) {
-    assert.ok(
-      has(await fenceHits("mobile", file, RAW), COLOUR),
-      `mobile ${file} lost the token rules`,
-    );
-  }
+  assert.ok(
+    has(await fenceHits("mobile", "frapp/dev/glass-test.tsx", RAW), COLOUR),
+    "mobile frapp/dev/glass-test.tsx lost the token rules",
+  );
   assert.ok(
     has(
       await fenceHits(
         "mobile",
-        "frapp/ui/toast.tsx",
+        "frapp/dev/glass-test.tsx",
         "export const s = { width: space[5], height: space[5] };",
       ),
       PHONE_SIZE_STEP,
     ),
   );
-  await expectNone("mobile", "frapp/ui/toast.tsx", [
+  await expectNone("mobile", "frapp/dev/glass-test.tsx", [
     "export const TOAST_MILLISECONDS = 5000;",
   ]);
 });

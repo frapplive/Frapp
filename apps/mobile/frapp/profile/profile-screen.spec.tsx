@@ -174,7 +174,7 @@ import { EditProfileScreen } from "@/frapp/profile/edit-profile-screen";
 import { ProfileScreen } from "@/frapp/profile/profile-screen";
 import { OwnNotifications } from "@/frapp/shell/own-notifications";
 import { FrappUi } from "@/frapp/ui/provider";
-import { Toaster } from "@/frapp/ui/toast";
+import { Toaster } from "@repo/ui/phone/toast";
 import { screenText } from "@/test/screen-text";
 import { expectSettles } from "@/test/settles";
 

@@ -29,7 +29,7 @@ import {
 import { color, radius, scrollbar, size, space, text } from "@repo/theme/phone";
 import { IconButton } from "@repo/ui/phone/icon-button";
 import { Emoji } from "@repo/ui/phone/emoji";
-import { Sheet, SheetSearch } from "../ui/sheet";
+import { Sheet, SheetSearch } from "@repo/ui/phone/sheet";
 import type { SymbolName } from "@repo/ui/phone/symbol";
 
 /** A raised hand, the skin tone button's face (U+270B), as on web. */

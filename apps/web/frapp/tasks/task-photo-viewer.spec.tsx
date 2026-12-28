@@ -30,7 +30,7 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   }),
 }));
 vi.mock("../download", () => ({ downloadBlob: download }));
-vi.mock("../ui/toast", async (importOriginal) => ({
+vi.mock("@repo/ui/web/toast", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   ...(await import("@repo/hooks/test-toasts")).fakeToasts(
     (message: { line: string }) => toasts.push(message.line),

@@ -15,9 +15,9 @@ import { ComposerUploads } from "../chat/composer-uploads";
 import { Chip } from "@repo/ui/web/chip";
 import { cn } from "../ui/cn";
 import { IconButton } from "@repo/ui/web/icon-button";
-import { Menu, type MenuEntry } from "../ui/menu";
-import { PickerList } from "../ui/picker";
-import { Popover } from "../ui/popover";
+import { Menu, type MenuEntry } from "@repo/ui/web/menu";
+import { PickerList } from "@repo/ui/web/picker";
+import { Popover } from "@repo/ui/web/popover";
 import { Symbol } from "@repo/ui/web/symbol";
 
 /** What Ask's field carries with a question (`useAskAttachments`). */
@@ -161,7 +161,7 @@ export function AskAttachPlus({
 }) {
   const photo: MenuEntry = {
     label: ASK_ATTACH_COPY.photo,
-    icon: <Symbol name="photo" />,
+    icon: "photo",
     disabled: photosFull,
     ...(photosFull ? { detail: ASK_ATTACH_COPY.photosFull } : {}),
     onSelect: onPhoto,
@@ -171,7 +171,7 @@ export function AskAttachPlus({
     ...kinds.map((kind) => {
       return {
         label: ASK_ATTACH_COPY.kind[kind],
-        icon: <Symbol name={ATTACH_SYMBOL[kind]} />,
+        icon: ATTACH_SYMBOL[kind],
         disabled: full,
         ...(full ? { detail: ASK_ATTACH_COPY.full } : {}),
         // The list opens over the field and takes the focus.

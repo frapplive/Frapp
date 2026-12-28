@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter, useSearchParams } from "next/navigation";
-import { useDeferredValue, useEffect, useState, type ReactNode } from "react";
+import { useDeferredValue, useEffect, useState } from "react";
 import {
   MINUTES_LIST_WORDS,
   RESOURCES_WORDS,
@@ -38,13 +38,13 @@ import { ActiveFilterChips, FilterRowsBody } from "../ui/active-filter-chips";
 import { Button } from "@repo/ui/web/button";
 import { SearchField } from "@repo/ui/web/field";
 import { IconButton } from "@repo/ui/web/icon-button";
-import type { MenuEntry } from "../ui/menu";
+import type { MenuEntry } from "@repo/ui/web/menu";
 import { Pane, PaneBody } from "../ui/pane";
 import { FilterButton, PaneHeader } from "../ui/pane-header";
 import { LinkButton } from "@repo/ui/web/link-button";
 import { EmptyLine } from "@repo/ui/web/empty-line";
 import { ErrorCard } from "@repo/ui/web/error-card";
-import { Symbol } from "@repo/ui/web/symbol";
+import type { SymbolName } from "@repo/ui/web/symbol";
 import { useBackworkMenu } from "./backwork/backwork-menu";
 import { DrivePane } from "./drive-settings";
 import { DriveStatusButton } from "./drive-status";
@@ -73,9 +73,9 @@ import { ResourcesSearch } from "./resources-search";
 import { ResourcesTopView, TopBackwork } from "./resources-top";
 
 /** Each header action's symbol, as the phone's (`resources-screen.tsx`). */
-const HEADER_ICONS: Record<ResourcesHeaderAction, ReactNode> = {
-  "new-folder": <Symbol name="newFolder" />,
-  "new-minutes": <Symbol name="minutes" />,
+const HEADER_ICONS: Record<ResourcesHeaderAction, SymbolName> = {
+  "new-folder": "newFolder",
+  "new-minutes": "minutes",
 };
 
 /**
@@ -401,11 +401,10 @@ export function LibraryPage({
   const headerButton =
     only !== undefined ? (
       <IconButton
+        symbol={HEADER_ICONS[only]}
         label={RESOURCES_HEADER_LABELS[only]}
         onClick={() => runHeader(only)}
-      >
-        {HEADER_ICONS[only]}
-      </IconButton>
+      />
     ) : null;
 
   return (

@@ -12,8 +12,8 @@ import {
 import { KeyboardAvoidingArea } from "@/lib/keyboard";
 import type { RecorderBarView } from "@repo/hooks/recorder-bar-view";
 import { color, opacity, size, space, text } from "@repo/theme/phone";
-import type { BarAsks } from "../ui/bar-asks";
-import { Option, Round } from "../ui/bar-middle";
+import type { BarAsks } from "@repo/ui/phone/bar-asks";
+import { Option, Round } from "@repo/ui/phone/bar-middle";
 import { DropFoot, dropParts } from "../ui/drop-foot";
 import { DropWords } from "../ui/drop-words";
 import { Layer } from "@repo/ui/phone/layer";

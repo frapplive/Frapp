@@ -7,12 +7,12 @@ import { FRAPP_AI_COPY, joinNames } from "@repo/validation";
 import { PRIVACY_URL } from "../legal-links";
 import { Button } from "@repo/ui/web/button";
 import { cn } from "../ui/cn";
-import { Dialog } from "../ui/dialog";
+import { Dialog } from "@repo/ui/web/dialog";
 import {
   actionFailure,
   useFailureToast,
   type ActionFailure,
-} from "../ui/failure-toast";
+} from "@repo/ui/web/failure-toast";
 import { FOCUS_CLASS } from "@repo/ui/web/focus";
 import { Symbol } from "@repo/ui/web/symbol";
 

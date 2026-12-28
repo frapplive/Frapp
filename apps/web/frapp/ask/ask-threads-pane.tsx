@@ -19,19 +19,20 @@ import {
 } from "@repo/validation";
 import { Button } from "@repo/ui/web/button";
 import { cn } from "../ui/cn";
-import { Dialog } from "../ui/dialog";
+import { Dialog } from "@repo/ui/web/dialog";
 import { EmptyPlace, NothingFound } from "@repo/ui/web/empty-place";
 import { SearchField, TextField } from "@repo/ui/web/field";
-import { MoreMenu, type MenuEntry } from "../ui/menu";
+import { MoreMenu, type MenuEntry } from "@repo/ui/web/menu";
 import { Pane, paneEdgeClass } from "../ui/pane";
 import { paneEscape } from "../ui/pane-escape";
 import { PaneBack, PaneHeader } from "../ui/pane-header";
-import { Group, Row } from "../ui/row";
+import { Group } from "@repo/ui/web/group";
+import { Row } from "@repo/ui/web/row";
 import { ErrorCard } from "@repo/ui/web/error-card";
 import { Skeleton, SkeletonRow } from "@repo/ui/web/skeleton";
 import { SectionHeader } from "@repo/ui/web/section-header";
 import { Symbol, type SymbolName } from "@repo/ui/web/symbol";
-import { errorToast } from "../ui/toast";
+import { errorToast } from "@repo/ui/web/toast";
 import { ASK_COLUMN_CLASS } from "./ask-column";
 import { NewThreadButton } from "./ask-thread-pane";
 
@@ -283,13 +284,13 @@ function ThreadRow({
   const entries: MenuEntry[] = [
     {
       label: ASK_THREADS_COPY.rename,
-      icon: <Symbol name="edit" />,
+      icon: "edit",
       onSelect: onRename,
     },
     "separator",
     {
       label: ASK_THREADS_COPY.delete,
-      icon: <Symbol name="delete" />,
+      icon: "delete",
       onSelect: onDelete,
       danger: true,
     },

@@ -26,13 +26,13 @@ import { CONTROL_WORDS } from "@repo/validation";
 import { useConnection } from "@/lib/connection/use-connection";
 import { space } from "@repo/theme/phone";
 import { Button } from "@repo/ui/phone/button";
-import { Dialog } from "../ui/dialog";
+import { Dialog } from "@repo/ui/phone/dialog";
 import { SectionHeader } from "@repo/ui/phone/section-header";
-import { tellAs } from "../ui/toast";
+import { tellAs } from "@repo/ui/phone/toast";
 import { SchoolAndCouncil } from "./chapter-profile-affiliations";
 import { Choices, ConfigGate, ReadOnlyLine } from "./chapter-profile-field";
 import { SavedField } from "./saved-field";
-import { GroupNote } from "../ui/row";
+import { GroupNote } from "@repo/ui/phone/group";
 
 /**
  * Chapter profile's About the chapter screens on the phone (3F4, #7446),

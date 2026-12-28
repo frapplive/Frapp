@@ -19,7 +19,7 @@ import {
   createSwipeClaim,
   SwipeClaimProvider,
 } from "@repo/ui/phone/swipe-claim";
-import type { SpokenAction } from "../ui/row";
+import type { SpokenAction } from "@repo/ui/phone/row";
 
 /** A conversation, as far as the swipe reads it. */
 type SwipeChannel = LandingChannel & {

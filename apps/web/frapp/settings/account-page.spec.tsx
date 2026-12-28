@@ -26,7 +26,7 @@ vi.mock("@repo/validation/beta-off-modules", () => ({
   BETA_OFF_MODULES: [],
   isBetaOffModule: () => false,
 }));
-vi.mock("../ui/toast", async (importOriginal) => ({
+vi.mock("@repo/ui/web/toast", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   ...(await import("@repo/hooks/test-toasts")).fakeToasts(toast),
 }));
@@ -121,7 +121,7 @@ function row(name: string) {
   return within(
     screen
       .getByText(name, { selector: "div, span" })
-      .closest("[class*='fr:min-h-row']")! as HTMLElement,
+      .closest(".ui-row-row")! as HTMLElement,
   );
 }
 

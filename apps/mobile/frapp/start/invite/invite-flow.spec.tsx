@@ -103,7 +103,7 @@ vi.mock("../../house/house", () => ({
     return { arrived: true, hurry: () => undefined };
   },
 }));
-vi.mock("../../ui/toast", async (importOriginal) => ({
+vi.mock("@repo/ui/phone/toast", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   ...(await import("@repo/hooks/test-toasts")).fakeToasts(said.toast),
 }));

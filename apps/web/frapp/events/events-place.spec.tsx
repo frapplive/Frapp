@@ -52,9 +52,12 @@ vi.mock("../calendar/calendar-page", () => ({
   CalendarPage: list("Calendar"),
 }));
 vi.mock("../calendar/tasks-page", () => ({ TasksPage: list("Tasks") }));
+vi.mock("@repo/ui/web/window-form", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/ui/web/window-form")>()),
+  useWholeWindowForm: () => state.form,
+}));
 vi.mock("../shell/use-window-form", () => ({
   useWindowForm: () => state.form,
-  useWholeWindowForm: () => state.form,
 }));
 vi.mock("./event-page", () => ({
   EventPage: ({ side = false }: { side?: boolean }) => (

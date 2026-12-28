@@ -684,7 +684,7 @@ vi.mock("@/frapp/ui/copy-image", () => ({
   },
   useCopyImageAction: () => null,
 }));
-vi.mock("@/frapp/ui/toast", async (importOriginal) => ({
+vi.mock("@repo/ui/phone/toast", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   ...(await import("@repo/hooks/test-toasts")).fakeToasts(
     (message: {

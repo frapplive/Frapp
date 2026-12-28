@@ -60,7 +60,7 @@ import { LinkedAppsPage } from "./linked-apps-page";
 function row(name: string) {
   return screen
     .getByText(name)
-    .closest("[class*='fr:min-h-row']")! as HTMLElement;
+    .closest(".ui-row-row")! as HTMLElement;
 }
 
 /** Settings › Linked apps in the new look (3F3, #7445; R15Settings). */

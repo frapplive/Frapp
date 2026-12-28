@@ -10,20 +10,20 @@ import {
   useNewMinutesActions,
   type NewMinutesRow,
 } from "@repo/hooks";
-import { color, space } from "@repo/theme/phone";
+import { space } from "@repo/theme/phone";
 import { asRoute } from "@/lib/href";
 import { minutesOpeningRoute } from "../resources/open-file";
 import { minutesPath } from "../shell/places";
 import { MeetingStack, PressedMeeting } from "../ui/day-ticket";
 import { Header } from "../ui/header";
-import { Group, Row } from "../ui/row";
+import { Group } from "@repo/ui/phone/group";
+import { Row, RowArrow } from "@repo/ui/phone/row";
 import { Screen } from "../ui/screen";
 import { SectionHeader } from "@repo/ui/phone/section-header";
 import { LinkButton } from "@repo/ui/phone/link-button";
 import { ErrorCard } from "@repo/ui/phone/error-card";
 import { Skeleton, SkeletonTicket } from "@repo/ui/phone/skeleton";
-import { Symbol } from "@repo/ui/phone/symbol";
-import { errorToast } from "../ui/toast";
+import { errorToast } from "@repo/ui/phone/toast";
 
 /**
  * New minutes on the phone (#8191), web's pane over Resources
@@ -111,7 +111,7 @@ export function NewMinutesScreen() {
               size="base"
               title={WORDS.noMeeting}
               onOpen={() => void write(NO_MEETING)}
-              trailing={<Symbol name="open" tint={color.textFaint} />}
+              trailing={<RowArrow />}
             />
           </Group>
         ) : null}

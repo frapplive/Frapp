@@ -204,9 +204,9 @@ vi.mock("@repo/chat-core/dispatch", async () => ({
 vi.mock("@/lib/chat/use-chat-runtime", () => ({
   useChatActionContext: () => ({ ctx: state.ctx, viewerId: "u1" }),
 }));
-vi.mock("@/frapp/ui/toast", async () => ({
-  ...(await vi.importActual<typeof import("@/frapp/ui/toast")>(
-    "@/frapp/ui/toast",
+vi.mock("@repo/ui/phone/toast", async () => ({
+  ...(await vi.importActual<typeof import("@repo/ui/phone/toast")>(
+    "@repo/ui/phone/toast",
   )),
   errorToast: (message: { line: string; lasting?: boolean }) =>
     state.toasts.push(message),

@@ -105,18 +105,18 @@ import {
   tabLabel,
 } from "../shell/places";
 import { color, size, space, text } from "@repo/theme/phone";
-import type { WayBack } from "../ui/way-back";
+import type { WayBack } from "@repo/ui/phone/way-back";
 import { EmptyPlace } from "@repo/ui/phone/empty-place";
 import { Face } from "@repo/ui/phone/face";
-import { useFailureToast } from "../ui/failure-toast";
+import { useFailureToast } from "@repo/ui/phone/failure-toast";
 import { Symbol } from "@repo/ui/phone/symbol";
 import { TopName } from "../ui/top-name";
-import type { MenuEntry } from "../ui/menu";
+import type { MenuEntry } from "@repo/ui/phone/menu";
 import { AskCardForms } from "../ask/ask-card-forms";
 import { useAskAboutRow } from "../ask/ask-from";
 import { useChapterModules } from "./chapter-modules";
 import { ErrorCard } from "@repo/ui/phone/error-card";
-import { errorToast, tellAs, toast } from "../ui/toast";
+import { errorToast, tellAs, toast } from "@repo/ui/phone/toast";
 import { useConversationBackground } from "@repo/hooks/conversation-background";
 import { ChatBackground } from "./chat-background";
 import { useConnection } from "@/lib/connection/use-connection";

@@ -1,12 +1,12 @@
 import { View } from "react-native";
 import { useNotificationList } from "@repo/hooks/use-notification-list";
 import { NOTIFICATIONS_WORDS } from "@repo/validation";
-import { color } from "@repo/theme/phone";
+
 import { SettingsRow } from "../settings/settings-rows";
-import { Group, Row } from "../ui/row";
+import { Group } from "@repo/ui/phone/group";
+import { Row, RowArrow } from "@repo/ui/phone/row";
 import { SectionHeader } from "@repo/ui/phone/section-header";
-import { Symbol } from "@repo/ui/phone/symbol";
-import { errorToast } from "../ui/toast";
+import { errorToast } from "@repo/ui/phone/toast";
 import { NotificationRow, useOpenNotification } from "./notification-row";
 import { SHELL_PATHS } from "./places";
 import { useShellAccess } from "./use-shell-access";
@@ -65,7 +65,7 @@ export function OwnNotifications() {
           title={NOTIFICATIONS_WORDS.seeAll}
           label={NOTIFICATIONS_WORDS.seeAllLabel}
           track="See all notifications"
-          trailing={<Symbol name="open" size="small" tint={color.textFaint} />}
+          trailing={<RowArrow />}
           onOpen={all}
         />
       </Group>

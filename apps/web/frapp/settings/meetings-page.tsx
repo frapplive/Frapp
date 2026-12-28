@@ -8,14 +8,13 @@ import {
   type SettingsPageView,
 } from "@repo/hooks";
 import { useNetwork } from "@/lib/providers/network-provider";
-import { Group, Row } from "../ui/row";
+import { Group } from "@repo/ui/web/group";
+import { Row, RowValue } from "@repo/ui/web/row";
 import { ErrorCard } from "@repo/ui/web/error-card";
 import { SkeletonRow } from "@repo/ui/web/skeleton";
 import { Switch } from "@repo/ui/web/switch";
-import { Symbol } from "@repo/ui/web/symbol";
-import { tellAs } from "../ui/toast";
+import { tellAs } from "@repo/ui/web/toast";
 import { FeaturePage, type OpenFeatureView } from "./feature-page";
-import { RowValue } from "./notifications-page";
 
 /**
  * Settings › Chapter › Meetings (3F8, #7450; R12Chapter): one page, no
@@ -50,12 +49,7 @@ function SectionsRow({ open }: { open: OpenFeatureView }) {
         onOpen={() =>
           open({ key: "sections", title: WORDS.title, body: <SectionsView /> })
         }
-        trailing={
-          <>
-            {sections.count ? <RowValue>{sections.count}</RowValue> : null}
-            <Symbol name="open" size="small" className="fr:text-text-faint" />
-          </>
-        }
+        value={sections.count}
       />
     </Group>
   );

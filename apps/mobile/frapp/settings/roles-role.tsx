@@ -29,16 +29,17 @@ import { IconButton } from "@repo/ui/phone/icon-button";
 import { Header } from "../ui/header";
 import { LockedValue, ViewOnly } from "@repo/ui/phone/locked";
 import { LockMark } from "@repo/ui/phone/word-mark";
-import { Picker } from "../ui/picker";
+import { Picker } from "@repo/ui/phone/picker";
 import { useAccent } from "@repo/ui/phone/around";
-import { Group, Row } from "../ui/row";
+import { Group } from "@repo/ui/phone/group";
+import { Row } from "@repo/ui/phone/row";
 import { Screen } from "../ui/screen";
 import { SectionHeader } from "@repo/ui/phone/section-header";
 import { EmptyLine } from "@repo/ui/phone/empty-line";
 import { ErrorCard } from "@repo/ui/phone/error-card";
 import { Switch } from "@repo/ui/phone/switch";
 import { Symbol } from "@repo/ui/phone/symbol";
-import { tellAs } from "../ui/toast";
+import { tellAs } from "@repo/ui/phone/toast";
 import {
   ConfirmDelete,
   PermissionSwitches,

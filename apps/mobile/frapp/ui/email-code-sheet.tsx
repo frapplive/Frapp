@@ -5,7 +5,7 @@ import { color, space, text } from "@repo/theme/phone";
 import { Button } from "@repo/ui/phone/button";
 import { CodeBoxes } from "@repo/ui/phone/code-boxes";
 import { Field, TextField } from "@repo/ui/phone/field";
-import { Sheet } from "./sheet";
+import { Sheet } from "@repo/ui/phone/sheet";
 
 /**
  * An email address, then the code sent to it (`useEmailCodeForm`): web's

@@ -8,8 +8,8 @@ import {
   setPickedProfilePhoto,
 } from "@/lib/more/profile-photo";
 import { withImage } from "@/lib/render-image";
-import { useFailureToast } from "../ui/failure-toast";
-import { errorToast } from "../ui/toast";
+import { useFailureToast } from "@repo/ui/phone/failure-toast";
+import { errorToast } from "@repo/ui/phone/toast";
 
 /** As wide as the largest frame on the wall is drawn, on the sharpest phone. */
 const PRINT = 336;

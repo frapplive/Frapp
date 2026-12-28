@@ -8,16 +8,15 @@ import {
 } from "@repo/hooks";
 import { DOCUMENT_TYPES_WORDS } from "@repo/hooks/document-types-settings";
 import { DriveSettingsView } from "../resources/drive-settings";
-import { Group, Row } from "../ui/row";
-import { Symbol } from "@repo/ui/web/symbol";
-import { tellAs } from "../ui/toast";
+import { Group } from "@repo/ui/web/group";
+import { Row } from "@repo/ui/web/row";
+import { tellAs } from "@repo/ui/web/toast";
 import {
   FeaturePage,
   type FeatureTabParts,
   type OpenFeatureView,
 } from "./feature-page";
 import { DocumentTypesRow, DocumentTypesView } from "./document-types";
-import { RowValue } from "./notifications-page";
 
 /**
  * Settings › Chapter › Resources (3F8, #7450; R12Chapter, R12Map): two
@@ -72,12 +71,7 @@ function DriveRow({ open }: { open: OpenFeatureView }) {
       onOpen={() =>
         open({ key: "drive", title: WORDS.title, body: <DriveSettingsView /> })
       }
-      trailing={
-        <>
-          {drive.value ? <RowValue>{drive.value}</RowValue> : null}
-          <Symbol name="open" size="small" className="fr:text-text-faint" />
-        </>
-      }
+      value={drive.value}
     />
   );
 }

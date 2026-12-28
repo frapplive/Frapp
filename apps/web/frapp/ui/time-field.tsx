@@ -1,6 +1,5 @@
 "use client";
 
-import { Command } from "cmdk";
 import { useCallback, useState } from "react";
 import {
   formatDueTimeLabel,
@@ -9,16 +8,10 @@ import {
 } from "@repo/formatting";
 import { nothingMatchesLine } from "@repo/validation";
 import { useFieldControl } from "@repo/ui/web/field-control";
-import { PickerPill, type PickerSize } from "./picker";
-import {
-  OPTION_EMPTY_CLASS,
-  OPTION_LIST_CLASS,
-  OPTION_ROW_CLASS,
-  OptionSearch,
-} from "./picker";
-import { Popover } from "./popover";
+import { PickerPill, type PickerSize } from "@repo/ui/web/picker-pill";
+import { Option, OptionList, OptionNote } from "@repo/ui/web/option-list";
+import { Popover } from "@repo/ui/web/popover";
 import { scrollWithin } from "./scroll-within";
-import { Symbol } from "@repo/ui/web/symbol";
 
 /**
  * A time is picked, never typed into a native input.
@@ -95,7 +88,6 @@ export function TimeField({
   anchor,
   size = "small",
   disabled = false,
-  className,
 }: {
   /** The picked time, `HH:mm` on the 24-hour clock, or `null`. */
   value: string | null;
@@ -111,7 +103,6 @@ export function TimeField({
   anchor?: string;
   size?: PickerSize;
   disabled?: boolean;
-  className?: string;
 }) {
   const [open, setOpen] = useState(false);
   // Inside a `Field`, its label names the pill (`PickerPill` reads it) and
@@ -135,7 +126,6 @@ export function TimeField({
           size={size}
           disabled={disabled}
           aria-haspopup="listbox"
-          className={className}
         />
       }
     >
@@ -181,41 +171,33 @@ function TimeList({
     scrollWithin(node, { block: "start" });
   }, []);
   return (
-    <Command
+    <OptionList
       label={label}
-      shouldFilter={false}
-      value={times.includes(active) ? active : (times[0] ?? "")}
-      onValueChange={setActive}
-      className="fr:outline-none"
-    >
-      <OptionSearch
-        value={query}
-        onValueChange={(next) => {
+      at={times.includes(active) ? active : (times[0] ?? "")}
+      onAt={setActive}
+      search={{
+        value: query,
+        onChange: (next) => {
           setQuery(next);
           // What was typed leads the list, so Enter takes it.
           setActive(timeOptions(next, anchor)[0] ?? "");
-        }}
-        placeholder={formatTimeLabel(anchor) || placeholder}
-      />
-      <Command.List className={OPTION_LIST_CLASS}>
-        <Command.Empty className={OPTION_EMPTY_CLASS}>
-          {nothingMatchesLine(query)}
-        </Command.Empty>
-        {times.map((time) => (
-          <Command.Item
-            key={time}
-            value={time}
-            ref={!query && time === first ? reveal : undefined}
-            onSelect={() => onPick(time)}
-            className={OPTION_ROW_CLASS}
-          >
-            <span className="fr:flex-1 fr:tabular-nums">
-              {formatTimeLabel(time)}
-            </span>
-            {time === value ? <Symbol name="check" size="small" /> : null}
-          </Command.Item>
-        ))}
-      </Command.List>
-    </Command>
+        },
+        placeholder: formatTimeLabel(anchor) || placeholder || "",
+      }}
+    >
+      {times.length === 0 ? (
+        <OptionNote line={nothingMatchesLine(query)} />
+      ) : null}
+      {times.map((time) => (
+        <Option
+          key={time}
+          value={time}
+          ref={!query && time === first ? reveal : undefined}
+          onPick={() => onPick(time)}
+          label={formatTimeLabel(time)}
+          checked={time === value}
+        />
+      ))}
+    </OptionList>
   );
 }

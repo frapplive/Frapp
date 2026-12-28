@@ -5,7 +5,7 @@ import { findTimeNotLinkedToast } from "@repo/chat-core/find-times";
 import { useFindTimeTaken } from "@repo/hooks/use-find-time-schedule";
 import type { useChatChannel } from "@/lib/chat/use-chat-channel";
 import { NewEventPane } from "../events/event-form";
-import { errorToast } from "../ui/toast";
+import { errorToast } from "@repo/ui/web/toast";
 
 /**
  * New event as a Find a time card opens it (#7590), the phone's

@@ -4,6 +4,7 @@ import {
   newTreeClassSelectors,
   newTreeMobileSyntax,
   newTreeWebSyntax,
+  newTreeWebSyntaxExcept,
   webUiSyntaxExcept,
 } from "@repo/eslint-config/ui-rules";
 import betterTailwind from "eslint-plugin-better-tailwindcss";
@@ -33,6 +34,17 @@ export default [
       ],
       // A look's own classes come from its generated CSS.
       "better-tailwindcss/no-unknown-classes": ["error", { ignore: ["^ui-"] }],
+    },
+  },
+  {
+    // The menu's own ⋯.
+    files: ["src/menu/menu.web.tsx"],
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        ...webUiSyntaxExcept(["moreMenu"]),
+        ...newTreeWebSyntaxExcept(["moreMenu"]),
+      ],
     },
   },
   {

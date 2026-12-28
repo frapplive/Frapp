@@ -7,8 +7,8 @@ import { OWN_PROFILE_WORDS as WORDS } from "@repo/hooks/own-profile";
 import { MORE_CARD_WORDS } from "@repo/validation";
 import { RoleToggleList } from "../directory/member-roles";
 import { Button } from "@repo/ui/web/button";
-import { Dialog } from "../ui/dialog";
-import { errorToast } from "../ui/toast";
+import { Dialog } from "@repo/ui/web/dialog";
+import { errorToast } from "@repo/ui/web/toast";
 
 /**
  * Pick your roles (#7898 row 2): the roles your chapter lets members give

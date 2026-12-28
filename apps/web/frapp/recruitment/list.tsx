@@ -40,10 +40,9 @@ import {
 } from "@repo/validation";
 import { Rating } from "@repo/ui/web/rating";
 import { StatusSymbol } from "@repo/ui/web/word-mark";
-import { Symbol } from "@repo/ui/web/symbol";
 import { cn } from "../ui/cn";
 import { Face } from "@repo/ui/web/face";
-import { ContextMenu, MoreMenu, type MenuEntry } from "../ui/menu";
+import { ContextMenu, MoreMenu, type MenuEntry } from "@repo/ui/web/menu";
 import { useElementWidth } from "../ui/element-width";
 import {
   TABLE_BODY_CLASS,
@@ -54,7 +53,7 @@ import {
   TableNothing,
   tableRowClass,
 } from "../ui/table";
-import { errorToast } from "../ui/toast";
+import { errorToast } from "@repo/ui/web/toast";
 
 export type ProspectListProps = {
   stages: readonly RushStage[];
@@ -186,14 +185,14 @@ export function ProspectList({
     return [
       {
         label: RUSH_BOARD_WORDS.open,
-        icon: <Symbol name="opens" />,
+        icon: "opens",
         onSelect: () => onOpen(candidate),
       },
       ...(canMove
         ? rushCardMoves(candidate, stages).map((stage): MenuEntry => ({
             label: `${RUSH_MOVE_WORDS.moveTo} ${stage.label}`,
             track: "list: move to",
-            icon: <Symbol name="goTo" />,
+            icon: "goTo" as const,
             onSelect: () => onMove(candidate, [stage]),
           }))
         : []),
@@ -201,12 +200,12 @@ export function ProspectList({
         ? [
             {
               label: RUSH_LIST_WORDS.giveTo,
-              icon: <Symbol name="person" />,
+              icon: "person" as const,
               onSelect: () => undefined,
               submenu: choices.map((choice): MenuEntry => ({
                 label: choice.label,
                 track: "list: choice label",
-                icon: <Symbol name="person" />,
+                icon: "person" as const,
                 onSelect: () =>
                   give(candidate, choice.ownerId, choice.ownerName),
               })),

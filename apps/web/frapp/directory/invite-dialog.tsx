@@ -19,9 +19,9 @@ import { Chip } from "@repo/ui/web/chip";
 import { ToField } from "@repo/ui/web/to-field";
 import { useCopying } from "../ui/copy";
 import { CopyWordsButton } from "../ui/copy-button";
-import { Dialog } from "../ui/dialog";
-import { PickerPill } from "../ui/picker";
-import { errorToast, toast } from "../ui/toast";
+import { Dialog } from "@repo/ui/web/dialog";
+import { PickerPill } from "@repo/ui/web/picker-pill";
+import { errorToast, toast } from "@repo/ui/web/toast";
 import { RoleToggleList } from "./member-roles";
 
 /** Ticking a role here saves nothing until Send, so no row waits. */

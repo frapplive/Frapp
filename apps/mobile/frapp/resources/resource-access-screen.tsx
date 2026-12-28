@@ -33,19 +33,21 @@ import {
   type ChannelAccessOption,
 } from "@repo/hooks/channel-access";
 import { color, size, space, text } from "@repo/theme/phone";
-import type { BarMain } from "../ui/bar-main";
+import type { BarMain } from "@repo/ui/phone/bar-main";
 import { Checkbox } from "@repo/ui/phone/checkbox";
-import { useFailureToast } from "../ui/failure-toast";
+import { useFailureToast } from "@repo/ui/phone/failure-toast";
 import { Header } from "../ui/header";
-import { Picker } from "../ui/picker";
-import { Group, RadioGroup, RadioRow, Row } from "../ui/row";
+import { Picker } from "@repo/ui/phone/picker";
+import { Group } from "@repo/ui/phone/group";
+import { RadioGroup, RadioRow } from "@repo/ui/phone/radio";
+import { Row } from "@repo/ui/phone/row";
 import { Screen } from "../ui/screen";
 import { SectionHeader } from "@repo/ui/phone/section-header";
 import { EmptyLine } from "@repo/ui/phone/empty-line";
 import { ErrorCard } from "@repo/ui/phone/error-card";
 import { Skeleton, SkeletonRow } from "@repo/ui/phone/skeleton";
 import { Switch } from "@repo/ui/phone/switch";
-import { toast } from "../ui/toast";
+import { toast } from "@repo/ui/phone/toast";
 
 function Frame({
   title,

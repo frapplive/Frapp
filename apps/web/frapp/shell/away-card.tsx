@@ -23,7 +23,7 @@ import { cn } from "../ui/cn";
 import { EmojiText } from "@repo/ui/web/emoji";
 import { FOCUS_INSIDE_CLASS } from "@repo/ui/web/focus";
 import { IconButton } from "@repo/ui/web/icon-button";
-import { ContextMenu, type MenuEntry } from "../ui/menu";
+import { ContextMenu, type MenuEntry } from "@repo/ui/web/menu";
 import { pressAttributes } from "@repo/ui/web/press-name";
 import { SkeletonLine } from "@repo/ui/web/skeleton";
 import { Symbol, type SymbolName } from "@repo/ui/web/symbol";
@@ -134,14 +134,14 @@ function Lines({
   const menuOf = (line: AwayLine): MenuEntry[] => [
     {
       label: CHANNELS_HOME_WORDS.openMessage,
-      icon: <Symbol name="goTo" />,
+      icon: "goTo",
       onSelect: () => onOpen(line),
     },
     ...(report
       ? [
           {
             label: AWAY_CARD_WORDS.report,
-            icon: <Symbol name="report" />,
+            icon: "report" as const,
             onSelect: () => onReport(report),
           },
         ]

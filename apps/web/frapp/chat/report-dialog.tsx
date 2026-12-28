@@ -19,10 +19,10 @@ import { useReportMessage } from "@repo/hooks";
 import { REPORT_DETAILS_MAX_LENGTH } from "@repo/validation";
 import { toastLine } from "../root/toast-bridge";
 import { Button } from "@repo/ui/web/button";
-import { Dialog, DialogCancel } from "../ui/dialog";
+import { Dialog, DialogCancel } from "@repo/ui/web/dialog";
 import { Field, TextArea } from "@repo/ui/web/field";
-import { Picker } from "../ui/picker";
-import { errorToast, toast } from "../ui/toast";
+import { Picker } from "@repo/ui/web/picker";
+import { errorToast, toast } from "@repo/ui/web/toast";
 
 export type ReportReason = (typeof REPORT_REASON_OPTIONS)[number]["reason"];
 

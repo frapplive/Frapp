@@ -10,7 +10,8 @@ import {
 } from "@repo/validation";
 import { CutSection } from "../minutes/cut-section";
 import { Face } from "@repo/ui/web/face";
-import { Group, Row } from "../ui/row";
+import { Group } from "@repo/ui/web/group";
+import { Row } from "@repo/ui/web/row";
 import { EmptyLine } from "@repo/ui/web/empty-line";
 import { StatusSymbol } from "@repo/ui/web/word-mark";
 

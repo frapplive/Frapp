@@ -14,7 +14,7 @@ import {
   PROFILE_RECORDS_WORDS,
   profileOpening,
 } from "@repo/hooks/profile-records";
-import { Toaster } from "../ui/toast";
+import { Toaster } from "@repo/ui/web/toast";
 import { ProfilePane } from "./profile-pane";
 
 /**
@@ -420,8 +420,8 @@ describe("Hours", () => {
       "View proof",
       "Withdraw",
     ]);
-    expect(items[0]).not.toHaveClass("fr:text-bad");
-    expect(items[1]).toHaveClass("fr:text-bad");
+    expect(items[0]).not.toHaveClass("ui-menu-row-row--tone-danger");
+    expect(items[1]).toHaveClass("ui-menu-row-row--tone-danger");
     await user.click(items[1]!);
     const ask = screen.getByRole("dialog", { name: "Withdraw these hours?" });
     expect(state.remove).not.toHaveBeenCalled();

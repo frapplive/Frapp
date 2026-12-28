@@ -39,7 +39,7 @@ import {
   actionFailure,
   type ActionFailure,
   useFailureToast,
-} from "../../ui/failure-toast";
+} from "@repo/ui/web/failure-toast";
 import { Field, TextField } from "@repo/ui/web/field";
 import { ErrorCard } from "@repo/ui/web/error-card";
 import { SkeletonLine, Skeleton } from "@repo/ui/web/skeleton";

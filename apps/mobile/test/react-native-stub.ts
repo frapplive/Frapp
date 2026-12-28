@@ -51,7 +51,7 @@ export const reactNativeStub = {
     // (`components/glass-surface.tsx`). Off by default.
     isReduceTransparencyEnabled: vi.fn().mockResolvedValue(false),
     // A toast that offers an action waits for a screen reader's user
-    // (`frapp/ui/toast.tsx`). Off by default.
+    // (`toast` in `@repo/ui`). Off by default.
     isScreenReaderEnabled: vi.fn().mockResolvedValue(false),
     // Android's "Time to take action" setting. Answers what it was given,
     // as iOS does and as Android does with the setting untouched.

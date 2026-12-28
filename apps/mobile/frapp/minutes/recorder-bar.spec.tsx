@@ -11,7 +11,7 @@ import type { RecorderBarView } from "@repo/hooks/recorder-bar-view";
 import { screenText } from "@/test/screen-text";
 import { drawnSymbols } from "@/test/symbols";
 import { color, composerAnatomy } from "@repo/theme/phone";
-import { BarInPlace } from "../ui/bar-in-place";
+import { BarInPlace } from "@repo/ui/phone/bar-in-place";
 import { FrappUi } from "../ui/provider";
 import { NoteComposer, recorderBar } from "./recorder-bar";
 import { flatStyle } from "@/test/flat-style";

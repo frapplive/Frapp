@@ -33,15 +33,15 @@ import { useNetwork } from "@/lib/providers/network-provider";
 import { formUrl, useAppFormCode, useSaveCode } from "../recruitment/form-code";
 import { Button } from "@repo/ui/web/button";
 import { CopyButton } from "../ui/copy-button";
-import { Dialog } from "../ui/dialog";
+import { Dialog } from "@repo/ui/web/dialog";
 import { EmptyPlace } from "@repo/ui/web/empty-place";
-import { Symbol } from "@repo/ui/web/symbol";
 import { ConfirmDelete } from "./roles-parts";
 import { Field, TextField } from "@repo/ui/web/field";
 import { IconButton } from "@repo/ui/web/icon-button";
-import { MoreMenu } from "../ui/menu";
-import { Picker } from "../ui/picker";
-import { Group, Row } from "../ui/row";
+import { MoreMenu } from "@repo/ui/web/menu";
+import { Picker } from "@repo/ui/web/picker";
+import { Group } from "@repo/ui/web/group";
+import { Row, RowArrow } from "@repo/ui/web/row";
 import { LockedValue, ViewOnly } from "@repo/ui/web/locked";
 import { SectionHeader } from "@repo/ui/web/section-header";
 import { LinkButton } from "@repo/ui/web/link-button";
@@ -50,7 +50,7 @@ import { EmptyLine } from "@repo/ui/web/empty-line";
 import { ErrorCard } from "@repo/ui/web/error-card";
 import { SkeletonRow } from "@repo/ui/web/skeleton";
 import { Switch } from "@repo/ui/web/switch";
-import { tellAs } from "../ui/toast";
+import { tellAs } from "@repo/ui/web/toast";
 import { ReadOnlyLine } from "./chapter-profile-field";
 import { Footnote } from "./recruitment-lists";
 import { SavedField } from "./saved-field";
@@ -98,13 +98,13 @@ function LinkTools({
           entries={[
             {
               label: WORDS.form.downloadQr,
-              icon: <Symbol name="download" />,
+              icon: "download",
               onSelect: qr,
             },
             "separator",
             {
               label: WORDS.removeCode,
-              icon: <Symbol name="delete" />,
+              icon: "delete",
               danger: true,
               disabled: onRemove.disabled,
               onSelect: onRemove.run,
@@ -243,13 +243,7 @@ export function InterestFormView({ item }: { item?: string }) {
                 title={question.title}
                 meta={questionSummary(question)}
                 onOpen={() => setStep(question.id)}
-                trailing={
-                  <Symbol
-                    name="open"
-                    size="small"
-                    className="fr:text-text-faint"
-                  />
-                }
+                trailing={<RowArrow />}
               />
             ))}
           </Group>

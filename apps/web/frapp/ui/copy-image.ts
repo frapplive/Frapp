@@ -2,7 +2,7 @@ import { CopyImageError, runImageCopy } from "@repo/chat-core/copy-image";
 import { captureUiEvent } from "@repo/observability/identified-posthog";
 import { PHOTO_MAX_EDGE, PHOTOS_COPY } from "@repo/validation";
 import { drawnAs } from "@/lib/chat/photo-preview";
-import { errorToast, toast } from "./toast";
+import { errorToast, toast } from "@repo/ui/web/toast";
 
 /** The only picture type every browser's clipboard takes. */
 const CLIPBOARD_TYPE = "image/png";

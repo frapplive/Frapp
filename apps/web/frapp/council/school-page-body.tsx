@@ -24,7 +24,8 @@ import type {
 import { ChapterMark } from "../shell/chapter-mark";
 import { useElementWidth } from "../ui/element-width";
 import { Face } from "@repo/ui/web/face";
-import { Group, Row } from "../ui/row";
+import { Group } from "@repo/ui/web/group";
+import { Row } from "@repo/ui/web/row";
 import { ViewSwitch } from "../ui/segments";
 import { EmptyLine } from "@repo/ui/web/empty-line";
 import {

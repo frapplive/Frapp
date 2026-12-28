@@ -4,7 +4,7 @@ import {
   useUserSettings,
 } from "@repo/hooks";
 import { useOwnStatusControls } from "@repo/hooks/own-status-controls";
-import { clearFailure, tellAs } from "../ui/toast";
+import { clearFailure, tellAs } from "@repo/ui/phone/toast";
 
 const TRACK = "own-status: line";
 

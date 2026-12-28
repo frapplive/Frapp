@@ -31,14 +31,14 @@ import {
   DialogCancel,
   useDialogBusy,
   useDialogChanged,
-} from "../ui/dialog";
-import { useFailureToast } from "../ui/failure-toast";
+} from "@repo/ui/web/dialog";
+import { useFailureToast } from "@repo/ui/web/failure-toast";
 import { Field, TextArea } from "@repo/ui/web/field";
 import { FOCUS_CLASS } from "@repo/ui/web/focus";
-import { MoreMenu, type MenuEntry } from "../ui/menu";
-import { Popover } from "../ui/popover";
+import { MoreMenu, type MenuEntry } from "@repo/ui/web/menu";
+import { Popover } from "@repo/ui/web/popover";
 import { Symbol } from "@repo/ui/web/symbol";
-import { dismissToast, errorToast, toast } from "../ui/toast";
+import { dismissToast, errorToast, toast } from "@repo/ui/web/toast";
 import { useComposerMentions } from "./composer-mentions";
 import { FieldChips, fieldChipsStyle } from "./field-chips";
 import { MentionList, mentionOptionId, useMentionList } from "./mention-list";
@@ -75,7 +75,7 @@ export function ScheduledLine({
   const entriesFor = (row: ScheduledMessage): MenuEntry[] => [
     {
       label: SCHEDULE_COPY.edit,
-      icon: <Symbol name="edit" />,
+      icon: "edit",
       onSelect: () => {
         setOpen(false);
         setEditing(row);
@@ -88,7 +88,7 @@ export function ScheduledLine({
       : [
           {
             label: SCHEDULE_COPY.sendNow,
-            icon: <Symbol name="messages" />,
+            icon: "messages" as const,
             disabled: sending,
             onSelect: () => sendNow(row.id),
           },
@@ -96,7 +96,7 @@ export function ScheduledLine({
     "separator",
     {
       label: SCHEDULE_COPY.delete,
-      icon: <Symbol name="delete" />,
+      icon: "delete",
       danger: true,
       onSelect: () => {
         setOpen(false);

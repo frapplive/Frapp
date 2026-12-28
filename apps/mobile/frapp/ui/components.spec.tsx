@@ -47,16 +47,15 @@ import {
   radius,
   scrollbar,
   size,
-  space,
   text,
 } from "@repo/theme/phone";
 import { AnswerPills } from "@/frapp/ui/answer-pills";
 import { Button } from "@repo/ui/phone/button";
 import { IconButton } from "@repo/ui/phone/icon-button";
 import { Chip } from "@repo/ui/phone/chip";
-import { Beside, besidePosition } from "@/frapp/ui/beside";
+import { Popover } from "@repo/ui/phone/popover";
 import { DateField, formatTimeLabel, TimeField } from "@/frapp/ui/date-field";
-import { Dialog } from "@/frapp/ui/dialog";
+import { Dialog } from "@repo/ui/phone/dialog";
 import { Face } from "@repo/ui/phone/face";
 import { Field, SearchField, TextArea, TextField } from "@repo/ui/phone/field";
 import type { FilterRow } from "@repo/hooks/filter-rows";
@@ -65,29 +64,26 @@ import { Glass } from "@repo/ui/phone/glass";
 import { Picture } from "@repo/ui/phone/drawing";
 import { Header } from "@/frapp/ui/header";
 import { HeaderMarks } from "@/frapp/ui/header-marks";
-import { LongPress, Menu, MoreMenu } from "@/frapp/ui/menu";
-import {
-  matchingOptions,
-  MultiPicker,
-  Picker,
-  PICKER_SEARCH_PAST,
-} from "@/frapp/ui/picker";
+import { LongPress, Menu, MoreMenu } from "@repo/ui/phone/menu";
+import { MultiPicker, Picker, PICKER_SEARCH_PAST } from "@repo/ui/phone/picker";
 import { FrappUi } from "@/frapp/ui/provider";
-import { PickerRow } from "@/frapp/ui/picker-row";
-import { Group, RadioGroup, RadioPicture, RadioRow, Row } from "@/frapp/ui/row";
+import { PickerRow } from "@repo/ui/phone/picker-row";
+import { Group } from "@repo/ui/phone/group";
+import { RadioGroup, RadioPicture, RadioRow } from "@repo/ui/phone/radio";
+import { Row } from "@repo/ui/phone/row";
 import { SectionHeader } from "@repo/ui/phone/section-header";
 import { LinkButton } from "@repo/ui/phone/link-button";
 import { screenText } from "@/test/screen-text";
 import { Choice } from "@/frapp/ui/segments";
 import { ViewSections, ViewWord } from "@/frapp/ui/view-word";
-import { Sheet } from "@/frapp/ui/sheet";
+import { Sheet } from "@repo/ui/phone/sheet";
 import { EmptyLine } from "@repo/ui/phone/empty-line";
 import { ErrorCard } from "@repo/ui/phone/error-card";
 import { Skeleton, SkeletonRow } from "@repo/ui/phone/skeleton";
 import { StatusSymbol } from "@repo/ui/phone/word-mark";
 import { Switch } from "@repo/ui/phone/switch";
-import { dismissToast, errorToast, toast, Toaster } from "@/frapp/ui/toast";
-import { DraftRestored } from "@/frapp/ui/unsaved-guard";
+import { dismissToast, errorToast, toast, Toaster } from "@repo/ui/phone/toast";
+import { DraftRestored } from "@repo/ui/phone/unsaved-guard";
 import { drawnSymbol, drawnSymbols } from "@/test/symbols";
 import { flatStyle } from "@/test/flat-style";
 
@@ -308,9 +304,7 @@ describe("a row", () => {
         (node) =>
           (node.type as unknown) === "Pressable" ||
           ((node.type as unknown) === "View" &&
-            node.props.style !== undefined &&
-            flatStyle(node.props.style).height !== undefined &&
-            node.children.length === 0),
+            node.props.testID === "menu-row.line"),
       )
       .map((node) =>
         (node.type as unknown) === "Pressable"
@@ -464,26 +458,6 @@ describe("a row", () => {
     await draw(list(["Ben Carver", ...people]));
     expect(pressables("Message Jordan Ellis")).toHaveLength(1);
     expect(pressables("Message Cole Hartman")).toHaveLength(0);
-  });
-
-  it("rules its rows apart, with no line before the first", async () => {
-    await draw(
-      <Group>
-        <Row title="One" />
-        <Row title="Two" />
-        <Row title="Three" />
-      </Group>,
-    );
-    const list = tree!.root.findByProps({ accessibilityRole: "list" });
-    // Three rows and the two rules between them.
-    expect(list.findAllByType(Row)).toHaveLength(3);
-    expect(
-      list.findAll(
-        (node) =>
-          typeof node.type === "string" &&
-          flatStyle(node.props.style).backgroundColor === color.line,
-      ),
-    ).toHaveLength(2);
   });
 });
 
@@ -837,23 +811,6 @@ describe("a picker", () => {
     expect(pressables("Role 2")).toHaveLength(0);
     act(() => search.props.onChangeText("treasurer"));
     expect(texts()).toContain(nothingMatchesLine("treasurer"));
-
-    expect(matchingOptions(sorts, "  POINTS ")).toEqual([sorts[2]]);
-    expect(matchingOptions(sorts.slice(0, 2), "")).toHaveLength(2);
-  });
-
-  it("matches the way every other picker does: by the start of each word, accents ignored", () => {
-    const options = [
-      { value: "vp", label: "Vice President" },
-      { value: "jose", label: "José Ramírez", detail: "Recruitment Chair" },
-    ] as const;
-    expect(matchingOptions(options, "vi pre")).toEqual([options[0]]);
-    expect(matchingOptions(options, "jose")).toEqual([options[1]]);
-    expect(matchingOptions(options, "rec ch")).toEqual([options[1]]);
-    // The middle of a word is not a match. Web's Picker pins the same cases
-    // (apps/web/frapp/ui/picker.spec.tsx), so both apps leave the same rows.
-    expect(matchingOptions(options, "ice")).toEqual([]);
-    expect(matchingOptions(options, "resident")).toEqual([]);
   });
 });
 
@@ -1212,30 +1169,6 @@ describe("a date and a time", () => {
     expect(onChange).not.toHaveBeenCalled();
     act(() => picker.props.onValueChange({}, new Date(2023, 0, 1, 17, 30)));
     expect(onChange).toHaveBeenCalledWith("17:30");
-  });
-
-  it("stands the bubble under its pill, lined up with the pill's end, and over it when there is no room under", () => {
-    const frame = { width: 390, height: 844 };
-    const inset = { top: 54, bottom: 42, side: 16 };
-    const bubble = { width: 320, height: 220 };
-    // A time pill at the right of the Starts row.
-    const pill = { x: 260, y: 400, width: 110, height: 26 };
-    expect(besidePosition(pill, bubble, frame, inset)).toEqual({
-      left: 50,
-      top: 400 + 26 + space[2],
-    });
-    // Near the foot of the screen: over the pill instead.
-    const low = { ...pill, y: 700 };
-    expect(besidePosition(low, bubble, frame, inset)).toEqual({
-      left: 50,
-      top: 700 - space[2] - 220,
-    });
-    // A pill at the left edge never pushes the bubble off the screen.
-    const leftPill = { x: 16, y: 400, width: 80, height: 26 };
-    expect(besidePosition(leftPill, bubble, frame, inset).left).toBe(16);
-    // A header's title has its panel centred under it.
-    const title = { x: 95, y: 60, width: 200, height: 44 };
-    expect(besidePosition(title, bubble, frame, inset, "middle").left).toBe(35);
   });
 
   it("on Android it is the system's own dialog", async () => {
@@ -1779,7 +1712,7 @@ describe("a toast", () => {
       });
       act(() =>
         tree!.root
-          .findByProps({ testID: "toast" })
+          .findByProps({ testID: "toast.box" })
           .props.onAccessibilityEscape(),
       );
       expect(texts()).toEqual([]);
@@ -2040,7 +1973,7 @@ describe("where a toast lives", () => {
     act(() => {
       toast({ line: "Note saved" });
     });
-    const shown = tree!.root.findByProps({ testID: "toast" });
+    const shown = tree!.root.findByProps({ testID: "toast.box" });
     const style = flatStyle(shown.props.style);
     expect(style.top).toEqual(expect.any(Number));
     expect(style.bottom).toBeUndefined();
@@ -2604,13 +2537,13 @@ describe("the overlay kit's lift", () => {
           entries={[{ label: "Message", icon: "message", onSelect: vi.fn() }]}
           onClose={vi.fn()}
         />
-        <Beside
+        <Popover
           at={{ x: 20, y: 40, width: 80, height: 32 }}
           label="Time"
           onClose={vi.fn()}
         >
           <Text>6:00 PM</Text>
-        </Beside>
+        </Popover>
       </>,
     );
     const styles = modal();

@@ -28,7 +28,7 @@ import { landInApp } from "../../shell/land-in-app";
 import { HOME_PATH } from "../../shell/places";
 import { useAndroidBack } from "@repo/ui/phone/android-back";
 import { Button } from "@repo/ui/phone/button";
-import { useFailureToast } from "../../ui/failure-toast";
+import { useFailureToast } from "@repo/ui/phone/failure-toast";
 import { useHeldPhoto } from "../held-photo";
 import { NameStep } from "../name-step";
 import { JOIN_FLOW_PATH, joinFlowPath, SIGN_IN_FLOW_PATH } from "../paths";

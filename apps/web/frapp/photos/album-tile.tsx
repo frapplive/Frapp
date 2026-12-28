@@ -7,7 +7,7 @@ import { coverShade } from "@repo/theme/tokens";
 import { cn } from "../ui/cn";
 import { EmojiText } from "@repo/ui/web/emoji";
 import { FOCUS_CLASS } from "@repo/ui/web/focus";
-import type { MenuEntry } from "../ui/menu";
+import type { MenuEntry } from "@repo/ui/web/menu";
 import { PhotoFade } from "../ui/photo-fade";
 import { Symbol } from "@repo/ui/web/symbol";
 import { AlbumImage, PHOTO_CORNER_CLASS } from "./photo-square";

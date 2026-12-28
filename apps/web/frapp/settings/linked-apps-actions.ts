@@ -28,7 +28,7 @@ import {
   useGoogleCalendarReturn,
   useRefreshDiscordThreads,
 } from "@/lib/linked-apps/returns";
-import { errorToast, toast } from "../ui/toast";
+import { errorToast, toast } from "@repo/ui/web/toast";
 import { useCopying } from "../ui/copy";
 
 /**

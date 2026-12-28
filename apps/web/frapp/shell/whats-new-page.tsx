@@ -21,7 +21,7 @@ import { cn } from "../ui/cn";
 import { NothingFound } from "@repo/ui/web/empty-place";
 import { Pane, PaneBody } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
-import { Group } from "../ui/row";
+import { Group } from "@repo/ui/web/group";
 import { SectionHeader } from "@repo/ui/web/section-header";
 import { CHAT_PATH } from "./pages";
 import { useReturnTo } from "./place-address";

@@ -19,10 +19,11 @@ import {
 import { useConnection } from "@/lib/connection/use-connection";
 import { space } from "@repo/theme/phone";
 import { Field, TextArea, TextField } from "@repo/ui/phone/field";
-import { Picker } from "../ui/picker";
-import { Group, Row } from "../ui/row";
-import { Sheet } from "../ui/sheet";
-import { tellAs } from "../ui/toast";
+import { Picker } from "@repo/ui/phone/picker";
+import { Group } from "@repo/ui/phone/group";
+import { Row } from "@repo/ui/phone/row";
+import { Sheet } from "@repo/ui/phone/sheet";
+import { tellAs } from "@repo/ui/phone/toast";
 import { Fact } from "./fact";
 import { RolePills } from "./role-pills";
 

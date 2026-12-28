@@ -5,7 +5,7 @@ import { useFinishJoining } from "@repo/hooks/use-welcome-flow";
 import type { HouseView } from "@repo/house-scene/view";
 import { START_WORDS } from "@repo/validation";
 import { Button } from "@repo/ui/web/button";
-import { useFailureToast } from "../../ui/failure-toast";
+import { useFailureToast } from "@repo/ui/web/failure-toast";
 import { useOwnEmail } from "../gate/own-email";
 import { useLeaving } from "../leaving";
 import { Stage } from "../stage";

@@ -28,13 +28,14 @@ import {
 } from "@repo/validation";
 import { useNetwork } from "@/lib/providers/network-provider";
 import { Button } from "@repo/ui/web/button";
-import { Dialog } from "../ui/dialog";
+import { Dialog } from "@repo/ui/web/dialog";
 import { Field, TextField } from "@repo/ui/web/field";
 import { LockedValue } from "@repo/ui/web/locked";
 import { NumberField } from "@repo/ui/web/number-field";
 import { IconButton } from "@repo/ui/web/icon-button";
-import { Picker } from "../ui/picker";
-import { Group, Row } from "../ui/row";
+import { Picker } from "@repo/ui/web/picker";
+import { Group } from "@repo/ui/web/group";
+import { Row, RowValue } from "@repo/ui/web/row";
 import { SectionHeader } from "@repo/ui/web/section-header";
 import { AddLine, Sortable } from "../ui/sortable";
 import { EmptyLine } from "@repo/ui/web/empty-line";
@@ -42,15 +43,14 @@ import { ErrorCard } from "@repo/ui/web/error-card";
 import { Skeleton, SkeletonRow } from "@repo/ui/web/skeleton";
 import { Switch } from "@repo/ui/web/switch";
 import { Symbol } from "@repo/ui/web/symbol";
-import { errorToast } from "../ui/toast";
-import { useUnsavedGuard } from "../ui/unsaved-guard";
+import { errorToast } from "@repo/ui/web/toast";
+import { useUnsavedGuard } from "@repo/ui/web/unsaved-guard";
 import {
   BackLink,
   Footnote,
   OpenName,
   useRefuseOffline,
 } from "./members-parts";
-import { RowValue } from "./notifications-page";
 import { SavedField, SavedNumberRow } from "./saved-field";
 
 /** `item` for the empty field "Add a field" opens. */

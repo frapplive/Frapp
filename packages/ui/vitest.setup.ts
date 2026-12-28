@@ -32,7 +32,10 @@ vi.mock("react-native", async (real) => ({
 vi.mock("react-native-reanimated", () => ({
   default: { View: "Animated.View" },
   ...Object.fromEntries(
-    ["FadeIn", "FadeOut"].map((name) => [name, { duration: () => name }]),
+    ["FadeIn", "FadeInUp", "FadeOut", "FadeOutUp"].map((name) => [
+      name,
+      { duration: () => name },
+    ]),
   ),
   cancelAnimation: vi.fn(),
   Easing: { linear: "linear", bezier: () => "bezier" },

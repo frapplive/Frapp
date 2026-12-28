@@ -37,10 +37,9 @@ import {
 } from "@repo/hooks/use-resource-menu";
 import { acceptAttribute, documentWebHref } from "@repo/validation";
 import { SendInChatPicker } from "../chat/send-in-chat-picker";
-import type { MenuEntry } from "../ui/menu";
+import type { MenuEntry } from "@repo/ui/web/menu";
 import { toastLine } from "../root/toast-bridge";
-import { Symbol } from "@repo/ui/web/symbol";
-import { errorToast, toast } from "../ui/toast";
+import { errorToast, toast } from "@repo/ui/web/toast";
 import { copyPageLink, useDownloadFile } from "./file-jobs";
 import { ResourceDetails } from "./resource-details";
 import {
@@ -57,19 +56,14 @@ function menuEntries(
   rows: readonly ResourceMenuRow[],
   act: (action: ResourceMenuAction) => void,
 ): MenuEntry[] {
-  return resourceMenuEntries(rows, act, (row, onSelect) => {
-    return {
-      label: row.label,
-      track: `Resource menu: ${row.action}`,
-      icon: <Symbol name={RESOURCE_MENU_SYMBOLS[row.action]} />,
-      onSelect,
-      trailing:
-        row.action === "open-in-drive" || row.action === "rename-in-drive" ? (
-          <Symbol name="opens" />
-        ) : undefined,
-      danger: row.destructive,
-    };
-  });
+  return resourceMenuEntries(rows, act, (row, onSelect): MenuEntry => ({
+    label: row.label,
+    track: `Resource menu: ${row.action}`,
+    icon: RESOURCE_MENU_SYMBOLS[row.action],
+    onSelect,
+    opens: row.action === "open-in-drive" || row.action === "rename-in-drive",
+    danger: row.destructive,
+  }));
 }
 
 /** Opens a page in a new tab, out of Frapp's reach. */

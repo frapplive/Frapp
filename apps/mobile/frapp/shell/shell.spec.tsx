@@ -136,7 +136,7 @@ vi.mock("@/lib/select-chapter", () => ({
 vi.mock("@/frapp/shell/use-leave-preview", () => ({
   useLeavePreview: () => ({ leave: state.leave, leaving: false }),
 }));
-vi.mock("@/frapp/ui/toast", async (importOriginal) => ({
+vi.mock("@repo/ui/phone/toast", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   ...(await import("@repo/hooks/test-toasts")).fakeToasts(state.toast),
   Toaster: () => null,
@@ -199,7 +199,7 @@ import {
 import { notificationPath } from "@/frapp/shell/notification-path";
 import { NOTIFICATION_PLACE } from "@repo/hooks/notification-rows";
 import { ShellBar } from "@/frapp/shell/shell-bar";
-import { Bar } from "@/frapp/ui/bar";
+import { Bar } from "@repo/ui/phone/bar";
 import { FrappShell } from "@/frapp/shell/frapp-shell";
 import { FrappUi } from "@/frapp/ui/provider";
 

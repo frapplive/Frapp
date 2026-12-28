@@ -20,7 +20,7 @@ import { IconButton } from "@repo/ui/phone/icon-button";
 import { Chip } from "@repo/ui/phone/chip";
 import { SearchField } from "@repo/ui/phone/field";
 import { Header } from "@/frapp/ui/header";
-import { PickerPill } from "@/frapp/ui/picker";
+import { PickerPill } from "@repo/ui/phone/picker-pill";
 import { FrappUi } from "@/frapp/ui/provider";
 import { SectionHeader } from "@repo/ui/phone/section-header";
 import { LinkButton } from "@repo/ui/phone/link-button";

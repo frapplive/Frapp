@@ -112,7 +112,7 @@ vi.mock("@repo/hooks/use-chat-timeout", async (importOriginal) => ({
   useLiftChatTimeout: () => ({ mutateAsync: state.lift, isPending: false }),
   useUnmuteMember: () => ({ mutateAsync: state.unmute, isPending: false }),
 }));
-vi.mock("@/frapp/ui/toast", async (importOriginal) => ({
+vi.mock("@repo/ui/phone/toast", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   ...(await import("@repo/hooks/test-toasts")).fakeToasts(state.toast),
 }));

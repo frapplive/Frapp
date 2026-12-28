@@ -7,7 +7,7 @@ import { describe, expect, it } from "vitest";
  * Every pushed screen has a visible way back (Paul 2026-11-20:
  * "no way for me to x out or to go back"). Swipe back is a shortcut; Back at
  * the page's top left, or Cancel in the bar, is what people see. `Screen`
- * draws one (`frapp/ui/way-back.tsx`), so a screen drawn in one has it
+ * draws one (`way-back` in `@repo/ui`), so a screen drawn in one has it
  * without asking. This walks every route in `app/(app)` and fails a new one
  * until the screen it draws (a component under `frapp/` that its route file
  * imports) is a `Screen`, or, for a page that is not one scroll (a

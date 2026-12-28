@@ -62,13 +62,14 @@ import { cn } from "../ui/cn";
 import { EmojiText } from "@repo/ui/web/emoji";
 import { FOCUS_CLASS, FOCUS_INSIDE_CLASS } from "@repo/ui/web/focus";
 import { IconButton } from "@repo/ui/web/icon-button";
-import { ContextMenu, Menu, type MenuEntry } from "../ui/menu";
+import { ContextMenu, Menu, type MenuEntry } from "@repo/ui/web/menu";
 import { scrollWithin } from "../ui/scroll-within";
 import { LinkButton } from "@repo/ui/web/link-button";
 import { EmptyLine } from "@repo/ui/web/empty-line";
 import { ErrorCard } from "@repo/ui/web/error-card";
+import type { MenuRowLead } from "@repo/ui/web/menu-row";
 import { Symbol } from "@repo/ui/web/symbol";
-import { errorToast } from "../ui/toast";
+import { errorToast } from "@repo/ui/web/toast";
 import { useChannelRowMenus } from "./channel-menu";
 import {
   CHANNEL_ROW_BASE_CLASS,
@@ -103,11 +104,11 @@ const SAVE_FAILED = {
 };
 
 /** Each filter entry's glyph (the entries are `channelListFilterMenu`'s). */
-const FILTER_ICON: Record<ChannelListFilterKind, ReactNode> = {
-  unread_only: <UnreadDot />,
-  hide_muted: <Symbol name="channel" />,
-  fold_all: <Symbol name="open" />,
-  unfold_all: <Symbol name="expand" />,
+const FILTER_LEAD: Record<ChannelListFilterKind, MenuRowLead> = {
+  unread_only: { mark: <UnreadDot /> },
+  hide_muted: { icon: "channel" },
+  fold_all: { icon: "open" },
+  unfold_all: { icon: "expand" },
 };
 
 /** A channel, as far as the list reads it. */
@@ -312,7 +313,7 @@ export function ChannelList({
       : {
           label: entry.label,
           track: `Channel filter: ${entry.kind}`,
-          icon: FILTER_ICON[entry.kind],
+          ...FILTER_LEAD[entry.kind],
           checked: entry.checked,
           onSelect: entry.onSelect,
         },

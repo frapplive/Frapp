@@ -26,15 +26,14 @@ import { cn } from "../ui/cn";
 import { EmptyPlace } from "@repo/ui/web/empty-place";
 import { FOCUS_CLASS } from "@repo/ui/web/focus";
 import { canCopyImages, copyImage } from "../ui/copy-image";
-import type { MenuEntry } from "../ui/menu";
+import type { MenuEntry } from "@repo/ui/web/menu";
 import { PaneBody } from "../ui/pane";
 import { paneEscape } from "../ui/pane-escape";
 import { PaneHeader } from "../ui/pane-header";
 import { EmptyLine } from "@repo/ui/web/empty-line";
 import { ErrorCard } from "@repo/ui/web/error-card";
 import { Skeleton } from "@repo/ui/web/skeleton";
-import { Symbol } from "@repo/ui/web/symbol";
-import { errorToast } from "../ui/toast";
+import { errorToast } from "@repo/ui/web/toast";
 import { ConfirmDialog } from "./album-dialogs";
 import { AlbumGrid } from "./album-grid";
 import {
@@ -167,14 +166,14 @@ export function AlbumPane({
     ? [
         {
           label: PHOTOS_COPY.rename,
-          icon: <Symbol name="edit" />,
+          icon: "edit",
           onSelect: () => onRename(album),
         },
         ...(album.photos.length > 0
           ? [
               {
                 label: PHOTOS_COPY.changeCover,
-                icon: <Symbol name="addPhoto" />,
+                icon: "addPhoto" as const,
                 onSelect: cover.pick,
               },
             ]
@@ -182,7 +181,7 @@ export function AlbumPane({
         "separator",
         {
           label: PHOTOS_COPY.deleteAlbum,
-          icon: <Symbol name="delete" />,
+          icon: "delete",
           danger: true,
           onSelect: () => onDelete(album),
         },
@@ -194,14 +193,14 @@ export function AlbumPane({
       ? [
           {
             label: PHOTOS_COPY.copyImage,
-            icon: <Symbol name="copy" />,
+            icon: "copy" as const,
             onSelect: () => void copyImage(photo.url),
           },
         ]
       : []),
     {
       label: PHOTOS_COPY.download,
-      icon: <Symbol name="download" />,
+      icon: "download",
       // The link's own `Content-Disposition` names the file.
       onSelect: () => downloadPhotos([{ url: photo.url, filename: "" }], null),
     },
@@ -212,14 +211,14 @@ export function AlbumPane({
             : [
                 {
                   label: PHOTOS_COPY.makeCover,
-                  icon: <Symbol name="addPhoto" />,
+                  icon: "addPhoto" as const,
                   onSelect: () => cover.place(photo),
                 },
               ]),
           "separator" as const,
           {
             label: PHOTOS_COPY.removeFromAlbum,
-            icon: <Symbol name="delete" />,
+            icon: "delete" as const,
             danger: true,
             onSelect: () => setRemoving(photo),
           },

@@ -11,13 +11,14 @@ import {
 import { failureLine } from "@repo/hooks/error-copy";
 import { color } from "@repo/theme/phone";
 import { EmailCodeSheet } from "../ui/email-code-sheet";
-import { Group, Row } from "../ui/row";
+import { Group } from "@repo/ui/phone/group";
+import { Row } from "@repo/ui/phone/row";
 import { SectionHeader } from "@repo/ui/phone/section-header";
 import { LinkButton } from "@repo/ui/phone/link-button";
 import { ErrorCard } from "@repo/ui/phone/error-card";
 import { Skeleton, SkeletonRow } from "@repo/ui/phone/skeleton";
 import { Symbol } from "@repo/ui/phone/symbol";
-import { errorToast, toast } from "../ui/toast";
+import { errorToast, toast } from "@repo/ui/phone/toast";
 import { ConfirmDelete } from "./roles-parts";
 
 /**

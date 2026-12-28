@@ -8,7 +8,7 @@ import { cn } from "../../ui/cn";
 import { FOCUS_CLASS } from "@repo/ui/web/focus";
 import { HoverWord } from "@repo/ui/web/hover-word";
 import { pressAttributes } from "@repo/ui/web/press-name";
-import { rovingTarget } from "../../ui/roving";
+import { rovingTarget } from "@repo/ui/web/roving";
 import { AwayProvider } from "../away";
 import { Stage } from "../stage";
 import { Later, Says } from "../words";

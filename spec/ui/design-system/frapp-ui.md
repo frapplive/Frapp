@@ -61,7 +61,7 @@ So the phone has two heights, controls side by side share one, and every control
   A dialog's edge is its own padding.
 - **One inset inside a box.**
   `controlInset` is where the text, or the symbol before it, starts in a `TextField`, a `TextArea`, a `SearchField` and a `Row` (and the empty line, the error card and the skeleton that stand in for rows), at every size, on both apps.
-  A `Picker`'s pill is a button with a chevron (#8315), so its words start where a `Button`'s do: `space[5]` on the phone, and on web the button's own inset at `base`; web's `small` pill keeps `controlInset`.
+  A `Picker`'s pill is a button with a chevron (#8315), so at every size its words start where a `Button`'s of that size do.
   A chip, and web's chip-sized pill, keep the chip's own inset.
 - **One height per size.**
   On the phone a control is one of two heights (#8315).
@@ -228,12 +228,12 @@ On web it shows under the pointer and on keyboard focus, and a control can also 
 
 ### Row
 
-`Group` and `Row`: the compact list row, with a lead, a title, at most one meta line of data (a name, a date, a count; never an explanation) and a trailing slot.
+`Group` and `Row` ([`packages/ui/src/group`](../../../packages/ui/src/group), [`packages/ui/src/row`](../../../packages/ui/src/row)): the compact list row, with a lead, a title, at most one meta line of data (a name, a date, a count; never an explanation) and a trailing slot.
 
 - The whole row opens its thing. It keeps at most the one action done most, in the trailing slot.
 - Unread is bold and white, read is grey.
 - The title and the meta line each stay on one line and truncate. A row with `wrap`, such as a settings row, gives each up to two.
-- What a row's thing is set to ("Fall 2026", a count) is at its end, before the arrow: `value` on the phone, a `RowValue` on web's settings. It is never the line under the title. The arrow points down where a press picks it beside the row (`PickerRow`'s `shown` on the phone).
+- What a row's thing is set to ("Fall 2026", a count) is at its end, before the arrow: `value`, and `null` while it has none, when the arrow is there alone. It is never the line under the title. Beside a control of its own it is a `RowValue`. A row that opens a page and has no value says so with a `RowArrow`. The arrow points down where a press picks it beside the row (`PickerRow`'s `shown` on the phone).
 - A row of a form is typed where it stands: `TypeRow`, its name first and what is typed at its end, its error under it. Edit profile is a page of them.
 - A row is never wrapped in a card; a `Group` is the edge around a set of rows.
 - A row with a menu opens it by right click or long press. On the phone, `more` also draws its "..." at the row's end, opening the same menu, so a person can see the menu is there; Resources' files and folders and Frapp Intelligence's All threads carry it (#7900).
@@ -578,7 +578,7 @@ Every pill records its press under one name, never its answer, so nothing that l
 
 ### RadioGroup
 
-`RadioGroup` and `RadioRow`: one of a few, each with a line under it, as rows in one `Group` ("This event" or "All upcoming events") ([#6987](https://github.com/frapplive/Frapp/issues/6987)).
+`RadioGroup` and `RadioRow` ([`packages/ui/src/radio`](../../../packages/ui/src/radio)): one of a few, each with a line under it, as rows in one `Group` ("This event" or "All upcoming events") ([#6987](https://github.com/frapplive/Frapp/issues/6987)).
 A row is a lead, a title and one meta line; the picked one sits on the held grey with a check at its trailing edge, and the whole row takes the press.
 
 - A screen reader hears one named radio group, and each row as a radio, checked or not, with its line; on the phone a press on a row not yet picked gives the selection tick.
@@ -588,7 +588,7 @@ A row is a lead, a title and one meta line; the picked one sits on the held grey
 
 ### Menu
 
-`Menu` and `ContextMenu` draw one list of entries, so a right click on web and a long press on the phone open the same menu as the "..." button, a row's second list included.
+[`packages/ui/src/menu`](../../../packages/ui/src/menu): `Menu` and `ContextMenu` draw one list of entries, so a right click on web and a long press on the phone open the same menu as the "..." button, a row's second list included.
 
 - A row that is a choice or a toggle says whether it is ticked to a screen reader, not only by its check (#6675).
 - Short: common entries first, a symbol on every row, rare ones last.
@@ -596,12 +596,13 @@ A row is a lead, a title and one meta line; the picked one sits on the held grey
 - Right click and long press are shortcuts, never the only way to an action.
 - On web, the list a row opens stands beside the menu. In a window narrower than `windowRail`, which has no room beside it, the list takes the menu's place under a row that names it and leads back, as Slack's and Linear's do on a phone; Escape and the left arrow lead back too (Paul, 2026-12-25, [#9039](https://github.com/frapplive/Frapp/issues/9039)).
 - A row with a menu takes it as `Row`'s `menu` on both apps: on the phone a long press opens it, on web a right click anywhere on the row; the row's "..." (`MoreMenu` in its trailing slot) is the visible way in (#7900). A row whose page has every one of those actions needs none: a role's.
-- A header whose rest is too much for a menu opens its thing's details beside it with the same "..." (`MoreButton`, pressed while they are open): a channel's (R6Chat, R15Messages). The menu's file stays the only one that draws the "...".
+- Where a thing's details are too much for a menu they open beside it, from a row in its "...": a channel's (R6Chat, R15Messages). Only the menu's folder draws the "...".
 
 ### Picker
 
-Picks one value.
-It shows the current value, opens a list with a check on it, and adds a search field once the list is long (`OptionSearch` on web, for every list that opens from a control).
+Picks one value ([`packages/ui/src/picker`](../../../packages/ui/src/picker); its pill, [`picker-pill`](../../../packages/ui/src/picker-pill)).
+Its rows are the menu's. A web list that is picked from without a pill, or that searches as it is typed in, is made of the same ones ([`option-list`](../../../packages/ui/src/option-list)).
+It shows the current value, opens a list with a check on it, and adds a search field once the list is long (`OptionList`'s `search` on web, for every list that opens from a control).
 No Save and no title: the pick is the commit.
 `MultiPicker` picks any of a list and stays open while they are ticked (a bid vote's roles, #7674).
 A filter names itself on its pill while its list reads the plain choices (`says`): "From" over "Anyone", "From Ravi Shah" over "Ravi Shah" (R15Messages).
@@ -610,7 +611,7 @@ An option can carry a count after its name (how many hold a role a bid vote can 
 
 ### Popover
 
-A solid panel under the button that opened it, for a quick list or a filter.
+A solid panel under the button that opened it, for a quick list or a filter: [`packages/ui/src/popover`](../../../packages/ui/src/popover). It and the menu stand on one surface, [`packages/ui/src/float`](../../../packages/ui/src/float), and a list's rows in one are the menu's ([`packages/ui/src/menu-row`](../../../packages/ui/src/menu-row)).
 Escape or a click outside closes it.
 Tab goes round inside it (rule 7); Escape, and a pick in a picker, put the focus back on its button.
 It is not a place for a record or a form.
@@ -795,7 +796,7 @@ It is never also written on the page. These stay where they are:
 - **A failed thing still on screen that can be retried** (a photo's tile) keeps its own mark, and the toast says why once.
 - **A message that didn't send** says so on its own row, with Retry and Discard.
 
-`useFailureToast` (`ui/failure-toast.ts` on both apps) ties the toast to the screen's own failure state, so it leaves as the state clears; `useFieldFailure` splits a one-field form's failures between the field and the toast.
+`useFailureToast` (`@repo/ui`'s `failure-toast`) ties the toast to the screen's own failure state, so it leaves as the state clears; `useFieldFailure` splits a one-field form's failures between the field and the toast.
 
 ## Before the app
 
@@ -896,7 +897,7 @@ With Reduce Motion nothing in it slides or grows: one shape fades into the next.
 
 ### WayBack
 
-Back at the top left of every page opened from another (`ui/way-back.tsx`; Paul, 2026-12-26: "bring back the back button living at the top left consistently"; Messages, Settings and Slack keep theirs there). A plain chevron on no glass, at the page's edge, in the same place whatever the page is: a record, a list, a conversation, an open file, a photo.
+Back at the top left of every page opened from another (`@repo/ui`'s `way-back`; Paul, 2026-12-26: "bring back the back button living at the top left consistently"; Messages, Settings and Slack keep theirs there). A plain chevron on no glass, at the page's edge, in the same place whatever the page is: a record, a list, a conversation, an open file, a photo.
 
 - It does what the swipe does, and asks first when work would be lost. It stays put while the page scrolls under it.
 - The page's name starts beside it. A page with no name to stand beside (a member's, whose card is its top) gives it a line of its own.
