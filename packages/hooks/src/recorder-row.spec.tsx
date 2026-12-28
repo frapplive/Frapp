@@ -2,6 +2,7 @@
 import { act, renderHook } from "@testing-library/react";
 import {
   MEETING_RECORDER_COPY,
+  MEETING_RECORDING_REFUSAL_COPY,
   WEB_MEETING_RECORDER_COPY,
 } from "@repo/validation";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -14,6 +15,7 @@ import type { MeetingRecordingState } from "./use-meetings";
  */
 const state = vi.hoisted(() => ({
   recorder: { phase: "idle", refusal: null } as RecorderState,
+  file: null as null | { uri: string; until: number },
   start: vi.fn(),
   clearRefusal: vi.fn(),
 }));
@@ -23,7 +25,7 @@ vi.mock("./recorder-session", () => ({
     recorder: {
       start: state.start,
       clearRefusal: state.clearRefusal,
-      keptFile: () => null,
+      keptFile: () => state.file,
       expire: async () => false,
     },
   }),
@@ -45,9 +47,14 @@ const web: RecorderPlace = {
   keeps: false,
   confirm: async () => true,
 };
-const server = (blocked: string | null, available = true) =>
+const server = (
+  blocked: string | null,
+  available = true,
+  limit_reached = false,
+) =>
   ({
     available,
+    limit_reached,
     blocked,
     status: "none",
     duration_seconds: null,
@@ -77,6 +84,62 @@ const draw = (
 beforeEach(() => {
   vi.clearAllMocks();
   state.recorder = { phase: "idle", refusal: null };
+  state.file = null;
+});
+
+describe("Record at the AI limit (#8890)", () => {
+  it("on the phone, says so first, still records, and keeps it there", async () => {
+    const { result } = draw(phone, server(null, true, true));
+    expect(result.current.limit).toBe(MEETING_RECORDER_COPY.limitKeeps);
+    await act(async () => {
+      expect(await result.current.record()).toBe(true);
+    });
+    result.current.start!();
+    expect(state.start).toHaveBeenCalledWith(
+      expect.objectContaining({ keepOnPhone: true }),
+      true,
+    );
+  });
+
+  it("on the web, which keeps none it can't send, says why there is no Record", () => {
+    const { result } = draw(web, server(null, true, true));
+    expect(result.current.limit).toBe(WEB_MEETING_RECORDER_COPY.limitRefuses);
+    expect(result.current.start).toBeNull();
+  });
+
+  it("says nothing of a limit where there is room, or where something else stops it", () => {
+    for (const read of [
+      server(null),
+      server("chapter_off", true, true),
+      server(null, false, true),
+      null,
+    ]) {
+      expect(draw(phone, read).result.current.limit).toBeNull();
+    }
+  });
+
+  it("reached during the meeting: the refused recording plays on the phone, with the day it goes", () => {
+    state.recorder = {
+      phase: "kept",
+      subject: { meetingId: "m1", eventName: "Chapter", maxSeconds: 7200 },
+      seconds: 3600,
+      bytes: 10,
+      reason: "upload_refused",
+      message: MEETING_RECORDING_REFUSAL_COPY.limit,
+    };
+    state.file = {
+      uri: "file:///a.aac",
+      until: new Date(2026, 11, 5, 19).getTime(),
+    };
+    const read = server(null, true, true);
+    const onPhone = draw(phone, read).result.current;
+    expect(onPhone.keptFile).toEqual({ uri: "file:///a.aac", seconds: 3600 });
+    expect(onPhone.view.text).toBe(
+      "The AI limit is reached, so the recording wasn't written out. On this phone until Saturday, December 5.",
+    );
+    expect(onPhone.primary?.label).toBe(MEETING_RECORDER_COPY.tryAgain);
+    expect(draw(web, read).result.current.keptFile).toBeNull();
+  });
 });
 
 describe("Record where the recording can be written out", () => {

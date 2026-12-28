@@ -48,6 +48,7 @@ const state = vi.hoisted(() => ({
   },
   /** What the recorder was handed (`notesShown`, `onViewNotes`). */
   recorderAsked: null as null | {
+    live: boolean;
     notesShown: () => boolean;
     onViewNotes: () => void;
   },
@@ -1562,6 +1563,16 @@ describe("an event's screen on the phone", () => {
     state.recorder = { ...state.recorder, holding: false, underWay: false };
   });
 
+  it("tells the recorder whether the meeting is on, when the page has no start card (#8890)", async () => {
+    state.page = ready({ phase: "live" });
+    await draw();
+    expect(state.recorderAsked!.live).toBe(true);
+    act(() => tree!.unmount());
+    state.page = ready({ phase: "past" });
+    await draw();
+    expect(state.recorderAsked!.live).toBe(false);
+  });
+
   it("stops saying Recording once it is ended here, whatever the server has heard, with no start card beside it (#8011)", async () => {
     state.page = ready({ phase: "live", attendanceAction: "Take attendance" });
     state.liveRecordings = [{ event_id: "e1", user_id: "u1" }];
@@ -1612,6 +1623,17 @@ describe("an event's screen on the phone", () => {
     expect(
       (menu!.props.entries as { label: string }[]).map((entry) => entry.label),
     ).toEqual([MINUTES_BAR_WORDS.ownNotes, MINUTES_BAR_WORDS.uploadTranscript]);
+  });
+
+  it("offers Minutes with no Record while this phone only keeps a recording of it (#8890)", async () => {
+    state.page = ready({ phase: "live", attendanceAction: "Take attendance" });
+    state.minutesBar = { line: null, draftId: null };
+    const before = state.recorder;
+    state.recorder = { ...before, here: true };
+    await draw();
+    expect(bar().main?.label).toBe(MINUTES_BAR_WORDS.start);
+    expect(bar().main?.symbol).toBe("minutes");
+    state.recorder = before;
   });
 
   it("keeps an officer's own draft off Post while another phone records the meeting", async () => {

@@ -138,6 +138,9 @@ function harness(
       steps.push('reserve');
       return Promise.resolve({ granted: true, reservationId: 'res-1' });
     }),
+    hasRoom: jest.fn().mockResolvedValue(true),
+    isOpen: jest.fn().mockResolvedValue(true),
+    release: jest.fn().mockResolvedValue(undefined),
   };
   const recorder: jest.Mocked<IAiUsageRecorder> = {
     record: jest.fn().mockImplementation((record: AiUsageRecord) => {

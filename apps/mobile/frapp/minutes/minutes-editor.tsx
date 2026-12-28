@@ -145,6 +145,7 @@ function Editor({ editor }: { editor: MinutesEditor }) {
     eventName: editor.meeting.event_name,
     draftId: here ? editor.meeting.id : null,
     draftingShown: false,
+    live: false,
     // Its notes are on this page, under the head: nothing leads to them.
     notesShown: () => true,
     onViewNotes: () => undefined,

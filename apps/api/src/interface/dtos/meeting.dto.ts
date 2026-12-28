@@ -1245,6 +1245,11 @@ export class MeetingRecordingDto {
       'Why the caller can’t upload now: the chapter has meeting notes off, or they have not said yes on the AI sheet.',
   })
   blocked: 'chapter_off' | 'consent_required' | null;
+  @ApiProperty({
+    description:
+      'The AI limit leaves no room to write a recording out now, so one made now can’t be sent.',
+  })
+  limit_reached: boolean;
   @ApiProperty({ description: 'The largest file this server takes, in bytes.' })
   max_bytes: number;
   @ApiProperty({
@@ -1276,6 +1281,11 @@ export class MeetingRecorderAvailabilityDto {
       'Why the caller can’t send a recording now: the chapter has meeting notes off, or they have not said yes on the AI sheet.',
   })
   blocked: 'chapter_off' | 'consent_required' | null;
+  @ApiProperty({
+    description:
+      'The AI limit leaves no room to write a recording out now, so one made now can’t be sent.',
+  })
+  limit_reached: boolean;
   @ApiProperty({ description: 'The largest file this server takes, in bytes.' })
   max_bytes: number;
   @ApiProperty({

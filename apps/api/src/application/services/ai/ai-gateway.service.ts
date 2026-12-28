@@ -213,7 +213,8 @@ export class AiGatewayService {
     @Inject(LANGUAGE_MODEL_REGISTRY)
     private readonly models: ILanguageModelRegistry,
     @Inject(AI_CONSENT_CHECK) private readonly consent: IAiConsentCheck,
-    @Inject(AI_SPEND_RESERVATION) private readonly spend: IAiSpendReservation,
+    @Inject(AI_SPEND_RESERVATION)
+    private readonly spend: Pick<IAiSpendReservation, 'reserve'>,
     @Inject(AI_USAGE_RECORDER) private readonly recorder: IAiUsageRecorder,
     @Inject(AiTelemetryService) private readonly telemetry: IAiTelemetry,
   ) {}

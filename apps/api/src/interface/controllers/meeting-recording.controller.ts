@@ -78,7 +78,7 @@ export class MeetingRecordingController {
   @Post()
   @ApiOperation({
     summary:
-      'Start an upload: checks the file and signs a resumable upload to private storage. Replaces an earlier recording. 400 `meeting.standards_refused`, `meeting.recording_notice_required`, `meeting.recording_format`, `meeting.recording_too_large`, `meeting.recording_too_short` or `meeting.recording_too_long`; 403 `ai.chapter_off` or `ai.consent.required`; 409 `meeting.draft_posted` or `meeting.recording_unavailable`, each before anything is stored',
+      'Start an upload: checks the file and signs a resumable upload to private storage. Replaces an earlier recording. 400 `meeting.standards_refused`, `meeting.recording_notice_required`, `meeting.recording_format`, `meeting.recording_too_large`, `meeting.recording_too_short` or `meeting.recording_too_long`; 403 `ai.chapter_off` or `ai.consent.required`; 409 `meeting.draft_posted`, `meeting.recording_unavailable` or `meeting.recording_limit` (the AI limit is reached), each before anything is stored',
   })
   @ApiCreatedResponse({ type: MeetingRecordingDto })
   async start(
@@ -94,7 +94,7 @@ export class MeetingRecordingController {
   @HttpCode(HttpStatus.ACCEPTED)
   @ApiOperation({
     summary:
-      'The file is in storage: transcribe it, as a background AI run, and tell the members who were at the meeting. Safe to call twice. 409 `meeting.recording_incomplete` when the file is not there, 409 `meeting.recording_replaced` when the upload was replaced or removed',
+      'The file is in storage: transcribe it, as a background AI run, and tell the members who were at the meeting. Safe to call twice. 409 `meeting.recording_incomplete` when the file is not there, 409 `meeting.recording_replaced` when the upload was replaced or removed, 409 `meeting.recording_ended` when it already ended without being written out, 409 `meeting.recording_unavailable` or `meeting.recording_limit` when it can’t be written out now. Refused, nothing is kept here, so the device keeps its copy',
   })
   @ApiAcceptedResponse({ type: MeetingRecordingDto })
   @FeatureEvent('meeting-recording-uploaded')

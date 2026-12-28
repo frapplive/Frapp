@@ -6,6 +6,7 @@ import {
   MAX_MEETING_RECORDING_SECONDS,
   MEETING_NOTES_MAX_LENGTH,
   MEETING_RECORDING_FAILURE_COPY,
+  MEETING_RECORDING_REFUSAL_COPY,
   MEETING_RECORDING_FORMATS_LABEL,
   MEETING_RECORDING_NOTICE,
   MEETING_RECORDING_NOTIFICATION,
@@ -129,6 +130,12 @@ export interface MeetingRecordingState {
   available: boolean;
   /** Why this viewer can't upload right now; null when they can. */
   blocked: 'chapter_off' | 'consent_required' | null;
+  /**
+   * The AI limit leaves no room to write a recording out now (#8890). Asked
+   * for the longest recording, as the hold is, and only where a recording
+   * could be made: false while one is uploading, being written out or ready.
+   */
+  limit_reached: boolean;
   /** The largest and longest recording this server takes. */
   max_bytes: number;
   max_seconds: number;
@@ -160,7 +167,7 @@ const RUN_FAILURES: Partial<
 /** What recording would do for a member, before any minutes exist. */
 export type MeetingRecorderAvailability = Pick<
   MeetingRecordingState,
-  'available' | 'blocked' | 'max_bytes' | 'max_seconds'
+  'available' | 'blocked' | 'limit_reached' | 'max_bytes' | 'max_seconds'
 >;
 
 /**
@@ -261,12 +268,9 @@ export class MeetingRecordingService implements AiRunHandler, OnModuleInit {
     chapterId: string,
     userId: string,
   ): Promise<MeetingRecorderAvailability> {
-    const { available, blocked, max_bytes, max_seconds } = await this.stateFor(
-      chapterId,
-      userId,
-      null,
-    );
-    return { available, blocked, max_bytes, max_seconds };
+    const { available, blocked, limit_reached, max_bytes, max_seconds } =
+      await this.stateFor(chapterId, userId, null);
+    return { available, blocked, limit_reached, max_bytes, max_seconds };
   }
 
   /** Where the meeting's recording stands, for whoever may edit its minutes. */
@@ -347,6 +351,8 @@ export class MeetingRecordingService implements AiRunHandler, OnModuleInit {
     // and no audio is stored for a call that can't be made.
     const consent = await this.consentFor(chapterId, userId);
     if (!consent.allowed) throw aiConsentRefusal(consent.reason);
+    // The same for the AI limit. The device keeps what it couldn't send.
+    if (!(await this.hasRoom(chapterId, userId))) throw this.limitReached();
 
     const earlier = await this.recordings.find(chapterId, meetingId);
     if (earlier?.status === 'transcribing' && earlier.run_id) {
@@ -397,9 +403,14 @@ export class MeetingRecordingService implements AiRunHandler, OnModuleInit {
   }
 
   /**
-   * The browser says the file is in storage: checks that it is, queues the
-   * transcription and tells the members who were at the meeting. Safe to
-   * call twice.
+   * The device says the file is in storage: checks that it is, takes the
+   * transcription's spend hold, queues it and tells the members who were at
+   * the meeting. Safe to call twice.
+   *
+   * A yes is what lets the device delete its copy, so it is given only for a
+   * recording that will be written out (#8890): refused here, the server
+   * keeps nothing and the device still has it. An upload that has already
+   * ended is refused too, for a device that never heard the first answer.
    */
   async uploaded(
     chapterId: string,
@@ -423,7 +434,10 @@ export class MeetingRecordingService implements AiRunHandler, OnModuleInit {
       });
     }
     if (recording.status !== 'uploading') {
-      return this.stateFor(chapterId, userId, await this.settled(recording));
+      // Settled first: its run may have just died, which ends it here.
+      const now = await this.settled(recording);
+      if (now.status === 'failed') throw this.ended();
+      return this.stateFor(chapterId, userId, now);
     }
     const path = recording.storage_path;
     const stored = path
@@ -439,27 +453,57 @@ export class MeetingRecordingService implements AiRunHandler, OnModuleInit {
       });
     }
 
-    const end = async (failure: MeetingRecordingFailure) => {
-      await this.fail(recording, ['uploading', 'transcribing'], failure);
+    // Ends as an upload that never arrived, because no line may say the
+    // recording is gone while the device that made it has it. Only while it is
+    // still `from`: a second confirmation that got further keeps its recording,
+    // and this one answers as it stands.
+    const turnAway = async (
+      refusal: Error,
+      from: MeetingRecording['status'] = 'uploading',
+    ): Promise<MeetingRecordingState> => {
+      if (!(await this.fail(recording, [from], 'upload_incomplete'))) {
+        const now = await this.recordings.find(chapterId, meetingId);
+        if (
+          now?.upload_id === uploadId &&
+          (now.status === 'transcribing' || now.status === 'ready')
+        ) {
+          return this.stateFor(chapterId, userId, now);
+        }
+      }
+      throw refusal;
     };
     const consent = await this.consentFor(chapterId, userId);
     if (!consent.allowed) {
-      await end(
-        consent.reason === 'chapter_off' ? 'chapter_off' : 'consent_required',
-      );
-      throw aiConsentRefusal(consent.reason);
+      return turnAway(aiConsentRefusal(consent.reason));
     }
-
-    const moved = await this.recordings.step(
-      chapterId,
-      meetingId,
-      uploadId,
-      ['uploading'],
-      { status: 'transcribing' },
+    if (!this.limits().available) {
+      return turnAway(this.unavailable());
+    }
+    const held = await this.transcription.hold(
+      MEETING_TRANSCRIPTION_TASK,
+      this.plan(),
+      { chapterId, actingUserId: userId },
     );
+    if (!held.granted) {
+      return turnAway(this.limitReached());
+    }
+    const release = () => this.releaseHold(held.holdId, chapterId, userId);
+
+    const moved = await this.recordings
+      .step(chapterId, meetingId, uploadId, ['uploading'], {
+        status: 'transcribing',
+      })
+      .catch(async (error: unknown) => {
+        await release();
+        throw error;
+      });
     if (!moved) {
-      // A second confirmation got there first.
+      await release();
+      // A second confirmation got there first, or the upload is gone.
       const now = await this.recordings.find(chapterId, meetingId);
+      if (now?.upload_id !== uploadId || now.status === 'failed') {
+        throw this.ended();
+      }
       return this.stateFor(chapterId, userId, now);
     }
 
@@ -472,7 +516,11 @@ export class MeetingRecordingService implements AiRunHandler, OnModuleInit {
         dedupeKey: `recording:${meetingId}:${uploadId}`,
         requestedBy: userId,
         actingUserId: userId,
-        input: { meeting_id: meetingId, upload_id: uploadId },
+        input: {
+          meeting_id: meetingId,
+          upload_id: uploadId,
+          hold_id: held.holdId,
+        },
       });
       current =
         (await this.recordings.step(
@@ -484,7 +532,8 @@ export class MeetingRecordingService implements AiRunHandler, OnModuleInit {
         )) ?? current;
     } catch (error) {
       // Nothing will transcribe it, so it is not kept.
-      await end('unavailable');
+      await release();
+      await this.fail(moved, ['transcribing'], 'upload_incomplete');
       throw error;
     }
 
@@ -610,7 +659,31 @@ export class MeetingRecordingService implements AiRunHandler, OnModuleInit {
    * has already ended, or that the officer replaced or removed, writes
    * nothing, and a second try resumes the provider's job.
    */
-  async run({ run, input, signal }: AiRunContext) {
+  async run(context: AiRunContext) {
+    const { run, input } = context;
+    // The hold taken when the upload was confirmed is the first try's, and a
+    // later try takes its own, as any call does. A try a restart cut short is
+    // not counted, so `transcribe` also checks the hold is still unspent.
+    const hold = {
+      id:
+        run.attempt_count === 1 && typeof input.hold_id === 'string'
+          ? input.hold_id
+          : null,
+    };
+    try {
+      return await this.writeOut(context, hold);
+    } finally {
+      // Ended before anything was asked of the provider.
+      if (run.acting_user_id) {
+        await this.releaseHold(hold.id, run.chapter_id, run.acting_user_id);
+      }
+    }
+  }
+
+  private async writeOut(
+    { run, input, signal }: AiRunContext,
+    hold: { id: string | null },
+  ) {
     const meetingId = String(input.meeting_id);
     const uploadId = String(input.upload_id);
     const chapterId = run.chapter_id;
@@ -673,15 +746,19 @@ export class MeetingRecordingService implements AiRunHandler, OnModuleInit {
 
     let result;
     try {
+      const audioUrl = await this.storage.getSignedDownloadUrl(
+        MEETING_AUDIO_BUCKET,
+        path,
+        AUDIO_LINK_SECONDS,
+      );
+      // `transcribe` spends the hold or gives it back from here.
+      const holdId = hold.id;
+      hold.id = null;
       result = await this.transcription.transcribe(
         MEETING_TRANSCRIPTION_TASK,
         {
           audio: {
-            url: await this.storage.getSignedDownloadUrl(
-              MEETING_AUDIO_BUCKET,
-              path,
-              AUDIO_LINK_SECONDS,
-            ),
+            url: audioUrl,
             read: async () => {
               const bytes = await this.storage.downloadFile(
                 MEETING_AUDIO_BUCKET,
@@ -696,9 +773,9 @@ export class MeetingRecordingService implements AiRunHandler, OnModuleInit {
             sizeBytes: recording.size_bytes,
             durationSeconds: recording.duration_seconds,
           },
-          maxSeconds: this.limits().max_seconds,
+          ...this.plan(),
+          holdId,
           vocabulary,
-          promptVersion: MEETING_TRANSCRIPTION_VERSION,
           resumeJobId: recording.provider_job_id,
           onJobStarted: async (startedId) => {
             jobId = startedId;
@@ -837,6 +914,59 @@ export class MeetingRecordingService implements AiRunHandler, OnModuleInit {
         availability.limits.maxDurationSeconds,
       ),
     };
+  }
+
+  /** What a transcription's hold is sized for: the longest one taken. */
+  private plan() {
+    return {
+      maxSeconds: this.limits().max_seconds,
+      promptVersion: MEETING_TRANSCRIPTION_VERSION,
+    };
+  }
+
+  private hasRoom(chapterId: string, userId: string): Promise<boolean> {
+    return this.transcription.hasRoom(MEETING_TRANSCRIPTION_TASK, this.plan(), {
+      chapterId,
+      actingUserId: userId,
+    });
+  }
+
+  /** Never throws: a hold that stays counts in full until the month turns. */
+  private async releaseHold(
+    holdId: string | null,
+    chapterId: string,
+    userId: string,
+  ): Promise<void> {
+    if (!holdId) return;
+    try {
+      await this.transcription.release(
+        MEETING_TRANSCRIPTION_TASK,
+        holdId,
+        this.plan(),
+        { chapterId, actingUserId: userId },
+      );
+    } catch (error) {
+      reportCaughtFailure(this.logger, {
+        level: 'warning',
+        site: 'meeting-recording-hold',
+        message: 'could not give back the hold of a recording not written out',
+        error,
+      });
+    }
+  }
+
+  private limitReached(): ConflictError {
+    return new ConflictError({
+      code: 'meeting.recording_limit',
+      message: MEETING_RECORDING_REFUSAL_COPY.limit,
+    });
+  }
+
+  private ended(): ConflictError {
+    return new ConflictError({
+      code: 'meeting.recording_ended',
+      message: MEETING_RECORDING_REFUSAL_COPY.ended,
+    });
   }
 
   private unavailable(): ConflictError {
@@ -1032,6 +1162,10 @@ export class MeetingRecordingService implements AiRunHandler, OnModuleInit {
         : consent.reason === 'chapter_off'
           ? ('chapter_off' as const)
           : ('consent_required' as const),
+      limit_reached:
+        limits.available &&
+        (!recording || recording.status === 'failed') &&
+        !(await this.hasRoom(chapterId, userId)),
       max_bytes: limits.max_bytes,
       max_seconds: limits.max_seconds,
       upload: null,
