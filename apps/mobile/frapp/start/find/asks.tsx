@@ -10,7 +10,7 @@ import { Button } from "@repo/ui/phone/button";
 import { Field, SearchField, TextField } from "@repo/ui/phone/field";
 import { Later } from "@repo/ui/phone/start-later";
 import { LinkButton } from "@repo/ui/phone/link-button";
-import { errorToast } from "@repo/ui/phone/toast";
+import { clearFailure, errorToast } from "@repo/ui/phone/toast";
 import type { Leaving } from "../leaving";
 import { PasteButton } from "../../ui/paste-button";
 import { Picks } from "../picks";
@@ -34,19 +34,24 @@ export function Search({ flow }: { flow: FindFlow }) {
  * (#8844).
  */
 export function OtherWays({ flow }: { flow: FindFlow }) {
-  const paste = (words: string | null) => {
-    if (!flow.openPasted(words))
-      errorToast({
-        line: START_WORDS.badLink,
-        track: "find-flow: wrong paste",
-      });
-  };
   return (
     <Aside>
       <View>
         <View style={styles.invite}>
-          <Later strong label={START_WORDS.haveLink} onPress={flow.paste} />
-          <PasteButton onPaste={paste} />
+          <Later
+            strong
+            label={START_WORDS.haveLink}
+            onPress={() => {
+              clearFailure(PASTE);
+              flow.paste();
+            }}
+          />
+          <PasteInvite
+            flow={flow}
+            onWrong={() =>
+              errorToast({ line: START_WORDS.badLink, track: PASTE })
+            }
+          />
         </View>
         <Later
           strong
@@ -58,13 +63,46 @@ export function OtherWays({ flow }: { flow: FindFlow }) {
   );
 }
 
+/** What a paste that came to nothing is said under. */
+const PASTE = "start: paste";
+
+/** Paste, straight into the invite that was copied. */
+function PasteInvite({
+  flow,
+  onWrong,
+}: {
+  flow: Pick<FindFlow, "openPasted" | "pasteFailed">;
+  /** Says that it wasn't an invite, where there is no field to say it. */
+  onWrong?: () => void;
+}) {
+  return (
+    <PasteButton
+      onPaste={(words) => {
+        // What the last try came to is over.
+        clearFailure(PASTE);
+        if (!flow.openPasted(words)) onWrong?.();
+      }}
+      onFail={() => {
+        flow.pasteFailed();
+        errorToast({ line: START_WORDS.pasteFailed, track: PASTE });
+      }}
+    />
+  );
+}
+
 /** An invite link, or a whole message with one in it. */
 export function LinkField({
   flow,
 }: {
   flow: Pick<
     FindFlow,
-    "link" | "typeLink" | "linkError" | "openLink" | "member"
+    | "link"
+    | "typeLink"
+    | "linkError"
+    | "openLink"
+    | "openPasted"
+    | "pasteFailed"
+    | "member"
   >;
 }) {
   return (
@@ -86,12 +124,17 @@ export function LinkField({
           onSubmitEditing={flow.openLink}
         />
       </Field>
-      <Button
-        wide
-        variant="main"
-        label={START_WORDS.openLink}
-        onPress={flow.openLink}
-      />
+      <View style={styles.open}>
+        <PasteInvite flow={flow} />
+        <View style={styles.opens}>
+          <Button
+            wide
+            variant="main"
+            label={START_WORDS.openLink}
+            onPress={flow.openLink}
+          />
+        </View>
+      </View>
     </>
   );
 }
@@ -228,6 +271,8 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     columnGap: space[2],
   },
+  open: { flexDirection: "row", alignItems: "center", gap: space[2] },
+  opens: { flex: 1 },
   account: { alignItems: "center" },
   another: {
     flexDirection: "row",

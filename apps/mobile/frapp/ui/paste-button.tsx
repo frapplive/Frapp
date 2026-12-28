@@ -1,5 +1,5 @@
 import * as Clipboard from "expo-clipboard";
-import { StyleSheet, useWindowDimensions } from "react-native";
+import { useWindowDimensions } from "react-native";
 import { START_WORDS } from "@repo/validation";
 import { color, size } from "@repo/theme/phone";
 import { Button } from "@repo/ui/phone/button";
@@ -14,11 +14,14 @@ import { Button } from "@repo/ui/phone/button";
  */
 export function PasteButton({
   onPaste,
+  onFail,
 }: {
   /** The words on the clipboard, or null where it has none. */
   onPaste: (words: string | null) => void;
+  /** The phone wouldn't let it be read. */
+  onFail: () => void;
 }) {
-  const { fontScale } = useWindowDimensions();
+  const grown = Math.max(1, useWindowDimensions().fontScale);
   if (Clipboard.isPasteButtonAvailable) {
     return (
       <Clipboard.ClipboardPasteButton
@@ -28,22 +31,18 @@ export function PasteButton({
         cornerStyle="capsule"
         displayMode="labelOnly"
         // It has no size of its own.
-        style={[styles.apple, { width: APPLE_WIDTH * Math.max(1, fontScale) }]}
+        style={{
+          width: (size.touch + size.touch) * grown,
+          height: size.controlLarge * grown,
+        }}
         onPress={(pasted) =>
           onPaste(pasted.type === "text" ? pasted.text : null)
         }
       />
     );
   }
-  const read = async () => {
-    // A clipboard that can't be read has nothing for us on it.
-    onPaste(await Clipboard.getStringAsync().catch(() => null));
-  };
-  return <Button label={START_WORDS.paste} onPress={() => void read()} />;
+  const read = () => void Clipboard.getStringAsync().then(onPaste, onFail);
+  return <Button label={START_WORDS.paste} onPress={read} />;
 }
 
 const TAKES: Clipboard.AcceptedContentType[] = ["plain-text", "url"];
-/** Room for its word at the phone's usual text size. */
-const APPLE_WIDTH = size.touch * 2;
-
-const styles = StyleSheet.create({ apple: { height: size.controlLarge } });

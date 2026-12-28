@@ -575,7 +575,15 @@ describe("an invite on the web", () => {
       const way = screen.getByRole("link", { name });
       // jsdom has nowhere to go.
       way.addEventListener("click", (event) => event.preventDefault());
+      // Inside the press itself, or Safari refuses it.
+      let inPress = 0;
+      window.addEventListener(
+        "click",
+        () => (inPress = writeText.mock.calls.length),
+        { once: true },
+      );
       await user.click(way);
+      expect(inPress).toBe(writeText.mock.calls.length);
       return writeText;
     };
 
@@ -609,6 +617,7 @@ describe("an invite on the web", () => {
         }),
       );
       expect(state.record).toHaveBeenCalledWith({ step: "link-copy-failed" });
+      expect(state.record).not.toHaveBeenCalledWith({ step: "link-copied" });
       expect(state.toast).toHaveBeenCalledWith(
         expect.objectContaining({ line: START_WORDS.inviteNotCopied }),
       );

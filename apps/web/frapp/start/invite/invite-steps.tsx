@@ -11,9 +11,8 @@ import {
 import { appInstallUrl } from "@/lib/app-install";
 import { Button, ButtonLink } from "@repo/ui/web/button";
 import { cn } from "../../ui/cn";
-import { writeClipboard } from "@repo/ui/web/copy";
+import { copyText } from "@repo/ui/web/copy";
 import { Face } from "@repo/ui/web/face";
-import { errorToast, toast } from "@repo/ui/web/toast";
 import { LinkField } from "../find/asks";
 import { Stage, useAround } from "../stage";
 import { Later, Says } from "../words";
@@ -117,7 +116,16 @@ export function AppStep({
   phone: NativePlatform;
   brand: boolean;
 }) {
-  const copy = () => void copyInvite(token, flow.record);
+  // Nobody has to be signed in here, so the invite funnel records it.
+  const copy = () =>
+    void copyText(
+      mintJoinUrl(window.location.origin, token),
+      START_WORDS.inviteCopied,
+      "Invite link",
+      START_WORDS.inviteNotCopied,
+    ).then((copied) =>
+      flow.record({ step: copied ? "link-copied" : "link-copy-failed" }),
+    );
   return (
     <Stage
       step="app"
@@ -142,26 +150,6 @@ export function AppStep({
       />
     </Stage>
   );
-}
-
-/**
- * Called inside the press, or the browser refuses it. The invite funnel has
- * it, because nobody has to be signed in here for anything else to be kept.
- */
-async function copyInvite(token: string, record: InviteFlow["record"]) {
-  try {
-    const link = mintJoinUrl(window.location.origin, token);
-    await writeClipboard(link, "Invite link");
-  } catch {
-    record({ step: "link-copy-failed" });
-    errorToast({
-      line: START_WORDS.inviteNotCopied,
-      track: "invite-flow: copy failed",
-    });
-    return;
-  }
-  record({ step: "link-copied" });
-  toast({ line: START_WORDS.inviteCopied, track: "invite-flow: copied" });
 }
 
 /**

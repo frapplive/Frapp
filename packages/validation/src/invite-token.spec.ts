@@ -285,7 +285,8 @@ describe("pastedInviteToken", () => {
   const token = "00000000-0000-4000-8000-000000000001";
   it.each([
     mintJoinUrl(PRODUCTION_APP_ORIGIN, token),
-    `frapp://join?token=${token}`,
+    mintJoinUrl("https://app.staging.frapp.live", token),
+    mintJoinUrl("http://localhost:3000", token),
     `app.frapp.live/join?token=${token}`,
     `Join us: <https://app.frapp.live/join?utm=text&token=${token}>.\nSee you Tuesday`,
   ])("finds the invite in %j", (words) => {
@@ -299,7 +300,10 @@ describe("pastedInviteToken", () => {
     // On its own it could be anything's.
     token,
     "https://app.frapp.live/join?token=correct-horse-battery",
-    `https://example.com/auth/callback?code=${token}`,
+    `https://example.com/join?code=${token}`,
+    `https://notfrapp.live/join?token=${token}`,
+    `https://app.frapp.live.example.com/join?token=${token}`,
+    `https://app.frapp.live/auth/callback?code=${token}`,
     `https://app.frapp.live/join?token=${token}0`,
   ])("takes nothing from %j", (words) => {
     expect(pastedInviteToken(words)).toBeNull();

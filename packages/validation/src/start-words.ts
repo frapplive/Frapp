@@ -97,6 +97,8 @@ export const START_WORDS = {
   badLink: "That isn't a Frapp invite link.",
   /** An iPhone draws its own button for this, in its own word. */
   paste: "Paste",
+  /** The phone wouldn't say what was copied. */
+  pasteFailed: "Couldn't paste. Try again.",
 
   /* A chapter that isn't in the list, one thing at a time. */
   organization: "Organization",

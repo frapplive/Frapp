@@ -27,6 +27,7 @@ const state = vi.hoisted(() => ({
   signOut: vi.fn(async () => undefined),
   deleteAccount: vi.fn(async () => undefined),
   toast: vi.fn(),
+  clear: vi.fn(),
 }));
 
 vi.mock("@repo/hooks/use-chapters", async (importOriginal) => ({
@@ -87,6 +88,7 @@ vi.mock("@/lib/test-lab", () => ({ isFirebaseTestLab: () => state.testLab }));
 vi.mock("@repo/ui/phone/toast", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   ...(await import("@repo/hooks/test-toasts")).fakeToasts(state.toast),
+  clearFailure: state.clear,
 }));
 
 import {
@@ -503,17 +505,38 @@ describe("finding your chapter on the phone", () => {
     });
 
     it.each([
-      ["something else", async () => "hunter2-hunter2"],
-      ["nothing it can read", () => Promise.reject(new Error("no clipboard"))],
-    ])("says %s isn't one, and leaves the other way there", async (_, held) => {
+      [START_WORDS.badLink, async (): Promise<string> => "hunter2-hunter2"],
+      [
+        START_WORDS.pasteFailed,
+        async (): Promise<string> => {
+          throw new Error("no clipboard");
+        },
+      ],
+    ])("says %j until the next try, and moves nothing", async (line, held) => {
       clipboard.mockImplementation(held);
       await draw();
       await press(START_WORDS.paste);
       expect(router.push).not.toHaveBeenCalled();
-      expect(state.toast).toHaveBeenCalledWith(
-        expect.objectContaining({ line: START_WORDS.badLink }),
-      );
+      const said = state.toast.mock.lastCall![0] as { track: string };
+      expect(said).toMatchObject({ line });
       expect(find(START_WORDS.haveLink)).not.toHaveLength(0);
+      state.clear.mockClear();
+      clipboard.mockResolvedValue(mintJoinUrl(PRODUCTION_APP_ORIGIN, INVITED));
+      await press(START_WORDS.paste);
+      expect(state.clear).toHaveBeenCalledWith(said.track);
+      expect(router.push).toHaveBeenCalledWith(joinFlowPath(INVITED));
+    });
+
+    it("has Paste beside the field too, which says itself what was wrong", async () => {
+      clipboard.mockResolvedValue("hunter2-hunter2");
+      await draw();
+      await press(START_WORDS.haveLink);
+      await press(START_WORDS.paste);
+      expect(words()).toContain(START_WORDS.badLink);
+      expect(state.toast).not.toHaveBeenCalled();
+      clipboard.mockResolvedValue(mintJoinUrl(PRODUCTION_APP_ORIGIN, INVITED));
+      await press(START_WORDS.paste);
+      expect(router.push).toHaveBeenCalledWith(joinFlowPath(INVITED));
     });
 
     it("refuses anything else under the field", async () => {
