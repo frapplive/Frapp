@@ -16,7 +16,7 @@ import { useReportMessage } from "@repo/hooks";
 import { REPORT_DETAILS_MAX_LENGTH, toastLine } from "@repo/validation";
 import { space } from "@repo/theme/phone";
 import { Field, TextArea } from "@repo/ui/phone/field";
-import { PickerList } from "../ui/picker";
+import { PickerList } from "@repo/ui/phone/picker";
 import { Sheet } from "@repo/ui/phone/sheet";
 import { errorToast, toast } from "@repo/ui/phone/toast";
 

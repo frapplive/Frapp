@@ -1,6 +1,5 @@
 "use client";
 
-import { Command } from "cmdk";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import {
@@ -55,11 +54,11 @@ import { MoreMenu, type MenuEntry } from "@repo/ui/web/menu";
 import { Pane, PaneBody } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
 import {
-  OPTION_EMPTY_CLASS,
-  OPTION_LIST_CLASS,
-  OPTION_ROW_CLASS,
-  OptionSearch,
-} from "../ui/picker";
+  Option,
+  OptionGroup,
+  OptionList,
+  OptionNote,
+} from "@repo/ui/web/option-list";
 import { Popover } from "@repo/ui/web/popover";
 import { Group } from "@repo/ui/web/group";
 import { Row } from "@repo/ui/web/row";
@@ -620,66 +619,46 @@ function InviteChapterPicker({
       trigger={trigger}
     >
       {status ? (
-        <p role="status" className={OPTION_EMPTY_CLASS}>
-          {status}
-        </p>
+        <OptionNote line={status} />
       ) : (
-        <Command
+        <OptionList
           label={COPY.invite}
-          shouldFilter={false}
-          className="fr:outline-none"
+          search={{
+            value: query,
+            onChange: setQuery,
+            placeholder: COPY.findChapter,
+          }}
         >
-          <OptionSearch
-            value={query}
-            onValueChange={setQuery}
-            placeholder={COPY.findChapter}
-          />
-          <Command.List className={OPTION_LIST_CLASS}>
-            <Command.Empty className={OPTION_EMPTY_CLASS}>
-              {nothingMatchesLine(query)}
-            </Command.Empty>
-            {missing ? (
-              <p role="status" className={OPTION_EMPTY_CLASS}>
-                {missing}
-              </p>
-            ) : null}
-            {groups.map((group) => (
-              <Command.Group
-                key={group.heading}
-                heading={group.heading}
-                className="fr:[&_[cmdk-group-heading]]:px-2.5 fr:[&_[cmdk-group-heading]]:pt-2 fr:[&_[cmdk-group-heading]]:pb-1 fr:[&_[cmdk-group-heading]]:text-meta fr:[&_[cmdk-group-heading]]:text-text-muted"
-              >
-                {group.items.map((item) => (
-                  <Command.Item
-                    key={item.value}
-                    value={item.value}
-                    onSelect={() => {
-                      onOpenChange(false);
-                      setQuery("");
-                      onPick(item);
-                    }}
-                    className={OPTION_ROW_CLASS}
-                  >
+          {missing ? <OptionNote line={missing} /> : null}
+          {groups.length === 0 ? (
+            <OptionNote line={nothingMatchesLine(query)} />
+          ) : null}
+          {groups.map((group) => (
+            <OptionGroup key={group.heading} heading={group.heading}>
+              {group.items.map((item) => (
+                <Option
+                  key={item.value}
+                  value={item.value}
+                  onPick={() => {
+                    onOpenChange(false);
+                    setQuery("");
+                    onPick(item);
+                  }}
+                  lead={
                     <ChapterMark
                       name={item.chapter.name}
                       size="wide"
                       tone="neutral"
                       text={item.chapter.mark_text}
                     />
-                    <span className="fr:min-w-0 fr:flex-1">
-                      <span className="fr:block fr:truncate">
-                        {item.chapter.name}
-                      </span>
-                      <span className="fr:block fr:truncate fr:text-small fr:font-regular fr:text-text-faint">
-                        {chapterListingLine(item.chapter)}
-                      </span>
-                    </span>
-                  </Command.Item>
-                ))}
-              </Command.Group>
-            ))}
-          </Command.List>
-        </Command>
+                  }
+                  label={item.chapter.name}
+                  detail={chapterListingLine(item.chapter)}
+                />
+              ))}
+            </OptionGroup>
+          ))}
+        </OptionList>
       )}
     </Popover>
   );

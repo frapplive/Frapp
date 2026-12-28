@@ -19,7 +19,7 @@ import {
 import { useConnection } from "@/lib/connection/use-connection";
 import { space } from "@repo/theme/phone";
 import { Field, TextArea, TextField } from "@repo/ui/phone/field";
-import { Picker } from "../ui/picker";
+import { Picker } from "@repo/ui/phone/picker";
 import { Group } from "@repo/ui/phone/group";
 import { Row } from "@repo/ui/phone/row";
 import { Sheet } from "@repo/ui/phone/sheet";

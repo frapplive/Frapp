@@ -25,7 +25,7 @@ import { Button } from "@repo/ui/phone/button";
 import { Face } from "@repo/ui/phone/face";
 import { useFailureToast } from "@repo/ui/phone/failure-toast";
 import { Field, TextField } from "@repo/ui/phone/field";
-import { Picker } from "../ui/picker";
+import { Picker } from "@repo/ui/phone/picker";
 import { RecordBars } from "../ui/record-bars";
 import { Group } from "@repo/ui/phone/group";
 import { Row } from "@repo/ui/phone/row";

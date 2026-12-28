@@ -1,8 +1,8 @@
+import { size } from "@repo/theme/phone";
 import { type ReactNode, type RefObject, useState } from "react";
 import { StyleSheet, type View } from "react-native";
-import { size } from "@repo/theme/phone";
-import { Popover, type Box, openBeside } from "@repo/ui/phone/popover";
-import { Sheet } from "@repo/ui/phone/sheet";
+import { type Box, openBeside, Popover } from "../popover/popover.phone";
+import { Sheet } from "../sheet/sheet.phone";
 
 /**
  * How a picker's choices open, whatever is pressed for them (a pill, a row):

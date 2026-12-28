@@ -30,7 +30,7 @@ import { growField } from "@repo/ui/web/grow-field";
 import { IconButton } from "@repo/ui/web/icon-button";
 import { MoreMenu } from "@repo/ui/web/menu";
 import { PaperField } from "@repo/ui/web/paper-field";
-import { PickerPill } from "../ui/picker";
+import { PickerPill } from "@repo/ui/web/picker-pill";
 import { Popover } from "@repo/ui/web/popover";
 import { Group } from "@repo/ui/web/group";
 import { Row } from "@repo/ui/web/row";

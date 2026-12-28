@@ -53,7 +53,7 @@ import type { MenuEntry } from "@repo/ui/web/menu";
 import { useElementWidth } from "../ui/element-width";
 import { FilterButton, PANE_TIGHT_WIDTH, PaneHeader } from "../ui/pane-header";
 import { Pane, PaneBody } from "../ui/pane";
-import { Picker } from "../ui/picker";
+import { Picker } from "@repo/ui/web/picker";
 import { SectionHeader } from "@repo/ui/web/section-header";
 import { LinkButton } from "@repo/ui/web/link-button";
 import { ViewSwitch } from "../ui/segments";

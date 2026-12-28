@@ -9,7 +9,7 @@ import { Dialog } from "@repo/ui/web/dialog";
 import { SearchField } from "@repo/ui/web/field";
 import { ContextMenu, MoreMenu, type MenuEntry } from "@repo/ui/web/menu";
 import { FilterButton, NewButton, PaneHeader } from "./pane-header";
-import { Picker } from "./picker";
+import { Picker } from "@repo/ui/web/picker";
 import { Popover } from "@repo/ui/web/popover";
 import { Group } from "@repo/ui/web/group";
 import { Row } from "@repo/ui/web/row";

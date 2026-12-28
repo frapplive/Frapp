@@ -33,7 +33,7 @@ import { Field, TextField } from "@repo/ui/web/field";
 import { LockedValue } from "@repo/ui/web/locked";
 import { NumberField } from "@repo/ui/web/number-field";
 import { IconButton } from "@repo/ui/web/icon-button";
-import { Picker } from "../ui/picker";
+import { Picker } from "@repo/ui/web/picker";
 import { Group } from "@repo/ui/web/group";
 import { Row, RowValue } from "@repo/ui/web/row";
 import { SectionHeader } from "@repo/ui/web/section-header";

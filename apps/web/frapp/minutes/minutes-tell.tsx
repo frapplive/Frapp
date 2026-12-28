@@ -18,7 +18,7 @@ import {
 import { ForwardPicker } from "../chat/forward-picker";
 import { MoreMenu } from "@repo/ui/web/menu";
 import { PaperField } from "@repo/ui/web/paper-field";
-import { PickerPill } from "../ui/picker";
+import { PickerPill } from "@repo/ui/web/picker-pill";
 import { Symbol } from "@repo/ui/web/symbol";
 
 /**

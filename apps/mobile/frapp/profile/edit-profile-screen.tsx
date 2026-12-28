@@ -27,7 +27,7 @@ import { LockMark } from "@repo/ui/phone/word-mark";
 import { Menu, useMenu } from "@repo/ui/phone/menu";
 import { NumberField } from "@repo/ui/phone/number-field";
 import { PaperField } from "@repo/ui/phone/paper-field";
-import { Picker } from "../ui/picker";
+import { Picker } from "@repo/ui/phone/picker";
 import { pressTag } from "@repo/ui/phone/press-name";
 import { useAccent } from "@repo/ui/phone/around";
 import { Group } from "@repo/ui/phone/group";

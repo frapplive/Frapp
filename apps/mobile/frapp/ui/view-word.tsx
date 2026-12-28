@@ -15,7 +15,7 @@ import {
 import { color, opacity, radius, size, space, text } from "@repo/theme/phone";
 import { Popover, type Box, openBeside } from "@repo/ui/phone/popover";
 import { FilterSheet, type PageFilter } from "./filter-sheet";
-import { PickerList, type PickerOption } from "./picker";
+import { PickerList, type PickerOption } from "@repo/ui/phone/picker";
 import { emojiText } from "@repo/ui/phone/emoji";
 import { pressTag } from "@repo/ui/phone/press-name";
 import { useAccent } from "@repo/ui/phone/around";

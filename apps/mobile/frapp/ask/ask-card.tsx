@@ -52,7 +52,7 @@ import { Face } from "@repo/ui/phone/face";
 import { useFailureToast } from "@repo/ui/phone/failure-toast";
 import { Field, TextField } from "@repo/ui/phone/field";
 import { MoreMenu } from "@repo/ui/phone/menu";
-import { Picker } from "../ui/picker";
+import { Picker } from "@repo/ui/phone/picker";
 import { useAccent } from "@repo/ui/phone/around";
 import { Choice } from "../ui/segments";
 import { Symbol, type SymbolName } from "@repo/ui/phone/symbol";

@@ -4,7 +4,7 @@ import { StyleSheet, View } from "react-native";
 import { useConnection } from "@/lib/connection/use-connection";
 import { size, space } from "@repo/theme/phone";
 import { ViewOnly } from "@repo/ui/phone/locked";
-import { MultiPicker } from "../ui/picker";
+import { MultiPicker } from "@repo/ui/phone/picker";
 import { Group } from "@repo/ui/phone/group";
 import { Row } from "@repo/ui/phone/row";
 import { SectionHeader } from "@repo/ui/phone/section-header";

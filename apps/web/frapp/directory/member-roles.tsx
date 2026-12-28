@@ -11,7 +11,7 @@ import { Checkbox } from "@repo/ui/web/checkbox";
 import { Dialog } from "@repo/ui/web/dialog";
 import { SearchField } from "@repo/ui/web/field";
 import { AboutMark } from "@repo/ui/web/word-mark";
-import { PICKER_SEARCH_PAST } from "../ui/picker";
+import { PICKER_SEARCH_PAST } from "@repo/ui/web/picker";
 import { tellAs } from "@repo/ui/web/toast";
 
 /** Web's toasts: the title, then why. */

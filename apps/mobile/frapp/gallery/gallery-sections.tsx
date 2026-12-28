@@ -123,7 +123,7 @@ import {
   MenuTile,
   MenuTiles,
 } from "@repo/ui/phone/menu-row";
-import { MultiPicker, Picker } from "../ui/picker";
+import { MultiPicker, Picker } from "@repo/ui/phone/picker";
 import {
   Plate,
   PlatePicks,

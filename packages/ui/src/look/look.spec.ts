@@ -81,6 +81,7 @@ const KEYS: {
     color.lineStrong,
   ],
   borderWidth: ["hair", "border-width: 1px", StyleSheet.hairlineWidth],
+  borderStyle: ["dashed", "border-style: dashed", "dashed"],
   borderTopWidth: ["hair", "border-top-width: 1px", StyleSheet.hairlineWidth],
   borderLeftWidth: ["hair", "border-left-width: 1px", StyleSheet.hairlineWidth],
   borderRightWidth: [
@@ -235,7 +236,8 @@ describe("a part in the chapter's color", () => {
 
   it("follows the chapter on web, and is the house gold's until a chapter's is given on the phone", () => {
     expect(cssOf(lit)).toContain(
-      "background-color: var(--fr-color-accent-on-primary)",
+      // Not the root's own variable, which is the house gold in every chapter.
+      `background-color: var(--accent-on-primary, ${accent.onPrimary})`,
     );
     expect(phoneLook(lit)("box").style).toEqual([
       { backgroundColor: accent.onPrimary },

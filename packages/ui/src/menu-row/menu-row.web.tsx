@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { EmojiText } from "../emoji/emoji.web";
 import { FOCUS_CLASS } from "../focus/focus.web";
 import { webLook } from "../look/web";
 import { Symbol } from "../symbol/symbol.web";
@@ -10,9 +11,11 @@ import {
   type MenuRowLead,
   type MenuRowSaid,
   type MenuRowSteps,
+  type OptionSaid,
+  type RowSaid,
 } from "./menu-row.model";
 
-export type { MenuRowLead };
+export type { MenuRowLead, OptionSaid };
 
 const uiClass = webLook<MenuRowLook>("menu-row");
 
@@ -43,37 +46,57 @@ export const menuRowClass = (
   return uiClass("row", picks, `${ROW_CLASS} ${marked} ${cursor} ${place}`);
 };
 
+type Drawn = {
+  /** After its name, for a screen reader: that it is the one chosen. */
+  spoken?: string;
+  /** Its name's own color: a person's, in their role's. */
+  tint?: string;
+};
+
 /** What is in a menu's row: its symbol, its words, and what is at its end. */
-export function MenuRowBody({
-  spoken,
-  tint,
-  ...said
-}: MenuRowSaid &
-  MenuRowSteps & {
-    /** After its name, for a screen reader: that it is the one chosen. */
-    spoken?: string;
-    /** Its name's own color: a person's, in their role's. */
-    tint?: string;
-  }) {
-  const { label, detail, hint, unread } = said;
+export const MenuRowBody = (said: MenuRowSaid & MenuRowSteps & Drawn) => (
+  <Body {...said} />
+);
+
+/** What is in a picker's row: the same, with a count, and any lead or none. */
+export const OptionBody = (said: OptionSaid & Drawn) => <Body {...said} />;
+
+function Body({ spoken, tint, ...said }: RowSaid & Drawn) {
+  const { icon, mark, label, detail, hint, unread, count } = said;
   const picks = menuRowPicks(said);
   return (
     <>
-      <span aria-hidden="true" className={uiClass("symbol", picks.symbol)}>
-        {said.mark ?? <Symbol name={said.icon} size="regular" />}
-      </span>
+      {said.lead}
+      {mark || icon ? (
+        <span aria-hidden="true" className={uiClass("symbol", picks.symbol)}>
+          {mark ?? (icon && <Symbol name={icon} size="regular" />)}
+        </span>
+      ) : null}
       <span className={uiClass("words")}>
         <span
           className={uiClass("label", picks.label, "fr:truncate")}
           style={tint && !said.disabled ? { color: tint } : undefined}
         >
-          {label}
+          <EmojiText text={label} />
         </span>
         {detail ? (
-          <span className={uiClass("detail", {}, "fr:truncate")}>{detail}</span>
+          <span className={uiClass("detail", {}, "fr:truncate")}>
+            <EmojiText text={detail} />
+          </span>
         ) : null}
       </span>
       {spoken ? <span className="fr:sr-only">{spoken}</span> : null}
+      {count === undefined ? null : (
+        <span
+          className={uiClass(
+            "count",
+            { ask: said.countTone },
+            "fr:tabular-nums",
+          )}
+        >
+          {count}
+        </span>
+      )}
       {hint ? <span className={uiClass("hint")}>{hint}</span> : null}
       {unread ? <UnreadDot /> : null}
       {menuRowEnds(said).map((name) =>
@@ -85,6 +108,9 @@ export function MenuRowBody({
           </span>
         ),
       )}
+      {said.keepsRoom && !said.checked ? (
+        <span className={uiClass("room")} />
+      ) : null}
     </>
   );
 }

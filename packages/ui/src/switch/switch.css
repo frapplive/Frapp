@@ -17,7 +17,7 @@
     background-color: var(--fr-color-fill-active);
   }
   .ui-switch-track:where(.ui-switch-track--ink-on) {
-    background-color: var(--fr-color-accent-primary);
+    background-color: var(--accent-primary, #ddb844);
   }
   .ui-switch-track:where(.ui-switch-track--ink-on-night) {
     background-color: var(--fr-color-paper-ink-light);
@@ -47,7 +47,7 @@
     background-color: var(--fr-color-text-muted);
   }
   .ui-switch-knob:where(.ui-switch-knob--ink-on) {
-    background-color: var(--fr-color-accent-on-primary);
+    background-color: var(--accent-on-primary, #292109);
   }
   .ui-switch-knob:where(.ui-switch-knob--ink-on-night) {
     background-color: var(--fr-color-paper-ink);

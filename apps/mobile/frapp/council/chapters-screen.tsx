@@ -48,7 +48,7 @@ import { Dialog } from "@repo/ui/phone/dialog";
 import { EmptyPlace } from "@repo/ui/phone/empty-place";
 import { MoreMenu, type MenuEntry } from "@repo/ui/phone/menu";
 import type { SymbolName } from "@repo/ui/phone/symbol";
-import { PickerList } from "../ui/picker";
+import { PickerList } from "@repo/ui/phone/picker";
 import { Group } from "@repo/ui/phone/group";
 import { Row } from "@repo/ui/phone/row";
 import { useOpenedAgain } from "../ui/opened-again";

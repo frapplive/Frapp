@@ -212,7 +212,8 @@ describe("the phone's Points and hours tools", () => {
         (node) =>
           typeof node.type !== "string" &&
           node.props.label === label &&
-          Array.isArray(node.props.options),
+          Array.isArray(node.props.options) &&
+          typeof node.props.onChange === "function",
       )
       .at(-1)!;
 

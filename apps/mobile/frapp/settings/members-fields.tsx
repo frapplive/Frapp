@@ -37,7 +37,7 @@ import { Field, TextField } from "@repo/ui/phone/field";
 import { LockedValue } from "@repo/ui/phone/locked";
 import { NumberField } from "@repo/ui/phone/number-field";
 import { Header } from "../ui/header";
-import { Picker } from "../ui/picker";
+import { Picker } from "@repo/ui/phone/picker";
 import { Group, GroupNote } from "@repo/ui/phone/group";
 import { Row } from "@repo/ui/phone/row";
 import { Screen } from "../ui/screen";

@@ -30,7 +30,7 @@ import { can, mintJoinUrl } from "@repo/validation";
 import { useNetwork } from "@/lib/providers/network-provider";
 import { INVITED_PATH } from "../shell/pages";
 import { CopyButton } from "../ui/copy-button";
-import { Picker } from "../ui/picker";
+import { Picker } from "@repo/ui/web/picker";
 import { Plate, PlateRow, PlateTile } from "../ui/plate";
 import { Group } from "@repo/ui/web/group";
 import { Row } from "@repo/ui/web/row";

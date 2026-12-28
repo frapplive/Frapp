@@ -8,7 +8,7 @@ import { errorCopy } from "@repo/hooks/error-copy";
 import { useGiveRoleMode as useSharedGiveRoleMode } from "@repo/hooks/give-role-mode";
 import type { BarAsks } from "@repo/ui/phone/bar-asks";
 import { Checkbox } from "@repo/ui/phone/checkbox";
-import { PickerList } from "../ui/picker";
+import { PickerList } from "@repo/ui/phone/picker";
 import { Sheet } from "@repo/ui/phone/sheet";
 import { toastLine } from "@repo/validation";
 import { tellAs } from "@repo/ui/phone/toast";

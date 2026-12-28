@@ -36,7 +36,8 @@ import {
 } from "@repo/validation";
 import { useNetwork } from "@/lib/providers/network-provider";
 import { Button } from "@repo/ui/web/button";
-import { Picker, PickerPill } from "../ui/picker";
+import { Picker } from "@repo/ui/web/picker";
+import { PickerPill } from "@repo/ui/web/picker-pill";
 import { Popover } from "@repo/ui/web/popover";
 import { Group } from "@repo/ui/web/group";
 import { Row, RowValue } from "@repo/ui/web/row";

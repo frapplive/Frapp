@@ -11,7 +11,7 @@ import {
 import { WHO_CAN_FOOTNOTE, WHO_CAN_ROLES_FOOTNOTE } from "@repo/validation";
 import { IconButton } from "@repo/ui/web/icon-button";
 import { ViewOnly } from "@repo/ui/web/locked";
-import { Picker } from "../ui/picker";
+import { Picker } from "@repo/ui/web/picker";
 import { Group } from "@repo/ui/web/group";
 import { Row } from "@repo/ui/web/row";
 import { SectionHeader } from "@repo/ui/web/section-header";

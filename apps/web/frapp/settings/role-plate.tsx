@@ -20,7 +20,7 @@ import { UNCOLORED } from "@repo/theme/paper";
 import { Face } from "@repo/ui/web/face";
 import { IconButton } from "@repo/ui/web/icon-button";
 import { LockedValue } from "@repo/ui/web/locked";
-import { Picker } from "../ui/picker";
+import { Picker } from "@repo/ui/web/picker";
 import { Plate, PLATE_PRESS_CLASS, PlateRow } from "../ui/plate";
 import { Popover } from "@repo/ui/web/popover";
 import { pressAttributes } from "@repo/ui/web/press-name";

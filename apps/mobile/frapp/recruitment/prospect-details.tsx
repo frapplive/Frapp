@@ -30,10 +30,11 @@ import { Face } from "@repo/ui/phone/face";
 import { FactRow } from "../ui/fact-row";
 import { useFailureToast } from "@repo/ui/phone/failure-toast";
 import { SearchField } from "@repo/ui/phone/field";
-import { Picker, type PickerOption } from "../ui/picker";
+import { Picker, type PickerOption } from "@repo/ui/phone/picker";
 import { Group } from "@repo/ui/phone/group";
 import { Row } from "@repo/ui/phone/row";
 import { SectionHeader } from "@repo/ui/phone/section-header";
+import { EmptyLine } from "@repo/ui/phone/empty-line";
 import { Sheet } from "@repo/ui/phone/sheet";
 import { ErrorCard } from "@repo/ui/phone/error-card";
 import { Skeleton, SkeletonLine } from "@repo/ui/phone/skeleton";
@@ -290,6 +291,7 @@ function TagSheet({
           placeholder={WORDS.findTag}
         />
       </View>
+      {search.note ? <EmptyLine line={search.note} /> : null}
       {search.shown.map((tag) => (
         <Row
           key={tag.id}

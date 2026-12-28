@@ -64,7 +64,7 @@ import { Face } from "@repo/ui/web/face";
 import { useFailureToast } from "@repo/ui/web/failure-toast";
 import { Field, TextField } from "@repo/ui/web/field";
 import { MoreMenu } from "@repo/ui/web/menu";
-import { Picker } from "../ui/picker";
+import { Picker } from "@repo/ui/web/picker";
 import { scrollWithin } from "../ui/scroll-within";
 import { Choice } from "../ui/segments";
 import { Symbol, type SymbolName } from "@repo/ui/web/symbol";

@@ -29,7 +29,7 @@ import { color, size, space, text } from "@repo/theme/phone";
 import { Button } from "@repo/ui/phone/button";
 import { Dialog } from "@repo/ui/phone/dialog";
 import { Field, TextField } from "@repo/ui/phone/field";
-import { PickerList } from "../ui/picker";
+import { PickerList } from "@repo/ui/phone/picker";
 import { Sheet } from "@repo/ui/phone/sheet";
 import { Switch } from "@repo/ui/phone/switch";
 import { clearFailure, errorToast, toast } from "@repo/ui/phone/toast";

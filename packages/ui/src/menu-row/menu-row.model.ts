@@ -1,4 +1,4 @@
-import type { ReactElement } from "react";
+import type { ReactElement, ReactNode } from "react";
 import type { SymbolName } from "../symbol/symbol.model";
 
 /** What leads a row. Required: a symbol on every row. */
@@ -15,7 +15,7 @@ export type MenuRowLead =
     };
 
 /** What is in a row of what floats, and what that makes of it. */
-export type MenuRowSaid = MenuRowLead & {
+type MenuRowWords = {
   /** What it does, or what it picks. Sentence case, no ellipsis. */
   label: string;
   /** A second, quieter line under the label. */
@@ -37,9 +37,27 @@ export type MenuRowSaid = MenuRowLead & {
   /** It opens somewhere else: an arrow at its end. */
   opens?: boolean;
 };
+export type MenuRowSaid = MenuRowLead & MenuRowWords;
 
 /** The way back out of a list that took a menu's place, or on into one. */
 export type MenuRowSteps = { steps?: "back" | "in" };
+
+/** What there can be in a row of either kind, for the one body that draws it. */
+export type RowSaid = MenuRowWords &
+  MenuRowSteps & {
+    icon?: SymbolName;
+    mark?: ReactElement;
+    /** As wide as it is: a dot, a face, a chapter's mark. */
+    lead?: ReactNode;
+    /** How many it holds: a role's members (#8315). */
+    count?: number;
+    /** A count that asks for something. */
+    countTone?: "warn";
+    /** The check's room is kept, so counts line up down the list. */
+    keepsRoom?: boolean;
+  };
+/** A row that is one choice of several, which a symbol needn't lead. */
+export type OptionSaid = Omit<RowSaid, "danger" | "unread" | "steps">;
 
 /** What a row wears, worked out once for both drawings. */
 export function menuRowPicks({

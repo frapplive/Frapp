@@ -19,8 +19,9 @@ import { Chip } from "@repo/ui/web/chip";
 import { cn } from "../ui/cn";
 import { DateField } from "../ui/date-field";
 import { NumberField } from "@repo/ui/web/number-field";
-import { OPTION_ROW_CLASS, Picker, PickerPill } from "../ui/picker";
-import { Symbol } from "@repo/ui/web/symbol";
+import { Picker } from "@repo/ui/web/picker";
+import { PickerPill } from "@repo/ui/web/picker-pill";
+import { menuRowClass, OptionBody } from "@repo/ui/web/menu-row";
 import { Popover } from "@repo/ui/web/popover";
 import { LinkButton } from "@repo/ui/web/link-button";
 import { Choice } from "../ui/segments";
@@ -78,7 +79,7 @@ export function RepeatPicker({
           label={label}
           shown={repeatPanelSummary(owner, draft, start, series)}
           disabled={disabled}
-          className={repeats ? "fr:text-accent-text" : undefined}
+          on={repeats}
         />
       }
     >
@@ -90,7 +91,7 @@ export function RepeatPicker({
               type="button"
               role="menuitemradio"
               aria-checked={line.on}
-              className={cn(OPTION_ROW_CLASS, "fr:hover:bg-fill-hover")}
+              className={menuRowClass({ hovers: true }, "fr:text-left")}
               onClick={() => {
                 if (line.draft !== draft) onChange(line.draft);
                 if (line.key === "CUSTOM") {
@@ -100,10 +101,7 @@ export function RepeatPicker({
                 setOpen(false);
               }}
             >
-              <span className="fr:min-w-0 fr:flex-1 fr:text-left">
-                {line.label}
-              </span>
-              {line.on ? <Symbol name="check" size="small" /> : null}
+              <OptionBody label={line.label} checked={line.on} />
             </button>
           ))}
         </div>

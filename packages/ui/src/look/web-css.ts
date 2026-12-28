@@ -1,5 +1,5 @@
-import { tokenName } from "@repo/theme/frapp-css";
-import type { TypeRoleName } from "@repo/theme/tokens";
+import { chapterColor, tokenName } from "@repo/theme/frapp-css";
+import type { accent, TypeRoleName } from "@repo/theme/tokens";
 import { partClass, pickClass } from "./class-name";
 import {
   isLive,
@@ -30,7 +30,10 @@ const length = (key: Length) => {
   if (role) return `var(--fr-text-${tokenName(role)}--line-height)`;
   return isShare(key) ? SHARES[key] : space(key);
 };
-const colour = (key: Colour) => token("color", key.replace(".", "-"));
+const colour = (key: Colour) =>
+  key.startsWith("accent.")
+    ? chapterColor(key.slice("accent.".length) as keyof typeof accent)
+    : token("color", key.replace(".", "-"));
 
 const line = (key: "hair" | "line" | "pen") => (key === "pen" ? "2px" : "1px");
 
@@ -83,6 +86,7 @@ const DECLARE: {
   borderColor: (value) => `border-color: ${colour(value)}`,
   // The app's own base rule gives every element a solid border of no width.
   borderWidth: (value) => `border-width: ${line(value)}`,
+  borderStyle: (value) => `border-style: ${value}`,
   borderTopWidth: () => "border-top-width: 1px",
   borderLeftWidth: () => "border-left-width: 1px",
   borderRightWidth: () => "border-right-width: 1px",

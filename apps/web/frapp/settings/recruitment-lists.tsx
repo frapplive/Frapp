@@ -32,7 +32,7 @@ import { EmptyPlace } from "@repo/ui/web/empty-place";
 import { Field, TextField } from "@repo/ui/web/field";
 import { IconButton } from "@repo/ui/web/icon-button";
 import { MoreMenu } from "@repo/ui/web/menu";
-import { Picker } from "../ui/picker";
+import { Picker } from "@repo/ui/web/picker";
 import { Group } from "@repo/ui/web/group";
 import { Row } from "@repo/ui/web/row";
 import { AddLine, Sortable } from "../ui/sortable";

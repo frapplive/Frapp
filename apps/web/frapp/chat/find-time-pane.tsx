@@ -26,7 +26,7 @@ import {
   useFocusFirst,
 } from "../ui/form-pane";
 import { IconButton } from "@repo/ui/web/icon-button";
-import { Picker } from "../ui/picker";
+import { Picker } from "@repo/ui/web/picker";
 import { LinkButton } from "@repo/ui/web/link-button";
 import { TimeField } from "../ui/time-field";
 import { toast } from "@repo/ui/web/toast";

@@ -24,6 +24,9 @@
     padding-right: var(--fr-spacing-3_5);
     border-radius: var(--fr-radius-group);
   }
+  .ui-menu-row-row:where(.ui-menu-row-row--tall-sheet) {
+    min-height: var(--fr-spacing-row);
+  }
   .ui-menu-row-row:where(.ui-menu-row-row--tone-danger) {
     color: var(--fr-color-bad);
   }
@@ -115,6 +118,38 @@
     line-height: var(--fr-text-meta--line-height);
     letter-spacing: var(--fr-text-meta--letter-spacing);
     font-weight: var(--fr-text-meta--font-weight);
+  }
+  .ui-menu-row-count {
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-menu-row-count {
+    font-size: var(--fr-text-label);
+    line-height: var(--fr-text-label--line-height);
+    letter-spacing: var(--fr-text-label--letter-spacing);
+    font-weight: var(--fr-text-label--font-weight);
+    font-weight: var(--fr-font-weight-medium);
+    color: var(--fr-color-text-muted);
+  }
+  .ui-menu-row-count:where(.ui-menu-row-count--by-touch) {
+    font-size: var(--fr-text-body-large);
+    line-height: var(--fr-text-body-large--line-height);
+    letter-spacing: var(--fr-text-body-large--letter-spacing);
+    font-weight: var(--fr-text-body-large--font-weight);
+    font-weight: var(--fr-font-weight-medium);
+  }
+  .ui-menu-row-count:where(.ui-menu-row-count--ask-warn) {
+    color: var(--fr-color-warn);
+  }
+  .ui-menu-row-room {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-menu-row-room {
+    width: var(--fr-spacing-icon-small);
   }
   .ui-menu-row-hint {
     margin: 0;

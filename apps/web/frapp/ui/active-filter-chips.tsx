@@ -9,7 +9,7 @@ import {
 import { FILTER_CHIP_WORDS } from "@repo/validation";
 import { Chip } from "@repo/ui/web/chip";
 import { Field } from "@repo/ui/web/field";
-import { Picker } from "./picker";
+import { Picker } from "@repo/ui/web/picker";
 import { LinkButton } from "@repo/ui/web/link-button";
 
 /**

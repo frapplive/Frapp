@@ -37,7 +37,7 @@ import type { BarMain } from "@repo/ui/phone/bar-main";
 import { Checkbox } from "@repo/ui/phone/checkbox";
 import { useFailureToast } from "@repo/ui/phone/failure-toast";
 import { Header } from "../ui/header";
-import { Picker } from "../ui/picker";
+import { Picker } from "@repo/ui/phone/picker";
 import { Group } from "@repo/ui/phone/group";
 import { RadioGroup, RadioRow } from "@repo/ui/phone/radio";
 import { Row } from "@repo/ui/phone/row";

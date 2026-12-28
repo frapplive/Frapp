@@ -34,7 +34,6 @@ import {
 } from "../tasks/task-form";
 import { Button } from "@repo/ui/web/button";
 import { Chip } from "@repo/ui/web/chip";
-import { cn } from "../ui/cn";
 import { DateField } from "../ui/date-field";
 import { TimeField } from "../ui/time-field";
 import { HoverWord } from "@repo/ui/web/hover-word";
@@ -369,10 +368,8 @@ function TaskPills({ card }: { card: Card }) {
         offerInvited={!!card.item.task.meeting_invited}
         offerSets
         onChange={card.pickWho}
-        className={cn(
-          card.whoGuessed && "fr:border-dashed",
-          card.flagged && "fr:border-warn-edge",
-        )}
+        dashed={card.whoGuessed}
+        warn={card.flagged}
       />
       <DateField
         size="small"
@@ -384,7 +381,7 @@ function TaskPills({ card }: { card: Card }) {
         placeholder={COPY.when}
         value={card.due}
         onChange={card.pickDue}
-        className={card.dueGuessed ? "fr:border-dashed" : undefined}
+        dashed={card.dueGuessed}
       />
     </>
   );
@@ -399,7 +396,7 @@ function EventPills({ card }: { card: Card }) {
         placeholder={KIND.day}
         value={card.eventDay}
         onChange={card.pickEventDay}
-        className={card.eventDayGuessed ? "fr:border-dashed" : undefined}
+        dashed={card.eventDayGuessed}
       />
       <TimeField
         size="small"

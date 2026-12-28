@@ -88,7 +88,7 @@
     background-color: var(--fr-color-on-house-field);
   }
   .ui-field-line:where(.ui-field-line--focus-typing:focus-within) {
-    border-color: var(--fr-color-accent-text);
+    border-color: var(--accent-text, #e7c86b);
   }
   .ui-field-line:where(.ui-field-line--wrong-page) {
     border-color: var(--fr-color-bad-edge);
@@ -132,7 +132,7 @@
     border-radius: var(--fr-radius-field-grows);
   }
   .ui-field-area:where(.ui-field-area--focus-typing:focus-within) {
-    border-color: var(--fr-color-accent-text);
+    border-color: var(--accent-text, #e7c86b);
   }
   .ui-field-area:where(.ui-field-area--wrong-page) {
     border-color: var(--fr-color-bad-edge);
@@ -177,7 +177,7 @@
     background-color: var(--fr-color-on-house-field);
   }
   .ui-field-search:where(.ui-field-search--focus-typing:focus-within) {
-    border-color: var(--fr-color-accent-text);
+    border-color: var(--accent-text, #e7c86b);
   }
   .ui-field-search:where(.ui-field-search--wrong-page) {
     border-color: var(--fr-color-bad-edge);

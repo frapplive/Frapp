@@ -37,7 +37,7 @@ import { color, size, space, text } from "@repo/theme/phone";
 import { AboutMark, StatusSymbol } from "@repo/ui/phone/word-mark";
 import { Button } from "@repo/ui/phone/button";
 import { emojiText } from "@repo/ui/phone/emoji";
-import { Picker } from "../ui/picker";
+import { Picker } from "@repo/ui/phone/picker";
 import { Group } from "@repo/ui/phone/group";
 import { Row, RowArrow } from "@repo/ui/phone/row";
 import { SectionHeader } from "@repo/ui/phone/section-header";

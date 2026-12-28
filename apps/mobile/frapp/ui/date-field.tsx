@@ -13,7 +13,8 @@ import {
 import { selectionHaptic } from "@repo/ui/phone/haptics";
 import { Popover, type Box, openBeside } from "@repo/ui/phone/popover";
 import { useFieldControl } from "@repo/ui/phone/field-control";
-import { PickerPill, type PickerSize } from "./picker";
+import { PickerPill } from "@repo/ui/phone/picker-pill";
+import { type PickerSize } from "@repo/ui/phone/picker";
 import { useAccent } from "@repo/ui/phone/around";
 
 const TIME = /^([01]\d|2[0-3]):([0-5]\d)$/;

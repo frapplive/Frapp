@@ -9,7 +9,7 @@ import {
 import { Button } from "@repo/ui/web/button";
 import { Checkbox, Radio } from "@repo/ui/web/checkbox";
 import { TextArea, TextField } from "@repo/ui/web/field";
-import { Picker } from "../../ui/picker";
+import { Picker } from "@repo/ui/web/picker";
 
 export type QuestionAnswer = string | string[] | undefined;
 

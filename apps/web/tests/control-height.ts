@@ -4,8 +4,10 @@ const OPENS_AT = {
   "ui-icon-button-frame": "control",
   "ui-field-line": "control-large",
   "ui-field-search": "control-large",
+  "ui-picker-pill-pill": "control-small",
 } as const;
 const SIZES = {
+  chip: "chip",
   small: "control-small",
   base: "control",
   large: "control-large",

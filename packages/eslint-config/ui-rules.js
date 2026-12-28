@@ -98,7 +98,7 @@ const webUiRules = {
     {
       selector: "JSXOpeningElement[name.name='select']",
       message:
-        "No native <select> (owner ruling 2026-11-06). Use Picker from frapp/ui/picker.tsx, or a Menu from @repo/ui/web/menu for actions.",
+        "No native <select> (owner ruling 2026-11-06). Use Picker from @repo/ui/web/picker, or a Menu from @repo/ui/web/menu for actions.",
     },
   ],
   // Kept drafts, never an "are you sure" (owner rulings 2026-11-13, #4857). A
@@ -170,7 +170,7 @@ export function webUiSyntaxExcept(except) {
 export const webUiSyntax = webUiSyntaxExcept([]);
 
 const PHONE_MENU_MESSAGE =
-  "One action menu on the phone (owner ruling 2026-11-20): the shared menu, from @repo/ui/phone/menu: MoreMenu for a ⋯, LongPress for a row's long-press, and Picker (frapp/ui/picker.tsx) to pick a value. Never the system action sheet or an Alert with a list of choices.";
+  "One action menu on the phone (owner ruling 2026-11-20): the shared menu, from @repo/ui/phone/menu: MoreMenu for a ⋯, LongPress for a row's long-press, and Picker (@repo/ui/phone/picker) to pick a value. Never the system action sheet or an Alert with a list of choices.";
 
 /** The phone's rulings, by name, as `webUiRules`. */
 const mobileUiRules = {

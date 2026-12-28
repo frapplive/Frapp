@@ -11,7 +11,7 @@ import { NumberField } from "@repo/ui/web/number-field";
 import { TypeRow } from "../ui/type-row";
 import { Group } from "@repo/ui/web/group";
 import { Row } from "@repo/ui/web/row";
-import { MultiPicker, Picker } from "../ui/picker";
+import { MultiPicker, Picker } from "@repo/ui/web/picker";
 import { TimeField } from "../ui/time-field";
 import type { GallerySection } from "./gallery-sections";
 import { Sample, Samples } from "./gallery-kit";

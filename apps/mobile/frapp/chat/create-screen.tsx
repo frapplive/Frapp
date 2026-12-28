@@ -58,7 +58,7 @@ import {
 } from "@repo/ui/phone/failure-toast";
 import { TextField } from "@repo/ui/phone/field";
 import { Header } from "../ui/header";
-import { Picker } from "../ui/picker";
+import { Picker } from "@repo/ui/phone/picker";
 import { Group } from "@repo/ui/phone/group";
 import { Row } from "@repo/ui/phone/row";
 import { Screen } from "../ui/screen";

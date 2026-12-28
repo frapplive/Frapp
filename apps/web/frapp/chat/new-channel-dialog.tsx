@@ -26,7 +26,7 @@ import {
   useDialogChanged,
 } from "@repo/ui/web/dialog";
 import { Field, TextArea, TextField } from "@repo/ui/web/field";
-import { Picker } from "../ui/picker";
+import { Picker } from "@repo/ui/web/picker";
 import { Group } from "@repo/ui/web/group";
 import { Row } from "@repo/ui/web/row";
 import { tellAs } from "@repo/ui/web/toast";

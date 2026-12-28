@@ -9,9 +9,13 @@ export const menuRowLook = look({
   variants: {
     // Under a finger: as tall as a touch, in words the size of the page's.
     by: ["touch"],
+    // As wide as a sheet, and as tall as the other rows in one.
+    tall: ["sheet"],
     tone: ["danger", "off"],
     // The name of the list that took the rows' place, leading back.
     head: ["back"],
+    // A count that asks for something.
+    ask: ["warn"],
     // Ticked in a list that stays open: filled until it is unticked.
     picked: ["row"],
     hover: ["row"],
@@ -42,6 +46,7 @@ export const menuRowLook = look({
             borderRadius: "group",
           },
         },
+        tall: { sheet: { minHeight: "row" } },
         tone: { danger: { color: "bad" }, off: { color: "textOff" } },
         picked: { row: FILL },
         hover: { row: FILL },
@@ -77,6 +82,16 @@ export const menuRowLook = look({
       base: { text: "small", color: "textMuted" },
       when: { by: { touch: { text: "meta" } } },
     },
+    // How many it holds.
+    count: {
+      base: { text: "label", textWeight: "medium", color: "textMuted" },
+      when: {
+        by: { touch: { text: "bodyLarge", textWeight: "medium" } },
+        ask: { warn: { color: "warn" } },
+      },
+    },
+    // Where its check would be, in a list whose counts line up.
+    room: { base: { width: "iconSmall" } },
     // At the row's end: the day it lasts until.
     hint: {
       base: { text: "small", color: "textMuted" },

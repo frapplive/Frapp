@@ -13,7 +13,7 @@ import type { TicketColour } from "@repo/theme/paper";
 import { Picture } from "@repo/ui/web/drawing";
 import { cn } from "../ui/cn";
 import { FOCUS_INSIDE_CLASS } from "@repo/ui/web/focus";
-import { PickerList } from "../ui/picker";
+import { PickerList } from "@repo/ui/web/picker";
 import { Popover } from "@repo/ui/web/popover";
 import { pressAttributes } from "@repo/ui/web/press-name";
 import { Switch } from "@repo/ui/web/switch";

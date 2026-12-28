@@ -96,7 +96,7 @@ flip, so never import, copy or cite them (the few root pieces still live are lis
 | A page's header and actions  | `pane-header.tsx` `PaneHeader`, `NewButton`, `FilterButton`      | `header.tsx` `Header`, `view-word.tsx` `ViewWord` for its views and filters; the main action and search: `screen.tsx` `Screen`'s `bar`; Back: `Screen` draws it |
 | A record or a create form    | `form-pane.tsx` `FormPane` (a side pane), `pane.tsx` `Pane`       | a pushed screen (`screen.tsx` `Screen`); a short form in `@repo/ui` `Sheet` |
 | Row and action menu          | `@repo/ui` `Menu`, `MoreMenu`, `ContextMenu`                      | `@repo/ui` `Menu`, `MoreMenu`, `LongPress`                       |
-| A pick from options          | `picker.tsx` `Picker`                                             | `picker.tsx` `Picker`, `PickerList`                              |
+| A pick from options          | `@repo/ui` `Picker`; a list of another kind, `OptionList`         | `@repo/ui` `Picker`, `PickerList`                                |
 | Date and time                | `date-field.tsx` `DateField`, `time-field.tsx` `TimeField`        | `date-field.tsx` `DateField`, `TimeField`                        |
 | Grouped list                 | `@repo/ui` `Group`, `Row`, `RadioGroup`, `SectionHeader`          | `@repo/ui` `Group`, `Row`, `RadioGroup`, `SectionHeader`         |
 | Loading, error, a plain line | `@repo/ui` `Skeleton`, `ErrorCard`, `EmptyLine`                   | `@repo/ui` `Skeleton`, `ErrorCard`, `EmptyLine`                  |

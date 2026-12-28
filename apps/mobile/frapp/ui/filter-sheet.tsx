@@ -6,7 +6,7 @@ import {
   type FilterRow,
 } from "@repo/hooks/filter-rows";
 import { CONTROL_WORDS } from "@repo/validation";
-import { PickerList } from "./picker";
+import { PickerList } from "@repo/ui/phone/picker";
 import { Group } from "@repo/ui/phone/group";
 import { Row } from "@repo/ui/phone/row";
 import { Sheet } from "@repo/ui/phone/sheet";

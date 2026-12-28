@@ -21,7 +21,7 @@ import { DateField } from "../ui/date-field";
 import { Dialog } from "@repo/ui/web/dialog";
 import { Field, TextArea } from "@repo/ui/web/field";
 import { Menu, type MenuEntry } from "@repo/ui/web/menu";
-import { Picker } from "../ui/picker";
+import { Picker } from "@repo/ui/web/picker";
 import { failed } from "./failed";
 import { KIND_SYMBOLS } from "./prospect-history";
 

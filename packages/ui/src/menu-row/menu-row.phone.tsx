@@ -9,6 +9,7 @@ import {
   Text,
   View,
 } from "react-native";
+import { emojiText } from "../emoji/emoji.phone";
 import { colorsOf, phoneLook } from "../look/phone";
 import { Symbol, type SymbolName } from "../symbol/symbol.phone";
 import { UnreadDot } from "../unread/unread.phone";
@@ -18,6 +19,8 @@ import {
   menuRowPicks,
   type MenuRowSaid,
   type MenuRowSteps,
+  type OptionSaid,
+  type RowSaid,
 } from "./menu-row.model";
 
 const look = phoneLook(menuRowLook);
@@ -38,33 +41,70 @@ export function menuRow(
   };
 }
 
+/**
+ * The same in a sheet, whose rows are as wide as it is: `inset` is how far in
+ * its words start.
+ */
+export const sheetRow = (
+  inset: number,
+): Pick<PressableProps, "testID" | "style"> => ({
+  testID: ui("row").testID,
+  style: ({ pressed }) => [
+    ui("row", { tall: "sheet", press: pressed ? "row" : undefined }).style,
+    styles.wide,
+    { paddingLeft: inset, paddingRight: inset },
+  ],
+});
+
 /** What is in a menu's row: its symbol, its words, and what is at its end. */
-export function MenuRowBody(said: MenuRowSaid & MenuRowSteps) {
-  const { label, detail, hint, unread } = said;
+export const MenuRowBody = (said: MenuRowSaid & MenuRowSteps) => (
+  <Body {...said} />
+);
+
+/**
+ * What is in a picker's row: the same, with a count, and any lead or none.
+ * Beside its pill it `reads` what a choice means whole.
+ */
+export const OptionBody = (said: OptionSaid & { reads?: boolean }) => (
+  <Body {...said} />
+);
+
+function Body({ reads = false, ...said }: RowSaid & { reads?: boolean }) {
+  const { icon, mark, label, detail, hint, unread, count } = said;
   const picks = menuRowPicks(said);
   const { color: ink } = colorsOf(ui("row", picks.row));
   const symbol = ui("symbol", picks.symbol);
   const words = ui("label", picks.label);
+  const many = ui("count", { ask: said.countTone });
   const end = ui("end");
   return (
     <>
-      <View {...symbol}>
-        {said.mark ?? <Symbol name={said.icon} tint={colorsOf(symbol).color} />}
-      </View>
+      {said.lead}
+      {mark || icon ? (
+        <View {...symbol}>
+          {mark ??
+            (icon && <Symbol name={icon} tint={colorsOf(symbol).color} />)}
+        </View>
+      ) : null}
       <View {...ui("words")}>
         <Text
           {...words}
           style={[words.style, { color: ink }]}
           numberOfLines={2}
         >
-          {label}
+          {emojiText(label, "bodyLarge")}
         </Text>
         {detail ? (
-          <Text {...ui("detail")} numberOfLines={1}>
+          <Text {...ui("detail")} numberOfLines={reads ? undefined : 1}>
             {detail}
           </Text>
         ) : null}
       </View>
+      {count === undefined ? null : (
+        <Text {...many} style={[many.style, styles.figure]}>
+          {count}
+        </Text>
+      )}
       {hint ? <Text {...ui("hint")}>{hint}</Text> : null}
       {unread ? <UnreadDot /> : null}
       {menuRowEnds(said).map((name) =>
@@ -76,6 +116,7 @@ export function MenuRowBody(said: MenuRowSaid & MenuRowSteps) {
           </View>
         ),
       )}
+      {said.keepsRoom && !said.checked ? <View {...ui("room")} /> : null}
     </>
   );
 }
@@ -87,12 +128,27 @@ export const MenuLine = () => (
   </View>
 );
 
-/** A heading over a run of rows. */
-export const MenuHeading = ({ children }: { children: string }) => (
-  <Text {...ui("heading")} numberOfLines={1}>
-    {children}
-  </Text>
-);
+/** A heading over a run of rows. In a sheet it starts where they do. */
+export const MenuHeading = ({
+  inset,
+  children,
+}: {
+  inset?: number;
+  children: string;
+}) => {
+  const { testID, style } = ui("heading");
+  const at = inset === undefined ? null : { paddingLeft: inset };
+  return (
+    <Text
+      testID={testID}
+      accessibilityRole="header"
+      style={[style, at]}
+      numberOfLines={1}
+    >
+      {children}
+    </Text>
+  );
+};
 
 /** Four words side by side stop growing where they would be cut. */
 const TILE_MAX_SCALE = 1.2;
@@ -191,4 +247,8 @@ export function MenuRowList({ children }: { children: readonly ReactNode[] }) {
   );
 }
 
-const styles = StyleSheet.create({ scroll: { flexGrow: 0, flexShrink: 1 } });
+const styles = StyleSheet.create({
+  scroll: { flexGrow: 0, flexShrink: 1 },
+  wide: { borderRadius: 0 },
+  figure: { fontVariant: ["tabular-nums"] },
+});

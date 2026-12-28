@@ -17,7 +17,7 @@ import {
   useEntryPad,
 } from "@repo/theme/phone";
 import { Popover, type Box, openBeside } from "@repo/ui/phone/popover";
-import { PickOne, type PickerOption } from "../ui/picker";
+import { PickOne, type PickerOption } from "@repo/ui/phone/picker";
 import { useAccent } from "@repo/ui/phone/around";
 import { Row } from "@repo/ui/phone/row";
 import { Switch } from "@repo/ui/phone/switch";

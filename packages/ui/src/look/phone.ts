@@ -143,6 +143,7 @@ const RESOLVE: {
   stroke: colour,
   borderColor: colour,
   borderWidth: line,
+  borderStyle: asIs,
   borderTopWidth: () => StyleSheet.hairlineWidth,
   borderLeftWidth: () => StyleSheet.hairlineWidth,
   borderRightWidth: () => StyleSheet.hairlineWidth,

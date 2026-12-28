@@ -61,7 +61,7 @@ import { Face } from "@repo/ui/web/face";
 import { FormPane, PropertyRow, useFocusFirst } from "../ui/form-pane";
 import { IconButton } from "@repo/ui/web/icon-button";
 import { PaperField } from "@repo/ui/web/paper-field";
-import { Picker } from "../ui/picker";
+import { Picker } from "@repo/ui/web/picker";
 import { Choice } from "../ui/segments";
 import { Switch } from "@repo/ui/web/switch";
 import { TimeField } from "../ui/time-field";

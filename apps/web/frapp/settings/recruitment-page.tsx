@@ -27,7 +27,7 @@ import { useNetwork } from "@/lib/providers/network-provider";
 import { ReadNotices } from "../shell/read-notices";
 import { AboutMark } from "@repo/ui/web/word-mark";
 import { LockedValue } from "@repo/ui/web/locked";
-import { MultiPicker, Picker } from "../ui/picker";
+import { MultiPicker, Picker } from "@repo/ui/web/picker";
 import { Group } from "@repo/ui/web/group";
 import { Row } from "@repo/ui/web/row";
 import { SectionHeader } from "@repo/ui/web/section-header";

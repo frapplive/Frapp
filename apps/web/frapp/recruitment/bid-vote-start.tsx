@@ -28,7 +28,7 @@ import { Button } from "@repo/ui/web/button";
 import { DayAndTime } from "../ui/day-and-time";
 import { Dialog, DialogCancel } from "@repo/ui/web/dialog";
 import { Face } from "@repo/ui/web/face";
-import { PickerPill } from "../ui/picker";
+import { PickerPill } from "@repo/ui/web/picker-pill";
 import { Popover } from "@repo/ui/web/popover";
 import { Group } from "@repo/ui/web/group";
 import { RadioGroup, RadioRow } from "@repo/ui/web/radio";

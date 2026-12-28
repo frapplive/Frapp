@@ -123,6 +123,8 @@ export type Style = {
    * there is of a thing. "pen": one drawn to write on.
    */
   borderWidth?: "hair" | "line" | "pen";
+  /** Nothing picked yet, or a guess. */
+  borderStyle?: "dashed";
   /** One side's line alone: a rule under a row, or between two tabs. */
   borderTopWidth?: "hair";
   borderLeftWidth?: "hair";

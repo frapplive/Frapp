@@ -32,7 +32,7 @@ import { useChapterStore } from "@/lib/stores/chapter-store";
 import { useRolePreviewStore } from "@/lib/stores/role-preview-store";
 import { CHAT_PATH } from "../shell/pages";
 import { IconButton } from "@repo/ui/web/icon-button";
-import { Picker, type PickerOption } from "../ui/picker";
+import { Picker, type PickerOption } from "@repo/ui/web/picker";
 import { LockedValue, ViewOnly } from "@repo/ui/web/locked";
 import { LockMark } from "@repo/ui/web/word-mark";
 import { Group } from "@repo/ui/web/group";

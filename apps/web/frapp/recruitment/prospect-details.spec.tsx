@@ -13,6 +13,7 @@ import {
   RUSH_STAGE_STAMP,
   rushStageFixture,
 } from "@repo/hooks/rush-fixtures";
+import { nothingMatchesLine } from "@repo/validation";
 import { ProspectDetails } from "./prospect-details";
 
 /**
@@ -270,7 +271,7 @@ describe("ProspectDetails", () => {
       screen.getByRole("button", { name: "Add a tag to Owen Bradley" }),
     );
     await user.click(
-      await screen.findByRole("button", { name: "Wants to live in" }),
+      await screen.findByRole("option", { name: "Wants to live in" }),
     );
     expect(state.changeTags).toHaveBeenLastCalledWith(
       { candidateId: "p1", add: "t2" },
@@ -280,11 +281,28 @@ describe("ProspectDetails", () => {
       screen.getByRole("button", { name: "Add a tag to Owen Bradley" }),
     );
     await user.type(
-      await screen.findByRole("textbox", { name: "Find or create a tag" }),
+      await screen.findByPlaceholderText("Find or create a tag"),
       "Legacy",
     );
-    await user.click(screen.getByRole("button", { name: "Create “Legacy”" }));
+    await user.click(screen.getByRole("option", { name: "Create “Legacy”" }));
     expect(state.createTag).toHaveBeenCalledWith("Legacy", expect.anything());
+  });
+
+  it.each([
+    ["athlete", nothingMatchesLine("athlete")],
+    ["soccer", "Already added"],
+  ])("says so when a search leaves no tag to add: %s", async (typed, says) => {
+    const user = userEvent.setup();
+    renderDetails({ permissions: MEMBER });
+    await user.click(
+      screen.getByRole("button", { name: "Add a tag to Owen Bradley" }),
+    );
+    await user.type(
+      await screen.findByPlaceholderText("Find or create a tag"),
+      typed,
+    );
+    expect(screen.queryAllByRole("option")).toEqual([]);
+    expect(screen.getByText(says)).toBeInTheDocument();
   });
 
   it("shows the sign-up form's answers for a prospect who signed up", () => {

@@ -61,7 +61,7 @@ So the phone has two heights, controls side by side share one, and every control
   A dialog's edge is its own padding.
 - **One inset inside a box.**
   `controlInset` is where the text, or the symbol before it, starts in a `TextField`, a `TextArea`, a `SearchField` and a `Row` (and the empty line, the error card and the skeleton that stand in for rows), at every size, on both apps.
-  A `Picker`'s pill is a button with a chevron (#8315), so its words start where a `Button`'s do: `space[5]` on the phone, and on web the button's own inset at `base`; web's `small` pill keeps `controlInset`.
+  A `Picker`'s pill is a button with a chevron (#8315), so at every size its words start where a `Button`'s of that size do.
   A chip, and web's chip-sized pill, keep the chip's own inset.
 - **One height per size.**
   On the phone a control is one of two heights (#8315).
@@ -600,8 +600,9 @@ A row is a lead, a title and one meta line; the picked one sits on the held grey
 
 ### Picker
 
-Picks one value.
-It shows the current value, opens a list with a check on it, and adds a search field once the list is long (`OptionSearch` on web, for every list that opens from a control).
+Picks one value ([`packages/ui/src/picker`](../../../packages/ui/src/picker); its pill, [`picker-pill`](../../../packages/ui/src/picker-pill)).
+Its rows are the menu's. A web list that is picked from without a pill, or that searches as it is typed in, is made of the same ones ([`option-list`](../../../packages/ui/src/option-list)).
+It shows the current value, opens a list with a check on it, and adds a search field once the list is long (`OptionList`'s `search` on web, for every list that opens from a control).
 No Save and no title: the pick is the commit.
 `MultiPicker` picks any of a list and stays open while they are ticked (a bid vote's roles, #7674).
 A filter names itself on its pill while its list reads the plain choices (`says`): "From" over "Anyone", "From Ravi Shah" over "Ravi Shah" (R15Messages).
