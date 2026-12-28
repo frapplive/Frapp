@@ -1,41 +1,34 @@
 import { type ReactNode, useRef, useState } from "react";
 import {
   Keyboard,
-  Pressable,
   ScrollView,
   StyleSheet,
   Text,
   type TextInput,
   View,
 } from "react-native";
-import {
-  formatScheduledFor,
-  SCHEDULE_COPY,
-  scheduledFailureCopy,
-  scheduledMessageExtras,
-  type ScheduledMessage,
-} from "@repo/hooks";
+import { SCHEDULE_COPY, type ScheduledMessage } from "@repo/hooks";
 import {
   useScheduledEdit,
   useScheduledLine,
 } from "@repo/hooks/use-scheduled-line";
-import { editMentionPicks } from "@repo/validation";
-import { color, size, space, text } from "@repo/theme/phone";
-import { BAR_EDGE } from "@repo/ui/phone/stands-on";
+import { color, space, text } from "@repo/theme/phone";
 import { Button } from "@repo/ui/phone/button";
 import { Dialog } from "@repo/ui/phone/dialog";
 import { useFailureToast } from "@repo/ui/phone/failure-toast";
 import { Field, TextArea } from "@repo/ui/phone/field";
 import { floatPanel } from "@repo/ui/phone/float";
-import type { MenuEntry } from "@repo/ui/phone/menu";
 import { Group } from "@repo/ui/phone/group";
-import { Row, RowArrow } from "@repo/ui/phone/row";
+import { Row } from "@repo/ui/phone/row";
+import {
+  ScheduledCount,
+  scheduledMenu,
+  scheduledRow,
+} from "@repo/ui/phone/scheduled-count";
 import { Sheet } from "@repo/ui/phone/sheet";
-import { Symbol } from "@repo/ui/phone/symbol";
 import { WhenFields, whenStyles } from "../ui/when-menu";
 import { dismissToast, errorToast, toast } from "@repo/ui/phone/toast";
 import { webAppOrigin } from "@/lib/onboarding/chapter-wizard/invite-link";
-import { useComposerMentions } from "@repo/hooks/composer-mentions";
 import { MentionList } from "./mention-list";
 import { useMentionList } from "./use-mention-list";
 import { useFieldChips } from "./field-chips";
@@ -50,8 +43,8 @@ type Step =
  * What the member has scheduled here (R15Messages, #4956), web's
  * `ScheduledLine`: hands the page's foot (`children`) a line over the words while there is any, "2 scheduled
  * messages · next tomorrow at 9:00 AM" with how many didn't send, which
- * opens the list in a sheet. Each row is its time and its words on one
- * line, or, for one that didn't send, why, in the bad colour; a press opens
+ * opens the list in a sheet. Each row is its time, why it
+ * didn't send where it didn't, in the bad colour, and its words; a press opens
  * its menu beside it: Edit, Send now (not for one that didn't send) and Delete. Only the
  * member sees them, and each posts as them at its time.
  *
@@ -75,61 +68,11 @@ export function Scheduled({
   const [step, setStep] = useState<Step>(null);
   const close = () => setStep(null);
 
-  const entriesFor = (row: ScheduledMessage): MenuEntry[] => [
-    {
-      label: SCHEDULE_COPY.edit,
-      icon: "edit",
-      onSelect: () => setStep({ kind: "edit", row }),
-    },
-    // A message that didn't send goes again through Edit, where an empty
-    // time sends it at once.
-    ...(row.status === "failed"
-      ? []
-      : [
-          {
-            label: SCHEDULE_COPY.sendNow,
-            icon: "send" as const,
-            disabled: sending,
-            onSelect: () => sendNow(row.id),
-          },
-        ]),
-    "separator",
-    {
-      label: SCHEDULE_COPY.delete,
-      icon: "delete",
-      danger: true,
-      onSelect: () => setStep({ kind: "delete", row }),
-    },
-  ];
-
   return (
     <>
       {children(
         line ? (
-          <Pressable
-            testID="scheduled-line"
-            accessibilityRole="button"
-            accessibilityLabel={
-              line.failed > 0
-                ? `${line.label}, ${SCHEDULE_COPY.notSent(line.failed)}`
-                : line.label
-            }
-            onPress={() => setStep({ kind: "list" })}
-            style={({ pressed }) => [styles.line, pressed && styles.pressed]}
-          >
-            {/* The symbol is what is red: small red words don't read on glass. */}
-            {line.failed > 0 ? (
-              <Symbol name="problem" size="small" tint={color.bad} />
-            ) : (
-              <Symbol name="remind" size="small" tint={color.textMuted} />
-            )}
-            <Text style={styles.lineWords} numberOfLines={1}>
-              {line.failed > 0
-                ? `${line.label} · ${SCHEDULE_COPY.notSent(line.failed)}`
-                : line.label}
-            </Text>
-            <RowArrow />
-          </Pressable>
+          <ScheduledCount {...line} onOpen={() => setStep({ kind: "list" })} />
         ) : null,
       )}
       <Sheet
@@ -143,11 +86,18 @@ export function Scheduled({
           {rows.length > 0 ? (
             <Group>
               {rows.map((row) => (
-                <ScheduledRow
+                <Row
                   key={row.id}
-                  row={row}
-                  now={now}
-                  menu={entriesFor(row)}
+                  {...scheduledRow(row, now)}
+                  track="Scheduled message"
+                  tapsMenu
+                  menu={scheduledMenu({
+                    status: row.status,
+                    sending,
+                    onEdit: () => setStep({ kind: "edit", row }),
+                    onSendNow: () => sendNow(row.id),
+                    onDelete: () => setStep({ kind: "delete", row }),
+                  })}
                 />
               ))}
             </Group>
@@ -191,33 +141,6 @@ export function Scheduled({
   );
 }
 
-/** One scheduled message in the list: when, and what or why it didn't send. */
-function ScheduledRow({
-  row,
-  now,
-  menu,
-}: {
-  row: ScheduledMessage;
-  now: Date;
-  menu: readonly MenuEntry[];
-}) {
-  const when = formatScheduledFor(new Date(row.send_at), now);
-  const words = row.content.trim() || scheduledMessageExtras(row) || "";
-  const failed = row.status === "failed";
-  const why = failed ? scheduledFailureCopy(row.failure_reason) : null;
-  return (
-    <Row
-      title={when}
-      meta={why ?? words}
-      metaTone={failed ? "bad" : "muted"}
-      label={[when, words, why].filter(Boolean).join(", ")}
-      track="scheduled: format scheduled for"
-      menu={menu}
-      tapsMenu
-    />
-  );
-}
-
 /**
  * A scheduled message's words and time, changed in a sheet (web's dialog).
  * The field has the composer's `@` list; what it saves is
@@ -231,14 +154,8 @@ function EditScheduled({
   onClose: () => void;
 }) {
   const edit = useScheduledEdit(row, [webAppOrigin()]);
-  const { opened } = edit;
+  const { opened, mentions } = edit;
   const field = useRef<TextInput>(null);
-  const mentions = useComposerMentions(row.channel_id);
-  const roster = {
-    members: mentions?.members ?? [],
-    roles: mentions?.roles ?? [],
-  };
-  const rostered = roster.members.length > 0 || roster.roles.length > 0;
   const list = useMentionList({
     field,
     text: edit.text,
@@ -246,12 +163,7 @@ function EditScheduled({
     mentions,
     // The people and roles it already picked stay picks: drawn as chips,
     // kept on save (#8371).
-    edit: {
-      of: row.id,
-      rostered,
-      links: opened.links,
-      ...editMentionPicks(opened.text, { people: row.mention_picks }, roster),
-    },
+    edit: edit.reached,
   });
   // Its picked @s drawn as the chips the message draws, as in the composer.
   const fieldWords = useFieldChips(
@@ -326,16 +238,6 @@ function EditScheduled({
 }
 
 const styles = StyleSheet.create({
-  // The whole width of the bar, its words level with what is written under it.
-  line: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: space[2.5],
-    minHeight: size.touch,
-    paddingHorizontal: BAR_EDGE + size.controlInset,
-  },
-  pressed: { backgroundColor: color.fillActive },
-  lineWords: { ...text("meta"), flex: 1, color: color.text },
   list: { gap: space[3], paddingBottom: space[2] },
   note: { ...text("meta"), color: color.textMuted },
 });

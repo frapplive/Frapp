@@ -210,6 +210,9 @@ import {
 import { ChatChoice, ChatChoices } from "@repo/ui/phone/chat-choice";
 import { ChatOffers } from "@repo/ui/phone/chat-offer";
 import { ForwardedCard } from "@repo/ui/phone/forwarded-card";
+import { PinnedMessage } from "@repo/ui/phone/pinned-message";
+import { ScheduledCount } from "@repo/ui/phone/scheduled-count";
+import { scheduledCountStates } from "@repo/ui/states/scheduled-count";
 import { TimeAnswers } from "@repo/ui/phone/time-answers";
 import { chatChoiceStates } from "@repo/ui/states/chat-choice";
 import { chatOfferStates } from "@repo/ui/states/chat-offer";
@@ -219,6 +222,7 @@ import {
   cardTypeStates,
 } from "@repo/ui/states/chat-card";
 import { forwardedCardStates } from "@repo/ui/states/forwarded-card";
+import { pinnedMessageStates } from "@repo/ui/states/pinned-message";
 import { timeAnswersStates } from "@repo/ui/states/time-answers";
 import { AtInset } from "@repo/ui/phone/edge";
 import { Button } from "@repo/ui/phone/button";
@@ -1757,6 +1761,33 @@ export function Forms({ say }: { say: Say }) {
                 <ForwardedCard {...props}>
                   <Text style={styles.forwarded}>Formal tickets are live.</Text>
                 </ForwardedCard>
+                <Note>{state}</Note>
+              </View>
+            ))}
+            {Object.entries(pinnedMessageStates).map(
+              ([state, { props, unpins }]) => (
+                <View key={state}>
+                  <PinnedMessage
+                    {...props}
+                    onGo={() => toast({ line: "Go to the message" })}
+                    onUnpin={
+                      unpins ? () => toast({ line: "Unpinned" }) : undefined
+                    }
+                  >
+                    <Text style={styles.forwarded}>
+                      Formal tickets are live.
+                    </Text>
+                  </PinnedMessage>
+                  <Note>{state}</Note>
+                </View>
+              ),
+            )}
+            {Object.entries(scheduledCountStates).map(([state, props]) => (
+              <View key={state}>
+                <ScheduledCount
+                  {...props}
+                  onOpen={() => say("Scheduled messages")}
+                />
                 <Note>{state}</Note>
               </View>
             ))}

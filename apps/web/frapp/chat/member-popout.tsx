@@ -97,7 +97,7 @@ export function MemberPopout({
       }}
       anchorElement={target.anchor}
       {...placeOf(target)}
-      width="memberCard"
+      width="wide"
       padded={false}
       label={nameFor(target.userId) || undefined}
       className={FLOAT_ROOM_CLASS}

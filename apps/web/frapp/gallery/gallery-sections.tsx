@@ -160,6 +160,9 @@ import {
 import { ChatChoice, ChatChoices } from "@repo/ui/web/chat-choice";
 import { ChatOffers } from "@repo/ui/web/chat-offer";
 import { ForwardedCard } from "@repo/ui/web/forwarded-card";
+import { PinnedMessage } from "@repo/ui/web/pinned-message";
+import { ScheduledCount } from "@repo/ui/web/scheduled-count";
+import { scheduledCountStates } from "@repo/ui/states/scheduled-count";
 import { TimeAnswers } from "@repo/ui/web/time-answers";
 import { chatChoiceStates } from "@repo/ui/states/chat-choice";
 import { chatOfferStates } from "@repo/ui/states/chat-offer";
@@ -169,6 +172,7 @@ import {
   cardTypeStates,
 } from "@repo/ui/states/chat-card";
 import { forwardedCardStates } from "@repo/ui/states/forwarded-card";
+import { pinnedMessageStates } from "@repo/ui/states/pinned-message";
 import { timeAnswersStates } from "@repo/ui/states/time-answers";
 import { ClassCard } from "@repo/ui/web/class-card";
 import { CodeCard } from "@repo/ui/web/code-card";
@@ -617,6 +621,26 @@ function MessageCards() {
               Formal tickets are live.
             </p>
           </ForwardedCard>
+        </Sample>
+      ))}
+      {Object.entries(pinnedMessageStates).map(([state, { props, unpins }]) => (
+        <Sample key={state} stack label={state}>
+          <PinnedMessage
+            {...props}
+            sentAt="2026-11-22T19:02:00Z"
+            sentOn="Sunday, November 22, 2026 at 2:02 PM"
+            onGo={() => toast({ line: "Go to the message" })}
+            onUnpin={unpins ? () => toast({ line: "Unpinned" }) : undefined}
+          >
+            <p className="fr:m-0 fr:text-body fr:text-text">
+              Formal tickets are live.
+            </p>
+          </PinnedMessage>
+        </Sample>
+      ))}
+      {Object.entries(scheduledCountStates).map(([state, props]) => (
+        <Sample key={state} stack label={state}>
+          <ScheduledCount {...props} onOpen={noop} />
         </Sample>
       ))}
     </div>

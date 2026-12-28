@@ -1,0 +1,55 @@
+/* GENERATED from scheduled-count.look.ts. Don't edit: npm run looks:write -w packages/ui */
+@layer components {
+  .ui-scheduled-count-row {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-scheduled-count-row {
+    flex-direction: row;
+    align-items: center;
+    gap: var(--fr-spacing-1_5);
+    color: var(--fr-color-text-muted);
+  }
+  .ui-scheduled-count-row:where(.ui-scheduled-count-row--by-touch) {
+    gap: var(--fr-spacing-2_5);
+    min-height: var(--fr-spacing-touch);
+  }
+  @media (hover: hover) {
+    .ui-scheduled-count-row:where(.ui-scheduled-count-row--hover-words:hover:not(:disabled, [aria-disabled="true"])) {
+      color: var(--fr-color-text);
+    }
+  }
+  .ui-scheduled-count-row:where(.ui-scheduled-count-row--press-down:active:not(:disabled, [aria-disabled="true"])) {
+    background-color: var(--fr-color-fill-active);
+  }
+  .ui-scheduled-count-mark {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-scheduled-count-mark {
+    color: var(--fr-color-text-muted);
+  }
+  .ui-scheduled-count-mark:where(.ui-scheduled-count-mark--mark-bad) {
+    color: var(--fr-color-bad);
+  }
+  .ui-scheduled-count-words {
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-scheduled-count-words {
+    font-size: var(--fr-text-meta);
+    line-height: var(--fr-text-meta--line-height);
+    letter-spacing: var(--fr-text-meta--letter-spacing);
+    font-weight: var(--fr-text-meta--font-weight);
+    flex-shrink: 1;
+  }
+  .ui-scheduled-count-words:where(.ui-scheduled-count-words--by-touch) {
+    flex: 1 1 0%;
+    color: var(--fr-color-text);
+  }
+}

@@ -75,6 +75,7 @@
 @import "./photo-viewer/photo-viewer.css";
 @import "./picker-pill/picker-pill.css";
 @import "./picture-mark/picture-mark.css";
+@import "./pinned-message/pinned-message.css";
 @import "./plate/plate.css";
 @import "./play-mark/play-mark.css";
 @import "./points/points.css";
@@ -89,6 +90,7 @@
 @import "./role-dot/role-dot.css";
 @import "./row/row.css";
 @import "./scan-code/scan-code.css";
+@import "./scheduled-count/scheduled-count.css";
 @import "./section-header/section-header.css";
 @import "./segments/segments.css";
 @import "./send-button/send-button.css";

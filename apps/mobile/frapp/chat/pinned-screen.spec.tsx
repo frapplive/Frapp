@@ -17,8 +17,7 @@ const state = vi.hoisted(() => ({
     string,
     unknown
   >,
-  setPinned: vi.fn(async () => undefined),
-  invalidate: vi.fn(),
+  setPinned: vi.fn<(args: object) => Promise<void>>(async () => undefined),
   toasts: [] as string[],
   actions: [] as { label: string; onAction: () => void }[],
   blocks: {
@@ -35,53 +34,68 @@ vi.mock("react-native", async () => {
 vi.mock("@/frapp/face-paint", () => ({
   FacePaint: ({ children }: { children: React.ReactNode }) => children,
 }));
-vi.mock("@tanstack/react-query", async () => ({
-  ...(await vi.importActual<typeof import("@tanstack/react-query")>(
+vi.mock("@tanstack/react-query", async () => {
+  const actual = await vi.importActual<typeof import("@tanstack/react-query")>(
     "@tanstack/react-query",
-  )),
-  useQueryClient: () => ({ invalidateQueries: state.invalidate }),
-}));
+  );
+  const client = new actual.QueryClient();
+  return { ...actual, useQueryClient: () => client };
+});
 vi.mock("@repo/hooks/use-members", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/use-members")>()),
   useChapterRoster: () => ({ data: undefined }),
+  useMemberDisplayNames: () => ({
+    nameFor: (id: string) => `Person ${id}`,
+    // One member goes by a nickname in chat (#8231).
+    chatNameFor: (id: string) => (id === "u9" ? "Jordo" : `Person ${id}`),
+    avatarFor: () => null,
+    avatarTintFor: () => null,
+    roleColorFor: () => null,
+  }),
 }));
 vi.mock("@repo/hooks/use-roles", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/use-roles")>()),
   useMentionRoles: () => ({ data: undefined }),
 }));
-vi.mock("@repo/hooks", async () => {
-  const names = await vi.importActual<
-    typeof import("@repo/hooks/display-names")
-  >("@repo/hooks/display-names");
-  return {
-    ...names,
-    useChapterAccent: () => null,
-    useCurrentChapter: () => ({ data: undefined }),
-    useChannels: () => ({
-      data: [state.channel],
-      isError: false,
-      isFetching: false,
-      refetch: vi.fn(),
-    }),
-    usePinnedMessages: () => ({
-      data: state.pins,
-      isError: state.isError,
-      isFetching: false,
-      error: state.isError ? { status: 503 } : null,
-      refetch: state.refetch,
-    }),
-    useMyPermissions: () => ({ data: { permissions: state.permissions } }),
-    useMemberDisplayNames: () => ({
-      nameFor: (id: string) => `Person ${id}`,
-      avatarFor: () => null,
-      avatarTintFor: () => null,
-    }),
-    useViewerUserId: () => "me",
-    useBlockedUserIds: () => state.blocks,
-    useMessageAttachments: () => ({ data: state.files, isPending: false }),
-    useAutoplayGifs: () => true,
-  };
-});
+vi.mock("@repo/hooks/use-chat", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-chat")>()),
+  usePinnedMessages: () => ({
+    data: state.pins,
+    isError: state.isError,
+    isFetching: false,
+    error: state.isError ? { status: 503 } : null,
+    refetch: state.refetch,
+  }),
+  useAuthorAvatars: () => ({ data: undefined }),
+  useChannels: () => ({ data: [state.channel] }),
+}));
+vi.mock("@repo/hooks/use-user", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-user")>()),
+  useViewerUserId: () => "me",
+}));
+vi.mock("@repo/hooks/use-chat-safety", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-chat-safety")>()),
+  useBlockedUserIds: () => state.blocks,
+}));
+vi.mock("@repo/hooks/use-chat-background", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-chat-background")>()),
+  useHolidayFlair: () => false,
+  useHanukkahCandles: () => 0,
+}));
+vi.mock("@/frapp/chat/system-avatar", () => ({ systemAvatar: () => 7 }));
+vi.mock("@repo/hooks", () => ({
+  useChapterAccent: () => null,
+  useCurrentChapter: () => ({ data: undefined }),
+  useChannels: () => ({
+    data: [state.channel],
+    isError: false,
+    isFetching: false,
+    refetch: vi.fn(),
+  }),
+  useMyPermissions: () => ({ data: { permissions: state.permissions } }),
+  useMessageAttachments: () => ({ data: state.files, isPending: false }),
+  useAutoplayGifs: () => true,
+}));
 vi.mock("@repo/ui/phone/toast", async () => ({
   ...(await vi.importActual<typeof import("@repo/ui/phone/toast")>(
     "@repo/ui/phone/toast",
@@ -105,15 +119,12 @@ vi.mock("@repo/hooks/mention-chips", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/mention-chips")>()),
   useMentionChips: () => () => false,
 }));
-vi.mock("@repo/chat-core/chat-client", () => ({
-  setMessagePinned: state.setPinned,
-}));
 vi.mock("@/lib/chat/use-chat-runtime", () => ({
   useChatActionContext: () => ({ ctx: { apiClient: {} } }),
 }));
 vi.mock("@/lib/chat/use-chat-channel", () => ({
-  withFailureMessage: (run: (onError: () => void) => Promise<void>) =>
-    run(() => undefined),
+  writePinned: (_ctx: unknown, _client: unknown, args: object) =>
+    state.setPinned(args),
 }));
 
 import { useRouter } from "expo-router";
@@ -251,6 +262,20 @@ describe("a conversation's pinned messages on the phone", () => {
     expect(text).toContain(SIDE_PANE_WORDS.pinnedOn("November 23"));
   });
 
+  it("names people as the conversation does, by their nickname (#8231)", async () => {
+    state.pins = [
+      pin("a", {
+        sender_id: "u9",
+        pinned_by: "u9",
+        forwarded_from: { ...FORWARDED, sender_id: "u9" },
+      }),
+    ];
+    await draw();
+    const text = screenText(tree!);
+    expect(text).toContain(SIDE_PANE_WORDS.pinnedByOn("Jordo", "November 23"));
+    expect(text).not.toContain("Person u9");
+  });
+
   it("never names a pinner the viewer blocked", async () => {
     state.pins = [pin("a", { pinned_by: "u3" })];
     state.blocks = {
@@ -291,7 +316,7 @@ describe("a conversation's pinned messages on the phone", () => {
     expect(jumped).toEqual(["a"]);
   });
 
-  it("unpins for someone who can pin, and reads the list again", async () => {
+  it("unpins for someone who can pin, and offers to undo it", async () => {
     state.pins = [pin("a")];
     state.permissions = ["channels:manage"];
     await draw();
@@ -304,13 +329,10 @@ describe("a conversation's pinned messages on the phone", () => {
     expect(useRouter().back).toHaveBeenCalledTimes(1);
     await press(moreLabel(SIDE_PANE_WORDS.pinOf("Person u2")));
     await press(MESSAGE_MENU_WORDS.unpin);
-    expect(state.setPinned).toHaveBeenCalledWith(expect.anything(), {
+    expect(state.setPinned).toHaveBeenCalledWith({
       channelId: "c1",
       messageId: "a",
       pinned: false,
-    });
-    expect(state.invalidate).toHaveBeenCalledWith({
-      queryKey: ["channels", "c1", "pins"],
     });
     // It leaves the list, so the toast says so with Undo, which pins it again.
     await act(async () => {
@@ -319,7 +341,7 @@ describe("a conversation's pinned messages on the phone", () => {
     expect(state.toasts.at(-1)).toBe(SIDE_PANE_WORDS.unpinned);
     expect(state.actions.at(-1)?.label).toBe("Undo");
     await act(async () => state.actions.at(-1)!.onAction());
-    expect(state.setPinned).toHaveBeenLastCalledWith(expect.anything(), {
+    expect(state.setPinned).toHaveBeenLastCalledWith({
       channelId: "c1",
       messageId: "a",
       pinned: true,

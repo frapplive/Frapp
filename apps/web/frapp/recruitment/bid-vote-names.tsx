@@ -134,7 +134,7 @@ export function BidVoteNamesPopover({
       trigger={trigger}
       label={WORDS.whoVoted}
       align={align}
-      width="memberCard"
+      width="wide"
       padded={false}
     >
       <BidVoteNames nameId={nameId} />

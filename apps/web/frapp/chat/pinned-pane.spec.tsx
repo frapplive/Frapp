@@ -1,3 +1,5 @@
+import type { ReactNode } from "react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -6,8 +8,10 @@ import {
   SIDE_PANE_WORDS,
   moreLabel,
   EMPTY_PLACES,
+  SYSTEM_SENDER_ID,
 } from "@repo/validation";
 import { PinnedPane } from "./pinned-pane";
+import { SYSTEM_AVATAR_SRC } from "./row-people";
 import { emojiSources, notoPath } from "@/tests/emoji";
 
 /**
@@ -28,22 +32,40 @@ const viewer = vi.hoisted(() => ({
     unblocked: new Set<string>(),
   },
 }));
-vi.mock("@repo/hooks", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@repo/hooks")>()),
+vi.mock("@repo/hooks/use-chat", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-chat")>()),
   usePinnedMessages: () => ({
     data: pins.data,
     isError: pins.isError,
     error: pins.isError ? { status: 503 } : null,
     refetch: pins.refetch,
   }),
+  useAuthorAvatars: () => ({ data: undefined }),
+  useChannels: () => ({ data: [{ id: "c2", name: "parking", type: "TEXT" }] }),
+}));
+vi.mock("@repo/hooks/use-members", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-members")>()),
   useMemberDisplayNames: () => ({
     nameFor: (id: string) => `Person ${id}`,
+    // One member goes by a nickname in chat (#8231).
+    chatNameFor: (id: string) => (id === "u9" ? "Jordo" : `Person ${id}`),
     avatarFor: () => null,
     avatarTintFor: () => null,
+    roleColorFor: () => null,
   }),
+}));
+vi.mock("@repo/hooks/use-user", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-user")>()),
   useViewerUserId: () => viewer.id,
+}));
+vi.mock("@repo/hooks/use-chat-safety", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-chat-safety")>()),
   useBlockedUserIds: () => viewer.blocks,
-  useChannels: () => ({ data: [{ id: "c2", name: "parking", type: "TEXT" }] }),
+}));
+vi.mock("@repo/hooks/use-chat-background", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-chat-background")>()),
+  useHolidayFlair: () => false,
+  useHanukkahCandles: () => 0,
 }));
 vi.mock("@repo/hooks/mention-chips", () => ({
   useMentionChips: () => () => false,
@@ -74,16 +96,17 @@ const FORWARDED = {
   deleted: false,
 };
 
+const withClient = ({ children }: { children: ReactNode }) => (
+  <QueryClientProvider client={new QueryClient()}>
+    {children}
+  </QueryClientProvider>
+);
+
 function pane(props: Partial<Parameters<typeof PinnedPane>[0]> = {}) {
   const handlers = { onGo: vi.fn(), onUnpin: vi.fn(), onClose: vi.fn() };
   const view = render(
-    <PinnedPane
-      channelId="c1"
-      loadedPins=""
-      canManage={false}
-      {...handlers}
-      {...props}
-    />,
+    <PinnedPane channelId="c1" canManage={false} {...handlers} {...props} />,
+    { wrapper: withClient },
   );
   return { ...handlers, ...view };
 }
@@ -153,6 +176,29 @@ describe("the pinned pane", () => {
     expect(
       within(byNobody!).getByText(SIDE_PANE_WORDS.pinnedOn("November 23")),
     ).toBeInTheDocument();
+  });
+
+  it("names people as the conversation does, by their nickname (#8231)", () => {
+    pins.data = [
+      pin("a", {
+        sender_id: "u9",
+        pinned_by: "u9",
+        forwarded_from: { ...FORWARDED, sender_id: "u9" },
+      }),
+    ];
+    pane();
+    expect(screen.getAllByText("Jordo")).toHaveLength(2);
+    expect(
+      screen.getByText(SIDE_PANE_WORDS.pinnedByOn("Jordo", "November 23")),
+    ).toBeInTheDocument();
+  });
+
+  it("draws Frapp's crest on a post the system wrote (#6133)", () => {
+    pins.data = [pin("a", { sender_id: SYSTEM_SENDER_ID })];
+    pane();
+    expect(
+      screen.getByRole("article").querySelector("img")?.getAttribute("src"),
+    ).toBe(SYSTEM_AVATAR_SRC);
   });
 
   it("never names a pinner the viewer blocked, nor one the block list can't vouch for yet", () => {
@@ -271,23 +317,6 @@ describe("the pinned pane", () => {
   it("says nothing is pinned yet in one line", () => {
     pane();
     expect(screen.getByText(EMPTY_PLACES.pinned.line)).toBeInTheDocument();
-  });
-
-  it("reads the list again when a pin changes in the open conversation, not as it opens", () => {
-    pins.data = [pin("a")];
-    const { rerender, onGo, onUnpin, onClose } = pane({ loadedPins: "a" });
-    expect(pins.refetch).not.toHaveBeenCalled();
-    rerender(
-      <PinnedPane
-        channelId="c1"
-        loadedPins="a,b"
-        canManage={false}
-        onGo={onGo}
-        onUnpin={onUnpin}
-        onClose={onClose}
-      />,
-    );
-    expect(pins.refetch).toHaveBeenCalledTimes(1);
   });
 
   it("draws the list's shape while it loads, and says when it didn't", () => {
