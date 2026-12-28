@@ -1,0 +1,126 @@
+/* GENERATED from kind-tile.look.ts. Don't edit: npm run looks:write -w packages/ui */
+@layer components {
+  .ui-kind-tile-frame {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-kind-tile-frame {
+    min-height: var(--fr-spacing-touch);
+    align-items: center;
+    gap: var(--fr-spacing-1);
+    padding-block: var(--fr-spacing-2);
+    padding-left: var(--fr-spacing-0_5);
+    padding-right: var(--fr-spacing-0_5);
+    border-radius: var(--fr-radius-tile);
+  }
+  .ui-kind-tile-frame:where(.ui-kind-tile-frame--by-touch) {
+    width: 25%;
+    padding-block: var(--fr-spacing-1_5);
+  }
+  @media (hover: hover) {
+    .ui-kind-tile-frame:where(.ui-kind-tile-frame--hover-fill:hover:not(:disabled, [aria-disabled="true"])) {
+      background-color: var(--fr-color-fill-hover);
+    }
+  }
+  .ui-kind-tile-frame:where(.ui-kind-tile-frame--press-fade:active:not(:disabled, [aria-disabled="true"])) {
+    opacity: var(--fr-opacity-pressed);
+  }
+  .ui-kind-tile-picture {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-kind-tile-picture {
+    width: var(--fr-spacing-face-large);
+    height: var(--fr-spacing-face-large);
+  }
+  .ui-kind-tile-picture:where(.ui-kind-tile-picture--state-off) {
+    opacity: var(--fr-opacity-disabled);
+  }
+  .ui-kind-tile-name {
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-kind-tile-name {
+    font-size: var(--fr-text-small);
+    line-height: var(--fr-text-small--line-height);
+    letter-spacing: var(--fr-text-small--letter-spacing);
+    font-weight: var(--fr-text-small--font-weight);
+    width: 100%;
+    text-align: center;
+    color: var(--fr-color-text);
+  }
+  .ui-kind-tile-name:where(.ui-kind-tile-name--state-off) {
+    color: var(--fr-color-text-muted);
+  }
+  .ui-kind-tile-dot {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-kind-tile-dot {
+    width: var(--fr-spacing-dot);
+    height: var(--fr-spacing-dot);
+    border-radius: var(--fr-radius-full);
+    border-width: 1px;
+  }
+  .ui-kind-tile-dot:where(.ui-kind-tile-dot--dot-plain) {
+    border-color: var(--fr-color-dot-plain);
+  }
+  .ui-kind-tile-dot:where(.ui-kind-tile-dot--dot-amber) {
+    border-color: var(--fr-color-dot-amber);
+  }
+  .ui-kind-tile-dot:where(.ui-kind-tile-dot--dot-coral) {
+    border-color: var(--fr-color-dot-coral);
+  }
+  .ui-kind-tile-dot:where(.ui-kind-tile-dot--dot-sky) {
+    border-color: var(--fr-color-dot-sky);
+  }
+  .ui-kind-tile-dot:where(.ui-kind-tile-dot--dot-pink) {
+    border-color: var(--fr-color-dot-pink);
+  }
+  .ui-kind-tile-dot:where(.ui-kind-tile-dot--dot-sand) {
+    border-color: var(--fr-color-dot-sand);
+  }
+  .ui-kind-tile-dot:where(.ui-kind-tile-dot--dot-lime) {
+    border-color: var(--fr-color-dot-lime);
+  }
+  .ui-kind-tile-dot:where(.ui-kind-tile-dot--dot-teal) {
+    border-color: var(--fr-color-dot-teal);
+  }
+  .ui-kind-tile-dot:where(.ui-kind-tile-dot--dot-green) {
+    border-color: var(--fr-color-dot-green);
+  }
+  .ui-kind-tile-dot:where(.ui-kind-tile-dot--fill-plain) {
+    background-color: var(--fr-color-dot-plain);
+  }
+  .ui-kind-tile-dot:where(.ui-kind-tile-dot--fill-amber) {
+    background-color: var(--fr-color-dot-amber);
+  }
+  .ui-kind-tile-dot:where(.ui-kind-tile-dot--fill-coral) {
+    background-color: var(--fr-color-dot-coral);
+  }
+  .ui-kind-tile-dot:where(.ui-kind-tile-dot--fill-sky) {
+    background-color: var(--fr-color-dot-sky);
+  }
+  .ui-kind-tile-dot:where(.ui-kind-tile-dot--fill-pink) {
+    background-color: var(--fr-color-dot-pink);
+  }
+  .ui-kind-tile-dot:where(.ui-kind-tile-dot--fill-sand) {
+    background-color: var(--fr-color-dot-sand);
+  }
+  .ui-kind-tile-dot:where(.ui-kind-tile-dot--fill-lime) {
+    background-color: var(--fr-color-dot-lime);
+  }
+  .ui-kind-tile-dot:where(.ui-kind-tile-dot--fill-teal) {
+    background-color: var(--fr-color-dot-teal);
+  }
+  .ui-kind-tile-dot:where(.ui-kind-tile-dot--fill-green) {
+    background-color: var(--fr-color-dot-green);
+  }
+}

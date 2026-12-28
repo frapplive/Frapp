@@ -31,6 +31,7 @@ import {
   type AskSource,
   MESSAGE_MENU_WORDS,
 } from "@repo/validation";
+import { usePointWords } from "@repo/hooks/use-point-words";
 import { webAppOrigin } from "@/lib/onboarding/chapter-wizard/invite-link";
 import { color, radius, size, space, text } from "@repo/theme/phone";
 import { Question } from "@repo/ui/phone/turn";
@@ -53,7 +54,7 @@ import {
   useAskOpeners,
 } from "./ask-sources";
 import { AskAttachedChips, AskQuestionPhotos } from "./ask-attach";
-import { AskSteps } from "./ask-steps";
+import { AskSteps } from "@repo/ui/phone/ask-steps";
 import { ReportAnswerSheet } from "./report-answer-sheet";
 import { CopyButton } from "@repo/ui/phone/copy-button";
 
@@ -159,6 +160,7 @@ export function AskTurn({
   /** The channel it is drawn in, which its question's chips leave out. */
   here?: string;
 }) {
+  const pointWords = usePointWords();
   const answer = exchange.phase === "done" ? exchange.answer : null;
   if (exchange.removed) {
     // A kept answer taken out (#7369, #7425): one muted line in its place,
@@ -187,7 +189,7 @@ export function AskTurn({
               cards={cards}
             />
           ) : null}
-          <AskSteps turn={exchange} />
+          <AskSteps turn={exchange} pointWords={pointWords} />
           {exchange.preview ? <StreamingText text={exchange.preview} /> : null}
           {exchange.phase === "failed" && exchange.failure ? (
             <NoAnswer line={exchange.failure.message}>

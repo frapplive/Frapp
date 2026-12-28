@@ -14,7 +14,7 @@ import { useWarmRecord } from "@repo/hooks/place-reads";
 import { CHANNELS_HOME_WORDS } from "@repo/validation";
 import { CouncilAnswerSheet } from "../council/council-answer-sheet";
 import { usePaidWriteHold } from "../chat/chapter-modules";
-import { REMIND_TIMES } from "../chat/when-times";
+import { REMIND_TIMES } from "@repo/hooks/when-times";
 import {
   bidVotePath,
   channelPath,

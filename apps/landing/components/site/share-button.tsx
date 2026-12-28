@@ -1,7 +1,7 @@
 "use client";
 
 import { Share } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { captureLandingCta, captureShareEnded } from "../../lib/posthog/client";
 import type {
   LandingCta,
@@ -71,13 +71,18 @@ export function ShareButton({
   const [said, setSaid] = useState<string | null>(null);
   const { cta, label, text = SHARE_TEXT }: SentTo = SENT_TO[to];
 
+  useEffect(() => {
+    if (!said) return;
+    const timer = window.setTimeout(() => setSaid(null), SAID_FOR_MS);
+    return () => window.clearTimeout(timer);
+  }, [said]);
+
   async function send() {
     captureLandingCta(cta, surface);
     const result = await share(path, text);
     captureShareEnded(result, surface);
     if (result !== "copied" && result !== "failed") return;
     setSaid(result === "copied" ? "Link copied" : "Couldn't copy it");
-    window.setTimeout(() => setSaid(null), SAID_FOR_MS);
   }
 
   return (

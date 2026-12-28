@@ -15,7 +15,8 @@ import type { MenuEntry } from "@repo/ui/web/menu";
 import { tellNoticeAs } from "@repo/ui/web/toast";
 import { ForwardPicker } from "./forward-picker";
 import type { useMessageExtras } from "./message-extras";
-import { RemindDialog } from "./remind-dialog";
+import { REMIND_TIMES } from "@repo/hooks/when-times";
+import { WhenDialog } from "./when-dialog";
 import { ReportDialog } from "./report-dialog";
 import { useMessageMenu, type ListRows } from "./use-message-menu";
 
@@ -164,12 +165,12 @@ export function useConversationMenu(input: {
           }}
           onClose={() => setForwarding(null)}
         />
-        <RemindDialog
+        <WhenDialog
           open={reminding !== null}
+          times={REMIND_TIMES}
           onClose={() => setReminding(null)}
           onPick={(at) => {
             if (reminding) remind(reminding, at);
-            setReminding(null);
           }}
         />
       </>

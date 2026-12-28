@@ -7,7 +7,7 @@ import {
 } from "@repo/validation";
 import { Button } from "@repo/ui/phone/button";
 import { Dialog } from "@repo/ui/phone/dialog";
-import { EmailCodeSheet } from "../ui/email-code-sheet";
+import { EmailCode } from "@repo/ui/phone/email-code";
 
 /**
  * Asking to join a council (#8916): web's
@@ -41,7 +41,7 @@ export function CouncilAskDialog({
           </>
         }
       />
-      <EmailCodeSheet
+      <EmailCode
         open={asking?.needsEmail === true}
         onClose={close}
         title={asking?.title ?? ""}

@@ -127,10 +127,10 @@ export type Style = {
   /** Nothing picked yet, or a guess. */
   borderStyle?: "dashed";
   /** One side's line alone: a rule under a row, or between two tabs. */
-  borderTopWidth?: "hair" | "pen";
-  borderLeftWidth?: "hair" | "pen";
+  borderTopWidth?: "hair" | "line" | "pen";
+  borderLeftWidth?: "hair" | "line" | "pen";
   borderRightWidth?: "hair";
-  borderBottomWidth?: "hair" | "pen";
+  borderBottomWidth?: "hair" | "line" | "pen";
   borderRadius?: Radius;
   /** The corners of one side, for a part that meets another. */
   borderTopLeftRadius?: Radius;

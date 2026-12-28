@@ -45,6 +45,7 @@ import { useCalendarMoves } from "../calendar/calendar-moves";
 import { WhoFinder } from "../calendar/who-finder";
 import { usePaidWriteHold } from "../chat/chapter-modules";
 import { CHAT_PATH, PLACE_PATHS, shellPage } from "../shell/pages";
+import { SaidCard } from "@repo/ui/web/said-card";
 import { Button } from "@repo/ui/web/button";
 import { Face } from "@repo/ui/web/face";
 import { IconButton } from "@repo/ui/web/icon-button";
@@ -333,24 +334,11 @@ function ReadyBody({
     <>
       <TaskOnTop page={page} tick={proof.tick} />
       {page.sentBack ? (
-        <section
-          aria-label={TASK_PAGE_WORDS.sentBackToYou}
-          className="fr:flex fr:flex-col fr:gap-1 fr:rounded-group fr:border fr:border-line fr:bg-raised fr:px-control-inset fr:py-3"
-        >
-          <p className="fr:m-0 fr:text-body fr:font-semibold fr:text-text">
-            {TASK_PAGE_WORDS.sentBackToYou}
-          </p>
-          {page.sentBack.reason ? (
-            <p className="fr:m-0 fr:text-label fr:text-text">
-              “{page.sentBack.reason}”
-            </p>
-          ) : null}
-          {page.sentBack.meta ? (
-            <p className="fr:m-0 fr:text-meta fr:text-text-muted">
-              {page.sentBack.meta}
-            </p>
-          ) : null}
-        </section>
+        <SaidCard
+          title={TASK_PAGE_WORDS.sentBackToYou}
+          quote={page.sentBack.reason}
+          meta={page.sentBack.meta}
+        />
       ) : null}
       {page.handedIn ? (
         <HandedIn

@@ -307,20 +307,6 @@ export function selectCalendarTasks(
 }
 
 /**
- * The words a task item says to a screen reader, and on web as its title:
- * "Dues form, your task, overdue" / "Dues form, assigned by you, 4 of 12 done",
- * with its time after the title when it has one ("Dues form, due 5 PM, …").
- */
-export function calendarTaskAccessibleLabel(item: CalendarTask): string {
-  const title = item.timeLabel
-    ? `${item.title}, due ${item.timeLabel}`
-    : item.title;
-  return item.kind === "mine"
-    ? `${title}, your task, ${item.label.toLowerCase()}`
-    : `${title}, assigned by you, ${item.progress.toLowerCase()}`;
-}
-
-/**
  * The viewer's open tasks (to do, in progress or overdue, with a due date or
  * without) counted by the minutes they came from (`meeting_id`, #5562), from
  * a `GET /v1/tasks` body: Schedule's "Minutes posted · 2 tasks for you"

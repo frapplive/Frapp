@@ -1,5 +1,5 @@
 import { useEffect, useMemo } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { StyleSheet, View } from "react-native";
 import { Redirect, useRouter } from "expo-router";
 import {
   useYourChapters,
@@ -8,21 +8,21 @@ import {
 import { START_WORDS } from "@repo/validation";
 import { useAuthSession } from "@/lib/auth-session";
 import { useSelectChapter } from "@/lib/select-chapter";
-import { ChapterMark } from "../../shell/chapter-mark";
+import { ChapterMark } from "@repo/ui/phone/chapter-mark";
 import { landInApp } from "../../shell/land-in-app";
-import { accent, color, opacity, text, timing } from "@repo/theme/phone";
+import { accent, opacity, timing } from "@repo/theme/phone";
 import { Button } from "@repo/ui/phone/button";
 import { useFailureToast } from "@repo/ui/phone/failure-toast";
 import { AccentPreview } from "@repo/ui/phone/around";
 import { Skeleton, SkeletonRow } from "@repo/ui/phone/skeleton";
-import { Symbol } from "@repo/ui/phone/symbol";
 import { errorToast } from "@repo/ui/phone/toast";
 import { AwayProvider, useAway } from "../away";
-import { Card, CardRow } from "../find/over-panel";
+import { FindCard, FindRow, FindWords, Opens } from "@repo/ui/phone/find-card";
 import { useLeaving } from "../leaving";
 import { JOIN_FLOW_PATH, SIGN_IN_FLOW_PATH } from "../paths";
 import { Stage } from "../stage";
-import { Later, Says } from "../words";
+import { Later } from "@repo/ui/phone/start-later";
+import { Says } from "../words";
 
 const OPEN_FAILED = "your-chapters: open failed";
 
@@ -88,21 +88,21 @@ export function ChaptersStep() {
         ) : (
           <>
             <Says title={START_WORDS.chaptersTitle} />
-            <Card>
+            <FindCard>
               {chapters ? (
                 chapters.map((chapter, index) => (
                   <View
                     key={chapter.id}
-                    style={[
-                      index > 0 && styles.ruled,
+                    style={
                       // The one pressed stays as it was: it is what opens.
                       yours.picked !== null &&
-                        yours.picked !== chapter.id &&
-                        styles.behind,
-                    ]}
+                      yours.picked !== chapter.id &&
+                      styles.behind
+                    }
                   >
                     <ChapterRow
                       chapter={chapter}
+                      ruled={index > 0}
                       onPress={() => yours.pick(chapter.id)}
                     />
                   </View>
@@ -113,7 +113,7 @@ export function ChaptersStep() {
                   <SkeletonRow width="medium" />
                 </Skeleton>
               )}
-            </Card>
+            </FindCard>
             <Later
               label={START_WORDS.joinAnother}
               held={yours.picked !== null}
@@ -130,37 +130,23 @@ export function ChaptersStep() {
 /** One chapter: its letters on its own colour, its name and its school. */
 function ChapterRow({
   chapter: { name, school, letters, accent: own },
-  onPress,
+  ...row
 }: {
   chapter: YourChapter;
+  ruled: boolean;
   onPress: () => void;
 }) {
   return (
-    <CardRow
-      track="your-chapters: open"
-      label={`${name}, ${school}`}
-      onPress={onPress}
-    >
+    <FindRow {...row} track="your-chapters: open" label={`${name}, ${school}`}>
       <AccentPreview accent={own ?? accent}>
-        <ChapterMark name={name} text={letters} size="house" />
+        <ChapterMark name={name} text={letters} size="large" />
       </AccentPreview>
-      <View style={styles.words}>
-        <Text style={styles.name} numberOfLines={2}>
-          {name}
-        </Text>
-        <Text style={styles.school} numberOfLines={2}>
-          {school}
-        </Text>
-      </View>
-      <Symbol name="open" tint={color.textMuted} />
-    </CardRow>
+      <FindWords title={name} detail={school} />
+      <Opens />
+    </FindRow>
   );
 }
 
 const styles = StyleSheet.create({
-  ruled: { borderTopWidth: 1, borderTopColor: color.line },
   behind: { opacity: opacity.inFlight },
-  words: { flex: 1, minWidth: 0 },
-  name: { ...text("body", "semibold"), color: color.text },
-  school: { ...text("meta"), color: color.textMuted },
 });

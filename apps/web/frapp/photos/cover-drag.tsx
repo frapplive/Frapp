@@ -20,7 +20,7 @@ import { cn } from "../ui/cn";
 import { useElementWidth } from "../ui/element-width";
 import { FOCUS_INSIDE_CLASS } from "@repo/ui/web/focus";
 import { Symbol } from "@repo/ui/web/symbol";
-import { AlbumImage, heldAt } from "./photo-square";
+import { AlbumImage, heldAt } from "./album-image";
 
 /** How far an arrow key moves the cover, of all it can move. */
 const STEP = 5;

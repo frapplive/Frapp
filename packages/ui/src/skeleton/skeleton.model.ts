@@ -9,7 +9,14 @@ export type SkeletonLineProps = {
 
 /** The type roles words load in. */
 export type SkeletonWordsRole =
-  "pageName" | "displayLarge" | "display" | "title" | "body" | "label" | "meta";
+  | "pageName"
+  | "displayLarge"
+  | "display"
+  | "heading"
+  | "title"
+  | "body"
+  | "label"
+  | "meta";
 
 export type SkeletonWordsProps = {
   width?: SkeletonWidth;
@@ -27,6 +34,7 @@ export const BAR_OF: Record<
   pageName: "display",
   displayLarge: "display",
   display: "display",
+  heading: "title",
   title: "title",
   body: "title",
   label: "meta",

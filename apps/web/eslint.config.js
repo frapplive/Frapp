@@ -1,16 +1,13 @@
 import { nextJsConfig } from "@repo/eslint-config/next-js";
 import {
-  GLASS_PRIMITIVE_FILES,
   NEW_TREE_FILES,
   newTreeClassSelectors,
   newTreeWebSyntax,
-  newTreeWebSyntaxExcept,
   TEST_FILES,
   webUiSyntax,
   webUiSyntaxExcept,
   webControlsShareASizeConfig,
 } from "@repo/eslint-config/ui-rules";
-import { pairedConfigs } from "@repo/eslint-config/ui-pairs";
 import betterTailwind from "eslint-plugin-better-tailwindcss";
 
 /** @type {import("eslint").Linter.Config[]} */
@@ -74,29 +71,8 @@ export default [
       "better-tailwindcss/no-unknown-classes": "error",
     },
   },
-  {
-    // Glass is drawn by one primitive (frapp/ui/glass.tsx), so it alone may
-    // name the `chrome-glass` tokens; every other new-tree rule still holds
-    // there. A later object replaces the rule's options, so this carries the
-    // whole list minus that one rule.
-    files: GLASS_PRIMITIVE_FILES,
-    rules: {
-      "no-restricted-syntax": [
-        "error",
-        ...webUiSyntaxExcept(["moreMenu"]),
-        ...newTreeWebSyntaxExcept(["glassOnly"]),
-      ],
-    },
-  },
   // Controls side by side share one height (#8315).
   webControlsShareASizeConfig,
-  // A registered web and phone pair's shells (#7629, ui-pairs.js) read each
-  // glyph their anatomy names from it; every new-tree rule still holds.
-  // `scripts/ui-pairs.test.mjs` proves this reaches every registered shell.
-  ...pairedConfigs("web", [
-    ...webUiSyntaxExcept(["moreMenu"]),
-    ...newTreeWebSyntax,
-  ]),
   {
     // Specs use emoji as members' own content, and quote bare-variable
     // Tailwind classes as rendered markup or as what a guard rejects; every

@@ -5,7 +5,7 @@ import { color, space } from "@repo/theme/phone";
 import { Button } from "@repo/ui/phone/button";
 import { Symbol } from "@repo/ui/phone/symbol";
 import { AppAhead } from "../app-ahead";
-import { Card, RowWords } from "../find/over-panel";
+import { FindCard, FindWords } from "@repo/ui/phone/find-card";
 
 /** The council is there. Where its approval goes, and into it meanwhile. */
 export function Waiting({ flow }: { flow: CouncilFlow }) {
@@ -14,15 +14,15 @@ export function Waiting({ flow }: { flow: CouncilFlow }) {
       {/* The app is what comes next. */}
       <AppAhead />
       {flow.approvalEmail ? (
-        <Card>
+        <FindCard>
           <View accessible style={styles.email}>
             <Symbol name="email" tint={color.textMuted} />
-            <RowWords
+            <FindWords
               title={flow.approvalEmail}
               detail={START_WORDS.willEmail}
             />
           </View>
-        </Card>
+        </FindCard>
       ) : null}
       <Button
         wide

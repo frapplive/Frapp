@@ -1,0 +1,28 @@
+/* GENERATED from edit-badge.look.ts. Don't edit: npm run looks:write -w packages/ui */
+@layer components {
+  .ui-edit-badge-frame {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-edit-badge-frame {
+    position: absolute;
+    align-items: center;
+    justify-content: center;
+    border-radius: var(--fr-radius-full);
+  }
+  .ui-edit-badge-frame:where(.ui-edit-badge-frame--as-accent) {
+    width: var(--fr-spacing-mark);
+    height: var(--fr-spacing-mark);
+    background-color: var(--accent-primary, #ddb844);
+    color: var(--accent-on-primary, #292109);
+  }
+  .ui-edit-badge-frame:where(.ui-edit-badge-frame--as-paper) {
+    width: var(--fr-spacing-icon);
+    height: var(--fr-spacing-icon);
+    background-color: var(--fr-color-paper-print);
+    color: var(--fr-color-paper-ink);
+  }
+}

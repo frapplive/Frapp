@@ -1,0 +1,49 @@
+/* GENERATED from upvote.look.ts. Don't edit: npm run looks:write -w packages/ui */
+@layer components {
+  .ui-upvote-frame {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-upvote-frame {
+    width: var(--fr-spacing-12);
+    height: var(--fr-spacing-12);
+    align-items: center;
+    justify-content: center;
+    border-radius: var(--fr-radius-tile);
+    background-color: var(--fr-color-fill-control);
+    color: var(--fr-color-text);
+  }
+  .ui-upvote-frame:where(.ui-upvote-frame--by-touch) {
+    width: var(--fr-spacing-touch);
+  }
+  .ui-upvote-frame:where(.ui-upvote-frame--yours-on) {
+    background-color: var(--accent-subtle-bg, #342b11);
+    color: var(--accent-text, #e7c86b);
+  }
+  @media (hover: hover) {
+    .ui-upvote-frame:where(.ui-upvote-frame--hover-fill:hover:not(:disabled, [aria-disabled="true"])) {
+      background-color: var(--fr-color-fill-control-hover);
+    }
+  }
+  .ui-upvote-frame:where(.ui-upvote-frame--press-fill:active:not(:disabled, [aria-disabled="true"])) {
+    background-color: var(--fr-color-fill-control-pressed);
+  }
+  .ui-upvote-count {
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-upvote-count {
+    font-size: var(--fr-text-meta);
+    line-height: var(--fr-text-meta--line-height);
+    letter-spacing: var(--fr-text-meta--letter-spacing);
+    font-weight: var(--fr-text-meta--font-weight);
+    font-weight: var(--fr-font-weight-bold);
+    color: var(--fr-color-text);
+  }
+  .ui-upvote-count:where(.ui-upvote-count--yours-on) {
+    color: var(--accent-text, #e7c86b);
+  }
+}

@@ -2,7 +2,8 @@ import type { FoundFlow } from "@repo/hooks/use-found-flow";
 import { COUNCIL_INVITE_WORDS } from "@repo/validation";
 import { Button } from "@repo/ui/phone/button";
 import { Stage } from "../stage";
-import { Later, Says } from "../words";
+import { Later } from "@repo/ui/phone/start-later";
+import { Says } from "../words";
 
 /**
  * Whether to join the council that invited the chapter (#9071). "Not now"

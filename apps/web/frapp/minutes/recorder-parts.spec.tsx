@@ -133,4 +133,10 @@ describe("where a stopped recording stands", () => {
     expect(screen.getByText(words.drafting)).toBeTruthy();
     expect(screen.getByText(words.draftingNote)).toBeTruthy();
   });
+
+  it("draws the no-connection symbol while there is none", () => {
+    render(<StatusRow label="Minutes" status={{ kind: "offline" }} />);
+    const row = screen.getByRole("region", { name: "Minutes" });
+    expect(row.querySelector("[data-symbol=cloudOff]")).not.toBeNull();
+  });
 });

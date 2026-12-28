@@ -20,7 +20,7 @@ import { useOwnStatus, useOwnStatusSync } from "@/lib/realtime/use-own-status";
  *      while they had `/members` open — so the dot would mean "has the
  *      Directory open", not "is online", and everyone using Chat would render
  *      **Offline**. Offline is a positive claim about a named person, so that
- *      is not a cosmetic gap. Mounted in `DashboardShell`, presence tracks for
+ *      is not a cosmetic gap. Mounted in `ShellLive`, presence tracks for
  *      as long as the app is open on any dashboard route, which is what
  *      `spec/behavior/chat/README.md` means by "app open".
  *   2. *One topic, one channel.* `attachRealtimeChannel` frees an occupied
@@ -28,10 +28,6 @@ import { useOwnStatus, useOwnStatusSync } from "@/lib/realtime/use-own-status";
  *      `presence:chapter:<id>` would tear the first one down — the #783/#817
  *      failure, reached from a new direction. Owning the single subscription
  *      here means extra readers cost a context read, not a channel.
- *
- * This mirrors `useChapterTheme()`, which `DashboardShell` mounts for the same
- * shape of reason: the state is shell-wide, so it must not depend on which
- * route happens to be open.
  */
 
 const ChapterPresenceContext = createContext<ChapterPresence | null>(null);

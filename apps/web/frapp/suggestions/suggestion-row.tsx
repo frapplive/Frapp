@@ -15,7 +15,8 @@ import { EmojiText } from "@repo/ui/web/emoji";
 import type { MenuEntry } from "@repo/ui/web/menu";
 import { Row } from "@repo/ui/web/row";
 import { Symbol } from "@repo/ui/web/symbol";
-import { FrappFace, StateSymbol, UpvoterFaces, UpvoteTile } from "./parts";
+import { UpvoteTile } from "@repo/ui/web/upvote";
+import { FrappFace, StateSymbol, UpvoterFaces } from "./parts";
 
 /**
  * A suggestion in the board's list: its upvote, what it asks for and whose
@@ -52,7 +53,13 @@ export function SuggestionRow({
   );
   return (
     <Row
-      lead={<UpvoteTile card={card} onUpvote={onUpvote} />}
+      lead={
+        <UpvoteTile
+          count={card.upvotes}
+          yours={card.upvoted}
+          onPress={() => onUpvote(card)}
+        />
+      }
       title={<EmojiText text={card.title} />}
       wrap={tight}
       meta={tight ? suggestionWho(card) : suggestionByline(card)}
@@ -104,7 +111,13 @@ export function SuggestionMatchRow({
 }) {
   return (
     <Row
-      lead={<UpvoteTile card={card} onUpvote={onUpvote} />}
+      lead={
+        <UpvoteTile
+          count={card.upvotes}
+          yours={card.upvoted}
+          onPress={() => onUpvote(card)}
+        />
+      }
       title={<EmojiText text={card.title} />}
       wrap
       meta={WORDS.comments(card.comments)}

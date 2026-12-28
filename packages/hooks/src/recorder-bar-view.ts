@@ -1,4 +1,5 @@
-import { meetingRecorderClock } from "@repo/validation";
+import { MEETING_RECORDER_COPY, meetingRecorderClock } from "@repo/validation";
+import { RECORDING_SCREEN_WORDS } from "./meeting-capture";
 import type { RecorderState } from "./recorder-machine";
 
 /**
@@ -60,4 +61,17 @@ export function recorderBarView(
 /** Whether the bar's level moves: only while sound is being written. */
 export function recorderBarLive(view: RecorderBarView | null): boolean {
   return view?.kind === "recording";
+}
+
+/** The dot before the bar's clock, and the word a screen reader has for it. */
+export function recorderBarDot(view: RecorderBarView) {
+  if (recorderBarLive(view))
+    return { tone: "live", label: RECORDING_SCREEN_WORDS.recording } as const;
+  return {
+    tone: "paused",
+    label:
+      view.kind === "starting"
+        ? MEETING_RECORDER_COPY.checking
+        : RECORDING_SCREEN_WORDS.paused,
+  } as const;
 }

@@ -14,6 +14,7 @@ const api = vi.hoisted(() => ({
   event: { data: undefined, error: null } as { data: unknown; error: unknown },
   permissions: [] as string[],
   rosterAsked: [] as string[],
+  roster: "read" as "read" | "coming" | "failed",
   typesAsked: [] as unknown[],
 }));
 vi.mock("./use-events", async (importOriginal) => ({
@@ -39,12 +40,17 @@ vi.mock("./use-attendance", async (importOriginal) => ({
   useAttendance: (id: string) => {
     api.rosterAsked.push(id);
     return {
-      data: id
-        ? ["u1", "u2", "u3", "u4"].map((user_id) => ({
-            user_id,
-            status: "PRESENT",
-          }))
-        : undefined,
+      isPending: api.roster !== "read",
+      isError: false,
+      failureCount: api.roster === "failed" ? 1 : 0,
+      fetchStatus: id && api.roster !== "read" ? "fetching" : "idle",
+      data:
+        id && api.roster === "read"
+          ? ["u1", "u2", "u3", "u4"].map((user_id) => ({
+              user_id,
+              status: "PRESENT",
+            }))
+          : undefined,
     };
   },
 }));
@@ -87,6 +93,7 @@ beforeEach(() => {
   api.event = { data: now, error: null };
   api.permissions = ["events:update"];
   api.rosterAsked = [];
+  api.roster = "read";
   api.typesAsked = [];
 });
 
@@ -140,6 +147,14 @@ describe("who checked in", () => {
     const words = CHAT_CARD_WORDS.checkedIn(4);
     expect(card().details).toEqual([{ symbol: "attendance", words }]);
     expect(card().label).toMatch(new RegExp(`^5K setup crew, .+, ${words}$`));
+  });
+
+  it("holds its line while the roster is first read, and lets it go if that fails", () => {
+    api.roster = "coming";
+    expect(card().details).toEqual([{ symbol: "attendance", words: "\u00a0" }]);
+    expect(card().label).not.toMatch(/,\s*$/);
+    api.roster = "failed";
+    expect(card().details).toEqual([]);
   });
 
   it("is never asked for, or counted, for a member", () => {

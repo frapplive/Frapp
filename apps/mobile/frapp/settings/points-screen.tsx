@@ -9,6 +9,7 @@ import {
   ruleProblem,
   useGoalRow,
   usePointsHoursRules,
+  usePointsRulesComing,
 } from "@repo/hooks/points-hours-settings";
 import type { GoalMetric } from "@repo/validation";
 import { useConnection } from "@/lib/connection/use-connection";
@@ -19,7 +20,8 @@ import { Group, GroupNote } from "@repo/ui/phone/group";
 import { Row } from "@repo/ui/phone/row";
 import { SectionHeader } from "@repo/ui/phone/section-header";
 import { ErrorCard } from "@repo/ui/phone/error-card";
-import { SkeletonRow } from "@repo/ui/phone/skeleton";
+import { AtInset } from "@repo/ui/phone/edge";
+import { SkeletonRow, SkeletonWords } from "@repo/ui/phone/skeleton";
 import { Switch } from "@repo/ui/phone/switch";
 import { errorToast } from "@repo/ui/phone/toast";
 import { FeaturePageScreen } from "./feature-page-screen";
@@ -52,13 +54,14 @@ export function PointsScreen({
   straight?: boolean;
 }) {
   const { reads } = pointsHoursAccess(usePermissionList());
+  const rulesComing = usePointsRulesComing();
   return (
     <FeaturePageScreen
       id="points-and-hours"
       tab={tab}
       can={can}
       straight={straight}
-      parts={(shown) => pointsParts(shown, reads)}
+      parts={(shown) => ({ ...pointsParts(shown, reads), rulesComing })}
     />
   );
 }
@@ -85,6 +88,7 @@ function pointsParts(tab: FeatureTab, reads: boolean) {
   };
 }
 
+/** The rules before they are read, in either tab's shape, or a retry. */
 function RulesState({
   rules,
 }: {
@@ -101,10 +105,15 @@ function RulesState({
     );
   }
   return (
-    <Group>
-      <SkeletonRow lead="none" size="base" />
-      <SkeletonRow lead="none" size="base" />
-    </Group>
+    <View style={styles.stack}>
+      <Group>
+        <SkeletonRow lead="none" size="base" meta={false} />
+        <SkeletonRow lead="none" size="base" />
+      </Group>
+      <AtInset>
+        <SkeletonWords size="meta" />
+      </AtInset>
+    </View>
   );
 }
 

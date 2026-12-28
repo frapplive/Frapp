@@ -39,8 +39,7 @@ import { useShellNav } from "./use-shell-nav";
  * your Profile on that tab (3D7, #7439).
  *
  * A person's face wears the kind's badge on its corner, and a notice no
- * person is behind is a round, neutral tile with its kind's symbol (#6672;
- * the boards draw no tile hue, so `NOTIFICATION_TILE_HUE` is not drawn).
+ * person is behind is a round, neutral tile with its kind's symbol (#6672).
  *
  * An approver's "<Name> logged 2 service hours" opens Waiting for review
  * in Settings › Points and hours (#7897), as web's bell does.

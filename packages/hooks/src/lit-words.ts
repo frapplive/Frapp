@@ -3,8 +3,7 @@ import { splitEmoji } from "@repo/chat-core/emoji-image";
 /**
  * Where a search's words appear, lit (R15Messages, R15Directory): a
  * conversation search's results, a Directory row's name, a settings page's
- * title. Which letters are lit is decided here, once for both apps; each app
- * draws the parts its own way (web's `lit`, the phone's `LitWords`).
+ * title. Which letters are lit is decided here; `packages/ui/src/lit` draws it.
  */
 
 /**

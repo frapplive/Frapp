@@ -49,7 +49,7 @@ import {
   SHELL_WORDS,
 } from "@repo/validation";
 import { AnalyticsContext } from "@/lib/providers/analytics-provider";
-import { lit } from "../chat/search-pane";
+import { LitWords } from "@repo/ui/web/lit";
 import { CHAT_PATH, shellPageFor } from "../shell/pages";
 import { useOpenedOver, useReturnTo } from "../shell/place-address";
 import { usePrefetchPages } from "../shell/use-prefetch-pages";
@@ -647,7 +647,13 @@ function SettingRow({
           <PageSymbol page={settingsPageById(entry.home.page)} />
         </span>
       }
-      title={words.length > 0 ? lit(entry.label, words) : entry.label}
+      title={
+        words.length > 0 ? (
+          <LitWords text={entry.label} words={words} />
+        ) : (
+          entry.label
+        )
+      }
       label={entry.label}
       meta={meta}
       href={onOpen ? undefined : href}
@@ -718,7 +724,7 @@ function SearchResults({
                     <PageSymbol page={page} />
                   </span>
                 }
-                title={lit(page.title, words)}
+                title={<LitWords text={page.title} words={words} />}
                 label={page.title}
                 onOpen={() =>
                   onOpen(settingsPagePath(page), { kind: "page", id: page.id })

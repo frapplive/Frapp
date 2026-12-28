@@ -76,8 +76,8 @@ import { Dialog } from "@repo/ui/phone/dialog";
 import type { Box } from "@repo/ui/phone/popover";
 import type { MenuEntry } from "@repo/ui/phone/menu";
 import { errorToast, tellAs, tellNoticeAs, toast } from "@repo/ui/phone/toast";
-import { whenEntries, WhenSheet } from "../ui/when-menu";
-import { REMIND_TIMES } from "./when-times";
+import { WhenSheet } from "../ui/when-menu";
+import { REMIND_TIMES, whenEntries } from "@repo/hooks/when-times";
 import { ForwardPicker } from "./forward-picker";
 import {
   MessageMenu,

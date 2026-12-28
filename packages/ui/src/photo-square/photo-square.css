@@ -1,0 +1,22 @@
+/* GENERATED from photo-square.look.ts. Don't edit: npm run looks:write -w packages/ui */
+@layer components {
+  .ui-photo-square-frame {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-photo-square-frame {
+    width: 100%;
+    aspect-ratio: 1;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    border-radius: var(--fr-radius-group);
+    background-color: var(--fr-color-fill-active);
+    color: var(--fr-color-text-faint);
+  }
+  .ui-photo-square-frame:where(.ui-photo-square-frame--size-small) {
+    border-radius: var(--fr-radius-bar);
+  }
+}

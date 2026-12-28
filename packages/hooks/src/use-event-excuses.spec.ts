@@ -3,7 +3,6 @@ import {
   attendanceSettlesExcuse,
   canDecideExcuse,
   excuseReceiverLine,
-  excuseSummaryLine,
   myExcuseView,
   sortExcusesForReview,
   type EventExcuse,
@@ -186,13 +185,6 @@ describe("excuse helpers", () => {
     expect(attendanceSettlesExcuse({ attendance: null })).toBe(false);
   });
 
-  it("summarises what's left to decide and who is excused", () => {
-    const officer = { viewerId: "officer", canUpdateEvents: true };
-    const rows = [excuse("PENDING"), excuse("PENDING"), excuse("APPROVED")];
-    expect(excuseSummaryLine(rows, officer)).toBe("2 to decide · 1 excused");
-    expect(excuseSummaryLine([], officer)).toBeNull();
-  });
-
   it("never offers a creator their own excuse to decide, unless they hold events:update", () => {
     const own = excuse("PENDING");
     const creator = { viewerId: own.user_id, canUpdateEvents: false };
@@ -201,7 +193,6 @@ describe("excuse helpers", () => {
     expect(
       canDecideExcuse(own, { viewerId: own.user_id, canUpdateEvents: true }),
     ).toBe(true);
-    expect(excuseSummaryLine([own], creator)).toBeNull();
     expect(
       canDecideExcuse(excuse("APPROVED"), {
         viewerId: "officer",

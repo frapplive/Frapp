@@ -33,7 +33,7 @@ import {
 import { usePosterSize } from "../ui/poster";
 import { useScrollLock } from "@repo/ui/phone/scroll-lock";
 import { Symbol } from "@repo/ui/phone/symbol";
-import { AlbumImage } from "./photo-square";
+import { AlbumImage } from "./album-image";
 
 /** How far a screen reader's step moves the cover, of all it can move. */
 const STEP = 10;

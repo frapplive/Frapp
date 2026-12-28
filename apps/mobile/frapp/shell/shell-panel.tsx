@@ -25,8 +25,9 @@ import {
   text,
   timing,
 } from "@repo/theme/phone";
-import { ASK_SUGGESTION, AskSuggestions } from "../ask/ask-start";
-import { FrappIntelligenceMark, WithMark } from "../ask/wordmark";
+import { ASK_SUGGESTION_HEIGHT } from "@repo/ui/phone/ask-suggestion";
+import { AskSuggestions } from "../ask/ask-start";
+import { IntelligenceMark, WithMark } from "@repo/ui/phone/intelligence-mark";
 import { BarPanel } from "@repo/ui/phone/bar-panel";
 import { pressTag } from "@repo/ui/phone/press-name";
 import { Group } from "@repo/ui/phone/group";
@@ -151,13 +152,18 @@ export function ShellPanel({
           {mayAsk ? (
             <View>
               <View style={styles.askHead}>
-                <FrappIntelligenceMark size="title" />
+                <IntelligenceMark size="bodyLarge" />
                 <LinkButton
                   label={BAR_WORDS.threads}
                   onPress={() => go(askThreadsPath(startThread()))}
                 />
               </View>
-              <View style={[styles.asks, { minHeight: room * ASK_SUGGESTION }]}>
+              <View
+                style={[
+                  styles.asks,
+                  { minHeight: room * ASK_SUGGESTION_HEIGHT },
+                ]}
+              >
                 {coming > 0 ? (
                   <Skeleton label={BAR_WORDS.loadingAsks}>
                     {Array.from({ length: coming }, (_, at) => (
@@ -219,7 +225,7 @@ export function ShellPanel({
               <Row
                 size="base"
                 title={BAR_WORDS.ask}
-                titleMark={<WithMark words={BAR_WORDS.ask} size="title" />}
+                titleMark={<WithMark words={BAR_WORDS.ask} size="bodyLarge" />}
                 track="Ask about a search"
                 trailing={<RowArrow />}
                 onOpen={asking}

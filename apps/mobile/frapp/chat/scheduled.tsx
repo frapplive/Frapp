@@ -26,7 +26,8 @@ import {
   scheduledRow,
 } from "@repo/ui/phone/scheduled-count";
 import { Sheet } from "@repo/ui/phone/sheet";
-import { WhenFields, whenStyles } from "../ui/when-menu";
+import { DayAndTime } from "@repo/ui/phone/day-and-time";
+import { whenStyles } from "../ui/when-menu";
 import { dismissToast, errorToast, toast } from "@repo/ui/phone/toast";
 import { webAppOrigin } from "@/lib/onboarding/chapter-wizard/invite-link";
 import { MentionList } from "./mention-list";
@@ -218,12 +219,11 @@ function EditScheduled({
             <MentionList list={list} />
           </View>
         ) : null}
-        <WhenFields
-          words={{ day: SCHEDULE_COPY.date, time: SCHEDULE_COPY.time }}
+        <DayAndTime
+          labels={SCHEDULE_COPY}
           date={edit.date}
           time={edit.time}
-          first={opened.days.first}
-          last={opened.days.last}
+          days={opened.days}
           anchor={opened.parts.time || "09:00"}
           problem={edit.problem}
           onDate={edit.setDate}

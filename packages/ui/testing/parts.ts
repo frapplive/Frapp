@@ -50,6 +50,12 @@ const OWN_CLASS_SAYS: readonly [RegExp, string][] = [
   [/^fr:h-/, "height"],
   [/^fr:gap-/, "gap"],
 ];
+/** A list's or a button's own reset to none, over room the look gives it. */
+const RESETS_ROOM = "fr:p-0";
+const hasRoom = (style: object) =>
+  Object.entries(style).some(
+    ([key, value]) => key.startsWith("padding") && value !== 0,
+  );
 function refuseClassesOver(it: Look, part: string, worn: readonly string[]) {
   const { base = {}, when = {} } = it.parts[part]!;
   const said = new Set(
@@ -64,6 +70,11 @@ function refuseClassesOver(it: Look, part: string, worn: readonly string[]) {
         `${it.name}.${part} wears ${over}, which hides the look's ${key}`,
       );
     }
+  }
+  if (worn.includes(RESETS_ROOM) && hasRoom(base)) {
+    throw new Error(
+      `${it.name}.${part} wears ${RESETS_ROOM}, which hides the look's padding`,
+    );
   }
   // The reach's own `relative` is a class too, so a part its look places has
   // to say so again beside it.

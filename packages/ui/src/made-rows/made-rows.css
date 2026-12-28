@@ -1,0 +1,64 @@
+/* GENERATED from made-rows.look.ts. Don't edit: npm run looks:write -w packages/ui */
+@layer components {
+  .ui-made-rows-rows {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-made-rows-rows {
+    align-self: center;
+    gap: var(--fr-spacing-2_5);
+    padding-bottom: var(--fr-spacing-2);
+  }
+  .ui-made-rows-rows:where(.ui-made-rows-rows--at-beside) {
+    align-self: flex-start;
+  }
+  .ui-made-rows-row {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-made-rows-row {
+    flex-direction: row;
+    align-items: center;
+    gap: var(--fr-spacing-2_5);
+  }
+  .ui-made-rows-words {
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-made-rows-words {
+    font-size: var(--fr-text-body);
+    line-height: var(--fr-text-body--line-height);
+    letter-spacing: var(--fr-text-body--letter-spacing);
+    font-weight: var(--fr-text-body--font-weight);
+    flex-shrink: 1;
+    color: var(--fr-color-text-faint);
+  }
+  .ui-made-rows-words:where(.ui-made-rows-words--is-done) {
+    color: var(--fr-color-text);
+  }
+  .ui-made-rows-mark {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-made-rows-mark {
+    width: var(--fr-spacing-icon);
+    height: var(--fr-spacing-icon);
+    align-items: center;
+    justify-content: center;
+    border-radius: var(--fr-radius-full);
+  }
+  .ui-made-rows-mark:where(.ui-made-rows-mark--is-done) {
+    background-color: var(--fr-color-house-gold);
+  }
+  .ui-made-rows-mark:where(.ui-made-rows-mark--is-missed) {
+    border-width: 2px;
+    border-color: var(--fr-color-text-off);
+  }
+}

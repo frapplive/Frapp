@@ -51,8 +51,7 @@ export function pressHaptic(): void {
 
 /**
  * One light tap, for a commit: the press of a screen's main action (Mark
- * done, Save, Take attendance) in the new Frapp's action bar and buttons
- * (#6446). It answers the press, not the outcome, so it fires whether or not
+ * done, Save, Take attendance) in the action bar and on buttons. It answers the press, not the outcome, so it fires whether or not
  * the request then lands; a moment worth marking uses `successHaptic`.
  *
  * Best effort and silent, as `successHaptic` is.

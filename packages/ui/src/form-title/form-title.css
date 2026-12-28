@@ -1,0 +1,23 @@
+/* GENERATED from form-title.look.ts. Don't edit: npm run looks:write -w packages/ui */
+@layer components {
+  .ui-form-title-title {
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-form-title-title {
+    font-size: var(--fr-text-title);
+    line-height: var(--fr-text-title--line-height);
+    letter-spacing: var(--fr-text-title--letter-spacing);
+    font-weight: var(--fr-text-title--font-weight);
+    font-weight: var(--fr-font-weight-semibold);
+    color: var(--fr-color-text);
+  }
+  .ui-form-title-title:where(.ui-form-title-title--size-display) {
+    font-size: var(--fr-text-display-small);
+    line-height: var(--fr-text-display-small--line-height);
+    letter-spacing: var(--fr-text-display-small--letter-spacing);
+    font-weight: var(--fr-text-display-small--font-weight);
+    font-weight: var(--fr-font-weight-light);
+  }
+}

@@ -36,12 +36,8 @@ import { NewEventPane, type EventFormChat } from "../events/event-form";
 import { FindTimePane } from "./find-time-pane";
 import { NewTaskPane } from "../tasks/task-form";
 import { TextField } from "@repo/ui/web/field";
-import {
-  FormPane,
-  FormTitle,
-  PropertyRow,
-  useFocusFirst,
-} from "../ui/form-pane";
+import { FormPane, PropertyRow, useFocusFirst } from "../ui/form-pane";
+import { FormTitle } from "@repo/ui/web/form-title";
 import { IconButton } from "@repo/ui/web/icon-button";
 import { Picker } from "@repo/ui/web/picker";
 import { LinkButton } from "@repo/ui/web/link-button";
@@ -259,11 +255,8 @@ function PollForm({
           ref={titleRef}
           value={draft.question}
           maxLength={POLL_QUESTION_MAX_LENGTH}
-          aria-label={CREATE_CARD_WORDS.question}
-          placeholder={CREATE_CARD_WORDS.question}
-          onChange={(event) =>
-            kept.update({ ...draft, question: event.target.value })
-          }
+          label={CREATE_CARD_WORDS.question}
+          onChange={(title) => kept.update({ ...draft, question: title })}
         />
       }
     >

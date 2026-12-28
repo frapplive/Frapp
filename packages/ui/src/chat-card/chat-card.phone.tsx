@@ -3,6 +3,7 @@ import { StyleSheet, Text, View } from "react-native";
 import { color } from "@repo/theme/phone";
 import { emojiText } from "../emoji/emoji.phone";
 import { phoneLook } from "../look/phone";
+import { SkeletonWords } from "../skeleton/skeleton.phone";
 import { Symbol } from "../symbol/symbol.phone";
 import { chatCardLook } from "./chat-card.look";
 import {
@@ -124,6 +125,7 @@ export function CardButtons({ children }: { children: ReactNode }) {
 export function CardThing({
   symbol,
   read,
+  coming,
   type,
   title,
   line,
@@ -137,10 +139,19 @@ export function CardThing({
         </View>
         <View {...ui("words")}>
           {type ? <CardType>{type}</CardType> : null}
-          <Text {...ui("title", { ink: THING_INK[read] })}>
-            {emojiText(title, "body")}
-          </Text>
-          {line ? <CardLine>{line}</CardLine> : null}
+          {coming ? (
+            <>
+              <SkeletonWords />
+              <SkeletonWords size="meta" width="short" />
+            </>
+          ) : (
+            <>
+              <Text {...ui("title", { ink: THING_INK[read] })}>
+                {emojiText(title, "body")}
+              </Text>
+              {line ? <CardLine>{line}</CardLine> : null}
+            </>
+          )}
         </View>
         {end ? <View style={styles.end}>{end}</View> : null}
       </View>

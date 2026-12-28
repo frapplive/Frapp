@@ -1,6 +1,5 @@
 "use client";
 
-import { useLayoutEffect } from "react";
 import {
   useSuggestionChapterName,
   useSuggestionForm,
@@ -13,8 +12,8 @@ import {
   type SuggestionCard,
 } from "@repo/validation";
 import { TextArea } from "@repo/ui/web/field";
-import { FORM_TITLE_CLASS, FormPane, useFocusFirst } from "../ui/form-pane";
-import { growField } from "@repo/ui/web/grow-field";
+import { FormPane, useFocusFirst } from "../ui/form-pane";
+import { FormTitle } from "@repo/ui/web/form-title";
 import { Group } from "@repo/ui/web/group";
 import { SectionHeader } from "@repo/ui/web/section-header";
 import { Symbol } from "@repo/ui/web/symbol";
@@ -44,8 +43,7 @@ export function SuggestionFormPane({
   const chapter = useSuggestionChapterName();
   const form = useSuggestionForm({ editing, onSaved });
   const guard = useUnsavedGuard({ changed: form.changed });
-  const title = useFocusFirst<HTMLTextAreaElement>();
-  useLayoutEffect(() => growField(title.current), [title, form.draft.title]);
+  const title = useFocusFirst();
   return (
     <FormPane
       heading={editing ? WORDS.edit : WORDS.add}
@@ -64,22 +62,13 @@ export function SuggestionFormPane({
       failure={form.failure}
       guard={guard}
       title={
-        <textarea
+        <FormTitle
           ref={title}
-          data-grows
-          rows={1}
           value={form.draft.title}
           maxLength={SUGGESTION_TITLE_MAX}
           placeholder={WORDS.titlePlaceholder}
-          aria-label={WORDS.titleLabel}
-          onChange={(event) =>
-            form.set({ title: event.target.value.replace(/\n/g, " ") })
-          }
-          onKeyDown={(event) => {
-            // One line, however many it wraps to.
-            if (event.key === "Enter") event.preventDefault();
-          }}
-          className={`${FORM_TITLE_CLASS} fr:shrink-0 fr:resize-none`}
+          label={WORDS.titleLabel}
+          onChange={(next) => form.set({ title: next })}
         />
       }
       after={

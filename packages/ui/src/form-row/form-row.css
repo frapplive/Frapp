@@ -1,0 +1,97 @@
+/* GENERATED from form-row.look.ts. Don't edit: npm run looks:write -w packages/ui */
+@layer components {
+  .ui-form-row-line {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-form-row-line {
+    min-height: var(--fr-spacing-row);
+    justify-content: center;
+    padding-left: var(--fr-spacing-control-inset);
+    padding-right: var(--fr-spacing-control-inset);
+  }
+  .ui-form-row-line:where(.ui-form-row-line--holds-end) {
+    flex-direction: row;
+    justify-content: flex-start;
+    align-items: center;
+    gap: var(--fr-spacing-3);
+    padding-top: var(--fr-spacing-1_5);
+    padding-bottom: var(--fr-spacing-1_5);
+  }
+  .ui-form-row-line:where(.ui-form-row-line--holds-whole) {
+    gap: var(--fr-spacing-1);
+    padding-top: var(--fr-spacing-3);
+    padding-bottom: var(--fr-spacing-3);
+  }
+  .ui-form-row-title {
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-form-row-title {
+    font-size: var(--fr-text-body);
+    line-height: var(--fr-text-body--line-height);
+    letter-spacing: var(--fr-text-body--letter-spacing);
+    font-weight: var(--fr-text-body--font-weight);
+    font-weight: var(--fr-font-weight-semibold);
+    color: var(--fr-color-text);
+  }
+  .ui-form-row-title:where(.ui-form-row-title--by-touch) {
+    font-size: var(--fr-text-body-large);
+    line-height: var(--fr-text-body-large--line-height);
+    letter-spacing: var(--fr-text-body-large--letter-spacing);
+    font-weight: var(--fr-text-body-large--font-weight);
+    font-weight: var(--fr-font-weight-semibold);
+  }
+  .ui-form-row-end {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-form-row-end {
+    flex: 1 1 0%;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: var(--fr-spacing-2);
+  }
+  .ui-form-row-value {
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-form-row-value {
+    font-size: var(--fr-text-body);
+    line-height: var(--fr-text-body--line-height);
+    letter-spacing: var(--fr-text-body--letter-spacing);
+    font-weight: var(--fr-text-body--font-weight);
+    color: var(--fr-color-text);
+    text-align: right;
+    flex: 1 1 0%;
+  }
+  .ui-form-row-value:where(.ui-form-row-value--by-touch) {
+    font-size: var(--fr-text-label);
+    line-height: var(--fr-text-label--line-height);
+    letter-spacing: var(--fr-text-label--letter-spacing);
+    font-weight: var(--fr-text-label--font-weight);
+  }
+  .ui-form-row-problem {
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-form-row-problem {
+    font-size: var(--fr-text-meta);
+    line-height: var(--fr-text-meta--line-height);
+    letter-spacing: var(--fr-text-meta--letter-spacing);
+    font-weight: var(--fr-text-meta--font-weight);
+    color: var(--fr-color-bad);
+    padding-left: var(--fr-spacing-control-inset);
+    padding-right: var(--fr-spacing-control-inset);
+    padding-bottom: var(--fr-spacing-3);
+  }
+}

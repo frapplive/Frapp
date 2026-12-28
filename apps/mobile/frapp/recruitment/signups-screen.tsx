@@ -38,7 +38,7 @@ import { ErrorCard } from "@repo/ui/phone/error-card";
 import { Skeleton, SkeletonRow } from "@repo/ui/phone/skeleton";
 import { errorToast } from "@repo/ui/phone/toast";
 import { FormCodeCard, shareCode } from "./form-code";
-import { WarnStrip } from "./warn-strip";
+import { WarnStrip } from "@repo/ui/phone/warn-strip";
 
 /** A code's key for the picker: its label's id, `""` for the link with no code. */
 const keyOf = (code: RushSignupCode) => code.id ?? "";

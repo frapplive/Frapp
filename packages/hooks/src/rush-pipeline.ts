@@ -373,9 +373,9 @@ export interface RushCandidateAdder {
   origin?: "manual" | "pnm";
 }
 
-/** A row's meta line: "Added by Moiz Steenhuis" or "From the interest form". */
+/** A row's meta line: "Added by Moiz Steenhuis" or "From the sign-up form". */
 export function rushAddedByLine(candidate: RushCandidateAdder): string {
   return candidate.origin === "pnm" || candidate.created_by_name === null
-    ? "From the interest form"
+    ? "From the sign-up form"
     : `Added by ${candidate.created_by_name}`;
 }

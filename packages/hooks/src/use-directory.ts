@@ -31,6 +31,7 @@ import {
   isBaseRole,
   leftOutOf,
   needsBaseRole,
+  NO_BASE_ROLE_LABEL,
   NEW_MEMBER_ROLE_SYSTEM_KEY,
   PHONE_REACH_FILTER_OPTIONS,
   PHONE_REACH_LABEL,
@@ -80,7 +81,7 @@ import { filtersOn, type FilterRange, type FilterRow } from "./filter-rows";
 import { onFirstTry } from "./first-try";
 import { useKeptView } from "./kept-view";
 import { matchWords } from "./lit-words";
-import { NO_BASE_ROLE_FILTER, NO_BASE_ROLE_LABEL } from "./member-assignments";
+import { NO_BASE_ROLE_FILTER } from "./member-assignments";
 import {
   assignsRole,
   callerReach,

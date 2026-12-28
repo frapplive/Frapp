@@ -3,7 +3,6 @@ import {
   MESSAGE_REMINDER_MAX_AHEAD_DAYS,
   customReminderWord,
   messageReminderPresetTime,
-  reminderEntryToDate,
   reminderSetDescription,
 } from "./use-message-reminders";
 
@@ -58,19 +57,6 @@ describe("reminderSetDescription (#4957)", () => {
     expect(reminderSetDescription(new Date(2026, 10, 16, 9, 0), now)).toMatch(
       /^I'll remind you Monday at 9:00\sAM\.$/,
     );
-  });
-});
-
-describe("reminderEntryToDate", () => {
-  it("reads a picked day and time in the member's own time zone", () => {
-    expect(reminderEntryToDate("2026-11-20T17:30")).toEqual(
-      new Date(2026, 10, 20, 17, 30),
-    );
-  });
-
-  it("reads nothing while the day or the time is missing", () => {
-    expect(reminderEntryToDate("2026-11-20T")).toBeNull();
-    expect(reminderEntryToDate("T17:30")).toBeNull();
   });
 });
 

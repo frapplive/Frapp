@@ -2,7 +2,10 @@
 
 import { type ReactNode, type RefObject, useLayoutEffect, useRef } from "react";
 import { RECORDING_SCREEN_WORDS } from "@repo/hooks/meeting-capture";
-import type { RecorderBarView } from "@repo/hooks/recorder-bar-view";
+import {
+  recorderBarDot,
+  type RecorderBarView,
+} from "@repo/hooks/recorder-bar-view";
 import { RECORDER_LEVEL_SAMPLES } from "@repo/hooks/recorder-row";
 import type { RecordingStatus } from "@repo/hooks/recorder-row-view";
 import { WEB_MEETING_RECORDER_COPY } from "@repo/validation";
@@ -10,37 +13,13 @@ import { Button } from "@repo/ui/web/button";
 import { cn } from "../ui/cn";
 import { Dialog } from "@repo/ui/web/dialog";
 import { IconButton } from "@repo/ui/web/icon-button";
+import { LiveDot } from "@repo/ui/web/live-dot";
 import { Symbol } from "@repo/ui/web/symbol";
 
 /**
  * The recorder's pieces on the web (#8011), the phone's under the same names
  * (`apps/mobile/frapp/minutes/recorder-bar.tsx`, `recorder-parts.tsx`).
  */
-
-const DOT_CLASSES = {
-  live: "fr:bg-bad fr:animate-breathe fr:motion-reduce:animate-none",
-  paused: "fr:bg-text-muted",
-  kept: "fr:bg-warn",
-} as const;
-
-/** Recording: a red dot that breathes; paused: grey; still to be sent: amber. */
-export function LiveDot({
-  tone,
-  label,
-}: {
-  tone: keyof typeof DOT_CLASSES;
-  /** Said by a screen reader, where nothing beside it says the same. */
-  label?: string;
-}) {
-  return (
-    <span
-      role={label ? "img" : undefined}
-      aria-label={label}
-      aria-hidden={label ? undefined : true}
-      className={cn("fr:size-live-dot fr:rounded-full", DOT_CLASSES[tone])}
-    />
-  );
-}
 
 /** Half of what is read: beside the page's buttons there is room for nine. */
 const LEVEL_BARS = RECORDER_LEVEL_SAMPLES / 2;
@@ -156,16 +135,7 @@ export function RecorderCapsule({
       ) : view.kind === "stalled" ? (
         <Trouble>{RECORDING_SCREEN_WORDS.micNotStarted}</Trouble>
       ) : (
-        <LiveDot
-          tone={live ? "live" : "paused"}
-          label={
-            live
-              ? RECORDING_SCREEN_WORDS.recording
-              : waits
-                ? WEB_MEETING_RECORDER_COPY.checking
-                : RECORDING_SCREEN_WORDS.paused
-          }
-        />
+        <LiveDot {...recorderBarDot(view)} />
       )}
       {view.kind === "stalled" ? null : <Clock>{view.clock}</Clock>}
       {running ? (
@@ -312,7 +282,7 @@ export function RecordAsk({
 const STATUS_ICONS = {
   sending: "upload",
   drafting: "minutes",
-  offline: "offline",
+  offline: "cloudOff",
 } as const satisfies Record<RecordingStatus["kind"], unknown>;
 
 /**

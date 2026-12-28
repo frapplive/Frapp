@@ -816,7 +816,7 @@ describe("ChatRealtimeManager — channel reopen (#783)", () => {
     const firstInbox = channels.get(inboxTopic(ME));
     expect(firstInbox).toBeDefined();
 
-    // A remount of the binding's owner (web's `DashboardShell`) runs this
+    // A remount of the binding's owner (web's `ShellLive`) runs this
     // cycle: destroy() removes the inbox fire-and-forget and
     // configure() immediately recreates it on the same topic. A re-auth never
     // destroys (#3002).

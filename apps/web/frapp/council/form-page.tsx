@@ -15,7 +15,7 @@ import {
 import { moreLabel } from "@repo/validation";
 import { CodeNameDialog } from "../recruitment/code-name-dialog";
 import { FormCodeCard, formUrl } from "../recruitment/form-code";
-import { WarnStrip } from "../recruitment/warn-strip";
+import { WarnStrip } from "@repo/ui/web/warn-strip";
 import { ConfirmDelete } from "../settings/roles-parts";
 import { ReadOnlyRow } from "../shell/read-only-row";
 import { Button } from "@repo/ui/web/button";
@@ -29,7 +29,6 @@ import { SectionHeader } from "@repo/ui/web/section-header";
 import { LinkButton } from "@repo/ui/web/link-button";
 import { ErrorCard } from "@repo/ui/web/error-card";
 import { Skeleton, SkeletonRow } from "@repo/ui/web/skeleton";
-import { Symbol } from "@repo/ui/web/symbol";
 import { tellAs } from "@repo/ui/web/toast";
 import { copyText } from "@repo/ui/web/copy";
 
@@ -211,9 +210,7 @@ function Standing({
     <div className="fr:mb-5 fr:flex fr:flex-col fr:gap-2">
       {standing ? (
         <WarnStrip
-          symbol={
-            stopped ? <Symbol name="pause" /> : <Symbol name="calendar" />
-          }
+          symbol={stopped ? "pause" : "calendar"}
           lead={standing}
           action={
             stopped && page.manage ? (
@@ -227,9 +224,7 @@ function Standing({
           }
         />
       ) : null}
-      {leftOff ? (
-        <WarnStrip symbol={<Symbol name="home" />} lead={leftOff} />
-      ) : null}
+      {leftOff ? <WarnStrip symbol="home" lead={leftOff} /> : null}
     </div>
   );
 }

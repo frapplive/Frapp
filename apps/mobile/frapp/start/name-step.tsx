@@ -16,7 +16,8 @@ import { Field, TextField } from "@repo/ui/phone/field";
 import type { MenuEntry } from "@repo/ui/phone/menu";
 import type { HeldPhoto } from "./held-photo";
 import { Aside, Stage } from "./stage";
-import { Later, Says, TermsLine } from "./words";
+import { Later } from "@repo/ui/phone/start-later";
+import { Says, TermsLine } from "./words";
 
 /**
  * Who you are, with your own frame over the fire filling in as you type

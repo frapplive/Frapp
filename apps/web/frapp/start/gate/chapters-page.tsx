@@ -14,13 +14,14 @@ import {
 import { START_WORDS } from "@repo/validation";
 import { useSelectChapter } from "@/lib/auth/select-chapter";
 import { JOIN_PATH } from "../../routes";
-import { ChapterMark } from "../../shell/chapter-mark";
+import { ChapterMark } from "@repo/ui/web/chapter-mark";
 import { Button } from "@repo/ui/web/button";
 import { cn } from "../../ui/cn";
 import { useFailureToast } from "@repo/ui/web/failure-toast";
 import { errorToast } from "@repo/ui/web/toast";
 import { AwayProvider } from "../away";
-import { Card, CardRow, Opens, RowWords } from "../find/cards";
+import { FindRow, FindWords, Opens } from "@repo/ui/web/find-card";
+import { Card } from "../find/cards";
 import { useLeaving } from "../leaving";
 import { Stage } from "../stage";
 import { Later, Says } from "../words";
@@ -135,7 +136,7 @@ function ChapterRow({
 }) {
   return (
     <div className={cn(behind && "fr:opacity-in-flight")}>
-      <CardRow
+      <FindRow
         track="your-chapters: open"
         label={`${name}, ${school}`}
         ruled={ruled}
@@ -149,9 +150,9 @@ function ChapterRow({
         >
           <ChapterMark name={name} text={letters} size="large" />
         </span>
-        <RowWords title={name} detail={school} />
+        <FindWords title={name} detail={school} />
         <Opens />
-      </CardRow>
+      </FindRow>
     </div>
   );
 }

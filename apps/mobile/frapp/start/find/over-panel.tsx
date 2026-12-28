@@ -1,12 +1,5 @@
-import { type ReactNode, useEffect } from "react";
-import {
-  AccessibilityInfo,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-} from "react-native";
+import { useEffect } from "react";
+import { AccessibilityInfo, StyleSheet, Text, View } from "react-native";
 import type {
   FindFlow,
   FindResults,
@@ -14,109 +7,19 @@ import type {
 } from "@repo/hooks/use-find-flow";
 import type { FindSchools, FoundSchool } from "@repo/hooks/use-typed-school";
 import { START_WORDS } from "@repo/validation";
-import {
-  color,
-  elevation,
-  opacity,
-  radius,
-  size,
-  space,
-  text,
-} from "@repo/theme/phone";
-import { pressState, pressTag } from "@repo/ui/phone/press-name";
+import { color, opacity, space, text } from "@repo/theme/phone";
 import { useUi } from "@repo/ui/phone/around";
+import {
+  FindAdd,
+  FindCard,
+  FindPill,
+  FindRow,
+  FindWords,
+  Opens,
+} from "@repo/ui/phone/find-card";
+import { LinkButton } from "@repo/ui/phone/link-button";
 import { Skeleton, SkeletonWords } from "@repo/ui/phone/skeleton";
-import { Symbol } from "@repo/ui/phone/symbol";
-import { touchReach } from "@repo/ui/phone/touch";
 import type { Leaving } from "../leaving";
-
-/**
- * A card standing on the panel, over the house. What is in it scrolls when
- * there is more than the space above the keyboard has room for; `foot` stays.
- */
-export function Card({
-  children,
-  foot,
-}: {
-  children: ReactNode;
-  foot?: ReactNode;
-}) {
-  return (
-    <View style={styles.card}>
-      <ScrollView
-        style={styles.scroll}
-        keyboardShouldPersistTaps="handled"
-        alwaysBounceVertical={false}
-        overScrollMode="never"
-      >
-        {children}
-      </ScrollView>
-      {foot}
-    </View>
-  );
-}
-
-/** At the end of a line that opens something. */
-export function Opens() {
-  return <Symbol name="open" tint={color.textMuted} />;
-}
-
-/** A line of a card that opens something. */
-export function CardRow({
-  track,
-  label,
-  ruled = false,
-  onPress,
-  children,
-}: {
-  track: string;
-  /** All of it, for a screen reader. */
-  label: string;
-  /** Under another. */
-  ruled?: boolean;
-  onPress: () => void;
-  children: ReactNode;
-}) {
-  return (
-    <Pressable
-      {...pressTag(track)}
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      onPress={onPress}
-      style={({ pressed }) => [
-        styles.row,
-        ruled && styles.ruled,
-        pressed && styles.rowPressed,
-      ]}
-    >
-      {children}
-    </Pressable>
-  );
-}
-
-export function RowWords({
-  title,
-  detail,
-  status,
-}: {
-  title: string;
-  detail?: string | null;
-  status?: string;
-}) {
-  return (
-    <View style={styles.words}>
-      <Text style={styles.title} numberOfLines={2}>
-        {title}
-      </Text>
-      {detail ? (
-        <Text style={styles.detail} numberOfLines={2}>
-          {detail}
-        </Text>
-      ) : null}
-      {status ? <Text style={styles.status}>{status}</Text> : null}
-    </View>
-  );
-}
 
 /**
  * The schools on Frapp's own list that what is typed could be. A tap is the
@@ -129,21 +32,21 @@ export function Schools({
 }: FindSchools & { onPick: (school: FoundSchool) => void }) {
   useSaidAloud(behind ? null : START_WORDS.schoolCount(rows.length));
   return (
-    <Card>
+    <FindCard>
       <View testID="find-schools" accessibilityState={{ busy: behind }}>
         {rows.map((school, index) => (
-          <View key={school.id} style={index > 0 && styles.ruled}>
-            <CardRow
-              track="find-chapter: pick a school"
-              label={[school.name, school.short].filter(Boolean).join(", ")}
-              onPress={() => onPick(school)}
-            >
-              <RowWords title={school.name} detail={school.short} />
-            </CardRow>
-          </View>
+          <FindRow
+            key={school.id}
+            track="find-chapter: pick a school"
+            label={[school.name, school.short].filter(Boolean).join(", ")}
+            ruled={index > 0}
+            onPress={() => onPick(school)}
+          >
+            <FindWords title={school.name} detail={school.short} />
+          </FindRow>
         ))}
       </View>
-    </Card>
+    </FindCard>
   );
 }
 
@@ -160,25 +63,14 @@ export function Results({ flow }: { flow: FindFlow }) {
   // As tall as the answer that there is none, so the card doesn't jump to it.
   const asking = state === "asking" && rows.length === 0;
   return (
-    <Card
+    <FindCard
       foot={
-        <Pressable
-          {...pressTag("find-chapter: add your chapter")}
-          accessibilityRole="button"
-          accessibilityLabel={START_WORDS.add(add)}
+        <FindAdd
+          track="find-chapter: add your chapter"
+          label={START_WORDS.add(add)}
+          ruled={!none && !asking}
           onPress={flow.addByHand}
-          style={({ pressed }) => [
-            styles.row,
-            styles.add,
-            !none && !asking && styles.ruled,
-            pressed && styles.rowPressed,
-          ]}
-        >
-          <Symbol name="plus" tint={color.textMuted} />
-          <Text style={styles.addWords} numberOfLines={1}>
-            {START_WORDS.add(add)}
-          </Text>
-        </Pressable>
+        />
       }
     >
       {state === "failed" ? (
@@ -186,7 +78,9 @@ export function Results({ flow }: { flow: FindFlow }) {
           <Text style={[styles.line, styles.words]}>
             {START_WORDS.searchFailed}
           </Text>
-          <LinkWords
+          <LinkButton
+            tone="words"
+            underlined
             label={START_WORDS.tryAgain}
             track="find-chapter: search again"
             onPress={flow.askAgain}
@@ -214,43 +108,41 @@ export function Results({ flow }: { flow: FindFlow }) {
       ) : null}
       <View testID="find-results" accessibilityState={{ busy: behind }}>
         {rows.map((chapter, index) => (
-          <View key={chapter.id} style={index > 0 && styles.ruled}>
-            <Found chapter={chapter} onPress={() => flow.pick(chapter)} />
-          </View>
+          <Found
+            key={chapter.id}
+            chapter={chapter}
+            ruled={index > 0}
+            onPress={() => flow.pick(chapter)}
+          />
         ))}
       </View>
-    </Card>
+    </FindCard>
   );
 }
 
 /** A chapter to set up, or one that is on Frapp already. */
 function Found({
   chapter: { name, detail, onFrapp },
-  onPress,
+  ...row
 }: {
   chapter: FoundChapter;
+  ruled: boolean;
   onPress: () => void;
 }) {
   const status = onFrapp ? START_WORDS.onFrapp : START_WORDS.notOnFrapp;
   return (
-    <CardRow
+    <FindRow
+      {...row}
       track={
         onFrapp
           ? "find-chapter: chapter on Frapp"
           : "find-chapter: start chapter"
       }
       label={[name, detail, status].filter(Boolean).join(", ")}
-      onPress={onPress}
     >
-      <RowWords title={name} detail={detail} status={status} />
-      {onFrapp ? (
-        <Opens />
-      ) : (
-        <View style={styles.pill}>
-          <Text style={styles.pillWords}>{START_WORDS.setUp}</Text>
-        </View>
-      )}
-    </CardRow>
+      <FindWords title={name} detail={detail} status={status} />
+      {onFrapp ? <Opens /> : <FindPill label={START_WORDS.setUp} />}
+    </FindRow>
   );
 }
 
@@ -273,20 +165,20 @@ function useSaidAloud(says: string | null) {
 /** The invites sent to this account's own address. */
 export function Invites({ flow }: { flow: FindFlow }) {
   return (
-    <Card>
+    <FindCard>
       {flow.invites.map(({ id, name, from, open }, index) => (
-        <View key={id} style={index > 0 && styles.ruled}>
-          <CardRow
-            track="find-chapter: open an invite"
-            label={`${name}, ${from}`}
-            onPress={open}
-          >
-            <RowWords title={name} detail={from} />
-            <Opens />
-          </CardRow>
-        </View>
+        <FindRow
+          key={id}
+          track="find-chapter: open an invite"
+          label={`${name}, ${from}`}
+          ruled={index > 0}
+          onPress={open}
+        >
+          <FindWords title={name} detail={from} />
+          <Opens />
+        </FindRow>
       ))}
-    </Card>
+    </FindCard>
   );
 }
 
@@ -296,86 +188,24 @@ export function Invites({ flow }: { flow: FindFlow }) {
  */
 export function RelayCard({ leaving }: { leaving: Leaving }) {
   return (
-    <Card>
+    <FindCard>
       <View style={styles.relay}>
         <Text style={styles.title}>{START_WORDS.relay}</Text>
-        <LinkWords
+        <LinkButton
+          tone="words"
+          underlined
           label={START_WORDS.otherSignIn}
-          busy={leaving.busy}
+          pending={leaving.busy}
           onPress={leaving.out}
         />
       </View>
-    </Card>
-  );
-}
-
-const LINK_REACH = touchReach(text("label").lineHeight as number);
-
-/** Words that are pressed, in a card. */
-function LinkWords({
-  label,
-  track,
-  busy = false,
-  onPress,
-}: {
-  label: string;
-  track?: string;
-  busy?: boolean;
-  onPress: () => void;
-}) {
-  return (
-    <Pressable
-      {...pressTag(track ?? label, pressState(false, busy))}
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      accessibilityState={{ disabled: busy }}
-      disabled={busy}
-      hitSlop={LINK_REACH}
-      onPress={onPress}
-    >
-      {({ pressed }) => (
-        <Text style={[styles.link, pressed && styles.linkPressed]}>
-          {label}
-        </Text>
-      )}
-    </Pressable>
+    </FindCard>
   );
 }
 
 const styles = StyleSheet.create({
-  card: {
-    flexShrink: 1,
-    overflow: "hidden",
-    borderRadius: radius.bubble,
-    borderWidth: 1,
-    borderColor: color.lineStrong,
-    backgroundColor: color.raised,
-    ...elevation("float"),
-  },
-  scroll: { flexGrow: 0, flexShrink: 1 },
-  row: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: space[3],
-    minHeight: size.rowLarge,
-    paddingVertical: space[2.5],
-    paddingHorizontal: space[3.5],
-  },
-  rowPressed: { backgroundColor: color.held },
-  ruled: { borderTopWidth: 1, borderTopColor: color.line },
   words: { flex: 1, minWidth: 0 },
   title: { ...text("body", "semibold"), color: color.text },
-  detail: { ...text("meta"), color: color.textMuted },
-  status: { ...text("meta"), color: color.textFaint },
-  pill: {
-    paddingVertical: space[1.5],
-    paddingHorizontal: space[3.5],
-    borderRadius: radius.full,
-    backgroundColor: color.mainButton,
-  },
-  pillWords: { ...text("meta", "bold"), color: color.onMainButton },
-  add: { minHeight: size.composer },
-  addWords: { ...text("body", "medium"), flex: 1, color: color.text },
   failed: {
     flexDirection: "row",
     alignItems: "center",
@@ -387,10 +217,4 @@ const styles = StyleSheet.create({
   none: { paddingTop: space[3], paddingHorizontal: space[3.5] },
   unanswered: { opacity: opacity.hidden },
   relay: { gap: space[2], padding: space[3.5] },
-  link: {
-    ...text("label", "semibold"),
-    color: color.text,
-    textDecorationLine: "underline",
-  },
-  linkPressed: { color: color.textMuted },
 });

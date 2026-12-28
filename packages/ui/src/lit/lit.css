@@ -1,0 +1,12 @@
+/* GENERATED from lit.look.ts. Don't edit: npm run looks:write -w packages/ui */
+@layer components {
+  .ui-lit-mark {
+    border-radius: var(--fr-radius-mark);
+    background-color: var(--accent-subtle-bg, #342b11);
+    color: var(--accent-text, #e7c86b);
+  }
+  .ui-lit-mark:where(.ui-lit-mark--room-own) {
+    padding-left: var(--fr-spacing-0_5);
+    padding-right: var(--fr-spacing-0_5);
+  }
+}

@@ -5,7 +5,7 @@ import {
   COUNCIL_JOBS,
   COUNCIL_OFFICERS_WORDS as WORDS,
 } from "@repo/validation";
-import { ChapterMark } from "../shell/chapter-mark";
+import { ChapterMark } from "@repo/ui/web/chapter-mark";
 import { Chip } from "@repo/ui/web/chip";
 import { cn } from "../ui/cn";
 import { EmptyPlace } from "@repo/ui/web/empty-place";

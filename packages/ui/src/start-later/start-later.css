@@ -1,0 +1,54 @@
+/* GENERATED from start-later.look.ts. Don't edit: npm run looks:write -w packages/ui */
+@layer components {
+  .ui-start-later-frame {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-start-later-frame {
+    flex-direction: row;
+    align-items: center;
+    justify-content: center;
+    align-self: center;
+    gap: var(--fr-spacing-2);
+    flex-shrink: 1;
+    min-height: var(--fr-spacing-touch);
+    max-width: 100%;
+    padding-left: var(--fr-spacing-4);
+    padding-right: var(--fr-spacing-4);
+    color: var(--fr-color-text-muted);
+  }
+  .ui-start-later-frame:where(.ui-start-later-frame--at-beside) {
+    align-self: flex-start;
+    padding-left: var(--fr-spacing-0);
+    padding-right: var(--fr-spacing-0);
+  }
+  .ui-start-later-frame:where(.ui-start-later-frame--is-strong) {
+    color: var(--fr-color-text);
+  }
+  .ui-start-later-frame:where(.ui-start-later-frame--is-held) {
+    color: var(--fr-color-text-faint);
+  }
+  @media (hover: hover) {
+    .ui-start-later-frame:where(.ui-start-later-frame--hover-words:hover:not(:disabled, [aria-disabled="true"])) {
+      color: var(--fr-color-text);
+    }
+  }
+  .ui-start-later-frame:where(.ui-start-later-frame--press-words:active:not(:disabled, [aria-disabled="true"])) {
+    color: var(--fr-color-text);
+  }
+  .ui-start-later-words {
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-start-later-words {
+    font-size: var(--fr-text-label);
+    line-height: var(--fr-text-label--line-height);
+    letter-spacing: var(--fr-text-label--letter-spacing);
+    font-weight: var(--fr-text-label--font-weight);
+    flex-shrink: 1;
+    font-weight: var(--fr-font-weight-medium);
+  }
+}

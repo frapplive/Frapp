@@ -1,6 +1,6 @@
 import type { PublicInterestForm } from "@repo/hooks";
 import { chapterInitials, COUNCIL_FORM_COPY as COPY } from "@repo/validation";
-import { ChapterMark } from "../../shell/chapter-mark";
+import { ChapterMark } from "@repo/ui/web/chapter-mark";
 import { Checkbox } from "@repo/ui/web/checkbox";
 import { Group } from "@repo/ui/web/group";
 import { SectionHeader } from "@repo/ui/web/section-header";

@@ -20,11 +20,11 @@ export const TICKET_COLOURS = [
 
 /**
  * A part in each color a ticket comes in: `ticketStub` is its bright end, and
- * `ticket` the same color with the lights down.
+ * `ticket` the same color with the lights down. `dot` is the one a day wears.
  */
 export const inEachColour = (
-  key: "backgroundColor" | "fill",
-  family: "ticket" | "ticketStub",
+  key: "backgroundColor" | "borderColor" | "fill",
+  family: "ticket" | "ticketStub" | "dot",
 ): Record<TicketColour, Style> => each((it) => ({ [key]: `${family}.${it}` }));
 
 /** The dark color again, cut as paper: light falls across it. */

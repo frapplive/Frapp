@@ -1,29 +1,9 @@
 "use client";
 
 import { OWN_PROFILE_WORDS } from "@repo/hooks/own-profile";
-import {
-  Skeleton,
-  SkeletonNameCard,
-  SkeletonWords,
-} from "@repo/ui/web/skeleton";
 import { FactBars } from "@repo/ui/web/fact";
-
-/** Your numbers, on their way: the strip they stand in. */
-export function FigureBars() {
-  return (
-    <div
-      aria-hidden="true"
-      className="fr:flex fr:rounded-pane fr:border fr:border-line fr:py-3"
-    >
-      {[0, 1, 2].map((figure) => (
-        <div key={figure} className="fr:flex-1 fr:px-4">
-          <SkeletonWords size="title" width="short" />
-          <SkeletonWords size="label" width="medium" />
-        </div>
-      ))}
-    </div>
-  );
-}
+import { FigureBars } from "@repo/ui/web/figures";
+import { Skeleton, SkeletonNameCard } from "@repo/ui/web/skeleton";
 
 /** Your Profile while it loads. */
 export function ProfileBars() {

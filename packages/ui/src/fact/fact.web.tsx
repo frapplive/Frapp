@@ -206,7 +206,7 @@ export function FactBars({ rows = 3 }: { rows?: number }) {
           key={row}
           role="listitem"
           aria-hidden="true"
-          className="fr:flex fr:min-h-row fr:items-center fr:gap-3 fr:px-control-inset"
+          className={uiClass("frame", { place: "box" })}
         >
           <span className="fr:w-fact-label">
             <SkeletonWords size="label" width="long" />

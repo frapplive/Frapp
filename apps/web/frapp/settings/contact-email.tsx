@@ -9,8 +9,8 @@ import {
   useRemoveContactEmail,
 } from "@repo/hooks/use-contact-email";
 import { failureLine } from "@repo/hooks/error-copy";
-import { EmailCodeDialog } from "../ui/email-code-dialog";
 import { MoreMenu } from "@repo/ui/web/menu";
+import { EmailCode } from "@repo/ui/web/email-code";
 import { Group } from "@repo/ui/web/group";
 import { Row } from "@repo/ui/web/row";
 import { SectionHeader } from "@repo/ui/web/section-header";
@@ -166,9 +166,9 @@ export function ContactEmails() {
         }}
         onConfirm={removeIt}
       />
-      <EmailCodeDialog
+      <EmailCode
         open={open}
-        onOpenChange={setOpen}
+        onClose={() => setOpen(false)}
         title={WORDS.contactEmailAdd}
         field={{
           label: WORDS.contactEmailField,

@@ -1,0 +1,32 @@
+/* GENERATED from audience-line.look.ts. Don't edit: npm run looks:write -w packages/ui */
+@layer components {
+  .ui-audience-line-line {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-audience-line-line {
+    flex-direction: row;
+    align-items: center;
+    gap: var(--fr-spacing-2);
+    flex-shrink: 1;
+    color: var(--fr-color-text-muted);
+  }
+  .ui-audience-line-line:where(.ui-audience-line-line--is-unsaid) {
+    opacity: var(--fr-opacity-hidden);
+  }
+  .ui-audience-line-words {
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-audience-line-words {
+    font-size: var(--fr-text-label);
+    line-height: var(--fr-text-label--line-height);
+    letter-spacing: var(--fr-text-label--letter-spacing);
+    font-weight: var(--fr-text-label--font-weight);
+    flex-shrink: 1;
+    color: var(--fr-color-text-muted);
+  }
+}

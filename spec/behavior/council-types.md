@@ -330,7 +330,7 @@ Titles are common ones from campus pages, not a standard: Panhellenic from [Ole 
 
 **The UI design needs one change here:** the council tab set comes from the council's recruitment model, not from `kind` alone ([§ Changes](#changes-the-sibling-designs-need)).
 
-**Why Events stays second everywhere.** A chapter's tabs are Chat, Events, Tasks, More ([`navigation.md`](../ui/mobile/navigation.md)). A council keeps Chat and Events where a member already reaches for them, and swaps only the third: Recruitment where the council runs it, otherwise Chapters, its member list. That's the UI design's council tab bar with Recruitment as the third tab, carried to every type.
+**Why Events stays second everywhere.** This table was drawn when a chapter's tabs were Chat, Events, Tasks and More; today's are in [`navigation.md`](../ui/mobile/navigation.md#the-bar-and-its-four-tabs). A council keeps Chat and Events where a member already reaches for them, and swaps only the third: Recruitment where the council runs it, otherwise Chapters, its member list. That's the UI design's council tab bar with Recruitment as the third tab, carried to every type.
 
 ## Phasing
 

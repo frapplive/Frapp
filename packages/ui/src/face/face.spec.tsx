@@ -152,3 +152,11 @@ it.each([
   expect(web.props.size).toBe(symbolSize);
   expect(phone.props.size).toBe(symbolSize);
 });
+
+it("draws a round thing's symbol regular at the size a row has", () => {
+  const props = { name: null, shape: "notice", symbol: "school" } as const;
+  expect(draw(WebFace, props).findByType(WebSymbol).props.size).toBe("regular");
+  expect(draw(PhoneFace, props).findByType(PhoneSymbol).props.size).toBe(
+    "regular",
+  );
+});

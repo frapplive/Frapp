@@ -1,6 +1,6 @@
 import type { FoundFlow } from "@repo/hooks/use-found-flow";
 import { START_WORDS } from "@repo/validation";
-import { MadeRows } from "../made-rows";
+import { MadeRows } from "@repo/ui/phone/made-rows";
 import { Stage } from "../stage";
 import { Says } from "../words";
 

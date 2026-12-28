@@ -98,7 +98,7 @@ import {
   type ComposerAsk,
   type ComposerSend,
 } from "@/frapp/chat/composer";
-import { FrappIntelligenceMark } from "@/frapp/ask/wordmark";
+import { IntelligenceMark } from "@repo/ui/phone/intelligence-mark";
 import { MentionList } from "@/frapp/chat/mention-list";
 import { mentionListSaid } from "@repo/hooks/mention-rows";
 import type { ComposerMentions } from "@repo/hooks/composer-mentions";
@@ -976,7 +976,7 @@ it("names Frapp's own row with its mark, and picks it", async () => {
     );
   });
   const drawn = list!.root.findByType(SuggestList).props;
-  expect(drawn.rows[0].wordmark.type).toBe(FrappIntelligenceMark);
+  expect(drawn.rows[0].wordmark.type).toBe(IntelligenceMark);
   drawn.onPick(0);
   expect(pick).toHaveBeenCalledWith(ask);
 });

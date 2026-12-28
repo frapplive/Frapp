@@ -1,0 +1,79 @@
+/* GENERATED from channel-turn.look.ts. Don't edit: npm run looks:write -w packages/ui */
+@layer components {
+  .ui-channel-turn-frame {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-channel-turn-frame {
+    gap: var(--fr-spacing-3);
+    padding-block: var(--fr-spacing-3_5);
+    padding-left: var(--fr-spacing-4);
+    padding-right: var(--fr-spacing-4);
+    border-radius: var(--fr-radius-pane);
+    border-width: 1px;
+    border-color: var(--fr-color-house-gold-line);
+    background-color: var(--fr-color-pane);
+    box-shadow: var(--fr-shadow-ask-glow);
+  }
+  .ui-channel-turn-head {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-channel-turn-head {
+    flex-direction: row;
+    align-items: flex-start;
+    gap: var(--fr-spacing-2);
+  }
+  .ui-channel-turn-head:where(.ui-channel-turn-head--by-touch) {
+    gap: var(--fr-spacing-0);
+  }
+  .ui-channel-turn-names {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-channel-turn-names {
+    flex: 1 1 0%;
+    gap: var(--fr-spacing-1);
+  }
+  .ui-channel-turn-name {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-channel-turn-name {
+    flex-direction: row;
+    align-items: center;
+    gap: var(--fr-spacing-2);
+  }
+  .ui-channel-turn-only {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-channel-turn-only {
+    flex-direction: row;
+    align-items: center;
+    gap: var(--fr-spacing-1_5);
+    color: var(--fr-color-text-muted);
+  }
+  .ui-channel-turn-only-words {
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-channel-turn-only-words {
+    font-size: var(--fr-text-meta);
+    line-height: var(--fr-text-meta--line-height);
+    letter-spacing: var(--fr-text-meta--letter-spacing);
+    font-weight: var(--fr-text-meta--font-weight);
+    color: var(--fr-color-text-muted);
+  }
+}

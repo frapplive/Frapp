@@ -138,7 +138,6 @@ export const SYMBOLS = {
   thumbsDown: "thumbs-down",
   thinkHarder: "lightbulb",
   thinking: "loader-circle",
-  bot: "bot",
   // Events, tasks and minutes
   event: "calendar-days",
   addToCalendar: "calendar-plus",
@@ -174,8 +173,8 @@ export const SYMBOLS = {
   help: "circle-question-mark",
   details: "info",
   lock: "lock",
-  offline: "wifi-off",
   notSynced: "cloud-exclamation-point",
+  // Offline, wherever it is said.
   cloudOff: "cloud-off",
   unavailable: "circle-minus",
   // Someone else on the list may be this person (#5985).

@@ -26,7 +26,8 @@ import {
 } from "@repo/validation";
 import { chatDeepLink } from "@/lib/chat/chat-links";
 import { usePaidWriteHold } from "../chat/chapter-modules";
-import { RemindDialog } from "../chat/remind-dialog";
+import { REMIND_TIMES } from "@repo/hooks/when-times";
+import { WhenDialog } from "../chat/when-dialog";
 import { remindEntry } from "../chat/remind-entry";
 import { CouncilAnswerDialog } from "../council/council-answer-dialog";
 import { taskPagePath } from "../tasks/task-paths";
@@ -106,12 +107,12 @@ export function NeedsYou() {
   const [picking, setPicking] = useState<string | null>(null);
   const dialog = (
     <>
-      <RemindDialog
+      <WhenDialog
         open={picking !== null}
+        times={REMIND_TIMES}
         onClose={() => setPicking(null)}
         onPick={(at) => {
           if (picking) writes.remind(picking, at);
-          setPicking(null);
         }}
       />
       <CouncilAnswerDialog answer={council} />

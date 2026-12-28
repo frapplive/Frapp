@@ -192,8 +192,7 @@ describe("an answer asked from a channel", () => {
     expect(row).toHaveTextContent(ASK_COPY.only_you);
     expect(row).toHaveTextContent("when is formal");
     expect(row).toHaveTextContent("Formal is Saturday, April 11.");
-    expect(row.className).toContain("fr:shadow-ask-glow");
-    expect(row.className).toContain("fr:border-house-gold-line");
+    expect(row).toHaveClass("ui-channel-turn-frame");
   });
 
   it("draws nothing, and asks nothing, for a member without Ask", () => {

@@ -400,8 +400,7 @@ export function useSubmitInterestForm(slug: string) {
  * What the form shows for a failed call. Every `interest_form.*` refusal's
  * message is one of `@repo/validation`'s interest-form sentences, written for
  * a PNM, so it is shown as sent; anything else goes through `errorCopy`, the
- * one map from a failed call to what a person reads, as the school step's
- * `schoolStepErrorCopy` does.
+ * one map from a failed call to what a person reads.
  */
 export function interestFormErrorCopy(
   error: unknown,

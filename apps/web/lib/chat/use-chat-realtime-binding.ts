@@ -14,7 +14,7 @@
  * tab regained focus. Mobile binds app-wide the same way
  * (`useChatRealtimeBinding` in `apps/mobile/lib/chat/use-chat-runtime.ts`).
  *
- * Called once, from `DashboardShell`. `ChatProvider` keeps what is chat's
+ * Called once, from `ShellLive`. `ChatProvider` keeps what is chat's
  * alone (the outbox flush, the first-chunk cache) and never touches the
  * manager's lifecycle, so its remount each time the chat panel opens cannot
  * tear a shell-owned manager down (`realtime-resilience` rule 1). Threads

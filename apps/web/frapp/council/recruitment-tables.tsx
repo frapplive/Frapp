@@ -17,7 +17,7 @@ import {
 import { useCurrentChapter } from "@repo/hooks";
 import type { KeptChapter } from "@repo/hooks/kept-shell";
 import { size } from "@repo/theme/tokens";
-import { ChapterMark } from "../shell/chapter-mark";
+import { ChapterMark } from "@repo/ui/web/chapter-mark";
 import { ProgressBar } from "@repo/ui/web/progress";
 import { cn } from "../ui/cn";
 import { useElementWidth } from "../ui/element-width";

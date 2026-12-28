@@ -1,0 +1,50 @@
+/* GENERATED from ask-suggestion.look.ts. Don't edit: npm run looks:write -w packages/ui */
+@layer components {
+  .ui-ask-suggestion-frame {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-ask-suggestion-frame {
+    width: 100%;
+    flex-direction: row;
+    align-items: center;
+    gap: var(--fr-spacing-3_5);
+    min-height: var(--fr-spacing-12);
+    padding-block: var(--fr-spacing-2_5);
+    padding-left: var(--fr-spacing-2);
+    padding-right: var(--fr-spacing-2);
+    border-radius: var(--fr-radius-tile);
+  }
+  @media (hover: hover) {
+    .ui-ask-suggestion-frame:where(.ui-ask-suggestion-frame--hover-fill:hover:not(:disabled, [aria-disabled="true"])) {
+      background-color: var(--fr-color-fill-hover);
+    }
+  }
+  .ui-ask-suggestion-frame:where(.ui-ask-suggestion-frame--press-fill:active:not(:disabled, [aria-disabled="true"])) {
+    background-color: var(--fr-color-fill-active);
+  }
+  .ui-ask-suggestion-symbol {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-ask-suggestion-symbol {
+    color: var(--fr-color-house-gold);
+  }
+  .ui-ask-suggestion-words {
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-ask-suggestion-words {
+    font-size: var(--fr-text-body-large);
+    line-height: var(--fr-text-body-large--line-height);
+    letter-spacing: var(--fr-text-body-large--letter-spacing);
+    font-weight: var(--fr-text-body-large--font-weight);
+    flex: 1 1 0%;
+    color: var(--fr-color-text);
+  }
+}

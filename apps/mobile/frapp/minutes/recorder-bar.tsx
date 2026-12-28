@@ -4,23 +4,23 @@ import {
   RECORDING_SCREEN_WORDS,
   type useRecordingScreen,
 } from "@repo/hooks/meeting-capture";
-import {
-  CONTROL_WORDS,
-  MEETING_NOTES_MAX_LENGTH,
-  MEETING_RECORDER_COPY,
-} from "@repo/validation";
+import { CONTROL_WORDS, MEETING_NOTES_MAX_LENGTH } from "@repo/validation";
 import { KeyboardAvoidingArea } from "@/lib/keyboard";
-import type { RecorderBarView } from "@repo/hooks/recorder-bar-view";
+import {
+  recorderBarDot,
+  type RecorderBarView,
+} from "@repo/hooks/recorder-bar-view";
 import { color, opacity, size, space, text } from "@repo/theme/phone";
 import type { BarAsks } from "@repo/ui/phone/bar-asks";
 import { Option, Round } from "@repo/ui/phone/bar-middle";
 import { DropFoot, dropParts } from "../ui/drop-foot";
 import { DropWords } from "../ui/drop-words";
 import { Layer } from "@repo/ui/phone/layer";
+import { LiveDot } from "@repo/ui/phone/live-dot";
 import { SendButton } from "@repo/ui/phone/send-button";
 import { Symbol } from "@repo/ui/phone/symbol";
 import { BAR_WORD_MAX_SCALE } from "@repo/ui/phone/stands-on";
-import { Level, LiveDot, StillLevel } from "./recorder-parts";
+import { Level, StillLevel } from "./recorder-parts";
 
 type RecorderProps = {
   view: RecorderBarView;
@@ -97,10 +97,7 @@ function Recorder({
       return (
         <>
           <View style={styles.lead}>
-            <LiveDot
-              paused={!live}
-              label={live ? undefined : MEETING_RECORDER_COPY.checking}
-            />
+            <LiveDot {...recorderBarDot(view)} />
             <Clock>{view.clock}</Clock>
           </View>
           <View style={styles.level}>
@@ -326,12 +323,7 @@ function ComposerMark({
   const live = view.kind === "recording";
   return (
     <View style={[dropParts.line, styles.mark]}>
-      <LiveDot
-        paused={!live}
-        label={
-          view.kind === "starting" ? MEETING_RECORDER_COPY.checking : undefined
-        }
-      />
+      <LiveDot {...recorderBarDot(view)} />
       <Clock>{view.clock}</Clock>
       {live ? <Level samples={levels} /> : null}
     </View>

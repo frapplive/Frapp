@@ -1,7 +1,5 @@
 import { useState } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
-import { Image } from "expo-image";
-import { useLinkPreviewImage } from "@repo/hooks";
+import { StyleSheet, Text, View } from "react-native";
 import {
   askLinkLines,
   askLinkRows,
@@ -9,6 +7,7 @@ import {
   useAskLinkTask,
   type AskLinkAction,
   type AskLinkRow,
+  useAskLinkPicture,
 } from "@repo/hooks/use-ask-links";
 import {
   ASK_LINK_WORDS,
@@ -19,16 +18,16 @@ import {
 import { openBodyLink, openLinkedPath } from "../chat/open-link";
 import { SendInChatPicker } from "../chat/send-in-chat-picker";
 import { channelPath, resourceFilePath, taskPath } from "../shell/places";
-import { color, radius, size, space, text } from "@repo/theme/phone";
+import { color, size, space, text } from "@repo/theme/phone";
 import { Button } from "@repo/ui/phone/button";
 import { EdgeTaken } from "@repo/ui/phone/edge";
 import { MoreMenu, type MenuEntry } from "@repo/ui/phone/menu";
-import { pressTag } from "@repo/ui/phone/press-name";
+import { DoneLink } from "@repo/ui/phone/done-link";
+import { LinkPicture } from "@repo/ui/phone/link-picture";
 import { Group } from "@repo/ui/phone/group";
 import { Row } from "@repo/ui/phone/row";
 import { Symbol } from "@repo/ui/phone/symbol";
 import { toast } from "@repo/ui/phone/toast";
-import { touchReach } from "@repo/ui/phone/touch";
 import { AskLinkSymbol } from "./ask-link";
 import { useAskSourceOpened } from "./ask-sources";
 import { LinkFilingSheet } from "./link-filing-sheet";
@@ -169,7 +168,7 @@ function LinkItem({
         track="ask-link: card"
         onOpen={() => openBodyLink(row.link.url)}
         lead={
-          alone ? <LinkPicture row={row} /> : <AskLinkSymbol mark={row.mark} />
+          alone ? <PictureOf row={row} /> : <AskLinkSymbol mark={row.mark} />
         }
         title={row.name}
         wrap={alone}
@@ -196,7 +195,7 @@ function LinkItem({
           ) : (
             <DoneLink
               label={ASK_LINK_WORDS.inDocuments}
-              onOpen={openDocument}
+              onPress={openDocument}
             />
           )}
           {more}
@@ -234,58 +233,13 @@ function LinkItem({
   );
 }
 
-/** What was done with the link, and the way to where it went. */
-function DoneLink({ label, onOpen }: { label: string; onOpen: () => void }) {
-  return (
-    <Pressable
-      {...pressTag(label)}
-      accessibilityRole="link"
-      accessibilityLabel={label}
-      hitSlop={touchReach(size.control)}
-      onPress={onOpen}
-      style={({ pressed }) => [styles.done, pressed && styles.donePressed]}
-    >
-      <Symbol name="check" size="small" tint={color.ok} />
-      <Text style={styles.doneWords}>{label}</Text>
-    </Pressable>
-  );
-}
-
-/**
- * The link's preview picture, from the message it was posted in and never
- * from the site (`useLinkPreviewImage`), or its mark on a tile.
- */
-function LinkPicture({ row }: { row: AskLinkRow }) {
-  const { message, link, mark } = row;
-  const shown = link.has_image && message !== null;
-  const image = useLinkPreviewImage(
-    message?.channelId ?? "",
-    message?.messageId ?? "",
-    link.url,
-    shown,
-  );
-  // Held while its address is on the way, so the words never shift.
-  if (shown && (image.isPending || image.data)) {
-    return (
-      <View style={styles.picture}>
-        {image.data ? (
-          <Image
-            source={{ uri: image.data }}
-            contentFit="cover"
-            contentPosition="top"
-            accessible={false}
-            style={StyleSheet.absoluteFill}
-          />
-        ) : null}
-      </View>
-    );
-  }
-  return (
-    <View style={styles.tile}>
-      <AskLinkSymbol mark={mark} />
-    </View>
-  );
-}
+/** The link's preview picture, or its mark. */
+const PictureOf = ({ row }: { row: AskLinkRow }) => (
+  <LinkPicture
+    src={useAskLinkPicture(row)}
+    mark={<AskLinkSymbol mark={row.mark} />}
+  />
+);
 
 const styles = StyleSheet.create({
   actions: {
@@ -298,37 +252,10 @@ const styles = StyleSheet.create({
     paddingRight: space[2],
     paddingVertical: space[2.5],
   },
-  // Its press has room round the words, which stand at the card's own inset.
-  done: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: space[1.5],
-    height: size.control,
-    marginLeft: -space[2],
-    paddingHorizontal: space[2],
-    borderRadius: radius.button,
-  },
-  donePressed: { backgroundColor: color.fillActive },
-  doneWords: { ...text("label", "bold"), color: color.text },
   failure: {
     ...text("meta"),
     color: color.bad,
     paddingHorizontal: size.controlInset,
     paddingBottom: space[2.5],
-  },
-  picture: {
-    width: space[12],
-    height: space[16],
-    borderRadius: radius.chip,
-    overflow: "hidden",
-    backgroundColor: color.fillActive,
-  },
-  tile: {
-    width: space[10],
-    height: space[10],
-    borderRadius: radius.tile,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: color.fillActive,
   },
 });

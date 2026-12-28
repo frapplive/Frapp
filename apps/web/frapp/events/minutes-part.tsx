@@ -46,6 +46,7 @@ import { SearchField } from "@repo/ui/web/field";
 import { PageName } from "../ui/page-name";
 import { PaneHeader } from "../ui/pane-header";
 import { Pane, PaneBody } from "../ui/pane";
+import { LitMark } from "@repo/ui/web/lit";
 import { SectionHeader } from "@repo/ui/web/section-header";
 import { EmptyLine } from "@repo/ui/web/empty-line";
 import { ErrorCard } from "@repo/ui/web/error-card";
@@ -405,12 +406,9 @@ function Transcript({
               <p className="fr:m-0 fr:text-answer fr:text-text">
                 {turn.pieces.map((piece, index) =>
                   piece.found ? (
-                    <mark
-                      key={index}
-                      className="fr:rounded-mark fr:bg-accent-subtle-bg fr:text-accent-text"
-                    >
+                    <LitMark key={index} tight>
                       {piece.text}
-                    </mark>
+                    </LitMark>
                   ) : (
                     <Fragment key={index}>{piece.text}</Fragment>
                   ),

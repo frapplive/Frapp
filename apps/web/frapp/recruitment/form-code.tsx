@@ -13,7 +13,7 @@ import { useSignUpPage } from "@repo/hooks/use-interest-form";
 import { CONTROL_WORDS } from "@repo/validation";
 import { CodeCard } from "@repo/ui/web/code-card";
 import { CodeStage } from "@repo/ui/web/code-stage";
-import { ChapterMark } from "../shell/chapter-mark";
+import { ChapterMark } from "@repo/ui/web/chapter-mark";
 import { Button } from "@repo/ui/web/button";
 import { IconButton } from "@repo/ui/web/icon-button";
 import { openInTab } from "../ui/open-in-tab";

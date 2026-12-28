@@ -52,7 +52,7 @@ import { AskField } from "./ask-field";
 import { AskStart } from "./ask-start";
 import type { AskLight } from "@repo/theme/tokens";
 import { useMeetGate } from "./meet-dialog";
-import { FrappIntelligenceMark } from "./wordmark";
+import { IntelligenceMark } from "@repo/ui/web/intelligence-mark";
 
 /** Where this browser remembers a member has seen the first-open starter. */
 const ASK_STARTER_STORE = askStarterStore({
@@ -197,7 +197,7 @@ export function AskThreadPane({
         compact
         stacked
         title={ASK_COPY.name}
-        titleMark={<FrappIntelligenceMark size="title" />}
+        titleMark={<IntelligenceMark size="title" />}
         meta={thread.title ?? undefined}
         lead={back ? <PaneBack {...back} /> : undefined}
         action={

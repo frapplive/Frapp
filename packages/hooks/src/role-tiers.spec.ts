@@ -5,7 +5,6 @@ import {
   reachesOutside,
   reachesTier,
   shownPermissionCount,
-  tieredRoleAbilities,
   tieredRoleHues,
   type Reach,
 } from "./role-tiers";
@@ -46,7 +45,7 @@ describe("addsTiers", () => {
   });
 });
 
-describe("tieredRoleHues and tieredRoleAbilities (#6744)", () => {
+describe("tieredRoleHues (#6744)", () => {
   const roles = normalizeTieredRoles([
     { id: "a", name: "Alpha", display_order: 1, permissions: ["tasks:manage"] },
     {
@@ -66,12 +65,6 @@ describe("tieredRoleHues and tieredRoleAbilities (#6744)", () => {
     expect(hues.get("b")).toBe("#F2994A");
     expect(hues.get("a")).toBe("#5CC8F0");
     expect(hues.get("c")).toBe("#B392F0");
-  });
-
-  it("says what a role adds over Everyone", () => {
-    const [alpha, , , gamma] = roles;
-    expect(tieredRoleAbilities(alpha!, roles)).toBe("Manages tasks");
-    expect(tieredRoleAbilities(gamma!, roles)).toBe("No extra permissions");
   });
 });
 

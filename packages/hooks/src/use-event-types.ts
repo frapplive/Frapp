@@ -16,6 +16,7 @@ import {
 import {
   eventTypeColorKeyOrNull,
   eventTypeHues,
+  roleColor,
   type EventTypeColorKey,
   type EventTypeHue,
 } from "@repo/validation";
@@ -28,7 +29,6 @@ import {
   type FrappClient,
 } from "./use-frapp-client";
 import { eventsQueryKey, useEvent } from "./use-events";
-import { NOTIFICATION_TILE_HUE } from "./notification-rows";
 
 /** One of the chapter's event types, as `GET /v1/event-types` serves it. */
 export type EventType = components["schemas"]["EventTypeDto"];
@@ -149,7 +149,10 @@ export function useDeleteEventType() {
 
 type EventHueOf = (eventTypeId: string | null | undefined) => string;
 
-const skyOf: EventHueOf = () => NOTIFICATION_TILE_HUE.events;
+/** An event with no type of its own. */
+const EVENT_HUE = roleColor("sky");
+
+const skyOf: EventHueOf = () => EVENT_HUE;
 
 const EventHueContext = createContext<EventHueOf>(skyOf);
 
@@ -164,8 +167,7 @@ export function EventHueProvider({ children }: { children: ReactNode }) {
   const hues = useMemo(() => eventTypeHues(data ?? []), [data]);
   const hueOf = useCallback<EventHueOf>(
     (eventTypeId) =>
-      (eventTypeId ? hues.get(eventTypeId) : undefined) ??
-      NOTIFICATION_TILE_HUE.events,
+      (eventTypeId ? hues.get(eventTypeId) : undefined) ?? EVENT_HUE,
     [hues],
   );
   return createElement(EventHueContext.Provider, { value: hueOf }, children);

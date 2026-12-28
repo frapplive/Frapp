@@ -57,6 +57,11 @@ it("tells one from any by its shape, and a picked one by its fill", () => {
   expect(styleOf("a task still open past its time")).toMatchObject({
     borderColor: color.bad,
   });
+  expect(styleOf("a photo, not picked")).toMatchObject({
+    borderColor: color.mainButton,
+    backgroundColor: color.scrim,
+  });
+  expect(styleOf("a photo, picked").backgroundColor).toBe(color.mainButton);
   expect(styleOf("picked, and it can't be changed").opacity).toBe(
     opacity.disabled,
   );

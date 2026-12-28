@@ -2,7 +2,7 @@
 
 The components both apps draw. Each is one folder, so what it looks like, what it decides and both drawings of it are changed in one place.
 
-This is where a shared component goes from now on. Most still have a file in each app's `frapp/ui/`; each moves here in its own change, and its two old files go in the same one.
+Each app's own `frapp/ui/` holds its page frames and what only that app has.
 
 ## A component's folder
 

@@ -29,6 +29,7 @@ import {
 import { errorCopy, MemberFacingError } from "./error-copy";
 import { linkFilingAsk } from "./link-filing";
 import { readTaskRows } from "./task-page";
+import { useLinkPreviewImage } from "./use-chat";
 import { useFrappLinks } from "./use-frapp-links";
 import { useLinkFiling } from "./use-google-drive-links";
 import { useTask, useUpdateTask } from "./use-tasks";
@@ -54,6 +55,26 @@ export type AskLinkRow = {
   /** The message it was posted in, which its picture is read from. */
   message: { channelId: string; messageId: string } | null;
 };
+
+/**
+ * What leads a link's card: its preview picture, from the message it was
+ * posted in and never from the site. `null` while that is on its way,
+ * `undefined` where it has none, and its mark stands instead.
+ */
+export function useAskLinkPicture({
+  link,
+  message,
+}: Pick<AskLinkRow, "link" | "message">): string | null | undefined {
+  const shown = link.has_image && message !== null;
+  const { data, isPending } = useLinkPreviewImage(
+    message?.channelId ?? "",
+    message?.messageId ?? "",
+    link.url,
+    shown,
+  );
+  if (!shown) return undefined;
+  return isPending ? null : (data ?? undefined);
+}
 
 const NO_LINKS: readonly AskLink[] = [];
 

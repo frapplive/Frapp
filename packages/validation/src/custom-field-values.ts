@@ -147,7 +147,7 @@ export const CUSTOM_FIELD_AUDIENCE_LINE: Record<CustomFieldVisibility, string> =
     self: "Only you see this",
   };
 
-/** The member's own "More details", on web `/profile` and the phone's You tab. */
+/** The member's own "More details", on Profile in both apps. */
 export const OWN_CUSTOM_FIELDS_COPY = {
   title: "More details",
   hint: "Your chapter asks for these. Each says who sees it.",

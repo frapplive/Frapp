@@ -32,7 +32,7 @@ import { useIsCouncil } from "@/lib/tenant-kind";
 import { useLatestTrack } from "@/lib/use-latest-track";
 import { settingsPageRoute } from "../shell/places";
 import { useShellNav } from "../shell/use-shell-nav";
-import { ChapterMark } from "../shell/chapter-mark";
+import { ChapterMark } from "@repo/ui/phone/chapter-mark";
 import { paper } from "@repo/theme/paper";
 import { space } from "@repo/theme/phone";
 import { AtInset } from "@repo/ui/phone/edge";
@@ -309,7 +309,7 @@ function ProfileCard({
           color={color}
           lead={
             <ChapterMark
-              size="house"
+              size="large"
               on={color}
               name={chapter.name}
               logoUrl={chapter.logo_url}

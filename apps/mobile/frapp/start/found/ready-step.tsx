@@ -2,7 +2,8 @@ import type { FoundFlow } from "@repo/hooks/use-found-flow";
 import { START_WORDS } from "@repo/validation";
 import { Button } from "@repo/ui/phone/button";
 import { Stage } from "../stage";
-import { Later, Says } from "../words";
+import { Later } from "@repo/ui/phone/start-later";
+import { Says } from "../words";
 
 /** The chapter is on Frapp: every light on, and a frame up for each member. */
 export function ReadyStep({ flow }: { flow: FoundFlow }) {

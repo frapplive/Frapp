@@ -1,27 +1,17 @@
 "use client";
 
 import { useState } from "react";
-import {
-  SCHEDULE_COPY,
-  scheduleDayRange,
-  scheduleAtParts,
-  scheduleParts,
-  schedulePresets,
-  scheduleTimeProblem,
-  scheduleTimeWord,
-  sendLaterPresets,
-} from "@repo/hooks";
-import { Button } from "@repo/ui/web/button";
-import { DayAndTime } from "../ui/day-and-time";
-import { Dialog } from "@repo/ui/web/dialog";
+import { SCHEDULE_COPY } from "@repo/hooks";
+import { SEND_LATER_TIMES, whenEntries } from "@repo/hooks/when-times";
 import { IconButton } from "@repo/ui/web/icon-button";
-import { Menu, type MenuEntry } from "@repo/ui/web/menu";
+import { Menu } from "@repo/ui/web/menu";
+import { WhenDialog } from "./when-dialog";
 
 /**
  * Send later (R15Messages): a clock beside Send once there is something to
  * send, whose menu offers three ready times, a line, then "Pick a day and
  * time", as Slack's "Schedule for later" does. The ready times are counted
- * from when the menu opens (`sendLaterPresets`), on the member's own clock.
+ * from when the menu opens (`SEND_LATER_TIMES`), on the member's own clock.
  *
  * `onPick` schedules what the composer holds for that time: it resolves
  * once it is scheduled, and rejects with why it didn't (`SendLaterRefused`),
@@ -41,22 +31,13 @@ export function SendLater({
 }) {
   const [open, setOpen] = useState(false);
   const [picking, setPicking] = useState(false);
-  const entries = (): MenuEntry[] => [
-    ...sendLaterPresets(new Date()).map((preset): MenuEntry => ({
-      label: preset.label,
-      track: "send-later: preset label",
-      icon: "time",
-      onSelect: () => void onPick(preset.at).catch(() => undefined),
-    })),
-    "separator",
-    {
-      label: SCHEDULE_COPY.pickDayAndTime,
-      icon: "calendar",
-      // Its dialog takes the focus.
-      movesFocus: true,
-      onSelect: () => setPicking(true),
-    },
-  ];
+  const entries = () =>
+    whenEntries({
+      times: SEND_LATER_TIMES,
+      opened: new Date(),
+      onPick,
+      onOwn: () => setPicking(true),
+    });
   return (
     <>
       {offered ? (
@@ -70,79 +51,12 @@ export function SendLater({
           trigger={<IconButton symbol="time" label={SCHEDULE_COPY.sendLater} />}
         />
       ) : null}
-      <Dialog
+      <WhenDialog
         open={picking}
-        onOpenChange={setPicking}
-        title={SCHEDULE_COPY.scheduleMessage}
-      >
-        {/* Mounted while open, so each opening starts at tomorrow's 9. */}
-        {picking ? (
-          <PickTime onPick={onPick} onClose={() => setPicking(false)} />
-        ) : null}
-      </Dialog>
-    </>
-  );
-}
-
-/** A day and a time, and Schedule once together they are a time it takes. */
-function PickTime({
-  onPick,
-  onClose,
-}: {
-  onPick: (at: Date) => Promise<void>;
-  onClose: () => void;
-}) {
-  const [initial] = useState(() => {
-    const now = new Date();
-    return {
-      parts: scheduleParts(schedulePresets(now)[0]!.at),
-      days: scheduleDayRange(now),
-    };
-  });
-  const [date, setDate] = useState(initial.parts.date);
-  const [time, setTime] = useState(initial.parts.time);
-  const [busy, setBusy] = useState(false);
-  const at = scheduleAtParts(date, time);
-  const problem = scheduleTimeProblem(at, new Date());
-  return (
-    <form
-      className="fr:flex fr:flex-col fr:gap-4"
-      onSubmit={(event) => {
-        event.preventDefault();
-        if (problem || busy) return;
-        setBusy(true);
-        void onPick(at)
-          .then(onClose)
-          // The composer's toast said why; the time stays to try again.
-          .catch(() => {})
-          .finally(() => setBusy(false));
-      }}
-    >
-      <DayAndTime
-        labels={SCHEDULE_COPY}
-        date={date}
-        time={time}
-        days={initial.days}
-        onDate={setDate}
-        onTime={setTime}
-        anchor="09:00"
-        problem={problem}
+        times={SEND_LATER_TIMES}
+        onPick={onPick}
+        onClose={() => setPicking(false)}
       />
-      <div className="fr:flex fr:justify-end fr:gap-2">
-        <Button
-          label={SCHEDULE_COPY.cancel}
-          type="button"
-          variant="quiet"
-          onClick={onClose}
-        />
-        <Button
-          label={SCHEDULE_COPY.schedule}
-          type="submit"
-          variant="main"
-          pending={busy}
-          unmet={problem ? scheduleTimeWord(at, new Date()) : null}
-        />
-      </div>
-    </form>
+    </>
   );
 }

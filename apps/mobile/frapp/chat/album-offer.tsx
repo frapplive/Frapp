@@ -21,7 +21,7 @@ import { Button } from "@repo/ui/phone/button";
 import { MessageLine } from "@repo/ui/phone/message-line";
 import { Dialog } from "@repo/ui/phone/dialog";
 import { Field, TextField } from "@repo/ui/phone/field";
-import { AudienceLine } from "../photos/audience-line";
+import { AudienceLine } from "@repo/ui/phone/audience-line";
 
 export type { AlbumOfferKit };
 

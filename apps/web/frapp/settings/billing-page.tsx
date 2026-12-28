@@ -35,12 +35,14 @@ import {
 } from "@repo/validation";
 import { useReplaceAddress } from "../shell/use-replace-address";
 import { useNetwork } from "@/lib/providers/network-provider";
+import { FOCUS_CLASS } from "@repo/ui/web/focus";
 import { Button } from "@repo/ui/web/button";
 import { Dialog, DialogCancel } from "@repo/ui/web/dialog";
 import { Group } from "@repo/ui/web/group";
 import { Row, RowArrow, RowValue } from "@repo/ui/web/row";
 import { SectionHeader } from "@repo/ui/web/section-header";
 import { LinkButton } from "@repo/ui/web/link-button";
+import { pressAttributes } from "@repo/ui/web/press-name";
 import { Choice } from "@repo/ui/web/segments";
 import { EmptyLine } from "@repo/ui/web/empty-line";
 import { ErrorCard } from "@repo/ui/web/error-card";
@@ -572,8 +574,9 @@ function ComeBackButton({ plan, label }: { plan: Plan; label: string }) {
 
 const email = (
   <a
+    {...pressAttributes("billing-page: email Frapp")}
     href={`mailto:${FRAPP_TEAM_EMAIL}`}
-    className="fr:font-semibold fr:text-accent-text fr:hover:underline"
+    className={`fr:font-semibold fr:text-accent-text fr:hover:underline ${FOCUS_CLASS}`}
   >
     {FRAPP_TEAM_EMAIL}
   </a>

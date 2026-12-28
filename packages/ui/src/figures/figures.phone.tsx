@@ -1,8 +1,9 @@
 import { Fragment } from "react";
-import { Text, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 import { phoneLook } from "../look/phone";
+import { SkeletonWords } from "../skeleton/skeleton.phone";
 import { figuresLook } from "./figures.look";
-import type { FiguresProps } from "./figures.model";
+import { cellPicks, type FiguresProps, USUAL } from "./figures.model";
 
 const ui = phoneLook(figuresLook);
 
@@ -14,7 +15,7 @@ export function Figures({ figures, around }: FiguresProps) {
         <Fragment key={each.key}>
           {around(
             each,
-            <View {...ui("cell", { place: at > 0 ? "next" : undefined })}>
+            <View {...ui("cell", cellPicks(at))}>
               <Text {...ui("figure")} numberOfLines={1} adjustsFontSizeToFit>
                 {each.figure}
               </Text>
@@ -28,3 +29,25 @@ export function Figures({ figures, around }: FiguresProps) {
     </View>
   );
 }
+
+/** The same numbers on their way. */
+export function FigureBars() {
+  return (
+    <View
+      {...ui("frame")}
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+    >
+      {USUAL.map((at) => (
+        <View key={at} style={styles.share}>
+          <View {...ui("cell", cellPicks(at))}>
+            <SkeletonWords size="heading" width="short" centered />
+            <SkeletonWords size="label" width="medium" centered />
+          </View>
+        </View>
+      ))}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({ share: { flex: 1 } });
