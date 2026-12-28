@@ -28,6 +28,9 @@ import { Skeleton, SkeletonRow } from "@repo/ui/phone/skeleton";
 import { StatusSymbol } from "@repo/ui/phone/word-mark";
 import { Symbol } from "@repo/ui/phone/symbol";
 import { errorToast } from "@repo/ui/phone/toast";
+import { onFirstTry } from "@repo/hooks/first-try";
+import { useContactEmails } from "@repo/hooks/use-contact-email";
+import { useCouncilEmailComing } from "@repo/hooks/use-council-officers";
 import { ContactEmailsGroup } from "./contact-email";
 import { CouncilEmailSwitch } from "./council-email";
 import { useDeleteAccountDialog } from "./delete-account-dialog";
@@ -44,6 +47,11 @@ import { SETTINGS_LIST_TITLES } from "./settings-list";
  */
 export function AccountScreen() {
   const { signOut } = useAuthSession();
+  // Each part waits for the ones over it, so nothing drawn moves.
+  const signIn = useSignInMethods();
+  const signInComing = onFirstTry(signIn);
+  const { coming: emailsComing } = useContactEmails();
+  const switchComing = useCouncilEmailComing();
 
   const out = () =>
     signOut().catch((error: unknown) =>
@@ -62,43 +70,41 @@ export function AccountScreen() {
       header={<Header title={settingsPageById("account").title} />}
     >
       <View style={styles.groups}>
-        <SignInGroup />
-        <View style={styles.emails}>
-          <ContactEmailsGroup />
-          <CouncilEmailSwitch />
-        </View>
-        <View>
-          <SectionHeader title={ACCOUNT_PAGE_WORDS.session} />
-          <Group>
-            <Row
-              size="compact"
-              setting="sign-out"
-              title={ACCOUNT_PAGE_WORDS.signOut}
-              onOpen={() => void out()}
-            />
-            <Row
-              size="compact"
-              danger
-              setting="delete-account"
-              title={ACCOUNT_PAGE_WORDS.deleteAccount}
-              onOpen={deleting.ask}
-            />
-          </Group>
-        </View>
+        <SignInGroup signIn={signIn} />
+        {signInComing ? null : (
+          <View style={styles.emails}>
+            <ContactEmailsGroup />
+            {emailsComing ? null : <CouncilEmailSwitch />}
+          </View>
+        )}
+        {signInComing || emailsComing || switchComing ? null : (
+          <View>
+            <SectionHeader title={ACCOUNT_PAGE_WORDS.session} />
+            <Group>
+              <Row
+                size="compact"
+                setting="sign-out"
+                title={ACCOUNT_PAGE_WORDS.signOut}
+                onOpen={() => void out()}
+              />
+              <Row
+                size="compact"
+                danger
+                setting="delete-account"
+                title={ACCOUNT_PAGE_WORDS.deleteAccount}
+                onOpen={deleting.ask}
+              />
+            </Group>
+          </View>
+        )}
       </View>
       {deleting.dialog}
     </Screen>
   );
 }
 
-/**
- * Sign in: email and password, Apple and Google, as the account has them
- * (`loadSignInMethods`). Link and Unlink go through the system's sign-in
- * sheet (`useSignInMethodLinking`), which asks before an unlink.
- */
-function SignInGroup() {
-  const linking = useSignInMethodLinking();
-  const signIn = useQuery({
+const useSignInMethods = () =>
+  useQuery({
     queryKey: signInMethodsQueryKey,
     queryFn: async () => {
       // No client is a build without Supabase settings: no account to read.
@@ -108,6 +114,17 @@ function SignInGroup() {
     staleTime: 60_000,
   });
 
+/**
+ * Sign in: email and password, Apple and Google, as the account has them
+ * (`loadSignInMethods`). Link and Unlink go through the system's sign-in
+ * sheet (`useSignInMethodLinking`), which asks before an unlink.
+ */
+function SignInGroup({
+  signIn,
+}: {
+  signIn: ReturnType<typeof useSignInMethods>;
+}) {
+  const linking = useSignInMethodLinking();
   if (!signIn.data) {
     return signIn.isError ? (
       <ErrorCard

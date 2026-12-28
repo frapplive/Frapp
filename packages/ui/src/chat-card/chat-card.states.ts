@@ -107,7 +107,17 @@ export const cardThingStates: Record<
     },
     draws: ["frame", "thing", "mark", "words", "type", "title", "line"],
   },
-  "one still being read": {
+  "one being read for the first time": {
+    props: {
+      symbol: "document",
+      read: "loading",
+      coming: true,
+      type: "Document",
+      title: "Document",
+    },
+    draws: ["frame", "thing", "mark", "words", "type"],
+  },
+  "one that couldn't be read": {
     props: { symbol: "document", read: "loading", title: "Document" },
     draws: ["frame", "thing", "mark", "words", "title"],
   },

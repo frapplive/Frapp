@@ -2,7 +2,6 @@
 
 import { jumpToLatestLabel } from "@repo/chat-core/jump-to-latest";
 import {
-  Fragment,
   useCallback,
   useEffect,
   useLayoutEffect,
@@ -11,12 +10,10 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { dayDividerLabel, type DecoratedRow } from "@repo/chat-core/grouping";
+import type { DecoratedRow } from "@repo/chat-core/grouping";
 import type { ThreadRow } from "@repo/chat-core/blocks";
 import type { ConversationReadStatus } from "@repo/chat-core/channel-preview";
 import {
-  ASK_TURNS_ABOVE_ALL,
-  arrivalDays,
   placeAskTurns,
   placeMovedIn,
   uncountedMessage,
@@ -30,8 +27,7 @@ import {
 import { CHANNEL_VIEW_WORDS, MESSAGE_WORDS } from "@repo/validation";
 import { Button } from "@repo/ui/web/button";
 import { cn } from "../ui/cn";
-import { DayFloat, DayLine, NewLine } from "@repo/ui/web/day-line";
-import { MovedInTile } from "@repo/ui/web/moved-in";
+import { DayFloat } from "@repo/ui/web/day-line";
 import { NewPill } from "@repo/ui/web/new-pill";
 import type { JumpLanding } from "./message-jump";
 import { scrollWithin } from "@repo/ui/web/scroll-within";
@@ -39,8 +35,10 @@ import type { AlbumOfferKit } from "./album-offer";
 import { useAtNewest } from "./at-newest";
 import type { ConversationChecks } from "./conversation-checks";
 import { useFloatingDay } from "./floating-day";
-import { MessageRow, type RowKit } from "./message-row";
-import { ChannelAskTurn, useChannelAskTurns } from "../ask/ask-in-channel";
+import type { RowKit } from "./message-row";
+import { rowsInView } from "./rows-in-view";
+import { TimelineRows } from "./timeline-rows";
+import { useChannelAskTurns } from "../ask/ask-in-channel";
 
 /** How near the top an older page starts loading, in pixels. */
 const LOAD_OLDER_WITHIN = 400;
@@ -197,38 +195,6 @@ export function Timeline({
         : null,
     [rows, movedIn, hasOlder],
   );
-  // Each tile under its own day: before the row's day line when it moved in
-  // on the day above, with a day line of its own when its day is new.
-  const movedInBefore = (index: number) => {
-    const placed = tiles?.get(index);
-    if (!placed) return { tiles: null, rowDayDrawn: false };
-    const { tiles: drawn, rowDayDrawn } = arrivalDays(
-      placed,
-      rows[index - 1]?.row.message.created_at,
-      rows[index]?.row.message.created_at,
-    );
-    const rowCreated = rows[index]?.row.message.created_at;
-    const rowDay = rowCreated ? dayDividerLabel(rowCreated) : null;
-    return {
-      rowDayDrawn,
-      tiles: drawn.map(({ arrival, dayLine }) => (
-        <Fragment key={`moved-in:${arrival.id}`}>
-          {dayLine ? (
-            // Only the row's own day is the row's day line: a tile's
-            // earlier day isn't the one the float stands in for.
-            <div data-day-line={dayLine === rowDay ? index : undefined}>
-              <DayLine label={dayLine} />
-            </div>
-          ) : null}
-          {/* Drawn from when they joined, never stored as a message, so nobody
-              can reply to it, react to it or report it (#6560). */}
-          <div role="listitem" className="fr:flex fr:py-2">
-            <MovedInTile name={arrival.name} src={arrival.photo} />
-          </div>
-        </Fragment>
-      )),
-    };
-  };
   const [awayFromBottom, setAwayFromBottom] = useState(false);
   // What this member asked Frapp here (#7370), each under the message that
   // was newest when it was asked (`placeAskTurns`), for them alone: drawn,
@@ -246,27 +212,6 @@ export function Timeline({
       ),
     [rows, askTurns],
   );
-  // A row with the "New" line, a moved-in tile or one of this member's Ask
-  // turns drawn above it starts a run, so the row above ends one: Bubbles
-  // rounds that bubble and draws its face, and the row under names its
-  // sender again.
-  const breaksAbove = (index: number) => {
-    const row = rows[index];
-    if (!row || index === 0) return false;
-    const above = rows[index - 1]!.row.message.client_message_id;
-    return (
-      unread.dividerKey === row.row.message.client_message_id ||
-      !!tiles?.get(index) ||
-      (askTurnsByRow.get(above)?.length ?? 0) > 0
-    );
-  };
-  const turnsUnder = (key: string) =>
-    askTurnsByRow
-      .get(key)
-      ?.map((turn) => (
-        <ChannelAskTurn key={turn.id} id={turn.id} post={askPost} />
-      ));
-
   const newRows = useMemo<NewMessagesRow[]>(
     () =>
       rows.map(({ row }) => ({
@@ -390,12 +335,10 @@ export function Timeline({
     let first = -1;
     let last = -1;
     const seen: string[] = [];
-    for (const item of node.querySelectorAll<HTMLElement>("[data-row-index]")) {
-      const rect = item.getBoundingClientRect();
+    for (const { index, box: rect } of rowsInView(node, box)) {
       const shown =
         Math.min(rect.bottom, box.bottom) - Math.max(rect.top, box.top);
-      if (rect.height > 0 && shown >= rect.height / 2) {
-        const index = Number(item.dataset.rowIndex);
+      if (shown >= rect.height / 2) {
         if (first < 0) first = index;
         last = index;
         const entry = rowsRef.current[index];
@@ -559,55 +502,18 @@ export function Timeline({
               {MESSAGE_WORDS.hiddenCount(heldCount)}
             </p>
           ) : null}
-          {turnsUnder(ASK_TURNS_ABOVE_ALL)}
-          {rows.map((decorated, index) => {
-            const { row } = decorated;
-            const key = row.message.client_message_id;
-            const rowReceipt =
-              receipt !== undefined
-                ? row.message.id === receipt?.messageId
-                  ? receipt.status
-                  : null
-                : undefined;
-            const rowAlbumOffer =
-              albumOffer !== undefined
-                ? row.message.id === albumOffer?.anchorId
-                  ? albumOffer.kit
-                  : null
-                : undefined;
-            const arrivals = movedInBefore(index);
-            return (
-              <Fragment key={key}>
-                {arrivals.tiles}
-                {decorated.startsDay && !arrivals.rowDayDrawn ? (
-                  <div data-day-line={index}>
-                    <DayLine label={dayDividerLabel(row.message.created_at)} />
-                  </div>
-                ) : null}
-                {unread.dividerKey === key ? <NewLine /> : null}
-                <div data-row-index={index}>
-                  <MessageRow
-                    message={row.message}
-                    startsRun={
-                      decorated.startsRun ||
-                      unread.dividerKey === key ||
-                      breaksAbove(index)
-                    }
-                    endsRun={decorated.endsRun || breaksAbove(index + 1)}
-                    tombstone={row.visibility === "tombstone"}
-                    lit={row.message.id === landingId}
-                    receipt={rowReceipt}
-                    albumOffer={rowAlbumOffer}
-                    agendaPending={addingAgendaId === row.message.id}
-                    hints
-                    kit={kit}
-                  />
-                </div>
-                {turnsUnder(key)}
-              </Fragment>
-            );
-          })}
-          {movedInBefore(rows.length).tiles}
+          <TimelineRows
+            rows={rows}
+            tiles={tiles}
+            askTurnsByRow={askTurnsByRow}
+            askPost={askPost}
+            dividerKey={unread.dividerKey}
+            kit={kit}
+            receipt={receipt}
+            albumOffer={albumOffer}
+            addingAgendaId={addingAgendaId}
+            landingId={landingId}
+          />
           {footer}
         </div>
       </div>

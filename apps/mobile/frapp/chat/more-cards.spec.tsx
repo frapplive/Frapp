@@ -949,7 +949,13 @@ describe("the role picker card", () => {
     draw(
       message({ kind: "role_picker", payload: PICKER } as Partial<ChatMessage>),
     );
-    expect(text()).toContain(MORE_CARD_WORDS.rolesLoading);
+    expect(
+      tree!.root.findAll(
+        (node) =>
+          typeof node.type === "string" &&
+          node.props.accessibilityLabel === MORE_CARD_WORDS.rolesLoading,
+      ),
+    ).toHaveLength(1);
     expect(controls("button", /^Join /)).toEqual([]);
   });
 });

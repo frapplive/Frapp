@@ -21,7 +21,7 @@ import {
   ChatCard,
 } from "@repo/ui/web/chat-card";
 import { Button } from "@repo/ui/web/button";
-import { ChatOffers } from "@repo/ui/web/chat-offer";
+import { ChatOffers, ChatOffersComing } from "@repo/ui/web/chat-offer";
 import {
   actionFailure,
   useFailureToast,
@@ -98,7 +98,12 @@ export function RolePickerCard({
   const heldUnknown = !pickable.heldKnown;
   let body;
   if (pickable.isLoading || (heldUnknown && !pickable.isError)) {
-    body = <CardLine over="far">{MORE_CARD_WORDS.rolesLoading}</CardLine>;
+    body = (
+      <ChatOffersComing
+        label={MORE_CARD_WORDS.rolesLoading}
+        ids={payload.role_ids}
+      />
+    );
   } else if (pickable.isError && (rows.length === 0 || heldUnknown)) {
     body = (
       <CardFoot

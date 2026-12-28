@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { StyleSheet, useWindowDimensions, View } from "react-native";
 import {
+  RECRUITMENT_RULES_SHAPE,
   RECRUITMENT_WORDS as WORDS,
   interestFormStatus,
   shownStageCount,
@@ -11,6 +12,7 @@ import {
   votePassProblem,
   voteQuorumProblem,
   type RecruitmentOption,
+  useRecruitmentRulesComing,
 } from "@repo/hooks/recruitment-settings";
 import type { SettingsPageView } from "@repo/hooks";
 import {
@@ -33,7 +35,11 @@ import { Row } from "@repo/ui/phone/row";
 import { ScrolledTo } from "../ui/scrolled-to";
 import { SectionHeader } from "@repo/ui/phone/section-header";
 import { ErrorCard } from "@repo/ui/phone/error-card";
-import { SkeletonControl } from "@repo/ui/phone/skeleton";
+import {
+  SkeletonControl,
+  SkeletonHeading,
+  SkeletonRow,
+} from "@repo/ui/phone/skeleton";
 import { Switch } from "@repo/ui/phone/switch";
 import { tellAs } from "@repo/ui/phone/toast";
 import { FeaturePageScreen } from "./feature-page-screen";
@@ -61,6 +67,7 @@ export function RecruitmentScreen({
   straight?: boolean;
 }) {
   const access = useRecruitmentAccess();
+  const rulesComing = useRecruitmentRulesComing();
   return (
     <FeaturePageScreen
       id="recruitment"
@@ -68,7 +75,11 @@ export function RecruitmentScreen({
       straight={straight}
       parts={() =>
         access.view
-          ? { rules: <Rules opensAt={setting} />, tools: <Tools /> }
+          ? {
+              rules: <Rules opensAt={setting} />,
+              rulesComing,
+              tools: <Tools />,
+            }
           : {}
       }
     />
@@ -106,7 +117,22 @@ function Rules({ opensAt }: { opensAt?: string }) {
       />
     );
   }
-  if (pipeline.isPending || settings.isPending) return null;
+  if (pipeline.isPending || settings.isPending) {
+    return (
+      <View style={styles.stack}>
+        {RECRUITMENT_RULES_SHAPE.map(({ headed, rows }, group) => (
+          <View key={group}>
+            {headed ? <SkeletonHeading /> : null}
+            <Group>
+              {rows.map((meta, row) => (
+                <SkeletonRow key={row} lead="none" size="base" meta={meta} />
+              ))}
+            </Group>
+          </View>
+        ))}
+      </View>
+    );
+  }
   // A role that can't change them reads each as a fact with a lock.
   const locked = access.manage ? false : WORDS.cantChange;
   const staleDays = page.staleDays ?? 0;

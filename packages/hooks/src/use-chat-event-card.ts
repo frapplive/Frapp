@@ -16,6 +16,8 @@ import {
 } from "@repo/validation";
 import { eventUntil } from "./calendar-view";
 import { eventOwnTicket, eventOwnTicketLabel } from "./event-ticket";
+import { onFirstTry } from "./first-try";
+import { NO_WORDS } from "./no-words";
 import { checkedInUserIds, useAttendance } from "./use-attendance";
 import {
   eventCardRequiresViewer,
@@ -80,15 +82,16 @@ export function useChatEventCard(payload: EventPayload) {
     },
     now,
   );
+  // Its line is held while the roster is read, so nothing over the card moves.
+  const counted = there
+    ? CHAT_CARD_WORDS.checkedIn(there.length)
+    : onFirstTry(roster)
+      ? NO_WORDS
+      : null;
   const details: { symbol: SymbolName; words: string }[] = gone
     ? [{ symbol: "unavailable", words: CHAT_CARD_WORDS.eventUnavailable }]
-    : there
-      ? [
-          {
-            symbol: "attendance",
-            words: CHAT_CARD_WORDS.checkedIn(there.length),
-          },
-        ]
+    : counted
+      ? [{ symbol: "attendance", words: counted }]
       : [];
   return {
     gone,
@@ -97,7 +100,7 @@ export function useChatEventCard(payload: EventPayload) {
     details,
     /** All of it said aloud. */
     label: [eventOwnTicketLabel(ticket), ...details.map(({ words }) => words)]
-      .filter(Boolean)
+      .filter((said) => said?.trim())
       .join(", "),
   };
 }

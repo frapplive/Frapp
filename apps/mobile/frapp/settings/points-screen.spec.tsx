@@ -80,6 +80,9 @@ vi.mock("@repo/hooks/use-org-config", async (importOriginal) => ({
   useOrgConfig: () => ({
     data: state.config ?? undefined,
     isPending: !state.config && !state.configFailed,
+    errorUpdateCount: state.configFailed ? 1 : 0,
+    failureCount: 0,
+    fetchStatus: state.config || state.configFailed ? "idle" : "fetching",
     isError: state.configFailed,
     isFetching: false,
     error: new TypeError("Failed to fetch"),
@@ -183,6 +186,16 @@ describe("the phone's Chapter › Points and hours", () => {
         node.props.accessibilityLabel === label &&
         typeof node.props[prop] === "function",
     );
+
+  it("draws nothing under the rules until they are in (#9265)", async () => {
+    state.config = null;
+    await draw(<PointsScreen tab="points" />);
+    expect(screenText(tree!)).toContain("Rules");
+    expect(screenText(tree!)).not.toContain("Points goal");
+    state.config = CONFIG;
+    await draw(<PointsScreen tab="points" />);
+    expect(screenText(tree!)).toContain("Points goal");
+  });
 
   it("shows Points' limits and goal in the chapter's word", async () => {
     state.vocabulary = { point: "merit", points: "merits" };

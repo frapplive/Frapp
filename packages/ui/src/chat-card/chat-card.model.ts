@@ -47,6 +47,8 @@ export type CardThingProps = {
   symbol: SymbolName;
   /** Read, still being read, not this reader's to open, or gone. */
   read: "ok" | "loading" | "hidden" | "removed";
+  /** Its first read is out: bars stand where its name and its line will. */
+  coming?: boolean;
   type?: string;
   title: string;
   line?: string | null;
