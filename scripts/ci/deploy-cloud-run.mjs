@@ -84,7 +84,7 @@ import { lookup } from "node:dns/promises";
 import { appendFileSync, readFileSync } from "node:fs";
 
 import { requireEnv } from "./lib/env.mjs";
-import { deployerAccessToken, readGoogleJson } from "./lib/gcp.mjs";
+import { googleAccessToken, readGoogleJson } from "./lib/gcp.mjs";
 import { parseEnvBaseline } from "./lib/vercel-build-env.mjs";
 import { fetchWithRetry } from "./lib/http.mjs";
 import { isInvokedDirectly } from "./lib/invoked-directly.mjs";
@@ -442,7 +442,7 @@ export async function deployCloudRun({
   // Checked before anything is written: a bad address fails here, not after
   // the write has changed the service.
   const candidateUrl = candidateHealthUrl(healthUrl);
-  const token = await deployerAccessToken({ provider, serviceAccount: deployerAccount, env, fetchImpl });
+  const token = await googleAccessToken({ provider, serviceAccount: deployerAccount, env, fetchImpl });
 
   const { pinned, skipped } = await pinnedSecrets({ project, token, infisicalKeys, fetchImpl });
   if (pinned.length === 0) {

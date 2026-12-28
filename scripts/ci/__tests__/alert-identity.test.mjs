@@ -26,6 +26,7 @@ import * as productionReleasePin from "../production-release-pin.mjs";
 import * as productionUptime from "../production-uptime.mjs";
 import * as routineHeartbeat from "../routine-heartbeat.mjs";
 import * as scheduledRunSweep from "../scheduled-run-sweep.mjs";
+import * as searchConsole from "../search-console.mjs";
 import * as sentrySourcemapsAlert from "../sentry-sourcemaps-alert.mjs";
 import * as supabaseQuota from "../supabase-quota.mjs";
 
@@ -71,6 +72,7 @@ const FLAT = {
   "production-uptime": productionUptime,
   "routine-heartbeat": routineHeartbeat,
   "scheduled-run-sweep": scheduledRunSweep,
+  "search-console": searchConsole,
   "supabase-quota": supabaseQuota,
 };
 const ALERTS = [
