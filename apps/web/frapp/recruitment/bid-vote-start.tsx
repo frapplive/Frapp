@@ -25,7 +25,7 @@ import type { RushBidVoteStartMode } from "@repo/validation";
 import { useNetwork } from "@/lib/providers/network-provider";
 import { useWindowForm } from "../shell/use-window-form";
 import { Button } from "@repo/ui/web/button";
-import { DayAndTime } from "../ui/day-and-time";
+import { DayAndTime } from "@repo/ui/web/day-and-time";
 import { Dialog, DialogCancel } from "@repo/ui/web/dialog";
 import { Face } from "@repo/ui/web/face";
 import { PickerPill } from "@repo/ui/web/picker-pill";

@@ -97,7 +97,8 @@ flip, so never import, copy or cite them (the few root pieces still live are lis
 | A record or a create form    | `form-pane.tsx` `FormPane` (a side pane), `pane.tsx` `Pane`       | a pushed screen (`screen.tsx` `Screen`); a short form in `@repo/ui` `Sheet` |
 | Row and action menu          | `@repo/ui` `Menu`, `MoreMenu`, `ContextMenu`                      | `@repo/ui` `Menu`, `MoreMenu`, `LongPress`                       |
 | A pick from options          | `@repo/ui` `Picker`; a list of another kind, `OptionList`         | `@repo/ui` `Picker`, `PickerList`                                |
-| Date and time                | `@repo/ui` `DateField`, `TimeField`                               | `@repo/ui` `DateField`, `TimeField`                              |
+| Date and time                | `@repo/ui` `DateField`, `TimeField`, `DayAndTime` for one moment  | `@repo/ui` `DateField`, `TimeField`, `DayAndTime`                |
+| A form's title and typed rows | `@repo/ui` `FormTitle`, `TypeRow`, `FormRow`                     | `@repo/ui` `FormTitle`, `TypeRow`, `FormRow`                     |
 | Grouped list                 | `@repo/ui` `Group`, `Row`, `RadioGroup`, `SectionHeader`          | `@repo/ui` `Group`, `Row`, `RadioGroup`, `SectionHeader`         |
 | Loading, error, a plain line | `@repo/ui` `Skeleton`, `ErrorCard`, `EmptyLine`                   | `@repo/ui` `Skeleton`, `ErrorCard`, `EmptyLine`                  |
 | Nothing here yet, nothing found | `@repo/ui` `EmptyPlace`, `NothingFound`                        | `@repo/ui` `EmptyPlace`, `NothingFound`                          |
@@ -110,34 +111,17 @@ flip, so never import, copy or cite them (the few root pieces still live are lis
 Where frontend code lives and the conventions that aren't obvious from reading it. For realtime subscriptions, connection
 state, and topic teardown, see [`realtime-resilience`](../realtime-resilience/SKILL.md).
 
-## Paired screens (web and phone)
+## One part for web and phone
 
-A screen both apps draw is built as one shared model (what it shows in each state, in a package), one
-anatomy (its sizes, colours and glyphs, in `@repo/theme/tokens`), two shells (the web and phone files
-that draw it) and a state contract both shells' specs draw every state of. Then it is registered in
-[`packages/eslint-config/ui-pairs.js`](../../../packages/eslint-config/ui-pairs.js) (#7629; Paul,
-2026-12-10: drift between them is "absolutely unacceptable"). The chat composer is the first pair: its
-model is `packages/chat-core/src/composer-model.ts`, its states `composer-states.ts`, its anatomy
-`composerAnatomy`.
+What both apps draw is one folder in `packages/ui/`: what it decides, how it looks, its states and its two
+drawings ([its README](../../../packages/ui/README.md)). Its spec draws every state on both sides, so the two
+can't drift. Never write a second drawing of a part in an app; when you meet one, move it there and delete
+both old files in the same change. Logic both apps need, with nothing to draw, goes in `@repo/hooks`.
 
-What blocks a merge, all in required jobs: each contract spec draws its shell in every shared state and
-checks the parts, Send, the press, the glyph and its surface's sizes (`COMPOSER_SIZED_PARTS`: another
-size token passes the token lint, so the size is measured); a glyph the anatomy names is read from it in
-a registered shell (lint); and `scripts/ui-pairs.test.mjs` (in `npm run check:ui-rules`) holds the
-register to the tree. A PR that changes one shell alone is not blocked (Paul, 2026-12-13): the
-advisory **UI pairs** step in `lint-and-typecheck` names the twin, so check whether it should match.
-
-**To register the next pair:**
-
-1. Move what both shells decide into a shared model, and every size, colour and glyph they draw into an
-   anatomy in `@repo/theme/tokens`. A shell keeps only what its platform needs to draw.
-2. Write the states list beside the model: each state's input and what any shell must draw in it,
-   written out, not computed by the model, with the parts whose size the anatomy sets.
-3. In each app's spec for the screen, draw the shell in every state `statesFor("<side>")` gives and
-   check the parts, their order, the sizes and the glyphs against the list.
-4. Add the entry to `UI_PAIRS`: the shells, the contract specs, the model, the states, the anatomy's
-   name and its glyph names. A shell another pair already names is fine: each file gets the rules of every pair that
-   names it. Run `npm run check:ui-rules`.
+How a page lays its parts out stays in each app. The chat composer is the one large thing laid out twice, a box
+on web and the bar on the phone. Both read `packages/chat-core/src/composer-model.ts`, and each app's composer
+spec draws every state in `composer-states.ts`. Nothing names the other app when you change one of them, so
+look at it yourself.
 
 ## Architecture overview
 

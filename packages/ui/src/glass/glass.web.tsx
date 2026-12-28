@@ -1,5 +1,4 @@
 import type { ComponentPropsWithRef, ElementType } from "react";
-import { cn } from "./cn";
 
 /**
  * Glass, for chrome only: the sidebar, a bar, a header, the tab bar. Anything
@@ -23,9 +22,9 @@ type GlassProps<T extends ElementType> = {
 
 export function Glass<T extends ElementType = "div">({
   as,
-  className,
+  className = "",
   ...props
 }: GlassProps<T>) {
   const Element: ElementType = as ?? "div";
-  return <Element className={cn(GLASS_CLASS, className)} {...props} />;
+  return <Element className={`${GLASS_CLASS} ${className}`} {...props} />;
 }

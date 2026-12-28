@@ -2,8 +2,7 @@
 
 import {
   COPY_EMAILS_WORDS as WORDS,
-  emailsCopiedLine,
-  emailsCopyFacts,
+  copyEmails,
   type EmailsToCopy,
 } from "@repo/hooks/copy-emails";
 import { COPY_STATE_WORDS } from "@repo/hooks/use-copy-state";
@@ -30,22 +29,7 @@ export function CopyEmailsButton({
   const copying = useCopying();
   const tight = usePaneHeaderFold() === "tight";
   const shown = copying.shownFor(emails.text);
-  const copy = async () => {
-    const took = await copying.copy(
-      // Another list is another copy, so Copied goes with the one it was for.
-      emails.text,
-      () => emails.text,
-      WORDS.copy,
-      emailsCopyFacts(emails),
-    );
-    if (took)
-      toast({ line: emailsCopiedLine(emails), track: "copy-emails: done" });
-    else
-      errorToast({
-        line: WORDS.failed,
-        track: "copy-emails: failed",
-      });
-  };
+  const copy = () => void copyEmails(emails, { copying, toast, errorToast });
   if (tight) {
     const copied = shown === "copied";
     return (
@@ -56,7 +40,7 @@ export function CopyEmailsButton({
           label={copied ? COPY_STATE_WORDS.copied : WORDS.copy}
           track={WORDS.copy}
           disabled={emails.coming || emails.count === 0}
-          onClick={() => void copy()}
+          onClick={copy}
         />
         <span role="status" className="fr:sr-only">
           {shown ? COPY_STATE_WORDS[shown] : ""}
@@ -68,7 +52,7 @@ export function CopyEmailsButton({
     <CopyWordsButton
       label={WORDS.copy}
       shown={shown}
-      onCopy={() => void copy()}
+      onCopy={copy}
       pending={emails.coming}
       unmet={!emails.coming && emails.count === 0 ? WORDS.none : null}
     />

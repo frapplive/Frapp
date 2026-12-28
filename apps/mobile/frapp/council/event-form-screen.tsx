@@ -28,7 +28,9 @@ import {
   COUNCIL_EVENT_ROLE_MAX,
   COUNCIL_EVENT_ROLES_MAX,
 } from "@repo/validation";
-import { FormTitle, ProblemLine, TypeRow } from "../calendar/form-rows";
+import { ProblemLine } from "../calendar/form-rows";
+import { TypeRow } from "@repo/ui/phone/form-row";
+import { FormTitle } from "@repo/ui/phone/form-title";
 import { WhenRow } from "../calendar/when-row";
 import { color, size, space, text } from "@repo/theme/phone";
 import { Button } from "@repo/ui/phone/button";

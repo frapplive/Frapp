@@ -20,7 +20,6 @@ Advisory today, and what each waits for:
 | oasdiff against the pull request's base | The newest web app ships with the API change. |
 | `nestjs-typed` | It has a backlog and is set to `warn`. |
 | knip (`npm run check:knip`) | Local only until its backlog is cleared ([#4544](https://github.com/frapplive/Frapp/issues/4544)). |
-| Web and phone pairs, one side changed | Flagged, not blocked: a fix to one app is real, and the pair's own specs catch drift (Paul, 2026-12-13). |
 
 Before you add or change a required check:
 

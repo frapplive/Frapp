@@ -394,7 +394,7 @@ function EventFormFrame({
   const words = usePointWords();
   const guard = useUnsavedGuard({ changed });
   const showsInOptions = useShowsInOptions();
-  const titleRef = useFocusFirst<HTMLTextAreaElement>();
+  const titleRef = useFocusFirst();
   const types = useEventTypes().data ?? [];
   const who = useWhoChoices();
   const reach = useEventWhoReach(draft.attendance);

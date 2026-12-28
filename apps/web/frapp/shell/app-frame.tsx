@@ -20,7 +20,7 @@ import { START_ATTRIBUTE } from "../root/watch-start";
 import { Button } from "@repo/ui/web/button";
 import { cn } from "../ui/cn";
 import { FOCUS_CLASS } from "@repo/ui/web/focus";
-import { Glass } from "../ui/glass";
+import { Glass } from "@repo/ui/web/glass";
 import { IconButton } from "@repo/ui/web/icon-button";
 import { pressAttributes } from "@repo/ui/web/press-name";
 import { SkeletonFace, SkeletonLine } from "@repo/ui/web/skeleton";

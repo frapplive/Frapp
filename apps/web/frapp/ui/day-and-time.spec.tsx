@@ -2,7 +2,7 @@ import { useState } from "react";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
-import { DayAndTime } from "./day-and-time";
+import { DayAndTime } from "@repo/ui/web/day-and-time";
 
 function Closes({ date = "", time = "" }: { date?: string; time?: string }) {
   const [at, setAt] = useState({ date, time });
@@ -40,7 +40,7 @@ describe("DayAndTime", () => {
       (label) => screen.getByText(label).parentElement!,
     );
     expect(day!.parentElement).toBe(time!.parentElement!.parentElement);
-    expect(day!.parentElement).toHaveClass("fr:flex-wrap");
+    expect(day!.parentElement).toHaveClass("ui-day-and-time-frame");
     // No basis of its own to be cut to: only the time gives way.
     expect(day!.className).not.toMatch(/fr:(flex-1|w-|basis)/);
   });

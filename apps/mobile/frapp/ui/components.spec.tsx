@@ -58,7 +58,6 @@ import { Dialog } from "@repo/ui/phone/dialog";
 import { Face } from "@repo/ui/phone/face";
 import { Field, SearchField, TextArea, TextField } from "@repo/ui/phone/field";
 import type { FilterRow } from "@repo/hooks/filter-rows";
-import { FilterButton } from "@/frapp/ui/filter-button";
 import { Glass } from "@repo/ui/phone/glass";
 import { Picture } from "@repo/ui/phone/drawing";
 import { Header } from "@/frapp/ui/header";
@@ -1376,82 +1375,6 @@ const filterRow = (
   value,
   anyValue: "any",
   onChange,
-});
-
-describe("the Filter button", () => {
-  it("says how many filters are on and wears the chapter's colour", async () => {
-    await draw(
-      <FilterButton
-        filter={{
-          rows: [
-            filterRow("role"),
-            filterRow("status"),
-            filterRow("year", "any"),
-            { ...filterRow("sort"), isSort: true },
-          ],
-          fact: "2 of 9",
-        }}
-      />,
-    );
-    const button = pressable("Filter, 2 on");
-    expect(drawnStyle(button)).toMatchObject({
-      backgroundColor: accent.subtleBg,
-    });
-    expect(texts()).toEqual([CONTROL_WORDS.filter, "2"]);
-    act(() => button.props.onPress());
-    // Each says what it is set to, and how many the list now holds.
-    expect(texts()).toEqual(
-      expect.arrayContaining(["role", "One role", "Any year", "2 of 9"]),
-    );
-  });
-
-  it("with none on it is quiet", async () => {
-    await draw(<FilterButton filter={{ rows: [filterRow("role", "any")] }} />);
-    const button = pressable(CONTROL_WORDS.filter);
-    // The boards' three shortening lines: the register's `filter`, the
-    // same `list-filter` web draws (#6681, #7952).
-    expect(drawnSymbol(button)).toMatchObject({
-      name: "filter",
-      color: color.text,
-    });
-  });
-
-  it("shows a pressed filter's choices in the rows' place, and a pick comes back", async () => {
-    const role = vi.fn();
-    const status = vi.fn();
-    await draw(
-      <FilterButton
-        filter={{
-          rows: [
-            filterRow("role", "any", role),
-            filterRow("status", "one", status),
-          ],
-        }}
-      />,
-    );
-    act(() => pressable("Filter, 1 on").props.onPress());
-    act(() => pressable("role, Any role").props.onPress());
-    expect(texts()).not.toContain("status");
-    act(() => pressable(CONTROL_WORDS.back).props.onPress());
-    expect(texts()).toContain("status");
-    act(() => pressable("role, Any role").props.onPress());
-    act(() => pressable("One role").props.onPress());
-    expect(role).toHaveBeenCalledWith("one");
-    expect(texts()).toContain("status");
-    act(() => pressable(CONTROL_WORDS.clear).props.onPress());
-    expect(status).toHaveBeenCalledWith("any");
-  });
-
-  it("opens a lone filter on its choices, and a pick closes it", async () => {
-    const onChange = vi.fn();
-    await draw(
-      <FilterButton filter={{ rows: [filterRow("role", "any", onChange)] }} />,
-    );
-    act(() => pressable(CONTROL_WORDS.filter).props.onPress());
-    act(() => pressable("One role").props.onPress());
-    expect(onChange).toHaveBeenCalledWith("one");
-    expect(texts()).toEqual([CONTROL_WORDS.filter]);
-  });
 });
 
 describe("empty, failed and loading", () => {

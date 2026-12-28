@@ -571,13 +571,13 @@ export const newTreeClassSelectors = [
 ];
 
 // Glass is for chrome only (the sidebar, a bar, a header, the tab bar), and
-// one primitive draws it: `apps/web/frapp/ui/glass.tsx`. A `chrome-glass`
+// one primitive draws it: `packages/ui/src/glass/glass.web.tsx`. A `chrome-glass`
 // token named anywhere else, as a class (`fr:bg-chrome-glass`,
 // `fr:backdrop-blur-chrome-glass`) or as a variable read
 // (`var(--fr-color-chrome-glass)`), is a second recipe waiting to drift, or
 // glass on something that is read (Paul, 2026-11-28 and 2026-12-01, #6445).
 const GLASS_TOKEN = "/chrome-glass/";
-const GLASS_ONLY_MESSAGE = `Only the Glass primitive draws glass in the new tree ${FENCE}: wrap chrome (a sidebar, a bar, a header) in <Glass> from frapp/ui/glass.tsx. A menu, a popover, a dialog and anything that is read are solid.`;
+const GLASS_ONLY_MESSAGE = `Only the Glass primitive draws glass in the new tree ${FENCE}: wrap chrome (a sidebar, a bar, a header) in <Glass> from @repo/ui/web/glass. A menu, a popover, a dialog and anything that is read are solid.`;
 
 /**
  * The new tree's web rules, by name, so the one file a rule is about can be
@@ -666,9 +666,9 @@ export const newTreeWebSyntax = newTreeWebSyntaxExcept([]);
 
 /**
  * The Glass primitive: the one file in the web app's new tree that may name
- * the `chrome-glass` tokens. Relative to `apps/web`.
+ * the `chrome-glass` tokens. Relative to `packages/ui`.
  */
-export const GLASS_PRIMITIVE_FILES = ["frapp/ui/glass.tsx"];
+export const GLASS_PRIMITIVE_FILES = ["src/glass/glass.web.tsx"];
 
 // ---- Phone --------------------------------------------------------------
 
@@ -727,7 +727,6 @@ const PHONE_SIZED_CONTROLS = {
       "NewButton",
       "IconButton",
       "MoreMenu",
-      "FilterButton",
       "Picker",
       "PickerPill",
       "DateField",
@@ -735,7 +734,6 @@ const PHONE_SIZED_CONTROLS = {
       "SearchField",
       "TextField",
       "Choice",
-      "CopyEmailsButton",
     ].map((name) => [name, "large"]),
   ),
   // The kit's own wrappers of a control. A `LinkButton` is words in a line

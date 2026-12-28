@@ -13,7 +13,11 @@ import { FrappClientProvider } from "@repo/hooks";
 import { dropAllKeptDrafts } from "@repo/hooks/kept-drafts";
 import { nameCardColour } from "@repo/hooks/name-card";
 import { OWN_PROFILE_WORDS } from "@repo/hooks/own-profile";
-import { birthdayDraftProblem } from "@repo/validation";
+import {
+  birthdayDraftProblem,
+  GRADUATION_YEAR_MESSAGE,
+  PHONE_INVALID_MESSAGE,
+} from "@repo/validation";
 import { Toaster } from "@repo/ui/web/toast";
 import { ProfilePane } from "./profile-pane";
 
@@ -649,6 +653,19 @@ describe("Edit profile", () => {
     expect(day).toHaveAttribute("aria-invalid", "true");
     expect(day).toHaveAccessibleDescription(problem!.message);
     expect(screen.getByLabelText(/^Year/)).not.toHaveAttribute("aria-invalid");
+  });
+
+  it.each([
+    ["Phone", "555", PHONE_INVALID_MESSAGE],
+    ["Graduating", "28", GRADUATION_YEAR_MESSAGE],
+  ])("says what is wrong with %s under it", async (name, value, message) => {
+    const { user } = await edit();
+    const row = screen.getByLabelText(name);
+    await user.clear(row);
+    await user.type(row, value);
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    expect(state.save).not.toHaveBeenCalled();
+    expect(row).toHaveAccessibleDescription(message);
   });
 
   it("changes your photo from here as from your page", async () => {

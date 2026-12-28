@@ -1,0 +1,14 @@
+/* GENERATED from day-and-time.look.ts. Don't edit: npm run looks:write -w packages/ui */
+@layer components {
+  .ui-day-and-time-frame {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-day-and-time-frame {
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: var(--fr-spacing-3);
+  }
+}

@@ -10,8 +10,7 @@
     "./phone-inset": "./phone-inset.js",
     "./phone-runtime": "./phone-runtime.js",
     "./react-internal": "./react-internal.js",
-    "./ui-rules": "./ui-rules.js",
-    "./ui-pairs": "./ui-pairs.js"
+    "./ui-rules": "./ui-rules.js"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.5",

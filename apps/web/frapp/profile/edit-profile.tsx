@@ -43,12 +43,7 @@ import {
   useLeaveWarning,
   useUnsavedGuard,
 } from "@repo/ui/web/unsaved-guard";
-import {
-  RowProblem,
-  TYPE_ROW_CLASS,
-  TYPE_ROW_NAME_CLASS,
-  TypeRow,
-} from "../ui/type-row";
+import { FormRow, RowProblem, TypeRow } from "@repo/ui/web/form-row";
 import type { PhotoChange } from "./photo-change";
 
 /**
@@ -208,7 +203,10 @@ export function EditProfile({
                 )}
               </div>
             </div>
-            <div className={cn(TYPE_ROW_CLASS, "fr:px-control-inset fr:py-3")}>
+            <RowProblem
+              error={problemOn("firstName") ?? problemOn("lastName")}
+            />
+            <FormRow error={problemOn("bio")}>
               <PaperField
                 at="fr:text-body fr:text-text"
                 on="page"
@@ -220,12 +218,7 @@ export function EditProfile({
                 aria-invalid={problemOn("bio") ? true : undefined}
                 onChange={(value) => set("bio", value)}
               />
-            </div>
-            <RowProblem>
-              {problemOn("firstName") ??
-                problemOn("lastName") ??
-                problemOn("bio")}
-            </RowProblem>
+            </FormRow>
           </Group>
 
           <Group>
@@ -235,63 +228,54 @@ export function EditProfile({
               placeholder={WORDS.add}
               value={draft.pronouns}
               maxLength={PRONOUNS_MAX_LENGTH}
-              onChange={(event) => set("pronouns", event.target.value)}
+              onChange={(value) => set("pronouns", value)}
             />
             <TypeRow
               title={WORDS.phone}
               error={problemOn("phone")}
               placeholder={WORDS.add}
               value={draft.phone}
-              type="tel"
-              autoComplete="tel"
+              kind="phone"
               autoFocus={focusOn("phone")}
-              onChange={(event) => form.typePhone(event.target.value)}
+              onChange={form.typePhone}
               onBlur={form.tidyPhone}
             />
-            <div role="listitem" className={TYPE_ROW_CLASS}>
-              <div className="fr:flex fr:min-h-row fr:items-center fr:gap-3 fr:px-control-inset fr:py-1.5">
-                <span className={TYPE_ROW_NAME_CLASS}>{WORDS.birthday}</span>
-                <span
-                  role="group"
-                  aria-label={WORDS.birthday}
-                  className="fr:flex fr:min-w-0 fr:flex-1 fr:flex-wrap fr:items-center fr:justify-end fr:gap-2"
-                >
-                  <Picker
-                    label={WORDS.birthdayMonth}
-                    placeholder={WORDS.add}
-                    value={draft.birthdayMonth || null}
-                    options={BIRTHDAY_MONTH_OPTIONS}
-                    onChange={form.setMonth}
+            <FormRow
+              title={WORDS.birthday}
+              error={form.birthdayProblem}
+              errorId={birthdayId}
+            >
+              <Picker
+                label={WORDS.birthdayMonth}
+                placeholder={WORDS.add}
+                value={draft.birthdayMonth || null}
+                options={BIRTHDAY_MONTH_OPTIONS}
+                onChange={form.setMonth}
+              />
+              {draft.birthdayMonth ? (
+                <>
+                  <NumberField
+                    label={WORDS.birthdayDay}
+                    placeholder={WORDS.birthdayDay}
+                    value={draft.birthdayDay}
+                    min={1}
+                    max={31}
+                    invalid={Boolean(problemOn("birthdayDay"))}
+                    aria-describedby={birthdayWrongId}
+                    onChange={(value) => set("birthdayDay", value)}
                   />
-                  {draft.birthdayMonth ? (
-                    <>
-                      <NumberField
-                        label={WORDS.birthdayDay}
-                        placeholder={WORDS.birthdayDay}
-                        value={draft.birthdayDay}
-                        min={1}
-                        max={31}
-                        invalid={Boolean(problemOn("birthdayDay"))}
-                        aria-describedby={birthdayWrongId}
-                        onChange={(value) => set("birthdayDay", value)}
-                      />
-                      <NumberField
-                        label={`${WORDS.birthdayYear}, optional`}
-                        placeholder={WORDS.birthdayYear}
-                        value={draft.birthdayYear}
-                        max={9999}
-                        invalid={Boolean(problemOn("birthdayYear"))}
-                        aria-describedby={birthdayWrongId}
-                        onChange={(value) => set("birthdayYear", value)}
-                      />
-                    </>
-                  ) : null}
-                </span>
-              </div>
-              <RowProblem id={birthdayWrongId}>
-                {form.birthdayProblem}
-              </RowProblem>
-            </div>
+                  <NumberField
+                    label={`${WORDS.birthdayYear}, optional`}
+                    placeholder={WORDS.birthdayYear}
+                    value={draft.birthdayYear}
+                    max={9999}
+                    invalid={Boolean(problemOn("birthdayYear"))}
+                    aria-describedby={birthdayWrongId}
+                    onChange={(value) => set("birthdayYear", value)}
+                  />
+                </>
+              ) : null}
+            </FormRow>
             {draft.birthdayMonth ? (
               <Row
                 title={WORDS.shareBirthday}
@@ -317,17 +301,17 @@ export function EditProfile({
               value={draft.major}
               maxLength={MAJOR_MAX_LENGTH}
               autoFocus={focusOn("major")}
-              onChange={(event) => set("major", event.target.value)}
+              onChange={(value) => set("major", value)}
             />
             <TypeRow
               title={WORDS.graduating}
               error={problemOn("graduationYear")}
               placeholder={WORDS.add}
               value={draft.graduationYear}
-              inputMode="numeric"
+              kind="number"
               maxLength={4}
               autoFocus={focusOn("graduationYear")}
-              onChange={(event) => set("graduationYear", event.target.value)}
+              onChange={(value) => set("graduationYear", value)}
             />
             {form.afterGraduation ? (
               <>
@@ -338,7 +322,7 @@ export function EditProfile({
                   value={draft.city}
                   maxLength={USER_CITY_MAX_LENGTH}
                   autoFocus={focusOn("city")}
-                  onChange={(event) => set("city", event.target.value)}
+                  onChange={(value) => set("city", value)}
                 />
                 <TypeRow
                   title={WORDS.company}
@@ -347,7 +331,7 @@ export function EditProfile({
                   value={draft.company}
                   maxLength={USER_COMPANY_MAX_LENGTH}
                   autoFocus={focusOn("company")}
-                  onChange={(event) => set("company", event.target.value)}
+                  onChange={(value) => set("company", value)}
                 />
               </>
             ) : null}
