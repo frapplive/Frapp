@@ -107,7 +107,10 @@ export function RowFrame({
   radio?: boolean;
   /** Outside a group's box, where rows aren't ruled (`RadioGroup`'s `plain`). */
   plain?: boolean;
-  /** What is at its end says what the row is set to. */
+  /**
+   * What is at its end says what the row is set to, or will once it is read:
+   * its place is held, so the arrow stays put as the value lands.
+   */
   valued?: boolean;
   menu?: { entries: MenuEntries; label: string };
 } & Pick<RowSaid, "size" | "metaTone" | "wrap" | "setting"> &
@@ -318,7 +321,7 @@ export function Row({
       menu={menu ? { entries: menu, label: menuLabel ?? "" } : undefined}
       pressable={pressable}
       current={current}
-      valued={Boolean(value)}
+      valued={value !== undefined}
       wrap={wrap}
       setting={setting}
       trailing={

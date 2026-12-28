@@ -144,5 +144,7 @@ describe("on web", () => {
     expect(end(set)).toContain("fr:min-w-row-value fr:flex-1");
     // A line under the name may run on, so there each has its half.
     expect(end({ ...set, meta: "Exec board" })).toContain("fr:max-w-1/2");
+    // One that isn't known yet has its place, so nothing moves as it lands.
+    expect(end({ ...set, value: null, onOpen })).toBe(end({ ...set, onOpen }));
   });
 });
