@@ -35,7 +35,6 @@ const NOT_A_SCREEN: Record<string, string> = {
     "the album offer's Keep in flight and its dialog's photos, after the conversation is there",
   "chat/signed-in-card.tsx":
     "another phone being signed out, over a conversation that is there",
-  "ui/task-card.tsx": "a card's Claim or Confirm in flight",
 };
 
 describe("click to content covers the new phone (#7604)", () => {

@@ -39,7 +39,6 @@ export const UI_PAIRS = [
       shells: [
         "apps/web/frapp/chat/composer.tsx",
         "apps/web/frapp/chat/composer-plus.tsx",
-        "apps/web/frapp/ui/send-button.tsx",
         "apps/web/frapp/chat/composer-uploads.tsx",
         "apps/web/frapp/chat/composer-gif.tsx",
         "apps/web/frapp/chat/composer-quote.tsx",
@@ -54,7 +53,6 @@ export const UI_PAIRS = [
         "apps/mobile/frapp/chat/composer-tools.tsx",
         "apps/mobile/frapp/ui/drop-foot.tsx",
         "apps/mobile/frapp/ui/drop-words.tsx",
-        "apps/mobile/frapp/ui/send-button.tsx",
         "apps/mobile/frapp/chat/composer-uploads.tsx",
         "apps/mobile/frapp/chat/composer-gif.tsx",
         "apps/mobile/frapp/chat/composer-quote.tsx",

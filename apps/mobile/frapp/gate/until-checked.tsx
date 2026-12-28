@@ -10,8 +10,8 @@ import { MemberBars } from "../directory/member-bars";
 import { ProfileBars } from "../profile/profile-bars";
 import { ResourcesBars } from "../resources/resources-bars";
 import { LoadingScreen } from "../shell/loading-screen";
-import { RecordBars } from "../ui/record-bars";
 import { ViewWordComing } from "@repo/ui/phone/view-word";
+import { SkeletonRecord } from "@repo/ui/phone/skeleton";
 
 /**
  * The routes that draw themselves from what the phone kept while the access
@@ -42,9 +42,9 @@ const SCREEN_BARS: Partial<
     }
   >
 > = {
-  event: { bars: <RecordBars label={EVENT_PAGE_WORDS.loading} /> },
-  task: { bars: <RecordBars label={TASK_PAGE_WORDS.loading} /> },
-  posting: { bars: <RecordBars label={POSTING_PAGE_WORDS.loading} /> },
+  event: { bars: <SkeletonRecord label={EVENT_PAGE_WORDS.loading} /> },
+  task: { bars: <SkeletonRecord label={TASK_PAGE_WORDS.loading} /> },
+  posting: { bars: <SkeletonRecord label={POSTING_PAGE_WORDS.loading} /> },
   profile: { bars: <ProfileBars /> },
   member: { bars: <MemberBars /> },
   directory: {

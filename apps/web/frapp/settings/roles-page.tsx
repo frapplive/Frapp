@@ -55,7 +55,7 @@ import { LinkButton } from "@repo/ui/web/link-button";
 import { EmptyLine } from "@repo/ui/web/empty-line";
 import { ErrorCard } from "@repo/ui/web/error-card";
 import { Skeleton, SkeletonRow } from "@repo/ui/web/skeleton";
-import { AddLine } from "../ui/sortable";
+import { AddLine } from "@repo/ui/web/add-line";
 import { Switch } from "@repo/ui/web/switch";
 import { toast } from "@repo/ui/web/toast";
 import {

@@ -12,6 +12,25 @@
     gap: var(--fr-spacing-2_5);
     min-height: var(--fr-spacing-touch);
   }
+  .ui-adding-press {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-adding-press {
+    align-self: flex-start;
+    padding-right: var(--fr-spacing-3);
+    border-radius: var(--fr-radius-control);
+  }
+  @media (hover: hover) {
+    .ui-adding-press:where(.ui-adding-press--hover-over:hover:not(:disabled, [aria-disabled="true"])) {
+      opacity: var(--fr-opacity-over);
+    }
+  }
+  .ui-adding-press:where(.ui-adding-press--press-down:active:not(:disabled, [aria-disabled="true"])) {
+    opacity: var(--fr-opacity-pressed);
+  }
   .ui-adding-words {
     margin: 0;
     flex-shrink: 0;

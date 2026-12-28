@@ -32,6 +32,7 @@ const KEYS: {
       | "color"
       | "paper"
       | "shadow"
+      | "ring"
       | "fill"
       | "stroke"
     >
@@ -183,6 +184,25 @@ it("laps a part over the one before it alike on both sides", () => {
     "margin-left: calc(var(--fr-spacing-1) * -1);",
   );
   expect(phoneLook(lapped)("box").style).toEqual([{ marginLeft: -space[1] }]);
+});
+
+it("rings a part clear of it, alike on both sides", () => {
+  const ringed = look({
+    name: "ringed",
+    variants: {},
+    parts: { box: { base: { ring: "event.amber" } } },
+  });
+  expect(cssOf(ringed)).toContain(
+    "box-shadow: 0 0 0 2px var(--fr-color-pane), 0 0 0 4px var(--fr-color-event-amber);",
+  );
+  expect(phoneLook(ringed)("box").style).toEqual([
+    {
+      outlineStyle: "solid",
+      outlineWidth: 2,
+      outlineOffset: 2,
+      outlineColor: eventTypeColor.amber,
+    },
+  ]);
 });
 
 describe("a mark in a row that is one link", () => {

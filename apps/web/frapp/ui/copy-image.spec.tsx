@@ -2,9 +2,9 @@ import { act, cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { PHOTO_MAX_EDGE, PHOTOS_COPY } from "@repo/validation";
-import { writeClipboard } from "./copy";
 import { canCopyImages, copyImage } from "./copy-image";
 import { CopyImageButton } from "./copy-image-button";
+import { writeClipboard } from "@repo/ui/web/copy";
 
 /**
  * Copy Image on web (#8634). jsdom has no picture clipboard, no

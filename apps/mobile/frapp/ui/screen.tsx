@@ -36,25 +36,14 @@ import {
   useWayBack,
 } from "@repo/ui/phone/bar-host";
 import { type BarAsks, leavesItself } from "@repo/ui/phone/bar-asks";
+import { ScrollLockProvider } from "@repo/ui/phone/scroll-lock";
 import { useClearOfBar } from "./clear-of-bar";
 import { HeaderAway } from "./header-marks";
 import { PullToRefresh } from "./pull-to-refresh";
 import { TopShade } from "./top-shade";
 import { usePosterSize } from "./poster";
 import { BACK_LINE, BackRow, WayBackPlace } from "@repo/ui/phone/way-back";
-import { Wash } from "./wash";
-
-/**
- * Holds the screen still while something on it is dragged (a `Sortable`
- * row by its grip), so the finger moves the row, not the page. A screen
- * outside `Screen` (a sheet, a spec) gets a lock that does nothing.
- */
-const ScrollLock = createContext<(locked: boolean) => void>(() => {});
-
-/** Stop, and give back, the screen's scrolling: see `ScrollLock`. */
-export function useScrollLock(): (locked: boolean) => void {
-  return useContext(ScrollLock);
-}
+import { Wash } from "@repo/ui/phone/wash";
 
 /**
  * Scrolls the screen so a view on it sits a little under the screen's top
@@ -356,7 +345,7 @@ export function Screen({
       // Android.
       automaticallyAdjustKeyboardInsets
     >
-      <ScrollLock.Provider value={setLocked}>
+      <ScrollLockProvider value={setLocked}>
         <ScrollToView.Provider value={scrollToView}>
           <HeaderAway value={away}>
             {header ?? (bleed ? null : <BackRow />)}
@@ -365,7 +354,7 @@ export function Screen({
           {notice ? <View style={styles.notice}>{notice}</View> : null}
           {children}
         </ScrollToView.Provider>
-      </ScrollLock.Provider>
+      </ScrollLockProvider>
     </ScrollView>
   );
   const lifted = (

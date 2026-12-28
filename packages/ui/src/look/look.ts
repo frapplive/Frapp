@@ -138,6 +138,8 @@ export type Style = {
   borderBottomRightRadius?: Radius;
   /** Its own by name, or what a lifted layer casts, with its lit top edge. */
   shadow?: keyof typeof shadow | `lift.${LiftLevel}`;
+  /** A line round a part and clear of it: the one of a few this is about. */
+  ring?: Colour;
   opacity?: keyof typeof opacity;
   overflow?: "hidden";
   /** A part of words: the type role they are set in, whole. */

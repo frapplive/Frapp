@@ -48,7 +48,6 @@ import { FilterRowsBody } from "@repo/ui/web/filters";
 import { Button } from "@repo/ui/web/button";
 import { EmptyPlace, NothingFound } from "@repo/ui/web/empty-place";
 import { SearchField } from "@repo/ui/web/field";
-import { CopyButton } from "../ui/copy-button";
 import { IconButton } from "@repo/ui/web/icon-button";
 import type { MenuEntry } from "@repo/ui/web/menu";
 import { useElementWidth } from "../ui/element-width";
@@ -77,6 +76,7 @@ import { OfficeList } from "./office-list";
 import { OfficerTiles } from "./officer-tiles";
 import { OrderView } from "./order-view";
 import { useDirectoryRowMenu } from "./row-menu";
+import { CopyButton } from "@repo/ui/web/copy-button";
 
 const P = WEB_ADDRESS_PARAMS.members;
 

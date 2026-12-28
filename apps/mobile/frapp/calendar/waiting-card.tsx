@@ -4,7 +4,10 @@ import { useWarmRecord } from "@repo/hooks/place-reads";
 import { asRoute } from "@/lib/href";
 import { taskPath } from "../shell/places";
 import { useTaskRowMenu } from "../tasks/task-menu";
-import { PressedTask, TaskFace } from "../ui/task-card";
+import { PressedTask } from "@repo/ui/phone/task-card";
+import { memberFace } from "@repo/hooks/member-face";
+import { useMemberDisplayNames } from "@repo/hooks";
+import { Face } from "@repo/ui/phone/face";
 
 /**
  * One thing waiting on an officer, on Calendar and its Tasks page: whose it is
@@ -16,6 +19,7 @@ export function WaitingCard({
 }: {
   waiting: WaitingOnYou;
 }) {
+  const names = useMemberDisplayNames();
   const router = useRouter();
   const warm = useWarmRecord();
   const menu = useTaskRowMenu(taskId);
@@ -25,7 +29,9 @@ export function WaitingCard({
       title={title}
       line={line}
       symbol="task"
-      lead={from ? <TaskFace userId={from} /> : undefined}
+      lead={
+        from ? <Face size="medium" {...memberFace(names, from)} /> : undefined
+      }
       menu={menu}
       onPressIn={() => warm({ kind: "task", id: taskId })}
       onOpen={() => router.push(asRoute(taskPath(taskId)))}

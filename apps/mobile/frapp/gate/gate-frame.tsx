@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { color, size, space } from "@repo/theme/phone";
-import { Wash } from "../ui/wash";
+import { Wash } from "@repo/ui/phone/wash";
 
 /**
  * What the gate draws on when it has something to say in place of the app:

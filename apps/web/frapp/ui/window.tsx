@@ -3,7 +3,7 @@ import { cn } from "./cn";
 import { HoverWords } from "@repo/ui/web/hover-word";
 import { LayerHost } from "@repo/ui/web/layer";
 import { Toaster } from "@repo/ui/web/toast";
-import { Wash } from "./wash";
+import { Wash } from "@repo/ui/web/wash";
 
 /**
  * The window: the near-black ground with Frapp's wash at the top, and the

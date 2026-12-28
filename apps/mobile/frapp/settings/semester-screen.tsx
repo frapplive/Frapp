@@ -29,7 +29,7 @@ import { AtInset } from "@repo/ui/phone/edge";
 import { EmptyPlace } from "@repo/ui/phone/empty-place";
 import { Header } from "../ui/header";
 import { PaperField } from "@repo/ui/phone/paper-field";
-import { Plate, PlateRow } from "../ui/plate";
+import { Plate, PlateRow } from "@repo/ui/phone/plate";
 import { Group } from "@repo/ui/phone/group";
 import { Row } from "@repo/ui/phone/row";
 import { Screen } from "../ui/screen";

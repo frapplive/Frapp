@@ -1,7 +1,6 @@
 "use client";
 
 import { EmptyPlace, NothingFound } from "@repo/ui/web/empty-place";
-import { RecordBars } from "../ui/record-bars";
 import { RecruitmentBars } from "./recruitment-bars";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
@@ -77,6 +76,7 @@ import { ProspectList } from "./list";
 import { PROSPECT_WIDTH_CLASS, ProspectPane } from "./prospect-pane";
 import { RecruitmentSignups } from "./signups";
 import { RecruitmentSummary } from "./summary";
+import { SkeletonRecord } from "@repo/ui/web/skeleton";
 
 const PROSPECT_PARAM = WEB_ADDRESS_PARAMS.rush.prospect;
 const VIEW_PARAM = WEB_ADDRESS_PARAMS.rush.view;
@@ -384,7 +384,7 @@ function Pipeline() {
             {gone ? (
               <EmptyLine line={RUSH_BOARD_WORDS.gone} />
             ) : (
-              <RecordBars label={RUSH_BOARD_WORDS.loading} />
+              <SkeletonRecord label={RUSH_BOARD_WORDS.loading} />
             )}
           </PaneBody>
         </Pane>

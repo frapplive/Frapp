@@ -89,7 +89,7 @@ import { NumberField } from "@repo/ui/web/number-field";
 import { FormPane, PropertyRow, useFocusFirst } from "../ui/form-pane";
 import { Pane, PaneBody } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
-import { PAPER_PART_CLASS } from "../ui/paper";
+import { PART_PRESS_CLASS } from "@repo/ui/web/card-press";
 import { PaperField } from "@repo/ui/web/paper-field";
 import { pressAttributes } from "@repo/ui/web/press-name";
 import { LinkButton } from "@repo/ui/web/link-button";
@@ -730,7 +730,7 @@ function TypeChips({
           {...pressAttributes("event-form: type")}
           aria-pressed={picked === type.id}
           onClick={() => onPick(type)}
-          className={cn(PAPER_PART_CLASS, "fr:rounded-full")}
+          className={cn(PART_PRESS_CLASS, "fr:rounded-full")}
         >
           <PaperChip
             word={type.name}

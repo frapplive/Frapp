@@ -31,11 +31,11 @@ import { DeleteChannelDialog } from "../chat/delete-channel-dialog";
 import { NewChannelDialog } from "../chat/new-channel-dialog";
 import { notificationEntries } from "../chat/notification-entries";
 import type { MenuEntry } from "@repo/ui/web/menu";
-import { copyText } from "../ui/copy";
 import type { SymbolName } from "@repo/ui/web/symbol";
 import { errorToast, tellAs } from "@repo/ui/web/toast";
 import { chatAddress, useOpenChannelDesk } from "./open-channel";
 import { albumAddress } from "./pages";
+import { copyText } from "@repo/ui/web/copy";
 
 /** Each row's symbol; `on` is a pinned channel or a running mute. */
 function rowIcon(key: ChannelRowMenuKey, on: boolean | undefined): SymbolName {

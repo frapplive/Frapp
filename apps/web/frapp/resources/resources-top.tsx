@@ -20,8 +20,6 @@ import {
 } from "@repo/hooks";
 import { useKeptView } from "@repo/hooks/kept-view";
 import { EMPTY_PLACES } from "@repo/validation";
-import { ClassGrid } from "../ui/class-card";
-import { MeetingStack } from "../ui/day-ticket";
 import { Group } from "@repo/ui/web/group";
 import { LinkButton } from "@repo/ui/web/link-button";
 import { EmptyLine } from "@repo/ui/web/empty-line";
@@ -41,6 +39,8 @@ import {
 import { ResourcesTopBars } from "./resources-bars";
 import { ResourcesEmpty } from "./resources-empty";
 import { Section, SectionLink } from "./section";
+import { MeetingStack } from "@repo/ui/web/day-ticket";
+import { ClassGrid } from "@repo/ui/web/class-card";
 
 /** How many classes show here: two lines of them. */
 const TOP_CLASSES_SHOWN = 6;

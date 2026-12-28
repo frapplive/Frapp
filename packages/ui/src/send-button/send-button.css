@@ -1,0 +1,55 @@
+/* GENERATED from send-button.look.ts. Don't edit: npm run looks:write -w packages/ui */
+@layer components {
+  .ui-send-button-frame {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-send-button-frame {
+    width: var(--fr-spacing-control);
+    height: var(--fr-spacing-control);
+    align-items: center;
+    justify-content: center;
+    border-radius: var(--fr-radius-send);
+    background-color: var(--fr-color-main-button);
+    color: var(--fr-color-on-main-button);
+  }
+  .ui-send-button-frame:where(.ui-send-button-frame--by-touch) {
+    width: var(--fr-spacing-bar-control);
+    height: var(--fr-spacing-bar-control);
+    border-radius: var(--fr-radius-full);
+    background-color: var(--accent-primary, #ddb844);
+    color: var(--accent-on-primary, #292109);
+  }
+  .ui-send-button-frame:where(.ui-send-button-frame--held-off) {
+    background-color: var(--fr-color-fill-control);
+    color: var(--fr-color-text-faint);
+  }
+  @media (hover: hover) {
+    .ui-send-button-frame:where(.ui-send-button-frame--hover-main:hover:not(:disabled, [aria-disabled="true"])) {
+      background-color: var(--fr-color-main-button-hover);
+    }
+  }
+  .ui-send-button-frame:where(.ui-send-button-frame--press-main:active:not(:disabled, [aria-disabled="true"])) {
+    background-color: var(--fr-color-main-button-pressed);
+  }
+  .ui-send-button-frame:where(.ui-send-button-frame--press-accent:active:not(:disabled, [aria-disabled="true"])) {
+    background-color: var(--accent-hover, #d2ad37);
+  }
+  .ui-send-button-stop {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-send-button-stop {
+    width: var(--fr-spacing-stop-mark);
+    height: var(--fr-spacing-stop-mark);
+    border-radius: var(--fr-radius-bar);
+    background-color: var(--fr-color-on-main-button);
+  }
+  .ui-send-button-stop:where(.ui-send-button-stop--by-touch) {
+    background-color: var(--accent-on-primary, #292109);
+  }
+}

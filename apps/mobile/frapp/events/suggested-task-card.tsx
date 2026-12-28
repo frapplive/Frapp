@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { useRouter } from "expo-router";
-import { useMyPermissions } from "@repo/hooks";
+import { useMemberDisplayNames, useMyPermissions } from "@repo/hooks";
 import { existingTaskLine } from "@repo/hooks/similar-tasks";
 import {
   suggestedTaskFormWho,
@@ -23,7 +23,7 @@ import {
 import { paper } from "@repo/theme/paper";
 import { color, space, text } from "@repo/theme/phone";
 import { TickBox } from "@repo/ui/phone/box";
-import { WrittenTask } from "@repo/ui/phone/task-card";
+import { PressedTask, WrittenTask } from "@repo/ui/phone/task-card";
 import { Offer } from "@repo/ui/phone/turn";
 import { asRoute } from "@/lib/href";
 import { ReportAnswerSheet } from "../ask/report-answer-sheet";
@@ -39,13 +39,14 @@ import { MoreMenu } from "@repo/ui/phone/menu";
 import { SectionHeader } from "@repo/ui/phone/section-header";
 import { Choice } from "@repo/ui/phone/segments";
 import { Symbol } from "@repo/ui/phone/symbol";
-import { PressedTask, TaskFace } from "../ui/task-card";
 import { errorToast, toast } from "@repo/ui/phone/toast";
 import { ActionItemWhoChip } from "./action-item-who";
 import {
   handSuggestionEvent,
   type SuggestionChange,
 } from "./suggestion-change";
+import { memberFace } from "@repo/hooks/member-face";
+import { Face } from "@repo/ui/phone/face";
 
 export type { SuggestionChange } from "./suggestion-change";
 
@@ -234,8 +235,13 @@ function CardView({ card, onChange }: { card: Card; onChange: () => void }) {
 
 /** Whose it would be: a face for one named member, else a box of nobody's. */
 function SuggestedWho({ card: { who } }: { card: Card }) {
+  const names = useMemberDisplayNames();
   const first = who?.kind === "people" ? who.userIds[0] : undefined;
-  return first ? <TaskFace userId={first} /> : <TickBox state="free" />;
+  return first ? (
+    <Face size="medium" {...memberFace(names, first)} />
+  ) : (
+    <TickBox state="free" />
+  );
 }
 
 /**

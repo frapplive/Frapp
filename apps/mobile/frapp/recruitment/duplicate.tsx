@@ -14,9 +14,9 @@ import { Button } from "@repo/ui/phone/button";
 import { Sheet } from "@repo/ui/phone/sheet";
 import { ErrorCard } from "@repo/ui/phone/error-card";
 import { Skeleton, SkeletonRow } from "@repo/ui/phone/skeleton";
-import { PressedTask, TaskStack } from "../ui/task-card";
 import { CompareTable } from "./compare-table";
 import { failed } from "./failed";
+import { PressedTask, TaskStack } from "@repo/ui/phone/task-card";
 
 /**
  * "Possible duplicate" on a prospect's page (#5985), web's

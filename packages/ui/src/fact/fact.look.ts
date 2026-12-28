@@ -12,6 +12,8 @@ export const factLook = look({
     value: ["known", "missing", "link"],
     // A phone with little room gives it to the value.
     size: ["small"],
+    hover: ["fill"],
+    press: ["fill"],
   },
   parts: {
     frame: {
@@ -31,6 +33,14 @@ export const factLook = look({
           },
           card: { minHeight: "controlSmall" },
         },
+      },
+    },
+    /** What a press on all of it is. */
+    press: {
+      base: {},
+      when: {
+        hover: { fill: { backgroundColor: "fillHover" } },
+        press: { fill: { backgroundColor: "fillActive" } },
       },
     },
     label: {

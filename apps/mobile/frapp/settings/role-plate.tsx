@@ -18,7 +18,7 @@ import { AtInset } from "@repo/ui/phone/edge";
 import { Face } from "@repo/ui/phone/face";
 import { LockedValue } from "@repo/ui/phone/locked";
 import { Picker } from "@repo/ui/phone/picker";
-import { Plate, PlateRow } from "../ui/plate";
+import { Plate, PlateRow } from "@repo/ui/phone/plate";
 import { pressTag } from "@repo/ui/phone/press-name";
 import { Group } from "@repo/ui/phone/group";
 import { Row } from "@repo/ui/phone/row";

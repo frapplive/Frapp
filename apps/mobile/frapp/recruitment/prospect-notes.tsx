@@ -11,7 +11,7 @@ import {
   type RushProspectFaces,
 } from "@repo/hooks/rush-prospect-pane";
 import { RUSH_NOTE_MAX } from "@repo/validation";
-import { useSettledPress } from "@/lib/use-settled-press";
+import { useSettledPress } from "@repo/ui/phone/settled-press";
 import {
   color,
   composerAnatomy as anatomy,
@@ -29,7 +29,7 @@ import { TextArea } from "@repo/ui/phone/field";
 import { MoreMenu, type MenuEntry } from "@repo/ui/phone/menu";
 import { useAccent } from "@repo/ui/phone/around";
 import { LinkButton } from "@repo/ui/phone/link-button";
-import { SendButton } from "../ui/send-button";
+import { SendButton } from "@repo/ui/phone/send-button";
 import type { SymbolName } from "@repo/ui/phone/symbol";
 import { failed } from "./failed";
 
@@ -205,7 +205,6 @@ export function NoteField({
       <SendButton
         track="Prospect: add note"
         label={WORDS.addNote}
-        glyph="send"
         ready={body !== ""}
         why={body ? null : WORDS.writeFirst}
         inert={!body}

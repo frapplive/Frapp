@@ -5,9 +5,9 @@ import {
   type EmailsToCopy,
 } from "@repo/hooks/copy-emails";
 import { COPY_STATE_WORDS } from "@repo/hooks/use-copy-state";
-import { useCopying } from "./copy";
 import type { BarMain } from "@repo/ui/phone/bar-main";
 import { errorToast, toast } from "@repo/ui/phone/toast";
+import { useCopying } from "@repo/ui/phone/copy";
 
 /**
  * Copy emails: the address of everyone the page shows, filters and search

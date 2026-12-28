@@ -26,7 +26,6 @@ import { Button } from "@repo/ui/web/button";
 import { Chip } from "@repo/ui/web/chip";
 import { cn } from "../ui/cn";
 import { Face } from "@repo/ui/web/face";
-import { FactRow, Facts } from "../ui/fact-row";
 import { useFailureToast } from "@repo/ui/web/failure-toast";
 import { FOCUS_CLASS } from "@repo/ui/web/focus";
 import { IconButton } from "@repo/ui/web/icon-button";
@@ -39,6 +38,7 @@ import { Skeleton, SkeletonLine } from "@repo/ui/web/skeleton";
 import { StatusSymbol } from "@repo/ui/web/word-mark";
 import { Symbol } from "@repo/ui/web/symbol";
 import { failed } from "./failed";
+import { FactRow, Facts } from "@repo/ui/web/fact";
 
 /**
  * Their details, at the foot of their page: whose they are, what you rate

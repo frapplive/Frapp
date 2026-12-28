@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useDeferredValue, type ReactNode } from "react";
 import {
@@ -22,20 +21,19 @@ import {
   type BackworkViewer,
 } from "@repo/hooks";
 import { useKeptView } from "@repo/hooks/kept-view";
-import { ClassCard } from "@repo/ui/web/class-card";
+import { ClassCard, ClassGrid } from "@repo/ui/web/class-card";
 import { CHAT_PATH, PLACE_PATHS, shellPage } from "../../shell/pages";
 import { ReadOnlyRow } from "../../shell/read-only-row";
 import { ActiveFilterChips } from "@repo/ui/web/active-filter-chips";
 import { FilterRowsBody } from "@repo/ui/web/filters";
 import { Button } from "@repo/ui/web/button";
-import { ClassGrid } from "../../ui/class-card";
 import { EmptyPlace, NothingFound } from "@repo/ui/web/empty-place";
 import { SearchField } from "@repo/ui/web/field";
 import { IconButton } from "@repo/ui/web/icon-button";
 import { Pane, PaneBody } from "../../ui/pane";
 import { FilterButton, PaneHeader } from "../../ui/pane-header";
 import { Group } from "@repo/ui/web/group";
-import { LinkButton, pageLink } from "@repo/ui/web/link-button";
+import { LinkButton, WordLink } from "@repo/ui/web/link-button";
 import { EmptyLine } from "@repo/ui/web/empty-line";
 import {
   Skeleton,
@@ -316,9 +314,10 @@ function ClassPage({
       <EmptyLine
         line={WORDS.noSuchClass}
         action={
-          <Link
+          <WordLink
+            label={RESOURCES_WORDS.allClasses}
+            opens
             href={BACKWORK_VIEW_PATH}
-            {...pageLink(RESOURCES_WORDS.allClasses)}
           />
         }
       />

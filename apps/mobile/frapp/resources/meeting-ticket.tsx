@@ -8,9 +8,9 @@ import {
 } from "@repo/hooks";
 import { asRoute } from "@/lib/href";
 import { eventPath, minutesPath } from "../shell/places";
-import { PressedMeeting } from "../ui/day-ticket";
 import { minutesOpeningRoute } from "./open-file";
 import type { useResourceMenu } from "./resource-menu";
+import { PressedMeeting } from "@repo/ui/phone/day-ticket";
 
 /**
  * A meeting in Resources as its ticket. Posted minutes open on their

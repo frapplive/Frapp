@@ -29,8 +29,12 @@ export type ButtonVariant =
   | "quietDanger"
   | "plain";
 
-/** `stage` (56) is one of the two or three a page asks its question with. */
-export type ButtonSize = Exclude<ControlSize, "chip"> | "stage";
+/**
+ * `stage` (56) is one of the two or three a page asks its question with, and
+ * `answer` one of its answers, which share a line: it gives up the room at its
+ * ends before its word is cut.
+ */
+export type ButtonSize = Exclude<ControlSize, "chip"> | "stage" | "answer";
 
 export type ButtonProps = {
   /** A verb and its thing: "Mark done", "New event". */
@@ -55,6 +59,8 @@ export type ButtonProps = {
   pending?: boolean;
   /** Fills its column, as the steps before the app do. */
   wide?: boolean;
+  /** One of a few answers, and whether it is the one given. */
+  picked?: boolean;
   /**
    * The name its presses are recorded under (#8313), when its words are built
    * at runtime and could carry a member's name or a title. Fixed wording is

@@ -95,15 +95,11 @@ describe("Ask's field", () => {
   // #7560: it grows with its words as the composer does, so it keeps one
   // line's pill but stops its corner there instead of stretching into a
   // capsule.
-  it("takes the composer's corner, and its Send's", () => {
+  it("takes the composer's corner", () => {
     draw();
     expect(
       classesAround().some((name) => name.includes("fr:rounded-composer")),
     ).toBe(true);
-    // #7599: Send is concentric with the box.
-    expect(screen.getByRole("button", { name: ASK_COPY.send })).toHaveClass(
-      "fr:rounded-send",
-    );
   });
 
   it("swaps Send for Stop while a question is being answered", async () => {

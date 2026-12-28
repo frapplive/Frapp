@@ -64,7 +64,12 @@ import { ticketStates } from "@repo/ui/states/ticket";
 import { wallDayStates } from "@repo/ui/states/wall";
 import { Adding } from "@repo/ui/web/adding";
 import { TickBox } from "@repo/ui/web/box";
-import { ChatCard } from "@repo/ui/web/chat-card";
+import {
+  CardLine,
+  CardTitle,
+  CardType,
+  ChatCard,
+} from "@repo/ui/web/chat-card";
 import { ClassCard } from "@repo/ui/web/class-card";
 import { CodeCard } from "@repo/ui/web/code-card";
 import { CodeStage } from "@repo/ui/web/code-stage";
@@ -100,7 +105,6 @@ import {
 import { Tally, TallyTile } from "@repo/ui/web/tally";
 import { Ticket } from "@repo/ui/web/ticket";
 import { Wall, WallDay, WallWeek } from "@repo/ui/web/wall";
-import { AnswerPills } from "../ui/answer-pills";
 import { Button } from "@repo/ui/web/button";
 import { Checkbox, Radio } from "@repo/ui/web/checkbox";
 import { Chip } from "@repo/ui/web/chip";
@@ -108,12 +112,9 @@ import { Emoji, EmojiText } from "@repo/ui/web/emoji";
 import { Dialog } from "@repo/ui/web/dialog";
 import { Face } from "@repo/ui/web/face";
 import { FaceStack } from "@repo/ui/web/face-stack";
-import { FactRow, Facts } from "../ui/fact-row";
-import { CardLine, CardLink, CardTitle, CardType } from "../ui/message-card";
 import { Glass } from "../ui/glass";
 import { Symbol } from "@repo/ui/web/symbol";
 import { Viewer, ViewerClose } from "../ui/viewer";
-import { CopyButton } from "../ui/copy-button";
 import { IconButton, IconLink } from "@repo/ui/web/icon-button";
 import { ContextMenu, Menu, MoreMenu, type MenuEntry } from "@repo/ui/web/menu";
 import { floatPanelClass } from "@repo/ui/web/float";
@@ -131,9 +132,10 @@ import { Group } from "@repo/ui/web/group";
 import { RadioGroup, RadioPicture, RadioRow } from "@repo/ui/web/radio";
 import { Row } from "@repo/ui/web/row";
 import { SectionHeader } from "@repo/ui/web/section-header";
-import { LinkButton } from "@repo/ui/web/link-button";
+import { LinkButton, WordLink } from "@repo/ui/web/link-button";
 import { UnreadCount, UnreadDot } from "@repo/ui/web/unread";
-import { AddLine, Sortable, type SortableRow } from "../ui/sortable";
+import { AddLine } from "@repo/ui/web/add-line";
+import { Sortable, type SortableRow } from "@repo/ui/web/sortable";
 import { Choice, Tabs, ViewSwitch } from "@repo/ui/web/segments";
 import { EmptyLine } from "@repo/ui/web/empty-line";
 import { EmptyPlace } from "@repo/ui/web/empty-place";
@@ -159,12 +161,15 @@ import { StatusSymbol, WordMark } from "@repo/ui/web/word-mark";
 import { StatusGlyph } from "@repo/ui/web/status";
 import { Switch } from "@repo/ui/web/switch";
 import { Picker } from "@repo/ui/web/picker";
-import { Plate, PlatePicks, PlateRow, PlateTile } from "../ui/plate";
+import { Plate, PlatePicks, PlateRow, PlateTile } from "@repo/ui/web/plate";
 import { LockedValue, ViewOnly } from "@repo/ui/web/locked";
 import { errorToast, toast } from "@repo/ui/web/toast";
 import { DraftRestored, useUnsavedGuard } from "@repo/ui/web/unsaved-guard";
 import { CONTRAST_EXEMPT, CONTRAST_PAIRS, pairRatio } from "./contrast-pairs";
 import { LONG_META, LONG_NAME, PEOPLE, Sample, Samples } from "./gallery-kit";
+import { AnswerPills } from "@repo/ui/web/answer-pills";
+import { FactRow, Facts } from "@repo/ui/web/fact";
+import { CopyButton } from "@repo/ui/web/copy-button";
 
 /**
  * The gallery's sections: every component of the new web tree in every
@@ -342,7 +347,7 @@ function MessageCards() {
             Friday · 8:00 – 10:00 PM · Chapter house · 5 points
           </CardLine>
           <div className="fr:mt-2.5 fr:flex fr:justify-end">
-            <CardLink href="#">Open event</CardLink>
+            <WordLink label="Open event" href="#" />
           </div>
         </ChatCard>
       </Sample>
@@ -850,7 +855,7 @@ function FactRows() {
           <FactRow
             label="Birthday"
             value="April 12"
-            mark="Only you see this"
+            mark={{ symbol: "hidden", word: "Only you see this" }}
             onPress={noop}
           />
           <FactRow

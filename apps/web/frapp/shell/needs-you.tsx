@@ -33,7 +33,6 @@ import { taskPagePath } from "../tasks/task-paths";
 import type { MenuEntry } from "@repo/ui/web/menu";
 import { pressAttributes } from "@repo/ui/web/press-name";
 import type { SymbolName } from "@repo/ui/web/symbol";
-import { PressedTask } from "../ui/task-card";
 import { errorToast, tellNoticeAs } from "@repo/ui/web/toast";
 import { HomePlace } from "./home-place";
 import { QuietLine } from "./home-row";
@@ -41,6 +40,7 @@ import { ListHeading } from "./list-heading";
 import { useGoToConversation } from "./open-channel";
 import { bidVoteAddress } from "./pages";
 import { warmsAddress } from "./warms-address";
+import { PressedTask } from "@repo/ui/web/task-card";
 
 /** Each kind of row's symbol, and the name its press is recorded under. */
 const KIND: Record<NeedsYouRow["kind"], { icon: SymbolName; track: string }> = {

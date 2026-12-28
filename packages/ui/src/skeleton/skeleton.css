@@ -184,6 +184,40 @@
     border-radius: var(--fr-radius-group);
     background-color: var(--fr-color-fill-hover);
   }
+  .ui-skeleton-name-card {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-skeleton-name-card {
+    flex-direction: row;
+    align-items: center;
+    gap: var(--fr-spacing-3_5);
+    padding-block: var(--fr-spacing-4);
+    padding-left: var(--fr-spacing-4);
+    padding-right: var(--fr-spacing-4);
+    border-radius: var(--fr-radius-pane);
+    background-color: var(--fr-color-fill-hover);
+  }
+  .ui-skeleton-record {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-skeleton-record {
+    gap: var(--fr-spacing-5);
+  }
+  .ui-skeleton-record-part {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-skeleton-record-part {
+    gap: var(--fr-spacing-1);
+  }
   .ui-skeleton-control {
     display: flex;
     flex-direction: column;

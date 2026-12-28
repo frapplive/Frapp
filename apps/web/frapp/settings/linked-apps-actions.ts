@@ -29,7 +29,7 @@ import {
   useRefreshDiscordThreads,
 } from "@/lib/linked-apps/returns";
 import { errorToast, toast } from "@repo/ui/web/toast";
-import { useCopying } from "../ui/copy";
+import { useCopying } from "@repo/ui/web/copy";
 
 /**
  * What Settings › Linked apps does in the new Frapp (3F3, #7445), apart from

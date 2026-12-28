@@ -101,6 +101,9 @@ const DECLARE: {
   borderBottomRightRadius: (value) =>
     `border-bottom-right-radius: ${token("radius", value)}`,
   shadow: (value) => `box-shadow: ${token("shadow", value.replace(".", "-"))}`,
+  // A shadow, so the keyboard's own ring, an outline, is still seen over it.
+  ring: (value) =>
+    `box-shadow: 0 0 0 2px ${token("color", "pane")}, 0 0 0 4px ${colour(value)}`,
   opacity: (value) => `opacity: ${token("opacity", value)}`,
   overflow: (value) => `overflow: ${value}`,
   text: type,

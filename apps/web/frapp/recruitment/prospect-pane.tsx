@@ -30,13 +30,10 @@ import { OpenedProspect, StageDot } from "@repo/ui/web/prospect";
 import { usePaidWriteHold } from "../chat/chapter-modules";
 import { InviteDialog } from "../directory/invite-dialog";
 import { Button } from "@repo/ui/web/button";
-import { cn } from "../ui/cn";
-import { FOCUS_CLASS } from "@repo/ui/web/focus";
 import { Menu } from "@repo/ui/web/menu";
 import { Pane, PaneBody } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
-import { PAPER_CLASS } from "../ui/paper";
-import { pressAttributes } from "@repo/ui/web/press-name";
+import { CardPress } from "@repo/ui/web/card-press";
 import { SectionHeader } from "@repo/ui/web/section-header";
 import { ErrorCard } from "@repo/ui/web/error-card";
 import { Skeleton, SkeletonRow } from "@repo/ui/web/skeleton";
@@ -226,18 +223,13 @@ function ProspectOnTop({
                       rushProspectPickStage(candidate, stages, value, onMove),
                   }))}
                   trigger={
-                    <button
-                      type="button"
-                      {...pressAttributes("prospect: stage")}
-                      aria-label={`${WORDS.stageOf(name)}, ${track.stage}`}
-                      className={cn(
-                        PAPER_CLASS,
-                        "fr:rounded-chip",
-                        FOCUS_CLASS,
-                      )}
+                    <CardPress
+                      track="prospect: stage"
+                      label={`${WORDS.stageOf(name)}, ${track.stage}`}
+                      corners="chip"
                     >
                       {drawn}
-                    </button>
+                    </CardPress>
                   }
                 />
               )

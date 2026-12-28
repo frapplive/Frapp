@@ -12,7 +12,7 @@ import {
   useYoursBoxes,
 } from "@repo/hooks/minutes-page";
 import { TickBox } from "@repo/ui/web/box";
-import { WrittenTask } from "@repo/ui/web/task-card";
+import { PressedTask, TaskStack, WrittenTask } from "@repo/ui/web/task-card";
 import {
   MINUTES_PAGE_COPY,
   MINUTES_TASKS_SHOWN,
@@ -27,10 +27,12 @@ import { IconButton } from "@repo/ui/web/icon-button";
 import { EmptyLine } from "@repo/ui/web/empty-line";
 import { ErrorCard } from "@repo/ui/web/error-card";
 import { Skeleton, SkeletonTasks } from "@repo/ui/web/skeleton";
-import { PressedTask, TaskFace, TaskStack } from "../ui/task-card";
 import { errorToast, tellNoticeAs, toast } from "@repo/ui/web/toast";
 import { ViewWord } from "@repo/ui/web/view-word";
 import { CutSection } from "./cut-section";
+import { memberFace } from "@repo/hooks/member-face";
+import { useMemberDisplayNames } from "@repo/hooks";
+import { Face } from "@repo/ui/web/face";
 
 const copy = MINUTES_PAGE_COPY.tasks;
 const notify = tellNoticeAs("minutes-tasks: line");
@@ -148,6 +150,7 @@ function MadeTask({
   row: MinutesTaskRow;
   box: ReturnType<ReturnType<typeof useYoursBoxes>> | null;
 }) {
+  const names = useMemberDisplayNames();
   const who = faces[0];
   return (
     <PressedTask
@@ -157,7 +160,9 @@ function MadeTask({
       late={status === "overdue"}
       box={event ? null : (box ?? (status === null ? "free" : null))}
       icon={event ? "calendar" : who ? undefined : "people"}
-      {...(!event && who ? { lead: <TaskFace userId={who} /> } : {})}
+      {...(!event && who
+        ? { lead: <Face size="medium" {...memberFace(names, who)} /> }
+        : {})}
       href={
         event
           ? eventWebHref(event.id)

@@ -23,8 +23,8 @@ import { motion, timing } from "@repo/theme/tokens";
 import { cn } from "../ui/cn";
 import { contentIsLoading } from "@repo/ui/web/hold-content";
 import { usePrefersReducedMotion } from "@repo/ui/web/reduced-motion";
-import { Wash } from "../ui/wash";
 import { reportHouseFailure, reportHousePace } from "./house-report";
+import { Wash } from "@repo/ui/web/wash";
 
 const HouseContext = createContext<HouseBehind | null>(null);
 /** Whether the house is still over the app somebody has just come into. */

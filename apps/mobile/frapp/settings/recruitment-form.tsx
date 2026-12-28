@@ -37,7 +37,6 @@ import { useShellNav } from "../shell/use-shell-nav";
 import { space } from "@repo/theme/phone";
 import { Button } from "@repo/ui/phone/button";
 import { IconButton } from "@repo/ui/phone/icon-button";
-import { CopyButton } from "../ui/copy-button";
 import { Dialog } from "@repo/ui/phone/dialog";
 import { ConfirmDelete } from "./roles-parts";
 import { AtInset } from "@repo/ui/phone/edge";
@@ -52,7 +51,7 @@ import { Row, RowArrow } from "@repo/ui/phone/row";
 import { Screen } from "../ui/screen";
 import { SectionHeader } from "@repo/ui/phone/section-header";
 import { shareLink } from "../ui/share-link";
-import { AddLine } from "../ui/sortable";
+import { AddLine } from "@repo/ui/phone/add-line";
 import { EmptyLine } from "@repo/ui/phone/empty-line";
 import { ErrorCard } from "@repo/ui/phone/error-card";
 import { Switch } from "@repo/ui/phone/switch";
@@ -60,6 +59,7 @@ import { tellAs } from "@repo/ui/phone/toast";
 import { ReadOnlyLine } from "./chapter-profile-field";
 import { RECRUITMENT_TITLE } from "./recruitment-lists";
 import { SavedField } from "./saved-field";
+import { CopyButton } from "@repo/ui/phone/copy-button";
 
 /**
  * Settings › Chapter › Recruitment › Interest form on the phone (3F9,

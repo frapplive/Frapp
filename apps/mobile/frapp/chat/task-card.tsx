@@ -1,14 +1,16 @@
 import { StyleSheet, View } from "react-native";
 import type { TaskPayload } from "@repo/chat-core/cards";
-import { TASK_ACTION_LABELS } from "@repo/hooks";
+import { TASK_ACTION_LABELS, useMemberDisplayNames } from "@repo/hooks";
 import { useChatTaskCard } from "@repo/hooks/use-chat-task-card";
 import { recordMentionToken } from "@repo/validation";
 import { size, space } from "@repo/theme/phone";
-import { PressedTask, TaskFace } from "../ui/task-card";
 import { tellNoticeAs } from "@repo/ui/phone/toast";
 import { usePaidWriteHold } from "./chapter-modules";
 import type { RowKit } from "./row-kit";
 import { openBodyLink } from "./open-link";
+import { PressedTask } from "@repo/ui/phone/task-card";
+import { memberFace } from "@repo/hooks/member-face";
+import { Face } from "@repo/ui/phone/face";
 
 const notify = tellNoticeAs("task-card: line");
 
@@ -32,6 +34,7 @@ export function TaskCard({
   /** Press and hold on the message, which the card covers. */
   onHold?: () => void;
 }) {
+  const names = useMemberDisplayNames();
   const { lead, line, late, opens, confirm } = useChatTaskCard({
     payload,
     confirmed,
@@ -54,7 +57,10 @@ export function TaskCard({
         }
         lead={
           lead.kind === "face" ? (
-            <TaskFace userId={lead.userId} name={lead.name} />
+            <Face
+              size="medium"
+              {...memberFace(names, lead.userId, lead.name)}
+            />
           ) : undefined
         }
         take={

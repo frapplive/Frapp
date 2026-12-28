@@ -20,7 +20,6 @@ import { landInApp } from "../../shell/land-in-app";
 import { HOME_PATH } from "../../shell/places";
 import { timing } from "@repo/theme/phone";
 import { useAndroidBack } from "@repo/ui/phone/android-back";
-import { useCopying } from "../../ui/copy";
 import { useFailureToast } from "@repo/ui/phone/failure-toast";
 import { useUi } from "@repo/ui/phone/around";
 import { errorToast } from "@repo/ui/phone/toast";
@@ -34,6 +33,7 @@ import { useHeldLogo } from "./held-logo";
 import { ReadyStep } from "./ready-step";
 import { SettingUpStep } from "./setting-up-step";
 import { ShareStep } from "./share-step";
+import { useCopying } from "@repo/ui/phone/copy";
 
 const WAITS: FoundWaits = {
   hang: timing.chapterHangs,

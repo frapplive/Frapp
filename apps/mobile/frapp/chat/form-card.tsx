@@ -14,12 +14,16 @@ import type { ChatMessage } from "@repo/chat-core/types";
 import { useNow } from "@repo/hooks";
 import { CHAT_CARD_WORDS, MORE_CARD_WORDS } from "@repo/validation";
 import { useOwnFormResponse } from "@repo/hooks/own-form-response";
-import { ChatCard } from "@repo/ui/phone/chat-card";
+import {
+  CardLine,
+  CardTitle,
+  CardType,
+  ChatCard,
+} from "@repo/ui/phone/chat-card";
 import { formPath } from "../shell/places";
-import { color, space } from "@repo/theme/phone";
+import { space } from "@repo/theme/phone";
 import { Button } from "@repo/ui/phone/button";
 import { emojiText } from "@repo/ui/phone/emoji";
-import { CardLine, CardTitle, CardType } from "../ui/message-card";
 import { Symbol } from "@repo/ui/phone/symbol";
 import { rememberFormRow } from "./form-rows";
 import type { RowKit } from "./row-kit";
@@ -76,11 +80,11 @@ export function FormCard({
       </CardType>
       <CardTitle text={payload.title} />
       {payload.description ? (
-        <CardLine numberOfLines={3}>
+        <CardLine over="near" lines="three">
           {emojiText(payload.description, "meta")}
         </CardLine>
       ) : null}
-      <CardLine style={styles.facts}>
+      <CardLine over="near">
         {cardFacts(
           formQuestionCountLine(payload),
           // "Closed" is the type line's already.
@@ -90,9 +94,7 @@ export function FormCard({
       {answered ? (
         <View testID="form-answered" style={styles.answered}>
           <Symbol name="check" size="small" />
-          <CardLine style={styles.answeredLine}>
-            {MORE_CARD_WORDS.formAnswered}
-          </CardLine>
+          <CardLine ink="done">{MORE_CARD_WORDS.formAnswered}</CardLine>
         </View>
       ) : null}
       <View style={styles.buttons}>
@@ -116,14 +118,12 @@ export function FormCard({
 }
 
 const styles = StyleSheet.create({
-  facts: { marginTop: space[1] },
   answered: {
     marginTop: space[1.5],
     flexDirection: "row",
     alignItems: "center",
     gap: space[1.5],
   },
-  answeredLine: { color: color.text },
   buttons: {
     marginTop: space[2.5],
     flexDirection: "row",

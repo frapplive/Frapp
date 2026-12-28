@@ -1,15 +1,11 @@
 "use client";
 
-import Link from "next/link";
 import type { EventPayload } from "@repo/chat-core/cards";
 import { askDrawnDetails } from "@repo/hooks/ask-symbols";
 import { useChatEventCard } from "@repo/hooks/use-chat-event-card";
 import { Ticket } from "@repo/ui/web/ticket";
 import { eventWebHref } from "@repo/validation";
-import { cn } from "../ui/cn";
-import { FOCUS_CLASS } from "@repo/ui/web/focus";
-import { PAPER_CLASS } from "../ui/paper";
-import { pressAttributes } from "@repo/ui/web/press-name";
+import { CardPress, CardRead } from "@repo/ui/web/card-press";
 import { Symbol } from "@repo/ui/web/symbol";
 /**
  * An event as its ticket, read as it is now (`useChatEventCard`, which the
@@ -28,18 +24,18 @@ export function PostedEvent({ payload }: { payload: EventPayload }) {
     />
   );
   return gone ? (
-    <div role="group" aria-label={label}>
+    <CardRead label={label} corners="control">
       {drawn}
-    </div>
+    </CardRead>
   ) : (
-    <Link
-      {...pressAttributes("Chat event")}
+    <CardPress
+      track="Chat event"
       href={eventWebHref(payload.event_id)}
-      aria-label={label}
-      className={cn(PAPER_CLASS, "fr:rounded-control", FOCUS_CLASS)}
+      label={label}
+      corners="control"
     >
       {drawn}
-    </Link>
+    </CardPress>
   );
 }
 

@@ -1,9 +1,13 @@
 "use client";
 
-import Link from "next/link";
 import type { ReactNode } from "react";
 import {
   CALENDAR_WORDS,
+  type CalendarSchedule,
+  type EventRow,
+  type ScheduleDay,
+  type ScheduleOverdue,
+  type ScheduleRow,
   calendarTaskMenuTarget,
   calendarTaskOpenId,
   calendarTaskStub,
@@ -11,11 +15,7 @@ import {
   eventTicketLabel,
   nothingOnSchedule,
   useDayTicks,
-  type CalendarSchedule,
-  type EventRow,
-  type ScheduleDay,
-  type ScheduleOverdue,
-  type ScheduleRow,
+  useMemberDisplayNames,
 } from "@repo/hooks";
 import {
   TASK_VIEW_WORDS,
@@ -29,16 +29,12 @@ import { usePaidWriteHold } from "../chat/chapter-modules";
 import { useEventMenu } from "../events/event-menu";
 import { useTaskRowMenu } from "../tasks/task-menu";
 import { CALENDAR_TASKS_PATH, calendarTasksPath } from "../tasks/task-paths";
-import { cn } from "../ui/cn";
-import { DayHeading, DaySection } from "../ui/day-list";
 import { EmptyPlace, NothingFound } from "@repo/ui/web/empty-place";
-import { FOCUS_CLASS } from "@repo/ui/web/focus";
 import { ContextMenu } from "@repo/ui/web/menu";
-import { PAPER_CLASS, PAPER_CURRENT_CLASS } from "../ui/paper";
+import { CardPress } from "@repo/ui/web/card-press";
 import { SectionHeader } from "@repo/ui/web/section-header";
 import { LinkButton } from "@repo/ui/web/link-button";
 import { EmptyLine } from "@repo/ui/web/empty-line";
-import { PressedTask, TaskFace, TaskStack } from "../ui/task-card";
 import { tellNoticeAs } from "@repo/ui/web/toast";
 import { useCalendarMoves } from "./calendar-moves";
 import {
@@ -48,6 +44,10 @@ import {
   useTaskPanelHref,
 } from "./calendar-panel";
 import { WaitingCard } from "./waiting-card";
+import { PressedTask, TaskStack } from "@repo/ui/web/task-card";
+import { memberFace } from "@repo/hooks/member-face";
+import { Face } from "@repo/ui/web/face";
+import { DayHeading, DaySection } from "@repo/ui/web/day-section";
 
 const sayTicked = tellNoticeAs("calendar: ticked");
 
@@ -67,19 +67,15 @@ function EventTicket({
   const current = row.event.id === useEventPanel();
   const href = useEventPanelHref()(row.event);
   const ticket = (
-    <Link
+    <CardPress
       href={href}
-      aria-label={eventTicketLabel(row)}
+      label={eventTicketLabel(row)}
       aria-current={current || undefined}
-      className={cn(
-        PAPER_CLASS,
-        "fr:rounded-control",
-        current && PAPER_CURRENT_CLASS,
-        FOCUS_CLASS,
-      )}
+      corners="control"
+      ring={current ? "current" : undefined}
     >
       <Ticket {...eventTicket(row)} />
-    </Link>
+    </CardPress>
   );
   // A council's event is the council's to change, so it has no menu.
   return row.event.council ? (
@@ -96,6 +92,7 @@ function EventTicket({
 
 /** A task's card: opens it beside the list; a right click is its menu (#8003). */
 function DayTask({ row, box }: { row: TaskRow; box: PaperBox | null }) {
+  const names = useMemberDisplayNames();
   const id = calendarTaskOpenId(row.task);
   const hrefOf = useTaskPanelHref();
   const openId = useTaskPanel();
@@ -119,7 +116,9 @@ function DayTask({ row, box }: { row: TaskRow; box: PaperBox | null }) {
       box={box ?? ("box" in stub ? stub.box : null)}
       icon={"people"}
       lead={
-        person && others.length === 0 ? <TaskFace userId={person} /> : undefined
+        person && others.length === 0 ? (
+          <Face size="medium" {...memberFace(names, person)} />
+        ) : undefined
       }
       href={id && hrefOf(id)}
       current={id !== undefined && id === openId}

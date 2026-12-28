@@ -21,6 +21,10 @@ export const chatCardLook = look({
       "teal",
       "green",
     ],
+    // How far a line stands under what is over it.
+    over: ["near", "clear", "far"],
+    place: ["fills", "gives"],
+    ink: ["words", "done"],
   },
   parts: {
     frame: {
@@ -63,6 +67,27 @@ export const chatCardLook = look({
           lime: { backgroundColor: "event.lime" },
           teal: { backgroundColor: "event.teal" },
           green: { backgroundColor: "event.green" },
+        },
+      },
+    },
+    /** What it is, over its title: "Poll", "Sign-up · Closed". */
+    type: {
+      base: { text: "small", textWeight: "semibold", color: "textMuted" },
+    },
+    title: { base: { text: "body", textWeight: "semibold", color: "text" } },
+    /** A line of facts or a state. */
+    line: {
+      base: { text: "meta", color: "textMuted" },
+      when: {
+        over: {
+          near: { marginTop: 1 },
+          clear: { marginTop: 1.5 },
+          far: { marginTop: 2 },
+        },
+        place: { fills: { flex: 1 }, gives: { flexShrink: 1 } },
+        ink: {
+          words: { color: "text" },
+          done: { color: "text", textWeight: "semibold" },
         },
       },
     },

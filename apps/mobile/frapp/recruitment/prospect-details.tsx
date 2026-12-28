@@ -22,12 +22,11 @@ import {
 } from "@repo/hooks/rush-prospect-side";
 import { RUSH_RATING_MAX } from "@repo/validation";
 import { color, size, space, text } from "@repo/theme/phone";
-import { Fact } from "@repo/ui/phone/fact";
+import { Fact, FactRow } from "@repo/ui/phone/fact";
 import { Button } from "@repo/ui/phone/button";
 import { IconButton } from "@repo/ui/phone/icon-button";
 import { Chip } from "@repo/ui/phone/chip";
 import { Face } from "@repo/ui/phone/face";
-import { FactRow } from "../ui/fact-row";
 import { useFailureToast } from "@repo/ui/phone/failure-toast";
 import { SearchField } from "@repo/ui/phone/field";
 import { Picker, type PickerOption } from "@repo/ui/phone/picker";

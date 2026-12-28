@@ -13,9 +13,9 @@ import {
   type ActResponse,
   type AiSuggestion,
   type AskCardEnd,
-  askCardHeadline,
   type AskCardRoutes,
   type AskProposalResolution,
+  askCardHeadline,
   useMemberDisplayNames,
   useViewerUserId,
 } from "@repo/hooks";
@@ -55,7 +55,6 @@ import { NewEventPane } from "../events/event-form";
 import { PLACE_PATHS } from "../shell/pages";
 import { AskTaskPane } from "../tasks/task-form";
 import { calendarPostingPath, taskPagePath } from "../tasks/task-paths";
-import { AnswerPills } from "../ui/answer-pills";
 import { Button } from "@repo/ui/web/button";
 import { Chip } from "@repo/ui/web/chip";
 import { cn } from "../ui/cn";
@@ -68,9 +67,10 @@ import { Picker } from "@repo/ui/web/picker";
 import { scrollWithin } from "@repo/ui/web/scroll-within";
 import { Choice } from "@repo/ui/web/segments";
 import { Symbol, type SymbolName } from "@repo/ui/web/symbol";
-import { TaskFace } from "../ui/task-card";
 import { SOURCE_PRESS_CLASS } from "./ask-sources";
 import { ReportAnswerDialog } from "./report-answer-dialog";
+import { memberFace } from "@repo/hooks/member-face";
+import { AnswerPills } from "@repo/ui/web/answer-pills";
 
 /**
  * What Frapp Intelligence offers to make: the thing itself, as it is drawn
@@ -310,6 +310,7 @@ const drawn = (details: readonly AskCardDetail[]) =>
 
 /** The task's card or the event's ticket. */
 function CardFace({ suggestion }: { suggestion: AiSuggestion }) {
+  const names = useMemberDisplayNames();
   const face = useAskCardFace(suggestion);
   if (!face) return null;
   const details = drawn(face.details);
@@ -322,7 +323,7 @@ function CardFace({ suggestion }: { suggestion: AiSuggestion }) {
       line={face.line}
       lead={
         face.userId ? (
-          <TaskFace userId={face.userId} />
+          <Face size="medium" {...memberFace(names, face.userId)} />
         ) : (
           <Symbol name={face.symbol} size="regular" />
         )

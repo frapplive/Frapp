@@ -27,7 +27,6 @@ import {
   useBlurTarget,
 } from "@repo/ui/phone/glass";
 import { useWayBack } from "@repo/ui/phone/bar-host";
-import { Wash } from "../ui/wash";
 import {
   BACK_LINE,
   BACK_TOP,
@@ -40,6 +39,7 @@ import { ErrorCard } from "@repo/ui/phone/error-card";
 import { ChatBackground } from "./chat-background";
 import { ConversationSkeleton } from "./conversation-skeleton";
 import { OverBackgroundContext } from "./over-background";
+import { Wash } from "@repo/ui/phone/wash";
 
 /*
  * What the phone's chat screens share (#6851, #6979): the open channel's row

@@ -4,9 +4,9 @@ import { ImageManipulator } from "expo-image-manipulator";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { PHOTO_MAX_EDGE, PHOTOS_COPY } from "@repo/validation";
-import { writeClipboard } from "./copy";
 import { copyImage, useCopyImageAction } from "./copy-image";
 import type { PhotoAction } from "./photo-pages";
+import { writeClipboard } from "@repo/ui/phone/copy";
 
 /**
  * Copy Image on the phone (#8634). The download, the redraw and the clipboard

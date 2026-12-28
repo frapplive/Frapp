@@ -11,7 +11,7 @@ import {
   withTaskFormUpForGrabs,
   type TaskFormSeed,
 } from "@repo/chat-core/task-form";
-import type { OpenTask } from "@repo/hooks";
+import { type OpenTask, useMemberDisplayNames } from "@repo/hooks";
 import type { MinutesTaskRow } from "@repo/hooks/event-minutes";
 import { POSTING_PAGE_WORDS, usePostingPage } from "@repo/hooks/posting-page";
 import {
@@ -68,10 +68,11 @@ import { EmptyLine } from "@repo/ui/phone/empty-line";
 import { ErrorCard } from "@repo/ui/phone/error-card";
 import { Skeleton, SkeletonRow } from "@repo/ui/phone/skeleton";
 import { Symbol } from "@repo/ui/phone/symbol";
-import { TaskFace } from "../ui/task-card";
 import { toast } from "@repo/ui/phone/toast";
 import { DraftRestored, useUnsavedGuard } from "@repo/ui/phone/unsaved-guard";
 import { TaskSteps } from "./task-steps";
+import { memberFace } from "@repo/hooks/member-face";
+import { Face } from "@repo/ui/phone/face";
 
 /** What the shared form (`@repo/hooks/use-task-form`) borrows from the phone. */
 function useTaskFormKit(): TaskFormKit {
@@ -308,6 +309,7 @@ function TaskFormFrame({
   /** Edit's series question, drawn over the form. */
   question?: ReactNode;
 }) {
+  const names = useMemberDisplayNames();
   const { mode, draft, update, pending } = form;
   const {
     words,
@@ -325,7 +327,7 @@ function TaskFormFrame({
   } = useTaskFormFields(form);
   const guard = useUnsavedGuard({ changed: form.changed });
   const invited = draft.audience === "invited";
-  const names = draft.assigneeIds.map(people.personName);
+  const picked = draft.assigneeIds.map(people.personName);
   const who = invited
     ? TASK_FORM_LABELS.everyoneInvited
     : set
@@ -333,8 +335,8 @@ function TaskFormFrame({
           taskWhoSetLabel(set, people.directory, rows.grabs),
           ...(leftOut?.added ?? []).map(taskLeftOutLabel),
         ].join(", ")
-      : names.length > 0
-        ? names.join(", ")
+      : picked.length > 0
+        ? picked.join(", ")
         : null;
   const written = useStepsToWrite(form, rows.steps);
   useFailureToast(form.failure, {
@@ -365,7 +367,7 @@ function TaskFormFrame({
             box={whose.kind === "box" ? whose.box : null}
             lead={
               whose.kind === "face" ? (
-                <TaskFace userId={whose.userId} />
+                <Face size="medium" {...memberFace(names, whose.userId)} />
               ) : (
                 <Symbol name="people" size="large" tint={paper.ink} />
               )

@@ -43,7 +43,7 @@ import { Face } from "@repo/ui/web/face";
 import type { MenuEntry } from "@repo/ui/web/menu";
 import { Pane, PaneBody } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
-import { Plate, PLATE_PRESS_CLASS, PlateRow } from "../ui/plate";
+import { Plate, PLATE_PRESS_CLASS, PlateRow } from "@repo/ui/web/plate";
 import { Group } from "@repo/ui/web/group";
 import { Row } from "@repo/ui/web/row";
 import { ErrorCard } from "@repo/ui/web/error-card";

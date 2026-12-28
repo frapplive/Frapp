@@ -44,7 +44,6 @@ import { ownOrigins } from "../chat/own-link";
 import { Button } from "@repo/ui/web/button";
 import { Chip } from "@repo/ui/web/chip";
 import { cn } from "../ui/cn";
-import { CopyButton } from "../ui/copy-button";
 import { useFailureToast } from "@repo/ui/web/failure-toast";
 import { FOCUS_CLASS } from "@repo/ui/web/focus";
 import { IconButton } from "@repo/ui/web/icon-button";
@@ -61,6 +60,7 @@ import {
   SourceOpened,
 } from "./ask-sources";
 import { AskAttachedChips, AskQuestionPhotos } from "./ask-attach";
+import { CopyButton } from "@repo/ui/web/copy-button";
 
 /** An answer with no sources to fold. */
 const NO_SOURCES: readonly AskSource[] = [];

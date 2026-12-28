@@ -1,11 +1,11 @@
 "use client";
 
-import { useId, useLayoutEffect, useRef } from "react";
+import { useLayoutEffect, useRef } from "react";
 import { useSuggestionComment } from "@repo/hooks/use-suggestions";
 import { SUGGESTION_WORDS as WORDS } from "@repo/validation";
 import { cn } from "../ui/cn";
 import { growField } from "@repo/ui/web/grow-field";
-import { SendButton } from "../ui/send-button";
+import { SendButton } from "@repo/ui/web/send-button";
 import { tellAs } from "@repo/ui/web/toast";
 import { FrappFace } from "./parts";
 
@@ -21,7 +21,6 @@ export function SuggestionComposer({
   id: string;
   asFrapp: boolean;
 }) {
-  const reasonId = useId();
   const field = useRef<HTMLTextAreaElement>(null);
   const comment = useSuggestionComment({
     id,
@@ -69,14 +68,10 @@ export function SuggestionComposer({
         <SendButton
           label={WORDS.send}
           track={asFrapp ? "Send answer" : "Send comment"}
-          blocked={blocked}
-          reason={comment.reason}
-          reasonId={reasonId}
+          ready={!blocked}
+          why={comment.reason}
           onClick={comment.send}
         />
-        <span id={reasonId} hidden>
-          {comment.reason}
-        </span>
       </div>
     </div>
   );

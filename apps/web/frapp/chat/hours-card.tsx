@@ -10,10 +10,10 @@ import {
 import { serviceReviewWebPath } from "@repo/hooks/settings-pages";
 import { useCardServiceEntry } from "@repo/hooks/card-service-entry";
 import { CHAT_CARD_WORDS, MORE_CARD_WORDS } from "@repo/validation";
-import { ChatCard } from "@repo/ui/web/chat-card";
+import { CardLine, CardType, ChatCard } from "@repo/ui/web/chat-card";
 import { EmojiText } from "@repo/ui/web/emoji";
-import { CardLine, CardLink, CardType } from "../ui/message-card";
 import type { RowKit } from "./row-kit";
+import { WordLink } from "@repo/ui/web/link-button";
 
 /**
  * Service hours logged, posted in a conversation (#7590): "Sam logged 2
@@ -64,7 +64,7 @@ export function HoursCard({
         </span>
       </p>
       {description ? (
-        <CardLine className="fr:mt-1 fr:whitespace-pre-wrap fr:break-words">
+        <CardLine over="near">
           &ldquo;
           <EmojiText text={payload.description} />
           &rdquo;
@@ -91,9 +91,10 @@ function ReviewLink({
   }
   return (
     <div className="fr:mt-1.5">
-      <CardLink href={serviceReviewWebPath()}>
-        {SERVICE_REVIEW_WORDS.review}
-      </CardLink>
+      <WordLink
+        label={SERVICE_REVIEW_WORDS.review}
+        href={serviceReviewWebPath()}
+      />
     </div>
   );
 }

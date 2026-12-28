@@ -121,7 +121,10 @@ export function MenuRows({
               {...pressOf(entry, () => select(entry))}
               {...menuRow(entry)}
             >
-              <MenuRowBody {...entry} steps={entry.submenu ? "in" : undefined} />
+              <MenuRowBody
+                {...entry}
+                steps={entry.submenu ? "in" : undefined}
+              />
             </Pressable>
           ),
         ),

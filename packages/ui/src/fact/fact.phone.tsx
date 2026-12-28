@@ -1,8 +1,23 @@
-import { Text, type TextStyle, View } from "react-native";
+import {
+  type GestureResponderEvent,
+  Pressable,
+  Text,
+  type TextStyle,
+  View,
+} from "react-native";
 import { useNarrowPhone } from "@repo/theme/phone";
+import { HoverWord } from "../hover-word/hover-word.phone";
 import { phoneLook } from "../look/phone";
+import { pressTag } from "../press-name/press-name.phone";
+import { RowArrow } from "../row/row.phone";
+import { AboutMark } from "../word-mark/word-mark.phone";
 import { factLook } from "./fact.look";
-import { splitAtSign, type FactProps } from "./fact.model";
+import {
+  factSaid,
+  splitAtSign,
+  type FactProps,
+  type FactRowProps,
+} from "./fact.model";
 
 const ui = phoneLook(factLook);
 
@@ -49,3 +64,61 @@ export function Fact({
 
 /** Long words give way to what is after them, and numbers line up. */
 const FIGURES: TextStyle = { flexShrink: 1, fontVariant: ["tabular-nums"] };
+
+/**
+ * A fact and what its press does, on your Profile or a
+ * member's page. A press, where there is one, opens what the
+ * fact is about: a number's Call and Text, your own birthday's field, the
+ * points behind a total. Nothing on it says "edit", and only a page of more
+ * draws a chevron (`opens`).
+ */
+export function FactRow({
+  label,
+  value,
+  mark,
+  word,
+  opens = false,
+  link = false,
+  hint,
+  track,
+  onPress,
+}: FactRowProps & {
+  /** Underlined, as a number or an email is. */
+  link?: boolean;
+  /** What a press does, for a screen reader. */
+  hint?: string;
+  onPress?: (event: GestureResponderEvent) => void;
+}) {
+  const said = factSaid(value);
+  const fact = (
+    <Fact
+      label={label}
+      value={said}
+      is={value === null ? "missing" : link ? "link" : "known"}
+      selectable={!onPress && !word}
+      mark={mark ? <AboutMark word={mark.word} mark={mark.symbol} /> : null}
+      end={opens ? <RowArrow /> : null}
+      around={
+        word && !onPress
+          ? (drawn) => <HoverWord word={word}>{drawn}</HoverWord>
+          : undefined
+      }
+    />
+  );
+  if (!onPress) return fact;
+  const at = (pressed: boolean) =>
+    ui("press", { press: pressed ? "fill" : undefined });
+  return (
+    <Pressable
+      {...pressTag(track ?? "Fact")}
+      testID={at(false).testID}
+      accessibilityRole="button"
+      accessibilityLabel={[label, said, word].filter(Boolean).join(", ")}
+      accessibilityHint={hint}
+      onPress={onPress}
+      style={({ pressed }) => at(pressed).style}
+    >
+      {fact}
+    </Pressable>
+  );
+}

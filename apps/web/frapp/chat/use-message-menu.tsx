@@ -21,7 +21,6 @@ import {
 } from "@repo/hooks/channel-meeting";
 import { MESSAGE_MENU_WORDS } from "@repo/validation";
 import { chatDeepLink } from "@/lib/chat/chat-links";
-import { copyText as copyWords } from "../ui/copy";
 import type { MenuEntry } from "@repo/ui/web/menu";
 import { useChapterModules } from "./chapter-modules";
 import {
@@ -33,6 +32,7 @@ import {
 import { DeleteMessageDialog } from "./delete-dialog";
 import type { MessageExtras } from "./message-extras";
 import { messageMenu } from "./message-menu";
+import { copyText as copyWords } from "@repo/ui/web/copy";
 
 /** The rows only a conversation's own list offers; a thread has none. */
 export type ListRows = {

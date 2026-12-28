@@ -94,8 +94,7 @@ import {
 } from "@repo/ui/states/plate";
 import { ticketStates } from "@repo/ui/states/ticket";
 import { wallDayStates } from "@repo/ui/states/wall";
-import { AnswerPills } from "../ui/answer-pills";
-import { BulletBox } from "../ui/bullet-box";
+import { BulletBox } from "@repo/ui/phone/bullet-box";
 import { AtInset } from "@repo/ui/phone/edge";
 import { Button } from "@repo/ui/phone/button";
 import { IconButton } from "@repo/ui/phone/icon-button";
@@ -131,7 +130,7 @@ import {
   PlateRow,
   PlateTile,
   SmallPlate,
-} from "../ui/plate";
+} from "@repo/ui/phone/plate";
 import { ProgressBar } from "@repo/ui/phone/progress";
 import { Group } from "@repo/ui/phone/group";
 import { RadioGroup, RadioPicture, RadioRow } from "@repo/ui/phone/radio";
@@ -140,7 +139,8 @@ import { SectionHeader } from "@repo/ui/phone/section-header";
 import { LinkButton } from "@repo/ui/phone/link-button";
 import { UnreadCount, UnreadDot } from "@repo/ui/phone/unread";
 import { Choice } from "@repo/ui/phone/segments";
-import { AddLine, ShowAllLine, Sortable } from "../ui/sortable";
+import { AddLine } from "@repo/ui/phone/add-line";
+import { Sortable } from "@repo/ui/phone/sortable";
 import { Sheet } from "@repo/ui/phone/sheet";
 import { EmptyLine } from "@repo/ui/phone/empty-line";
 import { EmptyPlace } from "@repo/ui/phone/empty-place";
@@ -176,6 +176,7 @@ import {
   Stack,
   tintOf,
 } from "./gallery-kit";
+import { AnswerPills } from "@repo/ui/phone/answer-pills";
 
 const GLASS_MODES: readonly {
   mode: GlassMode;
@@ -1124,9 +1125,7 @@ export function Lists({ say }: { say: Say }) {
             meta: row.meta,
             lead: <Text style={styles.count}>{`${index + 1}.`}</Text>,
           }))}
-        >
-          <ShowAllLine label="Show all 5" onPress={() => say("Show all")} />
-        </Sortable>
+        />
       </Section>
 
       <Section title="Sections">

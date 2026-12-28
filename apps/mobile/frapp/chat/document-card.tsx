@@ -2,11 +2,16 @@ import { StyleSheet, Text, View } from "react-native";
 import { sharedRecordShown, useRecordMention } from "@repo/hooks";
 import type { SharedRecordPayload } from "@repo/chat-core/card-lines";
 import { COMPOSER_CARD_WORDS, recordMentionToken } from "@repo/validation";
-import { ChatCard } from "@repo/ui/phone/chat-card";
+import {
+  CardLine,
+  CardTitle,
+  CardType,
+  ChatCard,
+} from "@repo/ui/phone/chat-card";
 import { color, space, text } from "@repo/theme/phone";
-import { CardLine, CardLink, CardTitle, CardType } from "../ui/message-card";
 import { Symbol } from "@repo/ui/phone/symbol";
 import { openBodyLink } from "./open-link";
+import { LinkButton } from "@repo/ui/phone/link-button";
 
 /**
  * A document sent with Send in chat (#8187; the Send in chat design, Paul
@@ -49,7 +54,7 @@ export function DocumentCard({ payload }: { payload: SharedRecordPayload }) {
           {shown.line ? <CardLine>{shown.line}</CardLine> : null}
         </View>
         {ok ? (
-          <CardLink
+          <LinkButton
             label={COMPOSER_CARD_WORDS.openDocument}
             onPress={() =>
               openBodyLink(recordMentionToken("document", payload.record_id))

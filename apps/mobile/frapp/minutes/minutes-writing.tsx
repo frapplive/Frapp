@@ -21,8 +21,7 @@ import { TickBox } from "@repo/ui/phone/box";
 import { Decision } from "@repo/ui/phone/decision";
 import { WrittenTask } from "@repo/ui/phone/task-card";
 import { ActionItemWhoChip } from "../events/action-item-who";
-import { AddMore } from "../ui/add-more";
-import { BulletBox } from "../ui/bullet-box";
+import { BulletBox } from "@repo/ui/phone/bullet-box";
 import { DateField } from "@repo/ui/phone/date-field";
 import { AtInset } from "@repo/ui/phone/edge";
 import { Field, TextArea, TextField } from "@repo/ui/phone/field";
@@ -35,9 +34,12 @@ import { Row } from "@repo/ui/phone/row";
 import { SectionHeader } from "@repo/ui/phone/section-header";
 import { LinkButton } from "@repo/ui/phone/link-button";
 import { Sheet } from "@repo/ui/phone/sheet";
-import { TaskFace } from "../ui/task-card";
 import { ComingUp } from "./minutes-read";
 import { WrittenTell } from "./minutes-tell";
+import { memberFace } from "@repo/hooks/member-face";
+import { useMemberDisplayNames } from "@repo/hooks";
+import { Face } from "@repo/ui/phone/face";
+import { AddMore } from "@repo/ui/phone/adding";
 
 /**
  * Minutes being written, in the shapes they are read in: the author's draft
@@ -327,11 +329,18 @@ function WrittenItem({
   isNew: boolean;
   item: Writing["item"];
 }) {
+  const names = useMemberDisplayNames();
   const named = title || MINUTES_EDITOR_COPY.actionItem.label(n);
   const [first] = who.kind === "people" ? who.userIds : [];
   return (
     <WrittenTask
-      lead={first ? <TaskFace userId={first} /> : <TickBox state="free" />}
+      lead={
+        first ? (
+          <Face size="medium" {...memberFace(names, first)} />
+        ) : (
+          <TickBox state="free" />
+        )
+      }
       title={(at) => (
         <PaperField
           at={at}

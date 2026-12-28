@@ -42,7 +42,6 @@ import type { BarAsks } from "@repo/ui/phone/bar-asks";
 import { actionFailure, useFailureToast } from "@repo/ui/phone/failure-toast";
 import type { MenuEntry } from "@repo/ui/phone/menu";
 import { useOpenedAgain } from "../ui/opened-again";
-import { RecordBars } from "../ui/record-bars";
 import { GroupNote } from "@repo/ui/phone/group";
 import { Screen } from "../ui/screen";
 import { EmptyLine } from "@repo/ui/phone/empty-line";
@@ -68,6 +67,7 @@ import { useStartNowButton } from "./start-now";
 import type { SuggestionChange } from "./suggested-task-card";
 import { handSuggestionChange } from "./suggestion-change";
 import { AttendanceMarking } from "./take-attendance";
+import { SkeletonRecord } from "@repo/ui/phone/skeleton";
 
 type Ready = Extract<EventPageData, { status: "ready" }>;
 
@@ -519,7 +519,7 @@ function EventScreenBody({
       return (
         <>
           {rest.recorder.status}
-          <RecordBars label={EVENT_PAGE_WORDS.loading} />
+          <SkeletonRecord label={EVENT_PAGE_WORDS.loading} />
         </>
       );
     case "gone":

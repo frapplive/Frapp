@@ -36,11 +36,11 @@ import { Row, RowArrow } from "@repo/ui/phone/row";
 import { Screen } from "../ui/screen";
 import { ErrorCard } from "@repo/ui/phone/error-card";
 import { Skeleton, SkeletonTasks } from "@repo/ui/phone/skeleton";
-import { TaskStack } from "../ui/task-card";
 import { useFirstStepsCard } from "./first-steps";
 import { useNeedsCards } from "./needs-cards";
 import { SwitchChapterSheet, useSwitchChapter } from "./switch-chapter";
 import { ChapterTiles } from "./tiles";
+import { TaskStack } from "@repo/ui/phone/task-card";
 
 /** How many cards are on the page; the rest are behind See all. */
 const SHOWN = 2;

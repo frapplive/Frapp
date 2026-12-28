@@ -44,7 +44,6 @@ import { NewEventScreen } from "../events/event-form-screen";
 import { eventPath, PLACE_PATHS, postingPath, taskPath } from "../shell/places";
 import { useShellNav } from "../shell/use-shell-nav";
 import { SuggestionTaskScreen } from "../tasks/task-form-screen";
-import { AnswerPills } from "../ui/answer-pills";
 import { Button } from "@repo/ui/phone/button";
 import { Chip } from "@repo/ui/phone/chip";
 import { emojiText } from "@repo/ui/phone/emoji";
@@ -56,9 +55,10 @@ import { Picker } from "@repo/ui/phone/picker";
 import { useAccent } from "@repo/ui/phone/around";
 import { Choice } from "@repo/ui/phone/segments";
 import { Symbol, type SymbolName } from "@repo/ui/phone/symbol";
-import { TaskFace } from "../ui/task-card";
 import { useAskCardForms } from "./ask-card-forms";
 import { ReportAnswerSheet } from "./report-answer-sheet";
+import { memberFace } from "@repo/hooks/member-face";
+import { AnswerPills } from "@repo/ui/phone/answer-pills";
 
 /**
  * What Frapp Intelligence offers to make, on the phone: the thing itself, as
@@ -274,6 +274,7 @@ const drawn = (details: readonly AskCardDetail[]) =>
 
 /** The task's card or the event's ticket. */
 function CardFace({ suggestion }: { suggestion: AiSuggestion }) {
+  const names = useMemberDisplayNames();
   const face = useAskCardFace(suggestion);
   if (!face) return null;
   const details = drawn(face.details);
@@ -286,7 +287,7 @@ function CardFace({ suggestion }: { suggestion: AiSuggestion }) {
       line={face.line}
       lead={
         face.userId ? (
-          <TaskFace userId={face.userId} />
+          <Face size="medium" {...memberFace(names, face.userId)} />
         ) : (
           <Symbol name={face.symbol} size="large" tint={paper.ink} />
         )

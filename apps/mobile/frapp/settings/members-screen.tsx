@@ -31,11 +31,10 @@ import { useConnection } from "@/lib/connection/use-connection";
 import { webJoinUrl } from "@/lib/onboarding/chapter-wizard/invite-link";
 import { directoryPath, settingsPageRoute } from "../shell/places";
 import { useShellNav } from "../shell/use-shell-nav";
-import { CopyButton } from "../ui/copy-button";
 import { AtInset } from "@repo/ui/phone/edge";
 import { Header } from "../ui/header";
 import { Picker } from "@repo/ui/phone/picker";
-import { Plate, PlateRow, PlateTile } from "../ui/plate";
+import { Plate, PlateRow, PlateTile } from "@repo/ui/phone/plate";
 import { Group } from "@repo/ui/phone/group";
 import { Row } from "@repo/ui/phone/row";
 import { Screen } from "../ui/screen";
@@ -50,6 +49,7 @@ import { MemberFieldsScreen } from "./members-fields";
 import { membersStyles as styles, useRefuseOffline } from "./members-parts";
 import { ConfirmDelete } from "./roles-parts";
 import { SETTINGS_LIST_TITLES } from "./settings-list";
+import { CopyButton } from "@repo/ui/phone/copy-button";
 
 const say = tellAs("members-screen: line");
 

@@ -51,7 +51,7 @@ import { SectionHeader } from "@repo/ui/phone/section-header";
 import { LinkButton } from "@repo/ui/phone/link-button";
 import { EmptyLine } from "@repo/ui/phone/empty-line";
 import { ErrorCard } from "@repo/ui/phone/error-card";
-import { AddLine } from "../ui/sortable";
+import { AddLine } from "@repo/ui/phone/add-line";
 import { Switch } from "@repo/ui/phone/switch";
 import { toast } from "@repo/ui/phone/toast";
 import {

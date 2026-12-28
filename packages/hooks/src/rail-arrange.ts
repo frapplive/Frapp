@@ -36,7 +36,7 @@ export function railRowMovable(item: RailItem | undefined): boolean {
 
 /**
  * The drawn row at `from` dropped at `to` (its index once moved, as
- * `useSortableList` reports a drop), as `moveChannelEntry`'s answer on the
+ * `useDragList` reports a drop), as `moveChannelEntry`'s answer on the
  * chapter's whole order `entries` (`arrangeEntries`): the new order and the
  * one write that saves it. `null` when it can't move there (picked from
  * Pinned or System, dropped above every heading or into one of those) or

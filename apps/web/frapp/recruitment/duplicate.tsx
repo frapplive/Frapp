@@ -14,9 +14,9 @@ import { Button } from "@repo/ui/web/button";
 import { Dialog, DialogCancel } from "@repo/ui/web/dialog";
 import { ErrorCard } from "@repo/ui/web/error-card";
 import { Skeleton, SkeletonRow } from "@repo/ui/web/skeleton";
-import { PressedTask } from "../ui/task-card";
 import { CompareTable } from "./compare-table";
 import { failed } from "./failed";
+import { PressedTask } from "@repo/ui/web/task-card";
 
 /**
  * "Possible duplicate" on a prospect's page (#5985): someone added

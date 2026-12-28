@@ -55,7 +55,6 @@ import {
   SkeletonHeading,
   SkeletonRow,
 } from "@repo/ui/phone/skeleton";
-import { PressedTask, TaskStack } from "../ui/task-card";
 import { AddProspectSheet } from "./add-prospect-sheet";
 import { BidVoteStartSheet } from "./bid-vote-start-sheet";
 import { RUSH_SAYS } from "./failed";
@@ -63,6 +62,7 @@ import { MoveQuestion, useRecruitmentMover } from "./move-sheet";
 import { PeopleCards, PeopleRows } from "./people";
 import { ViewWord, ViewWordComing } from "@repo/ui/phone/view-word";
 import { RECRUITMENT_LIST_WORDS as WORDS } from "./words";
+import { PressedTask, TaskStack } from "@repo/ui/phone/task-card";
 
 type ListView = "yours" | "everyone";
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useRef } from "react";
+import { useEffect, useRef } from "react";
 import type { RushNote, RushPipelineCandidate } from "@repo/hooks";
 import { RUSH_PROSPECT_WORDS as WORDS } from "@repo/hooks/rush-prospect";
 import {
@@ -22,7 +22,7 @@ import { growField } from "@repo/ui/web/grow-field";
 import { MoreMenu, type MenuEntry } from "@repo/ui/web/menu";
 import { LinkButton } from "@repo/ui/web/link-button";
 import type { SymbolName } from "@repo/ui/web/symbol";
-import { SendButton } from "../ui/send-button";
+import { SendButton } from "@repo/ui/web/send-button";
 import { failed } from "./failed";
 
 const NOTE_ACTION_ICONS: Record<RushNoteAction["action"], SymbolName> = {
@@ -191,14 +191,12 @@ export function NoteField({
   candidate: RushPipelineCandidate;
   draftable: boolean;
 }) {
-  const reasonId = useId();
   const { draft, setDraft, body, submit } = useRushNoteComposer({
     candidateId: candidate.id,
     draftable,
     failed,
   });
   const field = useRef<HTMLTextAreaElement | null>(null);
-  const reason = body ? null : WORDS.writeFirst;
 
   useEffect(() => {
     growField(field.current);
@@ -229,16 +227,10 @@ export function NoteField({
       />
       <SendButton
         label={WORDS.addNote}
-        blocked={!body}
-        reason={reason}
-        reasonId={reasonId}
+        ready={body !== ""}
+        why={body ? null : WORDS.writeFirst}
         onClick={submit}
       />
-      {reason ? (
-        <span id={reasonId} hidden>
-          {reason}
-        </span>
-      ) : null}
     </div>
   );
 }

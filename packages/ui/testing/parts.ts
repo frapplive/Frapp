@@ -31,6 +31,36 @@ export const words = (root: ReactTestInstance) =>
       children.filter((child) => typeof child === "string" && child.trim()),
     );
 
+/**
+ * A class of its own that says what the look says of that part. A class always
+ * wins on web, so the look's own (a hover's fill, a press's fade) never shows.
+ */
+const OWN_CLASS_SAYS: readonly [RegExp, string][] = [
+  [/^fr:bg-/, "backgroundColor"],
+  [/^fr:(no-)?underline$/, "textDecorationLine"],
+  [/^fr:rounded/, "borderRadius"],
+  [/^fr:opacity-/, "opacity"],
+  [/^fr:text-(text|accent|on|inherit)/, "color"],
+  [/^fr:h-/, "height"],
+  [/^fr:gap-/, "gap"],
+];
+function refuseClassesOver(it: Look, part: string, worn: readonly string[]) {
+  const { base = {}, when = {} } = it.parts[part]!;
+  const said = new Set(
+    [base, ...Object.values(when).flatMap((all) => Object.values(all ?? {}))]
+      .map((style) => Object.keys(style ?? {}))
+      .flat(),
+  );
+  for (const [own, key] of OWN_CLASS_SAYS) {
+    const over = worn.find((name) => own.test(name));
+    if (over && said.has(key)) {
+      throw new Error(
+        `${it.name}.${part} wears ${over}, which hides the look's ${key}`,
+      );
+    }
+  }
+}
+
 /** Each part a web drawing shows, in order, and the options it wears. */
 function drawnOnWeb(it: Look, root: ReactTestInstance) {
   const named = new Map(
@@ -41,7 +71,9 @@ function drawnOnWeb(it: Look, root: ReactTestInstance) {
     .flatMap(({ props: { className } }) => {
       const worn = String(className ?? "").split(" ");
       const part = named.get(worn[0]!);
-      return part ? [{ part, worn }] : [];
+      if (!part) return [];
+      refuseClassesOver(it, part, worn);
+      return [{ part, worn }];
     });
 }
 
@@ -106,19 +138,16 @@ export function drawnAlike(
   return {
     onWeb: drawnOnWeb(it, web).map(({ part, worn }) => [
       part,
-      styleOf(
-        part,
-        {
-          ...Object.fromEntries(
-            options.filter(
-              ([variant, option]) =>
-                (!isLive(variant) || variant === live) &&
-                worn.includes(pickClass(worn[0]!, variant, option)),
-            ),
+      styleOf(part, {
+        ...Object.fromEntries(
+          options.filter(
+            ([variant, option]) =>
+              (!isLive(variant) || variant === live) &&
+              worn.includes(pickClass(worn[0]!, variant, option)),
           ),
-          ...apart,
-        },
-      ),
+        ),
+        ...apart,
+      }),
     ]),
     onPhone: drawnOnPhone(it, phone, live === "press").map(
       ({ part, style }) => {
