@@ -99,11 +99,32 @@ import { wallDayStates } from "@repo/ui/states/wall";
 import { Adding } from "@repo/ui/web/adding";
 import { TickBox } from "@repo/ui/web/box";
 import {
+  CardButtons,
+  CardDone,
+  CardFoot,
+  CardHead,
   CardLine,
+  CardPart,
+  CardQuote,
+  CardSentence,
+  CardThing,
   CardTitle,
   CardType,
   ChatCard,
 } from "@repo/ui/web/chat-card";
+import { ChatChoice, ChatChoices } from "@repo/ui/web/chat-choice";
+import { ChatOffers } from "@repo/ui/web/chat-offer";
+import { ForwardedCard } from "@repo/ui/web/forwarded-card";
+import { TimeAnswers } from "@repo/ui/web/time-answers";
+import { chatChoiceStates } from "@repo/ui/states/chat-choice";
+import { chatOfferStates } from "@repo/ui/states/chat-offer";
+import {
+  cardSentenceStates,
+  cardThingStates,
+  cardTypeStates,
+} from "@repo/ui/states/chat-card";
+import { forwardedCardStates } from "@repo/ui/states/forwarded-card";
+import { timeAnswersStates } from "@repo/ui/states/time-answers";
 import { ClassCard } from "@repo/ui/web/class-card";
 import { CodeCard } from "@repo/ui/web/code-card";
 import { CodeStage } from "@repo/ui/web/code-stage";
@@ -370,33 +391,170 @@ function Emojis() {
   );
 }
 
+/** The cards a message can hold, in every state of what is on them. */
 function MessageCards() {
   return (
-    <Samples>
-      <Sample label="an event: its type's stripe">
-        <ChatCard stripe="sky">
-          <CardType>Event · Brotherhood</CardType>
-          <CardTitle text="Power Point Night" />
-          <CardLine>
-            Friday · 8:00 – 10:00 PM · Chapter house · 5 points
-          </CardLine>
-          <div className="fr:mt-2.5 fr:flex fr:justify-end">
-            <WordLink label="Open event" href="#" />
-          </div>
-        </ChatCard>
-      </Sample>
-      <Sample label="a type with no colour, and no stripe at all">
-        <ChatCard stripe="plain">
-          <CardType>Event</CardType>
-          <CardTitle text="Chapter meeting" />
-        </ChatCard>
+    <div className="fr:flex fr:flex-col fr:gap-5">
+      <Sample stack label="a poll: pick one">
         <ChatCard>
-          <CardType>Task · To do</CardType>
-          <CardTitle text={`Wash the kitchen rags ${PARTY}`} />
-          <CardLine>For you · Due Saturday · 5 points</CardLine>
+          <CardType>Poll</CardType>
+          <CardTitle text="Which day works?" id="gallery-one" />
+          <ChatChoices pick="one" titledBy="gallery-one">
+            {Object.entries(chatChoiceStates).map(([state, { props: it }]) =>
+              it.pick === "one" ? (
+                <ChatChoice key={state} {...it} onClick={noop} />
+              ) : null,
+            )}
+          </ChatChoices>
+          <CardFoot end={null}>6 votes · Closes tonight</CardFoot>
         </ChatCard>
       </Sample>
-    </Samples>
+      <Sample stack label="a poll that takes several, once it is over">
+        <ChatCard>
+          <CardType>Poll</CardType>
+          <CardTitle text="What should we do?" id="gallery-any" />
+          <ChatChoices pick="any" titledBy="gallery-any">
+            {Object.entries(chatChoiceStates).map(([state, { props: it }]) =>
+              it.pick === "any" ? (
+                <ChatChoice key={state} {...it} onClick={noop} />
+              ) : null,
+            )}
+          </ChatChoices>
+          <CardFoot end={null}>6 votes · Closes tonight</CardFoot>
+        </ChatCard>
+      </Sample>
+      <Sample stack label="a sign-up">
+        <ChatCard>
+          <CardType>Sign-up</CardType>
+          <CardTitle text="Fun run volunteers" id="gallery-take" />
+          <ChatChoices pick="take" titledBy="gallery-take">
+            {Object.entries(chatChoiceStates).map(([state, { props: it }]) =>
+              it.pick === "take" ? (
+                <ChatChoice key={state} {...it} onClick={noop} />
+              ) : null,
+            )}
+          </ChatChoices>
+          <CardFoot end={<WordLink label="Export list" href="#" />}>
+            You’re signed up for Finish line
+          </CardFoot>
+        </ChatCard>
+      </Sample>
+      {Object.entries(timeAnswersStates).map(([state, times]) => (
+        <Sample key={state} stack label={`find a time, ${state}`}>
+          <ChatCard>
+            <CardType>Find a time</CardType>
+            <CardTitle text="Winter retreat planning" />
+            <TimeAnswers
+              {...times}
+              saidOf={() => [{ label: "Yes", names: "You and Maya" }]}
+              onAnswer={noop}
+              onMake={noop}
+              foot="4 of 6 answered"
+            />
+          </ChatCard>
+        </Sample>
+      ))}
+      {Object.entries(chatOfferStates).map(([state, { offers }]) => (
+        <Sample key={state} stack label={`roles to join, ${state}`}>
+          <ChatCard>
+            <CardType>Role picker</CardType>
+            <CardTitle text="Pick your interests" />
+            <ChatOffers
+              offers={offers.map((offer) =>
+                offer.note
+                  ? offer
+                  : {
+                      ...offer,
+                      end: <Button label="Join" size="small" onClick={noop} />,
+                    },
+              )}
+            />
+          </ChatCard>
+        </Sample>
+      ))}
+      {Object.entries(cardSentenceStates).map(([state, sentence]) => (
+        <Sample key={state} stack label={state}>
+          <ChatCard>
+            <CardType>Points</CardType>
+            <CardSentence {...sentence} />
+            <CardQuote text="Weekly meeting" />
+          </ChatCard>
+        </Sample>
+      ))}
+      {Object.entries(cardTypeStates).map(([state, type]) => (
+        <Sample key={state} stack label={state}>
+          <ChatCard>
+            <CardType {...type} />
+            <CardSentence
+              says={[
+                { words: "Maya Kim" },
+                { words: "logged", ink: "quiet" },
+                { words: "2 hours" },
+              ]}
+            />
+            <CardQuote text="Food bank" />
+            {type.state.ink === "warn" ? (
+              <CardButtons>
+                <WordLink label="Review" href="#" />
+              </CardButtons>
+            ) : null}
+          </ChatCard>
+        </Sample>
+      ))}
+      <Sample stack label="a form you answered">
+        <ChatCard>
+          <CardType>Form</CardType>
+          <CardTitle text="Formal RSVP" />
+          <CardLine over="near">2 questions · Closes Thursday</CardLine>
+          <CardDone>You answered</CardDone>
+          <CardButtons>
+            <Button label="Edit your answers" size="small" onClick={noop} />
+          </CardButtons>
+        </ChatCard>
+      </Sample>
+      <Sample stack label="minutes, in the color of their event's type">
+        <ChatCard stripe="amber">
+          <CardType>Minutes</CardType>
+          <CardTitle text="Chapter" />
+          <CardFoot end={<WordLink label="Open" href="#" />}>
+            Sunday, November 29 · Chapter meeting
+          </CardFoot>
+        </ChatCard>
+      </Sample>
+      {Object.entries(cardThingStates).map(([state, { props: it }]) => (
+        <Sample key={state} stack label={state}>
+          <CardThing
+            {...it}
+            end={it.read === "ok" ? <WordLink label="Open" href="#" /> : null}
+          />
+        </Sample>
+      ))}
+      <Sample stack label="a card of rows">
+        <ChatCard flush>
+          <CardHead symbol="qrCode" title="Sign-ups today" count={2} />
+          <CardPart rows>
+            <Row
+              title="Jordan Hale"
+              meta="Sophomore"
+              track="Gallery row"
+              onOpen={noop}
+            />
+          </CardPart>
+          <CardPart>
+            <WordLink label="Show all" href="#" />
+          </CardPart>
+        </ChatCard>
+      </Sample>
+      {Object.entries(forwardedCardStates).map(([state, { props }]) => (
+        <Sample key={state} stack label={state}>
+          <ForwardedCard {...props}>
+            <p className="fr:m-0 fr:text-body fr:text-text">
+              Formal tickets are live.
+            </p>
+          </ForwardedCard>
+        </Sample>
+      ))}
+    </div>
   );
 }
 
@@ -2459,7 +2617,7 @@ export const GALLERY_SECTIONS: readonly GallerySection[] = [
   { name: "Switch", body: <OnOffSwitches /> },
   { name: "Chip", body: <Chips /> },
   { name: "Emoji", body: <Emojis /> },
-  { name: "Message card", body: <MessageCards /> },
+  { name: "Cards in a chat", body: <MessageCards /> },
   { name: "In a message", body: <MessageParts /> },
   { name: "In the message box", body: <MessageBoxParts /> },
   { name: "Ticket", body: <Tickets /> },

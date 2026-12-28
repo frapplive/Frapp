@@ -3,15 +3,9 @@
 import { sharedRecordShown, useRecordMention } from "@repo/hooks";
 import type { SharedRecordPayload } from "@repo/chat-core/card-lines";
 import { COMPOSER_CARD_WORDS, documentWebHref } from "@repo/validation";
-import {
-  CardLine,
-  CardTitle,
-  CardType,
-  ChatCard,
-} from "@repo/ui/web/chat-card";
-import { cn } from "../ui/cn";
-import { Symbol } from "@repo/ui/web/symbol";
+import { CardThing } from "@repo/ui/web/chat-card";
 import { WordLink } from "@repo/ui/web/link-button";
+
 /**
  * A document sent with Send in chat (#8187; the Send in chat design, Paul
  * 2026-12-17, board "The document card"). Each reader asks for its name
@@ -25,47 +19,21 @@ export function DocumentCard({ payload }: { payload: SharedRecordPayload }) {
   const read = useRecordMention({ kind: "document", id: payload.record_id });
   const shown = sharedRecordShown("document", read.data);
   const ok = shown.state === "ok";
-  const symbol = shown.state === "hidden" ? "lock" : "document";
   return (
-    <ChatCard>
-      <div
-        data-document-card={shown.state}
-        className="fr:flex fr:items-start fr:gap-2.5"
-      >
-        {/* The mark the waiting card wore (`WaitingCard`), a lock in its
-            place for a reader who can't open it. */}
-        <Symbol
-          name={symbol}
-          size="regular"
-          className="fr:mt-0.5 fr:text-text-muted"
-        />
-        <div className="fr:min-w-0 fr:flex-1">
-          {ok ? <CardType>{COMPOSER_CARD_WORDS.document}</CardType> : null}
-          {ok ? (
-            <CardTitle text={shown.title} />
-          ) : (
-            <p
-              className={cn(
-                "fr:m-0 fr:text-body fr:font-semibold",
-                shown.state === "loading"
-                  ? "fr:text-text-faint"
-                  : "fr:text-text-muted",
-              )}
-            >
-              {shown.title}
-            </p>
-          )}
-          {shown.line ? <CardLine lines="one">{shown.line}</CardLine> : null}
-        </div>
-        {ok ? (
-          <div className="fr:self-center">
-            <WordLink
-              label={COMPOSER_CARD_WORDS.openDocument}
-              href={documentWebHref(payload.record_id)}
-            />
-          </div>
-        ) : null}
-      </div>
-    </ChatCard>
+    <CardThing
+      symbol={shown.state === "hidden" ? "lock" : "document"}
+      read={shown.state}
+      type={ok ? COMPOSER_CARD_WORDS.document : undefined}
+      title={shown.title}
+      line={shown.line}
+      end={
+        ok ? (
+          <WordLink
+            label={COMPOSER_CARD_WORDS.openDocument}
+            href={documentWebHref(payload.record_id)}
+          />
+        ) : null
+      }
+    />
   );
 }

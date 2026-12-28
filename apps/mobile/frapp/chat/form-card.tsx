@@ -1,4 +1,3 @@
-import { StyleSheet, View } from "react-native";
 import { useRouter } from "expo-router";
 import { isCardClosed } from "@repo/chat-core/card-closing";
 import { isFormCreator } from "@repo/chat-core/form-responses";
@@ -15,16 +14,16 @@ import { useNow } from "@repo/hooks";
 import { CHAT_CARD_WORDS, MORE_CARD_WORDS } from "@repo/validation";
 import { useOwnFormResponse } from "@repo/hooks/own-form-response";
 import {
+  CardButtons,
+  CardDone,
   CardLine,
   CardTitle,
   CardType,
   ChatCard,
 } from "@repo/ui/phone/chat-card";
 import { formPath } from "../shell/places";
-import { space } from "@repo/theme/phone";
 import { Button } from "@repo/ui/phone/button";
 import { emojiText } from "@repo/ui/phone/emoji";
-import { Symbol } from "@repo/ui/phone/symbol";
 import { rememberFormRow } from "./form-rows";
 import type { RowKit } from "./row-kit";
 
@@ -65,7 +64,6 @@ export function FormCard({
     takesAnswers: kit.act !== null,
     creator: isFormCreator(message, kit.viewerId),
   });
-  const answered = buttons.fill.done;
   const open = (view: "fill" | "responses") => {
     rememberFormRow(message);
     router.push(formPath(message.channel_id, message.id, view));
@@ -91,14 +89,12 @@ export function FormCard({
           closed ? null : formDeadlineLine(payload, now),
         )}
       </CardLine>
-      {answered ? (
-        <View testID="form-answered" style={styles.answered}>
-          <Symbol name="check" size="small" />
-          <CardLine ink="done">{MORE_CARD_WORDS.formAnswered}</CardLine>
-        </View>
+      {buttons.fill.done ? (
+        <CardDone>{MORE_CARD_WORDS.formAnswered}</CardDone>
       ) : null}
-      <View style={styles.buttons}>
+      <CardButtons>
         <Button
+          size="small"
           track="form-card: fill label"
           label={buttons.fill.label}
           unmet={buttons.fill.unmet}
@@ -106,28 +102,14 @@ export function FormCard({
         />
         {buttons.responses ? (
           <Button
+            size="small"
             track="form-card: responses label"
             label={buttons.responses.label}
             unmet={buttons.responses.unmet}
             onPress={() => open("responses")}
           />
         ) : null}
-      </View>
+      </CardButtons>
     </ChatCard>
   );
 }
-
-const styles = StyleSheet.create({
-  answered: {
-    marginTop: space[1.5],
-    flexDirection: "row",
-    alignItems: "center",
-    gap: space[1.5],
-  },
-  buttons: {
-    marginTop: space[2.5],
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: space[2],
-  },
-});

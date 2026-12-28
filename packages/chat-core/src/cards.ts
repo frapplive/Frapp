@@ -6,6 +6,7 @@ import type {
   SystemAuditPayload,
   TaskPayload,
 } from "./integrations/payloads";
+import { formatBareDateMedium, formatMinutesExact } from "@repo/formatting";
 import type { ChatMessage } from "./types";
 import {
   attendanceFieldsOf,
@@ -14,6 +15,7 @@ import {
   eventTiming,
   eventTimingFieldsOf,
   keyAsWords,
+  MORE_CARD_WORDS,
 } from "@repo/validation";
 
 export type {
@@ -215,31 +217,38 @@ export function readPointsPayload(message: ChatMessage): PointsPayload | null {
   };
 }
 
-/** How a points card states its change, the same words on every surface. */
-export interface PointsChange {
-  /** A deduction: a negative amount, or a `FINE` row. */
-  fine: boolean;
-  verb: "granted" | "deducted";
-  /** "to" the recipient of a grant, "from" the one fined. */
-  preposition: "to" | "from";
-  /**
-   * "+5 points", "−1 point". The minus is U+2212, the typographic sign, not
-   * the hyphen the ledger stores.
-   */
-  amount: string;
+/** A run of a card's sentence: quiet words join the ones that stand out. */
+export type CardWords = { words: string; ink?: "quiet" | "good" | "bad" };
+
+/**
+ * "Sam granted +5 points to Jordan", a grant in green and a fine in red. A
+ * negative amount or a `FINE` row is a fine. Its minus is U+2212, the
+ * typographic sign, not the hyphen the ledger stores.
+ */
+export function pointsSentence(payload: PointsPayload): CardWords[] {
+  const fine = payload.amount < 0 || payload.category === "FINE";
+  const points = Math.abs(payload.amount);
+  return [
+    { words: payload.actor_name },
+    { words: fine ? "deducted" : "granted", ink: "quiet" },
+    {
+      words: `${fine ? "−" : "+"}${points} ${points === 1 ? "point" : "points"}`,
+      ink: fine ? "bad" : "good",
+    },
+    { words: fine ? "from" : "to", ink: "quiet" },
+    { words: payload.recipient_name },
+  ];
 }
 
-export function pointsChange(payload: PointsPayload): PointsChange {
-  const fine = payload.amount < 0 || payload.category === "FINE";
-  const magnitude = Math.abs(payload.amount);
-  return {
-    fine,
-    verb: fine ? "deducted" : "granted",
-    preposition: fine ? "from" : "to",
-    amount: `${fine ? "−" : "+"}${magnitude} ${
-      magnitude === 1 ? "point" : "points"
-    }`,
-  };
+/** "Sam logged 2h 30m on November 14, 2026". */
+export function hoursSentence(payload: HoursPayload): CardWords[] {
+  return [
+    { words: payload.user_name },
+    { words: MORE_CARD_WORDS.logged, ink: "quiet" },
+    { words: formatMinutesExact(payload.duration_minutes) },
+    { words: MORE_CARD_WORDS.on, ink: "quiet" },
+    { words: formatBareDateMedium(payload.date) },
+  ];
 }
 
 /**

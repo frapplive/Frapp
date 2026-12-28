@@ -8,7 +8,7 @@ import {
   type MinutesCardPayload,
 } from "@repo/validation";
 import {
-  CardLine,
+  CardFoot,
   CardTitle,
   CardType,
   ChatCard,
@@ -38,15 +38,18 @@ export function MinutesCard({ payload }: { payload: MinutesCardPayload }) {
     <ChatCard stripe={stripe}>
       <CardType>{MINUTES_CARD_WORDS.type}</CardType>
       {title ? <CardTitle text={title} /> : null}
-      <div className="fr:mt-1 fr:flex fr:items-center fr:gap-3">
-        <CardLine place="fills">{minutesCardLine(payload)}</CardLine>
-        {payload.event_id ? (
-          <WordLink
-            label={MINUTES_CARD_WORDS.open}
-            href={eventWebHref(payload.event_id)}
-          />
-        ) : null}
-      </div>
+      <CardFoot
+        end={
+          payload.event_id ? (
+            <WordLink
+              label={MINUTES_CARD_WORDS.open}
+              href={eventWebHref(payload.event_id)}
+            />
+          ) : null
+        }
+      >
+        {minutesCardLine(payload)}
+      </CardFoot>
     </ChatCard>
   );
 }

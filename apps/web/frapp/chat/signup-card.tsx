@@ -32,30 +32,21 @@ import {
   SIGNUP_ANSWER_NOTE_MAX_LENGTH,
   MORE_CARD_WORDS,
 } from "@repo/validation";
+import { ChatChoice, ChatChoices } from "@repo/ui/web/chat-choice";
 import {
+  CardFoot,
   CardLine,
   CardTitle,
   CardType,
   ChatCard,
 } from "@repo/ui/web/chat-card";
 import { Button } from "@repo/ui/web/button";
-import { cn } from "../ui/cn";
 import { EmojiText } from "@repo/ui/web/emoji";
 import { TextField } from "@repo/ui/web/field";
-import { FOCUS_CLASS } from "@repo/ui/web/focus";
 import { Menu } from "@repo/ui/web/menu";
 import { LinkButton } from "@repo/ui/web/link-button";
-import { ProgressBar } from "@repo/ui/web/progress";
-import { Symbol } from "@repo/ui/web/symbol";
 import { exportEntries } from "./export-entries";
 import type { RowKit } from "./row-kit";
-
-/** A slot row, drawn as the poll card draws an option (`poll-card.tsx`). */
-const SLOT_CLASS =
-  "fr:-mx-2 fr:flex fr:flex-col fr:self-stretch fr:gap-1 fr:rounded-chip fr:border-0 fr:bg-transparent fr:px-2 fr:py-1 fr:text-left fr:font-sans fr:text-label fr:text-text";
-const SLOT_OPEN_CLASS =
-  "fr:cursor-pointer fr:hover:bg-fill-hover fr:active:bg-fill-active";
-const SLOT_SHUT_CLASS = "fr:cursor-default";
 
 /**
  * A sign-up sheet in a conversation (#3926, #7590): its type line (how full,
@@ -99,7 +90,6 @@ export function SignupCard({
   const pendingAnswer = useRef<PendingHeadcount | null>(null);
   const [noteDraft, setNoteDraft] = useState<string | null>(null);
   const titleId = useId();
-  const countId = useId();
 
   const act = kit.act;
   const closed = isCardClosed(payload, now);
@@ -141,73 +131,34 @@ export function SignupCard({
           <EmojiText text={payload.note} />
         </CardLine>
       ) : null}
-      <div
-        role="group"
-        aria-labelledby={titleId}
-        className="fr:my-1.5 fr:flex fr:flex-col"
-      >
+      <ChatChoices pick="take" titledBy={titleId}>
         {payload.slots.map((slot) => {
           const action = signupSlotAction(slot, tally);
           const percent = signupSlotPercent(slot, tally);
-          const names = signupHoldersLine(
-            tally.bySlot[slot.id] ?? [],
-            viewerId,
-            kit.nameOf,
-            3,
-            tally.notes,
-          );
-          const open = canClaim && !action.full;
           return (
-            <div key={slot.id} className="fr:flex fr:flex-col">
-              <button
-                type="button"
-                aria-pressed={action.held}
-                aria-label={MORE_CARD_WORDS.slotSpoken(
-                  action.label,
-                  slot.label,
-                )}
-                aria-describedby={`${countId}-${slot.id}`}
-                disabled={!open}
-                onClick={() => claim(slot.id)}
-                className={cn(
-                  SLOT_CLASS,
-                  open ? SLOT_OPEN_CLASS : SLOT_SHUT_CLASS,
-                  FOCUS_CLASS,
-                )}
-              >
-                <span className="fr:flex fr:items-center fr:gap-2.5">
-                  <span
-                    className={cn(
-                      "fr:flex fr:min-w-0 fr:flex-1 fr:items-center fr:gap-1.5 fr:break-words",
-                      action.held && "fr:font-semibold",
-                    )}
-                  >
-                    <EmojiText text={slot.label} />
-                    {action.held ? <Symbol name="check" size="small" /> : null}
-                  </span>
-                  <span className="fr:shrink-0 fr:text-text-muted fr:tabular-nums">
-                    {signupSlotStatus(slot, tally)}
-                  </span>
-                </span>
-                {percent !== null ? (
-                  <ProgressBar
-                    share={percent / 100}
-                    tone={action.held ? undefined : "others"}
-                  />
-                ) : null}
-              </button>
-              <span id={`${countId}-${slot.id}`} className="fr:sr-only">
-                {signupSlotSpoken(slot, tally)}
-              </span>
-              {names ? (
-                <CardLine lines="two">
-                  <EmojiText text={names} />
-                </CardLine>
-              ) : null}
-            </div>
+            <ChatChoice
+              key={slot.id}
+              pick="take"
+              label={slot.label}
+              count={signupSlotStatus(slot, tally)}
+              share={percent === null ? null : percent / 100}
+              held={action.held}
+              gone={action.full || closed}
+              off={!canClaim || action.full}
+              says={MORE_CARD_WORDS.slotSpoken(action.label, slot.label)}
+              spoken={signupSlotSpoken(slot, tally)}
+              names={signupHoldersLine(
+                tally.bySlot[slot.id] ?? [],
+                viewerId,
+                kit.nameOf,
+                3,
+                tally.notes,
+              )}
+              onClick={() => claim(slot.id)}
+            />
           );
         })}
-      </div>
+      </ChatChoices>
       {headcount && canClaim && tally.mine.length > 0 ? (
         noteDraft === null ? (
           <div className="fr:mb-1 fr:flex">
@@ -253,29 +204,30 @@ export function SignupCard({
           </form>
         )
       ) : null}
-      <div className="fr:flex fr:items-center fr:gap-3">
-        <CardLine place="fills">
-          {cardFacts(
-            signupCardFooter(payload, tally),
-            signupDeadlineLine(payload, now),
-          )}
-        </CardLine>
-        {showExport ? (
-          <Menu
-            label={MORE_CARD_WORDS.exportTitle}
-            entries={exportEntries(
-              cardExportFilenamePrefix("signup", payload.title),
-              () =>
-                signupExportRows(
-                  message,
-                  payload,
-                  (userId) => kit.nameOf(userId) || MORE_CARD_WORDS.aMember,
-                ),
-            )}
-            trigger={<LinkButton label={MORE_CARD_WORDS.exportList} />}
-          />
-        ) : null}
-      </div>
+      <CardFoot
+        end={
+          showExport ? (
+            <Menu
+              label={MORE_CARD_WORDS.exportTitle}
+              entries={exportEntries(
+                cardExportFilenamePrefix("signup", payload.title),
+                () =>
+                  signupExportRows(
+                    message,
+                    payload,
+                    (userId) => kit.nameOf(userId) || MORE_CARD_WORDS.aMember,
+                  ),
+              )}
+              trigger={<LinkButton label={MORE_CARD_WORDS.exportList} />}
+            />
+          ) : null
+        }
+      >
+        {cardFacts(
+          signupCardFooter(payload, tally),
+          signupDeadlineLine(payload, now),
+        )}
+      </CardFoot>
     </ChatCard>
   );
 }

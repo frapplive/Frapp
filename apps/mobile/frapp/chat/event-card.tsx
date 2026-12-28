@@ -1,11 +1,10 @@
-import { StyleSheet, View } from "react-native";
 import type { EventPayload } from "@repo/chat-core/cards";
 import { askDrawnDetails } from "@repo/hooks/ask-symbols";
 import { useChatEventCard } from "@repo/hooks/use-chat-event-card";
 import { recordMentionToken } from "@repo/validation";
 import { paper } from "@repo/theme/paper";
-import { size, space } from "@repo/theme/phone";
 import { Ticket } from "@repo/ui/phone/ticket";
+import { CardStand } from "@repo/ui/phone/chat-card";
 import { CardPress } from "@repo/ui/phone/card-press";
 import { Symbol } from "@repo/ui/phone/symbol";
 import { openBodyLink } from "./open-link";
@@ -51,13 +50,8 @@ export function PostedEvent({
 /** An event posted in a conversation, web's `EventCard` on the phone. */
 export function EventCard(props: Parameters<typeof PostedEvent>[0]) {
   return (
-    <View style={styles.card}>
+    <CardStand>
       <PostedEvent {...props} />
-    </View>
+    </CardStand>
   );
 }
-
-const styles = StyleSheet.create({
-  // As a `ChatCard` stands under its sender.
-  card: { marginTop: space[1.5], width: "100%", maxWidth: size.dialog },
-});

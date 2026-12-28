@@ -1561,7 +1561,7 @@ describe("what today's phone chat draws on a row", () => {
         }),
       },
     );
-    const [card] = byTestId("forwarded-card");
+    const [card] = byTestId("forwarded-card.frame");
     const words = drawnText(card!);
     expect(words).toContain("Forwarded");
     expect(words).toContain("Maya Kim");
@@ -1649,7 +1649,7 @@ describe("what today's phone chat draws on a row", () => {
       }),
       { forwardOf: () => ({ hidden: null, author: "Maya Kim", channel: "x" }) },
     );
-    const [card] = byTestId("forwarded-card");
+    const [card] = byTestId("forwarded-card.frame");
     expect(drawnText(card!)).toContain("Original message was deleted");
     expect(drawnText(card!)).not.toContain("Maya Kim");
   });
@@ -1678,7 +1678,7 @@ describe("what today's phone chat draws on a row", () => {
         }),
       },
     );
-    const words = drawnText(byTestId("forwarded-card")[0]!);
+    const words = drawnText(byTestId("forwarded-card.frame")[0]!);
     expect(words).toContain("Message from a member you blocked");
     expect(words).not.toContain("secret");
   });

@@ -273,6 +273,9 @@ describe("the sign-up card", () => {
     // A full slot the viewer doesn't hold can't be taken.
     const full = screen.getByRole("button", { name: "Full: Saturday" });
     expect((full as HTMLButtonElement).disabled).toBe(true);
+    const faint = (slot: string) =>
+      screen.getByText(slot).className.includes("label--gone-yes");
+    expect(["Friday morning", "Saturday"].map(faint)).toEqual([false, true]);
     expect(screen.queryByText("the card's line")).toBeNull();
   });
 
@@ -700,7 +703,8 @@ describe("the form card", () => {
         payload: { ...FORM, closed_at: "2026-11-30T00:00:00Z" },
       }),
     );
-    expect(screen.getByText("2 questions · Closed")).toBeTruthy();
+    expect(screen.getByText("Form · Closed")).toBeTruthy();
+    expect(screen.getByText("2 questions")).toBeTruthy();
     await waitFor(() => expect(screen.getByText("You answered")).toBeTruthy());
   });
 
@@ -777,7 +781,7 @@ describe("the points card", () => {
       }),
     );
     expect(screen.getByText("Points")).toBeTruthy();
-    expect(screen.getByText("−3 points").className).toContain("fr:text-bad");
+    expect(screen.getByText("−3 points").className).toContain("--ink-bad");
     expect(screen.getByText("Jordan Ellis")).toBeTruthy();
     expect(screen.getByText(/Late to chapter/)).toBeTruthy();
   });
@@ -797,7 +801,8 @@ describe("the hours card", () => {
     data.permissions = ["members:view"];
     data.serviceEntry = { id: "h1", status: "APPROVED" };
     draw(message({ kind: "hours", payload: HOURS }));
-    expect(screen.getByText("Service hours · Approved")).toBeTruthy();
+    const type = screen.getByText("Approved").parentElement;
+    expect(type?.textContent).toBe("Service hours · Approved");
     expect(screen.getByText("Devin Okafor")).toBeTruthy();
     expect(screen.getByText(/Food bank/)).toBeTruthy();
   });

@@ -1,19 +1,20 @@
-import { Fragment } from "react";
-import { StyleSheet, View } from "react-native";
 import { useRouter } from "expo-router";
 import { useRushSignupsCard } from "@repo/hooks/rush-signups-card";
 import { RUSH_SIGNUPS_WORDS as WORDS } from "@repo/hooks/rush-signups";
 import type { RushSignupsCardPayload } from "@repo/validation";
-import { CardLine, CardTitle, ChatCard } from "@repo/ui/phone/chat-card";
+import {
+  CardFoot,
+  CardHead,
+  CardPart,
+  ChatCard,
+} from "@repo/ui/phone/chat-card";
 import { prospectPath } from "../shell/places";
-import { color, size, space } from "@repo/theme/phone";
 import { Button } from "@repo/ui/phone/button";
 import { Face } from "@repo/ui/phone/face";
 import { Row } from "@repo/ui/phone/row";
 import { LinkButton } from "@repo/ui/phone/link-button";
 import { Skeleton, SkeletonRow } from "@repo/ui/phone/skeleton";
 import { StatusSymbol } from "@repo/ui/phone/word-mark";
-import { Symbol } from "@repo/ui/phone/symbol";
 import { errorToast } from "@repo/ui/phone/toast";
 import { useChapterModules, usePaidWriteHold } from "./chapter-modules";
 import { useShowFromTop } from "./show-from-top";
@@ -57,37 +58,38 @@ export function RushSignupsCard({
 
   return (
     <ChatCard flush>
-      <View style={styles.head}>
-        <Symbol name="qrCode" tint={color.textMuted} />
-        <CardTitle text={card.title} />
-        {card.state === "ready" ? <CardLine>{card.count}</CardLine> : null}
-      </View>
+      <CardHead
+        symbol="qrCode"
+        title={card.title}
+        count={card.state === "ready" ? card.count : null}
+      />
       {card.state === "loading" ? (
-        <>
-          <View style={styles.rule} />
+        <CardPart rows>
           <Skeleton label={card.title}>
             <SkeletonRow lead="none" />
           </Skeleton>
-        </>
+        </CardPart>
       ) : null}
       {card.state === "failed" ? (
-        <>
-          <View style={styles.rule} />
-          <View style={[styles.foot, styles.failed]}>
-            <CardLine place="fills">{WORDS.cardFailed}</CardLine>
-            <Button
-              size="small"
-              label={WORDS.tryAgain}
-              pending={card.retrying}
-              onPress={card.retry}
-            />
-          </View>
-        </>
+        <CardPart>
+          <CardFoot
+            over={null}
+            end={
+              <Button
+                size="small"
+                label={WORDS.tryAgain}
+                pending={card.retrying}
+                onPress={card.retry}
+              />
+            }
+          >
+            {WORDS.cardFailed}
+          </CardFoot>
+        </CardPart>
       ) : null}
       {card.state === "ready"
         ? card.rows.map((row) => (
-            <Fragment key={row.id}>
-              <View style={styles.rule} />
+            <CardPart key={row.id} rows>
               <Row
                 title={row.name}
                 meta={row.line}
@@ -122,38 +124,18 @@ export function RushSignupsCard({
                   ) : null
                 }
               />
-            </Fragment>
+            </CardPart>
           ))
         : null}
       {more ? (
-        <>
-          <View style={styles.rule} />
-          <View style={styles.foot}>
-            <LinkButton
-              track="rush-signups-card: show all"
-              label={more.label}
-              onPress={toggleMore}
-            />
-          </View>
-        </>
+        <CardPart>
+          <LinkButton
+            track="rush-signups-card: show all"
+            label={more.label}
+            onPress={toggleMore}
+          />
+        </CardPart>
       ) : null}
     </ChatCard>
   );
 }
-
-const styles = StyleSheet.create({
-  head: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: space[2.5],
-    paddingHorizontal: size.controlInset,
-    paddingVertical: space[3],
-  },
-  rule: { height: StyleSheet.hairlineWidth, backgroundColor: color.line },
-  foot: { paddingHorizontal: size.controlInset, paddingVertical: space[2.5] },
-  failed: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: space[3],
-  },
-});

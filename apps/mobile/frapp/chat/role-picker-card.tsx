@@ -1,5 +1,4 @@
 import { useMemo } from "react";
-import { StyleSheet, Text, View } from "react-native";
 import {
   ROLE_PICKER_CLOSED_CAPTION,
   rolePickerRows,
@@ -13,15 +12,15 @@ import {
   OFFLINE_WORD,
 } from "@repo/validation";
 import {
+  CardFoot,
   CardLine,
   CardTitle,
   CardType,
   ChatCard,
 } from "@repo/ui/phone/chat-card";
 import { useConnection } from "@/lib/connection/use-connection";
-import { color, space, text } from "@repo/theme/phone";
 import { Button } from "@repo/ui/phone/button";
-import { emojiText } from "@repo/ui/phone/emoji";
+import { ChatOffers } from "@repo/ui/phone/chat-offer";
 import { LinkButton } from "@repo/ui/phone/link-button";
 import { usePickRole } from "../profile/use-pick-role";
 
@@ -70,51 +69,48 @@ export function RolePickerCard({
     body = <CardLine over="far">{MORE_CARD_WORDS.rolesLoading}</CardLine>;
   } else if (pickable.isError && (rows.length === 0 || heldUnknown)) {
     body = (
-      <View style={styles.retry}>
-        <CardLine place="gives">{MORE_CARD_WORDS.rolesFailed}</CardLine>
-        <LinkButton
-          size="meta"
-          label={CHAT_CARD_WORDS.retry}
-          onPress={pickable.refetch}
-        />
-      </View>
+      <CardFoot
+        end={
+          <LinkButton
+            size="meta"
+            label={CHAT_CARD_WORDS.retry}
+            onPress={pickable.refetch}
+          />
+        }
+      >
+        {MORE_CARD_WORDS.rolesFailed}
+      </CardFoot>
     );
   } else if (rows.length === 0) {
     body = <CardLine over="far">{MORE_CARD_WORDS.rolesGone}</CardLine>;
   } else {
     body = (
-      <View style={styles.rows}>
-        {rows.map((row) => (
-          <View key={row.id} testID="role-picker-row" style={styles.row}>
-            <View style={styles.rowText}>
-              <Text numberOfLines={2} style={styles.name}>
-                {emojiText(row.name, "body")}
-              </Text>
-              {row.action === "closed" ? (
-                <CardLine>{ROLE_PICKER_CLOSED_CAPTION}</CardLine>
-              ) : null}
-            </View>
-            {row.action === "closed" ? null : (
+      <ChatOffers
+        offers={rows.map(({ id, name, action }) => {
+          if (action === "closed")
+            return { id, name, note: ROLE_PICKER_CLOSED_CAPTION };
+          const joins = action === "join";
+          return {
+            id,
+            name,
+            end: (
               <Button
+                label={joins ? MORE_CARD_WORDS.join : MORE_CARD_WORDS.leave}
                 size="small"
-                label={
-                  row.action === "join"
-                    ? MORE_CARD_WORDS.join
-                    : MORE_CARD_WORDS.leave
-                }
+                variant={joins ? "quiet" : "quietOn"}
                 says={
-                  row.action === "join"
-                    ? MORE_CARD_WORDS.joinRole(row.name)
-                    : MORE_CARD_WORDS.leaveRole(row.name)
+                  joins
+                    ? MORE_CARD_WORDS.joinRole(name)
+                    : MORE_CARD_WORDS.leaveRole(name)
                 }
                 unmet={isOffline ? OFFLINE_WORD : null}
-                pending={!confirmed || tapped === row.id}
-                onPress={() => pick(row.id, row.name, row.action === "join")}
+                pending={!confirmed || tapped === id}
+                onPress={() => pick(id, name, joins)}
               />
-            )}
-          </View>
-        ))}
-      </View>
+            ),
+          };
+        })}
+      />
     );
   }
 
@@ -126,17 +122,3 @@ export function RolePickerCard({
     </ChatCard>
   );
 }
-
-const styles = StyleSheet.create({
-  retry: {
-    marginTop: space[2],
-    flexDirection: "row",
-    flexWrap: "wrap",
-    alignItems: "baseline",
-    gap: space[1.5],
-  },
-  rows: { marginTop: space[2], gap: space[2] },
-  row: { flexDirection: "row", alignItems: "center", gap: space[3] },
-  rowText: { flex: 1, minWidth: 0, gap: space[0.5] },
-  name: { ...text("body"), color: color.text },
-});

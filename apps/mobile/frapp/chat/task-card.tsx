@@ -1,13 +1,12 @@
-import { StyleSheet, View } from "react-native";
 import type { TaskPayload } from "@repo/chat-core/cards";
 import { TASK_ACTION_LABELS, useMemberDisplayNames } from "@repo/hooks";
 import { useChatTaskCard } from "@repo/hooks/use-chat-task-card";
 import { recordMentionToken } from "@repo/validation";
-import { size, space } from "@repo/theme/phone";
 import { tellNoticeAs } from "@repo/ui/phone/toast";
 import { usePaidWriteHold } from "./chapter-modules";
 import type { RowKit } from "./row-kit";
 import { openBodyLink } from "./open-link";
+import { CardStand } from "@repo/ui/phone/chat-card";
 import { PressedTask } from "@repo/ui/phone/task-card";
 import { memberFace } from "@repo/hooks/member-face";
 import { Face } from "@repo/ui/phone/face";
@@ -44,7 +43,7 @@ export function TaskCard({
     notify,
   });
   return (
-    <View style={styles.card}>
+    <CardStand>
       <PressedTask
         track="Chat task"
         title={payload.title}
@@ -78,11 +77,6 @@ export function TaskCard({
             : undefined
         }
       />
-    </View>
+    </CardStand>
   );
 }
-
-const styles = StyleSheet.create({
-  // As a `ChatCard` stands under its sender.
-  card: { marginTop: space[1.5], width: "100%", maxWidth: size.dialog },
-});

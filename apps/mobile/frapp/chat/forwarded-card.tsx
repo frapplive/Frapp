@@ -1,5 +1,4 @@
 import { useMemo, type ReactNode } from "react";
-import { StyleSheet, Text, View } from "react-native";
 import {
   FORWARDED_LABEL,
   FORWARDED_ORIGINAL_DELETED,
@@ -8,7 +7,7 @@ import {
 import type { ForwardedFrom } from "@repo/chat-core/types";
 import { formatMessageTime } from "@repo/formatting";
 import type { ForwardedFacts } from "@repo/hooks/chat-row-facts";
-import { color, radius, size, space, text } from "@repo/theme/phone";
+import { ForwardedCard as Forwarded } from "@repo/ui/phone/forwarded-card";
 import { MessageBody, parseMessageBody } from "./message-body";
 
 export type { ForwardedFacts };
@@ -36,56 +35,22 @@ export function ForwardedCard({
   const placeholder = forwarded.deleted
     ? FORWARDED_ORIGINAL_DELETED
     : facts.hidden;
-  const when = formatMessageTime(forwarded.created_at);
-  const files = forwardedAttachmentLabel(forwarded.attachment_count);
   const content = forwarded.content;
   const words = useMemo(
     () => (content.trim() ? parseMessageBody(content, NO_CHIPS) : null),
     [content],
   );
   return (
-    <View testID="forwarded-card" style={styles.card}>
-      <Text style={styles.label}>{FORWARDED_LABEL}</Text>
-      {placeholder !== null ? (
-        <Text style={styles.placeholder}>{placeholder}</Text>
-      ) : (
-        <>
-          <Text numberOfLines={1} style={styles.byline}>
-            <Text style={styles.author}>{facts.author}</Text>
-            {when ? <Text style={styles.meta}>{`  ${when}`}</Text> : null}
-            {facts.channel ? (
-              <Text style={styles.meta}>{` · in #${facts.channel}`}</Text>
-            ) : null}
-          </Text>
-          {words && !words.empty ? <MessageBody parsed={words} /> : null}
-          {forwarded.gif ? gif(forwarded.gif) : null}
-          {files ? <Text style={styles.meta}>{files}</Text> : null}
-        </>
-      )}
-    </View>
+    <Forwarded
+      type={FORWARDED_LABEL}
+      author={facts.author}
+      when={formatMessageTime(forwarded.created_at)}
+      channel={facts.channel}
+      instead={placeholder}
+      files={forwardedAttachmentLabel(forwarded.attachment_count)}
+    >
+      {words && !words.empty ? <MessageBody parsed={words} /> : null}
+      {forwarded.gif ? gif(forwarded.gif) : null}
+    </Forwarded>
   );
 }
-
-const styles = StyleSheet.create({
-  card: {
-    alignSelf: "stretch",
-    maxWidth: size.sidePane,
-    marginTop: space[1],
-    backgroundColor: color.float,
-    borderRadius: radius.control,
-    borderLeftWidth: 2,
-    borderLeftColor: color.lineStrong,
-    paddingHorizontal: space[3],
-    paddingVertical: space[1.5],
-    gap: space[0.5],
-  },
-  label: { ...text("small", "semibold"), color: color.textMuted },
-  placeholder: {
-    ...text("small"),
-    color: color.textFaint,
-    fontStyle: "italic",
-  },
-  byline: { ...text("small") },
-  author: { ...text("meta", "semibold"), color: color.text },
-  meta: { ...text("small"), color: color.textFaint },
-});
