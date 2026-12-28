@@ -3,7 +3,7 @@ import { isViewableImage } from "@repo/chat-core/attachments";
 import type { ChatMessage } from "@repo/chat-core/types";
 import type { MessageAttachment } from "@repo/hooks";
 import {
-  MessageFiles,
+  MessageAttachments,
   MessageGifTile,
   openChatFile,
   type GifControl,
@@ -68,7 +68,7 @@ export function RowFiles({
   return (
     <>
       {files.any ? (
-        <MessageFiles
+        <MessageAttachments
           message={message}
           own={own}
           onRead={files.onRead}

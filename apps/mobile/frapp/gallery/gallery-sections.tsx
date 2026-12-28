@@ -1,3 +1,24 @@
+import { LinkCard } from "@repo/ui/phone/link-card";
+import {
+  FilesFailed,
+  MessageFile,
+  MessageGif,
+  MessagePhoto,
+} from "@repo/ui/phone/message-files";
+import {
+  ReactionAdd,
+  ReactionChip,
+  ReactionRow,
+} from "@repo/ui/phone/reaction-chip";
+import { ReplyBubble, ReplyLine } from "@repo/ui/phone/reply-quote";
+import { linkCardStates } from "@repo/ui/states/link-card";
+import {
+  messageFileStates,
+  messageGifStates,
+  messagePhotoStates,
+} from "@repo/ui/states/message-files";
+import { reactionChipStates } from "@repo/ui/states/reaction-chip";
+import { replyQuoteStates } from "@repo/ui/states/reply-quote";
 import { useState, type ComponentProps } from "react";
 import { Image } from "expo-image";
 import { Pressable, StyleSheet, Text, View } from "react-native";
@@ -48,6 +69,7 @@ import { composerQuoteStates } from "@repo/ui/states/composer-quote";
 import { heldLineStates } from "@repo/ui/states/held-line";
 import { waitingCardStates } from "@repo/ui/states/waiting-card";
 import {
+  SAMPLE_PICTURE,
   waitingGifStates,
   waitingUploadStates,
 } from "@repo/ui/states/waiting-picture";
@@ -207,6 +229,15 @@ const ANSWERS: readonly { answer: Answer; label: string }[] = [
   { answer: "no", label: "No" },
   { answer: "abstain", label: "Abstain" },
 ];
+
+/** A picture for the parts of a message that hold one. */
+const SamplePicture = () => (
+  <Image
+    source={{ uri: SAMPLE_PICTURE }}
+    style={StyleSheet.absoluteFill}
+    accessible={false}
+  />
+);
 
 /** The day the gallery's day marks are for. */
 const SAMPLE_DAY = { date: "19", month: "Dec" };
@@ -1419,6 +1450,84 @@ export function Forms({ say }: { say: Say }) {
           />
         </Line>
         <Note>Change the major, then Cancel: it asks first</Note>
+      </Section>
+
+      <Section title="In a message">
+        <AtInset>
+          <Stack>
+            {Object.entries(replyQuoteStates).map(([state, { quote }]) => (
+              <View key={state}>
+                <ReplyLine
+                  from={size.faceLarge / 2}
+                  to={size.faceLarge + space[3]}
+                  quote={quote}
+                  onOpen={() => say("Goes to it")}
+                />
+                <ReplyBubble quote={quote} onOpen={() => say("Goes to it")} />
+                <Note>{`a reply's quote, ${state}`}</Note>
+              </View>
+            ))}
+            <View>
+              <ReactionRow>
+                {Object.entries(reactionChipStates).map(([state, chip]) => (
+                  <ReactionChip
+                    key={state}
+                    {...chip}
+                    onPress={() => say(state)}
+                    onLongPress={() => say("Who reacted")}
+                  />
+                ))}
+                <ReactionAdd
+                  label="Add a reaction"
+                  onPress={() => say("Opens the picker")}
+                />
+              </ReactionRow>
+              <Note>reactions</Note>
+            </View>
+            {Object.entries(messagePhotoStates).map(([state, photo]) => (
+              <View key={state}>
+                <MessagePhoto {...photo} name={state} onOpen={() => say(state)}>
+                  <SamplePicture />
+                </MessagePhoto>
+                <Note>{state}</Note>
+              </View>
+            ))}
+            {Object.entries(messageGifStates).map(([state, gif]) => (
+              <View key={state}>
+                <MessageGif {...gif} onToggle={() => say("Plays")}>
+                  <SamplePicture />
+                </MessageGif>
+                <Note>{state}</Note>
+              </View>
+            ))}
+            {Object.entries(messageFileStates).map(([state, file]) => (
+              <View key={state}>
+                <MessageFile {...file} onOpen={() => say("Opens it")} />
+                <Note>{state}</Note>
+              </View>
+            ))}
+            <View>
+              <FilesFailed count={2} />
+              <Note>files that couldn&apos;t be read</Note>
+            </View>
+            {Object.entries(linkCardStates).map(
+              ([state, { props, picture }]) => (
+                <View key={state}>
+                  <LinkCard
+                    {...props}
+                    onOpen={() => say("Opens the link")}
+                    picture={
+                      picture === "none" ? undefined : picture === "there" ? (
+                        <SamplePicture />
+                      ) : null
+                    }
+                  />
+                  <Note>{state}</Note>
+                </View>
+              ),
+            )}
+          </Stack>
+        </AtInset>
       </Section>
 
       <Section title="In the message box">

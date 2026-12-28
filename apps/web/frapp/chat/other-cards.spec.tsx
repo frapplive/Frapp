@@ -127,7 +127,7 @@ vi.mock("next/link", () => ({
     <a href={href}>{children}</a>
   ),
 }));
-vi.mock("./message-files", () => ({ MessageFiles: () => null }));
+vi.mock("./message-files", () => ({ MessageAttachments: () => null }));
 // The sign-up card's Export writes through Reports' own writer (#7590).
 vi.mock("../settings/reports-export", () => ({
   exportReportRows: data.exportRows,

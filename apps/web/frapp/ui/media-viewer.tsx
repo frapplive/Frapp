@@ -16,8 +16,8 @@ import { cn } from "./cn";
 import { FOCUS_CLASS, REACH_CLASS } from "@repo/ui/web/focus";
 import { IconButton } from "@repo/ui/web/icon-button";
 import { MoreMenu, type MenuEntry } from "@repo/ui/web/menu";
-import { PlayMark } from "./play-mark";
 import { floatPanelClass } from "@repo/ui/web/float";
+import { PlayMark } from "@repo/ui/web/play-mark";
 import { Symbol, type SymbolName } from "@repo/ui/web/symbol";
 import { Viewer, ViewerClose } from "./viewer";
 
@@ -684,7 +684,7 @@ export function MediaViewer({
                       className="fr:block fr:size-full fr:object-cover"
                     />
                   ) : null}
-                  {thumb.video ? <PlayMark small /> : null}
+                  {thumb.video ? <PlayMark size="small" /> : null}
                 </button>
               ))}
             </div>

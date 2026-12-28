@@ -9,6 +9,7 @@ import { StyleSheet, type TextStyle, type ViewStyle } from "react-native";
 import { partClass, pickClass } from "../src/look/class-name";
 import { isLive, type Live, type Look } from "../src/look/look";
 import { phoneLook } from "../src/look/phone";
+import { refuseAstray } from "./placed";
 
 /** For specs: what each drawing of a component put on the screen. */
 
@@ -20,6 +21,7 @@ export function draw<P extends object>(
   act(() => {
     drawn = create(createElement(Drawing, props));
   });
+  refuseAstray(drawn!.root);
   return drawn!.root;
 }
 

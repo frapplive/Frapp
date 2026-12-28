@@ -1,0 +1,214 @@
+import { createElement } from "react";
+import { Pressable } from "react-native";
+import type { ReactTestInstance } from "react-test-renderer";
+import { describe, expect, it, vi } from "vitest";
+import {
+  draw,
+  drawnAlike,
+  partsOnPhone,
+  partsOnWeb,
+  styleOnPhone,
+  words,
+} from "../../testing/parts";
+import { PictureMark as PhoneMark } from "../picture-mark/picture-mark.phone";
+import { PictureMark as WebMark } from "../picture-mark/picture-mark.web";
+import { PlayMark as PhonePlay } from "../play-mark/play-mark.phone";
+import { PlayMark as WebPlay } from "../play-mark/play-mark.web";
+import { messageFilesLook } from "./message-files.look";
+import { photoSays, wholeShape } from "./message-files.model";
+import * as phoneParts from "./message-files.phone";
+import {
+  messageFileStates,
+  messageGifStates,
+  messagePhotoStates,
+} from "./message-files.states";
+import * as webParts from "./message-files.web";
+
+const alike = (web: ReactTestInstance, phone: ReactTestInstance) => {
+  const { onWeb, onPhone } = drawnAlike(messageFilesLook, web, phone);
+  expect(onWeb).toEqual(onPhone);
+};
+const picture = createElement("picture");
+const sized = (node: ReactTestInstance) => {
+  const { width, maxWidth, minHeight, aspectRatio } = node.props.style ?? {};
+  return { width, maxWidth, minHeight, aspectRatio };
+};
+
+describe.each(Object.entries(messagePhotoStates))("%s", (_, state) => {
+  const both = () => {
+    const onOpen = vi.fn();
+    const props = {
+      ...state,
+      name: "formal.jpg",
+      onOpen,
+      children: picture,
+    };
+    return {
+      onOpen,
+      web: draw(webParts.MessagePhoto, props),
+      phone: draw(phoneParts.MessagePhoto, props),
+    };
+  };
+
+  it("looks alike, says what it opens and opens it", () => {
+    const { web, phone, onOpen } = both();
+    // A whole one's shape is its picture's, not the look's.
+    if (!state.whole) alike(web, phone);
+    const button = web.findByType("button");
+    const press = phone.findByType(Pressable);
+    const says = photoSays("formal.jpg", state);
+    expect(button.props["aria-label"]).toBe(says);
+    expect(press.props.accessibilityLabel).toBe(says);
+    button.props.onClick();
+    press.props.onPress();
+    expect(onOpen).toHaveBeenCalledTimes(2);
+  });
+
+  it("wears its play mark and its length only on a video", () => {
+    const { web, phone } = both();
+    const plays = state.video ? 1 : 0;
+    expect(web.findAllByType(WebPlay)).toHaveLength(plays);
+    expect(phone.findAllByType(PhonePlay)).toHaveLength(plays);
+    const lengths = state.length ? [state.length] : [];
+    for (const marks of [
+      web.findAllByType(WebMark),
+      phone.findAllByType(PhoneMark),
+    ]) {
+      expect(marks.map((mark) => mark.props.words)).toEqual(lengths);
+    }
+  });
+
+  it("holds its place, in its own shape, before there is one to open", () => {
+    const waiting = { ...state, video: false, length: null };
+    const web = draw(webParts.MessagePhoto, waiting);
+    const phone = draw(phoneParts.MessagePhoto, waiting);
+    expect(web.findAllByType("button")).toHaveLength(0);
+    expect(phone.findAllByType(Pressable)).toHaveLength(0);
+    const { width } = styleOnPhone(messageFilesLook, phone, "photo");
+    expect(width).toBe(state.whole ? wholeShape(state.whole).width : 132);
+    if (state.whole) {
+      expect(sized(web.findByType("span"))).toEqual(wholeShape(state.whole));
+    }
+  });
+});
+
+describe("a picture on its own", () => {
+  it("keeps its shape inside the box, never larger than it is", () => {
+    expect(wholeShape({ width: 1600, height: 800 })).toMatchObject({
+      width: 320,
+      aspectRatio: 2,
+    });
+    expect(wholeShape({ width: 800, height: 1600 }).width).toBe(160);
+    expect(wholeShape({ width: 90, height: 60 }).width).toBe(90);
+  });
+});
+
+describe.each(Object.entries(messageGifStates))("%s", (_, state) => {
+  it("is a press only while it is held still", () => {
+    const onToggle = vi.fn();
+    const props = { ...state, onToggle, children: picture };
+    const web = draw(webParts.MessageGif, props);
+    const phone = draw(phoneParts.MessageGif, props);
+    const button = web.findAllByType("button");
+    const press = phone.findByType(Pressable).props;
+    expect(button).toHaveLength(state.still ? 1 : 0);
+    expect(press.accessibilityRole).toBe(state.still ? "button" : "image");
+    button[0]?.props.onClick();
+    press.onPress?.();
+    expect(onToggle).toHaveBeenCalledTimes(state.still ? 2 : 0);
+    const marks = state.still ? 1 : 0;
+    expect(web.findAllByType(WebMark)).toHaveLength(marks);
+    expect(phone.findAllByType(PhoneMark)).toHaveLength(marks);
+  });
+});
+
+it("drops the mark while a held one plays, and offers to pause it", () => {
+  const props = {
+    ...messageGifStates["a GIF held still"]!,
+    playing: true,
+    onToggle: vi.fn(),
+    children: picture,
+  };
+  expect(draw(webParts.MessageGif, props).findAllByType(WebMark)).toEqual([]);
+  const phone = draw(phoneParts.MessageGif, props);
+  expect(phone.findAllByType(PhoneMark)).toEqual([]);
+  const held = draw(phoneParts.MessageGif, { ...props, playing: false });
+  const hint = (root: ReactTestInstance) =>
+    root.findByType(Pressable).props.accessibilityHint;
+  expect(hint(phone)).not.toBe(hint(held));
+});
+
+describe.each(Object.entries(messageFileStates))("%s", (_, state) => {
+  it("looks and reads alike, and opens where there is one", () => {
+    const onOpen = vi.fn();
+    const web = draw(webParts.MessageFile, { ...state, href: "/file" });
+    const phone = draw(phoneParts.MessageFile, { ...state, onOpen });
+    alike(web, phone);
+    const says = [state.name, state.size].filter(Boolean);
+    expect(words(web)).toEqual(says);
+    expect(words(phone)).toEqual(says);
+    const links = web.findAllByType("a");
+    expect(links).toHaveLength(state.name ? 1 : 0);
+    if (!state.name) return;
+    expect(links[0]!.props).toMatchObject({
+      href: "/file",
+      download: state.name,
+    });
+    phone.findByType(Pressable).props.onPress();
+    expect(onOpen).toHaveBeenCalledOnce();
+  });
+});
+
+describe.each([false, true])(
+  "with the viewer's own on the right: %s",
+  (own) => {
+    it("sits on the same side on both", () => {
+      const children = createElement("i");
+      alike(
+        draw(webParts.MessagePhotos, { own, children }),
+        draw(phoneParts.MessagePhotos, { own, children }),
+      );
+      alike(
+        draw(webParts.FilesFailed, { own, count: 2 }),
+        draw(phoneParts.FilesFailed, { own, count: 2 }),
+      );
+      const file = { ...messageFileStates["a file"]!, own };
+      alike(
+        draw(webParts.MessageFile, file),
+        draw(phoneParts.MessageFile, file),
+      );
+      const gif = {
+        ...messageGifStates["a GIF"]!,
+        own,
+        onToggle: vi.fn(),
+        children,
+      };
+      const { alignSelf } = styleOnPhone(
+        messageFilesLook,
+        draw(phoneParts.MessageGif, gif),
+        "photo",
+      );
+      expect(alignSelf).toBe(own ? "flex-end" : "flex-start");
+      expect(
+        draw(webParts.MessageGif, gif)
+          .findByType("div")
+          .props.className.includes("--side-own"),
+      ).toBe(own);
+    });
+  },
+);
+
+it("is out of a screen reader's way on the phone while it is read", () => {
+  const children = createElement("i");
+  const phone = (waiting: boolean) =>
+    draw(phoneParts.MessageFiles, { waiting, children }).findAll(
+      ({ props }) => props.accessibilityElementsHidden === true,
+    ).length > 0;
+  expect(phone(true)).toBe(true);
+  expect(phone(false)).toBe(false);
+  expect(
+    partsOnWeb(messageFilesLook, draw(webParts.MessageFiles, { children })),
+  ).toEqual(
+    partsOnPhone(messageFilesLook, draw(phoneParts.MessageFiles, { children })),
+  );
+});

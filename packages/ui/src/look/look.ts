@@ -89,7 +89,7 @@ export type Style = {
   /** Gives way, so words in a row wrap rather than run past it. */
   flexShrink?: 1;
   alignItems?: "center" | "flex-start" | "flex-end";
-  alignSelf?: "flex-start" | "center" | "stretch";
+  alignSelf?: "flex-start" | "center" | "flex-end" | "stretch";
   justifyContent?: "center" | "flex-start" | "flex-end";
   gap?: Space;
   /** The two gaps of a row that wraps, where they differ. */
@@ -126,8 +126,8 @@ export type Style = {
   /** Nothing picked yet, or a guess. */
   borderStyle?: "dashed";
   /** One side's line alone: a rule under a row, or between two tabs. */
-  borderTopWidth?: "hair";
-  borderLeftWidth?: "hair";
+  borderTopWidth?: "hair" | "pen";
+  borderLeftWidth?: "hair" | "pen";
   borderRightWidth?: "hair";
   borderBottomWidth?: "hair" | "pen";
   borderRadius?: Radius;

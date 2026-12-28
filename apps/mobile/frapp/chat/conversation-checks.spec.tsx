@@ -801,7 +801,7 @@ describe("nor by one in a reply's quote", () => {
   /** Who the quote says wrote it, or null while it names nobody. */
   const quoted = () =>
     tree!.root
-      .findAll(({ props }) => props.testID === "quote-name")
+      .findAll(({ props }) => props.testID === "reply-quote.name")
       .map(({ props }) => String(props.children))[0] ?? null;
 
   it("says so, though the message's own row is right", async () => {

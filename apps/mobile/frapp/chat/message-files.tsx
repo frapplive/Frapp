@@ -1,15 +1,10 @@
-import { useEffect, type ReactNode } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { useEffect } from "react";
+import { StyleSheet } from "react-native";
 import { Image } from "expo-image";
 import * as WebBrowser from "expo-web-browser";
 import { isViewableImage } from "@repo/chat-core/attachments";
 import { forwardedAttachmentLabel } from "@repo/chat-core/forwarded";
-import {
-  gifBoxSize,
-  type AttachmentPhoto,
-  type ChatMessage,
-  type MessageGif,
-} from "@repo/chat-core/types";
+import { type AttachmentPhoto, type ChatMessage } from "@repo/chat-core/types";
 import { formatBytes } from "@repo/formatting";
 import { useMessageAttachments, type MessageAttachment } from "@repo/hooks";
 import { MESSAGE_WORDS, isDecodableThumbhash } from "@repo/validation";
@@ -21,10 +16,14 @@ import {
 import { useGifPlayback } from "@/lib/chat/gif-animation";
 import { chatPhotoCacheKey } from "@/lib/chat/photo-cache";
 import { PhotoImage, type PhotoSource } from "@/lib/photo-image";
-import { color, radius, size, space, text } from "@repo/theme/phone";
-import { CONVERSATION_QUIET_INK } from "../ui/on-wash";
-import { PictureMark } from "@repo/ui/phone/picture-mark";
-import { Symbol } from "@repo/ui/phone/symbol";
+import {
+  FilesFailed,
+  MessageFile,
+  MessageFiles,
+  MessageGif,
+  MessagePhoto,
+  MessagePhotos,
+} from "@repo/ui/phone/message-files";
 import { errorToast } from "@repo/ui/phone/toast";
 
 /**
@@ -45,7 +44,7 @@ import { errorToast } from "@repo/ui/phone/toast";
  * file opens its signed link, which downloads it. Each one passes the row's
  * press and hold on, so a photo-only message still opens its sheet.
  */
-export function MessageFiles({
+export function MessageAttachments({
   message,
   own,
   onRead,
@@ -77,18 +76,20 @@ export function MessageFiles({
 
   if (!confirmed || query.isPending) {
     return localPhotos ? (
-      <Photos own={own}>
-        {localPhotos.map((photo, index) => (
-          <PhotoTile
-            key={index}
-            source={{ uri: photo.uri }}
-            recyclingKey={photo.uri}
-            width={photo.width}
-            height={photo.height}
-            alone={localPhotos.length === 1}
-          />
-        ))}
-      </Photos>
+      <MessageFiles waiting>
+        <MessagePhotos own={own}>
+          {localPhotos.map((photo, index) => (
+            <PhotoTile
+              key={index}
+              source={{ uri: photo.uri }}
+              recyclingKey={photo.uri}
+              width={photo.width}
+              height={photo.height}
+              alone={localPhotos.length === 1}
+            />
+          ))}
+        </MessagePhotos>
+      </MessageFiles>
     ) : (
       <Waiting count={count} known={message.attachment_photos} own={own} />
     );
@@ -96,11 +97,7 @@ export function MessageFiles({
   // A background refetch that fails keeps what it had; only a first read
   // that fails says so.
   if (!data) {
-    return (
-      <Text style={[styles.failed, own && styles.endText]}>
-        {MESSAGE_WORDS.filesFailed(count)}
-      </Text>
-    );
+    return <FilesFailed own={own} count={count} />;
   }
   const mine = new Map<string, LocalPhoto>();
   for (const photo of localPhotos ?? []) {
@@ -109,9 +106,9 @@ export function MessageFiles({
   const photos = data.filter((file) => isViewableImage(file.content_type));
   const files = data.filter((file) => !isViewableImage(file.content_type));
   return (
-    <View style={styles.all}>
+    <MessageFiles>
       {photos.length > 0 ? (
-        <Photos own={own}>
+        <MessagePhotos own={own}>
           {photos.map((photo) => {
             const local = mine.get(
               attachmentMatchKey(photo.filename, photo.byte_size),
@@ -141,38 +138,25 @@ export function MessageFiles({
                 width={local?.width ?? photo.width ?? null}
                 height={local?.height ?? photo.height ?? null}
                 alone={photos.length === 1}
-                label={MESSAGE_WORDS.openPhoto(photo.filename)}
-                onPress={() => onOpenPhoto(photo.id)}
+                name={photo.filename}
+                onOpen={() => onOpenPhoto(photo.id)}
                 onLongPress={onHoldFile && (() => onHoldFile(photo.id))}
               />
             );
           })}
-        </Photos>
+        </MessagePhotos>
       ) : null}
       {files.map((file) => (
-        <Pressable
+        <MessageFile
           key={file.id}
-          testID="message-file"
-          accessibilityRole="button"
-          accessibilityLabel={MESSAGE_WORDS.openLink(file.filename)}
-          onPress={() => openChatFile(file.download_url)}
+          own={own}
+          name={file.filename}
+          size={file.byte_size ? formatBytes(file.byte_size) : null}
+          onOpen={() => openChatFile(file.download_url)}
           onLongPress={onHoldFile && (() => onHoldFile(file.id))}
-          style={({ pressed }) => [
-            styles.file,
-            own && styles.end,
-            pressed && styles.fileDown,
-          ]}
-        >
-          <Symbol name="attachment" size="small" tint={color.textMuted} />
-          <Text numberOfLines={1} style={styles.fileName}>
-            {file.filename}
-          </Text>
-          {file.byte_size ? (
-            <Text style={styles.fileSize}>{formatBytes(file.byte_size)}</Text>
-          ) : null}
-        </Pressable>
+        />
       ))}
-    </View>
+    </MessageFiles>
   );
 }
 
@@ -216,15 +200,6 @@ export function spokenFiles(
     : forwardedAttachmentLabel(count);
 }
 
-/** The photos of a message, side by side and wrapping. */
-function Photos({ own, children }: { own: boolean; children: ReactNode }) {
-  return (
-    <View testID="message-photos" style={[styles.photos, own && styles.end]}>
-      {children}
-    </View>
-  );
-}
-
 /**
  * The boxes a message's files take while they are read: each photo at its
  * own shape with its blur where the message carries its geometry, and each
@@ -242,14 +217,9 @@ function Waiting({
 }) {
   const photos = known && known.length <= count ? known : null;
   return (
-    <View
-      testID="message-files-waiting"
-      style={styles.all}
-      accessibilityElementsHidden
-      importantForAccessibility="no-hide-descendants"
-    >
+    <MessageFiles waiting>
       {photos && photos.length === 0 ? null : (
-        <Photos own={own}>
+        <MessagePhotos own={own}>
           {photos
             ? photos.map((photo, index) => (
                 <PhotoTile
@@ -268,28 +238,18 @@ function Waiting({
                   alone={false}
                 />
               ))}
-        </Photos>
+        </MessagePhotos>
       )}
       {photos
         ? Array.from({ length: count - photos.length }, (_, index) => (
-            <View
-              key={index}
-              testID="message-file-waiting"
-              style={[styles.file, own && styles.end]}
-            />
+            <MessageFile key={index} own={own} />
           ))
         : null}
-    </View>
+    </MessageFiles>
   );
 }
 
-/**
- * One photo: a square among several, or a lone photo at its own shape
- * inside the lone photo's box, as web fits it. With no picture yet it is
- * its blur, or the neutral tile. Only a photo that opens is a control: one
- * that doesn't leaves the row's touch alone, so a press and hold on a photo
- * still on its way opens the message's sheet.
- */
+/** One photo. With no picture yet it is its blur, or the neutral tile. */
 function PhotoTile({
   source,
   fallback,
@@ -298,8 +258,8 @@ function PhotoTile({
   width,
   height,
   alone,
-  label,
-  onPress,
+  name,
+  onOpen,
   onLongPress,
 }: {
   source?: PhotoSource;
@@ -309,11 +269,10 @@ function PhotoTile({
   width: number | null;
   height: number | null;
   alone: boolean;
-  label?: string;
-  onPress?: () => void;
+  name?: string;
+  onOpen?: () => void;
   onLongPress?: () => void;
 }) {
-  const shape = alone && width && height ? fit(width, height) : SQUARE;
   // A hash the decoder can't read in full would crash it on iOS; the API
   // refuses those since #3879, and older rows are checked here.
   const blur = isDecodableThumbhash(thumbhash) ? thumbhash : null;
@@ -334,52 +293,26 @@ function PhotoTile({
       accessible={false}
     />
   ) : null;
-  return onPress ? (
-    <Pressable
-      testID="message-photo"
-      accessibilityRole="imagebutton"
-      accessibilityLabel={label}
-      onPress={onPress}
+  return (
+    <MessagePhoto
+      whole={alone && width && height ? { width, height } : null}
+      name={name}
+      onOpen={onOpen}
       onLongPress={onLongPress}
-      style={[styles.photo, shape]}
     >
       {picture}
-    </Pressable>
-  ) : (
-    <View testID="message-photo" style={[styles.photo, shape]}>
-      {picture}
-    </View>
+    </MessagePhoto>
   );
-}
-
-const SQUARE = { width: size.photo, height: size.photo };
-
-/** The lone photo's box, which a GIF is held to as well. */
-const ALONE = { width: size.photoAlone, height: size.photoAlone };
-
-/**
- * The box a photo or GIF of this shape takes inside the lone photo's
- * square (`gifBoxSize`, web's `fit`), held to the room the row has: past
- * it, the width gives and the shape holds.
- */
-function fit(width: number, height: number) {
-  const box = gifBoxSize({ width, height }, ALONE);
-  return {
-    width: box.width,
-    aspectRatio: width / height,
-    maxWidth: "100%" as const,
-  };
 }
 
 /** A still GIF's tap, for the row to offer a screen reader. */
 export type GifControl = { playing: boolean; toggle: () => void };
 
 /**
- * A GIF message's GIF (#4631), the phone twin of web's row `Gif`: at its own
- * shape inside the lone photo's box, looping and silent from expo-image's
- * disk cache. As today's phone chat does, with Play GIFs automatically off
- * (#4657) it holds its first frame under a "GIF" mark and a tap plays it
- * until the next tap; turning the switch off while one plays stops it.
+ * A GIF message's GIF (#4631), looping and silent from expo-image's disk
+ * cache. As today's phone chat does, with Play GIFs automatically off (#4657)
+ * it holds its first frame under a "GIF" mark and a tap plays it until the
+ * next tap; turning the switch off while one plays stops it.
  */
 export function MessageGifTile({
   gif,
@@ -387,7 +320,7 @@ export function MessageGifTile({
   onLongPress,
   onControl,
 }: {
-  gif: MessageGif;
+  gif: NonNullable<ChatMessage["gif"]>;
   own: boolean;
   onLongPress?: () => void;
   /** Hands the row the GIF's play and pause while it is held still. */
@@ -401,25 +334,14 @@ export function MessageGifTile({
   }, [still, played, toggle, onControl]);
   useEffect(() => () => onControl?.(null), [onControl]);
   return (
-    <Pressable
-      testID="message-gif"
-      accessibilityRole={still ? "button" : "image"}
-      accessibilityLabel={MESSAGE_WORDS.gif(gif.title)}
-      accessibilityHint={
-        still
-          ? played
-            ? MESSAGE_WORDS.pauseGif
-            : MESSAGE_WORDS.playGif
-          : undefined
-      }
-      onPress={still ? toggle : undefined}
+    <MessageGif
+      edges={gif}
+      title={gif.title}
+      own={own}
+      still={still}
+      playing={playing}
+      onToggle={toggle}
       onLongPress={onLongPress}
-      style={[
-        styles.photo,
-        styles.gif,
-        own && styles.end,
-        fit(gif.width, gif.height),
-      ]}
     >
       <Image
         ref={image}
@@ -431,42 +353,10 @@ export function MessageGifTile({
         autoplay={playing}
         accessible={false}
       />
-      {still && !played ? (
-        <PictureMark says="kind" words={MESSAGE_WORDS.gifBadge} />
-      ) : null}
-    </Pressable>
+    </MessageGif>
   );
 }
 
 const styles = StyleSheet.create({
-  all: { gap: space[1.5], marginTop: space[1.5], alignSelf: "stretch" },
-  photos: { flexDirection: "row", flexWrap: "wrap", gap: space[1.5] },
-  end: { justifyContent: "flex-end", alignSelf: "flex-end" },
-  endText: { textAlign: "right" },
-  photo: {
-    overflow: "hidden",
-    borderRadius: radius.tile,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: color.line,
-    backgroundColor: color.fillActive,
-  },
   picture: { width: "100%", height: "100%" },
-  gif: { marginTop: space[1.5] },
-  file: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: space[3],
-    height: size.rowCompact,
-    maxWidth: "100%",
-    paddingHorizontal: space[3],
-    borderRadius: radius.control,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: color.line,
-    backgroundColor: color.fillHover,
-  },
-  fileDown: { backgroundColor: color.fillActive },
-  fileName: { ...text("label"), color: color.text, flexShrink: 1 },
-  // On a 5% fill, near enough the wash: the conversation's quiet ink (#6909).
-  fileSize: { ...text("small"), color: CONVERSATION_QUIET_INK },
-  failed: { ...text("meta"), color: color.bad, marginTop: space[1] },
 });

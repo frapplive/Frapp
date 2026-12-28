@@ -1,0 +1,88 @@
+/* GENERATED from reaction-chip.look.ts. Don't edit: npm run looks:write -w packages/ui */
+@layer components {
+  .ui-reaction-chip-row {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-reaction-chip-row {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--fr-spacing-1_5);
+  }
+  .ui-reaction-chip-row:where(.ui-reaction-chip-row--at-under) {
+    margin-top: var(--fr-spacing-1_5);
+  }
+  .ui-reaction-chip-row:where(.ui-reaction-chip-row--at-bubble) {
+    padding-left: var(--fr-spacing-2);
+    padding-right: var(--fr-spacing-2);
+  }
+  .ui-reaction-chip-row:where(.ui-reaction-chip-row--side-own) {
+    justify-content: flex-end;
+  }
+  .ui-reaction-chip-base {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-reaction-chip-base {
+    border-radius: var(--fr-radius-full);
+    background-color: var(--fr-color-raised);
+  }
+  .ui-reaction-chip-chip {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-reaction-chip-chip {
+    flex-direction: row;
+    align-items: center;
+    gap: var(--fr-spacing-1);
+    height: var(--fr-spacing-chip);
+    padding-left: var(--fr-spacing-2);
+    padding-right: var(--fr-spacing-2);
+    border-radius: var(--fr-radius-full);
+    border-width: 1px;
+    border-color: var(--fr-color-line);
+    background-color: var(--fr-color-fill-hover);
+  }
+  .ui-reaction-chip-chip:where(.ui-reaction-chip-chip--mine-yes) {
+    border-color: var(--accent-border, #5f522c);
+    background-color: var(--accent-subtle-bg, #342b11);
+  }
+  .ui-reaction-chip-chip:where(.ui-reaction-chip-chip--adds-yes) {
+    width: var(--fr-spacing-control);
+    justify-content: center;
+  }
+  @media (hover: hover) {
+    .ui-reaction-chip-chip:where(.ui-reaction-chip-chip--hover-fill:hover:not(:disabled, [aria-disabled="true"])) {
+      background-color: var(--fr-color-fill-active);
+    }
+  }
+  .ui-reaction-chip-chip:where(.ui-reaction-chip-chip--press-fill:active:not(:disabled, [aria-disabled="true"])) {
+    background-color: var(--fr-color-fill-active);
+  }
+  .ui-reaction-chip-chip:where(.ui-reaction-chip-chip--open-fill:is([data-state="open"], [aria-pressed="true"])) {
+    background-color: var(--fr-color-fill-active);
+  }
+  .ui-reaction-chip-says {
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-reaction-chip-says {
+    font-size: var(--fr-text-meta);
+    line-height: var(--fr-text-meta--line-height);
+    letter-spacing: var(--fr-text-meta--letter-spacing);
+    font-weight: var(--fr-text-meta--font-weight);
+    font-weight: var(--fr-font-weight-semibold);
+    color: var(--fr-color-text);
+  }
+  .ui-reaction-chip-says:where(.ui-reaction-chip-says--mine-yes) {
+    color: var(--accent-text, #e7c86b);
+  }
+}

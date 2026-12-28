@@ -1,5 +1,27 @@
 "use client";
 
+import { LinkCard } from "@repo/ui/web/link-card";
+import {
+  FilesFailed,
+  MessageFile,
+  MessageGif,
+  MessagePhoto,
+} from "@repo/ui/web/message-files";
+import {
+  ReactionAdd,
+  ReactionChip,
+  ReactionRow,
+  ReactionTotal,
+} from "@repo/ui/web/reaction-chip";
+import { ReplyBubble, ReplyLine } from "@repo/ui/web/reply-quote";
+import { linkCardStates } from "@repo/ui/states/link-card";
+import {
+  messageFileStates,
+  messageGifStates,
+  messagePhotoStates,
+} from "@repo/ui/states/message-files";
+import { reactionChipStates } from "@repo/ui/states/reaction-chip";
+import { replyQuoteStates } from "@repo/ui/states/reply-quote";
 import { useState, type ComponentProps, type ReactNode } from "react";
 import { anyFilterRow, filtersOn } from "@repo/hooks/filter-rows";
 import { moreLabel, STATUS_SYMBOLS } from "@repo/validation";
@@ -15,6 +37,7 @@ import { composerQuoteStates } from "@repo/ui/states/composer-quote";
 import { heldLineStates } from "@repo/ui/states/held-line";
 import { waitingCardStates } from "@repo/ui/states/waiting-card";
 import {
+  SAMPLE_PICTURE,
   waitingGifStates,
   waitingUploadStates,
 } from "@repo/ui/states/waiting-picture";
@@ -89,7 +112,7 @@ import { Decision } from "@repo/ui/web/decision";
 import { EventTicket } from "@repo/ui/web/event-ticket";
 import { FileTile } from "@repo/ui/web/file-tile";
 import { DensityPicture } from "@repo/ui/web/density-picture";
-import type { ShapeSetName } from "@repo/theme/tokens";
+import { type ShapeSetName, size } from "@repo/theme/tokens";
 import { KindBar, KindDay, KindTicket } from "@repo/ui/web/kind-mark";
 import { Figures } from "@repo/ui/web/figures";
 import { History } from "@repo/ui/web/history";
@@ -502,6 +525,88 @@ function MessageBoxParts() {
       {Object.entries(heldLineStates).map(([state, { props }]) => (
         <Sample key={state} stack label={state}>
           <HeldLine {...props} />
+        </Sample>
+      ))}
+    </div>
+  );
+}
+
+/** A picture for the parts of a message that hold one. */
+function SamplePicture() {
+  return (
+    // eslint-disable-next-line @next/next/no-img-element -- a data URI sample.
+    <img
+      src={SAMPLE_PICTURE}
+      alt=""
+      className="fr:block fr:size-full fr:object-cover"
+    />
+  );
+}
+
+/** What a message draws around its words, in every state. */
+function MessageParts() {
+  const replyLine = { from: size.faceLarge / 2, to: size.faceLarge + 12 };
+  return (
+    <div className="fr:flex fr:flex-col fr:gap-5">
+      {Object.entries(replyQuoteStates).map(([state, { quote }]) => (
+        <Sample key={state} stack label={`a reply's quote, ${state}`}>
+          <div className="fr:relative">
+            <ReplyLine {...replyLine} quote={quote} onOpen={noop} />
+          </div>
+          <ReplyBubble quote={quote} onOpen={noop} />
+        </Sample>
+      ))}
+      <Sample stack label="reactions">
+        <ReactionRow>
+          {Object.entries(reactionChipStates).map(([state, chip]) => (
+            <ReactionChip key={state} {...chip} who={state} onClick={noop} />
+          ))}
+          {Object.entries(reactionChipStates)
+            .slice(0, 1)
+            .map(([state, { emoji, count, label }]) => (
+              <ReactionTotal
+                key={state}
+                emoji={emoji}
+                count={count}
+                label={label}
+              />
+            ))}
+          <ReactionAdd label="Add a reaction" />
+        </ReactionRow>
+      </Sample>
+      {Object.entries(messagePhotoStates).map(([state, photo]) => (
+        <Sample key={state} stack label={state}>
+          <MessagePhoto {...photo} name={state} onOpen={noop}>
+            <SamplePicture />
+          </MessagePhoto>
+        </Sample>
+      ))}
+      {Object.entries(messageGifStates).map(([state, gif]) => (
+        <Sample key={state} stack label={state}>
+          <MessageGif {...gif} onToggle={noop}>
+            <SamplePicture />
+          </MessageGif>
+        </Sample>
+      ))}
+      {Object.entries(messageFileStates).map(([state, file]) => (
+        <Sample key={state} stack label={state}>
+          <MessageFile {...file} href="#file" />
+        </Sample>
+      ))}
+      <Sample stack label="files that couldn't be read">
+        <FilesFailed count={2} />
+      </Sample>
+      {Object.entries(linkCardStates).map(([state, { props, picture }]) => (
+        <Sample key={state} stack label={state}>
+          <LinkCard
+            {...props}
+            href="#link"
+            picture={
+              picture === "none" ? undefined : picture === "there" ? (
+                <SamplePicture />
+              ) : null
+            }
+          />
         </Sample>
       ))}
     </div>
@@ -2355,6 +2460,7 @@ export const GALLERY_SECTIONS: readonly GallerySection[] = [
   { name: "Chip", body: <Chips /> },
   { name: "Emoji", body: <Emojis /> },
   { name: "Message card", body: <MessageCards /> },
+  { name: "In a message", body: <MessageParts /> },
   { name: "In the message box", body: <MessageBoxParts /> },
   { name: "Ticket", body: <Tickets /> },
   { name: "Task card", body: <TaskCards /> },

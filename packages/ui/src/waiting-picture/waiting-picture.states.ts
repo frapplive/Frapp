@@ -2,13 +2,13 @@ import { gifComposerCard } from "@repo/chat-core/composer-card";
 import type { WaitingGifProps, WaitingUpload } from "./waiting-picture.model";
 
 /** A few pixels of color, stretched to fill the tile. */
-const PICTURE =
+export const SAMPLE_PICTURE =
   "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFklEQVR4nGO41pNQkbCCwaNgmoyGBwAqEAUdS4r/NAAAAABJRU5ErkJggg==";
 
 const flyer = {
   key: "1",
   name: "flyer.png",
-  picture: PICTURE,
+  picture: SAMPLE_PICTURE,
   progress: 0,
 } as const;
 
@@ -66,7 +66,7 @@ export const waitingUploadStates: Record<
 
 const wave = gifComposerCard({
   id: "g1",
-  url: PICTURE,
+  url: SAMPLE_PICTURE,
   width: 400,
   height: 200,
   title: "A wave",

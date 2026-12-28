@@ -1114,7 +1114,8 @@ describe("a message on the phone, in the new look", () => {
       drawn.root.findAll(
         (node) =>
           (node.type as unknown) === "Pressable" &&
-          node.props.testID === "reaction-chip",
+          node.props.testID === "reaction-chip.chip" &&
+          node.props.accessibilityLabel !== MESSAGE_MENU_WORDS.react,
       );
     const reacted = {
       "reaction:👍": ["u1", "u3"],
@@ -1130,12 +1131,20 @@ describe("a message on the phone, in the new look", () => {
         MESSAGE_WORDS.reactedWith(1, "🎉"),
       ]);
       const images = drawn.root
-        .findByProps({ testID: "reaction-chips" })
+        .findByProps({ testID: "reaction-chip.row" })
         .findAllByType("ExpoImage" as never);
       expect(images.map((image) => image.props.source)).toEqual(
         ["👍", "🎉"].map(emojiImageUrl),
       );
-      expect(screenText(drawn)).toContain(" 2");
+      expect(
+        chips.map((chip) =>
+          chip
+            .findAll((node) => (node.type as unknown) === "Text")
+            .flatMap((node) => node.children)
+            .filter((child) => typeof child === "string")
+            .join(""),
+        ),
+      ).toEqual(["2", "1"]);
     });
 
     it("marks the member's own reaction and hands every tap to the screen's toggle", () => {
@@ -1218,7 +1227,7 @@ describe("a message on the phone, in the new look", () => {
       expect(
         loading.root.findAll(
           (node) =>
-            node.props.testID === "reaction-coming" &&
+            node.props.testID === "skeleton.control" &&
             typeof node.type === "string",
         ),
       ).toHaveLength(1);
@@ -1271,7 +1280,7 @@ describe("a message on the phone, in the new look", () => {
         drawn.root.findAll(
           (node) =>
             (node.type as unknown) === "Pressable" &&
-            node.props.testID === "reaction-add",
+            node.props.accessibilityLabel === MESSAGE_MENU_WORDS.react,
         );
       const drawPicking = (
         row: ChatMessage,
@@ -1302,17 +1311,17 @@ describe("a message on the phone, in the new look", () => {
           message("Dues", { reactions: reacted }),
         );
         const chips = drawn.root
-          .findByProps({ testID: "reaction-chips" })
+          .findByProps({ testID: "reaction-chip.row" })
           .findAll(
             (node) =>
               (node.type as unknown) === "Pressable" &&
               typeof node.props.testID === "string",
           )
-          .map((node) => node.props.testID);
+          .map((node) => node.props.accessibilityLabel);
         expect(chips).toEqual([
-          "reaction-chip",
-          "reaction-chip",
-          "reaction-add",
+          MESSAGE_WORDS.reactedWith(2, "👍"),
+          MESSAGE_WORDS.reactedWith(1, "🎉"),
+          MESSAGE_MENU_WORDS.react,
         ]);
         const [add] = addOf(drawn);
         expect(add!.props.accessibilityLabel).toBe(MESSAGE_MENU_WORDS.react);
@@ -1396,7 +1405,7 @@ describe("a message on the phone, in the new look", () => {
     it("lines a wrapped row of chips up on the speaker's side under the viewer's own bubble", () => {
       const style = (drawn: ReactTestRenderer) =>
         flatStyle(
-          drawn.root.findByProps({ testID: "reaction-chips" }).props.style,
+          drawn.root.findByProps({ testID: "reaction-chip.row" }).props.style,
         ) as Record<string, unknown>;
       const mine = draw(
         message("Dues", { reactions: reacted, sender_id: "u2" }),
@@ -1423,10 +1432,10 @@ describe("a message on the phone, in the new look", () => {
         });
         // Not inside the bubble: after it, pulled up over its foot.
         expect(
-          bubble.findAllByProps({ testID: "reaction-chips" }),
+          bubble.findAllByProps({ testID: "reaction-chip.row" }),
         ).toHaveLength(0);
         const chips = flat(
-          drawn.root.findByProps({ testID: "reaction-chips" }),
+          drawn.root.findByProps({ testID: "reaction-chip.row" }),
         );
         expect(chips.marginTop).toBe(-8);
         expect(chips.justifyContent).toBe(own ? "flex-end" : undefined);
@@ -1439,7 +1448,7 @@ describe("a message on the phone, in the new look", () => {
     it("sits under the words, not over them, in Cozy", () => {
       const drawn = draw(message("Dues", { reactions: reacted }));
       const style = flatStyle(
-        drawn.root.findByProps({ testID: "reaction-chips" }).props.style,
+        drawn.root.findByProps({ testID: "reaction-chip.row" }).props.style,
       ) as Record<string, unknown>;
       expect(style.marginTop).toBe(space[1.5]);
     });
@@ -1575,7 +1584,7 @@ describe("what today's phone chat draws on a row", () => {
         },
       }),
     );
-    const [card] = byTestId("link-preview-card");
+    const [card] = byTestId("link-card.frame");
     expect(card!.props.accessibilityLabel).toBe("Rush week schedule, Example");
     expect(screenText(tree!)).toContain(MESSAGE_WORDS.pinned);
   });
@@ -1688,7 +1697,7 @@ describe("what today's phone chat draws on a row", () => {
         },
       }),
     );
-    expect(byTestId("link-preview-card")).toHaveLength(0);
+    expect(byTestId("link-card.frame")).toHaveLength(0);
   });
 
   it("leaves a chip that names no one plain", () => {
@@ -1758,14 +1767,14 @@ describe("a reply's quote, in every state both apps draw (#8205)", () => {
       it(`${density}: ${state.name}`, () => {
         const jumpTo = vi.fn();
         draw(reply, { density, quotes: quotesOf(state.quote), jumpTo });
-        const [quote] = byTestId("reply-quote");
+        const [quote] = byTestId("reply-quote.frame");
         expect(quote).toBeDefined();
         // Cozy and Compact join the quote to the row with a line; Bubbles
         // draws it in a bubble of its own.
-        expect(byTestId("reply-line")).toHaveLength(
+        expect(byTestId("reply-quote.elbow")).toHaveLength(
           density === "bubbles" ? 0 : 1,
         );
-        const name = byTestId("quote-name");
+        const name = byTestId("reply-quote.name");
         if (state.shows.name) {
           expect(drawnText(name[0]!)).toBe(state.shows.name);
           // Their role's colour, and their small face beside it.
@@ -1777,17 +1786,17 @@ describe("a reply's quote, in every state both apps draw (#8205)", () => {
         } else {
           expect(name).toHaveLength(0);
         }
-        const [quoteNode] = byTestId("reply-quote");
+        const [quoteNode] = byTestId("reply-quote.frame");
         expect(
           quoteNode!.findAll(
             (node) => node.type === Face && node.props.size === "tiny",
           ),
         ).toHaveLength(state.shows.name ? 1 : 0);
-        const [words] = byTestId("quote-words");
+        const [words] = byTestId("reply-quote.line");
         expect(drawnText(words!)).toBe(state.shows.text);
         const style = flatStyle(words!.props.style) as Record<string, unknown>;
         expect(style.fontFamily === italicFont.regular).toBe(state.quiet);
-        const [press] = byTestId("reply-quote-words");
+        const [press] = byTestId("reply-quote.quote");
         expect(press!.props.disabled).toBe(!state.opens);
         if (state.opens) {
           act(() => press!.props.onPress());
@@ -1817,6 +1826,6 @@ describe("a reply's quote, in every state both apps draw (#8205)", () => {
     draw(message("", { reply_to_id: "m0", is_deleted: true }), {
       quotes: quotesOf(REPLY_QUOTE_STATES[0]!.quote),
     });
-    expect(byTestId("reply-quote")).toHaveLength(0);
+    expect(byTestId("reply-quote.frame")).toHaveLength(0);
   });
 });
