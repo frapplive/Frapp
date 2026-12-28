@@ -39,7 +39,7 @@ export interface EventRecorder {
   holding: boolean;
   /**
    * This meeting's recording is on its way to minutes: this phone holds it
-   * (starting, recording, saving, sending or kept), or the status row says
+   * (starting, recording, saving, sending or waiting to go), or the status row says
    * it is being sent or drafted. While the meeting is on, nothing is left
    * to start meanwhile, so the page's bar offers no Start minutes (Paul,
    * 2026-12-16, #7990).
@@ -99,6 +99,7 @@ export function useEventRecorder({
   eventName,
   draftId,
   draftingShown,
+  live,
   notesShown,
   onViewNotes,
 }: {
@@ -109,6 +110,8 @@ export function useEventRecorder({
   draftId: string | null;
   /** The page says Drafting minutes in its own row (`MinutesNotYet`). */
   draftingShown: boolean;
+  /** The meeting is on, when the page draws no start card. */
+  live: boolean;
   /** Whether the page is showing the recording's notes now. */
   notesShown: () => boolean;
   /** Shows them: where a note saved from another tab leads. */
@@ -124,6 +127,7 @@ export function useEventRecorder({
     eventName,
     draftId,
     draftingShown,
+    live,
     notesShown,
     onViewNotes,
     ai,
@@ -209,6 +213,7 @@ export function useEventRecorder({
           open={page.notice.open}
           onClose={page.notice.close}
           start={page.notice.start}
+          limit={page.notice.limit}
         />
         {consentSheet}
         {composing && page.canAddNote ? (

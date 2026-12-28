@@ -1,9 +1,8 @@
-import { type RefObject, useEffect, useMemo, useRef } from "react";
+import { type RefObject, useCallback, useRef } from "react";
 import { Keyboard, type View } from "react-native";
 import { canOpenMessageActions } from "@repo/chat-core/message-actions";
 import type { ChatMessage } from "@repo/chat-core/types";
 import { pressHaptic } from "@repo/ui/phone/haptics";
-import { openBeside } from "@repo/ui/phone/popover";
 import type { RowKit } from "./row-kit";
 
 /**
@@ -25,39 +24,35 @@ export type RowHold = {
 
 /**
  * The way into a message's menu, for a row that is held to one line too. The
- * menu opens where the row says it is, once the keyboard is down.
+ * menu opens where the row's own view is.
  */
 export function useRowHold(
   message: ChatMessage,
   kit: RowKit,
   offered = true,
 ): RowHold {
-  const { openActions, viewerId, heldId, placeHeld } = kit;
+  const { openActions, viewerId } = kit;
   const opens =
     !!openActions && offered && canOpenMessageActions(message, viewerId);
-  const hold = useMemo(() => {
-    if (!opens) return null;
-    return {
-      open: () => openActions?.(message),
-      hold: () => {
-        pressHaptic();
-        openActions?.(message);
-      },
-      holdFile: (fileId: string) => {
-        pressHaptic();
-        openActions?.(message, fileId);
-      },
-    };
-  }, [opens, openActions, message]);
-  const held = opens && heldId === message.id;
   const box = useRef<View>(null);
-  useEffect(() => {
-    if (held && placeHeld) openBeside(box.current, placeHeld);
-  }, [held, placeHeld]);
+  const open = useCallback(
+    (fileId?: string) => openActions?.(message, box.current, fileId),
+    [openActions, message],
+  );
+  const hold = useCallback(
+    (fileId?: string) => {
+      pressHaptic();
+      open(fileId);
+    },
+    [open],
+  );
+  // A press hands its own event over, which is no file's id.
+  const openRow = useCallback(() => open(), [open]);
+  const holdRow = useCallback(() => hold(), [hold]);
   return {
     box,
-    open: hold?.open ?? null,
-    hold: hold?.hold,
-    holdFile: hold?.holdFile,
+    open: opens ? openRow : null,
+    hold: opens ? holdRow : undefined,
+    holdFile: opens ? hold : undefined,
   };
 }

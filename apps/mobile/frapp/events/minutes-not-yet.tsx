@@ -7,6 +7,7 @@ import {
   useMeetingRecorderAvailability,
   useViewerUserId,
 } from "@repo/hooks";
+import { couldWriteOut } from "@repo/hooks/recorder-row-view";
 import {
   useMinutesNotYet,
   useMinutesStartCard,
@@ -276,11 +277,8 @@ function StartCard({
   });
   const author = role === "author";
   const recorder = useMeetingRecorderAvailability({ enabled: author });
-  const recordable =
-    author &&
-    !!recorder.data &&
-    recorder.data.available &&
-    recorder.data.blocked !== "chapter_off";
+  // Offered at the AI limit too: this phone keeps what can't be written out.
+  const recordable = author && couldWriteOut(recorder.data ?? null);
   // Where "Add note-taker" stood as it was pressed: the people open there.
   const addTaker = useRef<View>(null);
   const [picking, setPicking] = useState<Box | null>(null);

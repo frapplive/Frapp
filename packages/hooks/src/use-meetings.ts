@@ -214,10 +214,7 @@ export function useMeetingActionItemTasks(
   const client = useFrappClient();
   const chapterId = useActiveChapterId();
   return useQuery({
-    queryKey: [
-      ...meetingKey(chapterId, id ?? ""),
-      ACTION_ITEM_TASKS,
-    ] as const,
+    queryKey: [...meetingKey(chapterId, id ?? ""), ACTION_ITEM_TASKS] as const,
     queryFn: async ({ signal }) => {
       const { data, error } = await client.GET(
         "/v1/meetings/{id}/action-item-tasks",
@@ -1062,8 +1059,8 @@ export function useMeetingRecorderAvailability(options?: {
  * it (`upload`). Refusals carry a code: `meeting.recording_notice_required`,
  * `meeting.recording_format`, `meeting.recording_too_large`,
  * `meeting.recording_too_short`, `meeting.recording_too_long`,
- * `meeting.recording_unavailable`, `meeting.standards_refused`,
- * `meeting.draft_posted`, `ai.chapter_off`, `ai.consent.required`.
+ * `meeting.recording_unavailable`, `meeting.recording_limit`,
+ * `meeting.standards_refused`, `meeting.draft_posted`, `ai.chapter_off`, `ai.consent.required`.
  */
 export function useStartMeetingRecording() {
   const client = useFrappClient();
@@ -1098,6 +1095,12 @@ export function useStartMeetingRecording() {
         predicate: isMeetingsList,
       });
     },
+    // Refused, what the page knew of the recording or the limit is old (#8890).
+    onError: (_error, { id }) => {
+      void queryClient.invalidateQueries({
+        queryKey: meetingRecordingKey(chapterId, id),
+      });
+    },
   });
 }
 
@@ -1118,6 +1121,12 @@ export function useConfirmMeetingRecording() {
     },
     onSuccess: (data, { id }) => {
       queryClient.setQueryData(meetingRecordingKey(chapterId, id), data);
+    },
+    // Refused, it is no longer `uploading`, which the page would go on saying.
+    onError: (_error, { id }) => {
+      void queryClient.invalidateQueries({
+        queryKey: meetingRecordingKey(chapterId, id),
+      });
     },
   });
 }

@@ -5,6 +5,7 @@ import {
 } from "@repo/validation";
 import {
   canWriteOut,
+  recordingLimitLine,
   recordingRowView,
   type RecordingRowView,
   type RowAction,
@@ -74,7 +75,15 @@ export interface RecorderRow {
    * Null while nothing may be recorded here.
    */
   start: (() => void) | null;
-  /** A recording kept on the device to play back (#5289), else null. */
+  /**
+   * Why a recording made now couldn't be written out, when it is the AI limit
+   * (#8890): said before Record, or as why there is none. Null otherwise.
+   */
+  limit: string | null;
+  /**
+   * A recording on the device to play back: one kept there on purpose
+   * (#5289), or one the server refused (#8890). Null where none can play.
+   */
   keptFile: { uri: string; seconds: number } | null;
 }
 
@@ -269,8 +278,12 @@ export function useRecorderRow({
     record,
     finish,
     busy: remove.isPending,
+    limit: mayRecord ? recordingLimitLine(server, keeps, copy) : null,
     keptFile:
-      kept && state.phase === "kept" && state.subject.keepOnPhone
+      kept &&
+      state.phase === "kept" &&
+      (state.subject.keepOnPhone ||
+        (keeps && state.reason === "upload_refused"))
         ? { uri: kept.uri, seconds: state.seconds }
         : null,
     start:

@@ -29,11 +29,14 @@ export function RecordAsk({
   open,
   onClose,
   start,
+  limit,
 }: {
   open: boolean;
   onClose: () => void;
   /** Starts the recording, once the meeting's reads have settled it. */
   start: (() => void) | null;
+  /** The AI limit is reached: what happens to this recording (#8890). */
+  limit: string | null;
 }) {
   return (
     <Sheet
@@ -54,6 +57,11 @@ export function RecordAsk({
     >
       <View style={styles.notice}>
         <Text style={styles.noticeText}>{RECORDING_SCREEN_WORDS.askLine}</Text>
+        {limit ? (
+          <Text accessibilityLiveRegion="polite" style={styles.noticeLimit}>
+            {limit}
+          </Text>
+        ) : null}
       </View>
     </Sheet>
   );
@@ -194,6 +202,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.chip,
     backgroundColor: color.text,
   },
-  notice: { paddingBottom: space[2] },
+  notice: { paddingBottom: space[2], gap: space[2] },
   noticeText: { ...text("body"), color: color.textMuted },
+  noticeLimit: { ...text("body"), color: color.text },
 });

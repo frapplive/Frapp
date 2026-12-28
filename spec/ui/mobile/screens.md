@@ -21,7 +21,7 @@ This page replaced a 35,040-word spec of the old look in December 2026 (#8487). 
 ### Find your chapter and an invite (`/join`)
 
 - Delete account is in the corner menu there, because an account with no chapter is pinned to it and it is the only surface reachable in that state that deletes an account (Apple 5.1.1(v)).
-- There is no field to type an invite: nobody types one, and a shared code was never the data model.
+- The invite field is for a link that is pasted: nobody types one, and a shared code was never the data model.
 - The clipboard is read only on a tap.
 - An opened or pasted invite is remembered on the device and survives the sign-in leaving the app and a relaunch, so signing in comes back to the same invite.
 

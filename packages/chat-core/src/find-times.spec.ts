@@ -228,6 +228,12 @@ describe("answering", () => {
     expect(castAvailability(given, pending, "a", "yes", NOW + 800)).toEqual({
       answers: {},
     });
+    // Switching and quickly switching back keeps the first answer.
+    pending.current = null;
+    castAvailability(given, pending, "a", "maybe", NOW);
+    expect(castAvailability(given, pending, "a", "yes", NOW + 800)).toEqual({
+      answers: { a: "yes" },
+    });
   });
 });
 

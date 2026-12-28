@@ -142,6 +142,12 @@ export const UI_EVENTS = {
    * or `app` (its own button, or the screen closed it).
    */
   "sheet-closed": ["sheet", "how"],
+  /**
+   * The menu of a message held down on the phone came up. `ms` runs from the
+   * tap felt under the finger to the menu starting to show; `keyboard` is
+   * whether the keyboard was up, which the menu waits for.
+   */
+  "message-menu-shown": ["ms", "keyboard"],
   /** A toast showed. `toast` is its fixed line or name; `tone` plain or action. */
   "toast-shown": ["toast", "tone"],
   /**

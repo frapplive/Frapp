@@ -1,4 +1,3 @@
-import { type ReactNode, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import * as WebBrowser from "expo-web-browser";
 import { START_WORDS } from "@repo/validation";
@@ -83,29 +82,6 @@ export function Says({
 }
 
 /**
- * Two quiet ways on, side by side with a hairline between them, or one under
- * the other where the phone's text is too large for both.
- */
-export function LaterPair({ children }: { children: [ReactNode, ReactNode] }) {
-  const [stacked, setStacked] = useState(false);
-  return (
-    <Aside>
-      <View style={styles.pair}>
-        <View style={styles.way}>{children[0]}</View>
-        {/* Out of sight, not gone: its room is what the line is measured with. */}
-        <View style={[styles.hairline, stacked && styles.hairlineAway]} />
-        <View
-          style={styles.way}
-          onLayout={({ nativeEvent }) => setStacked(nativeEvent.layout.y > 0)}
-        >
-          {children[1]}
-        </View>
-      </View>
-    </Aside>
-  );
-}
-
-/**
  * The Terms line, with the two documents a press away: a press on the button
  * beside it agrees to them, so it is there whenever that can be pressed, over
  * the keyboard too.
@@ -157,19 +133,6 @@ const styles = StyleSheet.create({
   // Closer to the title it is about than one thing is to the next.
   under: { marginTop: -space[2.5] },
   line: { ...text("body"), color: color.textMuted, textAlign: "center" },
-  pair: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    justifyContent: "center",
-    gap: space[1],
-  },
-  hairline: {
-    width: StyleSheet.hairlineWidth,
-    marginVertical: space[2.5],
-    backgroundColor: color.lineStrong,
-  },
-  hairlineAway: { backgroundColor: color.clear },
-  way: { maxWidth: "100%" },
   terms: {
     ...text("small"),
     maxWidth: size.pickerList,

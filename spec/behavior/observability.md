@@ -226,6 +226,7 @@ Opt-out and account deletion are in [`data-retention.md`](data-retention.md#anal
 ## Invite Card Funnel
 - Its route takes no account, so it asks for a real invite token, applies that chapter's opt-out, and accepts only a closed set of steps. Keep all three, because without them it is the public telemetry route that was rejected.
 - Steps are keyed by a random visit, not a person, and carry no chapter group, because either would make people out of visitors.
+- `invite-link-copied` says the invite went on the clipboard as someone left for the store, or opened the app on Android. It can't be joined to the paste that follows, which is a person's (`start-choose-way-in` with `way` `paste-button`), and the visit that opens in the app is a new one.
 - Joining sends nothing for analytics with it, because an API rolled back to an older version would refuse the unknown field and the join with it.
 
 ## Start Funnel

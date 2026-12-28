@@ -87,9 +87,9 @@ type MessageRowProps = {
  * element to a screen reader, so the reactions are read in its label and
  * each chip is also an action on it.
  *
- * Press and hold opens the message's menu (#6978): a tap you can feel, and
- * the row stays lit while it is open. A screen reader finds the same menu as
- * the row's "Message actions".
+ * Press and hold opens the message's menu (#6978), with a tap you can feel
+ * and the rest of the screen dark. A screen reader finds the same menu as the
+ * row's "Message actions".
  *
  * A message others replied to carries its thread's summary under it (web's
  * `ThreadSummary`, R6Chat): who answered, how many, and when last. A tap

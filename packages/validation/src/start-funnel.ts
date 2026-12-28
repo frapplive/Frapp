@@ -54,7 +54,10 @@ export const START_WAYS = [
   "invite",
   /** Setting up the chapter a council invited (#9071). */
   "council-invite",
+  /** A link put in the field. */
   "paste-link",
+  /** The phone's Paste button, which is how an invite gets through an install. */
+  "paste-button",
   "start-chapter",
   "start-council",
 ] as const;

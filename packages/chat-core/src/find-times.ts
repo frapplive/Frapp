@@ -394,7 +394,8 @@ export interface PendingFindTimeAnswers {
  * vote is (`castPollVote`): an answer isn't optimistic, so a second tap
  * before the first comes back would otherwise drop the first. Whether a tap
  * gives or takes back is read from what the card draws, so tapping again on
- * an answer that hasn't shown yet, or that failed, gives it once more.
+ * an answer that hasn't shown yet, or that failed, gives it once more. One
+ * drawn while the last tap asked for another is gone back to, not cleared.
  */
 export function castAvailability(
   tally: FindTimeTally,
@@ -408,8 +409,11 @@ export function castAvailability(
       ? pending.current.answers
       : tally.mine),
   };
-  if (tally.mine[optionId] === answer) delete answers[optionId];
-  else answers[optionId] = answer;
+  const last = answers[optionId];
+  const drawn = tally.mine[optionId] === answer;
+  if (drawn && (last === undefined || last === answer)) {
+    delete answers[optionId];
+  } else answers[optionId] = answer;
   pending.current = { answers, at: now };
   return { answers };
 }

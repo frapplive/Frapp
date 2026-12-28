@@ -450,6 +450,23 @@ describe("the poll card", () => {
     );
   });
 
+  it("sends a multi-choice pick again when the first press never showed", async () => {
+    const { act } = draw(
+      message({
+        kind: "poll",
+        payload: { ...POLL_PAYLOAD, choice_mode: "multi" },
+      } as Partial<ChatMessage>),
+    );
+    await userEvent.click(option("april 11", "checkbox"));
+    await userEvent.click(option("april 11", "checkbox"));
+    expect(act).toHaveBeenCalledTimes(2);
+    expect(act).toHaveBeenLastCalledWith(
+      expect.objectContaining({ id: "m1" }),
+      "vote",
+      { option_id: ["a"] },
+    );
+  });
+
   it("builds two quick presses on a multi-choice poll on each other", async () => {
     const { act } = draw(
       message({

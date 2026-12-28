@@ -156,6 +156,18 @@ const lastChannel = vi.hoisted(() => ({ keep: vi.fn() }));
 vi.mock("@/lib/chat/last-channel", () => ({
   useKeepLastChannel: lastChannel.keep,
 }));
+// Each message drawn asks for its hold once, so this counts the rows drawn.
+const rowsDrawn = vi.hoisted(() => ({ count: 0 }));
+vi.mock("./row-press", async (importOriginal) => {
+  const real = await importOriginal<typeof import("./row-press")>();
+  return {
+    ...real,
+    useRowHold: (...args: Parameters<typeof real.useRowHold>) => {
+      rowsDrawn.count += 1;
+      return real.useRowHold(...args);
+    },
+  };
+});
 vi.mock("@/frapp/face-paint", () => ({
   FacePaint: ({ children }: { children: React.ReactNode }) => children,
 }));
@@ -215,10 +227,13 @@ vi.mock("@repo/hooks/use-house", async (importOriginal) => ({
     data: enabled ? state.house : undefined,
   }),
 }));
-vi.mock("@repo/hooks/use-roles", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@repo/hooks/use-roles")>()),
-  useMentionRoles: () => ({ data: [{ name: "Treasurer" }] }),
-}));
+vi.mock("@repo/hooks/use-roles", async (importOriginal) => {
+  const roles = { data: [{ name: "Treasurer" }] };
+  return {
+    ...(await importOriginal<typeof import("@repo/hooks/use-roles")>()),
+    useMentionRoles: () => roles,
+  };
+});
 // What the header's menu opens beside it has its own specs; here, the rows.
 // Delete channel's typed-name dialog is drawn for real: where it lands after
 // is this screen's (`useConversationMenu`'s `onDeleted`).
@@ -252,29 +267,36 @@ const heldNames = vi.hoisted(() => ({
 }));
 vi.mock("@repo/hooks/use-members", async (importOriginal) => {
   const real = await importOriginal<typeof import("@repo/hooks/use-members")>();
+  // The same each time until one is learned, as the hooks' are: new ones draw
+  // every row again.
+  const namesNow = () => ({
+    byId: { u1: "Jordan Ellis", u2: "Sam Rivera", u3: "Ava Stone" },
+    typistLabelFor: (id: string) =>
+      ({ u1: "Jordan Ellis", u2: "Sam Rivera", u4: "Member u4" })[id] ?? null,
+    nicknameFor: () => null,
+    nameFor: (id: string) =>
+      ({ u1: "Jordan Ellis", u2: "Sam Rivera" })[id] ?? null,
+    chatNameFor: (id: string) =>
+      ({ u1: "Jordan Ellis", u2: "Sam Rivera" })[id] ?? null,
+    avatarFor: () => null,
+    avatarTintFor: () => null,
+    roleColorFor: (id: string) => state.roleColors[id] ?? null,
+  });
+  let names = { of: heldNames.current, all: namesNow() };
+  const roster = { data: [] };
   return {
     ...real,
     // The Forward picker's names, read in the shared hook (#7062), and who
     // is typing's (`useTypingRow`).
-    useMemberDisplayNames: () =>
-      liveRoster.on
-        ? real.useMemberDisplayNames()
-        : {
-            byId: { u1: "Jordan Ellis", u2: "Sam Rivera", u3: "Ava Stone" },
-            typistLabelFor: (id: string) =>
-              ({ u1: "Jordan Ellis", u2: "Sam Rivera", u4: "Member u4" })[id] ??
-              null,
-            nicknameFor: () => null,
-            nameFor: (id: string) =>
-              ({ u1: "Jordan Ellis", u2: "Sam Rivera" })[id] ?? null,
-            chatNameFor: (id: string) =>
-              ({ u1: "Jordan Ellis", u2: "Sam Rivera" })[id] ?? null,
-            avatarFor: () => null,
-            avatarTintFor: () => null,
-            roleColorFor: (id: string) => state.roleColors[id] ?? null,
-          },
+    useMemberDisplayNames: () => {
+      if (liveRoster.on) return real.useMemberDisplayNames();
+      if (names.of !== heldNames.current) {
+        names = { of: heldNames.current, all: namesNow() };
+      }
+      return names.all;
+    },
     useChapterRoster: (...args: Parameters<typeof real.useChapterRoster>) =>
-      liveRoster.on ? real.useChapterRoster(...args) : { data: [] },
+      liveRoster.on ? real.useChapterRoster(...args) : roster,
     useHeldRoster: () =>
       liveRoster.on
         ? real.useHeldRoster()
@@ -790,18 +812,28 @@ vi.mock("@/lib/chat/use-chat-channel", async () => {
     },
   };
 });
-vi.mock("@/lib/chat/use-thread-block-list", () => ({
-  useThreadBlockList: (messages: ChatMessage[]) => ({
-    thread: {
-      rows: messages
-        .filter((message) => !(state.hideDeleted && message.is_deleted))
-        .map((message) => ({ message, visibility: "visible" })),
-      heldCount: state.held,
+vi.mock("@/lib/chat/use-thread-block-list", async () => {
+  const { useMemo } = await import("react");
+  return {
+    useThreadBlockList: (messages: ChatMessage[]) => {
+      const { hideDeleted, held: heldCount } = state;
+      return {
+        // The same rows until the messages change, as the hook's own are.
+        thread: useMemo(
+          () => ({
+            rows: messages
+              .filter((message) => !(hideDeleted && message.is_deleted))
+              .map((message) => ({ message, visibility: "visible" })),
+            heldCount,
+          }),
+          [messages, hideDeleted, heldCount],
+        ),
+        blockState: state.blockState,
+        blockList: state.blockList,
+      };
     },
-    blockState: state.blockState,
-    blockList: state.blockList,
-  }),
-}));
+  };
+});
 
 import { BLOCK_LIST_WAITING_FOR_NETWORK } from "@repo/chat-core/block-copy";
 import { CONVERSATION_READ_STATUS_LABEL } from "@repo/chat-core/channel-preview";
@@ -872,7 +904,14 @@ import {
   NavigationRouteContext,
 } from "expo-router/react-navigation";
 import * as Sentry from "@sentry/react-native";
-import { FlatList, Platform } from "react-native";
+import {
+  FlatList,
+  Keyboard,
+  type KeyboardEvent,
+  Platform,
+  ScrollView,
+  StyleSheet,
+} from "react-native";
 import * as expoRouter from "expo-router";
 import {
   CHANNEL_UNAVAILABLE_BODY,
@@ -913,6 +952,7 @@ import { albumPath, askThreadPath } from "@/frapp/shell/places";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { FrappClientProvider, newMessagesPillLabel } from "@repo/hooks";
+import * as posthog from "@repo/observability/identified-posthog";
 import { setRecorder } from "@repo/observability/identified-posthog";
 import { recordRows } from "@repo/observability/testing/recorded-rows";
 import { ChannelScreen } from "@/frapp/chat/channel-screen";
@@ -1473,9 +1513,8 @@ describe("a channel on the phone", () => {
     const holds = () => {
       const { renderScrollComponent, maintainVisibleContentPosition } =
         timeline().props;
-      return renderScrollComponent
-        ? renderScrollComponent({}).props.maintainVisibleContentPosition
-        : maintainVisibleContentPosition;
+      return renderScrollComponent({ maintainVisibleContentPosition }).props
+        .maintainVisibleContentPosition;
     };
     const FOOT = { minIndexForVisible: 0 };
     const NEWEST = {
@@ -1514,7 +1553,6 @@ describe("a channel on the phone", () => {
       await draw();
       await measures(SCREEN + 2);
       expect(holds()).toEqual(NEWEST);
-      expect(timeline().props.renderScrollComponent).toBeUndefined();
       await measures(SCREEN);
       expect(holds()).toEqual(FOOT);
     });
@@ -2237,7 +2275,7 @@ describe("a channel on the phone", () => {
     expect(
       tree!.root.findAll((node) => (node.type as unknown) === "TextInput"),
     ).toEqual([]);
-    expect(screenText(tree!)).toContain("read-only");
+    expect(screenText(tree!)).toContain("Only some roles post here.");
     // What they scheduled before is still theirs to open and delete.
     expect(screenText(tree!)).toContain("Roses at 5, on Friday");
   });
@@ -2440,6 +2478,194 @@ describe("a channel on the phone", () => {
         // Today's Block (#7590).
         "Block Jordan Ellis",
       ]);
+    });
+
+    // Drawing the conversation again first kept the menu a second or two
+    // behind the tap a member feels.
+    it("opens and closes without drawing any message again", async () => {
+      await draw();
+      expect(rowsDrawn.count).toBeGreaterThan(0);
+      const list = () => tree!.root.findByType(FlatList).props;
+      const before = list();
+      rowsDrawn.count = 0;
+      await holdOn("Who's driving Friday?");
+      expect(rows()).toContain(MESSAGE_MENU_WORDS.reply);
+      expect(rowsDrawn.count).toBe(0);
+      // Nor is the list gone through row by row.
+      expect(list()).toBe(before);
+      await press(CONTROL_WORDS.close);
+      expect(rows()).toEqual([]);
+      expect(rowsDrawn.count).toBe(0);
+    });
+
+    /** Draws with a place for every row, which `measured` counts the asks for. */
+    const measured = vi.fn();
+    const drawPlaced = async () => {
+      measured.mockClear();
+      await act(async () => {
+        tree = create(
+          <FrappUi>
+            <ChannelScreen channelId="ch1" />
+          </FrappUi>,
+          {
+            createNodeMock: () => ({
+              scrollToOffset: vi.fn(),
+              focus: vi.fn(),
+              measureInWindow: (
+                done: (x: number, y: number, w: number, h: number) => void,
+              ) => {
+                measured();
+                done(0, 300, 402, 50);
+              },
+            }),
+          },
+        );
+      });
+      measured.mockClear();
+    };
+    const held = (words: string) =>
+      pressables().find(
+        (node) =>
+          typeof node.props.onLongPress === "function" &&
+          String(node.props.accessibilityLabel).includes(words),
+      )!;
+    const scrolls = () =>
+      tree!.root.findByType(FlatList).findByType(ScrollView).props
+        .scrollEnabled;
+    const arrives = (first: Partial<ChatMessage> = {}) =>
+      act(async () => {
+        const [held, ...rest] = state.chat.messages as ChatMessage[];
+        state.chat = {
+          ...state.chat,
+          messages: [
+            { ...held!, ...first },
+            ...rest,
+            message("u1", "Leaving at six", "2026-12-04T18:06:00Z"),
+          ],
+        };
+        state.rerender();
+      });
+
+    it("measures the message on the press itself, and opens beside it", async () => {
+      await drawPlaced();
+      await act(async () => {
+        held("Who's driving Friday?").props.onLongPress();
+        // Before anything is drawn again.
+        expect(measured).toHaveBeenCalledTimes(1);
+      });
+      const menu = tree!.root.find(
+        (node) =>
+          typeof node.type === "string" &&
+          node.props.accessibilityRole === "menu",
+      );
+      expect(StyleSheet.flatten(menu.props.style).top).toBeGreaterThan(350);
+    });
+
+    it("keeps the messages where they are under a finger still down", async () => {
+      await draw();
+      expect(scrolls()).toBe(true);
+      await holdOn("Who's driving Friday?");
+      expect(scrolls()).toBe(false);
+      await press(CONTROL_WORDS.close);
+      expect(scrolls()).toBe(true);
+    });
+
+    it("lets the conversation go when someone deletes the held message", async () => {
+      state.hideDeleted = true;
+      await draw();
+      await holdOn("Who's driving Friday?");
+      await arrives({ is_deleted: true });
+      expect(rows()).toEqual([]);
+      expect(screenText(tree!)).toContain("Leaving at six");
+      expect(screenText(tree!)).not.toContain("Who's driving Friday?");
+      expect(scrolls()).toBe(true);
+    });
+
+    describe("held with the keyboard up", () => {
+      const frames = () =>
+        act(async () => {
+          await new Promise((done) => setTimeout(done, 60));
+        });
+      /** The keyboard goes, as the hold asked it to. */
+      const keyboardGoes = async () => {
+        vi.mocked(Keyboard.isVisible).mockReturnValue(false);
+        const hidden = vi
+          .mocked(Keyboard.addListener)
+          .mock.calls.filter(([name]) => name === "keyboardDidHide");
+        await act(async () =>
+          hidden.forEach(([, told]) => told({} as KeyboardEvent)),
+        );
+        await frames();
+      };
+      beforeEach(() => {
+        vi.mocked(Keyboard.addListener).mockClear();
+        vi.mocked(Keyboard.isVisible).mockReturnValue(true);
+      });
+      afterEach(() => {
+        vi.mocked(Keyboard.isVisible).mockReturnValue(false);
+      });
+
+      it("follows the keyboard and draws what arrives until it is measured", async () => {
+        const captured = vi.spyOn(posthog, "captureUiEvent");
+        await drawPlaced();
+        await holdOn("Who's driving Friday?");
+        expect(measured).not.toHaveBeenCalled();
+        // The composer comes down with the keyboard, and the messages with it.
+        const foot = tree!.root.find(
+          (node) =>
+            typeof node.type === "string" &&
+            node.props.testID === "conversation-foot",
+        );
+        await act(async () =>
+          foot.props.onLayout({ nativeEvent: { layout: { height: 90 } } }),
+        );
+        const list = tree!.root.findByType(FlatList);
+        expect(
+          StyleSheet.flatten(list.props.ListHeaderComponentStyle),
+        ).toMatchObject({ paddingBottom: 90 });
+        // A jump the member asked for lands on rows the list must have.
+        await arrives();
+        expect(screenText(tree!)).toContain("Leaving at six");
+        await keyboardGoes();
+        expect(rows()).toContain(MESSAGE_MENU_WORDS.reply);
+        const menu = tree!.root.find(
+          (node) =>
+            typeof node.type === "string" &&
+            node.props.accessibilityRole === "menu",
+        );
+        act(() =>
+          menu.props.onLayout({ nativeEvent: { layout: { height: 300 } } }),
+        );
+        expect(captured).toHaveBeenCalledWith("message-menu-shown", {
+          ms: expect.any(Number),
+          keyboard: true,
+        });
+        captured.mockRestore();
+      });
+    });
+
+    it("records how long after the hold its menu showed, once", async () => {
+      const captured = vi.spyOn(posthog, "captureUiEvent");
+      const now = vi.spyOn(performance, "now").mockReturnValue(1000);
+      await draw();
+      await holdOn("Who's driving Friday?");
+      const shown = () =>
+        captured.mock.calls.filter(([event]) => event === "message-menu-shown");
+      expect(shown()).toEqual([]);
+      now.mockReturnValue(1240);
+      const menu = tree!.root.find(
+        (node) =>
+          typeof node.type === "string" &&
+          node.props.accessibilityRole === "menu",
+      );
+      const laidOut = { nativeEvent: { layout: { height: 300 } } };
+      act(() => menu.props.onLayout(laidOut));
+      act(() => menu.props.onLayout(laidOut));
+      expect(shown()).toEqual([
+        ["message-menu-shown", { ms: 240, keyboard: false }],
+      ]);
+      now.mockRestore();
+      captured.mockRestore();
     });
 
     it("flags from its own sheet, and takes the flag off when picked again (#7590)", async () => {

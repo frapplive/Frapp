@@ -438,6 +438,8 @@ describe("a message's photos and files on the phone (#7570)", () => {
     expect(openActions).toHaveBeenCalledTimes(1);
     expect(openActions).toHaveBeenCalledWith(
       expect.objectContaining({ id: "m1" }),
+      // The row's own view, which these tests draw none of.
+      null,
       "b",
     );
   });

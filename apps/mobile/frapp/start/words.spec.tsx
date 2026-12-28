@@ -1,15 +1,13 @@
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AccessibilityInfo } from "react-native";
-import { REAL_NAME_COPY, START_WORDS } from "@repo/validation";
+import { REAL_NAME_COPY } from "@repo/validation";
 import { flatStyle } from "@/test/flat-style";
 import { screenText } from "@/test/screen-text";
 import { color } from "@repo/theme/phone";
 import { Field, TextField } from "@repo/ui/phone/field";
 import { OnHouseProvider } from "@repo/ui/phone/stands-on";
 import { FrappUi } from "../ui/provider";
-import { Later } from "@repo/ui/phone/start-later";
-import { LaterPair } from "./words";
 
 vi.mock("@repo/hooks", () => ({ useChapterAccent: () => null }));
 
@@ -52,30 +50,5 @@ describe("the words of a step", () => {
       `${REAL_NAME_COPY.firstLabel}, ${REAL_NAME_COPY.notAName}`,
     );
     expect(flatStyle(field.props.style).borderColor).toBe(color.bad);
-  });
-
-  it("puts two ways on under each other where the text is too large for both", () => {
-    draw(
-      <LaterPair>
-        <Later label={START_WORDS.haveLink} onPress={() => undefined} />
-        <Later label={START_WORDS.startCouncil} onPress={() => undefined} />
-      </LaterPair>,
-    );
-    const parts = () =>
-      tree!.root
-        .findByType(LaterPair)
-        .findAll((node) => (node.type as unknown) === "View")
-        .map(({ props }) => ({
-          onLayout: props.onLayout,
-          style: flatStyle(props.style),
-        }));
-    expect(parts().some(({ style }) => style.flexWrap === "wrap")).toBe(true);
-    const lines = () =>
-      parts().filter(({ style }) => style.backgroundColor === color.lineStrong)
-        .length;
-    expect(lines()).toBe(1);
-    const second = parts().find(({ onLayout }) => onLayout)!;
-    act(() => second.onLayout({ nativeEvent: { layout: { y: 38 } } }));
-    expect(lines()).toBe(0);
   });
 });

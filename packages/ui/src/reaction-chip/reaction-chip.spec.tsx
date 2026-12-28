@@ -9,13 +9,14 @@ import {
   ReactionAdd as PhoneAdd,
   ReactionChip as PhoneChip,
   ReactionRow as PhoneRow,
+  ReactionTotal as PhoneTotal,
 } from "./reaction-chip.phone";
 import { reactionChipStates } from "./reaction-chip.states";
 import {
   ReactionAdd as WebAdd,
   ReactionChip as WebChip,
   ReactionRow as WebRow,
-  ReactionTotal,
+  ReactionTotal as WebTotal,
 } from "./reaction-chip.web";
 
 // A press closes the hover word, which reads the window.
@@ -153,11 +154,16 @@ describe("the row", () => {
 });
 
 it("draws another app's total with nothing to press", () => {
-  const web = draw(ReactionTotal, {
+  const total = {
     emoji: ":pepe_laugh:",
     count: 2,
     label: "2 reacted with :pepe_laugh:",
-  });
+  };
+  const web = draw(WebTotal, total);
+  const phone = draw(PhoneTotal, total);
+  expect(alike(web, phone)).toEqual(["chip", "says", "says"]);
+  expect(words(phone)).toEqual(words(web));
+  expect(phone.findAllByType(Pressable)).toHaveLength(0);
   expect(web.findAllByType("button")).toHaveLength(0);
   expect(words(web)).toEqual([":pepe_laugh:", "2"]);
   expect(web.findByProps({ role: "img" }).props["aria-label"]).toContain("2");

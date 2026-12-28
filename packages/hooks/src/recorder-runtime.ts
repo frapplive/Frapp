@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { codeOf } from "@repo/api-sdk";
 import {
   MEETING_RECORDING_FAILURE_COPY,
+  MEETING_RECORDING_REFUSAL_COPY,
   STANDARDS_MEETING_NOTE,
   isBetaOffModule,
   type AnalyticsProperties,
@@ -42,10 +43,18 @@ export function describeRecordingRefusal(error: unknown): string | null {
   if (code === "ai.consent.required") {
     return MEETING_RECORDING_FAILURE_COPY.consent_required;
   }
+  // Said over a recording still on this device, so never the failure lines
+  // that say it was deleted (#8890).
   if (code === "ai.chapter_off")
-    return MEETING_RECORDING_FAILURE_COPY.chapter_off;
+    return MEETING_RECORDING_REFUSAL_COPY.chapterOff;
   if (code === "ai.not_available" || code === "meeting.recording_unavailable") {
-    return MEETING_RECORDING_FAILURE_COPY.unavailable;
+    return MEETING_RECORDING_REFUSAL_COPY.unavailable;
+  }
+  if (code === "meeting.recording_limit") {
+    return MEETING_RECORDING_REFUSAL_COPY.limit;
+  }
+  if (code === "meeting.recording_ended") {
+    return MEETING_RECORDING_REFUSAL_COPY.ended;
   }
   return errorCopy(error, "") || null;
 }

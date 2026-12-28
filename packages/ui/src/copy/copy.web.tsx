@@ -38,6 +38,10 @@ export async function writeClipboard(
       // A clipboard that refuses at once never reads it.
       later.catch(() => undefined);
       await navigator.clipboard.write([new ClipboardItem({ [TEXT]: later })]);
+      // Words in hand go in at once: after even one `await`, a press that also
+      // leaves the page may be over (#8844).
+    } else if (typeof words === "string") {
+      await navigator.clipboard.writeText(words);
     } else await navigator.clipboard.writeText(await words);
   } catch (refused) {
     // The browser reports its own error for words that never came.
@@ -57,16 +61,23 @@ export async function writeClipboard(
  * a message's words or link in chat, an answer's words in Frapp
  * Intelligence, a document's or folder's link in Resources. `target` names
  * the copy in the record; `failed` is the line when the clipboard refuses.
+ * It answers whether the copy went through, for a caller that records it.
  */
 export function copyText(
   text: string,
   done: string,
   target: string,
   failed: string = MESSAGE_MENU_WORDS.copyFailed,
-): void {
-  writeClipboard(text, target).then(
-    () => toast({ line: done, track: "copy: done" }),
-    () => errorToast({ line: failed, track: "copy: failed" }),
+): Promise<boolean> {
+  return writeClipboard(text, target).then(
+    () => {
+      toast({ line: done, track: "copy: done" });
+      return true;
+    },
+    () => {
+      errorToast({ line: failed, track: "copy: failed" });
+      return false;
+    },
   );
 }
 
