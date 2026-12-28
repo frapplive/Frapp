@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { StyleSheet, View } from "react-native";
 import { isCardClosed } from "@repo/chat-core/card-closing";
 import { cardExportFilenamePrefix } from "@repo/chat-core/form-responses";
 import type { PendingPollPicks } from "@repo/chat-core/polls";
@@ -30,18 +30,19 @@ import {
   SIGNUP_ANSWER_NOTE_MAX_LENGTH,
   MORE_CARD_WORDS,
 } from "@repo/validation";
+import { cardFacts } from "@repo/chat-core/card-lines";
+import { ChatChoice, ChatChoices } from "@repo/ui/phone/chat-choice";
 import {
+  CardFoot,
   CardLine,
   CardTitle,
   CardType,
   ChatCard,
 } from "@repo/ui/phone/chat-card";
 import { shareCsv } from "@/lib/chat/share-csv";
-import { color, radius, space, text } from "@repo/theme/phone";
+import { space } from "@repo/theme/phone";
 import { emojiText } from "@repo/ui/phone/emoji";
 import { TextField } from "@repo/ui/phone/field";
-import { ProgressBar } from "@repo/ui/phone/progress";
-import { Symbol } from "@repo/ui/phone/symbol";
 import { errorToast } from "@repo/ui/phone/toast";
 import type { RowKit } from "./row-kit";
 import { LinkButton } from "@repo/ui/phone/link-button";
@@ -95,7 +96,6 @@ export function SignupCard({
     message._status === "confirmed" && !!viewerId && !closed && act !== null;
   const nameOf = (userId: string) =>
     kit.nameOf(userId) || MORE_CARD_WORDS.aMember;
-  const deadline = signupDeadlineLine(payload, now);
   const showExport =
     tally.people > 0 && canExportSignup(message, viewerId, canManage);
   const myNote = viewerId ? (tally.notes[viewerId] ?? "") : "";
@@ -141,67 +141,34 @@ export function SignupCard({
       {payload.note ? (
         <CardLine over="near">{emojiText(payload.note, "meta")}</CardLine>
       ) : null}
-      <View style={styles.slots}>
+      <ChatChoices pick="take">
         {payload.slots.map((slot) => {
           const action = signupSlotAction(slot, tally);
-          const disabled = !canClaim || action.full;
           const percent = signupSlotPercent(slot, tally);
-          const holders = signupHoldersLine(
-            tally.bySlot[slot.id] ?? [],
-            viewerId,
-            nameOf,
-            3,
-            tally.notes,
-          );
           return (
-            <Pressable
+            <ChatChoice
               key={slot.id}
-              testID="signup-slot"
-              accessibilityRole="button"
-              accessibilityLabel={`${action.label}: ${slot.label}`}
-              accessibilityValue={{ text: signupSlotSpoken(slot, tally) }}
-              accessibilityState={{ selected: action.held, disabled }}
-              disabled={disabled}
+              pick="take"
+              label={slot.label}
+              count={signupSlotStatus(slot, tally)}
+              share={percent === null ? null : percent / 100}
+              held={action.held}
+              gone={action.full || closed}
+              off={!canClaim || action.full}
+              says={MORE_CARD_WORDS.slotSpoken(action.label, slot.label)}
+              spoken={signupSlotSpoken(slot, tally)}
+              names={signupHoldersLine(
+                tally.bySlot[slot.id] ?? [],
+                viewerId,
+                nameOf,
+                3,
+                tally.notes,
+              )}
               onPress={() => claim(slot.id)}
-              style={({ pressed }) => [
-                styles.slot,
-                pressed && styles.slotPressed,
-              ]}
-            >
-              <View style={styles.slotLine}>
-                <View style={styles.slotLabel}>
-                  <Text
-                    style={[
-                      styles.label,
-                      action.held && styles.labelHeld,
-                      (action.full || closed) &&
-                        !action.held &&
-                        styles.labelOff,
-                    ]}
-                  >
-                    {emojiText(slot.label, "label")}
-                  </Text>
-                  {action.held ? <Symbol name="check" size="small" /> : null}
-                </View>
-                <Text style={styles.count}>
-                  {signupSlotStatus(slot, tally)}
-                </Text>
-              </View>
-              {percent !== null ? (
-                <ProgressBar
-                  share={percent / 100}
-                  tone={action.held ? undefined : "others"}
-                />
-              ) : null}
-              {holders ? (
-                <Text numberOfLines={2} style={styles.holders}>
-                  {holders}
-                </Text>
-              ) : null}
-            </Pressable>
+            />
           );
         })}
-      </View>
+      </ChatChoices>
       {headcount && canClaim && tally.mine.length > 0 ? (
         noteDraft === null ? (
           <View style={styles.link}>
@@ -235,55 +202,31 @@ export function SignupCard({
           </View>
         )
       ) : null}
-      <CardLine>
-        {signupCardFooter(payload, tally)}
-        {deadline ? ` · ${deadline}` : ""}
-      </CardLine>
-      {showExport ? (
-        <View style={styles.link}>
-          <LinkButton
-            label={
-              exporting ? MORE_CARD_WORDS.exporting : MORE_CARD_WORDS.exportList
-            }
-            onPress={() => void exportList()}
-            hint={MORE_CARD_WORDS.exportHint}
-          />
-        </View>
-      ) : null}
+      <CardFoot
+        end={
+          showExport ? (
+            <LinkButton
+              label={
+                exporting
+                  ? MORE_CARD_WORDS.exporting
+                  : MORE_CARD_WORDS.exportList
+              }
+              onPress={() => void exportList()}
+              hint={MORE_CARD_WORDS.exportHint}
+            />
+          ) : null
+        }
+      >
+        {cardFacts(
+          signupCardFooter(payload, tally),
+          signupDeadlineLine(payload, now),
+        )}
+      </CardFoot>
     </ChatCard>
   );
 }
 
 const styles = StyleSheet.create({
-  // The poll's options (`poll-card.tsx`): each row pulled out by its own
-  // padding, so its words line up with the title while a press has room.
-  slots: { marginVertical: space[1.5] },
-  slot: {
-    gap: space[1],
-    marginHorizontal: -space[2],
-    paddingHorizontal: space[2],
-    paddingVertical: space[1],
-    borderRadius: radius.chip,
-  },
-  slotPressed: { backgroundColor: color.fillActive },
-  slotLine: { flexDirection: "row", alignItems: "center", gap: space[2.5] },
-  slotLabel: {
-    flex: 1,
-    minWidth: 0,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: space[1.5],
-  },
-  label: { ...text("label"), color: color.text, flexShrink: 1 },
-  labelHeld: text("label", "semibold"),
-  // A full slot, or any on a closed card, the viewer doesn't hold.
-  labelOff: { color: color.textFaint },
-  count: {
-    ...text("label"),
-    color: color.textMuted,
-    fontVariant: ["tabular-nums"],
-  },
-  holders: { ...text("meta"), color: color.textMuted },
   link: { marginBottom: space[1], flexDirection: "row" },
   note: {
     marginBottom: space[1.5],

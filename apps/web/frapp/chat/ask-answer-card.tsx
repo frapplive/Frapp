@@ -4,6 +4,7 @@ import { ASK_POST_COPY, type AskPostedAnswer } from "@repo/validation";
 import type { ChatMessage } from "@repo/chat-core/types";
 import { AskPostedBody } from "../ask/ask-posted-body";
 import { EmojiText } from "@repo/ui/web/emoji";
+import { CardQuote } from "@repo/ui/web/chat-card";
 import type { RowKit } from "./row-kit";
 
 /**
@@ -31,9 +32,7 @@ export function AskAnswerCard({
       <p className="fr:m-0 fr:text-meta fr:text-text-muted">
         <EmojiText text={ASK_POST_COPY.asked(asker)} />
       </p>
-      <p className="fr:m-0 fr:border-l-2 fr:border-line-strong fr:pl-2.5 fr:text-label fr:break-words fr:whitespace-pre-wrap fr:text-text-muted">
-        <EmojiText text={posted.question} />
-      </p>
+      <CardQuote text={posted.question} />
       <AskPostedBody text={message.content} posted={posted} askerName={asker} />
     </div>
   );

@@ -1,0 +1,83 @@
+/* GENERATED from forwarded-card.look.ts. Don't edit: npm run looks:write -w packages/ui */
+@layer components {
+  .ui-forwarded-card-frame {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-forwarded-card-frame {
+    gap: var(--fr-spacing-0_5);
+    max-width: var(--fr-spacing-pane-narrow);
+    margin-top: var(--fr-spacing-1);
+    padding-block: var(--fr-spacing-1_5);
+    padding-left: var(--fr-spacing-3);
+    padding-right: var(--fr-spacing-3);
+    border-left-width: 2px;
+    border-color: var(--fr-color-line-strong);
+    border-radius: var(--fr-radius-control);
+    background-color: var(--fr-color-float);
+  }
+  .ui-forwarded-card-type {
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-forwarded-card-type {
+    font-size: var(--fr-text-small);
+    line-height: var(--fr-text-small--line-height);
+    letter-spacing: var(--fr-text-small--letter-spacing);
+    font-weight: var(--fr-text-small--font-weight);
+    font-weight: var(--fr-font-weight-semibold);
+    color: var(--fr-color-text-muted);
+  }
+  .ui-forwarded-card-instead {
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-forwarded-card-instead {
+    font-size: var(--fr-text-small);
+    line-height: var(--fr-text-small--line-height);
+    letter-spacing: var(--fr-text-small--letter-spacing);
+    font-weight: var(--fr-text-small--font-weight);
+    color: var(--fr-color-text-muted);
+  }
+  .ui-forwarded-card-byline {
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-forwarded-card-byline {
+    font-size: var(--fr-text-small);
+    line-height: var(--fr-text-small--line-height);
+    letter-spacing: var(--fr-text-small--letter-spacing);
+    font-weight: var(--fr-text-small--font-weight);
+    color: var(--fr-color-text-muted);
+  }
+  .ui-forwarded-card-author {
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-forwarded-card-author {
+    font-size: var(--fr-text-meta);
+    line-height: var(--fr-text-meta--line-height);
+    letter-spacing: var(--fr-text-meta--letter-spacing);
+    font-weight: var(--fr-text-meta--font-weight);
+    font-weight: var(--fr-font-weight-semibold);
+    color: var(--fr-color-text);
+  }
+  .ui-forwarded-card-files {
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-forwarded-card-files {
+    font-size: var(--fr-text-small);
+    line-height: var(--fr-text-small--line-height);
+    letter-spacing: var(--fr-text-small--letter-spacing);
+    font-weight: var(--fr-text-small--font-weight);
+    color: var(--fr-color-text-muted);
+  }
+}

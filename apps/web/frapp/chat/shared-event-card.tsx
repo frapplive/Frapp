@@ -2,10 +2,8 @@
 
 import type { SharedRecordPayload } from "@repo/chat-core/card-lines";
 import { useSharedEvent } from "@repo/hooks/shared-event";
-import { CardLine, ChatCard } from "@repo/ui/web/chat-card";
-import { cn } from "../ui/cn";
+import { CardThing } from "@repo/ui/web/chat-card";
 import { EventCard } from "./event-card";
-import { Symbol } from "@repo/ui/web/symbol";
 
 /**
  * An event that leaves people out, sent to a conversation (#8279; the
@@ -19,32 +17,12 @@ import { Symbol } from "@repo/ui/web/symbol";
 export function SharedEventCard({ payload }: { payload: SharedRecordPayload }) {
   const shown = useSharedEvent(payload.record_id);
   if (shown.event) return <EventCard payload={shown.event} />;
-  const symbol = shown.state === "hidden" ? "lock" : "event";
   return (
-    <ChatCard>
-      <div
-        data-shared-event={shown.state}
-        className="fr:flex fr:items-start fr:gap-2.5"
-      >
-        <Symbol
-          name={symbol}
-          size="regular"
-          className="fr:mt-0.5 fr:text-text-muted"
-        />
-        <div className="fr:min-w-0 fr:flex-1">
-          <p
-            className={cn(
-              "fr:m-0 fr:text-body fr:font-semibold",
-              shown.state === "loading"
-                ? "fr:text-text-faint"
-                : "fr:text-text-muted",
-            )}
-          >
-            {shown.title}
-          </p>
-          {shown.line ? <CardLine>{shown.line}</CardLine> : null}
-        </div>
-      </div>
-    </ChatCard>
+    <CardThing
+      symbol={shown.state === "hidden" ? "lock" : "event"}
+      read={shown.state}
+      title={shown.title}
+      line={shown.line}
+    />
   );
 }

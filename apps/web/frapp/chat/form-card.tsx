@@ -1,6 +1,6 @@
 "use client";
 
-import { MORE_CARD_WORDS } from "@repo/validation";
+import { CHAT_CARD_WORDS, MORE_CARD_WORDS } from "@repo/validation";
 
 import { isCardClosed } from "@repo/chat-core/card-closing";
 import { cardFacts } from "@repo/chat-core/card-lines";
@@ -16,6 +16,8 @@ import type { ChatMessage } from "@repo/chat-core/types";
 import { useNow } from "@repo/hooks";
 import { useOwnFormResponse } from "@repo/hooks/own-form-response";
 import {
+  CardButtons,
+  CardDone,
   CardLine,
   CardTitle,
   CardType,
@@ -23,7 +25,6 @@ import {
 } from "@repo/ui/web/chat-card";
 import { Button } from "@repo/ui/web/button";
 import { EmojiText } from "@repo/ui/web/emoji";
-import { Symbol } from "@repo/ui/web/symbol";
 import type { RowKit } from "./row-kit";
 
 /**
@@ -55,11 +56,12 @@ export function FormCard({
   const own = useOwnFormResponse(message.id, confirmed);
   const state = formAnsweredState(own.data);
   const answered = state === true;
+  const closed = isCardClosed(payload, now);
   const description = payload.description?.trim();
   const openForm = kit.openForm ?? null;
   const buttons = formCardButtons({
     answered: state,
-    closed: isCardClosed(payload, now),
+    closed,
     confirmed,
     // Nothing in the audit log or an archived conversation is answered.
     takesAnswers: kit.act !== null,
@@ -68,7 +70,11 @@ export function FormCard({
 
   return (
     <ChatCard>
-      <CardType>{MORE_CARD_WORDS.form}</CardType>
+      <CardType>
+        {closed
+          ? CHAT_CARD_WORDS.typed(MORE_CARD_WORDS.form, CHAT_CARD_WORDS.closed)
+          : MORE_CARD_WORDS.form}
+      </CardType>
       <CardTitle text={payload.title} />
       {description ? (
         <CardLine over="near" lines="three">
@@ -78,17 +84,13 @@ export function FormCard({
       <CardLine over="near">
         {cardFacts(
           formQuestionCountLine(payload),
-          formDeadlineLine(payload, now),
+          // "Closed" is the type line's already.
+          closed ? null : formDeadlineLine(payload, now),
         )}
       </CardLine>
-      {answered ? (
-        <div className="fr:mt-1.5 fr:flex fr:items-center fr:gap-1.5">
-          <Symbol name="check" size="small" />
-          <CardLine ink="done">{MORE_CARD_WORDS.formAnswered}</CardLine>
-        </div>
-      ) : null}
+      {answered ? <CardDone>{MORE_CARD_WORDS.formAnswered}</CardDone> : null}
       {openForm ? (
-        <div className="fr:mt-2.5 fr:flex fr:flex-wrap fr:gap-2">
+        <CardButtons>
           <Button
             label={buttons.fill.label}
             track="form-card: fill label"
@@ -105,7 +107,7 @@ export function FormCard({
               onClick={() => openForm(message, "responses")}
             />
           ) : null}
-        </div>
+        </CardButtons>
       ) : null}
     </ChatCard>
   );

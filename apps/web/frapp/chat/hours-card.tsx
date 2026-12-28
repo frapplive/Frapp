@@ -1,17 +1,22 @@
 "use client";
 
+import { hoursSentence } from "@repo/chat-core/cards";
 import type { HoursPayload } from "@repo/chat-core/integrations/payloads";
-import { formatBareDateMedium, formatMinutesExact } from "@repo/formatting";
-import { SERVICE_ENTRY_CARD_LABELS, usePermissionList } from "@repo/hooks";
+import { serviceEntryState, usePermissionList } from "@repo/hooks";
 import {
   cardOffersReview,
   SERVICE_REVIEW_WORDS,
 } from "@repo/hooks/points-tools";
 import { serviceReviewWebPath } from "@repo/hooks/settings-pages";
 import { useCardServiceEntry } from "@repo/hooks/card-service-entry";
-import { CHAT_CARD_WORDS, MORE_CARD_WORDS } from "@repo/validation";
-import { CardLine, CardType, ChatCard } from "@repo/ui/web/chat-card";
-import { EmojiText } from "@repo/ui/web/emoji";
+import { MORE_CARD_WORDS } from "@repo/validation";
+import {
+  CardButtons,
+  CardQuote,
+  CardSentence,
+  CardType,
+  ChatCard,
+} from "@repo/ui/web/chat-card";
 import type { RowKit } from "./row-kit";
 import { WordLink } from "@repo/ui/web/link-button";
 
@@ -38,38 +43,14 @@ export function HoursCard({
     payload.user_id,
     kit.viewerId,
   );
-  const description = payload.description.trim();
 
   return (
     <ChatCard>
-      <CardType>
-        {live
-          ? CHAT_CARD_WORDS.typed(
-              MORE_CARD_WORDS.hours,
-              SERVICE_ENTRY_CARD_LABELS[live.status],
-            )
-          : MORE_CARD_WORDS.hours}
+      <CardType state={live && serviceEntryState(live.status)}>
+        {MORE_CARD_WORDS.hours}
       </CardType>
-      <p className="fr:m-0 fr:text-body fr:break-words fr:text-text-muted">
-        <span className="fr:font-semibold fr:text-text">
-          <EmojiText text={payload.user_name} />
-        </span>{" "}
-        {MORE_CARD_WORDS.logged}{" "}
-        <span className="fr:font-semibold fr:text-text">
-          {formatMinutesExact(payload.duration_minutes)}
-        </span>{" "}
-        {MORE_CARD_WORDS.on}{" "}
-        <span className="fr:font-semibold fr:text-text">
-          {formatBareDateMedium(payload.date)}
-        </span>
-      </p>
-      {description ? (
-        <CardLine over="near">
-          &ldquo;
-          <EmojiText text={payload.description} />
-          &rdquo;
-        </CardLine>
-      ) : null}
+      <CardSentence says={hoursSentence(payload)} />
+      <CardQuote text={payload.description} />
       {live?.status === "PENDING" && payload.user_id !== kit.viewerId ? (
         <ReviewLink loggedBy={payload.user_id} viewerId={kit.viewerId} />
       ) : null}
@@ -90,11 +71,11 @@ function ReviewLink({
     return null;
   }
   return (
-    <div className="fr:mt-1.5">
+    <CardButtons>
       <WordLink
         label={SERVICE_REVIEW_WORDS.review}
         href={serviceReviewWebPath()}
       />
-    </div>
+    </CardButtons>
   );
 }

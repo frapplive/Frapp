@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 import {
   auditLineText,
   isAuditLine,
-  pointsChange,
+  hoursSentence,
+  pointsSentence,
   readAnnouncementBody,
   readEventPayload,
   readHoursPayload,
@@ -287,38 +288,55 @@ describe("readPointsPayload", () => {
   });
 });
 
-describe("pointsChange", () => {
-  const read = (overrides: Record<string, unknown>) =>
-    readPointsPayload(withPayload({ ...POINTS, ...overrides }))!;
+describe("pointsSentence", () => {
+  const said = (overrides: Record<string, unknown>) =>
+    pointsSentence(
+      readPointsPayload(withPayload({ ...POINTS, ...overrides }))!,
+    );
+  const names = [POINTS.actor_name, POINTS.recipient_name];
 
-  it("states a grant", () => {
-    expect(pointsChange(read({}))).toEqual({
-      fine: false,
-      verb: "granted",
-      preposition: "to",
-      amount: "+5 points",
-    });
+  it("states a grant, the points in green", () => {
+    expect(said({})).toEqual([
+      { words: names[0] },
+      { words: "granted", ink: "quiet" },
+      { words: "+5 points", ink: "good" },
+      { words: "to", ink: "quiet" },
+      { words: names[1] },
+    ]);
   });
 
-  it("states a deduction with the typographic minus, by sign or by category", () => {
-    const expected = {
-      fine: true,
-      verb: "deducted",
-      preposition: "from",
-      amount: "\u22125 points",
-    };
-    expect(pointsChange(read({ amount: -5, category: "FINE" }))).toEqual(
-      expected,
-    );
-    expect(pointsChange(read({ amount: -5 }))).toEqual(expected);
-    expect(pointsChange(read({ amount: 5, category: "FINE" }))).toEqual(
-      expected,
-    );
+  it.each([
+    ["by sign and category", { amount: -5, category: "FINE" }],
+    ["by sign", { amount: -5 }],
+    ["by category", { amount: 5, category: "FINE" }],
+  ])("states a fine %s, in red with the typographic minus", (_, row) => {
+    expect(said(row)).toEqual([
+      { words: names[0] },
+      { words: "deducted", ink: "quiet" },
+      { words: "\u22125 points", ink: "bad" },
+      { words: "from", ink: "quiet" },
+      { words: names[1] },
+    ]);
   });
 
   it("says point for one", () => {
-    expect(pointsChange(read({ amount: 1 })).amount).toBe("+1 point");
-    expect(pointsChange(read({ amount: -1 })).amount).toBe("\u22121 point");
+    expect(said({ amount: 1 })[2]?.words).toBe("+1 point");
+    expect(said({ amount: -1 })[2]?.words).toBe("\u22121 point");
+  });
+});
+
+describe("hoursSentence", () => {
+  it("says who logged how long and which day", () => {
+    const payload = readHoursPayload(withPayload(HOURS))!;
+    expect(
+      hoursSentence({ ...payload, duration_minutes: 150, date: "2026-11-14" }),
+    ).toEqual([
+      { words: HOURS.user_name },
+      { words: "logged", ink: "quiet" },
+      { words: "2h 30m" },
+      { words: "on", ink: "quiet" },
+      { words: "November 14, 2026" },
+    ]);
   });
 });
 

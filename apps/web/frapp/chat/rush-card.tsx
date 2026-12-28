@@ -16,7 +16,7 @@ import {
   WEB_ADDRESS_PARAMS,
 } from "@repo/validation";
 import {
-  CardLine,
+  CardFoot,
   CardTitle,
   CardType,
   ChatCard,
@@ -55,17 +55,18 @@ export function RushCard({ payload }: { payload: RushPayload }) {
         {live ? CHAT_CARD_WORDS.typed(label, rushCardBadgeLabel(live)) : label}
       </CardType>
       <CardTitle text={live?.display_name ?? payload.display_name} />
-      <div className="fr:flex fr:items-center fr:gap-3">
-        <CardLine place="fills">
-          <EmojiText text={MORE_CARD_WORDS.addedBy(payload.added_by_name)} />
-        </CardLine>
-        {live && !recruitmentOff ? (
-          <WordLink
-            label={MORE_CARD_WORDS.openProspect}
-            href={`${PLACE_PATHS.recruitment}?${WEB_ADDRESS_PARAMS.rush.prospect}=${encodeURIComponent(live.id)}`}
-          />
-        ) : null}
-      </div>
+      <CardFoot
+        end={
+          live && !recruitmentOff ? (
+            <WordLink
+              label={MORE_CARD_WORDS.openProspect}
+              href={`${PLACE_PATHS.recruitment}?${WEB_ADDRESS_PARAMS.rush.prospect}=${encodeURIComponent(live.id)}`}
+            />
+          ) : null
+        }
+      >
+        <EmojiText text={MORE_CARD_WORDS.addedBy(payload.added_by_name)} />
+      </CardFoot>
     </ChatCard>
   );
 }

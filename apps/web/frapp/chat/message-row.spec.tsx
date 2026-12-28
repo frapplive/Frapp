@@ -1383,7 +1383,7 @@ describe("what today's chat draws on a row (#7590)", () => {
       },
     );
     const card = document.querySelector(
-      '[data-slot="forwarded-card"]',
+      ".ui-forwarded-card-frame",
     ) as HTMLElement;
     expect(card).toHaveTextContent("Forwarded");
     expect(card).toHaveTextContent("Maya Kim");
@@ -1414,7 +1414,7 @@ describe("what today's chat draws on a row (#7590)", () => {
       },
     );
     const card = document.querySelector(
-      '[data-slot="forwarded-card"]',
+      ".ui-forwarded-card-frame",
     ) as HTMLElement;
     expect(card).toHaveTextContent("Original message was deleted");
     expect(card).not.toHaveTextContent("Maya Kim");
@@ -1454,7 +1454,7 @@ describe("what today's chat draws on a row (#7590)", () => {
       },
     );
     const card = document.querySelector(
-      '[data-slot="forwarded-card"]',
+      ".ui-forwarded-card-frame",
     ) as HTMLElement;
     expect(card).toHaveTextContent("Message from a blocked member");
     expect(card).not.toHaveTextContent("secret");

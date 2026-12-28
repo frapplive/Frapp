@@ -149,6 +149,7 @@ import { eventTypeColor, opacity } from "@repo/theme/phone";
 import { Ticket } from "@repo/ui/phone/ticket";
 import { ChoiceMark } from "@repo/ui/phone/choice-mark";
 import { screenText } from "@/test/screen-text";
+import { drawnSymbols } from "@/test/symbols";
 import { MessageRow, type RowKit } from "./message-row";
 
 const VIEWER = "viewer-1";
@@ -1051,9 +1052,7 @@ describe("a document sent with Send in chat (#8187)", () => {
     draw(sent());
     expect(text()).toContain("Private document");
     expect(controls("link", "Open")).toHaveLength(0);
-    expect(
-      tree!.root.findAllByProps({ testID: "document-card-hidden" }).length,
-    ).toBeGreaterThan(0);
+    expect(drawnSymbols(tree!.root).map(({ name }) => name)).toContain("lock");
   });
 
   it("says Removed document once it is gone", () => {
@@ -1089,7 +1088,7 @@ describe("the minutes card (#7285)", () => {
     // Chapter meeting's type.
     const stripe = tree!.root.findByProps({ testID: "chat-card.stripe" });
     expect(JSON.stringify(stripe.props.style)).toContain(eventTypeColor.amber);
-    const [open] = controls("button", MINUTES_CARD_WORDS.open);
+    const [open] = controls("link", MINUTES_CARD_WORDS.open);
     press(open!);
     expect(data.opened).toEqual([recordMentionToken("event", "e9")]);
   });
@@ -1148,7 +1147,7 @@ describe("the minutes card (#7285)", () => {
       }),
     );
     expect(text()).toContain(MINUTES_LINE);
-    expect(controls("button", MINUTES_CARD_WORDS.open)).toEqual([]);
+    expect(controls("link", MINUTES_CARD_WORDS.open)).toEqual([]);
   });
 });
 
@@ -1205,9 +1204,7 @@ describe("an event that leaves people out, sent here (#8279)", () => {
     expect(text()).toContain("Private event");
     expect(text()).toContain("You aren't invited to this one");
     expect(text()).toContain("Anything is useful");
-    expect(
-      tree!.root.findAllByProps({ testID: "shared-event-card-hidden" }).length,
-    ).toBeGreaterThan(0);
+    expect(drawnSymbols(tree!.root).map(({ name }) => name)).toContain("lock");
   });
 
   it("says Removed event once it is gone", () => {

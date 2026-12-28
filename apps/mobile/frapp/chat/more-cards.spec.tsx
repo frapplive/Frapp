@@ -114,7 +114,6 @@ import { FIND_TIME_CARD_WORDS } from "@repo/chat-core/find-time-card";
 import { FORM_PAGE_WORDS } from "@repo/chat-core/forms";
 import { useRouter } from "expo-router";
 import { ROLE_PICKER_CLOSED_CAPTION } from "@repo/chat-core/role-pickers";
-import { SERVICE_ENTRY_CARD_LABELS } from "@repo/hooks";
 import {
   ASK_POST_COPY,
   CHAT_CARD_WORDS,
@@ -124,6 +123,7 @@ import {
   MORE_CARD_WORDS,
 } from "@repo/validation";
 import { color } from "@repo/theme/phone";
+import { ChatChoice } from "@repo/ui/phone/chat-choice";
 import { ProgressBar } from "@repo/ui/phone/progress";
 import { drawnText, screenText } from "@/test/screen-text";
 import { MessageRow, type RowKit } from "./message-row";
@@ -288,6 +288,10 @@ describe("the sign-up card", () => {
     expect(text()).toContain("2 people signed up");
     // Saturday is full and the viewer doesn't hold it: no tap.
     expect(only("button", "Full: Saturday").props.disabled).toBe(true);
+    const gone = tree!.root
+      .findAllByType(ChatChoice)
+      .map(({ props }) => props.gone);
+    expect(gone).toEqual([false, true]);
   });
 
   it("fills each slot's bar to what is taken, the viewer's own in white", () => {
@@ -671,7 +675,7 @@ describe("the form card", () => {
     expect(text()).toContain("Formal RSVP");
     expect(text()).toContain("Tell us about your date");
     expect(text()).toMatch(/2 questions · Closes /);
-    expect(tree!.root.findAllByProps({ testID: "form-answered" })).toEqual([]);
+    expect(text()).not.toContain(MORE_CARD_WORDS.formAnswered);
     // A member who didn't post it has the one button, and no Responses.
     expect(
       controls("button", /./).map((b) => b.props.accessibilityLabel),
@@ -887,9 +891,7 @@ describe("the service hours card", () => {
       sentences().some((line) => /^Sam Rivera logged .+ on .+2026$/.test(line)),
     ).toBe(true);
     expect(text()).toContain("Food bank");
-    expect(sentences()).toContain(
-      `${MORE_CARD_WORDS.hours} · ${SERVICE_ENTRY_CARD_LABELS.APPROVED}`,
-    );
+    expect(sentences()).toContain(`${MORE_CARD_WORDS.hours} · Approved`);
   });
 
   it("draws no status for a viewer who can't read the entry", () => {
@@ -901,7 +903,8 @@ describe("the service hours card", () => {
         payload: { ...HOURS, user_id: "someone-else" },
       } as Partial<ChatMessage>),
     );
-    expect(tree!.root.findAllByProps({ testID: "hours-status" })).toEqual([]);
+    expect(sentences()).toContain(MORE_CARD_WORDS.hours);
+    expect(text()).not.toContain("Approved");
   });
 });
 

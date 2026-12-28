@@ -18,7 +18,7 @@ import {
   sayCantOpenSource,
 } from "../ask/ask-sources";
 import { color, space, text } from "@repo/theme/phone";
-import { CardQuote } from "./card-quote";
+import { CardQuote } from "@repo/ui/phone/chat-card";
 import type { RowKit } from "./row-kit";
 
 /** A posted answer names no people or channels of its own. */

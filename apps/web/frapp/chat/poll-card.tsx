@@ -20,34 +20,10 @@ import {
   CardType,
   ChatCard,
 } from "@repo/ui/web/chat-card";
-import { ChoiceMark } from "@repo/ui/web/choice-mark";
-import { cn } from "../ui/cn";
-import { EmojiText } from "@repo/ui/web/emoji";
-import { FOCUS_CLASS } from "@repo/ui/web/focus";
+import { ChatChoice, ChatChoices } from "@repo/ui/web/chat-choice";
 import { LinkButton } from "@repo/ui/web/link-button";
-import { ProgressBar } from "@repo/ui/web/progress";
 import { useChapterModules } from "./chapter-modules";
 import type { RowKit } from "./row-kit";
-
-/**
- * Each option is a padded row pulled out by a margin as wide as its padding
- * (`-mx-2 px-2`), so its text lines up with the question while a hover or
- * press has room to show. It stretches with the group rather than taking
- * `w-full`, which would stop 8px short. The rows touch, and the group's
- * margin gives back the padding, so nothing on the card moves.
- */
-const OPTION_CLASS =
-  "fr:-mx-2 fr:flex fr:flex-col fr:self-stretch fr:gap-1 fr:rounded-chip fr:border-0 fr:bg-transparent fr:px-2 fr:py-1 fr:text-left fr:font-sans fr:text-label fr:text-text";
-/**
- * An option you can vote for answers the pointer with a faint fill, and a
- * stronger one while pressed, so it reads as pressable before the first
- * vote (Paul, 2026-12-07). Both fills are see-through, so the bar's track
- * still shows through them. The phone's `PollCard` draws the same press.
- */
-const OPTION_OPEN_CLASS =
-  "fr:cursor-pointer fr:hover:bg-fill-hover fr:active:bg-fill-active";
-const OPTION_SHUT_CLASS = "fr:cursor-default";
-/** Your pick fills solid, the rest at half strength (R6Cards). */
 
 /**
  * A poll in a conversation (R6Cards): the question, one row per option with
@@ -97,30 +73,27 @@ export function PollCard({
     canAnswer: act !== null,
   });
   const mine = new Set(tally.myVotes);
-  const multi = isMultiChoicePoll(payload);
+  const pick = isMultiChoicePoll(payload) ? "any" : "one";
 
   return (
     <ChatCard>
       <CardType>{pollCardType(payload, now)}</CardType>
       <CardTitle id={questionId} text={payload.question} />
-      <div
-        role={multi ? "group" : "radiogroup"}
-        aria-labelledby={questionId}
-        className="fr:my-1.5 fr:flex fr:flex-col"
-      >
+      <ChatChoices pick={pick} titledBy={questionId}>
         {payload.options.map((option) => {
           const count = tally.byOption[option.id] ?? 0;
-          const picked = mine.has(option.id);
           const share = pollOptionPercent(payload, tally, option.id);
           return (
-            <button
+            <ChatChoice
               key={option.id}
-              type="button"
-              role={multi ? "checkbox" : "radio"}
-              aria-checked={picked}
-              aria-label={CHAT_CARD_WORDS.option(option.label, count, share)}
-              aria-describedby={reason ? reasonId : undefined}
-              disabled={!canVote}
+              pick={pick}
+              label={option.label}
+              count={CHAT_CARD_WORDS.tally(count, share)}
+              share={share / 100}
+              held={mine.has(option.id)}
+              off={!canVote}
+              says={CHAT_CARD_WORDS.option(option.label, count, share)}
+              toldBy={reason ? reasonId : undefined}
               onClick={() =>
                 act?.(
                   message,
@@ -128,41 +101,10 @@ export function PollCard({
                   castPollVote(payload, tally.myVotes, pending, option.id),
                 )
               }
-              className={cn(
-                OPTION_CLASS,
-                canVote ? OPTION_OPEN_CLASS : OPTION_SHUT_CLASS,
-                FOCUS_CLASS,
-              )}
-            >
-              <span className="fr:flex fr:items-start fr:gap-2.5">
-                {/* The mark sits on the label's first line, however it wraps. */}
-                <span className="fr:flex fr:h-lh fr:shrink-0 fr:items-center">
-                  <ChoiceMark
-                    shape={multi ? "square" : "round"}
-                    checked={picked}
-                    disabled={!canVote}
-                  />
-                </span>
-                <span
-                  className={cn(
-                    "fr:min-w-0 fr:flex-1 fr:break-words",
-                    picked && "fr:font-semibold",
-                  )}
-                >
-                  <EmojiText text={option.label} />
-                </span>
-                <span className="fr:shrink-0 fr:text-text-muted fr:tabular-nums">
-                  {CHAT_CARD_WORDS.tally(count, share)}
-                </span>
-              </span>
-              <ProgressBar
-                share={share / 100}
-                tone={picked ? undefined : "others"}
-              />
-            </button>
+            />
           );
         })}
-      </div>
+      </ChatChoices>
       <CardLine>
         {pollCardFacts(payload, tally, kit.readerIds?.length ?? null, now)}
       </CardLine>

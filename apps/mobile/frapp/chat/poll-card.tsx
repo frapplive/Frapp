@@ -1,11 +1,5 @@
 import { useRef } from "react";
-import {
-  Pressable,
-  StyleSheet,
-  Text,
-  useWindowDimensions,
-  View,
-} from "react-native";
+import { StyleSheet, View } from "react-native";
 import { pollCardFacts, pollCardType } from "@repo/chat-core/card-lines";
 import {
   castPollVote,
@@ -25,10 +19,8 @@ import {
   CardType,
   ChatCard,
 } from "@repo/ui/phone/chat-card";
-import { color, radius, space, text } from "@repo/theme/phone";
-import { ChoiceMark } from "@repo/ui/phone/choice-mark";
-import { emojiText } from "@repo/ui/phone/emoji";
-import { ProgressBar } from "@repo/ui/phone/progress";
+import { ChatChoice, ChatChoices } from "@repo/ui/phone/chat-choice";
+import { space } from "@repo/theme/phone";
 import { LinkButton } from "@repo/ui/phone/link-button";
 import { usePollsGate } from "./chapter-modules";
 import type { RowKit } from "./row-kit";
@@ -65,10 +57,6 @@ export function PollCard({
 }) {
   const now = useNow();
   const { gate, retry } = usePollsGate();
-  // The label's line grows with the system's text size, so the slot that
-  // centres each mark on that line grows with it (web's `h-lh` follows it).
-  const { fontScale } = useWindowDimensions();
-  const markSlot = { height: LABEL_LINE * fontScale };
   // Two quick taps on a multi-choice poll, before the first is answered.
   const pending = useRef<PendingPollPicks | null>(null);
 
@@ -82,30 +70,27 @@ export function PollCard({
     canAnswer: act !== null,
   });
   const mine = new Set(tally.myVotes);
-  const multi = isMultiChoicePoll(payload);
+  const pick = isMultiChoicePoll(payload) ? "any" : "one";
 
   return (
     <ChatCard>
       <CardType>{pollCardType(payload, now)}</CardType>
       <CardTitle text={payload.question} />
-      <View style={styles.options}>
+      <ChatChoices pick={pick}>
         {payload.options.map((option) => {
           const count = tally.byOption[option.id] ?? 0;
-          const picked = mine.has(option.id);
           const share = pollOptionPercent(payload, tally, option.id);
           return (
-            <Pressable
+            <ChatChoice
               key={option.id}
-              testID="poll-option"
-              accessibilityRole={multi ? "checkbox" : "radio"}
-              accessibilityLabel={CHAT_CARD_WORDS.option(
-                option.label,
-                count,
-                share,
-              )}
-              accessibilityHint={payload.question}
-              accessibilityState={{ checked: picked, disabled: !canVote }}
-              disabled={!canVote}
+              pick={pick}
+              label={option.label}
+              count={CHAT_CARD_WORDS.tally(count, share)}
+              share={share / 100}
+              held={mine.has(option.id)}
+              off={!canVote}
+              says={CHAT_CARD_WORDS.option(option.label, count, share)}
+              hint={payload.question}
               onPress={() =>
                 act?.(
                   message,
@@ -113,36 +98,10 @@ export function PollCard({
                   castPollVote(payload, tally.myVotes, pending, option.id),
                 )
               }
-              style={({ pressed }) => [
-                styles.option,
-                pressed && styles.optionPressed,
-              ]}
-            >
-              <View style={styles.optionLine}>
-                {/* The mark sits on the label's first line, however it wraps. */}
-                <View style={[styles.markSlot, markSlot]}>
-                  <ChoiceMark
-                    shape={multi ? "square" : "round"}
-                    checked={picked}
-                    disabled={!canVote}
-                  />
-                </View>
-                <Text style={[styles.label, picked && styles.labelPicked]}>
-                  {emojiText(option.label, "label")}
-                </Text>
-                <Text style={styles.count}>
-                  {CHAT_CARD_WORDS.tally(count, share)}
-                </Text>
-              </View>
-              {/* Your pick fills solid, the rest at half strength (R6Cards). */}
-              <ProgressBar
-                share={share / 100}
-                tone={picked ? undefined : "others"}
-              />
-            </Pressable>
+            />
           );
         })}
-      </View>
+      </ChatChoices>
       <CardLine>
         {pollCardFacts(payload, tally, kit.readerIds?.length ?? null, now)}
       </CardLine>
@@ -162,40 +121,7 @@ export function PollCard({
   );
 }
 
-// One line of an option's label at the default text size.
-const LABEL_LINE = text("label").lineHeight ?? 0;
-
 const styles = StyleSheet.create({
-  // Each option is a padded row pulled out by a margin as wide as its
-  // padding, so its text lines up with the question while a press has room
-  // to show. The rows touch and this margin gives back the padding, so
-  // nothing on the card moves. Web's rows are the same.
-  options: { marginVertical: space[1.5] },
-  option: {
-    gap: space[1],
-    marginHorizontal: -space[2],
-    paddingHorizontal: space[2],
-    paddingVertical: space[1],
-    borderRadius: radius.chip,
-  },
-  // A press fills the row faintly, as web's hover and press do (Paul,
-  // 2026-12-07); the fill is see-through, so the bar's track still shows.
-  optionPressed: { backgroundColor: color.fillActive },
-  optionLine: {
-    flexDirection: "row",
-    alignItems: "flex-start",
-    gap: space[2.5],
-  },
-  // As tall as one line of the label (its height is set from the text
-  // size above), so the mark centres on the label's first line.
-  markSlot: { justifyContent: "center" },
-  label: { ...text("label"), color: color.text, flex: 1, minWidth: 0 },
-  labelPicked: text("label", "semibold"),
-  count: {
-    ...text("label"),
-    color: color.textMuted,
-    fontVariant: ["tabular-nums"],
-  },
   reason: {
     marginTop: space[1],
     flexDirection: "row",

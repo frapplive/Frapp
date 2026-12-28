@@ -129,6 +129,33 @@ import {
 import { ticketStates } from "@repo/ui/states/ticket";
 import { wallDayStates } from "@repo/ui/states/wall";
 import { BulletBox } from "@repo/ui/phone/bullet-box";
+import {
+  CardButtons,
+  CardDone,
+  CardFoot,
+  CardHead,
+  CardLine,
+  CardPart,
+  CardQuote,
+  CardSentence,
+  CardThing,
+  CardTitle,
+  CardType,
+  ChatCard,
+} from "@repo/ui/phone/chat-card";
+import { ChatChoice, ChatChoices } from "@repo/ui/phone/chat-choice";
+import { ChatOffers } from "@repo/ui/phone/chat-offer";
+import { ForwardedCard } from "@repo/ui/phone/forwarded-card";
+import { TimeAnswers } from "@repo/ui/phone/time-answers";
+import { chatChoiceStates } from "@repo/ui/states/chat-choice";
+import { chatOfferStates } from "@repo/ui/states/chat-offer";
+import {
+  cardSentenceStates,
+  cardThingStates,
+  cardTypeStates,
+} from "@repo/ui/states/chat-card";
+import { forwardedCardStates } from "@repo/ui/states/forwarded-card";
+import { timeAnswersStates } from "@repo/ui/states/time-answers";
 import { AtInset } from "@repo/ui/phone/edge";
 import { Button } from "@repo/ui/phone/button";
 import { IconButton } from "@repo/ui/phone/icon-button";
@@ -1452,6 +1479,226 @@ export function Forms({ say }: { say: Say }) {
         <Note>Change the major, then Cancel: it asks first</Note>
       </Section>
 
+      <Section title="Cards in a chat">
+        <AtInset>
+          <Stack>
+            <View>
+              <ChatCard>
+                <CardType>Poll</CardType>
+                <CardTitle text="Which day works?" />
+                <ChatChoices pick="one">
+                  {Object.entries(chatChoiceStates).map(
+                    ([state, { props: it }]) =>
+                      it.pick === "one" ? (
+                        <ChatChoice
+                          key={state}
+                          {...it}
+                          onPress={() => say(state)}
+                        />
+                      ) : null,
+                  )}
+                </ChatChoices>
+                <CardFoot end={null}>6 votes · Closes tonight</CardFoot>
+              </ChatCard>
+              <Note>a poll: pick one</Note>
+            </View>
+            <View>
+              <ChatCard>
+                <CardType>Poll</CardType>
+                <CardTitle text="What should we do?" />
+                <ChatChoices pick="any">
+                  {Object.entries(chatChoiceStates).map(
+                    ([state, { props: it }]) =>
+                      it.pick === "any" ? (
+                        <ChatChoice
+                          key={state}
+                          {...it}
+                          onPress={() => say(state)}
+                        />
+                      ) : null,
+                  )}
+                </ChatChoices>
+                <CardFoot end={null}>6 votes · Closes tonight</CardFoot>
+              </ChatCard>
+              <Note>a poll that takes several, once it is over</Note>
+            </View>
+            <View>
+              <ChatCard>
+                <CardType>Sign-up</CardType>
+                <CardTitle text="Fun run volunteers" />
+                <ChatChoices pick="take">
+                  {Object.entries(chatChoiceStates).map(
+                    ([state, { props: it }]) =>
+                      it.pick === "take" ? (
+                        <ChatChoice
+                          key={state}
+                          {...it}
+                          onPress={() => say(state)}
+                        />
+                      ) : null,
+                  )}
+                </ChatChoices>
+                <CardFoot
+                  end={
+                    <LinkButton
+                      label="Export list"
+                      onPress={() => say("Export list")}
+                    />
+                  }
+                >
+                  You’re signed up for Finish line
+                </CardFoot>
+              </ChatCard>
+              <Note>a sign-up</Note>
+            </View>
+            {Object.entries(timeAnswersStates).map(([state, times]) => (
+              <View key={state}>
+                <ChatCard>
+                  <CardType>Find a time</CardType>
+                  <CardTitle text="Winter retreat planning" />
+                  <TimeAnswers
+                    {...times}
+                    saidOf={() => [{ label: "Yes", names: "You and Maya" }]}
+                    onAnswer={() => say("Answered")}
+                    onMake={() => say("Makes it")}
+                    foot="4 of 6 answered"
+                  />
+                </ChatCard>
+                <Note>{`find a time, ${state}`}</Note>
+              </View>
+            ))}
+            {Object.entries(chatOfferStates).map(([state, { offers }]) => (
+              <View key={state}>
+                <ChatCard>
+                  <CardType>Role picker</CardType>
+                  <CardTitle text="Pick your interests" />
+                  <ChatOffers
+                    offers={offers.map((offer) =>
+                      offer.note
+                        ? offer
+                        : {
+                            ...offer,
+                            end: (
+                              <Button
+                                label="Join"
+                                size="small"
+                                onPress={() => say("Join")}
+                              />
+                            ),
+                          },
+                    )}
+                  />
+                </ChatCard>
+                <Note>{`roles to join, ${state}`}</Note>
+              </View>
+            ))}
+            {Object.entries(cardSentenceStates).map(([state, sentence]) => (
+              <View key={state}>
+                <ChatCard>
+                  <CardType>Points</CardType>
+                  <CardSentence {...sentence} />
+                  <CardQuote text="Weekly meeting" />
+                </ChatCard>
+                <Note>{state}</Note>
+              </View>
+            ))}
+            {Object.entries(cardTypeStates).map(([state, type]) => (
+              <View key={state}>
+                <ChatCard>
+                  <CardType {...type} />
+                  <CardSentence
+                    says={[
+                      { words: "Maya Kim" },
+                      { words: "logged", ink: "quiet" },
+                      { words: "2 hours" },
+                    ]}
+                  />
+                  <CardQuote text="Food bank" />
+                  {type.state.ink === "warn" ? (
+                    <CardButtons>
+                      <LinkButton
+                        label="Review"
+                        onPress={() => say("Review")}
+                      />
+                    </CardButtons>
+                  ) : null}
+                </ChatCard>
+                <Note>{state}</Note>
+              </View>
+            ))}
+            <View>
+              <ChatCard>
+                <CardType>Form</CardType>
+                <CardTitle text="Formal RSVP" />
+                <CardLine over="near">2 questions · Closes Thursday</CardLine>
+                <CardDone>You answered</CardDone>
+                <CardButtons>
+                  <Button
+                    label="Edit your answers"
+                    size="small"
+                    onPress={() => say("Edit your answers")}
+                  />
+                </CardButtons>
+              </ChatCard>
+              <Note>a form you answered</Note>
+            </View>
+            <View>
+              <ChatCard stripe="amber">
+                <CardType>Minutes</CardType>
+                <CardTitle text="Chapter" />
+                <CardFoot
+                  end={<LinkButton label="Open" onPress={() => say("Open")} />}
+                >
+                  Sunday, November 29 · Chapter meeting
+                </CardFoot>
+              </ChatCard>
+              <Note>minutes, in the color of their event&apos;s type</Note>
+            </View>
+            {Object.entries(cardThingStates).map(([state, { props: it }]) => (
+              <View key={state}>
+                <CardThing
+                  {...it}
+                  end={
+                    it.read === "ok" ? (
+                      <LinkButton label="Open" onPress={() => say("Open")} />
+                    ) : null
+                  }
+                />
+                <Note>{state}</Note>
+              </View>
+            ))}
+            <View>
+              <ChatCard flush>
+                <CardHead symbol="qrCode" title="Sign-ups today" count={2} />
+                <CardPart rows>
+                  <Row
+                    title="Jordan Hale"
+                    meta="Sophomore"
+                    track="Gallery row"
+                    onOpen={() => say("Opens")}
+                  />
+                </CardPart>
+                <CardPart>
+                  <LinkButton
+                    label="Show all"
+                    onPress={() => say("Show all")}
+                  />
+                </CardPart>
+              </ChatCard>
+              <Note>a card of rows</Note>
+            </View>
+            {Object.entries(forwardedCardStates).map(([state, { props }]) => (
+              <View key={state}>
+                <ForwardedCard {...props}>
+                  <Text style={styles.forwarded}>Formal tickets are live.</Text>
+                </ForwardedCard>
+                <Note>{state}</Note>
+              </View>
+            ))}
+          </Stack>
+        </AtInset>
+      </Section>
+
       <Section title="In a message">
         <AtInset>
           <Stack>
@@ -2127,6 +2374,7 @@ export function Layers({ say }: { say: Say }) {
 
 const styles = StyleSheet.create({
   loading: { gap: space[2.5] },
+  forwarded: { ...text("body"), color: color.text },
   glassRow: {
     flexDirection: "row",
     gap: space[2],
