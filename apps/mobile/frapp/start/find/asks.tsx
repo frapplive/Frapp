@@ -31,7 +31,8 @@ export function Search({ flow }: { flow: FindFlow }) {
 /**
  * The ways in that aren't searching. Paste stands beside the invite it is for:
  * someone who installed Frapp from an invite has its link on their clipboard
- * (#8844). What it refused is said where those words were, so nothing moves.
+ * (#8844). What it refused is said where those words were, so nothing under it
+ * moves.
  */
 export function OtherWays({ flow }: { flow: FindFlow }) {
   const { pasteError } = flow;
