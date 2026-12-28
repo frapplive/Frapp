@@ -71,6 +71,7 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
       "A chat set to Compact now loads in the shape of its messages.",
       "In Settings, your chapter's interest form is now called the Sign-up form.",
       "Settings and the cards in chat hold their place while they load.",
+      "You can tap a poll or sign-up choice again if it didn't go through.",
     ],
     web: [
       "The emoji picker now highlights the emoji your arrow keys are on.",
