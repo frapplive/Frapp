@@ -49,7 +49,6 @@ import { Button } from "@repo/ui/web/button";
 import { Face } from "@repo/ui/web/face";
 import { IconButton } from "@repo/ui/web/icon-button";
 import { MoreMenu, type MenuEntry } from "@repo/ui/web/menu";
-import { RecordBars } from "../ui/record-bars";
 import { PaneHeader } from "../ui/pane-header";
 import { Pane, PaneBody, usePaneWidth } from "../ui/pane";
 import { Group } from "@repo/ui/web/group";
@@ -60,7 +59,6 @@ import { EmptyLine } from "@repo/ui/web/empty-line";
 import { ErrorCard } from "@repo/ui/web/error-card";
 import { StatusSymbol } from "@repo/ui/web/word-mark";
 import { Symbol, type SymbolName } from "@repo/ui/web/symbol";
-import { BoxPress, TaskFace } from "../ui/task-card";
 import { actionFailure, useFailureToast } from "@repo/ui/web/failure-toast";
 import { errorToast, toast } from "@repo/ui/web/toast";
 import {
@@ -80,6 +78,9 @@ import {
   taskPagePath,
 } from "./task-paths";
 import { PANEL_MARK, usePanelBack } from "../calendar/calendar-panel";
+import { BoxPress } from "@repo/ui/web/box";
+import { memberFace } from "@repo/hooks/member-face";
+import { SkeletonRecord } from "@repo/ui/web/skeleton";
 
 type Ready = Extract<TaskPageData, { status: "ready" }>;
 
@@ -279,7 +280,7 @@ function TaskPageBody({
 }) {
   switch (page.status) {
     case "loading":
-      return <RecordBars label={TASK_PAGE_WORDS.loading} />;
+      return <SkeletonRecord label={TASK_PAGE_WORDS.loading} />;
     case "gone":
       return <EmptyLine line={TASK_PAGE_WORDS.gone} />;
     case "error":
@@ -395,6 +396,7 @@ function ReadyBody({
  * name is the header's `h1` too, read aloud there, so here it is drawn only.
  */
 function TaskOnTop({ page, tick }: { page: Ready; tick: PaperBox | null }) {
+  const names = useMemberDisplayNames();
   const { task } = page;
   return (
     <OpenedTask
@@ -403,7 +405,7 @@ function TaskOnTop({ page, tick }: { page: Ready; tick: PaperBox | null }) {
         task.groupId || !task.assigneeId ? (
           <Symbol name="people" size="regular" />
         ) : (
-          <TaskFace userId={task.assigneeId} />
+          <Face size="medium" {...memberFace(names, task.assigneeId)} />
         )
       }
       over={tick ? <BoxPress over="corner" box={tick} /> : null}

@@ -1,6 +1,6 @@
 import { act, cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { CopyButton } from "./copy-button";
+import { CopyButton } from "@repo/ui/web/copy-button";
 
 const state = vi.hoisted(() => ({ toast: vi.fn() }));
 vi.mock("@repo/ui/web/toast", () => ({

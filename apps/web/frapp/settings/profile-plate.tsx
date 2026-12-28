@@ -22,7 +22,7 @@ import { ChapterMark } from "../shell/chapter-mark";
 import { FOCUS_ON_END_CLASS } from "@repo/ui/web/focus";
 import { LockedValue } from "@repo/ui/web/locked";
 import { PickerPill } from "@repo/ui/web/picker-pill";
-import { Plate, PlateRow } from "../ui/plate";
+import { Plate, PlateRow } from "@repo/ui/web/plate";
 import { Popover } from "@repo/ui/web/popover";
 import { SectionHeader } from "@repo/ui/web/section-header";
 import { Symbol } from "@repo/ui/web/symbol";

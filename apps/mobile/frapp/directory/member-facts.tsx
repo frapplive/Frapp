@@ -6,10 +6,10 @@ import {
 } from "@repo/hooks";
 import { memberFactCopy, type MemberDetail } from "@repo/hooks/member-page";
 import { MEMBER_CONTACT_COPY } from "@repo/validation";
-import { copyText } from "../ui/copy";
-import { FactRow } from "../ui/fact-row";
 import { Menu, useMenu, type MenuEntry } from "@repo/ui/phone/menu";
 import { Group } from "@repo/ui/phone/group";
+import { copyText } from "@repo/ui/phone/copy";
+import { FactRow } from "@repo/ui/phone/fact";
 
 const go = (address: string) =>
   void Linking.openURL(address).catch(() => undefined);

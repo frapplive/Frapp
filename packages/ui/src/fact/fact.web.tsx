@@ -1,6 +1,28 @@
+"use client";
+
+import type { ReactNode, Ref } from "react";
+import { CopyButton } from "../copy-button/copy-button.web";
+import {
+  FOCUS_CLASS,
+  FOCUS_INSIDE_CLASS,
+  REACH_CLASS,
+} from "../focus/focus.web";
+import { Group } from "../group/group.web";
+import { HoverWord } from "../hover-word/hover-word.web";
 import { webLook } from "../look/web";
+import { pressAttributes } from "../press-name/press-name.web";
+import { RowArrow } from "../row/row.web";
+import { SkeletonWords } from "../skeleton/skeleton.web";
+import { AboutMark } from "../word-mark/word-mark.web";
 import type { FactLook } from "./fact.look";
-import { splitAtSign, type FactProps } from "./fact.model";
+import {
+  factSaid,
+  splitAtSign,
+  type FactProps,
+  type FactRowProps,
+} from "./fact.model";
+
+export type { FactRowProps };
 
 const uiClass = webLook<FactLook>("fact");
 
@@ -44,5 +66,156 @@ export function Fact({
       </span>
       {end}
     </span>
+  );
+}
+
+const PRESS_CLASS = `fr:min-w-0 fr:flex-1 fr:cursor-pointer fr:rounded-tile fr:border-0 fr:p-0 fr:text-left fr:font-sans fr:transition-colors ${FOCUS_INSIDE_CLASS} ${REACH_CLASS}`;
+
+/** Facts in a box of their own, ruled apart: your Profile's. */
+export function Facts({
+  label,
+  children,
+}: {
+  label: string;
+  children: ReactNode;
+}) {
+  return (
+    <Group aria-label={label} className="fr:divide-y fr:divide-line">
+      {children}
+    </Group>
+  );
+}
+
+/**
+ * A fact and what its press does, on your Profile or a member's card. A press,
+ * where there is one, opens what the fact is about: your own birthday's
+ * field, the points behind a total. Nothing on it says "edit", and only a
+ * page of more draws a chevron (`opens`).
+ */
+export function FactRow({
+  label,
+  value,
+  mark,
+  word,
+  href,
+  copy,
+  control,
+  opens = false,
+  plain = false,
+  track,
+  onPress,
+  ref,
+}: FactRowProps & {
+  /** The value as a link: an email's `mailto:`. */
+  href?: string;
+  /** Copy beside the value, and what it takes where that isn't what shows. */
+  copy?: { value: string; label: string; failed: string } | null;
+  /** What changes it where it stands, in the value's place: a switch, a pick. */
+  control?: ReactNode;
+  /** On a card, outside a box of facts: a shorter line, at the card's edge. */
+  plain?: boolean;
+  onPress?: () => void;
+  /** The press itself. */
+  ref?: Ref<HTMLButtonElement>;
+}) {
+  const said = factSaid(value);
+  const place = plain ? "card" : "box";
+  const after = mark ? <AboutMark word={mark.word} mark={mark.symbol} /> : null;
+  if (onPress) {
+    const press = (
+      <button
+        ref={ref}
+        type="button"
+        {...pressAttributes(track ?? "Fact")}
+        aria-label={[`${label}: ${said}`, word].filter(Boolean).join(", ")}
+        onClick={onPress}
+        className={uiClass(
+          "press",
+          { hover: "fill", press: "fill" },
+          PRESS_CLASS,
+        )}
+      >
+        <Fact
+          label={label}
+          value={said}
+          is={value === null ? "missing" : "known"}
+          place={place}
+          end={opens ? <RowArrow /> : null}
+        />
+      </button>
+    );
+    return (
+      <div role="listitem" className="fr:flex fr:items-center fr:gap-1">
+        {word ? <HoverWord word={word}>{press}</HoverWord> : press}
+        {after ? <span className="fr:pr-2">{after}</span> : null}
+      </div>
+    );
+  }
+  const read = (drawn: ReactNode) =>
+    href ? (
+      <a
+        href={href}
+        className={`fr:min-w-0 fr:rounded-control ${FOCUS_CLASS} ${REACH_CLASS}`}
+      >
+        {drawn}
+      </a>
+    ) : word ? (
+      <HoverWord word={word}>
+        <span
+          tabIndex={0}
+          className={`fr:min-w-0 fr:rounded-control ${FOCUS_CLASS}`}
+        >
+          {drawn}
+          <span className="fr:sr-only">, {word}</span>
+        </span>
+      </HoverWord>
+    ) : (
+      drawn
+    );
+  return (
+    <div role="listitem">
+      <Fact
+        label={label}
+        value={said}
+        is={href ? "link" : "known"}
+        place={place}
+        control={control}
+        mark={after}
+        around={read}
+        end={
+          copy ? (
+            <CopyButton
+              track="fact-row: copy"
+              value={copy.value}
+              label={copy.label}
+              failed={copy.failed}
+            />
+          ) : null
+        }
+      />
+    </div>
+  );
+}
+
+/** Facts on their way: a label beside its value. */
+export function FactBars({ rows = 3 }: { rows?: number }) {
+  return (
+    <Group className="fr:divide-y fr:divide-line">
+      {Array.from({ length: rows }, (_, row) => (
+        <div
+          key={row}
+          role="listitem"
+          aria-hidden="true"
+          className="fr:flex fr:min-h-row fr:items-center fr:gap-3 fr:px-control-inset"
+        >
+          <span className="fr:w-fact-label">
+            <SkeletonWords size="label" width="long" />
+          </span>
+          <span className="fr:flex-1">
+            <SkeletonWords width="medium" />
+          </span>
+        </div>
+      ))}
+    </Group>
   );
 }

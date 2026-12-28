@@ -42,6 +42,7 @@
   "peerDependencies": {
     "@react-native-community/datetimepicker": "*",
     "expo-blur": "*",
+    "expo-clipboard": "*",
     "expo-glass-effect": "*",
     "expo-haptics": "*",
     "expo-image": "*",
@@ -58,6 +59,9 @@
       "optional": true
     },
     "expo-blur": {
+      "optional": true
+    },
+    "expo-clipboard": {
       "optional": true
     },
     "expo-glass-effect": {

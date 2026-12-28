@@ -27,7 +27,6 @@ import {
   type PickedFolder,
 } from "@/lib/google-drive-picker";
 import { Button, ButtonLink } from "@repo/ui/web/button";
-import { CopyButton } from "../ui/copy-button";
 import { Dialog } from "@repo/ui/web/dialog";
 import {
   actionFailure,
@@ -39,6 +38,7 @@ import { Group } from "@repo/ui/web/group";
 import { Row, RowArrow } from "@repo/ui/web/row";
 import { Symbol } from "@repo/ui/web/symbol";
 import { toast } from "@repo/ui/web/toast";
+import { CopyButton } from "@repo/ui/web/copy-button";
 
 function refusal(caught: unknown): string {
   return errorCopy(caught, DRIVE_STATUS_WORDS.cantConnect, {

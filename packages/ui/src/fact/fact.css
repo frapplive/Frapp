@@ -21,6 +21,20 @@
   .ui-fact-frame:where(.ui-fact-frame--place-card) {
     min-height: var(--fr-spacing-control-small);
   }
+  .ui-fact-press {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  @media (hover: hover) {
+    .ui-fact-press:where(.ui-fact-press--hover-fill:hover:not(:disabled, [aria-disabled="true"])) {
+      background-color: var(--fr-color-fill-hover);
+    }
+  }
+  .ui-fact-press:where(.ui-fact-press--press-fill:active:not(:disabled, [aria-disabled="true"])) {
+    background-color: var(--fr-color-fill-active);
+  }
   .ui-fact-label {
     margin: 0;
     flex-shrink: 0;

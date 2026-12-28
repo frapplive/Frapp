@@ -29,9 +29,8 @@ import {
 import { can, mintJoinUrl } from "@repo/validation";
 import { useNetwork } from "@/lib/providers/network-provider";
 import { INVITED_PATH } from "../shell/pages";
-import { CopyButton } from "../ui/copy-button";
 import { Picker } from "@repo/ui/web/picker";
-import { Plate, PlateRow, PlateTile } from "../ui/plate";
+import { Plate, PlateRow, PlateTile } from "@repo/ui/web/plate";
 import { Group } from "@repo/ui/web/group";
 import { Row } from "@repo/ui/web/row";
 import { SectionHeader } from "@repo/ui/web/section-header";
@@ -44,6 +43,7 @@ import { MemberFieldsView } from "./members-fields";
 import { useRefuseOffline } from "./members-parts";
 import { PageLock } from "./page-lock";
 import { ConfirmDelete } from "./roles-parts";
+import { CopyButton } from "@repo/ui/web/copy-button";
 
 const say = tellAs("members-page: line");
 

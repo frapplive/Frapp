@@ -14,7 +14,6 @@ import {
 } from "@repo/observability/identified-posthog";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useContentReady } from "@/frapp/ui/content-ready";
-import { writeClipboard } from "@/frapp/ui/copy";
 import { FrappUi } from "@/frapp/ui/provider";
 import { Sheet } from "@repo/ui/phone/sheet";
 import { ErrorCard } from "@repo/ui/phone/error-card";
@@ -26,6 +25,7 @@ import { FrappProvider } from "@/lib/frapp-client";
 import { usePhotoPick } from "@/lib/photo-pick";
 import { queryClient } from "@/lib/query-client";
 import { startRecorder } from "./recorder";
+import { writeClipboard } from "@repo/ui/phone/copy";
 
 /**
  * The app's own providers, API client, kit and recorder. Only the network, the

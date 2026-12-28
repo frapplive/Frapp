@@ -1,10 +1,19 @@
-import { Text, View } from "react-native";
-import { TickBox } from "../box/box.phone";
+import type { PaperBox } from "@repo/hooks/paper-box";
+import { paper } from "@repo/theme/paper";
+import { size as sizes, space } from "@repo/theme/phone";
+import { moreLabel } from "@repo/validation";
+import { type ReactNode, useRef } from "react";
+import { StyleSheet, Text, View } from "react-native";
+import { BoxPress, TickBox } from "../box/box.phone";
+import { CardPress } from "../card-press/card-press.phone";
 import { Details } from "../detail/detail.phone";
+import { emojiText } from "../emoji/emoji.phone";
 import { Glyph } from "../glyph/glyph.phone";
 import { Labels } from "../label/label.phone";
 import { phoneLook } from "../look/phone";
-import { Take } from "../take/take.phone";
+import { type MenuEntry, MoreMenu, useThingMenu } from "../menu/menu.phone";
+import { Symbol, type SymbolName } from "../symbol/symbol.phone";
+import { type CardTake, Take, TakePress } from "../take/take.phone";
 import { taskCardLook } from "./task-card.look";
 import {
   openedTaskPicks,
@@ -145,3 +154,132 @@ export function TaskStep(props: TaskStepProps<At>) {
     </View>
   );
 }
+
+/** A row of a card's menu, told the card: what it opens is beside it. */
+type ToldCard<Row> = Row extends MenuEntry
+  ? Omit<Row, "onSelect"> & { onSelect: (card: View | null) => void }
+  : never;
+export type CardAction = ToldCard<Exclude<MenuEntry, "separator">>;
+
+/**
+ * What waits on somebody, under a finger: a press
+ * opens it and a hold is its menu. Its box and its gold button are presses of
+ * their own beside the card's and not inside it, so a screen reader finds
+ * each.
+ */
+export function PressedTask({
+  track,
+  title,
+  line,
+  label = [title, line].filter(Boolean).join(", "),
+  late,
+  box,
+  symbol,
+  lead = symbol ? (
+    <Symbol name={symbol} size="large" tint={paper.ink} />
+  ) : undefined,
+  take,
+  end,
+  menu,
+  more = false,
+  current = false,
+  onPressIn,
+  onHold,
+  onOpen,
+}: {
+  track: string;
+  title: string;
+  line?: string;
+  /** All it says, in one line. */
+  label?: string;
+  late?: boolean;
+  /** Its box, with the press that ticks it, or only drawn. */
+  box?: PaperBox | "open" | "done" | "free" | null;
+  /** What it is, or whose (`lead`), where there is no box. */
+  symbol?: SymbolName;
+  lead?: ReactNode;
+  take?: CardTake | null;
+  end?: ReactNode;
+  menu?: readonly (CardAction | "separator")[];
+  /** Its menu has a ⋯ on it too. */
+  more?: boolean;
+  /** The one a link named: a ring round it. */
+  current?: boolean;
+  onPressIn?: () => void;
+  /** A hold, for a card with no menu of its own: a message's. */
+  onHold?: () => void;
+  onOpen?: () => void;
+}) {
+  const node = useRef<View>(null);
+  const entries = menu?.map((action) =>
+    action === "separator"
+      ? action
+      : { ...action, onSelect: () => action.onSelect(node.current) },
+  );
+  const thing = useThingMenu(entries, { label: title, box: node });
+  // Over all of it, its box and its button among it: a hold is never a press.
+  const hold = thing.onLongPress ?? onHold;
+  const press = box && typeof box !== "string" ? box : null;
+  return (
+    <View ref={node} collapsable={false}>
+      <CardPress
+        track={track}
+        label={label}
+        ring={current ? "current" : undefined}
+        held={thing.isOpen}
+        // With nothing to open and no menu it is only read.
+        accessibilityRole={onOpen || menu ? "button" : undefined}
+        accessibilityState={{
+          disabled: onOpen ? undefined : true,
+          selected: current || undefined,
+        }}
+        {...thing.actions}
+        onPress={onOpen}
+        onPressIn={onPressIn}
+        onLongPress={hold}
+      >
+        <TaskCard
+          title={emojiText(title, "title")}
+          line={line}
+          late={late}
+          box={typeof box === "string" ? box : press && boxState(press)}
+          lead={lead}
+          take={take?.word}
+          held={take ? take.unmet !== null || take.pending : undefined}
+          end={end}
+          corner={more ? "menu" : undefined}
+        />
+      </CardPress>
+      {press ? <BoxPress box={press} onHold={hold} /> : null}
+      {take ? <TakePress take={take} onHold={hold} /> : null}
+      {more && entries ? (
+        <View style={styles.more} pointerEvents="box-none">
+          <MoreMenu
+            track={`${track}: more`}
+            label={moreLabel(title)}
+            entries={entries}
+          />
+        </View>
+      ) : null}
+      {thing.node}
+    </View>
+  );
+}
+
+/** Cards, one under another. */
+export function TaskStack({ children }: { children: ReactNode }) {
+  return <View style={styles.stack}>{children}</View>;
+}
+
+const boxState = ({ done }: PaperBox) => (done ? "done" : "open");
+
+const styles = StyleSheet.create({
+  more: {
+    position: "absolute",
+    top: 0,
+    right: space[0.5],
+    bottom: 0,
+    justifyContent: "center",
+  },
+  stack: { gap: space[2.5], paddingHorizontal: sizes.screenInset },
+});

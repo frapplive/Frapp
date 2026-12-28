@@ -1,13 +1,15 @@
 "use client";
 
 import type { TaskPayload } from "@repo/chat-core/cards";
-import { TASK_ACTION_LABELS } from "@repo/hooks";
+import { TASK_ACTION_LABELS, useMemberDisplayNames } from "@repo/hooks";
 import { useChatTaskCard } from "@repo/hooks/use-chat-task-card";
 import { taskPagePath } from "../tasks/task-paths";
-import { PressedTask, TaskFace } from "../ui/task-card";
 import { tellNoticeAs } from "@repo/ui/web/toast";
 import { usePaidWriteHold } from "./chapter-modules";
 import type { RowKit } from "./row-kit";
+import { PressedTask } from "@repo/ui/web/task-card";
+import { memberFace } from "@repo/hooks/member-face";
+import { Face } from "@repo/ui/web/face";
 
 const notify = tellNoticeAs("task-card: line");
 
@@ -27,6 +29,7 @@ export function TaskCard({
   confirmed: boolean;
   kit: RowKit;
 }) {
+  const names = useMemberDisplayNames();
   const { lead, line, late, opens, confirm } = useChatTaskCard({
     payload,
     confirmed,
@@ -49,7 +52,10 @@ export function TaskCard({
         }
         lead={
           lead.kind === "face" ? (
-            <TaskFace userId={lead.userId} name={lead.name} />
+            <Face
+              size="medium"
+              {...memberFace(names, lead.userId, lead.name)}
+            />
           ) : undefined
         }
         take={

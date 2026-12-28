@@ -2,6 +2,7 @@ import { Children, Fragment, type ReactNode } from "react";
 import { Text, View } from "react-native";
 import { phoneLook } from "../look/phone";
 import { asDrawn } from "../look/slot";
+import { OnPlateProvider } from "../stands-on/stands-on.phone";
 import { plateLook } from "./plate.look";
 import {
   plateCut,
@@ -24,7 +25,10 @@ const inColour = (part: At, color: string, light?: string) => ({
   ],
 });
 
-/** Something officers set up, in its own color, and what is set about it. */
+/**
+ * Something officers set up, in its own color, and what is set about it. The
+ * controls on it are told what they stand on: its colored end, or the rest.
+ */
 export function Plate({
   color,
   over,
@@ -34,12 +38,14 @@ export function Plate({
   end,
   children,
 }: PlateProps<At>) {
-  const { stub, near, light, picks } = plateCut(color, writing);
+  const { stub, side, near, light, picks } = plateCut(color, writing);
+  const onEnd = (it: ReactNode) =>
+    it && <OnPlateProvider value={side}>{it}</OnPlateProvider>;
   const rows = Children.toArray(children);
   return (
     <View {...ui("frame")}>
       <View {...inColour(ui("end"), stub)}>
-        {lead}
+        {onEnd(lead)}
         <View {...ui("named")}>
           {over ? <Text {...ui("over", picks)}>{over}</Text> : null}
           <View {...ui("nameBox", picks)}>
@@ -48,19 +54,21 @@ export function Plate({
                 {name}
               </Text>
             ) : (
-              name(ui("name", picks))
+              onEnd(name(ui("name", picks)))
             )}
           </View>
         </View>
-        {end}
+        {onEnd(end)}
       </View>
       <View {...inColour(ui("rest"), near, light)}>
-        {rows.map((row, at) => (
-          <Fragment key={at}>
-            {at > 0 ? <View {...ui("rule")} /> : null}
-            {row}
-          </Fragment>
-        ))}
+        <OnPlateProvider value="rest">
+          {rows.map((row, at) => (
+            <Fragment key={at}>
+              {at > 0 ? <View {...ui("rule")} /> : null}
+              {row}
+            </Fragment>
+          ))}
+        </OnPlateProvider>
       </View>
     </View>
   );

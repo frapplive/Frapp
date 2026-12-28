@@ -12,7 +12,6 @@ import {
 } from "@repo/hooks";
 import type { LibraryDocument } from "@repo/hooks/document-library";
 import { space } from "@repo/theme/phone";
-import { MeetingStack } from "../ui/day-ticket";
 import { NothingFound } from "@repo/ui/phone/empty-place";
 import { Group } from "@repo/ui/phone/group";
 import { LinkButton } from "@repo/ui/phone/link-button";
@@ -23,6 +22,7 @@ import { MeetingTicket } from "./meeting-ticket";
 import type { useResourceMenu } from "./resource-menu";
 import { ResourceFileRow } from "./resource-rows";
 import { Section } from "./section";
+import { MeetingStack } from "@repo/ui/phone/day-ticket";
 
 /**
  * A search of Resources, or of one folder, web's

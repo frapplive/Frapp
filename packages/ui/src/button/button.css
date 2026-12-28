@@ -39,6 +39,11 @@
     padding-left: var(--fr-spacing-5);
     padding-right: var(--fr-spacing-5);
   }
+  .ui-button-frame:where(.ui-button-frame--size-answer) {
+    height: var(--fr-spacing-bar-row);
+    padding-left: var(--fr-spacing-2);
+    padding-right: var(--fr-spacing-2);
+  }
   .ui-button-frame:where(.ui-button-frame--kind-main) {
     background-color: var(--fr-color-main-button);
     color: var(--fr-color-on-main-button);
@@ -160,6 +165,13 @@
     font-weight: var(--fr-text-title--font-weight);
     font-weight: var(--fr-font-weight-bold);
   }
+  .ui-button-label:where(.ui-button-label--size-answer) {
+    font-size: var(--fr-text-title);
+    line-height: var(--fr-text-title--line-height);
+    letter-spacing: var(--fr-text-title--letter-spacing);
+    font-weight: var(--fr-text-title--font-weight);
+    font-weight: var(--fr-font-weight-bold);
+  }
   .ui-button-count {
     margin: 0;
     flex-shrink: 0;
@@ -180,6 +192,13 @@
     font-weight: var(--fr-font-weight-bold);
   }
   .ui-button-count:where(.ui-button-count--size-stage) {
+    font-size: var(--fr-text-title);
+    line-height: var(--fr-text-title--line-height);
+    letter-spacing: var(--fr-text-title--letter-spacing);
+    font-weight: var(--fr-text-title--font-weight);
+    font-weight: var(--fr-font-weight-bold);
+  }
+  .ui-button-count:where(.ui-button-count--size-answer) {
     font-size: var(--fr-text-title);
     line-height: var(--fr-text-title--line-height);
     letter-spacing: var(--fr-text-title--letter-spacing);

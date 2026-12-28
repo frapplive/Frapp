@@ -1,6 +1,5 @@
-import Link from "next/link";
 import type { ReactNode } from "react";
-import { pageLink } from "@repo/ui/web/link-button";
+import { WordLink } from "@repo/ui/web/link-button";
 import { SectionHeader } from "@repo/ui/web/section-header";
 
 /** A heading in Resources, its count, and what is under it. */
@@ -36,5 +35,5 @@ export function SectionLink({
   href: string;
   children: string;
 }) {
-  return <Link href={href} {...pageLink(children)} />;
+  return <WordLink label={children} opens href={href} />;
 }

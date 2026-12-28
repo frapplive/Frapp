@@ -25,7 +25,7 @@ import {
 import { DropFoot, dropParts } from "../ui/drop-foot";
 import { DropWords } from "../ui/drop-words";
 import { holdHoverWord, useHoverWord } from "@repo/ui/phone/hover-word";
-import { SendButton } from "../ui/send-button";
+import { SendButton } from "@repo/ui/phone/send-button";
 import {
   AskAttachedChips,
   AskAttachPlus,
@@ -214,8 +214,6 @@ export function AskField({
             <SendButton
               testID="ask-stop"
               label={ASK_COPY.stop}
-              ready
-              why={null}
               glyph="stop"
               onPress={onStop}
             />
@@ -229,7 +227,6 @@ export function AskField({
                   label={ASK_COPY.send}
                   ready={!blocked}
                   why={waiting}
-                  glyph="send"
                   onPress={() => {
                     if (waiting !== null) say(waiting);
                     else if (dictating) heardSend.hold();

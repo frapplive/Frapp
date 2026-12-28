@@ -1,0 +1,48 @@
+/* GENERATED from day-section.look.ts. Don't edit: npm run looks:write -w packages/ui */
+@layer components {
+  .ui-day-section-section {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-day-section-section {
+    gap: var(--fr-spacing-2_5);
+  }
+  .ui-day-section-heading {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-day-section-heading {
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: var(--fr-spacing-2);
+  }
+  .ui-day-section-name {
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-day-section-name {
+    font-size: var(--fr-text-title);
+    line-height: var(--fr-text-title--line-height);
+    letter-spacing: var(--fr-text-title--letter-spacing);
+    font-weight: var(--fr-text-title--font-weight);
+    font-weight: var(--fr-font-weight-bold);
+    color: var(--fr-color-text);
+  }
+  .ui-day-section-after {
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-day-section-after {
+    font-size: var(--fr-text-label);
+    line-height: var(--fr-text-label--line-height);
+    letter-spacing: var(--fr-text-label--letter-spacing);
+    font-weight: var(--fr-text-label--font-weight);
+    color: var(--fr-color-text-muted);
+  }
+}

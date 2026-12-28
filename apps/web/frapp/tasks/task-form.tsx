@@ -13,10 +13,10 @@ import {
   type TaskFormSeed,
 } from "@repo/chat-core/task-form";
 import {
-  useAcceptAiSuggestion,
-  useMemberDisplayNames,
   type AiSuggestionGuess,
   type OpenTask,
+  useAcceptAiSuggestion,
+  useMemberDisplayNames,
 } from "@repo/hooks";
 import type { MinutesTaskRow } from "@repo/hooks/event-minutes";
 import {
@@ -68,8 +68,8 @@ import { TimeField } from "@repo/ui/web/time-field";
 import { toast } from "@repo/ui/web/toast";
 import { useUnsavedGuard } from "@repo/ui/web/unsaved-guard";
 import { Symbol } from "@repo/ui/web/symbol";
-import { TaskFace } from "../ui/task-card";
 import { TaskSteps } from "./task-steps";
+import { memberFace } from "@repo/hooks/member-face";
 
 /** What the shared form (`@repo/hooks/use-task-form`) borrows from web. */
 function useTaskFormKit(): TaskFormKit {
@@ -269,7 +269,8 @@ function TaskFormFrame({
   const guard = useUnsavedGuard({ changed: form.changed });
   const written = useStepsToWrite(form, rows.steps);
   const titleRef = useFocusFirst<HTMLTextAreaElement>(startsInName);
-  const { avatarFor, avatarTintFor } = useMemberDisplayNames();
+  const names = useMemberDisplayNames();
+  const { avatarFor, avatarTintFor } = names;
 
   return (
     <FormPane
@@ -293,7 +294,7 @@ function TaskFormFrame({
             box={whose.kind === "box" ? whose.box : null}
             lead={
               whose.kind === "face" ? (
-                <TaskFace userId={whose.userId} />
+                <Face size="medium" {...memberFace(names, whose.userId)} />
               ) : (
                 <Symbol name="people" size="regular" />
               )

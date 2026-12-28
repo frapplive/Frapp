@@ -1,9 +1,12 @@
 "use client";
 
 import { OWN_PROFILE_WORDS } from "@repo/hooks/own-profile";
-import { FactBars } from "../ui/fact-row";
-import { NameCardBars } from "../ui/name-card-bars";
-import { Skeleton, SkeletonWords } from "@repo/ui/web/skeleton";
+import {
+  Skeleton,
+  SkeletonNameCard,
+  SkeletonWords,
+} from "@repo/ui/web/skeleton";
+import { FactBars } from "@repo/ui/web/fact";
 
 /** Your numbers, on their way: the strip they stand in. */
 export function FigureBars() {
@@ -29,7 +32,7 @@ export function ProfileBars() {
       label={OWN_PROFILE_WORDS.loading}
       className="fr:flex fr:flex-col fr:gap-5"
     >
-      <NameCardBars />
+      <SkeletonNameCard />
       <FigureBars />
       <FactBars />
     </Skeleton>

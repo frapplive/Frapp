@@ -17,7 +17,7 @@ import { Option, Round } from "@repo/ui/phone/bar-middle";
 import { DropFoot, dropParts } from "../ui/drop-foot";
 import { DropWords } from "../ui/drop-words";
 import { Layer } from "@repo/ui/phone/layer";
-import { SendButton } from "../ui/send-button";
+import { SendButton } from "@repo/ui/phone/send-button";
 import { Symbol } from "@repo/ui/phone/symbol";
 import { BAR_WORD_MAX_SCALE } from "@repo/ui/phone/stands-on";
 import { Level, LiveDot, StillLevel } from "./recorder-parts";
@@ -276,8 +276,6 @@ export function NoteComposer({
               testID="save-note"
               label={RECORDING_SCREEN_WORDS.saveNote}
               ready={ready}
-              why={null}
-              glyph="send"
               inert={!ready}
               onPress={() => {
                 if (screen.add()) onAdded();

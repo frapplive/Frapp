@@ -18,7 +18,6 @@ import { useSelectChapter } from "@/lib/auth/select-chapter";
 import { useNetwork } from "@/lib/providers/network-provider";
 import { FOUND_PATH, HOME_PATH, JOIN_PATH } from "../../routes";
 import { chatAddress } from "../../shell/open-channel";
-import { useCopying } from "../../ui/copy";
 import { useFailureToast } from "@repo/ui/web/failure-toast";
 import { usePrefersReducedMotion } from "@repo/ui/web/reduced-motion";
 import { errorToast } from "@repo/ui/web/toast";
@@ -33,6 +32,7 @@ import { useHeldLogo } from "./held-logo";
 import { ReadyStep } from "./ready-step";
 import { SettingUpStep } from "./setting-up-step";
 import { ShareStep } from "./share-step";
+import { useCopying } from "@repo/ui/web/copy";
 
 const WAITS: FoundWaits = {
   hang: timing.chapterHangs,

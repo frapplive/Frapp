@@ -31,7 +31,7 @@ import {
   text,
 } from "@repo/theme/phone";
 import { usePosterSize } from "../ui/poster";
-import { useScrollLock } from "../ui/screen";
+import { useScrollLock } from "@repo/ui/phone/scroll-lock";
 import { Symbol } from "@repo/ui/phone/symbol";
 import { AlbumImage } from "./photo-square";
 

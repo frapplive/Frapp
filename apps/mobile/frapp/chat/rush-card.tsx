@@ -11,12 +11,17 @@ import {
 } from "@repo/hooks";
 import { memberViewVocabulary, vocab } from "@repo/org-archetypes";
 import { CHAT_CARD_WORDS, MORE_CARD_WORDS } from "@repo/validation";
-import { ChatCard } from "@repo/ui/phone/chat-card";
+import {
+  CardLine,
+  CardTitle,
+  CardType,
+  ChatCard,
+} from "@repo/ui/phone/chat-card";
 import { prospectPath } from "../shell/places";
 import { space } from "@repo/theme/phone";
 import { emojiText } from "@repo/ui/phone/emoji";
-import { CardLine, CardLink, CardTitle, CardType } from "../ui/message-card";
 import { useChapterModules } from "./chapter-modules";
+import { LinkButton } from "@repo/ui/phone/link-button";
 
 /**
  * A rush candidate added in a conversation (`kind: "rush"`, #3383), today's
@@ -59,7 +64,7 @@ export function RushCard({ payload }: { payload: RushPayload }) {
       </CardLine>
       {live && !recruitmentOff ? (
         <View style={styles.link}>
-          <CardLink
+          <LinkButton
             label={MORE_CARD_WORDS.openProspect}
             onPress={() => router.push(prospectPath(live.id))}
           />

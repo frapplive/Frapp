@@ -18,7 +18,6 @@ import { settingMark } from "@repo/hooks/settings-search";
 import { CONTROL_WORDS, ERROR_CARD_WORDS } from "@repo/validation";
 import { BrandMark } from "@repo/ui/web/brand-mark";
 import { Button } from "@repo/ui/web/button";
-import { CopyWordsButton } from "../ui/copy-button";
 import { Dialog } from "@repo/ui/web/dialog";
 import { IconButton } from "@repo/ui/web/icon-button";
 import { MoreMenu, type MenuEntry } from "@repo/ui/web/menu";
@@ -33,6 +32,7 @@ import {
   useDiscordRow,
   useGoogleCalendarRow,
 } from "./linked-apps-actions";
+import { CopyWordsButton } from "@repo/ui/web/copy-button";
 
 /**
  * Settings › Linked apps in the new Frapp (3F3, #7445; R15Settings): the

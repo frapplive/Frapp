@@ -12,12 +12,12 @@ import {
 import { RUSH_BID_COLOUR } from "@repo/hooks/rush-people";
 import type { RushBidVoteAnswer } from "@repo/validation";
 import { ProspectCard } from "@repo/ui/web/prospect";
-import { AnswerPills } from "../ui/answer-pills";
 import { Button } from "@repo/ui/web/button";
 import { IconButton } from "@repo/ui/web/icon-button";
 import { EmptyLine } from "@repo/ui/web/empty-line";
 import { BidVoteNamesPopover } from "./bid-vote-names";
 import { BidVoteActionButton, type TakeBidVoteAction } from "./bid-vote-stage";
+import { AnswerPills } from "@repo/ui/web/answer-pills";
 
 /**
  * Everybody in a vote, a card each (#7674): the viewer's answers, where each

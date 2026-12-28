@@ -13,7 +13,12 @@ import type { ChatMessage } from "@repo/chat-core/types";
 import { usePickableRoles, useRoles, useSetPickedRole } from "@repo/hooks";
 import { parseChapterRoles } from "@repo/hooks/chapter-roles";
 import { failureLine } from "@repo/hooks/error-copy";
-import { ChatCard } from "@repo/ui/web/chat-card";
+import {
+  CardLine,
+  CardTitle,
+  CardType,
+  ChatCard,
+} from "@repo/ui/web/chat-card";
 import { Button } from "@repo/ui/web/button";
 import { EmojiText } from "@repo/ui/web/emoji";
 import {
@@ -22,7 +27,6 @@ import {
   type ActionFailure,
 } from "@repo/ui/web/failure-toast";
 import { LinkButton } from "@repo/ui/web/link-button";
-import { CardLine, CardTitle, CardType } from "../ui/message-card";
 
 /**
  * A role picker in a conversation (#4958, #7590): an officer's list of
@@ -93,12 +97,10 @@ export function RolePickerCard({
   const heldUnknown = !pickable.heldKnown;
   let body;
   if (pickable.isLoading || (heldUnknown && !pickable.isError)) {
-    body = (
-      <CardLine className="fr:mt-2">{MORE_CARD_WORDS.rolesLoading}</CardLine>
-    );
+    body = <CardLine over="far">{MORE_CARD_WORDS.rolesLoading}</CardLine>;
   } else if (pickable.isError && (rows.length === 0 || heldUnknown)) {
     body = (
-      <CardLine className="fr:mt-2">
+      <CardLine over="far">
         {MORE_CARD_WORDS.rolesFailed}{" "}
         <LinkButton
           label={CHAT_CARD_WORDS.retry}
@@ -108,7 +110,7 @@ export function RolePickerCard({
       </CardLine>
     );
   } else if (rows.length === 0) {
-    body = <CardLine className="fr:mt-2">{MORE_CARD_WORDS.rolesGone}</CardLine>;
+    body = <CardLine over="far">{MORE_CARD_WORDS.rolesGone}</CardLine>;
   } else {
     body = (
       <ul className="fr:m-0 fr:mt-2 fr:flex fr:list-none fr:flex-col fr:divide-y fr:divide-line fr:p-0">

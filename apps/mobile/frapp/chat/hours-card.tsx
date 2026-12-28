@@ -16,10 +16,9 @@ import { serviceReviewPath } from "../shell/places";
 import { LinkButton } from "@repo/ui/phone/link-button";
 import { useCardServiceEntry } from "@repo/hooks/card-service-entry";
 import { MORE_CARD_WORDS } from "@repo/validation";
-import { ChatCard } from "@repo/ui/phone/chat-card";
+import { CardType, ChatCard } from "@repo/ui/phone/chat-card";
 import { color, space, text } from "@repo/theme/phone";
 import { emojiText } from "@repo/ui/phone/emoji";
-import { CardType } from "../ui/message-card";
 import { CardQuote } from "./card-quote";
 import type { RowKit } from "./row-kit";
 

@@ -1,0 +1,54 @@
+/* GENERATED from add-line.look.ts. Don't edit: npm run looks:write -w packages/ui */
+@layer components {
+  .ui-add-line-frame {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-add-line-frame {
+    flex-direction: row;
+    align-items: center;
+    gap: var(--fr-spacing-3);
+    min-height: var(--fr-spacing-row);
+    padding-left: var(--fr-spacing-control-inset);
+    padding-right: var(--fr-spacing-control-inset);
+  }
+  .ui-add-line-frame:where(.ui-add-line-frame--under-grips) {
+    padding-left: var(--fr-spacing-8);
+  }
+  .ui-add-line-symbol {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-add-line-symbol {
+    color: var(--fr-color-text-muted);
+  }
+  .ui-add-line-field {
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-add-line-field {
+    font-size: var(--fr-text-body);
+    line-height: var(--fr-text-body--line-height);
+    letter-spacing: var(--fr-text-body--letter-spacing);
+    font-weight: var(--fr-text-body--font-weight);
+    flex: 1 1 0%;
+    padding-block: var(--fr-spacing-2);
+    color: var(--fr-color-text);
+  }
+  .ui-add-line-field:where(.ui-add-line-field--by-touch) {
+    font-size: var(--fr-text-body-large);
+    line-height: var(--fr-text-body-large--line-height);
+    letter-spacing: var(--fr-text-body-large--letter-spacing);
+    font-weight: var(--fr-text-body-large--font-weight);
+    align-self: stretch;
+    padding-block: var(--fr-spacing-0);
+  }
+  .ui-add-line-field:where(.ui-add-line-field--now-held) {
+    opacity: var(--fr-opacity-disabled);
+  }
+}

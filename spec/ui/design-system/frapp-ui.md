@@ -187,7 +187,7 @@ A section that folds shows a chevron after its name.
 
 ### CopyWordsButton
 
-A copy button with words ("Copy the link"), where the button is still on screen after the press: the invite's link.
+[`packages/ui/src/copy-button`](../../../packages/ui/src/copy-button). A copy button with words ("Copy the link"), where the button is still on screen after the press: the invite's link.
 The button itself says how the copy went, with no toast: **Copied** with a check for two seconds, or **Couldn't copy** in red until it is pressed again (#8554). It keeps the width of its own words meanwhile, so nothing beside it moves. A press that makes a link copies it too, on the same button (`useInviteLink`). Making a link turns off the role's link before it, so the button waits until the links are read, and offers **Try again** when they can't be.
 On web the copy starts inside the press and the clipboard waits for the link, since Safari refuses one that starts after a request answers.
 A copy from a menu keeps its toast, since the menu closes on the press. `CopyButton` is the icon alone, beside a value that shows or as a header's one button; it turns into the check, and a refusal is a toast, since an icon has no room for the words.
@@ -242,9 +242,9 @@ On web it shows under the pointer and on keyboard focus, and a control can also 
 
 ### Sortable
 
-`Sortable` and `AddLine`: rows a person puts in order (#7283; R15Meetings' agenda), the same component on both apps.
+[`packages/ui/src/sortable`](../../../packages/ui/src/sortable) and [`add-line`](../../../packages/ui/src/add-line): rows a person puts in order (#7283; R15Meetings' agenda), the same component on both apps. Where a row lands and which slide aside is one sum for both ([`drag-list`](../../../packages/ui/src/drag-list)), which web's channel list and the Directory's order drag by too.
 
-- Each row has a grip. A drag by it lifts the row and the rows it passes slide out of its way; on the phone a finger on the grip does it and the screen holds still meanwhile (`Screen`'s scroll lock).
+- Each row has a grip. A drag by it lifts the row and the rows it passes slide out of its way; on the phone a finger on the grip does it and the screen holds still meanwhile (`packages/ui/src/scroll-lock`).
 - The keyboard and a screen reader never need the drag: on web the focused grip's up and down arrows move the row, and Ctrl or ⌘ with `]` and `[` nest it under the row above and bring it out; on the phone each row offers Move up and Move down. Each move says where the row landed ("Spring housing forms, 2 of 4").
 - A row's title wraps rather than truncating, since what is ordered is read whole, and its one meta line says where it came from. Its menu is its "..." (on web shown under the pointer and on focus) and a right click or a long press, as `Menu` says.
 - On the phone, two more options serve Arrange channels (#7696), which web's `Sortable` doesn't have yet: `grip="handle"` draws the three-line handle at each row's end in place of the grip before it (Paul picked the drawn handle, 2026-12-11), and a `heading` row is drawn in the label type and heard as a header, still with its moves. A list whose rows move in groups says which moves each row offers (`steps`), and a drop that doesn't land the row at its place says where it went.
@@ -361,7 +361,7 @@ A task, the ticket's sibling: `TaskCard` in [`packages/ui/src/task-card`](../../
 - The rest is charcoal: its name, and one line saying when it is wanted or who is asking. One past its day says so in a warm red. One of your own that is done is struck through.
 - One anyone may take has a gold Claim (`take`), and one an officer can sign off from a conversation has Confirm. One that can't be pressed right now is greyed (`held`), and a press says why. Someone who may only see it gets the card with no button.
 - Cards stand one under another, never two across. `small` is one in web's sidebar.
-- The card holds no press. Each app's `ui/task-card.tsx` puts its link, its box, its button, its menu and its focus ring over it (`PressedTask`), and a tick can be undone where it was made.
+- The card holds no press. `PressedTask`, in the same folder, puts its link, its box, its button, its menu and its focus ring over it, and a tick can be undone where it was made.
 
 ### EventTicket
 
@@ -395,7 +395,7 @@ A meeting by the day it was held: `DayTicket` in [`packages/ui/src/day-ticket`](
 - It never turns from grey to a colour as the page loads: a shape stands in until the type is known.
 - Its button is gold where it is what the page is for, and `quiet` where it may be left alone (Add, Open).
 - Picked out of a few (`picked`), it has a gold ring and a gold check at its end.
-- Each app's `ui/day-ticket.tsx` puts its press, its button and its "..." over it (`PressedMeeting`).
+- `PressedMeeting`, in the same folder, puts its press, its button and its "..." over it.
 
 ### OpenedDay
 
@@ -417,7 +417,7 @@ Something a meeting settled: `Decision` in [`packages/ui/src/decision`](../../..
 
 ### Adding
 
-The last line of a list being written, a plus and what it adds ("Add a decision"): `Adding` in [`packages/ui/src/adding`](../../../packages/ui/src/adding). Each app's `ui/add-more.tsx` gives it its press.
+The last line of a list being written, a plus and what it adds ("Add a decision"): `Adding` in [`packages/ui/src/adding`](../../../packages/ui/src/adding). `AddMore` beside it is the same line as a press.
 
 ### ClassCard
 
@@ -519,11 +519,11 @@ A number of your own, on its kind's color: `Tally` and `TallyTile` in [`packages
 A card posted in a conversation (a poll, posted minutes, and since #7590 a sign-up, Find a time, a form, points, hours, a role picker, a rush candidate and an announcement, and since #5985 the day's sign-ups; a posted Ask answer is drawn without the frame, as text to read, an event is its own [`Ticket`](#ticket) and a task its own [`TaskCard`](#taskcard)), drawn inside its message under the sender's line (R6Cards, #6450; minutes R15Meetings, #7285).
 `ChatCard` (`packages/ui/src/chat-card/`) is the frame: the raised surface with a hairline edge and group corners, no wider than a dialog (`max-w-dialog`, 420), with an event type's colour as a stripe down the left (`plain` for a type with none).
 `flush` takes its padding away for a card that is a list (the day's sign-ups): the rows are `Row`s running edge to edge, under a title that keeps the card's own inset.
-Inside it, in order: `CardType` (the type line, "Poll · Pick any"), `CardTitle` (the member's own words), `CardLine` (facts or a state, quiet), and `CardLink` (where the card goes for what it doesn't do itself: Open on minutes).
+Inside it, in order: `CardType` (the type line, "Poll · Pick any"), `CardTitle` (the member's own words), `CardLine` (facts or a state, quiet), and a quiet link (where the card goes for what it doesn't do itself: Open on minutes).
 It is the one place a box goes around content in a list: a card is a thing someone posted, not a row, so "A row is never wrapped in a card" (§ Row) doesn't reach it.
 A poll's options each lead with a `ChoiceMark` (#8070): round on a poll that takes one pick, square on one that takes any (`choice_mode: "multi"`), empty as a ring and ticked as the main button's white with a dark tick once the viewer picked it, as a `Checkbox`'s box is drawn; a closed, sending or Polls-off card keeps the marks, dimmed. The card's words, the type line's "Poll · Pick any" among them, are in [`spec/behavior/chat/README.md`](../../behavior/chat/README.md). To a screen reader the options are a radio group or a group of checkboxes named by the question, each its own Tab stop with no arrow keys between them, because a press is a vote.
 A Find a time's times (#9181) each have three `AnswerMark`s ([`packages/ui/src/answer-mark`](../../../packages/ui/src/answer-mark)), Yes, If needed and No, under one set of headings: a small round button that fills in its answer's colour when it holds the viewer's. Its touch target is 44 though it is drawn at 32. The time beside them opens who gave which answer, so names never crowd the card.
-Web and the phone draw the same frame from one look, and the same lines and words inside it (`apps/web/frapp/ui/message-card.tsx`, `apps/mobile/frapp/ui/message-card.tsx`; the phone's since #6994), worded from `@repo/chat-core/card-lines` and `CHAT_CARD_WORDS`. Where each card goes is in [`spec/behavior/chat/README.md`](../../behavior/chat/README.md).
+Web and the phone draw the frame and the lines inside it from that one look, worded from `@repo/chat-core/card-lines` and `CHAT_CARD_WORDS`. Where each card goes is in [`spec/behavior/chat/README.md`](../../behavior/chat/README.md).
 
 ### Frapp Intelligence
 
@@ -694,12 +694,11 @@ An emailed code typed one box a digit (`packages/ui/src/code-boxes`): the intere
 
 ### BulletBox
 
-`BulletBox`, bullets typed where they are read, one line a bullet: the minutes' In short and Announcements ([#7288](https://github.com/frapplive/Frapp/issues/7288)). It has no box round it ([#9147](https://github.com/frapplive/Frapp/issues/9147)): it is [`Points`](#points), and Add a line under them.
+[`packages/ui/src/bullet-box`](../../../packages/ui/src/bullet-box): `BulletBox`, bullets typed where they are read, one line a bullet: the minutes' In short and Announcements ([#7288](https://github.com/frapplive/Frapp/issues/7288)). It has no box round it ([#9147](https://github.com/frapplive/Frapp/issues/9147)): it is [`Points`](#points), and Add a line under them.
 
 - Enter splits the line at the caret into a new bullet under it; Backspace at the start of a line joins it to the one above. A pasted block of lines becomes a bullet each, its markers taken off.
 - Its value is the section's text, one bullet a line, blank ones dropped; the line rules are `@repo/validation`'s (`bulletSplit`, `bulletJoinUp`, `bulletLinesOf`, `bulletTextOf`), so both apps split and join the same way.
 - A long bullet wraps and its line grows; there is always one line to type in.
-- On the phone it is the same lines and the same rules (`apps/mobile/frapp/ui/bullet-box.tsx`).
 
 ### Checkbox
 

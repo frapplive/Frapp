@@ -1,3 +1,4 @@
+import type { Ref } from "react";
 import {
   StyleSheet,
   TextInput,
@@ -23,6 +24,7 @@ export function PaperField({
   /** The look of the words it stands in place of. */
   at: { testID: string; style?: unknown };
   role: TypeRoleName;
+  ref?: Ref<TextInput>;
 } & Pick<
     TextInputProps,
     | "autoCapitalize"
@@ -32,6 +34,8 @@ export function PaperField({
     | "keyboardType"
     | "maxLength"
     | "onBlur"
+    | "onKeyPress"
+    | "onSelectionChange"
     | "onSubmitEditing"
     | "placeholder"
     | "returnKeyType"

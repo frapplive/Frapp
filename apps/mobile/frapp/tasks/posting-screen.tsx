@@ -19,7 +19,6 @@ import { WhoFinder } from "../calendar/who-finder";
 import { usePaidWriteHold } from "../chat/chapter-modules";
 import { SHELL_PATHS, postingEditPath, taskPath } from "../shell/places";
 import { color, size, space, text } from "@repo/theme/phone";
-import { RecordBars } from "../ui/record-bars";
 import { HeaderMenu } from "../ui/header-menu";
 import { AtInset } from "@repo/ui/phone/edge";
 import { useInFront } from "@repo/ui/phone/in-front";
@@ -33,6 +32,7 @@ import { ErrorCard } from "@repo/ui/phone/error-card";
 import { tellAs, toast } from "@repo/ui/phone/toast";
 import { TASK_NAME_AWAY, useTopName } from "@repo/ui/phone/way-back";
 import { ConfirmStep } from "./task-sheets";
+import { SkeletonRecord } from "@repo/ui/phone/skeleton";
 
 type Ready = Extract<PostingPageData, { status: "ready" }>;
 
@@ -159,7 +159,7 @@ function PostingScreenBody({
 }) {
   switch (page.status) {
     case "loading":
-      return <RecordBars label={POSTING_PAGE_WORDS.loading} />;
+      return <SkeletonRecord label={POSTING_PAGE_WORDS.loading} />;
     case "gone":
       return (
         <AtInset style={styles.gone}>

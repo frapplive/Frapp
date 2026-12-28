@@ -33,11 +33,11 @@ import {
   type ActionFailure,
   useFailureToast,
 } from "@repo/ui/web/failure-toast";
-import { FactRow } from "../ui/fact-row";
 import { Field, TextField } from "@repo/ui/web/field";
 import { Picker } from "@repo/ui/web/picker";
 import { Switch } from "@repo/ui/web/switch";
 import { clearFailure, errorToast, toast } from "@repo/ui/web/toast";
+import { FactRow, type FactRowProps } from "@repo/ui/web/fact";
 
 /** The name its error toast goes by: a new save takes the last one down. */
 const SAVE_FAILED = "own-details: save failed";
@@ -98,16 +98,19 @@ export function useOwnDetailRows(): {
   };
   const typed = fields.find((field) => field.field_id === editing) ?? null;
   const rows = fields.map((field) => {
-    const note =
+    const mark =
       field.visibility === "chapter"
         ? undefined
-        : CUSTOM_FIELD_AUDIENCE_LINE[field.visibility];
+        : ({
+            symbol: "hidden",
+            word: CUSTOM_FIELD_AUDIENCE_LINE[field.visibility],
+          } as const);
     if (field.type === "select" || field.type === "boolean") {
       return (
         <InlineFact
           key={field.field_id}
           field={field}
-          note={note}
+          mark={mark}
           disabled={update.isPending}
           onSave={(value) => saveOne(field, value)}
         />
@@ -118,7 +121,7 @@ export function useOwnDetailRows(): {
         key={field.field_id}
         label={field.label}
         value={formatCustomFieldValue(field.type, field.value)}
-        mark={note}
+        mark={mark}
         track="Profile fact"
         onPress={() => setEditing(field.field_id)}
       />
@@ -227,12 +230,12 @@ function NicknameForm({
 /** A pick or a yes-or-no, changed in its own row and saved at once. */
 function InlineFact({
   field,
-  note,
+  mark,
   disabled,
   onSave,
 }: {
   field: OwnCustomField;
-  note?: string;
+  mark?: FactRowProps["mark"];
   disabled: boolean;
   onSave: (value: string) => void;
 }) {
@@ -264,7 +267,7 @@ function InlineFact({
         align="end"
       />
     );
-  return <FactRow label={field.label} mark={note} control={control} />;
+  return <FactRow label={field.label} mark={mark} control={control} />;
 }
 
 /** A typed field's short dialog: its box, then Cancel and Save. */

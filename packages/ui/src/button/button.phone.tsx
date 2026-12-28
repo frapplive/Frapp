@@ -56,6 +56,7 @@ export function Button({ size: step = "large", ...props }: ButtonProps) {
     unmet = null,
     pending = false,
     wide = false,
+    picked,
   } = props;
   const ui = useLook();
   const onHouse = useOnHouse();
@@ -111,6 +112,7 @@ export function Button({ size: step = "large", ...props }: ButtonProps) {
         accessibilityState={{
           disabled: held,
           busy: pending,
+          selected: picked,
           expanded: opensMenu ? menuOpen : undefined,
         }}
         hitSlop={step === "small" ? SMALL_REACH : undefined}
@@ -126,6 +128,7 @@ export function Button({ size: step = "large", ...props }: ButtonProps) {
           {...words}
           style={[words.style, { color: ink }]}
           numberOfLines={1}
+          adjustsFontSizeToFit={step === "answer"}
           // The bar's row is one height.
           maxFontSizeMultiplier={bar ? BAR_WORD_MAX_SCALE : undefined}
         >

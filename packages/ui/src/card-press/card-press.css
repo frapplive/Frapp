@@ -1,0 +1,35 @@
+/* GENERATED from card-press.look.ts. Don't edit: npm run looks:write -w packages/ui */
+@layer components {
+  .ui-card-press-frame {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-card-press-frame {
+    border-radius: var(--fr-radius-group);
+  }
+  .ui-card-press-frame:where(.ui-card-press-frame--corners-control) {
+    border-radius: var(--fr-radius-control);
+  }
+  .ui-card-press-frame:where(.ui-card-press-frame--corners-tile) {
+    border-radius: var(--fr-radius-tile);
+  }
+  .ui-card-press-frame:where(.ui-card-press-frame--corners-chip) {
+    border-radius: var(--fr-radius-chip);
+  }
+  .ui-card-press-frame:where(.ui-card-press-frame--ring-current) {
+    box-shadow: 0 0 0 2px var(--fr-color-pane), 0 0 0 4px var(--fr-color-text);
+  }
+  .ui-card-press-frame:where(.ui-card-press-frame--ring-picked) {
+    box-shadow: 0 0 0 2px var(--fr-color-pane), 0 0 0 4px var(--fr-color-event-amber);
+  }
+  @media (hover: hover) {
+    .ui-card-press-frame:where(.ui-card-press-frame--hover-fill:hover:not(:disabled, [aria-disabled="true"])) {
+      background-color: var(--fr-color-fill-hover);
+    }
+  }
+  .ui-card-press-frame:where(.ui-card-press-frame--press-down:active:not(:disabled, [aria-disabled="true"])) {
+    opacity: var(--fr-opacity-pressed);
+  }
+}

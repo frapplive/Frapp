@@ -7,8 +7,8 @@ import {
   useDocumentDownloadUrl,
 } from "@repo/hooks";
 import { failureLine } from "@repo/hooks/error-copy";
-import { copyText } from "../ui/copy";
 import { errorToast } from "@repo/ui/web/toast";
+import { copyText } from "@repo/ui/web/copy";
 
 /**
  * What a file's menu does wherever the file is listed: Resources' own menu

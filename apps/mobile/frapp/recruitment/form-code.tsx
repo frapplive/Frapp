@@ -14,11 +14,11 @@ import { webAppOrigin } from "@/lib/onboarding/chapter-wizard/invite-link";
 import { safeFileStem, shareRemoteFile } from "@/lib/share-remote-file";
 import type { BarMain } from "@repo/ui/phone/bar-main";
 import { Button } from "@repo/ui/phone/button";
-import { CopyButton } from "../ui/copy-button";
 import { pressTag } from "@repo/ui/phone/press-name";
 import { shareLink } from "../ui/share-link";
 import { errorToast } from "@repo/ui/phone/toast";
 import { CodeFullScreen, markOf } from "./code-full-screen";
+import { CopyButton } from "@repo/ui/phone/copy-button";
 
 /** A form's link in full. */
 export const formUrl = (path: string) => interestFormUrl(webAppOrigin(), path);

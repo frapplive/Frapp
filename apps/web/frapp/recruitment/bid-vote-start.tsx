@@ -36,8 +36,8 @@ import { Row } from "@repo/ui/web/row";
 import { LinkButton } from "@repo/ui/web/link-button";
 import { Choice } from "@repo/ui/web/segments";
 import { Symbol } from "@repo/ui/web/symbol";
-import { PressedTask } from "../ui/task-card";
 import { tellAs } from "@repo/ui/web/toast";
+import { PressedTask } from "@repo/ui/web/task-card";
 
 const tell = tellAs("bid-vote-start: line");
 

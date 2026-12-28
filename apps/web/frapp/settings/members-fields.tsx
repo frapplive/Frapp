@@ -37,7 +37,8 @@ import { Picker } from "@repo/ui/web/picker";
 import { Group } from "@repo/ui/web/group";
 import { Row, RowValue } from "@repo/ui/web/row";
 import { SectionHeader } from "@repo/ui/web/section-header";
-import { AddLine, Sortable } from "../ui/sortable";
+import { AddLine } from "@repo/ui/web/add-line";
+import { Sortable } from "@repo/ui/web/sortable";
 import { EmptyLine } from "@repo/ui/web/empty-line";
 import { ErrorCard } from "@repo/ui/web/error-card";
 import { Skeleton, SkeletonRow } from "@repo/ui/web/skeleton";
@@ -194,7 +195,10 @@ function FieldList({
       rows={fields.map((field) => ({
         key: field.id,
         label: field.label,
-        title: <OpenName name={field.label} onOpen={() => onOpen(field.id)} />,
+        title: field.label,
+        titleControl: (
+          <OpenName name={field.label} onOpen={() => onOpen(field.id)} />
+        ),
         meta: memberFieldMeta(field),
         // Its one action is a button, not a one-item menu (#7900).
         trailing: chatOnly ? undefined : (

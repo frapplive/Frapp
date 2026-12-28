@@ -1140,8 +1140,8 @@ export type TypeRoleName = keyof typeof type;
 
 /**
  * The chat composer's anatomy (#7626), once for web and the phone: how big
- * each part is, how far apart, what type the words are set in, what Send
- * is filled with, and which glyph each control draws. Web's stylesheet
+ * each part is, how far apart, what type the words are set in, and which
+ * glyph each control draws. Web's stylesheet
  * gets its `--spacing-composer-*` variables from here (`frapp-css.ts`) and
  * `./phone` re-exports it, so the two composers can't size or
  * colour a part differently. What shows when is the composer model
@@ -1238,19 +1238,6 @@ export const composerAnatomy = {
    * Web's panes set the space around their composer themselves.
    */
   above: space[2.5],
-  /** The box's corner and Send's, by radius name, so a shape set reaches both. */
-  corner: "composer",
-  sendCorner: "send",
-  /** Send's fill and glyph colour, ready and grey (Paul, 2026-11-28), by colour name. */
-  send: {
-    fill: "mainButton",
-    /** Under a pointer (web) and under a finger (the phone). */
-    fillHover: "mainButtonHover",
-    fillPressed: "mainButtonPressed",
-    on: "onMainButton",
-    fillOff: "fillActive",
-    onOff: "textOff",
-  },
   /** The glyph each control draws, by its semantic name (the phone's `Symbol` names). */
   glyph: {
     plus: "plus",
@@ -1264,9 +1251,6 @@ export const composerAnatomy = {
   },
 } as const satisfies Record<string, unknown> & {
   field: TypeRoleName;
-  corner: keyof typeof radius;
-  sendCorner: keyof typeof radius;
-  send: Record<string, ColorToken>;
 };
 
 /**
@@ -1563,6 +1547,12 @@ export const timing = {
   hoverWordDelay: 400,
   /** Web: inside this long after one word closed, the next shows at once. */
   hoverWordSkip: 200,
+  /**
+   * The phone: how long a press waits for the keyboard's last change. On a
+   * simulator the change was heard up to 11 ms after the press (#9105); this
+   * leaves a busy phone room, and is too short to notice.
+   */
+  keyboardSettle: 50,
   /** The phone: how long a word stays up after the tap that asked for it. */
   hoverWordShown: 2400,
   /** The phone: the same, for a word with a second line to read. */

@@ -57,6 +57,17 @@ export const buttonStates: Record<
     props: { label: "Next person", variant: "accent", size: "stage" },
     draws: ["frame", "label"],
   },
+  "one of its answers, the one given": {
+    props: {
+      label: "Yes",
+      variant: "main",
+      size: "answer",
+      symbol: "check",
+      picked: true,
+    },
+    draws: ["frame", "label"],
+    symbols: ["check"],
+  },
   "with an account's mark": {
     props: { label: "Continue with Google", brand: "google", wide: true },
     draws: ["frame", "label"],

@@ -1,5 +1,6 @@
-import { color, opacity, radius } from "@repo/theme/phone";
-import { describe, expect, it } from "vitest";
+import { color, opacity, radius, size } from "@repo/theme/phone";
+import { Pressable } from "react-native";
+import { describe, expect, it, vi } from "vitest";
 import {
   draw,
   drawnAlike,
@@ -7,11 +8,21 @@ import {
   partsOnWeb,
   styleOnPhone,
 } from "../../testing/parts";
+import { HoverWords } from "../hover-word/hover-word.web";
 import { glyphLook } from "../glyph/glyph.look";
 import { choiceMarkLook } from "./choice-mark.look";
-import { ChoiceMark as PhoneMark } from "./choice-mark.phone";
+import {
+  ChoiceMark as PhoneMark,
+  CircleButton as PhoneCircle,
+} from "./choice-mark.phone";
 import { choiceMarkStates } from "./choice-mark.states";
-import { ChoiceMark as WebMark } from "./choice-mark.web";
+import {
+  ChoiceMark as WebMark,
+  CircleButton as WebCircle,
+} from "./choice-mark.web";
+
+// A hover word waits on it.
+vi.stubGlobal("window", globalThis);
 
 describe.each(Object.entries(choiceMarkStates))("%s", (_, state) => {
   it("is one frame, ticked once it is picked, on both", () => {
@@ -49,4 +60,34 @@ it("tells one from any by its shape, and a picked one by its fill", () => {
   expect(styleOf("picked, and it can't be changed").opacity).toBe(
     opacity.disabled,
   );
+});
+
+describe("the mark as a press", () => {
+  const props = {
+    label: "Mark Sam Lee joined",
+    track: "board: joined",
+    overdue: true,
+  };
+
+  it("looks alike on both, and says whose it is", () => {
+    const onPress = vi.fn();
+    const web = draw(HoverWords, {
+      children: <WebCircle {...props} word="Mark joined" onPress={onPress} />,
+    });
+    const phone = draw(PhoneCircle, { ...props, onPress });
+    const { onWeb, onPhone } = drawnAlike(choiceMarkLook, web, phone);
+    expect(onWeb).toEqual(onPhone);
+    const button = web.findByType("button").props;
+    const pressable = phone.findByType(Pressable).props;
+    expect(button["aria-label"]).toBe(props.label);
+    expect(pressable.accessibilityLabel).toBe(props.label);
+    const { top, bottom, left, right } = pressable.hitSlop;
+    expect(size.icon + top + bottom).toBeGreaterThanOrEqual(size.touch);
+    expect(size.icon + left + right).toBeGreaterThanOrEqual(size.touch);
+    pressable.onPress();
+    button.onClick({ detail: 1 });
+    // The second of a double click may land on what came in its place.
+    button.onClick({ detail: 2 });
+    expect(onPress).toHaveBeenCalledTimes(2);
+  });
 });

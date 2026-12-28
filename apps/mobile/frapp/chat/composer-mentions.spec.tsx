@@ -317,7 +317,8 @@ describe("the phone composer's @ list (R6Composer)", () => {
     ]);
     // A line between the people and the roles, and nowhere else.
     const lines = list()!.findAll(
-      (node) => node.props.testID === "menu-row.line" && typeof node.type === "string",
+      (node) =>
+        node.props.testID === "menu-row.line" && typeof node.type === "string",
     );
     expect(lines).toHaveLength(1);
     // A role the member may not ping is never offered.
@@ -805,7 +806,8 @@ describe("Send later keeps the @ picks", () => {
     const later = async () => {
       const button = tree!.root.find(
         (node) =>
-          typeof node.type === "string" && node.props.testID === "send-button",
+          typeof node.type === "string" &&
+          node.props.testID === "send-button.frame",
       );
       await act(async () => button.props.onLongPress());
       const [row] = tree!.root.findAll(

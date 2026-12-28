@@ -1,9 +1,18 @@
-import { TickBox } from "../box/box.web";
+"use client";
+
+import type { PaperBox } from "@repo/hooks/paper-box";
+import { moreLabel } from "@repo/validation";
+import { Children, type ReactNode } from "react";
+import { BoxPress, TickBox } from "../box/box.web";
+import { CardPress, CardRead } from "../card-press/card-press.web";
 import { Details } from "../detail/detail.web";
+import { EmojiText } from "../emoji/emoji.web";
 import { Glyph } from "../glyph/glyph.web";
 import { Labels } from "../label/label.web";
 import { webLook } from "../look/web";
-import { Take } from "../take/take.web";
+import { ContextMenu, type MenuEntries, MoreMenu } from "../menu/menu.web";
+import { Symbol, type SymbolName } from "../symbol/symbol.web";
+import { type CardTake, Take, TakePress } from "../take/take.web";
 import type { TaskCardLook } from "./task-card.look";
 import {
   openedTaskPicks,
@@ -161,6 +170,139 @@ export function TaskStep(props: TaskStepProps<string>) {
       </div>
       {over}
       {remove?.(<Glyph name="cross" tone="card" />)}
+    </div>
+  );
+}
+
+/**
+ * What waits on somebody, under the pointer: it goes to `href`, or a press is
+ * `onOpen`'s, or with neither and no menu it is only read, and a right click
+ * is its menu. Its box and its gold button are presses of their own beside the
+ * card's and not inside it, so a keyboard finds each.
+ */
+export function PressedTask({
+  track,
+  title,
+  line,
+  label = [title, line].filter(Boolean).join(", "),
+  late,
+  box,
+  icon,
+  small = false,
+  lead = icon ? (
+    <Symbol name={icon} size={small ? "small" : "regular"} />
+  ) : undefined,
+  take,
+  end,
+  menu,
+  menuLabel = moreLabel(title),
+  more = false,
+  current = false,
+  href,
+  warm,
+  onOpen,
+}: {
+  track: string;
+  title: string;
+  line?: string;
+  /** All it says, in one line. */
+  label?: string;
+  late?: boolean;
+  /** Its box, with the press that ticks it, or only drawn. */
+  box?: PaperBox | "open" | "done" | "free" | null;
+  /** What it is, or whose (`lead`), where there is no box. */
+  icon?: SymbolName;
+  lead?: ReactNode;
+  take?: CardTake | null;
+  end?: ReactNode;
+  /** Its right click. */
+  menu?: MenuEntries;
+  menuLabel?: string;
+  /** Its menu has a ⋯ on it too. */
+  more?: boolean;
+  /** What it goes to is open beside it, or it is the one a link named. */
+  current?: boolean;
+  /** One in the sidebar. */
+  small?: boolean;
+  href?: string;
+  /** `warmsAddress` of where `onOpen` goes. */
+  warm?: { "data-warm": string };
+  onOpen?: () => void;
+}) {
+  const press = box && typeof box !== "string" ? box : null;
+  const worn = {
+    label,
+    corners: small ? "control" : undefined,
+    ring: current ? "current" : undefined,
+  } as const;
+  const drawn = (
+    <TaskCard
+      title={<EmojiText text={title} />}
+      line={line}
+      late={late}
+      box={press ? (press.done ? "done" : "open") : (box as "open" | null)}
+      lead={lead}
+      take={take?.word}
+      held={take ? take.unmet !== null || take.pending : undefined}
+      end={end}
+      corner={more ? "menu" : undefined}
+      small={small}
+    />
+  );
+  const card = (
+    <div className="fr:relative fr:min-w-0">
+      {href ? (
+        <CardPress
+          {...worn}
+          track={track}
+          href={href}
+          aria-current={current || undefined}
+        >
+          {drawn}
+        </CardPress>
+      ) : onOpen || menu ? (
+        <CardPress
+          {...worn}
+          track={track}
+          // Its menu's, where it opens nothing: a keyboard finds it here.
+          aria-disabled={onOpen ? undefined : true}
+          {...warm}
+          onClick={onOpen}
+        >
+          {drawn}
+        </CardPress>
+      ) : (
+        // Nothing to open and no menu, so nothing to press.
+        <CardRead {...worn}>{drawn}</CardRead>
+      )}
+      {press ? <BoxPress box={press} over={small ? "small" : "side"} /> : null}
+      {take ? <TakePress take={take} /> : null}
+      {more && menu ? (
+        <span className="fr:absolute fr:inset-y-0 fr:right-2 fr:flex fr:items-center">
+          <MoreMenu size="small" label={menuLabel} entries={menu} />
+        </span>
+      ) : null}
+    </div>
+  );
+  if (!menu || (typeof menu !== "function" && menu.length === 0)) return card;
+  return (
+    <ContextMenu entries={menu} label={menuLabel}>
+      {card}
+    </ContextMenu>
+  );
+}
+
+/** Cards, one under another. */
+export function TaskStack({ children }: { children: ReactNode }) {
+  return (
+    <div role="list" className="fr:flex fr:flex-col fr:gap-2.5">
+      {Children.map(children, (child) =>
+        child ? (
+          <div role="listitem" className="fr:min-w-0">
+            {child}
+          </div>
+        ) : null,
+      )}
     </div>
   );
 }

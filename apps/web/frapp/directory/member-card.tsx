@@ -55,16 +55,14 @@ import { PointLines } from "../profile/point-lines";
 import { AdjustForm } from "../settings/points-tools";
 import { chatAddress } from "../shell/open-channel";
 import { Button } from "@repo/ui/web/button";
-import { copyText } from "../ui/copy";
 import { Dialog } from "@repo/ui/web/dialog";
 import { EmptyPlace } from "@repo/ui/web/empty-place";
 import { Face } from "@repo/ui/web/face";
-import { FactRow } from "../ui/fact-row";
 import { Field, TextField } from "@repo/ui/web/field";
 import { Group } from "@repo/ui/web/group";
 import { EmptyLine } from "@repo/ui/web/empty-line";
 import { ErrorCard } from "@repo/ui/web/error-card";
-import { Skeleton, SkeletonRow } from "@repo/ui/web/skeleton";
+import { Skeleton, SkeletonNameCard, SkeletonRow } from "@repo/ui/web/skeleton";
 import { SectionHeader } from "@repo/ui/web/section-header";
 import type { SymbolName } from "@repo/ui/web/symbol";
 import { tellAs } from "@repo/ui/web/toast";
@@ -72,10 +70,11 @@ import { MemberRolesDialog } from "./member-roles";
 import { IconButton } from "@repo/ui/web/icon-button";
 import { cn } from "../ui/cn";
 import { MoreMenu } from "@repo/ui/web/menu";
-import { NameCardBars } from "../ui/name-card-bars";
-import { PAPER_PART_CLASS } from "../ui/paper";
+import { PART_PRESS_CLASS } from "@repo/ui/web/card-press";
 import { pressAttributes } from "@repo/ui/web/press-name";
 import { CONTROL_WORDS, MEMBER_CONTACT_COPY } from "@repo/validation";
+import { copyText } from "@repo/ui/web/copy";
+import { FactRow } from "@repo/ui/web/fact";
 
 /** The way back from a step inside the card, for whoever holds its Escape. */
 export type MemberCardStepBack = RefObject<(() => void) | null>;
@@ -189,7 +188,7 @@ export function MemberCard({
           </>
         ) : (
           <Skeleton label={WORDS.memberLoading}>
-            <NameCardBars />
+            <SkeletonNameCard />
           </Skeleton>
         )}
       </div>
@@ -406,7 +405,7 @@ function MemberBody({
               type="button"
               {...pressAttributes("member-card: more roles")}
               onClick={body.more?.press}
-              className={cn(PAPER_PART_CLASS, "fr:rounded-full")}
+              className={cn(PART_PRESS_CLASS, "fr:rounded-full")}
             >
               {chip}
             </button>

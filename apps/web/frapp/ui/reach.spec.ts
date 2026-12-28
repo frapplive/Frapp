@@ -60,19 +60,19 @@ const WITHOUT_REACH: { file: string; marker: string; why: string }[] = [
     why: "an empty place's picture, 82 tall or more and hidden from a screen reader; the button beside it does the same",
   },
   {
-    file: "day-ticket.tsx",
-    marker: "{...pressed}",
-    why: "a meeting's ticket: the whole of it is the target, 72 tall or more",
+    file: "card-press.web.tsx",
+    marker: "{...worn}",
+    why: "a meeting's ticket or a task's card: the whole of it is the target, 48 tall or more",
   },
   {
-    file: "task-card.tsx",
-    marker: "{...pressed}",
-    why: "a task's card: the whole of it is the target, 48 tall or more",
+    file: "box.web.tsx",
+    marker: "OVER_CLASSES",
+    why: "a card's end with its box, as tall as the card: a reach past it would take the card's own press",
   },
   {
-    file: "task-card.tsx",
+    file: "take.web.tsx",
     marker: "OVER_CLASS",
-    why: "a card's cream end or its gold button, as tall as the card: a reach past it would take the card's own press",
+    why: "a card's gold button, as tall as the card: a reach past it would take the card's own press",
   },
 ];
 

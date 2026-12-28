@@ -5,7 +5,7 @@ import { TaskStep } from "@repo/ui/phone/task-card";
 import { selectionHaptic } from "@repo/ui/phone/haptics";
 import { PaperField } from "@repo/ui/phone/paper-field";
 import { RemovePress } from "../ui/remove-press";
-import { BoxPress } from "../ui/task-card";
+import { BoxPress } from "@repo/ui/phone/box";
 
 /**
  * The steps on an opened task, web's `TaskSteps`: a press ticks one, its ×

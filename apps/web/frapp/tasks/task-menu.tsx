@@ -15,7 +15,6 @@ import { moreLabel } from "@repo/validation";
 import { usePaidWriteHold } from "../chat/chapter-modules";
 import { useCalendarMoves } from "../calendar/calendar-moves";
 import { SendInChatPicker } from "../chat/send-in-chat-picker";
-import { copyText } from "../ui/copy";
 import { type MenuEntry } from "@repo/ui/web/menu";
 import type { SymbolName } from "@repo/ui/web/symbol";
 import { errorToast, tellNoticeAs, toast } from "@repo/ui/web/toast";
@@ -26,6 +25,7 @@ import {
   taskPagePath,
   taskReassignPath,
 } from "./task-paths";
+import { copyText } from "@repo/ui/web/copy";
 
 const TELL_DONE = tellNoticeAs("task-menu: mark done");
 const TELL_MOVED = tellNoticeAs("task-menu: due moved");

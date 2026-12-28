@@ -6,10 +6,14 @@ import {
   recordMentionToken,
   type MinutesCardPayload,
 } from "@repo/validation";
-import { ChatCard } from "@repo/ui/phone/chat-card";
+import {
+  CardLine,
+  CardTitle,
+  CardType,
+  ChatCard,
+} from "@repo/ui/phone/chat-card";
 import { space } from "@repo/theme/phone";
 import { Button } from "@repo/ui/phone/button";
-import { CardLine, CardTitle, CardType } from "../ui/message-card";
 import { openBodyLink } from "./open-link";
 
 /**
@@ -39,7 +43,7 @@ export function MinutesCard({ payload }: { payload: MinutesCardPayload }) {
       <CardType>{MINUTES_CARD_WORDS.type}</CardType>
       <CardTitle text={payload.title} />
       <View style={styles.foot}>
-        <CardLine style={styles.line}>{minutesCardLine(payload)}</CardLine>
+        <CardLine place="fills">{minutesCardLine(payload)}</CardLine>
         {eventId ? (
           <Button
             size="small"
@@ -59,5 +63,4 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: space[3],
   },
-  line: { flex: 1, minWidth: 0 },
 });

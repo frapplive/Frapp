@@ -31,7 +31,7 @@ import { pressTag } from "@repo/ui/phone/press-name";
 import { useUi } from "@repo/ui/phone/around";
 
 const WEEKDAY_LETTERS = weekdayColumns().map(({ letter }) => letter);
-import { useScrollLock } from "../ui/screen";
+import { useScrollLock } from "@repo/ui/phone/scroll-lock";
 import { Symbol } from "@repo/ui/phone/symbol";
 
 /** A day's height until one has been measured. */

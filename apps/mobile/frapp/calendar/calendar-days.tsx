@@ -1,8 +1,13 @@
 import { type ReactNode, useRef } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 import { useRouter } from "expo-router";
 import {
   CALENDAR_WORDS,
+  type CalendarSchedule,
+  type EventRow,
+  type ScheduleDay,
+  type ScheduleOverdue,
+  type ScheduleRow,
   calendarTaskMenuTarget,
   calendarTaskOpenId,
   calendarTaskStub,
@@ -10,11 +15,7 @@ import {
   eventTicketLabel,
   nothingOnSchedule,
   useDayTicks,
-  type CalendarSchedule,
-  type EventRow,
-  type ScheduleDay,
-  type ScheduleOverdue,
-  type ScheduleRow,
+  useMemberDisplayNames,
 } from "@repo/hooks";
 import {
   TASK_VIEW_WORDS,
@@ -23,23 +24,26 @@ import {
 import { useWarmRecord } from "@repo/hooks/place-reads";
 import type { PaperBox } from "@repo/hooks/paper-box";
 import { asRoute } from "@/lib/href";
-import { color, opacity, size, space, text } from "@repo/theme/phone";
+import { color, size, space, text } from "@repo/theme/phone";
 import { Picture } from "@repo/ui/phone/drawing";
 import { Ticket } from "@repo/ui/phone/ticket";
 import { usePaidWriteHold } from "../chat/chapter-modules";
 import { useEventMenu } from "../events/event-menu";
 import { councilVisitPath, eventPath, taskPath } from "../shell/places";
 import { useTaskRowMenu } from "../tasks/task-menu";
-import { DaySection } from "../ui/day-list";
 import { useOwnInset } from "@repo/ui/phone/edge";
 import { EmptyPlace, NothingFound } from "@repo/ui/phone/empty-place";
 import { useThingMenu } from "@repo/ui/phone/menu";
 import { SectionHeader } from "@repo/ui/phone/section-header";
 import { LinkButton } from "@repo/ui/phone/link-button";
 import { EmptyLine } from "@repo/ui/phone/empty-line";
-import { PressedTask, TaskFace, TaskStack } from "../ui/task-card";
 import { tellNoticeAs } from "@repo/ui/phone/toast";
 import { WaitingCard } from "./waiting-card";
+import { PressedTask, TaskStack } from "@repo/ui/phone/task-card";
+import { memberFace } from "@repo/hooks/member-face";
+import { Face } from "@repo/ui/phone/face";
+import { CardPress } from "@repo/ui/phone/card-press";
+import { DaySection } from "@repo/ui/phone/day-section";
 
 const sayTicked = tellNoticeAs("calendar: ticked");
 
@@ -70,21 +74,19 @@ function EventTicket({
       collapsable={false}
       style={{ marginHorizontal: useOwnInset(size.screenInset) }}
     >
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={label}
+      <CardPress
+        label={label}
+        corners="control"
+        held={thing.isOpen}
         {...thing.actions}
         onPress={() =>
           router.push(asRoute(council ? councilVisitPath(id) : eventPath(id)))
         }
         onPressIn={council ? undefined : () => warm({ kind: "event", id })}
         onLongPress={thing.onLongPress}
-        style={({ pressed }) =>
-          (pressed || thing.isOpen) && { opacity: opacity.pressed }
-        }
       >
         <Ticket {...eventTicket(row)} />
-      </Pressable>
+      </CardPress>
       {thing.node}
     </View>
   );
@@ -92,6 +94,7 @@ function EventTicket({
 
 /** A task's card: opens its page, and a long press is its menu (#8003). */
 function DayTask({ row, box }: { row: TaskRow; box: PaperBox | null }) {
+  const names = useMemberDisplayNames();
   const router = useRouter();
   const warm = useWarmRecord();
   const id = calendarTaskOpenId(row.task);
@@ -114,7 +117,9 @@ function DayTask({ row, box }: { row: TaskRow; box: PaperBox | null }) {
       box={box ?? ("box" in stub ? stub.box : null)}
       symbol="people"
       lead={
-        person && others.length === 0 ? <TaskFace userId={person} /> : undefined
+        person && others.length === 0 ? (
+          <Face size="medium" {...memberFace(names, person)} />
+        ) : undefined
       }
       menu={menu}
       onPressIn={id ? () => warm({ kind: "task", id }) : undefined}

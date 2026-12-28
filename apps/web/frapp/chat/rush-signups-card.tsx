@@ -7,11 +7,10 @@ import {
   WEB_ADDRESS_PARAMS,
   type RushSignupsCardPayload,
 } from "@repo/validation";
-import { ChatCard } from "@repo/ui/web/chat-card";
+import { CardLine, CardTitle, ChatCard } from "@repo/ui/web/chat-card";
 import { PLACE_PATHS } from "../shell/pages";
 import { Button } from "@repo/ui/web/button";
 import { Face } from "@repo/ui/web/face";
-import { CardLine, CardTitle } from "../ui/message-card";
 import { Row } from "@repo/ui/web/row";
 import { scrollWithin } from "@repo/ui/web/scroll-within";
 import { LinkButton } from "@repo/ui/web/link-button";
@@ -65,9 +64,7 @@ export function RushSignupsCard({
       >
         <Symbol name="qrCode" size="regular" className="fr:text-text-muted" />
         <CardTitle text={card.title} />
-        {card.state === "ready" ? (
-          <CardLine className="fr:tabular-nums">{card.count}</CardLine>
-        ) : null}
+        {card.state === "ready" ? <CardLine>{card.count}</CardLine> : null}
       </div>
       {card.state === "loading" ? (
         <Skeleton label={card.title} className="fr:border-t fr:border-line">

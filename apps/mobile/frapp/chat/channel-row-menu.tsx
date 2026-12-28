@@ -19,7 +19,6 @@ import {
   channelLinkUrl,
 } from "@repo/validation";
 import { webAppOrigin } from "@/lib/onboarding/chapter-wizard/invite-link";
-import { copyText } from "../ui/copy";
 import type { MenuEntry } from "@repo/ui/phone/menu";
 import type { SymbolName } from "@repo/ui/phone/symbol";
 import { errorToast, tellAs } from "@repo/ui/phone/toast";
@@ -30,6 +29,7 @@ import { CategoryDialogs } from "./category-dialogs";
 import { DeleteChannelDialog } from "./delete-channel-dialog";
 import { NewChannelSheet } from "./new-channel-sheet";
 import { NotificationSheet } from "./notification-sheet";
+import { copyText } from "@repo/ui/phone/copy";
 
 type MenuChannel = RowMenuChannel;
 

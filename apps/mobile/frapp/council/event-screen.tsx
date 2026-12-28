@@ -47,7 +47,6 @@ import { useShellAccess } from "../shell/use-shell-access";
 import { ReadOnlyRow } from "../shell/read-only-row";
 import { useShellNav } from "../shell/use-shell-nav";
 import { color, size, space, text } from "@repo/theme/phone";
-import { copyText } from "../ui/copy";
 import { Face } from "@repo/ui/phone/face";
 import { Header } from "../ui/header";
 import type { MenuEntry } from "@repo/ui/phone/menu";
@@ -64,6 +63,7 @@ import { errorToast, tellAs } from "@repo/ui/phone/toast";
 import { CodePicture } from "./code-picture";
 import { CouncilCount, EventHead, Headline } from "./event-rows";
 import { MemberMark } from "./recruitment-rows";
+import { copyText } from "@repo/ui/phone/copy";
 
 const tell = tellAs("council-event");
 

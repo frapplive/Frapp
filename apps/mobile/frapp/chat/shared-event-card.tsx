@@ -1,9 +1,8 @@
 import { StyleSheet, Text, View } from "react-native";
 import type { SharedRecordPayload } from "@repo/chat-core/card-lines";
 import { useSharedEvent } from "@repo/hooks/shared-event";
-import { ChatCard } from "@repo/ui/phone/chat-card";
+import { CardLine, ChatCard } from "@repo/ui/phone/chat-card";
 import { color, space, text } from "@repo/theme/phone";
-import { CardLine } from "../ui/message-card";
 import { Symbol } from "@repo/ui/phone/symbol";
 import { EventCard } from "./event-card";
 

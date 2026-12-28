@@ -12,12 +12,12 @@ import {
 import { drawQr } from "@repo/formatting/qr";
 import { saveCodePicture } from "../recruitment/code-picture";
 import { Button } from "@repo/ui/web/button";
-import { copyText } from "../ui/copy";
 import { MenuRowBody, menuRowClass } from "@repo/ui/web/menu-row";
 import { Popover } from "@repo/ui/web/popover";
 import { pressAttributes } from "@repo/ui/web/press-name";
 import { Switch } from "@repo/ui/web/switch";
 import { errorToast } from "@repo/ui/web/toast";
+import { copyText } from "@repo/ui/web/copy";
 
 /** One of the three, greyed until its code has loaded. */
 const lineClass = (ready: boolean) =>

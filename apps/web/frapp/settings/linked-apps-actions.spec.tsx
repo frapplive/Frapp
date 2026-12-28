@@ -15,7 +15,7 @@ vi.mock("@repo/ui/web/toast", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   ...(await import("@repo/hooks/test-toasts")).fakeToasts(toast),
 }));
-vi.mock("../ui/copy", async () => {
+vi.mock("@repo/ui/web/copy", async () => {
   const { useCopyState } = await import("@repo/hooks/use-copy-state");
   return {
     useCopying: () =>

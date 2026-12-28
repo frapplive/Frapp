@@ -37,7 +37,6 @@ import { useHoldSwipeBack } from "@/lib/back-target";
 import { color, size, space, text } from "@repo/theme/phone";
 import { useAndroidBack } from "@repo/ui/phone/android-back";
 import { Button } from "@repo/ui/phone/button";
-import { CopyButton } from "../ui/copy-button";
 import { Chip } from "@repo/ui/phone/chip";
 import { EmptyPlace, NothingFound } from "@repo/ui/phone/empty-place";
 import type { MenuAction, MenuEntry } from "@repo/ui/phone/menu";
@@ -64,6 +63,7 @@ import { DIRECTORY_SORT_PARAM, ORDER_SORT } from "./order-path";
 import { AddClassDialog, ORDER_WORDS, OrderEditor } from "./order-view";
 import { useDirectoryRowActions } from "./row-actions";
 import { useOpenMember } from "./use-open-member";
+import { CopyButton } from "@repo/ui/phone/copy-button";
 
 /**
  * The Directory on the phone (#6454, #9146), web's

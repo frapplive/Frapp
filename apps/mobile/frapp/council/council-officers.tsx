@@ -7,7 +7,6 @@ import {
 } from "@repo/validation";
 import { ChapterMark } from "../shell/chapter-mark";
 import { size, space } from "@repo/theme/phone";
-import { copyText } from "../ui/copy";
 import { EmptyPlace } from "@repo/ui/phone/empty-place";
 import type { MenuEntry } from "@repo/ui/phone/menu";
 import { Group } from "@repo/ui/phone/group";
@@ -16,6 +15,7 @@ import { SectionHeader } from "@repo/ui/phone/section-header";
 import { ErrorCard } from "@repo/ui/phone/error-card";
 import { Skeleton, SkeletonRow } from "@repo/ui/phone/skeleton";
 import { ViewWord } from "@repo/ui/phone/view-word";
+import { copyText } from "@repo/ui/phone/copy";
 
 const JOBS = COUNCIL_JOBS.map((job) => ({ value: job, label: job }));
 

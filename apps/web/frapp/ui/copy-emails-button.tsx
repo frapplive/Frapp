@@ -7,11 +7,11 @@ import {
   type EmailsToCopy,
 } from "@repo/hooks/copy-emails";
 import { COPY_STATE_WORDS } from "@repo/hooks/use-copy-state";
-import { useCopying } from "./copy";
-import { CopyWordsButton } from "./copy-button";
 import { IconButton } from "@repo/ui/web/icon-button";
 import { usePaneHeaderFold } from "@repo/ui/web/pane-fold";
 import { errorToast, toast } from "@repo/ui/web/toast";
+import { useCopying } from "@repo/ui/web/copy";
+import { CopyWordsButton } from "@repo/ui/web/copy-button";
 
 /**
  * Copy emails: the address of everyone the page shows, filters and search

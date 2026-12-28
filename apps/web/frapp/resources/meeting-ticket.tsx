@@ -10,8 +10,8 @@ import {
   type ResourcesIndex,
 } from "@repo/hooks";
 import { eventWebHref, minutesEditorWebHref } from "@repo/validation";
-import { PressedMeeting } from "../ui/day-ticket";
 import type { useResourceMenu } from "./resource-menu";
+import { PressedMeeting } from "@repo/ui/web/day-ticket";
 
 /**
  * A meeting in Resources as its ticket. Posted minutes open on their

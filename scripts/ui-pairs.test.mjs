@@ -124,7 +124,7 @@ for (const pair of UI_PAIRS) {
 
 test("pairedShells gives each app's shells relative to the app", () => {
   assert.ok(pairedShells("web").includes("frapp/chat/composer.tsx"));
-  assert.ok(pairedShells("mobile").includes("frapp/ui/send-button.tsx"));
+  assert.ok(pairedShells("mobile").includes("frapp/ui/drop-foot.tsx"));
 });
 
 test("the advisory notice names the twin when one side's shell changes alone", () => {

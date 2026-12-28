@@ -46,7 +46,6 @@ import { FactBars, FigureBars, ProfileBars } from "./profile-bars";
 import { useAndroidBack } from "@repo/ui/phone/android-back";
 import { Header } from "../ui/header";
 import { Face } from "@repo/ui/phone/face";
-import { FactRow } from "../ui/fact-row";
 import { Menu, useMenu } from "@repo/ui/phone/menu";
 import { pressTag } from "@repo/ui/phone/press-name";
 import { Group } from "@repo/ui/phone/group";
@@ -64,6 +63,7 @@ import { PointsPage } from "./points-page";
 import { RolesSheet } from "./roles-sheet";
 import { StatusSheet } from "./status-sheet";
 import { usePointWords } from "@repo/hooks/use-point-words";
+import { FactRow } from "@repo/ui/phone/fact";
 
 /**
  * The Profile tab is your page (#9149), as web's
@@ -399,8 +399,8 @@ function OwnFactLine({ fact, onEdit }: { fact: OwnFact; onEdit: () => void }) {
   );
 }
 
-/** A line of the card answers a touch across 44. */
-const LINE_REACH = touchReach(size.controlSmall);
+/** A line of the card, a chip tall at the least, answers a touch across 44. */
+const LINE_REACH = touchReach(size.chip);
 
 const styles = StyleSheet.create({
   page: { gap: space[5] },

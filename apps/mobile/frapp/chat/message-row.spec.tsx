@@ -70,6 +70,7 @@ import {
   monoFont,
   opacity,
   radius,
+  size,
   space,
   text,
 } from "@repo/theme/phone";
@@ -1606,6 +1607,9 @@ describe("what today's phone chat draws on a row", () => {
     act(() => name.props.onPress());
     expect(openProfile).toHaveBeenLastCalledWith("u1");
     const [face] = byTestId("row-face");
+    const { top, bottom, left, right } = face!.props.hitSlop;
+    expect(size.face + top + bottom).toBeGreaterThanOrEqual(size.touch);
+    expect(size.face + left + right).toBeGreaterThanOrEqual(size.touch);
     act(() => face!.props.onPress());
     expect(openProfile).toHaveBeenCalledTimes(2);
     const chip = tree!.root.find(

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { BulletBox } from "../ui/bullet-box";
+import { BulletBox } from "@repo/ui/web/bullet-box";
 import { Button } from "@repo/ui/web/button";
 import { DateField } from "@repo/ui/web/date-field";
 import { DayAndTime } from "../ui/day-and-time";

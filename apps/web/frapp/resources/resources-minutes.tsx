@@ -20,7 +20,6 @@ import {
 import { MinutesStartError, useStartMinutes } from "@repo/hooks/start-minutes";
 import { MEETING_NOTES_COPY, minutesEditorWebHref } from "@repo/validation";
 import { Button } from "@repo/ui/web/button";
-import { MeetingStack } from "../ui/day-ticket";
 import { EmptyPlace, NothingFound } from "@repo/ui/web/empty-place";
 import { Group } from "@repo/ui/web/group";
 import { LinkButton } from "@repo/ui/web/link-button";
@@ -31,6 +30,7 @@ import { MeetingTicket } from "./meeting-ticket";
 import type { useResourceMenu } from "./resource-menu";
 import { ResourceFileRow, ResourceFolderRow } from "./resource-rows";
 import { Section } from "./section";
+import { MeetingStack } from "@repo/ui/web/day-ticket";
 
 /**
  * The chapter's meetings, the phone's `resources/resources-minutes.tsx` in

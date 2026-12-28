@@ -274,12 +274,10 @@ describe("the composer's box", () => {
     );
   });
 
-  // #7599: Send and the plus sit flush in the box's ends, concentric with
+  // #7599: the plus sits flush in the box's end as Send does, concentric with
   // its corner: a circle on Soft, never the button's squarer corner.
-  it("draws Send and the plus with the corner concentric with the box", () => {
+  it("draws the plus with the corner concentric with the box", () => {
     render(<Harness onSendGif={vi.fn()} />);
-    expect(send()).toHaveClass("fr:rounded-send");
-    expect(send()).not.toHaveClass("fr:rounded-button");
     expect(
       screen.getByRole("button", { name: COMPOSER_WORDS.add }),
     ).toHaveClass("ui-icon-button-frame--corner-flush");
@@ -1170,15 +1168,12 @@ describe("web's composer against the shared composer states", () => {
         "aria-disabled",
         String(s.expect.send === "off"),
       );
-      expect(button).toHaveAttribute(
-        "data-glyph",
+      expect(button.querySelector("[data-symbol]")).toHaveAttribute(
+        "data-symbol",
         composerAnatomy.glyph[s.expect.glyph],
       );
-      // Send, the plus and the box are the anatomy's sizes (#7629): another
-      // size token is legal to lint, so the one each draws is read here.
-      expect(drawnSize(button, "size")).toBe(
-        composerAnatomy[COMPOSER_SIZED_PARTS.web.send],
-      );
+      // The plus and the box are the anatomy's sizes (#7629): another size
+      // token is legal to lint, so the one each draws is read here.
       if (plus) {
         expect(drawnSize(plus, "size")).toBe(
           composerAnatomy[COMPOSER_SIZED_PARTS.web.plus],

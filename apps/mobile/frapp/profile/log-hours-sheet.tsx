@@ -19,7 +19,7 @@ import { DateField } from "@repo/ui/phone/date-field";
 import { useFailureToast } from "@repo/ui/phone/failure-toast";
 import { PaperField } from "@repo/ui/phone/paper-field";
 import { Picker } from "@repo/ui/phone/picker";
-import { Plate, PlatePicks, PlateTile } from "../ui/plate";
+import { Plate, PlatePicks, PlateTile } from "@repo/ui/phone/plate";
 import { pressTag } from "@repo/ui/phone/press-name";
 import { Sheet } from "@repo/ui/phone/sheet";
 import { Symbol } from "@repo/ui/phone/symbol";

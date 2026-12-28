@@ -8,8 +8,8 @@ import {
 import { color, size, space, text } from "@repo/theme/phone";
 import { Button } from "@repo/ui/phone/button";
 import { IconButton } from "@repo/ui/phone/icon-button";
-import { copyText } from "../ui/copy";
-import { Sortable } from "../ui/sortable";
+import { Sortable } from "@repo/ui/phone/sortable";
+import { copyText } from "@repo/ui/phone/copy";
 
 const announce = (line: string) =>
   AccessibilityInfo.announceForAccessibility(line);

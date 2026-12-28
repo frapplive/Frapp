@@ -71,4 +71,67 @@
   .ui-chat-card-stripe:where(.ui-chat-card-stripe--stripe-green) {
     background-color: var(--fr-color-event-green);
   }
+  .ui-chat-card-type {
+    position: relative;
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-chat-card-type {
+    font-size: var(--fr-text-small);
+    line-height: var(--fr-text-small--line-height);
+    letter-spacing: var(--fr-text-small--letter-spacing);
+    font-weight: var(--fr-text-small--font-weight);
+    font-weight: var(--fr-font-weight-semibold);
+    color: var(--fr-color-text-muted);
+  }
+  .ui-chat-card-title {
+    position: relative;
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-chat-card-title {
+    font-size: var(--fr-text-body);
+    line-height: var(--fr-text-body--line-height);
+    letter-spacing: var(--fr-text-body--letter-spacing);
+    font-weight: var(--fr-text-body--font-weight);
+    font-weight: var(--fr-font-weight-semibold);
+    color: var(--fr-color-text);
+  }
+  .ui-chat-card-line {
+    position: relative;
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-chat-card-line {
+    font-size: var(--fr-text-meta);
+    line-height: var(--fr-text-meta--line-height);
+    letter-spacing: var(--fr-text-meta--letter-spacing);
+    font-weight: var(--fr-text-meta--font-weight);
+    color: var(--fr-color-text-muted);
+  }
+  .ui-chat-card-line:where(.ui-chat-card-line--over-near) {
+    margin-top: var(--fr-spacing-1);
+  }
+  .ui-chat-card-line:where(.ui-chat-card-line--over-clear) {
+    margin-top: var(--fr-spacing-1_5);
+  }
+  .ui-chat-card-line:where(.ui-chat-card-line--over-far) {
+    margin-top: var(--fr-spacing-2);
+  }
+  .ui-chat-card-line:where(.ui-chat-card-line--place-fills) {
+    flex: 1 1 0%;
+  }
+  .ui-chat-card-line:where(.ui-chat-card-line--place-gives) {
+    flex-shrink: 1;
+  }
+  .ui-chat-card-line:where(.ui-chat-card-line--ink-words) {
+    color: var(--fr-color-text);
+  }
+  .ui-chat-card-line:where(.ui-chat-card-line--ink-done) {
+    color: var(--fr-color-text);
+    font-weight: var(--fr-font-weight-semibold);
+  }
 }

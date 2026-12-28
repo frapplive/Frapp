@@ -10,9 +10,9 @@ import { Text, View } from "react-native";
 import { coverShade } from "@repo/theme/phone";
 import { flatStyle } from "@/test/flat-style";
 import { screenText } from "@/test/screen-text";
-import { PhotoFade } from "./photo-fade";
 import { Poster } from "./poster";
 import { BACK_LINE } from "@repo/ui/phone/way-back";
+import { PhotoFade } from "@repo/ui/phone/photo-fade";
 
 /**
  * A photo across the top of a screen, an album's cover: how tall it is, and

@@ -1,5 +1,5 @@
 import { useRef, type ReactNode } from "react";
-import { Pressable, StyleSheet, View } from "react-native";
+import { StyleSheet, View } from "react-native";
 import {
   rushCardLine,
   rushRatingSummary,
@@ -10,15 +10,15 @@ import { RUSH_ACTION_WORDS } from "@repo/hooks/rush-prospect-actions";
 import { rushProspectColour } from "@repo/hooks/rush-people";
 import type { RushStage } from "@repo/hooks/use-rush-pipeline";
 import { faceInitials, STATUS_WORDS } from "@repo/validation";
-import { opacity, size, space } from "@repo/theme/phone";
+import { size, space } from "@repo/theme/phone";
 import { ProspectCard, ProspectFace } from "@repo/ui/phone/prospect";
 import { Rating } from "@repo/ui/phone/rating";
-import { CircleButton } from "../ui/day-list";
 import { type MenuEntry, useThingMenu } from "@repo/ui/phone/menu";
-import { pressTag } from "@repo/ui/phone/press-name";
 import { Group } from "@repo/ui/phone/group";
 import { Row } from "@repo/ui/phone/row";
 import { StatusSymbol } from "@repo/ui/phone/word-mark";
+import { CardPress } from "@repo/ui/phone/card-press";
+import { CircleButton } from "@repo/ui/phone/choice-mark";
 
 /** What a person on the list can do, on a card or in a row. */
 export type PeoplePresses = {
@@ -65,14 +65,14 @@ function PersonCard({
   const thing = useThingMenu(menuFor?.(candidate), { label: name, box: node });
   return (
     <View ref={node} collapsable={false}>
-      <Pressable
-        {...pressTag("Recruitment: reach out")}
-        accessibilityRole="button"
-        accessibilityLabel={`${name}, ${line}`}
+      <CardPress
+        track="Recruitment: reach out"
+        label={`${name}, ${line}`}
+        corners="control"
+        held={thing.isOpen}
         {...thing.actions}
         onPress={() => onOpen(candidate)}
         onLongPress={thing.onLongPress}
-        style={({ pressed }) => (pressed || thing.isOpen) && styles.pressed}
       >
         <ProspectCard
           initials={faceInitials(name)}
@@ -81,7 +81,7 @@ function PersonCard({
           line={line}
           late={late}
         />
-      </Pressable>
+      </CardPress>
       {thing.node}
     </View>
   );
@@ -167,5 +167,4 @@ export function PeopleRows({
 
 const styles = StyleSheet.create({
   cards: { gap: space[2.5], paddingHorizontal: size.screenInset },
-  pressed: { opacity: opacity.pressed },
 });

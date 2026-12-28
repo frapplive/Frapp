@@ -21,7 +21,6 @@ import { SendInChatPicker } from "../chat/send-in-chat-picker";
 import { channelPath, resourceFilePath, taskPath } from "../shell/places";
 import { color, radius, size, space, text } from "@repo/theme/phone";
 import { Button } from "@repo/ui/phone/button";
-import { copyText } from "../ui/copy";
 import { EdgeTaken } from "@repo/ui/phone/edge";
 import { MoreMenu, type MenuEntry } from "@repo/ui/phone/menu";
 import { pressTag } from "@repo/ui/phone/press-name";
@@ -33,6 +32,7 @@ import { touchReach } from "@repo/ui/phone/touch";
 import { AskLinkSymbol } from "./ask-link";
 import { useAskSourceOpened } from "./ask-sources";
 import { LinkFilingSheet } from "./link-filing-sheet";
+import { copyText } from "@repo/ui/phone/copy";
 
 /**
  * The links in an answer, under its words (#8555, Paul 2026-12-21:

@@ -3399,7 +3399,8 @@ describe("a channel on the phone", () => {
       expect(said).toContain("Not everyone here can open: Cabinet.");
       const send = tree!.root.find(
         (node) =>
-          typeof node.type === "string" && node.props.testID === "send-button",
+          typeof node.type === "string" &&
+          node.props.testID === "send-button.frame",
       );
       expect(send.props.accessibilityLabel).toBe(ASK_POST_COPY.post_anyway);
       await act(async () => send.props.onPress());

@@ -27,11 +27,11 @@ import { pushAddress } from "@/lib/address/address";
 import { openMinutesEditor } from "../events/minutes-not-yet";
 import { SendInChatPicker } from "../chat/send-in-chat-picker";
 import { ConfirmDialog } from "../tasks/task-dialogs";
-import { copyText } from "../ui/copy";
 import type { MenuEntry } from "@repo/ui/web/menu";
 import type { SymbolName } from "@repo/ui/web/symbol";
 import { tellAs } from "@repo/ui/web/toast";
 import { MinutesDetailsDialog } from "./minutes-details";
+import { copyText } from "@repo/ui/web/copy";
 
 const ICONS: Record<MinutesMenuKey, SymbolName> = {
   details: "adjust",

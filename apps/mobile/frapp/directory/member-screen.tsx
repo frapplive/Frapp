@@ -31,7 +31,6 @@ import { useChapterModules } from "../chat/chapter-modules";
 import { TABS, channelPath, memberPointsPath } from "../shell/places";
 import { useShellNav } from "../shell/use-shell-nav";
 import type { BarMain } from "@repo/ui/phone/bar-main";
-import { copyText } from "../ui/copy";
 import { Face } from "@repo/ui/phone/face";
 import { HeaderMenu } from "../ui/header-menu";
 import { PaneButtons } from "../ui/pane-buttons";
@@ -45,6 +44,7 @@ import { MemberAsks } from "./member-asks";
 import { MemberBars } from "./member-bars";
 import { MemberFacts, memberContacts } from "./member-facts";
 import { MEMBER_SAY } from "./member-say";
+import { copyText } from "@repo/ui/phone/copy";
 
 /**
  * Another member (#9146), the one way to read them: who they are on a name

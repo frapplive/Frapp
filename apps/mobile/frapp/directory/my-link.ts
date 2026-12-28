@@ -1,6 +1,6 @@
 import { DIRECTORY_WORDS as WORDS, useMyChapterLinkShare } from "@repo/hooks";
 import { webJoinUrl } from "@/lib/onboarding/chapter-wizard/invite-link";
-import { copyText } from "../ui/copy";
+import { copyText } from "@repo/ui/phone/copy";
 
 /**
  * A member's own copy of the chapter link (#6560), for someone who can't

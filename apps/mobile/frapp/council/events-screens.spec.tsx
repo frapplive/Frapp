@@ -27,7 +27,7 @@ vi.mock("react-native", async () => {
 vi.mock("expo-web-browser", () => ({ openBrowserAsync: h.opened }));
 vi.mock("@/lib/share-code-picture", () => ({ shareCodePicture: vi.fn() }));
 vi.mock("@/lib/chat/share-csv", () => ({ shareCsv: vi.fn() }));
-vi.mock("@/frapp/ui/copy", () => ({ copyText: h.copied }));
+vi.mock("@repo/ui/phone/copy", () => ({ copyText: h.copied }));
 vi.mock("@/frapp/shell/use-shell-nav", () => ({ useShellNav: () => h.nav }));
 vi.mock("@/frapp/shell/use-shell-access", () => ({
   useShellAccess: () => ({

@@ -60,7 +60,7 @@ vi.mock("@repo/hooks/use-now", async () => {
 
 import { EventAgenda } from "@/frapp/events/event-agenda";
 import { FrappUi } from "@/frapp/ui/provider";
-import { Sortable } from "@/frapp/ui/sortable";
+import { Sortable } from "@repo/ui/phone/sortable";
 import { screenText } from "@/test/screen-text";
 
 type Ready = ReturnType<typeof page>;

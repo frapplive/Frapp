@@ -19,13 +19,13 @@ import { RUSH_PROSPECT_WORDS } from "@repo/hooks/rush-prospect";
 import type { RushBidVoteAnswer } from "@repo/validation";
 import { Ballot, BallotSteps } from "@repo/ui/web/ballot";
 import { Note } from "@repo/ui/web/note";
-import { AnswerPills } from "../ui/answer-pills";
 import { Button } from "@repo/ui/web/button";
 import { Face } from "@repo/ui/web/face";
 import { ErrorCard } from "@repo/ui/web/error-card";
 import { Skeleton, SkeletonWords } from "@repo/ui/web/skeleton";
 import { Symbol, type SymbolName } from "@repo/ui/web/symbol";
 import { BidVoteNames, BidVoteNamesPopover } from "./bid-vote-names";
+import { AnswerPills } from "@repo/ui/web/answer-pills";
 
 /** Presses a runner's control: the page asks first where the step says so. */
 export type TakeBidVoteAction = (action: RushBidVoteAction) => void;

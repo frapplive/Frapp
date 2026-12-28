@@ -43,7 +43,7 @@ import { useElementWidth } from "../ui/element-width";
 import { growField } from "@repo/ui/web/grow-field";
 import { dismissToast, errorToast } from "@repo/ui/web/toast";
 import { IconButton } from "@repo/ui/web/icon-button";
-import { SendButton } from "../ui/send-button";
+import { SendButton } from "@repo/ui/web/send-button";
 import { EmojiPicker } from "./emoji-picker";
 import { GifPicker } from "./gif-picker";
 import {
@@ -336,7 +336,6 @@ export function Composer({
   // Its width inside the page's gutters is the box's own.
   const { ref: root, width: boxWidth } = useElementWidth<HTMLDivElement>();
   const filePicker = useRef<HTMLInputElement | null>(null);
-  const reasonId = useId();
   const mentionListId = useId();
   const [picking, setPicking] = useState(false);
   const [pickingGif, setPickingGif] = useState(false);
@@ -805,19 +804,14 @@ export function Composer({
         <SendButton
           track="composer: send label"
           label={model.send.label}
-          blocked={model.send.state === "off"}
-          reason={model.send.why}
-          reasonId={reasonId}
-          reasonShown={
+          ready={model.send.state === "ready"}
+          why={model.send.why}
+          whyShown={
             model.send.why !== null && model.status.includes(model.send.why)
           }
           glyph={model.send.glyph}
           onClick={submit}
         />
-        {/* Send's reason, read with it whether or not the word is showing. */}
-        <span id={reasonId} hidden>
-          {model.send.why}
-        </span>
       </div>
     </div>
   );

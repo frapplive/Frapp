@@ -19,7 +19,6 @@ import { WarnStrip } from "../recruitment/warn-strip";
 import { ConfirmDelete } from "../settings/roles-parts";
 import { ReadOnlyRow } from "../shell/read-only-row";
 import { Button } from "@repo/ui/web/button";
-import { copyText } from "../ui/copy";
 import { useFailureToast } from "@repo/ui/web/failure-toast";
 import { MoreMenu, type MenuEntry } from "@repo/ui/web/menu";
 import { Pane, PaneBody } from "../ui/pane";
@@ -32,6 +31,7 @@ import { ErrorCard } from "@repo/ui/web/error-card";
 import { Skeleton, SkeletonRow } from "@repo/ui/web/skeleton";
 import { Symbol } from "@repo/ui/web/symbol";
 import { tellAs } from "@repo/ui/web/toast";
+import { copyText } from "@repo/ui/web/copy";
 
 const copyLink = (path: string) =>
   copyText(

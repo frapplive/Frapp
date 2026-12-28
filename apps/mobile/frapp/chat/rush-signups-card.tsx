@@ -4,12 +4,11 @@ import { useRouter } from "expo-router";
 import { useRushSignupsCard } from "@repo/hooks/rush-signups-card";
 import { RUSH_SIGNUPS_WORDS as WORDS } from "@repo/hooks/rush-signups";
 import type { RushSignupsCardPayload } from "@repo/validation";
-import { ChatCard } from "@repo/ui/phone/chat-card";
+import { CardLine, CardTitle, ChatCard } from "@repo/ui/phone/chat-card";
 import { prospectPath } from "../shell/places";
 import { color, size, space } from "@repo/theme/phone";
 import { Button } from "@repo/ui/phone/button";
 import { Face } from "@repo/ui/phone/face";
-import { CardLine, CardTitle } from "../ui/message-card";
 import { Row } from "@repo/ui/phone/row";
 import { LinkButton } from "@repo/ui/phone/link-button";
 import { Skeleton, SkeletonRow } from "@repo/ui/phone/skeleton";
@@ -75,7 +74,7 @@ export function RushSignupsCard({
         <>
           <View style={styles.rule} />
           <View style={[styles.foot, styles.failed]}>
-            <CardLine style={styles.words}>{WORDS.cardFailed}</CardLine>
+            <CardLine place="fills">{WORDS.cardFailed}</CardLine>
             <Button
               size="small"
               label={WORDS.tryAgain}
@@ -157,5 +156,4 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: space[3],
   },
-  words: { flex: 1, minWidth: 0 },
 });

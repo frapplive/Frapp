@@ -33,9 +33,9 @@ import { PickerList } from "@repo/ui/phone/picker";
 import { Sheet } from "@repo/ui/phone/sheet";
 import { Switch } from "@repo/ui/phone/switch";
 import { clearFailure, errorToast, toast } from "@repo/ui/phone/toast";
-import { FactRow } from "../ui/fact-row";
 import { useFailureToast } from "@repo/ui/phone/failure-toast";
 import { useFieldFailure } from "@repo/hooks/use-failure-line";
+import { FactRow } from "@repo/ui/phone/fact";
 
 /** The name its error toast goes by: a new save takes the last one down. */
 const SAVE_FAILED = "own-details: save failed";
