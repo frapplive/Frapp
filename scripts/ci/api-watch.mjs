@@ -111,7 +111,7 @@ import {
   writeService,
 } from "./deploy-cloud-run.mjs";
 import { requireEnv } from "./lib/env.mjs";
-import { deployerAccessToken } from "./lib/gcp.mjs";
+import { googleAccessToken } from "./lib/gcp.mjs";
 import { fetchWithRetry } from "./lib/http.mjs";
 import { isInvokedDirectly } from "./lib/invoked-directly.mjs";
 import { createClock } from "./lib/polling.mjs";
@@ -472,7 +472,7 @@ async function main() {
   const healthUrl = requireEnv("API_HEALTHCHECK_URL");
   requireEnv("TRUSTED_SHA");
   const name = `projects/${requireEnv("GCP_PROJECT_ID")}/locations/${requireEnv("GCP_REGION")}/services/${requireEnv("CLOUD_RUN_SERVICE")}`;
-  const token = await deployerAccessToken({ provider: requireEnv("CLOUD_RUN_PROVIDER"), serviceAccount: requireEnv("CLOUD_RUN_DEPLOYER") });
+  const token = await googleAccessToken({ provider: requireEnv("CLOUD_RUN_PROVIDER"), serviceAccount: requireEnv("CLOUD_RUN_DEPLOYER") });
   console.log(`::add-mask::${token}`);
   const readService = async () => {
     const service = await getService({ name, token, fetchImpl: fetch });

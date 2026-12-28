@@ -70,7 +70,7 @@ import path from "node:path";
 import { promisify } from "node:util";
 
 import { requireEnv } from "./lib/env.mjs";
-import { deployerAccessToken } from "./lib/gcp.mjs";
+import { googleAccessToken } from "./lib/gcp.mjs";
 import { isInvokedDirectly } from "./lib/invoked-directly.mjs";
 import { compareVersions as compareParts } from "./lib/versions.mjs";
 
@@ -525,7 +525,7 @@ async function main() {
     throw new Error(`Unknown action "${action}". Use release, point or promote.`);
   }
   const bucket = requireEnv("DESKTOP_BUCKET");
-  const token = await deployerAccessToken({
+  const token = await googleAccessToken({
     provider: requireEnv("CLOUD_RUN_PROVIDER"),
     serviceAccount: requireEnv("CLOUD_RUN_DEPLOYER"),
   });

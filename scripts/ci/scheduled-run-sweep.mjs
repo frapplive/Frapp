@@ -91,6 +91,7 @@ export const WATCHED_WORKFLOWS = [
   "production-release-pin.yml",
   "production-uptime.yml",
   "routine-heartbeat.yml",
+  "search-console.yml",
   "supabase-quota.yml",
 ];
 

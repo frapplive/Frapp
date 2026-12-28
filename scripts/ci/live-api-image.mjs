@@ -45,7 +45,7 @@ import {
   taggedRevision,
 } from "./deploy-cloud-run.mjs";
 import { requireEnv } from "./lib/env.mjs";
-import { deployerAccessToken } from "./lib/gcp.mjs";
+import { googleAccessToken } from "./lib/gcp.mjs";
 import { isInvokedDirectly } from "./lib/invoked-directly.mjs";
 
 const COMMIT = /^[0-9a-f]{40}$/;
@@ -97,7 +97,7 @@ export async function liveApiImages({ project, region, service, imageName, token
 }
 
 async function main() {
-  const token = await deployerAccessToken({
+  const token = await googleAccessToken({
     provider: requireEnv("CLOUD_RUN_PROVIDER"),
     serviceAccount: requireEnv("CLOUD_RUN_DEPLOYER"),
   });

@@ -81,6 +81,7 @@ import { appendFileSync } from "node:fs";
 import { setTimeout as delay } from "node:timers/promises";
 import { fetchWithRetry, isRetriableStatus } from "./lib/http.mjs";
 import { isInvokedDirectly } from "./lib/invoked-directly.mjs";
+import { oneLine } from "./lib/one-line.mjs";
 import { pollUntilTerminal } from "./lib/polling.mjs";
 
 export const GRAPHQL_URL = "https://api.expo.dev/graphql";
@@ -138,9 +139,6 @@ const READ_TIMEOUT_MS = 30_000;
 const SUBMISSIONS_URL = "https://expo.dev/accounts/pdcarlson/projects/frapp/submissions";
 // A GraphQL read changes nothing, so a lost response may be asked again.
 const RETRY_POST = new Set(["POST"]);
-
-/** One line, so text from EAS can't start a workflow command of its own. */
-const oneLine = (text) => String(text).replace(/[\r\n]+/g, " ").trim();
 
 /**
  * One read of a submission, with fetchWithRetry's bounded retry on a dropped

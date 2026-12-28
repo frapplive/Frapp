@@ -19,7 +19,7 @@ import {
   trafficForDeploy,
   writeService,
 } from "../deploy-cloud-run.mjs";
-import { deployerAccessToken, providerAudience } from "../lib/gcp.mjs";
+import { googleAccessToken, providerAudience } from "../lib/gcp.mjs";
 
 /**
  * The staging API's Cloud Run deploy (#5228). These pin what keeps a bad
@@ -109,7 +109,7 @@ const baseArgs = (overrides = {}) => ({
 describe("sign-in", () => {
   it("trades GitHub's token for the deployer's, through the provider's default audience", async () => {
     const { fetchImpl, calls } = fakeGoogle();
-    assert.equal(await deployerAccessToken({ provider: PROVIDER, serviceAccount: DEPLOYER, env: OIDC_ENV, fetchImpl }), "deployer-token");
+    assert.equal(await googleAccessToken({ provider: PROVIDER, serviceAccount: DEPLOYER, env: OIDC_ENV, fetchImpl }), "deployer-token");
     const oidc = new URL(calls[0].url);
     assert.equal(oidc.searchParams.get("audience"), providerAudience(PROVIDER));
     assert.equal(oidc.searchParams.get("api-version"), "2.0");
@@ -118,8 +118,21 @@ describe("sign-in", () => {
     assert.match(calls[2].url, /serviceAccounts\/frapp-deployer%40nonprod-1\.iam\.gserviceaccount\.com:generateAccessToken$/);
   });
 
+  it("asks for Google Cloud's scope, or the one an API outside it needs", async () => {
+    for (const [scope, asked] of [
+      [undefined, "https://www.googleapis.com/auth/cloud-platform"],
+      ["https://www.googleapis.com/auth/webmasters", "https://www.googleapis.com/auth/webmasters"],
+    ]) {
+      const { fetchImpl, calls } = fakeGoogle();
+      await googleAccessToken({ provider: PROVIDER, serviceAccount: DEPLOYER, scope, env: OIDC_ENV, fetchImpl });
+      assert.deepEqual(calls[2].body.scope, [asked]);
+      // Google's token exchange takes the token that asks for the other one, which is always Google Cloud's.
+      assert.equal(calls[1].body.scope, "https://www.googleapis.com/auth/cloud-platform");
+    }
+  });
+
   it("names the missing permission when GitHub gave the job no token URL", async () => {
-    await assert.rejects(deployerAccessToken({ provider: PROVIDER, serviceAccount: DEPLOYER, env: {} }), /id-token: write/);
+    await assert.rejects(googleAccessToken({ provider: PROVIDER, serviceAccount: DEPLOYER, env: {} }), /id-token: write/);
   });
 });
 
