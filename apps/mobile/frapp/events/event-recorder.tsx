@@ -39,7 +39,7 @@ export interface EventRecorder {
   holding: boolean;
   /**
    * This meeting's recording is on its way to minutes: this phone holds it
-   * (starting, recording, saving, sending or kept), or the status row says
+   * (starting, recording, saving, sending or waiting to go), or the status row says
    * it is being sent or drafted. While the meeting is on, nothing is left
    * to start meanwhile, so the page's bar offers no Start minutes (Paul,
    * 2026-12-16, #7990).

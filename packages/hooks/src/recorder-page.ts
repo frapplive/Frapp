@@ -92,8 +92,9 @@ export interface RecorderPage {
   here: boolean;
   /**
    * This meeting's recording is on its way to minutes: this device holds it
-   * (starting, recording, saving, sending or kept), or the status row says
-   * it is being sent or drafted. While the meeting is on, nothing is left
+   * (starting, recording, saving, sending or waiting to go), or the status
+   * row says it is being sent or drafted. One that only stays on the device
+   * isn't: its minutes have to be written from notes (#8890). While the meeting is on, nothing is left
    * to start meanwhile, so the page offers no Start minutes (Paul,
    * 2026-12-16, #7990).
    */
@@ -454,6 +455,11 @@ export function useRecorderPage({
       : [];
 
   const live = ours?.phase === "recording";
+  // Kept on the device, and not going by itself: on purpose (#5289), or
+  // because the server refused it (#8890).
+  const stays =
+    ours?.phase === "kept" &&
+    (!!ours.subject.keepOnPhone || ours.reason === "upload_refused");
   const { canNote } = screen;
   const canAddNote = canNote && !drafting;
   const holding =
@@ -474,7 +480,7 @@ export function useRecorderPage({
     canAddNote,
     here: !!ours,
     holding,
-    underWay: !!ours || steps !== null,
+    underWay: (!!ours && !stays) || steps !== null,
     coming: holding || steps !== null,
     recording: !!live,
     status:

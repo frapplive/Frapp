@@ -642,6 +642,27 @@ describe("the page's bar while this phone records it", () => {
     state.meetingNotes = false;
   });
 
+  it("is not under way once the recording only stays on this phone, so its minutes can be typed (#8890)", async () => {
+    const kept = { phase: "kept", seconds: 252, bytes: 4, message: null };
+    for (const [stays, recording] of [
+      [false, { ...kept, subject, reason: "stopped" }],
+      [true, { ...kept, subject, reason: "upload_refused" }],
+      [
+        true,
+        {
+          ...kept,
+          subject: { ...subject, keepOnPhone: true },
+          reason: "on_phone",
+        },
+      ],
+    ] as const) {
+      state.recorder = recording as unknown as typeof state.recorder;
+      await draw("m1");
+      expect(recorder.underWay).toBe(!stays);
+      act(() => tree?.unmount());
+    }
+  });
+
   it("opens Settings from a refused microphone and lets go of the refusal, so the bar is the page's again", async () => {
     state.recorder = {
       phase: "idle",
