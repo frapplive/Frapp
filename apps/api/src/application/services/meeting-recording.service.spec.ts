@@ -100,8 +100,8 @@ class FakeRecordings implements IMeetingRecordingRepository {
     if (this.row) this.row.attendees_notified_at = null;
     return Promise.resolve();
   }
-  delete(): Promise<void> {
-    this.row = null;
+  delete(_c: string, _m: string, uploadId?: string): Promise<void> {
+    if (!uploadId || this.row?.upload_id === uploadId) this.row = null;
     return Promise.resolve();
   }
   listWithAudio(): Promise<MeetingRecording[]> {
@@ -196,6 +196,9 @@ function setup(
           },
     ),
     discard: jest.fn().mockResolvedValue(undefined),
+    hasRoom: jest.fn().mockResolvedValue(true),
+    hold: jest.fn().mockResolvedValue({ granted: true, holdId: 'hold-1' }),
+    release: jest.fn().mockResolvedValue(undefined),
     transcribe: jest.fn().mockResolvedValue({
       status: 'ok',
       durationSeconds: 4318.4,
@@ -250,7 +253,7 @@ function setup(
       max_attempts: 3,
       ...run,
     },
-    input: { meeting_id: MEETING, upload_id: uploadId },
+    input: { meeting_id: MEETING, upload_id: uploadId, hold_id: 'hold-1' },
     signal: new AbortController().signal,
   });
   return {
@@ -435,7 +438,11 @@ describe('MeetingRecordingService', () => {
         dedupeKey: `recording:${MEETING}:${target.upload_id}`,
         requestedBy: SECRETARY,
         actingUserId: SECRETARY,
-        input: { meeting_id: MEETING, upload_id: target.upload_id },
+        input: {
+          meeting_id: MEETING,
+          upload_id: target.upload_id,
+          hold_id: 'hold-1',
+        },
       });
       expect(recordings.row!.run_id).toBe(RUN);
       expect(meetings.notifyRecordingUploaded).toHaveBeenCalledTimes(1);
@@ -521,10 +528,9 @@ describe('MeetingRecordingService', () => {
       ).rejects.toBeInstanceOf(DomainError);
       expect(runs.enqueue).not.toHaveBeenCalled();
       expect(meetings.notifyRecordingUploaded).not.toHaveBeenCalled();
-      expect(recordings.row).toMatchObject({
-        status: 'failed',
-        failure_code: 'chapter_off',
-      });
+      // No failed row, whose line would say the recording was deleted: the
+      // device that made it still has it (#8890).
+      expect(recordings.row).toBeNull();
       expect(files.size).toBe(0);
     });
 
@@ -542,18 +548,28 @@ describe('MeetingRecordingService', () => {
     });
 
     it('keeps nothing when the run cannot be queued', async () => {
-      const { service, upload, runs, files, recordings, meetings } = setup();
+      const {
+        service,
+        upload,
+        runs,
+        files,
+        recordings,
+        meetings,
+        transcription,
+      } = setup();
       const target = await upload();
       runs.enqueue.mockRejectedValue(new Error('queue down'));
       await expect(
         service.uploaded(CHAPTER, MEETING, SECRETARY, target.upload_id),
       ).rejects.toThrow('queue down');
       expect(files.size).toBe(0);
-      expect(recordings.row).toMatchObject({
-        status: 'failed',
-        failure_code: 'unavailable',
-        storage_path: null,
-      });
+      expect(recordings.row).toBeNull();
+      expect(transcription.release).toHaveBeenCalledWith(
+        'meetings.transcribe',
+        'hold-1',
+        expect.anything(),
+        expect.anything(),
+      );
       expect(meetings.notifyRecordingUploaded).not.toHaveBeenCalled();
     });
 
@@ -937,6 +953,121 @@ describe('MeetingRecordingService', () => {
     });
   });
 
+  describe('the AI limit (#8890)', () => {
+    const LIMIT = { body: { code: 'meeting.recording_limit' } };
+
+    it('is said before recording, asked for the longest recording taken', async () => {
+      const { service, transcription } = setup();
+      transcription.hasRoom.mockResolvedValue(false);
+      for (const read of [
+        service.state(CHAPTER, MEETING, SECRETARY),
+        service.availability(CHAPTER, SECRETARY),
+      ]) {
+        await expect(read).resolves.toMatchObject({
+          available: true,
+          limit_reached: true,
+        });
+      }
+      expect(transcription.hasRoom).toHaveBeenCalledWith(
+        'meetings.transcribe',
+        expect.objectContaining({ maxSeconds: 7200 }),
+        { chapterId: CHAPTER, actingUserId: SECRETARY },
+      );
+    });
+
+    it('is not asked about while a recording is on its way', async () => {
+      const harness = setup();
+      await transcribing(harness);
+      harness.transcription.hasRoom.mockClear();
+      await harness.service.state(CHAPTER, MEETING, SECRETARY);
+      expect(harness.transcription.hasRoom).not.toHaveBeenCalled();
+    });
+
+    it('refuses an upload before anything is stored', async () => {
+      const { service, transcription, storage, recordings } = setup();
+      transcription.hasRoom.mockResolvedValue(false);
+      await expect(
+        service.start(CHAPTER, MEETING, SECRETARY, FILE),
+      ).rejects.toMatchObject(LIMIT);
+      expect(storage.getSignedUploadUrl).not.toHaveBeenCalled();
+      expect(recordings.row).toBeNull();
+    });
+
+    it('reached while the file was uploading: the confirmation is refused, so the device keeps its copy, and nothing is kept here', async () => {
+      const { service, upload, transcription, runs, files, recordings } =
+        setup();
+      const target = await upload();
+      transcription.hold.mockResolvedValue({ granted: false });
+      const confirm = () =>
+        service.uploaded(CHAPTER, MEETING, SECRETARY, target.upload_id);
+      await expect(confirm()).rejects.toMatchObject(LIMIT);
+      expect(runs.enqueue).not.toHaveBeenCalled();
+      expect(files.size).toBe(0);
+      expect(recordings.row).toBeNull();
+      // Its answer never arrived, so the device asks again: still not a yes.
+      await expect(confirm()).rejects.toBeInstanceOf(ConflictError);
+    });
+
+    it('reached after the confirmation: a meeting recorded just under it is still written out, on the hold taken then', async () => {
+      const harness = setup();
+      const target = await transcribing(harness);
+      const { input } = harness.runs.enqueue.mock.calls[0][0];
+      expect(input).toMatchObject({ hold_id: 'hold-1' });
+      // The caps are full from here on: only a call with a hold gets through.
+      harness.transcription.hasRoom.mockResolvedValue(false);
+      harness.transcription.hold.mockResolvedValue({ granted: false });
+      const written = harness.transcription.transcribe.getMockImplementation()!;
+      harness.transcription.transcribe.mockImplementation(
+        (task, asked: { holdId?: string | null }, context) =>
+          asked.holdId === 'hold-1'
+            ? written(task, asked, context)
+            : Promise.resolve({
+                status: 'unavailable',
+                reason: 'spend_cap',
+                detail: 'chapter_cap',
+              }),
+      );
+      await harness.service.run({
+        ...harness.context(target.upload_id),
+        input,
+      });
+      expect(harness.recordings.row).toMatchObject({ status: 'ready' });
+      expect(harness.files.size).toBe(1);
+      expect(harness.transcription.release).not.toHaveBeenCalled();
+    });
+
+    it('gives the hold back when the run ends before asking the provider, and a second try takes its own', async () => {
+      const harness = setup();
+      const target = await transcribing(harness);
+      harness.meetings.editableBy.mockRejectedValueOnce(
+        new NotFoundError('gone'),
+      );
+      await expect(
+        harness.service.run(harness.context(target.upload_id)),
+      ).rejects.toBeInstanceOf(AiRunFailure);
+      expect(harness.transcription.release).toHaveBeenCalledTimes(1);
+
+      const again = setup();
+      const next = await transcribing(again);
+      await again.service.run(
+        again.context(next.upload_id, { attempt_count: 2 }),
+      );
+      expect(again.transcription.transcribe.mock.calls[0][1]).toMatchObject({
+        holdId: null,
+      });
+      expect(again.transcription.release).not.toHaveBeenCalled();
+    });
+
+    it('refuses to confirm an upload that already ended, so a device that missed the answer keeps its copy', async () => {
+      const harness = setup();
+      const target = await transcribing(harness);
+      harness.recordings.row!.status = 'failed';
+      await expect(
+        harness.service.uploaded(CHAPTER, MEETING, SECRETARY, target.upload_id),
+      ).rejects.toMatchObject({ body: { code: 'meeting.recording_ended' } });
+    });
+  });
+
   describe('reading the state', () => {
     it('settles a transcription whose run died, and deletes its audio', async () => {
       const harness = setup();
@@ -974,6 +1105,7 @@ describe('MeetingRecordingService', () => {
       await expect(service.availability(CHAPTER, SECRETARY)).resolves.toEqual({
         available: true,
         blocked: null,
+        limit_reached: false,
         max_bytes: 100 * 1024 ** 2,
         max_seconds: 3600,
       });

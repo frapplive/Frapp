@@ -114,15 +114,35 @@ const base: RecordingRowView = {
  * Whether the server could write a recording out for this member now: AI
  * on with a provider set up, and meeting notes on. Not yet having said yes
  * on the AI question still counts, since Record and Write it out ask it
- * first.
+ * first. No room under the AI limit doesn't (#8890): the server would refuse it.
  */
 export function canWriteOut(
   server: {
     available: boolean;
     blocked: "chapter_off" | "consent_required" | null;
+    limit_reached?: boolean;
   } | null,
 ): boolean {
+  return couldWriteOut(server) && !server?.limit_reached;
+}
+
+/** `canWriteOut`, the AI limit aside: what the chapter has set up. */
+function couldWriteOut(server: Parameters<typeof canWriteOut>[0]): boolean {
   return !!server && server.available && server.blocked !== "chapter_off";
+}
+
+/**
+ * What the officer is told before recording at the AI limit (#8890): that the
+ * recording will only stay on the device, or, where the device keeps none,
+ * that it can't be made. Null when the limit isn't what stops it.
+ */
+export function recordingLimitLine(
+  server: Parameters<typeof canWriteOut>[0],
+  keeps: boolean,
+  copy: MeetingRecorderCopy,
+): string | null {
+  if (!couldWriteOut(server) || !server?.limit_reached) return null;
+  return keeps ? copy.limitKeeps : copy.limitRefuses;
 }
 
 /**
@@ -232,7 +252,7 @@ export function recordingRowView(
       const failed = keptFailed(local);
       return {
         ...base,
-        text: keptReasonText(local, copy) ?? copy.kept(local.seconds),
+        text: refusedText(local, options) ?? copy.kept(local.seconds),
         tone: keptTone(local),
         primary: {
           label: failed ? copy.tryAgain : copy.upload,
@@ -401,6 +421,20 @@ function keptReasonText(local: Kept, copy: MeetingRecorderCopy): string | null {
     case "upload_cancelled":
       return null;
   }
+}
+
+/**
+ * The reason, with the day it leaves the device after a refusal in the
+ * server's words (#8890): trying again may have to wait until then.
+ */
+function refusedText(local: Kept, options: RowOptions): string | null {
+  const copy = copyOf(options);
+  const reason = keptReasonText(local, copy);
+  return local.reason === "upload_refused" &&
+    local.message &&
+    options.keptUntil !== null
+    ? `${reason} ${copy.onPhoneUntil(options.keptUntil)}`
+    : reason;
 }
 
 /**

@@ -31,6 +31,7 @@ describe('AiSpendSweepService', () => {
     ledger = {
       reserve: jest.fn(),
       settle: jest.fn(),
+      refusal: jest.fn(),
       expireHolds: jest.fn().mockResolvedValue(0),
       chapterUsage: jest.fn(),
     };

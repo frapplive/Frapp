@@ -52,4 +52,14 @@ export interface IAiSpendReservation {
     call: AiCallDescriptor,
     estimate: AiSpendEstimate,
   ): Promise<AiSpendReservationResult>;
+
+  /**
+   * Whether `reserve` would grant this hold now, holding nothing: for telling
+   * someone before they start. It is not a grant. Never throws, and answers
+   * yes when it can't tell, because `reserve` still decides.
+   */
+  hasRoom(call: AiCallDescriptor, estimate: AiSpendEstimate): Promise<boolean>;
+
+  /** Gives back a hold whose call was never made, at no cost. */
+  release(call: AiCallDescriptor, reservationId: string): Promise<void>;
 }

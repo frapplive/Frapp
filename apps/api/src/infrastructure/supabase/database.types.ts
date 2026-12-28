@@ -2382,6 +2382,23 @@ export interface Database {
         Returns: number;
       };
       /**
+       * `20261228201858` (#8890) — the cap `reserve_ai_spend` would refuse a
+       * hold of this size for now, or null when it fits. Reads only.
+       */
+      ai_spend_refusal: {
+        Args: {
+          p_chapter_id: string;
+          p_user_id: string | null;
+          p_provider: string;
+          p_cost_micro_usd: number;
+          p_chapter_cap_micro_usd: number | null;
+          p_member_cap_micro_usd: number | null;
+          p_platform_cap_micro_usd: number | null;
+          p_now: string;
+        };
+        Returns: string | null;
+      };
+      /**
        * `20261112165020` (#714) — holds an AI call's worst-case cost against
        * the platform, chapter and member caps. One row: the hold's id, or the
        * cap it would cross. Amounts are bigint micro-USD.

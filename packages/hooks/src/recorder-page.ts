@@ -114,7 +114,13 @@ export interface RecorderPage {
    * The recording notice. `start` is null until the minutes exist and the
    * meeting's reads say it can be recorded: its Record waits for it.
    */
-  notice: { open: boolean; start: (() => void) | null; close: () => void };
+  notice: {
+    open: boolean;
+    start: (() => void) | null;
+    close: () => void;
+    /** The AI limit is reached: what happens to this recording (#8890). */
+    limit: string | null;
+  };
   /**
    * Record this meeting here. The notice opens at the press; `minutes` is
    * the meeting's minutes being started or found meanwhile (null when they
@@ -320,7 +326,8 @@ export function useRecorderPage({
     (permissions !== undefined || permissionsRead.isError) &&
     ai.ready &&
     (!reads || !recordingRead.isPending);
-  const why = row.view.text;
+  // Nothing held and the AI limit reached is why, where no recording is kept.
+  const why = state.phase === "idle" && row.limit ? row.limit : row.view.text;
   // The row as the latest reads make it: the press's own closure is from
   // before the meeting was known.
   const settle = useRef(row.record);
@@ -493,6 +500,7 @@ export function useRecorderPage({
       open: open && !gate.asking,
       start: settled ? row.start : null,
       close,
+      limit: settled ? row.limit : null,
     },
     record: (minutes) => {
       // This meeting's start is already under way: a second press would

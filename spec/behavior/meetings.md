@@ -100,6 +100,8 @@ What someone changing meetings or minutes has to know and cannot get from the co
 
 - The phone's file is ADTS `.aac`, not `.m4a`, because an `.m4a` cut off by a crash can't be read at all. A browser writes WebM where it can and MP4 otherwise (an older Safari), both in pieces. A cut-off one of each, made by Chrome, still plays up to the cut. Safari's own has not been checked.
 - Only Delete, the server's confirmation or the keep limit removes a recording from the phone or the browser that made it. Storage that can't be read clears nothing.
+- At the AI limit the officer is told before recording (#8890), because the recording won't be written out. The phone still records and keeps it to play back; the browser keeps none it can't send, so it says to type notes.
+- The server confirms a recording only once it holds the AI spend to write it out, so one it refuses is still on the phone or in the browser that made it (#8890). It keeps no copy of one it refused, and no line says a recording was deleted while the device still has it.
 - A pause the officer pressed survives a phone call, so the end of a call never restarts a recording they had paused.
 - Pressing Record is the officer's attestation that people were told, and is sent as `notice_confirmed` (Paul, 2026-12-15: a short notice, no script to read out).
 - Audio that can't be written out stays on the phone (Paul, 2026-11-17), with no share or export, because a copy outside Frapp escapes its deletion rule.
@@ -110,7 +112,7 @@ What someone changing meetings or minutes has to know and cannot get from the co
 
 ### In the browser
 
-- Record is offered only where the recording will be written out, because the web has nowhere to play one back. A No to the AI question therefore records nothing.
+- Record starts only where the recording will be written out, because the web has nowhere to play one back. A No to the AI question, or the AI limit, therefore records nothing.
 - One tab holds the recorder, because every tab of Frapp reads the same storage and would take another's recording for one left behind. It goes to the tab the officer comes to, unless the one that has it is recording or sending.
 - Audio is written to the browser's storage each second. Closing the tab while it records asks first; if it closes all the same, what was kept is offered on the meeting's page the next time Frapp opens there.
 - The clock counts audio, not time passed, so a laptop that slept shows a gap instead of a longer recording.

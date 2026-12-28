@@ -66,6 +66,17 @@ export interface IAiUsageRepository {
   ): Promise<AiSpendHoldResult>;
 
   /**
+   * The cap a hold of `costMicroUsd` would cross now, or null when it fits.
+   * Holds nothing, so `reserve` can still answer differently a moment later.
+   */
+  refusal(
+    call: AiCallDescriptor,
+    costMicroUsd: number,
+    caps: AiSpendCaps,
+    now: Date,
+  ): Promise<AiSpendCap | null>;
+
+  /**
    * Replaces a hold with the call's real counts and cost, or records a call
    * that held nothing. `billReservation` charges the hold itself, marked as
    * an estimate, for a call whose provider never said what it used.

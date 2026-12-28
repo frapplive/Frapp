@@ -36,6 +36,7 @@ const state = vi.hoisted(() => ({
   primary: null as { label: string; does: string } | null,
   actions: [] as { label: string; does: string }[],
   rowText: "",
+  limit: null as null | string,
   run: vi.fn(async () => undefined),
   record: vi.fn(async () => true),
   finish: vi.fn(async () => true),
@@ -118,6 +119,7 @@ vi.mock("@repo/hooks/recorder-row", () => ({
       finish: state.finish,
       busy: false,
       keptFile: null,
+      limit: state.limit,
       start: state.primary?.does === "record" ? state.start : null,
     };
   },
@@ -144,6 +146,7 @@ import { RECORDING_SCREEN_WORDS as WORDS } from "@repo/hooks/meeting-capture";
 import {
   MEETING_DRAFT_FAILURE_COPY,
   MINUTES_NOT_YET_COPY,
+  WEB_MEETING_RECORDER_COPY,
 } from "@repo/validation";
 import { useRecorderOnPage } from "@/frapp/recorder/recorder-on-page";
 import { type EventRecorder, useEventRecorder } from "./event-recorder";
@@ -194,6 +197,7 @@ beforeEach(() => {
     primary: null,
     actions: [],
     rowText: "",
+    limit: null,
     notes: [],
   });
 });
@@ -208,6 +212,17 @@ describe("recording a meeting from its page on the web", () => {
     expect(screen.getByRole("dialog", { name: WORDS.askTitle })).toBeTruthy();
     await userEvent.click(button(WORDS.record)!);
     expect(state.start).toHaveBeenCalledTimes(1);
+  });
+
+  it("at the AI limit, says to type notes instead of a recording it can't send (#8890)", async () => {
+    state.limit = WEB_MEETING_RECORDER_COPY.limitRefuses;
+    render(<Page />);
+    await act(async () => recorder.record!(Promise.resolve("m1")));
+    expect(state.toast).toHaveBeenCalledWith(
+      expect.objectContaining({ line: WEB_MEETING_RECORDER_COPY.limitRefuses }),
+    );
+    expect(screen.queryByRole("dialog", { name: WORDS.askTitle })).toBeNull();
+    expect(state.start).not.toHaveBeenCalled();
   });
 
   // The review of #8011: Record, Pause and End meeting each dropped the

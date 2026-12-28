@@ -3,6 +3,7 @@ import { renderHook } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   MEETING_RECORDING_FAILURE_COPY,
+  MEETING_RECORDING_REFUSAL_COPY,
   STANDARDS_MEETING_NOTE,
 } from "@repo/validation";
 
@@ -382,13 +383,17 @@ describe("describeRecordingRefusal", () => {
   it.each([
     ["meeting.standards_refused", STANDARDS_MEETING_NOTE],
     ["ai.consent.required", MEETING_RECORDING_FAILURE_COPY.consent_required],
-    ["ai.chapter_off", MEETING_RECORDING_FAILURE_COPY.chapter_off],
+    ["ai.chapter_off", MEETING_RECORDING_REFUSAL_COPY.chapterOff],
     [
       "meeting.recording_unavailable",
-      MEETING_RECORDING_FAILURE_COPY.unavailable,
+      MEETING_RECORDING_REFUSAL_COPY.unavailable,
     ],
+    ["meeting.recording_limit", MEETING_RECORDING_REFUSAL_COPY.limit],
+    ["meeting.recording_ended", MEETING_RECORDING_REFUSAL_COPY.ended],
   ])("says %s in plain words", (code, words) => {
     expect(describeRecordingRefusal(refusal(code))).toBe(words);
+    // The device still has the recording it is said over (#8890).
+    expect(words).not.toMatch(/deleted/);
   });
 
   it("leaves a refusal it has no words for to the row's own line", () => {

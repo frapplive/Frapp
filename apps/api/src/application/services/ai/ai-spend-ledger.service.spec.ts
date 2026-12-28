@@ -43,6 +43,7 @@ function harness() {
       platformSpentBeforeMicroUsd: 0,
       platformSpentAfterMicroUsd: ESTIMATE.maxCostMicroUsd,
     }),
+    refusal: jest.fn().mockResolvedValue(null),
     settle: jest.fn().mockResolvedValue('settled'),
     expireHolds: jest.fn(),
     chapterUsage: jest.fn().mockResolvedValue([]),
@@ -58,6 +59,39 @@ const CAP_VARS = [
 ] as const;
 
 describe('AiSpendLedgerService', () => {
+  describe('asking before a call, and giving a hold back (#8890)', () => {
+    it('asks with the hold and the caps `reserve` would use, holding nothing', async () => {
+      const { ledger, service } = harness();
+      await expect(service.hasRoom(CALL, ESTIMATE)).resolves.toBe(true);
+      ledger.refusal.mockResolvedValue('member_cap');
+      await expect(service.hasRoom(CALL, ESTIMATE)).resolves.toBe(false);
+      await service.reserve(CALL, ESTIMATE);
+      expect(ledger.refusal.mock.calls[0]?.slice(0, 3)).toEqual(
+        ledger.reserve.mock.calls[0]?.slice(0, 3),
+      );
+    });
+
+    it('says there is room when it cannot tell, and reports it: the hold still decides', async () => {
+      const { ledger, service } = harness();
+      ledger.refusal.mockRejectedValue(new Error('down'));
+      await expect(service.hasRoom(CALL, ESTIMATE)).resolves.toBe(true);
+      expect(report).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({ site: 'ai-spend-room-unknown' }),
+      );
+    });
+
+    it('gives a hold back at no cost', async () => {
+      const { ledger, service } = harness();
+      await service.release(CALL, 'hold-1');
+      expect(ledger.settle).toHaveBeenCalledWith(
+        expect.objectContaining({ reservationId: 'hold-1', costMicroUsd: 0 }),
+        false,
+        expect.any(Date),
+      );
+    });
+  });
+
   const saved = Object.fromEntries(CAP_VARS.map((v) => [v, process.env[v]]));
   let report: jest.SpyInstance;
 

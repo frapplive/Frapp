@@ -144,6 +144,49 @@ export class AiSpendLedgerService
     return { granted: true, reservationId: hold.reservationId };
   }
 
+  async hasRoom(
+    call: AiCallDescriptor,
+    estimate: AiSpendEstimate,
+  ): Promise<boolean> {
+    try {
+      const refused = await this.ledger.refusal(
+        call,
+        Math.max(0, Math.ceil(estimate.maxCostMicroUsd)),
+        aiSpendCaps(call.provider),
+        new Date(),
+      );
+      return refused === null;
+    } catch (error) {
+      reportCaughtFailure(this.logger, {
+        level: 'warning',
+        site: 'ai-spend-room-unknown',
+        message: `could not read whether task ${call.task} has room under its caps`,
+        error,
+        tags: { provider: call.provider },
+      });
+      return true;
+    }
+  }
+
+  async release(call: AiCallDescriptor, reservationId: string): Promise<void> {
+    await this.ledger.settle(
+      {
+        ...call,
+        reservationId,
+        outcome: 'error',
+        errorKind: 'aborted',
+        inputTokens: 0,
+        outputTokens: 0,
+        cachedInputTokens: 0,
+        costMicroUsd: 0,
+        latencyMs: 0,
+      },
+      // Nothing was sent to a provider, so there is nothing to charge.
+      false,
+      new Date(),
+    );
+  }
+
   async record(usage: AiUsageRecord): Promise<void> {
     const billReservation =
       usage.reservationId !== null &&

@@ -138,7 +138,7 @@ export const MEETING_RECORDING_FAILURE_COPY: Readonly<
     "Meeting notes are off for your chapter. The recording was deleted. You can type your notes instead.",
   consent_required: "Turn on Frapp Intelligence to transcribe the recording.",
   spend_limit:
-    "Your chapter has reached its AI limit for now. The recording was deleted. You can type your notes instead.",
+    "The AI limit was reached before the recording was written out. The recording was deleted. You can type your notes instead.",
   unavailable:
     "Transcribing isn't available right now. The recording was deleted. You can type your notes instead.",
   not_permitted: "You can no longer edit these minutes.",
@@ -152,6 +152,21 @@ export const MEETING_RECORDING_FAILURE_COPY: Readonly<
   failed:
     "The transcript didn't come through, and the recording was deleted. Upload it again to retry.",
 };
+
+/**
+ * Why a recording wasn't taken, said by the device that made it and still has
+ * it (#8890). So none of these says it was deleted, as the lines above do.
+ */
+export const MEETING_RECORDING_REFUSAL_COPY = {
+  /** The chapter's, the member's or the platform's: true of all three. */
+  limit: "The AI limit is reached, so the recording wasn't written out.",
+  unavailable:
+    "Transcribing isn't available right now, so the recording wasn't written out.",
+  chapterOff:
+    "Meeting notes are off for your chapter, so the recording wasn't written out.",
+  /** The server had already given up on it. */
+  ended: "The recording wasn't written out. Try again.",
+} as const;
 
 export function isMeetingRecordingFailure(
   value: unknown,
@@ -406,6 +421,13 @@ const recorderCopy = (on: {
      * this phone to listen back to.
      */
     offerOnPhone: `Writing out recordings isn't on for your chapter yet. The audio stays on this ${on.device} for ${MEETING_RECORDER_KEEP_DAYS} days so you can listen back; it isn't sent anywhere.`,
+    /**
+     * The AI limit is reached (#8890), said before anything is recorded:
+     * where the recording is kept to play back, and where it can't be made.
+     */
+    limitKeeps: `The AI limit is reached, so this recording won't be written out. It stays on this ${on.device} for ${MEETING_RECORDER_KEEP_DAYS} days. Take notes too.`,
+    limitRefuses:
+      "The AI limit is reached, so a recording can't be written out. Type your notes instead.",
     stopBodyOnPhone: `The recording stays on this ${on.device} for ${MEETING_RECORDER_KEEP_DAYS} days.`,
     /** `until` in milliseconds: the day a kept recording leaves the phone. */
     onPhoneUntil: (until: number) =>

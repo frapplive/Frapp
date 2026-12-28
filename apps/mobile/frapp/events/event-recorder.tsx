@@ -209,6 +209,7 @@ export function useEventRecorder({
           open={page.notice.open}
           onClose={page.notice.close}
           start={page.notice.start}
+          limit={page.notice.limit}
         />
         {consentSheet}
         {composing && page.canAddNote ? (

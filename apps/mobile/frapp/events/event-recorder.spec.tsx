@@ -38,6 +38,7 @@ const state = vi.hoisted(() => ({
   rowText: "",
   rowTone: "quiet" as "quiet" | "problem",
   keptFile: null as { uri: string; seconds: number } | null,
+  limit: null as string | null,
   /** The AI question is on the screen. */
   consentAsking: false,
   /** Whether the row offers the notice (it may record here). */
@@ -144,6 +145,7 @@ vi.mock("@repo/hooks/recorder-row", () => ({
       finish: state.finish,
       busy: false,
       keptFile: state.keptFile,
+      limit: state.limit,
       start:
         state.mayStart && state.primary?.does === "record" ? state.start : null,
     };
@@ -199,6 +201,7 @@ vi.mock("@repo/ui/phone/around", async (importOriginal) => {
 });
 
 import { RECORDING_SCREEN_WORDS } from "@repo/hooks/meeting-capture";
+import { MEETING_RECORDER_COPY } from "@repo/validation";
 import { screenText } from "@/test/screen-text";
 import { BarInPlace } from "@repo/ui/phone/bar-in-place";
 import { FrappUi } from "../ui/provider";
@@ -304,6 +307,7 @@ beforeEach(() => {
     rowText: "",
     rowTone: "quiet",
     keptFile: null,
+    limit: null,
     consentAsking: false,
     mayStart: true,
     notes: [],
@@ -319,6 +323,18 @@ afterEach(() => {
 });
 
 describe("Record on a meeting's page", () => {
+  it("at the AI limit, says before Record what becomes of the recording, and still records (#8890)", async () => {
+    Object.assign(state, {
+      primary: RECORD,
+      limit: MEETING_RECORDER_COPY.limitKeeps,
+    });
+    await draw("m1");
+    await act(async () => recorder.record(Promise.resolve("m1")));
+    expect(screenText(tree!)).toContain(MEETING_RECORDER_COPY.limitKeeps);
+    await press(RECORDING_SCREEN_WORDS.record);
+    expect(state.start).toHaveBeenCalledTimes(1);
+  });
+
   it("opens the notice at the press, Record grey until the minutes exist and their reads answer, then starts (#8045)", async () => {
     await draw();
     expect(asking()).toBe(false);

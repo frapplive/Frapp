@@ -44,6 +44,8 @@ function harness(transcriber: Partial<ITranscriber> | null = {}) {
     reserve: jest
       .fn()
       .mockResolvedValue({ granted: true, reservationId: 'hold-1' }),
+    hasRoom: jest.fn().mockResolvedValue(true),
+    release: jest.fn().mockResolvedValue(undefined),
   };
   const recorder = { record: jest.fn().mockResolvedValue(undefined) };
   const telemetry = {
@@ -240,6 +242,64 @@ describe('AiTranscriptionService', () => {
       audio: audio({ durationSeconds: 10, sizeBytes: 1 }),
     });
     expect(h.spend.reserve.mock.calls[0][1].maxCostMicroUsd).toBe(460_000);
+  });
+
+  describe('a hold taken ahead of the call (#8890)', () => {
+    const PLAN = { maxSeconds: 7200, promptVersion: 'meetings.transcribe@v1' };
+
+    it('asks, and holds, the number the call itself would', async () => {
+      const h = harness();
+      await h.service.hasRoom('meetings.transcribe', PLAN, CONTEXT);
+      await expect(
+        h.service.hold('meetings.transcribe', PLAN, CONTEXT),
+      ).resolves.toEqual({ granted: true, holdId: 'hold-1' });
+      await h.transcribe();
+      const [ahead, own] = h.spend.reserve.mock.calls;
+      expect(ahead).toEqual(own);
+      expect(h.spend.hasRoom.mock.calls[0]).toEqual(own);
+    });
+
+    it('is spent in place of a new one, so a cap that filled since refuses nothing', async () => {
+      const h = harness();
+      h.spend.reserve.mockResolvedValue({
+        granted: false,
+        reason: 'chapter_cap',
+      });
+      await expect(h.transcribe({ holdId: 'hold-0' })).resolves.toMatchObject({
+        status: 'ok',
+      });
+      expect(h.spend.reserve).not.toHaveBeenCalled();
+      expect(h.recorder.record).toHaveBeenCalledWith(
+        expect.objectContaining({ reservationId: 'hold-0' }),
+      );
+      expect(h.spend.release).not.toHaveBeenCalled();
+    });
+
+    it('is given back when the call is stopped before the vendor', async () => {
+      const h = harness();
+      h.consent.check.mockResolvedValueOnce({
+        allowed: false,
+        reason: 'member_declined',
+      });
+      await h.transcribe({ holdId: 'hold-0' });
+      expect(h.spend.release).toHaveBeenCalledWith(
+        expect.objectContaining({ task: 'meetings.transcribe' }),
+        'hold-0',
+      );
+    });
+
+    it('is settled once, and not given back, when the vendor fails', async () => {
+      const h = harness({
+        transcribe: jest
+          .fn()
+          .mockRejectedValue(
+            new LanguageModelError('overloaded', 'assemblyai'),
+          ),
+      });
+      await expect(h.transcribe({ holdId: 'hold-0' })).rejects.toBeDefined();
+      expect(h.recorder.record).toHaveBeenCalledTimes(1);
+      expect(h.spend.release).not.toHaveBeenCalled();
+    });
   });
 
   it('records what the vendor measured even past the limit it was asked to stop at', async () => {

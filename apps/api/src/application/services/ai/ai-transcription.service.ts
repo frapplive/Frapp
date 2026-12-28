@@ -60,6 +60,16 @@ export type AiTranscriptionAvailability =
   | { available: true; limits: TranscriberLimits }
   | { available: false; reason: 'disabled' | 'not_configured' };
 
+/** A hold as `hold` answers it: `holdId` is null when nothing was held. */
+export type AiTranscriptionHold =
+  { granted: true; holdId: string | null } | { granted: false };
+
+/** What a hold is sized for and stamped with, before there is any audio. */
+export type AiTranscriptionPlan = Pick<
+  AiTranscriptionInput,
+  'maxSeconds' | 'promptVersion'
+>;
+
 export interface AiTranscriptionInput {
   audio: TranscriptionAudio;
   /**
@@ -72,6 +82,11 @@ export interface AiTranscriptionInput {
   /** `<feature>@vN`, stamped on the ledger row like a prompt's version. */
   promptVersion: string;
   resumeJobId: string | null;
+  /**
+   * A hold `hold` already took for this call, used in place of a new one. It
+   * is this call's from here: spent, or given back when no call is made.
+   */
+  holdId?: string | null;
   onJobStarted(jobId: string): Promise<void>;
   signal?: AbortSignal;
 }
@@ -87,7 +102,9 @@ export interface AiTranscriptionInput {
  *    (`maxSeconds`) at the catalog's price per hour. Never for the stated
  *    length: that and the stated size are the uploader's word, and a file
  *    that understates both would otherwise pass every cap and then settle
- *    for hours of audio (#4504). The whole hold is released at settlement;
+ *    for hours of audio (#4504). The whole hold is released at settlement.
+ *    A feature that must know before it lets go of the audio takes the hold
+ *    first with `hold` and hands it in (#8890);
  * 4. the vendor call, in its own Sentry span;
  * 5. the usage record (seam 3), awaited before the result is returned, with
  *    the seconds the vendor measured, and a content-free PostHog event.
@@ -128,10 +145,105 @@ export class AiTranscriptionService {
     return { available: true, limits: transcriber.limits };
   }
 
+  /**
+   * Whether the caps have room for a transcription now, holding nothing: for
+   * telling someone before they record. The hold itself still decides.
+   */
+  async hasRoom(
+    task: AiTranscriptionTaskName,
+    plan: AiTranscriptionPlan,
+    context: AiCallContext,
+  ): Promise<boolean> {
+    const priced = this.priced(task, plan, context);
+    return !priced || this.spend.hasRoom(priced.call, priced.estimate);
+  }
+
+  /**
+   * Takes a transcription's hold ahead of the call, for `transcribe` to use.
+   * Whoever holds it hands it to `transcribe` or gives it back with
+   * `release`. With no provider there is nothing to hold: `transcribe` says so.
+   */
+  async hold(
+    task: AiTranscriptionTaskName,
+    plan: AiTranscriptionPlan,
+    context: AiCallContext,
+  ): Promise<AiTranscriptionHold> {
+    const priced = this.priced(task, plan, context);
+    if (!priced) return { granted: true, holdId: null };
+    const held = await this.spend.reserve(priced.call, priced.estimate);
+    return held.granted
+      ? { granted: true, holdId: held.reservationId }
+      : { granted: false };
+  }
+
+  /** Gives back a hold no transcription used. */
+  async release(
+    task: AiTranscriptionTaskName,
+    holdId: string,
+    plan: AiTranscriptionPlan,
+    context: AiCallContext,
+  ): Promise<void> {
+    const entry = entryOf(task);
+    await this.spend.release(
+      descriptorOf(
+        entry,
+        this.transcribers.resolve(entry.provider)?.provider ?? entry.provider,
+        task,
+        plan.promptVersion,
+        context,
+      ),
+      holdId,
+    );
+  }
+
+  /** The call and its worst case, or null when no provider would take it. */
+  private priced(
+    task: AiTranscriptionTaskName,
+    plan: AiTranscriptionPlan,
+    context: AiCallContext,
+  ) {
+    if (!isAiEnabled()) return null;
+    const entry = entryOf(task);
+    const transcriber = this.transcribers.resolve(entry.provider);
+    if (!transcriber) return null;
+    return {
+      call: descriptorOf(
+        entry,
+        transcriber.provider,
+        task,
+        plan.promptVersion,
+        context,
+      ),
+      estimate: estimateOf(
+        entry,
+        secondsToHold(plan.maxSeconds, transcriber.limits),
+      ),
+    };
+  }
+
   async transcribe(
     task: AiTranscriptionTaskName,
     input: AiTranscriptionInput,
     context: AiCallContext,
+  ): Promise<AiTranscriptionResult> {
+    let holdId = input.holdId ?? null;
+    try {
+      return await this.held(task, input, context, () => {
+        const taken = holdId;
+        holdId = null;
+        return taken;
+      });
+    } finally {
+      // Refused, or thrown, before the vendor was asked.
+      if (holdId) await this.release(task, holdId, input, context);
+    }
+  }
+
+  private async held(
+    task: AiTranscriptionTaskName,
+    input: AiTranscriptionInput,
+    context: AiCallContext,
+    takeHold: () => string | null,
   ): Promise<AiTranscriptionResult> {
     if (!isAiEnabled()) return { status: 'unavailable', reason: 'disabled' };
 
@@ -150,23 +262,15 @@ export class AiTranscriptionService {
     }
 
     // What the vendor is asked to stop at, and what the hold is sized for.
-    const maxSeconds = Math.max(
-      1,
-      Math.min(Math.floor(input.maxSeconds), limits.maxDurationSeconds),
-    );
+    const maxSeconds = secondsToHold(input.maxSeconds, limits);
 
-    const call: AiCallDescriptor = {
-      chapterId: context.chapterId,
-      actingUserId: context.actingUserId,
-      ...(context.runId === undefined ? {} : { runId: context.runId }),
+    const call = descriptorOf(
+      entry,
+      transcriber.provider,
       task,
-      family: entry.family,
-      // The transcriber that will answer, which in scripted mode is not the
-      // catalog's vendor.
-      provider: transcriber.provider,
-      model: entry.model,
-      promptVersion: input.promptVersion,
-    };
+      input.promptVersion,
+      context,
+    );
 
     const consent = await this.consent.check(call);
     if (!consent.allowed) {
@@ -177,11 +281,10 @@ export class AiTranscriptionService {
       };
     }
 
-    const reservation = await this.spend.reserve(call, {
-      inputTokens: 0,
-      maxOutputTokens: 0,
-      maxCostMicroUsd: aiTranscriptionCostMicroUsd(entry, maxSeconds),
-    });
+    const taken = takeHold();
+    const reservation = taken
+      ? ({ granted: true, reservationId: taken } as const)
+      : await this.spend.reserve(call, estimateOf(entry, maxSeconds));
     if (!reservation.granted) {
       return {
         status: 'unavailable',
@@ -275,6 +378,45 @@ export class AiTranscriptionService {
       ...(input.signal === undefined ? {} : { signal: input.signal }),
     });
   }
+}
+
+function descriptorOf(
+  entry: TranscriptionCatalogEntry,
+  /**
+   * The transcriber that will answer, which in scripted mode is not the
+   * catalog's vendor.
+   */
+  provider: AiCallDescriptor['provider'],
+  task: AiTranscriptionTaskName,
+  promptVersion: string,
+  context: AiCallContext,
+): AiCallDescriptor {
+  return {
+    chapterId: context.chapterId,
+    actingUserId: context.actingUserId,
+    ...(context.runId === undefined ? {} : { runId: context.runId }),
+    task,
+    family: entry.family,
+    provider,
+    model: entry.model,
+    promptVersion,
+  };
+}
+
+/** The feature's longest recording, or the vendor's when that is shorter. */
+function secondsToHold(maxSeconds: number, limits: TranscriberLimits): number {
+  return Math.max(
+    1,
+    Math.min(Math.floor(maxSeconds), limits.maxDurationSeconds),
+  );
+}
+
+function estimateOf(entry: TranscriptionCatalogEntry, seconds: number) {
+  return {
+    inputTokens: 0,
+    maxOutputTokens: 0,
+    maxCostMicroUsd: aiTranscriptionCostMicroUsd(entry, seconds),
+  };
 }
 
 function entryOf(task: AiTranscriptionTaskName): TranscriptionCatalogEntry {

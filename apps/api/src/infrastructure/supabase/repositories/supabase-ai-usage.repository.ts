@@ -89,6 +89,30 @@ export class SupabaseAiUsageRepository implements IAiUsageRepository {
     throw new Error('reserve_ai_spend returned neither a hold nor a cap');
   }
 
+  async refusal(
+    call: AiCallDescriptor,
+    costMicroUsd: number,
+    caps: AiSpendCaps,
+    now: Date,
+  ): Promise<AiSpendCap | null> {
+    const { data, error } = await this.supabase.rpc('ai_spend_refusal', {
+      p_chapter_id: call.chapterId,
+      p_user_id: ledgerUserId(call),
+      p_provider: call.provider,
+      p_cost_micro_usd: costMicroUsd,
+      p_chapter_cap_micro_usd: caps.chapterMonthlyMicroUsd,
+      p_member_cap_micro_usd: caps.memberDailyMicroUsd,
+      p_platform_cap_micro_usd: caps.platformMonthlyMicroUsd,
+      p_now: now.toISOString(),
+    });
+    if (error) throw new SupabaseQueryError(error);
+    if (data === null) return null;
+    if (!CAPS.has(data)) {
+      throw new Error('ai_spend_refusal returned an unknown cap');
+    }
+    return data as AiSpendCap;
+  }
+
   async settle(
     usage: AiUsageRecord,
     billReservation: boolean,

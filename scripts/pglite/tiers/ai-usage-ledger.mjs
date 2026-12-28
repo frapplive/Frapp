@@ -19,7 +19,8 @@ import { ANON_KEY, probeAs, signedIn } from "../probe.mjs";
 // - an expired hold keeps counting, and can still be settled;
 // - the usage query sums one chapter's period by task, holds at their hold;
 // - the table refuses a settled row without its outcome and cost;
-// - no client role reads the table or calls a function.
+// - no client role reads the table or calls a function;
+// - `ai_spend_refusal` says, before each hold here, what the hold then does.
 console.log("\n=== AI usage ledger and caps (#714) ===");
 try {
   const CH = "a1a1a1a1-0000-4000-8000-000000000714";
@@ -52,7 +53,41 @@ try {
     platform: 5_000_000,
     ...over,
   });
-  const reserve = async ({
+  // Every hold below is first asked about with `ai_spend_refusal` (#8890),
+  // which must give the answer the hold then gets.
+  const disagreed = [];
+  let asked = 0;
+  const reserve = async (hold) => {
+    const said = await refusal(hold);
+    const held = await reserveHold(hold);
+    asked += 1;
+    if (said !== held.refused) disagreed.push(`${said} / ${held.refused}`);
+    return held;
+  };
+  const refusal = async ({
+    chapter = CH,
+    user = U,
+    provider = "anthropic",
+    cost,
+    now = T0,
+    cap = caps(),
+  }) =>
+    (
+      await db.query(
+        `select ai_spend_refusal($1, $2, $3, $4, $5, $6, $7, $8::timestamptz) as refused`,
+        [
+          chapter,
+          user,
+          provider,
+          cost,
+          cap.chapter,
+          cap.member,
+          cap.platform,
+          now,
+        ],
+      )
+    ).rows[0].refused;
+  const reserveHold = async ({
     chapter = CH,
     user = U,
     provider = "anthropic",
@@ -344,6 +379,7 @@ try {
     "public.reserve_ai_spend(uuid, uuid, uuid, text, text, text, text, text, bigint, bigint, bigint, bigint, timestamptz)",
     "public.settle_ai_spend(uuid, uuid, uuid, uuid, text, text, text, text, text, text, text, integer, integer, integer, bigint, boolean, integer, timestamptz, integer)",
     "public.expire_ai_spend_holds(timestamptz)",
+    "public.ai_spend_refusal(uuid, uuid, text, bigint, bigint, bigint, bigint, timestamptz)",
     "public.ai_chapter_usage(uuid, timestamptz, timestamptz)",
   ];
   let clientCanCall = false;
@@ -353,6 +389,11 @@ try {
     }
   }
   checks.push([!clientCanCall, "no client role may call a ledger function"]);
+
+  checks.push([
+    asked > 0 && disagreed.length === 0,
+    `asking first agrees with every hold made here (${asked}${disagreed.length ? `; differed: ${disagreed.join(", ")}` : ""})`,
+  ]);
 
   for (const [ok, name] of checks) {
     if (ok) {
