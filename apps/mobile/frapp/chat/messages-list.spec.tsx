@@ -295,19 +295,15 @@ describe("the phone's Messages", () => {
     );
   });
 
-  it("checks your own last message: two for read, in words for a screen reader", async () => {
+  it("checks your own last message, never theirs: two for read, in words for a screen reader", async () => {
     await draw();
     expect(
-      tree!.root.findAllByProps({ testID: "read-check-read" }),
+      tree!.root.findAllByProps({ testID: "read-mark.mark" }),
     ).toHaveLength(1);
     expect(
-      tree!.root.findByProps({ testID: "read-check-read" }).props
+      tree!.root.findByProps({ testID: "read-mark.mark" }).props
         .accessibilityLabel,
     ).toBe(CONVERSATION_READ_STATUS_LABEL.read);
-    // Theirs carries none.
-    expect(
-      tree!.root.findAllByProps({ testID: "read-check-sent" }),
-    ).toHaveLength(0);
     expect(rows().find((label) => label.startsWith("Jordan Ellis"))).toContain(
       CONVERSATION_READ_STATUS_LABEL.read,
     );
@@ -429,7 +425,7 @@ describe("the phone's Messages", () => {
     expect(screenText(tree!)).toContain("Jordan Ellis");
     expect(screenText(tree!)).not.toContain("See you there");
     expect(
-      tree!.root.findAllByProps({ testID: "read-check-read" }),
+      tree!.root.findAllByProps({ testID: "read-mark.mark" }),
     ).toHaveLength(0);
     expect(tree!.root.findAllByProps({ testID: "unread.dot" })).toHaveLength(0);
   });

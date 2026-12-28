@@ -21,6 +21,8 @@ vi.mock("../ask/ask-card", () => ({
 
 afterEach(() => resetChatHintsForTest());
 
+const hintLine = () => document.querySelector(".ui-message-line-row");
+
 const TOMORROW_9PM = (() => {
   const at = new Date();
   at.setDate(at.getDate() + 1);
@@ -38,7 +40,7 @@ function renderLine(stale = false) {
   const POST = vi.fn(async () => ({ data: {} }));
   render(
     <FrappClientProvider client={{ POST } as never} chapterId="chapter-1">
-      <ChatHintLine messageId="m1" stale={stale} />
+      <ChatHintLine messageId="m1" stale={stale} own={false} />
     </FrappClientProvider>,
   );
   return { POST };
@@ -56,14 +58,14 @@ describe("ChatHintLine", () => {
   it("draws nothing under a message with no hint", () => {
     renderLine();
 
-    expect(screen.queryByTestId("chat-hint")).toBeNull();
+    expect(hintLine()).toBeNull();
   });
 
   it("says the event is not on the calendar and offers to make it", () => {
     seedChatHintForTest("m1", proposed);
     renderLine();
 
-    expect(screen.getByTestId("chat-hint").textContent).toContain(
+    expect(hintLine()?.textContent).toContain(
       "No Cabinet Meeting on the calendar tomorrow at 9 PM",
     );
     expect(
@@ -75,7 +77,7 @@ describe("ChatHintLine", () => {
     seedChatHintForTest("m1", proposed);
     renderLine(true);
 
-    expect(screen.queryByTestId("chat-hint")).toBeNull();
+    expect(hintLine()).toBeNull();
   });
 
   it("draws Ask's card in its place when asked", () => {
@@ -85,7 +87,7 @@ describe("ChatHintLine", () => {
     fireEvent.click(screen.getByRole("button", { name: "Make it an event" }));
 
     expect(screen.getByTestId("hint-card").textContent).toBe("s1");
-    expect(screen.queryByTestId("chat-hint")).toBeNull();
+    expect(hintLine()).toBeNull();
   });
 
   it("dismissing takes the line away and dismisses the waiting card", () => {
@@ -94,7 +96,7 @@ describe("ChatHintLine", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Dismiss hint" }));
 
-    expect(screen.queryByTestId("chat-hint")).toBeNull();
+    expect(hintLine()).toBeNull();
     expect(POST).toHaveBeenCalledWith("/v1/ai/suggestions/{id}/dismiss", {
       params: { path: { id: "s1" } },
       body: {},
@@ -170,7 +172,7 @@ describe("ChatHintLine", () => {
     });
     renderLine();
 
-    expect(screen.getByTestId("chat-hint").textContent).toContain(
+    expect(hintLine()?.textContent).toContain(
       "To-do: Book the bus, due tomorrow",
     );
     fireEvent.click(screen.getByRole("button", { name: "Make it a task" }));
@@ -196,7 +198,7 @@ describe("ChatHintLine", () => {
     });
     renderLine();
 
-    expect(screen.getByTestId("chat-hint").textContent).toContain(
+    expect(hintLine()?.textContent).toContain(
       "Cabinet Meeting is on the calendar tomorrow at 9 PM",
     );
     expect(

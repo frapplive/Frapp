@@ -148,7 +148,9 @@ import {
 import { eventTypeColor, opacity } from "@repo/theme/phone";
 import { Ticket } from "@repo/ui/phone/ticket";
 import { ChoiceMark } from "@repo/ui/phone/choice-mark";
-import { screenText } from "@/test/screen-text";
+import { bubblesOf } from "@/test/bubbles";
+import { drawnText, screenText } from "@/test/screen-text";
+import { drawnSymbols } from "@/test/symbols";
 import { MessageRow, type RowKit } from "./message-row";
 
 const VIEWER = "viewer-1";
@@ -892,7 +894,7 @@ describe("a card in the row", () => {
       }),
     });
     const [carrier] = tree!.root.findAllByProps({
-      testID: "card-row-actions",
+      testID: "row-spoken",
     });
     expect(carrier!.props.accessible).toBe(true);
     expect(carrier!.props.accessibilityLabel).toMatch(/^Elias Brandt, /);
@@ -943,13 +945,17 @@ describe("a card in the row", () => {
       } as Partial<ChatMessage>),
       { openThread: vi.fn() },
     );
-    const [marks] = tree!.root.findAllByProps({ testID: "row-marks" });
+    const [marks] = tree!.root.findAllByProps({
+      testID: "message-words.marks",
+    });
     expect(marks).toBeDefined();
-    expect(text()).toContain(`${MESSAGE_WORDS.edited} ${MESSAGE_WORDS.pinned}`);
+    expect(drawnText(marks!)).toBe(
+      `${MESSAGE_WORDS.edited}${MESSAGE_WORDS.pinned}`,
+    );
     // Said once, by the carrier, not again from the line.
     expect(marks!.props.importantForAccessibility).toBe("no-hide-descendants");
     const [carrier] = tree!.root.findAllByProps({
-      testID: "card-row-actions",
+      testID: "row-spoken",
     });
     const label = carrier!.props.accessibilityLabel as string;
     expect(label).toContain(MESSAGE_WORDS.edited);
@@ -973,9 +979,7 @@ describe("a card in the row", () => {
 
   it("draws no carrier on a row that isn't a card", () => {
     draw(message({ content: "plain words" }));
-    expect(tree!.root.findAllByProps({ testID: "card-row-actions" })).toEqual(
-      [],
-    );
+    expect(tree!.root.findAllByProps({ testID: "row-spoken" })).toEqual([]);
   });
 
   it("sits on the speaker's side in Bubbles, not in a bubble", () => {
@@ -985,7 +989,7 @@ describe("a card in the row", () => {
     expect(
       tree!.root.findAllByProps({ testID: "chat-card.frame" }),
     ).not.toEqual([]);
-    expect(tree!.root.findAllByProps({ testID: "bubble-theirs" })).toEqual([]);
+    expect(bubblesOf(tree!.root, "theirs")).toEqual([]);
   });
 });
 
@@ -1040,9 +1044,9 @@ describe("a document sent with Send in chat (#8187)", () => {
       draw(sent("Read section 4"), { density });
       expect(text().split("Risk management policy")).toHaveLength(2);
       expect(text().split("Read section 4")).toHaveLength(2);
-      expect(tree!.root.findAllByProps({ testID: "document-pill" })).toEqual(
-        [],
-      );
+      expect(
+        tree!.root.findAllByProps({ testID: "record-pill.frame" }),
+      ).toEqual([]);
     }
   });
 
@@ -1051,9 +1055,7 @@ describe("a document sent with Send in chat (#8187)", () => {
     draw(sent());
     expect(text()).toContain("Private document");
     expect(controls("link", "Open")).toHaveLength(0);
-    expect(
-      tree!.root.findAllByProps({ testID: "document-card-hidden" }).length,
-    ).toBeGreaterThan(0);
+    expect(drawnSymbols(tree!.root).map(({ name }) => name)).toContain("lock");
   });
 
   it("says Removed document once it is gone", () => {
@@ -1089,7 +1091,7 @@ describe("the minutes card (#7285)", () => {
     // Chapter meeting's type.
     const stripe = tree!.root.findByProps({ testID: "chat-card.stripe" });
     expect(JSON.stringify(stripe.props.style)).toContain(eventTypeColor.amber);
-    const [open] = controls("button", MINUTES_CARD_WORDS.open);
+    const [open] = controls("link", MINUTES_CARD_WORDS.open);
     press(open!);
     expect(data.opened).toEqual([recordMentionToken("event", "e9")]);
   });
@@ -1131,9 +1133,7 @@ describe("the minutes card (#7285)", () => {
       }),
       { density: "bubbles" },
     );
-    expect(
-      tree!.root.findAllByProps({ testID: "bubble-theirs" }).length,
-    ).toBeGreaterThan(0);
+    expect(bubblesOf(tree!.root, "theirs")).toHaveLength(1);
     expect(
       tree!.root.findAllByProps({ testID: "chat-card.frame" }),
     ).toHaveLength(1);
@@ -1148,7 +1148,7 @@ describe("the minutes card (#7285)", () => {
       }),
     );
     expect(text()).toContain(MINUTES_LINE);
-    expect(controls("button", MINUTES_CARD_WORDS.open)).toEqual([]);
+    expect(controls("link", MINUTES_CARD_WORDS.open)).toEqual([]);
   });
 });
 
@@ -1205,9 +1205,7 @@ describe("an event that leaves people out, sent here (#8279)", () => {
     expect(text()).toContain("Private event");
     expect(text()).toContain("You aren't invited to this one");
     expect(text()).toContain("Anything is useful");
-    expect(
-      tree!.root.findAllByProps({ testID: "shared-event-card-hidden" }).length,
-    ).toBeGreaterThan(0);
+    expect(drawnSymbols(tree!.root).map(({ name }) => name)).toContain("lock");
   });
 
   it("says Removed event once it is gone", () => {

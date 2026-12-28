@@ -7,7 +7,7 @@ import {
   WEB_ADDRESS_PARAMS,
   type RushSignupsCardPayload,
 } from "@repo/validation";
-import { CardLine, CardTitle, ChatCard } from "@repo/ui/web/chat-card";
+import { CardFoot, CardHead, CardPart, ChatCard } from "@repo/ui/web/chat-card";
 import { PLACE_PATHS } from "../shell/pages";
 import { Button } from "@repo/ui/web/button";
 import { Face } from "@repo/ui/web/face";
@@ -16,7 +16,6 @@ import { scrollWithin } from "@repo/ui/web/scroll-within";
 import { LinkButton } from "@repo/ui/web/link-button";
 import { Skeleton, SkeletonRow } from "@repo/ui/web/skeleton";
 import { StatusSymbol } from "@repo/ui/web/word-mark";
-import { Symbol } from "@repo/ui/web/symbol";
 import { errorToast } from "@repo/ui/web/toast";
 import { useChapterModules, usePaidWriteHold } from "./chapter-modules";
 
@@ -58,77 +57,83 @@ export function RushSignupsCard({
 
   return (
     <ChatCard flush>
-      <div
-        ref={head}
-        className="fr:flex fr:items-center fr:gap-2.5 fr:px-control-inset fr:py-3"
-      >
-        <Symbol name="qrCode" size="regular" className="fr:text-text-muted" />
-        <CardTitle text={card.title} />
-        {card.state === "ready" ? <CardLine>{card.count}</CardLine> : null}
-      </div>
+      <CardHead
+        atRef={head}
+        symbol="qrCode"
+        title={card.title}
+        count={card.state === "ready" ? card.count : null}
+      />
       {card.state === "loading" ? (
-        <Skeleton label={card.title} className="fr:border-t fr:border-line">
-          <SkeletonRow lead="none" />
-        </Skeleton>
+        <CardPart rows>
+          <Skeleton label={card.title}>
+            <SkeletonRow lead="none" />
+          </Skeleton>
+        </CardPart>
       ) : null}
       {card.state === "failed" ? (
-        <div className="fr:flex fr:items-center fr:justify-between fr:gap-3 fr:border-t fr:border-line fr:px-control-inset fr:py-2.5">
-          <CardLine>{WORDS.cardFailed}</CardLine>
-          <Button
-            label={WORDS.tryAgain}
-            size="small"
-            pending={card.retrying}
-            onClick={card.retry}
-          />
-        </div>
+        <CardPart>
+          <CardFoot
+            over={null}
+            end={
+              <Button
+                label={WORDS.tryAgain}
+                size="small"
+                pending={card.retrying}
+                onClick={card.retry}
+              />
+            }
+          >
+            {WORDS.cardFailed}
+          </CardFoot>
+        </CardPart>
       ) : null}
       {card.state === "ready" && card.rows.length > 0 ? (
-        <div
-          role="list"
-          aria-label={card.title}
-          className="fr:border-t fr:border-line"
-        >
-          {card.rows.map((row) => (
-            <Row
-              key={row.id}
-              title={row.name}
-              meta={row.line}
-              wrap
-              href={prospectHref(row.id)}
-              track="rush-signups-card: prospect"
-              trailing={
-                <>
-                  {row.duplicate ? <StatusSymbol status="duplicate" /> : null}
-                  {row.owner ? (
-                    <Face
-                      name={row.owner.name}
-                      src={row.owner.src}
-                      tint={row.owner.tint}
-                    />
-                  ) : row.claim ? (
-                    <Button
-                      label={WORDS.claim}
-                      size="small"
-                      unmet={hold}
-                      pending={loading}
-                      says={WORDS.claimFor(row.name)}
-                      onClick={row.claim}
-                    />
-                  ) : null}
-                </>
-              }
-            />
-          ))}
-        </div>
+        <CardPart rows>
+          <div role="list" aria-label={card.title}>
+            {card.rows.map((row) => (
+              <Row
+                key={row.id}
+                title={row.name}
+                meta={row.line}
+                wrap
+                href={prospectHref(row.id)}
+                track="rush-signups-card: prospect"
+                trailing={
+                  <>
+                    {row.duplicate ? <StatusSymbol status="duplicate" /> : null}
+                    {row.owner ? (
+                      <Face
+                        name={row.owner.name}
+                        src={row.owner.src}
+                        tint={row.owner.tint}
+                      />
+                    ) : row.claim ? (
+                      <Button
+                        label={WORDS.claim}
+                        size="small"
+                        unmet={hold}
+                        pending={loading}
+                        says={WORDS.claimFor(row.name)}
+                        onClick={row.claim}
+                      />
+                    ) : null}
+                  </>
+                }
+              />
+            ))}
+          </div>
+        </CardPart>
       ) : null}
       {more ? (
-        <div className="fr:border-t fr:border-line fr:px-control-inset fr:py-2.5">
-          <LinkButton
-            label={more.label}
-            track="rush-signups-card: show all"
-            onClick={more.toggle}
-          />
-        </div>
+        <CardPart>
+          <div className="fr:flex">
+            <LinkButton
+              label={more.label}
+              track="rush-signups-card: show all"
+              onClick={more.toggle}
+            />
+          </div>
+        </CardPart>
       ) : null}
     </ChatCard>
   );

@@ -23,6 +23,8 @@ export type MessageGifProps = {
   still: boolean;
   /** Playing, where it is held still. */
   playing: boolean;
+  /** Still on its way. */
+  sending?: boolean;
   children: ReactNode;
 };
 
@@ -57,6 +59,19 @@ export function wholeShape(edges: PictureEdges) {
     aspectRatio: edges.width / edges.height,
   } as const;
 }
+
+/** Photos and files dim while they are on their way, as the words do. */
+export const allPicks = (sending: boolean) =>
+  ({ state: sending ? "sending" : undefined }) as const;
+
+/** How a lone GIF stands. */
+export const gifPicks = (own: boolean, sending: boolean) =>
+  ({
+    of: "whole",
+    alone: "gif",
+    side: own ? "own" : undefined,
+    state: sending ? "sending" : undefined,
+  }) as const;
 
 /** What a photo or a video says, before a press opens it. */
 export const photoSays = (

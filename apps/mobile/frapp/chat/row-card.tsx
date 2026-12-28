@@ -7,20 +7,15 @@ import type { RowParts } from "./use-row-parts";
 
 /**
  * A message's card, in place of its words or under its note. One still
- * sending is dimmed (Bubbles has no bubble to dim, so the card takes it) and
- * says so to a screen reader, as web's row does: a row with a card isn't one
- * element, so its label isn't read.
+ * sending is dimmed and says so to a screen reader: a row with a card isn't
+ * one element, so its label isn't read.
  */
 export function RowCard({ parts }: { parts: RowParts }) {
   const { message, kit, card, own, sending, onChip, menu } = parts;
   if (!card) return null;
   return (
     <View
-      style={[
-        styles.card,
-        own && styles.cardOwn,
-        kit.density === "bubbles" && sending && styles.sending,
-      ]}
+      style={[styles.card, own && styles.cardOwn, sending && styles.sending]}
     >
       <MessageCard
         message={message}
@@ -41,11 +36,11 @@ export function RowCard({ parts }: { parts: RowParts }) {
 }
 
 /**
- * A card row isn't one element (its options are each a control), so what the
- * row would say and its actions (its press-and-hold menu among them, #7036)
- * ride one point a screen reader lands on before the card.
+ * A row with controls of its own isn't one element, so what the row would say
+ * and its actions (its press-and-hold menu among them, #7036) ride one point a
+ * screen reader lands on first.
  */
-export function CardSpoken({
+export function RowSpoken({
   spoken,
   actions,
 }: {
@@ -54,7 +49,7 @@ export function CardSpoken({
 }) {
   return (
     <View
-      testID="card-row-actions"
+      testID="row-spoken"
       accessible
       accessibilityLabel={spoken}
       {...accessibilityActionProps(actions)}

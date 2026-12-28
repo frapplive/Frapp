@@ -12,9 +12,13 @@ export const messageFilesLook = look({
     alone: ["gif"],
     hover: ["fill"],
     press: ["fill"],
+    state: ["sending"],
   },
   parts: {
-    all: { base: { alignSelf: "stretch", gap: 1.5, marginTop: 1.5 } },
+    all: {
+      base: { alignSelf: "stretch", gap: 1.5, marginTop: 1.5 },
+      when: { state: { sending: { opacity: "inFlight" } } },
+    },
     photos: {
       base: { flexDirection: "row", flexWrap: "wrap", gap: 1.5 },
       when: {
@@ -34,6 +38,7 @@ export const messageFilesLook = look({
         of: { square: { width: "photo", height: "photo" } },
         alone: { gif: { marginTop: 1.5 } },
         side: { own: { alignSelf: "flex-end" } },
+        state: { sending: { opacity: "inFlight" } },
       },
     },
     file: {

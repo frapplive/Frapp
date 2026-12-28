@@ -1,12 +1,6 @@
-import { StyleSheet, Text, View } from "react-native";
 import { useRouter } from "expo-router";
-import type { HoursPayload } from "@repo/chat-core/cards";
-import { formatBareDateMedium, formatMinutesExact } from "@repo/formatting";
-import {
-  SERVICE_ENTRY_CARD_LABELS,
-  usePermissionList,
-  type ServiceEntryStatus,
-} from "@repo/hooks";
+import { type HoursPayload, hoursSentence } from "@repo/chat-core/cards";
+import { serviceEntryState, usePermissionList } from "@repo/hooks";
 import {
   cardOffersReview,
   SERVICE_REVIEW_WORDS,
@@ -16,18 +10,14 @@ import { serviceReviewPath } from "../shell/places";
 import { LinkButton } from "@repo/ui/phone/link-button";
 import { useCardServiceEntry } from "@repo/hooks/card-service-entry";
 import { MORE_CARD_WORDS } from "@repo/validation";
-import { CardType, ChatCard } from "@repo/ui/phone/chat-card";
-import { color, space, text } from "@repo/theme/phone";
-import { emojiText } from "@repo/ui/phone/emoji";
-import { CardQuote } from "./card-quote";
+import {
+  CardButtons,
+  CardQuote,
+  CardSentence,
+  CardType,
+  ChatCard,
+} from "@repo/ui/phone/chat-card";
 import type { RowKit } from "./row-kit";
-
-/** Each review status's colour: never the chapter's (a status isn't a pick). */
-const STATUS_STYLE: Record<ServiceEntryStatus, "ok" | "bad" | "warn"> = {
-  APPROVED: "ok",
-  REJECTED: "bad",
-  PENDING: "warn",
-};
 
 /**
  * Service hours logged in a conversation (`kind: "hours"`, #3383), today's
@@ -40,7 +30,7 @@ const STATUS_STYLE: Record<ServiceEntryStatus, "ok" | "bad" | "warn"> = {
  * message is a snapshot whose status is Pending forever, so the card reads
  * the entry back (`useServiceEntry`), only where the viewer may
  * (`canReadCardServiceEntry`, the rule today's cards share), and words it
- * as they do (`SERVICE_ENTRY_CARD_LABELS`).
+ * as they do (`serviceEntryState`).
  */
 export function HoursCard({
   payload,
@@ -57,30 +47,11 @@ export function HoursCard({
 
   return (
     <ChatCard>
-      <CardType>
+      <CardType state={live && serviceEntryState(live.status)}>
         {MORE_CARD_WORDS.hours}
-        {live ? (
-          <>
-            {" · "}
-            <Text
-              testID="hours-status"
-              style={styles[STATUS_STYLE[live.status]]}
-            >
-              {SERVICE_ENTRY_CARD_LABELS[live.status]}
-            </Text>
-          </>
-        ) : null}
       </CardType>
-      <Text style={styles.sentence}>
-        {emojiText(payload.user_name, "body")}
-        <Text style={styles.muted}> {MORE_CARD_WORDS.logged} </Text>
-        {formatMinutesExact(payload.duration_minutes)}
-        <Text style={styles.muted}> {MORE_CARD_WORDS.on} </Text>
-        {formatBareDateMedium(payload.date)}
-      </Text>
-      {payload.description.trim() ? (
-        <CardQuote text={payload.description} />
-      ) : null}
+      <CardSentence says={hoursSentence(payload)} />
+      <CardQuote text={payload.description} />
       {live?.status === "PENDING" && payload.user_id !== kit.viewerId ? (
         <ReviewLink loggedBy={payload.user_id} viewerId={kit.viewerId} />
       ) : null}
@@ -102,24 +73,11 @@ function ReviewLink({
     return null;
   }
   return (
-    <View style={styles.review}>
+    <CardButtons>
       <LinkButton
         label={SERVICE_REVIEW_WORDS.review}
         onPress={() => router.push(asRoute(serviceReviewPath()))}
       />
-    </View>
+    </CardButtons>
   );
 }
-
-const styles = StyleSheet.create({
-  review: { marginTop: space[2], alignSelf: "flex-start" },
-  sentence: {
-    ...text("body", "semibold"),
-    color: color.text,
-    marginTop: space[0.5],
-  },
-  muted: { ...text("body"), color: color.textMuted },
-  ok: { color: color.ok },
-  bad: { color: color.bad },
-  warn: { color: color.warn },
-});

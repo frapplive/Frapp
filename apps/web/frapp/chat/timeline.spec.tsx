@@ -250,14 +250,14 @@ describe("Timeline's New line", () => {
     const faceIn = (id: string) =>
       document
         .querySelector(`[data-message-id="${id}"]`)
-        ?.querySelector('[data-slot="row-face"]') ?? null;
+        ?.querySelector(".ui-face-frame") ?? null;
     // Above the line: the run's end, face and round bottom corner.
     expect(faceIn("a")).not.toBeNull();
     expect(
       document.querySelector(
         '[data-message-id="a"] [data-slot="bubble-theirs"]',
       )?.className,
-    ).not.toContain("fr:rounded-bl-bubble-tucked");
+    ).not.toContain("ui-bubble-frame--below-theirs");
     // Under it a new run starts; its last row wears the face.
     expect(faceIn("b")).toBeNull();
     expect(faceIn("c")).not.toBeNull();
@@ -528,7 +528,7 @@ describe("who moved in (#6560)", () => {
     });
     const row = (id: string) =>
       document.querySelector<HTMLElement>(`[data-message-id="${id}"]`)!;
-    expect(row("a").querySelector('[data-slot="row-face"]')).not.toBeNull();
+    expect(row("a").querySelector(".ui-face-frame")).not.toBeNull();
     expect(row("b").textContent).toContain("Jordan Hale");
   });
 
@@ -853,15 +853,15 @@ describe("what this member asked Frapp here (#7370)", () => {
     const row = (id: string) =>
       document.querySelector<HTMLElement>(`[data-message-id="${id}"]`)!;
     // Above the turn the run ends: a face, a round bottom corner.
-    expect(row("a").querySelector('[data-slot="row-face"]')).not.toBeNull();
+    expect(row("a").querySelector(".ui-face-frame")).not.toBeNull();
     expect(
       row("a").querySelector('[data-slot="bubble-theirs"]')!.className,
-    ).not.toContain("fr:rounded-bl-bubble-tucked");
+    ).not.toContain("ui-bubble-frame--below-theirs");
     // Under it one starts again: the sender's name, a round top corner.
     expect(row("b").textContent).toContain("Jordan Hale");
     expect(
       row("b").querySelector('[data-slot="bubble-theirs"]')!.className,
-    ).not.toContain("fr:rounded-tl-bubble-tucked");
+    ).not.toContain("ui-bubble-frame--above-theirs");
   });
 
   it("draws each turn under the message newest when it was asked, and above them all when older", () => {

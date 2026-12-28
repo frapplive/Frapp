@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import {
   chatHintLine,
   endChatHint,
@@ -14,10 +13,7 @@ import type { AskCardEnd } from "@repo/hooks/use-ask";
 import { useNowDate } from "@repo/hooks/use-now";
 import { CHAT_HINT_COPY, eventWebHref } from "@repo/validation";
 import { AskAnswerCards } from "../ask/ask-card";
-import { cn } from "../ui/cn";
-import { FOCUS_CLASS } from "@repo/ui/web/focus";
-import { IconButton } from "@repo/ui/web/icon-button";
-import { Symbol } from "@repo/ui/web/symbol";
+import { MessageLine } from "@repo/ui/web/message-line";
 
 /**
  * The hint under a message its sender just sent (#6299, #7870;
@@ -34,31 +30,30 @@ import { Symbol } from "@repo/ui/web/symbol";
 export function ChatHintLine({
   messageId,
   stale,
+  own,
 }: {
   messageId: string;
   /** Deleted or edited since it was sent: what the hint read is gone. */
   stale: boolean;
+  /** Under the viewer's own bubble. */
+  own: boolean;
 }) {
   // Every row of the viewer's own reads the store; only one with a hint
   // mounts the rest.
   const state = useChatHint(messageId);
   return state && !stale ? (
-    <HintLine messageId={messageId} state={state} />
+    <HintLine messageId={messageId} state={state} own={own} />
   ) : null;
 }
-
-/** A word action on the line: the text's own colour, bold. */
-const ACTION_CLASS = cn(
-  "fr:cursor-pointer fr:rounded-chip fr:border-0 fr:bg-transparent fr:p-0 fr:font-semibold fr:text-text fr:no-underline fr:hover:underline",
-  FOCUS_CLASS,
-);
 
 function HintLine({
   messageId,
   state,
+  own,
 }: {
   messageId: string;
   state: ChatHintState;
+  own: boolean;
 }) {
   const dismiss = useDismissChatHint();
   const open = useOpenChatHint();
@@ -84,45 +79,31 @@ function HintLine({
   const fact = chatHintLine(hint, now);
   if (!fact) return null;
   const task = isTaskHint(hint);
-  const glyph = task ? "task" : "event";
+  const make = {
+    label: task ? CHAT_HINT_COPY.makeTask : CHAT_HINT_COPY.makeEvent,
+    onPress: () => open(messageId),
+  };
+  const weekly = {
+    label: CHAT_HINT_COPY.makeWeekly,
+    onPress: () => open(messageId, "weekly"),
+  };
+  const actions =
+    hint.status !== "proposed"
+      ? [{ label: CHAT_HINT_COPY.openEvent, href: eventWebHref(hint.event.id) }]
+      : hint.weekly
+        ? [make, weekly]
+        : [make];
   return (
-    <div
-      data-testid="chat-hint"
-      className="fr:mt-0.5 fr:flex fr:flex-wrap fr:items-center fr:gap-x-2 fr:text-meta fr:text-text-muted"
-    >
-      <Symbol name={glyph} size="small" />
-      <span>{fact}</span>
-      <span className="fr:sr-only">{CHAT_HINT_COPY.onlyYou}</span>
-      {hint.status === "proposed" ? (
-        <>
-          <button
-            type="button"
-            className={ACTION_CLASS}
-            onClick={() => open(messageId)}
-          >
-            {task ? CHAT_HINT_COPY.makeTask : CHAT_HINT_COPY.makeEvent}
-          </button>
-          {hint.weekly ? (
-            <button
-              type="button"
-              className={ACTION_CLASS}
-              onClick={() => open(messageId, "weekly")}
-            >
-              {CHAT_HINT_COPY.makeWeekly}
-            </button>
-          ) : null}
-        </>
-      ) : (
-        <Link href={eventWebHref(hint.event.id)} className={ACTION_CLASS}>
-          {CHAT_HINT_COPY.openEvent}
-        </Link>
-      )}
-      <IconButton
-        symbol="close"
-        size="small"
-        label={CHAT_HINT_COPY.dismiss}
-        onClick={() => dismiss(messageId)}
-      />
-    </div>
+    <MessageLine
+      symbol={task ? "task" : "event"}
+      says={fact}
+      spoken={CHAT_HINT_COPY.onlyYou}
+      actions={actions}
+      dismiss={{
+        label: CHAT_HINT_COPY.dismiss,
+        onPress: () => dismiss(messageId),
+      }}
+      own={own}
+    />
   );
 }

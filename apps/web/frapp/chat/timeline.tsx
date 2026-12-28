@@ -18,10 +18,6 @@ import {
   ASK_TURNS_ABOVE_ALL,
   arrivalDays,
   placeAskTurns,
-  MARK_AS_READ_LABEL,
-  NEW_MESSAGES_DIVIDER_LABEL,
-  newMessagesCountLabel,
-  newMessagesPillLabel,
   placeMovedIn,
   uncountedMessage,
   useListMoving,
@@ -34,8 +30,9 @@ import {
 import { CHANNEL_VIEW_WORDS, MESSAGE_WORDS } from "@repo/validation";
 import { Button } from "@repo/ui/web/button";
 import { cn } from "../ui/cn";
-import { FOCUS_CLASS } from "@repo/ui/web/focus";
-import { Symbol } from "@repo/ui/web/symbol";
+import { DayFloat, DayLine, NewLine } from "@repo/ui/web/day-line";
+import { MovedInTile } from "@repo/ui/web/moved-in";
+import { NewPill } from "@repo/ui/web/new-pill";
 import type { JumpLanding } from "./message-jump";
 import { scrollWithin } from "@repo/ui/web/scroll-within";
 import type { AlbumOfferKit } from "./album-offer";
@@ -43,7 +40,6 @@ import { useAtNewest } from "./at-newest";
 import type { ConversationChecks } from "./conversation-checks";
 import { useFloatingDay } from "./floating-day";
 import { MessageRow, type RowKit } from "./message-row";
-import { MovedInTile } from "./moved-in-tile";
 import { ChannelAskTurn, useChannelAskTurns } from "../ask/ask-in-channel";
 
 /** How near the top an older page starts loading, in pixels. */
@@ -218,14 +214,17 @@ export function Timeline({
       tiles: drawn.map(({ arrival, dayLine }) => (
         <Fragment key={`moved-in:${arrival.id}`}>
           {dayLine ? (
-            <DayLine
-              label={dayLine}
-              // Only the row's own day is the row's day line: a tile's
-              // earlier day isn't the one the float stands in for.
-              index={dayLine === rowDay ? index : undefined}
-            />
+            // Only the row's own day is the row's day line: a tile's
+            // earlier day isn't the one the float stands in for.
+            <div data-day-line={dayLine === rowDay ? index : undefined}>
+              <DayLine label={dayLine} />
+            </div>
           ) : null}
-          <MovedInTile arrival={arrival} />
+          {/* Drawn from when they joined, never stored as a message, so nobody
+              can reply to it, react to it or report it (#6560). */}
+          <div role="listitem" className="fr:flex fr:py-2">
+            <MovedInTile name={arrival.name} src={arrival.photo} />
+          </div>
         </Fragment>
       )),
     };
@@ -581,10 +580,9 @@ export function Timeline({
               <Fragment key={key}>
                 {arrivals.tiles}
                 {decorated.startsDay && !arrivals.rowDayDrawn ? (
-                  <DayLine
-                    label={dayDividerLabel(row.message.created_at)}
-                    index={index}
-                  />
+                  <div data-day-line={index}>
+                    <DayLine label={dayDividerLabel(row.message.created_at)} />
+                  </div>
                 ) : null}
                 {unread.dividerKey === key ? <NewLine /> : null}
                 <div data-row-index={index}>
@@ -617,16 +615,27 @@ export function Timeline({
         <FloatingDay label={floatingDay.label!} shown={moving} />
       ) : null}
       {unread.direction ? (
-        <NewPill
-          count={unread.count}
-          direction={unread.direction}
-          underDay={dayNamed}
-          onJump={() => {
-            checks.letGo();
-            unread.jump();
-          }}
-          onMarkRead={unread.markRead}
-        />
+        <div
+          className={cn(
+            "fr:absolute fr:left-1/2 fr:z-sticky fr:-translate-x-1/2",
+            // A day can float at the top, so a pill pointing up sits under it.
+            unread.direction === "down"
+              ? "fr:bottom-2"
+              : dayNamed
+                ? "fr:top-10"
+                : "fr:top-2",
+          )}
+        >
+          <NewPill
+            count={unread.count}
+            direction={unread.direction}
+            onJump={() => {
+              checks.letGo();
+              unread.jump();
+            }}
+            onMarkRead={unread.markRead}
+          />
+        </div>
       ) : awayFromBottom ? (
         <div className="fr:pointer-events-none fr:absolute fr:inset-x-0 fr:bottom-2 fr:flex fr:justify-center">
           {/* The solid fill is the holder's: a quiet button has none of its
@@ -647,14 +656,11 @@ export function Timeline({
   );
 }
 
-const RULE_CLASS = "fr:h-px fr:flex-1";
-
 /**
- * The floating day (#6325, #7870): the day line's own words in a small
- * float, centred at the top of the messages while they move. A label, not a control: the
- * pointer passes through it, and a screen reader reads the day line. It has
- * no layer of its own: drawn after the messages it is over them, and under
- * the notices above the conversation, which hang over its top (#8955).
+ * The day of the messages going by (#6325, #7870), over their top while they
+ * move. The pointer passes through it, and a screen reader reads the day line.
+ * It has no layer of its own: drawn after the messages it is over them, and
+ * under the notices above the conversation, which hang over its top (#8955).
  */
 function FloatingDay({ label, shown }: { label: string; shown: boolean }) {
   return (
@@ -663,93 +669,11 @@ function FloatingDay({ label, shown }: { label: string; shown: boolean }) {
       data-slot="floating-day"
       data-shown={shown}
       className={cn(
-        "fr:pointer-events-none fr:absolute fr:top-2 fr:left-1/2 fr:-translate-x-1/2 fr:rounded-group fr:border fr:border-line fr:bg-float fr:px-3 fr:py-1 fr:text-small fr:font-semibold fr:whitespace-nowrap fr:text-text-muted fr:shadow-bar fr:transition-opacity fr:duration-micro fr:motion-reduce:transition-none",
+        "fr:pointer-events-none fr:absolute fr:top-2 fr:left-1/2 fr:-translate-x-1/2 fr:transition-opacity fr:duration-micro fr:motion-reduce:transition-none",
         !shown && "fr:opacity-hidden",
       )}
     >
-      {label}
-    </div>
-  );
-}
-
-function DayLine({ label, index }: { label: string; index?: number }) {
-  if (!label) return null;
-  return (
-    <div
-      data-day-line={index}
-      className="fr:mt-2.5 fr:mb-1.5 fr:flex fr:items-center fr:gap-3.5 fr:text-small fr:font-semibold fr:text-text-faint"
-    >
-      <span className={cn(RULE_CLASS, "fr:bg-line")} />
-      {label}
-      <span className={cn(RULE_CLASS, "fr:bg-line")} />
-    </div>
-  );
-}
-
-/** The line over the first message the member hasn't read (R6Chat). */
-function NewLine() {
-  return (
-    <div
-      role="separator"
-      aria-label={NEW_MESSAGES_DIVIDER_LABEL}
-      className="fr:mt-2.5 fr:mb-1.5 fr:flex fr:items-center fr:gap-3.5 fr:text-small fr:font-semibold fr:text-text"
-    >
-      <span className={cn(RULE_CLASS, "fr:bg-line-strong")} />
-      {MESSAGE_WORDS.newDivider}
-      <span className={cn(RULE_CLASS, "fr:bg-line-strong")} />
-    </div>
-  );
-}
-
-const PILL_PART_CLASS = cn(
-  "fr:flex fr:h-control-small fr:cursor-pointer fr:items-center fr:gap-1.5 fr:border-0 fr:bg-transparent fr:px-3 fr:text-small fr:font-semibold fr:whitespace-nowrap fr:hover:bg-fill-active",
-  FOCUS_CLASS,
-);
-
-/** Where the "New" line is while it is off screen, and Mark as read. */
-function NewPill({
-  count,
-  direction,
-  underDay,
-  onJump,
-  onMarkRead,
-}: {
-  count: number;
-  direction: "up" | "down";
-  /** A day can float at the top, so a pill pointing up sits under it. */
-  underDay: boolean;
-  onJump: () => void;
-  onMarkRead: () => void;
-}) {
-  const arrow = direction === "up" ? "arrowUp" : "arrowDown";
-  return (
-    <div
-      className={cn(
-        "fr:absolute fr:left-1/2 fr:z-sticky fr:flex fr:-translate-x-1/2 fr:items-center fr:overflow-hidden fr:rounded-button fr:border fr:border-line fr:bg-float fr:shadow-bar",
-        direction === "down"
-          ? "fr:bottom-2"
-          : underDay
-            ? "fr:top-10"
-            : "fr:top-2",
-      )}
-    >
-      <button
-        type="button"
-        aria-label={newMessagesPillLabel(count, direction)}
-        onClick={onJump}
-        className={cn(PILL_PART_CLASS, "fr:text-text")}
-      >
-        {newMessagesCountLabel(count)}
-        <Symbol name={arrow} size="small" />
-      </button>
-      <span aria-hidden="true" className="fr:h-4 fr:w-px fr:bg-line" />
-      <button
-        type="button"
-        onClick={onMarkRead}
-        className={cn(PILL_PART_CLASS, "fr:text-text-muted")}
-      >
-        {MARK_AS_READ_LABEL}
-      </button>
+      <DayFloat label={label} />
     </div>
   );
 }

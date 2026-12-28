@@ -21,6 +21,50 @@ import {
   messagePhotoStates,
 } from "@repo/ui/states/message-files";
 import { reactionChipStates } from "@repo/ui/states/reaction-chip";
+import { DayFloat, DayLine, NewLine } from "@repo/ui/web/day-line";
+import { dayLineStates } from "@repo/ui/states/day-line";
+import { AuditLine } from "@repo/ui/web/audit-line";
+import { Bubble } from "@repo/ui/web/bubble";
+import { Byline, LeadName } from "@repo/ui/web/byline";
+import { ChannelFact } from "@repo/ui/web/channel-fact";
+import {
+  MessageCode,
+  MessageLink,
+  MessageMarks,
+  MessageMention,
+  MessageTitle,
+  MessageWords,
+} from "@repo/ui/web/message-words";
+import { RecordPill } from "@repo/ui/web/record-pill";
+import { RoleDot } from "@repo/ui/web/role-dot";
+import { SenderFace } from "@repo/ui/web/sender-face";
+import { auditLineStates } from "@repo/ui/states/audit-line";
+import { bubbleStates } from "@repo/ui/states/bubble";
+import { bylineStates } from "@repo/ui/states/byline";
+import { channelFactStates } from "@repo/ui/states/channel-fact";
+import {
+  messageMarksStates,
+  messageWordsStates,
+} from "@repo/ui/states/message-words";
+import { recordPillStates } from "@repo/ui/states/record-pill";
+import { roleDotStates } from "@repo/ui/states/role-dot";
+import { senderFaceStates } from "@repo/ui/states/sender-face";
+import { MessageLine } from "@repo/ui/web/message-line";
+import { messageLineStates } from "@repo/ui/states/message-line";
+import { MessageNotice } from "@repo/ui/web/message-notice";
+import { messageNoticeStates } from "@repo/ui/states/message-notice";
+import { MovedInTile } from "@repo/ui/web/moved-in";
+import { movedInStates } from "@repo/ui/states/moved-in";
+import { NewPill } from "@repo/ui/web/new-pill";
+import { newPillStates } from "@repo/ui/states/new-pill";
+import { ReadLine } from "@repo/ui/web/read-mark";
+import { readMarkStates } from "@repo/ui/states/read-mark";
+import { ThreadSummary } from "@repo/ui/web/thread-summary";
+import { threadSummaryStates } from "@repo/ui/states/thread-summary";
+import { TypingRow } from "@repo/ui/web/typing-row";
+import { typingRowStates } from "@repo/ui/states/typing-row";
+import { UnreadPill } from "@repo/ui/web/unread-pill";
+import { unreadPillStates } from "@repo/ui/states/unread-pill";
 import { replyQuoteStates } from "@repo/ui/states/reply-quote";
 import { useState, type ComponentProps, type ReactNode } from "react";
 import { anyFilterRow, filtersOn } from "@repo/hooks/filter-rows";
@@ -99,11 +143,32 @@ import { wallDayStates } from "@repo/ui/states/wall";
 import { Adding } from "@repo/ui/web/adding";
 import { TickBox } from "@repo/ui/web/box";
 import {
+  CardButtons,
+  CardDone,
+  CardFoot,
+  CardHead,
   CardLine,
+  CardPart,
+  CardQuote,
+  CardSentence,
+  CardThing,
   CardTitle,
   CardType,
   ChatCard,
 } from "@repo/ui/web/chat-card";
+import { ChatChoice, ChatChoices } from "@repo/ui/web/chat-choice";
+import { ChatOffers } from "@repo/ui/web/chat-offer";
+import { ForwardedCard } from "@repo/ui/web/forwarded-card";
+import { TimeAnswers } from "@repo/ui/web/time-answers";
+import { chatChoiceStates } from "@repo/ui/states/chat-choice";
+import { chatOfferStates } from "@repo/ui/states/chat-offer";
+import {
+  cardSentenceStates,
+  cardThingStates,
+  cardTypeStates,
+} from "@repo/ui/states/chat-card";
+import { forwardedCardStates } from "@repo/ui/states/forwarded-card";
+import { timeAnswersStates } from "@repo/ui/states/time-answers";
 import { ClassCard } from "@repo/ui/web/class-card";
 import { CodeCard } from "@repo/ui/web/code-card";
 import { CodeStage } from "@repo/ui/web/code-stage";
@@ -370,33 +435,170 @@ function Emojis() {
   );
 }
 
+/** The cards a message can hold, in every state of what is on them. */
 function MessageCards() {
   return (
-    <Samples>
-      <Sample label="an event: its type's stripe">
-        <ChatCard stripe="sky">
-          <CardType>Event · Brotherhood</CardType>
-          <CardTitle text="Power Point Night" />
-          <CardLine>
-            Friday · 8:00 – 10:00 PM · Chapter house · 5 points
-          </CardLine>
-          <div className="fr:mt-2.5 fr:flex fr:justify-end">
-            <WordLink label="Open event" href="#" />
-          </div>
-        </ChatCard>
-      </Sample>
-      <Sample label="a type with no colour, and no stripe at all">
-        <ChatCard stripe="plain">
-          <CardType>Event</CardType>
-          <CardTitle text="Chapter meeting" />
-        </ChatCard>
+    <div className="fr:flex fr:flex-col fr:gap-5">
+      <Sample stack label="a poll: pick one">
         <ChatCard>
-          <CardType>Task · To do</CardType>
-          <CardTitle text={`Wash the kitchen rags ${PARTY}`} />
-          <CardLine>For you · Due Saturday · 5 points</CardLine>
+          <CardType>Poll</CardType>
+          <CardTitle text="Which day works?" id="gallery-one" />
+          <ChatChoices pick="one" titledBy="gallery-one">
+            {Object.entries(chatChoiceStates).map(([state, { props: it }]) =>
+              it.pick === "one" ? (
+                <ChatChoice key={state} {...it} onClick={noop} />
+              ) : null,
+            )}
+          </ChatChoices>
+          <CardFoot end={null}>6 votes · Closes tonight</CardFoot>
         </ChatCard>
       </Sample>
-    </Samples>
+      <Sample stack label="a poll that takes several, once it is over">
+        <ChatCard>
+          <CardType>Poll</CardType>
+          <CardTitle text="What should we do?" id="gallery-any" />
+          <ChatChoices pick="any" titledBy="gallery-any">
+            {Object.entries(chatChoiceStates).map(([state, { props: it }]) =>
+              it.pick === "any" ? (
+                <ChatChoice key={state} {...it} onClick={noop} />
+              ) : null,
+            )}
+          </ChatChoices>
+          <CardFoot end={null}>6 votes · Closes tonight</CardFoot>
+        </ChatCard>
+      </Sample>
+      <Sample stack label="a sign-up">
+        <ChatCard>
+          <CardType>Sign-up</CardType>
+          <CardTitle text="Fun run volunteers" id="gallery-take" />
+          <ChatChoices pick="take" titledBy="gallery-take">
+            {Object.entries(chatChoiceStates).map(([state, { props: it }]) =>
+              it.pick === "take" ? (
+                <ChatChoice key={state} {...it} onClick={noop} />
+              ) : null,
+            )}
+          </ChatChoices>
+          <CardFoot end={<WordLink label="Export list" href="#" />}>
+            You’re signed up for Finish line
+          </CardFoot>
+        </ChatCard>
+      </Sample>
+      {Object.entries(timeAnswersStates).map(([state, times]) => (
+        <Sample key={state} stack label={`find a time, ${state}`}>
+          <ChatCard>
+            <CardType>Find a time</CardType>
+            <CardTitle text="Winter retreat planning" />
+            <TimeAnswers
+              {...times}
+              saidOf={() => [{ label: "Yes", names: "You and Maya" }]}
+              onAnswer={noop}
+              onMake={noop}
+              foot="4 of 6 answered"
+            />
+          </ChatCard>
+        </Sample>
+      ))}
+      {Object.entries(chatOfferStates).map(([state, { offers }]) => (
+        <Sample key={state} stack label={`roles to join, ${state}`}>
+          <ChatCard>
+            <CardType>Role picker</CardType>
+            <CardTitle text="Pick your interests" />
+            <ChatOffers
+              offers={offers.map((offer) =>
+                offer.note
+                  ? offer
+                  : {
+                      ...offer,
+                      end: <Button label="Join" size="small" onClick={noop} />,
+                    },
+              )}
+            />
+          </ChatCard>
+        </Sample>
+      ))}
+      {Object.entries(cardSentenceStates).map(([state, sentence]) => (
+        <Sample key={state} stack label={state}>
+          <ChatCard>
+            <CardType>Points</CardType>
+            <CardSentence {...sentence} />
+            <CardQuote text="Weekly meeting" />
+          </ChatCard>
+        </Sample>
+      ))}
+      {Object.entries(cardTypeStates).map(([state, type]) => (
+        <Sample key={state} stack label={state}>
+          <ChatCard>
+            <CardType {...type} />
+            <CardSentence
+              says={[
+                { words: "Maya Kim" },
+                { words: "logged", ink: "quiet" },
+                { words: "2 hours" },
+              ]}
+            />
+            <CardQuote text="Food bank" />
+            {type.state.ink === "warn" ? (
+              <CardButtons>
+                <WordLink label="Review" href="#" />
+              </CardButtons>
+            ) : null}
+          </ChatCard>
+        </Sample>
+      ))}
+      <Sample stack label="a form you answered">
+        <ChatCard>
+          <CardType>Form</CardType>
+          <CardTitle text="Formal RSVP" />
+          <CardLine over="near">2 questions · Closes Thursday</CardLine>
+          <CardDone>You answered</CardDone>
+          <CardButtons>
+            <Button label="Edit your answers" size="small" onClick={noop} />
+          </CardButtons>
+        </ChatCard>
+      </Sample>
+      <Sample stack label="minutes, in the color of their event's type">
+        <ChatCard stripe="amber">
+          <CardType>Minutes</CardType>
+          <CardTitle text="Chapter" />
+          <CardFoot end={<WordLink label="Open" href="#" />}>
+            Sunday, November 29 · Chapter meeting
+          </CardFoot>
+        </ChatCard>
+      </Sample>
+      {Object.entries(cardThingStates).map(([state, { props: it }]) => (
+        <Sample key={state} stack label={state}>
+          <CardThing
+            {...it}
+            end={it.read === "ok" ? <WordLink label="Open" href="#" /> : null}
+          />
+        </Sample>
+      ))}
+      <Sample stack label="a card of rows">
+        <ChatCard flush>
+          <CardHead symbol="qrCode" title="Sign-ups today" count={2} />
+          <CardPart rows>
+            <Row
+              title="Jordan Hale"
+              meta="Sophomore"
+              track="Gallery row"
+              onOpen={noop}
+            />
+          </CardPart>
+          <CardPart>
+            <WordLink label="Show all" href="#" />
+          </CardPart>
+        </ChatCard>
+      </Sample>
+      {Object.entries(forwardedCardStates).map(([state, { props }]) => (
+        <Sample key={state} stack label={state}>
+          <ForwardedCard {...props}>
+            <p className="fr:m-0 fr:text-body fr:text-text">
+              Formal tickets are live.
+            </p>
+          </ForwardedCard>
+        </Sample>
+      ))}
+    </div>
   );
 }
 
@@ -607,6 +809,157 @@ function MessageParts() {
               ) : null
             }
           />
+        </Sample>
+      ))}
+    </div>
+  );
+}
+
+const SENT_AT = "2026-12-28T16:12:00Z";
+/** The room a conversation gives a bubble. */
+const STACK_CLASS = "fr:@container fr:flex fr:w-full fr:flex-col";
+
+/** Who sent a message, its words and what stands in them, and its bubble. */
+function SentMessages() {
+  return (
+    <div className="fr:flex fr:flex-col fr:gap-5">
+      {Object.entries(senderFaceStates).map(([state, face]) => (
+        <Sample key={state} label={state}>
+          <SenderFace {...face} onOpen={noop} />
+        </Sample>
+      ))}
+      {Object.entries(bylineStates).map(([state, byline]) => (
+        <Sample key={state} stack label={state}>
+          <Byline {...byline} sentAt={SENT_AT} onOpen={noop} />
+        </Sample>
+      ))}
+      {Object.entries(messageWordsStates).map(([state, words]) => (
+        <Sample key={state} stack label={state}>
+          <MessageWords {...words}>Practice moved to the lawn</MessageWords>
+        </Sample>
+      ))}
+      <Sample stack label="a name before the words">
+        <MessageWords lead={<LeadName name="Jordan Hale" onOpen={noop} />}>
+          Practice moved to the lawn
+        </MessageWords>
+      </Sample>
+      <Sample stack label="what can stand in the words">
+        <MessageWords>
+          <MessageTitle level={1}>A heading</MessageTitle>
+          <MessageTitle level={2}>A title</MessageTitle>
+          <MessageTitle level={3}>A small title</MessageTitle>
+          <MessageMention onOpen={noop}>@Maya Kim</MessageMention>, see{" "}
+          <MessageLink href="https://example.com">the plan</MessageLink> and{" "}
+          <MessageCode>row 4</MessageCode>
+        </MessageWords>
+      </Sample>
+      {Object.entries(recordPillStates).map(([state, pill]) => (
+        <Sample key={state} stack label={state}>
+          <MessageWords>
+            <RecordPill {...pill} href={pill.quiet ? undefined : "#"} />
+          </MessageWords>
+        </Sample>
+      ))}
+      {Object.entries(messageMarksStates).map(([state, marks]) => (
+        <Sample key={state} stack label={state}>
+          <MessageMarks {...marks} />
+        </Sample>
+      ))}
+      {Object.entries(bubbleStates).map(([state, bubble]) => (
+        <Sample key={state} stack label={`a bubble: ${state}`}>
+          <div className={STACK_CLASS}>
+            <Bubble {...bubble}>
+              <MessageWords own={bubble.own}>
+                Practice moved to the lawn
+              </MessageWords>
+            </Bubble>
+          </div>
+        </Sample>
+      ))}
+      {Object.entries(auditLineStates).map(([state, line]) => (
+        <Sample key={state} stack label={state}>
+          <AuditLine {...line} />
+        </Sample>
+      ))}
+    </div>
+  );
+}
+
+/** What a channel is set to, and a role's color before its name. */
+function ChannelFacts() {
+  return (
+    <div className="fr:flex fr:flex-col fr:gap-5">
+      {Object.entries(channelFactStates).map(([state, fact]) => (
+        <Sample key={state} stack label={state}>
+          <dl>
+            <ChannelFact {...fact}>
+              {fact.answer === "control" ? <PaperChip word="Yes" /> : null}
+            </ChannelFact>
+          </dl>
+        </Sample>
+      ))}
+      {Object.entries(roleDotStates).map(([state, dot]) => (
+        <Sample key={state} label={state}>
+          <RoleDot {...dot} />
+        </Sample>
+      ))}
+    </div>
+  );
+}
+
+/** The lines between messages and under them, and what floats over them. */
+function MessageLines() {
+  return (
+    <div className="fr:flex fr:flex-col fr:gap-5">
+      {Object.entries(messageLineStates).map(([state, { props: it }]) => (
+        <Sample key={state} stack label={state}>
+          <MessageLine {...it} />
+        </Sample>
+      ))}
+      {Object.entries(threadSummaryStates).map(([state, thread]) => (
+        <Sample key={state} stack label={`a thread, ${state}`}>
+          <ThreadSummary {...thread} onClick={noop} />
+        </Sample>
+      ))}
+      {Object.entries(readMarkStates).map(([state, mark]) => (
+        <Sample key={state} stack label={`a direct message, ${state}`}>
+          <ReadLine {...mark} />
+        </Sample>
+      ))}
+      {Object.entries(typingRowStates).map(([state, { props: it }]) => (
+        <Sample key={state} stack label={`typing: ${state}`}>
+          <TypingRow {...it} />
+        </Sample>
+      ))}
+      {Object.entries(dayLineStates).map(([state, label]) => (
+        <Sample key={state} stack label={state}>
+          <DayLine label={label} />
+          <div className="fr:flex">
+            <DayFloat label={label} />
+          </div>
+        </Sample>
+      ))}
+      <Sample stack label="where what is new starts">
+        <NewLine />
+      </Sample>
+      {Object.entries(messageNoticeStates).map(([state, { props: it }]) => (
+        <Sample key={state} label={state}>
+          <MessageNotice {...it} />
+        </Sample>
+      ))}
+      {Object.entries(newPillStates).map(([state, pill]) => (
+        <Sample key={state} label={`new messages: ${state}`}>
+          <NewPill {...pill} onJump={noop} onMarkRead={noop} />
+        </Sample>
+      ))}
+      {Object.entries(unreadPillStates).map(([state, pill]) => (
+        <Sample key={state} label={`an unread channel: ${state}`}>
+          <UnreadPill {...pill} onClick={noop} />
+        </Sample>
+      ))}
+      {Object.entries(movedInStates).map(([state, member]) => (
+        <Sample key={state} stack label={state}>
+          <MovedInTile {...member} />
         </Sample>
       ))}
     </div>
@@ -2459,8 +2812,11 @@ export const GALLERY_SECTIONS: readonly GallerySection[] = [
   { name: "Switch", body: <OnOffSwitches /> },
   { name: "Chip", body: <Chips /> },
   { name: "Emoji", body: <Emojis /> },
-  { name: "Message card", body: <MessageCards /> },
+  { name: "Cards in a chat", body: <MessageCards /> },
   { name: "In a message", body: <MessageParts /> },
+  { name: "Who sent it, and what it says", body: <SentMessages /> },
+  { name: "Round a message", body: <MessageLines /> },
+  { name: "A channel's facts, and a role's color", body: <ChannelFacts /> },
   { name: "In the message box", body: <MessageBoxParts /> },
   { name: "Ticket", body: <Tickets /> },
   { name: "Task card", body: <TaskCards /> },

@@ -1,4 +1,3 @@
-import { StyleSheet, View } from "react-native";
 import { useRouter } from "expo-router";
 import type { RushPayload } from "@repo/chat-core/cards";
 import {
@@ -12,13 +11,12 @@ import {
 import { memberViewVocabulary, vocab } from "@repo/org-archetypes";
 import { CHAT_CARD_WORDS, MORE_CARD_WORDS } from "@repo/validation";
 import {
-  CardLine,
+  CardFoot,
   CardTitle,
   CardType,
   ChatCard,
 } from "@repo/ui/phone/chat-card";
 import { prospectPath } from "../shell/places";
-import { space } from "@repo/theme/phone";
 import { emojiText } from "@repo/ui/phone/emoji";
 import { useChapterModules } from "./chapter-modules";
 import { LinkButton } from "@repo/ui/phone/link-button";
@@ -59,21 +57,18 @@ export function RushCard({ payload }: { payload: RushPayload }) {
         {live ? CHAT_CARD_WORDS.typed(word, rushCardBadgeLabel(live)) : word}
       </CardType>
       <CardTitle text={live?.display_name ?? payload.display_name} />
-      <CardLine>
+      <CardFoot
+        end={
+          live && !recruitmentOff ? (
+            <LinkButton
+              label={MORE_CARD_WORDS.openProspect}
+              onPress={() => router.push(prospectPath(live.id))}
+            />
+          ) : null
+        }
+      >
         {emojiText(MORE_CARD_WORDS.addedBy(payload.added_by_name), "meta")}
-      </CardLine>
-      {live && !recruitmentOff ? (
-        <View style={styles.link}>
-          <LinkButton
-            label={MORE_CARD_WORDS.openProspect}
-            onPress={() => router.push(prospectPath(live.id))}
-          />
-        </View>
-      ) : null}
+      </CardFoot>
     </ChatCard>
   );
 }
-
-const styles = StyleSheet.create({
-  link: { marginTop: space[2], flexDirection: "row" },
-});

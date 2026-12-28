@@ -16,14 +16,26 @@ import { STATUS_LABELS } from "@repo/validation";
 export type ServiceEntryStatus = "PENDING" | "APPROVED" | "REJECTED";
 
 /**
- * What an hours card's badge says. "Pending review" rather than the s19
+ * What an hours card says of an entry. "Pending review" rather than the s19
  * list's bare "Pending": in a channel the card speaks to the whole chapter,
  * and the longer phrase says who it is waiting on.
  */
-export const SERVICE_ENTRY_CARD_LABELS: Record<ServiceEntryStatus, string> = {
+const SERVICE_ENTRY_CARD_LABELS: Record<ServiceEntryStatus, string> = {
   ...STATUS_LABELS.serviceEntry,
   PENDING: "Pending review",
 };
+
+const STATE_INK = {
+  APPROVED: "good",
+  REJECTED: "bad",
+  PENDING: "warn",
+} as const;
+
+/** How an entry stands, on its card: its word in its own color. */
+export const serviceEntryState = (status: ServiceEntryStatus) => ({
+  words: SERVICE_ENTRY_CARD_LABELS[status],
+  ink: STATE_INK[status],
+});
 
 /** The entry as `GET /v1/service-entries/{id}` returns it, as much as a card reads. */
 export interface LiveServiceEntry {

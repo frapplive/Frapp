@@ -8,7 +8,8 @@ import type { ChatMessage } from "@repo/chat-core/types";
 import { formatMessageTime } from "@repo/formatting";
 import { useLocalDay } from "@repo/hooks/use-now";
 import { cn } from "../ui/cn";
-import { EmojiText } from "@repo/ui/web/emoji";
+import { AuditLine } from "@repo/ui/web/audit-line";
+import { MessageWords } from "@repo/ui/web/message-words";
 import type { RowKit } from "./row-kit";
 import {
   LEAD_GAP_CLASS,
@@ -19,15 +20,7 @@ import {
 } from "./row-lead";
 
 /** A row that is one quiet line, set to the words' edge in every density. */
-function QuietRow({
-  kit,
-  className,
-  children,
-}: {
-  kit: RowKit;
-  className: string;
-  children: ReactNode;
-}) {
+function QuietRow({ kit, children }: { kit: RowKit; children: ReactNode }) {
   const lead = leadOf(kit);
   return (
     <div
@@ -40,7 +33,7 @@ function QuietRow({
       )}
     >
       <LeadSpace lead={lead} />
-      <p className={cn("fr:m-0 fr:text-meta", className)}>{children}</p>
+      <div className="fr:min-w-0 fr:flex-1">{children}</div>
     </div>
   );
 }
@@ -55,8 +48,10 @@ export function TombstoneRow({
   kit: RowKit;
 }) {
   return (
-    <QuietRow kit={kit} className="fr:text-text-faint fr:italic">
-      {stale ? TOMBSTONE_STALE_TEXT : TOMBSTONE_TEXT}
+    <QuietRow kit={kit}>
+      <MessageWords quiet>
+        {stale ? TOMBSTONE_STALE_TEXT : TOMBSTONE_TEXT}
+      </MessageWords>
     </QuietRow>
   );
 }
@@ -76,12 +71,12 @@ export function AuditRow({
   const { phrase, detail } = auditLineText(audit);
   const actor = audit.actor_user_id ? kit.nameOf(audit.actor_user_id) : null;
   return (
-    <QuietRow kit={kit} className="fr:min-w-0 fr:text-text-muted">
-      <EmojiText text={actor ? `${actor} ${phrase}` : phrase} />
-      {detail ? `: ${detail}` : null}
-      <span className="fr:ml-2 fr:text-small fr:text-text-faint">
-        {formatMessageTime(message.created_at)}
-      </span>
+    <QuietRow kit={kit}>
+      <AuditLine
+        says={actor ? `${actor} ${phrase}` : phrase}
+        detail={detail}
+        asides={[formatMessageTime(message.created_at)]}
+      />
     </QuietRow>
   );
 }

@@ -1,0 +1,62 @@
+/* GENERATED from chat-offer.look.ts. Don't edit: npm run looks:write -w packages/ui */
+@layer components {
+  .ui-chat-offer-all {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-chat-offer-all {
+    margin-top: var(--fr-spacing-2);
+    gap: var(--fr-spacing-2);
+  }
+  .ui-chat-offer-row {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-chat-offer-row {
+    flex-direction: row;
+    align-items: center;
+    gap: var(--fr-spacing-3);
+  }
+  .ui-chat-offer-row:where(.ui-chat-offer-row--after-another) {
+    padding-top: var(--fr-spacing-2);
+    border-top-width: 1px;
+    border-color: var(--fr-color-line);
+  }
+  .ui-chat-offer-words {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-chat-offer-words {
+    flex: 1 1 0%;
+  }
+  .ui-chat-offer-name {
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-chat-offer-name {
+    font-size: var(--fr-text-label);
+    line-height: var(--fr-text-label--line-height);
+    letter-spacing: var(--fr-text-label--letter-spacing);
+    font-weight: var(--fr-text-label--font-weight);
+    color: var(--fr-color-text);
+  }
+  .ui-chat-offer-note {
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-chat-offer-note {
+    font-size: var(--fr-text-meta);
+    line-height: var(--fr-text-meta--line-height);
+    letter-spacing: var(--fr-text-meta--letter-spacing);
+    font-weight: var(--fr-text-meta--font-weight);
+    color: var(--fr-color-text-muted);
+  }
+}

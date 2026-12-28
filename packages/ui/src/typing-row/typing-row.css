@@ -1,0 +1,69 @@
+/* GENERATED from typing-row.look.ts. Don't edit: npm run looks:write -w packages/ui */
+@layer components {
+  .ui-typing-row-row {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-typing-row-row {
+    flex-direction: row;
+    align-items: center;
+  }
+  .ui-typing-row-pill {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-typing-row-pill {
+    flex-direction: row;
+    align-items: center;
+    gap: var(--fr-spacing-1);
+    height: var(--fr-spacing-chip);
+    padding-left: var(--fr-spacing-2_5);
+    padding-right: var(--fr-spacing-2_5);
+    border-radius: var(--fr-radius-full);
+    border-width: 1px;
+    border-color: var(--fr-color-line);
+    background-color: var(--fr-color-raised);
+  }
+  .ui-typing-row-dot {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-typing-row-dot {
+    width: var(--fr-spacing-typing-dot);
+    height: var(--fr-spacing-typing-dot);
+    border-radius: var(--fr-radius-full);
+    background-color: var(--fr-color-text-muted);
+  }
+  .ui-typing-row-words {
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-typing-row-words {
+    font-size: var(--fr-text-meta);
+    line-height: var(--fr-text-meta--line-height);
+    letter-spacing: var(--fr-text-meta--letter-spacing);
+    font-weight: var(--fr-text-meta--font-weight);
+    flex-shrink: 1;
+    color: var(--fr-color-text-muted);
+  }
+  .ui-typing-row-name {
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-typing-row-name {
+    font-size: var(--fr-text-meta);
+    line-height: var(--fr-text-meta--line-height);
+    letter-spacing: var(--fr-text-meta--letter-spacing);
+    font-weight: var(--fr-text-meta--font-weight);
+    font-weight: var(--fr-font-weight-semibold);
+    color: var(--fr-color-text);
+  }
+}

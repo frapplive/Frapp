@@ -1,0 +1,61 @@
+/* GENERATED from byline.look.ts. Don't edit: npm run looks:write -w packages/ui */
+@layer components {
+  .ui-byline-row {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-byline-row {
+    flex-direction: row;
+    flex-wrap: wrap;
+    column-gap: var(--fr-spacing-2);
+  }
+  .ui-byline-row:where(.ui-byline-row--side-own) {
+    align-self: flex-end;
+  }
+  .ui-byline-name {
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-byline-name {
+    font-size: var(--fr-text-body);
+    line-height: var(--fr-text-body--line-height);
+    letter-spacing: var(--fr-text-body--letter-spacing);
+    font-weight: var(--fr-text-body--font-weight);
+    flex-shrink: 1;
+    font-weight: var(--fr-font-weight-semibold);
+    color: var(--fr-color-text);
+  }
+  .ui-byline-name:where(.ui-byline-name--place-lead) {
+    font-size: var(--fr-text-title);
+    line-height: var(--fr-text-title--line-height);
+    letter-spacing: var(--fr-text-title--letter-spacing);
+    font-weight: var(--fr-text-title--font-weight);
+    font-weight: var(--fr-font-weight-bold);
+  }
+  @media (hover: hover) {
+    .ui-byline-name:where(.ui-byline-name--hover-line:hover:not(:disabled, [aria-disabled="true"])) {
+      text-decoration-line: underline;
+    }
+  }
+  .ui-byline-time {
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-byline-time {
+    font-size: var(--fr-text-small);
+    line-height: var(--fr-text-small--line-height);
+    letter-spacing: var(--fr-text-small--letter-spacing);
+    font-weight: var(--fr-text-small--font-weight);
+    color: var(--fr-color-text-muted);
+  }
+  .ui-byline-time:where(.ui-byline-time--place-gutter) {
+    font-size: var(--fr-text-caption);
+    line-height: var(--fr-text-caption--line-height);
+    letter-spacing: var(--fr-text-caption--letter-spacing);
+    font-weight: var(--fr-text-caption--font-weight);
+  }
+}

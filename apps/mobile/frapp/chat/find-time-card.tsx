@@ -1,18 +1,14 @@
-import { useRef, useState } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { useRef } from "react";
+import { StyleSheet, View } from "react-native";
 import {
   FIND_TIME_CARD_WORDS,
   findTimeCardView,
   findTimeNames,
   type FindTimeAsk,
-  type FindTimeRow,
 } from "@repo/chat-core/find-time-card";
 import {
   castAvailability,
   FIND_TIME_ACTION_TYPE,
-  FIND_TIME_ANSWER_LABELS,
-  FIND_TIME_ANSWERS,
-  type FindTimeAnswer,
   type FindTimePayload,
   type PendingFindTimeAnswers,
 } from "@repo/chat-core/find-times";
@@ -25,22 +21,18 @@ import {
   MORE_CARD_WORDS,
   recordMentionToken,
 } from "@repo/validation";
-import { AnswerMark } from "@repo/ui/phone/answer-mark";
 import {
+  CardButtons,
   CardLine,
   CardTitle,
   CardType,
   ChatCard,
 } from "@repo/ui/phone/chat-card";
-import { color, radius, size, space, text } from "@repo/theme/phone";
-import { selectionHaptic } from "@repo/ui/phone/haptics";
+import { space } from "@repo/theme/phone";
 import { Button } from "@repo/ui/phone/button";
 import { emojiText } from "@repo/ui/phone/emoji";
-import { pressTag } from "@repo/ui/phone/press-name";
-import { ProgressBar } from "@repo/ui/phone/progress";
 import { LinkButton } from "@repo/ui/phone/link-button";
-import { Symbol } from "@repo/ui/phone/symbol";
-import { touchReach } from "@repo/ui/phone/touch";
+import { TimeAnswers } from "@repo/ui/phone/time-answers";
 import { openBodyLink } from "./open-link";
 import type { RowKit } from "./row-kit";
 
@@ -96,12 +88,12 @@ export function FindTimeCard({
           {when}
         </CardLine>
         {counts ? <CardLine>{counts}</CardLine> : null}
-        <View style={styles.link}>
+        <CardButtons>
           <LinkButton
             label={FIND_TIME_CARD_WORDS.viewEvent}
             onPress={() => openBodyLink(recordMentionToken("event", eventId))}
           />
-        </View>
+        </CardButtons>
       </ChatCard>
     );
   }
@@ -113,165 +105,31 @@ export function FindTimeCard({
       {payload.note ? (
         <CardLine>{emojiText(payload.note, "meta")}</CardLine>
       ) : null}
-      <View style={styles.head}>
-        <CardLine place="fills">{view.facts}</CardLine>
-        {/* Each button says its own answer to a screen reader. */}
-        <View
-          accessibilityElementsHidden
-          importantForAccessibility="no-hide-descendants"
-          style={styles.answers}
-        >
-          {FIND_TIME_ANSWERS.map((answer) => (
-            <View key={answer} style={styles.heading}>
-              <View style={styles.headingSpill}>
-                <Text
-                  numberOfLines={1}
-                  // Past this the three headings would run into each other.
-                  maxFontSizeMultiplier={HEADING_MAX_SCALE}
-                  style={styles.headingWords}
-                >
-                  {FIND_TIME_ANSWER_LABELS[answer]}
-                </Text>
-              </View>
-            </View>
-          ))}
-        </View>
-      </View>
-      <View style={styles.rows}>
-        {view.rows.map((row, index) => (
-          <TimeRow
-            key={row.id}
-            row={row}
-            first={index === 0}
-            canAnswer={view.canAnswer}
-            onAnswer={(answer) =>
-              act?.(
-                message,
-                FIND_TIME_ACTION_TYPE,
-                castAvailability(view.tally, pending, row.id, answer),
-              )
-            }
-            names={() =>
-              findTimeNames(
-                view,
-                row.id,
-                readerIds,
-                viewerId,
-                (userId) => kit.nameOf(userId) || MORE_CARD_WORDS.aMember,
-              )
-            }
-            onMake={() => make(row.id)}
-          />
-        ))}
-      </View>
-      <View style={styles.footer}>
-        <CardLine>{view.footer}</CardLine>
-      </View>
+      <TimeAnswers
+        facts={view.facts}
+        rows={view.rows}
+        canAnswer={view.canAnswer}
+        onAnswer={(optionId, answer) =>
+          act?.(
+            message,
+            FIND_TIME_ACTION_TYPE,
+            castAvailability(view.tally, pending, optionId, answer),
+          )
+        }
+        saidOf={(optionId) =>
+          findTimeNames(
+            view,
+            optionId,
+            readerIds,
+            viewerId,
+            (userId) => kit.nameOf(userId) || MORE_CARD_WORDS.aMember,
+          )
+        }
+        onMake={make}
+        foot={view.footer}
+      />
       {view.ask ? <Ask ask={view.ask} onMake={make} /> : null}
     </ChatCard>
-  );
-}
-
-/** One proposed time: what was said to it, and the viewer's own answer. */
-function TimeRow({
-  row,
-  first,
-  canAnswer,
-  onAnswer,
-  names,
-  onMake,
-}: {
-  row: FindTimeRow;
-  first: boolean;
-  canAnswer: boolean;
-  onAnswer: (answer: FindTimeAnswer) => void;
-  /** Read once the row is open. */
-  names: () => ReturnType<typeof findTimeNames>;
-  onMake: () => void;
-}) {
-  const [open, setOpen] = useState(false);
-  return (
-    <View testID="find-time-option" style={[styles.row, !first && styles.rule]}>
-      <View style={styles.rowLine}>
-        <Pressable
-          {...pressTag("find-time-card: time")}
-          accessibilityRole="button"
-          accessibilityLabel={`${row.label}, ${row.counts}`}
-          accessibilityState={{ expanded: open }}
-          onPress={() => setOpen(!open)}
-          style={({ pressed }) => [styles.time, pressed && styles.pressed]}
-        >
-          <Text style={styles.day}>{row.day}</Text>
-          {/* The chevron is on this line, so "Wednesday, December 30" fits. */}
-          <View style={styles.countsLine}>
-            <CardLine place="gives">
-              <Text style={styles.clock}>{row.time}</Text> · {row.counts}
-            </CardLine>
-            <Symbol
-              name={open ? "collapse" : "expand"}
-              size="small"
-              tint={color.textFaint}
-            />
-          </View>
-          <View style={styles.bar}>
-            <ProgressBar
-              share={row.yesShare}
-              tone="good"
-              then={{ share: row.maybeShare, tone: "late" }}
-            />
-          </View>
-        </Pressable>
-        <View style={styles.answers}>
-          {FIND_TIME_ANSWERS.map((answer) => {
-            const mine = row.mine === answer;
-            return (
-              <Pressable
-                key={answer}
-                {...pressTag("find-time-card: answer")}
-                accessibilityRole="button"
-                accessibilityLabel={FIND_TIME_CARD_WORDS.answerFor(
-                  answer,
-                  row.label,
-                )}
-                accessibilityState={{ selected: mine, disabled: !canAnswer }}
-                disabled={!canAnswer}
-                hitSlop={ANSWER_REACH}
-                onPress={() => {
-                  selectionHaptic();
-                  onAnswer(answer);
-                }}
-                style={({ pressed }) => [
-                  styles.answer,
-                  pressed && styles.pressed,
-                ]}
-              >
-                <AnswerMark answer={answer} held={mine} off={!canAnswer} />
-              </Pressable>
-            );
-          })}
-        </View>
-      </View>
-      {open ? (
-        <View style={styles.said}>
-          {names().map(({ label, names: who }) => (
-            <CardLine key={label}>
-              <Text style={styles.saidLead}>{label}:</Text>{" "}
-              {emojiText(who, "meta")}
-            </CardLine>
-          ))}
-          {row.makeLabel ? (
-            <View style={styles.make}>
-              <LinkButton
-                size="meta"
-                track="find-time-card: make"
-                label={row.makeLabel}
-                onPress={onMake}
-              />
-            </View>
-          ) : null}
-        </View>
-      ) : null}
-    </View>
   );
 }
 
@@ -308,53 +166,6 @@ function Ask({
   );
 }
 
-const HEADING_MAX_SCALE = 1.2;
-
-/** The gap between two answers, shared out as reach so none is dead. */
-const ANSWER_GAP = space[2];
-const ANSWER_REACH = touchReach(size.controlSmall, {
-  sideways: ANSWER_GAP / 2,
-});
-
 const styles = StyleSheet.create({
-  link: { flexDirection: "row", marginTop: space[2] },
-  head: { flexDirection: "row", alignItems: "flex-end", gap: space[2.5] },
-  answers: { flexDirection: "row", gap: ANSWER_GAP },
-  // Centred over its button; "If needed" is wider than one.
-  heading: { width: size.controlSmall },
-  headingSpill: { marginHorizontal: -space[3], alignItems: "center" },
-  headingWords: { ...text("caption", "regular"), color: color.textMuted },
-  rows: { marginTop: space[1.5] },
-  row: { paddingVertical: space[1] },
-  rule: {
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: color.line,
-  },
-  rowLine: { flexDirection: "row", alignItems: "center", gap: space[1] },
-  // Pulled out by its own padding, so the day lines up with the title while
-  // a press has room to show, as a poll's options are.
-  time: {
-    flex: 1,
-    minWidth: 0,
-    marginLeft: -space[2],
-    paddingLeft: space[2],
-    paddingRight: space[1],
-    paddingVertical: space[1],
-    borderRadius: radius.chip,
-  },
-  pressed: { backgroundColor: color.fillActive },
-  day: { ...text("label", "semibold"), color: color.text },
-  countsLine: { flexDirection: "row", alignItems: "center", gap: space[1] },
-  clock: { color: color.text },
-  bar: { marginTop: space[1] },
-  answer: { borderRadius: radius.full },
-  said: { gap: space[1], paddingTop: space[1], paddingBottom: space[1.5] },
-  saidLead: text("meta", "semibold"),
-  make: { flexDirection: "row", marginTop: space[1] },
-  footer: {
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: color.line,
-    paddingTop: space[2],
-  },
   ask: { alignItems: "flex-start", gap: space[2], marginTop: space[2.5] },
 });

@@ -8,6 +8,8 @@ import { PlayMark } from "../play-mark/play-mark.phone";
 import { Symbol } from "../symbol/symbol.phone";
 import { messageFilesLook } from "./message-files.look";
 import {
+  allPicks,
+  gifPicks,
   type MessageFileProps,
   type MessageGifProps,
   type MessagePhotoProps,
@@ -22,15 +24,18 @@ const sideOf = (own: boolean) => (own ? "own" : undefined);
 /** Everything that came with a message, under its words. */
 export function MessageFiles({
   waiting = false,
+  sending = false,
   children,
 }: {
   /** Still being read: nothing for a screen reader yet. */
   waiting?: boolean;
+  /** Still on its way. */
+  sending?: boolean;
   children: ReactNode;
 }) {
   return (
     <View
-      {...ui("all")}
+      {...ui("all", allPicks(sending))}
       accessibilityElementsHidden={waiting}
       importantForAccessibility={waiting ? "no-hide-descendants" : "auto"}
     >
@@ -103,12 +108,13 @@ export function MessageGif({
   still,
   playing,
   own = false,
+  sending = false,
   onToggle,
   onLongPress,
   children,
 }: MessageGifProps &
   OwnSide & { onToggle: () => void; onLongPress?: () => void }) {
-  const frame = ui("photo", { of: "whole", alone: "gif", side: sideOf(own) });
+  const frame = ui("photo", gifPicks(own, sending));
   const hint = playing ? MESSAGE_WORDS.pauseGif : MESSAGE_WORDS.playGif;
   return (
     <Pressable

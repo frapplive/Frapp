@@ -105,6 +105,31 @@ const WITHOUT_REACH: { file: string; marker: string; why: string }[] = [
     why: "a reply's quote: 44 tall, all of it upward",
   },
   {
+    file: "chat-choice.web.tsx",
+    marker: "ROW_CLASS",
+    why: "a card's answer, as wide as the card and edge to edge with the next: a 44 box would take the neighbour's press",
+  },
+  {
+    file: "time-answers.web.tsx",
+    marker: "TIME_TRACKS.time",
+    why: "a time's own words, three lines and 60 tall; the answers beside it take the reach",
+  },
+  {
+    file: "byline.web.tsx",
+    marker: "onOpen(",
+    why: "a sender's name in its line, level with the time and over the words: a reach past it would take a press meant for them, and the face beside it does the same",
+  },
+  {
+    file: "message-words.web.tsx",
+    marker: "onOpen(",
+    why: "someone named in a line of words: a reach past it would take the lines above and below",
+  },
+  {
+    file: "message-words.web.tsx",
+    marker: "noopener",
+    why: "a link in a line of words: a reach past it would take the lines above and below",
+  },
+  {
     file: "link-card.web.tsx",
     marker: "CARD_TARGET_CLASS",
     why: "a link card's title: on a touch screen, the whole card",

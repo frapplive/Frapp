@@ -1,0 +1,61 @@
+/* GENERATED from thread-summary.look.ts. Don't edit: npm run looks:write -w packages/ui */
+@layer components {
+  .ui-thread-summary-frame {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-thread-summary-frame {
+    align-self: flex-start;
+    flex-direction: row;
+    align-items: center;
+    gap: var(--fr-spacing-2);
+    height: var(--fr-spacing-control-small);
+    max-width: 100%;
+    margin-top: var(--fr-spacing-1_5);
+    padding-left: var(--fr-spacing-1);
+    padding-right: var(--fr-spacing-3);
+    border-radius: var(--fr-radius-button);
+    border-width: 1px;
+    border-color: var(--fr-color-line);
+    background-color: var(--fr-color-fill-hover);
+  }
+  .ui-thread-summary-frame:where(.ui-thread-summary-frame--side-own) {
+    align-self: flex-end;
+  }
+  @media (hover: hover) {
+    .ui-thread-summary-frame:where(.ui-thread-summary-frame--hover-fill:hover:not(:disabled, [aria-disabled="true"])) {
+      background-color: var(--fr-color-fill-active);
+    }
+  }
+  .ui-thread-summary-frame:where(.ui-thread-summary-frame--press-fill:active:not(:disabled, [aria-disabled="true"])) {
+    background-color: var(--fr-color-fill-active);
+  }
+  .ui-thread-summary-words {
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-thread-summary-words {
+    font-size: var(--fr-text-meta);
+    line-height: var(--fr-text-meta--line-height);
+    letter-spacing: var(--fr-text-meta--letter-spacing);
+    font-weight: var(--fr-text-meta--font-weight);
+    flex-shrink: 1;
+    color: var(--fr-color-text-muted);
+  }
+  .ui-thread-summary-count {
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-thread-summary-count {
+    font-size: var(--fr-text-meta);
+    line-height: var(--fr-text-meta--line-height);
+    letter-spacing: var(--fr-text-meta--letter-spacing);
+    font-weight: var(--fr-text-meta--font-weight);
+    font-weight: var(--fr-font-weight-semibold);
+    color: var(--accent-text, #e7c86b);
+  }
+}

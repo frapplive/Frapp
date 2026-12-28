@@ -30,7 +30,7 @@ import { useChannelDraft } from "@/lib/chat/use-channel-draft";
 import { Composer } from "./composer";
 import type { ComposerMentions } from "./mention-list";
 import { MessageBody } from "./message-body";
-import { OverBackgroundContext } from "./over-background";
+import { OnBackground } from "@repo/ui/web/message-words";
 
 /**
  * The composer's `+` list, step 3e of #6450 (R6Composer, "Linking an event,
@@ -619,7 +619,7 @@ describe("a linked event or document in a message (#6843)", () => {
     const { container } = render(body);
     expect(screen.queryByRole("link")).not.toBeInTheDocument();
     expect(container.textContent).toBe(
-      "be at an event and read Removed document.",
+      "be at an\u00a0event and read Removed\u00a0document.",
     );
     expect(container.textContent).not.toContain("http");
   });
@@ -674,7 +674,7 @@ describe("a linked task in a message (R6Composer: lands as a pill)", () => {
       <MessageBody content={taskMentionToken(RIDE)} chips={() => false} />,
     );
     const due = screen.getByRole("link").lastElementChild as HTMLElement;
-    expect(due.className).toContain("fr:text-bad");
+    expect(due).toHaveClass("ui-record-pill-fact--ink-late");
   });
 
   it("paints an opaque fill over a chat background, a see-through one on plain", () => {
@@ -693,15 +693,12 @@ describe("a linked task in a message (R6Composer: lands as a pill)", () => {
       <MessageBody content={taskMentionToken(RIDE)} chips={() => false} />
     );
     const { rerender } = render(words);
-    expect(screen.getByRole("link").className).toContain("fr:bg-fill-active");
+    const solid = "ui-record-pill-frame--fill-solid";
+    expect(screen.getByRole("link")).not.toHaveClass(solid);
     rerender(
-      <OverBackgroundContext.Provider value={true}>
-        {words}
-      </OverBackgroundContext.Provider>,
+      <OnBackground.Provider value={true}>{words}</OnBackground.Provider>,
     );
-    const pill = screen.getByRole("link");
-    expect(pill.className).toContain("fr:bg-raised");
-    expect(pill.className).not.toContain("fr:bg-fill-active");
+    expect(screen.getByRole("link")).toHaveClass(solid);
   });
 
   it('reads "a task" and opens nothing for a reader who can\'t see it', () => {

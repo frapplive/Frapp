@@ -11,6 +11,9 @@
     gap: var(--fr-spacing-1_5);
     margin-top: var(--fr-spacing-1_5);
   }
+  .ui-message-files-all:where(.ui-message-files-all--state-sending) {
+    opacity: var(--fr-opacity-in-flight);
+  }
   .ui-message-files-photos {
     display: flex;
     flex-direction: column;
@@ -49,6 +52,9 @@
   }
   .ui-message-files-photo:where(.ui-message-files-photo--alone-gif) {
     margin-top: var(--fr-spacing-1_5);
+  }
+  .ui-message-files-photo:where(.ui-message-files-photo--state-sending) {
+    opacity: var(--fr-opacity-in-flight);
   }
   .ui-message-files-file {
     display: flex;

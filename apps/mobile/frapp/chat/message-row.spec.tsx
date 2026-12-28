@@ -82,22 +82,33 @@ import { drawnText, screenText } from "@/test/screen-text";
 vi.mock("./chat-hint-line", async () => {
   const { Text } = await import("react-native");
   return {
-    ChatHintLine: ({
-      messageId,
-      stale,
-    }: {
-      messageId: string;
-      stale: boolean;
-    }) => (
-      <Text testID="hint-under">{`${messageId}:${stale ? "stale" : "fresh"}`}</Text>
+    ChatHintLine: ({ messageId }: { messageId: string }) => (
+      <Text testID="hint-under">{messageId}</Text>
     ),
   };
 });
+import {
+  resetChatHintsForTest,
+  seedChatHintForTest,
+} from "@repo/hooks/chat-hints";
+import { menorahGlyph } from "@repo/chat-core/holiday-flair";
+import Svg from "react-native-svg";
 import { MessageRow, type RowKit } from "./message-row";
-import { OverBackgroundContext } from "./over-background";
+import { OnBackground } from "@repo/ui/phone/message-words";
 import { CONVERSATION_QUIET_INK } from "@/frapp/ui/on-wash";
+import { bubblesOf } from "@/test/bubbles";
 import { flatStyle } from "@/test/flat-style";
 
+/** One Frapp found in the viewer's own message. */
+const HINT = {
+  status: "on_calendar" as const,
+  event: {
+    id: "e1",
+    name: "Dinner",
+    start_time: "2026-12-04T19:00:00Z",
+    end_time: "2026-12-04T20:00:00Z",
+  },
+};
 const ROLE_COLOR = "role-colour";
 const READY_NO_BLOCKS: BlockState = {
   status: "ready",
@@ -163,8 +174,9 @@ function styleOf(tree: ReactTestRenderer, words: string) {
   const [node] = tree.root.findAll(
     (candidate) =>
       (candidate.type as unknown) === "Text" &&
-      candidate.children.length === 1 &&
-      candidate.children[0] === words,
+      candidate.children
+        .filter((child) => typeof child === "string")
+        .join("") === words,
   );
   if (!node) throw new Error(`nothing draws "${words}"`);
   return flatStyle(node.props.style) as Record<string, unknown>;
@@ -187,7 +199,7 @@ describe("a message on the phone, in the new look", () => {
   ) => {
     act(() => {
       tree = create(
-        <OverBackgroundContext.Provider value={overBackground}>
+        <OnBackground.Provider value={overBackground}>
           <MentionChipTargetsContext.Provider
             value={{ members: [], roleNames: ["Treasurer"] }}
           >
@@ -199,7 +211,7 @@ describe("a message on the phone, in the new look", () => {
               kit={kit(over)}
             />
           </MentionChipTargetsContext.Provider>
-        </OverBackgroundContext.Provider>,
+        </OnBackground.Provider>,
       );
     });
     return tree!;
@@ -300,7 +312,8 @@ describe("a message on the phone, in the new look", () => {
         ),
     );
     expect(buttons).toHaveLength(2);
-    const gap = flatStyle(drawnParent(buttons[0]!).props.style).gap as number;
+    const gap = flatStyle(drawnParent(buttons[0]!).props.style)
+      .columnGap as number;
     for (const button of buttons) {
       const words = button.findAll(
         (node) => (node.type as unknown) === "Text",
@@ -468,7 +481,7 @@ describe("a message on the phone, in the new look", () => {
     ).toEqual(["https://cdn.test/u1.png", null]);
     expect(screenText(drawn)).toContain(MESSAGE_WORDS.replies(3));
     const summary = drawn.root.find(
-      (node) => node.props.testID === "thread-summary",
+      (node) => node.props.testID === "thread-summary.frame",
     );
     act(() => summary.props.onPress());
     expect(openThread).toHaveBeenCalledWith(asked);
@@ -546,7 +559,9 @@ describe("a message on the phone, in the new look", () => {
       );
     });
     expect(
-      tree!.root.findAll((node) => node.props.testID === "thread-summary"),
+      tree!.root.findAll(
+        (node) => node.props.testID === "thread-summary.frame",
+      ),
     ).toHaveLength(0);
     const row = tree!.root.findAllByProps({ accessible: true })[0]!;
     expect(row.props.accessibilityLabel).not.toContain(
@@ -560,7 +575,9 @@ describe("a message on the phone, in the new look", () => {
       thread: { reply_count: 2, last_reply_at: null, recent_sender_ids: [] },
     } as Partial<ChatMessage>;
     const none = (drawn: ReactTestRenderer) =>
-      drawn.root.findAll((node) => node.props.testID === "thread-summary");
+      drawn.root.findAll(
+        (node) => node.props.testID === "thread-summary.frame",
+      );
     expect(none(draw(message("Alone"), { openThread: vi.fn() }))).toHaveLength(
       0,
     );
@@ -648,12 +665,14 @@ describe("a message on the phone, in the new look", () => {
       reminder_count: 0,
     };
     const shown = draw(message(`please ${taskMentionToken(TASK_ID)}`));
-    expect(shown.root.findAllByProps({ testID: "task-pill" })).not.toEqual([]);
+    expect(
+      shown.root.findAllByProps({ testID: "record-pill.frame" }),
+    ).not.toEqual([]);
     expect(screenText(shown)).toContain("Book the bus");
     expect(screenText(shown)).not.toContain("http");
     // A press opens the task's screen (#7007).
     state.opened = [];
-    const [pill] = shown.root.findAllByProps({ testID: "task-pill" });
+    const [pill] = shown.root.findAllByProps({ testID: "record-pill.frame" });
     act(() => pill!.props.onPress());
     expect(state.opened).toEqual([recordMentionToken("task", TASK_ID)]);
     act(() => tree?.unmount());
@@ -665,7 +684,8 @@ describe("a message on the phone, in the new look", () => {
     );
     // "a task" opens nothing.
     expect(
-      hidden.root.findAllByProps({ testID: "task-pill" })[0]!.props.onPress,
+      hidden.root.findAllByProps({ testID: "record-pill.frame" })[0]!.props
+        .onPress,
     ).toBeUndefined();
   });
 
@@ -688,10 +708,6 @@ describe("a message on the phone, in the new look", () => {
       },
     };
     const shown = draw(message(words));
-    expect(shown.root.findAllByProps({ testID: "event-pill" })).not.toEqual([]);
-    expect(shown.root.findAllByProps({ testID: "document-pill" })).not.toEqual(
-      [],
-    );
     const read = screenText(shown);
     // Each nested `Text` is listed on its own line.
     expect(read).toContain(
@@ -702,9 +718,9 @@ describe("a message on the phone, in the new look", () => {
     // A pill opens where its address did as a plain link, by tap and as the
     // row's action, named by the kind's word since the body holds no name.
     const pills = shown.root.findAllByProps({ accessibilityRole: "link" });
-    expect(pills.map((pill) => pill.props.testID)).toEqual([
-      "event-pill",
-      "document-pill",
+    expect(pills.map((pill) => pill.children[0])).toEqual([
+      "Risk committee meeting",
+      "Risk management policy",
     ]);
     state.opened = [];
     act(() => pills[0]!.props.onPress());
@@ -756,15 +772,10 @@ describe("a message on the phone, in the new look", () => {
     const drawn = draw(
       message("```\nnpm test\n```", { edited_at: "2026-12-04T18:02:00Z" }),
     );
-    const [mark] = drawn.root.findAll(
-      (node) =>
-        (node.type as unknown) === "Text" &&
-        node.children.length === 1 &&
-        node.children[0] === ` ${MESSAGE_WORDS.edited}`,
-    );
-    const body = mark!.parent!;
-    const at = body.children.indexOf(mark!);
-    expect(body.children[at - 1]).toBe("\n");
+    const [words] = drawn.root.findAllByProps({
+      testID: "message-words.words",
+    });
+    expect(drawnText(words!)).toBe(`npm test\n ${MESSAGE_WORDS.edited}`);
   });
 
   describe("over a chat background", () => {
@@ -806,7 +817,8 @@ describe("a message on the phone, in the new look", () => {
       };
       const fillOf = (drawn: ReactTestRenderer) =>
         flatStyle(
-          drawn.root.findAllByProps({ testID: "task-pill" })[0]!.props.style,
+          drawn.root.findAllByProps({ testID: "record-pill.frame" })[0]!.props
+            .style,
         ).backgroundColor;
       const token = `please ${taskMentionToken(TASK_ID)}`;
       expect(fillOf(draw(message(token)))).toBe(color.fillActive);
@@ -846,21 +858,24 @@ describe("a message on the phone, in the new look", () => {
 
   it("draws the season's hat and holly only while the season is on", () => {
     const off = draw(message("hi"));
-    expect(off.root.findAllByProps({ testID: "flair-hat" })).toEqual([]);
-    expect(off.root.findAllByProps({ testID: "flair-holly" })).toEqual([]);
+    expect(off.root.findAllByProps({ testID: "flair.hat" })).toEqual([]);
+    expect(off.root.findAllByProps({ testID: "flair.mark" })).toEqual([]);
     act(() => tree?.unmount());
 
     const on = draw(message("hi"), { flair: { on: true, candles: null } });
-    expect(on.root.findAllByProps({ testID: "flair-hat" })).not.toEqual([]);
-    expect(on.root.findAllByProps({ testID: "flair-holly" })).not.toEqual([]);
+    expect(on.root.findAllByProps({ testID: "flair.hat" })).not.toEqual([]);
+    expect(on.root.findAllByProps({ testID: "flair.mark" })).not.toEqual([]);
   });
 
   it("draws that night's menorah in the holly's place during Hanukkah", () => {
-    const drawn = draw(message("hi"), { flair: { on: true, candles: 3 } });
-    expect(
-      drawn.root.findAllByProps({ testID: "flair-menorah-3" }),
-    ).not.toEqual([]);
-    expect(drawn.root.findAllByProps({ testID: "flair-holly" })).toEqual([]);
+    const shape = (candles: number | null) => {
+      const drawn = draw(message("hi"), { flair: { on: true, candles } });
+      const [mark] = drawn.root.findAllByProps({ testID: "flair.mark" });
+      return mark!.findByType(Svg).props.viewBox;
+    };
+    const { width, height } = menorahGlyph(3).viewBox;
+    expect(shape(3)).toBe(`0 0 ${width} ${height}`);
+    expect(shape(null)).not.toBe(shape(3));
   });
 
   it("gives no flair to a post no member wrote, or to a row inside a run", () => {
@@ -874,8 +889,8 @@ describe("a message on the phone, in the new look", () => {
         flair: false,
       }),
     });
-    expect(system.root.findAllByProps({ testID: "flair-hat" })).toEqual([]);
-    expect(system.root.findAllByProps({ testID: "flair-holly" })).toEqual([]);
+    expect(system.root.findAllByProps({ testID: "flair.hat" })).toEqual([]);
+    expect(system.root.findAllByProps({ testID: "flair.mark" })).toEqual([]);
     act(() => tree?.unmount());
 
     const followOn = draw(
@@ -883,7 +898,7 @@ describe("a message on the phone, in the new look", () => {
       { flair: { on: true, candles: null } },
       false,
     );
-    expect(followOn.root.findAllByProps({ testID: "flair-hat" })).toEqual([]);
+    expect(followOn.root.findAllByProps({ testID: "flair.hat" })).toEqual([]);
   });
 
   describe("in each density", () => {
@@ -893,11 +908,6 @@ describe("a message on the phone, in the new look", () => {
       ) as Record<string, unknown>;
     const styleOfNode = (node: { props: { style?: unknown } }) =>
       flatStyle(node.props.style) as Record<string, unknown>;
-    const bubble = (drawn: ReactTestRenderer, testID: string) =>
-      drawn.root.findAll(
-        (node) =>
-          (node.type as unknown) === "View" && node.props.testID === testID,
-      );
     /** The one `Text` that holds the words, with whatever leads them. */
     const bodyText = (drawn: ReactTestRenderer, words: string) =>
       drawn.root.findAll(
@@ -919,7 +929,7 @@ describe("a message on the phone, in the new look", () => {
       const drawn = draw(message("Count me in"), { density: "cozy" });
       expect(drawn.root.findAllByType(Face)).toHaveLength(1);
       expect(styleOf(drawn, "Jordan Ellis").color).toBe(color.text);
-      expect(bubble(drawn, "bubble-theirs")).toHaveLength(0);
+      expect(bubblesOf(drawn.root, "theirs")).toHaveLength(0);
       expect(rowStyle(drawn).marginTop).toBe(space[2]);
     });
 
@@ -955,7 +965,11 @@ describe("a message on the phone, in the new look", () => {
         density: "compact",
         flair: { on: true, candles: null },
       });
-      const [holly] = bubble(drawn, "flair-holly");
+      const [holly] = drawn.root.findAll(
+        (node) =>
+          (node.type as unknown) === "View" &&
+          node.props.testID === "flair.mark",
+      );
       expect(holly).toBeDefined();
       // Inside the words' Text, a view needs both its sides set.
       const sized = styleOfNode(holly!);
@@ -966,10 +980,7 @@ describe("a message on the phone, in the new look", () => {
     it("puts Compact's lead on a line of its own over a message that opens with a code block", () => {
       const drawn = draw(message("```\nnpm ci\n```"), { density: "compact" });
       const [body] = bodyText(drawn, "npm ci");
-      const children = body!.children.filter(
-        (child) => typeof child === "string",
-      );
-      expect(children).toContain("\n");
+      expect(drawnText(body!)).toMatch(/Jordan Ellis \nnpm ci$/);
     });
 
     it("draws a follow-on in Compact as the words alone", () => {
@@ -980,7 +991,7 @@ describe("a message on the phone, in the new look", () => {
 
     it("draws another member's Bubbles on the left, raised with its edge, the face beside the stack's last", () => {
       const last = draw(message("Count me in"), { density: "bubbles" });
-      const [theirs] = bubble(last, "bubble-theirs");
+      const [theirs] = bubblesOf(last.root, "theirs");
       expect(theirs).toBeDefined();
       expect(styleOfNode(theirs!).backgroundColor).toBe(color.raised);
       expect(styleOfNode(theirs!).borderColor).toBe(color.line);
@@ -998,8 +1009,9 @@ describe("a message on the phone, in the new look", () => {
         false,
       );
       expect(first.root.findAllByType(Face)).toHaveLength(0);
-      const firstCorners = styleOfNode(bubble(first, "bubble-theirs")[0]!);
-      expect(firstCorners.borderTopLeftRadius).toBe(radius.bubble);
+      const firstCorners = styleOfNode(bubblesOf(first.root, "theirs")[0]!);
+      expect(firstCorners.borderRadius).toBe(radius.bubble);
+      expect(firstCorners.borderTopLeftRadius).toBeUndefined();
       expect(firstCorners.borderBottomLeftRadius).toBe(radius.bubbleTucked);
     });
 
@@ -1011,7 +1023,7 @@ describe("a message on the phone, in the new look", () => {
         false,
       );
       expect(screenText(drawn)).not.toContain("Jordan Ellis");
-      const corners = styleOfNode(bubble(drawn, "bubble-theirs")[0]!);
+      const corners = styleOfNode(bubblesOf(drawn.root, "theirs")[0]!);
       expect(corners.borderTopLeftRadius).toBe(radius.bubbleTucked);
       expect(corners.borderBottomLeftRadius).toBe(radius.bubbleTucked);
       expect(rowStyle(drawn).marginTop).toBe(space[0.5]);
@@ -1025,7 +1037,7 @@ describe("a message on the phone, in the new look", () => {
         false,
         false,
       );
-      const corners = styleOfNode(bubble(drawn, "bubble-own")[0]!);
+      const corners = styleOfNode(bubblesOf(drawn.root, "own")[0]!);
       expect(corners.borderTopRightRadius).toBe(radius.bubbleTucked);
       expect(corners.borderBottomRightRadius).toBe(radius.bubbleTucked);
       expect(corners.borderTopLeftRadius).toBeUndefined();
@@ -1036,7 +1048,7 @@ describe("a message on the phone, in the new look", () => {
         density: "bubbles",
         viewerId: "u1",
       });
-      expect(styleOfNode(bubble(drawn, "bubble-own")[0]!).opacity).toBe(
+      expect(styleOfNode(bubblesOf(drawn.root, "own")[0]!).opacity).toBe(
         opacity.inFlight,
       );
       expect(rowStyle(drawn).opacity).toBeUndefined();
@@ -1059,10 +1071,11 @@ describe("a message on the phone, in the new look", () => {
         message("Driving at [six](https://example.com) `sharp`"),
         { density: "bubbles", viewerId: "u1" },
       );
-      const [own] = bubble(drawn, "bubble-own");
+      const [own] = bubblesOf(drawn.root, "own");
       expect(own).toBeDefined();
       expect(styleOfNode(own!).backgroundColor).toBe(accent.primary);
-      expect(styleOfNode(own!).borderTopRightRadius).toBe(radius.bubble);
+      expect(styleOfNode(own!).borderRadius).toBe(radius.bubble);
+      expect(styleOfNode(own!).borderTopRightRadius).toBeUndefined();
       // No name and no face for the viewer's own; the time stays.
       expect(screenText(drawn)).not.toContain("Jordan Ellis");
       expect(screenText(drawn)).toContain(
@@ -1074,7 +1087,7 @@ describe("a message on the phone, in the new look", () => {
       const [body] = bodyText(drawn, "Driving at ");
       expect(styleOfNode(body!).color).toBe(accent.onPrimary);
       const link = styleOf(drawn, "six");
-      expect(link.color).toBeUndefined();
+      expect(link.color).toBe(accent.onPrimary);
       expect(link.textDecorationLine).toBe("underline");
       expect(styleOf(drawn, "sharp").backgroundColor).toBe(color.raised);
     });
@@ -1093,17 +1106,17 @@ describe("a message on the phone, in the new look", () => {
       });
       expect(styleOf(drawn, "Jordan Ellis").color).toBe(ROLE_COLOR);
       expect(
-        drawn.root.findAllByProps({ testID: "flair-holly" }),
+        drawn.root.findAllByProps({ testID: "flair.mark" }),
       ).not.toHaveLength(0);
       // The hat rides the face's own box, which sits at the gutter's foot,
       // so it stays on the face rather than at the gutter's top.
       const [hat] = drawn.root.findAll(
         (node) =>
           (node.type as unknown) === "View" &&
-          node.props.testID === "flair-hat",
+          node.props.testID === "flair.hat",
       );
       let box = hat!.parent;
-      while (box && box.props.testID !== "row-face") box = box.parent;
+      while (box && box.props.testID !== "sender-face") box = box.parent;
       expect(box).toBeTruthy();
       expect(box!.findAllByType(Face)).toHaveLength(1);
     });
@@ -1427,9 +1440,7 @@ describe("a message on the phone, in the new look", () => {
           message("Dues", { reactions: reacted, sender_id: sender }),
           { density: "bubbles" },
         );
-        const bubble = drawn.root.findByProps({
-          testID: own ? "bubble-own" : "bubble-theirs",
-        });
+        const bubble = bubblesOf(drawn.root, own ? "own" : "theirs")[0]!;
         // Not inside the bubble: after it, pulled up over its foot.
         expect(
           bubble.findAllByProps({ testID: "reaction-chip.row" }),
@@ -1475,9 +1486,11 @@ describe("the hint under the viewer's own message (#7870)", () => {
   };
   const hints = (drawn: ReactTestRenderer) =>
     drawn.root.findAll((node) => node.props.testID === "hint-under");
+  beforeEach(() => seedChatHintForTest("m1", HINT));
   afterEach(() => {
     act(() => tree?.unmount());
     tree = undefined;
+    resetChatHintsForTest();
   });
 
   it("goes under the viewer's own row in the channel's timeline", () => {
@@ -1485,21 +1498,16 @@ describe("the hint under the viewer's own message (#7870)", () => {
       draw(message("dinner friday at 7", { sender_id: "u2" }), true),
     );
     expect(under).toHaveLength(1);
-    expect(under[0]!.props.children).toBe("m1:fresh");
+    expect(under[0]!.props.children).toBe("m1");
   });
 
-  it("reads an edited message as stale", () => {
-    const under = hints(
-      draw(
-        message("dinner friday at 8", {
-          sender_id: "u2",
-          edited_at: "2026-12-04T18:05:00Z",
-        }),
-        true,
-      ),
-    );
-    expect(under[0]!.props.children).toBe("m1:stale");
-  });
+  it.each([{ edited_at: "2026-12-04T18:05:00Z" }, { is_deleted: true }])(
+    "goes once the message is no longer what it read: %o",
+    (since) => {
+      const row = message("dinner friday at 8", { sender_id: "u2", ...since });
+      expect(hints(draw(row, true))).toHaveLength(0);
+    },
+  );
 
   it("goes under no one else's row, and not where hints are off", () => {
     expect(hints(draw(message("dinner friday at 7"), true))).toHaveLength(0);
@@ -1561,7 +1569,7 @@ describe("what today's phone chat draws on a row", () => {
         }),
       },
     );
-    const [card] = byTestId("forwarded-card");
+    const [card] = byTestId("forwarded-card.frame");
     const words = drawnText(card!);
     expect(words).toContain("Forwarded");
     expect(words).toContain("Maya Kim");
@@ -1615,7 +1623,7 @@ describe("what today's phone chat draws on a row", () => {
     );
     act(() => name.props.onPress());
     expect(openProfile).toHaveBeenLastCalledWith("u1");
-    const [face] = byTestId("row-face");
+    const [face] = byTestId("sender-face");
     const { top, bottom, left, right } = face!.props.hitSlop;
     expect(size.face + top + bottom).toBeGreaterThanOrEqual(size.touch);
     expect(size.face + left + right).toBeGreaterThanOrEqual(size.touch);
@@ -1649,7 +1657,7 @@ describe("what today's phone chat draws on a row", () => {
       }),
       { forwardOf: () => ({ hidden: null, author: "Maya Kim", channel: "x" }) },
     );
-    const [card] = byTestId("forwarded-card");
+    const [card] = byTestId("forwarded-card.frame");
     expect(drawnText(card!)).toContain("Original message was deleted");
     expect(drawnText(card!)).not.toContain("Maya Kim");
   });
@@ -1678,7 +1686,7 @@ describe("what today's phone chat draws on a row", () => {
         }),
       },
     );
-    const words = drawnText(byTestId("forwarded-card")[0]!);
+    const words = drawnText(byTestId("forwarded-card.frame")[0]!);
     expect(words).toContain("Message from a member you blocked");
     expect(words).not.toContain("secret");
   });
@@ -1726,7 +1734,7 @@ describe("what today's phone chat draws on a row", () => {
       }),
       openProfile: vi.fn(),
     });
-    const [face] = byTestId("row-face");
+    const [face] = byTestId("sender-face");
     expect(face!.props.onPress).toBeUndefined();
   });
 });

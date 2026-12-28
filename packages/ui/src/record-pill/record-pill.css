@@ -1,0 +1,21 @@
+/* GENERATED from record-pill.look.ts. Don't edit: npm run looks:write -w packages/ui */
+@layer components {
+  .ui-record-pill-frame {
+    font-weight: var(--fr-font-weight-semibold);
+    color: var(--fr-color-text);
+    background-color: var(--fr-color-fill-active);
+  }
+  .ui-record-pill-frame:where(.ui-record-pill-frame--fill-solid) {
+    background-color: var(--fr-color-raised);
+  }
+  .ui-record-pill-frame:where(.ui-record-pill-frame--ink-quiet) {
+    color: var(--fr-color-text-muted);
+  }
+  .ui-record-pill-fact {
+    font-weight: var(--fr-font-weight-regular);
+    color: var(--fr-color-text-muted);
+  }
+  .ui-record-pill-fact:where(.ui-record-pill-fact--ink-late) {
+    color: var(--fr-color-bad);
+  }
+}

@@ -24,8 +24,8 @@ import {
 import { remarkDepthCap, skipsMarkdownParse } from "@repo/chat-core/markdown";
 import type { AskCitation, AskEntity, AskLink } from "@repo/validation";
 import { WORD_COMPONENTS } from "../chat/message-body";
-import { color, font, space, text } from "@repo/theme/phone";
-import { useAccent } from "@repo/ui/phone/around";
+import { color, space, text } from "@repo/theme/phone";
+import { MessageMention } from "@repo/ui/phone/message-words";
 import { AskLinkPill } from "./ask-link";
 
 /**
@@ -98,20 +98,14 @@ function Item({ node, children }: { node?: unknown; children?: ReactNode }) {
 /** A person or channel the server named (chat's mention look), or a link. */
 function Entity({ node, children }: { node?: unknown; children?: ReactNode }) {
   const context = useContext(AskMarkdownContext);
-  const accent = useAccent();
   const link = context?.links[Number(propertyOf(node, "data-ask-link") ?? -1)];
   if (link) return <AskLinkPill link={link} />;
   const type = propertyOf(node, "data-ask-entity");
   const id = propertyOf(node, "data-ask-id");
-  const mention = [styles.mention, { color: accent.text }];
-  if (type === "member") return <Text style={mention}>{children}</Text>;
+  if (type === "member") return <MessageMention>{children}</MessageMention>;
   const open = context?.onOpenChannel;
   if (type === "channel" && id && open && context.canOpenChannel(id)) {
-    return (
-      <Text accessibilityRole="link" onPress={() => open(id)} style={mention}>
-        {children}
-      </Text>
-    );
+    return <MessageMention onOpen={() => open(id)}>{children}</MessageMention>;
   }
   return <>{children}</>;
 }
@@ -249,5 +243,4 @@ const styles = StyleSheet.create({
   },
   itemWords: { flex: 1, minWidth: 0 },
   words: { ...text("answer"), color: color.text },
-  mention: { fontFamily: font.semibold },
 });

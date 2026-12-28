@@ -7,6 +7,7 @@ import {
   FrappClientProvider,
   resetChatHintsForTest,
   seedChatHintForTest,
+  useChatHint,
 } from "@repo/hooks";
 import { screenText } from "@/test/screen-text";
 
@@ -52,12 +53,20 @@ const proposed = {
   } as never,
 };
 
-function render(stale = false): ReactTestRenderer {
+/** The line as its row draws it, from what the store holds. */
+function Under() {
+  const state = useChatHint("m1");
+  return state ? (
+    <ChatHintLine own={false} messageId="m1" state={state} />
+  ) : null;
+}
+
+function render(): ReactTestRenderer {
   let rendered!: ReactTestRenderer;
   act(() => {
     rendered = create(
       <FrappClientProvider client={client as never} chapterId="chapter-1">
-        <ChatHintLine messageId="m1" stale={stale} />
+        <Under />
       </FrappClientProvider>,
     );
   });
@@ -74,18 +83,6 @@ const pressable = (tree: ReactTestRenderer, label: string) =>
   )[0]!;
 
 describe("ChatHintLine (new phone chat)", () => {
-  it("draws nothing under a message with no hint", () => {
-    const tree = render();
-
-    expect(tree.toJSON()).toBeNull();
-  });
-
-  it("draws nothing once the message is deleted or edited", () => {
-    seedChatHintForTest("m1", proposed);
-
-    expect(render(true).toJSON()).toBeNull();
-  });
-
   it("says the event is not on the calendar, in web's words", () => {
     seedChatHintForTest("m1", proposed);
     const tree = render();

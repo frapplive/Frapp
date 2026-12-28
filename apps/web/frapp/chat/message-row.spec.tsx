@@ -12,6 +12,11 @@ import { VirtuosoMockContext } from "react-virtuoso";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { FREQUENT_EMOJI_STORAGE_KEY } from "@repo/chat-core/emoji-frequent";
 import { QUICK_REACTIONS } from "@repo/chat-core/emoji-recent";
+import {
+  HOLLY_SPRIG,
+  menorahGlyph,
+  type FlairGlyph,
+} from "@repo/chat-core/holiday-flair";
 import type { ChatMessage } from "@repo/chat-core/types";
 import {
   AGENDA_OFFER_MINUTES,
@@ -207,7 +212,7 @@ describe("the hint under the viewer's own message (#7870)", () => {
   it("draws on the viewer's own row in the channel's timeline", () => {
     seedChatHintForTest("m1", hint);
     draw(message({ sender_id: VIEWER }), {}, { hints: true });
-    expect(screen.getByTestId("chat-hint")).toHaveTextContent(
+    expect(document.querySelector(".ui-message-line-row")).toHaveTextContent(
       "Cabinet Meeting is on the calendar",
     );
   });
@@ -215,10 +220,10 @@ describe("the hint under the viewer's own message (#7870)", () => {
   it("draws on no one else's row, and not where hints are off", () => {
     seedChatHintForTest("m1", hint);
     draw(message({ sender_id: "member-2" }), {}, { hints: true });
-    expect(screen.queryByTestId("chat-hint")).toBeNull();
+    expect(document.querySelector(".ui-message-line-row")).toBeNull();
     cleanup();
     draw(message({ sender_id: VIEWER }));
-    expect(screen.queryByTestId("chat-hint")).toBeNull();
+    expect(document.querySelector(".ui-message-line-row")).toBeNull();
   });
 });
 
@@ -460,22 +465,25 @@ describe("what every layout keeps", () => {
       payload: { body: "Chapter is moved to Monday." },
       ...overrides,
     } as Partial<ChatMessage>);
-  const slot = (name: string) =>
-    document.querySelector<HTMLElement>(`[data-slot="${name}"]`);
+  const byline = () => document.querySelector<HTMLElement>(".ui-byline-row");
   const reactions = () =>
     document.querySelector<HTMLElement>(".ui-reaction-chip-row");
   const ON_BUBBLE = "ui-reaction-chip-row--at-bubble";
 
   it.each(["cozy", "compact"] as const)(
-    "greys the words of a message still sending in %s, and not a sent one's",
+    "dims the words of a message still sending in %s, and not a sent one's",
     (density) => {
       const wordsOf = () =>
-        screen.getByText("practice moved to 7").closest(".fr\\:text-body");
+        screen
+          .getByText("practice moved to 7")
+          .closest(".ui-message-words-words");
       draw(message({ _status: "pending" }), { density });
-      expect(wordsOf()?.className).toContain("fr:text-text-faint");
+      expect(wordsOf()).toHaveClass("ui-message-words-words--state-sending");
       cleanup();
       draw(message({ _status: "confirmed" }), { density });
-      expect(wordsOf()?.className).not.toContain("fr:text-text-faint");
+      expect(wordsOf()).not.toHaveClass(
+        "ui-message-words-words--state-sending",
+      );
     },
   );
 
@@ -491,19 +499,19 @@ describe("what every layout keeps", () => {
     "draws the name line only where a run starts in %s",
     (density) => {
       draw(message(), { density }, { startsRun: true });
-      expect(slot("byline")).not.toBeNull();
+      expect(byline()).not.toBeNull();
       cleanup();
       draw(message(), { density }, { startsRun: false });
-      expect(slot("byline")).toBeNull();
+      expect(byline()).toBeNull();
     },
   );
 
   it("sides the time over the viewer's own bubble, and no one else's", () => {
     draw(message({ sender_id: VIEWER }), { density: "bubbles" });
-    expect(slot("byline")?.className).toContain("fr:self-end");
+    expect(byline()).toHaveClass("ui-byline-row--side-own");
     cleanup();
     draw(message(), { density: "bubbles" });
-    expect(slot("byline")?.className).not.toContain("fr:self-end");
+    expect(byline()).not.toHaveClass("ui-byline-row--side-own");
   });
 
   it("tells its files whether the server has the message", () => {
@@ -513,6 +521,31 @@ describe("what every layout keeps", () => {
     draw(message({ attachment_count: 1 }));
     expect(files.confirmed).toBe(true);
   });
+
+  it.each([VIEWER, "member-2"])(
+    "sits its lines on the speaker's side: %s",
+    (by) => {
+      const thread = {
+        reply_count: 2,
+        last_reply_at: null,
+        recent_sender_ids: [],
+      };
+      const openThread = vi.fn();
+      const own = by === VIEWER;
+      draw(message({ sender_id: by, thread, _status: "failed" }), {
+        density: "bubbles",
+        openThread,
+      });
+      const line = document.querySelector(".ui-message-line-row")!;
+      const summary = document.querySelector(".ui-thread-summary-frame")!;
+      expect(line.classList.contains("ui-message-line-row--side-own")).toBe(
+        own,
+      );
+      expect(
+        summary.classList.contains("ui-thread-summary-frame--side-own"),
+      ).toBe(own);
+    },
+  );
 
   it("draws whether a direct message was read", () => {
     draw(message({ sender_id: VIEWER }), {}, { receipt: "read" });
@@ -799,14 +832,14 @@ describe("what today's chat draws on a row (#7590)", () => {
         }),
       },
     );
-    const marks = document.querySelector('[data-slot="card-marks"]');
+    const marks = document.querySelector(".ui-message-words-marks");
     expect(marks).not.toBeNull();
     expect(
       within(marks as HTMLElement).getByText(MESSAGE_WORDS.pinned),
     ).toBeInTheDocument();
     expect(
       within(marks as HTMLElement).getByText("Important · flagged by Sam"),
-    ).toHaveClass("fr:text-bad");
+    ).toHaveClass("ui-message-words-mark--ink-important");
     // Drawn once, under the card, not twice.
     expect(screen.getAllByText(MESSAGE_WORDS.pinned)).toHaveLength(1);
   });
@@ -871,16 +904,16 @@ describe("what today's chat draws on a row (#7590)", () => {
       draw(message(), { density: "compact", authorOf: member });
       const time = document.querySelector('[data-slot="compact-time"]');
       expect(time).not.toBeNull();
-      const name = document.querySelector('[data-slot="author-line"]');
       // The name leads the words' own block, floated so they wrap under it.
-      expect(name?.className).toContain("fr:float-left");
+      const name = document.querySelector(".fr\\:float-left");
+      expect(name).toHaveTextContent("Jordan Hale");
       expect(name?.parentElement?.textContent).toContain("practice moved to 7");
       expect(document.querySelector('[data-slot="author-name"]')).toHaveStyle({
         color: "rgb(200, 30, 30)",
       });
       // The row leads with the time, where Cozy draws the face.
       const row = screen.getByRole("listitem");
-      expect(row.firstElementChild?.tagName).toBe("TIME");
+      expect(row.firstElementChild).toBe(time);
     });
 
     it("puts the name on a line of its own above a card", () => {
@@ -892,18 +925,17 @@ describe("what today's chat draws on a row (#7590)", () => {
         } as Partial<ChatMessage>),
         { density: "compact", authorOf: member },
       );
-      const name = document.querySelector('[data-slot="author-line"]');
-      expect(name).not.toBeNull();
-      expect(name?.className).not.toContain("fr:float-left");
+      expect(screen.getByText("Jordan Hale")).toBeInTheDocument();
+      expect(document.querySelector(".fr\\:float-left")).toBeNull();
     });
 
     it("draws Cozy's face and name line by default", () => {
       draw(message(), { authorOf: member });
       expect(document.querySelector('[data-slot="compact-time"]')).toBeNull();
-      expect(document.querySelector('[data-slot="author-line"]')).toBeNull();
-      expect(screen.getByRole("listitem").firstElementChild?.tagName).not.toBe(
-        "TIME",
+      expect(document.querySelector(".ui-byline-row")).toHaveTextContent(
+        "Jordan Hale",
       );
+      expect(document.querySelectorAll(".ui-face-frame")).toHaveLength(1);
     });
   });
 
@@ -916,14 +948,13 @@ describe("what today's chat draws on a row (#7590)", () => {
     });
     const bubble = (side: "own" | "theirs") =>
       document.querySelector<HTMLElement>(`[data-slot="bubble-${side}"]`);
-    const faces = () => document.querySelectorAll('[data-slot="row-face"]');
+    const faces = () => document.querySelectorAll(".ui-face-frame");
 
     it("draws another member's on the left, raised with its edge, the face beside the stack's last", () => {
       draw(message(), { density: "bubbles", authorOf: member });
       const theirs = bubble("theirs");
-      expect(theirs?.className).toContain("fr:bg-raised");
-      expect(theirs?.className).toContain("fr:border-line");
-      expect(theirs?.className).not.toContain("tucked");
+      expect(theirs).toHaveClass("ui-bubble-frame--side-theirs");
+      expect(theirs?.className).not.toMatch(/--(above|below)-/);
       expect(bubble("own")).toBeNull();
       expect(
         document.querySelector('[data-slot="bubble-stack"]')?.className,
@@ -953,9 +984,8 @@ describe("what today's chat draws on a row (#7590)", () => {
         document.querySelector('[data-slot="bubble-gutter"]'),
       ).not.toBeNull();
       expect(screen.getByText("Jordan Hale")).toBeInTheDocument();
-      const corners = bubble("theirs")!.className;
-      expect(corners).toContain("fr:rounded-bl-bubble-tucked");
-      expect(corners).not.toContain("fr:rounded-tl-bubble-tucked");
+      expect(bubble("theirs")).toHaveClass("ui-bubble-frame--below-theirs");
+      expect(bubble("theirs")).not.toHaveClass("ui-bubble-frame--above-theirs");
     });
 
     it("stacks a follow-on 2 under the one above, tucked on the speaker's side, with no name", () => {
@@ -965,9 +995,10 @@ describe("what today's chat draws on a row (#7590)", () => {
         { startsRun: false, endsRun: false },
       );
       expect(screen.queryByText("Jordan Hale")).toBeNull();
-      const corners = bubble("theirs")!.className;
-      expect(corners).toContain("fr:rounded-tl-bubble-tucked");
-      expect(corners).toContain("fr:rounded-bl-bubble-tucked");
+      expect(bubble("theirs")).toHaveClass(
+        "ui-bubble-frame--above-theirs",
+        "ui-bubble-frame--below-theirs",
+      );
       expect(screen.getByRole("listitem").className).toContain("fr:mt-0.5");
     });
 
@@ -977,10 +1008,10 @@ describe("what today's chat draws on a row (#7590)", () => {
         { density: "bubbles" },
         { startsRun: false, endsRun: false },
       );
-      const corners = bubble("own")!.className;
-      expect(corners).toContain("fr:rounded-tr-bubble-tucked");
-      expect(corners).toContain("fr:rounded-br-bubble-tucked");
-      expect(corners).not.toContain("fr:rounded-tl-bubble-tucked");
+      expect(bubble("own")).toHaveClass(
+        "ui-bubble-frame--above-own",
+        "ui-bubble-frame--below-own",
+      );
     });
 
     it("draws the viewer's own on the right in the chapter's colour, with the time alone above and no face", () => {
@@ -991,9 +1022,10 @@ describe("what today's chat draws on a row (#7590)", () => {
         }),
         { density: "bubbles", authorOf: member },
       );
-      const own = bubble("own");
-      expect(own?.className).toContain("fr:bg-accent-primary");
-      expect(own?.className).toContain("fr:text-accent-on-primary");
+      expect(bubble("own")).toHaveClass("ui-bubble-frame--side-own");
+      expect(
+        bubble("own")!.querySelector(".ui-message-words-words"),
+      ).toHaveClass("ui-message-words-words--on-own");
       expect(
         document.querySelector('[data-slot="bubble-stack"]')?.className,
       ).toContain("fr:items-end");
@@ -1004,12 +1036,11 @@ describe("what today's chat draws on a row (#7590)", () => {
       expect(document.querySelector('[data-slot="bubble-gutter"]')).toBeNull();
       // A link keeps the words' colour and its underline; code is opaque.
       const link = screen.getByRole("link", { name: "six" });
-      expect(link.className).toContain("fr:text-inherit");
-      expect(link.className).toContain("fr:underline");
-      expect(link.className).not.toContain("fr:text-accent-text");
-      const code = screen.getByText("sharp");
-      expect(code.className).toContain("fr:bg-raised");
-      expect(code.className).toContain("fr:text-text");
+      expect(link).toHaveClass("ui-message-words-link--on-own");
+      expect(screen.getByText("sharp")).toHaveClass(
+        "ui-message-words-code--on-own",
+        "ui-message-words-code--fill-solid",
+      );
     });
 
     it("paints a mention on the viewer's own bubble as an opaque pair", () => {
@@ -1021,9 +1052,9 @@ describe("what today's chat draws on a row (#7590)", () => {
         }),
         { density: "bubbles" },
       );
-      const chip = screen.getByText("@Sam");
-      expect(chip.className).toContain("fr:bg-raised");
-      expect(chip.className).not.toContain("fr:bg-transparent");
+      expect(screen.getByText("@Sam")).toHaveClass(
+        "ui-message-words-mention--on-own",
+      );
     });
 
     it("keeps a mention see-through on another member's bubble", () => {
@@ -1031,16 +1062,18 @@ describe("what today's chat draws on a row (#7590)", () => {
         message({ content: "@Sam can you drive?", mentions: ["member-3"] }),
         { density: "bubbles" },
       );
-      expect(screen.getByText("@Sam").className).toContain("fr:bg-transparent");
+      expect(screen.getByText("@Sam")).not.toHaveClass(
+        "ui-message-words-mention--on-own",
+      );
     });
 
     it("dims the viewer's bubble, not its words or row, while it is on its way", () => {
       draw(message({ sender_id: VIEWER, _status: "pending" }), {
         density: "bubbles",
       });
-      expect(bubble("own")?.className).toContain("fr:opacity-in-flight");
+      expect(bubble("own")).toHaveClass("ui-bubble-frame--state-sending");
       expect(screen.getByRole("listitem").className).not.toContain("opacity");
-      expect(bubble("own")?.innerHTML).not.toContain("fr:text-text-faint");
+      expect(bubble("own")?.innerHTML).not.toContain("--state-sending");
       expect(screen.getByText(MESSAGE_WORDS.sending)).toBeInTheDocument();
     });
 
@@ -1053,8 +1086,8 @@ describe("what today's chat draws on a row (#7590)", () => {
       expect(document.querySelector('[data-slot="author-name"]')).toHaveStyle({
         color: "rgb(200, 30, 30)",
       });
-      expect(screen.getByTestId("flair-holly")).toBeInTheDocument();
-      expect(screen.getByTestId("flair-hat")).toBeInTheDocument();
+      expect(document.querySelector(".ui-flair-mark")).not.toBeNull();
+      expect(document.querySelector(".ui-flair-hat")).not.toBeNull();
     });
 
     it("sits the reactions under the viewer's bubble on its side", () => {
@@ -1088,8 +1121,8 @@ describe("what today's chat draws on a row (#7590)", () => {
         ).toBe(own);
         // The bubble makes room under its words for the chips' 8, and each
         // chip sits on an opaque base so the bubble doesn't show through.
-        expect(bubble(own ? "own" : "theirs")!.className).toContain(
-          "fr:pb-3.5",
+        expect(bubble(own ? "own" : "theirs")).toHaveClass(
+          "ui-bubble-frame--under-chips",
         );
         expect(
           reactions.querySelectorAll(".ui-reaction-chip-base").length,
@@ -1102,7 +1135,7 @@ describe("what today's chat draws on a row (#7590)", () => {
       draw(message({ sender_id: VIEWER } as Partial<ChatMessage>), {
         density: "bubbles",
       });
-      expect(bubble("own")!.className).not.toContain("fr:pb-3.5");
+      expect(bubble("own")).not.toHaveClass("ui-bubble-frame--under-chips");
     });
 
     it("keeps the reactions under the words in Cozy", () => {
@@ -1142,10 +1175,9 @@ describe("what today's chat draws on a row (#7590)", () => {
       const pinned = within(own).getByText(MESSAGE_WORDS.pinned);
       const edited = within(own).getByText(MESSAGE_WORDS.edited);
       for (const mark of [pinned, edited]) {
-        expect(mark.className).toContain("fr:text-accent-on-primary");
-        expect(mark.className).not.toContain("fr:text-text-faint");
+        expect(mark).toHaveClass("ui-message-words-mark--on-own");
       }
-      expect(document.querySelector('[data-slot="card-marks"]')).toBeNull();
+      expect(document.querySelector(".ui-message-words-marks")).toBeNull();
     });
 
     it("puts Pinned on a line of its own under a card, which has no bubble", () => {
@@ -1159,7 +1191,7 @@ describe("what today's chat draws on a row (#7590)", () => {
         { density: "bubbles" },
       );
       expect(
-        document.querySelector('[data-slot="card-marks"]')?.textContent,
+        document.querySelector(".ui-message-words-marks")?.textContent,
       ).toBe(MESSAGE_WORDS.pinned);
     });
 
@@ -1174,7 +1206,7 @@ describe("what today's chat draws on a row (#7590)", () => {
         }),
       });
       const flag = screen.getByText("Important · flagged by Sam");
-      const byline = document.querySelector('[data-slot="byline"]')!;
+      const byline = document.querySelector(".ui-byline-row")!;
       expect(byline.contains(flag)).toBe(true);
       expect(byline.querySelector("time")?.compareDocumentPosition(flag)).toBe(
         Node.DOCUMENT_POSITION_FOLLOWING,
@@ -1187,7 +1219,9 @@ describe("what today's chat draws on a row (#7590)", () => {
         density: "bubbles",
       });
       const deleted = within(bubble("own")!).getByText(MESSAGE_WORDS.deleted);
-      expect(deleted.className).not.toContain("fr:text-text-faint");
+      expect(deleted.closest(".ui-message-words-words")).toHaveClass(
+        "ui-message-words-words--on-own",
+      );
     });
 
     it("names your own run to a screen reader, though it shows only the time", () => {
@@ -1285,16 +1319,17 @@ describe("what today's chat draws on a row (#7590)", () => {
       tint: null,
       flair: true,
     });
+    const hat = () => document.querySelector(".ui-flair-hat");
+    const mark = () => document.querySelector(".ui-flair-mark");
+    const boxOf = ({ viewBox }: FlairGlyph) =>
+      `0 0 ${viewBox.width} ${viewBox.height}`;
 
     it("puts a hat on the face and holly after the name while the season is on", () => {
       draw(message(), { authorOf: member, flair: { on: true, candles: null } });
-      expect(screen.getByTestId("flair-hat")).toBeInTheDocument();
-      expect(screen.getByTestId("flair-holly")).toBeInTheDocument();
+      expect(hat()).not.toBeNull();
+      expect(mark()).toHaveAttribute("viewBox", boxOf(HOLLY_SPRIG));
       // A screen reader skips it.
-      expect(screen.getByTestId("flair-holly")).toHaveAttribute(
-        "aria-hidden",
-        "true",
-      );
+      expect(mark()).toHaveAttribute("aria-hidden", "true");
     });
 
     it("draws nothing out of season", () => {
@@ -1302,15 +1337,14 @@ describe("what today's chat draws on a row (#7590)", () => {
         authorOf: member,
         flair: { on: false, candles: null },
       });
-      expect(screen.queryByTestId("flair-hat")).toBeNull();
-      expect(screen.queryByTestId("flair-holly")).toBeNull();
+      expect(hat()).toBeNull();
+      expect(mark()).toBeNull();
     });
 
     it("draws that night's menorah in the holly's place during Hanukkah", () => {
       draw(message(), { authorOf: member, flair: { on: true, candles: 3 } });
-      expect(screen.getByTestId("flair-menorah-3")).toBeInTheDocument();
-      expect(screen.queryByTestId("flair-holly")).toBeNull();
-      expect(screen.getByTestId("flair-hat")).toBeInTheDocument();
+      expect(mark()).toHaveAttribute("viewBox", boxOf(menorahGlyph(3)));
+      expect(hat()).not.toBeNull();
     });
 
     it("gives no flair to a post the system wrote", () => {
@@ -1318,8 +1352,8 @@ describe("what today's chat draws on a row (#7590)", () => {
         authorOf: () => ({ ...member(), name: "Frapp", flair: false }),
         flair: { on: true, candles: null },
       });
-      expect(screen.queryByTestId("flair-hat")).toBeNull();
-      expect(screen.queryByTestId("flair-holly")).toBeNull();
+      expect(hat()).toBeNull();
+      expect(mark()).toBeNull();
     });
   });
 
@@ -1383,7 +1417,7 @@ describe("what today's chat draws on a row (#7590)", () => {
       },
     );
     const card = document.querySelector(
-      '[data-slot="forwarded-card"]',
+      ".ui-forwarded-card-frame",
     ) as HTMLElement;
     expect(card).toHaveTextContent("Forwarded");
     expect(card).toHaveTextContent("Maya Kim");
@@ -1414,7 +1448,7 @@ describe("what today's chat draws on a row (#7590)", () => {
       },
     );
     const card = document.querySelector(
-      '[data-slot="forwarded-card"]',
+      ".ui-forwarded-card-frame",
     ) as HTMLElement;
     expect(card).toHaveTextContent("Original message was deleted");
     expect(card).not.toHaveTextContent("Maya Kim");
@@ -1454,7 +1488,7 @@ describe("what today's chat draws on a row (#7590)", () => {
       },
     );
     const card = document.querySelector(
-      '[data-slot="forwarded-card"]',
+      ".ui-forwarded-card-frame",
     ) as HTMLElement;
     expect(card).toHaveTextContent("Message from a blocked member");
     expect(card).not.toHaveTextContent("secret");
@@ -1684,7 +1718,7 @@ describe("a reply's quote, in every state both apps draw (#8205)", () => {
       quotes: quotesOf(REPLY_QUOTE_STATES[0]!.quote),
     });
     const quote = quoteOf()!;
-    const face = document.querySelector('[data-slot="row-face"]')!;
+    const face = document.querySelector(".ui-face-frame")!;
     // The quote comes first, then the row with the face under it.
     expect(
       quote.compareDocumentPosition(face) & Node.DOCUMENT_POSITION_FOLLOWING,

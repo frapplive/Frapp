@@ -1,11 +1,10 @@
-import type { ReactNode } from "react";
+import { Fragment, type ReactNode } from "react";
 import { StyleSheet, View } from "react-native";
 import type { ChatDensity } from "@repo/chat-core/density";
 import { replyAnatomy, size, space } from "@repo/theme/phone";
 import { ReplyLine } from "@repo/ui/phone/reply-quote";
-import { CompactLead, RowByline, RowFace } from "./row-author";
+import { RowByline, RowFace, RowLead } from "./row-author";
 import { RowCard } from "./row-card";
-import { cardHidesWords } from "./row-marks";
 import { rowStyles } from "./row-styles";
 import { RowWords } from "./row-words";
 import type { RowParts } from "./use-row-parts";
@@ -35,13 +34,13 @@ export function lineLayout({
   parts: RowParts;
   layout: Exclude<ChatDensity, "bubbles">;
   startsRun: boolean;
-  /** A card row's point for a screen reader (`CardSpoken`). */
+  /** The point a row read in turn starts at (`RowSpoken`). */
   spoken: ReactNode;
   under: ReactNode;
 }): ReactNode {
-  const { quote, openQuote, menu } = parts;
+  const { quote, openQuote, menu, sending, drawsWords } = parts;
   const compact = layout === "compact";
-  const leads = compact && startsRun;
+  const lead = compact && startsRun ? <RowLead parts={parts} /> : null;
   const line = (
     <>
       {compact ? null : (
@@ -52,12 +51,14 @@ export function lineLayout({
       <View style={styles.words}>
         {spoken}
         {startsRun && !compact ? <RowByline parts={parts} /> : null}
-        {/* Compact's lead rides the words' first line; a card has none,
-            unless a note was typed with it, whose first line it rides. */}
-        {leads && cardHidesWords(parts) ? <CompactLead parts={parts} /> : null}
-        <RowWords parts={parts} leads={leads} />
-        <RowCard parts={parts} />
-        {under}
+        {/* With no words for it to lead, it takes a line of its own. */}
+        {drawsWords ? (
+          <RowWords parts={parts} sending={sending} lead={lead} />
+        ) : (
+          lead
+        )}
+        <RowCard key="card" parts={parts} />
+        <Fragment key="under">{under}</Fragment>
       </View>
     </>
   );

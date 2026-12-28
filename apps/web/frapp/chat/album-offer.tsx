@@ -17,46 +17,37 @@ import { Button } from "@repo/ui/web/button";
 import { Dialog } from "@repo/ui/web/dialog";
 import { useFailureToast } from "@repo/ui/web/failure-toast";
 import { Field, TextField } from "@repo/ui/web/field";
-import { IconButton } from "@repo/ui/web/icon-button";
+import { MessageLine } from "@repo/ui/web/message-line";
 import { AudienceLine } from "../photos/audience-line";
-
-/**
- * The album offer under a burst of your own photos (#6462,
- * `spec/behavior/photos.md` § The offer after a burst). No board draws it:
- * it is one quiet line at the conversation's density, built like the line
- * under a message that didn't send (two small buttons), with a close. It is
- * never automatic and never comes back once dismissed. Google Photos offers
- * an album the same way after a share, and GroupMe keeps a chat's photos as
- * albums.
- */
 
 export type { AlbumOfferKit };
 
-export function AlbumOfferLine({ offer }: { offer: AlbumOfferKit }) {
+/**
+ * The album offer under a burst of your own photos (#6462,
+ * `spec/behavior/photos.md` § The offer after a burst). It is never automatic
+ * and never comes back once dismissed. Google Photos offers an album the same
+ * way after a share, and GroupMe keeps a chat's photos as albums.
+ */
+export function AlbumOfferLine({
+  offer,
+  own,
+}: {
+  offer: AlbumOfferKit;
+  /** Under the viewer's own bubble. */
+  own: boolean;
+}) {
+  const make = { label: ALBUM_OFFER_WORDS.make, onPress: offer.onMake };
+  const keep = offer.onKeep && {
+    label: ALBUM_OFFER_WORDS.keep,
+    pending: offer.keeping,
+    onPress: offer.onKeep,
+  };
   return (
-    <div className="fr:mt-1.5 fr:flex fr:flex-wrap fr:items-center fr:gap-2">
-      <Button
-        label={ALBUM_OFFER_WORDS.make}
-        size="small"
-        variant="quiet"
-        onClick={offer.onMake}
-      />
-      {offer.onKeep ? (
-        <Button
-          label={ALBUM_OFFER_WORDS.keep}
-          size="small"
-          variant="quiet"
-          pending={offer.keeping}
-          onClick={offer.onKeep}
-        />
-      ) : null}
-      <IconButton
-        symbol="close"
-        size="small"
-        label={ALBUM_OFFER_WORDS.dismiss}
-        onClick={offer.onDismiss}
-      />
-    </div>
+    <MessageLine
+      actions={keep ? [make, keep] : [make]}
+      dismiss={{ label: ALBUM_OFFER_WORDS.dismiss, onPress: offer.onDismiss }}
+      own={own}
+    />
   );
 }
 

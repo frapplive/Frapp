@@ -215,9 +215,8 @@ export const color = {
 
   /**
    * A lit window: the moved-in tile, and your face over your devices. Warm
-   * light: its core, the glass round it and its edge.
+   * light: the glass and its edge.
    */
-  houseLitCore: "#5a4a36",
   houseLit: "#2a241d",
   houseLitEdge: "rgba(255, 226, 180, 0.28)",
 

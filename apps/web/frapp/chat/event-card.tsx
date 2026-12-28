@@ -5,6 +5,7 @@ import { askDrawnDetails } from "@repo/hooks/ask-symbols";
 import { useChatEventCard } from "@repo/hooks/use-chat-event-card";
 import { Ticket } from "@repo/ui/web/ticket";
 import { eventWebHref } from "@repo/validation";
+import { CardStand } from "@repo/ui/web/chat-card";
 import { CardPress, CardRead } from "@repo/ui/web/card-press";
 import { Symbol } from "@repo/ui/web/symbol";
 /**
@@ -42,8 +43,8 @@ export function PostedEvent({ payload }: { payload: EventPayload }) {
 /** An event posted in a conversation, as a `ChatCard` stands under its sender. */
 export function EventCard(props: Parameters<typeof PostedEvent>[0]) {
   return (
-    <div className="fr:mt-1.5 fr:w-full fr:max-w-dialog">
+    <CardStand>
       <PostedEvent {...props} />
-    </div>
+    </CardStand>
   );
 }

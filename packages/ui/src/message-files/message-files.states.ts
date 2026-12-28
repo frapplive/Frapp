@@ -21,6 +21,13 @@ export const messageGifStates: Record<
   Omit<MessageGifProps, "children">
 > = {
   "a GIF": { edges: WIDE, title: "Cheering", still: false, playing: true },
+  "a GIF on its way": {
+    edges: WIDE,
+    title: "Cheering",
+    still: false,
+    playing: true,
+    sending: true,
+  },
   "a GIF held still": {
     edges: WIDE,
     title: "Cheering",

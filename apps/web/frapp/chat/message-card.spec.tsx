@@ -861,7 +861,7 @@ describe("a document sent with Send in chat (#8187)", () => {
     const row = screen.getByRole("listitem");
     expect(within(row).getByText("Private document")).toBeTruthy();
     expect(within(row).queryByRole("link")).toBeNull();
-    expect(row.querySelector("[data-document-card='hidden']")).not.toBeNull();
+    expect(row.querySelector('[data-symbol="lock"]')).not.toBeNull();
   });
 
   it("says Removed document once it is gone", () => {
@@ -970,7 +970,7 @@ describe("an event that leaves people out, sent here (#8279)", () => {
     expect(
       within(row).getByText("You aren't invited to this one"),
     ).toBeTruthy();
-    expect(row.querySelector("[data-shared-event='hidden']")).not.toBeNull();
+    expect(row.querySelector('[data-symbol="lock"]')).not.toBeNull();
     expect(within(row).queryByRole("link")).toBeNull();
     // The sender's note is theirs to share; the event's details aren't.
     expect(within(row).getByText("Anything is useful")).toBeTruthy();

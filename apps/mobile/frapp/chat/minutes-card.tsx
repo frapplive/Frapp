@@ -1,4 +1,3 @@
-import { StyleSheet, View } from "react-native";
 import { useEventTypeColorKey } from "@repo/hooks";
 import {
   MINUTES_CARD_WORDS,
@@ -7,20 +6,19 @@ import {
   type MinutesCardPayload,
 } from "@repo/validation";
 import {
-  CardLine,
+  CardFoot,
   CardTitle,
   CardType,
   ChatCard,
 } from "@repo/ui/phone/chat-card";
-import { space } from "@repo/theme/phone";
-import { Button } from "@repo/ui/phone/button";
+import { LinkButton } from "@repo/ui/phone/link-button";
 import { openBodyLink } from "./open-link";
 
 /**
  * Posted minutes sent to a conversation (#7285; board R15Meetings, "The card
  * a channel gets"; `spec/behavior/meetings.md` § Sending minutes to a
  * channel), web's minutes card on the phone: "Minutes", the meeting's name,
- * then its day and kind beside a small Open. A link, never the minutes'
+ * then its day and kind with Open at the end. A link, never the minutes'
  * words, because a conversation can hold people the meeting didn't invite.
  *
  * Its stripe is the event's type colour, read from the event as it is now,
@@ -37,30 +35,24 @@ import { openBodyLink } from "./open-link";
  */
 export function MinutesCard({ payload }: { payload: MinutesCardPayload }) {
   const eventId = payload.event_id;
+  const title = payload.title.trim();
   const stripe = useEventTypeColorKey(eventId) ?? "plain";
   return (
     <ChatCard stripe={stripe}>
       <CardType>{MINUTES_CARD_WORDS.type}</CardType>
-      <CardTitle text={payload.title} />
-      <View style={styles.foot}>
-        <CardLine place="fills">{minutesCardLine(payload)}</CardLine>
-        {eventId ? (
-          <Button
-            size="small"
-            label={MINUTES_CARD_WORDS.open}
-            onPress={() => openBodyLink(recordMentionToken("event", eventId))}
-          />
-        ) : null}
-      </View>
+      {title ? <CardTitle text={title} /> : null}
+      <CardFoot
+        end={
+          eventId ? (
+            <LinkButton
+              label={MINUTES_CARD_WORDS.open}
+              onPress={() => openBodyLink(recordMentionToken("event", eventId))}
+            />
+          ) : null
+        }
+      >
+        {minutesCardLine(payload)}
+      </CardFoot>
     </ChatCard>
   );
 }
-
-const styles = StyleSheet.create({
-  foot: {
-    marginTop: space[1],
-    flexDirection: "row",
-    alignItems: "center",
-    gap: space[3],
-  },
-});

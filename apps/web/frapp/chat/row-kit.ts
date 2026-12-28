@@ -2,11 +2,11 @@ import type { ViewerImage } from "@repo/chat-core/attachments";
 import type { ChatDensity } from "@repo/chat-core/density";
 import type { MessageFlagView } from "@repo/chat-core/flags";
 import type { FormPageView } from "@repo/chat-core/forms";
+import type { HolidayFlair } from "@repo/chat-core/holiday-flair";
 import type { ChatMessage, ReactionState } from "@repo/chat-core/types";
 import type { ChannelMeetingEvent } from "@repo/hooks/channel-meeting";
 import type { ReplyQuotes } from "@repo/hooks/reply-quotes";
 import type { MenuEntry } from "@repo/ui/web/menu";
-import type { Flair } from "./flair";
 import type { ForwardedFacts } from "./forwarded-card";
 
 /** What the channel's next meeting hands rows that may show an agenda line. */
@@ -45,7 +45,7 @@ export type RowKit = {
    * The Holiday season's flair, read once for the conversation (#6919).
    * Left out where no row draws it: the pinned and search lists.
    */
-  flair?: Flair;
+  flair?: HolidayFlair;
   /**
    * Opens a member's card beside what was pressed (#3726,
    * `chat/member-popout.tsx`): a name, a face or an `@` chip. `null` where

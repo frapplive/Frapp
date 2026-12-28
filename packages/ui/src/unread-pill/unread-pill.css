@@ -1,0 +1,42 @@
+/* GENERATED from unread-pill.look.ts. Don't edit: npm run looks:write -w packages/ui */
+@layer components {
+  .ui-unread-pill-pill {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-unread-pill-pill {
+    flex-direction: row;
+    align-items: center;
+    gap: var(--fr-spacing-1_5);
+    height: var(--fr-spacing-control-small);
+    padding-left: var(--fr-spacing-3);
+    padding-right: var(--fr-spacing-3);
+    border-radius: var(--fr-radius-button);
+    background-color: var(--fr-color-main-button);
+    color: var(--fr-color-on-main-button);
+    box-shadow: var(--fr-shadow-bar);
+  }
+  @media (hover: hover) {
+    .ui-unread-pill-pill:where(.ui-unread-pill-pill--hover-fill:hover:not(:disabled, [aria-disabled="true"])) {
+      background-color: var(--fr-color-main-button-hover);
+    }
+  }
+  .ui-unread-pill-pill:where(.ui-unread-pill-pill--press-fill:active:not(:disabled, [aria-disabled="true"])) {
+    background-color: var(--fr-color-main-button-pressed);
+  }
+  .ui-unread-pill-words {
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-unread-pill-words {
+    font-size: var(--fr-text-small);
+    line-height: var(--fr-text-small--line-height);
+    letter-spacing: var(--fr-text-small--letter-spacing);
+    font-weight: var(--fr-text-small--font-weight);
+    font-weight: var(--fr-font-weight-bold);
+    color: var(--fr-color-on-main-button);
+  }
+}

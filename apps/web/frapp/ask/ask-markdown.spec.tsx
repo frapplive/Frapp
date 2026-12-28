@@ -37,7 +37,7 @@ describe("AskMarkdown", () => {
         canOpenChannel={(id) => id === "c1"}
       />,
     );
-    expect(screen.getByText("@Tess").tagName).toBe("MARK");
+    expect(screen.getByText("@Tess")).toHaveClass("ui-message-words-mention");
     expect(screen.getByRole("link", { name: "#cabinet" })).toHaveAttribute(
       "href",
       "/chat?channel=c1",

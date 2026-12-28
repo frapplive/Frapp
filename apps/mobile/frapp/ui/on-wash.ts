@@ -8,9 +8,8 @@ import { color } from "@repo/theme/phone";
 
 /**
  * A conversation's quiet words (#6909): a message's time and "edited" or
- * "pinned" mark, a deleted message's words, the day line, the timeline's
- * "couldn't load older" and held-back count, a thread's reply count, a
- * photo offer's pending action and who is typing. They
+ * "pinned" mark, a deleted message's words, the timeline's "couldn't load
+ * older" and held-back count, and a thread's reply count. They
  * sit straight on the wash (the conversation and its threads draw `<Wash />`
  * under the timeline), so they are muted, not faint: `textFaint` measured
  * under 4.5:1 there.
@@ -22,23 +21,14 @@ export const CONVERSATION_QUIET_INK = color.textMuted;
 /**
  * The files whose words are drawn straight on a conversation's wash, from
  * `apps/mobile/frapp`. A file whose words all sit on a solid surface of their
- * own (a card, a sheet) isn't here.
+ * own (a card, a sheet) isn't here. A shared look drawn there
+ * (`byline`, `message-words`, `record-pill`, `audit-line`) says so in its own
+ * spec instead.
  */
 export const CONVERSATION_ON_WASH_FILES = [
   "chat/message-row.tsx",
-  "chat/row-author.tsx",
-  "chat/row-bubbles.tsx",
-  "chat/row-lines.tsx",
-  "chat/row-marks.tsx",
-  "chat/row-quiet.tsx",
-  "chat/row-styles.ts",
-  "chat/row-under.tsx",
-  "chat/row-words.tsx",
   "chat/timeline.tsx",
   "chat/thread-screen.tsx",
-  "chat/album-offer.tsx",
-  // Who is typing, under the last message, on no backing since 2026-12-18.
-  "chat/typing-row.tsx",
 ] as const;
 
 /**

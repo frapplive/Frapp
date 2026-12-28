@@ -158,7 +158,11 @@ export const CHANNEL_LATEST_MESSAGES_KEY = ["channels", "latest"] as const;
  * focus. A read stamp moves the badge without either (#7465): a read changes
  * no preview.
  */
-export function useChannelLatestMessages(options?: { enabled?: boolean }) {
+export function useChannelLatestMessages(options?: {
+  enabled?: boolean;
+  /** How often to read it again, by what was last read; never by default. */
+  againIn?: (latest: unknown) => number | false;
+}) {
   const client = useFrappClient();
   const enabled = options?.enabled ?? true;
   // No chapter-scoped read without a chapter to scope it to (#4094).
@@ -173,6 +177,7 @@ export function useChannelLatestMessages(options?: { enabled?: boolean }) {
       return data ?? [];
     },
     staleTime: 15_000,
+    refetchInterval: ({ state }) => options?.againIn?.(state.data) ?? false,
     enabled: enabled && scope === "chapter",
   });
 }

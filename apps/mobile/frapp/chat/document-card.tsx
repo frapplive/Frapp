@@ -1,15 +1,7 @@
-import { StyleSheet, Text, View } from "react-native";
 import { sharedRecordShown, useRecordMention } from "@repo/hooks";
 import type { SharedRecordPayload } from "@repo/chat-core/card-lines";
 import { COMPOSER_CARD_WORDS, recordMentionToken } from "@repo/validation";
-import {
-  CardLine,
-  CardTitle,
-  CardType,
-  ChatCard,
-} from "@repo/ui/phone/chat-card";
-import { color, space, text } from "@repo/theme/phone";
-import { Symbol } from "@repo/ui/phone/symbol";
+import { CardThing } from "@repo/ui/phone/chat-card";
 import { openBodyLink } from "./open-link";
 import { LinkButton } from "@repo/ui/phone/link-button";
 
@@ -29,46 +21,22 @@ export function DocumentCard({ payload }: { payload: SharedRecordPayload }) {
   const shown = sharedRecordShown("document", read.data);
   const ok = shown.state === "ok";
   return (
-    <ChatCard>
-      <View testID={`document-card-${shown.state}`} style={styles.face}>
-        {/* The mark the waiting card wore, a lock for a reader who can't
-            open it. */}
-        <Symbol
-          name={shown.state === "hidden" ? "lock" : "document"}
-          tint={color.textMuted}
-        />
-        <View style={styles.words}>
-          {ok ? <CardType>{COMPOSER_CARD_WORDS.document}</CardType> : null}
-          {ok ? (
-            <CardTitle text={shown.title} />
-          ) : (
-            <Text
-              style={[
-                styles.quiet,
-                shown.state === "loading" && styles.loading,
-              ]}
-            >
-              {shown.title}
-            </Text>
-          )}
-          {shown.line ? <CardLine>{shown.line}</CardLine> : null}
-        </View>
-        {ok ? (
+    <CardThing
+      symbol={shown.state === "hidden" ? "lock" : "document"}
+      read={shown.state}
+      type={ok ? COMPOSER_CARD_WORDS.document : undefined}
+      title={shown.title}
+      line={shown.line}
+      end={
+        ok ? (
           <LinkButton
             label={COMPOSER_CARD_WORDS.openDocument}
             onPress={() =>
               openBodyLink(recordMentionToken("document", payload.record_id))
             }
           />
-        ) : null}
-      </View>
-    </ChatCard>
+        ) : null
+      }
+    />
   );
 }
-
-const styles = StyleSheet.create({
-  face: { flexDirection: "row", alignItems: "flex-start", gap: space[2.5] },
-  words: { flex: 1, minWidth: 0 },
-  quiet: { ...text("body", "semibold"), color: color.textMuted },
-  loading: { color: color.textFaint },
-});

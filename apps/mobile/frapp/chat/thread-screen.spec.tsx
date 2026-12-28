@@ -377,7 +377,7 @@ import { recordRows } from "@repo/observability/testing/recorded-rows";
 import { startTapTiming } from "@/lib/notifications/tap-timing";
 import { ThreadScreen } from "@/frapp/chat/thread-screen";
 import { AskCardForms } from "@/frapp/ask/ask-card-forms";
-import { JumpLine } from "@/frapp/chat/timeline";
+import { JumpLine } from "@/frapp/chat/jump-line";
 import { channelPath } from "@/frapp/shell/places";
 import { TopPlace } from "@/frapp/ui/top-name";
 import { FrappUi } from "@/frapp/ui/provider";
@@ -699,7 +699,9 @@ describe("a thread on the phone", () => {
     expect(text).toContain("Count me in");
     // A reply holds no thread of its own: no summary under any row.
     expect(
-      tree!.root.findAll((node) => node.props.testID === "thread-summary"),
+      tree!.root.findAll(
+        (node) => node.props.testID === "thread-summary.frame",
+      ),
     ).toHaveLength(0);
   });
 

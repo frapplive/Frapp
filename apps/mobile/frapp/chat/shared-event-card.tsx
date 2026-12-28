@@ -1,9 +1,6 @@
-import { StyleSheet, Text, View } from "react-native";
 import type { SharedRecordPayload } from "@repo/chat-core/card-lines";
 import { useSharedEvent } from "@repo/hooks/shared-event";
-import { CardLine, ChatCard } from "@repo/ui/phone/chat-card";
-import { color, space, text } from "@repo/theme/phone";
-import { Symbol } from "@repo/ui/phone/symbol";
+import { CardThing } from "@repo/ui/phone/chat-card";
 import { EventCard } from "./event-card";
 
 /**
@@ -25,28 +22,11 @@ export function SharedEventCard({
   const shown = useSharedEvent(payload.record_id);
   if (shown.event) return <EventCard payload={shown.event} onHold={onHold} />;
   return (
-    <ChatCard>
-      <View testID={`shared-event-card-${shown.state}`} style={styles.face}>
-        <Symbol
-          name={shown.state === "hidden" ? "lock" : "event"}
-          tint={color.textMuted}
-        />
-        <View style={styles.words}>
-          <Text
-            style={[styles.quiet, shown.state === "loading" && styles.loading]}
-          >
-            {shown.title}
-          </Text>
-          {shown.line ? <CardLine>{shown.line}</CardLine> : null}
-        </View>
-      </View>
-    </ChatCard>
+    <CardThing
+      symbol={shown.state === "hidden" ? "lock" : "event"}
+      read={shown.state}
+      title={shown.title}
+      line={shown.line}
+    />
   );
 }
-
-const styles = StyleSheet.create({
-  face: { flexDirection: "row", alignItems: "flex-start", gap: space[2.5] },
-  words: { flex: 1, minWidth: 0 },
-  quiet: { ...text("body", "semibold"), color: color.textMuted },
-  loading: { color: color.textFaint },
-});

@@ -1,0 +1,68 @@
+/* GENERATED from new-pill.look.ts. Don't edit: npm run looks:write -w packages/ui */
+@layer components {
+  .ui-new-pill-frame {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-new-pill-frame {
+    flex-direction: row;
+    align-items: center;
+    border-radius: var(--fr-radius-button);
+    border-width: 1px;
+    border-color: var(--fr-color-line);
+    background-color: var(--fr-color-float);
+    box-shadow: var(--fr-shadow-bar);
+  }
+  .ui-new-pill-press {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-new-pill-press {
+    flex-direction: row;
+    align-items: center;
+    gap: var(--fr-spacing-1_5);
+    height: var(--fr-spacing-control-small);
+    padding-left: var(--fr-spacing-3);
+    padding-right: var(--fr-spacing-3);
+    border-radius: var(--fr-radius-button);
+  }
+  @media (hover: hover) {
+    .ui-new-pill-press:where(.ui-new-pill-press--hover-fill:hover:not(:disabled, [aria-disabled="true"])) {
+      background-color: var(--fr-color-fill-active);
+    }
+  }
+  .ui-new-pill-press:where(.ui-new-pill-press--press-fill:active:not(:disabled, [aria-disabled="true"])) {
+    background-color: var(--fr-color-fill-active);
+  }
+  .ui-new-pill-words {
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-new-pill-words {
+    font-size: var(--fr-text-small);
+    line-height: var(--fr-text-small--line-height);
+    letter-spacing: var(--fr-text-small--letter-spacing);
+    font-weight: var(--fr-text-small--font-weight);
+    font-weight: var(--fr-font-weight-semibold);
+    color: var(--fr-color-text);
+  }
+  .ui-new-pill-words:where(.ui-new-pill-words--is-quiet) {
+    color: var(--fr-color-text-muted);
+  }
+  .ui-new-pill-rule {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-new-pill-rule {
+    height: var(--fr-spacing-4);
+    border-left-width: 1px;
+    border-color: var(--fr-color-line);
+  }
+}

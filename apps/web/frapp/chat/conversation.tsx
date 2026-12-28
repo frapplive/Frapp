@@ -82,6 +82,7 @@ import {
 import { useChannelRowMenus } from "../shell/channel-menu";
 import { albumAddress } from "../shell/pages";
 import { EmptyPlace } from "@repo/ui/web/empty-place";
+import { OnBackground } from "@repo/ui/web/message-words";
 import { useFailureToast } from "@repo/ui/web/failure-toast";
 import type { MenuEntry } from "@repo/ui/web/menu";
 import { Pane } from "../ui/pane";
@@ -112,12 +113,12 @@ import * as Sentry from "@sentry/nextjs";
 import { BlockListLine } from "./block-list-line";
 import { ImportantLine } from "./important-line";
 import { SignedInCard } from "./signed-in-card";
-import { OverBackgroundContext } from "./over-background";
 import { JumpLine } from "./jump-line";
 import { useMessageJump } from "./message-jump";
 import { useMessageExtras } from "./message-extras";
 import type { RowKit } from "./message-row";
-import { useOpenMark, useReadCursor, useReceipt } from "./read-cursor";
+import { useOpenMark, useReadCursor } from "./read-cursor";
+import { useReceipt } from "@repo/hooks/conversation-receipt";
 import { MemberPopout, useMemberPopout } from "./member-popout";
 import { useRowPeople } from "./row-people";
 import type { ThreadTools } from "./thread-pane";
@@ -505,7 +506,7 @@ export function Conversation({
     removePreview: chat.removePreview,
     mention: canPost && target?.kind !== "edit" ? mentionSender : undefined,
   });
-  const { extrasFor, flagOf } = extras;
+  const { extrasFor } = extras;
 
   // Forward (#6524): the picker asks only where, and the message then waits
   // above that conversation's composer. Picked for another conversation, it
@@ -624,7 +625,7 @@ export function Conversation({
   const density = useChatDensity(channelId);
   // What sits behind the messages, already while they load (#8028). A
   // task's pill and code paint an opaque fill over it
-  // (`OverBackgroundContext` says why).
+  // (`OnBackground` says why).
   const background = useConversationBackground(channel);
   // Today's "1 important message" (#4186), over the top of the messages.
   const important = useImportantMessages(
@@ -676,13 +677,11 @@ export function Conversation({
               void answer(message.id, actionType, payload),
       readerIds,
       agenda,
-      flagOf,
       openForm,
       scheduleFindTime,
     }),
     [
       agenda,
-      flagOf,
       openForm,
       scheduleFindTime,
       viewerId,
@@ -726,6 +725,7 @@ export function Conversation({
       openProfile,
       mentionedIn: kit.mentionedIn,
       forwardOf: kit.forwardOf,
+      flagOf: kit.flagOf,
       flair: kit.flair,
       density: kit.density,
       isMember,
@@ -753,11 +753,9 @@ export function Conversation({
       forward: startForward,
       mentions,
       extrasFor,
-      flagOf,
     }),
     [
       extrasFor,
-      flagOf,
       startForward,
       viewerId,
       kit.authorOf,
@@ -765,6 +763,7 @@ export function Conversation({
       openProfile,
       kit.mentionedIn,
       kit.forwardOf,
+      kit.flagOf,
       kit.flair,
       kit.density,
       isMember,
@@ -875,7 +874,7 @@ export function Conversation({
             stage above it is positioned, so it paints over the background. */}
         <div className="fr:relative fr:flex fr:min-h-0 fr:flex-1 fr:flex-col">
           <ChatBackground background={background} />
-          <OverBackgroundContext.Provider value={background !== null}>
+          <OnBackground.Provider value={background !== null}>
             <div className="fr:relative fr:flex fr:min-h-0 fr:flex-1 fr:flex-col">
               {chat.loadError && chat.messages.length === 0 ? (
                 <div className="fr:flex fr:flex-1 fr:items-center fr:justify-center fr:px-pane-pad">
@@ -944,7 +943,7 @@ export function Conversation({
                 />
               )}
             </div>
-          </OverBackgroundContext.Provider>
+          </OnBackground.Provider>
         </div>
         {direct ? null : <SignedInCard />}
         {isAuditLog ? null : <ScheduledLine channelId={channelId} />}

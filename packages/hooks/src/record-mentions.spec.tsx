@@ -116,20 +116,25 @@ describe("recordMentionShown", () => {
       ),
     ).toEqual({
       title: "Formal",
-      fact: "Tuesday, December 1",
-      muted: false,
+      facts: [{ says: "Tuesday, December 1" }],
+      quiet: false,
       opens: true,
     });
     expect(
       recordMentionShown("document", answer("d", { title: "Bylaws" }), now),
-    ).toEqual({ title: "Bylaws", fact: "Document", muted: false, opens: true });
+    ).toEqual({
+      title: "Bylaws",
+      facts: [{ says: "Document" }],
+      quiet: false,
+      opens: true,
+    });
   });
 
   it("never opens or names a record that is hidden, removed or still being read", () => {
     const quiet = (title: string) => ({
       title,
-      fact: null,
-      muted: true,
+      facts: [],
+      quiet: true,
       opens: false,
     });
     expect(

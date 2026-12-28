@@ -7,11 +7,10 @@ import { foldOptionLabel } from "./card-closing";
 import { tokenizeQuotedArgs } from "./integrations/parsers";
 
 /**
- * The model behind the New poll form on both clients: mobile's New poll sheet
- * (`apps/mobile/components/chat/new-poll-sheet.tsx`, #3701) and web's + card
- * Poll form (`apps/web/components/chat/poll-form.tsx`, #3865, #3983): who may open
- * it, the draft it edits, and what makes a draft postable. The card it posts
- * is built by `buildPollMessage` in `./polls`, the same builder `/poll` uses,
+ * The model behind the New poll form on both clients: the phone's
+ * (`apps/mobile/frapp/chat/create-screen.tsx`, #3701) and web's
+ * (`apps/web/frapp/chat/create-pane.tsx`, #3865, #3983): who may open it, the
+ * draft it edits, and what makes a draft postable. The card it posts is built by `buildPollMessage` in `./polls`, the same builder `/poll` uses,
  * so a poll made in either form is the card every client already votes on.
  */
 

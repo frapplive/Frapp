@@ -7,11 +7,7 @@ import {
   canTimeOutSender,
   timeOutOfferedIn,
 } from "@repo/chat-core/chat-timeout";
-import {
-  canFlagMessage,
-  messageFlagView,
-  type MessageFlagView,
-} from "@repo/chat-core/flags";
+import { canFlagMessage } from "@repo/chat-core/flags";
 import type { MessageActions } from "@repo/chat-core/message-actions";
 import {
   canMentionSender,
@@ -93,7 +89,6 @@ export function useMessageExtras(input: {
   mention?: (message: ChatMessage, name: string) => void;
 }): {
   extrasFor: (message: ChatMessage, actions: MessageActions) => MessageExtras;
-  flagOf: (message: ChatMessage) => MessageFlagView | null;
   node: ReactNode;
 } {
   const {
@@ -131,12 +126,6 @@ export function useMessageExtras(input: {
   const [timingOut, setTimingOut] = useState<ModerationTarget | null>(null);
   const [muting, setMuting] = useState<MuteTarget | null>(null);
   const [blocking, setBlocking] = useState<ModerationTarget | null>(null);
-
-  const flagOf = useCallback(
-    (message: ChatMessage) =>
-      messageFlagView(message, viewerId, blockState, nameFor),
-    [viewerId, blockState, nameFor],
-  );
 
   const extrasFor = useCallback(
     (message: ChatMessage, actions: MessageActions): MessageExtras => {
@@ -215,5 +204,5 @@ export function useMessageExtras(input: {
     [timingOut, muting, blocking, onNotAMember],
   );
 
-  return { extrasFor, flagOf, node };
+  return { extrasFor, node };
 }

@@ -61,7 +61,7 @@ export function MessageAttachments({
   const close = useCallback(() => setOpenId(null), []);
   if (!confirmed || query.isPending) {
     return (
-      <MessageFiles>
+      <MessageFiles sending={message._status === "pending"}>
         <MessagePhotos own={own}>
           {Array.from(
             { length: Math.min(message.attachment_count, 3) },

@@ -7,6 +7,7 @@ import {
 } from "@repo/hooks/category-access";
 import type { ChannelAccessQuestion } from "@repo/hooks/channel-access";
 import { space } from "@repo/theme/phone";
+import { ChannelFact } from "@repo/ui/phone/channel-fact";
 import { Group } from "@repo/ui/phone/group";
 import { Sheet } from "@repo/ui/phone/sheet";
 import { ErrorCard } from "@repo/ui/phone/error-card";
@@ -17,7 +18,6 @@ import {
 } from "@repo/ui/phone/skeleton";
 import { tellNoticeAs } from "@repo/ui/phone/toast";
 import { RolePills } from "./role-pills";
-import { Fact } from "./fact";
 
 const TELL_SAVED = tellNoticeAs("category-access-sheet: list");
 
@@ -62,9 +62,9 @@ function CategoryAccess({ category }: { category: ChapterCategoryRow }) {
       <Skeleton label={WORDS.title}>
         <Group>
           {[WORDS.whoCanSee, WORDS.whoCanPost, WORDS.following].map((label) => (
-            <Fact key={label} label={label}>
+            <ChannelFact key={label} label={label}>
               <SkeletonControl size="chip" width="pill" />
-            </Fact>
+            </ChannelFact>
           ))}
         </Group>
       </Skeleton>
@@ -86,16 +86,16 @@ function CategoryAccess({ category }: { category: ChapterCategoryRow }) {
     };
     body = (
       <Group>
-        <Fact label={WORDS.whoCanSee}>{pills("see")}</Fact>
-        <Fact label={WORDS.whoCanPost}>{pills("post")}</Fact>
+        <ChannelFact label={WORDS.whoCanSee}>{pills("see")}</ChannelFact>
+        <ChannelFact label={WORDS.whoCanPost}>{pills("post")}</ChannelFact>
         {edit.followingFailed ? null : edit.following === null ? (
-          <Fact label={WORDS.following}>
+          <ChannelFact label={WORDS.following}>
             <Skeleton label={WORDS.following}>
               <SkeletonLine width="medium" />
             </Skeleton>
-          </Fact>
+          </ChannelFact>
         ) : (
-          <Fact label={WORDS.following} value={edit.following} />
+          <ChannelFact label={WORDS.following} value={edit.following} />
         )}
       </Group>
     );

@@ -1,0 +1,90 @@
+/* GENERATED from message-line.look.ts. Don't edit: npm run looks:write -w packages/ui */
+@layer components {
+  .ui-message-line-row {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-message-line-row {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    column-gap: var(--fr-spacing-3);
+    margin-top: var(--fr-spacing-1);
+  }
+  .ui-message-line-row:where(.ui-message-line-row--side-own) {
+    justify-content: flex-end;
+  }
+  .ui-message-line-said {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-message-line-said {
+    flex-direction: row;
+    align-items: center;
+    gap: var(--fr-spacing-1_5);
+    flex-shrink: 1;
+    color: var(--fr-color-text-muted);
+  }
+  .ui-message-line-said:where(.ui-message-line-said--symbol-good) {
+    color: var(--fr-color-ok);
+  }
+  .ui-message-line-words {
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-message-line-words {
+    font-size: var(--fr-text-meta);
+    line-height: var(--fr-text-meta--line-height);
+    letter-spacing: var(--fr-text-meta--letter-spacing);
+    font-weight: var(--fr-text-meta--font-weight);
+    flex-shrink: 1;
+    color: var(--fr-color-text-muted);
+  }
+  .ui-message-line-words:where(.ui-message-line-words--ink-bad) {
+    font-weight: var(--fr-font-weight-semibold);
+    color: var(--fr-color-bad);
+  }
+  .ui-message-line-action {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-message-line-action {
+    flex-shrink: 1;
+    border-radius: var(--fr-radius-chip);
+    color: var(--fr-color-text);
+  }
+  .ui-message-line-action:where(.ui-message-line-action--tone-danger) {
+    color: var(--fr-color-bad);
+  }
+  .ui-message-line-action:where(.ui-message-line-action--off-yes) {
+    color: var(--fr-color-text-muted);
+  }
+  @media (hover: hover) {
+    .ui-message-line-action:where(.ui-message-line-action--hover-line:hover:not(:disabled, [aria-disabled="true"])) {
+      text-decoration-line: underline;
+    }
+  }
+  .ui-message-line-action:where(.ui-message-line-action--press-down:active:not(:disabled, [aria-disabled="true"])) {
+    opacity: var(--fr-opacity-pressed);
+  }
+  .ui-message-line-label {
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-message-line-label {
+    font-size: var(--fr-text-meta);
+    line-height: var(--fr-text-meta--line-height);
+    letter-spacing: var(--fr-text-meta--letter-spacing);
+    font-weight: var(--fr-text-meta--font-weight);
+    flex-shrink: 1;
+    font-weight: var(--fr-font-weight-semibold);
+  }
+}

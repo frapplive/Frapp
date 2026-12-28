@@ -519,11 +519,46 @@ A number of your own, on its kind's color: `Tally` and `TallyTile` in [`packages
 A card posted in a conversation (a poll, posted minutes, and since #7590 a sign-up, Find a time, a form, points, hours, a role picker, a rush candidate and an announcement, and since #5985 the day's sign-ups; a posted Ask answer is drawn without the frame, as text to read, an event is its own [`Ticket`](#ticket) and a task its own [`TaskCard`](#taskcard)), drawn inside its message under the sender's line (R6Cards, #6450; minutes R15Meetings, #7285).
 `ChatCard` (`packages/ui/src/chat-card/`) is the frame: the raised surface with a hairline edge and group corners, no wider than a dialog (`max-w-dialog`, 420), with an event type's colour as a stripe down the left (`plain` for a type with none).
 `flush` takes its padding away for a card that is a list (the day's sign-ups): the rows are `Row`s running edge to edge, under a title that keeps the card's own inset.
-Inside it, in order: `CardType` (the type line, "Poll · Pick any"), `CardTitle` (the member's own words), `CardLine` (facts or a state, quiet), and a quiet link (where the card goes for what it doesn't do itself: Open on minutes).
+Every card is made of the same parts, each one look on both, from `@repo/ui`:
+
+- `CardType` is the type line ("Poll · Pick any"), with how it stands after it in its own color ("Service hours · Approved"). `CardTitle` is the member's own words; `CardSentence` is one line that names people, for points and hours; `CardLine` is facts or a state, quiet; `CardQuote` is what someone wrote, behind a rule.
+- `CardFoot` is the last line: words, and at its end what it opens (Open on minutes, Export on a sign-up). `CardButtons` is a line of buttons, for what the card does itself, and `CardDone` is what the reader has already done ("You answered").
+- `CardThing` is something kept elsewhere: its symbol, its name and one line about it, and says so while it loads, where the reader can't open it, and once it is gone.
+- `CardHead` and `CardPart` are a card that is a list: its head with a count, and each part under a hairline. `CardStand` is where a posted event's ticket or a task stands.
+- [`ChatChoice`](../../../packages/ui/src/chat-choice) is a row someone picks: a poll's option, or a sign-up's place, over a bar for how full it is. [`ChatOffers`](../../../packages/ui/src/chat-offer) is a list of things to join, a button at each one's end. [`TimeAnswers`](../../../packages/ui/src/time-answers) is a Find a time's times.
+- [`ForwardedCard`](../../../packages/ui/src/forwarded-card) is a message sent on: who wrote it, when and where, over what it said.
 It is the one place a box goes around content in a list: a card is a thing someone posted, not a row, so "A row is never wrapped in a card" (§ Row) doesn't reach it.
 A poll's options each lead with a `ChoiceMark` (#8070): round on a poll that takes one pick, square on one that takes any (`choice_mode: "multi"`), empty as a ring and ticked as the main button's white with a dark tick once the viewer picked it, as a `Checkbox`'s box is drawn; a closed, sending or Polls-off card keeps the marks, dimmed. The card's words, the type line's "Poll · Pick any" among them, are in [`spec/behavior/chat/README.md`](../../behavior/chat/README.md). To a screen reader the options are a radio group or a group of checkboxes named by the question, each its own Tab stop with no arrow keys between them, because a press is a vote.
 A Find a time's times (#9181) each have three `AnswerMark`s ([`packages/ui/src/answer-mark`](../../../packages/ui/src/answer-mark)), Yes, If needed and No, under one set of headings: a small round button that fills in its answer's colour when it holds the viewer's. Its touch target is 44 though it is drawn at 32. The time beside them opens who gave which answer, so names never crowd the card.
 Web and the phone draw the frame and the lines inside it from that one look, worded from `@repo/chat-core/card-lines` and `CHAT_CARD_WORDS`. Where each card goes is in [`spec/behavior/chat/README.md`](../../behavior/chat/README.md).
+
+### A message
+
+Who sent a message, its words and what can stand in them, each one look on web and the phone ([#9145](https://github.com/frapplive/Frapp/issues/9145)). Cozy leads a run with the face and the byline, Compact puts the name on the words' first line with no face, and Bubbles holds the words in a bubble.
+
+- [`SenderFace`](../../../packages/ui/src/sender-face) is the face beside it, in the season's hat or not. [`Byline`](../../../packages/ui/src/byline) is the name, in the color of the role that marks it, and when; over your own bubble it is the time alone. `LeadName` is the name where it leads the words themselves, one step above them.
+- [`MessageWords`](../../../packages/ui/src/message-words) is what it says, at the size of a page or (`size="row"`) of a list. In it stand `MessageTitle`, `MessageCode`, `MessageLink` and `MessageMention`, in the chapter's color or a role's. Over a picture, or on your own bubble, a fill in the words is solid, so it can be read.
+- `MessageMarks` is what marks it: Edited, Pinned, then its flag, red where it is important. They follow the last word, or stand under a message with no words. In a bubble the flag is on the byline instead, since red can't be read on the chapter's color.
+- [`Bubble`](../../../packages/ui/src/bubble) holds the words in the Bubbles layout. Its corners are round, except on the speaker's side toward another of the same stack.
+- [`RecordPill`](../../../packages/ui/src/record-pill) is an event, a task or a document linked in the words: its name, then a fact or two. Someone who can't open it reads "an event".
+- [`AuditLine`](../../../packages/ui/src/audit-line) is one quiet line for a change to the chapter, in its log.
+
+### ChannelFact and RoleDot
+
+[`ChannelFact`](../../../packages/ui/src/channel-fact) is a label and its answer, a third and two thirds of the row: a channel's details, and who can see and post in a category. The answer is words, a control centered on the row, or pills under the label. [`RoleDot`](../../../packages/ui/src/role-dot) is a role's color before its name, and an empty ring for one with none.
+
+### Round a message
+
+The lines between messages and under them, and what floats over them, each one look on web and the phone ([#9145](https://github.com/frapplive/Frapp/issues/9145)):
+
+- [`MessageLine`](../../../packages/ui/src/message-line) is one quiet line under a message: what it says, the few words that do something about it, bold (red where one throws something away), and an X where it can be put away. A message that wasn't sent, a photo album offer, the agenda's offer and a hint are all this line. Under your own bubble it stands at that side.
+- [`ThreadSummary`](../../../packages/ui/src/thread-summary) is the replies a message started: up to three faces, how many, and when the last came.
+- [`TypingRow`](../../../packages/ui/src/typing-row) is who is typing, as a message on its way. It takes room only while someone is. Its dots hold still under reduced motion.
+- [`DayLine`](../../../packages/ui/src/day-line) is the day the messages under it were sent, `NewLine` where what the reader hasn't read starts, and `DayFloat` the day going by while the messages move.
+- [`NewPill`](../../../packages/ui/src/new-pill) points to that line while it is out of view, with Mark as read. [`UnreadPill`](../../../packages/ui/src/unread-pill) does the same for an unread channel in the list.
+- [`MessageNotice`](../../../packages/ui/src/message-notice) is one line about the whole conversation at the top of its messages: an important message still unseen, a jump that is looking, messages held back.
+- [`ReadMark`](../../../packages/ui/src/read-mark) is whether your last direct message was read: one check for sent, two in the chapter's color for read. `ReadLine` has its word too, under the message, and turns to Read while the conversation is open.
+- [`MovedInTile`](../../../packages/ui/src/moved-in) is someone who just joined, their face in a lit room.
 
 ### Frapp Intelligence
 

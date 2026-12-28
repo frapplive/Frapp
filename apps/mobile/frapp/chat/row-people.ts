@@ -25,7 +25,13 @@ export function useRowPeople(input: {
   viewerId: string | null;
 }): Pick<
   RowKit,
-  "authorOf" | "nameOf" | "flair" | "openProfile" | "mentionedIn" | "forwardOf"
+  | "authorOf"
+  | "nameOf"
+  | "flair"
+  | "openProfile"
+  | "mentionedIn"
+  | "forwardOf"
+  | "flagOf"
 > & {
   faceOf: (userId: string) => PersonFace;
 } {

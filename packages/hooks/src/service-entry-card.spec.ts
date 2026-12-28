@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   canReadCardServiceEntry,
   readLiveServiceEntry,
-  SERVICE_ENTRY_CARD_LABELS,
+  serviceEntryState,
 } from "./service-entry-card";
 
 describe("readLiveServiceEntry", () => {
@@ -82,12 +82,19 @@ describe("canReadCardServiceEntry", () => {
   });
 });
 
-describe("SERVICE_ENTRY_CARD_LABELS", () => {
-  it("says who a pending entry waits on", () => {
-    expect(SERVICE_ENTRY_CARD_LABELS).toEqual({
-      PENDING: "Pending review",
-      APPROVED: "Approved",
-      REJECTED: "Rejected",
+describe("serviceEntryState", () => {
+  it("says how the entry stands, in that state's color", () => {
+    expect(serviceEntryState("PENDING")).toEqual({
+      words: "Pending review",
+      ink: "warn",
+    });
+    expect(serviceEntryState("APPROVED")).toEqual({
+      words: "Approved",
+      ink: "good",
+    });
+    expect(serviceEntryState("REJECTED")).toEqual({
+      words: "Rejected",
+      ink: "bad",
     });
   });
 });

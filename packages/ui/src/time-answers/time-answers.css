@@ -1,0 +1,246 @@
+/* GENERATED from time-answers.look.ts. Don't edit: npm run looks:write -w packages/ui */
+@layer components {
+  .ui-time-answers-head {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-time-answers-head {
+    flex-direction: row;
+    align-items: flex-end;
+    gap: var(--fr-spacing-2_5);
+  }
+  .ui-time-answers-facts {
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-time-answers-facts {
+    font-size: var(--fr-text-meta);
+    line-height: var(--fr-text-meta--line-height);
+    letter-spacing: var(--fr-text-meta--letter-spacing);
+    font-weight: var(--fr-text-meta--font-weight);
+    flex: 1 1 0%;
+    color: var(--fr-color-text-muted);
+  }
+  .ui-time-answers-answers {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-time-answers-answers {
+    flex-direction: row;
+    gap: var(--fr-spacing-2);
+  }
+  .ui-time-answers-heading {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-time-answers-heading {
+    width: var(--fr-spacing-control-small);
+    align-items: center;
+  }
+  .ui-time-answers-heading-words {
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-time-answers-heading-words {
+    font-size: var(--fr-text-caption);
+    line-height: var(--fr-text-caption--line-height);
+    letter-spacing: var(--fr-text-caption--letter-spacing);
+    font-weight: var(--fr-text-caption--font-weight);
+    font-weight: var(--fr-font-weight-regular);
+    color: var(--fr-color-text-muted);
+  }
+  .ui-time-answers-all {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-time-answers-all {
+    margin-top: var(--fr-spacing-1_5);
+  }
+  .ui-time-answers-row {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-time-answers-row {
+    padding-block: var(--fr-spacing-1);
+  }
+  .ui-time-answers-row:where(.ui-time-answers-row--after-another) {
+    border-top-width: 1px;
+    border-color: var(--fr-color-line);
+  }
+  .ui-time-answers-line {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-time-answers-line {
+    flex-direction: row;
+    align-items: center;
+    gap: var(--fr-spacing-1);
+  }
+  .ui-time-answers-time {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-time-answers-time {
+    flex: 1 1 0%;
+    padding-block: var(--fr-spacing-1);
+    padding-left: var(--fr-spacing-2);
+    padding-right: var(--fr-spacing-1);
+    border-radius: var(--fr-radius-chip);
+  }
+  @media (hover: hover) {
+    .ui-time-answers-time:where(.ui-time-answers-time--hover-fill:hover:not(:disabled, [aria-disabled="true"])) {
+      background-color: var(--fr-color-fill-hover);
+    }
+  }
+  .ui-time-answers-time:where(.ui-time-answers-time--press-fill:active:not(:disabled, [aria-disabled="true"])) {
+    background-color: var(--fr-color-fill-active);
+  }
+  .ui-time-answers-day {
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-time-answers-day {
+    font-size: var(--fr-text-label);
+    line-height: var(--fr-text-label--line-height);
+    letter-spacing: var(--fr-text-label--letter-spacing);
+    font-weight: var(--fr-text-label--font-weight);
+    font-weight: var(--fr-font-weight-semibold);
+    color: var(--fr-color-text);
+  }
+  .ui-time-answers-counts {
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-time-answers-counts {
+    font-size: var(--fr-text-meta);
+    line-height: var(--fr-text-meta--line-height);
+    letter-spacing: var(--fr-text-meta--letter-spacing);
+    font-weight: var(--fr-text-meta--font-weight);
+    color: var(--fr-color-text-muted);
+  }
+  .ui-time-answers-clock {
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-time-answers-clock {
+    font-size: var(--fr-text-meta);
+    line-height: var(--fr-text-meta--line-height);
+    letter-spacing: var(--fr-text-meta--letter-spacing);
+    font-weight: var(--fr-text-meta--font-weight);
+    color: var(--fr-color-text);
+  }
+  .ui-time-answers-bar {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-time-answers-bar {
+    margin-top: var(--fr-spacing-1);
+  }
+  .ui-time-answers-answer {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-time-answers-answer {
+    border-radius: var(--fr-radius-full);
+  }
+  @media (hover: hover) {
+    .ui-time-answers-answer:where(.ui-time-answers-answer--hover-fill:hover:not(:disabled, [aria-disabled="true"])) {
+      background-color: var(--fr-color-fill-hover);
+    }
+  }
+  .ui-time-answers-answer:where(.ui-time-answers-answer--press-fill:active:not(:disabled, [aria-disabled="true"])) {
+    background-color: var(--fr-color-fill-active);
+  }
+  .ui-time-answers-said {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-time-answers-said {
+    gap: var(--fr-spacing-1);
+    padding-top: var(--fr-spacing-1);
+    padding-bottom: var(--fr-spacing-1_5);
+  }
+  .ui-time-answers-names {
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-time-answers-names {
+    font-size: var(--fr-text-meta);
+    line-height: var(--fr-text-meta--line-height);
+    letter-spacing: var(--fr-text-meta--letter-spacing);
+    font-weight: var(--fr-text-meta--font-weight);
+    color: var(--fr-color-text-muted);
+  }
+  .ui-time-answers-lead {
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-time-answers-lead {
+    font-size: var(--fr-text-meta);
+    line-height: var(--fr-text-meta--line-height);
+    letter-spacing: var(--fr-text-meta--letter-spacing);
+    font-weight: var(--fr-text-meta--font-weight);
+    font-weight: var(--fr-font-weight-semibold);
+    color: var(--fr-color-text-muted);
+  }
+  .ui-time-answers-make {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-time-answers-make {
+    align-self: flex-start;
+    margin-top: var(--fr-spacing-1);
+  }
+  .ui-time-answers-foot {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-time-answers-foot {
+    padding-top: var(--fr-spacing-2);
+    border-top-width: 1px;
+    border-color: var(--fr-color-line);
+  }
+  .ui-time-answers-foot-words {
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-time-answers-foot-words {
+    font-size: var(--fr-text-meta);
+    line-height: var(--fr-text-meta--line-height);
+    letter-spacing: var(--fr-text-meta--letter-spacing);
+    font-weight: var(--fr-text-meta--font-weight);
+    color: var(--fr-color-text-muted);
+  }
+}

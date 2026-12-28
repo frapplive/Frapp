@@ -2,11 +2,15 @@ import { memo } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import { readSystemAuditPayload } from "@repo/chat-core/cards";
 import type { ChatDensity } from "@repo/chat-core/density";
+import { isOwnMessage } from "@repo/chat-core/message-actions";
 import { mentionsViewer } from "@repo/chat-core/mentions-viewer";
 import type { ChatMessage } from "@repo/chat-core/types";
-import { opacity, space } from "@repo/theme/phone";
+import type { ConversationReadStatus } from "@repo/chat-core/channel-preview";
+import { useChatHint } from "@repo/hooks/chat-hints";
+import { threadReplies } from "@repo/hooks/thread-replies";
+import { space } from "@repo/theme/phone";
 import { useAccent } from "@repo/ui/phone/around";
-import { albumOfferActions, type AlbumOfferKit } from "./album-offer";
+import type { AlbumOfferKit } from "./album-offer";
 import { linkActions } from "./message-body";
 import {
   accessibilityActionProps,
@@ -20,7 +24,7 @@ import {
   type RowAction,
 } from "./row-actions";
 import { bubbleLayout, chipsRideBubble } from "./row-bubbles";
-import { CardSpoken } from "./row-card";
+import { RowSpoken } from "./row-card";
 import { RowPhotoViewer, useRowFiles } from "./row-files";
 import type { RowKit } from "./row-kit";
 import { lineLayout } from "./row-lines";
@@ -29,7 +33,7 @@ import { AuditRow } from "./row-quiet";
 import { hasReactions, useRowReactions } from "./row-reactions";
 import { spokenRow } from "./row-spoken";
 import { rowStyles } from "./row-styles";
-import { threadReplies, UnderWords } from "./row-under";
+import { UnderWords } from "./row-under";
 import { useRowParts } from "./use-row-parts";
 
 export type { RowKit } from "./row-kit";
@@ -52,7 +56,7 @@ export type { RowKit } from "./row-kit";
  *
  * The role mark is today's: the name takes the colour of the sender's
  * highest-ranked coloured role. During the Holiday season a hat sits on the
- * face and a mark follows the name (`./flair`). A message the outbox
+ * face and a mark follows the name. A message the outbox
  * couldn't send stays, with Retry and Delete (realtime-resilience rule 6);
  * one still on its way is dimmed until the server has it. The words are
  * drawn by `MessageBody`, and each link in them is also an action on the
@@ -77,11 +81,11 @@ export type { RowKit } from "./row-kit";
  * (an event, a poll, a task, posted minutes, and today's other cards,
  * #7590), minutes under the note their sender typed (`drawnCardNote`), as
  * on web (`MessageCard`, R6Cards; in Bubbles on the speaker's side, not in
- * a bubble). A card's options and buttons are each their own control, so a
- * row with a card isn't one element to a screen reader: one point before
- * the card says what the row would (who sent it and when, Edited, Pinned,
- * that it mentions you, its replies) and carries the row's actions, its
- * menu among them (#7036), then the card and reactions are read in turn.
+ * a bubble). A card's options are each their own control, as are Retry and
+ * an offer's answers, so a row with one isn't one element to a screen
+ * reader: one point before it says what the row would (who sent it and when,
+ * Edited, Pinned, that it mentions you, its replies) and carries the row's
+ * actions, its menu among them (#7036), then the rest is read in turn.
  * Edited and Pinned are drawn on their own line under the card. An
  * announcement's `@` chips open the profile as the words' chips do.
  *
@@ -133,6 +137,8 @@ type MessageRowProps = {
    * the burst's last row with photos gets it, from the channel's timeline.
    */
   albumOffer?: AlbumOfferKit | null;
+  /** The viewer's last message in a one-to-one: sent, or read. */
+  receipt?: ConversationReadStatus | null;
 };
 
 const SentRow = memo(function SentRow({
@@ -144,12 +150,26 @@ const SentRow = memo(function SentRow({
   lit = false,
   hints = false,
   albumOffer = null,
+  receipt = null,
 }: MessageRowProps) {
   const accent = useAccent();
-  const parts = useRowParts(message, kit, tombstone);
+  // Gone once the message is deleted or edited: what it read is no longer there.
+  const found = useChatHint(message.id);
+  const hint =
+    hints &&
+    !tombstone &&
+    !message.is_deleted &&
+    !message.edited_at &&
+    isOwnMessage(message, kit.viewerId)
+      ? found
+      : null;
+  const parts = useRowParts(message, kit, {
+    tombstone,
+    asks: message._status === "failed" || !!albumOffer || !!hint,
+  });
   const files = useRowFiles(parts);
   const reactions = useRowReactions(message, kit, parts.quiet);
-  const { card, menu, openQuote, openAuthor, sending } = parts;
+  const { inTurn, menu, openQuote, openAuthor } = parts;
   const { entries, see, pick } = reactions;
   const { density } = kit;
   const bubbles = density === "bubbles";
@@ -158,7 +178,7 @@ const SentRow = memo(function SentRow({
   const pinged = !tombstone && mentionsViewer(message, kit.viewerId);
   // A blocked member's row is one line: no way into their thread from it,
   // as web's row draws none.
-  const replies = tombstone ? null : threadReplies(message, kit);
+  const replies = tombstone || !kit.openThread ? null : threadReplies(message);
   const [first] = entries;
   const actions: RowAction[] = [
     ...(menu.open ? [messageActionsAction(menu.open)] : []),
@@ -178,12 +198,15 @@ const SentRow = memo(function SentRow({
     ...(see && first
       ? [seeReactionsAction(() => see(message.id, first.action))]
       : []),
-    ...(albumOffer ? albumOfferActions(albumOffer) : []),
   ];
-  const spoken = spokenRow(parts, { files, reactions, replies, pinged });
-  const cardSpoken = card ? (
-    <CardSpoken spoken={spoken} actions={actions} />
-  ) : null;
+  const label = spokenRow(parts, {
+    files,
+    reactions,
+    replies,
+    pinged,
+    receipt,
+  });
+  const spoken = inTurn ? <RowSpoken spoken={label} actions={actions} /> : null;
   const chipsOnBubble =
     bubbles &&
     hasReactions(reactions) &&
@@ -195,30 +218,27 @@ const SentRow = memo(function SentRow({
       reactions={reactions}
       chipsOnBubble={chipsOnBubble}
       replies={replies}
-      tombstone={tombstone}
-      hints={hints}
+      hint={hint}
       albumOffer={albumOffer}
+      receipt={receipt}
     />
   );
   return (
     <Pressable
       ref={menu.box}
-      // A card's options and buttons are each their own control, so a row
-      // with a card isn't one element and carries no label or actions of
-      // its own: its name, card and reaction chips are read in turn. Press
-      // and hold still opens its menu.
-      accessible={!card}
+      // A row with controls of its own isn't one element and carries no label
+      // or actions: `RowSpoken` does. Press and hold still opens its menu.
+      accessible={!inTurn}
       onPress={dismissKeyboard}
       onLongPress={menu.hold}
       collapsable={false}
-      accessibilityLabel={card ? undefined : spoken}
-      {...accessibilityActionProps(card ? [] : actions)}
+      accessibilityLabel={inTurn ? undefined : label}
+      {...accessibilityActionProps(inTurn ? [] : actions)}
       style={[
         rowStyles.row,
         bubbles && styles.rowBubbles,
         startsRun && RUN_START[density],
         bubbles && !startsRun && styles.stacked,
-        sending && !bubbles && styles.sending,
         !pinged && lit && rowStyles.lit,
       ]}
     >
@@ -241,7 +261,7 @@ const SentRow = memo(function SentRow({
             parts,
             startsRun,
             endsRun,
-            spoken: cardSpoken,
+            spoken,
             chipsOnBubble,
             under,
           })
@@ -249,7 +269,7 @@ const SentRow = memo(function SentRow({
             parts,
             layout: density,
             startsRun,
-            spoken: cardSpoken,
+            spoken,
             under,
           })}
       <RowPhotoViewer parts={parts} files={files} />
@@ -272,7 +292,6 @@ const RUN_START = {
 const styles = StyleSheet.create({
   rowBubbles: { paddingVertical: 0 },
   stacked: { marginTop: space[0.5] },
-  sending: { opacity: opacity.disabled },
   // Web's mention row (`fr:border-l-2 fr:bg-accent-subtle-bg`); colours are the accent's.
   pinged: {
     position: "absolute",
