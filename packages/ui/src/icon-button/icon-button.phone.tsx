@@ -27,7 +27,7 @@ export type IconButtonProps = Said & {
   /** What follows the press, where the label alone doesn't say. */
   hint?: string;
   size?: Exclude<IconButtonSize, "base">;
-  /** Its menu or panel is open. */
+  /** Whether what it opens is open; left out where it opens nothing. */
   held?: boolean;
   /**
    * What it started is still running (a photo's save): it looks held, says
@@ -51,7 +51,7 @@ export function IconButton({
   onPress,
   surface = "plain",
   tone,
-  held = false,
+  held,
   busy = false,
   disabled = false,
   size: step = "large",
@@ -74,7 +74,7 @@ export function IconButton({
       accessibilityLabel={label}
       accessibilityHint={hint}
       accessibilityState={{
-        expanded: held || undefined,
+        expanded: held,
         busy: busy || undefined,
         disabled: disabled || undefined,
       }}

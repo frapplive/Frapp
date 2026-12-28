@@ -11,6 +11,7 @@ import {
   type ReactNode,
 } from "react";
 import { CHAT_PICKER_WORDS } from "@repo/validation";
+import { EmojiFrame } from "@repo/ui/web/emoji-grid";
 import { Popover } from "@repo/ui/web/popover";
 import { ErrorCard } from "@repo/ui/web/error-card";
 import { recordEmojiUse } from "./emoji-choices";
@@ -88,7 +89,7 @@ export function EmojiPicker({
     >
       {open ? (
         <PanelBoundary>
-          <Suspense fallback={<PanelFrame />}>
+          <Suspense fallback={<EmojiFrame />}>
             <EmojiGrid
               onPick={(emoji) => {
                 if (countsPick) recordEmojiUse(emoji);
@@ -100,28 +101,6 @@ export function EmojiPicker({
         </PanelBoundary>
       ) : null}
     </Popover>
-  );
-}
-
-/**
- * The panel's own box while its chunk loads: the search row, the list, the
- * footer and the symbols row at their heights. Radix places the popover by
- * the size it has when it opens, and a shorter stand-in near the window's
- * foot opened below the button, then flipped above it as the panel arrived
- * (today's picker learned this, `components/chat/emoji-picker.tsx`).
- */
-function PanelFrame({ children }: { children?: ReactNode }) {
-  return (
-    <div className="fr:flex fr:flex-col" aria-busy={!children}>
-      <div className="fr:h-control fr:mx-3 fr:mt-3 fr:mb-2" />
-      <div className="fr:grid fr:h-picker-list fr:place-items-center fr:px-3">
-        {children}
-      </div>
-      <div className="fr:h-control fr:border-t fr:border-line" />
-      <div className="fr:border-t fr:border-line fr:px-2 fr:py-1">
-        <div className="fr:h-control-small" />
-      </div>
-    </div>
   );
 }
 
@@ -143,7 +122,7 @@ class PanelBoundary extends Component<
   render() {
     if (!this.state.failed) return this.props.children;
     return (
-      <PanelFrame>
+      <EmojiFrame>
         <ErrorCard
           title={CHAT_PICKER_WORDS.didntLoad}
           onRetry={() => {
@@ -151,7 +130,7 @@ class PanelBoundary extends Component<
             this.setState({ failed: false });
           }}
         />
-      </PanelFrame>
+      </EmojiFrame>
     );
   }
 }

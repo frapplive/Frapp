@@ -139,6 +139,19 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks")>()),
   useGifAvailability: () => ({ available: gifs.available, provider: "KLIPY" }),
   useAutoplayGifs: () => true,
+  useRequestChatUploadUrls: () => ({ mutateAsync: uploads.mint }),
+  useUploadSignedUrl: () => ({ mutateAsync: uploads.put }),
+  useCurrentChapter: () => ({
+    data: { enabled_modules: {} },
+    isPending: false,
+    fetchStatus: "idle",
+    refetch: vi.fn(),
+  }),
+}));
+// The GIF picker reads these from their own files.
+vi.mock("@repo/hooks/autoplay-gifs", () => ({ useAutoplayGifs: () => true }));
+vi.mock("@repo/hooks/use-gifs", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
   useGifSearch: () => ({
     results: [
       {
@@ -174,14 +187,6 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
     refetch: vi.fn(),
   }),
   useToggleGifFavorite: () => ({ mutate: vi.fn() }),
-  useRequestChatUploadUrls: () => ({ mutateAsync: uploads.mint }),
-  useUploadSignedUrl: () => ({ mutateAsync: uploads.put }),
-  useCurrentChapter: () => ({
-    data: { enabled_modules: {} },
-    isPending: false,
-    fetchStatus: "idle",
-    refetch: vi.fn(),
-  }),
 }));
 // An edit's `+` links read as the label a pick writes (#6990).
 vi.mock("@repo/hooks/record-mentions", async (importOriginal) => ({

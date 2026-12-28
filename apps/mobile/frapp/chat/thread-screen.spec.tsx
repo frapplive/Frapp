@@ -227,31 +227,7 @@ vi.mock("@repo/hooks", async () => {
       id: gif.id,
       provider,
     }),
-    useGifSearch: () => ({
-      results: [
-        {
-          id: "g1",
-          title: "Wave",
-          preview: { url: "https://gifs.test/g1.webp", width: 1, height: 1 },
-        },
-      ],
-      isLoading: false,
-      isSearching: false,
-      isError: false,
-      hasNextPage: false,
-      isFetchingNextPage: false,
-      isFetchNextPageError: false,
-      fetchNextPage: vi.fn(),
-      refetch: vi.fn(),
-    }),
-    useGifFavorites: () => ({
-      favorites: [],
-      isLoading: false,
-      isError: false,
-      refetch: vi.fn(),
-      isStarred: () => false,
-    }),
-    useToggleGifFavorite: () => ({ mutate: vi.fn() }),
+    useGifFavorites: () => ({ isStarred: () => false }),
     useChannels: () => ({
       data: state.channels,
       isError: false,
@@ -281,6 +257,36 @@ vi.mock("@repo/hooks/use-mention-picker-sources", () => ({
     roles: [],
     spacedNames: [],
   }),
+}));
+// The GIF picker reads these from their own files.
+vi.mock("@repo/hooks/autoplay-gifs", () => ({ useAutoplayGifs: () => true }));
+vi.mock("@repo/hooks/use-gifs", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  useGifSearch: () => ({
+    results: [
+      {
+        id: "g1",
+        title: "Wave",
+        preview: { url: "https://gifs.test/g1.webp", width: 1, height: 1 },
+      },
+    ],
+    isLoading: false,
+    isSearching: false,
+    isError: false,
+    hasNextPage: false,
+    isFetchingNextPage: false,
+    isFetchNextPageError: false,
+    fetchNextPage: vi.fn(),
+    refetch: vi.fn(),
+  }),
+  useGifFavorites: () => ({
+    favorites: [],
+    isLoading: false,
+    isError: false,
+    refetch: vi.fn(),
+    isStarred: () => false,
+  }),
+  useToggleGifFavorite: () => ({ mutate: vi.fn() }),
 }));
 vi.mock("@repo/hooks/record-mentions", async (importOriginal) => ({
   ...(await importOriginal<object>()),

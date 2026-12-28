@@ -144,3 +144,40 @@ export function parseFrequentEmoji(raw: unknown): EmojiUse[] | null {
 export function serializeFrequentEmoji(uses: readonly EmojiUse[]): string {
   return JSON.stringify(uses.map((use) => [use.emoji, use.score, use.at]));
 }
+
+/**
+ * The member's emoji in order of use, and the quick row they fill, for a
+ * store of `EmojiUse`: the same array back while the uses are the same, and
+ * the same quick row while its emoji are. Every message's row of reactions
+ * would draw again for a new one.
+ */
+export function emojiRanking(quickCount?: number) {
+  let ranked: { from: readonly EmojiUse[]; list: string[] } | null = null;
+  let quick: { from: readonly string[]; list: string[] } | null = null;
+  const frequent = (uses: readonly EmojiUse[]): readonly string[] => {
+    if (ranked?.from !== uses) {
+      ranked = { from: uses, list: rankFrequentEmoji(uses, Date.now()) };
+    }
+    return ranked.list;
+  };
+  return {
+    frequent,
+    quick(uses: readonly EmojiUse[]): readonly string[] {
+      const from = frequent(uses);
+      if (quick?.from !== from) {
+        const list = quickReactionsFrom(from, quickCount);
+        const same = quick !== null && isSameList(quick.list, list);
+        quick = { from, list: same ? quick!.list : list };
+      }
+      return quick.list;
+    },
+    /** Test seam: back to a fresh page. */
+    forget() {
+      ranked = null;
+      quick = null;
+    },
+  };
+}
+
+const isSameList = (a: readonly string[], b: readonly string[]) =>
+  a.length === b.length && a.every((emoji, at) => emoji === b[at]);

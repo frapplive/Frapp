@@ -1,14 +1,18 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { GifResult } from "@repo/hooks";
+import type { GifResult } from "@repo/hooks/use-gifs";
 import { GIF_PICKER_WORDS } from "@repo/validation";
 
 const state = vi.hoisted(() => ({
   autoplay: true,
   results: [] as GifResult[],
+  more: {} as Record<string, boolean>,
+  loadMore: vi.fn(),
 }));
-vi.mock("@repo/hooks", () => ({
+vi.mock("@repo/hooks/autoplay-gifs", () => ({
   useAutoplayGifs: () => state.autoplay,
+}));
+vi.mock("@repo/hooks/use-gifs", () => ({
   useGifSearch: () => ({
     results: state.results,
     isLoading: false,
@@ -17,8 +21,9 @@ vi.mock("@repo/hooks", () => ({
     hasNextPage: false,
     isFetchingNextPage: false,
     isFetchNextPageError: false,
-    fetchNextPage: vi.fn(),
+    fetchNextPage: state.loadMore,
     refetch: vi.fn(),
+    ...state.more,
   }),
   useGifFavorites: () => ({
     favorites: [],
@@ -47,6 +52,9 @@ afterEach(() => {
   cleanup();
   state.autoplay = true;
   state.results = [];
+  state.more = {};
+  state.loadMore.mockReset();
+  vi.unstubAllGlobals();
 });
 
 function openPicker() {
@@ -102,5 +110,64 @@ describe("GifPicker tiles", () => {
 
     fireEvent.click(tile);
     expect(onPick).toHaveBeenCalledWith(state.results[0]);
+  });
+});
+
+/** The list's foot, which asks for the next page as it comes near. */
+describe("GifPicker's next page", () => {
+  const watch = () => {
+    const seen: { reach: () => void; root: unknown }[] = [];
+    vi.stubGlobal(
+      "IntersectionObserver",
+      class {
+        constructor(
+          tell: (entries: { isIntersecting: boolean }[]) => void,
+          { root }: { root?: unknown },
+        ) {
+          seen.push({ reach: () => tell([{ isIntersecting: true }]), root });
+        }
+        observe() {}
+        disconnect() {}
+      },
+    );
+    return seen;
+  };
+
+  it("loads as the foot comes near the end of the list's own box", () => {
+    const seen = watch();
+    state.results = [gif("a", "Wave")];
+    state.more = { hasNextPage: true };
+    openPicker();
+    const { reach, root } = seen.at(-1)!;
+    const tile = screen.getByRole("button", {
+      name: GIF_PICKER_WORDS.send("Wave"),
+    });
+    expect((root as Element).contains(tile)).toBe(true);
+    expect(state.loadMore).not.toHaveBeenCalled();
+    reach();
+    expect(state.loadMore).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ["there is none", {}],
+    ["one is loading", { hasNextPage: true, isFetchingNextPage: true }],
+  ])("asks for nothing while %s", (_, more) => {
+    const seen = watch();
+    state.results = [gif("a", "Wave")];
+    state.more = more;
+    openPicker();
+    expect(seen).toHaveLength(0);
+  });
+
+  it("waits for its button once a page failed", () => {
+    const seen = watch();
+    state.results = [gif("a", "Wave")];
+    state.more = { hasNextPage: true, isFetchNextPageError: true };
+    openPicker();
+    expect(seen).toHaveLength(0);
+    fireEvent.click(
+      screen.getByRole("button", { name: GIF_PICKER_WORDS.moreFailed }),
+    );
+    expect(state.loadMore).toHaveBeenCalledTimes(1);
   });
 });

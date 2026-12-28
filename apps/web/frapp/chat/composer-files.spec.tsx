@@ -84,6 +84,10 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   useRequestChatUploadUrls: () => ({ mutateAsync: hooks.mint }),
   useUploadSignedUrl: () => ({ mutateAsync: hooks.put }),
   useAutoplayGifs: () => true,
+}));
+vi.mock("@repo/hooks/autoplay-gifs", () => ({ useAutoplayGifs: () => true }));
+vi.mock("@repo/hooks/use-gifs", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
   useGifSearch: () => ({
     results: hooks.results,
     isLoading: false,
