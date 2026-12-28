@@ -1,4 +1,5 @@
 import type { BlockState } from "@repo/chat-core/blocks";
+import { messageFlagView } from "@repo/chat-core/flags";
 import {
   authorProfileUserId,
   mentionedUserId,
@@ -108,6 +109,9 @@ export function chatRowPeople<Src>(input: ChatRowPeopleInput<Src>) {
     /** A forwarded copy's author and channel, as the block list leaves it. */
     forwardOf: (message: ChatMessage, blockState: BlockState) =>
       forwardedFacts(message, { nameFor, blockState, viewerId, channels }),
+    /** Its flag and who put it there, as the block list leaves them. */
+    flagOf: (message: ChatMessage, blockState: BlockState) =>
+      messageFlagView(message, viewerId, blockState, nameFor),
   };
 }
 

@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { createContext, useContext, useMemo, type ReactNode } from "react";
 import ReactMarkdown, { type Components } from "react-markdown";
 import remarkBreaks from "remark-breaks";
@@ -19,10 +18,9 @@ import {
 } from "@repo/chat-core/ask-markdown";
 import { remarkDepthCap, skipsMarkdownParse } from "@repo/chat-core/markdown";
 import type { AskCitation, AskEntity, AskLink } from "@repo/validation";
-import { MENTION_CLASS, WORD_ELEMENTS } from "../chat/message-body";
+import { WORD_ELEMENTS } from "../chat/message-body";
 import { chatAddress } from "../shell/open-channel";
-import { cn } from "../ui/cn";
-import { FOCUS_CLASS } from "@repo/ui/web/focus";
+import { MessageMention } from "@repo/ui/web/message-words";
 import { AskLinkPill } from "./ask-link";
 
 /**
@@ -107,17 +105,9 @@ function Entity({ children, ...props }: { children?: ReactNode } & object) {
   if (link) return <AskLinkPill link={link} />;
   const type = propertyOf(props, "data-ask-entity");
   const id = propertyOf(props, "data-ask-id");
-  if (type === "member")
-    return <mark className={MENTION_CLASS}>{children}</mark>;
+  if (type === "member") return <MessageMention>{children}</MessageMention>;
   if (type === "channel" && id && context?.canOpenChannel(id)) {
-    return (
-      <Link
-        href={chatAddress(id)}
-        className={cn(MENTION_CLASS, "fr:hover:underline", FOCUS_CLASS)}
-      >
-        {children}
-      </Link>
-    );
+    return <MessageMention href={chatAddress(id)}>{children}</MessageMention>;
   }
   return <>{children}</>;
 }

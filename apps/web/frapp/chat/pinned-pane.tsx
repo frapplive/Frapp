@@ -1,7 +1,9 @@
 "use client";
 
 import { useEffect, useMemo, useRef } from "react";
+import { blockClearance } from "@repo/chat-core/blocks";
 import { canChangeMessagePin } from "@repo/chat-core/message-actions";
+import { cardLine, drawsNothing } from "@repo/chat-core/message-marks";
 import { pinnedByName } from "@repo/chat-core/pins";
 import { normalizeRow, type ChatMessage } from "@repo/chat-core/types";
 import { formatDay, formatTimestampFull } from "@repo/formatting";
@@ -9,10 +11,12 @@ import {
   resolveAuthorAvatar,
   resolveAuthorLabel,
   useBlockedUserIds,
+  useChannels,
   useMemberDisplayNames,
   usePinnedMessages,
   useViewerUserId,
 } from "@repo/hooks";
+import { forwardedFacts } from "@repo/hooks/chat-row-facts";
 import { useMentionChips } from "@repo/hooks/mention-chips";
 import {
   MESSAGE_MENU_WORDS,
@@ -26,13 +30,16 @@ import { Face } from "@repo/ui/web/face";
 import { HoverWord } from "@repo/ui/web/hover-word";
 import { IconButton } from "@repo/ui/web/icon-button";
 import { MoreMenu, type MenuEntry } from "@repo/ui/web/menu";
+import { MessageWords } from "@repo/ui/web/message-words";
 import { Pane, paneEdgeClass } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
 import { ErrorCard } from "@repo/ui/web/error-card";
 import { Skeleton, SkeletonRow } from "@repo/ui/web/skeleton";
 import { Symbol } from "@repo/ui/web/symbol";
+import { ForwardedCard } from "./forwarded-card";
+import { MessageGifImage } from "./gif-image";
 import { MessageAttachments } from "./message-files";
-import { Words } from "./row-words";
+import { MessageBody } from "./message-body";
 
 /**
  * A channel's pinned messages (R15Messages): beside the conversation, each
@@ -157,7 +164,7 @@ export function PinnedPane({
               />
             ))}
             {hidden > 0 ? (
-              <p className="fr:m-0 fr:text-meta fr:text-text-faint">
+              <p className="fr:m-0 fr:text-meta fr:text-text-muted">
                 {SIDE_PANE_WORDS.pinsHidden(hidden)}
               </p>
             ) : null}
@@ -192,6 +199,15 @@ function PinnedMessage({
     tint: message.sender_id ? avatarTintFor(message.sender_id) : null,
   };
   const pinnedDay = formatDay(message.pinned_at);
+  const asLine = cardLine(message);
+  const forwarded = message.forwarded_from;
+  const channels = useChannels().data;
+  const facts = forwardedFacts(message, {
+    nameFor,
+    blockState: { ...blockList, cleared: blockClearance.snapshot(viewerId) },
+    viewerId,
+    channels,
+  });
   // An officer's ⋯ holds Go to message and Unpin; a member who can't unpin
   // has one thing to do, so a press on the pin goes there, with an arrow
   // for it, not a menu of one (#7899; Paul, 12-14).
@@ -240,7 +256,7 @@ function PinnedMessage({
         >
           <time
             dateTime={message.created_at}
-            className="fr:shrink-0 fr:text-small fr:text-text-faint"
+            className="fr:shrink-0 fr:text-small fr:text-text-muted"
           >
             {formatDay(message.created_at)}
           </time>
@@ -262,8 +278,24 @@ function PinnedMessage({
           />
         )}
       </header>
-      <div className="fr:pt-1 fr:text-label fr:break-words fr:whitespace-pre-wrap">
-        <Words message={message} chips={chips} />
+      <div className="fr:flex fr:flex-col fr:gap-1 fr:pt-1">
+        {asLine === null && drawsNothing(message.content) ? null : (
+          <MessageWords size="row" quiet={asLine !== null}>
+            {asLine === null ? (
+              <MessageBody content={message.content} chips={chips} />
+            ) : (
+              <EmojiText text={asLine} />
+            )}
+          </MessageWords>
+        )}
+        {forwarded && facts ? (
+          <ForwardedCard
+            forwarded={forwarded}
+            facts={facts}
+            gif={(gif) => <MessageGifImage gif={gif} />}
+          />
+        ) : null}
+        {message.gif ? <MessageGifImage gif={message.gif} /> : null}
       </div>
       {message.attachment_count > 0 ? (
         <MessageAttachments
@@ -274,7 +306,7 @@ function PinnedMessage({
         />
       ) : null}
       {pinnedDay ? (
-        <p className="fr:m-0 fr:flex fr:items-center fr:gap-1.5 fr:pt-2 fr:text-small fr:text-text-faint">
+        <p className="fr:m-0 fr:flex fr:items-center fr:gap-1.5 fr:pt-2 fr:text-small fr:text-text-muted">
           <Symbol name="pin" size="small" />
           <EmojiText
             text={

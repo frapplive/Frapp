@@ -5,14 +5,9 @@ import { viewerImages, type ViewerImage } from "@repo/chat-core/attachments";
 import { readSystemAuditPayload } from "@repo/chat-core/cards";
 import type { ConversationReadStatus } from "@repo/chat-core/channel-preview";
 import { mentionsViewer } from "@repo/chat-core/mentions-viewer";
-import {
-  canOpenMessageActions,
-  isOwnMessage,
-} from "@repo/chat-core/message-actions";
+import { canOpenMessageActions } from "@repo/chat-core/message-actions";
 import type { ChatMessage } from "@repo/chat-core/types";
-import { formatMessageTime } from "@repo/formatting";
 import { useMessageAttachments } from "@repo/hooks";
-import { useLocalDay } from "@repo/hooks/use-now";
 import { MESSAGE_MENU_WORDS } from "@repo/validation";
 import { cn } from "../ui/cn";
 import { ContextMenu } from "@repo/ui/web/menu";
@@ -23,7 +18,6 @@ import { BubbleRow, chipsRideBubble } from "./row-bubbles";
 import type { RowKit } from "./row-kit";
 import {
   LEAD_GAP_CLASS,
-  leadOf,
   ROW_CLASS,
   ROW_INSET_CLASS,
   RUN_NEXT_CLASS,
@@ -186,6 +180,7 @@ function SentMessageBody({
   photos: readonly ViewerImage[] | undefined;
 }) {
   const parts = useRowParts(message, kit);
+  const { lead, own } = parts;
   const [menuOpen, setMenuOpen] = useState(false);
   // The toolbar's picker and the one after the reactions each open alone.
   const [picking, setPicking] = useState(false);
@@ -211,20 +206,8 @@ function SentMessageBody({
   const notePressed = photos
     ? (event: SyntheticEvent) => setPressedFileId(fileAt(event.target))
     : undefined;
-  const inFlight = !confirmed && message._status !== "failed";
   const showToolbar = confirmed && !message.is_deleted;
   const held = menuOpen || picking || pickingMore;
-  // The author line's time, with its day before today (Paul, 2026-12-21);
-  // Compact's gutter keeps the clock, the day line above naming the day.
-  // Read again when the day turns.
-  useLocalDay();
-  const time = formatMessageTime(message.created_at);
-  // The member's density here (`useChatDensity`): Compact leads with the
-  // time and puts the name before the words, Bubbles sides the words in a
-  // bubble.
-  const lead = leadOf(kit);
-  // Only Bubbles sides a message: the viewer's own sits right, on the accent.
-  const own = lead === "bubbles" && isOwnMessage(message, kit.viewerId);
   const agendaOffer =
     kit.agenda != null &&
     mayShowAgendaOffer(message, kit.agenda.meeting, kit.viewerId);
@@ -234,11 +217,7 @@ function SentMessageBody({
     chipsRideBubble(parts, { albumOffer: !!albumOffer, agendaOffer });
   const under = (
     <UnderWords
-      message={message}
-      kit={kit}
-      author={parts.author}
-      lead={lead}
-      own={own}
+      parts={parts}
       albumOffer={albumOffer}
       agendaOffer={agendaOffer}
       agendaPending={agendaPending}
@@ -274,21 +253,12 @@ function SentMessageBody({
           parts={parts}
           startsRun={startsRun}
           endsRun={endsRun}
-          own={own}
-          time={time}
-          inFlight={inFlight}
           chipsOnBubble={chipsOnBubble}
         >
           {under}
         </BubbleRow>
       ) : (
-        <LineRow
-          parts={parts}
-          lead={lead}
-          startsRun={startsRun}
-          time={time}
-          inFlight={inFlight}
-        >
+        <LineRow parts={parts} lead={lead} startsRun={startsRun}>
           {under}
         </LineRow>
       )}

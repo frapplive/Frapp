@@ -3,6 +3,7 @@ import { useMemo } from "react";
 import type { ChatMessage } from "@repo/chat-core/types";
 import { useMentionChips } from "@repo/hooks/mention-chips";
 import { CardType, ChatCard } from "@repo/ui/phone/chat-card";
+import { MessageWords } from "@repo/ui/phone/message-words";
 import { MessageBody, parseMessageBody, type ChipPress } from "./message-body";
 
 /**
@@ -30,7 +31,11 @@ export function AnnouncementCard({
   return (
     <ChatCard>
       <CardType>{MORE_CARD_WORDS.announcement}</CardType>
-      {parsed.empty ? null : <MessageBody parsed={parsed} onChip={onChip} />}
+      {parsed.empty ? null : (
+        <MessageWords>
+          <MessageBody parsed={parsed} onChip={onChip} />
+        </MessageWords>
+      )}
     </ChatCard>
   );
 }

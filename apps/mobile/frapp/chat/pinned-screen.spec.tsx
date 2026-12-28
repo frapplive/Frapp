@@ -11,6 +11,7 @@ const state = vi.hoisted(() => ({
   pins: undefined as unknown[] | undefined,
   isError: false,
   refetch: vi.fn(),
+  files: [] as unknown[],
   permissions: [] as string[],
   channel: { id: "c1", name: "general", type: "TEXT" } as Record<
     string,
@@ -77,6 +78,8 @@ vi.mock("@repo/hooks", async () => {
     }),
     useViewerUserId: () => "me",
     useBlockedUserIds: () => state.blocks,
+    useMessageAttachments: () => ({ data: state.files, isPending: false }),
+    useAutoplayGifs: () => true,
   };
 });
 vi.mock("@repo/ui/phone/toast", async () => ({
@@ -140,6 +143,17 @@ function pin(id: string, overrides: Record<string, unknown> = {}) {
   };
 }
 
+const FORWARDED = {
+  message_id: "m0",
+  channel_id: "c2",
+  sender_id: "u5",
+  content: "Lot B is full",
+  created_at: "2026-11-20T12:00:00Z",
+  attachment_count: 0,
+  gif: null,
+  deleted: false,
+};
+
 describe("a conversation's pinned messages on the phone", () => {
   let tree: ReactTestRenderer | undefined;
   beforeEach(() => {
@@ -193,6 +207,33 @@ describe("a conversation's pinned messages on the phone", () => {
     expect(text).toContain("pinned a");
     expect(text).toContain("pinned b");
     expect(text).toContain(SIDE_PANE_WORDS.pinnedOn("November 23"));
+  });
+
+  it("draws what a pin with no words is: a forwarded copy, a card's line, its files", async () => {
+    state.pins = [
+      pin("a", { content: "", forwarded_from: FORWARDED }),
+      pin("b", {
+        content: "",
+        kind: "poll",
+        payload: { question: "Which hall?" },
+      }),
+      pin("c", { content: "", metadata: { attachment_count: 1 } }),
+    ];
+    state.files = [
+      {
+        id: "f1",
+        filename: "Schedule.pdf",
+        content_type: "application/pdf",
+        size_bytes: 1200,
+        download_url: "https://files.test/f1",
+      },
+    ];
+    await draw();
+    const text = screenText(tree!);
+    for (const said of ["Forwarded", "Person u5", "Lot B is full"])
+      expect(text).toContain(said);
+    expect(text).toContain("Poll");
+    expect(text).toContain("Schedule.pdf");
   });
 
   it("names who pinned it, you included, and draws today's line when no one is known (#7220)", async () => {

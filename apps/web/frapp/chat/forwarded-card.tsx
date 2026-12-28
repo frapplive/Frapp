@@ -10,6 +10,7 @@ import type { ReactNode } from "react";
 import { formatMessageTime } from "@repo/formatting";
 import type { ForwardedFacts } from "@repo/hooks/chat-row-facts";
 import { ForwardedCard as Forwarded } from "@repo/ui/web/forwarded-card";
+import { MessageWords } from "@repo/ui/web/message-words";
 import { MessageBody } from "./message-body";
 
 export type { ForwardedFacts };
@@ -49,9 +50,9 @@ export function ForwardedCard({
       files={forwardedAttachmentLabel(forwarded.attachment_count)}
     >
       {text ? (
-        <div className="fr:text-body fr:break-words fr:whitespace-pre-wrap fr:text-text">
+        <MessageWords>
           <MessageBody content={text} chips={NO_CHIPS} />
-        </div>
+        </MessageWords>
       ) : null}
       {forwarded.gif ? gif(forwarded.gif) : null}
     </Forwarded>

@@ -1,0 +1,42 @@
+/* GENERATED from bubble.look.ts. Don't edit: npm run looks:write -w packages/ui */
+@layer components {
+  .ui-bubble-frame {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-bubble-frame {
+    padding-top: var(--fr-spacing-1_5);
+    padding-bottom: var(--fr-spacing-1_5);
+    padding-left: var(--fr-spacing-3);
+    padding-right: var(--fr-spacing-3);
+    border-radius: var(--fr-radius-bubble);
+  }
+  .ui-bubble-frame:where(.ui-bubble-frame--side-own) {
+    background-color: var(--accent-primary, #ddb844);
+  }
+  .ui-bubble-frame:where(.ui-bubble-frame--side-theirs) {
+    background-color: var(--fr-color-raised);
+    border-width: 1px;
+    border-color: var(--fr-color-line);
+  }
+  .ui-bubble-frame:where(.ui-bubble-frame--above-own) {
+    border-top-right-radius: var(--fr-radius-bubble-tucked);
+  }
+  .ui-bubble-frame:where(.ui-bubble-frame--above-theirs) {
+    border-top-left-radius: var(--fr-radius-bubble-tucked);
+  }
+  .ui-bubble-frame:where(.ui-bubble-frame--below-own) {
+    border-bottom-right-radius: var(--fr-radius-bubble-tucked);
+  }
+  .ui-bubble-frame:where(.ui-bubble-frame--below-theirs) {
+    border-bottom-left-radius: var(--fr-radius-bubble-tucked);
+  }
+  .ui-bubble-frame:where(.ui-bubble-frame--under-chips) {
+    padding-bottom: var(--fr-spacing-3_5);
+  }
+  .ui-bubble-frame:where(.ui-bubble-frame--state-sending) {
+    opacity: var(--fr-opacity-in-flight);
+  }
+}

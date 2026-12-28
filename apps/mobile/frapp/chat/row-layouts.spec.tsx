@@ -74,6 +74,7 @@ import { PickReactionContext } from "@/lib/chat/pick-reaction";
 import { accent, color, opacity } from "@repo/theme/phone";
 import { openChatFile } from "./message-files";
 import { MessageRow, type RowKit } from "./message-row";
+import { bubblesOf } from "@/test/bubbles";
 import { flatStyle } from "@/test/flat-style";
 
 /** One Frapp found in the viewer's own message. */
@@ -263,11 +264,11 @@ describe("a blocked member's one line", () => {
     blocked({ edited_at: "2026-12-04T19:00:00Z", is_pinned: true });
     expect(row().props.onLongPress).toBeUndefined();
     expect(actionNames(row())).toEqual([]);
-    expect(only("row-face").props.onPress).toBeUndefined();
+    expect(only("sender-face").props.onPress).toBeUndefined();
     expect(spoken()).toContain(TOMBSTONE_TEXT);
     expect(spoken()).not.toContain(MESSAGE_WORDS.edited);
     expect(spoken()).not.toContain(MESSAGE_WORDS.pinned);
-    expect(drawn("row-marks")).toHaveLength(0);
+    expect(drawn("message-words.marks")).toHaveLength(0);
     blocked(CARD);
     expect(drawn("MessageCard")).toHaveLength(0);
     expect(texts(TOMBSTONE_TEXT)).toHaveLength(1);
@@ -309,6 +310,15 @@ describe("a deleted message", () => {
   });
 });
 
+it.each([
+  ["", "Poll"],
+  ["This poll has closed.", "This poll has closed."],
+])("says a card it can't read in one quiet line: %j", (content, says) => {
+  draw({ kind: "poll", content, payload: null });
+  expect(textOf(only("message-words.words"))).toBe(says);
+  expect(styleOf(only("message-words.words")).color).toBe(color.textMuted);
+});
+
 describe("press and hold", () => {
   it("opens the sheet from the name, the face, a quote, a card, a link's card and a GIF", () => {
     const openActions = vi.fn();
@@ -316,7 +326,7 @@ describe("press and hold", () => {
     const reply = { reply_to_id: "r1", ...LINK, ...GIF };
     const holds = [
       () => texts("Jordan Ellis")[0]!.props.onLongPress,
-      () => only("row-face").props.onLongPress,
+      () => only("sender-face").props.onLongPress,
       () => only("ReplyLine").props.onLongPress,
       () => only("LinkPreviewCard").props.onLongPress,
       () => only("MessageGifTile").props.onLongPress,
@@ -384,7 +394,7 @@ describe("a card's row", () => {
   it("keeps the name, time and marks from being read twice, and the row from being one element", () => {
     draw({ ...CARD, is_pinned: true });
     const byline = parentOf(texts("Jordan Ellis")[0]!);
-    for (const node of [byline, only("row-marks")])
+    for (const node of [byline, only("message-words.marks")])
       expect(node.props).toMatchObject({
         accessibilityElementsHidden: true,
         importantForAccessibility: "no-hide-descendants",
@@ -399,14 +409,14 @@ describe("a card's row", () => {
     });
   });
 
-  it("dims a sending card in Bubbles alone, where no row or bubble does", () => {
+  it("dims a sending card in every layout, and sides the viewer's own in Bubbles", () => {
     const sending = { ...CARD, ...MINE, _status: "pending" };
     const dimmed = () => styleOf(parentOf(only("MessageCard"))).opacity;
     draw(sending, { density: "bubbles" });
     expect(dimmed()).toBe(opacity.inFlight);
     expect(styleOf(parentOf(only("MessageCard"))).alignItems).toBe("flex-end");
     draw(sending);
-    expect(dimmed()).toBeUndefined();
+    expect(dimmed()).toBe(opacity.inFlight);
     expect(styleOf(parentOf(only("MessageCard"))).alignItems).toBeUndefined();
   });
 
@@ -426,32 +436,62 @@ describe("a card's row", () => {
 });
 
 describe("Edited and Pinned", () => {
-  const under = () => drawn("row-marks").map((node) => node.children.join(""));
+  const under = () =>
+    drawn("message-words.marks").map((node) => node.children.map(textOf));
   const both = { is_pinned: true, edited_at: "2026-12-04T19:00:00Z" };
   const { edited, pinned } = MESSAGE_WORDS;
 
   it("follow the words, or go under a card or a message with no words", () => {
     draw(both);
-    expect(texts(` ${edited} ${pinned}`)).toHaveLength(1);
+    expect(textOf(only("message-words.words"))).toMatch(
+      new RegExp(`practice moved ${edited} ${pinned}$`),
+    );
     expect(under()).toEqual([]);
     draw({ ...both, ...CARD });
-    expect(under()).toEqual([`${edited} ${pinned}`]);
+    expect(under()).toEqual([[edited, pinned]]);
     draw({ ...both, content: "---" });
-    expect(texts(` ${edited}`)).toHaveLength(1);
-    expect(under()).toEqual([pinned]);
+    expect(under()).toEqual([[edited, pinned]]);
   });
 
   it("sit on the speaker's side, and in the bubble's ink", () => {
     draw({ ...both, ...CARD, ...MINE }, { density: "bubbles" });
-    expect(styleOf(only("row-marks")).alignSelf).toBe("flex-end");
+    expect(styleOf(only("message-words.marks")).alignSelf).toBe("flex-end");
     draw({ ...both, ...MINE }, { density: "bubbles" });
-    expect(styleOf(texts(` ${edited} ${pinned}`)[0]!).color).toBe(
-      accent.onPrimary,
-    );
+    expect(styleOf(texts(` ${pinned}`)[0]!).color).toBe(accent.onPrimary);
     draw({ ...MINE, is_deleted: true }, { density: "bubbles" });
     expect(styleOf(texts(MESSAGE_WORDS.deleted)[0]!).color).toBe(
       accent.onPrimary,
     );
+  });
+});
+
+describe("a flag someone put on it (#3921)", () => {
+  const flagged = {
+    flagOf: () => ({
+      flag: "important",
+      label: "Important",
+      important: true,
+      flaggedBy: "Sam",
+    }),
+  };
+  const caption = "Important · flagged by Sam";
+
+  it("follows the words in red, and is said with the row", () => {
+    draw({}, flagged);
+    expect(styleOf(texts(` ${caption}`)[0]!).color).toBe(color.bad);
+    expect(spoken()).toContain(caption);
+  });
+
+  it("goes on the byline in Bubbles, never in the bubble's fill", () => {
+    draw(MINE, { density: "bubbles", ...flagged });
+    expect(texts(caption)).toHaveLength(1);
+    expect(textOf(only("byline.row"))).toContain(caption);
+    expect(textOf(only("message-words.words"))).not.toContain(caption);
+  });
+
+  it("goes under a message with no words", () => {
+    draw({ content: "---" }, flagged);
+    expect(textOf(only("message-words.marks"))).toBe(caption);
   });
 });
 
@@ -480,7 +520,7 @@ describe("the name", () => {
 
   it("leaves the face to the row's label, for a screen reader", () => {
     draw();
-    expect(only("row-face").props.accessible).toBe(false);
+    expect(only("sender-face").props.accessible).toBe(false);
   });
 });
 
@@ -633,14 +673,14 @@ describe("Bubbles' sides and colours", () => {
 
   it("sit the viewer's own on the right in the accent, and others' on the left with an edge", () => {
     draw(MINE, bubbles);
-    const own = only("bubble-own");
+    const own = bubblesOf(tree!.root, "own")[0]!;
     expect(styleOf(parentOf(own)).alignItems).toBe("flex-end");
     expect(styleOf(own)).toMatchObject({
       backgroundColor: accent.primary,
       maxWidth: "80%",
     });
     draw({}, bubbles);
-    const theirs = only("bubble-theirs");
+    const theirs = bubblesOf(tree!.root, "theirs")[0]!;
     expect(styleOf(parentOf(theirs)).alignItems).toBe("flex-start");
     expect(styleOf(theirs)).toMatchObject({
       backgroundColor: color.raised,
@@ -660,11 +700,20 @@ describe("Bubbles' sides and colours", () => {
 });
 
 describe("what a row shows and says of its state", () => {
-  it("dims a row still sending, and says a failed one in red", () => {
+  it("dims the words still sending, and says a failed one in red", () => {
     draw({ _status: "pending" });
-    expect(styleOf(row()).opacity).toBe(opacity.disabled);
+    expect(styleOf(only("message-words.words")).opacity).toBe(opacity.inFlight);
     draw({ _status: "failed" });
     expect(styleOf(texts(MESSAGE_WORDS.notSent)[0]!).color).toBe(color.bad);
+  });
+
+  it("dims its GIF while it sends, in every layout", () => {
+    for (const density of ["cozy", "compact", "bubbles"]) {
+      draw({ ...GIF, content: "", _status: "pending" }, { density });
+      expect(only("MessageGifTile").props.sending).toBe(true);
+    }
+    draw({ ...GIF, content: "" });
+    expect(only("MessageGifTile").props.sending).toBe(false);
   });
 
   it("says a direct message was read, or only sent", () => {

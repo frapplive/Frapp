@@ -15,9 +15,9 @@ import {
   type RolesMenuItem,
 } from "@repo/hooks/roles-view-model";
 import { useIsPermissionHidden } from "@repo/hooks";
-import { CONTROL_WORDS, roleColorOrNull } from "@repo/validation";
+import { CONTROL_WORDS } from "@repo/validation";
 import { Button } from "@repo/ui/web/button";
-import { cn } from "../ui/cn";
+import { RoleDot } from "@repo/ui/web/role-dot";
 import { Dialog } from "@repo/ui/web/dialog";
 import { MoreMenu, type MenuEntry } from "@repo/ui/web/menu";
 import { Group } from "@repo/ui/web/group";
@@ -100,27 +100,12 @@ export function RoleRow({
   return (
     <Row
       size="base"
-      lead={<ColorDot hex={data.hues.get(role.id)} />}
+      lead={<RoleDot color={data.hues.get(role.id)} />}
       title={role.name}
       onOpen={onOpen}
       menu={menu}
       menuLabel={ROLES_PAGE_WORDS.moreFor(role.name)}
       value={value}
-    />
-  );
-}
-
-/** A role's colour, as the dot before its name: its own, else a derived one. */
-export function ColorDot({ hex }: { hex: string | null | undefined }) {
-  const paint = roleColorOrNull(hex);
-  return (
-    <span
-      aria-hidden="true"
-      className={cn(
-        "fr:block fr:size-dot fr:shrink-0 fr:rounded-full",
-        paint ? null : "fr:border fr:border-line",
-      )}
-      style={paint ? { backgroundColor: paint } : undefined}
     />
   );
 }

@@ -13,7 +13,7 @@ import { ErrorCard } from "@repo/ui/web/error-card";
 import { Skeleton, SkeletonControl, SkeletonLine } from "@repo/ui/web/skeleton";
 import { tellNoticeAs } from "@repo/ui/web/toast";
 import { RolePills } from "./role-pills";
-import { Fact } from "./fact";
+import { ChannelFact } from "@repo/ui/web/channel-fact";
 
 const TELL_SAVED = tellNoticeAs("category-access-dialog: list");
 
@@ -64,9 +64,9 @@ function CategoryAccess({ category }: { category: ChapterCategoryRow }) {
           <dl className="fr:m-0" aria-hidden="true">
             {[WORDS.whoCanSee, WORDS.whoCanPost, WORDS.following].map(
               (label) => (
-                <Fact key={label} label={label}>
+                <ChannelFact key={label} label={label}>
                   <SkeletonControl size="chip" width="pill" />
-                </Fact>
+                </ChannelFact>
               ),
             )}
           </dl>
@@ -92,10 +92,10 @@ function CategoryAccess({ category }: { category: ChapterCategoryRow }) {
     <>
       <Group role="group" aria-label={WORDS.title}>
         <dl className="fr:m-0">
-          <Fact label={WORDS.whoCanSee}>{pills("see")}</Fact>
-          <Fact label={WORDS.whoCanPost}>{pills("post")}</Fact>
+          <ChannelFact label={WORDS.whoCanSee}>{pills("see")}</ChannelFact>
+          <ChannelFact label={WORDS.whoCanPost}>{pills("post")}</ChannelFact>
           {edit.followingFailed ? null : (
-            <Fact label={WORDS.following}>
+            <ChannelFact label={WORDS.following}>
               {edit.following === null ? (
                 <Skeleton label={WORDS.following}>
                   <SkeletonLine width="medium" />
@@ -103,7 +103,7 @@ function CategoryAccess({ category }: { category: ChapterCategoryRow }) {
               ) : (
                 <span className="fr:text-label">{edit.following}</span>
               )}
-            </Fact>
+            </ChannelFact>
           )}
         </dl>
       </Group>

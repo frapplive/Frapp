@@ -32,6 +32,7 @@ import { useChapterStore } from "@/lib/stores/chapter-store";
 import { useRolePreviewStore } from "@/lib/stores/role-preview-store";
 import { CHAT_PATH } from "../shell/pages";
 import { IconButton } from "@repo/ui/web/icon-button";
+import { RoleDot } from "@repo/ui/web/role-dot";
 import { Picker, type PickerOption } from "@repo/ui/web/picker";
 import { LockedValue, ViewOnly } from "@repo/ui/web/locked";
 import { LockMark } from "@repo/ui/web/word-mark";
@@ -45,7 +46,6 @@ import { Symbol } from "@repo/ui/web/symbol";
 import { tellAs } from "@repo/ui/web/toast";
 import { RolePlate } from "./role-plate";
 import {
-  ColorDot,
   ConfirmDelete,
   PermissionSwitches,
   ViewFallback,
@@ -129,7 +129,7 @@ function RoleBody({
         backTo={ROLES_PAGE_WORDS.title}
         onBack={onBack}
         title={role.name}
-        lead={<ColorDot hex={hues.get(role.id)} />}
+        lead={<RoleDot color={hues.get(role.id)} />}
         menu={menuEntries(view.menu)}
       />
       <RolePlate data={data} role={role} view={view} isOffline={isOffline} />

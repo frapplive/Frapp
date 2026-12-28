@@ -81,10 +81,11 @@ import {
   clearLocalPhotosForTest,
   rememberLocalPhotos,
 } from "@/lib/chat/local-photos";
-import { size } from "@repo/theme/phone";
+import { opacity, size } from "@repo/theme/phone";
 import { screenText } from "@/test/screen-text";
 import { MessageRow, type RowKit } from "./message-row";
-import { OverBackgroundContext } from "./over-background";
+import { OnBackground } from "@repo/ui/phone/message-words";
+import { bubblesOf } from "@/test/bubbles";
 import { flatStyle } from "@/test/flat-style";
 
 const THUMBHASH = "1QcSHQRnh493V4dIh4eXh1h4kJUI";
@@ -164,7 +165,7 @@ let tree: ReactTestRenderer | undefined;
 function draw(row: ChatMessage, over: Partial<RowKit> = {}, tombstone = false) {
   act(() => {
     tree = create(
-      <OverBackgroundContext.Provider value={false}>
+      <OnBackground.Provider value={false}>
         <MentionChipTargetsContext.Provider
           value={{ members: [], roleNames: [] }}
         >
@@ -176,7 +177,7 @@ function draw(row: ChatMessage, over: Partial<RowKit> = {}, tombstone = false) {
             kit={kit(over)}
           />
         </MentionChipTargetsContext.Provider>
-      </OverBackgroundContext.Provider>,
+      </OnBackground.Provider>,
     );
   });
   return tree!;
@@ -240,6 +241,19 @@ describe("a message's photos and files on the phone (#7570)", () => {
     expect(byTestId(drawn, "message-files.photo")).toHaveLength(2);
   });
 
+  it("dims them while they send, and not once they couldn't be sent", () => {
+    const local = { uri: "file:///a.jpg", width: 4, height: 3, match: "a|1" };
+    const dimmed = (_status: string) => {
+      const drawn = draw(message({ attachment_count: 1, _status } as never));
+      const [all] = byTestId(drawn, "message-files.all");
+      return flatStyle(all!.props.style).opacity;
+    };
+    expect(dimmed("pending")).toBe(opacity.inFlight);
+    rememberLocalPhotos("c1", [local]);
+    expect(dimmed("pending")).toBe(opacity.inFlight);
+    expect(dimmed("failed")).toBeUndefined();
+  });
+
   it("draws the sender's own photos from the phone while the message sends", () => {
     rememberLocalPhotos("c1", [
       { uri: "file:///a.jpg", width: 400, height: 300, match: "a.jpg|1" },
@@ -296,7 +310,7 @@ describe("a message's photos and files on the phone (#7570)", () => {
     const drawn = draw(message({ attachment_count: 2 }), {
       density: "bubbles",
     });
-    expect(byTestId(drawn, "bubble-theirs")).toHaveLength(0);
+    expect(bubblesOf(drawn.root, "theirs")).toHaveLength(0);
     const photos = byTestId(drawn, "message-files.photo");
     expect(photos).toHaveLength(2);
     expect(flatStyle(photos[0]!.props.style)).toMatchObject({

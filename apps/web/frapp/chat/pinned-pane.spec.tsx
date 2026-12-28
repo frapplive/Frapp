@@ -43,6 +43,7 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   }),
   useViewerUserId: () => viewer.id,
   useBlockedUserIds: () => viewer.blocks,
+  useChannels: () => ({ data: [{ id: "c2", name: "parking", type: "TEXT" }] }),
 }));
 vi.mock("@repo/hooks/mention-chips", () => ({
   useMentionChips: () => () => false,
@@ -61,6 +62,17 @@ function pin(id: string, overrides: Record<string, unknown> = {}) {
     ...overrides,
   };
 }
+
+const FORWARDED = {
+  message_id: "m0",
+  channel_id: "c2",
+  sender_id: "u5",
+  content: "Lot B is full",
+  created_at: "2026-11-20T12:00:00Z",
+  attachment_count: 0,
+  gif: null,
+  deleted: false,
+};
 
 function pane(props: Partial<Parameters<typeof PinnedPane>[0]> = {}) {
   const handlers = { onGo: vi.fn(), onUnpin: vi.fn(), onClose: vi.fn() };
@@ -100,6 +112,24 @@ describe("the pinned pane", () => {
       within(first).getByText(SIDE_PANE_WORDS.pinnedOn("November 23")),
     ).toBeInTheDocument();
     expect(screen.getByText("2")).toBeInTheDocument();
+  });
+
+  it("draws what a pin with no words is: a forwarded copy, or a card's line", () => {
+    pins.data = [
+      pin("a", { content: "", forwarded_from: FORWARDED }),
+      pin("b", {
+        content: "",
+        kind: "poll",
+        payload: { question: "Which hall?" },
+      }),
+    ];
+    pane();
+    const [copy, poll] = screen.getAllByRole("article");
+    expect(copy).toHaveTextContent("Forwarded");
+    expect(copy).toHaveTextContent("Person u5");
+    expect(copy).toHaveTextContent("in #parking");
+    expect(copy).toHaveTextContent("Lot B is full");
+    expect(poll).toHaveTextContent("Poll");
   });
 
   it("names who pinned it, you included, and draws today's line when no one is known (#7220)", () => {

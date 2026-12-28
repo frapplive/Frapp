@@ -14,7 +14,7 @@ import {
 } from "@repo/hooks/channel-access";
 import { roleColorOrNull } from "@repo/validation";
 import { WhoFinder } from "../calendar/who-finder";
-import { ColorDot } from "../settings/roles-parts";
+import { RoleDot } from "@repo/ui/phone/role-dot";
 import { color, space, text } from "@repo/theme/phone";
 import { Popover, openBeside, type Box } from "@repo/ui/phone/popover";
 import { IconButton } from "@repo/ui/phone/icon-button";
@@ -102,7 +102,7 @@ export function RolePills({
                   pill.kind === "user" && pill.userId ? (
                     <UserPillFace userId={pill.userId} name={pill.name} />
                   ) : (
-                    <ColorDot hex={pill.color} />
+                    <RoleDot color={pill.color} />
                   )
                 }
                 // Still a pill while its cross is away: one is being saved,

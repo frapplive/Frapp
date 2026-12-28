@@ -9,6 +9,8 @@ import { PlayMark } from "../play-mark/play-mark.web";
 import { Symbol } from "../symbol/symbol.web";
 import type { MessageFilesLook } from "./message-files.look";
 import {
+  allPicks,
+  gifPicks,
   type MessageFileProps,
   type MessageGifProps,
   type MessagePhotoProps,
@@ -27,8 +29,15 @@ const sideOf = (own: boolean) => (own ? "own" : undefined);
 type Marks = Record<`data-${string}`, string>;
 
 /** Everything that came with a message, under its words. */
-export function MessageFiles({ children }: { children: ReactNode }) {
-  return <div className={uiClass("all")}>{children}</div>;
+export function MessageFiles({
+  sending = false,
+  children,
+}: {
+  /** Still on its way. */
+  sending?: boolean;
+  children: ReactNode;
+}) {
+  return <div className={uiClass("all", allPicks(sending))}>{children}</div>;
 }
 
 /** Its photos and videos, side by side and wrapping. */
@@ -92,6 +101,7 @@ export function MessageGif({
   still,
   playing,
   own = false,
+  sending = false,
   on,
   onToggle,
   children,
@@ -100,7 +110,7 @@ export function MessageGif({
     on?: ComponentPropsWithoutRef<"button">;
     onToggle?: () => void;
   }) {
-  const picks = { of: "whole", alone: "gif", side: sideOf(own) } as const;
+  const picks = gifPicks(own, sending);
   const style = wholeShape(edges);
   if (!still) {
     return (

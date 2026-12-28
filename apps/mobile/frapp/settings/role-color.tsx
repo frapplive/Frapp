@@ -25,7 +25,7 @@ import { Group } from "@repo/ui/phone/group";
 import { Row, RowArrow } from "@repo/ui/phone/row";
 import { Sheet } from "@repo/ui/phone/sheet";
 import { Symbol } from "@repo/ui/phone/symbol";
-import { ColorDot } from "./roles-parts";
+import { RoleDot } from "@repo/ui/phone/role-dot";
 
 /**
  * A role's color, picked on its own card, as web's: No color and Custom, the thirty swatches, the chapter's
@@ -83,7 +83,7 @@ export function RoleColorPicker({
               size="compact"
               lead={
                 picker.customPressed ? (
-                  <ColorDot hex={shown} />
+                  <RoleDot color={shown} />
                 ) : (
                   <Symbol
                     name="customTint"

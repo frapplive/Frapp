@@ -166,8 +166,11 @@ export function GifStill({
 export function MessageGifImage({
   gif,
   own,
+  sending,
 }: {
   gif: NonNullable<ChatMessage["gif"]>;
+  /** Still on its way. */
+  sending?: boolean;
   /** The viewer's own bubble: on the right. */
   own?: boolean;
 }) {
@@ -180,6 +183,7 @@ export function MessageGifImage({
       edges={gif}
       title={title}
       own={own}
+      sending={sending}
       still={still}
       playing={playing}
       on={on}

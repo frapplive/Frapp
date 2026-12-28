@@ -21,7 +21,7 @@ import { FOCUS_CLASS } from "@repo/ui/web/focus";
 import { PickerPill } from "@repo/ui/web/picker-pill";
 import { Popover } from "@repo/ui/web/popover";
 import { Symbol } from "@repo/ui/web/symbol";
-import { ColorDot } from "./roles-parts";
+import { RoleDot } from "@repo/ui/web/role-dot";
 
 /**
  * A role's color, picked on its own card: No color and Custom, then the
@@ -75,7 +75,7 @@ export function RoleColorPicker({
             expanded={custom.open}
             lead={
               picker.customPressed ? (
-                <ColorDot hex={shown} />
+                <RoleDot color={shown} />
               ) : (
                 <Symbol
                   name="customTint"
