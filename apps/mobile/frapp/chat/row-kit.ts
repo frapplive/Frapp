@@ -6,7 +6,7 @@ import type { ChatDensity } from "@repo/chat-core/density";
 import type { MessageFlagView } from "@repo/chat-core/flags";
 import type { HolidayFlair } from "@repo/chat-core/holiday-flair";
 import type { ChatMessage } from "@repo/chat-core/types";
-import type { Box } from "@repo/ui/phone/popover";
+import type { View } from "react-native";
 
 /** What every row of one conversation shares, made once by the screen. */
 export type RowKit = {
@@ -92,14 +92,17 @@ export type RowKit = {
   /**
    * Opens the menu of a message held down (`MessageMenu`, #6978), on a
    * row that offers one (`canOpenMessageActions`). Left out where the screen
-   * hosts none. `fileId` is the file it was held on, for Copy Image
-   * (#8634).
+   * hosts none. `row` is the row's own view, which the menu opens beside.
+   * `fileId` is the file it was held on, for Copy Image (#8634).
+   *
+   * Which message is held is never in this kit: every row reads the kit, so
+   * the whole conversation would be drawn again before the menu could open.
    */
-  openActions?: (message: ChatMessage, fileId?: string) => void;
-  /** The message whose menu is open: it stays lit. */
-  heldId?: string | null;
-  /** Where that message's row is in the window, which its menu waits for. */
-  placeHeld?: (box: Box) => void;
+  openActions?: (
+    message: ChatMessage,
+    row: View | null,
+    fileId?: string,
+  ) => void;
   /**
    * A person's name by id: the faces on a thread's summary and a card's,
    * and whom a task is for now.

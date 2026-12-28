@@ -81,6 +81,18 @@ vi.mock("react-native", async () => {
   // The emoji picker's sections are drawn, so a pick can be pressed (#6967).
   return { ...reactNativeStub, SectionList: RenderingSectionList };
 });
+// Each message drawn asks for its hold once, so this counts the rows drawn.
+const rowsDrawn = vi.hoisted(() => ({ count: 0 }));
+vi.mock("./row-press", async (importOriginal) => {
+  const real = await importOriginal<typeof import("./row-press")>();
+  return {
+    ...real,
+    useRowHold: (...args: Parameters<typeof real.useRowHold>) => {
+      rowsDrawn.count += 1;
+      return real.useRowHold(...args);
+    },
+  };
+});
 vi.mock("@/frapp/face-paint", () => ({
   FacePaint: ({ children }: { children: React.ReactNode }) => children,
 }));
@@ -118,28 +130,29 @@ vi.mock("@/lib/ai/availability", () => ({
 const liveRoster = vi.hoisted(() => ({ on: false }));
 vi.mock("@repo/hooks/use-members", async (importOriginal) => {
   const real = await importOriginal<typeof import("@repo/hooks/use-members")>();
+  // The same each time, as the hooks' are: new ones draw every row again.
+  const names = {
+    typistLabelFor: (id: string) =>
+      ({ u1: "Jordan Ellis", u2: "Sam Rivera" })[id] ?? null,
+    byId: { u1: "Jordan Ellis", u2: "Sam Rivera" },
+    isPending: false,
+    isError: false,
+    nicknameFor: () => null,
+    nameFor: (id: string) =>
+      ({ u1: "Jordan Ellis", u2: "Sam Rivera" })[id] ?? null,
+    chatNameFor: (id: string) =>
+      ({ u1: "Jordan Ellis", u2: "Sam Rivera" })[id] ?? null,
+    avatarFor: () => null,
+    avatarTintFor: () => null,
+    roleColorFor: () => null,
+  };
+  const roster = { data: [] };
   return {
     ...real,
     useMemberDisplayNames: () =>
-      liveRoster.on
-        ? real.useMemberDisplayNames()
-        : {
-            typistLabelFor: (id: string) =>
-              ({ u1: "Jordan Ellis", u2: "Sam Rivera" })[id] ?? null,
-            byId: { u1: "Jordan Ellis", u2: "Sam Rivera" },
-            isPending: false,
-            isError: false,
-            nicknameFor: () => null,
-            nameFor: (id: string) =>
-              ({ u1: "Jordan Ellis", u2: "Sam Rivera" })[id] ?? null,
-            chatNameFor: (id: string) =>
-              ({ u1: "Jordan Ellis", u2: "Sam Rivera" })[id] ?? null,
-            avatarFor: () => null,
-            avatarTintFor: () => null,
-            roleColorFor: () => null,
-          },
+      liveRoster.on ? real.useMemberDisplayNames() : names,
     useChapterRoster: (...args: Parameters<typeof real.useChapterRoster>) =>
-      liveRoster.on ? real.useChapterRoster(...args) : { data: [] },
+      liveRoster.on ? real.useChapterRoster(...args) : roster,
     useRosterCatchUp: (...args: Parameters<typeof real.useRosterCatchUp>) => {
       if (liveRoster.on) real.useRosterCatchUp(...args);
     },
@@ -162,10 +175,13 @@ vi.mock("@repo/hooks/use-chat-background", async (importOriginal) => ({
   useHolidayFlair: () => false,
   useHanukkahCandles: () => null,
 }));
-vi.mock("@repo/hooks/use-roles", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@repo/hooks/use-roles")>()),
-  useMentionRoles: () => ({ data: [] }),
-}));
+vi.mock("@repo/hooks/use-roles", async (importOriginal) => {
+  const roles = { data: [] };
+  return {
+    ...(await importOriginal<typeof import("@repo/hooks/use-roles")>()),
+    useMentionRoles: () => roles,
+  };
+});
 vi.mock("./find-time-schedule", () => ({
   useOpenFindTimeSchedule: (channel: object, readers: string[] | null) => {
     state.makesEventFor = { channel, readers };
@@ -349,20 +365,29 @@ vi.mock("@/lib/chat/attachment-upload", async (importOriginal) => ({
 vi.mock("@/lib/connection/use-connection", () => ({
   useConnection: () => ({ isOffline: state.offline }),
 }));
-vi.mock("@/lib/chat/use-thread-block-list", () => ({
-  useThreadBlockList: (messages: ChatMessage[]) => ({
-    thread: {
-      rows: messages.map((message) => ({ message, visibility: "visible" })),
-      heldCount: 0,
+vi.mock("@/lib/chat/use-thread-block-list", () => {
+  const none = new Set<string>();
+  let blockState = {
+    status: "ready",
+    ids: state.blocked,
+    unblocked: none,
+    cleared: none,
+  };
+  return {
+    useThreadBlockList: (messages: ChatMessage[]) => {
+      if (blockState.ids !== state.blocked) {
+        blockState = { ...blockState, ids: state.blocked };
+      }
+      return {
+        thread: {
+          rows: messages.map((message) => ({ message, visibility: "visible" })),
+          heldCount: 0,
+        },
+        blockState,
+      };
     },
-    blockState: {
-      status: "ready",
-      ids: state.blocked,
-      unblocked: new Set<string>(),
-      cleared: new Set<string>(),
-    },
-  }),
-}));
+  };
+});
 
 import {
   ARCHIVED_CHANNEL_LINE,
@@ -382,6 +407,7 @@ import * as expoRouter from "expo-router";
 import { takeStagedForward } from "@repo/chat-core/staged-forward";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReactNode } from "react";
+import { ScrollView } from "react-native";
 import { FrappClientProvider } from "@repo/hooks";
 import { setRecorder } from "@repo/observability/identified-posthog";
 import { recordRows } from "@repo/observability/testing/recorded-rows";
@@ -754,6 +780,47 @@ describe("a thread on the phone", () => {
         .findAll((node) => node.props.accessibilityRole === "menuitem")
         .map((node) => node.props.accessibilityLabel as string);
     const router = () => vi.mocked(expoRouter.useRouter)();
+
+    it("opens and closes without drawing any message again, as the channel's", async () => {
+      await draw();
+      expect(rowsDrawn.count).toBeGreaterThan(0);
+      rowsDrawn.count = 0;
+      await holdOn("Count me in");
+      expect(rows()).toContain(MESSAGE_MENU_WORDS.copyText);
+      expect(rowsDrawn.count).toBe(0);
+      await press(CONTROL_WORDS.close);
+      expect(rows()).toEqual([]);
+      expect(rowsDrawn.count).toBe(0);
+    });
+
+    it("keeps the replies still under its menu, and lets go when the held one is deleted", async () => {
+      await draw();
+      const scrolls = () =>
+        tree!.root.findAllByType(ScrollView)[0]!.props.scrollEnabled;
+      expect(scrolls()).toBe(true);
+      await holdOn("Count me in");
+      expect(scrolls()).toBe(false);
+      const replies = state.thread.messages as ChatMessage[];
+      const gone = replies.find((one) => one.content === "Count me in")!;
+      state.thread = {
+        ...state.thread,
+        messages: [
+          ...replies.map((one) =>
+            one === gone ? { ...one, is_deleted: true } : one,
+          ),
+          {
+            ...gone,
+            id: "late",
+            client_message_id: "late",
+            content: "Leaving at six",
+          },
+        ],
+      };
+      await act(async () => tree!.update(screen("m1", null)));
+      expect(rows()).toEqual([]);
+      expect(screenText(tree!)).toContain("Leaving at six");
+      expect(scrolls()).toBe(true);
+    });
 
     it("offers the channel's rows on a reply, in the channel's order, with no Copy link (#7033)", async () => {
       await draw();

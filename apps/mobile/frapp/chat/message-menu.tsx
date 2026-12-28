@@ -1,7 +1,17 @@
-import { type ReactNode, useEffect, useState } from "react";
+import {
+  createContext,
+  type ReactNode,
+  type Ref,
+  useContext,
+  useEffect,
+  useEffectEvent,
+  useState,
+} from "react";
 import {
   type LayoutChangeEvent,
   Pressable,
+  ScrollView,
+  type ScrollViewProps,
   StyleSheet,
   Text,
   useWindowDimensions,
@@ -43,11 +53,7 @@ import { Emoji } from "@repo/ui/phone/emoji";
 import { floatPanel, useGrow } from "@repo/ui/phone/float";
 import { Layer } from "@repo/ui/phone/layer";
 import { useMenuInset } from "@repo/ui/phone/menu";
-import {
-  type MenuEntry,
-  MenuRows,
-  type MenuTile,
-} from "@repo/ui/phone/menu";
+import { type MenuEntry, MenuRows, type MenuTile } from "@repo/ui/phone/menu";
 import { pressTag } from "@repo/ui/phone/press-name";
 import { useAccent, useUi } from "@repo/ui/phone/around";
 import { Symbol, type SymbolName } from "@repo/ui/phone/symbol";
@@ -205,6 +211,8 @@ type MessageMenuProps = {
   reactions: Reactions | null;
   /** The message is on the screen's trailing side: Bubbles' own. */
   trailing?: boolean;
+  /** Measured, and starting to show. */
+  onShown?: () => void;
   onClose: () => void;
 };
 
@@ -223,6 +231,7 @@ export function MessageMenu({
   entries,
   reactions,
   trailing = false,
+  onShown,
   onClose,
 }: MessageMenuProps) {
   const { reduceMotion } = useUi();
@@ -237,7 +246,12 @@ export function MessageMenu({
   // As tall as it opened: a row's own choices change it, never the message's
   // place.
   const [menu, setMenu] = useState<number | null>(null);
-  const grow = useGrow(menu !== null);
+  const isMeasured = menu !== null;
+  const grow = useGrow(isMeasured);
+  const shown = useEffectEvent(() => onShown?.());
+  useEffect(() => {
+    if (isMeasured) shown();
+  }, [isMeasured]);
   const floor = frame.height - inset.bottom;
   const place = heldPlace(message, {
     over: reactions ? REACTIONS + HELD_GAP : 0,
@@ -373,10 +387,23 @@ export function HeldConversation({
     transform: [{ translateY: shift.get() }],
   }));
   return (
-    <Animated.View style={[styles.fill, moves]}>
-      {still ?? children}
-    </Animated.View>
+    <HeldContext.Provider value={held}>
+      <Animated.View style={[styles.fill, moves]}>
+        {still ?? children}
+      </Animated.View>
+    </HeldContext.Provider>
   );
+}
+
+const HeldContext = createContext(false);
+
+/**
+ * The scroll of a conversation a message can be held in. It stays where it is
+ * under the open menu: the finger that held the message is often still down,
+ * and would drag the messages out from under it.
+ */
+export function HeldScroll(props: ScrollViewProps & { ref?: Ref<ScrollView> }) {
+  return <ScrollView {...props} scrollEnabled={!useContext(HeldContext)} />;
 }
 
 /** The quick reactions in Noto, then the picker's way in (R6Phones). */
