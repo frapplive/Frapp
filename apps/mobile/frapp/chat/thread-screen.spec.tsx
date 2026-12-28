@@ -406,6 +406,7 @@ import * as expoRouter from "expo-router";
 import { takeStagedForward } from "@repo/chat-core/staged-forward";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReactNode } from "react";
+import { ScrollView } from "react-native";
 import { FrappClientProvider } from "@repo/hooks";
 import { setRecorder } from "@repo/observability/identified-posthog";
 import { recordRows } from "@repo/observability/testing/recorded-rows";
@@ -789,6 +790,35 @@ describe("a thread on the phone", () => {
       await press(CONTROL_WORDS.close);
       expect(rows()).toEqual([]);
       expect(rowsDrawn.count).toBe(0);
+    });
+
+    it("keeps the replies still under its menu, and lets go when the held one is deleted", async () => {
+      await draw();
+      const scrolls = () =>
+        tree!.root.findAllByType(ScrollView)[0]!.props.scrollEnabled;
+      expect(scrolls()).toBe(true);
+      await holdOn("Count me in");
+      expect(scrolls()).toBe(false);
+      const replies = state.thread.messages as ChatMessage[];
+      const gone = replies.find((one) => one.content === "Count me in")!;
+      state.thread = {
+        ...state.thread,
+        messages: [
+          ...replies.map((one) =>
+            one === gone ? { ...one, is_deleted: true } : one,
+          ),
+          {
+            ...gone,
+            id: "late",
+            client_message_id: "late",
+            content: "Leaving at six",
+          },
+        ],
+      };
+      await act(async () => tree!.update(screen("m1", null)));
+      expect(rows()).toEqual([]);
+      expect(screenText(tree!)).toContain("Leaving at six");
+      expect(scrolls()).toBe(true);
     });
 
     it("offers the channel's rows on a reply, in the channel's order, with no Copy link (#7033)", async () => {

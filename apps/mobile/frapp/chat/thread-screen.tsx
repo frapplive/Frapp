@@ -1,6 +1,6 @@
 import { failureLine } from "@repo/hooks/error-copy";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ScrollView, StyleSheet, Text, View } from "react-native";
+import { type ScrollView, StyleSheet, Text, View } from "react-native";
 import { useIsFocused } from "expo-router";
 import { useAiSurfaces } from "@/lib/ai/availability";
 import { classifyMessage } from "@repo/chat-core/blocks";
@@ -80,7 +80,7 @@ import { useComposerMentions } from "@repo/hooks/composer-mentions";
 import { MessageRow, type RowKit } from "./message-row";
 import { useOpenFindTimeSchedule } from "./find-time-schedule";
 import { useMessageActions } from "./message-actions";
-import { HeldConversation } from "./message-menu";
+import { HeldConversation, HeldScroll } from "./message-menu";
 import { useForwardFromThread } from "./use-forward";
 import { JumpLine } from "./jump-line";
 import { TypingRow } from "./typing-row";
@@ -547,7 +547,7 @@ function Thread({
             <WithConversationRoom>
               {(room) => (
                 <HeldConversation shift={heldShift} held={heldStill}>
-                  <ScrollView
+                  <HeldScroll
                     ref={list}
                     accessibilityLabel={SIDE_PANE_WORDS.thread}
                     style={styles.fill}
@@ -663,7 +663,7 @@ function Thread({
                       viewerId={viewerId}
                       onTypists={null}
                     />
-                  </ScrollView>
+                  </HeldScroll>
                 </HeldConversation>
               )}
             </WithConversationRoom>

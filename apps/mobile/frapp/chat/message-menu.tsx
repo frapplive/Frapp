@@ -1,7 +1,17 @@
-import { type ReactNode, useEffect, useEffectEvent, useState } from "react";
+import {
+  createContext,
+  type ReactNode,
+  type Ref,
+  useContext,
+  useEffect,
+  useEffectEvent,
+  useState,
+} from "react";
 import {
   type LayoutChangeEvent,
   Pressable,
+  ScrollView,
+  type ScrollViewProps,
   StyleSheet,
   Text,
   useWindowDimensions,
@@ -377,10 +387,23 @@ export function HeldConversation({
     transform: [{ translateY: shift.get() }],
   }));
   return (
-    <Animated.View style={[styles.fill, moves]}>
-      {still ?? children}
-    </Animated.View>
+    <HeldContext.Provider value={held}>
+      <Animated.View style={[styles.fill, moves]}>
+        {still ?? children}
+      </Animated.View>
+    </HeldContext.Provider>
   );
+}
+
+const HeldContext = createContext(false);
+
+/**
+ * The scroll of a conversation a message can be held in. It stays where it is
+ * under the open menu: the finger that held the message is often still down,
+ * and would drag the messages out from under it.
+ */
+export function HeldScroll(props: ScrollViewProps & { ref?: Ref<ScrollView> }) {
+  return <ScrollView {...props} scrollEnabled={!useContext(HeldContext)} />;
 }
 
 /** The quick reactions in Noto, then the picker's way in (R6Phones). */

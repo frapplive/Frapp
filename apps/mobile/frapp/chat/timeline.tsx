@@ -14,7 +14,6 @@ import {
   Platform,
   type NativeScrollEvent,
   type NativeSyntheticEvent,
-  ScrollView,
   type ScrollViewProps,
   StyleSheet,
   Text,
@@ -69,6 +68,7 @@ import { MOVING_MS } from "@repo/hooks/chat-checks";
 import type { JumpLanding } from "@repo/hooks/message-jump";
 import { ShowFromTopProvider } from "./show-from-top";
 import type { AlbumOfferKit } from "./album-offer";
+import { HeldScroll } from "./message-menu";
 import { MessageRow, type RowKit } from "./message-row";
 import { OVER_TOP, overMessages } from "./over-messages";
 import { type ConversationRoom, useConversationRoom } from "./screen-channel";
@@ -98,8 +98,9 @@ const MAINTAIN_POSITION = {
 const HOLD_FOOT = { minIndexForVisible: 0 } as const;
 
 const renderShortScroll = (props: ScrollViewProps) => (
-  <ScrollView {...props} maintainVisibleContentPosition={HOLD_FOOT} />
+  <HeldScroll {...props} maintainVisibleContentPosition={HOLD_FOOT} />
 );
+const renderScroll = (props: ScrollViewProps) => <HeldScroll {...props} />;
 
 /** The shortest a row draws: one line of small words and the row's padding. */
 const SHORTEST_ROW = (text("meta").lineHeight ?? 0) + space[0.5] * 2;
@@ -823,7 +824,7 @@ export function Timeline({
   return (
     <View ref={wrap} collapsable={false} style={styles.fill} testID="timeline">
       <ShowFromTopProvider value={showFromTop}>
-        <StillList held={held} room={chrome}>
+        <StillList held={held} room={chrome} rows={rows}>
           <AskPlacement channelId={channelId} rows={askRows}>
             <FlatList
               key={channelId}
@@ -866,7 +867,9 @@ export function Timeline({
               maintainVisibleContentPosition={
                 holdsFoot ? undefined : MAINTAIN_POSITION
               }
-              renderScrollComponent={holdsFoot ? renderShortScroll : undefined}
+              renderScrollComponent={
+                holdsFoot ? renderShortScroll : renderScroll
+              }
               viewabilityConfigCallbackPairs={viewabilityPairs}
               keyboardShouldPersistTaps="handled"
               // A drag down the messages takes the keyboard with it, as in
@@ -921,12 +924,13 @@ export function Timeline({
 
 /**
  * The list, left as it was drawn while a message in it is held: going through
- * every row again is time its menu would wait. Only its room moves it then,
- * as the keyboard goes.
+ * every row again is time its menu would wait. Until the message is measured
+ * its room still moves it, as the keyboard goes, and what arrives is drawn.
  */
 const StillList = memo(
   ListAsDrawn,
-  (before, after) => after.held && before.room === after.room,
+  (before, after) =>
+    after.held && before.room === after.room && before.rows === after.rows,
 );
 
 function ListAsDrawn({
@@ -934,6 +938,7 @@ function ListAsDrawn({
 }: {
   held: boolean;
   room: ConversationRoom;
+  rows: readonly Item[];
   children: ReactNode;
 }) {
   return children;

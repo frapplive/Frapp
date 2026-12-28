@@ -549,10 +549,13 @@ export function useMessageActions(input: MessageActionsInput): {
     setActingId(null);
     setPlaced(null);
   }, []);
+  // Someone else can delete the held message, and its menu goes with it. The
+  // conversation is drawn again only once nothing is held, so it is let go.
+  if (actingId && menu.tiles.length + menu.entries.length === 0) closeMenu();
 
   const node = (
     <>
-      {acting && heldAt && menu.tiles.length + menu.entries.length > 0 ? (
+      {acting && heldAt ? (
         <MessageMenu
           message={heldAt}
           shift={heldShift}

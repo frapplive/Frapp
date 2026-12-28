@@ -156,7 +156,8 @@ export const reactNativeStub = {
  * say. It renders `ListHeaderComponent`, every item (no windowing), then
  * `ListFooterComponent`,
  * inside a host `FlatList` node that carries the list's props, so a spec can
- * still read `inverted`, `onEndReached` and the rest off it.
+ * still read `inverted`, `onEndReached` and the rest off it. A list that
+ * brings its own scroll view (`renderScrollComponent`) has them inside it.
  *
  * Opt-in, per spec:
  *
@@ -176,6 +177,7 @@ export function RenderingFlatList<T>(props: {
   keyExtractor?: (item: T, index: number) => string;
   ListHeaderComponent?: React.ComponentType | React.ReactElement | null;
   ListFooterComponent?: React.ComponentType | React.ReactElement | null;
+  renderScrollComponent?: (props: object) => React.ReactElement;
 }) {
   const {
     data,
@@ -183,6 +185,7 @@ export function RenderingFlatList<T>(props: {
     keyExtractor,
     ListHeaderComponent: Header,
     ListFooterComponent: Footer,
+    renderScrollComponent,
   } = props;
   const rows = (data ?? []).map((item, index) =>
     React.createElement(
@@ -199,12 +202,13 @@ export function RenderingFlatList<T>(props: {
       : React.isValidElement(part)
         ? part
         : React.createElement(part as React.ComponentType);
+  const parts = [drawn(Header), ...rows, drawn(Footer)];
   return React.createElement(
     "FlatList",
     props,
-    drawn(Header),
-    ...rows,
-    drawn(Footer),
+    ...(renderScrollComponent
+      ? [React.cloneElement(renderScrollComponent({}), {}, ...parts)]
+      : parts),
   );
 }
 
